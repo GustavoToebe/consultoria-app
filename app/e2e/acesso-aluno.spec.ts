@@ -245,7 +245,8 @@ for (const largura of [390, 1280]) {
     if (v.height > umaLinha.height + 1) expect(Math.abs(d.x - v.x)).toBeLessThanOrEqual(1);
     if (largura === 390) expect(v.height).toBeGreaterThan(umaLinha.height + 1);
     // 05/12: "Definir nova senha" na linha Senha; a Situação só com o selo e a nota; "Enviar acesso no WhatsApp" (sem
-    // telefone, desabilitado com o motivo) e "Copiar mensagem" no rodapé do cartão, fora das linhas.
+    // telefone, desabilitado) e "Copiar mensagem" no rodapé do cartão, fora das linhas. Desde 11/12 (pedido do rodapé, item 1)
+    // o motivo saiu de baixo do botão: a dica com "cadastrar telefone" fica à esquerda ou em cima (`acesso-ao-app-rodape.spec.ts`).
     await expect(acesso.getByLabel('Senha: definida', { exact: true })).toBeVisible();
     const linhaDaSenha = linhaDe(acesso, 'Senha');
     await expect(linhaDaSenha.getByRole('button', { name: 'Definir nova senha', exact: true })).toBeVisible();
@@ -253,7 +254,7 @@ for (const largura of [390, 1280]) {
     const whatsapp = acesso.getByRole('button', { name: 'Enviar acesso no WhatsApp' });
     const copiarMensagem = acesso.getByRole('button', { name: 'Copiar mensagem de acesso' });
     await expect(whatsapp).toBeDisabled();
-    await expect(acesso.getByText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar a mensagem.', { exact: true })).toBeVisible();
+    await expect(acesso.getByText('Sem telefone cadastrado: copie a mensagem ou cadastrar telefone.', { exact: true })).toBeVisible();
     await expect(copiarMensagem).toBeEnabled();
     await expect(acesso.getByRole('listitem').getByRole('button', { name: /WhatsApp|Copiar mensagem/ })).toHaveCount(0);
     const [w, c, s] = await Promise.all([whatsapp, copiarMensagem, linhaDaSenha].map(async (l) => (await l.boundingBox())!));
@@ -262,16 +263,11 @@ for (const largura of [390, 1280]) {
       expect(b.y).toBeGreaterThanOrEqual(s.y + s.height);
       expect(b.height).toBeGreaterThanOrEqual(44);
     }
-    // Cartão estreito (celular, e a coluna da ficha em 1280): em coluna e na largura toda, o WhatsApp em cima. Com lugar:
-    // lado a lado, o WhatsApp na ponta direita.
-    const ladoALado = Math.abs(w.y - c.y) <= 1;
-    if (largura === 390) expect(ladoALado).toBe(false);
-    if (ladoALado) expect(c.x + c.width).toBeLessThanOrEqual(w.x);
-    else {
-      expect(w.y).toBeLessThan(c.y);
-      expect(Math.abs(w.width - c.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(w.x - c.x)).toBeLessThanOrEqual(1);
-    }
+    // 11/12 (pedido do rodapé, itens 1 e 5): sempre lado a lado, na mesma altura, o WhatsApp na ponta direita; no cartão
+    // estreito (celular, e a coluna da ficha em 1280) os dois ocupam a largura, embaixo da dica.
+    expect(Math.abs(w.y - c.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(w.height - c.height)).toBeLessThanOrEqual(1);
+    expect(c.x + c.width).toBeLessThanOrEqual(w.x);
 
     ficha = { ...SEM_CONTA, conviteExpiraEm: '2026-10-25T15:00:00Z' };
     await page.reload();
