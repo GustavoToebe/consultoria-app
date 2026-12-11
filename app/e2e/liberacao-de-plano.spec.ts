@@ -215,11 +215,16 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Pasta de 26/11 a 10/12' });
     await expect(folha.getByText('Agendado para 01/12', { exact: true })).toBeVisible();
 
-    // No rodapé fixo da Folha: "Quando o aluno vê" (Agora · Agendar), a data ao lado e o interruptor do aviso.
-    await folha.getByRole('radio', { name: 'Agendar', exact: true }).click();
-    await folha.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
-    await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
-    // Com "Agendar", o botão diz "Agendar publicação (N)" (11/12).
+    // No rodapé fixo da Folha (11/12, tarde): o ▾ do botão dividido abre "Agendar…", a data vai no popover e vira o selo da
+    // barra; o interruptor do aviso tem o rótulo fixo.
+    await folha.getByRole('button', { name: 'Mais opções de publicação' }).click();
+    await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+    const popover = page.getByRole('dialog', { name: 'Agendar publicação' });
+    await popover.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
+    await popover.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
+    await expect(folha.getByTestId('selo-da-data')).toContainText('30/11');
+    await folha.getByRole('switch', { name: 'Avisar o aluno', exact: true }).click();
+    // Com a data, o botão diz "Agendar publicação (N)" (11/12).
     await folha.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
     // O resultado sai no aviso da tela, numa frase só com o agendado que ficou como estava.
     await expect(page.getByText('Dieta publicada. 1 plano sem alteração. Agendado para 30/11: até lá, o aluno continua com o que já via.')).toBeVisible();
