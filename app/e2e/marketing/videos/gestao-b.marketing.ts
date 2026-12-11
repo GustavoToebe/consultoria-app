@@ -554,14 +554,14 @@ test('M01 - Três marcas', async ({ page, browser }) => {
       await servirLogo(pagina, m);
       await pagina.goto('/treinador/financeiro?aba=lembretes');
       await expect(pagina.getByRole('tab', { name: 'Lembretes', selected: true })).toBeVisible();
-      await expect(pagina.getByTestId('previa-do-email')).toBeVisible();
-      await expect(pagina.getByTestId('previa-do-email').getByText(m.marca.nome).first()).toBeVisible();
+      await expect(pagina.getByTestId('previa-do-email-ANTES')).toBeVisible();
+      await expect(pagina.getByTestId('previa-do-email-ANTES').getByText(m.marca.nome).first()).toBeVisible();
       paineis.push(pagina);
     }
     for (const [i, m] of MARCAS_M01.entries()) {
       await g.quadro({
         page: paineis[i], passo: `email-${m.slug}`, descricao: `${m.marca.nome}: prévia do e-mail de lembrete de cobrança`,
-        foco: paineis[i].getByTestId('previa-do-email'), excecoesProduto: ['previa-email-ficticios'],
+        foco: paineis[i].getByTestId('previa-do-email-ANTES'), excecoesProduto: ['previa-email-ficticios'],
       });
     }
     await g.finalizar();

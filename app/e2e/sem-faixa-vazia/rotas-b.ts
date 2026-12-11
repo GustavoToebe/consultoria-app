@@ -69,8 +69,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
-  { ...financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
-    faixaAceitaEm: { '1366×768 · recolhido': 'vão de 96 px (o limite exato da medida) entre a linha do tempo e os interruptores; fechá-lo muda a linha do tempo em 1280 e 1366 (D6)' } },
+  financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 
   // ---- Interessados: uma entrada por visão ----
