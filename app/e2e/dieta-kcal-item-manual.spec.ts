@@ -43,7 +43,7 @@ async function abrir(page: Page) {
     } }),
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();
   return api;

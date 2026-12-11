@@ -30,6 +30,8 @@ async function abrir(page: Page, comProblema: boolean) {
       const d = planoDetalhe(false);
       return json(route, { ...d, plano: { ...d.plano, versao: 3, versaoPublicada: 1, publicadoEm: '2026-11-04T12:00:00Z' } });
     },
+    // O botão de estado da validação ("… · Ir à primeira pendência") só aparece depois do primeiro "Validar" (10/12).
+    [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
   });
   await page.goto(`/treinador/treinos/${PLANO_ID}`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
@@ -103,6 +105,8 @@ test.describe('editor de treino no PC (1440)', () => {
   test('"Ir à primeira pendência" escolhe o exercício e a aba do problema', async ({ page }) => {
     const api = await abrir(page, true);
     await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toBeVisible();
+    // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
+    await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await page.getByRole('button', { name: /Ir à primeira pendência$/ }).click();
     await expect(item(page, 2, 'Supino inclinado com halteres')).toHaveAttribute('aria-current', 'true');
     await expect(linhaDaSerie(page, /^Série 2 · Back off/, true)).toBeVisible();
@@ -152,6 +156,8 @@ test.describe('editor de treino no celular (390)', () => {
 
   test('"Ir à primeira pendência" abre o exercício e a aba do problema', async ({ page }) => {
     const api = await abrir(page, true);
+    // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
+    await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await page.getByRole('button', { name: /Ir à primeira pendência$/ }).click();
     await expect(page.getByRole('button', { name: 'Fechar Supino inclinado com halteres', exact: true })).toBeVisible();
     await expect(linhaDaSerie(page, /^Série 2 · Back off/, true)).toBeVisible();

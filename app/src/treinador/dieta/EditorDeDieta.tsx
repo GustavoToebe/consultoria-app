@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronsDownUp, ChevronsUpDown, NotebookTabs, Plus, ShoppingCart } from 'lucide-react-native';
-import { useState } from 'react';
+import { Apple, ChevronsDownUp, ChevronsUpDown, NotebookTabs, Plus, ShoppingCart, Sigma, UtensilsCrossed } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { listarAlimentos, listarErgogenicos, suplementoDaResposta } from '../../api/rotas';
@@ -13,10 +13,13 @@ import { abaDoProblema, complementosNoIndice, type EscolhaDaDieta, escolhaValida
 import { mover, remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import { moverPara } from '../../dominio/reordenar';
-import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { avisoDoPlanoDoAluno, SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { rotuloDaPasta, subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
+import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { useTema } from '../../tema/TemaProvider';
 import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -34,16 +37,19 @@ import { AtualizacaoDoPlano } from '../plano/AtualizacaoDoPlano';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
+import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { ComColunas } from '../plano/ColunasDoEditor';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
+import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
-import { BarraDoModeloDoEditor } from '../plano/TopoModelo';
-import { BarraDoPlano, ProblemasDoPlano } from '../plano/TopoPlano';
+import { TopoDoModeloDoEditor } from '../plano/TopoModelo';
+import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
+import { TituloComContagens } from '../plano/SeloContagem';
 import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
-import { VoltarParaAPasta } from '../plano/VoltarParaAPasta';
-import { AcoesDoModeloDoEditor } from '../treino/AcoesDoModelo';
+import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { CartaoRefeicao, idDaRefeicao, resumoDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
@@ -58,12 +64,13 @@ import { VariacoesNoTopo } from './VariacoesDaDieta';
  * Editor do plano de dieta, no formato dos PDFs do Saraiva. Os valores dos itens vêm da biblioteca e são gravados no item;
  * o total do dia soma só a opção A de cada refeição. O topo segue a ordem do editor de treino (pasta, problemas, contexto,
  * configuração) e depois vêm o total, as refeições e os complementos. Cabeçalho (30/11, receita do treino): no modelo, o
- * nome é o título com o lápis e, na web a partir de 768 px, estado e ações na mesma faixa grudada (`AcoesDoModeloDoEditor`);
- * no plano do aluno, o cabeçalho e a `BarraDoPlano` do treino do aluno. Dias da semana, variação e água moram na
+ * nome é o título com o lápis e, na web a partir de 768 px, salvamento, ↶ ↷ e ações na linha do título (`TopoDoModeloDoEditor`, 10/12);
+ * no plano do aluno, o `TopoDoPlano` (10/12, o arranjo do treino do aluno: selo do que o aluno vê, salvamento, ↶ ↷, validação e
+ * ações na linha do título; o cabeçalho rola com a página, `cabecalhoRola`, também no modelo). Dias da semana, variação e água moram na
  * "Configuração do plano" recolhida (com o resumo à vista); as abas das variações e o aviso dos dias ficam fora, à vista. Com 960 px de conteúdo (`TelaDoEditor colunas`), as
  * refeições viram uma lista à esquerda e a escolhida abre inteira à direita (inspetor); os complementos (30/11) entram
  * nesse índice depois das refeições e abrem no mesmo lugar (`ComplementoNoEditor`). A prévia do aluno é uma só, a dieta
- * inteira no "Ver como o aluno" (D7 de 01/12: no cabeçalho do modelo; no plano do aluno, na `BarraDoPlano`). Abaixo disso,
+ * inteira no "Ver como o aluno" (D7 de 01/12: no cabeçalho do modelo; no plano do aluno, no `TopoDoPlano`). Abaixo disso,
  * os cartões empilhados que abrem e fecham e, no fim, o cartão dos complementos com abas; da faixa `larga` em diante (1600 de área) o total do dia vira a 3ª coluna, fixa ao rolar, e as três
  * preenchem a largura (`larguraDoTotalNaColuna`). O modelo de uma refeição só fica sempre empilhado e aberto. Com variações por dia, total, refeições e
  * folhas agem na variação aberta (`secao`): toda escrita passa por `mudarRefeicoesDaSecao` com o uid dela, nunca na raiz.
@@ -112,6 +119,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const abrirConfiguracao = () => setAberturaDaConfiguracao((n) => n + 1);
   // Modelo na web com o menu lateral: título, estado e ações numa faixa só, grudada (como o modelo de treino).
   const cabecalhoUnico = useCabecalhoUnico();
+  // Plano de uma pasta: a volta a ela é a seta e o passo da trilha (como no treino do aluno, 10/12).
+  const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', modelo ? null : editor.estado?.plano.pastaId);
 
   const estado = editor.estado;
   // Refeições da seção que o editor mostra: a raiz sem variações, senão a variação aberta (antes do hook, que não pode
@@ -143,20 +152,51 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
     editor.alterarConteudo((a) => comNomesPadrao(naSecao(a, fn)));
   const comDesfazer = (rotulo: string, mudanca: (a: ConteudoDieta) => ConteudoDieta, onde: OndeDesfazer = {}) => {
     setDesfazer({ rotulo, conteudo: c, variacao: secao, ...onde });
-    editor.alterarConteudo((a) => comNomesPadrao(mudanca(a)));
+    // O mesmo nome no histórico do editor: o ↶ do topo diz "Desfazer: Refeição “Almoço” removida".
+    editor.alterarConteudo((a) => comNomesPadrao(mudanca(a)), { rotulo });
   };
 
   const titulo = modelo ? tituloDoModelo(unica ? 'REFEICAO' : 'PLANO_DIETA') : tituloDoPlanoDoAluno('dieta', nomeDoAluno);
   // No modelo o nome é o título (o tipo fica na trilha); sem nome, o título genérico e o campo aberto.
   const nomeDoModelo = modelo ? estado.titulo.trim() : '';
-  // D7 (01/12): no modelo, um único "Ver como o aluno" no cabeçalho (o plano do aluno o tem na `BarraDoPlano`): a dieta
+  // D7 (01/12): no modelo, um único "Ver como o aluno" no cabeçalho (o plano do aluno o tem no `TopoDoPlano`): a dieta
   // inteira no de dieta e, no de uma refeição (pedido de 01/12), só a refeição na aba Dieta do aluno.
   const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'dieta', estado, refeicao: unica });
+  // Plano do aluno (10/12, o arranjo do treino do aluno): a frase "Esta dieta é só deste aluno…" mora no ⓘ do título, a pasta
+  // é um passo da trilha pelo período e o nome do plano só aparece quando diz algo além do título.
+  const doAluno = {
+    titulo,
+    descricao: `Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão. ${avisoDoPlanoDoAluno('dieta')}`,
+    trilha: trilhaDoPlano(false, estado.plano.alunoId, titulo, pasta ? { rotulo: rotuloDaPasta({ inicio: estado.plano.inicio, fim: estado.plano.fim }), href: pasta.href, aoTocar: pasta.voltar } : undefined),
+    subtitulo: subtituloVisivel(titulo, estado.plano.titulo),
+    voltar: pasta?.href ?? `/treinador/alunos/${estado.plano.alunoId}`,
+    aoVoltar: pasta?.voltar,
+  } as const;
+  // Sem regra local da dieta, o estado só existe depois de uma validação (o cartão do resultado está à vista); antes, "Validar".
+  const pendencias = problemas ? resumoDasPendencias({ erros: problemas.erros, pontos: [], modelo: false }) : null;
+  const topoDoAluno = (comCabecalho: boolean) => (
+    <TopoDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} nomeDoAluno={nomeDoAluno} cabecalho={comCabecalho ? doAluno : undefined}
+      validacao={pendencias ? (validar, validando) => (
+        <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
+      ) : undefined} />
+  );
+  // Modelo (10/12, o arranjo do modelo de treino): lápis ao lado do título, o aviso do molde no subtítulo e, na faixa do
+  // título, as ações com o salvamento e Desfazer/Refazer; no celular, na barra à parte. Sem botão de validação: a dieta não
+  // tem regra local e o modelo não valida no servidor (nada se publica).
+  const doModelo = {
+    titulo: nomeDoModelo || titulo,
+    subtitulo: subtituloVisivel(nomeDoModelo || titulo, SUBTITULO_DO_MODELO),
+    descricao: 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.',
+    trilha: trilhaDoPlano(true, estado.plano.alunoId, titulo),
+    voltar: '/treinador/planejamento',
+    aoLadoDoTitulo: nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined,
+  } as const;
+  const topoDoModelo = (comCabecalho: boolean) => (
+    <TopoDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} comDesfazer cabecalho={comCabecalho ? doModelo : undefined} />
+  );
   const cabecalho = modelo
-    ? <Cabecalho titulo={nomeDoModelo || titulo} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={trilhaDoPlano(true, estado.plano.alunoId, titulo)} voltar="/treinador/planejamento"
-        aoLadoDoTitulo={nomeDoModelo && !editandoNome ? <LapisDoNome aoTocar={() => setEditandoNome(true)} /> : undefined}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} /> : undefined} />
-    : <Cabecalho titulo={titulo} descricao="Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão." trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} subtitulo={estado.plano.titulo} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />;
+    ? cabecalhoUnico ? topoDoModelo(true) : <Cabecalho {...doModelo} />
+    : cabecalhoUnico ? topoDoAluno(true) : <Cabecalho {...doAluno} />;
   const semValor = itensSemValorNoTotal(refs);
   const escolhaAtual = escolhaValida(escolha, refs.map((r) => r.uid), veErgogenicos);
   const escolhida = escolhaAtual.tipo === 'refeicao' ? refs.find((r) => r.uid === escolhaAtual.uid) : undefined;
@@ -200,16 +240,12 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   return (
     <TelaDoEditor
       colunas={!unica}
-      cabecalhoGrudado={modelo}
+      // 10/12: o cabeçalho com as ações rola com a página (plano do aluno e modelo); só as colunas grudam.
+      cabecalhoRola
       cabecalho={cabecalho}
-      barra={modelo ? (cabecalhoUnico ? null : <BarraDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} />) : <BarraDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} />}>
-      {/* Plano de uma pasta: volta à Folha dela e lê a atualização sem perder o rascunho (reunião de 30/10). */}
-      {!modelo && estado.plano.pastaId ? (
-        <LinhaDeAcoes>
-          <VoltarParaAPasta alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} />
-          <AtualizacaoDoPlano alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} />
-        </LinhaDeAcoes>
-      ) : null}
+      barra={cabecalhoUnico ? null : modelo ? topoDoModelo(false) : topoDoAluno(false)}>
+      {/* Plano de uma pasta: lê a atualização sem perder o rascunho (reunião de 30/10); a volta à pasta é a seta e a trilha. */}
+      {!modelo && estado.plano.pastaId ? <AtualizacaoDoPlano cartao alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} /> : null}
       {modelo ? null : <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
         aoIrAoPrimeiro={(uids) => {
           // Com variações, abre antes a primeira variação com problema (nela ou numa refeição dela).
@@ -227,12 +263,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         }} />}
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as refeições. */}
       {/* No modelo o aviso do molde vai no subtítulo do cabeçalho (28/11, como no treino e no `EditorModelo`). */}
-      {modelo ? null : (
-        <View style={estilos.grupo}>
-          <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} />
-          <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />
-        </View>
-      )}
+      {/* Sem invólucro (como no treino): o aviso do plano comercial e o ciclo somem sem deixar caixa vazia. */}
+      {modelo ? null : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} semFrase />}
+      {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
       {modelo ? <NomeDoModeloDeDieta editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {unica ? null : (
         <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo}
@@ -245,8 +278,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           aviso={desfazer?.secao === 'variacoes' ? barra : undefined} />
       )}
       <ComColunas>{(duas, tres) => {
-        const totalDoDiaEl = (
-          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} />
+        const totalDoDiaEl = (acoes?: ReactNode) => (
+          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} acoes={acoes} />
         );
         // Da faixa `larga` em diante (medida na própria linha), o total vira a 3ª coluna e as três preenchem a largura;
         // antes da primeira medida vale o palpite da `TelaDoEditor` (ultralarga em Automática), para não pular no 1º quadro.
@@ -308,9 +341,15 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           />
         );
         return <>
-          {totalNaColuna ? null : totalDoDiaEl}
+          {totalNaColuna ? null : totalDoDiaEl()}
           <View style={estilos.cabecalhoRefeicoes}>
-            <Texto variante="bloco" nivel={2}>Refeições ({refs.length})</Texto>
+            {/* Selos de contagem (10/12, como "Sessões" no treino): refeições e itens de todas as opções da seção aberta. */}
+            <View testID="titulo-das-refeicoes" style={estilos.tituloDasRefeicoes}>
+              <TituloComContagens titulo="Refeições" contagens={[
+                { texto: contar(refs.length, 'refeição', 'refeições'), Icone: UtensilsCrossed, cor: 'AZUL' },
+                { texto: contar(refs.reduce((n, r) => n + r.opcoes.reduce((m, o) => m + o.itens.length, 0), 0), 'item', 'itens'), Icone: Apple, cor: 'CIANO' },
+              ]} />
+            </View>
             <LinhaDeAcoes>
               {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". */}
               <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
@@ -345,7 +384,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                   <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
                 ) : null}
               </View>
-              {totalNaColuna ? <FixoAbaixoDaBarra rola style={[estilos.colunaTotal, { width: larguraDoTotal }]} testID="coluna-total-dieta">{totalDoDiaEl}</FixoAbaixoDaBarra> : null}
+              {totalNaColuna ? <ColunaDoTotal largura={larguraDoTotal}>{totalDoDiaEl}</ColunaDoTotal> : null}
             </View>
           ) : <>
             {refs.flatMap((r, ri) => (ri === avisoNoLugar ? [barra, cartao(r, ri, false)] : [cartao(r, ri, false)]))}
@@ -438,6 +477,33 @@ function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher }
   );
 }
 
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** Chave do painel do total na preferência `paineisRecolhidos` (por aparelho). */
+export const PAINEL_DO_TOTAL = 'editor:total-do-dia';
+
+/**
+ * A 3ª coluna da dieta (o "Total do dia", da faixa larga em diante), grudada abaixo da barra. Recolhe num trilho estreito
+ * com o botão de expandir e o Σ, como o "Resumo da sessão" do treino (10/12); lembrado no aparelho. A refeição fica com o espaço.
+ */
+function ColunaDoTotal({ largura, children }: { largura: number | null; children: (recolher: ReactNode) => ReactNode }) {
+  const { cores } = useTema();
+  const painel = usePainelRecolhivel(PAINEL_DO_TOTAL, true);
+  return (
+    <FixoAbaixoDaBarra rola style={[estilos.colunaTotal, painel.recolhido ? null : { width: largura ?? undefined }]} testID="coluna-total-dieta">
+      <PainelRecolhivel painel={painel} nome="total do dia" lado="direita"
+        trilho={(expandir) => (
+          <TrilhoDoPainel rotulo="Total do dia recolhido">
+            {expandir}
+            <View aria-hidden style={estilos.iconeDoTrilho}><Sigma size={20} color={cores.textoSuave} strokeWidth={2} /></View>
+          </TrilhoDoPainel>
+        )}>
+        {children}
+      </PainelRecolhivel>
+    </FixoAbaixoDaBarra>
+  );
+}
+
 /** Id (web) da coluna do editor em duas colunas: escolher no índice rola até ela ficar logo abaixo da barra. */
 const ID_DO_INSPETOR = 'inspetor-da-dieta';
 
@@ -477,7 +543,6 @@ interface OndeDesfazer {
 const FOLGA_DO_FOCO = 4;
 
 const estilos = StyleSheet.create({
-  grupo: { gap: espaco(1.5) },
   // Lista (mestre) estreita: o inspetor fica com o resto (a opção aberta, em abas desde 19/11, tem uns 668 px em 1280 com o menu aberto).
   // `stretch` (30/11, correções): o cartão da coluna do editor termina na linha da coluna mais alta (regra de mesma altura
   // dos cartões numa linha), em vez de deixar 300 a 950 px vazios embaixo dele e acabar antes do "Total do dia".
@@ -497,5 +562,7 @@ const estilos = StyleSheet.create({
   // O total NÃO estica: precisa ser mais baixo que a linha para grudar 16 px abaixo da barra ao rolar (esticado até a
   // linha, o `sticky` não tinha para onde andar e o total rolava junto com a refeição).
   colunaTotal: { flexShrink: 0, alignSelf: 'flex-start' },
+  iconeDoTrilho: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center' },
+  tituloDasRefeicoes: { flexShrink: 1 },
   cabecalhoRefeicoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
 });

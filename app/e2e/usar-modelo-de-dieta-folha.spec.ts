@@ -71,6 +71,7 @@ async function abrir(page: Page, { largura, altura, tema = 'ESCURO', modelos = M
     'GET /alimentos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     'GET /receitas': (p, route) => {
       if (p.busca.get('tipo') !== 'PLANO_DIETA') return json(route, []);
@@ -79,7 +80,7 @@ async function abrir(page: Page, { largura, altura, tema = 'ESCURO', modelos = M
     },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Usar modelo de dieta', exact: true }).click();
   return api;
@@ -170,10 +171,10 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
       await page.keyboard.press('Enter');
       await expect(f).toHaveCount(0);
       await expect(page.getByText('Modelo “Emagrecimento 1800 kcal” aplicado.', { exact: true })).toHaveCount(1);
-      await expect(page.getByRole('heading', { name: 'Refeições (4)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)4 refeiç/ })).toBeVisible();
       // O "Desfazer" da barra do editor volta às refeições de antes.
       await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
       expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toHaveLength(0);
       expect(api.errosDaPagina).toEqual([]);
       expect(api.naoTratadas).toEqual([]);
@@ -209,7 +210,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await f.getByRole('button', { name: 'Usar este modelo: Dieta da casa fictícia', exact: true }).click();
     await expect(f).toHaveCount(0);
     await expect(page.getByText('Modelo “Dieta da casa fictícia” aplicado.', { exact: true })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(PLANO_ID));
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
@@ -251,7 +252,7 @@ test('modelo de dieta: rodapé parado em 1366×768, busca e chip sem resultado, 
   expect((await usar.boundingBox())!.y).toBe(antes.y);
   await f.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(f).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   expect(api.naoTratadas).toEqual([]);
 });
 

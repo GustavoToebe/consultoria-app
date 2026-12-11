@@ -5,7 +5,9 @@ import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.web.Emails;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
  * ficha: o aluno fica sem acesso e a ficha mostra {@code emailDeAcesso} nulo (o treinador usa "Alterar e-mail", a senha provisória
  * ou o convite). Só acontece quando quem age tem {@code ALUNO_CONVITE} (sem usuário autenticado também nega): senão um perfil só com
  * {@code ALUNO_ALTERAR} trocaria o e-mail do cadastro e entraria como o aluno; sem a permissão o aluno é salvo sem acesso, sem erro, e
- * quem tem o convite libera depois pelo cartão Acesso. As importações por planilha, de uma aba ({@code GravadorDaImportacao}) e completa ({@code GravacaoDaPlanilha}), também passam por aqui ({@link #liberarNaImportacao}), só com o aluno novo e sem mandar e-mail; o "Desfazer" da planilha completa apaga a conta que ela criou e nunca foi usada. Quem já tinha cadastro sem acesso não ganha conta por migration nem na importação (D16): só passa por aqui ao ser criado ou editado, ou pela manutenção coletiva (`POST /alunos/lote/acesso/liberar`, `AcessoEmLote`), que reaproveita {@link #liberarPeloEmail}.
+ * quem tem o convite libera depois pelo cartão Acesso. A sessão de suporte da Central nunca libera (nem com a permissão do dono): o
+ * aluno criado, editado ou importado em suporte fica sem acesso, sem erro, e o dono libera depois (D10 do plano do suporte; as rotas de
+ * acesso e convite também são barradas ao suporte em {@code SessaoDeSuporte.SENSIVEIS}). As importações por planilha, de uma aba ({@code GravadorDaImportacao}) e completa ({@code GravacaoDaPlanilha}), também passam por aqui ({@link #liberarNaImportacao}), só com o aluno novo e sem mandar e-mail; o "Desfazer" da planilha completa apaga a conta que ela criou e nunca foi usada. Quem já tinha cadastro sem acesso não ganha conta por migration nem na importação (D16): só passa por aqui ao ser criado ou editado, ou pela manutenção coletiva (`POST /alunos/lote/acesso/liberar`, `AcessoEmLote`), que reaproveita {@link #liberarPeloEmail}.
  */
 @Component
 public class AcessoAutomaticoDoAluno {
@@ -43,7 +47,7 @@ public class AcessoAutomaticoDoAluno {
     // shortcut: confere o e-mail com existeEmailNaConsultoria e não captura a violação do índice único (o Postgres já abortou a transação); a corrida de dois cadastros do mesmo e-mail no mesmo instante dá erro e a pessoa repete, troque por insert ... on conflict se isso aparecer.
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean liberarPeloEmail(Aluno aluno) {
-        if (!AcessoAtual.pode("ALUNO_CONVITE") || aluno.getUsuarioId() != null || !aluno.isAtivo() || aluno.isAnonimizado()) {
+        if (!AcessoAtual.pode("ALUNO_CONVITE") || emSuporte() || aluno.getUsuarioId() != null || !aluno.isAtivo() || aluno.isAnonimizado()) {
             return false;
         }
         String email = Emails.normalizar(aluno.getEmail());
@@ -58,6 +62,11 @@ public class AcessoAutomaticoDoAluno {
         alunos.saveAndFlush(aluno);
         auditoria.registrarEvento("ALUNO_ACESSO_LIBERADO", "ALUNO", aluno.getId(), "Liberou o acesso do aluno pelo e-mail do cadastro.");
         return true;
+    }
+
+    private static boolean emSuporte() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte();
     }
 
     /**

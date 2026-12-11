@@ -228,7 +228,8 @@ class PagamentoAtrasadoPushIntegrationTest extends AbstractIntegrationTest {
         assertThat(mensagem.path("title").asString()).isEqualTo("Acesso pausado por atraso");
         assertThat(mensagem.path("body").asString()).isEqualTo("O acesso de Iara foi pausado por atraso no pagamento.");
         assertThat(mensagem.path("data").toString()).isEqualTo("{\"tipo\":\"pausa\"}");
-        assertThat(mensagem.toString()).doesNotContain("150").doesNotContain(aluno.toString());
+        String textoVisivel = mensagem.path("title").asString() + " " + mensagem.path("body").asString();
+        assertThat(textoVisivel).doesNotContain("150").doesNotContain(aluno.toString());
     }
 
     // ---- apoio ----

@@ -84,13 +84,13 @@ for (const largura of [390, 1280]) {
     await expect(abas.getByRole('tab')).toHaveCount(2);
     await expect(abas.getByRole('tab', { name: /^Dia de treino, Seg, Qua e Sex/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('heading', { name: 'Total do dia · Dia de treino' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-variacoes-${largura}.png`), fullPage: true });
 
     // Outra variação: total e refeições são os dela.
     await abas.getByRole('tab', { name: /^Descanso,/ }).click();
     await expect(page.getByRole('heading', { name: 'Total do dia · Descanso' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
     await abrirConfiguracao(page);
     await expect(page.getByRole('textbox', { name: 'Nome da variação' })).toHaveValue('Descanso');
 
@@ -107,7 +107,7 @@ for (const largura of [390, 1280]) {
     await expect(abas.getByRole('tab', { name: /^Descanso \(cópia\), Nenhum dia/ })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByText('Sem dia marcado: Descanso (cópia).')).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`editor-duplicada-${largura}.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(abas.getByRole('tab')).toHaveCount(2);
     // A cópia sumiu: o editor cai na primeira variação; volta ao Descanso.
     await abas.getByRole('tab', { name: /^Descanso,/ }).click();
@@ -173,8 +173,8 @@ for (const largura of [390, 1280]) {
     // "+ Nova variação": vazia, aberta, sem dia e sem refeição.
     await page.getByRole('button', { name: 'Nova variação' }).click();
     await expect(abas.getByRole('tab', { name: /^Variação 3, Nenhum dia$/ })).toHaveAttribute('aria-selected', 'true');
-    await expect(page.getByRole('heading', { name: 'Refeições (0)' })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)0 refeiç/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(abas.getByRole('tab')).toHaveCount(2);
 
     // Excluir pede confirmação; cancelar não muda nada; confirmar exclui com Desfazer.
@@ -188,7 +188,7 @@ for (const largura of [390, 1280]) {
     await painel.getByRole('button', { name: 'Excluir variação' }).click();
     await expect(abas.getByRole('tab')).toHaveCount(1);
     await expect(page.getByText('Dias sem variação: Qui, Sáb e Dom.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(abas.getByRole('tab')).toHaveCount(2);
 
     const salvo = await salvarERetornar(page, pedidos);
@@ -252,7 +252,7 @@ for (const largura of [390, 1280]) {
     const { naoTratadas, errosDaPagina } = await abrirEditor(page, { ...VAZIA, variacoes: [TREINO, { ...DESCANSO, refeicoes: [] }] });
     await page.getByRole('tablist', { name: 'Variações da dieta' }).getByRole('tab', { name: /^Descanso,/ }).click();
     await expect(page.getByText('Nenhuma refeição nesta variação ainda.', { exact: false })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Refeições (0)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)0 refeiç/ })).toBeVisible();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

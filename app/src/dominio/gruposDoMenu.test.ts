@@ -31,28 +31,28 @@ describe('gruposDoMenu', () => {
       item('Alunos', 'Acompanhamento'),
       item('Agenda', 'Acompanhamento'),
       item('Biblioteca', 'Conteúdo'),
-      item('Interessados', 'Negócio'),
-      item('Equipe', 'Configurações'),
-      item('Ajuda', 'Configurações'),
+      item('Interessados', 'Vendas'),
+      item('Financeiro', 'Gestão'),
+      item('Números', 'Gestão'),
     ]);
     expect(blocos.map((b) => [b.grupo, b.itens.map((i) => i.rotulo)])).toEqual([
       [undefined, ['Início']],
       ['Acompanhamento', ['Alunos', 'Agenda']],
       ['Conteúdo', ['Biblioteca']],
-      ['Negócio', ['Interessados']],
-      ['Configurações', ['Equipe', 'Ajuda']],
+      ['Vendas', ['Interessados']],
+      ['Gestão', ['Financeiro', 'Números']],
     ]);
   });
 
   it('item fora do lugar entra no grupo dele sem mudar a ordem dos outros', () => {
-    const blocos = gruposDoMenu([item('Alunos', 'Acompanhamento'), item('Números', 'Negócio'), item('Agenda', 'Acompanhamento')]);
+    const blocos = gruposDoMenu([item('Alunos', 'Acompanhamento'), item('Números', 'Gestão'), item('Agenda', 'Acompanhamento')]);
     expect(blocos.map((b) => b.itens.map((i) => i.rotulo))).toEqual([['Alunos', 'Agenda'], ['Números']]);
   });
 
   it('grupo sem item permitido não vira bloco', () => {
-    // O perfil só vê Alunos e Ajuda: "Negócio" não tem nenhum item depois do filtro de permissão.
-    const blocos = gruposDoMenu([item('Alunos', 'Acompanhamento'), item('Ajuda', 'Configurações')]);
-    expect(blocos.map((b) => b.grupo)).toEqual(['Acompanhamento', 'Configurações']);
+    // O perfil só vê Alunos e Números: "Conteúdo" e "Vendas" não têm nenhum item depois do filtro de permissão.
+    const blocos = gruposDoMenu([item('Alunos', 'Acompanhamento'), item('Números', 'Gestão')]);
+    expect(blocos.map((b) => b.grupo)).toEqual(['Acompanhamento', 'Gestão']);
   });
 
   it('lista vazia, nenhum bloco', () => {
@@ -64,14 +64,14 @@ describe('gruposRecolhidos', () => {
   const todos: GrupoDoMenu[] = [...GRUPOS_DO_MENU];
 
   it('devolve os salvos que têm item permitido, na ordem do menu', () => {
-    expect(gruposRecolhidos(['Negócio', 'Acompanhamento'], todos)).toEqual(['Acompanhamento', 'Negócio']);
+    expect(gruposRecolhidos(['Gestão', 'Acompanhamento'], todos)).toEqual(['Acompanhamento', 'Gestão']);
     expect(gruposRecolhidos([], todos)).toEqual([]);
   });
 
   it('o grupo da tela aberta recolhe como os outros: a função não conhece a tela (D9, 19/11)', () => {
-    expect(gruposRecolhidos(['Acompanhamento', 'Negócio'], todos)).toEqual(['Acompanhamento', 'Negócio']);
+    expect(gruposRecolhidos(['Acompanhamento', 'Gestão'], todos)).toEqual(['Acompanhamento', 'Gestão']);
     // Início (sem grupo) entre os blocos não muda nada.
-    expect(gruposRecolhidos(['Negócio'], [undefined, ...todos])).toEqual(['Negócio']);
+    expect(gruposRecolhidos(['Gestão'], [undefined, ...todos])).toEqual(['Gestão']);
   });
 
   it('id desconhecido é ignorado', () => {
@@ -79,19 +79,23 @@ describe('gruposRecolhidos', () => {
   });
 
   it('grupo sem item permitido continua sumindo: não aparece nem recolhido', () => {
-    expect(gruposRecolhidos(['Negócio', 'Conteúdo'], ['Conteúdo', 'Configurações'])).toEqual(['Conteúdo']);
+    expect(gruposRecolhidos(['Gestão', 'Conteúdo'], ['Conteúdo', 'Vendas'])).toEqual(['Conteúdo']);
+  });
+
+  it('preferência salva com os grupos antigos (Negócio, Configurações) é ignorada sem quebrar os novos', () => {
+    expect(gruposRecolhidos(['Negócio', 'Configurações', 'Vendas'], todos)).toEqual(['Vendas']);
   });
 });
 
 describe('alternarGrupoRecolhido', () => {
   it('recolhe o grupo aberto e abre o recolhido', () => {
-    expect(alternarGrupoRecolhido([], 'Negócio')).toEqual(['Negócio']);
-    expect(alternarGrupoRecolhido(['Negócio'], 'Negócio')).toEqual([]);
+    expect(alternarGrupoRecolhido([], 'Gestão')).toEqual(['Gestão']);
+    expect(alternarGrupoRecolhido(['Gestão'], 'Gestão')).toEqual([]);
   });
 
   it('mantém a ordem do menu, sem repetir, e descarta o que não é grupo', () => {
-    expect(alternarGrupoRecolhido(['Negócio', 'Negócio', 'Xis'], 'Acompanhamento')).toEqual(['Acompanhamento', 'Negócio']);
-    expect(alternarGrupoRecolhido(['Negócio', 'Conteúdo', 'Negócio'], 'Conteúdo')).toEqual(['Negócio']);
+    expect(alternarGrupoRecolhido(['Gestão', 'Gestão', 'Xis'], 'Acompanhamento')).toEqual(['Acompanhamento', 'Gestão']);
+    expect(alternarGrupoRecolhido(['Gestão', 'Conteúdo', 'Gestão'], 'Conteúdo')).toEqual(['Gestão']);
   });
 });
 
@@ -136,27 +140,36 @@ describe('rotuloCurtoDoMenu', () => {
 });
 
 describe('MENU_DO_TREINADOR', () => {
-  it('Início no topo, sem grupo, e os grupos do D6 na ordem de GRUPOS_DO_MENU', () => {
+  it('Início no topo, os grupos na ordem de GRUPOS_DO_MENU e o rodapé por último', () => {
     expect(MENU_DO_TREINADOR[0]).toEqual({ caminho: '/treinador' });
-    const grupos = MENU_DO_TREINADOR.slice(1).map((m) => m.grupo);
+    const doMeio = MENU_DO_TREINADOR.slice(1).filter((m) => !m.rodape);
+    const grupos = doMeio.map((m) => m.grupo);
     expect(grupos.every((g) => g !== undefined)).toBe(true);
-    expect([...new Set(grupos)]).toEqual([...GRUPOS_DO_MENU]);
     // Cada grupo contínuo: a lista não volta a um grupo que já fechou.
     expect(grupos.filter((g, i) => i === 0 || g !== grupos[i - 1])).toEqual([...GRUPOS_DO_MENU]);
+    const rodape = MENU_DO_TREINADOR.slice(1 + doMeio.length);
+    expect(rodape.every((m) => m.rodape && !m.grupo)).toBe(true);
   });
 
-  it('Financeiro é o primeiro do grupo Negócio (R1128-C43)', () => {
-    expect(MENU_DO_TREINADOR.filter((m) => m.grupo === 'Negócio').map((m) => m.caminho)[0]).toBe('/treinador/financeiro');
+  it('o menu do dia a dia tem 11 itens, cada um num lugar só (10/12)', () => {
+    const porGrupo = (g: GrupoDoMenu) => MENU_DO_TREINADOR.filter((m) => m.grupo === g).map((m) => m.caminho.replace('/treinador/', ''));
+    expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'agenda', 'comunidade', 'satisfacao']);
+    expect(porGrupo('Conteúdo')).toEqual(['planejamento', 'biblioteca']);
+    expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine']);
+    expect(porGrupo('Gestão')).toEqual(['financeiro', 'contratos', 'numeros']);
+    expect(MENU_DO_TREINADOR.filter((m) => m.rodape).map((m) => m.caminho)).toEqual(['/treinador/configuracoes', '/treinador/ajuda', '/treinador/novidades', '/treinador/perfil']);
+    const caminhos = MENU_DO_TREINADOR.flatMap((m) => [m.caminho, ...(m.tambem ?? [])]);
+    expect(new Set(caminhos).size).toBe(caminhos.length);
   });
 
-  it('a barra do celular (Início, Alunos, Biblioteca, Planejamento, Perfil) fica na mesma ordem', () => {
-    const barra = ['/treinador', '/treinador/alunos', '/treinador/biblioteca', '/treinador/planejamento', '/treinador/perfil'];
+  it('a barra do celular (Início, Alunos, Planejamento, Biblioteca, Perfil) segue a ordem do menu', () => {
+    const barra = ['/treinador', '/treinador/alunos', '/treinador/planejamento', '/treinador/biblioteca', '/treinador/perfil'];
     expect(MENU_DO_TREINADOR.map((m) => m.caminho).filter((c) => barra.includes(c))).toEqual(barra);
   });
 });
 
 describe('naOrdemDoMenu', () => {
-  it('ordena pelo menu e preenche grupo e tambem, mantendo os outros campos', () => {
+  it('ordena pelo menu e preenche grupo, rodapé e tambem, mantendo os outros campos', () => {
     const itens = naOrdemDoMenu([
       { caminho: '/treinador/ajuda', rotulo: 'Ajuda' },
       { caminho: '/treinador', rotulo: 'Início' },
@@ -164,8 +177,8 @@ describe('naOrdemDoMenu', () => {
     ]);
     expect(itens).toEqual([
       { caminho: '/treinador', rotulo: 'Início', grupo: undefined },
-      { caminho: '/treinador/numeros', rotulo: 'Números', grupo: 'Negócio' },
-      { caminho: '/treinador/ajuda', rotulo: 'Ajuda', grupo: 'Configurações', tambem: ['/treinador/termos'] },
+      { caminho: '/treinador/numeros', rotulo: 'Números', grupo: 'Gestão' },
+      { caminho: '/treinador/ajuda', rotulo: 'Ajuda', grupo: undefined, rodape: 'Ajuda' },
     ]);
   });
 
@@ -176,9 +189,11 @@ describe('naOrdemDoMenu', () => {
 
 describe('posicaoNoMenu', () => {
   it('o próprio item, a tela aberta por ele (tambem) e a subpágina', () => {
-    expect(posicaoNoMenu('/treinador/numeros')).toMatchObject({ grupo: 'Negócio', propria: true });
-    expect(posicaoNoMenu('/treinador/marca')).toMatchObject({ grupo: 'Configurações', propria: false });
-    expect(posicaoNoMenu('/treinador/termos')).toMatchObject({ grupo: 'Configurações', propria: false });
+    expect(posicaoNoMenu('/treinador/numeros')).toMatchObject({ grupo: 'Gestão', propria: true });
+    expect(posicaoNoMenu('/treinador/equipe')).toMatchObject({ rodape: 'Configurações', propria: false });
+    expect(posicaoNoMenu('/treinador/importacao/nova')).toMatchObject({ rodape: 'Configurações', propria: false });
+    expect(posicaoNoMenu('/treinador/termos')).toMatchObject({ rodape: 'Configurações', propria: false });
+    expect(posicaoNoMenu('/treinador/ajuda')).toMatchObject({ rodape: 'Ajuda', propria: true });
     expect(posicaoNoMenu('/treinador/alunos/novo')).toMatchObject({ grupo: 'Acompanhamento', propria: false });
     expect(posicaoNoMenu('/treinador')).toEqual({ grupo: undefined, indice: 0, propria: true });
   });
@@ -192,7 +207,8 @@ describe('posicaoNoMenu', () => {
 describe('naConta', () => {
   it('as telas do menu da conta, e as subpáginas delas, acendem o botão da conta', () => {
     expect(naConta('/treinador/marca')).toBe(true);
-    expect(naConta('/treinador/configuracoes')).toBe(true);
+    // Configurações tem a engrenagem própria no rodapé: não acende a conta junto.
+    expect(naConta('/treinador/configuracoes')).toBe(false);
     expect(naConta('/treinador/ajustes')).toBe(true);
     expect(naConta('/treinador/minha-conta/faturas')).toBe(true);
     expect(naConta('/treinador')).toBe(false);

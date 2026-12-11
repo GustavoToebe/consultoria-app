@@ -24,9 +24,13 @@ async function abrirPlano(page: Page, comProblema = false, ajustar?: (d: ReturnT
       ajustar?.(d);
       return json(route, d);
     },
+    // O botão de estado da validação só aparece depois do primeiro "Validar" (10/12).
+    [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
   });
   await page.goto(`/treinador/treinos/${PLANO_ID}`);
-  await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões · 0 exercícios · 0 séries', { exact: true })).toBeVisible();
+  // Plano vazio: os totais da linha "Sessões" em selos (10/12), "0 sessões", "0 exercícios" e "0 séries".
+  await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões', { exact: true })).toBeVisible();
+  if (!esperarSessao) for (const t of ['0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
   return api;
 }
 
@@ -142,7 +146,6 @@ test.describe('PC (1280)', () => {
   test('"Ir à primeira pendência": escolhe exercício e bloco e foca o campo fora da barra grudada', async ({ page }) => {
     const api = await abrirPlano(page, true);
     const estado = page.getByRole('button', { name: /· Ir à primeira pendência$/ });
-    await expect(estado).toBeVisible();
     // Erro = ícone na cor da gravidade (e o nome acessível diz); a borda fica para a seleção e a faixa para a categoria.
     // Séries no padrão da dieta (19/11): a linha sempre tem o chevron; o ícone do problema é o segundo desenho.
     await expect(bloco(page, 2).locator('svg')).toHaveCount(1);
@@ -150,6 +153,9 @@ test.describe('PC (1280)', () => {
     await expect(bloco(page, 2)).toHaveAccessibleName(/, com problema a corrigir$/);
     await expect(bloco(page, 2)).toHaveAttribute('aria-expanded', 'false');
     await expect(bloco(page, 2).locator('svg')).toHaveCount(2);
+    // O botão de estado vem depois do primeiro "Validar" (10/12, como na dieta).
+    await page.getByRole('button', { name: 'Validar', exact: true }).click();
+    await expect(estado).toBeVisible();
     await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(0);
     await estado.click();
     await expect(page.getByRole('button', { name: /^Exercício 2 de 7:/ })).toHaveAttribute('aria-current', 'true');
@@ -164,6 +170,7 @@ test.describe('PC (1280)', () => {
 
   test('sem pendência, o plano do aluno diz "Pronto para publicar"; totais no cabeçalho da sessão e distribuição recolhível', async ({ page }) => {
     await abrirPlano(page, false);
+    await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
     await expect(page.getByText(/^Segunda · Treino · \d+ exercícios · \d+ séries · \d+ de trabalho$/)).toBeVisible();
@@ -212,11 +219,11 @@ test.describe('PC (1280)', () => {
     // Salvamento separado da validação: renomeado sem salvar, o selo diz e "Aplicar ao aluno" pede para salvar antes.
     await expect(page.getByText('Alterações não salvas', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
-    // O cabeçalho rola e a barra fina fica fixa (03/12): o motivo fica escrito sob o botão, como no celular, sem dica.
+    // As ações na linha do título (10/12, o arranjo do treino do aluno): o motivo vai na dica, ao passar o mouse.
     const aplicar = page.getByRole('button', { name: /^Aplicar ao aluno/ });
     await expect(aplicar).toBeDisabled();
-    await expect(page.getByText('Salve o modelo antes.', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('dica-do-botao')).toHaveCount(0);
+    await aplicar.hover();
+    await expect(page.getByTestId('dica-do-botao')).toHaveText('Salve o modelo antes.');
     expect(await semRolagemLateral(page)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
   });

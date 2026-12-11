@@ -42,6 +42,27 @@ public interface AtualizacaoRepository extends JpaRepository<Atualizacao, UUID> 
     List<LinhaAtualizacao> linhasDosAlunos(Collection<UUID> alunoIds);
 
     /**
+     * "Para revisar" é uma regra só (10/12): toda atualização ENVIADA de aluno ativo, de qualquer pasta (a vigente e as
+     * anteriores), uma linha por atualização. Sem exigir acesso ao app, como os Números. {@code pastaAnterior}: a pasta da
+     * atualização não é a vigente (a do treino ativo ou, sem ele, a da dieta ativa; sem plano ativo, toda pasta é anterior).
+     */
+    String ENVIADAS = "select new br.com.treinos.api.atualizacoes.LinhaAtualizacao(a.id, a.nome, p.id, p.fim, u.id, "
+            + "u.dataAtualizacao, u.atrasoAte, u.estado, a.responsavelId, "
+            + "case when p.id = coalesce(t.pastaId, d.pastaId) then false else true end) from Atualizacao u "
+            + "join Aluno a on a.id = u.alunoId join PastaPlano p on p.id = u.pastaId "
+            + "left join PlanoTreino t on t.alunoId = a.id and t.ativo = true "
+            + "left join PlanoDieta d on d.alunoId = a.id and d.ativo = true "
+            + "where u.estado = 'ENVIADA' and a.ativo = true ";
+
+    /** {@link #ENVIADAS} do escopo ({@code responsavelId} nulo = todos): fila, contagens, painel e Números. */
+    @Query(ENVIADAS + "and (:responsavelId is null or a.responsavelId = :responsavelId) order by a.nome asc, u.dataAtualizacao asc")
+    List<LinhaAtualizacao> enviadas(UUID responsavelId);
+
+    /** {@link #ENVIADAS} de uma página da lista de alunos, a mais antiga primeiro. */
+    @Query(ENVIADAS + "and a.id in :alunoIds order by u.dataAtualizacao asc")
+    List<LinhaAtualizacao> enviadasDosAlunos(Collection<UUID> alunoIds);
+
+    /**
      * Atualizações enviadas ou revisadas do aluno com as respostas e o conteúdo da versão respondida, da mais recente
      * para a mais antiga, numa consulta só (evolução das respostas). JPQL: o {@code @TenantId} vale nas duas entidades.
      */

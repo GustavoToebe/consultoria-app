@@ -8,6 +8,7 @@ import {
   iniciarPwaWeb,
   notificarLimpezaDeSessaoPwa,
   sincronizarThemeColorWeb,
+  useAlturaDaBarraDeTitulo,
 } from './estadoPwa';
 
 jest.mock('./estadoPwa', () => jest.requireActual('./estadoPwa.web'));
@@ -346,6 +347,51 @@ describe('PWA no cliente web', () => {
     });
 
     expect(r.root.findByProps({ testID: 'folha-guia-ios' })).toBeTruthy();
+  });
+
+  it('barra de título do PWA no PC: altura só com o overlay visível, reage ao geometrychange e conta como instalado', () => {
+    const env = montarAmbienteWeb();
+    const { Text } = require('react-native');
+    const Altura = () => <Text>{useAlturaDaBarraDeTitulo()}</Text>;
+    let r!: ReactTestRenderer;
+
+    // Aba comum do navegador (sem a API): 0.
+    act(() => {
+      r = create(<Altura />);
+    });
+    expect(r.toJSON()).toMatchObject({ children: ['0'] });
+    act(() => r.unmount());
+
+    const emissor = criarEmissor();
+    const overlay = { ...emissor, visible: false, getTitlebarAreaRect: () => ({ x: 0, y: 0, width: 1100, height: 32.6 }) };
+    Object.assign(globalThis.navigator, { windowControlsOverlay: overlay });
+    act(() => {
+      r = create(<Altura />);
+    });
+    expect(r.toJSON()).toMatchObject({ children: ['0'] });
+
+    act(() => {
+      overlay.visible = true;
+      emissor.disparar('geometrychange');
+    });
+    expect(r.toJSON()).toMatchObject({ children: ['33'] });
+
+    // A pessoa recolhe a barra pelo botão do Chrome.
+    act(() => {
+      overlay.visible = false;
+      emissor.disparar('geometrychange');
+    });
+    expect(r.toJSON()).toMatchObject({ children: ['0'] });
+    act(() => r.unmount());
+    expect(emissor.removeEventListener).toHaveBeenCalledWith('geometrychange', expect.any(Function));
+
+    act(() => {
+      desligarPwa = iniciarPwaWeb();
+    });
+    expect((globalThis.window as unknown as { matchMedia: jest.Mock }).matchMedia).toHaveBeenCalledWith(
+      '(display-mode: standalone), (display-mode: window-controls-overlay)',
+    );
+    expect(env.register).toHaveBeenCalled();
   });
 });
 

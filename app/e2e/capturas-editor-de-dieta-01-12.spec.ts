@@ -87,7 +87,7 @@ async function abrir(page: Page, contexto: Contexto, largura: number, tema: Tema
     [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
   });
   await page.goto(contexto === 'aluno' ? `/treinador/dietas/${PLANO_ID}` : `/treinador/planejamento/modelo/${MODELO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible({ timeout: 30_000 });
 }
 
 const duasColunas = (page: Page) => page.getByRole('group', { name: 'Complementos do plano' }).isVisible();

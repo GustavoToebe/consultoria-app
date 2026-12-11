@@ -31,6 +31,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { tituloDaPagina } from '../dominio/telas';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
+import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
 import { iniciarPwaWeb, sincronizarThemeColorWeb } from '../pwa/estadoPwa';
 import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
@@ -111,8 +112,10 @@ function Conteudo() {
   return (
     <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
       <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
-      <BarraAtualizacaoPwa />
+      <BarraDeTituloPwa>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+        <BarraAtualizacaoPwa />
+      </BarraDeTituloPwa>
     </View>
   );
 }

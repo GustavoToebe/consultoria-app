@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { CARTOES_DE_CONFIGURACAO } from '../src/dominio/configuracoes';
 import { ROTA_INTEIRA_DO_ITEM } from '../src/dominio/rotasDasConfiguracoes';
 import { CONSULTORIA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
@@ -65,7 +66,9 @@ async function margensDoItem(page: Page) {
 const RECUO_MAXIMO = 48;
 // Termos e privacidade fica de fora: na área larga (2560) o bloco de três colunas para em 1488 com margem igual dos dois lados,
 // regra de 28/11 que `termos.spec.ts` confere; colá-lo à lista espera a decisão (em 1920 ele já preenche a área).
-const FORA = new Set(['termos']);
+// Os que mudaram de lugar (10/12) só redirecionam: Metodologias, Formulários, Contratos e Ajuda saem de Configurações, e a
+// Planilha completa e o Dicionário viraram abas da Importação (medida pelo item Importação).
+const FORA = new Set(['termos', 'planilha-completa', 'dicionario-da-importacao', ...CARTOES_DE_CONFIGURACAO.filter((c) => c.lugar).map((c) => c.id)]);
 
 for (const largura of [1920, 2560]) {
   test(`${largura}: todo item de Configurações começa colado à lista, sem faixa vazia entre os dois`, async ({ page }) => {

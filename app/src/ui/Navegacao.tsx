@@ -21,6 +21,7 @@ import {
   rotuloCurtoDoMenu,
   sinaisDoIconeDoGrupo,
   type GrupoDoMenu,
+  type RodapeDoMenu,
 } from '../dominio/gruposDoMenu';
 import { mesmaTela } from '../dominio/mesmaTela';
 import type { Marca } from '../api/tipos';
@@ -55,6 +56,8 @@ export interface ItemMenu {
   rotuloCurto?: string;
   /** Grupo do menu lateral (título no PC, fio no trilho); sem grupo, o item fica no topo. A barra do celular ignora. */
   grupo?: GrupoDoMenu;
+  /** Atalho do rodapé do menu lateral (Configurações, Ajuda), fixo acima da conta, fora da lista que rola. */
+  rodape?: RodapeDoMenu;
   href: Href;
   /** Caminho que marca o item como ativo (o item fica ativo também nas subpáginas). */
   caminho: string;
@@ -152,7 +155,9 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
     // PC minimizado (72 px): o Início fica com a dica e cada grupo é um ícone com submenu (submenu dos grupos, 18/11).
     const comDica = recolhido && !trilho;
     // Grupos (N29): título no menu aberto; no trilho do tablet, um fio. O leitor de tela ouve o nome do grupo nos dois.
-    const doMenu = gruposDoMenu(itens.filter((item) => !item.soCelular));
+    const doMenu = gruposDoMenu(itens.filter((item) => !item.soCelular && !item.rodape));
+    // Configurações e Ajuda (10/12) no rodapé fixo, acima da conta: fora da rolagem e dos grupos, com o mesmo item do menu.
+    const doRodape = itens.filter((item) => !item.soCelular && item.rodape);
     // Só o menu aberto recolhe grupo (D1) e todo grupo recolhe, o da tela aberta também (D9, 19/11): abrir uma tela não mexe
     // na escolha. Recolhido, o título do grupo da tela leva a barrinha e o `aria-current` do item atual.
     const grupoDaTela = posicaoNoMenu(caminho)?.grupo;
@@ -218,7 +223,19 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
           <ScrollView nativeID={ROLAGEM_DO_MENU} style={estilos.rolagem} showsVerticalScrollIndicator={!recolhido}
             onScroll={comDica ? () => { medirDica(); submenu.aoRolar(); } : undefined} scrollEventThrottle={32}
             contentContainerStyle={[estilos.blocos, estilos.folgaDoFoco]}>{blocos}</ScrollView>
-          {conta ? <View style={[estilos.rodapeDoMenu, { borderTopColor: cores.divisor }]}>{conta}</View> : null}
+          {conta || doRodape.length > 0 ? (
+            <View style={[estilos.rodapeDoMenu, { borderTopColor: cores.divisor }]}>
+              {doRodape.length > 0 ? (
+                <View style={[estilos.bloco, estilos.folgaDoFoco]}>
+                  {doRodape.map((item) => (
+                    <ItemNavegacao key={item.caminho} item={item} lateral recolhido={recolhido} trilho={trilho}
+                      aoMostrarDica={comDica ? mostrarDica : undefined} aoEsconderDica={comDica ? esconderDica : undefined} />
+                  ))}
+                </View>
+              ) : null}
+              {conta}
+            </View>
+          ) : null}
           {!trilho && dicaAtual && !doSubmenu ? (
             <View pointerEvents="none" accessible={false} style={[
               estilos.dica,

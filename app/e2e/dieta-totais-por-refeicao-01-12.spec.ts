@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 
 /**
  * "Por refeição" e "Total da opção A" mais legíveis (01/12, plano `docs/planos/dieta-totais-por-refeicao-e-opcao-01-12.md`),
@@ -71,11 +71,12 @@ async function abrirEditor(page: Page, contexto: 'aluno' | 'modelo', tema: Tema)
     'GET /alimentos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
   });
   await page.goto(contexto === 'aluno' ? `/treinador/dietas/${PLANO_ID}` : `/treinador/planejamento/modelo/${MODELO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible({ timeout: 30_000 });
   return api;
 }
 

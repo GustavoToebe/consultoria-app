@@ -213,6 +213,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       'GET /alimentos': { corpo: [ARROZ, FRANGO] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);

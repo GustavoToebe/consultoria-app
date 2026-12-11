@@ -1,14 +1,14 @@
 import { temFuncionalidade } from './funcionalidadesDoPlano';
-import { posicaoNoMenu, type GrupoDoMenu } from './gruposDoMenu';
+import { posicaoNoMenu, type GrupoDoMenu, type RodapeDoMenu } from './gruposDoMenu';
 import { podeAcessarTela } from './permissoes';
 import { NOME_DA_VITRINE_DE_CONSULTORIAS, NOME_DO_PRODUTO } from './produto';
 import { rotaInteiraDoCaminho } from './rotasDasConfiguracoes';
 
 /**
  * Seção de uma tela na busca global: o grupo do menu lateral (D24 de `docs/planos/auditoria-ficha.md`, os mesmos do
- * D6), tirado de `MENU_DO_TREINADOR`. `null` = o Início, no topo e sem título, como no menu.
+ * D6) ou o atalho do rodapé (Configurações, Ajuda), tirado de `MENU_DO_TREINADOR`. `null` = o Início, no topo e sem título.
  */
-export type SecaoDeTela = GrupoDoMenu | null;
+export type SecaoDeTela = GrupoDoMenu | RodapeDoMenu | null;
 
 export interface TelaDoCatalogo {
   id: string;
@@ -25,6 +25,8 @@ export interface TelaDoCatalogo {
   acao?: boolean;
   /** Funcionalidade do plano (`MOBILIDADE`, `PDF`, `EQUIPE`) de que o item depende; desligada, o item some. Ausente = sempre. */
   funcionalidade?: string;
+  /** Onde o item mora dentro da seção ("Planejamento › Treino"), mostrado na legenda no lugar da seção sozinha e buscável. */
+  lugar?: string;
 }
 
 /**
@@ -38,20 +40,23 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'atualizacoes', rotulo: 'Atualizações', href: '/treinador/atualizacoes', palavras: ['check-in', 'checkin', 'revisar', 'feedback', 'atraso'], permissao: null },
   { id: 'agenda', rotulo: 'Agenda', href: '/treinador/agenda', palavras: ['semana', 'calendario', 'proximas', 'vencem', 'dias', 'prazos', 'compromissos', 'consultas', 'retornos', 'horarios', 'presencial', 'mes', 'ano', 'eventos', 'agendas'], permissao: null },
   { id: 'comunidade', rotulo: 'Comunidade', href: '/treinador/comunidade', palavras: ['mural', 'auloes', 'aulas', 'videos', 'comunidade'], permissao: null },
+  { id: 'satisfacao', rotulo: 'Satisfação', href: '/treinador/satisfacao', palavras: ['nps', 'pesquisa', 'avaliacao', 'nota', 'opiniao', 'feedback', 'promotores', 'detratores', 'satisfeito', 'reclamacao'], permissao: null },
+  { id: 'planejamento', rotulo: 'Planejamento', href: '/treinador/planejamento', palavras: ['modelos', 'treinos', 'dietas', 'mobilidade', 'pacotes', 'receitas', 'formularios'], permissao: null },
   { id: 'biblioteca', rotulo: 'Biblioteca', href: '/treinador/biblioteca', palavras: ['exercicios', 'alimentos', 'suplementos', 'videos', 'catalogo', 'conteudo'], permissao: null },
-  { id: 'planejamento', rotulo: 'Planejamento', href: '/treinador/planejamento', palavras: ['modelos', 'treinos', 'dietas', 'mobilidade', 'pacotes', 'receitas'], permissao: null },
   { id: 'interessados', rotulo: 'Interessados', href: '/treinador/interessados', palavras: ['inscricoes', 'inscricao', 'link de inscricao', 'fila', 'candidatos', 'novos alunos', 'whatsapp', 'captacao'], permissao: null },
+  { id: 'vitrine', rotulo: 'Vitrine', href: '/treinador/vitrine', palavras: ['loja', 'produtos', 'itens', 'planilhas', 'roupas', 'preco especial', 'promocao', 'black friday', 'cupom', 'venda'], permissao: null },
   { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
   { id: 'contratos', rotulo: 'Contratos', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico'], permissao: null },
-  { id: 'layouts', rotulo: 'Layouts', href: '/treinador/layouts', palavras: ['layout', 'modelos', 'mensagens', 'email', 'e-mail', 'whatsapp', 'impressao', 'tags', 'comunicacao'], permissao: null },
-  { id: 'satisfacao', rotulo: 'Satisfação', href: '/treinador/satisfacao', palavras: ['nps', 'pesquisa', 'avaliacao', 'nota', 'opiniao', 'feedback', 'promotores', 'detratores', 'satisfeito', 'reclamacao'], permissao: null },
-  { id: 'vitrine', rotulo: 'Vitrine', href: '/treinador/vitrine', palavras: ['loja', 'produtos', 'itens', 'planilhas', 'roupas', 'preco especial', 'promocao', 'black friday', 'cupom', 'venda'], permissao: null },
   { id: 'numeros', rotulo: 'Números', href: '/treinador/numeros', palavras: ['relatorio', 'contagem', 'alunos ativos', 'meses', 'no prazo', 'atrasadas'], permissao: null },
-  { id: 'equipe', rotulo: 'Equipe', href: '/treinador/equipe', palavras: ['membros', 'usuarios', 'perfis', 'permissoes', 'convites'], permissao: null },
-  { id: 'importacao', rotulo: 'Importação', href: '/treinador/importacao', palavras: ['planilha', 'xlsx', 'csv', 'importar alunos', 'importar pesos', 'importar alimentos', 'importar exercicios'], permissao: null },
+  // A Ajuda antes de Configurações (o rodapé mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
   { id: 'ajuda', rotulo: 'Ajuda', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'perguntas', 'conhecer o menu'], permissao: null },
+  { id: 'configuracoes', rotulo: 'Configurações', href: '/treinador/configuracoes', palavras: ['ajustes', 'preferencias', 'opcoes', 'configurar'], permissao: null },
   { id: 'novidades', rotulo: 'Novidades', href: '/treinador/novidades', palavras: ['o que mudou', 'atualizacoes do app', 'lancamentos', 'melhorias', 'correcoes', 'versao nova', 'changelog'], permissao: null },
-  { id: 'auditoria', rotulo: 'Auditoria', href: '/treinador/auditoria', palavras: ['historico', 'registro de acoes', 'log', 'eventos'], permissao: null },
+  // Moram em Configurações (10/12): a legenda diz o grupo de lá.
+  { id: 'layouts', rotulo: 'Layouts', href: '/treinador/layouts', palavras: ['layout', 'modelos', 'mensagens', 'email', 'e-mail', 'whatsapp', 'impressao', 'tags', 'comunicacao'], permissao: null, lugar: 'Configurações › Consultoria' },
+  { id: 'equipe', rotulo: 'Equipe', href: '/treinador/equipe', palavras: ['membros', 'usuarios', 'perfis', 'permissoes', 'convites'], permissao: null, lugar: 'Configurações › Equipe' },
+  { id: 'auditoria', rotulo: 'Auditoria', href: '/treinador/auditoria', palavras: ['historico', 'registro de acoes', 'log', 'eventos'], permissao: null, lugar: 'Configurações › Equipe' },
+  { id: 'importacao', rotulo: 'Importação', href: '/treinador/importacao', palavras: ['planilha', 'xlsx', 'csv', 'importar alunos', 'importar pesos', 'importar alimentos', 'importar exercicios', 'dicionario'], permissao: null, lugar: 'Configurações › Dados' },
   // "sair" não abre tela (é o último item do menu da conta); "senha" acha as duas telas que tratam dela.
   { id: 'meus-dados', rotulo: 'Meus dados', href: '/treinador/meus-dados', palavras: ['nome', 'email', 'telefone', 'senha', 'trocar senha', 'perfil', 'acesso'], permissao: null },
   { id: 'seguranca', rotulo: 'Segurança', href: '/treinador/seguranca', palavras: ['senha', 'verificacao em duas etapas', 'duas etapas', '2fa', 'mfa', 'autenticador', 'codigo', 'codigos de recuperacao', 'qr'], permissao: null },
@@ -59,33 +64,35 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'marca', rotulo: 'Marca', href: '/treinador/marca', palavras: ['logo', 'cores', 'tema', 'identidade', 'visual', 'nome'], permissao: null },
   { id: 'documentos-pdf', rotulo: 'Documentos (PDF)', href: '/treinador/documentos', palavras: ['pdf', 'documentos', 'tema', 'modelo', 'tema do pdf', 'impressao'], permissao: 'MARCA_ALTERAR', funcionalidade: 'PDF' },
   { id: 'ajustes', rotulo: 'Aparência e preferências', href: '/treinador/ajustes', palavras: ['ajustes', 'preferencias', 'tema', 'escuro', 'claro', 'contraste', 'tamanho do texto', 'fonte', 'animacoes', 'vibracao'], permissao: null },
-  { id: 'configuracoes', rotulo: 'Configurações', href: '/treinador/configuracoes', palavras: ['ajustes', 'preferencias', 'opcoes', 'configurar'], permissao: null },
   { id: 'termos', rotulo: 'Termos e privacidade', href: '/treinador/termos', palavras: ['termo de uso', 'aviso de privacidade', 'lgpd', 'dados pessoais', 'politica'], permissao: null },
 
   { id: 'ergogenicos', rotulo: 'Outros (medicação e ergogênicos)', href: '/treinador/biblioteca?aba=ergogenicos', palavras: ['biblioteca', 'outros', 'ergogenicos', 'medicacao', 'categorias'], permissao: 'ERGOGENICO_LER', acao: true },
   { id: 'novo-compromisso', rotulo: 'Novo compromisso', href: '/treinador/agenda?novo=1', palavras: ['marcar consulta', 'marcar retorno', 'agendar', 'horario', 'compromisso', 'agenda presencial'], permissao: 'AGENDA_ALTERAR', acao: true },
   { id: 'novo-evento', rotulo: 'Novo evento', href: '/treinador/agenda?novo=evento', palavras: ['evento', 'criar evento', 'reuniao', 'lembrete pessoal', 'compromisso pessoal', 'agenda pessoal'], permissao: 'AGENDA_ALTERAR', acao: true },
-  { id: 'planilha-completa', rotulo: 'Importar planilha completa', href: '/treinador/importacao/planilha-completa', palavras: ['planilha completa', 'migrar', 'migracao', 'trazer alunos', 'importar treinos', 'importar dietas', 'outra plataforma'], permissao: 'ALUNO_ALTERAR', acao: true },
+  { id: 'planilha-completa', rotulo: 'Importar planilha completa', href: '/treinador/importacao/planilha-completa', palavras: ['planilha completa', 'migrar', 'migracao', 'trazer alunos', 'importar treinos', 'importar dietas', 'outra plataforma'], permissao: 'ALUNO_ALTERAR', acao: true, lugar: 'Configurações › Importação' },
+  { id: 'dicionario-da-importacao', rotulo: 'Dicionário da importação', href: '/treinador/importacao?aba=dicionario', palavras: ['dicionario', 'apelidos', 'abreviacoes', 'termos', 'importacao assistida', 'sinonimos'], permissao: 'ALUNO_ALTERAR', acao: true, lugar: 'Configurações › Importação' },
   { id: 'novo-aluno', rotulo: 'Novo aluno', href: '/treinador/alunos/novo', palavras: ['cadastrar aluno', 'adicionar aluno', 'criar aluno'], permissao: 'ALUNO_ALTERAR', acao: true },
   { id: 'atualizacoes-revisar', rotulo: 'Atualizações para revisar', href: '/treinador/atualizacoes?situacao=PARA_REVISAR', palavras: ['check-in', 'checkin', 'feedback', 'pendentes'], permissao: null, acao: true },
   { id: 'atualizacoes-atrasadas', rotulo: 'Atualizações atrasadas', href: '/treinador/atualizacoes?situacao=ATRASADAS', palavras: ['check-in', 'checkin', 'atraso', 'vencidas'], permissao: null, acao: true },
   { id: 'novo-modelo', rotulo: 'Novo modelo', href: '/treinador/planejamento?novo=1', palavras: ['criar modelo', 'novo treino', 'nova dieta', 'novo pacote', 'adicionar modelo'], permissao: 'MODELO_ALTERAR', acao: true },
-  { id: 'questionarios', rotulo: 'Questionários de atualização', href: '/treinador/planejamento?aba=atualizacao', palavras: ['check-in', 'checkin', 'atualizacao', 'perguntas', 'formulario', 'questionario'], permissao: 'QUESTIONARIO_LER', acao: true },
-  { id: 'novo-questionario', rotulo: 'Novo questionário', href: '/treinador/planejamento?aba=atualizacao&novo=1', palavras: ['criar questionario', 'novo check-in', 'nova atualizacao', 'adicionar questionario'], permissao: 'QUESTIONARIO_ALTERAR', acao: true },
-  { id: 'anamneses', rotulo: 'Anamneses', href: '/treinador/planejamento?aba=anamnese', palavras: ['anamnese', 'questionario inicial', 'formulario inicial', 'avaliacao inicial', 'perguntas'], permissao: 'QUESTIONARIO_LER', acao: true },
-  { id: 'perguntas-inscricao', rotulo: 'Perguntas da inscrição', href: '/treinador/planejamento?aba=inscricao', palavras: ['quero ser aluno', 'inscricao', 'formulario de inscricao', 'perguntas da inscricao', 'interessados'], permissao: 'QUESTIONARIO_LER', acao: true },
-  { id: 'nova-anamnese', rotulo: 'Nova anamnese', href: '/treinador/planejamento?aba=anamnese&novo=1', palavras: ['criar anamnese', 'nova anamnese', 'adicionar anamnese'], permissao: 'QUESTIONARIO_ALTERAR', acao: true },
-  { id: 'convidar-membro', rotulo: 'Convidar membro', href: '/treinador/equipe', palavras: ['convidar', 'novo usuario', 'adicionar membro', 'novo membro', 'convite da equipe'], permissao: 'USUARIO_ALTERAR', acao: true, funcionalidade: 'EQUIPE' },
+  // Casa única das metodologias e dos formulários (10/12): o Planejamento; a legenda diz a aba.
+  { id: 'metodologias', rotulo: 'Metodologias', href: '/treinador/planejamento?aba=treino&tipo=metodologia', palavras: ['metodologia', 'series', 'preparacao', 'receitas', 'treino'], permissao: 'MODELO_LER', acao: true, lugar: 'Planejamento › Treino' },
+  { id: 'questionarios', rotulo: 'Questionários de atualização', href: '/treinador/planejamento?aba=atualizacao', palavras: ['check-in', 'checkin', 'atualizacao', 'perguntas', 'formulario', 'questionario'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'novo-questionario', rotulo: 'Novo questionário', href: '/treinador/planejamento?aba=atualizacao&novo=1', palavras: ['criar questionario', 'novo check-in', 'nova atualizacao', 'adicionar questionario'], permissao: 'QUESTIONARIO_ALTERAR', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'anamneses', rotulo: 'Anamneses', href: '/treinador/planejamento?aba=anamnese', palavras: ['anamnese', 'questionario inicial', 'formulario inicial', 'avaliacao inicial', 'perguntas'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'perguntas-inscricao', rotulo: 'Perguntas da inscrição', href: '/treinador/planejamento?aba=inscricao', palavras: ['quero ser aluno', 'inscricao', 'formulario de inscricao', 'perguntas da inscricao', 'interessados'], permissao: 'QUESTIONARIO_LER', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'nova-anamnese', rotulo: 'Nova anamnese', href: '/treinador/planejamento?aba=anamnese&novo=1', palavras: ['criar anamnese', 'nova anamnese', 'adicionar anamnese'], permissao: 'QUESTIONARIO_ALTERAR', acao: true, lugar: 'Planejamento › Formulários' },
+  { id: 'convidar-membro', rotulo: 'Convidar membro', href: '/treinador/equipe', palavras: ['convidar', 'novo usuario', 'adicionar membro', 'novo membro', 'convite da equipe'], permissao: 'USUARIO_ALTERAR', acao: true, funcionalidade: 'EQUIPE', lugar: 'Configurações › Equipe' },
 ];
 
 /**
- * Grupo do menu de um caminho do catálogo: o do item do menu, o do item que abre a tela (Meus dados e as outras do menu
- * da conta ficam com o Perfil, em Configurações; Termos com a Ajuda) ou o da tela de que ela é subpágina. Caminho fora
- * do menu cai em Configurações (D24).
+ * Grupo do menu de um caminho do catálogo: o do item do menu, o do item que abre a tela (Equipe, Importação e as outras
+ * que moram em Configurações ficam com a engrenagem do rodapé; Termos com a Ajuda) ou o da tela de que ela é subpágina.
+ * Caminho fora do menu (as telas do menu da conta) cai em Configurações (D24).
  */
 export function secaoDaTela(href: string): SecaoDeTela {
   const lugar = posicaoNoMenu(caminhoDoHref(href));
-  return lugar ? (lugar.grupo ?? null) : 'Configurações';
+  return lugar ? (lugar.grupo ?? lugar.rodape ?? null) : 'Configurações';
 }
 
 export const TELAS: readonly TelaDoCatalogo[] = CATALOGO.map((t) => ({ ...t, secao: secaoDaTela(t.href) }));
@@ -134,7 +141,7 @@ export function buscarTelas(texto: string, permitidas: readonly TelaDoCatalogo[]
   const pontuados: { tela: TelaDoCatalogo; ordem: number; peso: number }[] = [];
   permitidas.forEach((tela, ordem) => {
     const nome = semAcento(tela.rotulo);
-    const todo = [nome, semAcento(tela.secao ?? ''), ...tela.palavras.map(semAcento)].join(' ');
+    const todo = [nome, semAcento(tela.secao ?? ''), semAcento(tela.lugar ?? ''), ...tela.palavras.map(semAcento)].join(' ');
     if (!palavras.every((p) => todo.includes(p))) return;
     const peso = nome.startsWith(consulta) ? 0 : nome.includes(consulta) ? 1 : palavras.every((p) => nome.includes(p)) ? 2 : 3;
     pontuados.push({ tela, ordem, peso });
@@ -142,9 +149,12 @@ export function buscarTelas(texto: string, permitidas: readonly TelaDoCatalogo[]
   return pontuados.sort((a, b) => a.peso - b.peso || a.ordem - b.ordem).map((p) => p.tela);
 }
 
-/** Legenda da tela na busca: o grupo do menu ("Ação · <grupo>" nas ações); o Início, sem grupo, é a "Tela inicial". */
-export function legendaDaTela(tela: Pick<TelaDoCatalogo, 'secao' | 'acao'>): string {
-  const lugar = tela.secao ?? 'Tela inicial';
+/**
+ * Legenda da tela na busca: onde ela mora ("Planejamento › Treino") ou o grupo do menu ("Ação · <grupo>" nas ações); o
+ * Início, sem grupo, é a "Tela inicial".
+ */
+export function legendaDaTela(tela: Pick<TelaDoCatalogo, 'secao' | 'acao' | 'lugar'>): string {
+  const lugar = tela.lugar ?? tela.secao ?? 'Tela inicial';
   return tela.acao ? `Ação · ${lugar}` : lugar;
 }
 
@@ -192,10 +202,6 @@ const TITULOS_DE_SUBTELAS: readonly [string, string][] = [
   // Itens que abrem só uma parte de uma tela do menu principal (28/11): o nome é o do item, que é o h1 à direita.
   ['/treinador/configuracoes/equipe-membros', 'Membros e convites'],
   ['/treinador/configuracoes/equipe-perfis', 'Perfis e permissões'],
-  ['/treinador/configuracoes/questionarios', 'Questionários de atualização'],
-  ['/treinador/configuracoes/anamneses', 'Anamneses'],
-  ['/treinador/configuracoes/perguntas-inscricao', 'Perguntas da inscrição'],
-  ['/treinador/configuracoes/metodologias', 'Metodologias'],
   ['/treinador/configuracoes/financeiro-planos', 'Planos comerciais'],
   ['/treinador/configuracoes/financeiro-lembretes', 'Lembretes de cobrança'],
   ['/treinador/configuracoes/financeiro-recebimento', 'Recebimento online'],
@@ -255,17 +261,18 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/financeiro', '/treinador/perfil'],
   ['/treinador/interessados', '/treinador/perfil'],
   ['/treinador/contratos', '/treinador/perfil'],
-  ['/treinador/layouts', '/treinador/perfil'],
   ['/treinador/satisfacao', '/treinador/perfil'],
   ['/treinador/marca', '/treinador/perfil'],
   ['/treinador/documentos', '/treinador/perfil'],
-  ['/treinador/equipe', '/treinador/perfil'],
   ['/treinador/ajuda', '/treinador/perfil'],
   ['/treinador/novidades', '/treinador/perfil'],
-  ['/treinador/auditoria', '/treinador/perfil'],
-  ['/treinador/importacao', '/treinador/perfil'],
-  ['/treinador/termos', '/treinador/perfil'],
   ['/treinador/configuracoes', '/treinador/perfil'],
+  // Moram em Configurações (10/12): no celular abrem pela lista de lá, e a seta volta para ela.
+  ['/treinador/layouts', '/treinador/configuracoes'],
+  ['/treinador/equipe', '/treinador/configuracoes'],
+  ['/treinador/auditoria', '/treinador/configuracoes'],
+  ['/treinador/importacao', '/treinador/configuracoes'],
+  ['/treinador/termos', '/treinador/configuracoes'],
   // Telas só de Configurações: no celular não há rota inteira para onde ir; a seta volta à lista de Configurações.
   ['/treinador/configuracoes/contato', '/treinador/configuracoes'],
   ['/treinador/configuracoes/padroes-do-acompanhamento', '/treinador/configuracoes'],

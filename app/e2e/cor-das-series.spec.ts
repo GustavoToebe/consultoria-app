@@ -95,21 +95,28 @@ for (const largura of [390, 1280]) {
   });
 }
 
+/** Base da barra grudada; o plano do aluno no PC não tem barra grudada desde 10/12 (o cabeçalho rola): 0, o topo da janela. */
+const baseDaBarra = async (page: Page) => {
+  const barra = page.locator('#barra-do-editor');
+  if (!(await barra.count())) return 0;
+  const b = (await barra.boundingBox())!;
+  return b.y + b.height;
+};
+
 test('editor (2700, três colunas, texto extra): o resumo grudado fica abaixo da barra medida; o exercício escolhido não fica sob a barra (1280)', async ({ page }) => {
   await abrirEditor(page, 2700, { tamanhoTexto: 'EXTRA' });
   await irAoEditor(page, 2700);
-  const barra = page.locator('#barra-do-editor');
   const resumo = page.getByTestId('coluna-resumo-sessao');
   await expect(resumo).toBeVisible();
   await page.mouse.move(1000, 700);
   await page.mouse.wheel(0, 1500);
-  await expect.poll(async () => (await resumo.boundingBox())!.y - ((await barra.boundingBox())!.y + (await barra.boundingBox())!.height)).toBeGreaterThanOrEqual(0);
+  await expect.poll(async () => (await resumo.boundingBox())!.y - await baseDaBarra(page)).toBeGreaterThanOrEqual(0);
 
   await page.setViewportSize({ width: 1280, height: 900 });
   for (const n of ['Paralelas', 'Supino inclinado com halteres']) {
     await page.getByRole('button', { name: new RegExp(`^Exercício [0-9] de 7: ${n}`) }).click();
     const trocar = page.getByRole('button', { name: `Trocar exercício: ${n}`, exact: true });
-    await expect.poll(async () => (await trocar.boundingBox())!.y - ((await barra.boundingBox())!.y + (await barra.boundingBox())!.height)).toBeGreaterThanOrEqual(0);
+    await expect.poll(async () => (await trocar.boundingBox())!.y - await baseDaBarra(page)).toBeGreaterThanOrEqual(0);
   }
 });
 

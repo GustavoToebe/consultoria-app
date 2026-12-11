@@ -1,6 +1,6 @@
-import { Ellipsis, NotebookTabs, Plus, Trash2 } from 'lucide-react-native';
+import { ClipboardList, Ellipsis, Eye, LayoutList, NotebookTabs, PersonStanding, Plus, Trash2, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { LARGURA_DA_PREVIA_AO_VIVO, LARGURA_DO_INDICE_COM_RESUMO, previaAoVivoNaLinha, secaoEmEdicao } from '../../dominio/colunasDaMobilidade';
 import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
@@ -10,9 +10,9 @@ import {
   adicionarItem, type ConteudoMobilidade, excluirSecaoPedeConfirmacao, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
-import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, textoDosTotais, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
@@ -29,7 +29,10 @@ import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
+import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { TituloComContagens } from '../plano/SeloContagem';
 import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { ItensDaSecao } from './ItemDeMobilidade';
 import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
@@ -262,7 +265,10 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   // editor, logo acima do cartão da seção (01/12: antes, solto acima das colunas, longe da lista); empilhado, acima dos cartões.
   const cabecalhoDaLista = <>
     <View style={estilos.cabecalhoSecoes}>
-      <Texto variante="bloco" nivel={2}>Seções ({mob.secoes.length})</Texto>
+      {/* Selos de contagem (10/12, como "Sessões" no treino): seções e itens, o texto do Resumo (`textoDosTotais`). */}
+      <View testID="titulo-das-secoes" style={estilos.tituloDasSecoes}>
+        <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob)} />
+      </View>
       {acoes ? <View style={estilos.linha}>{acoes}</View> : null}
     </View>
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
@@ -293,14 +299,16 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
         {adicionar}
       </View>
       {aoVivo ? (
-        <View key="direita" style={[estilos.colunaDaPrevia, colunaQueRola]} testID="coluna-previa-mobilidade">
-          <PreviaAoVivoDaMobilidade conteudo={mob} />
-        </View>
+        <ColunaRecolhivel key="direita" chave={PAINEL_DA_PREVIA} nome="prévia do aluno" Icone={Eye} recolhida={fixo}
+          style={[estilos.colunaDaPrevia, colunaQueRola]} testID="coluna-previa-mobilidade">
+          {(recolher) => <PreviaAoVivoDaMobilidade conteudo={mob} acao={recolher} />}
+        </ColunaRecolhivel>
       ) : tres ? (
         // Grudado abaixo da barra, na altura do conteúdo; rola por dentro só quando passa da janela (`maxHeight` do `fixo`).
-        <View key="direita" style={[estilos.colunaDoResumo, colunaQueRola]} testID="coluna-resumo-mobilidade">
-          <Cartao faixa titulo="Resumo">{resumo(false)}</Cartao>
-        </View>
+        <ColunaRecolhivel key="direita" chave={PAINEL_DO_RESUMO} nome="resumo" Icone={ClipboardList} recolhida={fixo}
+          style={[estilos.colunaDoResumo, colunaQueRola]} testID="coluna-resumo-mobilidade">
+          {(recolher) => <Cartao faixa titulo="Resumo" acoes={recolher}>{resumo(false)}</Cartao>}
+        </ColunaRecolhivel>
       ) : null}
     </LinhaComPrevia> : <>
       {cabecalhoDaLista}
@@ -322,6 +330,45 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
       aoCancelar={() => setExcluir(null)}
     />
   </>;
+}
+
+/** Chaves dos painéis recolhíveis da coluna da direita (preferência `paineisRecolhidos`, por aparelho; 10/12). */
+export const PAINEL_DO_RESUMO = 'editor:resumo-da-mobilidade';
+export const PAINEL_DA_PREVIA = 'editor:previa-da-mobilidade';
+
+/** "3 seções" e "10 itens" em dois selos: o texto e a ordem do `textoDosTotais` do Resumo. */
+function contagensDaMobilidade(mob: ConteudoMobilidade) {
+  const [secoes, itens] = textoDosTotais(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0)).split(' · ');
+  return [
+    { texto: secoes, Icone: LayoutList, cor: 'AZUL' as const },
+    { texto: itens, Icone: PersonStanding, cor: 'CIANO' as const },
+  ];
+}
+
+/**
+ * A coluna da direita na tela larga (o Resumo, ou a prévia do aluno ao vivo na ultralarga) que recolhe num trilho estreito,
+ * com o botão de expandir e o ícone do painel, como o "Resumo da sessão" do treino (10/12); lembrado no aparelho. O editor
+ * da seção fica com o espaço. `recolhida`: o estilo da coluna recolhida (o grudar abaixo da barra, sem largura nem teto).
+ */
+function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
+  chave: string; nome: string; Icone: LucideIcon; style: StyleProp<ViewStyle>;
+  recolhida: ViewStyle | undefined; testID: string; children: (recolher: ReactNode) => ReactNode;
+}) {
+  const { cores } = useTema();
+  const painel = usePainelRecolhivel(chave, true);
+  return (
+    <View style={painel.recolhido ? [estilos.colunaRecolhida, recolhida] : style} testID={testID}>
+      <PainelRecolhivel painel={painel} nome={nome} lado="direita"
+        trilho={(expandir) => (
+          <TrilhoDoPainel rotulo={`${nome.charAt(0).toUpperCase()}${nome.slice(1)} recolhido`}>
+            {expandir}
+            <View aria-hidden style={estilos.iconeDoTrilho}><Icone size={20} color={cores.textoSuave} strokeWidth={2} /></View>
+          </TrilhoDoPainel>
+        )}>
+        {children}
+      </PainelRecolhivel>
+    </View>
+  );
 }
 
 /**
@@ -407,6 +454,9 @@ const estilos = StyleSheet.create({
   listaNoEditor: { gap: espaco(1.5) },
   botaoDoAdicionar: { alignSelf: 'flex-start' },
   colunaDoResumo: { width: LARGURA_DO_RESUMO_DO_TREINO, flexShrink: 0, alignSelf: 'flex-start' },
+  tituloDasSecoes: { flexShrink: 1 },
+  colunaRecolhida: { flexShrink: 0, alignSelf: 'flex-start' },
+  iconeDoTrilho: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center' },
   cabecalhoSecoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   cabecalho: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(0.5), paddingHorizontal: espaco(2), paddingVertical: espaco(1.25) },
   // Com a alça, o recuo da esquerda fica com ela (a alça já tem a largura do vão), como no exercício.
