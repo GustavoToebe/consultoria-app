@@ -1,4 +1,4 @@
-// PRs mesclados na main que ainda não têm novidade (`npm run novidades:pendentes`). Só git local: sem rede, sem token.
+// PRs mesclados na main que ainda não têm novidade (`node scripts/novidades/pendentes.mjs`). Só git local: sem rede, sem token.
 // Corte: a data da última novidade publicada (sem publicada, a mais recente de qualquer situação). Um PR conta como
 // coberto quando o número dele está em `prs: [...]` de algum arquivo de app/novidades/. Saída: "#N  AAAA-MM-DD  título".
 import { execFileSync } from 'node:child_process';

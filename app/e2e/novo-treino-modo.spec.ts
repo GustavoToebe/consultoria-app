@@ -45,7 +45,8 @@ for (const largura of [390, 1280]) {
     await expect(lembrar).toBeChecked();
     await folha.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}\\?modo=avancado`));
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}/editar\\?modo=avancado`));
     await expect.poll(() => preferencias(page)).toContain('"modoDoEditor":"AVANCADO"');
     await expect.poll(() => contaDoModo(page)?.envios).toEqual(['AVANCADO']);
     await expect(radioDoModo(page, 'Avançado')).toBeChecked();
@@ -67,7 +68,8 @@ test('sem o interruptor: abre no Simples pela URL e a preferência continua nula
   const { api, pasta } = await abrirPasta(page, 1280, 'CLARO', {}, 'SIMPLES');
   const folha = await novoNaPasta(page, pasta);
   await folha.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}\\?modo=simples`));
+  // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+  await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_NOVO_ID}/editar\\?modo=simples`));
   await expect(radioDoModo(page, 'Simples')).toBeChecked();
   expect(await preferencias(page)).not.toMatch(/"modoDoEditor":"(SIMPLES|AVANCADO)"/);
   const post = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/planos-treino'));

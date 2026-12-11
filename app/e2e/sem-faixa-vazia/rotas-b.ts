@@ -11,14 +11,18 @@ import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
 const PLANEJAMENTO = 'treinador/planejamento/index';
-const MODELO_ID = 'treinador/planejamento/modelo/[id]';
+// Frente 4 (D5): cada modelo tem a visualização (`/:id`, o `index`) e o editor (`/:id/editar`).
+const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
+const MODELO_VER = 'treinador/planejamento/modelo/[id]/index';
 const QUESTIONARIO = 'treinador/planejamento/questionario/[id]';
 const PERFIL = 'treinador/equipe/perfis/[id]';
 
 const planejamento = (aba: string, pronta: RegExp): RotaDoPainel =>
   ({ arquivo: PLANEJAMENTO, nome: `Planejamento · ${aba}`, caminho: `/treinador/planejamento?aba=${aba.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
 const modelo = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
-  ({ arquivo: MODELO_ID, nome: `Modelo · ${nome}`, caminho: `/treinador/planejamento/modelo/${id}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+  ({ arquivo: MODELO_ID, nome: `Modelo · ${nome}`, caminho: `/treinador/planejamento/modelo/${id}/editar`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+const modeloVer = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
+  ({ arquivo: MODELO_VER, nome: `Modelo · ${nome} · visualização`, caminho: `/treinador/planejamento/modelo/${id}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 // Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
@@ -50,6 +54,12 @@ export const ROTAS_B: RotaDoPainel[] = [
   modelo('Pacote', MODELO.PASTA_PLANO.id, /Mobilidade fictícia geral/),
   modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
 
+  // ---- Visualização do modelo (Frente 4): um tipo por forma de leitura (resumo, itens da mobilidade, planos do pacote) ----
+  modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, /Ver como o aluno vê/),
+  modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Ver como o aluno vê/),
+  modeloVer('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
+  modeloVer('Pacote', MODELO.PASTA_PLANO.id, /Planos do pacote/),
+
   // ---- Editor de questionário ----
   questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
   questionario('Anamnese', QUESTIONARIO_ID.anamnese, 'Histórico de saúde'),
@@ -57,13 +67,17 @@ export const ROTAS_B: RotaDoPainel[] = [
     faixaAceitaEm: { '3440×1440 · aberto': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta', '3440×1440 · recolhido': 'índice "Nesta página" fixo ao rolar (navegação); com as poucas seções da inscrição ele é mais curto que 60% da tela alta' } },
 
   // ---- Editores do plano do aluno ----
-  { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },
+  { arquivo: 'treinador/treinos/[id]/editar', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}/editar`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },
   // Os três painéis recolhíveis do editor de treino recolhidos (10/12): o trilho da lista, a linha "+ Adicionar" e o do resumo.
-  { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino · painéis recolhidos', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps',
+  { arquivo: 'treinador/treinos/[id]/editar', nome: 'Plano · Treino · painéis recolhidos', caminho: `/treinador/treinos/${PLANO_ID.treino}/editar`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:lista-de-exercicios', 'editor:adicionar-exercicio', 'editor:resumo-da-sessao']] as const) },
-  { arquivo: 'treinador/dietas/[id]', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
-  { arquivo: 'treinador/mobilidades/[id]', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
+  // ---- Visualização do plano do aluno (Frente 4, `/:id`): a leitura de hoje até os passos 2 a 5 ----
+  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
+  { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
+  { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),

@@ -240,7 +240,7 @@ async function abrirEditor(page: Page, o: { tipo: 'treino' | 'dieta'; largura: n
     [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO },
     [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },
   });
-  await page.goto(o.tipo === 'treino' ? `/treinador/treinos/${TREINO_ID}` : `/treinador/dietas/${DIETA_ID}`);
+  await page.goto(o.tipo === 'treino' ? `/treinador/treinos/${TREINO_ID}/editar` : `/treinador/dietas/${DIETA_ID}/editar`);
   // No treino (09/12) e na dieta (10/12) a frase mora no ⓘ do título.
   await page.getByRole('button', { name: 'Sobre esta tela' }).click();
   const frase = o.tipo === 'treino' ? 'Este treino é só deste aluno.' : 'Esta dieta é só deste aluno.';

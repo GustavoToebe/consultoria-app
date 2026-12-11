@@ -1,4 +1,4 @@
-import { moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela, podeChamarApi, telaForaDaTrava } from './permissoes';
+import { abrirPlano, alvosDoItem, moduloDesligadoDaTela, PERMISSOES_DO_PLANO, pode, podeAcessarTela, podeChamarApi, rotaDaVisualizacao, rotaDoEditor, rotaDoEditorDoModelo, rotaDoModelo, telaForaDaTrava, visualizacaoDoEditor } from './permissoes';
 
 const ADMIN_SEM_CONTA = ['PAINEL_VER','ALUNO_LER','EQUIPE_LER','MARCA_ALTERAR','AUDITORIA_LER'];
 describe('navegação de membros da equipe', () => {
@@ -177,5 +177,52 @@ describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () =>
       expect(podeChamarApi(r, false)).toBe(true);
     }
     for (const r of ['/financeiro/cobrancas', '/financeiro/painel', '/financeiro/inadimplentes/por-aluno', '/financeiro/exportacaox']) expect(podeChamarApi(r, true)).toBe(true);
+  });
+});
+
+describe('visualização × editor (Frente 4, modo somente leitura)', () => {
+  const acesso = (codigos: string[]) => (codigo: string) => pode(codigos, codigo);
+  const EDITORES = [
+    ['/treinador/treinos/um-id', 'TREINO_LER', 'TREINO_ALTERAR'],
+    ['/treinador/dietas/um-id', 'DIETA_LER', 'DIETA_ALTERAR'],
+    ['/treinador/mobilidades/um-id', 'TREINO_LER', 'TREINO_ALTERAR'],
+    ['/treinador/planejamento/modelo/um-id', 'MODELO_LER', 'MODELO_ALTERAR'],
+  ] as const;
+  it.each(EDITORES)('%s abre com o ler; o …/editar pede também o alterar', (ver, ler, alterar) => {
+    expect(podeAcessarTela(ver, acesso([ler]))).toBe(true);
+    expect(podeAcessarTela(`${ver}/editar`, acesso([ler]))).toBe(false);
+    expect(podeAcessarTela(`${ver}/editar/`, acesso([ler]))).toBe(false); // barra no fim não escapa da guarda
+    expect(podeAcessarTela(`${ver}/editar`, acesso([ler, alterar]))).toBe(true);
+    // O alterar sozinho não abre nem o editor: a regra da visualização vem junto (a API pede o ler em todo GET).
+    expect(podeAcessarTela(ver, acesso([alterar]))).toBe(false);
+    expect(podeAcessarTela(`${ver}/editar`, acesso([alterar]))).toBe(false);
+  });
+  it('mobilidade edita com o alterar do treino, nunca com o da dieta', () => {
+    expect(podeAcessarTela('/treinador/mobilidades/um-id/editar', acesso(['TREINO_LER', 'DIETA_ALTERAR']))).toBe(false);
+    expect(podeAcessarTela('/treinador/dietas/um-id/editar', acesso(['DIETA_LER', 'TREINO_ALTERAR']))).toBe(false);
+  });
+  it('quem só vê e abre o …/editar vai à visualização (D4): o caminho de editor sabe qual é a dele', () => {
+    for (const [ver] of EDITORES) expect(visualizacaoDoEditor(`${ver}/editar`)).toBe(ver);
+    for (const [ver] of EDITORES) expect(visualizacaoDoEditor(`${ver}/editar/`)).toBe(ver);
+    expect(visualizacaoDoEditor('/treinador/treinos/um-id')).toBeNull();
+    expect(visualizacaoDoEditor('/treinador/treinos/um-id/editar/mais')).toBeNull();
+    expect(visualizacaoDoEditor('/treinador/planejamento/questionario/um-id/editar')).toBeNull();
+    expect(visualizacaoDoEditor('/treinador/alunos/um-id/editar')).toBeNull();
+  });
+  it('as rotas de cada item: visualização no /:id e editor no /:id/editar', () => {
+    expect(rotaDaVisualizacao('treino', 'p1')).toBe('/treinador/treinos/p1');
+    expect(rotaDoEditor('dieta', 'p1')).toBe('/treinador/dietas/p1/editar');
+    expect(rotaDoEditor('mobilidade', 'p1')).toBe('/treinador/mobilidades/p1/editar');
+    expect(rotaDoModelo('m1')).toBe('/treinador/planejamento/modelo/m1');
+    expect(rotaDoEditorDoModelo('m1')).toBe('/treinador/planejamento/modelo/m1/editar');
+  });
+  it('na lista, o nome abre a visualização e "Editar" só aparece para quem pode (D6)', () => {
+    expect(alvosDoItem('/v', '/e', true)).toEqual({ ver: '/v', editar: '/e' });
+    expect(alvosDoItem('/v', '/e', false)).toEqual({ ver: '/v', editar: null });
+  });
+  it('"Abrir no editor" da atualização: quem edita vai ao editor; quem só vê, à visualização com "Abrir"', () => {
+    expect(abrirPlano('treino', 'p1', acesso(['TREINO_LER', 'TREINO_ALTERAR']))).toEqual({ rotulo: 'Abrir no editor', href: '/treinador/treinos/p1/editar' });
+    expect(abrirPlano('treino', 'p1', acesso(['TREINO_LER']))).toEqual({ rotulo: 'Abrir', href: '/treinador/treinos/p1' });
+    expect(abrirPlano('dieta', 'p1', acesso(['DIETA_LER', 'TREINO_ALTERAR']))).toEqual({ rotulo: 'Abrir', href: '/treinador/dietas/p1' });
   });
 });

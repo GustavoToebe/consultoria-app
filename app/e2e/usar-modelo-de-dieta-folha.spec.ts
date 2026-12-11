@@ -79,7 +79,7 @@ async function abrir(page: Page, { largura, altura, tema = 'ESCURO', modelos = M
       return json(route, modelos);
     },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Usar modelo de dieta', exact: true }).click();

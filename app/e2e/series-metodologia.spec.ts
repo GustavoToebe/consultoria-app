@@ -20,7 +20,7 @@ async function modelo(page: Page, tipo: Receita['tipo'], metodologia: Configurac
     'GET /receitas': { corpo: [{ ...atual, tipo: 'METODOLOGIA', conteudo: metodologia }] },
     [`PUT /receitas/${atual.id}`]: (p, route) => { atual = { ...atual, ...p.corpo as Receita, versao: atual.versao + 1 }; return json(route, atual); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${atual.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
 }
@@ -34,7 +34,7 @@ async function modeloDeSeries(page: Page, series: Serie[]) {
     'GET /receitas': { corpo: [{ ...atual, tipo: 'METODOLOGIA', conteudo: CONFIGURACAO_PADRAO }] },
     [`PUT /receitas/${atual.id}`]: (p, route) => { atual = { ...atual, ...p.corpo as Receita, versao: atual.versao + 1 }; return json(route, atual); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${atual.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
 }
@@ -122,7 +122,7 @@ async function planoComUmExercicio(page: Page, series: Serie[] = [serieInicial])
     // O plano de treino como modelo grava o conteúdo por esta rota (o editor de treino não usa o PUT da receita).
     [`PUT /receitas/${ID_PLANO}/conteudo`]: (p, route) => { Object.assign(plano, p.corpo as Receita, { versao: plano.versao + 1 }); return json(route, plano); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { ...api, salvo: () => plano };
 }

@@ -28,7 +28,7 @@ test('D02 — Modo simples e modo avançado', async ({ page }) => {
   const api = await prepararTreinadoraAurora(page, { menuRecolhido: true, larguraConteudo: 'AUTOMATICA', rotasExtras: rotasTreino() });
 
   // `?modo=simples` é o que o editor grava ao trocar (e o que o "Novo treino" manda); a regra da URL vem antes da conta.
-  await page.goto(`/treinador/treinos/${PLANO_TREINO_ID}?modo=simples`);
+  await page.goto(`/treinador/treinos/${PLANO_TREINO_ID}/editar?modo=simples`);
   await expect(segmento(page)).toBeVisible();
   await page.getByRole('tab', { name: new RegExp(SESSAO) }).click();
   const linhaDaRosca = page.getByRole('group', { name: new RegExp(`^Exercício \\d+: ${EXERCICIO}$`) });

@@ -216,7 +216,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     if (largura >= 1280) await page.getByRole('button', { name: /^Refeição 1 de 1: 12:00 · Almoço/ }).click();
     else await expect(page.getByRole('button', { name: /12:00 · Almoço, aberto/ })).toBeVisible();
 

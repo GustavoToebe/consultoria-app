@@ -73,7 +73,7 @@ async function abrir(page: Page, largura: number, { escuro = false, previa }: { 
     } }),
     [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: PROBLEMAS, avisos: [] } },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();

@@ -33,7 +33,7 @@ async function abrir(page: Page, comProblema: boolean) {
     // O botão de estado da validação ("… · Ir à primeira pendência") só aparece depois do primeiro "Validar" (10/12).
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;

@@ -692,7 +692,8 @@ describe('revisão de 28/11', () => {
   it('2.5: atalhos por aluno gravado: ficha sempre, rascunhos só os criados', () => {
     expect(atalhosDoAlunoGravado({ alunoId: 'a1', nome: 'Aluna Fictícia', criado: true, treinoId: 't1', dietaId: null }).map((a) => [a.rotulo, a.href])).toEqual([
       ['Abrir ficha', '/treinador/alunos/a1'],
-      ['Abrir rascunho do treino', '/treinador/treinos/t1'],
+      // O rascunho abre direto no editor (`…/editar`, Frente 4): quem chega aqui quer editar.
+      ['Abrir rascunho do treino', '/treinador/treinos/t1/editar'],
     ]);
     expect(atalhosDoAlunoGravado({ alunoId: 'a2', nome: 'Aluno Fictício', criado: false }).map((a) => a.rotulo)).toEqual(['Abrir ficha']);
   });

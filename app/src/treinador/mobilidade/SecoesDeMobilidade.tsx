@@ -441,7 +441,8 @@ function PainelDaSecao({ secao: sec, posicao, total, noEditor, itemNovo, itemAbe
 }
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  // As ações (Modelos, Colar mobilidade) quebram de linha dentro da largura, sem passar da borda no celular.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), maxWidth: '100%' },
   // Índice de 260 px (o do questionário, 28/11).
   indice: { width: LARGURA_DO_INDICE_DO_EDITOR },
   // Ultralarga: o índice e o Resumo na mesma coluna, com a largura do Resumo; a prévia, com a de um celular.

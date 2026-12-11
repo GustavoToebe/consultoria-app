@@ -237,4 +237,22 @@ for (const w of [390, 1280]) {
   await p.screenshot({ path: 'm-form.png' });
   await p.context().close();
 }
+// 7. Seção de vídeos: a dúvida escolhida troca o vídeo, busca e filtro, sem violação de CSP
+{
+  const p = await nova({ config: CFG });
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  await p.click('#ck-nao', { timeout: 2000 }).catch(() => {});
+  const itens = await p.locator('.vitem').count();
+  ok(itens === 10 && await p.locator('.topo a[href="#videos"]').count() === 1, '7.1 dez dúvidas em vídeo e o link "Vídeos" no topo (' + itens + ')');
+  await p.click('.vitem[data-v="cardio"]'); await p.waitForTimeout(600);
+  const v = await p.evaluate(() => { const e = document.getElementById('v-player'); return { src: e.getAttribute('src'), capa: e.getAttribute('poster'), leg: document.getElementById('v-leg').textContent, marcado: document.querySelectorAll('.vitem[aria-pressed="true"]').length, csp: window.__csp }; });
+  const arq = await p.request.get(BASE + '/lp/video/cardio.mp4');
+  ok(v.src === '/lp/video/cardio.mp4' && v.capa === '/lp/img/capa-cardio.webp' && v.marcado === 1 && v.leg.includes('blocos') && arq.status() === 200, '7.2 clicar na dúvida troca vídeo, capa e legenda ' + JSON.stringify({ ...v, status: arq.status() }));
+  ok(v.csp.length === 0 && p.diario.externos.length === 0, '7.3 vídeo sem violação de CSP e sem pedido externo ' + JSON.stringify(v.csp));
+  await p.fill('#v-busca', 'anamnese'); const n1 = await p.locator('#v-itens li:not([hidden])').count();
+  await p.fill('#v-busca', 'zzzz'); const vazio = await p.locator('#v-vazio').isVisible();
+  await p.fill('#v-busca', ''); await p.click('.vf[data-cat="Dieta"]'); const n2 = await p.locator('#v-itens li:not([hidden])').count();
+  ok(n1 === 1 && vazio && n2 === 1, '7.4 busca sem acento e filtro por assunto ' + JSON.stringify({ n1, vazio, n2 }));
+  await p.context().close();
+}
 await b.close();
