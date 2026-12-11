@@ -8,6 +8,7 @@ import {
   digitarNaLinha, escolherDaBiblioteca, escolherNaLinha, esteiraComZona, GRUPO_DO_SUPERSET, inclinadoAvancado, linhaDoAviso, linhaSimples, menuDaLinha, naoSalvo, ordemDaLista,
   painelDeVoltar, paralelasRestPause, radioDoModo, segmentoDoModo, semRolagemHorizontal, supersetDoAvancado, supinoSimples,
 } from './modo-simples.dados';
+import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho, totaisDoResumo } from './selosDeContagem';
 
 /**
  * Modo Simples do editor de treino como lista única (`docs/planos/modo-simples-lista-unica.md`, antes
@@ -865,16 +866,18 @@ test('2.4: sessão toda simples sem "de trabalho" na faixa e no resumo; com avan
     conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples(), crucifixoSimples()]), dia('qua', 'Ombros', 3, [desenvolvimentoDescansos(), crucifixoRirIgual()])),
   });
   const coluna = page.getByTestId('coluna-direita-simples');
-  await expect(page.getByText(/^Segunda · .+ · 2 exercícios · 7 séries$/)).toBeVisible();
-  await expect(page.getByText(/^Segunda · .+ · 7 de trabalho$/)).toHaveCount(0);
-  await expect(coluna.getByText('2 exercícios · 7 séries', { exact: true })).toBeVisible();
+  // 11/12: os totais em selos, no cabeçalho da sessão (depois de "Segunda · …") e no resumo da coluna.
+  await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · /);
+  await esperarSelos(totaisDoCabecalho(page), ['2 exercícios', '7 séries'], { semTrabalho: true });
+  await esperarSelos(totaisDoResumo(coluna), ['2 exercícios', '7 séries'], { semTrabalho: true });
   await expect(coluna.getByText('Séries por grupo', { exact: true })).toBeVisible();
   await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toHaveCount(0);
 
   // Com um avançado na sessão, os textos do Avançado.
   await page.getByRole('tab', { name: /Ombros/ }).click();
-  await expect(page.getByText(/^Quarta · .+ · 2 exercícios · 5 séries · 5 de trabalho$/)).toBeVisible();
-  await expect(coluna.getByText('2 exercícios · 5 séries · 5 de trabalho', { exact: true })).toBeVisible();
+  await expect(linhaDoCabecalho(page)).toContainText(/^Quarta · /);
+  await esperarSelos(totaisDoCabecalho(page), ['2 exercícios', '5 séries', '5 de trabalho']);
+  await esperarSelos(totaisDoResumo(coluna), ['2 exercícios', '5 séries', '5 de trabalho']);
   await expect(coluna.getByText('Séries de trabalho por grupo', { exact: true })).toBeVisible();
   await expect(coluna.getByText('Séries por grupo', { exact: true })).toHaveCount(0);
 
@@ -882,7 +885,8 @@ test('2.4: sessão toda simples sem "de trabalho" na faixa e no resumo; com avan
   await radioDoModo(page, 'Avançado').click();
   await expect(radioDoModo(page, 'Avançado')).toBeChecked();
   await page.getByRole('tab', { name: /Peito/ }).click();
-  await expect(page.getByText(/^Segunda · .+ · 2 exercícios · 7 séries · 7 de trabalho$/)).toBeVisible();
+  await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · /);
+  await esperarSelos(totaisDoCabecalho(page), ['2 exercícios', '7 séries', '7 de trabalho']);
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });

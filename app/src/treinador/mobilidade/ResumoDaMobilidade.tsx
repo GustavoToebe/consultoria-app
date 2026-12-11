@@ -1,4 +1,4 @@
-import { Eye } from 'lucide-react-native';
+import { Eye, LayoutList, PersonStanding } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { Alerta } from '../../ui/Estados';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { LinhaDeContagens, type Contagem } from '../plano/SeloContagem';
 
 /** Quantas pendências aparecem listadas; o resto fica atrás do "Mostrar mais N" (como os pontos do Resumo da sessão do treino). */
 const PENDENCIAS_VISIVEIS = 5;
@@ -19,8 +20,8 @@ interface Props {
   conteudo: ConteudoMobilidade;
   /** "Publicado v1 · sem alterações" (só o plano do aluno tem versão). */
   situacao?: string;
-  /** Tocar numa pendência leva à seção e abre o item dela. */
-  aoAbrirPendencia: (p: PendenciaDaMobilidade) => void;
+  /** Tocar numa pendência leva à seção e abre o item dela. Sem ele (a visualização, onde nada se corrige), as pendências não aparecem. */
+  aoAbrirPendencia?: (p: PendenciaDaMobilidade) => void;
   /** Sem ele (a prévia do aluno já está ao vivo na coluna ao lado, na ultralarga), o botão "Ver como o aluno vê" não aparece. */
   aoVerComoAluno?: () => void;
   /**
@@ -28,6 +29,15 @@ interface Props {
    * "Ver como o aluno vê" à vista e os números e as barras recolhidos (o desenho compacto do Resumo da sessão do treino).
    */
   compacto?: boolean;
+}
+
+/** "3 seções" e "10 itens" em dois selos (10/12): o texto e a ordem do `textoDosTotais`. O título "Seções" e o Resumo usam. */
+export function contagensDaMobilidade(secoes: number, itens: number): Contagem[] {
+  const [s, i] = textoDosTotais(secoes, itens).split(' · ');
+  return [
+    { texto: s, Icone: LayoutList, cor: 'AZUL' },
+    { texto: i, Icone: PersonStanding, cor: 'CIANO' },
+  ];
 }
 
 /**
@@ -38,9 +48,10 @@ interface Props {
  */
 export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVerComoAluno, compacto }: Props) {
   const r = resumoDaMobilidade(conteudo);
-  const totais = <Texto variante="suave" numerico>{textoDosTotais(r.secoes, r.itens)}</Texto>;
+  // 11/12: os totais em selos, os mesmos do título "Seções" (como o Resumo da sessão do treino).
+  const totais = <LinhaDeContagens rotulo="Totais da mobilidade" contagens={contagensDaMobilidade(r.secoes, r.itens)} />;
   const ver = aoVerComoAluno ? <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={aoVerComoAluno} /> : null;
-  const pendencias = r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
+  const pendencias = aoAbrirPendencia && r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
   if (compacto) {
     return (
       <View style={estilos.resumo} testID="faixa-resumo-mobilidade">
