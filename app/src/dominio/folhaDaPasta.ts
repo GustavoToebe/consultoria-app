@@ -1,6 +1,7 @@
 import type { PastaResumo, PlanoResumo, TipoPlano } from '../api/tipos';
 import { dataSemAnoCorrente, periodoCurto } from './datasRelativas';
-import { hojeIso } from './formatos';
+import { dataDaTela, hojeIso } from './formatos';
+import { AJUDA_DO_AVISO, type ModoDaLiberacao } from './liberacaoDePlano';
 import { PERMISSOES_DO_PLANO } from './permissoes';
 import { planoPendente, TIPOS_DA_PASTA, type PlanosDaPasta, type ProblemasPorPlano } from './publicarPasta';
 import { prazoDaPasta } from './resumoDoAluno';
@@ -120,3 +121,20 @@ export function motivoDosProblemas(grupos: readonly Pick<ProblemasPorPlano, 'tip
 
 /** O ⓘ da contagem do rodapé: a regra do tudo ou nada, que saiu do texto solto do meio da folha. */
 export const AJUDA_DA_PUBLICACAO = 'Publica de uma vez os planos com alteração desta pasta. Se algum plano tiver erro, nada é publicado.';
+
+/**
+ * Dica do "Avisar o aluno" da barra (11/12, tarde): o rótulo fica fixo e o sentido mora aqui, com o que o aviso diz.
+ * "Avisa ao publicar." com a publicação agora; "Avisa quando liberar." com a data escolhida.
+ */
+export const dicaDoAvisoDaPasta = (modo: ModoDaLiberacao): string =>
+  `${modo === 'agendar' ? 'Avisa quando liberar' : 'Avisa ao publicar'}. ${AJUDA_DO_AVISO}`;
+
+/**
+ * Selo da barra com a data escolhida no "Agendar…": "Libera em 15/12" (o ano só quando não é o corrente); `curto` é só a
+ * data, para a barra estreita, onde o texto inteiro não cabe ao lado do botão.
+ */
+export function seloDaDataEscolhida(dataTexto: string, hoje: string = hojeIso()): { texto: string; curto: string } {
+  const iso = dataDaTela(dataTexto);
+  const curto = iso ? dataSemAnoCorrente(iso, hoje) : dataTexto.trim();
+  return { texto: `Libera em ${curto}`, curto };
+}

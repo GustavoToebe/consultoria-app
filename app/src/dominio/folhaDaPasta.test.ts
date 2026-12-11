@@ -1,5 +1,5 @@
 import type { PlanoResumo } from '../api/tipos';
-import { avisoDosTiposSemAcesso, contagemDasAlteracoes, motivoDosProblemas, pendentesDaPasta, periodoDaFolhaDaPasta, situacaoDaPasta, textoDasAlteracoes, tituloDaFolhaDaPasta } from './folhaDaPasta';
+import { avisoDosTiposSemAcesso, contagemDasAlteracoes, dicaDoAvisoDaPasta, seloDaDataEscolhida, motivoDosProblemas, pendentesDaPasta, periodoDaFolhaDaPasta, situacaoDaPasta, textoDasAlteracoes, tituloDaFolhaDaPasta } from './folhaDaPasta';
 
 const HOJE = '2026-11-27';
 const VENCIDA = { id: 'f1', titulo: 'Plano 17', inicio: '2026-11-01', fim: '2026-11-11', concluidaEm: null };
@@ -75,5 +75,12 @@ describe('folha da pasta', () => {
     expect(motivoDosProblemas([{ tipo: 'treino', problemas: [um, um] }, { tipo: 'dieta', problemas: [um] }])).toBe('Corrija 3 problemas no treino e na dieta');
     expect(motivoDosProblemas([{ tipo: null, problemas: [um, um] }])).toBe('Corrija 2 problemas antes de publicar');
     expect(motivoDosProblemas([])).toBeNull();
+  });
+
+  it('barra de 11/12 (tarde): dica do aviso pelo modo e o selo da data escolhida', () => {
+    expect(dicaDoAvisoDaPasta('agora')).toBe('Avisa ao publicar. O aviso só diz que há um plano novo.');
+    expect(dicaDoAvisoDaPasta('agendar')).toBe('Avisa quando liberar. O aviso só diz que há um plano novo.');
+    expect(seloDaDataEscolhida('15/12/2026', HOJE)).toEqual({ texto: 'Libera em 15/12', curto: '15/12' });
+    expect(seloDaDataEscolhida('05/01/2027', HOJE)).toEqual({ texto: 'Libera em 05/01/2027', curto: '05/01/2027' });
   });
 });
