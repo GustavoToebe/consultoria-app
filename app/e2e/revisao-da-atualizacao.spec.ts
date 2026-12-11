@@ -182,7 +182,7 @@ for (const largura of [390, 1280, 1920, 3440]) {
       await expect(page.getByText('Variação (kg)', { exact: true })).toBeVisible();
       // Prescrito: abas com a contagem, a primeira (Treino) aberta com os exercícios, as séries em selos, a versão e o editor.
       const p = prescrito(page);
-      await expect(p.getByRole('tab', { name: 'Treino · 7 dias', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(p.getByText('O que o aluno tinha quando enviou esta atualização · enviada em 20/11', { exact: true })).toBeVisible();
       await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
       await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
@@ -223,14 +223,14 @@ for (const largura of [390, 1280, 1920, 3440]) {
         await capturar(page, `revisao-${largura}-${tema}-rolada`);
       }
       // Dieta, Suplementos e Outros leem a mesma dieta (uma busca só).
-      await p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true }).click();
+      await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
       await expect(p.getByText('Frango grelhado', { exact: true })).toBeVisible();
       await expect(p.getByText('Mais 1 opção para o aluno escolher.', { exact: true })).toBeVisible();
       await expect(p.getByText(/^Água: 3 L por dia/)).toBeVisible();
       if (largura === 1920) await capturar(page, `revisao-${largura}-${tema}-dieta`);
-      await p.getByRole('tab', { name: 'Suplementos · 3', exact: true }).click();
+      await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
       await expect(p.getByText('Creatina fictícia', { exact: true })).toBeVisible();
-      await p.getByRole('tab', { name: 'Medicação e ergogênicos · 1', exact: true }).click();
+      await p.getByRole('tab', { name: 'Medicação e ergogênicos (1)', exact: true }).click();
       await expect(p.getByText('Item fictício', { exact: true })).toBeVisible();
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -264,7 +264,7 @@ for (const largura of [390, 1280]) {
     const p = prescrito(page);
     await expect(p.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
     // O erro do treino não esconde a contagem da dieta (cada tipo tem a sua busca).
-    await expect(p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true })).toBeVisible();
+    await expect(p.getByRole('tab', { name: 'Dieta (2)', exact: true })).toBeVisible();
     await expect(page.getByText('Resumo do período', { exact: true })).toBeVisible();
     await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
     await capturar(page, `revisao-${largura}-erro-do-prescrito`);
@@ -437,7 +437,7 @@ for (const largura of [390, 1280]) {
   test(`prescrição: selos por tipo, folga numa linha, atalho de dia e recolher (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
     const p = prescrito(page);
-    await expect(p.getByRole('tab', { name: 'Treino · 7 dias', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
 
     // Selos do Agachamento: um por grupo, com o tipo (por extenso no PC, abreviado no celular), o texto inteiro para o leitor e a cor de cada tipo.
     const agachamento = p.getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) });
@@ -525,14 +525,14 @@ for (const largura of [390, 1280]) {
   test(`prescrição: dieta e suplementos com a quantidade alinhada, agrupados pelo momento (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
     const p = prescrito(page);
-    await p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true }).click();
+    await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
     await expect(p.getByText('Arroz branco', { exact: true })).toBeVisible();
     await quantidadesAlinhadas(p);
     // A kcal da opção A, já calculada no app, no cabeçalho de cada refeição.
     const [cafe, kcal] = [await p.getByText(/^Café da manhã/).boundingBox(), await p.getByText(/^\d+ kcal$/).first().boundingBox()];
     expect(Math.abs(kcal!.y - cafe!.y)).toBeLessThan(8);
     expect(kcal!.x).toBeGreaterThan(cafe!.x + cafe!.width);
-    await p.getByRole('tab', { name: 'Suplementos · 3', exact: true }).click();
+    await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
     const momentos = p.getByRole('heading', { level: 3 });
     await expect(momentos).toHaveText(['Depois do treino', 'Primeira refeição']);
     const depois = p.locator('div').filter({ has: page.getByRole('heading', { name: 'Depois do treino' }) }).last();
@@ -546,9 +546,9 @@ for (const largura of [390, 1280]) {
     const semMedicacao = { ...DIETA, ergogenicos: [] };
     await abrir(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', semMedicacao, 'Dieta de novembro') } } } });
     const p = prescrito(page);
-    const vazia = p.getByRole('tab', { name: 'Medicação e ergogênicos · 0', exact: true });
+    const vazia = p.getByRole('tab', { name: 'Medicação e ergogênicos (0)', exact: true });
     await expect(vazia).toBeVisible();
-    expect(await corDoTexto(vazia)).not.toBe(await corDoTexto(p.getByRole('tab', { name: 'Suplementos · 3', exact: true })));
+    expect(await corDoTexto(vazia)).not.toBe(await corDoTexto(p.getByRole('tab', { name: 'Suplementos (3)', exact: true })));
     await vazia.click();
     await expect(vazia).toHaveAttribute('aria-selected', 'true');
     await expect(p.getByText('Nenhuma medicação ou ergogênico na dieta publicada.', { exact: true })).toBeVisible();
@@ -558,5 +558,275 @@ for (const largura of [390, 1280]) {
     await abrir(page, largura, 900);
     await prescrito(page).getByRole('button', { name: 'Abrir no editor', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/treinos\/t1$/);
+  });
+}
+
+/**
+ * Ajustes de 11/12 no "Prescrição no envio": as abas e os atalhos numa faixa rolável (arrastar, seta ‹ ›, roda, teclado),
+ * contagem em selo, selo da versão e "Abrir no editor" na mesma linha e altura, refeições, dias e momentos em blocos.
+ * Largura estreita: o celular (390, empilhado) e o apoio de 360 do PC (1280); em ambos as quatro abas não cabem.
+ */
+/** `de` vem da `page`: o `has` procura dentro da faixa (um localizador do cartão procuraria o cartão dentro dela). */
+const faixaDe = (p: Locator, de: Locator) => p.getByTestId('faixa-rolavel').filter({ has: de });
+/** O nó que rola (o primeiro filho da faixa): posição, larguras e a altura da barra de rolagem (0 = invisível). */
+const rolagemDa = (faixa: Locator) => faixa.evaluate((el) => {
+  const n = el.firstElementChild as HTMLElement;
+  return { x: n.scrollLeft, visivel: n.clientWidth, total: n.scrollWidth, barra: n.offsetHeight - n.clientHeight };
+});
+const voltarAoComeco = async (faixa: Locator) => {
+  await faixa.evaluate((el) => { (el.firstElementChild as HTMLElement).scrollLeft = 0; });
+  await expect.poll(async () => (await rolagemDa(faixa)).x).toBe(0);
+};
+/** Transborda (senão os modos de rolar passariam sem provar nada) e não mostra barra. */
+async function transborda(faixa: Locator) {
+  const r = await rolagemDa(faixa);
+  expect(r.total).toBeGreaterThan(r.visivel + 1);
+  expect(r.barra).toBe(0);
+}
+/**
+ * O item inteiro na faixa (na horizontal) e fora das setas (44 px da ponta cortada). Tolerância de 5: a rolagem passa 4 px da caixa de
+ * cada lado (a folga do anel de foco), onde a seta só tem a ponta mais clara do esmaecido.
+ */
+async function inteiroNaFaixa(item: Locator, faixa: Locator) {
+  // À vista na página; o "inteiro" é na horizontal, logo abaixo (na vertical a aba passa 1 px da rolagem de propósito:
+  // o sublinhado cobre a linha da borda das `Abas`, e o arredondamento do apoio corta esse pixel).
+  await expect(item).toBeInViewport();
+  await expect.poll(async () => {
+    const [i, f] = [await item.boundingBox(), await faixa.boundingBox()];
+    const esquerda = (await faixa.getByTestId('seta-esquerda').count()) > 0 ? 44 : 0;
+    const direita = (await faixa.getByTestId('seta-direita').count()) > 0 ? 44 : 0;
+    return i!.x >= f!.x + esquerda - 5 && i!.x + i!.width <= f!.x + f!.width - direita + 5;
+  }).toBe(true);
+}
+/** A rolagem da página e a da caixa que rola o painel (lado a lado), para provar que a roda e o arrasto não as mexem. */
+const rolagensDeFora = (p: Locator) => p.evaluate((el) => {
+  let caixa = el.parentElement;
+  while (caixa && !(/(auto|scroll)/.test(getComputedStyle(caixa).overflowY) && caixa.scrollHeight > caixa.clientHeight)) caixa = caixa.parentElement;
+  return [window.scrollY, caixa?.scrollTop ?? 0];
+});
+/** O bloco (poço com contorno e cantos) de quem tem o título de nível 3 dentro e o vão até o seguinte. */
+async function saoBlocos(titulos: Locator, cartao: Locator) {
+  const estilos = await titulos.evaluateAll((els) => els.map((h) => {
+    const b = h.parentElement!;
+    const s = getComputedStyle(b);
+    const r = b.getBoundingClientRect();
+    return { fundo: s.backgroundColor, borda: s.borderTopWidth, raio: s.borderTopLeftRadius, topo: r.top, base: r.bottom };
+  }));
+  const fundoDoCartao = await cartao.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(estilos.length).toBeGreaterThan(1);
+  for (const [i, e] of estilos.entries()) {
+    expect(e.fundo).not.toBe(fundoDoCartao);
+    expect(parseFloat(e.borda)).toBeGreaterThanOrEqual(1);
+    expect(parseFloat(e.raio)).toBeGreaterThan(0);
+    if (i > 0) expect(e.topo - estilos[i - 1].base).toBeGreaterThanOrEqual(8);
+  }
+}
+
+const REFEICOES = ['Café da manhã', 'Lanche da manhã', 'Almoço', 'Lanche da tarde', 'Jantar', 'Ceia'];
+const DIETA_LONGA: ConteudoDieta = {
+  ...DIETA,
+  refeicoes: REFEICOES.map((nome, i) => ({ uid: `rl${i}`, nome, horario: `${String(7 + i * 3).padStart(2, '0')}:00`, observacao: null,
+    opcoes: [{ uid: `ol${i}`, rotulo: 'A', itens: [item(`il${i}a`, `Alimento fictício ${i + 1}A`, 100, 150), item(`il${i}b`, `Alimento fictício ${i + 1}B`, 50, 80)] }] })),
+};
+/** Sessões sem dia fixo, com o dia no nome (como as do Gustavo): o atalho tira o dia curto do nome. */
+const TREINO_SEM_DIA: ConteudoTreino = { ...TREINO, sessoes: TREINO.sessoes.map((s) => ({ ...s, diaSemana: null })) };
+
+for (const largura of [390, 1280]) {
+  test(`prescrição: as abas não cabem e todas se alcançam por arrastar, seta, roda e teclado (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+    const p = prescrito(page);
+    const faixa = faixaDe(p, page.getByRole('tablist'));
+    const treino = p.getByRole('tab', { name: 'Treino (7)', exact: true });
+    const dieta = p.getByRole('tab', { name: 'Dieta (2)', exact: true });
+    const medicacao = p.getByRole('tab', { name: 'Medicação e ergogênicos (1)', exact: true });
+    await expect(treino).toHaveAttribute('aria-selected', 'true');
+    // Empilhado (390), o painel fica abaixo do feedback: a faixa à vista para o mouse alcançar (a faixa, não a lista das
+    // abas, que é mais larga que ela e rolaria na horizontal).
+    await faixa.scrollIntoViewIfNeeded();
+    // A contagem é um selo ao lado do nome, não texto do rótulo.
+    await expect(treino).toContainText('Treino');
+    await expect(treino).toContainText('7');
+    await transborda(faixa);
+    await expect(medicacao).not.toBeInViewport({ ratio: 1 });
+    await expect(faixa.getByTestId('seta-esquerda')).toHaveCount(0);
+    await expect(faixa.getByTestId('seta-direita')).toBeVisible();
+    // A seta é só do mouse (como a barra de rolagem): fora da leitura e do Tab; o teclado anda pelas abas.
+    await expect(faixa.getByTestId('seta-direita')).toHaveAttribute('aria-hidden', 'true');
+    const fora = await rolagensDeFora(p);
+
+    // Arrastar começando numa aba que NÃO é a ativa: a faixa rola, a aba ativa não muda e a de baixo do mouse não é clicada.
+    const d = (await dieta.boundingBox())!;
+    await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(d.x + d.width / 2 - 260, d.y + d.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(treino).toHaveAttribute('aria-selected', 'true');
+    await expect(dieta).toHaveAttribute('aria-selected', 'false');
+    expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
+    await inteiroNaFaixa(medicacao, faixa);
+    await expect(faixa.getByTestId('seta-esquerda')).toBeVisible();
+    expect(await rolagensDeFora(p)).toEqual(fora);
+    await medicacao.click();
+    await expect(medicacao).toHaveAttribute('aria-selected', 'true');
+    await expect(p.getByText('Item fictício', { exact: true })).toBeVisible();
+
+    // Seta ›: do começo até a última aba.
+    await treino.click();
+    await expect(treino).toHaveAttribute('aria-selected', 'true');
+    await voltarAoComeco(faixa);
+    for (let i = 0; i < 5 && (await faixa.getByTestId('seta-direita').count()) > 0; i++) {
+      await faixa.getByTestId('seta-direita').click();
+      await page.waitForTimeout(350);
+    }
+    await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);
+    await inteiroNaFaixa(medicacao, faixa);
+    await medicacao.click();
+    await expect(medicacao).toHaveAttribute('aria-selected', 'true');
+    // Seta ‹ volta.
+    const noFim = (await rolagemDa(faixa)).x;
+    await faixa.getByTestId('seta-esquerda').click();
+    await expect.poll(async () => (await rolagemDa(faixa)).x).toBeLessThan(noFim);
+
+    // Roda vertical com o ponteiro em cima: rola a faixa, não a página nem o painel.
+    await treino.click();
+    await voltarAoComeco(faixa);
+    const antes = await rolagensDeFora(p);
+    const t = (await treino.boundingBox())!;
+    await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(async () => (await rolagemDa(faixa)).x).toBeGreaterThan(0);
+    await inteiroNaFaixa(medicacao, faixa);
+    expect(await rolagensDeFora(p)).toEqual(antes);
+
+    // Teclado: → anda entre as abas e a ativa entra inteira na vista; ← volta.
+    await voltarAoComeco(faixa);
+    await treino.focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await expect(medicacao).toBeFocused();
+    await expect(medicacao).toHaveAttribute('aria-selected', 'true');
+    await inteiroNaFaixa(medicacao, faixa);
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+    await expect(treino).toHaveAttribute('aria-selected', 'true');
+    await inteiroNaFaixa(treino, faixa);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`prescrição: selo da versão e "Abrir no editor" na mesma linha, centrados e com a mesma altura (${largura}px)`, async ({ page }) => {
+    await abrir(page, largura, 900);
+    const p = prescrito(page);
+    const medidas = await p.getByTestId('versao-do-prescrito').evaluate((linha) => {
+      const caixa = (el: Element) => el.getBoundingClientRect();
+      const selo = linha.firstElementChild!.firstElementChild!;
+      const botao = linha.querySelector('[role="button"]')!;
+      return { linha: caixa(linha), selo: caixa(selo), desenho: caixa(botao.firstElementChild!) };
+    });
+    // A caixa da faixa das abas tem a largura do conteúdo do painel (a lista das abas, mais larga, rola dentro dela).
+    const abas = (await faixaDe(p, page.getByRole('tablist')).boundingBox())!;
+    const centro = (r: { top: number; height: number }) => r.top + r.height / 2;
+    const texto = JSON.stringify({ ...medidas, abas });
+    expect(Math.abs(medidas.selo.height - medidas.desenho.height), texto).toBeLessThanOrEqual(1);
+    expect(Math.abs(centro(medidas.selo) - centro(medidas.desenho)), texto).toBeLessThanOrEqual(1);
+    // O selo encostado à esquerda e o botão à direita do conteúdo do painel (a borda das abas).
+    expect(Math.abs(medidas.selo.left - abas.x), texto).toBeLessThanOrEqual(1);
+    expect(Math.abs(medidas.desenho.right - (abas.x + abas.width)), texto).toBeLessThanOrEqual(1);
+    await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
+  });
+
+  test(`prescrição: atalhos de dia curtos com o nome na dica, folga apagada, recolher na mesma linha; arrastar não clica (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+      extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', TREINO_SEM_DIA, 'Treino de novembro') } } },
+    });
+    const p = prescrito(page);
+    const grupo = p.getByRole('group', { name: 'Ir para o dia' });
+    const atalhos = grupo.getByRole('button');
+    await expect(atalhos).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+    const quinta = p.getByRole('button', { name: 'Qui, ir para Quinta - Costas', exact: true });
+    await expect(quinta).toHaveAttribute('title', 'Quinta - Costas');
+    expect(await corDoTexto(atalhos.nth(5))).not.toBe(await corDoTexto(atalhos.nth(0)));
+    // "Recolher todos" na linha dos atalhos, encostado à direita do painel.
+    const recolher = p.getByRole('button', { name: 'Recolher todos os dias', exact: true });
+    const [g, r, abas] = [await grupo.boundingBox(), await recolher.boundingBox(), await faixaDe(p, page.getByRole('tablist')).boundingBox()];
+    expect(Math.abs((g!.y + g!.height / 2) - (r!.y + r!.height / 2))).toBeLessThanOrEqual(2);
+    expect(Math.abs((r!.x + r!.width) - (abas!.x + abas!.width))).toBeLessThanOrEqual(1);
+
+    // Os sete não cabem ao lado do "Recolher todos": arrastar a partir do "Seg" rola a faixa sem ir até a segunda-feira.
+    const faixa = faixaDe(p, page.getByRole('group', { name: 'Ir para o dia' }));
+    await faixa.scrollIntoViewIfNeeded();
+    await transborda(faixa);
+    const fora = await rolagensDeFora(p);
+    const s = (await atalhos.first().boundingBox())!;
+    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(s.x + s.width / 2 - 200, s.y + s.height / 2, { steps: 10 });
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
+    expect(await rolagensDeFora(p)).toEqual(fora);
+    await expect(p.getByRole('button', { name: /^Segunda - Inferiores, / })).not.toBeFocused();
+    await inteiroNaFaixa(atalhos.last(), faixa);
+
+    // Teclado: ← e → andam entre os atalhos e o focado entra inteiro na vista.
+    await voltarAoComeco(faixa);
+    await atalhos.first().focus();
+    for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
+    await expect(atalhos.last()).toBeFocused();
+    await inteiroNaFaixa(atalhos.last(), faixa);
+    await page.keyboard.press('ArrowLeft');
+    await expect(atalhos.nth(5)).toBeFocused();
+
+    // Clique de verdade (sem arrasto) no atalho rola até o dia; os dias são blocos.
+    const domingo = p.getByTestId('dia-de-folga').last();
+    await atalhos.last().click();
+    await expect(domingo).toBeInViewport();
+    await saoBlocos(p.getByRole('heading', { level: 3 }), p);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`prescrição: refeições em blocos que recolhem, com atalhos R1…R6 que rolam até o bloco (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+      extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
+    });
+    const p = prescrito(page);
+    await p.getByRole('tab', { name: 'Dieta (6)', exact: true }).click();
+    const grupo = p.getByRole('group', { name: 'Ir para a refeição' });
+    await expect(grupo.getByRole('button')).toHaveText(['R1', 'R2', 'R3', 'R4', 'R5', 'R6']);
+    await expect(p.getByRole('button', { name: 'R6, ir para Ceia', exact: true })).toHaveAttribute('title', 'Ceia');
+    // Cabeçalho da refeição: nome · horário, a kcal à direita e os macros já somados embaixo dela.
+    const cafe = p.getByRole('button', { name: 'Café da manhã, 07:00, 230 kcal', exact: true });
+    await expect(cafe).toHaveAttribute('aria-expanded', 'true');
+    await expect(cafe.getByText('230 kcal', { exact: true })).toBeVisible();
+    await expect(cafe.getByText('P 20,0 g', { exact: true })).toBeVisible();
+    await saoBlocos(p.getByRole('heading', { level: 3 }), p);
+    await quantidadesAlinhadas(p);
+
+    // O atalho rola até o bloco escondido embaixo.
+    const ceia = p.getByRole('button', { name: /^Ceia, / });
+    await expect(ceia).not.toBeInViewport();
+    await p.getByRole('button', { name: 'R6, ir para Ceia', exact: true }).click();
+    await expect(ceia).toBeInViewport();
+
+    // Recolher e expandir uma; todas; o atalho abre a refeição fechada.
+    const almoco = p.getByRole('button', { name: /^Almoço, / });
+    await almoco.click();
+    await expect(almoco).toHaveAttribute('aria-expanded', 'false');
+    await expect(p.getByText('Alimento fictício 3A', { exact: true })).toHaveCount(0);
+    await almoco.click();
+    await expect(p.getByText('Alimento fictício 3A', { exact: true })).toBeVisible();
+    await p.getByRole('button', { name: 'Recolher todas as refeições', exact: true }).click();
+    for (let i = 1; i <= 6; i++) await expect(p.getByText(`Alimento fictício ${i}A`, { exact: true })).toHaveCount(0);
+    await p.getByRole('button', { name: 'R3, ir para Almoço', exact: true }).click();
+    await expect(p.getByText('Alimento fictício 3A', { exact: true })).toBeInViewport();
+    await expect(p.getByText('Alimento fictício 1A', { exact: true })).toHaveCount(0);
+    await p.getByRole('button', { name: 'Expandir todas as refeições', exact: true }).click();
+    for (let i = 1; i <= 6; i++) await expect(p.getByText(`Alimento fictício ${i}A`, { exact: true })).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Recolher todas as refeições', exact: true })).toBeVisible();
+
+    // Suplementos: os momentos também em blocos.
+    await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
+    await saoBlocos(p.getByRole('heading', { level: 3 }), p);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
   });
 }
