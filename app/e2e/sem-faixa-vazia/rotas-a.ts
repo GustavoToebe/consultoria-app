@@ -7,6 +7,7 @@ import { API_DA_CONTA, NOME_DO_PLANO } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
+import { API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
 
 /**
@@ -34,6 +35,9 @@ const ABAS_DA_BIBLIOTECA = [
 
 export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES }, pronta: '4 cobranças' },
+
+  // Frente 5: a lista do quadro "Concluídos" do Início (tabela a partir de 1024 px, empilhada abaixo).
+  { arquivo: 'treinador/treinos-concluidos', nome: 'Treinos concluídos', caminho: '/treinador/treinos-concluidos?meus=false', api: API_DOS_TREINOS_CONCLUIDOS, ...comRelogio, pronta: '40 treinos concluídos' },
 
   { arquivo: 'treinador/alunos/index', nome: 'Alunos · Grupos', caminho: '/treinador/alunos', ...alunos, pronta: PRIMEIRO },
   { arquivo: 'treinador/alunos/index', nome: 'Alunos · Por atraso', caminho: '/treinador/alunos?ordem=ATRASO', ...alunos, pronta: PRIMEIRO },

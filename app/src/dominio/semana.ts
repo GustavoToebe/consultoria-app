@@ -94,7 +94,7 @@ export function datasDaSessao(s: Sessao, inicio: string | null, fim: string | nu
 const semAcento = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** "Quarta · Pernas"; se o nome já começa com o dia ("Quarta - Pernas"), fica como está. Sem dia fixo, só o nome. */
-export function nomeComDia(s: Sessao, separador = ' · '): string {
+export function nomeComDia(s: Pick<Sessao, 'nome' | 'diaSemana'>, separador = ' · '): string {
   if (!s.diaSemana) return s.nome;
   const dia = DIAS_SEMANA[s.diaSemana - 1];
   return semAcento(s.nome).startsWith(semAcento(dia)) ? s.nome : `${dia}${separador}${s.nome}`;

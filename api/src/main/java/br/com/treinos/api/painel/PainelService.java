@@ -11,7 +11,7 @@ import br.com.treinos.api.pastas.PastaPlano;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.reengajamento.AvisosDeReengajamento;
 import br.com.treinos.api.retorno.RetornoProperties;
-import br.com.treinos.api.sessoesconcluidas.SessaoConcluidaRepository;
+import br.com.treinos.api.sessoesconcluidas.TreinosConcluidosService;
 import br.com.treinos.api.recordes.RecordesDaSemanaService;
 import br.com.treinos.api.treino.PlanoTreino;
 import br.com.treinos.api.treino.PlanoTreinoRepository;
@@ -104,13 +104,13 @@ public class PainelService {
     private final IndicesDeVersao indices;
     private final AtualizacaoService atualizacoes;
     private final PastaRepository pastas;
-    private final SessaoConcluidaRepository sessoesConcluidas;
+    private final TreinosConcluidosService treinosConcluidos;
     private final RetornoProperties retorno;
     private final AvisosDeReengajamento avisosDeReengajamento;
 
     public PainelService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, PlanoTreinoRepository planos,
                          IndicesDeVersao indices, AtualizacaoService atualizacoes, PastaRepository pastas,
-                         SessaoConcluidaRepository sessoesConcluidas, RetornoProperties retorno,
+                         TreinosConcluidosService treinosConcluidos, RetornoProperties retorno,
                          AvisosDeReengajamento avisosDeReengajamento) {
         this.alunos = alunos;
         this.execucoes = execucoes;
@@ -118,7 +118,7 @@ public class PainelService {
         this.indices = indices;
         this.atualizacoes = atualizacoes;
         this.pastas = pastas;
-        this.sessoesConcluidas = sessoesConcluidas;
+        this.treinosConcluidos = treinosConcluidos;
         this.retorno = retorno;
         this.avisosDeReengajamento = avisosDeReengajamento;
     }
@@ -211,12 +211,9 @@ public class PainelService {
                 alunos.contarInativosNaoAnonimizadosDoEscopo(responsavelId));
     }
 
+    /** A mesma regra da lista que o cartão abre ({@code GET /treinos-concluidos}): os dois números batem. */
     private long concluidasNa7Dias(List<Aluno> ativos, LocalDate hoje) {
-        if (ativos.isEmpty()) {
-            return 0L;
-        }
-        return sessoesConcluidas.contarConcluidasDosAlunos(ativos.stream().map(Aluno::getId).toList(),
-                hoje.minusDays(RecordesDaSemanaService.DIAS - 1L), hoje);
+        return treinosConcluidos.contar(ativos.stream().map(Aluno::getId).toList(), hoje);
     }
 
     /**

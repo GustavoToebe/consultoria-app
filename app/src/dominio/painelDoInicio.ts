@@ -580,6 +580,9 @@ export function listaDeAlunos(meus: boolean, ...filtros: (string | false | null 
   return comConsulta('/treinador/alunos', ...filtros, meus ? 'meus=true' : 'meus=false');
 }
 
+/** Destino do quadro "Concluídos" (Frente 5): a lista de treinos concluídos no mesmo escopo do bloco, com o Meus/Todos explícito. */
+export const enderecoDosConcluidos = (meus: boolean) => comConsulta('/treinador/treinos-concluidos', meus ? 'meus=true' : 'meus=false');
+
 /** Destino do ícone "abrir a tela" da faixa de cada bloco; nulo = o bloco não tem tela própria (Notas para ver: a lista é o bloco). */
 export function enderecoDoBloco(id: Exclude<BlocoDoPainelId, 'notas'>, meus: boolean): string;
 export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | null;
@@ -870,11 +873,12 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   });
   const lista = listaDaFolhaNoBloco(p && Array.isArray(p.alunosSemRegistro) ? folhaSemRegistro(p, { dias, meus: o.meus, hoje: o.hoje }) : null, `Sem registro há ${dias} dias`, o.linhas);
   if (!retorno) return fechar(cabecalho('treinos', o.meus), { cartoes: [trocas, semRegistro], nota: NOTA_SEM_RETORNO, lista });
-  const alunos: DestinoDoCartao = { tipo: 'endereco', href: listaDeAlunos(o.meus) };
+  // "Concluídos" abre a lista dos treinos (a mesma regra do número, `GET /treinos-concluidos`), não a lista de alunos.
+  const concluidos: DestinoDoCartao = { tipo: 'endereco', href: enderecoDosConcluidos(o.meus) };
   const recordes = dadosDe(o.fontes.recordes);
   return fechar(cabecalho('treinos', o.meus, { periodo: PERIODO_DOS_TREINOS }), {
     cartoes: [
-      cartao({ chave: 'treinos.concluidos', rotulo: 'Concluídos', nome: 'Sessões concluídas nos últimos 7 dias, completas e parciais', situacao: sitPainel, valor: p?.sessoesConcluidas7Dias, destaque: 'verde', destino: alunos }),
+      cartao({ chave: 'treinos.concluidos', rotulo: 'Concluídos', nome: 'Sessões concluídas nos últimos 7 dias, completas e parciais', situacao: sitPainel, valor: p?.sessoesConcluidas7Dias, destaque: 'verde', destino: concluidos }),
       cartao({ chave: 'treinos.recordes', rotulo: 'Recordes', nome: 'Recordes nos últimos 7 dias', situacao: sitRecordes, valor: recordes?.total, destaque: 'violeta', destino: { tipo: 'folha', folha: 'recordes' }, abreLista: true }),
       trocas,
       semRegistro,

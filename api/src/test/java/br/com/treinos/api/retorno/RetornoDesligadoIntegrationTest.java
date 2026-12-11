@@ -51,6 +51,8 @@ class RetornoDesligadoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/recordes/semana", treinador, 503).path("codigo").asString()).isEqualTo("RETORNO_INDISPONIVEL");
         assertThat(api.get("/alunos/" + aluno + "/recordes/semana", treinador, 503).path("codigo").asString())
                 .isEqualTo("RETORNO_INDISPONIVEL");
+        // Frente 5: a lista do quadro "Concluídos" do Início.
+        assertThat(api.get("/treinos-concluidos", treinador, 503).path("codigo").asString()).isEqualTo("RETORNO_INDISPONIVEL");
 
         assertThat(api.get("/eu", login, 200).get("retornoHabilitado").asBoolean()).isFalse();
         assertThat(api.get("/eu", treinador, 200).get("retornoHabilitado").asBoolean()).isFalse();

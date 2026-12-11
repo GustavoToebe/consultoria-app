@@ -61,6 +61,16 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "and e.carga is not null and e.repeticoes is not null and e.etapas is null and e.exercicioId is not null")
     List<UUID> exerciciosComSerieFeita(UUID alunoId);
 
+    /** Séries feitas de uma sessão num dia: o "N de M séries" da lista de treinos concluídos. */
+    record SeriesFeitas(UUID alunoId, UUID planoVersaoId, UUID sessaoUid, LocalDate data, long feitas) {
+    }
+
+    /** Quantas séries feitas cada (aluno, versão, sessão, dia) tem no período, de vários alunos. */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$SeriesFeitas(e.alunoId, e.planoVersaoId, e.sessaoUid, "
+            + "e.data, count(e)) from ExecucaoSerie e where e.alunoId in :alunoIds and e.concluida = true "
+            + "and e.data between :de and :ate group by e.alunoId, e.planoVersaoId, e.sessaoUid, e.data")
+    List<SeriesFeitas> seriesFeitasPorSessao(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
+
     /** Recordes da semana (Engajamento 0.5): as séries simples candidatas do período, de vários alunos. */
     List<ExecucaoSerie> findByAlunoIdInAndConcluidaTrueAndCargaNotNullAndRepeticoesNotNullAndEtapasIsNullAndDataBetween(
             Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
