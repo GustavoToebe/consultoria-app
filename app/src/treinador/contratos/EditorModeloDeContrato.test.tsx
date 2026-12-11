@@ -7,7 +7,7 @@ import { EditorModeloDeContrato } from './EditorModeloDeContrato';
 
 /**
  * Guarda de saída (Voltar e qualquer saída pela guarda), confirmação antes de trocar um texto já alterado ("Usar modelo",
- * "Importar Word") e as três colunas decididas pela área medida do editor, não pela janela.
+ * "Importar" › Word, PDF e Colar texto) e as três colunas decididas pela área medida do editor, não pela janela.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('expo-router', () => ({
@@ -20,8 +20,9 @@ jest.mock('../../api/contratos', () => ({
   alterarModeloDeContrato: jest.fn(),
   criarModeloDeContrato: jest.fn(),
   importarDocxDeModelo: jest.fn(),
+  importarPdfDeModelo: jest.fn(),
   listarModelosDeContrato: jest.fn(),
-  LIMITES_DO_CONTRATO: { nomeDoModelo: 120, textoDoModelo: 100000 },
+  LIMITES_DO_CONTRATO: { nomeDoModelo: 120, textoDoModelo: 100000, arquivoImportado: 1024 * 1024 - 16 * 1024 },
 }));
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ marca: { nome: 'Consultoria Exemplo' }, pode: () => true }) }));
 jest.mock('../../tema/TemaProvider', () => ({
@@ -50,6 +51,7 @@ jest.mock('../../ui/editor/EditorDocumentoRico', () => {
       return React.createElement(TextInput, { accessibilityLabel: rotulo, value: valor, onChangeText: aoMudar });
     }),
     PreviaFolhaDocumento: () => React.createElement(View, { testID: 'previa' }),
+    sanitizarHtmlEditor: (html: string) => html,
   };
 });
 jest.mock('../../ui/editor/PainelDeTags', () => ({ PainelDeTags: () => require('react').createElement(require('react-native').View, { testID: 'tags' }) }));
@@ -61,14 +63,14 @@ jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
 jest.mock('../../ui/Escolha', () => ({ Escolha: () => null }));
-jest.mock('../../ui/Estados', () => ({ Alerta: () => null }));
+jest.mock('../../ui/Estados', () => ({ Alerta: () => null, MensagemErro: () => null }));
 jest.mock('../../ui/LinhaDaLista', () => ({
   ListaDeLinhas: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').View, null, children),
   LinhaDaLista: ({ acoes }: { acoes?: ReactNode }) => require('react').createElement(require('react-native').View, null, acoes),
 }));
 jest.mock('../../ui/Folha', () => ({
-  Folha: ({ visivel = true, children }: { visivel?: boolean; children?: ReactNode }) =>
-    (visivel ? require('react').createElement(require('react-native').View, null, children) : null),
+  Folha: ({ visivel = true, children, rodape }: { visivel?: boolean; children?: ReactNode; rodape?: ReactNode }) =>
+    (visivel ? require('react').createElement(require('react-native').View, null, children, rodape) : null),
   usePortalDaFolha: () => undefined,
 }));
 jest.mock('../../ui/PainelConfirmacao', () => ({
@@ -188,24 +190,99 @@ describe('EditorModeloDeContrato: trocar o texto inteiro', () => {
     expect(valor()).not.toBe('<p>Meu texto.</p>');
   });
 
-  it('"Importar Word": sem alteração abre o seletor; com texto alterado só depois de confirmar', async () => {
+  it('"Importar" › Word: abre o seletor na hora (mesmo com texto alterado); a confirmação fica para o "Trazer"', async () => {
+    const api = require('../../api/contratos') as { importarDocxDeModelo: jest.Mock };
+    api.importarDocxDeModelo.mockResolvedValueOnce({ nomeSugerido: 'Do Word', html: '<p>Do Word.</p>' });
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///c.docx', name: 'c.docx' }] });
     const raiz = await montar();
-    await Renderer.act(async () => { tocar(raiz, 'Importar Word (.docx)'); });
-    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
+    const valor = () => raiz.root.findAll((n) => n.props.accessibilityLabel === 'Texto do contrato' && typeof n.props.onChangeText === 'function')[0].props.value;
     await Renderer.act(async () => { digitar(raiz, 'Texto do contrato', '<p>Meu texto.</p>'); });
-    await Renderer.act(async () => { tocar(raiz, 'Importar Word (.docx)'); });
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'Word (.docx)'); });
     expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
+    expect(achar(raiz, 'Substituir o texto do contrato?')).toBeUndefined();
+    expect(raiz.root.findAll((n) => n.props.testID === 'previa').length).toBeGreaterThan(0);
+    expect(valor()).toBe('<p>Meu texto.</p>');
+    await Renderer.act(async () => { tocar(raiz, 'Trazer para o editor'); });
     expect(achar(raiz, 'Substituir o texto do contrato?')).toBeTruthy();
     await Renderer.act(async () => { tocar(raiz, 'Substituir texto'); });
-    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(2);
+    expect(valor()).toBe('<p>Do Word.</p>');
+  });
+
+  it('"Importar" › PDF: prévia do que a API leu; "Trazer para o editor" troca o texto sem perguntar se ele não mudou', async () => {
+    const api = require('../../api/contratos') as { importarPdfDeModelo: jest.Mock };
+    api.importarPdfDeModelo.mockResolvedValueOnce({ nomeSugerido: 'Contrato do PDF', html: '<h2>Contrato</h2><p>Do PDF.</p>' });
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///c.pdf', name: 'c.pdf', mimeType: 'application/pdf' }] });
+    const raiz = await montar();
+    const valor = () => raiz.root.findAll((n) => n.props.accessibilityLabel === 'Texto do contrato' && typeof n.props.onChangeText === 'function')[0].props.value;
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'PDF'); });
+    expect((DocumentPicker.getDocumentAsync as jest.Mock).mock.calls[0][0].type).toContain('application/pdf');
+    expect(api.importarPdfDeModelo).toHaveBeenCalledWith(expect.objectContaining({ nome: 'c.pdf', uri: 'file:///c.pdf' }));
+    expect(valor()).toBe('<p>Texto salvo.</p>');
+    await Renderer.act(async () => { tocar(raiz, 'Trazer para o editor'); });
+    expect(achar(raiz, 'Substituir o texto do contrato?')).toBeUndefined();
+    expect(valor()).toBe('<h2>Contrato</h2><p>Do PDF.</p>');
+    expect(achar(raiz, 'Nome do modelo')?.props.value).toBe('Modelo exemplo');
+    expect(achar(raiz, 'PDF')).toBeUndefined();
+  });
+
+  it('arquivo acima de 1 MB: avisa na folha sem enviar (o corte da API viria antes de ler)', async () => {
+    const api = require('../../api/contratos') as { importarPdfDeModelo: jest.Mock };
+    api.importarPdfDeModelo.mockClear();
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///g.pdf', name: 'g.pdf', size: 2 * 1024 * 1024 }] });
+    const raiz = await montar();
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'PDF'); });
+    expect(api.importarPdfDeModelo).not.toHaveBeenCalled();
+    expect(achar(raiz, 'Trazer para o editor')).toBeUndefined();
+  });
+
+  it('fechar a folha durante a leitura descarta a resposta (nem prévia, nem troca)', async () => {
+    const api = require('../../api/contratos') as { importarPdfDeModelo: jest.Mock };
+    let responder!: (v: unknown) => void;
+    api.importarPdfDeModelo.mockReturnValueOnce(new Promise((r) => { responder = r; }));
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({ canceled: false, assets: [{ uri: 'file:///c.pdf', name: 'c.pdf' }] });
+    const raiz = await montar();
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'PDF'); });
+    const folha = raiz.root.findAll((n) => typeof n.props.aoFechar === 'function' && n.props.titulo === 'Importar texto do contrato')[0];
+    await Renderer.act(async () => { (folha.props.aoFechar as () => void)(); });
+    await Renderer.act(async () => { responder({ nomeSugerido: 'x', html: '<p>Tarde.</p>' }); });
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    expect(raiz.root.findAll((n) => n.props.testID === 'previa' && n.parent?.props.titulo === 'Importar texto do contrato')).toHaveLength(0);
+    expect(achar(raiz, 'Trazer para o editor')).toBeUndefined();
+  });
+
+  it('"Importar" › Colar texto: prévia e "Trazer para o editor"; com texto alterado pede confirmação', async () => {
+    const raiz = await montar();
+    const valor = () => raiz.root.findAll((n) => n.props.accessibilityLabel === 'Texto do contrato' && typeof n.props.onChangeText === 'function')[0].props.value;
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'Colar texto'); });
+    await Renderer.act(async () => { digitar(raiz, 'Texto do contrato colado', 'CONTRATO\n- Treino para #ALUNO.NOME#'); });
+    expect(raiz.root.findAll((n) => n.props.testID === 'previa').length).toBeGreaterThan(0);
+    await Renderer.act(async () => { tocar(raiz, 'Trazer para o editor'); });
+    expect(valor()).toBe('<h2>CONTRATO</h2><ul><li>Treino para #ALUNO.NOME#</li></ul>');
+    expect(achar(raiz, 'Texto do contrato colado')).toBeUndefined();
+
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'Colar texto'); });
+    await Renderer.act(async () => { digitar(raiz, 'Texto do contrato colado', 'Outro texto.'); });
+    await Renderer.act(async () => { tocar(raiz, 'Trazer para o editor'); });
+    expect(achar(raiz, 'Substituir o texto do contrato?')).toBeTruthy();
+    expect(valor()).toBe('<h2>CONTRATO</h2><ul><li>Treino para #ALUNO.NOME#</li></ul>');
+    await Renderer.act(async () => { tocar(raiz, 'Substituir texto'); });
+    expect(valor()).toBe('<p>Outro texto.</p>');
   });
 
   it('texto apagado (só a casca do editor rico) não pede confirmação', async () => {
     const raiz = await montar();
     await Renderer.act(async () => { digitar(raiz, 'Texto do contrato', '<p></p>'); });
-    await Renderer.act(async () => { tocar(raiz, 'Importar Word (.docx)'); });
+    await Renderer.act(async () => { tocar(raiz, 'Importar'); });
+    await Renderer.act(async () => { tocar(raiz, 'Colar texto'); });
+    await Renderer.act(async () => { digitar(raiz, 'Texto do contrato colado', 'Novo.'); });
+    await Renderer.act(async () => { tocar(raiz, 'Trazer para o editor'); });
     expect(achar(raiz, 'Substituir o texto do contrato?')).toBeUndefined();
-    expect(DocumentPicker.getDocumentAsync).toHaveBeenCalledTimes(1);
   });
 });
 
