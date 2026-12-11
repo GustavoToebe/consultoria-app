@@ -30,7 +30,7 @@ continuam existindo.
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | Onde fica a lista das etapas | Trilha horizontal no topo da página em todas as larguras (nomes completos da faixa normal em diante; no celular, os números e o nome da atual), clicável. A coluna lateral saiu: sem grudar ela deixaria uma faixa vazia embaixo (regra 5 da 4.19) e grudada contraria o pedido | Executor-front, 10/12 (a confirmar pelo Gustavo) |
+| D1 | Onde fica a lista das etapas | Trilha horizontal no topo da página em todas as larguras (nomes completos da faixa normal em diante; no celular, os números e o nome da atual), clicável. A coluna lateral saiu: sem grudar ela deixaria uma faixa vazia embaixo (regra 5 da 4.19) e grudada contraria o pedido | Executor-front, 10/12; desvio aprovado pelo Gustavo em 11/12 |
 | D2 | "Aceitar todas as sugestões (N)" | N continua sendo o que o botão resolve (regra do servidor: termo aberto de exercício ou alimento com uma única sugestão ligada à biblioteca), agora também filtrado por `TREINO_LER`/`DIETA_LER` como o servidor; a dica explica. Contar "pendentes com qualquer sugestão" faria o botão prometer o que não faz | Executor-front, 10/12 |
 | D3 | Estado do aluno com termo aberto | Aluno que grava mas tem termo do arquivo aberto: "Pronto" e, ao lado, "Termos a conferir" (âmbar). "Falta: …" só para o que impede gravar (destino, nome, aluno vinculado, permissão), os mesmos predicados do "Selecionar prontos" | Executor-front, 10/12 |
 | D4 | Seleção automática ao ficar "Pronto" | Já é a regra de hoje enquanto ninguém mexeu na seleção (a seleção nasce com os prontos); depois de mexer, é manual. Mantida | Código existente |
@@ -47,7 +47,7 @@ continuam existindo.
 - Regras de leitura, IA, gravação e dados; contrato da API.
 
 ## O que ficou para trás
-- D1 diverge do pedido literal ("lista da direita"): a trilha ficou no topo, porque a coluna sem grudar deixaria faixa vazia. Confirmar com o Gustavo.
+- D1 diverge do pedido literal ("lista da direita"): a trilha ficou no topo, porque a coluna sem grudar deixaria faixa vazia. Aprovado pelo Gustavo em 11/12.
 - Abaixo de 768 px o motivo de "Selecionar prontos"/"Limpar seleção" desabilitados continua escrito embaixo do botão (regra do projeto); o motivo do "Gravar" fica embaixo dele, na barra, não ao lado.
 - O texto do estado da sessão ("Em revisão · N arquivos") saiu da tela; o estado agora é o das etapas.
 - Etapa 4 com termo aberto fica "Pendente" no selo mas interativa (não apagada): o aluno grava com termo aberto.
