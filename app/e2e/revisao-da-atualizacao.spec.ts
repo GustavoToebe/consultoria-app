@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoQuestionario, ConteudoTreino, Serie, Sessao, VersaoDetalhe } from '../src/api/tipos';
+import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
@@ -440,12 +441,12 @@ for (const largura of [390, 1280]) {
     const p = prescrito(page);
     await expect(p.getByRole('tab', { name: 'Treino · 7 dias', exact: true })).toHaveAttribute('aria-selected', 'true');
 
-    // Selos do Agachamento: um por grupo, com o tipo abreviado, o texto inteiro para o leitor e a cor de cada tipo.
+    // Selos do Agachamento: um por grupo, com o tipo (por extenso no PC, abreviado no celular), o texto inteiro para o leitor e a cor de cada tipo.
     const agachamento = p.getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) });
     const selos = agachamento.getByTestId('selo-da-serie');
     await expect(selos).toHaveCount(4);
     const esperados: [string, string][] = [
-      ['1× 10–15 · Aquec.', '1x10 a 15 - Aquecimento'],
+      [largura === 390 ? '1× 10–15 · Aquec.' : '1× 10–15 · Aquecimento', '1x10 a 15 - Aquecimento'],
       ['3× 3–5 · FS 50% · 70% · 85–90% WS', '3x3 a 5 - FS 50% · 70% · 85% a 90% da WS'],
       ['2× 6–8 · WS · 1 RIR', '2x6 a 8 - WS · 1 RIR'],
       ['1× 6–8 · Back off 85% WS', '1x6 a 8 - Back off 85% da WS'],
@@ -494,6 +495,31 @@ for (const largura of [390, 1280]) {
     await p.getByRole('button', { name: 'Expandir todos os dias', exact: true }).click();
     await expect(p.getByText('Leg press', { exact: true })).toBeVisible();
     await expect(p.getByRole('button', { name: 'Recolher todos os dias', exact: true })).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`prescrição: "Feeder set" e "Working set" por extenso no PC e FS/WS no celular, nome inteiro na dica (${largura}px)`, async ({ page }) => {
+    // A metodologia do plano com os nomes por extenso (como a do Gustavo); decisão de 11/12.
+    const nomes: Record<string, string> = { FEEDER: 'Feeder set', WORKING: 'Working set' };
+    const configuracao = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => ({ ...t, nome: nomes[t.codigo] ?? t.nome })) };
+    const treino: ConteudoTreino = { ...TREINO, metodologia: { id: 'm1', nome: 'Metodologia fictícia', configuracao } };
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+      extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', treino, 'Treino de novembro') } } },
+    });
+    const selos = prescrito(page).getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) }).getByTestId('selo-da-serie');
+    await expect(selos).toHaveCount(4);
+    const visivel = (i: number) => selos.nth(i).locator('[aria-hidden="true"]');
+    if (largura === 390) {
+      await expect(visivel(1)).toHaveText('3× 3–5 · FS 50% · 70% · 85–90% WS');
+      await expect(visivel(2)).toHaveText('2× 6–8 · WS · 1 RIR');
+    } else {
+      await expect(visivel(1)).toHaveText('3× 3–5 · Feeder set 50% · 70% · 85–90% Working set');
+      await expect(visivel(2)).toHaveText('2× 6–8 · Working set · 1 RIR');
+    }
+    // O nome inteiro nas duas larguras: no leitor de tela e na dica do mouse.
+    await expect(selos.nth(2)).toContainText('2x6 a 8 - Working set · 1 RIR');
+    await expect(visivel(2)).toHaveAttribute('title', '2x6 a 8 - Working set · 1 RIR');
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

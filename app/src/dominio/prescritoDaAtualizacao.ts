@@ -115,17 +115,36 @@ export interface DiaDoPrescrito {
 const comTravessao = (texto: string) => texto.replace(/(\d+(?:,\d+)?)(%?) a (\d+(?:,\d+)?)\2/g, '$1–$3$2');
 
 /**
+ * Sigla da metodologia padrão pelo nome por extenso que a explicação dela traz no começo ("Feeder set: …" → "FS"), em
+ * minúsculas. Só o trecho curto antes do primeiro ":" sem ponto antes (a explicação do Top set tem "Máquinas:" no meio).
+ */
+const SIGLA_DO_EXTENSO = new Map(CONFIGURACAO_PADRAO.tipos.flatMap((t) => {
+  const extenso = /^([^:.]{1,30}):/.exec(t.explicacao ?? '')?.[1].trim();
+  return extenso ? [[extenso.toLocaleLowerCase('pt-BR'), t.nome] as const] : [];
+}));
+
+/**
+ * O nome do tipo no selo, nos tipos da metodologia: por extenso no PC (o nome configurado, "Feeder set", "Aquecimento");
+ * no celular (`curto`), a sigla da metodologia padrão para o mesmo nome ("Feeder set" → "FS", "Working set" → "WS") e o
+ * resto abreviado como no editor (`nomesCurtosDosTipos`: "Aquecimento" → "Aquec."). Decisão do Gustavo de 11/12.
+ */
+export function nomesDosTiposNoSelo(nomes: readonly string[], curto: boolean): string[] {
+  if (!curto) return nomes.map((n) => n.trim());
+  return nomesCurtosDosTipos(nomes.map((n) => SIGLA_DO_EXTENSO.get(n.trim().toLocaleLowerCase('pt-BR')) ?? n));
+}
+
+/**
  * Selos das séries de um exercício: um por grupo de séries iguais (`agrupar`), com o mesmo conteúdo do `descreverGrupo`
  * (técnica, blocos do Cluster, cardio, AMRAP, carga, esforço e observação), mas curto: "3× 3–5 · FS 50% · 70% · 85–90% WS".
- * O tipo vai abreviado como no editor (`nomesCurtosDosTipos` sobre os tipos da metodologia); a dica é o texto inteiro.
+ * O tipo sai por `nomesDosTiposNoSelo` (por extenso no PC, abreviado no celular); a dica é o texto inteiro.
  */
-export function selosDasSeries(series: Serie[], config: Parameters<typeof descreverGrupo>[1]): SeloDaSerie[] {
+export function selosDasSeries(series: Serie[], config: Parameters<typeof descreverGrupo>[1], curto: boolean): SeloDaSerie[] {
   const cfg = config ?? CONFIGURACAO_PADRAO;
   const nomes = cfg.tipos.map((t) => t.nome.trim());
-  const curtos = nomesCurtosDosTipos(nomes);
-  const curto = (nome: string) => curtos[nomes.indexOf(nome.trim())] ?? nomeCurtoDoTipo(nome);
+  const doSelo = nomesDosTiposNoSelo(nomes, curto);
+  const doTipo = (nome: string) => doSelo[nomes.indexOf(nome.trim())] ?? (curto ? nomeCurtoDoTipo(nome) : nome.trim());
   const ws = tipoTrabalho(cfg);
-  const wsCurto = ws ? curto(ws) : null;
+  const wsNoSelo = ws ? doTipo(ws) : null;
   return agrupar(series).map((g) => {
     const p = g.series[0];
     const n = g.series.length;
@@ -135,12 +154,12 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
     const blocos = p.tecnica?.tipo === 'CLUSTER' && p.tecnica.blocos?.length ? ` (${textoDeBlocos(p.tecnica.blocos)})` : '';
     const nome = nomeDoTipo(cfg, p.tipo);
     const ligacao = p.tecnica?.tipo === 'CLUSTER' ? ' com ' : ' + ';
-    const quem = nome ? `${curto(nome)}${tecnica ? `${ligacao}${tecnica}` : ''}` : tecnica || 'Série';
+    const quem = nome ? `${doTipo(nome)}${tecnica ? `${ligacao}${tecnica}` : ''}` : tecnica || 'Série';
     const reps = p.amrap ? 'AMRAP' : comTravessao(faixa(p));
     let texto = `${n}×${reps ? ` ${reps}` : ''}${blocos} · ${quem}`;
     if (modoDoGrupo(g) === 'PERCENTUAL_WS') {
       const percentuais = comTravessao(textoDosPercentuaisDoGrupo(g, cfg, null));
-      texto += `${p.tecnica ? ' · ' : ' '}${percentuais}${wsCurto ? ` ${wsCurto}` : ''}`;
+      texto += `${p.tecnica ? ' · ' : ' '}${percentuais}${wsNoSelo ? ` ${wsNoSelo}` : ''}`;
       const esforco = textoEsforcoDoGrupo(g);
       if (esforco) texto += ` · ${esforco}`;
     } else {
@@ -154,16 +173,17 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
 
 /**
  * Treino por dia, na ordem do plano. Folga (uma linha) = `DESCANSO`, ou `DESCANSO_ATIVO` sem exercício ou só com cardio;
- * descanso ativo com musculação continua bloco. Sem metodologia na versão vale a padrão (como no editor).
+ * descanso ativo com musculação continua bloco. Sem metodologia na versão vale a padrão (como no editor). `curto` = celular
+ * (o tipo da série abreviado nos selos e na linha da folga; ver `nomesDosTiposNoSelo`).
  */
-export function treinoDoPrescrito(conteudo: unknown): DiaDoPrescrito[] {
+export function treinoDoPrescrito(conteudo: unknown, curto: boolean): DiaDoPrescrito[] {
   const treino = normalizarTreino(conteudo);
   const cfg = treino.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   return treino.sessoes.map((s, i) => {
     const partes = partesDaSessao(s, i);
     const titulo = s.diaSemana ? `${DIAS_SEMANA[s.diaSemana - 1]} · ${partes.nome}` : partes.nome;
     const exercicios = s.exercicios.map((e, j) => ({
-      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg),
+      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg, curto),
     }));
     const soCardio = s.exercicios.every((e) => e.modalidade === 'CARDIO' || (e.series.length > 0 && e.series.every((x) => x.cardio)));
     const folga = s.tipo === 'DESCANSO' || (s.tipo === 'DESCANSO_ATIVO' && soCardio);
