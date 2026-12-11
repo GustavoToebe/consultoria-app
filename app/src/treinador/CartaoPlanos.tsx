@@ -1,7 +1,7 @@
 import { Permitido } from '../ui/Permitido';
 import { propsDeLink } from '../ui/propsDeLink';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -210,7 +210,8 @@ function abrirOCriado(saida: ReturnType<typeof useSaidaGuardada>, aoCriar: (() =
   depoisDeFecharAsFolhas(() => saida.confirmar(abrir));
 }
 
-function FolhaNovoPlano({
+/** Exportada para o "Criar … nesta pasta" do seletor de planos dos editores (`plano/SeletorDePlanosDaPasta`): a mesma folha e as mesmas regras. */
+export function FolhaNovoPlano({
   tipo,
   alunoId,
   pasta,
@@ -218,6 +219,7 @@ function FolhaNovoPlano({
   aoFechar,
   aoNavegar,
   aoCriar,
+  abrir = (destino) => router.push(destino),
 }: {
   tipo: TipoPlano;
   alunoId: string;
@@ -227,6 +229,8 @@ function FolhaNovoPlano({
   aoNavegar?: () => void;
   /** O plano foi criado mas a pessoa ficou na ficha ("Continuar editando"): a lista busca de novo para mostrá-lo. */
   aoCriar?: () => void;
+  /** Como abrir o editor do plano criado; padrão empilhar (da Folha da pasta). O seletor do editor troca no lugar (`replace`). */
+  abrir?: (destino: Href) => void;
 }) {
   const saida = useSaidaGuardada();
   const receitas = useCarregar(NOMES[tipo].receita, () => listarReceitas(NOMES[tipo].receita));
@@ -262,7 +266,7 @@ function FolhaNovoPlano({
         // A preferência só muda com o plano criado; desligado, fica como estava. O modo vai na URL do editor (D16).
         const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${escolhaDoModo.aoCriar()}` as const : rotaDoEditor(tipo, d.plano.id);
         aoFechar();
-        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(destino); });
+        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); abrir(destino); });
       },
       (e: unknown) => {
         setSalvando(false);

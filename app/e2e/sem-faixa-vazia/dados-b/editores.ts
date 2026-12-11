@@ -4,7 +4,7 @@ import { DIETA, MOBILIDADE, ROTAS_DO_PLANEJAMENTO, TREINO } from './planejamento
 
 /** Editores do plano do aluno (treino, dieta, mobilidade), com pasta e aluno fictícios. */
 export const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000b1';
-const PASTA: PastaResumo = { id: 'b0000000-0000-4000-8000-0000000000b1', alunoId: ALUNO_ID, titulo: 'Plano de Aluno fictício 07', inicio: '2026-12-01', fim: '2026-12-28', concluidaEm: null };
+export const PASTA: PastaResumo = { id: 'b0000000-0000-4000-8000-0000000000b1', alunoId: ALUNO_ID, titulo: 'Plano de Aluno fictício 07', inicio: '2026-12-01', fim: '2026-12-28', concluidaEm: null };
 
 export const PLANO_ID = { treino: 'p0000000-0000-4000-8000-0000000000b1', dieta: 'p0000000-0000-4000-8000-0000000000b2', mobilidade: 'p0000000-0000-4000-8000-0000000000b3' };
 
@@ -16,6 +16,10 @@ const detalhe = <C>(id: string, titulo: string, rascunho: C): PlanoDetalhe<C> =>
   return { plano, rascunho, versoes: [{ id: `v-${id}`, numero: 1, publicadoEm: '2026-12-01T12:00:00Z' }] };
 };
 
+const TREINO_DO_ALUNO = detalhe(PLANO_ID.treino, 'Treino de dezembro', TREINO);
+const DIETA_DO_ALUNO = detalhe(PLANO_ID.dieta, 'Dieta de dezembro', DIETA);
+const MOBILIDADE_DO_ALUNO = detalhe(PLANO_ID.mobilidade, 'Mobilidade de dezembro', MOBILIDADE);
+
 export const ROTAS_DOS_EDITORES: RespostasApi = {
   ...ROTAS_DO_PLANEJAMENTO,
   [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno fictício 07', email: 'aluno07@exemplo.invalid', situacao: 'ATIVO' } },
@@ -23,7 +27,11 @@ export const ROTAS_DOS_EDITORES: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [PASTA] },
   // Nenhuma atualização aberta: a faixa da atualização no editor trata o 404 como "nenhuma".
   [`GET /alunos/${ALUNO_ID}/atualizacao`]: erroApi(404, 'Nenhuma atualização.', 'NAO_ENCONTRADO'),
-  [`GET /planos-treino/${PLANO_ID.treino}`]: { corpo: detalhe(PLANO_ID.treino, 'Treino de dezembro', TREINO) },
-  [`GET /planos-dieta/${PLANO_ID.dieta}`]: { corpo: detalhe(PLANO_ID.dieta, 'Dieta de dezembro', DIETA) },
-  [`GET /planos-mobilidade/${PLANO_ID.mobilidade}`]: { corpo: detalhe(PLANO_ID.mobilidade, 'Mobilidade de dezembro', MOBILIDADE) },
+  [`GET /planos-treino/${PLANO_ID.treino}`]: { corpo: TREINO_DO_ALUNO },
+  [`GET /planos-dieta/${PLANO_ID.dieta}`]: { corpo: DIETA_DO_ALUNO },
+  [`GET /planos-mobilidade/${PLANO_ID.mobilidade}`]: { corpo: MOBILIDADE_DO_ALUNO },
+  // As listas da pasta, que o seletor "Treino · Dieta · Mobilidade" do cabeçalho lê (11/12).
+  [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [TREINO_DO_ALUNO.plano] },
+  [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [DIETA_DO_ALUNO.plano] },
+  [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [MOBILIDADE_DO_ALUNO.plano] },
 };
