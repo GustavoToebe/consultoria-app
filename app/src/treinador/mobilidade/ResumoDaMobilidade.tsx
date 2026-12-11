@@ -20,8 +20,8 @@ interface Props {
   conteudo: ConteudoMobilidade;
   /** "Publicado v1 · sem alterações" (só o plano do aluno tem versão). */
   situacao?: string;
-  /** Tocar numa pendência leva à seção e abre o item dela. */
-  aoAbrirPendencia: (p: PendenciaDaMobilidade) => void;
+  /** Tocar numa pendência leva à seção e abre o item dela. Sem ele (a visualização, onde nada se corrige), as pendências não aparecem. */
+  aoAbrirPendencia?: (p: PendenciaDaMobilidade) => void;
   /** Sem ele (a prévia do aluno já está ao vivo na coluna ao lado, na ultralarga), o botão "Ver como o aluno vê" não aparece. */
   aoVerComoAluno?: () => void;
   /**
@@ -51,7 +51,7 @@ export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVer
   // 11/12: os totais em selos, os mesmos do título "Seções" (como o Resumo da sessão do treino).
   const totais = <LinhaDeContagens rotulo="Totais da mobilidade" contagens={contagensDaMobilidade(r.secoes, r.itens)} />;
   const ver = aoVerComoAluno ? <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={aoVerComoAluno} /> : null;
-  const pendencias = r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
+  const pendencias = aoAbrirPendencia && r.pendencias.length ? <Pendencias pendencias={r.pendencias} aoAbrir={aoAbrirPendencia} emGrade={compacto} /> : null;
   if (compacto) {
     return (
       <View style={estilos.resumo} testID="faixa-resumo-mobilidade">

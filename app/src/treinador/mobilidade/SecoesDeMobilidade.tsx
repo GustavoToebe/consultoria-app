@@ -49,7 +49,7 @@ const MAXIMO_DE_ITENS = 40;
 const FAIXA_DO_PAINEL = 6;
 
 /** A coluna do Resumo rola por dentro quando passa da janela, por cima do conteúdo que passa embaixo (web). */
-const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle;
+export const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle;
 
 /** Id no DOM (web) do cartão da seção: `mostrarAbaixoDaBarra` rola até ele ao adicionar ou escolher uma seção. */
 const idDaSecao = (uid: string) => `secao-${uid}`;
@@ -340,8 +340,9 @@ export const PAINEL_DA_PREVIA = 'editor:previa-da-mobilidade';
  * A coluna da direita na tela larga (o Resumo, ou a prévia do aluno ao vivo na ultralarga) que recolhe num trilho estreito,
  * com o botão de expandir e o ícone do painel, como o "Resumo da sessão" do treino (10/12); lembrado no aparelho. O editor
  * da seção fica com o espaço. `recolhida`: o estilo da coluna recolhida (o grudar abaixo da barra, sem largura nem teto).
+ * A visualização (`SecoesEmLeitura`) usa a mesma coluna, com as mesmas chaves.
  */
-function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
+export function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
   chave: string; nome: string; Icone: LucideIcon; style: StyleProp<ViewStyle>;
   recolhida: ViewStyle | undefined; testID: string; children: (recolher: ReactNode) => ReactNode;
 }) {
