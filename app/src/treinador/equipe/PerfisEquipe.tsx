@@ -1,7 +1,8 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import * as api from '../../api/rotas';
-import type { PerfilEquipe, PermissaoEquipe } from '../../api/equipeTipos';
+import type { PerfilEquipe } from '../../api/equipeTipos';
 import { colunasPorCelula } from '../../dominio/colunasPorCelula';
 import { motivoSemEditarPerfil, podeDuplicarPerfil, podeEditarPerfil, podeExcluirPerfil } from '../../dominio/perfilEquipe';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -18,7 +19,6 @@ import { Permitido } from '../../ui/Permitido';
 import { Selo } from '../../ui/Selo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
-import { EditorDePerfil } from './EditorDePerfil';
 import { useAtorEquipe } from './useAtorEquipe';
 
 /**
@@ -41,8 +41,9 @@ const DESCRICOES_PADRAO: Record<string, string> = {
   Assistente: 'Cadastra e convida alunos e atende interessados; só lê os planos.',
 };
 
-export function PerfisEquipe({perfis,catalogo,recarregar}:{perfis:PerfilEquipe[];catalogo:PermissaoEquipe[];recarregar:()=>void}) {
-  const [editar,setEditar]=useState<PerfilEquipe|'novo'|null>(null);
+export function PerfisEquipe({perfis,recarregar}:{perfis:PerfilEquipe[];recarregar:()=>void}) {
+  // Editar e criar abrem a página do perfil (11/12; antes, uma folha por cima da lista).
+  const editar=(id:string)=>router.push(`/treinador/equipe/perfis/${encodeURIComponent(id)}`);
   const [excluir,setExcluir]=useState<PerfilEquipe|null>(null);
   const [ocupado,setOcupado]=useState(false);const [erro,setErro]=useState<unknown>(null);const {avisar}=useAviso();
   const ator=useAtorEquipe();
@@ -54,7 +55,7 @@ export function PerfisEquipe({perfis,catalogo,recarregar}:{perfis:PerfilEquipe[]
   const duplicar=async(p:PerfilEquipe)=>{setErro(null);try{await api.duplicarPerfilEquipe(p.id);recarregar();avisar('Perfil duplicado.','sucesso');}catch(e){setErro(e);}};
   const apagar=async()=>{if(!excluir)return;setOcupado(true);setErro(null);try{await api.excluirPerfilEquipe(excluir.id);setExcluir(null);recarregar();avisar('Perfil excluído.','sucesso');}catch(e){setExcluir(null);setErro(e);}finally{setOcupado(false);}};
   return <>
-    <Cartao titulo="Perfis de acesso" descricao="Cada perfil define o que a pessoa vê e altera." acoes={<NoPlano funcionalidade="EQUIPE"><Permitido codigo="PERFIL_ALTERAR"><Botao rotulo="Novo perfil" aoTocar={()=>setEditar('novo')}/></Permitido></NoPlano>}>
+    <Cartao titulo="Perfis de acesso" descricao="Cada perfil define o que a pessoa vê e altera." acoes={<NoPlano funcionalidade="EQUIPE"><Permitido codigo="PERFIL_ALTERAR"><Botao rotulo="Novo perfil" aoTocar={()=>editar('novo')}/></Permitido></NoPlano>}>
     {erro?<MensagemErro texto={textoDoErro(erro)}/>:null}
     <Grade gap={espaco(2)} colunas={colunas} ultimaLinha={larga?'esticar':'igual'}>
     {/* Na tela larga os botões vão no `rodape` do cartão: com os cartões da linha esticados à mesma altura, ficam todos na
@@ -63,7 +64,7 @@ export function PerfisEquipe({perfis,catalogo,recarregar}:{perfis:PerfilEquipe[]
       const botoes=<View style={{flexDirection:'row',gap:espaco(1),flexWrap:'wrap',alignItems:'center'}}>
         {/* Rótulo curto na tela (o nome já é o título do cartão); o leitor de tela ouve o nome junto. Sem "Editar", o
             motivo em texto no lugar (nada de botão apagado sem explicação). */}
-        {podeEditarPerfil(ator,p)?<Botao rotulo="Editar" rotuloAcessivel={`Editar ${p.nome}`} tipo="secundario" aoTocar={()=>setEditar(p)}/>
+        {podeEditarPerfil(ator,p)?<Botao rotulo="Editar" rotuloAcessivel={`Editar ${p.nome}`} tipo="secundario" aoTocar={()=>editar(p.id)}/>
           :<Texto variante="pequeno" style={{flexBasis:'100%'}}>{motivoSemEditarPerfil(ator,p)}</Texto>}
         {criaLiberado&&podeDuplicarPerfil(ator,p)?<Botao rotulo="Duplicar" rotuloAcessivel={`Duplicar ${p.nome}`} tipo="secundario" aoTocar={()=>void duplicar(p)}/>:null}
         {podeExcluirPerfil(ator,p)?<Botao rotulo="Excluir" rotuloAcessivel={`Excluir ${p.nome}`} tipo="perigoTexto" aoTocar={()=>setExcluir(p)}/>:null}
@@ -79,7 +80,6 @@ export function PerfisEquipe({perfis,catalogo,recarregar}:{perfis:PerfilEquipe[]
     })}
     </Grade>
     </Cartao>
-    {editar?<EditorDePerfil inicial={editar==='novo'?null:editar} catalogo={catalogo} aoFechar={()=>setEditar(null)} aoSalvar={()=>{setEditar(null);recarregar();avisar('Perfil salvo.','sucesso');}}/>:null}
     <PainelConfirmacao visivel={!!excluir} titulo={`Excluir ${excluir?.nome??'perfil'}?`} mensagem="Só é possível excluir perfis sem usuários nem convites pendentes." perigo rotuloConfirmar="Excluir perfil" carregando={ocupado} aoCancelar={()=>setExcluir(null)} aoConfirmar={()=>void apagar()}/>
   </>;
 }

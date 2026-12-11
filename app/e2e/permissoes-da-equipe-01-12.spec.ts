@@ -284,7 +284,10 @@ for (const largura of [390, 1280]) {
       // A lista diz quem tem a trava.
       await expect(page.getByText('Só os próprios alunos', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
-      const folha = page.getByRole('dialog', { name: 'Editar perfil' });
+      // Página do perfil (11/12): a explicação inteira fica em "Como funciona".
+      await expect(page.getByRole('heading', { name: 'Editar perfil', level: 1 })).toBeVisible();
+      const folha = page.locator('body');
+      await folha.getByRole('button', { name: 'Como funciona' }).click();
       await expect(folha.getByText('Desmarcar só “Criar e editar” mantém a pessoa vendo. Para tirar o acesso, desmarque também “Ver”.', { exact: false })).toBeVisible();
 
       await folha.getByRole('button', { name: 'Planos, recolhido' }).click();
@@ -302,8 +305,8 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Vê e edita só os alunos de quem ele é responsável. Os outros alunos não aparecem nem abrem.')).toBeVisible();
       await opcao.click();
       await expect(folha.getByText(/· só os próprios alunos$/)).toBeVisible();
-      await folha.getByRole('button', { name: 'Salvar perfil' }).click();
-      await expect(folha).toHaveCount(0);
+      await folha.getByRole('button', { name: 'Salvar perfil' }).first().click();
+      await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
       const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/perfis/p-est')!;
       expect(put.corpo).toMatchObject({ soAlunosProprios: true, versao: 3 });
       expect((put.corpo as { permissoes: string[] }).permissoes).not.toContain('TREINO_LER');

@@ -132,6 +132,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Regras de atenção: ler pede as atualizações e os dados sensíveis (a API também); editar (REGRA_ATENCAO_ALTERAR) a tela confere. A chave esconde o item no hub.
   if(caminho==='/treinador/regras-de-atencao') return tem('ATUALIZACAO_LER')&&tem('ALUNO_SENSIVEL_LER');
   if(caminho==='/treinador/equipe') return tem('EQUIPE_LER');
+  // Página do perfil de acesso (11/12): editar e criar (`/perfis/novo`), a mesma permissão dos botões Editar e Novo perfil.
+  if(caminho.startsWith('/treinador/equipe/perfis/')) return tem('PERFIL_ALTERAR');
   if(caminho==='/treinador/auditoria') return tem('AUDITORIA_LER');
   // A planilha completa cria alunos (e o resto por parte, conferido na API): a rota pede ALUNO_ALTERAR.
   if(caminho==='/treinador/importacao/planilha-completa') return tem('ALUNO_ALTERAR');
