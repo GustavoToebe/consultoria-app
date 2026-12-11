@@ -32,7 +32,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '01-treino-serie-aberta-previa-1920-escuro.png',
     telaPadrao: 'Editor de treino — série aberta com prévia ao lado',
-    rotaPadrao: '/treinador/treinos/[id]',
+    rotaPadrao: '/treinador/treinos/[id]/editar',
     estadoPadrao: 'Série de trabalho aberta (tipo, técnica, carga em % e RIR) com prévia do aluno visível ao lado.',
   },
   {
@@ -40,7 +40,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '02-treino-tipos-de-serie-1920-escuro.png',
     telaPadrao: 'Editor de treino — 4 tipos de série',
-    rotaPadrao: '/treinador/treinos/[id]',
+    rotaPadrao: '/treinador/treinos/[id]/editar',
     estadoPadrao: 'Agachamento livre exibindo simultaneamente Aquecimento, Preparatória, Trabalho e Back-off.',
   },
   {
@@ -48,7 +48,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '03-treino-resumo-sessao-1920-escuro.png',
     telaPadrao: 'Editor de treino — resumo da sessão',
-    rotaPadrao: '/treinador/treinos/[id]',
+    rotaPadrao: '/treinador/treinos/[id]/editar',
     estadoPadrao: 'Coluna de resumo da sessão com séries por tipo e volume de trabalho por grupo muscular.',
   },
   {
@@ -56,7 +56,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '04-dieta-refeicao-aberta-1920-escuro.png',
     telaPadrao: 'Editor de dieta — refeição com substituições',
-    rotaPadrao: '/treinador/dietas/[id]',
+    rotaPadrao: '/treinador/dietas/[id]/editar',
     estadoPadrao: 'Almoço aberto com opções de substituição, macros completos, creatina e total do dia.',
   },
   {
@@ -64,7 +64,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '05-dieta-lista-de-compras-1920-escuro.png',
     telaPadrao: 'Dieta — lista de compras',
-    rotaPadrao: '/treinador/dietas/[id]',
+    rotaPadrao: '/treinador/dietas/[id]/editar',
     estadoPadrao: 'Folha da lista de compras semanal agrupada por categoria com exportação em PDF.',
   },
   {
@@ -72,7 +72,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '06-mobilidade-rotina-1920-escuro.png',
     telaPadrao: 'Editor de mobilidade — rotina por seção',
-    rotaPadrao: '/treinador/mobilidades/[id]',
+    rotaPadrao: '/treinador/mobilidades/[id]/editar',
     estadoPadrao: 'Rotina organizada por seções com prescrições e prévia ao vivo em 3 colunas.',
   },
   {
@@ -208,7 +208,7 @@ const MANIFESTO_OFICIAL = [
     grupo: 'web',
     arquivo: '22-pdf-treino-1920-escuro.png',
     telaPadrao: 'PDF de treino — 1ª página A4 com marca',
-    rotaPadrao: '/treinador/treinos/[id] (modo impressão A4)',
+    rotaPadrao: '/treinador/treinos/[id]/editar (modo impressão A4)',
     estadoPadrao: 'Primeira página A4 do PDF do plano publicado com faixa de cor, logo e grade semanal.',
   },
 

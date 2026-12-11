@@ -193,7 +193,8 @@ test('aluno aguardando o primeiro acesso: "Definir nova senha" na linha Senha; i
   await page.keyboard.press('Escape');
 
   ficha = { ...SEM_CONTA, ativo: false };
-  await page.reload();
+  // Sem esperar o `load` (fontes e imagens): na bateria com 4 workers ele chegou a passar de 60 s; a ficha nova é esperada logo abaixo.
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(acessoDoAluno(page).getByText('Sem acesso', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Definir e-mail e senha' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Definir nova senha' })).toHaveCount(0);

@@ -50,7 +50,7 @@ async function abrirEditor(page: Page, sessoes: Sessao[]) {
     [`GET /receitas/${ID_PLANO}`]: (_p, route) => json(route, plano),
     [`PUT /receitas/${ID_PLANO}/conteudo`]: (p, route) => { plano = { ...plano, ...(p.corpo as Receita), versao: plano.versao + 1 }; return json(route, plano); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { api, plano: () => plano };
 }

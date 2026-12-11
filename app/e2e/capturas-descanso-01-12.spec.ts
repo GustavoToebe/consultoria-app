@@ -36,7 +36,7 @@ async function abrir(page: Page) {
     [`PUT /planos-treino/${PLANO_ID}/rascunho`]: (p, route) => json(route, { ...semDescanso(), rascunho: (p.corpo as { conteudo: ConteudoTreino }).conteudo }),
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [{ caminho: 'sessoes', mensagem: AVISO }] } },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
 }

@@ -7,11 +7,12 @@ import { MOTIVO_DO_TETO } from '../src/dominio/matrizDePermissoes';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
- * Equipe › Perfis › Editar perfil em matriz (plano `docs/planos/permissoes-em-matriz.md`): seções recolhíveis com "N de M"
- * e "Marcar toda a seção" com estado parcial, linhas por recurso e colunas Ver | Criar e editar | Publicar | Outras, célula
- * vazia sem caixa, nome acessível "recurso: ação", dica no lugar do texto longo, dependência travada com "Necessária
- * para …", selo de dado sensível na célula do recurso, filtro, resumo vivo, barra de salvar e "Sair sem salvar?".
- * Folha de ~900 px em 1280 e tela cheia em 390 (blocos por recurso). Só perfis e nomes fictícios.
+ * Equipe › Perfis › Editar perfil em matriz (plano `docs/planos/permissoes-em-matriz.md`; desde 11/12 numa página própria,
+ * `docs/planos/editar-perfil-pagina-11-12.md`): seções recolhíveis com "N de M" e "Marcar toda a seção" com estado parcial,
+ * linhas por recurso e colunas Ver | Criar e editar | Publicar | Outras, célula sem a ação com "—" e sem caixa, nome
+ * acessível "recurso: ação", dica no lugar do texto longo, dependência travada com "Necessária para …", selo de dado
+ * sensível embaixo do recurso, filtro, resumo vivo, salvar e "Sair sem salvar?". Matriz em 1280 e blocos por recurso em
+ * 390. Só perfis e nomes fictícios.
  */
 const ADMIN = { perfil: { id: 'p-adm', nome: 'Administrador', acessoTotal: true }, permissoes: [...PERMISSOES_TREINADOR, 'EQUIPE_LER', 'USUARIO_ALTERAR', 'PERFIL_ALTERAR'] };
 
@@ -32,31 +33,33 @@ async function abrir(page: Page, largura: number, extra: RespostasApi = {}, ator
   const api = await simularApi(page, { ...(await sessao(page, TREINADOR, ator)), ...BASE, ...extra });
   await page.goto('/treinador/equipe?aba=perfis');
   await page.getByRole('button', { name: 'Editar Estagiário' }).click();
-  const folha = page.getByRole('dialog', { name: 'Editar perfil' });
+  // A página do perfil (11/12), no lugar da folha: `folha` segue como o escopo dos testes.
+  await expect(page).toHaveURL(/\/treinador\/equipe\/perfis\/p-est$/);
+  await expect(page.getByRole('heading', { name: 'Editar perfil', level: 1 })).toBeVisible();
+  const folha = page.locator('body');
   await expect(folha.getByRole('textbox', { name: 'Nome do perfil' })).toHaveValue('Estagiário');
   return { folha, ...api };
 }
+const salvarPerfil = (folha: Locator) => folha.getByRole('button', { name: 'Salvar perfil' }).first();
 const caixa = (folha: Locator, nome: string) => folha.getByRole('checkbox', { name: nome, exact: true });
 const abrirSecao = (folha: Locator, secao: string) => folha.getByRole('button', { name: `${secao}, recolhido` }).click();
 
 for (const largura of [390, 1280]) {
   test.describe(`permissões em matriz em ${largura} px`, () => {
-    test('folha, resumo vivo, seções com "N de M", matriz ou blocos, célula vazia e dependência travada', async ({ page }) => {
+    test('página, resumo vivo, seções com "N de M", matriz ou blocos, célula sem a ação e dependência travada', async ({ page }) => {
       const { folha, errosDaPagina } = await abrir(page, largura);
 
-      // ~900 px no PC; tela cheia no celular.
-      const caixaDaFolha = (await folha.boundingBox())!;
-      if (largura === 1280) expect(Math.round(caixaDaFolha.width)).toBe(900);
-      else { expect(Math.round(caixaDaFolha.width)).toBe(390); expect(Math.round(caixaDaFolha.height)).toBeGreaterThanOrEqual(895); }
+      // Índice das seções ao lado no PC; no celular, uma coluna só, sem índice.
+      await expect(folha.getByRole('navigation', { name: 'Seções das permissões' })).toHaveCount(largura === 1280 ? 1 : 0);
 
       await expect(folha.getByText('11 permissões · 1 com dado sensível')).toBeVisible();
-      // tamanho das folhas (24/11): Nome, Descrição e "Perfil ativo" na largura toda, alinhados com "Filtrar permissões";
+      // tamanho das folhas (24/11), no cartão do perfil: Nome, Descrição e "Perfil ativo" na largura toda dele, alinhados;
       // nenhuma faixa vazia à direita deles.
-      const filtroCaixa = (await folha.getByRole('textbox', { name: 'Filtrar permissões' }).boundingBox())!;
-      for (const campo of [folha.getByRole('textbox', { name: 'Nome do perfil' }), folha.getByRole('textbox', { name: 'Descrição' }), folha.getByRole('checkbox', { name: 'Perfil ativo' })]) {
+      const nomeCaixa = (await folha.getByRole('textbox', { name: 'Nome do perfil' }).boundingBox())!;
+      for (const campo of [folha.getByRole('textbox', { name: 'Descrição' }), folha.getByRole('checkbox', { name: 'Perfil ativo' })]) {
         const c = (await campo.boundingBox())!;
-        expect(Math.abs(c.x - filtroCaixa.x)).toBeLessThan(1.5);
-        expect(Math.abs((c.x + c.width) - (filtroCaixa.x + filtroCaixa.width))).toBeLessThan(1.5);
+        expect(Math.abs(c.x - nomeCaixa.x)).toBeLessThan(1.5);
+        expect(Math.abs((c.x + c.width) - (nomeCaixa.x + nomeCaixa.width))).toBeLessThan(1.5);
       }
       // Seções nascem fechadas (4.8), com a contagem e a caixa da seção na faixa.
       await expect(folha.getByRole('button', { name: 'Alunos, recolhido' })).toBeVisible();
@@ -72,12 +75,14 @@ for (const largura of [390, 1280]) {
         await expect(tabela.getByRole('columnheader')).toHaveText(['Recurso', 'Ver', 'Criar e editar', 'Publicar', 'Outras']);
         // O nível em palavras fica embaixo do nome, no mesmo cabeçalho da linha (01/12, R1128-C42).
         await expect(tabela.getByRole('rowheader')).toHaveText([/^Pastas/, /^Treino/, /^Dieta/]);
-        // Pastas não tem "Ver" nem "Publicar": células vazias, sem caixa.
+        // Pastas não tem "Ver" nem "Publicar": sem caixa, com "—" (11/12: antes a célula ficava vazia).
         const pastas = tabela.getByRole('row').filter({ has: page.getByRole('rowheader', { name: 'Pastas' }) });
         await expect(pastas.getByRole('cell')).toHaveCount(4);
         await expect(pastas.getByRole('cell').nth(0).getByRole('checkbox')).toHaveCount(0);
+        await expect(pastas.getByRole('cell').nth(0)).toHaveText('—');
         await expect(pastas.getByRole('cell').nth(1).getByRole('checkbox')).toHaveCount(1);
         await expect(pastas.getByRole('cell').nth(2).getByRole('checkbox')).toHaveCount(0);
+        await expect(pastas.getByRole('cell').nth(2)).toHaveText('—');
       } else {
         await expect(folha.getByRole('table')).toHaveCount(0);
         await expect(caixa(folha, 'Pastas: criar e editar')).toBeVisible();
@@ -134,24 +139,18 @@ for (const largura of [390, 1280]) {
       if (largura === 1280) await expect(caixa(folha, 'Medicação e ergogênicos: ver')).toHaveAccessibleDescription(/Dado sensível\.$/);
       else await expect(caixa(folha, 'Medicação e ergogênicos: ver')).not.toHaveAccessibleDescription(/Dado sensível/);
 
-      // Selo na mesma posição em todos os recursos (regra única, `arranjoDaMatriz`): ao lado do nome em 1280; em 390 o nome
-      // mais longo ("Medicação e ergogênicos") não cabe com ele, então fica abaixo do nome em todos. "Dados sensíveis" não tem selo.
+      // Selo na mesma posição em todos os recursos e nas duas larguras (11/12: embaixo do nível, que fica embaixo do nome; antes,
+      // ao lado do nome no PC). "Dados sensíveis" também tem o selo (11/12: a mesma regra da Privacidade).
       await filtro.fill('dado sensivel');
-      for (const nome of ['Privacidade', 'Check-in', 'Anamnese', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp']) {
+      for (const nome of ['Dados sensíveis', 'Privacidade', 'Check-in', 'Anamnese', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp']) {
         const recurso = folha.getByText(nome, { exact: true }).filter({ visible: true });
-        const selo = recurso.locator('xpath=../..').getByText('Dado sensível', { exact: true });
+        const selo = recurso.locator('xpath=..').getByText('Dado sensível', { exact: true });
         const [r, sl] = [(await recurso.boundingBox())!, (await selo.boundingBox())!];
-        if (largura === 1280) {
-          expect(sl.x).toBeGreaterThan(r.x + r.width - 1);
-          expect(Math.abs((sl.y + sl.height / 2) - (r.y + r.height / 2))).toBeLessThan(6);
-        } else {
-          // O texto do selo começa depois do ícone e do recuo da pílula (~27 px): a pílula está alinhada ao nome.
-          expect(sl.x - r.x).toBeGreaterThanOrEqual(0);
-          expect(sl.x - r.x).toBeLessThan(40);
-          expect(sl.y).toBeGreaterThan(r.y + r.height - 1);
-        }
+        // O texto do selo começa depois do ícone e do recuo da pílula (~27 px): a pílula está alinhada ao nome.
+        expect(sl.x - r.x).toBeGreaterThanOrEqual(0);
+        expect(sl.x - r.x).toBeLessThan(40);
+        expect(sl.y).toBeGreaterThan(r.y + r.height - 1);
       }
-      await expect(folha.getByText('Dados sensíveis', { exact: true }).filter({ visible: true }).locator('xpath=..').getByText('Dado sensível', { exact: true })).toHaveCount(0);
 
       // Antes, "Equipe · Criar e editar: equipe" aparecia duas vezes (USUARIO_ALTERAR e PERFIL_ALTERAR com a mesma descrição na API).
       await filtro.fill('equipe');
@@ -183,8 +182,9 @@ for (const largura of [390, 1280]) {
       await abrirSecao(folha, 'Alunos');
       await expect(caixa(folha, 'Cadastro: ver')).toHaveAccessibleDescription(/Necessária para Pastas: criar e editar\.$/);
 
-      await folha.getByRole('button', { name: 'Salvar perfil' }).click();
-      await expect(folha).toHaveCount(0);
+      await salvarPerfil(folha).click();
+      // Salvo, volta à lista de onde veio.
+      await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
       await expect(page.getByText('Perfil salvo.')).toBeVisible();
       const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/perfis/p-est')!;
       const corpo = put.corpo as { nome: string; permissoes: string[]; versao: number; ativo: boolean };
@@ -192,25 +192,28 @@ for (const largura of [390, 1280]) {
       expect(corpo.permissoes.sort()).toEqual(['ALUNO_LER', 'DIETA_ALTERAR', 'DIETA_LER', 'DIETA_PUBLICAR', 'PAINEL_VER', 'PASTA_ALTERAR', 'TREINO_ALTERAR', 'TREINO_LER', 'TREINO_PUBLICAR']);
     });
 
-    test('409 do servidor fica no rodapé; "Sair sem salvar?" ao fechar com alteração', async ({ page }) => {
+    test('409 do servidor aparece no aviso; "Sair sem salvar?" ao sair com alteração', async ({ page }) => {
       const { folha } = await abrir(page, largura, {
         'PUT /perfis/{id}': (_p, route) => json(route, erroApi(409, 'Outra pessoa alterou este perfil. Recarregue para ver.', 'CONFLITO_EDICAO').corpo, 409),
       });
-      // Sem alteração, Cancelar fecha direto.
-      await folha.getByRole('button', { name: 'Cancelar' }).click();
-      await expect(folha).toHaveCount(0);
+      const titulo = page.getByRole('heading', { name: 'Editar perfil', level: 1 });
+      // Sem alteração, Cancelar volta direto à lista.
+      await folha.getByRole('button', { name: 'Cancelar' }).first().click();
+      await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
       await caixa(folha, 'Marcar toda a seção Conteúdo').click();
-      await folha.getByRole('button', { name: 'Salvar perfil' }).click();
-      await expect(folha.getByText('Outra pessoa alterou este perfil. Recarregue para ver.')).toBeVisible();
-      await folha.getByRole('button', { name: 'Cancelar' }).click();
+      await salvarPerfil(folha).click();
+      await expect(page.getByText('Outra pessoa alterou este perfil. Recarregue para ver.')).toBeVisible();
+      await expect(titulo).toBeVisible();
+      await folha.getByRole('button', { name: 'Cancelar' }).first().click();
       const aviso = page.getByRole('alertdialog', { name: 'Sair sem salvar?' }).or(page.getByRole('dialog', { name: 'Sair sem salvar?' }));
       await expect(aviso).toBeVisible();
       await aviso.getByRole('button', { name: 'Continuar editando' }).click();
-      await expect(folha).toBeVisible();
-      await folha.getByRole('button', { name: 'Fechar' }).click();
+      await expect(titulo).toBeVisible();
+      // A seta de voltar (no PC, na trilha) pergunta do mesmo jeito.
+      await page.getByRole('button', { name: 'Voltar', exact: true }).click();
       await aviso.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
-      await expect(folha).toHaveCount(0);
+      await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
     });
   });
 }

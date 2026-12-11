@@ -26,7 +26,7 @@ async function abrir(page: Page, largura: number, o: { comProblema?: boolean; pa
     'GET /receitas': { corpo: [] },
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
   });
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;
 }

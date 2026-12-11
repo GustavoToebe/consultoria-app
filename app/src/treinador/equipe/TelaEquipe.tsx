@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
-import { catalogoPermissoes, membrosEquipe, perfisEquipe } from '../../api/rotas';
+import { membrosEquipe, perfisEquipe } from '../../api/rotas';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -33,8 +33,8 @@ export function TelaEquipe({ so }: { so?: AbaDaEquipe }) {
   const aba: AbaDaEquipe = so ?? ABAS.find((a) => a.valor === pedida)?.valor ?? 'membros';
   const setAba = (valor: AbaDaEquipe) => { if (valor !== aba) router.push({ pathname: '/treinador/equipe', params: { aba: valor } }); };
   const { dados, erro, carregando, recarregar } = useCarregar('equipe', async () => {
-    const [membros, perfis, catalogo] = await Promise.all([membrosEquipe(), perfisEquipe(), catalogoPermissoes()]);
-    return { membros, perfis, catalogo };
+    const [membros, perfis] = await Promise.all([membrosEquipe(), perfisEquipe()]);
+    return { membros, perfis };
   });
   const corpo = (
     <>

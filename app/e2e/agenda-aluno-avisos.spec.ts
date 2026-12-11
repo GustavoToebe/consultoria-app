@@ -55,6 +55,12 @@ async function abrirInicio(page: Page, avisos: AvisoDeCompromisso[], extra: Resp
 const postsDeVisto = (pedidos: PedidoFalso[]) => pedidos.filter((p) => p.metodo === 'POST' && p.caminho.includes('/avisos-de-compromisso/')).map((p) => p.caminho);
 const abaInicioComPonto = (page: Page) => page.getByRole('link', { name: 'Início, pendência', exact: true });
 const abaInicioSemPonto = (page: Page) => page.getByRole('link', { name: 'Início', exact: true });
+/**
+ * A aba Início pelo atributo do nome ("Início" ou "Início, pendência"), depois de um toque no aviso: no celular a barra de baixo
+ * some ao rolar para baixo (29/11, `ui/BarraAoRolar`; escondida, `inert`, sai da árvore acessível) e o toque rola até "Seus
+ * compromissos", então o `getByRole` às vezes não a achava. O ponto é o mesmo; quem confere a barra é `aluno-barra-ao-rolar`.
+ */
+const abaInicio = (page: Page) => page.locator('[role="menubar"] a[href="/aluno"]');
 const itemDoAviso = (page: Page, texto: string) => page.getByRole('button', { name: new RegExp(`^${texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')},`) });
 
 for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
@@ -81,19 +87,18 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await itemDoAviso(page, TEXTO_NOVO).click();
       await expect(page.getByText(TEXTO_NOVO, { exact: true })).toHaveCount(0);
       await expect(page.getByLabel('2 pendências')).toBeVisible();
-      await expect(abaInicioComPonto(page)).toBeVisible();
+      await expect(abaInicio(page)).toHaveAttribute('aria-label', 'Início, pendência');
       await expect(page.getByRole('heading', { name: 'Seus compromissos' })).toBeInViewport();
       expect(postsDeVisto(pedidos)).toEqual([`/aluno/avisos-de-compromisso/${NOVO.id}/visto`]);
 
       await itemDoAviso(page, TEXTO_REMARCADO).click();
       await expect(page.getByLabel('1 pendência')).toBeVisible();
-      await expect(abaInicioComPonto(page)).toBeVisible();
+      await expect(abaInicio(page)).toHaveAttribute('aria-label', 'Início, pendência');
       await itemDoAviso(page, TEXTO_CANCELADO).click();
 
       // Sem aviso, some o bloco e o ponto; os três POST foram, um por aviso.
       await expect(page.getByRole('heading', { name: 'Suas pendências' })).toHaveCount(0);
-      await expect(abaInicioSemPonto(page)).toBeVisible();
-      await expect(abaInicioComPonto(page)).toHaveCount(0);
+      await expect(abaInicio(page)).toHaveAttribute('aria-label', 'Início');
       expect(postsDeVisto(pedidos)).toEqual([NOVO, REMARCADO, CANCELADO].map((a) => `/aluno/avisos-de-compromisso/${a.id}/visto`));
       // O cartão com os compromissos continua lá, com a situação de cada um.
       await expect(page.getByRole('heading', { name: 'Seus compromissos' })).toBeVisible();
@@ -125,7 +130,7 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await expect(page.getByRole('heading', { name: 'Seus compromissos' })).toBeVisible();
       // Sem a confirmação, no servidor ele segue não visto: volta à lista e o ponto continua.
       await expect(page.getByText(TEXTO_NOVO, { exact: true })).toBeVisible();
-      await expect(abaInicioComPonto(page)).toBeVisible();
+      await expect(abaInicio(page)).toHaveAttribute('aria-label', 'Início, pendência');
       expect(errosDaPagina).toEqual([]);
     });
 

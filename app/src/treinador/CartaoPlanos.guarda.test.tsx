@@ -196,7 +196,8 @@ describe('guarda dentro da Folha no celular', () => {
     await Renderer.act(async () => { tocar(raiz, 'Criar e abrir')(); await Promise.resolve(); });
     await Renderer.act(async () => { tocar(raiz, 'Sair sem salvar')(); });
     expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo/editar?modo=simples');
   });
 
   it('Replicar e abrir pergunta na hora e, ao confirmar, abre o editor uma vez', async () => {
@@ -211,7 +212,8 @@ describe('guarda dentro da Folha no celular', () => {
     expect(router.push).not.toHaveBeenCalled();
     await Renderer.act(async () => { tocar(raiz, 'Sair sem salvar')(); });
     expect(router.push).toHaveBeenCalledTimes(1);
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-replicado');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-replicado/editar');
   });
 
   it('plano nunca publicado também tem Duplicar nesta pasta (a cópia lê o rascunho), mas não Baixar PDF', async () => {

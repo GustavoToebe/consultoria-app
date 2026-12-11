@@ -18,7 +18,7 @@ import { textoDoErro } from '../../ui/erros';
 import { MensagemErro } from '../../ui/Estados';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
-import { rotaDoEditor } from '../CartaoPlanos';
+import { abrirPlano } from '../../dominio/permissoes';
 import { AtalhosDosBlocos, useBlocosRecolhiveis } from './BlocosDoPrescrito';
 import { atalhosDasRefeicoes, DietaDoPrescrito, PorMomento } from './DietaDoPrescrito';
 import { atalhosDosDias, blocosDosDias, DiasDoPrescrito } from './TreinoDoPrescrito';
@@ -84,8 +84,9 @@ export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: 
         {versao ? (
           <View testID="versao-do-prescrito" style={estilos.versao}>
             <View style={estilos.selo}><Selo texto={`${versao.titulo} · versão ${versao.numero}`} pilula naAlturaDoBotao /></View>
-            <Botao rotulo="Abrir no editor" tipo="secundario" tamanho="pequeno" style={estilos.abrir}
-              aoTocar={() => router.push(rotaDoEditor(tipo, versao.planoId) as never)} />
+            {/* Quem edita vai ao editor; quem só vê, à visualização, com o rótulo "Abrir" (3.1 do modo somente leitura). */}
+            <Botao rotulo={abrirPlano(tipo, versao.planoId, pode).rotulo} tipo="secundario" tamanho="pequeno" style={estilos.abrir}
+              aoTocar={() => router.push(abrirPlano(tipo, versao.planoId, pode).href as never)} />
           </View>
         ) : null}
         <View onLayout={(e) => setAlturaDoTopo(e.nativeEvent.layout.height)}

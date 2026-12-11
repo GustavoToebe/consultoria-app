@@ -6,7 +6,7 @@ import { CONTEUDO_TREINO, criarSerie, PLANO_TREINO_ID, rotasTreino } from '../fa
 import { prepararTreinadoraAurora } from '../seed-base-aurora';
 import { prepararPaginaParaVideo } from './gravador-fluxo';
 
-export const ROTA_EDITOR = `/treinador/treinos/${PLANO_TREINO_ID}`;
+export const ROTA_EDITOR = `/treinador/treinos/${PLANO_TREINO_ID}/editar`;
 
 /** Cópia do plano do Lucas sem as séries indicadas (o que o fluxo vai adicionar). */
 export function treinoSemSeries(...uids: string[]): ConteudoTreino {

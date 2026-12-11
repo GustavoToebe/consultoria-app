@@ -96,7 +96,7 @@ async function abrirModelo(page: Page, opcoes: { atrasarLeitura?: () => Promise<
     await page.goto(opcoes.comecarEm);
     await expect(page.getByRole('link', { name: 'Biblioteca', exact: true })).toBeVisible();
   }
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
   return api;
@@ -260,7 +260,7 @@ test.describe('R1128-C03: séries do treino do aluno', () => {
       'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
       [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, { ...planoDetalhe(false), rascunho: diaFicticio() } as PlanoDetalhe<ConteudoTreino>),
     });
-    await page.goto(`/treinador/treinos/${PLANO_ID}`);
+    await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
     await expect(page.getByRole('button', { name: 'Salvar rascunho', exact: true }).first()).toBeVisible();
     await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);
     const original = await blocos(page);

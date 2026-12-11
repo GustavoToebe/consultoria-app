@@ -257,7 +257,7 @@ for (const largura of [390, 1280]) {
         ] },
         [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
       });
-      await page.goto(`/treinador/planejamento/modelo/${ID}`);
+      await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
       await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
       const lista = page.getByRole('dialog', { name: 'Escolher exercício' });
       // Linhas da lista (listbox, várias escolhas): marcada = `aria-selected`.

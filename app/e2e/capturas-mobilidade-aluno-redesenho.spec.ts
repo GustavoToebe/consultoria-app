@@ -152,7 +152,7 @@ test(`captura ${PREFIXO}-previa-do-treinador-1920-claro`, async ({ page }) => {
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
   });
   await page.route(/i\.ytimg\.com/, (r) => r.fulfill({ status: 404 }));
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await page.getByRole('button', { name: /Ver como o aluno vê/ }).first().click();
   await expect(page.getByTestId('previa-da-mobilidade')).toBeVisible();
   await page.waitForTimeout(500);

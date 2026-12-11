@@ -42,7 +42,8 @@ test('1280: cada item do menu leva à tela dele, na ordem do dia a dia, e o roda
     ['Planejamento', '/treinador/planejamento'], ['Biblioteca', '/treinador/biblioteca'],
     ['Interessados', '/treinador/interessados'], ['Vitrine', '/treinador/vitrine'],
     ['Financeiro', '/treinador/financeiro'], ['Contratos', '/treinador/contratos'], ['Números', '/treinador/numeros'],
-    ['Configurações', '/treinador/configuracoes'], ['Ajuda', '/treinador/ajuda'],
+    // Novidades entrou no rodapé, depois da Ajuda (#225, `MENU_DO_TREINADOR`).
+    ['Configurações', '/treinador/configuracoes'], ['Ajuda', '/treinador/ajuda'], ['Novidades', '/treinador/novidades'],
   ]);
   const grupos = await menu(page).getByRole('group').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label')));
   expect(grupos).toEqual(['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão']);
