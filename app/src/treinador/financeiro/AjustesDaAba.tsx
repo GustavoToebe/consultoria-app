@@ -1,5 +1,5 @@
 import { Link, router } from 'expo-router';
-import { Children, useRef, type ReactNode } from 'react';
+import { Children, useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Switch } from '../../components/ui/switch';
@@ -9,6 +9,7 @@ import { espaco, fontes, LARGURA_DUAS_COLUNAS, LARGURA_FORMULARIO, LARGURA_MENU_
 import { Botao } from '../../ui/Botao';
 import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
@@ -39,13 +40,17 @@ export function ColunasDeAjustes({ ajustes, apoio }: { ajustes: ReactNode; apoio
 /** Largura da coluna da direita, a mesma para o interruptor e para "Sempre ligado": todas as linhas terminam na mesma borda. */
 const COLUNA_DO_CONTROLE = 112;
 
-/** Opções numa lista, com um fio `divisor` só entre elas (o que vier nulo não conta). */
-export function GrupoDeOpcoes({ children }: { children: ReactNode }) {
+/**
+ * Opções numa lista, com um fio `divisor` só entre elas (o que vier nulo não conta). `preencher` (cartão esticado até a base da
+ * linha, 11/12): o grupo ocupa a sobra e ela se divide IGUALMENTE entre as opções, cada uma com o conteúdo no meio da altura
+ * dela, em vez de uma faixa vazia só no fim. Sem sobra (coluna única), nada muda.
+ */
+export function GrupoDeOpcoes({ children, preencher }: { children: ReactNode; preencher?: boolean }) {
   const { cores, bordas } = useTema();
   return (
-    <View>
+    <View style={preencher ? estilos.crescer : null}>
       {Children.toArray(children).map((filho, i) => (
-        <View key={i} style={i === 0 ? null : { borderTopWidth: bordas.item, borderTopColor: cores.divisor }}>{filho}</View>
+        <View key={i} style={[i === 0 ? null : { borderTopWidth: bordas.item, borderTopColor: cores.divisor }, preencher ? estilos.dividir : null]}>{filho}</View>
       ))}
     </View>
   );
@@ -56,7 +61,12 @@ export function GrupoDeOpcoes({ children }: { children: ReactNode }) {
  * Com `interruptor`, tocar no título também alterna (como o `ui/Interruptor`); o nome acessível do interruptor é o título.
  * `children` fica embaixo da linha, na largura toda (os dados do Pix).
  */
-export function LinhaDeOpcao({ titulo, descricao, interruptor, controle, children }: {
+export function LinhaDeOpcao({ alvo, titulo, descricao, interruptor, controle, children }: {
+  /**
+   * A linha vira destino de `useRolagem().rolarAte([alvo])` (como o `AlvoDeRolagem`) e, na web, um elemento focável por
+   * programa com este `id` (o resumo "Ligadas agora" das formas leva a ela).
+   */
+  alvo?: string;
   titulo: string;
   descricao?: ReactNode;
   interruptor?: { valor: boolean; aoMudar: (v: boolean) => void; desabilitado?: boolean };
@@ -64,9 +74,16 @@ export function LinhaDeOpcao({ titulo, descricao, interruptor, controle, childre
   children?: ReactNode;
 }) {
   const { cores } = useTema();
+  const { registrar } = useRolagem();
+  const vista = useRef<View>(null);
+  useEffect(() => {
+    if (!alvo) return;
+    registrar(alvo, vista.current);
+    return () => registrar(alvo, null);
+  }, [alvo, registrar]);
   const tituloTexto = <Texto variante="rotulo" cor={cores.texto}>{titulo}</Texto>;
   return (
-    <View style={estilos.opcao}>
+    <View ref={vista} collapsable={false} nativeID={alvo} tabIndex={alvo ? -1 : undefined} style={estilos.opcao}>
       <View style={estilos.linha}>
         <View style={estilos.textos}>
           {interruptor && !interruptor.desabilitado ? (
@@ -160,6 +177,9 @@ const estilos = StyleSheet.create({
   ajustes: { flex: 2, minWidth: 0 },
   apoio: { flex: 1, minWidth: 0 },
   opcao: { paddingVertical: espaco(1.5), gap: espaco(1.5) },
+  crescer: { flexGrow: 1 },
+  // Cada opção com a mesma parte da sobra (base = a altura do conteúdo), o conteúdo no meio dela.
+  dividir: { flexGrow: 1, justifyContent: 'center' },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(2) },
   textos: { flex: 1, minWidth: 0, gap: 2 },
   // Em linha e encostado à direita: o `Selo` tem `alignSelf: flex-start`, que numa coluna o puxaria para a esquerda.

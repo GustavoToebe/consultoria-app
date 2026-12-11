@@ -7,7 +7,7 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
 import { comMotivoVisivel } from '../../../dominio/acessoAoApp';
 import { cicloDoAluno } from '../../../dominio/periodo';
-import { evolucaoEmDuasPilhas, pilhasDaAba } from '../../../dominio/colunasDaFicha';
+import { acompanhamentoEmDuasPilhas, evolucaoEmDuasPilhas } from '../../../dominio/colunasDaFicha';
 import { ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, blocosDaAba, mostraMobilidade, type AbaDaFicha, type BlocoDaFicha } from '../../../dominio/fichaDoAluno';
 import type { AlunoDetalhe } from '../../../api/tipos';
 import type { ContratacaoResponse } from '../../../api/financeiroTipos';
@@ -181,7 +181,7 @@ export default function FichaAluno() {
   }, [secao, aba, alunoChegou, acessoMedido]);
   const temMenu = !!aluno &&((pode('ALUNO_ALTERAR') && !aluno.anonimizado) || pode('ALUNO_EXPORTAR') || (pode('ALUNO_ANONIMIZAR') && !aluno.ativo && !aluno.anonimizado));
 
-  // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12);
+  // `esticar`: o último cartão de uma coluna dos Dados ou de uma pilha do Acompanhamento ou da Evolução cresce até a base da linha (09/12; 11/12 Treinos e Recordes);
   // sem ele (a linha das contagens), Frequência e Água esticam até a altura da linha, como antes.
   const bloco = (b: BlocoDaFicha, a: AlunoDetalhe, colunas?: ColunaDaFicha[], esticar?: boolean): ReactNode => {
     switch (b) {
@@ -191,8 +191,8 @@ export default function FichaAluno() {
       case 'frequencia': return <CartaoFrequencia alunoId={a.id} acompanhamento={acompanhamento} comMobilidade={mostraMobilidade(contexto)} esticar={esticar ?? true} />;
       case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
       // Retorno ao aluno (Engajamento 0.5): treinos concluídos com o "Visto" e os recordes da semana.
-      case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} />;
-      case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} />;
+      case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} esticar={esticar} />;
+      case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} esticar={esticar} />;
       // `?secao=trocas` (a Folha "Trocas para ver" do Início): o cartão rola até ele quando a lista chega e sai do endereço.
       case 'trocasDeExercicio':
         return <CartaoTrocasDeExercicio alunoId={a.id} rolarAte={secao === 'trocas'} aoRolar={() => router.setParams({ secao: undefined })} esticar={esticar} />;
@@ -241,24 +241,12 @@ export default function FichaAluno() {
     const lista = blocosDaAba(aba, contexto);
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
-    // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas independentes quando cada uma tem 1000 px (2560 em diante).
-    // A Evolução equilibra pela altura medida (28/11): Peso e Avaliação abrem as pilhas, Progresso e Fotos vão à mais baixa;
-    // cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
-    if (aba === 'evolucao' && evolucaoEmDuasPilhas(lista, largura, espaco(3))) {
-      return <PilhasEquilibradas key={a.id} blocos={lista} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
-    }
-    const pilhas = pilhasDaAba(aba, lista, largura, espaco(3));
-    if (pilhas) {
-      return (
-        <View style={estilos.pilhas}>
-          {(['esquerda', 'direita'] as const).map((lado) => (
-            <View key={lado} style={estilos.pilha}>
-              {pilhas[lado].map((b, i, todos) => <Fragment key={b}>{bloco(b, a, undefined, i === todos.length - 1)}</Fragment>)}
-            </View>
-          ))}
-        </View>
-      );
-    }
+    // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas quando cada uma tem 1000 px (2560 em diante), equilibradas
+    // pela altura medida (Evolução 28/11; Acompanhamento 11/12): o 1º e o 2º abrem as pilhas, os outros vão à mais baixa e o
+    // último de cada uma estica; cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
+    const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
+      : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
+    if (pilhas) return <PilhasEquilibradas key={`${aba}:${a.id}`} blocos={pilhas} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
       <>
@@ -401,9 +389,6 @@ const estilos = StyleSheet.create({
   // No PC as contagens alinham pelo topo (cada uma com a própria altura, sem esticar o vazio); no celular, uma sequência.
   contagens: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3), alignItems: 'flex-start' },
   contagem: { flexGrow: 1, flexShrink: 1, flexBasis: 420, minWidth: 0 },
-  // Duas pilhas 1:1 da altura da mais alta: o último cartão de cada uma cresce até a base (09/12; o mesmo arranjo das colunas dos Dados).
-  pilhas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
-  pilha: { flex: 1, minWidth: 0, gap: espaco(3) },
   blocoDoProgresso: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
 });

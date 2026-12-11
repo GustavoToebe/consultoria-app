@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { Copy, Ellipsis } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text as TextoNativo, useWindowDimensions, View } from 'react-native';
 
 import {
@@ -29,9 +29,10 @@ import { MensagemErro } from '../ui/Estados';
 import { IconeBotao } from '../ui/IconeBotao';
 import { errosPorCampo } from '../ui/erros';
 import { iconeWhatsApp } from '../ui/IconeWhatsApp';
-import { LinhaDeAcoes, RodapeDeAcoes } from '../ui/LinhaDeAcoes';
+import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { LinhaDeDado, ListaDeDados } from '../ui/ListaDeDados';
 import { PainelConfirmacao } from '../ui/PainelConfirmacao';
+import { propsDeLink } from '../ui/propsDeLink';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
@@ -63,7 +64,9 @@ import { FolhaDeAcoes } from './FolhaDeAcoes';
  * com a pausa e o desativar e some quando não sobra item (`acoesDoAcesso`, `temAcoesNoMenu`), e "Enviar acesso no WhatsApp" e
  * "Copiar mensagem" vão para o rodapé do cartão (`RodapeDeAcoes`, como a `BarraDeSalvar`). Desde 10/12 a linha Convite ("Gerar
  * convite", com o código e o link no destaque) vale também para a conta liberada ainda sem senha (`acoes.conviteNaLinha`; saiu do
- * ⋯, onde o treinador não achava o convite), e "Senha: não criada" diz na nota que ninguém criou senha.
+ * ⋯, onde o treinador não achava o convite), e "Senha: não criada" diz na nota que ninguém criou senha. Desde 11/12
+ * (`docs/planos/acesso-ao-app-rodape-11-12.md`): o rodapé é local (dica sem telefone com "cadastrar telefone" à esquerda ou em
+ * cima, os botões lado a lado na mesma altura), "Copiada ✓" no botão e a hora do último login sem o mono.
  */
 export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   aluno: AlunoDetalhe; aoAlterar: (aluno: AlunoDetalhe) => void;
@@ -87,6 +90,14 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   const [mudandoPausa, setMudandoPausa] = useState(false);
   const [definido, setDefinido] = useState<{ email: string; senha: string } | null>(null);
   const [larguraDoRodape, setLarguraDoRodape] = useState(0);
+  const [larguraDoCopiar, setLarguraDoCopiar] = useState(0);
+  const [copiada, setCopiada] = useState(false);
+  // "Copiada ✓" no próprio botão por 2 s (11/12); copiar de novo recomeça a contagem.
+  useEffect(() => {
+    if (!copiada) return;
+    const t = setTimeout(() => setCopiada(false), 2000);
+    return () => clearTimeout(t);
+  }, [copiada]);
 
   const gerar = () => {
     setConfirmar(false);
@@ -104,9 +115,9 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     );
   };
 
-  const copiar = (texto: string, oque: string) => {
+  const copiar = (texto: string, oque: string, aoCopiar?: () => void) => {
     Clipboard.setStringAsync(texto).then(
-      () => avisar(`${oque} copiado.`, 'sucesso'),
+      () => { avisar(`${oque} copiado.`, 'sucesso'); aoCopiar?.(); },
       () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
     );
   };
@@ -215,6 +226,20 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
     if (!linkWhatsApp) return;
     Linking.openURL(linkWhatsApp).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
   };
+  // Rodapé (11/12): numa linha (dica à esquerda, botões à direita) se couber; senão a dica em cima e os botões embaixo, na largura.
+  const semTelefone = !linkWhatsApp;
+  const rodapeEmUmaLinha = larguraDoRodape >= (LARGURA_DOS_BOTOES + (semTelefone ? VAO_DO_RODAPE + LARGURA_MINIMA_DA_DICA : 0)) * fatorTexto;
+  // "cadastrar telefone": a aba Ficha do aluno editando, com o foco no telefone (`?campo=telefone`, lido pelo `FormAluno`).
+  const irAoTelefone = propsDeLink(`/treinador/alunos/${aluno.id}?aba=ficha&editar=1&campo=telefone`,
+    () => router.setParams({ aba: 'ficha', editar: '1', campo: 'telefone' }));
+  // Desabilitado, o motivo vai no `title` (dica do navegador). O `ui/DicaDoBotao` abre embaixo do botão e o `Cartao` (com
+  // `overflow: hidden`) a cortaria aqui, na base do cartão; quem não usa o mouse tem a dica escrita ao lado ou acima.
+  const dicaNoBotao = (no: unknown) => {
+    const el = Platform.OS === 'web' && no && typeof (no as HTMLElement).setAttribute === 'function' ? (no as HTMLElement) : null;
+    if (!el) return;
+    if (semTelefone) el.setAttribute('title', MOTIVO_SEM_TELEFONE_PARA_ENVIAR);
+    else el.removeAttribute('title');
+  };
   return (
     // Lista de dados (24/11): Situação, Convite (sem conta ou conta sem senha), E-mail de acesso, Último login e Senha, com as ações na
     // coluna da direita. O rótulo do bloco envolve o cartão inteiro: é por ele que o "Abrir acesso ao app" do Resumo chega.
@@ -254,7 +279,9 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
                   ) : null}
                 </>
               ) : undefined} />
-            <LinhaDeDado rotulo={ultimo.rotulo} valor={ultimo.texto} numerico dica={ultimo.exata ?? undefined} />
+            {/* A hora na fonte do texto com algarismos tabulares (11/12), não no mono do `numerico`. */}
+            <LinhaDeDado rotulo={ultimo.rotulo} valor={ultimo.texto} dica={ultimo.exata ?? undefined}
+              conteudo={<Texto style={estilos.algarismosTabulares}>{ultimo.texto}</Texto>} />
             {/* A exceção à pausa automática por atraso (o campo só vem a quem vê o financeiro); o desfazer fica no ⋯. */}
             {aluno.pausaAutomaticaNunca ? <LinhaDeDado rotulo="Pausa automática" valor={TEXTO_NUNCA_PAUSA} /> : null}
             {/* Os pontos são só desenho: o leitor de tela ouve se a senha é a do aluno ou a provisória. */}
@@ -297,15 +324,34 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
             />
           ) : null}
           {enviarAcesso ? (
-            // Rodapé do cartão (05/12), como a `BarraDeSalvar`: fio de borda a borda. Pela largura do cartão (na ficha do PC ele
-            // fica numa coluna estreita): sem lugar para os dois lado a lado, em coluna e cheios, o WhatsApp em cima.
-            <View onLayout={(e) => setLarguraDoRodape(e.nativeEvent.layout.width)}
-              style={[estilos.rodape, { borderTopWidth: bordas.item, borderTopColor: cores.divisor, marginHorizontal: -recuo, paddingHorizontal: recuo }]}>
-              <RodapeDeAcoes empilhar={larguraDoRodape < LARGURA_DOS_DOIS_LADO_A_LADO * fatorTexto}>
-                <Botao rotulo="Copiar mensagem" rotuloAcessivel="Copiar mensagem de acesso" tipo="secundario" Icone={Copy} aoTocar={() => copiar(mensagem, 'Mensagem')} />
-                <Botao rotulo="Enviar acesso no WhatsApp" tipo="acao" Icone={iconeWhatsApp(!!linkWhatsApp)}
-                  desabilitado={!linkWhatsApp} motivo={MOTIVO_SEM_TELEFONE_PARA_ENVIAR} aoTocar={abrirWhatsApp} />
-              </RodapeDeAcoes>
+            // Rodapé do cartão (05/12; arranjo de 11/12): fio de borda a borda. Pela largura do rodapé (na ficha do PC o cartão fica
+            // numa coluna estreita): cabendo, uma linha com a dica (só sem telefone) à esquerda e os dois botões à direita, na mesma
+            // altura; senão a dica em cima e os botões lado a lado embaixo, ocupando a largura.
+            <View style={[estilos.rodape, { borderTopWidth: bordas.item, borderTopColor: cores.divisor, marginHorizontal: -recuo, paddingHorizontal: recuo }]}>
+              <View onLayout={(e) => setLarguraDoRodape(e.nativeEvent.layout.width)} style={rodapeEmUmaLinha ? estilos.rodapeEmUmaLinha : estilos.rodapeEmDuasLinhas}>
+                {semTelefone ? (
+                  <Texto variante="pequeno" style={rodapeEmUmaLinha ? estilos.dicaAoLado : null}>
+                    {pode('ALUNO_ALTERAR') ? (
+                      <>
+                        Sem telefone cadastrado: copie a mensagem ou{' '}
+                        <Texto variante="pequeno" cor={cores.texto} accessibilityRole="link" style={estilos.linkDaDica} {...irAoTelefone}>cadastrar telefone</Texto>.
+                      </>
+                    ) : 'Sem telefone cadastrado: copie a mensagem.'}
+                  </Texto>
+                ) : null}
+                <View style={rodapeEmUmaLinha ? estilos.botoesEmUmaLinha : estilos.botoesNaLargura}>
+                  {/* A largura medida segura o botão enquanto ele diz "Copiada ✓" (o rótulo é mais curto). */}
+                  <View onLayout={(e) => { if (!copiada) setLarguraDoCopiar(e.nativeEvent.layout.width); }}
+                    style={copiada && larguraDoCopiar ? { width: larguraDoCopiar } : rodapeEmUmaLinha ? null : estilos.botaoNaLargura}>
+                    <Botao rotulo={copiada ? 'Copiada ✓' : 'Copiar mensagem'} rotuloAcessivel="Copiar mensagem de acesso" tipo="secundario" Icone={copiada ? undefined : Copy}
+                      cheio style={estilos.alturaCheia} aoTocar={() => copiar(mensagem, 'Mensagem', () => setCopiada(true))} />
+                  </View>
+                  <View style={rodapeEmUmaLinha ? null : estilos.botaoNaLargura}>
+                    <Botao ref={dicaNoBotao} rotulo="Enviar acesso no WhatsApp" tipo="acao" Icone={iconeWhatsApp(!!linkWhatsApp)} desabilitado={!linkWhatsApp}
+                      cheio style={estilos.alturaCheia} aoTocar={abrirWhatsApp} />
+                  </View>
+                </View>
+              </View>
             </View>
           ) : null}
         </View>
@@ -370,8 +416,11 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   );
 }
 
-/** Os dois botões do rodapé lado a lado (cerca de 400, no texto padrão) mais o recuo do cartão; abaixo disso, em coluna. */
-const LARGURA_DOS_DOIS_LADO_A_LADO = 480;
+/** Os dois botões do rodapé lado a lado no texto padrão (453 medidos em 11/12, com o vão) e um respiro. */
+const LARGURA_DOS_BOTOES = 460;
+/** A dica sem telefone ao lado dos botões fica em até duas linhas a partir disto; mais estreita, ela sobe para cima deles. */
+const LARGURA_MINIMA_DA_DICA = 200;
+const VAO_DO_RODAPE = espaco(2);
 
 /** E-mail de login e senha provisória. A senha fica só no estado desta tela (nunca em armazenamento). */
 function FormAcesso({ aluno, aoCancelar, aoSalvar }: {
@@ -475,6 +524,16 @@ const estilos = StyleSheet.create({
   // acesso", sozinho ou depois do "Alterar e-mail" (26/11: antes só sozinho, e com o "Alterar e-mail" sobrava 6 px).
   iconeNaLinha: { marginRight: -espaco(0.75) },
   rodape: { paddingTop: espaco(2) },
+  rodapeEmUmaLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', columnGap: VAO_DO_RODAPE },
+  rodapeEmDuasLinhas: { rowGap: espaco(1.5) },
+  dicaAoLado: { flex: 1, minWidth: 0 },
+  linkDaDica: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
+  botoesEmUmaLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 0 },
+  // Lado a lado na largura toda e na mesma altura (um rótulo que quebra em duas linhas puxa o outro junto).
+  botoesNaLargura: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(1) },
+  botaoNaLargura: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto' },
+  alturaCheia: { flexGrow: 1 },
+  algarismosTabulares: { fontVariant: ['tabular-nums'] },
   // Só na web (o react-native-web aceita): bloco em linha, quebra antes dele.
   dominio: Platform.OS === 'web' ? ({ display: 'inline-block' } as object) : {},
   // O selo não estica na largura do valor.

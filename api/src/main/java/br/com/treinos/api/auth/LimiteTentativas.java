@@ -390,6 +390,11 @@ public class LimiteTentativas {
         porUsuario("importacao-assistida", usuarioId, 120);
     }
 
+    /** Importar o texto do modelo de contrato (Word ou PDF): balde próprio, 30 por usuário por hora. */
+    public void importacaoDeContrato(java.util.UUID usuarioId) {
+        porUsuario("importacao-contrato", usuarioId, 30);
+    }
+
     public void confirmacaoDeImportacao(java.util.UUID usuarioId) {
         porUsuario("importacao-confirmacao", usuarioId, 10);
     }

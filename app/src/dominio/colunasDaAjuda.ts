@@ -12,8 +12,11 @@ export const AREA_DAS_PERGUNTAS = 1760;
 export const PERGUNTAS_MINIMO = 420;
 export const PERGUNTAS_MAXIMO = 560;
 
-/** Grade "auto-fill" dos assuntos: quantas células de 240 px cabem na largura medida da coluna principal. */
-export const colunasDosAssuntos = (largura: number, vao: number): number => colunasPorCelula(largura, MINIMO_DO_ASSUNTO, vao, Number.POSITIVE_INFINITY);
+/**
+ * Grade "auto-fill" dos assuntos: quantas células de 240 px cabem na largura medida da coluna principal. Conta com 1 px a
+ * menos, o mesmo que a `ui/Grade` desconta ao dividir a largura: sem isso, no limite exato a célula ficava com 239,9 px.
+ */
+export const colunasDosAssuntos = (largura: number, vao: number): number => colunasPorCelula(largura - 1, MINIMO_DO_ASSUNTO, vao, Number.POSITIVE_INFINITY);
 
 /** Cartões de "Começar a usar" (tutorial, menu e, no treinador, Primeiros passos): todos numa linha a partir de 900 px, sem célula vazia. */
 export const colunasDasAcoes = (largura: number, quantos: number): number => Math.max(1, Math.min(quantos, largura >= 900 ? 3 : largura >= 560 ? 2 : 1));

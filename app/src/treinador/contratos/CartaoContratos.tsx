@@ -233,7 +233,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
     return medido(
       <View style={estilos.mestreDetalhe}>
         <View style={estilos.colunaLista}>
-          <Cartao titulo={`Contratos (${contratos.length})`} acoes={botaoGerar}>
+          <Cartao titulo={`Contratos (${contratos.length})`} acoes={botaoGerar} style={estilos.esticar}>
             <View style={estilos.listaMestre}>
               {contratos.map((c) => {
                 const ativoItem = c.id === selecionado.id;
@@ -268,7 +268,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
           </Cartao>
         </View>
         <View style={estilos.colunaDetalhe}>
-          <Cartao titulo={selecionado.titulo}>
+          <Cartao titulo={selecionado.titulo} style={estilos.esticar}>
             <ConteudoDoContrato
               contratoId={selecionado.id}
               alunoNome={alunoNome}
@@ -313,9 +313,11 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
 const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  mestreDetalhe: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_MESTRE_DETALHE },
+  // As duas colunas terminam juntas (11/12, regra "sem faixa vazia embaixo das colunas"): a linha estica e cada cartão cresce até a base, com o conteúdo no topo.
+  mestreDetalhe: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_MESTRE_DETALHE },
   colunaLista: { width: LARGURA_DA_LISTA, flexShrink: 0 },
   colunaDetalhe: { flex: 1, minWidth: 0 },
+  esticar: { flexGrow: 1 },
   listaMestre: { gap: espaco(1) },
   itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   topoItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },

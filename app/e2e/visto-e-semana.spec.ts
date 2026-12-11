@@ -98,7 +98,7 @@ for (const largura of [390, 1280]) {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  // Guia de 11/11, pág. 33: vazio vira uma frase só, na faixa do cartão (antes "0 séries…" e "Nenhum recorde…" repetiam).
+  // Guia de 11/11, pág. 33: vazio vira uma frase só (antes "0 séries…" e "Nenhum recorde…" repetiam); desde 11/12 no corpo, com o ícone (o padrão dos cartões).
   test(`ficha: treinos e recordes vazios ficam numa frase só (${largura} px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await fixarHoje(page);
