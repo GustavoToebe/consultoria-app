@@ -31,7 +31,7 @@ interface Props {
 /**
  * Caixa de seleção compacta da matriz de permissões (`CaixaSelecao` é a linha inteira, sem estado parcial nem nome
  * acessível próprio). Estado parcial = traço (`aria-checked="mixed"`, Checkbox da WAI-ARIA APG); Espaço e Enter alternam.
- * Travada = visual de desabilitado com o cadeado; o toque não faz nada e o motivo fica na descrição.
+ * Travada = visual de desabilitado com o cadeado sobre o canto da caixa; o toque não faz nada e o motivo fica na descrição.
  */
 export function CaixaDePermissao({ rotuloAcessivel, nome, valor, travada, descricao, descricaoVisivel, dicaAbaixo, aoMudarDica, aoMudar }: Props) {
   const { cores } = useTema();
@@ -73,10 +73,14 @@ export function CaixaDePermissao({ rotuloAcessivel, nome, valor, travada, descri
           borderColor: travada ? cinza.borda : marcada ? cores.texto : cores.bordaCampo,
         }]}>
           {marcada ? <Marca size={16} strokeWidth={3} color={travada ? cinza.fundo : cores.fundo} /> : null}
+          {/* Cadeado sobreposto ao canto da caixa (11/12): não ocupa lugar, então a caixa fica no mesmo ponto com ou sem ele. */}
+          {travada ? (
+            <View aria-hidden style={[estilos.cadeado, { backgroundColor: cores.superficie, borderColor: cinza.borda }]}>
+              <Lock size={10} strokeWidth={2.5} color={cores.textoSuave} />
+            </View>
+          ) : null}
         </View>
         {nome ? <Texto style={estilos.nome} cor={travada ? cinza.texto : undefined}>{nome}</Texto> : null}
-        {/* Sem nome (coluna da matriz), o cadeado fica fora do alvo, para a caixa seguir no centro da coluna. */}
-        {travada ? <View style={nome ? null : estilos.cadeadoAoLado}><Lock size={14} color={cores.textoSuave} aria-hidden /></View> : null}
       </Pressable>
       {descricao ? (
         <View
@@ -102,7 +106,7 @@ const estilos = StyleSheet.create({
   nome: { flexShrink: 1 },
   descricao: { paddingLeft: 22 + espaco(1), paddingBottom: espaco(0.5) },
   porCima: { zIndex: 1 },
-  cadeadoAoLado: { position: 'absolute', left: ALVO_TOQUE - 6, top: (ALVO_TOQUE - 14) / 2 },
+  cadeado: { position: 'absolute', right: -8, bottom: -8, width: 16, height: 16, borderRadius: 8, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   // Balão da web (painel flutuante: superfície e borda, sem sombra); não rouba o mouse.
   balao: { position: 'absolute', left: 0, width: 280, maxWidth: 280, padding: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE, pointerEvents: 'none' },
   acima: { bottom: ALVO_TOQUE + 2 },
