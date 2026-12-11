@@ -62,20 +62,21 @@ export function textoDosPontos(n: number): string {
   return `${n} ${n === 1 ? 'ponto' : 'pontos'} para revisar`;
 }
 
-export interface ResumoDasPendencias {
+/** `P`: o ponto para revisar de cada editor (o do treino; na mobilidade, a pendência que só avisa). */
+export interface ResumoDasPendencias<P = PontoParaRevisar> {
   total: number;
   tom: 'sucesso' | 'atencao' | 'perigo';
   /** Sem o "· Ir à primeira pendência": quem mostra acrescenta quando há `alvo`. */
   texto: string;
   /** Erro bloqueante primeiro (o editor usa `primeiraPendencia`); sem erro, o 1º ponto; nulo sem nada. */
-  alvo: { tipo: 'erro' } | { tipo: 'ponto'; ponto: PontoParaRevisar } | null;
+  alvo: { tipo: 'erro' } | { tipo: 'ponto'; ponto: P } | null;
 }
 
 /**
  * O selo das Sessões. Modelo: "N pendências" (erros + pontos; vermelho com erro, âmbar só com pontos) ou "Sem pendências".
  * Plano do aluno: "N problemas para publicar" (só os erros) quando há erro, senão "N pontos para revisar" ou "Pronto para publicar".
  */
-export function resumoDasPendencias(p: { erros: readonly Problema[]; pontos: readonly PontoParaRevisar[]; modelo: boolean }): ResumoDasPendencias {
+export function resumoDasPendencias<P = PontoParaRevisar>(p: { erros: readonly Problema[]; pontos: readonly P[]; modelo: boolean }): ResumoDasPendencias<P> {
   const erros = p.erros.length;
   const total = erros + p.pontos.length;
   if (total === 0) return { total, tom: 'sucesso', texto: p.modelo ? 'Sem pendências' : 'Pronto para publicar', alvo: null };

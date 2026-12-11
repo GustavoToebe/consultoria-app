@@ -21,10 +21,10 @@ import { MensagemErro } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { Texto } from '../../ui/Texto';
-import { alturaDaMidia } from './areaDaMidia';
 import { DetalhesDoCardio, medidasEmOrdem, TipoDoCardio } from './CamposDoCardio';
-import { ImagemDoExercicioEditor } from './ImagemDoExercicioEditor';
-import { VideoDoExercicioEditor } from './VideoDoExercicioEditor';
+import { ColunasDeMidia } from './ColunasDeMidia';
+import { usePecasDaImagem } from './ImagemDoExercicioEditor';
+import { usePecasDoVideo } from './VideoDoExercicioEditor';
 
 const OPCOES_MODALIDADE = Object.entries(MODALIDADES).map(([valor, rotulo]) => ({ valor: valor as Modalidade, rotulo }));
 
@@ -61,7 +61,7 @@ interface Props {
 /**
  * Novo/Editar exercício da Biblioteca: Identificação (nome; Modalidade, Grupo muscular e Equipamento numa linha, os três
  * seletores com busca; no Cardio, Tipo de cardio e medidas no lugar dos dois), Instruções (observações que crescem com o
- * texto) e Vídeo e imagem (duas colunas com a área da mesma altura). Os grupos e equipamentos que já existem, com a
+ * texto) e Vídeo e imagem (duas colunas com a mesma estrutura, linha a linha: `ColunasDeMidia`). Os grupos e equipamentos que já existem, com a
  * contagem, vêm da lista inteira da biblioteca (`todos`, a mesma das contagens dos filtros da aba); sem ela (carregando
  * ou com erro) os seletores seguem com o valor atual e o "+ Usar".
  */
@@ -71,8 +71,6 @@ export function FolhaExercicio({ inicial, aoFechar, aoSalvar, aoTirar, aoImagemM
   // Até medir, a estimativa da janela (no PC a folha média): a folha não abre empilhada para logo depois se arrumar.
   const [larguraMedida, setLarguraMedida] = useState<number | null>(null);
   const emColunas = (larguraMedida ?? (janela >= LARGURA_MENU_LATERAL ? LARGURA_FOLHA_LARGA : janela)) >= LARGURA_DAS_COLUNAS;
-  const [larguraDaColuna, setLarguraDaColuna] = useState<number | null>(null);
-  const alturaDaArea = larguraDaColuna ? alturaDaMidia(larguraDaColuna) : undefined;
   const [atual, setAtual] = useState<Exercicio | null>(inicial);
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [grupo, setGrupo] = useState(inicial?.grupoMuscular?.trim() ?? '');
@@ -88,6 +86,8 @@ export function FolhaExercicio({ inicial, aoFechar, aoSalvar, aoTirar, aoImagemM
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const campos = errosPorCampo(erro);
+  const pecasDoVideo = usePecasDoVideo({ valor: video, aoMudar: setVideo, erroDaApi: campos.videoUrl, nome });
+  const pecasDaImagem = usePecasDaImagem({ exercicio: atual, podeAlterar: pode('BIBLIOTECA_ALTERAR'), aoMudar: (e) => { setAtual(e); aoImagemMudou(); } });
 
   const grupos = contarNomes(todos.map((e) => e.grupoMuscular));
   const equipamentos = nomesDoSeletor(contarNomes(todos.map((e) => e.equipamento)), EQUIPAMENTOS_PADRAO);
@@ -176,18 +176,10 @@ export function FolhaExercicio({ inicial, aoFechar, aoSalvar, aoTirar, aoImagemM
           </View>
         </Cartao>
 
-        {/* Vídeo e imagem lado a lado, com a área da mesma altura (16:9 da coluna) e os botões na mesma linha; empilhados na
-            folha estreita. A coluna do vídeo é medida: as duas têm a mesma largura. */}
+        {/* Vídeo e imagem lado a lado, linha a linha (mídia 16:9, ação, dicas); empilhados na folha estreita. */}
         <Cartao titulo="Vídeo e imagem" nivel={3}>
-          <View style={emColunas ? estilos.midia : estilos.midiaEmpilhada}>
-            <View style={coluna} onLayout={(e) => setLarguraDaColuna(Math.floor(e.nativeEvent.layout.width))}>
-              <VideoDoExercicioEditor valor={video} aoMudar={setVideo} erroDaApi={campos.videoUrl} nome={nome} altura={alturaDaArea} />
-            </View>
-            <View style={coluna}>
-              <ImagemDoExercicioEditor exercicio={atual} podeAlterar={pode('BIBLIOTECA_ALTERAR')} altura={alturaDaArea}
-                aoMudar={(e) => { setAtual(e); aoImagemMudou(); }} />
-            </View>
-          </View>
+          <ColunasDeMidia emColunas={emColunas} colunas={[pecasDoVideo, pecasDaImagem]} />
+          {pecasDaImagem.painel}
         </Cartao>
 
         {erro && Object.keys(campos).length === 0 ? <MensagemErro texto={textoDoErro(erro)} /> : null}
@@ -229,8 +221,6 @@ const estilos = StyleSheet.create({
   campoIgual: { flex: 1, minWidth: 0 },
   observacoes: { gap: espaco(0.5) },
   contador: { alignSelf: 'flex-end' },
-  midia: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
-  midiaEmpilhada: { gap: espaco(3) },
   tirar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   textoDoTirar: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },
 });

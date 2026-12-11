@@ -16,6 +16,9 @@ const COR_DO_TIPO: Readonly<Record<string, ChaveDeIdentificacao>> = {
   BACK_OFF: 'MAGENTA',
 };
 
+/** A cor do Working set (o ladrilho "WS" do Resumo da sessão e o selo da série): também a do selo "N de trabalho" (11/12). */
+export const COR_DO_WORKING_SET = COR_DO_TIPO.WORKING;
+
 /** Tipo criado pelo treinador usa a cor do papel; "Outro" fica sem cor (selo neutro). */
 const COR_DO_PAPEL: Readonly<Record<PapelDaSerie, ChaveDeIdentificacao | null>> = {
   AQUECIMENTO: 'CIANO',
