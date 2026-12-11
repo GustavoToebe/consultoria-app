@@ -13,8 +13,8 @@ const ALUNO_ID = 'a0000000-0000-4000-8000-0000000004c2';
 const MODELO_ID = 'r0000000-0000-4000-8000-0000000004c3';
 const ARROZ_ID = 'f0000000-0000-4000-8000-0000000004c4';
 // Endereços do editor num lugar só (a frente das rotas de 11/12 leva o editor para `/:id/editar`).
-const EDITOR_DA_DIETA = `/treinador/dietas/${PLANO_ID}`;
-const EDITOR_DO_MODELO = `/treinador/planejamento/modelo/${MODELO_ID}`;
+const EDITOR_DA_DIETA = `/treinador/dietas/${PLANO_ID}/editar`;
+const EDITOR_DO_MODELO = `/treinador/planejamento/modelo/${MODELO_ID}/editar`;
 
 const ARROZ: Alimento = {
   id: ARROZ_ID, nome: 'Arroz fictício', baseQuantidade: 100, baseUnidade: 'g', kcal: 130, proteina: 2.5, carboidrato: 28, gordura: 0.3,
