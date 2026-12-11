@@ -152,7 +152,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
 
 /** Largura do anel (2 px) mais o afastamento (2 px) do `:focus-visible` do `global.css`. */
 const FOLGA_DO_ANEL = 4;
-/** O gatilho (web) fica 1 px mais alto que a lista (`h-[calc(100%-1px)]` contra o `minHeight` da aba): sem este pixel a borda de baixo do anel perde 1 px. */
+/** O gatilho (web) fica 1 px mais alto que a lista (altura de 100% menos 1 px contra o `minHeight` da aba; sem escrever a classe aqui, senão o Tailwind a gera e o Uniwind avisa "Invalid calc" no nativo): sem este pixel a borda de baixo do anel perde 1 px. */
 const PIXEL_DO_GATILHO = 1;
 /** Altura do indicador da aba ativa (o sublinhado na `marcaPeca`). */
 const INDICADOR = 2;
