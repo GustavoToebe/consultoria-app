@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Prescrição no envio (10/12): painel da revisão com abas contadas, treino por dia com selos de série na cor do tipo, dieta e suplementos alinhados | [prescricao-no-envio-10-12.md](prescricao-no-envio-10-12.md) | branch `front/prescricao-no-envio` | Pronto no branch (sem commit) | 11/12/2026 |
 | Suporte da Central (código de uso único, sessão de 30 min com o acesso do dono pelo usuário técnico "Suporte da Central", toda ação auditada com o operador, faixa "Modo suporte") e relatório de erros 5xx para a Central (V149) | [suporte-e-erros-10-12.md](suporte-e-erros-10-12.md) | branch `feat/suporte-e-erros` (`63f72095` + escrita sem commit) | Escrita implementada, aguardando revisão | 10/12/2026 |
 | Aparência e preferências (09/12): colunas até a base, controles na borda direita, grades regulares e cor de ação personalizada | [aparencia-e-preferencias-09-12.md](aparencia-e-preferencias-09-12.md) | branch `front/marca-cor-fontes` | Pronto (local, sem push) | 09/12/2026 |
 | Sem faixa vazia embaixo das colunas: as 55 telas acusadas pela terceira medida do guarda | [sem-faixa-vazia-colunas-09-12.md](sem-faixa-vazia-colunas-09-12.md) | branch `front/faixa-colunas` | Concluída em 10/12/2026: as 55 telas, guarda completo 592/0 e `COLUNAS_PENDENTES` removido | 09/12/2026 |

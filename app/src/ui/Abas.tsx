@@ -22,6 +22,8 @@ interface Props<T extends string> {
     /** Aba com erro ou aviso da validação: ícone na cor, e o nome acessível diz qual. */
     problema?: 'perigo' | 'atencao';
     corIndicador?: string;
+    /** Aba sem conteúdo (lista vazia): o rótulo em texto secundário (≥ 4,5:1), mas a aba continua clicável e abre o vazio. */
+    apagada?: boolean;
   }[];
   ativa: T;
   aoMudar: (valor: T) => void;
@@ -125,7 +127,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
                 <View style={estilos.conteudo}>
                   {corDoProblema ? <IconeDoProblema size={16} color={corDoProblema} strokeWidth={2.5} /> : null}
                   {a.corIndicador ? <View style={[estilos.ponto, { backgroundColor: a.corIndicador }]} /> : null}
-                  <Texto style={[estilos.texto, { color: sel ? cores.acao : cores.texto, fontFamily: sel ? fontes.semi : fontes.medio }]}>{a.rotulo}</Texto>
+                  <Texto style={[estilos.texto, { color: sel ? cores.acao : a.apagada ? cores.textoSuave : cores.texto, fontFamily: sel ? fontes.semi : fontes.medio }]}>{a.rotulo}</Texto>
                   {a.detalhe ? <Selo texto={a.detalhe} tipo="neutro" /> : null}
                   {a.contagem === undefined ? null : (
                     <View style={[estilos.contagem, { backgroundColor: sel ? cores.acaoSuave : cores.superficie2 }]}>

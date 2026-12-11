@@ -1,8 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoQuestionario, ConteudoTreino, VersaoDetalhe } from '../src/api/tipos';
+import type { AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoQuestionario, ConteudoTreino, Serie, Sessao, VersaoDetalhe } from '../src/api/tipos';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
@@ -48,20 +48,46 @@ const ANTERIOR: Atualizacao = {
   respostas: { peso: 82, sono: 7, dores: false }, resumo: { diasComTreino: 9, mediaDiasPorSemana: 2.3, pesoAnterior: 83 },
 };
 
-const serie = (uid: string, tipo: string | null, min: number, max: number) => ({ uid, tipo, repsMin: min, repsMax: max, carga: null, esforco: null, descansoSegundos: 90 });
-const exercicio = (uid: string, nome: string, series: ReturnType<typeof serie>[]) => ({
-  uid, exercicioId: null, nome, modalidade: null, videoUrl: null, observacao: null, progressao: false, unidade: 'kg' as const, series,
+type SerieDoExemplo = { uid: string; tipo: string | null; repsMin: number | null; repsMax: number | null; carga: Serie['carga']; esforco: Serie['esforco']; descansoSegundos: number; cardio?: Serie['cardio'] };
+const serie = (uid: string, tipo: string | null, min: number | null, max: number | null, extra: Partial<SerieDoExemplo> = {}): SerieDoExemplo => ({
+  uid, tipo, repsMin: min, repsMax: max, carga: null, esforco: null, descansoSegundos: 90, ...extra,
+});
+const exercicio = (uid: string, nome: string, series: SerieDoExemplo[], modalidade: 'CARDIO' | null = null) => ({
+  uid, exercicioId: null, nome, modalidade, videoUrl: null, observacao: null, progressao: false, unidade: 'kg' as const, series,
+});
+const pct = (min: number, max: number | null = null): Serie['carga'] => ({ modo: 'PERCENTUAL_WS', percentualMin: min, percentualMax: max });
+const rir1 = { rir: 1, rpe: null };
+/** Aquecimento, três FS em faixas, duas WS e um Back off: o exemplo do pedido de 10/12 (metodologia padrão, sem a do plano). */
+const PIRAMIDE = (p: string) => [
+  serie(`${p}a`, 'WARM_UP', 10, 15),
+  serie(`${p}f1`, 'FEEDER', 3, 5, { carga: pct(50) }), serie(`${p}f2`, 'FEEDER', 3, 5, { carga: pct(70) }), serie(`${p}f3`, 'FEEDER', 3, 5, { carga: pct(85, 90) }),
+  serie(`${p}w1`, 'WORKING', 6, 8, { esforco: rir1 }), serie(`${p}w2`, 'WORKING', 6, 8, { esforco: rir1 }),
+  serie(`${p}b`, 'BACK_OFF', 6, 8, { carga: pct(85) }),
+];
+const tres = (p: string, tipo: string, min: number, max: number) => [1, 2, 3].map((n) => serie(`${p}${n}`, tipo, min, max));
+const dia = (uid: string, diaSemana: number, nome: string, tipo: Sessao['tipo'], exercicios: ReturnType<typeof exercicio>[]) => ({
+  uid, nome, diaSemana, tipo, frequenciaSemanal: null, observacao: null, cardio: null, grupos: [], exercicios,
 });
 const TREINO: ConteudoTreino = {
   objetivo: null, orientacoes: null,
   sessoes: [
-    { uid: 'sa', nome: 'Treino A', diaSemana: null, tipo: 'TREINO', frequenciaSemanal: null, observacao: null, cardio: null, grupos: [], exercicios: [
-      exercicio('e1', 'Supino reto', [serie('1', null, 6, 8), serie('2', null, 6, 8), serie('3', null, 6, 8)]),
-      exercicio('e2', 'Remada curvada', [serie('4', null, 8, 10), serie('5', null, 8, 10)]),
-    ] },
-    { uid: 'sb', nome: 'Treino B', diaSemana: null, tipo: 'TREINO', frequenciaSemanal: null, observacao: null, cardio: null, grupos: [], exercicios: [
-      exercicio('e3', 'Agachamento livre', [serie('6', null, 5, 5), serie('7', null, 5, 5), serie('8', null, 5, 5)]),
-    ] },
+    dia('s1', 1, 'Segunda - Inferiores', 'TREINO', [
+      exercicio('e1', 'Agachamento livre', PIRAMIDE('ag')), exercicio('e2', 'Leg press', tres('lp', 'WORKING', 8, 10)), exercicio('e3', 'Cadeira extensora', tres('ce', 'WORKING', 10, 12)),
+    ]),
+    dia('s2', 2, 'Terça - Superiores', 'TREINO', [
+      exercicio('e4', 'Supino reto', tres('sr', 'WORKING', 6, 8)), exercicio('e5', 'Remada curvada', tres('rc', 'WORKING', 8, 10)), exercicio('e6', 'Desenvolvimento', tres('de', 'WORKING', 8, 10)),
+    ]),
+    dia('s3', 3, 'Quarta - Posteriores', 'TREINO', [
+      exercicio('e7', 'Stiff', PIRAMIDE('st')), exercicio('e8', 'Mesa flexora', tres('mf', 'WORKING', 10, 12)), exercicio('e9', 'Panturrilha em pé', tres('pa', 'WORKING', 12, 15)),
+    ]),
+    dia('s4', 4, 'Quinta - Costas', 'TREINO', [
+      exercicio('e10', 'Puxada frontal', PIRAMIDE('pf')), exercicio('e11', 'Remada baixa', tres('rb', 'WORKING', 8, 10)), exercicio('e12', 'Rosca direta', tres('ro', 'WORKING', 10, 12)),
+    ]),
+    dia('s5', 5, 'Sexta - Peito e ombros', 'TREINO', [
+      exercicio('e13', 'Supino inclinado', PIRAMIDE('si')), exercicio('e14', 'Elevação lateral', tres('el', 'WORKING', 12, 15)), exercicio('e15', 'Tríceps na polia', tres('tp', 'WORKING', 10, 12)),
+    ]),
+    dia('s6', 6, 'Sábado - Off', 'DESCANSO_ATIVO', [exercicio('e16', 'Cardio', [serie('cd', null, null, null, { cardio: { duracaoMin: 50 } as Serie['cardio'] })], 'CARDIO')]),
+    dia('s7', 7, 'Domingo', 'DESCANSO', []),
   ],
 };
 const item = (uid: string, nome: string, quantidade: number, kcal: number) => ({ uid, alimentoId: null, nome, quantidade, unidade: 'g' as const, kcal, proteina: 10, carboidrato: 20, gordura: 5, manual: true });
@@ -73,7 +99,11 @@ const DIETA: ConteudoDieta = {
       { uid: 'o2', rotulo: 'A', itens: [item('i3', 'Arroz branco', 120, 160), item('i4', 'Frango grelhado', 150, 240)] },
       { uid: 'o3', rotulo: 'B', itens: [item('i5', 'Batata-doce', 200, 170)] }] },
   ],
-  suplementacao: [{ uid: 's1', nome: 'Creatina fictícia', dose: '5 g', horario: 'Depois do treino', observacao: '', link: null }],
+  suplementacao: [
+    { uid: 's1', nome: 'Creatina fictícia', dose: '5 g', horario: 'Depois do treino', observacao: '', link: null },
+    { uid: 's2', nome: 'Proteína do soro fictícia com nome comprido para quebrar a linha', dose: '30 g', horario: 'Primeira refeição', observacao: '', link: null },
+    { uid: 's3', nome: 'Vitamina fictícia', dose: '1 cápsula', horario: 'depois do treino', observacao: '', link: null },
+  ],
   ergogenicos: [{ uid: 'g1', nome: 'Item fictício', principioAtivo: '', concentracao: '10 mg', dose: '1 comprimido', horario: 'Manhã', observacao: '', prescricao: '' }],
 };
 const versao = <C,>(planoId: string, conteudo: C, titulo: string): VersaoDetalhe<C> => ({
@@ -149,12 +179,14 @@ for (const largura of [390, 1280, 1920, 3440]) {
       }
       // Sem fotos: "Não respondeu", nunca "—" solto; a variação com a unidade no rótulo.
       await expect(page.getByText('Variação (kg)', { exact: true })).toBeVisible();
-      // Prescrito: abas, a primeira (Treino) aberta com uma linha por exercício e o link do editor.
+      // Prescrito: abas com a contagem, a primeira (Treino) aberta com os exercícios, as séries em selos, a versão e o editor.
       const p = prescrito(page);
-      await expect(p.getByRole('tab', { name: 'Treino' })).toHaveAttribute('aria-selected', 'true');
-      await expect(p.getByText(/^Supino reto/)).toBeVisible();
-      await expect(p.getByText(/3x6 a 8/)).toBeVisible();
-      await expect(p.getByRole('link', { name: 'Abrir no editor' })).toHaveAttribute('href', '/treinador/treinos/t1');
+      await expect(p.getByRole('tab', { name: 'Treino · 7 dias', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByText('O que o aluno tinha quando enviou esta atualização · enviada em 20/11', { exact: true })).toBeVisible();
+      await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
+      await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
+      await expect(p.getByTestId('selo-da-serie').filter({ hasText: '3× 6–8 · WS' }).first()).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toBeVisible();
       // Respostas: a leitura do bloco B.
       await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
       const esperado = APOIO[largura];
@@ -190,15 +222,15 @@ for (const largura of [390, 1280, 1920, 3440]) {
         await capturar(page, `revisao-${largura}-${tema}-rolada`);
       }
       // Dieta, Suplementos e Outros leem a mesma dieta (uma busca só).
-      await p.getByRole('tab', { name: 'Dieta' }).click();
-      await expect(p.getByText(/^Frango grelhado/)).toBeVisible();
+      await p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true }).click();
+      await expect(p.getByText('Frango grelhado', { exact: true })).toBeVisible();
       await expect(p.getByText('Mais 1 opção para o aluno escolher.', { exact: true })).toBeVisible();
       await expect(p.getByText(/^Água: 3 L por dia/)).toBeVisible();
       if (largura === 1920) await capturar(page, `revisao-${largura}-${tema}-dieta`);
-      await p.getByRole('tab', { name: 'Suplementos' }).click();
-      await expect(p.getByText(/^Creatina fictícia/)).toBeVisible();
-      await p.getByRole('tab', { name: 'Outros' }).click();
-      await expect(p.getByText(/^Item fictício/)).toBeVisible();
+      await p.getByRole('tab', { name: 'Suplementos · 3', exact: true }).click();
+      await expect(p.getByText('Creatina fictícia', { exact: true })).toBeVisible();
+      await p.getByRole('tab', { name: 'Medicação e ergogênicos · 1', exact: true }).click();
+      await expect(p.getByText('Item fictício', { exact: true })).toBeVisible();
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -213,7 +245,7 @@ for (const largura of [390, 1280]) {
     await expect(p.getByRole('tab', { name: 'Dieta' })).toBeVisible();
     await expect(p.getByRole('tab')).toHaveCount(2);
     await expect(p.getByRole('tab', { name: 'Treino' })).toHaveCount(0);
-    await expect(p.getByRole('tab', { name: 'Outros' })).toHaveCount(0);
+    await expect(p.getByRole('tab', { name: /^Medicação e ergogênicos/ })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 
@@ -230,6 +262,8 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrir(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: erroApi(500, 'Erro interno.') } });
     const p = prescrito(page);
     await expect(p.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
+    // O erro do treino não esconde a contagem da dieta (cada tipo tem a sua busca).
+    await expect(p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true })).toBeVisible();
     await expect(page.getByText('Resumo do período', { exact: true })).toBeVisible();
     await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
     await capturar(page, `revisao-${largura}-erro-do-prescrito`);
@@ -383,3 +417,120 @@ test('revisão: o feedback digitado sobrevive ao cruzar a largura do apoio', asy
   await expect(apoio(page)).toBeVisible();
   await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toHaveValue('Texto fictício de feedback.');
 });
+
+/** As quantidades das linhas (dieta, suplementos) têm a mesma borda direita, também com o nome longo quebrando a linha. */
+async function quantidadesAlinhadas(p: Locator) {
+  const direitas = await p.getByTestId('quantidade').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().right));
+  expect(direitas.length).toBeGreaterThan(1);
+  for (const d of direitas) expect(Math.abs(d - direitas[0])).toBeLessThanOrEqual(1);
+}
+
+/** Cor do texto de dentro de um elemento (a folha com texto). */
+const corDoTexto = (l: Locator) => l.evaluate((el) => {
+  const folha = [...el.querySelectorAll('*')].find((n) => n.children.length === 0 && n.textContent?.trim());
+  return folha ? getComputedStyle(folha).color : '';
+});
+
+/** O painel "Prescrição no envio" reorganizado (10/12, `docs/planos/prescricao-no-envio-10-12.md`). */
+for (const largura of [390, 1280]) {
+  test(`prescrição: selos por tipo, folga numa linha, atalho de dia e recolher (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+    const p = prescrito(page);
+    await expect(p.getByRole('tab', { name: 'Treino · 7 dias', exact: true })).toHaveAttribute('aria-selected', 'true');
+
+    // Selos do Agachamento: um por grupo, com o tipo abreviado, o texto inteiro para o leitor e a cor de cada tipo.
+    const agachamento = p.getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) });
+    const selos = agachamento.getByTestId('selo-da-serie');
+    await expect(selos).toHaveCount(4);
+    const esperados: [string, string][] = [
+      ['1× 10–15 · Aquec.', '1x10 a 15 - Aquecimento'],
+      ['3× 3–5 · FS 50% · 70% · 85–90% WS', '3x3 a 5 - FS 50% · 70% · 85% a 90% da WS'],
+      ['2× 6–8 · WS · 1 RIR', '2x6 a 8 - WS · 1 RIR'],
+      ['1× 6–8 · Back off 85% WS', '1x6 a 8 - Back off 85% da WS'],
+    ];
+    for (const [i, [curto, inteiro]] of esperados.entries()) {
+      await expect(selos.nth(i)).toContainText(curto);
+      await expect(selos.nth(i)).toContainText(inteiro);
+    }
+    const cores = await Promise.all([0, 1, 2, 3].map((i) => corDoTexto(selos.nth(i).locator('[aria-hidden="true"]'))));
+    expect(new Set(cores).size).toBe(4);
+    // Totais do dia à direita do título; a fonte dos números é a do texto (não a mono).
+    const segunda = p.getByRole('button', { name: 'Segunda · Inferiores, 3 exercícios · 13 séries', exact: true });
+    await expect(segunda).toHaveAttribute('aria-expanded', 'true');
+    expect(await segunda.getByText('3 exercícios · 13 séries').evaluate((e) => getComputedStyle(e).fontFamily)).not.toMatch(/Mono/);
+
+    // Dia de folga numa linha, sem bloco que abre e fecha.
+    const folgas = p.getByTestId('dia-de-folga');
+    await expect(folgas).toHaveText(['Sábado · Off · Cardio 1× 50 min', 'Domingo · Descanso']);
+    expect((await folgas.first().boundingBox())!.height).toBeLessThan(44);
+    await expect(p.getByRole('button', { name: /^Sábado/ })).toHaveCount(0);
+
+    // Atalho de dia: o Domingo está fora da vista e o atalho rola até ele (lado a lado, as abas continuam no topo do painel).
+    const domingo = folgas.last();
+    await expect(domingo).not.toBeInViewport();
+    await p.getByRole('button', { name: 'Dom, ir para Domingo · Descanso', exact: true }).click();
+    await expect(domingo).toBeInViewport();
+    if (largura === 1280) {
+      const abas = p.getByRole('tablist');
+      await expect(abas).toBeInViewport();
+      const [a, d] = [await abas.boundingBox(), await domingo.boundingBox()];
+      expect(d!.y).toBeGreaterThanOrEqual(a!.y + a!.height);
+    }
+
+    // Recolher e expandir um dia e todos; o atalho abre o dia fechado.
+    await segunda.click();
+    await expect(segunda).toHaveAttribute('aria-expanded', 'false');
+    await expect(p.getByText('Leg press', { exact: true })).toHaveCount(0);
+    await segunda.click();
+    await expect(p.getByText('Leg press', { exact: true })).toBeVisible();
+    await p.getByRole('button', { name: 'Recolher todos os dias', exact: true }).click();
+    for (const nome of ['Leg press', 'Supino reto', 'Stiff', 'Puxada frontal', 'Supino inclinado']) await expect(p.getByText(nome, { exact: true })).toHaveCount(0);
+    await expect(folgas).toHaveCount(2);
+    await p.getByRole('button', { name: /^Qui, ir para Quinta · Costas/ }).click();
+    await expect(p.getByText('Puxada frontal', { exact: true })).toBeInViewport();
+    await expect(p.getByText('Leg press', { exact: true })).toHaveCount(0);
+    await p.getByRole('button', { name: 'Expandir todos os dias', exact: true }).click();
+    await expect(p.getByText('Leg press', { exact: true })).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Recolher todos os dias', exact: true })).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`prescrição: dieta e suplementos com a quantidade alinhada, agrupados pelo momento (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+    const p = prescrito(page);
+    await p.getByRole('tab', { name: 'Dieta · 2 refeições', exact: true }).click();
+    await expect(p.getByText('Arroz branco', { exact: true })).toBeVisible();
+    await quantidadesAlinhadas(p);
+    // A kcal da opção A, já calculada no app, no cabeçalho de cada refeição.
+    const [cafe, kcal] = [await p.getByText(/^Café da manhã/).boundingBox(), await p.getByText(/^\d+ kcal$/).first().boundingBox()];
+    expect(Math.abs(kcal!.y - cafe!.y)).toBeLessThan(8);
+    expect(kcal!.x).toBeGreaterThan(cafe!.x + cafe!.width);
+    await p.getByRole('tab', { name: 'Suplementos · 3', exact: true }).click();
+    const momentos = p.getByRole('heading', { level: 3 });
+    await expect(momentos).toHaveText(['Depois do treino', 'Primeira refeição']);
+    const depois = p.locator('div').filter({ has: page.getByRole('heading', { name: 'Depois do treino' }) }).last();
+    await expect(depois.getByTestId('linha-do-prescrito')).toHaveCount(2);
+    await quantidadesAlinhadas(p);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`prescrição: aba vazia apagada e com o estado vazio (${largura}px)`, async ({ page }) => {
+    const semMedicacao = { ...DIETA, ergogenicos: [] };
+    await abrir(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', semMedicacao, 'Dieta de novembro') } } } });
+    const p = prescrito(page);
+    const vazia = p.getByRole('tab', { name: 'Medicação e ergogênicos · 0', exact: true });
+    await expect(vazia).toBeVisible();
+    expect(await corDoTexto(vazia)).not.toBe(await corDoTexto(p.getByRole('tab', { name: 'Suplementos · 3', exact: true })));
+    await vazia.click();
+    await expect(vazia).toHaveAttribute('aria-selected', 'true');
+    await expect(p.getByText('Nenhuma medicação ou ergogênico na dieta publicada.', { exact: true })).toBeVisible();
+  });
+
+  test(`prescrição: "Abrir no editor" abre o editor do plano da versão (${largura}px)`, async ({ page }) => {
+    await abrir(page, largura, 900);
+    await prescrito(page).getByRole('button', { name: 'Abrir no editor', exact: true }).click();
+    await expect(page).toHaveURL(/\/treinador\/treinos\/t1$/);
+  });
+}
