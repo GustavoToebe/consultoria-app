@@ -21,6 +21,7 @@ esta fase deixa o app pronto para isso.
 | D9 | Reenvio do mesmo e-mail | `REMOVIDO` fica intocado (sem trocar dados, consentimento nem guarda; volta à lista só à mão). Nas outras situações o reenvio ainda troca nome, WhatsApp e alunos ("atualiza os dados", pedido original), mesmo sem prova de posse do e-mail: o limite de 3 por e-mail em 24 h e o Turnstile seguram o abuso | Gustavo pediu a correção do REMOVIDO (revisão, 04/12/2026); manter a troca nas outras é de Claude, pelo pedido original |
 | D10 | Teto diário dos avisos | 30 em 24 h (`treinos.limites.lista-espera-aviso-dia`, `TREINOS_LIMITES_LISTA_ESPERA_AVISO_DIA`); passou, o cadastro grava e só o aviso não sai (log sem dado pessoal) | Revisão, 04/12/2026 |
 | D11 | Falhas do Turnstile da landing | Balde próprio (`verificacao-site-ip`, mesmo teto de 20 do app): num IP compartilhado (CGNAT), as falhas da landing não bloqueiam o login e vice-versa | Revisão, 04/12/2026 |
+| D12 | Preços na landing | Tabela por faixa de alunos ativos no lugar do preço único com promoção: até 50 (R$ 59,90 ou R$ 597/ano, 1 pessoa), até 100 (R$ 79,90 ou R$ 797, 2), até 200 (R$ 99,90 ou R$ 997, 3), até 500 (R$ 197,90 ou R$ 1.997, 5), até 1000 (R$ 297,90 ou R$ 2.997, 10); acima de 1000, plano sob medida pelo WhatsApp | Gustavo (pedido de 10/12/2026) |
 
 ## Contrato da rota
 `POST /api/publico/lista-de-espera` (na API: `/publico/lista-de-espera`, `ListaDeEsperaController`). Sem login, sem cookie.
@@ -57,6 +58,8 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
   IP do túnel ou do Caddy, o limite de 5 vira global; o teto se ajusta por `TREINOS_LIMITES_LISTA_ESPERA_IP` no compose) e o
   `robots.txt` (Handoff; nota em `side-session-notes/.../landing-lista-espera-handoff.md`)
 - [ ] 7. Fase 3: 302 da raiz `/` de `overtraining.app` para o www (Handoff, com o ok do Gustavo)
+- [x] 8. Preços por faixa na landing (D12): `site/index.html`, `404.html`, `lp/css/site.css`, `lp/js/site.js` e `sitemap.xml`; `?v=` do CSS e do JS de 3 para 4 —
+  commit `fd1116a6` na `main` (10/12/2026). Evidência: `site-testes/testes.mjs` 49 OK e 0 FALHA, `acesso.mjs` sem pendência em 1440 e 390 px, seletor conferido em cada limite de faixa, e `www.overtraining.app` com a tabela, o seletor e o formulário no ar
 
 ## Conferências do app para a fase 3 (04/12/2026)
 - `app/public/manifest.json`: `start_url` era `/`, agora `/entrar` (o `scope` segue `/`). Logado, `/entrar` manda ao início da

@@ -1,0 +1,68 @@
+{
+  "sessoes": [
+    {
+      "nome": "Pull",
+      "diaSemana": 1,
+      "exercicios": [
+        {
+          "nome": "Puxada Pronada",
+          "observacao": null,
+          "series": [
+            { "papel": "AQUECIMENTO", "repsMin": 10, "repsMax": 15, "percentualMin": null, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 70, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 85, "percentualMax": 90 },
+            { "papel": "TRABALHO", "repsMin": 8, "repsMax": 10, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 8, "repsMax": 10, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 8, "repsMax": 10, "percentualMin": null, "percentualMax": null }
+          ]
+        },
+        {
+          "nome": "Remada Cavalinho",
+          "observacao": "Com a pegada pronada e cotovelos junto ao corpo",
+          "series": [
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 70, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 85, "percentualMax": 90 },
+            { "papel": "TRABALHO", "repsMin": 8, "repsMax": 10, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 8, "repsMax": 10, "percentualMin": null, "percentualMax": null }
+          ]
+        },
+        {
+          "nome": "Abdominal na polia",
+          "observacao": null,
+          "series": [
+            { "papel": "TRABALHO", "repsMin": null, "repsMax": null, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": null, "repsMax": null, "percentualMin": null, "percentualMax": null }
+          ]
+        }
+      ]
+    },
+    {
+      "nome": "Push",
+      "diaSemana": null,
+      "exercicios": [
+        {
+          "nome": "Supino reto (barra)",
+          "observacao": null,
+          "series": [
+            { "papel": "AQUECIMENTO", "repsMin": 10, "repsMax": 15, "percentualMin": null, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 50, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 70, "percentualMax": null },
+            { "papel": "PREPARACAO", "repsMin": 3, "repsMax": 5, "percentualMin": 85, "percentualMax": 90 },
+            { "papel": "TRABALHO", "repsMin": 6, "repsMax": 6, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 6, "repsMax": 6, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 6, "repsMax": 6, "percentualMin": null, "percentualMax": null }
+          ]
+        },
+        {
+          "nome": "Elevação lateral",
+          "observacao": null,
+          "series": [
+            { "papel": "TRABALHO", "repsMin": 12, "repsMax": 15, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 12, "repsMax": 15, "percentualMin": null, "percentualMax": null },
+            { "papel": "TRABALHO", "repsMin": 12, "repsMax": 15, "percentualMin": null, "percentualMax": null }
+          ]
+        }
+      ]
+    }
+  ]
+}

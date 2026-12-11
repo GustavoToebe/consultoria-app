@@ -492,6 +492,8 @@ export function textoDoModoDoArquivo(a: Pick<ArquivoResumo, 'modo' | 'motivoFall
   if (a.modo === 'IA') return { texto: a.enviadoComoArquivo ? 'Lido pela imagem do documento' : 'Lido com IA', atencao: false };
   if (a.modo !== 'REGRAS') return null;
   // Envio desligado é escolha da plataforma, não falha: sem âmbar.
+  // PDF no formato conhecido (treino "aquec, prep, válidas" ou ficha de dieta): lido por regra fixa de propósito, não é falha.
+  if (a.motivoFallback === 'FORMATO_CONHECIDO') return { texto: 'Lido por formato conhecido', atencao: false };
   if (!a.motivoFallback || a.motivoFallback === 'ENVIO_DESLIGADO') return { texto: 'Lido sem IA, por regras fixas', atencao: false };
   return { texto: porQueSemIa(a.motivoFallback), atencao: true };
 }
@@ -555,6 +557,9 @@ export function resumoDoModoProcessamento(modo?: ModoProcessamentoResumo | null)
         ? TEMPO_ESGOTADO
         : `${porQueSemIa(modo.motivoFallback)} Confira os termos e os alunos com atenção.`,
     };
+  }
+  if (modo.motivoFallback === 'FORMATO_CONHECIDO') {
+    return { titulo: 'Lido por formato conhecido', descricao: 'Lido por formato conhecido, sem IA. Confira os avisos antes de gravar.', alertaFallback: null };
   }
   if (modo.modoEfetivo === 'IA') return { titulo: 'Lido com IA', descricao: 'Lido com IA. Confira tudo antes de gravar.', alertaFallback: null };
   return { titulo: 'Lido sem IA', descricao: 'Lido sem IA, por regras fixas. Confira os termos antes de gravar.', alertaFallback: null };
