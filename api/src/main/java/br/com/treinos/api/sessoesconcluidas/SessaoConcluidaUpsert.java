@@ -97,17 +97,17 @@ class SessaoConcluidaUpsert {
         return mapa;
     }
 
-    /** Quantas mídias {@code OK} cada sessão do aluno tem (sem linha = zero). Só contagem, nunca a chave do objeto. */
-    Map<UUID, Integer> midiasOk(UUID consultoriaId, UUID alunoId, Collection<UUID> sessaoIds) {
+    /** Quantas mídias {@code OK} cada sessão destes alunos tem (sem linha = zero). Só contagem, nunca a chave do objeto. */
+    Map<UUID, Integer> midiasOk(UUID consultoriaId, Collection<UUID> alunoIds, Collection<UUID> sessaoIds) {
         Map<UUID, Integer> mapa = new HashMap<>();
         if (sessaoIds.isEmpty()) {
             return mapa;
         }
-        jdbc.query("select sessao_concluida_id, count(*) from sessao_midia where consultoria_id = ? and aluno_id = ? "
+        jdbc.query("select sessao_concluida_id, count(*) from sessao_midia where consultoria_id = ? and aluno_id = any(?) "
                         + "and situacao = 'OK' and sessao_concluida_id = any(?) group by sessao_concluida_id",
                 ps -> {
                     ps.setObject(1, consultoriaId);
-                    ps.setObject(2, alunoId);
+                    ps.setArray(2, ps.getConnection().createArrayOf("uuid", alunoIds.toArray()));
                     ps.setArray(3, ps.getConnection().createArrayOf("uuid", sessaoIds.toArray()));
                 },
                 rs -> {
