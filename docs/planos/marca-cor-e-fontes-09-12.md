@@ -19,6 +19,7 @@ na mesma linha, sem vazio embaixo das mais curtas. O teste-guarda passa a acusar
 | D7 | Formulário em duas colunas a partir de 856 px de coluna (era 1096); a prévia deitada continua pedindo 1096 | Claude (com as 12 fontes, numa coluna só ele ficava ~500 px mais alto que a prévia em 1920) | Claude |
 | D8 | Terceira medida do guarda (`e2e/sem-faixa-vazia/colunas.ts`): página inteira, colunas lado a lado acabam a no máximo 24 px da base do contêiner | pedido de 09/12 | Gustavo |
 | D9 | Telas fora da Marca acusadas pela medida nova não foram corrigidas: ficam em `COLUNAS_PENDENTES` (`e2e/sem-faixa-vazia/rotas.ts`), por resolução e menu, só como relatório | orquestração de 09/12 | Gustavo (via orquestrador) |
+| D10 | (10/12) Mais quatro fontes fecham a grade em 4x4 (16): Elegante (Playfair Display 900), Arredondada (Righteous), Futurista (Orbitron 800) e Quadrinhos (Bangers), entre Universitária e Militar; `V151__mais_fontes_do_nome.sql` (a V149 é do suporte da Central e a V150 das novidades do painel) refaz o CHECK; branch `feat/fontes-do-nome-16` | pedido de 10/12; as fontes, Gustavo | Gustavo |
 
 ## Passos
 - [x] 1. Terceira medida no guarda — commit `1e6a19d1` (leva também o `git mv` do seletor; os imports vêm no `a617e8bf`)

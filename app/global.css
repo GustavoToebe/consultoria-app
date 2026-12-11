@@ -18,6 +18,10 @@
  --font-gotica: 'UnifrakturMaguntia_400Regular';
  --font-pincel: 'PermanentMarker_400Regular';
  --font-universitaria: 'Graduate_400Regular';
+ --font-elegante: 'PlayfairDisplay_900Black';
+ --font-arredondada: 'Righteous_400Regular';
+ --font-futurista: 'Orbitron_800ExtraBold';
+ --font-quadrinhos: 'Bangers_400Regular';
  --font-mono: 'GeistMono_500Medium';
  --font-mono-semi: 'GeistMono_600SemiBold';
  /* RAIO_CONTROLE (botão, campo, chip, aba) = 10; cartão e painel usam rounded-xl = RAIO (20). Visual-ponytail, 17/11. */

@@ -5,9 +5,9 @@ import { fontes } from '../src/tema/tokens';
 import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
- * Marca, 09/12: a cor personalizada pelo mesmo "Personalizada" da cor da tag (seletor com quadrado, matiz e HEX) e as doze
- * fontes do nome. Em 390 e 1280 px: escolher uma cor pronta e ver a prévia mudar; abrir o "Personalizada", ver a prévia mudar
- * enquanto se edita, "Usar esta cor", salvar e recarregar (a cor volta escolhida e o seletor reabre nela); cada fonte nova
+ * Marca, 09/12: a cor personalizada pelo mesmo "Personalizada" da cor da tag (seletor com quadrado, matiz e HEX) e as fontes
+ * do nome (dezesseis desde 10/12, a grade fechada). Em 390 e 1280 px: escolher uma cor pronta e ver a prévia mudar; abrir o
+ * "Personalizada", ver a prévia mudar enquanto se edita, "Usar esta cor", salvar e recarregar (a cor volta escolhida e o seletor reabre nela); cada fonte nova
  * muda o nome na prévia, salva e volta escolhida depois de recarregar. A API falsa guarda o que o PUT grava. Dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -15,13 +15,17 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 const ADMIN = { permissoes: [...PERMISSOES_TREINADOR, 'MARCA_ALTERAR'], perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } };
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
-/** As oito fontes de 09/12, com o rótulo do cartão e a família que o app carrega. */
+/** As oito fontes de 09/12 e as quatro de 10/12, com o rótulo do cartão e a família que o app carrega. */
 const NOVAS: { valor: Fonte; rotulo: string; familia: string }[] = [
   { valor: 'BLOCO', rotulo: 'Bloco', familia: fontes.bloco },
   { valor: 'IMPACTO', rotulo: 'Impacto', familia: fontes.impacto },
   { valor: 'VELOCIDADE', rotulo: 'Velocidade', familia: fontes.velocidade },
   { valor: 'TECNICA', rotulo: 'Técnica', familia: fontes.tecnica },
   { valor: 'UNIVERSITARIA', rotulo: 'Universitária', familia: fontes.universitaria },
+  { valor: 'ELEGANTE', rotulo: 'Elegante', familia: fontes.elegante },
+  { valor: 'ARREDONDADA', rotulo: 'Arredondada', familia: fontes.arredondada },
+  { valor: 'FUTURISTA', rotulo: 'Futurista', familia: fontes.futurista },
+  { valor: 'QUADRINHOS', rotulo: 'Quadrinhos', familia: fontes.quadrinhos },
   { valor: 'MILITAR', rotulo: 'Militar', familia: fontes.militar },
   { valor: 'GOTICA', rotulo: 'Gótica', familia: fontes.gotica },
   { valor: 'PINCEL', rotulo: 'Pincel', familia: fontes.pincel },
@@ -124,17 +128,20 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`fontes do nome: doze cartões da mesma altura, cada fonte nova muda a prévia, salva e volta ao recarregar (${largura}px)`, async ({ page }) => {
-    test.setTimeout(180_000);
+  test(`fontes do nome: dezesseis cartões da mesma altura, cada fonte nova muda a prévia, salva e volta ao recarregar (${largura}px)`, async ({ page }) => {
+    test.setTimeout(240_000);
     const { pedidos, errosDaPagina } = await abrir(page, largura);
     const grupo = page.getByRole('radiogroup', { name: 'Fonte do nome' });
     const radios = grupo.getByRole('radio');
-    await expect(radios).toHaveCount(12);
+    await expect(radios).toHaveCount(16);
     // Todos com a mesma altura; 4 por linha no PC e 2 no celular.
     const caixas = await Promise.all((await radios.all()).map(async (r) => (await r.boundingBox())!));
     for (const c of caixas) expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
     const naPrimeiraLinha = caixas.filter((c) => Math.abs(c.y - caixas[0].y) <= 1).length;
     expect(naPrimeiraLinha).toBe(largura >= 1280 ? 4 : 2);
+    // A grade fecha: a última linha também está cheia (nenhum espaço vazio no fim).
+    const naUltimaLinha = caixas.filter((c) => Math.abs(c.y - caixas.at(-1)!.y) <= 1).length;
+    expect(naUltimaLinha).toBe(naPrimeiraLinha);
     await expect(grupo.getByRole('radio', { name: 'Equipe Fictícia, fonte Padrão' })).toHaveAttribute('aria-checked', 'true');
 
     for (const { valor, rotulo, familia } of NOVAS) {

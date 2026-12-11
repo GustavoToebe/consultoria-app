@@ -57,10 +57,10 @@ describe.each(TEMAS_PDF.map((t) => t.id))('documentos de exemplo no tema %s', (t
 });
 
 // Fontes do nome de 09/12: o PDF não usa a fonte do nome (o cabeçalho tem a fonte do modelo), então os exemplos saem sem erro e
-// iguais com qualquer uma delas, inclusive as oito novas (o `Record` falha no tsc se faltar uma fonte do tipo).
+// iguais com qualquer uma delas, inclusive as de 09/12 e as de 10/12 (o `Record` falha no tsc se faltar uma fonte do tipo).
 const FONTES: Record<Fonte, true> = {
   PADRAO: true, METAL: true, ESPORTIVA: true, CONDENSADA: true, BLOCO: true, IMPACTO: true, VELOCIDADE: true, TECNICA: true, MILITAR: true,
-  GOTICA: true, PINCEL: true, UNIVERSITARIA: true,
+  GOTICA: true, PINCEL: true, UNIVERSITARIA: true, ELEGANTE: true, ARREDONDADA: true, FUTURISTA: true, QUADRINHOS: true,
 };
 it.each(Object.keys(FONTES) as Fonte[])('documentos de exemplo com a fonte do nome %s: sem erro e iguais aos da Metal', (fonte) => {
   for (const gerar of Object.values(EXEMPLOS)) {
