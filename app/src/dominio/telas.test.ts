@@ -17,8 +17,8 @@ describe('catálogo de telas', () => {
     const tudo = telasPermitidas(com(ADMIN));
     expect(ids(tudo)).toEqual(expect.arrayContaining(['inicio', 'novo-aluno', 'novo-modelo', 'convidar-membro', 'atualizacoes-revisar', 'auditoria']));
     const assistente = telasPermitidas(com(['PAINEL_VER', 'ALUNO_LER', 'BIBLIOTECA_LER', 'MODELO_LER']));
-    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'planejamento', 'biblioteca', 'numeros', 'ajuda', 'configuracoes', 'meus-dados', 'seguranca', 'ajustes', 'termos', 'metodologias']);
-    expect(ids(telasPermitidas(com([])))).toEqual(['ajuda', 'configuracoes', 'meus-dados', 'seguranca', 'ajustes', 'termos']);
+    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'planejamento', 'biblioteca', 'numeros', 'ajuda', 'configuracoes', 'novidades', 'meus-dados', 'seguranca', 'ajustes', 'termos', 'metodologias']);
+    expect(ids(telasPermitidas(com([])))).toEqual(['ajuda', 'configuracoes', 'novidades', 'meus-dados', 'seguranca', 'ajustes', 'termos']);
   });
 
   it('Configurações (o hub) é achada por nome e por sinônimo, por qualquer perfil, e dá nome à aba do navegador', () => {

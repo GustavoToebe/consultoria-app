@@ -2360,3 +2360,11 @@ export interface ErgogenicoDaBiblioteca {
   observacao: string | null;
 }
 export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
+
+/** Estado "já vi" das novidades do painel, por usuário (`GET /novidades/estado`; os dois POST devolvem o estado novo). */
+export interface EstadoDasNovidades {
+  /** Ids (`id` do frontmatter) já vistos por este usuário. */
+  vistas: string[];
+  /** "Ver amanhã" foi tocado hoje (dia de Brasília): a janela de entrada não abre. */
+  adiadoHoje: boolean;
+}

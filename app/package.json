@@ -92,7 +92,9 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "export:web": "expo export --platform web",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "novidades:gerar": "node --no-warnings scripts/novidades/gerar.mjs",
+    "novidades:pendentes": "node --no-warnings scripts/novidades/pendentes.mjs"
   },
   "private": true,
   "engines": {
