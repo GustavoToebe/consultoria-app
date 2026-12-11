@@ -1,6 +1,7 @@
 import { useSessao } from '../sessao/SessaoProvider';
-import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import type { AlunoDetalhe, AlunoRequest } from '../api/tipos';
 import { responsaveisEquipe } from '../api/rotas';
@@ -91,6 +92,14 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const [telefone, setTelefone] = useState(inicial?.telefone ?? '');
   // Texto que não é telefone (um e-mail colado ou preenchido pelo navegador) é recusado: fica o valor anterior e este erro.
   const [recusaDoTelefone, setRecusaDoTelefone] = useState<string | null>(null);
+  // `?campo=telefone` ("cadastrar telefone" do cartão Acesso ao app, 11/12): foco no telefone, aberto agora ou já aberto; sai do endereço.
+  const { campo } = useLocalSearchParams<{ campo?: string }>();
+  const refTelefone = useRef<TextInput>(null);
+  useEffect(() => {
+    if (campo !== 'telefone' || !refTelefone.current) return;
+    refTelefone.current.focus();
+    router.setParams({ campo: undefined });
+  }, [campo]);
   // As seis redes (26/11): só as que têm valor abrem adicionadas (Instagram e TikTok com o `@`); as iniciais ficam como abriram,
   // para o envio mandar só o que mudou.
   const [redes, setRedes] = useState<ValoresDasRedes<RedeSocialDoAluno>>(() => valoresDasRedesDoAluno(inicial ?? {}));
@@ -220,7 +229,7 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
               {comTelefone ? (
                 <View style={estilos.curto}>
                   {/* `off` como o Nome e o E-mail: é o dado do aluno, não o de quem digita. 30: o "+55 …" colado chega inteiro à máscara. */}
-                  <Campo rotulo="Telefone (opcional)" valor={telefone} erro={recusaDoTelefone ?? erroTelefone ?? campos.telefone}
+                  <Campo ref={refTelefone} rotulo="Telefone (opcional)" valor={telefone} erro={recusaDoTelefone ?? erroTelefone ?? campos.telefone}
                     aoMudar={(t) => { const entrada = entradaDoTelefone(t, telefone); setRecusaDoTelefone(entrada.erro); setTelefone(entrada.valor); }}
                     keyboardType="phone-pad" inputMode="tel" autoComplete="off" maxLength={30} />
                 </View>
