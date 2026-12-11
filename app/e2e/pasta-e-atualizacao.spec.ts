@@ -6,6 +6,7 @@ import {
   ALUNO, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR,
   type PastaFalsa, type PlanoDaPastaFalsa, type RespostasApi,
 } from './api-falsa';
+import { focarPeloTecladoComAnel } from './anelDeFoco';
 
 /**
  * Reunião de 30/10 (Análise 4): caminho do treinador mais claro na renovação do ciclo.
@@ -651,6 +652,22 @@ for (const largura of [390, 1280]) {
     await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}$`));
     await page.getByRole('button', { name: 'Editar', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}/editar$`));
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Frente 4 (passo 2): o nome do treino na pasta é link de teclado, com o anel inteiro, e abre a visualização (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const detalhe: PlanoDetalhe<unknown> = { plano: TREINO, rascunho: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] }, versoes: [] };
+    const { errosDaPagina, pedidos } = await abrirComPasta(page, {}, PERMISSOES_DA_PASTA, { [`GET /planos-treino/${TREINO.id}`]: { corpo: detalhe } });
+    const folha = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
+    await folha.getByRole('tab', { name: 'Treino (1)' }).click();
+    const nome = folha.getByRole('link', { name: 'Ver “Treino do Plano 17”' });
+    await focarPeloTecladoComAnel(page, nome);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${TREINO.id}$`));
+    await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Treino A/ })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho.startsWith('/planos-treino'))).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }

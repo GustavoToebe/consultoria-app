@@ -55,10 +55,14 @@ export const ROTAS_B: RotaDoPainel[] = [
   modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
 
   // ---- Visualização do modelo (Frente 4): um tipo por forma de leitura (resumo, itens da mobilidade, planos do pacote) ----
-  modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, /Ver como o aluno vê/),
+  modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, 'Somente leitura'),
   modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Ver como o aluno vê/),
   modeloVer('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
   modeloVer('Pacote', MODELO.PASTA_PLANO.id, /Planos do pacote/),
+  // Passo 3 da Frente 4: dia de treino, receita de séries e metodologia na visualização própria (a semana fica acima).
+  modeloVer('Dia de treino', MODELO.SESSAO_TREINO.id, /Supino reto com barra/),
+  modeloVer('Receita de séries', MODELO.SERIES.id, /Esta receita:/),
+  modeloVer('Metodologia', MODELO.METODOLOGIA.id, 'Top set'),
 
   // ---- Editor de questionário ----
   questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
@@ -74,10 +78,20 @@ export const ROTAS_B: RotaDoPainel[] = [
       [TREINADOR.id, ['editor:lista-de-exercicios', 'editor:adicionar-exercicio', 'editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
-  // ---- Visualização do plano do aluno (Frente 4, `/:id`): a leitura de hoje até os passos 2 a 5 ----
-  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
+  // ---- Visualização do plano do aluno (Frente 4, `/:id`): o treino já com a tela própria (passo 2); dieta e mobilidade
+  // ainda com a leitura de antes, até os passos 4 e 5 ----
+  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura' },
+  // O "Resumo da sessão" recolhido: o botão de expandir vai ao cabeçalho da sessão e a grade fica com a largura toda.
+  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
+    preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
+      [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
+  // ---- Passo 5 (mobilidade em leitura): o Resumo e a prévia recolhidos (mesmas chaves do editor) não ficam num trilho: o
+  // botão de expandir vai para a linha de "Seções" e a seção fica com a largura ----
+  { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização · resumo recolhido', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
+    preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
+      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),

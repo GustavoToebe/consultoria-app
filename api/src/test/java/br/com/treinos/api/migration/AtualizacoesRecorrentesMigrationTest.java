@@ -130,7 +130,7 @@ class AtualizacoesRecorrentesMigrationTest extends AbstractIntegrationTest {
                 // Apagar um questionário em uso esvazia a pasta e os itens (SET NULL nas duas FKs), sem barrar a exclusão
                 // (o QuestionarioService transforma qualquer violação em 409 QUESTIONARIO_EM_USO).
                 String copia = texto(c, "insert into questionario select (jsonb_populate_record(null::questionario, to_jsonb(q)"
-                        + " || jsonb_build_object('id', gen_random_uuid(), 'nome', 'Cópia fictícia V152', 'padrao', false))).* from questionario q where q.consultoria_id = '" + A
+                        + " || jsonb_build_object('id', gen_random_uuid(), 'nome', q.nome || ' (cópia do teste)', 'padrao', false))).* from questionario q where q.consultoria_id = '" + A
                         + "' limit 1 returning id::text");
                 st.execute("update pasta_plano set questionario_id = '" + copia + "' where id = '" + P_SEM_LINHA + "'");
                 st.execute("update atualizacao_item set questionario_id = '" + copia + "' where pasta_id = '" + P_SEM_LINHA + "'");

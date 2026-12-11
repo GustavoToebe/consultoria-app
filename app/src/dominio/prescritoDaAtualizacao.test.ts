@@ -1,7 +1,7 @@
 import type { Carga, ConteudoDieta, Serie } from '../api/tipos';
 import { somar } from './dieta';
 import {
-  abasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaDoPrescrito, dietaLida, medicacaoDoPrescrito, rotuloDaAbaDoPrescrito,
+  abasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaDoPrescrito, dietaLida, diaNoComecoDoNome, medicacaoDoPrescrito,
   nomesDosTiposNoSelo, selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito, tituloDoPrescrito, treinoDoPrescrito,
 } from './prescritoDaAtualizacao';
 
@@ -143,12 +143,17 @@ describe('treinoDoPrescrito', () => {
     expect(qua.folga).toBe(false);
   });
 
-  it('sem dia fixo, o nome vira título e atalho; a contagem diz treinos', () => {
-    const semDia = { ...treino, sessoes: [sessao('a', null, 'Treino A', 'TREINO', []), sessao('b', null, '', 'TREINO', [])] };
-    expect(treinoDoPrescrito(semDia, true).map((d) => [d.titulo, d.atalho])).toEqual([['Treino A', 'Treino A'], ['Sessão 2', 'Sessão 2']]);
-    expect(contagemDaAba('treino', semDia)).toEqual({ texto: '2 treinos', vazia: false });
-    expect(contagemDaAba('treino', treino)).toEqual({ texto: '4 dias', vazia: false });
-    expect(contagemDaAba('treino', { ...treino, sessoes: [] })).toEqual({ texto: '0 treinos', vazia: true });
+  it('sem dia fixo, o nome vira título e atalho (o dia do começo do nome, curto); a contagem conta as sessões', () => {
+    const semDia = { ...treino, sessoes: [sessao('a', null, 'Treino A', 'TREINO', []), sessao('b', null, '', 'TREINO', []), sessao('c', null, 'Quinta - Inferiores', 'TREINO', [])] };
+    expect(treinoDoPrescrito(semDia, true).map((d) => [d.titulo, d.atalho])).toEqual([['Treino A', 'Treino A'], ['Sessão 2', 'Sessão 2'], ['Quinta - Inferiores', 'Qui']]);
+    expect(contagemDaAba('treino', semDia)).toEqual({ numero: 3, vazia: false });
+    expect(contagemDaAba('treino', treino)).toEqual({ numero: 4, vazia: false });
+    expect(contagemDaAba('treino', { ...treino, sessoes: [] })).toEqual({ numero: 0, vazia: true });
+  });
+
+  it('dia no começo do nome: com ou sem acento e "-feira"; palavra que só começa igual não conta', () => {
+    expect(['Quinta - Inferiores', 'segunda-feira', 'TERCA superiores', 'Sábado', 'Domingo: off'].map(diaNoComecoDoNome)).toEqual(['Qui', 'Seg', 'Ter', 'Sáb', 'Dom']);
+    expect(['Quintal', 'Treino de quinta', ''].map(diaNoComecoDoNome)).toEqual([null, null, null]);
   });
 });
 
@@ -171,7 +176,7 @@ describe('dieta, suplementos e medicação', () => {
   it('refeições com os itens da primeira opção, quantidade ausente nula e a kcal da opção A', () => {
     const [secao] = dietaDoPrescrito(dieta);
     expect(secao.rotulo).toBeNull();
-    expect(secao.refeicoes[0]).toMatchObject({ nome: 'Almoço', horario: '12:00', outrasOpcoes: 1 });
+    expect(secao.refeicoes[0]).toMatchObject({ nome: 'Almoço', horario: '12:00', outrasOpcoes: 1, atalho: 'R1', tituloDoAtalho: 'Almoço' });
     expect(secao.refeicoes[0].itens.map((i) => [i.nome, i.detalhe])).toEqual([['Arroz branco', '100 g'], ['Salada', null]]);
     // Só a opção A (sem o Macarrão da B), com a mesma soma do editor.
     expect(secao.refeicoes[0].totais).toEqual(somar(dieta.refeicoes[0].opcoes[0].itens));
@@ -181,9 +186,12 @@ describe('dieta, suplementos e medicação', () => {
     const comVariacoes = { ...dieta, refeicoes: [], variacoes: [
       { uid: 'v1', rotulo: 'Dia de treino', dias: [1, 3, 5], refeicoes: dieta.refeicoes },
       { uid: 'v2', rotulo: 'Descanso', dias: [2, 4], refeicoes: dieta.refeicoes }] };
-    expect(dietaDoPrescrito(comVariacoes)[0].rotulo).toBe('Dia de treino · Seg, Qua e Sex');
-    expect(contagemDaAba('dieta', comVariacoes)).toEqual({ texto: '2 variações', vazia: false });
-    expect(contagemDaAba('dieta', dieta)).toEqual({ texto: '1 refeição', vazia: false });
+    const [treino, descanso] = dietaDoPrescrito(comVariacoes);
+    expect(treino.rotulo).toBe('Dia de treino · Seg, Qua e Sex');
+    // O mesmo "R1" nas duas variações seria ambíguo no atalho: vai a variação na frente.
+    expect([treino.refeicoes[0], descanso.refeicoes[0]].map((r) => [r.atalho, r.tituloDoAtalho])).toEqual([['V1 R1', 'Dia de treino · Almoço'], ['V2 R1', 'Descanso · Almoço']]);
+    expect(contagemDaAba('dieta', comVariacoes)).toEqual({ numero: 2, vazia: false });
+    expect(contagemDaAba('dieta', dieta)).toEqual({ numero: 1, vazia: false });
   });
 
   it('suplementos agrupados pelo momento, na ordem, sem horário por último', () => {
@@ -191,20 +199,17 @@ describe('dieta, suplementos e medicação', () => {
       { chave: 'primeira refeição', momento: 'Primeira refeição', itens: [{ chave: 's1', nome: 'Creatina', detalhe: '5 g' }, { chave: 's3', nome: 'Whey', detalhe: '30 g' }] },
       { chave: '-', momento: SEM_MOMENTO, itens: [{ chave: 's2', nome: 'Ômega 3', detalhe: null }] },
     ]);
-    expect(contagemDaAba('suplementos', dieta)).toEqual({ texto: '3', vazia: false });
+    expect(contagemDaAba('suplementos', dieta)).toEqual({ numero: 3, vazia: false });
   });
 
   it('medicação só com o que foi escrito; o horário vira o grupo', () => {
     expect(medicacaoDoPrescrito(dieta)).toEqual([{ chave: 'manhã', momento: 'manhã', itens: [{ chave: 'g1', nome: 'Item fictício', detalhe: '10 mg · 1' }] }]);
     expect(medicacaoDoPrescrito({ ...dieta, ergogenicos: null })).toEqual([]);
-    expect(contagemDaAba('medicacao', { ...dieta, ergogenicos: null })).toEqual({ texto: '0', vazia: true });
+    expect(contagemDaAba('medicacao', { ...dieta, ergogenicos: null })).toEqual({ numero: 0, vazia: true });
   });
 
   it('contagem: buscando não tem número; nada publicado fica apagada', () => {
     expect(contagemDaAba('dieta', undefined)).toBeNull();
-    expect(contagemDaAba('dieta', null)).toEqual({ texto: null, vazia: true });
-    expect(rotuloDaAbaDoPrescrito('treino', { texto: '7 dias', vazia: false })).toBe('Treino · 7 dias');
-    expect(rotuloDaAbaDoPrescrito('medicacao', { texto: '0', vazia: true })).toBe('Medicação e ergogênicos · 0');
-    expect(rotuloDaAbaDoPrescrito('dieta', null)).toBe('Dieta');
+    expect(contagemDaAba('dieta', null)).toEqual({ numero: null, vazia: true });
   });
 });

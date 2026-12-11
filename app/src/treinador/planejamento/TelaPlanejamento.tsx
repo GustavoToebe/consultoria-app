@@ -243,7 +243,7 @@ function LinhaDeModelo({ modelo: r, aplicavel, ocupado, aoAplicar, aoVer, aoEdit
 }) {
   // O nome abre a visualização (D6), para quem edita e para quem só vê; "Editar" continua na linha só com MODELO_ALTERAR.
   return <LinhaDaLista titulo={r.nome} metadados={metadadosDoModelo(r.tipo, r.conteudo)} descricao={descricaoDoModelo(r)}
-    aoTocarTextos={aoVer} rotuloDosTextos={`Ver ${r.nome}`} acoes={<>
+    aoTocarTextos={aoVer} rotuloDosTextos={`Ver ${r.nome}`} hrefDosTextos={rotaDoModelo(r.id)} acoes={<>
     {aplicavel ? <Permitido codigo="MODELO_APLICAR"><Botao rotulo="Aplicar ao aluno" tipo="secundario" aoTocar={aoAplicar} /></Permitido> : null}
     <Permitido codigo="MODELO_ALTERAR"><Botao rotulo="Editar" tipo="secundario" Icone={Pencil} carregando={ocupado} aoTocar={aoEditar} /></Permitido>
     {aoMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações de ${r.nome}`} desabilitado={ocupado} aoTocar={aoMenu} /> : null}

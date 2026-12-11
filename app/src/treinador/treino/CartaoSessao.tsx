@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Sessao } from '../../api/tipos';
-import { diaETipoDaSessao, linhaDaSessao } from '../../dominio/abasDasSessoes';
+import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { DIAS_CURTOS, TIPOS_SESSAO } from '../../dominio/editorTreino';
 import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { useTema } from '../../tema/TemaProvider';
@@ -20,7 +20,8 @@ import { rotuloSalvarComo } from '../planejamento/modelos';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { idDaSessao } from './ContadoresDoTreino';
+import { LinhaDeContagens } from '../plano/SeloContagem';
+import { contagensDaSessao, idDaSessao } from './ContadoresDoTreino';
 
 const DIAS = [
   { valor: null, rotulo: 'Sem dia' },
@@ -49,7 +50,7 @@ interface Props {
   /** `false` quando o bloco "Adicionar próximo exercício" vai no fim da lista da coluna da esquerda (duas colunas). */
   adicionarNoFim?: boolean;
   /**
-   * Totais da sessão no cabeçalho (proposta de 27/11): "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho".
+   * Totais da sessão no cabeçalho (proposta de 27/11): "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho" (os totais em selos desde 11/12).
    * Sem eles, só o dia e o tipo. O editor passa o `resumoDaSessaoPorContagem` que já calcula.
    */
   totais?: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>;
@@ -95,7 +96,9 @@ export function CartaoSessao(p: Props) {
   const cabecalho = (
         <CabecalhoDeGrupo
           titulo={titulo}
-          resumo={p.totais ? linhaDaSessao(s, p.totais, p.semTrabalho) : diaETipoDaSessao(s)}
+          resumo={diaETipoDaSessao(s)}
+          // 11/12: os totais em selos depois de "Segunda · Treino" (o mesmo desenho das Sessões e do Resumo da sessão).
+          contagens={p.totais ? <LinhaDeContagens rotulo="Totais da sessão" contagens={contagensDaSessao(p.totais, p.semTrabalho)} /> : undefined}
           selo={p.comProblema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
           // Com os botões de texto, no celular as ações descem para a linha de baixo em vez de apertar o título.
           acoesJuntas={largo}

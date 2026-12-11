@@ -686,9 +686,25 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Estrutura:** a opção escolhida é neutra (`sobre` + `bordaCampo`, 11/11; `superficie3` até 17/11), com ✓ (exceção em grade com cor de ação tonal: 4.1, 26/11; chips de data do aluno: 4.1, 04/12); motivo de opção desabilitada fica sob o
   grupo (P5); as ações de uma linha ficam **à direita**, a principal da linha só uma.
 - **Peça:** `Escolha` (`distribuida` para dividir a largura, `compacta` para caber em duas fileiras no celular),
-  `GradeDeOpcoes` (1 coluna abaixo de 700 px, 2 acima), `OpcaoCartao`, `LinhaDaLista`.
-- **Responsivo:** `Escolha` quebra linha; com `distribuida` nenhuma linha termina com sobra. `GradeDeOpcoes` troca de
-  1 para 2 colunas em 700 px.
+  `GradeDeOpcoes` (colunas pela largura medida, sem buraco; abaixo), `OpcaoCartao` (`disposicao` `linha` ou `coluna`, a
+  amostra em cima do nome para caber em célula estreita), `LinhaDaLista`.
+- **Grade de opções sem buraco (regra de 11/12, pedido do Gustavo):** a linha nunca deixa buraco. As colunas são o maior
+  divisor do número de opções que cabe na largura medida da grade, com cada opção de pelo menos `minimo` px
+  (`dominio/colunasSemBuraco`); nenhum divisor cabendo, uma por linha. Assim todas as opções de uma linha têm a mesma
+  largura e enchem a linha, a quebra em tela estreita continua regular (4 vira 2 + 2, nunca 3 + 1; 5 e 7 ficam numa linha
+  ou uma por linha, nunca 3 + 2 nem 4 + 3) e nenhuma linha tem tamanhos diferentes. Todas as opções de um grupo têm a
+  mesma altura (a da mais alta, medida, também entre linhas) e a amostra, o texto e o ✓ no mesmo lugar em todas. Número
+  primo de opções que precisa quebrar se divide em grupos com subtítulo pequeno (`rotulo`), como Escuras (3) e Claras (4)
+  das variações de tom, ou em linhas de papéis diferentes (a cor de ação: as duas com subtítulo em 2 colunas e as cinco
+  cores em 5). Valem a `GradeDeOpcoes` (Aparência e preferências, Marca: fontes; Meu perfil: nome para os colegas; troca
+  do exercício do dia; Cor de destaque do PDF), a `GradeDeAmostras` da Marca (cores e temas), as cores da tag e a grade
+  da folha de lesão. Na Marca a "Personalizada" saiu do meio das bolinhas (12 + 1 = 13 só cabe numa linha ou uma por
+  linha) e virou um cartão de opção na largura toda, embaixo das doze, no mesmo grupo de rádio. Para caber mais numa linha
+  estreita, a opção fica em coluna (a amostra ou o ✓ em cima, o nome embaixo, quebrando em até duas linhas sem cortar) e
+  com mínimo menor: em Aparência, Claras 4 na linha e as cinco cores e o Tamanho do texto 5 já na grade de 434 (1280); os
+  grupos de um mesmo bloco ficam todos em coluna ou todos deitados (Escuras e Claras).
+- **Responsivo:** `Escolha` quebra linha; com `distribuida` nenhuma linha termina com sobra. `GradeDeOpcoes` decide as
+  colunas pela largura da própria grade (não pela janela) com a regra acima.
 - **Conferência visual:** em 390 e 1280 px nenhuma linha de opções termina com um botão solto e esticado; os cartões de
   uma grade têm a mesma altura; a opção escolhida é reconhecível sem a cor.
 - **Status:** todas as peças acima = **Peça existe** (`Escolha`, `GradeDeOpcoes`, `OpcaoCartao` lidas em 10/11).
@@ -697,8 +713,8 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   (passo 4c, 10/11): 390 e 1280 px nos 4 temas, nome longo, linhas de mesma borda e largura com
   44 px ou mais, foco inicial (X na folha de baixo, primeira ação na centrada), Esc devolve o foco ao botão, Recusar
   abre a confirmação sem gravar, encerrada só com "Reabrir atendimento": `app/e2e/interessados-composicao.spec.ts`.
-- **Observado no código:** `Escolha` sem `distribuida` deixa a sobra à direita; `GradeDeOpcoes` usa 700 e a
-  `BarraDeFiltros`, outro ponto de quebra. Hipótese: telas vizinhas mudam de colunas em larguras diferentes.
+- **Observado no código:** `Escolha` sem `distribuida` deixa a sobra à direita. A `GradeDeOpcoes` deixou o ponto de
+  quebra de 700 px pela janela (11/12): decide pela largura medida da grade.
 
 #### P4. Prévia de mídia com configurações e exportação
 

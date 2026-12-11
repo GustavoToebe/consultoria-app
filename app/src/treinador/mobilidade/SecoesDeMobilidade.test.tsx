@@ -64,7 +64,10 @@ describe('SecoesDeMobilidade (empilhado)', () => {
     let raiz!: Raiz;
     Renderer.act(() => { raiz = Renderer.create(<SecoesDeMobilidade conteudo={CONTEUDO} aoMudar={() => undefined} situacao="Ainda não publicado" />); });
     const t = textos(raiz);
-    expect(t).toEqual(expect.arrayContaining(['2 seções · 3 itens', 'Ainda não publicado', '1 pendência', 'Seção 1 de 2 · 2 itens', 'Seção 2 de 2 · 1 item']));
+    expect(t).toEqual(expect.arrayContaining(['Ainda não publicado', '1 pendência', 'Seção 1 de 2 · 2 itens', 'Seção 2 de 2 · 1 item']));
+    // 11/12: os totais do Resumo em selos, os mesmos números de antes ("2 seções · 3 itens").
+    const totais = raiz.root.find((x) => typeof x.type === 'string' && x.props['aria-label'] === 'Totais da mobilidade');
+    expect(totais.findAll((x) => typeof x.type === 'string' && typeof x.props.children === 'string').map((x) => x.props.children)).toEqual(['2 seções', '3 itens']);
     expect(rotulos(raiz)).toContain('itens 2, aberto null');
     tocar(raiz, 'Abrir: Aquecimento · Lunge sem prescrição');
     expect(rotulos(raiz)).toContain('itens 2, aberto i2');

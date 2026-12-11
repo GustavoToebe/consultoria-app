@@ -1,6 +1,6 @@
 # Modo somente leitura: visualização por item nos editores
 
-Situação: Em andamento (plano aprovado; passo 1 implementado, sem commit) · Onde: plano na branch `feat/plano-somente-leitura` (base `origin/main` `410d63e9`, com o PR #218); passo 1 na branch `feat/f4-rotas-e-guarda` (base `origin/main` `5c3b9017`) · Atualizado: 11/12/2026
+Situação: Em andamento (plano aprovado; passo 1 no #237; passo 2 implementado, sem commit) · Onde: plano na branch `feat/plano-somente-leitura` (base `origin/main` `410d63e9`, com o PR #218); passo 1 na branch `feat/f4-rotas-e-guarda` (base `origin/main` `5c3b9017`, mergeado no #237); passo 2 na branch `front/f4-visualizacao-treino` (base `origin/main` com o #237), sem commit · Atualizado: 11/12/2026
 
 ## Objetivo
 Cada item com editor (treino, dieta e mobilidade do aluno; modelos do Planejamento) ganha uma tela de visualização com
@@ -245,7 +245,7 @@ aluno não usa nenhuma.
 Cada passo é um PR com a CI verde. Todo passo de tela passa pelo `executor-front` com capturas em 390, 1280 e
 ultralarga, nos temas claro e escuro.
 - [x] 0. Este plano aprovado, com D1 a D7, D9 e D10 respondidas — Gustavo, 11/12/2026: "Sim, as recomendadas" (tabela de Decisões); D8 fica com a implementação — commit/run: —
-- [ ] 1. Rotas e guarda: `[id]/index.tsx` e `[id]/editar.tsx` nos três planos e no modelo; `podeAcessarTela`
+- [x] 1. Rotas e guarda: `[id]/index.tsx` e `[id]/editar.tsx` nos três planos e no modelo; `podeAcessarTela`
   com o `…/editar`; replace de quem só vê; pontos de entrada que vão ao editor (3.1); lista com o clique no nome e
   "Editar" na linha (3.2). A visualização deste passo é a leitura atual. Inclui a migração dos e2e (R4) e o Jest da
   guarda — **implementado em 11/12 na branch `feat/f4-rotas-e-guarda` (base `5c3b9017`), sem commit ainda.** Feito:
@@ -262,16 +262,36 @@ ultralarga, nos temas claro e escuro.
   32 specs da interface mexida sem a rota no texto (Planejamento, ficha, pasta, auditoria, revisão, menu) 778 ✅ e as
   falhas de `auditoria-treinador` e `navegacao-um-lugar-so` (da mesma correção paralela); `revisao-da-atualizacao`
   ajustada ao "Abrir" de quem só vê, 62 ✅; `sem-faixa-vazia` das rotas de plano e modelo, editor e visualização, 102 ✅.
-  Não rodaram: as `capturas-*` (puladas) e os de `e2e/marketing/` (só trocam a rota) — commit/run: —
-- [ ] 2. Visualização do treino do aluno (casca, sessões, exercícios, séries, cardio, resumo, selo, "Ver como o aluno",
-  PDF sem salvar) e e2e — commit/run: —
-- [ ] 3. Visualização dos modelos de treino (semana e dia) e da receita de séries e metodologia, reaproveitando o passo 2
-  — commit/run: —
+  Não rodaram: as `capturas-*` (puladas) e os de `e2e/marketing/` (só trocam a rota) — commit/run: PR #237 (merge na main, 11/12), CI verde
+- [x] 2. Visualização do treino do aluno (casca, sessões, exercícios, séries, cardio, resumo, selo, "Ver como o aluno",
+  PDF sem salvar) e e2e — 11/12/2026, branch `front/f4-visualizacao-treino` (base `origin/main` com o #237), sem commit.
+  Peças genéricas para os passos 3 a 5: `treinador/plano/TelaDaVisualizacao` (casca: cabeçalho do editor, selo "Somente
+  leitura" + visibilidade, "Ver como o aluno", PDF sem salvar, "Editar" só com `*_ALTERAR`) e `visibilidadeDoEstado`;
+  `treinador/treino/TreinoEmLeitura` (plano + sessões; `periodo` opcional para os modelos, `unica` para o dia),
+  `ExercicioEmLeitura`/`GrupoEmLeitura` e `SeriesEmLeitura` (também na `PreviaDaReceita`). O nome do plano na pasta
+  (`CartaoPlanos`) e no Planejamento (`LinhaDaLista` com `hrefDosTextos`) virou `<a href>` sublinhado, com o fundo `sobre`
+  no hover, 44 px de alvo nos dois eixos e Enter que abre (antes o `role="link"` sem `href` não abria pelo teclado).
+  Evidência: tsc, eslint dos tocados e jest relacionado ✅; e2e `modo-somente-leitura` (novo, 390 e 1280),
+  `permissoes-da-equipe-01-12` e `pasta-e-atualizacao` (com teclado e anel de foco nos dois links) 77 ✅;
+  `sem-faixa-vazia -g visualização` (8 rotas × 5 resoluções) 40 ✅, com o vão sob o trilho do resumo recolhido aceito só
+  em 3440×1440 (`faixaAceitaEm`, motivo na entrada) — commit/run: PR #247 (merge na main, 11/12), CI verde
+- [x] 3. Visualização dos modelos de treino (semana e dia) e da receita de séries e metodologia, reaproveitando o passo 2
+  — 11/12/2026, branch `front/f4-visualizacao-modelos-treino` (base `bb351cbb`). `treinador/planejamento/VisualizacaoDoModelo`
+  (semana e dia com o `TreinoEmLeitura`, séries com o `SeriesEmLeitura`, na casca `TelaDaVisualizacao`; "Editar" só com
+  `MODELO_ALTERAR`; sem selo de visibilidade nem PDF, porque modelo não tem) e `treinador/marca/MetodologiaEmLeitura` (o
+  arranjo do `CartaoMetodologia` sem campo, ⋯ nem a troca livre, que grava na hora). A rota `modelo/[id]` manda esses
+  quatro tipos para a tela nova; dieta, refeição, mobilidade e pacote seguem na leitura antiga até os passos 4 e 5.
+  "Aplicar ao aluno" fica só no editor (é escrita). Evidência: tsc e eslint dos tocados ✅; jest relacionado ✅; e2e
+  `modo-somente-leitura-modelos` (novo, 390 e 1280) e `permissoes-da-equipe-01-12` 31 ✅; `sem-faixa-vazia` das 7
+  visualizações de modelo × 5 resoluções, mais as guardas, 37 ✅, sem exceção nova; regressão do Planejamento,
+  `metodologia`, `editor-modelo-paineis` e `modo-somente-leitura` 96 ✅, com o `planejamento-paginacao:48` intermitente,
+  que falha igual na base `bb351cbb` (5 de 8). Limitação comum aos passos 2 e 3: voltar do editor pelo navegador pode
+  mostrar a versão anterior até recarregar (`useCarregar` não busca de novo ao ganhar foco) — commit/run: este PR
 - [ ] 4. Visualização da dieta do aluno e dos modelos de dieta e refeição (com o filtro de ergogênicos, R2) — commit/run: —
 - [ ] 5. Visualização da mobilidade do aluno e do modelo no layout do editor; pacote com cada plano levando à leitura dele
   — commit/run: —
-- [ ] 6. Backend: `ModoSomenteLeituraIntegrationTest` por papel (seção 5). Pode ir junto com o passo 1, porque não muda
-  a API — commit/run: —
+- [x] 6. Backend: `ModoSomenteLeituraIntegrationTest` por papel (seção 5). Pode ir junto com o passo 1, porque não muda
+  a API — commit/run: PR #246 (merge na main, 11/12), `ModoSomenteLeituraIntegrationTest` 4 ✅ e vizinhos planos/equipe/arquitetura 178 ✅; CI `testar-api` verde
 - [ ] 7. Fechamento: Ajuda (`ajuda/conteudo.ts`) e guias em PDF, `AGENTS.md` (rotas e regra do `…/editar`),
   `docs/design-e-front.md` (seção da visualização) e a suíte e2e inteira — commit/run: —
 
@@ -283,5 +303,9 @@ ultralarga, nos temas claro e escuro.
 
 ## O que ficou para trás
 - Teste de integração da D3 (403 sem `*_LER`, a exceção da trava com 404/403): é o passo 6, não entrou no passo 1.
-- O desenho final do nome como link na lista (hover, sublinhado) e o "Ver" discreto dentro do editor: passos de tela
-  (2 a 5), com o `executor-front`.
+- O "Ver" discreto dentro do editor: não entrou no passo 2 (o desenho do nome como link entrou); fica para os passos 3 a
+  5 ou o 7.
+- Passo 2: a visualização do treino não tem a coluna-índice do editor; todos os exercícios ficam abertos numa grade de
+  cartões e o painel recolhível é o "Resumo da sessão" (mesma chave do editor). Revisitar se o Gustavo pedir o índice.
+- Passo 4: o PDF da dieta pela `FolhaPdfDieta.aoBaixar` e pelo `useAcoesDoPlano.pdf()` salva o rascunho quando o plano
+  nunca foi publicado (R1); a visualização da dieta deve chamar o `gerarPdfDoPlano` direto, como a do treino.

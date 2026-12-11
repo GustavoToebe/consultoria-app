@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View, type PointerEvent } f
 
 import { mesmaTela } from '../dominio/mesmaTela';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import {
   BORDA_DA_LINHA, DIREITA_DO_BOTAO_AO_LADO, ESPACO_ENTRE_COLUNAS, estiloDaColuna, LARGURA_DO_BOTAO_AO_LADO, margensDoCabecalho, RECUO_DA_LINHA,
   type ColunaDaLista,
@@ -54,7 +54,7 @@ interface Base {
 
 /** A linha inteira abre outra tela: na web é um `<a href>` e não tem botão dentro. */
 export type LinhaComLink = Base & {
-  href: Href; aoAbrir?: () => void; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; acoesAoLado?: never; marcar?: never;
+  href: Href; aoAbrir?: () => void; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; hrefDosTextos?: never; acoesAoLado?: never; marcar?: never;
   /**
    * Uma ação só de ícone (`IconeBotao moldura`, o lápis de editar) antes da seta, que fica por último. O botão é irmão do
    * `<a>`, nunca filho (linha-link não tem botão dentro): fica por cima do link, no espaço que ele deixa vazio antes da
@@ -66,16 +66,17 @@ export type LinhaComLink = Base & {
 /**
  * A linha tem botões à direita (no celular, embaixo); `aoTocarTextos` faz tocar no nome agir também (Catálogo).
  * `rotuloDosTextos` torna esse toque um alvo próprio, focável e com nome (o "Ver <nome>" do Planejamento); sem ele, o toque
- * é só um atalho do mouse e do dedo, fora do foco e do leitor de tela.
+ * é só um atalho do mouse e do dedo, fora do foco e do leitor de tela. Com `hrefDosTextos` o link vira `<a href>` na web
+ * (Enter abre, e o clique direito oferece nova guia); sem ele, o `role="link"` do react-native-web não abre pelo Enter.
  * `acoesAoLado`: ações só de ícone (o lápis) ficam à direita também no celular, em vez de sozinhas numa linha embaixo.
  */
-export type LinhaComAcoes = Base & { href?: never; aoAbrir?: never; acoes?: ReactNode; aoTocarTextos?: () => void; rotuloDosTextos?: string; acoesAoLado?: boolean; marcar?: never; aoLado?: never };
+export type LinhaComAcoes = Base & { href?: never; aoAbrir?: never; acoes?: ReactNode; aoTocarTextos?: () => void; rotuloDosTextos?: string; hrefDosTextos?: Href; acoesAoLado?: boolean; marcar?: never; aoLado?: never };
 /**
  * A linha inteira é a caixa de marcar (Selecionar dos alunos): um só alvo, role checkbox, com a caixa só desenhada à
  * esquerda. Sem seta, sem `href`, sem `inicio` nem ações: nunca link e caixa juntos.
  */
 export type LinhaDeMarcar = Base & {
-  href?: never; aoAbrir?: never; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; acoesAoLado?: never; inicio?: never; aoLado?: never;
+  href?: never; aoAbrir?: never; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; hrefDosTextos?: never; acoesAoLado?: never; inicio?: never; aoLado?: never;
   marcar: { marcado: boolean; aoMudar: () => void };
 };
 export type PropsDaLinha = LinhaComLink | LinhaComAcoes | LinhaDeMarcar;
@@ -124,7 +125,9 @@ export function LinhaDaLista(p: PropsDaLinha) {
   const colunas = p.colunas;
   const textos = (
     <View style={estilos.textos}>
-      {colunas && colunas.definicao.length ? colunas.celulas[colunas.definicao[0].chave] ?? null : <Texto variante="bloco">{p.titulo}</Texto>}
+      {colunas && colunas.definicao.length ? colunas.celulas[colunas.definicao[0].chave] ?? null
+        // O nome que abre outra tela (`rotuloDosTextos`) tem a marca de link do app: sublinhado, na cor do texto.
+        : <Texto variante="bloco" style={p.aoTocarTextos && p.rotuloDosTextos ? estilos.tituloDoLink : undefined}>{p.titulo}</Texto>}
       {p.metadados ? <Texto variante="pequeno" numerico>{p.metadados}</Texto> : null}
       {p.valores ?? null}
       {p.descricao ? <Texto variante="suave" numberOfLines={2}>{p.descricao}</Texto> : null}
@@ -206,7 +209,9 @@ export function LinhaDaLista(p: PropsDaLinha) {
   const conteudo = p.aoTocarTextos
     ? p.rotuloDosTextos
       // O nome abre outra tela (Planejamento): alvo próprio, no foco e no leitor de tela, que lê também metadados e selos.
-      ? <Pressable role="link" accessibilityLabel={rotuloDaLinha(p.rotuloDosTextos, p.metadados, selos)} onPress={p.aoTocarTextos} style={estilos.toqueDosTextos}>{miolo}</Pressable>
+      ? <Pressable role="link" accessibilityLabel={rotuloDaLinha(p.rotuloDosTextos, p.metadados, selos)}
+        {...(p.hrefDosTextos ? propsDeLink(p.hrefDosTextos, p.aoTocarTextos) : { onPress: p.aoTocarTextos })}
+        style={(st) => [estilos.toqueDosTextos, estilos.linkDosTextos, { backgroundColor: sobre(st) ? cores.sobre : 'transparent' }]}>{miolo}</Pressable>
       // Tocar no nome também marca (Catálogo); o foco e o leitor de tela ficam na caixa, por isso este toque não é focável.
       : <Pressable focusable={false} accessible={false} onPress={p.aoTocarTextos} style={estilos.toqueDosTextos}>{miolo}</Pressable>
     : miolo;
@@ -351,6 +356,9 @@ const estilos = StyleSheet.create({
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   comInicio: { flexShrink: 1, flexGrow: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   toqueDosTextos: { flexShrink: 1, flexGrow: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: ALVO_TOQUE },
+  // O link do nome: 44 px também na largura e o realce do hover um pouco além do texto, sem tirá-lo do alinhamento.
+  linkDosTextos: { minWidth: ALVO_TOQUE, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5) },
+  tituloDoLink: { textDecorationLine: 'underline' },
   linhaDoLink: { flexDirection: 'row', alignItems: 'stretch' },
   inicioDoLink: { flexShrink: 0, justifyContent: 'center', paddingLeft: espaco(1) },
   link: { flex: 1, borderRadius: RAIO, padding: RECUO_DA_LINHA, minHeight: ALVO_TOQUE + espaco(1), justifyContent: 'center' },
