@@ -717,3 +717,91 @@ describe('tabela de PDF colada: casos isolados', () => {
     expect(umaTexto.avisos.some((a) => a.includes('primeiro tempo') || a.includes('primeira distância'))).toBe(false);
   });
 });
+
+// Formato do PDF "aquec, prep, válidas" (docs/planos/pdf-concorrente-formato-do-treino-10-12.md). Texto fictício.
+const FORMATO_4 = `Treino com foco em superiores
+Para Fulano Fictício, em 19/11/2026
+Observações gerais
+Sempre anotar reps e peso
+
+* Os exercícios agrupados com borda laranja devem ser executados em sequência, sem descanso entre eles (superset).
+
+Treino 1 l Pull
+Dias: segunda · Duração estimada: ~60 min
+
+ Exercício                    Séries                        Repetições
+ Puxada Pronada               1 aquec, 2 prep, 3 válidas    8-10
+ Remada Cavalinho (barra T)   0 aquec, 2 prep, 2 válidas    8-10
+ obs: Com a pegada pronada
+ e o tronco firme
+ Exercício                    Séries                        Repetições
+ Abdominal na polia           0 aquec, 0 prep, 2 válidas
+
+Treino 2 | Push
+Dias: terça, quinta · Duração estimada: ~50 min
+
+ Exercício                    Séries                        Repetições
+ Supino inclinado máquina     1 aquec, 1 prep, 3 válidas    6
+`;
+
+describe('formato 4: PDF com "N aquec, N prep, N válidas"', () => {
+  const leitura = ler(FORMATO_4);
+  const [pull, push] = leitura.sessoes;
+
+  test('dois treinos e quatro exercícios; o cabeçalho, o aluno e a repetição do cabeçalho de página não viram exercício', () => {
+    expect(leitura.resumo).toEqual({ divisoes: 2, exercicios: 4, series: 6 + 4 + 2 + 5, semBiblioteca: 3, semSeries: 0 });
+    expect(pull.nome).toBe('Pull');
+    expect(pull.exercicios.map((e) => e.nome)).toEqual(['Puxada Pronada', 'Remada Cavalinho (barra T)', 'Abdominal na polia']);
+    expect(push.nome).toBe('Push');
+    expect(push.exercicios[0].exercicioId).toBe('ex-supino-inc');
+  });
+
+  test('um dia vira o dia da sessão; mais de um fica sem dia fixo, com aviso', () => {
+    expect(pull.diaSemana).toBe(1);
+    expect(push.diaSemana).toBeNull();
+    expect(leitura.avisos).toContain('“Push” tem mais de um dia na linha “Dias”: ficou sem dia fixo.');
+  });
+
+  test('séries: aquecimento, preparação com a regra de percentuais e válidas com a faixa do PDF', () => {
+    const series = pull.exercicios[0].series;
+    expect(tipos(series)).toEqual(['WARM_UP', 'FEEDER', 'FEEDER', 'WORKING', 'WORKING', 'WORKING']);
+    expect(faixas(series.slice(1, 3))).toEqual([[70, null], [85, 90]]);
+    expect(series.slice(3).map((s) => [s.repsMin, s.repsMax])).toEqual([[8, 10], [8, 10], [8, 10]]);
+    // Repetições de aquecimento vêm só do padrão do tipo da metodologia.
+    expect([series[0].repsMin, series[0].repsMax]).toEqual([10, 15]);
+    expect(pull.exercicios[1].series).toHaveLength(4);
+  });
+
+  test('uma repetição só (sem faixa) vale para a série inteira', () => {
+    const series = push.exercicios[0].series;
+    expect(series.slice(-3).map((s) => [s.repsMin, s.repsMax])).toEqual([[6, 6], [6, 6], [6, 6]]);
+  });
+
+  test('obs em duas linhas junta no exercício que a abriu', () => {
+    expect(pull.exercicios[1].observacao).toBe('Com a pegada pronada e o tronco firme');
+  });
+
+  test('exercício sem repetições fica com as válidas sem repetições e um aviso', () => {
+    const abdominal = pull.exercicios[2].series;
+    expect(abdominal).toHaveLength(2);
+    expect(abdominal.map((s) => [s.repsMin, s.repsMax])).toEqual([[null, null], [null, null]]);
+    expect(leitura.avisos).toContain('“Abdominal na polia” veio sem repetições no PDF: as séries válidas ficaram sem repetições.');
+  });
+
+  test('avisa do superset que a borda do PDF marca e o texto não traz', () => {
+    expect(leitura.avisos).toContain('Este PDF marca superset com uma borda, que não vem no texto colado. Crie os grupos no editor ou envie o PDF.');
+  });
+
+  test('metodologia sem tipo de aquecimento: não cria essas séries e avisa com a contagem', () => {
+    const semAquecimento = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.filter((t) => t.papel !== 'AQUECIMENTO') };
+    const l = lerTreinoDeTexto(FORMATO_4, semAquecimento, BIBLIOTECA);
+    expect(tipos(l.sessoes[0].exercicios[0].series)).not.toContain('WARM_UP');
+    expect(l.avisos).toContain('A metodologia não tem tipo de aquecimento: 2 séries de aquecimento não foram criadas.');
+  });
+
+  test('uma linha só com a assinatura não aciona o formato (os três de sempre seguem)', () => {
+    const l = ler('Supino inclinado máquina\n1 aquec, 1 prep, 3 válidas 8-10\n');
+    expect(l.sessoes.every((s) => s.nome !== 'Pull')).toBe(true);
+    expect(l.resumo.series).toBe(0);
+  });
+});

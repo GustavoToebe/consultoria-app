@@ -700,7 +700,8 @@ class ImportacaoAssistidaServiceTest {
                 new InterpretadorClaude(config, json), new InterpretadorPorRegras()) {
             @Override
             public ExecucaoInterpretacao interpretarComModo(br.com.treinos.api.importacao.assistida.ia.ContextoIa contexto,
-                                                            UUID sessaoId) {
+                                                            UUID sessaoId,
+                                                            br.com.treinos.api.consultoria.ConfiguracaoConsultoria metodologia) {
                 if ("t0.txt".equals(contexto.nomeArquivo())) {
                     try {
                         Thread.sleep(150);
@@ -711,7 +712,7 @@ class ImportacaoAssistidaServiceTest {
                 } else if (!primeiroTerminou.get()) {
                     outroAntes.set(true);
                 }
-                return super.interpretarComModo(contexto, sessaoId);
+                return super.interpretarComModo(contexto, sessaoId, metodologia);
             }
         };
         ImportacaoAssistidaService comVigia = new ImportacaoAssistidaService(sessoes, arquivos, apelidos, alunos, json,
@@ -750,7 +751,8 @@ class ImportacaoAssistidaServiceTest {
                 new InterpretadorClaude(config, json), new InterpretadorPorRegras()) {
             @Override
             public ExecucaoInterpretacao interpretarComModo(br.com.treinos.api.importacao.assistida.ia.ContextoIa c,
-                                                            UUID sessaoId) {
+                                                            UUID sessaoId,
+                                                            br.com.treinos.api.consultoria.ConfiguracaoConsultoria metodologia) {
                 var origem = nomeLido != null ? ResultadoInterpretacao.OrigemDoNome.CONTEUDO
                         : ResultadoInterpretacao.OrigemDoNome.semNomeNoConteudo(c.nomeArquivo(), c.formato());
                 var treino = c.textoParaProvedor().contains("treino") ? treino("Supino", UUID.randomUUID()) : null;

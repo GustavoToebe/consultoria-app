@@ -80,10 +80,14 @@ for (const largura of [390, 1280]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
-    test('ligada: aviso embaixo da área; o PNG sobe, a imagem acima de 900 KB e o GIF são recusados sem subir', async ({ page }) => {
+    test('ligada: aviso numa linha embaixo dos botões, "Saiba mais" abre o texto inteiro; o PNG sobe, a imagem acima de 900 KB e o GIF são recusados sem subir', async ({ page }) => {
       const api = await abrir(page, { comImagem: true });
       await page.goto('/treinador/importacao/assistida');
-      await expect(page.getByText(AVISO)).toBeVisible();
+      const area = page.getByTestId('area-de-soltar');
+      await expect(area.getByText(/Não envie fotos de corpo/)).toBeVisible();
+      await expect(page.getByText(AVISO)).toHaveCount(0);
+      await area.getByRole('button', { name: 'Saiba mais sobre o aviso de privacidade' }).click();
+      await expect(area.getByText(AVISO)).toBeVisible();
       await expect(page.getByText(/não envie fotos de corpo/)).toBeVisible();
       await capturar(page, `importacao-imagem-aviso-${largura}`);
       await soltar(page, [
@@ -104,6 +108,10 @@ for (const largura of [390, 1280]) {
     test('lido pela imagem do documento: sem a cobertura do texto; o escaneado sem IA mantém a dele', async ({ page }) => {
       const api = await abrir(page, { comImagem: true, inicial: lida });
       await page.goto('/treinador/importacao/assistida?sessaoId=s1');
+      // Depois do envio a área some; o aviso fica no ⓘ ao lado de "Adicionar arquivos".
+      await expect(page.getByTestId('area-de-soltar')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Aviso de privacidade' })).toHaveAccessibleDescription(AVISO);
+      await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
       const arquivos = page.getByRole('list', { name: 'Arquivos da importação' });
       const imagem = arquivos.getByRole('listitem').nth(0);
       await expect(imagem.getByText('Lido pela imagem do documento')).toBeVisible();

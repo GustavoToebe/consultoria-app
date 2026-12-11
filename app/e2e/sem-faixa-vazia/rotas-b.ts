@@ -93,7 +93,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Importação ----
   { arquivo: 'treinador/importacao/index', nome: 'Importação', caminho: '/treinador/importacao', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'planilha-ficticia-01.xlsx' },
   { arquivo: 'treinador/importacao/nova', nome: 'Importação · Nova', caminho: '/treinador/importacao/nova', api: ROTAS_IMPORTACAO, pronta: 'Clique ou arraste o arquivo até aqui.' },
-  { arquivo: 'treinador/importacao/assistida', nome: 'Importação · Assistida', caminho: '/treinador/importacao/assistida', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'Enviar arquivos ou texto' },
+  { arquivo: 'treinador/importacao/assistida', nome: 'Importação · Assistida', caminho: '/treinador/importacao/assistida', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: '1 · Arquivos' },
   // 10/12: o endereço antigo do dicionário redireciona para a aba dele na Importação (é ela que se mede aqui).
   { arquivo: 'treinador/importacao/dicionario', nome: 'Importação · Dicionário', caminho: '/treinador/importacao/dicionario', api: ROTAS_IMPORTACAO, pronta: 'Termo fictício 01' },
   { arquivo: 'treinador/importacao/index', nome: 'Importação · Aba Planilha completa', caminho: '/treinador/importacao?aba=planilha-completa', api: ROTAS_IMPORTACAO, pronta: 'Importar planilha completa' },
