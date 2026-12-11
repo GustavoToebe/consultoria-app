@@ -1,80 +1,50 @@
-import { colunasDosTermos, CONJUNTO_MAXIMO, larguraMinimaDoLado, LIMITE_DA_LATERAL, LIMITE_DO_INDICE, LIMITE_DO_LADO } from './colunasDosTermos';
+import { colunasDosTermos, CONJUNTO_MAXIMO, LARGURA_DO_INDICE_DOS_TERMOS, NOTAS_MINIMA, TEXTO_MAXIMO, VAO_DOS_TERMOS } from './colunasDosTermos';
 
-// Larguras úteis reais da coluna do item em Configurações (janela − menu 240 − lista 301 − folgas da `Tela`).
-test('aluno (720 − folga), celular e 1280: só o texto', () => {
-  for (const largura of [0, 358, 688, 700]) expect(colunasDosTermos(largura)).toEqual({ arranjo: 'texto' });
+const COM_TUDO = { indice: true, notas: true };
+const SEM_NOTAS = { indice: true, notas: false };
+
+// Larguras úteis reais: o item de Configurações (janela − menu − lista − folgas da `Tela`) e o celular.
+test('celular, Configurações em 1280 e 1366: só o texto, até 720', () => {
+  expect(colunasDosTermos(0, COM_TUDO)).toEqual({ arranjo: 'texto', texto: 0, conjunto: 0 });
+  expect(colunasDosTermos(358, COM_TUDO)).toEqual({ arranjo: 'texto', texto: 358, conjunto: 358 });
+  expect(colunasDosTermos(700, COM_TUDO)).toEqual({ arranjo: 'texto', texto: 700, conjunto: 700 });
+  expect(colunasDosTermos(776, SEM_NOTAS)).toEqual({ arranjo: 'texto', texto: 720, conjunto: 720 });
 });
 
-test('limiares: índice a partir de 924, coluna lateral a partir de 1208', () => {
-  expect(LIMITE_DO_INDICE).toBe(924);
-  expect(LIMITE_DA_LATERAL).toBe(1208);
-  expect(colunasDosTermos(LIMITE_DO_INDICE - 1)).toEqual({ arranjo: 'texto' });
-  expect(colunasDosTermos(LIMITE_DO_INDICE)).toEqual({ arranjo: 'indice' });
-  expect(colunasDosTermos(LIMITE_DA_LATERAL - 1)).toEqual({ arranjo: 'indice' });
-  expect(colunasDosTermos(LIMITE_DA_LATERAL)).toEqual({ arranjo: 'tres', texto: 540, lateral: 360, conjunto: 1208 });
+test('índice ao lado a partir de 932 (texto de 640); as notas, se houver, ficam no topo até caberem à direita', () => {
+  expect(colunasDosTermos(931, COM_TUDO).arranjo).toBe('texto');
+  expect(colunasDosTermos(932, COM_TUDO)).toEqual({ arranjo: 'indice', texto: 640, conjunto: 932 });
+  expect(colunasDosTermos(1008, SEM_NOTAS)).toEqual({ arranjo: 'indice', texto: 716, conjunto: 1008 });
+  // Sem notas o conjunto para em índice + vão + 720 (1012) e fica centralizado.
+  expect(colunasDosTermos(3000, SEM_NOTAS)).toEqual({ arranjo: 'indice', texto: 720, conjunto: 1012 });
+  expect(colunasDosTermos(1303, COM_TUDO).arranjo).toBe('indice');
 });
 
-test('rota inteira com o menu recolhido: 1280 (1192 medidos) índice e texto; 1366 (1278) as três colunas', () => {
-  expect(colunasDosTermos(1192)).toEqual({ arranjo: 'indice' });
-  expect(colunasDosTermos(1278)).toEqual({ arranjo: 'tres', texto: 610, lateral: 360, conjunto: 1278 });
+test('notas à direita a partir de 1304 (texto de 680 e notas de 300); o texto cresce primeiro, o conjunto para em 1400', () => {
+  expect(colunasDosTermos(1304, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 680, notas: 300, conjunto: 1304 });
+  // 1920 em Configurações (~1330).
+  expect(colunasDosTermos(1330, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 706, notas: 300, conjunto: 1330 });
+  expect(colunasDosTermos(1344, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 720, notas: 300, conjunto: 1344 });
+  expect(colunasDosTermos(1400, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 720, notas: 356, conjunto: 1400 });
+  // 2560 e 3440: o conjunto no teto, centralizado.
+  expect(colunasDosTermos(2004, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 720, notas: 356, conjunto: CONJUNTO_MAXIMO });
+  expect(colunasDosTermos(3352, COM_TUDO)).toEqual({ arranjo: 'notas', texto: 720, notas: 356, conjunto: CONJUNTO_MAXIMO });
 });
 
-test('1920 em Configurações (~1330): três colunas, o texto cresce antes da coluna', () => {
-  expect(colunasDosTermos(1330)).toEqual({ arranjo: 'tres', texto: 662, lateral: 360, conjunto: 1330 });
+test('documento sem seções: nunca reserva o lugar do índice nem põe as notas ao lado', () => {
+  expect(colunasDosTermos(2004, { indice: false, notas: true })).toEqual({ arranjo: 'texto', texto: 720, conjunto: 720 });
 });
 
-test('três colunas: o texto para em 760 e a coluna "Versão e aceite" fica com a sobra, até 600', () => {
-  expect(colunasDosTermos(1308 + 120)).toEqual({ arranjo: 'tres', texto: 760, lateral: 360, conjunto: 1428 });
-  expect(colunasDosTermos(1458)).toEqual({ arranjo: 'tres', texto: 760, lateral: 390, conjunto: 1458 });
-  // 1920 na rota inteira (menu aberto): 1632 de área, nenhuma sobra.
-  expect(colunasDosTermos(1632)).toEqual({ arranjo: 'tres', texto: 760, lateral: 564, conjunto: 1632 });
-  // A coluna para em 600: daí em diante, os dois documentos lado a lado.
-  expect(CONJUNTO_MAXIMO).toBe(1668);
-  expect(colunasDosTermos(1664)).toEqual({ arranjo: 'tres', texto: 760, lateral: 596, conjunto: 1664 });
-  expect(colunasDosTermos(1667)).toEqual({ arranjo: 'tres', texto: 760, lateral: 599, conjunto: 1667 });
-});
-
-test('lado a lado de onde as três colunas param: os dois documentos em colunas de leitura, sem abas nem coluna à direita', () => {
-  expect(LIMITE_DO_LADO).toBe(CONJUNTO_MAXIMO);
-  expect(colunasDosTermos(1668)).toEqual({ arranjo: 'lado', colunasDeTexto: 2, texto: 680, indice: 260, conjunto: 1668 });
-  // 1920 na rota inteira com o menu recolhido (1832): as duas colunas no teto de 760 e o resto na coluna dos índices.
-  expect(colunasDosTermos(1832)).toEqual({ arranjo: 'lado', colunasDeTexto: 2, texto: 760, indice: 264, conjunto: 1832 });
-});
-
-test('cabendo mais uma coluna de 540, o aviso ganha outra coluna (até três dele, quatro de texto)', () => {
-  expect(larguraMinimaDoLado(2)).toBe(1388);
-  expect(larguraMinimaDoLado(3)).toBe(1952);
-  expect(larguraMinimaDoLado(4)).toBe(2516);
-  // 2560 em Configurações (2004) e na rota inteira (2304 e 2472): três colunas.
-  expect(colunasDosTermos(2004)).toEqual({ arranjo: 'lado', colunasDeTexto: 3, texto: 557, indice: 261, conjunto: 2004 });
-  expect(colunasDosTermos(2304)).toEqual({ arranjo: 'lado', colunasDeTexto: 3, texto: 657, indice: 261, conjunto: 2304 });
-  expect(colunasDosTermos(2472)).toEqual({ arranjo: 'lado', colunasDeTexto: 3, texto: 713, indice: 261, conjunto: 2472 });
-  // 3440 em Configurações (2884) e na rota inteira (3184 e 3352): quatro.
-  expect(colunasDosTermos(2884)).toEqual({ arranjo: 'lado', colunasDeTexto: 4, texto: 632, indice: 260, conjunto: 2884 });
-  expect(colunasDosTermos(3184)).toEqual({ arranjo: 'lado', colunasDeTexto: 4, texto: 707, indice: 260, conjunto: 3184 });
-  expect(colunasDosTermos(3352)).toEqual({ arranjo: 'lado', colunasDeTexto: 4, texto: 749, indice: 260, conjunto: 3352 });
-  expect(colunasDosTermos(5000)).toEqual({ arranjo: 'lado', colunasDeTexto: 4, texto: 760, indice: 400, conjunto: 3536 });
-});
-
-test('a soma das colunas nunca passa da largura medida, e o texto fica entre 540 e 760', () => {
-  for (let largura = LIMITE_DA_LATERAL; largura <= 4200; largura += 37) {
-    const c = colunasDosTermos(largura);
-    if (c.arranjo !== 'lado' && c.arranjo !== 'tres') throw new Error('arranjo inesperado');
-    expect(c.conjunto).toBeLessThanOrEqual(largura);
-    expect(c.texto).toBeGreaterThanOrEqual(540);
-    expect(c.texto).toBeLessThanOrEqual(760);
-    if (c.arranjo === 'tres') {
-      expect(c.lateral).toBeGreaterThanOrEqual(360);
-      expect(c.lateral).toBeLessThanOrEqual(600);
+test('em qualquer largura: uma coluna de texto só, até 720, e o conjunto cabe na área e para em 1400', () => {
+  for (let largura = 0; largura <= 4000; largura += 7) {
+    for (const casos of [COM_TUDO, SEM_NOTAS]) {
+      const c = colunasDosTermos(largura, casos);
+      expect(c.texto).toBeLessThanOrEqual(TEXTO_MAXIMO);
+      expect(c.conjunto).toBeLessThanOrEqual(Math.min(largura, CONJUNTO_MAXIMO));
+      if (c.arranjo === 'notas') {
+        expect(c.notas).toBeGreaterThanOrEqual(NOTAS_MINIMA);
+        expect(c.conjunto).toBe(LARGURA_DO_INDICE_DOS_TERMOS + 2 * VAO_DOS_TERMOS + c.texto + c.notas);
+      }
     }
-  }
-});
-
-test('de 1208 até 3536 nenhuma largura deixa sobra à direita (até 1951 os índices crescem até caber a 3ª coluna)', () => {
-  for (let largura = LIMITE_DA_LATERAL; largura <= 3536; largura += 1) {
-    const c = colunasDosTermos(largura);
-    if (c.arranjo !== 'lado' && c.arranjo !== 'tres') throw new Error('arranjo inesperado');
-    expect(largura - c.conjunto).toBeLessThanOrEqual(3);
-    if (c.arranjo === 'lado') expect(c.indice).toBeLessThanOrEqual(400);
   }
 });
