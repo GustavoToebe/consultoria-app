@@ -121,7 +121,7 @@ test('P06 — Refeição com substituições', async ({ page }) => {
       },
     },
   });
-  await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}/editar`);
   await expect(page.getByRole('heading', { name: /^Refeições \(5\)/ })).toBeVisible();
   await page.getByRole('group', { name: 'Refeições do plano' }).getByRole('button', { name: /Almoço/i }).click();
   // O primeiro alimento abre sozinho; fechado, a opção cabe inteira na janela.
@@ -334,7 +334,7 @@ test('P07 — Mobilidade no painel', async ({ page }) => {
       },
     },
   });
-  await page.goto(`/treinador/mobilidades/${PLANO_MOBILIDADE_ID}`);
+  await page.goto(`/treinador/mobilidades/${PLANO_MOBILIDADE_ID}/editar`);
   const tituloDaSecao1 = page.getByLabel('Título da seção 1', { exact: true });
   await expect(tituloDaSecao1).toBeVisible();
   // A mobilidade sem seção abre com uma seção sem título e um item em branco (`normalizarMobilidade`).

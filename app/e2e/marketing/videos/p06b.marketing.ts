@@ -65,7 +65,7 @@ test('P06b — Lista de compras', async ({ page, browser }) => {
     larguraConteudo: 'AUTOMATICA',
     rotasExtras: { ...rotasDieta(), [`GET /planos-dieta/${PLANO_DIETA_ID}`]: { corpo: structuredClone(PLANO_DIETA_DETALHE) } },
   });
-  await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}/editar`);
   await expect(page.getByRole('heading', { name: /^Refeições \(5\)/ })).toBeVisible();
   await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
 

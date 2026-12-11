@@ -96,7 +96,7 @@ async function abrirModelo(page: Page, atual: Receita, lista: (tipo: string | nu
       return json(route, atual);
     },
   });
-  await page.goto(`/treinador/planejamento/modelo/${atual.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return api;
 }
@@ -133,12 +133,12 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
     await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
     await expect(page.getByText('Modelo salvo.', { exact: true })).toBeVisible();
-    await page.goto(`/treinador/planejamento/modelo/${ID_METODOLOGIA}`);
+    await page.goto(`/treinador/planejamento/modelo/${ID_METODOLOGIA}/editar`);
     await expect(page.getByRole('button', { name: '21s, recolhido', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'GVT (10×10), recolhido', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Forced reps, recolhido', exact: true })).toHaveCount(0);
 
-    await page.goto(`/treinador/planejamento/modelo/${ID_SERIES}`);
+    await page.goto(`/treinador/planejamento/modelo/${ID_SERIES}/editar`);
     await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
     // A técnica da série é uma lista suspensa: com ela aberta, só as técnicas da metodologia aparecem.
     await page.getByRole('button', { name: /^Técnica da série: / }).click();

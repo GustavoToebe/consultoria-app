@@ -160,7 +160,7 @@ const TELAS: Tela[] = [
     pronto: async (page) => { await expect(page.getByRole('button', { name: 'Editar Aveia fictícia' })).toBeVisible(); },
   },
   {
-    nome: 'dieta', caminho: `/treinador/dietas/${PLANO_DIETA}`,
+    nome: 'dieta', caminho: `/treinador/dietas/${PLANO_DIETA}/editar`,
     rotas: async (page) => ({
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'] })),
       'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
@@ -174,7 +174,7 @@ const TELAS: Tela[] = [
     pronto: async (page) => { await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible(); },
   },
   {
-    nome: 'metodologia', caminho: `/treinador/planejamento/modelo/${METODOLOGIA_ID}`,
+    nome: 'metodologia', caminho: `/treinador/planejamento/modelo/${METODOLOGIA_ID}/editar`,
     rotas: async (page) => ({
       ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
       'GET /inscricoes': { corpo: { itens: [], total: 0 } },

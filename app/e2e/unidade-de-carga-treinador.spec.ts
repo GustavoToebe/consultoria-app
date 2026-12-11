@@ -37,7 +37,7 @@ async function planoEmLibra(page: Page, preferencia: 'kg' | 'lb' | null, { chave
 }
 
 async function irAoModelo(page: Page) {
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
 }
 

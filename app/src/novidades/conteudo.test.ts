@@ -8,7 +8,7 @@ import { blocosDoMarkdown } from './markdown';
 
 /**
  * Guarda do conteúdo real de `app/novidades/`: arquivo com problema quebra este teste (nunca a tela), e o módulo gerado
- * tem de estar em dia com os .md (`npm run novidades:gerar`).
+ * tem de estar em dia com os .md (`node scripts/novidades/gerar.mjs`).
  */
 const APP = path.join(__dirname, '..', '..');
 const PASTA = path.join(APP, 'novidades');
@@ -63,7 +63,7 @@ describe('conteúdo de app/novidades', () => {
     expect(quebrados).toEqual([]);
   });
 
-  it('o módulo gerado está em dia com os .md (rode `npm run novidades:gerar`)', () => {
+  it('o módulo gerado está em dia com os .md (rode `node scripts/novidades/gerar.mjs`)', () => {
     const gerado = fs.readFileSync(path.join(__dirname, 'gerado', 'novidades.ts'), 'utf8').replace(/\r\n/g, '\n');
     expect(gerado).toBe(moduloGerado(novidades));
   });

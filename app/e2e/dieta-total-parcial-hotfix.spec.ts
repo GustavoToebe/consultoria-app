@@ -86,7 +86,7 @@ async function abrirEditor(page: Page, contexto: 'aluno' | 'modelo', tema: Tema)
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
   });
-  await page.goto(contexto === 'aluno' ? `/treinador/dietas/${PLANO_ID}` : `/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(contexto === 'aluno' ? `/treinador/dietas/${PLANO_ID}/editar` : `/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible({ timeout: 30_000 });
   return api;
 }

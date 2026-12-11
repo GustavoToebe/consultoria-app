@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Eye } from 'lucide-react-native';
+import { Eye, Pencil } from 'lucide-react-native';
 import { useState } from 'react';
 
 import type { ConteudoDieta, ConteudoTreino } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { normalizarTreino } from '../../dominio/editorTreino';
+import { PERMISSOES_DO_PLANO, rotaDoEditor } from '../../dominio/permissoes';
 import { tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { LARGURA_EDITOR } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -28,15 +30,16 @@ const DESCRICAO = {
 } as const;
 
 /**
- * Treino ou dieta do aluno para quem tem `*_LER` sem `*_ALTERAR` (rotas `/treinador/treinos/[id]` e `/treinador/dietas/[id]`,
- * R1130-C26): o resumo do rascunho e "Ver como o aluno vê" (a mesma prévia do editor), sem nenhum controle de escrita. A
- * API recusa a escrita de qualquer forma.
+ * Visualização do treino ou da dieta do aluno (rotas `/treinador/treinos/[id]` e `/treinador/dietas/[id]`, R1130-C26 e
+ * Frente 4): o resumo do rascunho e "Ver como o aluno vê" (a mesma prévia do editor), sem nenhum controle de escrita. Quem
+ * tem o `*_ALTERAR` ganha "Editar", que leva ao `…/editar`; quem só vê, o aviso de leitura. A API recusa a escrita de qualquer forma.
  */
 export function PlanoSomenteLeitura({ tipo }: { tipo: 'treino' | 'dieta' }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = usePlanoEditor<ConteudoTreino | ConteudoDieta>(tipo, id, tipo === 'treino' ? normalizarTreino : normalizarDieta);
   const nomeDoAluno = useNomeDoAluno(editor.estado?.plano.alunoId);
   const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
+  const podeEditar = useSessao().pode(PERMISSOES_DO_PLANO[tipo].alterar);
   const estado = editor.estado;
   const titulo = tituloDoPlanoDoAluno(tipo, nomeDoAluno);
   if (!estado) {
@@ -54,8 +57,9 @@ export function PlanoSomenteLeitura({ tipo }: { tipo: 'treino' | 'dieta' }) {
   return (
     <Tela bordas={['top']} largura={LARGURA_EDITOR}>
       <Cabecalho titulo={titulo} subtitulo={estado.plano.titulo} descricao={DESCRICAO[tipo]}
-        trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />
-      <AvisoDeLeitura oQue="este plano" />
+        trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} voltar={`/treinador/alunos/${estado.plano.alunoId}`}
+        acoes={podeEditar ? <Botao rotulo="Editar" tipo="acao" Icone={Pencil} aoTocar={() => router.push(rotaDoEditor(tipo, id))} /> : undefined} />
+      {podeEditar ? null : <AvisoDeLeitura oQue="este plano" />}
       <Cartao titulo="Resumo">
         <Texto numerico>{metadadosDoModelo(tipo === 'treino' ? 'PLANO_TREINO' : 'PLANO_DIETA', estado.conteudo)}</Texto>
         {estado.inicio || estado.fim ? <Texto variante="suave" numerico>{`${estado.inicio || '—'} a ${estado.fim || '—'}`}</Texto> : null}

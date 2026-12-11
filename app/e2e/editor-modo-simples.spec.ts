@@ -24,6 +24,8 @@ const SALVAR = 'Salvar modelo';
 const MENSAGEM_DE_REPS_INVALIDAS = 'Use um número (12), uma faixa (8 a 12) ou AMRAP.';
 /** A frase da `ListaSimples` quando a linha cairia no meio de um grupo. */
 const ORDEM_RECUSADA = 'Exercícios em grupo ficam juntos: a ordem não mudou.';
+// O botão Desfazer agora fica sempre no lugar, desabilitado e com "Desfazer: nada para desfazer" sem passo (#218, `GrupoDesfazer`).
+const PASSO_DE_DESFAZER = /^Desfazer: (?!nada para desfazer$)/;
 /** O `resumoDoAvisoDeVoltar(1)` de `ModoDoEditor.tsx` (não importado: o arquivo traz o React Native). */
 const UM_AVANCADO = '1 exercício usa recursos do Avançado. Ele continua no treino como está, nada se perde; no Simples, ele aparece com “Editar no Avançado”.';
 
@@ -157,7 +159,7 @@ for (const largura of [1280, 390]) {
 
     // O conteúdo é o gravado: nada a salvar (o Salvar não manda PUT quando o rascunho é igual ao salvo).
     await expect(naoSalvo(page)).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Desfazer: / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: PASSO_DE_DESFAZER })).toHaveCount(0);
     await salvar(page);
     await page.waitForTimeout(600);
     expect(salvos).toHaveLength(0);
@@ -252,7 +254,7 @@ test('superset do Avançado no Simples: linha "Avançado · Superset" sem alça,
   const avisoRecusado = page.getByRole('alert').filter({ hasText: ORDEM_RECUSADA });
   await expect(avisoRecusado).toBeVisible();
   await expect(avisoRecusado.getByRole('button', { name: 'Desfazer', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Desfazer: / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: PASSO_DE_DESFAZER })).toHaveCount(0);
 
   // Mover pelo ⋯: a linha solta passa por cima do grupo inteiro.
   await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'Mover para cima').click();
@@ -265,7 +267,7 @@ test('superset do Avançado no Simples: linha "Avançado · Superset" sem alça,
   // Excluir outra linha e desfazer: o grupo fica.
   await acaoDoMenu(await menuDaLinha(page, 'Crucifixo'), 'Excluir exercício').click();
   await expect.poll(() => ordemDaLista(page)).toEqual(['Remada curvada', 'Puxada alta', 'Supino reto']);
-  await page.getByRole('button', { name: /^Desfazer: / }).first().click();
+  await page.getByRole('button', { name: PASSO_DE_DESFAZER }).first().click();
   await expect.poll(() => ordemDaLista(page)).toEqual(['Crucifixo', 'Remada curvada', 'Puxada alta', 'Supino reto']);
 
   // Adicionar vai para o fim, sem tocar no grupo.
@@ -390,7 +392,7 @@ test('Observação pelo ⋯ abre a folha e aparece na linha; a lista de repetiç
   for (const opcao of ['6 a 8', '8 a 10', '10 a 12', '12 a 15', 'AMRAP']) await expect(page.getByRole('option', { name: opcao, exact: true })).toBeVisible();
   await page.getByRole('option', { name: 'AMRAP', exact: true }).click();
   await expect(controle(linha, 'Repetições')).toHaveAccessibleName('Repetições: AMRAP. Escolher.');
-  await page.getByRole('button', { name: /^Desfazer: / }).first().click();
+  await page.getByRole('button', { name: PASSO_DE_DESFAZER }).first().click();
   await expect(controle(linha, 'Repetições')).toHaveAccessibleName('Repetições: 10 a 12. Escolher.');
   await escolherNaLinha(linha, 'Repetições', 'AMRAP');
 
@@ -888,6 +890,8 @@ test('2.4: sessão toda simples sem "de trabalho" na faixa e no resumo; com avan
 /** O menor bloco que tem o seletor do modo e o `junto` (o título "Sessões" ou o "Colar treino"): o pai comum mais fundo. */
 const linhaDoSeletor = (page: Page, junto: Locator) => page.locator('div').filter({ has: junto }).filter({ has: segmentoDoModo(page) }).last();
 const COLAR = 'Colar treino (Docs / PDF)';
+// "Sem pendências" saiu da linha das Sessões/Colar e mora no botão da validação do topo (#218, `EditorDeTreino`).
+const validacaoDoTopo = (page: Page) => page.getByTestId('botao-da-validacao');
 
 for (const largura of [1280, 390]) {
   test(`2.5: o seletor Simples · Avançado mora na linha "Sessões" (com o selo e o "Colar treino") nos dois modos e troca o modo (${largura}px)`, async ({ page }) => {
@@ -895,7 +899,7 @@ for (const largura of [1280, 390]) {
     const conferir = async () => {
       const linha = linhaDoSeletor(page, page.getByRole('heading', { name: 'Sessões', level: 2, exact: true }));
       await expect(linha.getByRole('button', { name: COLAR, exact: true })).toBeVisible();
-      await expect(linha.getByText('Sem pendências', { exact: true })).toBeVisible();
+      await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
       // A linha não leva as abas das sessões (o seletor não ganhou faixa própria acima delas).
       await expect(linha.getByRole('tablist')).toHaveCount(0);
       await expect(segmentoDoModo(page)).toBeVisible();
@@ -919,11 +923,13 @@ test('2.5: no dia de treino único (sem a linha "Sessões"), o seletor fica na l
   const { api } = await abrirModelo(page, { largura: 1280, modo: 'simples', tipo: 'SESSAO_TREINO', conteudo: conteudo(dia('seg', 'Peito', 1, [supinoSimples()])) });
   await expect(page.getByRole('heading', { name: 'Sessões', level: 2, exact: true })).toHaveCount(0);
   const linha = linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true }));
-  await expect(linha.getByText('Sem pendências', { exact: true })).toBeVisible();
+  await expect(linha.getByRole('button', { name: COLAR, exact: true })).toBeVisible();
+  await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
   await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
   await radioDoModo(page, 'Avançado').click();
   await expect(radioDoModo(page, 'Avançado')).toBeChecked();
-  await expect(linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true })).getByText('Sem pendências', { exact: true })).toBeVisible();
+  await expect(linhaDoSeletor(page, page.getByRole('button', { name: COLAR, exact: true }))).toBeVisible();
+  await expect(validacaoDoTopo(page)).toHaveText('Sem pendências');
   await radioDoModo(page, 'Simples').click();
   await expect(linhaSimples(page, 'Supino reto')).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);

@@ -49,10 +49,8 @@ export interface CaixaDaMatriz {
 }
 export interface LinhaDaMatriz {
   recurso: string;
-  /** Alguma permissão do recurso é dado sensível. */
+  /** Alguma permissão do recurso é dado sensível: o recurso ganha o selo "Dado sensível" (todos, inclusive "Dados sensíveis"; 11/12). */
   sensivel: boolean;
-  /** Selo "Dado sensível" ao lado do nome: sensível e o nome ainda não diz isso ("Dados sensíveis" fica sem). */
-  selo: boolean;
   celulas: Record<ColunaFixa, CaixaDaMatriz | null>;
   outras: CaixaDaMatriz[];
 }
@@ -77,7 +75,7 @@ export function montarMatriz(catalogo: readonly PermissaoEquipe[]): SecaoDaMatri
     let secao = secoes.find((s) => s.secao === p.secao);
     if (!secao) secoes.push(secao = { secao: p.secao, linhas: [], codigos: [] });
     let linha = secao.linhas.find((l) => l.recurso === recurso);
-    if (!linha) secao.linhas.push(linha = { recurso, sensivel: false, selo: false, celulas: { ver: null, editar: null, publicar: null }, outras: [] });
+    if (!linha) secao.linhas.push(linha = { recurso, sensivel: false, celulas: { ver: null, editar: null, publicar: null }, outras: [] });
     const pedida = ajuste.coluna ?? colunaDoCodigo(p.codigo);
     const coluna: Coluna = pedida !== 'outras' && linha.celulas[pedida] ? 'outras' : pedida;
     const nome = coluna === 'outras' ? ajuste.nome ?? (verboDe(p.descricao) || p.codigo) : NOME_DA_COLUNA[coluna];
@@ -87,7 +85,6 @@ export function montarMatriz(catalogo: readonly PermissaoEquipe[]): SecaoDaMatri
     const caixa: CaixaDaMatriz = { codigo: p.codigo, coluna, nome, rotuloAcessivel: `${recurso}: ${minuscula(nome)}`, dica, dicaAcrescenta: !repete, sensivel: p.sensivel };
     if (coluna === 'outras') linha.outras.push(caixa); else linha.celulas[coluna] = caixa;
     linha.sensivel ||= p.sensivel;
-    linha.selo = linha.sensivel && !/sens[ií]ve/i.test(recurso);
     secao.codigos.push(p.codigo);
   }
   return secoes;
@@ -173,42 +170,61 @@ export function perfilAlterado(
 }
 
 /**
- * O nível do recurso em palavras, ao lado do nome (R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem
- * ninguém perceber). Pelas colunas fixas: sem "Ver" marcado = "Sem acesso"; com ele, "Só vê", "Vê e edita" ou "Vê, edita e
- * publica"; recurso que só tem "Ver" diz "Vê". Nulo = o recurso não tem coluna "Ver" (só ações em "Outras").
+ * O nível do recurso em palavras, embaixo do nome, em TODO recurso (R1128-C42; 11/12: também os sem "Ver"). Com a coluna
+ * "Ver": sem ela marcada = "Sem acesso"; com ela, "Só vê", "Vê e edita" ou "Vê, edita e publica"; recurso que só tem "Ver"
+ * diz "Vê". Sem "Ver" e com "Criar e editar" (Pastas): "Edita" ou "Edita e publica". Só com ações em "Outras"
+ * (Privacidade): "Com acesso" se a única está marcada, ou "1 de 2 ações". Nada marcado é sempre "Sem acesso".
  */
-export function nivelDoRecurso(linha: Pick<LinhaDaMatriz, 'celulas'>, marcadas: ReadonlySet<string>): string | null {
+export function nivelDoRecurso(linha: Pick<LinhaDaMatriz, 'celulas' | 'outras'>, marcadas: ReadonlySet<string>): string {
   const { ver, editar, publicar } = linha.celulas;
-  if (!ver) return null;
-  if (!marcadas.has(ver.codigo)) return 'Sem acesso';
-  if (!editar) return 'Vê';
-  if (!marcadas.has(editar.codigo)) return 'Só vê';
-  return publicar && marcadas.has(publicar.codigo) ? 'Vê, edita e publica' : 'Vê e edita';
+  const tem = (c: CaixaDaMatriz | null) => !!c && marcadas.has(c.codigo);
+  if (ver) {
+    if (!tem(ver)) return 'Sem acesso';
+    if (!editar) return 'Vê';
+    if (!tem(editar)) return 'Só vê';
+    return tem(publicar) ? 'Vê, edita e publica' : 'Vê e edita';
+  }
+  if (editar) return !tem(editar) ? 'Sem acesso' : tem(publicar) ? 'Edita e publica' : 'Edita';
+  const todas = [publicar, ...linha.outras].filter((c): c is CaixaDaMatriz => !!c);
+  const n = todas.filter(tem).length;
+  if (n === 0) return 'Sem acesso';
+  return todas.length === 1 ? 'Com acesso' : `${n} de ${todas.length} ações`;
 }
 
+/** "Usado por 3 membros" no resumo do perfil já salvo (`PerfilEquipe.usuarios`). */
+export const textoDoUso = (usuarios: number) =>
+  usuarios === 0 ? 'Nenhum membro usa este perfil' : `Usado por ${usuarios} ${usuarios === 1 ? 'membro' : 'membros'}`;
+
+/** Contagem da seção no índice da página: "7/13" (o que quem edita pode atribuir); seção sem nada atribuível, "—". */
+export const contagemNoIndice = (estado: Pick<EstadoDaSecao, 'marcadas' | 'total'>) => (estado.total ? `${estado.marcadas}/${estado.total}` : '—');
+
 /**
- * Arranjo da matriz pela largura medida do corpo da folha (uma regra só, igual para todas as linhas e seções):
- * - `matriz` (tabela) quando cabem a coluna do recurso com o nome mais longo e o selo lado a lado, as três colunas fixas e
- *   o mínimo de "Outras"; abaixo disso, `blocos` (um bloco por recurso, ações em lista);
- * - o selo "Dado sensível" fica ao lado do nome; vai para baixo do nome, em TODOS os recursos, só quando o bloco não tem
- *   a largura do nome mais longo com o selo. Nunca um ao lado e outro abaixo por acaso.
- * Medido na tela em 23/11 (Geist 15 seminegrito): "Medicação e ergogênicos" ~190 px + vão 8 + selo ~114 = ~312, com folga
- * = `LARGURA_RECURSO_COM_SELO`. No celular de 390 o bloco tem ~298 px: o selo fica abaixo do nome em todos os recursos.
+ * Arranjo da página do perfil pela largura medida da área (uma regra só, igual para todas as seções):
+ * - `indice`: a coluna da esquerda (filtro + índice das seções, `LARGURA_DO_INDICE`) cabe ao lado da matriz; abaixo disso,
+ *   uma coluna só, com o filtro no topo e sem índice;
+ * - `forma`: `matriz` (tabela com as mesmas colunas fixas em todas as seções) quando a coluna das seções tem a largura mínima
+ *   dela; abaixo disso, `blocos` (um cartão por recurso, ações em lista).
+ * O selo "Dado sensível" fica sempre embaixo do nível do recurso, nas duas formas, então a coluna do recurso só precisa do
+ * nome mais longo: "Medicação e ergogênicos" em Geist 15 seminegrito tem ~190 px (medido em 23/11), com folga = 216.
+ * Em 1280 com o menu aberto e a barra de rolagem a área tem ~993 px: índice + matriz cabem (968).
  */
-export const LARGURA_RECURSO_COM_SELO = 320;
+export const LARGURA_DO_RECURSO = 216;
 /** Larguras das colunas fixas (Ver, Criar e editar, Publicar), as mesmas em todas as seções. */
 export const LARGURAS_DAS_COLUNAS = { ver: 64, editar: 104, publicar: 72 } as const;
 const COLUNAS_FIXAS = LARGURAS_DAS_COLUNAS.ver + LARGURAS_DAS_COLUNAS.editar + LARGURAS_DAS_COLUNAS.publicar;
-const VAOS_DA_LINHA = 4 * 12;
-/** "Outras" mínimo; com a barra de rolagem da web, a folha de 900 deixa ~200 px para ela. */
+/** Vão entre as colunas da linha (12 px, quatro vãos). */
+export const VAO_DA_LINHA = 12;
+/** "Outras" mínimo: uma caixa com rótulo curto ("Exportar"). */
 const MINIMO_DE_OUTRAS = 160;
 /** Recuo do corpo do cartão da seção (20 px de cada lado no PC). */
 const RECUO_DO_CARTAO = 2 * 20;
-/** Recuo do cartão (16 px de cada lado no celular) + o do bloco (12 px) + a borda do bloco. */
-const RECUO_DO_BLOCO = 2 * 16 + 2 * 12 + 2;
-export const LARGURA_MINIMA_DA_MATRIZ = LARGURA_RECURSO_COM_SELO + COLUNAS_FIXAS + VAOS_DA_LINHA + MINIMO_DE_OUTRAS + RECUO_DO_CARTAO;
+export const LARGURA_MINIMA_DA_MATRIZ = LARGURA_DO_RECURSO + COLUNAS_FIXAS + 4 * VAO_DA_LINHA + MINIMO_DE_OUTRAS + RECUO_DO_CARTAO;
+/** Coluna do índice (a mesma do índice do editor de questionário) e o vão até as seções. */
+export const LARGURA_DO_INDICE = 240;
+export const VAO_DAS_COLUNAS = 24;
 
-export function arranjoDaMatriz(larguraDoCorpo: number): { forma: 'matriz' | 'blocos'; seloAbaixo: boolean } {
-  if (larguraDoCorpo >= LARGURA_MINIMA_DA_MATRIZ) return { forma: 'matriz', seloAbaixo: false };
-  return { forma: 'blocos', seloAbaixo: larguraDoCorpo - RECUO_DO_BLOCO < LARGURA_RECURSO_COM_SELO };
+export function arranjoDaPagina(larguraDaArea: number): { indice: boolean; forma: 'matriz' | 'blocos' } {
+  const indice = larguraDaArea >= LARGURA_DO_INDICE + VAO_DAS_COLUNAS + LARGURA_MINIMA_DA_MATRIZ;
+  const secoes = indice ? larguraDaArea - LARGURA_DO_INDICE - VAO_DAS_COLUNAS : larguraDaArea;
+  return { indice, forma: secoes >= LARGURA_MINIMA_DA_MATRIZ ? 'matriz' : 'blocos' };
 }

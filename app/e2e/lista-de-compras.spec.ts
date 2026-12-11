@@ -376,7 +376,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`GET /planos-dieta/${PLANO_ID}/versoes/1`]: { corpo: { ...DIETA, planoId: PLANO_ID, numero: 1 } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await page.getByRole('button', { name: /PDF/ }).click();
     const folha = page.getByRole('dialog', { name: 'PDF da dieta' });
     await expect(folha).toBeVisible();
@@ -434,7 +434,7 @@ async function abrirPrevia(page: Page, rascunho: ConteudoDieta, extra: Respostas
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho } },
     ...extra,
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
   const folha = page.getByRole('dialog', { name: 'Lista de compras' });
   await expect(folha).toBeVisible();
