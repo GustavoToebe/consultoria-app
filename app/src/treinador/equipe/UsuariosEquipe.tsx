@@ -1,5 +1,6 @@
+import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as api from '../../api/rotas';
 import type { ConviteEquipe, MembroEquipe, PerfilEquipe } from '../../api/equipeTipos';
 import { naOrdem } from '../../dominio/filtrosComuns';
@@ -140,15 +141,18 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
     avisar('Membro atualizado.','sucesso');aoFechar();}recarregar();}
     catch(e){if(membroSalvo){recarregar();const campo=errosPorCampo(e).limite;if(campo)setErroDoLimite(campo);else setErro(e);avisar('Nome, perfil e situação foram salvos; o limite de alunos não.','perigo');}
     else if(avisarDoPlano(e))aoFechar();else setErro(e);}finally{setOcupado(false);}};
+  const copiar=async(texto:string)=>{try{await Clipboard.setStringAsync(texto);avisar('Copiado.','sucesso');}catch{avisar('Selecione o texto e copie à mão.','neutro');}};
+  const compartilhar=async()=>{if(!convite)return;try{if(Platform.OS==='web'){if(typeof navigator.share==='function')await navigator.share({title:'Convite para a equipe',url:convite.link});else await copiar(convite.link);}else await Share.share({message:convite.link});}catch{avisar('Não foi possível compartilhar. Use Copiar link do convite.','neutro');}};
   return <>
     <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={aoFechar} rodape={convite?<Botao rotulo="Concluir" aoTocar={aoFechar}/>:<><Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar}/><Botao rotulo={novo?'Enviar convite':'Salvar membro'} carregando={ocupado} desabilitado={!nome.trim()||(!perfilId&&!euMesmo)||(novo&&!email.trim())||limiteInvalido} motivo={limiteInvalido?'Corrija o limite de alunos.':undefined} aoTocar={()=>{if(!novo&&atual?.ativo&&!ativo)setConfirmar(true);else void salvar();}}/></>}>
       {convite?<>
-        {convite.emailEnviado?<>
-          <Texto>O e-mail do convite já foi enviado para {email.trim()}. A pessoa entra pelo link que recebeu nele.</Texto>
-          <Texto>Válido até {dataHoraParaTela(convite.expiraEm)}. O link só pode ser usado uma vez.</Texto>
-        </>:<Texto>O e-mail do convite não foi enviado agora. Tente convidar de novo daqui a pouco: o novo convite substitui este.</Texto>}
+        {convite.emailEnviado?<Texto>O e-mail do convite já foi enviado para {email.trim()}. Você também pode mandar o link por WhatsApp ou outro meio.</Texto>
+        :<Texto>O e-mail do convite não foi enviado agora. Você pode mandar o link por outro meio, mas o código para aceitar também vai para {email.trim()}: se a pessoa não o receber, convide de novo mais tarde.</Texto>}
+        <Texto>Para aceitar, a pessoa confirma o e-mail com um código de 6 dígitos enviado para ele na hora. Válido até {dataHoraParaTela(convite.expiraEm)}. O link só pode ser usado uma vez.</Texto>
+        <Texto selectable>{convite.link}</Texto>
+        <View style={{flexDirection:'row',gap:espaco(1),flexWrap:'wrap'}}><Botao rotulo="Copiar link do convite" tipo="secundario" aoTocar={()=>void copiar(convite.link)}/><Botao rotulo="Compartilhar convite" tipo="secundario" aoTocar={()=>void compartilhar()}/></View>
       </>:<>
-        {novo?<Texto variante="suave">O convite vai por e-mail na hora. O link só vai para o e-mail da pessoa: é assim que ela confirma que o e-mail é dela.</Texto>:null}
+        {novo?<Texto variante="suave">O convite vai por e-mail na hora, e o link fica disponível para copiar ou compartilhar. Para aceitar, a pessoa confirma o e-mail com um código enviado para ele.</Texto>:null}
         {membro?.convitePendente?<Texto variante="suave">Gerar outro convite invalida o anterior.</Texto>:null}
         <Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/>
         {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:<CampoLeitura rotulo="E-mail do membro" valor={email}/>}

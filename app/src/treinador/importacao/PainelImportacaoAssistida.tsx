@@ -1,21 +1,21 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
-import { CheckCircle2, FileSearch, FileUp, RotateCcw } from 'lucide-react-native';
+import { CheckCircle2, FilePlus2, FileSearch, FileUp, RotateCcw } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { plural } from '../../dominio/formatos';
 import {
   AVISO_DA_ESPERA_LONGA,
-  arranjoDasEtapas,
+  AVISO_DA_LEITURA_POR_IMAGEM,
   AVISO_LEITURA_NAO_TERMINOU,
   AVISO_TERMO_NAO_CONFERIDO,
   campoDoErroDoTexto,
-  contagensDasEtapas,
   DICA_DE_TREINO_DESMONTADO,
+  DICA_DO_ACEITAR_TODAS,
   duvidasComSugestaoUnica,
   duvidasVisiveis,
-  etapaDaImportacao,
+  ETAPAS_DA_IMPORTACAO,
   FALHAS_ATE_AVISAR,
   focoAoEntrar,
   gerarChaveIdempotencia,
@@ -30,21 +30,26 @@ import {
   pedidoDoDestino,
   PODE_SAIR_DURANTE_A_LEITURA,
   recarregarDepoisDoErro,
+  resumoDaBarraDeGravacao,
   resumoDaGravacao,
+  resumoDaLeitura,
   resumoDoModoProcessamento,
   resumoDoResultado,
+  resumoDosArquivos,
   rotuloDoLer,
   sessaoAceitaArquivos,
   sessaoPodeCancelar,
   sessaoPodeLer,
+  situacaoDasEtapas,
   tetoDaEsperaMs,
   textoDaLeitura,
   textoDoErroDaImportacao,
-  textoDoEstadoDaSessao,
   textoDosTravados,
   type CadastroEditavel,
   type FocoAoEntrar,
+  type NumeroDaEtapa,
   type ResultadoDoEnvio,
+  type SituacaoDaEtapa,
   type ValorDoDestino,
 } from '../../dominio/importacaoAssistida';
 import {
@@ -68,23 +73,28 @@ import {
   type SugestaoDuvida,
 } from '../../servicos/importacaoAssistida';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { Cartao } from '../../ui/Cartao';
+import { Cabecalho } from '../../ui/Cabecalho';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { AlunoParaConferir, LinhaResumida } from './AlunoParaConferir';
 import { ArquivosDaImportacao } from './ArquivosDaImportacao';
-import { EnvioDeArquivos } from './EnvioDeArquivos';
-import { ColunaDasEtapas, LinhaDasEtapas, VAO_DA_LATERAL } from './EtapasDaImportacao';
+import { EnvioDeArquivos, ResultadosDoEnvio } from './EnvioDeArquivos';
+import { LinhaDasEtapas } from './EtapasDaImportacao';
 import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
 import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { ResultadoDaGravacao } from './ResultadoDaGravacao';
+import { chaveDaEtapa, SecaoDaEtapa } from './SecaoDaEtapa';
 import { TermosParaConferir } from './TermosParaConferir';
 import { useFocoAoEntrar, type Focavel } from './useFocoAoEntrar';
 
@@ -94,22 +104,25 @@ const COLAR_TREINO: Href = { pathname: '/treinador/planejamento', params: { aba:
 /** Qual ação está em andamento: uma por vez (2.7); cada botão mostra o próprio carregando. */
 type Acao = 'arquivos' | 'texto' | 'processar' | 'responder' | 'aceitar' | 'revogar' | 'destino' | 'cadastro' | 'juntar' | 'confirmar' | 'cancelar' | 'retomar';
 /**
- * Onde o erro aparece: perto do botão que o causou, não no topo da página (no celular ficaria fora da vista). `proxima`
- * acompanha o botão da próxima etapa (ler, gravar), que na faixa larga mora na coluna lateral; `grupo:<id>`, no aluno.
+ * Onde o erro aparece: perto do botão que o causou, não no topo da página (no celular ficaria fora da vista). `ler`, na
+ * etapa 2; `gravar`, junto da barra da gravação; `grupo:<id>`, no aluno.
  */
-type Onde = 'entrada' | 'duvidas' | 'proxima' | `grupo:${string}`;
+type Onde = 'entrada' | 'duvidas' | 'ler' | 'gravar' | `grupo:${string}`;
 
 const ACOMPANHAR_A_CADA_MS = 2000;
 
 /**
  * Importação assistida: enviar arquivos ou texto, ler, conferir termos e alunos, escolher o que gravar e gravar em
- * rascunho. A sessão fica no endereço (`?sessaoId=`, 2.6): sair e voltar retoma. Uma ação por vez (2.7): a resposta de
+ * rascunho. Desde 10/12 cada etapa é uma seção numerada (`SecaoDaEtapa`) ligada à trilha do topo, com o estado e as
+ * pendências (`situacaoDasEtapas`); a concluída recolhe numa linha. A sessão fica no endereço (`?sessaoId=`, 2.6): sair e voltar retoma. Uma ação por vez (2.7): a resposta de
  * uma ação nunca briga com a de outra, e o acompanhamento da leitura não sobrescreve uma ação em andamento.
  */
 export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial?: string } = {}) {
   const { pode, importacaoPorImagemHabilitada } = useSessao();
   const faixa = useFaixaDaTela();
   const router = useRouter();
+  const { cores } = useTema();
+  const { rolarAte } = useRolagem();
 
   const [sessao, setSessao] = useState<SessaoDetalhe | null>(null);
   const [acao, setAcaoNoEstado] = useState<Acao | null>(null);
@@ -120,6 +133,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
 
   // Envio (2.1): o resultado por arquivo do último envio; o erro do texto colado vai no campo.
   const [envios, setEnvios] = useState<ResultadoDoEnvio[]>([]);
+  // "Adicionar arquivos" com a etapa 1 recolhida: a área de envio aberta de novo.
+  const [adicionando, setAdicionando] = useState(false);
   const [erroDoTexto, setErroDoTexto] = useState<{ campo: 'titulo' | 'conteudo'; texto: string } | null>(null);
 
   // Termo em edição e as respostas de um toque.
@@ -220,6 +235,11 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     };
   }, [sessaoId, sessaoEstado, esperaLonga, totalDeArquivos]);
 
+  // Gravou: leva ao resultado, na etapa 5 (o botão tocado fica lá em cima da barra; o resultado, abaixo dela).
+  useEffect(() => {
+    if (resultado) rolarAte([chaveDaEtapa(5)]);
+  }, [resultado, rolarAte]);
+
   const continuarEsperando = () => {
     falhas.current = 0;
     inicioDaEspera.current = Date.now();
@@ -293,6 +313,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       });
     }
     setEnvios(resultados);
+    // Algum arquivo entrou: a área de envio fecha (a lista e o resultado continuam à vista na etapa 1).
+    if (resultados.some((r) => !r.motivo)) setAdicionando(false);
   };
 
   const escolherArquivos = () => executar('arquivos', 'entrada', async () => {
@@ -322,6 +344,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const enviarTextoLivre = (titulo: string, conteudo: string) => executar('texto', 'entrada', async () => {
     await comSessaoNova((id) => adicionarTexto(id, titulo, conteudo).then(() => undefined));
     setEnvios([]);
+    setAdicionando(false);
   }, (e) => {
     const campo = campoDoErroDoTexto(e);
     if (campo) setErroDoTexto({ campo, texto: textoDoErroDaImportacao(e) });
@@ -330,7 +353,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
 
   const processar = () => {
     if (!sessao) return;
-    void executar('processar', 'proxima', async () => {
+    void executar('processar', 'ler', async () => {
       setSessao(await processarSessao(sessao.id));
       setEnvios([]);
     });
@@ -381,6 +404,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     setErro(null);
     setErroDoTexto(null);
     setEnvios([]);
+    setAdicionando(false);
     setDuvidaAtiva(null);
     setRespostaEscolhida('');
     setReferenciaEscolhida(null);
@@ -462,7 +486,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     setGravando(quais);
     const chave = chaveParaTentativa(ids);
     const hashPrevia = sessao.hashPrevia;
-    void executar('confirmar', 'proxima', async () => {
+    void executar('confirmar', 'gravar', async () => {
       setResultado(await confirmarSessao(sessao.id, ids, sessao.revisao, hashPrevia, chave));
       const atual = await obterSessao(sessao.id).catch(() => null);
       if (atual) setSessao(atual.estado !== 'CONCLUIDA' ? atual : null);
@@ -494,19 +518,38 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     return erro.tom === 'atencao' ? <Alerta tom="atencao" texto={erro.texto} /> : <MensagemErro texto={erro.texto} erro={erro.causa} />;
   };
 
+  const grupos = sessao?.grupos ?? [];
+  const situacoes = resultado && !sessao ? TODAS_CONCLUIDAS : situacaoDasEtapas(sessao, pode, conferidos);
+  const irParaEtapa = (n: NumeroDaEtapa) => rolarAte([chaveDaEtapa(n)]);
+  // Cabeçalho da página (10/12): o título e, com a sessão aberta, "Cancelar importação" (perigo secundário, com a confirmação).
+  const cabecalho = (
+    <Cabecalho
+      titulo="Importação assistida"
+      descricao="PDFs, DOCX, planilhas e texto colado num lote só. Você confere tudo antes de gravar."
+      acoes={sessao && sessaoPodeCancelar(sessao.estado) ? (
+        <Botao rotulo="Cancelar importação" tipo="perigo" carregando={acao === 'cancelar'} aoTocar={() => setDescartar(true)} />
+      ) : undefined}
+    />
+  );
+  const trilha = <LinhaDasEtapas situacoes={situacoes} compacta={faixa === 'compacta'} aoEscolher={irParaEtapa} />;
+
   if (resultado && !sessao) {
     const resumo = resumoDoResultado(resultado);
     return (
-      <Cartao titulo={resumo.titulo} descricao={resumo.descricao ?? undefined}>
-        <ResultadoDaGravacao resultado={resultado} titulo={false} />
-        <LinhaDeAcoes>
-          <Botao rotulo="Fazer outra importação" tipo="primario" aoTocar={resetar} Icone={FileUp} />
-        </LinhaDeAcoes>
-      </Cartao>
+      <View ref={refRaiz} style={estilos.blocos}>
+        {cabecalho}
+        {trilha}
+        <SecaoDaEtapa numero={5} situacao={situacoes[4]} descricao={resumo.descricao ?? undefined}>
+          <Texto variante="bloco" nivel={3}>{resumo.titulo}</Texto>
+          <ResultadoDaGravacao resultado={resultado} titulo={false} />
+          <LinhaDeAcoes>
+            <Botao rotulo="Fazer outra importação" tipo="primario" aoTocar={resetar} Icone={FileUp} />
+          </LinhaDeAcoes>
+        </SecaoDaEtapa>
+      </View>
     );
   }
 
-  const grupos = sessao?.grupos ?? [];
   const selecionaveis = gruposSelecionaveis(grupos);
   const idsSelecionaveis = new Set(selecionaveis.map((g) => g.id));
   const prontosIds = sessao ? idsSelecionaveisProntos(grupos, pode, conferidos) : [];
@@ -518,8 +561,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const temPendentes = selecionaveis.length > 0;
   const motivoConfirmar = sessao ? motivoParaNaoConfirmar(grupos, pode, conferidos, marcados, sessao.hashPrevia) : null;
   const fraseDaGravacao = motivoConfirmar ? null : resumoDaGravacao(grupos, marcados);
+  const lida = !!sessao && (sessao.estado === 'REVISANDO' || sessao.estado === 'CONCLUIDA');
   // O modo só depois de ler: antes, "Lido sem IA" seria uma afirmação sobre o que ainda não aconteceu.
-  const modo = sessao && (sessao.estado === 'REVISANDO' || sessao.estado === 'CONCLUIDA') ? resumoDoModoProcessamento(sessao.modoProcessamento) : null;
+  const modo = lida ? resumoDoModoProcessamento(sessao.modoProcessamento) : null;
   const decisoesAtivasPorDuvida = new Map<string, DecisaoImportacao>();
   for (const dec of sessao?.decisoes ?? []) {
     if (dec.ativa) decisoesAtivasPorDuvida.set(dec.duvidaId, dec);
@@ -532,64 +576,11 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     setSelecionados(proximo);
   };
 
-  // Tela larga (25/11): da faixa larga em diante, o resumo e a próxima etapa vão para a coluna ao lado, grudada ao rolar.
-  // Um botão da próxima etapa por vez, num lugar só: na lateral nessa faixa, nos cartões abaixo dela.
-  // Ultralarga (08/12, "sem faixa vazia"): as etapas saem da coluna (curta, com um vazio embaixo) para a linha do primeiro
-  // cartão, e o resto ocupa a largura toda; o botão da próxima etapa volta para os cartões.
-  const arranjo = arranjoDasEtapas(faixa);
-  const comLateral = arranjo === 'lateral';
-  const noTopo = arranjo === 'topo';
-  // Na coluna das etapas o botão da próxima etapa é a ação de apoio (cor de ação); nos cartões, o principal.
-  const tipoDaProxima = comLateral ? 'acao' : 'primario';
   const duvidas = duvidasVisiveis(sessao?.duvidas);
-  const sugestoesUnicas = duvidasComSugestaoUnica(duvidas).length;
+  const sugestoesUnicas = duvidasComSugestaoUnica(duvidas, pode).length;
   const lendo = acao === 'processar' || sessao?.estado === 'PROCESSANDO';
   const podeLer = !!sessao && sessaoPodeLer(sessao.estado, sessao.arquivos);
-  const botaoLer = podeLer && sessao ? (
-    <View style={estilos.lista}>
-      {sessao.estado === 'ERRO' ? <Alerta tom="atencao" texto={AVISO_LEITURA_NAO_TERMINOU} /> : null}
-      <LinhaDeAcoes>
-        <Botao ref={refLer} rotulo={rotuloDoLer(sessao.estado)} tipo={tipoDaProxima} Icone={sessao.estado === 'ERRO' ? RotateCcw : FileSearch}
-          carregando={acao === 'processar'} desabilitado={!!acao && acao !== 'processar'} motivo="Aguarde a ação em andamento terminar." aoTocar={processar} />
-      </LinhaDeAcoes>
-    </View>
-  ) : null;
-  // Resultado junto dos botões: quem tocou em gravar o vê sem rolar a página.
-  const blocoDoResultado = resultado ? <ResultadoDaGravacao resultado={resultado} /> : null;
-  const botoesDeGravar = sessao && (temPendentes || comErro.length > 0) ? (
-    <View style={estilos.lista}>
-      {temPendentes && fraseDaGravacao ? <Texto variante="suave">{fraseDaGravacao}</Texto> : null}
-      {temPendentes && travados ? <Texto variante="suave">{travados}</Texto> : null}
-      <LinhaDeAcoes>
-        {temPendentes ? (
-          <Botao
-            rotulo={gravaveisSelecionados.length > 0 ? `Gravar selecionados (${gravaveisSelecionados.length})` : 'Gravar selecionados'}
-            tipo={tipoDaProxima}
-            Icone={CheckCircle2}
-            carregando={acao === 'confirmar' && gravando === 'pendentes'}
-            desabilitado={!!motivoConfirmar || (!!acao && !(acao === 'confirmar' && gravando === 'pendentes'))}
-            motivo={motivoConfirmar ?? 'Aguarde a ação em andamento terminar.'}
-            aoTocar={() => gravar(gravaveisSelecionados, 'pendentes')}
-          />
-        ) : null}
-        {comErro.length > 0 ? (
-          <Botao
-            rotulo="Tentar de novo os que deram erro"
-            tipo={temPendentes ? 'secundario' : tipoDaProxima}
-            Icone={RotateCcw}
-            carregando={acao === 'confirmar' && gravando === 'erros'}
-            desabilitado={!sessao.hashPrevia || (!!acao && !(acao === 'confirmar' && gravando === 'erros'))}
-            motivo={!sessao.hashPrevia ? 'Atualize a sessão antes de tentar de novo.' : 'Aguarde a ação em andamento terminar.'}
-            aoTocar={() => gravar(comErro, 'erros')}
-          />
-        ) : null}
-      </LinhaDeAcoes>
-    </View>
-  ) : null;
-  const doGravar = sessao && sessao.grupos.length > 0 ? <>{blocoDoResultado}{erroEm('proxima')}{botoesDeGravar}</> : null;
-  // Etapas (26/11): a atual sai da máquina de estados da sessão; as contagens, do que a tela já tem.
-  const etapaAtual = etapaDaImportacao(sessao, !temPendentes || !motivoConfirmar);
-  const contagens = sessao ? contagensDasEtapas(sessao, pode, { marcados: marcados.size, possiveis: idsSelecionaveis.size }) : null;
+  const aceitaArquivos = !!sessao && sessaoAceitaArquivos(sessao.estado) && !lendo;
 
   const envio = (
     <EnvioDeArquivos
@@ -599,196 +590,251 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       enviando={acao === 'arquivos' || acao === 'texto' ? acao : null}
       ocupado={acao !== null}
       erroDoTexto={erroDoTexto}
-      resultados={envios}
-      erro={erroEm('entrada')}
+      // Com a sessão aberta o resultado do envio fica à vista mesmo com a etapa recolhida (`sempre`).
+      resultados={sessao ? [] : envios}
+      erro={sessao ? null : erroEm('entrada')}
       comImagem={importacaoPorImagemHabilitada}
     />
   );
 
-  // Na linha do topo (ultralarga): o cartão das etapas, sem grudar, com a altura dos vizinhos.
-  const etapasNoTopo = noTopo ? <ColunaDasEtapas fixa={false} atual={etapaAtual} contagens={contagens} /> : null;
-  const naLinhaDoTopo = (cartoes: ReactNode) => (noTopo ? <View style={estilos.linhaDoTopo}>{cartoes}{etapasNoTopo}</View> : cartoes);
-
-  const blocos = (
-    <>
-      {arranjo === 'linha' ? <LinhaDasEtapas atual={etapaAtual} /> : null}
-      {!sessao ? naLinhaDoTopo(
-        <>
-          <Cartao
-            titulo="Enviar arquivos ou texto"
-            descricao="PDFs de treino, DOCX de dieta, planilhas e mensagens num lote só. Você confere os termos e escolhe o que gravar antes de confirmar."
-            style={noTopo ? estilos.enviarNoTopo : undefined}
-          >
-            {envio}
-          </Cartao>
-          <ImportacoesAssistidasEmAberto aoRetomar={retomar} recarregar={recarregarAbertas} style={noTopo ? estilos.emAbertoNoTopo : undefined} />
-        </>,
-      ) : (
-        <>
-          {naLinhaDoTopo(
-          <Cartao
-            titulo="Arquivos da importação"
-            style={noTopo ? estilos.enviarNoTopo : undefined}
-            descricao={`${textoDoEstadoDaSessao(sessao.estado)} · ${plural(sessao.arquivos.length, 'arquivo ou texto', 'arquivos ou textos')}${modo ? ` · ${modo.titulo}` : ''}`}
-            acoes={sessaoPodeCancelar(sessao.estado) ? (
-              <Botao rotulo="Cancelar importação" tipo="perigoTexto" carregando={acao === 'cancelar'} aoTocar={() => setDescartar(true)} />
-            ) : undefined}
-          >
-            {modo?.alertaFallback ? <Alerta tom="atencao" texto={modo.alertaFallback} /> : null}
-            {modo && lidoSemIa(sessao.modoProcessamento) ? (
-              <View style={estilos.lista}>
-                <Texto variante="suave">{DICA_DE_TREINO_DESMONTADO}</Texto>
-                {pode('MODELO_LER') && pode('MODELO_ALTERAR') ? <LinkTexto href={COLAR_TREINO} texto="Colar treino de PDF / Docs" /> : null}
-              </View>
-            ) : null}
-            <ArquivosDaImportacao arquivos={sessao.arquivos} />
-            {/* 2.1: dá para acrescentar arquivos e texto enquanto a sessão está aberta e não está lendo. */}
-            {sessaoAceitaArquivos(sessao.estado) && !lendo ? envio : erroEm('entrada')}
-            {!comLateral && podeLer ? <>{erroEm('proxima')}{botaoLer}</> : null}
-          </Cartao>,
-          )}
-
-          {lendo ? (
-            <Cartao titulo={sessao.leitura?.aguardando ? 'Leitura dos arquivos' : 'Lendo os arquivos…'} descricao={textoDaLeitura(sessao.leitura) ?? 'Acompanhando a leitura.'}>
-              <Texto>{PODE_SAIR_DURANTE_A_LEITURA}</Texto>
-              {esperaLonga ? (
-                <View style={estilos.lista}>
-                  <Alerta tom="atencao" texto={AVISO_DA_ESPERA_LONGA} />
-                  <LinhaDeAcoes>
-                    <Botao rotulo="Continuar esperando" tipo="secundario" aoTocar={continuarEsperando} />
-                    <Botao rotulo="Cancelar importação" tipo="perigoTexto" aoTocar={() => setDescartar(true)} />
-                  </LinhaDeAcoes>
-                </View>
-              ) : <Esqueleto />}
-            </Cartao>
-          ) : null}
-
-          {duvidas.length > 0 ? (
-            <Cartao
-              titulo="Termos para conferir"
-              descricao={`Abreviações e nomes de exercícios ou alimentos que não foram reconhecidos com certeza. ${AVISO_TERMO_NAO_CONFERIDO}`}
-              acoes={sugestoesUnicas > 0 ? (
-                <Botao
-                  rotulo={`Aceitar todas as sugestões (${sugestoesUnicas})`}
-                  tipo="secundario"
-                  carregando={acao === 'aceitar'}
-                  desabilitado={!!acao}
-                  motivo="Aguarde a ação em andamento."
-                  aoTocar={aceitarTodas}
-                />
-              ) : undefined}
-            >
-              {erroEm('duvidas')}
-              <TermosParaConferir
-                duvidas={duvidas}
-                decisoes={decisoesAtivasPorDuvida}
-                edicao={duvidaAtiva ? { id: duvidaAtiva.id, resposta: respostaEscolhida, salvarDicionario } : null}
-                salvando={acao === 'responder' && !respondendo}
-                respondendo={respondendo}
-                revogando={revogando}
-                buscaNaBiblioteca={pode('BIBLIOTECA_LER')}
-                pendente={focoInicial?.tipo === 'termo' ? { id: focoInicial.duvidaId, ref: refTermo } : undefined}
-                aoEditar={(d, resposta, referenciaId) => {
-                  setDuvidaAtiva(d);
-                  setRespostaEscolhida(resposta);
-                  setReferenciaEscolhida(referenciaId);
-                }}
-                aoMudarResposta={(texto) => {
-                  setRespostaEscolhida(texto);
-                  setReferenciaEscolhida(null);
-                }}
-                aoMudarDicionario={setSalvarDicionario}
-                aoSalvar={() => { if (duvidaAtiva) responder(duvidaAtiva, respostaEscolhida, referenciaEscolhida, salvarDicionario, false); }}
-                aoCancelar={() => {
-                  setDuvidaAtiva(null);
-                  setReferenciaEscolhida(null);
-                }}
-                aoResponder={responderDaLinha}
-                aoRevogar={revogar}
-              />
-            </Cartao>
-          ) : null}
-
-          {sessao.estado === 'REVISANDO' && sessao.grupos.length === 0 ? (
-            <Cartao titulo="Nenhum aluno ou plano encontrado">
-              <Alerta
-                tom={sessao.arquivos.length > 0 && sessao.arquivos.every((a) => !!a.erroCodigo) ? 'perigo' : 'atencao'}
-                texto={
-                  sessao.arquivos.some((a) => a.cobertura?.status === 'SEM_TEXTO')
-                    ? 'O arquivo enviado não tem texto selecionável (como um PDF escaneado). Envie um arquivo com texto selecionável ou cole o texto.'
-                    : sessao.arquivos.length > 0 && sessao.arquivos.every((a) => !!a.erroCodigo)
-                      ? 'Não foi possível ler nenhum dos arquivos enviados. Confira o motivo em cada arquivo acima.'
-                      : 'Não foi possível identificar alunos, treinos ou dietas nos arquivos enviados.'
-                }
-              />
-              <LinhaDeAcoes>
-                <Botao rotulo="Cancelar e começar outra" tipo="secundario" aoTocar={() => setDescartar(true)} />
-              </LinhaDeAcoes>
-            </Cartao>
-          ) : null}
-
-          {sessao.grupos.length > 0 ? (
-            <Cartao titulo="Alunos encontrados" descricao="Confira cada aluno, escolha o destino e selecione quais gravar.">
-              {temPendentes ? (
-                <LinhaDeAcoes>
-                  <Botao
-                    rotulo={`Selecionar prontos (${prontosIds.length})`}
-                    tipo="secundario"
-                    desabilitado={prontosIds.length === 0}
-                    motivo="Nenhum aluno pronto."
-                    aoTocar={() => setSelecionados(new Set(prontosIds))}
-                  />
-                  <Botao
-                    rotulo="Limpar seleção"
-                    tipo="fantasma"
-                    desabilitado={marcados.size === 0}
-                    motivo="Nenhum aluno selecionado."
-                    aoTocar={() => setSelecionados(new Set())}
-                  />
-                </LinhaDeAcoes>
-              ) : null}
-
-              {sessao.grupos.map((g, i) => (grupoResumido(g) ? <LinhaResumida key={g.id} grupo={g} /> : (
-                <AlunoParaConferir
-                  key={g.id}
-                  grupo={g}
-                  numero={i + 1}
-                  pode={pode}
-                  conferidos={conferidos}
-                  selecionado={marcados.has(g.id)}
-                  aoSelecionar={idsSelecionaveis.has(g.id) ? (m) => alternarSelecao(g.id, m) : undefined}
-                  aoMudarDestino={(v) => alterarDestinoDoGrupo(g, v)}
-                  aoSalvarCadastro={(m) => salvarCadastro(g, m)}
-                  aoJuntar={(com) => juntar(g, com)}
-                  partes={partes.get(g.id)}
-                  aoJuntarPartes={() => juntarPartes(g, partes.get(g.id) ?? [])}
-                  juntandoPartes={grupoEmAcao === g.id && juntando === g.id}
-                  ocupado={acao !== null}
-                  salvando={acao === 'cadastro' && grupoEmAcao === g.id}
-                  juntando={grupoEmAcao === g.id ? juntando : null}
-                  erro={erroEm(`grupo:${g.id}`)}
-                  refDoDestino={focoInicial?.tipo === 'aluno' && focoInicial.grupoId === g.id ? refAluno : undefined}
-                />
-              )))}
-
-              {comLateral ? null : doGravar}
-            </Cartao>
-          ) : null}
-        </>
-      )}
-    </>
+  // Etapa 1 · Arquivos: antes do envio, a área de soltar; depois, a linha do que foi enviado, "Ver" (a lista) e
+  // "Adicionar arquivos" (a área de novo, 2.1), com o aviso de privacidade no ⓘ ao lado.
+  const etapa1 = !sessao ? (
+    <SecaoDaEtapa numero={1} situacao={situacoes[0]} descricao="PDFs de treino, DOCX de dieta, planilhas e mensagens num lote só. Você confere os termos e escolhe o que gravar antes de confirmar.">
+      {envio}
+    </SecaoDaEtapa>
+  ) : (
+    <SecaoDaEtapa
+      numero={1}
+      situacao={situacoes[0]}
+      resumo={resumoDosArquivos(sessao.arquivos)}
+      forcarAberta={adicionando && aceitaArquivos}
+      acoes={aceitaArquivos ? (
+        <View style={estilos.emLinha}>
+          <Botao rotulo={adicionando ? 'Fechar o envio' : 'Adicionar arquivos'} tipo="secundario" Icone={adicionando ? undefined : FilePlus2}
+            aoTocar={() => setAdicionando(!adicionando)} />
+          {importacaoPorImagemHabilitada ? <DicaDeTexto rotulo="Aviso de privacidade" texto={AVISO_DA_LEITURA_POR_IMAGEM} /> : null}
+        </View>
+      ) : undefined}
+      sempre={<>{erroEm('entrada')}<ResultadosDoEnvio resultados={envios} /></>}
+    >
+      <ArquivosDaImportacao arquivos={sessao.arquivos} />
+      {adicionando && aceitaArquivos ? envio : null}
+    </SecaoDaEtapa>
   );
+
+  // Etapa 2 · Leitura: o botão de ler (o principal da tela antes de ler), a espera da leitura, o "nada encontrado" ou,
+  // lida, a linha do resultado.
+  const nadaEncontrado = !!sessao && sessao.estado === 'REVISANDO' && grupos.length === 0 && !podeLer;
+  const todosIlegiveis = !!sessao && sessao.arquivos.length > 0 && sessao.arquivos.every((a) => !!a.erroCodigo);
+  const dicaSemIa = modo && sessao && lidoSemIa(sessao.modoProcessamento) ? (
+    <View style={estilos.lista}>
+      <Texto variante="suave">{DICA_DE_TREINO_DESMONTADO}</Texto>
+      {pode('MODELO_LER') && pode('MODELO_ALTERAR') ? <LinkTexto href={COLAR_TREINO} texto="Colar treino de PDF / Docs" /> : null}
+    </View>
+  ) : null;
+  // Lendo: só com a sessão em leitura (com o "Ler" tocado, o botão fica com o carregando até a API responder).
+  const etapa2 = !sessao ? <SecaoDaEtapa numero={2} situacao={situacoes[1]} apagada /> : sessao.estado === 'PROCESSANDO' ? (
+    <SecaoDaEtapa numero={2} situacao={situacoes[1]} descricao={textoDaLeitura(sessao.leitura) ?? 'Acompanhando a leitura.'}>
+      <Texto>{PODE_SAIR_DURANTE_A_LEITURA}</Texto>
+      {esperaLonga ? (
+        <View style={estilos.lista}>
+          <Alerta tom="atencao" texto={AVISO_DA_ESPERA_LONGA} />
+          <LinhaDeAcoes>
+            <Botao rotulo="Continuar esperando" tipo="secundario" aoTocar={continuarEsperando} />
+            <Botao rotulo="Cancelar importação" tipo="perigoTexto" aoTocar={() => setDescartar(true)} />
+          </LinhaDeAcoes>
+        </View>
+      ) : <Esqueleto />}
+    </SecaoDaEtapa>
+  ) : podeLer ? (
+    <SecaoDaEtapa numero={2} situacao={situacoes[1]} descricao="Os arquivos são lidos e separados por aluno: cadastro, peso, treino e dieta.">
+      {sessao.estado === 'ERRO' ? <Alerta tom="atencao" texto={AVISO_LEITURA_NAO_TERMINOU} /> : null}
+      {erroEm('ler')}
+      <LinhaDeAcoes>
+        <Botao ref={refLer} rotulo={rotuloDoLer(sessao.estado)} tipo="primario" Icone={sessao.estado === 'ERRO' ? RotateCcw : FileSearch}
+          carregando={acao === 'processar'} desabilitado={!!acao && acao !== 'processar'} motivo="Aguarde a ação em andamento terminar." aoTocar={processar} />
+      </LinhaDeAcoes>
+    </SecaoDaEtapa>
+  ) : nadaEncontrado ? (
+    <SecaoDaEtapa numero={2} situacao={situacoes[1]} sempre={modo?.alertaFallback ? <Alerta tom="atencao" texto={modo.alertaFallback} /> : null}>
+      <Texto variante="bloco" nivel={3}>Nenhum aluno ou plano encontrado</Texto>
+      <Alerta
+        tom={todosIlegiveis ? 'perigo' : 'atencao'}
+        texto={
+          sessao.arquivos.some((a) => a.cobertura?.status === 'SEM_TEXTO')
+            ? 'O arquivo enviado não tem texto selecionável (como um PDF escaneado). Envie um arquivo com texto selecionável ou cole o texto.'
+            : todosIlegiveis
+              ? 'Não foi possível ler nenhum dos arquivos enviados. Confira o motivo em cada arquivo, em "1 · Arquivos".'
+              : 'Não foi possível identificar alunos, treinos ou dietas nos arquivos enviados.'
+        }
+      />
+      <LinhaDeAcoes>
+        <Botao rotulo="Cancelar e começar outra" tipo="secundario" aoTocar={() => setDescartar(true)} />
+      </LinhaDeAcoes>
+    </SecaoDaEtapa>
+  ) : (
+    <SecaoDaEtapa numero={2} situacao={situacoes[1]} resumo={resumoDaLeitura(sessao, pode)}
+      sempre={modo?.alertaFallback ? <Alerta tom="atencao" texto={modo.alertaFallback} /> : null}>
+      {dicaSemIa}
+    </SecaoDaEtapa>
+  );
+
+  // Etapa 3 · Termos: a tabela, "N pendentes" e "Aceitar todas as sugestões (N)" com o ⓘ do que ele conta; tudo
+  // resolvido, recolhe sozinha ("2 termos conferidos") e "Editar" reabre (para desfazer).
+  const etapa3 = !lida ? <SecaoDaEtapa numero={3} situacao={situacoes[2]} apagada /> : duvidas.length === 0 ? (
+    <SecaoDaEtapa numero={3} situacao={situacoes[2]} resumo="Nenhum termo para conferir" />
+  ) : (
+    <SecaoDaEtapa
+      numero={3}
+      situacao={situacoes[2]}
+      rotuloDasPendencias={(n) => plural(n, 'pendente', 'pendentes')}
+      resumo={plural(duvidas.length, 'termo conferido', 'termos conferidos')}
+      rotuloDoVer="Editar"
+      descricao={`Abreviações e nomes de exercícios ou alimentos que não foram reconhecidos com certeza. ${AVISO_TERMO_NAO_CONFERIDO}`}
+      acoes={sugestoesUnicas > 0 ? (
+        <View style={estilos.emLinha}>
+          <Botao rotulo={`Aceitar todas as sugestões (${sugestoesUnicas})`} tipo="secundario" carregando={acao === 'aceitar'}
+            desabilitado={!!acao} motivo="Aguarde a ação em andamento." aoTocar={aceitarTodas} />
+          <DicaDeTexto rotulo="O que o Aceitar todas conta" texto={DICA_DO_ACEITAR_TODAS} />
+        </View>
+      ) : undefined}
+    >
+      {erroEm('duvidas')}
+      <TermosParaConferir
+        duvidas={duvidas}
+        decisoes={decisoesAtivasPorDuvida}
+        edicao={duvidaAtiva ? { id: duvidaAtiva.id, resposta: respostaEscolhida, salvarDicionario } : null}
+        salvando={acao === 'responder' && !respondendo}
+        respondendo={respondendo}
+        revogando={revogando}
+        buscaNaBiblioteca={pode('BIBLIOTECA_LER')}
+        pendente={focoInicial?.tipo === 'termo' ? { id: focoInicial.duvidaId, ref: refTermo } : undefined}
+        aoEditar={(d, resposta, referenciaId) => {
+          setDuvidaAtiva(d);
+          setRespostaEscolhida(resposta);
+          setReferenciaEscolhida(referenciaId);
+        }}
+        aoMudarResposta={(texto) => {
+          setRespostaEscolhida(texto);
+          setReferenciaEscolhida(null);
+        }}
+        aoMudarDicionario={setSalvarDicionario}
+        aoSalvar={() => { if (duvidaAtiva) responder(duvidaAtiva, respostaEscolhida, referenciaEscolhida, salvarDicionario, false); }}
+        aoCancelar={() => {
+          setDuvidaAtiva(null);
+          setReferenciaEscolhida(null);
+        }}
+        aoResponder={responderDaLinha}
+        aoRevogar={revogar}
+      />
+    </SecaoDaEtapa>
+  );
+
+  // Etapa 4 · Escolher o que gravar: "Selecionar prontos (N)" e "Limpar seleção" no cabeçalho (motivo na dica a partir de
+  // 768 px), os cartões dos alunos e, no fim, a barra: o que vai e "Gravar selecionados" com o motivo quando não dá.
+  const motivoDosProntos = prontosIds.length === 0 ? 'Nenhum aluno está pronto: veja o que falta em cada um.' : undefined;
+  const motivoDoLimpar = marcados.size === 0 ? 'Nenhum aluno selecionado.' : undefined;
+  const acoesDaSelecao = temPendentes ? (
+    <>
+      <DicaDoBotao rotulo={`Selecionar prontos (${prontosIds.length})`} motivo={motivoDosProntos}>
+        {(motivo) => <Botao rotulo={`Selecionar prontos (${prontosIds.length})`} tipo="secundario" desabilitado={!!motivoDosProntos} motivo={motivo}
+          aoTocar={() => setSelecionados(new Set(prontosIds))} />}
+      </DicaDoBotao>
+      <DicaDoBotao rotulo={`Limpar seleção (${marcados.size})`} motivo={motivoDoLimpar}>
+        {(motivo) => <Botao rotulo={`Limpar seleção (${marcados.size})`} tipo="secundario" desabilitado={!!motivoDoLimpar} motivo={motivo}
+          aoTocar={() => setSelecionados(new Set())} />}
+      </DicaDoBotao>
+    </>
+  ) : undefined;
+  const barraDeGravar = temPendentes || comErro.length > 0 ? (
+    <View style={[estilos.barra, { borderTopColor: cores.divisor }]}>
+      <View style={estilos.textoDaBarra}>
+        {temPendentes ? <Texto variante="bloco" numerico>{resumoDaBarraDeGravacao(grupos, marcados, pode)}</Texto> : null}
+        {temPendentes && fraseDaGravacao ? <Texto variante="suave">{fraseDaGravacao}</Texto> : null}
+        {temPendentes && travados ? <Texto variante="suave">{travados}</Texto> : null}
+      </View>
+      <LinhaDeAcoes alinhar="fim">
+        {comErro.length > 0 ? (
+          <Botao
+            rotulo="Tentar de novo os que deram erro"
+            tipo={temPendentes ? 'secundario' : 'primario'}
+            Icone={RotateCcw}
+            carregando={acao === 'confirmar' && gravando === 'erros'}
+            desabilitado={!sessao?.hashPrevia || (!!acao && !(acao === 'confirmar' && gravando === 'erros'))}
+            motivo={!sessao?.hashPrevia ? 'Atualize a sessão antes de tentar de novo.' : 'Aguarde a ação em andamento terminar.'}
+            aoTocar={() => gravar(comErro, 'erros')}
+          />
+        ) : null}
+        {temPendentes ? (
+          <Botao
+            rotulo={gravaveisSelecionados.length > 0 ? `Gravar selecionados (${gravaveisSelecionados.length})` : 'Gravar selecionados'}
+            tipo="primario"
+            Icone={CheckCircle2}
+            carregando={acao === 'confirmar' && gravando === 'pendentes'}
+            desabilitado={!!motivoConfirmar || (!!acao && !(acao === 'confirmar' && gravando === 'pendentes'))}
+            motivo={motivoConfirmar ?? 'Aguarde a ação em andamento terminar.'}
+            aoTocar={() => gravar(gravaveisSelecionados, 'pendentes')}
+          />
+        ) : null}
+      </LinhaDeAcoes>
+    </View>
+  ) : null;
+  const etapa4 = !lida || grupos.length === 0 ? <SecaoDaEtapa numero={4} situacao={situacoes[3]} apagada /> : (
+    <SecaoDaEtapa
+      numero={4}
+      situacao={situacoes[3]}
+      resumo={plural(grupos.length, 'aluno conferido', 'alunos conferidos')}
+      rotuloDasPendencias={(n) => plural(n, 'aluno com pendência', 'alunos com pendência')}
+      descricao="Confira cada aluno, escolha o destino e marque quem entra na gravação."
+      acoes={acoesDaSelecao}
+    >
+      {grupos.map((g, i) => (grupoResumido(g) ? <LinhaResumida key={g.id} grupo={g} /> : (
+        <AlunoParaConferir
+          key={g.id}
+          grupo={g}
+          grupos={grupos}
+          duvidas={duvidas}
+          numero={i + 1}
+          pode={pode}
+          conferidos={conferidos}
+          selecionado={marcados.has(g.id)}
+          aoSelecionar={idsSelecionaveis.has(g.id) ? (m) => alternarSelecao(g.id, m) : undefined}
+          aoMudarDestino={(v) => alterarDestinoDoGrupo(g, v)}
+          aoSalvarCadastro={(m) => salvarCadastro(g, m)}
+          aoJuntar={(com) => juntar(g, com)}
+          partes={partes.get(g.id)}
+          aoJuntarPartes={() => juntarPartes(g, partes.get(g.id) ?? [])}
+          juntandoPartes={grupoEmAcao === g.id && juntando === g.id}
+          ocupado={acao !== null}
+          salvando={acao === 'cadastro' && grupoEmAcao === g.id}
+          juntando={grupoEmAcao === g.id ? juntando : null}
+          erro={erroEm(`grupo:${g.id}`)}
+          refDoDestino={focoInicial?.tipo === 'aluno' && focoInicial.grupoId === g.id ? refAluno : undefined}
+        />
+      )))}
+      {erroEm('gravar')}
+      {barraDeGravar}
+    </SecaoDaEtapa>
+  );
+
+  // Etapa 5 · Confirmar: o resultado da última gravação (parcial: a sessão continua) ou a linha do que ela faz.
+  const etapa5 = resultado ? (
+    <SecaoDaEtapa numero={5} situacao={situacoes[4]}>
+      <ResultadoDaGravacao resultado={resultado} />
+    </SecaoDaEtapa>
+  ) : <SecaoDaEtapa numero={5} situacao={situacoes[4]} apagada />;
 
   return (
     <View ref={refRaiz} style={estilos.blocos}>
-      {comLateral ? (
-        <View style={estilos.ladoALado}>
-          <View style={[estilos.blocos, estilos.principal]}>{blocos}</View>
-          <ColunaDasEtapas atual={etapaAtual} contagens={contagens}>
-            {podeLer ? <>{erroEm('proxima')}{botaoLer}</> : doGravar}
-          </ColunaDasEtapas>
-        </View>
-      ) : blocos}
+      {cabecalho}
+      {trilha}
+      {etapa1}
+      {!sessao ? <ImportacoesAssistidasEmAberto aoRetomar={retomar} recarregar={recarregarAbertas} /> : null}
+      {etapa2}
+      {etapa3}
+      {etapa4}
+      {etapa5}
 
       <PainelConfirmacao
         visivel={descartar}
@@ -803,14 +849,15 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   );
 }
 
+/** A tela final (tudo gravado): a trilha com as cinco etapas concluídas. */
+const TODAS_CONCLUIDAS: readonly SituacaoDaEtapa[] = ETAPAS_DA_IMPORTACAO.map(() => ({ estado: 'concluida', pendencias: 0 }));
+
 const estilos = StyleSheet.create({
   // 24 px entre blocos; 8 px dentro de um grupo de texto e ações.
   blocos: { gap: espaco(3) },
   lista: { gap: espaco(1) },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_LATERAL },
-  // Ultralarga: os cartões do topo lado a lado, na mesma altura; o envio fica com a maior parte e as etapas com os 360 delas.
-  linhaDoTopo: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
-  enviarNoTopo: { flex: 2, minWidth: 0 },
-  emAbertoNoTopo: { flex: 1.4, minWidth: 0 },
-  principal: { flex: 1, minWidth: 0 },
+  emLinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  // A barra da gravação fecha a etapa 4: o que vai à esquerda, as ações à direita; quebra no celular.
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(2), borderTopWidth: 1, paddingTop: espaco(2) },
+  textoDaBarra: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, gap: espaco(0.5), paddingTop: espaco(1) },
 });

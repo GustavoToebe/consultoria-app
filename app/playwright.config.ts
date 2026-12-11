@@ -41,7 +41,8 @@ export default defineConfig({
     // Sem `EXPO_PUBLIC_API_URL`, a web chama a API na mesma origem (`/api`), que os testes simulam.
     command: `npx expo export --platform web --output-dir dist-e2e-${PORTA} && node scripts/pos-export-pwa.mjs --dist dist-e2e-${PORTA} && node e2e/servidor.mjs dist-e2e-${PORTA} ${PORTA}`,
     url: `http://localhost:${PORTA}`,
-    env: { EXPO_PUBLIC_API_URL: '' },
+    // As Novidades do e2e são as fictícias (`src/novidades/ficticias.ts`), nunca o conteúdo real de `app/novidades/`.
+    env: { EXPO_PUBLIC_API_URL: '', EXPO_PUBLIC_NOVIDADES_FICTICIAS: '1' },
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
   },

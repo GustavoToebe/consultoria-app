@@ -80,11 +80,19 @@ public class Usuario {
     @Column(name = "modo_do_editor")
     private br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modoDoEditor;
 
+    /** "Ver amanhã" das novidades do painel (V150): adiado enquanto hoje (Brasília) for menor que esta data; nula = nunca adiou. */
+    @Column(name = "novidades_adiadas_ate")
+    private java.time.LocalDate novidadesAdiadasAte;
+
     @Column(name = "criado_em", insertable = false, updatable = false)
     private Instant criadoEm;
 
     @Column(name = "ultimo_login_em")
     private Instant ultimoLoginEm;
+
+    /** Usuário técnico "Suporte da Central" (V149): só o {@code SuporteRepositorio} o cria; nunca tem senha nem aparece na equipe. */
+    @Column(insertable = false, updatable = false)
+    private boolean tecnico;
 
     protected Usuario() {
     }
@@ -157,6 +165,10 @@ public class Usuario {
         return alunoId;
     }
 
+    public boolean isTecnico() {
+        return tecnico;
+    }
+
     public boolean isAtivo() {
         return ativo;
     }
@@ -200,6 +212,14 @@ public class Usuario {
 
     public void alterarModoDoEditor(br.com.treinos.api.consultoria.Consultoria.ModoDoEditor modo) {
         this.modoDoEditor = modo;
+    }
+
+    public java.time.LocalDate getNovidadesAdiadasAte() {
+        return novidadesAdiadasAte;
+    }
+
+    public void adiarNovidadesAte(java.time.LocalDate ate) {
+        this.novidadesAdiadasAte = ate;
     }
 
     /** Toda troca de senha (a própria, pelo link do e-mail ou no primeiro acesso) desliga a senha provisória. */

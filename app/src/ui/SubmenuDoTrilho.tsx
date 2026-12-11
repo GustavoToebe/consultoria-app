@@ -1,4 +1,4 @@
-import { Activity, Briefcase, Layers, Settings, type LucideIcon } from 'lucide-react-native';
+import { Activity, Briefcase, Layers, Megaphone, type LucideIcon } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PointerEvent } from 'react-native';
 
@@ -14,8 +14,8 @@ import { useTeclado } from './usoWeb';
 export const ICONES_DOS_GRUPOS: Record<GrupoDoMenu, LucideIcon> = {
   Acompanhamento: Activity,
   Conteúdo: Layers,
-  Negócio: Briefcase,
-  Configurações: Settings,
+  Vendas: Megaphone,
+  Gestão: Briefcase,
 };
 
 /** `passagem`: aberto pelo mouse ou pelo foco, fecha quando eles saem. `fixo`: aberto por clique, toque ou tecla. */

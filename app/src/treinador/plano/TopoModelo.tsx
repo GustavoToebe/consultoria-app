@@ -1,23 +1,28 @@
 import { router } from 'expo-router';
-import { Save, UserPlus } from 'lucide-react-native';
-import { useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Eye, Save, UserPlus } from 'lucide-react-native';
+import { useState, type ComponentProps, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { Receita } from '../../api/tipos';
-import { LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { seloDoEditor, type SituacaoDoEditor } from '../../dominio/barraDoEditor';
 import { podeAplicarModelo } from '../../dominio/modelos';
 import { mensagemCopiaCriada } from '../../dominio/planoDoAluno';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { AplicarAoAluno } from '../planejamento/AplicarAoAluno';
 import { usoDoModelo } from '../planejamento/modelos';
 import { BarraDoEditor } from './BarraDoEditor';
 import { BotaoDesfazer, desfazerDoEditor, type AcaoDeDesfazer } from './BotaoDesfazer';
-import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
+import { BotaoVerComoAluno, FolhaVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
+import { GrupoDesfazer } from './GrupoDesfazer';
+import { IndicadorDeSalvamento } from './IndicadorDeSalvamento';
 import type { usePlanoEditor } from './usePlanoEditor';
 
 interface PropsDaBarra {
@@ -95,6 +100,122 @@ export function BarraDoModeloDoEditor<C>({ editor, receita, previa, comDesfazer 
       aoSalvar={() => void editor.salvar().then((ok) => avisar(ok ? 'Modelo salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o modelo.'), ok ? 'sucesso' : 'perigo'))} />
   );
 }
+
+/**
+ * Largura do cabeçalho a partir da qual "Ver como o aluno" cabe com o rótulo na linha do título: 320 do título mais as ações
+ * (Aplicar, validação, salvamento, Desfazer/Refazer e Salvar modelo). Abaixo, só o ícone (o nome acessível segue inteiro).
+ */
+const CABE_O_ROTULO_DA_PREVIA = 1300;
+
+interface PropsDoTopo extends PropsDaBarra {
+  /** O botão de estado da validação ("Sem pendências" / "N pendências", `BotaoDeEstadoDaValidacao`), antes do salvamento. */
+  validacao?: ReactNode;
+  /**
+   * Com ele (web a partir de 768 px, `TelaDoEditor cabecalhoRola`): trilha, título e as ações numa faixa só, que rola com a
+   * página. Sem ele (celular): a barra fixa, com o salvamento e Desfazer/Refazer numa linha e as ações na de baixo.
+   */
+  cabecalho?: ComponentProps<typeof Cabecalho>;
+}
+
+/**
+ * Topo dos editores de modelo no arranjo do editor de treino do aluno (10/12): "Ver como o aluno", "Aplicar ao aluno"
+ * (secundário, depois de salvo), o botão da validação, o salvamento ("● Salvo às 14:32", "● Alterações não salvas"),
+ * Desfazer/Refazer e "Salvar modelo" (o primário, na ponta). Sem a faixa fina de estado da `BarraDoEditor` e sem selo do que
+ * o aluno vê (modelo não chega ao aluno). Motivo de botão desabilitado na `DicaDoBotao` (no celular, escrito embaixo).
+ * Mesmo comportamento da `BarraDoModelo`; só o arranjo muda.
+ */
+export function TopoDoModelo({ cabecalho, validacao, situacao, salvoAs, mensagemDeErro, salvando, desabilitado, motivo, aoSalvar, aoRecarregar, receita, previa, desfazer }: PropsDoTopo) {
+  const { pode } = useSessao();
+  const { avisar } = useAviso();
+  const [aplicando, setAplicando] = useState(false);
+  const [aberta, setAberta] = useState<PreviaDoPlano | null>(null);
+  const janela = useWindowDimensions().width;
+  const estreito = janela < LARGURA_MENU_LATERAL;
+  // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa do `TopoDoTreino`).
+  const [largura, setLargura] = useState<number | null>(null);
+  const comRotulo = !estreito && (largura ?? janela - (janela >= LARGURA_MENU_EXPANDIDO ? 240 : 88) - 32) >= CABE_O_ROTULO_DA_PREVIA;
+  const aplicavel = !!receita && usoDoModelo(receita.tipo).aplicavel && podeAplicarModelo(receita.tipo, pode);
+  const pendente = situacao !== 'salvo';
+  const salvamento = <IndicadorDeSalvamento situacao={situacao} salvoAs={salvoAs} mensagemDeErro={mensagemDeErro} />;
+  const grupoDesfazer = desfazer ? <GrupoDesfazer desfazer={desfazer} /> : null;
+  const abrirPrevia = () => { if (previa) setAberta(previa()); };
+
+  const acoes = (
+    <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do editor">
+      {previa ? (comRotulo
+        ? <Botao rotulo="Ver como o aluno" tipo="fantasma" Icone={Eye} aoTocar={abrirPrevia} />
+        : <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={abrirPrevia} />) : null}
+      {aplicavel ? (
+        <DicaDoBotao rotulo="Aplicar ao aluno" motivo={pendente ? 'Salve o modelo antes.' : undefined}>
+          {(m) => (
+            <Botao rotulo={estreito && previa ? 'Aplicar' : 'Aplicar ao aluno'} rotuloAcessivel="Aplicar ao aluno" tipo="secundario" Icone={UserPlus}
+              desabilitado={pendente} motivo={m} aoTocar={() => setAplicando(true)} />
+          )}
+        </DicaDoBotao>
+      ) : null}
+      {validacao}
+      {cabecalho ? <>{salvamento}{grupoDesfazer}</> : null}
+      {situacao === 'conflito'
+        ? <Botao rotulo="Recarregar modelo" aoTocar={aoRecarregar} />
+        : (
+          <DicaDoBotao rotulo="Salvar modelo" motivo={desabilitado ? motivo : undefined}>
+            {(m) => <Botao rotulo="Salvar modelo" Icone={Save} carregando={situacao === 'salvando' || salvando} desabilitado={desabilitado} motivo={m} aoTocar={aoSalvar} />}
+          </DicaDoBotao>
+        )}
+    </View>
+  );
+
+  return (
+    <>
+      {cabecalho ? (
+        // Sobe de camada (o ⓘ abre o balão por cima da configuração, que vem depois na página).
+        <View style={estilos.topo} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
+          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} />
+        </View>
+      ) : (
+        <View style={estilos.barra}>
+          {/* Celular: o salvamento e Desfazer/Refazer numa linha; as ações na de baixo. */}
+          <View style={estilos.estado} testID="estado-do-editor">
+            {salvamento}
+            {grupoDesfazer}
+          </View>
+          {acoes}
+        </View>
+      )}
+      {aberta ? <FolhaVerComoAluno previa={aberta} aoFechar={() => setAberta(null)} /> : null}
+      {aplicando && receita ? (
+        <AplicarAoAluno modelo={receita} aoFechar={() => setAplicando(false)} aoAplicar={(id, nome) => {
+          setAplicando(false);
+          avisar(mensagemCopiaCriada(nome), 'sucesso');
+          router.push(`/treinador/alunos/${id}`);
+        }} />
+      ) : null}
+    </>
+  );
+}
+
+/** O `TopoDoModelo` para os editores que usam o `usePlanoEditor` (treino), no molde da `BarraDoModeloDoEditor`. */
+export function TopoDoModeloDoEditor<C>({ editor, receita, previa, comDesfazer = false, validacao, cabecalho }: {
+  editor: ReturnType<typeof usePlanoEditor<C>>; receita?: Receita | null; previa?: () => PreviaDoPlano; comDesfazer?: boolean;
+  validacao?: ReactNode; cabecalho?: ComponentProps<typeof Cabecalho>;
+}) {
+  const { avisar } = useAviso();
+  const e = editor.estado;
+  if (!e) return null;
+  return (
+    <TopoDoModelo situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} salvando={false}
+      desabilitado={!e.titulo.trim()} motivo="Informe o nome do modelo." aoRecarregar={editor.recarregar} receita={receita} previa={previa}
+      desfazer={comDesfazer ? desfazerDoEditor(editor) : undefined} validacao={validacao} cabecalho={cabecalho}
+      aoSalvar={() => void editor.salvar().then((ok) => avisar(ok ? 'Modelo salvo.' : (editor.falhaAoSalvar() ?? 'Não foi possível salvar o modelo.'), ok ? 'sucesso' : 'perigo'))} />
+  );
+}
+
+const estilos = StyleSheet.create({
+  topo: { zIndex: 2 },
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  estado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1), marginLeft: 'auto', maxWidth: '100%' },
+});
 
 /** Nome do modelo, no topo do conteúdo (a barra só tem estado e ações). */
 export function NomeDoModelo<C>({ editor }: { editor: ReturnType<typeof usePlanoEditor<C>> }) {

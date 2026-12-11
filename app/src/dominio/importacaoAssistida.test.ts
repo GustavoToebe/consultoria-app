@@ -4,10 +4,14 @@ import type { ConfirmacaoResultado, DuvidaImportacao, GrupoImportavel, SessaoDet
 import {
   campoDoErroDoTexto,
   contagensDaSessaoEmAberto,
-  contagensDasEtapas,
   duvidasVisiveis,
-  arranjoDasEtapas,
-  etapaDaImportacao,
+  etapaAtual,
+  faltaDoAluno,
+  resumoDaBarraDeGravacao,
+  resumoDaLeitura,
+  resumoDosArquivos,
+  seloDoAluno,
+  situacaoDasEtapas,
   prazoDaSessao,
   seloDaSessao,
   focoAoEntrar,
@@ -25,7 +29,6 @@ import {
   pedidoDoDestino,
   recarregarDepoisDoErro,
   resumoDaCoberturaDoArquivo,
-  resumoDaSessao,
   resumoDoModoProcessamento,
   duvidasComSugestaoUnica,
   textoDaLeitura,
@@ -131,7 +134,9 @@ test('sem a permissão de ler, peso, treino e dieta aparecem como "—", nunca z
   expect(valor([], 'Peso')).toBe('—');
   expect(valor([], 'Treino')).toBe('—');
   expect(valor(TUDO, 'WhatsApp')).toBeUndefined();
-  expect(linhasDoGrupo(grupo(), com(TUDO)).find((l) => l.rotulo === 'Peso')?.valor).toBe('—');
+  // Com a permissão, o que não veio é "nenhum" (a API mandaria); sem ela, "—" (pode existir e a tela não vê).
+  expect(linhasDoGrupo(grupo(), com(TUDO)).map((l) => l.valor)).toEqual(['nenhum', 'nenhum', 'nenhum']);
+  expect(linhasDoGrupo(grupo(), com([])).map((l) => l.valor)).toEqual(['—', '—', '—']);
 });
 
 test('dieta resume suplementos e medicação só em contagem; medicação só com ERGOGENICO_LER; zero não aparece', () => {
@@ -147,8 +152,13 @@ test('dieta resume suplementos e medicação só em contagem; medicação só co
 test('candidatos e "Criar aluno novo" numa escolha só; sem permissão, a opção fica desabilitada com o motivo', () => {
   const g = grupo({ treino: { sessoes: [{}] }, candidatos: [{ alunoId: 'a1', nome: 'Aluna Cadastrada', motivo: 'NOME' }] });
   const opcoes = opcoesDoDestino(g, com(TUDO));
-  expect(opcoes.map((o) => o.rotulo)).toEqual(['Aluna Cadastrada · mesmo nome', 'Criar aluno novo', 'Salvar como modelo', 'Ignorar']);
+  expect(opcoes.map((o) => o.rotulo)).toEqual(['É o aluno Aluna Cadastrada (já cadastrado)', 'Criar aluno novo', 'Salvar como modelo', 'Ignorar']);
+  // Cada cartão explica o que faz; o candidato diz o porquê da semelhança e quem é (o link da ficha).
+  expect(opcoes[0]).toMatchObject({ alunoId: 'a1', descricao: 'Parecido pelo mesmo nome. Os dados entram na ficha dele.' });
+  expect(opcoes.every((o) => o.descricao.length > 0)).toBe(true);
   expect(opcoes.every((o) => !o.desabilitada)).toBe(true);
+  const porEmail = opcoesDoDestino(grupo({ candidatos: [{ alunoId: 'a2', nome: 'Outra', motivo: 'EMAIL' }] }), com(TUDO));
+  expect(porEmail[0].descricao).toMatch(/mesmo e-mail/);
 
   const restritas = opcoesDoDestino(g, com([]));
   expect(restritas.find((o) => o.valor === 'NOVO')).toMatchObject({ desabilitada: true, motivo: 'Seu perfil não permite gravar treino e pasta.' });
@@ -162,7 +172,7 @@ test('com candidato e destino "criar", nada vem marcado até o treinador respond
   expect(valorDoDestino(g, new Set(['g1']))).toBe('NOVO');
   expect(valorDoDestino(grupo(), new Set())).toBe('NOVO');
   expect(valorDoDestino(grupo({ destino: 'VINCULAR_EXISTENTE', alunoExistenteId: 'a1' }), new Set())).toBe('aluno:a1');
-  expect(motivoParaNaoConfirmar([g], com(TUDO))).toBe('Diga se Aluna Fictícia é um aluno já cadastrado ou um aluno novo.');
+  expect(motivoParaNaoConfirmar([g], com(TUDO))).toBe('Escolha o destino de Aluna Fictícia.');
   expect(motivoParaNaoConfirmar([g], com(TUDO), new Set(['g1']))).toBeNull();
 });
 
@@ -333,71 +343,111 @@ describe('termos para conferir e resumo da sessão', () => {
     duvidas: [duvida('x', 'sup'), duvida('y', 'rosca', { resolvida: true }), duvida('z', '')],
   };
 
-  it('conta arquivos lidos, alunos, treinos, dietas e termos pendentes', () => {
-    expect(resumoDaSessao(sessao, () => true)).toEqual({
-      linhas: [
-        { rotulo: 'Arquivos lidos', valor: '2 de 3' },
-        { rotulo: 'Alunos encontrados', valor: '3' },
-        { rotulo: 'Treinos encontrados', valor: '2' },
-        { rotulo: 'Dietas encontradas', valor: '1' },
-      ],
-      termosPendentes: 1,
-    });
-  });
-
-  it('sem permissão de ler treino e dieta mostra "—", nunca zero', () => {
-    const { linhas } = resumoDaSessao(sessao, () => false);
-    expect(linhas.map((l) => l.valor)).toEqual(['2 de 3', '3', '—', '—']);
-  });
-
-  it('antes de ler só conta os arquivos enviados', () => {
-    expect(resumoDaSessao({ ...sessao, estado: 'RECEBENDO', grupos: [], duvidas: [] }, () => true)).toEqual({
-      linhas: [
-        { rotulo: 'Arquivos enviados', valor: '3' },
-        { rotulo: 'Alunos encontrados', valor: '—' },
-        { rotulo: 'Treinos encontrados', valor: '—' },
-        { rotulo: 'Dietas encontradas', valor: '—' },
-      ],
-      termosPendentes: null,
-    });
-  });
-
-  describe('etapa atual (máquina de estados → 5 etapas)', () => {
+  describe('situação das etapas (10/12)', () => {
+    const estados = (x: Parameters<typeof situacaoDasEtapas>[0], conferidos: ReadonlySet<string> = new Set()) =>
+      situacaoDasEtapas(x, () => true, conferidos).map((e) => e.estado);
     const resolvidas = { ...sessao, duvidas: [duvida('y', 'rosca', { resolvida: true }), duvida('z', '')] };
     it.each([
-      ['sem sessão', null, false, 1],
-      ['sessão sem arquivo', { ...sessao, estado: 'RASCUNHO' as const, arquivos: [] }, false, 1],
-      ['recebendo', { ...sessao, estado: 'RECEBENDO' as const }, false, 2],
-      ['lendo', { ...sessao, estado: 'PROCESSANDO' as const }, false, 2],
-      ['erro de leitura', { ...sessao, estado: 'ERRO' as const }, false, 2],
-      ['lida sem aluno encontrado', { ...sessao, grupos: [] }, true, 2],
-      ['termo pendente', sessao, true, 3],
-      ['sem termo, seleção inválida', resolvidas, false, 4],
-      ['sem termo, pronto para gravar', resolvidas, true, 5],
-      ['concluída', { ...sessao, estado: 'CONCLUIDA' as const }, false, 5],
-    ])('%s', (_nome, s, pronto, etapa) => {
-      expect(etapaDaImportacao(s, pronto)).toBe(etapa);
+      ['sem sessão', null, ['atual', 'pendente', 'pendente', 'pendente', 'pendente']],
+      ['sessão sem arquivo', { ...sessao, estado: 'RASCUNHO' as const, arquivos: [] }, ['atual', 'pendente', 'pendente', 'pendente', 'pendente']],
+      ['recebendo', { ...sessao, estado: 'RECEBENDO' as const, grupos: [], duvidas: [] }, ['concluida', 'atual', 'pendente', 'pendente', 'pendente']],
+      ['lendo', { ...sessao, estado: 'PROCESSANDO' as const, grupos: [], duvidas: [] }, ['concluida', 'atual', 'pendente', 'pendente', 'pendente']],
+      ['erro de leitura', { ...sessao, estado: 'ERRO' as const }, ['concluida', 'atual', 'pendente', 'pendente', 'pendente']],
+      ['lida sem aluno nem termo', { ...sessao, grupos: [], duvidas: [] }, ['concluida', 'atual', 'pendente', 'pendente', 'pendente']],
+      ['termo aberto: a 3 é a atual e a 4 fica pendente', sessao, ['concluida', 'concluida', 'atual', 'pendente', 'pendente']],
+      ['termos resolvidos: a 4 é a atual', resolvidas, ['concluida', 'concluida', 'concluida', 'atual', 'pendente']],
+      ['arquivo acrescentado na revisão espera a leitura', { ...resolvidas, arquivos: [...resolvidas.arquivos, { ...arquivo('d'), estado: 'RECEBIDO' }] },
+        ['concluida', 'atual', 'concluida', 'pendente', 'pendente']],
+      ['todos gravados ou ignorados', { ...resolvidas, grupos: [g('1', { estado: 'IMPORTADO' }), g('2', { estado: 'IGNORADO' })] },
+        ['concluida', 'concluida', 'concluida', 'concluida', 'concluida']],
+      ['concluída', { ...sessao, estado: 'CONCLUIDA' as const, duvidas: [] }, ['concluida', 'concluida', 'concluida', 'concluida', 'concluida']],
+    ])('%s', (_nome, x, esperado) => {
+      expect(estados(x)).toEqual(esperado);
+    });
+
+    it('etapa atual: a primeira não concluída; tudo concluído, a 5', () => {
+      expect(etapaAtual(situacaoDasEtapas(null, () => true))).toBe(1);
+      expect(etapaAtual(situacaoDasEtapas(sessao, () => true))).toBe(3);
+      expect(etapaAtual(situacaoDasEtapas({ ...sessao, estado: 'CONCLUIDA', duvidas: [] }, () => true))).toBe(5);
+    });
+
+    it('pendências: termos abertos na 3; na 4, alunos com "Falta: …" ou com erro, nunca o que só tem termo aberto', () => {
+      const comAluno = {
+        ...sessao,
+        grupos: [
+          g('1'),
+          g('2', { candidatos: [{ alunoId: 'a1', nome: 'Parecido', motivo: 'NOME' as const }] }),
+          g('3', { estado: 'ERRO', erroCodigo: 'ERRO_AO_GRAVAR' }),
+          g('4', { estado: 'COM_DUVIDAS' }),
+        ],
+      };
+      expect(situacaoDasEtapas(comAluno, () => true).map((e) => e.pendencias)).toEqual([0, 0, 1, 2, 0]);
+      // Respondido o aluno parecido, sobra só o erro.
+      expect(situacaoDasEtapas(comAluno, () => true, new Set(['2']))[3].pendencias).toBe(1);
+      // Antes de ler nada é pendência.
+      expect(situacaoDasEtapas({ ...comAluno, estado: 'RECEBENDO' }, () => true).map((e) => e.pendencias)).toEqual([0, 0, 0, 0, 0]);
     });
   });
 
-  it('contagens das etapas: as da sessão, a seleção e os gravados; antes de ler, "—"', () => {
-    const lida = { ...sessao, grupos: [...sessao.grupos, g('4', { estado: 'IMPORTADO' })] };
-    expect(contagensDasEtapas(lida, () => true, { marcados: 1, possiveis: 3 })).toEqual([
-      [{ rotulo: 'Arquivos enviados', valor: '3' }],
-      [
-        { rotulo: 'Arquivos lidos', valor: '2 de 3' },
-        { rotulo: 'Alunos encontrados', valor: '4' },
-        { rotulo: 'Treinos encontrados', valor: '2' },
-        { rotulo: 'Dietas encontradas', valor: '1' },
-      ],
-      [{ rotulo: 'Termos pendentes', valor: '1', atencao: true }],
-      [{ rotulo: 'Selecionados', valor: '1 de 3' }],
-      [{ rotulo: 'Já gravados', valor: '1' }],
-    ]);
-    const antes = contagensDasEtapas({ ...sessao, estado: 'RECEBENDO', grupos: [], duvidas: [] }, () => true, { marcados: 0, possiveis: 0 });
-    expect(antes.flat().map((c) => c.valor)).toEqual(['3', '—', '—', '—', '—', '—', '—', '—']);
-    const semTermo = contagensDasEtapas({ ...sessao, duvidas: [] }, () => true, { marcados: 0, possiveis: 3 });
-    expect(semTermo[2]).toEqual([{ rotulo: 'Termos pendentes', valor: 'Nenhum', atencao: false }]);
+  it('linha da etapa 1: um arquivo com o nome, páginas e modo; vários, a contagem e os primeiros nomes', () => {
+    const lido = { ...arquivo('plano.pdf'), modo: 'IA' as const, cobertura: { status: 'COMPLETA' as const, paginasTotal: 4, paginasLidas: 4 } };
+    expect(resumoDosArquivos([lido])).toBe('1 arquivo lido: plano.pdf · 4 de 4 páginas lidas · Lido com IA');
+    expect(resumoDosArquivos([arquivo('mensagens')])).toBe('1 arquivo enviado: mensagens');
+    expect(resumoDosArquivos([arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL')])).toBe('1 arquivo não lido: ruim.pdf');
+    expect(resumoDosArquivos([lido, arquivo('b.pdf', 'ARQUIVO_ILEGIVEL'), arquivo('c.pdf')])).toBe('3 arquivos lidos: plano.pdf, b.pdf e mais 1 · 1 não lido');
+    expect(resumoDosArquivos([arquivo('a'), arquivo('b')])).toBe('2 arquivos enviados: a, b');
+  });
+
+  it('linha da etapa 2 e barra da gravação: treino e dieta só com a permissão de ler, nunca zero falso', () => {
+    const lida = { grupos: sessao.grupos, modoProcessamento: { modoEfetivo: 'IA' as const, fallbackParaRegras: false } };
+    expect(resumoDaLeitura(lida, () => true)).toBe('Lido com IA · 3 alunos · 2 treinos · 1 dieta');
+    expect(resumoDaLeitura(lida, () => false)).toBe('Lido com IA · 3 alunos');
+    expect(resumoDaBarraDeGravacao(sessao.grupos, new Set(['1', '3']), () => true)).toBe('2 alunos selecionados · 1 treino · 0 dietas');
+    expect(resumoDaBarraDeGravacao(sessao.grupos, new Set(['2']), com(['TREINO_LER']))).toBe('1 aluno selecionado · 1 treino');
+  });
+});
+
+describe('o que falta em cada aluno (selo do cartão)', () => {
+  const termo = (id: string, arquivoOrigem: string, resolvida = false): DuvidaImportacao => ({
+    id, tipo: 'EXERCICIO_NAO_RECONHECIDO', termoOriginal: id, trechoOriginal: '', arquivoOrigem, ocorrencias: 1, sugestoes: [], resolvida,
+  });
+  const parecido = { candidatos: [{ alunoId: 'a1', nome: 'Aluna Cadastrada', motivo: 'NOME' as const }] };
+
+  it('diz exatamente o que impede gravar; termo aberto não impede', () => {
+    expect(faltaDoAluno(grupo(parecido), com(TUDO))).toBe('Falta: escolher destino');
+    expect(faltaDoAluno(grupo(parecido), com(TUDO), new Set(['g1']))).toBeNull();
+    expect(faltaDoAluno(grupo({ origemDoNome: 'AUSENTE' }), com(TUDO))).toBe('Falta: informar o nome');
+    expect(faltaDoAluno(grupo({ destino: 'VINCULAR_EXISTENTE', alunoExistenteId: null }), com(TUDO))).toBe('Falta: escolher o aluno');
+    expect(faltaDoAluno(grupo({ treino: { sessoes: [] } }), com([]))).toBe('Falta: escolher outro destino');
+    expect(faltaDoAluno(grupo({ estado: 'COM_DUVIDAS' }), com(TUDO))).toBeNull();
+    expect(faltaDoAluno(grupo({ destino: 'IGNORAR' }), com(TUDO))).toBeNull();
+  });
+
+  it('"Pronto" e "Selecionar prontos" saem da mesma regra: todo pronto selecionável tem o selo Pronto', () => {
+    const grupos = [
+      grupo({ id: 'a' }),
+      grupo({ id: 'b', ...parecido }),
+      grupo({ id: 'c', estado: 'COM_DUVIDAS', arquivosOrigem: ['c.pdf'] }),
+      grupo({ id: 'd', origemDoNome: 'AUSENTE' }),
+      grupo({ id: 'e', destino: 'IGNORAR' }),
+      grupo({ id: 'f', estado: 'ERRO', erroCodigo: 'ERRO_AO_GRAVAR' }),
+    ];
+    const duvidas = [termo('t1', 'c.pdf'), termo('t2', 'c.pdf'), termo('t3', 'c.pdf', true)];
+    const selos = (id: string) => seloDoAluno(grupos.find((x) => x.id === id)!, grupos, duvidas, com(TUDO));
+    const prontos = idsSelecionaveisProntos(grupos, com(TUDO));
+    expect(prontos).toEqual(['a', 'c']);
+    for (const id of prontos) expect(selos(id)[0]).toEqual({ texto: 'Pronto', tipo: 'sucesso' });
+    // Termo aberto do arquivo, só dele: a contagem; o selo do que falta não aparece.
+    expect(selos('c')).toEqual([{ texto: 'Pronto', tipo: 'sucesso' }, { texto: '2 termos a conferir', tipo: 'atencao' }]);
+    expect(selos('b')).toEqual([{ texto: 'Falta: escolher destino', tipo: 'atencao' }]);
+    expect(selos('d')).toEqual([{ texto: 'Falta: informar o nome', tipo: 'atencao' }]);
+    expect(selos('e')).toEqual([{ texto: 'Vai ser ignorado', tipo: 'neutro' }]);
+    expect(selos('f')).toEqual([{ texto: 'Com erro', tipo: 'perigo' }]);
+  });
+
+  it('arquivo com mais de um aluno: "Termos a conferir", sem número que a tela não tem', () => {
+    const grupos = [grupo({ id: 'a', estado: 'COM_DUVIDAS', arquivosOrigem: ['x.pdf'] }), grupo({ id: 'b', arquivosOrigem: ['x.pdf'] })];
+    expect(seloDoAluno(grupos[0], grupos, [termo('t1', 'x.pdf')], com(TUDO))[1]).toEqual({ texto: 'Termos a conferir', tipo: 'atencao' });
   });
 });
 
@@ -480,6 +530,11 @@ test('motivo da contingência dito com clareza e contagem da leitura em andament
   expect(textoDoModoDoArquivo({ modo: 'REGRAS', motivoFallback: 'ERRO_DEFINITIVO' })).toEqual({ texto: 'A IA não conseguiu ler este documento, então foi lido sem IA.', atencao: true });
   const antigo = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: true, motivoFallback: 'MOTIVO_QUE_O_APP_NAO_CONHECE' });
   expect(antigo.alertaFallback).toBe('A IA não pôde ler e foi lido sem IA. Confira os termos e os alunos com atenção.');
+  // PDF no formato conhecido: lido por regra fixa de propósito, sem âmbar nem alerta de falha.
+  expect(textoDoModoDoArquivo({ modo: 'REGRAS', motivoFallback: 'FORMATO_CONHECIDO' })).toEqual({ texto: 'Lido por formato conhecido', atencao: false });
+  const conhecido = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: false, motivoFallback: 'FORMATO_CONHECIDO' });
+  expect(conhecido.titulo).toBe('Lido por formato conhecido');
+  expect(conhecido.alertaFallback).toBeNull();
   const desligado = resumoDoModoProcessamento({ modoEfetivo: 'REGRAS', fallbackParaRegras: false, motivoFallback: 'ENVIO_DESLIGADO' });
   expect(desligado.alertaFallback).toBeNull();
   expect(desligado.descricao).toBe('Lido sem IA, por regras fixas. Confira os termos antes de gravar.');
@@ -507,7 +562,10 @@ test('só a sugestão única da biblioteca entra no "Aceitar todas as sugestões
     duvida('e', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Feita', referenciaId: 'r5' }], true),
     duvida('f', 'OUTRO_TERMO', [{ termo: 'Z', referenciaId: 'r6' }]),
   ];
-  expect(duvidasComSugestaoUnica(lista).map((d) => d.id)).toEqual(['a', 'b']);
+  expect(duvidasComSugestaoUnica(lista, () => true).map((d) => d.id)).toEqual(['a', 'b']);
+  // Como o servidor: quem não lê treino não aceita exercício; quem não lê dieta não aceita alimento.
+  expect(duvidasComSugestaoUnica(lista, (p) => p === 'DIETA_LER').map((d) => d.id)).toEqual(['b']);
+  expect(duvidasComSugestaoUnica(lista, (p) => p === 'TREINO_LER').map((d) => d.id)).toEqual(['a']);
 });
 
 test('planilha .xls antiga pede para salvar como .xlsx', () => {
@@ -670,11 +728,5 @@ describe('coluna Arquivo dos termos', () => {
     expect(termosDeVariosArquivos([{ arquivoOrigem: '  ' }, { arquivoOrigem: '' }])).toBe(false);
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: 'b.pdf' }])).toBe(true);
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: '' }])).toBe(true);
-  });
-});
-
-describe('arranjoDasEtapas (pela faixa da área de conteúdo)', () => {
-  it('linha compacta abaixo da faixa larga, coluna grudada na larga e cartão na linha do topo na ultralarga', () => {
-    expect((['compacta', 'normal', 'larga', 'ultralarga'] as const).map(arranjoDasEtapas)).toEqual(['linha', 'linha', 'lateral', 'topo']);
   });
 });

@@ -152,7 +152,11 @@ for (const largura of [390, 1280]) {
 
     test('convite de equipe: vazio marca código e senha; 404 no topo; 422 da senha no campo', async ({ page }) => {
       const aceite = rotaTrocavel(erroApi(404, 'Convite não encontrado ou vencido.'));
-      const { errosDaPagina } = await simularApi(page, { 'POST /publico/convites-equipe/aceitar': aceite.rota });
+      const { errosDaPagina } = await simularApi(page, {
+        'POST /publico/convites-equipe/aceitar': aceite.rota,
+        'POST /publico/convites-equipe/consultar': erroApi(404, 'Convite não encontrado ou vencido.'),
+        'POST /publico/convites-equipe/enviar-codigo': { status: 202, corpo: { aceito: true } },
+      });
       const codigo = page.getByLabel('Código do convite de equipe', { exact: true });
       const senha = page.getByLabel('Crie uma senha', { exact: true });
       const confirmacao = page.getByLabel('Confirmar senha', { exact: true });
@@ -165,7 +169,10 @@ for (const largura of [390, 1280]) {
       await expect(codigo).toBeFocused();
       expect(aceite.estado.chamadas).toBe(0);
 
-      await codigo.fill('codigo-ficticio');
+      await codigo.fill('e'.repeat(43));
+      // O aceite pede o código de 6 dígitos do e-mail (10/12): envia e digita antes de criar.
+      await page.getByRole('button', { name: 'Enviar código', exact: true }).click();
+      await page.getByLabel('Código de 6 dígitos', { exact: true }).fill('123456');
       await senha.fill('senha-ficticia-1');
       await confirmacao.fill('senha-ficticia-1');
       await criar.click();
@@ -194,10 +201,10 @@ for (const largura of [390, 1280]) {
       await expect(criar).toBeEnabled();
       expect(consulta.estado.chamadas).toBe(1);
 
-      consulta.estado.valor = { status: 200, corpo: { consultoria: MARCA } };
+      consulta.estado.valor = { status: 200, corpo: { consultoria: MARCA, papel: 'Assistente', emailMascarado: 'p***@exemplo.com', exigeCodigo: true } };
       await page.getByRole('button', { name: 'Tentar de novo', exact: true }).click();
       await expect(aviso).toHaveCount(0);
-      await expect(page.getByText(`Crie sua senha para entrar na equipe de ${MARCA.nome}.`)).toBeVisible();
+      await expect(page.getByText(`Entre na equipe de ${MARCA.nome} como Assistente. Confirme o seu e-mail e crie sua senha.`)).toBeVisible();
       expect(consulta.estado.chamadas).toBe(2);
       expect(errosDaPagina).toEqual([]);
     });

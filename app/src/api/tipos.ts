@@ -66,6 +66,8 @@ export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; s
 export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 
 export interface EuResponse {
+  /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
+  suporte?: { operadorNome: string; expiraEm: string };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;
@@ -160,9 +162,15 @@ export interface NotaInternaDosTermos {
 /** `GET /publico/termos` (sem login): os mesmos documentos do `GET /termos` (com o contato genérico), sem o aceite. */
 export type TermosPublicos = Omit<TermosVigentes, 'aceito' | 'aceitoEm' | 'notasInternas'>;
 
-/** `POST /publico/convites-equipe/consultar`: só a marca da consultoria (nada de quem foi convidado). */
+/**
+ * `POST /publico/convites-equipe/consultar`: a marca da consultoria, o papel (nome do perfil), o e-mail convidado mascarado
+ * ("m***@exemplo.com") e se o aceite pede o código de 6 dígitos do e-mail (o convite da Central não pede).
+ */
 export interface ConviteEquipePublico {
   consultoria: Marca;
+  papel: string;
+  emailMascarado: string;
+  exigeCodigo: boolean;
 }
 
 export interface ConvitePublico {
@@ -2352,3 +2360,11 @@ export interface ErgogenicoDaBiblioteca {
   observacao: string | null;
 }
 export type ErgogenicoDaBibliotecaRequest = Omit<ErgogenicoDaBiblioteca, 'id'>;
+
+/** Estado "já vi" das novidades do painel, por usuário (`GET /novidades/estado`; os dois POST devolvem o estado novo). */
+export interface EstadoDasNovidades {
+  /** Ids (`id` do frontmatter) já vistos por este usuário. */
+  vistas: string[];
+  /** "Ver amanhã" foi tocado hoje (dia de Brasília): a janela de entrada não abre. */
+  adiadoHoje: boolean;
+}

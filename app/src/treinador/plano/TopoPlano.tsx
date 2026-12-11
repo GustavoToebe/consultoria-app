@@ -1,20 +1,23 @@
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
-import { CheckCircle2, FileDown, Loader, Save, Send } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { CheckCircle2, Eye, FileDown, Loader, Save, Send } from 'lucide-react-native';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { listarPlanos, versaoPlano } from '../../api/rotas';
+import { baixarFotoDePerfilDoAluno, listarPlanos, versaoPlano } from '../../api/rotas';
 import type { ConteudoDieta, ConteudoTreino, Problema, ResultadoValidacao, TipoPlano } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { localizar } from '../../dominio/caminhos';
 import { textoDosProblemas, uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
-import { infoDoPlano, motivoSemPublicar, seloDoEditor } from '../../dominio/barraDoEditor';
+import { motivoSemPublicar, visibilidadeDoPlano } from '../../dominio/barraDoEditor';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
+import { espaco, fontes, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
+import { Cabecalho } from '../../ui/Cabecalho';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
+import { FotoDePerfil } from '../../ui/FotoDePerfil';
 import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { textoDoErro } from '../../ui/erros';
@@ -26,8 +29,12 @@ import { Texto } from '../../ui/Texto';
 import { gerarPdfDoPlano } from '../gerarPdf';
 import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { PERMISSOES_DO_PLANO } from '../../dominio/permissoes';
-import { BarraDoEditor } from './BarraDoEditor';
-import { BotaoVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
+import { desfazerDoEditor } from './BotaoDesfazer';
+import { useDuasColunas } from './ColunasDoEditor';
+import { FolhaVerComoAluno, type PreviaDoPlano } from './FolhaVerComoAluno';
+import { GrupoDesfazer } from './GrupoDesfazer';
+import { IndicadorDeSalvamento } from './IndicadorDeSalvamento';
+import { SeloDeVisibilidade } from './SeloDeVisibilidade';
 import type { usePlanoEditor } from './usePlanoEditor';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import { escolhaInicial, rotuloAgendado, textoDoPublicado, type EscolhaDaLiberacao } from '../../dominio/liberacaoDePlano';
@@ -260,59 +267,114 @@ export function useAcoesDoPlano<C>({ tipo, editor, aoProblemas }: Props<C>) {
 }
 
 /**
- * Barra fixa do editor do plano do aluno (dieta e mobilidade): um selo de estado (`seloDoEditor`), uma linha com período e
- * publicação e as ações PDF, Validar, Salvar rascunho e Publicar (o único primário). No celular PDF e Validar viram ícones.
- * O resultado da validação vai para o pai (`aoProblemas`) e aparece no `ProblemasDoPlano`. Nada é salvo sozinho.
- *
- * "Ver como o aluno" (C34, D1 e D6): só no treino e na dieta, fora do `escritaLiberada` (quem só lê o plano também vê). É a
- * `BotaoVerComoAluno`, a mesma peça do cabeçalho dos modelos, com uma cópia do que está na tela ao tocar, salvo ou não.
+ * Largura do cabeçalho a partir da qual "Ver como o aluno" e "PDF" cabem com o rótulo na linha do título (a mesma conta do
+ * `treino/TopoDoTreino`: 320 do título mais as ações com o salvamento e o Desfazer/Refazer).
  */
-export function BarraDoPlano<C>(props: Props<C>) {
-  const { width } = useWindowDimensions();
-  const estreito = width < LARGURA_MENU_LATERAL;
+const CABEM_OS_ROTULOS = 1540;
+
+/** Quem só consulta (mobilidade fora do plano): o motivo fica à vista no lugar de Salvar e Publicar. */
+const SO_CONSULTA = 'Disponível em outro plano: dá para consultar, mas não salvar nem publicar.';
+
+interface PropsDoTopo<C> extends Props<C> {
+  nomeDoAluno: string | null;
+  /**
+   * Com ele (web a partir de 768 px, `TelaDoEditor cabecalhoRola`): trilha, título com o selo do que o aluno vê e as ações
+   * numa faixa só, que rola com a página. Sem ele (celular): a barra fixa, com o estado numa linha e as ações na de baixo.
+   */
+  cabecalho?: ComponentProps<typeof Cabecalho>;
+  /**
+   * O botão de estado da validação (`BotaoDeEstadoDaValidacao`), montado pelo editor com a regra dele e o `validar` daqui.
+   * Nulo (a dieta antes da primeira validação: não há regra local para dizer "Pronto para publicar"): o "Validar" simples.
+   */
+  validacao?: (validar: () => void, validando: boolean) => ReactNode;
+}
+
+/**
+ * Topo do editor do plano de dieta e de mobilidade do aluno (10/12, o arranjo do `treino/TopoDoTreino`, sem a faixa fina de
+ * estado): na linha do título, o selo do que o aluno vê depois do ⓘ e a foto do aluno antes do título (só em duas colunas);
+ * à direita, "Ver como o aluno" (só dieta) e o PDF discretos (só o ícone quando o rótulo não cabe), a validação, o salvamento
+ * ("● Salvo às 14:32"), Desfazer e Refazer, "Salvar rascunho" e "Publicar" (o único primário). O período mora na dica do
+ * Título da configuração. Os motivos dos botões desabilitados vão na `DicaDoBotao`. Nada é salvo sozinho.
+ * shortcut: o `treino/TopoDoTreino` é o mesmo arranjo com o botão de pendências do treino; juntar os dois quando o dono do treino quiser.
+ */
+export function TopoDoPlano<C>({ nomeDoAluno, cabecalho, validacao, ...props }: PropsDoTopo<C>) {
   const a = useAcoesDoPlano(props);
+  const { editor } = props;
+  const duas = useDuasColunas();
+  const janela = useWindowDimensions().width;
+  const estreito = janela < LARGURA_MENU_LATERAL;
+  // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa da `TelaDoEditor`).
+  const [largura, setLargura] = useState<number | null>(null);
+  const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
   if (!a) return null;
   const e = a.estado;
-  const { editor } = props;
-  const selo = seloDoEditor(a.situacao, editor.salvoAs, { versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar });
-  const info = a.escritaLiberada
-    ? `${infoDoPlano({ inicio: e.inicio, fim: e.fim, daPasta: !!e.plano.pastaId, publicadoEm: a.ultima?.publicadoEm ?? null })}${a.agendado ? ` · ${a.agendado.toLowerCase()}` : ''}`
-    : 'Disponível em outro plano: dá para consultar, mas não salvar nem publicar.';
+  const comRotulos = !estreito && (largura ?? janela - (janela >= LARGURA_MENU_EXPANDIDO ? 240 : 88) - 32) >= CABEM_OS_ROTULOS;
+  const visibilidade = visibilidadeDoPlano({
+    versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar, publicadoEm: a.ultima?.publicadoEm ?? e.plano.publicadoEm, agendado: a.agendado,
+  });
+  const salvamento = <IndicadorDeSalvamento situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} />;
+  const desfazer = <GrupoDesfazer desfazer={desfazerDoEditor(editor)} />;
+  const soConsulta = <Texto variante="suave" style={estilos.soConsulta}>{SO_CONSULTA}</Texto>;
+
+  const acoes = (
+    <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do editor">
+      {a.comPrevia ? (comRotulos
+        ? <Botao rotulo="Ver como o aluno" tipo="fantasma" Icone={Eye} aoTocar={() => setPrevia(a.verComoAluno())} />
+        : <IconeBotao Icone={Eye} rotulo="Ver como o aluno" aoTocar={() => setPrevia(a.verComoAluno())} />) : null}
+      <NoPlano funcionalidade="PDF">
+        {comRotulos
+          ? <Botao rotulo={e.plano.versaoPublicada ? `PDF v${e.plano.versaoPublicada}` : 'PDF (rascunho)'} tipo="fantasma" Icone={FileDown} carregando={a.gerandoPdf} aoTocar={() => void a.pdf()} />
+          : <IconeBotao Icone={a.gerandoPdf ? Loader : FileDown} rotulo={e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho'} desabilitado={a.gerandoPdf} aoTocar={() => void a.pdf()} />}
+      </NoPlano>
+      {a.escritaLiberada ? (
+        <>
+          {validacao ? validacao(a.validar, a.validando) : (comRotulos || !estreito
+            ? <Botao rotulo="Validar" tipo="fantasma" Icone={CheckCircle2} carregando={a.validando} aoTocar={a.validar} />
+            : <IconeBotao Icone={a.validando ? Loader : CheckCircle2} rotulo="Validar" desabilitado={a.validando} aoTocar={a.validar} />)}
+          {cabecalho ? <>{salvamento}{desfazer}</> : null}
+          <DicaDoBotao rotulo="Salvar rascunho" motivo={a.semSalvar ? a.motivoSemSalvar : undefined}>
+            {(m) => (
+              <Botao rotulo={estreito ? 'Salvar' : 'Salvar rascunho'} rotuloAcessivel="Salvar rascunho" tipo="secundario" Icone={Save}
+                carregando={a.situacao === 'salvando'} desabilitado={a.semSalvar} motivo={m} aoTocar={a.salvar} />
+            )}
+          </DicaDoBotao>
+          <Permitido codigo={a.permissaoPublicar}>
+            {/* Só é o principal quando há versão para publicar; publicar abre a Folha com quando o aluno vê (bloco E). */}
+            <DicaDoBotao rotulo={a.rotuloPublicar} motivo={a.semPublicar}>
+              {(m) => <Botao rotulo={a.rotuloPublicar} tipo={a.semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!a.semPublicar} motivo={m} aoTocar={a.abrirComData} />}
+            </DicaDoBotao>
+          </Permitido>
+        </>
+      ) : cabecalho ? <>{soConsulta}{salvamento}</> : null}
+    </View>
+  );
 
   return (
     <>
-      <BarraDoEditor selo={selo} info={info} erro={a.situacao === 'erro' ? editor.mensagemDeErro : null}>
-        {a.comPrevia ? <BotaoVerComoAluno previa={a.verComoAluno} /> : null}
-        <NoPlano funcionalidade="PDF">
-          {estreito
-            ? <IconeBotao Icone={a.gerandoPdf ? Loader : FileDown} rotulo={e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho'} desabilitado={a.gerandoPdf} aoTocar={() => void a.pdf()} />
-            : <Botao rotulo={e.plano.versaoPublicada ? `PDF v${e.plano.versaoPublicada}` : 'PDF (rascunho)'} tipo="fantasma" Icone={FileDown} carregando={a.gerandoPdf} aoTocar={() => void a.pdf()} />}
-        </NoPlano>
-        {a.escritaLiberada ? (
-          <>
-            {estreito
-              ? <IconeBotao Icone={a.validando ? Loader : CheckCircle2} rotulo="Validar" desabilitado={a.validando} aoTocar={a.validar} />
-              : <Botao rotulo="Validar" tipo="fantasma" Icone={CheckCircle2} carregando={a.validando} aoTocar={a.validar} />}
-            <Botao
-              rotulo={estreito ? 'Salvar' : 'Salvar rascunho'}
-              rotuloAcessivel="Salvar rascunho"
-              tipo="secundario"
-              Icone={Save}
-              carregando={a.situacao === 'salvando'}
-              desabilitado={a.semSalvar}
-              motivo={a.motivoSemSalvar}
-              aoTocar={a.salvar}
-            />
-            <Permitido codigo={a.permissaoPublicar}>
-              {/* O rótulo diz o alcance (guia de 11/11, pág. 6). Só é o principal quando há versão para publicar; sem ela,
-                  vira secundário com o motivo, e "Ver como o aluno" e o PDF ficam ao lado como próxima ação. */}
-              {/* Bloco E (decisão do Gustavo): publicar abre a Folha com quando o aluno vê ("Liberar agora" por padrão, ou
-                  a data já agendada) e "Avisar o aluno" marcado; nada é publicado sem a pessoa ver essa escolha. */}
-              <Botao rotulo={a.rotuloPublicar} tipo={a.semPublicar ? 'secundario' : 'primario'} Icone={Send} desabilitado={!!a.semPublicar} motivo={a.semPublicar} aoTocar={a.abrirComData} />
-            </Permitido>
-          </>
-        ) : null}
-      </BarraDoEditor>
+      {cabecalho ? (
+        // Sobe de camada (o ⓘ abre o balão por cima da configuração, que vem depois na página).
+        <View style={estilos.topo} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
+          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes}
+            antesDoTitulo={duas ? (
+              <View style={estilos.foto}>
+                <FotoDePerfil chave={`perfil:${e.plano.alunoId}`} carregar={() => baixarFotoDePerfilDoAluno(e.plano.alunoId)} nome={nomeDoAluno} tamanho={24} />
+              </View>
+            ) : undefined}
+            depoisDaAjuda={<SeloDeVisibilidade visibilidade={visibilidade} />} />
+        </View>
+      ) : (
+        <View style={estilos.barra}>
+          {/* Celular: o salvamento, Desfazer/Refazer e o que o aluno vê numa linha; as ações na de baixo. */}
+          <View style={estilos.estado} testID="estado-do-editor">
+            {salvamento}
+            {a.escritaLiberada ? desfazer : null}
+            <SeloDeVisibilidade visibilidade={visibilidade} />
+          </View>
+          {a.escritaLiberada ? null : soConsulta}
+          {acoes}
+        </View>
+      )}
+      {previa ? <FolhaVerComoAluno previa={previa} aoFechar={() => setPrevia(null)} /> : null}
       {a.paineis}
     </>
   );
@@ -374,7 +436,13 @@ function ItemProblema({ conteudo, problema, tipo, aoIr }: { conteudo: unknown; p
 }
 
 const estilos = StyleSheet.create({
-  selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75) },
+  topo: { zIndex: 2 },
+  // A foto (24 px) no meio da primeira linha do título (32 px).
+  foto: { marginTop: espaco(0.5) },
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  estado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1 },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1), marginLeft: 'auto', maxWidth: '100%' },
+  soConsulta: { flexShrink: 1 },
   // Linha simples dentro do `Alerta` (24/11, sem a faixa lateral): selo + texto, alinhada ao texto do aviso, sem moldura.
   // O raio só aparece no fundo de pressionado.
   problema: { flexDirection: 'row', gap: espaco(1), alignItems: 'flex-start', paddingVertical: 2, minHeight: 44, borderRadius: RAIO },

@@ -1,4 +1,4 @@
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
@@ -32,9 +32,10 @@ async function tamanhoDe(uri: string): Promise<number> {
 
 /**
  * Reencoda em JPEG com o maior lado em 1600 px (descendo a qualidade e o lado até caber no limite do servidor). O
- * reencode joga fora o EXIF (local, data, aparelho); o servidor ainda confere e limpa de novo.
+ * reencode joga fora o EXIF (local, data, aparelho); o servidor ainda confere e limpa de novo. `origem` é o arquivo ou
+ * uma imagem já aberta pelo manipulador (a foto recortada do ajuste, `aplicarAjuste`).
  */
-export async function prepararFoto(uri: string, largura: number, altura: number, limites: LimitesDaReducao = {}): Promise<FotoPronta> {
+export async function prepararFoto(origem: string | ImageRef, largura: number, altura: number, limites: LimitesDaReducao = {}): Promise<FotoPronta> {
   const bytesMaximo = limites.bytesMaximo ?? LIMITES_FOTO.bytesMaximo;
   let tentativas = reducoesDeFoto(largura, altura, limites.lados);
   if (!tentativas.length) {
@@ -43,7 +44,7 @@ export async function prepararFoto(uri: string, largura: number, altura: number,
     tentativas = reducoesDeFoto(maior, maior, limites.lados);
   }
   for (const { lado, qualidade } of tentativas) {
-    const contexto = ImageManipulator.manipulate(uri);
+    const contexto = ImageManipulator.manipulate(origem);
     const acao = redimensionamento(largura, altura, lado);
     const redimensionado = acao ? contexto.resize(acao) : contexto;
     const imagem = await redimensionado.renderAsync();

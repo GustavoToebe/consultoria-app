@@ -691,7 +691,7 @@ public class AgendaService {
     /** Membro ativo da equipe desta consultoria ({@code Usuario} é global: a consultoria é conferida à mão). Senão 404. */
     private UUID exigirResponsavel(UUID id) {
         boolean valido = id != null && usuarios.findById(id).filter(this::daConsultoria)
-                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR).isPresent();
+                .filter(u -> u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico()).isPresent();
         if (!valido) {
             throw new NaoEncontradoException("Responsável não encontrado.");
         }

@@ -15,7 +15,7 @@ import { VariacoesDaDieta } from './VariacoesDaDieta';
 
 /**
  * "Configuração do plano" da dieta (30/11): uma linha recolhível no topo do editor, com o resumo à vista também fechada
- * ("Mesma dieta todos os dias · Água —", `resumoDaConfiguracaoDaDieta`). Aberta: título e período (da peça comum), objetivo,
+ * ("Mesma dieta todos os dias · Água —", `resumoDaConfiguracaoDaDieta`). Aberta: título (com o período da pasta na dica, 10/12), objetivo,
  * data de início, profissional e água por dia (configuração, não resumo: saiu do Total do dia) e os "Dias da semana" da
  * variação aberta. As abas das variações e o aviso dos dias ficam fora, à vista (`VariacoesNoTopo`). O modelo não tem
  * data de início (C59). Nasce fechada; `aberta` abre na montagem (quem monta remonta por `key` para abrir).
@@ -37,6 +37,8 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, aoM
     <ConfiguracaoDoPlano
       editor={editor}
       modelo={modelo}
+      // Plano de pasta (10/12, como o treino): o período na dica do Título, sem a linha solta "Período: …".
+      periodoNaDica
       recolhido={!aberta}
       descricao="Título, período, objetivo, profissional, água por dia e dias da semana da dieta."
       resumo={resumoDaConfiguracaoDaDieta(c)}>

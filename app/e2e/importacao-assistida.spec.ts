@@ -158,9 +158,18 @@ async function abrir(page: Page, { tema = 'CLARO', contraste = 'PADRAO', permiss
   return api;
 }
 
+/** Seção de cada etapa: o título "N · nome" (10/12). */
+const ETAPA1 = '1 · Arquivos';
+const ETAPA3 = '3 · Conferir termos e dúvidas';
+const ETAPA4 = '4 · Escolher o que gravar';
+const ETAPA5 = '5 · Confirmar';
+const ENVIADO = '1 arquivo enviado: Mensagens de teste';
+/** Linha da etapa 2 recolhida: lida sem IA (o modo vem dos arquivos de teste). */
+const LIDO = /^Lido sem IA · \d+ alunos?/;
+
 async function colarELer(page: Page) {
   await page.goto('/treinador/importacao/assistida');
-  await expect(page.getByRole('heading', { name: 'Enviar arquivos ou texto' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: ETAPA1 })).toBeVisible();
   await page.getByRole('button', { name: 'Colar texto' }).click();
   const adicionar = page.getByRole('button', { name: 'Adicionar o texto' });
   await expect(adicionar).toBeDisabled();
@@ -169,7 +178,10 @@ async function colarELer(page: Page) {
   await expect(page.getByRole('textbox', { name: 'Nome do aluno (se o texto é de um aluno só)' })).toHaveValue('');
   await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste\nTreino A\nsup inc 4x10');
   await adicionar.click();
-  await expect(page.getByText('Recebendo arquivos · 1 arquivo ou texto')).toBeVisible();
+  // Enviou: a etapa 1 recolhe numa linha, com "Ver"; a área de soltar some.
+  await expect(page.getByText(ENVIADO)).toBeVisible();
+  await expect(page.getByRole('button', { name: `Ver a etapa ${ETAPA1}` })).toBeVisible();
+  await expect(page.getByTestId('area-de-soltar')).toHaveCount(0);
   // 2.6: a sessão fica no endereço.
   await expect(page).toHaveURL(/sessaoId=s1/);
 }
@@ -177,9 +189,8 @@ async function colarELer(page: Page) {
 async function lerEConferir(page: Page) {
   await colarELer(page);
   await page.getByRole('button', { name: 'Ler os arquivos' }).click();
-  await expect(page.getByText('Em revisão · 1 arquivo ou texto')).toBeVisible();
-  // 2.8: o modo da leitura numa frase, sem falar de servidor.
-  await expect(page.getByText('Em revisão · 1 arquivo ou texto · Lido sem IA')).toBeVisible();
+  // 2.8: o modo da leitura numa frase, sem falar de servidor (a linha da etapa 2 recolhida).
+  await expect(page.getByText(LIDO)).toBeVisible();
 }
 
 const corpoDoGravar = (api: Awaited<ReturnType<typeof abrir>>) =>
@@ -207,9 +218,10 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Ler os arquivos' }).click();
 
       await expect(page.getByText('Exercício não reconhecido')).toBeVisible();
-      await expect(page.getByText('Treino: 2 divisões')).toBeVisible();
-      await expect(page.getByText('Peso: 2 pesagens')).toBeVisible();
-      await expect(page.getByText('Dieta: —').first()).toBeVisible();
+      await expect(page.getByText('Treino · 2 divisões')).toBeVisible();
+      await expect(page.getByText('Peso · 2 pesagens')).toBeVisible();
+      // Com a permissão, o que não veio é "nenhum".
+      await expect(page.getByText('Dieta · nenhum').first()).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toBeChecked();
       // Grupo que a API devolveu ignorado: linha resumida, selo neutro e nenhuma escolha de destino.
       await expect(page.getByText('Não gravado', { exact: true })).toBeVisible();
@@ -217,7 +229,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('radio', { name: 'Ignorar' })).toHaveCount(3);
       // Aluno parecido: nada marcado. Sem seleção o gravar pede escolher; com o grupo incluído, espera a resposta.
       await expect(page.getByText(/Já existe aluno cadastrado parecido/)).toBeVisible();
-      await expect(page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' })).not.toBeChecked();
+      await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).not.toBeChecked();
+      // O estado no cabeçalho do cartão: "Pronto" ou o que falta, nunca um genérico.
+      await expect(page.getByText('Pronto', { exact: true })).toHaveCount(1);
+      await expect(page.getByText('Falta: escolher destino', { exact: true })).toBeVisible();
       // 2.7: a seleção nasce com os prontos (g1) e a frase diz o que a gravação vai fazer; o parecido (g2) não vem marcado.
       const caixas = page.getByRole('checkbox', { name: 'Incluir na gravação' });
       await expect(caixas.nth(0)).toBeChecked();
@@ -227,18 +242,22 @@ for (const largura of [390, 1280]) {
       // Os alunos com destino Ignorar não têm a caixa: só g1 e g2.
       await incluirNaGravacao(page, 2);
       await expect(gravar(page)).toBeDisabled();
-      await expect(page.getByText('Diga se Aluno Fictício é um aluno já cadastrado ou um aluno novo.')).toBeVisible();
+      await expect(page.getByText('Escolha o destino de Aluno Fictício.')).toBeVisible();
       await capturar(page, `importacao-revisando-${largura}`);
 
-      await page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' }).click();
-      await expect(page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' })).toBeChecked();
+      await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+      await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
+      // Respondido: "Pronto", e o termo aberto do arquivo aparece ao lado (não segura a gravação).
+      await expect(page.getByText('Falta: escolher destino', { exact: true })).toHaveCount(0);
+      await expect(page.getByText('Termos a conferir', { exact: true })).toBeVisible();
       const put = api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/grupos/g2`);
       expect(put?.corpo).toEqual({ destino: 'VINCULAR_EXISTENTE', alunoExistenteId: 'a1' });
       await expect(page.getByText(/Já existe aluno cadastrado parecido/)).toHaveCount(0);
 
       await expect(gravar(page)).toBeEnabled();
       await gravar(page).click();
-      // O resultado aparece onde a pessoa tocou, não no topo da página.
+      // O resultado aparece na etapa 5, que a tela traz à vista.
+      await expect(page.getByRole('heading', { name: ETAPA5 })).toBeVisible();
       await expect(page.getByText('Importação gravada em parte')).toBeInViewport();
       await expect(page.getByText('1 aluno não foi gravado. O motivo aparece em cada um, na lista acima.')).toBeVisible();
       await expect(page.getByText('1 peso não gravado: sem data legível, fora da faixa ou já registrado nessa data')).toBeVisible();
@@ -256,6 +275,7 @@ for (const largura of [390, 1280]) {
 
       await page.getByRole('button', { name: 'Tentar de novo os que deram erro' }).click();
       await expect(page.getByText('Importação concluída')).toBeVisible();
+      await expect(page.getByRole('heading', { name: ETAPA5 })).toBeVisible();
       await expect(page.getByText('1 aluno já cadastrado recebeu os dados')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Fazer outra importação' })).toBeVisible();
       // 2.5: atalhos por aluno gravado; sem rascunho de dieta, sem o atalho dela.
@@ -285,7 +305,7 @@ for (const largura of [390, 1280]) {
       await expect(titulo).not.toBeFocused();
       // Passar de etapa não traz o foco de volta ao título nem leva ao termo novo.
       await ler.click();
-      await expect(page.getByText('Em revisão · 1 arquivo ou texto')).toBeVisible();
+      await expect(page.getByText(LIDO)).toBeVisible();
       await page.waitForTimeout(600);
       await expect(titulo).not.toBeFocused();
       await expect(page.getByRole('button', { name: 'Corrigir o termo sup inc' })).not.toBeFocused();
@@ -342,7 +362,7 @@ for (const largura of [390, 1280]) {
       // Lê o treino, mas não altera treino, pasta nem modelo; não vê a dieta.
       const api = await abrir(page, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER'] });
       await lerEConferir(page);
-      await expect(page.getByText('Dieta: —').first()).toBeVisible();
+      await expect(page.getByText('Dieta · —').first()).toBeVisible();
       await expect(page.getByText('Seu perfil não permite gravar treino e pasta.').first()).toBeVisible();
       await expect(page.getByText('Seu perfil não permite gravar modelos.').first()).toBeVisible();
       await incluirNaGravacao(page, 2);
@@ -378,7 +398,7 @@ for (const largura of [390, 1280]) {
       expect(api.errosDaPagina).toEqual([]);
     });
 
-    test('abaixo de 1600 não há coluna lateral; termo em branco não aparece e trecho em branco vira "—"', async ({ page }) => {
+    test('sem coluna lateral; termo em branco não aparece e trecho em branco vira "—"', async ({ page }) => {
       const api = await abrir(page, { lida: comTermosVazios });
       await lerEConferir(page);
       await expect(page.getByRole('complementary', { name: 'Etapas da importação' })).toHaveCount(0);
@@ -397,12 +417,18 @@ for (const largura of [390, 1280]) {
     test('cancelar pede confirmação num painel e volta ao começo', async ({ page }) => {
       const api = await abrir(page);
       await colarELer(page);
-      await page.getByRole('button', { name: 'Cancelar importação' }).click();
+      // No cabeçalho da página, acima da trilha das etapas.
+      const cancelar = page.getByRole('button', { name: 'Cancelar importação' });
+      expect((await cancelar.boundingBox())!.y).toBeLessThan((await page.getByRole('list', { name: 'Etapas da importação' }).boundingBox())!.y);
+      await cancelar.click();
       const painel = page.getByRole('alertdialog', { name: 'Cancelar a importação?' });
       await expect(painel).toBeVisible();
       await capturar(page, `importacao-descartar-${largura}`);
+      // "Voltar" no painel não cancela nada.
+      expect(api.pedidos.some((p) => p.caminho === `${BASE}/s1/cancelar`)).toBe(false);
       await painel.getByRole('button', { name: 'Cancelar importação' }).click();
-      await expect(page.getByRole('heading', { name: 'Enviar arquivos ou texto' })).toBeVisible();
+      await expect(page.getByTestId('area-de-soltar')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Cancelar importação' })).toHaveCount(0);
       expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/cancelar`)).toBe(true);
     });
 
@@ -410,10 +436,10 @@ for (const largura of [390, 1280]) {
       test(`revisão e resultado com erro no tema ${nome}`, async ({ page }) => {
         const api = await abrir(page, { tema: t, contraste });
         await lerEConferir(page);
-        await expect(page.getByText('Com dúvidas')).toBeVisible();
+        await expect(page.getByText('Falta: escolher destino')).toBeVisible();
         await capturar(page, `importacao-tema-${nome}-revisando-${largura}`);
-        await page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' }).click();
-        await expect(page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' })).toBeChecked();
+        await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+        await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
         await incluirNaGravacao(page, 2);
         await gravar(page).click();
         await expect(page.getByText('Importação gravada em parte')).toBeVisible();
@@ -424,83 +450,86 @@ for (const largura of [390, 1280]) {
   });
 }
 
+const trilha = (page: Page) => page.getByRole('list', { name: 'Etapas da importação' });
+/** O botão da etapa na trilha; o nome diz número, título, estado e pendências. */
+const naTrilha = (page: Page, nome: string | RegExp) => trilha(page).getByRole('button', { name: nome });
+const SESSAO_COM_REFERENCIA: SessaoDetalhe = {
+  ...comTermosVazios,
+  // sup inc: uma sugestão ligada à biblioteca (entra no "Aceitar todas"); whey iso: sem sugestão (fica para a linha).
+  duvidas: comTermosVazios.duvidas.map((d) => (d.id === 'd1' ? { ...d, sugestoes: [{ termo: 'Supino inclinado', origem: 'BIBLIOTECA', referenciaId: 'e1', nota: 0.9 }] } : d)),
+};
+
 /**
- * Tela larga (25/11, monitor de 1920 com o menu aberto = faixa larga): o conteúdo ocupa a largura toda e, ao lado, a
- * coluna de 360 px grudada com o resumo (arquivos, alunos, planos, termos pendentes) e o único botão da próxima etapa.
+ * Tela larga (10/12, monitor de 1920): sem a coluna lateral; a trilha das etapas no topo, as seções numeradas na largura
+ * toda e a tabela dos termos em colunas proporcionais.
  */
 test.describe('1920 px', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
-  const lateral = (page: Page) => page.getByRole('complementary', { name: 'Etapas da importação' });
-  /** O valor da contagem ao lado do rótulo (os números dos círculos das etapas também são texto). */
-  const contagem = (page: Page, rotulo: string) => lateral(page).getByText(rotulo, { exact: true }).locator('..');
 
-  test('resumo e próxima etapa na coluna lateral; termos numa tabela compacta', async ({ page }) => {
+  test('trilha no topo, sem coluna lateral; termos em colunas Termo · Onde aparece · Sugestão · Ação; um botão de gravar', async ({ page }) => {
     const api = await abrir(page, { lida: comTermosVazios });
     await page.goto('/treinador/importacao/assistida');
-    // Sem sessão a coluna já está no lugar, com as cinco etapas e a primeira destacada.
-    await expect(lateral(page).getByText('Comece aqui')).toBeVisible();
+    await expect(page.getByRole('complementary', { name: 'Etapas da importação' })).toHaveCount(0);
+    await expect(naTrilha(page, 'Etapa 1 de 5: Arquivos, etapa atual')).toBeVisible();
     await colarELer(page);
-    await expect(lateral(page).getByText('Arquivos enviados')).toBeVisible();
-    // Um botão da próxima etapa, só na coluna lateral.
     await expect(page.getByRole('button', { name: 'Ler os arquivos' })).toHaveCount(1);
-    await expect(lateral(page).getByRole('button', { name: 'Ler os arquivos' })).toBeVisible();
     await capturar(page, 'importacao-1920-recebendo');
-    await lateral(page).getByRole('button', { name: 'Ler os arquivos' }).click();
-    await expect(page.getByText('Em revisão · 1 arquivo ou texto')).toBeVisible();
+    await page.getByRole('button', { name: 'Ler os arquivos' }).click();
+    await expect(page.getByText(LIDO)).toBeVisible();
 
-    const coluna = lateral(page);
-    await expect(coluna.getByText('Arquivos lidos')).toBeVisible();
-    await expect(coluna.getByText('1 de 1')).toBeVisible();
-    await expect(contagem(page, 'Alunos encontrados')).toContainText('4');
-    await expect(coluna.getByText('Treinos encontrados')).toBeVisible();
-    // Dois termos pendentes (os em branco não contam).
-    await expect(contagem(page, 'Termos pendentes')).toContainText('2');
-
-    // Termos: tabela com cabeçalho; sem linha para o termo em branco.
     const tabela = page.getByRole('table', { name: 'Termos para conferir' });
-    for (const t of ['Termo', 'Trecho', 'Ocorrências', 'Sugestão']) await expect(tabela.getByRole('columnheader', { name: t })).toBeVisible();
+    for (const t of ['Termo', 'Onde aparece', 'Sugestão', 'Ação']) await expect(tabela.getByRole('columnheader', { name: t })).toBeVisible();
     await expect(tabela.getByRole('row')).toHaveCount(3);
     await expect(page.getByText('“”')).toHaveCount(0);
+    // As ocorrências viram o selo "×N" ao lado do termo.
+    await expect(tabela.getByLabel('3 ocorrências')).toBeVisible();
+    await expect(naTrilha(page, 'Etapa 3 de 5: Conferir termos e dúvidas, etapa atual, 2 pendências')).toBeVisible();
 
-    // Gravar: o botão está só na lateral, e o resultado aparece junto dele.
     await expect(gravar(page)).toHaveCount(1);
-    await expect(coluna.getByRole('button', { name: /^Gravar selecionados/ })).toBeVisible();
-    await expect(coluna.getByText('Vai criar 1 aluno novo.')).toBeVisible();
-    // A coluna do arquivo só existe com termos de mais de um arquivo (28/11): com um só, o nome já está na lista acima.
-    await expect(tabela.getByRole('columnheader', { name: 'Arquivo' })).toHaveCount(0);
+    await expect(page.getByText('Vai criar 1 aluno novo.')).toBeVisible();
+    await expect(page.getByText('1 aluno selecionado · 1 treino · 0 dietas')).toBeVisible();
+    // O arquivo só aparece com termos de mais de um arquivo (28/11): com um só, o nome já está na etapa 1.
+    await expect(tabela.getByText(/^Arquivo: /)).toHaveCount(0);
     await capturar(page, 'importacao-1920-revisando');
-    await page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' }).click();
-    await expect(page.getByRole('radio', { name: 'Aluno Fictício · mesmo nome' })).toBeChecked();
+    await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+    await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
     await incluirNaGravacao(page, 2);
     await gravar(page).click();
-    await expect(coluna.getByText('Importação gravada em parte')).toBeInViewport();
-    await expect(coluna.getByRole('button', { name: 'Tentar de novo os que deram erro' })).toBeVisible();
+    await expect(page.getByText('Importação gravada em parte')).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Tentar de novo os que deram erro' })).toBeVisible();
     await capturar(page, 'importacao-1920-com-erro');
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('foco ao entrar: título sem sessão; "Ler os arquivos" fica na lateral e recebe o foco na sessão retomada', async ({ page }) => {
+  test('foco ao entrar: título sem sessão; "Ler os arquivos" recebe o foco na sessão retomada', async ({ page }) => {
     const api = await abrir(page);
     await page.goto('/treinador/importacao/assistida');
     await expect(page.getByRole('heading', { level: 1, name: 'Importação assistida' })).toBeFocused();
     await page.goto('/treinador/importacao/assistida?sessaoId=s1');
-    await expect(lateral(page).getByRole('button', { name: 'Ler os arquivos' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Ler os arquivos' })).toBeFocused();
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('corrigir o termo abre as sugestões embaixo da linha e a resposta fica na tabela', async ({ page }) => {
+  test('corrigir abre as sugestões embaixo da linha; o último termo resolvido recolhe a etapa e "Editar" reabre', async ({ page }) => {
     const api = await abrir(page);
     await lerEConferir(page);
-    await page.getByRole('button', { name: 'Corrigir o termo sup inc' }).click();
+    const corrigir = page.getByRole('button', { name: 'Corrigir o termo sup inc' });
+    await corrigir.click();
+    await expect(corrigir).toHaveAttribute('aria-pressed', 'true');
     // 2.4: sem a porcentagem nas sugestões.
     await expect(page.getByRole('button', { name: /%\)/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Supino inclinado', exact: true }).click();
     await expect(page.getByRole('textbox', { name: 'Nome correto do exercício ou alimento' })).toHaveValue('Supino inclinado');
     await capturar(page, 'importacao-1920-corrigindo');
     await page.getByRole('button', { name: 'Salvar resposta' }).click();
+    // Tudo resolvido: a etapa recolhe sozinha e a trilha passa à 4.
+    await expect(page.getByText('1 termo conferido')).toBeVisible();
+    await expect(page.getByRole('table', { name: 'Termos para conferir' })).toHaveCount(0);
+    await expect(naTrilha(page, 'Etapa 3 de 5: Conferir termos e dúvidas, concluída')).toBeVisible();
+    await expect(naTrilha(page, /^Etapa 4 de 5: Escolher o que gravar, etapa atual/)).toBeVisible();
+    await page.getByRole('button', { name: `Editar a etapa ${ETAPA3}` }).click();
     await expect(page.getByText('Ficou como: Supino inclinado')).toBeVisible();
-    await expect(page.getByText('Resolvida', { exact: true })).toBeVisible();
-    await expect(lateral(page).getByText('Nenhum', { exact: true })).toBeVisible();
+    await expect(page.getByText('Resolvido', { exact: true })).toBeVisible();
     const resposta = api.pedidos.find((p) => p.caminho === `${BASE}/s1/respostas`);
     expect(resposta?.corpo).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado' });
     expect(api.errosDaPagina).toEqual([]);
@@ -542,7 +571,7 @@ for (const largura of [390, 1280]) {
     test('ordem: enviar primeiro, em aberto logo abaixo; sem "O que importar" e a sessão nasce sem corpo', async ({ page }) => {
       const api = await abrir(page, { abertas: [...ABERTAS, emAberto('s3', { estado: 'RASCUNHO', totalArquivos: 0, totalGrupos: 0, duvidasAbertas: 0 })] });
       await page.goto('/treinador/importacao/assistida');
-      const enviar = page.getByRole('heading', { name: 'Enviar arquivos ou texto' });
+      const enviar = page.getByRole('heading', { name: ETAPA1 });
       const abertas = page.getByRole('heading', { name: 'Importações em aberto' });
       await expect(abertas).toBeVisible();
       expect((await enviar.boundingBox())!.y).toBeLessThan((await abertas.boundingBox())!.y);
@@ -552,7 +581,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Colar texto' }).click();
       await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste');
       await page.getByRole('button', { name: 'Adicionar o texto' }).click();
-      await expect(page.getByText('Recebendo arquivos · 1 arquivo ou texto')).toBeVisible();
+      await expect(page.getByText(ENVIADO)).toBeVisible();
       expect(api.pedidos.find((p) => p.metodo === 'POST' && p.caminho === BASE)?.corpo).toBeNull();
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -586,7 +615,7 @@ for (const largura of [390, 1280]) {
       expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/cancelar`)).toBe(true);
 
       await page.getByRole('button', { name: 'Retomar a importação de 25/11/2026 09:05' }).click();
-      await expect(page.getByText('Recebendo arquivos · 1 arquivo ou texto')).toBeVisible();
+      await expect(page.getByText(ENVIADO)).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'GET' && p.caminho === `${BASE}/s2`)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -620,7 +649,7 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test.describe('área de soltar e etapas, 1280 px', () => {
+test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
   test('arrastar destaca na cor de ação e soltar envia todos os arquivos; botões e limites dentro da área', async ({ page }) => {
@@ -637,64 +666,134 @@ test.describe('área de soltar e etapas, 1280 px', () => {
     expect(await area.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe(repouso);
     await capturar(page, 'importacao-arrastando-1280');
     await area.dispatchEvent('drop', { dataTransfer: await arquivosArrastados(page, ['treino.pdf', 'dieta.pdf']) });
-    await expect(page.getByText('Recebendo arquivos · 1 arquivo ou texto')).toBeVisible();
+    await expect(page.getByText(ENVIADO)).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/arquivos`)).toHaveLength(2);
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('abaixo de 1600: etapas numa linha compacta no topo, a atual com aria-current="step"', async ({ page }) => {
+  test('trilha das etapas: cinco, a atual com aria-current="step"; tocar numa etapa rola até a seção; futuras apagadas', async ({ page }) => {
     const api = await abrir(page);
     await page.goto('/treinador/importacao/assistida');
-    const etapas = page.getByRole('list', { name: 'Etapas da importação' });
-    await expect(etapas.getByRole('listitem')).toHaveCount(5);
-    await expect(page.getByRole('complementary', { name: 'Etapas da importação' })).toHaveCount(0);
-    const primeira = etapas.getByRole('listitem', { name: 'Etapa 1 de 5: Enviar arquivos ou texto, etapa atual' });
-    await expect(primeira).toHaveAttribute('aria-current', 'step');
-    await expect(etapas.locator('[aria-current="step"]')).toHaveCount(1);
-    // Fica acima do primeiro cartão.
-    expect((await etapas.boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: 'Enviar arquivos ou texto' }).boundingBox())!.y);
+    await expect(trilha(page).getByRole('listitem')).toHaveCount(5);
+    await expect(trilha(page).locator('[aria-current="step"]')).toHaveCount(1);
+    await expect(trilha(page).locator('[aria-current="step"]')).toContainText('Arquivos');
+    await expect(naTrilha(page, 'Etapa 1 de 5: Arquivos, etapa atual')).toBeVisible();
+    // Acima da primeira seção.
+    expect((await trilha(page).boundingBox())!.y).toBeLessThan((await page.getByRole('heading', { name: ETAPA1 }).boundingBox())!.y);
+    // As futuras ficam à vista, apagadas, com o que liberam.
+    await expect(page.getByText('Libera escolher o destino de cada aluno e quem entra na gravação.')).toBeVisible();
     await lerEConferir(page);
-    await expect(etapas.getByRole('listitem', { name: 'Etapa 3 de 5: Conferir termos e dúvidas, etapa atual' })).toHaveAttribute('aria-current', 'step');
-    await expect(etapas.getByRole('listitem', { name: 'Etapa 2 de 5: Ler e separar por aluno, concluída' })).toBeVisible();
-    await capturar(page, 'importacao-etapas-compactas-1280');
+    await expect(trilha(page).locator('[aria-current="step"]')).toContainText('Conferir termos e dúvidas');
+    await expect(naTrilha(page, 'Etapa 1 de 5: Arquivos, concluída')).toBeVisible();
+    await expect(naTrilha(page, 'Etapa 2 de 5: Leitura, concluída')).toBeVisible();
+    await expect(naTrilha(page, 'Etapa 3 de 5: Conferir termos e dúvidas, etapa atual, 1 pendência')).toBeVisible();
+    // A 4 tem o aluno parecido sem resposta: a pendência aparece na trilha e no cabeçalho da seção.
+    await expect(naTrilha(page, 'Etapa 4 de 5: Escolher o que gravar, pendente, 1 pendência')).toBeVisible();
+    await expect(page.getByText('1 aluno com pendência', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
+    await capturar(page, 'importacao-etapas-1280');
+    await naTrilha(page, /^Etapa 5 de 5/).click();
+    await expect(page.getByRole('heading', { name: ETAPA5 })).toBeInViewport();
+    await naTrilha(page, /^Etapa 4 de 5/).click();
+    await expect(page.getByRole('heading', { name: ETAPA4 })).toBeInViewport();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test('termos: estado e contagem; "Aceitar todas (N)" conta só as de sugestão única da biblioteca e diz isso no ⓘ', async ({ page }) => {
+    let aceitou = false;
+    const api = await abrir(page, { lida: SESSAO_COM_REFERENCIA });
+    await page.route(`**${BASE}/s1/respostas/sugestoes`, (route) => {
+      aceitou = true;
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        ...SESSAO_COM_REFERENCIA, revisao: 3,
+        duvidas: SESSAO_COM_REFERENCIA.duvidas.map((d) => (d.id === 'd1' ? { ...d, resolvida: true, respostaEscolhida: 'Supino inclinado' } : d)),
+      }) });
+    });
+    await lerEConferir(page);
+    await expect(page.getByText('2 pendentes', { exact: true })).toBeVisible();
+    // Tabela na largura toda, lista de cartões no estreito: o rótulo é o mesmo.
+    const termos = page.getByLabel('Termos para conferir', { exact: true });
+    await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(2);
+    // whey iso não tem sugestão: o "Aceitar todas" conta 1, e a linha dele não tem "Usar sugestão".
+    const aceitar = page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' });
+    await expect(aceitar).toBeVisible();
+    await expect(page.getByRole('button', { name: 'O que o Aceitar todas conta' })).toHaveAccessibleDescription(/única sugestão ligada à biblioteca/);
+    await expect(page.getByRole('button', { name: /^Usar .* para whey iso$/ })).toHaveCount(0);
+    // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
+    const caixaDosTermos = (await termos.boundingBox())!;
+    const manter = (await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).boundingBox())!;
+    expect(manter.x + manter.width).toBeLessThanOrEqual(caixaDosTermos.x + caixaDosTermos.width + 1);
+    await aceitar.click();
+    await expect.poll(() => aceitou).toBe(true);
+    await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
+    await expect(termos.getByText('Resolvido', { exact: true })).toHaveCount(1);
+    await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(1);
+    // Resolvido pela sugestão: a parte "Usar sugestão" fica marcada.
+    await expect(page.getByRole('button', { name: 'Usar Supino inclinado para sup inc' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' })).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test('destino em cartões: cada opção grava pela API; o aluno parecido tem o link da ficha', async ({ page }) => {
+    const api = await abrir(page);
+    await lerEConferir(page);
+    const ficha = page.getByRole('link', { name: 'Abrir a ficha' });
+    await expect(ficha).toHaveCount(1);
+    await expect(ficha).toHaveAttribute('href', '/treinador/alunos/a1');
+    await expect(page.getByText('Parecido pelo mesmo nome. Os dados entram na ficha dele.')).toBeVisible();
+    // O porquê é a descrição do rádio (o leitor de tela o ouve junto do nome).
+    await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toHaveAccessibleDescription(/mesmo nome/);
+    const corpoDoG1 = () => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/grupos/g1`).map((p) => p.corpo);
+    await page.getByRole('radio', { name: 'Salvar como modelo' }).first().click();
+    await expect(page.getByRole('radio', { name: 'Salvar como modelo' }).first()).toBeChecked();
+    await page.getByRole('radio', { name: 'Ignorar' }).first().click();
+    await expect(page.getByRole('radio', { name: 'Ignorar' }).first()).toBeChecked();
+    await expect(page.getByText('Vai ser ignorado', { exact: true }).first()).toBeVisible();
+    await page.getByRole('radio', { name: 'Criar aluno novo' }).first().click();
+    await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toBeChecked();
+    await expect.poll(corpoDoG1).toEqual([{ destino: 'MODELO_BIBLIOTECA' }, { destino: 'IGNORAR' }, { destino: 'CRIAR_ALUNO' }]);
+    // Teclado: as setas só movem o foco (cada escolha grava); Espaço escolhe.
+    const novo = page.getByRole('radio', { name: 'Criar aluno novo' }).first();
+    await novo.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('radio', { name: 'Salvar como modelo' }).first()).toBeFocused();
+    await expect(novo).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(page.getByRole('radio', { name: 'Salvar como modelo' }).first()).toBeChecked();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test('seleção: "Limpar seleção" e "Selecionar prontos (N)" com as contagens; desabilitado diz o motivo', async ({ page }) => {
+    const api = await abrir(page);
+    await lerEConferir(page);
+    const caixas = page.getByRole('checkbox', { name: 'Incluir na gravação' });
+    await expect(caixas.nth(0)).toBeChecked();
+    await page.getByRole('button', { name: 'Limpar seleção (1)' }).click();
+    await expect(caixas.nth(0)).not.toBeChecked();
+    // Nada marcado: o "Limpar" fica desabilitado com o motivo na dica (a partir de 768 px) e o gravar diz por quê.
+    const limpar = page.getByRole('button', { name: 'Limpar seleção (0)' });
+    await expect(limpar).toHaveAttribute('aria-disabled', 'true');
+    await expect(limpar).toHaveAccessibleDescription('Nenhum aluno selecionado.');
+    await expect(gravar(page)).toBeDisabled();
+    await expect(page.getByText('0 alunos selecionados · 0 treinos · 0 dietas')).toBeVisible();
+    await page.getByRole('button', { name: 'Selecionar prontos (1)' }).click();
+    await expect(caixas.nth(0)).toBeChecked();
+    await expect(caixas.nth(1)).not.toBeChecked();
+    await expect(gravar(page)).toBeEnabled();
     expect(api.errosDaPagina).toEqual([]);
   });
 });
 
-test.describe('coluna das etapas, 1920 px', () => {
+test.describe('trilha das etapas, 1920 px', () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
-  const coluna = (page: Page) => page.getByRole('complementary', { name: 'Etapas da importação' });
 
-  test('sem importação: cinco etapas, a 1 destacada; no meio: etapa 3 atual, 1 e 2 com ✓, contagens, botão no fim, fixa ao rolar', async ({ page }) => {
+  test('não gruda ao rolar: a trilha sai da janela com a página', async ({ page }) => {
     const api = await abrir(page);
-    await page.goto('/treinador/importacao/assistida');
-    await expect(coluna(page).getByRole('listitem')).toHaveCount(5);
-    await expect(coluna(page).locator('[aria-current="step"]')).toContainText('Enviar arquivos ou texto');
-    await expect(coluna(page).getByText('Comece aqui')).toBeVisible();
-    await expect(coluna(page).getByText('Treino e dieta entram como rascunho.')).toBeVisible();
-    await expect(coluna(page).getByText(/Envie os arquivos ou cole um texto/)).toHaveCount(0);
-    // Sem sessão não há botão na coluna: a ação é o "Escolher arquivos" da área.
-    await expect(coluna(page).getByRole('button')).toHaveCount(0);
-    // A altura é a do conteúdo, sem bloco vazio embaixo.
-    expect((await coluna(page).boundingBox())!.height).toBeLessThan(700);
-
     await lerEConferir(page);
-    const atual = coluna(page).locator('[aria-current="step"]');
-    await expect(atual).toHaveCount(1);
-    await expect(atual).toContainText('Conferir termos e dúvidas');
-    await expect(coluna(page).getByLabel('Etapa 1 de 5: Enviar arquivos ou texto, concluída')).toBeVisible();
-    await expect(coluna(page).getByLabel('Etapa 2 de 5: Ler e separar por aluno, concluída')).toBeVisible();
-    await expect(coluna(page).getByText('Selecionados', { exact: true }).locator('..')).toContainText('1 de 2');
-    await expect(coluna(page).getByRole('button', { name: /^Gravar selecionados/ })).toBeVisible();
-
-    // Fixa ao rolar: a página rola e a coluna continua no topo da janela.
-    const antes = (await page.getByRole('heading', { name: 'Arquivos da importação' }).boundingBox())!;
-    await page.mouse.move(600, 600);
+    const antes = (await trilha(page).boundingBox())!;
+    await page.mouse.move(900, 700);
     await page.mouse.wheel(0, 1500);
-    await expect.poll(async () => (await page.getByRole('heading', { name: 'Arquivos da importação' }).boundingBox())?.y ?? 0).toBeLessThan(antes.y - 200);
-    const depois = (await coluna(page).boundingBox())!;
-    expect(depois.y).toBeGreaterThanOrEqual(0);
-    expect(depois.y).toBeLessThan(80);
+    await expect.poll(async () => (await trilha(page).boundingBox())?.y ?? 0).toBeLessThan(antes.y - 200);
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/importacao-1920-rolada.png` });
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -733,7 +832,7 @@ const semNome: SessaoDetalhe = {
 async function lerDoisArquivos(page: Page) {
   await colarELer(page);
   await page.getByRole('button', { name: 'Ler os arquivos' }).click();
-  await expect(page.getByText('Em revisão · 2 arquivos ou textos')).toBeVisible();
+  await expect(page.getByText(/^2 arquivos lidos: plano\.pdf, Joana Ficticia\.pdf/)).toBeVisible();
 }
 
 for (const largura of [390, 1280]) {
@@ -796,7 +895,7 @@ for (const largura of [390, 1280]) {
       await expect(tentar).toBeFocused();
       await capturar(page, `importacao-leitura-com-erro-${largura}`);
       await tentar.click();
-      await expect(page.getByText('Em revisão · 1 arquivo ou texto')).toBeVisible();
+      await expect(page.getByText(LIDO)).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/processar`)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -804,6 +903,9 @@ for (const largura of [390, 1280]) {
     test('2.1: com a sessão em revisão ainda dá para acrescentar arquivos e texto', async ({ page }) => {
       const api = await abrir(page);
       await lerEConferir(page);
+      // Lida, a etapa 1 é uma linha: "Adicionar arquivos" abre a área de novo.
+      await expect(page.getByTestId('area-de-soltar')).toHaveCount(0);
+      await page.getByRole('button', { name: 'Adicionar arquivos' }).click();
       await expect(page.getByTestId('area-de-soltar')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Colar texto' })).toBeVisible();
       await arrastar(page, ['mais.pdf']);
@@ -852,8 +954,13 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Termo não conferido entra com o nome do documento, sem vínculo com a biblioteca.', { exact: false })).toBeVisible();
       await page.getByRole('button', { name: 'Usar Supino inclinado para sup inc' }).click();
       await expect(page.getByText('Ficou como: Supino inclinado')).toBeVisible();
+      await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).click();
+      // O último resolvido recolhe a etapa; "Editar" mostra o que ficou, com a parte escolhida marcada.
+      await expect(page.getByText('2 termos conferidos')).toBeVisible();
+      await page.getByRole('button', { name: `Editar a etapa ${ETAPA3}` }).click();
       await expect(page.getByText('Ficou como: whey iso')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Manter whey iso como está no documento' })).toHaveAttribute('aria-pressed', 'true');
       const respostas = api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo);
       // Sugestão sem vínculo com a biblioteca não vai ao dicionário; a que tem vínculo vai (09/12).
       expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado', salvarNoDicionario: false });
@@ -916,7 +1023,7 @@ for (const largura of [390, 1280]) {
       await capturar(page, `importacao-tela-em-aberto-${largura}`);
       await page.getByRole('button', { name: 'Retomar a importação de 24/11/2026 14:30' }).click();
       await expect(page).toHaveURL(/\/treinador\/importacao\/assistida\?sessaoId=s1/);
-      await expect(page.getByText('Em revisão · 1 arquivo ou texto')).toBeVisible();
+      await expect(page.getByText(LIDO)).toBeVisible();
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -935,8 +1042,10 @@ for (const largura of [390, 1280]) {
           return route.fulfill({ status: 204 });
         },
       });
+      // 10/12: o dicionário é uma aba da Importação; o endereço antigo leva a ela.
       await page.goto('/treinador/importacao/dicionario');
-      await expect(page.getByRole('heading', { level: 1, name: 'Dicionário da importação' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Importação' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Dicionário', exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByText('Supino inclinado')).toBeVisible();
       await capturar(page, `importacao-dicionario-${largura}`);
       await page.getByRole('button', { name: 'Remover “sup inc” do dicionário' }).click();

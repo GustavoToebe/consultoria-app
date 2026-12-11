@@ -1,4 +1,5 @@
 import { fixarHoje } from '../aluno';
+import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
 import { PLANO_ID, ROTAS_DOS_EDITORES } from './dados-b/editores';
@@ -56,6 +57,10 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // ---- Editores do plano do aluno ----
   { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps' },
+  // Os três painéis recolhíveis do editor de treino recolhidos (10/12): o trilho da lista, a linha "+ Adicionar" e o do resumo.
+  { arquivo: 'treinador/treinos/[id]', nome: 'Plano · Treino · painéis recolhidos', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Peito e tríceps',
+    preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
+      [TREINADOR.id, ['editor:lista-de-exercicios', 'editor:adicionar-exercicio', 'editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
   { arquivo: 'treinador/mobilidades/[id]', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
 
@@ -88,7 +93,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Importação ----
   { arquivo: 'treinador/importacao/index', nome: 'Importação', caminho: '/treinador/importacao', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'planilha-ficticia-01.xlsx' },
   { arquivo: 'treinador/importacao/nova', nome: 'Importação · Nova', caminho: '/treinador/importacao/nova', api: ROTAS_IMPORTACAO, pronta: 'Clique ou arraste o arquivo até aqui.' },
-  { arquivo: 'treinador/importacao/assistida', nome: 'Importação · Assistida', caminho: '/treinador/importacao/assistida', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: 'Enviar arquivos ou texto' },
+  { arquivo: 'treinador/importacao/assistida', nome: 'Importação · Assistida', caminho: '/treinador/importacao/assistida', api: ROTAS_IMPORTACAO, preparar: fixarHoje, pronta: '1 · Arquivos' },
+  // 10/12: o endereço antigo do dicionário redireciona para a aba dele na Importação (é ela que se mede aqui).
   { arquivo: 'treinador/importacao/dicionario', nome: 'Importação · Dicionário', caminho: '/treinador/importacao/dicionario', api: ROTAS_IMPORTACAO, pronta: 'Termo fictício 01' },
+  { arquivo: 'treinador/importacao/index', nome: 'Importação · Aba Planilha completa', caminho: '/treinador/importacao?aba=planilha-completa', api: ROTAS_IMPORTACAO, pronta: 'Importar planilha completa' },
   { arquivo: 'treinador/importacao/planilha-completa', nome: 'Importação · Planilha completa', caminho: '/treinador/importacao/planilha-completa', api: ROTAS_IMPORTACAO, pronta: /Ao continuar, a planilha é lida/ },
 ];

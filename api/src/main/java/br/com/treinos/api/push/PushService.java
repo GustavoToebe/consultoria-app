@@ -176,7 +176,7 @@ public class PushService {
         }
         UUID responsavel = repositorio.responsavelDoAluno(consultoriaId, alunoId);
         Optional<Usuario> doAluno = responsavel == null ? Optional.empty() : usuarios.findById(responsavel)
-                .filter(u -> consultoriaId.equals(u.getConsultoriaId()) && u.isAtivo() && u.getPapel() == Papel.TREINADOR)
+                .filter(u -> consultoriaId.equals(u.getConsultoriaId()) && u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico())
                 .filter(u -> permissoes.codigos(u).containsAll(PERMISSOES_DO_FINANCEIRO));
         if (doAluno.isPresent()) {
             return doAluno.filter(Usuario::isPushAtencao).map(List::of).orElse(List.of());
@@ -215,7 +215,7 @@ public class PushService {
     }
 
     private boolean recebeAtencao(Usuario u) {
-        return u.isAtivo() && u.getPapel() == Papel.TREINADOR && u.isPushAtencao()
+        return u.isAtivo() && u.getPapel() == Papel.TREINADOR && !u.isTecnico() && u.isPushAtencao()
                 && permissoes.codigos(u).containsAll(PERMISSOES_DA_ATENCAO);
     }
 

@@ -199,7 +199,7 @@ public class AlunoService {
     private void exigirResponsavel(UUID id) {
         boolean daEquipe = usuarios.findById(id)
                 .filter(u -> u.getConsultoriaId() != null && u.getConsultoriaId().equals(br.com.treinos.api.tenant.TenantContext.get())
-                        && u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR)
+                        && u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR && !u.isTecnico())
                 .isPresent();
         if (!daEquipe) throw new NaoEncontradoException("Responsável não encontrado.");
     }
@@ -308,8 +308,9 @@ public class AlunoService {
             if (r.metaDoPeso() != null) aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
         }
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if(auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu) aluno.alterarResponsavel(eu.usuarioId());
-        else usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(br.com.treinos.api.tenant.TenantContext.get(),br.com.treinos.api.auth.Papel.TREINADOR).stream().findFirst().ifPresent(u -> aluno.alterarResponsavel(u.getId()));
+        UUID responsavel=usuarios.responsavelDosNovos(br.com.treinos.api.tenant.TenantContext.get(),
+                auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu ? eu : null);
+        if(responsavel!=null) aluno.alterarResponsavel(responsavel);
         definirResponsavel(aluno,r.responsavelId());
         // O responsável final (o criador ou o escolhido) recebe um aluno ativo novo: só ele é conferido (D7, D8).
         limiteDoTreinador.exigirVaga(aluno.getResponsavelId(), 1, null);
@@ -546,7 +547,7 @@ public class AlunoService {
     /** O responsável de um aluno: treinador ativo da consultoria da sessão (404 se não for). Usado também pelo lote. */
     Usuario responsavelValido(UUID id) {
         return usuarios.findById(id).filter(v -> v.getConsultoriaId().equals(br.com.treinos.api.tenant.TenantContext.get())
-                && v.isAtivo() && v.getPapel()==br.com.treinos.api.auth.Papel.TREINADOR)
+                && v.isAtivo() && v.getPapel()==br.com.treinos.api.auth.Papel.TREINADOR && !v.isTecnico())
                 .orElseThrow(() -> new NaoEncontradoException("Responsável não encontrado."));
     }
 

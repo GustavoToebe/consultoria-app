@@ -1,0 +1,108 @@
+import { dataValida, lerFrontmatter, lerNovidade, lerTodas, segundosDoTempo } from './leitura';
+
+const arquivo = (frontmatter: string, corpo = '') => `---\n${frontmatter}\n---\n${corpo}`;
+const BASE = [
+  'id: nov-teste-base',
+  'data: 2026-12-08',
+  'titulo: "Agenda nova"',
+  'tipo: novidade',
+  'area: Agenda',
+  'status: publicado',
+  'resumo: "Resumo fictício."',
+].join('\n');
+
+describe('lerFrontmatter', () => {
+  it('lê o subconjunto do modelo: aspas, comentário no fim, listas e mapas na linha e lista em bloco', () => {
+    const campos = lerFrontmatter([
+      'titulo: "Nome: com dois pontos # e cerquilha"   # comentário',
+      "area: 'Treino'",
+      'video: https://exemplo.test/v#parte',
+      'para: [FINANCEIRO_LER, ALUNO_LER]',
+      'prs: [12, 13]',
+      'destaque: true',
+      'capitulos:',
+      '  - { tempo: "0:00", titulo: "Começo, com vírgula" }',
+      '  - { tempo: "1:05", titulo: Meio }',
+    ].join('\n'));
+    expect(campos).toEqual({
+      titulo: 'Nome: com dois pontos # e cerquilha',
+      area: 'Treino',
+      video: 'https://exemplo.test/v#parte',
+      para: ['FINANCEIRO_LER', 'ALUNO_LER'],
+      prs: [12, 13],
+      destaque: true,
+      capitulos: [{ tempo: '0:00', titulo: 'Começo, com vírgula' }, { tempo: '1:05', titulo: 'Meio' }],
+    });
+  });
+
+  it('recusa chave repetida e item de lista sem chave', () => {
+    expect(() => lerFrontmatter('id: a\nid: b')).toThrow('chave repetida');
+    expect(() => lerFrontmatter('  - solto')).toThrow('item de lista sem chave');
+  });
+});
+
+describe('datas e tempos', () => {
+  it('só aceita data que existe', () => {
+    expect(dataValida('2026-02-30')).toBe(false);
+    expect(dataValida('2028-02-29')).toBe(true);
+    expect(dataValida('2026-13-01')).toBe(false);
+    expect(dataValida('26-12-01')).toBe(false);
+  });
+
+  it('converte o tempo do capítulo em segundos', () => {
+    expect(segundosDoTempo('0:00')).toBe(0);
+    expect(segundosDoTempo('1:05')).toBe(65);
+    expect(segundosDoTempo('1:02:03')).toBe(3723);
+    expect(segundosDoTempo('1:75')).toBeNull();
+    expect(segundosDoTempo('abc')).toBeNull();
+  });
+});
+
+describe('lerNovidade', () => {
+  it('arquivo válido, com BOM e CRLF, vira a novidade com os padrões', () => {
+    const conteudo = `﻿${arquivo(BASE, 'Corpo **forte**.')}`.replace(/\n/g, '\r\n');
+    const { novidade, problemas } = lerNovidade('2026-12-08-agenda.md', conteudo);
+    expect(problemas).toEqual([]);
+    expect(novidade).toMatchObject({ id: 'nov-teste-base', destaque: false, para: [], prs: [], link: null, video: null, capitulos: [], corpo: 'Corpo **forte**.' });
+  });
+
+  it('aponta cada problema sem lançar erro', () => {
+    const { novidade, problemas } = lerNovidade('2026-12-09-agenda.md', arquivo([
+      'id: Nov_Errado', 'data: 2026-12-08', 'titulo: ""', 'tipo: novo', 'area: Agenda', 'status: pronto', 'resumo: ""',
+      'para: [financeiro]', 'link: https://fora.test', 'video: http://inseguro.test', 'extra: 1',
+    ].join('\n'), '<b>html</b> [x](javascript:alert)'));
+    expect(novidade).toBeNull();
+    expect(problemas.join('\n')).toEqual(expect.stringContaining('chave desconhecida: extra'));
+    for (const trecho of ['id:', 'difere da data do nome', 'titulo:', 'tipo:', 'status:', 'resumo:', 'para:', 'link:', 'video:', 'sem HTML', 'javascript:alert']) {
+      expect(problemas.some((p) => p.includes(trecho))).toBe(true);
+    }
+  });
+
+  it('capítulo pede vídeo, tempo válido e ordem crescente', () => {
+    const sem = lerNovidade('2026-12-08-a.md', arquivo(`${BASE}\ncapitulos:\n  - { tempo: "0:10", titulo: A }`));
+    expect(sem.problemas).toContain('capitulos: só com video');
+    const fora = lerNovidade('2026-12-08-a.md', arquivo(`${BASE}\nvideo: https://youtu.be/abc\ncapitulos:\n  - { tempo: "1:00", titulo: A }\n  - { tempo: "0:30", titulo: B }`));
+    expect(fora.problemas.some((p) => p.includes('maior que o do capítulo anterior'))).toBe(true);
+    const ok = lerNovidade('2026-12-08-a.md', arquivo(`${BASE}\nvideo: https://youtu.be/abc\ncapitulos:\n  - { tempo: "0:00", titulo: A }\n  - { tempo: "1:05", titulo: B }`));
+    expect(ok.novidade?.capitulos).toEqual([{ tempo: '0:00', segundos: 0, titulo: 'A' }, { tempo: '1:05', segundos: 65, titulo: 'B' }]);
+  });
+
+  it('nome fora do formato e falta de frontmatter são problemas', () => {
+    expect(lerNovidade('agenda.md', arquivo(BASE)).problemas[0]).toContain('nome do arquivo');
+    expect(lerNovidade('2026-12-08-a.md', 'sem frontmatter').problemas.at(-1)).toContain('frontmatter');
+  });
+});
+
+describe('lerTodas', () => {
+  it('ordena do mais novo para o mais antigo e invalida os dois arquivos de id repetido', () => {
+    const outra = BASE.replace('nov-teste-base', 'nov-teste-outra').replace('2026-12-08', '2026-11-01');
+    const { novidades, problemas } = lerTodas([
+      { nome: '2026-11-01-outra.md', conteudo: arquivo(outra) },
+      { nome: '2026-12-08-a.md', conteudo: arquivo(BASE) },
+      { nome: '2026-12-08-b.md', conteudo: arquivo(BASE) },
+      { nome: '2026-12-08-c.md', conteudo: arquivo(BASE.replace('nov-teste-base', 'nov-teste-c')) },
+    ]);
+    expect(novidades.map((n) => n.id)).toEqual(['nov-teste-c', 'nov-teste-outra']);
+    expect(problemas.filter((p) => p.mensagem.startsWith('id repetido')).map((p) => p.arquivo)).toEqual(['2026-12-08-a.md', '2026-12-08-b.md']);
+  });
+});

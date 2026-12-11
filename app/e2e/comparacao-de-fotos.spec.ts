@@ -374,7 +374,8 @@ for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
     await expect.poll(async () => proporcao(await caixa(dialogo.getByLabel('Prévia da imagem')))).toBeCloseTo(1080 / 1350, 1);
     const feed = await medirFolha(dialogo);
     expect(Math.abs(proporcao(feed.previa) - 1080 / 1350) / (1080 / 1350)).toBeLessThan(0.02);
-    expect(Math.abs(feed.previa.height - stories.previa.height)).toBeLessThanOrEqual(1);
+    // 10/12 (item 1): a prévia ocupa a altura disponível; o Feed, mais largo, só fica mais baixo quando a largura acaba.
+    expect(feed.previa.height).toBeLessThanOrEqual(stories.previa.height + 1);
     await dialogo.getByRole('radio', { name: 'Os dois' }).click();
     await expect(feed.acao).toHaveAccessibleName('Baixar imagens (.zip)');
     const explicacao = dialogo.getByText(/^Sai um \.zip com duas imagens/);
@@ -384,11 +385,27 @@ for (const [largura, altura, tema] of CASOS_DA_COMPOSICAO) {
     expect(e.y - (seletor.y + seletor.height)).toBeLessThanOrEqual(12);
     expect(await contraste(explicacao)).toBeGreaterThanOrEqual(4.5);
     const dois = await medirFolha(dialogo);
+    // "Os dois": Stories e Feed lado a lado, da mesma altura, cada um na proporção do arquivo.
+    const [previaStories, previaFeed] = await Promise.all([
+      caixa(dialogo.getByRole('group', { name: 'Prévia da imagem, Stories' })),
+      caixa(dialogo.getByRole('group', { name: 'Prévia da imagem, Feed retrato' })),
+    ]);
+    expect(Math.abs(previaStories.y - previaFeed.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(previaStories.height - previaFeed.height)).toBeLessThanOrEqual(1);
+    expect(previaFeed.x).toBeGreaterThan(previaStories.x + previaStories.width);
+    expect(Math.abs(proporcao(previaStories) - 1080 / 1920) / (1080 / 1920)).toBeLessThan(0.03);
+    expect(Math.abs(proporcao(previaFeed) - 1080 / 1350) / (1080 / 1350)).toBeLessThan(0.03);
+    expect(previaFeed.y + previaFeed.height).toBeLessThanOrEqual(dois.topoDoRodape);
+    // A ação não sai do lugar. 10/12 (item 1): a coluna dos controles acompanha a largura da prévia (sem vazio ao lado
+    // dela), então o formato pode andar na horizontal; na vertical, não. No celular, empilhado, "Os dois" encolhe as duas
+    // prévias para caberem na largura e os controles de baixo sobem junto (sem vão vazio entre a prévia e eles).
     for (const outro of [feed, dois]) {
       expect(Math.abs(outro.botao.x + outro.botao.width - (stories.botao.x + stories.botao.width))).toBeLessThanOrEqual(1);
       expect(Math.abs(outro.botao.y - stories.botao.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(outro.formato.x - stories.formato.x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(outro.formato.y - stories.formato.y)).toBeLessThanOrEqual(1);
+      if (largura >= 768) {
+        expect(Math.abs(outro.formato.y - stories.formato.y)).toBeLessThanOrEqual(1);
+        expect(outro.formato.x).toBeGreaterThan(outro.previa.x);
+      }
     }
 
     // Fim da rolagem: o último controle aparece inteiro, acima do rodapé, sem nada por cima.
@@ -542,7 +559,14 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       // Botões só depois de a foto dar o tamanho natural; no padrão, "Restaurar" fica desabilitado com o motivo.
       await expect(dialogo.getByRole('button', { name: 'Afastar' })).toBeEnabled();
       await expect(restaurar).toBeDisabled();
-      await expect(dialogo.getByText('Já está no enquadramento original.')).toBeVisible();
+      // 10/12 (item 1b): no PC o motivo fica na dica do botão (mouse ou foco), sem linha solta; no celular, sob o botão.
+      if (largura >= 768) {
+        await restaurar.hover();
+        await expect(dialogo.getByTestId('dica-do-botao')).toHaveText('Já está no enquadramento original.');
+        await page.mouse.move(0, 0);
+      } else {
+        await expect(dialogo.getByText('Já está no enquadramento original.')).toBeVisible();
+      }
       await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 100%');
 
       // Teclado: setas movem 2% do quadro, `+` aproxima 25%, `]` gira à direita (duas vezes = 180).
@@ -572,7 +596,9 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       await page.mouse.wheel(0, -100);
       await page.keyboard.up('Control');
       await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 140%');
-      await expect(dialogo.getByText('Zoom 140%', { exact: true })).toBeVisible();
+      // 10/12 (item 1b): o zoom é um deslizante com a porcentagem ao lado.
+      await expect(dialogo.getByRole('slider', { name: 'Zoom' })).toHaveAttribute('aria-valuetext', '140%');
+      await expect(dialogo.getByText('140%', { exact: true })).toBeVisible();
 
       const download = page.waitForEvent('download');
       await dialogo.getByRole('button', { name: 'Baixar imagem' }).click();
@@ -625,4 +651,99 @@ test('sem autorização dá para enquadrar, e o Baixar continua bloqueado', asyn
   await expect(dialogo.getByRole('button', { name: 'Baixar imagem' })).toBeDisabled();
   await expect(dialogo.getByText(/autoriz/i)).toHaveCount(1);
   expect(errosDaPagina).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Modal reorganizado (10/12, plano `ajuste-de-foto-10-12.md`, Parte A): a foto escolhida pela miniatura e pela prévia, o
+// zoom deslizante, girar, restaurar, a grade só durante o gesto, "Os dois" com as duas prévias e o Baixar com os ajustes.
+
+for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
+  test(`escolhe a foto pela miniatura e pela prévia, ajusta e baixa os dois formatos em ${largura}px`, async ({ page }) => {
+    const corpos: PedidoDeComparacao[] = [];
+    const { errosDaPagina } = await abrirComparacao(page, {
+      largura, altura, foto: png,
+      gerar: (pedido, route) => {
+        corpos.push(pedido.corpo as PedidoDeComparacao);
+        return route.fulfill({ status: 200, contentType: 'application/zip', body: JPEG });
+      },
+    });
+    await page.getByRole('button', { name: 'Gerar imagem' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+    await expect(dialogo.getByLabel('Prévia da imagem').getByRole('img')).toHaveCount(2);
+    for (const titulo of ['Formato', 'Enquadramento', 'Marca']) await expect(dialogo.getByRole('heading', { name: titulo, exact: true })).toBeVisible();
+    const miniaturaInicio = dialogo.getByRole('radio', { name: 'Início · 01/01' });
+    const miniaturaFim = dialogo.getByRole('radio', { name: '10/02' });
+    const primeira = dialogo.getByRole('application', { name: /^Enquadrar foto de Início · 01\/01/ });
+    const segunda = dialogo.getByRole('application', { name: /^Enquadrar foto de 10\/02/ });
+    const deslizante = dialogo.getByRole('slider', { name: 'Zoom' });
+    const guias = dialogo.getByTestId('guias-do-enquadramento');
+    await expect(miniaturaInicio).toHaveAttribute('aria-checked', 'true');
+    await expect(dialogo.getByRole('button', { name: 'Afastar' })).toBeEnabled();
+    // Parada, a prévia fica sem grade.
+    await expect(guias).toHaveCount(0);
+
+    // Pela prévia: tocar na outra foto só a escolhe (não mexe nela); pela miniatura, volta.
+    await segunda.click();
+    await expect(miniaturaFim).toHaveAttribute('aria-checked', 'true');
+    await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 100%');
+    await miniaturaInicio.click();
+    await expect(miniaturaInicio).toHaveAttribute('aria-checked', 'true');
+    await expect(miniaturaFim).toHaveAttribute('aria-checked', 'false');
+
+    // Deslizante: End vai ao máximo, Home ao mínimo (a foto inteira cabe), as setas andam 5%. Mexer liga a grade, que some parada.
+    await deslizante.focus();
+    await page.keyboard.press('End');
+    await expect(deslizante).toHaveAttribute('aria-valuetext', '300%');
+    await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 300%');
+    await expect(guias).toBeVisible();
+    await expect(guias).toHaveCount(0, { timeout: 3000 });
+    await page.keyboard.press('Home');
+    const minimo = Number(await deslizante.getAttribute('aria-valuenow'));
+    expect(minimo).toBeLessThan(100);
+    await expect(dialogo.getByRole('button', { name: 'Afastar' })).toBeDisabled();
+    await page.keyboard.press('ArrowRight');
+    await expect(deslizante).toHaveAttribute('aria-valuenow', String(minimo + 5));
+    // − e + nas pontas, de 25 em 25.
+    await dialogo.getByRole('button', { name: 'Aproximar' }).click();
+    await expect(deslizante).toHaveAttribute('aria-valuenow', String(minimo + 30));
+
+    // Girar e restaurar.
+    await dialogo.getByRole('button', { name: 'Girar à direita' }).click();
+    const restaurar = dialogo.getByRole('button', { name: 'Restaurar enquadramento' });
+    await expect(restaurar).toBeEnabled();
+    await restaurar.click();
+    await expect(primeira).toHaveAccessibleName('Enquadrar foto de Início · 01/01, zoom 100%');
+    await expect(restaurar).toBeDisabled();
+
+    // A segunda foto: escolhida pela miniatura, com a borda na prévia; teclado no quadro (setas, +) e a grade só um instante.
+    await miniaturaFim.click();
+    await segunda.focus();
+    await page.keyboard.press('+');
+    await page.keyboard.press('ArrowLeft');
+    await expect(segunda).toHaveAccessibleName('Enquadrar foto de 10/02, zoom 125%');
+    await expect(guias).toHaveCount(0, { timeout: 3000 });
+    await dialogo.getByRole('button', { name: 'Girar à esquerda' }).click();
+
+    // "Os dois": as duas prévias, e o pedido sai com AMBOS e o ajuste da segunda foto preso aos dois quadros.
+    await dialogo.getByRole('radio', { name: 'Os dois' }).click();
+    await expect(dialogo.getByRole('group', { name: /^Prévia da imagem, / })).toHaveCount(2);
+    await expect(dialogo.getByRole('application', { name: /^Enquadrar foto de 10\/02 no Feed retrato/ })).toBeVisible();
+    const download = page.waitForEvent('download');
+    await dialogo.getByRole('button', { name: 'Baixar imagens (.zip)' }).click();
+    expect((await download).suggestedFilename()).toBe('comparacao.zip');
+    expect(corpos).toHaveLength(1);
+    expect(corpos[0].formato).toBe('AMBOS');
+    expect(corpos[0].ajustes).toHaveLength(1);
+    expect(corpos[0].ajustes![0]).toMatchObject({ fotoId: 'f5', zoom: 1.25, rotacao: 270 });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('Esc fecha a folha de gerar', async ({ page }) => {
+  await abrirComparacao(page, { largura: 1280, altura: 900, foto: png });
+  await page.getByRole('button', { name: 'Gerar imagem' }).click();
+  const dialogo = page.getByRole('dialog', { name: 'Gerar imagem' });
+  await expect(dialogo.getByRole('slider', { name: 'Zoom' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialogo).toHaveCount(0);
 });

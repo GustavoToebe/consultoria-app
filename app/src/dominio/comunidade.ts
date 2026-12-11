@@ -141,6 +141,10 @@ export function idDoYoutube(url: string | null | undefined): string | null {
 /** O único `src` do player: molde fixo a partir do id já validado. */
 export const urlDoEmbed = (id: string): string => `https://www.youtube-nocookie.com/embed/${id}`;
 
+/** O mesmo `src` começando no segundo `inicio` (capítulos das Novidades); 0 ou menos = o `urlDoEmbed` de sempre. */
+export const urlDoEmbedNoTempo = (id: string, inicio = 0): string =>
+  inicio > 0 ? `${urlDoEmbed(id)}?start=${Math.floor(inicio)}` : urlDoEmbed(id);
+
 /**
  * C25: "Usar a capa do YouTube" só com link do YouTube reconhecido e ainda sem capa. O app nunca baixa a imagem do
  * YouTube: só manda o link à nossa API, que devolve o id de uma capa normal.
@@ -170,11 +174,11 @@ export const ATRIBUTOS_DO_PLAYER = {
 const escaparHtml = (t: string): string => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** Página do WebView: só o iframe montado pelo id (o `baseUrl` dá a origem que o embed pede no Referer). */
-export function htmlDoPlayer(id: string, titulo: string): string {
+export function htmlDoPlayer(id: string, titulo: string, inicio = 0): string {
   const a = ATRIBUTOS_DO_PLAYER;
   return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style></head><body>'
-    + `<iframe src="${urlDoEmbed(id)}" title="${escaparHtml(titulo)}" referrerpolicy="${a.referrerpolicy}" allow="${a.allow}"`
+    + `<iframe src="${urlDoEmbedNoTempo(id, inicio)}" title="${escaparHtml(titulo)}" referrerpolicy="${a.referrerpolicy}" allow="${a.allow}"`
     + ` sandbox="${a.sandbox}" loading="${a.loading}" allowfullscreen></iframe></body></html>`;
 }
 

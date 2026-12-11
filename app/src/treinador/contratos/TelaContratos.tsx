@@ -62,7 +62,7 @@ const metadadosDoEnviado = (c: ContratoDaConsultoriaResumo) => [
 ].join(' · ');
 
 /**
- * Negócio › Contratos (`/treinador/contratos`).
+ * Gestão › Contratos (`/treinador/contratos`).
  * Duas abas:
  * - "Contratos enviados": visão geral da consultoria com busca, filtro de situação e atalho direto para a aba Contratos do aluno.
  * - "Modelos e regras": modelos da consultoria (com atalhos de 1 clique para os 3 modelos prontos) + Prazo para assinar.
@@ -104,7 +104,7 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
         <Cabecalho
           titulo="Contratos"
           descricao={DESCRICAO}
-          {...(embutida ? null : { trilha: [{ rotulo: 'Negócio' }, { rotulo: 'Contratos' }] })}
+          {...(embutida ? null : { trilha: [{ rotulo: 'Gestão' }, { rotulo: 'Contratos' }] })}
         />
         {desligado ? (
           <Vazio Icone={FileSignature} titulo="Contratos não estão ativos" texto="O contrato digital não está ativo nesta instalação do app." />

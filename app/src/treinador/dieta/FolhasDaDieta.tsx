@@ -1,17 +1,20 @@
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Alimento, ConteudoDieta, ErgogenicoDaBiblioteca, Refeicao, SuplementoDaBiblioteca } from '../../api/tipos';
+import { trazerDietaDePdf } from '../../dominio/dietaDePdf';
 import { aplicarReceitaDeDieta, novoItem, normalizarDieta, trocarAlimentoNasRefeicoes } from '../../dominio/dieta';
 import { substituir } from '../../dominio/editorTreino';
 import { linhaDeErgogenico } from '../../dominio/ergogenicos';
 import { SEM_DADO } from '../../dominio/formatos';
 import { descricaoDaPorcao, linhaDeSuplementacao } from '../../dominio/suplementos';
 import { novoUid } from '../../dominio/uid';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { Folha } from '../../ui/Folha';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
 import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
+import { FolhaDietaDePdf } from './FolhaDietaDePdf';
 import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaErgogenicos } from './FolhaErgogenicos';
 import { FolhaListaDeCompras } from './FolhaListaDeCompras';
@@ -24,6 +27,7 @@ export type FolhaDaDieta =
   /** "Trocar alimento" (C56): o item `uid` da refeição `refeicao` (índice na seção aberta). */
   | { tipo: 'trocar'; refeicao: number; uid: string }
   | { tipo: 'receita' }
+  | { tipo: 'pdf' }
   | { tipo: 'suplemento' }
   | { tipo: 'ergogenico' }
   | { tipo: 'salvar' }
@@ -67,6 +71,9 @@ interface Props {
  */
 export function FolhasDaDieta(p: Props) {
   const { avisar } = useAviso();
+  const { migracaoAssistidaHabilitada, pode } = useSessao();
+  // O PDF é lido pela rota da importação assistida: sem a chave ligada ou sem alterar dieta, a opção não aparece.
+  const trazDePdf = migracaoAssistidaHabilitada && pode('DIETA_ALTERAR');
   const { folha, abrir, fechar, conteudo: c } = p;
   switch (folha?.tipo) {
     case 'modelos':
@@ -74,6 +81,7 @@ export function FolhasDaDieta(p: Props) {
         <Folha visivel titulo="Modelos prontos" aoFechar={fechar}>
           <OpcaoDeModelo titulo="Usar modelo de dieta" descricao="Troca as refeições do plano, e as variações por dia, pelas do modelo (orientações, observações e suplementação ficam). Dá para desfazer." desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'receita' })} />
           <OpcaoDeModelo titulo="Adicionar refeição pronta" descricao={c.variacoes.length ? 'Acrescenta à variação aberta as refeições de um modelo de refeição.' : 'Acrescenta ao plano as refeições de um modelo de refeição.'} desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'refeicao' })} />
+          {trazDePdf ? <OpcaoDeModelo titulo="Trazer dieta de PDF" descricao="Lê um PDF de dieta no formato conhecido e troca as refeições do plano pelas dele. Para outro formato de PDF, use a importação assistida. Dá para desfazer." desabilitado={p.unica} aoEscolher={() => abrir({ tipo: 'pdf' })} /> : null}
           {!p.modelo && p.temRefeicao ? <OpcaoDeModelo titulo={rotuloSalvarComo('PLANO_DIETA')} descricao="Guarda as refeições, opções e itens deste rascunho para reutilizar. O plano continua igual." aoEscolher={() => abrir({ tipo: 'salvar' })} /> : null}
         </Folha>
       );
@@ -157,6 +165,16 @@ export function FolhasDaDieta(p: Props) {
           aoUsar={(r) => {
             fechar();
             p.comDesfazer(`Modelo “${r.nome}” aplicado.`, (a) => aplicarReceitaDeDieta(a, r.conteudo));
+          }}
+        />
+      );
+    case 'pdf':
+      return (
+        <FolhaDietaDePdf
+          aoFechar={fechar}
+          aoTrazer={(lida) => {
+            fechar();
+            p.comDesfazer('Dieta do PDF trazida.', (a) => trazerDietaDePdf(a, lida, p.alimentos));
           }}
         />
       );

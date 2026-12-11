@@ -163,7 +163,7 @@ const TELAS: { nome: string; poucos?: boolean; abrir: (page: Page) => Promise<vo
   { nome: 'planejamento-mobilidade', abrir: async (p) => { await p.goto('/treinador/planejamento?aba=mobilidade'); await expect(p.getByRole('heading', { level: 1 })).toBeVisible(); await abrirColecoes(p); await expect(p.getByText('Mobilidade fictícia 1', { exact: true })).toBeVisible(); } },
   { nome: 'planejamento-pacotes', abrir: async (p) => { await p.goto('/treinador/planejamento?aba=pacotes'); await expect(p.getByRole('heading', { level: 1 })).toBeVisible(); await abrirColecoes(p); await expect(p.getByText('Pacote fictício 1', { exact: true })).toBeVisible(); } },
   { nome: 'editor-modelo-treino', abrir: async (p) => { await p.goto(`/treinador/planejamento/modelo/${M_TREINO.id}`); await expect(p.getByRole('heading', { level: 1 })).toHaveText(M_TREINO.nome); await expect(p.locator('#inspetor-do-exercicio')).toBeVisible(); } },
-  { nome: 'editor-modelo-dieta', abrir: async (p) => { await p.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`); await expect(p.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible(); } },
+  { nome: 'editor-modelo-dieta', abrir: async (p) => { await p.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`); await expect(p.getByTestId('titulo-das-refeicoes')).toBeVisible(); } },
   { nome: 'editor-modelo-mobilidade', abrir: async (p) => { await p.goto(`/treinador/planejamento/modelo/${M_MOB.id}`); await expect(p.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible(); } },
   { nome: 'editor-modelo-pacote', abrir: async (p) => { await p.goto(`/treinador/planejamento/modelo/${M_PACOTE.id}`); await expect(p.getByRole('heading', { name: 'Planos do pacote' })).toBeVisible(); } },
 ];
@@ -278,7 +278,7 @@ for (const [largura, altura, colunas] of ESPERADO) {
     // Editor do modelo de dieta (30/11, como o do treino): o nome é o título, com o lápis "Editar nome", sem o cartão
     // "Sobre o modelo" (logo, sem cartão com vão ao lado). O lápis abre o campo do nome.
     await page.goto(`/treinador/planejamento/modelo/${M_DIETA.id}`);
-    await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia base' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toHaveCount(0);
     const nomeDaDieta = page.getByRole('textbox', { name: 'Nome do modelo' });

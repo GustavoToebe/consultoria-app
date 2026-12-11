@@ -1,6 +1,9 @@
 package br.com.treinos.api.equipe;
 
 import br.com.plataforma.comum.auth.EmailsDeAcesso;
+import br.com.plataforma.comum.auth.EnviadorDeEmail;
+import br.com.treinos.api.auth.CadastroTreinadorService;
+import br.com.treinos.api.auth.CodigoDeSeisDigitos;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.RemetenteDaConsultoria;
 import org.slf4j.Logger;
@@ -21,11 +24,59 @@ public class ConviteEquipeEmail {
     private static final Logger LOG = LoggerFactory.getLogger(ConviteEquipeEmail.class);
 
     private final ObjectProvider<EmailsDeAcesso> emails;
+    private final ObjectProvider<EnviadorDeEmail> enviador;
+    private final CadastroTreinadorService cadastro;
     private final ConsultoriaRepository consultorias;
 
-    public ConviteEquipeEmail(ObjectProvider<EmailsDeAcesso> emails, ConsultoriaRepository consultorias) {
+    public ConviteEquipeEmail(ObjectProvider<EmailsDeAcesso> emails, ObjectProvider<EnviadorDeEmail> enviador,
+                              CadastroTreinadorService cadastro, ConsultoriaRepository consultorias) {
         this.emails = emails;
+        this.enviador = enviador;
+        this.cadastro = cadastro;
         this.consultorias = consultorias;
+    }
+
+    /** Há envio de e-mail de verdade para o código do aceite (a regra do código do aluno: o provedor {@code log} só finge). */
+    public boolean codigoDisponivel() {
+        return cadastro.emailDisponivel();
+    }
+
+    /**
+     * Manda o código de 6 dígitos do aceite ao e-mail do convite, fora da requisição (thread virtual), depois de o código estar
+     * gravado. Sai com o nome da consultoria e nunca com o responder-para (a resposta citaria o código a um endereço que a
+     * consultoria escolhe); o nome vai só no assunto, sem quebras de linha. Sem link no texto. Falha só vira aviso sem dado.
+     */
+    public void enviarCodigo(String email, String codigo, UUID consultoriaId) {
+        EnviadorDeEmail envio = enviador.getIfAvailable();
+        if (envio == null) {
+            return;
+        }
+        var consultoria = consultorias.findById(consultoriaId).orElse(null);
+        String nome = consultoria == null || consultoria.getNome() == null ? "" : consultoria.getNome().replaceAll("[\\r\\n]+", " ").strip();
+        String assunto = "Código para entrar na equipe" + (nome.isEmpty() ? "" : " - " + nome);
+        long minutos = CodigoDeSeisDigitos.VALIDADE.toMinutes();
+        String motivo = "Use este código para aceitar o convite para a equipe.";
+        String aviso = "Ele vale por " + minutos + " minutos e só pode ser usado uma vez. Se não foi você que pediu, ignore este e-mail "
+                + "e não passe o código a ninguém.";
+        String texto = motivo + "\n\nSeu código: " + codigo + "\n\n" + aviso;
+        String html = "<!doctype html><html><body style=\"font-family:sans-serif\"><p>" + motivo + "</p><p>Seu código: <b>" + codigo
+                + "</b></p><p>" + aviso + "</p></body></html>";
+        var r = consultoria == null ? null : RemetenteDaConsultoria.de(consultoria);
+        EnviadorDeEmail.Mensagem mensagem;
+        try {
+            mensagem = new EnviadorDeEmail.Mensagem(email, assunto, texto, html, r == null ? null : r.nomeRemetente(), null,
+                    r == null ? null : r.remetente());
+        } catch (IllegalArgumentException semRemetente) {
+            mensagem = new EnviadorDeEmail.Mensagem(email, assunto, texto, html);
+        }
+        EnviadorDeEmail.Mensagem pronta = mensagem;
+        Thread.ofVirtual().name("convite-equipe-codigo").start(() -> {
+            try {
+                envio.enviar(pronta);
+            } catch (RuntimeException falha) {
+                LOG.warn("Código do aceite do convite de equipe gravado, mas o e-mail não foi enviado ({}).", falha.getClass().getSimpleName());
+            }
+        });
     }
 
     /** Convite do sistema (a Central cria a consultoria): sai com o nome da plataforma. */

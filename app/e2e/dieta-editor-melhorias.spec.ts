@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
 import { corDaRefeicao } from '../src/dominio/corDaSerie';
 import { PALETA_DE_IDENTIFICACAO, paletaDe } from '../src/tema/tokens';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, erroApi } from './api-falsa';
 import { transbordos } from './transbordo';
 
 /**
@@ -73,11 +73,12 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta, tema: Tema) {
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(rascunho) },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...detalhe(rascunho), plano: { ...detalhe(rascunho).plano, versao: 2 } } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
   return api;
 }
 
@@ -153,7 +154,7 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       expect(itens[2]).toMatchObject({ alimentoId: 'banana', quantidade: 1, unidade: 'un' });
 
       // Desfazer devolve o leite.
-      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
       await expect(cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' })).toBeVisible();
 
       if (largura >= 1280) {

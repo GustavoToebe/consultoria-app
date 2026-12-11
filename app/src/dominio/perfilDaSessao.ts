@@ -46,6 +46,8 @@ export interface PerfilDaSessao {
   usuario: UsuarioResumo;
   marca: Marca;
   termosPendentes?: boolean;
+  /** Sessão de suporte da Central (`dominio/sessaoDeSuporte`): nunca é salva no aparelho. */
+  suporte?: EuResponse['suporte'];
 }
 
 export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
@@ -83,6 +85,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     termosPendentes: eu.termosPendentes,
+    suporte: eu.suporte,
   };
 }
 

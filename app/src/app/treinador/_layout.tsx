@@ -1,7 +1,7 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, FileUp, House, Inbox, LayoutTemplate, NotebookTabs, UsersRound, History, LifeBuoy, Smile, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useEffect } from 'react';
 import { listarInscricoes, painelTreinador } from '../../api/rotas';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
@@ -16,6 +16,7 @@ import { GuardaDePermissao } from '../../ui/Permitido';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
+import { FaixaDoSuporte } from '../../ui/FaixaDoSuporte';
 import { useLimparFavoritosAoSair } from '../../ui/useFavoritos';
 import { GuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
@@ -23,35 +24,38 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
+import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
+import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 
 /**
- * Só aparecem no menu as telas que já existem (nada de recurso fingido). No menu lateral os itens vêm em grupos com título
- * (no trilho do tablet, separados por um fio). A barra do celular leva Início, Alunos,
- * Biblioteca, Planejamento e Perfil; Atualizações, Interessados, Equipe, Importação, Ajuda e Auditoria ficam no menu lateral e
- * no celular abrem pelo Início (Atualizações) ou pelos atalhos do Perfil. Marca fica no menu da conta, só para o Administrador.
+ * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
+ * (10/12): os modelos moram no Planejamento e os ajustes (Equipe, Auditoria, Importação, Layouts...) em Configurações, que
+ * fica no rodapé do menu com a Ajuda e as Novidades. No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
+ * fio). A barra do celular leva Início, Alunos, Planejamento, Biblioteca e Perfil; o resto abre pelo Início (Atualizações) ou
+ * pelo Perfil, que tem os atalhos, Configurações, Ajuda e Novidades.
  */
-// Ordem, grupo e `tambem` de cada item vêm de MENU_DO_TREINADOR (dominio/gruposDoMenu), a mesma fonte da legenda da busca (D24).
+// Ordem, grupo, rodapé e `tambem` de cada item vêm de MENU_DO_TREINADOR (dominio/gruposDoMenu), a mesma fonte da legenda da busca (D24).
 const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: House, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
   { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ContactRound },
   { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ClipboardCheck, soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
-  { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: BookOpen },
+  { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
   { rotulo: 'Planejamento', rotuloCurto: 'Planos', href: '/treinador/planejamento', caminho: '/treinador/planejamento', Icone: NotebookTabs },
+  { rotulo: 'Biblioteca', href: '/treinador/biblioteca', caminho: '/treinador/biblioteca', Icone: BookOpen },
   { rotulo: 'Interessados', href: '/treinador/interessados', caminho: '/treinador/interessados', Icone: Inbox, soLateral: true },
+  { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: Store, soLateral: true },
   { rotulo: 'Financeiro', href: '/treinador/financeiro', caminho: '/treinador/financeiro', Icone: Wallet, soLateral: true },
   { rotulo: 'Contratos', href: '/treinador/contratos', caminho: '/treinador/contratos', Icone: FileSignature, soLateral: true },
-  { rotulo: 'Layouts', href: '/treinador/layouts', caminho: '/treinador/layouts', Icone: LayoutTemplate, soLateral: true },
-  { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
-  { rotulo: 'Vitrine', href: '/treinador/vitrine', caminho: '/treinador/vitrine', Icone: Store, soLateral: true },
   { rotulo: 'Números', href: '/treinador/numeros', caminho: '/treinador/numeros', Icone: ChartColumn, soLateral: true },
-  // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil continua no menu lateral.
-  { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: CircleUserRound, soCelular: Platform.OS === 'web', tambemNoCelular: telasDaOrigem('/treinador/perfil') },
-  { rotulo: 'Equipe', href: '/treinador/equipe', caminho: '/treinador/equipe', Icone: UsersRound, soLateral:true },
-  { rotulo: 'Importação', href: '/treinador/importacao', caminho: '/treinador/importacao', Icone: FileUp, soLateral: true },
-  { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: LifeBuoy, soLateral: true },
-  { rotulo: 'Auditoria', href: '/treinador/auditoria', caminho: '/treinador/auditoria', Icone: History, soLateral:true },
+  // Rodapé do menu lateral (acima da conta); no celular os três abrem pelo Perfil.
+  { rotulo: 'Configurações', rotuloCurto: 'Ajustes', href: '/treinador/configuracoes', caminho: '/treinador/configuracoes', Icone: Settings, soLateral: true },
+  { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: CircleHelp, soLateral: true },
+  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Sparkles, soLateral: true },
+  // A conta no rodapé do menu lateral é só da web; num tablet nativo largo o Perfil fica no rodapé do menu lateral.
+  { rotulo: 'Perfil', href: '/treinador/perfil', caminho: '/treinador/perfil', Icone: CircleUserRound, soCelular: Platform.OS === 'web',
+    tambemNoCelular: [...telasDaOrigem('/treinador/perfil'), ...telasDaOrigem('/treinador/configuracoes')] },
 ]);
 
 /**
@@ -69,7 +73,7 @@ function SemInicio() {
 }
 
 export default function LayoutTreinador() {
-  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios}=useSessao();const caminho=usePathname();
+  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou.
@@ -85,11 +89,16 @@ export default function LayoutTreinador() {
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado, nada aparece.
   const paraRevisar=verAtualizacoes?painel.dados?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?novas.dados?.total??0:0;
+  // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
+  const novidades=useNovidadesDoPainel();
+  const naoVistas=novidades.estado?novidades.naoVistas.length:0;
   const comPontos=(i:ItemMenu):ItemMenu=>{
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
-    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
+    // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
+    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};
+    if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
     return i;
   };
   return (
@@ -98,14 +107,23 @@ export default function LayoutTreinador() {
       <SemInicio />
       <LembretesDoTreinador />
       <SincronizarPushDoTreinador />
-      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario ? GUIAS.treinador.passeio : []}>
+      <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario && !suporte ? GUIAS.treinador.passeio : []}>
+        <ProvedorDeNovidades valor={novidades}>
+        <JanelaDeNovidades key={usuario?.id ?? ''} />
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
+        {/* Sessão de suporte da Central: a faixa fica acima de tudo, em toda tela, enquanto ela durar. */}
+        <View style={{ flex: 1 }}>
+        <FaixaDoSuporte />
+        <View style={{ flex: 1 }}>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
           itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><Slot /></PainelDoTreinador></GuardaDePermissao>} />
+        </View>
+        </View>
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
+        </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>
   );

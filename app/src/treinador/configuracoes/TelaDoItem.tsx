@@ -3,20 +3,16 @@ import { Platform } from 'react-native';
 import { SearchX } from 'lucide-react-native';
 import { Fragment, useEffect, type ReactNode } from 'react';
 
-import { TelaAjuda } from '../../ajuda/TelaAjuda';
 import type { CartaoDeConfiguracao } from '../../dominio/configuracoes';
 import { BASE_DAS_CONFIGURACOES, caminhoDoItem, ehItemEmbutido, itemDoCaminho, type ItemEmbutido } from '../../dominio/rotasDasConfiguracoes';
 import { LARGURA_FORMULARIO } from '../../tema/tokens';
 import { TelaAuditoria } from '../auditoria/TelaAuditoria';
-import { TelaContratos } from '../contratos/TelaContratos';
 import { TelaDocumentos } from '../documentos/TelaDocumentos';
 import { TelaEquipe } from '../equipe/TelaEquipe';
 import { TelaDaParteDoFinanceiro } from '../financeiro/TelaDaParteDoFinanceiro';
-import { PaginaDaImportacao, PaginaDoDicionario } from '../importacao/PaginasDaImportacao';
-import { AssistenteDaPlanilha } from '../importacao/planilhaCompleta/AssistenteDaPlanilha';
+import { PaginaDaImportacao } from '../importacao/PaginasDaImportacao';
 import { TelaInteressados } from '../interessados/TelaInteressados';
 import { TelaLayouts } from '../layouts/TelaLayouts';
-import { TelaPlanejamento } from '../planejamento/TelaPlanejamento';
 import { TelaReengajamento } from '../reengajamento/TelaReengajamento';
 import { TelaRegrasDeAtencao } from '../regras/TelaRegrasDeAtencao';
 import { TelaWhatsApp } from '../whatsapp/TelaWhatsApp';
@@ -36,10 +32,11 @@ import { TelaTagsDosAlunos } from './telas/TelaTagsDosAlunos';
 
 /**
  * A mesma tela da rota inteira de cada item (`dominio/rotasDasConfiguracoes`); item novo no mapa não compila sem a tela aqui.
- * Os itens de telas do menu principal com abas (Equipe, Planejamento, Financeiro) abrem só a parte deles, com o título e a
- * descrição do próprio cartão; Auditoria, Interessados, Importação e Ajuda abrem a tela como ela é.
+ * Os itens de telas do menu principal com abas (Equipe, Financeiro) abrem só a parte deles, com o título e a descrição do
+ * próprio cartão; Auditoria, Interessados e Importação abrem a tela como ela é. `null` = o item mudou de casa (10/12): o
+ * endereço antigo só redireciona (o cartão com `lugar` leva ao `href`; a planilha completa e o dicionário, à aba da Importação).
  */
-const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode> = {
+const TELA_DO_ITEM: Record<ItemEmbutido, ((c: CartaoDeConfiguracao) => ReactNode) | null> = {
   'meus-dados': () => <TelaMeusDados />,
   seguranca: () => <TelaSeguranca />,
   ajustes: () => <TelaAjustes />,
@@ -52,27 +49,30 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
   'whatsapp-oficial': () => <TelaWhatsApp />,
   'documentos-pdf': () => <TelaDocumentos />,
   'tags-dos-alunos': () => <TelaTagsDosAlunos embutida />,
-  contratos: () => <TelaContratos embutida />,
+  contratos: null,
   layouts: () => <TelaLayouts embutida />,
   'regras-de-atencao': () => <TelaRegrasDeAtencao embutida />,
   termos: () => <TelaDosTermos />,
   'equipe-membros': () => <TelaEquipe so="membros" />,
   'equipe-perfis': () => <TelaEquipe so="perfis" />,
   auditoria: () => <TelaAuditoria />,
-  questionarios: (c) => <TelaPlanejamento so={{ aba: 'atualizacao', titulo: c.titulo, descricao: c.descricao }} />,
-  anamneses: (c) => <TelaPlanejamento so={{ aba: 'anamnese', titulo: c.titulo, descricao: c.descricao }} />,
-  'perguntas-inscricao': (c) => <TelaPlanejamento so={{ aba: 'inscricao', titulo: c.titulo, descricao: c.descricao }} />,
-  metodologias: (c) => <TelaPlanejamento so={{ aba: 'treino', tipo: 'METODOLOGIA', titulo: c.titulo, descricao: c.descricao }} />,
+  questionarios: null,
+  anamneses: null,
+  'perguntas-inscricao': null,
+  metodologias: null,
   interessados: () => <TelaInteressados />,
   'financeiro-planos': (c) => <TelaDaParteDoFinanceiro parte="planos" titulo={c.titulo} descricao={c.descricao} />,
   'financeiro-lembretes': (c) => <TelaDaParteDoFinanceiro parte="lembretes" titulo={c.titulo} descricao={c.descricao} />,
   'financeiro-recebimento': (c) => <TelaDaParteDoFinanceiro parte="recebimento" titulo={c.titulo} descricao={c.descricao} />,
   'financeiro-homologacao': (c) => <TelaDaParteDoFinanceiro parte="recebimento" titulo={c.titulo} descricao={c.descricao} />,
   importacao: () => <PaginaDaImportacao />,
-  'planilha-completa': () => <AssistenteDaPlanilha voltarPara="/treinador/configuracoes/importacao" />,
-  'dicionario-da-importacao': () => <PaginaDoDicionario />,
-  ajuda: () => <TelaAjuda publico="treinador" />,
+  'planilha-completa': null,
+  'dicionario-da-importacao': null,
+  ajuda: null,
 };
+
+/** Itens que viraram abas da Importação (10/12): o endereço antigo abre a aba. */
+const ABA_DA_IMPORTACAO: Readonly<Record<string, string>> = { 'planilha-completa': 'planilha-completa', 'dicionario-da-importacao': 'dicionario' };
 
 /**
  * `/treinador/configuracoes/<item>`: a tela do item na coluna da direita (a guarda já conferiu a rota inteira dele). Abaixo
@@ -81,12 +81,18 @@ const TELA_DO_ITEM: Record<ItemEmbutido, (c: CartaoDeConfiguracao) => ReactNode>
  * (sem a permissão extra, fora do plano ou com a chave desligada) mostra o vazio, sem a tela.
  */
 export function TelaDoItem() {
-  const { item } = useLocalSearchParams<{ item: string }>();
+  const { item, aba } = useLocalSearchParams<{ item: string; aba?: string }>();
   const duas = useDuasColunas();
-  const cartao = useCartoesDoPerfil().find((c) => c.id === item);
+  const visiveis = useCartoesDoPerfil();
+  const cartao = visiveis.find((c) => c.id === item);
   const caminho = usePathname();
   useEnderecoDoItem(caminho);
-  if (!cartao || !ehItemEmbutido(cartao.id)) {
+  const abaDaImportacao = ABA_DA_IMPORTACAO[item];
+  if (abaDaImportacao && visiveis.some((c) => c.id === 'importacao')) return <Redirect href={`${caminhoDoItem('importacao')}?aba=${abaDaImportacao}` as Href} />;
+  const tela = cartao && ehItemEmbutido(cartao.id) ? TELA_DO_ITEM[cartao.id] : undefined;
+  // Mudou de casa: vai direto para o lugar novo (o cartão continua só para a busca e para este redirecionamento).
+  if (cartao && (cartao.lugar || tela === null)) return <Redirect href={cartao.href as Href} />;
+  if (!cartao || !tela) {
     return (
       <Tela largura={LARGURA_FORMULARIO} bordas={['top']}>
         <Vazio Icone={SearchX} nivel={1} titulo="Configuração indisponível" texto="Ela não existe ou não está disponível para o seu perfil."
@@ -94,9 +100,10 @@ export function TelaDoItem() {
       </Tela>
     );
   }
-  if (!duas && cartao.href !== caminhoDoItem(cartao.id)) return <Redirect href={cartao.href as Href} />;
+  // Abaixo de 1024 px, a rota inteira; a aba pedida vai junto (`?aba=` da Importação) quando o cartão não fixa a dele.
+  if (!duas && cartao.href !== caminhoDoItem(cartao.id as ItemEmbutido)) return <Redirect href={(aba && !cartao.href.includes('?') ? `${cartao.href}?aba=${aba}` : cartao.href) as Href} />;
   // A chave remonta a tela a cada item: a coluna da direita volta ao topo e nada de um item vaza para o outro.
-  return <Fragment key={cartao.id}>{TELA_DO_ITEM[cartao.id](cartao)}</Fragment>;
+  return <Fragment key={cartao.id}>{tela(cartao)}</Fragment>;
 }
 
 /**

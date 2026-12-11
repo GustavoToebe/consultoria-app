@@ -315,6 +315,9 @@ class PapeisBancoIntegrationTest extends AbstractIntegrationTest {
                 st.execute("SELECT count(*) FROM layout_envio");
                 // V149: o código de suporte da Central chega ao app pelos privilégios padrão (grava, consome e encerra).
                 st.execute("UPDATE suporte_codigo SET encerrado_em = now() WHERE false");
+                // V150: as novidades vistas chegam ao app pelos privilégios padrão (grava e lê; as linhas saem com o usuário).
+                st.execute("INSERT INTO novidade_vista SELECT * FROM novidade_vista WHERE false");
+                st.execute("UPDATE usuario SET novidades_adiadas_ate = NULL WHERE false");
             }
 
             admin(banco, "GRANT SELECT, INSERT, UPDATE, DELETE ON public.flyway_schema_history TO " + app);

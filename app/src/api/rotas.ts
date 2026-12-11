@@ -240,7 +240,10 @@ export const alterarMembro = (id:string,corpo:{nome:string;perfilId:string;ativo
 export const definirLimiteDeAlunos = (id:string,limite:number|null) => requisicao<void>(`/usuarios/${seg(id)}/limite-de-alunos`,{metodo:'PUT',corpo:{limite}});
 /** Marca da consultoria do convite de equipe; o código vai só no corpo. Código inválido, vencido ou aceito = 404 igual. */
 export const consultarConviteEquipe = (codigo:string) => requisicao<ConviteEquipePublico>('/publico/convites-equipe/consultar',{metodo:'POST',corpo:{codigo},semRenovar:true});
-export const aceitarConviteEquipe = (codigo:string,senha:string) => requisicao<LoginResponse>('/publico/convites-equipe/aceitar',{metodo:'POST',corpo:{codigo,senha},semRenovar:true});
+/** Manda o código de 6 dígitos ao e-mail do convite (o destino nunca vem daqui). 202; 404 convite inválido; 429 com `Retry-After` antes de 60 s; 503 sem e-mail. */
+export const enviarCodigoDoConviteEquipe = (codigo:string) => requisicao<void>('/publico/convites-equipe/enviar-codigo',{metodo:'POST',corpo:{codigo},semRenovar:true});
+/** `codigoEmail`: os 6 dígitos do e-mail; errado, vencido ou ausente = 400 `CODIGO_INVALIDO` (o convite da Central não pede). */
+export const aceitarConviteEquipe = (codigo:string,senha:string,codigoEmail?:string) => requisicao<LoginResponse>('/publico/convites-equipe/aceitar',{metodo:'POST',corpo:codigoEmail?{codigo,senha,codigoEmail}:{codigo,senha},semRenovar:true});
 /** "Esqueci a senha": a API responde 202 exista a conta ou não. `turnstileToken` (uso único) só quando a verificação humana está ligada. */
 export const pedirRedefinicaoDeSenha = (email:string,turnstileToken?:string) => requisicao<void>('/auth/esqueci-senha',{metodo:'POST',corpo:turnstileToken?{email,turnstileToken}:{email},semRenovar:true});
 /** Com o token do link do e-mail; não abre sessão. Com MFA ativo a API pede `codigoMfa` (401 `MFA_NECESSARIO`). */
@@ -531,6 +534,13 @@ export const confirmarCadastroTreinador = (dados: { codigo: string; senha: strin
   requisicao<LoginResponse>('/auth/cadastro-treinador/confirmar', { metodo: 'POST', corpo: dados, semRenovar: true });
 
 export const eu = () => requisicao<EuResponse>('/eu');
+
+/** Troca o código de suporte da Central (sempre no corpo) pelo token de suporte: 30 min, sem refresh. 404 = inválido, usado ou vencido; 429 com `Retry-After`. */
+export const trocarCodigoDeSuporte = (codigo: string) =>
+  requisicao<LoginResponse>('/auth/suporte/trocar', { metodo: 'POST', corpo: { codigo }, semRenovar: true });
+
+/** "Sair" do modo suporte: o token deixa de valer no servidor e a saída vai para a auditoria da consultoria. */
+export const sairDoSuporte = () => requisicao<void>('/auth/suporte/sair', { metodo: 'POST', semRenovar: true });
 
 /** Modo do editor de treino da conta (só treinador): nulo volta a seguir o padrão da consultoria. A resposta é o gravado. */
 export const alterarModoDoEditorDaConta = (modoDoEditor: import('../dominio/preferencias').ModoDoEditor | null) =>
@@ -1737,3 +1747,11 @@ export const caminhoDaFotoDaLoja = (codigo: string, itemId: string, versao?: str
  */
 export const lojasPublicas = (pagina: number, tamanho: number) =>
   requisicao<import('./vitrineTipos').MarketplaceResposta>(`/publico/lojas?pagina=${seg(pagina)}&tamanho=${seg(tamanho)}`, { semRenovar: true });
+
+// ---- Novidades do painel do treinador: estado "já vi" por usuário (o conteúdo vem do app, `src/novidades/`) ----
+export const estadoDasNovidades = () => requisicao<import('./tipos').EstadoDasNovidades>('/novidades/estado');
+/** Até 200 ids por chamada (`dominio` em `novidades/regras.emLotes`); repetir é inofensivo. */
+export const marcarNovidadesVistas = (ids: string[]) =>
+  requisicao<import('./tipos').EstadoDasNovidades>('/novidades/vistas', { metodo: 'POST', corpo: { ids } });
+/** "Ver amanhã": a janela de entrada não abre de novo hoje. */
+export const adiarNovidades = () => requisicao<import('./tipos').EstadoDasNovidades>('/novidades/adiar', { metodo: 'POST' });

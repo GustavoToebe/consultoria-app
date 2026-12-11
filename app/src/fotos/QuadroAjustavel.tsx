@@ -32,6 +32,8 @@ import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
 const DURACAO_DO_RESTAURAR = 150;
 /** A roda chega em rajadas: o estado recebe o valor quando ela para. */
 const ESPERA_DA_RODA = 150;
+/** Depois de uma tecla, de um botão ou do deslizante, as guias ficam este tempo e somem. */
+const DURACAO_DO_PULSO = 700;
 
 export type EstadoDaFoto = Tamanho | 'erro';
 
@@ -41,7 +43,9 @@ interface Props {
   descricao: string;
   /** Data curta do nome do quadro ("Enquadrar foto de 01/01, zoom 150%"). */
   rotuloDaData: string;
-  carregar: () => Promise<Blob>;
+  /** De onde vem a foto: baixada pela API com o token (`carregar`) ou já no aparelho (`endereco`, `file:`/`blob:`/`data:`). */
+  carregar?: () => Promise<Blob>;
+  endereco?: string;
   /** Retângulo do quadro na tela (px da tela). */
   estilo: { left: number; top: number; width: number; height: number };
   /** O mesmo quadro em px do arquivo, e os outros em que a foto sai ("Os dois"). */
@@ -49,15 +53,22 @@ interface Props {
   outrosQuadros: readonly Tamanho[];
   ajuste: Enquadramento;
   escolhida: boolean;
-  /** Moldura branca da escolhida: só com as guias (gesto ou foco do teclado), para a prévia parada ser igual ao arquivo. */
+  /** Borda na cor de ação na escolhida (mais de uma foto na prévia: diz qual os controles ajustam). Só na tela, nunca no arquivo. */
   marcarEscolhida: boolean;
   /** Id do texto com as instruções do teclado (um só por prévia). */
   instrucoesId: string;
   aoAjustar: (ajuste: Enquadramento, anuncio?: string) => void;
   aoCarregar: (estado: EstadoDaFoto) => void;
   aoEscolher: () => void;
-  /** Gesto em andamento ou foco do teclado: liga as guias da prévia. */
+  /** Gesto em andamento (arrastar, pinça, roda): liga as guias da prévia; parado, elas somem. */
   aoAtivar: (ativo: boolean) => void;
+  /** Nome do quadro para o leitor, no lugar de "Enquadrar foto de <data>" (o zoom vem depois, igual). */
+  nome?: string;
+  /**
+   * Celular: o arrasto anda nos dois eixos desde o começo (folha que não rola, como o "Ajustar foto"). Sem isto ele começa
+   * só na horizontal, para o vertical continuar rolando a folha de "Gerar imagem".
+   */
+  arrastoLivre?: boolean;
 }
 
 /**
@@ -70,10 +81,11 @@ export function QuadroAjustavel(props: Props) {
   const { chave, descricao, rotuloDaData, carregar, estilo, quadro, outrosQuadros, ajuste, escolhida, instrucoesId } = props;
   const { cores } = useTema();
   const reduzido = useMovimentoReduzido();
-  const baixada = useCarregar(chave, carregar);
+  const baixada = useCarregar(carregar ? chave : null, () => (carregar ? carregar() : Promise.reject(new Error('sem foto'))));
   const lida = useEnderecoDoBlob(baixada.dados);
-  const endereco = lida.endereco;
-  const erro = baixada.erro ?? (lida.erro || undefined);
+  const endereco = props.endereco ?? lida.endereco;
+  const [falhouNoAparelho, setFalhouNoAparelho] = useState(false);
+  const erro = carregar ? baixada.erro ?? (lida.erro || undefined) : falhouNoAparelho ? 'erro' : undefined;
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
 
   const g: Geometria | null = tamanho ? { foto: tamanho, quadro, outrosQuadros } : null;
@@ -158,7 +170,7 @@ export function QuadroAjustavel(props: Props) {
       aplicar(moverPorPixels(vivo.get(), g, (ev.translationX - antes.x) / escala, (ev.translationY - antes.y) / escala));
     })
     .onFinalize(terminar);
-  const arrastarNoCelular = web ? arrastar : arrastar.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
+  const arrastarNoCelular = web || props.arrastoLivre ? arrastar : arrastar.activeOffsetX([-10, 10]).failOffsetY([-12, 12]);
   // Pinça: aproxima no ponto entre os dedos e acompanha o ponto se ele anda.
   const pinca = Gesture.Pinch().runOnJS(true).enabled(!!g)
     .onStart((ev) => {
@@ -230,6 +242,7 @@ export function QuadroAjustavel(props: Props) {
     };
   }, [web, vivo, emGesto, zoom, centroX, centroY]);
 
+  // O anel aparece com o foco do teclado (o clique também foca o quadro, sem anel). As guias não: elas são do gesto.
   const [focoVisivel, setFocoVisivel] = useState(false);
   const teclar = (ev: { key: string; code?: string; shiftKey?: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; preventDefault: () => void }) => {
     if (!g || ev.altKey || ev.ctrlKey || ev.metaKey) return;
@@ -259,23 +272,17 @@ export function QuadroAjustavel(props: Props) {
         tabIndex: 0 as const,
         'aria-roledescription': 'enquadramento',
         onKeyDown: teclar,
-        // As guias e o anel aparecem com o foco do teclado; o clique também foca o quadro, sem guias.
         onFocus: (ev: { target?: unknown }) => {
           const alvo = ev.target as HTMLElement | undefined;
-          const visivel = !!alvo?.matches?.(':focus-visible');
-          setFocoVisivel(visivel);
-          if (visivel) props.aoAtivar(true);
+          setFocoVisivel(!!alvo?.matches?.(':focus-visible'));
         },
-        onBlur: () => {
-          if (focoVisivel) props.aoAtivar(false);
-          setFocoVisivel(false);
-        },
+        onBlur: () => setFocoVisivel(false),
         'aria-describedby': instrucoesId,
       }
     : {};
 
-  const nome = `Enquadrar foto de ${rotuloDaData}, zoom ${textoDoZoom(efetivo.zoom)}`;
-  const recarregar = baixada.recarregar;
+  const nome = `${props.nome ?? `Enquadrar foto de ${rotuloDaData}`}, zoom ${textoDoZoom(efetivo.zoom)}`;
+  const recarregar = carregar ? baixada.recarregar : () => setFalhouNoAparelho(false);
   useEffect(() => {
     if (erro) props.aoCarregar('erro');
   }, [erro]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -291,7 +298,7 @@ export function QuadroAjustavel(props: Props) {
   return (
     <GestureDetector gesture={gesto}>
       <View ref={elemento} role="application" accessible={!web} accessibilityLabel={nome}
-        accessibilityHint={web ? undefined : 'Arraste para os lados para enquadrar ou use os botões de ajuste.'}
+        accessibilityHint={web ? undefined : props.arrastoLivre ? 'Arraste para enquadrar ou use os botões de ajuste.' : 'Arraste para os lados para enquadrar ou use os botões de ajuste.'}
         {...(doTeclado as object)}
         style={[estilos.absoluto, estilo, estilos.recorte, web && estilos.semToqueDoNavegador, focoVisivel && estilos.anelBranco]}>
         {endereco ? (
@@ -300,6 +307,7 @@ export function QuadroAjustavel(props: Props) {
             {/* A `<img>` de dentro fica fora da árvore de acessibilidade: o `img` com nome é o quadro, um por foto. */}
             <Animated.View style={tamanho ? caixa : StyleSheet.absoluteFill} pointerEvents="none" aria-hidden>
               <Image source={{ uri: endereco }} cachePolicy="none" contentFit={tamanho ? 'fill' : 'cover'}
+                onError={carregar ? undefined : () => setFalhouNoAparelho(true)}
                 onLoad={(e) => {
                   const { width, height } = e.source;
                   if (width > 0 && height > 0 && (width !== tamanho?.largura || height !== tamanho?.altura)) {
@@ -313,21 +321,50 @@ export function QuadroAjustavel(props: Props) {
         ) : (
           <View accessibilityRole="progressbar" accessibilityLabel={`Carregando: ${descricao}`} style={[StyleSheet.absoluteFill, { backgroundColor: cores.superficie2 }]} />
         )}
-        {escolhida && props.marcarEscolhida && tamanho ? <View pointerEvents="none" aria-hidden style={estilos.escolhida} /> : null}
+        {escolhida && props.marcarEscolhida ? (
+          // Borda de ação por dentro do quadro (as medidas do quadro não mudam) com um fio escuro por dentro dela: sobre
+          // foto clara a cor de ação sozinha pode não dar 3:1.
+          <View pointerEvents="none" aria-hidden style={[estilos.escolhida, { borderColor: cores.acao }]}>
+            <View style={estilos.fioDaEscolhida} />
+          </View>
+        ) : null}
       </View>
     </GestureDetector>
   );
 }
 
-/** Três linhas claras com contorno escuro, atravessando todos os quadros (olhos, peito, cintura): só na tela, nunca no arquivo. */
-export function GuiasDoEnquadramento() {
+/**
+ * Guias do enquadramento, só na tela e só durante o gesto (nunca no arquivo). `linhas`: três horizontais atravessando
+ * todos os quadros (olhos, peito, cintura), para alinhar o corpo entre as datas da comparação. `tercos`: a grade de terços
+ * do ajuste de uma foto só. Claras com contorno escuro, para aparecer sobre qualquer foto.
+ */
+export function GuiasDoEnquadramento({ tipo = 'linhas' }: { tipo?: 'linhas' | 'tercos' }) {
+  const horizontais = tipo === 'linhas' ? [0.25, 0.5, 0.75] : [1 / 3, 2 / 3];
   return (
-    <View pointerEvents="none" aria-hidden style={StyleSheet.absoluteFill}>
-      {[0.25, 0.5, 0.75].map((y) => (
-        <View key={y} style={[estilos.guia, { top: `${y * 100}%` }]} />
+    <View pointerEvents="none" aria-hidden testID="guias-do-enquadramento" style={StyleSheet.absoluteFill}>
+      {horizontais.map((y) => (
+        <View key={`h${y}`} style={[estilos.guia, { top: `${y * 100}%` }]} />
       ))}
+      {tipo === 'tercos' ? [1 / 3, 2 / 3].map((x) => (
+        <View key={`v${x}`} style={[estilos.guiaVertical, { left: `${x * 100}%` }]} />
+      )) : null}
     </View>
   );
+}
+
+/**
+ * Guias que aparecem só enquanto a pessoa mexe: `aoAtivar` liga durante o gesto; `pulsar` (tecla, botão, deslizante)
+ * liga por um instante. Parado, somem.
+ */
+export function useGuiasDoGesto() {
+  const [gesto, setGesto] = useState(false);
+  const [pulso, setPulso] = useState(0);
+  useEffect(() => {
+    if (!pulso) return undefined;
+    const fim = setTimeout(() => setPulso(0), DURACAO_DO_PULSO);
+    return () => clearTimeout(fim);
+  }, [pulso]);
+  return { visiveis: gesto || pulso > 0, aoAtivar: setGesto, pulsar: () => setPulso((p) => p + 1) };
 }
 
 const estilos = StyleSheet.create({
@@ -339,9 +376,14 @@ const estilos = StyleSheet.create({
   semToqueDoNavegador: { touchAction: 'none', cursor: 'grab', userSelect: 'none' } as unknown as ViewStyle,
   // Sobre a foto o anel do tema some: branco com contorno escuro, como as setas do visualizador.
   anelBranco: { outlineColor: CAMADA_DA_FOTO.icone, outlineStyle: 'solid', outlineWidth: 2, outlineOffset: -2 } as unknown as ViewStyle,
-  escolhida: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 2, borderColor: CAMADA_DA_FOTO.icone },
+  escolhida: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 3 },
+  fioDaEscolhida: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderWidth: 1, borderColor: CAMADA_DA_FOTO.fundo },
   guia: {
     position: 'absolute', left: 0, right: 0, height: 3, marginTop: -1,
     backgroundColor: CAMADA_DA_FOTO.icone, borderTopWidth: 1, borderBottomWidth: 1, borderColor: CAMADA_DA_FOTO.fundo,
+  },
+  guiaVertical: {
+    position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1,
+    backgroundColor: CAMADA_DA_FOTO.icone, borderLeftWidth: 1, borderRightWidth: 1, borderColor: CAMADA_DA_FOTO.fundo,
   },
 });

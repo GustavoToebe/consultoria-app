@@ -1,11 +1,12 @@
 import { Pencil } from 'lucide-react-native';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useState, type ComponentProps } from 'react';
+import { Platform, View } from 'react-native';
 
 import { alterarReceita } from '../../api/rotas';
 import type { Receita } from '../../api/tipos';
 import type { SituacaoDoEditor } from '../../dominio/barraDoEditor';
 import { type ConteudoMobilidade, mobilidadeParaApi, mobilidadeValida, normalizarMobilidade } from '../../dominio/mobilidade';
+import { resumoDaMobilidade, textoDasPendencias } from '../../dominio/resumoDaMobilidade';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { escalar } from '../../dominio/preferencias';
@@ -17,18 +18,21 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
-import { BarraDoModelo } from '../plano/TopoModelo';
-import { AcoesDoModelo } from '../treino/AcoesDoModelo';
+import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
+import { mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
+import { TopoDoModelo } from '../plano/TopoModelo';
+import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { SecoesDeMobilidade } from './SecoesDeMobilidade';
 
 const DESCRICAO = 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.';
 const MOTIVO_DO_CONTEUDO = 'Toda seção precisa de item, todo item de nome e o vídeo precisa ser do YouTube.';
 
 /**
- * Editor do modelo de mobilidade do Planejamento (receita do treino, 30/11; antes um ramo do `EditorModelo`): o cabeçalho
- * único do modelo de treino (voltar, trilha, o nome com o lápis, o aviso do molde no subtítulo e, na mesma linha, o estado,
- * "Aplicar ao aluno" e "Salvar modelo"; no celular as ações seguem na barra à parte), sem a faixa do "Salvo". O corpo é o
+ * Editor do modelo de mobilidade do Planejamento (receita do treino, 30/11; antes um ramo do `EditorModelo`): o topo do
+ * modelo de treino (`TopoDoModelo`, 10/12: voltar, trilha, o nome com o lápis, o aviso do molde no subtítulo e, na mesma linha,
+ * "Aplicar ao aluno", o botão das pendências, o salvamento e "Salvar modelo"; no celular as ações seguem na barra à parte).
+ * O cabeçalho rola com a página (`cabecalhoRola`). Sem histórico de alterações aqui (estado local, não o `usePlanoEditor`):
+ * não há Desfazer/Refazer no topo. O corpo é o
  * das seções (`SecoesDeMobilidade`), com "Sobre o modelo" na linha recolhível do topo do editor. Nada salva sozinho: sair
  * com alteração pergunta antes. Nome e descrição são da receita; as orientações e as seções, do conteúdo.
  */
@@ -46,6 +50,7 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   const [pendente, setPendente] = useState(false);
   // O lápis do título abre "Sobre o modelo" e leva o foco ao Nome: cada toque é um pedido novo.
   const [pedidoDoNome, setPedidoDoNome] = useState(0);
+  const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
   useGuardaDeSaida(pendente);
   const { avisar } = useAviso();
   const cabecalhoUnico = useCabecalhoUnico();
@@ -65,15 +70,33 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
     aoSalvar: () => void salvar(), aoRecarregar, receita: r,
   };
   const tipo = tituloDoModelo(r.tipo);
+  const doModelo: ComponentProps<typeof Cabecalho> = {
+    titulo: nome.trim() || tipo, subtitulo: SUBTITULO_DO_MODELO, descricao: DESCRICAO,
+    trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }], voltar: '/treinador/planejamento',
+    aoLadoDoTitulo: <LapisDoNome aoTocar={() => setPedidoDoNome((n) => n + 1)} />,
+  };
+  // As pendências do Resumo (`resumoDaMobilidade`): "Sem pendências" ou "N pendências"; o toque leva à primeira (seção
+  // escolhida, item aberto e rolado até ele). Nada se publica no modelo, então o botão não valida no servidor.
+  const pendencias = resumoDaMobilidade(mob).pendencias;
+  const primeira = pendencias[0];
+  const textoDaValidacao = primeira ? textoDasPendencias(pendencias.length) : 'Sem pendências';
+  const validacao = (
+    <BotaoDeEstadoDaValidacao texto={textoDaValidacao} pronto={!primeira} validando={false}
+      rotuloAcessivel={primeira ? `${textoDaValidacao} · Ir à primeira pendência` : textoDaValidacao}
+      aoTocar={() => {
+        if (!primeira) return;
+        setIrPara((p) => ({ uids: [primeira.itemUid ?? primeira.secaoUid], vez: (p?.vez ?? 0) + 1 }));
+        if (Platform.OS === 'web') setTimeout(() => mostrarAbaixoDaBarra(primeira.itemUid ? `item-${primeira.itemUid}` : `secao-${primeira.secaoUid}`, true), ESPERA_DA_SELECAO);
+      }} />
+  );
+  // O arranjo do editor de treino (10/12): na web a partir de 768 px, as ações na linha do título, que rola com a página.
+  const topo = (comCabecalho: boolean) => <TopoDoModelo {...acoes} validacao={validacao} cabecalho={comCabecalho ? doModelo : undefined} />;
   return (
-    <TelaDoEditor colunas tresDesde="larga" cabecalhoGrudado
-      cabecalho={<Cabecalho titulo={nome.trim() || tipo} subtitulo={SUBTITULO_DO_MODELO} descricao={DESCRICAO}
-        trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }]} voltar="/treinador/planejamento"
-        aoLadoDoTitulo={<LapisDoNome aoTocar={() => setPedidoDoNome((n) => n + 1)} />}
-        acoesNaLinha={cabecalhoUnico} acoes={cabecalhoUnico ? <AcoesDoModelo {...acoes} /> : undefined} />}
-      barra={cabecalhoUnico ? null : <BarraDoModelo {...acoes} />}>
+    <TelaDoEditor colunas tresDesde="larga" cabecalhoRola
+      cabecalho={cabecalhoUnico ? topo(true) : <Cabecalho {...doModelo} />}
+      barra={cabecalhoUnico ? null : topo(false)}>
       {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
-      <SecoesDeMobilidade conteudo={mob} aoMudar={mudar}
+      <SecoesDeMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara}
         sobre={{
           pedidoDoNome,
           campos: {

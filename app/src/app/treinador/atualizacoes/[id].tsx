@@ -2,7 +2,7 @@ import { Permitido } from '../../../ui/Permitido';
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
 import { QuestionarioAtualizacao } from '../../../aluno/atualizacao/QuestionarioAtualizacao';
 import { ErroApi } from '../../../api/cliente';
@@ -96,6 +96,12 @@ function Corpo({atualizacao:a,definir,recarregar,fila,largura,faixa,aba}: {
   // Rascunho do feedback acima das composições; volta ao gravado quando a atualização (ou a versão dela) muda.
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
   const rascunho=guardado.chave===`${a.id}:${a.versao}`?guardado:rascunhoInicial(a);
+  // Alturas da principal e do topo do apoio (lado a lado): o prescrito não deixa o apoio mais alto que a principal.
+  const [alturas,setAlturas]=useState({principal:0,feedback:0,navegacao:0});
+  const medir=(parte:keyof typeof alturas)=>(e:LayoutChangeEvent)=>{
+    const h=Math.round(e.nativeEvent.layout.height);
+    setAlturas((atual)=>atual[parte]===h?atual:{...atual,[parte]:h});
+  };
   const larguraDoApoio=apoioDaRevisao(faixa);
   const lado=arranjoPrincipalComApoio(largura,true,larguraDoApoio)==='lado';
   const selo=a.dataAtualizacao?statusAtualizacaoTreinador(a):null;
@@ -122,7 +128,6 @@ function Corpo({atualizacao:a,definir,recarregar,fila,largura,faixa,aba}: {
   </>;
   const respostas=<QuestionarioAtualizacao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
     carregarFotoDaEquipe={a.id?(foto)=>baixarFotoDoTreinador(a.id??'',foto):undefined} />;
-  const prescrito=<PrescritoDaAtualizacao atualizacao={a} />;
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:valor==='evolucao'?'Evolução':'Respostas'}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;
   const evolucao=<EvolucaoDaRevisao alunoId={a.alunoId} />;
@@ -133,22 +138,28 @@ function Corpo({atualizacao:a,definir,recarregar,fila,largura,faixa,aba}: {
       {abas}
       {aba.ativa==='evolucao'?evolucao:resumo}
       {feedback}{navegacao}
-      {prescrito}
+      <PrescritoDaAtualizacao atualizacao={a} />
       {aba.ativa==='respostas'?respostas:null}
     </View>;
   }
   const web=Platform.OS==='web';
   const alturaDoApoio=janela.height-TOPO_DO_APOIO-espaco(2);
   const escrevendo=!!a.enviadaEm&&pode('ATUALIZACAO_RESPONDER')&&rascunho.editando;
+  // Principal curta (tela alta, poucas respostas): o prescrito rola por dentro até a base dela, em vez de esticar o apoio
+  // e deixar uma faixa vazia embaixo da principal (4.19 do documento de design). Nunca abaixo do mínimo de 240.
+  const alturaDoPrescrito=alturas.principal?Math.max(240,alturas.principal-alturas.feedback-alturas.navegacao-2*espaco(3)):null;
   return <PrincipalComApoio rotuloDoApoio="Feedback e o que está prescrito" idDoApoio="apoio-da-revisao" larguraDoApoio={larguraDoApoio}
-    principal={<>{abas}{aba.ativa==='evolucao'?evolucao:<>{resumo}{respostas}</>}</>}
+    principal={<View onLayout={medir('principal')} style={estilos.pilha}>{abas}{aba.ativa==='evolucao'?evolucao:<>{resumo}{respostas}</>}</View>}
     apoio={<>
       {/* O feedback fica no topo do apoio. Lido (texto longo do treinador), rola por dentro, sem empurrar o prescrito para fora;
           escrevendo, fica inteiro, para o "Enviar feedback" nunca ficar escondido. */}
-      <View style={[estilos.feedback,web&&!escrevendo?rolagem({maxHeight:Math.round(alturaDoApoio*0.45)}):null]}>{feedback}</View>
-      <View style={estilos.feedback}>{navegacao}</View>
-      {/* O prescrito rola por dentro do apoio (o apoio tem a altura da janela): o feedback não sai da vista. */}
-      <View style={[estilos.prescrito,web?rolagem({}):null]} role="region" focusable={web} aria-label={tituloDoPrescrito(a.enviadaEm)}>{prescrito}</View>
+      <View onLayout={medir('feedback')} style={[estilos.feedback,web&&!escrevendo?rolagem({maxHeight:Math.round(alturaDoApoio*0.45)}):null]}>{feedback}</View>
+      <View onLayout={medir('navegacao')} style={estilos.feedback}>{navegacao}</View>
+      {/* O prescrito rola por dentro do apoio (o apoio tem a altura da janela): o feedback não sai da vista. As abas e os
+          atalhos dos dias grudam no topo desta rolagem (`rolagemPropria`). */}
+      <View style={[estilos.prescrito,web?rolagem(alturaDoPrescrito?{maxHeight:alturaDoPrescrito}:{}):null]} role="region" focusable={web} aria-label={tituloDoPrescrito(a.enviadaEm)}>
+        <PrescritoDaAtualizacao atualizacao={a} rolagemPropria />
+      </View>
     </>} />;
 }
 

@@ -3,7 +3,7 @@ import { SearchX } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import { buscarCartoes, destinoNaColuna, gruposDeCartoes, primeiroItemDentro } from '../../dominio/configuracoes';
+import { buscarCartoes, descricaoDoCartao, destinoNaColuna, gruposDeCartoes, primeiroItemDentro } from '../../dominio/configuracoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -51,7 +51,7 @@ function ListaDasConfiguracoes({ visiveis }: { visiveis: ReturnType<typeof useCa
                 {cartoes.map((c) => {
                   const Icone = iconeDaConfiguracao(c.id);
                   return (
-                    <LinhaDaLista key={c.id} href={c.href as Href} titulo={c.titulo} descricao={c.descricao} rotulo={`${c.titulo}, ${c.descricao}`}
+                    <LinhaDaLista key={c.id} href={c.href as Href} titulo={c.titulo} descricao={descricaoDoCartao(c)} rotulo={`${c.titulo}, ${descricaoDoCartao(c)}`}
                       inicio={<View aria-hidden><Icone size={20} color={cores.textoSuave} strokeWidth={2} /></View>} />
                   );
                 })}

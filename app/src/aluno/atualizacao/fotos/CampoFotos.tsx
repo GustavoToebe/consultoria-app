@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Camera, ImagePlus, X } from 'lucide-react-native';
+import { Camera, Crop, ImagePlus, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -20,6 +20,7 @@ import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { useControleDeFotos, type ItemDeFoto } from './ControleDeFotos';
+import { FolhaAjustarFoto } from './FolhaAjustarFoto';
 import { uriDaFotoLocal } from './fotosLocais';
 
 const MINIATURA = 96;
@@ -46,6 +47,8 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   const { width } = useWindowDimensions();
   const [ampliada, setAmpliada] = useState<{ item: ItemDeFoto; titulo: string } | null>(null);
   const [removendo, setRemovendo] = useState<ItemDeFoto | null>(null);
+  // Nome da foto reaberta pelo "Ajustar" (a recém-escolhida usa o lugar que ela vai ocupar).
+  const [nomeReaberto, setNomeReaberto] = useState<string | null>(null);
   const enviadas = idsDeFotos(valor);
   const locais = controle?.locais[p.id] ?? [];
   const itens: ItemDeFoto[] = [
@@ -141,6 +144,15 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
     // Durante o envio o hook ignora o toque: o X fica desabilitado (o botão de anexar ao lado mostra o andamento).
     <IconeBotao Icone={X} rotulo={`Remover a foto: ${nome}`} moldura desabilitado={controle.ocupado} aoTocar={() => setRemovendo(item)} />
   );
+  const ajuste = controle.ajuste;
+  const emAjusteAqui = ajuste?.emAndamento?.perguntaId === p.id ? ajuste.emAndamento : null;
+  // Reabrir o ajuste antes de enviar (a enviada precisa de internet: é baixada e sobe de novo no mesmo lugar).
+  const ajustar = (item: ItemDeFoto, nome: string) => (ajuste ? (
+    <Botao rotulo="Ajustar" rotuloAcessivel={`Ajustar a foto: ${nome}`} tipo="fantasma" tamanho="pequeno" Icone={Crop}
+      desabilitado={controle.ocupado || (item.tipo === 'enviada' && !controle.online)}
+      motivo={item.tipo === 'enviada' && !controle.online ? 'Precisa de internet.' : undefined}
+      aoTocar={() => { setNomeReaberto(nome); void ajuste.abrir(p.id, item); }} />
+  ) : null);
   return (
     <View style={estilos.pergunta}>
       {cabecalho}
@@ -151,14 +163,17 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       {comLugares ? <>
         <Texto variante="pequeno">{TEXTO_DO_GUIA}</Texto>
         <View style={estilos.grade}>
-          {espacos.map((e, i) => espacoDoGuia(e, i, { proximo: e.proximo, semFoto: '' }, e.item && e.removivel ? remover(e.item, e.nome) : undefined))}
+          {espacos.map((e, i) => espacoDoGuia(e, i, { proximo: e.proximo, semFoto: '' }, e.item ? (
+            <View style={estilos.acoesDaFoto}>{ajustar(e.item, e.nome)}{e.removivel ? remover(e.item, e.nome) : null}</View>
+          ) : undefined))}
         </View>
         {itens.length > 1 ? <Texto variante="pequeno">Para refazer uma foto, remova antes as que vêm depois dela.</Texto> : null}
       </> : itens.length ? (
         <View style={estilos.grade}>
-          {itens.map((item) => (
+          {itens.map((item, i) => (
             <View key={chaveDe(item)} style={estilos.celula}>
               {miniatura(item, MINIATURA, () => setAmpliada({ item, titulo: 'Foto' }))}
+              {ajustar(item, `${p.rotulo.trim() || 'Foto'} ${i + 1}`)}
               <Pressable accessibilityRole="button" accessibilityLabel="Remover esta foto" onPress={() => setRemovendo(item)}
                 hitSlop={8} style={[estilos.remover, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
                 <X size={16} color={cores.texto} />
@@ -178,6 +193,16 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         ) : null}
       </LinhaDeAcoes> : null}
       {folhaAmpliada(controle.usuarioId)}
+      {ajuste ? (
+        <FolhaAjustarFoto
+          emAndamento={emAjusteAqui}
+          rotulo={(emAjusteAqui && !emAjusteAqui.podeTrocar ? nomeReaberto : proximo?.nome) ?? (p.rotulo.trim() || 'Foto')}
+          ocupado={controle.ocupado}
+          aoUsar={(tamanho, enquadramento) => void ajuste.usar(tamanho, enquadramento)}
+          aoTrocar={() => void ajuste.trocar()}
+          aoFechar={ajuste.fechar}
+        />
+      ) : null}
       <PainelConfirmacao visivel={removendo !== null} titulo="Remover esta foto?"
         mensagem={removendo?.tipo === 'local' ? 'Ela sai deste aparelho.' : 'Ela é apagada do servidor e não volta.'}
         rotuloConfirmar="Remover" perigo
@@ -216,7 +241,8 @@ function Ampliada({ item, titulo, lado, aoFechar, carregarDe, usuarioId }: {
 const estilos = StyleSheet.create({
   pergunta: { gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  celula: { position: 'relative' },
+  celula: { position: 'relative', width: MINIATURA, gap: espaco(0.5), alignItems: 'flex-start' },
+  acoesDaFoto: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   // Largura da miniatura: o nome do lugar (até 40 caracteres) quebra em duas linhas em vez de esticar a grade.
   espaco: { width: MINIATURA, gap: espaco(0.5), alignItems: 'flex-start' },
   vazio: { width: MINIATURA, height: MINIATURA, borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },

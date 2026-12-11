@@ -71,10 +71,10 @@ public class IntegracaoRepositorio {
         // Fundador na mesma instrução que acha o usuário (retrato coerente): o treinador mais antigo da consultoria. Não depende de
         // linha apagável (convite usado some com o perfil) nem de e-mail: treinador nunca é apagado e criado_em não muda.
         return jdbc.query("select * from (select u.id, u.consultoria_id, coalesce(p.acesso_total, false) as administrador, u.ativo, "
-                        + "not exists (select 1 from usuario o where o.consultoria_id = u.consultoria_id and o.papel = 'TREINADOR' "
+                        + "not exists (select 1 from usuario o where o.consultoria_id = u.consultoria_id and o.papel = 'TREINADOR' and not o.tecnico "
                         + "and (o.criado_em, o.id) < (u.criado_em, u.id)) as fundador, u.criado_em from usuario u "
                         + "left join perfil p on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id "
-                        + "where lower(u.email) = ? and u.papel = 'TREINADOR') t "
+                        + "where lower(u.email) = ? and u.papel = 'TREINADOR' and not u.tecnico) t "
                         + "order by (t.administrador and t.ativo and t.fundador) desc, t.criado_em, t.id limit 1",
                 (rs, n) -> new TreinadorExistente(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), email).stream().findFirst();
@@ -87,7 +87,7 @@ public class IntegracaoRepositorio {
 
     /** Treinadores ativos mais convites ainda válidos, como a Minha conta conta. */
     public long membrosDaEquipe(UUID consultoriaId) {
-        Long total = jdbc.queryForObject("select (select count(*) from usuario where consultoria_id = ? and papel = 'TREINADOR' and ativo) "
+        Long total = jdbc.queryForObject("select (select count(*) from usuario where consultoria_id = ? and papel = 'TREINADOR' and ativo and not tecnico) "
                 + "+ (select count(*) from usuario_convite where consultoria_id = ? and usado_em is null and expira_em > now())",
                 Long.class, consultoriaId, consultoriaId);
         return total == null ? 0 : total;

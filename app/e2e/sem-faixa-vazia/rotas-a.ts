@@ -17,6 +17,7 @@ const PRIMEIRO = NOMES[0];
 // shortcut: o ACESSO_TOTAL da base não tem estas (a revisão mostra "sem permissão para responder", a agenda não cria...); somadas aqui até a base as ter.
 const eu = { permissoes: [...ACESSO_TOTAL, 'AGENDA_ALTERAR', 'ALUNO_ANONIMIZAR', 'ALUNO_EXPORTAR', 'ATUALIZACAO_RESPONDER', 'COMUNIDADE_MODERAR', 'CONTRATO_ALTERAR', 'REGISTRO_REAGIR', 'REGRA_ATENCAO_ALTERAR'] };
 const comRelogio = { preparar: fixarHoje, eu };
+const NOVIDADES_ADIADAS = { 'GET /novidades/estado': { corpo: { vistas: ['nov-teste-correcao-dieta'], adiadoHoje: true } } };
 const SEM_NO_PERFIL_RESTRITO = ['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR', 'CONTRATO_LER', 'ALUNO_SENSIVEL_LER', 'ALUNO_SENSIVEL_ALTERAR', 'ANAMNESE_LER', 'ANAMNESE_ALTERAR'];
 const EU_RESTRITO = { permissoes: eu.permissoes.filter((p) => !SEM_NO_PERFIL_RESTRITO.includes(p)) };
 const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
@@ -79,6 +80,11 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
+  // Novidades (fixtures fictícias do build do e2e): a lista com uma já vista, um item aberto (vídeo ao lado) e a janela de entrada.
+  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
+  { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
+    pronta: (page) => page.getByRole('dialog', { name: 'Novidades' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
     excecao: 'texto corrido de leitura: em área estreita o documento fica numa coluna de leitura (~80 caracteres, até 760 px) e a sobra fica à direita; na área larga os documentos ficam lado a lado em colunas de leitura, sem sobra', soASobra: true },
 ];

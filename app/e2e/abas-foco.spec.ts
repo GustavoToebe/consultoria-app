@@ -217,8 +217,9 @@ test('390px: a aba aberta por ?aba= e a tocada vêm inteiras para a vista, fora 
     'GET /pastas-modelos': { corpo: [] },
     'GET /questionarios': { corpo: [] },
   });
+  // 10/12: a Anamnese é sub-aba de Formulários; a aba aberta pelo endereço é Formulários.
   await page.goto('/treinador/planejamento?aba=anamnese');
-  const anamnese = page.getByRole('tab', { name: 'Anamnese', exact: true });
+  const anamnese = page.getByRole('tab', { name: 'Formulários', exact: true });
   await expect(anamnese).toHaveAttribute('aria-selected', 'true');
   await expect.poll(async () => (await posicaoNaFaixa(anamnese)).rolou).toBeGreaterThan(0);
   const aberta = await posicaoNaFaixa(anamnese);

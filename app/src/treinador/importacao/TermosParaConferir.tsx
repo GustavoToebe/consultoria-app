@@ -1,15 +1,18 @@
 import { Check, CheckCircle2 } from 'lucide-react-native';
 import { useState, type Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { melhorSugestao, rotuloDaDuvida, termosDeVariosArquivos, trechoDaDuvida } from '../../dominio/importacaoAssistida';
 import type { DecisaoImportacao, DuvidaImportacao, SugestaoDuvida } from '../../servicos/importacaoAssistida';
-import { espaco, fontes } from '../../tema/tokens';
+import { useTema } from '../../tema/TemaProvider';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { coresDoSegmento } from '../../ui/selecao';
 import { Selo } from '../../ui/Selo';
+import { sobre } from '../../ui/sobre';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { BuscaNaBiblioteca } from './BuscaNaBiblioteca';
@@ -23,17 +26,75 @@ export interface EdicaoDoTermo {
 
 /** Trecho com mais que isto ganha "Ver trecho inteiro" (fechado, duas linhas). */
 const TRECHO_CURTO = 80;
-/** "Usar" + "Corrigir" + "Manter" numa linha só, com folga para o texto ampliado. */
-const LARGURA_DAS_ACOES = 300;
+/** "Usar sugestão | Corrigir | Manter como está" numa linha (~360 px no texto padrão; ampliado, as partes quebram). */
+const LARGURA_DA_ACAO = 380;
+/** Abaixo disto viram cartões: a soma dos mínimos das colunas (160 + 160 + 140 + 380), os vãos e o recuo da tabela. */
+const LARGURA_DA_TABELA = 960;
+
+type Escolha = 'usar' | 'corrigir' | 'manter';
+
+/** O que ficou na linha resolvida, pela resposta: a melhor sugestão, o termo do documento ou uma correção. */
+function escolhaDaLinha(d: DuvidaImportacao, emEdicao: boolean): Escolha | null {
+  if (emEdicao) return 'corrigir';
+  if (!d.resolvida) return null;
+  const resposta = d.respostaEscolhida?.trim();
+  if (resposta && resposta === melhorSugestao(d)?.termo.trim()) return 'usar';
+  if (resposta === d.termoOriginal.trim()) return 'manter';
+  return 'corrigir';
+}
 
 /**
- * "Termos para conferir" (25/11; mais rápido em 28/11, 2.4; enxuta em 28/11 à noite, pedido do Gustavo): uma linha por
- * termo na `Tabela` (Termo, com o tipo embaixo · Trecho · Arquivo, só com termos de mais de um arquivo · Ocorrências ·
- * Sugestão ou resposta · ação), que vira cartões abaixo de 900 px. A melhor sugestão da biblioteca fica escrita na
- * coluna dela e as ações cabem numa linha só, com rótulo curto ("Usar", "Corrigir", "Manter"; o nome acessível diz o
- * termo): antes eram três botões empilhados, com o "Usar <nome comprido>" quebrando em duas linhas, e cada termo ocupava
- * a altura de três. "Manter" fica o nome do documento e "Corrigir" abre, embaixo da linha, as sugestões, o campo com
- * busca na biblioteca e o "Lembrar nas próximas importações". Resolvida mostra o que ficou, com Alterar e Desfazer.
+ * Ação do termo como controle segmentado (10/12): "Usar sugestão | Corrigir | Manter como está", na trilha do `Escolha`
+ * (`coresDoSegmento`: a escolhida sobe com o contorno forte). Cada parte é um botão com `aria-pressed` e não um rádio:
+ * cada toque grava na API, então mover o foco pelas setas não pode responder. O nome acessível diz o termo ("Usar Supino
+ * inclinado para sup inc"). Sem sugestão, a parte "Usar sugestão" não aparece (a coluna Sugestão diz "Sem sugestão").
+ */
+function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoCorrigir, aoManter }: {
+  d: DuvidaImportacao;
+  escolha: Escolha | null;
+  ocupado: boolean;
+  carregando: boolean;
+  refCorrigir?: Ref<View>;
+  aoUsar: (s: SugestaoDuvida) => void;
+  aoCorrigir: () => void;
+  aoManter: () => void;
+}) {
+  const { cores } = useTema();
+  const melhor = melhorSugestao(d);
+  const partes: { chave: Escolha; rotulo: string; nome: string; aoTocar: () => void }[] = [
+    ...(melhor ? [{ chave: 'usar' as const, rotulo: 'Usar sugestão', nome: `Usar ${melhor.termo} para ${d.termoOriginal}`, aoTocar: () => aoUsar(melhor) }] : []),
+    { chave: 'corrigir', rotulo: 'Corrigir', nome: `Corrigir o termo ${d.termoOriginal}`, aoTocar: aoCorrigir },
+    { chave: 'manter', rotulo: 'Manter como está', nome: `Manter ${d.termoOriginal} como está no documento`, aoTocar: aoManter },
+  ];
+  return (
+    <View role="group" aria-label={`Ação para ${d.termoOriginal}`} style={[estilos.trilha, { backgroundColor: cores.superficie2 }]}>
+      {partes.map((p) => {
+        const escolhida = escolha === p.chave;
+        const visual = coresDoSegmento(cores, escolhida);
+        return (
+          <Pressable key={p.chave} ref={p.chave === 'corrigir' ? refCorrigir : undefined} accessibilityRole="button" accessibilityLabel={p.nome}
+            aria-pressed={escolhida} accessibilityState={{ disabled: ocupado }} disabled={ocupado}
+            accessibilityHint={ocupado ? 'Aguarde a resposta em andamento.' : undefined}
+            // Tocar de novo na parte já escolhida não manda nada (o "Corrigir" reabre a edição).
+            onPress={escolhida && p.chave !== 'corrigir' ? undefined : p.aoTocar}
+            style={(estado) => [estilos.parte, { backgroundColor: !escolhida && sobre(estado) && !ocupado ? cores.superficie : visual.fundo, borderColor: visual.borda }]}>
+            {escolhida ? <Check size={14} color={visual.texto} strokeWidth={2.5} aria-hidden /> : null}
+            <Texto style={[estilos.textoDaParte, { color: ocupado && !escolhida ? cores.textoSuave : visual.texto, fontFamily: escolhida ? fontes.semi : fontes.medio }]}>{p.rotulo}</Texto>
+          </Pressable>
+        );
+      })}
+      {carregando ? <View style={estilos.girando}><ActivityIndicator size="small" color={cores.texto} accessibilityLabel="Enviando a resposta" /></View> : null}
+    </View>
+  );
+}
+
+/**
+ * "Termos para conferir" (10/12, etapa 3): uma linha por termo na `Tabela` (cartões abaixo de 960 px), em colunas
+ * proporcionais, sem vão: Termo (com "×N" ocorrências ao lado, o estado e o tipo embaixo) · Onde aparece (o trecho e,
+ * com termos de mais de um arquivo, o arquivo) · Sugestão (a melhor da biblioteca; resolvido, o que ficou) · Ação (o
+ * segmentado `AcaoDoTermo`). Pendente leva o selo âmbar; resolvido, o ✓ verde e o texto apagado (`textoSuave`, que
+ * mantém 4,5:1). "Corrigir" abre, embaixo da linha, as sugestões, o campo com busca na biblioteca e o "Lembrar nas
+ * próximas importações"; resolvido com decisão também tem "Desfazer".
  */
 export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respondendo, revogando, pendente, buscaNaBiblioteca, aoEditar, aoMudarResposta, aoMudarDicionario, aoSalvar, aoCancelar, aoResponder, aoRevogar }: {
   duvidas: readonly DuvidaImportacao[];
@@ -42,7 +103,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   decisoes: ReadonlyMap<string, DecisaoImportacao>;
   edicao: EdicaoDoTermo | null;
   salvando: boolean;
-  /** Dúvida respondida direto da linha ("Usar…" ou "Manter como está"): o carregando gira só nela. */
+  /** Dúvida respondida direto da linha ("Usar sugestão" ou "Manter como está"): o carregando gira só nela. */
   respondendo: string | null;
   /** Decisão sendo desfeita: o carregando gira só na linha dela (2.7). */
   revogando: string | null;
@@ -57,6 +118,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   aoResponder: (d: DuvidaImportacao, sugestao: SugestaoDuvida | null) => void;
   aoRevogar: (decisao: DecisaoImportacao) => void;
 }) {
+  const { cores } = useTema();
   const [trechosAbertos, setTrechosAbertos] = useState<ReadonlySet<string>>(new Set());
   const ocupado = salvando || !!respondendo || !!revogando;
   const alternarTrecho = (id: string) => setTrechosAbertos((atual) => {
@@ -67,28 +129,36 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   });
 
   const comArquivo = termosDeVariosArquivos(duvidas);
+  // Resolvido fica apagado: o texto em `textoSuave` (4,5:1), nunca opacidade.
+  const corDaLinha = (d: DuvidaImportacao) => (d.resolvida ? cores.textoSuave : cores.texto);
   const colunas: ColunaDaTabela<DuvidaImportacao>[] = [
     {
-      chave: 'termo', titulo: 'Termo', flex: 1.3, minimo: 160, principal: true,
-      render: (d) => (
-        <View style={estilos.celula}>
-          <Texto style={estilos.termo}>{d.termoOriginal}</Texto>
-          {/* Pendente é o normal da lista (o cartão já diz "para conferir" e os botões estão na linha): só a resolvida leva selo. */}
-          <View style={estilos.tipo}>
-            {d.resolvida ? <Selo texto="Resolvida" tipo="sucesso" /> : null}
-            <Texto variante="pequeno">{rotuloDaDuvida(d.tipo)}</Texto>
+      chave: 'termo', titulo: 'Termo', flex: 1.2, minimo: 160, principal: true,
+      render: (d) => {
+        const vezes = d.ocorrenciaIds?.length ?? d.ocorrencias;
+        return (
+          <View style={estilos.celula}>
+            <View style={estilos.emLinha}>
+              <Texto style={estilos.termo} cor={corDaLinha(d)}>{d.termoOriginal}</Texto>
+              <View accessibilityLabel={`${vezes} ${vezes === 1 ? 'ocorrência' : 'ocorrências'}`}><Selo texto={`×${vezes}`} pilula /></View>
+            </View>
+            <View style={estilos.emLinha}>
+              {d.resolvida ? <Selo texto="Resolvido" tipo="sucesso" Icone={Check} /> : <Selo texto="Pendente" tipo="atencao" />}
+              <Texto variante="pequeno">{rotuloDaDuvida(d.tipo)}</Texto>
+            </View>
           </View>
-        </View>
-      ),
+        );
+      },
     },
     {
-      chave: 'trecho', titulo: 'Trecho', flex: 1.6, minimo: 140,
+      chave: 'onde', titulo: 'Onde aparece', flex: 2, minimo: 160,
       render: (d) => {
         const trecho = trechoDaDuvida(d);
         const aberto = trechosAbertos.has(d.id);
         return (
           <View style={estilos.celula}>
             <Texto variante="suave" numberOfLines={aberto ? undefined : 2}>{trecho}</Texto>
+            {comArquivo ? <Texto variante="pequeno">{`Arquivo: ${d.arquivoOrigem?.trim() || '—'}`}</Texto> : null}
             {trecho.length > TRECHO_CURTO ? (
               <Botao rotulo={aberto ? 'Ver menos' : 'Ver trecho inteiro'} rotuloAcessivel={`${aberto ? 'Ver menos do' : 'Ver o'} trecho de ${d.termoOriginal}`}
                 tipo="fantasma" tamanho="pequeno" aoTocar={() => alternarTrecho(d.id)} />
@@ -97,49 +167,27 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
         );
       },
     },
-    ...(comArquivo ? [{ chave: 'arquivo', titulo: 'Arquivo', flex: 1, minimo: 110, render: (d: DuvidaImportacao) => <Texto variante="suave">{d.arquivoOrigem?.trim() || '—'}</Texto> }] : []),
     {
-      chave: 'ocorrencias', titulo: 'Ocorrências', largura: 100, alinhar: 'direita',
-      render: (d) => <Texto numerico>{String(d.ocorrenciaIds?.length ?? d.ocorrencias)}</Texto>,
-    },
-    {
-      // Pendente: a melhor sugestão da biblioteca, escrita (o botão ao lado diz só "Usar"). Resolvida: o que ficou.
-      chave: 'sugestao', titulo: 'Sugestão ou resposta', flex: 1.3, minimo: 160,
+      chave: 'sugestao', titulo: 'Sugestão', flex: 1.2, minimo: 140,
       render: (d) => {
-        if (d.resolvida) return <Texto><Texto variante="suave">Ficou como: </Texto>{d.respostaEscolhida ?? '—'}</Texto>;
+        if (d.resolvida) return <Texto cor={corDaLinha(d)}><Texto variante="suave">Ficou como: </Texto>{d.respostaEscolhida ?? '—'}</Texto>;
         const melhor = melhorSugestao(d);
         return melhor ? <Texto style={estilos.termo}>{melhor.termo}</Texto> : <Texto variante="suave">Sem sugestão</Texto>;
       },
     },
     {
-      chave: 'acao', titulo: 'Ação', largura: LARGURA_DAS_ACOES, acao: true, alinhar: 'direita',
+      chave: 'acao', titulo: 'Ação', largura: LARGURA_DA_ACAO, acao: true, tituloNaTabela: true, alinhar: 'direita',
       render: (d) => {
-        // Na linha em edição os botões ficam embaixo (Salvar e Cancelar), para não haver dois caminhos ao mesmo tempo.
-        if (edicao?.id === d.id) return null;
-        if (!d.resolvida) {
-          const melhor = melhorSugestao(d);
-          return (
-            <View style={estilos.acoes}>
-              {melhor ? (
-                <Botao rotulo="Usar" rotuloAcessivel={`Usar ${melhor.termo} para ${d.termoOriginal}`} tipo="secundario" Icone={Check}
-                  carregando={respondendo === d.id} desabilitado={ocupado && respondendo !== d.id} motivo="Aguarde a resposta em andamento."
-                  aoTocar={() => aoResponder(d, melhor)} />
-              ) : null}
-              <Botao ref={pendente?.id === d.id ? pendente.ref : undefined} rotulo="Corrigir" rotuloAcessivel={`Corrigir o termo ${d.termoOriginal}`}
-                tipo={melhor ? 'fantasma' : 'secundario'} desabilitado={ocupado} motivo="Aguarde a resposta em andamento."
-                aoTocar={() => aoEditar(d, d.termoOriginal, null)} />
-              <Botao rotulo="Manter" rotuloAcessivel={`Manter ${d.termoOriginal} como está no documento`} tipo="fantasma"
-                desabilitado={ocupado} motivo="Aguarde a resposta em andamento." aoTocar={() => aoResponder(d, null)} />
-            </View>
-          );
-        }
-        const decisao = decisoes.get(d.id);
+        const decisao = d.resolvida ? decisoes.get(d.id) : undefined;
         return (
           <View style={estilos.acoes}>
-            <Botao rotulo="Alterar" rotuloAcessivel={`Alterar a resposta de ${d.termoOriginal}`} tipo="secundario" desabilitado={ocupado}
-              motivo="Aguarde a resposta em andamento." aoTocar={() => aoEditar(d, d.respostaEscolhida ?? d.termoOriginal, decisao?.referenciaId ?? null)} />
+            <AcaoDoTermo d={d} escolha={escolhaDaLinha(d, edicao?.id === d.id)} ocupado={ocupado} carregando={respondendo === d.id}
+              refCorrigir={pendente?.id === d.id ? pendente.ref : undefined}
+              aoUsar={(s) => aoResponder(d, s)}
+              aoCorrigir={() => aoEditar(d, d.resolvida ? d.respostaEscolhida ?? d.termoOriginal : d.termoOriginal, decisao?.referenciaId ?? null)}
+              aoManter={() => aoResponder(d, null)} />
             {decisao ? (
-              <Botao rotulo="Desfazer" rotuloAcessivel={`Desfazer a resposta de ${d.termoOriginal}`} tipo="fantasma"
+              <Botao rotulo="Desfazer" rotuloAcessivel={`Desfazer a resposta de ${d.termoOriginal}`} tipo="fantasma" tamanho="pequeno"
                 carregando={revogando === decisao.decisaoId} desabilitado={ocupado && revogando !== decisao.decisaoId}
                 motivo="Aguarde a resposta em andamento." aoTocar={() => aoRevogar(decisao)} />
             ) : null}
@@ -153,7 +201,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   return (
     <Tabela
       rotulo="Termos para conferir"
-      larguraMinima={900}
+      larguraMinima={LARGURA_DA_TABELA}
       vao={espaco(2)}
       linhas={duvidas}
       chave={(d) => d.id}
@@ -188,11 +236,18 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
 
 const estilos = StyleSheet.create({
   celula: { gap: espaco(0.5), alignItems: 'flex-start' },
+  emLinha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   termo: { fontFamily: fontes.medio },
-  tipo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
-  // Numa linha só, à direita; no cartão estreito (abaixo de 900 px) quebram em vez de sair da borda.
-  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(0.5) },
+  acoes: { alignItems: 'flex-end', gap: espaco(0.5), maxWidth: '100%' },
+  // A trilha do segmentado (a mesma do `Escolha`): no cartão estreito as partes quebram em vez de sair da borda.
+  trilha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, padding: 3, borderRadius: RAIO_CONTROLE + 3, maxWidth: '100%' },
+  parte: {
+    minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO_CONTROLE, borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+  },
+  textoDaParte: { fontSize: 14, paddingVertical: 4 },
+  girando: { paddingHorizontal: espaco(1) },
   // O campo não estica na linha de ~1200 px: o nome de um exercício cabe com folga em 640.
   edicao: { maxWidth: 640, gap: espaco(2), paddingTop: espaco(1), paddingBottom: espaco(1) },
-  bloco: { gap: espaco(1) },
+  bloco: { gap: espaco(0.5) },
 });

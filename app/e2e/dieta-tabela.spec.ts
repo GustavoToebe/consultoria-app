@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 
 /**
  * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
@@ -64,6 +64,7 @@ async function abrir(page: Page, largura: number, { escuro = false, previa }: { 
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     // "Validar" salva antes quando há alteração (o teste da tabela digita a quantidade): o rascunho volta como foi enviado.
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: (pedido, route) => route.fulfill({ json: {
@@ -73,7 +74,7 @@ async function abrir(page: Page, largura: number, { escuro = false, previa }: { 
     [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: PROBLEMAS, avisos: [] } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();
   await expect(linha(page, ARROZ.nome)).toBeVisible();
@@ -155,7 +156,7 @@ async function capturar(page: Page, nome: string) {
   if (!pasta) return;
   const { width } = page.viewportSize() ?? { width: 1280 };
   await page.setViewportSize({ width, height: 1300 });
-  await page.getByRole('heading', { name: 'Refeições (1)' }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ }).evaluate((el) => el.scrollIntoView({ block: 'start' }));
   await page.mouse.move(0, 0);
   await page.screenshot({ path: `${pasta}/${nome}.png` });
 }
@@ -302,7 +303,7 @@ test('na tabela (1280): "Excluir alimento" no ⋯ com Desfazer, a unidade pelo m
   await expect(linha(page, ARROZ.nome)).toHaveCount(0);
   // O aberto saiu: nenhum abre no lugar dele.
   await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   // De volta, ele reabre (o item que volta à lista abre, como o novo).
   await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
 

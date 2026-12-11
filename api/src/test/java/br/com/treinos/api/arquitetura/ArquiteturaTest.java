@@ -146,6 +146,10 @@ class ArquiteturaTest {
             "br.com.treinos.api.importacao.ImportacaoRetencao",
             "br.com.treinos.api.conta.ContaLocalRepositorio",
             "br.com.treinos.api.integracao.IntegracaoRepositorio",
+            // V149: código de suporte da Central (tabela global, só o hash; lido pelo filtro JWT antes de saber a consultoria,
+            // por id ou hash; a consultoria sai da própria linha; a lista da auditoria e o usuário técnico filtram consultoria_id
+            // explícito, que vem da linha do código)
+            "br.com.treinos.api.integracao.SuporteRepositorio",
             "br.com.treinos.api.privacidade.AnonimizacaoRepositorio",
             "br.com.treinos.api.fotos.FotoRemocaoRepositorio",
             "br.com.treinos.api.inscricoes.InscricaoBusca",
@@ -284,7 +288,10 @@ class ArquiteturaTest {
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
                                 "ContratoAlunoController",
                                 // Pesquisa de satisfação do próprio aluno: convite pendente, "Agora não" e resposta (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_SATISFACAO_LER/ALTERAR.
-                                "SatisfacaoAlunoController").contains(c.getSimpleName())))
+                                "SatisfacaoAlunoController",
+                                // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
+                                // sem permissão granular, o app filtra as novidades por permissão.
+                                "NovidadesController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {

@@ -15,6 +15,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ArquivoRe
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AtualizarGrupoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CadastroImportavel;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CandidatoAluno;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DietaLidaDoPdf;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CoberturaArquivo;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DecisaoImportacao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DuvidaImportacao;
@@ -201,6 +202,41 @@ public class ImportacaoAssistidaService {
         return resumo(arq);
     }
 
+    /**
+     * "Trazer dieta de PDF" no editor do aluno: lê só o PDF de dieta de formato conhecido, pelas regras locais (nada vai a
+     * provedor de IA), sem sessão e sem guardar o arquivo. Os alimentos ligados à biblioteca saem com {@code alimentoId}
+     * e sem kcal nem macros (o app os calcula); o que não casa fica com o nome do PDF. Outro PDF é 422.
+     */
+    @Transactional(readOnly = true)
+    public DietaLidaDoPdf lerDietaDePdf(MultipartFile arquivo) throws IOException {
+        AcessoAtual.exigir("DIETA_ALTERAR");
+        if (arquivo.isEmpty()) {
+            throw new BadRequestException("O arquivo enviado está vazio.", "ARQUIVO_VAZIO");
+        }
+        if (arquivo.getSize() > BYTES_POR_ARQUIVO) {
+            throw new BadRequestException("O arquivo passa do tamanho máximo.", "ARQUIVO_GRANDE_DEMAIS");
+        }
+        byte[] bytes = arquivo.getBytes();
+        if (!detectarFormato("dieta.pdf", bytes, false).equals("PDF")) {
+            throw new BadRequestException("Envie um arquivo PDF.", "FORMATO_NAO_SUPORTADO");
+        }
+        ResultadoExtracao extracao;
+        try {
+            extracao = ExtratorPdf.extrair("dieta.pdf", bytes);
+        } catch (ExtracaoRecusadaException e) {
+            throw new BadRequestException("Não foi possível ler este PDF.", e.codigo());
+        }
+        ContextoIa contexto = new ContextoIa("dieta.pdf", "PDF", extracao.blocos(), extracao.textoCompleto(), List.of(),
+                Map.of());
+        ResultadoInterpretacao lido = roteador.lerFormatoConhecido(contexto, null);
+        ResultadoInterpretacao.PropostaGrupo grupo = lido == null || lido.grupos().isEmpty() ? null : lido.grupos().getFirst();
+        if (grupo == null || grupo.dieta() == null) {
+            throw new ValidacaoException("Este PDF não é uma ficha de dieta no formato conhecido. "
+                    + "Use a importação assistida para lê-lo.", "FORMATO_NAO_RECONHECIDO", List.of());
+        }
+        return new DietaLidaDoPdf(grupo.dieta(), grupo.avisos());
+    }
+
     /** Processamento síncrono (usado em testes unitários de serviço). */
     @Transactional
     public SessaoDetalhe processar(UUID sessaoId) {
@@ -354,7 +390,7 @@ public class ImportacaoAssistidaService {
                     preparo.dicionario()), arq.conteudoBytes(),
                     extracao.metadados() == null ? null : String.valueOf(extracao.metadados().get("cobertura")));
             RoteadorInterpretadorIa.ExecucaoInterpretacao execucao = comTiposDaMetodologia(
-                    roteador.interpretarComModo(contexto, preparo.sessaoId()), preparo);
+                    roteador.interpretarComModo(contexto, preparo.sessaoId(), preparo.configuracao()), preparo);
             // O modo efetivo de cada arquivo fica nos metadados dele (a tela diz qual foi lido pelas regras e por quê).
             Map<String, Object> metadados = new HashMap<>(extracao.metadados() == null ? Map.of() : extracao.metadados());
             metadados.put("modo", execucao.modoEfetivo());

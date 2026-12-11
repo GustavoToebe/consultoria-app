@@ -1,7 +1,10 @@
 import { inteiroComMilhar } from './formatos';
 
-/** Nomes dos grupos do menu lateral do treinador (N29), na ordem em que aparecem. */
-export const GRUPOS_DO_MENU = ['Acompanhamento', 'Conteúdo', 'Negócio', 'Configurações'] as const;
+/**
+ * Nomes dos grupos do menu lateral do treinador (N29; reorganizados em 10/12, "cada coisa mora num lugar só"), na ordem
+ * em que aparecem. Configurações e Ajuda saíram dos grupos: moram no rodapé do menu.
+ */
+export const GRUPOS_DO_MENU = ['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão'] as const;
 export type GrupoDoMenu = (typeof GRUPOS_DO_MENU)[number];
 
 export interface BlocoDoMenu<T> {
@@ -148,21 +151,32 @@ export function rotuloCurtoDoMenu(item: { rotulo: string; rotuloCurto?: string }
   return item.rotuloCurto ?? item.rotulo;
 }
 
+/** Atalhos do rodapé do menu lateral (acima da conta): não têm grupo e são o nome da seção na legenda da busca. */
+export type RodapeDoMenu = 'Configurações' | 'Ajuda';
+
 /** Uma tela do menu lateral do treinador: o caminho, o grupo e as telas que se abrem a partir dela (fora do menu). */
 export interface LugarNoMenu {
   caminho: string;
-  /** Sem grupo: fica no topo (o Início). */
+  /** Sem grupo: fica no topo (o Início) ou, com `rodape`, no rodapé do menu. */
   grupo?: GrupoDoMenu;
+  /** Atalho do rodapé do menu (Configurações, Ajuda, Novidades e, no tablet nativo, o Perfil). */
+  rodape?: RodapeDoMenu;
   /** Telas sem item próprio que acendem este item e ganham o mesmo grupo na legenda da busca. */
   tambem?: readonly string[];
 }
 
 /**
- * Fonte única da ordem e dos grupos do menu do treinador (D6 de `docs/planos/auditoria-ficha.md`): o menu lateral
- * (`app/treinador/_layout.tsx`) e a legenda da busca global (`dominio/telas.ts`) saem daqui. A ordem de Início, Alunos,
- * Biblioteca, Planejamento e Perfil é a da barra do celular. O Perfil só aparece no menu lateral do tablet nativo; na web
- * as telas dele (Meus dados, Segurança, Aparência e preferências, Assinatura e faturas, Marca) ficam no menu da conta, no rodapé do menu,
- * e a busca as mostra em Configurações.
+ * Telas que moram em Configurações e têm rota inteira (o celular abre por ela; no PC ela devolve ao item de Configurações):
+ * acendem a engrenagem do rodapé e a busca as mostra em Configurações.
+ */
+const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
+
+/**
+ * Fonte única da ordem e dos grupos do menu do treinador (D6 de `docs/planos/auditoria-ficha.md`; 10/12, um lugar só): o
+ * menu lateral (`app/treinador/_layout.tsx`) e a legenda da busca global (`dominio/telas.ts`) saem daqui. Menu = trabalho do
+ * dia a dia; os modelos moram no Planejamento e os ajustes em Configurações, que fica no rodapé com a Ajuda. A ordem de
+ * Início, Alunos, Planejamento, Biblioteca e Perfil é a da barra do celular. O Perfil só aparece no menu lateral do tablet
+ * nativo (no rodapé); na web as telas da conta ficam no menu da conta.
  */
 export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador' },
@@ -170,26 +184,20 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/atualizacoes', grupo: 'Acompanhamento' },
   { caminho: '/treinador/agenda', grupo: 'Acompanhamento' },
   { caminho: '/treinador/comunidade', grupo: 'Acompanhamento' },
-  { caminho: '/treinador/biblioteca', grupo: 'Conteúdo' },
+  { caminho: '/treinador/satisfacao', grupo: 'Acompanhamento' },
   { caminho: '/treinador/planejamento', grupo: 'Conteúdo' },
-  // Financeiro primeiro no grupo (R1128-C43, decisão do Gustavo em 01/12: sem renomear "Negócio").
-  { caminho: '/treinador/financeiro', grupo: 'Negócio' },
-  { caminho: '/treinador/interessados', grupo: 'Negócio' },
-  { caminho: '/treinador/contratos', grupo: 'Negócio' },
-  { caminho: '/treinador/layouts', grupo: 'Negócio' },
-  { caminho: '/treinador/vitrine', grupo: 'Negócio' },
-  { caminho: '/treinador/satisfacao', grupo: 'Negócio' },
-  { caminho: '/treinador/numeros', grupo: 'Negócio' },
-  {
-    caminho: '/treinador/perfil',
-    grupo: 'Configurações',
-    tambem: ['/treinador/configuracoes', '/treinador/meus-dados', '/treinador/seguranca', '/treinador/ajustes', '/treinador/minha-conta', '/treinador/marca', '/treinador/documentos'],
-  },
-  { caminho: '/treinador/equipe', grupo: 'Configurações' },
-  { caminho: '/treinador/importacao', grupo: 'Configurações' },
-  // Termos e privacidade abre pela Ajuda no PC.
-  { caminho: '/treinador/ajuda', grupo: 'Configurações', tambem: ['/treinador/termos'] },
-  { caminho: '/treinador/auditoria', grupo: 'Configurações' },
+  { caminho: '/treinador/biblioteca', grupo: 'Conteúdo' },
+  { caminho: '/treinador/interessados', grupo: 'Vendas' },
+  { caminho: '/treinador/vitrine', grupo: 'Vendas' },
+  { caminho: '/treinador/financeiro', grupo: 'Gestão' },
+  { caminho: '/treinador/contratos', grupo: 'Gestão' },
+  { caminho: '/treinador/numeros', grupo: 'Gestão' },
+  { caminho: '/treinador/configuracoes', rodape: 'Configurações', tambem: TELAS_DE_CONFIGURACOES },
+  { caminho: '/treinador/ajuda', rodape: 'Ajuda' },
+  // Novidades do painel ao lado da Ajuda (o que mudou no app): na busca, a seção é a da Ajuda.
+  { caminho: '/treinador/novidades', rodape: 'Ajuda' },
+  // As telas da conta (na web, o menu da conta no rodapé) acendem o Perfil no tablet nativo e ficam em Configurações na busca.
+  { caminho: '/treinador/perfil', rodape: 'Configurações', tambem: ['/treinador/meus-dados', '/treinador/seguranca', '/treinador/ajustes', '/treinador/minha-conta', '/treinador/marca'] },
 ];
 
 /**
@@ -199,7 +207,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
 export function naOrdemDoMenu<T extends { caminho: string }>(
   itens: readonly T[],
   menu: readonly LugarNoMenu[] = MENU_DO_TREINADOR,
-): (T & { grupo?: GrupoDoMenu; tambem?: string[] })[] {
+): (T & { grupo?: GrupoDoMenu; rodape?: RodapeDoMenu; tambem?: string[] })[] {
   const posicao = (caminho: string) => {
     const i = menu.findIndex((m) => m.caminho === caminho);
     if (i < 0) throw new Error(`Item do menu fora de MENU_DO_TREINADOR: ${caminho}`);
@@ -209,13 +217,14 @@ export function naOrdemDoMenu<T extends { caminho: string }>(
     .sort((a, b) => posicao(a.caminho) - posicao(b.caminho))
     .map((item) => {
       const lugar = menu[posicao(item.caminho)];
-      return { ...item, grupo: lugar.grupo, ...(lugar.tambem ? { tambem: [...lugar.tambem] } : {}) };
+      return { ...item, grupo: lugar.grupo, ...(lugar.rodape ? { rodape: lugar.rodape } : {}), ...(lugar.tambem ? { tambem: [...lugar.tambem] } : {}) };
     });
 }
 
 /** Onde uma tela fica no menu: a posição do item (dela própria ou de quem a abre) e se ela é o próprio item. */
 export interface PosicaoNoMenu {
   grupo?: GrupoDoMenu;
+  rodape?: RodapeDoMenu;
   /** Índice do item em `MENU_DO_TREINADOR`. */
   indice: number;
   /** `false` quando a tela só é aberta a partir do item (`tambem`) ou é uma subpágina dele. */
@@ -228,19 +237,23 @@ export interface PosicaoNoMenu {
  */
 export function posicaoNoMenu(caminho: string, menu: readonly LugarNoMenu[] = MENU_DO_TREINADOR): PosicaoNoMenu | null {
   const igual = menu.findIndex((m) => m.caminho === caminho);
-  if (igual >= 0) return { grupo: menu[igual].grupo, indice: igual, propria: true };
+  const lugar = (i: number, propria: boolean): PosicaoNoMenu => ({ grupo: menu[i].grupo, ...(menu[i].rodape ? { rodape: menu[i].rodape } : {}), indice: i, propria });
+  if (igual >= 0) return lugar(igual, true);
   const casa = (base: string) => caminho === base || caminho.startsWith(`${base}/`);
   const porTambem = menu.findIndex((m) => m.tambem?.some(casa));
-  if (porTambem >= 0) return { grupo: menu[porTambem].grupo, indice: porTambem, propria: false };
+  if (porTambem >= 0) return lugar(porTambem, false);
   let melhor = -1;
   menu.forEach((m, i) => {
     if (m.caminho !== '/treinador' && casa(m.caminho) && (melhor < 0 || m.caminho.length > menu[melhor].caminho.length)) melhor = i;
   });
-  return melhor >= 0 ? { grupo: menu[melhor].grupo, indice: melhor, propria: false } : null;
+  return melhor >= 0 ? lugar(melhor, false) : null;
 }
 
-/** Telas abertas pelo menu da conta (rodapé do menu lateral): com elas abertas o botão da conta fica realçado. */
-export const TELAS_DA_CONTA: readonly string[] = ['/treinador/configuracoes', '/treinador/meus-dados', '/treinador/seguranca', '/treinador/minha-conta', '/treinador/marca', '/treinador/documentos', '/treinador/ajustes'];
+/**
+ * Telas abertas pelo menu da conta (rodapé do menu lateral): com elas abertas o botão da conta fica realçado. Configurações
+ * não entra (10/12): tem a engrenagem própria no rodapé, que acende sozinha.
+ */
+export const TELAS_DA_CONTA: readonly string[] = ['/treinador/meus-dados', '/treinador/seguranca', '/treinador/minha-conta', '/treinador/marca', '/treinador/ajustes'];
 
 export function naConta(caminho: string): boolean {
   return TELAS_DA_CONTA.some((t) => caminho === t || caminho.startsWith(`${t}/`));

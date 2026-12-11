@@ -79,6 +79,12 @@ let aoContratoPendenteSessao: (() => void) | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
 let usuarioEsperado: string | null = null;
 let recusaPorTroca = false;
+/** Sessão de suporte da Central: sem refresh; o 401 encerra direto, sem tocar no cookie de renovação de quem usa o navegador. */
+let semRenovacao = false;
+
+export function definirSessaoSemRenovacao(valor: boolean) {
+  semRenovacao = valor;
+}
 
 /** O SessaoProvider é avisado quando o refresh falha no meio do uso. */
 export function aoEncerrar(callback: (() => void) | null) {
@@ -166,6 +172,7 @@ export function recusadaPorTrocaDeUsuario(): boolean {
 
 export async function limparSessaoLocal(): Promise<void> {
   accessToken = null;
+  semRenovacao = false;
   await apagarRefresh();
 }
 
@@ -219,7 +226,7 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
         const { codigo } = corpoDoErro(await lerCorpo(r.clone()), r.status);
         return deveRenovar({ status: r.status, codigo }, { codigosSemRenovar: CODIGOS_SEM_REPETICAO });
       },
-      renovar: async () => (await renovarSessao()) !== null,
+      renovar: async () => !semRenovacao && (await renovarSessao()) !== null,
       aoEncerrar: () => aoEncerrarSessao?.(),
     });
     return await tratar<T>(resposta, opcoes);
