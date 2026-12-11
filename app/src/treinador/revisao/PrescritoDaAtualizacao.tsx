@@ -62,7 +62,8 @@ export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: 
   const tipo = aba ? TIPO_DA_ABA[aba] : 'treino';
   const versao = versaoDe(tipo);
   const carga = cargas[tipo];
-  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo) : [];
+  // Tipo da série por extenso lado a lado (PC) e abreviado empilhado (celular): o arranjo que a tela mede na área de conteúdo.
+  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo, !rolagemPropria) : [];
   const estadoDosDias = useDiasDoTreino(dias, versao?.id ?? '');
   if (!aba) return null;
   const titulo = tituloDoPrescrito(atualizacao.enviadaEm);

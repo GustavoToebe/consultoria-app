@@ -21,7 +21,7 @@ Conclusão: nenhum módulo nativo novo, nenhum pacote novo; vai por OTA (o finge
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | D1 | Módulo compartilhado do ajuste | `dominio/enquadramento.ts` (já era a conta do servidor) ganha o modo "quadro = a própria foto" (`girarNoFormato`, `recorteFinal`) | Claude, 10/12 |
-| D2 | Formato da prévia na Parte B | O da própria foto (girada): sem ajuste, a foto sai como hoje; aproximar recorta na mesma proporção; girar troca retrato/paisagem | Claude, 10/12 (a confirmar) |
+| D2 | Formato da prévia na Parte B | O da própria foto (girada): sem ajuste, a foto sai como hoje; aproximar recorta na mesma proporção; girar troca retrato/paisagem | Claude, 10/12; confirmada pelo Gustavo em 11/12 |
 | D3 | Onde o recorte é aplicado | Sobre a foto já reduzida e sem EXIF (a do `prepararFoto`), depois reduzida de novo pelas mesmas regras de lado/qualidade/bytes | Claude, 10/12 |
 | D4 | "Ajustar" de foto já ajustada | Abre a versão atual (o que foi cortado já não existe no aparelho); foto já enviada é baixada, ajustada, enviada de novo no mesmo lugar e a antiga removida (conta no limite diário) | Claude, 10/12 |
 | D5 | "Os dois" no modal | Duas prévias lado a lado (Stories e Feed) na imagem única; no carrossel continua a prévia do Stories | Claude, 10/12 |
