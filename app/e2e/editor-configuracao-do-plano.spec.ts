@@ -29,7 +29,7 @@ async function abrirPlano(page: Page, largura: number, ajustar?: (d: Detalhe) =>
       return json(route, d);
     },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;
 }

@@ -34,7 +34,7 @@ async function abrirModelo(page: Page, tema: 'CLARO' | 'ESCURO') {
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
     [`PUT /receitas/${MODELO_ID}/conteudo`]: (p, route) => { modelo = { ...modelo, ...(p.corpo as Receita), versao: modelo.versao + 1 }; return json(route, modelo); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(NOME);
   return api;
 }

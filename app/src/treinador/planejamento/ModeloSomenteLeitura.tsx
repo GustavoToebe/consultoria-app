@@ -1,11 +1,14 @@
-import { Eye } from 'lucide-react-native';
+import { router } from 'expo-router';
+import { Eye, Pencil } from 'lucide-react-native';
 import { useState } from 'react';
 
 import type { ConteudoDieta, ConteudoPastaModelo, ConteudoTreino, Receita } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { normalizarMobilidade } from '../../dominio/mobilidade';
+import { rotaDoEditorDoModelo } from '../../dominio/permissoes';
 import { tituloDoModelo } from '../../dominio/planoDoAluno';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { LARGURA_EDITOR } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -25,20 +28,22 @@ function previaDoModelo(r: Receita): PreviaDoPlano | null {
 }
 
 /**
- * Modelo do Planejamento para quem tem `MODELO_LER` sem `MODELO_ALTERAR` (R1130-C26): nada de editar, salvar, arrastar ou
- * adicionar. Mobilidade mostra os itens como o aluno vê; treino e dieta, o resumo e "Ver como o aluno vê" (a prévia do
+ * Visualização do modelo do Planejamento (rota `/treinador/planejamento/modelo/[id]`, R1130-C26 e Frente 4): nada de editar,
+ * salvar, arrastar ou adicionar; com `MODELO_ALTERAR`, "Editar" leva ao `…/editar` e, sem, fica o aviso de leitura. Mobilidade mostra os itens como o aluno vê; treino e dieta, o resumo e "Ver como o aluno vê" (a prévia do
  * editor); pacote, os planos dele; séries e metodologia, o resumo. A API recusa a escrita de qualquer forma.
  */
 export function ModeloSomenteLeitura({ receita: r }: { receita: Receita }) {
   const [previa, setPrevia] = useState<PreviaDoPlano | null>(null);
+  const podeEditar = useSessao().pode('MODELO_ALTERAR');
   const tipo = tituloDoModelo(r.tipo);
   const comoAluno = previaDoModelo(r);
   const planos = r.tipo === 'PASTA_PLANO' ? (r.conteudo as ConteudoPastaModelo | null)?.planos ?? [] : [];
   return (
     <Tela bordas={['top']} largura={LARGURA_EDITOR}>
       <Cabecalho titulo={r.nome || tipo} subtitulo={tipo} descricao="O molde que a equipe reaproveita: aplicar a um aluno cria uma cópia sem ligação com o modelo."
-        trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }]} voltar="/treinador/planejamento" />
-      <AvisoDeLeitura oQue="este modelo" />
+        trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }]} voltar="/treinador/planejamento"
+        acoes={podeEditar ? <Botao rotulo="Editar" tipo="acao" Icone={Pencil} aoTocar={() => router.push(rotaDoEditorDoModelo(r.id))} /> : undefined} />
+      {podeEditar ? null : <AvisoDeLeitura oQue="este modelo" />}
       <Cartao titulo="Sobre o modelo">
         <Texto variante="suave">{r.descricao?.trim() || '—'}</Texto>
         <Texto numerico>{metadadosDoModelo(r.tipo, r.conteudo)}</Texto>

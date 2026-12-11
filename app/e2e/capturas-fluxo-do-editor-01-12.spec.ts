@@ -49,7 +49,7 @@ async function abrir(page: Page, largura: number, tema: string) {
   });
   // A Biblioteca antes no histórico: o voltar do navegador cai na pergunta da guarda em qualquer largura.
   await page.goto('/treinador/biblioteca');
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   // No celular o exercício começa fechado (um aberto por vez): toca nele para as séries aparecerem.
   if (largura < 800) await page.getByText('Supino de teste', { exact: true }).first().click();
   await expect(linhaDaSerie(page, /^Série 1/)).toHaveCount(1);

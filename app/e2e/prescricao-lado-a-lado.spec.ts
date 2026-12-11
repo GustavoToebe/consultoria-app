@@ -18,7 +18,7 @@ async function abrir(page: Page) {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoDetalhe(false)),
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
 }

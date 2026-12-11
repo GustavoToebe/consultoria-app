@@ -13,6 +13,10 @@ export const soAcoes: PropsDaLinha = { titulo: 'Semana', acoes: 'Editar', aoToca
 export const osDois: PropsDaLinha = { titulo: 'Ana', href: '/treinador/alunos/1', acoes: 'Editar' };
 // @ts-expect-error tocar nos textos é só da linha com ações
 export const linkQueMarca: PropsDaLinha = { titulo: 'Ana', href: '/treinador/alunos/1', aoTocarTextos: () => undefined };
+// O nome com alvo próprio ("Ver <nome>" do Planejamento) é só da linha com ações; o link já é o alvo inteiro.
+export const nomeQueAbre: PropsDaLinha = { titulo: 'Semana', acoes: 'Editar', aoTocarTextos: () => undefined, rotuloDosTextos: 'Ver Semana' };
+// @ts-expect-error o link não ganha um segundo alvo com nome dentro dele
+export const linkComNomeQueAbre: PropsDaLinha = { titulo: 'Ana', href: '/treinador/alunos/1', rotuloDosTextos: 'Ver Ana' };
 export const soMarcar: PropsDaLinha = { titulo: 'Ana', rotulo: 'Ana', marcar: { marcado: false, aoMudar: () => undefined } };
 // @ts-expect-error marcar e href juntos não compilam: nunca link e caixa na mesma linha
 export const marcarComLink: PropsDaLinha = { titulo: 'Ana', href: '/treinador/alunos/1', marcar: { marcado: false, aoMudar: () => undefined } };

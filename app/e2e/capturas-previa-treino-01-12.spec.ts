@@ -47,11 +47,11 @@ async function abrir(page: Page, tela: (typeof TELAS)[number]) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoDetalhe(false)),
     });
-    await page.goto(`/treinador/treinos/${PLANO_ID}`);
+    await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   } else {
     const modelo = MODELOS[tela];
     await simularApi(page, { ...comuns, [`GET /receitas/${modelo.id}`]: (_p, route) => json(route, modelo) });
-    await page.goto(`/treinador/planejamento/modelo/${modelo.id}`);
+    await page.goto(`/treinador/planejamento/modelo/${modelo.id}/editar`);
   }
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
 }

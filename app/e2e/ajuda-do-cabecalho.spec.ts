@@ -301,7 +301,7 @@ for (const largura of [1280, 390]) {
         'GET /exercicios': { corpo: BIBLIOTECA },
         [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoDetalhe(false)),
       };
-      await abrirVarredura(page, largura, `/treinador/treinos/${PLANO_ID}`, extra);
+      await abrirVarredura(page, largura, `/treinador/treinos/${PLANO_ID}/editar`, extra);
       await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
       await conferirOIcone(page, 'planos');
     });
@@ -312,13 +312,13 @@ for (const largura of [1280, 390]) {
         rascunho: { orientacoes: null, secoes: [{ uid: 's1', titulo: 'Aquecimento', itens: [{ uid: 'i1', nome: 'Gato-vaca', prescricao: '2 x 10', videoUrl: null }] }] },
         versoes: [],
       };
-      await abrirVarredura(page, largura, `/treinador/mobilidades/${MOBILIDADE_ID}`, { [`GET /planos-mobilidade/${MOBILIDADE_ID}`]: { corpo: mob } });
+      await abrirVarredura(page, largura, `/treinador/mobilidades/${MOBILIDADE_ID}/editar`, { [`GET /planos-mobilidade/${MOBILIDADE_ID}`]: { corpo: mob } });
       await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
       await conferirOIcone(page, 'planos');
     });
 
     test('modelo do Planejamento (mobilidade): ⓘ com Saiba mais (planos)', async ({ page }) => {
-      await abrirVarredura(page, largura, `/treinador/planejamento/modelo/${MODELO_ID}`, {
+      await abrirVarredura(page, largura, `/treinador/planejamento/modelo/${MODELO_ID}/editar`, {
         'GET /pastas-modelos': { corpo: [] },
         'GET /receitas': { corpo: [] },
         [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
@@ -328,7 +328,7 @@ for (const largura of [1280, 390]) {
     });
 
     test('editor de dieta do aluno: ⓘ com Saiba mais (planos)', async ({ page }) => {
-      await abrirVarredura(page, largura, `/treinador/dietas/${DIETA_ID}`, {
+      await abrirVarredura(page, largura, `/treinador/dietas/${DIETA_ID}/editar`, {
         [`GET /alunos/${ALUNO_ID_EDITOR}`]: { corpo: { id: ALUNO_ID_EDITOR, nome: 'Aluna Fictícia' } },
         'GET /alimentos': { corpo: [] },
         [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },

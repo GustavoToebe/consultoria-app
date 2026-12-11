@@ -287,3 +287,27 @@
     }, { passive: true });
   }
 })();
+
+/* ---------- vídeos: toca a dúvida escolhida, busca e filtro ---------- */
+(function () {
+  var player = document.getElementById('v-player'); if (!player) return;
+  var itens = [].slice.call(document.querySelectorAll('.vitem')), filtros = [].slice.call(document.querySelectorAll('.vf'));
+  var busca = document.getElementById('v-busca'), leg = document.getElementById('v-leg'), vazio = document.getElementById('v-vazio'), cat = 'Todos';
+  function limpa(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function filtra() { var q = limpa(busca.value), n = 0;
+    itens.forEach(function (b) { var ok = (cat === 'Todos' || b.dataset.cat === cat) && limpa(b.textContent + ' ' + b.dataset.r + ' ' + b.dataset.cat).indexOf(q) > -1; b.parentNode.hidden = !ok; if (ok) n++; });
+    vazio.hidden = n > 0; }
+  itens.forEach(function (b) { b.addEventListener('click', function () {
+    itens.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    player.poster = '/lp/img/capa-' + b.dataset.v + '.webp'; player.src = '/lp/video/' + b.dataset.v + '.mp4'; player.setAttribute('aria-label', b.querySelector('.q').textContent); leg.textContent = b.dataset.r;
+    var p = player.play(); if (p && p.catch) p.catch(function () {});
+    if (window.matchMedia('(max-width: 860px)').matches) player.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }); });
+  filtros.forEach(function (f) { f.addEventListener('click', function () { cat = f.dataset.cat; filtros.forEach(function (x) { x.setAttribute('aria-pressed', x === f ? 'true' : 'false'); }); filtra(); }); });
+  var tocar = document.getElementById('v-tocar'), prog = document.getElementById('v-prog');
+  function estado() { var parado = player.paused || player.ended; tocar.classList.toggle('tocando', !parado); tocar.setAttribute('aria-label', parado ? 'Tocar o vídeo' : 'Pausar o vídeo'); }
+  tocar.addEventListener('click', function () { if (player.paused || player.ended) { var p = player.play(); if (p && p.catch) p.catch(function () {}); } else { player.pause(); } });
+  ['play', 'pause', 'ended', 'emptied'].forEach(function (e) { player.addEventListener(e, estado); });
+  player.addEventListener('timeupdate', function () { prog.style.width = player.duration ? (player.currentTime / player.duration * 100) + '%' : '0'; });
+  busca.addEventListener('input', filtra);
+})();

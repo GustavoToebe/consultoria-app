@@ -77,7 +77,7 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta, tema: Tema) {
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(rascunho) },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...detalhe(rascunho), plano: { ...detalhe(rascunho).plano, versao: 2 } } },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
   return api;
 }

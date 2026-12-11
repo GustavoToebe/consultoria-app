@@ -87,7 +87,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     test(`treino: prévia com a sessão renomeada sem salvar, ✓ sem efeito e só GET (${largura}px, ${tema.toLowerCase()})`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width: largura, height: 900 });
       const { naoTratadas, errosDaPagina } = await abrirApi(page, tema, { [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO } });
-      await page.goto(`/treinador/treinos/${TREINO_ID}`);
+      await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
       await page.getByRole('button', { name: /^Editar sessão/ }).click();
       const nome = page.getByRole('textbox', { name: 'Nome da sessão' });
       await expect(nome).toHaveValue('Costas');
@@ -141,7 +141,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
         [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },
         'GET /alimentos/fatores': { corpo: FATORES },
       });
-      await page.goto(`/treinador/dietas/${DIETA_ID}`);
+      await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
       await page.getByRole('button', { name: /Configuração do plano/ }).click();
       const nome = page.getByRole('textbox', { name: 'Título' });
       await expect(nome).toHaveValue('Dieta de teste');
@@ -192,7 +192,7 @@ test('dieta: fatores que não carregam mostram o erro e "Tentar de novo" busca o
       return route.fulfill({ status: r.status, contentType: 'application/json', body: JSON.stringify(r.corpo) });
     },
   });
-  await page.goto(`/treinador/dietas/${DIETA_ID}`);
+  await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
   await expect(page.getByRole('button', { name: 'Ver como o aluno' })).toBeVisible();
   const { escritas } = gravarEscritas(page);
   await page.getByRole('button', { name: 'Ver como o aluno' }).click();
@@ -229,7 +229,7 @@ async function abrirModelo(page: Page, modelo: Receita, extra: RespostasApi = {}
     [`GET /receitas/${modelo.id}`]: { corpo: modelo },
     ...extra,
   });
-  await page.goto(`/treinador/planejamento/modelo/${modelo.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${modelo.id}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   return api;
 }
@@ -317,7 +317,7 @@ test('treino: prévia em kg mesmo com o treinador em libras', async ({ page }) =
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO },
   });
-  await page.goto(`/treinador/treinos/${TREINO_ID}`);
+  await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
   await page.getByRole('button', { name: 'Ver como o aluno' }).click();
   const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
   await folha.getByRole('button', { name: /Costas/ }).click();
@@ -394,7 +394,7 @@ for (const largura of [390, 1280]) {
     const { naoTratadas, errosDaPagina } = await abrirApi(page, 'CLARO', {
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { ...DIETA, rascunho: CONTEUDO_DO_MODELO_DE_DIETA } },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
     const fechada = page.getByRole('button', { name: /Almoço, fechado$/ });
     if (await fechada.count()) await fechada.click();

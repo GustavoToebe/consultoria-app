@@ -47,7 +47,7 @@ for (const largura of [390, 1280]) {
       [`GET /receitas/${modelo.id}`]: (_p, route) => json(route, modelo),
       [`PUT /receitas/${modelo.id}`]: (p, route) => { modelo = { ...modelo, ...p.corpo as Receita, versao: 2 }; return json(route, modelo); },
     });
-    await page.goto(`/treinador/planejamento/modelo/${modelo.id}`);
+    await page.goto(`/treinador/planejamento/modelo/${modelo.id}/editar`);
     await expect(page.getByText('Nenhuma série ainda.', { exact: true })).toBeVisible();
     // Sem série, os botões de 1 clique já estão à vista: um por tipo e as técnicas sobre a WS.
     const adicionar = page.getByRole('group', { name: 'Adicionar série', exact: true });
@@ -106,7 +106,7 @@ for (const largura of [390, 1280]) {
       [`GET /receitas/${modelo.id}`]: (_p, route) => json(route, modelo),
       [`PUT /receitas/${modelo.id}`]: (p, route) => { modelo = { ...modelo, ...p.corpo as Receita, versao: 2 }; return json(route, modelo); },
     });
-    await page.goto(`/treinador/planejamento/modelo/${modelo.id}`);
+    await page.goto(`/treinador/planejamento/modelo/${modelo.id}/editar`);
     const campo = (nome: string) => page.getByRole('textbox', { name: nome, exact: true });
 
     // WS com Cluster 4 blocos de 4: bloco 1 com a carga da série e os outros a 90% da WS.
