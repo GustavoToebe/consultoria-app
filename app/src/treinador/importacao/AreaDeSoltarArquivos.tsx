@@ -1,5 +1,5 @@
 import { FileText, FileUp } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { FORMATOS_E_LIMITES, FORMATOS_E_LIMITES_COM_IMAGEM } from '../../dominio/importacaoAssistida';
@@ -17,7 +17,7 @@ const WEB = Platform.OS === 'web';
  * celular não há arrastar: só os botões (WCAG 2.5.7: arrastar sempre tem o botão como alternativa). A área não é um
  * botão (os dois botões ficam dentro dela) e não lê arquivo nem fala com a API: só chama de volta.
  */
-export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, enviando, ocupado, comImagem = false }: {
+export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, enviando, ocupado, comImagem = false, aviso }: {
   aoEscolher: () => void;
   /** Só na web: os arquivos soltos sobre a área. */
   aoSoltar: (arquivos: File[]) => void;
@@ -30,6 +30,8 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
   ocupado: boolean;
   /** Leitura por imagem ligada (4.2): JPG e PNG entram na lista de formatos e a frase do PDF escaneado sai. */
   comImagem?: boolean;
+  /** Logo abaixo dos botões (o aviso de privacidade da leitura por imagem, 10/12). */
+  aviso?: ReactNode;
 }) {
   const { cores } = useTema();
   const area = useRef<View>(null);
@@ -80,6 +82,7 @@ export function AreaDeSoltarArquivos({ aoEscolher, aoSoltar, aoColar, colando, e
           desabilitado={ocupado && !enviando} motivo="Aguarde a ação em andamento terminar." aoTocar={aoEscolher} />
         <Botao rotulo={colando ? 'Fechar o texto' : 'Colar texto'} tipo="secundario" Icone={FileText} aoTocar={aoColar} />
       </LinhaDeAcoes>
+      {aviso}
       <Texto variante="pequeno" numerico style={estilos.centro}>{comImagem ? FORMATOS_E_LIMITES_COM_IMAGEM : FORMATOS_E_LIMITES}</Texto>
       {comImagem ? null : <Texto variante="pequeno" style={estilos.centro}>PDF escaneado, sem texto selecionável, é sinalizado na leitura.</Texto>}
     </View>

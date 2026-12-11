@@ -201,9 +201,10 @@ function resumoDaDieta(dieta: { refeicoes?: unknown[]; suplementacao?: unknown[]
  * a tela não sabe se existe e mostra "—", nunca zero.
  */
 export function linhasDoGrupo(g: GrupoImportavel, pode: Pode): { rotulo: string; valor: string }[] {
-  const pesos = pode('ALUNO_SENSIVEL_LER') && g.pesos?.length ? plural(g.pesos.length, 'pesagem', 'pesagens') : '—';
-  const treino = pode('TREINO_LER') && g.treino ? plural(g.treino.sessoes?.length ?? 0, 'divisão', 'divisões') : '—';
-  const dieta = pode('DIETA_LER') && g.dieta ? resumoDaDieta(g.dieta, pode) : '—';
+  // Com a permissão, a parte que não veio é "nenhum" (a API mandaria se houvesse); sem ela, "—".
+  const pesos = !pode('ALUNO_SENSIVEL_LER') ? '—' : g.pesos?.length ? plural(g.pesos.length, 'pesagem', 'pesagens') : 'nenhum';
+  const treino = !pode('TREINO_LER') ? '—' : g.treino ? plural(g.treino.sessoes?.length ?? 0, 'divisão', 'divisões') : 'nenhum';
+  const dieta = !pode('DIETA_LER') ? '—' : g.dieta ? resumoDaDieta(g.dieta, pode) : 'nenhum';
   // E-mail e WhatsApp viraram campos editáveis no cartão do aluno (2.2).
   return [
     { rotulo: 'Peso', valor: pesos },
@@ -243,27 +244,39 @@ const motivoDaFalta = (faltam: string[]): string => {
 /** Valor da escolha do destino: candidato (`aluno:<id>`), aluno novo, modelo ou ignorar. */
 export type ValorDoDestino = 'NOVO' | 'MODELO_BIBLIOTECA' | 'IGNORAR' | `aluno:${string}`;
 
+/** Uma opção do destino: o título (nome do rádio), a linha que explica e, no aluno já cadastrado, quem é (link da ficha). */
+export interface OpcaoDoDestino {
+  valor: ValorDoDestino;
+  rotulo: string;
+  descricao: string;
+  alunoId?: string;
+  desabilitada?: boolean;
+  motivo?: string;
+}
+
 /**
  * Opções do destino numa escolha só: os candidatos ("mesmo e-mail" primeiro, como a API ordena), "Criar aluno novo",
- * "Salvar como modelo" e "Ignorar". Sem a permissão do que o grupo traz, a opção fica desabilitada com o motivo.
+ * "Salvar como modelo" e "Ignorar", cada uma com a linha do que faz (no candidato, o porquê da semelhança). Sem a
+ * permissão do que o grupo traz, a opção fica desabilitada com o motivo.
  */
-export function opcoesDoDestino(g: GrupoImportavel, pode: Pode): { valor: ValorDoDestino; rotulo: string; desabilitada?: boolean; motivo?: string }[] {
+export function opcoesDoDestino(g: GrupoImportavel, pode: Pode): OpcaoDoDestino[] {
   const faltam = faltamParaAluno(g, pode);
   const doAluno = faltam.length ? { desabilitada: true, motivo: motivoDaFalta(faltam) } : {};
   const candidatos = g.candidatos ?? [];
-  const opcoes: { valor: ValorDoDestino; rotulo: string; desabilitada?: boolean; motivo?: string }[] = candidatos.map((c) => ({
+  const opcoes: OpcaoDoDestino[] = candidatos.map((c) => ({
     valor: `aluno:${c.alunoId}` as const,
-    rotulo: `${c.nome} · ${c.motivo === 'EMAIL' ? 'mesmo e-mail' : 'mesmo nome'}`,
+    rotulo: `É o aluno ${c.nome} (já cadastrado)`,
+    descricao: c.motivo === 'EMAIL' ? 'Parecido pelo mesmo e-mail. Os dados entram na ficha dele.' : 'Parecido pelo mesmo nome. Os dados entram na ficha dele.',
+    alunoId: c.alunoId,
     ...doAluno,
   }));
   if (g.destino === 'VINCULAR_EXISTENTE' && g.alunoExistenteId && !candidatos.some((c) => c.alunoId === g.alunoExistenteId)) {
-    opcoes.push({ valor: `aluno:${g.alunoExistenteId}`, rotulo: 'Aluno já cadastrado', ...doAluno });
+    opcoes.push({ valor: `aluno:${g.alunoExistenteId}`, rotulo: 'É um aluno já cadastrado', descricao: 'Os dados entram na ficha dele.', alunoId: g.alunoExistenteId, ...doAluno });
   }
-  opcoes.push({ valor: 'NOVO', rotulo: 'Criar aluno novo', ...doAluno });
-  opcoes.push(pode('MODELO_ALTERAR')
-    ? { valor: 'MODELO_BIBLIOTECA', rotulo: 'Salvar como modelo' }
-    : { valor: 'MODELO_BIBLIOTECA', rotulo: 'Salvar como modelo', desabilitada: true, motivo: motivoDaFalta(['MODELO_ALTERAR']) });
-  opcoes.push({ valor: 'IGNORAR', rotulo: 'Ignorar' });
+  opcoes.push({ valor: 'NOVO', rotulo: 'Criar aluno novo', descricao: 'Cadastra um aluno novo com os dados lidos.', ...doAluno });
+  const modelo = { valor: 'MODELO_BIBLIOTECA' as const, rotulo: 'Salvar como modelo', descricao: 'O treino e a dieta vão para a biblioteca, sem aluno.' };
+  opcoes.push(pode('MODELO_ALTERAR') ? modelo : { ...modelo, desabilitada: true, motivo: motivoDaFalta(['MODELO_ALTERAR']) });
+  opcoes.push({ valor: 'IGNORAR', rotulo: 'Ignorar', descricao: 'Nada deste aluno é gravado.' });
   return opcoes;
 }
 
@@ -362,23 +375,54 @@ export function partesParaJuntar(
 export const idsParaGravar = (grupos: GrupoImportavel[]): string[] =>
   gruposSelecionaveis(grupos).map((g) => g.id);
 
-/** IDs dos grupos prontos (sem dúvidas nem escolha pendente e com permissão) para o atalho "Selecionar prontos". */
+/**
+ * O que impede o aluno de entrar na gravação, numa frase do selo do cartão ("Falta: escolher destino"); nulo = nada
+ * impede. Os mesmos predicados do "Selecionar prontos" e do motivo do "Gravar" (nome, aluno parecido, aluno vinculado,
+ * permissão). Termo aberto não impede (entra com o nome do documento, 2.4): esse aparece à parte, em `seloDoAluno`.
+ */
+export function faltaDoAluno(g: GrupoImportavel, pode: Pode, conferidos: ReadonlySet<string> = new Set()): string | null {
+  if (grupoResumido(g) || g.estado === 'ERRO' || g.destino === 'IGNORAR') return null;
+  if (nomeTravado(g)) return 'Falta: informar o nome';
+  if (precisaEscolherAluno(g, conferidos)) return 'Falta: escolher destino';
+  if (g.destino === 'VINCULAR_EXISTENTE' && !g.alunoExistenteId) return 'Falta: escolher o aluno';
+  const faltam = g.destino === 'MODELO_BIBLIOTECA' ? (pode('MODELO_ALTERAR') ? [] : ['MODELO_ALTERAR']) : faltamParaAluno(g, pode);
+  return faltam.length ? 'Falta: escolher outro destino' : null;
+}
+
+/** IDs dos grupos prontos (sem escolha pendente e com permissão) para o atalho "Selecionar prontos". */
 export function idsSelecionaveisProntos(
   grupos: GrupoImportavel[],
   pode: Pode,
   conferidos: ReadonlySet<string> = new Set()
 ): string[] {
+  // Termo aberto deixa o aluno `COM_DUVIDAS`, mas ele grava (o termo entra com o nome do documento, 2.4).
   return gruposSelecionaveis(grupos)
-    .filter((g) => {
-      // Termo aberto deixa o aluno `COM_DUVIDAS`, mas ele grava (o termo entra com o nome do documento, 2.4).
-      if (g.estado !== 'PRONTO' && g.estado !== 'COM_DUVIDAS') return false;
-      if (precisaEscolherAluno(g, conferidos)) return false;
-      if (nomeTravado(g)) return false;
-      if (g.destino === 'VINCULAR_EXISTENTE' && !g.alunoExistenteId) return false;
-      const faltam = g.destino === 'MODELO_BIBLIOTECA' ? (pode('MODELO_ALTERAR') ? [] : ['MODELO_ALTERAR']) : faltamParaAluno(g, pode);
-      return faltam.length === 0;
-    })
+    .filter((g) => (g.estado === 'PRONTO' || g.estado === 'COM_DUVIDAS') && faltaDoAluno(g, pode, conferidos) === null)
     .map((g) => g.id);
+}
+
+/**
+ * Selos do cabeçalho do cartão do aluno: "Com erro"; "Vai ser ignorado"; "Falta: …" (âmbar, o que impede gravar); ou
+ * "Pronto" (verde) e, com termo do arquivo dele ainda aberto, "N termos a conferir" (âmbar, não impede gravar). O app não
+ * recebe as ocorrências por aluno: a contagem é a dos termos abertos do arquivo, e só aparece quando o arquivo é só dele.
+ */
+export function seloDoAluno(
+  g: GrupoImportavel,
+  grupos: readonly GrupoImportavel[],
+  duvidas: readonly DuvidaImportacao[],
+  pode: Pode,
+  conferidos: ReadonlySet<string> = new Set(),
+): { texto: string; tipo: TipoSelo }[] {
+  if (grupoResumido(g)) return [seloDoGrupo(g.estado)];
+  if (g.estado === 'ERRO') return [{ texto: 'Com erro', tipo: 'perigo' }];
+  if (g.destino === 'IGNORAR') return [{ texto: 'Vai ser ignorado', tipo: 'neutro' }];
+  const falta = faltaDoAluno(g, pode, conferidos);
+  if (falta) return [{ texto: falta, tipo: 'atencao' }];
+  const pronto = { texto: 'Pronto', tipo: 'sucesso' as const };
+  if (g.estado !== 'COM_DUVIDAS') return [pronto];
+  const abertos = duvidasVisiveis(duvidas).filter((d) => !d.resolvida && g.arquivosOrigem.includes(d.arquivoOrigem)).length;
+  const soDele = !grupos.some((o) => o.id !== g.id && !grupoResumido(o) && o.arquivosOrigem.some((a) => g.arquivosOrigem.includes(a)));
+  return [pronto, { texto: abertos && soDele ? plural(abertos, 'termo a conferir', 'termos a conferir') : 'Termos a conferir', tipo: 'atencao' }];
 }
 
 /** Grupos que "Tentar de novo" manda: só os que ficaram com erro na gravação. */
@@ -407,7 +451,7 @@ export function motivoParaNaoConfirmar(
       : `${plural(semNome.length, 'aluno está', 'alunos estão')} sem nome. ${MOTIVO_DO_NOME_TRAVADO}`;
   }
   const semEscolha = vao.find((g) => precisaEscolherAluno(g, conferidos));
-  if (semEscolha) return `Diga se ${semEscolha.nomeDetectado} é um aluno já cadastrado ou um aluno novo.`;
+  if (semEscolha) return `Escolha o destino de ${semEscolha.nomeDetectado}.`;
   const semAluno = vao.find((g) => g.destino === 'VINCULAR_EXISTENTE' && !g.alunoExistenteId);
   if (semAluno) return `Escolha o aluno já cadastrado de ${semAluno.nomeDetectado}.`;
   for (const g of vao) {
@@ -467,17 +511,22 @@ export function textoDaLeitura(leitura?: LeituraEmAndamento | null): string | nu
 
 /**
  * Dúvidas de exercício ou alimento que o "Aceitar todas as sugestões" resolve: ainda abertas e com uma única sugestão,
- * ligada a um item da biblioteca (mesma regra do servidor, que confere de novo). Várias sugestões ou só da IA ficam
- * para a pessoa escolher.
+ * ligada a um item da biblioteca, de exercício só com `TREINO_LER` e de alimento só com `DIETA_LER` (a regra de
+ * `ImportacaoAssistidaService.aceitarSugestoes`, que confere de novo). Várias sugestões, só da IA ou nenhuma ficam para a
+ * pessoa escolher: é esta contagem que vai no botão.
  */
-export const duvidasComSugestaoUnica = (duvidas: readonly DuvidaImportacao[]): DuvidaImportacao[] =>
+export const duvidasComSugestaoUnica = (duvidas: readonly DuvidaImportacao[], pode: Pode): DuvidaImportacao[] =>
   duvidas.filter(
     (d) =>
       !d.resolvida &&
-      (d.tipo.startsWith('EXERCICIO') || d.tipo.startsWith('ALIMENTO')) &&
+      ((d.tipo.startsWith('EXERCICIO') && pode('TREINO_LER')) || (d.tipo.startsWith('ALIMENTO') && pode('DIETA_LER'))) &&
       d.sugestoes.length === 1 &&
       !!d.sugestoes[0].referenciaId
   );
+
+/** A dica do "Aceitar todas as sugestões (N)": o que N conta e o que fica de fora. */
+export const DICA_DO_ACEITAR_TODAS =
+  'Conta os termos pendentes que têm uma única sugestão ligada à biblioteca: esses são aceitos de uma vez e entram no dicionário. Termo com mais de uma sugestão, só com sugestão da IA ou sem sugestão fica para você escolher na linha.';
 
 /**
  * Como o lote foi lido (`modoEfetivo` e `fallbackParaRegras`), em uma frase, sem falar de servidor, chave ou provedor (2.8).
@@ -600,31 +649,6 @@ export const duvidasVisiveis = (duvidas: readonly DuvidaImportacao[] | null | un
 /** Trecho do arquivo onde o termo apareceu; em branco é "—" (ausência de dado), nunca aspas vazias. */
 export const trechoDaDuvida = (d: Pick<DuvidaImportacao, 'trechoOriginal'>): string => d.trechoOriginal?.trim() || '—';
 
-const ANTES_DE_LER: readonly EstadoSessao[] = ['RASCUNHO', 'RECEBENDO', 'PROCESSANDO'];
-
-/**
- * Resumo da coluna lateral: arquivos, o que foi encontrado e os termos pendentes. Antes de ler, só os arquivos enviados
- * (o resto é "—"); treino e dieta sem a permissão de ler são "—" (a API os omite), nunca zero.
- */
-export function resumoDaSessao(s: Pick<SessaoDetalhe, 'estado' | 'arquivos' | 'grupos' | 'duvidas'>, pode: Pode): {
-  linhas: { rotulo: string; valor: string }[];
-  termosPendentes: number | null;
-} {
-  const lida = !ANTES_DE_LER.includes(s.estado);
-  const total = s.arquivos.length;
-  const semErro = s.arquivos.filter((a) => !a.erroCodigo).length;
-  const contar = (permitido: boolean, n: number) => (lida && permitido ? String(n) : '—');
-  return {
-    linhas: [
-      lida ? { rotulo: 'Arquivos lidos', valor: `${semErro} de ${total}` } : { rotulo: 'Arquivos enviados', valor: String(total) },
-      { rotulo: 'Alunos encontrados', valor: contar(true, s.grupos.length) },
-      { rotulo: 'Treinos encontrados', valor: contar(pode('TREINO_LER'), s.grupos.filter((g) => g.treino).length) },
-      { rotulo: 'Dietas encontradas', valor: contar(pode('DIETA_LER'), s.grupos.filter((g) => g.dieta).length) },
-    ],
-    termosPendentes: lida ? duvidasVisiveis(s.duvidas).filter((d) => !d.resolvida).length : null,
-  };
-}
-
 /** Limites reais da API (`ImportacaoAssistidaService`: 20 arquivos, 900 KB por arquivo, 8 MB por importação). */
 export const FORMATOS_E_LIMITES = 'PDF, DOCX, XLSX ou CSV · até 20 arquivos, 900 KB cada e 8 MB no total';
 /** Com a leitura por imagem ligada (4.2) JPG e PNG entram, no mesmo limite. */
@@ -637,69 +661,109 @@ export const FORMATOS_E_LIMITES_COM_IMAGEM = 'PDF, DOCX, XLSX, CSV, JPG ou PNG �
  */
 export const AVISO_DA_LEITURA_POR_IMAGEM =
   'JPG e PNG também são aceitos, até 900 KB cada. Um PDF com alguma página sem texto (escaneada) e os prints (JPG/PNG) são enviados inteiros ao provedor de IA para leitura. PDFs de evolução podem conter foto de corpo, que é dado sensível: não envie fotos de corpo.';
+/** A linha curta do mesmo aviso (10/12), sempre à vista antes do envio; "Saiba mais" abre o texto inteiro, que não mudou. */
+export const AVISO_CURTO_DA_LEITURA_POR_IMAGEM = 'PDF escaneado e prints vão inteiros ao provedor de IA. Não envie fotos de corpo.';
 
-/**
- * Onde ficam as "Etapas da importação" pela faixa da área de conteúdo (`useFaixaDaTela`):
- * - `linha`: os cinco números numa linha compacta no topo (abaixo da faixa larga);
- * - `lateral`: a coluna de 360 px grudada ao rolar, com o botão da próxima etapa (faixa larga);
- * - `topo`: o cartão das etapas ao lado do primeiro cartão, na mesma linha e com a mesma altura, e o resto na largura toda
- *   (ultralarga, 08/12, regra "sem faixa vazia": a coluna curta deixava 440 × 960 px vazios embaixo dela em 3440 × 1440).
- *   Aqui o botão da próxima etapa volta para os cartões, como na `linha`.
- */
-export type ArranjoDasEtapas = 'linha' | 'lateral' | 'topo';
-
-export function arranjoDasEtapas(faixa: 'compacta' | 'normal' | 'larga' | 'ultralarga'): ArranjoDasEtapas {
-  return faixa === 'ultralarga' ? 'topo' : faixa === 'larga' ? 'lateral' : 'linha';
-}
-
-/** As cinco etapas da importação, com a linha curta que aparece antes de começar. */
+/** As cinco etapas da importação: o nome (o mesmo na trilha e no título da seção) e o que cada uma libera. */
 export const ETAPAS_DA_IMPORTACAO = [
-  { titulo: 'Enviar arquivos ou texto', linha: 'PDF, DOCX, planilhas ou texto colado.' },
-  { titulo: 'Ler e separar por aluno', linha: 'O servidor lê e agrupa por aluno.' },
-  { titulo: 'Conferir termos e dúvidas', linha: 'Exercícios e alimentos não reconhecidos.' },
-  { titulo: 'Escolher o que gravar', linha: 'O destino de cada aluno e o que entra.' },
-  { titulo: 'Confirmar', linha: 'Treino e dieta entram como rascunho.' },
+  { titulo: 'Arquivos', linha: 'PDF, DOCX, planilhas ou texto colado, num lote só.' },
+  { titulo: 'Leitura', linha: 'Libera a leitura dos arquivos, separados por aluno.' },
+  { titulo: 'Conferir termos e dúvidas', linha: 'Libera conferir os exercícios e alimentos não reconhecidos.' },
+  { titulo: 'Escolher o que gravar', linha: 'Libera escolher o destino de cada aluno e quem entra na gravação.' },
+  { titulo: 'Confirmar', linha: 'Grava treino e dieta como rascunho: nada vai ao aluno sem publicar.' },
 ] as const;
 
 export type NumeroDaEtapa = 1 | 2 | 3 | 4 | 5;
-
-/**
- * Etapa atual pela máquina de estados da sessão: sem sessão ou sem arquivo, 1; recebendo, lendo ou com erro de leitura,
- * 2 (também lida sem aluno encontrado: nada foi separado); em revisão com termo pendente, 3; sem termo, 4 até a seleção
- * valer e 5 com ela (ou sem grupo pendente: só tentar de novo o que deu erro). `prontoParaGravar` vem da tela.
- */
-export function etapaDaImportacao(
-  s: Pick<SessaoDetalhe, 'estado' | 'arquivos' | 'grupos' | 'duvidas'> | null,
-  prontoParaGravar: boolean,
-): NumeroDaEtapa {
-  if (!s || s.arquivos.length === 0) return 1;
-  if (s.estado === 'CONCLUIDA') return 5;
-  if (s.estado !== 'REVISANDO' || s.grupos.length === 0) return 2;
-  if (duvidasVisiveis(s.duvidas).some((d) => !d.resolvida)) return 3;
-  return prontoParaGravar ? 5 : 4;
+export type EstadoDaEtapa = 'concluida' | 'atual' | 'pendente';
+export interface SituacaoDaEtapa {
+  estado: EstadoDaEtapa;
+  /** O que espera o treinador nesta etapa (termos abertos; alunos com "Falta: …" ou com erro da gravação); 0 = nada. */
+  pendencias: number;
 }
 
-export type ContagemDaEtapa = { rotulo: string; valor: string; atencao?: boolean };
+/**
+ * Situação de cada uma das cinco etapas (10/12): cada uma é concluída pelo que a sessão já tem, e a atual é a primeira
+ * que não está concluída (as outras não concluídas são pendentes). Concluída: 1, com algum arquivo; 2, lida, com aluno e
+ * sem arquivo esperando leitura; 3, lida e sem termo aberto; 4 e 5, todos os alunos gravados ou ignorados (ou a sessão
+ * concluída). Termo aberto não segura a etapa 4 (o aluno grava assim mesmo): ela só não é a atual.
+ */
+export function situacaoDasEtapas(
+  s: Pick<SessaoDetalhe, 'estado' | 'arquivos' | 'grupos' | 'duvidas'> | null,
+  pode: Pode,
+  conferidos: ReadonlySet<string> = new Set(),
+): SituacaoDaEtapa[] {
+  const grupos = s?.grupos ?? [];
+  const termos = duvidasVisiveis(s?.duvidas);
+  const abertos = termos.filter((d) => !d.resolvida).length;
+  const lida = !!s && (s.estado === 'REVISANDO' || s.estado === 'CONCLUIDA');
+  const gravouTudo = s?.estado === 'CONCLUIDA' || (lida && grupos.length > 0 && grupos.every(grupoResumido));
+  const concluidas = [
+    !!s && s.arquivos.length > 0,
+    lida && grupos.length > 0 && !sessaoPodeLer(s.estado, s.arquivos),
+    lida && abertos === 0 && (grupos.length > 0 || termos.length > 0),
+    gravouTudo,
+    gravouTudo,
+  ];
+  const atual = concluidas.indexOf(false);
+  const noAluno = grupos.filter((g) => g.estado === 'ERRO' || faltaDoAluno(g, pode, conferidos) !== null).length;
+  const pendencias = [0, 0, lida ? abertos : 0, lida ? noAluno : 0, 0];
+  return concluidas.map((feita, i) => ({ estado: feita ? 'concluida' : i === atual ? 'atual' : 'pendente', pendencias: pendencias[i] }));
+}
+
+/** Número da etapa atual (a primeira não concluída); tudo concluído, a 5. */
+export function etapaAtual(situacoes: readonly SituacaoDaEtapa[]): NumeroDaEtapa {
+  const i = situacoes.findIndex((e) => e.estado === 'atual');
+  return (i < 0 ? 5 : i + 1) as NumeroDaEtapa;
+}
 
 /**
- * Contagens embaixo de cada etapa, só com o que a sessão já tem (as de `resumoDaSessao`); antes de ler é "—", nunca zero.
- * `selecao` = grupos marcados e grupos que podem ser marcados.
+ * Linha da etapa 1 recolhida: um arquivo com o nome, quanto foi lido e como ("1 arquivo lido: plano.pdf · 4 de 4 páginas
+ * lidas · Lido com IA"); vários, a contagem e os dois primeiros nomes, e quantos não foram lidos.
  */
-export function contagensDasEtapas(
-  s: Pick<SessaoDetalhe, 'estado' | 'arquivos' | 'grupos' | 'duvidas'>,
-  pode: Pode,
-  selecao: { marcados: number; possiveis: number },
-): ContagemDaEtapa[][] {
-  const { linhas, termosPendentes } = resumoDaSessao(s, pode);
-  const lida = termosPendentes !== null;
-  const [arquivos, ...separados] = linhas;
+export function resumoDosArquivos(arquivos: readonly ArquivoResumo[]): string {
+  if (arquivos.length === 1) {
+    const a = arquivos[0];
+    const como = a.erroCodigo ? 'não lido' : a.modo ? 'lido' : 'enviado';
+    const partes = [`1 arquivo ${como}: ${a.nomeOriginal}`];
+    if (!a.erroCodigo) {
+      const cobertura = resumoDaCoberturaDoArquivo(a.cobertura, a.enviadoComoArquivo);
+      const modo = textoDoModoDoArquivo(a);
+      if (cobertura) partes.push(cobertura.texto);
+      if (modo) partes.push(modo.texto);
+    }
+    return partes.join(' · ');
+  }
+  const nomes = arquivos.slice(0, 2).map((a) => a.nomeOriginal).join(', ');
+  const resto = arquivos.length - 2;
+  const naoLidos = arquivos.filter((a) => !!a.erroCodigo).length;
+  const lidos = arquivos.some((a) => a.modo);
   return [
-    [{ rotulo: 'Arquivos enviados', valor: String(s.arquivos.length) }],
-    [lida ? arquivos : { rotulo: 'Arquivos lidos', valor: '—' }, ...separados],
-    [{ rotulo: 'Termos pendentes', valor: termosPendentes === null ? '—' : termosPendentes ? String(termosPendentes) : 'Nenhum', atencao: !!termosPendentes }],
-    [{ rotulo: 'Selecionados', valor: lida ? `${selecao.marcados} de ${selecao.possiveis}` : '—' }],
-    [{ rotulo: 'Já gravados', valor: lida ? String(s.grupos.filter((g) => g.estado === 'IMPORTADO').length) : '—' }],
-  ];
+    `${arquivos.length} arquivos ${lidos ? 'lidos' : 'enviados'}: ${nomes}${resto > 0 ? ` e mais ${resto}` : ''}`,
+    ...(naoLidos ? [plural(naoLidos, 'não lido', 'não lidos')] : []),
+  ].join(' · ');
+}
+
+/**
+ * Linha da etapa 2 recolhida: como foi lido e o que saiu ("Lido sem IA · 4 alunos · 2 treinos · 1 dieta"); treino e
+ * dieta só com a permissão de ler (a API os omite: contar daria zero falso).
+ */
+export function resumoDaLeitura(s: Pick<SessaoDetalhe, 'grupos' | 'modoProcessamento'>, pode: Pode): string {
+  const partes = [resumoDoModoProcessamento(s.modoProcessamento).titulo, plural(s.grupos.length, 'aluno', 'alunos')];
+  if (pode('TREINO_LER')) partes.push(plural(s.grupos.filter((g) => g.treino).length, 'treino', 'treinos'));
+  if (pode('DIETA_LER')) partes.push(plural(s.grupos.filter((g) => g.dieta).length, 'dieta', 'dietas'));
+  return partes.join(' · ');
+}
+
+/**
+ * Começo da barra da gravação (fim da etapa 4): "2 alunos selecionados · 1 treino · 0 dietas". Treino e dieta só com a
+ * permissão de ler, pelo mesmo motivo do `resumoDaLeitura`.
+ */
+export function resumoDaBarraDeGravacao(grupos: readonly GrupoImportavel[], marcados: ReadonlySet<string>, pode: Pode): string {
+  const vao = grupos.filter((g) => marcados.has(g.id));
+  const partes = [plural(vao.length, 'aluno selecionado', 'alunos selecionados')];
+  if (pode('TREINO_LER')) partes.push(plural(vao.filter((g) => g.treino).length, 'treino', 'treinos'));
+  if (pode('DIETA_LER')) partes.push(plural(vao.filter((g) => g.dieta).length, 'dieta', 'dietas'));
+  return partes.join(' · ');
 }
 
 /** Selo da importação em aberto: âmbar quando o treinador precisa agir (ler, revisar), vermelho no erro, neutro enquanto lê. */
