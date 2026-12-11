@@ -32,10 +32,10 @@ export function abrirPlano(tipo: TipoPlano, id: string, pode: (codigo: string) =
 }
 
 const EDITORES: readonly [RegExp, string][] = [
-  [/^(\/treinador\/treinos\/[^/]+)\/editar$/, PERMISSOES_DO_PLANO.treino.alterar],
-  [/^(\/treinador\/dietas\/[^/]+)\/editar$/, PERMISSOES_DO_PLANO.dieta.alterar],
-  [/^(\/treinador\/mobilidades\/[^/]+)\/editar$/, PERMISSOES_DO_PLANO.mobilidade.alterar],
-  [/^(\/treinador\/planejamento\/modelo\/[^/]+)\/editar$/, 'MODELO_ALTERAR'],
+  [/^(\/treinador\/treinos\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.treino.alterar],
+  [/^(\/treinador\/dietas\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.dieta.alterar],
+  [/^(\/treinador\/mobilidades\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.mobilidade.alterar],
+  [/^(\/treinador\/planejamento\/modelo\/[^/]+)\/editar\/?$/, 'MODELO_ALTERAR'],
 ];
 const editorDoCaminho = (caminho: string) => {
   for (const [regra, alterar] of EDITORES) { const m = regra.exec(caminho); if (m) return { visualizacao: m[1], alterar }; }

@@ -188,6 +188,7 @@ describe('visualização × editor (Frente 4, modo somente leitura)', () => {
   it.each(EDITORES)('%s abre com o ler; o …/editar pede também o alterar', (ver, ler, alterar) => {
     expect(podeAcessarTela(ver, acesso([ler]))).toBe(true);
     expect(podeAcessarTela(`${ver}/editar`, acesso([ler]))).toBe(false);
+    expect(podeAcessarTela(`${ver}/editar/`, acesso([ler]))).toBe(false); // barra no fim não escapa da guarda
     expect(podeAcessarTela(`${ver}/editar`, acesso([ler, alterar]))).toBe(true);
     // O alterar sozinho não abre nem o editor: a regra da visualização vem junto (a API pede o ler em todo GET).
     expect(podeAcessarTela(ver, acesso([alterar]))).toBe(false);
@@ -199,6 +200,7 @@ describe('visualização × editor (Frente 4, modo somente leitura)', () => {
   });
   it('quem só vê e abre o …/editar vai à visualização (D4): o caminho de editor sabe qual é a dele', () => {
     for (const [ver] of EDITORES) expect(visualizacaoDoEditor(`${ver}/editar`)).toBe(ver);
+    for (const [ver] of EDITORES) expect(visualizacaoDoEditor(`${ver}/editar/`)).toBe(ver);
     expect(visualizacaoDoEditor('/treinador/treinos/um-id')).toBeNull();
     expect(visualizacaoDoEditor('/treinador/treinos/um-id/editar/mais')).toBeNull();
     expect(visualizacaoDoEditor('/treinador/planejamento/questionario/um-id/editar')).toBeNull();
