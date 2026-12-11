@@ -628,7 +628,7 @@ export function registrarCapturasGestao(test: typeof import('@playwright/test').
     await page.goto('/treinador/financeiro?aba=lembretes');
     await expect(page.getByRole('tab', { name: 'Lembretes', selected: true })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Mandar lembretes por e-mail' })).toBeChecked();
-    await expect(page.getByRole('heading', { name: 'Prévia do e-mail' })).toBeVisible();
+    await expect(page.getByTestId('previa-do-email-ANTES')).toBeVisible();
     await expect(page.getByText('Marina Duarte · Consultoria Aurora', { exact: false }).first()).toBeVisible();
 
     await salvarCapturaMarketing(page, {

@@ -27,6 +27,9 @@ describe('navegação de membros da equipe', () => {
     expect(podeAcessarTela('/treinador/atualizacoes', acesso(['ATUALIZACAO_LER','ALUNO_SENSIVEL_LER']))).toBe(true);
     expect(pode(undefined,'ALUNO_LER')).toBe(false);
     expect(podeAcessarTela('/treinador/desconhecido', () => true)).toBe(false);
+    // Página do perfil de acesso (11/12): pede PERFIL_ALTERAR; só ler a equipe não abre.
+    expect(podeAcessarTela('/treinador/equipe/perfis/novo', acesso(['EQUIPE_LER','PERFIL_ALTERAR']))).toBe(true);
+    expect(podeAcessarTela('/treinador/equipe/perfis/um-id', acesso(['EQUIPE_LER']))).toBe(false);
     expect(podeAcessarTela('/treinador/perfil', acesso([]))).toBe(true);
     expect(podeAcessarTela('/treinador/ajuda', acesso([]))).toBe(true);
   });

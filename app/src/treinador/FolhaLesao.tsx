@@ -10,6 +10,7 @@ import {
   analisarLesao, colunasDaGrade, escolherRegiao, formularioDaLesao, LADOS, type LadoDaLesao, LIMITE_DA_DESCRICAO, LIMITE_DA_OBSERVACAO,
   LIMITE_DA_OUTRA, lesaoAlterada, OPCOES_DE_REGIAO, OUTRA, type RegiaoEscolhida, temFim, temLado, trocarSituacao,
 } from '../dominio/folhaDeLesao';
+import { maiorDivisorAte } from '../dominio/colunasSemBuraco';
 import { dataParaTela } from '../dominio/formatos';
 import { useFecharComAviso } from '../comunidade/useFecharComAviso';
 import { useTema } from '../tema/TemaProvider';
@@ -152,7 +153,7 @@ const VAO = espaco(0.75);
 /**
  * Uma escolha (radiogroup com setas, do mesmo primitivo do `Escolha`) em grade de colunas iguais, para a região e o lado
  * ficarem alinhados. O escolhido tem ✓ e o tonal da cor de ação (o mesmo dos dias da `FaixaDaSemana`). As colunas vêm da
- * largura medida (`colunasDaGrade`; antes da medida, a estimativa pela janela, para não saltar ao abrir). O rótulo da opção
+ * largura medida (`colunasDaGrade`, reduzidas pela regra sem buraco; antes da medida, a estimativa pela janela, para não saltar ao abrir). O rótulo da opção
  * quebra linha em vez de cortar; com o texto ampliado o ✓ desce para cima do nome.
  */
 function GradeDeOpcoes<T extends string>({ rotulo, opcoes, valor, aoMudar, reserva, limpavel }: {
@@ -162,7 +163,8 @@ function GradeDeOpcoes<T extends string>({ rotulo, opcoes, valor, aoMudar, reser
   const { width: janela } = useWindowDimensions();
   const [largura, setLargura] = useState<number | null>(null);
   const [emCima, setEmCima] = useState<T | null>(null);
-  const colunas = colunasDaGrade(largura ?? Math.min(janela, LARGURA_FOLHA) - espaco(4), fatorTexto, reserva, VAO);
+  // Sem buraco (11/12): as colunas que cabem, reduzidas até a última linha ficar cheia (9 regiões em 3 ou 1; 3 lados em 3 ou 1).
+  const colunas = maiorDivisorAte(opcoes.length, colunasDaGrade(largura ?? Math.min(janela, LARGURA_FOLHA) - espaco(4), fatorTexto, reserva, VAO));
   const linhas = Array.from({ length: Math.ceil(opcoes.length / colunas) }, (_, i) => opcoes.slice(i * colunas, (i + 1) * colunas));
   return (
     <View style={estilos.grupo} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
@@ -193,8 +195,6 @@ function GradeDeOpcoes<T extends string>({ rotulo, opcoes, valor, aoMudar, reser
                 </ToggleGroupItem>
               );
             })}
-            {/* Última linha incompleta: as células vazias seguram a largura das colunas. */}
-            {Array.from({ length: colunas - linha.length }, (_, j) => <View key={`vazia-${j}`} style={estilos.celulaVazia} />)}
           </View>
         ))}
       </ToggleGroup>
@@ -214,7 +214,6 @@ const estilos = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', columnGap: 6,
     paddingHorizontal: espaco(1), paddingVertical: 4, borderRadius: RAIO_CONTROLE, borderWidth: 1,
   },
-  celulaVazia: { flexBasis: 0, flexGrow: 1, flexShrink: 1, minWidth: 0 },
   textoDaOpcao: { fontSize: 14, textAlign: 'center', flexShrink: 1 },
   // Início | Fim em duas colunas iguais; abaixo de ~480 px de folha (2 × 232 + vão) o Fim desce.
   datas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(1.5) },

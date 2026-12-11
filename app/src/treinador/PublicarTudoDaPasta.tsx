@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
-import { CalendarClock, Send } from 'lucide-react-native';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type TextInput } from 'react-native';
+import { CalendarClock, ChevronDown, Send } from 'lucide-react-native';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import type { CorpoDaLiberacao } from '../api/liberacaoDePlano';
 import { publicarPasta } from '../api/rotas';
 import type { PastaResumo, TipoPlano } from '../api/tipos';
-import { AJUDA_DA_PUBLICACAO, avisoDosTiposSemAcesso, motivoDosProblemas, pendentesDaPasta, textoDasAlteracoes } from '../dominio/folhaDaPasta';
+import { AJUDA_DA_PUBLICACAO, avisoDosTiposSemAcesso, contagemDasAlteracoes, motivoDosProblemas, pendentesDaPasta, textoDasAlteracoes } from '../dominio/folhaDaPasta';
 import { AJUDA_DO_AVISO, corpoDaLiberacao, destinoDoErro, erroDoCampo, rotuloDoAviso, textoDaFaixa, type EscolhaDaLiberacao, type ModoDaLiberacao } from '../dominio/liberacaoDePlano';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
@@ -15,6 +15,7 @@ import {
   agruparProblemasPorPlano,
   contagemDePendentes,
   contagemDeProblemas,
+  MOTIVO_NADA_A_PUBLICAR,
   resumoDaPublicacao,
   rotuloDoPublicarDaPasta,
   situacaoDoPublicar,
@@ -29,11 +30,11 @@ import {
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
+import { Switch } from '../components/ui/switch';
 import { Botao } from '../ui/Botao';
-import { CampoData, Interruptor } from '../ui/Campos';
-import { DicaDeTexto } from '../ui/DicaDeTexto';
+import { CampoData } from '../ui/Campos';
 import { Escolha } from '../ui/Escolha';
 import { Alerta } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
@@ -41,7 +42,9 @@ import { Folha } from '../ui/Folha';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Selo } from '../ui/Selo';
+import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
+import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
 import { rotaDoEditor } from './CartaoPlanos';
 
 type Versoes = ReturnType<typeof versoesDosPendentes>;
@@ -62,6 +65,11 @@ type Resultado =
 const NOME_DO_TIPO: Record<TipoPlano, string> = { treino: 'Treino', dieta: 'Dieta', mobilidade: 'Mobilidade' };
 const OPCOES_DO_QUANDO: { valor: ModoDaLiberacao; rotulo: string }[] = [{ valor: 'agora', rotulo: 'Agora' }, { valor: 'agendar', rotulo: 'Agendar' }];
 const ESCOLHA_INICIAL: EscolhaDaLiberacao = { modo: 'agora', dataTexto: '', avisar: true };
+/**
+ * Abaixo desta largura do rodapé o contador e as opções ficam na linha 1 e o botão desce, na largura toda (11/12). Acima, uma
+ * linha só: contador, "Quando o aluno vê", "Avisar o aluno" e o botão na ponta (cabe com folga na folha de 1040).
+ */
+const LARGURA_DA_LINHA_UNICA = 880;
 
 interface Props {
   /** Pasta aberta na Folha; nula = nenhuma (o hook é chamado sempre, e tudo volta ao início ao trocar de pasta). */
@@ -96,18 +104,20 @@ interface Props {
 /**
  * "Publicar alterações" da Folha da pasta (C21, pedido de 27/11): publica de uma vez os rascunhos alterados de treino,
  * dieta e mobilidade, pelo rodapé fixo da Folha, que só existe quando há o que publicar (ou uma lista que falhou). O hook
- * devolve as partes e a `Folha` as põe no lugar: `status` (à esquerda no PC, em cima no celular: "N alterações para
- * publicar", que abre a lista com o nome que o aluno vai ver, "Quando o aluno vê" e "Avisar o aluno"), `botao` (o
- * primário), `resultado` (no corpo: lista de erros e avisos por plano, conflito, duplicados, falha) e `lista` (a folha do
- * que vai sair). A API valida todos antes e é tudo ou nada: com erro, nada é publicado e o botão fica desabilitado com o
+ * devolve as partes e a `Folha` as põe no lugar: `rodape` (a barra de uma linha, 11/12: "● N alterações", que abre a
+ * lista com o nome que o aluno vai ver, ou "● Tudo publicado"; "Quando o aluno vê: Agora | Agendar" com a data ao lado;
+ * "Avisar o aluno" com o interruptor; e o botão na ponta direita), `resultado` (no corpo: lista de erros e avisos por
+ * plano, conflito, duplicados, falha) e `lista` (a folha do que vai sair). Sem nada a publicar (todas as listas
+ * conhecidas), o rodapé fica com "Tudo publicado" e o botão desabilitado. A API valida todos antes e é tudo ou nada: com erro, nada é publicado e o botão fica desabilitado com o
  * motivo ("Corrija 1 problema no treino") até as listas mudarem ou o "Tentar de novo" do alerta buscá-las de novo. O
  * pedido leva a versão de cada pendente que a tela leu (`versoes`): se mudou, a API responde 409 e a tela recarrega e
  * avisa. Publicado, o aviso sai no rodapé da tela.
  */
 export function usePublicarDaPasta({
   pasta, tituloDaPasta, alunoNome, planos, versoes: versoesDaTela, carregando, atualizando, falhou, aoTentarDeNovo, aoPublicar, aoRecarregar, aoNavegar, principal, podePublicarAlgo,
-}: Props): { visivel: boolean; status: ReactNode; botao: ReactNode; resultado: ReactNode; lista: ReactNode } {
+}: Props): { visivel: boolean; rodape: ReactNode; resultado: ReactNode; lista: ReactNode } {
   const { pode, temFuncionalidade } = useSessao();
+  const { cores } = useTema();
   const { confirmar } = useSaidaGuardada();
   const { avisar } = useAviso();
   const [publicando, setPublicando] = useState(false);
@@ -145,7 +155,13 @@ export function usePublicarDaPasta({
   const [tentando, setTentando] = useState(false);
   if (tentando && !atualizando) setTentando(false);
   const refPublicar = useRef<View>(null);
-  const visivel = !!pasta && podePublicarAlgo && ((!carregando && (pendentes.length > 0 || situacao.tiposComFalha.length > 0)) || tentando);
+  // Todas as listas conhecidas e nenhum pendente: "Tudo publicado". Com um tipo desconhecido não dá para dizer isso.
+  const tudoPublicado = contagemDePendentes(planos) === 0;
+  const visivel = !!pasta && podePublicarAlgo && ((!carregando && (pendentes.length > 0 || situacao.tiposComFalha.length > 0 || tudoPublicado)) || tentando);
+  const { largura: larguraMedida, aoMedir } = useFaixaDeLargura();
+  const { width: janela } = useWindowDimensions();
+  // Antes da primeira medida, a largura da folha menos o respiro: o rodapé não nasce em duas linhas para virar uma depois.
+  const estreito = (larguraMedida || Math.min(LARGURA_EDITOR, janela) - espaco(4)) < LARGURA_DA_LINHA_UNICA;
 
   const publicar = async (confirmarAvisos: boolean, dosAvisos?: { versoes: Versoes; liberacao: CorpoDaLiberacao }) => {
     if (!pasta || !situacao.podePublicar || motivoDoErro) return;
@@ -221,46 +237,57 @@ export function usePublicarDaPasta({
     tentavaAntes.current = tentando;
   }, [tentando]);
 
-  const status = visivel ? (
-    <View style={estilos.status}>
-      {pendentes.length ? (
-        <View style={estilos.par}>
-          <Botao rotulo={textoDasAlteracoes(pendentes.length, parcial)} rotuloAcessivel={`${textoDasAlteracoes(pendentes.length, parcial)}: ver a lista`} tipo="fantasma" aoTocar={() => setListaAberta(true)} />
-          <DicaDeTexto rotulo="Como a publicação funciona" texto={AJUDA_DA_PUBLICACAO} />
-        </View>
-      ) : null}
-      {avisoSemAcesso && pendentes.length ? <Texto variante="pequeno" style={estilos.linhaInteira}>{avisoSemAcesso}</Texto> : null}
-      {comEscolha ? (
-        <>
-          <Escolha rotulo="Quando o aluno vê" opcoes={OPCOES_DO_QUANDO} valor={escolha.modo} aoMudar={(modo) => mudar({ ...escolha, modo })} />
-          {agendar ? (
-            <View style={estilos.data}>
-              <CampoData ref={refData} rotulo="Liberar em" valor={escolha.dataTexto} aoMudar={(dataTexto) => mudar({ ...escolha, dataTexto })}
-                erro={erroDaData ?? erroDoCampo(escolha.dataTexto, tentou)} />
-            </View>
-          ) : null}
-          <View style={estilos.aviso}>
-            <View style={estilos.interruptor}>
-              <Interruptor rotulo={rotuloDoAviso(escolha.modo)} valor={escolha.avisar} aoMudar={(avisarAluno) => mudar({ ...escolha, avisar: avisarAluno })} />
-            </View>
-            <DicaDeTexto rotulo="Sobre o aviso ao aluno" texto={agendar ? `${AJUDA_DO_AVISO} ${textoDaFaixa()} Até lá, o aluno continua com o que já via.` : AJUDA_DO_AVISO} />
-          </View>
-        </>
-      ) : null}
-    </View>
-  ) : null;
+  // "Tudo publicado" já diz por que o botão está desabilitado: o motivo não se repete embaixo dele (P5, uma vez só).
+  const motivoNoBotao = motivo === MOTIVO_NADA_A_PUBLICAR && tudoPublicado ? undefined : motivo ?? undefined;
+  const rotuloDoBotao = rotuloDoPublicarDaPasta(planos, tituloDaPasta.replace(/^Pasta /, ''), comEscolha ? escolha.modo : 'agora');
+  const dicaDoAviso = agendar ? `${AJUDA_DO_AVISO} ${textoDaFaixa()} Até lá, o aluno continua com o que já via.` : AJUDA_DO_AVISO;
 
-  const botao = visivel ? (
-    <>
-      {/* Durante a busca o botão fica montado e habilitado (desabilitar tiraria o foco dele no navegador); o toque repetido
-          não faz nada e o motivo do "Publicar" diz "Atualizando os planos…". */}
-      {situacao.tiposComFalha.length || tentando ? (
-        <Botao rotulo={tentando ? 'Carregando…' : 'Tentar de novo'} rotuloAcessivel={tentando ? 'Carregando os planos de novo' : 'Tentar carregar os planos de novo'} tipo="fantasma" aoTocar={tentarDeNovo} />
-      ) : null}
-      {/* "Publicar alterações (2) da pasta de 01/11 a 11/11": o título da Folha sem o "Pasta" repetido. */}
-      <Botao ref={refPublicar} {...rotuloDoPublicarDaPasta(planos, tituloDaPasta.replace(/^Pasta /, ''))} tipo={principal ? 'primario' : 'secundario'} Icone={Send}
-        carregando={publicando} desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => void publicar(false)} />
-    </>
+  // Uma barra (11/12): no PC tudo numa linha, centrado na vertical; sem espaço para a data, ela desce sob o seletor. Estreito
+  // (ou no celular), o contador e as opções na linha 1 e o botão na linha 2, na largura toda.
+  const rodape = visivel ? (
+    <View onLayout={aoMedir} style={estilos.rodape}>
+      {avisoSemAcesso && pendentes.length ? <Texto variante="pequeno">{avisoSemAcesso}</Texto> : null}
+      <View style={[estilos.linha, estreito && estilos.linhaQueQuebra]}>
+        <View style={[estilos.opcoes, estreito && estilos.opcoesQueQuebram]}>
+          {pendentes.length ? (
+            <Contador texto={contagemDasAlteracoes(pendentes.length, parcial)} cor={cores.atencao}
+              rotuloAcessivel={`${textoDasAlteracoes(pendentes.length, parcial)}: ver a lista`} aoTocar={() => setListaAberta(true)} />
+          ) : tudoPublicado ? <Contador texto="Tudo publicado" cor={cores.sucesso} /> : null}
+          {comEscolha ? (
+            <>
+              <View style={estilos.quando}>
+                {/* O grupo já tem o nome "Quando o aluno vê"; o rótulo visível não é lido duas vezes. */}
+                <Texto variante="rotulo" cor={cores.texto} aria-hidden>Quando o aluno vê:</Texto>
+                <View style={estilos.quandoControles}>
+                  <Escolha descricao="Quando o aluno vê" opcoes={OPCOES_DO_QUANDO} valor={escolha.modo} aoMudar={(modo) => mudar({ ...escolha, modo })} />
+                  {agendar ? (
+                    <View style={estilos.data}>
+                      <Texto variante="rotulo" cor={cores.texto} aria-hidden>Liberar em</Texto>
+                      <View style={estilos.campoDaData}>
+                        <CampoData ref={refData} rotulo="Liberar em" rotuloOculto valor={escolha.dataTexto} aoMudar={(dataTexto) => mudar({ ...escolha, dataTexto })}
+                          erro={erroDaData ?? erroDoCampo(escolha.dataTexto, tentou)} />
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+              <AvisoAoAluno rotulo={rotuloDoAviso(escolha.modo)} dica={dicaDoAviso} valor={escolha.avisar} aoMudar={(avisarAluno) => mudar({ ...escolha, avisar: avisarAluno })} />
+            </>
+          ) : null}
+        </View>
+        <View style={[estilos.acoes, estreito && estilos.acoesNaLinhaDeBaixo]}>
+          {/* Durante a busca o botão fica montado e habilitado (desabilitar tiraria o foco dele no navegador); o toque repetido
+              não faz nada e o motivo do "Publicar" diz "Atualizando os planos…". */}
+          {situacao.tiposComFalha.length || tentando ? (
+            <Botao rotulo={tentando ? 'Carregando…' : 'Tentar de novo'} rotuloAcessivel={tentando ? 'Carregando os planos de novo' : 'Tentar carregar os planos de novo'} tipo="fantasma" aoTocar={tentarDeNovo} />
+          ) : null}
+          {/* "Publicar alterações (2) da pasta de 01/11 a 11/11": o título da Folha sem o "Pasta" repetido. */}
+          <Botao ref={refPublicar} {...rotuloDoBotao} tipo={principal ? 'primario' : 'secundario'} Icone={agendar && comEscolha ? CalendarClock : Send}
+            carregando={publicando} desabilitado={!!motivo} motivo={motivoNoBotao} aoTocar={() => void publicar(false)}
+            style={estreito ? estilos.botaoQueEstica : undefined} />
+        </View>
+      </View>
+    </View>
   ) : null;
 
   // Região viva: o leitor de tela anuncia o resultado sem tirar o foco do botão.
@@ -294,7 +321,8 @@ export function usePublicarDaPasta({
 
   const lista = listaAberta && pendentes.length ? (
     <Folha visivel titulo={textoDasAlteracoes(pendentes.length, parcial)} aoFechar={() => setListaAberta(false)}>
-      <Texto variante="suave">Estes planos vão ao aluno com o nome abaixo, que ele passa a ver ao publicar.</Texto>
+      {/* A ajuda que era o ⓘ do rodapé (11/12) mora aqui, junto do que vai sair. */}
+      <Texto variante="suave">{`Estes planos vão ao aluno com o nome abaixo, que ele passa a ver ao publicar. ${AJUDA_DA_PUBLICACAO}`}</Texto>
       <View style={estilos.bloco}>
         {pendentes.map(({ tipo, plano }) => {
           const nome = tituloDoPlano(plano.titulo, tipo, alunoNome);
@@ -308,7 +336,54 @@ export function usePublicarDaPasta({
     </Folha>
   ) : null;
 
-  return { visivel, status, botao, resultado: corpoDoResultado, lista };
+  return { visivel, rodape, resultado: corpoDoResultado, lista };
+}
+
+/**
+ * O contador do rodapé, sem caixa (11/12): o ponto na cor da situação (âmbar = alterações para publicar, verde = tudo
+ * publicado) e o texto. Com `aoTocar` é um botão discreto (o fundo do fantasma ao passar o mouse e a seta) que abre a lista;
+ * sem, só o texto, no mesmo lugar e com a mesma altura.
+ */
+function Contador({ texto, cor, rotuloAcessivel, aoTocar }: { texto: string; cor: string; rotuloAcessivel?: string; aoTocar?: () => void }) {
+  const { cores } = useTema();
+  const conteudo = (
+    <>
+      <View aria-hidden style={[estilos.ponto, { backgroundColor: cor }]} />
+      <Texto style={estilos.textoDoContador} cor={cores.texto}>{texto}</Texto>
+      {aoTocar ? <ChevronDown size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden /> : null}
+    </>
+  );
+  if (!aoTocar) return <View style={estilos.contador}>{conteudo}</View>;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={rotuloAcessivel ?? texto} onPress={aoTocar}
+      style={(estado) => [estilos.contador, { backgroundColor: sobre(estado) ? cores.superficie2 : 'transparent' }]}>
+      {conteudo}
+    </Pressable>
+  );
+}
+
+/**
+ * "Avisar o aluno" e o interruptor lado a lado, no tamanho do texto (11/12): o `ui/Interruptor` estica o rótulo na largura
+ * toda (feito para linha de lista), e a explicação, que era um ⓘ, vira a dica do próprio rótulo: o `title` ao passar o
+ * mouse na web e a descrição do interruptor (`aria-describedby` na web, `accessibilityHint` no celular). Tocar no rótulo
+ * também liga e desliga, como no `Interruptor`.
+ */
+function AvisoAoAluno({ rotulo, dica, valor, aoMudar }: { rotulo: string; dica: string; valor: boolean; aoMudar: (v: boolean) => void }) {
+  const { cores } = useTema();
+  const web = Platform.OS === 'web';
+  const id = useId();
+  const comTitulo = (no: unknown) => {
+    if (web && no && typeof (no as HTMLElement).setAttribute === 'function') (no as HTMLElement).setAttribute('title', dica);
+  };
+  return (
+    <View style={estilos.aviso}>
+      <Pressable ref={comTitulo} accessible={false} tabIndex={-1} onPress={() => aoMudar(!valor)} style={estilos.rotuloDoAviso}>
+        <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
+      </Pressable>
+      <Switch checked={valor} onCheckedChange={aoMudar} accessibilityLabel={rotulo} accessibilityHint={web ? undefined : dica} aria-describedby={web ? id : undefined} />
+      {web ? <View id={id} style={estilos.oculto}><Texto>{dica}</Texto></View> : null}
+    </View>
+  );
 }
 
 /** Um plano da lista do que vai sair: o tipo, o nome que o aluno vai ver com o selo logo depois e o nome de trabalho, se muda. */
@@ -358,13 +433,28 @@ function ListaPorPlano({ grupos, tom, aoAbrir }: { grupos: ProblemasPorPlano[]; 
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
-  // O lado esquerdo do rodapé: contagem, quando e aviso numa linha que quebra (no celular, um embaixo do outro).
-  status: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(2), rowGap: espaco(1) },
-  par: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.25) },
-  linhaInteira: { flexBasis: '100%' },
-  data: { width: 168 },
-  aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), width: 260, maxWidth: '100%' },
-  interruptor: { flex: 1, minWidth: 0 },
+  // A barra ocupa a fila de ações da `Folha` inteira (a borda de cima, o fundo e o respiro são os do rodapé da `Folha`).
+  rodape: { width: '100%', gap: espaco(1) },
+  // PC: uma linha, tudo centrado na vertical; as opções cedem (a data desce sob o seletor) e o botão fica na ponta.
+  linha: { flexDirection: 'row', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1.5) },
+  linhaQueQuebra: { flexWrap: 'wrap' },
+  opcoes: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1) },
+  opcoesQueQuebram: { flexWrap: 'wrap', flexBasis: '100%' },
+  // O botão não encolhe; um motivo longo embaixo dele (pendentes duplicados) quebra em 360 px em vez de espremer as opções.
+  acoes: { flexShrink: 0, maxWidth: 360, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: espaco(1) },
+  acoesNaLinhaDeBaixo: { flexBasis: '100%', flexShrink: 1, maxWidth: '100%' },
+  botaoQueEstica: { flexGrow: 1 },
+  contador: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO_CONTROLE, flexShrink: 0 },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
+  textoDoContador: { fontFamily: fontes.semi },
+  // O rótulo fica fora do quebrar: sem espaço, a data desce alinhada ao seletor.
+  quando: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
+  quandoControles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1), flexShrink: 1, minWidth: 0 },
+  data: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  campoDaData: { width: 168 },
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
+  rotuloDoAviso: { flexShrink: 1, minHeight: ALVO_TOQUE, justifyContent: 'center' },
+  oculto: { display: 'none' },
   pendente: { borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(1.5), paddingVertical: espaco(1), gap: espaco(0.25) },
   nomeESelo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   nome: { fontFamily: fontes.semi, flexShrink: 1 },

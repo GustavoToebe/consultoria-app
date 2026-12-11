@@ -19,7 +19,7 @@ import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { Grade } from '../../ui/Grade';
+import { GradeDeOpcoes } from '../../ui/GradeDeOpcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { FAMILIAS } from '../../ui/MarcaTitulo';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -172,18 +172,22 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     ) },
     { chave: 'cor', peso: 30, conteudo: (
       <Cartao style={estilos.estica} titulo="Cor da marca" descricao="Botões principais, menu e aba ativos e o nome da consultoria.">
-        {/* A grade inteira é a área que o seletor "Personalizada" não cobre ao abrir. */}
-        <View ref={linhaDasCores} style={estilos.gradeDeCores}>
-          <GradeDeAmostras rotulo="Cor da marca" minimo={56} maximo={7}>
+        {/*
+          A grade inteira é a área que o seletor "Personalizada" não cobre ao abrir. As doze prontas numa grade sem buraco (12, 6, 4
+          ou 3 por linha, 11/12) e a "Personalizada" embaixo, opção do mesmo grupo na largura toda (com ela entre as bolinhas seriam
+          13, que só cabem numa linha ou uma por linha).
+        */}
+        <View ref={linhaDasCores}>
+          <GradeDeAmostras rotulo="Cor da marca" minimo={56} maximo={PALETAS.length}
+            depois={<BotaoCorPersonalizada forma="cartao" cor={cor} escolhida={!paletaAtual} area={linhaDasCores}
+              amostraDaCor={<View aria-hidden style={[estilos.bolinhaDaPersonalizada, { backgroundColor: cor }]} />}
+              aoPrever={setCorEmPrevia} aoEscolher={setCor} previa={(hex) => <PreviaDaCor cor={hex} tema={tema} />} />}>
             {PALETAS.map((p) => (
               <OpcaoDeAmostra key={p.id} nome={p.nome} selecionada={paletaAtual?.id === p.id} largura={BOLINHA} altura={BOLINHA} raio={BOLINHA / 2}
                 corDoVisto={textoSobre(p.cor)} aoEscolher={() => setCor(p.cor)}>
                 <View style={[estilos.cheia, { backgroundColor: p.cor }]} />
               </OpcaoDeAmostra>
             ))}
-            {/* O mesmo "Personalizada" da cor da tag (09/12, no lugar do campo "Outra cor"): a última opção da grade. */}
-            <BotaoCorPersonalizada forma="amostra" cor={cor} escolhida={!paletaAtual} area={linhaDasCores}
-              aoPrever={setCorEmPrevia} aoEscolher={setCor} previa={(hex) => <PreviaDaCor cor={hex} tema={tema} />} />
           </GradeDeAmostras>
         </View>
         {campos.corPrimaria ? <MensagemDeErro erro={campos.corPrimaria} /> : null}
@@ -194,14 +198,13 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     ) },
     { chave: 'fonte', peso: 53, conteudo: (
       <Cartao style={estilos.estica} titulo="Fonte do nome" descricao="Vale para quem não usa logo. O nome aparece escrito em cada fonte.">
-        <View role="radiogroup" aria-label="Fonte do nome">
-          <Grade colunas={(l) => (l >= 560 ? 4 : 2)} gap={espaco(1)}>
-            {FONTES.map((f) => (
-              <OpcaoDeFonte key={f.valor} nome={nomeNaFonte} familia={FAMILIAS[f.valor]} descricao={f.descricao}
-                selecionada={fonte === f.valor} aoEscolher={() => setFonte(f.valor)} />
-            ))}
-          </Grade>
-        </View>
+        {/* 16 em 4 por linha (a partir de 4 × 134 + 3 × 8) ou em 2, todas da mesma altura (`GradeDeOpcoes`, 11/12). */}
+        <GradeDeOpcoes rotulo="Fonte do nome" rotuloVisivel={false} minimo={134} maximo={4}>
+          {FONTES.map((f) => (
+            <OpcaoDeFonte key={f.valor} nome={nomeNaFonte} familia={FAMILIAS[f.valor]} descricao={f.descricao}
+              selecionada={fonte === f.valor} aoEscolher={() => setFonte(f.valor)} />
+          ))}
+        </GradeDeOpcoes>
       </Cartao>
     ) },
     { chave: 'tema', peso: 33, conteudo: (
@@ -211,8 +214,9 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
           {(['ESCURO', 'CLARO'] as const).map((modo) => {
             const codigos = CODIGOS_PALETAS_VISIVEIS.filter((c) => PALETAS_DO_TEMA[c].modo === modo);
             return (
-              // Cada grupo na largura natural das suas miniaturas (células de 64): no PC os dois numa linha; no celular, um embaixo do outro.
-              <View key={modo} style={{ width: codigos.length * 64 + (codigos.length - 1) * espaco(0.5), maxWidth: '100%' }}>
+              // Cada grupo parte da largura natural das miniaturas (células de 64) e cresce na proporção delas (11/12): lado a lado, os
+              // dois enchem a linha com todas as células da mesma largura; quebrando, cada um enche a sua.
+              <View key={modo} style={{ flexBasis: codigos.length * 64 + (codigos.length - 1) * espaco(0.5), flexGrow: codigos.length, maxWidth: '100%' }}>
                 <GradeDeAmostras rotulo={modo === 'ESCURO' ? 'Escuras' : 'Claras'} rotuloVisivel papel="group" minimo={60} maximo={codigos.length}>
                   {codigos.map((c) => (
                     <OpcaoDeAmostra key={c} nome={PALETAS_DO_TEMA[c].nome} selecionada={tema === c} aoEscolher={() => setTema(c)}
@@ -345,8 +349,8 @@ const estilos = StyleSheet.create({
   estica: { flexGrow: 1 },
   logo: { gap: espaco(0.75) },
   botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  // Bolinhas numa base de 7 × 64 (a 13ª, a personalizada, abre a segunda linha).
-  gradeDeCores: { maxWidth: 7 * 64 + 6 * espaco(0.5) },
+  // A cor escolhida no lugar do conta-gotas, do tamanho da bolinha da cor de ação em Aparência.
+  bolinhaDaPersonalizada: { width: 26, height: 26, borderRadius: 13 },
   cheia: { width: '100%', height: '100%' },
   previaDaCor: { gap: espaco(1) },
   linhaDaPrevia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
