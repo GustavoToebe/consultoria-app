@@ -308,7 +308,7 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
 - O 4 vem depois do 3 porque reaproveita o formulário criado nele, e os dois mexem em `ajuda/conteudo.ts`. Como são sequenciais, não há conflito.
 - Os passos 1 e 2 têm revisão independente obrigatória do `revisor` antes do merge (D17).
 
-- [ ] **1. Migration V152 (aditiva)**, `executor`. Skills `migrations-consultoria` e `supabase-postgres-best-practices`. — commit: —
+- [x] **1. Migration V152 (aditiva)**, `executor`. Skills `migrations-consultoria` e `supabase-postgres-best-practices`. — commit: —
   - Arquivos:
     - `api/src/main/resources/db/migration/V152__atualizacoes_recorrentes.sql`;
     - `api/src/test/java/br/com/treinos/api/migration/AtualizacoesRecorrentesMigrationTest.java`;
@@ -319,6 +319,11 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
     - os números da seção 4 iguais antes e depois.
   - Teste: `mvn verify` em `api/`.
   - Revisão: `revisor` antes do merge (obrigatória).
+  - Situação (11/12): feito no worktree `rec-passo1`. `AtualizacoesRecorrentesMigrationTest` (conversão, números iguais antes/depois da V152, lista padrão, isolamento, CHECKs, exclusão de questionário em uso esvazia pasta e itens), `LimpezaDaProducaoIntegrationTest` com `atualizacao_item` em `IGUAIS` (a lista padrão é configuração da consultoria), lote de 64 classes (pastas, números, painel, privacidade, migration, questionários, tenant, arquitetura) verde; `mvn verify` completo na CI do PR. Revisão do `revisor`: nada bloqueia. Produção antes do merge (leitura, 11/12 ~14h40): Flyway 151, `atualizacao` 20, `pasta_plano` 257, 0 linhas com `consultoria_id` diferente do da pasta.
+  - Notas da revisão para o passo 2:
+    - `ux_atualizacao_item_fim_padrao` não filtra `removido_em IS NULL` (o da pasta filtra): remover o FIM padrão apagando a linha, ou alinhar o índice na V153;
+    - quando o passo 2 copiar a lista padrão para cada pasta nova, o `LimpezaDaProducaoIntegrationTest` deixa de ter `atualizacao_item` igual antes e depois: tirar de `IGUAIS` e conferir o cascade;
+    - repetir a contagem de `consultoria_id` divergente antes da V153 (o `NOT NULL` de `item_id` derruba o deploy se houver linha sem item).
 - [ ] **2. Núcleo: API + contrato no app + V153.** Um PR só, porque o contrato do envio muda. — commit: —
   - **2a, API**, `executor`. Skill `backend-consultoria`.
     - Arquivos:
