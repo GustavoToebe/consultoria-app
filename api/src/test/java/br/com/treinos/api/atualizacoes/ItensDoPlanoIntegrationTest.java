@@ -216,8 +216,9 @@ class ItensDoPlanoIntegrationTest extends AbstractIntegrationTest {
             String corpo = erro.toString();
             assertThat(corpo).doesNotContain(SEGREDO).doesNotContain("Frango").doesNotContain(foraDaLista).doesNotContain(frango.toString());
         }
-        // nada foi gravado pelos envios recusados
-        assertThat(banco.queryForObject("select count(*) from atualizacao where pasta_id = ?", Integer.class, UUID.fromString(pasta))).isZero();
+        // nada foi gravado pelos envios recusados: a pasta só tem a ocorrência ABERTA que o sincronizar criou com ela, intacta
+        assertThat(banco.queryForList("select estado || ' ' || respostas::text || ' ' || (enviada_em is null) || ' ' || (questionario_versao_id is null)"
+                + " from atualizacao where pasta_id = ?", String.class, UUID.fromString(pasta))).containsOnly("ABERTA {} true true");
     }
 
     @Test void itemDeOutroAlunoDaMesmaConsultoriaNaoEAceito() throws Exception {
