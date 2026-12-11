@@ -34,11 +34,16 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: /^Regra para \d+ séries?$/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Criar tipo', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Preparação técnica, aberto', exact: true })).toBeVisible();
-    await expect(page.getByText('PREPARACAO_TECNICA', { exact: true })).toBeVisible();
+    // O código é um selo de leitura (11/12).
+    await expect(page.getByText('Código: PREPARACAO_TECNICA', { exact: true })).toBeVisible();
     await expect(page.getByText('Regra de percentuais por quantidade', { exact: true })).toBeVisible();
+    // O tipo novo nasce "Sem sugestão": a tabela de percentuais só aparece com a carga padrão em % da WS (11/12).
+    await expect(page.getByRole('button', { name: /^Regra para \d+ séries?$/ })).toHaveCount(0);
+    await page.getByRole('radiogroup', { name: 'Carga padrão', exact: true }).getByRole('radio', { name: '% da WS', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Mínimo (%)', exact: true }).fill('85');
     await page.getByRole('button', { name: 'Regra para 1 série', exact: true }).click();
-    await page.getByRole('textbox', { name: '1ª mín. (%)', exact: true }).fill('80');
-    await page.getByRole('textbox', { name: '1ª máx. (%)', exact: true }).fill('90');
+    await page.getByRole('textbox', { name: '1 série · 1ª mín. (%)', exact: true }).fill('80');
+    await page.getByRole('textbox', { name: '1 série · 1ª máx. (%)', exact: true }).fill('90');
     await page.getByRole('textbox', { name: 'Explicação para o aluno', exact: true }).fill('Preparação do exemplo fictício.');
     await page.getByRole('button', { name: 'Preparação técnica, aberto', exact: true }).click();
     await page.getByRole('button', { name: 'Rest pause, recolhido', exact: true }).click();

@@ -100,6 +100,8 @@ for (const largura of [390, 1280]) {
       const campoMensagem = page.getByLabel('Mensagem do WhatsApp');
       await campoMensagem.fill('Olá ');
       await campoMensagem.press('End');
+      // 11/12: no celular a coluna de tags vira o "Inserir tag" da barra, que abre a mesma lista numa folha.
+      if (largura < 1000) await page.getByRole('button', { name: 'Inserir tag', exact: true }).click();
       await page.getByRole('button', { name: 'Inserir tag #PESSOA.PRIMEIRO_NOME#: Primeiro nome da pessoa' }).click();
 
       await expect(campoMensagem).toHaveValue('Olá #PESSOA.PRIMEIRO_NOME#');

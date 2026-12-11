@@ -20,6 +20,8 @@ export interface PreviaFolhaDocumentoProps {
    * a pessoa está escrevendo; no contrato preenchido isso erraria com um valor como "Ana <b>" num modelo de texto simples.
    */
   formato?: FormatoDoContrato | null;
+  /** A folha estica até a altura que o pai der (a coluna do Editar layout, 11/12, que rola por fora). */
+  preencher?: boolean;
 }
 
 type BlocoDocumento =
@@ -169,6 +171,7 @@ export function PreviaFolhaDocumento({
   selecionavel = false,
   permitirLinks = true,
   formato,
+  preencher = false,
 }: PreviaFolhaDocumentoProps) {
   const { cores, modo } = useTema();
   const escuro = modo === 'ESCURO';
@@ -317,7 +320,7 @@ export function PreviaFolhaDocumento({
   const vazio = !conteudoSeguro.trim();
 
   return (
-    <View style={estilos.wrapper}>
+    <View style={[estilos.wrapper, preencher ? estilos.cresce : null]}>
       {titulo ? (
         <Texto variante="secao" nivel={3} style={{ color: cores.texto }}>
           {titulo}
@@ -327,6 +330,7 @@ export function PreviaFolhaDocumento({
       <View
         style={[
           estilos.folha,
+          preencher ? estilos.cresce : null,
           { backgroundColor: fundoFolha, borderColor: cores.divisor },
         ]}>
         {consultoriaNome ? (
@@ -363,6 +367,7 @@ export function PreviaFolhaDocumento({
 }
 
 const estilos = StyleSheet.create({
+  cresce: { flexGrow: 1 },
   wrapper: {
     gap: espaco(1),
   },
