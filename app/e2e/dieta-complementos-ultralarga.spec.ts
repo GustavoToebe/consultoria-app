@@ -3,7 +3,7 @@ import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 
 /**
  * Editor de dieta › Complementos na tela larga. Desde 30/11, em duas colunas (a partir de 1280) cada complemento é um item
@@ -62,6 +62,7 @@ async function abrir(page: Page, { largura, conteudo = CONTEUDO, tema = 'ESCURO'
     'GET /alimentos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(conteudo) },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: detalhe(conteudo, 2) },
   });

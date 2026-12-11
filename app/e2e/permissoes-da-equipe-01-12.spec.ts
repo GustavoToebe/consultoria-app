@@ -288,7 +288,8 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     await page.goto('/treinador/equipe?aba=membros');
     await expect(page.getByRole('tab', { name: 'Membros' })).toBeVisible();
     for (const nome of ['Números', 'Auditoria', 'Importação']) await expect(page.getByRole('link', { name: nome, exact: true })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Equipe', exact: true })).toBeVisible();
+    // 10/12: a Equipe mora em Configurações; a engrenagem do rodapé do menu continua à vista.
+    await expect(page.getByRole('link', { name: 'Configurações', exact: true })).toBeVisible();
     // Nenhum perfil com a trava que ele possa dar: "Convidar membro" some (a API recusaria com 403).
     await expect(page.getByRole('button', { name: 'Convidar membro' })).toHaveCount(0);
 

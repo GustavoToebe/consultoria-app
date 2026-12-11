@@ -1,5 +1,5 @@
-import { HeartPulse } from 'lucide-react-native';
-import { useMemo, type ReactNode } from 'react';
+import { Dumbbell, HeartPulse, Plus } from 'lucide-react-native';
+import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ExercicioPlano } from '../../api/tipos';
@@ -9,10 +9,14 @@ import { LARGURA_DA_LISTA_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
 import { blocoSemDescanso, TEXTO_FALTA_DESCANSO } from '../../dominio/pontosParaRevisar';
 import { espaco } from '../../tema/tokens';
-import { Texto } from '../../ui/Texto';
+import { Botao } from '../../ui/Botao';
+import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
+import { BotaoQuadrado, PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { TituloComContagens } from '../plano/SeloContagem';
 import { FixoAbaixoDaBarra } from '../plano/TelaDoEditor';
-import { AdicionarProximoExercicio } from './CartaoSessao';
+import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
+import { acoesDeAdicionar, AdicionarProximoExercicio, type AcoesDeAdicionar } from './CartaoSessao';
 import { estadoDoExercicio, type EstadoDoExercicio } from './estadoDoExercicio';
 
 /**
@@ -24,27 +28,62 @@ const LARGURA_MINIMA_DA_LISTA = espaco(30);
 /** O anel de foco do `global.css` (2 px a 2 px do controle): a coluna rola por dentro e cortaria o que passa da borda. */
 const FOLGA_DO_FOCO = 4;
 
+/** Chaves dos painéis recolhíveis da coluna (preferência `paineisRecolhidos`, por aparelho). */
+export const PAINEL_DA_LISTA = 'editor:lista-de-exercicios';
+export const PAINEL_DO_ADICIONAR = 'editor:adicionar-exercicio';
+
 interface Props {
   /** Os itens (`ItemDaListaDeExercicios`), com os grupos de exercícios (`GrupoNaLista`: linha do grupo e os membros embaixo). */
   children: ReactNode;
-  adicionar: Parameters<typeof AdicionarProximoExercicio>[0];
-  /** Quantos exercícios a sessão tem: o título "Exercícios · 7". Sem ele, a lista fica sem título. */
+  adicionar: AcoesDeAdicionar;
+  /** Quantos exercícios a sessão tem: o título "Exercícios" com o selo do número. Sem ele, a lista fica sem título. */
   total?: number;
+  /**
+   * A lista e o "Adicionar próximo exercício" recolhem (10/12, plano do aluno em duas colunas): a lista vira um trilho com
+   * os números (`numeros`) e o "+"; o bloco vira a linha "+ Adicionar". Lembrado no aparelho. Sem ele, como sempre.
+   */
+  recolhivel?: boolean;
+  /** Os números do trilho da lista recolhida: um por exercício, na ordem da sessão. */
+  numeros?: readonly ItemDoTrilho[];
 }
 
 /**
- * Coluna da esquerda do editor de treino (mestre): o título "Exercícios · N", um item por exercício da sessão e o bloco
- * tracejado "Adicionar próximo exercício" (com o "Criar grupo"). O exercício escolhido abre no inspetor, à direita. A
+ * Coluna da esquerda do editor de treino (mestre): o título "Exercícios" com o selo do total, um item por exercício da sessão
+ * e o bloco tracejado "Adicionar próximo exercício" (com o "Criar grupo"). Com `recolhivel`, a lista e o bloco recolhem. O exercício escolhido abre no inspetor, à direita. A
  * sessão vazia nem chega aqui (convite "Monte esta sessão", 10/11).
  * Na web a coluna gruda abaixo da barra ao rolar, com a altura do conteúdo, e rola por dentro se passar da janela (09/12,
  * sem faixa vazia: antes ela acabava centenas de px antes do inspetor, que é mais alto; agora acompanha o exercício aberto).
  */
-export function ListaDeExercicios({ children, adicionar, total }: Props) {
+export function ListaDeExercicios({ children, adicionar, total, recolhivel = false, numeros = [] }: Props) {
+  const lista = usePainelRecolhivel(PAINEL_DA_LISTA, recolhivel);
+  const bloco = usePainelRecolhivel(PAINEL_DO_ADICIONAR, recolhivel);
+  const [menu, setMenu] = useState(false);
+  const abrirMenu = () => setMenu(true);
+  const titulo = total != null
+    ? <TituloComContagens titulo="Exercícios" nivel={3} variante="rotulo" contagens={[{ texto: String(total), Icone: Dumbbell, cor: 'CIANO' }]} />
+    : null;
   return (
-    <FixoAbaixoDaBarra rola style={estilos.coluna}>
-      {total != null ? <Texto variante="rotulo" nivel={3} numerico>{`Exercícios · ${total}`}</Texto> : null}
-      <View style={estilos.itens} role="group" accessibilityLabel="Exercícios da sessão">{children}</View>
-      <AdicionarProximoExercicio {...adicionar} />
+    <FixoAbaixoDaBarra rola style={lista.recolhido ? estilos.colunaRecolhida : estilos.coluna}>
+      <PainelRecolhivel painel={lista} nome="lista de exercícios" lado="esquerda" cabecalho={titulo}
+        trilho={(expandir) => (
+          <TrilhoDoPainel rotulo="Lista de exercícios recolhida">
+            {expandir}
+            <BotaoQuadrado Icone={Plus} rotulo="Adicionar à sessão" aoTocar={abrirMenu} />
+            <NumerosDoTrilho itens={numeros} />
+          </TrilhoDoPainel>
+        )}>
+        <View style={estilos.itens} role="group" accessibilityLabel="Exercícios da sessão">{children}</View>
+        <PainelRecolhivel painel={bloco} nome="opções de adicionar" lado="vertical"
+          trilho={(expandir) => (
+            <View style={estilos.linhaAdicionar}>
+              <Botao rotulo="Adicionar" tipo="secundario" Icone={Plus} aoTocar={abrirMenu} style={estilos.adicionar} />
+              {expandir}
+            </View>
+          )}>
+          {(recolher) => <AdicionarProximoExercicio {...adicionar} acao={recolher} />}
+        </PainelRecolhivel>
+      </PainelRecolhivel>
+      {menu ? <FolhaDeAcoes titulo="Adicionar à sessão" acoes={acoesDeAdicionar(adicionar)} aoFechar={() => setMenu(false)} /> : null}
     </FixoAbaixoDaBarra>
   );
 }
@@ -105,5 +144,9 @@ const estilos = StyleSheet.create({
     flexBasis: '30%', minWidth: LARGURA_MINIMA_DA_LISTA + 2 * FOLGA_DO_FOCO, maxWidth: LARGURA_DA_LISTA_DO_TREINO + 2 * FOLGA_DO_FOCO, flexShrink: 0, alignSelf: 'flex-start',
     gap: espaco(1.5), padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO,
   },
+  // Recolhida: só o trilho (44 px de alvo e a folga do foco); o inspetor fica com o resto.
+  colunaRecolhida: { flexShrink: 0, alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
   itens: { gap: espaco(1) },
+  linhaAdicionar: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  adicionar: { flex: 1, justifyContent: 'flex-start' },
 });

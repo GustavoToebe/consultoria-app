@@ -24,10 +24,13 @@ const FUNDO_DO_SELO = { sucesso: 'sucessoSuave', atencao: 'atencaoSuave', perigo
  *
  * `categoria` (tipo de série, divisão, refeição: `useTema().identificacao[chave]`) é a terceira família: pílula escura
  * tingida com o texto na cor da categoria, sem ponto (guia pág. 17); vale mais que o `tipo`.
+ *
+ * `corpo` (10/12, cabeçalho dos editores): o mesmo selo no texto do corpo (15 px) e com 28 px de altura, para ficar na linha
+ * do título ou ao lado dos botões sem parecer uma legenda perdida.
  */
-export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone }: {
+export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone, corpo }: {
   texto: string; tipo?: TipoSelo; categoria?: { cor: string; fundo: string }; larguraMinima?: number; Icone?: LucideIcon; ponto?: boolean;
-  pilula?: boolean; corDoIcone?: string;
+  pilula?: boolean; corDoIcone?: string; corpo?: boolean;
 }) {
   const { cores } = useTema();
   const normal = tipo === 'neutro' && !categoria && !pilula;
@@ -40,10 +43,12 @@ export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, 
       style={[
         estilos.selo,
         larguraMinima ? { minWidth: larguraMinima, justifyContent: 'center' } : null,
+        corpo ? estilos.seloCorpo : null,
         normal ? estilos.semPilula : { borderColor: neutroEmPilula ? cores.borda : 'transparent', backgroundColor: fundo },
       ]}>
-      {Icone ? <Icone size={12} color={corDoIcone ?? cor} strokeWidth={2.5} /> : (normal && !ponto) || categoria ? null : <View aria-hidden style={[estilos.ponto, { backgroundColor: cor }]} />}
-      <Texto style={[estilos.texto, { color: cor }]}>{texto}</Texto>
+      {Icone ? <Icone size={corpo ? 16 : 12} color={corDoIcone ?? cor} strokeWidth={corpo ? 2 : 2.5} aria-hidden />
+        : (normal && !ponto) || categoria ? null : <View aria-hidden style={[estilos.ponto, corpo ? estilos.pontoCorpo : null, { backgroundColor: cor }]} />}
+      <Texto style={[estilos.texto, corpo ? estilos.textoCorpo : null, { color: cor }]}>{texto}</Texto>
     </Badge>
   );
 }
@@ -65,4 +70,7 @@ const estilos = StyleSheet.create({
   semPilula: { borderColor: 'transparent', backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
   texto: { fontFamily: fontes.medio, fontSize: 12, lineHeight: 16 },
+  seloCorpo: { minHeight: 28, gap: espaco(0.75), paddingHorizontal: espaco(1.25), paddingVertical: 2 },
+  pontoCorpo: { width: 8, height: 8, borderRadius: 4 },
+  textoCorpo: { fontSize: 15, lineHeight: 20 },
 });

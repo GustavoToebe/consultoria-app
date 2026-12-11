@@ -9,7 +9,7 @@ import { BotaoDaValidacao, ContadoresDoTreino, EstadoDasPendencias } from './Con
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, fatorTexto: 1 }),
+  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, fatorTexto: 1, identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro') }),
 }));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
@@ -51,10 +51,11 @@ function montar(props: Partial<Parameters<typeof ContadoresDoTreino>[0]> = {}) {
 }
 
 describe('ContadoresDoTreino', () => {
-  it('título "Sessões" com os totais do plano ao lado, sem o "(N)" nem o "Plano inteiro"', () => {
+  it('título "Sessões" com os totais do plano ao lado, um selo por número, sem o "(N)" nem o "Plano inteiro"', () => {
     const t = textos(montar());
     expect(t).toContain('Sessões');
-    expect(t).toContain('2 sessões · 3 exercícios · 4 séries');
+    expect(t.indexOf('2 sessões')).toBeGreaterThan(t.indexOf('Sessões'));
+    expect(t.slice(t.indexOf('2 sessões'), t.indexOf('2 sessões') + 3)).toEqual(['2 sessões', '3 exercícios', '4 séries']);
     expect(t.some((x) => x.startsWith('Plano inteiro') || x.startsWith('Sessões ('))).toBe(false);
   });
 

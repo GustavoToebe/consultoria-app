@@ -7,6 +7,7 @@ import { CampoData } from '../../ui/Campos';
 import { ParDeDatas } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
+import { dicaDoPeriodo } from '../../dominio/cabecalhoDoEditor';
 import type { usePlanoEditor } from './usePlanoEditor';
 
 type Editor<C> = ReturnType<typeof usePlanoEditor<C>>;
@@ -25,6 +26,11 @@ interface Props<C> {
   resumo?: string;
   /** Campos próprios do tipo de plano (metodologia, objetivo, orientações...). */
   children?: ReactNode;
+  /**
+   * Plano de pasta (treino, 10/12): o período vai na dica do Título ("Período da pasta: 02/11 a 29/11. Para mudar…"), sem a
+   * linha solta de "Período: …". Sem ele, a linha de sempre (dieta e mobilidade).
+   */
+  periodoNaDica?: boolean;
 }
 
 /**
@@ -32,9 +38,10 @@ interface Props<C> {
  * pouco aqui depois de montado o plano. Os campos preenchem a largura do cartão. Dieta e mobilidade não passam
  * `recolhido` (nascem fechadas); o treino passa o dele (lote do treino).
  */
-export function ConfiguracaoDoPlano<C>({ editor, modelo, recolhido = true, descricao, resumo, children }: Props<C>) {
+export function ConfiguracaoDoPlano<C>({ editor, modelo, recolhido = true, descricao, resumo, children, periodoNaDica }: Props<C>) {
   const e = editor.estado;
   if (!e) return null;
+  const dicaDoTitulo = periodoNaDica && e.plano.pastaId ? dicaDoPeriodo(e.inicio, e.fim) : undefined;
   return (
     <Cartao faixa titulo="Configuração do plano" descricao={descricao} recolhivel recolhido={recolhido}
       acoes={resumo ? <Texto variante="suave" style={estilos.resumo}>{resumo}</Texto> : undefined}>
@@ -46,9 +53,10 @@ export function ConfiguracaoDoPlano<C>({ editor, modelo, recolhido = true, descr
             aoMudar={(titulo) => editor.alterar(() => ({ titulo }))}
             maxLength={120}
             erro={e.titulo.trim() ? null : 'Informe o título.'}
+            ajuda={dicaDoTitulo}
           />
         )}
-        {modelo ? null : e.plano.pastaId ? (
+        {modelo || dicaDoTitulo ? null : e.plano.pastaId ? (
           <Texto variante="suave">
             Período: {e.inicio || e.fim ? `${e.inicio || '—'} a ${e.fim || '—'}` : '—'}. Vem da pasta; para mudar, edite a pasta na ficha do aluno.
           </Texto>

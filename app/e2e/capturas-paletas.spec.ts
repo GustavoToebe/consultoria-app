@@ -6,7 +6,7 @@ import type { IndicadoresInscricoes } from '../src/api/inscricoesTipos';
 import type { Alimento, AtualizacaoDaLista, ConteudoDieta, ItemDieta, PainelTreinador, PlanoDetalhe, Receita, RecordesDaSemana, Tema } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { fixarHoje } from './aluno';
-import { json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { erroApi, json, MARCA, PERMISSOES_TREINADOR, type RespostasApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 import { TELAS_NOVAS, type Tela } from './capturas-telas';
 import { resumoFalso, rotasDaTela } from './inscricoes-falsas';
@@ -168,9 +168,10 @@ const TELAS: Tela[] = [
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_DIETA}`]: { corpo: { id: ALUNO_DIETA, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_DIETA}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_DIETA}`]: { corpo: DIETA },
     }),
-    pronto: async (page) => { await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible(); },
+    pronto: async (page) => { await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible(); },
   },
   {
     nome: 'metodologia', caminho: `/treinador/planejamento/modelo/${METODOLOGIA_ID}`,

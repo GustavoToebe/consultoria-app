@@ -17,8 +17,8 @@ describe('catálogo de telas', () => {
     const tudo = telasPermitidas(com(ADMIN));
     expect(ids(tudo)).toEqual(expect.arrayContaining(['inicio', 'novo-aluno', 'novo-modelo', 'convidar-membro', 'atualizacoes-revisar', 'auditoria']));
     const assistente = telasPermitidas(com(['PAINEL_VER', 'ALUNO_LER', 'BIBLIOTECA_LER', 'MODELO_LER']));
-    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'biblioteca', 'planejamento', 'numeros', 'ajuda', 'meus-dados', 'seguranca', 'ajustes', 'configuracoes', 'termos']);
-    expect(ids(telasPermitidas(com([])))).toEqual(['ajuda', 'meus-dados', 'seguranca', 'ajustes', 'configuracoes', 'termos']);
+    expect(ids(assistente)).toEqual(['inicio', 'alunos', 'planejamento', 'biblioteca', 'numeros', 'ajuda', 'configuracoes', 'meus-dados', 'seguranca', 'ajustes', 'termos', 'metodologias']);
+    expect(ids(telasPermitidas(com([])))).toEqual(['ajuda', 'configuracoes', 'meus-dados', 'seguranca', 'ajustes', 'termos']);
   });
 
   it('Configurações (o hub) é achada por nome e por sinônimo, por qualquer perfil, e dá nome à aba do navegador', () => {
@@ -113,14 +113,14 @@ describe('catálogo de telas', () => {
     expect(tituloDaPagina('/treinador/numeros', 'Saraiva Team')).toBe('Números · Saraiva Team');
   });
 
-  it('Vitrine pede VITRINE_LER e a chave ligada; fica em Negócio e a busca acha por loja e promoção', () => {
+  it('Vitrine pede VITRINE_LER e a chave ligada; fica em Vendas e a busca acha por loja e promoção', () => {
     expect(ids(telasPermitidas(com(['VITRINE_LER'])))).not.toContain('vitrine');
     expect(ids(telasPermitidas(com(['ALUNO_LER']), undefined, undefined, false, false, true))).not.toContain('vitrine');
     const tudo = telasPermitidas(com(['VITRINE_LER']), undefined, undefined, false, false, true);
     expect(ids(tudo)).toContain('vitrine');
     expect(ids(buscarTelas('loja', tudo))).toEqual(['vitrine']);
     expect(ids(buscarTelas('promoção', tudo))).toEqual(['vitrine']);
-    expect(TELAS.find((t) => t.id === 'vitrine')?.secao).toBe('Negócio');
+    expect(TELAS.find((t) => t.id === 'vitrine')?.secao).toBe('Vendas');
     expect(nomeDaTela('/treinador/vitrine')).toBe('Vitrine');
   });
 
@@ -133,7 +133,7 @@ describe('catálogo de telas', () => {
     expect(ids(buscarTelas('mensalidade', tudo))).toEqual(['financeiro']);
     expect(ids(buscarTelas('inadimplência', tudo))).toEqual(['financeiro']);
     expect(ids(buscarTelas('faturas', tudo))).toEqual([]);
-    expect(TELAS.find((t) => t.id === 'financeiro')?.secao).toBe('Negócio');
+    expect(TELAS.find((t) => t.id === 'financeiro')?.secao).toBe('Gestão');
     expect(nomeDaTela('/treinador/financeiro')).toBe('Financeiro');
     expect(tituloDaPagina('/treinador/financeiro', 'Saraiva Team')).toBe('Financeiro · Saraiva Team');
   });
@@ -226,17 +226,19 @@ describe('busca de telas', () => {
 
 describe('favoritos e legenda da busca', () => {
   const permitidas = telasPermitidas(com(ADMIN), TELAS, undefined, false, true);
-  it('as telas da conta ficam em Configurações e as de Negócio, em Negócio', () => {
+  it('cada tela fica na seção da casa dela: Vendas, Gestão, Configurações (as da conta e as que moram lá) e Ajuda', () => {
     const secao = (id: string) => TELAS.find((t) => t.id === id)?.secao;
-    expect(['interessados', 'financeiro', 'contratos', 'layouts', 'numeros'].map(secao)).toEqual(['Negócio', 'Negócio', 'Negócio', 'Negócio', 'Negócio']);
-    expect(['meus-dados', 'seguranca', 'minha-conta', 'marca', 'ajustes', 'configuracoes', 'termos'].every((id) => secao(id) === 'Configurações')).toBe(true);
+    expect(['interessados', 'vitrine', 'financeiro', 'contratos', 'numeros'].map(secao)).toEqual(['Vendas', 'Vendas', 'Gestão', 'Gestão', 'Gestão']);
+    expect(['satisfacao', 'planejamento', 'metodologias', 'anamneses'].map(secao)).toEqual(['Acompanhamento', 'Conteúdo', 'Conteúdo', 'Conteúdo']);
+    expect(['meus-dados', 'seguranca', 'minha-conta', 'marca', 'ajustes', 'configuracoes', 'equipe', 'auditoria', 'importacao', 'layouts', 'termos'].every((id) => secao(id) === 'Configurações')).toBe(true);
+    expect(secao('ajuda')).toBe('Ajuda');
   });
   it('todo item do menu lateral tem a tela no catálogo, no mesmo grupo, e toda tela do catálogo cai num lugar do menu', () => {
     for (const lugar of MENU_DO_TREINADOR) {
       if (lugar.caminho === '/treinador/perfil') continue; // só no celular e no tablet nativo; as telas dele estão no catálogo
       const tela = TELAS.find((t) => !t.acao && t.href === lugar.caminho);
       expect(tela).toBeDefined();
-      expect(tela?.secao).toBe(lugar.grupo ?? null);
+      expect(tela?.secao).toBe(lugar.grupo ?? lugar.rodape ?? null);
     }
     for (const t of TELAS) expect(posicaoNoMenu(t.href.split('?')[0])).not.toBeNull();
   });
@@ -245,11 +247,21 @@ describe('favoritos e legenda da busca', () => {
     expect(legendaDaTela(porId('inicio'))).toBe('Tela inicial');
     expect(legendaDaTela(porId('alunos'))).toBe('Acompanhamento');
     expect(legendaDaTela(porId('novo-aluno'))).toBe('Ação · Acompanhamento');
-    expect(legendaDaTela(porId('planilha-completa'))).toBe('Ação · Configurações');
+    expect(legendaDaTela(porId('planilha-completa'))).toBe('Ação · Configurações › Importação');
     expect(legendaDaTela(porId('marca'))).toBe('Configurações');
+    // Itens que mudaram de casa (10/12): a legenda diz onde moram agora.
+    expect(legendaDaTela(porId('metodologias'))).toBe('Ação · Planejamento › Treino');
+    expect(legendaDaTela(porId('anamneses'))).toBe('Ação · Planejamento › Formulários');
+    expect(legendaDaTela(porId('equipe'))).toBe('Configurações › Equipe');
+    expect(legendaDaTela(porId('layouts'))).toBe('Configurações › Consultoria');
+    expect(legendaDaTela(porId('contratos'))).toBe('Gestão');
   });
-  it('a busca acha pelo nome do grupo', () => {
-    expect(ids(buscarTelas('negocio', telasPermitidas(com(['PAINEL_VER']))))).toEqual(['numeros']);
+  it('a busca acha pelo nome do grupo e pelo lugar', () => {
+    expect(ids(buscarTelas('gestao', telasPermitidas(com(['PAINEL_VER']))))).toEqual(['numeros']);
+    expect(ids(buscarTelas('metodologias', telasPermitidas(com(['MODELO_LER']))))).toEqual(['metodologias']);
+    expect(ids(buscarTelas('metodologias', telasPermitidas(com(['QUESTIONARIO_LER']))))).toEqual([]);
+    expect(ids(buscarTelas('formularios', telasPermitidas(com(['QUESTIONARIO_LER', 'QUESTIONARIO_ALTERAR']))))).toEqual(expect.arrayContaining(['anamneses', 'questionarios', 'perguntas-inscricao']));
+    expect(ids(buscarTelas('dicionario', telasPermitidas(com(['ALUNO_ALTERAR']))))).toEqual(expect.arrayContaining(['dicionario-da-importacao']));
   });
   it('busca vazia sem favoritos sugere atalhos que o perfil pode abrir', () => {
     expect(ids(atalhosPadrao(permitidas))).toEqual(['atualizacoes-revisar', 'alunos', 'novo-aluno', 'planejamento', 'ajuda']);
@@ -313,9 +325,13 @@ describe('nome da tela atual', () => {
 });
 
 describe('voltar e item aceso fora da barra inferior', () => {
-  it('com a barra inferior, a tela aberta pelo Perfil, pelo Início ou pela Conta volta para lá', () => {
-    expect(voltarAutomatico('/treinador/equipe', true)).toBe('/treinador/perfil');
-    expect(voltarAutomatico('/treinador/termos', true)).toBe('/treinador/perfil');
+  it('com a barra inferior, a tela aberta pelo Perfil, pelo Início, por Configurações ou pela Conta volta para lá', () => {
+    expect(voltarAutomatico('/treinador/ajuda', true)).toBe('/treinador/perfil');
+    expect(voltarAutomatico('/treinador/configuracoes', true)).toBe('/treinador/perfil');
+    // Moram em Configurações (10/12).
+    expect(voltarAutomatico('/treinador/equipe', true)).toBe('/treinador/configuracoes');
+    expect(voltarAutomatico('/treinador/termos', true)).toBe('/treinador/configuracoes');
+    expect(voltarAutomatico('/treinador/importacao', true)).toBe('/treinador/configuracoes');
     expect(voltarAutomatico('/treinador/atualizacoes', true)).toBe('/treinador');
     expect(voltarAutomatico('/aluno/ajuda', true)).toBe('/aluno/conta');
   });

@@ -57,7 +57,7 @@ async function abrir(page: Page, qual: 'modelo' | 'aluno', largura: number) {
       [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: detalhe },
     });
   await page.goto(qual === 'modelo' ? `/treinador/planejamento/modelo/${MODELO_ID}` : `/treinador/mobilidades/${MOB_ID}`);
-  await expect(page.getByRole('heading', { name: 'Seções (4)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ })).toBeVisible();
   return api;
 }
 
@@ -88,7 +88,7 @@ for (const qual of ['modelo', 'aluno'] as const) {
       expect(Math.abs(excluir.x + excluir.width - (maisDoItem.x + maisDoItem.width))).toBeLessThanOrEqual(24);
 
       // "Seções (N)" é o cabeçalho da lista: logo acima do cartão, na mesma borda esquerda.
-      const titulo = await caixa(page.getByRole('heading', { name: 'Seções (4)' }));
+      const titulo = await caixa(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ }));
       expect(Math.abs(titulo.x - c.x)).toBeLessThanOrEqual(2);
       expect(c.y - (titulo.y + titulo.height)).toBeGreaterThanOrEqual(0);
       expect(c.y - (titulo.y + titulo.height)).toBeLessThanOrEqual(24);

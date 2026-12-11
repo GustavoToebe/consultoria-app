@@ -14,7 +14,7 @@ import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { FolhaDeAcoes } from '../FolhaDeAcoes';
+import { FolhaDeAcoes, type AcaoDoMenu } from '../FolhaDeAcoes';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { rotuloSalvarComo } from '../planejamento/modelos';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -168,17 +168,32 @@ export function CartaoSessao(p: Props) {
  * "Adicionar próximo exercício" (protótipo de 30/10): o fim da lista é um bloco tracejado com as ações de acrescentar.
  * No fim do cartão da sessão (coluna única) ou da lista da coluna da esquerda (duas colunas).
  */
-export function AdicionarProximoExercicio(p: Pick<Props, 'aoNovoExercicio' | 'aoNovoCardio' | 'aoAbrirModelos' | 'aoCriarGrupo' | 'motivoSemGrupo'>) {
+export type AcoesDeAdicionar = Pick<Props, 'aoNovoExercicio' | 'aoNovoCardio' | 'aoAbrirModelos' | 'aoCriarGrupo' | 'motivoSemGrupo'>;
+
+export function AdicionarProximoExercicio({ acao, ...p }: AcoesDeAdicionar & { acao?: ReactNode }) {
   // Um destaque só por área (25/11, como o "Adicionar alimento" da dieta): o exercício em `acao`, o resto neutro.
   // Desde 26/11 os botões ficam um embaixo do outro, na largura toda (`BotaoDoBloco`).
   return (
-    <BlocoAdicionar titulo="Adicionar próximo exercício" descricao="Escolha da biblioteca da consultoria ou use um modelo pronto.">
+    <BlocoAdicionar titulo="Adicionar próximo exercício" descricao="Escolha da biblioteca da consultoria ou use um modelo pronto." acao={acao}>
       <BotaoDoBloco rotulo="Adicionar exercício" tipo="acao" Icone={Plus} aoTocar={p.aoNovoExercicio} />
       <BotaoDoBloco rotulo="Adicionar cardio" tipo="secundario" Icone={HeartPulse} aoTocar={p.aoNovoCardio} />
       {p.aoAbrirModelos ? <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={p.aoAbrirModelos} /> : null}
       {p.aoCriarGrupo ? <BotaoDoBloco rotulo="Criar grupo" tipo="secundario" Icone={Link2} aoTocar={p.aoCriarGrupo} desabilitado={!!p.motivoSemGrupo} motivo={p.motivoSemGrupo ?? undefined} /> : null}
     </BlocoAdicionar>
   );
+}
+
+/**
+ * As mesmas ações do "Adicionar próximo exercício" num menu (10/12): o "+" do trilho da lista recolhida e a linha
+ * "+ Adicionar" do bloco recolhido. O "Criar grupo" fica apagado com o motivo, como no bloco.
+ */
+export function acoesDeAdicionar(p: AcoesDeAdicionar): AcaoDoMenu[] {
+  return [
+    { rotulo: 'Adicionar exercício', Icone: Plus, aoTocar: p.aoNovoExercicio },
+    { rotulo: 'Adicionar cardio', Icone: HeartPulse, aoTocar: p.aoNovoCardio },
+    ...(p.aoAbrirModelos ? [{ rotulo: 'Modelos prontos', Icone: NotebookTabs, aoTocar: p.aoAbrirModelos }] : []),
+    ...(p.aoCriarGrupo ? [{ rotulo: 'Criar grupo', Icone: Link2, aoTocar: p.aoCriarGrupo, desabilitado: !!p.motivoSemGrupo, detalhe: p.motivoSemGrupo ?? undefined }] : []),
+  ];
 }
 
 /** Id (web) da área "Editar sessão", para o `aria-controls` do botão. */

@@ -10,7 +10,7 @@ jest.mock('lucide-react-native', () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { View: ViewRN } = require('react-native');
   const Icone = () => React.createElement(ViewRN);
-  return { Activity: Icone, Briefcase: Icone, Layers: Icone, Settings: Icone };
+  return { Activity: Icone, Briefcase: Icone, Layers: Icone, Megaphone: Icone };
 });
 
 jest.mock('../tema/TemaProvider', () => ({
@@ -40,12 +40,12 @@ const Renderer = require('react-test-renderer') as typeof import('react-test-ren
 type Arvore = import('react-test-renderer').ReactTestRenderer;
 type Instancia = import('react-test-renderer').ReactTestInstance;
 
-const GRUPOS: GrupoDoMenu[] = ['Negócio', 'Configurações'];
+const GRUPOS: GrupoDoMenu[] = ['Vendas', 'Gestão'];
 const POSICAO_DO_GRUPO: Record<GrupoDoMenu, { x: number; y: number; w: number; h: number }> = {
   Acompanhamento: { x: 12, y: 237, w: 48, h: 44 },
   Conteúdo: { x: 12, y: 285, w: 48, h: 44 },
-  Negócio: { x: 12, y: 333, w: 48, h: 44 },
-  Configurações: { x: 12, y: 600, w: 48, h: 44 },
+  Vendas: { x: 12, y: 333, w: 48, h: 44 },
+  Gestão: { x: 12, y: 600, w: 48, h: 44 },
 };
 
 function TrilhoDeTeste({ ativo = true }: { ativo?: boolean }) {
@@ -223,32 +223,32 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
 
   it('inicia fechado com aria-expanded={false} e sem role="menu"', () => {
     const arvore = montar();
-    expect(botaoDoGrupo(arvore, 'Negócio').props['aria-expanded']).toBe(false);
-    expect(botaoDoGrupo(arvore, 'Configurações').props['aria-expanded']).toBe(false);
+    expect(botaoDoGrupo(arvore, 'Vendas').props['aria-expanded']).toBe(false);
+    expect(botaoDoGrupo(arvore, 'Gestão').props['aria-expanded']).toBe(false);
     expect(menuAberto(arvore)).toBeNull();
   });
 
   it('abre por hover/pointer enter e permanece aberto quando o ponteiro entra no submenu antes de 200ms', () => {
     const arvore = montar();
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
 
     entrarNoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     sairDoBotao(negocio);
     Renderer.act(() => { jest.advanceTimersByTime(100); });
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     entrarNoSubmenu(arvore);
     Renderer.act(() => { jest.advanceTimersByTime(300); });
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
   });
 
   it('fecha após 200ms quando aberto por passagem e o ponteiro sai tanto do botão quanto do submenu', () => {
     const arvore = montar();
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
 
     entrarNoBotao(negocio);
     sairDoBotao(negocio);
@@ -256,7 +256,7 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
     sairDoSubmenu(arvore);
 
     Renderer.act(() => { jest.advanceTimersByTime(199); });
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     Renderer.act(() => { jest.advanceTimersByTime(1); });
     expect(negocio.props['aria-expanded']).toBe(false);
@@ -265,34 +265,34 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
 
   it('clique no ícone após hover garante abertura fixa e cliques repetidos com o mouse sobre o ícone mantêm aberto', () => {
     const arvore = montar();
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
 
     entrarNoBotao(negocio);
     clicarNoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     // Segundo clique com o mouse ainda em cima do ícone não fecha o submenu.
     clicarNoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     // Mesmo após tirar o mouse e passar 200ms, continua aberto por estar fixo.
     sairDoBotao(negocio);
     Renderer.act(() => { jest.advanceTimersByTime(300); });
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
   });
 
-  it('alterna entre grupos consecutivos (Negócio -> Configurações -> Negócio) atualizando grupo e altura de cada um', () => {
+  it('alterna entre grupos consecutivos (Vendas -> Gestão -> Vendas) atualizando grupo e altura de cada um', () => {
     const arvore = montar();
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
-    const configuracoes = botaoDoGrupo(arvore, 'Configurações');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
+    const configuracoes = botaoDoGrupo(arvore, 'Gestão');
 
     entrarNoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
     expect(configuracoes.props['aria-expanded']).toBe(false);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
     medirSubmenu(arvore, 174);
     expect(opacidadeDoSubmenu(arvore)).toBe(1);
     expect(topoRenderizadoDoSubmenu(arvore)).toBe(333);
@@ -301,7 +301,7 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
     entrarNoBotao(configuracoes, 36, 610);
     expect(negocio.props['aria-expanded']).toBe(false);
     expect(configuracoes.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Configurações');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Gestão');
     // Mesmo medindo a mesma altura (174 px) ou outra (200 px), o submenu novo mede e sobe para caber na janela de 720 px.
     medirSubmenu(arvore, 200);
     expect(opacidadeDoSubmenu(arvore)).toBe(1);
@@ -311,7 +311,7 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
     entrarNoBotao(negocio, 36, 355);
     expect(negocio.props['aria-expanded']).toBe(true);
     expect(configuracoes.props['aria-expanded']).toBe(false);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
     medirSubmenu(arvore, 174);
     expect(opacidadeDoSubmenu(arvore)).toBe(1);
     expect(topoRenderizadoDoSubmenu(arvore)).toBe(333);
@@ -319,21 +319,21 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
 
   it('onBlur do botão não fecha submenu em passagem enquanto o ponteiro está sobre o botão ou sobre o submenu, fechando fora deles', () => {
     const arvore = montar();
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
 
     entrarNoBotao(negocio);
     focarNoBotao(negocio);
     // Ponteiro ainda sobre o botão: blur não fecha.
     desfocarDoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     // Ponteiro sai do botão e entra no submenu: blur continua sem fechar.
     sairDoBotao(negocio);
     entrarNoSubmenu(arvore);
     desfocarDoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     // Ponteiro fora do botão e fora do submenu: blur fecha imediatamente.
     sairDoSubmenu(arvore);
@@ -344,16 +344,16 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
 
   it('desativa o submenu retornando fechado quando ativo = false e não reabre painel fantasma ao reativar', () => {
     const arvore = montar(true);
-    const negocio = botaoDoGrupo(arvore, 'Negócio');
+    const negocio = botaoDoGrupo(arvore, 'Vendas');
 
     entrarNoBotao(negocio);
     expect(negocio.props['aria-expanded']).toBe(true);
-    expect(menuAberto(arvore)?.props['aria-label']).toBe('Negócio');
+    expect(menuAberto(arvore)?.props['aria-label']).toBe('Vendas');
 
     Renderer.act(() => {
       arvore.update(<TrilhoDeTeste ativo={false} />);
     });
-    expect(botaoDoGrupo(arvore, 'Negócio').props['aria-expanded']).toBe(false);
+    expect(botaoDoGrupo(arvore, 'Vendas').props['aria-expanded']).toBe(false);
     expect(menuAberto(arvore)).toBeNull();
 
     Renderer.act(() => {
@@ -362,7 +362,7 @@ describe('SubmenuDoTrilho: useSubmenuDoTrilho, IconeDoGrupo e SubmenuDoGrupo', (
     Renderer.act(() => {
       arvore.update(<TrilhoDeTeste ativo={true} />);
     });
-    expect(botaoDoGrupo(arvore, 'Negócio').props['aria-expanded']).toBe(false);
+    expect(botaoDoGrupo(arvore, 'Vendas').props['aria-expanded']).toBe(false);
     expect(menuAberto(arvore)).toBeNull();
   });
 });

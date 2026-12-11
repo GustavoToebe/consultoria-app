@@ -4,9 +4,10 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } fr
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 
 /**
- * "Configuração do plano" do treino (proposta de 27/11, seção 0.2 do documento da série aberta): recolhida com o resumo,
- * o seletor da metodologia ("Nenhuma vinculada" ou o nome) que abre a folha "Vincular metodologia", Objetivo (40%) e
- * Orientações gerais (60%) lado a lado no PC, campos que crescem com o texto e empilhados no celular. Só dados fictícios.
+ * "Configuração do plano" do treino (proposta de 27/11; arranjo de 10/12): recolhida com o resumo, o seletor da
+ * metodologia ("Nenhuma vinculada" ou o nome) que abre a folha "Vincular metodologia"; no PC, Título na largura toda,
+ * Metodologia (~1/3, dica embaixo) e Objetivo (o resto) lado a lado e Orientações gerais na largura toda, que crescem com
+ * o texto e mostram o contador; tudo empilhado no celular. Só dados fictícios.
  * Capturas só com `E2E_CAPTURAS` (fora do git), nos temas escuro e claro.
  */
 
@@ -49,7 +50,7 @@ for (const largura of [390, 1280]) {
     await expect(objetivo(page)).toHaveCount(0);
     await abrirConfiguracao(page);
     await expect(page.getByRole('button', { name: 'Configuração do plano, expandido', exact: true })).toBeVisible();
-    // O seletor: rótulo dentro, o nome como valor; sai o "Metodologia: X" solto, o botão "Trocar" e o texto longo.
+    // O seletor: rótulo em cima (como os campos vizinhos), o nome como valor; sem o botão "Trocar" nem o texto longo.
     await expect(seletor(page)).toHaveAccessibleName('Metodologia: Metodologia de teste. Trocar.');
     await expect(seletor(page)).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(seletor(page).getByText('Metodologia de teste', { exact: true })).toBeVisible();
@@ -83,40 +84,65 @@ test('sem metodologia: o resumo diz "Sem metodologia" e o seletor "Nenhuma vincu
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('PC: Objetivo (~40%) e Orientações gerais (~60%) lado a lado, alinhados no topo, e os campos crescem com o texto (1600px)', async ({ page }) => {
-  // Em 1600 o bloco mede ~1300 px, longe do limite de 900 (em 1280, com o menu aberto, mede ~950: lado a lado por pouco).
-  const api = await abrirPlano(page, 1600);
+for (const largura of [1280, 1600]) {
+  test(`PC: Título na largura toda; Metodologia (~1/3) e Objetivo lado a lado, alinhados; Orientações na largura toda, crescem com o texto (${largura}px)`, async ({ page }) => {
+  // Em 1600 o bloco mede ~1300 px; em 1280, com o menu aberto, ~950: lado a lado por pouco (limite de 900).
+  const api = await abrirPlano(page, largura);
   await abrirConfiguracao(page);
-  const [o, g] = [(await objetivo(page).boundingBox())!, (await orientacoes(page).boundingBox())!];
-  expect(Math.abs(o.y - g.y)).toBeLessThanOrEqual(1);
-  expect(o.x).toBeLessThan(g.x);
-  const proporcao = o.width / (o.width + g.width);
-  expect(proporcao).toBeGreaterThan(0.37);
-  expect(proporcao).toBeLessThan(0.43);
-  // O Objetivo nasce com uma linha (44 px), mais baixo que as Orientações (duas).
-  expect(o.height).toBeLessThan(g.height);
+  const titulo = (await page.getByRole('textbox', { name: 'Título' }).boundingBox())!;
+  const [m, o, g] = [(await seletor(page).boundingBox())!, (await objetivo(page).boundingBox())!, (await orientacoes(page).boundingBox())!];
+  // Linha 2: as caixas da Metodologia e do Objetivo no mesmo topo e na mesma altura (44); a Metodologia com ~1/3.
+  expect(Math.abs(m.y - o.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.height - o.height)).toBeLessThanOrEqual(1);
   expect(o.height).toBeGreaterThanOrEqual(44);
+  expect(m.x).toBeLessThan(o.x);
+  const proporcao = m.width / (m.width + o.width);
+  expect(proporcao).toBeGreaterThan(0.3);
+  expect(proporcao).toBeLessThan(0.36);
+  // A dica da metodologia embaixo do seletor, não ao lado.
+  const dica = (await page.getByText('Orienta as novas séries; as que já existem continuam editáveis.', { exact: true }).boundingBox())!;
+  expect(dica.y).toBeGreaterThanOrEqual(m.y + m.height);
+  expect(dica.x).toBeLessThan(o.x);
+  // Linhas 1 e 3 na largura toda: o Título e as Orientações começam na Metodologia e acabam no Objetivo.
+  for (const c of [titulo, g]) {
+    expect(Math.abs(c.x - m.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(c.x + c.width - (o.x + o.width))).toBeLessThanOrEqual(1);
+  }
+  expect(titulo.y).toBeLessThan(m.y);
+  expect(g.y).toBeGreaterThan(dica.y);
+  // As Orientações nascem com 4 linhas e mostram o contador do limite que já existia (8.000).
+  expect(g.height).toBeGreaterThan(3 * o.height - 40);
+  await expect(page.getByText('0 / 8.000 caracteres', { exact: true })).toBeVisible();
 
-  await orientacoes(page).fill(Array.from({ length: 6 }, (_, i) => `Orientação fictícia ${i + 1}`).join('\n'));
+  await orientacoes(page).fill(Array.from({ length: 8 }, (_, i) => `Orientação fictícia ${i + 1}`).join('\n'));
   await expect.poll(async () => (await orientacoes(page).boundingBox())!.height).toBeGreaterThan(g.height + 40);
+  await expect(page.getByText(/^\d+ \/ 8\.000 caracteres$/)).not.toHaveText('0 / 8.000 caracteres');
   // Sem a alça de redimensionar.
   expect(await orientacoes(page).evaluate((e) => getComputedStyle(e).resize)).toBe('none');
-  // O Objetivo não estica junto (alinhado no topo).
+  // Até ~60% da janela (900 px); dali rola por dentro.
+  await orientacoes(page).fill(Array.from({ length: 60 }, (_, i) => `Orientação fictícia ${i + 1}`).join('\n'));
+  await expect.poll(async () => (await orientacoes(page).boundingBox())!.height).toBeGreaterThan(400);
+  expect((await orientacoes(page).boundingBox())!.height).toBeLessThanOrEqual(0.6 * 900 + 30);
+  expect(await orientacoes(page).evaluate((e) => getComputedStyle(e).overflowY)).toBe('auto');
+  // O Objetivo não estica junto.
   expect((await objetivo(page).boundingBox())!.height).toBe(o.height);
 
   // O objetivo é uma linha: a quebra vira espaço e o resumo da faixa mostra o texto.
-  await objetivo(page).fill('Força fictícia\ncom técnica');
+  await objetivo(page).fill('Força fictícia com técnica');
   await expect(page.getByText('Objetivo: Força fictícia com técnica · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
-});
+  });
+}
 
-test('celular: o seletor e a dica quebram, e Objetivo e Orientações empilham na largura toda (390px)', async ({ page }) => {
+test('celular: Metodologia, a dica, Objetivo e Orientações empilham na largura toda (390px)', async ({ page }) => {
   const api = await abrirPlano(page, 390);
   await abrirConfiguracao(page);
-  const [o, g] = [(await objetivo(page).boundingBox())!, (await orientacoes(page).boundingBox())!];
+  const [m, o, g] = [(await seletor(page).boundingBox())!, (await objetivo(page).boundingBox())!, (await orientacoes(page).boundingBox())!];
+  expect(o.y).toBeGreaterThan(m.y + m.height);
   expect(g.y).toBeGreaterThan(o.y + o.height);
   expect(Math.abs(o.width - g.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m.width - g.width)).toBeLessThanOrEqual(1);
   const dica = (await page.getByText('Orienta as novas séries; as que já existem continuam editáveis.', { exact: true }).boundingBox())!;
   expect(dica.y).toBeGreaterThanOrEqual((await seletor(page).boundingBox())!.y + 44);
   expect(await semRolagemLateral(page)).toBe(true);
