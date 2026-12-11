@@ -2,7 +2,7 @@ import type { Carga, ConteudoDieta, Serie } from '../api/tipos';
 import { somar } from './dieta';
 import {
   abasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaDoPrescrito, dietaLida, medicacaoDoPrescrito, rotuloDaAbaDoPrescrito,
-  selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito, tituloDoPrescrito, treinoDoPrescrito,
+  nomesDosTiposNoSelo, selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito, tituloDoPrescrito, treinoDoPrescrito,
 } from './prescritoDaAtualizacao';
 
 describe('abasDoPrescrito', () => {
@@ -35,13 +35,15 @@ const serie = (uid: string, tipo: string | null, min: number | null, max: number
 const pct = (min: number, max: number | null = null): Carga => ({ modo: 'PERCENTUAL_WS', percentualMin: min, percentualMax: max });
 
 describe('selosDasSeries', () => {
+  const piramide = [
+    serie('a', 'WARM_UP', 10, 15),
+    serie('f1', 'FEEDER', 3, 5, { carga: pct(50) }), serie('f2', 'FEEDER', 3, 5, { carga: pct(70) }), serie('f3', 'FEEDER', 3, 5, { carga: pct(85, 90) }),
+    serie('w1', 'WORKING', 6, 8, { esforco: { rir: 1, rpe: null } }), serie('w2', 'WORKING', 6, 8, { esforco: { rir: 1, rpe: null } }),
+    serie('b', 'BACK_OFF', 6, 8, { carga: pct(85) }),
+  ];
+
   it('um selo por grupo, curto, na cor do tipo, com o texto inteiro na dica', () => {
-    const selos = selosDasSeries([
-      serie('a', 'WARM_UP', 10, 15),
-      serie('f1', 'FEEDER', 3, 5, { carga: pct(50) }), serie('f2', 'FEEDER', 3, 5, { carga: pct(70) }), serie('f3', 'FEEDER', 3, 5, { carga: pct(85, 90) }),
-      serie('w1', 'WORKING', 6, 8, { esforco: { rir: 1, rpe: null } }), serie('w2', 'WORKING', 6, 8, { esforco: { rir: 1, rpe: null } }),
-      serie('b', 'BACK_OFF', 6, 8, { carga: pct(85) }),
-    ], null);
+    const selos = selosDasSeries(piramide, null, true);
     expect(selos.map((s) => s.texto)).toEqual([
       '1× 10–15 · Aquec.',
       '3× 3–5 · FS 50% · 70% · 85–90% WS',
@@ -53,6 +55,15 @@ describe('selosDasSeries', () => {
     expect(selos[1].dica).toBe('3x3 a 5 - FS 50% · 70% · 85% a 90% da WS');
   });
 
+  it('no PC, o nome configurado inteiro (na padrão, FS e WS já são o nome)', () => {
+    expect(selosDasSeries(piramide, null, false).map((s) => s.texto)).toEqual([
+      '1× 10–15 · Aquecimento',
+      '3× 3–5 · FS 50% · 70% · 85–90% WS',
+      '2× 6–8 · WS · 1 RIR',
+      '1× 6–8 · Back off 85% WS',
+    ]);
+  });
+
   it('não perde técnica, blocos, AMRAP, carga fixa, RPE, cardio nem a observação', () => {
     const [rest, cluster, amrap, fixa, cardio] = selosDasSeries([
       serie('r', 'WORKING', 8, 8, { tecnica: { tipo: 'REST_PAUSE', pausaSegundos: 20, pausas: 1 } }),
@@ -60,7 +71,7 @@ describe('selosDasSeries', () => {
       serie('m', 'BACK_OFF', null, null, { amrap: true }),
       serie('k', null, 10, 12, { carga: { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 12 }, esforco: { rir: null, rpe: 8 }, alvoExtra: 'faça 3 a 4 pausas' }),
       serie('x', null, null, null, { cardio: { duracaoMin: 50 } as Serie['cardio'] }),
-    ], null);
+    ], null, true);
     expect(rest.texto).toMatch(/^1× 8 · WS \+ Rest pause/);
     expect(cluster.texto).toMatch(/^1× 9 \(3×3\) · WS com Cluster/);
     expect(amrap.texto).toBe('1× AMRAP · Back off');
@@ -72,15 +83,31 @@ describe('selosDasSeries', () => {
 
   it('tipo da metodologia do plano, abreviado como no editor', () => {
     const cfg = { tipos: [{ codigo: 'W', nome: 'Aquecimento específico', papel: 'AQUECIMENTO', repeticoes: { min: 1, max: 1 }, cargaPadrao: null, esforcoPadrao: null, regraPercentuais: null, explicacao: '' }], tecnicas: [] };
-    const [s] = selosDasSeries([serie('a', 'W', 12, 12)], cfg as never);
+    const [s] = selosDasSeries([serie('a', 'W', 12, 12)], cfg as never, true);
     expect(s).toMatchObject({ texto: '1× 12 · Aquec.', dica: '1x12 - Aquecimento específico', cor: 'CIANO' });
   });
 
-  it('nome de até 10 letras fica inteiro, como no editor ("Feeder set", "Working set")', () => {
+  it('"Feeder set" e "Working set": por extenso no PC, FS e WS no celular, com o nome inteiro na dica (Gustavo, 11/12)', () => {
     const tipo = (codigo: string, nome: string, papel: string) => ({ codigo, nome, papel, repeticoes: { min: 1, max: 1 }, cargaPadrao: null, esforcoPadrao: null, regraPercentuais: null, explicacao: '' });
     const cfg = { tipos: [tipo('FEEDER', 'Feeder set', 'PREPARACAO'), tipo('WORKING', 'Working set', 'TRABALHO')], tecnicas: [] };
-    const [s] = selosDasSeries([serie('f', 'FEEDER', 3, 5, { carga: pct(85, 90) })], cfg as never);
-    expect(s.texto).toBe('1× 3–5 · Feeder set 85–90% Working set');
+    const series = [serie('f', 'FEEDER', 3, 5, { carga: pct(85, 90) })];
+    const [pc] = selosDasSeries(series, cfg as never, false);
+    const [celular] = selosDasSeries(series, cfg as never, true);
+    expect(pc.texto).toBe('1× 3–5 · Feeder set 85–90% Working set');
+    expect(celular.texto).toBe('1× 3–5 · FS 85–90% WS');
+    expect(celular.dica).toBe(pc.dica);
+    expect(celular.dica).toContain('Feeder set');
+  });
+});
+
+describe('nomesDosTiposNoSelo', () => {
+  it('celular: a sigla da padrão pelo nome por extenso (sem caixa); o resto como no editor', () => {
+    expect(nomesDosTiposNoSelo(['Aquecimento', ' feeder SET ', 'Working set', 'Back off', 'Top set', 'FS'], true))
+      .toEqual(['Aquec.', 'FS', 'WS', 'Back off', 'Top set', 'FS']);
+  });
+
+  it('PC: o nome configurado, só sem os espaços das pontas', () => {
+    expect(nomesDosTiposNoSelo(['Aquecimento', ' Feeder set '], false)).toEqual(['Aquecimento', 'Feeder set']);
   });
 });
 
@@ -103,14 +130,14 @@ describe('treinoDoPrescrito', () => {
   ] };
 
   it('um dia por sessão: título com o dia, atalho curto e totais', () => {
-    const [seg] = treinoDoPrescrito(treino);
+    const [seg] = treinoDoPrescrito(treino, true);
     expect(seg).toMatchObject({ titulo: 'Segunda · Inferiores', atalho: 'Seg', folga: false, totais: '2 exercícios · 3 séries', linhaDaFolga: null });
     expect(seg.exercicios.map((e) => e.nome)).toEqual(['Agachamento livre', 'Exercício']);
     expect(seg.exercicios[0].selos.map((s) => s.texto)).toEqual(['1× 10–15 · Aquec.', '2× 6–8 · WS']);
   });
 
   it('folga numa linha: descanso, ou descanso ativo só com cardio; com musculação continua bloco', () => {
-    const [, sab, dom, qua] = treinoDoPrescrito(treino);
+    const [, sab, dom, qua] = treinoDoPrescrito(treino, true);
     expect(sab).toMatchObject({ folga: true, atalho: 'Sáb', linhaDaFolga: 'Sábado · Off · Cardio 1× 50 min' });
     expect(dom).toMatchObject({ folga: true, linhaDaFolga: 'Domingo · Descanso' });
     expect(qua.folga).toBe(false);
@@ -118,7 +145,7 @@ describe('treinoDoPrescrito', () => {
 
   it('sem dia fixo, o nome vira título e atalho; a contagem diz treinos', () => {
     const semDia = { ...treino, sessoes: [sessao('a', null, 'Treino A', 'TREINO', []), sessao('b', null, '', 'TREINO', [])] };
-    expect(treinoDoPrescrito(semDia).map((d) => [d.titulo, d.atalho])).toEqual([['Treino A', 'Treino A'], ['Sessão 2', 'Sessão 2']]);
+    expect(treinoDoPrescrito(semDia, true).map((d) => [d.titulo, d.atalho])).toEqual([['Treino A', 'Treino A'], ['Sessão 2', 'Sessão 2']]);
     expect(contagemDaAba('treino', semDia)).toEqual({ texto: '2 treinos', vazia: false });
     expect(contagemDaAba('treino', treino)).toEqual({ texto: '4 dias', vazia: false });
     expect(contagemDaAba('treino', { ...treino, sessoes: [] })).toEqual({ texto: '0 treinos', vazia: true });
