@@ -21,6 +21,11 @@ export interface EnquadrarNaPrevia {
   aoAjustar: (fotoId: string, ajuste: Enquadramento, anuncio?: string) => void;
   aoCarregar: (fotoId: string, estado: EstadoDaFoto) => void;
   aoEscolher: (fotoId: string) => void;
+  /** Guias por cima das fotos: só enquanto alguém mexe (`useGuiasDoGesto` de quem abre a folha, uma para as prévias todas). */
+  guias: boolean;
+  aoAtivar: (ativo: boolean) => void;
+  /** Complemento do nome de cada quadro quando há duas prévias da mesma imagem ("no Feed retrato"). */
+  sufixoDoNome?: string;
 }
 
 const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura.';
@@ -30,7 +35,7 @@ const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero r
  * (`layoutDaImagem`, espelho do `LayoutDaComparacao` do servidor): quadros sem borda nem canto, espaço de 8 px
  * escalado, foto cobrindo o quadro e a logo a 30% da largura, com a proporção dela, a 24 px do pé.
  */
-export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura, logoUrl, baixar, enquadrar }: {
+export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura, logoUrl, baixar, enquadrar, nome = 'Prévia da imagem' }: {
   chave: string;
   rotulo: string;
   fotos: FotoDaLinha[];
@@ -41,10 +46,11 @@ export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura,
   logoUrl: string | null;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   enquadrar?: EnquadrarNaPrevia;
+  /** Nome do grupo para o leitor de tela (com duas prévias, "Prévia da imagem, Feed retrato"). */
+  nome?: string;
 }) {
   const { cores } = useTema();
   const instrucoesId = useId();
-  const [ativos, setAtivos] = useState<Record<string, boolean>>({});
   const [logo, setLogo] = useState<{ largura: number; altura: number } | null>(null);
   const escala = largura / LARGURA_IMAGEM;
   // Até a logo carregar, a conta usa um quadrado; o `onLoad` corrige para a proporção real.
@@ -57,31 +63,31 @@ export function PreviaDaImagem({ chave, rotulo, fotos, formato, largura, altura,
     // Fundo `#000` literal: é a cor do fundo da imagem gerada no servidor (não é cor de tela, por isso não é token).
     // A borda de 1 px fica por fora: a área da imagem mede exatamente `largura` × `altura`.
     <View style={[estilos.quadro, { width: largura + 2, height: altura + 2, backgroundColor: '#000', borderColor: cores.borda }]}>
-      <View role="group" accessibilityLabel="Prévia da imagem" style={StyleSheet.absoluteFill}>
+      <View role="group" accessibilityLabel={nome} style={StyleSheet.absoluteFill}>
         {fotos.map((foto, i) => (enquadrar ? (
           <QuadroAjustavel
             key={foto.fotoId}
             chave={`gerar:${chave}:${foto.fotoId}`}
             descricao={`${rotulo}, ${dataParaTela(foto.data)}`}
-            rotuloDaData={rotuloDaData(fotos, foto.data)}
+            rotuloDaData={`${rotuloDaData(fotos, foto.data)}${enquadrar.sufixoDoNome ? ` ${enquadrar.sufixoDoNome}` : ''}`}
             carregar={() => baixar(foto)}
             estilo={naTela(layout.fotos[i])}
             quadro={layout.fotos[i]}
             outrosQuadros={enquadrar.outrosFormatos.map((f) => layoutDaImagem(f, fotos.length, false).fotos[i])}
             ajuste={enquadrar.ajustes[foto.fotoId] ?? ajustePadrao()}
             escolhida={enquadrar.escolhida === foto.fotoId}
-            marcarEscolhida={Object.values(ativos).some(Boolean)}
+            marcarEscolhida={fotos.length > 1}
             instrucoesId={instrucoesId}
             aoAjustar={(e, anuncio) => enquadrar.aoAjustar(foto.fotoId, e, anuncio)}
             aoCarregar={(estado) => enquadrar.aoCarregar(foto.fotoId, estado)}
             aoEscolher={() => enquadrar.aoEscolher(foto.fotoId)}
-            aoAtivar={(ativo) => setAtivos((a) => ({ ...a, [foto.fotoId]: ativo }))}
+            aoAtivar={enquadrar.aoAtivar}
           />
         ) : (
           <Quadro key={foto.fotoId} chave={`gerar:${chave}:${foto.fotoId}`} descricao={`${rotulo}, ${dataParaTela(foto.data)}`} carregar={() => baixar(foto)} estilo={naTela(layout.fotos[i])} />
         )))}
       </View>
-      {enquadrar && Object.values(ativos).some(Boolean) ? <GuiasDoEnquadramento /> : null}
+      {enquadrar?.guias ? <GuiasDoEnquadramento /> : null}
       {enquadrar && Platform.OS === 'web' ? (
         <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto variante="pequeno">{INSTRUCOES}</Texto></View>
       ) : null}
