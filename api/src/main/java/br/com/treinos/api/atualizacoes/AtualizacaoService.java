@@ -34,6 +34,7 @@ public class AtualizacaoService {
     public record EnviarRequest(@NotNull UUID pastaId, @NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
     public record AtrasoRequest(@NotNull UUID pastaId, @NotNull LocalDate novaData, @Size(max = 300) String motivo) { }
     public record FeedbackRequest(@NotBlank @Size(max = 4000) String texto, @NotNull Long versao) { }
+    public record RevisarRequest(@NotNull Long versao) { }
     public record Feedback(String texto, Instant em, Instant editadoEm, boolean naoLido, String nomeAutor) { }
     public record Detalhe(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
             String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, String atrasoMotivo,
@@ -66,13 +67,14 @@ public class AtualizacaoService {
     private final ItensDoPlanoService itensDoPlano;
     private final AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.push.PushService push;
+    private final br.com.treinos.api.auditoria.Auditoria auditoria;
     public AtualizacaoService(AtualizacaoRepository atualizacoes, QuestionarioResolver questionarios,
             PastaRepository pastas, PastaVigente vigente, AlunoRepository alunos,
             RegistroPesoRepository pesos, ResumoPeriodoService resumos, ValidadorAtualizacao validador, JsonMapper json,
             br.com.treinos.api.auth.UsuarioRepository usuarios, FotoService fotos,
             br.com.treinos.api.equipe.MembrosDoFiltro membros, ItensDoPlanoService itensDoPlano, AtencaoDaAtualizacao atencao,
-            br.com.treinos.api.push.PushService push) {
-        this.atencao = atencao; this.push = push;
+            br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria) {
+        this.atencao = atencao; this.push = push; this.auditoria = auditoria;
         this.usuarios=usuarios; this.fotos=fotos; this.membros=membros; this.itensDoPlano=itensDoPlano;
         this.atualizacoes = atualizacoes; this.questionarios = questionarios; this.pastas = pastas;
         this.vigente = vigente; this.alunos = alunos; this.pesos = pesos;
@@ -220,13 +222,30 @@ public class AtualizacaoService {
         a.responder(r.texto().trim(),usuarioId,Instant.now());
         return detalhe(atualizacoes.saveAndFlush(a));
     }
+    /**
+     * Revisada sem feedback (o treinador já agiu, por exemplo criando a pasta nova): sai de "Para revisar" e o aluno não
+     * recebe texto nem aviso. Vale também para a atualização de pasta anterior. Idempotente: a já revisada responde 200 sem
+     * gravar nem auditar; o feedback continua possível depois.
+     */
+    @Transactional
+    public Detalhe marcarRevisada(UUID id, Long versao) {
+        Atualizacao a = buscar(id);
+        if ("REVISADA".equals(a.getEstado())) return detalhe(a);
+        if (!a.getVersao().equals(versao)) throw new ConflictException("Outra pessoa alterou a atualização. Recarregue.", "CONFLITO_EDICAO");
+        if ("ABERTA".equals(a.getEstado())) throw new ConflictException("A atualização ainda não foi enviada.", "ATUALIZACAO_NAO_ENVIADA");
+        a.marcarRevisada();
+        Atualizacao gravada = atualizacoes.saveAndFlush(a);
+        auditoria.registrarEvento("ATUALIZACAO_REVISADA", "ATUALIZACAO", gravada.getId(), "Marcou uma atualização como revisada, sem feedback.");
+        return detalhe(gravada);
+    }
     public static final List<String> SITUACOES = List.of("PARA_REVISAR","ATRASADAS","AVISARAM_ATRASO","PROXIMAS");
     /**
      * Item das listas do treinador: sem modelo, respostas nem resumo (isso é do detalhe). {@code pontosDeAtencao}: quantos pontos
      * de atenção a atualização teve no envio; nulo com a chave desligada ou ainda não enviada (nunca um 0 inventado).
+     * {@code pastaAnterior}: enviada de uma pasta que não é mais a vigente (só em "Para revisar"; a tela diz "Plano anterior").
      */
     public record ItemDaLista(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
-            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao) { }
+            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior) { }
     private record Classificada(LinhaAtualizacao linha, RegrasAtualizacao.Situacao regras, Long pontos) { }
     /**
      * Lista e contadores do painel saem da mesma consulta e da mesma classificação, para nunca divergirem.
@@ -290,7 +309,7 @@ public class AtualizacaoService {
         exigirPeriodo(f.de(), f.ate());
         return classificar(f).stream().filter(c -> pertence(situacao, c, f.de(), f.ate())).map(c -> new ItemDaLista(
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
-            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos())).toList();
+            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior())).toList();
     }
     /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
     public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
@@ -335,13 +354,24 @@ public class AtualizacaoService {
      */
     public record LeituraDoPainel(Map<String,Long> contagem, java.util.Set<UUID> alunosComPastaVigente) { }
 
-    /** Uma consulta só ({@code linhasDoPainel}) para as duas respostas do painel. */
+    /** As mesmas duas consultas da lista ({@link #linhas}) para as duas respostas do painel. */
     @Transactional(readOnly = true)
     public LeituraDoPainel leituraDoPainel(UUID responsavelId) {
-        List<LinhaAtualizacao> linhas = atualizacoes.linhasDoPainel(responsavelId);
+        List<LinhaAtualizacao> vigentes = atualizacoes.linhasDoPainel(responsavelId);
         FiltroDaLista f = FiltroDaLista.de(responsavelId, null, null);
-        return new LeituraDoPainel(contagem(f, classificar(f, linhas)),
-            linhas.stream().map(LinhaAtualizacao::alunoId).collect(java.util.stream.Collectors.toSet()));
+        return new LeituraDoPainel(contagem(f, classificar(f, linhas(vigentes, responsavelId))),
+            vigentes.stream().map(LinhaAtualizacao::alunoId).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    /**
+     * As linhas que lista, contagens e painel classificam: as da pasta vigente que não esperam revisão (atrasadas, avisos,
+     * próximas) e, para "Para revisar", toda ENVIADA do escopo, inclusive de pasta anterior ({@code AtualizacaoRepository.enviadas},
+     * a mesma consulta dos Números). Duas consultas por leitura, sem N+1.
+     */
+    private List<LinhaAtualizacao> linhas(List<LinhaAtualizacao> vigentes, UUID responsavelId) {
+        List<LinhaAtualizacao> todas = new java.util.ArrayList<>(vigentes.stream().filter(l -> !"ENVIADA".equals(l.estado())).toList());
+        todas.addAll(atualizacoes.enviadas(responsavelId));
+        return todas;
     }
     /**
      * Um responsável só vai à consulta (como o "Meus"); vários, ou "sem responsável", leem o escopo inteiro e recortam
@@ -350,7 +380,7 @@ public class AtualizacaoService {
     private List<Classificada> classificar(FiltroDaLista f) {
         FiltrosDeLista.Responsaveis r = f.responsaveis();
         UUID unico = r.ids().size() == 1 && !r.semResponsavel() ? r.ids().iterator().next() : null;
-        List<Classificada> todas = classificar(f, atualizacoes.linhasDoPainel(unico));
+        List<Classificada> todas = classificar(f, linhas(atualizacoes.linhasDoPainel(unico), unico));
         // Pontos de atenção na mesma leitura (uma consulta agrupada), para lista, página e contagens nunca divergirem.
         var pontos = atencao.contagens(todas.stream().filter(AtualizacaoService::enviada).map(c -> c.linha().atualizacaoId()).toList());
         if (pontos == null) return todas;

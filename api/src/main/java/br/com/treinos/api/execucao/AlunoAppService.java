@@ -106,10 +106,17 @@ public class AlunoAppService {
                 semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez);
     }
 
+    /**
+     * Dieta vigente do aluno, com a conclusão da pasta dela e se ela é a atual (a mesma leitura da mobilidade): com
+     * {@code pastaAtual} falso a dieta é de um plano anterior e o app avisa que a nova ainda não foi publicada.
+     */
     @Transactional(readOnly = true)
     public DietaAtual dieta(UsuarioAutenticado eu) {
         UUID alunoId = alunoDaSessao(eu);
-        return new DietaAtual(dietas.versaoAtiva(alunoId).map(AlunoAppService::versaoDe).orElse(null));
+        return dietas.versaoAtiva(alunoId).map(ativa -> {
+            UUID pastaId = ativa.plano().getPastaId();
+            return new DietaAtual(versaoDe(ativa), concluidaEm(pastaId), ehPastaAtual(alunoId, pastaId));
+        }).orElse(new DietaAtual(null, null, true));
     }
 
     /**
@@ -122,9 +129,17 @@ public class AlunoAppService {
         var ativa = mobilidades.versaoAtiva(alunoId)
                 .orElseThrow(() -> new NaoEncontradoException("Mobilidade não encontrada."));
         UUID pastaId = ativa.plano().getPastaId();
-        Instant concluidaEm = pastaId == null ? null
-                : pastas.findById(pastaId).map(PastaPlano::getConcluidaEm).orElse(null);
-        return new MobilidadeAtual(versaoDe(ativa), concluidaEm, pastaId == null || pastaId.equals(trava.pastaAtual(alunoId)));
+        return new MobilidadeAtual(versaoDe(ativa), concluidaEm(pastaId), ehPastaAtual(alunoId, pastaId));
+    }
+
+    /** Conclusão da pasta do plano vigente (nula = aberta ou sem pasta). */
+    private Instant concluidaEm(UUID pastaId) {
+        return pastaId == null ? null : pastas.findById(pastaId).map(PastaPlano::getConcluidaEm).orElse(null);
+    }
+
+    /** A pasta do plano é a atual do aluno ({@link TravaDaPastaConcluida#pastaAtual}); plano sem pasta conta como atual. */
+    private boolean ehPastaAtual(UUID alunoId, UUID pastaId) {
+        return pastaId == null || pastaId.equals(trava.pastaAtual(alunoId));
     }
 
     /**

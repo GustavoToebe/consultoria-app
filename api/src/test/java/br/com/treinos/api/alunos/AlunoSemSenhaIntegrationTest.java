@@ -162,6 +162,26 @@ class AlunoSemSenhaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void editarAFichaDepoisDoConviteNaoMataOLinkJaEnviado() throws Exception {
+        // Hotfix 10/12: o treinador gera o convite, envia o link e depois edita a ficha (ou cadastra o e-mail); a liberação pelo
+        // e-mail apagava o convite e o aluno recebia "inválido ou expirado" horas depois, com 7 dias de validade na tela.
+        JsonNode aluno = criar("Aluno Link Enviado", null);
+        String id = aluno.path("id").asString();
+        String codigo = api.post("/alunos/" + id + "/convite", treinador, null, 200).path("codigo").asString();
+        Map<String, Object> edicao = new LinkedHashMap<>();
+        edicao.put("nome", "Aluno Link Enviado");
+        String email = ApiDeTeste.emailUnico("depois-do-convite");
+        edicao.put("email", email);
+        edicao.put("versao", api.get("/alunos/" + id, treinador, 200).path("versao").asLong());
+        assertThat(api.put("/alunos/" + id, treinador, edicao, 200).path("temAcesso").asBoolean()).isTrue();
+
+        api.post("/publico/convites/consultar", null, Map.of("codigo", codigo), 200);
+        api.post("/publico/convites/aceitar", null, Map.of("codigo", codigo, "email", email, "senha", ApiDeTeste.SENHA), 200);
+        assertThat(usuariosDoAluno(id)).isEqualTo(1);
+        loginPorSenha(email, ApiDeTeste.SENHA, 200);
+    }
+
+    @Test
     void conviteDaContaSemSenhaDefinePrimeiraSenhaETrocaOEmailDeLoginSeForOutro() throws Exception {
         String email = ApiDeTeste.emailUnico("convite");
         String id = criar("Aluno Convite", email).path("id").asString();

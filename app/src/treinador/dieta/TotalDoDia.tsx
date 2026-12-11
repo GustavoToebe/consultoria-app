@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Refeicao } from '../../api/tipos';
@@ -21,8 +22,10 @@ import { PorRefeicao } from './PorRefeicao';
  * ladrilho, como a fibra (01/12). Item sem valor: aviso âmbar com "Mostrar o primeiro".
  * Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título). A água saiu daqui: é configuração do plano.
  */
-export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
+export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, acoes }: {
   refeicoes: Refeicao[]; rotulo?: string | null; semValor: ItemSemValor[]; aoAbrirRefeicao: (uid: string) => void;
+  /** À direita do título: o botão de recolher a 3ª coluna (10/12). */
+  acoes?: ReactNode;
 }) {
   const { rolarAte } = useRolagem();
   const t = totalDoDia(refeicoes);
@@ -32,7 +35,7 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao }: {
   const lido = (m: keyof typeof t.parcial) => (t.parcial[m] ? ', parcial' : '');
   const primeiro = semValor[0];
   return (
-    <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)}>
+    <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)} acoes={acoes}>
       <View style={estilos.faixa}>
         <View style={estilos.totais}>
           <View style={estilos.ladrilhos} role="list">

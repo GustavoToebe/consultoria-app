@@ -384,7 +384,7 @@ function AbasAceitas({ podeDicionario }: { podeDicionario: boolean }) {
           ))}
         </Grade>
       </View>
-      {podeDicionario ? <LinkTexto href="/treinador/importacao/dicionario" texto="Dicionário da importação" /> : null}
+      {podeDicionario ? <LinkTexto href="/treinador/importacao?aba=dicionario" texto="Dicionário da importação" /> : null}
     </Cartao>
   );
 }

@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, ConteudoDieta, DemonstracaoDoAluno, DiaDeTreino, MobilidadeDoAluno, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, VersaoDetalhe } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
@@ -220,8 +220,8 @@ export interface RepositorioLocal {
    * (o `lerPacote` seguinte a põe de novo se o novo também for recusado). Não toca na fila de envio nem nos registros.
    */
   lerPacoteRecusado(): Promise<boolean>;
-  lerDieta(): Promise<VersaoDetalhe<ConteudoDieta> | null>;
-  salvarDieta(dieta: VersaoDetalhe<ConteudoDieta> | null): Promise<void>;
+  lerDieta(): Promise<DietaDoAluno | null>;
+  salvarDieta(dieta: DietaDoAluno | null): Promise<void>;
   /**
    * Lista de compras do aluno (comprados, ajustes e itens dele), só deste aparelho; sai com a dieta no "Sair" e na
    * sessão recusada. Devolve o que estiver guardado, sem conferir: quem lê passa por `normalizarListaSalva`.
@@ -496,11 +496,11 @@ export class RepositorioChaveValor implements RepositorioLocal {
 
   // ---- Dieta (só leitura, cache da última vista online) ----
 
-  lerDieta(): Promise<VersaoDetalhe<ConteudoDieta> | null> {
-    return this.emFila(() => this.lerJson<VersaoDetalhe<ConteudoDieta> | null>('dieta', null));
+  lerDieta(): Promise<DietaDoAluno | null> {
+    return this.emFila(() => this.lerJson<DietaDoAluno | null>('dieta', null));
   }
 
-  salvarDieta(dieta: VersaoDetalhe<ConteudoDieta> | null): Promise<void> {
+  salvarDieta(dieta: DietaDoAluno | null): Promise<void> {
     return this.emFila(() => this.gravarJson('dieta', dieta));
   }
 

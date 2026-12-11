@@ -31,7 +31,7 @@ class TempoDoLoginTest {
                 .mapToObj(i -> Usuario.treinador(UUID.randomUUID(), email, "Treinador Fictício", "hash-" + i)).toList());
         AuthService auth = new AuthService(usuarios, null, null, senhas, null, null, null, null, null, null, null, null, null, null,
                 mock(LimiteLogin.class), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null);
+                null, null, null);
 
         assertThatThrownBy(() -> auth.entrar(email, "senha-errada-123", null, null, "203.0.113.9"))
                 .isInstanceOf(UnauthorizedException.class);

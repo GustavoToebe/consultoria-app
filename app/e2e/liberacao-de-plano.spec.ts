@@ -34,6 +34,12 @@ const CONTEUDO: ConteudoDieta = {
   aguaLitros: null, variacoes: [], refeicoes: [],
 };
 
+/** Os outros planos da pasta, que a Folha de publicar lê para avisar do que ainda não foi ao aluno (hotfix 10/12). */
+const SEM_OUTROS_PLANOS: RespostasApi = {
+  [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
+  [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+};
+
 async function abrir(page: Page, permissoes: string[], extras: RespostasApi) {
   await page.clock.setFixedTime(new Date('2026-11-26T12:00:00-03:00'));
   return simularApi(page, {
@@ -61,6 +67,7 @@ for (const largura of [390, 1280]) {
     let plano: PlanoResumo = { ...BASE, id: DIETA_ID, titulo: 'Dieta do Plano 18', rascunhoAlteradoDepoisDePublicar: true };
     const detalhe = (): PlanoDetalhe<ConteudoDieta> => ({ plano, rascunho: CONTEUDO, versoes: [{ id: 'v1', numero: 1, publicadoEm: '2026-11-20T12:00:00Z' }] });
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'], {
+      ...SEM_OUTROS_PLANOS,
       [`GET /planos-dieta/${DIETA_ID}`]: (_p, route) => json(route, detalhe()),
       [`POST /planos-dieta/${DIETA_ID}/publicar`]: (pedido, route) => {
         const corpo = pedido.corpo as { liberarEm?: string };
@@ -114,6 +121,7 @@ for (const largura of [390, 1280]) {
     let plano: PlanoResumo = { ...BASE, id: DIETA_ID, titulo: 'Dieta do Plano 18', rascunhoAlteradoDepoisDePublicar: true };
     const detalhe = (): PlanoDetalhe<ConteudoDieta> => ({ plano, rascunho: CONTEUDO, versoes: [] });
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'], {
+      ...SEM_OUTROS_PLANOS,
       [`GET /planos-dieta/${DIETA_ID}`]: (_p, route) => json(route, detalhe()),
       [`POST /planos-dieta/${DIETA_ID}/publicar`]: (_p, route) => {
         plano = { ...plano, versaoPublicada: 2, versaoLiberada: 2, rascunhoAlteradoDepoisDePublicar: false, versao: 4 };
@@ -130,6 +138,57 @@ for (const largura of [390, 1280]) {
     await expect(folha).toHaveCount(0);
     await expect(page.getByText('Publicado v2. O aluno já vê esta versão.')).toBeVisible();
     expect(pedidos.filter((p) => p.caminho.endsWith('/publicar')).map((p) => p.corpo)).toEqual([{ versao: 3, confirmarAvisos: false, avisarAluno: false }]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`editor: com o treino da pasta em rascunho, a Folha avisa e dá para publicar só a dieta (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    let plano: PlanoResumo = { ...BASE, id: DIETA_ID, titulo: 'Dieta do Plano 18', rascunhoAlteradoDepoisDePublicar: true };
+    const detalhe = (): PlanoDetalhe<ConteudoDieta> => ({ plano, rascunho: CONTEUDO, versoes: [] });
+    const treinoEmRascunho: PlanoResumo = { ...BASE, id: TREINO_ID, titulo: 'Treino do Plano 18', ativo: false, versaoPublicada: 0, versaoLiberada: 0, publicadoEm: null };
+    const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR', 'TREINO_LER'], {
+      ...SEM_OUTROS_PLANOS,
+      [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      [`GET /planos-dieta/${DIETA_ID}`]: (_p, route) => json(route, detalhe()),
+      [`POST /planos-dieta/${DIETA_ID}/publicar`]: (_p, route) => {
+        plano = { ...plano, versaoPublicada: 2, versaoLiberada: 2, rascunhoAlteradoDepoisDePublicar: false, versao: 4 };
+        return json(route, detalhe());
+      },
+    });
+    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
+    await expect(folha.getByText('Nesta pasta, o treino também tem alterações que o aluno ainda não vê. Publicar só este plano não as manda; para mandar tudo, abra a pasta e use “Publicar tudo”.')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Abrir a pasta para publicar tudo' })).toBeVisible();
+    await page.screenshot({ path: captura(`liberacao-editor-outros-pendentes-${largura}.png`) });
+    // Seguir só com este: publica a dieta e nada mais.
+    await folha.getByRole('button', { name: 'Publicar agora' }).click();
+    await expect(folha).toHaveCount(0);
+    expect(pedidos.filter((p) => p.caminho.endsWith('/publicar')).map((p) => p.caminho)).toEqual([`/planos-dieta/${DIETA_ID}/publicar`]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`editor: "Abrir a pasta para publicar tudo" leva à Folha da pasta sem publicar nada (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const pasta: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Plano 18', inicio: '2026-11-26', fim: '2026-12-10', concluidaEm: null, liberarEm: null };
+    const dieta: PlanoResumo = { ...BASE, id: DIETA_ID, titulo: 'Dieta do Plano 18', rascunhoAlteradoDepoisDePublicar: true };
+    const treinoEmRascunho: PlanoResumo = { ...BASE, id: TREINO_ID, titulo: 'Treino do Plano 18', ativo: false, versaoPublicada: 0, versaoLiberada: 0, publicadoEm: null };
+    const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['TREINO_LER', 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'], {
+      [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
+      [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [dieta] },
+      [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+      [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { plano: dieta, rascunho: CONTEUDO, versoes: [] } },
+    });
+    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Publicar dieta' }).getByRole('button', { name: 'Abrir a pasta para publicar tudo' }).click();
+    await expect(page.getByRole('dialog', { name: 'Pasta de 26/11 a 10/12' })).toBeVisible();
+    // Aberta a Folha da pasta, o `?pastaId=` sai do endereço (C22), como no "Voltar à pasta".
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
+    expect(pedidos.filter((p) => p.caminho.endsWith('/publicar'))).toHaveLength(0);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

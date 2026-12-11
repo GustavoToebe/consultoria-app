@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 
 /**
  * Opções em abas (19/11; 25/11 à noite: a barra aparece também com uma opção, com o "+ Nova opção" tracejado no fim e o
@@ -63,12 +63,13 @@ async function abrir(page: Page, largura: number, escuro = true) {
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     // A batata da opção B sem quantidade: o erro fica atrás de uma aba fechada.
     [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: [{ caminho: 'refeicoes[1].opcoes[1].itens[0].quantidade', mensagem: 'Informe a quantidade.' }], avisos: [] } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   return api;
 }
 
@@ -254,7 +255,7 @@ test('criar abre a opção nova com o foco na aba; o ⋯ exclui, pede confirmaç
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
   await expect(aba(page, 'B')).toBeFocused();
   await expect(page.getByText('Opção B removida.')).toBeVisible();
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(aba(page, 'B')).toHaveCount(1);
 
   // A C está vazia: sai sem perguntar.

@@ -12,6 +12,7 @@ import {
   aoLojaDesligada,
   aoMarketplaceDesligado,
   aoEncerrar,
+  definirSessaoSemRenovacao,
   definirUsuarioDaSessao,
   ErroApi,
   guardarSessao,
@@ -146,10 +147,14 @@ interface ValorSessao {
   /** Cria a conta do treinador pelo código do link do e-mail e abre a sessão (o pedido do cadastro não abre sessão). */
   confirmarCadastroTreinador: (codigo: string, senha: string) => Promise<void>;
   aceitarConvite: (codigo: string, email: string, senha: string) => Promise<void>;
-  aceitarConviteEquipe: (codigo:string,senha:string) => Promise<void>;
+  aceitarConviteEquipe: (codigo:string,senha:string,codigoEmail?:string) => Promise<void>;
   trocarSenha: (atual: string, nova: string) => Promise<void>;
   /** Aluno sem senha: define a primeira com o código enviado ao e-mail (`rotas.pedirCodigoParaCriarSenha`); abre a sessão nova. */
   criarSenha: (codigo: string, senhaNova: string) => Promise<void>;
+  /** Sessão de suporte da Central aberta (operador e prazo); nula fora dela. Age como o Administrador e cada ação vai para a auditoria com o operador. */
+  suporte: PerfilDaSessao['suporte'] | null;
+  /** Troca o código do link da Central (`/suporte#codigo=`) pela sessão de suporte; 404 e 429 sobem como `ErroApi`. */
+  entrarComoSuporte: (codigo: string) => Promise<void>;
   /** Ativa a verificação em duas etapas; devolve os códigos de recuperação (mostrados uma vez). As outras sessões caem. */
   ativarMfa: (senha: string, codigo: string) => Promise<string[]>;
   desativarMfa: (senha: string, codigo: string) => Promise<void>;
@@ -169,6 +174,12 @@ interface ValorSessao {
 }
 
 const CHAVE_PERFIL = 'treinos:perfil';
+
+/** Grava o perfil para abrir offline; a sessão de suporte da Central nunca fica no aparelho (sem renovação, morre ao recarregar). */
+function salvarPerfil(perfil: Perfil): Promise<void> {
+  if (perfil.suporte) return Promise.resolve();
+  return AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(perfil)).catch(() => undefined);
+}
 
 /** Id do aluno de um perfil salvo (texto do AsyncStorage); nulo se não há, está ilegível ou não é de aluno. */
 function alunoDoPerfilSalvo(salvo: string | null): string | null {
@@ -244,7 +255,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const novo=perfilAtualizado(agora,perfilDoEu(eu));
     if(!novo) return;
     perfilAtual.current=novo;setPerfil(novo);
-    await AsyncStorage.setItem(CHAVE_PERFIL,JSON.stringify(novo)).catch(()=>undefined);
+    await salvarPerfil(novo);
   },[]);
   // Busca automática: app de volta à tela ou internet de volta, no máximo uma a cada 5 min (efeito mais abaixo).
   // Criada na primeira chamada (fora do render: a recarga lê a ref do perfil).
@@ -258,10 +269,11 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     perfilAtual.current=novo;
     recarga().marcar();
     definirUsuarioDaSessao(eu.usuario.id);
+    definirSessaoSemRenovacao(!!eu.suporte);
     setPerfil(novo);
     setOffline(false);
     setSituacao('autenticado');
-    await AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+    await salvarPerfil(novo);
     // Filas retidas de sessões recusadas: apaga as que passaram do prazo (de qualquer usuário; nunca envia nada).
     void varrerFilasRetidas({ exceto: eu.usuario.id }).catch(() => undefined);
   }, [recarga]);
@@ -417,7 +429,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       if (!atual) return atual;
       const novo = { ...atual, termosPendentes: false };
       perfilAtual.current = novo;
-      AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+      salvarPerfil(novo);
       return novo;
     });
   }, []);
@@ -427,7 +439,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       if (!atual || mesmaMarca(atual.marca, marca)) return atual;
       const novo = { ...atual, marca };
       perfilAtual.current = novo;
-      AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+      salvarPerfil(novo);
       return novo;
     });
   }, []);
@@ -440,7 +452,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.cicloHabilitado !== true) return atual;
         const novo = { ...atual, cicloHabilitado: false };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -455,7 +467,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.retornoHabilitado !== true) return atual;
         const novo = { ...atual, retornoHabilitado: false };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -470,7 +482,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.vitrineHabilitada !== true) return atual;
         const novo = { ...atual, vitrineHabilitada: false };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -483,7 +495,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.lojaHabilitada !== true) return atual;
         const novo = { ...atual, lojaHabilitada: false };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -496,7 +508,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.marketplaceHabilitado !== true) return atual;
         const novo = { ...atual, marketplaceHabilitado: false };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -510,7 +522,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.acessoPausado === true) return atual;
         const novo = { ...atual, acessoPausado: true };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -523,7 +535,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         if (!atual || atual.contratoPendenteVencido === true) return atual;
         const novo = { ...atual, contratoPendenteVencido: true };
         perfilAtual.current = novo;
-        AsyncStorage.setItem(CHAVE_PERFIL, JSON.stringify(novo)).catch(() => undefined);
+        salvarPerfil(novo);
         return novo;
       });
     });
@@ -535,7 +547,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       aceitarTermos,
       perfilEquipe:perfil?.perfil??null,
       soAlunosProprios:perfil?.perfil?.soAlunosProprios===true,
-      aceitarConviteEquipe:async(codigo,senha)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha)),
+      aceitarConviteEquipe:async(codigo,senha,codigoEmail)=>abrir(await rotas.aceitarConviteEquipe(codigo,senha,codigoEmail)),
       pode:(codigo)=>conferirPermissao(perfil?.permissoes,codigo),
       temFuncionalidade:(codigo)=>conferirFuncionalidade(perfil?.funcionalidadesDoPlano,codigo),
       funcionalidadesDoPlano:perfil?.funcionalidadesDoPlano,
@@ -598,7 +610,17 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         await encerrarLocal('sair');
       },
       atualizarMarca,
+      suporte: perfil?.suporte ?? null,
+      entrarComoSuporte: async (codigo) => abrir(await rotas.trocarCodigoDeSuporte(codigo)),
       sair: async () => {
+        // Suporte da Central: encerra a sessão dele no servidor; nunca chama o `/auth/logout`, que na web levaria o cookie de
+        // renovação de quem usa o navegador. Sem conexão, o token morre sozinho em 30 min.
+        if (perfilAtual.current?.suporte) {
+          // Uma nova tentativa se o POST falhar (sem ela a auditoria fica sem a saída); o token sai da memória de qualquer forma.
+          await rotas.sairDoSuporte().catch(() => rotas.sairDoSuporte()).catch(() => undefined);
+          await encerrarLocal('sair');
+          return;
+        }
         // Aluno que ligou o aviso neste aparelho: apaga o token dele na API enquanto a sessão ainda vale, mesmo com a chave
         // da plataforma desligada depois. Quem não ligou nem toca no Expo. Falha ou demora não bloqueiam a saída (o token sem
         // uso vence sozinho no servidor em 30 dias).

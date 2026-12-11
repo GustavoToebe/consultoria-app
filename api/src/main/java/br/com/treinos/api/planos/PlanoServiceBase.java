@@ -277,17 +277,19 @@ public abstract class PlanoServiceBase<P extends PlanoBase, V extends VersaoBase
         return plano;
     }
 
-    /** "Replicar para o próximo ciclo": plano novo do mesmo aluno a partir da última versão publicada, uids novos. */
+    /**
+     * "Replicar para o próximo ciclo" (e Renovar, Copiar para outro período, Copiar de, Duplicar nesta pasta): plano novo do
+     * mesmo aluno a partir do RASCUNHO da origem, o que o treinador vê no editor (hotfix de 10/12: ler a versão publicada
+     * perdia o que foi editado e não publicado, como uma variação da dieta), com uids novos.
+     */
     @Transactional
     public PlanoDetalhe<C> replicar(UUID id, ReplicarRequest r) {
         P origem = buscar(id);
         exigirAlunoParaGravar(origem.getAlunoId());
-        String base = origem.getVersaoPublicada() == 0 ? origem.getRascunho()
-                : versao(origem, origem.getVersaoPublicada()).getConteudo();
         PastaPlano pasta = pastaDoAluno(r.pastaId(), origem.getAlunoId());
         if (pasta == null) exigirPeriodoNaFaixa(r.inicio(), r.fim());
         P novo = novoPlano(origem.getAlunoId(), r.titulo().trim(), pasta != null ? pasta.getInicio() : r.inicio(),
-                pasta != null ? pasta.getFim() : r.fim(), escrever(comUidsNovos(ler(base))));
+                pasta != null ? pasta.getFim() : r.fim(), escrever(comUidsNovos(ler(origem.getRascunho()))));
         if (pasta != null) {
             novo.definirPasta(pasta.getId());
         }

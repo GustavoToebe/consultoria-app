@@ -411,15 +411,15 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
 
   // 4. Editor de dieta (3 colunas: lista | refeição | TotalDoDia ao lado)
   await page.goto(`/treinador/dietas/${DIETA_ID}`);
-  await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
   await assentado(async () => {
     const totalDia = await caixa(titulo(page, 'Total do dia'));
-    const listaRefeicoes = await caixa(page.getByRole('heading', { name: /^Refeições \(/ }));
+    const listaRefeicoes = await caixa(page.getByTestId('titulo-das-refeicoes'));
     expect(totalDia.x).toBeGreaterThan(listaRefeicoes.x + listaRefeicoes.width);
-    // 09/12: no treino do aluno a seta subiu para a linha da trilha e o título começa na borda; na dieta a seta segue ao
-    // lado do título. A borda dos dois é a mesma: o título do treino começa onde começa a seta da dieta.
-    const bordaDieta = await caixa(page.getByRole('button', { name: 'Voltar', exact: true }));
-    expect(Math.abs(tituloTreinoX - bordaDieta.x)).toBeLessThanOrEqual(1);
+    // 10/12: a dieta do aluno ganhou o arranjo do treino do aluno (seta na linha da trilha, título na borda): os dois
+    // títulos começam no mesmo x (antes, o título do treino começava onde começava a seta da dieta).
+    const tituloDieta = await caixa(page.getByRole('heading', { level: 1 }));
+    expect(Math.abs(tituloTreinoX - tituloDieta.x)).toBeLessThanOrEqual(1);
   });
 
   // 5. Ajuda (28/11, tela larga do item da Ajuda; regra fina em `e2e/ajuda.spec.ts`): sem o teto de 1308, o conjunto ocupa a
@@ -497,7 +497,7 @@ test('capturas visuais em 1920 px (Automática), 3440 px (Automática) e 3440 px
     await capturar(page, `${prefixo}-editor-treino`);
 
     await page.goto(`/treinador/dietas/${DIETA_ID}`);
-    await expect(page.getByRole('heading', { name: /^Refeições \(/ })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
     await capturar(page, `${prefixo}-editor-dieta`);
 
     await page.goto('/treinador/ajuda');
@@ -537,7 +537,7 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     // a área, sem margem). Dentro do cartão, as linhas dos itens têm a largura dele (01/12, D4: antes paravam em 1184) e o
     // formulário do item aberto continua parando em 760, à esquerda (correção de 30/11: campos de 1400 px para valores curtos).
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-    await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     const tresNaMobilidade = largura >= 1920;
     // Ultralarga (linha >= 2300, plano sem-faixa-vazia-por-dentro-08-12, grupo D): índice + Resumo | seção | prévia do aluno ao vivo.
     const previaAoVivo = largura >= 2800;
@@ -705,7 +705,7 @@ for (const c of [
       expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
     }).toPass({ timeout: 5_000 });
     // Fixo ao rolar: rolada a tela, a coluna gruda logo abaixo da barra do editor (16 px), à vista.
-    const titulo = page.getByRole('heading', { name: /^Refeições \(/ });
+    const titulo = page.getByTestId('titulo-das-refeicoes');
     // O clique em "Ir para" rola a página com animação: espera assentar antes de medir (senão o "antes" pega o meio do movimento e a animação desfaz a rolagem do teste).
     let anterior = Number.NaN;
     await expect.poll(async () => { const y = (await caixa(titulo)).y; const parou = y === anterior; anterior = y; return parou; }, { intervals: [250] }).toBe(true);
@@ -713,7 +713,8 @@ for (const c of [
     await page.mouse.move(c.largura / 2, 600);
     await page.mouse.wheel(0, 3000);
     await expect(async () => {
-      const barra = await caixa(page.locator('#barra-do-editor'));
+      // Desde 10/12 o cabeçalho do editor de dieta rola junto com a página (sem barra grudada): a coluna gruda no topo da janela.
+      const barra = { y: 0, height: 0 };
       const total = await caixa(coluna);
       expect((await caixa(titulo)).y).toBeLessThan(antes - 100);
       expect(Math.abs(total.y - (barra.y + barra.height) - 16)).toBeLessThanOrEqual(3);

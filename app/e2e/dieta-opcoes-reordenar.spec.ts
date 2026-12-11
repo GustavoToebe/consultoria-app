@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Refeicao } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { conferirSombra } from './sombraDoArraste';
 
 /**
@@ -48,11 +48,12 @@ async function abrir(page: Page, largura: number, escuro = true) {
     'GET /alimentos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, plano: { ...DETALHE.plano, versao: 2 } } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   if (largura >= 1280) await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();
   else await page.getByRole('button', { name: '12:00 · Almoço, fechado' }).click();
   await expect(abas(page)).toBeVisible();
@@ -103,7 +104,7 @@ test('arrastar a aba B para o primeiro lugar: vira a A, conta no total, a compar
   await expect(aba(page, 'A')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#refeicao-almoco').getByRole('group', { name: 'Subtotal da refeição, opção A' })).toContainText('130');
 
-  await aviso(page, 'Opção B agora é a Opção A').getByRole('button', { name: 'Desfazer' }).click();
+  await aviso(page, 'Opção B agora é a Opção A').getByRole('button', { name: 'Desfazer', exact: true }).click();
   expect(await ordemDasAbas(page)).toBe('A 380 · B 130 · C vazia');
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
   expect(naoTratadas).toEqual([]);
@@ -171,7 +172,7 @@ test('sem arrastar, pelo teclado: o ⋯ move e anuncia a posição, "Tornar Opç
   await expect(aba(page, 'A')).toBeFocused();
   await expect(aba(page, 'A')).toHaveAttribute('aria-selected', 'true');
 
-  await aviso(page, 'Opção C agora é a Opção A').getByRole('button', { name: 'Desfazer' }).click();
+  await aviso(page, 'Opção C agora é a Opção A').getByRole('button', { name: 'Desfazer', exact: true }).click();
   expect(await ordemDasAbas(page)).toBe('A 380 · B vazia · C 130');
   await expect(aba(page, 'C')).toHaveAttribute('aria-selected', 'true');
   expect(naoTratadas).toEqual([]);

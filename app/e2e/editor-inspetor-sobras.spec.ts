@@ -153,7 +153,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DETALHE_DIETA },
     });
     await page.goto(`/treinador/dietas/${DIETA_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const itemDaLista = (n: number, titulo: string) => page.getByRole('button', { name: new RegExp(`^Refeição ${n} de 2: ${titulo}`) });
     if (duasColunas(largura)) {
@@ -224,7 +224,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: DETALHE_MOB },
     });
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-    await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const secao1 = page.getByRole('textbox', { name: 'Título da seção 1' });
     const secao2 = page.getByRole('textbox', { name: 'Título da seção 2' });

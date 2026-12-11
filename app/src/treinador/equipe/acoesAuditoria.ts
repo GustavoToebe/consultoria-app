@@ -1,9 +1,9 @@
 import { NOME_DA_VITRINE_DE_CONSULTORIAS } from '../../dominio/produto';
 
 export const ACOES_AUDITORIA:Record<string,string>={
-  LOGIN_SUCESSO:'Login realizado',LOGIN_BLOQUEADO:'Login bloqueado',SENHA_REDEFINIDA:'Senha redefinida pelo link do e-mail',SENHA_ALTERADA:'Senha alterada pelo próprio usuário',
+  LOGIN_SUCESSO:'Login realizado',LOGIN_BLOQUEADO:'Login bloqueado',SUPORTE_INICIADO:'Suporte da Central entrou',SUPORTE_ENCERRADO:'Suporte da Central saiu',SUPORTE_ESCRITA:'Suporte da Central alterou',SENHA_REDEFINIDA:'Senha redefinida pelo link do e-mail',SENHA_ALTERADA:'Senha alterada pelo próprio usuário',
   MFA_PREPARADO:'Verificação em duas etapas iniciada',MFA_ATIVADO:'Verificação em duas etapas ativada',MFA_DESATIVADO:'Verificação em duas etapas desativada',
-  USUARIO_CONVIDADO:'Convite de equipe criado',CONVITE_EQUIPE_ACEITO:'Convite de equipe aceito',CONVITE_EQUIPE_CANCELADO:'Convite de equipe cancelado',
+  USUARIO_CONVIDADO:'Convite de equipe criado',CONVITE_EQUIPE_ACEITO:'Convite de equipe aceito',CONVITE_EQUIPE_CODIGO_ENVIADO:'Código do convite de equipe enviado',CONVITE_EQUIPE_CANCELADO:'Convite de equipe cancelado',
   USUARIO_ALTERADO:'Membro editado',USUARIO_PERFIL_ALTERADO:'Perfil do membro alterado',USUARIO_DESATIVADO:'Membro desativado',USUARIO_LIMITE_DE_ALUNOS_ALTERADO:'Limite de alunos do membro alterado',
   PERFIL_CRIADO:'Perfil criado',PERFIL_ALTERADO:'Perfil editado',PERFIL_APAGADO:'Perfil excluído',PERFIL_DUPLICADO:'Perfil duplicado',
   ALUNO_CRIADO:'Aluno cadastrado',ALUNO_ALTERADO:'Aluno editado',ALUNO_SITUACAO:'Situação do aluno alterada',ALUNO_COMPROMISSOS_CANCELADOS:'Compromissos futuros cancelados ao inativar o aluno',ALUNO_CONVIDADO:'Convite de aluno criado',ALUNO_RESPONSAVEL_ALTERADO:'Responsável alterado no cadastro',ALUNO_META_DO_PESO_ALTERADA:'Meta do peso do aluno alterada',
@@ -27,7 +27,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   LESAO_REGISTRADA:'Lesão registrada',LESAO_ALTERADA:'Lesão editada',PESO_REGISTRADO:'Peso registrado',
   AVALIACAO_FISICA_REGISTRADA:'Avaliação física registrada',AVALIACAO_FISICA_ALTERADA:'Avaliação física editada',AVALIACAO_FISICA_EXCLUIDA:'Avaliação física excluída',
   IMPORTACAO_CONCLUIDA:'Importação de planilha confirmada',IMPORTACAO_DESFEITA:'Importação da planilha completa desfeita',IMPORTACAO_RESPOSTAS_ESQUECIDAS:'Respostas salvas da planilha completa esquecidas',IMPORTACAO_ASSISTIDA_CONCLUIDA:'Importação assistida confirmada',
-  ATUALIZACAO_FEEDBACK:'Feedback de atualização enviado ou editado',MARCA_ALTERADA:'Marca alterada',CONSULTORIA_META_DO_PESO_ALTERADA:'Meta do peso padrão alterada',CONSULTORIA_MODO_DO_EDITOR_ALTERADO:'Modo padrão do editor de treino alterado',TOTAIS_DO_TREINO_ALTERADOS:'Totais de volume e séries alterados',TEXTO_DA_FASE_DO_CICLO_ALTERADO:'Texto de uma fase do ciclo alterado',
+  ATUALIZACAO_FEEDBACK:'Feedback de atualização enviado ou editado',ATUALIZACAO_REVISADA:'Atualização marcada como revisada (sem feedback)',MARCA_ALTERADA:'Marca alterada',CONSULTORIA_META_DO_PESO_ALTERADA:'Meta do peso padrão alterada',CONSULTORIA_MODO_DO_EDITOR_ALTERADO:'Modo padrão do editor de treino alterado',TOTAIS_DO_TREINO_ALTERADOS:'Totais de volume e séries alterados',TEXTO_DA_FASE_DO_CICLO_ALTERADO:'Texto de uma fase do ciclo alterado',
   LOGO_ALTERADA:'Logo alterada',LOGO_REMOVIDA:'Logo removida',
   PLANO_COMERCIAL_CRIADO:'Plano comercial criado',PLANO_COMERCIAL_ALTERADO:'Plano comercial editado',PLANO_COMERCIAL_ARQUIVADO:'Plano comercial arquivado',
   CONTRATACAO_CRIADA:'Plano comercial contratado por um aluno',CONTRATACAO_ALTERADA:'Contratação alterada',CONTRATACAO_PAUSADA:'Contratação pausada',

@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, Atualizacao, ConteudoDieta, DemonstracaoDoAluno, EtapaRegistrada, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno, VersaoDetalhe } from '../api/tipos';
+import type { AnamneseDetalhe, Atualizacao, DemonstracaoDoAluno, EtapaRegistrada, DietaDoAluno, MobilidadeDoAluno, OrigemDaReferencia, PainelAluno } from '../api/tipos';
 import { nomeDoBanco, prepararEsquema, type BancoSql, type ConexaoSql, type FabricaBanco, type ValorSql } from './banco';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
@@ -376,11 +376,11 @@ export class RepositorioSqlite implements RepositorioLocal {
     return this.emFila(false, async (b) => (await this.lerDocumento<boolean>(b, 'pacoteRecusado')) === true);
   }
 
-  lerDieta(): Promise<VersaoDetalhe<ConteudoDieta> | null> {
-    return this.emFila(null, (b) => this.lerDocumento<VersaoDetalhe<ConteudoDieta>>(b, 'dieta'));
+  lerDieta(): Promise<DietaDoAluno | null> {
+    return this.emFila(null, (b) => this.lerDocumento<DietaDoAluno>(b, 'dieta'));
   }
 
-  salvarDieta(dieta: VersaoDetalhe<ConteudoDieta> | null): Promise<void> {
+  salvarDieta(dieta: DietaDoAluno | null): Promise<void> {
     return this.emFila(undefined, (b) => this.gravarDocumento(b, 'dieta', dieta));
   }
 

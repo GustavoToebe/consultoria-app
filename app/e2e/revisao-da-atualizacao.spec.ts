@@ -86,6 +86,8 @@ const FICHA: AlunoDetalhe = {
   emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false,
 };
 
+const EXPLICACAO = "O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'. Marcar como revisada tira da fila sem enviar nada ao aluno.";
+
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'ATUALIZACAO_RESPONDER', 'TREINO_LER', 'DIETA_LER', 'ERGOGENICO_LER'];
 
 function rotas(o: { atual?: Atualizacao; historico?: Atualizacao[]; extra?: RespostasApi } = {}): RespostasApi {
@@ -136,7 +138,7 @@ for (const largura of [390, 1280, 1920, 3440]) {
     test(`revisão: resumo com o que mudou, feedback, prescrito e respostas (${largura}px, ${tema})`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, largura === 1280 ? 720 : 900, { escuro });
       // Linha do topo: o efeito do feedback (D7 de 02/12).
-      await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toBeVisible();
+      await expect(page.getByText(EXPLICACAO, { exact: true })).toBeVisible();
       // "O que mudou": só fatos, anterior → atual, desde a atualização anterior.
       const mudou = page.getByRole('list').filter({ has: page.getByText('Sono', { exact: true }) });
       await expect(page.getByText('desde a atualização de 23/10', { exact: true })).toBeVisible();
@@ -251,7 +253,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Aguardando envio', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/^O que mudou/)).toHaveCount(0);
-    await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(EXPLICACAO, { exact: true })).toHaveCount(0);
     await capturar(page, `revisao-${largura}-aguardando`);
 
     const revisada: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', feedback: { texto: 'Ótima semana, siga assim.', em: '2026-11-21T10:00:00Z', editadoEm: null, naoLido: true } };
@@ -260,13 +262,38 @@ for (const largura of [390, 1280]) {
     await page.reload();
     await expect(page.getByText('Ótima semana, siga assim.', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Editar feedback' })).toBeVisible();
-    await expect(page.getByText("O aluno recebe seu feedback e a atualização sai da fila 'Para revisar'.", { exact: true })).toHaveCount(0);
+    await expect(page.getByText(EXPLICACAO, { exact: true })).toHaveCount(0);
     await expect(page.getByText('Revisada', { exact: true }).first()).toBeVisible();
     await capturar(page, `revisao-${largura}-revisada`);
   });
 }
 
 for (const largura of [390, 1280]) {
+  // 10/12: o treinador já agiu (pasta nova) e não quer escrever feedback; a atualização tinha de sair de "Para revisar".
+  test(`revisão: marcar como revisada sem feedback (${largura}px)`, async ({ page }) => {
+    const revisada: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', versao: 2 };
+    const { naoTratadas, errosDaPagina, pedidos } = await abrir(page, largura, 900, { extra: { [`POST /atualizacoes/${ID}/revisar`]: { corpo: revisada } } });
+    const marcar = page.getByRole('button', { name: 'Marcar como revisada' });
+    await expect(marcar).toBeEnabled();
+    // Com texto digitado, marcar perderia o rascunho: fica desabilitado até enviar ou apagar.
+    const campo = page.getByLabel('Seu feedback para o aluno', { exact: true });
+    await campo.fill('Rascunho fictício.');
+    await expect(marcar).toBeDisabled();
+    await expect(page.getByText('Envie o feedback ou apague o texto.', { exact: true })).toBeVisible();
+    await campo.fill('');
+    await marcar.click();
+    await expect(page.getByText('Atualização marcada como revisada.', { exact: true })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/atualizacoes/${ID}/revisar`).map((p) => p.corpo)).toEqual([{ versao: 1 }]);
+    await expect(marcar).toHaveCount(0);
+    await expect(page.getByText(EXPLICACAO, { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Revisada', { exact: true }).first()).toBeVisible();
+    // O feedback continua possível depois.
+    await expect(campo).toBeVisible();
+    await capturar(page, `revisao-${largura}-marcada-sem-feedback`);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
   test(`revisão: "O que mudou" traz os itens do plano marcados (${largura}px)`, async ({ page }) => {
     // A atual tem a pergunta de itens; a anterior não tinha: a linha mostra só o fato de agora, sem seta.
     const modelo: ConteudoQuestionario = { ...MODELO, secoes: [{ ...MODELO.secoes[0], perguntas: [...MODELO.secoes[0].perguntas,

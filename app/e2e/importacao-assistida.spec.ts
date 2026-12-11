@@ -935,8 +935,10 @@ for (const largura of [390, 1280]) {
           return route.fulfill({ status: 204 });
         },
       });
+      // 10/12: o dicionário é uma aba da Importação; o endereço antigo leva a ela.
       await page.goto('/treinador/importacao/dicionario');
-      await expect(page.getByRole('heading', { level: 1, name: 'Dicionário da importação' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'Importação' })).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'Dicionário', exact: true })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByText('Supino inclinado')).toBeVisible();
       await capturar(page, `importacao-dicionario-${largura}`);
       await page.getByRole('button', { name: 'Remover “sup inc” do dicionário' }).click();

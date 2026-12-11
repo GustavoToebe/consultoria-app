@@ -146,6 +146,10 @@ class ArquiteturaTest {
             "br.com.treinos.api.importacao.ImportacaoRetencao",
             "br.com.treinos.api.conta.ContaLocalRepositorio",
             "br.com.treinos.api.integracao.IntegracaoRepositorio",
+            // V149: código de suporte da Central (tabela global, só o hash; lido pelo filtro JWT antes de saber a consultoria,
+            // por id ou hash; a consultoria sai da própria linha; a lista da auditoria e o usuário técnico filtram consultoria_id
+            // explícito, que vem da linha do código)
+            "br.com.treinos.api.integracao.SuporteRepositorio",
             "br.com.treinos.api.privacidade.AnonimizacaoRepositorio",
             "br.com.treinos.api.fotos.FotoRemocaoRepositorio",
             "br.com.treinos.api.inscricoes.InscricaoBusca",

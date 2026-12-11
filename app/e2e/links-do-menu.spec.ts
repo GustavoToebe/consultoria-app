@@ -5,7 +5,7 @@ import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api
 /** Itens de navegação são links de verdade na web: botão direito e Ctrl+clique abrem em nova guia. Só dados fictícios. */
 const ID = 'f0000000-0000-4000-8000-000000000001';
 
-/** Permissões completas para que Acompanhamento, Negócio e Configurações tenham 4 itens cada (mesma altura no submenu). */
+/** Permissões completas para que Vendas e Gestão tenham 2 itens cada (mesma altura no submenu). */
 const PERMISSOES_COMPLETAS = [
   ...PERMISSOES_TREINADOR,
   'ATUALIZACAO_LER',
@@ -144,19 +144,19 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   };
 
   // Caso A — Alternância contínua entre grupos (incluindo grupos com o mesmo número de itens e mesma altura).
-  let itensNegocio = 0;
-  let itensConfiguracoes = 0;
-  for (const nome of ['Acompanhamento', 'Conteúdo', 'Negócio', 'Configurações', 'Negócio', 'Configurações', 'Acompanhamento'] as const) {
+  let itensVendas = 0;
+  let itensGestao = 0;
+  for (const nome of ['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão', 'Vendas', 'Gestão', 'Acompanhamento'] as const) {
     await grupo(nome).hover();
     await conferirAbertoEVisivel(nome);
-    if (nome === 'Negócio') itensNegocio = await submenu('Negócio').getByRole('menuitem').count();
-    if (nome === 'Configurações') itensConfiguracoes = await submenu('Configurações').getByRole('menuitem').count();
+    if (nome === 'Vendas') itensVendas = await submenu('Vendas').getByRole('menuitem').count();
+    if (nome === 'Gestão') itensGestao = await submenu('Gestão').getByRole('menuitem').count();
   }
-  expect(itensNegocio).toBe(4);
-  expect(itensConfiguracoes).toBe(itensNegocio);
+  expect(itensVendas).toBe(2);
+  expect(itensGestao).toBe(itensVendas);
 
   // Caso B — Conflito hover + clique imediato + segundo clique no mesmo ícone mantém o submenu aberto e visível.
-  for (const nome of ['Negócio', 'Configurações'] as const) {
+  for (const nome of ['Vendas', 'Gestão'] as const) {
     await grupo(nome).hover();
     await conferirAbertoEVisivel(nome);
     await grupo(nome).click();
@@ -168,56 +168,56 @@ test('no editor de modelo de treino (tema escuro, menu minimizado): hover, cliqu
   // Caso C — Travessia do ícone até o submenu pelo vão de 16 px com pausa maior que 200 ms.
   await page.mouse.click(900, 400);
   await expect(menu.getByRole('menu')).toHaveCount(0);
-  await grupo('Negócio').hover();
-  await conferirAbertoEVisivel('Negócio');
-  const caixaIconeNegocio = (await grupo('Negócio').boundingBox())!;
-  await page.mouse.move(caixaIconeNegocio.x + caixaIconeNegocio.width + 8, caixaIconeNegocio.y + caixaIconeNegocio.height / 2);
+  await grupo('Vendas').hover();
+  await conferirAbertoEVisivel('Vendas');
+  const caixaIconeVendas = (await grupo('Vendas').boundingBox())!;
+  await page.mouse.move(caixaIconeVendas.x + caixaIconeVendas.width + 8, caixaIconeVendas.y + caixaIconeVendas.height / 2);
   await page.waitForTimeout(260);
-  await conferirAbertoEVisivel('Negócio');
-  const financeiro = submenu('Negócio').getByRole('menuitem', { name: 'Financeiro', exact: true });
-  await financeiro.hover();
-  await conferirAbertoEVisivel('Negócio');
-  await expect(financeiro).toBeVisible();
+  await conferirAbertoEVisivel('Vendas');
+  const interessados = submenu('Vendas').getByRole('menuitem', { name: /^Interessados/ });
+  await interessados.hover();
+  await conferirAbertoEVisivel('Vendas');
+  await expect(interessados).toBeVisible();
 
-  // Caso D1 — Travessia diagonal em 1280×720 raspando em Configurações: hover em Negócio até o último item.
+  // Caso D1 — Travessia diagonal em 1280×720 raspando em Gestão: hover em Vendas até o último item.
   await page.mouse.click(900, 400);
   await expect(menu.getByRole('menu')).toHaveCount(0);
-  await grupo('Negócio').hover();
-  await conferirAbertoEVisivel('Negócio');
-  const caixaNegocioHover = (await grupo('Negócio').boundingBox())!;
-  const ultimoItemNegocio = submenu('Negócio').getByRole('menuitem').last();
-  const caixaUltimoNegocio = (await ultimoItemNegocio.boundingBox())!;
-  await page.mouse.move(caixaNegocioHover.x + caixaNegocioHover.width / 2, caixaNegocioHover.y + caixaNegocioHover.height / 2);
-  await page.mouse.move(caixaUltimoNegocio.x + caixaUltimoNegocio.width / 2, caixaUltimoNegocio.y + caixaUltimoNegocio.height / 2, { steps: 20 });
-  await conferirAbertoEVisivel('Negócio');
-  await expect(ultimoItemNegocio).toBeVisible();
+  await grupo('Vendas').hover();
+  await conferirAbertoEVisivel('Vendas');
+  const caixaVendasHover = (await grupo('Vendas').boundingBox())!;
+  const ultimoItemVendas = submenu('Vendas').getByRole('menuitem').last();
+  const caixaUltimoVendas = (await ultimoItemVendas.boundingBox())!;
+  await page.mouse.move(caixaVendasHover.x + caixaVendasHover.width / 2, caixaVendasHover.y + caixaVendasHover.height / 2);
+  await page.mouse.move(caixaUltimoVendas.x + caixaUltimoVendas.width / 2, caixaUltimoVendas.y + caixaUltimoVendas.height / 2, { steps: 20 });
+  await conferirAbertoEVisivel('Vendas');
+  await expect(ultimoItemVendas).toBeVisible();
 
-  // Caso D2 — Em janela baixa (1280×520), topoDoSubmenu empurra Configurações para cima; travessia diagonal subindo sobre Negócio.
+  // Caso D2 — Em janela baixa (1280×520), topoDoSubmenu empurra Gestão para cima; travessia diagonal subindo sobre Vendas.
   await page.setViewportSize({ width: 1280, height: 520 });
   await page.mouse.click(900, 300);
   await expect(menu.getByRole('menu')).toHaveCount(0);
-  await grupo('Configurações').hover();
-  await conferirAbertoEVisivel('Configurações');
-  const caixaConfig = (await grupo('Configurações').boundingBox())!;
-  const primeiroItemConfig = submenu('Configurações').getByRole('menuitem').first();
+  await grupo('Gestão').hover();
+  await conferirAbertoEVisivel('Gestão');
+  const caixaConfig = (await grupo('Gestão').boundingBox())!;
+  const primeiroItemConfig = submenu('Gestão').getByRole('menuitem').first();
   const caixaPrimeiroConfig = (await primeiroItemConfig.boundingBox())!;
   await page.mouse.move(caixaConfig.x + caixaConfig.width / 2, caixaConfig.y + caixaConfig.height / 2);
   await page.mouse.move(caixaPrimeiroConfig.x + caixaPrimeiroConfig.width / 2, caixaPrimeiroConfig.y + caixaPrimeiroConfig.height / 2, { steps: 20 });
-  await conferirAbertoEVisivel('Configurações');
+  await conferirAbertoEVisivel('Gestão');
   await expect(primeiroItemConfig).toBeVisible();
 
-  // Caso D3 — Em 1280×720 com clique em Negócio, travessia diagonal até o último item e clique acionam a navegação.
+  // Caso D3 — Em 1280×720 com clique em Gestão, travessia diagonal até o último item e clique acionam a navegação.
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.mouse.click(900, 400);
   await expect(menu.getByRole('menu')).toHaveCount(0);
-  await grupo('Negócio').click();
-  await conferirAbertoEVisivel('Negócio');
-  const caixaNegocioClique = (await grupo('Negócio').boundingBox())!;
-  const ultimoDestino = submenu('Negócio').getByRole('menuitem').last();
+  await grupo('Gestão').click();
+  await conferirAbertoEVisivel('Gestão');
+  const caixaGestaoClique = (await grupo('Gestão').boundingBox())!;
+  const ultimoDestino = submenu('Gestão').getByRole('menuitem').last();
   const caixaUltimoDestino = (await ultimoDestino.boundingBox())!;
-  await page.mouse.move(caixaNegocioClique.x + caixaNegocioClique.width / 2, caixaNegocioClique.y + caixaNegocioClique.height / 2);
+  await page.mouse.move(caixaGestaoClique.x + caixaGestaoClique.width / 2, caixaGestaoClique.y + caixaGestaoClique.height / 2);
   await page.mouse.move(caixaUltimoDestino.x + caixaUltimoDestino.width / 2, caixaUltimoDestino.y + caixaUltimoDestino.height / 2, { steps: 20 });
-  await conferirAbertoEVisivel('Negócio');
+  await conferirAbertoEVisivel('Gestão');
   await ultimoDestino.click();
   await expect(page).toHaveURL(/\/treinador\/numeros/);
   await expect(menu.getByRole('menu')).toHaveCount(0);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita } from '../src/api/tipos';
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 
 /**
  * Ajustes do editor de dieta (04/11): observação e modo de preparo numa seção recolhível (27/11: fechada vazia, aberta
@@ -77,10 +77,11 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       'GET /ergogenicos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     const duas = largura >= 1280;
     const adicionar = page.getByRole('button', { name: 'Adicionar refeição' });
     if (duas) {
@@ -122,7 +123,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       expect(unidade.x).toBeGreaterThan(qtd.x + qtd.width - 1);
       expect(Math.abs(unidade.y + unidade.height - (qtd.y + qtd.height))).toBeLessThan(12);
     }
-    await capturar(page, `refeicao-${sufixo}`, page.getByRole('heading', { name: 'Refeições (2)' }));
+    await capturar(page, `refeicao-${sufixo}`, page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ }));
     // Abrir o leite fecha o pão: a unidade dele (ml) aparece e a do pão some.
     const leite = page.getByRole('button', { name: /^Leite fictício, (quantidade|falta a quantidade)/ });
     await leite.click();
@@ -225,7 +226,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
     });
     await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
     // A refeição já está aberta (sem lista ao lado nem cartão para abrir).
     await expect(page.getByRole('textbox', { name: 'Nome' }).last()).toHaveValue('Café da manhã');
     await expect(page.getByRole('group', { name: 'Refeições do plano' })).toHaveCount(0);
@@ -261,6 +262,7 @@ for (const largura of [390, 1280]) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO_DIETA },
       [`PUT /receitas/${MODELO_ID}/conteudo`]: { corpo: { ...MODELO_DIETA, versao: 2 } },
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
@@ -268,7 +270,7 @@ for (const largura of [390, 1280]) {
 
     // Modelo: o objetivo e o profissional ficam; a data de início não existe e a antiga não é regravada.
     await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     // Cabeçalho do modelo (30/11, como o do treino): o nome é o título, com o lápis; sem o cartão "Sobre o modelo".
     await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia padrão' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Editar nome' })).toBeVisible();
@@ -285,7 +287,7 @@ for (const largura of [390, 1280]) {
 
     // Dieta do aluno: o campo continua.
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await page.getByRole('button', { name: /Configuração do plano/ }).click();
     await expect(page.getByText('Data de início (opcional)')).toBeVisible();
     await expect(page.getByLabel('Profissional (opcional)')).toBeVisible();
@@ -306,15 +308,16 @@ for (const largura of [390, 1280]) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, plano: { ...DETALHE.plano, versao: 2 } } },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
 
     // Refeição nova, sem digitar o nome: o rascunho já leva "Refeição 3" (o validador recusa nome vazio na publicação).
     await page.getByRole('button', { name: 'Adicionar refeição' }).click();
-    await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
     // A refeição nova é a única aberta; a Suplementação, mais abaixo, também tem campos "Nome".
     const nome = page.getByRole('textbox', { name: 'Nome', exact: true }).first();
     await expect(nome).toHaveValue('Refeição 3');
@@ -355,10 +358,11 @@ for (const largura of [390, 1280]) {
       'GET /alimentos': { corpo: [FARINHA] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho: conteudo } },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
     // A refeição única nasce aberta (18/11: uma seção só abre sozinha), sem o clique que o celular pedia.
     await expect(page.getByRole('button', { name: 'Lanche, fechado' })).toHaveCount(0);
 
@@ -397,24 +401,27 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho: conteudo } },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
     const adicionar = page.getByRole('button', { name: 'Adicionar refeição' });
     // O botão na borda de baixo da janela: é onde a pessoa está ao tocar, e a refeição nova nasce logo abaixo dele.
     // Clique pelo mouse na posição, sem o auto-rolar do `click()` do Playwright (que já centralizaria o botão e esconderia o defeito).
     await adicionar.evaluate((el) => el.scrollIntoView({ block: 'end' }));
     const ponto = (await adicionar.boundingBox())!;
     await page.mouse.click(ponto.x + ponto.width / 2, ponto.y + ponto.height / 2);
-    await expect(page.getByRole('heading', { name: 'Refeições (4)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)4 refeiç/ })).toBeVisible();
     const nome = page.getByRole('textbox', { name: 'Nome', exact: true }).first();
     await expect(nome).toHaveValue('Refeição 4');
     // A tela andou até a refeição nova: o cartão começa logo abaixo da barra grudada, como o exercício aberto do treino
     // (sem o conserto o cartão ficava onde nasceu, com o campo Nome colado na borda de baixo). A rolagem é assíncrona: poll.
     const cartao = page.locator('[id^="refeicao-"]').last();
+    // Desde 10/12, com o menu lateral o cabeçalho rola junto e não há barra grudada: a referência é o topo da janela.
+    const comBarra = largura < 768;
     const folgaSobAbarra = async () => {
-      const [c, barra] = [await cartao.boundingBox(), await page.locator('#barra-do-editor').boundingBox()];
+      const [c, barra] = [await cartao.boundingBox(), comBarra ? await page.locator('#barra-do-editor').boundingBox() : { y: 0, height: 0 }];
       return c && barra ? Math.round(c.y - (barra.y + barra.height)) : null;
     };
     await expect.poll(folgaSobAbarra).toBeLessThanOrEqual(24);

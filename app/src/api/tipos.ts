@@ -66,6 +66,8 @@ export interface PerfilDaEquipe { id:string; nome:string; acessoTotal:boolean; s
 export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 
 export interface EuResponse {
+  /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
+  suporte?: { operadorNome: string; expiraEm: string };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;
@@ -160,9 +162,15 @@ export interface NotaInternaDosTermos {
 /** `GET /publico/termos` (sem login): os mesmos documentos do `GET /termos` (com o contato genérico), sem o aceite. */
 export type TermosPublicos = Omit<TermosVigentes, 'aceito' | 'aceitoEm' | 'notasInternas'>;
 
-/** `POST /publico/convites-equipe/consultar`: só a marca da consultoria (nada de quem foi convidado). */
+/**
+ * `POST /publico/convites-equipe/consultar`: a marca da consultoria, o papel (nome do perfil), o e-mail convidado mascarado
+ * ("m***@exemplo.com") e se o aceite pede o código de 6 dígitos do e-mail (o convite da Central não pede).
+ */
 export interface ConviteEquipePublico {
   consultoria: Marca;
+  papel: string;
+  emailMascarado: string;
+  exigeCodigo: boolean;
 }
 
 export interface ConvitePublico {
@@ -1958,6 +1966,19 @@ export interface MobilidadeAtual {
   pastaAtual: boolean;
 }
 
+/**
+ * `GET /aluno/dieta`: a dieta vigente (nula = sem dieta publicada) e a pasta dela, como na mobilidade. `pastaAtual` falso =
+ * dieta de um plano anterior (a pasta atual do aluno ainda não tem dieta publicada): a tela Dieta avisa.
+ */
+export interface DietaAtual {
+  dieta: VersaoDetalhe<ConteudoDieta> | null;
+  pastaConcluidaEm: string | null;
+  pastaAtual: boolean;
+}
+
+/** A dieta que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = sem faixa). */
+export type DietaDoAluno = VersaoDetalhe<ConteudoDieta> & Partial<Omit<DietaAtual, 'dieta'>>;
+
 /** A mobilidade que o aparelho guarda: a versão com a pasta dela (ausente no que foi salvo antes do campo = não trava). */
 export type MobilidadeDoAluno = VersaoDetalhe<ConteudoMobilidadeApi> & Partial<Omit<MobilidadeAtual, 'mobilidade'>>;
 
@@ -2109,6 +2130,8 @@ export interface ConfiguracaoDeFotos { habilitado: boolean; maximoPorPergunta: n
 export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' | 'nomeAluno' | 'dataAtualizacao' | 'fase' | 'diasParaData' | 'diasDeAtraso' | 'atrasoAte'> & {
   /** Quantos pontos de atenção a atualização teve no envio; nulo sem permissão ou com a chave desligada (nunca 0 inventado). */
   pontosDeAtencao?: number | null;
+  /** Enviada de uma pasta que não é mais a vigente (só em "Para revisar"); a lista diz "Plano anterior". */
+  pastaAnterior?: boolean;
 };
 /** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
 export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }

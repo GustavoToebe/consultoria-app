@@ -64,7 +64,7 @@ async function abrir(page: Page, tela: (typeof TELAS)[number]) {
     [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
   });
   await page.goto(tela === 'aluno' ? `/treinador/dietas/${PLANO_ID}` : `/treinador/planejamento/modelo/${MODELO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible({ timeout: 30_000 });
 }
 
 for (const tela of TELAS) for (const largura of LARGURAS) for (const tema of TEMAS) {

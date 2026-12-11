@@ -41,6 +41,13 @@ interface Props {
   cabecalhoGrudado?: boolean;
   /** A partir de qual faixa entra a 3ª coluna (`dominio/colunasDoEditor.tresColunas`): `'larga'` no treino; o padrão preserva dieta e mobilidade. */
   tresDesde?: 'larga' | 'ultralarga';
+  /**
+   * Cabeçalho que rola (editor de treino do aluno, 10/12): onde `cabecalhoUnico` vale (web, 768 px ou mais) o `cabecalho`
+   * (título, selos e ações) fica no topo da página e sai de vista ao rolar, sem faixa grudada nem versão compacta; a `barra`,
+   * se vier, também rola logo abaixo dele. As colunas `FixoAbaixoDaBarra` grudam a 16 px do topo. Vale mais que
+   * `cabecalhoGrudado`. Abaixo de 768 px, a barra grudada de sempre. Padrão: desligado (os outros editores não mudam).
+   */
+  cabecalhoRola?: boolean;
 }
 
 /** O cabeçalho único gruda só na web e com o menu lateral (768 px): abaixo disso título, subtítulo e três botões não cabem. */
@@ -67,7 +74,7 @@ const GRUDADA_EMBAIXO = { position: 'sticky', bottom: 0, zIndex: 10 } as unknown
  * sessões. Na web a barra vem logo depois do cabeçalho e gruda no topo da rolagem (`sticky`); no celular nativo, sem
  * `sticky`, ela fica fora da rolagem, acima do conteúdo.
  */
-export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDITOR, rodape, colunas, cabecalhoGrudado, tresDesde = 'ultralarga' }: Props) {
+export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDITOR, rodape, colunas, cabecalhoGrudado, tresDesde = 'ultralarga', cabecalhoRola }: Props) {
   const { cores, preferencias } = useTema();
   // Medida na raiz, que acompanha a janela: o `View` do conteúdo tem `maxWidth` e mediria a si mesmo (a tela oscilaria).
   const { largura: larguraMedida, faixa, aoMedir } = useFaixaDeLargura();
@@ -83,10 +90,11 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
   const recuoLateral = respiroLateralDaTela(faixaEfetiva) ?? espaco(2);
   const web = Platform.OS === 'web';
   // O cabeçalho vira a faixa grudada; a barra (se vier) vai junto, abaixo dele. No nativo nunca (`cabecalhoUnico` exige web).
-  const grudado = !!cabecalhoGrudado && cabecalhoUnico(janela, web);
+  const rolante = !!cabecalhoRola && cabecalhoUnico(janela, web);
+  const grudado = !rolante && !!cabecalhoGrudado && cabecalhoUnico(janela, web);
   const barraGrudada = useRef<View>(null);
   // `grudado` nas dependências: ao cruzar 768 px o elemento grudado é outro e o ouvinte precisa dele.
-  useEffect(() => (web ? semFocoDebaixoDaBarra(barraGrudada.current as unknown as HTMLElement | null) : undefined), [web, grudado]);
+  useEffect(() => (web ? semFocoDebaixoDaBarra(barraGrudada.current as unknown as HTMLElement | null) : undefined), [web, grudado, rolante]);
   // O mesmo para o rodapé grudado embaixo (Voltar e Validar da importação): o foco não fica atrás dele.
   const rodapeGrudado = useFocoAcimaDoRodape(web && !!rodape);
   const fundo = useFundoDaArea();
@@ -96,7 +104,7 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
   const bordaDaBarra = { borderColor: cores.borda };
   const fundoDaBarra = { backgroundColor: fundo, ...bordaDaBarra };
   return (
-    <ContextoDaBarra.Provider value={alturaDaBarra}>
+    <ContextoDaBarra.Provider value={rolante ? 0 : alturaDaBarra}>
     <ProvedorDeColunas value={duas}>
     <ProvedorDeTresColunas value={tres}>
     <SafeAreaView edges={['top']} style={[estilos.raiz, { backgroundColor: fundo }]} onLayout={aoMedir}>
@@ -107,7 +115,8 @@ export function TelaDoEditor({ cabecalho, barra, children, largura = LARGURA_EDI
             {grudado ? null : cabecalho}
             {/* Na web o conteúdo passa por baixo das barras grudadas: vidro (D11). No nativo elas ficam fora da rolagem, sólidas.
                 Grudado, a faixa é o cabeçalho (com a barra embaixo, se houver): `ID_DA_BARRA` e a altura medida passam a ser dela. */}
-            {web ? (
+            {rolante ? barra : null}
+            {web && !rolante ? (
               <Vidro ref={barraGrudada} nativeID={ID_DA_BARRA} onLayout={(e) => setAlturaDaBarra(e.nativeEvent.layout.height)}
                 estilo={[GRUDADA, grudado ? estilos.cabecalhoGrudado : estilos.barraGrudada, bordaDaBarra, { marginHorizontal: -recuoLateral, paddingHorizontal: recuoLateral }]}>
                 {grudado ? cabecalho : barra}
@@ -182,18 +191,20 @@ export function mostrarAbaixoDaBarra(id: string, forcar = false): void {
   if (Platform.OS !== 'web') return;
   requestAnimationFrame(() => {
     const alvo = document.getElementById(id);
+    // Sem barra grudada (`cabecalhoRola`), a base é o topo da rolagem do próprio alvo.
     const barra = document.getElementById(ID_DA_BARRA);
-    if (!alvo || !barra) return;
-    const topo = alvo.getBoundingClientRect().top;
-    if (!forcar && topo >= barra.getBoundingClientRect().bottom && topo < window.innerHeight) return;
+    if (!alvo) return;
     // A conta na mão, na rolagem da barra: `scrollIntoView` com `scroll-margin-top` deixava o alvo no topo, sob a barra,
     // quando um ancestral tem `overflow: hidden` (o cartão da sessão no celular).
-    let rolagem = barra.parentElement;
+    let rolagem = (barra ?? alvo).parentElement;
     while (rolagem && !/(auto|scroll)/.test(getComputedStyle(rolagem).overflowY)) rolagem = rolagem.parentElement;
     if (!rolagem) return;
+    const topo = alvo.getBoundingClientRect().top;
+    const baseVisivel = barra ? barra.getBoundingClientRect().bottom : rolagem.getBoundingClientRect().top;
+    if (!forcar && topo >= baseVisivel && topo < window.innerHeight) return;
     // A base da barra depois de rolar: grudada (`top: 0`) no topo da rolagem. Com a página no início a barra ainda está
     // abaixo do cabeçalho, e medir a posição de agora deixava o alvo ~96 px abaixo dela.
-    const baseGrudada = rolagem.getBoundingClientRect().top + barra.offsetHeight;
+    const baseGrudada = rolagem.getBoundingClientRect().top + (barra?.offsetHeight ?? 0);
     rolagem.scrollTop += topo - baseGrudada - espaco(1);
   });
 }

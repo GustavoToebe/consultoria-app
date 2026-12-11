@@ -46,6 +46,7 @@ import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import org.springframework.security.core.context.SecurityContextHolder;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.PlanoTreino;
@@ -102,6 +103,7 @@ public class GravacaoDaPlanilha {
     private static final int LOTE = 500;
 
     private final ExercicioRepository exercicios;
+    private final br.com.treinos.api.auth.UsuarioRepository usuarios;
     private final AlimentoRepository alimentos;
     private final ErgogenicoRepository ergogenicos;
     private final AlunoRepository alunos;
@@ -132,7 +134,9 @@ public class GravacaoDaPlanilha {
                               PlanoDaConsultoria plano, ConsultoriaRepository consultorias, Auditoria auditoria,
                               VideoUrls videos, ValidadorTreino validador, JsonMapper json, GuardaDasRespostas guarda,
                               LimiteDoTreinador limiteDoTreinador, AcessoAutomaticoDoAluno acessoAutomatico,
-                              LinhasDaImportacao linhas, EntityManager entityManager, PlatformTransactionManager transacoes) {
+                              LinhasDaImportacao linhas, EntityManager entityManager, PlatformTransactionManager transacoes,
+                              br.com.treinos.api.auth.UsuarioRepository usuarios) {
+        this.usuarios = usuarios;
         this.limiteDoTreinador = limiteDoTreinador;
         this.acessoAutomatico = acessoAutomatico;
         this.linhas = linhas;
@@ -251,14 +255,14 @@ public class GravacaoDaPlanilha {
                             "Seu plano não tem vaga para todos os alunos ativos desta planilha.");
                 }
                 // O importador é o responsável de todo aluno novo.
-                limiteDoTreinador.exigirVaga(eu.usuarioId(), ativos, null);
+                limiteDoTreinador.exigirVaga(usuarios.responsavelDosNovos(TenantContext.get(), eu), ativos, null);
             }
 
             Map<Dono, UUID> novos = new HashMap<>();
             for (AlunoNovo a : m.alunosNovos()) {
                 Aluno aluno = new Aluno(a.nome(), a.email(), a.objetivo(), a.observacoes(), null);
                 aluno.alterarSituacao(a.ativo(), Instant.now());
-                aluno.alterarResponsavel(eu.usuarioId());
+                aluno.alterarResponsavel(usuarios.responsavelDosNovos(TenantContext.get(), eu));
                 aluno.guardarTelefoneSemAcesso(a.telefone()); // sem acesso: o telefone fica no cadastro (V048)
                 aluno.marcarImportacao(id);
                 alunos.save(aluno);
@@ -362,6 +366,13 @@ public class GravacaoDaPlanilha {
     }
 
     /** O que a montagem precisa da consultoria, lido pelos repositórios (já filtrados pelo {@code @TenantId}). */
+    /** As vagas da prévia são as de quem fica responsável pelos alunos novos (no suporte, não é o técnico). */
+    private UUID responsavelDaSessao(UUID importador) {
+        return SecurityContextHolder.getContext().getAuthentication() != null
+                && SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof UsuarioAutenticado eu && eu.suporte()
+                ? usuarios.responsavelDosNovos(TenantContext.get(), eu) : importador;
+    }
+
     private Contexto contexto(UUID importador) {
         List<ExercicioDaBiblioteca> daBiblioteca = exercicios.buscarAtivos("%").stream()
                 .map(e -> new ExercicioDaBiblioteca(e.getId(), e.getNome(),
@@ -385,7 +396,7 @@ public class GravacaoDaPlanilha {
                 AcessoAtual.pode("BIBLIOTECA_ALTERAR"), pasta && AcessoAtual.pode("TREINO_ALTERAR"),
                 pasta && AcessoAtual.pode("DIETA_ALTERAR"), AcessoAtual.pode("ERGOGENICO_ALTERAR"));
         return new Contexto(daBiblioteca, alimentosDaBiblioteca, nomesDeSuplementos, nomesDeErgogenicos, existentes,
-                receitas.metodologiaPadrao().orElse(null), plano.vagasDeAluno(), limiteDoTreinador.vagas(importador, null), permissoes, LocalDate.now(Fuso.BRASILIA),
+                receitas.metodologiaPadrao().orElse(null), plano.vagasDeAluno(), limiteDoTreinador.vagas(responsavelDaSessao(importador), null), permissoes, LocalDate.now(Fuso.BRASILIA),
                 videos::valida);
     }
 

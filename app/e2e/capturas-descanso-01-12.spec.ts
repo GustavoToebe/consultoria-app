@@ -59,8 +59,8 @@ for (const largura of [1920, 390] as const) for (const tema of ['escuro', 'claro
     await page.waitForTimeout(400);
     await page.screenshot({ path: destino('lista') });
 
-    // Plano do aluno: o "Validar" é o botão de estado do topo (09/12).
-    await page.getByTestId('botao-da-validacao').click();
+    // Plano do aluno: abre com o "Validar" (10/12, como na dieta); o botão de estado do topo só vem depois.
+    await page.getByRole('button', { name: 'Validar', exact: true }).click();
     const resultado = page.getByText('Resultado da validação', { exact: true });
     await resultado.scrollIntoViewIfNeeded();
     await expect(page.getByText(AVISO)).toBeVisible();

@@ -44,6 +44,8 @@ public class Atualizacao {
         else feedbackEm = quando;
         feedback = texto; feedbackPor = usuarioId; feedbackVistoEm = null; estado = "REVISADA";
     }
+    /** Revisada sem feedback: sai de "Para revisar" e o aluno não recebe texto (quem marcou fica na auditoria). */
+    public void marcarRevisada() { estado = "REVISADA"; }
     /** Anonimização do aluno: apaga o que ele respondeu e o que o treinador escreveu; estado e datas ficam para as contagens. */
     public void limparDadosPessoais() { respostas = "{}"; atrasoMotivo = null; feedback = null; }
     public UUID getId() { return id; }

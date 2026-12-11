@@ -1,7 +1,7 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { ArrowLeft, WifiOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { artigoDaTela } from '../dominio/ajudaDaTela';
 import { escalar } from '../dominio/preferencias';
@@ -43,6 +43,11 @@ interface Props {
   /** Botão de ícone logo depois do título, antes do ⓘ (o lápis "Editar nome" do modelo de treino). Fica fora do h1. */
   aoLadoDoTitulo?: ReactNode;
   /**
+   * Selo depois do ⓘ, na mesma linha do título e centrado na primeira linha dele (10/12: "O aluno ainda não vê" ou
+   * "Publicado" do editor de treino). Fica fora do h1; título longo quebra e o selo segue na primeira linha.
+   */
+  depoisDaAjuda?: ReactNode;
+  /**
    * Faixa do editor (cabeçalho único do modelo de treino, 27/11): o título quebra antes de as `acoes` descerem de linha e,
    * se ainda assim descerem (janela estreita), elas ficam à direita. Sem isto, o arranjo de sempre.
    */
@@ -71,7 +76,7 @@ interface Props {
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
-export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha }: Props) {
+export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, depoisDaAjuda, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha }: Props) {
   const { marca, offline, usuario } = useSessao();
   const { cores, fatorTexto } = useTema();
   const { width } = useWindowDimensions();
@@ -99,7 +104,8 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
     <View style={estilos.trilha} role="navigation" aria-label="Trilha">
       {setaPequena ? <View style={estilos.setaNaTrilha}>{seta}</View> : null}
       {trilha.map((p, i) => (
-        <View key={`${i}:${p.rotulo}`} style={estilos.passo}>
+        // Passo longo trunca com reticências; o texto inteiro fica na dica do navegador (`title`) e no nome do link.
+        <View key={`${i}:${p.rotulo}`} style={estilos.passo} ref={(no) => dicaDoPasso(no, p.rotulo)}>
           {i > 0 ? <Texto variante="pequeno" accessible={false}>›</Texto> : null}
           {p.href && i < trilha.length - 1 ? (
             <Link href={p.href} accessibilityRole="link" style={estilos.alvoPasso}
@@ -121,10 +127,10 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
                 const destino = p.href;
                 confirmar(() => router.navigate(destino));
               }}>
-              <Texto variante="suave" style={[estilos.link, { color: cores.textoSuave }]}>{p.rotulo}</Texto>
+              <Texto variante="suave" numberOfLines={1} style={[estilos.link, estilos.rotuloDoPasso, { color: cores.textoSuave }]}>{p.rotulo}</Texto>
             </Link>
           ) : (
-            <Texto variante="suave" style={{ fontFamily: fontes.semi, color: cores.texto }}>{p.rotulo}</Texto>
+            <Texto variante="suave" numberOfLines={1} style={[estilos.rotuloDoPasso, { fontFamily: fontes.semi, color: cores.texto }]}>{p.rotulo}</Texto>
           )}
         </View>
       ))}
@@ -145,6 +151,7 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
               <Texto variante="titulo" nivel={1} style={estilos.titulo}>{titulo}</Texto>
               {aoLadoDoTitulo ? <View style={estilos.aoLadoDoTitulo}>{aoLadoDoTitulo}</View> : null}
               {descricao ? <AjudaDoCabecalho texto={descricao} artigo={artigoDaTela(caminho)} aoMudar={setBalaoAberto} /> : null}
+              {depoisDaAjuda ? <View style={[estilos.depoisDaAjuda, { minHeight: escalar(LINHA_DO_TITULO, fatorTexto) }]}>{depoisDaAjuda}</View> : null}
             </View>
           ) : null}
           {subtitulo ? <Texto variante="suave">{subtitulo}</Texto> : null}
@@ -163,6 +170,11 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
 
 /** Altura da primeira linha do título (`Texto variante="titulo"`), a mesma do `AjudaDoCabecalho`. */
 const LINHA_DO_TITULO = 32;
+
+/** Web: o texto inteiro do passo na dica do navegador, para o passo truncado. No nativo não há dica (o passo nem aparece). */
+function dicaDoPasso(no: unknown, rotulo: string) {
+  if (Platform.OS === 'web' && no && typeof (no as HTMLElement).setAttribute === 'function') (no as HTMLElement).setAttribute('title', rotulo);
+}
 
 const estilos = StyleSheet.create({
   cabecalho: {
@@ -184,7 +196,9 @@ const estilos = StyleSheet.create({
   titulo: { flexShrink: 1 },
   // A trilha é a primeira linha: os passos têm 44 px de alvo, mas a margem negativa evita um buraco acima do título.
   trilha: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(0.5), marginTop: -espaco(1.5) },
-  passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minWidth: 0, maxWidth: '100%' },
+  // Teto do passo da trilha: nome de aluno ou de plano comprido não empurra os outros passos para outra linha.
+  rotuloDoPasso: { maxWidth: 280 },
   linhaDoSelo: { flexDirection: 'row' },
   alvoPasso: { minHeight: ALVO_TOQUE, justifyContent: 'center', paddingVertical: 12 },
   link: { textDecorationLine: 'underline' },
@@ -194,4 +208,5 @@ const estilos = StyleSheet.create({
   acoesNaLinha: { marginLeft: 'auto', flexShrink: 0 },
   // O lápis segue o ⓘ: alvo de 44 na primeira linha do título, com um respiro do texto.
   aoLadoDoTitulo: { marginLeft: espaco(0.5) },
+  depoisDaAjuda: { justifyContent: 'center', marginLeft: espaco(1), flexShrink: 1, minWidth: 0 },
 });

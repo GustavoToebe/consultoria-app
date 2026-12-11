@@ -556,7 +556,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
       }>
       {modo.tipo === 'replicar' ? (
         <Texto variante="suave">
-          Cria uma pasta nova com cópia dos treinos, das dietas e da mobilidade publicados de “{modo.pasta.titulo}”, como rascunhos.
+          Cria uma pasta nova com cópia dos treinos, das dietas e da mobilidade de “{modo.pasta.titulo}” como estão no editor (inclusive o que não foi publicado), como rascunhos.
         </Texto>
       ) : null}
       {modo.tipo === 'nova' && diasAtualizacao ? (
@@ -582,7 +582,7 @@ function FolhaPasta({ alunoId, modo, diasAtualizacao, pastas, aoFechar, aoSalvar
             ]}
           />
           {copiarDe ? (
-            <Texto variante="suave">Copia os treinos, as dietas e a mobilidade publicados dessa pasta, como rascunhos.</Texto>
+            <Texto variante="suave">Copia os treinos, as dietas e a mobilidade dessa pasta como estão no editor, como rascunhos.</Texto>
           ) : null}
         </>
       ) : null}

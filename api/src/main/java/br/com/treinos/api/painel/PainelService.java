@@ -78,7 +78,8 @@ public class PainelService {
      * Contagens de acompanhamento (sem registro, planos terminando, pastas a renovar, sem pasta com período) só contam
      * alunos com acesso ao app ({@code usuarioId} não nulo): quem não tem acesso não registra nem atualiza. {@code alunosAtivos},
      * {@code alunosSemAcesso} e {@code alunosInativos} seguem sobre todos. As quatro contagens de atualização também
-     * só leem alunos com acesso ({@code AtualizacaoRepository.linhasDoPainel}, a mesma fonte da lista que o cartão abre).
+     * só leem alunos com acesso ({@code AtualizacaoRepository.linhasDoPainel}, a mesma fonte da lista que o cartão abre), menos a
+     * {@code atualizacoesParaRevisar}: toda ENVIADA de aluno ativo, de qualquer pasta ({@code AtualizacaoRepository.enviadas}, como os Números).
      * As quatro contagens de atualização ({@code atualizacoesParaRevisar}, {@code atualizacoesAtrasadas},
      * {@code atualizacoesAvisaramAtraso}, {@code atualizacoesProximas}) são {@code null} (nunca zero) sem
      * {@code ATUALIZACAO_LER} + {@code ALUNO_SENSIVEL_LER}, como o {@code NumerosService}; com elas, zero é zero de verdade.

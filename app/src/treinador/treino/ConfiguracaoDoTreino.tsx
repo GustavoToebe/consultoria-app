@@ -1,26 +1,32 @@
 import { ChevronDown } from 'lucide-react-native';
 import { useId, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ConteudoTreino } from '../../api/tipos';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { Campo } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
 
-/** Abaixo disto (largura do próprio bloco), Objetivo e Orientações empilham: lado a lado o Objetivo ficaria com menos de ~350 px. */
+/** Abaixo disto (largura do próprio bloco), Metodologia e Objetivo empilham: lado a lado o Objetivo ficaria com menos de ~350 px. */
 const LARGURA_LADO_A_LADO = 900;
-/** Objetivo + Orientações não passam disto (proposta de 27/11), nem na tela mais larga. */
+/** Os campos não passam disto (proposta de 27/11), nem na tela mais larga. */
 const LARGURA_MAXIMA_DOS_TEXTOS = 2400;
 const DICA_DA_METODOLOGIA = 'Orienta as novas séries; as que já existem continuam editáveis.';
+const LIMITE_DAS_ORIENTACOES = 8000;
+/** Orientações: nascem com 4 linhas e crescem com o texto até ~60% da janela; dali, rolam por dentro. */
+const LINHAS_MINIMAS_DAS_ORIENTACOES = 4;
+const ALTURA_DA_LINHA = 22;
 
 /**
- * "Configuração do plano" do treino: título, período, a metodologia, objetivo e orientações. A metodologia mora só aqui,
- * em qualquer largura (o exercício não a repete). Aberta (27/11): o seletor da metodologia com a dica ao lado e, a partir
- * de 900 px do bloco, Objetivo (40%) e Orientações gerais (60%) lado a lado, campos que crescem com o texto.
+ * "Configuração do plano" do treino (arranjo de 10/12): Título na largura toda, com o período da pasta na dica; embaixo,
+ * Metodologia (cerca de 1/3, a dica dela abaixo do seletor) e Objetivo (uma linha, o resto); por fim, Orientações gerais
+ * na largura toda, que crescem com o texto e mostram o contador. Abaixo de 900 px do bloco, tudo empilha. A metodologia
+ * mora só aqui, em qualquer largura (o exercício não a repete).
  */
 export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, simples = false, aoTrocarMetodologia }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
@@ -35,41 +41,48 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, simples =
   aoTrocarMetodologia: () => void;
 }) {
   const [largura, setLargura] = useState(0);
+  const janela = useWindowDimensions().height;
   const estado = editor.estado;
   if (!estado) return null;
   const c = estado.conteudo;
   const ladoALado = largura >= LARGURA_LADO_A_LADO;
+  const maximoDeLinhas = Math.max(LINHAS_MINIMAS_DAS_ORIENTACOES, Math.floor((0.6 * janela) / ALTURA_DA_LINHA));
+  const orientacoes = c.orientacoes ?? '';
   return (
     <ConfiguracaoDoPlano
       editor={editor}
       modelo={modelo}
+      periodoNaDica
       recolhido={simples ? !aberta : !aberta && c.sessoes.length > 0 && estado.titulo.trim() !== ''}
       resumo={resumoDaConfiguracao(c, simples)}>
-      {simples ? null : <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />}
       <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
+        {simples ? null : (
+          <View style={ladoALado ? estilos.metodologiaAoLado : null}>
+            <SeletorDeMetodologia nome={c.metodologia?.nome ?? null} aoTocar={aoTrocarMetodologia} />
+          </View>
+        )}
         <View style={ladoALado ? estilos.objetivo : null}>
-          <CampoQueCresce
+          <Campo
             rotulo="Objetivo (opcional)"
             placeholder="Ex.: ganho de força com boa técnica"
             valor={c.objetivo ?? ''}
-            // O objetivo é uma linha (vai no resumo da faixa): a quebra digitada vira espaço.
+            // O objetivo é uma linha (vai no resumo da faixa): a quebra colada vira espaço.
             aoMudar={(t) => editor.alterarConteudo((a) => ({ ...a, objetivo: t.replace(/\n/g, ' ') || null }))}
-            linhas={1}
-            maximoDeLinhas={4}
             maxLength={200}
           />
         </View>
-        <View style={ladoALado ? estilos.orientacoes : null}>
-          <CampoQueCresce
-            rotulo="Orientações gerais (opcional)"
-            placeholder="Ex.: beba água durante o treino e anote como se sentiu"
-            valor={c.orientacoes ?? ''}
-            aoMudar={(t) => editor.alterarConteudo((a) => ({ ...a, orientacoes: t || null }))}
-            linhas={2}
-            maximoDeLinhas={16}
-            maxLength={8000}
-          />
-        </View>
+      </View>
+      <View style={estilos.largura}>
+        <CampoQueCresce
+          rotulo="Orientações gerais (opcional)"
+          placeholder="Ex.: beba água durante o treino e anote como se sentiu"
+          valor={orientacoes}
+          aoMudar={(t) => editor.alterarConteudo((a) => ({ ...a, orientacoes: t || null }))}
+          ajuda={`${orientacoes.length.toLocaleString('pt-BR')} / ${LIMITE_DAS_ORIENTACOES.toLocaleString('pt-BR')} caracteres`}
+          linhas={LINHAS_MINIMAS_DAS_ORIENTACOES}
+          maximoDeLinhas={maximoDeLinhas}
+          maxLength={LIMITE_DAS_ORIENTACOES}
+        />
       </View>
     </ConfiguracaoDoPlano>
   );
@@ -84,8 +97,10 @@ function SeletorDeMetodologia({ nome, aoTocar }: { nome: string | null; aoTocar:
   const { cores } = useTema();
   const idDaDica = `dica-metodologia-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const valor = nome ?? 'Nenhuma vinculada';
+  // O rótulo em cima e a dica embaixo, como os campos vizinhos (Carbon): a caixa alinha com a do Objetivo ao lado.
   return (
     <View style={estilos.metodologia}>
+      <Texto variante="rotulo" accessible={false}>Metodologia</Texto>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Metodologia: ${valor}. ${nome ? 'Trocar' : 'Vincular'}.`}
@@ -95,13 +110,10 @@ function SeletorDeMetodologia({ nome, aoTocar }: { nome: string | null; aoTocar:
         {...({ 'aria-describedby': idDaDica } as object)}
         onPress={aoTocar}
         style={(estado) => [estilos.seletor, { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }]}>
-        <View style={estilos.valores}>
-          <Texto variante="pequeno" numberOfLines={1}>Metodologia</Texto>
-          <Texto style={estilos.valor} numberOfLines={1}>{valor}</Texto>
-        </View>
+        <Texto style={[estilos.valor, estilos.valores]} numberOfLines={1}>{valor}</Texto>
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>
-      <Texto variante="suave" nativeID={idDaDica} style={estilos.dica}>{DICA_DA_METODOLOGIA}</Texto>
+      <Texto variante="pequeno" nativeID={idDaDica}>{DICA_DA_METODOLOGIA}</Texto>
     </View>
   );
 }
@@ -114,11 +126,10 @@ export function resumoDaConfiguracao(c: Pick<ConteudoTreino, 'objetivo' | 'metod
 }
 
 const estilos = StyleSheet.create({
-  metodologia: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.75) },
+  metodologia: { gap: espaco(0.5) },
   seletor: {
-    width: 280,
-    maxWidth: '100%',
-    minHeight: ALVO_TOQUE + 8,
+    width: '100%',
+    minHeight: ALVO_TOQUE,
     flexDirection: 'row',
     alignItems: 'center',
     gap: espaco(1),
@@ -127,11 +138,11 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RAIO_CONTROLE,
   },
-  valores: { flex: 1, gap: 1 },
+  valores: { flex: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
-  dica: { flexGrow: 1, flexShrink: 1, flexBasis: 220 },
   textos: { width: '100%', maxWidth: LARGURA_MAXIMA_DOS_TEXTOS, gap: espaco(2) },
+  largura: { width: '100%', maxWidth: LARGURA_MAXIMA_DOS_TEXTOS },
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
+  metodologiaAoLado: { flex: 1, minWidth: 0 },
   objetivo: { flex: 2, minWidth: 0 },
-  orientacoes: { flex: 3, minWidth: 0 },
 });

@@ -296,6 +296,67 @@ class DietaVariacoesIntegrationTest extends AbstractIntegrationTest {
         assertLevouAsVariacoesComUidsNovos(dietaDaPastaNova, origem, a, b);
     }
 
+    /**
+     * Hotfix 10/12 (caso do Saraiva): a variação criada no rascunho depois da publicação vai junto no "Copiar para outro
+     * período" (o mesmo POST do Renovar): a cópia lê o rascunho, o que o treinador vê, e não a versão publicada.
+     */
+    @Test
+    void copiarParaOutroPeriodoLevaAVariacaoQueEstaSoNoRascunho() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode login = api.novoTreinador();
+        UUID aluno = api.criarAluno(login, "Aluno Fictício");
+        String a = rotulo("Treino");
+        String b = rotulo("Descanso");
+        String pasta = api.post("/alunos/" + aluno + "/pastas", login,
+                Map.of("titulo", "Plano 1", "inicio", "2026-11-30", "fim", "2026-12-07"), 200).get("id").asString();
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-dieta", login,
+                Map.of("titulo", "Dieta", "pastaId", pasta), 200);
+        String id = plano.get("plano").get("id").asString();
+        ConteudoDieta umaSo = new ConteudoDieta(null, null, null, List.of(), List.of(), null, List.of(), null, null,
+                List.of(new Variacao(UUID.randomUUID(), a, List.of(1, 2, 3, 4, 5, 6, 7), List.of(refeicao(null, "Item manual")))));
+        publicar(api, login, id, salvar(api, login, id, umaSo, plano), 200);
+        // Depois da publicação, o rascunho passa a ter duas variações (sem publicar).
+        salvar(api, login, id, duasVariacoes(a, b, null, false), api.get("/planos-dieta/" + id, login, 200));
+        JsonNode origem = api.get("/planos-dieta/" + id, login, 200).get("rascunho");
+
+        JsonNode nova = api.post("/pastas/" + pasta + "/replicar", login, Map.of("titulo", "Vigente",
+                "inicio", "2026-12-09", "fim", "2026-12-23", "finalizarOrigem", true), 200);
+        JsonNode copia = null;
+        for (JsonNode p : api.get("/alunos/" + aluno + "/planos-dieta", login, 200)) {
+            if (nova.get("id").asString().equals(p.path("pastaId").asString(null))) {
+                copia = api.get("/planos-dieta/" + p.get("id").asString(), login, 200).get("rascunho");
+            }
+        }
+        assertThat(copia).isNotNull();
+        assertLevouAsVariacoesComUidsNovos(copia, origem, a, b);
+        // O "Duplicar nesta pasta"/"Replicar" do plano segue a mesma regra.
+        assertLevouAsVariacoesComUidsNovos(api.post("/planos-dieta/" + id + "/replicar", login,
+                Map.of("titulo", "Replica"), 200).get("rascunho"), origem, a, b);
+    }
+
+    /** O "Duplicar nesta pasta" também vale para plano nunca publicado (o app libera o item): a cópia leva o rascunho. */
+    @Test
+    void duplicarPlanoNuncaPublicadoLevaORascunho() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode login = api.novoTreinador();
+        UUID aluno = api.criarAluno(login, "Aluno Fictício");
+        String a = rotulo("Treino");
+        String b = rotulo("Descanso");
+        String pasta = api.post("/alunos/" + aluno + "/pastas", login,
+                Map.of("titulo", "Plano 1", "inicio", "2026-11-30", "fim", "2026-12-07"), 200).get("id").asString();
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-dieta", login,
+                Map.of("titulo", "Dieta", "pastaId", pasta), 200);
+        String id = plano.get("plano").get("id").asString();
+        salvar(api, login, id, duasVariacoes(a, b, null, false), plano);
+        JsonNode lido = api.get("/planos-dieta/" + id, login, 200);
+        assertThat(lido.get("plano").get("versaoPublicada").asInt()).isZero();
+
+        JsonNode copia = api.post("/planos-dieta/" + id + "/replicar", login,
+                Map.of("titulo", "Cópia", "pastaId", pasta), 200);
+        assertThat(copia.get("plano").get("pastaId").asString()).isEqualTo(pasta);
+        assertLevouAsVariacoesComUidsNovos(copia.get("rascunho"), lido.get("rascunho"), a, b);
+    }
+
     @Test
     void modeloDeDietaEPacoteLevamAsVariacoesSemMedicacaoEComUidsNovos() throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);

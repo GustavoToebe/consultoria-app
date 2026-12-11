@@ -8,11 +8,19 @@ import { ItemDaListaDeExercicios, ListaDeExercicios, seloDoItem } from './ListaD
 
 /** Lista de exercícios (SERIE-ABERTA 0.5 e 0.6): título com a contagem, linha do exercício e o selo "Falta o descanso". */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').ESCURO, fatorTexto: 1 }) }));
+jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({
+  cores: require('../../tema/tokens').ESCURO, fatorTexto: 1, identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro'),
+  preferencias: { paineisRecolhidos: [] }, escolherPreferencia: () => undefined,
+}) }));
+jest.mock('../../ui/Selo', () => ({
+  Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto),
+}));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
-jest.mock('./CartaoSessao', () => ({ AdicionarProximoExercicio: () => null }));
+jest.mock('../../ui/Botao', () => ({ Botao: () => null }));
+jest.mock('../FolhaDeAcoes', () => ({ FolhaDeAcoes: () => null }));
+jest.mock('./CartaoSessao', () => ({ AdicionarProximoExercicio: () => null, acoesDeAdicionar: () => [] }));
 // A coluna que gruda abaixo da barra (web) é uma `View` comum aqui.
 jest.mock('../plano/TelaDoEditor', () => ({ FixoAbaixoDaBarra: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children) }));
 // O item visual é do editor (peça compartilhada): aqui só importam as props que a lista monta.
@@ -86,11 +94,11 @@ describe('ItemDaListaDeExercicios', () => {
 });
 
 describe('ListaDeExercicios', () => {
-  it('título "Exercícios · N" com o total; sem total, sem título', () => {
+  it('título "Exercícios" com o selo do total (10/12); sem total, sem título', () => {
     const adicionar = { aoNovoExercicio: () => undefined, aoNovoCardio: () => undefined, aoCriarGrupo: () => undefined, motivoSemGrupo: null };
     let raiz!: import('react-test-renderer').ReactTestRenderer;
     Renderer.act(() => { raiz = Renderer.create(<ListaDeExercicios adicionar={adicionar} total={7}><RN.Text>item</RN.Text></ListaDeExercicios>); });
-    expect(raiz.root.findAllByType(RN.Text).map((t) => t.props.children)).toEqual(['Exercícios · 7', 'item']);
+    expect(raiz.root.findAllByType(RN.Text).map((t) => t.props.children)).toEqual(['Exercícios', '7', 'item']);
     Renderer.act(() => { raiz.update(<ListaDeExercicios adicionar={adicionar}><RN.Text>item</RN.Text></ListaDeExercicios>); });
     expect(raiz.root.findAllByType(RN.Text).map((t) => t.props.children)).toEqual(['item']);
   });
