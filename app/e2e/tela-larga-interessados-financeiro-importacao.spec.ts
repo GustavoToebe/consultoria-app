@@ -263,7 +263,7 @@ test('Importação › planilha completa em 3440 px: o passo atual das etapas e 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Importação › nova importação em 3440 px ocupa a área toda (sem teto de 1400 px); a assistida ocupa a largura toda, com a coluna do resumo', async ({ page }) => {
+test('Importação › nova importação em 3440 px ocupa a área toda (sem teto de 1400 px); a assistida ocupa a largura toda, com a trilha das etapas no topo', async ({ page }) => {
   const { errosDaPagina } = await abrirImportacao(page, 3440);
   await page.goto('/treinador/importacao/nova');
   const h1 = await caixa(page.getByRole('heading', { level: 1 }));
@@ -277,15 +277,16 @@ test('Importação › nova importação em 3440 px ocupa a área toda (sem teto
   const cancelar = await caixa(page.getByRole('button', { name: 'Cancelar' }));
   expect(cancelar.x).toBeGreaterThanOrEqual(h1.x);
 
-  // Assistida (25/11): sem a faixa vazia à direita; da faixa larga em diante o resumo fica numa coluna de 360 px ao lado.
+  // Assistida (10/12): sem coluna lateral; a trilha das etapas e a área de soltar vão até o respiro da borda direita.
   await page.goto('/treinador/importacao/assistida');
-  await expect(page.getByText('Enviar arquivos ou texto').first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: '1 · Arquivos' })).toBeVisible();
   const h1b = await caixa(page.getByRole('heading', { name: 'Importação assistida', level: 1 }));
-  const lateral = await caixa(page.getByRole('complementary', { name: 'Etapas da importação' }));
-  expect(Math.round(lateral.width)).toBe(360);
-  expect(lateral.x + lateral.width - h1b.x).toBeGreaterThan(TETO);
-  const colar = await caixa(page.getByRole('button', { name: 'Colar texto' }));
-  expect(colar.x + colar.width).toBeLessThan(lateral.x);
+  await expect(page.getByRole('complementary', { name: 'Etapas da importação' })).toHaveCount(0);
+  const trilha = await caixa(page.getByRole('list', { name: 'Etapas da importação' }));
+  expect(trilha.x + trilha.width - h1b.x).toBeGreaterThan(TETO);
+  expect(3440 - (trilha.x + trilha.width)).toBeLessThanOrEqual(48 + 64);
+  const area = await caixa(page.getByTestId('area-de-soltar'));
+  expect(3440 - (area.x + area.width)).toBeLessThanOrEqual(48 + 64);
   await semRolagemLateral(page);
   expect(errosDaPagina).toEqual([]);
 });

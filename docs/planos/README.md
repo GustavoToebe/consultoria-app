@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Importação assistida (10/12): seções numeradas ligadas às etapas, selos de estado, resumo das concluídas, termos e alunos reorganizados | [importacao-assistida-etapas-10-12.md](importacao-assistida-etapas-10-12.md) | branch `front/importacao-assistida-etapas` | PR #223 | 11/12/2026 |
 | Prescrição no envio (10/12): painel da revisão com abas contadas, treino por dia com selos de série na cor do tipo, dieta e suplementos alinhados | [prescricao-no-envio-10-12.md](prescricao-no-envio-10-12.md) | branch `front/prescricao-no-envio` | PR #224 | 11/12/2026 |
 | Modo somente leitura: visualização por item (link direto) no treino, dieta e mobilidade do aluno e nos modelos do Planejamento; editor em `…/editar`, "Editar" só para quem pode | [modo-somente-leitura.md](modo-somente-leitura.md) | branch `feat/plano-somente-leitura` (só o plano) | Planejando: esperando o Gustavo decidir D1 a D7, D9 e D10 | 11/12/2026 |
 | Suporte da Central (código de uso único, sessão de 30 min com o acesso do dono pelo usuário técnico "Suporte da Central", toda ação auditada com o operador, faixa "Modo suporte") e relatório de erros 5xx para a Central (V149) | [suporte-e-erros-10-12.md](suporte-e-erros-10-12.md) | branch `feat/suporte-e-erros` (`63f72095` + escrita sem commit) | Escrita implementada, aguardando revisão | 10/12/2026 |
