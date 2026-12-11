@@ -9,9 +9,9 @@ import { textoDeBlocos } from './blocos';
 import { corDoTipoDeSerie } from './corDaSerie';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { normalizarDieta, somar, type TotaisComFibra } from './dieta';
-import { DIAS_SEMANA, normalizarTreino } from './editorTreino';
+import { DIAS_CURTOS, DIAS_SEMANA, normalizarTreino } from './editorTreino';
 import { ergogenicosPreenchidos } from './ergogenicos';
-import { hojeIso, plural } from './formatos';
+import { hojeIso } from './formatos';
 import { nomeCurtoDoTipo, nomesCurtosDosTipos } from './inspetorDoTreino';
 import { quantidadeParaTela } from './listaDeCompras';
 import { nomeDoTipo, papelDe, tipoTrabalho } from './metodologia';
@@ -58,37 +58,33 @@ export function descricaoDoPrescrito(enviadaEm: string | null, hoje: string = ho
   return `O que o aluno tinha quando enviou esta atualização · enviada em ${dataSemAnoCorrente(dataEmBrasilia(enviadaEm), hoje)}`;
 }
 
-/** Contagem ao lado do nome da aba ("7 dias"); `vazia` = a aba não tem nada a mostrar (fica apagada, mas abre). */
-export interface ContagemDaAba { texto: string | null; vazia: boolean }
+/**
+ * Contagem no selo ao lado do nome da aba ("Treino 7"; 11/12, antes "Treino · 7 dias", que não cabia); `vazia` = a aba não
+ * tem nada a mostrar (fica apagada, mas abre).
+ */
+export interface ContagemDaAba { numero: number | null; vazia: boolean }
 
 /**
  * Contagem da aba pelo conteúdo da versão do tipo dela: `undefined` = ainda buscando (sem contagem), `null` = nada
- * publicado (apagada, sem número). Treino: "N dias" quando toda sessão tem dia fixo, senão "N treinos". Dieta: "N
- * refeições" ou, com variações por dia, "N variações". Suplementos e Medicação: quantos itens preenchidos.
+ * publicado (apagada, sem número). Treino: as sessões (dias ou treinos). Dieta: as refeições ou, com variações por dia,
+ * as variações. Suplementos e Medicação: quantos itens preenchidos.
  */
 export function contagemDaAba(aba: AbaDoPrescrito, conteudo: unknown): ContagemDaAba | null {
   if (conteudo === undefined) return null;
-  if (conteudo === null) return { texto: null, vazia: true };
+  if (conteudo === null) return { numero: null, vazia: true };
   if (aba === 'treino') {
     const { sessoes } = normalizarTreino(conteudo);
-    const texto = sessoes.length > 0 && sessoes.every((s) => s.diaSemana) ? plural(sessoes.length, 'dia', 'dias') : plural(sessoes.length, 'treino', 'treinos');
-    return { texto, vazia: sessoes.length === 0 };
+    return { numero: sessoes.length, vazia: sessoes.length === 0 };
   }
   const dieta = dietaLida(conteudo);
   if (aba === 'dieta') {
     const secoes = secoesDaDieta(dieta);
     const refeicoes = secoes.reduce((n, s) => n + s.refeicoes.length, 0);
-    const texto = secoes.length > 1 ? plural(secoes.length, 'variação', 'variações') : plural(refeicoes, 'refeição', 'refeições');
-    return { texto, vazia: refeicoes === 0 };
+    return { numero: secoes.length > 1 ? secoes.length : refeicoes, vazia: refeicoes === 0 };
   }
   const grupos = aba === 'suplementos' ? suplementosDoPrescrito(dieta) : medicacaoDoPrescrito(dieta);
   const n = grupos.reduce((t, g) => t + g.itens.length, 0);
-  return { texto: String(n), vazia: n === 0 };
-}
-
-/** "Treino · 7 dias"; sem contagem (buscando ou nada publicado), só o nome. */
-export function rotuloDaAbaDoPrescrito(aba: AbaDoPrescrito, contagem: ContagemDaAba | null): string {
-  return contagem?.texto ? `${ROTULO_DA_ABA_DO_PRESCRITO[aba]} · ${contagem.texto}` : ROTULO_DA_ABA_DO_PRESCRITO[aba];
+  return { numero: n, vazia: n === 0 };
 }
 
 // ---------------------------------------------------------------- treino
@@ -100,7 +96,7 @@ export interface DiaDoPrescrito {
   chave: string;
   /** "Segunda · Inferiores"; sem dia fixo, o nome ("Treino A"). */
   titulo: string;
-  /** Texto do atalho ("Seg"; sem dia fixo, o nome). */
+  /** Texto do atalho: "Seg" (o dia fixo ou, sem ele, o dia no começo do nome); sem dia nenhum, o nome. */
   atalho: string;
   /** Dia de folga: uma linha só (`linhaDaFolga`), sem bloco. */
   folga: boolean;
@@ -109,6 +105,19 @@ export interface DiaDoPrescrito {
   exercicios: ExercicioDoPrescrito[];
   /** Só na folga: "Sábado · Off · Cardio 1× 50 min". */
   linhaDaFolga: string | null;
+}
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR');
+const DIAS_SEM_ACENTO = DIAS_SEMANA.map(semAcento);
+
+/**
+ * O dia curto pelo começo do nome da sessão sem dia fixo ("Quinta - Inferiores", "Segunda-feira") → "Qui", "Seg"; `null`
+ * se o nome não começa por um dia (o "Quintal" não conta: o dia termina no fim da palavra).
+ */
+export function diaNoComecoDoNome(nome: string): string | null {
+  const t = semAcento(nome.trim());
+  const i = DIAS_SEM_ACENTO.findIndex((d) => t.startsWith(d) && !/[a-z0-9]/.test(t.charAt(d.length)));
+  return i < 0 ? null : DIAS_CURTOS[i];
 }
 
 /** "10 a 15" → "10–15" e "85% a 90%" → "85–90%"; só nos números que o app escreve (a observação do treinador fica como está). */
@@ -191,7 +200,7 @@ export function treinoDoPrescrito(conteudo: unknown, curto: boolean): DiaDoPresc
     return {
       chave: s.uid || `sessao-${i}`,
       titulo,
-      atalho: partes.dia ?? partes.nome,
+      atalho: partes.dia ?? diaNoComecoDoNome(s.nome) ?? partes.nome,
       folga,
       totais: totaisSemTrabalho({ exercicios: s.exercicios.length, series }),
       exercicios,
@@ -207,6 +216,10 @@ export interface LinhaDoPrescrito { chave: string; nome: string; detalhe: string
 export interface RefeicaoDoPrescrito {
   chave: string;
   nome: string;
+  /** Atalho no topo da aba: "R1"; com variações por dia, "V2 R1" (o mesmo "R1" em duas variações seria ambíguo). */
+  atalho: string;
+  /** O nome inteiro do atalho (dica e leitor de tela): "Café da manhã", com a variação na frente quando houver. */
+  tituloDoAtalho: string;
   horario: string | null;
   /** Itens da primeira opção ("Arroz branco" · "100 g"); a quantidade ausente fica `null`, nunca inventada. */
   itens: LinhaDoPrescrito[];
@@ -226,15 +239,21 @@ export interface SecaoDoPrescrito {
 
 /** Dieta: uma seção por variação (ou uma só), refeições com os itens da primeira opção. */
 export function dietaDoPrescrito(c: ConteudoDieta): SecaoDoPrescrito[] {
-  return secoesDaDieta(c).map((s, i) => ({
+  const secoes = secoesDaDieta(c);
+  return secoes.map((s, i) => {
+    const variacao = s.rotulo === null ? null : s.rotulo.trim() || `Variação ${i + 1}`;
+    return {
     chave: s.uid ?? `secao-${i}`,
-    rotulo: s.rotulo === null ? null : `${s.rotulo.trim() || `Variação ${i + 1}`} · ${textoDosDiasCurtos(s.dias)}`,
+    rotulo: variacao === null ? null : `${variacao} · ${textoDosDiasCurtos(s.dias)}`,
     paraOTotal: s.refeicoes,
     refeicoes: s.refeicoes.map((r, j) => {
       const itens = r.opcoes[0]?.itens ?? [];
+      const nome = r.nome.trim() || `Refeição ${j + 1}`;
       return {
         chave: r.uid || `${i}-${j}`,
-        nome: r.nome.trim() || `Refeição ${j + 1}`,
+        nome,
+        atalho: secoes.length > 1 ? `V${i + 1} R${j + 1}` : `R${j + 1}`,
+        tituloDoAtalho: variacao === null ? nome : `${variacao} · ${nome}`,
         horario: r.horario?.trim() || null,
         outrasOpcoes: Math.max(0, r.opcoes.length - 1),
         totais: itens.length ? somar(itens) : null,
@@ -245,7 +264,8 @@ export function dietaDoPrescrito(c: ConteudoDieta): SecaoDoPrescrito[] {
         })),
       };
     }),
-  }));
+    };
+  });
 }
 
 /** Itens com o mesmo momento ("Primeira refeição"), na ordem em que o momento aparece primeiro; sem momento, por último. */

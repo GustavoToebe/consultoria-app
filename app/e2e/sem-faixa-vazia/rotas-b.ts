@@ -15,6 +15,7 @@ const PLANEJAMENTO = 'treinador/planejamento/index';
 const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
 const MODELO_VER = 'treinador/planejamento/modelo/[id]/index';
 const QUESTIONARIO = 'treinador/planejamento/questionario/[id]';
+const PERFIL = 'treinador/equipe/perfis/[id]';
 
 const planejamento = (aba: string, pronta: RegExp): RotaDoPainel =>
   ({ arquivo: PLANEJAMENTO, nome: `Planejamento · ${aba}`, caminho: `/treinador/planejamento?aba=${aba.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
@@ -80,13 +81,10 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Visualização do plano do aluno (Frente 4, `/:id`): o treino já com a tela própria (passo 2); dieta e mobilidade
   // ainda com a leitura de antes, até os passos 4 e 5 ----
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura' },
-  // O "Resumo da sessão" recolhido no trilho: a grade dos exercícios fica com a largura toda.
+  // O "Resumo da sessão" recolhido: o botão de expandir vai ao cabeçalho da sessão e a grade fica com a largura toda.
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
-      [TREINADOR.id, ['editor:resumo-da-sessao']] as const),
-    // O trilho do resumo recolhido é fixo ao rolar (o mesmo do editor); só na tela alta a sessão inteira cabe sem rolar e
-    // sobra o vão embaixo dele (o painel recolhido escolhido pela pessoa, não um buraco do layout).
-    faixaAceitaEm: { '3440×1440 · aberto': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele', '3440×1440 · recolhido': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele' } },
+      [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
 
@@ -95,8 +93,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
-  { ...financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
-    faixaAceitaEm: { '1366×768 · recolhido': 'vão de 96 px (o limite exato da medida) entre a linha do tempo e os interruptores; fechá-lo muda a linha do tempo em 1280 e 1366 (D6)' } },
+  financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
 
   // ---- Interessados: uma entrada por visão ----
@@ -108,6 +105,10 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Membros', caminho: '/treinador/equipe?aba=membros', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Pessoa fictícia 02' },
   { arquivo: 'treinador/equipe', nome: 'Equipe · Perfis', caminho: '/treinador/equipe?aba=perfis', api: ROTAS_EQUIPE, preparar: fixarHoje, pronta: 'Estagiário' },
+  // Página do perfil de acesso (11/12): editar, criar e editar com seções abertas (a matriz alinhada na largura toda).
+  { arquivo: PERFIL, nome: 'Perfil · Editar', caminho: '/treinador/equipe/perfis/p-est', api: ROTAS_EQUIPE, pronta: (page) => page.getByRole('heading', { name: 'Editar perfil' }) },
+  { arquivo: PERFIL, nome: 'Perfil · Novo', caminho: '/treinador/equipe/perfis/novo', api: ROTAS_EQUIPE, pronta: (page) => page.getByRole('heading', { name: 'Novo perfil' }) },
+  { arquivo: PERFIL, nome: 'Perfil · Editar (seções abertas)', caminho: '/treinador/equipe/perfis/p-est?secao=Alunos,Planos,Conte%C3%BAdo,Consultoria', api: ROTAS_EQUIPE, pronta: 'Criar e editar perfis' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },

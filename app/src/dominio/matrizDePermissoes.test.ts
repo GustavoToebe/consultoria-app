@@ -1,7 +1,7 @@
 // permissões em matriz (23/11)
 import { CATALOGO_DE_EXEMPLO } from './catalogoDePermissoes.exemplo';
 import {
-  arranjoDaMatriz, LARGURA_MINIMA_DA_MATRIZ, alternarCaixa, alternarSecao, estadoDaCaixa, estadoDaSecao, filtrarMatriz, montarMatriz, MOTIVO_DO_TETO, nivelDoRecurso, perfilAlterado,
+  arranjoDaPagina, contagemNoIndice, LARGURA_DO_INDICE, LARGURA_MINIMA_DA_MATRIZ, textoDoUso, VAO_DAS_COLUNAS, alternarCaixa, alternarSecao, estadoDaCaixa, estadoDaSecao, filtrarMatriz, montarMatriz, MOTIVO_DO_TETO, nivelDoRecurso, perfilAlterado,
   resumoDasPermissoes, rotulosDaMatriz, type CaixaDaMatriz, type SecaoDaMatriz,
 } from './matrizDePermissoes';
 import { completarPermissoes } from './perfilEquipe';
@@ -82,10 +82,10 @@ describe('montar a matriz a partir do catálogo da API', () => {
     expect(linha('Medicação e ergogênicos').sensivel).toBe(true);
   });
 
-  it('selo: só onde o nome ainda não diz que é sensível ("Dados sensíveis" fica sem)', () => {
-    expect(linha('Dados sensíveis')).toMatchObject({ sensivel: true, selo: false });
-    expect(['Privacidade', 'Check-in', 'Anamnese', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp'].map((r) => linha(r).selo)).toEqual([true, true, true, true, true, true]);
-    expect(linha('Cadastro').selo).toBe(false);
+  it('selo em todo recurso sensível, inclusive "Dados sensíveis" (11/12: a mesma regra da Privacidade)', () => {
+    const comSelo = matriz.flatMap((s) => s.linhas.filter((l) => l.sensivel).map((l) => l.recurso));
+    expect(comSelo).toEqual(['Dados sensíveis', 'Privacidade', 'Check-in', 'Anamnese', 'Medicação e ergogênicos', 'Financeiro', 'WhatsApp', 'Contratos', 'Satisfação']);
+    expect(linha('Cadastro').sensivel).toBe(false);
   });
 
   it('as duas da equipe ficam com a dica que a API manda', () => {
@@ -93,14 +93,23 @@ describe('montar a matriz a partir do catálogo da API', () => {
     expect(caixa('PERFIL_ALTERAR').dica).toBe('Criar e editar: perfis de acesso.');
   });
 
-  it('arranjo pela largura medida, igual para todos os recursos: matriz ou blocos, selo ao lado ou abaixo em todos', () => {
-    expect(arranjoDaMatriz(868)).toEqual({ forma: 'matriz', seloAbaixo: false }); // folha de 900 em 1280
-    expect(arranjoDaMatriz(LARGURA_MINIMA_DA_MATRIZ - 1).forma).toBe('blocos');
-    expect(arranjoDaMatriz(704)).toEqual({ forma: 'blocos', seloAbaixo: false }); // janela de 768
-    expect(arranjoDaMatriz(851).forma).toBe('matriz'); // 1280 com a barra de rolagem da web
-    expect(arranjoDaMatriz(866)).toEqual({ forma: 'matriz', seloAbaixo: false }); // medido em 1280 (borda da folha)
-    expect(arranjoDaMatriz(356)).toEqual({ forma: 'blocos', seloAbaixo: true }); // celular de 390: o nome mais longo não cabe com o selo
-    expect(arranjoDaMatriz(378)).toEqual({ forma: 'blocos', seloAbaixo: false }); // a partir de 378 cabe ao lado
+  it('arranjo da página pela área medida: índice ao lado quando cabe com a matriz; matriz ou blocos na coluna das seções', () => {
+    const comIndice = LARGURA_DO_INDICE + VAO_DAS_COLUNAS + LARGURA_MINIMA_DA_MATRIZ;
+    expect(arranjoDaPagina(358)).toEqual({ indice: false, forma: 'blocos' }); // celular de 390
+    expect(arranjoDaPagina(648)).toEqual({ indice: false, forma: 'blocos' }); // janela de 768, menu em trilho
+    expect(arranjoDaPagina(737)).toEqual({ indice: false, forma: 'matriz' }); // janela de 1024 com o menu aberto
+    expect(arranjoDaPagina(993)).toEqual({ indice: true, forma: 'matriz' }); // 1280, menu aberto e barra de rolagem
+    expect(arranjoDaPagina(1094)).toEqual({ indice: true, forma: 'matriz' }); // 1366
+    expect(arranjoDaPagina(3104)).toEqual({ indice: true, forma: 'matriz' }); // 3440
+    expect(arranjoDaPagina(comIndice - 1)).toEqual({ indice: false, forma: 'matriz' });
+    expect(arranjoDaPagina(comIndice)).toEqual({ indice: true, forma: 'matriz' });
+    expect(arranjoDaPagina(LARGURA_MINIMA_DA_MATRIZ - 1).forma).toBe('blocos');
+  });
+
+  it('contagem no índice e o uso do perfil', () => {
+    expect(contagemNoIndice({ marcadas: 7, total: 13 })).toBe('7/13');
+    expect(contagemNoIndice({ marcadas: 0, total: 0 })).toBe('—');
+    expect([0, 1, 4].map(textoDoUso)).toEqual(['Nenhum membro usa este perfil', 'Usado por 1 membro', 'Usado por 4 membros']);
   });
 });
 
@@ -188,7 +197,15 @@ describe('resumo vivo, filtro e alteração', () => {
     // Desmarcar "Criar e editar" mantém "Ver": o nível diz "Só vê", não "Sem acesso".
     expect(nivelDoRecurso(linha('Treino'), new Set(alternarCaixa(['TREINO_LER', 'TREINO_ALTERAR'], 'TREINO_ALTERAR', false)))).toBe('Só vê');
     expect(nivelDoRecurso(linha('Auditoria'), new Set(['AUDITORIA_LER']))).toBe('Vê');
-    expect(nivelDoRecurso({ celulas: { ver: null, editar: null, publicar: null } }, new Set())).toBeNull();
+    // Todo recurso tem o nível (11/12): Pastas só tem "Criar e editar"; Privacidade e Registros, ações em "Outras".
+    expect(nivelDoRecurso(linha('Pastas'), new Set())).toBe('Sem acesso');
+    expect(nivelDoRecurso(linha('Pastas'), new Set(['PASTA_ALTERAR', 'ALUNO_LER']))).toBe('Edita');
+    expect(nivelDoRecurso(linha('Privacidade'), new Set())).toBe('Sem acesso');
+    expect(nivelDoRecurso(linha('Privacidade'), new Set(['ALUNO_EXPORTAR']))).toBe('1 de 2 ações');
+    expect(nivelDoRecurso(linha('Privacidade'), new Set(['ALUNO_EXPORTAR', 'ALUNO_ANONIMIZAR']))).toBe('2 de 2 ações');
+    expect(nivelDoRecurso({ celulas: { ver: null, editar: null, publicar: null }, outras: [caixa('ALUNO_EXPORTAR')] }, new Set(['ALUNO_EXPORTAR']))).toBe('Com acesso');
+    expect(nivelDoRecurso({ celulas: { ver: null, editar: null, publicar: null }, outras: [] }, new Set())).toBe('Sem acesso');
+    expect(matriz.flatMap((s) => s.linhas.map((l) => nivelDoRecurso(l, new Set())))).not.toContain(null);
   });
 
   it('alterado: nome, descrição, situação, só os próprios alunos ou o conjunto de permissões (a ordem não conta)', () => {

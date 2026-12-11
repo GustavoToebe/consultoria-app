@@ -2,6 +2,7 @@ import { Check } from 'lucide-react-native';
 import { Children, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { colunasSemBuraco } from '../../dominio/colunasSemBuraco';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
@@ -13,11 +14,6 @@ const VAO_LINHA = espaco(1.5);
 /** Folga do anel de seleção em volta da amostra (2 de anel + 2 de respiro, de cada lado). */
 const ANEL = 4;
 
-/** Quantas colunas cabem na largura medida, com no mínimo `minimo` px por célula e no máximo `maximo` colunas. */
-export function colunasDaGrade(largura: number, minimo: number, maximo: number): number {
-  if (!(largura > 0)) return maximo;
-  return Math.max(1, Math.min(maximo, Math.floor((largura + VAO_COLUNA) / (minimo + VAO_COLUNA))));
-}
 
 interface Grade {
   rotulo: string;
@@ -30,21 +26,27 @@ interface Grade {
   maximo: number;
   /** Um `OpcaoDeAmostra` por filho. */
   children: ReactNode;
+  /** Opção do mesmo grupo, numa linha própria na largura toda, embaixo das amostras (a "Personalizada" da cor da marca). */
+  depois?: ReactNode;
 }
 
 /**
- * Grade de amostras (bolinhas de cor, miniaturas de tema): as colunas saem da largura MEDIDA da grade, até `maximo`, e a
- * última linha fica à esquerda, sem célula esticada. Antes da medida usa `maximo` com células de `minimo` (nada pisca largo).
+ * Grade de amostras (bolinhas de cor, miniaturas de tema): as colunas saem da largura MEDIDA da grade, até `maximo`, pela regra
+ * sem buraco (`dominio/colunasSemBuraco`, 11/12): toda linha cheia, todas as células da mesma largura. Antes da medida usa
+ * `maximo` com células de `minimo` (nada pisca largo).
  */
-export function GradeDeAmostras({ rotulo, rotuloVisivel = false, papel = 'radiogroup', minimo, maximo, children }: Grade) {
+export function GradeDeAmostras({ rotulo, rotuloVisivel = false, papel = 'radiogroup', minimo, maximo, children, depois }: Grade) {
   const [largura, setLargura] = useState(0);
-  const colunas = colunasDaGrade(largura, minimo, maximo);
-  const celula = largura > 0 ? (largura - VAO_COLUNA * (colunas - 1)) / colunas : minimo;
+  const itens = Children.toArray(children);
+  const colunas = largura > 0 ? colunasSemBuraco(itens.length, largura, minimo, VAO_COLUNA, maximo) : maximo;
+  // O `- 1` segura o arredondamento do onLayout na web (a última célula cairia para a linha de baixo), como na `Grade`.
+  const celula = largura > 0 ? (largura - 1 - VAO_COLUNA * (colunas - 1)) / colunas : minimo;
   return (
     <View style={estilos.grupo}>
       {rotuloVisivel ? <Texto variante="rotulo" aria-hidden>{rotulo}</Texto> : null}
       <View role={papel} aria-label={rotulo} style={estilos.grade} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-        {Children.toArray(children).map((filho, i) => <View key={i} style={{ width: celula }}>{filho}</View>)}
+        {itens.map((filho, i) => <View key={i} style={{ width: celula }}>{filho}</View>)}
+        {depois ? <View style={estilos.depois}>{depois}</View> : null}
       </View>
     </View>
   );
@@ -113,6 +115,7 @@ export function OpcaoDeAmostra({ nome, selecionada, aoEscolher, children, largur
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO_COLUNA, rowGap: VAO_LINHA },
+  depois: { width: '100%' },
   opcao: { alignItems: 'center', gap: espaco(0.5), minHeight: 44 },
   anel: { borderWidth: 2, padding: ANEL - 2, alignItems: 'center', justifyContent: 'center' },
   amostra: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
