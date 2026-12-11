@@ -3,7 +3,6 @@ import {
   ajustarDias, botaoDoWhatsApp, linkDoWhatsApp, MOTIVO_ALUNO_INATIVO, MOTIVO_SEM_TELEFONE, numeroDoWhatsApp, pontosDaLinhaDoTempo,
   resumoDosLembretes, rotuloDoTipo, situacaoDoLembrete, STATUS_DESLIGADOS, STATUS_LIGADOS, STATUS_LIGADOS_SEM_EMAIL, statusDosLembretes,
   textoDaLinhaDoTempo, textoDosDias, atrasoParaTela, corpoDoAtraso, FAIXA_DA_PAUSA_AUTOMATICA, FAIXA_DO_AVISO_DE_ATRASO, lerDiasDoAtraso,
-  resumoDoAtraso,
 } from './lembretesDeCobranca';
 
 const lembrete = (parcial: Partial<LembreteDaCobranca>): LembreteDaCobranca => ({
@@ -136,11 +135,5 @@ describe('cartão Atraso (aviso e pausa automática)', () => {
   it('desligado, o número que não se lê não trava: vai o salvo', () => {
     const tela = { avisoLigado: false, avisoDias: '', pausaLigada: false, pausaDias: '99' };
     expect(corpoDoAtraso(tela, salvo)).toEqual({ corpo: salvo, erros: {} });
-  });
-
-  it('resumo do cartão', () => {
-    expect(resumoDoAtraso(salvo)).toBe('Aviso de atraso desligado; pausa automática desligada.');
-    expect(resumoDoAtraso({ atrasoAvisoLigado: true, atrasoAvisoDias: 1, pausaAutomaticaLigada: true, pausaAutomaticaDias: 10 }))
-      .toBe('Aviso com 1 dia de atraso; pausa automática com 10 dias.');
   });
 });

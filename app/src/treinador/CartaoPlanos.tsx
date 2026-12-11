@@ -1,9 +1,10 @@
 import { Permitido } from '../ui/Permitido';
+import { propsDeLink } from '../ui/propsDeLink';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
-import { router } from 'expo-router';
-import { CalendarClock, CalendarCog, Copy, Ellipsis, Eye, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
+import { router, type Href } from 'expo-router';
+import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { excluirPlano, criarPlano, listarPlanos, listarReceitas, replicarPlano, versaoPlano } from '../api/rotas';
 import type { ConteudoDieta, PastaResumo, PlanoResumo, TipoPlano } from '../api/tipos';
@@ -15,7 +16,8 @@ import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { proximoPeriodo } from '../dominio/periodo';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, RAIO } from '../tema/tokens';
+import { sobre } from '../ui/sobre';
+import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { Botao } from '../ui/Botao';
@@ -36,7 +38,7 @@ import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { gerarPdfDoPlano } from './gerarPdf';
-import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
+import { alvosDoItem, PERMISSOES_DO_PLANO, rotaDaVisualizacao, rotaDoEditor } from '../dominio/permissoes';
 import { mensagemPlanoCopiado, rotuloAbrirFicha, rotuloEditarPlano } from '../dominio/planoDoAluno';
 import { useAvisoDoPlano } from '../ui/useAvisoDoPlano';
 import { useCarregar } from '../ui/useCarregar';
@@ -47,15 +49,14 @@ import type { CargaDosPlanos } from './usePlanosDaPasta';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { FolhaAlterarLiberacao, PainelLiberarAgora } from './plano/AcoesDaLiberacao';
 
-const NOMES: Record<TipoPlano, { titulo: string; novo: string; receita: 'PLANO_TREINO' | 'PLANO_DIETA' | 'MOBILIDADE'; rota: string }> = {
-  treino: { titulo: 'Treino', novo: 'Novo treino', receita: 'PLANO_TREINO', rota: '/treinador/treinos' },
-  dieta: { titulo: 'Dieta', novo: 'Nova dieta', receita: 'PLANO_DIETA', rota: '/treinador/dietas' },
-  mobilidade: { titulo: 'Mobilidade', novo: 'Nova mobilidade', receita: 'MOBILIDADE', rota: '/treinador/mobilidades' },
+const NOMES: Record<TipoPlano, { titulo: string; novo: string; receita: 'PLANO_TREINO' | 'PLANO_DIETA' | 'MOBILIDADE' }> = {
+  treino: { titulo: 'Treino', novo: 'Novo treino', receita: 'PLANO_TREINO' },
+  dieta: { titulo: 'Dieta', novo: 'Nova dieta', receita: 'PLANO_DIETA' },
+  mobilidade: { titulo: 'Mobilidade', novo: 'Nova mobilidade', receita: 'MOBILIDADE' },
 };
 
-export function rotaDoEditor(tipo: TipoPlano, id: string) {
-  return `${NOMES[tipo].rota}/${id}` as const;
-}
+// O editor (`…/:id/editar`) e a visualização (`…/:id`) moram em `dominio/permissoes`, junto da guarda de cada um.
+export { rotaDaVisualizacao, rotaDoEditor } from '../dominio/permissoes';
 
 export function periodo(p: { inicio: string | null; fim: string | null }): string {
   if (!p.inicio && !p.fim) return 'Sem período';
@@ -143,21 +144,26 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
       ) : null}
       {dados?.map((p, i) => {
         const linha = linhaDoPlano(p, hoje);
+        const alvos = alvosDoItem(rotaDaVisualizacao(tipo, p.id), rotaDoEditor(tipo, p.id), podeAlterar);
+        const ir = (href: string) => confirmar(() => { aoNavegar?.(); router.push(href as never); });
+        const editar = alvos.editar;
         return (
         <EntradaEmCascata indice={i} animar={animar} key={p.id} style={[estilos.plano, { borderColor: cores.borda }]}>
           {/* Nome, o selo logo depois e a versão pequena numa linha de leitura (quebra no celular). O rascunho fica em
               texto normal (não em subtítulo): os repetidos não disputam com o que o aluno usa. Um selo só (orientação 2.3). */}
           <View style={estilos.dadosPlano}>
-            <Texto variante={linha.discreto ? undefined : 'subtitulo'} style={estilos.nome}>{p.titulo}</Texto>
+            {/* O nome abre a visualização (D6), para quem edita e para quem só vê; "Editar" continua a um clique na linha. */}
+            <Pressable role="link" accessibilityLabel={`Ver “${p.titulo}”`} {...propsDeLink(alvos.ver, () => ir(alvos.ver))}
+              style={(st) => [estilos.nome, { backgroundColor: sobre(st) ? cores.sobre : 'transparent' }]}>
+              <Texto variante={linha.discreto ? undefined : 'subtitulo'} style={estilos.link}>{p.titulo}</Texto>
+            </Pressable>
             {linha.selo ? <Selo texto={linha.selo.texto} tipo={linha.selo.tipo} Icone={linha.selo.agendado ? CalendarClock : undefined} /> : null}
             {linha.meta ? <Texto variante="pequeno" numerico>{linha.meta}</Texto> : null}
           </View>
           {/* "Editar" é o que se faz todo dia e vem primeiro; o resto (PDF, duplicar, copiar, excluir) fica no ⋯.
               `LinhaDeAcoes` nunca passa da largura do cartão (em 390 px os cinco botões estouravam a folha). */}
           <LinhaDeAcoes>
-            {podeAlterar ? <Botao rotulo="Editar" rotuloAcessivel={`${rotuloEditarPlano(tipo)} “${p.titulo}”`} tipo="secundario" Icone={Pencil} aoTocar={() => confirmar(() => { aoNavegar?.(); router.push(rotaDoEditor(tipo, p.id)); })} />
-              // Só com ler (R1130-C26): a rota do editor abre em leitura.
-              : pode(PERMISSOES_DO_PLANO[tipo].ler) ? <Botao rotulo="Ver" rotuloAcessivel={`Ver “${p.titulo}”`} tipo="secundario" Icone={Eye} aoTocar={() => confirmar(() => { aoNavegar?.(); router.push(rotaDoEditor(tipo, p.id)); })} /> : null}
+            {editar ? <Botao rotulo="Editar" rotuloAcessivel={`${rotuloEditarPlano(tipo)} “${p.titulo}”`} tipo="secundario" Icone={Pencil} aoTocar={() => ir(editar)} /> : null}
             {acoesDoMenu(p).some(Boolean) ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações de ${p.titulo}`} aoTocar={() => setMenu(p)} /> : null}
           </LinhaDeAcoes>
         </EntradaEmCascata>
@@ -204,7 +210,8 @@ function abrirOCriado(saida: ReturnType<typeof useSaidaGuardada>, aoCriar: (() =
   depoisDeFecharAsFolhas(() => saida.confirmar(abrir));
 }
 
-function FolhaNovoPlano({
+/** Exportada para o "Criar … nesta pasta" do seletor de planos dos editores (`plano/SeletorDePlanosDaPasta`): a mesma folha e as mesmas regras. */
+export function FolhaNovoPlano({
   tipo,
   alunoId,
   pasta,
@@ -212,6 +219,7 @@ function FolhaNovoPlano({
   aoFechar,
   aoNavegar,
   aoCriar,
+  abrir = (destino) => router.push(destino),
 }: {
   tipo: TipoPlano;
   alunoId: string;
@@ -221,6 +229,8 @@ function FolhaNovoPlano({
   aoNavegar?: () => void;
   /** O plano foi criado mas a pessoa ficou na ficha ("Continuar editando"): a lista busca de novo para mostrá-lo. */
   aoCriar?: () => void;
+  /** Como abrir o editor do plano criado; padrão empilhar (da Folha da pasta). O seletor do editor troca no lugar (`replace`). */
+  abrir?: (destino: Href) => void;
 }) {
   const saida = useSaidaGuardada();
   const receitas = useCarregar(NOMES[tipo].receita, () => listarReceitas(NOMES[tipo].receita));
@@ -256,7 +266,7 @@ function FolhaNovoPlano({
         // A preferência só muda com o plano criado; desligado, fica como estava. O modo vai na URL do editor (D16).
         const destino = tipo === 'treino' ? `${rotaDoEditor(tipo, d.plano.id)}?modo=${escolhaDoModo.aoCriar()}` as const : rotaDoEditor(tipo, d.plano.id);
         aoFechar();
-        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); router.push(destino); });
+        abrirOCriado(saida, aoCriar, () => { aoNavegar?.(); abrir(destino); });
       },
       (e: unknown) => {
         setSalvando(false);
@@ -402,5 +412,9 @@ const estilos = StyleSheet.create({
     justifyContent: 'space-between',
   },
   dadosPlano: { flexGrow: 1, flexShrink: 1, flexBasis: 200, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
-  nome: { flexShrink: 1 },
+  // O nome é o link da visualização: 44 px nas duas direções, sem passar da linha; o realce do hover passa um pouco do
+  // texto (a margem negativa mantém o nome alinhado com o resto do cartão).
+  nome: { flexShrink: 1, minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5) },
+  // Link de texto do app: sublinhado, na cor do texto (cor é sinal; não há cor de link no tema).
+  link: { textDecorationLine: 'underline' },
 });

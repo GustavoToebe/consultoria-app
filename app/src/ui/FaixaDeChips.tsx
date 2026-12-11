@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 
+import { ladosEscondidos } from '../dominio/rolagemHorizontal';
 import { espaco, LARGURA_MENU_LATERAL } from '../tema/tokens';
 import { useFundoDaArea } from './fundoDaArea';
 
@@ -57,16 +58,14 @@ export function FaixaDeChips({ children, fundo, contentContainerStyle, accessibi
 
 /**
  * Mede uma rolagem horizontal e diz de que lado sobra conteúdo; `medidas` vai direto no `ScrollView`. Também usado
- * pelas `Abas`, que no celular rolam do mesmo jeito.
+ * pela `FaixaRolavel` (abas e atalhos), que rola do mesmo jeito.
  */
 export function useEsmaecimento() {
   const [visivel, setVisivel] = useState(0);
   const [total, setTotal] = useState(0);
   const [posicao, setPosicao] = useState(0);
-  const sobra = total - visivel;
   return {
-    direita: sobra > 1 && posicao < sobra - 1,
-    esquerda: sobra > 1 && posicao > 1,
+    ...ladosEscondidos(posicao, visivel, total),
     medidas: {
       onLayout: (e: LayoutChangeEvent) => setVisivel(e.nativeEvent.layout.width),
       onContentSizeChange: (w: number) => setTotal(w),

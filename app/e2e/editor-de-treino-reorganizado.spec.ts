@@ -5,6 +5,7 @@ import type { Receita } from '../src/api/tipos';
 import { exercicio, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho } from './selosDeContagem';
 
 /**
  * Editor de treino reorganizado (passos 3 e 5 de `docs/planos/editor-de-treino-reorganizado.md`), sem capturas (decisão do
@@ -27,7 +28,7 @@ async function abrirPlano(page: Page, comProblema = false, ajustar?: (d: ReturnT
     // O botão de estado da validação só aparece depois do primeiro "Validar" (10/12).
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   // Plano vazio: os totais da linha "Sessões" em selos (10/12), "0 sessões", "0 exercícios" e "0 séries".
   await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões', { exact: true })).toBeVisible();
   if (!esperarSessao) for (const t of ['0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
@@ -59,7 +60,7 @@ async function abrirModelo(page: Page) {
     'GET /receitas': { corpo: [] },
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
   });
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana fictícia de força');
   return api;
 }
@@ -173,7 +174,9 @@ test.describe('PC (1280)', () => {
     await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
-    await expect(page.getByText(/^Segunda · Treino · \d+ exercícios · \d+ séries · \d+ de trabalho$/)).toBeVisible();
+    // 11/12: "Segunda · Treino" segue em texto; os totais viram selos ao lado.
+    await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · Treino/);
+    await esperarSelos(totaisDoCabecalho(page), [/^\d+ exercícios$/, /^\d+ séries$/, /^\d+ de trabalho$/]);
     // Abaixo de 1600 px o resumo é a faixa compacta: o detalhe por tipo e grupo fica recolhido (SERIE-ABERTA 0.5).
     await expect(page.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Séries por tipo e por grupo', exact: true }).click();

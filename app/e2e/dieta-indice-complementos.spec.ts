@@ -56,7 +56,7 @@ async function abrir(page: Page, largura: number) {
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(CONTEUDO) },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByRole('heading', { name: /^Refeições/ })).toBeVisible({ timeout: 30_000 });
 }
 

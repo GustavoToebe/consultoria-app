@@ -4,6 +4,7 @@ import type { Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { CLARO, ESCURO, PALETA_DE_IDENTIFICACAO } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { esperarSelos, totaisDoCabecalho } from './selosDeContagem';
 
 // Clareza do editor de treino (reunião de 30/10): posição do exercício por extenso, mover exercício × mover grupo,
 // percentuais por série e a folha de receitas de séries. Só dados fictícios; nada chega ao banco.
@@ -64,7 +65,7 @@ async function planoComDoisExercicios(page: Page, listaDeReceitas: Receita[] = r
     [`GET /receitas/${ID_PLANO}`]: (_p, route) => json(route, plano),
     [`PUT /receitas/${ID_PLANO}/conteudo`]: (p, route) => { Object.assign(plano, p.corpo as Receita, { versao: plano.versao + 1 }); return json(route, plano); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return api;
 }
@@ -88,7 +89,8 @@ for (const largura of [390, 1280]) {
     // e do tipo (o "· " na frente só existe no cabeçalho; a faixa compacta do resumo pode repetir os totais).
     // Na linha "Sessões", um selo por total (10/12).
     for (const t of ['1 sessão', '2 exercícios', '5 séries']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/· 2 exercícios · 5 séries · \d+ de trabalho$/)).toBeVisible();
+    // 11/12: no cabeçalho da sessão, depois do dia e do tipo, os mesmos totais em selos.
+    await esperarSelos(totaisDoCabecalho(page), ['2 exercícios', '5 séries', /^\d+ de trabalho$/]);
     // A posição por extenso, sem confundir com o número da série: no estreito, em texto pequeno no alto de cada cartão, com
     // o nome embaixo; em duas colunas, no nome acessível de cada item da lista (e no alto do exercício escolhido).
     await expect(page.getByText(/^Exercício 1 de 2( ·|$)/).first()).toBeVisible();

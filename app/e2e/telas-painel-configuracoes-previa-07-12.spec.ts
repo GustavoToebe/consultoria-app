@@ -192,26 +192,22 @@ for (const largura of LARGURAS) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Lembretes em ${largura}: ${AO_LADO(largura) ? 'prévia do e-mail ao lado da configuração' : 'tudo empilhado'}; Salvar continua`, async ({ page }) => {
+  test(`Lembretes em ${largura}: os três momentos lado a lado; Salvar continua`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrir(page, largura, '/treinador/configuracoes/financeiro-lembretes');
     await expect(page.getByRole('heading', { name: 'Lembretes de cobrança', level: 1 })).toBeVisible();
     await expect(async () => {
-      const config = await caixa(cartaoDe(page, 'Lembretes de cobrança'));
-      const previa = await caixa(cartaoDe(page, 'Prévia do e-mail'));
-      const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
-      if (!AO_LADO(largura)) {
-        expect(previa.y).toBeGreaterThan(config.y + config.height - 1);
-      } else {
-        // Coluna 1 de 480 e a prévia no resto, até a borda da linha, no mesmo topo.
-        expect(Math.abs(config.width - 480)).toBeLessThan(2);
-        expect(previa.x).toBeGreaterThan(config.x + config.width);
-        expect(Math.abs(previa.y - config.y)).toBeLessThan(2);
-        expect(Math.abs(linha.x + linha.width - (previa.x + previa.width))).toBeLessThan(2);
-      }
+      // 11/12: cada linha na largura do item; os momentos em 3 colunas iguais (cada um com a sua prévia), já a partir de 1280.
+      const config = await caixa(cartaoDe(page, 'Lembretes por e-mail'));
+      expect(Math.abs((await caixa(cartaoDe(page, 'Quem recebe e por onde'))).width - config.width)).toBeLessThan(2);
+      const [antes, noDia, depois] = await Promise.all(['ANTES', 'NO_DIA', 'DEPOIS'].map((t) => caixa(page.getByTestId(`momento-${t}`))));
+      expect(Math.abs(noDia.y - antes.y)).toBeLessThan(2);
+      expect(Math.abs(depois.y - antes.y)).toBeLessThan(2);
+      expect(Math.abs(depois.width - antes.width)).toBeLessThan(2);
+      expect(depois.x).toBeGreaterThan(noDia.x + noDia.width);
     }).toPass({ timeout: 10_000 });
     await semRolagemHorizontal(page);
     // O fluxo não muda: desligar um envio mostra o rodapé e Salvar manda o PUT.
-    await page.getByRole('button', { name: 'Lembrete 3 dias depois: ligado', exact: true }).click();
+    await page.getByRole('switch', { name: 'Depois do vencimento', exact: true }).click();
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Lembretes salvos.')).toBeVisible();
     expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/financeiro/lembretes')?.corpo).toMatchObject({ ligado: true, diasDepois: 0 });

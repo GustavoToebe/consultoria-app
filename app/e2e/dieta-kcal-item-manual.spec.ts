@@ -42,7 +42,7 @@ async function abrir(page: Page) {
       ...DETALHE, rascunho: (pedido.corpo as { conteudo: ConteudoDieta }).conteudo, plano: { ...DETALHE.plano, versao: DETALHE.plano.versao + 1 },
     } }),
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();

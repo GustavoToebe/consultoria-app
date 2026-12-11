@@ -17,7 +17,7 @@ async function abrirEditor(page: Page, largura: number) {
     'GET /exercicios': { corpo: [] },
     [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   return api;
 }
 

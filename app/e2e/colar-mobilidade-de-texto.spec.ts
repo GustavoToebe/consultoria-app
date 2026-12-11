@@ -9,8 +9,8 @@ const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000c1';
 const MOB_ID = 'p0000000-0000-4000-8000-0000000000c1';
 const MODELO_ID = 'r0000000-0000-4000-8000-0000000000c1';
 // Os endereços num lugar só: as rotas dos editores estão mudando (`/:id/editar`), e quem integrar troca só aqui.
-const ROTA_DO_PLANO = `/treinador/mobilidades/${MOB_ID}`;
-const ROTA_DO_MODELO = `/treinador/planejamento/modelo/${MODELO_ID}`;
+const ROTA_DO_PLANO = `/treinador/mobilidades/${MOB_ID}/editar`;
+const ROTA_DO_MODELO = `/treinador/planejamento/modelo/${MODELO_ID}/editar`;
 const VIDEO = 'https://youtu.be/exemploFict';
 
 const TEXTO = [

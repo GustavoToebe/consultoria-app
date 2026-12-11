@@ -80,7 +80,8 @@ for (const largura of [390, 1366, 1920]) {
       await expect(page.getByText('Só os próprios alunos', { exact: true })).toBeVisible();
       await guardar(page, `perfis-${largura}-${tema}`);
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
-      const folha = page.getByRole('dialog', { name: 'Editar perfil' });
+      const folha = page.locator('body');
+      await expect(page.getByRole('heading', { name: 'Editar perfil', level: 1 })).toBeVisible();
       await folha.getByRole('checkbox', { name: 'Só os próprios alunos' }).click();
       await folha.getByRole('button', { name: 'Planos, recolhido' }).click();
       await folha.getByRole('button', { name: 'Conteúdo, recolhido' }).click();
@@ -90,10 +91,10 @@ for (const largura of [390, 1366, 1920]) {
     test(`leitura ${largura} ${tema}`, async ({ page }) => {
       await preparar(page, largura, escuro, SO_VER);
       await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
-      await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toBeVisible();
+      await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await guardar(page, `modelo-mobilidade-leitura-${largura}-${tema}`);
       await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-      await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toBeVisible();
+      await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await guardar(page, `plano-mobilidade-leitura-${largura}-${tema}`);
     });
   }

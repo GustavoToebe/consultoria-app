@@ -153,7 +153,8 @@ describe('modo do editor no "Novo treino"', () => {
     expect(achar(raiz, 'Usar este modo nos próximos treinos')?.props.accessibilityState).toEqual({ checked: false });
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo/editar?modo=simples');
   });
 
   it('interruptor ligado grava o modo escolhido (cartão tocado) e abre nele', async () => {
@@ -163,7 +164,8 @@ describe('modo do editor no "Novo treino"', () => {
     await tocar(raiz, 'Usar este modo nos próximos treinos');
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).toHaveBeenCalledWith({ modoDoEditor: 'AVANCADO' });
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=avancado');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo/editar?modo=avancado');
   });
 
   it('teclado: setas trocam o cartão marcado, só o marcado fica no Tab, Espaço não desmarca', async () => {
@@ -200,7 +202,8 @@ describe('modo do editor no "Novo treino"', () => {
     await tocar(raiz, 'Usar este modo nos próximos treinos');
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=simples');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo/editar?modo=simples');
   });
 
   it.each<[string, Partial<typeof mockPadrao>]>([
@@ -214,7 +217,8 @@ describe('modo do editor no "Novo treino"', () => {
     expect(radio(raiz, 'Simples. Uma linha por exercício')?.props.accessibilityState).toEqual({ checked: false });
     expect(textos(raiz)).not.toContain('Recomendado');
     await tocar(raiz, 'Criar e abrir');
-    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo?modo=avancado');
+    // Plano criado ou replicado abre no editor, agora em `…/editar` (Frente 4).
+    expect(router.push).toHaveBeenCalledWith('/treinador/treinos/plano-novo/editar?modo=avancado');
   });
 
   it('a preferência da conta vence o padrão, e o selo segue só o padrão da consultoria', async () => {
@@ -232,7 +236,8 @@ describe('modo do editor no "Novo treino"', () => {
     expect(achar(raiz, 'Usar este modo nos próximos treinos')).toBeUndefined();
     await tocar(raiz, 'Criar e abrir');
     expect(mockTema.escolher).not.toHaveBeenCalled();
-    expect(router.push).toHaveBeenCalledWith(`/treinador/${tipo === 'dieta' ? 'dietas' : 'mobilidades'}/plano-novo`);
+    // Plano criado abre no editor, agora em `…/editar` (Frente 4), sem o `?modo=` do treino.
+    expect(router.push).toHaveBeenCalledWith(`/treinador/${tipo === 'dieta' ? 'dietas' : 'mobilidades'}/plano-novo/editar`);
     expect(consultoria).not.toHaveBeenCalled();
   });
 });

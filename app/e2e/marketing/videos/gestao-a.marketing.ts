@@ -207,14 +207,13 @@ test('P13 Cobranças e lembretes', async ({ page }) => {
   await abaLembretes.click();
   const interruptorNoDia = page.getByRole('switch', { name: 'No dia do vencimento' });
   await expect(interruptorNoDia).not.toBeChecked();
-  await expect(page.getByRole('heading', { name: 'Prévia do e-mail' })).toBeVisible();
-  // Antes do quadro (não é passo): a prévia mostra o envio "No dia", desligado.
-  await page.getByRole('radio', { name: 'No dia', exact: true }).click();
-  await expect(page.getByText('Este envio está desligado', { exact: false })).toBeVisible();
+  const colunaNoDia = page.getByTestId('momento-NO_DIA');
+  // A coluna "No dia" (11/12): interruptor, a prévia apagada e o selo "Desligado".
+  await expect(colunaNoDia.getByText('Desligado', { exact: true })).toBeVisible();
   await g.quadro({
     passo: 'lembrete-no-dia-desligado',
-    descricao: 'Lembretes de cobrança: "No dia do vencimento" desligado; a prévia do envio "No dia" diz que ele não sai',
-    foco: interruptorNoDia.locator('xpath=ancestor::*[.//*[text()="No dia do vencimento"]][1]'),
+    descricao: 'Lembretes de cobrança: o momento "No dia" desligado; a prévia dele fica apagada com o selo "Desligado"',
+    foco: colunaNoDia,
     toque: interruptorNoDia,
     excecoesProduto: previa,
   });
@@ -223,11 +222,11 @@ test('P13 Cobranças e lembretes', async ({ page }) => {
   await expect(interruptorNoDia).toBeChecked();
   const salvar = page.getByRole('button', { name: 'Salvar', exact: true });
   await expect(salvar).toBeVisible();
-  await expect(page.getByText('Este envio está desligado', { exact: false })).toBeHidden();
+  await expect(colunaNoDia.getByText('Ligado', { exact: true })).toBeVisible();
   await g.quadro({
     passo: 'lembrete-no-dia-ligado',
-    descricao: 'O mesmo lembrete ligado: o ponto "No dia" acende na linha do tempo e a prévia passa a mostrar o e-mail',
-    foco: interruptorNoDia.locator('xpath=ancestor::*[.//*[text()="No dia do vencimento"]][1]'),
+    descricao: 'O mesmo lembrete ligado: a coluna "No dia" diz "Ligado" e a prévia volta ao normal',
+    foco: colunaNoDia,
     toque: salvar,
     excecoesProduto: previa,
   });
@@ -240,11 +239,11 @@ test('P13 Cobranças e lembretes', async ({ page }) => {
     window.scrollTo(0, 0);
     for (const e of Array.from(document.querySelectorAll('*'))) if (e.scrollTop > 0) e.scrollTop = 0;
   });
-  await expect(page.getByRole('heading', { name: 'Prévia do e-mail' })).toBeInViewport();
+  await expect(page.getByTestId('previa-do-email-ANTES')).toBeInViewport();
   await g.quadro({
     passo: 'previa-do-email-com-a-marca',
-    descricao: 'Lembretes salvos: "3 dias antes, no dia e 3 dias depois"; a prévia do e-mail (reaberta em "Antes") com o logo e a cor da Consultoria Aurora',
-    foco: page.getByTestId('previa-do-email'),
+    descricao: 'Lembretes salvos: "3 dias antes, no dia e 3 dias depois"; a prévia do e-mail "Antes do vencimento" com o logo e a cor da Consultoria Aurora',
+    foco: page.getByTestId('previa-do-email-ANTES'),
     excecoesProduto: previa,
   });
   await g.paginaInteira();

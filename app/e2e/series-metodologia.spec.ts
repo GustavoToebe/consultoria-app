@@ -20,7 +20,7 @@ async function modelo(page: Page, tipo: Receita['tipo'], metodologia: Configurac
     'GET /receitas': { corpo: [{ ...atual, tipo: 'METODOLOGIA', conteudo: metodologia }] },
     [`PUT /receitas/${atual.id}`]: (p, route) => { atual = { ...atual, ...p.corpo as Receita, versao: atual.versao + 1 }; return json(route, atual); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${atual.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
 }
@@ -34,7 +34,7 @@ async function modeloDeSeries(page: Page, series: Serie[]) {
     'GET /receitas': { corpo: [{ ...atual, tipo: 'METODOLOGIA', conteudo: CONFIGURACAO_PADRAO }] },
     [`PUT /receitas/${atual.id}`]: (p, route) => { atual = { ...atual, ...p.corpo as Receita, versao: atual.versao + 1 }; return json(route, atual); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${atual.id}`);
+  await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
 }
@@ -122,7 +122,7 @@ async function planoComUmExercicio(page: Page, series: Serie[] = [serieInicial])
     // O plano de treino como modelo grava o conteúdo por esta rota (o editor de treino não usa o PUT da receita).
     [`PUT /receitas/${ID_PLANO}/conteudo`]: (p, route) => { Object.assign(plano, p.corpo as Receita, { versao: plano.versao + 1 }); return json(route, plano); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { ...api, salvo: () => plano };
 }
@@ -134,7 +134,9 @@ for (const largura of [390, 1280]) {
     // O índice de seções só existe com as listas empilhadas (celular); no PC o "Geral" já vem logo abaixo do "Sobre o modelo".
     const comIndice = largura < 768;
     await expect(page.getByRole('button', { name: 'Ir para Técnicas', exact: true })).toHaveCount(comIndice ? 1 : 0);
-    await expect(page.getByText('Preparação · 3 a 5 reps · 85% da WS')).toBeVisible();
+    // Recolhido (11/12): o papel embaixo do nome e a prescrição padrão num selo.
+    await expect(page.getByRole('button', { name: 'FS, recolhido', exact: true }).getByText('Preparação', { exact: true })).toBeVisible();
+    await expect(page.getByText('3–5 reps · 85% da WS', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'FS, recolhido', exact: true }).click();
     await expect(page.getByLabel('Explicação para o aluno').first()).toBeVisible();
     await expect(page.getByText('Regra de percentuais por quantidade', { exact: true })).toBeVisible();
@@ -147,8 +149,8 @@ for (const largura of [390, 1280]) {
       const tipos = await page.getByText(/^Tipos de série · \d+$/).boundingBox();
       expect(geral!.y).toBeLessThan(tipos!.y);
     }
-    await page.getByRole('textbox', { name: '1ª mín. (%)', exact: true }).first().fill('80');
-    await page.getByRole('textbox', { name: '1ª máx. (%)', exact: true }).first().fill('90');
+    await page.getByRole('textbox', { name: '1 série · 1ª mín. (%)', exact: true }).fill('80');
+    await page.getByRole('textbox', { name: '1 série · 1ª máx. (%)', exact: true }).fill('90');
     await page.getByRole('button', { name: 'Rest pause, recolhido', exact: true }).click();
     await page.getByRole('textbox', { name: 'Pausa (s)', exact: true }).fill('25');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

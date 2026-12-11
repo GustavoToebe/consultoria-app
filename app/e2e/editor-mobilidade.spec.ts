@@ -4,6 +4,9 @@ import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/ti
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { gravarPreferencias } from './editor-questionario.dados';
 import { pngDeCor } from './imagens-falsas';
+import { esperarSelos } from './selosDeContagem';
+
+const totaisDaMobilidade = (alvo: Locator) => alvo.getByRole('group', { name: 'Totais da mobilidade', exact: true });
 
 /**
  * Editor de mobilidade do treinador na receita do editor de treino (30/11). No plano do aluno, no topo, a Configuração do
@@ -99,7 +102,7 @@ async function abrir(page: Page, largura: number, { escuro = false, conteudo = M
   });
   // Depois da API falsa: a rota registrada por último vale primeiro, e a dela aborta tudo o que sai da origem.
   await servirMiniatura(page);
-  await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+  await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
   await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: new RegExp(`(^|\\D)${conteudo.secoes.length} seç`) })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   return api;
@@ -121,7 +124,7 @@ async function abrirModelo(page: Page, largura: number, { escuro = false, conteu
   });
   // Depois da API falsa: a rota registrada por último vale primeiro, e a dela aborta tudo o que sai da origem.
   await servirMiniatura(page);
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   // A linha recolhível do topo do editor (o título dela é um h2 com o botão que abre e fecha).
   await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -498,7 +501,8 @@ test('celular: cartões empilhados com a alça no cabeçalho, item aberto com os
   await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Título da seção 1' })).toHaveValue('Alongamento');
   // O Resumo compacto acima das seções, com o "Ver como o aluno vê".
-  await expect(page.getByTestId('faixa-resumo-mobilidade').getByText('2 seções · 3 itens', { exact: true })).toBeVisible();
+  // 11/12: os totais em selos (como o Resumo da sessão do treino).
+  await esperarSelos(totaisDaMobilidade(page.getByTestId('faixa-resumo-mobilidade')), ['2 seções', '3 itens']);
   await semEstouro(page);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -784,7 +788,7 @@ for (const largura of [1920, 2560]) {
       expect(caixa.y + caixa.height - (ver.y + ver.height)).toBeLessThanOrEqual(40);
     }).toPass({ timeout: 5_000 });
     // Totais, situação, números neutros, barras por seção e as pendências (âmbar) que abrem o item.
-    await expect(resumo.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
+    await esperarSelos(totaisDaMobilidade(resumo), ['3 seções', '13 itens']);
     await expect(resumo.getByText('Ainda não publicado', { exact: true })).toBeVisible();
     for (const n of ['Seções: 3', 'Itens: 13', 'Com vídeo: 2', 'Aquecimento: 12', 'Alongamento: 1', 'Respiração: 0']) await expect(resumo.getByLabel(n, { exact: true })).toBeVisible();
     await expect(resumo.getByText('2 pendências', { exact: true })).toBeVisible();
@@ -843,9 +847,9 @@ test('3440: índice e Resumo empilhados | editor | prévia ao vivo do aluno, de 
   }).toPass({ timeout: 5_000 });
   // O índice e, abaixo dele, o Resumo com os mesmos números e pendências; sem o botão, porque a prévia já está à vista.
   await expect(esquerda.getByRole('navigation', { name: 'Índice da mobilidade' })).toBeVisible();
-  await expect(esquerda.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
+  await esperarSelos(totaisDaMobilidade(esquerda), ['3 seções', '13 itens']);
   await expect(esquerda.getByText('2 pendências', { exact: true })).toBeVisible();
-  const [caixaDoIndice, textoDoResumo] = [(await indice(page).boundingBox())!, (await esquerda.getByText('3 seções · 13 itens', { exact: true }).boundingBox())!];
+  const [caixaDoIndice, textoDoResumo] = [(await indice(page).boundingBox())!, (await totaisDaMobilidade(esquerda).boundingBox())!];
   expect(textoDoResumo.y).toBeGreaterThan(caixaDoIndice.y + caixaDoIndice.height);
   await expect(page.getByRole('button', { name: 'Ver como o aluno vê' })).toHaveCount(0);
   await esquerda.getByRole('button', { name: 'Abrir: Alongamento · Posterior sem prescrição' }).click();
@@ -874,7 +878,7 @@ test('1366: sem a 3ª coluna, o Resumo é a faixa compacta acima das seções, c
   const { naoTratadas, errosDaPagina } = await abrir(page, 1366, { conteudo: LONGA });
   await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
   const faixa = page.getByTestId('faixa-resumo-mobilidade');
-  await expect(faixa.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
+  await esperarSelos(totaisDaMobilidade(faixa), ['3 seções', '13 itens']);
   await expect(faixa.getByText('2 pendências', { exact: true })).toBeVisible();
   const [f, secoes] = [(await faixa.boundingBox())!, (await page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ }).boundingBox())!];
   expect(f.y + f.height).toBeLessThan(secoes.y);

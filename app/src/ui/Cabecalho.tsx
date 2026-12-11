@@ -1,7 +1,7 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { ArrowLeft, WifiOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 
 import { artigoDaTela } from '../dominio/ajudaDaTela';
 import { escalar } from '../dominio/preferencias';
@@ -70,19 +70,38 @@ interface Props {
    * na linha de baixo, com as `acoes` à direita. Sem a trilha (celular), a seta de sempre, ao lado do título.
    */
   setaNaTrilha?: boolean;
+  /**
+   * Peça no meio da linha do título, entre ele e as `acoes` (o seletor de planos da pasta dos editores, 11/12). Sem espaço
+   * para ela, as ações e 320 px de título, desce para uma linha própria logo abaixo do título. Só os editores a passam.
+   */
+  meio?: ReactNode;
 }
 
 /**
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
-export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, depoisDaAjuda, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha }: Props) {
+export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, depoisDaAjuda, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha, meio }: Props) {
   const { marca, offline, usuario } = useSessao();
   const { cores, fatorTexto } = useTema();
   const { width } = useWindowDimensions();
   const caminho = usePathname();
   const { confirmar, pendente } = useSaidaGuardada();
   const [balaoAberto, setBalaoAberto] = useState(false);
+  // Medidas (só com `meio`): a linha, a peça do meio (em qualquer lugar), as ações e o título na largura natural dele (o
+  // recuo da coluna do título, depois da seta e da foto, mais a linha do título, que com `meio` não estica).
+  const [medidas, setMedidas] = useState({ linha: 0, meio: 0, alturaDoMeio: 0, acoes: 0, recuoDoTitulo: 0, titulo: 0 });
+  const medir = (chave: 'linha' | 'meio' | 'acoes' | 'titulo' | 'recuoDoTitulo') => (e: LayoutChangeEvent) => {
+    const { x, width, height } = e.nativeEvent.layout;
+    const valor = Math.round(chave === 'recuoDoTitulo' ? x : width);
+    const altura = chave === 'meio' ? Math.round(height) : null;
+    setMedidas((m) => (m[chave] === valor && (altura === null || m.alturaDoMeio === altura) ? m
+      : { ...m, [chave]: valor, ...(altura === null ? null : { alturaDoMeio: altura }) }));
+  };
+  // Na linha só se o título inteiro (sem quebrar), a peça e as ações cabem, com um respiro de cada lado da peça. Na linha o
+  // título fica na largura natural, então a conta não muda ao subir (não oscila).
+  const meioNaLinha = !!meio && medidas.meio > 0 && medidas.titulo > 0
+    && medidas.linha >= medidas.recuoDoTitulo + medidas.titulo + medidas.meio + medidas.acoes + 2 * espaco(1) + 2 * espaco(2);
   const naRaiz = caminho === '/treinador' || caminho === '/aluno';
   const comMarca = naRaiz && (mostrarMarca === 'sempre' || (mostrarMarca === 'celular' && width < LARGURA_MENU_LATERAL));
   // O aluno tem a barra inferior em qualquer largura; o treinador, só abaixo do menu lateral.
@@ -138,16 +157,16 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
   ) : null;
   const linha = (
     // Com o balão aberto, o cabeçalho sobe por cima do que vem depois (cartões e a barra grudada dos editores, z 10).
-    <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]}>
-      <View style={[estilos.inicio, acoesNaLinha ? estilos.inicioNaLinha : null]}>
+    <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
+      <View style={[estilos.inicio, acoesNaLinha ? estilos.inicioNaLinha : null, meioNaLinha ? estilos.inicioAoLadoDoMeio : null]}>
         {seta && !setaPequena ? <View style={estilos.seta}>{seta}</View> : null}
         {antesDoTitulo}
-        <View style={estilos.esquerda}>
+        <View style={estilos.esquerda} onLayout={meio ? medir('recuoDoTitulo') : undefined}>
           {setaPequena ? null : linhaDaTrilha}
           {comMarca ? <MarcaTitulo marca={marca} nivel={titulo ? undefined : 1} /> : null}
           {titulo ? (
             // O h1 é só o título; o ⓘ fica fora dele, na mesma linha. Título longo quebra e o ⓘ segue ao lado.
-            <View style={estilos.linhaDoTitulo}>
+            <View style={[estilos.linhaDoTitulo, meio ? estilos.linhaNatural : null]} onLayout={meio ? medir('titulo') : undefined}>
               <Texto variante="titulo" nivel={1} style={estilos.titulo}>{titulo}</Texto>
               {aoLadoDoTitulo ? <View style={estilos.aoLadoDoTitulo}>{aoLadoDoTitulo}</View> : null}
               {descricao ? <AjudaDoCabecalho texto={descricao} artigo={artigoDaTela(caminho)} aoMudar={setBalaoAberto} /> : null}
@@ -160,13 +179,22 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
           {offline && usuario?.papel !== 'ALUNO' ? <View style={estilos.linhaDoSelo}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
         </View>
       </View>
-      {acoes ? <View style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null, setaPequena ? { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 } : null]}>{acoes}</View> : null}
+      {meio && meioNaLinha ? (
+        // No meio do vão entre o título e as ações, centrada na primeira linha do título.
+        <View style={[estilos.meioNaLinha, { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - medidas.alturaDoMeio) / 2 }]}>
+          <View onLayout={medir('meio')}>{meio}</View>
+        </View>
+      ) : null}
+      {acoes ? <View onLayout={meio ? medir('acoes') : undefined} style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null, setaPequena ? { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 } : null]}>{acoes}</View> : null}
     </View>
   );
-  if (!setaPequena) return linha;
+  const meioAbaixo = meio && !meioNaLinha ? <View style={estilos.meioAbaixo}><View onLayout={medir('meio')} style={estilos.meioMedido}>{meio}</View></View> : null;
+  if (!setaPequena) return meioAbaixo ? <View style={estilos.empilhado}>{linha}{meioAbaixo}</View> : linha;
   // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
-  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}</View>;
+  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}{meioAbaixo}</View>;
 }
+
+
 
 /** Altura da primeira linha do título (`Texto variante="titulo"`), a mesma do `AjudaDoCabecalho`. */
 const LINHA_DO_TITULO = 32;
@@ -209,4 +237,10 @@ const estilos = StyleSheet.create({
   // O lápis segue o ⓘ: alvo de 44 na primeira linha do título, com um respiro do texto.
   aoLadoDoTitulo: { marginLeft: espaco(0.5) },
   depoisDaAjuda: { justifyContent: 'center', marginLeft: espaco(1), flexShrink: 1, minWidth: 0 },
+  // Com o `meio` na linha, o título fica na largura natural (a conta garante que cabe) e o meio, centrado no vão até as ações.
+  inicioAoLadoDoMeio: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
+  linhaNatural: { alignSelf: 'flex-start', maxWidth: '100%' },
+  meioNaLinha: { flexGrow: 1, alignItems: 'center', paddingHorizontal: espaco(2) },
+  meioAbaixo: { flexDirection: 'row', marginTop: espaco(1) },
+  meioMedido: { maxWidth: '100%' },
 });

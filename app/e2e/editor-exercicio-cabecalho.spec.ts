@@ -26,7 +26,7 @@ async function abrir(page: Page, tema: Tema = 'ESCURO') {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoDetalhe(false)),
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   // 1280 px já é lista + painel: o primeiro exercício abre no painel.
   await expect(page.getByText('Exercício 1 de 7 · Peito · Peso livre', { exact: true })).toBeVisible();

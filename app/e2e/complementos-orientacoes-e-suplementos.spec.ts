@@ -66,7 +66,7 @@ async function abrir(page: Page, { largura, permissoes = ['ERGOGENICO_LER', 'ERG
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(conteudo) },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: detalhe(conteudo, 2) },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByRole('heading', { name: 'Complementos' })).toBeVisible({ timeout: 30_000 });
   return api;
 }
