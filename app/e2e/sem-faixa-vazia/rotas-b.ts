@@ -54,10 +54,14 @@ export const ROTAS_B: RotaDoPainel[] = [
   modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
 
   // ---- Visualização do modelo (Frente 4): um tipo por forma de leitura (resumo, itens da mobilidade, planos do pacote) ----
-  modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, /Ver como o aluno vê/),
+  modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, 'Somente leitura'),
   modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Ver como o aluno vê/),
   modeloVer('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
   modeloVer('Pacote', MODELO.PASTA_PLANO.id, /Planos do pacote/),
+  // Passo 3 da Frente 4: dia de treino, receita de séries e metodologia na visualização própria (a semana fica acima).
+  modeloVer('Dia de treino', MODELO.SESSAO_TREINO.id, /Supino reto com barra/),
+  modeloVer('Receita de séries', MODELO.SERIES.id, /Esta receita:/),
+  modeloVer('Metodologia', MODELO.METODOLOGIA.id, 'Top set'),
 
   // ---- Editor de questionário ----
   questionario('Atualização', QUESTIONARIO_ID.atualizacao, 'Histórico de saúde'),
