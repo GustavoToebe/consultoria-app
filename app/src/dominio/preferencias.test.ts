@@ -26,7 +26,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -51,6 +51,9 @@ describe('preferências pessoais', () => {
     for (const v of ['12AB34', '#12AB3', '#12AB345', 'azul', 1, true, {}]) expect(normalizarPreferencias({ corDeAcaoPersonalizada: v }).corDeAcaoPersonalizada).toBeNull();
     expect(normalizarPreferencias({ unidadeDeCarga: 'lb' }).unidadeDeCarga).toBe('lb');
     for (const v of ['LB', 'libra', 1, null, true, undefined]) expect(normalizarPreferencias({ unidadeDeCarga: v }).unidadeDeCarga).toBe('kg');
+    // Progresso do tutorial (11/12): só um índice inteiro plausível; o resto é "sem progresso".
+    expect(normalizarPreferencias({ passoDoTutorial: 0 }).passoDoTutorial).toBe(0);
+    for (const v of [-1, 2.5, '3', 64, null, undefined]) expect(normalizarPreferencias({ passoDoTutorial: v }).passoDoTutorial).toBeNull();
   });
 
   it('largura do conteúdo: Automática por padrão; só AUTOMATICA ou LIMITADA valem e o resto volta ao padrão', () => {

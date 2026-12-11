@@ -34,6 +34,7 @@ import { UmaOpcao } from '../../treinador/SeletoresDeFiltro';
 import { VisaoDoAno } from '../../treinador/agenda/VisaoDoAno';
 import { VisaoDoMes } from '../../treinador/agenda/VisaoDoMes';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
+import { ALVOS_DO_TUTORIAL } from '../../dominio/tutorial';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -258,7 +259,7 @@ export default function AgendaDoTreinador() {
   </>;
   // A barra única: "Hoje", setas e período à esquerda; "Filtros" (com o contador) e a visão à direita. As etiquetas
   // "Filtrando" ficam embaixo da linha inteira. Uma árvore só nas duas larguras (o painel aberto sobrevive à troca).
-  const barra = <BarraDeFiltros valor={filtros} aoAplicar={aplicarFiltros} limpo={AGENDA_SEM_FILTRO}
+  const barra = <BarraDeFiltros alvo={ALVOS_DO_TUTORIAL.filtrosDaAgenda} valor={filtros} aoAplicar={aplicarFiltros} limpo={AGENDA_SEM_FILTRO}
     chips={chipsDaAgenda(filtros, nomeDoMembro)} aoTirar={(chave) => aplicarFiltros(semOFiltroDaAgenda(filtros, chave as ChaveDoFiltroDaAgenda))}
     painelLateral={{ titulo: 'Filtros da agenda' }}
     seletores={(atuais, mudar) => <SeletoresDaAgenda filtros={atuais} aoMudar={mudar} opcoesDeResponsavel={opcoesDeResponsavel} comSituacao={permissoes.agenda} />}
