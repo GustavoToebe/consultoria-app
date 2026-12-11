@@ -12,7 +12,7 @@ import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } f
  * - campos da configuração com a largura do editor e a ajuda da Água numa linha;
  * - conteúdo da refeição (dados, tabela, alimento aberto) com a mesma borda direita, na medida do editor;
  * - "Salvar como modelo de refeição" com a cara do "Item manual" (secundário);
- * - no Total do dia em faixa (1366), os totais e o "Por refeição" terminam juntos.
+ * - no Total do dia em faixa (1366), os cinco cartões numa linha e o "Por refeição" embaixo (11/12; antes, lado a lado).
  * Observação do alimento: até 300, apara ao sair, sobrevive a mudar a quantidade, vai no rascunho e aparece no "Ver como
  * o aluno" (a única prévia desde 01/12, D7). Capturas só com `E2E_CAPTURAS=<pasta>`: `dieta-<tela>-<largura>-<tema>.png`. Só
  * dados fictícios.
@@ -107,15 +107,15 @@ for (const [largura, altura] of TELAS) {
       const colunaDoTotal = page.getByTestId('coluna-total-dieta');
       const totalNaColuna = (await colunaDoTotal.count()) > 0;
 
-      // 7) Total do dia em faixa (sem a 3ª coluna): os ladrilhos (Kcal em cima, P/C/G/Fibra embaixo) terminam com o
-      // "Por refeição" (antes ~110 px mais baixos em 1366).
+      // 7) Total do dia em faixa (sem a 3ª coluna; desde 11/12 em cartões): os cinco cartões numa linha, com a mesma
+      // altura, e o "Por refeição" embaixo deles.
       if (!totalNaColuna) {
         const cartaoDoTotal = page.locator('div').filter({ has: total }).filter({ has: page.getByText('Por refeição', { exact: true }) }).last();
-        const fibra = await caixa(cartaoDoTotal.getByRole('listitem', { name: /^Fibra/ }));
-        const kcal = await caixa(cartaoDoTotal.getByRole('listitem', { name: /^Calorias/ }));
+        const cartoes = await Promise.all(['Calorias', 'Proteína', 'Carboidrato', 'Gordura', 'Fibra'].map((n) => caixa(cartaoDoTotal.getByRole('listitem', { name: new RegExp(`^${n}:`) }))));
+        expect(Math.max(...cartoes.map((c) => c.y)) - Math.min(...cartoes.map((c) => c.y))).toBeLessThanOrEqual(2);
+        expect(Math.max(...cartoes.map((c) => c.height)) - Math.min(...cartoes.map((c) => c.height))).toBeLessThanOrEqual(2);
         const jantar = await caixa(cartaoDoTotal.getByText('19:30 · Jantar', { exact: true }));
-        expect(fibra.y).toBeGreaterThan(kcal.base - 1);
-        expect(Math.abs(fibra.base - (jantar.base + 10))).toBeLessThan(40);
+        expect(jantar.y).toBeGreaterThan(cartoes[0].base);
       }
       await total.scrollIntoViewIfNeeded();
       await capturar(page, `dieta-indice-${sufixo}`);
