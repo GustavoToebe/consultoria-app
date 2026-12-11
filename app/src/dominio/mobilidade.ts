@@ -64,7 +64,15 @@ export function mobilidadeParaApi(c: ConteudoMobilidade) {
   };
 }
 
-/** Pode salvar: toda seção tem item, todo item tem nome, o link (se houver) é do YouTube e a observação cabe no limite. */
+/**
+ * Sem seção nem item escrito (o plano vazio vira uma seção em branco no `normalizarMobilidade`): a visualização mostra o
+ * vazio em vez de uma "Seção 1" com um item sem nome. As orientações não contam: elas têm o cartão próprio.
+ */
+export function mobilidadeSemItens(c: ConteudoMobilidade): boolean {
+  return c.secoes.every((s) => !s.titulo.trim() && s.itens.every((i) => !i.nome.trim() && !i.prescricao.trim() && !i.videoUrl.trim() && !i.observacao.trim()));
+}
+
+/** Pode salvar: toda seção tem item,todo item tem nome, o link (se houver) é do YouTube e a observação cabe no limite. */
 export function mobilidadeValida(c: ConteudoMobilidade): boolean {
   return c.secoes.length > 0 && c.secoes.every(secaoValida);
 }
