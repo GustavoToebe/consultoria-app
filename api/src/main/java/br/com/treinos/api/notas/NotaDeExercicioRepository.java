@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,6 +27,12 @@ public interface NotaDeExercicioRepository extends JpaRepository<NotaDeExercicio
 
     record ChaveDaSessao(UUID planoVersaoId, UUID sessaoUid, LocalDate data) {
     }
+
+    /** {@link #sessoesComNota} de vários alunos de uma vez (a versão já é de um aluno só): só chaves, sem o texto. */
+    @Query("select distinct new br.com.treinos.api.notas.NotaDeExercicioRepository$ChaveDaSessao(n.planoVersaoId, n.sessaoUid, n.data) "
+            + "from NotaDeExercicio n where n.alunoId in :alunoIds and n.situacao = 'ACEITO' and n.texto is not null "
+            + "and n.data between :de and :ate")
+    List<ChaveDaSessao> sessoesComNotaDosAlunos(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     /**
      * As notas com texto do dia mais recente de cada exercício da biblioteca (empate no mesmo dia: o serviço fica com a mais

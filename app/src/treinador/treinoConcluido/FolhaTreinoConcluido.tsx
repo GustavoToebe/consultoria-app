@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
@@ -37,17 +37,20 @@ const semNotas = (e: unknown) => e instanceof ErroApi && (e.status === 403 || e.
  * aluno embaixo de cada um, e as fotos e o vídeo. Cada parte é buscada só ao abrir; a nota e o comentário só existem na
  * tela (nunca em aviso ou log). Sem `ALUNO_SENSIVEL_LER` a linha vem `restrito` da API (decisão de 30/11): nota, comentário,
  * esforço, fotos e vídeo nem chegam, e a folha mostra "Conteúdo restrito à sua permissão" no lugar. Com a permissão e com nota,
- * abrir marca o "Visto" das notas (o aluno vê "Visto").
+ * abrir marca o "Visto" das notas (o aluno vê "Visto"). `topo`: o que vem antes dos dados (a lista de treinos concluídos do
+ * Início põe o aluno, os recordes do treino e "Abrir ficha do aluno").
  */
-export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar }: { alunoId: string; sessao: SessaoConcluidaDoServidor | null; aoFechar: () => void }) {
+export function FolhaTreinoConcluido({ alunoId, sessao, aoFechar, topo }: {
+  alunoId: string; sessao: SessaoConcluidaDoServidor | null; aoFechar: () => void; topo?: ReactNode;
+}) {
   return (
     <Folha visivel={!!sessao} titulo={sessao ? tituloDoTreino(sessao) : 'Treino'} aoFechar={aoFechar} lateral detalhe>
-      {sessao ? <CorpoDoTreino key={sessao.id} alunoId={alunoId} sessao={sessao} /> : null}
+      {sessao ? <CorpoDoTreino key={sessao.id} alunoId={alunoId} sessao={sessao} topo={topo} /> : null}
     </Folha>
   );
 }
 
-function CorpoDoTreino({ alunoId, sessao }: { alunoId: string; sessao: SessaoConcluidaDoServidor }) {
+function CorpoDoTreino({ alunoId, sessao, topo }: { alunoId: string; sessao: SessaoConcluidaDoServidor; topo?: ReactNode }) {
   const { pode } = useSessao();
   const [aberta, setAberta] = useState<FotosAbertas | null>(null);
   // Na web, o voltar do navegador com a foto aberta volta ao treino (não fecha a folha).
@@ -83,6 +86,7 @@ function CorpoDoTreino({ alunoId, sessao }: { alunoId: string; sessao: SessaoCon
   const verRegras = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   return (
     <View style={estilos.corpo}>
+      {topo}
       <ListaDeDados>
         <LinhaDeDado rotulo="Data" valor={dataParaTela(sessao.data)} numerico />
         <LinhaDeDado rotulo="Início" valor={textoDoInicio(sessao)} numerico />

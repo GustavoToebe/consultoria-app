@@ -154,20 +154,30 @@ public class SessaoConcluidaService {
     /** {@code sensivel} falso = linha restrita (decisão do Gustavo, 30/11): comentário, esforço e mídias não saem da API. */
     private List<SessaoConcluidaLinha> carregar(UUID alunoId, LocalDate inicio, LocalDate fim, boolean sensivel) {
         List<SessaoConcluida> lista = registros.findByAlunoIdAndSituacaoAndDataBetweenOrderByDataDescIdAsc(alunoId, ACEITO, inicio, fim);
+        // "comNota" vale mesmo para quem não lê o texto: só a chave (versão, sessão, dia) sai da consulta.
+        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = lista.isEmpty() ? Set.of() : notas.sessoesComNota(alunoId, inicio, fim);
+        return linhas(lista, comNota, sensivel);
+    }
+
+    /**
+     * As linhas que o treinador lê (a ficha e a lista de treinos concluídos do Início), na ordem recebida, de um ou mais alunos.
+     * {@code comNota} = as chaves (versão, sessão, dia) com nota de exercício com texto. Sem {@code sensivel} a linha vem
+     * restrita: sem comentário, esforço e mídias.
+     */
+    List<SessaoConcluidaLinha> linhas(List<SessaoConcluida> lista, Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, boolean sensivel) {
         Map<UUID, IndiceVersao> indices = indicesDeVersao.carregar(lista.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<UUID, Instant> vistoEm = new java.util.HashMap<>();
-        Map<UUID, Integer> midias = Map.of();
+        Map<UUID, Integer> midias = new java.util.HashMap<>();
         if (!lista.isEmpty()) {
             List<UUID> ids = lista.stream().map(SessaoConcluida::getId).toList();
             vistos.findBySessaoConcluidaIdIn(ids).forEach(v -> vistoEm.put(v.getSessaoConcluidaId(), v.getVistoEm()));
-            // A consultoria vem das linhas lidas sob o @TenantId, não de um valor do cliente.
             if (sensivel) {
-                midias = upsert.midiasOk(lista.get(0).getConsultoriaId(), alunoId, ids);
+                // A consultoria vem das linhas lidas sob o @TenantId, não de um valor do cliente; uma consulta por aluno.
+                lista.stream().collect(java.util.stream.Collectors.groupingBy(SessaoConcluida::getAlunoId))
+                        .forEach((alunoId, doAluno) -> midias.putAll(upsert.midiasOk(doAluno.get(0).getConsultoriaId(), alunoId,
+                                doAluno.stream().map(SessaoConcluida::getId).toList())));
             }
         }
-        // "comNota" vale mesmo para quem não lê o texto: só a chave (versão, sessão, dia) sai da consulta.
-        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = lista.isEmpty() ? Set.of() : notas.sessoesComNota(alunoId, inicio, fim);
-        Map<UUID, Integer> midiasDaSessao = midias;
         return lista.stream()
                 .map(r -> new SessaoConcluidaLinha(r.getId(), r.getPlanoVersaoId(), r.getSessaoUid(),
                         indices.containsKey(r.getPlanoVersaoId()) ? indices.get(r.getPlanoVersaoId()).nomeSessao(r.getSessaoUid()) : null,
@@ -175,7 +185,7 @@ public class SessaoConcluidaService {
                         sensivel && r.getEsforco() != null ? r.getEsforco().intValue() : null,
                         sensivel ? r.getComentario() : null,
                         comNota.contains(new NotaDeExercicioRepository.ChaveDaSessao(r.getPlanoVersaoId(), r.getSessaoUid(), r.getData())),
-                        midiasDaSessao.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel))
+                        midias.getOrDefault(r.getId(), 0), vistoEm.get(r.getId()), !sensivel))
                 .toList();
     }
 

@@ -192,6 +192,7 @@ import type {
   RegistroPeso,
   ResultadoValidacao,
   SessoesConcluidasResponse,
+  PaginaDeTreinosConcluidos,
   RecordesDaSemana,
   ChaveDaTroca,
   TrocasDeExercicio,
@@ -1015,6 +1016,9 @@ export const desmarcarTreinoVisto = (alunoId: string, sessaoConcluidaId: string)
 export const recordesDaSemana = (meus: boolean) => requisicao<RecordesDaSemana>(`/recordes/semana${meus ? '?meus=true' : ''}`);
 
 export const recordesDaSemanaDoAluno = (id: string) => requisicao<RecordesDaSemana>(`/alunos/${seg(id)}/recordes/semana`);
+
+/** Treinos concluídos dos últimos 7 dias dos alunos do escopo, com os filtros da tela (Frente 5; `REGISTRO_LER` + `ALUNO_LER`). */
+export const treinosConcluidos = (consulta: string) => requisicao<PaginaDeTreinosConcluidos>(`/treinos-concluidos?${consulta}`);
 
 /** Trocas "só hoje" do aluno nos últimos 7 dias, com o `vistoEm` (`REGISTRO_LER`). */
 export const trocasDeExercicioDoAluno = (id: string) => requisicao<TrocasDeExercicio>(`/alunos/${seg(id)}/trocas-de-exercicio`);

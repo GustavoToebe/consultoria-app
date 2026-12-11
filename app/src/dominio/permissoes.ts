@@ -66,6 +66,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Satisfação (NPS): a tela abre com SATISFACAO_LER; ligar, áreas e pedir avaliação pedem SATISFACAO_ALTERAR (a tela e a API conferem).
   if(caminho==='/treinador/satisfacao') return tem('SATISFACAO_LER');
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
+  // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
+  if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
   // Planos do aluno abrem com ler (R1130-C26): sem o *_ALTERAR a rota mostra só a leitura, sem montar o editor.
   if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER');
   if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');

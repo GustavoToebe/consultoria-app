@@ -19,6 +19,10 @@ public interface AlunoTagRepository extends JpaRepository<AlunoTag, AlunoTag.Cha
     @Query("select l.tagId from AlunoTag l where l.alunoId = :alunoId")
     List<UUID> tagIdsDoAluno(UUID alunoId);
 
+    /** Alunos com a tag (consultoria da sessão: tag de outra consultoria não acha ninguém). */
+    @Query("select l.alunoId from AlunoTag l where l.tagId = :tagId")
+    List<UUID> alunosDaTag(UUID tagId);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from AlunoTag l where l.consultoriaId = :consultoriaId and l.alunoId = :alunoId and l.tagId in :tagIds")
     int apagar(UUID consultoriaId, UUID alunoId, Collection<UUID> tagIds);

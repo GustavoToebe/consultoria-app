@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Treinos concluídos a partir do Início (Frente 5, Saraiva): "Concluídos" abre a lista de todos os treinos concluídos nos 7 dias, com filtros, selos e o registro só de leitura | [treinos-concluidos-10-12.md](treinos-concluidos-10-12.md) | branch `feat/treinos-concluidos` | PR aberto | 11/12/2026 |
 | Ajuste de foto: modal "Gerar imagem" reorganizado (A) e ajuste da foto no envio da atualização do aluno (B) | [ajuste-de-foto-10-12.md](ajuste-de-foto-10-12.md) | branch `front/ajuste-de-foto` | Pronto para commit (A e B); pinça no aparelho por conferir | 11/12/2026 |
 | Importação assistida (10/12): seções numeradas ligadas às etapas, selos de estado, resumo das concluídas, termos e alunos reorganizados | [importacao-assistida-etapas-10-12.md](importacao-assistida-etapas-10-12.md) | branch `front/importacao-assistida-etapas` | PR #223 | 11/12/2026 |
 | Prescrição no envio (10/12): painel da revisão com abas contadas, treino por dia com selos de série na cor do tipo, dieta e suplementos alinhados | [prescricao-no-envio-10-12.md](prescricao-no-envio-10-12.md) | branch `front/prescricao-no-envio` | PR #224 | 11/12/2026 |

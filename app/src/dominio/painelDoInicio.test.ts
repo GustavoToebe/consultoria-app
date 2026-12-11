@@ -571,7 +571,8 @@ describe('Treinos', () => {
     expect(cartaoDe(b, 'treinos.recordes').destino).toEqual({ tipo: 'folha', folha: 'recordes' });
     expect(cartaoDe(b, 'treinos.semRegistro').destino).toEqual({ tipo: 'folha', folha: 'semRegistro' });
     // Meus/Todos explícito: quem não tem acesso total abriria a lista nos seus sem o meus=false.
-    expect(href(cartaoDe(b, 'treinos.concluidos').destino)).toBe('/treinador/alunos?meus=false');
+    // Frente 5: "Concluídos" abre a lista dos treinos concluídos (antes, a lista de alunos), com o escopo do bloco.
+    expect(href(cartaoDe(b, 'treinos.concluidos').destino)).toBe('/treinador/treinos-concluidos?meus=false');
     expect(cartaoDe(b, 'treinos.semRegistro').falado).toMatch(/Abre a lista$/);
   });
 

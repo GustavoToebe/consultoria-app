@@ -41,6 +41,7 @@ const SECAO_DA_TELA: Readonly<Record<string, string | null>> = {
   '/treinador/satisfacao': 'satisfacao',
   '/treinador/termos': 'privacidade',
   '/treinador/treinos': 'planos',
+  '/treinador/treinos-concluidos': 'treinos-concluidos',
   '/treinador/vitrine': 'vitrine',
   '/aluno/comunidade': 'comunidade',
   '/aluno/treino': 'treino',

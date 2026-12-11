@@ -46,6 +46,8 @@ public final class IndiceVersao {
     /** Papel do tipo da série na metodologia da versão; ausente = cardio ou código que a metodologia não tem. */
     private final Map<UUID, ConfiguracaoConsultoria.Papel> papeis = new HashMap<>();
     private final Map<UUID, String> nomesSessao = new HashMap<>();
+    /** Dia fixo da sessão (1 = segunda ... 7 = domingo); ausente = sem dia fixo. */
+    private final Map<UUID, Integer> diasDaSessao = new HashMap<>();
     private final Map<UUID, String> nomesExercicio = new HashMap<>();
     /** Alternativas de cada exercício do plano (por uid), pelo id da biblioteca: a troca "só hoje" do aluno. */
     private final Map<UUID, Map<UUID, ConteudoTreino.Alternativa>> alternativas = new HashMap<>();
@@ -66,6 +68,9 @@ public final class IndiceVersao {
         for (Sessao s : conteudo.sessoesOuVazio()) {
             if (s.uid() != null) {
                 nomesSessao.put(s.uid(), s.nome());
+                if (s.diaSemana() != null) {
+                    diasDaSessao.put(s.uid(), s.diaSemana());
+                }
             }
             for (ExercicioPlano e : s.exerciciosOuVazio()) {
                 if (e.uid() != null) {
@@ -156,6 +161,16 @@ public final class IndiceVersao {
 
     public String nomeExercicio(UUID exercicioUid) {
         return nomesExercicio.getOrDefault(exercicioUid, "Exercício");
+    }
+
+    /** Dia fixo da sessão (1 = segunda ... 7 = domingo); nulo sem dia fixo ou sessão fora da versão. */
+    public Integer diaDaSessao(UUID sessaoUid) {
+        return diasDaSessao.get(sessaoUid);
+    }
+
+    /** Quantas séries a sessão tem nesta versão (todas, aquecimento e cardio inclusive): o "de quantas" do treino concluído. */
+    public int seriesDaSessao(UUID sessaoUid) {
+        return (int) series.values().stream().filter(x -> sessaoUid.equals(x.sessaoUid())).count();
     }
 
     /** O exercício da biblioteca é alternativa válida deste exercício do plano, nesta versão. */

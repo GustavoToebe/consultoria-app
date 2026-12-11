@@ -36,12 +36,18 @@ public interface SessaoConcluidaRepository extends JpaRepository<SessaoConcluida
     List<SessaoParaXp> sessoesParaXp(UUID alunoId);
 
     /**
-     * Quantas sessões concluídas (aceitas, não reabertas, completas ou parciais) os alunos têm em [{@code de}, {@code ate}]:
-     * uma linha por (aluno, versão, sessão, data). Só o número do "Início" do treinador; a consultoria sai do {@code @TenantId}.
+     * Sessões concluídas (aceitas, não reabertas, completas ou parciais) dos alunos em [{@code de}, {@code ate}]: uma linha por
+     * (aluno, versão, sessão, data). A mesma condição serve à contagem do "Início" e à lista que o cartão abre
+     * ({@code TreinosConcluidosService}), para os dois números baterem. A consultoria sai do {@code @TenantId}.
      */
-    @Query("select count(s) from SessaoConcluida s where s.alunoId in :alunoIds and s.situacao = 'ACEITO' "
-            + "and s.concluida = true and s.data between :de and :ate")
+    String CONCLUIDAS_DOS_ALUNOS = "from SessaoConcluida s where s.alunoId in :alunoIds and s.situacao = 'ACEITO' "
+            + "and s.concluida = true and s.data between :de and :ate";
+
+    @Query("select count(s) " + CONCLUIDAS_DOS_ALUNOS)
     long contarConcluidasDosAlunos(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
+
+    @Query("select s " + CONCLUIDAS_DOS_ALUNOS)
+    List<SessaoConcluida> concluidasDosAlunos(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     /** A sessão concluída com trava: marcar o "Visto" duas vezes ao mesmo tempo fica em série (e não duplica). */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

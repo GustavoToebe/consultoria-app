@@ -1899,6 +1899,44 @@ export interface RecordesDaSemana {
   series: SerieComRecorde[];
 }
 
+/** Uma série com recorde de um treino concluído: o exercício e o que bateu. */
+export interface RecordeDoTreino {
+  exercicioId: string;
+  exercicioNome: string;
+  recordes: RecordeBatido[];
+}
+
+/**
+ * Um treino da lista do quadro "Concluídos" do Início (`GET /treinos-concluidos`, Frente 5). `sessao` é a mesma linha da ficha
+ * (o "Ver treino" a abre como está); `sessaoDiaSemana` = dia fixo da sessão no plano (1 = segunda; nulo sem dia);
+ * `seriesPrevistas` nulo = a versão não existe mais; `recordes` = séries com recorde (a conta do `/recordes/semana`);
+ * `comObservacao` = o aluno deixou nota de exercício com texto.
+ */
+export interface TreinoConcluidoDaLista {
+  aluno: { id: string; nome: string };
+  sessao: SessaoConcluidaDoServidor;
+  sessaoDiaSemana: number | null;
+  seriesFeitas: number;
+  seriesPrevistas: number | null;
+  recordes: RecordeDoTreino[];
+  comObservacao: boolean;
+}
+
+/**
+ * Página da lista de treinos concluídos (página da API começa em 0). `totalDoPeriodo` = todos do período no escopo (o número do
+ * cartão); `total` = os que passam nos filtros; `alunos` = quem concluiu algum treino no período (opções do filtro de aluno).
+ */
+export interface PaginaDeTreinosConcluidos {
+  de: string;
+  ate: string;
+  totalDoPeriodo: number;
+  total: number;
+  pagina: number;
+  tamanho: number;
+  alunos: { id: string; nome: string }[];
+  itens: TreinoConcluidoDaLista[];
+}
+
 /** Exercício de uma troca "só hoje": só o nome, como o plano publicado o guardou. */
 export interface ExercicioDaTroca {
   exercicioId: string;
