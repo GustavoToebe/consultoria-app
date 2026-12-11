@@ -12,17 +12,11 @@ export const CELULA_MINIMA = 360;
  * de ~740 o trazem para perto. 1920 continua com duas (~800).
  */
 export const CELULA_IDEAL = 800;
-/** Célula mínima de uma opção do Tamanho do texto ("Grande" a 20 px com o ✓ e o respiro do cartão cabe numa linha). */
-export const CELULA_DO_TAMANHO = 132;
-
 /**
- * Tamanho do texto (09/12): as cinco opções numa linha quando cabem com `CELULA_DO_TAMANHO`; senão, até 3 por linha (3 + 2 ou
- * 2 + 2 + 1, nunca 4 + 1), todas da mesma largura (a `Grade` regular).
+ * Largura a partir da qual uma opção do Tamanho do texto fica deitada ("Grande" a 20 px com o ✓ e o respiro do cartão cabe numa
+ * linha); mais estreita (as cinco numa linha em 1280 e 1366, 11/12), o ✓ vai para cima do nome (`OpcaoCartao` em coluna).
  */
-export function colunasDoTamanhoDoTexto(largura: number, vao: number): number {
-  const cabem = colunasPorCelula(largura, CELULA_DO_TAMANHO, vao, 5);
-  return cabem >= 5 ? 5 : Math.min(cabem, 3);
-}
+export const CELULA_DO_TAMANHO = 132;
 
 /**
  * Colunas das seções: as que deixam cada uma com até `CELULA_IDEAL` (sem passar do `teto` da faixa da `Tela` nem do número

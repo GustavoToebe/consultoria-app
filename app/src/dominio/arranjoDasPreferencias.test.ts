@@ -1,4 +1,4 @@
-import { CELULA_IDEAL, CELULA_MINIMA, colunasDasSecoes, colunasDoTamanhoDoTexto } from './arranjoDasPreferencias';
+import { CELULA_IDEAL, CELULA_MINIMA, colunasDasSecoes } from './arranjoDasPreferencias';
 
 const VAO = 24;
 
@@ -23,15 +23,5 @@ describe('colunasDasSecoes (Aparência e preferências)', () => {
       if (n > 1) expect(celula).toBeGreaterThanOrEqual(CELULA_MINIMA);
       if (n < 3) expect(celula).toBeLessThanOrEqual(CELULA_IDEAL + 1);
     }
-  });
-});
-
-describe('colunasDoTamanhoDoTexto', () => {
-  it('as cinco numa linha quando cabem; senão até 3 por linha, nunca 4 + 1', () => {
-    expect(colunasDoTamanhoDoTexto(5 * 132 + 4 * 8, 8)).toBe(5);
-    expect(colunasDoTamanhoDoTexto(5 * 132 + 4 * 8 - 1, 8)).toBe(3);
-    expect(colunasDoTamanhoDoTexto(470, 8)).toBe(3);
-    expect(colunasDoTamanhoDoTexto(300, 8)).toBe(2);
-    expect(colunasDoTamanhoDoTexto(100, 8)).toBe(1);
   });
 });
