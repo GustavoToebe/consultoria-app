@@ -76,3 +76,28 @@ escondido") é a mesma; `financeiro.spec.ts` (abas em ativação manual) 90/90.
 - Teste-guarda completo (642 casos) não rodou: só as rotas da Revisão. A `FaixaRolavel` não muda o layout das abas (as setas são sobrepostas), mas as outras ~35 telas com `ui/Abas` só foram conferidas pelos 7 specs acima.
 - Na web de toque (PWA do aluno com abas que transbordam) as setas também aparecem e recebem o toque na ponta; não foi testado em toque.
 - No nativo, a faixa é o `ScrollView` com o esmaecido (sem setas nem roda); os atalhos de dia e de refeição seguem só na web.
+
+## Ajuste de 11/12 (fim da tarde): expandir/recolher como ícone
+Pedido do Gustavo (só visual, comportamento igual): o botão de texto "Expandir todos / Recolher todos" roubava a linha dos
+atalhos (no apoio de 400 o "Sáb" cortava e o "Dom" sumia). Base `origin/main` adc7277a, worktree `prescricao-botao-icone`.
+
+- `AtalhosDosBlocos` (`treinador/revisao/BlocosDoPrescrito.tsx`, o mesmo para dias e refeições): o botão vira `IconeBotao`
+  (alvo de 44, a altura dos atalhos, cor `textoSuave`), `ChevronsUpDown` com algum bloco fechado ("Expandir todos/todas") e
+  `ChevronsDownUp` com todos abertos ("Recolher todos/todas"), o par que os editores de dieta e de questionário já usam. O
+  texto vai para a dica (`title`) e o nome acessível segue o de antes ("Recolher todos os dias", "Expandir todas as refeições").
+- Fio vertical (`Divisor`, 1 × 24, `divisor`) entre a faixa e o ícone, encostado no alvo dele; os dois ficam fora da
+  `FaixaRolavel`, sempre à vista. Vão de 4 entre faixa e fio (a rolagem passa 4 px da faixa pelo anel de foco).
+- Larguras: sete atalhos de 44 + fio + ícone pedem 357 px. Cabem sem rolar no apoio de 400 (1920 e 2560, conteúdo de 358) e no
+  de 440 (3440). No apoio de 360 (1280 e 1366, conteúdo de 318) e no celular não cabem sem baixar o alvo de 44: a faixa segue
+  rolando, com o ícone fora dela. `ui/FaixaRolavel` e a regra `dominio/rolagemHorizontal` não mudaram.
+- Testes: jest `BlocosDoPrescrito.test.tsx` (estado misto → "Expandir todos"); e2e `revisao-da-atualizacao.spec.ts`: o caso dos
+  atalhos (390 e 1280) confere a altura, a dica, o ícone fora da faixa e à vista depois de rolar; caso novo em 1920, 2560 e
+  3440 confere os sete dias e as seis refeições sem rolar e o ícone alternando o nome.
+- Evidência (local, 11/12, sem commit): tsc e eslint dos tocados limpos; jest `BlocosDoPrescrito.test.tsx` 3/3; e2e
+  `revisao-da-atualizacao.spec.ts` 47/51 na bateria (falharam os 3 casos novos, com a faixa abaixo da dobra em 900 px de
+  altura, corrigido com `scrollIntoViewIfNeeded`, e uma vez o teclado das abas em 1280); depois da correção, os 11 casos de
+  atalhos, abas, selos, refeições e ícone juntos 11/11; teste-guarda das rotas da Revisão nas 5 resoluções 10/10.
+- O teclado das abas ("as abas não cabem…") falhava às vezes com a máquina carregada, na base (adc7277a) também: 4/12 na base
+  e 8/12 com a mudança, lado a lado. Causa: o Radix move o foco num `setTimeout` e a tecla seguinte chegava antes. O spec
+  agora aperta uma tecla por vez e confere o foco em cada aba (mesmo percurso, mais estrito): 12/12 repetido.
+  Capturas conferidas a olho (claro, escuro e areia em 1920; 390 e 1280), fora do repositório.
