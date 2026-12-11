@@ -25,6 +25,8 @@ export interface RotaDoPainel {
   pronta: string | RegExp | ((page: Page) => Locator);
   /** Prepara a página antes de abrir (armazenamento, relógio). */
   preparar?: (page: Page) => Promise<void>;
+  /** Depois de abrir: chega à parte da tela que é um estado dela, sem endereço próprio (o editor de layout, aberto pela lista). */
+  abrir?: (page: Page) => Promise<void>;
   /**
    * Exceção da regra 4 (tela pública sem menu, modal, folha, diálogo, redirecionamento): a rota só conta como coberta, a
    * sobra não é medida. O motivo é obrigatório e aparece na tabela.

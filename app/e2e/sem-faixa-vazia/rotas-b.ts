@@ -16,6 +16,12 @@ const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
 const MODELO_VER = 'treinador/planejamento/modelo/[id]/index';
 const QUESTIONARIO = 'treinador/planejamento/questionario/[id]';
 const PERFIL = 'treinador/equipe/perfis/[id]';
+/**
+ * Editar layout (pedido de 11/12, item 3): o campo da mensagem e a conversa/folha da prévia ocupam a altura da coluna. Com o
+ * texto curto, o vazio é o interior do campo editável e o fundo do chat (ou o papel), não faixa da página; mesmo caso da
+ * margem da folha A4 em "Documentos · Personalizar".
+ */
+const EDITOR_NA_ALTURA = 'campo da mensagem e prévia (chat ou folha) na altura da coluna, como pedido em 11/12: o vazio é o interior do campo e o fundo da conversa/folha';
 
 const planejamento = (aba: string, pronta: RegExp): RotaDoPainel =>
   ({ arquivo: PLANEJAMENTO, nome: `Planejamento · ${aba}`, caminho: `/treinador/planejamento?aba=${aba.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
@@ -118,6 +124,16 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
+  // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa
+  // interna aceita é só onde ela aparece (telas altas); a medida das colunas (mesma base) e a da sobra seguem valendo.
+  ...([['WhatsApp', '01', ['1920×1080', '2560×1080', '3440×1440']], ['E-mail', '02', ['3440×1440']], ['Impressão', '04', ['3440×1440']]] as const)
+    .map(([envio, n, telasAltas]): RotaDoPainel => ({
+      arquivo: 'treinador/layouts', nome: `Layouts · Editar (${envio})`, caminho: '/treinador/layouts', api: ROTAS_LAYOUTS,
+      eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] },
+      abrir: (page) => page.getByRole('button', { name: `Abrir layout Layout fictício ${n}` }).click(),
+      pronta: (page) => page.getByRole('heading', { level: 1, name: 'Editar layout' }),
+      faixaAceitaEm: Object.fromEntries(telasAltas.flatMap((tela) => (['aberto', 'recolhido'] as const).map((menu) => [`${tela} · ${menu}`, EDITOR_NA_ALTURA]))),
+    })),
   { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
   { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/,
     faixaAceita: 'margem branca da folha A4 da prévia (o papel como sai no PDF) e o vão entre folhas; a margem não encolhe sem mudar o documento' },
