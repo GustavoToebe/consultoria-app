@@ -86,7 +86,8 @@ for (const largura of [390, 1280]) {
     const api = await planoComDoisExercicios(page);
     // Contadores (27/11): o plano inteiro na linha de Sessões e os totais da sessão aberta no cabeçalho dela, depois do dia
     // e do tipo (o "· " na frente só existe no cabeçalho; a faixa compacta do resumo pode repetir os totais).
-    await expect(page.getByText('1 sessão · 2 exercícios · 5 séries', { exact: true })).toBeVisible();
+    // Na linha "Sessões", um selo por total (10/12).
+    for (const t of ['1 sessão', '2 exercícios', '5 séries']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/· 2 exercícios · 5 séries · \d+ de trabalho$/)).toBeVisible();
     // A posição por extenso, sem confundir com o número da série: no estreito, em texto pequeno no alto de cada cartão, com
     // o nome embaixo; em duas colunas, no nome acessível de cada item da lista (e no alto do exercício escolhido).

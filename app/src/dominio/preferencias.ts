@@ -123,6 +123,11 @@ export interface Preferencias {
    */
   gruposRecolhidos: GrupoDoMenu[];
   /**
+   * Só treinador, só na tela larga: painéis dos editores recolhidos neste aparelho (10/12; `treinador/plano/PainelRecolhivel`).
+   * Cada item é a chave de um painel (`editor:lista-de-exercicios`); nenhum é o padrão (tudo expandido).
+   */
+  paineisRecolhidos: string[];
+  /**
    * Só treinador: painel do Início (D7). `ordem` traz sempre todos os blocos (os que a pessoa não pode ver guardam o
    * lugar), `escondidos` os que ela desligou no "Editar", `meus` o Todos/Meus escolhido em cada bloco e `tamanhos` o
    * Pequeno/Médio/Grande de cada um (o "Restaurar padrão" do Editar limpa os quatro). Os Primeiros passos não entram.
@@ -175,6 +180,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   avisoNoCelular: false,
   agendasOcultas: [],
   gruposRecolhidos: [],
+  paineisRecolhidos: [],
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
   unidadeDeCarga: 'kg',
 };
@@ -264,6 +270,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     avisoNoCelular: typeof o.avisoNoCelular === 'boolean' ? o.avisoNoCelular : PREFERENCIAS_PADRAO.avisoNoCelular,
     agendasOcultas: agendasOcultasDe(o.agendasOcultas),
     gruposRecolhidos: gruposRecolhidosDe(o.gruposRecolhidos),
+    paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
     unidadeDeCarga: entre(o.unidadeDeCarga, UNIDADES_DE_CARGA, PREFERENCIAS_PADRAO.unidadeDeCarga),
   };
@@ -306,6 +313,23 @@ function agendasOcultasDe(valor: unknown): string[] {
   if (!Array.isArray(valor)) return [];
   const itens = valor.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= AGENDA_OCULTA_TAMANHO_MAXIMO);
   return [...new Set(itens)].slice(0, AGENDAS_OCULTAS_MAXIMO);
+}
+
+/** Teto de painéis recolhidos guardados e do tamanho da chave de cada um. */
+export const PAINEIS_RECOLHIDOS_MAXIMO = 32;
+const CHAVE_DE_PAINEL_MAXIMO = 64;
+
+/** Chaves de painel (texto curto, sem repetir, até o teto); qualquer outra coisa vira "tudo expandido". */
+function paineisRecolhidosDe(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const itens = valor.filter((v): v is string => typeof v === 'string' && v.length > 0 && v.length <= CHAVE_DE_PAINEL_MAXIMO);
+  return [...new Set(itens)].slice(0, PAINEIS_RECOLHIDOS_MAXIMO);
+}
+
+/** Recolhe ou expande o painel `chave`: a lista nova, sem repetir; recolher além do teto tira o mais antigo. */
+export function alternarPainel(recolhidos: readonly string[], chave: string, recolher: boolean): string[] {
+  const sem = recolhidos.filter((c) => c !== chave);
+  return recolher ? [...sem, chave].slice(-PAINEIS_RECOLHIDOS_MAXIMO) : sem;
 }
 
 /** Só nomes de grupos que existem, sem repetir, na ordem do menu; qualquer outra coisa vira "tudo aberto". */

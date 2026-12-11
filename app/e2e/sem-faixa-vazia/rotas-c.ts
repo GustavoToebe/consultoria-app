@@ -43,11 +43,19 @@ const SO_A_SOBRA: Record<string, string> = { termos: 'texto corrido de leitura: 
 
 /**
  * Itens de Configurações que só redirecionam (exceção de redirecionamento do pedido de 07/12): o hub abre o primeiro item quando
- * há duas colunas, e estes dois itens levam à tela própria, que tem a entrada dela no guarda (Interessados, Importação).
+ * há duas colunas, e estes itens levam à tela própria, que tem a entrada dela no guarda.
  */
 const REDIRECIONA: Record<string, string> = {
   interessados: 'só redireciona para /treinador/interessados, medido em "Interessados · Lista"',
-  'planilha-completa': 'só redireciona para /treinador/importacao/planilha-completa, medido em "Importação · Planilha completa"',
+  // Um lugar só (10/12): os endereços antigos destes itens só levam ao lugar novo, que tem a entrada dele no guarda.
+  'planilha-completa': 'só redireciona para a aba Planilha completa da Importação, medida em "Importação · Aba Planilha completa"',
+  'dicionario-da-importacao': 'só redireciona para a aba Dicionário da Importação, medida em "Importação · Dicionário"',
+  questionarios: 'só redireciona para Planejamento › Formulários › Atualização, medido em "Planejamento · Atualização"',
+  anamneses: 'só redireciona para Planejamento › Formulários › Anamnese, medido em "Planejamento · Anamnese"',
+  'perguntas-inscricao': 'só redireciona para Planejamento › Formulários › Inscrição, medido em "Planejamento · Inscrição"',
+  metodologias: 'só redireciona para Planejamento › Treino › Metodologias, medido em "Planejamento · Treino"',
+  contratos: 'só redireciona para Gestão › Contratos (/treinador/contratos), medido em "Contratos"',
+  ajuda: 'só redireciona para a Ajuda do rodapé do menu (/treinador/ajuda), medida em "Ajuda"',
 };
 
 const daConfiguracao = (id: string, titulo: string): RotaDoPainel => {

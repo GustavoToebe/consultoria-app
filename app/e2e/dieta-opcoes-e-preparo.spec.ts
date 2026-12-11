@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, ItemDieta, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
-import { ALUNO, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { ALUNO, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
@@ -132,6 +132,7 @@ for (const [largura, inspetor] of [[390, false], [1280, true]] as const) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
@@ -170,7 +171,7 @@ for (const [largura, inspetor] of [[390, false], [1280, true]] as const) {
     await page.getByRole('alertdialog', { name: 'Excluir a opção B?' }).getByRole('button', { name: 'Excluir opção' }).click();
     await expect(b).toHaveCount(0);
     await expect(page.getByText('Opção B removida.')).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(b).toBeVisible();
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -203,6 +204,7 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: UMA_OPCAO },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
@@ -287,7 +289,7 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     await expect(aba('A')).toBeFocused();
     await expect(cartao.getByRole('button', { name: /^Mais ações da opção/ })).toHaveCount(0);
     await expect(page.getByText('Opção B removida.')).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(aba('B')).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
     expect(naoTratadas).toEqual([]);
@@ -319,10 +321,11 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: VARIAS },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
-    const cabecalho = page.getByRole('heading', { name: 'Refeições (3)' });
+    const cabecalho = page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ });
     await expect(cabecalho).toBeVisible();
     const opcoesB = page.getByRole('tab', { name: /^Opção B,/ });
     /** Abre a aba B (a última, no celular: a do jantar), exclui e confirma (a opção tem itens). */
@@ -344,16 +347,16 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       await expect(page.getByText('Opção B removida.')).toBeInViewport();
       await expect(cabecalho).not.toBeInViewport();
       await capturar('desfazer-opcao');
-      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
       await expect(opcoesB).toHaveCount(3);
       await expect(page.getByText('Opção B removida.')).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Excluir refeição: 19:00 · Jantar' }).click();
-      await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeAttached();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeAttached();
       await expect(page.getByText('Refeição “Jantar” removida.')).toBeInViewport();
       await capturar('desfazer-refeicao');
-      await page.getByRole('button', { name: 'Desfazer' }).click();
-      await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeAttached();
+      await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeAttached();
       await expect(page.getByRole('button', { name: 'Excluir refeição: 19:00 · Jantar' })).toBeVisible();
     } else {
       // Duas colunas: o aviso fica entre "Refeições (N)" e a lista, como antes.
@@ -368,7 +371,7 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       expect(caixa.y).toBeLessThan(lista.y);
       await capturar('desfazer-opcao');
       await expect(opcoesB).toHaveCount(0);
-      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
       await expect(opcoesB).toHaveCount(1);
 
       // Refeição removida também avisa no topo; a seguinte fica escolhida e o Desfazer devolve o Jantar.
@@ -379,7 +382,7 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       if (!caixa2 || !lista2) throw new Error('sem caixa');
       expect(caixa2.y).toBeGreaterThan(topo.y);
       expect(caixa2.y).toBeLessThan(lista2.y);
-      await page.getByRole('button', { name: 'Desfazer' }).click();
+      await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
       await expect(page.getByRole('button', { name: /^Refeição 3 de 3: 19:00 · Jantar/ })).toBeVisible();
     }
     expect(naoTratadas).toEqual([]);
@@ -401,6 +404,7 @@ for (const largura of [390, 1280]) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, rascunho: { ...CONTEUDO, aguaLitros: 2.5 }, plano: { ...DETALHE.plano, versao: 2 } } },
     });

@@ -2,14 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConsultoriaResponse } from '../src/api/tipos';
 import { colunasDaMarca as colunasEsperadasDaMarca, LARGURA_DO_FORMULARIO_DA_MARCA, PREVIA_MINIMA_AO_LADO } from '../src/dominio/arranjoDaMarca';
-import { abreDentro, cartoesVisiveis, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
+import { abreDentro, buscarCartoes, cartoesVisiveis, descricaoDoCartao, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
  * Configurações do treinador (`docs/planos/configuracoes-centralizadas.md`). A partir de 1024 px de janela: duas colunas,
  * `nav` "Configurações" à esquerda (busca e grupos, um item por linha) e o item aberto à direita, em
- * `/treinador/configuracoes/<id>`, também os das telas do menu principal (28/11: Auditoria, Interessados, Importação e
- * Ajuda inteiras; Equipe, Planejamento e Financeiro só com a parte do item, sem as abas). Abaixo de 1024: a lista
+ * `/treinador/configuracoes/<id>`, também os das telas do menu principal (28/11: Auditoria, Interessados e Importação
+ * inteiras; Equipe e Financeiro só com a parte do item, sem as abas). Um lugar só (10/12): Metodologias, Formulários,
+ * Contratos e Ajuda moram fora; a busca ainda os acha ("Mudaram de lugar", com o caminho) e o endereço antigo redireciona. Abaixo de 1024: a lista
  * em linhas, que abre as rotas inteiras de sempre. Os itens esperados saem da regra pura da tela (`dominio/configuracoes`).
  * Só dados fictícios.
  */
@@ -56,13 +57,15 @@ async function abrir(page: Page, largura: number, perfil: Perfil, caminho = '/tr
 }
 
 function esperado(perfil: Perfil) {
-  const visiveis = cartoesVisiveis({
+  const todos = cartoesVisiveis({
     pode: (c) => perfil.permissoes.includes(c),
     administrador: !!perfil.administrador,
     pagamentosHabilitados: perfil.pagamentos ?? false,
     chaves: { recebimentoOnlineHabilitado: perfil.recebimentoOnline ?? false, whatsappHabilitado: perfil.whatsapp ?? false, contratosHabilitados: perfil.contratos ?? false, regrasAtencaoHabilitada: perfil.regras ?? false },
   });
-  return { grupos: gruposDeCartoes(visiveis).map((g) => g.grupo), visiveis };
+  // A lista sem busca: só os que moram aqui (os que mudaram de lugar aparecem só na busca).
+  const visiveis = buscarCartoes('', todos);
+  return { grupos: gruposDeCartoes(visiveis).map((g) => g.grupo), visiveis, todos };
 }
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Configurações' });
@@ -86,13 +89,13 @@ test('1280, acesso total: sem item abre Meus dados (sem empilhar), a coluna traz
   await expect(h1(page)).toHaveCount(1);
   await expect(item(page, 'Meus dados')).toHaveAttribute('aria-current', 'page');
   const { grupos, visiveis } = esperado(ADMIN);
-  expect(grupos).toEqual(['Sua conta', 'Consultoria', 'Equipe', 'Alunos e atendimento', 'Financeiro', 'Dados', 'Ajuda']);
+  expect(grupos).toEqual(['Sua conta', 'Consultoria', 'Equipe', 'Acompanhamento', 'Inscrição', 'Financeiro', 'Dados', 'Privacidade']);
   await expect.poll(() => gruposDaColuna(page)).toEqual(grupos);
   for (const c of visiveis) {
     const nome = abreDentro(c) ? c.titulo : `${c.titulo}, abre a tela inteira`;
     await expect(item(page, nome), c.id).toHaveAttribute('href', destinoNaColuna(c));
     // A descrição não aparece na linha: vai no `title` (dica do mouse e descrição acessível).
-    await expect(item(page, nome)).toHaveAttribute('title', c.descricao);
+    await expect(item(page, nome)).toHaveAttribute('title', descricaoDoCartao(c));
   }
   await expect(nav(page).getByText('Aniversários dos alunos')).toHaveCount(0);
   // O "voltar" depois do redirecionamento não cai em /configuracoes de novo (ele seria um laço).
@@ -101,17 +104,25 @@ test('1280, acesso total: sem item abre Meus dados (sem empilhar), a coluna traz
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Contratos (1280 e 390): com CONTRATO_LER e a chave, o item abre dentro (1280) ou a rota inteira (390); sem a chave, some', async ({ page }) => {
+test('Contratos (1280 e 390): mora em Gestão; a busca de Configurações o acha com o caminho novo e leva até lá; o endereço antigo redireciona', async ({ page }) => {
   const comContratos: Perfil = { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'CONTRATO_LER'], contratos: true };
   const { errosDaPagina } = await abrir(page, 1280, comContratos);
-  expect(esperado(comContratos).visiveis.map((c) => c.id)).toContain('contratos');
-  await item(page, 'Contratos').click();
-  await expect(page).toHaveURL(/\/configuracoes\/contratos$/);
+  expect(esperado(comContratos).todos.map((c) => c.id)).toContain('contratos');
+  expect(esperado(comContratos).visiveis.map((c) => c.id)).not.toContain('contratos');
+  await expect(item(page, 'Contratos, agora em Gestão › Contratos')).toHaveCount(0);
+  await busca(page).fill('contrato');
+  await expect.poll(() => gruposDaColuna(page)).toContain('Mudaram de lugar');
+  await item(page, 'Contratos, agora em Gestão › Contratos').click();
+  await expect(page).toHaveURL(/\/treinador\/contratos$/);
   await expect(h1(page)).toHaveText('Contratos');
   await page.getByRole('tab', { name: 'Modelos e regras' }).click();
   await expect(page.getByText('Ainda não há modelo de contrato. Peça a quem administra a consultoria.')).toBeVisible();
+  await page.goto('/treinador/configuracoes/contratos');
+  await expect(page).toHaveURL(/\/treinador\/contratos$/);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/treinador/configuracoes');
+  await busca(page).fill('contrato');
+  await expect(page.getByText('Agora em Gestão › Contratos.')).toBeVisible();
   await linha(page, 'Contratos').click();
   await expect(page).toHaveURL(/\/treinador\/contratos$/);
   await expect(h1(page)).toHaveText('Contratos');
@@ -147,8 +158,9 @@ test('Contratos (1280): sem a chave da plataforma o item não aparece, mesmo com
   const semChave: Perfil = { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'CONTRATO_LER'], contratos: false };
   await abrir(page, 1280, semChave);
   await expect(h1(page)).toHaveText('Meus dados');
-  expect(esperado(semChave).visiveis.map((c) => c.id)).not.toContain('contratos');
-  await expect(item(page, 'Contratos')).toHaveCount(0);
+  expect(esperado(semChave).todos.map((c) => c.id)).not.toContain('contratos');
+  await busca(page).fill('contrato');
+  await expect(nav(page).getByRole('link', { name: /^Contratos/ })).toHaveCount(0);
 });
 
 test('perfil restrito (1280): só os itens que ele pode abrir; Consultoria, Equipe e Financeiro somem', async ({ page }) => {
@@ -238,16 +250,15 @@ test('1280: item de tela do menu principal abre ao lado, dentro das duas colunas
   expect(errosDaPagina).toEqual([]);
 });
 
-/** Itens que abrem só uma parte de uma tela do menu (Equipe, Planejamento, Financeiro): o título é o do item, sem as abas. */
+/** Itens que abrem só uma parte de uma tela do menu (Equipe, Financeiro): o título é o do item, sem as abas. */
 const PARTES: [titulo: string, id: string][] = [
   ['Membros e convites', 'equipe-membros'], ['Perfis e permissões', 'equipe-perfis'],
-  ['Questionários de atualização', 'questionarios'], ['Anamneses', 'anamneses'], ['Perguntas da inscrição', 'perguntas-inscricao'], ['Metodologias', 'metodologias'],
   ['Planos comerciais', 'financeiro-planos'], ['Lembretes de cobrança', 'financeiro-lembretes'], ['Recebimento online', 'financeiro-recebimento'],
 ];
 /** Abas das telas inteiras de onde as partes saem: nenhuma pode aparecer dentro de Configurações. */
 const ABAS_DAS_TELAS_INTEIRAS = ['Membros', 'Perfis', 'Treino', 'Dieta', 'Atualização', 'Visão geral', 'Cobranças', 'Lançamentos'];
 
-test('1280: os itens de Equipe, Planejamento e Financeiro abrem ao lado só a parte deles, com o título do item e sem as abas da tela inteira', async ({ page }) => {
+test('1280: os itens de Equipe e Financeiro abrem ao lado só a parte deles, com o título do item e sem as abas da tela inteira', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'QUESTIONARIO_LER'] });
   for (const [titulo, id] of PARTES) {
     await item(page, titulo).click();
@@ -262,12 +273,10 @@ test('1280: os itens de Equipe, Planejamento e Financeiro abrem ao lado só a pa
   expect(errosDaPagina).toEqual([]);
 });
 
-test('1280: Interessados, Importação, Planilha completa, Dicionário e Ajuda abrem ao lado, a tela como ela é', async ({ page }) => {
+test('1280: Interessados e Importação abrem ao lado, a tela como ela é', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'INSCRICAO_LER', 'ALUNO_ALTERAR'] });
   const INTEIRAS: [item: string, id: string, h1: string][] = [
     ['Link de inscrição e respostas prontas', 'interessados', 'Interessados'], ['Importação', 'importacao', 'Importação'],
-    ['Importar planilha completa', 'planilha-completa', 'Planilha completa'], ['Dicionário da importação', 'dicionario-da-importacao', 'Dicionário da importação'],
-    ['Ajuda', 'ajuda', 'Ajuda'],
   ];
   for (const [titulo, id, cabecalho] of INTEIRAS) {
     await item(page, titulo).click();
@@ -278,6 +287,39 @@ test('1280: Interessados, Importação, Planilha completa, Dicionário e Ajuda a
     await semRolagemLateral(page);
   }
   expect(errosDaPagina).toEqual([]);
+});
+
+/** Endereços antigos dentro de Configurações (10/12): cada um leva ao lugar novo. */
+const MUDARAM: [antigo: string, novo: RegExp, h1: string][] = [
+  ['metodologias', /\/treinador\/planejamento\?aba=treino&tipo=metodologia$/, 'Planejamento'],
+  ['questionarios', /\/treinador\/planejamento\?aba=atualizacao$/, 'Planejamento'],
+  ['anamneses', /\/treinador\/planejamento\?aba=anamnese$/, 'Planejamento'],
+  ['perguntas-inscricao', /\/treinador\/planejamento\?aba=inscricao$/, 'Planejamento'],
+  ['ajuda', /\/treinador\/ajuda$/, 'Ajuda'],
+  ['planilha-completa', /\/treinador\/configuracoes\/importacao\?aba=planilha-completa$/, 'Importação'],
+  ['dicionario-da-importacao', /\/treinador\/configuracoes\/importacao\?aba=dicionario$/, 'Importação'],
+];
+
+test('1280: os endereços antigos dos itens que mudaram de lugar redirecionam para o lugar novo', async ({ page }) => {
+  await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'QUESTIONARIO_LER', 'ALUNO_ALTERAR'] });
+  await expect(h1(page)).toHaveText('Meus dados');
+  for (const [antigo, novo, titulo] of MUDARAM) {
+    await page.goto(`/treinador/configuracoes/${antigo}`);
+    await expect(page, antigo).toHaveURL(novo);
+    await expect(h1(page), antigo).toHaveText(titulo);
+  }
+});
+
+test('1280, busca: acha os itens que mudaram de lugar, com o caminho novo, e leva até lá', async ({ page }) => {
+  await abrir(page, 1280, { ...ADMIN, permissoes: [...ACESSO_TOTAL, 'QUESTIONARIO_LER'] });
+  await expect(h1(page)).toHaveText('Meus dados');
+  // Sem busca, a lista só tem o que mora aqui.
+  await expect.poll(() => gruposDaColuna(page)).not.toContain('Mudaram de lugar');
+  await busca(page).fill('anamnese');
+  await expect.poll(() => gruposDaColuna(page)).toEqual(['Mudaram de lugar']);
+  await item(page, 'Anamneses, agora em Planejamento › Formulários').click();
+  await expect(page).toHaveURL(/\/treinador\/planejamento\?aba=anamnese$/);
+  await expect(page.getByRole('tab', { name: 'Formulários', exact: true })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('390: o endereço de um item de tela do menu vai para a tela inteira dele, na aba do item', async ({ page }) => {
@@ -414,12 +456,19 @@ test('390: busca com vazio e o endereço do item dentro de Configurações vai p
   await expect(h1(page)).toHaveText('Marca');
 });
 
-test('PC (1280): "Configurações" do menu da conta abre a coluna com Meus dados', async ({ page }) => {
+test('PC (1280): a engrenagem do rodapé do menu abre a coluna com Meus dados; o menu da conta não repete Configurações', async ({ page }) => {
   await abrir(page, 1280, ADMIN, '/treinador/ajuda');
   await page.getByRole('menubar').getByRole('button', { name: /^Conta de / }).click();
-  await page.getByRole('menu', { name: 'Conta' }).getByRole('menuitem', { name: /Configurações/ }).click();
+  await expect(page.getByRole('menu', { name: 'Conta' }).getByRole('menuitem', { name: /Configurações/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  const engrenagem = page.getByRole('menubar').getByRole('link', { name: 'Configurações', exact: true });
+  await engrenagem.click();
   await expect(page).toHaveURL(/\/treinador\/configuracoes\/meus-dados$/);
   await expect(nav(page)).toBeVisible();
+  await expect(engrenagem).toHaveAttribute('aria-current', 'page');
+  // Uma tela de Configurações aberta pelo endereço inteiro também acende a engrenagem.
+  await page.goto('/treinador/termos');
+  await expect(engrenagem).toHaveAttribute('aria-current', 'page');
 });
 
 test('celular (390): o Perfil leva às Configurações', async ({ page }) => {
@@ -434,7 +483,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     test(`tema ${tema.toLowerCase()} em ${largura}: sem rolagem lateral nem erro`, async ({ page }) => {
       const { errosDaPagina } = await abrir(page, largura, { ...ADMIN, tema });
       if (largura >= 1024) await expect(nav(page)).toBeVisible();
-      else await expect(page.getByRole('heading', { level: 2, name: 'Ajuda' })).toBeVisible();
+      else await expect(page.getByRole('heading', { level: 2, name: 'Privacidade' })).toBeVisible();
       await semRolagemLateral(page);
       expect(errosDaPagina).toEqual([]);
     });

@@ -57,7 +57,7 @@ const AVISO_DA_PREVIA = 'Prévia do rascunho, com o que ainda não foi salvo nem
  * 08/12): o título, o aviso e os cartões do aluno direto na coluna (sem caixa em volta, como no painel), sobre o estado atual
  * do editor. Quem monta dá a largura de celular e a rolagem própria da coluna.
  */
-export function PreviaAoVivoDaMobilidade({ conteudo }: { conteudo: ConteudoMobilidade }) {
+export function PreviaAoVivoDaMobilidade({ conteudo, acao }: { conteudo: ConteudoMobilidade; /** À direita do título: o botão de recolher a coluna (10/12). */ acao?: ReactNode }) {
   const { cores } = useTema();
   const api = mobilidadeParaApi(conteudo);
   return (
@@ -66,6 +66,7 @@ export function PreviaAoVivoDaMobilidade({ conteudo }: { conteudo: ConteudoMobil
         <View style={estilos.cabecalho}>
           <View aria-hidden><Eye size={16} color={cores.textoSuave} /></View>
           <Texto variante="bloco" nivel={2} style={estilos.titulo}>{TITULO_DA_PREVIA}</Texto>
+          {acao}
         </View>
         <Texto variante="suave">{AVISO_DA_PREVIA}</Texto>
       </View>

@@ -14,7 +14,7 @@ import { AplicarAoAluno } from './AplicarAoAluno';
 import { FolhaColecoes } from './FolhaColecoes';
 import { FolhaNovoModelo } from './FolhaNovoModelo';
 import { ListaDeQuestionarios } from '../questionarios/ListaDeQuestionarios';
-import { ABA_ANAMNESE, ABA_ATUALIZACAO, ABA_INSCRICAO, ABAS_DE_QUESTIONARIO, abaDoPlanejamento, CATEGORIAS, conteudoInicial, gruposLiberados, metadadosDoModelo, rotuloNovoModelo, slugDaAba, tipoDoPlanejamento, usoDoModelo } from './modelos';
+import { ABA_ANAMNESE, ABA_ATUALIZACAO, ABA_INSCRICAO, abaDoPlanejamento, CATEGORIAS, conteudoInicial, gruposLiberados, metadadosDoModelo, rotuloNovoModelo, slugDaAba, tipoDoPlanejamento, usoDoModelo } from './modelos';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -43,19 +43,14 @@ import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 const chaveDaColecao = (tipo: TipoReceita, pastaId: string | null) => `${tipo}:${pastaId ?? ''}`;
 
 /**
- * Parte do Planejamento que abre sozinha dentro de Configurações (28/11): a lista de uma aba de questionário ou os modelos
- * de um tipo (Metodologias), com o título do item e sem as abas nem os chips de tipo, que a coluna da esquerda já substitui.
+ * Aba de cima que junta os três questionários (10/12, casa única das perguntas): Anamnese, Atualização e Inscrição viram
+ * sub-abas dela. O `?aba=` continua com o slug do questionário (`anamnese`, `atualizacao`, `inscricao`; os links e os editores
+ * não mudam) e `?aba=formularios` abre a primeira.
  */
-export interface ParteDoPlanejamento {
-  /** Slug da aba, como no `?aba=` (`atualizacao`, `anamnese`, `inscricao`, `treino`). */
-  aba: string;
-  /** Tipo de modelo fixo (`METODOLOGIA`); ausente nas abas de questionário. */
-  tipo?: TipoReceita;
-  titulo: string;
-  descricao: string;
-}
+const ABA_FORMULARIOS = 'Formulários';
+const SUBABAS_DE_FORMULARIOS = [ABA_ANAMNESE, ABA_ATUALIZACAO, ABA_INSCRICAO] as const;
 
-export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
+export function TelaPlanejamento() {
   const { avisar } = useAviso();
   const { pode, funcionalidadesDoPlano } = useSessao();
   // Quem só tem QUESTIONARIO_LER entra no Planejamento pela aba Atualização: nada de modelos é buscado nem mostrado.
@@ -78,7 +73,9 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   const pagina = paginaDoEndereco(paginaPedida);
   const mudarPagina = (n: number) => router.setParams({ pagina: n > 1 ? String(n) : undefined });
   const [colarAoCriar, setColarAoCriar] = useState(false);
-  const aba = abaDoPlanejamento(so?.aba ?? abaPedida, veModelos, veAtualizacao, funcionalidadesDoPlano);
+  // Sem `?aba=` e sem modelos, e no `?aba=formularios`, abre a primeira sub-aba de Formulários (Anamnese).
+  const pedida = abaPedida === slugDaAba(ABA_FORMULARIOS) || (!abaPedida && !veModelos) ? slugDaAba(ABA_ANAMNESE) : abaPedida;
+  const aba = abaDoPlanejamento(pedida, veModelos, veAtualizacao, funcionalidadesDoPlano);
   const grupos = gruposLiberados(funcionalidadesDoPlano);
   const emAnamnese = aba === ABA_ANAMNESE;
   const emInscricao = aba === ABA_INSCRICAO;
@@ -121,7 +118,7 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   const grupo = grupos.find((g) => g.rotulo === aba) ?? grupos[0];
   // O chip (`?tipo=`) só vale dentro do grupo da aba (o menu pode trocar a aba sem remontar a tela); os Primeiros passos
   // abrem direto em Metodologias.
-  const tipoDesejado = so?.tipo ?? tipoDoPlanejamento(tipoPedido);
+  const tipoDesejado = tipoDoPlanejamento(tipoPedido);
   const setTipo = (t: TipoReceita) => router.setParams({ tipo: t.toLowerCase(), pagina: undefined });
   const tipo: TipoReceita = tipoDesejado && grupo.tipos.includes(tipoDesejado) ? tipoDesejado : grupo.tipos[0];
   const categoria = CATEGORIAS.find((c) => c.valor === tipo) ?? CATEGORIAS[0];
@@ -142,9 +139,15 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
     duplicarReceita(r.id).then(() => { modelos.recarregar(); avisar('Modelo duplicado.', 'sucesso'); }, (e: unknown) => avisar(textoDoErro(e), 'perigo')).finally(() => setOcupado(null));
   };
   const corpo = <>
+    {emAtualizacao ? (
+      <FaixaDeChips quebrar accessibilityLabel="Formulários">
+        <Escolha descricao="Formulários" valor={aba} aoMudar={(r) => router.setParams({ aba: slugDaAba(r), pagina: undefined })}
+          opcoes={SUBABAS_DE_FORMULARIOS.map((r) => ({ valor: r, rotulo: r }))} />
+      </FaixaDeChips>
+    ) : null}
     {emAtualizacao ? <ListaDeQuestionarios key={aba} finalidade={emInscricao ? 'INSCRICAO' : emAnamnese ? 'ANAMNESE' : 'ATUALIZACAO'} pedirNovo={pedirNovo === '1'}
       aoConsumirNovo={() => router.setParams({ novo: undefined })} pagina={pagina} aoMudarPagina={mudarPagina} /> : null}
-    {!emAtualizacao && !so?.tipo && grupo.tipos.length > 1 ? (
+    {!emAtualizacao && grupo.tipos.length > 1 ? (
       <FaixaDeChips quebrar accessibilityLabel={`Modelos de ${grupo.rotulo.toLocaleLowerCase()}`}>
         <Escolha descricao={`Modelos de ${grupo.rotulo.toLocaleLowerCase()}`} valor={tipo} aoMudar={setTipo} opcoes={CATEGORIAS.filter((c) => grupo.tipos.includes(c.valor))} />
       </FaixaDeChips>
@@ -189,12 +192,18 @@ export function TelaPlanejamento({ so }: { so?: ParteDoPlanejamento } = {}) {
   return <Tela bordas={['top']} largura={LARGURA_LISTA}>
     {/* A explicação da página vai no ⓘ do cabeçalho; nas abas de modelo o apoio é a descrição do tipo, no cartão ("Aplicar" já diz
         que cria uma cópia para o aluno), e nas de questionário a frase da aba. */}
-    {so ? <Cabecalho titulo={so.titulo} descricao={so.descricao} /> : <Cabecalho titulo="Planejamento" mostrarMarca="celular" descricao={emAtualizacao
+    <Cabecalho titulo="Planejamento" mostrarMarca="celular" descricao={emAtualizacao
       ? (emInscricao ? 'Monte as perguntas da página "Quero ser aluno", embaixo dos campos fixos.' : emAnamnese ? 'Monte as anamneses que você envia ao aluno pela ficha dele.' : 'Monte os questionários de atualização que o aluno responde a cada período.')
-      : 'Treinos, dietas, pacotes e mobilidade que você reaproveita, organizados em coleções. Crie um modelo e aplique ao aluno, que recebe uma cópia sem ligação com ele.'} />}
-    {so ? corpo : <Abas abas={[...(veModelos ? grupos.map((g) => ({ valor: g.rotulo, rotulo: g.rotulo })) : []), ...(veAtualizacao ? ABAS_DE_QUESTIONARIO.map((r) => ({ valor: r, rotulo: r })) : [])]}
-      ativa={aba}
-      aoMudar={(rotulo) => { if (rotulo !== aba) router.push({ pathname: '/treinador/planejamento', params: { aba: slugDaAba(rotulo) } }); }} vao={espaco(3)}>{corpo}</Abas>}
+      : 'Treinos, dietas, mobilidade e pacotes que você reaproveita, organizados em coleções. Crie um modelo e aplique ao aluno, que recebe uma cópia sem ligação com ele.'} />
+    {/* Treino, Dieta, Mobilidade, Formulários e Pacotes (10/12): cada aba só com a permissão dela; os modelos pedem MODELO_LER
+        (Mobilidade, a funcionalidade no plano) e Formulários, QUESTIONARIO_LER. */}
+    <Abas abas={[
+      ...(veModelos ? grupos.filter((g) => g.rotulo !== 'Pacotes').map((g) => ({ valor: g.rotulo, rotulo: g.rotulo })) : []),
+      ...(veAtualizacao ? [{ valor: ABA_FORMULARIOS, rotulo: ABA_FORMULARIOS }] : []),
+      ...(veModelos ? grupos.filter((g) => g.rotulo === 'Pacotes').map((g) => ({ valor: g.rotulo, rotulo: g.rotulo })) : []),
+    ]}
+      ativa={emAtualizacao ? ABA_FORMULARIOS : aba}
+      aoMudar={(rotulo) => { if (rotulo !== (emAtualizacao ? ABA_FORMULARIOS : aba)) router.push({ pathname: '/treinador/planejamento', params: { aba: slugDaAba(rotulo) } }); }} vao={espaco(3)}>{corpo}</Abas>
     {menu ? <Folha visivel titulo={menu.nome} aoFechar={() => setMenu(null)}>
       <Botao rotulo="Renomear ou mudar de coleção" tipo="secundario" Icone={Pencil} cheio aoTocar={() => { setFormulario(menu); setMenu(null); }} />
       <Botao rotulo="Duplicar" tipo="acao" Icone={Copy} cheio desabilitado={ocupado !== null} aoTocar={() => duplicar(menu)} />

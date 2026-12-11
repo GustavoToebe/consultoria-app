@@ -43,7 +43,8 @@ async function abrir(page: Page) {
     },
   });
   await page.goto(`/treinador/treinos/${PLANO_ID}`);
-  await expect(page.getByText('0 sessões · 0 exercícios · 0 séries', { exact: true })).toBeVisible();
+  // Os totais da linha "Sessões" em selos (10/12).
+  for (const t of ['0 sessões', '0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
   return { api, rascunho: () => rascunho };
 }
 
@@ -61,7 +62,8 @@ test('treino colado sem descanso: sem "Falta o descanso", publica com o aviso â
   await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
   await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill(TEXTO);
   await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
-  await expect(page.getByText(/^1 sessão · 2 exercícios/)).toBeVisible();
+  // Os totais da linha "Sessões" agora são selos separados (10/12).
+  for (const t of ['1 sessão', '2 exercícios']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
 
   // R1128-C19: nenhuma pendência por descanso; o selo das Sessões diz que dá para publicar.
   await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();

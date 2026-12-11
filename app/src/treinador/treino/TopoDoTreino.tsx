@@ -4,8 +4,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { baixarFotoDePerfilDoAluno } from '../../api/rotas';
 import type { ConteudoTreino, ResultadoValidacao } from '../../api/tipos';
-import { periodoDoPlano, seloDoEditor, visibilidadeDoPlano } from '../../dominio/barraDoEditor';
-import { useTema } from '../../tema/TemaProvider';
+import { visibilidadeDoPlano } from '../../dominio/barraDoEditor';
 import { espaco, LARGURA_MENU_EXPANDIDO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
@@ -14,11 +13,12 @@ import { FotoDePerfil } from '../../ui/FotoDePerfil';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
-import { Selo } from '../../ui/Selo';
-import { Texto } from '../../ui/Texto';
-import { BotaoDesfazer, desfazerDoEditor } from '../plano/BotaoDesfazer';
+import { desfazerDoEditor } from '../plano/BotaoDesfazer';
 import { useDuasColunas } from '../plano/ColunasDoEditor';
 import { FolhaVerComoAluno, type PreviaDoPlano } from '../plano/FolhaVerComoAluno';
+import { GrupoDesfazer } from '../plano/GrupoDesfazer';
+import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
+import { SeloDeVisibilidade } from '../plano/SeloDeVisibilidade';
 import { useAcoesDoPlano } from '../plano/TopoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
 import { BotaoDaValidacao, type PropsDoEstado } from './ContadoresDoTreino';
@@ -30,23 +30,29 @@ interface Props {
   pendencias: PropsDoEstado;
   nomeDoAluno: string | null;
   /**
-   * Com ele (web a partir de 768 px, cabeçalho grudado): trilha, título e ações numa faixa só, com a faixa de estado embaixo.
-   * Sem ele (celular): a barra fixa de sempre, com a faixa de estado e as ações; o cabeçalho rola à parte.
+   * Com ele (web a partir de 768 px): trilha, título com o selo do que o aluno vê e as ações numa faixa só, que rola com a
+   * página (`TelaDoEditor cabecalhoRola`). Sem ele (celular): a barra fixa de sempre, com o estado e as ações.
    */
   cabecalho?: ComponentProps<typeof Cabecalho>;
 }
 
-/** Largura do cabeçalho a partir da qual "Ver como o aluno" e "PDF" cabem com o rótulo na linha do título (320 do título + ações). */
-const CABEM_OS_ROTULOS = 1260;
+/**
+ * Largura do cabeçalho a partir da qual "Ver como o aluno" e "PDF" cabem com o rótulo na linha do título: 320 do título
+ * mais as ações, que ganharam o estado do salvamento e o Desfazer/Refazer (10/12, cerca de 280 px a mais).
+ */
+const CABEM_OS_ROTULOS = 1540;
 
 /**
- * Topo do editor de treino do aluno (pedido de 09/12): na linha do título, à direita, "Ver como o aluno" e o PDF discretos
- * (só o ícone quando o rótulo não cabe), o botão da validação, "Salvar rascunho" e "Publicar treino" (o único primário);
- * embaixo, a faixa de estado numa linha de texto pequeno. Os motivos dos botões desabilitados vão na `DicaDoBotao` (escrito
- * embaixo quebraria a linha). Mesmo estado e ações da `BarraDoPlano` (`useAcoesDoPlano`); só o arranjo muda.
+ * Topo do editor de treino do aluno (09/12, faixa de estado desfeita em 10/12): na linha do título, o selo do que o aluno
+ * vê logo depois do ⓘ e a foto do aluno antes do título (só em duas colunas); à direita, "Ver como o aluno" e o PDF
+ * discretos (só o ícone quando o rótulo não cabe), o botão da validação, o salvamento ("● Salvo às 14:32"), Desfazer e
+ * Refazer, "Salvar rascunho" e "Publicar treino" (o único primário). O período mora na dica do Título da configuração.
+ * Os motivos dos botões desabilitados vão na `DicaDoBotao`. Mesmo estado e ações da `BarraDoPlano` (`useAcoesDoPlano`);
+ * só o arranjo muda.
  */
 export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cabecalho }: Props) {
   const a = useAcoesDoPlano({ tipo: 'treino', editor, aoProblemas });
+  const duas = useDuasColunas();
   const janela = useWindowDimensions().width;
   const estreito = janela < LARGURA_MENU_LATERAL;
   // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa da `TelaDoEditor`).
@@ -56,6 +62,11 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
   const e = a.estado;
   const comRotulos = !estreito && (largura ?? janela - (janela >= LARGURA_MENU_EXPANDIDO ? 240 : 88) - 32) >= CABEM_OS_ROTULOS;
   const rotuloDoPdf = e.plano.versaoPublicada ? `PDF da versão ${e.plano.versaoPublicada}` : 'PDF do rascunho';
+  const visibilidade = visibilidadeDoPlano({
+    versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar, publicadoEm: a.ultima?.publicadoEm ?? e.plano.publicadoEm, agendado: a.agendado,
+  });
+  const salvamento = <IndicadorDeSalvamento situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} />;
+  const desfazer = <GrupoDesfazer desfazer={desfazerDoEditor(editor)} />;
 
   const acoes = (
     <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do editor">
@@ -70,6 +81,7 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
       {a.escritaLiberada ? (
         <>
           <BotaoDaValidacao {...pendencias} aoValidar={a.validar} validando={a.validando} />
+          {cabecalho ? <>{salvamento}{desfazer}</> : null}
           <DicaDoBotao rotulo="Salvar rascunho" motivo={a.semSalvar ? a.motivoSemSalvar : undefined}>
             {(m) => (
               <Botao rotulo={estreito ? 'Salvar' : 'Salvar rascunho'} rotuloAcessivel="Salvar rascunho" tipo="secundario" Icone={Save}
@@ -83,26 +95,31 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
             </DicaDoBotao>
           </Permitido>
         </>
-      ) : null}
+      ) : cabecalho ? salvamento : null}
     </View>
-  );
-
-  const faixa = (
-    <FaixaDoEstado editor={editor} nomeDoAluno={nomeDoAluno} visibilidade={visibilidadeDoPlano({
-      versao: e.plano.versaoPublicada, alterado: e.plano.rascunhoAlteradoDepoisDePublicar, publicadoEm: a.ultima?.publicadoEm ?? e.plano.publicadoEm, agendado: a.agendado,
-    })} periodo={periodoDoPlano({ inicio: e.inicio, fim: e.fim, daPasta: !!e.plano.pastaId })} />
   );
 
   return (
     <>
       {cabecalho ? (
+        // Sobe de camada (o ⓘ abre o balão por cima da configuração, que vem depois na página).
         <View style={estilos.topo} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
-          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} />
-          {faixa}
+          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes}
+            antesDoTitulo={duas ? (
+              <View style={estilos.foto}>
+                <FotoDePerfil chave={`perfil:${e.plano.alunoId}`} carregar={() => baixarFotoDePerfilDoAluno(e.plano.alunoId)} nome={nomeDoAluno} tamanho={24} />
+              </View>
+            ) : undefined}
+            depoisDaAjuda={<SeloDeVisibilidade visibilidade={visibilidade} />} />
         </View>
       ) : (
         <View style={estilos.barra}>
-          {faixa}
+          {/* Celular: o salvamento, Desfazer/Refazer e o que o aluno vê numa linha; as ações na de baixo. */}
+          <View style={estilos.estado} testID="estado-do-editor">
+            {salvamento}
+            {a.escritaLiberada ? desfazer : null}
+            <SeloDeVisibilidade visibilidade={visibilidade} />
+          </View>
           {acoes}
         </View>
       )}
@@ -112,45 +129,11 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
   );
 }
 
-/**
- * A faixa fina de estado (09/12): foto do aluno (só em duas colunas), o salvamento com o ponto na cor dele ("Alterações não
- * salvas" em âmbar, pedido do Gustavo), o "Desfazer · <alteração>" em link, o período e o selo do que o aluno vê. Tudo no
- * texto pequeno e centrado na linha; a falha ao salvar fica à vista, em vermelho, para ninguém fechar a aba sem saber.
- */
-function FaixaDoEstado({ editor, nomeDoAluno, periodo, visibilidade }: {
-  editor: Props['editor'];
-  nomeDoAluno: string | null;
-  periodo: string;
-  visibilidade: { texto: string; tipo: 'sucesso' | 'neutro' };
-}) {
-  const { cores } = useTema();
-  const duas = useDuasColunas();
-  const e = editor.estado;
-  if (!e) return null;
-  const salvamento = seloDoEditor(editor.situacao, editor.salvoAs, null);
-  const corDoPonto = salvamento.naoSalvo ? cores.atencao : salvamento.tipo === 'neutro' ? cores.textoSuave : cores[salvamento.tipo];
-  const perigo = salvamento.tipo === 'perigo';
-  return (
-    <View style={estilos.faixa} testID="faixa-do-estado">
-      {duas ? <FotoDePerfil chave={`perfil:${e.plano.alunoId}`} carregar={() => baixarFotoDePerfilDoAluno(e.plano.alunoId)} nome={nomeDoAluno} tamanho={24} /> : null}
-      <View style={estilos.salvamento} accessibilityRole="text">
-        <View aria-hidden style={[estilos.ponto, { backgroundColor: corDoPonto }]} />
-        <Texto variante="pequeno" cor={perigo ? cores.perigo : cores.texto}>{salvamento.texto}</Texto>
-      </View>
-      {editor.situacao === 'erro' && editor.mensagemDeErro ? <Texto variante="pequeno" cor={cores.perigo} style={estilos.encolhe}>{editor.mensagemDeErro}</Texto> : null}
-      <BotaoDesfazer desfazer={desfazerDoEditor(editor)} discreto />
-      {periodo ? <Texto variante="pequeno" numerico>{periodo}</Texto> : null}
-      <Selo texto={visibilidade.texto} tipo={visibilidade.tipo} pilula />
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
-  topo: { gap: espaco(0.5) },
+  topo: { zIndex: 2 },
+  // A foto (24 px) no meio da primeira linha do título (32 px).
+  foto: { marginTop: espaco(0.5) },
   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  estado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1), marginLeft: 'auto', maxWidth: '100%' },
-  faixa: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: 0, minHeight: 32, flexShrink: 1 },
-  salvamento: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
-  ponto: { width: 8, height: 8, borderRadius: 4 },
-  encolhe: { flexShrink: 1 },
 });

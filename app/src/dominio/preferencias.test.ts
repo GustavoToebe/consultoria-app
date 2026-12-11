@@ -2,6 +2,8 @@ import { contraste, PALETAS } from '../tema/tokens';
 import { BLOCOS_DO_PAINEL } from './painelBlocos';
 import {
   AGENDAS_OCULTAS_MAXIMO,
+  alternarPainel,
+  PAINEIS_RECOLHIDOS_MAXIMO,
   coresComBordasReforcadas,
   coresComContraste,
   contornoDoCartao,
@@ -24,7 +26,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Negócio'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -218,9 +220,9 @@ describe('preferências pessoais', () => {
 
   it('grupos recolhidos: nenhum por padrão; só nomes de grupos do menu, sem repetir, na ordem do menu; o resto volta a tudo aberto', () => {
     expect(PREFERENCIAS_PADRAO.gruposRecolhidos).toEqual([]);
-    expect(normalizarPreferencias({ gruposRecolhidos: ['Negócio', 'Xis', 7, null, 'Negócio', 'Acompanhamento'] }).gruposRecolhidos)
-      .toEqual(['Acompanhamento', 'Negócio']);
-    for (const v of ['Negócio', 1, { a: 1 }, null, true, undefined]) expect(normalizarPreferencias({ gruposRecolhidos: v }).gruposRecolhidos).toEqual([]);
+    expect(normalizarPreferencias({ gruposRecolhidos: ['Gestão', 'Xis', 7, null, 'Gestão', 'Acompanhamento'] }).gruposRecolhidos)
+      .toEqual(['Acompanhamento', 'Gestão']);
+    for (const v of ['Gestão', 1, { a: 1 }, null, true, undefined]) expect(normalizarPreferencias({ gruposRecolhidos: v }).gruposRecolhidos).toEqual([]);
     expect(normalizarPreferencias(JSON.stringify({ gruposRecolhidos: ['Conteúdo'] })).gruposRecolhidos).toEqual(['Conteúdo']);
   });
 
@@ -327,5 +329,27 @@ describe('aniversários como bloco do painel', () => {
     expect(normalizarPreferencias(uma)).toEqual(uma);
     expect(normalizarPreferencias(JSON.stringify(uma))).toEqual(uma);
     expect(uma.painelDoInicio.opcoes).toEqual({ aniversarios: { dias: 15 } });
+  });
+});
+
+describe('painéis recolhidos dos editores (10/12)', () => {
+  it('padrão: nenhum recolhido; guarda só chaves curtas, sem repetir e até o teto', () => {
+    expect(PREFERENCIAS_PADRAO.paineisRecolhidos).toEqual([]);
+    expect(normalizarPreferencias({ paineisRecolhidos: 'editor:x' }).paineisRecolhidos).toEqual([]);
+    expect(normalizarPreferencias({ paineisRecolhidos: ['a', 'a', '', 1, null, 'x'.repeat(65), 'b'] }).paineisRecolhidos).toEqual(['a', 'b']);
+    const muitos = Array.from({ length: PAINEIS_RECOLHIDOS_MAXIMO + 5 }, (_, i) => `p${i}`);
+    expect(normalizarPreferencias({ paineisRecolhidos: muitos }).paineisRecolhidos).toHaveLength(PAINEIS_RECOLHIDOS_MAXIMO);
+  });
+
+  it('alternar recolhe e expande só o painel pedido, sem repetir', () => {
+    expect(alternarPainel([], 'editor:lista', true)).toEqual(['editor:lista']);
+    expect(alternarPainel(['editor:lista'], 'editor:lista', true)).toEqual(['editor:lista']);
+    expect(alternarPainel(['editor:lista', 'editor:resumo'], 'editor:lista', false)).toEqual(['editor:resumo']);
+    expect(alternarPainel(['editor:resumo'], 'editor:lista', false)).toEqual(['editor:resumo']);
+    const cheio = Array.from({ length: PAINEIS_RECOLHIDOS_MAXIMO }, (_, i) => `p${i}`);
+    const depois = alternarPainel(cheio, 'novo', true);
+    expect(depois).toHaveLength(PAINEIS_RECOLHIDOS_MAXIMO);
+    expect(depois[depois.length - 1]).toBe('novo');
+    expect(depois).not.toContain('p0');
   });
 });

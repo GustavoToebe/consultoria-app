@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { abreDentro, buscarCartoes, destinoNaColuna, gruposDeCartoes, type CartaoDeConfiguracao } from '../../dominio/configuracoes';
+import { abreDentro, buscarCartoes, descricaoDoCartao, destinoNaColuna, gruposDeCartoes, type CartaoDeConfiguracao } from '../../dominio/configuracoes';
 import { mesmaTela } from '../../dominio/mesmaTela';
 import { itemDoCaminho } from '../../dominio/rotasDasConfiguracoes';
 import { useTema } from '../../tema/TemaProvider';
@@ -80,27 +80,35 @@ function ItemDaColuna({ cartao, aberto, Icone }: { cartao: CartaoDeConfiguracao;
   const fora = !abreDentro(cartao);
   const destino = destinoNaColuna(cartao) as Href;
   const cor = aberto ? cores.texto : cores.textoSuave;
+  const descricao = descricaoDoCartao(cartao);
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const el = no.current as unknown as HTMLElement | null;
     // O react-native-web não repassa `title`: a descrição entra direto no `<a>` (dica do mouse e descrição acessível).
-    el?.setAttribute?.('title', cartao.descricao);
+    el?.setAttribute?.('title', descricao);
     // Aberto por link direto no fim da lista: o item fica à vista na coluna.
     if (aberto) el?.scrollIntoView?.({ block: 'nearest' });
-  }, [cartao.descricao, aberto]);
+  }, [descricao, aberto]);
   return (
     <Pressable
       ref={no}
       accessibilityRole="link"
-      accessibilityLabel={fora ? `${cartao.titulo}, abre a tela inteira` : cartao.titulo}
-      accessibilityHint={Platform.OS === 'web' ? undefined : cartao.descricao}
+      accessibilityLabel={cartao.lugar ? `${cartao.titulo}, agora em ${cartao.lugar}` : fora ? `${cartao.titulo}, abre a tela inteira` : cartao.titulo}
+      accessibilityHint={Platform.OS === 'web' ? undefined : descricao}
       accessibilityState={{ selected: aberto }}
       aria-current={aberto ? 'page' : undefined}
       {...propsDeLink(destino, () => { if (!mesmaTela(caminho, String(destino))) confirmar(() => router.push(destino)); })}
       style={(estado) => [estilos.item, (aberto || sobre(estado)) && { backgroundColor: cores.superficie2 }]}>
       {aberto ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
       <Icone size={20} color={cor} strokeWidth={2} />
-      <Texto numberOfLines={2} style={[estilos.rotulo, { color: cor, fontFamily: aberto ? fontes.semi : fontes.medio }]}>{cartao.titulo}</Texto>
+      {cartao.lugar ? (
+        <View style={estilos.rotulo}>
+          <Texto numberOfLines={1} style={{ color: cor, fontFamily: fontes.medio }}>{cartao.titulo}</Texto>
+          <Texto variante="pequeno" numberOfLines={1}>{`Agora em ${cartao.lugar}`}</Texto>
+        </View>
+      ) : (
+        <Texto numberOfLines={2} style={[estilos.rotulo, { color: cor, fontFamily: aberto ? fontes.semi : fontes.medio }]}>{cartao.titulo}</Texto>
+      )}
       {fora ? <View aria-hidden style={estilos.fora}><ArrowUpRight size={16} color={cores.textoSuave} strokeWidth={2} /></View> : null}
     </Pressable>
   );

@@ -139,7 +139,11 @@ test('1280 px: com a Ajuda já aberta antes, o "Saiba mais" abre a seção pedid
   await abrir(page, 1280, '/treinador/ajuda');
   await expect(page.getByRole('heading', { level: 1, name: 'Ajuda' })).toBeVisible();
   await expect(page.getByText(/^Lista ações importantes, guardadas por um ano/)).toBeHidden();
-  await page.getByRole('link', { name: 'Equipe', exact: true }).first().click();
+  // 10/12: a Equipe mora em Configurações (fora do menu); a lupa leva a ela sem recarregar a página.
+  await page.keyboard.press('Control+k');
+  const busca = page.getByRole('dialog', { name: 'Buscar' });
+  await busca.getByRole('searchbox', { name: 'Buscar tela ou ação' }).fill('equipe');
+  await busca.getByRole('link', { name: /^Equipe, / }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Equipe' })).toBeVisible();
   await icone(page).click();
   await balao(page).getByRole('link', { name: 'Saiba mais' }).click();
@@ -207,7 +211,8 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador/equipe', titulo: 'Equipe', secao: 'consultoria&topico=equipe' },
   { caminho: '/treinador/importacao', titulo: 'Importação', secao: 'importacao' },
   { caminho: '/treinador/importacao/assistida', titulo: 'Importação assistida', secao: 'importacao&topico=importacao-assistida' },
-  { caminho: '/treinador/importacao/dicionario', titulo: 'Dicionário da importação', secao: 'importacao' },
+  // 10/12: o dicionário virou aba da Importação (o endereço antigo redireciona para cá).
+  { caminho: '/treinador/importacao?aba=dicionario', titulo: 'Importação', secao: 'importacao' },
   { caminho: '/treinador/auditoria', titulo: 'Auditoria', secao: 'consultoria&topico=auditoria' },
   // Itens abertos dentro de Configurações (26/11): o mesmo ⓘ e o mesmo "Saiba mais" da tela inteira (no celular, vão a ela).
   { caminho: '/treinador/configuracoes/marca', titulo: 'Marca', secao: 'consultoria' },
@@ -307,7 +312,7 @@ for (const largura of [1280, 390]) {
         versoes: [],
       };
       await abrirVarredura(page, largura, `/treinador/mobilidades/${MOBILIDADE_ID}`, { [`GET /planos-mobilidade/${MOBILIDADE_ID}`]: { corpo: mob } });
-      await expect(page.getByRole('heading', { name: 'Seções (1)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
       await conferirOIcone(page, 'planos');
     });
 
@@ -327,7 +332,7 @@ for (const largura of [1280, 390]) {
         'GET /alimentos': { corpo: [] },
         [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },
       });
-      await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
       await conferirOIcone(page, 'planos');
     });
 

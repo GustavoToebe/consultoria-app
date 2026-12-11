@@ -4,10 +4,10 @@ import { Plus, Trash2 } from 'lucide-react-native';
 import { IconeBotao } from '../../ui/IconeBotao';
 import type { SituacaoDoEditor } from '../../dominio/barraDoEditor';
 import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
-import { TelaDoEditor } from '../plano/TelaDoEditor';
+import { TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
-import { BarraDoModelo } from '../plano/TopoModelo';
-import { useState } from 'react';
+import { TopoDoModelo } from '../plano/TopoModelo';
+import { useState, type ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { alterarReceita, listarReceitas } from '../../api/rotas';
 import type { Configuracao, ConteudoPastaModelo, Receita, Serie } from '../../api/tipos';
@@ -65,6 +65,7 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
   // O botão e os atalhos só na receita de séries (o editor de séries, R1128-C08); metodologia e pacote ficam como estavam.
   const comDesfazer = r.tipo === 'SERIES';
   useAtalhosDeDesfazer(comDesfazer ? desfazer : () => undefined, comDesfazer ? refazer : () => undefined);
+  const cabecalhoUnico = useCabecalhoUnico();
   const [adicionar, setAdicionar] = useState<'PLANO_TREINO' | 'PLANO_DIETA' | 'MOBILIDADE' | null>(null);
   const { avisar } = useAviso();
   // Modelo de séries usa a metodologia da consultoria (a primeira, como o servidor faz nos planos), não a do sistema:
@@ -103,12 +104,23 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: 'exercicio', estado: planoDaReceitaDeSeries({ id: r.id, nome }, (conteudo as { series: ReturnType<typeof seriesDaReceita> }).series, configDaConsultoria) })
     : undefined;
   const situacao: SituacaoDoEditor = salvando ? 'salvando' : erro ? 'erro' : pendente ? 'pendente' : 'salvo';
-  return <TelaDoEditor
-    // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
-    cabecalho={<Cabecalho titulo={tituloDoModelo(r.tipo)} subtitulo={SUBTITULO_DO_MODELO} descricao="O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo." trilha={[{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }]} voltar="/treinador/planejamento" />}
-    barra={<BarraDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
+  // O aviso do molde no subtítulo do cabeçalho, como no modelo de treino (28/11), não mais numa faixa no corpo.
+  const doModelo: ComponentProps<typeof Cabecalho> = {
+    titulo: tituloDoModelo(r.tipo), subtitulo: SUBTITULO_DO_MODELO, voltar: '/treinador/planejamento',
+    descricao: 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.',
+    trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tituloDoModelo(r.tipo) }],
+  };
+  // O arranjo do editor de treino (10/12): na web a partir de 768 px, as ações na linha do título, que rola com a página.
+  const topo = (comCabecalho: boolean) => (
+    <TopoDoModelo situacao={situacao} salvoAs={salvoAs} mensagemDeErro={erro ? textoDoErro(erro) : null} salvando={salvando}
       desabilitado={motivo !== null} motivo={motivo ?? undefined} aoSalvar={() => void salvar()} aoRecarregar={aoRecarregar} receita={r} previa={previa}
-      desfazer={comDesfazer ? { rotulo: rotuloDoDesfazer(edicao.historico), aoDesfazer: desfazer, rotuloRefazer: rotuloDoRefazer(edicao.historico), aoRefazer: refazer } : undefined} />}>
+      desfazer={comDesfazer ? { rotulo: rotuloDoDesfazer(edicao.historico), aoDesfazer: desfazer, rotuloRefazer: rotuloDoRefazer(edicao.historico), aoRefazer: refazer } : undefined}
+      cabecalho={comCabecalho ? doModelo : undefined} />
+  );
+  return <TelaDoEditor
+    cabecalhoRola
+    cabecalho={cabecalhoUnico ? topo(true) : <Cabecalho {...doModelo} />}
+    barra={cabecalhoUnico ? null : topo(false)}>
     {cartaoDoNome}
     {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
     {metodologia ? <CartaoMetodologia configuracao={metodologia} aoMudar={mudarConteudo} codigosSalvos={codigosDaVersaoSalva(r.conteudo)} /> : null}

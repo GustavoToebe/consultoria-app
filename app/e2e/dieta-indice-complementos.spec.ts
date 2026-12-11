@@ -100,7 +100,7 @@ for (const largura of [1280, 1920]) {
     await page.getByRole('button', { name: 'Mais ações de Preparo' }).click();
     await page.getByRole('button', { name: /^Excluir orientação/ }).click();
     await expect(indice(page).getByRole('button', { name: 'Orientações, 2 orientações' })).toBeVisible();
-    await page.getByRole('button', { name: 'Desfazer' }).click();
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
     await expect(indice(page).getByRole('button', { name: 'Orientações, 3 orientações' })).toBeVisible();
   });
 }

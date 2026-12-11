@@ -371,6 +371,7 @@ for (const largura of [390, 1280]) {
       'GET /alimentos': { corpo: [] },
       'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
       [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
+      [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`GET /planos-dieta/${PLANO_ID}/versoes/1`]: { corpo: { ...DIETA, planoId: PLANO_ID, numero: 1 } },

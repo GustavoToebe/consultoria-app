@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { rotuloDaPasta } from '../src/dominio/cabecalhoDoEditor';
 import type { AlunoDetalhe, AlunoResumo, Atualizacao, ConteudoDieta, PastaResumo, PlanoDetalhe, PlanoResumo, RegistroPeso } from '../src/api/tipos';
 import {
   ALUNO, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR,
@@ -10,7 +11,7 @@ import {
  * Reunião de 30/10 (Análise 4): caminho do treinador mais claro na renovação do ciclo.
  * - Finalizar a pasta mostra o peso que a atualização já gravou e avisa quando um peso novo na mesma data vai
  *   substituí-lo. Desde a D8 o campo nasce com o peso sugerido da atualização da pasta, com a nota para conferir.
- * - "Voltar à pasta" nos editores do plano do aluno leva à ficha com a Folha da pasta aberta, passa pela guarda de saída
+ * - A volta à pasta (passo da trilha e seta, 10/12; antes "Voltar à pasta") nos editores do plano do aluno leva à ficha com a Folha da pasta aberta, passa pela guarda de saída
  *   e funciona com o editor aberto direto pela URL. O `?pastaId=` sai do endereço depois de abrir a Folha (C22).
  * - A atualização ao lado do editor é um `<a href>` que abre sempre em outra aba.
  * - "Publicar tudo" da Folha da pasta (C21, tudo ou nada, problemas por plano) e "Copiar pasta para outro aluno" (D7).
@@ -94,6 +95,17 @@ const AVISO_DA_COPIA =
  */
 function hojeNaTela(): string {
   return new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date());
+}
+
+/**
+ * A volta à pasta da dieta do aluno (10/12, o arranjo do treino do aluno): o passo da pasta na trilha, que só aparece com
+ * o menu lateral (≥ 768 px), e a seta "Voltar" ao lado do título, que no celular é o único caminho (botão, sem href).
+ */
+const ROTULO_DA_PASTA = rotuloDaPasta({ inicio: '2026-10-06', fim: '2026-10-20' });
+const passoDaPasta = (page: Page) => page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: ROTULO_DA_PASTA, exact: true });
+async function voltarAPasta(page: Page, largura: number) {
+  if (largura >= 768) await passoDaPasta(page).click();
+  else await page.getByRole('button', { name: 'Voltar', exact: true }).click();
 }
 
 for (const largura of [390, 1280]) {
@@ -188,21 +200,20 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`editor aberto direto pela URL: "Voltar à pasta" abre a ficha com a Folha da pasta (${largura}px)`, async ({ page }) => {
+  test(`editor aberto direto pela URL: a volta à pasta abre a ficha com a Folha da pasta (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
 
-    const voltar = page.getByRole('link', { name: 'Voltar à pasta' });
-    await expect(voltar).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
-    await voltar.click();
+    if (largura >= 768) await expect(passoDaPasta(page)).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+    await voltarAPasta(page, largura);
     await expect(page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' })).toBeVisible();
     // C22: aberta a Folha, o `?pastaId=` sai do endereço (recarregar não a reabre).
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`"Voltar à pasta" com alteração pendente pergunta antes, e na ficha o menu não pergunta de novo (${largura}px)`, async ({ page }) => {
+  test(`a volta à pasta com alteração pendente pergunta antes, e na ficha o menu não pergunta de novo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
     await page.goto(`/treinador/dietas/${PLANO_ID}`);
@@ -210,7 +221,7 @@ for (const largura of [390, 1280]) {
     // A água mora na "Configuração do plano" (30/11), que nasce recolhida.
     await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
     await page.getByLabel('Água por dia, em litros (opcional)').fill('2,5');
-    await page.getByRole('link', { name: 'Voltar à pasta' }).click();
+    await voltarAPasta(page, largura);
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
     expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}`);
     await page.getByRole('button', { name: 'Sair sem salvar' }).click();
@@ -241,8 +252,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Sem atualização nesta pasta.')).toHaveCount(0);
     const link = page.getByRole('link', { name: /Abrir atualização de Plano 17 de 20\/10\/2026 em outra aba/ });
     await expect(link).toHaveAttribute('href', `/treinador/atualizacoes/${ATUALIZACAO_ID}`);
-    // O "Voltar à pasta" continua sendo o da pasta do plano.
-    await expect(page.getByRole('link', { name: 'Voltar à pasta' })).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_RENOVADA.id}`);
+    // A volta à pasta continua sendo a da pasta do plano (o href só existe no passo da trilha, com o menu lateral).
+    if (largura >= 768) await expect(passoDaPasta(page)).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_RENOVADA.id}`);
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -603,7 +614,7 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`C22: o ?pastaId= sai do endereço, recarregar não reabre e "Voltar à pasta" volta à mesma ficha (${largura}px)`, async ({ page }) => {
+  test(`C22: o ?pastaId= sai do endereço, recarregar não reabre e a volta à pasta volta à mesma ficha (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrirComPasta(page);
     const folha = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
@@ -619,7 +630,7 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('tab', { name: 'Dieta (1)' }).click();
     await folha.getByRole('button', { name: 'Editar dieta do aluno “Dieta do Plano 17”' }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}$`));
-    await page.getByRole('link', { name: 'Voltar à pasta' }).click();
+    await voltarAPasta(page, largura);
     await expect(folha).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
     expect(errosDaPagina).toEqual([]);
@@ -635,7 +646,8 @@ test('web: a atualização ao lado do editor é <a href> que abre em outra aba',
   await expect(link).toHaveAttribute('href', `/treinador/atualizacoes/${ATUALIZACAO_ID}`);
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  await expect(page.getByText('Abrir atualização em outra aba')).toBeVisible();
+  // Desde 10/12 a atualização é o cartão do editor de treino: o rótulo curto à vista, o nome acessível inteiro (acima).
+  await expect(page.getByText('Abrir em outra aba', { exact: true })).toBeVisible();
 
   // O clique simples também abre outra aba: o editor fica onde está, com o rascunho (a água mora na "Configuração do plano", recolhida).
   await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
@@ -649,12 +661,12 @@ test('web: a atualização ao lado do editor é <a href> que abre em outra aba',
   expect(errosDaPagina).toEqual([]);
 });
 
-test('web: sem ATUALIZACAO_LER o editor não mostra a atualização, mas mantém o "Voltar à pasta"', async ({ page }) => {
+test('web: sem ATUALIZACAO_LER o editor não mostra a atualização, mas mantém a volta à pasta', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, []);
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('link', { name: 'Voltar à pasta' })).toBeVisible();
-  await expect(page.getByText('Abrir atualização em outra aba')).toHaveCount(0);
+  await expect(passoDaPasta(page)).toBeVisible();
+  await expect(page.getByText('Abrir em outra aba', { exact: true })).toHaveCount(0);
   expect(pedidos.some((p) => p.caminho.endsWith('/atualizacao') || p.caminho.endsWith('/atualizacoes'))).toBe(false);
   expect(errosDaPagina).toEqual([]);
 });

@@ -5,6 +5,7 @@ import { ConfiguracaoDoTreino, resumoDaConfiguracao } from './ConfiguracaoDoTrei
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../../tema/tokens').ESCURO }) }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
+jest.mock('../../ui/Campo', () => ({ Campo: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}` }) }));
 jest.mock('../../ui/CampoQueCresce', () => ({ CampoQueCresce: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}` }) }));
 jest.mock('../plano/ConfiguracaoDoPlano', () => ({
   ConfiguracaoDoPlano: (p: { recolhido: boolean; resumo: string; children?: unknown }) => require('react').createElement(require('react-native').View, { testID: 'configuracao', recolhido: p.recolhido, resumo: p.resumo }, p.children),

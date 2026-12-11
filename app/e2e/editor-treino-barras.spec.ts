@@ -7,9 +7,10 @@ import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.
 import { segmentoDoModo } from './modo-simples.dados';
 
 /**
- * Topo do editor de treino do aluno (pedido de 09/12; antes, as duas barras de 08/12):
+ * Topo do editor de treino do aluno (pedido de 09/12, faixa de estado desfeita em 10/12):
  * - trilha com a seta pequena e o passo da pasta ("Pasta 02/11–29/11"), que voltam à ficha com a Folha da pasta (sem o
- *   "Voltar à pasta" solto); título com as ações na mesma linha e a faixa de estado embaixo, grudados ao rolar;
+ *   "Voltar à pasta" solto); título com o selo do que o aluno vê e as ações (com o salvamento e Desfazer/Refazer) na
+ *   mesma linha; o cabeçalho rola com a página (não gruda);
  * - validação num lugar só: o botão de estado ao lado do "Publicar treino", da altura dele, que valida e, com pendência,
  *   leva à primeira (o selo saiu do cabeçalho das Sessões);
  * - a atualização num cartão, com o selo e o "Abrir em outra aba" na altura e no raio dos botões;
@@ -83,25 +84,35 @@ const raio = (l: Locator) => l.evaluate((el) => Math.max(...[el, ...el.querySele
 const validacao = (page: Page) => page.getByTestId('botao-da-validacao');
 const salvar = (page: Page) => page.getByRole('button', { name: 'Salvar rascunho', exact: true });
 const publicar = (page: Page) => page.getByRole('button', { name: 'Publicar treino', exact: true });
-const faixa = (page: Page) => page.getByTestId('faixa-do-estado');
+const salvamento = (page: Page) => page.getByTestId('indicador-de-salvamento');
+const visibilidade = (page: Page, texto: string | RegExp) => page.getByRole('heading', { level: 1 }).locator('xpath=..').getByText(texto);
+/** A pílula do selo (o texto fica dentro dela). */
+const pilula = (l: Locator) => l.locator('xpath=..');
 const trilha = (page: Page) => page.getByRole('navigation', { name: 'Trilha' });
 
 for (const largura of [1280, 1920, 2560]) {
   test.describe(`${largura}px`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: largura, height: 900 }); });
 
-    test('cabeçalho num bloco: seta e trilha com a pasta, título com as ações na mesma linha, faixa de estado embaixo', async ({ page }) => {
+    test('cabeçalho num bloco: seta e trilha com a pasta, título com o selo e as ações na mesma linha, sem a faixa de estado', async ({ page }) => {
       const api = await abrir(page, false);
       // Linha 1: a seta pequena (desenho de 32 no alvo de 44) abre a trilha, que ganha o passo da pasta.
       const seta = trilha(page).getByRole('button', { name: 'Voltar', exact: true });
       await expect(seta).toBeVisible();
       await expect(trilha(page).getByRole('link', { name: 'Pasta 02/11–29/11', exact: true })).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       await expect(page.getByRole('link', { name: 'Voltar à pasta' })).toHaveCount(0);
-      // Linha 2: título à esquerda e as ações à direita, na mesma faixa (sem a linha de botões sozinha embaixo).
+      // Linha 2: título à esquerda e as ações à direita, numa fileira só. Desde 10/12 as ações levam também o salvamento e
+      // Desfazer/Refazer (~180 px a mais): em 1280 com o menu aberto (~990 px de conteúdo) não cabem ao lado dos 320 px do
+      // título e descem inteiras para a linha de baixo, à direita; de 1920 em diante ficam na linha do título.
       const titulo = await caixa(page.getByRole('heading', { level: 1 }));
-      const [s, p] = await alinhados([validacao(page), salvar(page), publicar(page)]);
-      expect(p.y).toBeLessThan(titulo.y + titulo.height);
-      expect(s.y + s.height).toBeGreaterThan(titulo.y);
+      const [s, p, pub] = await alinhados([validacao(page), salvar(page), publicar(page)]);
+      if (largura >= 1920) {
+        expect(p.y).toBeLessThan(titulo.y + titulo.height);
+        expect(s.y + s.height).toBeGreaterThan(titulo.y);
+      } else {
+        expect(s.y).toBeGreaterThanOrEqual(titulo.y + titulo.height - 1);
+        expect(pub.x + pub.width).toBeGreaterThan(largura - 64);
+      }
       // "Treino de novembro" (a descrição) logo abaixo do título; a frase da cópia mora no ⓘ, não numa linha solta.
       await expect(page.getByText('Treino de novembro', { exact: true })).toBeVisible();
       // (o nó oculto do `aria-describedby` do ⓘ fica montado; na tela, a frase só aparece no balão)
@@ -109,12 +120,21 @@ for (const largura of [1280, 1920, 2560]) {
       await page.getByRole('button', { name: 'Sobre esta tela' }).click();
       await expect(page.getByRole('dialog', { name: 'Sobre esta tela' }).getByText(/Este treino é só deste aluno\. Mudar aqui não altera o modelo do Planejamento\./)).toBeVisible();
       await page.keyboard.press('Escape');
-      // Faixa de estado: uma linha, abaixo do título, com o salvamento, o período e o que o aluno vê.
-      const f = await caixa(faixa(page));
-      expect(f.y).toBeGreaterThanOrEqual(titulo.y + titulo.height - 1);
-      expect(f.height).toBeLessThanOrEqual(48);
-      await expect(faixa(page).getByText('02/11 a 29/11 · da pasta', { exact: true })).toBeVisible();
-      await expect(faixa(page).getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
+      // Sem a faixa de estado (10/12): o selo do que o aluno vê na linha do título, depois do ⓘ; o salvamento e o
+      // Desfazer/Refazer no grupo das ações, à esquerda do "Salvar rascunho"; o período foi para a dica do Título.
+      await expect(page.getByTestId('faixa-do-estado')).toHaveCount(0);
+      const selo = await caixa(pilula(visibilidade(page, 'O aluno ainda não vê')));
+      const ajuda = await caixa(page.getByRole('button', { name: 'Sobre esta tela' }));
+      expect(selo.x).toBeGreaterThan(ajuda.x + ajuda.width - 1);
+      expect(Math.abs(centro(selo) - centro(ajuda))).toBeLessThanOrEqual(2);
+      expect(selo.height).toBeGreaterThanOrEqual(24);
+      expect(selo.height).toBeLessThanOrEqual(30);
+      const indicador = await caixa(salvamento(page));
+      const botoesDoDesfazer = await alinhados([page.getByRole('button', { name: /^Desfazer: / }), page.getByRole('button', { name: /^Refazer: / }), salvar(page)]);
+      expect(indicador.x + indicador.width).toBeLessThanOrEqual(botoesDoDesfazer[0].x + 1);
+      expect(botoesDoDesfazer[1].x + botoesDoDesfazer[1].width).toBeLessThanOrEqual(botoesDoDesfazer[2].x + 1);
+      await expect(page.getByRole('button', { name: 'Desfazer: nada para desfazer' })).toBeDisabled();
+      await expect(page.getByText(/02\/11 a 29\/11 · da pasta/)).toHaveCount(0);
       // Sessões: sem o selo das pendências; o seletor do modo, o ⓘ e o "Colar treino" no mesmo centro.
       await expect(page.getByText('Pronto para publicar', { exact: true })).toHaveCount(1);
       await alinhados([page.getByRole('button', { name: /^Colar treino/ }), segmentoDoModo(page), page.getByRole('button', { name: 'Sobre os modos' })], false);
@@ -165,35 +185,42 @@ test.describe('1280px: ações e navegação do topo', () => {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('editar, desfazer, salvar e publicar pela faixa e pelos botões do topo; o cabeçalho fica grudado ao rolar', async ({ page }) => {
+  test('editar, desfazer, refazer, salvar e publicar pelos botões do topo; o cabeçalho rola com a página', async ({ page }) => {
     const api = await abrir(page, false);
     await page.getByRole('button', { name: /^Nome de exibição e instruções/ }).click();
     const campo = page.getByRole('textbox', { name: 'Nome de exibição' });
     const antes = await campo.inputValue();
     await campo.fill('Supino reto');
-    await expect(faixa(page).getByText('Alterações não salvas', { exact: true })).toBeVisible();
-    const desfazer = faixa(page).getByRole('button', { name: /^Desfazer: / });
-    await expect(desfazer).toBeVisible();
-    await expect(desfazer).toContainText(/^Desfazer · /);
+    await expect(salvamento(page).getByText('Alterações não salvas', { exact: true })).toBeVisible();
+    const desfazer = page.getByRole('button', { name: /^Desfazer: / });
+    await expect(desfazer).toBeEnabled();
+    await expect(desfazer).not.toHaveAccessibleName('Desfazer: nada para desfazer');
+    await expect(page.getByRole('button', { name: 'Refazer: nada para refazer' })).toBeDisabled();
     await desfazer.click();
     await expect(campo).toHaveValue(antes);
-    await campo.fill('Supino reto');
+    const refazer = page.getByRole('button', { name: /^Refazer: / });
+    await expect(refazer).toBeEnabled();
+    await refazer.click();
+    await expect(campo).toHaveValue('Supino reto');
 
-    await salvar(page).click();
-    await expect(page.getByText('Rascunho salvo.')).toBeVisible();
-    await expect(faixa(page).getByText(/^Salvo às \d\d:\d\d$/)).toBeVisible();
-
-    // Rolar: trilha, título, ações e faixa continuam no topo.
+    // Rolar: o cabeçalho (título, selo e ações) sai de vista, sem faixa grudada nem versão compacta.
     await page.mouse.move(640, 600);
     await page.mouse.wheel(0, 1200);
-    await expect.poll(async () => (await caixa(page.locator('#barra-do-editor'))).y).toBeLessThan(4);
-    await expect(publicar(page)).toBeInViewport();
-    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport();
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
+    await expect(page.locator('#barra-do-editor')).toHaveCount(0);
+    // Salvar e Publicar continuam funcionando depois de rolar (o clique traz o botão de volta à vista).
+    await salvar(page).click();
+    await expect(page.getByText('Rascunho salvo.')).toBeVisible();
+    await expect(salvamento(page).getByText(/^Salvo às \d\d:\d\d$/)).toBeVisible();
+    await page.mouse.wheel(0, 1200);
+    await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
 
+    await expect(visibilidade(page, 'O aluno ainda não vê')).toHaveCount(1);
     await publicar(page).click();
     await page.getByRole('dialog', { name: 'Publicar treino' }).getByRole('button', { name: 'Publicar agora' }).click();
     await expect(page.getByText('Publicado v1. O aluno já vê esta versão.')).toBeVisible();
-    await expect(faixa(page).getByText(/^Publicado v1/)).toBeVisible();
+    await expect(visibilidade(page, /^Publicado v1/)).toBeVisible();
+    await expect(visibilidade(page, 'O aluno ainda não vê')).toHaveCount(0);
     expect(api.pedidos.filter((p) => p.metodo !== 'GET' && p.caminho.startsWith('/planos-treino/')).map((p) => `${p.metodo} ${p.caminho}`)).toEqual([
       `PUT /planos-treino/${PLANO_ID}/rascunho`, `POST /planos-treino/${PLANO_ID}/publicar`,
     ]);
@@ -232,11 +259,14 @@ test.describe('1280px: ações e navegação do topo', () => {
   });
 });
 
-test('390px: o cabeçalho rola e a barra fixa traz a faixa de estado, a validação, Salvar e Publicar', async ({ page }) => {
+test('390px: o cabeçalho rola e a barra fixa traz o estado (salvamento, Desfazer/Refazer, o que o aluno vê), a validação, Salvar e Publicar', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const api = await abrir(page, true);
   const barra = page.locator('#barra-do-editor');
-  await expect(barra.getByTestId('faixa-do-estado')).toBeVisible();
+  await expect(barra.getByTestId('estado-do-editor')).toBeVisible();
+  await expect(barra.getByTestId('indicador-de-salvamento')).toBeVisible();
+  await expect(barra.getByRole('button', { name: /^Desfazer: / })).toBeVisible();
+  await expect(barra.getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
   await expect(barra.getByTestId('botao-da-validacao')).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Salvar rascunho', exact: true })).toBeVisible();
   await expect(barra.getByRole('button', { name: 'Publicar treino', exact: true })).toBeVisible();

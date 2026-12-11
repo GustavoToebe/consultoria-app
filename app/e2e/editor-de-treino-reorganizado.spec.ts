@@ -26,7 +26,9 @@ async function abrirPlano(page: Page, comProblema = false, ajustar?: (d: ReturnT
     },
   });
   await page.goto(`/treinador/treinos/${PLANO_ID}`);
-  await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões · 0 exercícios · 0 séries', { exact: true })).toBeVisible();
+  // Plano vazio: os totais da linha "Sessões" em selos (10/12), "0 sessões", "0 exercícios" e "0 séries".
+  await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões', { exact: true })).toBeVisible();
+  if (!esperarSessao) for (const t of ['0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
   return api;
 }
 
@@ -212,11 +214,11 @@ test.describe('PC (1280)', () => {
     // Salvamento separado da validação: renomeado sem salvar, o selo diz e "Aplicar ao aluno" pede para salvar antes.
     await expect(page.getByText('Alterações não salvas', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Sem pendências', { exact: true })).toBeVisible();
-    // O cabeçalho rola e a barra fina fica fixa (03/12): o motivo fica escrito sob o botão, como no celular, sem dica.
+    // As ações na linha do título (10/12, o arranjo do treino do aluno): o motivo vai na dica, ao passar o mouse.
     const aplicar = page.getByRole('button', { name: /^Aplicar ao aluno/ });
     await expect(aplicar).toBeDisabled();
-    await expect(page.getByText('Salve o modelo antes.', { exact: true })).toBeVisible();
-    await expect(page.getByTestId('dica-do-botao')).toHaveCount(0);
+    await aplicar.hover();
+    await expect(page.getByTestId('dica-do-botao')).toHaveText('Salve o modelo antes.');
     expect(await semRolagemLateral(page)).toBe(true);
     expect(api.errosDaPagina).toEqual([]);
   });

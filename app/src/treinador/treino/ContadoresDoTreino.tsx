@@ -1,6 +1,6 @@
-import { ChevronRight, CircleCheck, TriangleAlert } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, Layers, TriangleAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino, Problema } from '../../api/tipos';
 import { contarPlano, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
@@ -8,12 +8,14 @@ import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorD
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, misturar, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
+import { TituloComContagens, type Contagem } from '../plano/SeloContagem';
 
 /** Ids no DOM (web) da sessão e da configuração: o foco procura o campo marcado só dentro da área da pendência. */
 export const idDaSessao = (uid: string) => `sessao-${uid}`;
@@ -120,20 +122,11 @@ function useIrAPendencia({ conteudo, erros, modelo, aoIrAPendencia, aoIrAoPonto 
  * (`aoValidar`: salva, valida no servidor e abre o cartão do resultado) e, com pendência, leva à primeira, como o selo fazia.
  */
 export function BotaoDaValidacao({ aoValidar, validando, ...estado }: PropsDoEstado & { aoValidar: () => void; validando: boolean }) {
-  const { cores } = useTema();
   const { resumo, ir } = useIrAPendencia(estado);
-  const pronto = !resumo.alvo;
-  const cor = pronto ? cores.sucesso : cores.atencao;
-  const fundo = pronto ? cores.sucessoSuave : cores.atencaoSuave;
-  const Icone = pronto ? CircleCheck : TriangleAlert;
-  const nome = `${resumo.texto} · Validar${resumo.alvo ? ' · Ir à primeira pendência' : ''}`;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={nome} accessibilityState={{ busy: validando }} testID="botao-da-validacao"
-      onPress={() => { if (validando) return; aoValidar(); ir(); }}
-      style={(e) => [estilos.botaoDaValidacao, { backgroundColor: fundo, borderColor: sobre(e) ? cor : misturar(fundo, cor, 0.7) }]}>
-      {validando ? <ActivityIndicator size="small" color={cor} /> : <Icone size={18} color={cor} strokeWidth={2} aria-hidden />}
-      <Texto numberOfLines={2} style={[estilos.rotuloDoBotao, { color: cor }]}>{resumo.texto}</Texto>
-    </Pressable>
+    <BotaoDeEstadoDaValidacao texto={resumo.texto} pronto={!resumo.alvo} validando={validando}
+      rotuloAcessivel={`${resumo.texto} · Validar${resumo.alvo ? ' · Ir à primeira pendência' : ''}`}
+      aoTocar={() => { aoValidar(); ir(); }} />
   );
 }
 
@@ -155,8 +148,7 @@ export function ContadoresDoTreino({ acao, antes, porCima, semPendencias, ...est
   return (
     <View style={[estilos.cabecalho, porCima ? estilos.porCima : null]}>
       <View style={estilos.titulo}>
-        <Texto variante="bloco" nivel={2}>Sessões</Texto>
-        <Texto variante="suave" numerico style={estilos.contagem}>{textoDosTotaisDoPlano(contarPlano(estado.conteudo))}</Texto>
+        <TituloComContagens titulo="Sessões" contagens={contagensDoPlano(estado.conteudo)} />
       </View>
       <View style={[estilos.direita, porCima ? estilos.porCima : null]}>
         {antes}
@@ -167,12 +159,21 @@ export function ContadoresDoTreino({ acao, antes, porCima, semPendencias, ...est
   );
 }
 
+/** "7 sessões · 23 exercícios · 119 séries" em três selos (10/12): o texto e a ordem de `textoDosTotaisDoPlano`. */
+function contagensDoPlano(conteudo: ConteudoTreino): Contagem[] {
+  const [sessoes, exercicios, series] = textoDosTotaisDoPlano(contarPlano(conteudo)).split(' · ');
+  return [
+    { texto: sessoes, Icone: CalendarDays, cor: 'AZUL' },
+    { texto: exercicios, Icone: Dumbbell, cor: 'CIANO' },
+    { texto: series, Icone: Layers, cor: 'VIOLETA' },
+  ];
+}
+
 const estilos = StyleSheet.create({
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   // Título e totais na mesma linha; em 390 px ou com texto grande os totais descem para baixo do título.
-  titulo: { flexGrow: 1, flexShrink: 1, flexBasis: 280, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5), rowGap: espaco(0.25) },
+  titulo: { flexGrow: 1, flexShrink: 1, flexBasis: 280 },
   direita: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), maxWidth: '100%' },
-  contagem: { flexShrink: 1 },
   porCima: { zIndex: 10 },
   // A altura do "Colar treino" ao lado; o selo clicável tem o alvo de 44.
   estado: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, maxWidth: '100%' },
@@ -183,9 +184,4 @@ const estilos = StyleSheet.create({
     paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,
   },
   rotuloDoBotao: { fontFamily: fontes.semi, fontSize: 15, flexShrink: 1 },
-  // O desenho do `Botao` (altura, raio, padding, borda), no tom do estado.
-  botaoDaValidacao: {
-    maxWidth: '100%', minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1),
-    paddingHorizontal: espaco(2), paddingVertical: espaco(0.75), borderRadius: RAIO_CONTROLE, borderWidth: 1,
-  },
 });

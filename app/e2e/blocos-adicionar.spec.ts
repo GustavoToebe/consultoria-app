@@ -75,7 +75,7 @@ async function abrirDieta(page: Page, largura: number, tema: Tema = 'CLARO') {
     [`GET /planos-dieta/${DIETA_ID}`]: { corpo: detalheDaDieta },
   });
   await page.goto(`/treinador/dietas/${DIETA_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   return api;
 }
 
@@ -124,7 +124,7 @@ async function abrirMobilidade(page: Page, largura: number, tema: Tema = 'CLARO'
     [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: detalhe },
   });
   await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-  await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
   return api;
 }
 
@@ -144,7 +144,8 @@ async function medir(page: Page, titulo: string): Promise<Medida> {
     while (bloco && getComputedStyle(bloco).borderTopStyle !== 'dashed') bloco = bloco.parentElement;
     if (!bloco) return null;
     const caixa = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
-    const botoes = Array.from(bloco.querySelectorAll<HTMLElement>('[role="button"], button')).map((b) => {
+    // O botão de recolher o bloco (painel recolhível do treino, 10/12; tem `aria-expanded`) não é ação de adicionar.
+    const botoes = Array.from(bloco.querySelectorAll<HTMLElement>('[role="button"]:not([aria-expanded]), button:not([aria-expanded])')).map((b) => {
       const svg = b.querySelector('svg');
       const rotulo = Array.from(b.querySelectorAll('*')).find((e) => e.children.length === 0 && !e.closest('svg') && (e.textContent ?? '').trim() !== '');
       return {
@@ -220,7 +221,7 @@ test.describe('dieta', () => {
     test(`"Adicionar refeição" cria o cartão e rola até ele; "Modelos prontos" abre a folha (${largura})`, async ({ page }) => {
       const api = await abrirDieta(page, largura);
       await page.getByRole('button', { name: 'Adicionar refeição', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Refeições (3)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
       // Duas colunas: só a refeição escolhida (a nova) tem cartão, no inspetor; empilhado, os três cartões.
       await expect(page.locator('[id^="refeicao-"]')).toHaveCount(largura >= 1280 ? 1 : 3);
       // Rolou: o cartão novo (o último) tem o topo na janela, e não é uma das duas refeições de antes.
@@ -276,7 +277,7 @@ test.describe('mobilidade', () => {
     test(`"Adicionar seção" cria a seção (${largura})`, async ({ page }) => {
       const api = await abrirMobilidade(page, largura);
       await page.getByRole('button', { name: 'Adicionar seção', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Seções (3)' })).toBeVisible();
+      await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ })).toBeVisible();
       expect(api.errosDaPagina).toEqual([]);
     });
   }

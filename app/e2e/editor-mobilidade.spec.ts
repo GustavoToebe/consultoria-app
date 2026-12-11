@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
-import { gravarPreferencias, medirArea } from './editor-questionario.dados';
+import { gravarPreferencias } from './editor-questionario.dados';
 import { pngDeCor } from './imagens-falsas';
 
 /**
@@ -100,7 +100,7 @@ async function abrir(page: Page, largura: number, { escuro = false, conteudo = M
   // Depois da API falsa: a rota registrada por último vale primeiro, e a dela aborta tudo o que sai da origem.
   await servirMiniatura(page);
   await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-  await expect(page.getByRole('heading', { name: `Seções (${conteudo.secoes.length})` })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: new RegExp(`(^|\\D)${conteudo.secoes.length} seç`) })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   return api;
 }
@@ -223,7 +223,7 @@ test('excluir seção: confirma com itens, sai direto vazia, e Desfazer (1280px)
   await expect(itemDoIndice(page, 'Alongamento')).toHaveAttribute('aria-current', 'location');
   // A única seção não sai: sem "Excluir seção" nem ⋯.
   await expect(page.getByRole('button', { name: /^Excluir seção/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(itemDoIndice(page, 'Aquecimento')).toHaveAttribute('aria-current', 'location');
 
   // Seção nova (vazia de nome) com um item vazio: o item sai pelo ⋯ e a seção sem item sai sem perguntar.
@@ -238,7 +238,7 @@ test('excluir seção: confirma com itens, sai direto vazia, e Desfazer (1280px)
   await expect(itemDoIndice(page, 'Aquecimento').getByTestId('pendencia-da-secao')).toHaveCount(0);
   await page.getByRole('button', { name: 'Excluir seção: Seção 3' }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -277,13 +277,13 @@ test('itens em linhas: cabeçalho uma vez, recolhidas, uma aberta por vez com o 
   await noMenu(page, 'Lunge', 'Excluir item');
   await expect(page.getByText('Item “Lunge” removido.')).toBeVisible();
   await expect(linhaDoItem(page, 1, 1, 'Gato-vaca')).toBeVisible();
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(linhaDoItem(page, 1, 2, 'Lunge')).toBeVisible();
   // Excluir pelo rodapé da linha aberta, com o mesmo Desfazer.
   await linhaDoItem(page, 1, 2, 'Lunge').click();
   await page.getByRole('button', { name: 'Excluir item: Lunge' }).click();
   await expect(page.getByText('Item “Lunge” removido.')).toBeVisible();
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(linhaDoItem(page, 1, 2, 'Lunge')).toBeVisible();
 
   // Arrastar o item pela alça (a mesma regra do ⋯).
@@ -488,14 +488,14 @@ test('celular: cartões empilhados com a alça no cabeçalho, item aberto com os
   await expect(linhaDoItem(primeira, 1, 2, 'Lunge')).toBeVisible();
   await noMenu(page, 'Posterior', 'Excluir item');
   await expect(page.getByText('Item “Posterior” removido.')).toBeInViewport();
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await page.getByRole('button', { name: 'Mais ações de Alongamento' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /^Mover para cima/ }).click();
   await expect(page.getByRole('textbox', { name: 'Título da seção 1' })).toHaveValue('Alongamento');
   await page.getByRole('button', { name: 'Excluir seção: Alongamento' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Excluir seção' }).click();
   await expect(page.getByText('Seção “Alongamento” removida, com 1 item.')).toBeInViewport();
-  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Título da seção 1' })).toHaveValue('Alongamento');
   // O Resumo compacto acima das seções, com o "Ver como o aluno vê".
   await expect(page.getByTestId('faixa-resumo-mobilidade').getByText('2 seções · 3 itens', { exact: true })).toBeVisible();
@@ -620,14 +620,14 @@ test('mobilidade: Modelos usa um modelo no rascunho e o Desfazer volta ao que er
   await folha.getByRole('button', { name: 'Usar modelo de mobilidade' }).click();
   await expect(page.getByText('Mobilidade de quadril')).toBeVisible();
   await page.getByRole('button', { name: 'Usar este modelo' }).click();
-  await expect(page.getByRole('heading', { name: 'Seções (1)' })).toBeVisible();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)1 seç/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Título da seção 1' })).toHaveValue('Quadril');
   await expect(page.getByText('Modelo “Mobilidade de quadril” aplicado.')).toBeVisible();
   // As orientações do plano (vazias) ficam.
   await page.getByRole('button', { name: 'Configuração do plano, recolhido' }).click();
   await expect(page.getByRole('textbox', { name: 'Orientações (opcional)' })).toHaveValue('');
-  await page.getByRole('button', { name: 'Desfazer' }).click();
-  await expect(page.getByRole('heading', { name: 'Seções (2)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Título da seção 1' })).toHaveValue('Aquecimento');
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -653,6 +653,31 @@ test('mobilidade: Modelos salva o rascunho como modelo de mobilidade', async ({ 
   expect(errosDaPagina).toEqual([]);
 });
 
+/**
+ * O `medirArea` do questionário sem a barra grudada (10/12: o cabeçalho do editor de mobilidade rola com a página e não há
+ * `#barra-do-editor` a partir de 768 px): o bloco (cabeçalho + corpo) é o ancestral comum do título e das seções.
+ */
+function medirAreaDoEditor(page: Page) {
+  return page.evaluate(() => {
+    const secao = document.querySelector('[id^="secao-"]')!;
+    let bloco = document.querySelector('h1, [role="heading"][aria-level="1"]')!.parentElement!;
+    while (!bloco.contains(secao)) bloco = bloco.parentElement!;
+    const area = bloco.parentElement!;
+    const s = getComputedStyle(area);
+    const r = area.getBoundingClientRect();
+    const b = bloco.getBoundingClientRect();
+    const esquerda = r.left + parseFloat(s.paddingLeft);
+    const direita = r.right - parseFloat(s.paddingRight);
+    return { area: direita - esquerda, bloco: { x: b.left, largura: b.width }, margemEsquerda: b.left - esquerda, margemDireita: direita - b.right };
+  });
+}
+
+/** A barra grudada; com o menu lateral (≥ 768, desde 10/12) o cabeçalho rola junto e nada gruda acima dela: o topo da janela. */
+async function caixaDaBarra(page: Page) {
+  const barra = page.locator('#barra-do-editor');
+  return (await barra.count()) ? barra.boundingBox() : { x: 0, y: 0, width: 0, height: 0 };
+}
+
 // C61: "Adicionar seção" leva a tela até a seção nova (como o "Adicionar refeição" da dieta).
 for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
   test(`adicionar seção rola até a seção nova, logo abaixo da barra (${largura}×${altura})`, async ({ page }) => {
@@ -665,14 +690,14 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
     await adicionar.evaluate((el) => el.scrollIntoView({ block: 'end' }));
     const ponto = (await adicionar.boundingBox())!;
     await page.mouse.click(ponto.x + ponto.width / 2, ponto.y + ponto.height / 2);
-    await expect(page.getByRole('heading', { name: 'Seções (4)' })).toBeVisible();
+    await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ })).toBeVisible();
     const cartao = page.locator('[id^="secao-"]').last();
     // Logo abaixo da barra grudada, ou o mais perto que a tela deixa quando a rolagem já chegou ao fim (a seção é a última da coluna).
     const noLugar = async () => {
-      const [c, barra] = [await cartao.boundingBox(), await page.locator('#barra-do-editor').boundingBox()];
+      const [c, barra] = [await cartao.boundingBox(), await caixaDaBarra(page)];
       if (!c || !barra) return false;
       const folga = c.y - (barra.y + barra.height);
-      const noFim = await page.evaluate(() => { let r = document.getElementById('barra-do-editor')!.parentElement; while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement; return r!.scrollTop >= r!.scrollHeight - r!.clientHeight - 1; });
+      const noFim = await page.evaluate(() => { let r = document.querySelector('[id^="secao-"]')!.parentElement; while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement; return r!.scrollTop >= r!.scrollHeight - r!.clientHeight - 1; });
       return folga >= 0 && (folga <= 24 || noFim);
     };
     await expect.poll(noLugar).toBe(true);
@@ -694,14 +719,14 @@ const LONGA: ConteudoMobilidadeApi = {
 
 /** A rolagem da página do editor (o pai da barra grudada que rola). */
 const rolarPagina = (page: Page, y: number) => page.evaluate((alvo) => {
-  let r = document.getElementById('barra-do-editor')!.parentElement;
+  let r = document.querySelector('[id^="secao-"]')!.parentElement;
   while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
   r!.scrollTop = alvo;
 }, y);
 
 /** A posição e o máximo da rolagem da página do editor. */
 const rolagemDaPagina = (page: Page) => page.evaluate(() => {
-  let r = document.getElementById('barra-do-editor')!.parentElement;
+  let r = document.querySelector('[id^="secao-"]')!.parentElement;
   while (r && !/(auto|scroll)/.test(getComputedStyle(r).overflowY)) r = r.parentElement;
   return { topo: r!.scrollTop, maximo: r!.scrollHeight - r!.clientHeight };
 });
@@ -717,7 +742,7 @@ async function conferirGrudado(page: Page, alvo: Locator) {
   for (const y of [maximo - 150, maximo]) {
     await rolarPagina(page, y);
     await expect(async () => {
-      const [b, a, s, r] = [(await page.locator('#barra-do-editor').boundingBox())!, (await alvo.boundingBox())!,
+      const [b, a, s, r] = [(await caixaDaBarra(page))!, (await alvo.boundingBox())!,
         (await page.locator('[id^="secao-"]').first().boundingBox())!, await rolagemDaPagina(page)];
       const fimDaBarra = b.y + b.height;
       const info = `rolagem ${r.topo}/${r.maximo}, fim da barra ${fimDaBarra}, alvo em ${a.y}, seção em ${s.y}`;
@@ -742,7 +767,7 @@ for (const largura of [1920, 2560]) {
     // Com a 3ª coluna, a faixa compacta sai.
     await expect(page.getByTestId('faixa-resumo-mobilidade')).toHaveCount(0);
     await expect(async () => {
-      const m = await medirArea(page);
+      const m = await medirAreaDoEditor(page);
       const lista = (await indice(page).boundingBox())!;
       const painel = (await page.locator('[id^="secao-"]').first().boundingBox())!;
       const caixa = (await resumo.boundingBox())!;
@@ -805,7 +830,7 @@ test('3440: índice e Resumo empilhados | editor | prévia ao vivo do aluno, de 
   await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
   await expect(page.getByTestId('faixa-resumo-mobilidade')).toHaveCount(0);
   await expect(async () => {
-    const m = await medirArea(page);
+    const m = await medirAreaDoEditor(page);
     const [e, painel, d] = [(await esquerda.boundingBox())!, (await page.locator('[id^="secao-"]').first().boundingBox())!, (await direita.boundingBox())!];
     expect(Math.abs(m.bloco.largura - m.area)).toBeLessThanOrEqual(1);
     expect(Math.abs(e.x - m.bloco.x)).toBeLessThanOrEqual(1);
@@ -831,7 +856,9 @@ test('3440: índice e Resumo empilhados | editor | prévia ao vivo do aluno, de 
   await expect(previa.getByText('Item fictício 12')).toBeVisible();
   await expect(previa.getByText('Ver vídeo')).toHaveCount(2);
   await expect(previa.locator('[inert]')).toHaveCount(1);
-  await expect(previa.getByRole('button')).toHaveCount(0);
+  // Nada tocável nos cartões do aluno: desde 10/12 o único botão da região é o de recolher a coluna, no título dela.
+  await expect(previa.getByRole('button')).toHaveCount(1);
+  await expect(previa.getByRole('button')).toHaveAccessibleName('Recolher prévia do aluno');
   await itemDoIndice(page, 'Aquecimento').click();
   await linhaDoItem(page, 1, 12, 'Item fictício 1').click();
   await page.getByRole('textbox', { name: 'Nome do item 1', exact: true }).fill('Gato-vaca lento');
@@ -849,7 +876,7 @@ test('1366: sem a 3ª coluna, o Resumo é a faixa compacta acima das seções, c
   const faixa = page.getByTestId('faixa-resumo-mobilidade');
   await expect(faixa.getByText('3 seções · 13 itens', { exact: true })).toBeVisible();
   await expect(faixa.getByText('2 pendências', { exact: true })).toBeVisible();
-  const [f, secoes] = [(await faixa.boundingBox())!, (await page.getByRole('heading', { name: 'Seções (3)' }).boundingBox())!];
+  const [f, secoes] = [(await faixa.boundingBox())!, (await page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ }).boundingBox())!];
   expect(f.y + f.height).toBeLessThan(secoes.y);
   // Os números e as barras recolhidos; abrem pelo título.
   await expect(faixa.getByLabel('Itens: 13', { exact: true })).toHaveCount(0);
@@ -866,6 +893,9 @@ test('modelo em 1920: "Ver como o aluno vê" mostra as orientações do modelo e
   const resumo = page.getByTestId('coluna-resumo-mobilidade');
   await resumo.getByRole('button', { name: 'Ver como o aluno vê' }).click();
   const previa = page.getByRole('dialog', { name: 'Como o aluno vê' }).getByTestId('previa-da-mobilidade');
+  // As orientações montam duas cópias invisíveis para medir (aluno/PecasDaMobilidade) e as tiram em seguida: enquanto existem,
+  // o texto aparece três vezes e o `getByText` estrito falha. Espera a medida acabar; a conferência é a mesma.
+  await expect(previa.getByTestId('orientacoes-medida-inteira')).toHaveCount(0);
   await expect(previa.getByText('Faça antes do treino, sem pressa, respirando fundo em cada posição.')).toBeVisible();
   // O link inválido não vira "Ver vídeo" (como na publicação): só o do item 1.
   await expect(previa.getByText('Ver vídeo')).toHaveCount(1);
@@ -874,6 +904,7 @@ test('modelo em 1920: "Ver como o aluno vê" mostra as orientações do modelo e
   await abrirSobre(page);
   await page.getByRole('textbox', { name: 'Orientações (opcional)' }).fill('Novas orientações fictícias.');
   await resumo.getByRole('button', { name: 'Ver como o aluno vê' }).click();
+  await expect(page.getByRole('dialog', { name: 'Como o aluno vê' }).getByTestId('orientacoes-medida-inteira')).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: 'Como o aluno vê' }).getByText('Novas orientações fictícias.')).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -897,7 +928,7 @@ for (const qual of ['plano', 'modelo'] as const) {
         const aoVivo = largura === 3440 && preferencia === 'AUTOMATICA';
         const grupo = aoVivo ? page.getByTestId('coluna-indice-e-resumo') : indice(page);
         await expect(async () => {
-          const m = await medirArea(page);
+          const m = await medirAreaDoEditor(page);
           const i = (await grupo.boundingBox())!;
           const editor = (await page.locator('[id^="secao-"]').first().boundingBox())!;
           const coluna = page.getByTestId(aoVivo ? 'coluna-previa-mobilidade' : 'coluna-resumo-mobilidade');
@@ -905,7 +936,7 @@ for (const qual of ['plano', 'modelo'] as const) {
           const direitaDasColunas = r ? r.x + r.width : editor.x + editor.width;
           // Plano: o grupo dos botões da barra; modelo: as ações no cabeçalho único (o "Salvar modelo" é o último).
           const ultimoBotao = qual === 'plano'
-            ? await page.evaluate(() => document.querySelector('#barra-do-editor [role="toolbar"]')!.lastElementChild!.getBoundingClientRect().right)
+            ? await page.evaluate(() => document.querySelector('[role="toolbar"][aria-label="Ações do editor"]')!.lastElementChild!.getBoundingClientRect().right)
             : (await page.getByRole('button', { name: 'Salvar modelo', exact: true }).boundingBox())!.x + (await page.getByRole('button', { name: 'Salvar modelo', exact: true }).boundingBox())!.width;
           expect(Math.abs(m.bloco.largura - Math.min(m.area, TETO_DO_BLOCO[preferencia]))).toBeLessThanOrEqual(1);
           expect(Math.abs(m.margemEsquerda - m.margemDireita)).toBeLessThanOrEqual(1);
@@ -932,12 +963,12 @@ test('modelo em 1920: cabeçalho único; "Sobre o modelo" é o 1º item do índi
   // O aviso no subtítulo do cabeçalho, como no modelo de treino; nada no corpo.
   await expect(page.getByText('Modelo do Planejamento · mudar aqui não altera os alunos que já receberam uma cópia', { exact: true })).toBeVisible();
   await expect(page.getByText('Este é um modelo do Planejamento. Mudar aqui não altera os alunos que já receberam uma cópia.')).toHaveCount(0);
-  // Cabeçalho único: o nome é o título (com o lápis), e o estado e as ações ficam na mesma faixa grudada; sem a barra do "Salvo".
-  const faixa = page.locator('#barra-do-editor');
-  await expect(faixa.getByRole('heading', { level: 1, name: 'Rotina fictícia da manhã' })).toBeVisible();
-  await expect(faixa.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
-  await expect(faixa.getByRole('button', { name: 'Aplicar ao aluno' })).toBeVisible();
-  await expect(page.locator('#barra-do-editor [role="toolbar"]')).toHaveCount(0);
+  // Cabeçalho único: o nome é o título (com o lápis), e o estado e as ações ficam na mesma linha; desde 10/12 o cabeçalho
+  // rola junto com a página (nada grudado: sem `#barra-do-editor`) e não há a barra do "Salvo".
+  await expect(page.locator('#barra-do-editor')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Rotina fictícia da manhã' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aplicar ao aluno' })).toBeVisible();
   // O item é o 1º do índice, acima das seções e fora da numeração (ícone no lugar do número; não entra na ordem).
   const item = page.getByRole('button', { name: 'Sobre o modelo, Nome, descrição e orientações', exact: true });
   await expect(item).toBeVisible();
@@ -966,7 +997,7 @@ test('modelo em 1920: cabeçalho único; "Sobre o modelo" é o 1º item do índi
   await expect(page.getByRole('button', { name: 'Sobre o modelo', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('textbox', { name: 'Nome do modelo' })).toBeVisible();
   await expect.poll(async () => {
-    const [b, c] = [await page.locator('#barra-do-editor').boundingBox(), await cartao.boundingBox()];
+    const [b, c] = [await caixaDaBarra(page), await cartao.boundingBox()];
     return !!b && !!c && c.y >= b.y + b.height - 1 && c.y - (b.y + b.height) <= 24;
   }).toBe(true);
   // Outra seção escolhida: a linha continua em cima dela.
@@ -1011,7 +1042,7 @@ for (const largura of [1366, 1920]) {
     await expect(itemDoIndice(page, 'Aquecimento')).not.toHaveAttribute('aria-current', 'location');
     await expect(emEdicao(page)).toHaveCount(1);
     await expect.poll(async () => {
-      const [b, s] = [await page.locator('#barra-do-editor').boundingBox(), await page.locator('#secao-s2').boundingBox()];
+      const [b, s] = [await caixaDaBarra(page), await page.locator('#secao-s2').boundingBox()];
       return !!b && !!s && s.y >= b.y + b.height - 1 && s.y < 1000;
     }).toBe(true);
     await expect(segunda).toBeFocused();
@@ -1044,7 +1075,7 @@ test('modelo no celular (390): "Sobre o modelo" acima das seções, sem índice'
   const { naoTratadas, errosDaPagina } = await abrirModelo(page, 390);
   await expect(indice(page)).toHaveCount(0);
   await abrirSobre(page);
-  const [cartao, secoes] = [(await page.locator('#sobre-do-modelo').boundingBox())!, (await page.getByRole('heading', { name: 'Seções (3)' }).boundingBox())!];
+  const [cartao, secoes] = [(await page.locator('#sobre-do-modelo').boundingBox())!, (await page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ }).boundingBox())!];
   expect(cartao.y + cartao.height).toBeLessThan(secoes.y);
   // Estreito, Nome e Descrição empilhados, cada um na largura do cartão.
   const [nome, descricao] = [(await page.getByRole('textbox', { name: 'Nome do modelo' }).boundingBox())!, (await page.getByRole('textbox', { name: 'Descrição (opcional)' }).boundingBox())!];

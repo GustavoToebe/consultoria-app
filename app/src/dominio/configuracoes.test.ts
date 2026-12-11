@@ -23,7 +23,7 @@ const com = (codigos: string[], resto: Partial<ContextoDeConfiguracoes> = {}): C
 const ids = (cartoes: readonly { id: string }[]) => cartoes.map((c) => c.id);
 /** O catálogo sem o cartão de chave própria que TUDO não liga (Regras de atenção): as listas completas não o trazem. */
 const SEM_REGRAS = CARTOES_DE_CONFIGURACAO.filter((c) => c.id !== 'regras-de-atencao');
-const PESSOAIS = ['meus-dados', 'seguranca', 'ajustes', 'ajuda', 'termos'];
+const PESSOAIS = ['meus-dados', 'seguranca', 'ajustes', 'termos', 'ajuda'];
 
 describe('catálogo das configurações', () => {
   it('não repete id, usa só grupos conhecidos e todo cartão tem texto', () => {
@@ -61,7 +61,8 @@ describe('cartoesVisiveis', () => {
   it('sem nenhuma permissão ficam só os cartões pessoais, e os grupos vazios somem', () => {
     const vistos = cartoesVisiveis(com([]));
     expect(ids(vistos)).toEqual(PESSOAIS);
-    expect(gruposDeCartoes(vistos).map((g) => g.grupo)).toEqual(['Sua conta', 'Ajuda']);
+    // A Ajuda mudou de lugar (rodapé do menu): só aparece na busca, não na lista.
+    expect(gruposDeCartoes(buscarCartoes('', vistos)).map((g) => g.grupo)).toEqual(['Sua conta', 'Privacidade']);
   });
 
   it('sem a permissão do destino ou a extra, o cartão some', () => {
@@ -86,18 +87,16 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('etiquetas', CARTOES_DE_CONFIGURACAO))).toEqual(['tags-dos-alunos']);
   });
 
-  it('importação: a planilha completa pede ALUNO_ALTERAR, a importação aceita qualquer das quatro de escrita', () => {
+  it('importação: um cartão só (10/12), com qualquer das quatro de escrita; as abas da planilha completa e do dicionário a página confere', () => {
     expect(ids(cartoesVisiveis(com(['BIBLIOTECA_ALTERAR'])))).toEqual(expect.arrayContaining(['importacao']));
-    expect(ids(cartoesVisiveis(com(['BIBLIOTECA_ALTERAR'])))).not.toContain('planilha-completa');
-    expect(ids(cartoesVisiveis(com(['ALUNO_ALTERAR'])))).toEqual(expect.arrayContaining(['importacao', 'planilha-completa', 'dicionario-da-importacao']));
-    expect(ids(cartoesVisiveis(com(['BIBLIOTECA_ALTERAR'])))).not.toContain('dicionario-da-importacao');
+    expect(ids(cartoesVisiveis(com(['ALUNO_ALTERAR'])))).toEqual(expect.arrayContaining(['importacao']));
+    expect(CARTOES_DE_CONFIGURACAO.filter((c) => c.grupo === 'Dados').map((c) => c.id)).toEqual(['importacao']);
   });
 
-  it('dicionário da importação: no grupo Dados, logo depois da planilha completa, e a busca acha por "apelidos"', () => {
-    const dados = CARTOES_DE_CONFIGURACAO.filter((c) => c.grupo === 'Dados').map((c) => c.id);
-    expect(dados.slice(dados.indexOf('planilha-completa'), dados.indexOf('planilha-completa') + 2)).toEqual(['planilha-completa', 'dicionario-da-importacao']);
-    expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'dicionario-da-importacao')?.href).toBe('/treinador/importacao/dicionario');
-    expect(ids(buscarCartoes('apelidos', CARTOES_DE_CONFIGURACAO))).toEqual(['dicionario-da-importacao']);
+  it('a busca acha a planilha completa e o dicionário no cartão da Importação', () => {
+    expect(ids(buscarCartoes('apelidos', CARTOES_DE_CONFIGURACAO))).toEqual(['importacao']);
+    expect(ids(buscarCartoes('planilha completa', CARTOES_DE_CONFIGURACAO))).toEqual(['importacao']);
+    expect(ids(buscarCartoes('dicionario', CARTOES_DE_CONFIGURACAO))).toEqual(['importacao']);
   });
 
   it('Marca, Contato, Padrões do acompanhamento e Editor de treino são só do administrador: precisam da guarda da Marca e de MARCA_ALTERAR', () => {
@@ -109,7 +108,7 @@ describe('cartoesVisiveis', () => {
     // Telas só de Configurações (27/11): o endereço do cartão é o embutido (no celular abrem nele mesmo).
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'contato')).toMatchObject({ grupo: 'Consultoria', href: '/treinador/configuracoes/contato' });
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'padroes-do-acompanhamento'))
-      .toMatchObject({ grupo: 'Alunos e atendimento', href: '/treinador/configuracoes/padroes-do-acompanhamento' });
+      .toMatchObject({ grupo: 'Acompanhamento', href: '/treinador/configuracoes/padroes-do-acompanhamento' });
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'editor-de-treino'))
       .toMatchObject({ grupo: 'Consultoria', titulo: 'Editor de treino', href: '/treinador/configuracoes/editor-de-treino', permissao: 'MARCA_ALTERAR' });
     expect(rotaInteiraDoCaminho('/treinador/configuracoes/editor-de-treino')).toBe('/treinador/marca');
@@ -118,7 +117,7 @@ describe('cartoesVisiveis', () => {
 
   it('Aviso para quem sumiu: tela só de Configurações, só do administrador com MARCA_ALTERAR (a regra da Marca; o Financeiro não basta)', () => {
     expect(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'reengajamento'))
-      .toMatchObject({ grupo: 'Alunos e atendimento', href: '/treinador/configuracoes/reengajamento', permissao: 'MARCA_ALTERAR' });
+      .toMatchObject({ grupo: 'Acompanhamento', href: '/treinador/configuracoes/reengajamento', permissao: 'MARCA_ALTERAR' });
     expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'], { administrador: true })))).toContain('reengajamento');
     expect(ids(cartoesVisiveis(com(['MARCA_ALTERAR'])))).not.toContain('reengajamento');
     expect(ids(cartoesVisiveis(com(['FINANCEIRO_LER', 'FINANCEIRO_ALTERAR'], { administrador: true, pagamentosHabilitados: true })))).not.toContain('reengajamento');
@@ -126,10 +125,10 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('sem registro', CARTOES_DE_CONFIGURACAO))).toContain('reengajamento');
   });
 
-  it('trava "Só os próprios alunos": Auditoria e as três de Importação somem (a API as fecha)', () => {
+  it('trava "Só os próprios alunos": Auditoria e a Importação somem (a API as fecha)', () => {
     const membro = com(['AUDITORIA_LER', 'ALUNO_ALTERAR', 'EQUIPE_LER']);
     const comTrava = ids(cartoesVisiveis({ ...membro, soAlunosProprios: true }));
-    for (const id of ['auditoria', 'importacao', 'planilha-completa', 'dicionario-da-importacao']) {
+    for (const id of ['auditoria', 'importacao']) {
       expect(ids(cartoesVisiveis(membro))).toContain(id);
       expect(comTrava).not.toContain(id);
     }
@@ -187,7 +186,8 @@ describe('cartoesVisiveis', () => {
     expect(ids(buscarCartoes('assinatura', CARTOES_DE_CONFIGURACAO))).toContain('contratos');
     expect(ids(buscarCartoes('prestacao de servico', CARTOES_DE_CONFIGURACAO))).toEqual(['contratos']);
     const c = CARTOES_DE_CONFIGURACAO.find((x) => x.id === 'contratos')!;
-    expect([c.grupo, c.titulo, c.href]).toEqual(['Alunos e atendimento', 'Contratos', '/treinador/contratos']);
+    // Mora em Gestão › Contratos (10/12): só a busca de Configurações o mostra, com o caminho novo.
+    expect([c.grupo, c.lugar, c.titulo, c.href]).toEqual(['Mudaram de lugar', 'Gestão › Contratos', 'Contratos', '/treinador/contratos']);
     expect(ROTA_INTEIRA_DO_ITEM.contratos).toBe('/treinador/contratos');
     expect(podeAcessarTela('/treinador/configuracoes/contratos', (p) => p === 'CONTRATO_LER')).toBe(true);
     expect(podeAcessarTela('/treinador/contratos', () => false)).toBe(false);
@@ -222,17 +222,44 @@ describe('gruposDeCartoes', () => {
     expect(grupos.map((g) => g.grupo)).toEqual([...GRUPOS_DE_CONFIGURACAO]);
     expect(ids(grupos.flatMap((g) => g.cartoes))).toEqual(ids(SEM_REGRAS));
     expect(gruposDeCartoes([])).toEqual([]);
-    const soAjuda = CARTOES_DE_CONFIGURACAO.filter((c) => c.grupo === 'Ajuda' || c.grupo === 'Equipe');
-    expect(gruposDeCartoes(soAjuda).map((g) => g.grupo)).toEqual(['Equipe', 'Ajuda']);
+    const soAlguns = CARTOES_DE_CONFIGURACAO.filter((c) => c.grupo === 'Privacidade' || c.grupo === 'Equipe');
+    expect(gruposDeCartoes(soAlguns).map((g) => g.grupo)).toEqual(['Equipe', 'Privacidade']);
+  });
+
+  it('a lista (busca vazia) tem só ajustes: Sua conta, Consultoria, Equipe, Acompanhamento, Inscrição, Financeiro, Dados e Privacidade (10/12)', () => {
+    const lista = gruposDeCartoes(buscarCartoes('', cartoesVisiveis(TUDO)));
+    expect(lista.map((g) => g.grupo)).toEqual(['Sua conta', 'Consultoria', 'Equipe', 'Acompanhamento', 'Inscrição', 'Financeiro', 'Dados', 'Privacidade']);
+    const porGrupo = Object.fromEntries(lista.map((g) => [g.grupo, ids(g.cartoes)]));
+    expect(porGrupo['Sua conta']).toEqual(['meus-dados', 'seguranca', 'ajustes']);
+    expect(porGrupo.Consultoria).toEqual(['marca', 'contato', 'whatsapp-oficial', 'layouts', 'documentos-pdf', 'editor-de-treino', 'minha-conta']);
+    expect(porGrupo.Equipe).toEqual(['equipe-membros', 'equipe-perfis', 'auditoria']);
+    expect(porGrupo.Acompanhamento).toEqual(['reengajamento', 'padroes-do-acompanhamento', 'tags-dos-alunos']);
+    expect(porGrupo['Inscrição']).toEqual(['interessados']);
+    expect(porGrupo.Dados).toEqual(['importacao']);
+    expect(porGrupo.Privacidade).toEqual(['termos']);
+    for (const id of ['metodologias', 'anamneses', 'questionarios', 'perguntas-inscricao', 'contratos', 'ajuda']) expect(lista.flatMap((g) => ids(g.cartoes))).not.toContain(id);
+  });
+
+  it('os itens que mudaram de lugar aparecem na busca com o caminho novo e levam direto à casa nova', () => {
+    const achado = (texto: string) => buscarCartoes(texto, cartoesVisiveis(TUDO));
+    expect(achado('metodologias').map((c) => [c.id, c.lugar, destinoNaColuna(c)])).toEqual([['metodologias', 'Planejamento › Treino', '/treinador/planejamento?aba=treino&tipo=metodologia']]);
+    expect(achado('anamnese').map((c) => c.lugar)).toContain('Planejamento › Formulários');
+    expect(achado('formularios').map((c) => c.id)).toEqual(['anamneses', 'questionarios', 'perguntas-inscricao']);
+    expect(achado('contratos').map((c) => destinoNaColuna(c))).toContain('/treinador/contratos');
+    expect(achado('ajuda').map((c) => c.lugar)).toContain('Menu › Ajuda (rodapé)');
+    expect(abreDentro(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'metodologias')!)).toBe(false);
+    // A permissão de antes vale no lugar novo: sem MODELO_LER, nada de metodologias.
+    expect(ids(buscarCartoes('metodologias', cartoesVisiveis(com(['QUESTIONARIO_LER']))))).toEqual([]);
   });
 });
 
 describe('buscarCartoes', () => {
   const todos = [...CARTOES_DE_CONFIGURACAO];
 
-  it('texto vazio ou só espaços devolve todos, na mesma ordem', () => {
-    expect(ids(buscarCartoes('', todos))).toEqual(ids(todos));
-    expect(ids(buscarCartoes('   ', todos))).toEqual(ids(todos));
+  it('texto vazio ou só espaços devolve todos os que moram aqui, na mesma ordem', () => {
+    const daqui = ids(todos.filter((c) => !c.lugar));
+    expect(ids(buscarCartoes('', todos))).toEqual(daqui);
+    expect(ids(buscarCartoes('   ', todos))).toEqual(daqui);
   });
 
   it('ignora acento e maiúscula no título', () => {
@@ -288,15 +315,17 @@ describe('buscarCartoes', () => {
 describe('itens que abrem dentro de Configurações (coluna da direita)', () => {
   it('cada item embutido é um cartão do catálogo; o href leva à rota inteira (com o `?aba=` do item) ou, na tela só de Configurações, ao próprio endereço', () => {
     for (const [id, rota] of Object.entries(ROTA_INTEIRA_DO_ITEM)) {
+      // A planilha completa e o dicionário viraram abas da Importação (10/12): o endereço antigo só redireciona (`TelaDoItem`).
+      if (id === 'planilha-completa' || id === 'dicionario-da-importacao') continue;
       const href = CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)?.href;
       const propria = ['contato', 'padroes-do-acompanhamento', 'editor-de-treino', 'reengajamento'].includes(id);
       expect([id, href?.split('?')[0]]).toEqual([id, propria ? `/treinador/configuracoes/${id}` : rota]);
     }
   });
 
-  it('todo cartão do catálogo abre dentro de Configurações, também os das telas do menu principal (28/11)', () => {
-    expect(ids(CARTOES_DE_CONFIGURACAO.filter((c) => !abreDentro(c)))).toEqual([]);
-    expect(Object.keys(ROTA_INTEIRA_DO_ITEM).sort()).toEqual(ids(CARTOES_DE_CONFIGURACAO).sort());
+  it('todo cartão que mora aqui abre dentro de Configurações, também os das telas do menu principal (28/11)', () => {
+    expect(ids(CARTOES_DE_CONFIGURACAO.filter((c) => !abreDentro(c)))).toEqual(ids(CARTOES_DE_CONFIGURACAO.filter((c) => c.lugar)));
+    expect(Object.keys(ROTA_INTEIRA_DO_ITEM).filter((id) => id !== 'planilha-completa' && id !== 'dicionario-da-importacao').sort()).toEqual(ids(CARTOES_DE_CONFIGURACAO).sort());
     const porId = (id: string) => CARTOES_DE_CONFIGURACAO.find((c) => c.id === id)!;
     expect(destinoNaColuna(porId('marca'))).toBe('/treinador/configuracoes/marca');
     expect(destinoNaColuna(porId('auditoria'))).toBe('/treinador/configuracoes/auditoria');
