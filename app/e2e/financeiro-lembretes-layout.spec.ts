@@ -304,3 +304,51 @@ test('ligar pela tela: o interruptor parte do desligado, escolher os dias e Salv
   await expect(rodape(page)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
+
+/**
+ * Colunas alinhadas (11/12, fim da tarde): as três colunas têm as mesmas 4 linhas na mesma altura (título + interruptor,
+ * "Quando mandar", "Prévia do e-mail · …" + selo, o e-mail); o "No dia" mostra o campo de leitura "No dia do vencimento".
+ * Os três e-mails começam e terminam juntos, e o valor do "Quando mandar" cabe inteiro na caixa (também na coluna estreita de
+ * Configurações a 1280, onde "No dia do vencimento" quebra em 2 linhas e as três caixas crescem juntas).
+ */
+const ALINHADAS = [
+  { largura: 1366, altura: 768, onde: 'Financeiro' },
+  { largura: 2560, altura: 1440, onde: 'Financeiro' },
+  { largura: 1280, altura: 720, onde: 'Configurações' },
+] as const;
+for (const { largura, altura, onde } of ALINHADAS) {
+  test(`${onde} ${largura} px: as três colunas com as mesmas linhas alinhadas e o "Quando mandar" sem corte`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: altura });
+    const { errosDaPagina } = await abrir(page, ligados());
+    if (onde === 'Configurações') {
+      await page.goto('/treinador/configuracoes/financeiro-lembretes');
+      await expect(page.getByRole('heading', { name: 'Lembretes por e-mail' })).toBeVisible();
+    }
+    const tipos = ['ANTES', 'NO_DIA', 'DEPOIS'] as const;
+    const campos = tipos.map((t) => coluna(page, t).getByRole('button', { name: /^Quando mandar: / }));
+    await expect(campos[1]).toHaveAccessibleName('Quando mandar: No dia do vencimento. Escolher.');
+    await expect(campos[1]).toBeDisabled();
+    await expect(campos[1].getByText('No dia do vencimento', { exact: true })).toBeVisible();
+    const alinhados = async (alvos: Locator[], lado: (c: { y: number; height: number }) => number) => {
+      const [p, ...resto] = await Promise.all(alvos.map(caixa));
+      for (const c of resto) expect(Math.abs(lado(c) - lado(p))).toBeLessThanOrEqual(2);
+    };
+    // Linha 2: os três campos na mesma altura; linha 3 e 4: o topo das prévias e a base dos e-mails juntos.
+    await alinhados(campos, (c) => c.y);
+    await alinhados(campos, (c) => c.y + c.height);
+    const rotulos = tipos.map((t) => coluna(page, t).getByText(/^Prévia do e-mail · /));
+    await alinhados(rotulos, (c) => c.y);
+    const emails = tipos.map((t) => page.getByTestId(`previa-do-email-${t}`));
+    await alinhados(emails, (c) => c.y);
+    await alinhados(emails, (c) => c.y + c.height);
+    // O valor do campo, inteiro dentro da caixa: nem a caixa do texto passa da borda, nem o texto passa da própria caixa.
+    for (const [campo, valor] of [[campos[0], '3 dias antes'], [campos[1], 'No dia do vencimento'], [campos[2], '3 dias depois']] as const) {
+      const texto = campo.getByText(valor, { exact: true });
+      const [b, t] = [await caixa(campo), await caixa(texto)];
+      expect(t.y).toBeGreaterThanOrEqual(b.y);
+      expect(t.y + t.height).toBeLessThanOrEqual(b.y + b.height - 1);
+      expect(await texto.evaluate((el) => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}

@@ -94,3 +94,18 @@
 :focus:not(:focus-visible) {
  outline: none;
 }
+
+/* Barra de rolagem fina das colunas que rolam por dentro (`data-rolagem-fina`, colunas laterais da Ajuda, 11/12): sem as
+   setas da barra nativa do Windows, nas cores do tema (polegar `bordaCampo`, 3:1, sobre trilho transparente). "clara" é o
+   tema escuro com "Barras de rolagem escuras" desligada: polegar `textoSuave` sobre trilho `texto`. O Chromium ignora
+   `::-webkit-scrollbar` quando há `scrollbar-color`, então o padrão só vale onde não há o pseudo-elemento (Firefox). */
+[data-rolagem-fina]::-webkit-scrollbar { width: 8px; height: 8px; }
+[data-rolagem-fina]::-webkit-scrollbar-button { display: none; }
+[data-rolagem-fina]::-webkit-scrollbar-track { background: transparent; }
+[data-rolagem-fina]::-webkit-scrollbar-thumb { background: var(--color-input); border-radius: 4px; }
+[data-rolagem-fina="clara"]::-webkit-scrollbar-track { background: var(--color-foreground); }
+[data-rolagem-fina="clara"]::-webkit-scrollbar-thumb { background: var(--color-muted-foreground); }
+@supports not selector(::-webkit-scrollbar) {
+ [data-rolagem-fina] { scrollbar-width: thin; scrollbar-color: var(--color-input) transparent; }
+ [data-rolagem-fina="clara"] { scrollbar-color: var(--color-muted-foreground) var(--color-foreground); }
+}

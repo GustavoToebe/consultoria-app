@@ -4,12 +4,12 @@ import { exercicio, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CartaoSessao } from './CartaoSessao';
 
 /**
- * Cabeçalho da sessão (SERIE-ABERTA 0.4): nome e "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho"; as ações
+ * Cabeçalho da sessão (SERIE-ABERTA 0.4): nome e "Segunda · Treino" com os selos [7 exercícios] [23 séries] [16 de trabalho] (11/12); as ações
  * juntas ("Editar sessão", ⋯, "Excluir sessão"; mover a sessão fica no ⋯, R1128-C11); "Editar sessão" abre e fecha os dados logo abaixo da faixa.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', fatorTexto: 1 }),
+  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', fatorTexto: 1 }),
 }));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
@@ -58,15 +58,17 @@ function montar(s: Sessao = FULL_BODY, props: Partial<Parameters<typeof CartaoSe
 }
 
 describe('CartaoSessao', () => {
-  it('cabeçalho: o nome e, embaixo, dia · tipo com os totais da sessão', () => {
+  it('cabeçalho: o nome e, embaixo, dia · tipo em texto e os totais da sessão em selos (11/12)', () => {
     const t = textos(montar(FULL_BODY, { totais: { exercicios: 7, series: 23, seriesDeTrabalho: 16 } }));
     expect(t).toContain('Full Body 1');
-    expect(t).toContain('Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho');
+    expect(t).toEqual(expect.arrayContaining(['Segunda · Treino', '7 exercícios', '23 séries', '16 de trabalho']));
+    // O "de trabalho" explica a si mesmo para o leitor de tela (e no `title`, na web).
+    expect(t).toContain('16 de trabalho, Séries de trabalho (Working set)');
   });
 
   it('semTrabalho (Simples, sessão toda simples): os totais sem o "de trabalho"', () => {
     const t = textos(montar(FULL_BODY, { totais: { exercicios: 7, series: 7, seriesDeTrabalho: 7 }, semTrabalho: true }));
-    expect(t).toContain('Segunda · Treino · 7 exercícios · 7 séries');
+    expect(t).toEqual(expect.arrayContaining(['Segunda · Treino', '7 exercícios', '7 séries']));
     expect(t.some((x) => x.includes('de trabalho'))).toBe(false);
   });
 

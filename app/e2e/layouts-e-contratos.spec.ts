@@ -107,6 +107,8 @@ for (const largura of LARGURAS) {
       await mensagem.fill('Parabéns, !');
       await mensagem.press('End');
       await mensagem.press('ArrowLeft');
+      // 11/12: no celular a coluna de tags vira o "Inserir tag" da barra, que abre a mesma lista numa folha.
+      if (largura < 1000) await page.getByRole('button', { name: 'Inserir tag', exact: true }).click();
       await page.getByRole('button', { name: 'Inserir tag #PESSOA.PRIMEIRO_NOME#: Primeiro nome da pessoa' }).click();
       await expect(mensagem).toHaveValue('Parabéns, #PESSOA.PRIMEIRO_NOME#!');
       await expect(page.getByText('Parabéns, Mariana!', { exact: true })).toBeVisible();
@@ -158,7 +160,10 @@ for (const largura of LARGURAS) {
       await expect(page.getByRole('button', { name: 'Salvar layout' })).toHaveCount(0);
       await expect(page.getByLabel('Mensagem do WhatsApp')).not.toBeEditable();
       await expect(page.getByText('Ativo · padrão')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Inserir tag #PESSOA.PRIMEIRO_NOME#: Primeiro nome da pessoa' })).toBeDisabled();
+      // 11/12: no celular a lista de tags fica atrás do "Inserir tag" da barra, desabilitado como ela.
+      await expect(largura < 1000
+        ? page.getByRole('button', { name: 'Inserir tag', exact: true })
+        : page.getByRole('button', { name: 'Inserir tag #PESSOA.PRIMEIRO_NOME#: Primeiro nome da pessoa' })).toBeDisabled();
       await voltarDoEditor(page);
       await expect(page.getByRole('heading', { level: 1, name: 'Layouts' })).toBeVisible();
       expect(api.pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/auth/refresh')).toEqual([]);

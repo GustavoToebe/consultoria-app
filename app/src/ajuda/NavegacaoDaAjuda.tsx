@@ -1,8 +1,10 @@
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useRef, type RefObject } from 'react';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
-import { IndiceDeSecoes } from '../ui/IndiceDeSecoes';
+import { Cartao } from '../ui/Cartao';
+import { IndiceDeSecoes, useTetoNaJanela } from '../ui/IndiceDeSecoes';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 
@@ -15,16 +17,29 @@ export interface EntradaDoIndice {
 
 /** Abaixo disto a coluna lateral não encolhe para acompanhar uma coluna principal curta (busca sem resultado). */
 const MINIMO_DO_FIXO = 400;
+/** Onde a coluna gruda ao rolar (o mesmo do "Nesta página"). */
+const TOPO_DO_FIXO = espaco(2);
 
 /**
- * Web: a coluna fica parada enquanto a página rola e rola por dentro quando passa da altura da janela. `teto` (a altura da
- * coluna principal, sem faixa vazia, 09/12): a lateral também não passa dela, senão a linha fica com a altura da lateral e a
- * principal acaba antes da base (o índice de 26 assuntos é mais alto que a página inicial).
+ * Coluna lateral da Ajuda (índice e perguntas frequentes; pedido de 11/12, sem faixa vazia): um cartão que ocupa a altura
+ * disponível, da posição dele até 16 px acima da base da janela (`useTetoNaJanela`, relida ao rolar), e que nunca passa da
+ * altura da coluna principal (`teto`): com a página mais baixa que a janela, termina junto com o centro. Na web ele gruda
+ * ao rolar e só a lista rola por dentro, com a barra fina do `global.css` (`data-rolagem-fina`: sem setas, nas cores do
+ * tema). A barra respeita "Barras de rolagem escuras" (a mesma condição do `color-scheme` do `_layout`): no tema escuro com
+ * a preferência desligada, ela fica clara.
  */
-export function useFixo(teto?: number): ViewStyle {
-  const { height } = useWindowDimensions();
-  const maxHeight = Math.min(height - espaco(4), teto ? Math.max(teto, MINIMO_DO_FIXO) : Infinity);
-  return (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), maxHeight, overflowY: 'auto' } : {}) as unknown as ViewStyle;
+export function useColunaLateral(ref: RefObject<View | null>, teto?: number): { coluna: ViewStyle; lista: ViewStyle; barra: object } {
+  const { modo, preferencias } = useTema();
+  const naJanela = useTetoNaJanela(TOPO_DO_FIXO, ref);
+  if (Platform.OS !== 'web' || naJanela === undefined) return { coluna: {}, lista: {}, barra: {} };
+  const height = Math.min(naJanela, teto ? Math.max(teto, MINIMO_DO_FIXO) : Infinity);
+  const clara = modo === 'ESCURO' && !preferencias.barrasEscuras;
+  // `sticky` e `overflowY` não estão no tipo do React Native; o react-native-web os passa ao CSS (e o `dataSet` vira `data-*`).
+  return {
+    coluna: { position: 'sticky', top: TOPO_DO_FIXO, height } as unknown as ViewStyle,
+    lista: { overflowY: 'auto' } as unknown as ViewStyle,
+    barra: { dataSet: { rolagemFina: clara ? 'clara' : 'tema' } },
+  };
 }
 
 /** Linha de navegação: seleção neutra (`superficie3`), texto principal em negrito e o indicador da marca; a cor nunca é o único sinal. */
@@ -43,23 +58,29 @@ function Linha({ ativo, rotulo, detalhe, rotuloAcessivel, aoTocar }: {
 }
 
 /**
- * Índice da Ajuda (PC): "Começar a usar", os assuntos com a contagem de tópicos e as perguntas frequentes (menos na
- * área a partir de 1760 px, onde elas têm coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
+ * Índice da Ajuda (PC, só com um assunto aberto: na página inicial a grade dos assuntos já é o índice, 11/12): "Começar a
+ * usar", os assuntos com a contagem de tópicos e as perguntas frequentes (menos na área a partir de 1760 px, onde elas têm
+ * coluna própria, `ColunaDasPerguntas`). O assunto aberto tem `aria-current="location"`.
  */
 export function IndiceDaAjuda({ entradas, atual, aoEscolher, largura, teto }: {
   entradas: readonly EntradaDoIndice[]; atual: string; aoEscolher: (id: string) => void; largura: number;
-  /** Altura da coluna principal (`useFixo`). */
+  /** Altura da coluna principal (`useColunaLateral`). */
   teto?: number;
 }) {
-  const fixo = useFixo(teto);
+  const ref = useRef<View>(null);
+  const lateral = useColunaLateral(ref, teto);
   return (
-    <View role="navigation" aria-label="Tópicos da ajuda" style={[estilos.coluna, { width: largura }, fixo]}>
-      <Texto variante="secao" style={estilos.titulo}>Assuntos</Texto>
-      {entradas.map((e) => (
-        <Linha key={e.id} ativo={e.id === atual} rotulo={e.rotulo} aoTocar={() => aoEscolher(e.id)}
-          detalhe={e.quantos === undefined ? undefined : String(e.quantos)}
-          rotuloAcessivel={e.quantos === undefined ? undefined : `${e.rotulo}, ${e.quantos} ${e.quantos === 1 ? 'tópico' : 'tópicos'}`} />
-      ))}
+    <View ref={ref} role="navigation" aria-label="Tópicos da ajuda" style={[estilos.fora, { width: largura }, lateral.coluna]}>
+      <Cartao style={estilos.cartao}>
+        <Texto variante="secao" style={estilos.titulo}>Assuntos</Texto>
+        <View style={[estilos.lista, lateral.lista]} {...lateral.barra}>
+          {entradas.map((e) => (
+            <Linha key={e.id} ativo={e.id === atual} rotulo={e.rotulo} aoTocar={() => aoEscolher(e.id)}
+              detalhe={e.quantos === undefined ? undefined : String(e.quantos)}
+              rotuloAcessivel={e.quantos === undefined ? undefined : `${e.rotulo}, ${e.quantos} ${e.quantos === 1 ? 'tópico' : 'tópicos'}`} />
+          ))}
+        </View>
+      </Cartao>
     </View>
   );
 }
@@ -76,10 +97,17 @@ export function NestaPagina({ topicos, atual, aoEscolher, largura }: {
     aria="Nesta página" papel="link" fixo={espaco(2)} style={{ width: largura }} />;
 }
 
+/** O cartão da coluna lateral (índice e perguntas): ocupa a altura da coluna e só a lista rola. */
+export const estilosDaColunaLateral = StyleSheet.create({
+  fora: { alignSelf: 'flex-start', flexShrink: 0 },
+  cartao: { flexGrow: 1, flexShrink: 1, minHeight: 0, padding: 0, gap: 0, overflow: 'hidden' },
+});
+
 const estilos = StyleSheet.create({
-  // A folga de 4 px deixa o anel de foco (2 px + 2 px) inteiro: a coluna rola por dentro e cortaria a borda.
-  coluna: { alignSelf: 'flex-start', gap: 2, padding: 4 },
-  titulo: { paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
+  ...estilosDaColunaLateral,
+  titulo: { paddingHorizontal: espaco(2.5), paddingTop: espaco(2), paddingBottom: espaco(1) },
+  // A folga de 4 px deixa o anel de foco (2 px + 2 px) inteiro: a lista rola por dentro e cortaria a borda.
+  lista: { flexShrink: 1, minHeight: 0, gap: 2, paddingHorizontal: espaco(1), paddingTop: 4, paddingBottom: espaco(1) },
   linha: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderRadius: RAIO },
   rotulo: { flex: 1, minWidth: 0 },
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },

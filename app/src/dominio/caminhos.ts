@@ -8,6 +8,7 @@ const SEGMENTO = /^([A-Za-z]+)(?:\[(\d+)\])?$/;
 
 const NOMES_DE_CAMPO: Record<string, string> = {
   sessoes: 'Sessões',
+  secoes: 'Seções',
   exercicios: 'exercícios',
   series: 'séries',
   refeicoes: 'Refeições',
@@ -22,6 +23,8 @@ interface Rotulavel {
   uid?: string;
   nome?: string;
   rotulo?: string;
+  /** A seção da mobilidade tem título, não nome. */
+  titulo?: string;
 }
 
 export interface Localizacao {
@@ -51,6 +54,7 @@ export function localizar(conteudo: unknown, caminho: string): Localizacao {
     else if (campo === 'grupos') partes.push(`grupo ${posicao}`);
     else if (campo === 'alternativas') partes.push(`alternativa ${item.nome?.trim() || posicao}`);
     else if (campo === 'variacoes') partes.push(item.rotulo?.trim() || `variação ${posicao}`);
+    else if (campo === 'secoes') partes.push(item.titulo?.trim() || `seção ${posicao}`);
     else partes.push(item.nome?.trim() || `${campo === 'sessoes' ? 'sessão' : 'item'} ${posicao}`);
     atual = item;
   }
