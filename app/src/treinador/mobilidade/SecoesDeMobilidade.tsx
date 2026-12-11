@@ -1,4 +1,4 @@
-import { ClipboardList, Ellipsis, Eye, LayoutList, NotebookTabs, PersonStanding, Plus, Trash2, type LucideIcon } from 'lucide-react-native';
+import { ClipboardList, Ellipsis, Eye, NotebookTabs, Plus, Trash2, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -10,7 +10,7 @@ import {
   adicionarItem, type ConteudoMobilidade, excluirSecaoPedeConfirmacao, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
-import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, textoDosTotais, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -36,7 +36,7 @@ import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { ItensDaSecao } from './ItemDeMobilidade';
 import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
-import { ResumoDaMobilidade } from './ResumoDaMobilidade';
+import { contagensDaMobilidade, ResumoDaMobilidade } from './ResumoDaMobilidade';
 import { LinhaDoSobreOModelo, type PropsDoSobre } from './SobreAMobilidade';
 
 const MAXIMO_DE_SECOES = 10;
@@ -267,7 +267,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     <View style={estilos.cabecalhoSecoes}>
       {/* Selos de contagem (10/12, como "Sessões" no treino): seções e itens, o texto do Resumo (`textoDosTotais`). */}
       <View testID="titulo-das-secoes" style={estilos.tituloDasSecoes}>
-        <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob)} />
+        <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0))} />
       </View>
       {acoes ? <View style={estilos.linha}>{acoes}</View> : null}
     </View>
@@ -335,15 +335,6 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
 /** Chaves dos painéis recolhíveis da coluna da direita (preferência `paineisRecolhidos`, por aparelho; 10/12). */
 export const PAINEL_DO_RESUMO = 'editor:resumo-da-mobilidade';
 export const PAINEL_DA_PREVIA = 'editor:previa-da-mobilidade';
-
-/** "3 seções" e "10 itens" em dois selos: o texto e a ordem do `textoDosTotais` do Resumo. */
-export function contagensDaMobilidade(mob: ConteudoMobilidade) {
-  const [secoes, itens] = textoDosTotais(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0)).split(' · ');
-  return [
-    { texto: secoes, Icone: LayoutList, cor: 'AZUL' as const },
-    { texto: itens, Icone: PersonStanding, cor: 'CIANO' as const },
-  ];
-}
 
 /**
  * A coluna da direita na tela larga (o Resumo, ou a prévia do aluno ao vivo na ultralarga) que recolhe num trilho estreito,
