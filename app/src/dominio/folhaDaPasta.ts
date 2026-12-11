@@ -74,11 +74,14 @@ export function pendentesDaPasta(planos: PlanosDaPasta | null): PendenteDaPasta[
 }
 
 /**
- * "1 alteração para publicar", "2 alterações para publicar"; com algum tipo desconhecido (`parcial`: a contagem do botão é
- * `null` e ele fica sem o "(N)"), "Pelo menos 2 alterações para publicar".
+ * O contador do rodapé (11/12): "1 alteração", "2 alterações"; com algum tipo desconhecido (`parcial`: a contagem do botão
+ * é `null` e ele fica sem o "(N)"), "Pelo menos 2 alterações".
  */
-export const textoDasAlteracoes = (n: number, parcial = false): string =>
-  `${parcial ? 'Pelo menos ' : ''}${n === 1 ? '1 alteração' : `${n} alterações`} para publicar`;
+export const contagemDasAlteracoes = (n: number, parcial = false): string =>
+  `${parcial ? 'Pelo menos ' : ''}${n === 1 ? '1 alteração' : `${n} alterações`}`;
+
+/** O título da lista e o nome do contador: "2 alterações para publicar" ({@link contagemDasAlteracoes} + "para publicar"). */
+export const textoDasAlteracoes = (n: number, parcial = false): string => `${contagemDasAlteracoes(n, parcial)} para publicar`;
 
 const NO_TIPO: Record<TipoPlano, string> = { treino: 'no treino', dieta: 'na dieta', mobilidade: 'na mobilidade' };
 const O_TIPO: Record<TipoPlano, string> = { treino: 'o treino', dieta: 'a dieta', mobilidade: 'a mobilidade' };

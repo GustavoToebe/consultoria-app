@@ -38,6 +38,8 @@ const CONTEUDO: ConteudoDieta = {
 const SEM_OUTROS_PLANOS: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+  // A lista da dieta, que o seletor "Treino · Dieta · Mobilidade" do cabeçalho do editor lê (11/12); o plano aberto entra por ele.
+  [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
 };
 
 async function abrir(page: Page, permissoes: string[], extras: RespostasApi) {
@@ -217,7 +219,8 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('radio', { name: 'Agendar', exact: true }).click();
     await folha.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
     await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
-    await folha.getByRole('button', { name: 'Publicar alterações (1) da pasta de 26/11 a 10/12' }).click();
+    // Com "Agendar", o botão diz "Agendar publicação (N)" (11/12).
+    await folha.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
     // O resultado sai no aviso da tela, numa frase só com o agendado que ficou como estava.
     await expect(page.getByText('Dieta publicada. 1 plano sem alteração. Agendado para 30/11: até lá, o aluno continua com o que já via.')).toBeVisible();
     await expect(page.getByText(/“Treino do Plano 18” segue agendado para 01\/12\. Sem alteração, não foi publicado de novo/)).toBeVisible();

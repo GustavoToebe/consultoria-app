@@ -126,6 +126,21 @@ for (const largura of [390, 1280]) {
   });
 }
 
+test('1280: recolher o resumo leva o botão de expandir ao cabeçalho da sessão, com o foco junto', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await abrir(page, SO_VER);
+  const recolher = page.getByRole('button', { name: 'Recolher resumo da sessão' });
+  await recolher.focus();
+  await page.keyboard.press('Enter');
+  const expandir = page.getByRole('region', { name: /^Sessão / }).getByRole('button', { name: 'Expandir resumo da sessão' });
+  await expect(expandir).toBeFocused();
+  await expect(page.getByTestId('coluna-resumo-sessao')).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Recolher resumo da sessão' })).toBeFocused();
+  await expect(page.getByText('Séries por tipo', { exact: true })).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('sem o TREINO_LER: o aviso de sem acesso, sem pedir o plano', async ({ page }) => {
   const api = await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR })) });
   await page.goto(`/treinador/treinos/${PLANO_ID}`);

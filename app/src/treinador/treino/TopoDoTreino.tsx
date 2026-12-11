@@ -18,6 +18,7 @@ import { useDuasColunas } from '../plano/ColunasDoEditor';
 import { FolhaVerComoAluno, type PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { GrupoDesfazer } from '../plano/GrupoDesfazer';
 import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
+import { SeletorDePlanosDaPasta } from '../plano/SeletorDePlanosDaPasta';
 import { SeloDeVisibilidade } from '../plano/SeloDeVisibilidade';
 import { useAcoesDoPlano } from '../plano/TopoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
@@ -70,6 +71,8 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
   });
   const salvamento = <IndicadorDeSalvamento situacao={editor.situacao} salvoAs={editor.salvoAs} mensagemDeErro={editor.mensagemDeErro} />;
   const desfazer = <GrupoDesfazer desfazer={desfazerDoEditor(editor)} />;
+  // Plano de uma pasta: "Treino · Dieta · Mobilidade" da mesma pasta (11/12), no meio da linha do título ou, no celular, na barra.
+  const seletor = e.plano.pastaId ? <SeletorDePlanosDaPasta tipo="treino" plano={e.plano} editor={editor} compacto={!cabecalho} /> : undefined;
 
   const acoes = (
     <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do editor">
@@ -109,7 +112,7 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
       {cabecalho ? (
         // Sobe de camada (o ⓘ abre o balão por cima da configuração, que vem depois na página).
         <View style={estilos.topo} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
-          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes}
+          <Cabecalho {...cabecalho} setaNaTrilha acoesNaLinha acoes={acoes} meio={seletor}
             antesDoTitulo={duas ? (
               <View style={estilos.foto}>
                 <FotoDePerfil chave={`perfil:${e.plano.alunoId}`} carregar={() => baixarFotoDePerfilDoAluno(e.plano.alunoId)} nome={nomeDoAluno} tamanho={24} />
@@ -119,6 +122,7 @@ export function TopoDoTreino({ editor, aoProblemas, pendencias, nomeDoAluno, cab
         </View>
       ) : (
         <View style={estilos.barra}>
+          {seletor ? <View style={estilos.linhaDoSeletor}>{seletor}</View> : null}
           {/* Celular: o salvamento, Desfazer/Refazer e o que o aluno vê numa linha; as ações na de baixo. */}
           <View style={estilos.estado} testID="estado-do-editor">
             {salvamento}
@@ -139,6 +143,7 @@ const estilos = StyleSheet.create({
   // A foto (24 px) no meio da primeira linha do título (32 px).
   foto: { marginTop: espaco(0.5) },
   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  linhaDoSeletor: { flexBasis: '100%' },
   estado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), flexShrink: 1 },
   acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1), marginLeft: 'auto', maxWidth: '100%' },
 });

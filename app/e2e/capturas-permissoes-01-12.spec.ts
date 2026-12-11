@@ -80,7 +80,8 @@ for (const largura of [390, 1366, 1920]) {
       await expect(page.getByText('Só os próprios alunos', { exact: true })).toBeVisible();
       await guardar(page, `perfis-${largura}-${tema}`);
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
-      const folha = page.getByRole('dialog', { name: 'Editar perfil' });
+      const folha = page.locator('body');
+      await expect(page.getByRole('heading', { name: 'Editar perfil', level: 1 })).toBeVisible();
       await folha.getByRole('checkbox', { name: 'Só os próprios alunos' }).click();
       await folha.getByRole('button', { name: 'Planos, recolhido' }).click();
       await folha.getByRole('button', { name: 'Conteúdo, recolhido' }).click();

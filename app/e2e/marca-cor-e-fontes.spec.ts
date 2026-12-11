@@ -76,13 +76,15 @@ for (const largura of [390, 1280]) {
     await grupo.getByRole('radio', { name: 'Verde', exact: true }).click();
     await expect(botaoDoEmail(page)).toHaveCSS('background-color', rgb('#15803D'));
 
-    // Personalizada: a mesma altura das outras opções; abre o seletor na cor atual.
-    const personalizada = grupo.getByRole('radio', { name: /^Cor personalizada/ });
-    await expect(personalizada).toHaveAccessibleName('Cor personalizada');
+    // Personalizada (11/12: cartão na largura toda, embaixo das prontas); abre o seletor na cor atual.
+    const personalizada = grupo.getByRole('radio', { name: /^Personalizada/ });
+    await expect(personalizada).toHaveAccessibleName('Personalizada. Qualquer cor');
     await expect(personalizada).toHaveAttribute('aria-checked', 'false');
     await expect(personalizada).toHaveAttribute('aria-haspopup', 'dialog');
-    const altura = (await personalizada.boundingBox())!.height;
-    expect(Math.abs(altura - (await grupo.getByRole('radio', { name: 'Verde', exact: true }).boundingBox())!.height)).toBeLessThanOrEqual(1);
+    const caixa = (await personalizada.boundingBox())!;
+    const doGrupo = (await grupo.boundingBox())!;
+    expect(caixa.height).toBeGreaterThanOrEqual(44);
+    expect(Math.abs(caixa.width - doGrupo.width)).toBeLessThanOrEqual(1);
     // O rótulo numa linha e inteiro (sem reticências nem palavra partida).
     expect(await personalizada.getByText('Personalizada', { exact: true }).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     await personalizada.click();
@@ -100,7 +102,7 @@ for (const largura of [390, 1280]) {
     await seletor.getByRole('button', { name: 'Usar a cor #5B21B6' }).click();
     await expect(seletor).toHaveCount(0);
     await expect(personalizada).toBeFocused();
-    await expect(personalizada).toHaveAccessibleName('Cor personalizada: #5B21B6');
+    await expect(personalizada).toHaveAccessibleName('Personalizada. #5B21B6');
     await expect(personalizada).toHaveAttribute('aria-checked', 'true');
     await expect(grupo.getByRole('radio', { checked: true })).toHaveCount(1);
     await expect(botaoDoEmail(page)).toHaveCSS('background-color', rgb('#5B21B6'));
@@ -117,8 +119,8 @@ for (const largura of [390, 1280]) {
     expect(puts()).toHaveLength(1);
     expect(puts()[0].corpo).toMatchObject({ corPrimaria: '#5B21B6' });
     // Depois de recarregar: a personalizada escolhida, com a cor, e o seletor reabre nela.
-    const depois = page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Cor personalizada/ });
-    await expect(depois).toHaveAccessibleName('Cor personalizada: #5B21B6');
+    const depois = page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Personalizada/ });
+    await expect(depois).toHaveAccessibleName('Personalizada. #5B21B6');
     await expect(depois).toHaveAttribute('aria-checked', 'true');
     await expect(botaoDoEmail(page)).toHaveCSS('background-color', rgb('#5B21B6'));
     await depois.click();

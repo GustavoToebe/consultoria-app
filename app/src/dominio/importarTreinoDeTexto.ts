@@ -59,17 +59,17 @@ const MAXIMO_DE_IGNORADAS = 8;
 // ---- Texto ----
 
 /** Minúsculas e sem acento, com o MESMO tamanho do original (para os índices valerem nos dois). */
-function simples(linha: string): string {
+export function simples(linha: string): string {
   const p = Array.from(linha).map((ch) => ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()).join('');
   return p.length === linha.length ? p : linha.toLowerCase();
 }
 
 /** Para comparar nomes: sem acento, sem pontuação, espaços únicos. */
-function chaveDeNome(texto: string): string {
+export function chaveDeNome(texto: string): string {
   return simples(texto).replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-function limparLinha(bruta: string): string {
+export function limparLinha(bruta: string): string {
   return bruta
     .normalize('NFC')
     .replace(/[\u00a0\u2007\u202f\u200b\ufeff]/g, ' ')
@@ -79,12 +79,12 @@ function limparLinha(bruta: string): string {
     .trim();
 }
 
-function cortar(texto: string, max: number): string {
+export function cortar(texto: string, max: number): string {
   return texto.length > max ? `${texto.slice(0, max - 1).trimEnd()}…` : texto;
 }
 
 /** Tira marcadores (`•`, `-`, `*`, `1.`, `2)`, `3 -`) do começo e a pontuação do fim. */
-function semMarcadores(texto: string): string {
+export function semMarcadores(texto: string): string {
   let t = texto;
   for (let i = 0; i < 4; i++) {
     const antes = t;

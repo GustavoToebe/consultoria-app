@@ -14,8 +14,6 @@ import type { usePlanoEditor } from '../plano/usePlanoEditor';
 
 /** Abaixo disto (largura do próprio bloco), Metodologia e Objetivo empilham: lado a lado o Objetivo ficaria com menos de ~350 px. */
 const LARGURA_LADO_A_LADO = 900;
-/** Os campos não passam disto (proposta de 27/11), nem na tela mais larga. */
-const LARGURA_MAXIMA_DOS_TEXTOS = 2400;
 const DICA_DA_METODOLOGIA = 'Orienta as novas séries; as que já existem continuam editáveis.';
 const LIMITE_DAS_ORIENTACOES = 8000;
 /** Orientações: nascem com 4 linhas e crescem com o texto até ~60% da janela; dali, rolam por dentro. */
@@ -140,8 +138,9 @@ const estilos = StyleSheet.create({
   },
   valores: { flex: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
-  textos: { width: '100%', maxWidth: LARGURA_MAXIMA_DOS_TEXTOS, gap: espaco(2) },
-  largura: { width: '100%', maxWidth: LARGURA_MAXIMA_DOS_TEXTOS },
+  // Sem teto (11/12): Metodologia + Objetivo e as Orientações vão até a borda do cartão em qualquer tela ("sem faixa vazia").
+  textos: { width: '100%', gap: espaco(2) },
+  largura: { width: '100%' },
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start' },
   metodologiaAoLado: { flex: 1, minWidth: 0 },
   objetivo: { flex: 2, minWidth: 0 },
