@@ -8,9 +8,10 @@ import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simu
  * pasta pelo período ("Pasta de 16/11 a 30/11"), nunca o nome técnico; uma linha de situação com um selo só ("Vigente" ou
  * "Vencida há N dias") e o período com a duração; à direita "Finalizar pasta", ⓘ e ⋯. Abas Treino · Dieta · Mobilidade
  * com a contagem e o "+ Novo …" da aba no cabeçalho de "Planos desta pasta" (08/12: fora da linha das abas); cada plano com o selo logo depois do nome. A publicação mora no rodapé
- * fixo, só com alteração para publicar: "N alterações para publicar" (abre a lista com o nome que o aluno vai ver),
- * "Quando o aluno vê" (Agora · Agendar), "Avisar o aluno" e "Publicar alterações (N)". As capturas (390 e 1280, claro e
- * escuro: vigente com 1 rascunho e rodapé, vencida, sem alterações e sem rodapé, e o seletor do questionário fechado e
+ * fixo, numa barra de uma linha (11/12): "● N alterações" (abre a lista com o nome que o aluno vai ver) ou "● Tudo publicado"
+ * com o botão desabilitado, "Quando o aluno vê:" (Agora · Agendar, a data ao lado), "Avisar o aluno" e "Publicar
+ * alterações (N)" ("Agendar publicação (N)" com Agendar); estreito, o botão desce para a linha 2 na largura toda. As
+ * capturas (390 e 1280, claro e escuro: vigente com 1 rascunho e rodapé, vencida, tudo publicado, e o seletor do questionário fechado e
  * aberto pelo "Trocar questionário" do cartão da atualização) saem do último bloco, na pasta
  * `E2E_CAPTURAS`. Só dados fictícios.
  */
@@ -79,6 +80,10 @@ async function abrir(page: Page, opcoes: { tema?: 'CLARO' | 'ESCURO'; pasta?: Pa
 }
 
 const fundo = (botao: Locator) => botao.evaluate((el) => getComputedStyle(el).backgroundColor);
+const caixa = async (l: Locator) => { const c = await l.boundingBox(); expect(c).not.toBeNull(); return c!; };
+const centro = async (l: Locator) => { const c = await caixa(l); return c.y + c.height / 2; };
+/** O rodapé da `Folha` (marca `data-rodape-da-folha`). */
+const rodapeDa = (folha: Locator) => folha.locator('[data-rodape-da-folha="sim"]');
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura}px`, () => {
@@ -116,13 +121,18 @@ for (const largura of [390, 1280]) {
       const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
       await expect(publicar).toBeEnabled();
       expect(await fundo(publicar)).not.toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
-      // "Quando o aluno vê" e "Avisar o aluno" no rodapé; o padrão é agora e avisando.
+      // "Quando o aluno vê" e "Avisar o aluno" no rodapé; o padrão é agora e avisando. O contador mostra "2 alterações".
       await expect(folha.getByRole('radio', { name: 'Agora' })).toBeChecked();
+      await expect(rodapeDa(folha).getByText('2 alterações', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Como a publicação funciona' })).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: 'Sobre o aviso ao aluno' })).toHaveCount(0);
       await expect(folha.getByRole('switch', { name: 'Avisar o aluno' })).toBeChecked();
       // A lista do que vai sair: o rascunho técnico já com o nome que o aluno vai ver.
       await folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' }).click();
       const lista = page.getByRole('dialog', { name: '2 alterações para publicar' });
       await expect(lista.getByText(`Dieta de ${ALUNO.nome}`, { exact: true })).toBeVisible();
+      // A ajuda que era o ⓘ do contador mora na lista (11/12); o rodapé não tem mais ⓘ.
+      await expect(lista.getByText(/Se algum plano tiver erro, nada é publicado\./)).toBeVisible();
       await expect(lista.getByText('Hoje na lista: Importada da planilha (rascunho)')).toBeVisible();
       await expect(lista.getByText('Treino do Plano 17', { exact: true })).toBeVisible();
       await lista.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -142,24 +152,52 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByRole('tabpanel', { name: 'Treino (1)' }).getByText('Alterações não publicadas', { exact: true })).toBeVisible();
       await publicar.click();
       await expect(page.getByText(/^Treino e dieta publicad/)).toBeVisible();
-      // Sem nada a publicar o rodapé some.
-      await expect(folha.getByRole('button', { name: /^Publicar alterações/ })).toHaveCount(0);
+      // Sem nada a publicar (11/12): "Tudo publicado", o botão desabilitado e sem as opções da liberação.
+      await expect(folha.getByText('Tudo publicado', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: `Publicar alterações ${DA_PASTA}` })).toBeDisabled();
       await expect(folha.getByRole('radio', { name: 'Agora' })).toHaveCount(0);
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar'))).toHaveLength(1);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('agendar: a data abre ao lado e vai no pedido com o aviso desligado', async ({ page }) => {
+    test('agendar: a data abre ao lado, o botão vira "Agendar publicação" e o pedido vai com o aviso desligado', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
+      await expect(folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` })).toBeVisible();
+      await expect(folha.getByRole('textbox', { name: 'Liberar em' })).toHaveCount(0);
       await folha.getByRole('radio', { name: 'Agendar' }).click();
+      await expect(folha.getByRole('textbox', { name: 'Liberar em' })).toBeVisible();
+      await expect(folha.getByRole('button', { name: /^Publicar alterações/ })).toHaveCount(0);
       await folha.getByRole('textbox', { name: 'Liberar em' }).fill('05/12/2026');
       await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
-      await folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` }).click();
+      await folha.getByRole('button', { name: `Agendar publicação (1) ${DA_PASTA}` }).click();
       await expect(page.getByText(/^Dieta publicada/)).toBeVisible();
       const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar'))?.corpo;
       expect(corpo).toMatchObject({ liberarEm: '2026-12-05', avisarAluno: false });
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('avisar o aluno: ligado por padrão (o pedido não leva o campo) e desligado manda avisarAluno false', async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      const aviso = folha.getByRole('switch', { name: 'Avisar o aluno', exact: true });
+      await expect(aviso).toBeChecked();
+      // A explicação que era o ⓘ é a descrição do interruptor.
+      await expect(aviso).toHaveAccessibleDescription('O aviso só diz que há um plano novo.');
+      await aviso.click();
+      await expect(aviso).not.toBeChecked();
+      // O rótulo também liga e desliga.
+      await folha.getByText('Avisar o aluno', { exact: true }).click();
+      await expect(aviso).toBeChecked();
+      await aviso.click();
+      await folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` }).click();
+      await expect(page.getByText(/^Dieta publicada/)).toBeVisible();
+      const corpos = pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar')).map((p) => p.corpo);
+      expect(corpos).toHaveLength(1);
+      expect(corpos[0]).toMatchObject({ avisarAluno: false });
+      expect(corpos[0]).not.toHaveProperty('liberarEm');
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -265,14 +303,53 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('sem alterações: sem rodapé de publicação', async ({ page }) => {
-      const { errosDaPagina } = await abrir(page, { enviada: false, planos: SEM_ALTERACOES });
+    test('sem alterações: "Tudo publicado" e o botão desabilitado, sem as opções e sem o motivo repetido', async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: SEM_ALTERACOES });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
       await expect(folha.getByRole('tab', { name: 'Treino (1)' })).toBeVisible();
       await expect(folha.getByText('Publicado', { exact: true })).toBeVisible();
-      await expect(folha.getByRole('button', { name: /^Publicar alterações/ })).toHaveCount(0);
+      await expect(rodapeDa(folha).getByText('Tudo publicado', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: `Publicar alterações ${DA_PASTA}` })).toBeDisabled();
       await expect(folha.getByRole('button', { name: /para publicar/ })).toHaveCount(0);
+      await expect(folha.getByRole('radio', { name: 'Agora' })).toHaveCount(0);
+      await expect(folha.getByRole('switch')).toHaveCount(0);
+      await expect(folha.getByText(/^Nada para publicar/)).toHaveCount(0);
+      expect(pedidos.some((p) => p.caminho.endsWith('/publicar'))).toBe(false);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('layout do rodapé: uma linha centrada no PC; estreito, o botão desce na largura toda', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }] });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      const rodape = rodapeDa(folha);
+      const contador = folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' });
+      const agora = folha.getByRole('radio', { name: 'Agora' });
+      const aviso = folha.getByRole('switch', { name: 'Avisar o aluno', exact: true });
+      const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
+      await expect(publicar).toBeVisible();
+      const [r, c, p] = [await caixa(rodape), await caixa(contador), await caixa(publicar)];
+      if (largura === 1280) {
+        // Uma linha: os centros do contador, do seletor, do interruptor e do botão a 2 px uns dos outros.
+        const centros = [await centro(contador), await centro(agora), await centro(aviso), await centro(publicar), await centro(folha.getByText('Quando o aluno vê:'))];
+        expect(Math.max(...centros) - Math.min(...centros)).toBeLessThanOrEqual(2);
+        // O botão encosta na borda direita do rodapé (16 px de respiro) e o contador na esquerda.
+        expect(Math.abs(r.x + r.width - 16 - (p.x + p.width))).toBeLessThanOrEqual(2);
+        expect(c.x - r.x).toBeLessThanOrEqual(17);
+        // Agendar: a data entra na linha (ou desce sob o seletor) e o botão continua na mesma linha, à direita.
+        await folha.getByRole('radio', { name: 'Agendar' }).click();
+        const data = folha.getByRole('textbox', { name: 'Liberar em' });
+        await expect(data).toBeVisible();
+        const agendar = folha.getByRole('button', { name: `Agendar publicação (2) ${DA_PASTA}` });
+        expect(Math.abs((await centro(agendar)) - (await centro(contador)))).toBeLessThanOrEqual(2);
+        const [d, s] = [await caixa(data), await caixa(folha.getByRole('radio', { name: 'Agora' }))];
+        if (Math.abs(d.y + d.height / 2 - (s.y + s.height / 2)) > 2) expect(d.y).toBeGreaterThan(s.y + s.height);
+      } else {
+        // Duas linhas: o botão embaixo do contador e na largura do rodapé (menos o respiro de 16 px de cada lado).
+        expect(p.y).toBeGreaterThanOrEqual(c.y + c.height);
+        expect(Math.abs(p.width - (r.width - 32))).toBeLessThanOrEqual(2);
+      }
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -405,7 +482,7 @@ for (const largura of [390, 1280]) {
         expect(errosDaPagina).toEqual([]);
       });
 
-      test(`capturas: pasta sem alterações, sem rodapé (${tema})`, async ({ page }) => {
+      test(`capturas: pasta sem alterações, com "Tudo publicado" (${tema})`, async ({ page }) => {
         const sufixo = `${tema.toLowerCase()}-${largura}`;
         await page.emulateMedia({ reducedMotion: 'reduce' });
         const { errosDaPagina } = await abrir(page, { tema, planos: SEM_ALTERACOES });
@@ -443,3 +520,22 @@ for (const largura of [390, 1280]) {
     }
   });
 }
+
+test('layout do rodapé na folha estreita do PC (900 px): contador e opções na linha 1, o botão na linha 2 na largura toda', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  const { errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }] });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+  const folha = page.getByRole('dialog', { name: TITULO });
+  const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
+  await expect(publicar).toBeVisible();
+  const [r, c, p] = [await caixa(rodapeDa(folha)), await caixa(folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' })), await caixa(publicar)];
+  // Linha 1: contador, "Quando o aluno vê" e o aviso centrados entre si; linha 2: o botão.
+  const centros = [
+    await centro(folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' })), await centro(folha.getByRole('radio', { name: 'Agora' })),
+    await centro(folha.getByRole('switch', { name: 'Avisar o aluno', exact: true })),
+  ];
+  expect(Math.max(...centros) - Math.min(...centros)).toBeLessThanOrEqual(2);
+  expect(p.y).toBeGreaterThanOrEqual(c.y + c.height);
+  expect(Math.abs(p.width - (r.width - 32))).toBeLessThanOrEqual(2);
+  expect(errosDaPagina).toEqual([]);
+});

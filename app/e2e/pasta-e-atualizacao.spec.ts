@@ -334,8 +334,9 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText(/^Publicado v1( em .+)? · não está em uso$/)).toBeVisible();
     await expect(folha.getByText('Rascunho', { exact: true })).toHaveCount(0);
 
-    // Sem nada alterado o rodapé de publicação some.
-    await expect(folha.getByRole('button', { name: /^Publicar alterações/ })).toHaveCount(0);
+    // Sem nada alterado (11/12): o rodapé diz "Tudo publicado" e o botão fica desabilitado.
+    await expect(folha.getByText('Tudo publicado', { exact: true })).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Publicar alterações da pasta de 06/10 a 20/10' })).toBeDisabled();
     await expect(folha.getByRole('button', { name: /alteraç(ão|ões) para publicar/ })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
