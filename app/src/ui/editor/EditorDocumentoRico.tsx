@@ -55,6 +55,8 @@ export interface EditorDocumentoRicoProps {
   desabilitado?: boolean;
   rotulo?: string;
   placeholder?: string;
+  /** Ocupa a altura que o pai der e rola por dentro (a coluna do Editar layout, 11/12). Sem isto, cresce com o texto. */
+  preencher?: boolean;
 }
 
 function formatarInteiro(n: number): string {
@@ -228,6 +230,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       desabilitado = false,
       rotulo = 'Conteúdo do documento',
       placeholder = 'Escreva o conteúdo do documento…',
+      preencher = false,
     },
     ref,
   ) {
@@ -471,7 +474,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     ];
 
     return (
-      <View style={estilos.container}>
+      <View style={[estilos.container, preencher ? estilos.cresce : null]}>
         <View style={estilos.cabecalho}>
           <Texto variante="rotulo" style={{ color: cores.texto }}>
             {rotulo}
@@ -484,6 +487,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
         <View
           style={[
             estilos.caixa,
+            preencher ? estilos.cresce : null,
             {
               backgroundColor: cores.campo,
               borderColor: corBorda,
@@ -608,7 +612,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
           ) : null}
 
           {emModoVisualWeb ? (
-            <View style={estilos.areaVisualWeb}>
+            <View style={[estilos.areaVisualWeb, preencher ? estilos.cresce : null]}>
               {createElement('div', {
                 ref: (el: HTMLElement | null) => {
                   divEditavelRef.current = el;
@@ -646,6 +650,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
                 },
                 style: {
                   minHeight: 260,
+                  ...(preencher ? { flex: 1, overflowY: 'auto' } : null),
                   padding: 12,
                   color: cores.texto,
                   fontFamily: fontes.normal,
@@ -675,6 +680,7 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               {...(temNota ? ({ 'aria-describedby': idDaNota } as object) : null)}
               style={[
                 estilos.entradaTexto,
+                preencher ? estilos.cresce : null,
                 {
                   color: cores.texto,
                   fontFamily: modoCodigo && PODE_WYSIWYG ? fontes.mono : fontes.normal,
@@ -743,6 +749,7 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: espaco(1),
   },
+  cresce: { flex: 1, minHeight: 0 },
   areaVisualWeb: {
     minHeight: 260,
   },

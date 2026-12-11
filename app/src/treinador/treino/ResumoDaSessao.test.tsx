@@ -39,7 +39,7 @@ function montar(props: Partial<Parameters<typeof ResumoDaSessao>[0]> = {}) {
 describe('ResumoDaSessao', () => {
   it('coluna: totais, séries por tipo e por grupo à vista; sem pontos, sem a caixa âmbar', () => {
     const { textos } = montar();
-    expect(textos()).toEqual(expect.arrayContaining(['7 exercícios · 23 séries · 16 de trabalho', 'Séries por tipo', 'Aquecimento', 'Séries de trabalho por grupo', 'Peito']));
+    expect(textos()).toEqual(expect.arrayContaining(['7 exercícios', '23 séries', '16 de trabalho', 'Séries por tipo', 'Aquecimento', 'Séries de trabalho por grupo', 'Peito']));
     expect(textos().some((t) => t.includes('para revisar'))).toBe(false);
   });
 
@@ -57,7 +57,8 @@ describe('ResumoDaSessao', () => {
   it('compacto: pontos à vista, sem os totais (estão no cabeçalho da sessão), o detalhe por tipo e grupo recolhido', () => {
     const { raiz, textos } = montar({ compacto: true, pontos: [ponto(4)] });
     expect(textos()).toEqual(expect.arrayContaining(['1 ponto para revisar', 'Séries por tipo e por grupo', '4 Aquec., 16 WS']));
-    expect(textos()).not.toContain('7 exercícios · 23 séries · 16 de trabalho');
+    expect(textos()).not.toContain('7 exercícios');
+    expect(textos()).not.toContain('16 de trabalho');
     expect(textos()).not.toContain('Peito');
     const abrir = raiz.root.find((x) => x.props.accessibilityLabel === 'Séries por tipo e por grupo' && typeof x.props.onPress === 'function');
     Renderer.act(() => abrir.props.onPress());
@@ -66,7 +67,7 @@ describe('ResumoDaSessao', () => {
 
   it('semTrabalho (Simples, sessão toda simples): totais e o título do grupo sem "de trabalho"', () => {
     const { textos } = montar({ semTipos: true, semTrabalho: true });
-    expect(textos()).toEqual(expect.arrayContaining(['7 exercícios · 23 séries', 'Séries por grupo', 'Peito']));
+    expect(textos()).toEqual(expect.arrayContaining(['7 exercícios', '23 séries', 'Séries por grupo', 'Peito']));
     expect(textos().some((t) => t.includes('de trabalho'))).toBe(false);
   });
 
@@ -83,5 +84,28 @@ describe('ResumoDaSessao', () => {
     const faixa = montar({ semTipos: true, compacto: true });
     expect(faixa.textos()).toEqual(expect.arrayContaining(['Séries por grupo', '3 Peito, 2 Quadríceps']));
     expect(faixa.textos()).not.toContain('Séries por tipo e por grupo');
+  });
+
+  it('"Sem grupo" (11/12) por último, com a barra e o número em tom suave; os grupos de verdade seguem em ciano', () => {
+    const tokens = require('../../tema/tokens');
+    const ciano = tokens.coresDeIdentificacao(tokens.ESCURO, 'escuro').CIANO.cor;
+    const { raiz } = montar({ resumo: { ...RESUMO, porGrupoMuscular: [{ grupo: 'Peito', seriesDeTrabalho: 3 }, { grupo: 'Sem grupo', seriesDeTrabalho: 2 }] } });
+    const linhas = raiz.root.findAll((x) => typeof x.type === 'string' && /^(Peito|Sem grupo): \d+$/.test(x.props.accessibilityLabel ?? ''));
+    expect(linhas.map((l) => l.props.accessibilityLabel)).toEqual(['Peito: 3', 'Sem grupo: 2']);
+    const corDaBarra = (l: (typeof linhas)[number]) => RN.StyleSheet.flatten(l.findAll((x) => typeof x.type === 'string' && RN.StyleSheet.flatten(x.props.style)?.height === 6 && RN.StyleSheet.flatten(x.props.style)?.backgroundColor !== tokens.ESCURO.superficie2)[0].props.style).backgroundColor;
+    expect(corDaBarra(linhas[0])).toBe(ciano);
+    expect(corDaBarra(linhas[1])).toBe(tokens.ESCURO.bordaCampo);
+  });
+
+  it('cardio (11/12): o selo nos totais e o bloco "Cardio" por tipo, com o "sem duração"; sem cardio, nem selo nem bloco', () => {
+    const cardio = { segundos: 50 * 60, sessoes: 1, semDuracao: 1, porTipo: [{ tipo: 'Contínuo', segundos: 50 * 60 }] };
+    const comCardio = montar({ resumo: { ...RESUMO, cardio } });
+    expect(comCardio.textos()).toEqual(expect.arrayContaining(['Cardio 50 min', 'Cardio', 'Contínuo · 50 min', '1 sem duração']));
+    // Na faixa compacta o bloco segue à vista (fora do recolhível); os totais ficam no cabeçalho da sessão.
+    const faixa = montar({ resumo: { ...RESUMO, cardio }, compacto: true });
+    expect(faixa.textos()).toEqual(expect.arrayContaining(['Contínuo · 50 min']));
+    expect(faixa.textos()).not.toContain('Cardio 50 min');
+    const semCardio = montar({ resumo: { ...RESUMO, cardio: { segundos: 0, sessoes: 0, semDuracao: 0, porTipo: [] } } });
+    expect(semCardio.textos().some((t) => t.startsWith('Cardio') || t.includes('min'))).toBe(false);
   });
 });

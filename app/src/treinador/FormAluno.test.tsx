@@ -8,7 +8,8 @@ import { GuardaDeSaida, useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { FormAluno } from './FormAluno';
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), replace: jest.fn(), back: jest.fn(), setParams: jest.fn() },
+  useLocalSearchParams: () => ({}),
   useNavigation: () => ({ addListener: () => () => undefined }),
   usePathname: () => '/treinador/alunos/novo',
 }));

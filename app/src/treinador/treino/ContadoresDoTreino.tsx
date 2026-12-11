@@ -1,12 +1,16 @@
-import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, Layers, TriangleAlert } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, HeartPulse, Layers, Target, TriangleAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino, Problema } from '../../api/tipos';
-import { contarPlano, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
+import { totaisSemTrabalho } from '../../dominio/abasDasSessoes';
+import { contarPlano, textoDosTotaisDaSessao, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
+import { COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
 import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
+import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
+import { textoDoSeloDeCardio, type CardioDoResumo } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { coresDoBotaoDePerigo } from '../../ui/botaoDePerigo';
@@ -168,6 +172,27 @@ function contagensDoPlano(conteudo: ConteudoTreino): Contagem[] {
     { texto: series, Icone: Layers, cor: 'VIOLETA' },
   ];
 }
+
+/**
+ * "6 exercícios · 25 séries · 9 de trabalho" em selos (11/12), no cabeçalho e no Resumo da sessão: exercícios e séries com
+ * o ícone e a cor das Sessões, e o "de trabalho" na cor do Working set. O texto é o de `textoDosTotaisDaSessao`
+ * (`totaisSemTrabalho` na sessão toda simples, que não tem o "de trabalho"). Com `cardio` (11/12, `resumoDoTreino`), o selo
+ * "Cardio N min" no fim, só quando há cardio com tempo: é ele que o cabeçalho da sessão e a linha da semana mostram.
+ */
+export function contagensDaSessao(r: TotaisDaSessao, semTrabalho = false): Contagem[] {
+  const cardio = r.cardio ? textoDoSeloDeCardio(r.cardio) : null;
+  const [exercicios, series, trabalho] = (semTrabalho ? totaisSemTrabalho(r) : textoDosTotaisDaSessao(r)).split(' · ');
+  return [
+    { texto: exercicios, Icone: Dumbbell, cor: 'CIANO' },
+    { texto: series, Icone: Layers, cor: 'VIOLETA' },
+    ...(trabalho ? [{ texto: trabalho, Icone: Target, cor: COR_DO_WORKING_SET, dica: 'Séries de trabalho (Working set)' }] : []),
+    // Magenta: a única cor de identificação que os outros selos da linha não usam.
+    ...(cardio ? [{ texto: cardio, Icone: HeartPulse, cor: 'MAGENTA' as const }] : []),
+  ];
+}
+
+/** O que os selos da sessão (e da semana) leem: os totais e, quando quem chama tem, o tempo de cardio. */
+export type TotaisDaSessao = Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'> & { cardio?: Pick<CardioDoResumo, 'segundos'> };
 
 const estilos = StyleSheet.create({
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },

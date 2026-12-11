@@ -5,7 +5,8 @@ import { sessaoDeAluno } from './aluno';
 
 /**
  * Ajuda em formato de documentação (28/11): página inicial "Começar a usar" (tutorial, passeio, Primeiros passos e a
- * grade dos assuntos), índice dos assuntos à esquerda no PC (seletor "Assunto" no celular), o artigo do assunto com um
+ * grade dos assuntos, que é o índice da página inicial), índice dos assuntos à esquerda no PC só com um assunto aberto
+ * (11/12; seletor "Assunto" no celular), o artigo do assunto com um
  * h3 por tópico e "Nesta página" à direita na tela larga; a busca lista os tópicos com o trecho e Enter abre o primeiro;
  * `?secao=&topico=` abre o artigo no tópico. Tela larga (28/11): sem teto, a grade dos assuntos preenche a coluna principal,
  * o artigo fica centrado nela e, com área a partir de 1760 px (2560 e 3440 com o menu aberto, e a "Largura do conteúdo"
@@ -18,7 +19,7 @@ const captura = (nome: string) => (process.env.CAPTURAS ? `${process.env.CAPTURA
 
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'AGENDA_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'FINANCEIRO_LER', 'EQUIPE_LER'];
 
-type Preferencias = { tema?: 'ESCURO'; tamanhoTexto?: 'EXTRA'; larguraConteudo?: 'LIMITADA' };
+type Preferencias = { tema?: 'ESCURO'; tamanhoTexto?: 'EXTRA'; larguraConteudo?: 'LIMITADA'; barrasEscuras?: false };
 
 async function preferir(page: Page, id: string, prefs: Preferencias) {
   await page.addInitScript(([chave, valor]) => localStorage.setItem(chave, valor), [`treinos:${id}:preferencias`, JSON.stringify(prefs)] as const);
@@ -74,19 +75,22 @@ async function semRolagemLateral(page: Page) {
 
 test('treinador no PC (1280): página inicial, busca em lista com o trecho, Enter abre o primeiro e "Nenhum resultado" devolve o foco', async ({ page }) => {
   const { errosDaPagina } = await abrirTreinador(page, 1280);
-  await expect(indice(page)).toBeVisible();
-  await expect(seletor(page)).toHaveCount(0);
   await expect(artigo(page, 'Começar a usar')).toBeVisible();
-  await expect(indice(page).getByRole('button', { name: 'Começar a usar' })).toHaveAttribute('aria-current', 'location');
+  // Página inicial (11/12): sem o índice da esquerda, a grade dos assuntos é o índice.
+  await expect(indice(page)).toHaveCount(0);
+  await expect(seletor(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Começar o tutorial' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Conhecer o menu' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Início, \d+ tópicos$/ }).first()).toBeVisible();
   await expect(page.getByText(/Vídeos? \(abre fora do app\)/)).toHaveCount(0);
   // O nome acessível começa pelo texto visível (WCAG 2.5.3).
   await expect(page.getByRole('button', { name: /^Abrir o guia \(PDF\)/ })).toBeVisible();
-  // Abaixo de ~1190 px de área (1280 com o menu aberto) não há "Nesta página".
-  await indice(page).getByRole('button', { name: /^Início,/ }).click();
+  // Abaixo de ~1190 px de área (1280 com o menu aberto) não há "Nesta página". Com o assunto aberto, o índice aparece com
+  // ele marcado, e "Começar a usar" volta à página inicial.
+  await page.getByRole('button', { name: /^Início, \d+ tópicos$/ }).click();
   await expect(artigo(page, 'Início')).toBeVisible();
+  await expect(indice(page)).toBeVisible();
+  await expect(indice(page).getByRole('button', { name: /^Início,/ })).toHaveAttribute('aria-current', 'location');
   await expect(nestaPagina(page)).toHaveCount(0);
   await semRolagemLateral(page);
   await page.screenshot({ path: captura('ajuda-treinador-1280.png') });
@@ -189,8 +193,9 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
   test(`treinador em ${largura}: "Começar a usar" e os assuntos preenchem a coluna principal`, async ({ page }) => {
     const { errosDaPagina } = await abrirTreinador(page, largura);
     await expect(artigo(page, 'Começar a usar')).toBeVisible();
-    const caixaDoIndice = await caixaDe(indice(page));
-    const inicio = caixaDoIndice.x + caixaDoIndice.width + VAO;
+    // Sem o índice da esquerda (11/12): a coluna principal começa na borda do título "Ajuda" e ocupa a largura liberada.
+    await expect(indice(page)).toHaveCount(0);
+    const inicio = (await caixaDe(page.getByTestId('bloco-da-ajuda'))).x;
     const fim = comPerguntas ? (await caixaDe(perguntasAoLado(page))).x - VAO : await direitaDoConjunto(page);
     // Os cartões de "Começar a usar" numa linha, dividindo a largura toda da coluna.
     const cartoes = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: /^(Tutorial passo a passo|Conhecer o menu|Primeiros passos)$/ }) });
@@ -206,12 +211,13 @@ for (const [largura, comPerguntas] of [[1920, false], [2560, true], [3440, true]
       if (c.x >= inicio - 2) assuntos.push(c);
     }
     const primeiraLinha = assuntos.filter((c) => Math.abs(c.y - assuntos[0].y) < 2);
-    expect(primeiraLinha.length).toBe(Math.floor((fim - inicio + 12) / (240 + 12)));
+    // O 1 px que a `ui/Grade` desconta da largura medida (`dominio/colunasDaAjuda.colunasDosAssuntos`).
+    expect(primeiraLinha.length).toBe(Math.floor((fim - inicio - 1 + 12) / (240 + 12)));
     for (const c of primeiraLinha) expect(c.width).toBeGreaterThanOrEqual(240);
     const ultimaDaLinha = primeiraLinha[primeiraLinha.length - 1];
     expect(Math.abs(ultimaDaLinha.x + ultimaDaLinha.width - fim)).toBeLessThanOrEqual(2);
-    // Com a coluna, as perguntas ficam só nela: fora do índice e da grade.
-    await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes/ })).toHaveCount(comPerguntas ? 0 : 1);
+    // Com a coluna, as perguntas ficam só nela: fora da grade (e do índice, que só aparece com um assunto aberto).
+    await expect(page.getByRole('button', { name: /^Perguntas frequentes, \d+ tópicos$/ })).toHaveCount(comPerguntas ? 0 : 1);
     await semRolagemLateral(page);
     await page.screenshot({ path: captura(`ajuda-treinador-${largura}-inicio.png`) });
     expect(errosDaPagina).toEqual([]);
@@ -265,7 +271,7 @@ test('treinador em 3440 com a "Largura do conteúdo" Limitada (1800): a coluna d
   const coluna = perguntasAoLado(page);
   await expect(coluna).toBeVisible();
   await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
-  await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Perguntas frequentes, \d+ tópicos$/ })).toHaveCount(0);
   const bloco = await caixaDe(page.getByTestId('bloco-da-ajuda'));
   expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
   const perguntas = await caixaDe(coluna);
@@ -323,11 +329,12 @@ test('treinador em 1920: "Nesta página" pela linha de 30%, o clique vale até r
   expect(errosDaPagina).toEqual([]);
 });
 
-test('treinador em 1920: as perguntas frequentes continuam um assunto do índice', async ({ page }) => {
+test('treinador em 1920: as perguntas frequentes continuam um assunto da grade e do índice', async ({ page }) => {
   const { errosDaPagina } = await abrirTreinador(page, 1920);
   await expect(perguntasAoLado(page)).toHaveCount(0);
-  await indice(page).getByRole('button', { name: /^Perguntas frequentes,/ }).click();
+  await page.getByRole('button', { name: /^Perguntas frequentes, \d+ tópicos$/ }).click();
   await expect(artigo(page, 'Perguntas frequentes')).toBeVisible();
+  await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes,/ })).toHaveAttribute('aria-current', 'location');
   await expect(topico(page, 'O aluno não consegue entrar.')).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
@@ -387,10 +394,11 @@ test('aluno: guia próprio, busca e seletor no celular', async ({ page }) => {
   expect(errosDaPagina).toEqual([]);
 });
 
-test('aluno no PC (1280, escuro): índice ao lado e sem rolagem lateral', async ({ page }) => {
+test('aluno no PC (1280, escuro): a grade abre o assunto, o índice aparece ao lado e sem rolagem lateral', async ({ page }) => {
   const { errosDaPagina } = await abrirAluno(page, 1280, { tema: 'ESCURO' });
+  await expect(indice(page)).toHaveCount(0);
+  await page.getByRole('button', { name: /^Sem internet,/ }).click();
   await expect(indice(page)).toBeVisible();
-  await indice(page).getByRole('button', { name: /^Sem internet,/ }).click();
   await expect(artigo(page, 'Sem internet')).toBeInViewport();
   await expect(indice(page).getByRole('button', { name: /^Sem internet,/ })).toHaveAttribute('aria-current', 'location');
   await semRolagemLateral(page);
@@ -403,7 +411,7 @@ for (const tema of [undefined, 'ESCURO'] as const) test(`aluno em 3440${tema ? '
   const coluna = perguntasAoLado(page);
   await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(8);
   await expect(coluna.getByRole('button', { name: 'Esqueci a senha.' })).toBeVisible();
-  await expect(indice(page).getByRole('button', { name: /^Perguntas frequentes/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Perguntas frequentes, \d+ tópicos$/ })).toHaveCount(0);
   await semRolagemLateral(page);
   await page.screenshot({ path: captura(`ajuda-aluno-3440${tema ? '-escuro' : ''}.png`) });
   expect(errosDaPagina).toEqual([]);
@@ -436,4 +444,136 @@ test('treinador em 1920 numa janela baixa (560): o "Nesta página" cabe na janel
   await ultimo.click();
   await expect(ultimo).toHaveAttribute('aria-current', 'location');
   await nestaPaginaCabeNaJanela(page);
+});
+
+// Pedido de 11/12 (`docs/planos/ajuda-sem-faixa-11-12.md`): a página inicial sem o índice da esquerda (a grade é o índice)
+// e com a grade na largura liberada; o índice só com um assunto aberto, com ele marcado; as colunas laterais na altura
+// disponível (terminam junto com o centro ou 16 px acima da base da janela, nunca no meio), rolando por dentro com a barra
+// fina do app; as setas das perguntas frequentes na mesma posição horizontal.
+
+/** Base de cada coluna lateral visível e o limite dela: a base da coluna principal ou a da janela (menos o respiro de 16). */
+async function basesDasLaterais(page: Page) {
+  return page.evaluate(() => {
+    const fimDoCentro = document.querySelector('[data-testid="principal-da-ajuda"]')!.getBoundingClientRect().bottom;
+    const laterais = [...document.querySelectorAll<HTMLElement>('[aria-label="Tópicos da ajuda"], [aria-label="Perguntas frequentes"][role="complementary"]')];
+    return laterais.map((el) => ({ nome: el.getAttribute('aria-label')!, topo: el.getBoundingClientRect().top, base: el.getBoundingClientRect().bottom, fimDoCentro, janela: window.innerHeight }));
+  });
+}
+
+async function lateraisSemFaixa(page: Page, esperadas: number) {
+  await expect(async () => {
+    const bases = await basesDasLaterais(page);
+    expect(bases).toHaveLength(esperadas);
+    for (const b of bases) {
+      // Termina junto com o centro (página mais baixa que a janela) ou 16 px acima da base da janela, nunca no meio.
+      const limite = Math.min(b.fimDoCentro, b.janela - 16);
+      expect(Math.abs(b.base - limite), `${b.nome}: base ${Math.round(b.base)}, centro ${Math.round(b.fimDoCentro)}, janela ${b.janela}`).toBeLessThanOrEqual(2);
+    }
+  }).toPass({ timeout: 5_000 });
+}
+
+/** Rola a página (a rolagem da `Tela`, a que contém o bloco) até o fim. */
+async function rolarAteOFim(page: Page) {
+  await page.getByTestId('bloco-da-ajuda').evaluate((bloco) => {
+    let el = bloco.parentElement;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    if (el) el.scrollTop = el.scrollHeight;
+  });
+}
+
+for (const largura of [1280, 1920] as const) {
+  test(`pedido 11/12 em ${largura}: página inicial sem o índice, grade na largura; assunto aberto com o índice marcado e as laterais sem faixa`, async ({ page }) => {
+    const { errosDaPagina } = await abrirTreinador(page, largura);
+    await expect(artigo(page, 'Começar a usar')).toBeVisible();
+    await expect(indice(page)).toHaveCount(0);
+    // A grade começa na borda do bloco (onde ficava o índice) e a última célula da linha encosta na borda direita.
+    const bloco = await caixaDe(page.getByTestId('bloco-da-ajuda'));
+    const celulas = await Promise.all((await page.getByRole('button', { name: /, \d+ tópicos?$/ }).all()).map(caixaDe));
+    const primeiraLinha = celulas.filter((c) => Math.abs(c.y - celulas[0].y) < 2);
+    expect(Math.abs(primeiraLinha[0].x - bloco.x)).toBeLessThanOrEqual(2);
+    const ultima = primeiraLinha[primeiraLinha.length - 1];
+    expect(Math.abs(ultima.x + ultima.width - (bloco.x + bloco.width))).toBeLessThanOrEqual(2);
+    for (const c of primeiraLinha) expect(Math.abs(c.width - primeiraLinha[0].width)).toBeLessThanOrEqual(1);
+
+    // A grade abre o assunto: o índice aparece com ele marcado.
+    await page.getByRole('button', { name: /^Financeiro \(cobrar seus alunos\), \d+ tópicos$/ }).click();
+    await expect(artigo(page, 'Financeiro (cobrar seus alunos)')).toBeVisible();
+    await expect(indice(page)).toBeVisible();
+    await expect(indice(page).getByRole('button', { name: /^Financeiro \(cobrar seus alunos\),/ })).toHaveAttribute('aria-current', 'location');
+    await expect(indice(page).getByRole('button', { name: 'Começar a usar' })).not.toHaveAttribute('aria-current', 'location');
+    // O índice vai até a base da janela (o artigo é mais alto que ela), no topo e depois de rolar até o fim; a lista rola
+    // por dentro com a barra fina.
+    await lateraisSemFaixa(page, 1);
+    // A lista rola por dentro com a barra fina do app (`global.css`, `data-rolagem-fina`), não a nativa com setas.
+    const lista = indice(page).locator('[data-rolagem-fina]');
+    await expect(lista).toHaveCount(1);
+    expect(await lista.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    await rolarAteOFim(page);
+    await lateraisSemFaixa(page, 1);
+    // "Começar a usar" no índice volta à página inicial, sem o índice.
+    await indice(page).getByRole('button', { name: 'Começar a usar' }).click();
+    await expect(artigo(page, 'Começar a usar')).toBeVisible();
+    await expect(indice(page)).toHaveCount(0);
+    await semRolagemLateral(page);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('pedido 11/12 em 1920 com o menu recolhido: perguntas frequentes na altura da área, abrindo e fechando, com as setas alinhadas', async ({ page }) => {
+  const { errosDaPagina } = await abrirTreinador(page, 1920, { menuRecolhido: true });
+  const coluna = perguntasAoLado(page);
+  await expect(coluna.getByRole('button', { expanded: false })).toHaveCount(14);
+  await expect(indice(page)).toHaveCount(0);
+  // Página inicial: centro e perguntas; a coluna termina junto com o centro ou na base da janela.
+  await lateraisSemFaixa(page, 1);
+  // A seta de cada pergunta (a de título longo, que quebra linha, também) na mesma posição horizontal, à direita.
+  const direitas = await coluna.getByRole('button').evaluateAll((botoes) => botoes.map((b) => b.querySelector('svg')!.getBoundingClientRect().right));
+  expect(direitas).toHaveLength(14);
+  expect(Math.max(...direitas) - Math.min(...direitas)).toBeLessThanOrEqual(2);
+  const caixaDaColuna = await caixaDe(coluna);
+  expect(caixaDaColuna.x + caixaDaColuna.width - Math.max(...direitas)).toBeLessThan(48);
+  const longa = coluna.getByRole('button', { name: /^Apareceu "Seu plano permite/ });
+  // O título longo quebra em duas linhas (o botão tem 44 de altura mínima, então mede-se o texto: 2 × 21 px).
+  expect(await longa.evaluate((b) => b.querySelector('div[dir], div')!.getBoundingClientRect().height)).toBeGreaterThan(30);
+  // Abre e fecha; aberta, a seta continua na mesma coluna.
+  await longa.click();
+  await expect(longa).toHaveAttribute('aria-expanded', 'true');
+  const aberta = await longa.evaluate((b) => b.querySelector('svg')!.getBoundingClientRect().right);
+  expect(Math.abs(aberta - direitas[0])).toBeLessThanOrEqual(2);
+  await longa.click();
+  await expect(longa).toHaveAttribute('aria-expanded', 'false');
+  // Com um assunto aberto: índice, artigo e perguntas; as duas laterais vão até a base da janela.
+  await page.getByRole('button', { name: /^Alunos, \d+ tópicos$/ }).click();
+  await expect(artigo(page, 'Alunos')).toBeVisible();
+  await lateraisSemFaixa(page, 2);
+  await rolarAteOFim(page);
+  await lateraisSemFaixa(page, 2);
+  await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('pedido 11/12 no tema escuro: a barra fina segue "Barras de rolagem escuras" (desligada, fica clara)', async ({ page }) => {
+  const barra = (p: Page) => indice(p).locator('[data-rolagem-fina]');
+  await abrirTreinador(page, 1280, { prefs: { tema: 'ESCURO' }, caminho: '/treinador/ajuda?secao=financeiro' });
+  // Ligada (padrão): a barra nas cores do tema escuro.
+  await expect(barra(page)).toHaveAttribute('data-rolagem-fina', 'tema');
+  const outra = await page.context().newPage();
+  await abrirTreinador(outra, 1280, { prefs: { tema: 'ESCURO', barrasEscuras: false }, caminho: '/treinador/ajuda?secao=financeiro' });
+  await expect(barra(outra)).toHaveAttribute('data-rolagem-fina', 'clara');
+  // A regra da barra (sem setas, nas cores do tema) chegou à página com o CSS global.
+  const temARegra = await outra.evaluate(() => [...document.styleSheets].some((f) => {
+    try { return [...f.cssRules].some((r) => r.cssText.includes('data-rolagem-fina="clara"')); } catch { return false; }
+  }));
+  expect(temARegra).toBe(true);
+});
+
+test('pedido 11/12 no celular (390): sem o índice da esquerda, o seletor e a grade continuam', async ({ page }) => {
+  const { errosDaPagina } = await abrirTreinador(page, 390);
+  await expect(indice(page)).toHaveCount(0);
+  await expect(seletor(page)).toBeVisible();
+  await page.getByRole('button', { name: /^Alunos, \d+ tópicos$/ }).click();
+  await expect(artigo(page, 'Alunos')).toBeVisible();
+  await expect(indice(page)).toHaveCount(0);
+  await semRolagemLateral(page);
+  expect(errosDaPagina).toEqual([]);
 });

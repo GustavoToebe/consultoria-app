@@ -12,6 +12,8 @@ jest.mock('../../components/ui/switch', () => ({ Switch: () => null }));
 jest.mock('../../ui/Botao', () => ({ Botao: () => null }));
 jest.mock('../../ui/GuardaDeSaida', () => ({ useSaidaGuardada: () => ({ pedirSaida: jest.fn() }) }));
 jest.mock('../../ui/Texto', () => ({ Texto: () => null }));
+// A `LinhaDeOpcao` registra a linha na rolagem da `Tela` (o resumo "Ligadas agora" leva a ela); aqui não há rolagem.
+jest.mock('../../ui/RolagemComTopo', () => ({ useRolagem: () => ({ registrar: () => undefined, rolarAte: () => undefined }) }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 

@@ -58,9 +58,9 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
     ? 'Só o valor e o vencimento, sem botão de pagamento.'
     : previa.botoes.length > 0 ? `Botões: ${previa.botoes.join(', ')}.` : previa.combinar ?? ''}`;
   return (
-    // Sozinha na coluna: o cartão estica até o fim da linha nas três colunas, mas o conteúdo fica no topo e o aparelho tem a
-    // altura do que mostra (30/11: o aparelho esticado ficava com 300 a 390 px vazios dentro da moldura).
-    <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA}
+    // Sozinha na coluna: o cartão estica até o fim da linha nas três colunas, o aparelho tem a altura do que mostra (30/11: o
+    // aparelho esticado ficava com 300 a 390 px vazios dentro da moldura) e as notas do rodapé encostam na base (11/12).
+    <Cartao titulo="O que o aluno vê" style={PREENCHER_A_COLUNA} preencher
       descricao="Uma cobrança em aberto na Conta do aluno, com o que está ligado e configurado aqui. Dados fictícios.">
       <View style={estilos.corpo}>
         <Escolha rotulo="Ver como" compacta valor={verComo} aoMudar={setVerComo} opcoes={OPCOES_VER_COMO.map((o) => ({ ...o }))} />
@@ -101,7 +101,7 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
             {previa.faltam.map((f) => <Texto key={f} variante="pequeno" cor={cores.texto}>{f}</Texto>)}
           </View>
         ) : null}
-        <View style={estilos.notas}>
+        <View style={[estilos.notas, estilos.naBase]}>
           {previa.notaDoLinkProprio ? <Texto variante="pequeno">{AVISO_DO_LINK_PROPRIO}</Texto> : null}
           {celular ? <Texto variante="pequeno">{celular}</Texto> : null}
           <Texto variante="pequeno">{AVISO_SEM_DINHEIRO}</Texto>
@@ -112,8 +112,9 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
 }
 
 const estilos = StyleSheet.create({
-  // Sem crescer: as notas ficam logo embaixo do aparelho; a sobra do cartão esticado fica no fim, fora da moldura.
-  corpo: { gap: espaco(2) },
+  // Cresce com o cartão esticado: a sobra fica entre o aparelho (com o que falta) e as notas, que encostam na base.
+  corpo: { gap: espaco(2), flexGrow: 1 },
+  naBase: { marginTop: 'auto' },
   aparelho: { width: '100%', maxWidth: LARGURA_DO_CELULAR, alignSelf: 'center', borderWidth: 2, overflow: 'hidden' },
   celular: { borderRadius: 36 },
   janela: { borderRadius: RAIO_CONTROLE + 4 },

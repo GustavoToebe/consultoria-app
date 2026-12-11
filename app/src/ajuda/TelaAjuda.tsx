@@ -31,9 +31,9 @@ import { useTopicoVisivel } from './useTopicoVisivel';
 import { VIDEOS_DA_AJUDA, type VideosDaAjuda } from './videos';
 
 /**
- * Colunas da Ajuda no PC, medidas na área ao lado do menu: índice | coluna principal | (área a partir de 1760 px,
- * `comColunaDasPerguntas`) Perguntas frequentes. O conjunto ocupa a área toda (cabeçalho e corpo na mesma largura, 28/11): na página inicial a grade dos
- * assuntos preenche a coluna principal; no artigo, o grupo artigo (largura de leitura) + "Nesta página" fica centrado
+ * Colunas da Ajuda no PC, medidas na área ao lado do menu: índice (só com um assunto aberto, 11/12) | coluna principal |
+ * (área a partir de 1760 px, `comColunaDasPerguntas`) Perguntas frequentes. O conjunto ocupa a área toda (cabeçalho e corpo
+ * na mesma largura, 28/11): na página inicial, sem o índice, a grade dos assuntos preenche a coluna principal; no artigo, o grupo artigo (largura de leitura) + "Nesta página" fica centrado
  * nela, com a sobra em margens iguais dos dois lados (texto corrido para em ~72 caracteres de propósito).
  */
 const LARGURA_DO_INDICE = 260;
@@ -56,7 +56,7 @@ const INICIO = 'comecar';
 
 /**
  * Ajuda de cada área (o mesmo componente para treinador e aluno, cada um com o seu guia), em formato de documentação:
- * índice dos assuntos à esquerda, o artigo do assunto no meio e "Nesta página" (os tópicos, com o que está à vista
+ * índice dos assuntos à esquerda (com um assunto aberto; na página inicial, a grade dos assuntos), o artigo do assunto no meio e "Nesta página" (os tópicos, com o que está à vista
  * destacado) à direita. O assunto e o tópico moram no endereço (`?secao=<id>&topico=<id>`, o "Saiba mais" do ⓘ do
  * cabeçalho, `dominio/ajudaDaTela`); sem `secao`, a página inicial "Começar a usar". A busca, no topo, lista os tópicos
  * que casam, com o trecho, e Enter abre o primeiro. Com área a partir de 1760 px as perguntas frequentes saem do índice e da
@@ -90,7 +90,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const { largura, aoMedir } = useFaixaDeLargura();
   const { faixa } = useAreaDaTela();
   const campo = useRef<TextInput>(null);
-  // As colunas laterais (índice e perguntas) grudam e rolam por dentro sem passar da altura da principal (`useFixo`).
+  // As colunas laterais (índice e perguntas) grudam e rolam por dentro sem passar da altura da principal (`useColunaLateral`).
   const [alturaDaPrincipal, setAlturaDaPrincipal] = useState<number | undefined>(undefined);
 
   // Textos como a tela mostra (sem a frase do ciclo, sem as seções das chaves desligadas): a busca procura no que se vê.
@@ -140,6 +140,8 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
   const achadas = perguntas && buscando ? new Set(buscarNaAjuda([perguntas], busca).map((r) => r.topicoId)) : null;
   const totalAchado = resultados.length + (achadas?.size ?? 0);
   const lateral = largura >= LIMITE_DO_INDICE;
+  // Na página inicial a grade dos assuntos já é o índice (11/12): a lista da esquerda só existe com um assunto aberto.
+  const comIndice = lateral && !!artigo;
   const comNestaPagina = !!artigo && !buscando && largura >= LIMITE_DA_NESTA_PAGINA;
   const visivel = useTopicoVisivel(artigo?.topicos.map((t) => t.id) ?? [], comNestaPagina);
 
@@ -197,9 +199,9 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
         <Cabecalho titulo="Ajuda" descricao={guia.introducao} />
         {largura === 0 ? null : (
           <View style={lateral ? estilos.colunas : estilos.pilha}>
-            {lateral ? <IndiceDaAjuda largura={LARGURA_DO_INDICE} entradas={entradas} atual={atual} aoEscolher={(id) => abrir(id)} teto={alturaDaPrincipal} /> : null}
+            {comIndice ? <IndiceDaAjuda largura={LARGURA_DO_INDICE} entradas={entradas} atual={atual} aoEscolher={(id) => abrir(id)} teto={alturaDaPrincipal} /> : null}
             {/* A busca fica sempre no mesmo lugar da árvore: trocar de índice para seletor não tira o foco de quem digita. */}
-            <View style={estilos.principal} onLayout={(e) => setAlturaDaPrincipal(e.nativeEvent.layout.height)}>
+            <View testID="principal-da-ajuda" style={estilos.principal} onLayout={(e) => setAlturaDaPrincipal(e.nativeEvent.layout.height)}>
               <View style={[estilos.empilhado, grupo]}>
                 <View style={estilos.topo}>
                   <View style={estilos.busca}>

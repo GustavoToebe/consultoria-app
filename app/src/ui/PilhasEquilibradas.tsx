@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { assentarBloco, blocosDasPilhas, iniciarPilhas, todosNasPilhas, type MedidaDoBloco } from '../dominio/pilhasEquilibradas';
+import { assentarBloco, iniciarPilhas, pecasDaPilha, type MedidaDoBloco } from '../dominio/pilhasEquilibradas';
 
 /** Tempo sem mudar de tamanho para a altura de um bloco valer (a carga troca o esqueleto pelo conteúdo em mais de um quadro). */
 const ESTAVEL_MS = 150;
@@ -18,7 +18,9 @@ const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
  * `View` remontaria o cartão, que buscaria tudo de novo); a exceção é a largura mudar, quando a distribuição é refeita e o
  * bloco que muda de lado remonta. Os blocos sem pilha ainda não aparecem: surgem no fim da sua, sem empurrar nada.
  * Com todos numa pilha, o último de cada uma recebe `esticar` e cresce até a base da mais alta (09/12, sem faixa vazia
- * embaixo das colunas): quem desenha o bloco aplica o crescimento ao próprio cartão.
+ * embaixo das colunas): quem desenha o bloco aplica o crescimento ao próprio cartão. Bloco que não desenha nada (altura 0,
+ * como as Trocas sem troca no Acompanhamento, 11/12) não estica nem leva vão: o vão é margem só entre os que aparecem
+ * (`pecasDaPilha`), não o `gap` da pilha, que somaria um vão pela caixa vazia.
  */
 export function PilhasEquilibradas<K extends string>({ blocos, vao, bloco }: {
   blocos: readonly K[];
@@ -28,18 +30,15 @@ export function PilhasEquilibradas<K extends string>({ blocos, vao, bloco }: {
   const [estado, setEstado] = useState(() => iniciarPilhas(blocos, vao));
   // Ajuste na renderização (não efeito): outra lista de blocos (permissão mudou) recomeça a distribuição.
   if (estado.vao !== vao || estado.blocos.join() !== blocos.join()) setEstado(iniciarPilhas(blocos, vao));
-  const pilhas = blocosDasPilhas(estado);
-  const esticaOUltimo = todosNasPilhas(estado);
   return (
     <View style={[estilos.pilhas, { gap: vao }]}>
       {(['esquerda', 'direita'] as const).map((lado) => (
-        <View key={lado} style={[estilos.pilha, { gap: vao }]}>
-          {pilhas[lado].map((b, i, todos) => {
-            const esticar = esticaOUltimo && i === todos.length - 1;
-            return (
-              <MedidorDeBloco key={b} esticar={esticar} aoAssentar={(medida) => setEstado((e) => assentarBloco(e, b, medida))}>{bloco(b, esticar)}</MedidorDeBloco>
-            );
-          })}
+        <View key={lado} style={estilos.pilha}>
+          {pecasDaPilha(estado, lado).map(({ bloco: b, vaoAntes, esticar }) => (
+            <MedidorDeBloco key={b} esticar={esticar} vaoAntes={vaoAntes ? vao : 0} aoAssentar={(medida) => setEstado((e) => assentarBloco(e, b, medida))}>
+              {bloco(b, esticar)}
+            </MedidorDeBloco>
+          ))}
         </View>
       ))}
     </View>
@@ -52,7 +51,7 @@ export function PilhasEquilibradas<K extends string>({ blocos, vao, bloco }: {
  * Continua avisando a cada mudança (expandir, Lista/Gráfico): quem decide se a medida muda algo é a regra pura.
  * Esticado (o último da pilha, 09/12), avisa a largura nova com a última altura natural: a conta dos lados não lê a esticada.
  */
-function MedidorDeBloco({ aoAssentar, esticar, children }: { aoAssentar: (medida: MedidaDoBloco) => void; esticar: boolean; children: ReactNode }) {
+function MedidorDeBloco({ aoAssentar, esticar, vaoAntes, children }: { aoAssentar: (medida: MedidaDoBloco) => void; esticar: boolean; vaoAntes: number; children: ReactNode }) {
   const ref = useRef<View>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ultima = useRef<MedidaDoBloco | null>(null);
@@ -79,7 +78,8 @@ function MedidorDeBloco({ aoAssentar, esticar, children }: { aoAssentar: (medida
       return;
     }
     const caixa = no?.getBoundingClientRect();
-    const medida = caixa ? { largura: caixa.width, altura: caixa.height } : ultima.current;
+    // Bloco que não desenha nada (o cartão devolveu `null`) vale altura 0, mesmo esticado: a caixa esticada mediria a sobra.
+    const medida = caixa ? { largura: caixa.width, altura: no?.childElementCount === 0 ? 0 : caixa.height } : ultima.current;
     if (!medida) return;
     if (!esticado.current) natural.current = medida.altura;
     avisar.current(esticado.current && natural.current !== null ? { largura: medida.largura, altura: natural.current } : medida);
@@ -89,7 +89,8 @@ function MedidorDeBloco({ aoAssentar, esticar, children }: { aoAssentar: (medida
     if (relogio.current) clearTimeout(relogio.current);
     relogio.current = setTimeout(conferir, ESTAVEL_MS);
   };
-  return <View ref={ref} onLayout={aoMedir} style={esticar ? estilos.esticar : undefined}>{children}</View>;
+  // O `onLayout` mede a caixa sem a margem: o vão nunca entra na altura do bloco.
+  return <View ref={ref} onLayout={aoMedir} style={[{ marginTop: vaoAntes }, esticar ? estilos.esticar : null]}>{children}</View>;
 }
 
 const estilos = StyleSheet.create({
