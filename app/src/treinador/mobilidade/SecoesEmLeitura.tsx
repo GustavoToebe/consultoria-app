@@ -22,8 +22,8 @@ import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel
 import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
-import { ResumoDaMobilidade } from './ResumoDaMobilidade';
-import { ColunaRecolhivel, contagensDaMobilidade, PAINEL_DA_PREVIA, PAINEL_DO_RESUMO, ROLA_POR_DENTRO } from './SecoesDeMobilidade';
+import { contagensDaMobilidade, ResumoDaMobilidade } from './ResumoDaMobilidade';
+import { ColunaRecolhivel, PAINEL_DA_PREVIA, PAINEL_DO_RESUMO, ROLA_POR_DENTRO } from './SecoesDeMobilidade';
 
 /** Abaixo desta largura da lista os itens viram texto corrido (a régua do editor, `ItensDaSecao`). */
 const LARGURA_DA_TABELA = 540;
@@ -88,7 +88,7 @@ export function SecoesEmLeitura({ conteudo: mob, situacao }: {
   );
   const titulo = (
     <View testID="titulo-das-secoes" style={estilos.titulo}>
-      <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob)} />
+      <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0))} />
       {verNoTitulo || recolhido ? (
         <View style={estilos.acoesDoTitulo}>
           {verNoTitulo ? <Botao rotulo="Ver como o aluno vê" tipo="secundario" Icone={Eye} aoTocar={ver} /> : null}
