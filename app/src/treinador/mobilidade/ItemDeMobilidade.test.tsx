@@ -4,14 +4,12 @@ import { ItensDaSecao } from './ItemDeMobilidade';
 
 /**
  * Itens da seção na receita das séries do treino (30/11): linhas recolhidas com o nome acessível do item; tocar abre só a
- * linha (formulário e prévia); o rodapé tem "Excluir item" e "Fechar edição"; o "Novo item" fica no fim (com o motivo,
- * desabilitado, na seção cheia). A prévia segue a preferência `previaNoEditor`. Dados fictícios.
+ * linha (o formulário, sem a prévia embutida desde 11/12); o rodapé tem "Excluir item" e "Fechar edição"; o "Novo item" fica
+ * no fim (com o motivo, desabilitado, na seção cheia). Dados fictícios.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-let mockPrevia = 'SEMPRE_ABERTA';
-const mockEscolher = jest.fn();
 jest.mock('../../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, fatorTexto: 1, preferencias: { previaNoEditor: mockPrevia }, escolherPreferencia: mockEscolher }),
+  useTema: () => ({ cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, fatorTexto: 1 }),
 }));
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
@@ -32,19 +30,12 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
   ItemArrastavel: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children),
 }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: jest.fn() }) }));
-jest.mock('../../ui/abrirLinkExterno', () => ({ abrirLinkExterno: jest.fn() }));
+jest.mock('../../ui/abrirLinkExterno', () => ({ abrirLinkExterno: jest.fn(() => Promise.resolve(true)) }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('../biblioteca/VideoDoExercicioEditor', () => ({ miniaturaDoYoutube: (id: string) => `miniatura:${id}` }));
-jest.mock('../treino/BotaoDaPreviaDaSerie', () => ({
-  BotaoDaPreviaDaSerie: ({ aberta, aoTocar }: { aberta: boolean; aoTocar: () => void }) =>
-    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: aberta ? 'Minimizar prévia' : 'Mostrar prévia para o aluno', onPress: aoTocar }),
-}));
 jest.mock('../treino/LinhaDoFormulario', () => ({
-  deveEmpilhar: () => false, LARGURA_DO_NOME_DA_LINHA: 124,
+  LARGURA_DO_NOME_DA_LINHA: 124,
   LinhaDoFormulario: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children),
-}));
-jest.mock('./PreviaDaMobilidade', () => ({
-  PreviaDoItem: ({ acao }: { acao?: unknown }) => require('react').createElement(require('react-native').View, { accessibilityLabel: 'prévia do item' }, acao),
 }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -77,8 +68,6 @@ function montar(props: Partial<Parameters<typeof ItensDaSecao>[0]> = {}) {
 }
 
 describe('ItensDaSecao', () => {
-  beforeEach(() => { mockPrevia = 'SEMPRE_ABERTA'; mockEscolher.mockClear(); });
-
   it('recolhidas: o nome acessível diz nome, prescrição (ou a falta dela) e o vídeo; nenhum campo à vista', () => {
     const { raiz } = montar();
     const r = rotulos(raiz);
@@ -97,10 +86,11 @@ describe('ItensDaSecao', () => {
     expect(aberta.aoAbrir).toHaveBeenLastCalledWith(null);
   });
 
-  it('aberta: Nome, Prescrição, Vídeo e Observação, a prévia e o rodapé com Excluir item e Fechar edição', () => {
+  it('aberta: Nome, Prescrição, Vídeo e Observação, sem a prévia embutida, e o rodapé com Excluir item e Fechar edição', () => {
     const { raiz, aoAbrir, aoRemover } = montar({ abertoUid: 'i2' });
     const r = rotulos(raiz);
-    expect(r).toEqual(expect.arrayContaining(['campo Nome do item 2', 'campo Prescrição do item 2', 'campo Vídeo do item 2 (link do YouTube, opcional)', 'campo Observação do item 2 (opcional)', 'prévia do item']));
+    expect(r).toEqual(expect.arrayContaining(['campo Nome do item 2', 'campo Prescrição do item 2', 'campo Vídeo do item 2 (link do YouTube, opcional)', 'campo Observação do item 2 (opcional)']));
+    expect(r.some((x) => /prévia/i.test(x))).toBe(false);
     expect(r).not.toContain('campo Nome do item 1');
     tocar(raiz, 'Excluir item: Lunge');
     expect(aoRemover).toHaveBeenCalled();
@@ -120,12 +110,13 @@ describe('ItensDaSecao', () => {
     expect(aoMudar).toHaveBeenLastCalledWith(0, { observacao: 'Sem pressa.' });
   });
 
-  it('a prévia minimizada pela preferência; "Prévia" grava Sempre aberta', () => {
-    mockPrevia = 'SEMPRE_MINIMIZADA';
-    const { raiz } = montar({ abertoUid: 'i1' });
-    expect(rotulos(raiz)).not.toContain('prévia do item');
-    tocar(raiz, 'Mostrar prévia para o aluno');
-    expect(mockEscolher).toHaveBeenCalledWith({ previaNoEditor: 'SEMPRE_ABERTA' });
+  it('vídeo válido: a miniatura abre o vídeo; sem link, nenhuma miniatura', () => {
+    const com = montar({ abertoUid: 'i1' });
+    expect(rotulos(com.raiz)).toContain('Abrir vídeo do item 1 (nova aba)');
+    tocar(com.raiz, 'Abrir vídeo do item 1 (nova aba)');
+    expect(require('../../ui/abrirLinkExterno').abrirLinkExterno).toHaveBeenCalledWith('https://youtu.be/exemploFicticio');
+    const sem = montar({ abertoUid: 'i2' });
+    expect(rotulos(sem.raiz).some((x) => x.startsWith('Abrir vídeo'))).toBe(false);
   });
 
   it('"Novo item" adiciona; na seção cheia fica desabilitado com o motivo', () => {

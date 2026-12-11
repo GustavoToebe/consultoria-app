@@ -35,3 +35,16 @@ export const ROTAS_DOS_EDITORES: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [DIETA_DO_ALUNO.plano] },
   [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [MOBILIDADE_DO_ALUNO.plano] },
 };
+
+/**
+ * A mobilidade do aluno com vídeo no 1º item (11/12): a entrada do item aberto no teste-guarda mede também a linha Vídeo |
+ * miniatura (a imagem do YouTube não sai daqui: a API falsa aborta o que sai da origem e a miniatura vira a caixa neutra).
+ */
+const MOBILIDADE_COM_VIDEO = {
+  ...MOBILIDADE,
+  secoes: MOBILIDADE.secoes.map((s, i) => (i ? s : { ...s, itens: s.itens.map((it, j) => (j ? it : { ...it, videoUrl: 'https://youtu.be/exemploFict' })) })),
+};
+export const ROTAS_DA_MOBILIDADE_COM_VIDEO: RespostasApi = {
+  ...ROTAS_DOS_EDITORES,
+  [`GET /planos-mobilidade/${PLANO_ID.mobilidade}`]: { corpo: detalhe(PLANO_ID.mobilidade, 'Mobilidade de dezembro', MOBILIDADE_COM_VIDEO) },
+};

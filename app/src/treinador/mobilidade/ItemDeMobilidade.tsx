@@ -1,14 +1,10 @@
 import { Image } from 'expo-image';
-import { ArrowLeftRight, ChevronDown, ChevronUp, CircleAlert, Ellipsis, ExternalLink, type LucideIcon, PlayCircle, Plus, Trash2, X } from 'lucide-react-native';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, CircleAlert, Ellipsis, type LucideIcon, PlayCircle, Plus, Trash2, X } from 'lucide-react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { idDoYoutube } from '../../dominio/comunidade';
-import {
-  LARGURA_DA_PREVIA_DO_ITEM, LARGURA_DO_FORMULARIO_DO_ITEM, LARGURA_MAXIMA_DA_PREVIA_DO_ITEM, LARGURA_UTIL_DOS_ITENS, type LugarDaPreviaDoItem, lugarDaPreviaDoItem,
-  VAO_DA_PREVIA_DO_ITEM,
-} from '../../dominio/colunasDaMobilidade';
-import { preferenciaDoClique } from '../../dominio/lugarDaPrevia';
+import { itemAbertoEmGrade, VAO_DA_GRADE_DO_ITEM } from '../../dominio/colunasDaMobilidade';
 import { escalar } from '../../dominio/preferencias';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import {
@@ -34,9 +30,7 @@ import { acoesDeMover } from '../acoesDeMover';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
 import { miniaturaDoYoutube } from '../biblioteca/VideoDoExercicioEditor';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
-import { BotaoDaPreviaDaSerie } from '../treino/BotaoDaPreviaDaSerie';
-import { deveEmpilhar, LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from '../treino/LinhaDoFormulario';
-import { PreviaDoItem } from './PreviaDaMobilidade';
+import { LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from '../treino/LinhaDoFormulario';
 
 /** Abaixo desta largura da lista as colunas viram linha corrida (a mesma régua da tabela das séries do treino, 540). */
 const LARGURA_DA_TABELA = 540;
@@ -46,9 +40,8 @@ const CHEVRON = 20;
 const RAIO_DA_LINHA = 12;
 /** Altura de uma linha fechada (nome e prescrição numa linha, com os vãos): a do "Novo item". */
 const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5);
-/** Recuo horizontal do corpo do item aberto (o do estilo `corpo`). */
+/** Recuo horizontal do corpo do item aberto (o do estilo `corpo`; a `FOLGA_DO_ITEM_ABERTO` conta com ele). */
 const RECUO_DO_CORPO = espaco(1.5);
-const SOBRA_DO_ALVO = (ALVO_TOQUE - 32) / 2;
 
 interface Props {
   secao: SecaoMobilidade;
@@ -68,17 +61,16 @@ interface Props {
 /**
  * Itens da seção no padrão das séries do treino (receita do treino, 30/11): linhas recolhidas com as colunas principais
  * (número, Nome, Prescrição e o ▶ quando há vídeo), o cabeçalho das colunas uma vez (fora do leitor de tela) e, no fim, o
- * "Novo item" tracejado na largura toda. Tocar numa linha abre só ela (sanfona da APG, `aria-expanded`): o formulário em
- * linhas (rótulo à esquerda, campo à direita) e a "Prévia para o aluno" ao lado, embaixo ou minimizada, pela mesma
- * preferência e régua da série (`previaNoEditor`, `dominio/lugarDaPrevia`); no rodapé, "Excluir item" e "Fechar edição".
+ * "Novo item" tracejado na largura toda. Tocar numa linha abre só ela (sanfona da APG, `aria-expanded`): os campos em grade
+ * na largura toda do item (rótulo à esquerda, campo à direita; 11/12, sem a prévia embutida: a "Como o aluno vê" já mostra o
+ * item) e, no rodapé, "Excluir item" e "Fechar edição" encostados à direita.
  * A alça arrasta e o ⋯ move e exclui (a alternativa sem arrastar). Estreita (390), a linha vira texto corrido.
  */
 export function ItensDaSecao({ secao, abertoUid, aoAbrir, focarUid, aoMudar, aoMover, aoRemover, aoNovo, motivoSemNovo }: Props) {
-  const { cores, preferencias, escolherPreferencia } = useTema();
+  const { cores } = useTema();
   const itens = secao.itens;
   const [largura, setLargura] = useState<number | null>(null);
   const empilhado = largura !== null && largura < LARGURA_DA_TABELA;
-  const lugar = lugarDaPreviaDoItem(preferencias?.previaNoEditor ?? 'AUTOMATICA', largura);
   const arraste = useArrasteDaLista({ total: itens.length, folga: 3, aoSoltar: aoMover });
   const linhas = useRef<(View | null)[]>([]);
   // "Fechar edição" some com o detalhe e o foco cairia no corpo da página: ele volta à linha (WCAG 2.4.3), como nas séries.
@@ -97,11 +89,10 @@ export function ItensDaSecao({ secao, abertoUid, aoAbrir, focarUid, aoMudar, aoM
       <View style={estilos.linhas} role="group" aria-label={`Itens de ${secao.titulo.trim() || 'seção'}`}>
         {itens.map((it, ii) => (
           <ItemArrastavel key={it.uid} arraste={arraste} indice={ii}>
-            <LinhaDoItem item={it} posicao={ii} total={itens.length} secao={secao} aberto={it.uid === abertoUid} empilhado={empilhado}
-              focar={it.uid === focarUid} lugar={lugar} larguraDaLista={largura} refDaLinha={(n) => { linhas.current[ii] = n; }}
+            <LinhaDoItem item={it} posicao={ii} total={itens.length} aberto={it.uid === abertoUid} empilhado={empilhado}
+              focar={it.uid === focarUid} larguraDaLista={largura} refDaLinha={(n) => { linhas.current[ii] = n; }}
               alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : null}
               aoAlternar={() => aoAbrir(it.uid === abertoUid ? null : it.uid)} aoFechar={() => aoAbrir(null)}
-              aoAlternarPrevia={(abrir) => escolherPreferencia({ previaNoEditor: preferenciaDoClique(abrir) })}
               aoMudar={(parcial) => aoMudar(ii, parcial)} aoMover={(d) => aoMover(ii, ii + d)} aoRemover={() => aoRemover(ii)} />
           </ItemArrastavel>
         ))}
@@ -133,25 +124,22 @@ function CabecalhoDasColunas({ comAlca }: { comAlca: boolean }) {
 }
 
 /**
- * Um item: a linha recolhida (botão que abre e fecha) e, aberto, o formulário e a prévia logo abaixo, no mesmo bloco com a
+ * Um item: a linha recolhida (botão que abre e fecha) e, aberto, o formulário logo abaixo, no mesmo bloco com a
  * borda de ação (o destaque de edição, como a série aberta). Nome vazio e link inválido são erro (vermelho, travam o
  * salvar; D8 de 19/11); prescrição vazia é pendência (âmbar, o aluno vê "—").
  */
-function LinhaDoItem({ item: it, posicao, total, secao, aberto, empilhado, focar, lugar, larguraDaLista, refDaLinha, alca, aoAlternar, aoFechar, aoAlternarPrevia, aoMudar, aoMover, aoRemover }: {
+function LinhaDoItem({ item: it, posicao, total, aberto, empilhado, focar, larguraDaLista, refDaLinha, alca, aoAlternar, aoFechar, aoMudar, aoMover, aoRemover }: {
   item: ItemMobilidade;
   posicao: number;
   total: number;
-  secao: SecaoMobilidade;
   aberto: boolean;
   empilhado: boolean;
   focar: boolean;
-  lugar: LugarDaPreviaDoItem;
   larguraDaLista: number | null;
   refDaLinha: (n: View | null) => void;
   alca: ReactNode;
   aoAlternar: () => void;
   aoFechar: () => void;
-  aoAlternarPrevia: (abrir: boolean) => void;
   aoMudar: (parcial: Partial<ItemMobilidade>) => void;
   aoMover: (delta: -1 | 1) => void;
   aoRemover: () => void;
@@ -206,7 +194,7 @@ function LinhaDoItem({ item: it, posicao, total, secao, aberto, empilhado, focar
       </View>
       {aberto ? (
         <View nativeID={idDoDetalhe} role="region" aria-label={`Editando item ${n}: ${nome}`}>
-          <Detalhe item={it} numero={n} secao={secao} focar={focar} lugar={lugar} larguraDaLista={larguraDaLista} aoMudar={aoMudar} aoAlternarPrevia={aoAlternarPrevia} aoRemover={aoRemover} aoFechar={aoFechar} />
+          <Detalhe item={it} numero={n} focar={focar} larguraDaLista={larguraDaLista} aoMudar={aoMudar} aoRemover={aoRemover} aoFechar={aoFechar} />
         </View>
       ) : null}
       {menu ? <FolhaDeAcoes titulo={it.nome.trim() || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoes} /> : null}
@@ -215,64 +203,69 @@ function LinhaDoItem({ item: it, posicao, total, secao, aberto, empilhado, focar
 }
 
 /**
- * O corpo do item aberto: Nome, Prescrição, Vídeo e Observação em linhas (até 760 px), a prévia e o rodapé (o mesmo arranjo da
- * série aberta). A prévia vai ao lado do formulário quando cabe; embaixo, começa na coluna dos campos (não encostada à
- * direita); o "Prévia" da minimizada e o rodapé terminam onde termina o conteúdo, não na ponta da lista.
+ * O corpo do item aberto (11/12) na largura toda do item, em grade: Nome | Prescrição; Vídeo | a miniatura (só com link
+ * válido; sem ele, o campo na linha toda); a Observação na linha toda, com a contagem embaixo à direita. Cada metade tem o
+ * rótulo à esquerda, na mesma coluna em todas as linhas (`LinhaDoFormulario lado`). Sem espaço para as duas metades
+ * (`itemAbertoEmGrade`), um campo por linha, e a miniatura vai ao lado do campo ou embaixo dele. O rodapé tem a largura
+ * toda, com "Excluir item" e "Fechar edição" encostados à direita.
  */
-function Detalhe({ item: it, numero: n, secao, focar, lugar, larguraDaLista, aoMudar, aoAlternarPrevia, aoRemover, aoFechar }: {
-  item: ItemMobilidade; numero: number; secao: SecaoMobilidade; focar: boolean; lugar: LugarDaPreviaDoItem; larguraDaLista: number | null;
-  aoMudar: (parcial: Partial<ItemMobilidade>) => void; aoAlternarPrevia: (abrir: boolean) => void; aoRemover: () => void; aoFechar: () => void;
+function Detalhe({ item: it, numero: n, focar, larguraDaLista, aoMudar, aoRemover, aoFechar }: {
+  item: ItemMobilidade; numero: number; focar: boolean; larguraDaLista: number | null;
+  aoMudar: (parcial: Partial<ItemMobilidade>) => void; aoRemover: () => void; aoFechar: () => void;
 }) {
-  const { fatorTexto } = useTema();
-  const janela = useWindowDimensions().width;
-  const idDaPrevia = `previa-do-item-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
-  // O botão clicado some (a prévia abre ou fecha): o foco vai para o outro assim que ele aparece.
-  const [focarEm, setFocarEm] = useState<'minimizar' | 'mostrar' | null>(null);
-  const botaoDaPrevia = (aberta: boolean) => (
-    <BotaoDaPreviaDaSerie aberta={aberta} controla={idDaPrevia} focar={focarEm === (aberta ? 'minimizar' : 'mostrar')} aoFocar={() => setFocarEm(null)}
-      aoTocar={() => { setFocarEm(aberta ? 'mostrar' : 'minimizar'); aoAlternarPrevia(!aberta); }} />
+  const { cores, fatorTexto } = useTema();
+  const grade = itemAbertoEmGrade(larguraDaLista, escalar(LARGURA_DO_NOME_DA_LINHA, fatorTexto));
+  const comMiniatura = estadoDoVideo(it.videoUrl) === 'valido';
+  const divisoria = { borderBottomWidth: 1, borderBottomColor: cores.divisor };
+  // Na grade a divisória é da linha inteira (as duas metades); um campo por linha, cada `LinhaDoFormulario` tem a sua.
+  const nome = (
+    <LinhaDoFormulario nome="Nome" lado={grade} ultima={grade}>
+      <View style={estilos.campo}>
+        <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
+          autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(v) => aoMudar({ nome: v })} />
+      </View>
+    </LinhaDoFormulario>
   );
-  const lado = lugar === 'lado';
-  const minimizada = lugar === 'minimizada';
-  // Embaixo, a prévia começa onde começam os campos: depois do rótulo (124 × tamanho do texto) e do vão da linha, ou rente à
-  // esquerda quando a linha do formulário empilha (rótulo em cima). A mesma régua da `LinhaDoFormulario`.
-  const linhaEmpilha = deveEmpilhar(Math.min(larguraDaLista ?? 0, LARGURA_DO_FORMULARIO_DO_ITEM + 2 * RECUO_DO_CORPO) - 2 * RECUO_DO_CORPO, janela);
-  const recuoDosCampos = linhaEmpilha ? 0 : escalar(LARGURA_DO_NOME_DA_LINHA, fatorTexto) + espaco(2);
-  const ateOFormulario = lado ? null : estilos.ateOFormulario;
+  const prescricao = (
+    <LinhaDoFormulario nome="Prescrição" lado={grade} ultima={grade} dica={it.prescricao.trim() ? undefined : 'Sem prescrição, o aluno vê “—”.'}>
+      <View style={estilos.campo}>
+        <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
+          placeholder="Ex.: 2 x 20s cada lado" aoMudar={(v) => aoMudar({ prescricao: v })} />
+      </View>
+    </LinhaDoFormulario>
+  );
+  const miniatura = comMiniatura ? <MiniaturaDoVideo numero={n} url={it.videoUrl} /> : null;
+  const video = (
+    <LinhaDoFormulario nome="Vídeo" lado={grade} ultima={grade}>
+      <View style={estilos.campo}>
+        <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />
+      </View>
+      {grade ? null : miniatura}
+    </LinhaDoFormulario>
+  );
   return (
     <View style={estilos.corpo}>
-      {minimizada ? <View style={[estilos.linhaDoMostrar, ateOFormulario]}>{botaoDaPrevia(false)}</View> : null}
-      <View style={lado ? estilos.lado : estilos.empilhadoNoCorpo}>
-        <View style={lado ? estilos.formulario : estilos.formularioSozinho}>
-          <LinhaDoFormulario nome="Nome">
-            <View style={estilos.campo}>
-              <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
-                autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(nome) => aoMudar({ nome })} />
-            </View>
-          </LinhaDoFormulario>
-          <LinhaDoFormulario nome="Prescrição" dica={it.prescricao.trim() ? undefined : 'Sem prescrição, o aluno vê “—”.'}>
-            <View style={estilos.campo}>
-              <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
-                placeholder="Ex.: 2 x 20s cada lado" aoMudar={(prescricao) => aoMudar({ prescricao })} />
-            </View>
-          </LinhaDoFormulario>
-          <LinhaDoFormulario nome="Vídeo">
-            <View style={estilos.campo}>
-              <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />
-            </View>
-          </LinhaDoFormulario>
-          <LinhaDoFormulario nome="Observação" ultima>
-            <View style={estilos.campo}>
-              <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />
-            </View>
-          </LinhaDoFormulario>
-        </View>
-        {/* A caixa fica montada também minimizada (vazia e oculta): o `aria-controls` dos dois botões sempre acha a prévia. */}
-        <View nativeID={idDaPrevia} style={minimizada ? estilos.oculta : lado ? estilos.previaAoLado : [estilos.previaEmbaixo, { marginLeft: recuoDosCampos }]}>
-          {minimizada ? null : <PreviaDoItem secao={secao} item={it} acao={<View style={estilos.minimizar}>{botaoDaPrevia(true)}</View>} />}
-        </View>
+      <View>
+        {grade ? (
+          <View style={[estilos.par, divisoria]} testID="linha-nome-e-prescricao">
+            <View style={estilos.metade}>{nome}</View>
+            <View style={estilos.metade}>{prescricao}</View>
+          </View>
+        ) : <>{nome}{prescricao}</>}
+        {grade ? (
+          // A mesma árvore com e sem miniatura: o campo não é remontado (nem perde o foco) quando o link vira válido.
+          <View style={[estilos.par, divisoria]}>
+            <View style={miniatura ? estilos.metade : estilos.linhaToda}>{video}</View>
+            {miniatura ? <View style={[estilos.metade, estilos.ladoDaMiniatura]}>{miniatura}</View> : null}
+          </View>
+        ) : video}
+        <LinhaDoFormulario nome="Observação" ultima>
+          <View style={estilos.campo}>
+            <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />
+          </View>
+        </LinhaDoFormulario>
       </View>
-      <View style={[estilos.rodape, ateOFormulario]}>
+      <View style={estilos.rodape} testID="rodape-do-item">
         <Divisor />
         <LinhaDeAcoes alinhar="fim">
           <Botao tipo="perigo" rotulo="Excluir item" rotuloAcessivel={`Excluir item: ${it.nome.trim() || `item ${n}`}`} Icone={Trash2} aoTocar={aoRemover} />
@@ -284,47 +277,51 @@ function Detalhe({ item: it, numero: n, secao, focar, lugar, larguraDaLista, aoM
 }
 
 /**
- * Vídeo do item: vazio, o campo com "Cole o link do YouTube"; com link válido e fora do foco, a miniatura do YouTube e a
- * linha compacta ("Vídeo adicionado", Abrir em nova aba e Trocar); link inválido, o campo em erro (borda vermelha,
- * `aria-invalid`) e o selo de perigo embaixo, ligado ao campo (`aria-describedby`). Enquanto o campo tem o foco ele não vira
- * a linha compacta (o link ainda está sendo digitado). A miniatura vem do `i.ytimg.com` (só a imagem, sem player nem cookie
- * nosso), como no editor do exercício da biblioteca.
+ * A miniatura do YouTube do link válido (11/12: à direita do campo, pequena e clicável), que abre o vídeo em nova aba. O ▶
+ * por cima lê como vídeo; sem imagem (id que o app não lê ou miniatura que não carregou), a mesma caixa neutra só com o ▶.
+ * A imagem vem do `i.ytimg.com` (só a imagem, sem player nem cookie nosso), como no editor do exercício da biblioteca.
+ */
+function MiniaturaDoVideo({ numero, url }: { numero: number; url: string }) {
+  const { cores } = useTema();
+  const { avisar } = useAviso();
+  const [semMiniatura, setSemMiniatura] = useState(false);
+  const id = idDoYoutube(url);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir vídeo do item ${numero} (nova aba)`} testID="miniatura-do-video"
+      onPress={() => { void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o vídeo.', 'perigo'); }); }}
+      style={(st) => [estilos.miniatura, { backgroundColor: cores.superficie3, borderColor: sobre(st) ? cores.bordaCampo : cores.divisor }]}>
+      {id && !semMiniatura ? (
+        <Image source={{ uri: miniaturaDoYoutube(id) }} accessibilityLabel={`Miniatura do vídeo do item ${numero}`} contentFit="cover"
+          onError={() => setSemMiniatura(true)} style={StyleSheet.absoluteFill} />
+      ) : null}
+      <View aria-hidden style={[estilos.playDaMiniatura, { backgroundColor: cores.superficie }]}>
+        <PlayCircle size={20} color={cores.texto} strokeWidth={2} />
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * Vídeo do item: vazio, o campo com "Cole o link do YouTube"; com link válido e fora do foco, a linha compacta ("Vídeo
+ * adicionado" e Trocar; abrir é tocar na miniatura, ao lado, `MiniaturaDoVideo`); link inválido, o campo em erro (borda
+ * vermelha, `aria-invalid`) e o selo de perigo embaixo, ligado ao campo (`aria-describedby`). Enquanto o campo tem o foco ele
+ * não vira a linha compacta (o link ainda está sendo digitado).
  */
 function VideoDoItem({ uid, numero, url, aoMudar }: { uid: string; numero: number; url: string; aoMudar: (url: string) => void }) {
   const { cores } = useTema();
-  const { avisar } = useAviso();
   const estado = estadoDoVideo(url);
   const [editando, setEditando] = useState(false);
   // "Trocar" monta o campo com o foco; sem isso o foco cairia no fim da página quando a linha compacta some.
   const [focar, setFocar] = useState(false);
-  const [semMiniatura, setSemMiniatura] = useState(false);
   const idDoAviso = `aviso-do-video-${uid}`;
   if (estado === 'valido' && !editando) {
-    const id = idDoYoutube(url);
     return (
-      <View style={estilos.videoValido}>
-        {/* A miniatura do YouTube com o ▶ por cima (lê como vídeo, não como um bloco de cor); sem ela (id que o app não lê ou
-            imagem que não carregou), a mesma caixa neutra só com o ▶. */}
-        <View testID="miniatura-do-video" style={[estilos.miniatura, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
-          {id && !semMiniatura ? (
-            <Image source={{ uri: miniaturaDoYoutube(id) }} accessibilityLabel={`Miniatura do vídeo do item ${numero}`} contentFit="cover"
-              onError={() => setSemMiniatura(true)} style={StyleSheet.absoluteFill} />
-          ) : null}
-          <View aria-hidden style={[estilos.playDaMiniatura, { backgroundColor: cores.superficie }]}>
-            <PlayCircle size={20} color={cores.texto} strokeWidth={2} />
-          </View>
+      <View style={estilos.videoAdicionado}>
+        <View style={estilos.rotuloDoVideo}>
+          <PlayCircle size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+          <Texto style={estilos.textoDoVideo}>{TEXTO_DO_VIDEO_ADICIONADO}</Texto>
         </View>
-        <View style={estilos.videoAdicionado}>
-          <View style={estilos.rotuloDoVideo}>
-            <PlayCircle size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
-            <Texto style={estilos.textoDoVideo}>{TEXTO_DO_VIDEO_ADICIONADO}</Texto>
-          </View>
-          <View style={estilos.botoesDoVideo}>
-            <BotaoCompacto texto="Abrir" rotulo={`Abrir vídeo do item ${numero} (nova aba)`} Icone={ExternalLink}
-              aoTocar={() => { void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o vídeo.', 'perigo'); }); }} />
-            <BotaoCompacto texto="Trocar" rotulo={`Trocar vídeo do item ${numero}`} Icone={ArrowLeftRight} aoTocar={() => { setEditando(true); setFocar(true); }} />
-          </View>
-        </View>
+        <BotaoCompacto texto="Trocar" rotulo={`Trocar vídeo do item ${numero}`} Icone={ArrowLeftRight} aoTocar={() => { setEditando(true); setFocar(true); }} />
       </View>
     );
   }
@@ -407,26 +404,19 @@ const estilos = StyleSheet.create({
     width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75),
     borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5),
   },
-  // O item aberto tem a largura da lista, mas o conteúdo (formulário de 760, vão e prévia de até 400, e o rodapé) para na largura
-  // útil: o rodapé fica junto da prévia, não na ponta de uma linha de 1600 px.
-  corpo: { gap: espaco(2), paddingHorizontal: RECUO_DO_CORPO, paddingTop: espaco(0.5), paddingBottom: espaco(1.5), maxWidth: LARGURA_UTIL_DOS_ITENS + 2 * RECUO_DO_CORPO },
-  lado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_PREVIA_DO_ITEM },
-  empilhadoNoCorpo: { gap: espaco(2) },
-  // O formulário fica com a sobra até os 760 (peso 1000) e só então a prévia cresce dos 340 aos 400 (peso 1).
-  formulario: { flexGrow: 1000, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: LARGURA_DO_FORMULARIO_DO_ITEM },
-  formularioSozinho: { width: '100%', maxWidth: LARGURA_DO_FORMULARIO_DO_ITEM },
-  ateOFormulario: { width: '100%', maxWidth: LARGURA_DO_FORMULARIO_DO_ITEM },
+  // O item aberto na largura toda da lista (11/12): sem teto, os campos e o rodapé vão de borda a borda do item.
+  corpo: { gap: espaco(2), paddingHorizontal: RECUO_DO_CORPO, paddingTop: espaco(0.5), paddingBottom: espaco(1.5) },
+  // Duas metades iguais (Nome | Prescrição, Vídeo | miniatura), com a divisória da linha inteira embaixo.
+  par: { flexDirection: 'row', gap: VAO_DA_GRADE_DO_ITEM },
+  metade: { flex: 1, minWidth: 0 },
+  // A miniatura no começo da metade direita, na altura do campo (o recuo vertical da `LinhaDoFormulario`).
+  ladoDaMiniatura: { alignItems: 'flex-start', paddingVertical: espaco(1.5) },
+  linhaToda: { flex: 1, minWidth: 0 },
   campo: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0 },
-  previaAoLado: { flexBasis: LARGURA_DA_PREVIA_DO_ITEM, flexGrow: 1, flexShrink: 0, minWidth: LARGURA_DA_PREVIA_DO_ITEM, maxWidth: LARGURA_MAXIMA_DA_PREVIA_DO_ITEM, paddingTop: espaco(1.5) },
-  previaEmbaixo: { maxWidth: LARGURA_MAXIMA_DA_PREVIA_DO_ITEM, alignSelf: 'stretch' },
-  oculta: { display: 'none' },
-  minimizar: { marginRight: -SOBRA_DO_ALVO },
-  linhaDoMostrar: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: -espaco(2) },
   rodape: { gap: espaco(1.5) },
   video: { gap: espaco(0.5) },
   observacao: { gap: espaco(0.5) },
   aviso: { flexDirection: 'row' },
-  videoValido: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5) },
   miniatura: { width: 128, aspectRatio: 16 / 9, borderRadius: RAIO_CONTROLE, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   playDaMiniatura: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   videoAdicionado: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), minHeight: ALVO_TOQUE },

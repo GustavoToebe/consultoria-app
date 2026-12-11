@@ -1,21 +1,18 @@
-import { LARGURA_PARA_A_PREVIA_AO_LADO_NA_MOBILIDADE as AO_LADO, LARGURA_UTIL_DOS_ITENS, lugarDaPreviaDoItem, previaAoVivoNaLinha, secaoEmEdicao } from './colunasDaMobilidade';
+import { FOLGA_DO_ITEM_ABERTO, itemAbertoEmGrade, previaAoVivoNaLinha, secaoEmEdicao } from './colunasDaMobilidade';
 
-describe('lugarDaPreviaDoItem', () => {
-  test('ao lado sempre que cabe, nas duas preferências que mostram; Sempre minimizada nunca mostra', () => {
-    for (const largura of [AO_LADO, 950, LARGURA_UTIL_DOS_ITENS]) {
-      expect(lugarDaPreviaDoItem('AUTOMATICA', largura)).toBe('lado');
-      expect(lugarDaPreviaDoItem('SEMPRE_ABERTA', largura)).toBe('lado');
-      expect(lugarDaPreviaDoItem('SEMPRE_MINIMIZADA', largura)).toBe('minimizada');
-    }
+describe('itemAbertoEmGrade (item aberto: Nome | Prescrição e Vídeo | miniatura lado a lado)', () => {
+  test('lado a lado quando cada metade cabe rótulo, vão e um campo de 240 (124 + 16 + 240, duas vezes, mais 24)', () => {
+    expect(itemAbertoEmGrade(784 + FOLGA_DO_ITEM_ABERTO, 124)).toBe(true);
+    // 1920 com o menu aberto e o Resumo na 3ª coluna (~920 de lista) e 3440 (~2400).
+    for (const lista of [920, 2400]) expect(itemAbertoEmGrade(lista, 124)).toBe(true);
   });
-  test('sem lugar ao lado (ou sem medida): a Automática minimiza e a Sempre aberta vai embaixo', () => {
-    for (const largura of [null, 390, AO_LADO - 1]) {
-      expect(lugarDaPreviaDoItem('AUTOMATICA', largura)).toBe('minimizada');
-      expect(lugarDaPreviaDoItem('SEMPRE_ABERTA', largura)).toBe('embaixo');
-    }
+  test('estreito (390, 1280 sem a 3ª coluna) ou sem medida: um campo por linha', () => {
+    for (const lista of [340, 700, 784 + FOLGA_DO_ITEM_ABERTO - 1]) expect(itemAbertoEmGrade(lista, 124)).toBe(false);
+    expect(itemAbertoEmGrade(null, 124)).toBe(false);
   });
-  test('a régua cabe dentro da largura útil da lista (senão a prévia nunca iria ao lado)', () => {
-    expect(AO_LADO).toBeLessThan(LARGURA_UTIL_DOS_ITENS);
+  test('texto grande alarga o rótulo e empilha antes', () => {
+    expect(itemAbertoEmGrade(820, 124)).toBe(true);
+    expect(itemAbertoEmGrade(820, 124 * 1.3)).toBe(false);
   });
 });
 
