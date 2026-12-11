@@ -53,7 +53,7 @@ async function abrir(page: Page, tipo: TipoPlano, id: string, { largura = 1280, 
     ...ROTAS_DOS_EDITORES,
     ...extra,
   });
-  await page.goto(`${CAMINHO[tipo]}/${id}`);
+  await page.goto(`${CAMINHO[tipo]}/${id}/editar`);
   await expect(page.getByText(PRONTA[tipo]).first()).toBeVisible();
   return api;
 }
@@ -61,7 +61,7 @@ async function abrir(page: Page, tipo: TipoPlano, id: string, { largura = 1280, 
 const seletor = (page: Page) => page.getByRole('tablist', { name: 'Planos desta pasta' });
 const aba = (page: Page, nome: RegExp) => seletor(page).getByRole('tab', { name: nome });
 const noEditor = async (page: Page, tipo: TipoPlano, id: string) => {
-  await expect(page).toHaveURL(new RegExp(`${CAMINHO[tipo]}/${id}$`));
+  await expect(page).toHaveURL(new RegExp(`${CAMINHO[tipo]}/${id}/editar$`));
   await expect(page.getByRole('heading', { level: 1, name: H1[tipo] })).toBeVisible();
   // No celular as seções da mobilidade nascem fechadas: o conteúdo só é conferido no PC.
   if (page.viewportSize()!.width >= 768) await expect(page.getByText(PRONTA[tipo]).first()).toBeVisible();
@@ -164,7 +164,7 @@ test('alteração não salva: trocar pergunta "Salvar e trocar / Descartar / Can
   await expect(painel.getByRole('button', { name: 'Descartar' })).toBeVisible();
   await painel.getByRole('button', { name: 'Cancelar' }).click();
   await expect(painel).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`${CAMINHO.treino}/${T1.id}$`));
+  await expect(page).toHaveURL(new RegExp(`${CAMINHO.treino}/${T1.id}/editar$`));
   await expect(page.getByRole('textbox', { name: 'Título', exact: true })).toHaveValue('Treino da pasta (editado)');
 
   await aba(page, /^Dieta/).click();
