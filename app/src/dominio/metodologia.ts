@@ -168,7 +168,7 @@ export function copiarEsforco(e: Esforco | null | undefined): Esforco | null {
  * Nome do primeiro tipo de trabalho: dá nome ao "% da WS" (é só um RÓTULO de exibição, nunca se compara com
  * `Serie.tipo`, que é código). `null` sem metodologia ou sem tipo de trabalho.
  */
-export function tipoTrabalho(config: Configuracao | null | undefined): string | null {
+export function tipoTrabalho(config: Pick<Partial<Configuracao>, 'tipos'> | null | undefined): string | null {
   const t = config?.tipos?.find((x) => x.papel === 'TRABALHO');
   return t?.nome.trim() || null;
 }
