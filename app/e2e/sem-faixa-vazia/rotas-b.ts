@@ -55,7 +55,6 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // ---- Visualização do modelo (Frente 4): um tipo por forma de leitura (resumo, itens da mobilidade, planos do pacote) ----
   modeloVer('Semana de treino', MODELO.PLANO_TREINO.id, /Ver como o aluno vê/),
-  modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Ver como o aluno vê/),
   modeloVer('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
   modeloVer('Pacote', MODELO.PASTA_PLANO.id, /Planos do pacote/),
 
@@ -83,8 +82,11 @@ export const ROTAS_B: RotaDoPainel[] = [
     // O trilho do resumo recolhido é fixo ao rolar (o mesmo do editor); só na tela alta a sessão inteira cabe sem rolar e
     // sobra o vão embaixo dele (o painel recolhido escolhido pela pessoa, não um buraco do layout).
     faixaAceitaEm: { '3440×1440 · aberto': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele', '3440×1440 · recolhido': 'trilho do "Resumo da sessão" recolhido, fixo ao rolar; com a sessão inteira na tela alta, sobra o vão embaixo dele' } },
-  { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Ver como o aluno vê/ },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
+  // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
+  { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
+  modeloVer('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),
