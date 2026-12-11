@@ -24,8 +24,10 @@ public class Auditoria {
     private final UsuarioRepository usuarios;
     private final ConsultoriaRepository consultorias;
     private final ObjetoDaAuditoria objetos;
-    public Auditoria(AuditoriaGravacao gravacao,AuditoriaRepository eventos,UsuarioRepository usuarios,ConsultoriaRepository consultorias,ObjetoDaAuditoria objetos) {
-        this.gravacao=gravacao;this.eventos=eventos;this.usuarios=usuarios;this.consultorias=consultorias;this.objetos=objetos;
+    private final br.com.treinos.api.integracao.SuporteRepositorio suportes;
+    public Auditoria(AuditoriaGravacao gravacao,AuditoriaRepository eventos,UsuarioRepository usuarios,ConsultoriaRepository consultorias,ObjetoDaAuditoria objetos,
+                     br.com.treinos.api.integracao.SuporteRepositorio suportes) {
+        this.gravacao=gravacao;this.eventos=eventos;this.usuarios=usuarios;this.consultorias=consultorias;this.objetos=objetos;this.suportes=suportes;
     }
     /** Não lê texto de argumentos nem DTOs: resumo é literal fixo da anotação. */
     public void registrar(Auditar evento,Object resultado,Object[] argumentos) {
@@ -69,6 +71,18 @@ public class Auditoria {
                     .orElseThrow(() -> new IllegalStateException("Autor da ação não encontrado."));
             gravar(autor,acao,entidade,id,resumo);
         }
+    }
+    /**
+     * Evento de uma sessão de suporte da Central fora dela (a troca do código, rota pública): autor = usuário técnico, sessão =
+     * {@code suporteId} (nome, e-mail e motivo ficam em {@code suporte_codigo}). Dentro da sessão, os demais métodos já gravam o
+     * {@code suporte_id} ({@link AuditoriaGravacao}). Na transação de quem chama.
+     */
+    public void registrarDoSuporte(UUID consultoriaId,UUID usuarioTecnico,UUID suporteId,String acao,String entidade,UUID entidadeId,String resumo) {
+        String ip=null;String agente=null;
+        if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
+            ip=limitar(attrs.getRequest().getRemoteAddr(),45);agente=limitar(attrs.getRequest().getHeader("User-Agent"),200);
+        }
+        gravacao.gravar(consultoriaId,usuarioTecnico,acao,entidade,entidadeId,resumo,ip,agente,suporteId);
     }
     /** Evento sem usuário (conciliação do provedor, tarefa interna): grava com autor nulo, na transação de quem chama. */
     public void registrarDoSistema(UUID consultoriaId,String acao,String entidade,UUID entidadeId,String resumo) {
@@ -119,6 +133,9 @@ public class Auditoria {
         return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(TenantContext.get(),Papel.TREINADOR)
                 .stream().map(u -> new Pessoa(u.getId(),u.getNome())).toList();
     }
+    /** Entrada do operador da Central em suporte; o motivo é lido de {@code suporte_codigo} só na listagem, nunca gravado no resumo. */
+    public static final String SUPORTE_INICIADO="SUPORTE_INICIADO";
+    public static final String SUPORTE_ENCERRADO="SUPORTE_ENCERRADO";
     /** {@code usuarioId=sistema}: os eventos sem autor (do sistema, como a baixa confirmada pela InfinitePay). */
     public static final String SISTEMA = "sistema";
     private static final java.util.regex.Pattern ACAO = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,79}");
@@ -165,11 +182,17 @@ public class Auditoria {
         var nomes=objetos.nomes(registros);
         var itens=new java.util.ArrayList<Evento>(registros.size());
         var autores=new java.util.HashMap<UUID,Autor>();
+        // Sessões de suporte citadas na página: o autor é o operador da Central; a entrada mostra também o motivo.
+        var suportesDaPagina=suportes.daConsultoria(TenantContext.get(),registros.stream().map(RegistroAuditoria::getSuporteId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet()));
         for(int i=0;i<registros.size();i++) {
             var a=registros.get(i);
-            Autor autor=a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
+            var suporte=a.getSuporteId()==null?null:suportesDaPagina.get(a.getSuporteId());
+            Autor autor=suporte!=null?new Autor("Suporte — "+suporte.operadorNome()+" ("+suporte.operadorEmail()+")",null)
+                    :a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
+            String resumo=suporte!=null && SUPORTE_INICIADO.equals(a.getAcao())?a.getResumo()+" Motivo: "+suporte.motivo():a.getResumo();
             itens.add(new Evento(a.getId(),a.getUsuarioId(),autor.nome(),autor.perfil(),a.getAcao(),a.getEntidade(),a.getEntidadeId(),
-                    a.getResumo(),a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent())));
+                    resumo,a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent())));
         }
         return new Pagina(itens,lista.getTotalElements(),Math.max(0,pagina));
     }
@@ -185,5 +208,6 @@ public class Auditoria {
     public void limparAntigos() {
         Instant limite=LocalDate.now(Fuso.BRASILIA).minusYears(1).atStartOfDay(Fuso.BRASILIA).toInstant();
         consultorias.findAll().forEach(c -> gravacao.limpar(c.getId(),limite));
+        suportes.limpar(limite);
     }
 }

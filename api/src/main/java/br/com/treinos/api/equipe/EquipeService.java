@@ -116,8 +116,13 @@ public class EquipeService {
         return usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(TenantContext.get(),Papel.TREINADOR).stream()
                 .filter(Usuario::isAtivo).map(u -> new Responsavel(u.getId(),u.getNome())).toList();
     }
-    /** O link volta só para o controller mandar ao e-mail convidado; nunca à resposta de quem convida. */
-    public record ConviteGerado(String link,Instant expiraEm) { }
+    /**
+     * O código e o link voltam a quem convida (copiar, compartilhar) e o controller manda o link ao e-mail convidado. Só o link não
+     * aceita: o aceite pede também o código de 6 dígitos enviado a esse e-mail ({@link #gerarCodigoDoAceite}).
+     */
+    public record ConviteGerado(String codigo,String link,Instant expiraEm) {
+        @Override public String toString() { return "ConviteGerado[***]"; }
+    }
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="USUARIO_CONVIDADO",entidade="USUARIO",resumo="Gerou um convite de equipe.")
     public ConviteGerado convidar(ConviteRequest r,UUID criadoPor) {
@@ -132,7 +137,7 @@ public class EquipeService {
         plano.exigirVagaDeMembro(); // depois de apagar o convite antigo do mesmo e-mail: reconvidar não conta duas vezes
         String codigo=OpaqueTokenGenerator.gerar();Instant expira=Instant.now().plus(7,ChronoUnit.DAYS);
         convites.saveAndFlush(new UsuarioConvite(r.nome().trim(),email,p.getId(),OpaqueTokenGenerator.hash(codigo),expira,criadoPor));
-        return new ConviteGerado(appUrl+"/convite-equipe#"+codigo,expira);
+        return new ConviteGerado(codigo,appUrl+"/convite-equipe#"+codigo,expira);
     }
     /** Cancela convite ainda não aceito (vencido ou não), com o mesmo teto de quem convida; de outra consultoria ou já aceito = 404. */
     @Transactional
@@ -171,10 +176,81 @@ public class EquipeService {
         if(desativar) auditoria.registrarEvento("USUARIO_DESATIVADO","USUARIO",u.getId(),"Desativou um membro.");
         usuarios.saveAndFlush(u);return usuarioResponse(u);
     }
+    /** O que a tela de aceite mostra além da marca: o papel (nome do perfil), o e-mail convidado e se o aceite pede o código. */
+    public record ConviteParaATela(String papel,String email,boolean exigeCodigo) {
+        @Override public String toString() { return "ConviteParaATela[***]"; }
+    }
+    @Transactional(readOnly=true)
+    public ConviteParaATela conviteParaATela(String hash) {
+        var c=convites.findByCodigoHash(hash).filter(EquipeService::vivo).orElseThrow(EquipeService::conviteInvalido);
+        return new ConviteParaATela(perfil(c.getPerfilId()).getNome(),c.getEmail(),!c.doSistema());
+    }
+    /** Código de 6 dígitos gerado para o e-mail do próprio convite (nunca outro). {@code toString} não mostra nada. */
+    public record CodigoDoAceite(String email,String codigo) {
+        @Override public String toString() { return "CodigoDoAceite[***]"; }
+    }
+    /** Espera mínima entre dois envios do código do mesmo convite. */
+    public static final java.time.Duration INTERVALO_DO_CODIGO=java.time.Duration.ofSeconds(60);
+    /**
+     * Troca o código do aceite (o anterior deixa de valer) e devolve o e-mail do convite com o código, para o controller mandar depois
+     * do commit. Convite do sistema não usa código: o mesmo 404 do convite inválido. Antes de {@link #INTERVALO_DO_CODIGO} desde o
+     * último envio, 429 com {@code Retry-After}. A auditoria sai sem autor (a rota é pública).
+     */
+    @Transactional
+    public CodigoDoAceite gerarCodigoDoAceite(String hash) {
+        var c=convites.travarPorHash(hash).filter(EquipeService::vivo).filter(v -> !v.doSistema()).orElseThrow(EquipeService::conviteInvalido);
+        Instant agora=Instant.now();
+        if(c.getCodigoAceiteEnviadoEm()!=null) {
+            long falta=java.time.Duration.between(agora,c.getCodigoAceiteEnviadoEm().plus(INTERVALO_DO_CODIGO)).toMillis();
+            if(falta>0) throw new MuitasRequisicoesException(Math.max(1,(falta+999)/1000));
+        }
+        String codigo=CodigoDeSeisDigitos.gerar();
+        c.novoCodigoDeAceite(hashDoCodigoDoAceite(c.getId(),codigo),agora.plus(CodigoDeSeisDigitos.VALIDADE),agora);
+        convites.saveAndFlush(c);
+        auditoria.registrarDoSistema(TenantContext.get(),"CONVITE_EQUIPE_CODIGO_ENVIADO","USUARIO",null,"Enviou o código do aceite de um convite de equipe.");
+        return new CodigoDoAceite(c.getEmail(),codigo);
+    }
+    public enum ConferenciaDoCodigo { VALEU, ERROU, SEM_CODIGO, CONVITE_INVALIDO }
+    /**
+     * Primeira fase do aceite: confere o código do e-mail sem consumir nada e <b>sem lançar</b>, para o erro somado ficar gravado
+     * (no 5º o código sai). O aceite ({@link #aceitar}) confere de novo sob a trava antes de criar a conta.
+     */
+    @Transactional
+    public ConferenciaDoCodigo conferirCodigoDoAceite(String hash,String codigo) {
+        var c=convites.travarPorHash(hash).filter(EquipeService::vivo).orElse(null);
+        if(c==null) return ConferenciaDoCodigo.CONVITE_INVALIDO;
+        if(c.doSistema()) return ConferenciaDoCodigo.VALEU;
+        Instant agora=Instant.now();
+        if(!c.temCodigoDeAceite(agora,CodigoDeSeisDigitos.TENTATIVAS_POR_CODIGO)) {
+            if(c.getCodigoAceiteHash()!=null) { c.apagarCodigoDeAceite();convites.saveAndFlush(c); }
+            return ConferenciaDoCodigo.SEM_CODIGO;
+        }
+        if(CodigoDeSeisDigitos.confere(hashDoCodigoDoAceite(c.getId(),CodigoDeSeisDigitos.limpar(codigo)),c.getCodigoAceiteHash())) return ConferenciaDoCodigo.VALEU;
+        c.errouCodigoDeAceite(CodigoDeSeisDigitos.TENTATIVAS_POR_CODIGO);convites.saveAndFlush(c);
+        return ConferenciaDoCodigo.ERROU;
+    }
+    /** 400 do código do e-mail errado, vencido, já usado ou ausente (nunca 401: o app trataria como sessão perdida). */
+    public static BadRequestException codigoDoAceiteInvalido() { return new BadRequestException("Código inválido ou expirado.","CODIGO_INVALIDO"); }
+    /**
+     * SHA-256 do código com o id do convite como sal: o código de um convite nunca vale em outro. A proteção de verdade são os limites
+     * (5 erros por código, 10 por consultoria e e-mail convidado por dia, reenvio a cada 60 s).
+     */
+    // shortcut: SHA-256 salgado em vez de HMAC com segredo do servidor, como o OtpAlunoService; trocar junto com ele.
+    static String hashDoCodigoDoAceite(UUID conviteId,String codigo) {
+        return OpaqueTokenGenerator.hash(conviteId+":CONVITE_EQUIPE:"+codigo);
+    }
+    private static boolean vivo(UsuarioConvite c) { return c.getUsadoEm()==null && c.getExpiraEm().isAfter(Instant.now()); }
+    /**
+     * Cria a conta do membro. O convite de uma consultoria exige o código de 6 dígitos vivo enviado ao e-mail convidado
+     * (conferido de novo aqui, sob a trava: um reenvio entre as duas fases derruba o código anterior); o do sistema não.
+     */
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="CONVITE_EQUIPE_ACEITO",entidade="USUARIO",resumo="Aceitou um convite de equipe.")
-    public Usuario aceitar(String hash,String senha) {
-        travar();var c=convites.travarPorHash(hash).filter(v -> v.getUsadoEm()==null && v.getExpiraEm().isAfter(Instant.now())).orElseThrow(EquipeService::conviteInvalido);
+    public Usuario aceitar(String hash,String senha,String codigoDoEmail) {
+        travar();var c=convites.travarPorHash(hash).filter(EquipeService::vivo).orElseThrow(EquipeService::conviteInvalido);
+        if(!c.doSistema() && !(c.temCodigoDeAceite(Instant.now(),CodigoDeSeisDigitos.TENTATIVAS_POR_CODIGO)
+                && CodigoDeSeisDigitos.confere(hashDoCodigoDoAceite(c.getId(),CodigoDeSeisDigitos.limpar(codigoDoEmail)),c.getCodigoAceiteHash())))
+            throw codigoDoAceiteInvalido();
         var p=perfil(c.getPerfilId());if(!p.isAtivo() || usuarios.existeEmailNaConsultoria(TenantContext.get(),c.getEmail())) throw conviteInvalido();
         RegrasSenha.validar(senha,c.getEmail());
         var u=Usuario.treinador(TenantContext.get(),c.getEmail(),c.getNome(),senhas.encode(senha));u.alterarPerfil(p.getId());
@@ -217,7 +293,8 @@ public class EquipeService {
             .filter(Usuario::isAtivo).filter(u -> { var p=perfil(u.getPerfilId());return p.isAtivo() && p.isAcessoTotal(); }).count();
     }
     private Perfil perfil(UUID id) { return perfis.buscar(id,TenantContext.get()).orElseThrow(EquipeService::naoEncontrado); }
-    private Usuario usuario(UUID id) { return usuarios.buscarParaAlterar(id).filter(u -> u.getConsultoriaId().equals(TenantContext.get()) && u.getPapel()==Papel.TREINADOR).orElseThrow(EquipeService::naoEncontrado); }
+    /** Membro da equipe; o usuário técnico do suporte (V149) não é membro: 404, como fora da consultoria. */
+    private Usuario usuario(UUID id) { return usuarios.buscarParaAlterar(id).filter(u -> u.getConsultoriaId().equals(TenantContext.get()) && u.getPapel()==Papel.TREINADOR && !u.isTecnico()).orElseThrow(EquipeService::naoEncontrado); }
     private void travar() { Exigir.existe(consultorias.travar(TenantContext.get()),EquipeService::naoEncontrado); }
     private PerfilResponse perfilResponse(Perfil p) { return new PerfilResponse(p.getId(),p.getNome(),p.getDescricao(),p.isAcessoTotal(),p.isSistema(),p.isAtivo(),p.isAcessoTotal()?CatalogoPermissoes.CODIGOS:p.getPermissoes(),usuarios.countByConsultoriaIdAndPerfilId(TenantContext.get(),p.getId()),p.getVersao(),p.isSoAlunosProprios()); }
     private UsuarioResponse usuarioResponse(Usuario u) { var p=perfil(u.getPerfilId());return new UsuarioResponse(u.getId(),u.getNome(),u.getEmail(),p.getId(),p.getNome(),u.isAtivo(),false,null,u.getUltimoLoginEm(),u.getLimiteDeAlunos()); }

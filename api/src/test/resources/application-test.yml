@@ -59,6 +59,8 @@ treinos:
     anamnese-publica-consulta-ip: 100000
     anamnese-publica-envio-ip: 100000
     anamnese-publica-foto-ip: 100000
+    # Troca do código de suporte da Central: o limite baixo tem o seu teste (SuporteDaCentralIntegrationTest, IP próprio).
+    suporte-ip: 100000
   # Fotos ligadas em toda a suíte (o bucket é um MinIO de teste, registrado por MinioDeTeste); o modo desligado tem a sua
   # classe (FotosDesligadasIntegrationTest), que sobrescreve esta chave.
   fotos:

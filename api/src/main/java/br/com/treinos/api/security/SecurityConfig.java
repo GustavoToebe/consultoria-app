@@ -14,6 +14,9 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -21,6 +24,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
@@ -45,11 +49,14 @@ public class SecurityConfig {
 
     private static final String[] ROTAS_PUBLICAS_POST = {
             "/auth/login", "/auth/refresh", "/auth/logout", "/auth/cadastro-treinador", "/auth/cadastro-treinador/confirmar",
-            "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/otp/solicitar", "/auth/otp/verificar", "/auth/login/escolher"};
+            "/auth/esqueci-senha", "/auth/redefinir-senha", "/auth/otp/solicitar", "/auth/otp/verificar", "/auth/login/escolher",
+            "/auth/suporte/trocar"};
 
     private static final String[] ROTAS_PUBLICAS = {"/publico/**", "/actuator/health", "/error"};
 
     /** As mesmas rotas do {@code permitAll} abaixo: nelas o {@link JwtAuthenticationFilter} não autentica pelo Bearer. */
+    private static final AuthorizationManager<RequestAuthorizationContext> AUTENTICADO = AuthenticatedAuthorizationManager.authenticated();
+
     static boolean rotaPublica(HttpServletRequest request) {
         String caminho = request.getRequestURI().substring(request.getContextPath().length());
         return caminho.startsWith("/publico/") || "/actuator/health".equals(caminho) || "/error".equals(caminho)
@@ -139,7 +146,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, ROTAS_PUBLICAS_POST).permitAll()
                         .requestMatchers(ROTAS_PUBLICAS).permitAll()
-                        .anyRequest().authenticated())
+                        // Sessão de suporte da Central: as escritas de SessaoDeSuporte.barrada dão 403; o resto, autenticado.
+                        .anyRequest().access((autenticacao, contexto) ->
+                                SessaoDeSuporte.barrada(autenticacao.get(), contexto.getRequest()) ? new AuthorizationDecision(false)
+                                        : AUTENTICADO.authorize(autenticacao, contexto)))
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 // Credencial exclusiva de coleta (Authorization: Monitoring <token>); só vale em /monitoramento/metrics.
                 .addFilterBefore(new MonitoramentoFilter(monitoramentoToken), JwtAuthenticationFilter.class);
@@ -162,7 +172,7 @@ public class SecurityConfig {
                     || "/auth/cadastro-treinador/confirmar".equals(caminho)
                     || "/auth/esqueci-senha".equals(caminho) || "/auth/redefinir-senha".equals(caminho)
                     || "/auth/otp/solicitar".equals(caminho) || "/auth/otp/verificar".equals(caminho)
-                    || caminho.startsWith("/publico/")) {
+                    || "/auth/suporte/trocar".equals(caminho) || caminho.startsWith("/publico/")) {
                 return false;
             }
             if (caminho.startsWith("/auth/")) {

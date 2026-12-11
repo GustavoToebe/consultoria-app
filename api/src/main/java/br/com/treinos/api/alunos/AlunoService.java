@@ -199,7 +199,7 @@ public class AlunoService {
     private void exigirResponsavel(UUID id) {
         boolean daEquipe = usuarios.findById(id)
                 .filter(u -> u.getConsultoriaId() != null && u.getConsultoriaId().equals(br.com.treinos.api.tenant.TenantContext.get())
-                        && u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR)
+                        && u.getPapel() == br.com.treinos.api.auth.Papel.TREINADOR && !u.isTecnico())
                 .isPresent();
         if (!daEquipe) throw new NaoEncontradoException("Responsável não encontrado.");
     }
@@ -211,7 +211,7 @@ public class AlunoService {
         if (!f.atualizacao().isEmpty() && !resto.isEmpty()) {
             Map<UUID, String> fases = new HashMap<>();
             for (List<UUID> lote : lotes(resto)) {
-                atualizacoes.linhasDosAlunos(lote).forEach(l -> fases.put(l.alunoId(),
+                linhasDaLista(lote).forEach((aluno, l) -> fases.put(aluno,
                         RegrasAtualizacao.calcular(hoje, l.data(), l.atrasoAte(), l.estado()).fase()));
             }
             resto = resto.stream().filter(a -> f.atualizacao().contains(fases.getOrDefault(a.getId(), FiltrosDaListaDeAlunos.SEM_PASTA))).toList();
@@ -263,12 +263,26 @@ public class AlunoService {
         }
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Map<UUID, SituacaoAtualizacao> situacoes = new HashMap<>();
-        atualizacoes.linhasDosAlunos(ids).forEach(l -> {
+        linhasDaLista(ids).forEach((aluno, l) -> {
             var r = RegrasAtualizacao.calcular(hoje, l.data(), l.atrasoAte(), l.estado());
-            situacoes.put(l.alunoId(), new SituacaoAtualizacao(l.atualizacaoId(), r.fase(), l.data(), r.diasParaData(),
+            situacoes.put(aluno, new SituacaoAtualizacao(l.atualizacaoId(), r.fase(), l.data(), r.diasParaData(),
                     r.diasDeAtraso(), l.atrasoAte()));
         });
         return situacoes;
+    }
+
+    /**
+     * A linha de atualização de cada aluno na lista: a da pasta vigente ou, se ela não espera revisão e há uma ENVIADA de
+     * pasta anterior, a mais antiga dessas. Assim filtro, grupo e selo "Para revisar" da lista batem com a fila de
+     * Atualizações e com os Números (a mesma {@code AtualizacaoRepository.ENVIADAS}). Duas consultas por lote.
+     */
+    private Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> linhasDaLista(List<UUID> ids) {
+        Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> porAluno = new HashMap<>();
+        atualizacoes.linhasDosAlunos(ids).forEach(l -> porAluno.put(l.alunoId(), l));
+        // Vêm da mais antiga para a mais nova: a primeira ENVIADA fica; a vigente ENVIADA nunca é trocada.
+        atualizacoes.enviadasDosAlunos(ids).forEach(e -> porAluno.merge(e.alunoId(), e,
+                (atual, enviada) -> "ENVIADA".equals(atual.estado()) ? atual : enviada));
+        return porAluno;
     }
 
     @Transactional
@@ -294,8 +308,9 @@ public class AlunoService {
             if (r.metaDoPeso() != null) aluno.alterarMetaDoPeso(r.metaDoPeso().paraMeta());
         }
         var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if(auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu) aluno.alterarResponsavel(eu.usuarioId());
-        else usuarios.findByConsultoriaIdAndPapelOrderByNomeAsc(br.com.treinos.api.tenant.TenantContext.get(),br.com.treinos.api.auth.Papel.TREINADOR).stream().findFirst().ifPresent(u -> aluno.alterarResponsavel(u.getId()));
+        UUID responsavel=usuarios.responsavelDosNovos(br.com.treinos.api.tenant.TenantContext.get(),
+                auth!=null && auth.getPrincipal() instanceof br.com.treinos.api.security.UsuarioAutenticado eu ? eu : null);
+        if(responsavel!=null) aluno.alterarResponsavel(responsavel);
         definirResponsavel(aluno,r.responsavelId());
         // O responsável final (o criador ou o escolhido) recebe um aluno ativo novo: só ele é conferido (D7, D8).
         limiteDoTreinador.exigirVaga(aluno.getResponsavelId(), 1, null);
@@ -532,7 +547,7 @@ public class AlunoService {
     /** O responsável de um aluno: treinador ativo da consultoria da sessão (404 se não for). Usado também pelo lote. */
     Usuario responsavelValido(UUID id) {
         return usuarios.findById(id).filter(v -> v.getConsultoriaId().equals(br.com.treinos.api.tenant.TenantContext.get())
-                && v.isAtivo() && v.getPapel()==br.com.treinos.api.auth.Papel.TREINADOR)
+                && v.isAtivo() && v.getPapel()==br.com.treinos.api.auth.Papel.TREINADOR && !v.isTecnico())
                 .orElseThrow(() -> new NaoEncontradoException("Responsável não encontrado."));
     }
 

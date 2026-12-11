@@ -242,9 +242,10 @@ public class AtualizacaoService {
     /**
      * Item das listas do treinador: sem modelo, respostas nem resumo (isso é do detalhe). {@code pontosDeAtencao}: quantos pontos
      * de atenção a atualização teve no envio; nulo com a chave desligada ou ainda não enviada (nunca um 0 inventado).
+     * {@code pastaAnterior}: enviada de uma pasta que não é mais a vigente (só em "Para revisar"; a tela diz "Plano anterior").
      */
     public record ItemDaLista(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
-            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao) { }
+            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior) { }
     private record Classificada(LinhaAtualizacao linha, RegrasAtualizacao.Situacao regras, Long pontos) { }
     /**
      * Lista e contadores do painel saem da mesma consulta e da mesma classificação, para nunca divergirem.
@@ -308,7 +309,7 @@ public class AtualizacaoService {
         exigirPeriodo(f.de(), f.ate());
         return classificar(f).stream().filter(c -> pertence(situacao, c, f.de(), f.ate())).map(c -> new ItemDaLista(
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
-            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos())).toList();
+            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior())).toList();
     }
     /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
     public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
@@ -353,13 +354,24 @@ public class AtualizacaoService {
      */
     public record LeituraDoPainel(Map<String,Long> contagem, java.util.Set<UUID> alunosComPastaVigente) { }
 
-    /** Uma consulta só ({@code linhasDoPainel}) para as duas respostas do painel. */
+    /** As mesmas duas consultas da lista ({@link #linhas}) para as duas respostas do painel. */
     @Transactional(readOnly = true)
     public LeituraDoPainel leituraDoPainel(UUID responsavelId) {
-        List<LinhaAtualizacao> linhas = atualizacoes.linhasDoPainel(responsavelId);
+        List<LinhaAtualizacao> vigentes = atualizacoes.linhasDoPainel(responsavelId);
         FiltroDaLista f = FiltroDaLista.de(responsavelId, null, null);
-        return new LeituraDoPainel(contagem(f, classificar(f, linhas)),
-            linhas.stream().map(LinhaAtualizacao::alunoId).collect(java.util.stream.Collectors.toSet()));
+        return new LeituraDoPainel(contagem(f, classificar(f, linhas(vigentes, responsavelId))),
+            vigentes.stream().map(LinhaAtualizacao::alunoId).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    /**
+     * As linhas que lista, contagens e painel classificam: as da pasta vigente que não esperam revisão (atrasadas, avisos,
+     * próximas) e, para "Para revisar", toda ENVIADA do escopo, inclusive de pasta anterior ({@code AtualizacaoRepository.enviadas},
+     * a mesma consulta dos Números). Duas consultas por leitura, sem N+1.
+     */
+    private List<LinhaAtualizacao> linhas(List<LinhaAtualizacao> vigentes, UUID responsavelId) {
+        List<LinhaAtualizacao> todas = new java.util.ArrayList<>(vigentes.stream().filter(l -> !"ENVIADA".equals(l.estado())).toList());
+        todas.addAll(atualizacoes.enviadas(responsavelId));
+        return todas;
     }
     /**
      * Um responsável só vai à consulta (como o "Meus"); vários, ou "sem responsável", leem o escopo inteiro e recortam
@@ -368,7 +380,7 @@ public class AtualizacaoService {
     private List<Classificada> classificar(FiltroDaLista f) {
         FiltrosDeLista.Responsaveis r = f.responsaveis();
         UUID unico = r.ids().size() == 1 && !r.semResponsavel() ? r.ids().iterator().next() : null;
-        List<Classificada> todas = classificar(f, atualizacoes.linhasDoPainel(unico));
+        List<Classificada> todas = classificar(f, linhas(atualizacoes.linhasDoPainel(unico), unico));
         // Pontos de atenção na mesma leitura (uma consulta agrupada), para lista, página e contagens nunca divergirem.
         var pontos = atencao.contagens(todas.stream().filter(AtualizacaoService::enviada).map(c -> c.linha().atualizacaoId()).toList());
         if (pontos == null) return todas;
