@@ -1,7 +1,7 @@
 import type { Configuracao } from '../api/tipos';
 import { agrupar } from './agrupamento';
 import { exercicio, serie, sessao, tecnica } from './exemplosDeTreino.apoioTeste';
-import { grupoComSerie, linhaDoExercicio, nomeCurtoDoTipo, nomesCurtosDosTipos, proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema, uidDaAbaAposMudar } from './inspetorDoTreino';
+import { grupoComSerie, linhaDoExercicio, nomeCurtoDoTipo, nomesCurtosDosTipos, proximaSelecao, resumoDaSessaoPorContagem, SEM_GRUPO, serieDoProblema, uidDaAbaAposMudar } from './inspetorDoTreino';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { novaSerieDeCardio } from './editorTreino';
 
@@ -111,7 +111,7 @@ describe('resumoDaSessaoPorContagem', () => {
     ]);
   });
 
-  it('grupo sem texto ou nulo vira "—" e fica por último; os demais em ordem alfabética do português', () => {
+  it('grupo sem texto ou nulo vira "Sem grupo" e fica por último; os demais em ordem alfabética do português', () => {
     const s = sessao('s', [
       exercicio('sem', { series: [trabalho('a')] }),
       exercicio('vazio', { series: [trabalho('b')] }),
@@ -122,11 +122,18 @@ describe('resumoDaSessaoPorContagem', () => {
     expect(r.porGrupoMuscular).toEqual([
       { grupo: 'Ábdomen', seriesDeTrabalho: 1 },
       { grupo: 'Costas', seriesDeTrabalho: 1 },
-      { grupo: '—', seriesDeTrabalho: 2 },
+      { grupo: 'Sem grupo', seriesDeTrabalho: 2 },
     ]);
   });
 
-  it('exercício sem série de trabalho não cria grupo, nem "—"', () => {
+  it('"Sem grupo" fica por último mesmo com grupo que vem depois dele no alfabeto (11/12)', () => {
+    const s = sessao('s', [exercicio('sem', { series: [trabalho('a')] }), exercicio('triceps', { series: [trabalho('b'), trabalho('c')] })]);
+    const r = resumoDaSessaoPorContagem(s, null, (e) => (e.uid === 'triceps' ? 'Tríceps' : null));
+    expect(r.porGrupoMuscular.map((g) => g.grupo)).toEqual(['Tríceps', SEM_GRUPO]);
+    expect(SEM_GRUPO).toBe('Sem grupo');
+  });
+
+  it('exercício sem série de trabalho não cria grupo, nem "Sem grupo"', () => {
     const s = sessao('s', [exercicio('sem', { series: [aquecimento('a')] }), exercicio('supino', { series: [aquecimento('b')] })]);
     const r = resumoDaSessaoPorContagem(s, null, grupoDe);
     expect(r.porGrupoMuscular).toEqual([]);

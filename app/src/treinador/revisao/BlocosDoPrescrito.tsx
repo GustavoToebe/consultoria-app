@@ -1,11 +1,12 @@
-import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronUp } from 'lucide-react-native';
 import { type ReactNode, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { Divisor } from '../../ui/Divisor';
 import { elementoDaWeb, FaixaRolavel } from '../../ui/FaixaRolavel';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
@@ -14,7 +15,7 @@ import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
  * Os blocos do "Prescrição no envio" (ajustes de 11/12 em `docs/planos/prescricao-no-envio-10-12.md`): cada dia do treino,
  * cada refeição e cada momento dos suplementos é um bloco (poço `superficie2`, contorno `divisor`, cantos de controle) com
  * o cabeçalho numa faixa `superficie3`. Dias e refeições abrem e fecham (nascem abertos, D5) e têm atalhos no topo da aba,
- * numa `FaixaRolavel`, com "Recolher todos / Expandir todos" na mesma linha.
+ * numa `FaixaRolavel`, com o ícone de recolher/expandir todos na mesma linha.
  */
 
 export interface BlocosRecolhiveis {
@@ -97,7 +98,9 @@ export interface TextosDoRecolher { genero: 'o' | 'a'; oQue: string }
 
 /**
  * Atalhos dos blocos ("Seg Ter … Dom"; "R1 R2 R3") numa `FaixaRolavel` (parada quando cabem) e, encostado à direita na
- * mesma linha, "Recolher todos / Expandir todos". O atalho abre o bloco fechado e rola até ele.
+ * mesma linha, fora da faixa e depois de um fio vertical, o ícone de "Expandir todos" (algum bloco fechado) ou "Recolher
+ * todos" (todos abertos), com o texto na dica e no nome acessível (ajuste de 11/12: o botão de texto roubava os atalhos).
+ * O atalho abre o bloco fechado e rola até ele.
  */
 export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recolher }: {
   atalhos: AtalhoDoBloco[]; estado: BlocosRecolhiveis; margem: number; rotuloDoGrupo: string; recolher: TextosDoRecolher;
@@ -112,7 +115,7 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
     // O bloco fechado abre antes de rolar: espera o desenho do conteúdo para a conta da posição valer.
     requestAnimationFrame(() => rolarAteOBloco(estado.no(a.chave), margem, !reduzido));
   };
-  const todos = `tod${recolher.genero}s`;
+  const acao = `${estado.todosAbertos ? 'Recolher' : 'Expandir'} tod${recolher.genero}s`;
   return (
     <View style={estilos.linha}>
       {comAtalhos ? (
@@ -129,9 +132,11 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
         </FaixaRolavel>
       ) : <View style={estilos.faixa} />}
       {temBlocos ? (
-        <Botao rotulo={estado.todosAbertos ? `Recolher ${todos}` : `Expandir ${todos}`}
-          rotuloAcessivel={`${estado.todosAbertos ? 'Recolher' : 'Expandir'} ${todos} ${recolher.genero}s ${recolher.oQue}`}
-          tipo="fantasma" tamanho="pequeno" aoTocar={estado.alternarTodos} style={estilos.recolher} />
+        <View testID="recolher-todos" ref={(no) => elementoDaWeb(no)?.setAttribute('title', acao)} style={estilos.recolher}>
+          {comAtalhos ? <Divisor style={estilos.fio} /> : null}
+          <IconeBotao Icone={estado.todosAbertos ? ChevronsDownUp : ChevronsUpDown} rotulo={`${acao} ${recolher.genero}s ${recolher.oQue}`}
+            cor={cores.textoSuave} aoTocar={estado.alternarTodos} />
+        </View>
       ) : null}
     </View>
   );
@@ -187,7 +192,8 @@ export const estiloDoTituloDoBloco = { fontFamily: fontes.semi, fontSize: 15, li
 const ANEL = 4;
 
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  // Vão de `ANEL`: a rolagem passa 4 px da faixa (o anel de foco do último atalho) e encosta no fio.
+  linha: { flexDirection: 'row', alignItems: 'center', gap: ANEL },
   faixa: { flex: 1, minWidth: 0 },
   // A rolagem corta o anel de foco (2 px + 2 px de folga, global.css): a folga entra no conteúdo e sai na margem.
   rolagem: { margin: -ANEL },
@@ -196,7 +202,10 @@ const estilos = StyleSheet.create({
   // Alvo de 44 × 44; hover no `sobre`, foco no anel do app.
   atalho: { minWidth: ALVO_TOQUE, minHeight: ALVO_TOQUE, paddingHorizontal: espaco(0.75), alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   textoDoAtalho: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
-  recolher: { flexShrink: 0, alignSelf: 'center' },
+  // O fio separa o ícone dos atalhos (não é mais um atalho) e encosta no alvo de 44 dele (o desenho tem 12 px de folga
+  // dentro): sete atalhos de 44 + fio + ícone cabem nos 358 do conteúdo do apoio de 400. O ícone fica fora da faixa que rola.
+  fio: { width: 1, height: espaco(3) },
+  recolher: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   // Sem `overflow: hidden` (cortaria o anel de foco do cabeçalho): a faixa tem os cantos de dentro.
   bloco: { borderRadius: RAIO_CONTROLE },
   cantosDeCima: { borderTopLeftRadius: RAIO_CONTROLE - 1, borderTopRightRadius: RAIO_CONTROLE - 1 },
