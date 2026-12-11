@@ -35,7 +35,7 @@ export interface Novidade {
   resumo: string;
   /** Markdown curto (o renderizador seguro está em `markdown.ts`). */
   corpo: string;
-  /** PRs ligados a esta novidade (`npm run novidades:pendentes`). */
+  /** PRs ligados a esta novidade (`node scripts/novidades/pendentes.mjs`). */
   prs: number[];
 }
 
@@ -291,7 +291,7 @@ export function lerTodas(arquivos: readonly { nome: string; conteudo: string }[]
 /** O texto do módulo gerado (`src/novidades/gerado/novidades.ts`), igual no gerador e no teste de sincronia. */
 export function moduloGerado(novidades: readonly Novidade[]): string {
   return [
-    '// Gerado por `npm run novidades:gerar` a partir de app/novidades/*.md. Não edite à mão: edite o .md e gere de novo.',
+    '// Gerado por `node scripts/novidades/gerar.mjs` a partir de app/novidades/*.md. Não edite à mão: edite o .md e gere de novo.',
     "import type { Novidade } from '../leitura';",
     '',
     `export const NOVIDADES: readonly Novidade[] = ${JSON.stringify(novidades, null, 2)};`,

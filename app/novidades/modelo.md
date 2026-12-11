@@ -15,7 +15,7 @@ video: https://www.youtube.com/watch?v=XXXXXXXXXXX   # opcional: https; só o Yo
 capitulos:                          # opcional, só com `video`
   - { tempo: "0:00", titulo: "Onde fica" }
   - { tempo: "1:05", titulo: "Como usar" }
-prs: [123]                          # PRs que esta novidade cobre (o `npm run novidades:pendentes` usa)
+prs: [123]                          # PRs que esta novidade cobre (o `node scripts/novidades/pendentes.mjs` usa)
 ---
 Corpo opcional, aberto pelo "Ler mais". Markdown simples: parágrafos, **negrito**, __sublinhado__, títulos `##`, listas com `-`
 e links [assim](/treinador/agenda) para rota interna ou https. HTML não é aceito.

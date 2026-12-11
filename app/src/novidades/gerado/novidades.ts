@@ -1,4 +1,4 @@
-// Gerado por `npm run novidades:gerar` a partir de app/novidades/*.md. Não edite à mão: edite o .md e gere de novo.
+// Gerado por `node scripts/novidades/gerar.mjs` a partir de app/novidades/*.md. Não edite à mão: edite o .md e gere de novo.
 import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
