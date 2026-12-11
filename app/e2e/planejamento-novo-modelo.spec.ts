@@ -22,7 +22,8 @@ const COLECOES: PastaModelo[] = [
 const [HIPERTROFIA] = COLECOES;
 const ID_NOVO = 'r0000000-0000-4000-8000-000000000099';
 /** O editor do modelo abre com o `?modo=` escolhido na folha (semana e dia de treino). */
-const URL_DO_NOVO = new RegExp(`/treinador/planejamento/modelo/${ID_NOVO}([?]|$)`);
+// O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+const URL_DO_NOVO = new RegExp(`/treinador/planejamento/modelo/${ID_NOVO}/editar([?]|$)`);
 const MODELOS: Receita[] = [
   { id: 'r0000000-0000-4000-8000-000000000001', tipo: 'PLANO_TREINO', origem: 'CONSULTORIA', nome: 'Semana de hipertrofia', descricao: null, conteudo: null, ordem: 1, pastaId: HIPERTROFIA.id, versao: 1 },
 ];

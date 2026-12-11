@@ -54,7 +54,7 @@ async function abrir(page: Page, series: Serie[], tema: Tema = 'CLARO', putFalha
       return json(route, atual);
     },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return { ...api, salvo: () => (api.pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo as { conteudo: ConteudoTreino }).conteudo.sessoes[0].exercicios[0].series };
 }

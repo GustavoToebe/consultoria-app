@@ -3,13 +3,14 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_LISTA } from '../../tema/tokens';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Copy, Ellipsis, Eye, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Copy, Ellipsis, Library, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import { alterarReceita, criarReceita, duplicarReceita, excluirReceita, listarPastasModelos, listarReceitas } from '../../api/rotas';
 import type { Receita, TipoReceita } from '../../api/tipos';
 import { agruparPorColecao, filtrarModelos, resumoDeModelos } from '../../dominio/colecoes';
 import { fatiarGrupos, paginaDoEndereco, paginar, textoDaPagina } from '../../dominio/paginacao';
 import { mensagemCopiaCriada } from '../../dominio/planoDoAluno';
+import { rotaDoEditorDoModelo, rotaDoModelo } from '../../dominio/permissoes';
 import { AplicarAoAluno } from './AplicarAoAluno';
 import { FolhaColecoes } from './FolhaColecoes';
 import { FolhaNovoModelo } from './FolhaNovoModelo';
@@ -183,7 +184,7 @@ export function TelaPlanejamento() {
           <IconeBotao Icone={Pencil} rotulo={`Renomear coleção ${g.rotulo}`} aoTocar={() => setOrganizar({ editarId: colecao.id })} />
         </> : undefined} />}>
         {aberto ? <ListaEmColunas minimo={MINIMO_DA_COLUNA_COM_ACOES}>{g.itens.map((r) => <LinhaDeModelo key={r.id} modelo={r} aplicavel={uso.aplicavel && podeAplicarModelo(r.tipo, pode)}
-          ocupado={ocupado === r.id} aoAplicar={() => setAplicar(r)} aoEditar={() => router.push(`/treinador/planejamento/modelo/${r.id}`)}
+          ocupado={ocupado === r.id} aoAplicar={() => setAplicar(r)} aoVer={() => router.push(rotaDoModelo(r.id))} aoEditar={() => router.push(rotaDoEditorDoModelo(r.id))}
           aoMenu={pode('MODELO_ALTERAR') ? () => setMenu(r) : undefined} />)}</ListaEmColunas> : null}
       </Cartao></InicioDaPaginacao>;
     })}
@@ -217,7 +218,7 @@ export function TelaPlanejamento() {
         const colar = colarAoCriar && (tipo === 'PLANO_TREINO' || tipo === 'SESSAO_TREINO');
         secoes.abrir(chaveDaColecao(tipo, pastaId));
         fecharFormulario(); modelos.recarregar();
-        router.push({ pathname: '/treinador/planejamento/modelo/[id]', params: { id: novo.id, ...(colar ? { colar: '1' } : {}), ...(modo ? { modo } : {}) } });
+        router.push({ pathname: '/treinador/planejamento/modelo/[id]/editar', params: { id: novo.id, ...(colar ? { colar: '1' } : {}), ...(modo ? { modo } : {}) } });
       } else { await alterarReceita(formulario.id, { ...formulario, nome, descricao, pastaId }); secoes.abrir(chaveDaColecao(formulario.tipo, pastaId)); fecharFormulario(); modelos.recarregar(); }
     }} /> : null}
     {organizar ? <FolhaColecoes colecoes={colecoes.dados} erroDasColecoes={colecoes.erro} modelos={modelos.erro ? undefined : modelos.dados} inicialId={organizar.editarId}
@@ -236,16 +237,15 @@ export function TelaPlanejamento() {
  * do tipo) e o resto no menu ⋯. No PC tudo numa linha; no celular, textos em cima e ações embaixo. Onde usar as
  * peças vai uma vez só, na descrição do cartão do tipo.
  */
-function LinhaDeModelo({ modelo: r, aplicavel, ocupado, aoAplicar, aoEditar, aoMenu }: {
+function LinhaDeModelo({ modelo: r, aplicavel, ocupado, aoAplicar, aoVer, aoEditar, aoMenu }: {
   modelo: Receita; aplicavel: boolean; ocupado: boolean;
-  aoAplicar: () => void; aoEditar: () => void; aoMenu?: () => void;
+  aoAplicar: () => void; aoVer: () => void; aoEditar: () => void; aoMenu?: () => void;
 }) {
-  const podeAlterar = useSessao().pode('MODELO_ALTERAR');
-  return <LinhaDaLista titulo={r.nome} metadados={metadadosDoModelo(r.tipo, r.conteudo)} descricao={descricaoDoModelo(r)} acoes={<>
+  // O nome abre a visualização (D6), para quem edita e para quem só vê; "Editar" continua na linha só com MODELO_ALTERAR.
+  return <LinhaDaLista titulo={r.nome} metadados={metadadosDoModelo(r.tipo, r.conteudo)} descricao={descricaoDoModelo(r)}
+    aoTocarTextos={aoVer} rotuloDosTextos={`Ver ${r.nome}`} acoes={<>
     {aplicavel ? <Permitido codigo="MODELO_APLICAR"><Botao rotulo="Aplicar ao aluno" tipo="secundario" aoTocar={aoAplicar} /></Permitido> : null}
     <Permitido codigo="MODELO_ALTERAR"><Botao rotulo="Editar" tipo="secundario" Icone={Pencil} carregando={ocupado} aoTocar={aoEditar} /></Permitido>
-    {/* Só ver (R1130-C26): a mesma rota abre o modelo em leitura. */}
-    {podeAlterar ? null : <Botao rotulo="Ver" rotuloAcessivel={`Ver ${r.nome}`} tipo="secundario" Icone={Eye} aoTocar={aoEditar} />}
     {aoMenu ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações de ${r.nome}`} desabilitado={ocupado} aoTocar={aoMenu} /> : null}
   </>} />;
 }

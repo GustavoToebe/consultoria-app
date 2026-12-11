@@ -44,7 +44,7 @@ async function abrirDieta(page: Page, escuro = false) {
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DIETA },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
   return api;
 }
@@ -166,7 +166,7 @@ async function abrirTreino(page: Page, escuro = false) {
     'GET /receitas': { corpo: [] },
     [`GET /receitas/${ID_MODELO}`]: (_p, route) => json(route, modelo),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return api;
 }

@@ -1,10 +1,11 @@
-import { Pencil } from 'lucide-react-native';
+import { FileText, Pencil } from 'lucide-react-native';
 import { useState, type ComponentProps } from 'react';
 import { Platform, View } from 'react-native';
 
 import { alterarReceita } from '../../api/rotas';
 import type { Receita } from '../../api/tipos';
 import type { SituacaoDoEditor } from '../../dominio/barraDoEditor';
+import { textoDoResumo, trazerMobilidadeParaOEditor } from '../../dominio/importarMobilidadeDeTexto';
 import { type ConteudoMobilidade, mobilidadeParaApi, mobilidadeValida, normalizarMobilidade } from '../../dominio/mobilidade';
 import { resumoDaMobilidade, textoDasPendencias } from '../../dominio/resumoDaMobilidade';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
@@ -18,10 +19,12 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModelo } from '../plano/TopoModelo';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
+import { FolhaColarMobilidade } from './FolhaColarMobilidade';
 import { SecoesDeMobilidade } from './SecoesDeMobilidade';
 
 const DESCRICAO = 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.';
@@ -51,6 +54,9 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   // O lápis do título abre "Sobre o modelo" e leva o foco ao Nome: cada toque é um pedido novo.
   const [pedidoDoNome, setPedidoDoNome] = useState(0);
   const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
+  // Colar mobilidade (11/12): sem histórico aqui, o Desfazer é a faixa logo acima das seções, como no plano do aluno.
+  const [colando, setColando] = useState(false);
+  const [desfazer, setDesfazer] = useState<Desfazer<ConteudoMobilidade> | null>(null);
   useGuardaDeSaida(pendente);
   const { avisar } = useAviso();
   const cabecalhoUnico = useCabecalhoUnico();
@@ -96,7 +102,12 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
       cabecalho={cabecalhoUnico ? topo(true) : <Cabecalho {...doModelo} />}
       barra={cabecalhoUnico ? null : topo(false)}>
       {erro ? <Botao rotulo="Recarregar modelo (descartar alterações)" tipo="secundario" aoTocar={aoRecarregar} /> : null}
+      {desfazer ? (
+        <BarraDesfazer desfazer={desfazer} aoFechar={() => setDesfazer(null)}
+          aoDesfazer={() => { const anterior = desfazer.conteudo; setDesfazer(null); mudar(anterior); }} />
+      ) : null}
       <SecoesDeMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara}
+        acoes={<Botao rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} />}
         sobre={{
           pedidoDoNome,
           campos: {
@@ -106,6 +117,20 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
             aoMudarDescricao: (v) => { setDescricao(v); setPendente(true); },
           },
         }} />
+      {colando ? (
+        <FolhaColarMobilidade
+          conteudo={mob}
+          aoFechar={() => setColando(false)}
+          aoTrazer={(lidas) => {
+            if (lidas.length === 0) return;
+            setColando(false);
+            setDesfazer({ rotulo: 'Mobilidade colada trazida para o editor.', conteudo: mob });
+            mudar(trazerMobilidadeParaOEditor(mob, lidas));
+            setIrPara((p) => ({ uids: [lidas[0].uid], vez: (p?.vez ?? 0) + 1 }));
+            avisar(`Mobilidade trazida: ${textoDoResumo({ secoes: lidas.length, itens: lidas.reduce((n, s) => n + s.itens.length, 0) })}. Confira e salve o modelo.`, 'sucesso');
+          }}
+        />
+      ) : null}
     </TelaDoEditor>
   );
 }

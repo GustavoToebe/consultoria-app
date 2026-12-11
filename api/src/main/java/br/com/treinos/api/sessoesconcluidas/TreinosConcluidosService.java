@@ -140,16 +140,15 @@ public class TreinosConcluidosService {
                 .filter(s -> f.alunoId() == null || f.alunoId().equals(s.getAlunoId()))
                 .filter(s -> daTag == null || daTag.contains(s.getAlunoId()))
                 .toList();
-        List<Aluno> doRecorte = recorte.stream().map(SessaoConcluida::getAlunoId).distinct().map(porId::get).toList();
-        Map<ChaveDaSessao, List<SerieComRecorde>> recordes = doRecorte.isEmpty() ? Map.of() : recordesDaSemana.porSessao(doRecorte, hoje);
-        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = new HashSet<>();
-        for (List<UUID> lote : AlunoService.lotesDeIds(doRecorte.stream().map(Aluno::getId).toList())) {
-            comNota.addAll(notas.sessoesComNotaDosAlunos(lote, p.de(), p.ate()));
-        }
+        // Recordes e notas são por aluno: o filtro precisa do recorte inteiro; sem ele, bastam os alunos da página (mesmo resultado).
+        Map<UUID, IndiceVersao> versoes = new HashMap<>();
+        List<Aluno> doRecorte = alunosDe(recorte, porId);
+        Map<ChaveDaSessao, List<SerieComRecorde>> recordesDoRecorte = f.comRecorde() ? recordes(doRecorte, hoje, versoes) : null;
+        Set<NotaDeExercicioRepository.ChaveDaSessao> notasDoRecorte = f.comObservacao() ? comNota(doRecorte, p) : null;
 
         List<SessaoConcluida> filtradas = recorte.stream()
-                .filter(s -> !f.comRecorde() || recordes.containsKey(chave(s)))
-                .filter(s -> !f.comObservacao() || comNota.contains(chaveDaNota(s)))
+                .filter(s -> recordesDoRecorte == null || recordesDoRecorte.containsKey(chave(s)))
+                .filter(s -> notasDoRecorte == null || notasDoRecorte.contains(chaveDaNota(s)))
                 .sorted(Comparator.comparing(SessaoConcluida::getData).reversed()
                         .thenComparing(TreinosConcluidosService::fim, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing((SessaoConcluida s) -> porId.get(s.getAlunoId()).getNome(), String.CASE_INSENSITIVE_ORDER)
@@ -157,19 +156,22 @@ public class TreinosConcluidosService {
                 .toList();
         int de = (int) Math.min((long) pag * tam, filtradas.size());
         List<SessaoConcluida> daPagina = filtradas.subList(de, Math.min(de + tam, filtradas.size()));
+        List<Aluno> alunosDaPagina = alunosDe(daPagina, porId);
+        Map<ChaveDaSessao, List<SerieComRecorde>> recordes = recordesDoRecorte != null ? recordesDoRecorte : recordes(alunosDaPagina, hoje, versoes);
+        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = notasDoRecorte != null ? notasDoRecorte : comNota(alunosDaPagina, p);
 
-        List<TreinoConcluido> itens = montar(daPagina, porId, recordes, comNota, p);
+        List<TreinoConcluido> itens = montar(daPagina, porId, recordes, comNota, p, versoes);
         return new PaginaDeTreinosConcluidos(p.de(), p.ate(), doPeriodo.size(), filtradas.size(), pag, tam, opcoes, itens);
     }
 
     private List<TreinoConcluido> montar(List<SessaoConcluida> daPagina, Map<UUID, Aluno> porId,
                                          Map<ChaveDaSessao, List<SerieComRecorde>> recordes,
-                                         Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, Periodo p) {
+                                         Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, Periodo p, Map<UUID, IndiceVersao> versoes) {
         if (daPagina.isEmpty()) {
             return List.of();
         }
-        List<SessaoConcluidaLinha> linhas = sessoes.linhas(daPagina, comNota, AcessoAtual.pode("ALUNO_SENSIVEL_LER"));
-        Map<UUID, IndiceVersao> porVersao = indices.carregar(daPagina.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
+        List<SessaoConcluidaLinha> linhas = sessoes.linhas(daPagina, comNota, AcessoAtual.pode("ALUNO_SENSIVEL_LER"), versoes);
+        Map<UUID, IndiceVersao> porVersao = indices.carregar(versoes, daPagina.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<ChaveDaSessao, Long> feitas = new HashMap<>();
         execucoes.seriesFeitasPorSessao(daPagina.stream().map(SessaoConcluida::getAlunoId).distinct().toList(), p.de(), p.ate())
                 .forEach(x -> feitas.put(new ChaveDaSessao(x.alunoId(), x.planoVersaoId(), x.sessaoUid(), x.data()), x.feitas()));
@@ -185,6 +187,22 @@ public class TreinosConcluidosService {
                     indice == null ? null : indice.seriesDaSessao(s.getSessaoUid()), doTreino, comNota.contains(chaveDaNota(s))));
         }
         return itens;
+    }
+
+    private static List<Aluno> alunosDe(List<SessaoConcluida> lista, Map<UUID, Aluno> porId) {
+        return lista.stream().map(SessaoConcluida::getAlunoId).distinct().map(porId::get).toList();
+    }
+
+    private Map<ChaveDaSessao, List<SerieComRecorde>> recordes(List<Aluno> lista, LocalDate hoje, Map<UUID, IndiceVersao> versoes) {
+        return lista.isEmpty() ? Map.of() : recordesDaSemana.porSessao(lista, hoje, versoes);
+    }
+
+    private Set<NotaDeExercicioRepository.ChaveDaSessao> comNota(List<Aluno> lista, Periodo p) {
+        Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = new HashSet<>();
+        for (List<UUID> lote : AlunoService.lotesDeIds(lista.stream().map(Aluno::getId).toList())) {
+            comNota.addAll(notas.sessoesComNotaDosAlunos(lote, p.de(), p.ate()));
+        }
+        return comNota;
     }
 
     private static ChaveDaSessao chave(SessaoConcluida s) {

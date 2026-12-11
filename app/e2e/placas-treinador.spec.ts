@@ -168,7 +168,7 @@ async function abrirMetodologia(page: Page, o: { largura: number; tema: Tema; c:
     [`GET /receitas/${ID_METODOLOGIA}`]: { corpo: receita },
     ...rotasDaConsultoria(o.c),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_METODOLOGIA}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_METODOLOGIA}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   return api;
 }

@@ -43,7 +43,7 @@ async function abrir(page: Page) {
       return json(route, e.corpo, e.status);
     },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   // Os totais da linha "Sessões" em selos (10/12).
   for (const t of ['0 sessões', '0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
   return { api, rascunho: () => rascunho };
@@ -134,7 +134,7 @@ test('cluster sem descanso acusa e some ao preencher; o cartão do Validar não 
     // Um aviso que a validação local não dá: só o servidor o conhece (o cartão tem de largar dele ao editar).
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [{ caminho: 'sessoes[0].exercicios[0].exercicioId', mensagem: 'Exercício arquivado na biblioteca.' }] } },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
 
   // Regra de 27/11 (mantida em 01/12): só o cluster sem descanso acusa, no item e no selo das Sessões.

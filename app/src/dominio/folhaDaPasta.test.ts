@@ -1,5 +1,5 @@
 import type { PlanoResumo } from '../api/tipos';
-import { avisoDosTiposSemAcesso, motivoDosProblemas, pendentesDaPasta, periodoDaFolhaDaPasta, situacaoDaPasta, textoDasAlteracoes, tituloDaFolhaDaPasta } from './folhaDaPasta';
+import { avisoDosTiposSemAcesso, contagemDasAlteracoes, motivoDosProblemas, pendentesDaPasta, periodoDaFolhaDaPasta, situacaoDaPasta, textoDasAlteracoes, tituloDaFolhaDaPasta } from './folhaDaPasta';
 
 const HOJE = '2026-11-27';
 const VENCIDA = { id: 'f1', titulo: 'Plano 17', inicio: '2026-11-01', fim: '2026-11-11', concluidaEm: null };
@@ -65,6 +65,8 @@ describe('folha da pasta', () => {
     expect(textoDasAlteracoes(1)).toBe('1 alteração para publicar');
     expect(textoDasAlteracoes(2)).toBe('2 alterações para publicar');
     expect(textoDasAlteracoes(1, true)).toBe('Pelo menos 1 alteração para publicar');
+    expect(contagemDasAlteracoes(2)).toBe('2 alterações');
+    expect(contagemDasAlteracoes(1, true)).toBe('Pelo menos 1 alteração');
   });
 
   it('motivo do botão depois de um 422', () => {

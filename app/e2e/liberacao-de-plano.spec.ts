@@ -80,7 +80,7 @@ for (const largura of [390, 1280]) {
         return json(route, detalhe());
       },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     // Abre em "Liberar agora", com "Avisar o aluno" marcado (decisão do Gustavo).
@@ -128,7 +128,7 @@ for (const largura of [390, 1280]) {
         return json(route, detalhe());
       },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     await folha.getByRole('checkbox', { name: 'Avisar o aluno' }).click();
@@ -156,7 +156,7 @@ for (const largura of [390, 1280]) {
         return json(route, detalhe());
       },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
     await expect(folha.getByText('Nesta pasta, o treino também tem alterações que o aluno ainda não vê. Publicar só este plano não as manda; para mandar tudo, abra a pasta e use “Publicar tudo”.')).toBeVisible();
@@ -182,7 +182,7 @@ for (const largura of [390, 1280]) {
       [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { plano: dieta, rascunho: CONTEUDO, versoes: [] } },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
     await page.getByRole('dialog', { name: 'Publicar dieta' }).getByRole('button', { name: 'Abrir a pasta para publicar tudo' }).click();
     await expect(page.getByRole('dialog', { name: 'Pasta de 26/11 a 10/12' })).toBeVisible();
@@ -217,7 +217,8 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('radio', { name: 'Agendar', exact: true }).click();
     await folha.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
     await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
-    await folha.getByRole('button', { name: 'Publicar alterações (1) da pasta de 26/11 a 10/12' }).click();
+    // Com "Agendar", o botão diz "Agendar publicação (N)" (11/12).
+    await folha.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
     // O resultado sai no aviso da tela, numa frase só com o agendado que ficou como estava.
     await expect(page.getByText('Dieta publicada. 1 plano sem alteração. Agendado para 30/11: até lá, o aluno continua com o que já via.')).toBeVisible();
     await expect(page.getByText(/“Treino do Plano 18” segue agendado para 01\/12\. Sem alteração, não foi publicado de novo/)).toBeVisible();
@@ -325,7 +326,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
         [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [{ id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Plano 18', inicio: '2026-11-26', fim: '2026-12-10', concluidaEm: null, liberarEm: '2026-12-01' }] },
         [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [plano] },
       });
-      await page.goto(`/treinador/dietas/${DIETA_ID}`);
+      await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
       await page.getByRole('button', { name: 'Publicar dieta', exact: true }).click();
       const folha = page.getByRole('dialog', { name: 'Publicar dieta' });
       // Plano já agendado: a Folha abre em "Agendar" com a data gravada, e o rodapé fica à vista sem rolar.

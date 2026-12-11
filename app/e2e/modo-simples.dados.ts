@@ -179,7 +179,7 @@ export async function abrirModelo(page: Page, a: Abertura) {
       return json(route, atual);
     },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}${a.modo ? `?modo=${a.modo}` : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}/editar${a.modo ? `?modo=${a.modo}` : ''}`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true }).first()).toBeVisible();
   await expect(segmentoDoModo(page)).toBeVisible();
   return { api, salvos };

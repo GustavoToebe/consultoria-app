@@ -102,7 +102,7 @@ async function abrir(page: Page, tela: (typeof TELAS)[number], conteudo: Conteud
     });
   }
   await page.route(/i\.ytimg\.com/, (r) => r.fulfill({ status: 200, contentType: 'image/png', body: MINIATURA }));
-  await page.goto(tela === 'modelo' ? `/treinador/planejamento/modelo/${MODELO_ID}` : `/treinador/mobilidades/${MOB_ID}`);
+  await page.goto(tela === 'modelo' ? `/treinador/planejamento/modelo/${MODELO_ID}/editar` : `/treinador/mobilidades/${MOB_ID}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   await expect(page.getByRole('button', { name: /^Item 1 de / }).first()).toBeVisible();
 }

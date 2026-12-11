@@ -99,7 +99,7 @@ async function abrir(page: Page, largura: number, { escuro = false, conteudo = M
   });
   // Depois da API falsa: a rota registrada por último vale primeiro, e a dela aborta tudo o que sai da origem.
   await servirMiniatura(page);
-  await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+  await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
   await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: new RegExp(`(^|\\D)${conteudo.secoes.length} seç`) })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   return api;
@@ -121,7 +121,7 @@ async function abrirModelo(page: Page, largura: number, { escuro = false, conteu
   });
   // Depois da API falsa: a rota registrada por último vale primeiro, e a dela aborta tudo o que sai da origem.
   await servirMiniatura(page);
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   // A linha recolhível do topo do editor (o título dela é um h2 com o botão que abre e fecha).
   await expect(page.getByRole('heading', { name: 'Sobre o modelo' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);

@@ -48,7 +48,7 @@ export async function abrirModelo(page: Page, largura: number, tema: Tema = 'CLA
       return json(route, atual);
     },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true }).first()).toBeVisible();
   return api;
 }

@@ -129,7 +129,7 @@ const rotasDaComunidadeDaEquipe = async (page: Page): Promise<RespostasApi> => (
 
 export const TELAS_NOVAS: Tela[] = [
   {
-    nome: 'editor-treino', caminho: `/treinador/treinos/${PLANO_ID}`,
+    nome: 'editor-treino', caminho: `/treinador/treinos/${PLANO_ID}/editar`,
     rotas: rotasDoEditor,
     pronto: async (page) => {
       await abrirPrimeiroExercicio(page);
@@ -137,7 +137,7 @@ export const TELAS_NOVAS: Tela[] = [
     },
   },
   {
-    nome: 'usar-receita', caminho: `/treinador/treinos/${PLANO_ID}`,
+    nome: 'usar-receita', caminho: `/treinador/treinos/${PLANO_ID}/editar`,
     rotas: rotasDoEditor,
     pronto: async (page) => {
       await abrirPrimeiroExercicio(page);

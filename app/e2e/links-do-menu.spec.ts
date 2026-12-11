@@ -34,7 +34,7 @@ async function abrirEditor(page: Page, opcoes: { permissoes?: string[]; pagament
     [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: pedido.corpo, ordem: 0, pastaId: null, versao: 2 }),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   return { errosDaPagina };
 }
 
@@ -69,7 +69,8 @@ test('menu lateral: cada item é um link com href e o Ctrl+clique abre em outra 
     { timeout: 30_000 },
   ).toBe('/treinador/biblioteca');
   // A guia de origem não saiu do lugar.
-  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}`);
+  // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}/editar`);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -83,7 +84,8 @@ test('menu lateral: o clique simples navega dentro do app e, com alteração pen
 
   await page.getByRole('link', { name: 'Biblioteca', exact: true }).click();
   await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}`);
+  // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}/editar`);
   await page.getByRole('button', { name: 'Sair sem salvar' }).click();
   await expect(page).toHaveURL(/\/treinador\/biblioteca/);
   expect(errosDaPagina).toEqual([]);
@@ -111,7 +113,8 @@ test('menu lateral minimizado: Ctrl+clique num item do submenu fecha o submenu n
     () => guia.evaluate(() => new URL((performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).name).pathname).catch(() => ''),
     { timeout: 30_000 },
   ).toBe('/treinador/biblioteca');
-  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}`);
+  // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+  expect(new URL(page.url()).pathname).toBe(`/treinador/planejamento/modelo/${ID}/editar`);
   expect(errosDaPagina).toEqual([]);
 });
 

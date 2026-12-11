@@ -58,7 +58,7 @@ async function abrir(page: Page, largura: number, o: Opcoes = {}) {
       return json(route, { ...d, plano: { ...d.plano, versao: 2 }, rascunho: corpo.conteudo });
     },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return { api, salvos };
 }

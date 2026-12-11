@@ -56,7 +56,7 @@ async function abrirEditor(page: Page, rascunho: ConteudoDieta | 'erro', extra: 
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...detalhe(VAZIA), plano: { ...detalhe(VAZIA).plano, versao: 2 } } },
     ...extra,
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   return api;
 }
 
