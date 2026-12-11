@@ -159,13 +159,19 @@ export function girar(rotacao: Rotacao, sentido: Sentido): Rotacao {
   return normalizarRotacao(rotacao + (sentido === 'direita' ? 90 : -90));
 }
 
+/** O mesmo ajuste girado 90°: o centro gira junto (horário: (u, v) → (1 − v, u); anti-horário: (u, v) → (v, 1 − u)). */
+function girado(e: Enquadramento, sentido: Sentido): Enquadramento {
+  return {
+    ...e,
+    rotacao: girar(e.rotacao, sentido),
+    centroX: sentido === 'direita' ? 1 - e.centroY : e.centroY,
+    centroY: sentido === 'direita' ? e.centroX : 1 - e.centroX,
+  };
+}
+
 /** Gira mantendo no centro o mesmo ponto da foto (o centro gira junto) e o zoom. */
 export function girarAjuste(e: Enquadramento, g: Geometria, sentido: Sentido): Enquadramento {
-  const rotacao = girar(e.rotacao, sentido);
-  // Horário: (u, v) → (1 − v, u); anti-horário: (u, v) → (v, 1 − u).
-  const centroX = sentido === 'direita' ? 1 - e.centroY : e.centroY;
-  const centroY = sentido === 'direita' ? e.centroX : 1 - e.centroX;
-  return limitarAjuste({ ...e, rotacao, centroX, centroY }, g);
+  return limitarAjuste(girado(e, sentido), g);
 }
 
 export function passoDoTeclado(shift: boolean): number {
@@ -181,6 +187,17 @@ export function moverPorTeclado(e: Enquadramento, g: Geometria, direcaoX: -1 | 0
 /** Botões e `+`/`−`: um passo de 25% a partir do zoom atual, no centro do quadro. */
 export function zoomPorPasso(e: Enquadramento, g: Geometria, direcao: -1 | 1): Enquadramento {
   return limitarAjuste({ ...e, zoom: e.zoom + direcao * PASSO_DO_ZOOM }, g);
+}
+
+/** Zoom mínimo que vale em todos os quadros: o do quadro mais exigente (a foto inteira cabe nele). */
+export function zoomMinimo(foto: Tamanho, rotacao: Rotacao, quadros: readonly Tamanho[]): number {
+  if (foto.largura <= 0 || foto.altura <= 0 || quadros.length === 0) return 1;
+  return Math.max(...quadros.map((q) => limitesDoZoom(foto.largura, foto.altura, rotacao, q.largura, q.altura).minimo));
+}
+
+/** Controle deslizante: vai direto a um zoom, no centro do quadro, preso aos limites. */
+export function zoomEm(e: Enquadramento, g: Geometria, zoom: number): Enquadramento {
+  return limitarAjuste({ ...e, zoom }, g);
 }
 
 /** Roda do mouse e pinça do trackpad (que chega como roda com Ctrl): cada 100 px de roda ≈ ×1,4. */
@@ -212,4 +229,47 @@ export function ajustesDoPedido(
     if (!ehPadrao(preso)) saida.push({ fotoId, ...preso });
   }
   return saida;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Quadro = a própria foto (ajuste da foto no envio da atualização): o quadro tem as medidas da foto girada, então o zoom
+// mínimo é 1 (a foto inteira, sem faixa), aproximar recorta na mesma proporção e girar troca retrato e paisagem. O
+// recorte é aplicado no aparelho (`recorteFinal`): só o que está no quadro sai do celular.
+
+export function geometriaNoFormato(foto: Tamanho, rotacao: Rotacao): Geometria {
+  return { foto, quadro: fotoGirada(foto, rotacao) };
+}
+
+/** Gira 90° no modo "quadro = a foto": o quadro gira junto, o centro acompanha e o zoom fica. */
+export function girarNoFormato(e: Enquadramento, foto: Tamanho, sentido: Sentido): Enquadramento {
+  const novo = girado(e, sentido);
+  return limitarAjuste(novo, geometriaNoFormato(foto, novo.rotacao));
+}
+
+/** O que aplicar na foto (nesta ordem): girar `rotacao` graus no sentido horário e recortar o retângulo, em px da foto girada. */
+export interface Recorte {
+  rotacao: Rotacao;
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Recorte final no modo "quadro = a foto": a janela visível em px inteiros, presa dentro da foto girada depois de
+ * arredondar (um pixel fora e o recorte falha no Android). `null` = sem ajuste: a foto vai como está, sem reencodar.
+ */
+export function recorteFinal(e: Enquadramento, foto: Tamanho): Recorte | null {
+  if (!(foto.largura > 0) || !(foto.altura > 0)) return null;
+  const rotacao = normalizarRotacao(e.rotacao);
+  const g = geometriaNoFormato(foto, rotacao);
+  const preso = limitarAjuste({ ...e, rotacao }, g);
+  if (ehPadrao(preso)) return null;
+  const j = janelaNaFoto(preso, g);
+  const { largura, altura } = g.quadro;
+  const x0 = entre(Math.round(j.x), 0, largura - 1);
+  const y0 = entre(Math.round(j.y), 0, altura - 1);
+  const x1 = entre(Math.round(j.x + j.largura), x0 + 1, largura);
+  const y1 = entre(Math.round(j.y + j.altura), y0 + 1, altura);
+  return { rotacao, originX: x0, originY: y0, width: x1 - x0, height: y1 - y0 };
 }

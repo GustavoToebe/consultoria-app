@@ -1,21 +1,35 @@
 import { useState } from 'react';
 
 import { ErroApi } from '../../../api/cliente';
-import { removerFoto, type DestinoDaFoto } from '../../../api/rotas';
+import { baixarFotoDoAluno, removerFoto, type DestinoDaFoto } from '../../../api/rotas';
 import type { RespostasAtualizacao } from '../../../api/tipos';
+import type { Enquadramento, Tamanho } from '../../../dominio/enquadramento';
 import {
-  comFotoLocal, idsDeFotos, semFotoLocal, TEXTO_FOTOS_INDISPONIVEIS, TEXTO_FOTOS_SEM_CONEXAO, todasAsFotosLocais, vagasDeFoto,
+  comFotoLocal, idsDeFotos, semFotoLocal, TEXTO_FOTOS_INDISPONIVEIS, TEXTO_FOTOS_SEM_CONEXAO, todasAsFotosLocais, trocarFotoLocal,
+  trocarNaLista, vagasDeFoto,
 } from '../../../dominio/fotosAtualizacao';
+import { novoUid } from '../../../dominio/uid';
 import { useAviso } from '../../../ui/Aviso';
 import { textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
+import { aplicarAjuste } from './aplicarAjuste';
 import { buscarConfiguracaoDeFotos } from './configuracaoSalva';
 import type { ControleDeFotos, ItemDeFoto } from './ControleDeFotos';
 import { enviarFotoDoAparelho } from './enviarFotoDoAparelho';
-import { apagarFotoLocal, fotoLocalExiste, fotosLocaisDisponiveis, guardarFotoLocal, uriDaFotoLocal } from './fotosLocais';
-import { escolherFotos, FotoRecusada, type OrigemDaFoto } from './prepararFoto';
+import {
+  abrirParaAjustar, apagarFotoLocal, apagarTemporaria, fotoLocalExiste, fotosLocaisDisponiveis, guardarFotoLocal, uriDaFotoLocal,
+} from './fotosLocais';
+import { escolherFotos, FotoRecusada, type FotoPronta, type OrigemDaFoto } from './prepararFoto';
 
 export type FotosLocais = Record<string, string[]>;
+
+/**
+ * A foto no "Ajustar foto". `nova`: acabou de ser escolhida (já reduzida e sem EXIF) e ainda não entrou na pergunta; as
+ * outras escolhidas de uma vez esperam em `depois`. `lista`: reaberta da lista, entra no lugar dela.
+ */
+type EmAjuste =
+  | { tipo: 'nova'; chave: string; perguntaId: string; foto: FotoPronta; origem: OrigemDaFoto; teto: number; depois: FotoPronta[] }
+  | { tipo: 'lista'; chave: string; perguntaId: string; foto: FotoPronta; item: ItemDeFoto; descartar: () => Promise<void> };
 export interface EstadoDasFotos { respostas: RespostasAtualizacao; locais: FotosLocais }
 
 interface Entrada {
@@ -35,17 +49,19 @@ interface Entrada {
 
 /**
  * Fotos da atualização ou da anamnese no formulário do aluno. Celular: a foto é reduzida, fica na pasta privada do app e sobe no envio
- * (dá para tirar sem internet). Web: precisa de internet, sobe na hora e o rascunho guarda só os ids.
+ * (dá para tirar sem internet). Web: precisa de internet, sobe na hora e o rascunho guarda só os ids. Depois de escolher, cada
+ * foto passa pelo "Ajustar foto": o recorte e o giro são aplicados no aparelho, antes de guardar ou subir.
  */
 export function useFotosDoFormulario({ usuarioId, destino, online, editavel, locais: locaisNaTela, ler, aplicar }: Entrada) {
   const { avisar } = useAviso();
   const [ocupado, setOcupado] = useState(false);
+  const [emAjuste, setEmAjuste] = useState<EmAjuste | null>(null);
   const configuracao = useCarregar(`${usuarioId}:${online}`, () => buscarConfiguracaoDeFotos(usuarioId, online));
   const habilitado = configuracao.carregando ? null : configuracao.dados ? configuracao.dados.habilitado : null;
   const maximo = configuracao.dados?.maximoPorPergunta ?? 6;
 
   const anexar = async (perguntaId: string, origem: OrigemDaFoto, limite: number) => {
-    if (!editavel || ocupado || !destino) return;
+    if (!editavel || ocupado || emAjuste || !destino) return;
     if (habilitado !== true) {
       avisar(TEXTO_FOTOS_INDISPONIVEIS);
       return;
@@ -65,19 +81,8 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     setOcupado(true);
     try {
       const { fotos, recusa } = await escolherFotos(origem, origem === 'galeria' ? vagas : 1);
-      for (const foto of fotos) {
-        const agora = ler();
-        if (vagasDeFoto(idsDeFotos(agora.respostas[perguntaId]).length, (agora.locais[perguntaId] ?? []).length, teto) === 0) break;
-        if (fotosLocaisDisponiveis) {
-          const nome = await guardarFotoLocal(usuarioId, foto.uri);
-          const depois = ler();
-          aplicar({ respostas: depois.respostas, locais: comFotoLocal(depois.locais, perguntaId, nome) });
-        } else {
-          const id = await enviarFotoDoAparelho(destino, foto);
-          const depois = ler();
-          aplicar({ respostas: { ...depois.respostas, [perguntaId]: [...idsDeFotos(depois.respostas[perguntaId]), id] }, locais: depois.locais });
-        }
-      }
+      // Nada entra ainda: a primeira abre o "Ajustar foto" e as outras esperam a vez.
+      if (fotos.length) setEmAjuste({ tipo: 'nova', chave: novoUid(), perguntaId, foto: fotos[0], origem, teto, depois: fotos.slice(1) });
       if (recusa) avisar(recusa, 'perigo');
     } catch (erro) {
       avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
@@ -87,7 +92,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   };
 
   const remover = async (perguntaId: string, item: ItemDeFoto) => {
-    if (!editavel || ocupado) return;
+    if (!editavel || ocupado || emAjuste) return;
     if (item.tipo === 'local') {
       await apagarFotoLocal(usuarioId, item.nome).catch(() => undefined);
       const agora = ler();
@@ -110,6 +115,129 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
       if (restantes.length) respostas[perguntaId] = restantes;
       else delete respostas[perguntaId];
       aplicar({ respostas, locais: agora.locais });
+    } catch (erro) {
+      avisar(textoDoErro(erro), 'perigo');
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  /** Guarda (celular) ou sobe (web) uma foto nova na pergunta, se ainda houver vaga; sem vaga, a foto é descartada. */
+  const guardarNova = async (perguntaId: string, teto: number, foto: FotoPronta) => {
+    const agora = ler();
+    if (!destino || vagasDeFoto(idsDeFotos(agora.respostas[perguntaId]).length, (agora.locais[perguntaId] ?? []).length, teto) === 0) {
+      await apagarTemporaria(foto.uri);
+      return;
+    }
+    if (fotosLocaisDisponiveis) {
+      const nome = await guardarFotoLocal(usuarioId, foto.uri);
+      const depois = ler();
+      aplicar({ respostas: depois.respostas, locais: comFotoLocal(depois.locais, perguntaId, nome) });
+    } else {
+      const id = await enviarFotoDoAparelho(destino, foto);
+      const depois = ler();
+      aplicar({ respostas: { ...depois.respostas, [perguntaId]: [...idsDeFotos(depois.respostas[perguntaId]), id] }, locais: depois.locais });
+    }
+  };
+
+  /**
+   * Põe a foto ajustada no lugar da antiga (mesma posição: frente continua frente). No aparelho, troca o arquivo; já
+   * enviada, sobe a nova, troca o id e só então remove a antiga (se a subida falhar, a antiga fica).
+   */
+  const substituir = async (perguntaId: string, item: ItemDeFoto, foto: FotoPronta) => {
+    if (item.tipo === 'local') {
+      const nome = await guardarFotoLocal(usuarioId, foto.uri);
+      const agora = ler();
+      aplicar({ respostas: agora.respostas, locais: trocarFotoLocal(agora.locais, perguntaId, item.nome, nome) });
+      await apagarFotoLocal(usuarioId, item.nome).catch(() => undefined);
+      return;
+    }
+    if (!destino) throw new Error(TEXTO_FOTOS_INDISPONIVEIS);
+    const id = await enviarFotoDoAparelho(destino, foto);
+    await apagarTemporaria(foto.uri);
+    const agora = ler();
+    aplicar({ respostas: { ...agora.respostas, [perguntaId]: trocarNaLista(idsDeFotos(agora.respostas[perguntaId]), item.id, id) }, locais: agora.locais });
+    // A antiga é pendente: se a remoção falhar, a limpeza do servidor a apaga (pendente sem vínculo, 24 h).
+    await removerFoto(item.id).catch(() => undefined);
+  };
+
+  /** Fecha a foto atual do ajuste e abre a próxima que estava esperando (fotos escolhidas de uma vez). */
+  const proxima = (atual: EmAjuste) => {
+    if (atual.tipo === 'nova' && atual.depois.length) {
+      setEmAjuste({ ...atual, chave: novoUid(), foto: atual.depois[0], depois: atual.depois.slice(1) });
+    } else {
+      setEmAjuste(null);
+    }
+  };
+
+  const usarAjuste = async (tamanho: Tamanho | null, enquadramento: Enquadramento) => {
+    const atual = emAjuste;
+    if (!atual || ocupado) return;
+    setOcupado(true);
+    let ajustada: FotoPronta | null = null;
+    try {
+      ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento) : null;
+      if (atual.tipo === 'nova') {
+        await guardarNova(atual.perguntaId, atual.teto, ajustada ?? atual.foto);
+        // A original reduzida só sai depois de a ajustada estar guardada (uma falha deixa tentar de novo).
+        if (ajustada) await apagarTemporaria(atual.foto.uri);
+      } else {
+        if (ajustada) await substituir(atual.perguntaId, atual.item, ajustada);
+        await atual.descartar();
+      }
+      ajustada = null;
+      proxima(atual);
+    } catch (erro) {
+      if (ajustada) await apagarTemporaria(ajustada.uri);
+      avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  /** "Trocar foto": abre o seletor de novo (mesma origem); a escolhida só sai se vier outra. */
+  const trocarFotoDoAjuste = async () => {
+    const atual = emAjuste;
+    if (!atual || atual.tipo !== 'nova' || ocupado) return;
+    setOcupado(true);
+    try {
+      const { fotos, recusa } = await escolherFotos(atual.origem, 1);
+      if (fotos[0]) {
+        await apagarTemporaria(atual.foto.uri);
+        setEmAjuste({ ...atual, chave: novoUid(), foto: fotos[0] });
+      }
+      if (recusa) avisar(recusa, 'perigo');
+    } catch (erro) {
+      avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const fecharAjuste = () => {
+    const atual = emAjuste;
+    if (!atual || ocupado) return;
+    void (atual.tipo === 'nova' ? apagarTemporaria(atual.foto.uri) : atual.descartar());
+    proxima(atual);
+  };
+
+  /** "Ajustar" na lista: a foto do aparelho abre direto; a enviada é baixada (com o token) e aberta só para o ajuste. */
+  const abrirAjuste = async (perguntaId: string, item: ItemDeFoto) => {
+    if (!editavel || ocupado || emAjuste) return;
+    if (item.tipo === 'local') {
+      const foto: FotoPronta = { uri: uriDaFotoLocal(usuarioId, item.nome), bytes: 0, arquivo: null };
+      setEmAjuste({ tipo: 'lista', chave: novoUid(), perguntaId, foto, item, descartar: async () => undefined });
+      return;
+    }
+    if (!online) {
+      avisar('Conecte-se à internet para ajustar uma foto já enviada.');
+      return;
+    }
+    setOcupado(true);
+    try {
+      const blob = await baixarFotoDoAluno(item.id);
+      const { uri, descartar } = await abrirParaAjustar(usuarioId, blob);
+      setEmAjuste({ tipo: 'lista', chave: novoUid(), perguntaId, foto: { uri, bytes: blob.size, arquivo: blob }, item, descartar });
     } catch (erro) {
       avisar(textoDoErro(erro), 'perigo');
     } finally {
@@ -161,6 +289,13 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     locais: locaisNaTela,
     anexar,
     remover,
+    ajuste: {
+      emAndamento: emAjuste ? { chave: emAjuste.chave, perguntaId: emAjuste.perguntaId, uri: emAjuste.foto.uri, podeTrocar: emAjuste.tipo === 'nova' } : null,
+      abrir: abrirAjuste,
+      usar: usarAjuste,
+      trocar: trocarFotoDoAjuste,
+      fechar: fecharAjuste,
+    },
   };
   return { controle, subirLocais, apagarLocais, habilitado };
 }

@@ -43,6 +43,19 @@ export async function apagarTemporaria(uri: string): Promise<void> {
   }
 }
 
+/**
+ * Foto já enviada que o aluno vai ajustar de novo: os bytes baixados vão para um arquivo na pasta privada (fora da galeria
+ * e do backup), que o manipulador abre; `descartar` o apaga (ao usar, trocar ou fechar o ajuste; o "Sair" apaga a pasta).
+ */
+export async function abrirParaAjustar(usuarioId: string, foto: Blob): Promise<{ uri: string; descartar: () => Promise<void> }> {
+  const destino = pasta(usuarioId);
+  destino.create({ intermediates: true, idempotent: true });
+  await excluirDoBackup(raiz().uri);
+  const arquivo = new File(destino, `${novoUid()}.jpg`);
+  arquivo.write(new Uint8Array(await foto.arrayBuffer()));
+  return { uri: arquivo.uri, descartar: () => apagarTemporaria(arquivo.uri) };
+}
+
 export async function apagarTodasAsFotosLocais(usuarioId: string): Promise<void> {
   const destino = pasta(usuarioId);
   if (destino.exists) destino.delete();

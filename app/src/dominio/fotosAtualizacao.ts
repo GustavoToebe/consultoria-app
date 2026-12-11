@@ -110,6 +110,19 @@ export function semFotoLocal(mapa: Record<string, string[]> | undefined, pergunt
   return novo;
 }
 
+/**
+ * Troca um item (nome local ou id enviado) por outro no MESMO lugar da lista: a foto ajustada continua sendo a do mesmo
+ * lugar (frente, lado, costas). Sem o item antigo, a lista volta igual.
+ */
+export function trocarNaLista(lista: readonly string[], antigo: string, novo: string): string[] {
+  return lista.map((item) => (item === antigo ? novo : item));
+}
+
+/** Troca um nome local por outro na pergunta, no mesmo lugar, sem mexer nas outras perguntas. */
+export function trocarFotoLocal(mapa: Record<string, string[]> | undefined, perguntaId: string, antigo: string, novo: string) {
+  return { ...mapa, [perguntaId]: trocarNaLista(mapa?.[perguntaId] ?? [], antigo, novo) };
+}
+
 /** Todos os nomes locais do rascunho, para apagar os arquivos. */
 export const todasAsFotosLocais = (mapa: Record<string, string[]> | undefined) => Object.values(mapa ?? {}).flat();
 

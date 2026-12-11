@@ -16,3 +16,9 @@ export const fotoLocalExiste = (_usuarioId: string, _nome: string) => false;
 export async function apagarFotoLocal(_usuarioId: string, _nome: string): Promise<void> {}
 export async function apagarTemporaria(_uri: string): Promise<void> {}
 export async function apagarTodasAsFotosLocais(_usuarioId: string): Promise<void> {}
+
+/** Foto já enviada que o aluno vai ajustar de novo: só na memória (`blob:`), solta em `descartar`. */
+export async function abrirParaAjustar(_usuarioId: string, foto: Blob): Promise<{ uri: string; descartar: () => Promise<void> }> {
+  const uri = URL.createObjectURL(foto);
+  return { uri, descartar: async () => URL.revokeObjectURL(uri) };
+}
