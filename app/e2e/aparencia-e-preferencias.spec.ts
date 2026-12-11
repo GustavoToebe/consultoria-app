@@ -3,7 +3,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis, diferencasVizinhas } from './alturasDeColunas';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
-import { CELULA_DO_TAMANHO } from '../src/dominio/arranjoDasPreferencias';
 
 /**
  * Aparência e preferências (25/11): título igual ao menu, "Restaurar padrão" secundário no cabeçalho com confirmação na tela,
@@ -18,6 +17,10 @@ import { CELULA_DO_TAMANHO } from '../src/dominio/arranjoDasPreferencias';
  * 09/12 (pedido do Gustavo, regras trocadas): as colunas terminam na mesma linha (o último cartão estica), o controle de cada
  * linha encosta na borda direita do cartão (saiu o teto de 760), as grades são regulares (células da mesma largura; o Tamanho
  * do texto numa linha quando as cinco cabem), as prévias têm a largura do bloco e a cor de ação ganha a "Personalizada".
+ * 11/12 (pedido do Gustavo): grades sem buraco (`dominio/colunasSemBuraco`): as variações em Escuras (3) e Claras (4), a cor de
+ * ação em duas linhas (as duas com subtítulo; as quatro cores e a "Personalizada"), cada linha cheia, opções da mesma largura
+ * e da mesma altura no grupo; 5 opções ficam numa linha ou uma por linha. Ajuste (11/12): em 1280 e 1366 as Claras ficam 4 na
+ * linha e as cinco cores e o Tamanho do texto 5 (o nome embaixo da amostra ou do ✓, quebrando em duas linhas se precisar).
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -91,24 +94,33 @@ async function abrirAjustes(page: Page, largura: number, preferencias: object = 
 }
 
 /**
- * Opções de cada grade em linhas pela borda de cima (quantas por linha e onde a linha termina), a largura de cada opção, a
- * largura e a borda direita da grade.
+ * Uma grade de opções (as de `nomes`, ou todas do grupo) em linhas pela borda de cima: quantas por linha, onde cada linha
+ * começa e termina, a maior diferença de largura dentro de uma linha e de altura no grupo, e os títulos cortados.
  */
-const linhasDaGrade = (grupo: Locator) => grupo.evaluate((g) => {
-  const linhas = new Map<number, { n: number; fim: number }>();
-  const larguras: number[] = [];
-  for (const r of g.querySelectorAll('[role="radio"]')) {
+const gradeSemBuraco = (grupo: Locator, nomes: RegExp | null) => grupo.evaluate((g, fonte) => {
+  const filtro = fonte ? new RegExp(fonte) : null;
+  const radios = [...g.querySelectorAll('[role="radio"]')].filter((r) => !filtro || filtro.test(r.getAttribute('aria-label') ?? ''));
+  const linhas = new Map<number, DOMRect[]>();
+  for (const r of radios) {
     const c = r.getBoundingClientRect();
-    larguras.push(c.width);
-    const y = Math.round(c.top);
-    const chave = [...linhas.keys()].find((k) => Math.abs(k - y) < 3) ?? y;
-    const l = linhas.get(chave) ?? { n: 0, fim: 0 };
-    linhas.set(chave, { n: l.n + 1, fim: Math.max(l.fim, c.right) });
+    const chave = [...linhas.keys()].find((k) => Math.abs(k - c.top) < 3) ?? c.top;
+    linhas.set(chave, [...(linhas.get(chave) ?? []), c]);
   }
   const ordem = [...linhas.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
+  const alturas = radios.map((r) => r.getBoundingClientRect().height);
   const caixa = g.getBoundingClientRect();
-  return { largura: caixa.width, direita: caixa.right, larguras, linhas: ordem.map((l) => l.n), fins: ordem.map((l) => l.fim) };
-});
+  const cortados = radios.filter((r) => [...r.querySelectorAll('div[dir="auto"]')].some((t) => t.scrollWidth > t.clientWidth + 1)).map((r) => r.getAttribute('aria-label'));
+  return {
+    linhas: ordem.map((l) => l.length),
+    larguras: radios.map((r) => r.getBoundingClientRect().width),
+    difLargura: Math.max(...ordem.map((l) => Math.max(...l.map((c) => c.width)) - Math.min(...l.map((c) => c.width)))),
+    difAltura: Math.max(...alturas) - Math.min(...alturas),
+    bordas: ordem.map((l) => [Math.min(...l.map((c) => c.left)), Math.max(...l.map((c) => c.right))]),
+    esquerda: caixa.left,
+    direita: caixa.right,
+    cortados,
+  };
+}, nomes?.source ?? null);
 
 /** Distância da borda direita do controle à borda direita do cartão (o ancestral mais próximo que tem o título h2 dele). */
 const recuoDireito = (controle: Locator) => controle.evaluate((el) => {
@@ -148,29 +160,73 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     // As colunas terminam na mesma linha (09/12: o último cartão de cada uma estica até a base; antes, teto de 200 px).
     if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThanOrEqual(1);
 
-    // Grades regulares (09/12): todas as opções com a mesma largura, sem a linha de baixo mais larga que a de cima.
-    for (const grupo of [page.getByRole('radiogroup', { name: 'Tamanho do texto' }), page.getByRole('group', { name: 'Variações de tom' })]) {
-      const { larguras, linhas } = await linhasDaGrade(grupo);
-      expect(Math.max(...larguras) - Math.min(...larguras), linhas.join(' + ')).toBeLessThanOrEqual(1);
-      // Nenhuma linha com mais opções que a de cima.
-      for (let i = 1; i < linhas.length; i++) expect(linhas[i], linhas.join(' + ')).toBeLessThanOrEqual(linhas[0]);
-    }
-    // Cor de ação (7 com a "Personalizada"): linhas equilibradas (diferem em no máximo 1), cada uma na largura toda da grade,
-    // sem o buraco que a regular deixaria ao lado da última (a regra "sem faixa vazia" dentro da grade).
-    {
-      const { direita, linhas, fins } = await linhasDaGrade(page.getByRole('radiogroup', { name: 'Cor de ação' }));
-      expect(linhas.reduce((a, b) => a + b, 0)).toBe(7);
-      expect(Math.max(...linhas) - Math.min(...linhas), linhas.join(' + ')).toBeLessThanOrEqual(1);
-      for (const fim of fins) expect(direita - fim, linhas.join(' + ')).toBeLessThanOrEqual(2);
-    }
-    // Tamanho do texto: as cinco numa linha quando cabem; senão, nunca 4 + 1.
-    const tamanho = await linhasDaGrade(page.getByRole('radiogroup', { name: 'Tamanho do texto' }));
-    if (tamanho.largura >= 5 * CELULA_DO_TAMANHO + 4 * 8) expect(tamanho.linhas).toEqual([5]);
-    else expect(tamanho.linhas[0]).toBeLessThanOrEqual(3);
-    // Nenhum título de opção cortado nem partido no meio da palavra (uma linha só, inteiro).
-    for (const r of await page.getByRole('radiogroup', { name: 'Tamanho do texto' }).getByRole('radio').all()) {
+    // Grades sem buraco (11/12, `dominio/colunasSemBuraco`): em cada linha as opções têm a mesma largura e vão de uma borda à
+    // outra da grade, todas as linhas com o mesmo número de opções e todas as opções do grupo com a mesma altura. As
+    // quantidades por linha saem da largura da grade (324 em 390, 434 em 1280, 477 em 1366, 754 em 1920, 697 em 2560, 977
+    // em 3440): Escuras 3 a partir de 3 × 96 + 2 × 8; Claras 4 a partir de 4 × 96 + 3 × 8 (senão 2 + 2); as duas com
+    // subtítulo lado a lado a partir de 2 × 212 + 8; as cinco cores e o Tamanho do texto numa linha a partir de 5 × 76 + 4 × 8
+    // (o nome embaixo da amostra ou do ✓), senão uma por linha.
+    const POR_LINHA: Record<number, { escuras: number; claras: number; comSubtitulo: number; cinco: number; tamanho: number }> = {
+      390: { escuras: 3, claras: 2, comSubtitulo: 1, cinco: 1, tamanho: 1 },
+      1280: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+      1366: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+      1920: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+      2560: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+      3440: { escuras: 3, claras: 4, comSubtitulo: 2, cinco: 5, tamanho: 5 },
+    };
+    const esperado = POR_LINHA[largura];
+    const conferir = async (grupo: Locator, nomes: RegExp | null, porLinha: number, total: number) => {
+      const g = await gradeSemBuraco(grupo, nomes);
+      const msg = `${g.linhas.join(' + ')} (${g.larguras.map(Math.round).join(', ')})`;
+      expect(g.linhas.reduce((x, y) => x + y, 0), msg).toBe(total);
+      for (const n of g.linhas) expect(n, msg).toBe(porLinha);
+      expect(g.difLargura, msg).toBeLessThanOrEqual(1);
+      expect(g.difAltura, msg).toBeLessThanOrEqual(1);
+      for (const [ini, fim] of g.bordas) {
+        expect(Math.abs(ini - g.esquerda), msg).toBeLessThanOrEqual(2);
+        expect(Math.abs(g.direita - fim), msg).toBeLessThanOrEqual(2);
+      }
+      // Nenhum nome cortado.
+      expect(g.cortados, msg).toEqual([]);
+    };
+    await conferir(page.getByRole('group', { name: 'Escuras', exact: true }), null, esperado.escuras, 3);
+    await conferir(page.getByRole('group', { name: 'Claras', exact: true }), null, esperado.claras, 4);
+    // Escuras e Claras na ordem e com os nomes da Marca.
+    expect(await page.getByRole('group', { name: 'Escuras', exact: true }).getByRole('radio').allInnerTexts()).toEqual(['Meia-noite', 'Oceano', 'Ameixa']);
+    expect(await page.getByRole('group', { name: 'Claras', exact: true }).getByRole('radio').allInnerTexts()).toEqual(['Areia', 'Céu', 'Lavanda', 'Rosa']);
+    const acao = page.getByRole('radiogroup', { name: 'Cor de ação' });
+    await conferir(acao, /^(Índigo|Cor da marca)\./, esperado.comSubtitulo, 2);
+    await conferir(acao, /^(Azul|Verde-água|Violeta|Laranja|Personalizada)(\.|$)/, esperado.cinco, 5);
+    // As duas com subtítulo em cima das cinco.
+    const indigoEmCima = await caixa(acao.getByRole('radio', { name: 'Índigo. Padrão' }));
+    expect((await caixa(acao.getByRole('radio', { name: 'Azul', exact: true }))).y).toBeGreaterThan(indigoEmCima.y + indigoEmCima.height);
+    await conferir(page.getByRole('radiogroup', { name: 'Tamanho do texto' }), null, esperado.tamanho, 5);
+    // Nenhum título de opção cortado nem partido no meio da palavra: inteiro, em no máximo duas linhas (as opções estreitas
+    // quebram o nome entre palavras, no hífen ou no hífen opcional de "Persona-lizada"). O Tamanho do texto, as variações e a
+    // cor de ação.
+    for (const r of [
+      ...await page.getByRole('radiogroup', { name: 'Tamanho do texto' }).getByRole('radio').all(),
+      ...await page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio').all(),
+      ...await acao.getByRole('radio').all(),
+    ]) {
       const titulo = r.locator('div[dir="auto"]').first();
-      expect(await titulo.evaluate((e) => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).lineHeight)), (await r.getAttribute('aria-label')) ?? '').toBe(true);
+      const medida = await titulo.evaluate((e) => {
+        const texto = e.firstChild;
+        const partidas: string[] = [];
+        if (texto?.nodeType === Node.TEXT_NODE) {
+          let i = 0;
+          for (const palavra of (texto.textContent ?? '').split(' ')) {
+            const trecho = document.createRange();
+            trecho.setStart(texto, i);
+            trecho.setEnd(texto, i + palavra.length);
+            if (trecho.getClientRects().length > 1 && !/[\u00AD-]/.test(palavra)) partidas.push(palavra);
+            i += palavra.length + 1;
+          }
+        }
+        return { cabe: e.scrollWidth <= e.clientWidth + 1, linhas: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)), partidas };
+      });
+      expect(medida, (await r.getAttribute('aria-label')) ?? '').toMatchObject({ cabe: true, partidas: [] });
+      expect(medida.linhas, (await r.getAttribute('aria-label')) ?? '').toBeLessThanOrEqual(2);
     }
     // Tema: as opções lado a lado têm a mesma altura (em 1366 "Padrão da consultoria" quebrava em quatro linhas ao lado do
     // "Escuro"; abaixo de 2 × 240 vira uma por linha).
@@ -365,6 +421,39 @@ for (const largura of [390, 1280]) {
     await expect.poll(() => gravadas(page)).toMatchObject({ tema: 'CONSULTORIA', corDeAcao: 'INDIGO', corDeAcaoPersonalizada: null, tamanhoTexto: 'PADRAO', contraste: 'PADRAO', bordasReforcadas: false, larguraConteudo: 'AUTOMATICA', unidadeDeCarga: 'kg', graficos: true });
     await expect(opcao(page, 'Cor de ação', 'Índigo. Padrão')).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true })).toHaveAttribute('aria-checked', 'false');
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`treinador ${largura} px: variação escura e clara, cada cor de ação e a personalizada ficam gravadas ao recarregar`, async ({ page }) => {
+    const errosDaPagina = await abrirAjustes(page, largura);
+    const variacao = (grupo: 'Escuras' | 'Claras', nome: string) => page.getByRole('group', { name: grupo, exact: true }).getByRole('radio', { name: nome, exact: true });
+    for (const [grupo, nome, codigo] of [['Escuras', 'Ameixa', 'AMEIXA'], ['Claras', 'Lavanda', 'LAVANDA']] as const) {
+      await variacao(grupo, nome).click();
+      await expect.poll(async () => (await gravadas(page)).tema).toBe(codigo);
+      await page.reload();
+      await expect(variacao(grupo, nome)).toHaveAttribute('aria-checked', 'true');
+    }
+    // Cada cor de ação pronta: escolhida, gravada e de volta escolhida depois de recarregar (e só ela).
+    const NOMES_DA_ACAO = { INDIGO: 'Índigo. Padrão', MARCA: 'Cor da marca. A cor da consultoria', AZUL: 'Azul', VERDE_AGUA: 'Verde-água', VIOLETA: 'Violeta', LARANJA: 'Laranja' };
+    for (const [codigo, nome] of Object.entries(NOMES_DA_ACAO).reverse()) {
+      await opcao(page, 'Cor de ação', nome).click();
+      await expect.poll(async () => (await gravadas(page)).corDeAcao).toBe(codigo);
+      await page.reload();
+      await expect(opcao(page, 'Cor de ação', nome)).toHaveAttribute('aria-checked', 'true');
+      await expect(page.getByRole('radiogroup', { name: 'Cor de ação' }).locator('[role="radio"][aria-checked="true"]')).toHaveCount(1);
+    }
+    // A personalizada, pelo seletor compartilhado: mostra a cor escolhida e volta escolhida ao recarregar.
+    await page.getByRole('radiogroup', { name: 'Cor de ação' }).getByRole('radio', { name: 'Personalizada. Qualquer cor', exact: true }).click();
+    const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
+    await seletor.getByRole('textbox', { name: 'Código HEX' }).fill('#1E3A8A');
+    await seletor.getByRole('button', { name: 'Usar a cor #1E3A8A' }).click();
+    await expect.poll(async () => (await gravadas(page)).corDeAcaoPersonalizada).toBe('#1E3A8A');
+    await page.reload();
+    await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(opcao(page, 'Cor de ação', 'Laranja')).toHaveAttribute('aria-checked', 'false');
+    await semRolagemHorizontal(page);
     expect(errosDaPagina).toEqual([]);
   });
 }

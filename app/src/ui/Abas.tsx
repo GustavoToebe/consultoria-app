@@ -1,13 +1,13 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { CircleAlert, TriangleAlert } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { deslocamentoParaVer, type Faixa } from '../dominio/rolagemHorizontal';
 import { inteiroComMilhar } from '../dominio/formatos';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
-import { Esmaecido, LARGURA_ESMAECIDO, useEsmaecimento } from './FaixaDeChips';
+import { elementoDaWeb, FaixaRolavel, FOLGA_DA_FAIXA } from './FaixaRolavel';
 import { useFundoDaArea } from './fundoDaArea';
 import { Selo } from './Selo';
 import { Texto } from './Texto';
@@ -49,17 +49,19 @@ interface Props<T extends string> {
   vao?: number;
 }
 
+const WEB = Platform.OS === 'web';
+
 const TEXTO_DO_PROBLEMA = { perigo: 'com problema a corrigir', atencao: 'com aviso' } as const;
 
 /**
  * Abas de texto: a ativa na cor de ação, com o indicador embaixo também nela (visual-ponytail, 17/11; ≥ 3:1); as
- * outras em texto secundário. Rolam na horizontal se não couberem no celular, com a borda esmaecida
- * do lado em que há mais abas (sem isso "Atua…" parecia cortado). A aba ativa é rolada para a vista, inteira e fora do
- * esmaecido (C5): ao abrir por link uma aba do fim (`?aba=`), ao voltar, ou ao tocar numa aba meio escondida. Alvo de 44 px.
+ * outras em texto secundário. Se não couberem, rolam na `FaixaRolavel` (11/12): esmaecido e seta do lado em que há mais
+ * abas, e na web arrastar, roda e setas ‹ ›. A aba ativa é rolada para a vista, inteira e fora da seta (C5): ao abrir por
+ * link uma aba do fim (`?aba=`), ao voltar, ou ao tocar numa aba meio escondida. Na web a aba seleciona no CLIQUE (a faixa
+ * impede o mousedown, para arrastar sem trocar de aba). Alvo de 44 px.
  */
 export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, ativacao = 'automatica', children, vao = espaco(1.5) }: Props<T>) {
   const { cores } = useTema();
-  const { direita, esquerda, medidas } = useEsmaecimento();
   const daArea = useFundoDaArea();
   const cor = fundo ?? daArea;
   const reduzido = useMovimentoReduzido();
@@ -71,37 +73,41 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
     const caixa = caixas.current[valor];
     const { x, largura, total } = vista.current;
     if (!caixa || !largura) return;
-    const destino = deslocamentoParaVer(caixa, { x, largura }, LARGURA_ESMAECIDO, total);
+    const destino = deslocamentoParaVer(caixa, { x, largura }, FOLGA_DA_FAIXA, total);
     if (destino !== null) rolagem.current?.scrollTo({ x: destino, animated: animado && !reduzido });
+  };
+  // Web: o clique dá o foco à aba (a faixa barrou o do mousedown). No modo automático o foco já seleciona (`onFocus` do
+  // Radix); no manual, ou na aba que já tinha o foco (não há novo `onFocus`), seleciona aqui.
+  const selecionarNoClique = (e: GestureResponderEvent, valor: T) => {
+    const el = elementoDaWeb(e.currentTarget);
+    if (!el) return;
+    const jaTinhaOFoco = document.activeElement === el;
+    el.focus({ preventScroll: true });
+    if ((ativacao === 'manual' || jaTinhaOFoco) && valor !== ativa) aoMudar(valor);
   };
   const mostrarAtual = useRef(mostrar);
   useEffect(() => { mostrarAtual.current = mostrar; });
   // Trocou a aba (toque, voltar do navegador, link): a nova vem para a vista. Na montagem as medidas ainda não chegaram.
   useEffect(() => { mostrarAtual.current(ativa, true); }, [ativa]);
   const medidasDaRolagem = {
-    ...medidas,
     ref: rolagem,
     onLayout: (e: LayoutChangeEvent) => {
-      medidas.onLayout(e);
       vista.current.largura = e.nativeEvent.layout.width;
       mostrar(ativa, false);
     },
     onContentSizeChange: (w: number) => {
-      medidas.onContentSizeChange(w);
       vista.current.total = w;
       // Os rótulos medem depois da rolagem: sem isto, a aba ativa no fim da faixa não entra na vista na abertura.
       mostrar(ativa, false);
     },
     onScroll: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      medidas.onScroll(e);
       vista.current.x = e.nativeEvent.contentOffset.x;
     },
   };
   return (
     <Tabs value={ativa} onValueChange={(v) => aoMudar(v as T)} activationMode={ativacao === 'manual' ? 'manual' : 'automatic'} style={{ gap: vao }}>
       <View style={[estilos.borda, { borderColor: cores.divisor }, depois ? estilos.comDepois : null]}>
-      <View style={[estilos.area, depois ? estilos.areaQueCede : null]}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={estilos.rolagem} contentContainerStyle={estilos.conteudoRolagem} {...medidasDaRolagem}>
+      <FaixaRolavel fundo={cor} style={depois ? estilos.areaQueCede : null} estiloDaRolagem={estilos.rolagem} contentContainerStyle={estilos.conteudoRolagem} {...medidasDaRolagem}>
         <TabsList style={estilos.linha}>
           {abas.map((a) => {
             const sel = a.valor === ativa;
@@ -118,6 +124,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
                 accessibilityLabel={rotulo}
                 accessibilityState={{ selected: sel }}
                 {...semPainel}
+                {...(WEB ? { onPress: (e: GestureResponderEvent) => selecionarNoClique(e, a.valor) } : null)}
                 onLayout={(e: LayoutChangeEvent) => {
                   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
                   caixas.current[a.valor] = { x: e.nativeEvent.layout.x + FOLGA_DO_ANEL, largura: e.nativeEvent.layout.width };
@@ -139,10 +146,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
             );
           })}
         </TabsList>
-      </ScrollView>
-      {direita ? <Esmaecido cor={cor} lado="direita" /> : null}
-      {esquerda ? <Esmaecido cor={cor} lado="esquerda" /> : null}
-      </View>
+      </FaixaRolavel>
       {depois ? <View style={estilos.depois}>{depois}</View> : null}
       </View>
       {children === undefined ? null : <TabsContent value={ativa} style={{ gap: vao }}>{children}</TabsContent>}
@@ -159,7 +163,6 @@ const INDICADOR = 2;
 
 const estilos = StyleSheet.create({
   borda: { borderBottomWidth: 1 },
-  area: { position: 'relative' },
   comDepois: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   areaQueCede: { flex: 1, minWidth: 0 },
   depois: { flexShrink: 0 },

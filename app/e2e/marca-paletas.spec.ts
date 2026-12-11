@@ -80,7 +80,7 @@ for (const largura of [390, 1280]) {
   test(`cor personalizada: o aviso segue a paleta escolhida em ${largura}px`, async ({ page }) => {
     const { errosDaPagina } = await abrirMarca(page, largura);
     // "Personalizada" (09/12: o mesmo seletor da cor da tag) abre o seletor com o foco dentro; o código vai no campo HEX.
-    await page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Cor personalizada/ }).click();
+    await page.getByRole('radiogroup', { name: 'Cor da marca' }).getByRole('radio', { name: /^Personalizada/ }).click();
     const seletor = page.getByRole('dialog', { name: 'Cor personalizada' });
     await expect(seletor.getByRole('slider', { name: 'Saturação e brilho' })).toBeFocused();
     // visual-ponytail (17/11): com o cartão quase preto do Oceano e do Escuro o azul #3A67B5 já aparece; o Índigo ainda some no Oceano e passa no Escuro.
@@ -107,20 +107,20 @@ for (const largura of [390, 1280]) {
 }
 
 for (const largura of [390, 1280]) {
-  test(`cor da marca em bolinhas: 13 opções (12 prontas e a personalizada por último), escolhida com ✓, aviso de erro só no vermelho (${largura}px)`, async ({ page }) => {
+  test(`cor da marca em bolinhas: 13 opções (12 prontas sem buraco e a personalizada por último, na largura toda), escolhida com ✓, aviso de erro só no vermelho (${largura}px)`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrirMarca(page, largura);
     const grupo = page.getByRole('radiogroup', { name: 'Cor da marca' });
     const radios = grupo.getByRole('radio');
     await expect(radios).toHaveCount(13);
     // A marca de teste (#B91C1C) não é de paleta: abre na personalizada, com a cor no nome, e lembra o vermelho de erro.
-    await expect(radios.last()).toHaveAccessibleName('Cor personalizada: #B91C1C');
+    await expect(radios.last()).toHaveAccessibleName('Personalizada. #B91C1C');
     await expect(radios.last()).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toBeVisible();
     const verde = grupo.getByRole('radio', { name: 'Verde', exact: true });
     await verde.click();
     await expect(verde).toHaveAttribute('aria-checked', 'true');
     await expect(radios.last()).toHaveAttribute('aria-checked', 'false');
-    await expect(radios.last()).toHaveAccessibleName('Cor personalizada');
+    await expect(radios.last()).toHaveAccessibleName('Personalizada. Qualquer cor');
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toHaveCount(0);
     await grupo.getByRole('radio', { name: 'Vermelho intenso', exact: true }).click();
     await expect(page.getByTestId('aviso-marca-perto-de-status')).toBeVisible();
@@ -129,10 +129,25 @@ for (const largura of [390, 1280]) {
       expect(caixa.height).toBeGreaterThanOrEqual(44);
       expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
     }
-    // 7 por linha quando cabe (1280); no celular, as que cabem com o nome legível embaixo.
-    const ys = new Set<number>();
-    for (const radio of (await radios.all()).slice(0, 7)) ys.add(Math.round((await radio.boundingBox())!.y));
-    if (largura === 1280) expect(ys.size).toBe(1);
+    // Sem buraco (11/12): as 12 prontas em linhas com o mesmo número de bolinhas e da mesma largura (12 numa linha em 1280,
+    // 4 + 4 + 4 no celular); a personalizada embaixo, um cartão na largura toda da grade.
+    const prontas = (await radios.all()).slice(0, 12);
+    const porLinha = new Map<number, number>();
+    const larguras = new Set<number>();
+    for (const radio of prontas) {
+      const c = (await radio.boundingBox())!;
+      porLinha.set(Math.round(c.y), (porLinha.get(Math.round(c.y)) ?? 0) + 1);
+      larguras.add(Math.round(c.width));
+    }
+    expect([...porLinha.values()]).toEqual(largura === 1280 ? [12] : [4, 4, 4]);
+    expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThanOrEqual(1);
+    const primeira = (await prontas[0].boundingBox())!;
+    const ultima = (await prontas[11].boundingBox())!;
+    const cartao = (await radios.last().boundingBox())!;
+    expect(cartao.y).toBeGreaterThan(ultima.y + ultima.height - 1);
+    expect(Math.abs(cartao.x - primeira.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(cartao.x + cartao.width - (ultima.x + ultima.width))).toBeLessThanOrEqual(2);
+    expect(cartao.height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.getByRole('button', { name: 'Salvar marca', exact: true }).click();
     await expect(page.getByText('Marca salva. Os alunos veem a nova marca ao abrir o app.')).toBeVisible();

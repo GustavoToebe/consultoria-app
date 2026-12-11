@@ -4,20 +4,20 @@ import { paginaDeExerciciosFalsa, PERMISSOES_TREINADOR, sessao, simularApi, TREI
 
 /**
  * Abas que não cabem no celular (Biblioteca: "Copiar do catálogo pronto" fica cortada em 390 px): dá para rolar até a
- * última e vê-la inteira, e a borda esmaecida avisa que há mais. Só dados fictícios.
+ * última e vê-la inteira, e a borda esmaecida avisa que há mais. Na web, desde 11/12 (`ui/FaixaRolavel`), a pista é a seta
+ * ‹ › sobre o esmaecido, só do lado que tem mais. Só dados fictícios.
  */
-const ESMAECIDO = 28;
 
-/** Caixa da aba na rolagem horizontal que a contém, a rolagem e o esmaecido (filho `pointer-events: none` da área). */
+/** Caixa da aba na rolagem horizontal que a contém, a rolagem e as pistas (as setas, filhas da área). */
 function medir(aba: Locator) {
-  return aba.evaluate((e, largura) => {
+  return aba.evaluate((e) => {
     let rolagem: HTMLElement | null = e.parentElement;
     while (rolagem && !['auto', 'scroll'].includes(getComputedStyle(rolagem).overflowX)) rolagem = rolagem.parentElement;
     const a = e.getBoundingClientRect();
     const r = rolagem!.getBoundingClientRect();
-    const dicas = [...rolagem!.parentElement!.children].filter((c) => c !== rolagem && getComputedStyle(c).pointerEvents === 'none' && Math.round(c.getBoundingClientRect().width) === largura);
+    const dicas = [...rolagem!.parentElement!.children].filter((c) => /^seta-/.test(c.getAttribute('data-testid') ?? ''));
     return { esquerda: a.left - r.left, direita: r.right - a.right, rolou: rolagem!.scrollLeft, sobra: rolagem!.scrollWidth - rolagem!.clientWidth, dicas: dicas.length };
-  }, ESMAECIDO);
+  });
 }
 
 for (const tema of ['CLARO', 'ESCURO'] as const) {
