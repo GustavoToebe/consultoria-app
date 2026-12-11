@@ -21,6 +21,11 @@ import { PermanentMarker_400Regular } from '@expo-google-fonts/permanent-marker/
 import { RussoOne_400Regular } from '@expo-google-fonts/russo-one/400Regular';
 import { SairaExtraCondensed_700Bold } from '@expo-google-fonts/saira-extra-condensed/700Bold';
 import { UnifrakturMaguntia_400Regular } from '@expo-google-fonts/unifrakturmaguntia/400Regular';
+// As quatro de 10/12 (Elegante, Arredondada, Futurista e Quadrinhos), do mesmo jeito.
+import { Bangers_400Regular } from '@expo-google-fonts/bangers/400Regular';
+import { Orbitron_800ExtraBold } from '@expo-google-fonts/orbitron/800ExtraBold';
+import { PlayfairDisplay_900Black } from '@expo-google-fonts/playfair-display/900Black';
+import { Righteous_400Regular } from '@expo-google-fonts/righteous/400Regular';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -64,6 +69,10 @@ export default function Raiz() {
     UnifrakturMaguntia_400Regular,
     PermanentMarker_400Regular,
     Graduate_400Regular,
+    PlayfairDisplay_900Black,
+    Righteous_400Regular,
+    Orbitron_800ExtraBold,
+    Bangers_400Regular,
   });
 
   useEffect(() => {

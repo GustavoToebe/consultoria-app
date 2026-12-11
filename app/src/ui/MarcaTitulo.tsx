@@ -77,6 +77,10 @@ export const FAMILIAS: Record<Fonte, string> = {
   GOTICA: fontes.gotica,
   PINCEL: fontes.pincel,
   UNIVERSITARIA: fontes.universitaria,
+  ELEGANTE: fontes.elegante,
+  ARREDONDADA: fontes.arredondada,
+  FUTURISTA: fontes.futurista,
+  QUADRINHOS: fontes.quadrinhos,
 };
 
 const estilos = StyleSheet.create({

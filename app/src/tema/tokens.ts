@@ -918,6 +918,11 @@ export const fontes = {
   gotica: 'UnifrakturMaguntia_400Regular',
   pincel: 'PermanentMarker_400Regular',
   universitaria: 'Graduate_400Regular',
+  /** As quatro de 10/12 que fecham a grade 4x4 (OFL). */
+  elegante: 'PlayfairDisplay_900Black',
+  arredondada: 'Righteous_400Regular',
+  futurista: 'Orbitron_800ExtraBold',
+  quadrinhos: 'Bangers_400Regular',
 };
 
 /** Luminância relativa (WCAG 2.x) de uma cor #RRGGBB. */

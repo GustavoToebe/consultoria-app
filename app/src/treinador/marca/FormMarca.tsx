@@ -41,7 +41,7 @@ const BOLINHA = 40;
 const MINIATURA = { largura: 52, altura: 36 };
 
 /**
- * As fontes do nome (09/12: doze), com o rótulo curto do estilo embaixo do nome escrito nela. A ordem vai da mais sóbria à
+ * As fontes do nome (09/12: doze; 10/12: dezesseis, a grade 4x4), com o rótulo curto do estilo embaixo do nome escrito nela. A ordem vai da mais sóbria à
  * mais marcada; os códigos das quatro primeiras são os de antes (quem já escolheu não muda).
  */
 const FONTES: { valor: Fonte; descricao: string }[] = [
@@ -53,6 +53,10 @@ const FONTES: { valor: Fonte; descricao: string }[] = [
   { valor: 'VELOCIDADE', descricao: 'Velocidade' },
   { valor: 'TECNICA', descricao: 'Técnica' },
   { valor: 'UNIVERSITARIA', descricao: 'Universitária' },
+  { valor: 'ELEGANTE', descricao: 'Elegante' },
+  { valor: 'ARREDONDADA', descricao: 'Arredondada' },
+  { valor: 'FUTURISTA', descricao: 'Futurista' },
+  { valor: 'QUADRINHOS', descricao: 'Quadrinhos' },
   { valor: 'MILITAR', descricao: 'Militar' },
   { valor: 'METAL', descricao: 'Metal' },
   { valor: 'GOTICA', descricao: 'Gótica' },
@@ -188,7 +192,7 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
         {pertoDeStatus ? <Texto variante="suave" testID="aviso-marca-perto-de-status">{pertoDeStatus}</Texto> : null}
       </Cartao>
     ) },
-    { chave: 'fonte', peso: 44, conteudo: (
+    { chave: 'fonte', peso: 53, conteudo: (
       <Cartao style={estilos.estica} titulo="Fonte do nome" descricao="Vale para quem não usa logo. O nome aparece escrito em cada fonte.">
         <View role="radiogroup" aria-label="Fonte do nome">
           <Grade colunas={(l) => (l >= 560 ? 4 : 2)} gap={espaco(1)}>
@@ -290,7 +294,7 @@ function OpcaoDeFonte({ nome, familia, descricao, selecionada, aoEscolher }: { n
           padding: espaco(1.5) - (selecionada ? 1 : 0),
         },
       ]}>
-      {/* Sempre a altura de duas linhas (reticências depois): os doze cartões ficam do mesmo tamanho em toda linha da grade. */}
+      {/* Sempre a altura de duas linhas (reticências depois): os dezesseis cartões ficam do mesmo tamanho em toda linha da grade. */}
       <Texto numberOfLines={2} style={[estilos.nomeNaFonte, { fontFamily: familia }]}>{nome}</Texto>
       <View style={estilos.rodapeDaFonte}>
         <Texto variante="suave" style={estilos.descricaoDaFonte}>{descricao}</Texto>
