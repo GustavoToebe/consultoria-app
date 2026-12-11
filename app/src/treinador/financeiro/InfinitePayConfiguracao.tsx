@@ -1,3 +1,4 @@
+import { CreditCard, PencilLine, ShieldCheck, Wallet } from 'lucide-react-native';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 
@@ -6,10 +7,11 @@ import { removerRecebimentoOnline, salvarRecebimentoOnline } from '../../api/rot
 import { chaveParaEnviar } from '../../dominio/campoDeChave';
 import {
   jurosQueValem, MOTIVO_JUROS_SEM_CHAVE, normalizarInfiniteTag, OPCOES_DE_JUROS, rotuloDosJurosParaLeitura, temChaveParaJuros,
-  TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TEXTO_RECEBIMENTO_ONLINE, TITULO_JUROS_DO_PARCELAMENTO,
+  TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TITULO_JUROS_DO_PARCELAMENTO,
   validarJurosDoParcelamento, validarRecebimentoOnline,
 } from '../../dominio/financeiro';
-import { colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
+import { colunasDeQuemRecebe } from '../../dominio/colunasDosLembretes';
+import { AVISO_SEM_DINHEIRO, colunasDaInfinitePay, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FORMULARIO, RAIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -24,6 +26,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -33,6 +36,17 @@ import { avisoDeConflito, ehConflito } from './comum';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
 
 const TITULO = 'Recebimento online pela InfinitePay';
+
+/**
+ * "Como funciona" (11/12, pedido do Gustavo): os textos que já estavam no cartão (a descrição de baixo do título e o "Enquanto
+ * isso" de quem ainda não configurou), reorganizados em regras curtas, na mesma lista com ícones do "Quem recebe e por onde".
+ */
+const COMO_FUNCIONA: readonly ItemComIcone[] = [
+  { icone: CreditCard, texto: 'O aluno paga por Pix ou cartão num link da InfinitePay.' },
+  { icone: Wallet, texto: 'O dinheiro cai direto na sua conta InfinitePay.' },
+  { icone: ShieldCheck, texto: AVISO_SEM_DINHEIRO },
+  { icone: PencilLine, texto: 'Enquanto não configurar, você segue registrando os pagamentos à mão.' },
+];
 
 type Pergunta = 'chave' | 'tudo' | null;
 
@@ -62,8 +76,11 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   abreColunas: boolean;
 }) {
   // Medido no corpo do cartão, sem o teto (nunca na janela): o cartão muda de largura com as colunas da aba.
+  const { cores, bordas } = useTema();
   const { largura: larguraDoCorpo, aoMedir } = useFaixaDeLargura();
   const colunas = colunasDaInfinitePay(larguraDoCorpo, abreColunas);
+  // Quatro regras: 4 lado a lado no cartão largo, 2 + 2 no médio, uma embaixo da outra no estreito (a régua do "Quem recebe").
+  const colunasDoComoFunciona = colunasDeQuemRecebe(larguraDoCorpo);
   let corpo;
   if (dados) {
     corpo = podeAlterar
@@ -78,19 +95,26 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
     corpo = carregando ? <Esqueleto /> : null;
   }
   return (
-    <Cartao titulo={TITULO} nivel={3} descricao={TEXTO_RECEBIMENTO_ONLINE} style={style} preencher
-      acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'neutro'} /> : undefined}>
+    // O estado num selo à direita do título (11/12: antes era texto pequeno solto): âmbar enquanto falta configurar.
+    <Cartao titulo={TITULO} nivel={3} style={style} preencher
+      acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'atencao'} /> : undefined}>
       {/* Em uma coluna, na largura de formulário (30/11), com o aviso da chave no topo. Nas três colunas da aba, com o cartão
           largo (08/12: o teto de 640 deixava o resto do cartão vazio em 2560 e 3440), o formulário ocupa o cartão em colunas
           (`colunasDaInfinitePay`), sem campo de 1600 px, e o aviso (só aparece a quem altera) vai para a coluna da API Key. */}
-      {aviso || corpo ? (
-        <View onLayout={aoMedir} style={estilos.leitura}>
+      {/* "Como funciona" fecha o cartão, encostado na base do cartão esticado (11/12: a coluna do meio deixava uma faixa vazia
+          embaixo do formulário enquanto as laterais iam até o fim). */}
+      <View onLayout={aoMedir} style={[estilos.leitura, estilos.crescer]}>
+        {aviso || corpo ? (
           <View style={[estilos.leitura, colunas === 1 ? estilos.teto : null]}>
             {colunas === 1 ? aviso : null}
             {corpo}
           </View>
+        ) : null}
+        <View style={[estilos.comoFunciona, { borderTopColor: cores.divisor, borderTopWidth: bordas.item }]}>
+          <Texto variante="secao">Como funciona</Texto>
+          <ListaComIcones itens={COMO_FUNCIONA} colunas={colunasDoComoFunciona >= 4 ? 4 : colunasDoComoFunciona >= 2 ? 2 : 1} />
         </View>
-      ) : null}
+      </View>
     </Cartao>
   );
 }
@@ -236,13 +260,14 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
     () => avisar('Recebimento online removido.', 'sucesso'),
   );
 
-  // Lado a lado, cada seção numa raia com contorno até a base da mais alta (09/12, como as raias do Kanban); campos no topo.
+  // Os três passos (11/12): empilhados no cartão estreito; lado a lado, cada grupo numa raia com contorno até a base da mais alta
+  // (09/12, como as raias do Kanban), campos no topo. Em 2 colunas a conta (passos 1 e 2) numa raia e o parcelamento na outra;
+  // em 3, uma raia por passo, as três com a mesma largura.
   const raia = colunas > 1 ? [estilos.raia, { borderColor: cores.borda }] : null;
-  const doLado = colunas > 1 ? estilos.parte : null;
-  const daConta = colunas === 3 ? estilos.parte : null;
+  const rotuloDaChave = !campoDaChave ? 'API Key' : trocando ? 'Nova API Key' : 'API Key (opcional)';
   const campoDaTag = (
-    // Id e atributos neutros: o navegador punha aqui o e-mail do login (defeito de 28/11).
-    <Campo ref={(no) => { refTag.current = no; entregarRef(refDaTag, no); }} rotulo="InfiniteTag" valor={tag}
+    // Id e atributos neutros: o navegador punha aqui o e-mail do login (defeito de 28/11). O rótulo é o título do passo.
+    <Campo ref={(no) => { refTag.current = no; entregarRef(refDaTag, no); }} rotulo="InfiniteTag" rotuloOculto valor={tag}
       aoMudar={(t) => { setTag(normalizarInfiniteTag(t)); setErro(null); }} erro={erroDaTag}
       ajuda="É o seu identificador na InfinitePay. Pode digitar com ou sem o $; aqui ele aparece sem."
       maxLength={60} {...semPreencher('infinitetag')} />
@@ -250,50 +275,43 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
 
   return (
     <View style={estilos.corpo}>
-      {!dados.configurado ? (
-        <Texto variante="suave">Informe a sua InfiniteTag para o aluno poder pagar pelo link. Enquanto isso, você segue registrando os pagamentos à mão.</Texto>
-      ) : null}
-      {/* Conta e parcelamento: lado a lado quando o cartão comporta (2 colunas), e a InfiniteTag ao lado da API Key no cartão muito
-          largo (3 colunas). A mesma árvore nos três arranjos: só o estilo muda, os campos não remontam. */}
+      {!dados.configurado ? <Texto variante="suave">Informe a sua InfiniteTag para o aluno poder pagar pelo link.</Texto> : null}
+      {/* A mesma árvore nos três arranjos: só o estilo muda, os campos não remontam. */}
       <View style={[estilos.secoes, colunas > 1 ? estilos.secoesLado : null]}>
-        <View style={[estilos.secao, colunas === 3 ? estilos.dupla : doLado, raia]}>
-          <Texto variante="secao">Conta InfinitePay</Texto>
-          <View style={[estilos.conta, colunas === 3 ? estilos.contaLado : null]}>
+        <View style={[estilos.conta, colunas === 2 ? [estilos.parte, raia] : null, colunas === 3 ? estilos.contaLado : null]}>
+          <Passo numero={1} titulo="InfiniteTag" style={colunas === 3 ? [estilos.parte, raia] : null}>
             {/* Sem a InfiniteTag o aluno não vê o botão: o campo que falta fica em destaque. */}
-            <View style={colunas === 3 ? [estilos.parte, estilos.tagAoLado, { borderColor: cores.divisor }] : null}>{dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}</View>
-            <View style={[estilos.blocoDaChave, daConta]}>
-              {aviso}
-              {campoDaChave ? (
-                <View style={estilos.chave}>
-                  <CampoDeChave ref={refChave} id="chave-infinitepay" rotulo={trocando ? 'Nova API Key' : 'API Key (opcional)'} valor={chave}
-                    aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} />
-                  {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
-                </View>
-              ) : (
-                <View style={[estilos.chave, estilos.grupoDaChave]}>
-                  <Texto variante="rotulo">API Key</Texto>
-                  <Texto>Chave configurada</Texto>
-                  <LinhaDeAcoes>
-                    <Botao rotulo="Trocar chave" tipo="secundario" aoTocar={() => { setChave(''); setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
-                    <Botao rotulo="Remover chave" tipo="perigoTexto" aoTocar={() => { setErro(null); setPergunta('chave'); }} />
-                  </LinhaDeAcoes>
-                </View>
-              )}
-            </View>
-          </View>
-          <Texto variante="suave">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
+            {dados.configurado ? campoDaTag : <CampoEmDestaque>{campoDaTag}</CampoEmDestaque>}
+          </Passo>
+          <Passo numero={2} titulo={rotuloDaChave} style={colunas === 3 ? [estilos.parte, raia] : null}>
+            {aviso}
+            {campoDaChave ? (
+              <View style={estilos.chave}>
+                <CampoDeChave ref={refChave} id="chave-infinitepay" rotulo={rotuloDaChave} rotuloOculto valor={chave}
+                  aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} ajuda={TEXTO_CHAVE_DO_RECEBIMENTO} />
+                {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
+              </View>
+            ) : (
+              <View style={[estilos.chave, estilos.grupoDaChave]}>
+                <Texto>Chave configurada</Texto>
+                <Texto variante="pequeno">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
+                <LinhaDeAcoes>
+                  <Botao rotulo="Trocar chave" tipo="secundario" aoTocar={() => { setChave(''); setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
+                  <Botao rotulo="Remover chave" tipo="perigoTexto" aoTocar={() => { setErro(null); setPergunta('chave'); }} />
+                </LinhaDeAcoes>
+              </View>
+            )}
+          </Passo>
         </View>
-        <View style={[estilos.secao, doLado, raia]}>
-          <Texto variante="secao">Parcelamento no cartão</Texto>
-          <View style={estilos.chave}>
-            <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
-              opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
-                ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
-                : { ...o }))} />
-            <Texto variante="suave">{TEXTO_JUROS_DO_PARCELAMENTO}</Texto>
-            {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
-          </View>
-        </View>
+        <Passo numero={3} titulo="Parcelamento no cartão" style={colunas > 1 ? [estilos.parte, raia] : null}>
+          {/* "Você" fica desabilitado sem a chave, com o motivo ("Precisa da chave de API para valer.") logo embaixo. */}
+          <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
+            opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
+              ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
+              : { ...o }))} />
+          <Texto variante="suave">{TEXTO_JUROS_DO_PARCELAMENTO}</Texto>
+          {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
+        </Passo>
       </View>
       {erroGeral ? <MensagemErro texto={textoDoErro(erroGeral)} erro={erroGeral} /> : null}
       {/* Remover tudo é raro e destrutivo: fica no fim do cartão, longe do Salvar do rodapé, com confirmação. */}
@@ -321,6 +339,26 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
   );
 }
 
+/**
+ * Um passo da configuração (11/12): o número num círculo neutro (o desenho do `PassosDaInscricao`, sem a cor da marca: aqui não
+ * há passo "atual") e o título, que é também o nome do campo (o rótulo do campo fica só para o leitor de tela). O título é h4,
+ * abaixo do h3 do cartão.
+ */
+function Passo({ numero, titulo, style, children }: { numero: 1 | 2 | 3; titulo: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { cores } = useTema();
+  return (
+    <View style={[estilos.passo, style]}>
+      <View style={estilos.cabecaDoPasso}>
+        <View aria-hidden style={[estilos.numero, { borderColor: cores.bordaCampo }]}>
+          <Texto variante="rotulo" numerico cor={cores.texto}>{String(numero)}</Texto>
+        </View>
+        <Texto variante="rotulo" cor={cores.texto} role="heading" aria-level={4} style={estilos.tituloDoPasso}>{titulo}</Texto>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 /** O ref de fora (a forma "InfinitePay", para o foco) segue recebendo o campo, junto com o daqui. */
 function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) {
   if (typeof destino === 'function') destino(no);
@@ -330,6 +368,8 @@ function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) 
 const estilos = StyleSheet.create({
   // O mesmo vão que o corpo do `Cartao` dava ao aviso e ao formulário.
   leitura: { gap: espaco(2), width: '100%' },
+  // O formulário e o "Como funciona" ocupam o corpo do cartão esticado: o "Como funciona" encosta na base.
+  crescer: { flexGrow: 1 },
   // Em uma coluna, na largura de formulário, alinhado à esquerda (30/11: em 2560 e 3440 os campos esticavam até ~1600 px).
   teto: { maxWidth: LARGURA_FORMULARIO },
   corpo: { gap: espaco(3) },
@@ -337,16 +377,16 @@ const estilos = StyleSheet.create({
   secoesLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   parte: { flex: 1, minWidth: 0 },
   raia: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
-  // Nas três colunas a conta leva duas (InfiniteTag | API Key) e o parcelamento, uma: as três com a mesma largura.
-  dupla: { flex: 2, minWidth: 0 },
-  secao: { gap: espaco(1.5) },
-  conta: { gap: espaco(1.5) },
-  // O aviso de conferir a chave e a própria chave: um grupo só.
-  blocoDaChave: { gap: espaco(1.5) },
-  // As duas partes da conta com a altura da maior, separadas por um fio `divisor` que vai até a base (09/12): o campo fica no topo.
-  contaLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
-  tagAoLado: { borderRightWidth: 1, paddingRight: espaco(2) },
-  // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `secao` (12) mais a margem: o dobro.
+  // Passos 1 e 2: um embaixo do outro (1 e 2 colunas) ou lado a lado, cada um na sua raia (3 colunas, com o dobro da largura).
+  conta: { gap: espaco(3) },
+  contaLado: { flex: 2, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  passo: { gap: espaco(1.5) },
+  cabecaDoPasso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  tituloDoPasso: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
+  // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `passo` (12) mais a margem: o dobro.
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },
+  // Fecha o cartão: o fio `divisor` em cima e a base do cartão esticado embaixo.
+  comoFunciona: { marginTop: 'auto', gap: espaco(1.5), paddingTop: espaco(2) },
 });
