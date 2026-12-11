@@ -27,10 +27,13 @@ const FUNDO_DO_SELO = { sucesso: 'sucessoSuave', atencao: 'atencaoSuave', perigo
  *
  * `corpo` (10/12, cabeçalho dos editores): o mesmo selo no texto do corpo (15 px) e com 28 px de altura, para ficar na linha
  * do título ou ao lado dos botões sem parecer uma legenda perdida.
+ *
+ * `naAlturaDoBotao` (11/12, cabeçalho da "Prescrição no envio"): 32 px de altura, a do desenho do `Botao pequeno`, para
+ * os dois ficarem lado a lado com a mesma altura.
  */
-export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone, corpo }: {
+export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone, corpo, naAlturaDoBotao }: {
   texto: string; tipo?: TipoSelo; categoria?: { cor: string; fundo: string }; larguraMinima?: number; Icone?: LucideIcon; ponto?: boolean;
-  pilula?: boolean; corDoIcone?: string; corpo?: boolean;
+  pilula?: boolean; corDoIcone?: string; corpo?: boolean; naAlturaDoBotao?: boolean;
 }) {
   const { cores } = useTema();
   const normal = tipo === 'neutro' && !categoria && !pilula;
@@ -44,6 +47,7 @@ export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, 
         estilos.selo,
         larguraMinima ? { minWidth: larguraMinima, justifyContent: 'center' } : null,
         corpo ? estilos.seloCorpo : null,
+        naAlturaDoBotao ? estilos.naAlturaDoBotao : null,
         normal ? estilos.semPilula : { borderColor: neutroEmPilula ? cores.borda : 'transparent', backgroundColor: fundo },
       ]}>
       {Icone ? <Icone size={corpo ? 16 : 12} color={corDoIcone ?? cor} strokeWidth={corpo ? 2 : 2.5} aria-hidden />
@@ -70,6 +74,7 @@ const estilos = StyleSheet.create({
   semPilula: { borderColor: 'transparent', backgroundColor: 'transparent', paddingHorizontal: 0, borderRadius: 0 },
   ponto: { width: 6, height: 6, borderRadius: 3 },
   texto: { fontFamily: fontes.medio, fontSize: 12, lineHeight: 16 },
+  naAlturaDoBotao: { minHeight: 32 },
   seloCorpo: { minHeight: 28, gap: espaco(0.75), paddingHorizontal: espaco(1.25), paddingVertical: 2 },
   pontoCorpo: { width: 8, height: 8, borderRadius: 4 },
   textoCorpo: { fontSize: 15, lineHeight: 20 },

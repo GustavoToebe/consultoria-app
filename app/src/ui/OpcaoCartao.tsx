@@ -20,14 +20,20 @@ interface Props {
   tamanhoDoTitulo?: number;
   /** A opção abre um diálogo (a "Personalizada" da cor de ação): `aberto` diz se ele está aberto agora. */
   abreDialogo?: { aberto: boolean };
+  /**
+   * `linha` (padrão): amostra, textos e ✓ lado a lado. `coluna`: a amostra e o ✓ em cima, os textos embaixo, para caber em
+   * célula estreita (as cinco cores da linha de baixo da cor de ação).
+   */
+  disposicao?: 'linha' | 'coluna';
   ref?: Ref<View>;
 }
 
 /**
  * Opção em cartão (nível 3): amostra opcional, título e descrição. Selecionada = borda de 2 px na cor do texto (não da
- * marca) e o ícone ✓. Tem papel de `radio`; o `GradeDeOpcoes` junta várias num grupo.
+ * marca) e o ícone ✓. Tem papel de `radio`; o `GradeDeOpcoes` junta várias num grupo. Enche a célula da grade (`flexGrow`):
+ * todas as opções de um grupo com a mesma altura, a amostra, os textos e o ✓ no mesmo lugar em todas.
  */
-export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostra, fonteDoTitulo, tamanhoDoTitulo, abreDialogo, ref }: Props) {
+export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostra, fonteDoTitulo, tamanhoDoTitulo, abreDialogo, disposicao = 'linha', ref }: Props) {
   const { cores, fatorTexto } = useTema();
   // O `Texto` multiplica pelo fator da pessoa; dividimos antes para o título sair exatamente no tamanho pedido.
   const estiloDoTitulo = tamanhoDoTitulo
@@ -35,6 +41,7 @@ export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostr
     : fonteDoTitulo
       ? { fontFamily: fonteDoTitulo, fontSize: 20, lineHeight: 26 }
       : undefined;
+  const visto = selecionada ? <Check size={20} color={cores.texto} strokeWidth={3} /> : null;
   return (
     <Pressable
       ref={ref}
@@ -44,10 +51,12 @@ export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostr
       accessibilityState={{ checked: selecionada }}
       // Na web o `accessibilityState` não vira `aria-checked`: sem isto o leitor de tela não sabe qual está escolhida.
       aria-checked={selecionada}
-      accessibilityLabel={descricao ? `${titulo}. ${descricao}` : titulo}
+      // Sem o hífen opcional (U+00AD) que um título longo leva para quebrar na célula estreita: o nome lido é o de sempre.
+      accessibilityLabel={(descricao ? `${titulo}. ${descricao}` : titulo).replace(/\u00AD/g, '')}
       onPress={aoEscolher}
       style={(estado) => [
         estilos.opcao,
+        disposicao === 'coluna' ? estilos.coluna : null,
         {
           // Seleção neutra (`ui/selecao.ts`): superfície de seleção, contorno forte de 2 px e ✓.
           backgroundColor: selecionada ? cores.sobre : sobre(estado) ? cores.superficie2 : cores.superficie,
@@ -55,20 +64,33 @@ export function OpcaoCartao({ titulo, descricao, selecionada, aoEscolher, amostr
           // A borda cresce 1 px para dentro: o conteúdo não pula ao selecionar.
           borderWidth: selecionada ? 2 : 1,
           padding: espaco(1.5) - (selecionada ? 1 : 0),
+          // Em coluna, 4 de respiro: na célula de 80 (cinco numa grade de 434, em 1280) cabe "Grande" a 20 px (69 px) inteiro.
+          ...(disposicao === 'coluna' ? { paddingHorizontal: espaco(0.5) - (selecionada ? 1 : 0) } : null),
         },
       ]}>
-      {amostra ? <View style={estilos.amostra}>{amostra}</View> : null}
-      <View style={estilos.textos}>
+      {disposicao === 'coluna' ? (
+        // Sem amostra, o ✓ fica sozinho à direita, numa faixa reservada: o título começa na mesma altura com e sem ele.
+        <View style={amostra ? estilos.topo : estilos.topoSemAmostra}>
+          {amostra ? <View style={estilos.amostra}>{amostra}</View> : null}
+          {visto}
+        </View>
+      ) : amostra ? <View style={estilos.amostra}>{amostra}</View> : null}
+      <View style={disposicao === 'coluna' ? estilos.textosEmColuna : estilos.textos}>
         <Texto variante="bloco" style={estiloDoTitulo}>{titulo}</Texto>
         {descricao ? <Texto variante="suave">{descricao}</Texto> : null}
       </View>
-      {selecionada ? <Check size={20} color={cores.texto} strokeWidth={3} /> : null}
+      {disposicao === 'linha' ? visto : null}
     </Pressable>
   );
 }
 
 const estilos = StyleSheet.create({
-  opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1), borderRadius: RAIO },
+  opcao: { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1), borderRadius: RAIO },
+  // Em coluna, tudo começa no topo: a amostra e o ✓ na mesma altura em todas, mesmo com a célula mais alta que o conteúdo.
+  coluna: { flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', gap: espaco(1) },
+  topo: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', minHeight: 40 },
+  topoSemAmostra: { flexDirection: 'row', justifyContent: 'flex-end', minHeight: 20 },
   amostra: { width: 40, height: 40, borderRadius: RAIO, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   textos: { flex: 1, gap: 2 },
+  textosEmColuna: { gap: 2 },
 });
