@@ -1,13 +1,15 @@
 import { FileText, Pencil } from 'lucide-react-native';
 import { useState, type ComponentProps } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { alterarReceita } from '../../api/rotas';
 import type { Receita } from '../../api/tipos';
 import type { SituacaoDoEditor } from '../../dominio/barraDoEditor';
 import { textoDoResumo, trazerMobilidadeParaOEditor } from '../../dominio/importarMobilidadeDeTexto';
 import { type ConteudoMobilidade, mobilidadeParaApi, mobilidadeValida, normalizarMobilidade } from '../../dominio/mobilidade';
-import { resumoDaMobilidade, textoDasPendencias } from '../../dominio/resumoDaMobilidade';
+import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
+import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
+import { problemasDaMobilidade, validarMobilidade } from '../../dominio/resumoDaMobilidade';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { escalar } from '../../dominio/preferencias';
@@ -21,10 +23,10 @@ import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
-import { mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
+import { TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModelo } from '../plano/TopoModelo';
-import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { FolhaColarMobilidade } from './FolhaColarMobilidade';
+import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
 import { SecoesDeMobilidade } from './SecoesDeMobilidade';
 
 const DESCRICAO = 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.';
@@ -81,18 +83,20 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
     trilha: [{ rotulo: 'Planejamento', href: '/treinador/planejamento' }, { rotulo: tipo }], voltar: '/treinador/planejamento',
     aoLadoDoTitulo: <LapisDoNome aoTocar={() => setPedidoDoNome((n) => n + 1)} />,
   };
-  // As pendências do Resumo (`resumoDaMobilidade`): "Sem pendências" ou "N pendências"; o toque leva à primeira (seção
-  // escolhida, item aberto e rolado até ele). Nada se publica no modelo, então o botão não valida no servidor.
-  const pendencias = resumoDaMobilidade(mob).pendencias;
-  const primeira = pendencias[0];
-  const textoDaValidacao = primeira ? textoDasPendencias(pendencias.length) : 'Sem pendências';
+  // O botão do modelo de treino (11/12): "Sem pendências" ou "N pendências" (erros e avisos) das regras de `validarMobilidade`,
+  // as mesmas do Resumo, que lista cada uma; o toque leva à primeira (o erro antes do aviso): a seção, o item aberto e o foco
+  // no campo. Nada se publica no modelo, então o botão não valida no servidor.
+  const local = validarMobilidade(mob);
+  const estadoDaValidacao = resumoDasPendencias({ erros: local.erros, pontos: problemasDaMobilidade(mob).filter((p) => !p.erro), modelo: true });
   const validacao = (
-    <BotaoDeEstadoDaValidacao texto={textoDaValidacao} pronto={!primeira} validando={false}
-      rotuloAcessivel={primeira ? `${textoDaValidacao} · Ir à primeira pendência` : textoDaValidacao}
+    <BotaoDeEstadoDaValidacao texto={estadoDaValidacao.texto} pronto={!estadoDaValidacao.alvo} validando={false}
+      rotuloAcessivel={estadoDaValidacao.alvo ? `${estadoDaValidacao.texto} · Ir à primeira pendência` : estadoDaValidacao.texto}
       aoTocar={() => {
-        if (!primeira) return;
-        setIrPara((p) => ({ uids: [primeira.itemUid ?? primeira.secaoUid], vez: (p?.vez ?? 0) + 1 }));
-        if (Platform.OS === 'web') setTimeout(() => mostrarAbaixoDaBarra(primeira.itemUid ? `item-${primeira.itemUid}` : `secao-${primeira.secaoUid}`, true), ESPERA_DA_SELECAO);
+        const alvo = estadoDaValidacao.alvo;
+        const caminho = !alvo ? undefined : alvo.tipo === 'ponto' ? alvo.ponto.caminho : local.erros[0].caminho;
+        if (!caminho) return;
+        setIrPara((p) => ({ uids: uidsDoPrimeiroProblema(mob, [{ caminho, mensagem: '' }]), vez: (p?.vez ?? 0) + 1 }));
+        focarCampoDaMobilidade(mob.secoes, caminho);
       }} />
   );
   // O arranjo do editor de treino (10/12): na web a partir de 768 px, as ações na linha do título, que rola com a página.

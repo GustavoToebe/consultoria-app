@@ -5,6 +5,9 @@ import br.com.treinos.api.ApiDeTeste;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -15,6 +18,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 /** Com {@code TREINOS_CONTRATOS_HABILITADO=false} toda rota de contrato dá 503 e o {@code GET /eu} avisa o app. */
 @AutoConfigureMockMvc
@@ -54,6 +58,13 @@ class ContratosDesligadosIntegrationTest extends AbstractIntegrationTest {
                 api.get("/aluno/contratos/" + qualquer, loginDoAluno, 503),
                 api.post("/aluno/contratos/" + qualquer + "/assinar", loginDoAluno, Map.of("sha256", "x", "nome", "y", "aceite", true), 503)}) {
             assertThat(erro.get("codigo").asString()).isEqualTo("CONTRATOS_INDISPONIVEL");
+        }
+        for (String importar : new String[]{"/contratos/modelos/importar-docx", "/contratos/modelos/importar-pdf"}) {
+            var r = mvc.perform(multipart(HttpMethod.POST, importar)
+                    .file(new MockMultipartFile("arquivo", "c.pdf", "application/pdf", new byte[]{1}))
+                    .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(admin))).andReturn();
+            assertThat(r.getResponse().getStatus()).isEqualTo(503);
+            assertThat(api.ler(r).get("codigo").asString()).isEqualTo("CONTRATOS_INDISPONIVEL");
         }
         // A exportação e a anonimização seguem valendo com o módulo desligado.
         api.get("/alunos/" + aluno + "/exportacao", admin, 200);

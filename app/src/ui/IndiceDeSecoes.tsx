@@ -109,9 +109,9 @@ function Item({ item, ativo, papel, aoTocar }: { item: ItemDeSecao; ativo: boole
  * Web, com `fixo`: a altura máxima do cartão, da posição dele agora até 16 px acima da base da janela (o `sticky` sozinho
  * só vale grudado; com a página no topo o cabeçalho empurra o cartão para baixo e a base passava da janela). Relida a cada
  * quadro de rolagem (de qualquer rolagem, na captura) e ao mudar a janela; só muda o estado quando o valor muda. Fora da
- * web ou sem `fixo`, `undefined`.
+ * web ou sem `fixo`, `undefined`. Também nas colunas laterais da Ajuda (`ajuda/NavegacaoDaAjuda.useColunaLateral`).
  */
-function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
+export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
   const { height } = useWindowDimensions();
   const web = Platform.OS === 'web' && typeof window !== 'undefined';
   const [teto, setTeto] = useState<number | null>(null);

@@ -72,6 +72,19 @@ export const ROTAS_A: RotaDoPainel[] = [
   ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,
   })),
+  // 11/12: a folha "Editar exercício" aberta, medida por dentro (Vídeo e imagem: a coluna do vídeo não pode acabar antes da
+  // da imagem). Exercício com as fotos do catálogo e sem vídeo: a dica da imagem é a mais longa.
+  {
+    arquivo: 'treinador/biblioteca', nome: 'Biblioteca · Editar exercício', eu, caminho: '/treinador/biblioteca?aba=exercicios', api: API_DA_BIBLIOTECA,
+    preparar: prepararBiblioteca, pronta: 'Remada fictício 2',
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Editar Remada fictício 2', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Editar exercício' }).getByText('Vídeo e imagem').waitFor();
+      },
+    },
+  },
 
   { arquivo: 'treinador/numeros', nome: 'Números', caminho: '/treinador/numeros', ...alunos, pronta: 'Duda Modelo' },
 
@@ -84,11 +97,16 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },
+  // Com um assunto aberto (11/12): índice à esquerda, o artigo e, na área larga, "Nesta página" e as perguntas frequentes.
+  { arquivo: 'treinador/ajuda', nome: 'Ajuda · Assunto aberto', eu, caminho: '/treinador/ajuda?secao=financeiro',
+    pronta: (page) => page.getByRole('heading', { name: 'Financeiro (cobrar seus alunos)', level: 2, exact: true }),
+    // Gustavo, 11/12: as margens dos dois lados do grupo de leitura centrado (artigo + "Nesta página") ficam por decisão.
+    excecao: 'texto corrido de leitura (teto de ~760 px do docs/design-e-front.md): o artigo e o "Nesta página" ficam centrados entre o índice e as perguntas, com a sobra em margens iguais dos dois lados', soASobra: true },
   // Novidades (fixtures fictícias do build do e2e): a lista com uma já vista, um item aberto (vídeo ao lado) e a janela de entrada.
   { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
   { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
   { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
     pronta: (page) => page.getByRole('dialog', { name: 'Novidades' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
-    excecao: 'texto corrido de leitura: em área estreita o documento fica numa coluna de leitura (~80 caracteres, até 760 px) e a sobra fica à direita; na área larga os documentos ficam lado a lado em colunas de leitura, sem sobra', soASobra: true },
+    excecao: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados', soASobra: true },
 ];

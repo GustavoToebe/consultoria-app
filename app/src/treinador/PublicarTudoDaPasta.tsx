@@ -7,8 +7,8 @@ import { ErroApi } from '../api/cliente';
 import type { CorpoDaLiberacao } from '../api/liberacaoDePlano';
 import { publicarPasta } from '../api/rotas';
 import type { PastaResumo, TipoPlano } from '../api/tipos';
-import { AJUDA_DA_PUBLICACAO, avisoDosTiposSemAcesso, contagemDasAlteracoes, motivoDosProblemas, pendentesDaPasta, textoDasAlteracoes } from '../dominio/folhaDaPasta';
-import { AJUDA_DO_AVISO, corpoDaLiberacao, destinoDoErro, erroDoCampo, rotuloDoAviso, textoDaFaixa, type EscolhaDaLiberacao, type ModoDaLiberacao } from '../dominio/liberacaoDePlano';
+import { AJUDA_DA_PUBLICACAO, avisoDosTiposSemAcesso, contagemDasAlteracoes, dicaDoAvisoDaPasta, motivoDosProblemas, pendentesDaPasta, seloDaDataEscolhida, textoDasAlteracoes } from '../dominio/folhaDaPasta';
+import { corpoDaLiberacao, destinoDoErro, erroDoCampo, type EscolhaDaLiberacao } from '../dominio/liberacaoDePlano';
 import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
 import {
@@ -30,12 +30,11 @@ import {
 import { tituloDoPlano } from '../dominio/tituloDoPlano';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { Switch } from '../components/ui/switch';
 import { Botao } from '../ui/Botao';
-import { CampoData } from '../ui/Campos';
-import { Escolha } from '../ui/Escolha';
+import type { Ancora } from '../ui/Calendario';
 import { Alerta } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
@@ -45,6 +44,7 @@ import { Selo } from '../ui/Selo';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { useFaixaDeLargura } from '../ui/useFaixaDeLargura';
+import { AgendarPublicacao, BotaoDividido, focarDepois, SeloDaData } from './BotaoDePublicarDaPasta';
 import { rotaDoEditor } from './CartaoPlanos';
 
 type Versoes = ReturnType<typeof versoesDosPendentes>;
@@ -63,11 +63,10 @@ type Resultado =
   | { tipo: 'falha'; texto: string };
 
 const NOME_DO_TIPO: Record<TipoPlano, string> = { treino: 'Treino', dieta: 'Dieta', mobilidade: 'Mobilidade' };
-const OPCOES_DO_QUANDO: { valor: ModoDaLiberacao; rotulo: string }[] = [{ valor: 'agora', rotulo: 'Agora' }, { valor: 'agendar', rotulo: 'Agendar' }];
 const ESCOLHA_INICIAL: EscolhaDaLiberacao = { modo: 'agora', dataTexto: '', avisar: true };
 /**
- * Abaixo desta largura do rodapé o contador e as opções ficam na linha 1 e o botão desce, na largura toda (11/12). Acima, uma
- * linha só: contador, "Quando o aluno vê", "Avisar o aluno" e o botão na ponta (cabe com folga na folha de 1040).
+ * Abaixo desta largura do rodapé o contador e o aviso ficam na linha 1 e o selo da data com o botão descem para a linha 2,
+ * na largura toda (11/12). Acima, uma linha só: contador e "Avisar o aluno" à esquerda; selo e botão na ponta direita.
  */
 const LARGURA_DA_LINHA_UNICA = 880;
 
@@ -127,7 +126,10 @@ export function usePublicarDaPasta({
   const [tentou, setTentou] = useState(false);
   const [erroDaData, setErroDaData] = useState<string | null>(null);
   const [listaAberta, setListaAberta] = useState(false);
+  // "Agendar…" aberto: colado ao botão (PC) ou na folha (celular), com a data em rascunho até "Agendar publicação".
+  const [agendando, setAgendando] = useState<{ ancora: Ancora | null; dataTexto: string } | null>(null);
   const refData = useRef<TextInput>(null);
+  const refSeta = useRef<View>(null);
   // Outra pasta (ou fechar) começa do zero.
   const [pastaAntes, setPastaAntes] = useState(pasta?.id ?? null);
   if ((pasta?.id ?? null) !== pastaAntes) {
@@ -137,6 +139,7 @@ export function usePublicarDaPasta({
     setTentou(false);
     setErroDaData(null);
     setListaAberta(false);
+    setAgendando(null);
   }
 
   const situacao = situacaoDoPublicar(planos, falhou, temFuncionalidade('MOBILIDADE'), pode, atualizando);
@@ -163,14 +166,15 @@ export function usePublicarDaPasta({
   // Antes da primeira medida, a largura da folha menos o respiro: o rodapé não nasce em duas linhas para virar uma depois.
   const estreito = (larguraMedida || Math.min(LARGURA_EDITOR, janela) - espaco(4)) < LARGURA_DA_LINHA_UNICA;
 
-  const publicar = async (confirmarAvisos: boolean, dosAvisos?: { versoes: Versoes; liberacao: CorpoDaLiberacao }) => {
+  const publicar = async (confirmarAvisos: boolean, dosAvisos?: { versoes: Versoes; liberacao: CorpoDaLiberacao }, daVez: EscolhaDaLiberacao = escolha) => {
     if (!pasta || !situacao.podePublicar || motivoDoErro) return;
     let liberacao = dosAvisos?.liberacao;
     if (!liberacao) {
-      const r = corpoDaLiberacao(escolha);
+      const r = corpoDaLiberacao(daVez);
       if ('erro' in r) {
+        // A data escolhida venceu (virou o dia): o "Agendar…" reabre com a mensagem e o foco no campo.
         setTentou(true);
-        refData.current?.focus();
+        abrirAgendamento(daVez.dataTexto);
         return;
       }
       liberacao = r.corpo;
@@ -197,6 +201,7 @@ export function usePublicarDaPasta({
       if (destino && 'campo' in destino) {
         setResultado(null);
         setErroDaData(destino.campo);
+        abrirAgendamento(liberacao.liberarEm ? escolha.dataTexto : '');
       } else if (e instanceof ErroApi && e.codigo === 'CONFLITO_EDICAO') {
         setResultado({ tipo: 'conflito' });
         aoRecarregar();
@@ -221,7 +226,7 @@ export function usePublicarDaPasta({
 
   // Enquanto as listas são buscadas de novo, a escolha continua se ainda havia o que publicar: não some e volta num piscar.
   const comEscolha = situacao.podePublicar || (atualizando && (contagemDePendentes(planos) ?? 0) > 0) || !!motivoDoErro;
-  const agendar = escolha.modo === 'agendar';
+  const agendar = comEscolha && escolha.modo === 'agendar';
   // Os avisos valiam para a liberação daquela tentativa: mudou a escolha, a pessoa confirma de novo com a atual.
   const mudar = (v: EscolhaDaLiberacao) => { setEscolha(v); setErroDaData(null); if (resultado?.tipo === 'avisos') setResultado(null); };
   const tentarDeNovo = () => {
@@ -237,13 +242,48 @@ export function usePublicarDaPasta({
     tentavaAntes.current = tentando;
   }, [tentando]);
 
+  // "Agendar…": colado ao botão no PC, na folha no celular; a data em rascunho, que só vale ao "Agendar publicação".
+  function abrirAgendamento(dataTexto: string) {
+    if (janela < LARGURA_MENU_LATERAL) setAgendando({ ancora: null, dataTexto });
+    else refSeta.current?.measureInWindow((x, y, w, h) => setAgendando({ ancora: { x, y, w, h }, dataTexto }));
+  }
+  const fecharAgendamento = () => {
+    setAgendando(null);
+    setTentou(false);
+    setErroDaData(null);
+    focarDepois(refSeta);
+  };
+  const confirmarAgendamento = () => {
+    if (!agendando) return;
+    if (erroDoCampo(agendando.dataTexto, true)) {
+      setTentou(true);
+      refData.current?.focus();
+      return;
+    }
+    mudar({ ...escolha, modo: 'agendar', dataTexto: agendando.dataTexto });
+    setAgendando(null);
+    setTentou(false);
+    focarDepois(refPublicar);
+  };
+  const publicarAgora = () => {
+    const agora: EscolhaDaLiberacao = { ...escolha, modo: 'agora', dataTexto: '' };
+    mudar(agora);
+    void publicar(false, undefined, agora);
+  };
+  const tirarData = () => {
+    mudar({ ...escolha, modo: 'agora', dataTexto: '' });
+    focarDepois(refPublicar);
+  };
+
   // "Tudo publicado" já diz por que o botão está desabilitado: o motivo não se repete embaixo dele (P5, uma vez só).
   const motivoNoBotao = motivo === MOTIVO_NADA_A_PUBLICAR && tudoPublicado ? undefined : motivo ?? undefined;
-  const rotuloDoBotao = rotuloDoPublicarDaPasta(planos, tituloDaPasta.replace(/^Pasta /, ''), comEscolha ? escolha.modo : 'agora');
-  const dicaDoAviso = agendar ? `${AJUDA_DO_AVISO} ${textoDaFaixa()} Até lá, o aluno continua com o que já via.` : AJUDA_DO_AVISO;
+  const tituloCurto = tituloDaPasta.replace(/^Pasta /, '');
+  const rotuloDoBotao = rotuloDoPublicarDaPasta(planos, tituloCurto, agendar ? 'agendar' : 'agora');
+  const selo = seloDaDataEscolhida(escolha.dataTexto);
 
-  // Uma barra (11/12): no PC tudo numa linha, centrado na vertical; sem espaço para a data, ela desce sob o seletor. Estreito
-  // (ou no celular), o contador e as opções na linha 1 e o botão na linha 2, na largura toda.
+  // Uma barra de altura fixa (11/12, tarde): à esquerda o contador e "Avisar o aluno" (rótulo fixo, o sentido na dica); à
+  // direita o selo da data escolhida e o botão dividido. Agora × Agendar só troca o selo (que entra no vão do meio) e o
+  // rótulo do botão. Estreito (ou no celular), o contador e o aviso na linha 1, o selo e o botão na linha 2.
   const rodape = visivel ? (
     <View onLayout={aoMedir} style={estilos.rodape}>
       {avisoSemAcesso && pendentes.length ? <Texto variante="pequeno">{avisoSemAcesso}</Texto> : null}
@@ -254,25 +294,8 @@ export function usePublicarDaPasta({
               rotuloAcessivel={`${textoDasAlteracoes(pendentes.length, parcial)}: ver a lista`} aoTocar={() => setListaAberta(true)} />
           ) : tudoPublicado ? <Contador texto="Tudo publicado" cor={cores.sucesso} /> : null}
           {comEscolha ? (
-            <>
-              <View style={estilos.quando}>
-                {/* O grupo já tem o nome "Quando o aluno vê"; o rótulo visível não é lido duas vezes. */}
-                <Texto variante="rotulo" cor={cores.texto} aria-hidden>Quando o aluno vê:</Texto>
-                <View style={estilos.quandoControles}>
-                  <Escolha descricao="Quando o aluno vê" opcoes={OPCOES_DO_QUANDO} valor={escolha.modo} aoMudar={(modo) => mudar({ ...escolha, modo })} />
-                  {agendar ? (
-                    <View style={estilos.data}>
-                      <Texto variante="rotulo" cor={cores.texto} aria-hidden>Liberar em</Texto>
-                      <View style={estilos.campoDaData}>
-                        <CampoData ref={refData} rotulo="Liberar em" rotuloOculto valor={escolha.dataTexto} aoMudar={(dataTexto) => mudar({ ...escolha, dataTexto })}
-                          erro={erroDaData ?? erroDoCampo(escolha.dataTexto, tentou)} />
-                      </View>
-                    </View>
-                  ) : null}
-                </View>
-              </View>
-              <AvisoAoAluno rotulo={rotuloDoAviso(escolha.modo)} dica={dicaDoAviso} valor={escolha.avisar} aoMudar={(avisarAluno) => mudar({ ...escolha, avisar: avisarAluno })} />
-            </>
+            <AvisoAoAluno rotulo="Avisar o aluno" dica={dicaDoAvisoDaPasta(agendar ? 'agendar' : 'agora')} valor={escolha.avisar}
+              aoMudar={(avisarAluno) => mudar({ ...escolha, avisar: avisarAluno })} />
           ) : null}
         </View>
         <View style={[estilos.acoes, estreito && estilos.acoesNaLinhaDeBaixo]}>
@@ -281,12 +304,19 @@ export function usePublicarDaPasta({
           {situacao.tiposComFalha.length || tentando ? (
             <Botao rotulo={tentando ? 'Carregando…' : 'Tentar de novo'} rotuloAcessivel={tentando ? 'Carregando os planos de novo' : 'Tentar carregar os planos de novo'} tipo="fantasma" aoTocar={tentarDeNovo} />
           ) : null}
+          {agendar ? <SeloDaData texto={selo.texto} curto={estreito ? selo.curto : undefined} aoTirar={tirarData} /> : null}
           {/* "Publicar alterações (2) da pasta de 01/11 a 11/11": o título da Folha sem o "Pasta" repetido. */}
-          <Botao ref={refPublicar} {...rotuloDoBotao} tipo={principal ? 'primario' : 'secundario'} Icone={agendar && comEscolha ? CalendarClock : Send}
-            carregando={publicando} desabilitado={!!motivo} motivo={motivoNoBotao} aoTocar={() => void publicar(false)}
-            style={estreito ? estilos.botaoQueEstica : undefined} />
+          <BotaoDividido refPrincipal={refPublicar} refSeta={refSeta} {...rotuloDoBotao} agendado={agendar} primario={principal} carregando={publicando}
+            desabilitado={!!motivo} motivo={motivoNoBotao} esticar={estreito} aoPublicar={() => void publicar(false)} aoPublicarAgora={publicarAgora}
+            aoAgendar={() => abrirAgendamento(agendar ? escolha.dataTexto : '')} />
         </View>
       </View>
+      {agendando ? (
+        <AgendarPublicacao ancora={agendando.ancora} valor={agendando.dataTexto} refData={refData} primario={principal}
+          aoMudar={(dataTexto) => { setAgendando({ ...agendando, dataTexto }); setErroDaData(null); }}
+          erro={erroDaData ?? erroDoCampo(agendando.dataTexto, tentou)}
+          {...rotuloDoPublicarDaPasta(planos, tituloCurto, 'agendar')} aoConfirmar={confirmarAgendamento} aoFechar={fecharAgendamento} />
+      ) : null}
     </View>
   ) : null;
 
@@ -349,7 +379,7 @@ function Contador({ texto, cor, rotuloAcessivel, aoTocar }: { texto: string; cor
   const conteudo = (
     <>
       <View aria-hidden style={[estilos.ponto, { backgroundColor: cor }]} />
-      <Texto style={estilos.textoDoContador} cor={cores.texto}>{texto}</Texto>
+      <Texto style={estilos.textoDoContador} cor={cores.texto} numberOfLines={1}>{texto}</Texto>
       {aoTocar ? <ChevronDown size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden /> : null}
     </>
   );
@@ -378,7 +408,7 @@ function AvisoAoAluno({ rotulo, dica, valor, aoMudar }: { rotulo: string; dica: 
   return (
     <View style={estilos.aviso}>
       <Pressable ref={comTitulo} accessible={false} tabIndex={-1} onPress={() => aoMudar(!valor)} style={estilos.rotuloDoAviso}>
-        <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
+        <Texto variante="rotulo" cor={cores.texto} numberOfLines={1}>{rotulo}</Texto>
       </Pressable>
       <Switch checked={valor} onCheckedChange={aoMudar} accessibilityLabel={rotulo} accessibilityHint={web ? undefined : dica} aria-describedby={web ? id : undefined} />
       {web ? <View id={id} style={estilos.oculto}><Texto>{dica}</Texto></View> : null}
@@ -435,23 +465,18 @@ const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
   // A barra ocupa a fila de ações da `Folha` inteira (a borda de cima, o fundo e o respiro são os do rodapé da `Folha`).
   rodape: { width: '100%', gap: espaco(1) },
-  // PC: uma linha, tudo centrado na vertical; as opções cedem (a data desce sob o seletor) e o botão fica na ponta.
+  // PC: uma linha, tudo centrado na vertical; nada quebra (rótulos numa linha só) e cada peça tem 44 px de altura.
   linha: { flexDirection: 'row', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1.5) },
   linhaQueQuebra: { flexWrap: 'wrap' },
-  opcoes: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1) },
-  opcoesQueQuebram: { flexWrap: 'wrap', flexBasis: '100%' },
-  // O botão não encolhe; um motivo longo embaixo dele (pendentes duplicados) quebra em 360 px em vez de espremer as opções.
-  acoes: { flexShrink: 0, maxWidth: 360, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: espaco(1) },
+  opcoes: { flexGrow: 1, flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', columnGap: espaco(2) },
+  opcoesQueQuebram: { flexBasis: '100%' },
+  // O botão não encolhe; um motivo longo embaixo dele (pendentes duplicados) quebra em 480 px em vez de espremer as opções.
+  // Agendado, o chip da data (164) + o botão dividido (~270) cabem nos 480.
+  acoes: { flexShrink: 0, maxWidth: 480, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: espaco(1) },
   acoesNaLinhaDeBaixo: { flexBasis: '100%', flexShrink: 1, maxWidth: '100%' },
-  botaoQueEstica: { flexGrow: 1 },
   contador: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO_CONTROLE, flexShrink: 0 },
   ponto: { width: 8, height: 8, borderRadius: 4 },
   textoDoContador: { fontFamily: fontes.semi },
-  // O rótulo fica fora do quebrar: sem espaço, a data desce alinhada ao seletor.
-  quando: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
-  quandoControles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(1), flexShrink: 1, minWidth: 0 },
-  data: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  campoDaData: { width: 168 },
   aviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
   rotuloDoAviso: { flexShrink: 1, minHeight: ALVO_TOQUE, justifyContent: 'center' },
   oculto: { display: 'none' },

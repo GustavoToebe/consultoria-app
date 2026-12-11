@@ -5,13 +5,15 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 
 /**
  * Foto de perfil do aluno pela equipe (C44), ao lado do nome no cabeçalho da ficha, só com `ALUNO_ALTERAR` e aluno não
- * anonimizado. Cabeçalho do aluno (18/11): o círculo de 56 px em qualquer largura é o botão "Trocar foto" e abre a Folha
- * "Foto de perfil"; o selo da câmera só aparece no hover e no foco; o ⋯ também tem "Trocar foto". Troca pela galeria
- * (reduzida no aparelho), remove com confirmação na tela e a foto do topo baixa de novo. Dados fictícios.
+ * anonimizado. Cabeçalho do aluno (18/11): o círculo de 56 px em qualquer largura é o botão "Ver foto de perfil" (modal de
+ * 11/12, casos próprios em `foto-de-perfil-modal.spec.ts`) e abre o modal "Foto de perfil"; o selo da câmera só aparece no
+ * hover e no foco; o ⋯ também tem "Trocar foto". Troca pela galeria (ajustada e reduzida no aparelho), remove com
+ * confirmação na tela e a foto do topo baixa de novo. Dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
 const CAMINHO = `/alunos/${ALUNO_ID}/foto-perfil`;
-const CANTO = 'Trocar foto';
+// Modal de 11/12: o círculo virou "Ver foto de perfil" (abre a foto grande; as ações ficam no modal).
+const CANTO = 'Ver foto de perfil';
 
 const FICHA: AlunoDetalhe = {
   id: ALUNO_ID, nome: ALUNO.nome, email: ALUNO.email, telefone: null, objetivo: null,
@@ -72,10 +74,17 @@ async function abrirFicha(page: Page, o: { largura: number; permissoes: string[]
 
 const pedidosDaFoto = (pedidos: PedidoFalso[], metodo: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === CAMINHO);
 const foto = (page: Page) => page.getByRole('img', { name: `Foto de perfil de ${ALUNO.nome}` });
+/** Mouse em cima da foto (modal de 11/12: o botão "Ver foto de perfil" é uma camada por cima dela, como na Comunidade). */
+async function passarOMouse(page: Page) {
+  const caixa = (await foto(page).boundingBox())!;
+  await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2);
+}
 
 async function escolherArquivo(page: Page, jpeg: Buffer, clicar: () => Promise<void>) {
   const [seletor] = await Promise.all([page.waitForEvent('filechooser'), clicar()]);
   await seletor.setFiles({ name: 'retrato-ficticio.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+  // Modal de 11/12: a foto nova passa pelo ajuste no formato do avatar antes de subir.
+  await page.getByRole('dialog', { name: 'Ajustar foto de perfil' }).getByRole('button', { name: 'Usar foto', exact: true }).click();
 }
 
 // Cabeçalho do aluno (18/11): 56 px também no celular.
@@ -124,6 +133,8 @@ for (const [largura, tamanho] of [[1280, 56], [390, 56]] as const) {
     expect(corpo).not.toContain('retrato-ficticio');
     await expect(page.getByText('Foto de perfil salva.')).toBeVisible();
     await expect.poll(() => pedidosDaFoto(pedidos, 'GET').length).toBeGreaterThan(baixadas);
+    // O modal continua aberto com a foto nova; fechado, o círculo mostra a foto.
+    await page.keyboard.press('Escape');
     await expect(foto(page)).toBeVisible();
 
     // Com foto, a Folha oferece remover, que pede confirmação na tela.
@@ -135,6 +146,7 @@ for (const [largura, tamanho] of [[1280, 56], [390, 56]] as const) {
     await expect.poll(() => pedidosDaFoto(pedidos, 'DELETE').length).toBe(1);
     await expect(page.getByText('Foto de perfil removida.')).toBeVisible();
     await expect(foto(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     // A foto acompanha o nome em todas as abas.
     await page.getByRole('tab', { name: 'Ficha do aluno', exact: true }).click();
@@ -152,8 +164,11 @@ for (const largura of [390, 1280]) {
   test(`equipe sem ALUNO_ALTERAR vê só a foto, sem nada por cima, em ${largura}px`, async ({ page }) => {
     const { pedidos, errosDaPagina } = await abrirFicha(page, { largura, permissoes: PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_ALTERAR'), comFoto: true });
     await expect(foto(page)).toBeVisible();
-    await foto(page).hover();
-    await expect(page.getByRole('button', { name: new RegExp(`^${CANTO}$`) })).toHaveCount(0);
+    await passarOMouse(page);
+    // Modal de 11/12: quem só vê também abre a foto grande, mas sem a câmera por cima e sem ações no modal.
+    await expect(page.getByTestId('selo-da-camera')).toHaveCount(0);
+    await page.getByRole('button', { name: CANTO, exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Foto de perfil' }).getByRole('button', { name: /foto|galeria/i })).toHaveCount(0);
     expect(pedidos.filter((p) => p.metodo !== 'GET' && p.caminho === CAMINHO)).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -166,7 +181,8 @@ test('foto recusada (422) vira aviso e o aluno anonimizado (409) some com a edi�
     put: (route) => json(route, resposta.corpo, resposta.status),
   });
   const circulo = page.getByRole('button', { name: CANTO });
-  const galeria = () => page.getByRole('dialog', { name: 'Foto de perfil' }).getByText('Escolher da galeria');
+  // Com foto, o modal chama a mesma ação de "Trocar foto" (pedido de 11/12).
+  const galeria = () => page.getByRole('dialog', { name: 'Foto de perfil' }).getByText(/^(Trocar foto|Escolher da galeria)$/);
   await circulo.click();
   await escolherArquivo(page, ficha.jpeg, () => galeria().click());
   await expect(page.getByText('A foto passa do tamanho permitido.')).toBeVisible();
@@ -175,11 +191,17 @@ test('foto recusada (422) vira aviso e o aluno anonimizado (409) some com a edi�
   // Anonimizado entre abrir a ficha e enviar: aviso, a ficha é buscada de novo e a edição sai do círculo.
   resposta = erroApi(409, 'Aluno anonimizado.', 'ALUNO_ANONIMIZADO');
   ficha.anonimizar();
+  await page.keyboard.press('Escape');
   await circulo.click();
   await escolherArquivo(page, ficha.jpeg, () => galeria().click());
   await expect(page.getByText('Aluno anonimizado.')).toBeVisible();
-  await expect(page.getByRole('button', { name: CANTO })).toHaveCount(0);
+  // A edição some do modal e do círculo (quem só vê ainda abre a foto, modal de 11/12).
+  await expect(galeria()).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Foto de perfil' }).getByText('Remover foto')).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(foto(page)).toBeVisible();
+  await passarOMouse(page);
+  await expect(page.getByTestId('selo-da-camera')).toHaveCount(0);
   expect(ficha.errosDaPagina).toEqual([]);
 });
 
