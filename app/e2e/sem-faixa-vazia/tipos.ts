@@ -26,6 +26,11 @@ export interface RotaDoPainel {
   /** Prepara a página antes de abrir (armazenamento, relógio). */
   preparar?: (page: Page) => Promise<void>;
   /**
+   * Um passo na tela depois de ela abrir e antes de medir (11/12): abrir um item para medir o item aberto, que tem faixa
+   * vazia própria (os campos na metade esquerda) e não aparece na tela recém-aberta.
+   */
+  depoisDeAbrir?: (page: Page) => Promise<void>;
+  /**
    * Exceção da regra 4 (tela pública sem menu, modal, folha, diálogo, redirecionamento): a rota só conta como coberta, a
    * sobra não é medida. O motivo é obrigatório e aparece na tabela.
    */

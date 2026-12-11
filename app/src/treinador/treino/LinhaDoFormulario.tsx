@@ -26,18 +26,20 @@ export function deveEmpilhar(larguraDaLinha: number, larguraDaJanela: number): b
  * Uma linha do formulário: `nome` na coluna de 124 px (texto suave), os `children` à direita numa fileira que quebra, o ⓘ
  * (`info`, o botão "O que é…" do chamador) depois dos controles e UMA `dica` embaixo, alinhada ao início dos controles.
  * Para o leitor de tela a linha é um grupo nomeado pelo próprio nome visível, com a dica ligada. `ultima` tira a divisória de baixo.
+ * `lado`: o rótulo fica ao lado mesmo abaixo de 520 (quem monta já mediu: a metade da grade do item de mobilidade).
  */
-export function LinhaDoFormulario({ nome, info, dica, ultima, children }: {
+export function LinhaDoFormulario({ nome, info, dica, ultima, lado, children }: {
   nome: string;
   info?: ReactNode;
   dica?: string | ReactNode;
   ultima?: boolean;
+  lado?: boolean;
   children: ReactNode;
 }) {
   const { cores, fatorTexto } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
   const janela = useWindowDimensions().width;
-  const empilhada = deveEmpilhar(largura, janela);
+  const empilhada = !lado && deveEmpilhar(largura, janela);
   const id = useId();
   const temDica = dica !== undefined && dica !== null && dica !== false && dica !== '';
   return (
