@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Atualizações recorrentes dentro da pasta (pedido de cliente, 11/12): a caixa "Atualização do período" vira lista de itens (questionário + frequência: a cada N semanas, todo mês, data avulsa, fim do período), lista padrão em Marca › Acompanhamento, ocorrências gravadas (V152/V153) | [atualizacoes-recorrentes-11-12.md](atualizacoes-recorrentes-11-12.md) | branch `feat/atualizacoes-recorrentes` | Plano aprovado; passo 1 em andamento | 11/12/2026 |
 | Treinos concluídos a partir do Início (Frente 5, Saraiva): "Concluídos" abre a lista de todos os treinos concluídos nos 7 dias, com filtros, selos e o registro só de leitura | [treinos-concluidos-10-12.md](treinos-concluidos-10-12.md) | branch `feat/treinos-concluidos` | PR aberto | 11/12/2026 |
 | Ajuste de foto: modal "Gerar imagem" reorganizado (A) e ajuste da foto no envio da atualização do aluno (B) | [ajuste-de-foto-10-12.md](ajuste-de-foto-10-12.md) | branch `front/ajuste-de-foto` | Pronto para commit (A e B); pinça no aparelho por conferir | 11/12/2026 |
 | Importação assistida (10/12): seções numeradas ligadas às etapas, selos de estado, resumo das concluídas, termos e alunos reorganizados | [importacao-assistida-etapas-10-12.md](importacao-assistida-etapas-10-12.md) | branch `front/importacao-assistida-etapas` | PR #223 | 11/12/2026 |
