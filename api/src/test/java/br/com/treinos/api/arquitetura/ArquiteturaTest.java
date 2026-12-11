@@ -284,7 +284,10 @@ class ArquiteturaTest {
                                 // Contratos do próprio aluno: ler e assinar (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_CONTRATO_LER/ALTERAR.
                                 "ContratoAlunoController",
                                 // Pesquisa de satisfação do próprio aluno: convite pendente, "Agora não" e resposta (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_SATISFACAO_LER/ALTERAR.
-                                "SatisfacaoAlunoController").contains(c.getSimpleName())))
+                                "SatisfacaoAlunoController",
+                                // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
+                                // sem permissão granular, o app filtra as novidades por permissão.
+                                "NovidadesController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {

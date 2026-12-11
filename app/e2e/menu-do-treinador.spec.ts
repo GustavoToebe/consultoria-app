@@ -42,7 +42,7 @@ test('PC (1280): quatro grupos com título, na ordem do D6, e o fim do menu alca
   expect(await nomes('Conteúdo')).toEqual(['Biblioteca', 'Planejamento']);
   expect(await nomes('Negócio')).toEqual(['Financeiro', 'Interessados', 'Números']);
   // Na web o Perfil não entra na lista: a conta fica no pé do menu.
-  expect(await nomes('Configurações')).toEqual(['Equipe', 'Importação', 'Ajuda', 'Auditoria']);
+  expect(await nomes('Configurações')).toEqual(['Equipe', 'Importação', 'Ajuda', 'Novidades', 'Auditoria']);
   for (const titulo of ['Acompanhamento', 'Conteúdo', 'Negócio', 'Configurações']) await expect(menu(page).getByText(titulo, { exact: true })).toBeVisible();
   // O Início fica no topo, fora de grupo.
   await expect(menu(page).getByRole('link').first()).toHaveAttribute('aria-label', 'Início');
@@ -413,7 +413,7 @@ test('perfil sem nenhum item de Negócio: o grupo some com o título', async ({ 
   await expect(menu(page).getByRole('link', { name: 'Alunos', exact: true })).toBeVisible();
   await expect(menu(page).getByRole('group', { name: 'Negócio' })).toHaveCount(0);
   await expect(menu(page).getByText('Negócio', { exact: true })).toHaveCount(0);
-  await expect(menu(page).getByRole('group', { name: 'Configurações' }).getByRole('link')).toHaveText([/Ajuda/]);
+  await expect(menu(page).getByRole('group', { name: 'Configurações' }).getByRole('link')).toHaveText([/Ajuda/, /Novidades/]);
 });
 
 test('PC (1280): Contratos e Layouts aparecem no grupo Negócio com as permissões e destinos certos', async ({ page }) => {
@@ -442,7 +442,7 @@ for (const [largura, altura] of [[900, 720], [768, 1024]] as const) {
     const { errosDaPagina } = await abrir(page, largura, altura);
     const links = menu(page).getByRole('link');
     const total = await links.count();
-    expect(total).toBe(13);
+    expect(total).toBe(14);
     for (let i = 0; i < total; i++) {
       const rotulo = await rotuloDoLink(links.nth(i));
       expect(rotulo, `item ${i}`).not.toBeNull();

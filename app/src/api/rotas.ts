@@ -1737,3 +1737,11 @@ export const caminhoDaFotoDaLoja = (codigo: string, itemId: string, versao?: str
  */
 export const lojasPublicas = (pagina: number, tamanho: number) =>
   requisicao<import('./vitrineTipos').MarketplaceResposta>(`/publico/lojas?pagina=${seg(pagina)}&tamanho=${seg(tamanho)}`, { semRenovar: true });
+
+// ---- Novidades do painel do treinador: estado "já vi" por usuário (o conteúdo vem do app, `src/novidades/`) ----
+export const estadoDasNovidades = () => requisicao<import('./tipos').EstadoDasNovidades>('/novidades/estado');
+/** Até 200 ids por chamada (`dominio` em `novidades/regras.emLotes`); repetir é inofensivo. */
+export const marcarNovidadesVistas = (ids: string[]) =>
+  requisicao<import('./tipos').EstadoDasNovidades>('/novidades/vistas', { metodo: 'POST', corpo: { ids } });
+/** "Ver amanhã": a janela de entrada não abre de novo hoje. */
+export const adiarNovidades = () => requisicao<import('./tipos').EstadoDasNovidades>('/novidades/adiar', { metodo: 'POST' });

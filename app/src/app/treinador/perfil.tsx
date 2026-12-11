@@ -1,11 +1,12 @@
 import { router, type Href } from 'expo-router';
-import { CalendarDays, FileText, FileUp, History, Inbox, LifeBuoy, Search, UsersRound, Wallet } from 'lucide-react-native';
+import { CalendarDays, FileText, FileUp, History, Inbox, LifeBuoy, Search, Sparkles, UsersRound, Wallet } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { listarInscricoes } from '../../api/rotas';
 import { destinosPermitidos } from '../../dominio/mapeamentoDaImportacao';
 import { itensDoMenuDoUsuario } from '../../dominio/menuDoUsuario';
+import { useNovidades } from '../../novidades/estadoDasNovidades';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { useBuscaGlobal } from '../../ui/BuscaGlobal';
@@ -30,6 +31,8 @@ import { useCarregar } from '../../ui/useCarregar';
 const DA_CONSULTORIA = new Set(['minha-conta', 'marca']);
 export default function PerfilTreinador() {
   const { usuario, perfilEquipe, pode, pagamentosHabilitados, soAlunosProprios } = useSessao();
+  // No celular o menu não mostra a contagem das Novidades (item só do menu lateral): o atalho leva o selo.
+  const novidades = useNovidades().naoVistas.length;
   const [saindo, setSaindo] = useState(false);
   const busca = useBuscaGlobal();
   const administrador = !!perfilEquipe?.acessoTotal;
@@ -71,6 +74,8 @@ export default function PerfilTreinador() {
           {!soAlunosProprios && destinosPermitidos(pode, pagamentosHabilitados).length > 0 ? <ItemDeLista href="/treinador/importacao" Icone={FileUp} titulo="Importação" detalhe="Planilhas de alunos, pesos e biblioteca" /> : null}
           {soAlunosProprios ? null : <Permitido codigo="AUDITORIA_LER"><ItemDeLista href="/treinador/auditoria" Icone={History} titulo="Auditoria" detalhe="O que foi feito na consultoria" /></Permitido>}
           <ItemDeLista href="/treinador/ajuda" Icone={LifeBuoy} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />
+          <ItemDeLista href="/treinador/novidades" Icone={Sparkles} titulo="Novidades" detalhe="O que mudou no app"
+            selo={novidades ? { texto: novidades === 1 ? '1 não vista' : `${novidades} não vistas`, tipo: 'neutro' } : undefined} />
           <ItemDeLista href="/treinador/termos" Icone={FileText} titulo="Termos e privacidade" detalhe="Termo de uso e aviso de privacidade" />
         </View>
       </Cartao>

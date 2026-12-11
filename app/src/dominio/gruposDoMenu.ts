@@ -189,6 +189,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador/importacao', grupo: 'Configurações' },
   // Termos e privacidade abre pela Ajuda no PC.
   { caminho: '/treinador/ajuda', grupo: 'Configurações', tambem: ['/treinador/termos'] },
+  { caminho: '/treinador/novidades', grupo: 'Configurações' },
   { caminho: '/treinador/auditoria', grupo: 'Configurações' },
 ];
 

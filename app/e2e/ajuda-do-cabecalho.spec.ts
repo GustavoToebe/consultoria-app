@@ -233,6 +233,7 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador/perfil', titulo: 'Perfil', secao: null },
   { caminho: '/treinador/ajustes', titulo: 'Aparência e preferências', secao: null },
   { caminho: '/treinador/ajuda', titulo: 'Ajuda', secao: null },
+  { caminho: '/treinador/novidades', titulo: 'Novidades', secao: null },
   { caminho: '/treinador/importacao/nova', titulo: 'Nova importação', secao: 'importacao' },
   { caminho: '/treinador/importacao/planilha-completa', titulo: 'Planilha completa', secao: 'importacao&topico=planilha-completa' },
   { caminho: '/treinador/alunos/tags', titulo: 'Tags dos alunos', secao: 'alunos&topico=tags-dos-alunos' },

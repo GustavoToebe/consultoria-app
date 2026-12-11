@@ -50,6 +50,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'equipe', rotulo: 'Equipe', href: '/treinador/equipe', palavras: ['membros', 'usuarios', 'perfis', 'permissoes', 'convites'], permissao: null },
   { id: 'importacao', rotulo: 'Importação', href: '/treinador/importacao', palavras: ['planilha', 'xlsx', 'csv', 'importar alunos', 'importar pesos', 'importar alimentos', 'importar exercicios'], permissao: null },
   { id: 'ajuda', rotulo: 'Ajuda', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'perguntas', 'conhecer o menu'], permissao: null },
+  { id: 'novidades', rotulo: 'Novidades', href: '/treinador/novidades', palavras: ['o que mudou', 'atualizacoes do app', 'lancamentos', 'melhorias', 'correcoes', 'versao nova', 'changelog'], permissao: null },
   { id: 'auditoria', rotulo: 'Auditoria', href: '/treinador/auditoria', palavras: ['historico', 'registro de acoes', 'log', 'eventos'], permissao: null },
   // "sair" não abre tela (é o último item do menu da conta); "senha" acha as duas telas que tratam dela.
   { id: 'meus-dados', rotulo: 'Meus dados', href: '/treinador/meus-dados', palavras: ['nome', 'email', 'telefone', 'senha', 'trocar senha', 'perfil', 'acesso'], permissao: null },
@@ -260,6 +261,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/documentos', '/treinador/perfil'],
   ['/treinador/equipe', '/treinador/perfil'],
   ['/treinador/ajuda', '/treinador/perfil'],
+  ['/treinador/novidades', '/treinador/perfil'],
   ['/treinador/auditoria', '/treinador/perfil'],
   ['/treinador/importacao', '/treinador/perfil'],
   ['/treinador/termos', '/treinador/perfil'],

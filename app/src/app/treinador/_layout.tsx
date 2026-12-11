@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, FileUp, House, Inbox, LayoutTemplate, NotebookTabs, UsersRound, History, LifeBuoy, Smile, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, FileUp, House, Inbox, LayoutTemplate, NotebookTabs, UsersRound, History, LifeBuoy, Smile, Sparkles, Store, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform } from 'react-native';
@@ -23,6 +23,8 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
+import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
+import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). No menu lateral os itens vêm em grupos com título
@@ -51,6 +53,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Equipe', href: '/treinador/equipe', caminho: '/treinador/equipe', Icone: UsersRound, soLateral:true },
   { rotulo: 'Importação', href: '/treinador/importacao', caminho: '/treinador/importacao', Icone: FileUp, soLateral: true },
   { rotulo: 'Ajuda', href: '/treinador/ajuda', caminho: '/treinador/ajuda', Icone: LifeBuoy, soLateral: true },
+  { rotulo: 'Novidades', href: '/treinador/novidades', caminho: '/treinador/novidades', Icone: Sparkles, soLateral: true },
   { rotulo: 'Auditoria', href: '/treinador/auditoria', caminho: '/treinador/auditoria', Icone: History, soLateral:true },
 ]);
 
@@ -85,11 +88,16 @@ export default function LayoutTreinador() {
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado, nada aparece.
   const paraRevisar=verAtualizacoes?painel.dados?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?novas.dados?.total??0:0;
+  // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
+  const novidades=useNovidadesDoPainel();
+  const naoVistas=novidades.estado?novidades.naoVistas.length:0;
   const comPontos=(i:ItemMenu):ItemMenu=>{
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
-    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados?'inferior':false};
+    // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
+    if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};
+    if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
     return i;
   };
   return (
@@ -99,6 +107,8 @@ export default function LayoutTreinador() {
       <LembretesDoTreinador />
       <SincronizarPushDoTreinador />
       <ProvedorDoPasseio key={usuario?.id ?? ''} usuarioId={usuario?.id ?? ''} passos={usuario ? GUIAS.treinador.passeio : []}>
+        <ProvedorDeNovidades valor={novidades}>
+        <JanelaDeNovidades key={usuario?.id ?? ''} />
         <ProvedorDaUnidadeDeCarga>
         {/* Busca global (Ctrl/Cmd+K em qualquer tela) e conta no menu lateral só na web; no celular a busca abre pelo Perfil. */}
         <ProvedorDaBuscaGlobal>
@@ -106,6 +116,7 @@ export default function LayoutTreinador() {
           itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><Slot /></PainelDoTreinador></GuardaDePermissao>} />
         </ProvedorDaBuscaGlobal>
         </ProvedorDaUnidadeDeCarga>
+        </ProvedorDeNovidades>
       </ProvedorDoPasseio>
     </GuardaDeSaida></GuardaDePapel></Navigator>
   );
