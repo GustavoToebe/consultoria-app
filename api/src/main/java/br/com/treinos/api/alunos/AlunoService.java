@@ -272,13 +272,20 @@ public class AlunoService {
     }
 
     /**
-     * A linha de atualização de cada aluno na lista: a da pasta vigente ou, se ela não espera revisão e há uma ENVIADA de
+     * A linha de atualização de cada aluno na lista: a ocorrência que representa o aluno na pasta vigente
+     * ({@code OcorrenciasDaPasta.principal} para o treinador) ou, se ela não espera revisão e há uma ENVIADA de
      * pasta anterior, a mais antiga dessas. Assim filtro, grupo e selo "Para revisar" da lista batem com a fila de
      * Atualizações e com os Números (a mesma {@code AtualizacaoRepository.ENVIADAS}). Duas consultas por lote.
      */
     private Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> linhasDaLista(List<UUID> ids) {
         Map<UUID, br.com.treinos.api.atualizacoes.LinhaAtualizacao> porAluno = new HashMap<>();
-        atualizacoes.linhasDosAlunos(ids).forEach(l -> porAluno.put(l.alunoId(), l));
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        Map<UUID, List<br.com.treinos.api.atualizacoes.LinhaAtualizacao>> vigentes = new HashMap<>();
+        atualizacoes.linhasDosAlunos(ids).stream().filter(br.com.treinos.api.atualizacoes.LinhaAtualizacao::temOcorrencia)
+                .forEach(l -> vigentes.computeIfAbsent(l.alunoId(), k -> new java.util.ArrayList<>()).add(l));
+        vigentes.forEach((aluno, linhas) -> porAluno.put(aluno, br.com.treinos.api.atualizacoes.OcorrenciasDaPasta.principal(linhas,
+                l -> RegrasAtualizacao.calcular(hoje, l.data(), l.atrasoAte(), l.estado()).fase(),
+                br.com.treinos.api.atualizacoes.LinhaAtualizacao::data, l -> false, true)));
         // Vêm da mais antiga para a mais nova: a primeira ENVIADA fica; a vigente ENVIADA nunca é trocada.
         atualizacoes.enviadasDosAlunos(ids).forEach(e -> porAluno.merge(e.alunoId(), e,
                 (atual, enviada) -> "ENVIADA".equals(atual.estado()) ? atual : enviada));

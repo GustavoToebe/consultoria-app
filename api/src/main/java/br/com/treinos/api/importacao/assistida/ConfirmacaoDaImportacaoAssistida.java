@@ -107,6 +107,7 @@ public class ConfirmacaoDaImportacaoAssistida {
     private final TransactionTemplate transacao;
     private final AlimentoRepository alimentos;
     private final BibliotecaService biblioteca;
+    private final br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes;
 
     public ConfirmacaoDaImportacaoAssistida(ImportacaoSessaoRepository sessoes, ImportacaoArquivoRepository arquivos,
                                             JsonMapper json, AlunoService alunoService,
@@ -115,7 +116,9 @@ public class ConfirmacaoDaImportacaoAssistida {
                                             PlanoTreinoRepository treinos, PlanoDietaRepository dietas,
                                             ReceitaService receitas, Auditoria auditoria,
                                             ImportacaoRepository historico, PlatformTransactionManager transacoes,
-                                            AlimentoRepository alimentos, BibliotecaService biblioteca) {
+                                            AlimentoRepository alimentos, BibliotecaService biblioteca,
+                                            br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes) {
+        this.atualizacoes = atualizacoes;
         this.sessoes = sessoes;
         this.arquivos = arquivos;
         this.json = json;
@@ -534,6 +537,8 @@ public class ConfirmacaoDaImportacaoAssistida {
         if (g.treino() != null || g.dieta() != null) {
             PastaPlano pasta = new PastaPlano(alunoId, TITULO_DA_PASTA, null, null);
             pastas.saveAndFlush(pasta);
+            // A lista padrão da consultoria; sem período, ainda sem ocorrências (nascem quando o treinador der o período).
+            atualizacoes.receberPadrao(pasta);
             pastaId = pasta.getId();
             if (g.treino() != null) {
                 PlanoTreino t = new PlanoTreino(alunoId, titulo("Treino de ", nome), null, null,

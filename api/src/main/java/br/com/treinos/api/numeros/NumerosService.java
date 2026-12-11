@@ -40,25 +40,23 @@ import java.util.UUID;
  * <p><b>Atualizações</b> entram pelo mês do prazo ({@code RegrasAtualizacao.prazo}). Enviada (data de Brasília de
  * {@code enviada_em}) até o prazo = no prazo; depois do prazo = atrasada; não enviada com prazo anterior a hoje = atrasada;
  * aberta com prazo de hoje em diante não entra. Mês sem nenhuma atualização contável = os dois campos {@code null}.
- * Cada pasta tem no máximo uma atualização e conta uma vez. A linha só conta se o aluno estava ativo no prazo (a mesma
- * regra da pasta sem linha, abaixo): linha importada ou de seed com prazo anterior ao cadastro não infla um mês sem alunos.
+ * Cada ocorrência (uma linha de {@code atualizacao}, gravada desde a V153 mesmo sem envio) conta uma vez. A linha só conta se
+ * o aluno estava ativo no prazo: linha importada ou de seed com prazo anterior ao cadastro não infla um mês sem alunos.
  *
  * <p><b>Pasta vigente no prazo.</b> Atrasada sem envio só conta a pasta que era a <i>vigente do aluno na data do prazo</i>,
  * como o painel, que só olha a vigente. Renovar antes do fim não deve inflar "atrasadas": a pasta substituída não conta. Vigente
  * na data D = entre as pastas do aluno não arquivadas, com {@code inicio} e {@code fim} e com treino ou dieta publicado e não
  * arquivado, a de maior {@code inicio} menor ou igual a D; empate de {@code inicio}, a de {@code criado_em} mais recente
- * ({@link VigenciaNaData}). Pasta que começa depois de D não tira a anterior. D é sempre o {@code fim} da pasta (o prazo
- * original), mesmo quando o aluno avisou atraso: o {@code atrasoAte} adia o prazo, mas a pasta seguinte (que começa no dia
- * seguinte ao fim) não pode tirar a vigência da anterior só por isso.
+ * ({@link VigenciaNaData}). Pasta que começa depois de D não tira a anterior. No "No fim do período", D é sempre o {@code fim}
+ * da pasta (o prazo original), mesmo quando o aluno avisou atraso: o {@code atrasoAte} adia o prazo, mas a pasta seguinte (que
+ * começa no dia seguinte ao fim) não pode tirar a vigência da anterior só por isso. Nas outras ocorrências (semanal, mensal,
+ * data avulsa), D é a data da ocorrência.
  *
- * <p><b>Pasta vencida sem linha</b> (ninguém enviou nem avisou atraso) também é atrasada, como no painel: o prazo é o
- * {@code fim} da pasta, vale o mesmo "prazo antes de hoje e sem envio" e a pasta tem de ser a vigente nesse prazo. Entram as
- * pastas que o painel trata como "tem atualização" (não arquivada, com {@code fim}, de aluno ativo, com plano publicado).
- * "Aluno ativo" vira o mesmo critério dos alunos ativos aplicado à data do prazo: criado até o fim do dia do prazo, sem
- * inativação nem anonimização até lá (a situação de hoje não entra, para o número de um mês não mudar quando ele fecha).
- * Plano de mobilidade não conta (o painel também ignora). Pasta com linha enviada segue só a linha, como antes; pasta com
- * linha não enviada (aviso de atraso) segue a linha e também tem de ser a vigente no prazo, então a que foi arquivada ou
- * não tem plano publicado deixa de contar.
+ * <p>A ocorrência vencida que ninguém enviou (com ou sem aviso de atraso) é atrasada como no painel: "prazo antes de hoje e
+ * sem envio", a pasta tem de ser a vigente em D (não arquivada, com {@code fim} e plano publicado; a arquivada ou sem plano
+ * publicado não conta) e o aluno ativo no prazo: criado até o fim do dia do prazo, sem inativação nem anonimização até lá (a
+ * situação de hoje não entra, para o número de um mês não mudar quando ele fecha). Plano de mobilidade não conta (o painel
+ * também ignora). A semanal não enviada acumula, uma atrasada por ocorrência (D11).
  *
  * <p><b>Continua aproximado:</b> não existe histórico de "plano ativo". A vigência no passado é deduzida só das datas
  * ({@code inicio}, {@code criado_em}) e de "tem plano publicado e não arquivado hoje"; a data de publicação não é comparada ao
@@ -206,24 +204,13 @@ public class NumerosService {
                 LocalDate enviada = linha.enviadaEm().atZone(Fuso.BRASILIA).toLocalDate();
                 indice = enviada.isAfter(prazo) ? 1 : 0;
             } else if (prazo.isBefore(hoje)
-                    && eVigenteNoPrazo(vigencia, linha.alunoId(), linha.pastaId(),
-                            linha.pastaFim() != null ? linha.pastaFim() : linha.dataAtualizacao())) {
+                    && eVigenteNoPrazo(vigencia, linha.alunoId(), linha.pastaId(), linha.dataDaVigencia())) {
                 indice = 1;
                 atrasadasPorAluno.merge(linha.alunoId(), 1L, Long::sum); // ainda sem envio: é o que a tabela da equipe mostra
             } else {
                 continue;
             }
             porMes.computeIfAbsent(mes, m -> new long[2])[indice]++;
-        }
-        for (PastaSemLinha pasta : repositorio.pastasSemLinhaNaJanela(primeiro.atDay(1), corrente.atEndOfMonth())) {
-            LocalDate prazo = pasta.fim();
-            if (!prazo.isBefore(hoje)
-                    || !alunoAtivoNoPrazo(pasta.alunoCriadoEm(), pasta.alunoInativadoEm(), pasta.alunoAnonimizadoEm(), prazo)
-                    || !eVigenteNoPrazo(vigencia, pasta.alunoId(), pasta.pastaId(), prazo)) {
-                continue;
-            }
-            porMes.computeIfAbsent(YearMonth.from(prazo), m -> new long[2])[1]++;
-            atrasadasPorAluno.merge(pasta.alunoId(), 1L, Long::sum);
         }
         return porMes;
     }
@@ -233,7 +220,7 @@ public class NumerosService {
         return vigencia.vigente(alunoId, data).filter(pastaId::equals).isPresent();
     }
 
-    /** Mesma regra dos alunos ativos, na data do prazo (fim do dia de Brasília); vale para a linha e para a pasta sem linha. */
+    /** Mesma regra dos alunos ativos, na data do prazo (fim do dia de Brasília). */
     private static boolean alunoAtivoNoPrazo(Instant criadoEm, Instant inativadoEm, Instant anonimizadoEm, LocalDate prazo) {
         Instant limite = prazo.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant();
         return criadoEm.isBefore(limite)

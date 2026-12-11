@@ -64,7 +64,7 @@ class ItensDoPlanoIntegrationTest extends AbstractIntegrationTest {
         arroz = UUID.randomUUID();
         planoDaDieta = publicar("planos-dieta", "Dieta fictícia", dieta());
         UUID questionario = questionarioComItens();
-        banco.update("update pasta_plano set questionario_id = ? where id = ?", questionario, UUID.fromString(pasta));
+        banco.update("update atualizacao_item set questionario_id = ? where pasta_id = ? and tipo = 'FIM'", questionario, UUID.fromString(pasta));
     }
 
     private ConteudoDieta dieta() {

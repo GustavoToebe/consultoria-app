@@ -32,19 +32,25 @@ public final class PastaDtos {
 
     /**
      * {@code liberarEm}: o dia em que o aluno passa a ver o plano novo desta pasta (o menor entre os planos agendados dela);
-     * nulo = nada agendado (o selo "Agendado para dd/mm"). Só o {@code PastaService} o preenche (listar, vigente e as respostas
-     * dele); {@link #de(PastaPlano)} deixa nulo.
+     * nulo = nada agendado (o selo "Agendado para dd/mm"). {@code atualizacoes}: os itens vivos da lista de atualizações da
+     * pasta. {@code questionarioId}: o do item "No fim do período" (nulo = o do aluno, ou sem esse item); shortcut: fica pelo
+     * app instalado sem OTA (D15), que lê o questionário da pasta aqui; sai no passo 5. Só o {@code PastaService} monta.
      */
     public record PastaResumo(UUID id, UUID alunoId, String titulo, LocalDate inicio, LocalDate fim,
-                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm) {
-        public static PastaResumo de(PastaPlano p) {
-            return de(p, null);
-        }
-
-        public static PastaResumo de(PastaPlano p, LocalDate liberarEm) {
+                              Instant concluidaEm, UUID questionarioId, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
+        public static PastaResumo de(PastaPlano p, LocalDate liberarEm, List<ItemDeAtualizacao> atualizacoes) {
+            UUID doFim = atualizacoes.stream().filter(i -> "FIM".equals(i.tipo())).findFirst()
+                    .map(ItemDeAtualizacao::questionarioId).orElse(null);
             return new PastaResumo(p.getId(), p.getAlunoId(), p.getTitulo(), p.getInicio(), p.getFim(),
-                    p.getConcluidaEm(), p.getQuestionarioId(), liberarEm);
+                    p.getConcluidaEm(), doFim, liberarEm, atualizacoes);
         }
+    }
+
+    /**
+     * Item vivo da lista de atualizações da pasta: {@code tipo} FIM, SEMANAS, MENSAL ou DATA; {@code semanas} só em SEMANAS;
+     * {@code data} só em DATA; {@code questionarioId} nulo = o do aluno.
+     */
+    public record ItemDeAtualizacao(UUID id, String tipo, Integer semanas, LocalDate data, UUID questionarioId) {
     }
 
     /** Pasta vigente do aluno; {@code pasta} nulo = nenhuma. */

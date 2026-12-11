@@ -25,7 +25,9 @@ const FICHA: AlunoDetalhe = {
   emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false,
 };
 /** Vigente em 27/11 (o relógio fixo), com o título técnico da importação: a Folha nunca o mostra no título. */
-const PASTA: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Importada da planilha (rascunho)', inicio: '2026-11-16', fim: '2026-11-30', concluidaEm: null, liberarEm: '2026-12-01' };
+const ITEM_FIM_ID = 'f0000000-0000-4000-8000-000000000018';
+const PASTA: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Importada da planilha (rascunho)', inicio: '2026-11-16', fim: '2026-11-30', concluidaEm: null, liberarEm: '2026-12-01',
+  atualizacoes: [{ id: ITEM_FIM_ID, tipo: 'FIM', semanas: null, data: null, questionarioId: null }] };
 /** O período acabou em 11/11 e ela não foi finalizada: "Vencida há 16 dias" em 27/11. */
 const VENCIDA: PastaResumo = { ...PASTA, inicio: '2026-11-01', fim: '2026-11-11', liberarEm: null };
 const TITULO = 'Pasta de 16/11 a 30/11';
@@ -284,13 +286,13 @@ for (const largura of [390, 1280]) {
       }
     });
 
-    test('trocar o questionário do período: escolhe na lista e grava como sempre (PUT /pastas/{id}/questionario)', async ({ page }) => {
+    test('trocar o questionário do período: escolhe na lista e grava no item "No fim do período" (PUT /pastas/{id}/atualizacoes/itens/{itemId})', async ({ page }) => {
       const outro = OPCOES_DE_QUESTIONARIO[1];
       const { pedidos, errosDaPagina } = await abrir(page, {
         planos: SEM_ALTERACOES,
         extras: {
           'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
-          [`PUT /pastas/${PASTA_ID}/questionario`]: { corpo: { ...PASTA, questionarioId: outro.id } },
+          [`PUT /pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`]: { corpo: { ...PASTA, questionarioId: outro.id, atualizacoes: [{ ...PASTA.atualizacoes![0], questionarioId: outro.id }] } },
         },
       });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
@@ -298,7 +300,7 @@ for (const largura of [390, 1280]) {
       await folha.getByRole('button', { name: 'Trocar questionário deste período' }).click();
       await page.getByRole('option', { name: outro.nome, exact: true }).click();
       await expect(page.getByText('Questionário atualizado.')).toBeVisible();
-      const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/questionario`);
+      const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`);
       expect(put?.corpo).toMatchObject({ questionarioId: outro.id });
       expect(errosDaPagina).toEqual([]);
     });

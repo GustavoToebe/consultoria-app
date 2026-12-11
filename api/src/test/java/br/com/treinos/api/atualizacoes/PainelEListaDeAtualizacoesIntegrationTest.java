@@ -36,6 +36,7 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate banco;
     private ApiDeTeste api;
     private JsonNode admin;
     private JsonNode membro;
@@ -272,7 +273,9 @@ class PainelEListaDeAtualizacoesIntegrationTest extends AbstractIntegrationTest 
         assertThat(a.path("fase").asString()).isEqualTo("ATRASADA");
         assertThat(a.path("diasDeAtraso").asLong()).isEqualTo(2);
         assertThat(a.path("data").asString()).isEqualTo(hoje.minusDays(2).toString());
-        assertThat(a.path("id").isNull()).isTrue();
+        // Desde a V153 a ocorrência do fim é linha gravada (ABERTA): o id é o dela, mesmo sem envio nem aviso.
+        assertThat(a.path("id").asString()).isEqualTo(banco.queryForObject(
+                "select id::text from atualizacao where aluno_id = ? and estado = 'ABERTA'", String.class, atrasado));
 
         JsonNode e = itemDaLista(admin, enviou).path("atualizacao");
         assertThat(e.path("fase").asString()).isEqualTo("ENVIADA");

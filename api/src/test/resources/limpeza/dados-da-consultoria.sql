@@ -18,8 +18,9 @@ insert into avaliacao_fisica(id,consultoria_id,aluno_id,data,criado_por,alterado
 insert into ciclo_dia(id,consultoria_id,aluno_id,data,fluxo) values (gen_random_uuid(),'{C}','{A}',current_date,'LEVE');
 insert into ciclo_registro(id,consultoria_id,aluno_id,inicio) values (gen_random_uuid(),'{C}','{A}',current_date);
 insert into lesao_aluno(id,consultoria_id,aluno_id,regiao,situacao,registrado_por) values (gen_random_uuid(),'{C}','{A}','Joelho','ATIVA','{T}');
-insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado) values (gen_random_uuid(),'{C}','{A}','{PASTA}',current_date,'ABERTA');
-insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,questionario_versao_id,enviada_em,feedback_por) values ('{ATU}','{C}','{A}','{PASTA2}',current_date,'ENVIADA',(select id from questionario_versao where consultoria_id='{C}' limit 1),now(),'{T}');
+insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values ('{ITEM1}','{C}','{PASTA}','FIM'),('{ITEM2}','{C}','{PASTA2}','FIM'),(gen_random_uuid(),'{C}','{PASTA}','MENSAL');
+insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado) values (gen_random_uuid(),'{C}','{A}','{PASTA}','{ITEM1}',current_date,'ABERTA');
+insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,questionario_versao_id,enviada_em,feedback_por) values ('{ATU}','{C}','{A}','{PASTA2}','{ITEM2}',current_date,'ENVIADA',(select id from questionario_versao where consultoria_id='{C}' limit 1),now(),'{T}');
 insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,tamanho) values ('{FOTO1}','{C}','{A}','{PASTA}',10);
 insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,atualizacao_id,pergunta_id,tamanho) values ('{FOTO2}','{C}','{A}','{PASTA2}','{ATU}','fotos',10);
 insert into atualizacao_foto(id,consultoria_id,aluno_id,pasta_id,tamanho,removida_em) values ('{FOTO3}','{C}','{A}','{PASTA}',10,now());

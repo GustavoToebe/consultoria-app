@@ -14,6 +14,10 @@ public class Atualizacao {
     @TenantId @Column(name = "consultoria_id", nullable = false, updatable = false) private UUID consultoriaId;
     @Column(name = "aluno_id", nullable = false, updatable = false) private UUID alunoId;
     @Column(name = "pasta_id", nullable = false, updatable = false) private UUID pastaId;
+    /** O item da pasta de que esta linha é uma ocorrência (V152); a FK composta garante que é da mesma pasta. */
+    @Column(name = "item_id", nullable = false, updatable = false) private UUID itemId;
+    /** 0 em FIM e DATA; o k da recorrente (1..n), estável quando o período muda. */
+    @Column(nullable = false, updatable = false) private int sequencia;
     @Column(name = "data_atualizacao", nullable = false) private LocalDate dataAtualizacao;
     /** Versão publicada do questionário respondida; nula enquanto ABERTA (a versão vigente é resolvida na hora). */
     @Column(name = "questionario_versao_id") private UUID questionarioVersaoId;
@@ -30,12 +34,18 @@ public class Atualizacao {
     @Column(name = "feedback_visto_em") private Instant feedbackVistoEm;
     @Version private Long versao;
     protected Atualizacao() { }
-    public Atualizacao(UUID alunoId, UUID pastaId, LocalDate data) {
-        this.alunoId = alunoId; this.pastaId = pastaId; this.dataAtualizacao = data;
+    /** A ocorrência nasce ABERTA pelo {@code AtualizacoesDaPasta.sincronizar}. */
+    public Atualizacao(UUID alunoId, UUID pastaId, UUID itemId, int sequencia, LocalDate data) {
+        this.alunoId = alunoId; this.pastaId = pastaId; this.itemId = itemId; this.sequencia = sequencia; this.dataAtualizacao = data;
         this.estado = "ABERTA"; this.respostas = "{}";
     }
+    /** Só a ABERTA acompanha o período da pasta (quem chama confere o estado). */
+    void moverData(LocalDate data) { this.dataAtualizacao = data; }
+    /** Enviou, foi revisada ou avisou atraso: é dado do aluno (histórico, exportação, "Desfazer"); a ABERTA vazia não é. */
+    public boolean isDadoDoAluno() { return !"ABERTA".equals(estado) || atrasoAvisadoEm != null; }
     public void enviar(String respostas, Instant quando, UUID questionarioVersaoId) {
-        this.respostas = respostas; this.enviadaEm = quando; this.estado = "ENVIADA";
+        // Microssegundos, como o banco guarda: a resposta do envio e a do reenvio dão o mesmo instante.
+        this.respostas = respostas; this.enviadaEm = quando.truncatedTo(java.time.temporal.ChronoUnit.MICROS); this.estado = "ENVIADA";
         this.questionarioVersaoId = questionarioVersaoId;
     }
     public void avisarAtraso(LocalDate data, String motivo, Instant quando) { this.atrasoAte = data; this.atrasoMotivo = motivo; this.atrasoAvisadoEm = quando; }
@@ -52,6 +62,8 @@ public class Atualizacao {
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getAlunoId() { return alunoId; }
     public UUID getPastaId() { return pastaId; }
+    public UUID getItemId() { return itemId; }
+    public int getSequencia() { return sequencia; }
     public LocalDate getDataAtualizacao() { return dataAtualizacao; }
     public UUID getQuestionarioVersaoId() { return questionarioVersaoId; }
     public String getEstado() { return estado; }
