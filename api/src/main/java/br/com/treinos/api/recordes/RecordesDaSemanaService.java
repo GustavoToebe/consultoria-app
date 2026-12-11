@@ -84,12 +84,13 @@ public class RecordesDaSemanaService {
     /**
      * Todas as séries com recorde do período que termina em {@code hoje} (sem o corte de {@value #LIMITE}), agrupadas pela
      * sessão em que foram feitas: a lista de treinos concluídos mostra quantas cada treino teve. Mesma conta do
-     * {@code /recordes/semana}; dentro da sessão, em ordem de nome do exercício.
+     * {@code /recordes/semana}; dentro da sessão, em ordem de nome do exercício. A conta é por aluno: a de um aluno não muda com
+     * os outros da lista. {@code versoes} = cache da requisição ({@link IndicesDeVersao#carregar(Map, java.util.Collection)}).
      */
     @Transactional(readOnly = true)
-    public Map<ChaveDaSessao, List<SerieComRecorde>> porSessao(List<Aluno> lista, LocalDate hoje) {
+    public Map<ChaveDaSessao, List<SerieComRecorde>> porSessao(List<Aluno> lista, LocalDate hoje, Map<UUID, IndiceVersao> versoes) {
         Map<ChaveDaSessao, List<SerieComRecorde>> mapa = new HashMap<>();
-        for (ComOrigem c : todas(lista, hoje.minusDays(DIAS - 1L), hoje)) {
+        for (ComOrigem c : todas(lista, hoje.minusDays(DIAS - 1L), hoje, versoes)) {
             ExecucaoSerie e = c.origem();
             mapa.computeIfAbsent(new ChaveDaSessao(e.getAlunoId(), e.getPlanoVersaoId(), e.getSessaoUid(), e.getData()), k -> new ArrayList<>())
                     .add(c.serie());
@@ -104,14 +105,14 @@ public class RecordesDaSemanaService {
     private RecordesDaSemanaResponse calcular(List<Aluno> lista) {
         LocalDate ate = LocalDate.now(Fuso.BRASILIA);
         LocalDate de = ate.minusDays(DIAS - 1L);
-        List<SerieComRecorde> resultado = new ArrayList<>(todas(lista, de, ate).stream().map(ComOrigem::serie).toList());
+        List<SerieComRecorde> resultado = new ArrayList<>(todas(lista, de, ate, new HashMap<>()).stream().map(ComOrigem::serie).toList());
         resultado.sort(Comparator.comparing(SerieComRecorde::data).reversed()
                 .thenComparing(SerieComRecorde::alunoNome, String.CASE_INSENSITIVE_ORDER)
                 .thenComparing(SerieComRecorde::exercicioNome, String.CASE_INSENSITIVE_ORDER));
         return new RecordesDaSemanaResponse(de, ate, resultado.size(), resultado.stream().limit(LIMITE).toList());
     }
 
-    private List<ComOrigem> todas(List<Aluno> lista, LocalDate de, LocalDate ate) {
+    private List<ComOrigem> todas(List<Aluno> lista, LocalDate de, LocalDate ate, Map<UUID, IndiceVersao> versoes) {
         if (lista.isEmpty()) {
             return List.of();
         }
@@ -132,7 +133,7 @@ public class RecordesDaSemanaService {
         for (List<UUID> lote : lotes) {
             antes.addAll(execucoes.melhoresAntesDe(lote, exercicios, de));
         }
-        Map<UUID, IndiceVersao> porVersao = indices.carregar(java.util.stream.Stream.concat(
+        Map<UUID, IndiceVersao> porVersao = indices.carregar(versoes, java.util.stream.Stream.concat(
                         doPeriodo.stream().map(ExecucaoSerie::getPlanoVersaoId), antes.stream().map(MelhorRepeticao::planoVersaoId))
                 .distinct().toList());
 
