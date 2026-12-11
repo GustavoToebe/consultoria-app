@@ -188,26 +188,33 @@ test('Financeiro › Visão geral em 3440 px (limitada): o conteúdo para em 180
   expect(errosDaPagina).toEqual([]);
 });
 
-/** Cartões na primeira linha da grade e a borda direita da primeira e da última linha (com as linhas equilibradas, 09/12). */
+/** Cartões na primeira linha da grade, a largura de todos e a borda esquerda da primeira e da última linha. */
 const linhasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
   const caixas = els.map((el) => el.getBoundingClientRect());
   const naLinha = (topo: number) => caixas.filter((c) => Math.abs(c.top - topo) < 2);
   const primeira = naLinha(caixas[0].top);
   const ultima = naLinha(caixas[caixas.length - 1].top);
-  return { porLinha: primeira.length, direitaDaPrimeira: Math.round(Math.max(...primeira.map((c) => c.right))), direitaDaUltima: Math.round(Math.max(...ultima.map((c) => c.right))) };
+  const larguras = caixas.map((c) => c.width);
+  return {
+    porLinha: primeira.length, variacaoDaLargura: Math.max(...larguras) - Math.min(...larguras),
+    esquerdaDaPrimeira: Math.round(Math.min(...primeira.map((c) => c.left))), esquerdaDaUltima: Math.round(Math.min(...ultima.map((c) => c.left))),
+  };
 });
 
-// 09/12 (sem faixa vazia embaixo das colunas): com mais planos que colunas, as linhas equilibram e cada uma enche a largura
-// (8 em 6 colunas = 4 + 4; 7 em 5 = 4 + 3; 8 em 3 = 3 + 3 + 2), sem coluna que acaba uma linha antes.
-for (const [largura, planos, porLinha] of [[3440, 8, 4], [3440, 7, 4], [1920, 8, 3]] as const) {
-  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${porLinha} na primeira linha, a última linha até a borda`, async ({ page }) => {
+// #205 (10/12, `LARGURA_MAXIMA_DO_CARTAO` = 520 em `dominio/gradeDosPlanos`): esticar a última linha (ou descer o teto para
+// fugir de um cartão sozinho) passaria de 520 px, então nesses casos a grade fica `igual`: células de largura única e a última
+// linha à esquerda (`ultimaLinhaDosPlanos`). Colunas do jest: 3440 (~3044 px de grade) com 8 ou 7 planos = 6; 1920 (~1589) com 8 = 3.
+const LARGURA_MAXIMA_DO_CARTAO = 520;
+for (const [largura, planos, porLinha] of [[3440, 8, 6], [3440, 7, 6], [1920, 8, 3]] as const) {
+  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${porLinha} na primeira linha, células iguais e a última linha à esquerda`, async ({ page }) => {
     const { errosDaPagina } = await abrirFinanceiro(page, largura, 'planos', planos);
     await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
     await expect.poll(async () => (await linhasDosPlanos(page)).porLinha).toBe(porLinha);
     const linhas = await linhasDosPlanos(page);
-    expect(Math.abs(linhas.direitaDaUltima - linhas.direitaDaPrimeira)).toBeLessThanOrEqual(2);
+    expect(linhas.variacaoDaLargura).toBeLessThanOrEqual(1);
+    expect(Math.abs(linhas.esquerdaDaUltima - linhas.esquerdaDaPrimeira)).toBeLessThanOrEqual(1);
     const cartao = await caixa(page.getByRole('button', { name: 'Abrir plano Plano 1' }));
-    expect(cartao.width).toBeLessThanOrEqual(800);
+    expect(cartao.width).toBeLessThanOrEqual(LARGURA_MAXIMA_DO_CARTAO);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });
