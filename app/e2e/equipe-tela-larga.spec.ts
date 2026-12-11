@@ -93,8 +93,12 @@ test('3440 px: os 4 perfis numa linha, na largura toda, com os botões na mesma 
   await page.goto('/treinador/equipe?aba=perfis');
   // Os perfis do sistema não têm Editar (o motivo fica no lugar) e todos têm Duplicar. A Nutricionista tem a descrição mais
   // longa (cartão mais alto), e os botões continuam na mesma base.
-  const editar = await Promise.all(PERFIS.map((p) => caixa(page.getByRole('button', { name: `Duplicar ${p.nome}` }))));
-  for (const b of editar) expect(Math.abs(b.y + b.height - (editar[0].y + editar[0].height))).toBeLessThan(2);
+  // Medido em `expect.poll`: logo ao abrir, a grade ainda assenta e um cartão chegava a 20 px fora da base (intermitente).
+  const desvioDaBase = async () => {
+    const bases = (await Promise.all(PERFIS.map((p) => caixa(page.getByRole('button', { name: `Duplicar ${p.nome}` }))))).map((b) => b.y + b.height);
+    return Math.max(...bases.map((y) => Math.abs(y - bases[0])));
+  };
+  await expect.poll(desvioDaBase).toBeLessThan(2);
   const titulos = await Promise.all(PERFIS.map((p) => caixa(page.getByRole('heading', { name: p.nome, exact: true }))));
   for (const h of titulos) expect(Math.abs(h.y - titulos[0].y)).toBeLessThan(2);
   // O cartão dos perfis vai até a borda das abas (sem a sobra à direita).

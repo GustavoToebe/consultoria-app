@@ -65,10 +65,13 @@ async function abrir(page: Page, { largura, habilitada = true, resposta }: { lar
     },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}`);
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(refeicoes(page, 2)).toBeVisible();
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   return enviados;
 }
+
+// O título "Refeições (N)" virou selos de contagem com "N refeições" (#218, `EditorDeDieta`); o mesmo localizador de `dieta-kcal-item-manual`.
+const refeicoes = (page: Page, n: number) => page.getByTestId('titulo-das-refeicoes').filter({ hasText: new RegExp(`(^|\\D)${n} refeiç`) });
 
 const escolherPdf = async (page: Page) => {
   const folha = page.getByRole('dialog', { name: 'Trazer dieta de PDF' });
@@ -90,15 +93,15 @@ for (const largura of [1280, 390]) {
     await expect(folha.getByText(/1 alimento não está na sua biblioteca e fica sem kcal/)).toBeVisible();
     await expect(folha.getByText('2 alimentos foram lidos como substituição (borda laranja).')).toBeVisible();
     // Nada muda no plano antes de trazer.
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(refeicoes(page, 2)).toBeVisible();
 
     await folha.getByRole('button', { name: 'Trazer para o editor' }).click();
-    await expect(page.getByRole('heading', { name: 'Refeições (1)' })).toBeVisible();
+    await expect(refeicoes(page, 1)).toBeVisible();
     await expect(page.getByText('Almoço do PDF').first()).toBeVisible();
     await expect(page.getByText('Café antigo')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+    await expect(refeicoes(page, 2)).toBeVisible();
     await expect(page.getByText('Café antigo').first()).toBeVisible();
   });
 }
@@ -110,7 +113,7 @@ test('PDF de outro formato: mostra a recusa da API, manda para a importação as
   await expect(folha.getByText(/importação assistida para lê-lo/)).toBeVisible();
   await expect(folha.getByRole('button', { name: 'Trazer para o editor' })).toBeDisabled();
   await folha.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
+  await expect(refeicoes(page, 2)).toBeVisible();
 });
 
 test('sem a importação assistida ligada a opção não aparece', async ({ page }) => {
