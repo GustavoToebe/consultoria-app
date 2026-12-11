@@ -35,8 +35,9 @@ export const ALTURA_MINIMA_DA_FAIXA = 0.6;
 /** Vazio com esta fração da largura da área, ou mais, é a página que acabou, não uma faixa. */
 export const FIM_DA_PAGINA = 0.8;
 
-export async function medirFaixasInternas(page: Page): Promise<MedidaDeFaixas | null> {
-  return page.evaluate(({ larguraMinima, alturaMinima, fimDaPagina }) => {
+/** `raiz`: seletor de uma folha ou modal aberto; a área passa a ser a rolagem de dentro dele (ou ele mesmo). */
+export async function medirFaixasInternas(page: Page, raiz?: string): Promise<MedidaDeFaixas | null> {
+  return page.evaluate(({ larguraMinima, alturaMinima, fimDaPagina, raiz }) => {
     const CELULA = 8;
     const menu = document.querySelector('[role="menubar"]') as HTMLElement | null;
     let direitaDoMenu = 0;
@@ -47,13 +48,15 @@ export async function medirFaixasInternas(page: Page): Promise<MedidaDeFaixas | 
     }
     // A mesma rolagem principal do `medirSobra`: a mais larga com rolagem vertical à direita do menu.
     let rolagem: HTMLElement | null = null;
-    for (const el of Array.from(document.querySelectorAll('div')) as HTMLElement[]) {
+    const dentro = raiz ? document.querySelector<HTMLElement>(raiz) : null;
+    for (const el of Array.from((dentro ?? document).querySelectorAll('div')) as HTMLElement[]) {
       const estilo = getComputedStyle(el);
       if (estilo.overflowY !== 'auto' && estilo.overflowY !== 'scroll') continue;
       const r = el.getBoundingClientRect();
-      if (r.left < direitaDoMenu - 2 || r.width < 300) continue;
+      if ((!dentro && r.left < direitaDoMenu - 2) || r.width < 300) continue;
       if (!rolagem || r.width > rolagem.getBoundingClientRect().width + 1) rolagem = el;
     }
+    rolagem ??= dentro;
     if (!rolagem) return null;
     const caixa = rolagem.getBoundingClientRect();
     const esq = caixa.left;
@@ -136,5 +139,5 @@ export async function medirFaixasInternas(page: Page): Promise<MedidaDeFaixas | 
       faixas: faixas.map((f) => ({ esquerda: f.c0 * CELULA, largura: (f.c1 - f.c0) * CELULA, topo: (f.l1 - f.h) * CELULA, altura: f.h * CELULA })),
       area: Math.round(dir - esq), altura: Math.round(base - topo),
     };
-  }, { larguraMinima: LARGURA_MINIMA_DA_FAIXA, alturaMinima: ALTURA_MINIMA_DA_FAIXA, fimDaPagina: FIM_DA_PAGINA });
+  }, { larguraMinima: LARGURA_MINIMA_DA_FAIXA, alturaMinima: ALTURA_MINIMA_DA_FAIXA, fimDaPagina: FIM_DA_PAGINA, raiz: raiz ?? null });
 }

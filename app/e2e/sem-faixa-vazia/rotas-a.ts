@@ -72,6 +72,19 @@ export const ROTAS_A: RotaDoPainel[] = [
   ...ABAS_DA_BIBLIOTECA.map(([aba, rotulo, pronta]): RotaDoPainel => ({
     arquivo: 'treinador/biblioteca', nome: `Biblioteca · ${rotulo}`, eu, caminho: `/treinador/biblioteca?aba=${aba}`, api: API_DA_BIBLIOTECA, preparar: prepararBiblioteca, pronta,
   })),
+  // 11/12: a folha "Editar exercício" aberta, medida por dentro (Vídeo e imagem: a coluna do vídeo não pode acabar antes da
+  // da imagem). Exercício com as fotos do catálogo e sem vídeo: a dica da imagem é a mais longa.
+  {
+    arquivo: 'treinador/biblioteca', nome: 'Biblioteca · Editar exercício', eu, caminho: '/treinador/biblioteca?aba=exercicios', api: API_DA_BIBLIOTECA,
+    preparar: prepararBiblioteca, pronta: 'Remada fictício 2',
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Editar Remada fictício 2', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Editar exercício' }).getByText('Vídeo e imagem').waitFor();
+      },
+    },
+  },
 
   { arquivo: 'treinador/numeros', nome: 'Números', caminho: '/treinador/numeros', ...alunos, pronta: 'Duda Modelo' },
 

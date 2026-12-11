@@ -33,8 +33,9 @@ export interface ColunaQueAcabaCedo {
   sobra: number;
 }
 
-export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAcabaCedo[]> {
-  return page.evaluate(({ sobraMaxima, conteinerMinimo, colunaMinima }) => {
+/** `raiz`: seletor de uma folha ou modal aberto; mede a rolagem de dentro dele (ou ele mesmo) em vez da página. */
+export async function medirColunasQueAcabamCedo(page: Page, raiz?: string): Promise<ColunaQueAcabaCedo[]> {
+  return page.evaluate(({ sobraMaxima, conteinerMinimo, colunaMinima, raiz }) => {
     const menu = document.querySelector('[role="menubar"]') as HTMLElement | null;
     let direitaDoMenu = 0;
     if (menu) {
@@ -44,13 +45,15 @@ export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAc
     }
     // A mesma rolagem principal do `medirSobra` e do `medirFaixasInternas`.
     let rolagem: HTMLElement | null = null;
-    for (const el of Array.from(document.querySelectorAll('div')) as HTMLElement[]) {
+    const dentro = raiz ? document.querySelector<HTMLElement>(raiz) : null;
+    for (const el of Array.from((dentro ?? document).querySelectorAll('div')) as HTMLElement[]) {
       const estilo = getComputedStyle(el);
       if (estilo.overflowY !== 'auto' && estilo.overflowY !== 'scroll') continue;
       const r = el.getBoundingClientRect();
-      if (r.left < direitaDoMenu - 2 || r.width < 300) continue;
+      if ((!dentro && r.left < direitaDoMenu - 2) || r.width < 300) continue;
       if (!rolagem || r.width > rolagem.getBoundingClientRect().width + 1) rolagem = el;
     }
+    rolagem ??= dentro;
     if (!rolagem) return [];
     const area = rolagem.getBoundingClientRect();
     const fundoDaArea = getComputedStyle(rolagem).backgroundColor;
@@ -137,5 +140,5 @@ export async function medirColunasQueAcabamCedo(page: Page): Promise<ColunaQueAc
     };
     visitar(rolagem);
     return achadas;
-  }, { sobraMaxima: SOBRA_MAXIMA_NA_BASE, conteinerMinimo: CONTEINER_MINIMO, colunaMinima: COLUNA_MINIMA });
+  }, { sobraMaxima: SOBRA_MAXIMA_NA_BASE, conteinerMinimo: CONTEINER_MINIMO, colunaMinima: COLUNA_MINIMA, raiz: raiz ?? null });
 }

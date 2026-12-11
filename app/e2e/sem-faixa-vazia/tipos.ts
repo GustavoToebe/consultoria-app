@@ -23,8 +23,19 @@ export interface RotaDoPainel {
    * visível, ou uma função que devolve o `Locator` (para exigir um título, por exemplo, quando o mesmo texto está no menu).
    */
   pronta: string | RegExp | ((page: Page) => Locator);
+  /**
+   * Folha ou modal aberto depois do `pronta` (11/12, a folha do exercício da Biblioteca): `abrir` o abre e espera o conteúdo,
+   * e a faixa interna e as colunas que acabam cedo são medidas DENTRO de `seletor` (a rolagem do corpo da folha), não na
+   * página atrás. A sobra das bordas continua sendo a da página.
+   */
+  modal?: { abrir: (page: Page) => Promise<void>; seletor: string };
   /** Prepara a página antes de abrir (armazenamento, relógio). */
   preparar?: (page: Page) => Promise<void>;
+  /**
+   * Um passo na tela depois de ela abrir e antes de medir (11/12): abrir um item para medir o item aberto, que tem faixa
+   * vazia própria (os campos na metade esquerda) e não aparece na tela recém-aberta.
+   */
+  depoisDeAbrir?: (page: Page) => Promise<void>;
   /**
    * Exceção da regra 4 (tela pública sem menu, modal, folha, diálogo, redirecionamento): a rota só conta como coberta, a
    * sobra não é medida. O motivo é obrigatório e aparece na tabela.
