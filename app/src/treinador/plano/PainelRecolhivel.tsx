@@ -27,6 +27,12 @@ export function usePainelRecolhivel(chave: string, ativo: boolean): EstadoDoPain
   return { chave, ativo, recolhido, alternar: () => escolherPreferencia({ paineisRecolhidos: alternarPainel(guardados, chave, !recolhido) }) };
 }
 
+/**
+ * Painel alternado cujo botão do outro estado monta em outro lugar (o resumo da visualização do treino recolhe para o
+ * cabeçalho da sessão): quem monta com esta chave pega o foco, como o botão que fica no mesmo lugar.
+ */
+let focoPendente: string | null = null;
+
 /** De que lado o painel some: a lista à esquerda (‹‹ recolhe), o resumo à direita (›› recolhe), um bloco no fim da coluna (⌃ recolhe). */
 export type LadoDoPainel = 'esquerda' | 'direita' | 'vertical';
 
@@ -67,15 +73,16 @@ export function PainelRecolhivel({ painel, nome, lado, cabecalho, children, tril
   const botao = useRef<View>(null);
   const focarDepois = useRef(false);
   useEffect(() => {
-    if (!focarDepois.current) return;
+    if (!focarDepois.current && focoPendente !== painel.chave) return;
     focarDepois.current = false;
+    focoPendente = null;
     botao.current?.focus?.();
-  }, [painel.recolhido]);
+  }, [painel.recolhido, painel.chave]);
 
   if (!painel.ativo) {
     return <View style={[estilos.painel, style]}>{cabecalho}{typeof children === 'function' ? children(null) : children}</View>;
   }
-  const alternar = () => { focarDepois.current = true; painel.alternar(); };
+  const alternar = () => { focarDepois.current = true; focoPendente = painel.chave; painel.alternar(); };
   const Icone = painel.recolhido ? ICONES[lado].expandir : ICONES[lado].recolher;
   const rotulo = `${painel.recolhido ? 'Expandir' : 'Recolher'} ${nome}`;
   const botaoDoPainel = (
