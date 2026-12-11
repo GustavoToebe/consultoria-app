@@ -49,6 +49,11 @@ interface Props<T> {
   desabilitado?: boolean;
   /** Estilo do botão (ex.: `alignSelf: 'flex-end'` quando fica ao lado de um campo com rótulo). */
   style?: StyleProp<ViewStyle>;
+  /**
+   * Rótulo em cima do botão, como o do `Campo` (formulário em grade: Editar layout, 11/12), e o botão na largura toda só com
+   * o valor. O nome acessível continua "Rótulo: valor. Escolher.". Sem isto, o rótulo vai dentro do botão (filtros).
+   */
+  rotuloEmCima?: boolean;
 }
 
 /** A partir de quantas opções a lista ganha busca própria. */
@@ -62,7 +67,7 @@ export const OPCOES_PARA_BUSCAR = 8;
  */
 export function EscolhaEmFolha<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, rotuloDoValor, busca, rodape, textoVazio = 'Nenhuma opção encontrada.', carregando, desabilitado, style,
-  digitado,
+  digitado, rotuloEmCima,
 }: Props<T>) {
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
@@ -85,21 +90,30 @@ export function EscolhaEmFolha<T extends string | number | null>({
     aoMudar(v);
     fechar();
   };
+  const botao = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${rotulo}: ${textoDoValor}. Escolher.`}
+      accessibilityState={{ disabled: !!desabilitado, expanded: aberta }}
+      disabled={desabilitado}
+      onPress={() => setAberta(true)}
+      style={(estado) => [estilos.botao, { borderColor: desabilitado ? coresDoDesabilitado(cores).borda : cores.bordaCampo, backgroundColor: desabilitado ? coresDoDesabilitado(cores).fundo : sobre(estado) ? cores.sobre : cores.campo }, rotuloEmCima ? estilos.botaoLargo : null, style]}>
+      <Texto style={[estilos.textoBotao, rotuloEmCima ? estilos.valorEmCima : null]} numberOfLines={1} cor={desabilitado ? cores.textoSuave : undefined}>
+        {rotuloEmCima ? null : <Texto variante="suave" style={estilos.textoBotao}>{rotulo}: </Texto>}
+        {textoDoValor}
+      </Texto>
+      <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
+    </Pressable>
+  );
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${rotulo}: ${textoDoValor}. Escolher.`}
-        accessibilityState={{ disabled: !!desabilitado, expanded: aberta }}
-        disabled={desabilitado}
-        onPress={() => setAberta(true)}
-        style={(estado) => [estilos.botao, { borderColor: desabilitado ? coresDoDesabilitado(cores).borda : cores.bordaCampo, backgroundColor: desabilitado ? coresDoDesabilitado(cores).fundo : sobre(estado) ? cores.sobre : cores.campo }, style]}>
-        <Texto style={estilos.textoBotao} numberOfLines={1} cor={desabilitado ? cores.textoSuave : undefined}>
-          <Texto variante="suave" style={estilos.textoBotao}>{rotulo}: </Texto>
-          {textoDoValor}
-        </Texto>
-        <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
-      </Pressable>
+      {rotuloEmCima ? (
+        <View style={estilos.comRotulo}>
+          {/* O rótulo visível fica fora da leitura: o nome do botão já começa por ele (WCAG 2.5.3). */}
+          <Texto variante="rotulo" cor={cores.texto} accessible={false} aria-hidden>{rotulo}</Texto>
+          {botao}
+        </View>
+      ) : botao}
       {aberta ? (
         <Folha visivel titulo={titulo ?? rotulo} aoFechar={fechar}>
           {busca ? <Campo rotulo={busca.rotulo ?? 'Buscar'} valor={busca.valor} aoMudar={busca.aoMudar} autoCorrect={false} /> : null}
@@ -154,6 +168,9 @@ const estilos = StyleSheet.create({
     borderRadius: RAIO_CONTROLE,
   },
   textoBotao: { fontFamily: fontes.semi, fontSize: 15, flexShrink: 1 },
+  comRotulo: { gap: espaco(0.5) },
+  botaoLargo: { alignSelf: 'stretch' },
+  valorEmCima: { flex: 1, fontFamily: fontes.normal },
   lista: { gap: espaco(0.75) },
   opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   textosOpcao: { flex: 1, gap: 1 },

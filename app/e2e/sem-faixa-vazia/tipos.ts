@@ -31,6 +31,8 @@ export interface RotaDoPainel {
   modal?: { abrir: (page: Page) => Promise<void>; seletor: string };
   /** Prepara a página antes de abrir (armazenamento, relógio). */
   preparar?: (page: Page) => Promise<void>;
+  /** Depois de abrir: chega à parte da tela que é um estado dela, sem endereço próprio (o editor de layout, aberto pela lista). */
+  abrir?: (page: Page) => Promise<void>;
   /**
    * Um passo na tela depois de ela abrir e antes de medir (11/12): abrir um item para medir o item aberto, que tem faixa
    * vazia própria (os campos na metade esquerda) e não aparece na tela recém-aberta.
