@@ -60,8 +60,10 @@ describe('conteúdo do tutorial passo a passo', () => {
       expect(p.pontos.length).toBeGreaterThanOrEqual(3);
       expect(p.pontos.length).toBeLessThanOrEqual(5);
       for (const ponto of p.pontos) {
-        expect(ponto.texto.trim()).not.toBe('');
-        expect(ponto.texto.length).toBeLessThanOrEqual(130); // frase curta, uma ideia por ponto
+        expect(typeof ponto.texto).toBe('string'); // a ListaComIcones aceita ReactNode; no tutorial é sempre texto
+        const texto = String(ponto.texto);
+        expect(texto.trim()).not.toBe('');
+        expect(texto.length).toBeLessThanOrEqual(130); // frase curta, uma ideia por ponto
         expect(typeof ponto.icone).not.toBe('undefined');
       }
       expect(new Set(p.pontos.map((x) => x.texto)).size).toBe(p.pontos.length);
