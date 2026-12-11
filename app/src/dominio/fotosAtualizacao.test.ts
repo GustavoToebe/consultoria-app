@@ -1,5 +1,5 @@
 import {
-  comFotoLocal, contagemDeFotos, espacosDasFotos, fotosAceitas, idsDeFotos, lugarDaFoto, LIMITES_FOTO, redimensionamento, reducoesDeFoto, selecaoDeFotos, semFotoLocal, todasAsFotosLocais, vagasDeFoto,
+  comFotoLocal, contagemDeFotos, espacosDasFotos, fotosAceitas, idsDeFotos, lugarDaFoto, LIMITES_FOTO, redimensionamento, reducoesDeFoto, selecaoDeFotos, semFotoLocal, todasAsFotosLocais, trocarFotoLocal, trocarNaLista, vagasDeFoto,
 } from './fotosAtualizacao';
 import { maximoDeFotos } from './questionario';
 
@@ -117,5 +117,18 @@ describe('fotos guiadas (lugares)', () => {
   it('foto além dos lugares continua aparecendo, com o rótulo da pergunta, e é a que sai', () => {
     const e = espacosDasFotos({ rotulo: 'Fotos', lugares: ['Frente'] }, ['a', 'b']);
     expect(e.map((x) => [x.nome, x.removivel])).toEqual([['Frente', false], ['Fotos', true]]);
+  });
+});
+
+describe('trocar a foto ajustada no mesmo lugar', () => {
+  it('troca o item na posição dele, sem mexer nos outros', () => {
+    expect(trocarNaLista(['frente', 'lado', 'costas'], 'lado', 'lado-ajustada')).toEqual(['frente', 'lado-ajustada', 'costas']);
+    expect(trocarNaLista(['a', 'b'], 'x', 'y')).toEqual(['a', 'b']);
+  });
+
+  it('troca só na pergunta pedida', () => {
+    const mapa = { p1: ['a.jpg', 'b.jpg'], p2: ['c.jpg'] };
+    expect(trocarFotoLocal(mapa, 'p1', 'a.jpg', 'n.jpg')).toEqual({ p1: ['n.jpg', 'b.jpg'], p2: ['c.jpg'] });
+    expect(mapa.p1).toEqual(['a.jpg', 'b.jpg']);
   });
 });

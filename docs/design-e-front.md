@@ -708,7 +708,8 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   em que mudam a prévia · aviso ou motivo (P5) · ação de exportar **no rodapé fixo da folha (P1)**, não no fim do
   corpo. Várias imagens: uma prévia por imagem, com o rótulo em cima de cada.
 - **Peça:** `Folha` (`LARGURA_EDITOR`), `ImagemProtegida`, `Escolha`, `Interruptor`, `Botao`; hoje o corpo vive em
-  `fotos/CartaoFotos.tsx` (`FolhaGerar`). Peça compartilhada nova só se uma segunda tela precisar.
+  `fotos/FolhaGerar.tsx` (desde 11/12: prévia à esquerda e controles à direita em Formato, Enquadramento e Marca; zoom,
+  girar e restaurar em `fotos/ControlesDoEnquadramento.tsx`, a mesma peça do "Ajustar foto" do envio do aluno).
 - **Responsivo:** no PC, prévia e configurações podem ficar lado a lado quando a prévia é alta (Stories); no celular, em
   coluna, com a prévia limitada à altura da janela.
 - **Conferência visual:** a prévia não corta nem estica; o botão de exportar está visível sem rolar; configurações e
@@ -721,6 +722,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   de "Os dois" logo abaixo do seletor; autorização uma vez (status com a data, ou o motivo do botão); erro ao gerar no
   rodapé, sem mover a ação; carrossel com duas prévias por linha. **Não verificado (P1, passo 4a):** em 768 e 1920 sobra
   uma faixa vazia abaixo do rodapé, porque a `Folha` com `largura` fixa a altura em 90% e o corpo não cresce.
+  **Atualização de 11/12/2026** (`fotos/FolhaGerar.tsx`; só e2e `comparacao-de-fotos.spec.ts`, sem capturas): no PC a
+  prévia vai à esquerda, na altura disponível, e os controles à direita em Formato, Enquadramento e Marca; a coluna dos
+  controles acompanha a largura da prévia, então trocar o formato pode movê-los **na horizontal** (no PC, nunca na
+  vertical: o lugar da prévia tem a altura do Stories); no celular, empilhado, "Os dois" encolhe as prévias e os controles
+  sobem junto. A ação do rodapé continua sem sair do lugar. "Os dois" mostra as duas prévias lado a lado na imagem única.
 
 #### P5. Legendas, resumos, avisos e motivos de ação indisponível
 

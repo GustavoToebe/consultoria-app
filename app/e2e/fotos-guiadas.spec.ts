@@ -64,6 +64,8 @@ for (const largura of [390, 1280]) {
     const jpeg = await jpegFicticio(page);
     const [seletor] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Adicionar foto' }).click()]);
     await seletor.setFiles({ name: 'foto-ficticia.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+    // 10/12 (ajuste de foto): a foto escolhida passa pelo "Ajustar foto" antes de entrar (ajustar-foto.spec.ts).
+    await page.getByRole('dialog', { name: 'Ajustar foto' }).getByRole('button', { name: 'Usar foto' }).click();
 
     // A miniatura é um botão com a imagem dentro, os dois com o mesmo nome: basta o primeiro.
     await expect(page.getByLabel('Foto: Frente', { exact: true }).first()).toBeVisible();
