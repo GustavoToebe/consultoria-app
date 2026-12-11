@@ -9,6 +9,7 @@ import { caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../../d
 import { atualizacaoParaOPlano, AVISO_SEM_ATUALIZACAO_NA_PASTA, rotuloDaAtualizacaoAnterior } from '../../dominio/atualizacaoDoPlano';
 import { idSeguro } from '../../dominio/caminhoDaPasta';
 import { dataParaTela } from '../../dominio/formatos';
+import { escalar } from '../../dominio/preferencias';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
@@ -21,6 +22,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { ESTILOS_TEXTO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
 import { ICONE_DO_SELO } from '../iconesDosSelos';
 import { ResumoDaAtualizacao } from '../ResumoDaAtualizacao';
@@ -36,6 +38,9 @@ interface Props {
    */
   cartao?: boolean;
 }
+
+/** O ícone de documento do cartão da atualização. */
+const ICONE_DO_CARTAO = 20;
 
 /** `hrefAttrs` é do react-native-web (vira `target`/`rel` do `<a>`); o tipo do React Native não o conhece. */
 type PropsDeAncora = PressableProps & { href: string; hrefAttrs: { target: string; rel: string } };
@@ -113,22 +118,26 @@ export function AtualizacaoDoPlano({ alunoId, pastaId, cartao = false }: Props) 
 }
 
 /**
- * O cartão da atualização no editor de treino: ícone, título (semi) e a frase em tom suave à esquerda; as ações à direita,
- * centradas no bloco do texto, e embaixo dele quando a largura não dá.
+ * O cartão da atualização nos editores do plano do aluno: ícone, título (semi) e a frase em tom suave à esquerda; as ações
+ * à direita, centradas no bloco do texto, e embaixo dele quando a largura não dá. A caixa do ícone tem a altura da linha
+ * do título (com o tamanho de texto da pessoa): o ícone fica no centro dessa linha, com ou sem a frase embaixo (11/12).
  */
 function CartaoDaAtualizacao({ titulo, descricao, acoes }: { titulo: string; descricao?: string; acoes?: ReactNode }) {
-  const { cores } = useTema();
+  const { cores, fatorTexto } = useTema();
+  const alturaDaLinha = escalar(ESTILOS_TEXTO.corpo.lineHeight ?? ICONE_DO_CARTAO, fatorTexto);
   return (
     <Cartao>
-      <View style={estilos.cartao}>
-        <View style={estilos.iconeDoCartao}><FileText size={20} color={cores.textoSuave} strokeWidth={2} aria-hidden /></View>
-        <View style={estilos.corpoDoCartao}>
+      <View style={estilos.corpoDoCartao}>
+        <View style={estilos.textoComIcone}>
+          <View testID="icone-da-atualizacao" style={[estilos.iconeDoCartao, { height: alturaDaLinha }]}>
+            <FileText size={ICONE_DO_CARTAO} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+          </View>
           <View style={estilos.textosDoCartao}>
             <Texto style={estilos.rotuloDaAnterior}>{titulo}</Texto>
             {descricao ? <Texto variante="suave">{descricao}</Texto> : null}
           </View>
-          {acoes}
         </View>
+        {acoes}
       </View>
     </Cartao>
   );
@@ -204,10 +213,11 @@ const estilos = StyleSheet.create({
   anterior: { gap: espaco(0.5), maxWidth: '100%' },
   rotuloDaAnterior: { fontFamily: fontes.semi },
   raioDeBotao: { borderRadius: RAIO_CONTROLE },
-  cartao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
-  iconeDoCartao: { alignSelf: 'flex-start', paddingTop: 2 },
-  corpoDoCartao: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
-  textosDoCartao: { flexGrow: 1, flexShrink: 1, flexBasis: 280, gap: 2 },
+  corpoDoCartao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
+  // A base de antes (280 do texto) mais o ícone e o vão: as ações descem na mesma largura de antes.
+  textoComIcone: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), flexGrow: 1, flexShrink: 1, flexBasis: 280 + ICONE_DO_CARTAO + espaco(1.5) },
+  iconeDoCartao: { justifyContent: 'center' },
+  textosDoCartao: { flex: 1, gap: 2 },
   identificacao: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   ancora: {
     alignSelf: 'flex-start',

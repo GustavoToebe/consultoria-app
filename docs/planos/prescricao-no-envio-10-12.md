@@ -37,3 +37,67 @@ os dados, a versão do plano e o "Abrir no editor" não mudam; a regra "sem faix
 - Decidido pelo Gustavo em 11/12 (FS/WS): por extenso no PC, abreviado no celular ("FS", "WS"), nome inteiro na dica e no nome acessível; ver D8. Teste em `prescritoDaAtualizacao.test.ts` e no e2e `revisao-da-atualizacao.spec.ts` (390 e 1280). Branch `front/selo-fs-ws-e-decisoes`, sem commit.
 - Sugestão para o design system: o "Total do dia" (`ui/ValoresDaDieta`) ainda escreve os números em mono (`numerico`); trocar é mudança da peça compartilhada.
 - Atalho de dia só rola na web (a revisão do treinador é web); no app nativo o atalho não aparece.
+
+## Ajustes de 11/12
+Pedido do Gustavo de 11/12 ("a nova versão ficou boa; faltam estes pontos"). Branch `front/prescricao-faixas-e-blocos`
+(base `origin/main` 66e047e3), sem commit. Capturas dispensadas no pedido.
+
+| # | Pedido | Feito | Onde |
+| --- | --- | --- | --- |
+| A1 | Faixa horizontal rolável compartilhada nas abas e nos atalhos: arrastar (mouse e dedo) sem clicar ao soltar, roda vertical ou horizontal, setas ‹ › só do lado escondido com esmaecido, ←/→ e item ativo/focado sempre inteiro à vista, sem barra | Feito. Peça nova `ui/FaixaRolavel` (regra pura em `dominio/rolagemHorizontal`: `ladosEscondidos`, `passouDoLimiar` com limiar de 6 px, `destinoDaRoda`, `destinoDaSeta`). Na web a faixa barra o mousedown (o Radix selecionava a aba no apertar): quem age é o clique, engolido depois de um arrasto. A roda devolve a rolagem à página na ponta. No nativo, o `ScrollView` arrasta e há só o esmaecido | `ui/FaixaRolavel.tsx`, `dominio/rolagemHorizontal.ts` |
+| A2 | Abas com a contagem em selo ("Treino 7") | Feito com a contagem que o `ui/Abas` já tinha (o nome acessível vira "Treino (7)"). O nome "Medicação e ergogênicos" fica (D1); o "Medicação 0" do pedido foi lido como abreviação. **Substitui o D7** ("N dias", "N refeições"): fica só o número | `dominio/prescritoDaAtualizacao.ts` (`ContagemDaAba.numero`) |
+| A3 | `ui/Abas` passa a rolar na `FaixaRolavel` | Feito para todas as telas com abas (não há prop: setas, arrasto e roda só aparecem quando as abas não cabem). Na web a aba seleciona no clique, não mais no mousedown | `ui/Abas.tsx` |
+| A4 | Atalhos de dia curtos ("Seg"), nome na dica, folga apagada, faixa parada se couber; "Recolher todos" na mesma linha, à direita | Feito. Sessão sem dia fixo com o dia no nome ("Quinta - Inferiores") vira "Qui" (`diaNoComecoDoNome`); sem dia no nome, fica o nome | `treinador/revisao/BlocosDoPrescrito.tsx`, `TreinoDoPrescrito.tsx` |
+| A5 | Selo "Plano · versão" e "Abrir no editor" na mesma linha, centrados, mesma altura; selo à esquerda, botão à direita | Feito: linha própria no topo do conteúdo (fora das `acoes` do `Cartao`, que quebravam abaixo do título com alturas diferentes); `Selo naAlturaDoBotao` (32 px, a do desenho do `Botao pequeno`) | `PrescritoDaAtualizacao.tsx`, `ui/Selo.tsx` |
+| A6 | Refeição em bloco (poço, contorno, raio, vão), cabeçalho em faixa com nome, horário e kcal à direita; macros pequenos embaixo se já calculados | Feito: poço `superficie2`, contorno `divisor` (`bordas.bloco`), `RAIO_CONTROLE`, faixa `superficie3`, 12 px entre blocos. Os macros vêm da soma que já existia (`somar`); refeição sem nenhum macro não mostra a linha | `treinador/revisao/DietaDoPrescrito.tsx` |
+| A7 | Refeições recolhíveis, "Recolher todas / Expandir todas" e atalhos R1…Rn na mesma faixa | Feito. Com variações por dia, o atalho é "V2 R1" (o mesmo "R1" em duas variações seria ambíguo); nome inteiro na dica | `DietaDoPrescrito.tsx`, `dominio/prescritoDaAtualizacao.ts` (`atalho`, `tituloDoAtalho`) |
+| A8 | Dias do treino também em blocos | Feito; o dia de folga é um bloco de uma linha (D6 continua) | `TreinoDoPrescrito.tsx` |
+| A9 | Momentos de Suplementos e Medicação em blocos | Feito (bloco fixo, sem recolher nem atalhos: o pedido não os pede) | `DietaDoPrescrito.tsx` |
+
+Resultado (local, 11/12, sem capturas): typecheck e lint limpos; jest inteiro 18 289 de 18 290 (o `VisualizadorPdf.test`,
+fora do diff, é instável no limite de 5 s: falhou na bateria e na 1ª rodada isolada, passou na 2ª), `FaixaRolavel.test` 5/5;
+e2e `revisao-da-atualizacao.spec.ts` 45/46 na rodada completa e, depois de trocar no `inteiroNaFaixa` o `ratio: 1` (a aba
+de 46 px tinha 45 à vista, 0,978 = 45/46: 1 px VERTICAL do sublinhado sobre a borda; a contenção horizontal continua
+medida) por "à vista", o caso das abas 2/2 (8 novos: abas por arrastar/seta/roda/teclado, cabeçalho alinhado, atalhos de
+dia, refeições; 390 e 1280); teste-guarda das duas rotas
+da Revisão nas 5 resoluções 10/10; regressão das abas em outras telas (`abas-alcance`, `abas-foco`, `abas-painel`,
+`aluno-layout-historico`, `contratos`, `dieta-opcoes-em-abas`) 101/101, com o `abas-alcance` (spec existente, fora do
+painel) ajustado à pista nova: a seta, não mais a faixa de 28 px com `pointer-events: none`; a intenção ("há pista só do lado
+escondido") é a mesma; `financeiro.spec.ts` (abas em ativação manual) 90/90.
+
+### Passos dos ajustes
+- [x] A. Regra pura e jest (`rolagemHorizontal.test.ts`, `prescritoDaAtualizacao.test.ts`) — commit/run: —
+- [x] B. `ui/FaixaRolavel` com jest (setas só do lado escondido, web e nativo; arrastar vs clicar) e `ui/Abas` sobre ela — commit/run: —
+- [x] C. Painel: cabeçalho, blocos, atalhos de refeição — commit/run: —
+- [x] D. e2e `revisao-da-atualizacao.spec.ts` (+8 casos em 390 e 1280) e teste-guarda nas 5 resoluções — commit/run: — (local, 11/12)
+
+### O que ficou para trás (ajustes)
+- Nada foi visto renderizado a olho (capturas dispensadas): o esmaecido da seta nos temas escuro, areia e contraste alto, a quebra do cabeçalho da refeição com nome longo e macros em 320 px e o selo da versão com título longo (quebra em duas linhas e fica mais alto que o botão) só foram medidos pelo e2e onde há caso.
+- Teste-guarda completo (642 casos) não rodou: só as rotas da Revisão. A `FaixaRolavel` não muda o layout das abas (as setas são sobrepostas), mas as outras ~35 telas com `ui/Abas` só foram conferidas pelos 7 specs acima.
+- Na web de toque (PWA do aluno com abas que transbordam) as setas também aparecem e recebem o toque na ponta; não foi testado em toque.
+- No nativo, a faixa é o `ScrollView` com o esmaecido (sem setas nem roda); os atalhos de dia e de refeição seguem só na web.
+
+## Ajuste de 11/12 (fim da tarde): expandir/recolher como ícone
+Pedido do Gustavo (só visual, comportamento igual): o botão de texto "Expandir todos / Recolher todos" roubava a linha dos
+atalhos (no apoio de 400 o "Sáb" cortava e o "Dom" sumia). Base `origin/main` adc7277a, worktree `prescricao-botao-icone`.
+
+- `AtalhosDosBlocos` (`treinador/revisao/BlocosDoPrescrito.tsx`, o mesmo para dias e refeições): o botão vira `IconeBotao`
+  (alvo de 44, a altura dos atalhos, cor `textoSuave`), `ChevronsUpDown` com algum bloco fechado ("Expandir todos/todas") e
+  `ChevronsDownUp` com todos abertos ("Recolher todos/todas"), o par que os editores de dieta e de questionário já usam. O
+  texto vai para a dica (`title`) e o nome acessível segue o de antes ("Recolher todos os dias", "Expandir todas as refeições").
+- Fio vertical (`Divisor`, 1 × 24, `divisor`) entre a faixa e o ícone, encostado no alvo dele; os dois ficam fora da
+  `FaixaRolavel`, sempre à vista. Vão de 4 entre faixa e fio (a rolagem passa 4 px da faixa pelo anel de foco).
+- Larguras: sete atalhos de 44 + fio + ícone pedem 357 px. Cabem sem rolar no apoio de 400 (1920 e 2560, conteúdo de 358) e no
+  de 440 (3440). No apoio de 360 (1280 e 1366, conteúdo de 318) e no celular não cabem sem baixar o alvo de 44: a faixa segue
+  rolando, com o ícone fora dela. `ui/FaixaRolavel` e a regra `dominio/rolagemHorizontal` não mudaram.
+- Testes: jest `BlocosDoPrescrito.test.tsx` (estado misto → "Expandir todos"); e2e `revisao-da-atualizacao.spec.ts`: o caso dos
+  atalhos (390 e 1280) confere a altura, a dica, o ícone fora da faixa e à vista depois de rolar; caso novo em 1920, 2560 e
+  3440 confere os sete dias e as seis refeições sem rolar e o ícone alternando o nome.
+- Evidência (local, 11/12, sem commit): tsc e eslint dos tocados limpos; jest `BlocosDoPrescrito.test.tsx` 3/3; e2e
+  `revisao-da-atualizacao.spec.ts` 47/51 na bateria (falharam os 3 casos novos, com a faixa abaixo da dobra em 900 px de
+  altura, corrigido com `scrollIntoViewIfNeeded`, e uma vez o teclado das abas em 1280); depois da correção, os 11 casos de
+  atalhos, abas, selos, refeições e ícone juntos 11/11; teste-guarda das rotas da Revisão nas 5 resoluções 10/10.
+- O teclado das abas ("as abas não cabem…") falhava às vezes com a máquina carregada, na base (adc7277a) também: 4/12 na base
+  e 8/12 com a mudança, lado a lado. Causa: o Radix move o foco num `setTimeout` e a tecla seguinte chegava antes. O spec
+  agora aperta uma tecla por vez e confere o foco em cada aba (mesmo percurso, mais estrito): 12/12 repetido.
+  Capturas conferidas a olho (claro, escuro e areia em 1920; 390 e 1280), fora do repositório.

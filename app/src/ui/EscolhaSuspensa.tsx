@@ -83,7 +83,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
     if (Platform.OS === 'web') requestAnimationFrame(() => {
       const no = botao.current as unknown as HTMLElement | null;
       // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco volta ao botão de dentro.
-      (gatilho ? no?.querySelector<HTMLElement>('[role="button"],button') : no)?.focus?.();
+      (gatilho ? no?.querySelector<HTMLElement>('[role="button"],[role="tab"],button') : no)?.focus?.();
     });
   };
   return (

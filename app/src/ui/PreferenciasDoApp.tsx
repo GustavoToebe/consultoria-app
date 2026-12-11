@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import { colunasDaAlvenaria } from '../dominio/alvenaria';
-import { colunasDasSecoes, colunasDoTamanhoDoTexto } from '../dominio/arranjoDasPreferencias';
+import { CELULA_DO_TAMANHO, colunasDasSecoes } from '../dominio/arranjoDasPreferencias';
 import { mesmaCor } from '../dominio/corDaTag';
+import { colunasSemBuraco } from '../dominio/colunasSemBuraco';
 import { avisoDeMarcaPertoDeStatus } from '../dominio/paletas';
-import { colunasPorCelula } from '../dominio/colunasPorCelula';
 import { pecasQueEsticam, pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
 import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
@@ -18,7 +18,7 @@ import { useAviso } from './Aviso';
 import { Botao } from './Botao';
 import { Switch } from '../components/ui/switch';
 import { Escolha } from './Escolha';
-import { Grade } from './Grade';
+import { GradeDeOpcoes } from './GradeDeOpcoes';
 import { LinhaDeConfiguracao, SecaoDeConfiguracao } from './LinhaDeConfiguracao';
 import { OpcaoCartao } from './OpcaoCartao';
 import { PainelConfirmacao } from './PainelConfirmacao';
@@ -44,7 +44,21 @@ const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2
 /** Tempo sem mudar de altura para a medida decidir as colunas (a seção e as grades se medem e se rearranjam por dentro). */
 const ESTAVEL_MS = 150;
 
-const VARIACOES_DE_TOM = CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== 'ESCURO' && c !== 'CLARO');
+/** As variações em Escuras e Claras, na ordem e com os nomes dos grupos da Marca; Escuro e Claro já estão na grade de cima. */
+const VARIACOES_DE_TOM = (['ESCURO', 'CLARO'] as const).map((modo) => ({
+  grupo: modo === 'ESCURO' ? 'Escuras' : 'Claras',
+  codigos: CODIGOS_PALETAS_VISIVEIS.filter((c) => c !== modo && PALETAS[c].modo === modo),
+}));
+/** Cor de ação: as duas com subtítulo na linha de cima; as outras quatro e a "Personalizada" na de baixo. */
+const ACAO_COM_SUBTITULO = CODIGOS_DA_COR_DE_ACAO.filter((c) => c === 'INDIGO' || c === 'MARCA');
+const ACAO_SEM_SUBTITULO = CODIGOS_DA_COR_DE_ACAO.filter((c) => c !== 'INDIGO' && c !== 'MARCA');
+/**
+ * Opção mínima em coluna (a amostra ou o ✓ em cima, o nome embaixo, quebrando em duas linhas se precisar), no texto padrão.
+ * As cinco cores e o Tamanho do texto ficam 5 na linha a partir de 5 × 76 + 4 × 8 (412: a grade de 434 em 1280 já cabe); as
+ * variações, Claras 4 a partir de 4 × 96 + 3 × 8 (408) e Escuras 3 também no celular (304 na grade de 324).
+ */
+const CELULA_EM_COLUNA = 76;
+const CELULA_DA_VARIACAO = 96;
 
 const NOME_DO_MODO: Record<ModoDoEditor, string> = { SIMPLES: 'Simples', AVANCADO: 'Avançado' };
 /** "(Simples)" com o padrão da consultoria lido agora; vazio enquanto carrega ou se falhou (nunca um valor que não se sabe). */
@@ -97,6 +111,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   // Só o treinador tem editor de treino: o aluno nem busca o padrão da consultoria.
   const padraoDoEditor = usePadraoDoEditor(!aluno);
   const idDasVariacoes = useId();
+  const { largura: larguraDasVariacoes, aoMedir: medirVariacoes } = useFaixaDeLargura();
+  const celulaDaVariacao = Math.ceil(CELULA_DA_VARIACAO * fatorTexto);
+  // Escuras e Claras com a mesma cara (11/12): em coluna só quando todos os grupos ficam com mais de uma opção na linha.
+  const variacoesEmColuna = VARIACOES_DE_TOM.every(({ codigos }) => colunasSemBuraco(codigos.length, larguraDasVariacoes, celulaDaVariacao, espaco(1)) > 1);
   const [medidas, setMedidas] = useState<Readonly<Record<string, MedidaDaPeca>>>({});
   const [pesosFixos, setPesosFixos] = useState<{ assinatura: string; pesos: Record<string, number> } | null>(null);
 
@@ -106,11 +124,10 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
         <LinhaDeConfiguracao key="tema" nome="Tema" forma="grade">
           <View role="radiogroup" aria-label="Tema" style={estilos.tema}>
             {/*
-              Quatro opções com descrição: 2 × 2 no máximo (3 + 1 deixaria uma sozinha e quebraria os nomes). 240: abaixo
-              disso (coluna de ~470 em 1366) "Padrão da consultoria" quebrava em quatro linhas ao lado do "Escuro" de uma; vira
-              uma por linha.
+              Quatro opções com descrição: 2 × 2 ou uma por linha (`GradeDeOpcoes`, sem buraco). 240: abaixo disso (coluna de
+              ~470 em 1366) "Padrão da consultoria" quebrava em quatro linhas ao lado do "Escuro" de uma; vira uma por linha.
             */}
-            <GradeDeEscolhas minimo={240} maximo={2}>
+            <GradeDeOpcoes rotulo="Tema" rotuloVisivel={false} papel={null} minimo={240} maximo={2}>
               <OpcaoCartao
                 titulo="Padrão da consultoria"
                 descricao={aluno ? 'O tema que o seu treinador escolheu' : 'O tema escolhido em Marca'}
@@ -129,41 +146,60 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
                 aoEscolher={() => mudar({ tema: 'SISTEMA' })}
                 amostra={<AmostraDoTema esquerda={ESCURO} direita={CLARO} cor={marca} />}
               />
-            </GradeDeEscolhas>
-            {/* Um subgrupo do mesmo radiogroup: escolher uma variação tira a escolha de cima. */}
-            <View role="group" aria-labelledby={idDasVariacoes} style={estilos.variacoes}>
+            </GradeDeOpcoes>
+            {/*
+              Um subgrupo do mesmo radiogroup: escolher uma variação tira a escolha de cima. Escuras e Claras como na Marca (11/12),
+              cada grupo numa linha cheia, os dois com a mesma cara: a amostra em cima do nome quando as Escuras cabem 3 na linha (aí as
+              Claras cabem 2 ou 4); senão, todas deitadas, uma por linha.
+            */}
+            <View role="group" aria-labelledby={idDasVariacoes} style={estilos.variacoes} onLayout={medirVariacoes}>
               <Texto variante="secao" nativeID={idDasVariacoes}>Variações de tom</Texto>
-              <GradeDeEscolhas minimo={160}>
-                {VARIACOES_DE_TOM.map((codigo) => (
-                  <OpcaoCartao key={codigo} titulo={PALETAS[codigo].nome} selecionada={preferencias.tema === codigo}
-                    aoEscolher={() => mudar({ tema: codigo })} amostra={<AmostraDoTema esquerda={PALETAS[codigo].cores} cor={marca} />} />
-                ))}
-              </GradeDeEscolhas>
+              {VARIACOES_DE_TOM.map(({ grupo, codigos }) => (
+                <GradeDeOpcoes key={grupo} rotulo={grupo} papel="group" minimo={celulaDaVariacao} maximo={variacoesEmColuna ? codigos.length : 1}>
+                  {() => codigos.map((codigo) => (
+                    <OpcaoCartao key={codigo} titulo={PALETAS[codigo].nome} selecionada={preferencias.tema === codigo} disposicao={variacoesEmColuna ? 'coluna' : 'linha'}
+                      aoEscolher={() => mudar({ tema: codigo })} amostra={<AmostraDoTema esquerda={PALETAS[codigo].cores} cor={marca} />} />
+                  ))}
+                </GradeDeOpcoes>
+              ))}
             </View>
           </View>
         </LinhaDeConfiguracao>,
         <LinhaDeConfiguracao key="corDeAcao" nome="Cor de ação" descricao="Botões de adicionar e trocar, a aba ativa e o item em edição." forma="grade">
-          <View ref={gradeDaAcao} role="radiogroup" aria-label="Cor de ação">
-            {/*
-              220: "Cor da marca / A cor da consultoria" em duas linhas (em 180 a descrição quebrava em três). Linhas equilibradas
-              (09/12): são 7 com a "Personalizada", e a grade regular deixaria um buraco do tamanho de uma linha ao lado da última.
-            */}
-            <GradeDeEscolhas minimo={220} ultimaLinha="esticar">
-              {CODIGOS_DA_COR_DE_ACAO.map((codigo) => (
+          {/* Um radiogroup só, em duas linhas cheias (11/12): as duas com subtítulo e, embaixo, as cinco cores. A área inteira é a que o seletor da "Personalizada" não cobre. */}
+          <View ref={gradeDaAcao} role="radiogroup" aria-label="Cor de ação" style={estilos.corDeAcao}>
+            {/* 212: "Cor da marca / A cor da consultoria" em duas linhas e as duas lado a lado já em 1280 (grade de 434). */}
+            <GradeDeOpcoes rotulo="Cor de ação" rotuloVisivel={false} papel={null} minimo={212} maximo={2}>
+              {ACAO_COM_SUBTITULO.map((codigo) => (
                 <OpcaoCartao
                   key={codigo}
                   titulo={NOMES_DA_COR_DE_ACAO[codigo]}
-                  descricao={codigo === 'INDIGO' ? 'Padrão' : codigo === 'MARCA' ? 'A cor da consultoria' : undefined}
+                  descricao={codigo === 'INDIGO' ? 'Padrão' : 'A cor da consultoria'}
                   selecionada={!personalizada && preferencias.corDeAcao === codigo}
                   aoEscolher={() => mudar({ corDeAcao: codigo, corDeAcaoPersonalizada: null })}
                   amostra={<AmostraDaAcao cor={coresDaAcao(codigo, cores, variante, marca).acao} />}
                 />
               ))}
-              {/* O mesmo "Personalizada" da tag e da Marca (09/12); o tom passa pelo ajuste de contraste de todas as cores de ação. */}
-              <BotaoCorPersonalizada key="personalizada" forma="cartao" cor={personalizada ?? cores.acao} escolhida={!!personalizada} area={gradeDaAcao}
-                amostraDaCor={<AmostraDaAcao cor={cores.acao} />} aoPrever={setAcaoEmPrevia}
-                aoEscolher={(hex) => mudar({ corDeAcaoPersonalizada: hex })} previa={(hex) => <PreviaDaPersonalizada hex={hex} />} />
-            </GradeDeEscolhas>
+            </GradeDeOpcoes>
+            {/* Cinco: todas numa linha (a amostra em cima do nome) ou uma por linha, deitadas. */}
+            <GradeDeOpcoes rotulo="Cor de ação" rotuloVisivel={false} papel={null} minimo={Math.ceil(CELULA_EM_COLUNA * fatorTexto)} maximo={5}>
+              {(colunas) => [
+                ...ACAO_SEM_SUBTITULO.map((codigo) => (
+                  <OpcaoCartao
+                    key={codigo}
+                    titulo={NOMES_DA_COR_DE_ACAO[codigo]}
+                    disposicao={colunas > 1 ? 'coluna' : 'linha'}
+                    selecionada={!personalizada && preferencias.corDeAcao === codigo}
+                    aoEscolher={() => mudar({ corDeAcao: codigo, corDeAcaoPersonalizada: null })}
+                    amostra={<AmostraDaAcao cor={coresDaAcao(codigo, cores, variante, marca).acao} />}
+                  />
+                )),
+                // O mesmo "Personalizada" da tag e da Marca (09/12); o tom passa pelo ajuste de contraste de todas as cores de ação.
+                <BotaoCorPersonalizada key="personalizada" forma="cartao" disposicao={colunas > 1 ? 'coluna' : 'linha'} cor={personalizada ?? cores.acao}
+                  escolhida={!!personalizada} area={gradeDaAcao} amostraDaCor={<AmostraDaAcao cor={cores.acao} />} aoPrever={setAcaoEmPrevia}
+                  aoEscolher={(hex) => mudar({ corDeAcaoPersonalizada: hex })} previa={(hex) => <PreviaDaPersonalizada hex={hex} />} />,
+              ]}
+            </GradeDeOpcoes>
           </View>
           <PreviaDaAcao cor={acaoEmPrevia} />
         </LinhaDeConfiguracao>,
@@ -173,21 +209,23 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
     {
       chave: 'leitura', titulo: 'Leitura', linhas: [
         <LinhaDeConfiguracao key="tamanho" nome="Tamanho do texto" descricao="Vale para todos os textos do app." forma="grade">
-          <View role="radiogroup" aria-label="Tamanho do texto">
-            {/* As cinco numa linha quando cabem; senão, 3 + 2 (ou 2 + 2 + 1) com todas da mesma largura. */}
-            <Grade gap={espaco(1)} colunas={(l) => colunasDoTamanhoDoTexto(l, espaco(1))}>
-              {TAMANHOS.map((t) => (
-                <OpcaoCartao
-                  key={t.valor}
-                  titulo={t.rotulo}
-                  tamanhoDoTitulo={16 * fatorDoTexto(t.valor)}
-                  descricao={t.valor === 'PADRAO' ? 'Tamanho original' : `${Math.round(fatorDoTexto(t.valor) * 100)}% do original`}
-                  selecionada={preferencias.tamanhoTexto === t.valor}
-                  aoEscolher={() => mudar({ tamanhoTexto: t.valor })}
-                />
-              ))}
-            </Grade>
-          </View>
+          {/*
+            As cinco numa linha (11/12: 3 + 2 deixava buraco): deitadas quando cada uma tem `CELULA_DO_TAMANHO`; mais estreitas, com o
+            ✓ em cima do nome. Uma por linha só abaixo de 5 × 76 + 4 × 8.
+          */}
+          <GradeDeOpcoes rotulo="Tamanho do texto" rotuloVisivel={false} minimo={CELULA_EM_COLUNA} maximo={5}>
+            {(colunas, larguraDaOpcao) => TAMANHOS.map((t) => (
+              <OpcaoCartao
+                key={t.valor}
+                disposicao={colunas > 1 && larguraDaOpcao < CELULA_DO_TAMANHO ? 'coluna' : 'linha'}
+                titulo={t.rotulo}
+                tamanhoDoTitulo={16 * fatorDoTexto(t.valor)}
+                descricao={t.valor === 'PADRAO' ? 'Tamanho original' : `${Math.round(fatorDoTexto(t.valor) * 100)}% do original`}
+                selecionada={preferencias.tamanhoTexto === t.valor}
+                aoEscolher={() => mudar({ tamanhoTexto: t.valor })}
+              />
+            ))}
+          </GradeDeOpcoes>
           <PreviaDoTexto nome={sessao.marca?.nome ?? 'Sua consultoria'} fator={fatorTexto} />
         </LinhaDeConfiguracao>,
         <LinhaDeConfiguracao key="contraste" nome="Contraste" descricao="Alto deixa bordas, campos e textos secundários mais nítidos.">
@@ -364,15 +402,6 @@ export function RestaurarPreferencias() {
   );
 }
 
-/**
- * Grade de opções em cartão medida pela própria largura (a coluna, não a janela), até 4 por linha (ou `maximo`). Regular
- * por padrão (09/12): todas as células com a mesma largura, a última linha pode ficar mais curta. `ultimaLinha="esticar"`:
- * linhas equilibradas, cada uma na largura toda (a cor de ação, onde a regular deixaria uma faixa vazia na grade).
- */
-function GradeDeEscolhas({ minimo, maximo, ultimaLinha, children }: { minimo: number; maximo?: number; ultimaLinha?: 'igual' | 'esticar'; children: ReactNode }) {
-  return <Grade gap={espaco(1)} ultimaLinha={ultimaLinha} colunas={(largura) => colunasPorCelula(largura, minimo, espaco(1), maximo)}>{children}</Grade>;
-}
-
 /** Caixa neutra rotulada "Prévia" (mesmo fundo da prévia do texto): só para olhar, nada aqui recebe foco nem toque. */
 function CaixaDePrevia({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   const { cores } = useTema();
@@ -486,7 +515,9 @@ const estilos = StyleSheet.create({
   invisivel: { opacity: 0 },
   cabecaPreferencias: { gap: 2, marginTop: espaco(1) },
   tema: { gap: espaco(2) },
-  variacoes: { gap: espaco(1) },
+  // Entre os grupos o dobro do vão entre as opções (8): Escuras e Claras se leem como dois blocos.
+  variacoes: { gap: espaco(2) },
+  corDeAcao: { gap: espaco(1) },
   amostraDaAcao: { width: 26, height: 26, borderRadius: 13 },
   inerte: { pointerEvents: 'none' },
   // Na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular, à esquerda).

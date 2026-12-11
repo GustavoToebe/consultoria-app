@@ -74,6 +74,9 @@ describe('publicarPasta: contagem e rótulo dos pendentes', () => {
     expect(rotuloDoPublicarDaPasta({ treino: null, dieta: [plano('d', 'D')], mobilidade: [] }, 'Plano 17')).toEqual(semN);
     expect(rotuloDoPublicarDaPasta(null, 'Plano 17')).toEqual(semN);
     expect(rotuloDoPublicarDaPasta(doisPendentes, 'Plano 17').rotulo).not.toMatch(/treino|dieta/);
+    expect(rotuloDoPublicarDaPasta({ treino: [], dieta: [], mobilidade: [] }, 'Plano 17')).toEqual(semN);
+    expect(rotuloDoPublicarDaPasta(doisPendentes, 'Plano 17', 'agendar'))
+      .toEqual({ rotulo: 'Agendar publicação (2)', rotuloAcessivel: 'Agendar publicação (2) da pasta Plano 17' });
   });
 });
 

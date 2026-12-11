@@ -306,8 +306,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
         // montado, para voltar como estava.
         <Folha visivel titulo={etapa.aberta ? 'Filtros de registros' : tituloDaAberta} largura={LARGURA_EDITOR}
           aoFechar={etapa.aberta ? etapa.fechar : () => setAbertaId(null)}
-          rodape={etapa.aberta ? etapa.rodape : comRodape ? publicacao.botao : undefined}
-          statusDoRodape={comRodape ? publicacao.status : undefined}>
+          rodape={etapa.aberta ? etapa.rodape : comRodape ? publicacao.rodape : undefined}>
           <View style={etapa.aberta ? estilos.escondido : estilos.corpoDaPasta}>
           {/* Linha de situação (27/11): um selo só (Vigente, Vencida há N dias, Período encerrado ou Concluída) e o período com a duração, em
               texto secundário, à esquerda; à direita "Finalizar" ou "Reabrir" (secundário: o primário da folha é o

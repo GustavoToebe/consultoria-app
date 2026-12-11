@@ -131,35 +131,34 @@ test.describe('Novo aluno', () => {
 });
 
 test.describe('Financeiro › Lembretes', () => {
-  for (const [largura, altura] of [...PC, [1366, 768], [390, 844]] as const) test(`${largura} px: cartão alinhado ao cabeçalho, na largura da área empilhado ou 480 em duas colunas, sem rolagem horizontal`, async ({ page }) => {
+  for (const [largura, altura] of [...PC, [1366, 768], [390, 844]] as const) test(`${largura} px: cartão alinhado ao cabeçalho, na largura da área, momentos em colunas no PC, sem rolagem horizontal`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     await fixarHoje(page);
     const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro()) });
     await page.goto('/treinador/financeiro?aba=lembretes');
     await expect(page.getByRole('tab', { name: 'Lembretes', selected: true })).toBeVisible();
     // Recebimento é outra aba: não aparece junto dos lembretes.
-    await expect(page.getByText('Lembretes de cobrança', { exact: true })).toBeVisible();
+    await expect(page.getByText('Lembretes por e-mail', { exact: true })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Recebimento', exact: true })).toBeVisible();
     await expect(page.getByLabel('InfiniteTag')).toHaveCount(0);
-    // 28/11: os dias são "digite ou escolha" (`ui/EscolhaSuspensa`) e não esticam. As duas colunas (configuração em 480 e, ao
-    // lado, a prévia do e-mail) só existem da faixa larga (área ≥ 1600: 1920 com o menu aberto), alinhadas pelo topo; em 1440
-    // e no celular a prévia desce e o cartão ocupa a largura da área (30/11: o teto de 640 deixava ~440 px vazios em 1366).
-    // A área mede a própria largura antes.
-    const dias = page.getByRole('button', { name: /^Dias antes: / });
+    // 28/11: os dias são "digite ou escolha" (`ui/EscolhaSuspensa`) e não esticam. 11/12: o cartão de lembretes ocupa a
+    // largura da área (a mesma de "Quem recebe"); no PC os três momentos (cada um com a sua prévia) ficam lado a lado,
+    // alinhados pelo topo; no celular, um embaixo do outro.
+    const dias = page.getByTestId('momento-ANTES').getByRole('button', { name: /^Quando mandar: / });
     const campo = await caixa(dias);
     const abas = await caixa(page.getByRole('tab', { name: 'Visão geral' }));
     expect(campo.width).toBeLessThanOrEqual(560);
     expect(campo.x).toBeGreaterThanOrEqual(abas.x);
-    const ajustes = page.getByRole('heading', { name: 'Lembretes de cobrança' });
-    const apoio = page.getByRole('heading', { name: 'Prévia do e-mail' });
-    const cartao = page.getByTestId('cartao').filter({ has: ajustes });
-    if (largura >= 1920) {
-      await expect.poll(async () => Math.abs((await caixa(ajustes)).y - (await caixa(apoio)).y)).toBeLessThan(2);
-      expect((await caixa(apoio)).x).toBeGreaterThan(campo.x + campo.width);
-      expect(Math.abs((await caixa(cartao)).width - 480)).toBeLessThan(2);
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Lembretes por e-mail' }) });
+    const quem = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Quem recebe e por onde' }) });
+    expect(Math.abs((await caixa(cartao)).width - (await caixa(quem)).width)).toBeLessThan(2);
+    const antes = page.getByTestId('momento-ANTES');
+    const noDia = page.getByTestId('momento-NO_DIA');
+    if (largura >= 1280) {
+      await expect.poll(async () => Math.abs((await caixa(antes)).y - (await caixa(noDia)).y)).toBeLessThan(2);
+      expect((await caixa(noDia)).x).toBeGreaterThan(campo.x + campo.width);
     } else {
-      await expect.poll(async () => (await caixa(apoio)).y > (await caixa(ajustes)).y).toBe(true);
-      expect(Math.abs((await caixa(cartao)).width - (await caixa(page.getByTestId('colunas-dos-lembretes'))).width)).toBeLessThan(2);
+      await expect.poll(async () => (await caixa(noDia)).y > (await caixa(antes)).y).toBe(true);
     }
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-${largura}`);

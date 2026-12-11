@@ -1,46 +1,33 @@
-import type { TipoDeLembrete } from '../api/financeiroTipos';
-import { espaco, type FaixaDeLargura } from '../tema/tokens';
-import type { LugarDaAba } from './recebimento';
-import type { DiasDosLembretes } from './telaDosLembretes';
+import { espaco } from '../tema/tokens';
 
 /**
- * Arranjo da aba Lembretes do Financeiro (28/11, revisto em 30/11; decisões do Gustavo; só desta aba, as faixas da `Tela` não
- * mudam). Mede a área do conteúdo (`useAreaDaTela`, que já desconta o menu lateral e o recuo e já vem no teto da preferência
- * "Largura do conteúdo": sem teto em Automática, 1800 em Limitada):
- * - abaixo da faixa `larga` (área < 1600): tudo empilhado (configuração, prévia, "Quem recebe"), cartões com a largura da área;
- * - da `larga` até `LARGURA_PARA_TRES_PREVIAS`: coluna 1 de `LARGURA_DA_CONFIGURACAO` só com a configuração; coluna 2 com a
- *   escolha Antes · No dia · Depois, uma prévia e, embaixo dela, "Quem recebe e por onde";
- * - de `LARGURA_PARA_TRES_PREVIAS` em diante (2560 de janela com o menu aberto já chega): a mesma coluna 1; na 2, as três
- *   prévias lado a lado, cada uma com o seu título, sem a escolha, e "Quem recebe" embaixo.
- * Sem teto próprio (30/11): a coluna 2 cresce até a borda da área, nunca centraliza; as duas colunas têm a mesma altura.
+ * Colunas da aba Lembretes (11/12, pedido do Gustavo; vale na tela Financeiro e em Configurações), pela largura da área da
+ * `Tela` (já medida quando os dados chegam: nada salta de uma coluna para várias), nunca pela janela; dentro de um cartão,
+ * menos `FOLGA_DO_CARTAO`. A tela é uma pilha de linhas na largura da área:
+ * 1. "Lembretes por e-mail": os três momentos (antes, no dia, depois), cada um com o interruptor, os dias e a prévia do
+ *    e-mail daquele momento, em 3 colunas iguais quando cada uma tem ao menos `LARGURA_MINIMA_DO_MOMENTO`; abaixo disso, um
+ *    embaixo do outro;
+ * 2. "Atraso": os dois cartões (aviso e pausa) lado a lado, com a mesma altura, ou empilhados;
+ * 3. "Quem recebe e por onde": os itens em 4 colunas, 2 ou 1.
  */
-export type ArranjoDosLembretes = 'empilhado' | 'segmento' | 'tres';
-
-export const LARGURA_DA_CONFIGURACAO = 480;
-export const LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO = 440;
-/** 480 da coluna 1 + três prévias de 440 + os vãos (decisão do Gustavo, 28/11). */
-export const LARGURA_PARA_TRES_PREVIAS = 1880;
-
+export const VAO_DAS_COLUNAS = espaco(3);
+/** O recuo do cartão dos dois lados (20) e a borda reforçada (2): o que a área perde até o corpo do cartão. */
+export const FOLGA_DO_CARTAO = 44;
 /**
- * Dentro de Configurações (07/12, Gustavo: a prévia ao lado sempre que couber), as colunas entram pela largura útil MEDIDA,
- * não pela faixa: a configuração (480), o vão (24) e a prévia na menor largura de um e-mail (440) = 944. 1280 de janela ao lado
- * do menu e da lista mede ~708 (empilhado); 1920, ~1348 (segmento). A tela Financeiro segue a régua das faixas.
+ * ~200 por momento (11/12): em Configurações a 1280 (corpo do cartão ~650) os três ainda cabem lado a lado, com o e-mail legível
+ * (o assunto quebra em 3 linhas); abaixo disso (celular, tablet em pé), um embaixo do outro.
  */
-export const AREA_DAS_COLUNAS_NAS_CONFIGURACOES = LARGURA_DA_CONFIGURACAO + espaco(3) + LARGURA_MINIMA_DA_PREVIA_LADO_A_LADO;
+export const LARGURA_MINIMA_DO_MOMENTO = 196;
+export const LARGURA_MINIMA_DO_CARTAO_DE_ATRASO = 300;
+export const LARGURA_MINIMA_DE_QUEM_RECEBE = 240;
 
-export function arranjoDosLembretes(faixa: FaixaDeLargura, largura: number, lugar: LugarDaAba = 'financeiro'): ArranjoDosLembretes {
-  const emColunas = lugar === 'configuracoes' ? largura >= AREA_DAS_COLUNAS_NAS_CONFIGURACOES : faixa === 'larga' || faixa === 'ultralarga';
-  if (!emColunas) return 'empilhado';
-  return largura >= LARGURA_PARA_TRES_PREVIAS ? 'tres' : 'segmento';
-}
+const cabem = (largura: number, colunas: number, minima: number) => largura >= colunas * minima + (colunas - 1) * VAO_DAS_COLUNAS;
 
-function dias(n: number): string {
-  return n === 1 ? '1 dia' : `${n} dias`;
-}
+export const colunasDosMomentos = (largura: number): number => (cabem(largura, 3, LARGURA_MINIMA_DO_MOMENTO) ? 3 : 1);
 
-/** Título de cada prévia lado a lado: "3 dias antes", "No dia", "3 dias depois"; com 0 dias (não manda), só "Antes"/"Depois". */
-export function tituloDaPrevia(tipo: TipoDeLembrete, d: DiasDosLembretes): string {
-  if (tipo === 'ANTES') return d.diasAntes > 0 ? `${dias(d.diasAntes)} antes` : 'Antes';
-  if (tipo === 'DEPOIS') return d.diasDepois > 0 ? `${dias(d.diasDepois)} depois` : 'Depois';
-  return 'No dia';
+export const colunasDoAtraso = (largura: number): number => (cabem(largura, 2, LARGURA_MINIMA_DO_CARTAO_DE_ATRASO) ? 2 : 1);
+
+export function colunasDeQuemRecebe(largura: number): number {
+  if (cabem(largura, 4, LARGURA_MINIMA_DE_QUEM_RECEBE)) return 4;
+  return cabem(largura, 2, LARGURA_MINIMA_DE_QUEM_RECEBE) ? 2 : 1;
 }
