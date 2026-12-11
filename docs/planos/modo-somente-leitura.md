@@ -1,6 +1,6 @@
 # Modo somente leitura: visualização por item nos editores
 
-Situação: Em andamento (plano aprovado; passo 1 implementado, sem commit) · Onde: plano na branch `feat/plano-somente-leitura` (base `origin/main` `410d63e9`, com o PR #218); passo 1 na branch `feat/f4-rotas-e-guarda` (base `origin/main` `5c3b9017`) · Atualizado: 11/12/2026
+Situação: Em andamento (plano aprovado; passo 1 no #237; passo 2 implementado, sem commit) · Onde: plano na branch `feat/plano-somente-leitura` (base `origin/main` `410d63e9`, com o PR #218); passo 1 na branch `feat/f4-rotas-e-guarda` (base `origin/main` `5c3b9017`, mergeado no #237); passo 2 na branch `front/f4-visualizacao-treino` (base `origin/main` com o #237), sem commit · Atualizado: 11/12/2026
 
 ## Objetivo
 Cada item com editor (treino, dieta e mobilidade do aluno; modelos do Planejamento) ganha uma tela de visualização com
@@ -264,7 +264,17 @@ ultralarga, nos temas claro e escuro.
   ajustada ao "Abrir" de quem só vê, 62 ✅; `sem-faixa-vazia` das rotas de plano e modelo, editor e visualização, 102 ✅.
   Não rodaram: as `capturas-*` (puladas) e os de `e2e/marketing/` (só trocam a rota) — commit/run: —
 - [ ] 2. Visualização do treino do aluno (casca, sessões, exercícios, séries, cardio, resumo, selo, "Ver como o aluno",
-  PDF sem salvar) e e2e — commit/run: —
+  PDF sem salvar) e e2e — 11/12/2026, branch `front/f4-visualizacao-treino` (base `origin/main` com o #237), sem commit.
+  Peças genéricas para os passos 3 a 5: `treinador/plano/TelaDaVisualizacao` (casca: cabeçalho do editor, selo "Somente
+  leitura" + visibilidade, "Ver como o aluno", PDF sem salvar, "Editar" só com `*_ALTERAR`) e `visibilidadeDoEstado`;
+  `treinador/treino/TreinoEmLeitura` (plano + sessões; `periodo` opcional para os modelos, `unica` para o dia),
+  `ExercicioEmLeitura`/`GrupoEmLeitura` e `SeriesEmLeitura` (também na `PreviaDaReceita`). O nome do plano na pasta
+  (`CartaoPlanos`) e no Planejamento (`LinhaDaLista` com `hrefDosTextos`) virou `<a href>` sublinhado, com o fundo `sobre`
+  no hover, 44 px de alvo nos dois eixos e Enter que abre (antes o `role="link"` sem `href` não abria pelo teclado).
+  Evidência: tsc, eslint dos tocados e jest relacionado ✅; e2e `modo-somente-leitura` (novo, 390 e 1280),
+  `permissoes-da-equipe-01-12` e `pasta-e-atualizacao` (com teclado e anel de foco nos dois links) 77 ✅;
+  `sem-faixa-vazia -g visualização` (8 rotas × 5 resoluções) 40 ✅, com o vão sob o trilho do resumo recolhido aceito só
+  em 3440×1440 (`faixaAceitaEm`, motivo na entrada) — commit/run: —
 - [ ] 3. Visualização dos modelos de treino (semana e dia) e da receita de séries e metodologia, reaproveitando o passo 2
   — commit/run: —
 - [ ] 4. Visualização da dieta do aluno e dos modelos de dieta e refeição (com o filtro de ergogênicos, R2) — commit/run: —
@@ -283,5 +293,9 @@ ultralarga, nos temas claro e escuro.
 
 ## O que ficou para trás
 - Teste de integração da D3 (403 sem `*_LER`, a exceção da trava com 404/403): é o passo 6, não entrou no passo 1.
-- O desenho final do nome como link na lista (hover, sublinhado) e o "Ver" discreto dentro do editor: passos de tela
-  (2 a 5), com o `executor-front`.
+- O "Ver" discreto dentro do editor: não entrou no passo 2 (o desenho do nome como link entrou); fica para os passos 3 a
+  5 ou o 7.
+- Passo 2: a visualização do treino não tem a coluna-índice do editor; todos os exercícios ficam abertos numa grade de
+  cartões e o painel recolhível é o "Resumo da sessão" (mesma chave do editor). Revisitar se o Gustavo pedir o índice.
+- Passo 4: o PDF da dieta pela `FolhaPdfDieta.aoBaixar` e pelo `useAcoesDoPlano.pdf()` salva o rascunho quando o plano
+  nunca foi publicado (R1); a visualização da dieta deve chamar o `gerarPdfDoPlano` direto, como a do treino.
