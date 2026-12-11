@@ -1,6 +1,7 @@
 import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Alimento, ConteudoDieta, ErgogenicoDaBiblioteca, Refeicao, SuplementoDaBiblioteca } from '../../api/tipos';
 import { trazerDietaDePdf } from '../../dominio/dietaDePdf';
+import { textoDoResumoDaDieta, trazerDietaDeTexto } from '../../dominio/importarDietaDeTexto';
 import { aplicarReceitaDeDieta, novoItem, normalizarDieta, trocarAlimentoNasRefeicoes } from '../../dominio/dieta';
 import { substituir } from '../../dominio/editorTreino';
 import { linhaDeErgogenico } from '../../dominio/ergogenicos';
@@ -14,6 +15,7 @@ import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
 import { avisoModeloSalvo, rotuloSalvarComo } from '../planejamento/modelos';
 import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
+import { FolhaColarDieta } from './FolhaColarDieta';
 import { FolhaDietaDePdf } from './FolhaDietaDePdf';
 import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaErgogenicos } from './FolhaErgogenicos';
@@ -28,6 +30,8 @@ export type FolhaDaDieta =
   | { tipo: 'trocar'; refeicao: number; uid: string }
   | { tipo: 'receita' }
   | { tipo: 'pdf' }
+  /** "Colar dieta (Docs / PDF)": o texto colado vira refeições do rascunho. */
+  | { tipo: 'colar' }
   | { tipo: 'suplemento' }
   | { tipo: 'ergogenico' }
   | { tipo: 'salvar' }
@@ -46,6 +50,9 @@ interface Props {
   temRefeicao: boolean;
   /** Aplica `fn` às refeições da seção aberta dentro de uma mudança (refeição pronta entra na variação aberta). */
   naSecao: (a: ConteudoDieta, fn: (r: Refeicao[]) => Refeicao[]) => ConteudoDieta;
+  /** A seção aberta (`null` = a raiz) e o rótulo da variação aberta: o "Colar dieta" acrescenta nela. */
+  secao: string | null;
+  rotuloDaSecao: string | null;
   /** Título do plano (lista de compras). */
   titulo: string;
   modelo: boolean;
@@ -55,6 +62,9 @@ interface Props {
   planoId: string | undefined;
   salvar: () => Promise<boolean>;
   alimentos: Alimento[];
+  /** A biblioteca de alimentos ainda carregando, ou sem acesso: o "Colar dieta" avisa que os nomes não vão ligar. */
+  alimentosCarregando: boolean;
+  alimentosIndisponiveis: boolean;
   suplementos: SuplementoDaBiblioteca[];
   ergogenicos: ErgogenicoDaBiblioteca[];
   mudar: (parcial: Partial<ConteudoDieta>) => void;
@@ -175,6 +185,23 @@ export function FolhasDaDieta(p: Props) {
           aoTrazer={(lida) => {
             fechar();
             p.comDesfazer('Dieta do PDF trazida.', (a) => trazerDietaDePdf(a, lida, p.alimentos));
+          }}
+        />
+      );
+    case 'colar':
+      return (
+        <FolhaColarDieta
+          conteudo={c}
+          refeicoesDaSecao={p.refeicoes.length}
+          variacaoAberta={p.rotuloDaSecao}
+          alimentos={p.alimentos}
+          bibliotecaCarregando={p.alimentosCarregando}
+          bibliotecaIndisponivel={p.alimentosIndisponiveis}
+          aoFechar={fechar}
+          aoTrazer={(lida) => {
+            fechar();
+            p.comDesfazer('Dieta colada trazida para o editor.', (a) => trazerDietaDeTexto(a, lida, p.secao));
+            avisar(`Dieta trazida: ${textoDoResumoDaDieta(lida.resumo)}. Confira e salve o rascunho.`, 'sucesso');
           }}
         />
       );

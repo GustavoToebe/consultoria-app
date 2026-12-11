@@ -46,7 +46,7 @@ async function abrir(page: Page, largura: number, { tema = 'CLARO' as Tema, exer
     [`GET /receitas/${ID}`]: { corpo: modelo },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { ...modelo, conteudo: pedido.corpo, versao: 2 }),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: 'Adicionar cardio' }).first()).toBeVisible();
   return api;
 }

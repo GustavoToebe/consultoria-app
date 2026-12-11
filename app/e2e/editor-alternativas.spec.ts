@@ -42,7 +42,7 @@ async function abrir(page: Page, ajustar: (c: ConteudoTreino) => void = () => {}
       return json(route, e.corpo, e.status);
     },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   return api;
 }

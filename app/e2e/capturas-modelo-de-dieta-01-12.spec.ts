@@ -74,7 +74,7 @@ async function abrir(page: Page, largura: number, altura: number, tema: 'ESCURO'
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     'GET /receitas': (p, route) => json(route, p.busca.get('tipo') === 'PLANO_DIETA' ? MODELOS : []),
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Usar modelo de dieta', exact: true }).click();
   const folha = page.getByRole('dialog', { name: 'Modelo de dieta' });

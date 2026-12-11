@@ -56,7 +56,7 @@ async function abrir(page: Page, qual: 'modelo' | 'aluno', largura: number) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: detalhe },
     });
-  await page.goto(qual === 'modelo' ? `/treinador/planejamento/modelo/${MODELO_ID}` : `/treinador/mobilidades/${MOB_ID}`);
+  await page.goto(qual === 'modelo' ? `/treinador/planejamento/modelo/${MODELO_ID}/editar` : `/treinador/mobilidades/${MOB_ID}/editar`);
   await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)4 seç/ })).toBeVisible();
   return api;
 }

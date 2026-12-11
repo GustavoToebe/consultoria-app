@@ -2,6 +2,7 @@ package br.com.treinos.api.sessoesconcluidas;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -107,6 +108,10 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         assertThat(doTravado.path("total").asLong()).isEqualTo(1)
                 .isEqualTo(api.get("/painel?meus=false", travado, 200).path("sessoesConcluidas7Dias").asLong());
         assertThat(doTravado.path("itens").get(0).path("aluno").path("nome").asString()).isEqualTo("Aluno Fictício do Travado");
+        // Com a trava, aluno de outro membro pedido pelo id: lista vazia, sem 403/404.
+        JsonNode deOutro = api.get("/treinos-concluidos?alunoId=" + doMembro.id(), travado, 200);
+        assertThat(deOutro.path("total").asLong()).isZero();
+        assertThat(deOutro.path("itens")).isEmpty();
     }
 
     @Test
@@ -164,6 +169,76 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         assertThat(p1.path("itens").get(0).path("sessao").path("data").asString()).isEqualTo(hoje.minusDays(2).toString());
     }
 
+    /** Sem filtro, recordes e notas são calculados só para os alunos da página: o resultado tem de ser o mesmo do recorte inteiro. */
+    @Test
+    void recordesEObservacaoCertosEmQualquerPaginaComESemFiltro() throws Exception {
+        AlunoLogado ana = logado(aluno(admin, "Aluno Fictício Ana Páginas"));
+        AlunoLogado bia = logado(aluno(admin, "Aluno Fictício Bia Páginas"));
+        enviarSeries(ana, List.of(
+                serie(ana, ana.treino().wsUid(), hoje.minusDays(20), "60", 10),
+                serie(ana, ana.treino().wsUid(), hoje.minusDays(3), "65", 10),   // recorde
+                serie(ana, ana.treino().wsUid(), hoje.minusDays(1), "60", 8)));  // abaixo do de 3 dias atrás: sem recorde
+        concluir(ana, hoje.minusDays(3), null);
+        concluir(ana, hoje.minusDays(1), null);
+        concluir(ana, hoje, null);
+        enviarNota(ana, hoje.minusDays(3), "Nota fictícia");
+        enviarNota(ana, hoje, "Nota fictícia");
+        concluir(bia, hoje.minusDays(2), null);
+
+        // Ordem: hoje (Ana, nota), -1 (Ana), -2 (Bia), -3 (Ana, recorde e nota). Uma linha por página.
+        JsonNode p1 = linhaDaPagina("", 1, 4);
+        assertThat(p1.path("sessao").path("data").asString()).isEqualTo(hoje.minusDays(1).toString());
+        assertThat(p1.path("recordes")).isEmpty();
+        assertThat(p1.path("comObservacao").asBoolean()).isFalse();
+        JsonNode p2 = linhaDaPagina("", 2, 4);
+        assertThat(p2.path("aluno").path("id").asString()).isEqualTo(bia.id().toString());
+        assertThat(p2.path("recordes")).isEmpty();
+        assertThat(p2.path("comObservacao").asBoolean()).isFalse();
+        JsonNode p3 = linhaDaPagina("", 3, 4);
+        assertThat(p3.path("sessao").path("data").asString()).isEqualTo(hoje.minusDays(3).toString());
+        assertThat(p3.path("recordes")).hasSize(1);
+        assertThat(p3.path("comObservacao").asBoolean()).isTrue();
+        assertThat(linhaDaPagina("", 0, 4).path("comObservacao").asBoolean()).isTrue();
+
+        // Com os filtros: o total é o do recorte inteiro e a linha da página 2 vem igual.
+        JsonNode obs = linhaDaPagina("&comObservacao=true", 1, 2);
+        assertThat(obs.path("sessao").path("data").asString()).isEqualTo(hoje.minusDays(3).toString());
+        assertThat(obs.path("recordes")).hasSize(1);
+        assertThat(obs.path("comObservacao").asBoolean()).isTrue();
+        assertThat(linhaDaPagina("&comRecorde=true", 0, 1).path("comObservacao").asBoolean()).isTrue();
+        JsonNode recordeP1 = api.get("/treinos-concluidos?comRecorde=true&tamanho=1&pagina=1", admin, 200);
+        assertThat(recordeP1.path("total").asLong()).isEqualTo(1);
+        assertThat(recordeP1.path("itens")).isEmpty();
+        assertThat(linhaDaPagina("&comRecorde=true&comObservacao=true", 0, 1).path("recordes")).hasSize(1);
+    }
+
+    @Test
+    void sessaoSemDiaFixoSaiSoComONomeETamanhoAcimaDoMaximoECortado() throws Exception {
+        ApiDeTeste.TreinoDeTeste t = ApiDeTeste.treino();
+        ConteudoTreino.Sessao comDia = t.conteudo().sessoes().get(0);
+        ConteudoTreino semDia = new ConteudoTreino("Objetivo fictício", null, List.of(new ConteudoTreino.Sessao(comDia.uid(), "Treino A",
+                null, "TREINO", null, null, null, comDia.exercicios())));
+        AlunoLogado ana = logado(aluno(admin, "Aluno Fictício Sem Dia"), admin,
+                new ApiDeTeste.TreinoDeTeste(semDia, t.sessaoUid(), t.exercicioUid(), t.exercicioId(), t.fsUid(), t.wsUid(), t.backOffUid()));
+        concluir(ana, hoje, null);
+
+        JsonNode lista = api.get("/treinos-concluidos?tamanho=500", admin, 200);
+        assertThat(lista.path("tamanho").asInt()).isEqualTo(50);
+        JsonNode linha = lista.path("itens").get(0);
+        assertThat(linha.path("sessao").path("sessaoNome").asString()).isEqualTo("Treino A");
+        assertThat(linha.path("sessaoDiaSemana").isNull()).isTrue();
+        assertThat(linha.path("seriesPrevistas").asInt()).isEqualTo(3);
+    }
+
+    /** A única linha da página {@code pagina} (tamanho 1), conferindo o total com os {@code filtros}. */
+    private JsonNode linhaDaPagina(String filtros, int pagina, long total) throws Exception {
+        JsonNode r = api.get("/treinos-concluidos?tamanho=1&pagina=" + pagina + filtros, admin, 200);
+        assertThat(r.path("total").asLong()).isEqualTo(total);
+        assertThat(r.path("totalDoPeriodo").asLong()).isEqualTo(4);
+        assertThat(r.path("itens")).hasSize(1);
+        return r.path("itens").get(0);
+    }
+
     @Test
     void semRegistroLerOuSemAlunoLerDa403EORestritoNaoLevaComentario() throws Exception {
         AlunoLogado ana = logado(aluno(admin, "Aluno Fictício Restrito"));
@@ -196,7 +271,10 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
     }
 
     private AlunoLogado logado(UUID aluno, JsonNode treinador) throws Exception {
-        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+        return logado(aluno, treinador, ApiDeTeste.treino());
+    }
+
+    private AlunoLogado logado(UUID aluno, JsonNode treinador, ApiDeTeste.TreinoDeTeste treino) throws Exception {
         api.publicarTreino(treinador, aluno, treino.conteudo());
         JsonNode login = api.convidarEEntrar(treinador, aluno);
         String versaoId = api.get("/aluno/painel", login, 200).path("treino").path("versaoId").asString();

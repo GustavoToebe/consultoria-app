@@ -89,7 +89,7 @@ async function abrir(page: Page, { largura, tema = 'ESCURO', semanas = SEMANAS, 
     },
     [`GET /receitas/${ID_PLANO}`]: (_p, route) => json(route, plano),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   // "Modelos prontos" fica no cartão da sessão (e, sem sessões, no estado vazio): o primeiro serve.
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Usar semana de treino', exact: true }).click();

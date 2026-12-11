@@ -36,7 +36,7 @@ async function abrir(page: Page, tema: 'CLARO' | 'ESCURO', largura: number) {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoComBlocosIguais()),
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   // Em duas colunas o exercício se escolhe na lista; no celular o título do cartão abre.
   if (largura >= 960) await page.getByRole('button', { name: /^Exercício 3 de 7: Crucifixo na máquina/ }).click();
