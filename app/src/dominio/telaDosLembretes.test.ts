@@ -1,6 +1,6 @@
 import { marcaParaTexto } from '../tema/tokens';
 import {
-  alternarPonto, diasLembrados, emailDoLembrete, envioLigado, lerDiasDigitados, opcoesDeDias, pontosClicaveis, remetenteDoEmail,
+  alternarMomento, diasLembrados, emailDoLembrete, envioLigado, estadoDoMomento, lerDiasDigitados, opcoesDeDias, quandoSai, remetenteDoEmail,
   textoDaOpcaoDeDias, valorDoEmail, type DadosDoEmail,
 } from './telaDosLembretes';
 
@@ -61,48 +61,55 @@ describe('remetenteDoEmail', () => {
   });
 });
 
-describe('linha do tempo clicável', () => {
+describe('momentos (antes, no dia, depois)', () => {
   const dias = { diasAntes: 3, noDia: true, diasDepois: 5 };
 
-  it('três pontos sempre na ordem, com o nome que diz o estado', () => {
-    const pontos = pontosClicaveis(dias, diasLembrados(dias));
-    expect(pontos.map((p) => p.nome)).toEqual([
-      'Lembrete 3 dias antes: ligado', 'Lembrete no vencimento: ligado', 'Lembrete 5 dias depois: ligado',
-    ]);
-  });
-
-  it('desligar põe 0 e religar volta aos dias lembrados', () => {
+  it('o interruptor desliga com 0 e religa nos dias lembrados', () => {
     const lembrados = diasLembrados(dias);
-    const sem = alternarPonto(dias, 'ANTES', lembrados);
+    const sem = alternarMomento(dias, 'ANTES', lembrados);
     expect(sem.diasAntes).toBe(0);
-    expect(pontosClicaveis(sem, diasLembrados(sem, lembrados))[0]).toMatchObject({ ligado: false, nome: 'Lembrete 3 dias antes: desligado' });
-    expect(alternarPonto(sem, 'ANTES', diasLembrados(sem, lembrados)).diasAntes).toBe(3);
-    expect(alternarPonto(dias, 'NO_DIA', lembrados).noDia).toBe(false);
-    expect(alternarPonto({ ...dias, diasDepois: 0 }, 'DEPOIS', lembrados).diasDepois).toBe(5);
+    expect(envioLigado(sem, 'ANTES')).toBe(false);
+    expect(alternarMomento(sem, 'ANTES', diasLembrados(sem, lembrados)).diasAntes).toBe(3);
+    expect(alternarMomento(dias, 'NO_DIA', lembrados).noDia).toBe(false);
+    expect(alternarMomento({ ...dias, diasDepois: 0 }, 'DEPOIS', lembrados).diasDepois).toBe(5);
   });
 
-  it('salvo em 0 religa no padrão da API (3) e 1 dia fica no singular', () => {
+  it('salvo em 0 religa no padrão da API (3)', () => {
     const zerado = { diasAntes: 0, noDia: false, diasDepois: 1 };
     const lembrados = diasLembrados(zerado);
     expect(lembrados).toEqual({ antes: 3, depois: 1 });
-    expect(pontosClicaveis(zerado, lembrados)[2].rotulo).toBe('1 dia depois');
     expect(envioLigado(zerado, 'ANTES')).toBe(false);
     expect(envioLigado(zerado, 'NO_DIA')).toBe(false);
     expect(envioLigado(zerado, 'DEPOIS')).toBe(true);
   });
+
+  it('o estado do momento: com os lembretes desligados, o ligado diz "Ligado quando ativar", nunca "Ligado"', () => {
+    expect(estadoDoMomento(true, true)).toBe('Ligado');
+    expect(estadoDoMomento(true, false)).toBe('Desligado');
+    expect(estadoDoMomento(false, true)).toBe('Ligado quando ativar');
+    expect(estadoDoMomento(false, false)).toBe('Desligado');
+  });
+
+  it('quando sai, para a linha da prévia', () => {
+    expect(quandoSai('ANTES', 3)).toBe('3 dias antes');
+    expect(quandoSai('NO_DIA', 3)).toBe('no dia');
+    expect(quandoSai('DEPOIS', 1)).toBe('1 dia depois');
+  });
 });
 
 describe('dias "digite ou escolha"', () => {
-  it('opções de 0 ao máximo, o 0 é "Não manda"', () => {
-    const opcoes = opcoesDeDias(15);
-    expect(opcoes).toHaveLength(16);
-    expect(opcoes[0]).toEqual({ valor: 0, rotulo: 'Não manda' });
-    expect(opcoes[15].rotulo).toBe('15 dias');
-    expect(textoDaOpcaoDeDias(1)).toBe('1 dia');
+  it('opções de 1 ao máximo: o 0 ("não manda") é o interruptor do momento', () => {
+    const opcoes = opcoesDeDias(15, 'ANTES');
+    expect(opcoes).toHaveLength(15);
+    expect(opcoes[0]).toEqual({ valor: 1, rotulo: '1 dia antes' });
+    expect(opcoes[14].rotulo).toBe('15 dias antes');
+    expect(opcoesDeDias(30, 'DEPOIS')[2].rotulo).toBe('3 dias depois');
+    expect(textoDaOpcaoDeDias(1, 'DEPOIS')).toBe('1 dia depois');
   });
 
-  it('lê de 0 ao máximo; fora da faixa ou texto não é número', () => {
-    expect(lerDiasDigitados(' 0 ', 15)).toBe(0);
+  it('lê de 1 ao máximo; o 0, fora da faixa ou texto não é número', () => {
+    expect(lerDiasDigitados(' 0 ', 15)).toBeNull();
+    expect(lerDiasDigitados(' 1 ', 15)).toBe(1);
     expect(lerDiasDigitados('15', 15)).toBe(15);
     expect(lerDiasDigitados('16', 15)).toBeNull();
     expect(lerDiasDigitados('30', 30)).toBe(30);
