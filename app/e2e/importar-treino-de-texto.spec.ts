@@ -153,6 +153,39 @@ test('tabela de PDF colada: nome quebrado, tipo na linha de baixo, faixa do back
   expect(api.naoTratadas).toEqual([]);
 });
 
+test('PDF "aquec, prep, válidas": as séries saem da metodologia, o dia vira o da sessão e o superset é avisado', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { api, plano } = await abrirEditor(page, []);
+  await page.getByRole('button', { name: 'Colar treino (Docs / PDF)', exact: true }).click();
+  await page.getByRole('textbox', { name: 'Texto do treino', exact: true }).fill([
+    'Treino com foco em superiores',
+    'Para Fulano Fictício, em 19/11/2026',
+    '* Os exercícios agrupados com borda laranja devem ser executados em sequência, sem descanso entre eles (superset).',
+    'Treino 1 l Pull',
+    'Dias: segunda · Duração estimada: ~60 min',
+    ' Exercício                    Séries                        Repetições',
+    ' Puxada frontal aberta        1 aquec, 2 prep, 3 válidas    8-10',
+    ' obs: Com a pegada pronada',
+    ' Supino inclinado máquina     0 aquec, 1 prep, 2 válidas    6',
+  ].join('\n'));
+
+  await expect(page.getByTestId('resumo-do-texto')).toContainText('1 divisão · 2 exercícios · 9 séries prontas');
+  await expect(page.getByText('Este PDF marca superset com uma borda, que não vem no texto colado.', { exact: false })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar modelo', exact: true }).click();
+  await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'PUT').length).toBe(1);
+  const [pull] = (plano().conteudo as ConteudoTreino).sessoes;
+  expect(pull).toMatchObject({ nome: 'Pull', diaSemana: 1 });
+  expect(pull.exercicios.map((e) => [e.nome, e.exercicioId, e.observacao])).toEqual([
+    ['Puxada frontal aberta', 'ex-puxada', 'Com a pegada pronada'], ['Supino inclinado máquina', 'ex-supino', null],
+  ]);
+  expect(pull.exercicios[0].series.map((s) => s.tipo)).toEqual(['WARM_UP', 'FEEDER', 'FEEDER', 'WORKING', 'WORKING', 'WORKING']);
+  expect(pull.exercicios[0].series.slice(3).map((s) => [s.repsMin, s.repsMax])).toEqual([[8, 10], [8, 10], [8, 10]]);
+  expect(api.errosDaPagina).toEqual([]);
+  expect(api.naoTratadas).toEqual([]);
+});
+
 test('texto sem exercício reconhecido não deixa trazer e diz o motivo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await abrirEditor(page, []);

@@ -7,6 +7,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ArquivoRe
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AtualizarGrupoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmacaoResultado;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DietaLidaDoPdf;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.JuntarGruposRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ResponderDuvidaRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AceitarSugestoesRequisicao;
@@ -81,6 +82,15 @@ public class ImportacaoAssistidaController {
                                           @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
         limites.importacaoAssistida(eu.usuarioId());
         return service.adicionarArquivo(id, arquivo);
+    }
+
+    /** Dieta de um PDF de formato conhecido direto para o editor do aluno: sem sessão, sem guardar o arquivo, sem IA. */
+    @PostMapping(value = "/ler-dieta", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
+    public ResponseEntity<DietaLidaDoPdf> lerDieta(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                   @RequestPart("arquivo") MultipartFile arquivo) throws IOException {
+        limites.importacaoAssistida(eu.usuarioId());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerDietaDePdf(arquivo));
     }
 
     @PostMapping("/sessoes/{id}/textos")
