@@ -24,7 +24,7 @@ async function abrirEditor(page: import('@playwright/test').Page, biblioteca: Ex
     [`GET /receitas/${ID}`]: { corpo: { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: { sessoes: [{ nome: 'Treino A' }] }, ordem: 0, pastaId: null, versao: 1 } },
     [`PUT /receitas/${ID}`]: (pedido, route) => { salvos.push(pedido.corpo); return json(route, { id: ID, tipo: 'SESSAO_TREINO', nome: 'Dia de treino', descricao: null, conteudo: pedido.corpo, ordem: 0, pastaId: null, versao: 2 }); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   return { naoTratadas, errosDaPagina, salvos };
 }
 

@@ -63,7 +63,7 @@ async function abrir(page: Page, comProblema: boolean) {
       return json(route, { ...d, plano: { ...d.plano, versao: 3, versaoPublicada: 1, publicadoEm: '2026-11-04T12:00:00Z' } });
     },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;
 }
@@ -275,7 +275,8 @@ test.describe('1280px: ações e navegação do topo', () => {
     await page.getByRole('textbox', { name: 'Nome de exibição' }).fill('Supino reto');
     await trilha(page).getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe(`/treinador/treinos/${PLANO_ID}`);
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    expect(new URL(page.url()).pathname).toBe(`/treinador/treinos/${PLANO_ID}/editar`);
     await page.getByRole('button', { name: 'Sair sem salvar' }).click();
     await expect(page.getByRole('dialog', { name: 'Pasta de 02/11 a 29/11' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));

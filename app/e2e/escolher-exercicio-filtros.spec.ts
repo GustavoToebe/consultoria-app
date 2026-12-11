@@ -54,7 +54,7 @@ async function abrirEditor(page: Page, largura: number, tema: Tema = 'ESCURO', l
     [`GET /receitas/${ID}`]: { corpo: modelo },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { ...modelo, conteudo: pedido.corpo, versao: 2 }),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   await expect(page.getByRole('button', { name: 'Adicionar exercício' }).first()).toBeVisible();
   return api;
 }

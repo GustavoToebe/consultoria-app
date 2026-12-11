@@ -354,7 +354,7 @@ for (const largura of [1366, 1536, 1920, 2560, 3440]) {
     test(`largura ${largura} px (menu ${menuRecolhido ? 'recolhido' : 'aberto'}): sem rolagem horizontal nas telas principais`, async ({ page }) => {
       const { errosDaPagina } = await prepararAmbiente(page, largura, { menuRecolhido });
 
-      for (const rota of ['/treinador', `/treinador/alunos/${ALUNO_ID}`, `/treinador/treinos/${TREINO_ID}`, `/treinador/dietas/${DIETA_ID}`, '/treinador/ajuda', '/treinador/financeiro']) {
+      for (const rota of ['/treinador', `/treinador/alunos/${ALUNO_ID}`, `/treinador/treinos/${TREINO_ID}/editar`, `/treinador/dietas/${DIETA_ID}/editar`, '/treinador/ajuda', '/treinador/financeiro']) {
         await page.goto(rota);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(page.getByRole('heading', { name: 'Sem acesso a esta tela' })).toHaveCount(0);
@@ -397,7 +397,7 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
   });
 
   // 3. Editor de treino (3 colunas: lista | inspetor | ResumoDaSessao ao lado)
-  await page.goto(`/treinador/treinos/${TREINO_ID}`);
+  await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   // Da faixa larga (1600 px de conteúdo) em diante o resumo vira a 3ª coluna (`coluna-resumo-sessao`), à direita da lista.
   let tituloTreinoX = 0;
@@ -410,7 +410,7 @@ test('3440 px (ultralarga): Automática abre 3 colunas e supera 1800 px; Limitad
   });
 
   // 4. Editor de dieta (3 colunas: lista | refeição | TotalDoDia ao lado)
-  await page.goto(`/treinador/dietas/${DIETA_ID}`);
+  await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
   await assentado(async () => {
     const totalDia = await caixa(titulo(page, 'Total do dia'));
@@ -492,11 +492,11 @@ test('capturas visuais em 1920 px (Automática), 3440 px (Automática) e 3440 px
     await expect(titulo(page, 'Planejamento')).toBeVisible();
     await capturar(page, `${prefixo}-resumo-aluno`);
 
-    await page.goto(`/treinador/treinos/${TREINO_ID}`);
+    await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
     await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
     await capturar(page, `${prefixo}-editor-treino`);
 
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
     await capturar(page, `${prefixo}-editor-dieta`);
 
@@ -536,7 +536,7 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     // (1920 com o menu aberto) em diante, | 24 | Resumo de 320, a última coluna terminando na borda da linha (Automática enche
     // a área, sem margem). Dentro do cartão, as linhas dos itens têm a largura dele (01/12, D4: antes paravam em 1184) e o
     // formulário do item aberto continua parando em 760, à esquerda (correção de 30/11: campos de 1400 px para valores curtos).
-    await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+    await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     const tresNaMobilidade = largura >= 1920;
     // Ultralarga (linha >= 2300, plano sem-faixa-vazia-por-dentro-08-12, grupo D): índice + Resumo | seção | prévia do aluno ao vivo.
@@ -585,7 +585,7 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
 
     // Dieta (25/11): da faixa larga (1920 com o menu aberto) em diante, lista | refeição (sem teto) | Total do dia (400 na
     // larga, 460 na ultralarga), as três até a borda direita do conteúdo; em 1280 nada muda (total em faixa cheia acima).
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     // A 3ª coluna entra depois da primeira medida da linha (o total sobe da faixa de cima): clicar antes acertaria outro lugar.
     if (largura >= 1920) await expect(page.getByTestId('coluna-total-dieta')).toBeVisible();
     await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();
@@ -598,7 +598,7 @@ for (const largura of [1280, 1920, 2400, 2800, 3440]) {
     // larga (1920 com o menu aberto) em diante (`tresColunas(…, 'larga')`); a última coluna termina na borda do bloco da
     // sessão (a largura do conteúdo), sem faixa vazia à direita.
     const tres = largura >= 1920;
-    await page.goto(`/treinador/treinos/${TREINO_ID}`);
+    await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
     const inspetorDoTreino = page.locator('#inspetor-do-exercicio');
     await expect(async () => {
       const inspetor = await caixa(inspetorDoTreino);
@@ -633,7 +633,7 @@ const VAO_DA_LINHA = 16;
 for (const largura of [1280, 2560, 3440]) {
   test(`${largura} px: colunas da tabela de séries até a largura máxima, sobra no fim da linha`, async ({ page }) => {
     const { errosDaPagina } = await prepararAmbiente(page, largura, { altura: 1200 });
-    await page.goto(`/treinador/treinos/${TREINO_ID}`);
+    await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
     const cabecalho = page.locator('#inspetor-do-exercicio').getByTestId('cabecalho-das-series');
     await expect(cabecalho).toBeVisible();
     await expect(async () => {
@@ -686,7 +686,7 @@ for (const c of [
 ]) {
   test(`dieta ${c.largura} px (menu ${c.menuRecolhido ? 'recolhido' : 'aberto'}, ${c.larguraConteudo ?? 'AUTOMATICA'}): 3 colunas até a borda, total fixo ao rolar`, async ({ page }) => {
     const { errosDaPagina } = await prepararAmbiente(page, c.largura, { altura: 900, menuRecolhido: c.menuRecolhido, larguraConteudo: c.larguraConteudo });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     const coluna = page.getByTestId('coluna-total-dieta');
     // "Por refeição" escolhe a refeição no editor (a escolhida abre com as abas das opções).
     await coluna.getByRole('button', { name: /^12:00 · Almoço, 192 kcal, 59% do dia/ }).click();

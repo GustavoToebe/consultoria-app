@@ -1133,7 +1133,7 @@ export function rotasMobilidade(): RespostasApi {
 }
 
 async function abrirEditorTreino(page: Page) {
-  await page.goto(`/treinador/treinos/${PLANO_TREINO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_TREINO_ID}/editar`);
   await expect(page.getByText('Membros Superiores — Força e Hipertrofia', { exact: true }).first()).toBeVisible();
   await expect(page.getByTestId('bloco-aberto')).toBeVisible();
 }
@@ -1173,7 +1173,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '01-treino-serie-aberta-previa-1920-escuro.png',
       ordem: '01',
       tela: 'Editor de treino — série aberta com prévia ao lado',
-      rota: `/treinador/treinos/${PLANO_TREINO_ID}`,
+      rota: `/treinador/treinos/${PLANO_TREINO_ID}/editar`,
       estado: 'Supino reto com barra, série WS com Rest-pause (20s, 1 pausa), 80 a 85% da WS, RIR 1 e prévia do aluno ao lado',
       api,
     });
@@ -1208,7 +1208,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '02-treino-tipos-de-serie-1920-escuro.png',
       ordem: '02',
       tela: 'Editor de treino — quatro tipos de série',
-      rota: `/treinador/treinos/${PLANO_TREINO_ID}`,
+      rota: `/treinador/treinos/${PLANO_TREINO_ID}/editar`,
       estado: 'Agachamento livre com os 4 blocos (Aquecimento, FS, WS e Back off) fechados e visíveis simultaneamente',
       api,
     });
@@ -1243,7 +1243,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '03-treino-resumo-sessao-1920-escuro.png',
       ordem: '03',
       tela: 'Editor de treino — resumo da sessão',
-      rota: `/treinador/treinos/${PLANO_TREINO_ID}`,
+      rota: `/treinador/treinos/${PLANO_TREINO_ID}/editar`,
       estado: 'Sessão A com coluna Resumo da sessão visível, ladrilhos por tipo e 5 grupos musculares preenchidos',
       api,
     });
@@ -1255,7 +1255,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       larguraConteudo: 'AUTOMATICA',
       rotasExtras: rotasDieta(),
     });
-    await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}/editar`);
     await expect(page.getByRole('heading', { name: /^Refeições \(5\)/ })).toBeVisible();
 
     await page.getByRole('group', { name: 'Refeições do plano' }).getByRole('button', { name: /Almoço/i }).click();
@@ -1267,7 +1267,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '04-dieta-refeicao-aberta-1920-escuro.png',
       ordem: '04',
       tela: 'Editor de dieta — refeição aberta com substituições',
-      rota: `/treinador/dietas/${PLANO_DIETA_ID}`,
+      rota: `/treinador/dietas/${PLANO_DIETA_ID}/editar`,
       estado: 'Almoço selecionado com Opções A, B e C, macros completos com fibra e coluna Total do dia',
       api,
     });
@@ -1279,7 +1279,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       larguraConteudo: 'AUTOMATICA',
       rotasExtras: rotasDieta(),
     });
-    await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_DIETA_ID}/editar`);
     await expect(page.getByRole('heading', { name: /^Refeições \(5\)/ })).toBeVisible();
 
     await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
@@ -1290,7 +1290,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '05-dieta-lista-de-compras-1920-escuro.png',
       ordem: '05',
       tela: 'Editor de dieta — folha Lista de compras',
-      rota: `/treinador/dietas/${PLANO_DIETA_ID}`,
+      rota: `/treinador/dietas/${PLANO_DIETA_ID}/editar`,
       estado: 'Folha Lista de compras aberta com itens semanais categorizados e botão Baixar PDF da lista',
       api,
     });
@@ -1302,7 +1302,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       larguraConteudo: 'AUTOMATICA',
       rotasExtras: rotasMobilidade(),
     });
-    await page.goto(`/treinador/mobilidades/${PLANO_MOBILIDADE_ID}`);
+    await page.goto(`/treinador/mobilidades/${PLANO_MOBILIDADE_ID}/editar`);
     await expect(page.getByText('Torácica e cintura escapular', { exact: true }).first()).toBeVisible();
     await expect(page.getByTestId('previa-da-mobilidade')).toBeVisible();
 
@@ -1310,7 +1310,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '06-mobilidade-rotina-1920-escuro.png',
       ordem: '06',
       tela: 'Editor de mobilidade — rotina com prévia ao vivo',
-      rota: `/treinador/mobilidades/${PLANO_MOBILIDADE_ID}`,
+      rota: `/treinador/mobilidades/${PLANO_MOBILIDADE_ID}/editar`,
       estado: 'Três colunas visíveis: índice com 3 seções, seção aberta com prescrições e prévia do aluno à direita',
       api,
     });
@@ -1344,7 +1344,7 @@ export function registrarCapturasTreinoDieta(test: typeof import('@playwright/te
       arquivo: '22-pdf-treino-1920-escuro.png',
       ordem: '22',
       tela: 'PDF de treino — primeira página A4',
-      rota: `/treinador/treinos/${PLANO_TREINO_ID}`,
+      rota: `/treinador/treinos/${PLANO_TREINO_ID}/editar`,
       estado: 'Modo impressão A4 (794×1123) com faixa da marca, logo Consultoria Aurora, tabela Semana completa e Sessão A',
       api,
       clip: { x: 0, y: 0, width: 794, height: 1123 },

@@ -281,7 +281,8 @@ for (const largura of [390, 1280]) {
       // 2.5: atalhos por aluno gravado; sem rascunho de dieta, sem o atalho dela.
       const gravados = page.getByRole('list', { name: 'Alunos gravados' });
       await expect(gravados.getByRole('link', { name: 'Abrir ficha' })).toHaveAttribute('href', '/treinador/alunos/a1');
-      await expect(gravados.getByRole('link', { name: 'Abrir rascunho do treino' })).toHaveAttribute('href', '/treinador/treinos/t9');
+      // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+      await expect(gravados.getByRole('link', { name: 'Abrir rascunho do treino' })).toHaveAttribute('href', '/treinador/treinos/t9/editar');
       await expect(gravados.getByRole('link', { name: 'Abrir rascunho da dieta' })).toHaveCount(0);
       // Sessão concluída: o endereço volta ao começo.
       await expect(page).not.toHaveURL(/sessaoId=/);
