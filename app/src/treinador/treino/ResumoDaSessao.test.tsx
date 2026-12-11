@@ -96,4 +96,16 @@ describe('ResumoDaSessao', () => {
     expect(corDaBarra(linhas[0])).toBe(ciano);
     expect(corDaBarra(linhas[1])).toBe(tokens.ESCURO.bordaCampo);
   });
+
+  it('cardio (11/12): o selo nos totais e o bloco "Cardio" por tipo, com o "sem duração"; sem cardio, nem selo nem bloco', () => {
+    const cardio = { segundos: 50 * 60, sessoes: 1, semDuracao: 1, porTipo: [{ tipo: 'Contínuo', segundos: 50 * 60 }] };
+    const comCardio = montar({ resumo: { ...RESUMO, cardio } });
+    expect(comCardio.textos()).toEqual(expect.arrayContaining(['Cardio 50 min', 'Cardio', 'Contínuo · 50 min', '1 sem duração']));
+    // Na faixa compacta o bloco segue à vista (fora do recolhível); os totais ficam no cabeçalho da sessão.
+    const faixa = montar({ resumo: { ...RESUMO, cardio }, compacto: true });
+    expect(faixa.textos()).toEqual(expect.arrayContaining(['Contínuo · 50 min']));
+    expect(faixa.textos()).not.toContain('Cardio 50 min');
+    const semCardio = montar({ resumo: { ...RESUMO, cardio: { segundos: 0, sessoes: 0, semDuracao: 0, porTipo: [] } } });
+    expect(semCardio.textos().some((t) => t.startsWith('Cardio') || t.includes('min'))).toBe(false);
+  });
 });
