@@ -973,10 +973,10 @@ export const AVISO_DA_ESPERA_LONGA =
 export function atalhosDoAlunoGravado(a: AlunoGravado): { rotulo: string; href: string }[] {
   const atalhos = [{ rotulo: 'Abrir ficha', href: `/treinador/alunos/${a.alunoId}` }];
   if (a.treinoId) {
-    atalhos.push({ rotulo: 'Abrir rascunho do treino', href: `/treinador/treinos/${a.treinoId}` });
+    atalhos.push({ rotulo: 'Abrir rascunho do treino', href: `/treinador/treinos/${a.treinoId}/editar` });
   }
   if (a.dietaId) {
-    atalhos.push({ rotulo: 'Abrir rascunho da dieta', href: `/treinador/dietas/${a.dietaId}` });
+    atalhos.push({ rotulo: 'Abrir rascunho da dieta', href: `/treinador/dietas/${a.dietaId}/editar` });
   }
   return atalhos;
 }

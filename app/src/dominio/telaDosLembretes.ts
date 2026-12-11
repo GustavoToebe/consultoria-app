@@ -3,8 +3,10 @@ import type { OpcaoSuspensa } from './escolhaSuspensa';
 import type { Lembrete } from './lembretesDeCobranca';
 
 /**
- * Regras puras da aba Lembretes do Financeiro (28/11): a linha do tempo clicável (cada ponto liga ou desliga um envio), os
- * campos "digite ou escolha" dos dias e a prévia do e-mail. O texto do e-mail é o do servidor
+ * Regras puras da aba Lembretes do Financeiro (28/11; colunas por momento desde 11/12): cada momento (antes, no dia,
+ * depois) tem o seu interruptor e, antes e depois, os dias "digite ou escolha"; e a prévia do e-mail. O valor gravado não
+ * mudou: 0 dias (ou o dia desligado) continua sendo "não manda"; só o lugar do ajuste mudou (o interruptor do momento, não
+ * mais o 0 na lista de dias). O texto do e-mail é o do servidor
  * (`api/.../pagamentos/TextoDoLembrete.java`, `paragrafos` e `email`), repetido aqui só para a prévia: mudou lá, mude aqui
  * (o teste fixa as frases). O e-mail real leva a marca (logo ou nome, na cor da marca com 4,5:1 no papel branco,
  * `marcaParaTexto`) e a frase "Abra o app para ver como pagar" antes do endereço da Conta; nunca botão nem link de pagamento.
@@ -12,7 +14,7 @@ import type { Lembrete } from './lembretesDeCobranca';
 
 export type DiasDosLembretes = Omit<Lembrete, 'ligado'>;
 
-/** Quantos dias o ponto volta a ter ao ser religado: o último diferente de 0 (o salvo, senão 3, o padrão da API). */
+/** Quantos dias o momento volta a ter ao ser religado: o último diferente de 0 (o salvo, senão 3, o padrão da API). */
 export interface DiasLembrados {
   antes: number;
   depois: number;
@@ -32,29 +34,8 @@ export function diasLembrados(d: DiasDosLembretes, anterior?: DiasLembrados): Di
   };
 }
 
-export interface PontoDaLinhaDoTempo {
-  tipo: TipoDeLembrete;
-  /** "3 dias antes", "No vencimento", "3 dias depois" (desligado, com os dias que ele volta a ter). */
-  rotulo: string;
-  ligado: boolean;
-  /** Nome acessível do botão: "Lembrete 3 dias antes: ligado". */
-  nome: string;
-}
-
-/** Os três pontos, sempre na ordem do eixo (antes, no vencimento, depois); desligado continua no lugar. */
-export function pontosClicaveis(d: DiasDosLembretes, lembrados: DiasLembrados): PontoDaLinhaDoTempo[] {
-  const ponto = (tipo: TipoDeLembrete, rotulo: string, ligado: boolean): PontoDaLinhaDoTempo => ({
-    tipo, rotulo, ligado, nome: `Lembrete ${rotulo.charAt(0).toLowerCase()}${rotulo.slice(1)}: ${ligado ? 'ligado' : 'desligado'}`,
-  });
-  return [
-    ponto('ANTES', `${dias(d.diasAntes > 0 ? d.diasAntes : lembrados.antes)} antes`, d.diasAntes > 0),
-    ponto('NO_DIA', 'No vencimento', d.noDia),
-    ponto('DEPOIS', `${dias(d.diasDepois > 0 ? d.diasDepois : lembrados.depois)} depois`, d.diasDepois > 0),
-  ];
-}
-
-/** Tocar num ponto: ligado vai a 0 (ou desliga o dia); desligado volta aos dias lembrados. */
-export function alternarPonto(d: DiasDosLembretes, tipo: TipoDeLembrete, lembrados: DiasLembrados): DiasDosLembretes {
+/** O interruptor do momento: ligado vai a 0 (ou desliga o dia); desligado volta aos dias lembrados. */
+export function alternarMomento(d: DiasDosLembretes, tipo: TipoDeLembrete, lembrados: DiasLembrados): DiasDosLembretes {
   if (tipo === 'ANTES') return { ...d, diasAntes: d.diasAntes > 0 ? 0 : lembrados.antes };
   if (tipo === 'DEPOIS') return { ...d, diasDepois: d.diasDepois > 0 ? 0 : lembrados.depois };
   return { ...d, noDia: !d.noDia };
@@ -67,24 +48,41 @@ export function envioLigado(d: DiasDosLembretes, tipo: TipoDeLembrete): boolean 
   return d.noDia;
 }
 
+export type EstadoDoMomento = 'Ligado' | 'Ligado quando ativar' | 'Desligado';
+
+/**
+ * O que a coluna do momento diz: com os lembretes desligados, o momento ligado mostra o que vale ao ligar ("Ligado quando
+ * ativar"), nunca "Ligado" (11/12: o geral desligado com os momentos dizendo "Ligado" se contradizia).
+ */
+export function estadoDoMomento(geralLigado: boolean, momentoLigado: boolean): EstadoDoMomento {
+  if (!momentoLigado) return 'Desligado';
+  return geralLigado ? 'Ligado' : 'Ligado quando ativar';
+}
+
+/** Quando o e-mail do momento sai, para a linha da prévia: "3 dias antes", "no dia", "1 dia depois" (`n` = os dias à vista). */
+export function quandoSai(tipo: TipoDeLembrete, n: number): string {
+  if (tipo === 'NO_DIA') return 'no dia';
+  return `${dias(n)} ${tipo === 'ANTES' ? 'antes' : 'depois'}`;
+}
+
 // ---- Dias "digite ou escolha" ----
 
-/** "Não manda" no 0, "1 dia", "3 dias". */
-export function textoDaOpcaoDeDias(n: number): string {
-  return n === 0 ? 'Não manda' : dias(n);
+/** "1 dia antes", "3 dias depois": o valor mostrado no seletor do momento (11/12, pedido do Gustavo). */
+export function textoDaOpcaoDeDias(n: number, tipo: 'ANTES' | 'DEPOIS'): string {
+  return quandoSai(tipo, n);
 }
 
-/** De 0 ao máximo da API (15 antes, 30 depois). */
-export function opcoesDeDias(maximo: number): OpcaoSuspensa<number>[] {
-  return Array.from({ length: maximo + 1 }, (_, n) => ({ valor: n, rotulo: textoDaOpcaoDeDias(n) }));
+/** De 1 ao máximo da API (15 antes, 30 depois). O 0 ("não manda") é o interruptor do momento, não uma opção. */
+export function opcoesDeDias(maximo: number, tipo: 'ANTES' | 'DEPOIS'): OpcaoSuspensa<number>[] {
+  return Array.from({ length: maximo }, (_, i) => ({ valor: i + 1, rotulo: textoDaOpcaoDeDias(i + 1, tipo) }));
 }
 
-/** O número digitado na busca, de 0 ao máximo (só dígitos); fora disso, `null`. O 0 vale (é "não manda"). */
+/** O número digitado na busca, de 1 ao máximo (só dígitos); fora disso, `null`. */
 export function lerDiasDigitados(texto: string, maximo: number): number | null {
   const t = texto.trim();
   if (!/^\d{1,2}$/.test(t)) return null;
   const n = Number(t);
-  return n <= maximo ? n : null;
+  return n >= 1 && n <= maximo ? n : null;
 }
 
 // ---- Prévia do e-mail (espelho de `TextoDoLembrete.java`) ----

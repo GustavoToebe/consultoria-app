@@ -77,12 +77,14 @@ const semAcesso = (page: Page) => page.getByText('Sem acesso a esta tela', { exa
 test.describe('ver abre em leitura (R1130-C26)', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test('modelo de mobilidade só com MODELO_LER: "Ver" na lista abre a leitura, sem nenhum controle de escrita', async ({ page }) => {
+  test('modelo de mobilidade só com MODELO_LER: o nome na lista abre a leitura, sem nenhum controle de escrita', async ({ page }) => {
     const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'MODELO_LER']);
     await page.goto('/treinador/planejamento?aba=mobilidade');
     await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: `Ver ${MODELO.nome}` }).click();
-    await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}`));
+    // Frente 4 (D6): o botão "Ver" saiu; o nome do modelo é o link "Ver <nome>" e abre a visualização no `/:id`.
+    await expect(page.getByRole('button', { name: `Ver ${MODELO.nome}` })).toHaveCount(0);
+    await page.getByRole('link', { name: `Ver ${MODELO.nome}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}$`));
     await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toBeVisible();
     await expect(page.getByText('Gato-vaca', { exact: true })).toBeVisible();
     await expect(page.getByText('Faça antes do treino, sem pressa.')).toBeVisible();
@@ -122,10 +124,58 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
 
   test('com MODELO_ALTERAR o modelo abre no editor de sempre', async ({ page }) => {
     await abrir(page, [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR']);
-    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
     await expect(page.getByRole('button', { name: 'Salvar modelo' }).first()).toBeVisible();
     await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toHaveCount(0);
   });
+});
+
+test.describe('visualização × editor (Frente 4, modo somente leitura)', () => {
+  for (const largura of [390, 1280]) {
+    test(`quem só vê e abre o …/editar vai à visualização, sem "sem acesso" nem escrita (D4, ${largura}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const TREINO_ID = 'p0000000-0000-4000-8000-0000000000t1';
+      const treino = { ...PLANO, plano: { ...PLANO.plano, id: TREINO_ID, titulo: 'Treino de teste' },
+        rascunho: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] } };
+      const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER', 'MODELO_LER'], { [`GET /planos-treino/${TREINO_ID}`]: { corpo: treino } });
+      for (const [ver, aviso] of [[`/treinador/treinos/${TREINO_ID}`, 'este plano'], [`/treinador/mobilidades/${MOB_ID}`, 'este plano'], [`/treinador/planejamento/modelo/${MODELO_ID}`, 'este modelo']] as const) {
+        await page.goto(`${ver}/editar`);
+        await expect(page, ver).toHaveURL(new RegExp(`${ver}$`));
+        await expect(page.getByText(`Você pode ver ${aviso}, mas não alterá-lo.`), ver).toBeVisible();
+        await expect(semAcesso(page), ver).toHaveCount(0);
+        for (const nome of [/^Salvar/, /^Publicar/, /^Editar$/]) await expect(page.getByRole('button', { name: nome }), ver).toHaveCount(0);
+        await expect(page.getByRole('textbox'), ver).toHaveCount(0);
+      }
+      expect(escritas(pedidos)).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test(`quem edita: o link direto abre a visualização, com "Editar" que leva ao …/editar (${largura}px)`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR']);
+      await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+      await expect(page.getByText('Rotação torácica', { exact: true })).toBeVisible();
+      await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toHaveCount(0);
+      // Recarregar continua na visualização (link direto, nada de troca automática para o editor).
+      await page.reload();
+      await expect(page).toHaveURL(new RegExp(`/treinador/mobilidades/${MOB_ID}$`));
+      await page.getByRole('button', { name: 'Editar', exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/treinador/mobilidades/${MOB_ID}/editar$`));
+
+      // No Planejamento: o nome abre a visualização e "Editar", na linha, abre o editor.
+      await page.goto('/treinador/planejamento?aba=mobilidade');
+      await page.getByRole('link', { name: `Ver ${MODELO.nome}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}$`));
+      await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
+      await page.goBack();
+      await page.getByRole('button', { name: 'Editar', exact: true }).first().click();
+      await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}/editar$`));
+      await expect(page.getByRole('button', { name: 'Salvar modelo' }).first()).toBeVisible();
+      expect(escritas(pedidos)).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+  }
 });
 
 test.describe('a permissão nova vale ao trocar de tela, sem F5 (R1130-C27/C28)', () => {
@@ -179,7 +229,8 @@ test.describe('perfil típico "Treinador" percorre as telas principais (R1128-C3
       const telas: [string, string][] = [
         ['/treinador', 'Início'], ['/treinador/alunos', 'Alunos'], [`/treinador/alunos/${ALUNO_ID}`, 'Aluna Fictícia'],
         ['/treinador/planejamento', 'Planejamento'], ['/treinador/biblioteca', 'Biblioteca'], ['/treinador/atualizacoes', 'Atualizações'],
-        ['/treinador/comunidade', 'Comunidade'], [`/treinador/planejamento/modelo/${MODELO_ID}`, MODELO.nome], [`/treinador/mobilidades/${MOB_ID}`, 'Mobilidade'],
+        // A mobilidade vai ao `…/editar` (Frente 4, D5): é ali que o editor abre para quem tem TREINO_ALTERAR.
+        ['/treinador/comunidade', 'Comunidade'], [`/treinador/planejamento/modelo/${MODELO_ID}`, MODELO.nome], [`/treinador/mobilidades/${MOB_ID}/editar`, 'Mobilidade'],
       ];
       for (const [caminho, titulo] of telas) {
         await page.goto(caminho);
@@ -233,7 +284,10 @@ for (const largura of [390, 1280]) {
       // A lista diz quem tem a trava.
       await expect(page.getByText('Só os próprios alunos', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Editar Estagiário' }).click();
-      const folha = page.getByRole('dialog', { name: 'Editar perfil' });
+      // Página do perfil (11/12): a explicação inteira fica em "Como funciona".
+      await expect(page.getByRole('heading', { name: 'Editar perfil', level: 1 })).toBeVisible();
+      const folha = page.locator('body');
+      await folha.getByRole('button', { name: 'Como funciona' }).click();
       await expect(folha.getByText('Desmarcar só “Criar e editar” mantém a pessoa vendo. Para tirar o acesso, desmarque também “Ver”.', { exact: false })).toBeVisible();
 
       await folha.getByRole('button', { name: 'Planos, recolhido' }).click();
@@ -251,8 +305,8 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('Vê e edita só os alunos de quem ele é responsável. Os outros alunos não aparecem nem abrem.')).toBeVisible();
       await opcao.click();
       await expect(folha.getByText(/· só os próprios alunos$/)).toBeVisible();
-      await folha.getByRole('button', { name: 'Salvar perfil' }).click();
-      await expect(folha).toHaveCount(0);
+      await folha.getByRole('button', { name: 'Salvar perfil' }).first().click();
+      await expect(page).toHaveURL(/\/treinador\/equipe\?aba=perfis$/);
       const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/perfis/p-est')!;
       expect(put.corpo).toMatchObject({ soAlunosProprios: true, versao: 3 });
       expect((put.corpo as { permissoes: string[] }).permissoes).not.toContain('TREINO_LER');

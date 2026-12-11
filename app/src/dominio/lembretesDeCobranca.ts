@@ -72,7 +72,7 @@ export function resumoDosLembretes(l: Pick<Lembretes, 'ligado' | 'diasAntes' | '
 }
 
 /**
- * Cartão "Atraso" da aba Lembretes (30/11, `docs/planos/inadimplencia.md`): o aviso ao treinador (pendência no Início) e a
+ * Atraso, na aba Lembretes (30/11, `docs/planos/inadimplencia.md`; dois cartões desde 11/12): o aviso ao treinador (pendência no Início) e a
  * pausa automática do acesso, cada um com interruptor e dias, nas faixas da API (422 `fieldErrors` fora delas).
  */
 export interface FaixaDeDias { minimo: number; maximo: number }
@@ -119,13 +119,6 @@ export function corpoDoAtraso(tela: AtrasoNaTela, salvo: CamposDoAtraso): {
     },
     erros,
   };
-}
-
-/** A linha sob o título do cartão: "Aviso com 3 dias de atraso; pausa automática desligada." */
-export function resumoDoAtraso(c: CamposDoAtraso): string {
-  const aviso = c.atrasoAvisoLigado ? `Aviso com ${dias(c.atrasoAvisoDias)} de atraso` : 'Aviso de atraso desligado';
-  const pausa = c.pausaAutomaticaLigada ? `pausa automática com ${dias(c.pausaAutomaticaDias)}` : 'pausa automática desligada';
-  return `${aviso}; ${pausa}.`;
 }
 
 const ROTULO_DO_TIPO: Record<TipoDeLembrete, string> = {

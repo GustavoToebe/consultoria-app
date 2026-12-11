@@ -28,6 +28,7 @@ No `site/index.html`, linha 2: `data-estado="espera"` vira `data-estado="conta"`
 - **Sem `style="..."` e sem `<script>` embutido.** A CSP do `_headers` bloqueia os dois. Estilo novo vai em `lp/css/site.css`; script novo vai em `lp/js/site.js`.
 - **Mudou CSS ou JS?** Troque o `?v=1` das três linhas do `<head>` (e do `404.html`) para `?v=2`, para o navegador buscar a versão nova.
 - **Arquivo novo** fica dentro de `lp/`. A regra de redirecionamento do www só deixa passar `/`, `/lp/*`, `/robots.txt`, `/sitemap.xml` e `/favicon.ico`.
+- **Vídeo novo** vai em `lp/video/` (MP4 H.264, 540×960, sem áudio), com a capa em `lp/img/capa-<nome>.webp` e um `<li>` na lista `#v-itens` do `index.html` (`data-v` = nome do arquivo, `data-cat` = assunto, `data-r` = a resposta em uma frase). A CSP libera vídeo só da própria página (`media-src 'self'`).
 - **Domínio novo de medição** (TikTok, por exemplo) precisa entrar na CSP do `_headers`.
 - **Vermelho:** no máximo um elemento por seção além do logo, sempre sólido.
 

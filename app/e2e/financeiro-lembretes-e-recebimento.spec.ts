@@ -42,9 +42,11 @@ async function abrir(page: Page, aba: 'lembretes' | 'recebimento', estado: Estad
 }
 
 const principal = (page: Page) => page.getByRole('switch', { name: 'Mandar lembretes por e-mail' });
+// 11/12: um interruptor por momento (antes, no dia, depois), no lugar dos pontos da linha do tempo e do "No dia do vencimento" solto.
+const momento = (page: Page, nome: string) => page.getByRole('switch', { name: nome, exact: true });
 // 28/11: os dias são "digite ou escolha" (`ui/EscolhaSuspensa`), não mais o passo (− número +).
-const antes = (page: Page) => page.getByRole('button', { name: /^Dias antes: / });
-const depois = (page: Page) => page.getByRole('button', { name: /^Dias depois: / });
+const antes = (page: Page) => page.getByTestId('momento-ANTES').getByRole('button', { name: /^Quando mandar: / });
+const depois = (page: Page) => page.getByTestId('momento-DEPOIS').getByRole('button', { name: /^Quando mandar: / });
 
 test('lembretes desligados: os controles ficam no cinza do desabilitado e fora do Tab, com a dica; os valores continuam guardados', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -52,24 +54,24 @@ test('lembretes desligados: os controles ficam no cinza do desabilitado e fora d
 
   await expect(page.getByText('Ligue os lembretes para escolher quando mandar.')).toBeVisible();
   await expect(antes(page)).toBeDisabled();
-  await expect(antes(page)).toHaveAccessibleName('Dias antes: 3 dias. Escolher.');
-  await expect(page.getByRole('button', { name: 'Lembrete 3 dias antes: ligado', exact: true })).toBeDisabled();
-  await expect(page.getByRole('switch', { name: 'No dia do vencimento' })).toBeDisabled();
-  // Do interruptor principal o Tab pula o bloco apagado inteiro (linha do tempo, dias e "no dia").
+  await expect(antes(page)).toHaveAccessibleName('Quando mandar: 3 dias antes. Escolher.');
+  await expect(momento(page, 'Antes do vencimento')).toBeDisabled();
+  await expect(momento(page, 'No dia do vencimento')).toBeDisabled();
+  // Do interruptor principal o Tab pula o bloco apagado inteiro (interruptores dos momentos e dias).
   await principal(page).focus();
   for (let i = 0; i < 4; i += 1) {
     await page.keyboard.press('Tab');
-    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')).not.toMatch(/^(Dias antes|Dias depois|Lembrete )/);
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '')).not.toMatch(/^(Quando mandar|Antes do vencimento|No dia do vencimento|Depois do vencimento)/);
   }
 
   // Ligar: o bloco volta, com os mesmos valores; a linha do tempo e o resumo seguem a tela.
   await principal(page).click();
   await expect(page.getByText('Ligue os lembretes para escolher quando mandar.')).toHaveCount(0);
   await expect(page.getByText('Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.')).toBeVisible();
-  await depois(page).click();
-  await page.getByRole('option', { name: 'Não manda' }).click();
-  await expect(depois(page)).toHaveAccessibleName('Dias depois: Não manda. Escolher.');
-  await page.getByRole('switch', { name: 'No dia do vencimento' }).click();
+  await momento(page, 'Depois do vencimento').click();
+  await expect(momento(page, 'Depois do vencimento')).not.toBeChecked();
+  await expect(depois(page)).toBeDisabled();
+  await momento(page, 'No dia do vencimento').click();
   await expect(page.getByText('Lembretes 3 dias antes do vencimento.')).toBeVisible();
   await expect(page.getByText('Alterações não salvas', { exact: true })).toBeVisible();
 
@@ -77,7 +79,7 @@ test('lembretes desligados: os controles ficam no cinza do desabilitado e fora d
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
   await expect(page.getByText('Alterações não salvas', { exact: true })).toHaveCount(0);
   await expect(antes(page)).toBeDisabled();
-  await expect(depois(page)).toHaveAccessibleName('Dias depois: 3 dias. Escolher.');
+  await expect(depois(page)).toHaveAccessibleName('Quando mandar: 3 dias depois. Escolher.');
   expect(pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -86,13 +88,13 @@ test('lembretes: trocar de aba com alteração pendente pergunta antes; o link "
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, 'lembretes', estadoFinanceiro({ lembretes: { ...LEMBRETES_PADRAO, ligado: true, versao: 0 } }));
 
-  await page.getByRole('button', { name: 'Lembrete 3 dias antes: ligado', exact: true }).click();
+  await momento(page, 'Antes do vencimento').click();
   await page.getByRole('tab', { name: 'Recebimento' }).click();
   const pergunta = page.getByRole('alertdialog', { name: 'Sair sem salvar?' });
   await expect(pergunta).toBeVisible();
   await pergunta.getByRole('button', { name: 'Continuar editando' }).click();
   await expect(page.getByRole('tab', { name: 'Lembretes', selected: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lembrete 3 dias antes: desligado', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await expect(momento(page, 'Antes do vencimento')).not.toBeChecked();
 
   // O link dentro de "Quem recebe e por onde" passa pela mesma pergunta; confirmando, abre Cobranças.
   await page.getByRole('link', { name: 'Cobranças', exact: true }).click();
@@ -119,44 +121,55 @@ test('lembretes: erro ao carregar mostra "Tentar de novo" e depois o cartão', a
   expect(errosDaPagina.filter((e) => !/500/.test(e))).toEqual([]);
 });
 
-// Cartão Atraso (30/11, `docs/planos/inadimplencia.md`): aviso ao treinador (1 a 60) e pausa automática (3 a 60), cada um
-// com interruptor e dias; vão no mesmo PUT dos lembretes, sempre os quatro campos.
+// Atraso (30/11, `docs/planos/inadimplencia.md`; dois cartões desde 11/12): aviso ao treinador (1 a 60) e pausa automática
+// (3 a 60), cada um com interruptor no cabeçalho e dias; vão no mesmo PUT dos lembretes, sempre os quatro campos.
 const aviso = (page: Page) => page.getByRole('switch', { name: 'Avisar-me quando um aluno atrasar' });
 const pausa = (page: Page) => page.getByRole('switch', { name: 'Pausar o acesso automaticamente por atraso' });
 const diasDoAviso = (page: Page) => page.getByLabel('Dias de atraso para avisar', { exact: true });
 const diasDaPausa = (page: Page) => page.getByLabel('Dias de atraso para pausar', { exact: true });
+const cartaoDaPausa = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Pausar o acesso automaticamente', exact: true }) });
+const cartaoDoAviso = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Avisar-me quando um aluno atrasar', exact: true }) });
+const COMO_FUNCIONA_A_PAUSA =
+  'Depois desses dias de atraso, o aluno continua entrando no app, mas vê só as cobranças em aberto. Ele recebe um aviso por e-mail e no app 3 dias antes, e o acesso volta sozinho quando ele paga. A mensalidade da Kiwify não entra na pausa automática. Desligada, nada muda: atraso não bloqueia ninguém. Para um aluno que nunca deve ser pausado, use "Nunca pausar automaticamente" no cartão Acesso ao app da ficha.';
 
 for (const largura of [390, 1280]) {
   test(`atraso ${largura} px: desligados por padrão; ligar, conferir a faixa no campo e salvar manda os quatro campos`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { pedidos, errosDaPagina } = await abrir(page, 'lembretes', estadoFinanceiro());
-    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Atraso', exact: true }) });
-
-    await expect(cartao.getByText('Aviso de atraso desligado; pausa automática desligada.')).toBeVisible();
     await expect(aviso(page)).not.toBeChecked();
     await expect(pausa(page)).not.toBeChecked();
+    // Desligados: o campo apagado e desabilitado, com o valor salvo.
     await expect(diasDoAviso(page)).toHaveValue('3');
     await expect(diasDoAviso(page)).not.toBeEditable();
+    await expect(diasDoAviso(page)).toBeDisabled();
     await expect(diasDaPausa(page)).toHaveValue('10');
     await expect(diasDaPausa(page)).not.toBeEditable();
-    await expect(cartao.getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
-    await expect(cartao.getByText(/3 dias antes/)).toBeVisible();
+    await expect(diasDaPausa(page)).toBeDisabled();
+    await expect(cartaoDoAviso(page).getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
+    await expect(cartaoDaPausa(page).getByText('Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.', { exact: true })).toBeVisible();
+    // "Como funciona" guarda o texto completo de antes (aviso 3 dias antes, volta ao pagar, Kiwify fora, "Nunca pausar").
+    await expect(cartaoDaPausa(page).getByText(COMO_FUNCIONA_A_PAUSA, { exact: true })).toHaveCount(0);
+    await cartaoDaPausa(page).getByRole('button', { name: 'Como funciona' }).click();
+    await expect(cartaoDaPausa(page).getByText(COMO_FUNCIONA_A_PAUSA, { exact: true })).toBeVisible();
 
     // Aviso: fora da faixa, o erro fica no campo e o Salvar trava com o motivo.
     await aviso(page).click();
     await expect(diasDoAviso(page)).toBeEditable();
     await diasDoAviso(page).fill('0');
-    await expect(cartao.getByText('Use de 1 a 60 dias.')).toBeVisible();
+    await expect(cartaoDoAviso(page).getByText('Use de 1 a 60 dias.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+    await diasDoAviso(page).fill('61');
+    await expect(cartaoDoAviso(page).getByText('Use de 1 a 60 dias.')).toBeVisible();
     await diasDoAviso(page).fill('5');
-    await expect(cartao.getByText('Use de 1 a 60 dias.')).toHaveCount(0);
+    await expect(cartaoDoAviso(page).getByText('Use de 1 a 60 dias.')).toHaveCount(0);
 
     // Pausa: de 3 a 60.
     await pausa(page).click();
+    await expect(diasDaPausa(page)).toBeEditable();
     await diasDaPausa(page).fill('2');
-    await expect(cartao.getByText('Use de 3 a 60 dias.')).toBeVisible();
+    await expect(cartaoDaPausa(page).getByText('Use de 3 a 60 dias.')).toBeVisible();
     await diasDaPausa(page).fill('15');
-    await expect(cartao.getByText('Aviso com 5 dias de atraso; pausa automática com 15 dias.')).toBeVisible();
+    await expect(cartaoDaPausa(page).getByText('Use de 3 a 60 dias.')).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Lembretes salvos.')).toBeVisible();
@@ -167,6 +180,12 @@ for (const largura of [390, 1280]) {
     });
     await expect(page.getByText('Alterações não salvas', { exact: true })).toHaveCount(0);
     await expect(pausa(page)).toBeChecked();
+    // Recarregar mostra o que foi gravado.
+    await page.reload();
+    await expect(aviso(page)).toBeChecked();
+    await expect(pausa(page)).toBeChecked();
+    await expect(diasDoAviso(page)).toHaveValue('5');
+    await expect(diasDaPausa(page)).toHaveValue('15');
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-atraso-${largura}`);
     expect(errosDaPagina).toEqual([]);
@@ -182,7 +201,7 @@ test('atraso: desligar com um número inválido volta ao salvo; o 422 da API apa
       corpo: { status: 422, message: 'Confira os lembretes de cobrança.', codigo: 'LEMBRETES_INVALIDOS', fieldErrors: [{ field: 'pausaAutomaticaDias', message: 'Use de 3 a 60 dias.' }] },
     },
   });
-  const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Atraso', exact: true }) });
+  const cartao = cartaoDaPausa(page);
   await expect(diasDaPausa(page)).toHaveValue('12');
 
   await diasDaPausa(page).fill('');
@@ -277,26 +296,22 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
     const { errosDaPagina } = await abrir(page, 'lembretes', estado);
     await expect(principal(page)).toBeChecked();
 
-    // Lembretes: o interruptor principal na mesma borda direita do "No dia do vencimento" (não mais colado ao rótulo).
+    // Lembretes (11/12): o interruptor geral na borda direita do cartão, os momentos em 3 colunas com os papéis na mesma
+    // base, o aviso e a pausa com a mesma altura e "Quem recebe" na largura do cartão de lembretes.
+    const config = await caixa(cartaoCom(page, 'Lembretes por e-mail'));
+    const geral = await caixa(principal(page));
+    expect(config.x + config.width - (geral.x + geral.width)).toBeLessThan(64);
+    expect(Math.abs((await caixa(cartaoCom(page, 'Quem recebe e por onde'))).width - config.width)).toBeLessThan(2);
     await expect.poll(async () => {
-      const a = await caixa(principal(page));
-      const b = await caixa(page.getByRole('switch', { name: 'No dia do vencimento' }));
-      return Math.abs(a.x + a.width - (b.x + b.width));
+      const papeis = await Promise.all(['ANTES', 'NO_DIA', 'DEPOIS'].map((t) => caixa(page.getByTestId(`previa-do-email-${t}`))));
+      return Math.max(...papeis.map((c) => c.y + c.height)) - Math.min(...papeis.map((c) => c.y + c.height));
     }).toBeLessThan(2);
-    const linha = await caixa(page.getByTestId('colunas-dos-lembretes'));
-    const config = await caixa(cartaoCom(page, 'Lembretes de cobrança'));
-    if (largura < 1920) {
-      // Empilhado: os cartões na largura da área (antes, 640 com ~440 px vazios à direita).
-      expect(Math.abs(config.width - linha.width)).toBeLessThan(2);
-      expect(Math.abs((await caixa(cartaoCom(page, 'Prévia do e-mail'))).width - linha.width)).toBeLessThan(2);
-    } else {
-      // Colunas: a mesma altura de antes (os cartões esticam; o conteúdo fica no topo).
-      await expect.poll(async () => {
-        const c = await caixa(cartaoCom(page, 'Lembretes de cobrança'));
-        const quem = await caixa(cartaoCom(page, 'Quem recebe e por onde'));
-        return Math.abs(c.y + c.height - (quem.y + quem.height));
-      }).toBeLessThan(2);
-    }
+    await expect(async () => {
+      const aviso = await caixa(cartaoCom(page, 'Avisar-me quando um aluno atrasar'));
+      const pausa = await caixa(cartaoCom(page, 'Pausar o acesso automaticamente'));
+      expect(Math.abs(aviso.height - pausa.height)).toBeLessThan(2);
+      expect(Math.abs(aviso.y - pausa.y)).toBeLessThan(2);
+    }).toPass({ timeout: 10_000 });
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-${largura}-${nomeDoTema}`);
 
@@ -358,13 +373,13 @@ for (const [nomeDoTema, tema] of TEMAS) for (const [largura, altura] of LARGURAS
     const { errosDaPagina } = await abrir(page, 'lembretes', estado);
 
     await expect(principal(page)).toBeChecked();
-    const titulo = page.getByRole('heading', { name: 'Lembretes de cobrança' });
-    const apoio = page.getByRole('heading', { name: 'Prévia do e-mail' });
-    // 28/11: duas colunas só da faixa larga (área ≥ 1600, 1920 com o menu aberto); em 1280 a prévia desce.
-    if (largura >= 1920) {
-      await expect.poll(async () => Math.abs((await caixa(titulo)).y - (await caixa(apoio)).y)).toBeLessThan(2);
+    // 11/12: os momentos lado a lado no PC; no celular, um embaixo do outro.
+    const antes = page.getByTestId('momento-ANTES');
+    const depois = page.getByTestId('momento-DEPOIS');
+    if (largura >= 1280) {
+      await expect.poll(async () => Math.abs((await caixa(antes)).y - (await caixa(depois)).y)).toBeLessThan(2);
     } else {
-      await expect.poll(async () => (await caixa(apoio)).y > (await caixa(titulo)).y).toBe(true);
+      await expect.poll(async () => (await caixa(depois)).y > (await caixa(antes)).y).toBe(true);
     }
     await semRolagemHorizontal(page);
     await capturar(page, `lembretes-ligados-${sufixo}`);
@@ -376,7 +391,7 @@ for (const [nomeDoTema, tema] of TEMAS) for (const [largura, altura] of LARGURAS
     };
     await rolarECapturar(page.getByRole('heading', { name: 'Quem recebe e por onde' }), `lembretes-ligados-${sufixo}-apoio`);
 
-    await page.getByRole('button', { name: 'Lembrete 3 dias depois: ligado', exact: true }).click();
+    await momento(page, 'Depois do vencimento').click();
     await expect(page.getByText('Alterações não salvas', { exact: true })).toBeVisible();
     await capturar(page, `lembretes-pendente-${sufixo}`);
     await rolarECapturar(page.getByText('Alterações não salvas', { exact: true }), `lembretes-pendente-${sufixo}-rodape`);

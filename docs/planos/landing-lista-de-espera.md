@@ -22,6 +22,8 @@ esta fase deixa o app pronto para isso.
 | D10 | Teto diário dos avisos | 30 em 24 h (`treinos.limites.lista-espera-aviso-dia`, `TREINOS_LIMITES_LISTA_ESPERA_AVISO_DIA`); passou, o cadastro grava e só o aviso não sai (log sem dado pessoal) | Revisão, 04/12/2026 |
 | D11 | Falhas do Turnstile da landing | Balde próprio (`verificacao-site-ip`, mesmo teto de 20 do app): num IP compartilhado (CGNAT), as falhas da landing não bloqueiam o login e vice-versa | Revisão, 04/12/2026 |
 | D12 | Preços na landing | Tabela por faixa de alunos ativos no lugar do preço único com promoção: até 50 (R$ 59,90 ou R$ 597/ano, 1 pessoa), até 100 (R$ 79,90 ou R$ 797, 2), até 200 (R$ 99,90 ou R$ 997, 3), até 500 (R$ 197,90 ou R$ 1.997, 5), até 1000 (R$ 297,90 ou R$ 2.997, 10); acima de 1000, plano sob medida pelo WhatsApp | Gustavo (pedido de 10/12/2026) |
+| D13 | Teste grátis | 7 dias, com tudo liberado e sem cartão (antes eram 14), em todos os textos da landing | Gustavo, 11/12/2026 |
+| D14 | Vídeos na landing | Seção "Veja funcionando" antes dos preços: dez vídeos curtos em `lp/video/` (MP4 540×960, sem som, cerca de 7 MB no total), com busca e filtro por assunto; botão próprio de tocar e pausar (sem os controles nativos, para o foco do teclado ter anel); CSP com `media-src 'self'` | Gustavo, 11/12/2026 |
 
 ## Contrato da rota
 `POST /api/publico/lista-de-espera` (na API: `/publico/lista-de-espera`, `ListaDeEsperaController`). Sem login, sem cookie.
@@ -60,6 +62,8 @@ CORS só nesta rota: origem `https://www.overtraining.app`, `POST` e `OPTIONS`, 
 - [ ] 7. Fase 3: 302 da raiz `/` de `overtraining.app` para o www (Handoff, com o ok do Gustavo)
 - [x] 8. Preços por faixa na landing (D12): `site/index.html`, `404.html`, `lp/css/site.css`, `lp/js/site.js` e `sitemap.xml`; `?v=` do CSS e do JS de 3 para 4 —
   commit `fd1116a6` na `main` (10/12/2026). Evidência: `site-testes/testes.mjs` 49 OK e 0 FALHA, `acesso.mjs` sem pendência em 1440 e 390 px, seletor conferido em cada limite de faixa, e `www.overtraining.app` com a tabela, o seletor e o formulário no ar
+- [x] 9. Seção de vídeos e teste de 7 dias (D13, D14): `site/index.html`, `404.html`, `_headers`, `lp/css/site.css`, `lp/js/site.js`, `sitemap.xml`, dez vídeos em `lp/video/` e as capas em `lp/img/capa-*.webp`; `?v=` do CSS e do JS de 4 para 5 —
+  commit de 11/12/2026 na `main` ("feat(site): vídeos na landing e teste de 7 dias"). Evidência: `site-testes/testes.mjs` 53 OK e 0 FALHA (casos 7.1 a 7.4 novos), `acesso.mjs` sem pendência em 1440 e 390 px nos dois estados, `desempenho.mjs` com LCP entre 1,9 e 2,2 s e CLS 0. O site no ar não foi conferido depois do push.
 
 ## Conferências do app para a fase 3 (04/12/2026)
 - `app/public/manifest.json`: `start_url` era `/`, agora `/entrar` (o `scope` segue `/`). Logado, `/entrar` manda ao início da

@@ -209,6 +209,14 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     for (const s of superficies) expect(contraste(trilho, s)).toBeGreaterThanOrEqual(3);
   });
 
+  it('Switch desabilitado: o cinza do desabilitado, sem a cor de ação; o botão `textoSuave` ≥ 4,5:1 sobre o trilho', () => {
+    for (const ligado of [false, true]) {
+      const { trilho, botao, borda } = coresDoInterruptor(cores, ligado, true);
+      expect({ trilho, borda }).toEqual({ trilho: cores.superficie3, borda: cores.borda });
+      expect(contraste(botao, trilho)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it('camada da foto na ficha sobre as iniciais (`superficie2`): ícone branco ≥ 4,5:1 e hover ≥ 3:1', () => {
     const composta = sobreposta(...corDe(CAMADA_DA_FOTO.fundo), cores.superficie2);
     expect(contraste(CAMADA_DA_FOTO.icone, composta)).toBeGreaterThanOrEqual(4.5);
