@@ -1,10 +1,13 @@
-import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, Layers, TriangleAlert } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, Layers, Target, TriangleAlert } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino, Problema } from '../../api/tipos';
-import { contarPlano, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
+import { totaisSemTrabalho } from '../../dominio/abasDasSessoes';
+import { contarPlano, textoDosTotaisDaSessao, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
+import { COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
 import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
+import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { useTema } from '../../tema/TemaProvider';
@@ -166,6 +169,20 @@ function contagensDoPlano(conteudo: ConteudoTreino): Contagem[] {
     { texto: sessoes, Icone: CalendarDays, cor: 'AZUL' },
     { texto: exercicios, Icone: Dumbbell, cor: 'CIANO' },
     { texto: series, Icone: Layers, cor: 'VIOLETA' },
+  ];
+}
+
+/**
+ * "6 exercícios · 25 séries · 9 de trabalho" em selos (11/12), no cabeçalho e no Resumo da sessão: exercícios e séries com
+ * o ícone e a cor das Sessões, e o "de trabalho" na cor do Working set. O texto é o de `textoDosTotaisDaSessao`
+ * (`totaisSemTrabalho` na sessão toda simples, que não tem o "de trabalho").
+ */
+export function contagensDaSessao(r: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>, semTrabalho = false): Contagem[] {
+  const [exercicios, series, trabalho] = (semTrabalho ? totaisSemTrabalho(r) : textoDosTotaisDaSessao(r)).split(' · ');
+  return [
+    { texto: exercicios, Icone: Dumbbell, cor: 'CIANO' },
+    { texto: series, Icone: Layers, cor: 'VIOLETA' },
+    ...(trabalho ? [{ texto: trabalho, Icone: Target, cor: COR_DO_WORKING_SET, dica: 'Séries de trabalho (Working set)' }] : []),
   ];
 }
 

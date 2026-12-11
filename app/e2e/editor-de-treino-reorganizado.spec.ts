@@ -5,6 +5,7 @@ import type { Receita } from '../src/api/tipos';
 import { exercicio, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho } from './selosDeContagem';
 
 /**
  * Editor de treino reorganizado (passos 3 e 5 de `docs/planos/editor-de-treino-reorganizado.md`), sem capturas (decisão do
@@ -173,7 +174,9 @@ test.describe('PC (1280)', () => {
     await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
-    await expect(page.getByText(/^Segunda · Treino · \d+ exercícios · \d+ séries · \d+ de trabalho$/)).toBeVisible();
+    // 11/12: "Segunda · Treino" segue em texto; os totais viram selos ao lado.
+    await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · Treino/);
+    await esperarSelos(totaisDoCabecalho(page), [/^\d+ exercícios$/, /^\d+ séries$/, /^\d+ de trabalho$/]);
     // Abaixo de 1600 px o resumo é a faixa compacta: o detalhe por tipo e grupo fica recolhido (SERIE-ABERTA 0.5).
     await expect(page.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Séries por tipo e por grupo', exact: true }).click();

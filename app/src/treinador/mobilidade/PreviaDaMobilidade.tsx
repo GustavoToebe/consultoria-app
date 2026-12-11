@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CartaoDaSecaoDaMobilidade, CartaoDasOrientacoesDaMobilidade } from '../../aluno/PecasDaMobilidade';
-import { type ConteudoMobilidade, type ItemMobilidade, mobilidadeParaApi, type SecaoMobilidade } from '../../dominio/mobilidade';
+import { type ConteudoMobilidade, mobilidadeParaApi } from '../../dominio/mobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Folha } from '../../ui/Folha';
@@ -78,32 +78,10 @@ export function PreviaAoVivoDaMobilidade({ conteudo, acao }: { conteudo: Conteud
   );
 }
 
-/**
- * "PRÉVIA PARA O ALUNO" do item aberto: o cartão da seção como o aluno vê, só com este item (o título da seção em cima,
- * nome, prescrição, a observação e "Ver vídeo"). `acao` = o "Minimizar prévia", à direita do título, como na série do treino.
- */
-export function PreviaDoItem({ secao, item, acao }: { secao: SecaoMobilidade; item: ItemMobilidade; acao?: ReactNode }) {
-  const { cores } = useTema();
-  const [s] = mobilidadeParaApi({ orientacoes: '', secoes: [{ ...secao, itens: [item] }] }).secoes;
-  return (
-    <View style={estilos.previaDoItem}>
-      <View style={estilos.cabecalho}>
-        <View aria-hidden><Eye size={14} color={cores.textoSuave} /></View>
-        <Texto variante="secao" style={estilos.titulo}>Prévia para o aluno</Texto>
-        {acao ? <View style={estilos.acao}>{acao}</View> : null}
-      </View>
-      <Inerte testID="previa-do-item"><CartaoDaSecaoDaMobilidade secao={s} aoVerVideo={nada} /></Inerte>
-    </View>
-  );
-}
-
 const estilos = StyleSheet.create({
   pilha: { gap: espaco(2) },
   aoVivo: { gap: espaco(2) },
   textosDaPrevia: { gap: espaco(0.5) },
-  previaDoItem: { width: '100%', gap: espaco(1.5) },
   cabecalho: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   titulo: { flex: 1, minWidth: 0 },
-  // O alvo de 44 do botão centrado na linha do título sem empurrar o cartão.
-  acao: { marginVertical: -espaco(1.5) },
 });

@@ -106,7 +106,8 @@ const TAGS_ESPECIFICAS: Readonly<Record<TipoLayout, readonly TagLayout[]>> = {
   ALUNO_GERAL: [...TAGS_SEM_TELA_DE_ENVIO, DIA_MES, LINK_ANAMNESE, QUESTIONARIO_NOME, ...TAGS_DO_CONTRATO, ...TAGS_DA_COBRANCA, LINK_CONTA_ALUNO, COMPROMISSO_DATA, DIAS_SEM_TREINO],
 };
 
-const PADRAO_TAG = /#[A-Z0-9_]+(?:\.[A-Z0-9_]+)*#/g;
+/** Uma `#TAG#`: a validação (`tagsDesconhecidas`) e o destaque do editor (`destaqueDeTags`) usam este, para o âmbar ser o que a validação recusa. */
+export const PADRAO_TAG = /#[A-Z0-9_]+(?:\.[A-Z0-9_]+)*#/g;
 
 export function tagsDoTipoLayout(tipo: TipoLayout): readonly TagLayout[] {
   return [...TAGS_UNIVERSAIS, ...(TAGS_ESPECIFICAS[tipo] ?? [])];
