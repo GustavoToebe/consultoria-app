@@ -1,5 +1,6 @@
+import { ChartLine } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { evolucaoRespostasDoAluno } from '../api/rotas';
 import type { PontoDeResposta } from '../api/tipos';
@@ -15,7 +16,7 @@ import { Cartao } from '../ui/Cartao';
 import { Escolha } from '../ui/Escolha';
 import { EscolhaEmFolha, OPCOES_PARA_BUSCAR } from '../ui/EscolhaEmFolha';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { GraficoLinha } from '../ui/GraficoLinha';
 import { useDestaques } from '../ui/NumeroDeDestaque';
@@ -49,10 +50,11 @@ export function CartaoEvolucaoRespostas({ alunoId, esticar }: {
   const linhas = serie ? linhasDaLista(serie, todas ? null : DATAS_RECENTES) : [];
 
   return (
-    // Sem resposta numérica, a frase vai na faixa e o cartão fica sem corpo (guia de 11/11, pág. 33).
-    <Cartao style={esticar ? estilos.esticar : undefined} titulo="Evolução das respostas" descricao={dados && !serie ? 'Nenhuma resposta numérica ainda.' : 'Notas e números respondidos nas atualizações, pergunta por pergunta.'}>
+    // Sem resposta numérica, o vazio do padrão dos cartões (ícone e texto, 11/12) no corpo; esticado, no meio da sobra.
+    <Cartao style={esticar ? estilos.esticar : undefined} preencher={esticar} titulo="Evolução das respostas" descricao="Notas e números respondidos nas atualizações, pergunta por pergunta.">
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto cartoes={1} /> : null}
+      {dados && !serie ? <View style={esticar ? estilos.noMeio : undefined}><Vazio Icone={ChartLine} texto="Nenhuma resposta numérica ainda." /></View> : null}
       {dados && serie ? <Texto variante="pequeno">{textoDoAlcance(dados)}</Texto> : null}
       {serie && series.length > OPCOES_PARA_BUSCAR ? (
         <EscolhaEmFolha rotulo="Pergunta" valor={serie.perguntaId} opcoes={opcoes} aoMudar={escolher} titulo="Escolher a pergunta" />
@@ -95,4 +97,5 @@ export function CartaoEvolucaoRespostas({ alunoId, esticar }: {
 const estilos = StyleSheet.create({
   negrito: { fontFamily: fontes.negrito },
   esticar: { flexGrow: 1 },
+  noMeio: { flexGrow: 1, justifyContent: 'center' },
 });
