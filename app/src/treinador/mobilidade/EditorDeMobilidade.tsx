@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { NotebookTabs } from 'lucide-react-native';
+import { FileText, NotebookTabs } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
 import { salvarPlanoComoReceita } from '../../api/rotas';
 import type { ResultadoValidacao } from '../../api/tipos';
+import { textoDoResumo, trazerMobilidadeParaOEditor } from '../../dominio/importarMobilidadeDeTexto';
 import { aplicarModeloDeMobilidade, type ConteudoMobilidade, normalizarMobilidade } from '../../dominio/mobilidade';
 import { avisoDoPlanoDoAluno, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { rotuloDaPasta, subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
@@ -35,6 +36,7 @@ import { useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
+import { FolhaColarMobilidade } from './FolhaColarMobilidade';
 import { SecoesDeMobilidade } from './SecoesDeMobilidade';
 import { OrientacoesDaMobilidade } from './SobreAMobilidade';
 
@@ -54,7 +56,7 @@ export default function EditorDeMobilidade() {
   const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazer<ConteudoMobilidade> | null>(null);
   const [modelos, setModelos] = useState(false);
-  const [folha, setFolha] = useState<'usar' | 'salvar' | null>(null);
+  const [folha, setFolha] = useState<'usar' | 'salvar' | 'colar' | null>(null);
   const cabecalhoUnico = useCabecalhoUnico();
   const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', editor.estado?.plano.pastaId);
 
@@ -133,7 +135,11 @@ export default function EditorDeMobilidade() {
       ) : null}
       <SecoesDeMobilidade conteudo={estado.conteudo} aoMudar={(c) => editor.alterarConteudo(() => c)} irPara={irPara}
         situacao={situacaoDoRascunho(estado.plano.versaoPublicada, estado.plano.rascunhoAlteradoDepoisDePublicar || (estado.plano.versaoPublicada > 0 && editor.pendente))}
-        acoes={escritaLiberada ? <Botao rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setModelos(true)} /> : null} />
+        acoes={escritaLiberada ? <>
+          <Botao rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setModelos(true)} />
+          {/* O "Colar treino (Docs / PDF)" da mobilidade (11/12): a Folha só mexe no rascunho, com Desfazer. */}
+          <Botao rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha('colar')} />
+        </> : null} />
 
       {modelos ? (
         <Folha visivel titulo="Modelos" aoFechar={() => setModelos(false)}>
@@ -160,6 +166,21 @@ export default function EditorDeMobilidade() {
             const rotulo = `Modelo “${r.nome}” aplicado.`;
             setDesfazer({ rotulo, conteudo: estado.conteudo });
             editor.alterarConteudo((a) => aplicarModeloDeMobilidade(a, r.conteudo), { rotulo });
+          }}
+        />
+      ) : null}
+      {folha === 'colar' ? (
+        <FolhaColarMobilidade
+          conteudo={estado.conteudo}
+          aoFechar={() => setFolha(null)}
+          aoTrazer={(lidas) => {
+            if (lidas.length === 0) return;
+            setFolha(null);
+            const rotulo = 'Mobilidade colada trazida para o editor.';
+            setDesfazer({ rotulo, conteudo: estado.conteudo });
+            editor.alterarConteudo((a) => trazerMobilidadeParaOEditor(a, lidas), { rotulo });
+            setIrPara((p) => ({ uids: [lidas[0].uid], vez: (p?.vez ?? 0) + 1 }));
+            avisar(`Mobilidade trazida: ${textoDoResumo({ secoes: lidas.length, itens: lidas.reduce((n, s) => n + s.itens.length, 0) })}. Confira e salve o rascunho.`, 'sucesso');
           }}
         />
       ) : null}

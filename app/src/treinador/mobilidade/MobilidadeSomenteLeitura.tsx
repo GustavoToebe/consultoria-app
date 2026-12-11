@@ -1,12 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { Pencil } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { CartaoDaSecaoDaMobilidade, CartaoDasOrientacoesDaMobilidade } from '../../aluno/PecasDaMobilidade';
 import { type ConteudoMobilidade, mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
+import { PERMISSOES_DO_PLANO, rotaDoEditor } from '../../dominio/permissoes';
 import { tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco, LARGURA_EDITOR } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { useAviso } from '../../ui/Aviso';
+import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
@@ -43,13 +47,15 @@ export function MobilidadeEmLeitura({ conteudo }: { conteudo: ConteudoMobilidade
 }
 
 /**
- * Plano de mobilidade do aluno para quem tem `TREINO_LER` sem `TREINO_ALTERAR` (rota `/treinador/mobilidades/[id]`): o
- * rascunho atual, só leitura, sem Salvar, Publicar, Modelos nem arrastar. A API recusa a escrita de qualquer forma.
+ * Visualização do plano de mobilidade do aluno (rota `/treinador/mobilidades/[id]`): o rascunho atual, só leitura, sem
+ * Salvar, Publicar, Modelos nem arrastar. Com `TREINO_ALTERAR`, "Editar" leva ao `…/editar`; sem, o aviso de leitura. A API
+ * recusa a escrita de qualquer forma.
  */
 export default function PlanoDeMobilidadeSomenteLeitura() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const editor = usePlanoEditor<ConteudoMobilidade>('mobilidade', id, normalizarMobilidade);
   const nomeDoAluno = useNomeDoAluno(editor.estado?.plano.alunoId);
+  const podeEditar = useSessao().pode(PERMISSOES_DO_PLANO.mobilidade.alterar);
   const estado = editor.estado;
   if (!estado) {
     return (
@@ -64,8 +70,9 @@ export default function PlanoDeMobilidadeSomenteLeitura() {
   return (
     <Tela bordas={['top']} largura={LARGURA_EDITOR}>
       <Cabecalho titulo={titulo} subtitulo={estado.plano.titulo} descricao="Os itens de alongamento e mobilidade do aluno, como estão no rascunho. O aluno só vê o que foi publicado."
-        trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} voltar={`/treinador/alunos/${estado.plano.alunoId}`} />
-      <AvisoDeLeitura oQue="este plano" />
+        trilha={trilhaDoPlano(false, estado.plano.alunoId, titulo)} voltar={`/treinador/alunos/${estado.plano.alunoId}`}
+        acoes={podeEditar ? <Botao rotulo="Editar" tipo="acao" Icone={Pencil} aoTocar={() => router.push(rotaDoEditor('mobilidade', id))} /> : undefined} />
+      {podeEditar ? null : <AvisoDeLeitura oQue="este plano" />}
       <MobilidadeEmLeitura conteudo={estado.conteudo} />
     </Tela>
   );

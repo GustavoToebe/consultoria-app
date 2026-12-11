@@ -80,7 +80,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     const duas = largura >= 1280;
     const adicionar = page.getByRole('button', { name: 'Adicionar refeição' });
@@ -225,7 +225,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
       'GET /alimentos': { corpo: [] },
       [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
     });
-    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
     // A refeição já está aberta (sem lista ao lado nem cartão para abrir).
     await expect(page.getByRole('textbox', { name: 'Nome' }).last()).toHaveValue('Café da manhã');
@@ -269,7 +269,7 @@ for (const largura of [390, 1280]) {
     });
 
     // Modelo: o objetivo e o profissional ficam; a data de início não existe e a antiga não é regravada.
-    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     // Cabeçalho do modelo (30/11, como o do treino): o nome é o título, com o lápis; sem o cartão "Sobre o modelo".
     await expect(page.getByRole('heading', { level: 1, name: 'Dieta fictícia padrão' })).toBeVisible();
@@ -286,7 +286,7 @@ for (const largura of [390, 1280]) {
     expect((modelo?.corpo as { conteudo: ConteudoDieta }).conteudo.dataInicio).toBeNull();
 
     // Dieta do aluno: o campo continua.
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await page.getByRole('button', { name: /Configuração do plano/ }).click();
     await expect(page.getByText('Data de início (opcional)')).toBeVisible();
@@ -312,7 +312,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, plano: { ...DETALHE.plano, versao: 2 } } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
 
     // Refeição nova, sem digitar o nome: o rascunho já leva "Refeição 3" (o validador recusa nome vazio na publicação).
@@ -361,7 +361,7 @@ for (const largura of [390, 1280]) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho: conteudo } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
     // A refeição única nasce aberta (18/11: uma seção só abre sozinha), sem o clique que o celular pedia.
     await expect(page.getByRole('button', { name: 'Lanche, fechado' })).toHaveCount(0);
@@ -404,7 +404,7 @@ for (const [largura, altura] of [[390, 844], [1280, 720]] as const) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho: conteudo } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
     const adicionar = page.getByRole('button', { name: 'Adicionar refeição' });
     // O botão na borda de baixo da janela: é onde a pessoa está ao tocar, e a refeição nova nasce logo abaixo dele.

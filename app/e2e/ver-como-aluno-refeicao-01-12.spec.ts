@@ -61,7 +61,7 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
       'GET /alimentos/fatores': { corpo: FATORES },
       [`GET /receitas/${MODELO_ID}`]: { corpo: MODELO },
     });
-    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+    await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
     await expect(page.getByRole('heading', { level: 1, name: 'Lanche da tarde fictício' })).toBeVisible({ timeout: 30_000 });
     const botao = page.getByRole('button', { name: 'Ver como o aluno', exact: true });
     await expect(botao).toHaveCount(1);

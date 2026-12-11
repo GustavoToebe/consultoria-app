@@ -8,6 +8,42 @@ export const PERMISSOES_DO_PLANO: Record<TipoPlano, { ler: string; alterar: stri
   mobilidade: { ler: 'TREINO_LER', alterar: 'TREINO_ALTERAR', publicar: 'TREINO_PUBLICAR' },
 };
 
+/**
+ * Cada item com editor tem dois endereços (Frente 4, D5 de `docs/planos/modo-somente-leitura.md`): `/:id` é a visualização,
+ * que abre com o `*_LER`, e `/:id/editar` é o editor, que pede o `*_ALTERAR` (modelo: `MODELO_ALTERAR`, em qualquer tipo).
+ */
+const BASE_DO_PLANO: Record<TipoPlano, string> = { treino: '/treinador/treinos', dieta: '/treinador/dietas', mobilidade: '/treinador/mobilidades' };
+export const rotaDaVisualizacao = (tipo: TipoPlano, id: string) => `${BASE_DO_PLANO[tipo]}/${id}` as const;
+export const rotaDoEditor = (tipo: TipoPlano, id: string) => `${rotaDaVisualizacao(tipo, id)}/editar` as const;
+export const rotaDoModelo = (id: string) => `/treinador/planejamento/modelo/${id}` as const;
+export const rotaDoEditorDoModelo = (id: string) => `${rotaDoModelo(id)}/editar` as const;
+
+/** Para onde vai cada toque na linha da lista (D6): o nome abre a visualização; "Editar" (`null` = não aparece) só com o alterar. */
+export function alvosDoItem(ver: string, editar: string, podeEditar: boolean): { ver: string; editar: string | null } {
+  return { ver, editar: podeEditar ? editar : null };
+}
+
+/**
+ * Atalho que leva a quem edita direto ao editor ("Abrir no editor" da atualização, "corrigir" do Publicar tudo): quem só
+ * vê vai à visualização, com o rótulo curto (3.1 do plano).
+ */
+export function abrirPlano(tipo: TipoPlano, id: string, pode: (codigo: string) => boolean): { rotulo: string; href: string } {
+  return pode(PERMISSOES_DO_PLANO[tipo].alterar) ? { rotulo: 'Abrir no editor', href: rotaDoEditor(tipo, id) } : { rotulo: 'Abrir', href: rotaDaVisualizacao(tipo, id) };
+}
+
+const EDITORES: readonly [RegExp, string][] = [
+  [/^(\/treinador\/treinos\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.treino.alterar],
+  [/^(\/treinador\/dietas\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.dieta.alterar],
+  [/^(\/treinador\/mobilidades\/[^/]+)\/editar\/?$/, PERMISSOES_DO_PLANO.mobilidade.alterar],
+  [/^(\/treinador\/planejamento\/modelo\/[^/]+)\/editar\/?$/, 'MODELO_ALTERAR'],
+];
+const editorDoCaminho = (caminho: string) => {
+  for (const [regra, alterar] of EDITORES) { const m = regra.exec(caminho); if (m) return { visualizacao: m[1], alterar }; }
+  return null;
+};
+/** A visualização de um caminho de editor (`…/:id/editar` → `…/:id`); `null` quando o caminho não é de editor. */
+export const visualizacaoDoEditor = (caminho: string): string | null => editorDoCaminho(caminho)?.visualizacao ?? null;
+
 /** Preferências de apresentação; a API autoriza cada operação pelo banco. */
 export function pode(permissoes:readonly string[]|undefined,codigo:string):boolean {
   return permissoes?.includes(codigo)??false;
@@ -47,6 +83,9 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Item aberto dentro de Configurações (`/treinador/configuracoes/<id>`): a mesma regra da rota inteira dele; id desconhecido falha fechado.
   if(caminho.startsWith('/treinador/configuracoes/')){const inteira=rotaInteiraDoCaminho(caminho);return inteira!==null&&podeAcessarTela(inteira,tem,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios);}
   if(soAlunosProprios&&telaForaDaTrava(caminho)) return false;
+  // Editor do item (`…/:id/editar`): a regra da visualização mais o *_ALTERAR. Antes dos prefixos, que só pedem o *_LER.
+  const editor=editorDoCaminho(caminho);
+  if(editor) return tem(editor.alterar)&&podeAcessarTela(editor.visualizacao,tem,pagamentosHabilitados,administrador,vitrineHabilitada,soAlunosProprios);
   if(['/treinador/perfil','/treinador/meus-dados','/treinador/seguranca','/treinador/ajustes','/treinador/ajuda','/treinador/novidades','/treinador/termos','/treinador/configuracoes'].includes(caminho)) return true;
   if(caminho==='/treinador/comunidade') return tem('TREINO_LER');
   if(caminho==='/treinador/minha-conta') return tem('CONTA_LER');
@@ -68,12 +107,12 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
   // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
   if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
-  // Planos do aluno abrem com ler (R1130-C26): sem o *_ALTERAR a rota mostra só a leitura, sem montar o editor.
+  // Visualização dos planos do aluno: abre com ler (R1130-C26); o `…/editar` já foi tratado acima.
   if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER');
   if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');
   if(caminho.startsWith('/treinador/mobilidades')) return tem('TREINO_LER');
   if(caminho==='/treinador/biblioteca') return tem('BIBLIOTECA_LER');
-  // Modelo abre com ler (R1130-C26): sem MODELO_ALTERAR a rota mostra só a leitura, em qualquer tipo de modelo.
+  // Visualização do modelo: abre com ler (R1130-C26), em qualquer tipo; o `…/editar` já foi tratado acima.
   if(caminho.startsWith('/treinador/planejamento/modelo')) return tem('MODELO_LER');
   if(caminho.startsWith('/treinador/planejamento/questionario')) return tem('QUESTIONARIO_LER');
   // O Planejamento abre para quem lê modelos ou questionários; a tela esconde a aba que a pessoa não pode ver.
@@ -93,6 +132,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Regras de atenção: ler pede as atualizações e os dados sensíveis (a API também); editar (REGRA_ATENCAO_ALTERAR) a tela confere. A chave esconde o item no hub.
   if(caminho==='/treinador/regras-de-atencao') return tem('ATUALIZACAO_LER')&&tem('ALUNO_SENSIVEL_LER');
   if(caminho==='/treinador/equipe') return tem('EQUIPE_LER');
+  // Página do perfil de acesso (11/12): editar e criar (`/perfis/novo`), a mesma permissão dos botões Editar e Novo perfil.
+  if(caminho.startsWith('/treinador/equipe/perfis/')) return tem('PERFIL_ALTERAR');
   if(caminho==='/treinador/auditoria') return tem('AUDITORIA_LER');
   // A planilha completa cria alunos (e o resto por parte, conferido na API): a rota pede ALUNO_ALTERAR.
   if(caminho==='/treinador/importacao/planilha-completa') return tem('ALUNO_ALTERAR');

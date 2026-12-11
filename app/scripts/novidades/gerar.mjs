@@ -1,4 +1,4 @@
-// Gera `src/novidades/gerado/novidades.ts` a partir de `app/novidades/AAAA-MM-DD-slug.md` (`npm run novidades:gerar`).
+// Gera `src/novidades/gerado/novidades.ts` a partir de `app/novidades/AAAA-MM-DD-slug.md` (`node scripts/novidades/gerar.mjs`).
 // O módulo gerado vai no commit (como os guias em PDF): typecheck, jest, export, Docker e EAS não precisam rodar nada antes.
 // O teste `src/novidades/conteudo.test.ts` falha se o .md mudou e o módulo não foi gerado de novo. Arquivo inválido fica
 // fora do módulo e a saída diz o problema (código 1); a leitura é a mesma do app (`src/novidades/leitura.ts`).

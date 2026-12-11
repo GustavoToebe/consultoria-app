@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Apple, ChevronsDownUp, ChevronsUpDown, NotebookTabs, Plus, ShoppingCart, Sigma, UtensilsCrossed } from 'lucide-react-native';
+import { Apple, ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma, UtensilsCrossed } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -84,8 +84,11 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   };
   const editor = usePlanoEditor<ConteudoDieta>('dieta', id, abrirConteudo, modelo);
   const nomeDoAluno = useNomeDoAluno(modelo ? null : editor.estado?.plano.alunoId);
-  const alimentosComuns = useCarregar('biblioteca-alimentos', () => listarAlimentos()).dados ?? [];
+  const cargaDosAlimentos = useCarregar('biblioteca-alimentos', () => listarAlimentos());
+  const alimentosComuns = cargaDosAlimentos.dados ?? [];
   const { pode } = useSessao();
+  // "Colar dieta (Docs / PDF)" (11/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
+  const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
   const veBiblioteca = pode('BIBLIOTECA_LER');
   const suplementosAlimento = useCarregar(veBiblioteca ? 'biblioteca-suplementos-alimento' : null, () => listarAlimentos(undefined, 'SUPLEMENTO')).dados ?? [];
@@ -351,6 +354,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
               ]} />
             </View>
             <LinhaDeAcoes>
+              {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
+              {podeColar && !unica ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
               {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". */}
               <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
                 motivo="Adicione uma refeição primeiro." aoTocar={() => setFolha({ tipo: 'compras' })} />
@@ -404,6 +409,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         refeicoes={refs}
         temRefeicao={temRefeicao}
         naSecao={naSecao}
+        secao={secao}
+        rotuloDaSecao={aberta?.rotulo ?? null}
         titulo={estado.titulo}
         modelo={modelo}
         unica={unica}
@@ -411,6 +418,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         planoId={id}
         salvar={editor.salvar}
         alimentos={alimentos}
+        alimentosCarregando={cargaDosAlimentos.carregando && !cargaDosAlimentos.dados}
+        alimentosIndisponiveis={!!cargaDosAlimentos.erro && !cargaDosAlimentos.dados}
         suplementos={suplementosDaBiblioteca}
         ergogenicos={ergogenicosDaBiblioteca}
         mudar={mudar}

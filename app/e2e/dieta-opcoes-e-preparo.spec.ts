@@ -135,7 +135,7 @@ for (const [largura, inspetor] of [[390, false], [1280, true]] as const) {
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     // PC: a refeição da lista abre no inspetor; celular: a refeição única já nasce aberta (18/11), sem clique.
     if (inspetor) await page.getByRole('button', { name: /^Refeição 1 de 1: 12:00 · Almoço/ }).click();
     else await expect(page.getByRole('button', { name: /12:00 · Almoço, aberto/ })).toBeVisible();
@@ -207,7 +207,7 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: UMA_OPCAO },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     if (largura >= 1280) await page.getByRole('button', { name: /^Refeição 1 de 1: 12:00 · Almoço/ }).click();
     else await expect(page.getByRole('button', { name: /12:00 · Almoço, aberto/ })).toBeVisible();
     const cartao = page.locator('#refeicao-almoco');
@@ -324,7 +324,7 @@ for (const [largura, escuro] of [[390, false], [390, true], [1280, false]] as co
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: VARIAS },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     const cabecalho = page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ });
     await expect(cabecalho).toBeVisible();
     const opcoesB = page.getByRole('tab', { name: /^Opção B,/ });
@@ -408,7 +408,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
       [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, rascunho: { ...CONTEUDO, aguaLitros: 2.5 }, plano: { ...DETALHE.plano, versao: 2 } } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
     const total = page.getByRole('heading', { name: 'Total do dia' });
     await expect(total).toBeVisible();
     // A configuração do plano está fechada: sem campos, com a água no resumo.

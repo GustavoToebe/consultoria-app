@@ -128,8 +128,9 @@ async function preparar(page: Page, largura: number, altura: number, dados: Dado
 
 /** As telas do grupo: rota e o que esperar antes de medir ou capturar. */
 const TELAS: { nome: string; rota: string; pronta: (page: Page) => Promise<void> }[] = [
-  // Configurações (26/11): no PC a coluna dos itens (grupo "Ajuda" na `nav`) com Meus dados aberto ao lado; no celular, a lista (h2 "Ajuda").
-  { nome: 'configuracoes', rota: '/treinador/configuracoes', pronta: (p) => expect(p.getByRole('group', { name: 'Ajuda' }).or(p.getByRole('heading', { level: 2, name: 'Ajuda' })).first()).toBeVisible() },
+  // Configurações (26/11): no PC a coluna dos itens (último grupo, "Privacidade", na `nav`) com Meus dados aberto ao lado; no celular,
+  // a lista (h2 "Privacidade"). O grupo "Ajuda" saiu: a Ajuda mora no rodapé do menu (#218, navegação num lugar só).
+  { nome: 'configuracoes', rota: '/treinador/configuracoes', pronta: (p) => expect(p.getByRole('group', { name: 'Privacidade' }).or(p.getByRole('heading', { level: 2, name: 'Privacidade' })).first()).toBeVisible() },
   { nome: 'equipe-membros', rota: '/treinador/equipe?aba=membros', pronta: (p) => expect(p.getByRole('heading', { level: 2, name: 'Membros da equipe' })).toBeVisible() },
   { nome: 'equipe-perfis', rota: '/treinador/equipe?aba=perfis', pronta: (p) => expect(p.getByRole('button', { name: 'Editar Estagiário' })).toBeVisible() },
   { nome: 'ajuda', rota: '/treinador/ajuda', pronta: (p) => expect(p.getByRole('heading', { name: 'Começar a usar', level: 2 })).toBeVisible() },

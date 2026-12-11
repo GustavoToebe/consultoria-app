@@ -18,7 +18,7 @@ async function abrirDiaDeTreino(page: Page, observacaoDaRemada: string | null = 
     [`GET /receitas/${ID}`]: (_p, route) => json(route, atual),
     [`PUT /receitas/${ID}/conteudo`]: (p, route) => { atual = { ...atual, ...p.corpo as Receita, versao: atual.versao + 1 }; return json(route, atual); },
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
   // O que o app mandou no último PUT (a resposta simulada só depois guarda o estado).
   return { ...api, salvo: () => (api.pedidos.filter((p) => p.metodo === 'PUT').at(-1)!.corpo as { conteudo: ConteudoTreino }).conteudo };

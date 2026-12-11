@@ -52,7 +52,7 @@ async function abrir(page: Page, largura: number, escuro = true) {
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DETALHE },
     [`PUT /planos-dieta/${PLANO_ID}/rascunho`]: { corpo: { ...DETALHE, plano: { ...DETALHE.plano, versao: 2 } } },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   if (largura >= 1280) await page.getByRole('button', { name: /^Refeição 2 de 2: 12:00 · Almoço/ }).click();
   else await page.getByRole('button', { name: '12:00 · Almoço, fechado' }).click();

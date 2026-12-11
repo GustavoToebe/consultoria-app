@@ -33,7 +33,7 @@ async function abrirEditor(page: Page, largura: number, preferencias: Record<str
 }
 
 async function irAoEditor(page: Page, largura: number) {
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   if (largura < 960) await page.getByRole('button', { name: 'Editar Supino reto com barra', exact: true }).click();
   // Supino: FS (aberta), WS e Back off.

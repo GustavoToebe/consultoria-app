@@ -27,7 +27,7 @@ async function abrirPlano(page: Page, comProblema = false, ajustar?: (d: ReturnT
     // O botão de estado da validação só aparece depois do primeiro "Validar" (10/12).
     [`POST /planos-treino/${PLANO_ID}/validar`]: { corpo: { erros: [], avisos: [] } },
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   // Plano vazio: os totais da linha "Sessões" em selos (10/12), "0 sessões", "0 exercícios" e "0 séries".
   await expect(esperarSessao ? page.getByRole('button', { name: /^Editar sessão/ }) : page.getByText('0 sessões', { exact: true })).toBeVisible();
   if (!esperarSessao) for (const t of ['0 exercícios', '0 séries']) await expect(page.getByText(t, { exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ async function abrirModelo(page: Page) {
     'GET /receitas': { corpo: [] },
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
   });
-  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Semana fictícia de força');
   return api;
 }
