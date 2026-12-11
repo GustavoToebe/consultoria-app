@@ -38,6 +38,8 @@ const CONTEUDO: ConteudoDieta = {
 const SEM_OUTROS_PLANOS: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
+  // A lista da dieta, que o seletor "Treino · Dieta · Mobilidade" do cabeçalho do editor lê (11/12); o plano aberto entra por ele.
+  [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [] },
 };
 
 async function abrir(page: Page, permissoes: string[], extras: RespostasApi) {
