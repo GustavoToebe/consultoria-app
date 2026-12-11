@@ -74,7 +74,7 @@ async function abrirDieta(page: Page, largura: number, tema: Tema = 'CLARO') {
     [`GET /alunos/${DIETA_ALUNO}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-dieta/${DIETA_ID}`]: { corpo: detalheDaDieta },
   });
-  await page.goto(`/treinador/dietas/${DIETA_ID}`);
+  await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   return api;
 }
@@ -93,7 +93,7 @@ async function abrirTreino(page: Page, largura: number, tema: Tema = 'CLARO') {
     'GET /pastas-modelos': { corpo: [] },
     [`GET /planos-treino/${PLANO_DO_TREINO}`]: (_p, route) => json(route, planoDetalhe(false)),
   });
-  await page.goto(`/treinador/treinos/${PLANO_DO_TREINO}`);
+  await page.goto(`/treinador/treinos/${PLANO_DO_TREINO}/editar`);
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;
 }
@@ -123,7 +123,7 @@ async function abrirMobilidade(page: Page, largura: number, tema: Tema = 'CLARO'
     [`GET /alunos/${MOB_ALUNO}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: detalhe },
   });
-  await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+  await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
   await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
   return api;
 }

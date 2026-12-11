@@ -79,7 +79,7 @@ async function abrir(page: Page, { largura, tema = 'ESCURO', series = seriesDaRe
     },
     [`GET /receitas/${ID_PLANO}`]: (_p, route) => json(route, plano),
   });
-  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}`);
+  await page.goto(`/treinador/planejamento/modelo/${ID_PLANO}/editar`);
   // Duas colunas (lista de exercícios) ou uma (o título do cartão abre), conforme a largura que sobra ao editor.
   await page.getByRole('button', { name: /^Exercício 1 de 1: Remada fictícia/ }).or(page.getByRole('button', { name: 'Editar Remada fictícia', exact: true })).click();
   await page.getByRole('button', { name: 'Usar receita de séries', exact: true }).click();

@@ -38,7 +38,7 @@ async function abrirTreino(page: Page) {
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, planoDetalhe(false)),
   });
-  await page.goto(`/treinador/treinos/${PLANO_ID}`);
+  await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: /^Editar sessão/ })).toBeVisible();
   return api;
@@ -152,7 +152,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DETALHE_DIETA },
     });
-    await page.goto(`/treinador/dietas/${DIETA_ID}`);
+    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
     await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const itemDaLista = (n: number, titulo: string) => page.getByRole('button', { name: new RegExp(`^Refeição ${n} de 2: ${titulo}`) });
@@ -223,7 +223,7 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
       [`GET /planos-mobilidade/${MOB_ID}`]: { corpo: DETALHE_MOB },
     });
-    await page.goto(`/treinador/mobilidades/${MOB_ID}`);
+    await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     const secao1 = page.getByRole('textbox', { name: 'Título da seção 1' });

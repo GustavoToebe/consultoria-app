@@ -203,7 +203,7 @@ for (const largura of [390, 1280]) {
   test(`editor aberto direto pela URL: a volta à pasta abre a ficha com a Folha da pasta (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
 
     if (largura >= 768) await expect(passoDaPasta(page)).toHaveAttribute('href', `/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
     await voltarAPasta(page, largura);
@@ -216,14 +216,15 @@ for (const largura of [390, 1280]) {
   test(`a volta à pasta com alteração pendente pergunta antes, e na ficha o menu não pergunta de novo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
 
     // A água mora na "Configuração do plano" (30/11), que nasce recolhida.
     await page.getByRole('button', { name: 'Configuração do plano, recolhido', exact: true }).click();
     await page.getByLabel('Água por dia, em litros (opcional)').fill('2,5');
     await voltarAPasta(page, largura);
     await expect(page.getByText('Sair sem salvar?')).toBeVisible();
-    expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}`);
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}/editar`);
     await page.getByRole('button', { name: 'Sair sem salvar' }).click();
     const pasta = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
     await expect(pasta).toBeVisible();
@@ -245,7 +246,7 @@ for (const largura of [390, 1280]) {
       [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [...PASTAS, PASTA_RENOVADA] },
       [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DIETA, plano: { ...DIETA.plano, pastaId: PASTA_RENOVADA.id, titulo: 'Dieta do Plano 18' } } },
     });
-    await page.goto(`/treinador/dietas/${PLANO_ID}`);
+    await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
 
     await expect(page.getByText('Última atualização enviada: Plano 17 · 20/10/2026')).toBeVisible();
     await expect(page.getByText('A pasta deste plano ainda não tem atualização; esta é a anterior, de outra pasta.')).toBeVisible();
@@ -629,10 +630,26 @@ for (const largura of [390, 1280]) {
     await linha.click();
     await folha.getByRole('tab', { name: 'Dieta (1)' }).click();
     await folha.getByRole('button', { name: 'Editar dieta do aluno “Dieta do Plano 17”' }).click();
-    await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}$`));
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}/editar$`));
     await voltarAPasta(page, largura);
     await expect(folha).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?aba=planos$`));
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Frente 4 (D6): o nome do plano na pasta abre a visualização, que tem "Editar" para quem pode (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await abrirComPasta(page);
+    const folha = page.getByRole('dialog', { name: 'Pasta de 06/10 a 20/10' });
+    await folha.getByRole('tab', { name: 'Dieta (1)' }).click();
+    // O botão "Ver" saiu; "Editar" continua na linha de quem tem DIETA_ALTERAR.
+    await expect(folha.getByRole('button', { name: 'Ver “Dieta do Plano 17”' })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Editar dieta do aluno “Dieta do Plano 17”' })).toBeVisible();
+    await folha.getByRole('link', { name: 'Ver “Dieta do Plano 17”' }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}$`));
+    await page.getByRole('button', { name: 'Editar', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/dietas/${PLANO_ID}/editar$`));
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -640,7 +657,7 @@ for (const largura of [390, 1280]) {
 test('web: a atualização ao lado do editor é <a href> que abre em outra aba', async ({ page, context }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { errosDaPagina } = await abrir(page, ['ATUALIZACAO_LER']);
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
 
   const link = page.getByRole('link', { name: /Abrir atualização de 20\/10\/2026 em outra aba/ });
   await expect(link).toHaveAttribute('href', `/treinador/atualizacoes/${ATUALIZACAO_ID}`);
@@ -656,7 +673,8 @@ test('web: a atualização ao lado do editor é <a href> que abre em outra aba',
   const pedido = context.waitForEvent('request', (r) => r.isNavigationRequest() && new URL(r.url()).pathname === `/treinador/atualizacoes/${ATUALIZACAO_ID}`);
   await link.click();
   await pedido;
-  expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}`);
+  // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+  expect(new URL(page.url()).pathname).toBe(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByText('Sair sem salvar?')).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
@@ -664,7 +682,7 @@ test('web: a atualização ao lado do editor é <a href> que abre em outra aba',
 test('web: sem ATUALIZACAO_LER o editor não mostra a atualização, mas mantém a volta à pasta', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, []);
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(passoDaPasta(page)).toBeVisible();
   await expect(page.getByText('Abrir em outra aba', { exact: true })).toHaveCount(0);
   expect(pedidos.some((p) => p.caminho.endsWith('/atualizacao') || p.caminho.endsWith('/atualizacoes'))).toBe(false);

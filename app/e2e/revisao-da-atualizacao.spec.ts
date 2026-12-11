@@ -186,7 +186,9 @@ for (const largura of [390, 1280, 1920, 3440]) {
       await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
       await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
       await expect(p.getByTestId('selo-da-serie').filter({ hasText: '3× 6–8 · WS' }).first()).toBeVisible();
-      await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toBeVisible();
+      // Frente 4 (3.1): sem TREINO_ALTERAR o botão diz "Abrir" e leva à visualização; "Abrir no editor" é de quem edita.
+      await expect(p.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toHaveCount(0);
       // Respostas: a leitura do bloco B.
       await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
       const esperado = APOIO[largura];
@@ -529,8 +531,15 @@ for (const largura of [390, 1280]) {
   });
 
   test(`prescrição: "Abrir no editor" abre o editor do plano da versão (${largura}px)`, async ({ page }) => {
-    await abrir(page, largura, 900);
+    // Frente 4 (3.1): o editor é de quem tem TREINO_ALTERAR e mora em `…/editar`.
+    await abrir(page, largura, 900, { permissoes: [...TODAS, 'TREINO_ALTERAR'] });
     await prescrito(page).getByRole('button', { name: 'Abrir no editor', exact: true }).click();
+    await expect(page).toHaveURL(/\/treinador\/treinos\/t1\/editar$/);
+  });
+
+  test(`prescrição: quem só vê o treino tem "Abrir", que leva à visualização (${largura}px)`, async ({ page }) => {
+    await abrir(page, largura, 900);
+    await prescrito(page).getByRole('button', { name: 'Abrir', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/treinos\/t1$/);
   });
 }

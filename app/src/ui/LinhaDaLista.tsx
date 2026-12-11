@@ -54,7 +54,7 @@ interface Base {
 
 /** A linha inteira abre outra tela: na web é um `<a href>` e não tem botão dentro. */
 export type LinhaComLink = Base & {
-  href: Href; aoAbrir?: () => void; acoes?: never; aoTocarTextos?: never; acoesAoLado?: never; marcar?: never;
+  href: Href; aoAbrir?: () => void; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; acoesAoLado?: never; marcar?: never;
   /**
    * Uma ação só de ícone (`IconeBotao moldura`, o lápis de editar) antes da seta, que fica por último. O botão é irmão do
    * `<a>`, nunca filho (linha-link não tem botão dentro): fica por cima do link, no espaço que ele deixa vazio antes da
@@ -65,15 +65,17 @@ export type LinhaComLink = Base & {
 };
 /**
  * A linha tem botões à direita (no celular, embaixo); `aoTocarTextos` faz tocar no nome agir também (Catálogo).
+ * `rotuloDosTextos` torna esse toque um alvo próprio, focável e com nome (o "Ver <nome>" do Planejamento); sem ele, o toque
+ * é só um atalho do mouse e do dedo, fora do foco e do leitor de tela.
  * `acoesAoLado`: ações só de ícone (o lápis) ficam à direita também no celular, em vez de sozinhas numa linha embaixo.
  */
-export type LinhaComAcoes = Base & { href?: never; aoAbrir?: never; acoes?: ReactNode; aoTocarTextos?: () => void; acoesAoLado?: boolean; marcar?: never; aoLado?: never };
+export type LinhaComAcoes = Base & { href?: never; aoAbrir?: never; acoes?: ReactNode; aoTocarTextos?: () => void; rotuloDosTextos?: string; acoesAoLado?: boolean; marcar?: never; aoLado?: never };
 /**
  * A linha inteira é a caixa de marcar (Selecionar dos alunos): um só alvo, role checkbox, com a caixa só desenhada à
  * esquerda. Sem seta, sem `href`, sem `inicio` nem ações: nunca link e caixa juntos.
  */
 export type LinhaDeMarcar = Base & {
-  href?: never; aoAbrir?: never; acoes?: never; aoTocarTextos?: never; acoesAoLado?: never; inicio?: never; aoLado?: never;
+  href?: never; aoAbrir?: never; acoes?: never; aoTocarTextos?: never; rotuloDosTextos?: never; acoesAoLado?: never; inicio?: never; aoLado?: never;
   marcar: { marcado: boolean; aoMudar: () => void };
 };
 export type PropsDaLinha = LinhaComLink | LinhaComAcoes | LinhaDeMarcar;
@@ -202,8 +204,11 @@ export function LinhaDaLista(p: PropsDaLinha) {
   }
 
   const conteudo = p.aoTocarTextos
-    // Tocar no nome também marca (Catálogo); o foco e o leitor de tela ficam na caixa, por isso este toque não é focável.
-    ? <Pressable focusable={false} accessible={false} onPress={p.aoTocarTextos} style={estilos.toqueDosTextos}>{miolo}</Pressable>
+    ? p.rotuloDosTextos
+      // O nome abre outra tela (Planejamento): alvo próprio, no foco e no leitor de tela, que lê também metadados e selos.
+      ? <Pressable role="link" accessibilityLabel={rotuloDaLinha(p.rotuloDosTextos, p.metadados, selos)} onPress={p.aoTocarTextos} style={estilos.toqueDosTextos}>{miolo}</Pressable>
+      // Tocar no nome também marca (Catálogo); o foco e o leitor de tela ficam na caixa, por isso este toque não é focável.
+      : <Pressable focusable={false} accessible={false} onPress={p.aoTocarTextos} style={estilos.toqueDosTextos}>{miolo}</Pressable>
     : miolo;
   const principal = p.inicio
     ? <View style={[estilos.comInicio, apagado]}><View style={estilos.fixo}>{p.inicio}</View>{conteudo}</View>

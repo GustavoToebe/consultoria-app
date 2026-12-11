@@ -64,7 +64,7 @@ async function abrir(page: Page, { largura, habilitada = true, resposta }: { lar
       return json(route, { dieta: LIDA, avisos: ['2 alimentos foram lidos como substituição (borda laranja).'] });
     },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByRole('heading', { name: 'Refeições (2)' })).toBeVisible();
   await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
   return enviados;

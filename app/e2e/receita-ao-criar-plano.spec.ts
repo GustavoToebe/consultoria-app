@@ -71,7 +71,8 @@ for (const largura of [390, 1280]) {
     await expect(novo.getByRole('button', { name: 'Receita: Plano 10. Escolher.' })).toBeVisible();
     await novo.getByRole('button', { name: 'Criar e abrir', exact: true }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_ID}`));
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    await expect(page).toHaveURL(new RegExp(`/treinador/treinos/${PLANO_ID}/editar`));
     const post = pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/planos-treino'));
     expect((post?.corpo as { receitaId?: string }).receitaId).toBe(TREINOS[7].id);
     expect(errosDaPagina).toEqual([]);

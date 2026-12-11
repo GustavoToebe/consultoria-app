@@ -57,7 +57,8 @@ for (const largura of [1280, 390]) {
     // Abrir um modelo e voltar: a mesma página (as coleções nascem fechadas de novo, 4.8).
     expect(naoTratadas).toEqual([]);
     await editar(page).first().click();
-    await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${hipertrofia03.id}`));
+    // O editor mora em `…/editar` desde a Frente 4 (D5); a visualização ficou no `/:id`.
+    await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${hipertrofia03.id}/editar`));
     await page.goBack();
     await expect(navegacao(page).getByText('21–40 de 47')).toBeVisible();
     expect(pagina(page)).toBe('2');

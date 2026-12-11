@@ -68,7 +68,7 @@ async function abrir(page: Page, largura: number, escuro = true) {
     // A batata da opção B sem quantidade: o erro fica atrás de uma aba fechada.
     [`POST /planos-dieta/${PLANO_ID}/validar`]: { corpo: { erros: [{ caminho: 'refeicoes[1].opcoes[1].itens[0].quantidade', mensagem: 'Informe a quantidade.' }], avisos: [] } },
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}`);
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)2 refeiç/ })).toBeVisible();
   return api;
 }

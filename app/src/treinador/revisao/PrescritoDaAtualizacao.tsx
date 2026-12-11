@@ -22,7 +22,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { kcalComParcial, ValoresDaDieta } from '../../ui/ValoresDaDieta';
-import { rotaDoEditor } from '../CartaoPlanos';
+import { abrirPlano } from '../../dominio/permissoes';
 import { AtalhosDosDias, DiasDoPrescrito, useDiasDoTreino } from './TreinoDoPrescrito';
 import { usePrescricaoDaEpoca } from './usePrescricaoDaEpoca';
 
@@ -79,8 +79,9 @@ export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: 
       acoes={versao ? (
         <>
           <Selo texto={`${versao.titulo} · versão ${versao.numero}`} pilula />
-          <Botao rotulo="Abrir no editor" tipo="secundario" tamanho="pequeno"
-            aoTocar={() => router.push(rotaDoEditor(tipo, versao.planoId) as never)} />
+          {/* Quem edita vai ao editor; quem só vê, à visualização, com o rótulo "Abrir" (3.1 do modo somente leitura). */}
+          <Botao rotulo={abrirPlano(tipo, versao.planoId, pode).rotulo} tipo="secundario" tamanho="pequeno"
+            aoTocar={() => router.push(abrirPlano(tipo, versao.planoId, pode).href as never)} />
         </>
       ) : undefined}>
       <View style={estilos.conteudo}>
