@@ -187,8 +187,9 @@ test('Planos: grade de 1 a 6 colunas pela largura, linhas equilibradas até a bo
   });
   const { errosDaPagina } = await abrir(page, 2560, estado, 'planos');
   await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-  // tela larga: revisão (24/11): 2560 com o menu aberto (~2250 px de grade) tem teto 5; 8 planos ficam em 4 + 4 (09/12).
-  await expect.poll(colunas).toBe(4);
+  // tela larga: revisão (24/11): 2560 com o menu aberto (~2256 px de grade) tem teto 5; 8 planos ficam em 5 + 3, porque 4 + 4
+  // esticaria o cartão para ~550 px, acima de `LARGURA_MAXIMA_DO_CARTAO` (#205; jest `colunasDosPlanos(2256, 8)` = 5).
+  await expect.poll(colunas).toBe(5);
   const segundo = page.getByRole('button', { name: 'Abrir plano Plano 2' });
   await expect(segundo.getByText('Mínimo de 5 meses · Treino e dieta')).toBeVisible();
   await expect(segundo.getByText('Com link de pagamento')).toBeVisible();
