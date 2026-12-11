@@ -5,6 +5,7 @@ import type { AlunoDetalhe, ConteudoMobilidadeApi, EuResponse, PlanoDetalhe, Rec
 import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { focarPeloTecladoComAnel } from './anelDeFoco';
 import {
   COBRANCA_ATRASADA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, PERMISSOES_FINANCEIRO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro,
 } from './financeiro-falso';
@@ -106,17 +107,19 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test('treino do aluno só com TREINO_LER: "Ver" na ficha leva à leitura, com "Ver como o aluno vê" e sem escrita', async ({ page }) => {
+  test('treino do aluno só com TREINO_LER: abre a visualização, com "Ver como o aluno" e sem escrita', async ({ page }) => {
     const TREINO_ID = 'p0000000-0000-4000-8000-0000000000t1';
     const treino = { ...PLANO, plano: { ...PLANO.plano, id: TREINO_ID, titulo: 'Treino de teste' },
       rascunho: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] } };
     const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER'], { [`GET /planos-treino/${TREINO_ID}`]: { corpo: treino } });
     await page.goto(`/treinador/treinos/${TREINO_ID}`);
-    await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toBeVisible();
+    // Frente 4, passo 2: a visualização própria do treino, com o selo "Somente leitura" no lugar da frase de leitura.
+    await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
     await expect(semAcesso(page)).toHaveCount(0);
-    await expect(page.getByText('1 sessão · sem exercícios', { exact: true })).toBeVisible();
-    for (const nome of [/^Salvar/, /^Publicar/, /^Modelos$/]) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Ver como o aluno vê' }).click();
+    await expect(page.getByRole('tab', { name: /Treino A/ })).toBeVisible();
+    await expect(page.getByText('Nenhum exercício nesta sessão.', { exact: true })).toBeVisible();
+    for (const nome of [/^Salvar/, /^Publicar/, /^Modelos$/, /^Editar$/]) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Ver como o aluno' })).toBeVisible();
     expect(escritas(pedidos)).toEqual([]);
     expect(errosDaPagina).toEqual([]);
@@ -139,10 +142,11 @@ test.describe('visualização × editor (Frente 4, modo somente leitura)', () =>
       const treino = { ...PLANO, plano: { ...PLANO.plano, id: TREINO_ID, titulo: 'Treino de teste' },
         rascunho: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] } };
       const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER', 'MODELO_LER'], { [`GET /planos-treino/${TREINO_ID}`]: { corpo: treino } });
-      for (const [ver, aviso] of [[`/treinador/treinos/${TREINO_ID}`, 'este plano'], [`/treinador/mobilidades/${MOB_ID}`, 'este plano'], [`/treinador/planejamento/modelo/${MODELO_ID}`, 'este modelo']] as const) {
+      // O treino já tem a visualização própria (passo 2: o selo "Somente leitura"); mobilidade e modelo, a leitura de antes.
+      for (const [ver, aviso] of [[`/treinador/treinos/${TREINO_ID}`, 'Somente leitura'], [`/treinador/mobilidades/${MOB_ID}`, 'Você pode ver este plano, mas não alterá-lo.'], [`/treinador/planejamento/modelo/${MODELO_ID}`, 'Você pode ver este modelo, mas não alterá-lo.']] as const) {
         await page.goto(`${ver}/editar`);
         await expect(page, ver).toHaveURL(new RegExp(`${ver}$`));
-        await expect(page.getByText(`Você pode ver ${aviso}, mas não alterá-lo.`), ver).toBeVisible();
+        await expect(page.getByText(aviso, { exact: true }), ver).toBeVisible();
         await expect(semAcesso(page), ver).toHaveCount(0);
         for (const nome of [/^Salvar/, /^Publicar/, /^Editar$/]) await expect(page.getByRole('button', { name: nome }), ver).toHaveCount(0);
         await expect(page.getByRole('textbox'), ver).toHaveCount(0);
@@ -163,9 +167,12 @@ test.describe('visualização × editor (Frente 4, modo somente leitura)', () =>
       await page.getByRole('button', { name: 'Editar', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/treinador/mobilidades/${MOB_ID}/editar$`));
 
-      // No Planejamento: o nome abre a visualização e "Editar", na linha, abre o editor.
+      // No Planejamento: o nome abre a visualização e "Editar", na linha, abre o editor. O nome é link de teclado também:
+      // o anel de foco aparece inteiro e o Enter abre.
       await page.goto('/treinador/planejamento?aba=mobilidade');
-      await page.getByRole('link', { name: `Ver ${MODELO.nome}` }).click();
+      const nome = page.getByRole('link', { name: `Ver ${MODELO.nome}` });
+      await focarPeloTecladoComAnel(page, nome);
+      await page.keyboard.press('Enter');
       await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}$`));
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
       await page.goBack();

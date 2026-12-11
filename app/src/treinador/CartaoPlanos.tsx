@@ -1,4 +1,5 @@
 import { Permitido } from '../ui/Permitido';
+import { propsDeLink } from '../ui/propsDeLink';
 import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { router, type Href } from 'expo-router';
 import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
@@ -15,7 +16,8 @@ import { linhaDoPlano } from '../dominio/linhaDoPlano';
 import { proximoPeriodo } from '../dominio/periodo';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../tema/tokens';
+import { sobre } from '../ui/sobre';
+import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { Botao } from '../ui/Botao';
@@ -151,8 +153,9 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
               texto normal (não em subtítulo): os repetidos não disputam com o que o aluno usa. Um selo só (orientação 2.3). */}
           <View style={estilos.dadosPlano}>
             {/* O nome abre a visualização (D6), para quem edita e para quem só vê; "Editar" continua a um clique na linha. */}
-            <Pressable role="link" accessibilityLabel={`Ver “${p.titulo}”`} onPress={() => ir(alvos.ver)} style={estilos.nome}>
-              <Texto variante={linha.discreto ? undefined : 'subtitulo'}>{p.titulo}</Texto>
+            <Pressable role="link" accessibilityLabel={`Ver “${p.titulo}”`} {...propsDeLink(alvos.ver, () => ir(alvos.ver))}
+              style={(st) => [estilos.nome, { backgroundColor: sobre(st) ? cores.sobre : 'transparent' }]}>
+              <Texto variante={linha.discreto ? undefined : 'subtitulo'} style={estilos.link}>{p.titulo}</Texto>
             </Pressable>
             {linha.selo ? <Selo texto={linha.selo.texto} tipo={linha.selo.tipo} Icone={linha.selo.agendado ? CalendarClock : undefined} /> : null}
             {linha.meta ? <Texto variante="pequeno" numerico>{linha.meta}</Texto> : null}
@@ -409,6 +412,9 @@ const estilos = StyleSheet.create({
     justifyContent: 'space-between',
   },
   dadosPlano: { flexGrow: 1, flexShrink: 1, flexBasis: 200, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
-  // O nome é o alvo da visualização: 44 px de altura, sem passar da linha.
-  nome: { flexShrink: 1, minHeight: ALVO_TOQUE, justifyContent: 'center' },
+  // O nome é o link da visualização: 44 px nas duas direções, sem passar da linha; o realce do hover passa um pouco do
+  // texto (a margem negativa mantém o nome alinhado com o resto do cartão).
+  nome: { flexShrink: 1, minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5) },
+  // Link de texto do app: sublinhado, na cor do texto (cor é sinal; não há cor de link no tema).
+  link: { textDecorationLine: 'underline' },
 });

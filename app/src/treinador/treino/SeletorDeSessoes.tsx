@@ -23,7 +23,8 @@ interface Props {
   /** Uids das sessões com erro de validação (ponto vermelho). */
   comProblema: ReadonlySet<string>;
   aoSelecionar: (uid: string) => void;
-  aoAdicionar: () => void;
+  /** "+ Sessão" no fim; sem ele (a visualização do treino, Frente 4) a faixa só troca de sessão. */
+  aoAdicionar?: () => void;
 }
 
 /**
@@ -76,7 +77,7 @@ export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecion
             </Pressable>
           );
         })}
-        <Pressable
+        {aoAdicionar ? <Pressable
           accessibilityRole="button"
           accessibilityLabel="Adicionar sessão"
           onPress={aoAdicionar}
@@ -87,7 +88,7 @@ export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecion
           ]}>
           <Plus size={16} color={cores.texto} strokeWidth={2} />
           <Texto style={[estilos.nome, { color: cores.texto }]}>Sessão</Texto>
-        </Pressable>
+        </Pressable> : null}
       </FaixaDeChips></View>
     </View>
   );
