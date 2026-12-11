@@ -15,11 +15,12 @@ export interface ResumoDaSessaoPorContagem {
   seriesDeTrabalho: number;
   /** Quantas séries de cada tipo, na ordem em que o tipo aparece primeiro; `nome` é o da metodologia (tipo fora dela, o código). */
   porTipo: { codigo: string; nome: string; quantidade: number }[];
-  /** Séries de trabalho por grupo muscular (texto da biblioteca, ou "—"); "—" por último, o resto em ordem alfabética. */
+  /** Séries de trabalho por grupo muscular (texto da biblioteca, ou `SEM_GRUPO`); "Sem grupo" por último, o resto em ordem alfabética. */
   porGrupoMuscular: { grupo: string; seriesDeTrabalho: number }[];
 }
 
-const SEM_GRUPO = '—';
+/** O exercício sem grupo muscular na biblioteca (ex.: "Fora da biblioteca"), 11/12: antes era "—". A tela o mostra em tom suave. */
+export const SEM_GRUPO = 'Sem grupo';
 
 /**
  * Linha de resumo do exercício na lista: "9 séries · 4 Aquec., 2 FS, 2 WS, 1 Back off · Cluster na série 4 · 2 min". As
@@ -67,7 +68,7 @@ export function nomesCurtosDosTipos(nomes: readonly string[]): string[] {
 /**
  * Contagens da sessão. Série de trabalho = tipo com papel `TRABALHO` na metodologia (nulo usa a padrão); cardio e série
  * sem tipo contam em `series`, mas não em `seriesDeTrabalho` nem em `porTipo`. `grupoMuscularDe` devolve o grupo da
- * biblioteca (nulo ou vazio = "—"); grupo sem série de trabalho não aparece.
+ * biblioteca (nulo ou vazio = "Sem grupo"); grupo sem série de trabalho não aparece.
  */
 export function resumoDaSessaoPorContagem(sessao: Sessao, config: Configuracao | null, grupoMuscularDe: (e: ExercicioPlano) => string | null): ResumoDaSessaoPorContagem {
   const cfg = config ?? CONFIGURACAO_PADRAO;

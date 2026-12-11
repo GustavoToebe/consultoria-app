@@ -86,7 +86,8 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
     await expect(page.getByRole('button', { name: `Ver ${MODELO.nome}` })).toHaveCount(0);
     await page.getByRole('link', { name: `Ver ${MODELO.nome}` }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}$`));
-    await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toBeVisible();
+    // Frente 4, passo 5: a visualização própria do modelo de mobilidade, com o selo "Somente leitura" no lugar da frase.
+    await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
     await expect(page.getByText('Gato-vaca', { exact: true })).toBeVisible();
     await expect(page.getByText('Faça antes do treino, sem pressa.')).toBeVisible();
     for (const nome of ['Salvar modelo', 'Aplicar ao aluno', 'Editar nome', 'Novo item', 'Nova seção']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
@@ -98,7 +99,8 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
   test('plano de mobilidade do aluno só com TREINO_LER: abre em leitura, sem Salvar, Publicar nem Modelos', async ({ page }) => {
     const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER']);
     await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-    await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toBeVisible();
+    // Frente 4, passo 5: a visualização própria da mobilidade, com o selo "Somente leitura" no lugar da frase.
+    await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
     await expect(page.getByText('Rotação torácica', { exact: true })).toBeVisible();
     await expect(semAcesso(page)).toHaveCount(0);
     for (const nome of [/^Salvar/, /^Publicar/, /^Modelos$/, /^Novo item/]) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
@@ -142,8 +144,8 @@ test.describe('visualização × editor (Frente 4, modo somente leitura)', () =>
       const treino = { ...PLANO, plano: { ...PLANO.plano, id: TREINO_ID, titulo: 'Treino de teste' },
         rascunho: { sessoes: [{ uid: 't1', nome: 'Treino A', exercicios: [] }] } };
       const { errosDaPagina, pedidos } = await abrir(page, [...PERMISSOES_TREINADOR, 'TREINO_LER', 'MODELO_LER'], { [`GET /planos-treino/${TREINO_ID}`]: { corpo: treino } });
-      // O treino já tem a visualização própria (passo 2: o selo "Somente leitura"); mobilidade e modelo, a leitura de antes.
-      for (const [ver, aviso] of [[`/treinador/treinos/${TREINO_ID}`, 'Somente leitura'], [`/treinador/mobilidades/${MOB_ID}`, 'Você pode ver este plano, mas não alterá-lo.'], [`/treinador/planejamento/modelo/${MODELO_ID}`, 'Você pode ver este modelo, mas não alterá-lo.']] as const) {
+      // Treino (passo 2), mobilidade e modelo de mobilidade (passo 5): a visualização própria, com o selo "Somente leitura".
+      for (const [ver, aviso] of [[`/treinador/treinos/${TREINO_ID}`, 'Somente leitura'], [`/treinador/mobilidades/${MOB_ID}`, 'Somente leitura'], [`/treinador/planejamento/modelo/${MODELO_ID}`, 'Somente leitura']] as const) {
         await page.goto(`${ver}/editar`);
         await expect(page, ver).toHaveURL(new RegExp(`${ver}$`));
         await expect(page.getByText(aviso, { exact: true }), ver).toBeVisible();
@@ -257,7 +259,11 @@ test.describe('perfil típico "Treinador" percorre as telas principais (R1128-C3
           // Publicar pede COMUNIDADE_MODERAR (a API também, `@PreAuthorize`).
           await expect(page.getByRole('button', { name: 'Novo vídeo' })).toHaveCount(0);
         }
-        if (caminho.includes('/planejamento/modelo/')) await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toBeVisible();
+        // O modelo de mobilidade tem a visualização própria desde o passo 5 da Frente 4: o selo, e "Editar" só com MODELO_ALTERAR.
+        if (caminho.includes('/planejamento/modelo/')) {
+          await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
+          await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+        }
         // Com TREINO_ALTERAR, a mobilidade do aluno abre no editor.
         if (caminho.includes('/mobilidades/')) await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toHaveCount(0);
       }

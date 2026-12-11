@@ -1,9 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { totaisSemTrabalho } from '../../dominio/abasDasSessoes';
-import { textoDosTotaisDaSessao } from '../../dominio/contagemDoTreino';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
-import { nomesCurtosDosTipos, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
+import { nomesCurtosDosTipos, SEM_GRUPO, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { textoDosPontos, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
@@ -12,6 +10,8 @@ import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { sobre } from '../../ui/sobre';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
+import { LinhaDeContagens } from '../plano/SeloContagem';
+import { contagensDaSessao } from './ContadoresDoTreino';
 
 /** Quantos pontos aparecem listados; o resto vira "e mais N" (a lista inteira está no selo das Sessões). */
 const PONTOS_VISIVEIS = 5;
@@ -50,7 +50,7 @@ export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, se
   return (
     <View style={estilos.resumo}>
       {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). */}
-      {compacto ? null : <Texto variante="suave" numerico>{semTrabalho ? totaisSemTrabalho(resumo) : textoDosTotaisDaSessao(resumo)}</Texto>}
+      {compacto ? null : <LinhaDeContagens rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
       {pontos.length ? <PontosParaRevisar pontos={pontos} aoAbrir={aoAbrirPonto} /> : null}
       {compacto ? (
         <SecaoRecolhivel titulo={semTipos ? 'Séries por grupo' : 'Séries por tipo e por grupo'} nivel={4} resumo={resumoRecolhido || undefined}>
@@ -111,15 +111,19 @@ function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSe
         <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
         {resumo.porGrupoMuscular.length ? (
           <View style={estilos.grupos}>
-            {resumo.porGrupoMuscular.map((g) => (
-              <View key={g.grupo} style={[estilos.grupo, coluna ? estilos.grupoEmColuna : null]} accessible accessibilityLabel={`${g.grupo}: ${g.seriesDeTrabalho}`}>
-                <Texto variante="pequeno" cor="suave" numberOfLines={1} style={estilos.nomeDoGrupo}>{g.grupo}</Texto>
-                <View style={[estilos.trilho, { backgroundColor: cores.superficie2 }]}>
-                  <View style={[estilos.barra, { width: `${(g.seriesDeTrabalho / maior) * 100}%`, backgroundColor: identificacao.CIANO.cor }]} />
+            {resumo.porGrupoMuscular.map((g) => {
+              // "Sem grupo" (11/12, sempre o último): a barra e o número em tom suave, para não parecer mais um grupo muscular.
+              const semGrupo = g.grupo === SEM_GRUPO;
+              return (
+                <View key={g.grupo} style={[estilos.grupo, coluna ? estilos.grupoEmColuna : null]} accessible accessibilityLabel={`${g.grupo}: ${g.seriesDeTrabalho}`}>
+                  <Texto variante="pequeno" cor="suave" numberOfLines={1} style={estilos.nomeDoGrupo}>{g.grupo}</Texto>
+                  <View style={[estilos.trilho, { backgroundColor: cores.superficie2 }]}>
+                    <View style={[estilos.barra, { width: `${(g.seriesDeTrabalho / maior) * 100}%`, backgroundColor: semGrupo ? cores.bordaCampo : identificacao.CIANO.cor }]} />
+                  </View>
+                  <Texto numerico cor={semGrupo ? 'suave' : undefined} style={estilos.valor}>{g.seriesDeTrabalho}</Texto>
                 </View>
-                <Texto numerico style={estilos.valor}>{g.seriesDeTrabalho}</Texto>
-              </View>
-            ))}
+              );
+            })}
           </View>
         ) : <Texto variante="suave">—</Texto>}
       </View>
