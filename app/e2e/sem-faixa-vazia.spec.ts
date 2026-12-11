@@ -75,6 +75,7 @@ for (const rota of ROTAS_DO_PAINEL) {
         const api = await abrirRota(pagina, rota, resolucao, menuRecolhido);
         const prova = typeof rota.pronta === 'function' ? rota.pronta(pagina) : pagina.getByText(rota.pronta);
         await expect(prova.first(), `${rota.nome}: a tela não abriu com conteúdo`).toBeVisible();
+        if (rota.depoisDeAbrir) await rota.depoisDeAbrir(pagina);
         await pagina.waitForLoadState('networkidle');
         await pagina.waitForTimeout(500);
         // `SEM_FAIXA_DEPURAR=1`: lista o que a tela pediu e a API falsa não respondeu (cada um vira 404 e a tela mostra erro).
