@@ -1,6 +1,6 @@
 import type { PlanoPuladoNaCopia, PlanoPuladoNaPasta, PlanoResumo, PublicarPastaResposta, TipoPlano } from '../api/tipos';
 import { dataParaTela } from './formatos';
-import { rotuloAgendado } from './liberacaoDePlano';
+import { rotuloAgendado, type ModoDaLiberacao } from './liberacaoDePlano';
 import { PERMISSOES_DO_PLANO } from './permissoes';
 
 /**
@@ -226,12 +226,13 @@ export const ORIENTACAO_DOS_DUPLICADOS = 'Arquive o que não deve ir ao aluno (�
 
 /**
  * Rótulo do "Publicar" da pasta com o alcance: "Publicar alterações (2)" quando a contagem é conhecida
- * ({@link contagemDePendentes}); sem ela, "Publicar alterações". O nome acessível começa pelo rótulo visível (WCAG 2.5.3)
- * e diz a pasta.
+ * ({@link contagemDePendentes}); sem ela, ou com nada a publicar ("Tudo publicado", 11/12), "Publicar alterações".
+ * Com "Agendar" escolhido, "Agendar publicação (2)". O nome acessível começa pelo rótulo visível (WCAG 2.5.3) e diz a pasta.
  */
-export function rotuloDoPublicarDaPasta(planos: PlanosDaPasta | null, tituloDaPasta: string): { rotulo: string; rotuloAcessivel: string } {
+export function rotuloDoPublicarDaPasta(planos: PlanosDaPasta | null, tituloDaPasta: string, modo: ModoDaLiberacao = 'agora'): { rotulo: string; rotuloAcessivel: string } {
   const n = contagemDePendentes(planos);
-  const rotulo = n === null ? 'Publicar alterações' : `Publicar alterações (${n})`;
+  const base = modo === 'agendar' ? 'Agendar publicação' : 'Publicar alterações';
+  const rotulo = n === null || n === 0 ? base : `${base} (${n})`;
   return { rotulo, rotuloAcessivel: `${rotulo} da pasta ${tituloDaPasta}` };
 }
 
