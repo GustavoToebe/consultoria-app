@@ -70,6 +70,7 @@ Treino → Dieta → Mobilidade → Treino. "Pedidos" são os feitos do clique a
   no nome acessível e na dica, mas não à vista sem a cor. Sugestão para o design system: forma diferente para o rascunho
   (meio cheio ou vazado). Próximo: Gustavo decide.
 - O indicador do seletor anima `left`/`width` (180 ms) em vez de `transform`; troca por `translateX`/`scaleX` se pesar.
+- Testes lentos só na máquina carregada (11/12): `permissoes-da-equipe-01-12` com 2 workers, `VisualizadorPdf.test.tsx` (5 s, fora desta frente) e 1 caso da guarda `sem-faixa-vazia`. Gustavo (11/12): fica como pendência; a CI decide, e se falharem lá corrige-se a causa, sem mudar asserção. Registrado em "Pendências soltas" do índice.
 
 ## Evidências (11/12, estado local sem commit, base main + PR #247)
 - e2e (export da web com `--clear`, API simulada, 2 workers), no export final:
