@@ -157,7 +157,7 @@ export function CartaoSessao(p: Props) {
   </>;
   // Barra de 4 px na cor da marca à esquerda da faixa: onde a sessão começa (protótipo de 30/10). É identidade, não status.
   return (
-    <AlvoDeRolagem chave={s.uid}>
+    <AlvoDeRolagem chave={s.uid} style={estilos.cresce}>
       <View style={estilos.semMoldura} nativeID={idDaSessao(s.uid)}>
         <View style={[estilos.faixaSolta, { borderWidth: bordas.bloco, borderColor: p.comProblema ? cores.perigo : cores.borda, borderLeftWidth: BARRA_DA_SESSAO, borderLeftColor: marca }]}>{cabecalho}</View>
         {corpo}
@@ -242,7 +242,9 @@ const estilos = StyleSheet.create({
   nome: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },
   escolhas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   campoCurto: { width: 180 },
-  exercicios: { gap: espaco(1) },
-  semMoldura: { gap: espaco(2) },
+  exercicios: { gap: espaco(1), flexGrow: 1 },
+  semMoldura: { gap: espaco(2), flexGrow: 1 },
+  // A sessão fica com a sobra até a base da janela (11/12, editor vazio até a base): a "Monte esta sessão" cresce nela.
+  cresce: { flexGrow: 1 },
   faixaSolta: { borderRadius: RAIO, overflow: 'hidden' },
 });

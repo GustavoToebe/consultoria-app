@@ -42,7 +42,8 @@ export function SessaoVazia({ estado, aoNovoExercicio, aoNovoCardio, aoAbrirMode
     );
   }
   return (
-    <BlocoAdicionar titulo="Monte esta sessão" descricao="Adicione exercícios ou comece com um modelo pronto.">
+    // Cresce no vazio (11/12, editor vazio até a base): a sessão nova vai até a base da janela, com as ações no centro.
+    <BlocoAdicionar titulo="Monte esta sessão" descricao="Adicione exercícios ou comece com um modelo pronto." crescer={{}}>
       {/* Um destaque só por área (25/11): o exercício em `acao` (o `primario` é o Publicar da barra); o resto neutro. */}
       <BotaoDoBloco rotulo="Adicionar exercício" tipo="acao" Icone={Plus} aoTocar={aoNovoExercicio} />
       {aoAbrirModelos ? <BotaoDoBloco rotulo="Usar modelo" tipo="secundario" Icone={NotebookTabs} aoTocar={aoAbrirModelos} /> : null}

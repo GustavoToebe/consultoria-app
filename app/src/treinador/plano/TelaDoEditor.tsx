@@ -152,6 +152,13 @@ function RodapeFora({ children, estilo, estiloLargura }: { children: ReactNode; 
 
 const ContextoDaBarra = createContext<number | null>(null);
 
+/** Web: onde a coluna gruda, a altura medida da barra + 16 px (até a medida chegar, 80 px). No nativo, `undefined`. */
+export function useTopoAbaixoDaBarra(): number | undefined {
+  const altura = useContext(ContextoDaBarra);
+  if (Platform.OS !== 'web') return undefined;
+  return altura === null ? espaco(10) : altura + espaco(2);
+}
+
 /**
  * Web: o estilo da coluna que gruda logo abaixo da barra do editor (o inspetor do treino e da dieta, o índice do
  * questionário): topo = altura medida da barra + 16 px, e altura máxima até o fim da janela. Antes o topo era fixo em 80 px,
@@ -159,21 +166,26 @@ const ContextoDaBarra = createContext<number | null>(null);
  * exercício" cortado). Até a medida chegar vale o topo antigo. No nativo não há barra grudada: `undefined`.
  */
 export function useFixoAbaixoDaBarra(): ViewStyle | undefined {
-  const altura = useContext(ContextoDaBarra);
+  const topo = useTopoAbaixoDaBarra();
   const { height } = useWindowDimensions();
-  if (Platform.OS !== 'web') return undefined;
-  const topo = altura === null ? espaco(10) : altura + espaco(2);
+  if (topo === undefined) return undefined;
   return { position: 'sticky', top: topo, maxHeight: height - topo - espaco(2) } as unknown as ViewStyle;
 }
 
 /**
  * A coluna grudada abaixo da barra, para quem monta a `TelaDoEditor` (o hook só lê a medida dentro dela). `rola`: rola por
- * dentro quando passa da janela (o resumo do treino e o total do dia da dieta, por cima do conteúdo que passa embaixo).
+ * dentro quando passa da janela (o resumo do treino, o total do dia da dieta, as colunas da mobilidade), por cima do conteúdo
+ * que passa embaixo, com a barra fina do app (11/12, editor vazio até a base: `data-rolagem-fina` do `global.css`, sem as
+ * setas da nativa, nas cores do tema; clara no tema escuro com "Barras de rolagem escuras" desligada, a mesma condição do
+ * `color-scheme` do `_layout`).
  */
 export function FixoAbaixoDaBarra({ style, rola = false, ...resto }: ViewProps & { rola?: boolean }) {
   const fixo = useFixoAbaixoDaBarra();
+  const { modo, preferencias } = useTema();
   const rolagem = fixo && rola ? ({ zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle) : null;
-  return <View {...resto} style={[style, fixo, rolagem]} />;
+  // O `dataSet` do react-native-web vira `data-*` no DOM; não está no tipo da `View`.
+  const barra: object = rolagem ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
+  return <View {...resto} {...barra} style={[style, fixo, rolagem]} />;
 }
 
 /** Id no DOM (web) da barra grudada: `mostrarAbaixoDaBarra` e o índice do questionário medem a altura dela. */
@@ -243,7 +255,9 @@ function semFocoDebaixoDaBarra(barra: HTMLElement | null): (() => void) | undefi
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   rolagem: { flexGrow: 1, padding: espaco(2) },
-  conteudo: { width: '100%', alignSelf: 'center', gap: espaco(3) },
+  // `flexGrow` (11/12, editor vazio até a base): o conteúdo enche a rolagem até a base da janela, e o bloco de quem monta
+  // que também cresce (a linha das colunas da mobilidade, o vazio do treino) fica com a sobra em vez de deixá-la embaixo.
+  conteudo: { width: '100%', alignSelf: 'center', gap: espaco(3), flexGrow: 1 },
   largura: { width: '100%', alignSelf: 'center' },
   // A barra cobre também o recuo lateral da rolagem: o conteúdo que passa por baixo não aparece nas beiradas.
   barraGrudada: { marginHorizontal: -espaco(2), paddingHorizontal: espaco(2), paddingVertical: espaco(1), borderBottomWidth: 1, marginTop: -espaco(1.5) },

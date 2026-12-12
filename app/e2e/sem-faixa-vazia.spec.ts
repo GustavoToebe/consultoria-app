@@ -7,6 +7,7 @@ import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
+import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
@@ -20,6 +21,8 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    cada coluna fica a no máximo 24 px da base do contêiner. A segunda medida só via a parte visível e faixas de 60% da altura
  *    dela, e a faixa embaixo de uma coluna curta fica no fim da página e é mais baixa (a Marca passava). Sem pendência
  *    aceita desde 10/12: as 55 telas acusadas em 09/12 foram corrigidas, e a medida reprova em qualquer rota (exceto as de `excecao`).
+ * 4. nas rotas com `ateABase` (`base-da-janela.ts`, 11/12: os editores com o plano novo), a área de trabalho vai até a base da
+ *    janela, nenhuma caixa corta o conteúdo rolando por dentro havendo espaço e toda que rola tem a barra fina do app.
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -104,6 +107,12 @@ for (const rota of ROTAS_DO_PAINEL) {
         for (const c of colunas) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
+        }
+        // Quarta medida (só com `ateABase`), com a página no topo: até a base da janela, sem caixa que corta havendo espaço.
+        if (rota.ateABase) {
+          const base = await medirAteABase(pagina);
+          fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'base', base })}\n`);
+          for (const b of base) falhas.push(`menu ${menu}: ${b}`);
         }
         for (const f of faixas) falhas.push(`menu ${menu}: faixa vazia de ${f.largura} × ${f.altura} px a ${f.esquerda} px da esquerda da área (área de ${internas?.area} × ${internas?.altura})`);
         if (FOTOS && (process.env.SEM_FAIXA_FOTOS_TODAS || !ok || faixas.length || vaza)) {

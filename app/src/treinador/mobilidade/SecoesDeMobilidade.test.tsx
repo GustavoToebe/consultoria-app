@@ -31,7 +31,7 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
 }));
 jest.mock('../../ui/AlvoDeRolagem', () => ({ AlvoDeRolagem: (p: { children?: unknown }) => mockCaixa(p) }));
 jest.mock('../../ui/RolagemComTopo', () => ({ useRolagem: () => ({ rolarAte: () => undefined, registrar: () => undefined }) }));
-jest.mock('../plano/TelaDoEditor', () => ({ mostrarAbaixoDaBarra: () => undefined, useFixoAbaixoDaBarra: () => undefined, FixoAbaixoDaBarra: (p: { children?: unknown }) => mockCaixa(p) }));
+jest.mock('../plano/TelaDoEditor', () => ({ mostrarAbaixoDaBarra: () => undefined, useTopoAbaixoDaBarra: () => undefined, FixoAbaixoDaBarra: (p: { children?: unknown }) => mockCaixa(p) }));
 jest.mock('../plano/BarraDesfazer', () => ({ BarraDesfazer: () => null }));
 jest.mock('../plano/BlocoAdicionar', () => ({ BlocoAdicionar: (p: { children?: unknown }) => mockCaixa(p), BotaoDoBloco: (p: Parameters<typeof mockToque>[0]) => mockToque(p) }));
 jest.mock('../treino/ContadoresDoTreino', () => ({ ESPERA_DA_SELECAO: 0 }));

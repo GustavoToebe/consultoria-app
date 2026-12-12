@@ -61,6 +61,11 @@ export interface RotaDoPainel {
    */
   faixaAceitaEm?: Record<string, string>;
   /**
+   * Quarta medida (`base-da-janela.ts`, 11/12): a área de trabalho do editor vai até a base da janela (plano novo), nenhuma
+   * caixa rola por dentro cortando o conteúdo havendo espaço e toda que rola tem a barra fina do app. Soma-se às outras três.
+   */
+  ateABase?: boolean;
+  /**
    * Resoluções medidas além das cinco de sempre, só nesta rota (11/12: a revisão da atualização também em 1024×768 e
    * 1366×650, notebook pequeno e com pouca altura).
    */

@@ -57,10 +57,14 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   fixo?: number;
   papel?: 'button' | 'link';
+  /** A lista rola com a barra fina do app (`data-rolagem-fina` do `global.css`), não a nativa com setas (o editor de mobilidade, 11/12). */
+  rolagemFina?: boolean;
 }
 
-export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button' }: Props) {
-  const { cores, bordas } = useTema();
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button', rolagemFina = false }: Props) {
+  const { cores, bordas, modo, preferencias } = useTema();
+  // O `dataSet` do react-native-web vira `data-*` no DOM; clara no escuro com "Barras de rolagem escuras" desligada.
+  const barra: object = rolagemFina ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
   const fora = useRef<View>(null);
   const teto = useTetoNaJanela(fixo, fora);
   // `sticky` não está no tipo do React Native; o react-native-web o passa direto ao CSS.
@@ -69,7 +73,7 @@ export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo 
     <View ref={fora} role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style, grudado]}>
       <Cartao style={estilos.cartao}>
         <Texto variante="secao" style={estilos.titulo}>{titulo}</Texto>
-        <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.lista}>
+        <ScrollView {...barra} style={estilos.rolagem} contentContainerStyle={estilos.lista}>
           <View role="list" style={estilos.itens}>
             {itens.map((item, i) => <Item key={item.chave} item={item} ativo={i === atual} papel={papel} aoTocar={() => aoEscolher(i)} />)}
           </View>

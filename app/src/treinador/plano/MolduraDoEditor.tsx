@@ -280,7 +280,8 @@ const estilos = StyleSheet.create({
   barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   linhaDoSeletor: { flexBasis: '100%' },
   acoesVelhas: { opacity: 0, maxWidth: '100%' },
-  conteudo: { gap: espaco(3) },
+  // `flexGrow` (editor vazio até a base, 11/12): repassa a sobra da `TelaDoEditor` ao editor, que a dá ao bloco que cresce.
+  conteudo: { gap: espaco(3), flexGrow: 1 },
   esqueleto: { gap: espaco(3) },
   // Pulso de opacidade pelo CSS (web): sem Reanimated aqui, e nada se move.
   pulsando: Platform.OS === 'web' ? ({ animationKeyframes: [{ '0%': { opacity: 1 }, '50%': { opacity: 0.55 }, '100%': { opacity: 1 } }], animationDuration: '1.8s', animationIterationCount: 'infinite' } as object) : {},

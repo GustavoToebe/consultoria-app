@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { FileText, Pencil } from 'lucide-react-native';
+import { FileText, NotebookTabs, Pencil } from 'lucide-react-native';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -91,10 +91,11 @@ import { SeletorDeSessoes } from './SeletorDeSessoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { BlocoAdicionar } from '../plano/BlocoAdicionar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_EXERCICIOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
 import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
 import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
@@ -520,9 +521,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         </View>
       )}
       {unica ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoDeColar}</LinhaDeAcoes> : null}
+      {/* Plano novo (11/12, editor vazio até a base): o bloco tracejado que cresce até a base da janela, o mesmo da
+          mobilidade e da "Monte esta sessão", com o texto e a ação de antes; a sessão se adiciona no "+ Sessão" acima. */}
       {c.sessoes.length === 0 ? (
-        <Vazio texto="O plano ainda não tem sessões. Adicione uma ou comece de uma semana de treino pronta."
-          acao={unica ? undefined : { rotulo: 'Modelos prontos', aoTocar: () => setFolha({ tipo: 'modelos' }) }} />
+        <BlocoAdicionar titulo="O plano ainda não tem sessões" descricao="Adicione uma ou comece de uma semana de treino pronta." crescer={{}}>
+          {unica ? null : <Botao rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />}
+        </BlocoAdicionar>
       ) : null}
       {sessaoAtual ? <ComColunas>{(duas, tres) => <ListaArrastavel total={sessaoAtual.exercicios.length} aoSoltar={soltarExercicio}>{(arraste) => {
         // Com um grupo de exercícios escolhido, nenhum exercício fica realçado e o inspetor mostra o grupo.

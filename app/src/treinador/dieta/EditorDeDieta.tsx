@@ -586,7 +586,9 @@ const estilos = StyleSheet.create({
   // Lista (mestre) estreita: o inspetor fica com o resto (a opção aberta, em abas desde 19/11, tem uns 668 px em 1280 com o menu aberto).
   // `stretch` (30/11, correções): o cartão da coluna do editor termina na linha da coluna mais alta (regra de mesma altura
   // dos cartões numa linha), em vez de deixar 300 a 950 px vazios embaixo dele e acabar antes do "Total do dia".
-  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  // `flexGrow` (11/12, editor vazio até a base): com a dieta nova, a linha vai até a base da janela e a refeição ou o
+  // complemento aberto estica até ela.
+  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2), flexGrow: 1 },
   // 248 px de base (20/11 era 260, antes 280: a tabela de alimentos aparece em 1280 com o menu aberto; 25/11, a coluna
   // "Fibras (g)" numa linha só pediu mais 14 px); quase não cresce: a sobra vai à refeição.
   // Não estica até a linha (precisa ser mais baixa que ela para grudar ao rolar). A folga de 4 px, com a margem negativa
