@@ -1,5 +1,4 @@
 import { CalendarDays } from 'lucide-react-native';
-import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ResumoDoTreino } from '../../dominio/volumeDoTreino';
@@ -8,7 +7,7 @@ import { espaco } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Texto } from '../../ui/Texto';
-import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { usePainelRecolhivel } from '../plano/PainelRecolhivel';
 import { LinhaDeContagens, type Contagem } from '../plano/SeloContagem';
 import { contagensDaSessao } from './ContadoresDoTreino';
 import { BlocoDoCardio, SeriesPorGrupo, SeriesPorTipo } from './PecasDoResumo';
@@ -41,33 +40,28 @@ interface Props {
 export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false }: Props) {
   const { cores } = useTema();
   const painel = usePainelRecolhivel(PAINEL_DA_SEMANA, true);
-  const cartao = (botao: ReactNode, corpo?: ReactNode) => (
-    <Cartao faixa titulo="Resumo da semana" acoes={botao}
-      aoLadoDoTitulo={resumo.semDiaFixo ? <DicaDeTexto rotulo="Como a semana é contada" texto="Considera cada sessão uma vez na semana." /> : undefined}>
-      <LinhaDeContagens rotulo="Totais da semana" contagens={contagensDaSemana(resumo, semTrabalho)} />
-      {corpo}
-    </Cartao>
-  );
+  // 12/12: recolhe pela barra inteira, com o chevron colado ao título, como a "Configuração do plano" (`Cartao recolhivel`);
+  // os selos ficam na faixa, à vista também recolhido. O estado continua lembrado no aparelho.
   return (
-    <PainelRecolhivel painel={painel} nome="resumo da semana" lado="vertical" trilho={(expandir) => cartao(expandir)}>
-      {(recolher) => cartao(recolher, (
-        <View style={estilos.blocos}>
-          <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
-            <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
-            <SeriesPorGrupo grupos={resumo.porGrupoMuscular} coluna naSemana />
-          </View>
-          {semTipos ? null : (
-            <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
-              <Texto variante="rotulo" cor="suave">Séries por tipo</Texto>
-              <SeriesPorTipo porTipo={resumo.porTipo} coluna />
-            </View>
-          )}
-          <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
-            <BlocoDoCardio cardio={resumo.cardio} naSemana />
-          </View>
+    <Cartao faixa titulo="Resumo da semana" recolhivel recolhido={painel.recolhido} aoAlternar={painel.alternar}
+      aoLadoDoTitulo={resumo.semDiaFixo ? <DicaDeTexto rotulo="Como a semana é contada" texto="Considera cada sessão uma vez na semana." /> : undefined}
+      resumo={<LinhaDeContagens rotulo="Totais da semana" contagens={contagensDaSemana(resumo, semTrabalho)} />}>
+      <View style={estilos.blocos}>
+        <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
+          <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
+          <SeriesPorGrupo grupos={resumo.porGrupoMuscular} coluna naSemana />
         </View>
-      ))}
-    </PainelRecolhivel>
+        {semTipos ? null : (
+          <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
+            <Texto variante="rotulo" cor="suave">Séries por tipo</Texto>
+            <SeriesPorTipo porTipo={resumo.porTipo} coluna />
+          </View>
+        )}
+        <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
+          <BlocoDoCardio cardio={resumo.cardio} naSemana />
+        </View>
+      </View>
+    </Cartao>
   );
 }
 

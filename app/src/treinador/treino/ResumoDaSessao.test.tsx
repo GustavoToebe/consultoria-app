@@ -1,3 +1,4 @@
+import type { ReactTestInstance } from 'react-test-renderer';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
@@ -32,7 +33,9 @@ const ponto = (b: number): PontoParaRevisar => ({
 function montar(props: Partial<Parameters<typeof ResumoDaSessao>[0]> = {}) {
   let raiz!: Raiz;
   Renderer.act(() => { raiz = Renderer.create(<ResumoDaSessao resumo={RESUMO} {...props} />); });
-  const textos = () => raiz.root.findAllByType(RN.Text).map((t) => String(t.props.children));
+  // O texto de cada nó com os aninhados juntos (a faixa dos totais põe "7\nexercícios" num nó só, 12/12), espaço normalizado.
+  const textoDoNo = (t: ReactTestInstance): string => t.children.map((c) => (typeof c === 'string' ? c : textoDoNo(c))).join('');
+  const textos = () => raiz.root.findAllByType(RN.Text).map((t) => textoDoNo(t).replace(/\s+/g, ' '));
   return { raiz, textos };
 }
 

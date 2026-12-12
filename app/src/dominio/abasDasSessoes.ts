@@ -1,5 +1,4 @@
 import type { Configuracao, Sessao } from '../api/tipos';
-import { textoDosTotaisDaSessao } from './contagemDoTreino';
 import { DIAS_CURTOS, DIAS_SEMANA, rotuloDaSessao } from './editorTreino';
 import type { ResumoDaSessaoPorContagem } from './inspetorDoTreino';
 import { motivosAvancados } from './modoSimples';
@@ -42,14 +41,6 @@ export function partesDaSessao(s: Sessao, posicao: number): PartesDaSessao {
 /** "Segunda · Treino" ("Sem dia fixo" ou "3x na semana" sem dia). */
 export function diaETipoDaSessao(s: Sessao): string {
   return `${rotuloDoDia(s)} · ${rotuloDoTipo(s)}`;
-}
-
-/**
- * Linha do cabeçalho da sessão: "Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho". `semTrabalho` (Simples
- * com a sessão toda simples, `sessaoTodaSimples`): "… · 7 exercícios · 7 séries", sem o "de trabalho" que repetiria o total.
- */
-export function linhaDaSessao(s: Sessao, r: Pick<ResumoDaSessaoPorContagem, 'exercicios' | 'series' | 'seriesDeTrabalho'>, semTrabalho = false): string {
-  return `${diaETipoDaSessao(s)} · ${semTrabalho ? totaisSemTrabalho(r) : textoDosTotaisDaSessao(r)}`;
 }
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;

@@ -14,6 +14,8 @@ interface Props {
   contexto?: string;
   /** Linha de resumo do item fechado ("2×10 · com vídeo"). */
   resumo?: string;
+  /** Contagens do item fechado em selos (`LinhaDeContagens`, 12/12: "3 itens" e "2 opções" da refeição), abaixo do título. */
+  contagens?: ReactNode;
   /**
    * Embaixo do título e das ações, na largura toda, aberto ou fechado: o que a linha de texto não carrega (o subtotal da
    * refeição com P/C/G, C66). Não abre nem fecha o item.
@@ -40,13 +42,14 @@ interface Props {
  * gramática em todos os editores (padrão das telas de 19/10): título e resumo (tocar abre/fecha) · setas ↑↓ = mover ·
  * chevron = abrir/fechar · remover. O chevron nunca move e a seta nunca abre. Sem `aoAlternar`, o título é só texto.
  */
-export function CabecalhoDoItem({ titulo, contexto, resumo, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
+export function CabecalhoDoItem({ titulo, contexto, resumo, contagens, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
   const { cores } = useTema();
   const Seta = aberto ? ChevronUp : ChevronDown;
   const textos = <>
     {contexto ? <Texto variante="pequeno" numerico>{contexto}</Texto> : null}
     <Texto variante="bloco" nivel={aoAlternar ? undefined : 3} style={estilos.titulo}>{titulo}</Texto>
     {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
+    {contagens ? <View style={estilos.contagens}>{contagens}</View> : null}
     {selo ? <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View> : null}
   </>;
   const estiloDaFaixa = faixa && [estilos.faixa, { backgroundColor: cores.superficie3, borderColor: cores.borda }];
@@ -85,6 +88,7 @@ const estilos = StyleSheet.create({
   textos: { flex: 1, minHeight: ALVO_TOQUE, justifyContent: 'center', gap: 1 },
   titulo: { fontSize: 16, lineHeight: 22 },
   selo: { flexDirection: 'row', marginTop: 2 },
+  contagens: { marginTop: 2 },
   detalhe: { paddingBottom: espaco(0.5) },
   acoes: { flexDirection: 'row', alignItems: 'center' },
 });

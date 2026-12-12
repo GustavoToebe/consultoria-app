@@ -91,7 +91,7 @@ const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal') => (unidade =
  * (número de 30, o `destaque` dos indicadores); senão 22. `flexGrow`: a célula da grade estica e todos da linha ficam com a
  * mesma altura.
  */
-function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, grande }: {
+export function Ladrilho({ rotulo, valor, unidade, acessivel, cor, nota, grande }: {
   rotulo: string; valor: number | null; unidade: 'g' | 'kcal'; acessivel: string; cor?: CorDoMacro; nota?: string; grande: boolean;
 }) {
   const { cores, identificacao, variante } = useTema();

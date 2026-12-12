@@ -31,6 +31,9 @@ const modelo = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel
   ({ arquivo: MODELO_ID, nome: `Modelo · ${nome}`, caminho: `/treinador/planejamento/modelo/${id}/editar`, api: ROTAS_DO_PLANEJAMENTO, pronta });
 const modeloVer = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: MODELO_VER, nome: `Modelo · ${nome} · visualização`, caminho: `/treinador/planejamento/modelo/${id}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+/** Os painéis `chaves` já recolhidos neste aparelho (a preferência `paineisRecolhidos`), antes de abrir a rota. */
+const recolhidos = (...chaves: string[]) => (page: Page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
+  [TREINADOR.id, chaves] as const);
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 /** O item aberto da mobilidade (11/12): abre o 1º item da seção em edição; a medida vê os campos na largura do item. */
@@ -63,6 +66,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   modelo('Receita de séries', MODELO.SERIES.id, /85% a 90% da WS/),
   modelo('Metodologia', MODELO.METODOLOGIA.id, 'Top set'),
   modelo('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
+  { ...modelo('Dieta · lista recolhida', MODELO.PLANO_DIETA.id, /Lanche da tarde/), preparar: recolhidos('editor:lista-de-refeicoes') },
+  { ...modelo('Dieta · resumo da semana recolhido', MODELO.PLANO_DIETA.id, /Lanche da tarde/), preparar: recolhidos('editor:resumo-da-semana-dieta') },
   modelo('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
   modelo('Pacote', MODELO.PASTA_PLANO.id, /Mobilidade fictícia geral/),
   modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
@@ -90,6 +95,12 @@ export const ROTAS_B: RotaDoPainel[] = [
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:lista-de-exercicios', 'editor:adicionar-exercicio', 'editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  // A coluna da lista da dieta recolhida (12/12): o trilho com os números; a refeição fica com a largura.
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · lista recolhida', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:lista-de-refeicoes') },
+  // O "Resumo da semana" da dieta recolhido (12/12): só a faixa com os selos.
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:resumo-da-semana-dieta') },
   // 12/12: a folha "Lista de compras" aberta, medida por dentro: opções das refeições (~35%) ao lado da lista (~65%). Sem
   // grupo nos fatores (`GET /alimentos/fatores` vazio), os 10 itens caem num grupo só, o caso em que sobrava a metade direita.
   {
@@ -110,6 +121,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Visualização do plano do aluno (Frente 4, `/:id`): o treino já com a tela própria (passo 2); dieta e mobilidade
   // ainda com a leitura de antes, até os passos 4 e 5 ----
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura' },
+  // O "Resumo da semana" na visualização (12/12) recolhido: só a faixa com os selos.
+  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo da semana recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES,
+    pronta: 'Somente leitura', preparar: recolhidos('editor:resumo-da-semana') },
   // O "Resumo da sessão" recolhido: o botão de expandir vai ao cabeçalho da sessão e a grade fica com a largura toda.
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
@@ -122,6 +136,8 @@ export const ROTAS_B: RotaDoPainel[] = [
       [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
   // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:resumo-da-semana-dieta') },
   modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
   modeloVer('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
 

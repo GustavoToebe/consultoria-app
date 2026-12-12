@@ -1,4 +1,3 @@
-import { Apple, UtensilsCrossed } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,8 +11,10 @@ import { Vazio } from '../../ui/Estados';
 import { AbasDasOpcoes } from '../../ui/MarcadorDeOpcao';
 import { Texto } from '../../ui/Texto';
 import { TituloComContagens } from '../plano/SeloContagem';
+import { contagensDasRefeicoes } from './CartaoRefeicao';
 import { ComplementosEmLeitura } from './ComplementosEmLeitura';
 import { RefeicaoEmLeitura } from './RefeicaoEmLeitura';
+import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
 import { TotalDoDia } from './TotalDoDia';
 
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -52,7 +53,6 @@ export function DietaEmLeitura({ conteudo: c, titulo, dados, unica = false, outr
   ];
   // O "Por refeição" e o "Mostrar o primeiro" só rolam até a refeição: aqui todas já estão abertas.
   const total = <TotalDoDia refeicoes={refs} rotulo={secao.rotulo} semValor={itensSemValorNoTotal(refs)} aoAbrirRefeicao={() => undefined} />;
-  const itens = refs.reduce((n, r) => n + r.opcoes.reduce((m, o) => m + o.itens.length, 0), 0);
 
   return (
     <>
@@ -68,6 +68,9 @@ export function DietaEmLeitura({ conteudo: c, titulo, dados, unica = false, outr
           </View>
         </Cartao>
       ) : null}
+
+      {/* Resumo da semana (12/12): o mesmo cartão do editor, entre o plano e as variações/refeições. */}
+      {unica ? null : <ResumoDaSemanaDaDieta conteudo={c} />}
 
       {!unica && c.variacoes.length ? (
         <View style={estilos.variacoes}>
@@ -88,10 +91,7 @@ export function DietaEmLeitura({ conteudo: c, titulo, dados, unica = false, outr
       {!unica && refs.length > 0 ? total : null}
 
       {unica ? null : (
-        <TituloComContagens titulo="Refeições" contagens={[
-          { texto: contar(refs.length, 'refeição', 'refeições'), Icone: UtensilsCrossed, cor: 'AZUL' },
-          { texto: contar(itens, 'item', 'itens'), Icone: Apple, cor: 'CIANO' },
-        ]} />
+        <TituloComContagens titulo="Refeições" contagens={contagensDasRefeicoes(refs)} />
       )}
       {refs.length === 0 ? (
         <Vazio titulo="Sem refeições" texto={secao.rotulo ? 'Esta variação ainda não tem refeições.' : unica ? 'Este modelo ainda não tem a refeição.' : 'Esta dieta ainda não tem refeições.'} />

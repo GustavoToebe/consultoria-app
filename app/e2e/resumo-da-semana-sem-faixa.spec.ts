@@ -30,7 +30,7 @@ for (const rota of ROTAS) {
         await pagina.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['editor:resumo-da-semana'] })), TREINADOR.id);
         const api = await abrirRota(pagina, rota, resolucao, menuRecolhido);
         await expect(pagina.getByText(rota.pronta as string).first()).toBeVisible();
-        await expect(pagina.getByRole('button', { name: 'Expandir resumo da semana', exact: true })).toBeVisible();
+        await expect(pagina.getByRole('button', { name: 'Resumo da semana, recolhido', exact: true })).toBeVisible();
         await pagina.waitForLoadState('networkidle');
         await pagina.waitForTimeout(500);
         const menu = menuRecolhido ? 'recolhido' : 'aberto';

@@ -88,6 +88,19 @@ describe('preencher', () => {
   it('sem a prop, o corpo não cresce', () => expect(crescimentoDoCorpo()).toBeUndefined());
 });
 
+it('com aoAlternar o estado é de quem chama: tocar no título só avisa (12/12)', () => {
+  const aoAlternar = jest.fn();
+  let r!: ReactTestRenderer;
+  act(() => { r = create(<Cartao titulo="Resumo da semana" recolhivel recolhido={false} aoAlternar={aoAlternar}><View testID="corpo" /></Cartao>); });
+  act(() => botao(r).props.onPress());
+  expect(aoAlternar).toHaveBeenCalledTimes(1);
+  expect(botao(r).props.accessibilityState).toEqual({ expanded: true });
+  expect(corpo(r)).toBe(1);
+  act(() => r.update(<Cartao titulo="Resumo da semana" recolhivel recolhido aoAlternar={aoAlternar}><View testID="corpo" /></Cartao>));
+  expect(botao(r).props.accessibilityState).toEqual({ expanded: false });
+  expect(corpo(r)).toBe(0);
+});
+
 it('sem recolhivel não há botão e o corpo aparece', () => {
   const r = montar({});
   expect(botao(r)).toBeUndefined();
