@@ -73,15 +73,16 @@ for (const largura of LARGURAS) for (const tema of TEMAS) {
     }));
     const [a, b, c] = caixas;
     if (largura >= 768) {
-      // Mesma linha (topos iguais, com folga de 2 px) e na ordem: Continuar editando · Sair sem salvar · Salvar e sair.
+      // Mesma linha (topos iguais, com folga de 2 px). Ordem da janela única (pedido de 11/12): Sair sem salvar à esquerda,
+      // separado; Continuar editando · Salvar e sair à direita.
       expect(Math.abs(a.y - b.y)).toBeLessThan(2);
       expect(Math.abs(b.y - c.y)).toBeLessThan(2);
-      expect(a.x).toBeLessThan(b.x);
-      expect(b.x).toBeLessThan(c.x);
+      expect(b.x).toBeLessThan(a.x);
+      expect(a.x).toBeLessThan(c.x);
     } else {
-      // Celular: empilhados, a ação principal em cima.
-      expect(c.y).toBeLessThan(b.y);
-      expect(b.y).toBeLessThan(a.y);
+      // Celular: empilhados, a ação principal em cima, Continuar editando no meio e Sair sem salvar embaixo (pedido de 11/12).
+      expect(c.y).toBeLessThan(a.y);
+      expect(a.y).toBeLessThan(b.y);
     }
     const limite = (await painel.boundingBox())!;
     for (const x of caixas) { expect(x.x).toBeGreaterThanOrEqual(limite.x - 1); expect(x.x + x.width).toBeLessThanOrEqual(limite.x + limite.width + 1); }

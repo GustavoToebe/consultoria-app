@@ -193,7 +193,7 @@ class AlimentosDaImportacaoTest {
 
     private ConfirmacaoDaImportacaoAssistida confirmacao(BibliotecaService biblioteca) {
         return new ConfirmacaoDaImportacaoAssistida(null, null, null, null, null, null, null, null, null, null, null,
-                null, null, mock(PlatformTransactionManager.class), alimentos, biblioteca);
+                null, null, mock(PlatformTransactionManager.class), alimentos, biblioteca, null);
     }
 
     private static Alimento alimento(String nome, String base, String kcal, Alimento.Tipo tipo) {

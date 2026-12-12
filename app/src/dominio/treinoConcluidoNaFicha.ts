@@ -1,6 +1,8 @@
 import type { DiaDeTreino, MidiaDaSessao, NotaDoExercicioParaTreinador, SerieFeita, SessaoConcluidaDoServidor, TrocaDeExercicio } from '../api/tipos';
 import { dataEmBrasilia, horaEmBrasilia } from './agendaPresencial';
 import { foiEmPlacas, textoDoRegistro } from './cargaEmPlacas';
+import { corDoTipoDeSerie } from './corDaSerie';
+import type { SeloDaSerie } from './prescritoDaAtualizacao';
 import { textoSerie } from './relatorio';
 import { textoDaTroca } from './trocasDeExercicio';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
@@ -86,6 +88,8 @@ export interface NotaNaLinha { texto: string | null }
 
 export interface ExercicioDoTreino {
   chave: string;
+  /** O exercício da biblioteca (liga o recorde do treino ao cartão do exercício); nulo sem a biblioteca. */
+  exercicioId: string | null;
   nome: string;
   series: SerieFeita[];
   nota: NotaNaLinha | null;
@@ -118,13 +122,13 @@ export function exerciciosDoTreino(
     return { texto: textos.length ? textos.join('\n') : null };
   };
   const sessao = dias.find((d) => d.data === s.data)?.sessoes.find((x) => x.planoVersaoId === s.planoVersaoId && x.sessaoUid === s.sessaoUid);
-  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, nome: nomeDe(e), series: e.series, nota: notaDe(e.exercicioUid) }));
+  const registrados = (sessao?.exercicios ?? []).map((e) => ({ chave: e.exercicioUid, exercicioId: e.exercicioId, nome: nomeDe(e), series: e.series, nota: notaDe(e.exercicioUid) }));
   const vistos = new Set(registrados.map((e) => e.chave));
   const soComNota: ExercicioDoTreino[] = [];
   for (const n of daSessao) {
     if (vistos.has(n.exercicioUid)) continue;
     vistos.add(n.exercicioUid);
-    soComNota.push({ chave: n.exercicioUid, nome: n.exercicioNome?.trim() || 'Exercício', series: [], nota: notaDe(n.exercicioUid) });
+    soComNota.push({ chave: n.exercicioUid, exercicioId: n.exercicioId, nome: n.exercicioNome?.trim() || 'Exercício', series: [], nota: notaDe(n.exercicioUid) });
   }
   return [...registrados, ...soComNota];
 }
@@ -136,6 +140,19 @@ export function exerciciosDoTreino(
 export function textoDaSerieFeita(s: SerieFeita, unidade: UnidadeDeCarga): string {
   if (s.etapas || !foiEmPlacas(s)) return textoSerie(s, unidade);
   return `${s.tipo?.trim() || 'Série'} ${textoDoRegistro(s, unidade, 'treinador')} × ${s.repeticoes ?? (s.concluida ? 'sem repetições' : '—')}`;
+}
+
+/**
+ * As séries feitas como os selos da "Prescrição no envio" (`SeloDaSerieNaTela`, 11/12): um selo por série, com o texto do
+ * registro ("Feeder 33,5 kg × 5", "Working 48 kg × 7+4 = 11" no rest-pause) e a cor do tipo. `tipo` da série feita é o NOME
+ * (a API manda o nome da metodologia), então a cor vem do papel: um tipo criado pelo treinador ou o Top set ficam na cor do
+ * papel, e série sem papel (cardio, histórico antigo) fica neutra.
+ */
+export function selosDasSeriesFeitas(series: readonly SerieFeita[], unidade: UnidadeDeCarga): SeloDaSerie[] {
+  return series.map((s, i) => {
+    const texto = textoDaSerieFeita(s, unidade);
+    return { chave: s.id || `${s.serieUid}:${i}`, texto, dica: texto, cor: corDoTipoDeSerie(null, s.papel) };
+  });
 }
 
 /** "0:12" (o vídeo tem até 30 s; até 59:59 por garantia). */
@@ -153,3 +170,8 @@ export function separarMidias(midias: readonly MidiaDaSessao[]): { fotos: MidiaD
 
 /** "Foto 2 de 4" (nome acessível da miniatura e título da foto aberta). */
 export const rotuloDaFoto = (indice: number, total: number) => `Foto ${indice + 1} de ${total}`;
+
+/** Exercício com recorde neste treino (o 🏆 ao lado do nome no registro aberto): pelo exercício da biblioteca. */
+export function comRecorde(e: Pick<ExercicioDoTreino, 'exercicioId'>, recordes: readonly { exercicioId: string }[]): boolean {
+  return !!e.exercicioId && recordes.some((r) => r.exercicioId === e.exercicioId);
+}

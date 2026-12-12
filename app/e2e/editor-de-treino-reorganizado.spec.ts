@@ -105,6 +105,9 @@ test.describe('PC (1280)', () => {
     expect(a!.height).toBeGreaterThanOrEqual(44);
 
     // Visual-ponytail (17/11): sanfona (botões com `aria-expanded`); as setas movem o foco entre as linhas, Enter e Espaço abrem.
+    // Nada nasce aberto (11/12): abre o 1º pelo toque.
+    await expect(bloco(page, 1)).toHaveAttribute('aria-expanded', 'false');
+    await bloco(page, 1).click();
     await bloco(page, 1).focus();
     await expect(bloco(page, 1)).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('ArrowDown');
@@ -353,6 +356,9 @@ for (const largura of [390, 768, 1280, 1920]) {
       }
       // Séries no padrão da dieta (19/11): a linha aberta e o editor formam um bloco só, de fundo levemente tingido (claro
       // no claro, escuro no escuro, prova que o tema valeu), sem o marcador "Editando" (ele fica só no item da lista mestre).
+      // Nada nasce aberto (11/12): abre o 1º.
+      await expect(page.getByTestId('bloco-aberto')).toHaveCount(0);
+      await bloco(page, 1).click();
       const escolhida = linhaDaSerie(page, /^Série \d/, true);
       const fundo = await page.getByTestId('bloco-aberto').evaluate((e) => getComputedStyle(e).backgroundColor);
       const soma = (fundo.match(/\d+/g) ?? []).slice(0, 3).reduce((t, v) => t + Number(v), 0);

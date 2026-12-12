@@ -123,6 +123,7 @@ public class GravacaoDaPlanilha {
     private final JsonMapper json;
     private final GuardaDasRespostas guarda;
     private final LinhasDaImportacao linhas;
+    private final br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes;
     private final EntityManager entityManager;
     private final TransactionTemplate leituraDaConsultoria;
     private final TransactionTemplate gravacao;
@@ -135,7 +136,9 @@ public class GravacaoDaPlanilha {
                               VideoUrls videos, ValidadorTreino validador, JsonMapper json, GuardaDasRespostas guarda,
                               LimiteDoTreinador limiteDoTreinador, AcessoAutomaticoDoAluno acessoAutomatico,
                               LinhasDaImportacao linhas, EntityManager entityManager, PlatformTransactionManager transacoes,
-                              br.com.treinos.api.auth.UsuarioRepository usuarios) {
+                              br.com.treinos.api.auth.UsuarioRepository usuarios,
+                              br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes) {
+        this.atualizacoes = atualizacoes;
         this.usuarios = usuarios;
         this.limiteDoTreinador = limiteDoTreinador;
         this.acessoAutomatico = acessoAutomatico;
@@ -281,6 +284,8 @@ public class GravacaoDaPlanilha {
                 PastaPlano pasta = new PastaPlano(alunoId, MontagemDaImportacao.TITULO_PASTA, null, null);
                 pasta.marcarImportacao(id);
                 pastas.save(pasta);
+                // A lista padrão da consultoria; sem período, ainda sem ocorrências (nascem quando o treinador der o período).
+                atualizacoes.receberPadrao(pasta);
                 if (p.treino() != null) {
                     PlanoTreino t = new PlanoTreino(alunoId, titulo("Treino de ", p.nome()), null, null,
                             json.writeValueAsString(p.treino()));

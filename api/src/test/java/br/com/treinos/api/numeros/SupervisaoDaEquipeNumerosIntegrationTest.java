@@ -121,9 +121,10 @@ class SupervisaoDaEquipeNumerosIntegrationTest extends AbstractIntegrationTest {
         UUID pasta = UUID.randomUUID();
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício',?,?)",
                 pasta, consultoria, aluno, data.minusDays(27), data);
-        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,respostas,enviada_em,"
-                        + "atraso_ate,questionario_versao_id) values (?,?,?,?,?,?,'{}'::jsonb,?,null,?)",
-                UUID.randomUUID(), consultoria, aluno, pasta, data, estado, enviadaEm, enviadaEm == null ? null : versao);
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,respostas,enviada_em,"
+                        + "atraso_ate,questionario_versao_id) values (?,?,?,?,(select id from atualizacao_item where pasta_id = ?),?,?,'{}'::jsonb,?,null,?)",
+                UUID.randomUUID(), consultoria, aluno, pasta, pasta, data, estado, enviadaEm, enviadaEm == null ? null : versao);
         banco.update("insert into plano_treino(id,consultoria_id,aluno_id,titulo,fim,rascunho,versao_publicada,versao_liberada,publicado_em,pasta_id) "
                 + "values (?,?,?,'Plano fictício',?,'{}'::jsonb,1,1,now(),?)", UUID.randomUUID(), consultoria, aluno, data, pasta);
     }

@@ -89,3 +89,20 @@ describe('"Salvar e sair" da guarda (R1128-C03, 01/12)', () => {
     expect(depois).not.toHaveBeenCalled();
   });
 });
+
+describe('o que a pergunta diz da tela pendente (11/12)', () => {
+  it('nome e alterações só com uma tela pendente, lidos na hora', () => {
+    const g = criarGuarda(jest.fn());
+    expect(g.sobrePendente()).toBeNull();
+    let nome = 'Treino A';
+    const soltarA = g.registrar('a', undefined, () => ({ nome }));
+    nome = 'Treino B';
+    expect(g.sobrePendente()).toEqual({ nome: 'Treino B' });
+    const soltarB = g.registrar('b', undefined, () => ({ nome: 'Outro' }));
+    expect(g.sobrePendente()).toBeNull();
+    soltarB();
+    soltarA();
+    g.registrar('c');
+    expect(g.sobrePendente()).toBeNull();
+  });
+});

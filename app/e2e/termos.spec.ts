@@ -10,9 +10,9 @@ import { abrirAceiteDoAluno, abrirTermosDaEquipe, COLCHETE_DE_MODELO, TERMOS, TE
  *   "Baixar PDF" à direita;
  * - abas "Termo de uso | Aviso de privacidade", um documento por vez, a aba no link (`?aba=aviso-de-privacidade`) e a troca
  *   voltando ao começo do documento;
- * - até três áreas centralizadas, no máximo 1400 (`dominio/colunasDosTermos`): índice "Nesta página" parado na lateral |
- *   texto em uma coluna de até 720 | notas do advogado (só equipe, só com notas). No estreito, "Ir para seção" no topo e
- *   as notas acima das abas.
+ * - até três áreas, no máximo 1400 (`dominio/colunasDosTermos`): índice "Nesta página" parado na lateral | texto em uma
+ *   coluna de até 720 | notas do advogado (só equipe, só com notas). No estreito, "Ir para seção" no topo e as notas acima
+ *   das abas. Centralizadas na rota inteira e na releitura do aluno; no item de Configurações, encostadas no menu (11/12).
  * O aluno, a página pública, o aceite e o PDF nunca mostram as notas. Os textos são os `.md` reais da API (`termos-falsos.ts`);
  * o contato é fictício. A comparação palavra por palavra com a base fica em `termos-texto.spec.ts`.
  * Substitui o spec de 28/11 e 08/12 (três colunas coladas à esquerda e os dois documentos lado a lado de 2560 em diante): o
@@ -30,6 +30,15 @@ const margens = (el: Element) => {
   const p = el.parentElement!.getBoundingClientRect();
   return { esquerda: b.left - p.left, direita: p.right - b.right, largura: b.width };
 };
+
+/**
+ * Item de Configurações (menu ao lado, a partir de 1024): o bloco encosta à esquerda da área do item, a sobra fica à direita.
+ * Em 390 não há menu (vai para a rota inteira) e o bloco fica centralizado como em `/treinador/termos`.
+ */
+function encostadoNoMenu(bloco: { esquerda: number; direita: number }, largura: number) {
+  if (largura >= 1024) expect(bloco.esquerda).toBeLessThanOrEqual(2);
+  else expect(Math.abs(bloco.esquerda - bloco.direita)).toBeLessThanOrEqual(2);
+}
 
 /** O índice inteiro dentro da janela (o cartão nunca passa da base: a lista rola por dentro). */
 async function cabeNaJanela(indice: Locator) {
@@ -60,12 +69,13 @@ async function simularImpressao(page: Page) {
 }
 
 // Arranjo pela largura do item de Configurações (menu aberto, lista de 300 à esquerda): 390 é a rota inteira, 1280 (~700)
-// e 1366 (~776) só o texto; de 1920 (~1330) em diante índice | texto | notas, centralizados e parados em 1400.
+// e 1366 (~776) só o texto; de 1920 (~1330) em diante índice | texto | notas, parados em 1400. Ao lado do menu o bloco
+// encosta à esquerda e a sobra fica só à direita (Gustavo, 11/12); a rota inteira (390 aqui) continua centralizada.
 const ARRANJO = { 390: 'texto', 1280: 'texto', 1366: 'texto', 1920: 'notas', 2560: 'notas', 3440: 'notas' } as const;
 for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
   const arranjo = ARRANJO[largura];
   test.describe(`termos da equipe (${largura}px)`, () => {
-    test('cabeçalho, abas no link, coluna de leitura centralizada, índice e notas', async ({ page }) => {
+    test('cabeçalho, abas no link, coluna de leitura ao lado do menu, índice e notas', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirTermosDaEquipe(page, largura, 'CLARO');
       const h1 = page.getByRole('heading', { level: 1, name: 'Termos e privacidade' });
       await expect(h1).toBeVisible();
@@ -102,10 +112,14 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       expect(corpo.entrelinha / corpo.tamanho).toBeGreaterThanOrEqual(1.55);
       expect(corpo.entrelinha / corpo.tamanho).toBeLessThanOrEqual(1.7);
 
-      // Centralizado na área do item, sem sobra de um lado só e sem passar de 1400.
+      // Sem passar de 1400; no item de Configurações, colado à esquerda (junto do menu) com a sobra só à direita.
       const bloco = await page.getByTestId('bloco-dos-termos').evaluate(margens);
-      expect(Math.abs(bloco.esquerda - bloco.direita)).toBeLessThanOrEqual(2);
+      encostadoNoMenu(bloco, largura);
       expect(bloco.largura).toBeLessThanOrEqual(1400);
+      if (largura >= 2560) {
+        expect(bloco.largura).toBeGreaterThanOrEqual(1398);
+        expect(bloco.direita).toBeGreaterThan(400);
+      }
 
       const indice = page.getByRole('navigation', { name: 'Nesta página' });
       const notas = page.getByRole('complementary', { name: 'Notas para a revisão do advogado' });
@@ -230,15 +244,14 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440] as const) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('texto sem seções e sem notas: nada de índice vazio nem de "Ir para seção", e o texto centralizado', async ({ page }) => {
+    test('texto sem seções e sem notas: nada de índice vazio nem de "Ir para seção", e o texto ao lado do menu', async ({ page }) => {
       const vazio = { ...TERMOS, notasInternas: [], documentos: TERMOS.documentos.map((d) => ({ ...d, texto: 'Texto fictício sem seções.' })) };
       const { errosDaPagina } = await abrirTermosDaEquipe(page, largura, 'CLARO', { 'GET /termos': { corpo: vazio } });
       await expect(page.getByText('Texto fictício sem seções.')).toHaveCount(1);
       await expect(page.getByRole('navigation', { name: 'Nesta página' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Ir para seção' })).toHaveCount(0);
       await expect(page.getByRole('complementary', { name: 'Notas para a revisão do advogado' })).toHaveCount(0);
-      const bloco = await page.getByTestId('bloco-dos-termos').evaluate(margens);
-      expect(Math.abs(bloco.esquerda - bloco.direita)).toBeLessThanOrEqual(2);
+      encostadoNoMenu(await page.getByTestId('bloco-dos-termos').evaluate(margens), largura);
       expect(errosDaPagina).toEqual([]);
     });
   });

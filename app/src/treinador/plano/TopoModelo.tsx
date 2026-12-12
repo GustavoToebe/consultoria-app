@@ -131,7 +131,7 @@ export function TopoDoModelo({ cabecalho, validacao, situacao, salvoAs, mensagem
   const [aberta, setAberta] = useState<PreviaDoPlano | null>(null);
   const janela = useWindowDimensions().width;
   const estreito = janela < LARGURA_MENU_LATERAL;
-  // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa do `TopoDoTreino`).
+  // Até medir, a janela menos o menu aberto e o recuo (a mesma estimativa do `TopoDoPlano`).
   const [largura, setLargura] = useState<number | null>(null);
   const comRotulo = !estreito && (largura ?? janela - (janela >= LARGURA_MENU_EXPANDIDO ? 240 : 88) - 32) >= CABE_O_ROTULO_DA_PREVIA;
   const aplicavel = !!receita && usoDoModelo(receita.tipo).aplicavel && podeAplicarModelo(receita.tipo, pode);

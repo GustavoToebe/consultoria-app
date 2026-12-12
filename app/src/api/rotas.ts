@@ -82,7 +82,7 @@ import type {
 } from './agendaTipos';
 import type {
   Atualizacao,
-  AtualizacaoDaLista, PaginaDeAtualizacoes,
+  AtualizacaoDaLista, PaginaDeAtualizacoes, ItemDeAtualizacao, OcorrenciaDaPasta,
   AtividadeRecente,
   EvolucaoRespostas,
   ConfiguracaoDeFotos,
@@ -266,8 +266,12 @@ export const atualizacaoAluno = () => requisicao<Atualizacao>('/aluno/atualizaca
 export const atualizacoesAluno = () => requisicao<Atualizacao[]>('/aluno/atualizacoes');
 export const detalheAtualizacaoAluno = (id: string) => requisicao<Atualizacao>(`/aluno/atualizacoes/${seg(id)}`);
 /** A API confere o id da versão respondida: se o treinador publicou outra no meio, responde 409. */
-export const enviarAtualizacao = (pastaId: string, questionarioVersaoId: string, respostas: RespostasAtualizacao) =>
-  requisicao<Atualizacao>('/aluno/atualizacao/enviar', { metodo: 'POST', corpo: { pastaId, questionarioVersaoId, respostas } });
+/**
+ * Envio pela ocorrência (`atualizacaoId`). shortcut: o `pastaId` vai junto para a cópia salva antes da V153 (sem id), que a
+ * API leva ao "No fim do período" (D15); sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
+ */
+export const enviarAtualizacao = (a: Pick<Atualizacao, 'id' | 'pastaId'>, questionarioVersaoId: string, respostas: RespostasAtualizacao) =>
+  requisicao<Atualizacao>('/aluno/atualizacao/enviar', { metodo: 'POST', corpo: { atualizacaoId: a.id, pastaId: a.pastaId, questionarioVersaoId, respostas } });
 // Questionários de atualização (gestão pelo treinador; a API autoriza pelo banco).
 /** `arquivados`: só os ativos (`false`), só os arquivados (`true`) ou os dois juntos (`'todos'`). */
 export const listarQuestionarios = (arquivados: boolean | 'todos' = false, finalidade: FinalidadeQuestionario = 'ATUALIZACAO') =>
@@ -319,10 +323,18 @@ export const excluirQuestionario = (id: string) => requisicao<void>(`/questionar
 /** `null` volta ao padrão (aluno) ou ao questionário do aluno (pasta). */
 export const escolherQuestionarioDoAluno = (alunoId: string, questionarioId: string | null) =>
   requisicao<AlunoDetalhe>(`/alunos/${seg(alunoId)}/questionario`, { metodo: 'PUT', corpo: { questionarioId } });
-export const escolherQuestionarioDaPasta = (pastaId: string, questionarioId: string | null) =>
-  requisicao<PastaResumo>(`/pastas/${seg(pastaId)}/questionario`, { metodo: 'PUT', corpo: { questionarioId } });
-export const avisarAtrasoAtualizacao = (pastaId: string, novaData: string, motivo?: string) =>
-  requisicao<Atualizacao>('/aluno/atualizacao/atraso', { metodo: 'POST', corpo: { pastaId, novaData, motivo } });
+// Atualizações da pasta (itens e ocorrências).
+export const adicionarAtualizacaoNaPasta = (pastaId: string, item: Omit<ItemDeAtualizacao, 'id'>) =>
+  requisicao<PastaResumo>(`/pastas/${seg(pastaId)}/atualizacoes/itens`, { metodo: 'POST', corpo: item });
+/** Só o questionário muda; para trocar a frequência, remove-se e cria-se outro. */
+export const trocarQuestionarioDaAtualizacao = (pastaId: string, itemId: string, questionarioId: string | null) =>
+  requisicao<PastaResumo>(`/pastas/${seg(pastaId)}/atualizacoes/itens/${seg(itemId)}`, { metodo: 'PUT', corpo: { questionarioId } });
+export const removerAtualizacaoDaPasta = (pastaId: string, itemId: string) =>
+  requisicao<PastaResumo>(`/pastas/${seg(pastaId)}/atualizacoes/itens/${seg(itemId)}`, { metodo: 'DELETE' });
+export const ocorrenciasDaPasta = (pastaId: string) => requisicao<OcorrenciaDaPasta[]>(`/pastas/${seg(pastaId)}/atualizacoes`);
+/** Mesma regra do envio para `atualizacaoId` e `pastaId`. */
+export const avisarAtrasoAtualizacao = (a: Pick<Atualizacao, 'id' | 'pastaId'>, novaData: string, motivo?: string) =>
+  requisicao<Atualizacao>('/aluno/atualizacao/atraso', { metodo: 'POST', corpo: { atualizacaoId: a.id, pastaId: a.pastaId, novaData, motivo } });
 export const marcarFeedbackVisto = (id: string) =>
   requisicao<void>(`/aluno/atualizacoes/${seg(id)}/feedback-visto`, { metodo: 'POST' });
 /**

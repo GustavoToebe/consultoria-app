@@ -2,7 +2,7 @@ import { useNavigation } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
-import { criarGuarda, SEM_GUARDA, type Guarda } from './guarda';
+import { criarGuarda, SEM_GUARDA, type Guarda, type SobreDaSaida } from './guarda';
 import { devolverGuardaDoHistorico, portalDaFolhaDoTopo, useGuardaNoHistorico } from './historicoDasFolhas';
 import type { PortalDaFolhaValor } from './Folha';
 import { PainelConfirmacao } from './PainelConfirmacao';
@@ -40,6 +40,7 @@ export function GuardaDeSaida({ children }: { children: ReactNode }) {
   // Calculado ao abrir a pergunta: a tela pendente sabe salvar? (o editor de questionário, a ficha… não oferecem).
   const salvarTudo = acao !== null ? guarda.salvarPendentes() : null;
   const salvarESair = salvarTudo ? () => {
+    if (salvando) return;
     setSalvando(true);
     setFalhou(false);
     void salvarTudo().then(
@@ -60,43 +61,73 @@ export function GuardaDeSaida({ children }: { children: ReactNode }) {
         aoContinuar={fechar}
         aoSalvarESair={salvarESair}
         salvando={salvando}
-        falhouAoSalvar={falhou}
+        erro={falhou ? ERRO_DO_SALVAR_E_SAIR : null}
+        {...(acao !== null ? guarda.sobrePendente() : null)}
       />
     </Contexto.Provider>
   );
 }
 
+/** A falha do "Salvar e sair" da guarda (a mesma de antes de 11/12): o motivo fica na barra do editor. */
+const ERRO_DO_SALVAR_E_SAIR = 'Não deu para salvar. Continue editando para ver o motivo na barra do editor, ou saia sem salvar (as alterações serão perdidas).';
+
+/** Rótulos da pergunta; quem pergunta outra coisa com o mesmo desenho (trocar de plano, descartar a edição) troca os seus. */
+export interface TextosDaSaida {
+  titulo: string;
+  sair: string;
+  continuar: string;
+  salvar: string;
+}
+
+const TEXTOS_DA_SAIDA: TextosDaSaida = { titulo: 'Sair sem salvar?', sair: 'Sair sem salvar', continuar: 'Continuar editando', salvar: 'Salvar e sair' };
+
 /**
- * O "Sair sem salvar?" da guarda, com os textos num lugar só. Também serve a quem pergunta ao fechar uma Folha que guarda
- * rascunho (as da Comunidade): ali ele vai como filho da Folha, que fica aberta se a pessoa continuar. A guarda não serve
- * para isso porque o fechar da Folha a marca como "fechando" e, no celular, a pergunta iria para trás do Modal dela.
+ * "Você tem alterações não salvas em Treino de Ana." O número só quando o editor sabe quantas são (o Início); o nome só
+ * quando a tela diz o que está editando. Nada inventado.
  */
-export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSalvarESair, salvando = false, falhouAoSalvar = false }: {
+export function textoDaSaida({ nome, alteracoes }: SobreDaSaida): string {
+  const quantas = alteracoes && alteracoes > 0
+    ? `${alteracoes} ${alteracoes === 1 ? 'alteração não salva' : 'alterações não salvas'}`
+    : 'alterações não salvas';
+  const onde = nome?.trim() ? ` em ${nome.trim()}` : '';
+  return `Você tem ${quantas}${onde}.`;
+}
+
+/**
+ * A janela única de "alterações não salvas" do app (11/12): a da guarda (`GuardaDeSaida`), a das Folhas que guardam
+ * rascunho (`useFecharComAviso`), o Cancelar do Início, a troca pelo seletor Treino/Dieta/Mobilidade e o Cancelar dos
+ * dados do aluno. Desenho na variante `saida` do `PainelConfirmacao`. Três saídas, as mesmas de antes:
+ * - "Salvar e sair" (só com `aoSalvarESair`): o foco abre nele; enquanto salva vira "Salvando…", desabilitado, e a
+ *   janela não fecha por nada; se falhar, fica aberta com `erro` dentro e ninguém sai;
+ * - "Continuar editando" (também Esc e clique fora): não perde nada;
+ * - "Sair sem salvar": sai na hora, sem segunda pergunta.
+ * Nas Folhas ela vai como filha da Folha, que fica aberta se a pessoa continuar; a guarda não serve ali porque o fechar
+ * da Folha a marca como "fechando" e, no celular, a pergunta iria para trás do Modal dela.
+ */
+export function AvisoSairSemSalvar({ visivel, portal, aoSair, aoContinuar, aoSalvarESair, salvando = false, erro, nome, alteracoes, textos }: {
   visivel: boolean; portal?: PortalDaFolhaValor; aoSair: () => void; aoContinuar: () => void;
-  /** Com ele, três opções (R1128-C03, 01/12): "Salvar e sair" (primária), "Sair sem salvar" (perigo) e "Continuar editando". */
   aoSalvarESair?: () => void;
   salvando?: boolean;
-  /** A última tentativa de "Salvar e sair" falhou: a pergunta fica aberta e diz o que fazer. */
-  falhouAoSalvar?: boolean;
-}) {
+  /** A última tentativa de salvar falhou: o porquê, dentro da janela. */
+  erro?: string | null;
+  textos?: Partial<TextosDaSaida>;
+} & SobreDaSaida) {
+  const t = { ...TEXTOS_DA_SAIDA, ...textos };
+  // Salvando, nada fecha a janela (o fim do salvar decide); senão o salvar terminaria e sairia com a pessoa já editando.
+  const seLivre = (f: () => void) => () => { if (!salvando) f(); };
   return (
     <PainelConfirmacao
+      variante="saida"
       visivel={visivel}
-      // O título é o mesmo com duas ou três opções (as telas e os testes procuram por ele).
-      titulo="Sair sem salvar?"
-      // A falha do "Salvar e sair" troca o texto (o motivo fica na barra do editor): sem peça a mais no painel.
-      mensagem={falhouAoSalvar
-        ? 'Não deu para salvar. Continue editando para ver o motivo na barra do editor, ou saia sem salvar (as alterações serão perdidas).'
-        : aoSalvarESair
-          ? 'Há alterações que ainda não foram salvas. Salve antes de sair ou saia sem salvar (elas serão perdidas).'
-          : 'Há alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.'}
-      rotuloConfirmar="Sair sem salvar"
-      rotuloCancelar="Continuar editando"
-      perigo
+      titulo={t.titulo}
+      mensagem={textoDaSaida({ nome, alteracoes })}
+      rotuloConfirmar={t.sair}
+      rotuloCancelar={t.continuar}
       portal={portal}
-      acaoPrincipal={aoSalvarESair ? { rotulo: 'Salvar e sair', aoTocar: aoSalvarESair, carregando: salvando } : undefined}
-      aoConfirmar={aoSair}
-      aoCancelar={aoContinuar}
+      acaoPrincipal={aoSalvarESair ? { rotulo: salvando ? 'Salvando…' : t.salvar, aoTocar: aoSalvarESair, carregando: salvando } : undefined}
+      aoConfirmar={seLivre(aoSair)}
+      aoCancelar={seLivre(aoContinuar)}
+      erro={erro}
     />
   );
 }
@@ -118,15 +149,18 @@ function sairLiberado(guarda: Guarda, acao: () => void) {
 
 /**
  * Tela com alteração não salva: registra na guarda e segura o "voltar" (seta, botão físico, navegador) para perguntar.
- * Com `salvar` (devolve `true` se salvou), a pergunta oferece "Salvar e sair".
+ * Com `salvar` (devolve `true` se salvou), a pergunta oferece "Salvar e sair"; `sobre` dá o nome do que se edita (e o
+ * número de alterações, se o editor sabe) para o texto da pergunta.
  */
-export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boolean>) {
+export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boolean>, sobre?: SobreDaSaida) {
   const id = useId();
   const guarda = useContext(Contexto);
   const navigation = useNavigation();
   const salvarAtual = useRef(salvar);
+  const sobreAtual = useRef(sobre);
   useEffect(() => {
     salvarAtual.current = salvar;
+    sobreAtual.current = sobre;
   });
   const temSalvar = !!salvar;
   // O voltar do navegador (web) cai numa entrada de guarda e pergunta aqui; confirmar sai por um `history.go` só, com a
@@ -140,7 +174,7 @@ export function useGuardaDeSaida(pendente: boolean, salvar?: () => Promise<boole
   );
   useEffect(() => {
     if (!pendente) return;
-    const desmarcar = guarda.registrar(id, temSalvar ? () => salvarAtual.current?.() ?? Promise.resolve(false) : undefined);
+    const desmarcar = guarda.registrar(id, temSalvar ? () => salvarAtual.current?.() ?? Promise.resolve(false) : undefined, () => sobreAtual.current ?? {});
     const soltar = navigation.addListener('beforeRemove', (e) => {
       if (guarda.liberado()) return;
       e.preventDefault();

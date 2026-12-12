@@ -2,6 +2,7 @@
 import { exercicio, rir, rpe, serie, sessao } from '../../dominio/exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import type { ModoDoEditor } from '../../dominio/preferencias';
+import { limparCacheDaSessao } from '../../ui/cacheDaSessao';
 import { resumoDoAvisoDeVoltar, SegmentoDoModo, textoDoMotivoNoAviso, useModoDoEditor } from './ModoDoEditor';
 
 /**
@@ -42,7 +43,8 @@ function lerModo() {
 }
 
 describe('useModoDoEditor', () => {
-  beforeEach(() => { mockConsultoria.mockReset(); mockConsultoria.mockResolvedValue({ modoDoEditor: 'AVANCADO' }); });
+  // O padrão da consultoria fica no cache da sessão (11/12): cada caso começa sem ele, como uma sessão nova.
+  beforeEach(() => { limparCacheDaSessao(); mockConsultoria.mockReset(); mockConsultoria.mockResolvedValue({ modoDoEditor: 'AVANCADO' }); });
   afterEach(() => { delete mockParams.modo; mockPreferencias.modoDoEditor = null; mockSetParams.mockClear(); });
 
   /** Monta e espera o `GET /consultoria` responder; `lidos` guarda o modo de cada render, na ordem. */
@@ -80,6 +82,8 @@ describe('useModoDoEditor', () => {
     expect(lidos.at(-1)).toBe('SIMPLES');
     expect(lidos.indexOf('SIMPLES')).toBe(lidos.lastIndexOf('AVANCADO') + 1);
 
+    // Outra sessão (sem o padrão no cache) em que a consultoria falha.
+    limparCacheDaSessao();
     mockConsultoria.mockRejectedValue(new Error('sem conexão'));
     expect(new Set(await lerAteCarregar())).toEqual(new Set(['AVANCADO']));
   });

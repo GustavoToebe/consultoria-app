@@ -11,6 +11,7 @@ import { moverPara } from '../../dominio/reordenar';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { AlcaDeArraste, useArrasteDaLista } from '../../ui/ArrasteDaLista';
+import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { sobre } from '../../ui/sobre';
@@ -27,13 +28,13 @@ const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5) + 2 * CONTORNO_DA_FAIXA;
 
 /**
  * A opção aberta (30/11, alimentos como linhas expansíveis, no padrão das séries do treino): "Alimentos (N)", o cabeçalho
- * das colunas (tabela), uma `LinhaDoAlimento` por item (uma aberta por vez; a primeira nasce aberta, como a série 1; o
- * alimento novo e o que a validação aponta abrem sozinhos), o "Novo alimento" tracejado na largura toda no fim da lista
+ * das colunas (tabela), uma `LinhaDoAlimento` por item (uma aberta por vez; todas nascem recolhidas (11/12); o alimento
+ * novo e o da pendência clicada abrem sozinhos, com o foco no campo), o "Novo alimento" tracejado na largura toda no fim da lista
  * (abre a busca na biblioteca), o "Item manual" secundário e o total da opção ("—" no que faltar, alinhado às colunas na
  * tabela). Teclado na lista (APG Accordion): setas, Home e End movem o foco entre as linhas; Enter e Espaço abrem e fecham.
  */
 export function AlimentosDaOpcao({
-  opcao, larguraDisponivel, larguras, varias, comProblema, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
+  opcao, larguraDisponivel, larguras, varias, comProblema, irPara, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
 }: {
   opcao: OpcaoRefeicao;
   /** Largura medida da opção (a do editor, sem colunas): decide entre a tabela e a linha empilhada. */
@@ -42,6 +43,8 @@ export function AlimentosDaOpcao({
   larguras: LargurasDasColunas;
   varias: boolean;
   comProblema: Set<string>;
+  /** A pendência clicada ("Ir ao primeiro"): uids do problema, do item à refeição; cada `vez` nova abre o alimento dela. */
+  irPara?: { uids: string[]; vez: number } | null;
   alimentos: Map<string, Alimento>;
   aoMudarItens: (fn: (itens: ItemDieta[]) => ItemDieta[]) => void;
   aoEscolherAlimento: () => void;
@@ -59,11 +62,16 @@ export function AlimentosDaOpcao({
   // Arrastar o alimento pela alça (18/11): a mesma regra da seta, de uma casa em uma (`moverPara`).
   const arraste = useArrasteDaLista({ total: itens.length, folga: 3, aoSoltar: (de, para) => aoMudarItens((lista) => moverPara(lista, de, para)) });
 
-  // O alimento aberto é estado da tela: nasce o primeiro (como a série 1 do treino); nulo = o primeiro (opção que nasceu
-  // vazia), o sentinela = nenhum.
-  const [guardado, setGuardado] = useState<string | null>(() => itens[0]?.uid ?? null);
+  // O alimento aberto é estado da tela: nada abre por padrão (11/12); nulo e o sentinela = nenhum.
+  const [guardado, setGuardado] = useState<string | null>(null);
   const uids = itens.map((i) => i.uid);
-  const abertoDe = (g: string | null, lista: string[]) => (g === NENHUM_ABERTO ? null : g !== null && lista.includes(g) ? g : lista[0] ?? null);
+  const abertoDe = (g: string | null, lista: string[]) => (g !== null && lista.includes(g) ? g : null);
+  // Alimento novo e o da pendência abrem com o foco no campo (o da pendência, o marcado com erro), depois de o editor aparecer
+  // e de a opção ser medida (a refeição que monta pelo clique troca a linha empilhada pela tabela e o campo focado sumiria).
+  const raiz = useRef<View>(null);
+  const [focar, setFocar] = useState<{ uid: string; pendencia: boolean } | null>(null);
+  const medida = larguraDisponivel > 0;
+  useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia); }, [focar, medida]);
   // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho; o aberto que saiu fecha tudo (não abre o vizinho).
   // Pela chave da lista: reordenar não abre nem fecha nada.
   const chave = uids.join('|');
@@ -73,20 +81,16 @@ export function AlimentosDaOpcao({
     const novo = uids.filter((u) => !antes.includes(u)).at(-1);
     const abertoAntes = abertoDe(guardado, antes);
     setConhecidos(chave);
-    if (novo) setGuardado(novo);
+    if (novo) { setGuardado(novo); setFocar({ uid: novo, pendencia: false }); }
     else if (abertoAntes && !uids.includes(abertoAntes)) setGuardado(NENHUM_ABERTO);
-    // O "primeiro" vira o uid dele: mover outro para o topo não troca o alimento aberto.
-    else if (guardado === null && abertoAntes) setGuardado(abertoAntes);
   }
-  // Problemas novos da validação: o primeiro alimento com problema abre, para ele não ficar escondido numa linha fechada
-  // (a quantidade que falta precisa do campo). Pela chave: validar de novo com os mesmos problemas não muda o aberto.
-  const comProblemaAqui = uids.filter((u) => comProblema.has(u));
-  const chaveDosProblemas = [...comProblemaAqui].sort().join('|');
-  const [problemasVistos, setProblemasVistos] = useState('');
-  if (chaveDosProblemas !== problemasVistos) {
-    setProblemasVistos(chaveDosProblemas);
-    const aberto = abertoDe(guardado, uids);
-    if (comProblemaAqui.length && !(aberto && comProblema.has(aberto))) setGuardado(comProblemaAqui[0]);
+  // Pendência clicada: o alimento dela abre (a quantidade que falta precisa do campo). Só o clique abre: validar ou trocar
+  // de refeição deixa tudo recolhido (11/12). Começa sem vez vista: a refeição que monta pelo clique também abre o dela.
+  const [vezVista, setVezVista] = useState<number | null>(null);
+  if (irPara && irPara.vez !== vezVista) {
+    setVezVista(irPara.vez);
+    const alvo = uids.find((u) => irPara.uids.includes(u));
+    if (alvo) { setGuardado(alvo); setFocar({ uid: alvo, pendencia: true }); }
   }
   const abertoUid = abertoDe(guardado, uids);
 
@@ -109,7 +113,7 @@ export function AlimentosDaOpcao({
   });
 
   return (
-    <View style={estilos.opcao}>
+    <View ref={raiz} style={estilos.opcao}>
       <View style={estilos.tituloDaOpcao}>
         <Texto variante="secao" style={estilos.cresce}>Alimentos ({itens.length})</Texto>
       </View>

@@ -101,6 +101,19 @@ export const ROTAS_B: RotaDoPainel[] = [
   // O "Resumo da semana" da dieta recolhido (12/12): só a faixa com os selos.
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
     preparar: recolhidos('editor:resumo-da-semana-dieta') },
+  // 12/12: a folha "Lista de compras" aberta, medida por dentro: opções das refeições (~35%) ao lado da lista (~65%). Sem
+  // grupo nos fatores (`GET /alimentos/fatores` vazio), os 10 itens caem num grupo só, o caso em que sobrava a metade direita.
+  {
+    arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · Lista de compras', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Lista de compras' }).getByText('Itens da lista', { exact: true }).waitFor();
+      },
+    },
+  },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
   // O item aberto (11/12): os campos na largura toda do item; com vídeo no 1º item, também a linha Vídeo | miniatura.
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade · item aberto', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`,

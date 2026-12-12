@@ -1,7 +1,7 @@
 import type { ConteudoDieta, ItemDieta, OpcaoRefeicao, Refeicao } from '../api/tipos';
 import { normalizarDieta } from './dieta';
 import { soAVariacao } from './variacoesDaDieta';
-import { alimentosDaDieta, comFatoresDaBiblioteca, detalheDaConversao, DIAS_DO_PERIODO, escolhasDaLista, listaDeCompras, NOTA_DA_LISTA, NOTA_DA_LISTA_ALUNO, NOTA_DA_LISTA_TREINADOR, quantidadeParaTela, refeicoesComEscolha, PERIODOS_DA_LISTA, textoDasDuzias, textoDoPeriodo, textosDasOpcoes, tituloDaLista } from './listaDeCompras';
+import { alimentosDaDieta, comFatoresDaBiblioteca, detalheDaConversao, DIAS_DO_PERIODO, escolhasDaLista, listaDeCompras, mudancasNaLista, NOTA_DA_LISTA, NOTA_DA_LISTA_ALUNO, NOTA_DA_LISTA_TREINADOR, quantidadeParaTela, refeicoesComEscolha, PERIODOS_DA_LISTA, textoDasDuzias, textoDoPeriodo, textosDasOpcoes, tituloDaLista } from './listaDeCompras';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
 
@@ -293,5 +293,14 @@ describe('textos da lista', () => {
     expect(detalheDaConversao({ ...base, bruto: false, quantidadeCru: 400 })).toMatch(/cozido/);
     expect(detalheDaConversao({ ...base, cru: false, bruto: true, quantidadeCru: null })).toMatch(/limpo\/descascado/);
     expect(detalheDaConversao({ ...base, cru: false, bruto: false })).toBeNull();
+  });
+});
+
+describe('mudancasNaLista', () => {
+  const linha = (chave: string, quantidade: number) => ({ chave, nome: chave, unidade: 'g' as const, quantidade, cru: false, bruto: false, semFator: false, naDieta: quantidade, quantidadeCru: null, fatorCorrecao: null, fatorCoccao: null, grupo: null });
+  it('marca o que entrou e o que mudou de quantidade, e devolve o que saiu; o igual fica de fora', () => {
+    const { mudaram, saidas } = mudancasNaLista([linha('arroz', 420), linha('frango', 700), linha('ovo', 14)], [linha('frango', 1050), linha('ovo', 14), linha('batata', 1750)]);
+    expect([...mudaram].sort()).toEqual(['batata', 'frango']);
+    expect(saidas.map((l) => l.chave)).toEqual(['arroz']);
   });
 });

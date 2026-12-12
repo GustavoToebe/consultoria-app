@@ -24,6 +24,7 @@ import { Texto } from '../ui/Texto';
 import { ALVO_DO_ARTIGO } from './ArtigoDaAjuda';
 import type { Artigo } from './busca';
 import type { Guia, Publico } from './conteudo';
+import { useTutorial } from './ProvedorDoTutorial';
 
 /** Ícone de cada assunto na grade (neutro: a cor é sinal, não enfeite); assunto sem entrada usa o livro. */
 const ICONE_DO_ASSUNTO: Readonly<Record<string, LucideIcon>> = {
@@ -46,6 +47,7 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
   publico: Publico; guia: Guia; artigos: readonly Artigo[]; comPrimeirosPassos: boolean;
   aoTutorial: () => void; aoConhecerOMenu: () => void; aoAbrir: (id: string) => void;
 }) {
+  const { rotulo: rotuloDoTutorial } = useTutorial();
   const comCartaoDePassos = comPrimeirosPassos && publico === 'treinador';
   const acoes = comCartaoDePassos ? 3 : 2;
   return (
@@ -60,7 +62,8 @@ export function PaginaInicialDaAjuda({ publico, guia, artigos, comPrimeirosPasso
       <Grade colunas={(l) => colunasDasAcoes(l, acoes)} gap={VAO} ultimaLinha="esticar">
         <Cartao titulo="Tutorial passo a passo" nivel={3} style={estilos.esticado}>
           <Texto variante="suave">{`Passa pelas telas na ordem em que você vai usá-las (${guia.tutorial.length} passos). Dá para sair a qualquer momento.`}</Texto>
-          <LinhaDeAcoes><Botao rotulo="Começar o tutorial" Icone={PlayCircle} aoTocar={aoTutorial} /></LinhaDeAcoes>
+          {/* O mesmo estilo dos outros dois cartões; com progresso guardado, "Continuar (passo N de M)". */}
+          <LinhaDeAcoes><Botao rotulo={rotuloDoTutorial} tipo="secundario" Icone={PlayCircle} aoTocar={aoTutorial} /></LinhaDeAcoes>
         </Cartao>
         <Cartao titulo="Conhecer o menu" nivel={3} style={estilos.esticado}>
           <Texto variante="suave">Destaca cada item do menu, como no primeiro acesso. Dá para sair a qualquer momento.</Texto>

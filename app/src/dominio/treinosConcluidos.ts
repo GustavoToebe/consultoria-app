@@ -116,3 +116,33 @@ export function faladoDaLinha(t: TreinoConcluidoDaLista): string {
   ];
   return `${partes.filter(Boolean).join(', ')}. Abrir o registro`;
 }
+
+/** Séries completas (verde, ✓) ou não (âmbar); sem a versão (sem o previsto), nula: o texto fica neutro (11/12). */
+export function situacaoDasSeries(t: Pick<TreinoConcluidoDaLista, 'seriesFeitas' | 'seriesPrevistas'>): 'completas' | 'incompletas' | null {
+  if (t.seriesPrevistas == null) return null;
+  return t.seriesFeitas >= t.seriesPrevistas ? 'completas' : 'incompletas';
+}
+
+/** A situação do resultado no chip do registro: "Fiz tudo" verde, "Fiz em parte" âmbar; sem resultado, nula (o chip some). */
+export function tomDoResultado(resultado: TreinoConcluidoDaLista['sessao']['resultado']): 'sucesso' | 'atencao' | null {
+  return resultado === 'COMPLETA' ? 'sucesso' : resultado === 'PARCIAL' ? 'atencao' : null;
+}
+
+/**
+ * A barrinha do esforço (0 a 10) em 10 segmentos, do verde ao vermelho: os segmentos até o esforço vêm na cor da posição
+ * (1 a 4 verde, 5 a 7 âmbar, 8 a 10 vermelho) e os outros apagados (`null`). Esforço fora de 0 a 10 ou ausente: nula (só "—").
+ */
+export function segmentosDoEsforco(esforco: number | null | undefined): ('sucesso' | 'atencao' | 'perigo' | null)[] | null {
+  if (typeof esforco !== 'number' || !Number.isInteger(esforco) || esforco < 0 || esforco > 10) return null;
+  return Array.from({ length: 10 }, (_, i) => (i >= esforco ? null : i < 4 ? 'sucesso' : i < 7 ? 'atencao' : 'perigo'));
+}
+
+/** Chip do topo do registro: "1 nota do aluno", "2 notas do aluno"; sem nota, nulo. */
+export const textoDasNotasDoAluno = (n: number) => (n > 0 ? `${n} ${n === 1 ? 'nota' : 'notas'} do aluno` : null);
+
+/** Identidade da linha (a sessão sem `id` ainda não subiu: aluno, dia e sessão do plano). */
+export const chaveDaLinha = (t: Pick<TreinoConcluidoDaLista, 'aluno' | 'sessao'>) => t.sessao.id ?? `${t.aluno.id}:${t.sessao.data}:${t.sessao.sessaoUid}`;
+
+/** O número do quadro "Séries" do registro aberto (o rótulo já diz "Séries"): "18 de 18"; sem o previsto, só as feitas. */
+export const seriesDoQuadro = (t: Pick<TreinoConcluidoDaLista, 'seriesFeitas' | 'seriesPrevistas'>) =>
+  t.seriesPrevistas == null ? String(t.seriesFeitas) : `${t.seriesFeitas} de ${t.seriesPrevistas}`;

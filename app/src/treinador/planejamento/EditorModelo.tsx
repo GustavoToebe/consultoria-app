@@ -94,7 +94,7 @@ export function EditorModelo({ receita: r, aoRecarregar, salvoAs, aoSalvar }: { 
     try { await alterarReceita(r.id, { ...r, nome: nome.trim(), descricao: descricao.trim() || null, conteudo: paraApi(conteudo) }); setSalvo({ conteudo, nome, descricao }); aoSalvar(new Date()); avisar('Modelo salvo.', 'sucesso'); aoRecarregar(); return true; }
     catch (e) { setErro(e); return false; } finally { setSalvando(false); }
   };
-  useGuardaDeSaida(pendente, salvar);
+  useGuardaDeSaida(pendente, salvar, { nome });
   // "Sobre o modelo" em todo tipo (28/11): Nome (1/3) e Descrição (2/3) na mesma linha.
   const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
   const cartaoDoNome = <SobreOModelo nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome}

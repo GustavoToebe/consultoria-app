@@ -39,7 +39,7 @@ const OUTRAS = [...ROTAS_A, ...ROTAS_B];
 /** Exceções só da sobra por item de Configurações (texto corrido de leitura, regra 3 do pedido de 07/12). */
 /** Faixa interna por decisão, por item (o mesmo motivo da rota própria). */
 const FAIXA_ACEITA: Record<string, string> = { auditoria: AUDITORIA_PAINEL };
-const SO_A_SOBRA: Record<string, string> = { termos: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados' };
+const SO_A_SOBRA: Record<string, string> = { termos: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco de no máximo 1400 px encostado no menu de Configurações (11/12); a sobra fica só à direita' };
 
 /**
  * Itens de Configurações que só redirecionam (exceção de redirecionamento do pedido de 07/12): o hub abre o primeiro item quando

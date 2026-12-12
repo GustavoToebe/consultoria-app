@@ -61,7 +61,7 @@ test('toda exceção da regra 4 diz o motivo', () => {
 });
 
 for (const rota of ROTAS_DO_PAINEL) {
-  for (const resolucao of RESOLUCOES) {
+  for (const resolucao of [...RESOLUCOES, ...(rota.resolucoesExtras ?? [])]) {
     test(`${rota.nome} · ${resolucao.nome}`, async ({ page }) => {
       if (rota.excecao !== undefined && !rota.soASobra) {
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, excecao: rota.excecao })}\n`);

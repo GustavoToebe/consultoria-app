@@ -34,6 +34,12 @@ describe('atualizacaoAnterior', () => {
     const lista = [base('x', '2026-10-20', {}, { enviadaEm: '2026-10-20T08:00:00Z' }), base('y', '2026-10-20', {}, { enviadaEm: '2026-10-21T08:00:00Z' })];
     expect(atualizacaoAnterior(lista, atual)?.id).toBe('y');
   });
+  it('só do mesmo questionário (D8); sem o questionário (API antiga), qualquer uma', () => {
+    const lista = [base('semanal', '2026-11-13', {}, { questionarioId: 'q-semanal' }), base('mensal', '2026-10-20', {}, { questionarioId: 'q-mensal' })];
+    expect(atualizacaoAnterior(lista, { ...atual, questionarioId: 'q-mensal' })?.id).toBe('mensal');
+    expect(atualizacaoAnterior(lista, { ...atual, questionarioId: 'q-outro' })).toBeNull();
+    expect(atualizacaoAnterior(lista, atual)?.id).toBe('semanal');
+  });
   it('sem anterior ou sem data na atual: null', () => {
     expect(atualizacaoAnterior([base('c', '2026-11-20', {})], atual)).toBeNull();
     expect(atualizacaoAnterior([base('b', '2026-10-20', {})], { id: 'c', dataAtualizacao: null })).toBeNull();

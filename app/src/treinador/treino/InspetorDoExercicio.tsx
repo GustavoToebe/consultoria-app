@@ -20,7 +20,7 @@ export function InspetorDoExercicio({ props, grupo }: { props: PropsDoInspetor |
   return (
     <View style={estilos.coluna} nativeID={ID_DO_INSPETOR}>
       {grupo ? grupo : props
-        ? <CartaoExercicio key={props.exercicio.uid} {...props} aberto />
+        ? <CartaoExercicio key={props.exercicio.uid} {...props} aberto preencher />
         : <Vazio texto="Adicione um exercício na lista para editar as séries aqui." />}
     </View>
   );
@@ -29,5 +29,6 @@ export function InspetorDoExercicio({ props, grupo }: { props: PropsDoInspetor |
 const estilos = StyleSheet.create({
   // Sem teto (25/11, Gustavo): o painel ocupa o que sobra da lista (e do resumo, na ultralarga) até a borda do conteúdo.
   // Abaixo de 1600 px de área nunca passava de ~1200, então o antigo teto de 1400 só valia na tela larga.
-  coluna: { flex: 1, minWidth: 0 },
+  // Até a base da linha (11/12): com as séries recolhidas o exercício fica mais baixo que a lista (teste-guarda sem faixa vazia).
+  coluna: { flex: 1, minWidth: 0, alignSelf: 'stretch' },
 });

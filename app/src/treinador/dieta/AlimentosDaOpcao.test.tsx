@@ -7,7 +7,7 @@ import { larguraDaTabela, largurasDasColunas } from './colunasDoAlimento';
 
 /**
  * Alimentos como linhas expansíveis (30/11, no padrão das séries do treino): a linha recolhida é um botão disclosure com o
- * alimento numa frase; uma aberta por vez (a primeira nasce aberta), com o formulário e o rodapé. Peças com
+ * alimento numa frase; uma aberta por vez (todas nascem recolhidas, 11/12), com o formulário e o rodapé. Peças com
  * primitivos nativos viram falsas que só repassam rótulo e toque. Dados fictícios.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -64,12 +64,12 @@ const item = (uid: string, nome: string, extra: Partial<ItemDieta> = {}): ItemDi
   ({ uid, alimentoId: null, nome, quantidade: 150, unidade: 'g', kcal: 192, proteina: 3.8, carboidrato: 42.2, gordura: 0.3, fibra: null, manual: false, ...extra });
 const OPCAO: OpcaoRefeicao = { uid: 'a', rotulo: 'A', itens: [item('arroz', 'Arroz fictício'), item('salada', 'Salada fictícia', { manual: true, quantidade: null })] };
 
-function ComEstado({ inicial, comProblema = new Set<string>(), largura = 0, aoEscolher = () => undefined }: {
-  inicial: OpcaoRefeicao; comProblema?: Set<string>; largura?: number; aoEscolher?: () => void;
+function ComEstado({ inicial, comProblema = new Set<string>(), irPara = null, largura = 0, aoEscolher = () => undefined }: {
+  inicial: OpcaoRefeicao; comProblema?: Set<string>; irPara?: { uids: string[]; vez: number } | null; largura?: number; aoEscolher?: () => void;
 }) {
   const [o, setO] = useState(inicial);
   return (
-    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} larguras={largurasDasColunas(largura)} varias={false} comProblema={comProblema} alimentos={new Map()}
+    <AlimentosDaOpcao opcao={o} larguraDisponivel={largura} larguras={largurasDasColunas(largura)} varias={false} comProblema={comProblema} irPara={irPara} alimentos={new Map()}
       aoMudarItens={(fn) => setO((x) => ({ ...x, itens: fn(x.itens) }))} aoEscolherAlimento={aoEscolher} aoTrocarAlimento={() => undefined}
     />
   );
@@ -95,12 +95,16 @@ const tocar = (a: Arvore, rotulo: string) => {
 };
 
 describe('AlimentosDaOpcao: linhas expansíveis', () => {
-  it('a linha recolhida é um botão com o alimento numa frase; a primeira nasce aberta e só ela tem o formulário', () => {
+  it('a linha recolhida é um botão com o alimento numa frase; todas nascem recolhidas e só a aberta tem o formulário', () => {
     const a = montar({ inicial: OPCAO });
     expect(linhas(a).map((n) => n.props.accessibilityLabel)).toEqual([
       'Arroz fictício, quantidade 150 g, 192 kcal, proteína 3,8 g, carboidrato 42,2 g, gordura 0,3 g, fibra sem dado',
       'Salada fictícia, falta a quantidade, 192 kcal, proteína 3,8 g, carboidrato 42,2 g, gordura 0,3 g, fibra sem dado',
     ]);
+    // Nada aberto ao montar (11/12): nenhum formulário.
+    expect(abertas(a)).toEqual([]);
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(0);
+    tocar(a, linhas(a)[0].props.accessibilityLabel);
     expect(abertas(a)).toEqual(['Arroz fictício']);
     // A aberta: Trocar (biblioteca), Quantidade e o rodapé com "Excluir alimento" e "Fechar edição".
     expect(comRotulo(a, 'Trocar alimento: Arroz fictício')).toHaveLength(1);
@@ -130,6 +134,7 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
 
   it('reordenar não troca o aberto: o primeiro descido pelo ⋯ continua aberto', () => {
     const a = montar({ inicial: OPCAO });
+    tocar(a, linhas(a)[0].props.accessibilityLabel);
     tocar(a, 'Mais ações de Arroz fictício');
     tocar(a, 'menu Mover para baixo');
     expect(linhas(a).map((n) => (n.props.accessibilityLabel as string).split(',')[0])).toEqual(['Salada fictícia', 'Arroz fictício']);
@@ -143,8 +148,10 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
     expect(abertas(a)).toEqual(['Item sem nome']);
   });
 
-  it('o primeiro alimento com problema da validação abre sozinho', () => {
-    const a = montar({ inicial: OPCAO, comProblema: new Set(['salada']) });
+  it('problema da validação não abre nada sozinho; a pendência clicada abre o alimento dela (11/12)', () => {
+    expect(abertas(montar({ inicial: OPCAO, comProblema: new Set(['salada']) }))).toEqual([]);
+    // Os uids vêm do item à refeição (`uidsDoPrimeiroProblema`); a refeição que monta pelo clique também abre.
+    const a = montar({ inicial: OPCAO, comProblema: new Set(['salada']), irPara: { uids: ['salada', 'a', 'almoco'], vez: 1 } });
     expect(abertas(a)).toEqual(['Salada fictícia']);
   });
 
@@ -177,6 +184,7 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
 
   it('observação do alimento (lote 30/11): campo na linha aberta, apara ao sair e aparece na frase da linha', () => {
     const a = montar({ inicial: OPCAO, largura: 1360 });
+    tocar(a, linhas(a)[0].props.accessibilityLabel);
     const campo = () => comRotulo(a, 'campo Observação (opcional)')[0].props.campo;
     expect(campo()).toMatchObject({ rotuloAcessivel: 'Observação de Arroz fictício (opcional)', maxLength: 300, erro: null });
     Renderer.act(() => campo().aoMudar('  Sem sal  '));
@@ -192,6 +200,7 @@ describe('AlimentosDaOpcao: linhas expansíveis', () => {
 
   it('observação acima de 300 (texto que veio de fora): erro no campo', () => {
     const a = montar({ inicial: { ...OPCAO, itens: [item('arroz', 'Arroz fictício', { observacao: 'x'.repeat(301) })] } });
+    tocar(a, linhas(a)[0].props.accessibilityLabel);
     expect(comRotulo(a, 'campo Observação (opcional)')[0].props.campo.erro).toBe('Passou do limite: use até 300 caracteres.');
   });
 });

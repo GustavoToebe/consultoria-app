@@ -124,13 +124,13 @@ describe('revisão em fila', () => {
     expect(pontosDeAtencaoVisiveis(true, (c) => c === 'ALUNO_SENSIVEL_LER')).toBe(false);
   });
 
-  it('a próxima é a primeira diferente da atual; fila acabou = nula', () => {
-    const itens = [{ pastaId: 'p1' }, { pastaId: 'p2' }, { pastaId: 'p3' }];
-    expect(proximaDaFila(itens, 'p1')?.pastaId).toBe('p2');
-    expect(proximaDaFila(itens, 'p2')?.pastaId).toBe('p1');
-    expect(proximaDaFila(itens, null)?.pastaId).toBe('p1');
-    expect(proximaDaFila([{ pastaId: 'p1' }], 'p1')).toBeNull();
-    expect(proximaDaFila([], 'p1')).toBeNull();
+  it('a próxima é a primeira diferente da atual (pelo id da ocorrência); fila acabou = nula', () => {
+    const itens = [{ id: 'a1', pastaId: 'p1' }, { id: 'a2', pastaId: 'p1' }, { id: 'a3', pastaId: 'p3' }];
+    expect(proximaDaFila(itens, 'a1')?.id).toBe('a2');
+    expect(proximaDaFila(itens, 'a2')?.id).toBe('a1');
+    expect(proximaDaFila(itens, null)?.id).toBe('a1');
+    expect(proximaDaFila([{ id: 'a1' }], 'a1')).toBeNull();
+    expect(proximaDaFila([], 'a1')).toBeNull();
   });
 });
 
