@@ -4,8 +4,6 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
 import br.com.treinos.api.atualizacoes.AtualizacaoModeloRepository;
 import br.com.treinos.api.auditoria.Auditoria;
-import br.com.treinos.api.pastas.PastaDtos.PastaResumo;
-import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.planos.ResultadoValidacao.Problema;
 import br.com.treinos.api.questionarios.ConteudoQuestionario.Pergunta;
@@ -45,19 +43,15 @@ public class QuestionarioService {
     private final AtualizacaoModeloRepository fabrica;
     private final AlunoRepository alunos;
     private final br.com.treinos.api.alunos.AlunoService alunoService;
-    private final br.com.treinos.api.pastas.PastaService pastaService;
-    private final PastaRepository pastas;
     private final ValidadorQuestionario validador;
     private final JsonMapper json;
     private final Auditoria auditoria;
     private final QuestionarioImagemService imagens;
 
     public QuestionarioService(QuestionarioRepository questionarios, QuestionarioVersaoRepository versoes,
-                               AtualizacaoModeloRepository fabrica, AlunoRepository alunos, PastaRepository pastas,
+                               AtualizacaoModeloRepository fabrica, AlunoRepository alunos,
                                ValidadorQuestionario validador, JsonMapper json, Auditoria auditoria,
-                               QuestionarioImagemService imagens, br.com.treinos.api.alunos.AlunoService alunoService,
-                               br.com.treinos.api.pastas.PastaService pastaService) {
-        this.pastaService = pastaService;
+                               QuestionarioImagemService imagens, br.com.treinos.api.alunos.AlunoService alunoService) {
         this.alunoService = alunoService;
         this.auditoria = auditoria;
         this.imagens = imagens;
@@ -65,7 +59,6 @@ public class QuestionarioService {
         this.versoes = versoes;
         this.fabrica = fabrica;
         this.alunos = alunos;
-        this.pastas = pastas;
         this.validador = validador;
         this.json = json;
     }
@@ -321,19 +314,6 @@ public class QuestionarioService {
         exigirEscolhivel(questionarioId);
         aluno.alterarQuestionario(questionarioId);
         return alunoService.detalheDe(alunos.saveAndFlush(aluno));
-    }
-
-    @Transactional
-    @br.com.treinos.api.auditoria.Auditar(acao = "PASTA_QUESTIONARIO_ALTERADO", entidade = "PASTA",
-            resumo = "Trocou o questionário de atualização da pasta.")
-    public PastaResumo escolherDaPasta(UUID pastaId, UUID questionarioId) {
-        var pasta = pastas.findById(pastaId).orElseThrow(() -> new NaoEncontradoException("Pasta não encontrada."));
-        exigirEscolhivel(questionarioId);
-        pasta.alterarQuestionario(questionarioId);
-        var salva = pastas.saveAndFlush(pasta);
-        // O mesmo resumo da lista de pastas, com o "liberarEm" (menor data agendada entre os planos da pasta); arquivada não consta da lista.
-        return pastaService.listar(salva.getAlunoId()).stream().filter(r -> r.id().equals(salva.getId())).findFirst()
-                .orElseGet(() -> PastaResumo.de(salva));
     }
 
     // ---------------------------------------------------------------- apoio
