@@ -45,6 +45,13 @@ export const usePortalDaFolha = () => useContext(PortalDaFolha);
 interface Props {
   visivel: boolean;
   titulo: string;
+  /**
+   * Linha menor sob o título, na mesma faixa (11/12, o registro aberto da lista de treinos concluídos: "Segunda · Costas ·
+   * 19/10/2026"). Entra também no nome do diálogo ("título, subtítulo").
+   */
+  subtitulo?: string;
+  /** Peça à esquerda do título, na faixa (a foto ou as iniciais da pessoa, como no registro do treino). */
+  iconeDoTitulo?: ReactNode;
   aoFechar: () => void;
   children: ReactNode;
   /** Botões fixos no rodapé (fora da rolagem), a ação principal por último; arranjo do `RodapeDeAcoes`. */
@@ -84,7 +91,7 @@ interface Props {
  * de tela é um diálogo modal com o nome do título; na web o foco entra no primeiro controle do conteúdo e, ao fechar,
  * volta a quem abriu a folha; no celular, com leitor de tela, também volta (`ui/focoDaFolha.ts`).
  */
-export function Folha({ visivel, titulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, aoLado }: Props) {
+export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, aoLado }: Props) {
   // Quem estava com o foco ao abrir (web). Ao fechar, o foco volta para ele (C3): na hora em que o painel sai (a folha
   // inteira deixou a tela) e de novo no `onDismiss`, quando a camada do Modal some. Antes disso a trava de foco do Modal,
   // que fica um render a mais depois do `visible={false}`, puxaria o foco de volta para dentro.
@@ -98,7 +105,7 @@ export function Folha({ visivel, titulo, aoFechar, children, rodape, statusDoRod
   // duas vezes. As outras folhas aninhadas do sistema seguem como antes até haver captura de cada uma.
   const dentroDeOutra = usePortalDaFolha()?.lateral === true;
   return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={fechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
-    {visivel ? <Painel titulo={titulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel> : null}
+    {visivel ? <Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel> : null}
   </Modal>;
 }
 
@@ -131,7 +138,7 @@ function devolverFoco(quemAbriuRef: RefObject<HTMLElement | null>) {
 }
 
 /** Arraste no cabeçalho para preservar a rolagem e os campos dentro do conteúdo: no PC move a folha, no celular fecha. */
-function Painel({titulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,aoLado,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
+function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,aoLado,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
   const { cores, bordas, preferencias } = useTema();
   const { width, height } = useWindowDimensions();
   // "Detalhes abrem" lido ao abrir (a folha "Aparência e preferências" é ela mesma um detalhe: não pula de lugar ao escolher).
@@ -282,7 +289,7 @@ function Painel({titulo,aoFechar,children,rodape,statusDoRodape,largura:larguraP
           accessibilityViewIsModal
           role="dialog"
           aria-modal
-          aria-label={titulo}
+          aria-label={subtitulo ? `${titulo}, ${subtitulo}` : titulo}
           style={[
             estilos.painel, movimento,
             aDireita
@@ -297,8 +304,14 @@ function Painel({titulo,aoFechar,children,rodape,statusDoRodape,largura:larguraP
               como as ações na faixa do exercício (protótipo de 30/10). */}
           <View style={[estilos.topo, { backgroundColor: cores.superficie3, borderBottomColor: cores.bordaCampo }]}>
             {/* A alça é só a área do título: arrastar a partir do X ou do menu ⋯ não move nem fecha a folha. */}
-            <GestureDetector gesture={centralizado ? mover : gestoDeFechar}><View style={[estilos.alca, centralizado && !aDireita && estilos.topoArrastavel]}>
-              <Texto variante="bloco" nivel={2}>{titulo}</Texto>
+            <GestureDetector gesture={centralizado ? mover : gestoDeFechar}><View style={[estilos.alca, centralizado && !aDireita && estilos.topoArrastavel, iconeDoTitulo ? estilos.alcaComIcone : null]}>
+              {iconeDoTitulo}
+              {subtitulo ? (
+                <View style={estilos.titulos}>
+                  <Texto variante="bloco" nivel={2} numberOfLines={2}>{titulo}</Texto>
+                  <Texto variante="pequeno" style={estilos.tabular} numberOfLines={2}>{subtitulo}</Texto>
+                </View>
+              ) : <Texto variante="bloco" nivel={2}>{titulo}</Texto>}
             </View></GestureDetector>
             <View style={estilos.acoesTopo}>
               {acaoNoTopo}
@@ -353,6 +366,9 @@ const estilos = StyleSheet.create({
   topoArrastavel: { cursor: 'grab', userSelect: 'none' } as unknown as ViewStyle,
   // Ocupa a altura toda do cabeçalho (as margens negativas anulam o respiro vertical do `topo`).
   alca: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', marginVertical: -espaco(1), paddingVertical: espaco(1) },
+  alcaComIcone: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: espaco(1.5) },
+  titulos: { flexShrink: 1, minWidth: 0, gap: 2 },
+  tabular: { fontVariant: ['tabular-nums'] },
   acoesTopo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   faixa: { paddingHorizontal: espaco(2), paddingVertical: espaco(1), borderBottomWidth: 1 },
   // O botão "voltar ao início" do `RolagemComTopo` é absoluto dentro desta área, logo nunca sai do painel.

@@ -229,6 +229,18 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     expect(contraste(CAMADA_DA_FOTO.icone, composta)).toBeGreaterThanOrEqual(4.5);
     expect(contraste(CAMADA_DA_FOTO.icone, sobreposta(...corDe(CAMADA_DA_FOTO.sobre), composta))).toBeGreaterThanOrEqual(3);
   });
+
+  it('treinos concluídos (11/12): nota e observação do aluno, selo de recordes e séries na cor', () => {
+    // Bloco do aluno: rótulo em `atencao` e texto do corpo em `texto` sobre o `atencaoSuave`; a borda forte (`atencao`) ≥ 3:1 sobre ele.
+    expect(contraste(cores.texto, cores.atencaoSuave)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cores.atencao, cores.atencaoSuave)).toBeGreaterThanOrEqual(4.5);
+    // Selo de recordes: texto e troféu em `conquista` sobre o `conquistaSuave`.
+    expect(contraste(cores.conquista, cores.conquistaSuave)).toBeGreaterThanOrEqual(4.5);
+    // "8 de 9 séries" na linha da lista (cartão) e no quadro do registro (folha): verde e âmbar como texto.
+    // Também com o mouse em cima da linha (`sobre`: opaco nas claras, translúcido sobre o cartão nas escuras).
+    const sobreALinha = cores.sobre.startsWith('#') ? cores.sobre : sobreposta(...corDe(cores.sobre), cores.superficie);
+    for (const s of [cores.superficie, cores.superficie2, sobreALinha]) for (const cor of [cores.sucesso, cores.atencao]) expect(contraste(cor, s)).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 /** `rgba(r,g,b,a)` → [`#rrggbb`, a], para compor com `sobreposta`. */
