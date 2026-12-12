@@ -1,15 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, MessageSquareText, Trophy } from 'lucide-react-native';
+import { ChevronRight, CircleAlert, CircleCheck, MessageSquareText, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { treinosConcluidos } from '../../api/rotas';
 import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import type { TreinoConcluidoDaLista } from '../../api/tipos';
-import { textoDoRecorde } from '../../dominio/recordesPessoais';
 import {
-  consultaDosConcluidos, duracaoDaLinha, faladoDaLinha, filtrando, lerEnderecoDosConcluidos, PERIODO_DOS_CONCLUIDOS, quandoConcluiu,
-  resumoDosConcluidos, SELO_OBSERVACAO, seloDeRecorde, sessaoDaLinha, seriesDaLinha, TITULO_DOS_CONCLUIDOS, VAZIO_COM_FILTROS,
+  chaveDaLinha, consultaDosConcluidos, duracaoDaLinha, faladoDaLinha, filtrando, lerEnderecoDosConcluidos, PERIODO_DOS_CONCLUIDOS, quandoConcluiu,
+  resumoDosConcluidos, SELO_OBSERVACAO, seloDeRecorde, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, TITULO_DOS_CONCLUIDOS, VAZIO_COM_FILTROS,
   VAZIO_DOS_CONCLUIDOS,
 } from '../../dominio/treinosConcluidos';
 import { NOTA_SEM_RETORNO } from '../../dominio/painelDoInicio';
@@ -17,7 +16,7 @@ import { TAMANHO_DA_PAGINA } from '../../dominio/paginacao';
 import { textoDaDuracaoDoTreino } from '../../dominio/treinoConcluidoNaFicha';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
 import { ChipsDeUmaOpcao, ChipsMultiplos } from '../../ui/ChipsDeFiltro';
@@ -28,7 +27,6 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { CabecalhoDasColunas, LARGURA_DAS_COLUNAS } from '../../ui/LinhaDaLista';
-import { LinkTexto } from '../../ui/LinkTexto';
 import { InicioDaPaginacao, Paginacao } from '../../ui/Paginacao';
 import { Selo } from '../../ui/Selo';
 import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
@@ -36,11 +34,11 @@ import { sobre } from '../../ui/sobre';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
-import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
-import { FolhaTreinoConcluido } from '../treinoConcluido/FolhaTreinoConcluido';
+import { ModalDoTreinoConcluido } from './ModalDoTreinoConcluido';
 
 const ALVO = 'inicio-dos-treinos-concluidos';
 const DESCRICAO = 'Todos os treinos que os alunos concluíram nos últimos 7 dias, do mais recente ao mais antigo. O total é o mesmo do quadro "Concluídos" do Início. Toque num treino para ver o registro.';
+const TABULAR = { fontVariant: ['tabular-nums' as const] };
 const TODOS = '';
 const MOSTRAR = [{ valor: 'recorde', rotulo: 'Só com recorde' }, { valor: 'observacao', rotulo: 'Só com observação' }] as const;
 type Mostrar = (typeof MOSTRAR)[number]['valor'];
@@ -59,15 +57,18 @@ const COLUNAS: readonly ColunaDaLista[] = [
  * Segue a Folha de Recordes do Início (título, linha de resumo com o escopo, iniciais e o vazio) e a Satisfação (filtros e
  * página no endereço, `Paginacao`, `Vazio`). No PC a lista é tabela (colunas a partir de `LARGURA_DAS_COLUNAS`, alinhadas ao
  * `CabecalhoDasColunas`); no celular cada treino empilha. Tocar no treino (inclusive no selo de recorde) abre o registro só de
- * leitura (`FolhaTreinoConcluido`, o mesmo da ficha) com os recordes no topo e "Abrir ficha do aluno". A guarda da rota e a
- * API pedem `REGISTRO_LER` + `ALUNO_LER`; a API só devolve alunos que a pessoa alcança.
+ * leitura num modal (`ModalDoTreinoConcluido`, 11/12), que passa pelos treinos da página sem fechar. Selos em chip na cor
+ * (recordes na cor de conquista, a do quadro "Recordes" do Início; observação em âmbar), séries em verde completas e âmbar
+ * incompletas, sempre com o texto e o ícone. A guarda da rota e a API pedem `REGISTRO_LER` + `ALUNO_LER`; a API só devolve
+ * alunos que a pessoa alcança.
  */
 export function TelaTreinosConcluidos() {
   const parametros = useLocalSearchParams<{ meus?: string; aluno?: string; tag?: string; recorde?: string; observacao?: string; pagina?: string }>();
   const f = lerEnderecoDosConcluidos(parametros);
   const carga = useCarregar(`treinos-concluidos-lista:${consultaDosConcluidos(f, TAMANHO_DA_PAGINA)}`, () => treinosConcluidos(consultaDosConcluidos(f, TAMANHO_DA_PAGINA)));
   const tags = useCarregar('tags-de-alunos', () => listarTagsDeAlunos());
-  const [aberto, setAberto] = useState<TreinoConcluidoDaLista | null>(null);
+  // O treino aberto pela chave: os vizinhos (Anterior/Próximo) e a ordem são os da página carregada, com os filtros da lista.
+  const [aberto, setAberto] = useState<string | null>(null);
   const largo = useWindowDimensions().width >= LARGURA_DAS_COLUNAS;
   const { retornoHabilitado } = useSessao();
   const dados = carga.dados;
@@ -83,6 +84,12 @@ export function TelaTreinosConcluidos() {
   const opcoesDeAluno = [{ valor: TODOS, rotulo: 'Todos os alunos' }, ...(dados?.alunos ?? []).map((a) => ({ valor: a.id, rotulo: a.nome }))];
   // O aluno do endereço que não concluiu nada no período (ou está fora do alcance) ainda aparece escolhido, para dar para tirar.
   if (f.alunoId && !opcoesDeAluno.some((o) => o.valor === f.alunoId)) opcoesDeAluno.push({ valor: f.alunoId, rotulo: 'Aluno escolhido' });
+  const itens = dados && !velha ? dados.itens : [];
+  const posicao = aberto ? itens.findIndex((t) => chaveDaLinha(t) === aberto) : -1;
+  const ir = (passo: -1 | 1) => {
+    const vizinho = itens[posicao + passo];
+    if (vizinho) setAberto(chaveDaLinha(vizinho));
+  };
   const opcoesDeTag = [{ valor: TODOS, rotulo: 'Todas as tags' }, ...(tags.dados ?? []).map((t) => ({ valor: t.id, rotulo: t.nome }))];
 
   const corpo = () => {
@@ -102,7 +109,7 @@ export function TelaTreinosConcluidos() {
         <InicioDaPaginacao chave={ALVO} texto={p > 1 ? `Treinos concluídos, página ${f.pagina} de ${p}` : null}>
           {largo ? <CabecalhoDasColunas colunas={COLUNAS} /> : null}
           <View role="list">
-            {dados.itens.map((t) => <LinhaDoTreino key={t.sessao.id ?? `${t.aluno.id}:${t.sessao.data}:${t.sessao.sessaoUid}`} treino={t} largo={largo} aoAbrir={() => setAberto(t)} />)}
+            {dados.itens.map((t) => <LinhaDoTreino key={chaveDaLinha(t)} treino={t} largo={largo} aoAbrir={() => setAberto(chaveDaLinha(t))} />)}
           </View>
         </InicioDaPaginacao>
       </View>
@@ -129,8 +136,8 @@ export function TelaTreinosConcluidos() {
         {corpo()}
         {dados && !velha ? <Paginacao total={dados.total} pagina={f.pagina} aoMudar={(n) => router.setParams({ pagina: n > 1 ? String(n) : undefined })} rotulo="Paginação dos treinos concluídos" alvo={ALVO} /> : null}
       </Cartao>
-      <FolhaTreinoConcluido alunoId={aberto?.aluno.id ?? ''} sessao={aberto?.sessao ?? null} aoFechar={() => setAberto(null)}
-        topo={aberto ? <TopoDoRegistro treino={aberto} /> : null} />
+      <ModalDoTreinoConcluido treino={posicao >= 0 ? itens[posicao] : null} posicao={posicao} total={itens.length}
+        numero={(f.pagina - 1) * TAMANHO_DA_PAGINA + posicao + 1} totalDaLista={dados?.total ?? itens.length} aoIr={ir} aoFechar={() => setAberto(null)} />
     </Tela>
   );
 }
@@ -146,8 +153,8 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
   const recorde = seloDeRecorde(t);
   const selos = (recorde || t.comObservacao) ? (
     <View style={estilos.selos}>
-      {recorde ? <Selo texto={recorde} Icone={Trophy} /> : null}
-      {t.comObservacao ? <Selo texto={SELO_OBSERVACAO} Icone={MessageSquareText} /> : null}
+      {recorde ? <Selo texto={recorde} Icone={Trophy} categoria={{ cor: cores.conquista, fundo: cores.conquistaSuave }} forte /> : null}
+      {t.comObservacao ? <Selo texto={SELO_OBSERVACAO} tipo="atencao" Icone={MessageSquareText} /> : null}
     </View>
   ) : null;
   const aluno = (
@@ -158,6 +165,8 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
   );
   return (
     <View role="listitem" style={[estilos.item, { borderBottomColor: cores.divisor }]}>
+      {/* Linha com recorde: barra fina na cor de conquista à esquerda, fora do fluxo (as colunas não andam). */}
+      {recorde ? <View aria-hidden style={[estilos.barraDoRecorde, { backgroundColor: cores.conquista }]} /> : null}
       <Pressable accessibilityRole="button" accessibilityLabel={faladoDaLinha(t)} onPress={aoAbrir}
         style={(e) => [estilos.alvo, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
         {largo ? (
@@ -167,10 +176,10 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
                 <View key={c.chave} style={[estilos.celula, estiloDaColuna(c)]}>
                   {c.chave === 'aluno' ? aluno
                     : c.chave === 'sessao' ? <Texto numberOfLines={2}>{sessaoDaLinha(t)}</Texto>
-                      : c.chave === 'quando' ? <Texto numerico numberOfLines={1}>{quando}</Texto>
-                        : c.chave === 'duracao' ? <Texto numerico numberOfLines={1}>{duracaoDaLinha(t)}</Texto>
-                          : c.chave === 'series' ? <Texto numerico numberOfLines={1}>{seriesDaLinha(t)}</Texto>
-                            : selos ?? <Texto variante="suave">—</Texto>}
+                      : c.chave === 'quando' ? <Texto style={TABULAR} numberOfLines={1}>{quando}</Texto>
+                        : c.chave === 'duracao' ? <Texto style={TABULAR} numberOfLines={1}>{duracaoDaLinha(t)}</Texto>
+                          : c.chave === 'series' ? <SeriesDaLinha treino={t} />
+                            : selos}
                 </View>
               ))}
             </View>
@@ -181,10 +190,13 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
             <View style={estilos.empilhado}>
               <View style={estilos.topo}>
                 {aluno}
-                <Texto variante="pequeno" numerico>{quando}</Texto>
+                <Texto variante="pequeno" style={TABULAR}>{quando}</Texto>
               </View>
               <Texto>{sessaoDaLinha(t)}</Texto>
-              <Texto variante="pequeno" numerico>{[textoDaDuracaoDoTreino(t.sessao), seriesDaLinha(t)].filter(Boolean).join(' · ')}</Texto>
+              <View style={estilos.duracaoESeries}>
+                {textoDaDuracaoDoTreino(t.sessao) ? <Texto variante="pequeno" style={TABULAR}>{`${textoDaDuracaoDoTreino(t.sessao)} ·`}</Texto> : null}
+                <SeriesDaLinha treino={t} pequeno />
+              </View>
               {selos}
             </View>
             <ChevronRight size={LARGURA_DA_SETA} color={cores.textoSuave} aria-hidden />
@@ -195,28 +207,16 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
   );
 }
 
-/** Topo do registro aberto daqui: os recordes do treino (o selo leva até eles) e o link para a ficha do aluno. */
-function TopoDoRegistro({ treino: t }: { treino: TreinoConcluidoDaLista }) {
-  const unidade = useUnidadeDeCarga();
+/** "8 de 9 séries": completas em verde com ✓, incompletas em âmbar com o alerta; sem o previsto, neutro (o texto é o mesmo). */
+function SeriesDaLinha({ treino, pequeno }: { treino: TreinoConcluidoDaLista; pequeno?: boolean }) {
+  const { cores } = useTema();
+  const situacao = situacaoDasSeries(treino);
+  const cor = situacao === 'completas' ? cores.sucesso : situacao === 'incompletas' ? cores.atencao : undefined;
+  const Icone = situacao === 'completas' ? CircleCheck : CircleAlert;
   return (
-    <View style={estilos.topoDoRegistro}>
-      <View style={estilos.linhaDoAluno}>
-        <IniciaisDePerfil nome={t.aluno.nome} tamanho={32} />
-        <Texto variante="bloco" style={estilos.encolhe}>{t.aluno.nome}</Texto>
-      </View>
-      <Texto variante="suave" numerico>{[sessaoDaLinha(t), seriesDaLinha(t)].join(' · ')}</Texto>
-      {t.recordes.length ? (
-        <View style={estilos.recordes}>
-          <Texto variante="bloco" nivel={3}>{seloDeRecorde(t)}</Texto>
-          {t.recordes.map((r, i) => (
-            <View key={`${r.exercicioId}:${i}`} style={estilos.recorde}>
-              <Texto numerico>{r.exercicioNome}</Texto>
-              <Texto variante="suave" numerico>{r.recordes.map((x) => textoDoRecorde(x, unidade)).join(' · ')}</Texto>
-            </View>
-          ))}
-        </View>
-      ) : null}
-      <LinkTexto href={`/treinador/alunos/${t.aluno.id}`} texto="Abrir ficha do aluno" />
+    <View style={estilos.series}>
+      {cor ? <Icone size={pequeno ? 14 : 16} color={cor} strokeWidth={2.25} aria-hidden /> : null}
+      <Texto variante={pequeno ? 'pequeno' : 'corpo'} cor={cor} style={[TABULAR, cor ? estilos.seriesNaCor : null]} numberOfLines={1}>{seriesDaLinha(treino)}</Texto>
     </View>
   );
 }
@@ -228,6 +228,10 @@ const estilos = StyleSheet.create({
   esmaecido: { opacity: 0.6 },
   // A mesma geometria da `LinhaDaLista` em colunas (borda de 1 px transparente dos lados, divisória embaixo, recuo e seta).
   item: { borderWidth: BORDA_DA_LINHA, borderColor: 'transparent' },
+  barraDoRecorde: { position: 'absolute', left: 0, top: espaco(1), bottom: espaco(1), width: 3, borderRadius: 2 },
+  series: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), minWidth: 0 },
+  seriesNaCor: { fontFamily: fontes.medio, flexShrink: 1 },
+  duracaoESeries: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   alvo: { padding: RECUO_DA_LINHA, justifyContent: 'center', minHeight: 56 },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: RECUO_DA_LINHA },
   colunas: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: ESPACO_ENTRE_COLUNAS },
@@ -237,8 +241,4 @@ const estilos = StyleSheet.create({
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
   empilhado: { flex: 1, minWidth: 0, gap: espaco(0.75) },
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
-  topoDoRegistro: { gap: espaco(1.5) },
-  linhaDoAluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  recordes: { gap: espaco(1) },
-  recorde: { gap: 2 },
 });

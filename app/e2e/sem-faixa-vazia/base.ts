@@ -49,5 +49,6 @@ export async function abrirRota(page: Page, rota: RotaDoPainel, resolucao: Resol
   });
   await rota.preparar?.(page);
   await page.goto(rota.caminho);
+  await rota.abrir?.(page);
   return api;
 }

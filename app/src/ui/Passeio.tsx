@@ -38,12 +38,20 @@ interface Valor {
   /** "Rever o passeio" da Ajuda: abre de novo do primeiro passo. */
   rever: () => void;
   registrar: (id: string, no: View | null) => void;
+  /**
+   * Destaca um elemento da tela com o anel do passeio, sem véu e sem bloquear nada (o Tutorial passo a passo, 11/12): vale
+   * o primeiro dos `alvos` que estiver registrado; nenhum, nada aparece. `null` tira o destaque.
+   */
+  destacar: (alvos: readonly string[] | null) => void;
 }
 
 // Sem o provedor (telas públicas e testes) não há passeio para esperar nem item para registrar.
-const Contexto = createContext<Valor>({ situacao: 'encerrada', dispensar: () => undefined, rever: () => undefined, registrar: () => undefined });
+const Contexto = createContext<Valor>({ situacao: 'encerrada', dispensar: () => undefined, rever: () => undefined, registrar: () => undefined, destacar: () => undefined });
 
 export const usePasseio = (): Pick<Valor, 'situacao' | 'dispensar' | 'rever'> => useContext(Contexto);
+
+/** O destaque sem véu do passeio, para quem aponta um elemento sem parar a tela (o tutorial da Ajuda). */
+export const useDestaqueDoPasseio = (): Valor['destacar'] => useContext(Contexto).destacar;
 
 /** `nativeID` da lista do menu que rola (`ui/Navegacao`): o passeio só rola o alvo para a tela quando ele está nela. */
 export const ROLAGEM_DO_MENU = 'rolagem-do-menu';
@@ -95,10 +103,14 @@ export function ProvedorDoPasseio({ usuarioId, passos, children }: { usuarioId: 
     setReaberto(true);
   }, []);
 
+  const [destaque, setDestaque] = useState<readonly string[] | null>(null);
+  const destacar = useCallback((ids: readonly string[] | null) => setDestaque(ids), []);
+
   const situacao = situacaoDoPasseio(leitura, dispensado, passos.length, reaberto);
-  const valor = useMemo(() => ({ situacao, dispensar, rever, registrar }), [situacao, dispensar, rever, registrar]);
+  const valor = useMemo(() => ({ situacao, dispensar, rever, registrar, destacar }), [situacao, dispensar, rever, registrar, destacar]);
   const origem = useRef<View>(null);
   const visiveis = useMemo(() => passosVisiveis(passos, alvos), [passos, alvos]);
+  const alvoDoDestaque = destaque?.find((id) => alvos.has(id)) ?? null;
   return (
     <Contexto.Provider value={valor}>
       <View ref={origem} style={estilos.area} collapsable={false}>
@@ -113,6 +125,8 @@ export function ProvedorDoPasseio({ usuarioId, passos, children }: { usuarioId: 
             nos={nos}
           />
         ) : null}
+        {/* O passeio, quando aberto, já destaca o dele: os dois nunca aparecem juntos. */}
+        {situacao !== 'aberta' && alvoDoDestaque ? <AnelDoAlvo key={alvoDoDestaque} id={alvoDoDestaque} origem={origem} nos={nos} /> : null}
       </View>
     </Contexto.Provider>
   );
@@ -193,10 +207,7 @@ function Sobreposicao({ passos, indice, mudar, dispensar, origem, nos }: {
           <View style={[estilos.vela, { backgroundColor: vela, left: 0, top: recorte.y + recorte.altura, right: 0, bottom: 0 }]} />
           <View style={[estilos.vela, { backgroundColor: vela, left: 0, top: recorte.y, width: recorte.x, height: recorte.altura }]} />
           <View style={[estilos.vela, { backgroundColor: vela, left: recorte.x + recorte.largura, top: recorte.y, right: 0, height: recorte.altura }]} />
-          <View
-            importantForAccessibility="no-hide-descendants"
-            style={[estilos.anel, { borderColor: cores.anelFoco, left: recorte.x, top: recorte.y, width: recorte.largura, height: recorte.altura }]}
-          />
+          <Anel recorte={recorte} />
         </>
       ) : (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: vela }]} />
@@ -224,6 +235,60 @@ function Sobreposicao({ passos, indice, mudar, dispensar, origem, nos }: {
       </View>
     </View>
   );
+}
+
+/** O anel do destaque (a cor do foco do tema em volta do item): é desenho, não bloqueia toque nem entra no leitor de tela. */
+function Anel({ recorte }: { recorte: Retangulo }) {
+  const { cores } = useTema();
+  return (
+    <View testID="anel-do-destaque" pointerEvents="none" importantForAccessibility="no-hide-descendants" aria-hidden
+      style={[estilos.anel, { borderColor: cores.anelFoco, left: recorte.x, top: recorte.y, width: recorte.largura, height: recorte.altura }]} />
+  );
+}
+
+/** Intervalo da nova medida do alvo destacado: a tela carrega, rola e muda de largura com ele no lugar. */
+const REMEDIDA_MS = 400;
+
+/**
+ * O anel sozinho, sem véu, em volta de um item registrado: a tela continua livre (o tutorial ao lado dela). Na web, traz o
+ * item para a área visível da rolagem em que ele está (`nearest`: não rola se ele já aparece) e mede de novo ao rolar e a
+ * cada `REMEDIDA_MS` (os dados chegam e empurram o item); item que some ou tem tamanho zero tira o anel.
+ */
+function AnelDoAlvo({ id, origem, nos }: { id: string; origem: React.RefObject<View | null>; nos: React.RefObject<Map<string, View>> }) {
+  const [recorte, setRecorte] = useState<Retangulo | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const medir = () => {
+      const raiz = origem.current;
+      const no = nos.current.get(id);
+      if (!raiz || !no) return;
+      raiz.measureInWindow((ox, oy, largura, altura) => {
+        no.measureInWindow((x, y, l, a) => {
+          if (!vivo) return;
+          const novo = l > 0 && a > 0 ? recorteDoDestaque({ x: x - ox, y: y - oy, largura: l, altura: a }, { largura, altura }) : null;
+          // Mesma caixa: nada a desenhar de novo (a medida roda a cada 400 ms).
+          setRecorte((atual) => (atual && novo && atual.x === novo.x && atual.y === novo.y && atual.largura === novo.largura && atual.altura === novo.altura ? atual : novo));
+        });
+      });
+    };
+    const el = Platform.OS === 'web' ? (nos.current.get(id) as unknown as HTMLElement | undefined) : undefined;
+    el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    medir();
+    const relogio = setInterval(medir, REMEDIDA_MS);
+    if (Platform.OS === 'web') {
+      window.addEventListener('scroll', medir, true);
+      window.addEventListener('resize', medir);
+    }
+    return () => {
+      vivo = false;
+      clearInterval(relogio);
+      if (Platform.OS === 'web') {
+        window.removeEventListener('scroll', medir, true);
+        window.removeEventListener('resize', medir);
+      }
+    };
+  }, [id, origem, nos]);
+  return recorte ? <Anel recorte={recorte} /> : null;
 }
 
 const estilos = StyleSheet.create({

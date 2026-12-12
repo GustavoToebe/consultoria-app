@@ -73,7 +73,7 @@ export function BarraDaEdicao({ alteracoes, aoRestaurar, aoCancelar, aoSalvar }:
           setPergunta(null);
           aoRestaurar();
         }} />
-      <AvisoSairSemSalvar visivel={pergunta === 'cancelar'} aoContinuar={() => setPergunta(null)}
+      <AvisoSairSemSalvar visivel={pergunta === 'cancelar'} nome="Início" alteracoes={alteracoes} aoContinuar={() => setPergunta(null)}
         aoSair={() => {
           setPergunta(null);
           aoCancelar();

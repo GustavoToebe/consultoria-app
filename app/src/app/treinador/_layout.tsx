@@ -26,6 +26,7 @@ import { PainelDoTreinador } from '../../ui/painelDoTreinador';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
+import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
 import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
 
@@ -122,7 +123,7 @@ export default function LayoutTreinador() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
-          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao>} />
+          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>

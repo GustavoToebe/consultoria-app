@@ -107,7 +107,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   // O que a coluna do editor mostra em duas colunas: uma refeição (a que sumiu da lista cai na primeira) ou um complemento
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
   const [escolha, setEscolha] = useState<EscolhaDaDieta | null>(null);
-  const escolherRefeicao = (uid: string) => setEscolha({ tipo: 'refeicao', uid });
+  // A pendência clicada abre o alimento dela; escolher outra refeição a esquece (voltar não reabre a linha, 11/12).
+  const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number } | null>(null);
+  const escolherRefeicao = (uid: string) => { setLinhaDaPendencia(null); setEscolha({ tipo: 'refeicao', uid }); };
   // Variação aberta (dieta por dia); a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
   const [abertaUid, setAbertaUid] = useState<string | null>(null);
   const [problemas, setProblemas] = useState<ResultadoValidacao | null>(null);
@@ -255,6 +257,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           if (uids.length === 0 || (alvo?.uid != null && uids.includes(alvo.uid) && comProblema.length === 0)) abrirConfiguracao(caminho ?? null);
           refeicoesAbertas.abrir(comProblema);
           setIrAoComplemento((p) => ({ uids, vez: (p?.vez ?? 0) + 1 }));
+          setLinhaDaPendencia({ uids, vez: (irAoComplemento?.vez ?? 0) + 1 });
         }} />}
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as refeições. */}
       {/* No modelo o aviso do molde vai no subtítulo do cabeçalho (28/11, como no treino e no `EditorModelo`). */}
@@ -300,10 +303,11 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             total={refs.length}
             aberta={noInspetor || unica || refeicoesAbertas.estaAberta(r.uid)}
             comProblema={comErro}
+            irPara={linhaDaPendencia}
             alimentos={porId}
             aviso={avisoNaRefeicao && desfazer?.refeicaoDaOpcao === r.uid ? barra : undefined}
             avisoDoAlimento={desfazer?.doAlimento}
-            aoAbrir={noInspetor || unica ? undefined : () => refeicoesAbertas.alternar(r.uid)}
+            aoAbrir={noInspetor || unica ? undefined : () => { setLinhaDaPendencia(null); refeicoesAbertas.alternar(r.uid); }}
             // Direto, sem o nome padrão: apagar o Nome para digitar outro não pode preencher na hora (preenche ao sair do campo).
             aoMudar={(nova) => editor.alterarConteudo((a) => naSecao(a, (lista) => substituir(lista, ri, nova)))}
             aoSairDoNome={() => { if (refs.some((x) => x.nome.trim() === '')) editor.alterarConteudo(comNomesPadrao); }}

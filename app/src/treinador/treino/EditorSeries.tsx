@@ -1,5 +1,5 @@
 import { NotebookTabs, Plus } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
 import type { Configuracao, PapelDaSerie, Serie, TipoDeTecnica } from '../../api/tipos';
@@ -17,6 +17,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { corDaSerie } from '../../ui/pinturaDaSerie';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -77,9 +78,9 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const controlado = aoAbrirGrupo !== undefined;
 
   const guardado = controlado ? grupoAbertoUid ?? null : abertoInterno;
-  // Séries no padrão da dieta (19/11): tocar na série aberta fecha. O sentinela vem antes da busca do grupo, que trata
-  // uid desconhecido (e nulo) como "o primeiro grupo"; nulo continua sendo a primeira aberta, como antes.
-  const fechado = guardado === NENHUM_BLOCO_ABERTO;
+  // Séries no padrão da dieta (19/11): tocar na série aberta fecha. Nada abre por padrão (11/12): nulo e o sentinela são
+  // todas recolhidas; só a série nova, a receita e a pendência abrem a delas (uid desconhecido segue o "primeiro grupo").
+  const fechado = guardado === null || guardado === NENHUM_BLOCO_ABERTO;
   // Quem é do bloco aberto, congelado na última mudança feita nele (o que estava no bloco ao abrir, mais as cópias do "+").
   const [membrosGuardados, setMembrosGuardados] = useState<string[] | null>(null);
   const membros = fechado ? null : membrosDoBloco(series, guardado, membrosGuardados);
@@ -126,8 +127,13 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   }, [series, cfg, modalidade]);
   /** Série nova (e receita) abre a aba nova, a do último grupo (D12). */
   const doUltimo = (novas: Serie[]) => agrupar(novas).at(-1)?.series[0].uid ?? null;
+  // Série criada (o "+ Nova série" e os de 1 clique) abre em edição com o foco no 1º campo (11/12), depois de o bloco aparecer.
+  const raiz = useRef<View>(null);
+  const [criadas, setCriadas] = useState(0);
+  useEffect(() => { if (criadas) focarCampoDaLinhaAberta(raiz.current); }, [criadas]);
   const adicionar = (tipo: string | undefined, tecnica: TipoDeTecnica | null) => {
     const novas = adicionarSerie(series, cfg, tipo, tecnica, modalidade);
+    setCriadas((n) => n + 1);
     aoMudar(novas, doUltimo(novas));
   };
   const motivoCheio = cheio ? `O exercício já tem ${LIMITE_SERIES} séries, o máximo.` : undefined;
@@ -148,6 +154,7 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
   const aoNova = () => {
     const novas = adicionarSerie(series, cfg, undefined, null, modalidade);
     setUidDaNova(novas.length > series.length ? novas[novas.length - 1].uid : null);
+    setCriadas((n) => n + 1);
     aoMudar(novas, doUltimo(novas));
   };
   const nova = <Botao rotulo={rotuloDaNova} tipo="secundario" Icone={Plus} desabilitado={cheio} motivo={motivoCheio} aoTocar={aoNova} />;
@@ -181,7 +188,7 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
       edicao: `Editando série ${i + 1}${cardio ? '' : `, ${tituloDoGrupoDeSeries(x, cfg)}`}`,
     };
   });
-  return <View style={estilos.lista} onLayout={medir}>
+  return <View ref={raiz} style={estilos.lista} onLayout={medir}>
     {grupos.length > 0 && somenteLeitura ? <TabelaDeBlocos somenteLeitura ativa={null} aoMudar={() => undefined} empilhado={empilhado} semCarga={semCarga} linhas={linhas} />
       : grupos.length > 0 ? <TabelaDeBlocos ativa={uidAberto} aoMudar={(uid) => { setUidDaNova(null); abrirBloco(uid ?? NENHUM_BLOCO_ABERTO); }}
       empilhado={empilhado} detalhe={editor}

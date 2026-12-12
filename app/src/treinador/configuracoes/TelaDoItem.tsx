@@ -52,7 +52,7 @@ const TELA_DO_ITEM: Record<ItemEmbutido, ((c: CartaoDeConfiguracao) => ReactNode
   contratos: null,
   layouts: () => <TelaLayouts embutida />,
   'regras-de-atencao': () => <TelaRegrasDeAtencao embutida />,
-  termos: () => <TelaDosTermos />,
+  termos: () => <TelaDosTermos embutida />,
   'equipe-membros': () => <TelaEquipe so="membros" />,
   'equipe-perfis': () => <TelaEquipe so="perfis" />,
   auditoria: () => <TelaAuditoria />,

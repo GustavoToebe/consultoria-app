@@ -5,6 +5,7 @@ import type { Receita } from '../src/api/tipos';
 import { exercicio, serie } from '../src/dominio/exemplosDeTreino.apoioTeste';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, conteudoDoPlano, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { esperarSelos, linhaDoCabecalho, totaisDoCabecalho } from './selosDeContagem';
 
 /**
  * Editor de treino reorganizado (passos 3 e 5 de `docs/planos/editor-de-treino-reorganizado.md`), sem capturas (decisão do
@@ -104,6 +105,9 @@ test.describe('PC (1280)', () => {
     expect(a!.height).toBeGreaterThanOrEqual(44);
 
     // Visual-ponytail (17/11): sanfona (botões com `aria-expanded`); as setas movem o foco entre as linhas, Enter e Espaço abrem.
+    // Nada nasce aberto (11/12): abre o 1º pelo toque.
+    await expect(bloco(page, 1)).toHaveAttribute('aria-expanded', 'false');
+    await bloco(page, 1).click();
     await bloco(page, 1).focus();
     await expect(bloco(page, 1)).toHaveAttribute('aria-expanded', 'true');
     await page.keyboard.press('ArrowDown');
@@ -173,11 +177,18 @@ test.describe('PC (1280)', () => {
     await page.getByRole('button', { name: 'Validar', exact: true }).click();
     await expect(page.getByText('Pronto para publicar', { exact: true }).first()).toBeVisible();
     // 27/11: os totais da sessão vão para o cabeçalho dela, depois do dia e do tipo.
-    await expect(page.getByText(/^Segunda · Treino · \d+ exercícios · \d+ séries · \d+ de trabalho$/)).toBeVisible();
+    // 11/12: "Segunda · Treino" segue em texto; os totais viram selos ao lado.
+    await expect(linhaDoCabecalho(page)).toContainText(/^Segunda · Treino/);
+    await esperarSelos(totaisDoCabecalho(page), [/^\d+ exercícios$/, /^\d+ séries$/, /^\d+ de trabalho$/]);
     // Abaixo de 1600 px o resumo é a faixa compacta: o detalhe por tipo e grupo fica recolhido (SERIE-ABERTA 0.5).
-    await expect(page.getByText('Séries por tipo', { exact: true })).toHaveCount(0);
+    // 11/12: o "Resumo da semana" (aberto por padrão, acima das Sessões) tem o seu "Séries por tipo"; aqui conta o da sessão.
+    const porTipo = page.getByText('Séries por tipo', { exact: true });
+    const daSemana = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Resumo da semana', exact: true }) }).getByText('Séries por tipo', { exact: true });
+    await expect(daSemana).toHaveCount(1);
+    await expect(porTipo).toHaveCount(1);
     await page.getByRole('button', { name: 'Séries por tipo e por grupo', exact: true }).click();
-    await expect(page.getByText('Séries por tipo', { exact: true })).toBeVisible();
+    await expect(porTipo).toHaveCount(2);
+    await expect(porTipo.last()).toBeVisible();
     // "Salvar como dia de treino" mora no ⋯ da sessão.
     await page.getByRole('button', { name: /^Mais ações da sessão/ }).click();
     await expect(page.getByText(/^Salvar como/).first()).toBeVisible();
@@ -345,6 +356,9 @@ for (const largura of [390, 768, 1280, 1920]) {
       }
       // Séries no padrão da dieta (19/11): a linha aberta e o editor formam um bloco só, de fundo levemente tingido (claro
       // no claro, escuro no escuro, prova que o tema valeu), sem o marcador "Editando" (ele fica só no item da lista mestre).
+      // Nada nasce aberto (11/12): abre o 1º.
+      await expect(page.getByTestId('bloco-aberto')).toHaveCount(0);
+      await bloco(page, 1).click();
       const escolhida = linhaDaSerie(page, /^Série \d/, true);
       const fundo = await page.getByTestId('bloco-aberto').evaluate((e) => getComputedStyle(e).backgroundColor);
       const soma = (fundo.match(/\d+/g) ?? []).slice(0, 3).reduce((t, v) => t + Number(v), 0);

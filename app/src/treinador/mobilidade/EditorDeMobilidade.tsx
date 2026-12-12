@@ -1,13 +1,14 @@
 import { useLocalSearchParams } from 'expo-router';
 import { FileText, NotebookTabs } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform } from 'react-native';
 
 import { salvarPlanoComoReceita } from '../../api/rotas';
 import type { ResultadoValidacao } from '../../api/tipos';
 import { textoDoResumo, trazerMobilidadeParaOEditor } from '../../dominio/importarMobilidadeDeTexto';
 import { aplicarModeloDeMobilidade, type ConteudoMobilidade, normalizarMobilidade } from '../../dominio/mobilidade';
-import { resumoDaMobilidade, textoDasPendencias } from '../../dominio/resumoDaMobilidade';
+import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
+import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
+import { juntarValidacoes, problemasDaMobilidade, validarMobilidade } from '../../dominio/resumoDaMobilidade';
 import { situacaoDoRascunho } from '../../dominio/resumoDoQuestionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
@@ -22,13 +23,12 @@ import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { BotaoDeEstadoDaValidacao } from '../plano/BotaoDeEstadoDaValidacao';
 import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
-import { mostrarAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { useResumoNaSessao } from '../plano/cacheDosPlanos';
 import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
 import { useNomeDoAluno } from '../plano/FaixaDoPlano';
-import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { FolhaColarMobilidade } from './FolhaColarMobilidade';
+import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
 import { SecoesDeMobilidade } from './SecoesDeMobilidade';
 import { OrientacoesDaMobilidade } from './SobreAMobilidade';
 
@@ -47,7 +47,10 @@ export default function EditorDeMobilidade() {
   const nomeDoAluno = useNomeDoAluno(planoNaTela?.alunoId);
   const { avisar } = useAviso();
   const { temFuncionalidade } = useSessao();
-  const [problemas, setProblemas] = useState<ResultadoValidacao | null>(null);
+  // Resultado do servidor (Validar, Publicar) com o conteúdo a que se refere: editou, a lista volta à validação local (como no treino).
+  const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoMobilidade } | null>(null);
+  // Depois do 1º toque no botão de estado, a lista de problemas fica aberta e acompanha a edição, até "Fechar".
+  const [verificando, setVerificando] = useState(false);
   const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
   // Pendência num campo da Configuração do plano (o título): remonta o cartão aberto (`vez`) e foca o campo.
   const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState({ vez: 0, caminho: null as string | null });
@@ -65,21 +68,40 @@ export default function EditorDeMobilidade() {
 
   // Fora do plano a mobilidade abre só para consulta (a API recusa salvar): sem "Modelos", como sem Salvar e Publicar.
   const escritaLiberada = temFuncionalidade('MOBILIDADE');
-  // O estado da validação sai das mesmas pendências do Resumo (`resumoDaMobilidade`): sem nenhuma, "Pronto para publicar";
-  // com elas, "N pendências", e o toque valida e leva à primeira (seção escolhida, item aberto e rolado até ele).
-  const pendencias = resumoDaMobilidade(estado.conteudo).pendencias;
-  const primeira = pendencias[0];
-  const textoDaValidacao = primeira ? textoDasPendencias(pendencias.length) : 'Pronto para publicar';
+  // A validação do treino (11/12): as regras de `validarMobilidade` (as mesmas pendências do Resumo) com o resultado do servidor
+  // do conteúdo de agora. Verde "Pronto para publicar"; âmbar "N problemas para publicar" (erros, que a API recusa ao publicar)
+  // ou "N pontos para revisar" (avisos). O toque valida no servidor, abre a lista de problemas e leva ao primeiro: a seção, o
+  // item aberto e o foco no campo. Publicar segue a regra do treino, na API: erro bloqueia, aviso pede confirmação.
+  const local = validarMobilidade(estado.conteudo);
+  const doServidor = servidor && servidor.para === estado.conteudo ? servidor.resultado : null;
+  const problemas = doServidor ? juntarValidacoes(doServidor, local) : verificando ? local : null;
+  const pendencias = problemasDaMobilidade(estado.conteudo);
+  const estadoDaValidacao = resumoDasPendencias({ erros: juntarValidacoes(doServidor ?? { erros: [], avisos: [] }, local).erros, pontos: pendencias.filter((p) => !p.erro), modelo: false });
+  const irAoProblema = (uids: string[], caminho?: string) => {
+    // Pendência fora das seções (o título): abre a Configuração do plano e foca o campo dela.
+    if (caminho && !caminho.startsWith('secoes')) {
+      setAberturaDaConfiguracao((a) => ({ vez: a.vez + 1, caminho }));
+      return;
+    }
+    setIrPara((p) => ({ uids, vez: (p?.vez ?? 0) + 1 }));
+    if (caminho) focarCampoDaMobilidade(estado.conteudo.secoes, caminho);
+  };
+  const aoProblemas = (r: ResultadoValidacao | null) => {
+    setServidor(r ? { resultado: r, para: estado.conteudo } : null);
+    if (!r) setVerificando(false);
+  };
   const topoDoAluno = (
-    <TopoDoPlano tipo="mobilidade" editor={editor} aoProblemas={setProblemas} cabecalho={doAluno}
+    <TopoDoPlano tipo="mobilidade" editor={editor} aoProblemas={aoProblemas} cabecalho={doAluno}
       validacao={(validar, validando) => (
-        <BotaoDeEstadoDaValidacao texto={textoDaValidacao} pronto={!primeira} validando={validando}
-          rotuloAcessivel={`${textoDaValidacao} · Validar${primeira ? ' · Ir à primeira pendência' : ''}`}
+        <BotaoDeEstadoDaValidacao texto={estadoDaValidacao.texto} pronto={!estadoDaValidacao.alvo} validando={validando}
+          rotuloAcessivel={`${estadoDaValidacao.texto} · Validar${estadoDaValidacao.alvo ? ' · Ir à primeira pendência' : ''}`}
           aoTocar={() => {
+            setVerificando(true);
             validar();
-            if (!primeira) return;
-            setIrPara((p) => ({ uids: [primeira.itemUid ?? primeira.secaoUid], vez: (p?.vez ?? 0) + 1 }));
-            if (Platform.OS === 'web') setTimeout(() => mostrarAbaixoDaBarra(primeira.itemUid ? `item-${primeira.itemUid}` : `secao-${primeira.secaoUid}`, true), ESPERA_DA_SELECAO);
+            const alvo = estadoDaValidacao.alvo;
+            if (!alvo) return;
+            const caminho = alvo.tipo === 'ponto' ? alvo.ponto.caminho : (local.erros[0] ?? doServidor?.erros[0])?.caminho;
+            if (caminho) irAoProblema(uidsDoPrimeiroProblema(estado.conteudo, [{ caminho, mensagem: '' }]), caminho);
           }} />
       )} />
   );
@@ -91,10 +113,7 @@ export default function EditorDeMobilidade() {
     <ConteudoDaMoldura colunas tresDesde="larga">
       {topoDoAluno}
       {/* A mesma ordem do treino e da dieta: pasta, problemas, o plano. */}
-      <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
-        aoIrAoPrimeiro={(uids, caminho) => (caminho && !caminho.startsWith('secoes')
-          ? setAberturaDaConfiguracao((a) => ({ vez: a.vez + 1, caminho }))
-          : setIrPara((p) => ({ uids, vez: (p?.vez ?? 0) + 1 })))} />
+      <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={aoProblemas} aoIrAoPrimeiro={irAoProblema} />
       {/* Um cartão só no topo (19/11): título (com o período da pasta na dica, 10/12) e as Orientações na largura toda. */}
       <ConfiguracaoDoPlano key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho}
         editor={editor} periodoNaDica descricao="Título, período e orientações da mobilidade.">

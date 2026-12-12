@@ -91,10 +91,10 @@ for (const largura of [390, 1366, 1920]) {
     test(`leitura ${largura} ${tema}`, async ({ page }) => {
       await preparar(page, largura, escuro, SO_VER);
       await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}`);
-      await expect(page.getByText('Você pode ver este modelo, mas não alterá-lo.')).toBeVisible();
+      await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await guardar(page, `modelo-mobilidade-leitura-${largura}-${tema}`);
       await page.goto(`/treinador/mobilidades/${MOB_ID}`);
-      await expect(page.getByText('Você pode ver este plano, mas não alterá-lo.')).toBeVisible();
+      await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await guardar(page, `plano-mobilidade-leitura-${largura}-${tema}`);
     });
   }

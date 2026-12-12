@@ -17,8 +17,7 @@ import { useAviso } from '../../ui/Aviso';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { EscolhaSuspensa, type GatilhoDaEscolha } from '../../ui/EscolhaSuspensa';
 import { textoDoErro } from '../../ui/erros';
-import { useSairSemPerguntar } from '../../ui/GuardaDeSaida';
-import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { AvisoSairSemSalvar, useSairSemPerguntar } from '../../ui/GuardaDeSaida';
 import { coresDoSegmento } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -258,22 +257,19 @@ export function SeletorDePlanosDaPasta({ tipo, plano, editor: editorDoPlano, com
           return <View key={o.tipo} style={doItem} onLayout={medirOpcao(o.tipo)}>{aba(o, i)}</View>;
         })}
       </View>
-      <PainelConfirmacao
+      <AvisoSairSemSalvar
         visivel={destino !== null}
-        titulo="Trocar de plano sem salvar?"
-        mensagem={falhaAoSalvar
-          ? `Não deu para salvar: ${falhaAoSalvar} Cancele para corrigir, ou descarte as alterações e troque.`
-          : 'Há alterações neste plano que ainda não foram salvas. Salve antes de trocar ou descarte as alterações.'}
-        rotuloConfirmar="Descartar"
-        rotuloCancelar="Cancelar"
-        perigo
-        acaoPrincipal={{ rotulo: 'Salvar e trocar', aoTocar: salvarETrocar, carregando: salvando }}
-        aoConfirmar={() => {
+        textos={{ titulo: 'Trocar de plano sem salvar?', sair: 'Descartar', continuar: 'Cancelar', salvar: 'Salvar e trocar' }}
+        nome={plano.titulo}
+        erro={falhaAoSalvar ? `Não deu para salvar: ${falhaAoSalvar} Cancele para corrigir, ou descarte as alterações e troque.` : null}
+        aoSalvarESair={salvarETrocar}
+        salvando={salvando}
+        aoSair={() => {
           const para = destino;
           setDestino(null);
           if (para) ir(para);
         }}
-        aoCancelar={() => setDestino(null)}
+        aoContinuar={() => setDestino(null)}
       />
       {criando ? (
         <FolhaNovoPlano tipo={criando.tipo} alunoId={plano.alunoId} pasta={criando.pasta} planos={cargas[criando.tipo].dados ?? []}

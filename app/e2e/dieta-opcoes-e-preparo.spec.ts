@@ -266,6 +266,8 @@ for (const [largura, tema] of [[1920, 'ESCURO'], [1920, 'CLARO'], [390, 'CLARO']
     // Trocar de aba troca a tabela e o total.
     await aba('A').click();
     await expect(cartao.getByRole('group', { name: 'Total da opção A' })).toBeVisible();
+    // Os alimentos nascem recolhidos (11/12): abre o arroz para ver o campo dele.
+    await cartao.getByRole('button', { name: /^Arroz fictício, quantidade/ }).click();
     await expect(cartao.locator('input[value="Arroz fictício"]')).toBeVisible();
     // O ⋯ fica na ponta da aba aberta.
     const menuA = cartao.getByRole('button', { name: 'Mais ações da opção A' });

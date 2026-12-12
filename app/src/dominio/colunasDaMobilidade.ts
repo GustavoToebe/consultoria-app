@@ -1,5 +1,3 @@
-import type { PreviaNoEditor } from './preferencias';
-
 /**
  * A seção em edição (a do inspetor) e o alvo da prévia: a escolhida, se ainda existe; senão a primeira (a escolhida saiu,
  * o modelo foi trocado); `null` sem seções.
@@ -30,33 +28,21 @@ export function previaAoVivoNaLinha(larguraDaLinha: number | null | undefined, t
 }
 
 /**
- * Larguras do item aberto e das linhas da seção (correção de 30/11): na tela larga o formulário esticava até 1400 px para
- * valores curtos e as colunas Nome e Prescrição ficavam a centenas de px uma da outra. O formulário para nos 760; a prévia
- * do item tem de 340 a 400; o conteúdo do item aberto (formulário, vão, prévia e rodapé) para na soma dos dois com o vão. As
- * linhas recolhidas, não (01/12): Nome | Prescrição | Vídeo dividem a largura do cartão em 3 | 3 | 2, sem vão vazio à direita.
+ * Item aberto (11/12, pedido do Gustavo): sem a prévia embutida (a "Como o aluno vê" já mostra o item), os campos ocupam a
+ * largura toda do item em grade: Nome | Prescrição, Vídeo | miniatura e a Observação na linha toda, cada metade com o rótulo
+ * à esquerda (a coluna de 124 × tamanho do texto da `LinhaDoFormulario`). As metades ficam lado a lado quando cada uma cabe
+ * o rótulo, o vão dele e um campo de 240; senão, um campo por linha (e abaixo de 520 a própria linha sobe o rótulo).
  */
-export const LARGURA_DO_FORMULARIO_DO_ITEM = 760;
-export const LARGURA_DA_PREVIA_DO_ITEM = 340;
-export const LARGURA_MAXIMA_DA_PREVIA_DO_ITEM = 400;
-export const VAO_DA_PREVIA_DO_ITEM = 24;
-export const LARGURA_UTIL_DOS_ITENS = LARGURA_DO_FORMULARIO_DO_ITEM + VAO_DA_PREVIA_DO_ITEM + LARGURA_MAXIMA_DA_PREVIA_DO_ITEM;
-/** O formulário mais estreito que ainda mantém o rótulo ao lado do campo (o `LARGURA_PARA_EMPILHAR` da linha do formulário). */
-export const LARGURA_MINIMA_DO_FORMULARIO_DO_ITEM = 520;
-/** O que o item aberto gasta além do formulário e da prévia: o recuo do corpo (12 de cada lado) e a borda (1,5 de cada lado). */
+export const VAO_DA_GRADE_DO_ITEM = 24;
+export const CAMPO_MINIMO_DA_GRADE_DO_ITEM = 240;
+/** O vão entre o rótulo e o campo na `LinhaDoFormulario` (`espaco(2)`). */
+const VAO_DO_ROTULO = 16;
+/** O que o item aberto gasta além dos campos: o recuo do corpo (12 de cada lado) e a borda (1,5 de cada lado). */
 export const FOLGA_DO_ITEM_ABERTO = 2 * 12 + 2 * 1.5;
-/** A partir desta largura da lista a prévia cabe ao lado do formulário sem apertá-lo (sem fazer o rótulo subir). */
-export const LARGURA_PARA_A_PREVIA_AO_LADO_NA_MOBILIDADE = LARGURA_MINIMA_DO_FORMULARIO_DO_ITEM + VAO_DA_PREVIA_DO_ITEM + LARGURA_DA_PREVIA_DO_ITEM + FOLGA_DO_ITEM_ABERTO;
 
-export type LugarDaPreviaDoItem = 'lado' | 'embaixo' | 'minimizada';
-
-/**
- * Onde fica a "Prévia para o aluno" do item aberto, pela mesma preferência da série do treino (`previaNoEditor`) e por uma
- * regra só: ao lado sempre que cabe (formulário mínimo + vão + prévia); quando não cabe, a Automática minimiza e a Sempre
- * aberta põe embaixo, alinhada à coluna dos campos. Antes valia a régua da série (1100/1360), feita para uma coluna bem mais
- * larga: a mesma tela punha a prévia embaixo em 1920 e ao lado em 2560. Sem medida ainda (1º quadro), nunca "lado".
- */
-export function lugarDaPreviaDoItem(preferencia: PreviaNoEditor, largura: number | null): LugarDaPreviaDoItem {
-  if (preferencia === 'SEMPRE_MINIMIZADA') return 'minimizada';
-  if (largura !== null && largura >= LARGURA_PARA_A_PREVIA_AO_LADO_NA_MOBILIDADE) return 'lado';
-  return preferencia === 'AUTOMATICA' ? 'minimizada' : 'embaixo';
+/** Duas metades lado a lado na largura medida da lista de itens; sem medida ainda (1º quadro), um campo por linha. */
+export function itemAbertoEmGrade(larguraDaLista: number | null, larguraDoRotulo: number): boolean {
+  if (larguraDaLista === null) return false;
+  const metade = larguraDoRotulo + VAO_DO_ROTULO + CAMPO_MINIMO_DA_GRADE_DO_ITEM;
+  return larguraDaLista - FOLGA_DO_ITEM_ABERTO >= 2 * metade + VAO_DA_GRADE_DO_ITEM;
 }

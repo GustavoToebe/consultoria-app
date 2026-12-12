@@ -32,32 +32,17 @@ public interface NumerosRepository extends Repository<Aluno, UUID> {
     long ativosAgora(Instant limite);
 
     /**
-     * As datas de cada atualização da consultoria, com a pasta e o aluno (só para o cálculo interno da pasta vigente) e o
-     * {@code fim} da pasta, que é o prazo original. Filtro grosso por data (o prazo é {@code max(data, atrasoAte)}, ou seja,
+     * As datas de cada ocorrência de atualização da consultoria (toda ocorrência é uma linha desde a V153, inclusive a que
+     * ninguém enviou), com a pasta e o aluno (só para o cálculo interno da pasta vigente), o {@code fim} da pasta e o tipo do item. Filtro grosso por data (o prazo é {@code max(data, atrasoAte)}, ou seja,
      * está na janela se uma das duas datas está em {@code [inicio, ...]}); o recorte exato do mês é feito em Java com
-     * {@code RegrasAtualizacao.prazo}. As datas de situação do aluno servem para conferir, como na pasta sem linha, se ele
+     * {@code RegrasAtualizacao.prazo}. As datas de situação do aluno servem para conferir se ele
      * existia e estava ativo no prazo.
      */
     @Query("select new br.com.treinos.api.numeros.LinhaPrazo(u.pastaId, u.alunoId, p.fim, u.dataAtualizacao, u.atrasoAte, "
-            + "u.enviadaEm, a.criadoEm, a.inativadoEm, a.anonimizadoEm) from Atualizacao u "
-            + "join PastaPlano p on p.id = u.pastaId join Aluno a on a.id = u.alunoId "
+            + "u.enviadaEm, a.criadoEm, a.inativadoEm, a.anonimizadoEm, i.tipo) from Atualizacao u "
+            + "join PastaPlano p on p.id = u.pastaId join Aluno a on a.id = u.alunoId join AtualizacaoItem i on i.id = u.itemId "
             + "where u.dataAtualizacao <= :fim and (u.dataAtualizacao >= :inicio or u.atrasoAte >= :inicio)")
     List<LinhaPrazo> prazosNaJanela(LocalDate inicio, LocalDate fim);
-
-    /**
-     * Pastas da janela sem linha de atualização, que o painel trataria como "tem atualização": não arquivada, com
-     * {@code fim} e com treino ou dieta publicado (e não arquivado). Cada pasta aparece uma vez. O recorte por mês e
-     * "prazo antes de hoje" é feito em Java; aqui só o filtro grosso por {@code fim}.
-     */
-    @Query("select new br.com.treinos.api.numeros.PastaSemLinha(p.id, p.alunoId, p.fim, a.criadoEm, a.inativadoEm, "
-            + "a.anonimizadoEm) from PastaPlano p join Aluno a on a.id = p.alunoId "
-            + "where p.arquivado = false and p.fim between :inicio and :fim "
-            + "and not exists (select u.id from Atualizacao u where u.pastaId = p.id) "
-            + "and (exists (select t.id from PlanoTreino t where t.pastaId = p.id and t.arquivado = false "
-            + "and t.versaoLiberada > 0) "
-            + "or exists (select d.id from PlanoDieta d where d.pastaId = p.id and d.arquivado = false "
-            + "and d.versaoLiberada > 0))")
-    List<PastaSemLinha> pastasSemLinhaNaJanela(LocalDate inicio, LocalDate fim);
 
     /**
      * Todas as pastas que podem ter sido a vigente de um aluno até {@code fimJanela}: não arquivada, com {@code inicio} e

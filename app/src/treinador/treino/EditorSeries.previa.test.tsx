@@ -70,8 +70,9 @@ describe('EditorSeries: sem prévia dentro da série aberta', () => {
   it.each(['AUTOMATICA', 'SEMPRE_ABERTA', 'SEMPRE_MINIMIZADA'] as const)('%s: nenhuma série aberta tem a prévia nem os botões dela', (previa) => {
     mockTema.previa = previa;
     const arvore = montar();
-    for (const serieAberta of [null, 'Série 2 · WS']) {
-      if (serieAberta) tocar(arvore, serieAberta);
+    // Nada nasce aberto (11/12): abre a série 1 e depois a 2.
+    for (const serieAberta of ['Série 1 · FS', 'Série 2 · WS']) {
+      tocar(arvore, serieAberta);
       expect(temPrevia(arvore)).toBe(false);
       expect(botoes(arvore, 'Minimizar prévia')).toHaveLength(0);
       expect(botoes(arvore, 'Mostrar prévia para o aluno')).toHaveLength(0);

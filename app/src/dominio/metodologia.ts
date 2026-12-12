@@ -38,13 +38,13 @@ export function rotuloDoPapel(papel: PapelDaSerie): string {
 }
 
 /** "3 a 6" quando os dois números existem; vazio se falta um. */
-function faixaPreenchida(min: number | null | undefined, max: number | null | undefined): string {
+export function faixaPreenchida(min: number | null | undefined, max: number | null | undefined): string {
   if (min == null || max == null || !Number.isFinite(min) || !Number.isFinite(max)) return '';
   return min === max ? numeroParaTela(min) : `${numeroParaTela(min)} a ${numeroParaTela(max)}`;
 }
 
 /** Carga padrão já preenchida. Sem carga e percentual sem mínimo ficam de fora. */
-function textoDaCargaPadrao(c: Carga | null | undefined, nomeDaWs?: string | null): string {
+export function textoDaCargaPadrao(c: Carga | null | undefined, nomeDaWs?: string | null): string {
   if (!c || c.modo === 'NENHUMA') return '';
   if (c.modo === 'CARGA_TRABALHO') return 'carga de trabalho';
   // A metodologia fica em kg (`docs/planos/libras.md`).
@@ -59,7 +59,7 @@ function textoDaCargaPadrao(c: Carga | null | undefined, nomeDaWs?: string | nul
 }
 
 /** Esforço padrão já preenchido. Vazio sem RIR e sem RPE. */
-function textoDoEsforcoPadrao(e: Esforco | null | undefined): string {
+export function textoDoEsforcoPadrao(e: Esforco | null | undefined): string {
   if (e?.rir != null) return e.rir === 0 ? 'até a falha' : `${e.rir} RIR`;
   return e?.rpe != null ? `RPE ${numeroParaTela(e.rpe)}` : '';
 }
@@ -168,7 +168,7 @@ export function copiarEsforco(e: Esforco | null | undefined): Esforco | null {
  * Nome do primeiro tipo de trabalho: dá nome ao "% da WS" (é só um RÓTULO de exibição, nunca se compara com
  * `Serie.tipo`, que é código). `null` sem metodologia ou sem tipo de trabalho.
  */
-export function tipoTrabalho(config: Configuracao | null | undefined): string | null {
+export function tipoTrabalho(config: Pick<Partial<Configuracao>, 'tipos'> | null | undefined): string | null {
   const t = config?.tipos?.find((x) => x.papel === 'TRABALHO');
   return t?.nome.trim() || null;
 }

@@ -1,8 +1,9 @@
 import type { Configuracao, ExercicioPlano, Serie, Sessao } from '../api/tipos';
 import { agrupar, descreverSeries, resumoTecnicasEDescanso, type GrupoDeSeries } from './agrupamento';
 import { textoCurtoDoDescanso } from './camposDaSerie';
-import { nomeDoTipo, papelDe } from './metodologia';
+import { nomeDoTipo } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
+import { resumoDoTreino } from './volumeDoTreino';
 
 /**
  * Regras puras do editor de treino em "lista + inspetor": texto da lista, resumo da sessão por contagem, qual aba do
@@ -15,11 +16,12 @@ export interface ResumoDaSessaoPorContagem {
   seriesDeTrabalho: number;
   /** Quantas séries de cada tipo, na ordem em que o tipo aparece primeiro; `nome` é o da metodologia (tipo fora dela, o código). */
   porTipo: { codigo: string; nome: string; quantidade: number }[];
-  /** Séries de trabalho por grupo muscular (texto da biblioteca, ou "—"); "—" por último, o resto em ordem alfabética. */
+  /** Séries de trabalho por grupo muscular (texto da biblioteca, ou `SEM_GRUPO`); "Sem grupo" por último, o resto em ordem alfabética. */
   porGrupoMuscular: { grupo: string; seriesDeTrabalho: number }[];
 }
 
-const SEM_GRUPO = '—';
+/** O exercício sem grupo muscular na biblioteca (ex.: "Fora da biblioteca"), 11/12: antes era "—". A tela o mostra em tom suave. */
+export { SEM_GRUPO } from './volumeDoTreino';
 
 /**
  * Linha de resumo do exercício na lista: "9 séries · 4 Aquec., 2 FS, 2 WS, 1 Back off · Cluster na série 4 · 2 min". As
@@ -67,37 +69,12 @@ export function nomesCurtosDosTipos(nomes: readonly string[]): string[] {
 /**
  * Contagens da sessão. Série de trabalho = tipo com papel `TRABALHO` na metodologia (nulo usa a padrão); cardio e série
  * sem tipo contam em `series`, mas não em `seriesDeTrabalho` nem em `porTipo`. `grupoMuscularDe` devolve o grupo da
- * biblioteca (nulo ou vazio = "—"); grupo sem série de trabalho não aparece.
+ * biblioteca (nulo ou vazio = "Sem grupo"); grupo sem série de trabalho não aparece.
  */
 export function resumoDaSessaoPorContagem(sessao: Sessao, config: Configuracao | null, grupoMuscularDe: (e: ExercicioPlano) => string | null): ResumoDaSessaoPorContagem {
-  const cfg = config ?? CONFIGURACAO_PADRAO;
-  const porTipo = new Map<string, { codigo: string; nome: string; quantidade: number }>();
-  const porGrupo = new Map<string, number>();
-  let series = 0;
-  let seriesDeTrabalho = 0;
-  for (const ex of sessao.exercicios) {
-    const cardio = ex.modalidade === 'CARDIO';
-    let doExercicio = 0;
-    for (const s of ex.series) {
-      series++;
-      const codigo = s.tipo?.trim();
-      if (codigo) {
-        const atual = porTipo.get(codigo);
-        if (atual) atual.quantidade++;
-        else porTipo.set(codigo, { codigo, nome: nomeDoTipo(cfg, codigo), quantidade: 1 });
-      }
-      if (!cardio && papelDe(cfg, s.tipo) === 'TRABALHO') doExercicio++;
-    }
-    seriesDeTrabalho += doExercicio;
-    if (doExercicio > 0) {
-      const grupo = grupoMuscularDe(ex)?.trim() || SEM_GRUPO;
-      porGrupo.set(grupo, (porGrupo.get(grupo) ?? 0) + doExercicio);
-    }
-  }
-  const porGrupoMuscular = [...porGrupo]
-    .map(([grupo, n]) => ({ grupo, seriesDeTrabalho: n }))
-    .sort((a, b) => (a.grupo === SEM_GRUPO ? 1 : b.grupo === SEM_GRUPO ? -1 : a.grupo.localeCompare(b.grupo, 'pt-BR')));
-  return { exercicios: sessao.exercicios.length, series, seriesDeTrabalho, porTipo: [...porTipo.values()], porGrupoMuscular };
+  // A regra é a de `resumoDoTreino` (a mesma do Resumo da semana); aqui só os campos de sempre da sessão.
+  const { exercicios, series, seriesDeTrabalho, porTipo, porGrupoMuscular } = resumoDoTreino([sessao], config, grupoMuscularDe);
+  return { exercicios, series, seriesDeTrabalho, porTipo, porGrupoMuscular: porGrupoMuscular.map(({ grupo, seriesDeTrabalho: n }) => ({ grupo, seriesDeTrabalho: n })) };
 }
 
 /**

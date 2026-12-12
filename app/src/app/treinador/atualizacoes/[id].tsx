@@ -115,7 +115,7 @@ function Corpo({atualizacao:a,definir,recarregar,fila,largura,faixa,aba}: {
       :<Cartao titulo="Feedback para o aluno"><Texto variante="suave">Ainda sem feedback. Seu perfil não tem permissão para responder atualizações.</Texto></Cartao>):null;
   const navegacao=<LinhaDeAcoes alinhar="entre">
     <Botao rotulo="Abrir pasta" tipo="secundario" aoTocar={()=>router.push(`/treinador/alunos/${a.alunoId}?pastaId=${a.pastaId}` as never)} />
-    {fila?<ProximaDaFila fila={fila} pastaAtual={a.pastaId} />:null}
+    {fila?<ProximaDaFila fila={fila} idAtual={a.id} />:null}
   </LinhaDeAcoes>;
   const resumo=<>
     {a.enviadaEm?<ResumoDaAtualizacao atualizacao={a} modelo={modelo} selo={selo?{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]}:null} descricao={questionario}
@@ -231,14 +231,14 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
  * "Próxima ›" da revisão em fila: busca a lista de onde o treinador veio e abre a primeira que não é esta, trocando a
  * tela (replace) para o voltar não acumular uma por atualização revisada.
  */
-function ProximaDaFila({fila,pastaAtual}:{fila:FilaDeAtualizacoes;pastaAtual:string|null}) {
+function ProximaDaFila({fila,idAtual}:{fila:FilaDeAtualizacoes;idAtual:string|null}) {
   const [buscando,setBuscando]=useState(false);
   const [acabou,setAcabou]=useState(false);
   const {avisar}=useAviso();
   const proxima=async()=>{
     setBuscando(true);
     try {
-      const item=proximaDaFila(await listarAtualizacoes(fila.situacao,fila.meus,filtroDaFila(fila)),pastaAtual);
+      const item=proximaDaFila(await listarAtualizacoes(fila.situacao,fila.meus,filtroDaFila(fila)),idAtual);
       if(item)router.replace(caminhoAtualizacaoTreinador(item,fila) as never);
       else setAcabou(true);
     }catch(erro){avisar(textoDoErro(erro),'perigo');}

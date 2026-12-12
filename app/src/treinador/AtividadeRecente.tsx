@@ -9,7 +9,7 @@ import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { Cartao } from '../ui/Cartao';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { ItemDeLista } from '../ui/ItemDeLista';
 import { Texto } from '../ui/Texto';
@@ -26,11 +26,22 @@ const ICONE: Record<TipoDeAtividade, LucideIcon> = {
  * Os últimos 5 acontecimentos do aluno (Resumo da ficha), do mais novo ao mais antigo. Texto e destino vêm da regra pura
  * (`dominio/fichaDoAluno`); o item com destino abre o detalhe (a atualização em outra tela, a pasta pela `aoAbrirPasta`,
  * na aba Planos), o sem destino é só leitura. Vazio é só uma linha de apoio, sem cartão (guia de 11/11, pág. 31): nada é
- * inventado quando não há evento, e a falta de evento recente não diz que o aluno não tem histórico.
+ * inventado quando não há evento, e a falta de evento recente não diz que o aluno não tem histórico. Como 3ª coluna do
+ * Resumo (`emColuna`, tela larga) o vazio fica no cartão, com o ícone e o texto no meio (11/12, regra "sem faixa vazia": a
+ * linha solta deixava a coluna oca ao lado dos dois cartões).
  */
-export function AtividadeRecente({ alunoId, aoAbrirPasta, style }: { alunoId: string; aoAbrirPasta: (pastaId: string) => void; style?: StyleProp<ViewStyle> }) {
+export function AtividadeRecente({ alunoId, aoAbrirPasta, style, emColuna }: {
+  alunoId: string; aoAbrirPasta: (pastaId: string) => void; style?: StyleProp<ViewStyle>; emColuna?: boolean;
+}) {
   const { dados, erro, carregando, recarregar } = useCarregar(`atividade-recente:${alunoId}`, () => atividadeRecenteDoAluno(alunoId));
   const itens = dados?.itens ?? [];
+  if (dados && itens.length === 0 && !erro && emColuna) {
+    return (
+      <Cartao titulo="Atividade recente" style={style} preencher>
+        <View style={estilos.noMeio}><Vazio Icone={History} texto="Nenhum evento disponível." /></View>
+      </Cartao>
+    );
+  }
   if (dados && itens.length === 0 && !erro) {
     return (
       <View style={style}>
@@ -75,6 +86,7 @@ function Evento({ item, aoAbrirPasta }: { item: ItemDeAtividade; aoAbrirPasta: (
 
 const estilos = StyleSheet.create({
   lista: { gap: espaco(1) },
+  noMeio: { flexGrow: 1, justifyContent: 'center' },
   // Mesma caixa do `ItemDeLista`, para a lista não mudar de forma entre o item que abre e o que não abre.
   item: {
     flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE + espaco(1),

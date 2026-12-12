@@ -115,7 +115,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
       return false;
     } finally { setOcupado(false); }
   };
-  useGuardaDeSaida(alterado && !ocupado, salvar);
+  useGuardaDeSaida(alterado && !ocupado, salvar, { nome });
   const salvarEVoltar = () => void salvar().then((ok) => { if (ok) sairSemPerguntar(voltarParaALista); });
   const cancelar = () => confirmar(voltarParaALista);
   const irPara = (i: number) => {

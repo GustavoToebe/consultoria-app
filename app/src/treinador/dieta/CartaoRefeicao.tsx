@@ -88,6 +88,8 @@ interface Props {
   total: number;
   aberta: boolean;
   comProblema: Set<string>;
+  /** A pendência clicada: abre o alimento dela (`AlimentosDaOpcao`). */
+  irPara?: { uids: string[]; vez: number } | null;
   alimentos: Map<string, Alimento>;
   /** Sem ele, a refeição fica sempre aberta (inspetor do editor em duas colunas, modelo de uma refeição só). */
   aoAbrir?: () => void;
@@ -283,6 +285,7 @@ export function CartaoRefeicao(p: Props) {
       larguras={larguras}
       varias={varias}
       comProblema={p.comProblema}
+      irPara={p.irPara}
       alimentos={p.alimentos}
       aoMudarItens={(fn) => mudarItens(indiceAberto, fn)}
       aoEscolherAlimento={() => p.aoEscolherAlimento(indiceAberto)}

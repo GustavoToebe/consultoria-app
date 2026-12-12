@@ -4,6 +4,7 @@ import {
   BLOCOS_DO_PAINEL, DIAS_PADRAO_DO_ANIVERSARIO, ehBlocoDoPainel, ehDiasDoAniversario, ehTamanhoDoBloco, PAINEL_DO_INICIO_PADRAO, type PainelDoInicioPreferido,
 } from './painelBlocos';
 import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, type CorDeAcao, type Cores } from '../tema/tokens';
+import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
@@ -138,6 +139,11 @@ export interface Preferencias {
    * sempre em kg; isto só muda a tela (`dominio/unidadeDeCarga`). Padrão kg; "Restaurar o padrão" também volta a kg.
    */
   unidadeDeCarga: UnidadeDeCarga;
+  /**
+   * Treinador e aluno: onde parou o Tutorial passo a passo da Ajuda (11/12, `dominio/tutorial`), só o índice do passo na lista
+   * completa; `null` = sem progresso (nunca abriu, concluiu ou pulou). Fechar no ✕ ou no Esc guarda; a Ajuda oferece continuar.
+   */
+  passoDoTutorial: number | null;
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 2 fixas cabem com folga). */
@@ -183,6 +189,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   paineisRecolhidos: [],
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
   unidadeDeCarga: 'kg',
+  passoDoTutorial: null,
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -273,6 +280,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     paineisRecolhidos: paineisRecolhidosDe(o.paineisRecolhidos),
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
     unidadeDeCarga: entre(o.unidadeDeCarga, UNIDADES_DE_CARGA, PREFERENCIAS_PADRAO.unidadeDeCarga),
+    passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
   };
 }
 

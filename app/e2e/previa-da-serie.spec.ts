@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { linhaDaSerie } from './linhaDaSerie';
 
 /**
  * A prévia do aluno saiu de dentro da série aberta (01/12, D7 de `docs/planos/editores-planejamento-01-12.md`): fica só o
@@ -27,8 +28,9 @@ async function abrir(page: Page, largura: number, previa?: Previa) {
   });
   await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
-  // O Supino abre com a 1ª série (FS) aberta; no celular, depois de tocar nele.
+  // O Supino abre com as séries recolhidas (11/12): abre a 1ª (FS); no celular, depois de tocar nele.
   if (largura < 960) await page.getByRole('button', { name: 'Editar Supino reto com barra', exact: true }).click();
+  await linhaDaSerie(page, /^Série 1 · /).click();
   await expect(page.getByTestId('bloco-aberto')).toBeVisible();
   return api;
 }

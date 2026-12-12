@@ -125,6 +125,11 @@ public class ContratoModeloService {
         return ImportadorDocxContrato.importar(nomeArquivoOriginal, bytesDocx);
     }
 
+    /** Lê o texto de um PDF e converte em HTML seguro sem gravar nada no banco. */
+    public ImportarDocxResponse importarPdf(String nomeArquivoOriginal, byte[] bytesPdf) {
+        return ImportadorPdfContrato.importar(nomeArquivoOriginal, bytesPdf);
+    }
+
     /**
      * O formato de um contrato já gerado: HTML só se o modelo é HTML e o texto guardado também parece HTML. A segunda condição
      * cobre o modelo antigo de texto simples aberto e salvo no editor rico (que grava HTML) depois de gerar. Nulo no PDF (sem modelo).

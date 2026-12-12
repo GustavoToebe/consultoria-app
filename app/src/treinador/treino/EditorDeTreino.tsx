@@ -32,10 +32,11 @@ import {
   trocaApagaSeries,
 } from '../../dominio/editorTreino';
 import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
-import { proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema } from '../../dominio/inspetorDoTreino';
+import { proximaSelecao, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
+import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
@@ -70,6 +71,7 @@ import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
+import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
 import { SimplesSessaoVazia } from './SimplesSessaoVazia';
@@ -155,7 +157,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // exercício na sessão. Uma coluna: o único aberto; nulo = todos fechados. Uid que saiu da sessão vale como o primeiro.
   const [exercicioSelecionadoUid, setExercicioSelecionadoUid] = useState<string | null>(null);
   // Aba de séries aberta por exercício (D8): uid de uma série do grupo. Fica aqui para o "ir ao primeiro" e a receita abrirem a certa.
+  // Nada abre por padrão (11/12): trocar de exercício ou de sessão esquece (`fecharSeries`); a pendência abre depois de escolher.
   const [grupoAbertoPorExercicio, setGrupoAbertoPorExercicio] = useState<Record<string, string | null>>({});
+  const fecharSeries = () => setGrupoAbertoPorExercicio({});
   const abrirGrupo = (exercicioUid: string, serieUid: string | null) => setGrupoAbertoPorExercicio((a) => ({ ...a, [exercicioUid]: serieUid }));
   // Grupo de exercícios escolhido (superset, circuito...): a edição dele vai ao inspetor (duas colunas) ou abre embaixo da
   // linha do grupo (empilhado). Escolher um exercício limpa; uid que saiu da sessão vale como nenhum.
@@ -173,6 +177,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
   const biblioteca = useCarregarDaSessao(CHAVE_DOS_EXERCICIOS, () => listarExercicios());
   const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
+  const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
   const conteudoDaTela = editor.estado?.conteudo ?? null;
   // A validação local roda sempre para o estado das pendências ("Sem pendências" certo antes do 1º salvar); as marcas
@@ -240,8 +246,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const escolhidoEm = (duas: boolean) =>
     duas || exercicioSelecionadoUid !== null ? proximaSelecao(uidsDaSessao, uidsDaSessao, exercicioSelecionadoUid) : null;
   /** Uma coluna: tocar no aberto fecha; tocar em outro abre só ele (e fecha o grupo aberto). */
-  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
-  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(uid); };
+  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); fecharSeries(); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
+  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); if (uid !== escolhidoEm(true)) fecharSeries(); setExercicioSelecionadoUid(uid); };
   const grupoEscolhido = sessaoAtual?.grupos.find((g) => g.uid === grupoEscolhidoUid && sessaoAtual.exercicios.some((e) => e.grupoUid === g.uid)) ?? null;
   /** Duas colunas: o grupo vai ao inspetor. Empilhado: tocar no aberto fecha; abrir o grupo fecha o exercício aberto. */
   const escolherGrupo = (uid: string, duas: boolean) => {
@@ -495,6 +501,11 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
+      {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
+      {unica || c.sessoes.length === 0 ? null : (
+        <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
+          semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} />
+      )}
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
@@ -503,7 +514,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
             comProblema={sessoesComProblema}
-            aoSelecionar={setSelecionadaUid}
+            aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={adicionarSessao}
           />
         </View>
@@ -581,7 +592,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           motivoSemGrupo: motivoSemGrupo(sessaoAtual, config),
         };
         const vazia = estadoDaSessao(sessaoAtual);
-        const resumo = resumoDaSessaoPorContagem(sessaoAtual, config, (e) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null));
+        const resumo = resumoDoTreino([sessaoAtual], config, grupoMuscularDe);
         const pontos = pontosDaSessao(sessaoAtual, indiceSelecionado);
         // Simples sem exercício avançado na sessão: toda série é de trabalho, o "de trabalho" sai (03/12, item 2.4).
         const semTrabalho = simples && sessaoTodaSimples(sessaoAtual, config);

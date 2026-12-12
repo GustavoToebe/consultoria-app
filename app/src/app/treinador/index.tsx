@@ -476,7 +476,7 @@ export default function InicioTreinador() {
 
   // Salvar sem alteração só fecha a edição; a barra de baixo diz quantas há. Sair da tela com alteração pergunta.
   const alteracoes = rascunho ? contarAlteracoes(pref, rascunho) : 0;
-  useGuardaDeSaida(alteracoes > 0);
+  useGuardaDeSaida(alteracoes > 0, undefined, { nome: 'Início', alteracoes });
   const mudar = (f: (r: PainelDoInicioPreferido) => PainelDoInicioPreferido) => setRascunho((r) => (r ? f(r) : r));
   const fecharEdicao = () => {
     setRascunho(null);

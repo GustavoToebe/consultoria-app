@@ -4,6 +4,7 @@ import type { Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { CLARO, ESCURO, PALETA_DE_IDENTIFICACAO } from '../src/tema/tokens';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { esperarSelos, totaisDoCabecalho } from './selosDeContagem';
 
 // Clareza do editor de treino (reunião de 30/10): posição do exercício por extenso, mover exercício × mover grupo,
 // percentuais por série e a folha de receitas de séries. Só dados fictícios; nada chega ao banco.
@@ -88,7 +89,8 @@ for (const largura of [390, 1280]) {
     // e do tipo (o "· " na frente só existe no cabeçalho; a faixa compacta do resumo pode repetir os totais).
     // Na linha "Sessões", um selo por total (10/12).
     for (const t of ['1 sessão', '2 exercícios', '5 séries']) await expect(page.getByText(t, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/· 2 exercícios · 5 séries · \d+ de trabalho$/)).toBeVisible();
+    // 11/12: no cabeçalho da sessão, depois do dia e do tipo, os mesmos totais em selos.
+    await esperarSelos(totaisDoCabecalho(page), ['2 exercícios', '5 séries', /^\d+ de trabalho$/]);
     // A posição por extenso, sem confundir com o número da série: no estreito, em texto pequeno no alto de cada cartão, com
     // o nome embaixo; em duas colunas, no nome acessível de cada item da lista (e no alto do exercício escolhido).
     await expect(page.getByText(/^Exercício 1 de 2( ·|$)/).first()).toBeVisible();
@@ -118,8 +120,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: /^Mover para baixo, Descer série 1/ })).toHaveCount(0);
     // Só a seta, em todas as larguras (o nome acessível diz o quê).
     await expect(page.getByText('Mover exercício', { exact: true })).toHaveCount(0);
-    // O grupo: uma linha por grupo ("Série 1 · FS"), já aberta no 1º, com o tipo, as séries e os percentuais de cada série
-    // (a prévia do aluno saiu da série em 01/12, D7: é o "Ver como o aluno" do topo).
+    // O grupo: uma linha por grupo ("Série 1 · FS"), com o tipo, as séries e os percentuais de cada série (a prévia do aluno
+    // saiu da série em 01/12, D7: é o "Ver como o aluno" do topo). Nada nasce aberto (11/12): abre o 1º.
+    await linhaDaSerie(page, /^Série 1 · FS/).click();
     await expect(linhaDaSerie(page, /^Série 1 · FS, 3 séries, repetições 3 reps.*, carga 50% · 70% · 85% a 90% da WS/, true)).toBeVisible();
     // A série aberta diz o que se edita; a faixa "Exercício 1 · nome" saiu (o exercício já está no alto do cartão).
     // Séries no padrão da dieta (19/11): o título "Editando: Série N · tipo" saiu; vale o nome acessível do bloco aberto.

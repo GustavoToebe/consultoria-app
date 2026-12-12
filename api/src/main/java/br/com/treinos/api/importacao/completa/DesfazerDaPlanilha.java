@@ -73,6 +73,7 @@ public class DesfazerDaPlanilha {
     private final RegistroPesoRepository pesos;
     private final ExercicioRepository exercicios;
     private final PastaRepository pastas;
+    private final br.com.treinos.api.atualizacoes.AtualizacaoRepository atualizacoes;
     private final PlanoTreinoRepository treinos;
     private final PlanoDietaRepository dietas;
     private final UsuarioRepository usuarios;
@@ -84,7 +85,9 @@ public class DesfazerDaPlanilha {
     public DesfazerDaPlanilha(ImportacaoRepository importacoes, LinhasDaImportacao linhas, AlunoRepository alunos,
                               RegistroPesoRepository pesos, ExercicioRepository exercicios, PastaRepository pastas,
                               PlanoTreinoRepository treinos, PlanoDietaRepository dietas, UsuarioRepository usuarios,
-                              CodigoLoginEmailRepositorio codigos, Auditoria auditoria, PlatformTransactionManager transacoes) {
+                              CodigoLoginEmailRepositorio codigos, Auditoria auditoria, PlatformTransactionManager transacoes,
+                              br.com.treinos.api.atualizacoes.AtualizacaoRepository atualizacoes) {
+        this.atualizacoes = atualizacoes;
         this.usuarios = usuarios;
         this.codigos = codigos;
         this.importacoes = importacoes;
@@ -150,7 +153,11 @@ public class DesfazerDaPlanilha {
             if (planos > 0) {
                 r.ficou("PASTA", p.getId(), "COM_PLANOS");
             } else {
-                apagar("PASTA", p.getId(), () -> pastas.deleteById(p.getId()), r);
+                // As ocorrências vazias da pasta (a que ganhou período depois da importação) saem junto; envio ou aviso barram.
+                apagar("PASTA", p.getId(), () -> {
+                    atualizacoes.apagarVaziasDaPasta(p.getId());
+                    pastas.deleteById(p.getId());
+                }, r);
             }
         }
     }

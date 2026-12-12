@@ -264,6 +264,26 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
                 + "and entidade_id = ?::uuid", Integer.class, id)).isEqualTo(1);
     }
 
+    /**
+     * A pasta importada recebe a lista padrão (o item do fim) e, quando ganha período, a ocorrência ABERTA dele (o
+     * {@code sincronizar}); linha ABERTA sem aviso não é dado do aluno: o desfazer apaga a pasta junto com ela.
+     */
+    @Test
+    void desfazerApagaAPastaQueGanhouPeriodoComAOcorrenciaVazia() throws Exception {
+        String id = confirmar(treinador).path("importacaoId").asString();
+        assertThat(jdbc.queryForObject("select count(*) from atualizacao_item i join pasta_plano p on p.id = i.pasta_id "
+                + "where p.importacao_id = ?::uuid and i.tipo = 'FIM'", Integer.class, id)).isEqualTo(2);
+        jdbc.update("update pasta_plano set inicio = current_date, fim = current_date + 27 where importacao_id = ?::uuid", id);
+        jdbc.update("insert into atualizacao(id, consultoria_id, aluno_id, pasta_id, item_id, data_atualizacao, estado) "
+                + "select gen_random_uuid(), p.consultoria_id, p.aluno_id, p.id, i.id, p.fim, 'ABERTA' from pasta_plano p "
+                + "join atualizacao_item i on i.pasta_id = p.id and i.tipo = 'FIM' where p.importacao_id = ?::uuid", id);
+
+        JsonNode d = desfazer(treinador, id, 200);
+        assertThat(parte(d, "PASTA").path("apagados").asInt()).isEqualTo(2);
+        assertThat(parte(d, "ALUNO").path("apagados").asInt()).isEqualTo(5);
+        assertThat(d.path("ficaram").size()).isZero();
+    }
+
     @Test
     void desfazerDeixaOQueFoiTocadoEDizPorque() throws Exception {
         String id = confirmar(treinador).path("importacaoId").asString();

@@ -8,9 +8,11 @@ import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simu
  * pasta pelo período ("Pasta de 16/11 a 30/11"), nunca o nome técnico; uma linha de situação com um selo só ("Vigente" ou
  * "Vencida há N dias") e o período com a duração; à direita "Finalizar pasta", ⓘ e ⋯. Abas Treino · Dieta · Mobilidade
  * com a contagem e o "+ Novo …" da aba no cabeçalho de "Planos desta pasta" (08/12: fora da linha das abas); cada plano com o selo logo depois do nome. A publicação mora no rodapé
- * fixo, numa barra de uma linha (11/12): "● N alterações" (abre a lista com o nome que o aluno vai ver) ou "● Tudo publicado"
- * com o botão desabilitado, "Quando o aluno vê:" (Agora · Agendar, a data ao lado), "Avisar o aluno" e "Publicar
- * alterações (N)" ("Agendar publicação (N)" com Agendar); estreito, o botão desce para a linha 2 na largura toda. As
+ * fixo, numa barra de uma linha e altura fixa (11/12, tarde): "● N alterações" (abre a lista com o nome que o aluno vai ver)
+ * ou "● Tudo publicado" com o botão desabilitado, "Avisar o aluno" (rótulo fixo, o sentido na dica) e o botão dividido
+ * "Publicar alterações (N) | ▾": o ▾ tem "Publicar agora" e "Agendar…" (popover com "Liberar em"); com a data, o selo
+ * "Libera em dd/mm" com ✕ entra à esquerda do botão, que vira "Agendar publicação (N)". Estreito, o selo e o botão descem
+ * para a linha 2 na largura toda. A linha do plano tem nome, selo e botões no mesmo centro vertical. As
  * capturas (390 e 1280, claro e escuro: vigente com 1 rascunho e rodapé, vencida, tudo publicado, e o seletor do questionário fechado e
  * aberto pelo "Trocar questionário" do cartão da atualização) saem do último bloco, na pasta
  * `E2E_CAPTURAS`. Só dados fictícios.
@@ -25,7 +27,9 @@ const FICHA: AlunoDetalhe = {
   emailDeAcesso: ALUNO.email, aguardandoPrimeiroAcesso: false,
 };
 /** Vigente em 27/11 (o relógio fixo), com o título técnico da importação: a Folha nunca o mostra no título. */
-const PASTA: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Importada da planilha (rascunho)', inicio: '2026-11-16', fim: '2026-11-30', concluidaEm: null, liberarEm: '2026-12-01' };
+const ITEM_FIM_ID = 'f0000000-0000-4000-8000-000000000018';
+const PASTA: PastaResumo = { id: PASTA_ID, alunoId: ALUNO_ID, titulo: 'Importada da planilha (rascunho)', inicio: '2026-11-16', fim: '2026-11-30', concluidaEm: null, liberarEm: '2026-12-01',
+  atualizacoes: [{ id: ITEM_FIM_ID, tipo: 'FIM', semanas: null, data: null, questionarioId: null }] };
 /** O período acabou em 11/11 e ela não foi finalizada: "Vencida há 16 dias" em 27/11. */
 const VENCIDA: PastaResumo = { ...PASTA, inicio: '2026-11-01', fim: '2026-11-11', liberarEm: null };
 const TITULO = 'Pasta de 16/11 a 30/11';
@@ -84,6 +88,20 @@ const caixa = async (l: Locator) => { const c = await l.boundingBox(); expect(c)
 const centro = async (l: Locator) => { const c = await caixa(l); return c.y + c.height / 2; };
 /** O rodapé da `Folha` (marca `data-rodape-da-folha`). */
 const rodapeDa = (folha: Locator) => folha.locator('[data-rodape-da-folha="sim"]');
+/** O ▾ do botão dividido, o menu e o popover (fora do DOM da Folha: são `Modal`s próprios). */
+const setaDe = (folha: Locator) => folha.getByRole('button', { name: 'Mais opções de publicação' });
+/** O selo da data escolhida ("Libera em 15/12" no PC; só "15/12" na barra estreita). */
+const seloDe = (folha: Locator) => rodapeDa(folha).getByTestId('selo-da-data');
+const popoverDe = (page: Page) => page.getByRole('dialog', { name: 'Agendar publicação' });
+/** "Agendar…" pelo menu, a data no popover e "Agendar publicação (N)" do popover: a data fica no selo da barra. */
+async function agendarPeloMenu(page: Page, folha: Locator, data: string, n: number) {
+  await setaDe(folha).click();
+  await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+  const popover = popoverDe(page);
+  await popover.getByRole('textbox', { name: 'Liberar em' }).fill(data);
+  await popover.getByRole('button', { name: `Agendar publicação (${n}) ${DA_PASTA}` }).click();
+  await expect(popover).toHaveCount(0);
+}
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura}px`, () => {
@@ -121,8 +139,9 @@ for (const largura of [390, 1280]) {
       const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
       await expect(publicar).toBeEnabled();
       expect(await fundo(publicar)).not.toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
-      // "Quando o aluno vê" e "Avisar o aluno" no rodapé; o padrão é agora e avisando. O contador mostra "2 alterações".
-      await expect(folha.getByRole('radio', { name: 'Agora' })).toBeChecked();
+      // O botão dividido e "Avisar o aluno" no rodapé; o padrão é agora (sem selo de data) e avisando. O contador mostra "2 alterações".
+      await expect(setaDe(folha)).toBeVisible();
+      await expect(seloDe(folha)).toHaveCount(0);
       await expect(rodapeDa(folha).getByText('2 alterações', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Como a publicação funciona' })).toHaveCount(0);
       await expect(folha.getByRole('button', { name: 'Sobre o aviso ao aluno' })).toHaveCount(0);
@@ -155,28 +174,108 @@ for (const largura of [390, 1280]) {
       // Sem nada a publicar (11/12): "Tudo publicado", o botão desabilitado e sem as opções da liberação.
       await expect(folha.getByText('Tudo publicado', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: `Publicar alterações ${DA_PASTA}` })).toBeDisabled();
-      await expect(folha.getByRole('radio', { name: 'Agora' })).toHaveCount(0);
+      await expect(setaDe(folha)).toHaveCount(0);
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar'))).toHaveLength(1);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('agendar: a data abre ao lado, o botão vira "Agendar publicação" e o pedido vai com o aviso desligado', async ({ page }) => {
+    test('agendar pelo menu: popover com "Liberar em", as mensagens de hoje e Esc ou fora fecham sem agendar', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
       await expect(folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` })).toBeVisible();
       await expect(folha.getByRole('textbox', { name: 'Liberar em' })).toHaveCount(0);
-      await folha.getByRole('radio', { name: 'Agendar' }).click();
-      await expect(folha.getByRole('textbox', { name: 'Liberar em' })).toBeVisible();
-      await expect(folha.getByRole('button', { name: /^Publicar alterações/ })).toHaveCount(0);
-      await folha.getByRole('textbox', { name: 'Liberar em' }).fill('05/12/2026');
-      await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
+      // O menu do ▾: "Publicar agora" e "Agendar…".
+      await setaDe(folha).click();
+      await expect(page.getByRole('menuitem')).toHaveText([/^Publicar agora/, /^Agendar…/]);
+      await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+      const popover = popoverDe(page);
+      const campo = popover.getByRole('textbox', { name: 'Liberar em' });
+      await expect(campo).toBeFocused();
+      await expect(popover.getByText('A partir de amanhã (28/11/2026) até 31/12/2031. Até lá, o aluno continua com o que já via.')).toBeVisible();
+      // Vazio e fora da faixa: as mensagens de hoje, sem fechar e sem publicar.
+      const confirmar = popover.getByRole('button', { name: `Agendar publicação (1) ${DA_PASTA}` });
+      await confirmar.click();
+      await expect(popover.getByText('Informe o dia em que o aluno passa a ver o plano.')).toBeVisible();
+      await campo.fill('27/11/2026');
+      await expect(popover.getByText('Escolha um dia a partir de amanhã (28/11/2026) até 31/12/2031.')).toBeVisible();
+      await confirmar.click();
+      await expect(popover).toBeVisible();
+      // Esc fecha sem agendar (a Folha continua aberta) e o foco volta ao ▾; tocar fora também.
+      await page.keyboard.press('Escape');
+      await expect(popover).toHaveCount(0);
+      await expect(folha).toBeVisible();
+      await expect(setaDe(folha)).toBeFocused();
+      await expect(seloDe(folha)).toHaveCount(0);
+      await setaDe(folha).click();
+      await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+      await expect(campo).toHaveValue('');
+      await campo.fill('05/12/2026');
+      await page.mouse.click(5, 5);
+      await expect(popover).toHaveCount(0);
+      await expect(seloDe(folha)).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` })).toBeVisible();
+      // Data válida: o selo entra, o principal vira "Agendar publicação (1)" e publica com a data.
+      await agendarPeloMenu(page, folha, '05/12/2026', 1);
+      await expect(seloDe(folha)).toHaveText(largura === 1280 ? 'Libera em 05/12' : '05/12');
+      await expect(folha.getByRole('button', { name: `Agendar publicação (1) ${DA_PASTA}` })).toBeFocused();
+      expect(pedidos.some((p) => p.caminho.endsWith('/publicar'))).toBe(false);
       await folha.getByRole('button', { name: `Agendar publicação (1) ${DA_PASTA}` }).click();
       await expect(page.getByText(/^Dieta publicada/)).toBeVisible();
       const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar'))?.corpo;
-      expect(corpo).toMatchObject({ liberarEm: '2026-12-05', avisarAluno: false });
+      expect(corpo).toMatchObject({ liberarEm: '2026-12-05' });
+      expect(corpo).not.toHaveProperty('avisarAluno');
       expect(errosDaPagina).toEqual([]);
     });
+
+    test('selo "Libera em": o ✕ volta para publicar agora e o "Publicar agora" do menu publica sem a data', async ({ page }) => {
+      const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await agendarPeloMenu(page, folha, '05/12/2026', 1);
+      const selo = seloDe(folha);
+      await expect(selo).toHaveText(largura === 1280 ? 'Libera em 05/12' : '05/12');
+      // O ✕ tira a data: some o selo, o botão volta a "Publicar alterações (1)" e o foco vai para ele.
+      await seloDe(folha).click();
+      await expect(selo).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` })).toBeFocused();
+      // Reaberto, o "Agendar…" começa vazio; com a data de novo, o "Publicar agora" do menu publica sem ela.
+      await agendarPeloMenu(page, folha, '06/12/2026', 1);
+      await expect(seloDe(folha)).toContainText('06/12');
+      await setaDe(folha).click();
+      await page.getByRole('menuitem', { name: 'Publicar agora' }).click();
+      await expect(page.getByText(/^Dieta publicada/)).toBeVisible();
+      const corpos = pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar')).map((p) => p.corpo);
+      expect(corpos).toHaveLength(1);
+      expect(corpos[0]).not.toHaveProperty('liberarEm');
+      expect(corpos[0]).not.toHaveProperty('avisarAluno');
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    // "Avisar o aluno" ligado e desligado, publicando agora e agendado: o corpo de sempre (ligado = o campo não vai).
+    for (const [agendado, avisar] of [[false, true], [false, false], [true, true], [true, false]] as const) {
+      test(`avisar o aluno ${avisar ? 'ligado' : 'desligado'}, ${agendado ? 'agendado' : 'agora'}: o rótulo fica fixo e o corpo é o de sempre`, async ({ page }) => {
+        const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
+        await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+        const folha = page.getByRole('dialog', { name: TITULO });
+        const aviso = folha.getByRole('switch', { name: 'Avisar o aluno', exact: true });
+        await expect(aviso).toBeChecked();
+        if (agendado) await agendarPeloMenu(page, folha, '05/12/2026', 1);
+        // O rótulo não muda; o sentido está na dica (pedido de 11/12, tarde).
+        await expect(folha.getByText('Avisar o aluno', { exact: true })).toBeVisible();
+        await expect(folha.getByText(/Avisar o aluno quando liberar/)).toHaveCount(0);
+        await expect(aviso).toHaveAccessibleDescription(`${agendado ? 'Avisa quando liberar' : 'Avisa ao publicar'}. O aviso só diz que há um plano novo.`);
+        if (!avisar) await aviso.click();
+        await expect(aviso).toBeChecked({ checked: avisar });
+        await folha.getByRole('button', { name: `${agendado ? 'Agendar publicação' : 'Publicar alterações'} (1) ${DA_PASTA}` }).click();
+        await expect(page.getByText(/^Dieta publicada/)).toBeVisible();
+        const corpos = pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/publicar')).map((p) => p.corpo as Record<string, unknown>);
+        expect(corpos).toHaveLength(1);
+        const liberacao = Object.fromEntries(Object.entries(corpos[0]).filter(([k]) => k !== 'versoes' && k !== 'confirmarAvisos'));
+        expect(liberacao).toEqual({ ...(agendado ? { liberarEm: '2026-12-05' } : {}), ...(avisar ? {} : { avisarAluno: false }) });
+        expect(errosDaPagina).toEqual([]);
+      });
+    }
 
     test('avisar o aluno: ligado por padrão (o pedido não leva o campo) e desligado manda avisarAluno false', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: TREINO }, { tipo: 'dieta', plano: RASCUNHO }] });
@@ -184,8 +283,8 @@ for (const largura of [390, 1280]) {
       const folha = page.getByRole('dialog', { name: TITULO });
       const aviso = folha.getByRole('switch', { name: 'Avisar o aluno', exact: true });
       await expect(aviso).toBeChecked();
-      // A explicação que era o ⓘ é a descrição do interruptor.
-      await expect(aviso).toHaveAccessibleDescription('O aviso só diz que há um plano novo.');
+      // A explicação que era o ⓘ é a descrição do interruptor, com o sentido do aviso na frente (11/12, tarde: o texto mudou no pedido).
+      await expect(aviso).toHaveAccessibleDescription('Avisa ao publicar. O aviso só diz que há um plano novo.');
       await aviso.click();
       await expect(aviso).not.toBeChecked();
       // O rótulo também liga e desliga.
@@ -284,13 +383,13 @@ for (const largura of [390, 1280]) {
       }
     });
 
-    test('trocar o questionário do período: escolhe na lista e grava como sempre (PUT /pastas/{id}/questionario)', async ({ page }) => {
+    test('trocar o questionário do período: escolhe na lista e grava no item "No fim do período" (PUT /pastas/{id}/atualizacoes/itens/{itemId})', async ({ page }) => {
       const outro = OPCOES_DE_QUESTIONARIO[1];
       const { pedidos, errosDaPagina } = await abrir(page, {
         planos: SEM_ALTERACOES,
         extras: {
           'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
-          [`PUT /pastas/${PASTA_ID}/questionario`]: { corpo: { ...PASTA, questionarioId: outro.id } },
+          [`PUT /pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`]: { corpo: { ...PASTA, questionarioId: outro.id, atualizacoes: [{ ...PASTA.atualizacoes![0], questionarioId: outro.id }] } },
         },
       });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
@@ -298,7 +397,7 @@ for (const largura of [390, 1280]) {
       await folha.getByRole('button', { name: 'Trocar questionário deste período' }).click();
       await page.getByRole('option', { name: outro.nome, exact: true }).click();
       await expect(page.getByText('Questionário atualizado.')).toBeVisible();
-      const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/questionario`);
+      const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`);
       expect(put?.corpo).toMatchObject({ questionarioId: outro.id });
       expect(errosDaPagina).toEqual([]);
     });
@@ -312,43 +411,92 @@ for (const largura of [390, 1280]) {
       await expect(rodapeDa(folha).getByText('Tudo publicado', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: `Publicar alterações ${DA_PASTA}` })).toBeDisabled();
       await expect(folha.getByRole('button', { name: /para publicar/ })).toHaveCount(0);
-      await expect(folha.getByRole('radio', { name: 'Agora' })).toHaveCount(0);
+      await expect(setaDe(folha)).toHaveCount(0);
       await expect(folha.getByRole('switch')).toHaveCount(0);
       await expect(folha.getByText(/^Nada para publicar/)).toHaveCount(0);
       expect(pedidos.some((p) => p.caminho.endsWith('/publicar'))).toBe(false);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('layout do rodapé: uma linha centrada no PC; estreito, o botão desce na largura toda', async ({ page }) => {
+    test('layout do rodapé: altura fixa, nada sai do lugar entre agora e agendado (uma linha no PC, duas no estreito)', async ({ page }) => {
       const { errosDaPagina } = await abrir(page, { enviada: false, planos: [{ tipo: 'treino', plano: { ...TREINO, rascunhoAlteradoDepoisDePublicar: true } }, { tipo: 'dieta', plano: RASCUNHO }] });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
       const rodape = rodapeDa(folha);
       const contador = folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' });
-      const agora = folha.getByRole('radio', { name: 'Agora' });
       const aviso = folha.getByRole('switch', { name: 'Avisar o aluno', exact: true });
+      const rotuloDoAviso = folha.getByText('Avisar o aluno', { exact: true });
       const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
+      const seta = setaDe(folha);
       await expect(publicar).toBeVisible();
-      const [r, c, p] = [await caixa(rodape), await caixa(contador), await caixa(publicar)];
+      const antes = { r: await caixa(rodape), c: await caixa(contador), a: await caixa(aviso), t: await caixa(rotuloDoAviso), p: await caixa(publicar), s: await caixa(seta) };
+      // O ▾ encosta na parte principal, na mesma altura.
+      expect(Math.abs(antes.s.x - (antes.p.x + antes.p.width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(antes.s.y - antes.p.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(antes.s.height - antes.p.height)).toBeLessThanOrEqual(1);
+      // Nenhum rótulo quebra: o do aviso tem a altura de uma linha.
+      expect(antes.t.height).toBeLessThanOrEqual(24);
       if (largura === 1280) {
-        // Uma linha: os centros do contador, do seletor, do interruptor e do botão a 2 px uns dos outros.
-        const centros = [await centro(contador), await centro(agora), await centro(aviso), await centro(publicar), await centro(folha.getByText('Quando o aluno vê:'))];
+        // Uma linha: os centros do contador, do interruptor, do rótulo do aviso e do botão a 2 px uns dos outros.
+        const centros = [await centro(contador), await centro(aviso), await centro(rotuloDoAviso), await centro(publicar), await centro(seta)];
         expect(Math.max(...centros) - Math.min(...centros)).toBeLessThanOrEqual(2);
-        // O botão encosta na borda direita do rodapé (16 px de respiro) e o contador na esquerda.
-        expect(Math.abs(r.x + r.width - 16 - (p.x + p.width))).toBeLessThanOrEqual(2);
-        expect(c.x - r.x).toBeLessThanOrEqual(17);
-        // Agendar: a data entra na linha (ou desce sob o seletor) e o botão continua na mesma linha, à direita.
-        await folha.getByRole('radio', { name: 'Agendar' }).click();
-        const data = folha.getByRole('textbox', { name: 'Liberar em' });
-        await expect(data).toBeVisible();
-        const agendar = folha.getByRole('button', { name: `Agendar publicação (2) ${DA_PASTA}` });
-        expect(Math.abs((await centro(agendar)) - (await centro(contador)))).toBeLessThanOrEqual(2);
-        const [d, s] = [await caixa(data), await caixa(folha.getByRole('radio', { name: 'Agora' }))];
-        if (Math.abs(d.y + d.height / 2 - (s.y + s.height / 2)) > 2) expect(d.y).toBeGreaterThan(s.y + s.height);
+        // O ▾ encosta na borda direita do rodapé (16 px de respiro) e o contador na esquerda.
+        expect(Math.abs(antes.r.x + antes.r.width - 16 - (antes.s.x + antes.s.width))).toBeLessThanOrEqual(2);
+        expect(antes.c.x - antes.r.x).toBeLessThanOrEqual(17);
       } else {
-        // Duas linhas: o botão embaixo do contador e na largura do rodapé (menos o respiro de 16 px de cada lado).
-        expect(p.y).toBeGreaterThanOrEqual(c.y + c.height);
-        expect(Math.abs(p.width - (r.width - 32))).toBeLessThanOrEqual(2);
+        // Duas linhas: o botão embaixo do contador e, com o ▾, na largura do rodapé (menos o respiro de 16 px de cada lado).
+        expect(antes.p.y).toBeGreaterThanOrEqual(antes.c.y + antes.c.height);
+        expect(Math.abs(antes.s.x + antes.s.width - antes.p.x - (antes.r.width - 32))).toBeLessThanOrEqual(2);
+      }
+      // Agendado: o selo entra à esquerda do botão; a barra tem a mesma altura e o contador, o aviso e o ▾ não se mexem.
+      await agendarPeloMenu(page, folha, '15/12/2026', 2);
+      const selo = seloDe(folha);
+      await expect(selo).toHaveText(largura === 1280 ? 'Libera em 15/12' : '15/12');
+      const agendar = folha.getByRole('button', { name: `Agendar publicação (2) ${DA_PASTA}` });
+      const depois = { r: await caixa(rodape), c: await caixa(contador), a: await caixa(aviso), s: await caixa(seta), p: await caixa(agendar), x: await caixa(seloDe(folha)) };
+      expect(Math.abs(depois.r.height - antes.r.height)).toBeLessThanOrEqual(1);
+      for (const k of ['c', 'a', 's'] as const) {
+        expect(Math.abs(depois[k].x - antes[k].x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(depois[k].y - antes[k].y)).toBeLessThanOrEqual(1);
+      }
+      // O selo (e o ✕) ficam à esquerda do botão, na linha dele e no mesmo centro.
+      expect(depois.x.x + depois.x.width).toBeLessThanOrEqual(depois.p.x + 1);
+      expect(Math.abs((await centro(selo.getByText(/15\/12/))) - (await centro(agendar)))).toBeLessThanOrEqual(2);
+      // De volta a agora: a mesma altura de novo.
+      await seloDe(folha).click();
+      await expect(selo).toHaveCount(0);
+      expect(Math.abs((await caixa(rodape)).height - antes.r.height)).toBeLessThanOrEqual(1);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('linha do plano: nome, selo e botões no mesmo centro vertical, o selo logo depois do nome (treino, dieta e mobilidade)', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const PLANO_18 = (id: string, titulo: string): PlanoResumo => ({ ...BASE, id, titulo });
+      const { errosDaPagina } = await abrir(page, {
+        enviada: false,
+        permissoes: [...PERMISSOES, 'TREINO_LER'],
+        planos: [
+          { tipo: 'treino', plano: PLANO_18('b0000000-0000-4000-8000-000000000018', 'PLano 18') },
+          { tipo: 'dieta', plano: PLANO_18('d0000000-0000-4000-8000-000000000018', 'Dieta do Plano 18') },
+          { tipo: 'mobilidade', plano: PLANO_18('c0000000-0000-4000-8000-000000000018', 'Mobilidade do Plano 18') },
+        ],
+      });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      for (const [aba, nome] of [['Treino (1)', 'PLano 18'], ['Dieta (1)', 'Dieta do Plano 18'], ['Mobilidade (1)', 'Mobilidade do Plano 18']] as const) {
+        await folha.getByRole('tab', { name: aba }).click();
+        const painel = folha.getByRole('tabpanel', { name: aba });
+        const texto = painel.getByText(nome, { exact: true });
+        const selo = painel.getByTestId('selo-do-plano');
+        const editar = painel.getByRole('button', { name: new RegExp(`^Editar .*“${nome}”$`) });
+        await expect(selo).toHaveText('Rascunho');
+        const [t, s] = [await caixa(texto), await caixa(selo)];
+        // No PC tudo numa linha; em 390 o cartão quebra e "Editar" e o ⋯ descem (a linha de leitura fica: nome e selo).
+        const centros = [await centro(texto), await centro(selo), ...(largura === 1280 ? [await centro(editar), await centro(painel.getByRole('button', { name: `Mais ações de ${nome}` }))] : [])];
+        expect(Math.max(...centros) - Math.min(...centros), aba).toBeLessThanOrEqual(2);
+        // Logo depois do nome: só o vão da linha (8 px) e o respiro do link (4 px) entre os dois.
+        expect(s.x - (t.x + t.width), aba).toBeGreaterThanOrEqual(0);
+        expect(s.x - (t.x + t.width), aba).toBeLessThanOrEqual(16);
       }
       expect(errosDaPagina).toEqual([]);
     });
@@ -463,7 +611,12 @@ for (const largura of [390, 1280]) {
         await page.screenshot({ path: captura(`pasta-vigente-rascunho-${sufixo}.png`) });
         await folha.getByRole('tab', { name: /^Dieta/ }).click();
         await page.screenshot({ path: captura(`pasta-vigente-dieta-${sufixo}.png`) });
-        await folha.getByRole('radio', { name: 'Agendar' }).click();
+        await setaDe(folha).click();
+        await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+        await popoverDe(page).getByRole('textbox', { name: 'Liberar em' }).fill('15/12/2026');
+        await page.screenshot({ path: captura(`pasta-vigente-popover-${sufixo}.png`) });
+        await popoverDe(page).getByRole('button', { name: `Agendar publicação (1) ${DA_PASTA}` }).click();
+        await expect(seloDe(folha)).toContainText('15/12');
         await page.screenshot({ path: captura(`pasta-vigente-agendar-${sufixo}.png`) });
         await folha.getByRole('button', { name: '1 alteração para publicar: ver a lista' }).click();
         await expect(page.getByRole('dialog', { name: '1 alteração para publicar' })).toBeVisible();
@@ -529,13 +682,13 @@ test('layout do rodapé na folha estreita do PC (900 px): contador e opções na
   const publicar = folha.getByRole('button', { name: `Publicar alterações (2) ${DA_PASTA}` });
   await expect(publicar).toBeVisible();
   const [r, c, p] = [await caixa(rodapeDa(folha)), await caixa(folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' })), await caixa(publicar)];
-  // Linha 1: contador, "Quando o aluno vê" e o aviso centrados entre si; linha 2: o botão.
+  // Linha 1: contador e o aviso centrados entre si; linha 2: o botão dividido na largura toda.
   const centros = [
-    await centro(folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' })), await centro(folha.getByRole('radio', { name: 'Agora' })),
-    await centro(folha.getByRole('switch', { name: 'Avisar o aluno', exact: true })),
+    await centro(folha.getByRole('button', { name: '2 alterações para publicar: ver a lista' })), await centro(folha.getByRole('switch', { name: 'Avisar o aluno', exact: true })),
   ];
   expect(Math.max(...centros) - Math.min(...centros)).toBeLessThanOrEqual(2);
   expect(p.y).toBeGreaterThanOrEqual(c.y + c.height);
-  expect(Math.abs(p.width - (r.width - 32))).toBeLessThanOrEqual(2);
+  const s = await caixa(setaDe(folha));
+  expect(Math.abs(s.x + s.width - p.x - (r.width - 32))).toBeLessThanOrEqual(2);
   expect(errosDaPagina).toEqual([]);
 });

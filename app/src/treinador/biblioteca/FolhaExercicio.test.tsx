@@ -16,8 +16,9 @@ jest.mock('../../ui/CampoQueCresce', () => ({ CampoQueCresce: mockCaixa('campoQu
 jest.mock('../../ui/EscolhaSuspensa', () => ({ EscolhaSuspensa: mockCaixa('escolha') }));
 jest.mock('../../ui/Estados', () => ({ MensagemErro: mockCaixa('mensagemErro') }));
 jest.mock('../../ui/Texto', () => ({ Texto: mockCaixa('texto') }));
-jest.mock('./VideoDoExercicioEditor', () => ({ VideoDoExercicioEditor: mockCaixa('video') }));
-jest.mock('./ImagemDoExercicioEditor', () => ({ ImagemDoExercicioEditor: mockCaixa('imagem') }));
+jest.mock('./VideoDoExercicioEditor', () => ({ usePecasDoVideo: () => ({ rotulo: 'Vídeo', midia: null, acao: null, dicas: null }) }));
+jest.mock('./ImagemDoExercicioEditor', () => ({ usePecasDaImagem: () => ({ rotulo: 'Imagem ou GIF', midia: null, acao: null, dicas: null, painel: null }) }));
+jest.mock('./ColunasDeMidia', () => ({ ColunasDeMidia: mockCaixa('midia') }));
 jest.mock('./CamposDoCardio', () => ({ TipoDoCardio: mockCaixa('tipoDoCardio'), DetalhesDoCardio: mockCaixa('detalhesDoCardio'), medidasEmOrdem: (m: string[]) => m }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');

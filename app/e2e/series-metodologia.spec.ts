@@ -22,7 +22,13 @@ async function modelo(page: Page, tipo: Receita['tipo'], metodologia: Configurac
   });
   await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+  if (tipo === 'SERIES') await abrirPrimeiraSerie(page);
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
+}
+
+/** Nada nasce aberto (11/12): os casos daqui conferem a 1ª série aberta, então a abrem antes. */
+async function abrirPrimeiraSerie(page: Page) {
+  await linhaDaSerie(page, /^Série 1( ·|,)/).click();
 }
 
 async function modeloDeSeries(page: Page, series: Serie[]) {
@@ -36,6 +42,7 @@ async function modeloDeSeries(page: Page, series: Serie[]) {
   });
   await page.goto(`/treinador/planejamento/modelo/${atual.id}/editar`);
   await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
+  if (series.length) await abrirPrimeiraSerie(page);
   return { pedidos, errosDaPagina, naoTratadas, salvo: () => atual };
 }
 
@@ -134,7 +141,9 @@ for (const largura of [390, 1280]) {
     // O índice de seções só existe com as listas empilhadas (celular); no PC o "Geral" já vem logo abaixo do "Sobre o modelo".
     const comIndice = largura < 768;
     await expect(page.getByRole('button', { name: 'Ir para Técnicas', exact: true })).toHaveCount(comIndice ? 1 : 0);
-    await expect(page.getByText('Preparação · 3 a 5 reps · 85% da WS')).toBeVisible();
+    // Recolhido (11/12): o papel embaixo do nome e a prescrição padrão num selo.
+    await expect(page.getByRole('button', { name: 'FS, recolhido', exact: true }).getByText('Preparação', { exact: true })).toBeVisible();
+    await expect(page.getByText('3–5 reps · 85% da WS', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'FS, recolhido', exact: true }).click();
     await expect(page.getByLabel('Explicação para o aluno').first()).toBeVisible();
     await expect(page.getByText('Regra de percentuais por quantidade', { exact: true })).toBeVisible();
@@ -147,8 +156,8 @@ for (const largura of [390, 1280]) {
       const tipos = await page.getByText(/^Tipos de série · \d+$/).boundingBox();
       expect(geral!.y).toBeLessThan(tipos!.y);
     }
-    await page.getByRole('textbox', { name: '1ª mín. (%)', exact: true }).first().fill('80');
-    await page.getByRole('textbox', { name: '1ª máx. (%)', exact: true }).first().fill('90');
+    await page.getByRole('textbox', { name: '1 série · 1ª mín. (%)', exact: true }).fill('80');
+    await page.getByRole('textbox', { name: '1 série · 1ª máx. (%)', exact: true }).fill('90');
     await page.getByRole('button', { name: 'Rest pause, recolhido', exact: true }).click();
     await page.getByRole('textbox', { name: 'Pausa (s)', exact: true }).fill('25');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -594,6 +603,8 @@ for (const largura of [390, 1280]) {
     // O PUT chegar não basta: enquanto a resposta não volta o editor segue "pendente" e o `beforeunload` cancela o reload.
     await expect(page.getByText('Modelo salvo.')).toBeVisible();
     await page.reload();
+    // Recarregar recolhe (11/12): abre a série de novo.
+    await abrirPrimeiraSerie(page);
     await expect(page.getByRole('button', { name: 'Série 1 · RIR: 10. Escolher.', exact: true })).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
     expect(api.naoTratadas).toEqual([]);
@@ -698,7 +709,7 @@ for (const largura of [390, 1280]) {
     const api = await modeloDeSeries(page, [aq(1), aq(2), aq(3), serieInicial]);
     const abas = linhaDaSerie(page, /^Série \d/);
     await expect(abas).toHaveCount(2);
-    // Séries no padrão da dieta (19/11): a Série 1 já nasce aberta, e tocar na aberta fecha; só confere que está aberta.
+    // Séries no padrão da dieta (19/11): tocar na aberta fecha; a Série 1 vem aberta pelo `modeloDeSeries` (11/12), só confere.
     await expect(linhaDaSerie(page, /^Série 1 · Aquecimento/)).toHaveAttribute('aria-expanded', 'true');
     // As três estão iguais (em branco): "Mesmo valor para todas" nasce ligado, com uma linha só; desligar mostra uma por série.
     const mesmo = page.getByRole('switch', { name: 'Mesmo valor para todas', exact: true });
@@ -723,6 +734,7 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await planoComUmExercicio(page, [0, 1, 2].map((i) => serieCom(`ws-${i}`, 'WORKING', cargaDeTrabalho, { rir: 1, rpe: null }, [12, 12])));
     await escolherExercicio(page, largura, 1, 1, 'Supino fictício');
+    await abrirPrimeiraSerie(page);
     // A WS escolhe entre a carga de trabalho (marcada) e a fixa, no mesmo seletor.
     await page.getByRole('radiogroup', { name: 'Forma de carga', exact: true }).getByRole('radio', { name: 'Carga fixa (kg)', exact: true }).click();
     const kg = page.getByRole('textbox', { name: 'Carga (kg)', exact: true });

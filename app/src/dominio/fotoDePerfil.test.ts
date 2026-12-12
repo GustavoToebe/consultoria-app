@@ -1,4 +1,5 @@
-import { fotoNaFicha, iniciais, LIMITES_FOTO_PERFIL } from './fotoDePerfil';
+import { ajustePadrao } from './enquadramento';
+import { fotoNaFicha, iniciais, limitarNoAvatar, LIMITES_FOTO_PERFIL, recorteDoAvatar } from './fotoDePerfil';
 import { reducoesDeFoto } from './fotosAtualizacao';
 
 describe('foto no círculo do cabeçalho da ficha', () => {
@@ -14,8 +15,15 @@ describe('foto no círculo do cabeçalho da ficha', () => {
   });
 
   it('sem ALUNO_ALTERAR ou com o aluno anonimizado, só a foto', () => {
-    expect(fotoNaFicha({ ...base, podeAlterar: false })).toEqual({ tamanho: 56, edicao: 'nenhuma', lixeira: false });
-    expect(fotoNaFicha({ ...base, anonimizado: true })).toEqual({ tamanho: 56, edicao: 'nenhuma', lixeira: false });
+    expect(fotoNaFicha({ ...base, podeAlterar: false })).toEqual({ tamanho: 56, edicao: 'nenhuma', lixeira: false, abre: true });
+    expect(fotoNaFicha({ ...base, anonimizado: true })).toEqual({ tamanho: 56, edicao: 'nenhuma', lixeira: false, abre: true });
+  });
+
+  it('o círculo abre o modal para quem edita sempre; para quem só vê, só com foto', () => {
+    expect(fotoNaFicha({ ...base, temFoto: null }).abre).toBe(true);
+    expect(fotoNaFicha({ ...base, temFoto: false }).abre).toBe(true);
+    expect(fotoNaFicha({ ...base, podeAlterar: false, temFoto: false }).abre).toBe(false);
+    expect(fotoNaFicha({ ...base, podeAlterar: false, temFoto: null }).abre).toBe(false);
   });
 
   it('a lixeira só aparece quando se sabe que há foto', () => {
@@ -43,5 +51,49 @@ describe('foto de perfil', () => {
     expect(LIMITES_FOTO_PERFIL.bytesMaximo).toBeLessThanOrEqual(300_000);
     // Foto já pequena só é reencodada (sai o EXIF), sem ampliar.
     expect(Math.max(...reducoesDeFoto(200, 150, LIMITES_FOTO_PERFIL.lados).map((r) => r.lado))).toBe(200);
+  });
+});
+
+describe('recorte no formato do avatar', () => {
+  const paisagem = { largura: 400, altura: 300 };
+
+  it('foto que não é quadrada sai quadrada e centralizada, mesmo sem ajuste', () => {
+    expect(recorteDoAvatar(ajustePadrao(), paisagem)).toEqual({ rotacao: 0, originX: 50, originY: 0, width: 300, height: 300 });
+    expect(recorteDoAvatar(ajustePadrao(), { largura: 300, altura: 400 })).toEqual({ rotacao: 0, originX: 0, originY: 50, width: 300, height: 300 });
+  });
+
+  it('foto já quadrada e sem ajuste vai como está', () => {
+    expect(recorteDoAvatar(ajustePadrao(), { largura: 256, altura: 256 })).toBeNull();
+    expect(recorteDoAvatar(ajustePadrao(), { largura: 0, altura: 256 })).toBeNull();
+  });
+
+  it('nunca deixa faixa: o zoom mínimo é 1 e o máximo 3', () => {
+    expect(limitarNoAvatar({ ...ajustePadrao(), zoom: 0.5 }, paisagem).zoom).toBe(1);
+    expect(limitarNoAvatar({ ...ajustePadrao(), zoom: Number.NaN }, paisagem).zoom).toBe(1);
+    expect(limitarNoAvatar({ ...ajustePadrao(), zoom: 9 }, paisagem).zoom).toBe(3);
+  });
+
+  it('aproximar recorta um quadrado menor em volta do centro escolhido, dentro da foto', () => {
+    expect(recorteDoAvatar({ zoom: 2, centroX: 0.5, centroY: 0.5, rotacao: 0 }, paisagem)).toEqual({ rotacao: 0, originX: 125, originY: 75, width: 150, height: 150 });
+    // Centro no canto: preso para a janela não sair da foto.
+    expect(recorteDoAvatar({ zoom: 2, centroX: 0, centroY: 1, rotacao: 0 }, paisagem)).toEqual({ rotacao: 0, originX: 0, originY: 150, width: 150, height: 150 });
+  });
+
+  it('girar mede o recorte na foto girada', () => {
+    expect(recorteDoAvatar({ ...ajustePadrao(), rotacao: 90 }, paisagem)).toEqual({ rotacao: 90, originX: 0, originY: 50, width: 300, height: 300 });
+    // Quadrada girada: recorta (gira) mesmo sem outro ajuste.
+    expect(recorteDoAvatar({ ...ajustePadrao(), rotacao: 270 }, { largura: 256, altura: 256 })).toEqual({ rotacao: 270, originX: 0, originY: 0, width: 256, height: 256 });
+  });
+
+  it('arredondamento nunca passa da foto', () => {
+    for (const zoom of [1, 1.07, 1.33, 2.71, 3]) {
+      for (const c of [0, 0.31, 0.5, 0.77, 1]) {
+        const r = recorteDoAvatar({ zoom, centroX: c, centroY: 1 - c, rotacao: 0 }, { largura: 333, altura: 251 })!;
+        expect(r.width).toBe(r.height);
+        expect(r.originX + r.width).toBeLessThanOrEqual(333);
+        expect(r.originY + r.height).toBeLessThanOrEqual(251);
+        expect(Math.min(r.originX, r.originY)).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });
