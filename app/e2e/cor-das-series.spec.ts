@@ -36,7 +36,8 @@ async function irAoEditor(page: Page, largura: number) {
   await page.goto(`/treinador/treinos/${PLANO_ID}/editar`);
   await expect(page.getByText('Peito e tríceps', { exact: true }).first()).toBeVisible();
   if (largura < 960) await page.getByRole('button', { name: 'Editar Supino reto com barra', exact: true }).click();
-  // Supino: FS (aberta), WS e Back off.
+  // Supino: FS, WS e Back off; nada nasce aberto (11/12): abre a 1ª série.
+  await linhaDaSerie(page, /^Série 1 · /).click();
   await expect(page.getByTestId('bloco-aberto')).toBeVisible();
 }
 
@@ -62,6 +63,8 @@ test('Ajustes: "Cor das séries" nasce Cor do tipo; Cor de ação pinta as séri
   await expect(seloWs).toBeVisible();
   expect(await seloWs.evaluate((e) => getComputedStyle(e).color)).not.toBe(rgb(PALETA_DE_IDENTIFICACAO.claro.INDIGO));
   await page.reload();
+  // Recarregar recolhe as séries (11/12): abre a 1ª de novo.
+  await linhaDaSerie(page, /^Série 1 · /).click();
   await expect(page.getByTestId('bloco-aberto')).toBeVisible();
   expect(await fundo(page.getByTestId('bloco-2-faixa'))).toBe(rgb(ACAO_NO_CLARO));
 });

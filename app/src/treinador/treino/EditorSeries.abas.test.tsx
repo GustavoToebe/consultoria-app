@@ -108,10 +108,10 @@ describe('EditorSeries com a aba controlada', () => {
     expect(abaSelecionada(outra)).toMatch(/^Série 1/);
   });
 
-  it('uid nulo abre o primeiro grupo; tocar na aba avisa o editor com o uid da 1ª série dela', () => {
+  it('uid nulo deixa todas recolhidas (11/12); tocar na aba avisa o editor com o uid da 1ª série dela', () => {
     const aoAbrir = jest.fn();
     const arvore = montar(<Controlado inicial={null} aoAbrir={aoAbrir} />);
-    expect(abaSelecionada(arvore)).toMatch(/^Série 1/);
+    expect(abaSelecionada(arvore)).toBeUndefined();
     tocar(arvore, rotulosDasAbas(arvore)[1]);
     expect(aoAbrir).toHaveBeenLastCalledWith('b1');
     expect(abaSelecionada(arvore)).toMatch(/^Série 2/);
@@ -173,9 +173,11 @@ describe('EditorSeries com a aba controlada', () => {
     expect(arvore.root.findByType(EditorSeries).props.series).toHaveLength(1);
   });
 
-  it('sem nada guardado, mover o 1º grupo para baixo leva a aba junto', () => {
+  it('aberto o 1º grupo pela aba, mover ele para baixo leva a aba junto', () => {
     const aoAbrir = jest.fn();
     const arvore = montar(<Controlado inicial={null} aoAbrir={aoAbrir} />);
+    tocar(arvore, rotulosDasAbas(arvore)[0]);
+    expect(abaSelecionada(arvore)).toMatch(/^Série 1/);
     // Séries no padrão da dieta (19/11): subir e descer ficam no ⋯ de cada linha da tabela (`aoMover` da `TabelaDeBlocos`).
     const tabela = arvore.root.findAll((n) => typeof n.props.aoMover === 'function')[0];
     Renderer.act(() => tabela.props.aoMover(0, 1));
@@ -228,7 +230,7 @@ describe('EditorSeries com a aba controlada', () => {
 
   it('sem as props, guarda a aba sozinho (receita de séries do Planejamento)', () => {
     const arvore = montar(<EditorSeries series={SERIES} config={null} cardio={false} aoMudar={() => undefined} />);
-    expect(abaSelecionada(arvore)).toMatch(/^Série 1/);
+    expect(abaSelecionada(arvore)).toBeUndefined();
     tocar(arvore, rotulosDasAbas(arvore)[1]);
     expect(abaSelecionada(arvore)).toMatch(/^Série 2/);
   });

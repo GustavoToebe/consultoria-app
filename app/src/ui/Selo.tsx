@@ -30,10 +30,13 @@ const FUNDO_DO_SELO = { sucesso: 'sucessoSuave', atencao: 'atencaoSuave', perigo
  *
  * `naAlturaDoBotao` (11/12, cabeçalho da "Prescrição no envio"): 32 px de altura, a do desenho do `Botao pequeno`, para
  * os dois ficarem lado a lado com a mesma altura.
+ *
+ * `forte` (11/12, o selo de recordes da lista de treinos concluídos): o texto em semi-negrito, para o selo que mais importa
+ * na linha se destacar dos outros sem mudar de tamanho.
  */
-export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone, corpo, naAlturaDoBotao }: {
+export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, ponto, pilula, corDoIcone, corpo, naAlturaDoBotao, forte }: {
   texto: string; tipo?: TipoSelo; categoria?: { cor: string; fundo: string }; larguraMinima?: number; Icone?: LucideIcon; ponto?: boolean;
-  pilula?: boolean; corDoIcone?: string; corpo?: boolean; naAlturaDoBotao?: boolean;
+  pilula?: boolean; corDoIcone?: string; corpo?: boolean; naAlturaDoBotao?: boolean; forte?: boolean;
 }) {
   const { cores } = useTema();
   const normal = tipo === 'neutro' && !categoria && !pilula;
@@ -52,7 +55,7 @@ export function Selo({ texto, tipo = 'neutro', categoria, larguraMinima, Icone, 
       ]}>
       {Icone ? <Icone size={corpo ? 16 : 12} color={corDoIcone ?? cor} strokeWidth={corpo ? 2 : 2.5} aria-hidden />
         : (normal && !ponto) || categoria ? null : <View aria-hidden style={[estilos.ponto, corpo ? estilos.pontoCorpo : null, { backgroundColor: cor }]} />}
-      <Texto style={[estilos.texto, corpo ? estilos.textoCorpo : null, { color: cor }]}>{texto}</Texto>
+      <Texto style={[estilos.texto, corpo ? estilos.textoCorpo : null, forte ? estilos.textoForte : null, { color: cor }]}>{texto}</Texto>
     </Badge>
   );
 }
@@ -78,4 +81,5 @@ const estilos = StyleSheet.create({
   seloCorpo: { minHeight: 28, gap: espaco(0.75), paddingHorizontal: espaco(1.25), paddingVertical: 2 },
   pontoCorpo: { width: 8, height: 8, borderRadius: 4 },
   textoCorpo: { fontSize: 15, lineHeight: 20 },
+  textoForte: { fontFamily: fontes.semi },
 });
