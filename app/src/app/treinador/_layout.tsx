@@ -18,6 +18,8 @@ import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
 import { FaixaDoSuporte } from '../../ui/FaixaDoSuporte';
 import { useLimparFavoritosAoSair } from '../../ui/useFavoritos';
+import { useLimparCacheAoSair } from '../../ui/cacheDaSessao';
+import { MolduraDosEditores } from '../../treinador/plano/MolduraDoEditor';
 import { GuardaDeSaida } from '../../ui/GuardaDeSaida';
 import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { PainelDoTreinador } from '../../ui/painelDoTreinador';
@@ -73,8 +75,10 @@ function SemInicio() {
 }
 
 export default function LayoutTreinador() {
-  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte}=useSessao();const caminho=usePathname();
+  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
+  // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
+  useLimparCacheAoSair(usuario?.id, aoSair);
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou.
   useEffect(()=>{if(caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho]);
@@ -118,7 +122,7 @@ export default function LayoutTreinador() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
-          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><Slot /></PainelDoTreinador></GuardaDePermissao>} />
+          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>

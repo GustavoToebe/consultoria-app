@@ -9,14 +9,15 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Alerta } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { chaveDoAluno } from './cacheDosPlanos';
 
 /**
- * Nome do aluno dono do plano, para o título do editor. Usa a mesma leitura da ficha; se falhar (ou o perfil não
- * puder ler o aluno), devolve null e o título fica genérico ("Treino do aluno").
+ * Nome do aluno dono do plano, para o título do editor. Usa a mesma leitura da ficha (no cache da sessão); se falhar (ou o
+ * perfil não puder ler o aluno), devolve null e o título fica genérico ("Treino do aluno").
  */
 export function useNomeDoAluno(alunoId: string | null | undefined): string | null {
-  const carga = useCarregar(alunoId ?? null, (id) => aluno(id));
+  const carga = useCarregarDaSessao(alunoId ? chaveDoAluno(alunoId) : null, () => aluno(alunoId ?? ''));
   return carga.dados?.nome ?? null;
 }
 
@@ -37,8 +38,8 @@ function Faixa({ Icone, texto }: { Icone: LucideIcon; texto: string }) {
  * treino, 09/12) e fica só o aviso, que some sem deixar caixa vazia.
  */
 export function FaixaDoPlanoDoAluno({ tipo, alunoId, semFrase = false }: { tipo: TipoPlano; alunoId?: string; semFrase?: boolean }) {
-  // shortcut: lê a ficha de novo (o editor já a lê para o nome); juntar as duas leituras se o editor passar a guardar o aluno.
-  const ficha = useCarregar(alunoId ?? null, (id) => aluno(id));
+  // A mesma leitura do nome (`useNomeDoAluno`), pelo cache da sessão: um pedido só, e nenhum a cada troca de editor.
+  const ficha = useCarregarDaSessao(alunoId ? chaveDoAluno(alunoId) : null, () => aluno(alunoId ?? ''));
   const aviso = avisoDoEditor(tipo, ficha.dados?.id === alunoId ? ficha.dados?.planosAtivos : null);
   return (
     <>

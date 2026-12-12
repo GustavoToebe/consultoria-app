@@ -46,3 +46,13 @@ export function dicaDoPeriodo(inicio: string | null | undefined, fim: string | n
   if (f) return `Período da pasta: até ${f}. ${mudar}`;
   return 'A pasta ainda não tem período. Para definir, edite a pasta na ficha do aluno.';
 }
+
+/**
+ * A "Configuração do plano" nasce recolhida em todos os editores (pedido de 11/12), sem lembrar o estado entre aberturas.
+ * Abre sozinha só quando: a pessoa foi levada a uma pendência num campo dela (`pendencia`), ou o plano do aluno ainda não tem
+ * o campo obrigatório dela (o Título, que a API exige ao salvar: vazio só no plano recém-criado). O modelo não tem campo
+ * obrigatório nela (o nome mora no topo), então abre recolhido também.
+ */
+export function configuracaoComecaAberta(e: { pendencia: boolean; modelo: boolean; titulo: string }): boolean {
+  return e.pendencia || (!e.modelo && e.titulo.trim() === '');
+}

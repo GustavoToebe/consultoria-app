@@ -1,4 +1,4 @@
-import { dicaDoPeriodo, rotuloDaPasta, subtituloVisivel } from './cabecalhoDoEditor';
+import { configuracaoComecaAberta, dicaDoPeriodo, rotuloDaPasta, subtituloVisivel } from './cabecalhoDoEditor';
 
 const AGORA = new Date('2026-12-10T12:00:00');
 
@@ -46,5 +46,22 @@ describe('dicaDoPeriodo', () => {
   it('sem período, diz que a pasta ainda não tem; nunca "Período: —"', () => {
     expect(dicaDoPeriodo('', '', AGORA)).toBe('A pasta ainda não tem período. Para definir, edite a pasta na ficha do aluno.');
     expect(dicaDoPeriodo(null, undefined, AGORA)).not.toMatch(/—/);
+  });
+});
+
+describe('configuracaoComecaAberta', () => {
+  it('recolhida ao abrir ou trocar, com o título preenchido (plano do aluno e modelo)', () => {
+    expect(configuracaoComecaAberta({ pendencia: false, modelo: false, titulo: 'Treino de dezembro' })).toBe(false);
+    expect(configuracaoComecaAberta({ pendencia: false, modelo: true, titulo: 'Hipertrofia A' })).toBe(false);
+  });
+
+  it('abre na pendência de um campo dela', () => {
+    expect(configuracaoComecaAberta({ pendencia: true, modelo: false, titulo: 'Treino de dezembro' })).toBe(true);
+    expect(configuracaoComecaAberta({ pendencia: true, modelo: true, titulo: '' })).toBe(true);
+  });
+
+  it('plano recém-criado sem o título (obrigatório) abre; o modelo, sem campo obrigatório nela, não', () => {
+    expect(configuracaoComecaAberta({ pendencia: false, modelo: false, titulo: '  ' })).toBe(true);
+    expect(configuracaoComecaAberta({ pendencia: false, modelo: true, titulo: '' })).toBe(false);
   });
 });

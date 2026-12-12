@@ -98,3 +98,20 @@ export function opcoesDoSeletorDePlanos(e: EntradaDoSeletor, hoje: string = hoje
     return { ...base, selo: doAberto ? doAberto.selo : seloDoGrupo(planos), acao: { tipo: 'menu', planos } };
   });
 }
+
+/**
+ * O ponto de estado de cada opção do seletor (11/12, larguras fixas): todas as opções o mostram o tempo todo, no lugar do
+ * selo com texto (o texto vai na dica e no nome acessível). Âmbar = rascunho ou alteração por publicar; verde = publicado;
+ * verde vazado = publicado com liberação agendada; anel apagado = não criado. Sem selo (lista a caminho, ou publicado fora
+ * de uso, que também não tem selo na Folha), nenhum ponto: o lugar fica reservado.
+ */
+export type PontoDoSeletor = 'rascunho' | 'publicado' | 'agendado' | 'naoCriado';
+
+export function pontoDoSelo(selo: SeloDaLinhaDoPlano | null): PontoDoSeletor | null {
+  if (!selo) return null;
+  if (selo === SELO_NAO_CRIADO || selo.texto === SELO_NAO_CRIADO.texto) return 'naoCriado';
+  if (selo.agendado) return 'agendado';
+  if (selo.tipo === 'atencao') return 'rascunho';
+  if (selo.tipo === 'sucesso') return 'publicado';
+  return null;
+}

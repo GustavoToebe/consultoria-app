@@ -35,6 +35,15 @@ const CONTEUDO: ConteudoDieta = {
 };
 
 /** Os outros planos da pasta, que a Folha de publicar lê para avisar do que ainda não foi ao aluno (hotfix 10/12). */
+/**
+ * O treino da pasta que o editor da dieta pré-carrega em segundo plano depois de pronto (11/12, troca sem piscar): o plano
+ * e a biblioteca de exercícios, para o seletor abrir o treino na hora.
+ */
+const PRE_CARGA_DO_TREINO = (treino: PlanoResumo): RespostasApi => ({
+  [`GET /planos-treino/${treino.id}`]: { corpo: { plano: treino, rascunho: { sessoes: [] }, versoes: [] } },
+  'GET /exercicios': { corpo: [] },
+});
+
 const SEM_OUTROS_PLANOS: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
@@ -152,6 +161,7 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR', 'TREINO_LER'], {
       ...SEM_OUTROS_PLANOS,
       [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      ...PRE_CARGA_DO_TREINO(treinoEmRascunho),
       [`GET /planos-dieta/${DIETA_ID}`]: (_p, route) => json(route, detalhe()),
       [`POST /planos-dieta/${DIETA_ID}/publicar`]: (_p, route) => {
         plano = { ...plano, versaoPublicada: 2, versaoLiberada: 2, rascunhoAlteradoDepoisDePublicar: false, versao: 4 };
@@ -180,6 +190,7 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['TREINO_LER', 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'], {
       [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
       [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      ...PRE_CARGA_DO_TREINO(treinoEmRascunho),
       [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [dieta] },
       [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { plano: dieta, rascunho: CONTEUDO, versoes: [] } },

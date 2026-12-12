@@ -5,7 +5,9 @@ import { alterarMarca } from '../../api/rotas';
 import type { ConsultoriaResponse } from '../../api/tipos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
+import { gravarNaSessao } from '../../ui/cacheDaSessao';
 import { errosPorCampo } from '../../ui/erros';
+import { CHAVE_DO_PADRAO_DO_EDITOR } from '../../ui/usePadraoDoEditor';
 import { corpoDaConsultoria, type CorpoDaConsultoria } from './corpoDaConsultoria';
 
 export const AVISO_DE_CONFLITO = 'Os dados da consultoria mudaram em outra aba. Recarregamos a versão atual.';
@@ -39,6 +41,8 @@ export function useSalvarConsultoria({ consultoria, aoSalvar, aoConflito, sucess
         depois?.(c);
         aoSalvar(c);
         atualizarMarca(c.marca);
+        // O editor de treino lê o modo padrão do cache da sessão: o novo vale já na próxima abertura.
+        gravarNaSessao(CHAVE_DO_PADRAO_DO_EDITOR, c.modoDoEditor ?? null);
         avisar(sucesso, 'sucesso');
       },
       (e: unknown) => {

@@ -26,14 +26,16 @@ const ALTURA_DA_LINHA = 22;
  * na largura toda, que crescem com o texto e mostram o contador. Abaixo de 900 px do bloco, tudo empilha. A metodologia
  * mora só aqui, em qualquer largura (o exercício não a repete).
  */
-export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, simples = false, aoTrocarMetodologia }: {
+export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, simples = false, aoTrocarMetodologia }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
   modelo: boolean;
   /** Abre na montagem (o editor remonta por `key` para abrir no "Ir à primeira pendência" de um campo daqui). */
   aberta?: boolean;
+  /** Caminho do problema que a abriu: o campo dele recebe o foco. */
+  focar?: string | null;
   /**
    * Modo Simples (`docs/planos/modo-simples-lista-unica.md`): sem a Metodologia (o Simples só grava séries de trabalho),
-   * só Objetivo e Orientações gerais, e sempre recolhido; abre só pelo `aberta` (a pendência de um campo daqui).
+   * só Objetivo e Orientações gerais. Recolhido como nos outros modos (11/12, `configuracaoComecaAberta`).
    */
   simples?: boolean;
   aoTrocarMetodologia: () => void;
@@ -51,7 +53,8 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, simples =
       editor={editor}
       modelo={modelo}
       periodoNaDica
-      recolhido={simples ? !aberta : !aberta && c.sessoes.length > 0 && estado.titulo.trim() !== ''}
+      aberta={aberta}
+      focar={focar}
       resumo={resumoDaConfiguracao(c, simples)}>
       <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
         {simples ? null : (
