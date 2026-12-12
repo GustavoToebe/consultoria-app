@@ -152,7 +152,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // exercício na sessão. Uma coluna: o único aberto; nulo = todos fechados. Uid que saiu da sessão vale como o primeiro.
   const [exercicioSelecionadoUid, setExercicioSelecionadoUid] = useState<string | null>(null);
   // Aba de séries aberta por exercício (D8): uid de uma série do grupo. Fica aqui para o "ir ao primeiro" e a receita abrirem a certa.
+  // Nada abre por padrão (11/12): trocar de exercício ou de sessão esquece (`fecharSeries`); a pendência abre depois de escolher.
   const [grupoAbertoPorExercicio, setGrupoAbertoPorExercicio] = useState<Record<string, string | null>>({});
+  const fecharSeries = () => setGrupoAbertoPorExercicio({});
   const abrirGrupo = (exercicioUid: string, serieUid: string | null) => setGrupoAbertoPorExercicio((a) => ({ ...a, [exercicioUid]: serieUid }));
   // Grupo de exercícios escolhido (superset, circuito...): a edição dele vai ao inspetor (duas colunas) ou abre embaixo da
   // linha do grupo (empilhado). Escolher um exercício limpa; uid que saiu da sessão vale como nenhum.
@@ -225,8 +227,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const escolhidoEm = (duas: boolean) =>
     duas || exercicioSelecionadoUid !== null ? proximaSelecao(uidsDaSessao, uidsDaSessao, exercicioSelecionadoUid) : null;
   /** Uma coluna: tocar no aberto fecha; tocar em outro abre só ele (e fecha o grupo aberto). */
-  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
-  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(uid); };
+  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); fecharSeries(); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
+  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); if (uid !== escolhidoEm(true)) fecharSeries(); setExercicioSelecionadoUid(uid); };
   const grupoEscolhido = sessaoAtual?.grupos.find((g) => g.uid === grupoEscolhidoUid && sessaoAtual.exercicios.some((e) => e.grupoUid === g.uid)) ?? null;
   /** Duas colunas: o grupo vai ao inspetor. Empilhado: tocar no aberto fecha; abrir o grupo fecha o exercício aberto. */
   const escolherGrupo = (uid: string, duas: boolean) => {
@@ -505,7 +507,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
             comProblema={sessoesComProblema}
-            aoSelecionar={setSelecionadaUid}
+            aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={adicionarSessao}
           />
         </View>

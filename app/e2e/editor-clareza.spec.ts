@@ -118,8 +118,9 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: /^Mover para baixo, Descer série 1/ })).toHaveCount(0);
     // Só a seta, em todas as larguras (o nome acessível diz o quê).
     await expect(page.getByText('Mover exercício', { exact: true })).toHaveCount(0);
-    // O grupo: uma linha por grupo ("Série 1 · FS"), já aberta no 1º, com o tipo, as séries e os percentuais de cada série
-    // (a prévia do aluno saiu da série em 01/12, D7: é o "Ver como o aluno" do topo).
+    // O grupo: uma linha por grupo ("Série 1 · FS"), com o tipo, as séries e os percentuais de cada série (a prévia do aluno
+    // saiu da série em 01/12, D7: é o "Ver como o aluno" do topo). Nada nasce aberto (11/12): abre o 1º.
+    await linhaDaSerie(page, /^Série 1 · FS/).click();
     await expect(linhaDaSerie(page, /^Série 1 · FS, 3 séries, repetições 3 reps.*, carga 50% · 70% · 85% a 90% da WS/, true)).toBeVisible();
     // A série aberta diz o que se edita; a faixa "Exercício 1 · nome" saiu (o exercício já está no alto do cartão).
     // Séries no padrão da dieta (19/11): o título "Editando: Série N · tipo" saiu; vale o nome acessível do bloco aberto.

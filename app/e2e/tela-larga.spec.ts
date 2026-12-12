@@ -691,6 +691,8 @@ for (const c of [
     // "Por refeição" escolhe a refeição no editor (a escolhida abre com as abas das opções).
     await coluna.getByRole('button', { name: /^12:00 · Almoço, 192 kcal, 59% do dia/ }).click();
     await expect(page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' }).getByRole('tab')).toHaveCount(2);
+    // Nada nasce aberto (11/12): abre o arroz, que antes já vinha aberto (a altura que o teste rola conta com ele).
+    await page.getByRole('button', { name: new RegExp(`^${ARROZ.nome}, `) }).click();
     await conferirColunasDaDieta(page, c.total);
     if (c.larguraConteudo === 'LIMITADA') {
       // Limitada segura o conteúdo em 1800: as três colunas cabem dentro dele.

@@ -10,7 +10,7 @@ import {
   adicionarItem, type ConteudoMobilidade, excluirSecaoPedeConfirmacao, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
-import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, textoDosTotais, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, pendenciasDoItem, resumoDoSobre, textoDosTotais, type TipoDePendencia, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -55,6 +55,8 @@ const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle
 const idDaSecao = (uid: string) => `secao-${uid}`;
 /** Id no DOM (web) e chave da rolagem (nativo) da linha "Sobre o modelo", destino do 1º item do índice e do lápis do título. */
 const ID_DO_SOBRE = 'sobre-do-modelo';
+/** O campo de cada pendência do item (o nome acessível começa assim, `ItemDeMobilidade`); a seção sem item não tem campo. */
+const CAMPO_DA_PENDENCIA: Partial<Record<TipoDePendencia, string>> = { semNome: 'Nome do item', semPrescricao: 'Prescrição do item', linkInvalido: 'Vídeo do item' };
 
 /** "Sobre o modelo" (só o modelo do Planejamento passa): os campos e o pedido do lápis do título. */
 export interface SobreDasSecoes {
@@ -121,6 +123,8 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [sobreAberto, setSobreAberto] = useState(!!sobre?.campos.erroDoNome);
   // Pedido de levar o foco ao "Sobre o modelo" (item do índice: o título; lápis do cabeçalho: o Nome), cumprido depois de abrir.
   const [focoNoSobre, setFocoNoSobre] = useState<{ alvo: 'titulo' | 'nome'; vez: number } | null>(null);
+  // Pendência clicada (11/12): o item abre com o foco no campo dela, depois da rolagem do clique (mesma espera).
+  const [focoNaPendencia, setFocoNaPendencia] = useState<{ uid: string; tipo: TipoDePendencia | undefined } | null>(null);
   // Ajustes durante o render (estado derivado): um pedido novo de "ir ao primeiro" escolhe a seção e abre o item do problema;
   // um toque novo no lápis abre o "Sobre o modelo".
   const [vezVista, setVezVista] = useState(irPara?.vez);
@@ -130,7 +134,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     if (alvo) {
       setEscolhidaUid(alvo.uid);
       const item = alvo.itens.find((i) => irPara.uids.includes(i.uid));
-      if (item) setItemAberto(item.uid);
+      if (item) { setItemAberto(item.uid); setFocoNaPendencia({ uid: item.uid, tipo: pendenciasDoItem(item)[0] }); }
     }
   }
   const [lapisVisto, setLapisVisto] = useState(sobre?.pedidoDoNome ?? 0);
@@ -139,6 +143,16 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     setSobreAberto(true);
     setFocoNoSobre({ alvo: 'nome', vez: sobre.pedidoDoNome });
   }
+  useEffect(() => {
+    if (!focoNaPendencia || !web) return undefined;
+    const espera = setTimeout(() => {
+      const item = document.getElementById(`item-${focoNaPendencia.uid}`);
+      const rotulo = focoNaPendencia.tipo ? CAMPO_DA_PENDENCIA[focoNaPendencia.tipo] : undefined;
+      const campo = (rotulo ? item?.querySelector<HTMLElement>(`[aria-label^="${rotulo}"]`) : null) ?? item?.querySelector<HTMLElement>('input, textarea');
+      campo?.focus({ preventScroll: true });
+    }, ESPERA_DA_SELECAO);
+    return () => clearTimeout(espera);
+  }, [focoNaPendencia, web]);
   // Rolar e focar depois do render em que a linha abriu (sincroniza com o DOM e a rolagem, fora do React).
   useEffect(() => {
     if (!focoNoSobre) return undefined;
@@ -189,6 +203,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const abrirPendencia = (p: PendenciaDaMobilidade) => {
     setEscolhidaUid(p.secaoUid);
     setItemAberto(p.itemUid);
+    if (p.itemUid) setFocoNaPendencia({ uid: p.itemUid, tipo: p.tipo });
     if (web) setTimeout(() => mostrarAbaixoDaBarra(p.itemUid ? `item-${p.itemUid}` : idDaSecao(p.secaoUid), true), ESPERA_DA_SELECAO);
     else rolarAte([p.secaoUid]);
   };
@@ -243,6 +258,8 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     if (sobre && i === 0) { setSobreAberto(true); setFocoNoSobre((f) => ({ alvo: 'titulo', vez: (f?.vez ?? 0) + 1 })); return; }
     const sec = mob.secoes[i - antesDasSecoes];
     if (!sec) return;
+    // Trocar de seção deixa os itens recolhidos (11/12): voltar não reabre o que estava aberto.
+    if (sec.uid !== escolhida?.uid) setItemAberto(null);
     setEscolhidaUid(sec.uid); setItemNovo(null);
     // Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela.
     if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);

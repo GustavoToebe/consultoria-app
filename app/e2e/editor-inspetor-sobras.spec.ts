@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConteudoDieta, ConteudoMobilidadeApi, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { linhaDaSerie } from './linhaDaSerie';
 
 /**
  * Sobras do editor em lista + inspetor (`docs/planos/editor-treino-inspetor.md`, S1 a S5): o grupo de exercícios abre no
@@ -60,6 +61,8 @@ for (const largura of LARGURAS) {
       // Séries no padrão da dieta (19/11): o título "Editando: Série N · tipo" saiu; vale o nome acessível do bloco aberto.
       await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toHaveCount(0);
       await page.getByRole('button', { name: /^Exercício 1 de 7: Supino reto com barra/ }).click();
+      // Nada nasce aberto (11/12): abre a série 1.
+      await linhaDaSerie(page, /^Série 1 · /).click();
       await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Desfazer o grupo Superset/ })).toHaveCount(0);
     }
@@ -77,6 +80,8 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
     await tema(page, escuro);
     const { naoTratadas, errosDaPagina } = await abrirTreino(page);
     if (!duasColunas(largura)) await page.getByRole('button', { name: 'Editar Supino reto com barra', exact: true }).click();
+    // Nada nasce aberto (11/12): abre a série 1.
+    await linhaDaSerie(page, /^Série 1 · /).click();
     const aberta = page.getByRole('region', { name: /^Editando série 1(,|$)/ });
     await expect(aberta).toBeVisible();
     const caixa = async (b: ReturnType<Page['getByRole']>, nome: string) => {

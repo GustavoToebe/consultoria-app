@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
+import { linhaDaSerie } from './linhaDaSerie';
 
 /**
  * Prescrição da série aberta (redesenho das séries, 05/11; linhas de configuração da leva 3, SERIE-ABERTA seção 1): Séries
@@ -37,6 +38,8 @@ for (const largura of [1280, 1440, 1920]) {
   test(`Volume no PC: Séries e Descanso numa linha, Repetições embaixo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await abrir(page);
+    // Nada nasce aberto (11/12): abre a série 1.
+    await linhaDaSerie(page, /^Série 1 · /).click();
     // Séries no padrão da dieta (19/11): o título "Editando: Série N · tipo" saiu; vale o nome acessível do bloco aberto.
     const aberta = page.getByRole('region', { name: /^Editando série 1(,|$)/ });
     await expect(aberta).toBeVisible();
@@ -68,6 +71,8 @@ for (const largura of [1280, 1440, 1920]) {
   test(`largura do treino: sessão e inspetor (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     await abrir(page);
+    // Nada nasce aberto (11/12): abre a série 1.
+    await linhaDaSerie(page, /^Série 1 · /).click();
     await expect(page.getByRole('region', { name: /^Editando série 1(,|$)/ })).toBeVisible();
     const caixa = async (nome: RegExp | string) => (await page.getByText(nome, { exact: nome instanceof RegExp ? undefined : true }).first().boundingBox())!;
     // 10/11: nome, dia, tipo e observação da sessão moram no recolhido "Editar sessão", observação embaixo do nome.
@@ -87,6 +92,8 @@ test('no celular o nome da linha sobe e nada passa da borda (390px)', async ({ p
   await page.setViewportSize({ width: 390, height: 900 });
   await abrir(page);
   await page.getByRole('button', { name: 'Editar Supino reto com barra', exact: true }).click();
+  // Nada nasce aberto (11/12): abre a série 1.
+  await linhaDaSerie(page, /^Série 1 · /).click();
   const aberta = page.getByRole('region', { name: /^Editando série 1(,|$)/ });
   await expect(aberta).toBeVisible();
   const { series, maximo, descanso } = await volumeERepeticoes(page);

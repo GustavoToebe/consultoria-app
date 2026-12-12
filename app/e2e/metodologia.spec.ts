@@ -140,7 +140,9 @@ for (const largura of [390, 1280]) {
 
     await page.goto(`/treinador/planejamento/modelo/${ID_SERIES}/editar`);
     await expect(page.getByRole('button', { name: 'Salvar modelo', exact: true })).toBeVisible();
-    // A técnica da série é uma lista suspensa: com ela aberta, só as técnicas da metodologia aparecem.
+    // A técnica da série é uma lista suspensa: com ela aberta, só as técnicas da metodologia aparecem. Nada nasce aberto
+    // (11/12): abre a série 1.
+    await linhaDaSerie(page, /^Série 1 · /).click();
     await page.getByRole('button', { name: /^Técnica da série: / }).click();
     const tecnicasDoPainel = page.getByRole('listbox', { name: 'Técnica da série', exact: true });
     await expect(tecnicasDoPainel.getByRole('option', { name: '21s', exact: true })).toBeVisible();
