@@ -65,6 +65,7 @@ public class AnamneseService {
     private final FotoService fotos;
     private final UsuarioRepository usuarios;
     private final AtualizacaoRepository atualizacoes;
+    private final br.com.treinos.api.atualizacoes.AtualizacaoItemRepository itensDeAtualizacao;
     private final PastaVigente pastaVigente;
     private final Auditoria auditoria;
     private final PerfilDaAnamnese perfil;
@@ -74,7 +75,8 @@ public class AnamneseService {
     public AnamneseService(AnamneseRepository anamneses, AlunoRepository alunos, QuestionarioService questionarios,
                            QuestionarioResolver resolver, QuestionarioVersaoRepository versoes,
                            QuestionarioImagemService imagens, ValidadorAtualizacao validador, FotoService fotos,
-                           UsuarioRepository usuarios, AtualizacaoRepository atualizacoes, PastaVigente pastaVigente,
+                           UsuarioRepository usuarios, AtualizacaoRepository atualizacoes,
+                           br.com.treinos.api.atualizacoes.AtualizacaoItemRepository itensDeAtualizacao, PastaVigente pastaVigente,
                            Auditoria auditoria, PerfilDaAnamnese perfil, JsonMapper json,
                            @Value("${treinos.app-url}") String appUrl) {
         this.appUrl = appUrl.endsWith("/") ? appUrl.substring(0, appUrl.length() - 1) : appUrl;
@@ -88,6 +90,7 @@ public class AnamneseService {
         this.fotos = fotos;
         this.usuarios = usuarios;
         this.atualizacoes = atualizacoes;
+        this.itensDeAtualizacao = itensDeAtualizacao;
         this.pastaVigente = pastaVigente;
         this.auditoria = auditoria;
         this.perfil = perfil;
@@ -342,7 +345,7 @@ public class AnamneseService {
         List<UUID> ids = new ArrayList<>(anamneses.versoesDoAluno(alunoId));
         atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).stream().map(Atualizacao::getQuestionarioVersaoId)
                 .filter(Objects::nonNull).forEach(ids::add);
-        vigenteDaAtualizacao(alunoId).ifPresent(ids::add);
+        ids.addAll(vigentesDaAtualizacao(alunoId));
         boolean citada = !ids.isEmpty() && versoes.conteudosDe(ids).stream()
                 .anyMatch(c -> QuestionarioImagemService.citadas(c).contains(imagemId));
         if (!citada) {
@@ -381,17 +384,29 @@ public class AnamneseService {
 
     // ---------------------------------------------------------------- apoio
 
-    private Optional<UUID> vigenteDaAtualizacao(UUID alunoId) {
-        try {
-            var aluno = alunos.findById(alunoId).orElse(null);
-            if (aluno == null) {
-                return Optional.empty();
-            }
-            var pasta = pastaVigente.de(alunoId).orElse(null);
-            return Optional.of(resolver.vigente(pasta == null ? null : pasta.getQuestionarioId(), aluno.getQuestionarioId()).versaoId());
-        } catch (NaoEncontradoException semPadrao) {
-            return Optional.empty();
+    /** As versões que o aluno responde agora: a de cada item vivo da pasta vigente (o semanal e o mensal) ou, sem pasta, a dele. */
+    private List<UUID> vigentesDaAtualizacao(UUID alunoId) {
+        var aluno = alunos.findById(alunoId).orElse(null);
+        if (aluno == null) {
+            return List.of();
         }
+        var pasta = pastaVigente.de(alunoId).orElse(null);
+        List<UUID> dosItens = new ArrayList<>();
+        if (pasta != null) {
+            itensDeAtualizacao.vivosDaPasta(pasta.getId()).forEach(i -> dosItens.add(i.getQuestionarioId()));
+        }
+        if (dosItens.isEmpty()) {
+            dosItens.add(null);
+        }
+        List<UUID> versoesVigentes = new ArrayList<>();
+        for (UUID doItem : dosItens) {
+            try {
+                versoesVigentes.add(resolver.vigente(doItem, aluno.getQuestionarioId()).versaoId());
+            } catch (NaoEncontradoException semPadrao) {
+                // Consultoria sem questionário de atualização publicado: nada a somar.
+            }
+        }
+        return versoesVigentes;
     }
 
     private void ligarFotos(JsonNode modelo, JsonNode respostas, UUID alunoId, UUID anamneseId) {

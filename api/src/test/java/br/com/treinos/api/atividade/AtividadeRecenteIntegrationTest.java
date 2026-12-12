@@ -81,9 +81,10 @@ class AtividadeRecenteIntegrationTest extends AbstractIntegrationTest {
     /** Atualização enviada num instante conhecido, uma pasta para ela (a atualização é única por pasta). */
     private UUID atualizacao(LocalDate data, Instant enviadaEm, String estado) {
         UUID pasta = pasta(data), id = UUID.randomUUID();
-        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
-                + "values (?,?,?,?,?,?,'{\"texto\":\"Resposta fictícia\"}'::jsonb,?,?)",
-                id, consultoria, aluno, pasta, data, estado, enviadaEm == null ? null : Timestamp.from(enviadaEm),
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
+                + "values (?,?,?,?,(select id from atualizacao_item where pasta_id = ?),?,?,'{\"texto\":\"Resposta fictícia\"}'::jsonb,?,?)",
+                id, consultoria, aluno, pasta, pasta, data, estado, enviadaEm == null ? null : Timestamp.from(enviadaEm),
                 enviadaEm == null ? null : versaoDoQuestionario());
         return id;
     }

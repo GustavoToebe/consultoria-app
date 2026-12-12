@@ -147,6 +147,106 @@ class AtualizacoesRecorrentesMigrationTest extends AbstractIntegrationTest {
         }
     }
 
+    private static final String P_NOVA_DO_CODIGO_ANTIGO = "eeeeeeee-0000-0000-0002-000000000006";
+    private static final String P_ENVIO_DO_CODIGO_ANTIGO = "eeeeeeee-0000-0000-0002-000000000007";
+    private static final String P_SEM_FIM = "eeeeeeee-0000-0000-0002-000000000008";
+    private static final String P_ARQUIVADA_SEM_LINHA = "eeeeeeee-0000-0000-0002-000000000009";
+    private static final String U_DO_CODIGO_ANTIGO = "eeeeeeee-0000-0000-0003-000000000007";
+
+    /**
+     * V153 (fecha, passo 2): o que o código antigo gravou entre os deploys (pasta sem item, linha sem item, questionário trocado
+     * na pasta) é ligado, a pasta sem linha ganha a ABERTA do fim e as leituras do painel e dos Números (as mesmas consultas
+     * que se rodam na produção antes e depois do deploy) dão o mesmo resultado, linha a linha.
+     */
+    @Test
+    void v153LigaOQueOCodigoAntigoGravouEAsLeiturasDoPainelEDosNumerosFicamIguais() throws Exception {
+        String banco = "v153_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        try {
+            admin("postgres", "CREATE DATABASE " + banco);
+            flyway(banco).target("151").load().migrate();
+            try (Connection c = DriverManager.getConnection(urlDe(banco), usuarioAdmin, senhaAdmin); Statement st = c.createStatement()) {
+                montarCenario(c, st, banco);
+                pasta(st, P_ARQUIVADA_SEM_LINHA, A, ALUNO_A, "null", true, "2026-09-01");
+                assertThat(flyway(banco).target("152").load().migrate().migrationsExecuted).isEqualTo(1);
+
+                // O código antigo, entre os dois deploys: pasta nova (sem item), envio numa pasta nova, troca do questionário
+                // da pasta e pasta sem fim.
+                String questionario = texto(c, "select id::text from questionario where consultoria_id = '" + A + "' order by id limit 1");
+                pasta(st, P_NOVA_DO_CODIGO_ANTIGO, A, ALUNO_A, "'" + questionario + "'", false, "2026-12-11");
+                pasta(st, P_ENVIO_DO_CODIGO_ANTIGO, B, ALUNO_B, "null", false, "2026-11-20");
+                st.execute("insert into pasta_plano(id, consultoria_id, aluno_id, titulo, criado_em) values ('" + P_SEM_FIM + "', '" + A
+                        + "', '" + ALUNO_A + "', 'Pasta fictícia sem período', now())");
+                st.execute("insert into atualizacao(id, consultoria_id, aluno_id, pasta_id, data_atualizacao, estado, respostas, enviada_em,"
+                        + " questionario_versao_id) values ('" + U_DO_CODIGO_ANTIGO + "', '" + B + "', '" + ALUNO_B + "', '"
+                        + P_ENVIO_DO_CODIGO_ANTIGO + "', date '2026-12-20', 'ENVIADA', '{\"p1\": \"Ok\"}', now(), '"
+                        + texto(c, "select v.id::text from questionario_versao v join questionario q on q.id = v.questionario_id where q.consultoria_id = '"
+                                + B + "' order by v.id limit 1") + "')");
+                st.execute("update pasta_plano set questionario_id = '" + questionario + "' where id = '" + P_SO_ATRASO + "'");
+                List<String> antes = lerComoOPainelEOsNumeros(c);
+
+                assertThat(flyway(banco).target("153").load().migrate().migrationsExecuted).isEqualTo(1);
+
+                // As mesmas consultas dão o mesmo resultado (a pasta sem linha passa a ter a linha ABERTA no fim).
+                assertThat(lerComoOPainelEOsNumeros(c)).isEqualTo(antes);
+                // Toda linha ligada ao FIM da própria pasta, coluna obrigatória e sem o UNIQUE (pasta_id).
+                assertThat(numero(c, "select count(*) from atualizacao where item_id is null")).isZero();
+                assertThat(texto(c, "select is_nullable from information_schema.columns where table_name = 'atualizacao' and column_name = 'item_id'"))
+                        .isEqualTo("NO");
+                assertThat(numero(c, "select count(*) from pg_constraint where conname = 'atualizacao_pasta_id_key'")).isZero();
+                assertThat(numero(c, "select count(*) from atualizacao a join atualizacao_item i on i.id = a.item_id and i.pasta_id = a.pasta_id"
+                        + " and i.tipo = 'FIM' where a.sequencia = 0")).isEqualTo(numero(c, "select count(*) from atualizacao"));
+                // As pastas sem linha não arquivadas e com fim ganham a ABERTA no fim; a sem fim e a arquivada, não.
+                for (String p : List.of(P_SEM_LINHA, P_NOVA_DO_CODIGO_ANTIGO)) {
+                    assertThat(numero(c, "select count(*) from atualizacao a join pasta_plano p on p.id = a.pasta_id where a.pasta_id = '" + p
+                            + "' and a.estado = 'ABERTA' and a.data_atualizacao = p.fim and a.respostas = '{}'::jsonb")).as(p).isEqualTo(1);
+                }
+                for (String p : List.of(P_SEM_FIM, P_ARQUIVADA_SEM_LINHA)) {
+                    assertThat(numero(c, "select count(*) from atualizacao where pasta_id = '" + p + "'")).as(p).isZero();
+                    assertThat(numero(c, "select count(*) from atualizacao_item where pasta_id = '" + p + "' and tipo = 'FIM'")).as(p).isEqualTo(1);
+                }
+                // A pasta do código antigo ganhou o FIM com o questionário dela; a troca feita na pasta chegou ao FIM.
+                for (String p : List.of(P_NOVA_DO_CODIGO_ANTIGO, P_SO_ATRASO)) {
+                    assertThat(texto(c, "select questionario_id::text from atualizacao_item where pasta_id = '" + p + "' and tipo = 'FIM'"))
+                            .as(p).isEqualTo(questionario);
+                }
+                assertThat(texto(c, "select i.pasta_id::text from atualizacao a join atualizacao_item i on i.id = a.item_id where a.id = '"
+                        + U_DO_CODIGO_ANTIGO + "'")).isEqualTo(P_ENVIO_DO_CODIGO_ANTIGO);
+                // O envio e a foto de antes continuam onde estavam.
+                assertThat(texto(c, "select atualizacao_id::text from atualizacao_foto where id = '" + FOTO + "'")).isEqualTo(U_ENVIADA);
+                // Agora cabe mais de uma ocorrência por pasta; a mesma (item, sequência) não.
+                String fim = texto(c, "select id::text from atualizacao_item where pasta_id = '" + P_SEM_LINHA + "' and tipo = 'FIM'");
+                String semanal = texto(c, "insert into atualizacao_item(id, consultoria_id, pasta_id, tipo, semanas) values (gen_random_uuid(), '"
+                        + A + "', '" + P_SEM_LINHA + "', 'SEMANAS', 1) returning id::text");
+                st.execute("insert into atualizacao(id, consultoria_id, aluno_id, pasta_id, item_id, sequencia, data_atualizacao, estado)"
+                        + " values (gen_random_uuid(), '" + A + "', '" + ALUNO_A + "', '" + P_SEM_LINHA + "', '" + semanal + "', 1, date '2026-12-17', 'ABERTA')");
+                assertThatThrownBy(() -> st.execute("insert into atualizacao(id, consultoria_id, aluno_id, pasta_id, item_id, sequencia,"
+                        + " data_atualizacao, estado) values (gen_random_uuid(), '" + A + "', '" + ALUNO_A + "', '" + P_SEM_LINHA + "', '" + fim
+                        + "', 0, date '2027-01-09', 'ABERTA')")).hasMessageContaining("atualizacao_item_id_sequencia_key");
+                assertThatThrownBy(() -> st.execute("insert into atualizacao(id, consultoria_id, aluno_id, pasta_id, data_atualizacao, estado)"
+                        + " values (gen_random_uuid(), '" + A + "', '" + ALUNO_A + "', '" + P_SEM_LINHA + "', date '2027-01-09', 'ABERTA')"))
+                        .hasMessageContaining("item_id");
+            }
+        } finally {
+            admin("postgres", "DROP DATABASE IF EXISTS " + banco + " WITH (FORCE)");
+        }
+    }
+
+    /**
+     * O que o painel e os Números leem, numa forma que vale antes da V153 (código antigo: pasta sem linha = ocorrência do fim) e
+     * depois (código novo: toda ocorrência é linha): a ocorrência de cada pasta não arquivada com fim ({@code left join}, data
+     * caindo no fim) e as candidatas dos Números (toda linha mais a pasta sem linha), com estado, prazo, atraso e envio.
+     */
+    private static List<String> lerComoOPainelEOsNumeros(Connection c) throws SQLException {
+        return List.of(
+                texto(c, "select coalesce(string_agg(p.id || ':' || coalesce(u.data_atualizacao, p.fim) || ':' || coalesce(u.estado, 'ABERTA')"
+                        + " || ':' || coalesce(u.atraso_ate::text, '-'), '|' order by p.id), '')"
+                        + " from pasta_plano p left join atualizacao u on u.pasta_id = p.id where not p.arquivado and p.fim is not null"),
+                texto(c, "select coalesce(string_agg(p.id || ':' || coalesce(u.data_atualizacao, p.fim) || ':' || coalesce(u.atraso_ate::text, '-')"
+                        + " || ':' || coalesce(u.enviada_em::text, '-'), '|' order by p.id, coalesce(u.data_atualizacao, p.fim)), '')"
+                        + " from pasta_plano p left join atualizacao u on u.pasta_id = p.id"
+                        + " where u.id is not null or (not p.arquivado and p.fim is not null)"));
+    }
+
     private static void montarCenario(Connection c, Statement st, String banco) throws SQLException {
         st.execute("insert into consultoria(id, nome, slug) values ('" + A + "', 'Consultoria fictícia A V152', 'v152a-" + banco + "')");
         st.execute("insert into consultoria(id, nome, slug) values ('" + B + "', 'Consultoria fictícia B V152', 'v152b-" + banco + "')");
