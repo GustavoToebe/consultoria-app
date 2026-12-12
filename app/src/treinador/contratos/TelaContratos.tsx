@@ -335,7 +335,7 @@ function CartaoModelos({
         <View style={estilos.vazio}>
           <FileSignature size={32} color={cores.textoSuave} aria-hidden />
           <Texto variante="subtitulo" nivel={3}>Nenhum modelo de contrato</Texto>
-          <Texto variante="suave">Comece em 1 clique a partir de um modelo pronto ou crie o seu do zero (ou importando um arquivo Word .docx).</Texto>
+          <Texto variante="suave">Comece em 1 clique a partir de um modelo pronto ou crie o seu do zero (ou importando de Word, PDF ou texto colado).</Texto>
           {atalhosProntos}
           <Botao rotulo="Novo modelo em branco" tipo="acao" Icone={Plus} aoTocar={novo} style={estilos.inicio} />
         </View>

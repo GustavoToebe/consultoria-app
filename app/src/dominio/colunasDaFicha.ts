@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS, type FaixaDeLargura } from '../tema/tokens';
-import type { AbaDaFicha, BlocoDaFicha } from './fichaDoAluno';
+import type { BlocoDaFicha } from './fichaDoAluno';
 
 /**
  * Arranjo da aba Ficha do aluno › Dados em colunas independentes (24/11, `docs/planos/ficha-dados-colunas-independentes.md`).
@@ -192,15 +192,6 @@ export const larguraMaximaDasColunas = (colunas: readonly ColunaDaAbaDados[] | n
  */
 export const resumoEmTresColunas = (largura: number, vao: number): boolean => largura >= 3 * MINIMO_DA_COLUNA_DO_RESUMO + 2 * vao;
 
-/**
- * Blocos da aba Acompanhamento que podem ir lado a lado, em duas pilhas independentes (como os Dados). A Evolução não tem
- * pilhas fixas: equilibra pela altura medida (`evolucaoEmDuasPilhas`).
- */
-const PILHAS: Partial<Record<AbaDaFicha, Readonly<Record<'esquerda' | 'direita', readonly BlocoDaFicha[]>>>> = {
-  // Registros de treino à esquerda; água e respostas das atualizações à direita.
-  acompanhamento: { esquerda: ['frequencia', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio'], direita: ['agua', 'evolucaoDasRespostas'] },
-};
-
 /** Largura mínima de cada pilha: abaixo disso as tabelas e gráficos dos cartões apertam (a mesma régua dos grupos de Alunos). */
 export const MINIMO_DA_PILHA = 1000;
 
@@ -216,16 +207,25 @@ export const evolucaoEmDuasPilhas = (blocos: readonly BlocoDaFicha[], largura: n
   blocos.length >= 2 && cabemDuasPilhas(largura, vao);
 
 /**
- * Duas pilhas independentes (1:1) na aba Acompanhamento quando cada uma tem pelo menos `MINIMO_DA_PILHA` px. Só os blocos
- * que a aba mostra, na ordem de cada pilha; um bloco sem lugar definido vai para o fim da esquerda (nunca some). `null` =
- * uma coluna: largura pequena, aba sem pilhas fixas ou uma das pilhas vazia (sem cartão sozinho de um lado e vão do outro).
+ * Acompanhamento em duas pilhas equilibradas pela altura medida (11/12, pedido do Gustavo: a esquerda acabava bem antes da
+ * direita). A mesma regra da Evolução (`ui/PilhasEquilibradas`): o 1º abre a esquerda, o 2º a direita e cada um dos outros,
+ * nesta ordem, vai para a pilha mais baixa; o último de cada uma estica. Frequência fica no topo da esquerda; a Evolução das
+ * respostas (o cartão que mais varia: ~70 px sem resposta, ~900 com gráfico e tabela) abre a direita e os outros a equilibram.
+ * Nenhuma ordem fixa servia: com o aluno cheio os Treinos concluídos passam de 800 px, sem treino na semana têm 70, e as
+ * respostas variam ao contrário. As Trocas vêm por último: sem troca o cartão não desenha nada (`pecasDaPilha` o ignora).
  */
-export function pilhasDaAba(aba: AbaDaFicha, blocos: readonly BlocoDaFicha[], largura: number, vao: number): Record<'esquerda' | 'direita', BlocoDaFicha[]> | null {
-  const pilhas = PILHAS[aba];
-  if (!pilhas || !cabemDuasPilhas(largura, vao)) return null;
-  const direita = pilhas.direita.filter((b) => blocos.includes(b));
-  const esquerda = [...pilhas.esquerda.filter((b) => blocos.includes(b)), ...blocos.filter((b) => !pilhas.esquerda.includes(b) && !pilhas.direita.includes(b))];
-  return esquerda.length && direita.length ? { esquerda, direita } : null;
+const ORDEM_DO_ACOMPANHAMENTO: readonly BlocoDaFicha[] = ['frequencia', 'evolucaoDasRespostas', 'agua', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio'];
+/** Blocos do Acompanhamento que podem não desenhar nada (as Trocas sem troca ou sem permissão): não contam para abrir as duas pilhas. */
+const PODE_NAO_APARECER: readonly BlocoDaFicha[] = ['trocasDeExercicio'];
+
+/**
+ * Os blocos do Acompanhamento na ordem das pilhas equilibradas, ou `null` = uma coluna: largura pequena (a régua da Evolução)
+ * ou menos de dois blocos que sempre aparecem (nunca um cartão sozinho de um lado e o vão do outro). Um bloco fora da ordem
+ * vai para o fim (nunca some).
+ */
+export function acompanhamentoEmDuasPilhas(blocos: readonly BlocoDaFicha[], largura: number, vao: number): BlocoDaFicha[] | null {
+  if (!cabemDuasPilhas(largura, vao) || blocos.filter((b) => !PODE_NAO_APARECER.includes(b)).length < 2) return null;
+  return [...ORDEM_DO_ACOMPANHAMENTO.filter((b) => blocos.includes(b)), ...blocos.filter((b) => !ORDEM_DO_ACOMPANHAMENTO.includes(b))];
 }
 
 /**

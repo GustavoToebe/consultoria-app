@@ -281,6 +281,8 @@ export interface ConsultoriaResponse {
   modoDoEditor?: ModoDoEditor;
   /** Ciclo de atualização padrão (1 a 365 dias): aluno sem valor próprio usa este; nulo = sem padrão. */
   diasAtualizacaoPadrao: number | null;
+  /** A lista de atualizações que toda pasta nova recebe; PUT /consultoria/marca: ausente ou nulo mantém. Ausente na API antiga. */
+  atualizacoesPadrao?: ItemDeAtualizacaoPadrao[];
   /** Meta do peso padrão dos alunos (nasce `REDUZIR`). */
   metaDoPeso: MetaDoPeso;
   /** Textos opcionais das fases do ciclo. Ausente ou campo vazio = a fase aparece só com o nome. */
@@ -1245,10 +1247,27 @@ export interface PastaResumo {
   fim: string | null;
   /** Instante em que o treinador finalizou a pasta; nulo = aberta. */
   concluidaEm: string | null;
-  /** Questionário escolhido só para o período da pasta; nulo = vale o do aluno. */
+  /**
+   * O questionário do item "No fim do período" (nulo = vale o do aluno). shortcut: espelho para o app instalado sem OTA (D15);
+   * o app novo lê `atualizacoes`. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
+   */
   questionarioId?: string | null;
   /** Menor data de liberação entre os planos agendados da pasta (bloco E); nulo = nenhum agendado ou resposta sem o cálculo. */
   liberarEm?: string | null;
+  /** As atualizações vivas da pasta (V152); toda pasta nasce com a lista padrão da consultoria. */
+  atualizacoes?: ItemDeAtualizacao[];
+}
+
+/** Frequência de uma atualização da pasta: no fim do período, a cada N semanas, todo mês (pelo dia do início) ou numa data. */
+export type TipoDeAtualizacao = 'FIM' | 'SEMANAS' | 'MENSAL' | 'DATA';
+/** Item de atualização da pasta; `questionarioId` nulo = vale o do aluno. `semanas` só em SEMANAS (1 a 12), `data` só em DATA. */
+export interface ItemDeAtualizacao { id: string; tipo: TipoDeAtualizacao; semanas: number | null; data: string | null; questionarioId: string | null }
+/** Item da lista padrão da consultoria (`atualizacoesPadrao`): sem data avulsa. */
+export interface ItemDeAtualizacaoPadrao { tipo: Exclude<TipoDeAtualizacao, 'DATA'>; semanas?: number | null; questionarioId?: string | null }
+/** `GET /pastas/{id}/atualizacoes`: cada ocorrência gravada da pasta, em ordem de data (a do fim tem sequência 0). */
+export interface OcorrenciaDaPasta {
+  id: string; itemId: string; sequencia: number; data: string; fase: FaseAtualizacao;
+  diasParaData: number; diasDeAtraso: number; atrasoAte: string | null;
 }
 
 /** Pasta que o aluno está usando agora (a do treino ativo, senão a da dieta ativa); nula = nenhuma. */
@@ -2109,8 +2128,18 @@ export interface SecaoAtualizacao { uid?: string; titulo: string; descricao?: st
 /** Conteúdo (formato 2) de um questionário: o rascunho e cada versão publicada. */
 export interface ConteudoQuestionario { formato?: number; instrucoes: string[]; secoes: SecaoAtualizacao[] }
 export interface Atualizacao {
+  /** Id da ocorrência; nulo só sem pasta vigente com período (e na cópia salva pelo app antes da V153). */
   id: string | null;
   pastaId: string | null;
+  /** A ocorrência: o item (frequência) e a sequência dele (0 no fim do período). Ausentes na API antiga. */
+  itemId?: string | null;
+  tipo?: TipoDeAtualizacao | null;
+  semanas?: number | null;
+  sequencia?: number | null;
+  /** Questionário respondido (só para a equipe; nulo para o aluno). */
+  questionarioId?: string | null;
+  /** Só para o aluno: as outras não enviadas que já abriram ou atrasaram, mais a próxima de cada item. */
+  outras?: OutraAtualizacao[] | null;
   alunoId: string;
   nomeAluno: string | null;
   dataAtualizacao: string | null;
@@ -2164,8 +2193,10 @@ export interface ItemDeAtividade { tipo: TipoDeAtividade; titulo: string; quando
 export interface AtividadeRecente { itens: ItemDeAtividade[] }
 /** `GET /aluno/fotos/configuracao`: o que o servidor aceita (os limites também valem lá). */
 export interface ConfiguracaoDeFotos { habilitado: boolean; maximoPorPergunta: number; bytesMaximo: number; porDia: number }
+/** Outra ocorrência do aluno, além da que ele responde agora (`Atualizacao.outras`). */
+export interface OutraAtualizacao { id: string; data: string; atrasoAte: string | null; fase: FaseAtualizacao; tipo: TipoDeAtualizacao; semanas: number | null }
 /** Item das listas do treinador (`GET /atualizacoes`): sem modelo, respostas nem resumo, que só vêm no detalhe. */
-export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' | 'nomeAluno' | 'dataAtualizacao' | 'fase' | 'diasParaData' | 'diasDeAtraso' | 'atrasoAte'> & {
+export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' | 'nomeAluno' | 'dataAtualizacao' | 'fase' | 'diasParaData' | 'diasDeAtraso' | 'atrasoAte' | 'tipo' | 'semanas'> & {
   /** Quantos pontos de atenção a atualização teve no envio; nulo sem permissão ou com a chave desligada (nunca 0 inventado). */
   pontosDeAtencao?: number | null;
   /** Enviada de uma pasta que não é mais a vigente (só em "Para revisar"); a lista diz "Plano anterior". */

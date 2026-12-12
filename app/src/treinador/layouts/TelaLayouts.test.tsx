@@ -21,6 +21,11 @@ jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }))
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
   useNavigation: () => ({ addListener: () => () => undefined, dispatch: jest.fn() }),
+  usePathname: () => '/treinador/layouts',
+}));
+jest.mock('../../ui/Folha', () => ({
+  Folha: ({ visivel, children }: { visivel: boolean; children?: ReactNode }) =>
+    (visivel ? require('react').createElement(require('react-native').View, { testID: 'folha' }, children) : null),
 }));
 jest.mock('../../api/layouts', () => ({
   listarLayouts: (...args: [unknown?]) => mockListarLayouts(...args),

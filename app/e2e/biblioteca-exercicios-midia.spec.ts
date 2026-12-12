@@ -27,7 +27,7 @@ const ARROZ: Alimento = {
 };
 
 async function abrir(page: Page, largura: number, {
-  lista = LISTA, miniatura = 'ok' as 'ok' | 'bloqueada', consultas = [] as string[], salvos = [] as PedidoFalso[], tema = null as 'CLARO' | 'ESCURO' | null,
+  lista = LISTA, miniatura = 'ok' as 'ok' | 'bloqueada', consultas = [] as string[], salvos = [] as PedidoFalso[], tema = null as 'CLARO' | 'ESCURO' | 'AREIA' | null,
 } = {}) {
   await page.setViewportSize({ width: largura, height: 1000 });
   if (tema) await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
@@ -177,18 +177,19 @@ test('exercícios: mudar um filtro refaz o pedido na página 1', async ({ page }
 
 // 27/11: a Identificação com os três seletores iguais (46 px, rótulo dentro), Grupo muscular e Equipamento com busca,
 // contagem e "+ Usar", e Vídeo e Imagem com a área da mesma altura e os botões na mesma linha. Capturas só com
-// `E2E_CAPTURAS` (fora do git): `<pasta>/exercicio-<caso>-1280-<tema>.png`.
+// `E2E_CAPTURAS` (fora do git): `<pasta>/exercicio-<caso>-<largura>-<tema>.png`.
 const PASTA_DAS_CAPTURAS = process.env.E2E_CAPTURAS;
 const PANTURRILHA = exercicio(4, 'Panturrilha em pé fictícia', { grupoMuscular: 'Panturrilha', equipamento: 'Smith' });
 const DICA_DO_VIDEO = 'Cole o link do vídeo (youtube.com ou youtu.be)';
+const TEXTO_DO_CATALOGO = 'Fotos do catálogo: o aluno vê estas enquanto não houver imagem própria.';
 
 const caixaDe = async (l: Locator) => (await l.boundingBox())!;
-/** A caixa da área tracejada mais próxima acima do elemento (a do vídeo ou a da imagem); o estilo vem por classe, não inline. */
-const areaTracejada = (l: Locator) => l.evaluate((el) => {
+/** A caixa da mídia (com o contorno) em volta da imagem da demonstração: a prévia da imagem, para comparar com a área do vídeo. */
+const quadroDe = (l: Locator) => l.evaluate((el) => {
   let no: Element | null = el;
-  while (no && getComputedStyle(no).borderTopStyle !== 'dashed') no = no.parentElement;
+  while (no && !(parseFloat(getComputedStyle(no).borderTopWidth) > 0)) no = no.parentElement;
   const r = (no ?? el).getBoundingClientRect();
-  return { x: r.x, y: r.y, width: r.width, height: r.height, achou: !!no };
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
 });
 const seletor = (folha: Locator, rotulo: string) => folha.getByRole('button', { name: new RegExp(`^${rotulo}: `) });
 
@@ -275,102 +276,181 @@ test('equipamento: os padrão primeiro, os da consultoria com a contagem, "Não 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('vídeo: vazio (área tracejada com o campo e a dica), link inválido com o erro no campo, válido vira a prévia e "Remover vídeo" volta ao vazio', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
-  await page.getByRole('button', { name: `Editar ${REMADA.nome}` }).click();
-  const folha = page.getByRole('dialog', { name: 'Editar exercício' });
-  const campo = folha.getByRole('textbox', { name: 'Link do YouTube' });
-  await expect(campo).toHaveValue('');
-  await expect(folha.getByText(DICA_DO_VIDEO, { exact: true })).toBeVisible();
-  // O campo e a dica ficam dentro da área tracejada, que tem a altura da prévia das fotos do catálogo ao lado.
-  const area = await areaTracejada(campo);
-  expect(area.achou).toBe(true);
-  expect(await areaTracejada(folha.getByText(DICA_DO_VIDEO, { exact: true }))).toEqual(area);
-  const previaDaImagem = folha.getByRole('img', { name: `Demonstração: ${REMADA.nome}` });
-  await expect(previaDaImagem).toBeVisible();
-  expect(Math.abs(area.height - (await caixaDe(previaDaImagem)).height)).toBeLessThanOrEqual(2);
-
-  // Inválido: o erro no campo (no lugar da dica), sem prévia nem ações; o Salvar trava com o motivo.
-  await campo.fill('https://vimeo.com/123');
-  await expect(folha.getByText('Use um link https do YouTube.')).toBeVisible();
-  await expect(folha.getByRole('button', { name: /Assistir aqui/ })).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: /Abrir no YouTube/ })).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: 'Remover vídeo' })).toHaveCount(0);
-
-  // Válido: enquanto o campo tem o foco ele fica (dá para seguir digitando "?t=30"); ao sair dele, a prévia 16:9 entra no
-  // lugar da área, com as ações embaixo, e o foco vai ao "Abrir no YouTube".
-  await campo.fill(`https://youtu.be/${ID_DO_VIDEO}`);
-  await expect(campo).toBeFocused();
-  await campo.pressSequentially('?t=30');
-  await expect(campo).toHaveValue(`https://youtu.be/${ID_DO_VIDEO}?t=30`);
-  await campo.press('Tab');
-  await expect(folha.getByRole('button', { name: `Abrir no YouTube: ${REMADA.nome}` })).toBeFocused();
-  const assistir = folha.getByRole('button', { name: `Assistir aqui: ${REMADA.nome}` });
-  await expect(assistir).toBeVisible();
-  await expect(folha.getByRole('textbox', { name: 'Link do YouTube' })).toHaveCount(0);
-  const quadro = await caixaDe(assistir);
-  expect(Math.abs(quadro.width / quadro.height - 16 / 9)).toBeLessThan(0.05);
-  await expect(folha.getByRole('button', { name: `Abrir no YouTube: ${REMADA.nome}` })).toBeVisible();
-
-  // Remover: volta a área vazia, com o campo limpo.
-  await folha.getByRole('button', { name: 'Remover vídeo' }).click();
-  await expect(folha.getByRole('textbox', { name: 'Link do YouTube' })).toHaveValue('');
-  await expect(folha.getByRole('button', { name: /Assistir aqui/ })).toHaveCount(0);
-  expect(naoTratadas).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
+/** As áreas tracejadas (mídia sem mídia) da folha, da esquerda para a direita e de cima para baixo. */
+const tracejadas = (folha: Locator) => folha.evaluate((d) => [...d.querySelectorAll('div')]
+  .filter((n) => getComputedStyle(n).borderTopStyle === 'dashed')
+  .map((n) => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })
+  .sort((a, b) => a.y - b.y || a.x - b.x));
+/** A caixa de digitar do link e a de cima da coluna da imagem: na mesma linha (topo e base, ±2). */
+const naMesmaLinha = (a: { y: number; height: number }, b: { y: number; height: number }) => {
+  expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(a.y + a.height - (b.y + b.height))).toBeLessThanOrEqual(2);
+};
+/** Os dois poços de dicas (o fundo de cada um), da esquerda para a direita: o pai do texto da dica que tem fundo. */
+const poco = (l: Locator) => l.evaluate((el) => {
+  let no: Element | null = el;
+  while (no && /rgba\(.*,\s*0\)$|transparent/.test(getComputedStyle(no).backgroundColor)) no = no.parentElement;
+  const r = (no ?? el).getBoundingClientRect();
+  return { x: r.x, y: r.y, width: r.width, height: r.height };
 });
 
-// Vídeo e imagem preenchidos: as duas prévias com a mesma altura e os botões das duas colunas na mesma linha (PC); no
-// celular, empilhados. Os botões de perigo são tonais (fundo, não só texto) com a altura do secundário.
+// 11/12: as duas colunas com a mesma estrutura (mídia 16:9 · linha de ação · dicas), alinhadas linha a linha no PC e
+// empilhadas (vídeo em cima) no celular.
 for (const largura of [390, 1280]) {
-  test(`editar exercício: vídeo e imagem preenchidos, mesma altura, botões alinhados e de perigo tonais (${largura} px)`, async ({ page }) => {
+  test(`vídeo e imagem vazios: as duas áreas 16:9 com a mesma altura e topo, o link e o botão na mesma linha, as dicas terminando juntas (${largura} px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
-    await page.getByRole('button', { name: `Editar ${CRUNCH.nome}` }).click();
+    await page.getByRole('button', { name: `Editar ${REMADA.nome}`, exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Editar exercício' });
-    const video = folha.getByRole('button', { name: `Assistir aqui: ${CRUNCH.nome}` });
-    const imagem = folha.getByRole('img', { name: `Demonstração: ${CRUNCH.nome}` });
-    await expect(video).toBeVisible();
-    await expect(imagem).toBeVisible();
-    const [v, i] = [await caixaDe(video), await caixaDe(imagem)];
-    const removerVideo = folha.getByRole('button', { name: 'Remover vídeo', exact: true });
-    const removerImagem = folha.getByRole('button', { name: 'Remover imagem', exact: true });
-    const abrirNoYoutube = folha.getByRole('button', { name: `Abrir no YouTube: ${CRUNCH.nome}` });
-    const trocar = folha.getByRole('button', { name: 'Trocar imagem ou GIF' });
+    const campo = folha.getByRole('textbox', { name: 'Link do YouTube' });
+    await expect(campo).toHaveValue('');
+    // REMADA: sem vídeo (área tracejada) e com as fotos do catálogo (prévia).
+    const previa = folha.getByRole('img', { name: `Demonstração: ${REMADA.nome}` });
+    await expect(previa).toBeVisible();
+    const [areaDoVideo] = await tracejadas(folha);
+    const i = await quadroDe(previa);
+    expect(Math.abs(areaDoVideo.width / areaDoVideo.height - 16 / 9)).toBeLessThan(0.03);
+    expect(Math.abs(areaDoVideo.height - i.height)).toBeLessThanOrEqual(2);
+    const escolher = await caixaDe(folha.getByRole('button', { name: 'Escolher imagem ou GIF' }));
+    const caixaDoCampo = await caixaDe(campo);
+    const dicaDoVideo = await poco(folha.getByText(DICA_DO_VIDEO, { exact: true }));
+    const dicaDaImagem = await poco(folha.getByText(TEXTO_DO_CATALOGO, { exact: true }));
     if (largura === 1280) {
-      expect((await caixaDe(folha)).width).toBeGreaterThan(760);
-      expect(i.x).toBeGreaterThan(v.x + v.width);
-      expect(Math.abs(i.width - v.width)).toBeLessThanOrEqual(4);
-      expect(Math.abs(i.y - v.y)).toBeLessThanOrEqual(2);
-      expect(Math.abs(i.height - v.height)).toBeLessThanOrEqual(2);
-      // Os botões das duas colunas começam na mesma linha (a primeira de cada coluna: numa coluna de ~340 px o par do vídeo
-      // pode quebrar, e aí o "Remover vídeo" desce).
-      const [yAbrir, yTrocar, yRemoverImagem] = await Promise.all([abrirNoYoutube, trocar, removerImagem].map(async (b) => (await caixaDe(b)).y));
-      expect(Math.abs(yAbrir - yTrocar)).toBeLessThanOrEqual(1);
-      expect(Math.abs(yTrocar - yRemoverImagem)).toBeLessThanOrEqual(1);
-      // A data do envio vem depois dos botões.
-      expect((await caixaDe(folha.getByText(/^Imagem própria, enviada em/))).y).toBeGreaterThan(yTrocar);
+      expect(Math.abs(areaDoVideo.y - i.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(areaDoVideo.width - i.width)).toBeLessThanOrEqual(2);
+      expect(i.x).toBeGreaterThan(areaDoVideo.x + areaDoVideo.width);
+      naMesmaLinha(caixaDoCampo, escolher);
+      // As dicas começam e terminam na mesma linha: a coluna de dica mais curta não deixa vão embaixo.
+      expect(Math.abs(dicaDoVideo.y - dicaDaImagem.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(dicaDoVideo.y + dicaDoVideo.height - (dicaDaImagem.y + dicaDaImagem.height))).toBeLessThanOrEqual(2);
     } else {
-      expect(i.y).toBeGreaterThan(v.y + v.height);
-    }
-    for (const botao of [removerVideo, removerImagem, folha.getByRole('button', { name: 'Tirar da biblioteca', exact: true })]) {
-      await botao.scrollIntoViewIfNeeded();
-      expect(await botao.evaluate((b) => getComputedStyle(b).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-      expect(Math.abs((await caixaDe(botao)).height - (await caixaDe(abrirNoYoutube)).height)).toBeLessThanOrEqual(1);
+      // Empilhadas: o vídeo inteiro (área, campo, dica) e depois a imagem inteira.
+      expect(caixaDoCampo.y).toBeGreaterThan(areaDoVideo.y + areaDoVideo.height);
+      expect(dicaDoVideo.y).toBeGreaterThan(caixaDoCampo.y + caixaDoCampo.height);
+      expect(i.y).toBeGreaterThan(dicaDoVideo.y + dicaDoVideo.height);
+      expect(escolher.y).toBeGreaterThan(i.y + i.height);
+      expect(dicaDaImagem.y).toBeGreaterThan(escolher.y + escolher.height);
+      expect(Math.abs(areaDoVideo.width - i.width)).toBeLessThanOrEqual(2);
+      expect(Math.abs(areaDoVideo.height - i.height)).toBeLessThanOrEqual(2);
     }
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('novo exercício: a área do vídeo e a da imagem ("depois de salvar") com a mesma altura', async ({ page }) => {
+test('vídeo: link inválido mostra o erro embaixo do campo e a área fica no play; válido mostra a miniatura, que abre o YouTube em outra aba', async ({ page, context }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
+  await page.getByRole('button', { name: `Editar ${REMADA.nome}`, exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Editar exercício' });
+  const campo = folha.getByRole('textbox', { name: 'Link do YouTube' });
+  const botaoDaImagem = folha.getByRole('button', { name: 'Escolher imagem ou GIF' });
+
+  // Inválido: o erro no lugar da dica, embaixo do campo; a área continua a tracejada, sem miniatura; o Salvar trava.
+  await campo.fill('https://vimeo.com/123');
+  const erro = folha.getByText('Use um link https do YouTube.');
+  await expect(erro).toBeVisible();
+  await expect(folha.getByText(DICA_DO_VIDEO, { exact: true })).toHaveCount(0);
+  const caixaDoCampo = await caixaDe(campo);
+  expect((await caixaDe(erro)).y).toBeGreaterThan(caixaDoCampo.y + caixaDoCampo.height);
+  await expect(folha.getByRole('button', { name: /^Abrir no YouTube/ })).toHaveCount(0);
+  expect(await tracejadas(folha)).toHaveLength(1);
+  await expect(campo).toHaveAttribute('aria-invalid', 'true');
+  // O campo aponta para o erro (o mesmo lugar da dica).
+  const descrito = await campo.getAttribute('aria-describedby');
+  expect(await page.locator(`[id="${descrito}"]`).textContent()).toContain('Use um link https do YouTube.');
+  // O erro não tira a caixa do link da linha do botão da imagem.
+  naMesmaLinha(await caixaDe(campo), await caixaDe(botaoDaImagem));
+
+  // Válido: a miniatura entra na área (16:9, mesma altura da prévia ao lado) e o campo continua (dá para seguir digitando).
+  await campo.fill(`https://youtu.be/${ID_DO_VIDEO}`);
+  await campo.pressSequentially('?t=30');
+  await expect(campo).toHaveValue(`https://youtu.be/${ID_DO_VIDEO}?t=30`);
+  await expect(campo).toBeFocused();
+  const miniatura = folha.getByRole('button', { name: `Abrir no YouTube: ${REMADA.nome}` });
+  await expect(miniatura).toBeVisible();
+  await expect(folha.getByRole('img', { name: `Miniatura do vídeo: ${REMADA.nome}` })).toBeVisible();
+  await expect(folha.getByText(DICA_DO_VIDEO, { exact: true })).toBeVisible();
+  const quadro = await caixaDe(miniatura);
+  const previa = await quadroDe(folha.getByRole('img', { name: `Demonstração: ${REMADA.nome}` }));
+  expect(Math.abs(quadro.width / quadro.height - 16 / 9)).toBeLessThan(0.03);
+  expect(Math.abs(quadro.height - previa.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(quadro.y - previa.y)).toBeLessThanOrEqual(2);
+  expect(await tracejadas(folha)).toHaveLength(0);
+  // Tocar abre o vídeo no YouTube em outra aba (pelo id; a guia nova é interrompida aqui, sem sair para a rede).
+  await context.route(/youtube\.com|youtu\.be/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>YouTube fictício</p>' }));
+  const [aba] = await Promise.all([context.waitForEvent('page'), miniatura.click()]);
+  await aba.waitForURL(new RegExp(ID_DO_VIDEO));
+  await aba.close();
+  // Pelo teclado também: o foco na miniatura (com o anel) e Enter abrem a aba.
+  await miniatura.focus();
+  const [pelaTecla] = await Promise.all([context.waitForEvent('page'), page.keyboard.press('Enter')]);
+  await pelaTecla.waitForURL(new RegExp(ID_DO_VIDEO));
+  await pelaTecla.close();
+
+  // Apagar o link volta a área tracejada: é assim que se tira o vídeo (vale ao salvar).
+  await campo.fill('');
+  await expect(miniatura).toHaveCount(0);
+  expect(await tracejadas(folha)).toHaveLength(1);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Vídeo e imagem preenchidos: a miniatura e a prévia com a mesma altura e topo, o link e os botões da imagem na mesma
+// linha (PC); no celular, empilhados. Os botões de perigo são tonais (fundo, não só texto) com a altura do secundário.
+for (const largura of [390, 1280]) {
+  test(`editar exercício: vídeo e imagem preenchidos, mesma altura, link e botões na mesma linha e perigo tonal (${largura} px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura);
+    await page.getByRole('button', { name: `Editar ${CRUNCH.nome}` }).click();
+    const folha = page.getByRole('dialog', { name: 'Editar exercício' });
+    const video = folha.getByRole('button', { name: `Abrir no YouTube: ${CRUNCH.nome}` });
+    const imagem = folha.getByRole('img', { name: `Demonstração: ${CRUNCH.nome}` });
+    await expect(video).toBeVisible();
+    await expect(imagem).toBeVisible();
+    const [v, i] = [await caixaDe(video), await quadroDe(imagem)];
+    const removerImagem = folha.getByRole('button', { name: 'Remover imagem', exact: true });
+    const trocar = folha.getByRole('button', { name: 'Trocar imagem ou GIF' });
+    const campo = folha.getByRole('textbox', { name: 'Link do YouTube' });
+    await expect(campo).toHaveValue(CRUNCH.videoUrl!);
+    expect(Math.abs(i.width - v.width)).toBeLessThanOrEqual(2);
+    expect(Math.abs(i.height - v.height)).toBeLessThanOrEqual(2);
+    if (largura === 1280) {
+      expect((await caixaDe(folha)).width).toBeGreaterThan(760);
+      expect(i.x).toBeGreaterThan(v.x + v.width);
+      expect(Math.abs(i.y - v.y)).toBeLessThanOrEqual(2);
+      const caixaDoCampo = await caixaDe(campo);
+      naMesmaLinha(caixaDoCampo, await caixaDe(trocar));
+      naMesmaLinha(caixaDoCampo, await caixaDe(removerImagem));
+      // A data do envio vem depois dos botões, nas dicas.
+      expect((await caixaDe(folha.getByText(/^Imagem própria, enviada em/))).y).toBeGreaterThan(caixaDoCampo.y + caixaDoCampo.height);
+    } else {
+      expect(i.y).toBeGreaterThan(v.y + v.height);
+      expect(i.y).toBeGreaterThan((await caixaDe(campo)).y);
+    }
+    // Sem "Assistir aqui" nem "Remover vídeo": a miniatura abre o YouTube e apagar o link tira o vídeo.
+    await expect(folha.getByRole('button', { name: /Assistir aqui|Remover vídeo/ })).toHaveCount(0);
+    for (const botao of [removerImagem, folha.getByRole('button', { name: 'Tirar da biblioteca', exact: true })]) {
+      await botao.scrollIntoViewIfNeeded();
+      expect(await botao.evaluate((b) => getComputedStyle(b).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+      expect(Math.abs((await caixaDe(botao)).height - (await caixaDe(trocar)).height)).toBeLessThanOrEqual(1);
+    }
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('novo exercício: a área do vídeo e a da imagem com a mesma altura e topo, e o porquê da imagem nas dicas', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
   await page.getByRole('button', { name: 'Novo exercício' }).click();
   const folha = page.getByRole('dialog', { name: 'Novo exercício' });
-  const v = await areaTracejada(folha.getByRole('textbox', { name: 'Link do YouTube' }));
-  const i = await areaTracejada(folha.getByText('Depois de salvar, você pode enviar uma imagem ou GIF deste exercício.'));
-  expect(v.achou && i.achou).toBe(true);
+  await expect(folha.getByRole('textbox', { name: 'Link do YouTube' })).toBeVisible();
+  const [v, i] = await tracejadas(folha);
   expect(Math.abs(v.height - i.height)).toBeLessThanOrEqual(2);
-  expect(Math.abs(v.y - i.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(v.y - i.y)).toBeLessThanOrEqual(2);
+  expect(i.x).toBeGreaterThan(v.x + v.width);
+  await expect(folha.getByText('Depois de salvar, você pode enviar uma imagem ou GIF deste exercício.')).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Escolher imagem ou GIF' })).toHaveCount(0);
+  const dicaDoVideo = await poco(folha.getByText(DICA_DO_VIDEO, { exact: true }));
+  const dicaDaImagem = await poco(folha.getByText('Depois de salvar, você pode enviar uma imagem ou GIF deste exercício.'));
+  expect(Math.abs(dicaDoVideo.y + dicaDoVideo.height - (dicaDaImagem.y + dicaDaImagem.height))).toBeLessThanOrEqual(2);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -390,15 +470,15 @@ test('instruções: "Observações" começa com 3 linhas, cresce com o texto, se
   expect(errosDaPagina).toEqual([]);
 });
 
-for (const tema of ['CLARO', 'ESCURO'] as const) {
-  test(`capturas da folha do exercício (1280 px, ${tema.toLowerCase()})`, async ({ page }) => {
+for (const [largura, tema] of [[1280, 'CLARO'], [1280, 'ESCURO'], [1280, 'AREIA'], [390, 'CLARO'], [390, 'ESCURO'], [390, 'AREIA']] as const) {
+  test(`capturas da folha do exercício (${largura} px, ${tema.toLowerCase()})`, async ({ page }) => {
     test.skip(!PASTA_DAS_CAPTURAS, 'só com E2E_CAPTURAS');
-    const nome = (caso: string) => `${PASTA_DAS_CAPTURAS}/exercicio-${caso}-1280-${tema.toLowerCase()}.png`;
-    const { naoTratadas, errosDaPagina } = await abrir(page, 1280, { lista: [...LISTA, PANTURRILHA], tema });
+    const nome = (caso: string) => `${PASTA_DAS_CAPTURAS}/exercicio-${caso}-${largura}-${tema.toLowerCase()}.png`;
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, { lista: [...LISTA, PANTURRILHA], tema });
     // Vazio: o exercício novo.
     await page.getByRole('button', { name: 'Novo exercício' }).click();
     let folha = page.getByRole('dialog', { name: 'Novo exercício' });
-    await expect(folha.getByRole('textbox', { name: 'Link do YouTube' })).toBeVisible();
+    await folha.getByRole('textbox', { name: 'Link do YouTube' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: nome('vazio') });
     // Link inválido.
     await folha.getByRole('textbox', { name: 'Link do YouTube' }).fill('https://vimeo.com/123');
@@ -416,8 +496,15 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await page.getByRole('button', { name: `Editar ${CRUNCH.nome}` }).click();
     folha = page.getByRole('dialog', { name: 'Editar exercício' });
     await expect(folha.getByRole('img', { name: `Demonstração: ${CRUNCH.nome}` })).toBeVisible();
-    await folha.getByRole('button', { name: 'Remover vídeo' }).scrollIntoViewIfNeeded();
+    await folha.getByRole('button', { name: 'Trocar imagem ou GIF' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: nome('preenchido') });
+    await folha.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    // Com as fotos do catálogo e sem vídeo (a dica da imagem é a mais longa).
+    await page.getByRole('button', { name: `Editar ${REMADA.nome}` }).click();
+    folha = page.getByRole('dialog', { name: 'Editar exercício' });
+    await expect(folha.getByRole('img', { name: `Demonstração: ${REMADA.nome}` })).toBeVisible();
+    await folha.getByRole('button', { name: 'Escolher imagem ou GIF' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: nome('catalogo') });
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -427,9 +514,12 @@ test('editar exercício: miniatura bloqueada vira o cartão neutro 16:9 com o pl
   const { naoTratadas, errosDaPagina } = await abrir(page, 1280, { miniatura: 'bloqueada' });
   await page.getByRole('button', { name: `Editar ${PRANCHA.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Editar exercício' });
-  await expect(folha.getByRole('button', { name: `Assistir aqui: ${PRANCHA.nome}` })).toBeVisible();
+  // O cartão neutro continua sendo o link que abre o vídeo, com a mesma medida 16:9.
+  const cartao = folha.getByRole('button', { name: `Abrir no YouTube: ${PRANCHA.nome}` });
+  await expect(cartao).toBeVisible();
   await expect(folha.getByRole('img', { name: /Miniatura do vídeo/ })).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: `Abrir no YouTube: ${PRANCHA.nome}` })).toBeVisible();
+  const c = await caixaDe(cartao);
+  expect(Math.abs(c.width / c.height - 16 / 9)).toBeLessThan(0.03);
   expect(naoTratadas).toEqual([]);
   // O bloqueio da miniatura só aparece no console como falha de rede, não como erro da página.
   expect(errosDaPagina).toEqual([]);
@@ -445,19 +535,19 @@ test('editar exercício: imagem vazia (área tracejada, soltar arquivo) e preenc
     folha.getByText('Vídeo', { exact: true }).evaluate((e) => getComputedStyle(e).color),
   ]);
   expect(rotuloImagem).toBe(rotuloNome);
-  // Vazia: um botão de ação dentro da área tracejada, com a dica.
+  // Vazia: a área tracejada (16:9, na altura da miniatura do vídeo ao lado) e, na linha de ação, o botão; a dica embaixo.
   const escolher = folha.getByRole('button', { name: 'Escolher imagem ou GIF' });
   await expect(escolher).toHaveCount(1);
   await expect(folha.getByText('JPEG, PNG ou GIF animado, até 1 MB e 800 px. Ou arraste o arquivo para cá.', { exact: true })).toBeVisible();
-  const borda = await escolher.evaluate((b) => {
-    let no: Element | null = b;
-    while (no && getComputedStyle(no).borderTopStyle !== 'dashed') no = no.parentElement;
-    return no ? getComputedStyle(no).borderTopStyle : null;
-  });
-  expect(borda).toBe('dashed');
-  // A área vazia da imagem tem a altura da prévia do vídeo ao lado.
-  const prevDoVideo = await caixaDe(folha.getByRole('button', { name: `Assistir aqui: ${PRANCHA.nome}` }));
-  expect(Math.abs((await areaTracejada(escolher)).height - prevDoVideo.height)).toBeLessThanOrEqual(2);
+  const prevDoVideo = await caixaDe(folha.getByRole('button', { name: `Abrir no YouTube: ${PRANCHA.nome}` }));
+  const [vazia] = await tracejadas(folha);
+  expect(Math.abs(vazia.height - prevDoVideo.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(vazia.y - prevDoVideo.y)).toBeLessThanOrEqual(2);
+  expect((await caixaDe(escolher)).y).toBeGreaterThan(vazia.y + vazia.height);
+  naMesmaLinha(await caixaDe(folha.getByRole('textbox', { name: 'Link do YouTube' })), await caixaDe(escolher));
+  const area = (await folha.evaluateHandle((d) => [...d.querySelectorAll('div')].find((n) => getComputedStyle(n).borderTopStyle === 'dashed')!)).asElement()!;
+  const corDaBorda = () => area.evaluate((n) => getComputedStyle(n).borderTopColor);
+  const borda = await corDaBorda();
 
   // Soltar um GIF na área envia pela mesma rota (nome fixo, o original não sai).
   const envio = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes(`/exercicios/${PRANCHA.id}/imagem`));
@@ -466,9 +556,11 @@ test('editar exercício: imagem vazia (área tracejada, soltar arquivo) e preenc
     dt.items.add(new File([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], 'prancha-original.gif', { type: 'image/gif' }));
     return dt;
   }, GIF_FALSO.toString('base64'));
-  await escolher.dispatchEvent('dragenter', { dataTransfer: dados });
-  await escolher.dispatchEvent('dragover', { dataTransfer: dados });
-  await escolher.dispatchEvent('drop', { dataTransfer: dados });
+  await area.dispatchEvent('dragenter', { dataTransfer: dados });
+  await area.dispatchEvent('dragover', { dataTransfer: dados });
+  // O destaque de "solte aqui": a borda muda enquanto o arquivo está em cima.
+  await expect.poll(corDaBorda).not.toBe(borda);
+  await area.dispatchEvent('drop', { dataTransfer: dados });
   const pedido = await envio;
   expect(pedido.postDataBuffer()?.toString('latin1')).toContain('filename="imagem.gif"');
   expect(pedido.postDataBuffer()?.toString('latin1')).not.toContain('prancha-original');
@@ -483,13 +575,29 @@ test('editar exercício: imagem vazia (área tracejada, soltar arquivo) e preenc
     return img ? getComputedStyle(img).objectFit : null;
   });
   expect(ajuste).toBe('contain');
-  const caixaDaPrevia = await caixaDe(previa);
+  const caixaDaPrevia = await quadroDe(previa);
   expect(Math.abs(caixaDaPrevia.width - prevDoVideo.width)).toBeLessThanOrEqual(4);
   expect(Math.abs(caixaDaPrevia.height - prevDoVideo.height)).toBeLessThanOrEqual(2);
   const trocar = await caixaDe(folha.getByRole('button', { name: 'Trocar imagem ou GIF' }));
   const remover = await caixaDe(folha.getByRole('button', { name: 'Remover imagem' }));
   expect(Math.abs(trocar.y - remover.y)).toBeLessThanOrEqual(2);
   await expect(folha.getByRole('button', { name: 'Escolher imagem ou GIF' })).toHaveCount(0);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('editar exercício: com as fotos do catálogo, "Escolher imagem ou GIF" abre o seletor de arquivos e envia pela mesma rota', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280);
+  await page.getByRole('button', { name: `Editar ${REMADA.nome}` }).click();
+  const folha = page.getByRole('dialog', { name: 'Editar exercício' });
+  const envio = page.waitForRequest((r) => r.method() === 'PUT' && r.url().includes(`/exercicios/${REMADA.id}/imagem`));
+  const [seletorDeArquivos] = await Promise.all([page.waitForEvent('filechooser'), folha.getByRole('button', { name: 'Escolher imagem ou GIF' }).click()]);
+  await seletorDeArquivos.setFiles({ name: 'remada-original.gif', mimeType: 'image/gif', buffer: GIF_FALSO });
+  const corpo = (await envio).postDataBuffer()?.toString('latin1') ?? '';
+  expect(corpo).toContain('filename="imagem.gif"');
+  expect(corpo).not.toContain('remada-original');
+  await expect(page.getByText('Imagem salva.')).toBeVisible();
+  await expect(folha.getByRole('button', { name: 'Remover imagem' })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

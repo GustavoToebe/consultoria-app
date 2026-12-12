@@ -43,13 +43,13 @@ export const TERMOS_DO_ALUNO: TermosVigentes = { ...TERMOS, aceito: false, aceit
 /** Colchete de modelo ou marcador que nunca pode chegar à tela do aluno (o mesmo padrão do teste da API). */
 export const COLCHETE_DE_MODELO = /\[[A-ZÀ-Ú][^\]]*(PREENCHER|REVISAR|CONTATO)[^\]]*\]|\{\{/;
 
-export type Tema = 'CLARO' | 'ESCURO';
+export type Tema = 'CLARO' | 'ESCURO' | 'AREIA';
 
 const preferencias = (page: Page, id: string, tema: Tema) =>
   page.addInitScript(([i, t]) => localStorage.setItem(`treinos:${i}:preferencias`, JSON.stringify({ tema: t })), [id, tema] as const);
 
-/** Termos e privacidade da equipe (Configurações › Termos e privacidade), com `GET /termos` trocável. */
-export async function abrirTermosDaEquipe(page: Page, largura: number, tema: Tema, rotas: RespostasApi = {}) {
+/** Termos e privacidade da equipe (Configurações › Termos e privacidade, ou outro `caminho`), com `GET /termos` trocável. */
+export async function abrirTermosDaEquipe(page: Page, largura: number, tema: Tema, rotas: RespostasApi = {}, caminho = '/treinador/configuracoes/termos') {
   await page.setViewportSize({ width: largura, height: largura < 768 ? 844 : 1000 });
   await preferencias(page, TREINADOR.id, tema);
   const api = await simularApi(page, {
@@ -60,7 +60,7 @@ export async function abrirTermosDaEquipe(page: Page, largura: number, tema: Tem
     'GET /termos': { corpo: TERMOS },
     ...rotas,
   });
-  await page.goto('/treinador/configuracoes/termos');
+  await page.goto(caminho);
   return api;
 }
 

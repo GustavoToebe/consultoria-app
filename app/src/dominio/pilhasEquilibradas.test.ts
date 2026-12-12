@@ -1,4 +1,4 @@
-import { assentarBloco, blocosDasPilhas, distribuirNasPilhas, iniciarPilhas, todosNasPilhas, type EstadoDasPilhas } from './pilhasEquilibradas';
+import { assentarBloco, blocosDasPilhas, distribuirNasPilhas, iniciarPilhas, pecasDaPilha, todosNasPilhas, type EstadoDasPilhas } from './pilhasEquilibradas';
 
 type B = 'peso' | 'avaliacaoFisica' | 'progresso' | 'fotos';
 const TODOS: B[] = ['peso', 'avaliacaoFisica', 'progresso', 'fotos'];
@@ -101,4 +101,38 @@ describe('pilhas congeladas', () => {
     expect(todosNasPilhas(assentar(e, [['fotos', 300], ['peso', 300, 1500]]))).toBe(true);
     expect(todosNasPilhas(iniciarPilhas(['peso'] as B[], VAO))).toBe(true);
   });
+
+  it('bloco de altura 0 (cartão que não desenha nada) não ocupa a pilha nem soma o vão', () => {
+    // Sem o 0, a esquerda (400+24+0) ainda seria 424; com ele fora, 400 < 410: o 4º vai à esquerda.
+    expect(distribuirNasPilhas([400, 410, 0, 50], VAO)).toEqual(['esquerda', 'direita', 'esquerda', 'esquerda']);
+    expect(distribuirNasPilhas([400, 410, 30, 50], VAO)).toEqual(['esquerda', 'direita', 'esquerda', 'direita']);
+  });
 });
+
+describe('pecasDaPilha', () => {
+  it('vão só entre os que aparecem; estica o último que aparece, e só com todos postos', () => {
+    let e = iniciarPilhas(TODOS, VAO);
+    // Ainda sem todos postos: ninguém estica; o vão já vale entre os que aparecem.
+    expect(pecasDaPilha(e, 'esquerda')).toEqual([{ bloco: 'peso', vaoAntes: false, esticar: false }]);
+    e = assentar(e, [['peso', 300], ['avaliacaoFisica', 900], ['progresso', 200]]);
+    expect(blocosDasPilhas(e).esquerda).toEqual(['peso', 'progresso', 'fotos']);
+    // As fotos ainda sem medida contam como aparecendo: são elas que esticam.
+    expect(pecasDaPilha(e, 'esquerda')).toEqual([
+      { bloco: 'peso', vaoAntes: false, esticar: false }, { bloco: 'progresso', vaoAntes: true, esticar: false }, { bloco: 'fotos', vaoAntes: true, esticar: true },
+    ]);
+    // As fotos não desenham nada (altura 0): ficam sem vão e sem esticar; estica o progresso.
+    e = assentar(e, [['fotos', 0]]);
+    expect(pecasDaPilha(e, 'esquerda')).toEqual([
+      { bloco: 'peso', vaoAntes: false, esticar: false }, { bloco: 'progresso', vaoAntes: true, esticar: true }, { bloco: 'fotos', vaoAntes: false, esticar: false },
+    ]);
+    expect(pecasDaPilha(e, 'direita')).toEqual([{ bloco: 'avaliacaoFisica', vaoAntes: false, esticar: true }]);
+  });
+
+  it('o primeiro da pilha sem desenho: o vão não sobra em cima do seguinte', () => {
+    let e = iniciarPilhas(TODOS, VAO);
+    e = assentar(e, [['peso', 0], ['avaliacaoFisica', 900], ['progresso', 200], ['fotos', 100]]);
+    expect(blocosDasPilhas(e).esquerda).toEqual(['peso', 'progresso', 'fotos']);
+    expect(pecasDaPilha(e, 'esquerda').map((p) => p.vaoAntes)).toEqual([false, false, true]);
+  });
+});
+

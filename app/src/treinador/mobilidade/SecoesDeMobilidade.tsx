@@ -1,4 +1,4 @@
-import { ClipboardList, Ellipsis, Eye, LayoutList, NotebookTabs, PersonStanding, Plus, Trash2, type LucideIcon } from 'lucide-react-native';
+import { ClipboardList, Ellipsis, Eye, NotebookTabs, Plus, Trash2, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -10,7 +10,7 @@ import {
   adicionarItem, type ConteudoMobilidade, excluirSecaoPedeConfirmacao, moverItem, moverSecao, novaSecaoMobilidade, removerItem,
   resumoDaSecao, type SecaoMobilidade, secaoValida,
 } from '../../dominio/mobilidade';
-import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, pendenciasDoItem, resumoDoSobre, textoDosTotais, type TipoDePendencia, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
+import { correcaoDaSecao, metaDaSecao, type PendenciaDaMobilidade, resumoDoSobre, tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
@@ -34,9 +34,10 @@ import { TituloComContagens } from '../plano/SeloContagem';
 import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
+import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
 import { ItensDaSecao } from './ItemDeMobilidade';
 import { PreviaAoVivoDaMobilidade, PreviaDaMobilidade } from './PreviaDaMobilidade';
-import { ResumoDaMobilidade } from './ResumoDaMobilidade';
+import { contagensDaMobilidade, ResumoDaMobilidade } from './ResumoDaMobilidade';
 import { LinhaDoSobreOModelo, type PropsDoSobre } from './SobreAMobilidade';
 
 const MAXIMO_DE_SECOES = 10;
@@ -49,14 +50,12 @@ const MAXIMO_DE_ITENS = 40;
 const FAIXA_DO_PAINEL = 6;
 
 /** A coluna do Resumo rola por dentro quando passa da janela, por cima do conteúdo que passa embaixo (web). */
-const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle;
+export const ROLA_POR_DENTRO = { zIndex: 1, overflowY: 'auto' } as unknown as ViewStyle;
 
 /** Id no DOM (web) do cartão da seção: `mostrarAbaixoDaBarra` rola até ele ao adicionar ou escolher uma seção. */
 const idDaSecao = (uid: string) => `secao-${uid}`;
 /** Id no DOM (web) e chave da rolagem (nativo) da linha "Sobre o modelo", destino do 1º item do índice e do lápis do título. */
 const ID_DO_SOBRE = 'sobre-do-modelo';
-/** O campo de cada pendência do item (o nome acessível começa assim, `ItemDeMobilidade`); a seção sem item não tem campo. */
-const CAMPO_DA_PENDENCIA: Partial<Record<TipoDePendencia, string>> = { semNome: 'Nome do item', semPrescricao: 'Prescrição do item', linkInvalido: 'Vídeo do item' };
 
 /** "Sobre o modelo" (só o modelo do Planejamento passa): os campos e o pedido do lápis do título. */
 export interface SobreDasSecoes {
@@ -123,8 +122,6 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [sobreAberto, setSobreAberto] = useState(!!sobre?.campos.erroDoNome);
   // Pedido de levar o foco ao "Sobre o modelo" (item do índice: o título; lápis do cabeçalho: o Nome), cumprido depois de abrir.
   const [focoNoSobre, setFocoNoSobre] = useState<{ alvo: 'titulo' | 'nome'; vez: number } | null>(null);
-  // Pendência clicada (11/12): o item abre com o foco no campo dela, depois da rolagem do clique (mesma espera).
-  const [focoNaPendencia, setFocoNaPendencia] = useState<{ uid: string; tipo: TipoDePendencia | undefined } | null>(null);
   // Ajustes durante o render (estado derivado): um pedido novo de "ir ao primeiro" escolhe a seção e abre o item do problema;
   // um toque novo no lápis abre o "Sobre o modelo".
   const [vezVista, setVezVista] = useState(irPara?.vez);
@@ -134,7 +131,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     if (alvo) {
       setEscolhidaUid(alvo.uid);
       const item = alvo.itens.find((i) => irPara.uids.includes(i.uid));
-      if (item) { setItemAberto(item.uid); setFocoNaPendencia({ uid: item.uid, tipo: pendenciasDoItem(item)[0] }); }
+      if (item) setItemAberto(item.uid);
     }
   }
   const [lapisVisto, setLapisVisto] = useState(sobre?.pedidoDoNome ?? 0);
@@ -143,16 +140,6 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     setSobreAberto(true);
     setFocoNoSobre({ alvo: 'nome', vez: sobre.pedidoDoNome });
   }
-  useEffect(() => {
-    if (!focoNaPendencia || !web) return undefined;
-    const espera = setTimeout(() => {
-      const item = document.getElementById(`item-${focoNaPendencia.uid}`);
-      const rotulo = focoNaPendencia.tipo ? CAMPO_DA_PENDENCIA[focoNaPendencia.tipo] : undefined;
-      const campo = (rotulo ? item?.querySelector<HTMLElement>(`[aria-label^="${rotulo}"]`) : null) ?? item?.querySelector<HTMLElement>('input, textarea');
-      campo?.focus({ preventScroll: true });
-    }, ESPERA_DA_SELECAO);
-    return () => clearTimeout(espera);
-  }, [focoNaPendencia, web]);
   // Rolar e focar depois do render em que a linha abriu (sincroniza com o DOM e a rolagem, fora do React).
   useEffect(() => {
     if (!focoNoSobre) return undefined;
@@ -199,12 +186,11 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(nova.uid), true), ESPERA_DA_SELECAO);
     else rolarAte([nova.uid]);
   };
-  /** Pendência do Resumo: escolhe a seção, abre o item (se houver) e leva a tela até ele. */
+  /** Pendência do Resumo: escolhe a seção, abre o item (se houver) e leva o foco ao campo dela (11/12, como a lista de problemas). */
   const abrirPendencia = (p: PendenciaDaMobilidade) => {
     setEscolhidaUid(p.secaoUid);
     setItemAberto(p.itemUid);
-    if (p.itemUid) setFocoNaPendencia({ uid: p.itemUid, tipo: p.tipo });
-    if (web) setTimeout(() => mostrarAbaixoDaBarra(p.itemUid ? `item-${p.itemUid}` : idDaSecao(p.secaoUid), true), ESPERA_DA_SELECAO);
+    if (web) focarCampoDaMobilidade(mob.secoes, p.caminho);
     else rolarAte([p.secaoUid]);
   };
 
@@ -284,7 +270,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     <View style={estilos.cabecalhoSecoes}>
       {/* Selos de contagem (10/12, como "Sessões" no treino): seções e itens, o texto do Resumo (`textoDosTotais`). */}
       <View testID="titulo-das-secoes" style={estilos.tituloDasSecoes}>
-        <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob)} />
+        <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0))} />
       </View>
       {acoes ? <View style={estilos.linha}>{acoes}</View> : null}
     </View>
@@ -353,21 +339,13 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
 export const PAINEL_DO_RESUMO = 'editor:resumo-da-mobilidade';
 export const PAINEL_DA_PREVIA = 'editor:previa-da-mobilidade';
 
-/** "3 seções" e "10 itens" em dois selos: o texto e a ordem do `textoDosTotais` do Resumo. */
-function contagensDaMobilidade(mob: ConteudoMobilidade) {
-  const [secoes, itens] = textoDosTotais(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0)).split(' · ');
-  return [
-    { texto: secoes, Icone: LayoutList, cor: 'AZUL' as const },
-    { texto: itens, Icone: PersonStanding, cor: 'CIANO' as const },
-  ];
-}
-
 /**
  * A coluna da direita na tela larga (o Resumo, ou a prévia do aluno ao vivo na ultralarga) que recolhe num trilho estreito,
  * com o botão de expandir e o ícone do painel, como o "Resumo da sessão" do treino (10/12); lembrado no aparelho. O editor
  * da seção fica com o espaço. `recolhida`: o estilo da coluna recolhida (o grudar abaixo da barra, sem largura nem teto).
+ * A visualização (`SecoesEmLeitura`) usa a mesma coluna, com as mesmas chaves.
  */
-function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
+export function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
   chave: string; nome: string; Icone: LucideIcon; style: StyleProp<ViewStyle>;
   recolhida: ViewStyle | undefined; testID: string; children: (recolher: ReactNode) => ReactNode;
 }) {

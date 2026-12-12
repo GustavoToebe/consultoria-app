@@ -531,16 +531,18 @@ for (const largura of LARGURAS) {
     await semRolagemHorizontal(page);
   });
 
-  for (const [aba, esquerda, direita] of [
-    ['acompanhamento', 'Frequência e mobilidade', 'Água'],
-    ['evolucao', 'Peso', 'Avaliação física'],
+  // Acompanhamento (11/12, pilhas equilibradas como a Evolução): Evolução das respostas abre a direita; abaixo de 2560,
+  // Frequência e Água continuam dividindo a linha das contagens.
+  for (const [aba, esquerda, direita, aoLado] of [
+    ['acompanhamento', 'Frequência e mobilidade', 'Evolução das respostas', 'Água'],
+    ['evolucao', 'Peso', 'Avaliação física', 'Avaliação física'],
   ] as const) {
     test(`${largura} px: ${aba} em duas pilhas só a partir de 2560`, async ({ page }) => {
       const { errosDaPagina, pedidos } = await abrir(page, largura, aba);
       await expect(page.getByRole('heading', { name: direita, exact: true })).toBeVisible();
       await assentado(async () => {
         const e = await caixaDe(cartaoCom(page, esquerda));
-        const d = await caixaDe(cartaoCom(page, direita));
+        const d = await caixaDe(cartaoCom(page, largura >= 2560 ? direita : aoLado));
         if (largura >= 2560) {
           // Lado a lado, mesmo topo, metades iguais.
           expect(Math.abs(e.y - d.y)).toBeLessThanOrEqual(1);

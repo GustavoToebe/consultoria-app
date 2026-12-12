@@ -199,9 +199,10 @@ export interface HistoricoSemanaSalvo { inicio: string; dias: DiaDeTreino[] }
 export interface RepositorioLocal {
   lerAtualizacao(): Promise<Atualizacao | null>;
   salvarAtualizacao(atualizacao: Atualizacao): Promise<void>;
-  lerRascunhoAtualizacao(pastaId: string): Promise<RascunhoAtualizacao | null>;
-  salvarRascunhoAtualizacao(pastaId: string, rascunho: RascunhoAtualizacao): Promise<void>;
-  apagarRascunhoAtualizacao(pastaId: string): Promise<void>;
+  /** Rascunho da atualização, pela chave de {@link chaveDoRascunhoDaAtualizacao} (o id da ocorrência). */
+  lerRascunhoAtualizacao(chave: string): Promise<RascunhoAtualizacao | null>;
+  salvarRascunhoAtualizacao(chave: string, rascunho: RascunhoAtualizacao): Promise<void>;
+  apagarRascunhoAtualizacao(chave: string): Promise<void>;
   /** Última anamnese vista online (a pendente ou a última enviada): o aluno continua respondendo sem internet. Nulo = nenhuma. */
   lerAnamnese(): Promise<AnamneseDetalhe | null>;
   salvarAnamnese(anamnese: AnamneseDetalhe | null): Promise<void>;
@@ -406,17 +407,41 @@ const chaveDoRegistro = (r: Pick<RegistroLocal, 'planoVersaoId' | 'serieUid' | '
 export const chaveDaMobilidade = (r: Pick<RegistroMobilidadeLocal, 'planoVersaoId' | 'itemUid' | 'data'>) =>
   `${r.planoVersaoId}|${r.itemUid}|${r.data}`;
 
+/**
+ * Chave do rascunho da atualização: o id da ocorrência (várias por pasta). Sem id (cópia salva antes da V153), a pasta, como
+ * antes.
+ */
+export const chaveDoRascunhoDaAtualizacao = (a: Pick<Atualizacao, 'id' | 'pastaId'>) => a.id ?? a.pastaId;
+
+/**
+ * Lê o rascunho da ocorrência. shortcut: transição do app sem OTA (D15): o rascunho do "No fim do período" ficava na chave da
+ * pasta; sem rascunho no id, ele é movido para o id e a chave antiga sai. Sem `tipo` (cópia da API antiga com id) também é a do
+ * fim: antes da V153 toda linha era a do fim. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
+ */
+export async function lerRascunhoDaOcorrencia(repo: Pick<RepositorioLocal, 'lerRascunhoAtualizacao' | 'salvarRascunhoAtualizacao' | 'apagarRascunhoAtualizacao'>,
+  a: Pick<Atualizacao, 'id' | 'pastaId' | 'tipo'>): Promise<RascunhoAtualizacao | null> {
+  const chave = chaveDoRascunhoDaAtualizacao(a);
+  if (!chave) return null;
+  const doId = await repo.lerRascunhoAtualizacao(chave);
+  if (doId || !a.id || !a.pastaId || (a.tipo ?? 'FIM') !== 'FIM') return doId;
+  const daPasta = await repo.lerRascunhoAtualizacao(a.pastaId);
+  if (!daPasta) return null;
+  await repo.salvarRascunhoAtualizacao(a.id, daPasta);
+  await repo.apagarRascunhoAtualizacao(a.pastaId);
+  return daPasta;
+}
+
 export class RepositorioChaveValor implements RepositorioLocal {
   lerAtualizacao(): Promise<Atualizacao | null> { return this.emFila(() => this.lerJson('atualizacao', null)); }
   salvarAtualizacao(atualizacao: Atualizacao): Promise<void> { return this.emFila(() => this.gravarJson('atualizacao', atualizacao)); }
-  lerRascunhoAtualizacao(pastaId: string): Promise<RascunhoAtualizacao | null> {
-    return this.emFila(() => this.lerJson(`atualizacao:rascunho:${pastaId}`,null));
+  lerRascunhoAtualizacao(chave: string): Promise<RascunhoAtualizacao | null> {
+    return this.emFila(() => this.lerJson(`atualizacao:rascunho:${chave}`,null));
   }
-  salvarRascunhoAtualizacao(pastaId: string, rascunho: RascunhoAtualizacao): Promise<void> {
-    return this.emFila(() => this.gravarJson(`atualizacao:rascunho:${pastaId}`,rascunho));
+  salvarRascunhoAtualizacao(chave: string, rascunho: RascunhoAtualizacao): Promise<void> {
+    return this.emFila(() => this.gravarJson(`atualizacao:rascunho:${chave}`,rascunho));
   }
-  apagarRascunhoAtualizacao(pastaId: string): Promise<void> {
-    return this.emFila(async () => { if (!this.encerrado) await this.kv.apagar([this.chave(`atualizacao:rascunho:${pastaId}`)]); });
+  apagarRascunhoAtualizacao(chave: string): Promise<void> {
+    return this.emFila(async () => { if (!this.encerrado) await this.kv.apagar([this.chave(`atualizacao:rascunho:${chave}`)]); });
   }
   lerAnamnese(): Promise<AnamneseDetalhe | null> { return this.emFila(() => this.lerJson<AnamneseDetalhe | null>('anamnese', null)); }
   salvarAnamnese(anamnese: AnamneseDetalhe | null): Promise<void> { return this.emFila(() => this.gravarJson('anamnese', anamnese)); }

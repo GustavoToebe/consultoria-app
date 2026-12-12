@@ -41,11 +41,14 @@ class LimpezaDaProducaoIntegrationTest extends AbstractIntegrationTest {
     /** Tabelas que a limpeza do conteúdo mantém, linha a linha, na consultoria que continua. */
     private static final Set<String> IGUAIS = Set.of("perfil", "usuario_convite", "inscricao_configuracao", "direitos_locais",
             "conta_comercial_local", "cobranca_local", "alimento", "ergogenico", "exercicio", "exercicio_imagem",
-            "plano_comercial", "lancamento_financeiro", "credencial_pagamento", "lembrete_configuracao", "layout_envio", "atualizacao_item",
+            "plano_comercial", "lancamento_financeiro", "credencial_pagamento", "lembrete_configuracao", "layout_envio",
             "auditoria");
 
-    /** Têm conferência própria: sobra só o treinador / só o dele; a fila é global e entra pelos ids das fotos. */
-    private static final Set<String> ESPECIAIS = Set.of("usuario", "aceite_termo", "foto_remocao");
+    /**
+     * Têm conferência própria: sobra só o treinador / só o dele; a fila é global e entra pelos ids das fotos; dos itens de
+     * atualização sobra só a lista padrão (configuração da consultoria), e os das pastas saem com elas (cascade).
+     */
+    private static final Set<String> ESPECIAIS = Set.of("usuario", "aceite_termo", "foto_remocao", "atualizacao_item");
 
     private static final List<String> DO_PLATAFORMA = List.of("refresh_token", "mfa", "mfa_recuperacao", "redefinicao_token");
 
@@ -121,6 +124,12 @@ class LimpezaDaProducaoIntegrationTest extends AbstractIntegrationTest {
                 assertThat(saraivaDepois.get(tabela)).as(tabela).isZero();
             }
         }
+        assertThat(banco.queryForObject("select count(*) from atualizacao_item where consultoria_id = ? and pasta_id is not null",
+                Long.class, saraiva.consultoria())).isZero();
+        assertThat(saraivaDepois.get("atualizacao_item")).isPositive()
+                .isEqualTo(banco.queryForObject("select count(*) from atualizacao_item where consultoria_id = ? and pasta_id is null",
+                        Long.class, saraiva.consultoria()))
+                .isLessThan(saraivaAntes.get("atualizacao_item"));
         // Só a equipe sobra; o aceite do termo e a auditoria do aluno apagado: o evento fica, sem autor.
         assertThat(saraivaDepois.get("usuario")).isEqualTo(1L);
         assertThat(saraivaDepois.get("aceite_termo")).isEqualTo(1L);

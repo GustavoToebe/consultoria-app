@@ -247,7 +247,8 @@ test('recebimento: "O que o aluno vê" segue a tela; Pix ligado sem dados diz o 
   await page.getByRole('switch', { name: 'Pix copia e cola' }).click();
   await expect(previa).toHaveAccessibleName(/combinar a forma de pagamento com você/);
   await expect(page.getByText(TEXTO_COMBINE_COM_O_TREINADOR)).toBeVisible();
-  await expect(page.getByText('O app não recebe nem guarda dinheiro.', { exact: true })).toBeVisible();
+  // A frase também está no "Como funciona" da InfinitePay (11/12): a da prévia.
+  await expect(cartaoCom(page, 'O que o aluno vê').getByText('O app não recebe nem guarda dinheiro.', { exact: true })).toBeVisible();
 
   // Interruptores e "Sempre ligado" terminam na mesma borda direita.
   const bordas = await Promise.all([
@@ -274,15 +275,21 @@ const LARGURAS_DA_REVISAO = [[1366, 768], [1920, 1080], [2560, 1440], [3440, 144
 const cartaoCom = (page: Page, titulo: string) =>
   page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
 
-/** A moldura do aparelho termina no fim do conteúdo dela e as notas vêm logo embaixo. */
+/**
+ * A moldura do aparelho termina no fim do conteúdo dela; as notas encostam na base do cartão (11/12, pedido do Gustavo: com as
+ * três colunas terminando juntas, o rodapé da prévia vai para a base, como o das formas; até então ficavam logo embaixo da moldura).
+ */
 async function molduraSemVazio(page: Page) {
   const moldura = await caixa(page.getByRole('img', { name: /^Prévia / }));
   const tela = await caixa(page.getByTestId('tela-da-previa'));
   // A borda (2) e nada mais entre o fim do conteúdo e o fim da moldura.
   expect(moldura.y + moldura.height - (tela.y + tela.height)).toBeLessThanOrEqual(4);
-  const nota = await caixa(page.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
-  // As notas (até três linhas curtas) logo embaixo; antes ficavam presas no fim do cartão, 300 px ou mais abaixo.
-  expect(nota.y - (moldura.y + moldura.height)).toBeLessThan(150);
+  // O "Como funciona" da InfinitePay repete a frase: a da prévia é a do cartão "O que o aluno vê".
+  const previa = cartaoCom(page, 'O que o aluno vê');
+  const nota = await caixa(previa.getByText('O app não recebe nem guarda dinheiro.', { exact: true }));
+  const cartao = await caixa(previa);
+  expect(nota.y).toBeGreaterThan(moldura.y + moldura.height);
+  expect(cartao.y + cartao.height - (nota.y + nota.height)).toBeLessThanOrEqual(32);
 }
 
 for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as const) for (const [largura, altura] of LARGURAS_DA_REVISAO) {
@@ -326,10 +333,10 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
     expect(tag.width).toBeLessThanOrEqual(720);
     expect((await caixa(page.getByText(/^Confira se a API Key/))).width).toBeLessThanOrEqual(720);
     if (largura >= 2560) {
-      // Cartão largo: a conta e o parcelamento lado a lado, sem faixa vazia à direita dos campos.
-      const juros = await caixa(page.getByText('Parcelamento no cartão', { exact: true }));
+      // Cartão largo: a conta (passos 1 e 2) e o parcelamento (passo 3) lado a lado, sem faixa vazia à direita dos campos.
+      const juros = await caixa(page.getByRole('heading', { name: 'Parcelamento no cartão', level: 4 }));
       expect(juros.x).toBeGreaterThan(tag.x + tag.width);
-      expect(Math.abs(juros.y - (await caixa(page.getByText('Conta InfinitePay', { exact: true }))).y)).toBeLessThan(2);
+      expect(Math.abs(juros.y - (await caixa(page.getByRole('heading', { name: 'InfiniteTag', level: 4 }))).y)).toBeLessThan(2);
     }
 
     // A chave Pix gravada: valor e "Trocar a chave" num grupo (≥ 8), e o dobro até "Nome do recebedor" (antes, colados).

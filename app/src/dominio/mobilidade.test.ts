@@ -1,6 +1,6 @@
 import {
   adicionarItem, aplicarModeloDeMobilidade, AVISO_DO_LINK_INVALIDO, estadoDoVideo, excluirSecaoPedeConfirmacao, itemParaTela,
-  mobilidadeParaApi, mobilidadeParaExibir, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, OBSERVACAO_DO_ITEM_MAXIMO,
+  mobilidadeParaApi, mobilidadeParaExibir, mobilidadeSemItens, mobilidadeValida, moverItem, moverSecao, normalizarMobilidade, novaSecaoMobilidade, OBSERVACAO_DO_ITEM_MAXIMO,
   removerItem, resumoDaSecao, resumoDasOrientacoes, secaoValida, temAbaMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
 } from './mobilidade';
 
@@ -12,6 +12,14 @@ it('normaliza o conteúdo da API com campos nulos e cria uma seção quando vem 
   // Observação do item (30/11): versão publicada antes do campo não o traz e lê vazia; com texto, o texto.
   const comObs = normalizarMobilidade({ secoes: [{ uid: 'a', itens: [{ uid: 'b', nome: 'X', observacao: 'Sem dor.' }] }] });
   expect(comObs.secoes[0].itens[0].observacao).toBe('Sem dor.');
+});
+
+it('sem itens: o plano vazio (a seção em branco do normalizar) sim; um título, um nome ou um vídeo já não', () => {
+  expect(mobilidadeSemItens(normalizarMobilidade(null))).toBe(true);
+  expect(mobilidadeSemItens(normalizarMobilidade({ orientacoes: 'Só a orientação.', secoes: [] }))).toBe(true);
+  expect(mobilidadeSemItens(normalizarMobilidade({ secoes: [{ uid: 'a', titulo: 'Quadril', itens: [] }] }))).toBe(false);
+  expect(mobilidadeSemItens(normalizarMobilidade({ secoes: [{ uid: 'a', itens: [{ uid: 'b', nome: '', videoUrl: 'https://youtu.be/x' }] }] }))).toBe(false);
+  expect(mobilidadeSemItens(normalizarMobilidade({ secoes: [{ uid: 'a', itens: [{ uid: 'b', nome: 'Lunge' }] }] }))).toBe(false);
 });
 
 it('usar modelo troca as seções por uma cópia com uids novos e mantém as orientações do plano', () => {

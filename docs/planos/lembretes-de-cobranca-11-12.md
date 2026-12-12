@@ -25,6 +25,29 @@ e valores gravados não mudam.
 - [x] 2. Tela: `AbaLembretes`, `lembretes/MomentosDosLembretes` (novo), `CartaoDoAtraso` (dois cartões), `QuemRecebe`, `PreviaDoEmail` (só o e-mail); sai `LinhaDoTempoClicavel` — commit/run: —
 - [x] 3. Specs adaptadas (colunas no lugar dos pontos e do "No dia do vencimento") e teste-guarda sem faixa vazia nas 5 resoluções, sem a exceção de 1366 da linha do tempo — e2e local na porta 8481, sem commit
 
+## Ajuste de 11/12 (fim da tarde): colunas alinhadas
+Pedido literal do Gustavo (só visual): as três colunas do mesmo tamanho, com as mesmas 4 linhas na mesma altura. Branch
+front/lembretes-colunas-alinhadas, base origin/main c638f59e, sem commit.
+- Linhas compartilhadas (título + interruptor; "Quando mandar"; "Prévia do e-mail · …" + selo; o e-mail): `useLinhasIguais`
+  em `lembretes/MomentosDosLembretes` mede o conteúdo de cada linha em cada coluna (`onLayout`) e todas reservam a altura da
+  maior, conteúdo no topo (o StyleSheet do RN web não tem `subgrid`). Mede por dentro da reserva, para a linha voltar a
+  encolher quando a coluna alarga; em uma coluna (celular) não reserva nada. Os e-mails já esticavam até a base: agora
+  começam e terminam juntos, com a mesma altura.
+- "No dia" ganhou o campo de leitura "Quando mandar: No dia do vencimento" (`ui/EscolhaSuspensa` desabilitada, mesmo
+  tamanho e estilo, valor em até 2 linhas). Na coluna estreita de Configurações (1280; 1366 só com texto Extra) o valor quebra em 2 linhas e as
+  caixas de "Antes" e "Depois" pegam a altura dela (`CampoDeDias.alturaMinima`).
+- Corte do valor do "Quando mandar": não reproduzido no Chromium (1280/1366/2560, Financeiro e Configurações, escala 1;
+  1,25; 1,5; texto Padrão e Extra): valor 21 px dentro da caixa de 52 sem estouro. A `ui/EscolhaSuspensa` (≈50 usos) não
+  foi mexida sem causa reproduzida; o e2e novo guarda o valor dentro da caixa (altura e largura).
+- Cartão "Avisar-me quando um aluno atrasar": conteúdo no topo; a altura é a da pausa (que tem "Como funciona"), sobra
+  ~60 px embaixo, dentro do teste-guarda sem faixa vazia.
+- e2e: `financeiro-lembretes-layout.spec.ts` ("as três colunas com as mesmas linhas alinhadas…", Financeiro 1366 e 2560 e
+  Configurações 1280).
+- Evidência (local, porta 8731, sem commit): tsc e eslint dos tocados ok; jest relacionado 16/16; layout dos lembretes 15/15
+  (390 a 3440 e o teste novo); specs com "Lembretes|Quando mandar" 279/282 (3 do `financeiro.spec` de pagamento caíram
+  por tempo com a máquina carregada e passaram sozinhas); teste-guarda sem faixa vazia nas 5 resoluções, Financeiro e
+  Configurações, 10/10.
+
 ## Fora do escopo
 - (Ajuda, PDFs dos guias e `docs/design-e-front.md` atualizados na revisão do coordenador, 11/12.)
 

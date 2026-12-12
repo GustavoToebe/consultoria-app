@@ -1,7 +1,7 @@
 package br.com.treinos.api.pastas;
 
 import br.com.treinos.api.alunos.AlunoRepository;
-import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
+import br.com.treinos.api.atualizacoes.AtualizacoesDaPasta;
 import br.com.treinos.api.dieta.PlanoDietaRepository;
 import br.com.treinos.api.dieta.PlanoDietaService;
 import br.com.treinos.api.execucao.PesoService;
@@ -69,7 +69,7 @@ public class PastaService {
     private final PlanoDietaService servicoDieta;
     private final PlanoMobilidadeService servicoMobilidade;
     private final PesoService pesos;
-    private final AtualizacaoRepository atualizacoes;
+    private final AtualizacoesDaPasta atualizacoes;
     private final PastaVigente vigente;
     private final br.com.treinos.api.conta.PlanoDaConsultoria plano;
     private final Auditoria auditoria;
@@ -78,7 +78,7 @@ public class PastaService {
                         PlanoDietaRepository dietas, PlanoMobilidadeRepository mobilidades,
                         PlanoTreinoService servicoTreino, PlanoDietaService servicoDieta,
                         PlanoMobilidadeService servicoMobilidade, PesoService pesos,
-                        AtualizacaoRepository atualizacoes, PastaVigente vigente,
+                        AtualizacoesDaPasta atualizacoes, PastaVigente vigente,
                         br.com.treinos.api.conta.PlanoDaConsultoria plano, Auditoria auditoria) {
         this.plano = plano;
         this.auditoria = auditoria;
@@ -99,8 +99,9 @@ public class PastaService {
     public List<PastaResumo> listar(UUID alunoId) {
         exigirAluno(alunoId);
         Map<UUID, LocalDate> agendadas = agendadasDoAluno(alunoId);
-        return pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream().filter(p -> !p.isArquivado())
-                .map(p -> PastaResumo.de(p, agendadas.get(p.getId()))).toList();
+        List<PastaPlano> lista = pastas.findByAlunoIdOrderByCriadoEmDesc(alunoId).stream().filter(p -> !p.isArquivado()).toList();
+        var itens = atualizacoes.itensDasPastas(lista.stream().map(PastaPlano::getId).toList());
+        return lista.stream().map(p -> PastaResumo.de(p, agendadas.get(p.getId()), itens.getOrDefault(p.getId(), List.of()))).toList();
     }
 
     /** A pasta que o aluno está usando agora (regra única em {@link PastaVigente}); nenhuma = {@code pasta} nulo. */
@@ -110,9 +111,19 @@ public class PastaService {
         return new PastaVigenteResposta(vigente.de(alunoId).map(this::resumo).orElse(null));
     }
 
-    /** O resumo com o dia de liberação agendado (o menor entre os planos não arquivados da pasta), se houver. */
-    private PastaResumo resumo(PastaPlano p) {
-        return PastaResumo.de(p, agendadasDoAluno(p.getAlunoId()).get(p.getId()));
+    /** O resumo com o dia de liberação agendado (o menor entre os planos não arquivados da pasta), se houver, e os itens de atualização. */
+    public PastaResumo resumo(PastaPlano p) {
+        return resumo(p, agendadasDoAluno(p.getAlunoId()).get(p.getId()));
+    }
+
+    private PastaResumo resumo(PastaPlano p, LocalDate liberarEm) {
+        return PastaResumo.de(p, liberarEm, atualizacoes.itensDasPastas(List.of(p.getId())).getOrDefault(p.getId(), List.of()));
+    }
+
+    /** O resumo da pasta pelo id (as rotas dos itens de atualização); de outra consultoria, 404. */
+    @Transactional(readOnly = true)
+    public PastaResumo resumo(UUID id) {
+        return resumo(buscar(id));
     }
 
     /** {@code pastaId -> menor liberarEm} dos planos agendados e não arquivados do aluno (três consultas pequenas, pelo aluno). */
@@ -132,7 +143,10 @@ public class PastaService {
     @Transactional
     @br.com.treinos.api.auditoria.Auditar(acao="PASTA_CRIADA",entidade="PASTA",resumo="Criou uma pasta de plano.")
     public PastaResumo criar(UUID alunoId, PastaRequest r) {
-        return PastaResumo.de(gravarPasta(alunoId, r));
+        PastaPlano pasta = gravarPasta(alunoId, r);
+        // Pasta nova do zero: a lista padrão da consultoria (D13).
+        atualizacoes.receberPadrao(pasta);
+        return resumo(pasta, null);
     }
 
     /** Grava a pasta sem auditoria própria: a cópia da pasta para outro aluno grava uma linha só ({@code PASTA_COPIADA}). */
@@ -150,12 +164,10 @@ public class PastaService {
         treinos.findByPastaId(id).forEach(p -> p.definirPeriodo(r.inicio(), r.fim()));
         dietas.findByPastaId(id).forEach(p -> p.definirPeriodo(r.inicio(), r.fim()));
         mobilidades.findByPastaId(id).forEach(p -> p.definirPeriodo(r.inicio(), r.fim()));
-        PastaResumo resumo = resumo(pastas.saveAndFlush(pasta));
-        // A linha da atualização guarda a data; enquanto ABERTA ela acompanha o fim da pasta.
-        if (r.fim() != null) {
-            atualizacoes.moverDataDaAberta(id, r.fim());
-        }
-        return resumo;
+        PastaPlano salva = pastas.saveAndFlush(pasta);
+        // As ocorrências ABERTA acompanham o período (o id fica); enviada ou revisada não muda.
+        atualizacoes.sincronizar(salva);
+        return resumo(salva);
     }
 
     /**
@@ -172,6 +184,8 @@ public class PastaService {
         exigirAlunoParaGravar(origem.getAlunoId());
         exigirPermissoesDosPlanos(id);
         PastaPlano nova = pastas.saveAndFlush(new PastaPlano(origem.getAlunoId(), r.titulo().trim(), r.inicio(), r.fim()));
+        // A pasta copiada leva os itens de atualização da origem (D13).
+        atualizacoes.copiarItens(id, nova);
         for (PlanoBase p : treinos.findByPastaId(id)) {
             if (p.isArquivado()) continue;
             servicoTreino.replicar(p.getId(),
@@ -193,7 +207,7 @@ public class PastaService {
             concluir(origem);
             auditoria.registrarEvento("PASTA_FINALIZADA", "PASTA", origem.getId(), "Finalizou uma pasta de plano.");
         }
-        return PastaResumo.de(nova);
+        return resumo(nova, null);
     }
 
     /** Dá a pasta como concluída agora (o "Finalizar" e o replicar com {@code finalizarOrigem}). */
@@ -398,6 +412,7 @@ public class PastaService {
         List<Alvo> alvos = planosDaPasta(id);
         exigirPermissaoDosAlvos(alvos, "ALTERAR");
         PastaPlano nova = gravarPasta(r.alunoId(), new PastaRequest(r.titulo(), r.inicio(), r.fim()));
+        atualizacoes.copiarItens(id, nova);
         List<PlanoCopiadoDaPasta> copiados = new ArrayList<>();
         for (Alvo a : alvos) {
             var copia = a.servico().copiarParaAlunoSemAuditoria(a.plano().getId(), r.alunoId(), nova.getId(),

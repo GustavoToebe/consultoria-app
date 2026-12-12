@@ -1,5 +1,6 @@
-import { Check, Eye, FileText } from 'lucide-react-native';
+import { Check, Dumbbell, Eye, FileText } from 'lucide-react-native';
 import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { desmarcarTreinoVisto, marcarTreinoVisto, sessoesConcluidasDoAlunoParaTreinador } from '../api/rotas';
 import type { SessaoConcluidaDoServidor, SessoesConcluidasResponse } from '../api/tipos';
@@ -12,7 +13,7 @@ import { useAviso } from '../ui/Aviso';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Esqueleto } from '../ui/Esqueleto';
-import { MensagemErro } from '../ui/Estados';
+import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
 import { useCarregar } from '../ui/useCarregar';
@@ -27,9 +28,10 @@ const DIAS = 14;
  * nota de exercício com texto; vale sem a permissão) e o "Visto" (P4: a única reação, sem texto; com `REGISTRO_REAGIR`).
  * Marcar de novo não duplica; "Visto" de novo desfaz (toque errado). "Ver treino" (ou tocar no nome) abre o treino com os
  * exercícios, as notas, as fotos e o vídeo (`treinoConcluido/FolhaTreinoConcluido`, 30/11). Quem renderiza confere
- * `REGISTRO_LER` e a chave do retorno.
+ * `REGISTRO_LER` e a chave do retorno. Sem treino na janela, o vazio do padrão dos cartões (ícone e texto, 11/12) no corpo;
+ * `esticar` (o último de uma pilha do Acompanhamento) cresce até a base, com a lista no topo e o vazio no meio da sobra.
  */
-export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
+export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
   const hoje = hojeIso();
@@ -54,12 +56,13 @@ export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
   };
 
   const lista = dados ? treinosConcluidos(dados.sessoes) : [];
-  // Vazio é uma linha só na faixa (guia de 11/11, pág. 33): sem corpo, o cartão fica do tamanho do título.
-  const descricao = !dados ? `Últimos ${DIAS} dias.`
-    : lista.length ? `Últimos ${DIAS} dias · ${textoDoTotalDeTreinos(dados.totalConcluidos)}`
-      : `Nenhum treino concluído nos últimos ${DIAS} dias${dados.totalConcluidos > 0 ? ` · ${textoDoTotalDeTreinos(dados.totalConcluidos)}` : '.'}`;
+  // O vazio diz a frase uma vez só, no corpo (11/12, pedido do Gustavo: o padrão dos outros cartões); a faixa fica só com o título.
+  const vazio = !!dados && !lista.length;
+  const total = dados?.totalConcluidos ?? 0;
+  const descricao = !dados ? `Últimos ${DIAS} dias.` : vazio ? undefined : `Últimos ${DIAS} dias · ${textoDoTotalDeTreinos(dados.totalConcluidos)}`;
   return (
-    <Cartao titulo="Treinos concluídos" descricao={descricao}>
+    <>
+    <Cartao titulo="Treinos concluídos" descricao={descricao} style={esticar ? estilos.esticar : undefined} preencher={esticar}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {dados === undefined && !erro ? <Esqueleto cartoes={1} /> : null}
       {lista.length ? (
@@ -90,7 +93,20 @@ export function CartaoTreinosConcluidos({ alunoId }: { alunoId: string }) {
           })}
         </ListaDeLinhas>
       ) : null}
-      <FolhaTreinoConcluido alunoId={alunoId} sessao={aberto} aoFechar={() => setAberto(null)} />
+      {vazio ? (
+        <View style={esticar ? estilos.noMeio : undefined}>
+          <Vazio Icone={Dumbbell} texto={`Nenhum treino concluído nos últimos ${DIAS} dias${total > 0 ? ` · ${textoDoTotalDeTreinos(total)}` : '.'}`} />
+        </View>
+      ) : null}
     </Cartao>
+    {/* Fora do cartão: a folha fechada não desenha nada, mas como filho ela abria o corpo vazio (a faixa em branco embaixo do título). */}
+    <FolhaTreinoConcluido alunoId={alunoId} sessao={aberto} aoFechar={() => setAberto(null)} />
+    </>
   );
 }
+
+const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
+  // Esticado, o corpo ocupa a sobra e o vazio fica no meio dela (como a Anamnese e os Contratos).
+  noMeio: { flexGrow: 1, justifyContent: 'center' },
+});

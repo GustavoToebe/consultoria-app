@@ -1,65 +1,40 @@
 /**
- * Colunas de Termos e privacidade (28/11, tela larga; 08/12, os dois documentos lado a lado), medidas na largura útil da `Tela`:
- * - `lado`: sem abas, os dois documentos à vista em colunas de leitura. Índices (um cartão por documento) | Termo de uso |
- *   Aviso de privacidade em 1 a 3 colunas; a versão, o PDF e as notas ficam no topo, como no `indice` (08/12, regra "sem
- *   faixa vazia": numa coluna à direita, curta ao lado dos textos, deixavam o vazio da altura da tela embaixo dela em 3440).
- *   Cada coluna de texto tem de 540 a 760 px (no máximo ~80 caracteres por linha): cabendo mais uma coluna de 540, o aviso
- *   (o documento longo) ganha outra coluna em vez de a sobra ficar à direita; com as colunas no teto, a sobra vai para a
- *   coluna dos índices (de 260 a 400), que lê melhor os títulos longos. Começa onde o `tres` para de crescer.
- * - `tres`: índice "Nesta página" | texto (até 760) | coluna "Versão e aceite", "Baixar PDF" e as notas do advogado
- *   (de 360 em diante). O texto cresce primeiro até 760, depois a coluna, até 600 (antes parava em 420 e a sobra ficava à
- *   direita em 1920).
- * - `indice`: índice | texto; a versão, o PDF e as notas ficam no topo, como antes.
- * - `texto`: só o texto (celular, coluna estreita de Configurações e o aluno, que tem 720 de tela).
+ * Arranjo de Termos e privacidade (pedido de 11/12: um documento por vez, numa coluna de leitura, nunca em várias colunas),
+ * medido na largura útil da `Tela`. O conjunto fica centralizado e para em 1400:
+ * - `notas`: índice "Nesta página" (260) | texto (680 a 720, ~70 caracteres) | notas do advogado (300 a 356). Só para a
+ *   equipe e só com notas.
+ * - `indice`: índice | texto (640 a 720). As notas da equipe, se houver, ficam acima das abas.
+ * - `texto`: só o texto (até 720); o índice vira o "Ir para seção" recolhível no topo do documento.
  */
 export const LARGURA_DO_INDICE_DOS_TERMOS = 260;
-export const VAO_DOS_TERMOS = 24;
-/** ~80 caracteres por linha: a regra do texto corrido da tela larga. */
-export const TEXTO_MAXIMO = 760;
-/** Mínimo do texto ao lado da coluna e de cada coluna lado a lado (~57 caracteres por linha): abaixo disso a linha fica curta demais. */
-export const TEXTO_MINIMO_COM_LATERAL = 540;
-/** Mínimo do texto ao lado só do índice (o limiar de antes). */
+export const VAO_DOS_TERMOS = 32;
+/** A coluna de leitura (corpo de 16 px: ~70 a 80 caracteres por linha). */
+export const TEXTO_MAXIMO = 720;
+export const TEXTO_MINIMO_COM_NOTAS = 680;
+/** Ao lado só do índice o texto pode ser um pouco mais curto antes de o índice ir para o topo. */
 export const TEXTO_MINIMO_COM_INDICE = 640;
-export const LATERAL_MINIMA = 360;
-/** Com o texto já em 760, a coluna "Versão e aceite" (cartão e notas, texto curto) fica com a sobra até aqui. */
-export const LATERAL_MAXIMA = 600;
-/** Colunas de leitura lado a lado: o termo (uma) e o aviso (até três). */
-export const COLUNAS_DE_TEXTO_MINIMAS = 2;
-export const COLUNAS_DE_TEXTO_MAXIMAS = 4;
-/** Coluna dos índices lado a lado quando as colunas de texto já estão no teto. */
-export const INDICE_MAXIMO_LADO_A_LADO = 400;
-
-const FIXO = LARGURA_DO_INDICE_DOS_TERMOS + 2 * VAO_DOS_TERMOS;
-export const LIMITE_DA_LATERAL = FIXO + TEXTO_MINIMO_COM_LATERAL + LATERAL_MINIMA;
-export const LIMITE_DO_INDICE = LARGURA_DO_INDICE_DOS_TERMOS + VAO_DOS_TERMOS + TEXTO_MINIMO_COM_INDICE;
-export const CONJUNTO_MAXIMO = FIXO + TEXTO_MAXIMO + LATERAL_MAXIMA;
-
-/** Largura mínima do arranjo `lado` com `colunas` de texto: o índice, as colunas no mínimo e um vão antes de cada uma. */
-export const larguraMinimaDoLado = (colunas: number): number =>
-  LARGURA_DO_INDICE_DOS_TERMOS + colunas * (TEXTO_MINIMO_COM_LATERAL + VAO_DOS_TERMOS);
-/** O `lado` começa onde o `tres` chega ao teto (texto 760 e coluna 600): daí em diante nenhuma largura deixa sobra. */
-export const LIMITE_DO_LADO = CONJUNTO_MAXIMO;
+export const NOTAS_MINIMA = 300;
+export const CONJUNTO_MAXIMO = 1400;
+const NOTAS_MAXIMA = CONJUNTO_MAXIMO - LARGURA_DO_INDICE_DOS_TERMOS - TEXTO_MAXIMO - 2 * VAO_DOS_TERMOS;
 
 export type ColunasDosTermos =
-  | { arranjo: 'lado'; colunasDeTexto: number; texto: number; indice: number; conjunto: number }
-  | { arranjo: 'tres'; texto: number; lateral: number; conjunto: number }
-  | { arranjo: 'indice' }
-  | { arranjo: 'texto' };
+  | { arranjo: 'notas'; texto: number; notas: number; conjunto: number }
+  | { arranjo: 'indice' | 'texto'; texto: number; conjunto: number };
 
-export function colunasDosTermos(largura: number): ColunasDosTermos {
-  if (largura >= LIMITE_DO_LADO) {
-    let colunasDeTexto = COLUNAS_DE_TEXTO_MINIMAS;
-    while (colunasDeTexto < COLUNAS_DE_TEXTO_MAXIMAS && largura >= larguraMinimaDoLado(colunasDeTexto + 1)) colunasDeTexto += 1;
-    const colunas = (texto: number) => colunasDeTexto * (texto + VAO_DOS_TERMOS);
-    const texto = Math.min(TEXTO_MAXIMO, Math.floor((Math.floor(largura) - colunas(0) - LARGURA_DO_INDICE_DOS_TERMOS) / colunasDeTexto));
-    const indice = Math.min(INDICE_MAXIMO_LADO_A_LADO, Math.floor(largura) - colunas(texto));
-    return { arranjo: 'lado', colunasDeTexto, texto, indice, conjunto: indice + colunas(texto) };
+/** `indice`: o documento tem seções; `notas`: a equipe tem notas para o advogado. */
+export function colunasDosTermos(largura: number, { indice, notas }: { indice: boolean; notas: boolean }): ColunasDosTermos {
+  const util = Math.max(0, Math.floor(largura));
+  const aoLadoDoIndice = util - LARGURA_DO_INDICE_DOS_TERMOS - VAO_DOS_TERMOS;
+  if (indice && notas && aoLadoDoIndice - VAO_DOS_TERMOS - NOTAS_MINIMA >= TEXTO_MINIMO_COM_NOTAS) {
+    // O texto cresce primeiro até 720; o que sobra vai para as notas, até o conjunto chegar a 1400.
+    const texto = Math.min(TEXTO_MAXIMO, aoLadoDoIndice - VAO_DOS_TERMOS - NOTAS_MINIMA);
+    const larguraDasNotas = Math.min(NOTAS_MAXIMA, aoLadoDoIndice - VAO_DOS_TERMOS - texto);
+    return { arranjo: 'notas', texto, notas: larguraDasNotas, conjunto: LARGURA_DO_INDICE_DOS_TERMOS + 2 * VAO_DOS_TERMOS + texto + larguraDasNotas };
   }
-  if (largura >= LIMITE_DA_LATERAL) {
-    const resto = Math.min(largura, CONJUNTO_MAXIMO) - FIXO;
-    const texto = Math.min(TEXTO_MAXIMO, resto - LATERAL_MINIMA);
-    const lateral = Math.min(LATERAL_MAXIMA, resto - texto);
-    return { arranjo: 'tres', texto, lateral, conjunto: FIXO + texto + lateral };
+  if (indice && aoLadoDoIndice >= TEXTO_MINIMO_COM_INDICE) {
+    const texto = Math.min(TEXTO_MAXIMO, aoLadoDoIndice);
+    return { arranjo: 'indice', texto, conjunto: LARGURA_DO_INDICE_DOS_TERMOS + VAO_DOS_TERMOS + texto };
   }
-  return largura >= LIMITE_DO_INDICE ? { arranjo: 'indice' } : { arranjo: 'texto' };
+  const texto = Math.min(TEXTO_MAXIMO, util);
+  return { arranjo: 'texto', texto, conjunto: texto };
 }

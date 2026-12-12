@@ -89,7 +89,8 @@ public interface LinhasDaImportacao extends Repository<Importacao, UUID> {
                     or exists (select 1 from ConquistaAluno x where x.alunoId = :aluno)
                     or exists (select 1 from AvisoCompromisso x where x.alunoId = :aluno)
                     or exists (select 1 from TrocaExercicioVisto x where x.alunoId = :aluno)
-                    or exists (select 1 from Atualizacao x where x.alunoId = :aluno)
+                    or exists (select 1 from Atualizacao x where x.alunoId = :aluno
+                        and (x.estado <> 'ABERTA' or x.atrasoAvisadoEm is not null))
                     or exists (select 1 from AtualizacaoFoto x where x.alunoId = :aluno)
                     or exists (select 1 from FotoPerfil x where x.alunoId = :aluno)
                     or exists (select 1 from Anamnese x where x.alunoId = :aluno)

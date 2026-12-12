@@ -32,10 +32,11 @@ import {
   trocaApagaSeries,
 } from '../../dominio/editorTreino';
 import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
-import { proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema } from '../../dominio/inspetorDoTreino';
+import { proximaSelecao, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
+import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
@@ -72,6 +73,7 @@ import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
+import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
 import { SimplesSessaoVazia } from './SimplesSessaoVazia';
@@ -171,6 +173,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // Miniatura da demonstração: vem da biblioteca, pelo vínculo `exercicioId`. Sem permissão ou sem internet, fica sem miniatura.
   const biblioteca = useCarregar('biblioteca-exercicios', () => listarExercicios());
   const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
+  const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
   const conteudoDaTela = editor.estado?.conteudo ?? null;
   // A validação local roda sempre para o estado das pendências ("Sem pendências" certo antes do 1º salvar); as marcas
@@ -499,6 +503,11 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
+      {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
+      {unica || c.sessoes.length === 0 ? null : (
+        <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
+          semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} />
+      )}
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
@@ -585,7 +594,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           motivoSemGrupo: motivoSemGrupo(sessaoAtual, config),
         };
         const vazia = estadoDaSessao(sessaoAtual);
-        const resumo = resumoDaSessaoPorContagem(sessaoAtual, config, (e) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null));
+        const resumo = resumoDoTreino([sessaoAtual], config, grupoMuscularDe);
         const pontos = pontosDaSessao(sessaoAtual, indiceSelecionado);
         // Simples sem exercício avançado na sessão: toda série é de trabalho, o "de trabalho" sai (03/12, item 2.4).
         const semTrabalho = simples && sessaoTodaSimples(sessaoAtual, config);

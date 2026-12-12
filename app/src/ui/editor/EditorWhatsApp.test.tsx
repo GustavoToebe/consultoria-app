@@ -62,6 +62,22 @@ describe('EditorWhatsApp e PreviaBalaoWhatsApp', () => {
     expect(r.root.findByProps({ testID: 'erro-campo' }).props.children).toContain('excede o limite');
   });
 
+  it('tag desconhecida ganha a nota escrita (sem erro) e "Inserir tag" chama quem abre a lista', () => {
+    const aoInserirTag = jest.fn();
+    const tags = [{ codigo: '#PESSOA.NOME#', descricao: 'Nome' }];
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(<EditorWhatsApp valor="Oi #PESSOA.NOME# e #X.Y#" aoMudar={() => undefined} tags={tags} aoInserirTag={aoInserirTag} />);
+    });
+    const textos = r.root.findAllByType(Text).map((n) => n.props.children);
+    expect(textos).toContain('Tag desconhecida: não será trocada no envio (#X.Y#).');
+    expect(r.root.findAllByProps({ testID: 'erro-campo' })).toHaveLength(0);
+    act(() => {
+      r.root.find((n) => n.props.accessibilityLabel === 'Inserir tag').props.onPress();
+    });
+    expect(aoInserirTag).toHaveBeenCalledTimes(1);
+  });
+
   it('PreviaBalaoWhatsApp renderiza negrito, itálico, tachado e código em componentes nativos', () => {
     let r!: ReactTestRenderer;
     act(() => {

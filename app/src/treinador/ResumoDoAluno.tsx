@@ -188,7 +188,7 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
           ) : null}
         </Cartao>
         {sensivel ? <UltimaMedicao alunoId={aluno.id} aoVerEvolucao={abas.includes('evolucao') ? () => aoAbrirAba('evolucao') : null} /> : null}
-        {tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} style={estilos.bloco} /> : null}
+        {tresColunas ? <AtividadeRecente alunoId={aluno.id} aoAbrirPasta={(p) => confirmar(() => aoAbrirPasta(p))} style={estilos.bloco} emColuna /> : null}
       </View>
 
       {!tresColunas && sensivel ? <AvisoDeLesoesNoResumo alunoId={aluno.id} aoVerLesoes={() => aoAbrirAba('ficha')} /> : null}

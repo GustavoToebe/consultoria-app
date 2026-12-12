@@ -44,11 +44,14 @@ const enviada = (a: Pick<Atualizacao, 'fase' | 'enviadaEm'>) => !!a.enviadaEm &&
 /**
  * A atualização enviada (ou revisada) mais recente com data ANTES da atual; `null` sem nenhuma. A lista da API vem em ordem de
  * data decrescente, mas a regra não confia nela. Mesma data: a de envio mais recente (o caso de duas pastas no mesmo dia).
+ * Só do mesmo questionário (D8: a mensal não se compara com a semanal); sem o `questionarioId` (API antiga), qualquer uma.
  */
-export function atualizacaoAnterior<T extends Comparavel>(lista: readonly T[], atual: Pick<Atualizacao, 'id' | 'dataAtualizacao'>): T | null {
+export function atualizacaoAnterior<T extends Comparavel & Pick<Atualizacao, 'questionarioId'>>(lista: readonly T[],
+  atual: Pick<Atualizacao, 'id' | 'dataAtualizacao' | 'questionarioId'>): T | null {
   if (!atual.dataAtualizacao) return null;
   const data = atual.dataAtualizacao;
-  const candidatas = lista.filter((a) => a.id !== atual.id && enviada(a) && !!a.dataAtualizacao && a.dataAtualizacao < data);
+  const mesmoQuestionario = (a: T) => !atual.questionarioId || !a.questionarioId || a.questionarioId === atual.questionarioId;
+  const candidatas = lista.filter((a) => a.id !== atual.id && enviada(a) && !!a.dataAtualizacao && a.dataAtualizacao < data && mesmoQuestionario(a));
   return candidatas.reduce<T | null>((melhor, a) => {
     if (!melhor) return a;
     if (a.dataAtualizacao! !== melhor.dataAtualizacao!) return a.dataAtualizacao! > melhor.dataAtualizacao! ? a : melhor;
