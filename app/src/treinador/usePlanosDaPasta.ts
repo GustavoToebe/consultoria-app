@@ -1,9 +1,10 @@
-import { listarPlanos } from '../api/rotas';
 import type { PlanoResumo, TipoPlano } from '../api/tipos';
 import { PERMISSOES_DO_PLANO } from '../dominio/permissoes';
 import { planosDaPasta, versoesDasListas, type PlanosDaPasta } from '../dominio/publicarPasta';
 import { useSessao } from '../sessao/SessaoProvider';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaSessao } from '../ui/cacheDaSessao';
+import type { useCarregar } from '../ui/useCarregar';
+import { buscarListas, chaveDasListas } from './plano/cacheDosPlanos';
 
 /** O carregamento dos planos de um tipo (o mesmo formato do `useCarregar`), repassado ao `CartaoPlanos`. */
 export type CargaDosPlanos = ReturnType<typeof useCarregar<PlanoResumo[]>>;
@@ -13,13 +14,17 @@ export type CargaDosPlanos = ReturnType<typeof useCarregar<PlanoResumo[]>>;
  * "Publicar tudo" sabe quais têm alteração e a cópia sabe quais tipos estão na pasta. Só busca o tipo que a pessoa lê
  * (o resto fica desconhecido e a API decide) e só enquanto `pastaId` existe. `geracao` muda depois de publicar, renovar
  * ou mudar o período: as listas buscam de novo.
+ *
+ * As listas passam pelo cache da sessão (`plano/cacheDosPlanos`): toda busca grava lá e derruba o detalhe guardado de um
+ * plano que o servidor já tem mais novo. `daSessao` (o seletor dos editores) também LÊ de lá, para a troca não buscar de
+ * novo; sem ele (a Folha da pasta, antes do "Publicar tudo"), sempre busca na rede ao abrir, como antes.
  */
-export function usePlanosDaPasta(alunoId: string, pastaId: string | null, geracao: number) {
+export function usePlanosDaPasta(alunoId: string, pastaId: string | null, geracao: number, { daSessao = false } = {}) {
   const { pode, temFuncionalidade } = useSessao();
-  const chave = (tipo: TipoPlano) => (pastaId && pode(PERMISSOES_DO_PLANO[tipo].ler) ? `${tipo}:${alunoId}:${geracao}` : null);
-  const treino = useCarregar(chave('treino'), () => listarPlanos('treino', alunoId));
-  const dieta = useCarregar(chave('dieta'), () => listarPlanos('dieta', alunoId));
-  const mobilidade = useCarregar(chave('mobilidade'), () => listarPlanos('mobilidade', alunoId));
+  const chave = (tipo: TipoPlano) => (pastaId && pode(PERMISSOES_DO_PLANO[tipo].ler) ? chaveDasListas(tipo, alunoId, geracao) : null);
+  const treino = useCarregarDaSessao(chave('treino'), () => buscarListas('treino', alunoId), { ler: daSessao });
+  const dieta = useCarregarDaSessao(chave('dieta'), () => buscarListas('dieta', alunoId), { ler: daSessao });
+  const mobilidade = useCarregarDaSessao(chave('mobilidade'), () => buscarListas('mobilidade', alunoId), { ler: daSessao });
   const cargas: Record<TipoPlano, CargaDosPlanos> = { treino, dieta, mobilidade };
   // Lista que falhou ou ainda não chegou conta como desconhecida (nunca como "sem planos"); ao recarregar, vale a anterior.
   const conhecida = (c: CargaDosPlanos) => (c.erro ? null : c.dados ?? null);

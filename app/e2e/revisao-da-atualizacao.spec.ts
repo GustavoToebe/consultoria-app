@@ -7,10 +7,11 @@ import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { ALUNO, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
- * Revisão da atualização pelo treinador (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`, 2.2 de
- * `orientacoes-de-design-26-11.md`): com espaço, a principal (abas Respostas | Evolução, "O que mudou" no topo do Resumo) e o
- * apoio fixo ao rolar (Feedback em cima, "O que está prescrito" embaixo, com rolagem própria); no celular, tudo empilhado
- * (Resumo, Feedback, Prescrito, Respostas). Abas do prescrito somem sem a permissão. `E2E_CAPTURAS` (ou `CAPTURAS_REVISAO`) grava as capturas
+ * Revisão da atualização pelo treinador (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`; telas pequenas em
+ * `docs/planos/revisao-atualizacao-telas-pequenas-11-12.md`): "Abrir pasta" e "Próxima ›" no cabeçalho; a principal com as abas
+ * Respostas | Evolução | Prescrição no envio ("O que mudou" no topo do Resumo); com espaço, o feedback numa coluna à direita,
+ * sem rolagem própria; numa coluna só (celular, janela estreita), o feedback no fim. De 1600 de janela, "Ver ao lado" põe a
+ * prescrição ao lado das Respostas. Abas do prescrito somem sem a permissão. `E2E_CAPTURAS` (ou `CAPTURAS_REVISAO`) grava as capturas
  * numa pasta de fora do repositório. Só dados fictícios.
  */
 
@@ -141,9 +142,11 @@ function rotas(o: { atual?: Atualizacao; historico?: Atualizacao[]; extra?: Resp
   };
 }
 
-async function abrir(page: Page, largura: number, altura: number, o: { escuro?: boolean; permissoes?: string[]; atual?: Atualizacao; historico?: Atualizacao[]; extra?: RespostasApi; caminho?: string } = {}) {
+async function abrir(page: Page, largura: number, altura: number, o: { escuro?: boolean; aoLado?: boolean; permissoes?: string[]; atual?: Atualizacao; historico?: Atualizacao[]; extra?: RespostasApi; caminho?: string } = {}) {
   await page.setViewportSize({ width: largura, height: altura });
-  if (o.escuro) await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  // Preferências deste aparelho: o tema e o "Ver ao lado" (lembrado na lista de painéis).
+  const preferencias = { ...(o.escuro ? { tema: 'ESCURO' } : null), ...(o.aoLado ? { paineisRecolhidos: [AO_LADO] } : null) };
+  if (o.escuro || o.aoLado) await page.addInitScript(([id, valor]) => localStorage.setItem(`treinos:${id}:preferencias`, valor), [TREINADOR.id, JSON.stringify(preferencias)]);
   const api = await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? TODAS })), ...rotas(o) });
   await page.goto(o.caminho ?? `/treinador/atualizacoes/${(o.atual ?? ATUALIZACAO).id}`);
   await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${ALUNO.nome} · Atualização`) })).toBeVisible();
@@ -159,6 +162,33 @@ async function capturar(page: Page, nome: string) {
 
 const apoio = (page: Page) => page.getByTestId('apoio-da-revisao');
 const prescrito = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByText(/^Prescrição (no envio|atual)/) });
+const AO_LADO = 'revisao:prescricao-ao-lado';
+const abaDaPrescricao = (page: Page) => page.getByRole('tab', { name: 'Prescrição no envio', exact: true });
+/** A prescrição mora na aba dela (11/12): abre a aba e devolve o cartão, o mesmo que ficava na coluna da direita. */
+async function naAbaDaPrescricao(page: Page) {
+  await abaDaPrescricao(page).click();
+  await expect(page).toHaveURL(/[?&]aba=prescricao/);
+  return prescrito(page);
+}
+/** Abre na aba da prescrição (o atalho de quem só confere o painel). */
+async function abrirNaPrescricao(page: Page, largura: number, altura: number, o: Parameters<typeof abrir>[3] = {}) {
+  const r = await abrir(page, largura, altura, o);
+  await naAbaDaPrescricao(page);
+  return r;
+}
+/**
+ * Blocos da tela que rolam por dentro na vertical: tudo dentro da rolagem da página (a primeira que contém o título; o menu
+ * lateral fica de fora). As faixas que rolam na horizontal (abas, atalhos) não contam.
+ */
+const rolagensInternas = (page: Page) => page.evaluate(() => {
+  const rola = (el: Element) => /(auto|scroll)/.test(getComputedStyle(el).overflowY);
+  let pagina = document.querySelector('[role="heading"][aria-level="1"], h1')?.parentElement ?? null;
+  while (pagina && !rola(pagina)) pagina = pagina.parentElement;
+  return [...(pagina ?? document.body).querySelectorAll<HTMLElement>('*')].filter((el) => {
+    const y = getComputedStyle(el).overflowY;
+    return (y === 'auto' || y === 'scroll') && el.scrollHeight > el.clientHeight + 1 && el.getBoundingClientRect().height > 0;
+  }).map((el) => `${el.tagName} ${el.getAttribute('data-testid') ?? ''} ${(el.textContent ?? '').slice(0, 40)}`);
+});
 
 /** Largura do apoio pela faixa da área (360, 400, 440); `null` = empilhado (390). */
 const APOIO: Record<number, number | null> = { 390: null, 1280: 360, 1920: 400, 3440: 440 };
@@ -168,8 +198,14 @@ for (const largura of [390, 1280, 1920, 3440]) {
     const tema = escuro ? 'escuro' : 'claro';
     test(`revisão: resumo com o que mudou, feedback, prescrito e respostas (${largura}px, ${tema})`, async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, largura === 1280 ? 720 : 900, { escuro });
-      // Linha do topo: o efeito do feedback (D7 de 02/12).
-      await expect(page.getByText(EXPLICACAO, { exact: true })).toBeVisible();
+      // O efeito do feedback (D7 de 02/12): saiu do topo da página para o ⓘ do cartão de feedback (11/12).
+      await expect(page.getByText(EXPLICACAO, { exact: true }).filter({ visible: true })).toHaveCount(0);
+      const sobre = page.getByRole('button', { name: 'Sobre o feedback para o aluno', exact: true });
+      await expect(sobre).toHaveAccessibleDescription(EXPLICACAO);
+      await sobre.click();
+      await expect(page.getByText(EXPLICACAO, { exact: true }).filter({ visible: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByText(EXPLICACAO, { exact: true }).filter({ visible: true })).toHaveCount(0);
       // "O que mudou": só fatos, anterior → atual, desde a atualização anterior.
       const mudou = page.getByRole('list').filter({ has: page.getByText('Sono', { exact: true }) });
       await expect(page.getByText('desde a atualização de 23/10', { exact: true })).toBeVisible();
@@ -180,31 +216,22 @@ for (const largura of [390, 1280, 1920, 3440]) {
       }
       // Sem fotos: "Não respondeu", nunca "—" solto; a variação com a unidade no rótulo.
       await expect(page.getByText('Variação (kg)', { exact: true })).toBeVisible();
-      // Prescrito: abas com a contagem, a primeira (Treino) aberta com os exercícios, as séries em selos, a versão e o editor.
-      const p = prescrito(page);
-      await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await expect(p.getByText('O que o aluno tinha quando enviou esta atualização · enviada em 20/11', { exact: true })).toBeVisible();
-      await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
-      await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
-      await expect(p.getByTestId('selo-da-serie').filter({ hasText: '3× 6–8 · WS' }).first()).toBeVisible();
-      // Frente 4 (3.1): sem TREINO_ALTERAR o botão diz "Abrir" e leva à visualização; "Abrir no editor" é de quem edita.
-      await expect(p.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
-      await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toHaveCount(0);
-      // Respostas: a leitura do bloco B.
+      // Respostas: a leitura do bloco B. A prescrição não está nesta aba (tem a dela).
       await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
+      await expect(prescrito(page)).toHaveCount(0);
+      await expect(page.getByRole('tablist').first().getByRole('tab')).toHaveText(['Respostas', 'Evolução', 'Prescrição no envio']);
       const esperado = APOIO[largura];
       if (esperado === null) {
-        // Celular: Resumo → Feedback → Prescrito → Respostas, sem vazar na horizontal.
+        // Celular: uma coluna, Resumo → Respostas → Feedback no fim, sem vazar na horizontal.
         const ys = await Promise.all([
           page.getByText('Resumo do período', { exact: true }),
-          page.getByLabel('Seu feedback para o aluno', { exact: true }),
-          p,
           page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true }),
+          page.getByLabel('Seu feedback para o aluno', { exact: true }),
         ].map(async (l) => (await l.boundingBox())?.y ?? -1));
         expect(ys).toEqual([...ys].sort((a, b) => a - b));
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
       } else {
-        // Lado a lado: o apoio à direita da principal, com a largura da faixa.
+        // Lado a lado: o feedback à direita da principal, com a largura da faixa.
         const caixa = await apoio(page).boundingBox();
         const resumo = await page.getByText('Resumo do período', { exact: true }).boundingBox();
         expect(Math.round(caixa?.width ?? 0)).toBe(esperado);
@@ -224,6 +251,22 @@ for (const largura of [390, 1280, 1920, 3440]) {
         await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toBeInViewport();
         await capturar(page, `revisao-${largura}-${tema}-rolada`);
       }
+      // Prescrição (na aba dela desde 11/12): abas com a contagem, a primeira (Treino) aberta com os exercícios, as séries em
+      // selos, a versão e o editor.
+      const p = await naAbaDaPrescricao(page);
+      await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(p.getByText('O que o aluno tinha quando enviou esta atualização · enviada em 20/11', { exact: true })).toBeVisible();
+      await expect(p.getByText('Treino de novembro · versão 2', { exact: true })).toBeVisible();
+      await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
+      await expect(p.getByTestId('selo-da-serie').filter({ hasText: '3× 6–8 · WS' }).first()).toBeVisible();
+      // Frente 4 (3.1): sem TREINO_ALTERAR o botão diz "Abrir" e leva à visualização; "Abrir no editor" é de quem edita.
+      await expect(p.getByRole('button', { name: 'Abrir', exact: true })).toBeVisible();
+      await expect(p.getByRole('button', { name: 'Abrir no editor', exact: true })).toHaveCount(0);
+      // Na aba, o painel tem a largura da área principal (a das Respostas) e nenhuma rolagem própria.
+      if (esperado !== null) expect((await p.boundingBox())!.x + (await p.boundingBox())!.width).toBeLessThan((await apoio(page).boundingBox())!.x);
+      expect(await rolagensInternas(page)).toEqual([]);
+      // O feedback continua à vista na aba da prescrição (lado a lado) ou no fim (uma coluna).
+      await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toBeAttached();
       // Dieta, Suplementos e Outros leem a mesma dieta (uma busca só).
       await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
       await expect(p.getByText('Frango grelhado', { exact: true })).toBeVisible();
@@ -244,7 +287,7 @@ for (const largura of [390, 1280]) {
   test(`revisão: sem permissão a aba do prescrito some; uma só vira título (${largura}px)`, async ({ page }) => {
     const semTreino = TODAS.filter((c) => c !== 'TREINO_LER' && c !== 'ERGOGENICO_LER');
     const { errosDaPagina } = await abrir(page, largura, 900, { permissoes: semTreino });
-    const p = prescrito(page);
+    const p = await naAbaDaPrescricao(page);
     await expect(p.getByRole('tab', { name: 'Dieta' })).toBeVisible();
     await expect(p.getByRole('tab')).toHaveCount(2);
     await expect(p.getByRole('tab', { name: 'Treino' })).toHaveCount(0);
@@ -255,7 +298,7 @@ for (const largura of [390, 1280]) {
   test(`revisão: só treino vira título, sem barra de abas (${largura}px)`, async ({ page }) => {
     const soTreino = TODAS.filter((c) => c !== 'DIETA_LER' && c !== 'ERGOGENICO_LER');
     await abrir(page, largura, 900, { permissoes: soTreino });
-    const p = prescrito(page);
+    const p = await naAbaDaPrescricao(page);
     await expect(p.getByText('Prescrição no envio: Treino', { exact: true })).toBeVisible();
     await expect(p.getByRole('tablist')).toHaveCount(0);
     await expect(p.getByText(/^Agachamento livre/)).toBeVisible();
@@ -263,12 +306,15 @@ for (const largura of [390, 1280]) {
 
   test(`revisão: erro do prescrito fica no cartão e a tela segue (${largura}px)`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: erroApi(500, 'Erro interno.') } });
-    const p = prescrito(page);
+    // A tela segue: as Respostas abrem (a prescrição só busca na aba dela) e, na aba, o erro fica no cartão.
+    await expect(page.getByText('Resumo do período', { exact: true })).toBeVisible();
+    await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
+    const p = await naAbaDaPrescricao(page);
     await expect(p.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
     // O erro do treino não esconde a contagem da dieta (cada tipo tem a sua busca).
     await expect(p.getByRole('tab', { name: 'Dieta (2)', exact: true })).toBeVisible();
-    await expect(page.getByText('Resumo do período', { exact: true })).toBeVisible();
-    await expect(page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true })).toBeAttached();
+    await expect(page.getByRole('tab', { name: 'Respostas', exact: true })).toBeVisible();
+    await expect(page.getByLabel('Seu feedback para o aluno', { exact: true })).toBeAttached();
     await capturar(page, `revisao-${largura}-erro-do-prescrito`);
     expect(errosDaPagina).toEqual([]);
   });
@@ -279,7 +325,7 @@ for (const largura of [390, 1280]) {
       extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: null } } },
     });
     await expect(page.getByText('Primeira atualização deste aluno.', { exact: true })).toBeVisible();
-    await expect(prescrito(page).getByText('A pasta desta atualização não tinha treino publicado no envio.', { exact: true })).toBeVisible();
+    await expect((await naAbaDaPrescricao(page)).getByText('A pasta desta atualização não tinha treino publicado no envio.', { exact: true })).toBeVisible();
     await capturar(page, `revisao-${largura}-primeira-sem-prescrito`);
     expect(naoTratadas).toEqual([]);
   });
@@ -316,7 +362,14 @@ for (const largura of [390, 1280]) {
     const campo = page.getByLabel('Seu feedback para o aluno', { exact: true });
     await campo.fill('Rascunho fictício.');
     await expect(marcar).toBeDisabled();
-    await expect(page.getByText('Envie o feedback ou apague o texto.', { exact: true })).toBeVisible();
+    // O motivo: escrito embaixo do botão no celular; no PC, na dica do botão (11/12: sem linha solta entre os dois botões).
+    if (largura === 390) await expect(page.getByText('Envie o feedback ou apague o texto.', { exact: true })).toBeVisible();
+    else {
+      await expect(page.getByText('Envie o feedback ou apague o texto.', { exact: true }).filter({ visible: true })).toHaveCount(0);
+      await expect(marcar).toHaveAccessibleDescription('Envie o feedback ou apague o texto.');
+      await marcar.hover();
+      await expect(page.getByTestId('dica-do-botao')).toHaveText('Envie o feedback ou apague o texto.');
+    }
     await campo.fill('');
     await marcar.click();
     await expect(page.getByText('Atualização marcada como revisada.', { exact: true })).toBeVisible();
@@ -437,7 +490,7 @@ const corDoTexto = (l: Locator) => l.evaluate((el) => {
 /** O painel "Prescrição no envio" reorganizado (10/12, `docs/planos/prescricao-no-envio-10-12.md`). */
 for (const largura of [390, 1280]) {
   test(`prescrição: selos por tipo, folga numa linha, atalho de dia e recolher (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900);
     const p = prescrito(page);
     await expect(p.getByRole('tab', { name: 'Treino (7)', exact: true })).toHaveAttribute('aria-selected', 'true');
 
@@ -468,7 +521,7 @@ for (const largura of [390, 1280]) {
     expect((await folgas.first().boundingBox())!.height).toBeLessThan(44);
     await expect(p.getByRole('button', { name: /^Sábado/ })).toHaveCount(0);
 
-    // Atalho de dia: o Domingo está fora da vista e o atalho rola até ele (lado a lado, as abas continuam no topo do painel).
+    // Atalho de dia: o Domingo está fora da vista e o atalho rola até ele (no PC, as abas e os atalhos grudam sob a barra do app).
     const domingo = folgas.last();
     await expect(domingo).not.toBeInViewport();
     await p.getByRole('button', { name: 'Dom, ir para Domingo · Descanso', exact: true }).click();
@@ -504,7 +557,7 @@ for (const largura of [390, 1280]) {
     const nomes: Record<string, string> = { FEEDER: 'Feeder set', WORKING: 'Working set' };
     const configuracao = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => ({ ...t, nome: nomes[t.codigo] ?? t.nome })) };
     const treino: ConteudoTreino = { ...TREINO, metodologia: { id: 'm1', nome: 'Metodologia fictícia', configuracao } };
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', treino, 'Treino de novembro') } } },
     });
     const selos = prescrito(page).getByRole('listitem').filter({ has: page.getByText('Agachamento livre', { exact: true }) }).getByTestId('selo-da-serie');
@@ -525,7 +578,7 @@ for (const largura of [390, 1280]) {
   });
 
   test(`prescrição: dieta e suplementos com a quantidade alinhada, agrupados pelo momento (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900);
     const p = prescrito(page);
     await p.getByRole('tab', { name: 'Dieta (2)', exact: true }).click();
     await expect(p.getByText('Arroz branco', { exact: true })).toBeVisible();
@@ -546,7 +599,7 @@ for (const largura of [390, 1280]) {
 
   test(`prescrição: aba vazia apagada e com o estado vazio (${largura}px)`, async ({ page }) => {
     const semMedicacao = { ...DIETA, ergogenicos: [] };
-    await abrir(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', semMedicacao, 'Dieta de novembro') } } } });
+    await abrirNaPrescricao(page, largura, 900, { extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', semMedicacao, 'Dieta de novembro') } } } });
     const p = prescrito(page);
     const vazia = p.getByRole('tab', { name: 'Medicação e ergogênicos (0)', exact: true });
     await expect(vazia).toBeVisible();
@@ -558,13 +611,13 @@ for (const largura of [390, 1280]) {
 
   test(`prescrição: "Abrir no editor" abre o editor do plano da versão (${largura}px)`, async ({ page }) => {
     // Frente 4 (3.1): o editor é de quem tem TREINO_ALTERAR e mora em `…/editar`.
-    await abrir(page, largura, 900, { permissoes: [...TODAS, 'TREINO_ALTERAR'] });
+    await abrirNaPrescricao(page, largura, 900, { permissoes: [...TODAS, 'TREINO_ALTERAR'] });
     await prescrito(page).getByRole('button', { name: 'Abrir no editor', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/treinos\/t1\/editar$/);
   });
 
   test(`prescrição: quem só vê o treino tem "Abrir", que leva à visualização (${largura}px)`, async ({ page }) => {
-    await abrir(page, largura, 900);
+    await abrirNaPrescricao(page, largura, 900);
     await prescrito(page).getByRole('button', { name: 'Abrir', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/treinos\/t1$/);
   });
@@ -573,7 +626,8 @@ for (const largura of [390, 1280]) {
 /**
  * Ajustes de 11/12 no "Prescrição no envio": as abas e os atalhos numa faixa rolável (arrastar, seta ‹ ›, roda, teclado),
  * contagem em selo, selo da versão e "Abrir no editor" na mesma linha e altura, refeições, dias e momentos em blocos.
- * Largura estreita: o celular (390, empilhado) e o apoio de 360 do PC (1280); em ambos as quatro abas não cabem.
+ * Largura estreita: o celular (390, uma coluna) e, no PC, a prescrição ao lado das Respostas em 1600 (coluna de ~444; até
+ * 11/12 era o apoio de 360 em 1280, que deixou de existir: na aba, em 1280, o painel tem a largura da área principal).
  */
 /** `de` vem da `page`: o `has` procura dentro da faixa (um localizador do cartão procuraria o cartão dentro dela). */
 const faixaDe = (p: Locator, de: Locator) => p.getByTestId('faixa-rolavel').filter({ has: de });
@@ -640,17 +694,16 @@ const DIETA_LONGA: ConteudoDieta = {
 /** Sessões sem dia fixo, com o dia no nome (como as do Gustavo): o atalho tira o dia curto do nome. */
 const TREINO_SEM_DIA: ConteudoTreino = { ...TREINO, sessoes: TREINO.sessoes.map((s) => ({ ...s, diaSemana: null })) };
 
-for (const largura of [390, 1280]) {
-  test(`prescrição: as abas não cabem e todas se alcançam por arrastar, seta, roda e teclado (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900);
+for (const largura of [390, 1600]) {
+  test(`prescrição: as abas não cabem e todas se alcançam por arrastar, seta, roda e teclado (${largura}px${largura === 1600 ? ', ao lado' : ''})`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = largura === 390 ? await abrirNaPrescricao(page, largura, 900) : await abrir(page, largura, 900, { aoLado: true });
     const p = prescrito(page);
     const faixa = faixaDe(p, page.getByRole('tablist'));
     const treino = p.getByRole('tab', { name: 'Treino (7)', exact: true });
     const dieta = p.getByRole('tab', { name: 'Dieta (2)', exact: true });
     const medicacao = p.getByRole('tab', { name: 'Medicação e ergogênicos (1)', exact: true });
     await expect(treino).toHaveAttribute('aria-selected', 'true');
-    // Empilhado (390), o painel fica abaixo do feedback: a faixa à vista para o mouse alcançar (a faixa, não a lista das
-    // abas, que é mais larga que ela e rolaria na horizontal).
+    // A faixa à vista para o mouse alcançar (a faixa, não a lista das abas, que é mais larga que ela e rolaria na horizontal).
     await faixa.scrollIntoViewIfNeeded();
     // A contagem é um selo ao lado do nome, não texto do rótulo.
     await expect(treino).toContainText('Treino');
@@ -727,9 +780,11 @@ for (const largura of [390, 1280]) {
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
+}
 
+for (const largura of [390, 1280]) {
   test(`prescrição: selo da versão e "Abrir no editor" na mesma linha, centrados e com a mesma altura (${largura}px)`, async ({ page }) => {
-    await abrir(page, largura, 900);
+    await abrirNaPrescricao(page, largura, 900);
     const p = prescrito(page);
     const medidas = await p.getByTestId('versao-do-prescrito').evaluate((linha) => {
       const caixa = (el: Element) => el.getBoundingClientRect();
@@ -750,7 +805,7 @@ for (const largura of [390, 1280]) {
   });
 
   test(`prescrição: atalhos de dia curtos com o nome na dica, folga apagada, ícone de recolher fora da faixa; arrastar não clica (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/treino`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('t1', TREINO_SEM_DIA, 'Treino de novembro') } } },
     });
     const p = prescrito(page);
@@ -770,25 +825,34 @@ for (const largura of [390, 1280]) {
     const faixa = faixaDe(p, page.getByRole('group', { name: 'Ir para o dia' }));
     await expect(faixa.getByRole('button', { name: /todos os dias$/ })).toHaveCount(0);
 
-    // Os sete (44 cada) não cabem nos 318 do conteúdo do apoio de 360 (nem no celular) ao lado do ícone: arrastar a partir
-    // do "Seg" rola a faixa sem ir até a segunda-feira, e o ícone continua à vista, no mesmo lugar, depois da faixa.
     await faixa.scrollIntoViewIfNeeded();
-    await transborda(faixa);
-    const fora = await rolagensDeFora(p);
-    const s = (await atalhos.first().boundingBox())!;
-    await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(s.x + s.width / 2 - 200, s.y + s.height / 2, { steps: 10 });
-    await page.mouse.up();
-    await page.waitForTimeout(300);
-    expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
-    expect(await rolagensDeFora(p)).toEqual(fora);
-    await expect(p.getByRole('button', { name: /^Segunda - Inferiores, / })).not.toBeFocused();
-    await inteiroNaFaixa(atalhos.last(), faixa);
-    await expect(recolher).toBeInViewport({ ratio: 1 });
-    const [rr, f] = [await recolher.boundingBox(), await faixa.boundingBox()];
-    expect(Math.abs(rr!.x - r!.x)).toBeLessThanOrEqual(1);
-    expect(rr!.x).toBeGreaterThanOrEqual(f!.x + f!.width);
+    if (largura === 1280) {
+      // Na aba (11/12), a faixa tem a largura da área principal: os sete cabem ao lado do ícone, sem seta (o celular, abaixo,
+      // continua provando o arrasto; até 11/12 o PC também transbordava, no apoio de 360).
+      const r1280 = await rolagemDa(faixa);
+      expect(r1280.total, JSON.stringify(r1280)).toBeLessThanOrEqual(r1280.visivel + 1);
+      await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);
+      for (let i = 0; i < 7; i++) await expect(atalhos.nth(i)).toBeInViewport({ ratio: 1 });
+    } else {
+      // Os sete (44 cada) não cabem no conteúdo do celular ao lado do ícone: arrastar a partir do "Seg" rola a faixa sem ir
+      // até a segunda-feira, e o ícone continua à vista, no mesmo lugar, depois da faixa.
+      await transborda(faixa);
+      const fora = await rolagensDeFora(p);
+      const s = (await atalhos.first().boundingBox())!;
+      await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(s.x + s.width / 2 - 200, s.y + s.height / 2, { steps: 10 });
+      await page.mouse.up();
+      await page.waitForTimeout(300);
+      expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
+      expect(await rolagensDeFora(p)).toEqual(fora);
+      await expect(p.getByRole('button', { name: /^Segunda - Inferiores, / })).not.toBeFocused();
+      await inteiroNaFaixa(atalhos.last(), faixa);
+      await expect(recolher).toBeInViewport({ ratio: 1 });
+      const [rr, f] = [await recolher.boundingBox(), await faixa.boundingBox()];
+      expect(Math.abs(rr!.x - r!.x)).toBeLessThanOrEqual(1);
+      expect(rr!.x).toBeGreaterThanOrEqual(f!.x + f!.width);
+    }
 
     // Teclado: ← e → andam entre os atalhos e o focado entra inteiro na vista.
     await voltarAoComeco(faixa);
@@ -809,7 +873,7 @@ for (const largura of [390, 1280]) {
   });
 
   test(`prescrição: refeições em blocos que recolhem, com atalhos R1…R6 que rolam até o bloco (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
     });
     const p = prescrito(page);
@@ -861,7 +925,7 @@ for (const largura of [390, 1280]) {
  */
 for (const largura of [1920, 2560, 3440]) {
   test(`prescrição: os sete atalhos cabem sem rolar ao lado do ícone, que alterna entre recolher e expandir (${largura}px)`, async ({ page }) => {
-    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, {
+    const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
     });
     const p = prescrito(page);
@@ -905,3 +969,199 @@ for (const largura of [1920, 2560, 3440]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+/** Telas pequenas (11/12, `docs/planos/revisao-atualizacao-telas-pequenas-11-12.md`): navegação no cabeçalho, feedback sem rolagem. */
+for (const largura of [390, 1280]) {
+  test(`cabeçalho: "Abrir pasta" e "Próxima ›" ao lado do título, funcionando como antes (${largura}px)`, async ({ page }) => {
+    const { errosDaPagina, pedidos } = await abrir(page, largura, 900, {
+      caminho: `/treinador/atualizacoes/${ID}?situacao=PARA_REVISAR`,
+      extra: {
+        // A lista de onde o treinador veio: esta e a seguinte (a anterior do mesmo aluno, numa pasta antiga).
+        'GET /atualizacoes': { corpo: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }, { id: ANTERIOR_ID, alunoId: ALUNO_ID, pastaId: ANTERIOR.pastaId }] },
+        [`GET /atualizacoes/${ANTERIOR_ID}`]: { corpo: ANTERIOR },
+      },
+    });
+    const titulo = page.getByRole('heading', { level: 1 });
+    const pasta = page.getByRole('button', { name: 'Abrir pasta', exact: true });
+    const proxima = page.getByRole('button', { name: 'Abrir a próxima atualização da lista', exact: true });
+    await expect(pasta).toBeVisible();
+    await expect(proxima).toBeVisible();
+    // Fora da coluna do feedback e acima das abas.
+    await expect(apoio(page).getByRole('button', { name: /Abrir pasta|próxima/ })).toHaveCount(0);
+    const abas = (await page.getByRole('tab', { name: 'Respostas', exact: true }).boundingBox())!;
+    expect((await pasta.boundingBox())!.y + 44).toBeLessThanOrEqual(abas.y);
+    if (largura === 1280) {
+      // Na linha do título (a seta fica na linha da trilha), à direita dele, "Próxima ›" por último.
+      const [t, a, b] = [(await titulo.boundingBox())!, (await pasta.boundingBox())!, (await proxima.boundingBox())!];
+      expect(Math.abs(a.y + a.height / 2 - (t.y + t.height / 2))).toBeLessThan(12);
+      expect(a.x).toBeGreaterThan(t.x + t.width);
+      expect(b.x).toBeGreaterThan(a.x + a.width);
+    }
+    // "Próxima ›": pede a lista com o filtro de onde veio e troca a tela pela seguinte.
+    await proxima.click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/atualizacoes/${ANTERIOR_ID}\\?situacao=PARA_REVISAR`));
+    await expect(titulo).toHaveText(/Atualização 23\/10/);
+    expect(pedidos.some((p) => p.metodo === 'GET' && p.caminho === '/atualizacoes' && p.busca.get('situacao') === 'PARA_REVISAR')).toBe(true);
+    // "Abrir pasta": a ficha do aluno com a pasta desta atualização (`?pastaId=`, que a ficha troca pela aba Planos ao abrir).
+    const pedidoDaFicha = page.waitForURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?pastaId=${ANTERIOR.pastaId}`), { waitUntil: 'commit' });
+    await pasta.click();
+    await pedidoDaFicha;
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}\\?`));
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('cabeçalho: no fim da fila, "Próxima ›" dá lugar a "Nada mais para revisar" (1280px)', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1280, 900, {
+    caminho: `/treinador/atualizacoes/${ID}?situacao=PARA_REVISAR`,
+    extra: { 'GET /atualizacoes': { corpo: [{ id: ID, alunoId: ALUNO_ID, pastaId: PASTA_ID }] } },
+  });
+  await page.getByRole('button', { name: 'Abrir a próxima atualização da lista', exact: true }).click();
+  await expect(page.getByText('Nada mais para revisar', { exact: true })).toBeVisible();
+  await expect(page.getByText('Você chegou ao fim desta lista.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abrir a próxima atualização da lista' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Abrir pasta', exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Voltar para a lista' })).toHaveAttribute('href', /situacao=PARA_REVISAR/);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const largura of [390, 1280]) {
+  test(`feedback: enviar como hoje, motivo na dica, contador à direita e campo que cresce (${largura}px)`, async ({ page }) => {
+    const respondida: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', versao: 2, feedback: { texto: 'Feedback fictício enviado.', em: '2026-11-21T10:00:00Z', editadoEm: null, naoLido: true } };
+    const { naoTratadas, errosDaPagina, pedidos } = await abrir(page, largura, 900, { extra: { [`PUT /atualizacoes/${ID}/feedback`]: { corpo: respondida } } });
+    const enviar = page.getByRole('button', { name: 'Enviar feedback', exact: true });
+    const marcar = page.getByRole('button', { name: 'Marcar como revisada', exact: true });
+    const campo = page.getByLabel('Seu feedback para o aluno', { exact: true });
+    await expect(enviar).toBeDisabled();
+    if (largura === 390) await expect(page.getByText('Escreva o feedback.', { exact: true })).toBeVisible();
+    else {
+      // No PC, sem linha solta: o motivo é a descrição do botão e aparece na dica dele.
+      await expect(page.getByText('Escreva o feedback.', { exact: true }).filter({ visible: true })).toHaveCount(0);
+      await expect(enviar).toHaveAccessibleDescription('Escreva o feedback.');
+      await enviar.hover();
+      await expect(page.getByTestId('dica-do-botao')).toHaveText('Escreva o feedback.');
+      await page.mouse.move(0, 0);
+      // Lado a lado, na mesma altura.
+      const [e, m] = [(await enviar.boundingBox())!, (await marcar.boundingBox())!];
+      expect(Math.abs(e.y - m.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(e.height - m.height)).toBeLessThanOrEqual(1);
+      expect(m.x).toBeGreaterThan(e.x + e.width);
+    }
+    // Contador embaixo do campo, encostado à direita; o campo descreve o limite para o leitor de tela.
+    const contador = page.getByText('0/4.000', { exact: true });
+    const [c, f] = [(await contador.boundingBox())!, (await campo.boundingBox())!];
+    expect(c.y).toBeGreaterThanOrEqual(f.y + f.height - 1);
+    expect(Math.abs(c.x + c.width - (f.x + f.width))).toBeLessThanOrEqual(2);
+    // Mínimo de 5 linhas; cresce com o texto, sem rolar por dentro.
+    const texto = Array.from({ length: 14 }, (_, i) => `Linha ${i + 1} do feedback fictício.`).join('\n');
+    await campo.fill(texto);
+    await expect.poll(async () => (await campo.boundingBox())!.height).toBeGreaterThan(f.height + 100);
+    expect(await campo.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(page.getByText(`${texto.length}/4.000`, { exact: true })).toBeVisible();
+    // Enviar: o mesmo pedido de sempre.
+    await enviar.click();
+    await expect(page.getByText('Feedback enviado.', { exact: true })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `/atualizacoes/${ID}/feedback`).map((p) => p.corpo)).toEqual([{ texto, versao: 1 }]);
+    await expect(page.getByText('Feedback fictício enviado.', { exact: true })).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const [largura, altura] of [[1024, 768], [1099, 800]]) {
+  test(`uma coluna só abaixo de ~1100 px: abas e conteúdo, feedback no fim (${largura}×${altura})`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, altura);
+    await expect(apoio(page)).toHaveCount(0);
+    const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) });
+    const ultima = page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true });
+    const feedback = page.getByTestId('cartao').filter({ has: page.getByLabel('Seu feedback para o aluno', { exact: true }) });
+    const [r, u, f] = [(await resumo.boundingBox())!, (await ultima.boundingBox())!, (await feedback.boundingBox())!];
+    // O feedback depois das respostas, na largura da área (a mesma borda e a mesma largura do Resumo).
+    expect(f.y).toBeGreaterThan(u.y);
+    expect(Math.abs(f.x - r.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(f.width - r.width)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+    expect(await rolagensInternas(page)).toEqual([]);
+    await naAbaDaPrescricao(page);
+    expect(await rolagensInternas(page)).toEqual([]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('1366×650: nenhum bloco rola por dentro e nada fica cortado (Respostas, Prescrição, Evolução)', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1366, 650);
+  // O feedback inteiro cabe na janela e gruda ao rolar (sem rolagem própria).
+  const conferirFeedback = async () => {
+    const a = (await apoio(page).boundingBox())!;
+    expect(a.y).toBeGreaterThanOrEqual(0);
+    expect(a.y + a.height).toBeLessThanOrEqual(650);
+    await expect(page.getByRole('button', { name: 'Enviar feedback', exact: true })).toBeInViewport({ ratio: 1 });
+  };
+  expect(await rolagensInternas(page)).toEqual([]);
+  await conferirFeedback();
+  await page.getByText('Quer contar mais alguma coisa ao treinador?', { exact: true }).scrollIntoViewIfNeeded();
+  await conferirFeedback();
+  const p = await naAbaDaPrescricao(page);
+  await expect(p.getByText('Supino reto', { exact: true })).toBeVisible();
+  expect(await rolagensInternas(page)).toEqual([]);
+  // A aba da prescrição rola com a página até o fim (Domingo), com o feedback ainda à vista.
+  await p.getByTestId('dia-de-folga').last().scrollIntoViewIfNeeded();
+  await expect(p.getByTestId('dia-de-folga').last()).toBeInViewport();
+  await conferirFeedback();
+  // As abas do painel grudam no topo da janela: nada do conteúdo aparece por cima delas.
+  const abasGrudadas = (await p.getByRole('tablist').boundingBox())!;
+  expect(Math.abs(abasGrudadas.y)).toBeLessThanOrEqual(1);
+  await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
+  await expect(page.getByText('Avaliação física', { exact: true }).first()).toBeVisible();
+  expect(await rolagensInternas(page)).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('"Ver ao lado" só a partir de 1600 px, lembrado neste aparelho', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1599, 900);
+  const verAoLado = page.getByRole('button', { name: 'Ver a prescrição ao lado das respostas', exact: true });
+  const verNaAba = page.getByRole('button', { name: 'Ver a prescrição numa aba', exact: true });
+  const guardado = () => page.evaluate((id) => localStorage.getItem(`treinos:${id}:preferencias`) ?? '', TREINADOR.id);
+  await naAbaDaPrescricao(page);
+  await expect(prescrito(page)).toBeVisible();
+  await expect(verAoLado).toHaveCount(0);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await verAoLado.click();
+  // O botão apertado some: o foco passa para o do outro estado, no lugar dele.
+  await expect(verNaAba).toBeFocused();
+  // Ao lado: as Respostas abertas, a prescrição numa coluna à direita delas (antes do feedback) e a aba some.
+  await expect(page).not.toHaveURL(/aba=prescricao/);
+  await expect(abaDaPrescricao(page)).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'Respostas', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) });
+  const [r, p, a] = [(await resumo.boundingBox())!, (await prescrito(page).boundingBox())!, (await apoio(page).boundingBox())!];
+  expect(p.x).toBeGreaterThan(r.x + r.width);
+  expect(p.x + p.width).toBeLessThan(a.x);
+  expect(Math.abs(p.y - r.y)).toBeLessThanOrEqual(1);
+  await expect(prescrito(page).getByText('Supino reto', { exact: true })).toBeVisible();
+  expect(await rolagensInternas(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1600);
+  expect(await guardado()).toContain(AO_LADO);
+  // Lembrado neste aparelho: depois de recarregar, continua ao lado.
+  await page.reload();
+  await expect(verNaAba).toBeVisible();
+  await expect(verNaAba).not.toBeFocused();
+  await expect(abaDaPrescricao(page)).toHaveCount(0);
+  // Abaixo de 1600 o guardado não vale: só a aba.
+  await page.setViewportSize({ width: 1599, height: 900 });
+  await expect(prescrito(page)).toHaveCount(0);
+  await expect(abaDaPrescricao(page)).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  // "Ver na aba": volta para a aba, já aberta, e esquece o "ao lado".
+  await verNaAba.click();
+  await expect(verAoLado).toBeFocused();
+  await expect(page).toHaveURL(/[?&]aba=prescricao/);
+  await expect(abaDaPrescricao(page)).toHaveAttribute('aria-selected', 'true');
+  await expect(verAoLado).toBeVisible();
+  expect(await guardado()).not.toContain(AO_LADO);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});

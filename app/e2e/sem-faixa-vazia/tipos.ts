@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import type { EuResponse } from '../../src/api/tipos';
 import type { RespostasApi } from '../api-falsa';
+import type { Resolucao } from './base';
 
 /**
  * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia.spec.ts`).
@@ -59,4 +60,9 @@ export interface RotaDoPainel {
    * no limite de uma combinação não esconde uma regressão nas outras.
    */
   faixaAceitaEm?: Record<string, string>;
+  /**
+   * Resoluções medidas além das cinco de sempre, só nesta rota (11/12: a revisão da atualização também em 1024×768 e
+   * 1366×650, notebook pequeno e com pouca altura).
+   */
+  resolucoesExtras?: Resolucao[];
 }

@@ -13,8 +13,8 @@ import { abaDoProblema, complementosNoIndice, type EscolhaDaDieta, escolhaValida
 import { mover, remover, substituir } from '../../dominio/editorTreino';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import { moverPara } from '../../dominio/reordenar';
-import { avisoDoPlanoDoAluno, SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
-import { rotuloDaPasta, subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
+import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
 import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -30,10 +30,11 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useRolagem } from '../../ui/RolagemComTopo';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
-import { AtualizacaoDoPlano } from '../plano/AtualizacaoDoPlano';
+import { CHAVE_DOS_ALIMENTOS, CHAVE_DOS_ERGOGENICOS, CHAVE_DOS_SUPLEMENTOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
+import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
@@ -83,21 +84,25 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
     return modelo ? { ...d, dataInicio: null } : d;
   };
   const editor = usePlanoEditor<ConteudoDieta>('dieta', id, abrirConteudo, modelo);
-  const nomeDoAluno = useNomeDoAluno(modelo ? null : editor.estado?.plano.alunoId);
-  const cargaDosAlimentos = useCarregar('biblioteca-alimentos', () => listarAlimentos());
+  // O plano na tela ou, enquanto ele chega, o resumo já conhecido (listas da pasta): o topo da moldura troca na hora.
+  const resumoGuardado = useResumoNaSessao('dieta', modelo ? undefined : id);
+  const planoNaTela = editor.estado?.plano ?? resumoGuardado;
+  const nomeDoAluno = useNomeDoAluno(modelo ? null : planoNaTela?.alunoId);
+  // Bibliotecas no cache da sessão (troca entre os editores sem nova busca; o seletor as pré-carrega).
+  const cargaDosAlimentos = useCarregarDaSessao(CHAVE_DOS_ALIMENTOS, () => listarAlimentos());
   const alimentosComuns = cargaDosAlimentos.dados ?? [];
   const { pode } = useSessao();
   // "Colar dieta (Docs / PDF)" (11/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
   const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
   const veBiblioteca = pode('BIBLIOTECA_LER');
-  const suplementosAlimento = useCarregar(veBiblioteca ? 'biblioteca-suplementos-alimento' : null, () => listarAlimentos(undefined, 'SUPLEMENTO')).dados ?? [];
+  const suplementosAlimento = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO')).dados ?? [];
   const suplementosDaBiblioteca = suplementosAlimento.map(suplementoDaResposta);
   const alimentos = [...alimentosComuns, ...suplementosAlimento];
   // Medicação e ergogênicos é dado sensível: sem ERGOGENICO_LER a lista nem é pedida; modelos nunca a levam.
   const veErgogenicos = !modelo && pode('ERGOGENICO_LER');
   const editaErgogenicos = veErgogenicos && pode('ERGOGENICO_ALTERAR');
-  const ergogenicosDaBiblioteca = useCarregar(veErgogenicos && editaErgogenicos ? 'biblioteca-ergogenicos' : null, () => listarErgogenicos()).dados ?? [];
+  const ergogenicosDaBiblioteca = useCarregarDaSessao(veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos()).dados ?? [];
   const porId = new Map<string, Alimento>(alimentos.map((a) => [a.id, a]));
   // O que a coluna do editor mostra em duas colunas: uma refeição (a que sumiu da lista cai na primeira) ou um complemento
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
@@ -120,12 +125,15 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   // "Editar nome" do modelo; e a configuração remonta aberta (por `key`) quando é preciso mostrar algo de dentro dela
   // (variação nova sem dia, problema de variação ou de campo da raiz no "ir ao primeiro").
   const [editandoNome, setEditandoNome] = useState(false);
-  const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState(0);
-  const abrirConfiguracao = () => setAberturaDaConfiguracao((n) => n + 1);
+  // Pendência num campo da Configuração do plano: remonta o cartão aberto (`vez`) e foca o campo do caminho.
+  const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState({ vez: 0, caminho: null as string | null });
+  const abrirConfiguracao = (caminho: string | null = null) => setAberturaDaConfiguracao((a) => ({ vez: a.vez + 1, caminho }));
   // Modelo na web com o menu lateral: título, estado e ações numa faixa só, grudada (como o modelo de treino).
   const cabecalhoUnico = useCabecalhoUnico();
   // Plano de uma pasta: a volta a ela é a seta e o passo da trilha (como no treino do aluno, 10/12).
-  const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', modelo ? null : editor.estado?.plano.pastaId);
+  const pasta = useVoltarParaAPasta(planoNaTela?.alunoId ?? '', modelo ? null : planoNaTela?.pastaId);
+  // Plano do aluno (10/12, o arranjo do treino do aluno): trilha pela pasta, título e a frase do plano no ⓘ.
+  const doAluno = cabecalhoDoPlanoDoAluno('dieta', planoNaTela, nomeDoAluno, pasta);
 
   const estado = editor.estado;
   // Refeições da seção que o editor mostra: a raiz sem variações, senão a variação aberta (antes do hook, que não pode
@@ -133,6 +141,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const aberta = estado ? variacaoAberta(estado.conteudo, abertaUid) : null;
   // A única seção abre sozinha (D2); a que chega depois (outra variação, refeição de modelo) entra fechada. Nova, erro e desfazer abrem à mão.
   const refeicoesAbertas = useSecoesAbertas((estado ? refeicoesDaSecao(estado.conteudo, aberta?.uid ?? null) : []).map((r) => r.uid));
+  if (!estado && !modelo) {
+    return <EditorCarregando tipo="dieta" plano={planoNaTela} cabecalho={doAluno} erro={editor.erroCarga} tentarDeNovo={editor.recarregar} colunas={!unica} />;
+  }
   if (!estado) {
     return (
       <Tela bordas={['top']} largura={LARGURA_EDITOR}>
@@ -167,20 +178,10 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   // D7 (01/12): no modelo, um único "Ver como o aluno" no cabeçalho (o plano do aluno o tem no `TopoDoPlano`): a dieta
   // inteira no de dieta e, no de uma refeição (pedido de 01/12), só a refeição na aba Dieta do aluno.
   const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'dieta', estado, refeicao: unica });
-  // Plano do aluno (10/12, o arranjo do treino do aluno): a frase "Esta dieta é só deste aluno…" mora no ⓘ do título, a pasta
-  // é um passo da trilha pelo período e o nome do plano só aparece quando diz algo além do título.
-  const doAluno = {
-    titulo,
-    descricao: `Monte as refeições, os alimentos e a suplementação em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão. ${avisoDoPlanoDoAluno('dieta')}`,
-    trilha: trilhaDoPlano(false, estado.plano.alunoId, titulo, pasta ? { rotulo: rotuloDaPasta({ inicio: estado.plano.inicio, fim: estado.plano.fim }), href: pasta.href, aoTocar: pasta.voltar } : undefined),
-    subtitulo: subtituloVisivel(titulo, estado.plano.titulo),
-    voltar: pasta?.href ?? `/treinador/alunos/${estado.plano.alunoId}`,
-    aoVoltar: pasta?.voltar,
-  } as const;
   // Sem regra local da dieta, o estado só existe depois de uma validação (o cartão do resultado está à vista); antes, "Validar".
   const pendencias = problemas ? resumoDasPendencias({ erros: problemas.erros, pontos: [], modelo: false }) : null;
-  const topoDoAluno = (comCabecalho: boolean) => (
-    <TopoDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} nomeDoAluno={nomeDoAluno} cabecalho={comCabecalho ? doAluno : undefined}
+  const topoDoAluno = (
+    <TopoDoPlano tipo="dieta" editor={editor} aoProblemas={setProblemas} cabecalho={doAluno}
       validacao={pendencias ? (validar, validando) => (
         <BotaoDeEstadoDaValidacao texto={pendencias.texto} pronto={!pendencias.alvo} validando={validando} rotuloAcessivel={`${pendencias.texto} · Validar`} aoTocar={validar} />
       ) : undefined} />
@@ -199,9 +200,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const topoDoModelo = (comCabecalho: boolean) => (
     <TopoDoModeloDoEditor editor={editor} receita={receita} previa={previaDoModelo} comDesfazer cabecalho={comCabecalho ? doModelo : undefined} />
   );
-  const cabecalho = modelo
-    ? cabecalhoUnico ? topoDoModelo(true) : <Cabecalho {...doModelo} />
-    : cabecalhoUnico ? topoDoAluno(true) : <Cabecalho {...doAluno} />;
+  const cabecalho = cabecalhoUnico ? topoDoModelo(true) : <Cabecalho {...doModelo} />;
   const semValor = itensSemValorNoTotal(refs);
   const escolhaAtual = escolhaValida(escolha, refs.map((r) => r.uid), veErgogenicos);
   const escolhida = escolhaAtual.tipo === 'refeicao' ? refs.find((r) => r.uid === escolhaAtual.uid) : undefined;
@@ -242,17 +241,10 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
     />
   ) : null;
 
-  return (
-    <TelaDoEditor
-      colunas={!unica}
-      // 10/12: o cabeçalho com as ações rola com a página (plano do aluno e modelo); só as colunas grudam.
-      cabecalhoRola
-      cabecalho={cabecalho}
-      barra={cabecalhoUnico ? null : modelo ? topoDoModelo(false) : topoDoAluno(false)}>
-      {/* Plano de uma pasta: lê a atualização sem perder o rascunho (reunião de 30/10); a volta à pasta é a seta e a trilha. */}
-      {!modelo && estado.plano.pastaId ? <AtualizacaoDoPlano cartao alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} /> : null}
+  const corpo = (
+    <>
       {modelo ? null : <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
-        aoIrAoPrimeiro={(uids) => {
+        aoIrAoPrimeiro={(uids, caminho) => {
           // Com variações, abre antes a primeira variação com problema (nela ou numa refeição dela).
           const alvo = secoesDaDieta(c).find((s) => (s.uid !== null && uids.includes(s.uid)) || s.refeicoes.some((r) => uids.includes(r.uid)));
           if (alvo?.uid) setAbertaUid(alvo.uid);
@@ -262,7 +254,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           if (comProblema[0]) escolherRefeicao(comProblema[0]);
           else if (complemento) setEscolha({ tipo: 'complemento', aba: complemento });
           // Problema da própria variação (dias, nome) ou de um campo da raiz (água, objetivo): o campo mora na configuração.
-          if (uids.length === 0 || (alvo?.uid != null && uids.includes(alvo.uid) && comProblema.length === 0)) abrirConfiguracao();
+          if (uids.length === 0 || (alvo?.uid != null && uids.includes(alvo.uid) && comProblema.length === 0)) abrirConfiguracao(caminho ?? null);
           refeicoesAbertas.abrir(comProblema);
           setIrAoComplemento((p) => ({ uids, vez: (p?.vez ?? 0) + 1 }));
           setLinhaDaPendencia({ uids, vez: (irAoComplemento?.vez ?? 0) + 1 });
@@ -274,12 +266,12 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
       {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
       {modelo ? <NomeDoModeloDeDieta editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       {unica ? null : (
-        <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo}
+        <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo}
           aoMudar={mudar} variacao={aberta} aoAbrirVariacao={setAbertaUid}
           comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })} />
       )}
       {unica ? null : (
-        <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aoCriar={abrirConfiguracao}
+        <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aoCriar={() => abrirConfiguracao()}
           comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })}
           aviso={desfazer?.secao === 'variacoes' ? barra : undefined} />
       )}
@@ -431,7 +423,14 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         comDesfazer={comDesfazer}
         aoPorcao={(uid, porcao) => setPorcoes((atual) => ({ ...atual, [uid]: porcao }))}
       />
-    </TelaDoEditor>
+    </>
+  );
+  // Modelo: a tela própria (10/12: o cabeçalho com as ações rola com a página; só as colunas grudam). Plano do aluno: a área
+  // de conteúdo da moldura (11/12), que tem o cabeçalho, o seletor da pasta e o cartão da atualização e não desmonta na troca.
+  return modelo ? (
+    <TelaDoEditor colunas={!unica} cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
+  ) : (
+    <ConteudoDaMoldura colunas={!unica}>{topoDoAluno}{corpo}</ConteudoDaMoldura>
   );
 }
 
