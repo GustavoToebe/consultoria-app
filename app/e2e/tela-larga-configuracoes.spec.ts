@@ -64,11 +64,11 @@ async function margensDoItem(page: Page) {
 // O maior recuo de uma `Tela` (o da ultralarga e a folga própria de Ajustes e Ajuda ficam abaixo disto); a coluna estreita
 // centralizada de antes começava a 362 (1920) e a 682 (2560) px da lista.
 const RECUO_MAXIMO = 48;
-// Termos e privacidade fica de fora: o bloco (índice, texto de até 720 e notas) para em 1400 e fica centralizado,
-// regra de 11/12 que `termos.spec.ts` confere.
+// Termos e privacidade entra desde 11/12: o bloco (índice, texto de até 720 e notas) para em 1400 encostado na lista, com a
+// sobra só à direita (`termos.spec.ts` confere a sobra e o teto).
 // Os que mudaram de lugar (10/12) só redirecionam: Metodologias, Formulários, Contratos e Ajuda saem de Configurações, e a
 // Planilha completa e o Dicionário viraram abas da Importação (medida pelo item Importação).
-const FORA = new Set(['termos', 'planilha-completa', 'dicionario-da-importacao', ...CARTOES_DE_CONFIGURACAO.filter((c) => c.lugar).map((c) => c.id)]);
+const FORA = new Set(['planilha-completa', 'dicionario-da-importacao', ...CARTOES_DE_CONFIGURACAO.filter((c) => c.lugar).map((c) => c.id)]);
 
 for (const largura of [1920, 2560]) {
   test(`${largura}: todo item de Configurações começa colado à lista, sem faixa vazia entre os dois`, async ({ page }) => {

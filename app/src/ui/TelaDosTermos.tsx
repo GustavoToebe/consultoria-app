@@ -36,19 +36,20 @@ const TOPO_DOS_TERMOS = 'topo-dos-termos';
  * áreas centralizadas e com no máximo 1400: o índice "Nesta página" à esquerda, parado na lateral ao rolar | o texto numa
  * coluna de leitura de até 720, nunca em várias colunas | as notas para o advogado, só da equipe e só quando existem. No
  * estreito, o índice vira o "Ir para seção" no topo do documento e as notas sobem para cima das abas. O aluno nunca vê selo
- * de rascunho nem nota interna. A seta de voltar vem do `Cabecalho` (origem: Perfil ou Conta).
+ * de rascunho nem nota interna. A seta de voltar vem do `Cabecalho` (origem: Perfil ou Conta). `embutida` (item aberto ao
+ * lado do menu de Configurações, 11/12): o bloco encosta à esquerda, junto do menu, e a sobra fica só à direita.
  */
-export function TelaDosTermos() {
+export function TelaDosTermos({ embutida = false }: { embutida?: boolean }) {
   const { usuario } = useSessao();
   return (
     <Tela bordas={['top']}>
-      <CorpoDosTermos equipe={usuario?.papel !== 'ALUNO'} />
+      <CorpoDosTermos equipe={usuario?.papel !== 'ALUNO'} embutida={embutida} />
     </Tela>
   );
 }
 
 /** Dentro da `Tela`: só aqui o `useRolagem` (o toque no índice) e o `useAreaDaTela` (as colunas) enxergam a tela. */
-function CorpoDosTermos({ equipe }: { equipe: boolean }) {
+function CorpoDosTermos({ equipe, embutida }: { equipe: boolean; embutida: boolean }) {
   const termos = useCarregar('termos', () => rotas.termos());
   const { aba: pedida } = useLocalSearchParams<{ aba?: string | string[] }>();
   const aba = ABAS.find((a) => a.link === (Array.isArray(pedida) ? pedida[0] : pedida)) ?? ABAS[0];
@@ -68,7 +69,7 @@ function CorpoDosTermos({ equipe }: { equipe: boolean }) {
     rolarAte([TOPO_DOS_TERMOS]);
   };
   return (
-    <View testID="bloco-dos-termos" style={[estilos.bloco, { maxWidth: colunas.conjunto }]}>
+    <View testID="bloco-dos-termos" style={[estilos.bloco, embutida && estilos.aoLadoDoMenu, { maxWidth: colunas.conjunto }]}>
       <AlvoDeRolagem chave={TOPO_DOS_TERMOS}>
         <Cabecalho titulo="Termos e privacidade" descricao="O termo de uso e o aviso de privacidade que você aceitou para usar o app, para reler quando quiser."
           subtitulo={dados ? linhaDaVersao(dados.versao, dados.aceitoEm) : undefined}
@@ -131,8 +132,9 @@ function Leitura({ documento, secoes, colunas, notas }: {
 
 const estilos = StyleSheet.create({
   // O bloco inteiro (título incluído) para na soma das áreas e fica no centro (exceção "texto corrido de leitura" do
-  // "sem faixa vazia": a sobra da tela larga fica dos dois lados).
+  // "sem faixa vazia": a sobra da tela larga fica dos dois lados); em Configurações, encostado no menu, só à direita.
   bloco: { width: '100%', alignSelf: 'center', gap: espaco(3) },
+  aoLadoDoMenu: { alignSelf: 'flex-start' },
   notasNoTopo: { width: '100%' },
   // `flex-start`: sem isso o índice e as notas esticam até a altura do texto e o `sticky` não fica parado.
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_TERMOS },
