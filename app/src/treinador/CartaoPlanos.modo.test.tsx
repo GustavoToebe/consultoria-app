@@ -5,6 +5,7 @@ import type { PastaResumo, TipoPlano } from '../api/tipos';
 import { consultoria, criarPlano, listarPlanos, listarReceitas } from '../api/rotas';
 import { router } from 'expo-router';
 import type { ModoDoEditor } from '../dominio/preferencias';
+import { limparCacheDaSessao } from '../ui/cacheDaSessao';
 import { GuardaDeSaida } from '../ui/GuardaDeSaida';
 import { CartaoPlanos } from './CartaoPlanos';
 
@@ -132,6 +133,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  // O padrão da consultoria fica no cache da sessão (11/12): cada caso começa sem ele, como uma sessão nova.
+  limparCacheDaSessao();
   mockTema.modoDoEditor = null;
   mockTema.escolher.mockClear();
   mockPadrao.modo = 'SIMPLES';

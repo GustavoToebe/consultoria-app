@@ -155,6 +155,12 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
       ))}
     </View>
   ) : null;
+  // Na linha: no meio do vão entre o título e as ações, centrada na primeira linha do título. Abaixo: começa no alinhamento do título.
+  const pecaDoMeio = meio ? (
+    <View key="meio" style={meioNaLinha ? [estilos.meioNaLinha, { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - medidas.alturaDoMeio) / 2 }] : estilos.meioAbaixo}>
+      <View onLayout={medir('meio')} style={meioNaLinha ? null : estilos.meioMedido}>{meio}</View>
+    </View>
+  ) : null;
   const linha = (
     // Com o balão aberto, o cabeçalho sobe por cima do que vem depois (cartões e a barra grudada dos editores, z 10).
     <View style={[estilos.cabecalho, balaoAberto ? estilos.porCima : null]} onLayout={meio ? medir('linha') : undefined}>
@@ -179,19 +185,18 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
           {offline && usuario?.papel !== 'ALUNO' ? <View style={estilos.linhaDoSelo}><Selo texto="Sem conexão" tipo="neutro" Icone={WifiOff} /></View> : null}
         </View>
       </View>
-      {meio && meioNaLinha ? (
-        // No meio do vão entre o título e as ações, centrada na primeira linha do título.
-        <View style={[estilos.meioNaLinha, { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - medidas.alturaDoMeio) / 2 }]}>
-          <View onLayout={medir('meio')}>{meio}</View>
-        </View>
-      ) : null}
-      {acoes ? <View onLayout={meio ? medir('acoes') : undefined} style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null, setaPequena ? { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 } : null]}>{acoes}</View> : null}
+      {/* O meio é sempre o mesmo nó (com chave): na linha, entre o título e as ações; sem espaço, depois das ações, numa
+          linha só dele (`flexBasis: 100%`). Trocar de lugar move o nó e não o remonta: o seletor dos editores não pisca. */}
+      {[
+        ...(meio && meioNaLinha ? [pecaDoMeio] : []),
+        acoes ? <View key="acoes" onLayout={meio ? medir('acoes') : undefined} style={[estilos.acoes, acoesNaLinha ? estilos.acoesNaLinha : null, setaPequena ? { marginTop: (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2 } : null]}>{acoes}</View> : null,
+        ...(meio && !meioNaLinha ? [pecaDoMeio] : []),
+      ]}
     </View>
   );
-  const meioAbaixo = meio && !meioNaLinha ? <View style={estilos.meioAbaixo}><View onLayout={medir('meio')} style={estilos.meioMedido}>{meio}</View></View> : null;
-  if (!setaPequena) return meioAbaixo ? <View style={estilos.empilhado}>{linha}{meioAbaixo}</View> : linha;
+  if (!setaPequena) return linha;
   // Trilha (com a seta) numa linha só dela, em cima; embaixo, o título com as ações centradas na primeira linha dele.
-  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}{meioAbaixo}</View>;
+  return <View style={[estilos.empilhado, balaoAberto ? estilos.porCima : null]}>{linhaDaTrilha}{linha}</View>;
 }
 
 
@@ -241,6 +246,7 @@ const estilos = StyleSheet.create({
   inicioAoLadoDoMeio: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto' },
   linhaNatural: { alignSelf: 'flex-start', maxWidth: '100%' },
   meioNaLinha: { flexGrow: 1, alignItems: 'center', paddingHorizontal: espaco(2) },
-  meioAbaixo: { flexDirection: 'row', marginTop: espaco(1) },
+  // Linha própria embaixo do título e das ações (o `gap` da linha dá 8 px; a margem completa os 12 de antes).
+  meioAbaixo: { flexBasis: '100%', flexDirection: 'row', marginTop: espaco(0.5) },
   meioMedido: { maxWidth: '100%' },
 });

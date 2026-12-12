@@ -93,9 +93,13 @@ test('selos de estado iguais aos da Folha: Rascunho, Publicado e Não criado (12
   await expect(aba(page, /^Treino/)).toHaveAccessibleName('Treino, Rascunho');
   await expect(aba(page, /^Dieta/)).toHaveAccessibleName('Dieta, Publicado');
   await expect(aba(page, /^Mobilidade/)).toHaveAccessibleName('Mobilidade, Não criado');
-  await expect(aba(page, /^Treino/).getByText('Rascunho', { exact: true })).toBeVisible();
-  await expect(aba(page, /^Dieta/).getByText('Publicado', { exact: true })).toBeVisible();
-  await expect(aba(page, /^Mobilidade/).getByText('Não criado', { exact: true })).toBeVisible();
+  // 11/12: o estado à vista é um ponto de tamanho fixo (âmbar, verde, apagado), com o texto do selo na dica (`title`).
+  await expect(aba(page, /^Treino/).getByTestId('ponto-rascunho')).toBeVisible();
+  await expect(aba(page, /^Dieta/).getByTestId('ponto-publicado')).toBeVisible();
+  await expect(aba(page, /^Mobilidade/).getByTestId('ponto-naoCriado')).toBeVisible();
+  await expect(aba(page, /^Treino/)).toHaveAttribute('title', 'Rascunho');
+  await expect(aba(page, /^Dieta/)).toHaveAttribute('title', 'Publicado');
+  await expect(aba(page, /^Mobilidade/)).toHaveAttribute('title', 'Não criado');
   await expect(aba(page, /^Treino/)).toHaveAttribute('aria-selected', 'true');
   await expect(aba(page, /^Dieta/)).toHaveAttribute('aria-selected', 'false');
   expect(api.errosDaPagina).toEqual([]);
@@ -237,7 +241,7 @@ for (const largura of [390, 1280]) {
     const h1 = (await page.getByRole('heading', { level: 1, name: H1.dieta }).boundingBox())!;
     const s = (await seletor(page).boundingBox())!;
     expect(s.y).toBeGreaterThanOrEqual(h1.y + h1.height);
-    // Começa no alinhamento do título (o PC tem a foto do aluno antes dele) e não passa da janela.
+    // Começa no alinhamento do título (sem avatar antes dele desde 11/12) e não passa da janela.
     expect(s.x).toBeLessThanOrEqual(h1.x);
     expect(s.x + s.width).toBeLessThanOrEqual(largura);
   });
