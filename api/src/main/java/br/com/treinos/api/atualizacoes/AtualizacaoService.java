@@ -27,12 +27,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Um check-in por pasta; travar a pasta serializa o primeiro envio e o aviso de atraso. */
+/**
+ * As ocorrências de atualização das pastas (uma linha cada; plano atualizacoes-recorrentes-11-12.md). Travar a pasta serializa
+ * o envio, o aviso de atraso e o {@code AtualizacoesDaPasta.sincronizar}.
+ */
 @Service
 public class AtualizacaoService {
-    /** {@code pastaId} diz qual atualização o aluno está respondendo; só a da pasta vigente aceita escrita. */
-    public record EnviarRequest(@NotNull UUID pastaId, @NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
-    public record AtrasoRequest(@NotNull UUID pastaId, @NotNull LocalDate novaData, @Size(max = 300) String motivo) { }
+    /**
+     * {@code atualizacaoId} diz qual ocorrência o aluno está respondendo; só uma da pasta vigente aceita escrita. Conferido no
+     * serviço, sem {@code @NotNull}: shortcut: o corpo do app antigo (sem OTA) leva só {@code pastaId}, que vai para a ocorrência
+     * do "No fim do período" da pasta (D15); {@code pastaId} sai no passo 5, quando os aparelhos estiverem no app novo.
+     */
+    public record EnviarRequest(UUID atualizacaoId, UUID pastaId, @NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
+    /** Mesma regra de {@link EnviarRequest} para {@code atualizacaoId} e {@code pastaId}. */
+    public record AtrasoRequest(UUID atualizacaoId, UUID pastaId, @NotNull LocalDate novaData, @Size(max = 300) String motivo) { }
+    /**
+     * Outra ocorrência não enviada da pasta vigente, além da que o aluno vê agora: as que já abriram ou estão atrasadas e a
+     * próxima de cada item. Só datas e a frequência (o app agenda os lembretes e mostra "Depois desta: mais N").
+     */
+    public record Outra(UUID id, LocalDate data, LocalDate atrasoAte, String fase, AtualizacaoItem.Tipo tipo, Integer semanas) { }
     public record FeedbackRequest(@NotBlank @Size(max = 4000) String texto, @NotNull Long versao) { }
     public record RevisarRequest(@NotNull Long versao) { }
     public record Feedback(String texto, Instant em, Instant editadoEm, boolean naoLido, String nomeAutor) { }
@@ -41,7 +54,11 @@ public class AtualizacaoService {
             int questionarioVersaoNumero, UUID questionarioVersaoId, String questionarioNome, JsonNode modelo, JsonNode respostas, Instant enviadaEm,
             Feedback feedback, Long versao, ResumoPeriodoService.Resumo resumo,
             /* Pontos de atenção congelados no envio (regras de atenção); nulo com a chave desligada ou antes do envio. */
-            List<AvaliadorDeAtencao.Fato> atencao) {
+            List<AvaliadorDeAtencao.Fato> atencao,
+            /* A ocorrência: o item (frequência) e a sequência dele; questionarioId é o do questionário respondido (só equipe). */
+            UUID itemId, AtualizacaoItem.Tipo tipo, Integer semanas, int sequencia, UUID questionarioId,
+            /* Só em GET /aluno/atualizacao e GET /alunos/{id}/atualizacao: as outras não enviadas (ver Outra); nas demais, nulo. */
+            List<Outra> outras) {
         /**
          * O que vai para o aluno: o nome do questionário é de trabalho do treinador ("Iniciantes", "Pós-lesão") e não sai; os
          * pontos de atenção também não (regras e pontos são material do treinador, D5).
@@ -49,10 +66,16 @@ public class AtualizacaoService {
         public Detalhe paraAluno() {
             return new Detalhe(id, pastaId, alunoId, nomeAluno, dataAtualizacao, fase, diasParaData, diasDeAtraso, atrasoAte,
                     atrasoMotivo, questionarioVersaoNumero, questionarioVersaoId, null, modelo, respostas, enviadaEm, feedback,
-                    versao, resumo, null);
+                    versao, resumo, null, itemId, tipo, semanas, sequencia, null, outras);
+        }
+        Detalhe comOutras(List<Outra> lista) {
+            return new Detalhe(id, pastaId, alunoId, nomeAluno, dataAtualizacao, fase, diasParaData, diasDeAtraso, atrasoAte,
+                    atrasoMotivo, questionarioVersaoNumero, questionarioVersaoId, questionarioNome, modelo, respostas, enviadaEm, feedback,
+                    versao, resumo, atencao, itemId, tipo, semanas, sequencia, questionarioId, lista);
         }
     }
     private final AtualizacaoRepository atualizacoes;
+    private final AtualizacaoItemRepository itens;
     private final QuestionarioResolver questionarios;
     private final PastaRepository pastas;
     private final PastaVigente vigente;
@@ -68,15 +91,18 @@ public class AtualizacaoService {
     private final AtencaoDaAtualizacao atencao;
     private final br.com.treinos.api.push.PushService push;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
-    public AtualizacaoService(AtualizacaoRepository atualizacoes, QuestionarioResolver questionarios,
+    private final jakarta.persistence.EntityManager entityManager;
+    public AtualizacaoService(AtualizacaoRepository atualizacoes, AtualizacaoItemRepository itens, QuestionarioResolver questionarios,
             PastaRepository pastas, PastaVigente vigente, AlunoRepository alunos,
             RegistroPesoRepository pesos, ResumoPeriodoService resumos, ValidadorAtualizacao validador, JsonMapper json,
             br.com.treinos.api.auth.UsuarioRepository usuarios, FotoService fotos,
             br.com.treinos.api.equipe.MembrosDoFiltro membros, ItensDoPlanoService itensDoPlano, AtencaoDaAtualizacao atencao,
-            br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria) {
+            br.com.treinos.api.push.PushService push, br.com.treinos.api.auditoria.Auditoria auditoria,
+            jakarta.persistence.EntityManager entityManager) {
+        this.entityManager = entityManager;
         this.atencao = atencao; this.push = push; this.auditoria = auditoria;
         this.usuarios=usuarios; this.fotos=fotos; this.membros=membros; this.itensDoPlano=itensDoPlano;
-        this.atualizacoes = atualizacoes; this.questionarios = questionarios; this.pastas = pastas;
+        this.atualizacoes = atualizacoes; this.itens = itens; this.questionarios = questionarios; this.pastas = pastas;
         this.vigente = vigente; this.alunos = alunos; this.pesos = pesos;
         this.resumos = resumos; this.validador = validador; this.json = json;
     }
@@ -86,11 +112,35 @@ public class AtualizacaoService {
     public Detalhe atualDoAluno(UUID alunoId) {
         exigirAluno(alunoId);
         PastaPlano pasta = pastaAtiva(alunoId);
-        Atualizacao atual = pasta == null ? null : atualizacoes.findByPastaId(pasta.getId()).orElse(null);
-        // Sem pasta, ou consultoria sem nenhum questionário de atualização (zerada, ou ainda sem criar): não há o que
-        // responder. Sem isto o pacote do aluno (GET /aluno/painel) inteiro dava 404 por causa do questionário.
-        if (pasta == null || !temModelo(pasta, atual)) return new Detalhe(null,null,alunoId,null,null,"NENHUMA",0,0,null,null,0,null,null,null,null,null,null,null,null,null);
-        return detalhe(pasta, atual);
+        List<Atualizacao> linhas = pasta == null ? List.of() : atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(pasta.getId());
+        LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
+        Atualizacao atual = OcorrenciasDaPasta.principal(linhas, a -> fase(hoje, a), Atualizacao::getDataAtualizacao,
+                a -> a.getFeedbackEm() != null && a.getFeedbackVistoEm() == null, false);
+        // Sem pasta, pasta sem ocorrência, ou consultoria sem nenhum questionário de atualização (zerada, ou ainda sem criar): não
+        // há o que responder. Sem isto o pacote do aluno (GET /aluno/painel) inteiro dava 404 por causa do questionário.
+        if (atual == null || !temModelo(pasta, atual)) return new Detalhe(null,null,alunoId,null,null,"NENHUMA",0,0,null,null,0,null,null,null,null,null,null,null,null,null,null,null,null,0,null,List.of());
+        return detalhe(pasta, atual).comOutras(outras(hoje, linhas, atual));
+    }
+
+    /** As não enviadas além da principal: as abertas ou atrasadas e a próxima de cada item, em ordem de data. */
+    private List<Outra> outras(LocalDate hoje, List<Atualizacao> linhas, Atualizacao principal) {
+        Map<UUID, AtualizacaoItem> porItem = new java.util.HashMap<>();
+        java.util.Set<UUID> comProxima = new java.util.HashSet<>();
+        List<Outra> lista = new java.util.ArrayList<>();
+        for (Atualizacao a : linhas) {
+            if (!"ABERTA".equals(a.getEstado()) || a.getId().equals(principal.getId())) continue;
+            String fase = fase(hoje, a);
+            boolean aberta = "ABERTA".equals(fase) || "ATRASADA".equals(fase);
+            if (!aberta && !comProxima.add(a.getItemId())) continue;
+            AtualizacaoItem item = porItem.computeIfAbsent(a.getItemId(), id -> itens.findById(id).orElse(null));
+            lista.add(new Outra(a.getId(), a.getDataAtualizacao(), a.getAtrasoAte(), fase, item == null ? null : item.getTipo(),
+                    item == null ? null : item.getSemanas()));
+        }
+        return lista;
+    }
+
+    private static String fase(LocalDate hoje, Atualizacao a) {
+        return RegrasAtualizacao.calcular(hoje, a.getDataAtualizacao(), a.getAtrasoAte(), a.getEstado()).fase();
     }
     private boolean temModelo(PastaPlano pasta, Atualizacao a) {
         try {
@@ -103,17 +153,15 @@ public class AtualizacaoService {
     @Transactional
     public Detalhe enviar(UsuarioAutenticado eu, EnviarRequest r) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
+        Atualizacao alvo = ocorrenciaDoPedido(alunoId, r.atualizacaoId(), r.pastaId());
         // Reenvio do que já foi gravado (rede caiu depois do commit) devolve o estado sem alterar nada,
         // mesmo que a pasta já tenha mudado; por isso vem antes da checagem de pasta vigente.
-        var jaEnviada = atualizacoes.findByPastaId(r.pastaId())
-                .filter(a -> a.getAlunoId().equals(alunoId) && !"ABERTA".equals(a.getEstado()));
-        if (jaEnviada.isPresent()) return detalhe(jaEnviada.get());
+        if (alvo != null && !"ABERTA".equals(alvo.getEstado())) return detalhe(alvo);
         PastaPlano pasta = exigirPastaAtiva(alunoId);
-        exigirAtual(pasta, r.pastaId());
-        Atualizacao atual = atualizacoes.findByPastaId(pasta.getId()).orElse(null);
-        // Dois envios simultâneos: o segundo espera a trava da pasta e encontra o primeiro já gravado.
-        if (atual != null && !"ABERTA".equals(atual.getEstado())) return detalhe(pasta, atual);
-        LocalDate data = atual == null ? pasta.getFim() : atual.getDataAtualizacao();
+        // Dois envios simultâneos: o segundo espera a trava da pasta e relê a linha, achando o primeiro já gravado (200).
+        Atualizacao atual = exigirAtual(pasta, releDepoisDaTrava(alvo));
+        if (!"ABERTA".equals(atual.getEstado())) return detalhe(pasta, atual);
+        LocalDate data = atual.getDataAtualizacao();
         if (LocalDate.now(Fuso.BRASILIA).isBefore(data.minusDays(1)))
             throw invalidos("data", "O formulário libera um dia antes da atualização.");
         var modelo = modelo(pasta, atual);
@@ -123,7 +171,6 @@ public class AtualizacaoService {
         // ITENS_DO_PLANO: o servidor confere os ids contra a versão publicada da pasta e grava o nome (lista lida só se preciso).
         JsonNode respostas = validador.validar(conteudo, r.respostas(), fotos.ligadas(), "ATUALIZACAO_INVALIDA",
                 LocalDate.now(Fuso.BRASILIA), itensDoPlano.da(alunoId, pasta, data));
-        if (atual == null) atual = new Atualizacao(alunoId,pasta.getId(),data);
         atual.enviar(json.writeValueAsString(respostas), Instant.now(), modelo.versaoId());
         atualizacoes.saveAndFlush(atual);
         ligarFotos(conteudo, respostas, alunoId, pasta.getId(), atual.getId());
@@ -131,8 +178,9 @@ public class AtualizacaoService {
         var respostaPeso = respostas.path(idDaPergunta(conteudo, "PESO"));
         if (respostaPeso.isNumber()) gravarPeso(eu, alunoId, data, respostaPeso.decimalValue());
         // Regras de atenção (R3): avaliadas e congeladas aqui, na mesma transação; o reenvio idempotente saiu lá em cima e não reavalia.
-        var fatos = atencao.avaliarEGravar(atual.getId(), alunoId, data, conteudo, respostas,
-                () -> resumos.calcular(alunoId, pasta.getInicio(), data).diasComTreino());
+        AtualizacaoItem item = item(atual);
+        var fatos = atencao.avaliarEGravar(atual.getId(), alunoId, modelo.questionarioId(), data, conteudo, respostas,
+                () -> resumos.calcular(alunoId, inicioDaJanela(pasta, item, data), data).diasComTreino());
         // R7: com algum ponto, o push ao responsável entra na fila nesta mesma transação (outbox; o rollback leva os dois).
         if (fatos != null && !fatos.isEmpty()) push.enfileirarAtencaoAoResponsavel(br.com.treinos.api.tenant.TenantContext.get(), alunoId);
         return detalhe(pasta,atual,fatos);
@@ -169,11 +217,11 @@ public class AtualizacaoService {
     @Transactional
     public Detalhe avisarAtraso(UsuarioAutenticado eu, AtrasoRequest r) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
+        Atualizacao alvo = ocorrenciaDoPedido(alunoId, r.atualizacaoId(), r.pastaId());
         PastaPlano pasta = exigirPastaAtiva(alunoId);
-        exigirAtual(pasta, r.pastaId());
-        Atualizacao atual = atualizacoes.findByPastaId(pasta.getId()).orElse(null);
+        Atualizacao atual = exigirAtual(pasta, releDepoisDaTrava(alvo));
         exigirNaoEnviada(atual);
-        LocalDate data = atual == null ? pasta.getFim() : atual.getDataAtualizacao();
+        LocalDate data = atual.getDataAtualizacao();
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         // Faixa de planejamento (C76) antes da regra data..data+15: com a data da pasta absurda, a janela também seria.
         FaixaDeData.exigir(hoje, "ATUALIZACAO_INVALIDA", FaixaDeData.PLANEJAMENTO.campo("novaData", "Nova data", r.novaData()));
@@ -182,7 +230,6 @@ public class AtualizacaoService {
             throw invalidos("novaData", "Escolha uma data de " + DATA_BR.format(minimo) + " até "
                     + DATA_BR.format(data.plusDays(RegrasAtualizacao.DIAS_MAXIMOS_DE_ATRASO)) + ".");
         }
-        if (atual == null) atual = new Atualizacao(alunoId,pasta.getId(),data);
         atual.avisarAtraso(r.novaData(),Buscas.opcional(r.motivo()),Instant.now());
         return detalhe(pasta,atualizacoes.saveAndFlush(atual));
     }
@@ -191,7 +238,8 @@ public class AtualizacaoService {
     @Transactional(readOnly = true)
     public List<Detalhe> doAluno(UUID alunoId) {
         exigirAluno(alunoId);
-        List<Atualizacao> lista = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId);
+        // As ABERTA vazias (ocorrências futuras ou sem aviso) não são histórico; como antes, só o que o aluno enviou ou avisou.
+        List<Atualizacao> lista = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).stream().filter(Atualizacao::isDadoDoAluno).toList();
         // Os pontos de atenção de todas numa consulta só (nulo com a chave desligada).
         var pontos = atencao.dasAtualizacoes(lista.stream().filter(AtualizacaoService::enviada).map(Atualizacao::getId).toList());
         return lista.stream()
@@ -243,9 +291,11 @@ public class AtualizacaoService {
      * Item das listas do treinador: sem modelo, respostas nem resumo (isso é do detalhe). {@code pontosDeAtencao}: quantos pontos
      * de atenção a atualização teve no envio; nulo com a chave desligada ou ainda não enviada (nunca um 0 inventado).
      * {@code pastaAnterior}: enviada de uma pasta que não é mais a vigente (só em "Para revisar"; a tela diz "Plano anterior").
+     * {@code tipo}/{@code semanas}: a frequência do item da ocorrência. O {@code id} nunca é nulo.
      */
     public record ItemDaLista(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
-            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior) { }
+            String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior,
+            AtualizacaoItem.Tipo tipo, Integer semanas) { }
     private record Classificada(LinhaAtualizacao linha, RegrasAtualizacao.Situacao regras, Long pontos) { }
     /**
      * Lista e contadores do painel saem da mesma consulta e da mesma classificação, para nunca divergirem.
@@ -309,7 +359,8 @@ public class AtualizacaoService {
         exigirPeriodo(f.de(), f.ate());
         return classificar(f).stream().filter(c -> pertence(situacao, c, f.de(), f.ate())).map(c -> new ItemDaLista(
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
-            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior())).toList();
+            c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior(),
+            c.linha().tipo(),c.linha().semanas() == null ? null : c.linha().semanas().intValue())).toList();
     }
     /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
     public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
@@ -317,7 +368,7 @@ public class AtualizacaoService {
     private static final int TAMANHO_MAXIMO = 100;
 
     /**
-     * Mais antiga primeiro (a que espera há mais tempo), desempate pelo nome do aluno e pela pasta (o id da atualização é nulo em quem ainda não tem linha), para a página nunca repetir
+     * Mais antiga primeiro (a que espera há mais tempo), desempate pelo nome do aluno e pelo id da ocorrência (há várias por pasta), para a página nunca repetir
      * nem pular linha. shortcut: classifica a lista toda em memória e recorta (a fase vem de {@code RegrasAtualizacao}, não de
      * SQL), como a lista inteira já fazia; passar para SQL se a consultoria chegar a milhares de alunos ativos.
      */
@@ -325,7 +376,7 @@ public class AtualizacaoService {
     public PaginaDeAtualizacoes pagina(String situacao, FiltroDaLista f, Integer pagina, Integer tamanho) {
         List<ItemDaLista> todos = new java.util.ArrayList<>(listar(situacao, f));
         todos.sort(java.util.Comparator.<ItemDaLista, LocalDate>comparing(ItemDaLista::dataAtualizacao, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
-            .thenComparing(i -> Buscas.semAcento(i.nomeAluno())).thenComparing(ItemDaLista::pastaId));
+            .thenComparing(i -> Buscas.semAcento(i.nomeAluno())).thenComparing(ItemDaLista::id));
         int tam = tamanho == null ? TAMANHO_DA_PAGINA : Math.max(1, Math.min(tamanho, TAMANHO_MAXIMO));
         long de = Math.min((long) Math.max(0, pagina == null ? 0 : pagina) * tam, todos.size());
         return new PaginaDeAtualizacoes(todos.subList((int) de, (int) Math.min(de + tam, todos.size())), todos.size());
@@ -369,7 +420,9 @@ public class AtualizacaoService {
      * a mesma consulta dos Números). Duas consultas por leitura, sem N+1.
      */
     private List<LinhaAtualizacao> linhas(List<LinhaAtualizacao> vigentes, UUID responsavelId) {
-        List<LinhaAtualizacao> todas = new java.util.ArrayList<>(vigentes.stream().filter(l -> !"ENVIADA".equals(l.estado())).toList());
+        // Aluno de pasta sem ocorrência (sem itens) só conta como "com pasta vigente"; não entra nas abas.
+        List<LinhaAtualizacao> todas = new java.util.ArrayList<>(vigentes.stream()
+                .filter(l -> l.temOcorrencia() && !"ENVIADA".equals(l.estado())).toList());
         todas.addAll(atualizacoes.enviadas(responsavelId));
         return todas;
     }
@@ -426,20 +479,46 @@ public class AtualizacaoService {
         if (pasta == null) throw new NaoEncontradoException("Atualização não encontrada.");
         return pastas.travarParaAtualizacao(pasta.getId()).orElseThrow(() -> new NaoEncontradoException("Atualização não encontrada."));
     }
-    /** Enviada: a versão fixada no envio. Aberta: a vigente (pasta, depois aluno, depois o padrão), resolvida na hora. */
+    /** Enviada: a versão fixada no envio. Aberta: a vigente (o do item, depois o do aluno, depois o padrão), resolvida na hora. */
     private QuestionarioResolver.Resolvida modelo(PastaPlano pasta, Atualizacao a) {
-        if (a != null && a.getQuestionarioVersaoId() != null) return questionarios.fixa(a.getQuestionarioVersaoId());
+        if (a.getQuestionarioVersaoId() != null) return questionarios.fixa(a.getQuestionarioVersaoId());
         var aluno = alunos.findById(pasta.getAlunoId()).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        return questionarios.vigente(pasta.getQuestionarioId(), aluno.getQuestionarioId());
+        AtualizacaoItem item = item(a);
+        return questionarios.vigente(item == null ? null : item.getQuestionarioId(), aluno.getQuestionarioId());
+    }
+    private AtualizacaoItem item(Atualizacao a) { return itens.findById(a.getItemId()).orElse(null); }
+    /** Janela dos dias com treino da ocorrência (D9): semanas ou mês do item; FIM e DATA, a pasta inteira. */
+    private static LocalDate inicioDaJanela(PastaPlano pasta, AtualizacaoItem item, LocalDate data) {
+        return item == null ? pasta.getInicio() : OcorrenciasDaPasta.inicioDaJanela(pasta.getInicio(), item.getTipo(), item.getSemanas(), data);
+    }
+    /**
+     * A ocorrência do pedido do aluno, ou nula: pelo id (só a dele) ou, no corpo antigo, a do "No fim do período" da pasta
+     * (D15). Sem nenhum dos dois, nula (vira 409 {@code ATUALIZACAO_NAO_ATUAL}).
+     */
+    private Atualizacao ocorrenciaDoPedido(UUID alunoId, UUID atualizacaoId, UUID pastaId) {
+        if (atualizacaoId != null) return atualizacoes.findById(atualizacaoId).filter(a -> a.getAlunoId().equals(alunoId)).orElse(null);
+        if (pastaId == null) return null;
+        return atualizacoes.doFimDaPasta(pastaId).stream().filter(a -> a.getAlunoId().equals(alunoId)).findFirst().orElse(null);
+    }
+    /**
+     * A linha foi lida antes da trava da pasta; um envio, aviso ou {@code sincronizar} simultâneo pode tê-la mudado ou apagado.
+     * Sai do contexto e é lida de novo do banco (apagada = nula, que vira 409).
+     */
+    private Atualizacao releDepoisDaTrava(Atualizacao alvo) {
+        if (alvo == null) return null;
+        entityManager.detach(alvo);
+        return atualizacoes.findById(alvo.getId()).orElse(null);
     }
     private Atualizacao buscar(UUID id) { return atualizacoes.findById(id).orElseThrow(() -> new NaoEncontradoException("Atualização não encontrada.")); }
     private void exigirAluno(UUID id) { Exigir.existe(alunos.findById(id), () -> new NaoEncontradoException("Aluno não encontrado.")); }
-    private static void exigirAtual(PastaPlano pasta, UUID pastaId) {
-        if (!pasta.getId().equals(pastaId))
+    /** Só uma ocorrência da pasta vigente aceita escrita; de outra pasta, de outro aluno ou apagada pelo sincronizar, 409. */
+    private static Atualizacao exigirAtual(PastaPlano pasta, Atualizacao alvo) {
+        if (alvo == null || !pasta.getId().equals(alvo.getPastaId()))
             throw new ConflictException("Esta atualização não é mais a atual. Recarregue.", "ATUALIZACAO_NAO_ATUAL");
+        return alvo;
     }
     private static void exigirNaoEnviada(Atualizacao a) {
-        if (a != null && !"ABERTA".equals(a.getEstado())) throw new ConflictException("Esta atualização já foi enviada.", "ATUALIZACAO_JA_ENVIADA");
+        if (!"ABERTA".equals(a.getEstado())) throw new ConflictException("Esta atualização já foi enviada.", "ATUALIZACAO_JA_ENVIADA");
     }
     private static boolean violou(DataIntegrityViolationException e, String restricao) {
         for (Throwable t = e; t != null; t = t.getCause())
@@ -451,22 +530,24 @@ public class AtualizacaoService {
         return new ValidacaoException("Confira os campos.", "ATUALIZACAO_INVALIDA", List.of(new ApiError.FieldError(campo,mensagem)));
     }
     private Detalhe detalhe(Atualizacao a) { return detalhe(pastas.findById(a.getPastaId()).orElseThrow(() -> new NaoEncontradoException("Atualização não encontrada.")),a); }
-    private static boolean enviada(Atualizacao a) { return a != null && !"ABERTA".equals(a.getEstado()); }
+    private static boolean enviada(Atualizacao a) { return !"ABERTA".equals(a.getEstado()); }
     /** Lê os pontos da atualização enviada; nada (nem leitura) com a chave desligada ou antes do envio. */
     private Detalhe detalhe(PastaPlano pasta, Atualizacao a) {
         var pontos = enviada(a) ? atencao.dasAtualizacoes(List.of(a.getId())) : null;
         return detalhe(pasta, a, pontos == null ? null : pontos.get(a.getId()));
     }
     private Detalhe detalhe(PastaPlano pasta, Atualizacao a, List<AvaliadorDeAtencao.Fato> pontos) {
-        LocalDate data = a == null ? pasta.getFim() : a.getDataAtualizacao();
-        var regras = RegrasAtualizacao.calcular(LocalDate.now(Fuso.BRASILIA),data,a == null ? null : a.getAtrasoAte(),a == null ? null : a.getEstado());
+        LocalDate data = a.getDataAtualizacao();
+        var regras = RegrasAtualizacao.calcular(LocalDate.now(Fuso.BRASILIA),data,a.getAtrasoAte(),a.getEstado());
         var modelo = modelo(pasta, a);
         var aluno = alunos.findById(pasta.getAlunoId()).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
-        String autor=a==null || a.getFeedbackPor()==null ? null : usuarios.findById(a.getFeedbackPor())
+        String autor=a.getFeedbackPor()==null ? null : usuarios.findById(a.getFeedbackPor())
                 .filter(u -> u.getConsultoriaId().equals(aluno.getConsultoriaId())).map(br.com.treinos.api.auth.Usuario::getNome).orElse(null);
-        var feedback = a == null || a.getFeedbackEm() == null ? null : new Feedback(a.getFeedback(),a.getFeedbackEm(),a.getFeedbackEditadoEm(),a.getFeedbackVistoEm() == null,autor);
-        return new Detalhe(a == null ? null : a.getId(),pasta.getId(),aluno.getId(),aluno.getNome(),data,regras.fase(),regras.diasParaData(),regras.diasDeAtraso(),
-            a == null ? null : a.getAtrasoAte(),a == null ? null : a.getAtrasoMotivo(),modelo.numero(),modelo.versaoId(),modelo.nome(),json.readTree(modelo.conteudo()),
-            a == null ? json.createObjectNode() : json.readTree(a.getRespostas()),a == null ? null : a.getEnviadaEm(),feedback,a == null ? null : a.getVersao(),resumos.calcular(aluno.getId(),pasta.getInicio(),data),pontos);
+        var feedback = a.getFeedbackEm() == null ? null : new Feedback(a.getFeedback(),a.getFeedbackEm(),a.getFeedbackEditadoEm(),a.getFeedbackVistoEm() == null,autor);
+        AtualizacaoItem item = item(a);
+        return new Detalhe(a.getId(),pasta.getId(),aluno.getId(),aluno.getNome(),data,regras.fase(),regras.diasParaData(),regras.diasDeAtraso(),
+            a.getAtrasoAte(),a.getAtrasoMotivo(),modelo.numero(),modelo.versaoId(),modelo.nome(),json.readTree(modelo.conteudo()),
+            json.readTree(a.getRespostas()),a.getEnviadaEm(),feedback,a.getVersao(),resumos.calcular(aluno.getId(),inicioDaJanela(pasta, item, data),data),pontos,
+            a.getItemId(), item == null ? null : item.getTipo(), item == null ? null : item.getSemanas(), a.getSequencia(), modelo.questionarioId(), null);
     }
 }

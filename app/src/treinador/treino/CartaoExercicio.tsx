@@ -40,6 +40,8 @@ export interface PropsDoCartaoExercicio {
   posicao: number;
   total: number;
   aberto: boolean;
+  /** Na coluna do inspetor: o cartão cresce até a base da linha (como `preencher` da refeição), com as séries recolhidas. */
+  preencher?: boolean;
   comProblema: boolean;
   config: Configuracao | null;
   /** Problemas do exercício que não são de uma série (`nome`, `videoUrl`, `cadencia`, `isometriaSegundos`): chave relativa a ele. */
@@ -233,6 +235,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         // barra do cartão da refeição na dieta (`CartaoRefeicao`, `BARRA_DA_REFEICAO`). É o único destaque de ação do
         // painel: a série aberta dentro dele usa só o fundo tingido. Com erro, o contorno fica vermelho e a faixa não muda.
         p.aberto ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null,
+        p.preencher ? { flexGrow: 1 } : null,
       ]}>
       {/* A faixa do exercício é mais forte que as de dentro dele (`faixaForte`), aberto ou fechado. */}
       <View nativeID={idDoExercicio(e.uid)} style={[estilos.topo, p.alca ? estilos.topoComAlca : null, { backgroundColor: cores.faixaForte },

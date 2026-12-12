@@ -108,7 +108,9 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
 
     // Unidade: a atual ao lado da quantidade, numa lista suspensa; nenhum chip de unidade. Opções em abas (19/11): a A
     // aberta mostra só os alimentos dela (g e ml); a fruta em "un" fica na aba B. Alimento em linha expansível (30/11): só
-    // a linha aberta tem a quantidade e a unidade; nasce aberta a primeira (o pão, em g) e o leite (ml) fica recolhido.
+    // a linha aberta tem a quantidade e a unidade; nada nasce aberto (11/12): aberta a primeira (o pão, em g), o leite (ml)
+    // fica recolhido.
+    await page.getByRole('button', { name: /^Pão fictício, (quantidade|falta a quantidade)/ }).click();
     await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Unidade: ml. Escolher.' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Unidade: un. Escolher.' })).toHaveCount(0);
@@ -132,6 +134,7 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(0);
     const abas = page.getByRole('tablist', { name: 'Opções de 07:00 · Café da manhã' });
     await abas.getByRole('tab', { name: /^Opção B,/ }).click();
+    await page.getByRole('button', { name: /^Fruta fictícia, (quantidade|falta a quantidade)/ }).click();
     await expect(page.getByRole('button', { name: 'Unidade: un. Escolher.' })).toHaveCount(1);
     await abas.getByRole('tab', { name: /^Opção A,/ }).click();
 
@@ -366,7 +369,9 @@ for (const largura of [390, 1280]) {
     // A refeição única nasce aberta (18/11: uma seção só abre sozinha), sem o clique que o celular pedia.
     await expect(page.getByRole('button', { name: 'Lanche, fechado' })).toHaveCount(0);
 
-    // Só o item da biblioteca sem conversão leva o aviso (o manual não); o aviso fica dentro da janela e não corta.
+    // Só o item da biblioteca sem conversão leva o aviso (o manual não); o aviso fica dentro da janela e não corta. O aviso
+    // é do formulário do alimento, e nada nasce aberto (11/12): abre a farinha.
+    await page.getByRole('button', { name: /^Farinha fictícia, / }).click();
     const aviso = page.getByText('Informe gramas por unidade no alimento');
     await expect(aviso).toHaveCount(1);
     await expect(aviso).toBeVisible();

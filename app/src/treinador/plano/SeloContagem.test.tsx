@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import { COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
 import { contagensDaSessao } from '../treino/ContadoresDoTreino';
-import { LinhaDeContagens, SeloContagem } from './SeloContagem';
+import { LinhaDeContagens, partesDaContagem, SeloContagem } from './SeloContagem';
 
 /**
  * Selo de contagem dos editores (10/12) e a variante "de trabalho" (11/12): o mesmo selo de categoria das Sessões, com a cor
@@ -82,5 +82,15 @@ describe('contagensDaSessao: os totais da sessão em selos (Resumo e cabeçalho 
     expect(selos().map((s) => s.props.texto)).toEqual(['6 exercícios', '25 séries', '9 de trabalho']);
     expect(selos()[2].props.categoria).toEqual(IDENTIFICACAO[COR_DO_WORKING_SET]);
     expect(raiz.root.findAll((x) => x.props.role === 'group' && x.props['aria-label'] === 'Totais da sessão' && typeof x.type !== 'string')).not.toHaveLength(0);
+  });
+});
+
+describe('faixa de colunas do Resumo da sessão (12/12)', () => {
+  it('o número em cima e o rótulo embaixo, com o mesmo texto do selo', () => {
+    expect(partesDaContagem('7 exercícios')).toEqual(['7', 'exercícios', true]);
+    expect(partesDaContagem('15 de trabalho')).toEqual(['15', 'de trabalho', true]);
+    expect(partesDaContagem('Cardio 20 min')).toEqual(['20 min', 'Cardio', false]);
+    expect(partesDaContagem('1.234 itens')).toEqual(['1.234', 'itens', true]);
+    expect(partesDaContagem('sem número')).toEqual(['sem número', '', true]);
   });
 });

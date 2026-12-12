@@ -340,7 +340,8 @@ public final class ImportadorDocx {
         };
     }
 
-    private static String sugerirNome(String nomeOriginal) {
+    /** Nome do modelo a partir do nome do arquivo (sem pasta e sem {@code .docx}/{@code .pdf}); também usado pelo PDF do contrato. */
+    public static String sugerirNome(String nomeOriginal) {
         if (nomeOriginal == null || nomeOriginal.isBlank()) {
             return "Modelo importado";
         }
@@ -349,8 +350,9 @@ public final class ImportadorDocx {
         if (ultimaBarra >= 0) {
             limpo = limpo.substring(ultimaBarra + 1);
         }
-        if (limpo.toLowerCase(Locale.ROOT).endsWith(".docx")) {
-            limpo = limpo.substring(0, limpo.length() - 5);
+        String minusculo = limpo.toLowerCase(Locale.ROOT);
+        if (minusculo.endsWith(".docx") || minusculo.endsWith(".pdf")) {
+            limpo = limpo.substring(0, limpo.lastIndexOf('.'));
         }
         limpo = limpo.replace('_', ' ').replaceAll("\\s+", " ").strip();
         if (limpo.isEmpty()) {

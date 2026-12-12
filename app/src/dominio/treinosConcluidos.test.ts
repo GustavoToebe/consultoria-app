@@ -2,7 +2,7 @@ import type { TreinoConcluidoDaLista } from '../api/tipos';
 import { enderecoDosConcluidos } from './painelDoInicio';
 import {
   consultaDosConcluidos, duracaoDaLinha, faladoDaLinha, filtrando, lerEnderecoDosConcluidos, quandoConcluiu, resumoDosConcluidos, seloDeRecorde,
-  sessaoDaLinha, seriesDaLinha,
+  chaveDaLinha, segmentosDoEsforco, seriesDoQuadro, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, textoDasNotasDoAluno, tomDoResultado,
 } from './treinosConcluidos';
 
 const ID = '11111111-2222-4333-8444-555555555555';
@@ -74,5 +74,35 @@ describe('treinos concluídos', () => {
     expect(seloDeRecorde(treino({ recordes: [recorde, recorde] }))).toBe('2 recordes');
     expect(faladoDaLinha(treino({ recordes: [recorde], comObservacao: true })))
       .toBe('Aluno Fictício, Segunda · Costas, concluído em 10/12 às 07:52, duração 52 min, 8 de 9 séries, 1 recorde, com observação. Abrir o registro');
+  });
+});
+
+describe('cores do registro aberto (11/12)', () => {
+  it('séries: completas (feitas ≥ previstas) verdes, incompletas âmbar, sem previsto neutras', () => {
+    expect(situacaoDasSeries({ seriesFeitas: 18, seriesPrevistas: 18 })).toBe('completas');
+    expect(situacaoDasSeries({ seriesFeitas: 14, seriesPrevistas: 23 })).toBe('incompletas');
+    expect(situacaoDasSeries({ seriesFeitas: 8, seriesPrevistas: null })).toBeNull();
+    expect([seriesDoQuadro({ seriesFeitas: 18, seriesPrevistas: 18 }), seriesDoQuadro({ seriesFeitas: 8, seriesPrevistas: null })]).toEqual(['18 de 18', '8']);
+  });
+
+  it('resultado: "Fiz tudo" sucesso, "Fiz em parte" atenção, sem resultado nada', () => {
+    expect(tomDoResultado('COMPLETA')).toBe('sucesso');
+    expect(tomDoResultado('PARCIAL')).toBe('atencao');
+    expect(tomDoResultado(null)).toBeNull();
+  });
+
+  it('esforço: 10 segmentos do verde ao vermelho, acesos até o valor; fora de 0 a 10 nada', () => {
+    expect(segmentosDoEsforco(9)).toEqual(['sucesso', 'sucesso', 'sucesso', 'sucesso', 'atencao', 'atencao', 'atencao', 'perigo', 'perigo', null]);
+    expect(segmentosDoEsforco(0)).toEqual(Array(10).fill(null));
+    expect(segmentosDoEsforco(10)?.at(-1)).toBe('perigo');
+    for (const fora of [null, undefined, -1, 11, 7.5]) expect(segmentosDoEsforco(fora)).toBeNull();
+  });
+
+  it('chip das notas e chave da linha', () => {
+    expect(textoDasNotasDoAluno(0)).toBeNull();
+    expect(textoDasNotasDoAluno(1)).toBe('1 nota do aluno');
+    expect(textoDasNotasDoAluno(2)).toBe('2 notas do aluno');
+    expect(chaveDaLinha(treino())).toBe('s1');
+    expect(chaveDaLinha(treino({}, { id: undefined }))).toBe(`${ID}:2026-12-10:u1`);
   });
 });

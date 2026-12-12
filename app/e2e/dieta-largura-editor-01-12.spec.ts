@@ -86,6 +86,9 @@ for (const contexto of ['aluno', 'modelo'] as const) {
       await expect(colunaDoTotal).toHaveCount(largura >= 1920 ? 1 : 0);
 
       // (a) A refeição (a primeira, aberta no inspetor): a tabela vai até a borda de dentro do cartão, sem vazio à direita.
+      // Os alimentos nascem recolhidos (11/12): abre o primeiro (o pão).
+      await page.getByRole('button', { name: /^Pão fictício, quantidade/ }).click();
+      await expect(page.getByTestId('alimento-aberto')).toBeVisible();
       const dentro = await conteudoDoCartao(page);
       const cabecalho = await caixa(page.getByTestId('cabecalho-dos-alimentos'));
       const aberto = await caixa(page.getByTestId('alimento-aberto'));

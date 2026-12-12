@@ -21,8 +21,9 @@ describe('colunasDosAssuntos', () => {
   it('quantas células de 240 px cabem, sem teto', () => {
     expect(colunasDosAssuntos(0, 12)).toBe(1);
     expect(colunasDosAssuntos(239, 12)).toBe(1);
-    expect(colunasDosAssuntos(492, 12)).toBe(2);
-    expect(colunasDosAssuntos(491, 12)).toBe(1);
+    // 2 × 240 + 12 de vão = 492, mais o 1 px que a `ui/Grade` desconta (Gustavo, 11/12).
+    expect(colunasDosAssuntos(493, 12)).toBe(2);
+    expect(colunasDosAssuntos(492, 12)).toBe(1);
     // 2236 px de coluna principal (3440 com o menu aberto e as perguntas ao lado): 8 colunas, antes paravam em 4.
     expect(colunasDosAssuntos(2236, 12)).toBe(8);
   });

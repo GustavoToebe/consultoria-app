@@ -3,6 +3,7 @@ import { FormularioAtualizacao } from '../../aluno/atualizacao/FormularioAtualiz
 import { useAtualizacao } from '../../aluno/atualizacao/useAtualizacao';
 import { dataParaTela } from '../../dominio/formatos';
 import { useAluno } from '../../offline/AlunoProvider';
+import { chaveDoRascunhoDaAtualizacao, lerRascunhoDaOcorrencia } from '../../offline/repositorioLocal';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
@@ -14,13 +15,14 @@ export default function AtualizacaoAluno() {
   const {id,atraso}=useLocalSearchParams<{id?:string;atraso?:string}>();
   const resultado=useAtualizacao(id);
   const {repositorio}=useAluno();
-  const pasta=resultado.dados?.pastaId;
-  // A chave do rascunho é a mesma do formulário (pasta, `versao` da linha e versão do questionário): toda remontagem
+  const atualizacao=resultado.dados;
+  const pasta=atualizacao?chaveDoRascunhoDaAtualizacao(atualizacao):null;
+  // A chave do rascunho é a mesma do formulário (ocorrência, `versao` da linha e versão do questionário): toda remontagem
   // (409, troca do questionário, pasta alterada) lê o rascunho de novo, senão o formulário voltaria com o rascunho da
   // abertura e perderia o que foi digitado. A conexão não entra: o rascunho é local e cair a rede não remonta a tela.
   const versao=resultado.dados?.questionarioVersaoId;
   const chave=pasta?`${pasta}:${resultado.dados?.versao}:${versao}`:null;
-  const rascunho=useCarregar(chave,async c=>({chave:c,valor:await repositorio.lerRascunhoAtualizacao(pasta!)}));
+  const rascunho=useCarregar(chave,async c=>({chave:c,valor:await lerRascunhoDaOcorrencia(repositorio,atualizacao!)}));
   return <Tela largura={720} rolar={false} bordas={['top']}>
     <Cabecalho titulo={`Atualização${resultado.dados?.dataAtualizacao?` · ${dataParaTela(resultado.dados.dataAtualizacao)}`:''}`}
       voltar="/aluno" />

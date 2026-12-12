@@ -26,6 +26,8 @@ interface Props {
   dataAtualizacao?: string | null;
   resumo?: Atualizacao['resumo'];
   carregarFotoDaEquipe?: (fotoId: string) => Promise<Blob>;
+  /** O último cartão cresce até a base da coluna (revisão com a prescrição ao lado: as duas colunas acabam juntas). */
+  esticarUltimo?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * e resposta embaixo; a partir dele, pergunta à esquerda em 40% até 320; 12 até o fio. Fotos (miniaturas que abrem) e
  * texto informativo não cabem num par: interrompem a lista entre dois fios.
  */
-export function LeituraDasRespostas({ modelo, respostas, dataAtualizacao, resumo, carregarFotoDaEquipe }: Props) {
+export function LeituraDasRespostas({ modelo, respostas, dataAtualizacao, resumo, carregarFotoDaEquipe, esticarUltimo }: Props) {
   const { escondidas, secoesEscondidas } = avaliarRespostas(modelo, respostas, true);
   const media = linhaDaMediaDeTreino(resumo);
   return <>
@@ -44,7 +46,7 @@ export function LeituraDasRespostas({ modelo, respostas, dataAtualizacao, resumo
     {modelo.secoes.map((secao, si) => {
       const escondida = secoesEscondidas.has(si);
       // Seção escondida: o motivo fica só no corpo (dizer "Não se aplica" também na faixa repetia a mensagem).
-      return <Cartao key={secao.uid ?? `${si}:${secao.titulo}`}
+      return <Cartao key={secao.uid ?? `${si}:${secao.titulo}`} style={esticarUltimo && si === modelo.secoes.length - 1 ? estilos.esticar : undefined}
         cabecalho={<CabecalhoDeGrupo titulo={secao.titulo}
           acoes={escondida ? undefined : <Texto variante="suave" numerico>{textoDasPerguntas(secao.perguntas)}</Texto>} />}>
         {escondida ? <Texto variante="suave">Seção que não se aplica, pelas respostas anteriores.</Texto> : <>
@@ -165,6 +167,7 @@ function GradeLida({ linhas }: { linhas: { id: string; linha: string; resposta: 
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   // O mesmo respiro das linhas da lista até o fio.
   bloco: { gap: espaco(1), paddingVertical: RESPIRO_DA_LEITURA },
   itensLidos: { gap: espaco(1) },

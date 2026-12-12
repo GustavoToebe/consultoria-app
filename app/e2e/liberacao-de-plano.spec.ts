@@ -35,6 +35,15 @@ const CONTEUDO: ConteudoDieta = {
 };
 
 /** Os outros planos da pasta, que a Folha de publicar lê para avisar do que ainda não foi ao aluno (hotfix 10/12). */
+/**
+ * O treino da pasta que o editor da dieta pré-carrega em segundo plano depois de pronto (11/12, troca sem piscar): o plano
+ * e a biblioteca de exercícios, para o seletor abrir o treino na hora.
+ */
+const PRE_CARGA_DO_TREINO = (treino: PlanoResumo): RespostasApi => ({
+  [`GET /planos-treino/${treino.id}`]: { corpo: { plano: treino, rascunho: { sessoes: [] }, versoes: [] } },
+  'GET /exercicios': { corpo: [] },
+});
+
 const SEM_OUTROS_PLANOS: RespostasApi = {
   [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [] },
   [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
@@ -152,6 +161,7 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR', 'TREINO_LER'], {
       ...SEM_OUTROS_PLANOS,
       [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      ...PRE_CARGA_DO_TREINO(treinoEmRascunho),
       [`GET /planos-dieta/${DIETA_ID}`]: (_p, route) => json(route, detalhe()),
       [`POST /planos-dieta/${DIETA_ID}/publicar`]: (_p, route) => {
         plano = { ...plano, versaoPublicada: 2, versaoLiberada: 2, rascunhoAlteradoDepoisDePublicar: false, versao: 4 };
@@ -180,6 +190,7 @@ for (const largura of [390, 1280]) {
     const { pedidos, naoTratadas, errosDaPagina } = await abrir(page, ['TREINO_LER', 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'], {
       [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [pasta] },
       [`GET /alunos/${ALUNO_ID}/planos-treino`]: { corpo: [treinoEmRascunho] },
+      ...PRE_CARGA_DO_TREINO(treinoEmRascunho),
       [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: [dieta] },
       [`GET /alunos/${ALUNO_ID}/planos-mobilidade`]: { corpo: [] },
       [`GET /planos-dieta/${DIETA_ID}`]: { corpo: { plano: dieta, rascunho: CONTEUDO, versoes: [] } },
@@ -215,11 +226,16 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Pasta de 26/11 a 10/12' });
     await expect(folha.getByText('Agendado para 01/12', { exact: true })).toBeVisible();
 
-    // No rodapé fixo da Folha: "Quando o aluno vê" (Agora · Agendar), a data ao lado e o interruptor do aviso.
-    await folha.getByRole('radio', { name: 'Agendar', exact: true }).click();
-    await folha.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
-    await folha.getByRole('switch', { name: 'Avisar o aluno quando liberar' }).click();
-    // Com "Agendar", o botão diz "Agendar publicação (N)" (11/12).
+    // No rodapé fixo da Folha (11/12, tarde): o ▾ do botão dividido abre "Agendar…", a data vai no popover e vira o selo da
+    // barra; o interruptor do aviso tem o rótulo fixo.
+    await folha.getByRole('button', { name: 'Mais opções de publicação' }).click();
+    await page.getByRole('menuitem', { name: 'Agendar…' }).click();
+    const popover = page.getByRole('dialog', { name: 'Agendar publicação' });
+    await popover.getByRole('textbox', { name: 'Liberar em' }).fill('30/11/2026');
+    await popover.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
+    await expect(folha.getByTestId('selo-da-data')).toContainText('30/11');
+    await folha.getByRole('switch', { name: 'Avisar o aluno', exact: true }).click();
+    // Com a data, o botão diz "Agendar publicação (N)" (11/12).
     await folha.getByRole('button', { name: 'Agendar publicação (1) da pasta de 26/11 a 10/12' }).click();
     // O resultado sai no aviso da tela, numa frase só com o agendado que ficou como estava.
     await expect(page.getByText('Dieta publicada. 1 plano sem alteração. Agendado para 30/11: até lá, o aluno continua com o que já via.')).toBeVisible();

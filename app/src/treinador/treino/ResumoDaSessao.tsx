@@ -1,23 +1,24 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
-import { nomesCurtosDosTipos, SEM_GRUPO, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
+import { nomesCurtosDosTipos, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { textoDosPontos, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
+import type { CardioDoResumo } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { Alerta } from '../../ui/Estados';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { sobre } from '../../ui/sobre';
-import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
 import { LinhaDeContagens } from '../plano/SeloContagem';
 import { contagensDaSessao } from './ContadoresDoTreino';
+import { BlocoDoCardio, SeriesPorGrupo, SeriesPorTipo } from './PecasDoResumo';
 
 /** Quantos pontos aparecem listados; o resto vira "e mais N" (a lista inteira está no selo das Sessões). */
 const PONTOS_VISIVEIS = 5;
 
 interface Props {
-  resumo: ResumoDaSessaoPorContagem;
+  /** Com `cardio` (o `resumoDoTreino` da sessão, 11/12), o bloco "Cardio" quando a sessão tem cardio; sem cardio, ele não aparece. */
+  resumo: ResumoDaSessaoPorContagem & { cardio?: CardioDoResumo };
   /** Pontos para revisar da sessão (`pontosDaSessao`): "Agachamento livre · Série 5 sem descanso". Vazio, o bloco some. */
   pontos?: readonly PontoParaRevisar[];
   /** Tocar num ponto abre a série dele (o editor seleciona o exercício e a aba do bloco). Sem ele, os pontos são só texto. */
@@ -41,6 +42,7 @@ interface Props {
  * cor de identificação, não de situação); lista vazia é "—". Sessão sem exercício não mostra nada.
  */
 export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho }: Props) {
+  const { cores } = useTema();
   if (resumo.exercicios === 0) return null;
   const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} />;
   const curtos = nomesCurtosDosTipos(resumo.porTipo.map((t) => t.nome || t.codigo));
@@ -49,14 +51,19 @@ export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, se
     : resumo.porTipo.map((t, i) => `${t.quantidade} ${curtos[i]}`).join(', ');
   return (
     <View style={estilos.resumo}>
-      {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). */}
-      {compacto ? null : <LinhaDeContagens rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
+      {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). Na coluna, uma faixa de colunas iguais
+          (12/12: os selos quebravam o "de trabalho" sozinho na linha de baixo). */}
+      {compacto ? null : <LinhaDeContagens forma="colunas" rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
       {pontos.length ? <PontosParaRevisar pontos={pontos} aoAbrir={aoAbrirPonto} /> : null}
       {compacto ? (
         <SecaoRecolhivel titulo={semTipos ? 'Séries por grupo' : 'Séries por tipo e por grupo'} nivel={4} resumo={resumoRecolhido || undefined}>
           {detalhe}
         </SecaoRecolhivel>
       ) : detalhe}
+      {/* Cardio (11/12): fora do recolhível da faixa, à vista como os pontos; só com cardio na sessão. */}
+      {resumo.cardio?.sessoes ? (
+        <View style={[estilos.cardio, { borderTopColor: cores.divisor }]}><BlocoDoCardio cardio={resumo.cardio} /></View>
+      ) : null}
     </View>
   );
 }
@@ -81,51 +88,16 @@ function PontosParaRevisar({ pontos, aoAbrir }: { pontos: readonly PontoParaRevi
 }
 
 function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean }) {
-  const { cores, identificacao, variante } = useTema();
-  const maior = Math.max(1, ...resumo.porGrupoMuscular.map((g) => g.seriesDeTrabalho));
+  const { cores } = useTema();
   return (
     <View style={[estilos.bloco, coluna ? estilos.blocoEmColuna : null, { borderTopColor: cores.divisor }]}>
       {semTipos ? null : <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
         <Texto variante="rotulo" cor="suave">Séries por tipo</Texto>
-        {resumo.porTipo.length ? (
-          <View style={estilos.tipos}>
-            {resumo.porTipo.map((t) => {
-              const chave = corDoTipoDeSerie(t.codigo, null);
-              const cor = chave ? identificacao[chave].cor : null;
-              const p = cor ? superficiePintada(cor, cores.superficie2, variante, cores) : null;
-              return (
-                <View key={t.codigo} style={[estilos.tipo, coluna ? estilos.tipoEmColuna : null, { borderColor: p?.borda ?? cores.divisor }, p ? fundoPintado(p) : { backgroundColor: cores.superficie2 }]}
-                  accessible accessibilityLabel={`${t.nome || t.codigo}: ${t.quantidade}`}>
-                  <View style={estilos.cabecaDoTipo}>
-                    {cor ? <View style={[estilos.bolinha, { backgroundColor: cor, boxShadow: `0px 0px 10px ${cor}` }]} /> : null}
-                    <Texto variante="pequeno" numberOfLines={1} style={estilos.flexivel}>{t.nome || t.codigo}</Texto>
-                  </View>
-                  <Texto numerico cor={p?.texto} style={estilos.numeroDoTipo}>{t.quantidade}</Texto>
-                </View>
-              );
-            })}
-          </View>
-        ) : <Texto variante="suave">—</Texto>}
+        <SeriesPorTipo porTipo={resumo.porTipo} coluna={coluna} />
       </View>}
       <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
         <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
-        {resumo.porGrupoMuscular.length ? (
-          <View style={estilos.grupos}>
-            {resumo.porGrupoMuscular.map((g) => {
-              // "Sem grupo" (11/12, sempre o último): a barra e o número em tom suave, para não parecer mais um grupo muscular.
-              const semGrupo = g.grupo === SEM_GRUPO;
-              return (
-                <View key={g.grupo} style={[estilos.grupo, coluna ? estilos.grupoEmColuna : null]} accessible accessibilityLabel={`${g.grupo}: ${g.seriesDeTrabalho}`}>
-                  <Texto variante="pequeno" cor="suave" numberOfLines={1} style={estilos.nomeDoGrupo}>{g.grupo}</Texto>
-                  <View style={[estilos.trilho, { backgroundColor: cores.superficie2 }]}>
-                    <View style={[estilos.barra, { width: `${(g.seriesDeTrabalho / maior) * 100}%`, backgroundColor: semGrupo ? cores.bordaCampo : identificacao.CIANO.cor }]} />
-                  </View>
-                  <Texto numerico cor={semGrupo ? 'suave' : undefined} style={estilos.valor}>{g.seriesDeTrabalho}</Texto>
-                </View>
-              );
-            })}
-          </View>
-        ) : <Texto variante="suave">—</Texto>}
+        <SeriesPorGrupo grupos={resumo.porGrupoMuscular} coluna={coluna} />
       </View>
     </View>
   );
@@ -133,27 +105,13 @@ function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSe
 
 const estilos = StyleSheet.create({
   resumo: { gap: espaco(1.5) },
+  cardio: { borderTopWidth: 1, paddingTop: espaco(1.5) },
   // Faixa: tipo e grupo lado a lado quando cabem, um embaixo do outro no celular. Coluna (320 px): sempre empilhados.
   bloco: { borderTopWidth: 1, paddingTop: espaco(1.5), flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3) },
   blocoEmColuna: { flexDirection: 'column', flexWrap: 'nowrap' },
   parte: { flexGrow: 1, flexBasis: 300, minWidth: 0, gap: espaco(1) },
   // Empilhadas, a base de 300 viraria altura (um vão de ~100 px sob os ladrilhos e a coluna fixa mais alta que a janela).
   parteEmColuna: { flexGrow: 0, flexBasis: 'auto' },
-  tipos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  tipo: { flexGrow: 1, flexBasis: 100, minWidth: 90, borderWidth: 1, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1.5), gap: 2 },
-  // 2 × 2 na coluna: duas por linha, a ímpar estica.
-  tipoEmColuna: { flexBasis: '40%', minWidth: 0 },
-  cabecaDoTipo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
-  bolinha: { width: 7, height: 7, borderRadius: 4 },
-  flexivel: { flexShrink: 1 },
-  numeroDoTipo: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 28 },
-  grupos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1) },
-  grupo: { flexGrow: 1, flexBasis: 220, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: espaco(1.25) },
-  grupoEmColuna: { flexBasis: '100%' },
-  nomeDoGrupo: { width: 96 },
-  trilho: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  barra: { height: 6, borderRadius: 3 },
-  valor: { fontFamily: fontes.semi, minWidth: 18, textAlign: 'right' },
   // Alvo de 44 px (WCAG 2.5.8 pede 24; o projeto usa 44); recuo negativo para o texto alinhar com o título do alerta.
   ponto: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(0.75), marginHorizontal: -espaco(0.75) },
 });

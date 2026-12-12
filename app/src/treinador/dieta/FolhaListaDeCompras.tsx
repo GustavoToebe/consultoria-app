@@ -1,5 +1,5 @@
 import { FileDown } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { consultoria } from '../../api/rotas';
@@ -9,17 +9,21 @@ import {
   alimentosDaDieta,
   comFatoresDaBiblioteca,
   listaDeCompras,
+  mudancasNaLista,
   NOTA_DA_LISTA_TREINADOR,
   NOTA_DA_PREVIA,
+  escolhasDaLista,
   textoDoPeriodo,
   textosDasOpcoes,
   type EscolhasDeOpcao,
+  type LinhaDaLista,
   type PeriodoDaLista,
 } from '../../dominio/listaDeCompras';
 import { imprimir } from '../../pdf/imprimir';
 import { logoComoDataUri } from '../../pdf/logo';
 import { documentoListaDeCompras } from '../../pdf/pdfListaDeCompras';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -28,20 +32,30 @@ import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { EscolhaDoPeriodo, ListaDeCompras, OpcoesDaLista, textoDasVariacoes } from '../../ui/ListaDeCompras';
+import { EscolhaDoPeriodo, ListaDeCompras, textoDasVariacoes } from '../../ui/ListaDeCompras';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { buscarFatores } from './buscarFatores';
 import { DicaDaPrevia } from './DicaDaPrevia';
+import { OpcoesDaPrevia } from './OpcoesDaPrevia';
+
+/** Corpo da folha a partir do qual as opções e a lista ficam lado a lado (35% | 65%); abaixo, empilham. */
+const LARGURA_DAS_COLUNAS = 640;
+/** Quanto dura o destaque das linhas que a troca de opção mexeu. */
+const DURACAO_DO_DESTAQUE = 1000;
 
 /**
  * Prévia da lista de compras no editor da dieta (plano do aluno ou modelo do Planejamento), para o treinador conferir
  * antes de publicar. Calcula sobre o conteúdo da tela, mesmo não salvo, com os fatores **atuais** da biblioteca
  * (buscados ao abrir a folha: o rascunho não os guarda); a lista do aluno sai dos fatores copiados na publicação.
- * Folha média (26/11): numa linha, o selo "Prévia" com o ⓘ (as notas da prévia e do cálculo estimado), a contagem e o
- * período; a escolha da opção por refeição logo abaixo, quando há; os grupos em `ui/ListaDeCompras`; no rodapé fixo,
- * "Baixar PDF da lista" à esquerda e "Fechar" à direita. Período e opções são estado da folha, não ficam salvos.
+ * Folha média (26/11; duas colunas em 12/12): numa linha, o selo "Prévia" com o ⓘ (as notas da prévia e do cálculo
+ * estimado), a contagem e, à direita, o período; embaixo, "Opções das refeições" (`OpcoesDaPrevia`, ~35%) ao lado da lista
+ * (`ui/ListaDeCompras`, ~65%), empilhadas abaixo de 640 px de corpo e a lista na largura toda quando nenhuma refeição tem
+ * escolha. Uma rolagem só, a do corpo da folha. Trocar a opção acende por 1 s as linhas que entraram ou mudaram e mostra
+ * riscadas as que saíram. No rodapé fixo, "Baixar PDF da lista" à esquerda e "Fechar" à direita. Período e opções são
+ * estado da folha, não ficam salvos.
  */
 export function FolhaListaDeCompras({
   conteudo,
@@ -57,17 +71,40 @@ export function FolhaListaDeCompras({
   aoFechar: () => void;
 }) {
   const { avisar } = useAviso();
+  const { cores } = useTema();
   const { temFuncionalidade } = useSessao();
   const [periodo, setPeriodo] = useState<PeriodoDaLista>('semana');
   const [escolhas, setEscolhas] = useState<EscolhasDeOpcao>({});
   const [gerando, setGerando] = useState(false);
   const [dicaAberta, setDicaAberta] = useState(false);
+  const [dicaDasOpcoes, setDicaDasOpcoes] = useState(false);
+  const [mudancas, setMudancas] = useState<{ mudaram: Set<string>; saidas: LinhaDaLista[] } | null>(null);
+  const { largura, aoMedir } = useFaixaDeLargura();
   const ids = alimentosDaDieta(conteudo);
   // A folha cobre o editor: o conteúdo não muda enquanto ela está aberta, então a chave só serve para buscar uma vez.
   const fatores = useCarregar(ids.length ? ids.join(',') : null, () => buscarFatores(ids));
   const prontos = ids.length ? fatores.dados : [];
   const base = !fatores.erro && prontos ? comFatoresDaBiblioteca(conteudo, prontos) : null;
   const linhas = base ? listaDeCompras(base, escolhas, periodo) : [];
+
+  // O destaque apaga sozinho; trocar de novo antes do fim recomeça a contagem (o efeito anterior é limpo).
+  useEffect(() => {
+    if (!mudancas) return undefined;
+    const t = setTimeout(() => setMudancas(null), DURACAO_DO_DESTAQUE);
+    return () => clearTimeout(t);
+  }, [mudancas]);
+
+  const mudarEscolhas = (novas: EscolhasDeOpcao) => {
+    if (base) setMudancas(mudancasNaLista(linhas, listaDeCompras(base, novas, periodo)));
+    setEscolhas(novas);
+  };
+  // O período muda todos os números: não é a troca de opção que o destaque mostra.
+  const mudarPeriodo = (novo: PeriodoDaLista) => {
+    setMudancas(null);
+    setPeriodo(novo);
+  };
+  const comOpcoes = !!base && escolhasDaLista(base).length > 0;
+  const lado = largura >= LARGURA_DAS_COLUNAS;
 
   const pdf = async () => {
     if (!base) return;
@@ -121,16 +158,24 @@ export function FolhaListaDeCompras({
           {linhas.length ? <Texto variante="suave" numerico accessibilityLiveRegion="polite">{`${contagemDoGrupo(linhas.length)} · ${textoDoPeriodo(periodo)}`}</Texto> : null}
         </View>
         {/* Lista vazia: o período não muda nada (o vazio diz por quê). */}
-        {linhas.length ? <EscolhaDoPeriodo periodo={periodo} aoMudar={setPeriodo} /> : null}
+        {linhas.length ? <EscolhaDoPeriodo periodo={periodo} aoMudar={mudarPeriodo} /> : null}
       </View>
       {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
       {!fatores.erro && !base ? <Esqueleto /> : null}
-      {base ? (
-        <>
-          <OpcoesDaLista conteudo={base} escolhas={escolhas} aoMudarEscolhas={setEscolhas} />
-          <View style={estilos.lista}><ListaDeCompras linhas={linhas} /></View>
-        </>
-      ) : null}
+      {/* Medido sempre (também carregando), para as colunas já nascerem no lugar quando a lista chega. */}
+      <View onLayout={aoMedir} style={[estilos.corpo, lado && comOpcoes && estilos.lado]}>
+        {base && comOpcoes ? (
+          // A coluna estica até a base da lista, com o fio à direita: a separação das duas, sem vão solto embaixo das opções.
+          <View style={[lado && [estilos.colunaDasOpcoes, { borderRightColor: cores.divisor }], dicaDasOpcoes && estilos.porCima]}>
+            <OpcoesDaPrevia conteudo={base} escolhas={escolhas} aoMudar={mudarEscolhas} aoMudarDica={setDicaDasOpcoes} />
+          </View>
+        ) : null}
+        {base ? (
+          <View style={lado && comOpcoes ? estilos.colunaDaLista : null}>
+            <ListaDeCompras linhas={linhas} mudaram={mudancas?.mudaram} saidas={mudancas?.saidas} />
+          </View>
+        ) : null}
+      </View>
     </Folha>
   );
 }
@@ -140,5 +185,8 @@ const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
   porCima: { zIndex: 10 },
   resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5) },
-  lista: { paddingTop: espaco(1) },
+  corpo: { paddingTop: espaco(1), gap: espaco(3) },
+  lado: { flexDirection: 'row', alignItems: 'stretch' },
+  colunaDasOpcoes: { flexBasis: '35%', flexGrow: 0, flexShrink: 0, paddingRight: espaco(2), borderRightWidth: 1 },
+  colunaDaLista: { flex: 1, minWidth: 0 },
 });

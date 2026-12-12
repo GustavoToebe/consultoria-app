@@ -18,12 +18,14 @@ import { VariacoesDaDieta } from './VariacoesDaDieta';
  * ("Mesma dieta todos os dias · Água —", `resumoDaConfiguracaoDaDieta`). Aberta: título (com o período da pasta na dica, 10/12), objetivo,
  * data de início, profissional e água por dia (configuração, não resumo: saiu do Total do dia) e os "Dias da semana" da
  * variação aberta. As abas das variações e o aviso dos dias ficam fora, à vista (`VariacoesNoTopo`). O modelo não tem
- * data de início (C59). Nasce fechada; `aberta` abre na montagem (quem monta remonta por `key` para abrir).
+ * data de início (C59). Nasce fechada (11/12); `aberta` abre na montagem (quem monta remonta por `key` para abrir).
  */
-export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, aoMudar, variacao, aoAbrirVariacao, comDesfazer }: {
+export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, variacao, aoAbrirVariacao, comDesfazer }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoDieta>>;
   modelo: boolean;
   aberta?: boolean;
+  /** Caminho do problema que a abriu: o campo dele recebe o foco. */
+  focar?: string | null;
   /** Campos da raiz (objetivo, data, profissional, água), pelo `mudar` do editor (que completa os nomes das refeições). */
   aoMudar: (parcial: Partial<ConteudoDieta>) => void;
   variacao: VariacaoDaDieta | null;
@@ -39,7 +41,8 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, aoM
       modelo={modelo}
       // Plano de pasta (10/12, como o treino): o período na dica do Título, sem a linha solta "Período: …".
       periodoNaDica
-      recolhido={!aberta}
+      aberta={aberta}
+      focar={focar}
       descricao="Título, período, objetivo, profissional, água por dia e dias da semana da dieta."
       resumo={resumoDaConfiguracaoDaDieta(c)}>
       <CamposDaDieta conteudo={c} aoMudar={aoMudar} modelo={modelo} />

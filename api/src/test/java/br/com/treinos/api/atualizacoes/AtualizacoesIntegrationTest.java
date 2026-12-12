@@ -381,7 +381,7 @@ class AtualizacoesIntegrationTest extends AbstractIntegrationTest {
         return new UUID[]{q,v};
     }
     private void escolherNoAluno(UUID questionario) { banco.update("update aluno set questionario_id=? where id=?",questionario,aluno); }
-    private void escolherNaPasta(String pasta,UUID questionario) { banco.update("update pasta_plano set questionario_id=? where id=?",questionario,UUID.fromString(pasta)); }
+    private void escolherNaPasta(String pasta,UUID questionario) { banco.update("update atualizacao_item set questionario_id=? where pasta_id=? and tipo='FIM'",questionario,UUID.fromString(pasta)); }
     private String nomeDoQuestionario() throws Exception { return api.get("/alunos/"+aluno+"/atualizacao",treinador,200).path("questionarioNome").asString(); }
     private Map<String,Object> envioComVersao(String pasta,UUID versao,Map<String,Object> respostas) {
         return Map.of("pastaId",pasta,"questionarioVersaoId",versao.toString(),"respostas",respostas);

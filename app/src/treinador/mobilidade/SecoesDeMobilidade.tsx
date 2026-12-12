@@ -244,6 +244,8 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     if (sobre && i === 0) { setSobreAberto(true); setFocoNoSobre((f) => ({ alvo: 'titulo', vez: (f?.vez ?? 0) + 1 })); return; }
     const sec = mob.secoes[i - antesDasSecoes];
     if (!sec) return;
+    // Trocar de seção deixa os itens recolhidos (11/12): voltar não reabre o que estava aberto.
+    if (sec.uid !== escolhida?.uid) setItemAberto(null);
     setEscolhidaUid(sec.uid); setItemNovo(null);
     // Com o índice grudado, escolher com a página rolada deixava o topo da seção nova acima da janela.
     if (web) setTimeout(() => mostrarAbaixoDaBarra(idDaSecao(sec.uid)), ESPERA_DA_SELECAO);

@@ -18,6 +18,12 @@ const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
 const MODELO_VER = 'treinador/planejamento/modelo/[id]/index';
 const QUESTIONARIO = 'treinador/planejamento/questionario/[id]';
 const PERFIL = 'treinador/equipe/perfis/[id]';
+/**
+ * Editar layout (pedido de 11/12, item 3): o campo da mensagem e a conversa/folha da prévia ocupam a altura da coluna. Com o
+ * texto curto, o vazio é o interior do campo editável e o fundo do chat (ou o papel), não faixa da página; mesmo caso da
+ * margem da folha A4 em "Documentos · Personalizar".
+ */
+const EDITOR_NA_ALTURA = 'campo da mensagem e prévia (chat ou folha) na altura da coluna, como pedido em 11/12: o vazio é o interior do campo e o fundo da conversa/folha';
 
 const planejamento = (aba: string, pronta: RegExp): RotaDoPainel =>
   ({ arquivo: PLANEJAMENTO, nome: `Planejamento · ${aba}`, caminho: `/treinador/planejamento?aba=${aba.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
@@ -25,6 +31,9 @@ const modelo = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel
   ({ arquivo: MODELO_ID, nome: `Modelo · ${nome}`, caminho: `/treinador/planejamento/modelo/${id}/editar`, api: ROTAS_DO_PLANEJAMENTO, pronta });
 const modeloVer = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: MODELO_VER, nome: `Modelo · ${nome} · visualização`, caminho: `/treinador/planejamento/modelo/${id}`, api: ROTAS_DO_PLANEJAMENTO, pronta });
+/** Os painéis `chaves` já recolhidos neste aparelho (a preferência `paineisRecolhidos`), antes de abrir a rota. */
+const recolhidos = (...chaves: string[]) => (page: Page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
+  [TREINADOR.id, chaves] as const);
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 /** O item aberto da mobilidade (11/12): abre o 1º item da seção em edição; a medida vê os campos na largura do item. */
@@ -57,6 +66,8 @@ export const ROTAS_B: RotaDoPainel[] = [
   modelo('Receita de séries', MODELO.SERIES.id, /85% a 90% da WS/),
   modelo('Metodologia', MODELO.METODOLOGIA.id, 'Top set'),
   modelo('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
+  { ...modelo('Dieta · lista recolhida', MODELO.PLANO_DIETA.id, /Lanche da tarde/), preparar: recolhidos('editor:lista-de-refeicoes') },
+  { ...modelo('Dieta · resumo da semana recolhido', MODELO.PLANO_DIETA.id, /Lanche da tarde/), preparar: recolhidos('editor:resumo-da-semana-dieta') },
   modelo('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
   modelo('Pacote', MODELO.PASTA_PLANO.id, /Mobilidade fictícia geral/),
   modelo('Mobilidade', MODELO.MOBILIDADE.id, /Quadril/),
@@ -84,6 +95,25 @@ export const ROTAS_B: RotaDoPainel[] = [
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:lista-de-exercicios', 'editor:adicionar-exercicio', 'editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  // A coluna da lista da dieta recolhida (12/12): o trilho com os números; a refeição fica com a largura.
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · lista recolhida', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:lista-de-refeicoes') },
+  // O "Resumo da semana" da dieta recolhido (12/12): só a faixa com os selos.
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:resumo-da-semana-dieta') },
+  // 12/12: a folha "Lista de compras" aberta, medida por dentro: opções das refeições (~35%) ao lado da lista (~65%). Sem
+  // grupo nos fatores (`GET /alimentos/fatores` vazio), os 10 itens caem num grupo só, o caso em que sobrava a metade direita.
+  {
+    arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · Lista de compras', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
+        await page.getByRole('dialog', { name: 'Lista de compras' }).getByText('Itens da lista', { exact: true }).waitFor();
+      },
+    },
+  },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
   // O item aberto (11/12): os campos na largura toda do item; com vídeo no 1º item, também a linha Vídeo | miniatura.
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade · item aberto', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`,
@@ -91,6 +121,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   // ---- Visualização do plano do aluno (Frente 4, `/:id`): o treino já com a tela própria (passo 2); dieta e mobilidade
   // ainda com a leitura de antes, até os passos 4 e 5 ----
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura' },
+  // O "Resumo da semana" na visualização (12/12) recolhido: só a faixa com os selos.
+  { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo da semana recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES,
+    pronta: 'Somente leitura', preparar: recolhidos('editor:resumo-da-semana') },
   // O "Resumo da sessão" recolhido: o botão de expandir vai ao cabeçalho da sessão e a grade fica com a largura toda.
   { arquivo: 'treinador/treinos/[id]/index', nome: 'Plano · Treino · visualização · resumo recolhido', caminho: `/treinador/treinos/${PLANO_ID.treino}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
@@ -103,6 +136,8 @@ export const ROTAS_B: RotaDoPainel[] = [
       [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
   // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
+  { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    preparar: recolhidos('editor:resumo-da-semana-dieta') },
   modeloVer('Dieta', MODELO.PLANO_DIETA.id, /Lanche da tarde/),
   modeloVer('Refeição', MODELO.REFEICAO.id, /Frango fictício/),
 
@@ -131,6 +166,16 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
+  // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa
+  // interna aceita é só onde ela aparece (telas altas); a medida das colunas (mesma base) e a da sobra seguem valendo.
+  ...([['WhatsApp', '01', ['1920×1080', '2560×1080', '3440×1440']], ['E-mail', '02', ['3440×1440']], ['Impressão', '04', ['3440×1440']]] as const)
+    .map(([envio, n, telasAltas]): RotaDoPainel => ({
+      arquivo: 'treinador/layouts', nome: `Layouts · Editar (${envio})`, caminho: '/treinador/layouts', api: ROTAS_LAYOUTS,
+      eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] },
+      abrir: (page) => page.getByRole('button', { name: `Abrir layout Layout fictício ${n}` }).click(),
+      pronta: (page) => page.getByRole('heading', { level: 1, name: 'Editar layout' }),
+      faixaAceitaEm: Object.fromEntries(telasAltas.flatMap((tela) => (['aberto', 'recolhido'] as const).map((menu) => [`${tela} · ${menu}`, EDITOR_NA_ALTURA]))),
+    })),
   { arquivo: 'treinador/documentos', nome: 'Documentos', caminho: '/treinador/documentos', pronta: 'Minimalista' },
   { arquivo: 'treinador/documentos/personalizar', nome: 'Documentos · Personalizar', caminho: '/treinador/documentos/personalizar', pronta: /Cor de destaque|Cores/,
     faixaAceita: 'margem branca da folha A4 da prévia (o papel como sai no PDF) e o vão entre folhas; a margem não encolhe sem mudar o documento' },

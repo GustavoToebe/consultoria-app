@@ -7,7 +7,7 @@ import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { MODO_DE_PREPARO_MAXIMO } from '../../dominio/dieta';
 import { MACROS, valoresPorExtenso } from '../../ui/ValoresDaDieta';
 import { ESCURO } from '../../tema/tokens';
-import { CartaoRefeicao, colunasDosValores, larguraDaTabela, larguraDoValor } from './CartaoRefeicao';
+import { CartaoRefeicao, colunasDosValores, contagemDaRefeicao, contagensDaRefeicao, contagensDasRefeicoes, larguraDaTabela, larguraDoValor } from './CartaoRefeicao';
 import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, largurasDasColunas, NOME_CONFORTAVEL, RECUO_DA_FAIXA, TETO_DA_COLUNA, VAO_DA_TABELA } from './colunasDoAlimento';
 
 // Frase com número leva o número num Text aninhado (fonte mono só nele): o texto do nó é o das duas partes juntas.
@@ -156,6 +156,8 @@ const NOVA_OPCAO = 'Adicionar opção em 15:00 · Lanche fictício';
 const linhaDoAlimento = (a: Arvore, nome: string) => a.root.findAll((n) => typeof n.type === 'string'
   && new RegExp(`^${nome}, (quantidade|falta a quantidade)`).test(n.props.accessibilityLabel ?? ''));
 const linhaAberta = (a: Arvore, nome: string) => linhaDoAlimento(a, nome)[0].props.accessibilityState?.expanded as boolean;
+/** Abre a linha do alimento (todas nascem recolhidas, 11/12). */
+const abrirLinha = (a: Arvore, nome: string) => tocar(a, new RegExp(`^${nome}, (quantidade|falta a quantidade)`));
 
 describe('CartaoRefeicao: observação e modo de preparo', () => {
   it('vazios: a seção nasce fechada abaixo de Nome e Horário, com "Nenhuma" ao lado do título', () => {
@@ -218,6 +220,8 @@ describe('CartaoRefeicao: observação e modo de preparo', () => {
 describe('CartaoRefeicao: unidade do alimento', () => {
   it('cada alimento tem a quantidade e a unidade atual numa escolha suspensa (só os da opção aberta)', () => {
     const a = montar(refeicao());
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(0);
+    abrirLinha(a, 'Suco fictício');
     expect(comRotulo(a, 'campo Quantidade')).toHaveLength(1);
     expect(comRotulo(a, 'suspensa Unidade: ml')).toHaveLength(1);
   });
@@ -270,9 +274,12 @@ describe('CartaoRefeicao: opções em abas', () => {
     const a = montar(tres());
     expect(abas(a)).toEqual(['Opção A, 100 kcal, conta no total do dia', 'Opção B, 50 kcal', 'Opção C, vazia']);
     expect(abaAberta(a)).toEqual(['Opção A, 100 kcal, conta no total do dia']);
-    // Os dois alimentos da A viram linhas; só a primeira nasce aberta (como a série 1) e só ela tem o campo do nome.
+    // Os dois alimentos da A viram linhas, todas recolhidas (11/12); aberta a primeira, só ela tem o campo do nome.
     expect(linhaDoAlimento(a, 'Suco fictício')).toHaveLength(1);
     expect(linhaDoAlimento(a, 'Pão fictício')).toHaveLength(1);
+    expect([linhaAberta(a, 'Suco fictício'), linhaAberta(a, 'Pão fictício')]).toEqual([false, false]);
+    expect(comRotulo(a, 'campo Item')).toHaveLength(0);
+    abrirLinha(a, 'Suco fictício');
     expect([linhaAberta(a, 'Suco fictício'), linhaAberta(a, 'Pão fictício')]).toEqual([true, false]);
     expect(comRotulo(a, 'campo Item')).toHaveLength(1);
     expect(linhaDoAlimento(a, 'Leite fictício')).toHaveLength(0);
@@ -282,6 +289,7 @@ describe('CartaoRefeicao: opções em abas', () => {
     const a = montar(tres());
     tocar(a, 'Opção B, 50 kcal');
     expect(abaAberta(a)).toEqual(['Opção B, 50 kcal']);
+    abrirLinha(a, 'Leite fictício');
     expect(comRotulo(a, 'campo Item')).toHaveLength(1);
     tocar(a, /^Opção C: vazia/);
     expect(abaAberta(a)).toEqual(['Opção C, vazia']);
@@ -463,6 +471,7 @@ describe('CartaoRefeicao: trocar alimento (C56)', () => {
   it('só o item da biblioteca tem "Trocar alimento", e o toque manda o uid dele', () => {
     const aoTrocarAlimento = jest.fn();
     const a = montar(comItens([biblioteca('i1', 'Pão fictício'), item('i2', 'Suco fictício')]), { aoTrocarAlimento });
+    abrirLinha(a, 'Pão fictício');
     expect(trocar(a, 'Pão fictício')).toHaveLength(1);
     Renderer.act(() => trocar(a, 'Pão fictício')[0].props.onPress());
     expect(aoTrocarAlimento).toHaveBeenCalledWith('i1');
@@ -493,6 +502,7 @@ describe('CartaoRefeicao: itens em tabela', () => {
 
   it('larga, mostra o cabeçalho uma vez, escondido do leitor, os valores da biblioteca como texto e o "Trocar alimento"', () => {
     const a = comLargura(montar(umaOpcao, { aoTrocarAlimento: () => undefined }), 1200);
+    abrirLinha(a, 'Pão fictício');
     expect(cabecalhos(a)).toHaveLength(1);
     expect(cabecalhos(a)[0].props['aria-hidden']).toBe(true);
     expect(cabecalhos(a)[0].findAll((f) => f.props.children === 'Alimento').length).toBeGreaterThan(0);
@@ -514,7 +524,9 @@ describe('CartaoRefeicao: itens em tabela', () => {
 
   it('larga, os campos mantêm os nomes de hoje (quantidade e os valores do item manual); a unidade fica dentro do campo', () => {
     const a = comLargura(montar(umaOpcao), 1200);
-    // Só a linha aberta tem campos (30/11): nasce aberta a primeira, o pão da biblioteca, com a quantidade e sem valores.
+    // Só a linha aberta tem campos (30/11): aberta a primeira, o pão da biblioteca, com a quantidade e sem valores.
+    expect(comRotulo(a, 'campo Quantidade')).toHaveLength(0);
+    abrirLinha(a, 'Pão fictício');
     expect(comRotulo(a, 'campo Quantidade')).toHaveLength(1);
     // A sigla da unidade é a `acao` do campo da quantidade (o `Campo` falso não a desenha; o e2e confere o botão).
     expect(comRotulo(a, 'suspensa Unidade: ml')).toHaveLength(0);
@@ -599,6 +611,7 @@ describe('CartaoRefeicao: fibra (V089, 18/11)', () => {
     const daBiblioteca: ItemDieta = { ...item('i3', 'Pão fictício'), alimentoId: 'al-i3', manual: false, fibra: 2.5 };
     const semFibra: ItemDieta = { ...daBiblioteca, uid: 'i4', alimentoId: 'al-i4', nome: 'Ovo fictício', fibra: null };
     const a = montar(refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [item('i1', 'Suco fictício'), daBiblioteca, semFibra] }] }));
+    abrirLinha(a, 'Suco fictício');
     expect(comRotulo(a, 'campo Fibras (g)')).toHaveLength(1);
     const textos = a.root.findAllByType(Text).map(textoDoNo);
     expect(textos).toContain('Fibra 2,5 g');
@@ -650,5 +663,24 @@ describe('largurasDasColunas (tabela de alimentos na largura da coluna central, 
     }
     const larga = largurasDasColunas(1500);
     for (const [chave, teto] of Object.entries(TETO_DA_COLUNA)) expect(larga[chave]).toBe(teto);
+  });
+});
+
+describe('selos de contagem da dieta (12/12)', () => {
+  const textos = (cs: { texto: string; cor: string }[]) => cs.map((c) => `${c.texto} (${c.cor})`);
+
+  it('refeição fechada: os mesmos números de `contagemDaRefeicao`, itens em ciano e opções em violeta', () => {
+    const r = refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [item('i1', 'Suco fictício'), item('i2', 'Pão fictício'), item('i3', 'Ovo fictício')] }, { uid: 'b', rotulo: 'B', itens: [] }] });
+    expect(contagemDaRefeicao(r)).toBe('3 itens · 2 opções');
+    expect(textos(contagensDaRefeicao(r))).toEqual(['3 itens (CIANO)', '2 opções (VIOLETA)']);
+  });
+
+  it('com uma opção só, só o selo dos itens (no singular também)', () => {
+    expect(textos(contagensDaRefeicao(refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [item('i1', 'Suco fictício')] }] })))).toEqual(['1 item (CIANO)']);
+  });
+
+  it('título "Refeições": refeições e os itens de todas as opções', () => {
+    expect(textos(contagensDasRefeicoes([refeicao(), refeicao({ uid: 'r2' })]))).toEqual(['2 refeições (AZUL)', '4 itens (CIANO)']);
+    expect(textos(contagensDasRefeicoes([]))).toEqual(['0 refeições (AZUL)', '0 itens (CIANO)']);
   });
 });

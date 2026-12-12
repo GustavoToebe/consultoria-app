@@ -64,7 +64,7 @@ test('toda exceção da regra 4 diz o motivo', () => {
 });
 
 for (const rota of ROTAS_DO_PAINEL) {
-  for (const resolucao of RESOLUCOES) {
+  for (const resolucao of [...RESOLUCOES, ...(rota.resolucoesExtras ?? [])]) {
     test(`${rota.nome} · ${resolucao.nome}`, async ({ page }) => {
       if (rota.excecao !== undefined && !rota.soASobra) {
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, excecao: rota.excecao })}\n`);
@@ -81,6 +81,10 @@ for (const rota of ROTAS_DO_PAINEL) {
         if (rota.depoisDeAbrir) await rota.depoisDeAbrir(pagina);
         await pagina.waitForLoadState('networkidle');
         await pagina.waitForTimeout(500);
+        if (rota.modal) {
+          await rota.modal.abrir(pagina);
+          await pagina.waitForTimeout(500);
+        }
         // `SEM_FAIXA_DEPURAR=1`: lista o que a tela pediu e a API falsa não respondeu (cada um vira 404 e a tela mostra erro).
         if (process.env.SEM_FAIXA_DEPURAR) console.log(`NAO TRATADAS ${rota.nome} (${menuRecolhido ? 'recolhido' : 'aberto'}):`, [...new Set(api.naoTratadas)]);
         const medida = await medirSobra(pagina);
@@ -94,11 +98,11 @@ for (const rota of ROTAS_DO_PAINEL) {
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
         // Segunda medida: faixa vazia por dentro da área (coluna larga com conteúdo estreito, colunas que acabam cedo).
         const aceitaAqui = rota.faixaAceitaEm?.[`${resolucao.nome} · ${menu}`];
-        const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina) : null;
+        const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina, rota.modal?.seletor) : null;
         const faixas = internas?.faixas ?? [];
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'faixas', faixas, faixaAceita: rota.faixaAceita ?? aceitaAqui })}\n`);
         // Terceira medida: colunas lado a lado que acabam antes da base da linha, na página inteira.
-        const colunas = rota.excecao === undefined ? await medirColunasQueAcabamCedo(pagina) : [];
+        const colunas = rota.excecao === undefined ? await medirColunasQueAcabamCedo(pagina, rota.modal?.seletor) : [];
         fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'colunas', colunas })}\n`);
         for (const c of colunas) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;

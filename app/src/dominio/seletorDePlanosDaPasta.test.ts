@@ -1,5 +1,5 @@
 import type { PlanoResumo, TipoPlano } from '../api/tipos';
-import { opcoesDoSeletorDePlanos, SELO_NAO_CRIADO, type EntradaDoSeletor } from './seletorDePlanosDaPasta';
+import { opcoesDoSeletorDePlanos, pontoDoSelo, SELO_NAO_CRIADO, type EntradaDoSeletor } from './seletorDePlanosDaPasta';
 
 const HOJE = '2026-12-11';
 const plano = (id: string, extra: Partial<PlanoResumo> = {}): PlanoResumo => ({
@@ -78,5 +78,19 @@ describe('seletor de planos da pasta', () => {
   it('tipo que a pessoa não lê fica de fora, menos o do plano aberto', () => {
     const e = entrada({ atual: { tipo: 'dieta', plano: publicado('d1') }, le: (t: TipoPlano) => t === 'treino' });
     expect(opcoesDoSeletorDePlanos(e, HOJE)!.map((o) => o.tipo)).toEqual(['treino', 'dieta']);
+  });
+});
+
+describe('pontoDoSelo', () => {
+  it('âmbar para rascunho e alteração por publicar, verde para publicado, vazado para agendado, anel para não criado', () => {
+    expect(pontoDoSelo({ texto: 'Rascunho', tipo: 'atencao', agendado: false })).toBe('rascunho');
+    expect(pontoDoSelo({ texto: 'Alterações não publicadas', tipo: 'atencao', agendado: false })).toBe('rascunho');
+    expect(pontoDoSelo({ texto: 'Publicado', tipo: 'sucesso', agendado: false })).toBe('publicado');
+    expect(pontoDoSelo({ texto: 'Libera em 15/12', tipo: 'neutro', agendado: true })).toBe('agendado');
+    expect(pontoDoSelo(SELO_NAO_CRIADO)).toBe('naoCriado');
+  });
+
+  it('sem selo (lista a caminho ou publicado fora de uso), nenhum ponto', () => {
+    expect(pontoDoSelo(null)).toBeNull();
   });
 });

@@ -70,9 +70,10 @@ class EvolucaoRespostasIntegrationTest extends AbstractIntegrationTest {
         UUID pasta = UUID.randomUUID(), id = UUID.randomUUID();
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício',?,?)",
                 pasta, consultoria, aluno, data.minusDays(27), data);
-        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
-                + "values (?,?,?,?,?,?,?::jsonb,case when ? = 'ABERTA' then null else now() end,?)",
-                id, consultoria, aluno, pasta, data, estado, respostas, estado, versao);
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
+                + "values (?,?,?,?,(select id from atualizacao_item where pasta_id = ?),?,?,?::jsonb,case when ? = 'ABERTA' then null else now() end,?)",
+                id, consultoria, aluno, pasta, pasta, data, estado, respostas, estado, versao);
         return id;
     }
     private String caminho() { return "/alunos/" + aluno + "/atualizacoes/evolucao"; }

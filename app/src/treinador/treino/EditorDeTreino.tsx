@@ -32,15 +32,16 @@ import {
   trocaApagaSeries,
 } from '../../dominio/editorTreino';
 import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
-import { proximaSelecao, resumoDaSessaoPorContagem, serieDoProblema } from '../../dominio/inspetorDoTreino';
+import { proximaSelecao, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
+import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
-import { ProblemasDoPlano } from '../../treinador/plano/TopoPlano';
+import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
 import { mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { ColunaDoResumo } from './ColunaDoResumo';
 import { ComColunas } from '../plano/ColunasDoEditor';
@@ -60,9 +61,7 @@ import { escalar } from '../../dominio/preferencias';
 import { nomeDaCombinacao } from '../../dominio/metodologia';
 import { descansoSoDoGrupo } from '../../dominio/textoDoGrupo';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
-import { AtualizacaoDoPlano } from '../plano/AtualizacaoDoPlano';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
-import { TopoDoTreino } from './TopoDoTreino';
 import { AlcaDeArraste, ItemArrastavel, ListaArrastavel } from '../../ui/ArrasteDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { useAviso } from '../../ui/Aviso';
@@ -72,6 +71,7 @@ import { ConfiguracaoDoTreino } from './ConfiguracaoDoTreino';
 import { BotaoDaValidacao, ContadoresDoTreino, ESPERA_DA_SELECAO, ID_DA_CONFIGURACAO, idDaSessao } from './ContadoresDoTreino';
 import { estadoDaSessao, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
 import { NomeDoModeloDeTreino } from './NomeDoModeloDeTreino';
+import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SessaoVazia } from './SessaoVazia';
 import { SimplesSessaoVazia } from './SimplesSessaoVazia';
@@ -91,13 +91,15 @@ import { SeletorDeSessoes } from './SeletorDeSessoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { useCarregar } from '../../ui/useCarregar';
-import { MensagemErro } from '../../ui/Estados';
 import { BlocoAdicionar } from '../plano/BlocoAdicionar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_EXERCICIOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
+import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
+import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Tela } from '../../ui/Tela';
-import { avisoDoPlanoDoAluno, SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
-import { rotuloDaPasta, subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
+import { SUBTITULO_DO_MODELO, tituloDoModelo, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
+import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { trilhaDoPlano } from '../plano/trilha';
@@ -147,13 +149,18 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // O histórico do editor dá nome a cada alteração pela diferença (R1128-C08): "Desfazer: Tipo da série trocado".
   const editor = usePlanoEditor<ConteudoTreino>('treino', id, normalizarTreino, modelo, rotuloDaMudancaNoTreino);
   useAtalhosDeDesfazer(editor.desfazer, editor.refazer);
-  const nomeDoAluno = useNomeDoAluno(modelo ? null : editor.estado?.plano.alunoId);
+  // O plano na tela ou, enquanto ele chega, o resumo já conhecido (listas da pasta): o topo da moldura troca na hora.
+  const resumoGuardado = useResumoNaSessao('treino', modelo ? undefined : id);
+  const planoNaTela = editor.estado?.plano ?? resumoGuardado;
+  const nomeDoAluno = useNomeDoAluno(modelo ? null : planoNaTela?.alunoId);
   const config = editor.estado?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   // Exercício escolhido na sessão aberta (`selecionadaUid` é o da sessão). Duas colunas: o do inspetor, nunca vazio com
   // exercício na sessão. Uma coluna: o único aberto; nulo = todos fechados. Uid que saiu da sessão vale como o primeiro.
   const [exercicioSelecionadoUid, setExercicioSelecionadoUid] = useState<string | null>(null);
   // Aba de séries aberta por exercício (D8): uid de uma série do grupo. Fica aqui para o "ir ao primeiro" e a receita abrirem a certa.
+  // Nada abre por padrão (11/12): trocar de exercício ou de sessão esquece (`fecharSeries`); a pendência abre depois de escolher.
   const [grupoAbertoPorExercicio, setGrupoAbertoPorExercicio] = useState<Record<string, string | null>>({});
+  const fecharSeries = () => setGrupoAbertoPorExercicio({});
   const abrirGrupo = (exercicioUid: string, serieUid: string | null) => setGrupoAbertoPorExercicio((a) => ({ ...a, [exercicioUid]: serieUid }));
   // Grupo de exercícios escolhido (superset, circuito...): a edição dele vai ao inspetor (duas colunas) ou abre embaixo da
   // linha do grupo (empilhado). Escolher um exercício limpa; uid que saiu da sessão vale como nenhum.
@@ -168,8 +175,11 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // Uma sessão aparece por vez. Se o uid sumiu (desfazer, recarregar), vale a primeira.
   const [selecionadaUid, setSelecionadaUid] = useState<string | null>(null);
   // Miniatura da demonstração: vem da biblioteca, pelo vínculo `exercicioId`. Sem permissão ou sem internet, fica sem miniatura.
-  const biblioteca = useCarregar('biblioteca-exercicios', () => listarExercicios());
+  // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
+  const biblioteca = useCarregarDaSessao(CHAVE_DOS_EXERCICIOS, () => listarExercicios());
   const demonstracoes = new Map((biblioteca.dados ?? []).map((x) => [x.id, { imagens: x.imagens, imagemPropriaEm: x.imagemPropriaEm, grupoMuscular: x.grupoMuscular, equipamento: x.equipamento ?? null, medidasDeCardio: x.medidasDeCardio ?? null }]));
+  // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
+  const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
   const conteudoDaTela = editor.estado?.conteudo ?? null;
   // A validação local roda sempre para o estado das pendências ("Sem pendências" certo antes do 1º salvar); as marcas
@@ -178,7 +188,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const validacaoLocal = verificando ? validacaoSempre : null;
   // "Editar nome" do modelo; e a configuração remonta aberta (por `key`) quando a pendência é um campo dela.
   const [editandoNome, setEditandoNome] = useState(false);
-  const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState(0);
+  // Pendência num campo da Configuração do plano: remonta o cartão aberto (`vez`) e foca o campo do caminho.
+  const [aberturaDaConfiguracao, setAberturaDaConfiguracao] = useState({ vez: 0, caminho: null as string | null });
+  const abrirConfiguracao = (caminho: string | null) => setAberturaDaConfiguracao((a) => ({ vez: a.vez + 1, caminho }));
   // Simples · Avançado (docs/planos/modo-simples-do-editor.md): só a forma de ver; a URL guarda o modo, o conteúdo não muda.
   const { modo, mudar: mudarModo } = useModoDoEditor();
   const simples = modo === 'SIMPLES';
@@ -191,9 +203,18 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // Plano do aluno e modelo na web com o menu lateral (10/12): trilha, título, ações e estado numa faixa só, que rola com a
   // página; no celular, o cabeçalho rola e a barra fica fixa. Plano aberto pela pasta volta a ela.
   const cabecalhoUnico = useCabecalhoUnico();
-  const pasta = useVoltarParaAPasta(editor.estado?.plano.alunoId ?? '', modelo ? null : editor.estado?.plano.pastaId);
+  const pasta = useVoltarParaAPasta(planoNaTela?.alunoId ?? '', modelo ? null : planoNaTela?.pastaId);
+  // Plano do aluno (10/12): trilha pela pasta ("Pasta 08/12–22/12", nunca com travessão; sem período, "Pasta sem período"),
+  // título e a frase "Este treino é só deste aluno…" no ⓘ do título; o nome do plano só quando diz algo além do título.
+  const doAluno = cabecalhoDoPlanoDoAluno('treino', planoNaTela, nomeDoAluno, pasta);
+  // A validação do topo (10/12, como na dieta): "Validar" simples até o primeiro resultado do servidor nesta abertura
+  // (Validar, ou Publicar recusado); depois, o botão de estado das pendências. Salvar que falha não liga.
+  const [validou, setValidou] = useState(false);
 
   const estado = editor.estado;
+  if (!estado && !modelo) {
+    return <EditorCarregando tipo="treino" plano={planoNaTela} cabecalho={doAluno} erro={editor.erroCarga} tentarDeNovo={editor.recarregar} tresDesde="larga" />;
+  }
   if (!estado) {
     return (
       <Tela bordas={['top']} largura={LARGURA_EDITOR}>
@@ -226,8 +247,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const escolhidoEm = (duas: boolean) =>
     duas || exercicioSelecionadoUid !== null ? proximaSelecao(uidsDaSessao, uidsDaSessao, exercicioSelecionadoUid) : null;
   /** Uma coluna: tocar no aberto fecha; tocar em outro abre só ele (e fecha o grupo aberto). */
-  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
-  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); setExercicioSelecionadoUid(uid); };
+  const alternar = (uid: string) => { setGrupoEscolhidoUid(null); fecharSeries(); setExercicioSelecionadoUid(escolhidoEm(false) === uid ? null : uid); };
+  const escolherExercicio = (uid: string) => { setGrupoEscolhidoUid(null); if (uid !== escolhidoEm(true)) fecharSeries(); setExercicioSelecionadoUid(uid); };
   const grupoEscolhido = sessaoAtual?.grupos.find((g) => g.uid === grupoEscolhidoUid && sessaoAtual.exercicios.some((e) => e.grupoUid === g.uid)) ?? null;
   /** Duas colunas: o grupo vai ao inspetor. Empilhado: tocar no aberto fecha; abrir o grupo fecha o exercício aberto. */
   const escolherGrupo = (uid: string, duas: boolean) => {
@@ -286,7 +307,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   /** "Ir à primeira pendência": campo da configuração abre o cartão dela; o resto segue o "ir ao primeiro". */
   const irAPendencia = (pendencia: PrimeiraPendencia, uids: string[]) => {
     setVerificando(true);
-    if (pendencia.sessaoUid === null) setAberturaDaConfiguracao((n) => n + 1);
+    if (pendencia.sessaoUid === null) abrirConfiguracao(pendencia.caminho);
     else irAoPrimeiro(uids, pendencia.caminho);
   };
   /**
@@ -446,19 +467,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // trilha) e, na faixa do título, as ações com a validação, o salvamento e Desfazer/Refazer; no celular, na barra à parte.
   // "Ver como o aluno" do modelo (D7 de 01/12): a semana inteira, ou o Dia de treino já na sessão; o mesmo do plano do aluno.
   const previaDoModelo = (): PreviaDoPlano => ({ tipo: 'treino', estado, abrirEm: unica ? 'dia' : 'semana' });
-  // Plano do aluno: a frase "Este treino é só deste aluno…" mora no ⓘ do título (09/12), não numa linha solta.
-  // A pasta na trilha pelo período ("Pasta 08/12–22/12"), nunca com travessão; sem período, "Pasta sem período" (10/12).
-  const doAluno = {
-    titulo,
-    descricao: `Monte as sessões, os exercícios e as séries em rascunho. O aluno só vê o que você publica, e cada publicação vira uma versão. ${avisoDoPlanoDoAluno('treino')}`,
-    trilha: trilhaDoPlano(false, estado.plano.alunoId, titulo, pasta ? { rotulo: rotuloDaPasta({ inicio: estado.plano.inicio, fim: estado.plano.fim }), href: pasta.href, aoTocar: pasta.voltar } : undefined),
-    // O nome do plano só quando diz algo além do título da tela.
-    subtitulo: subtituloVisivel(titulo, estado.plano.titulo),
-    voltar: pasta?.href ?? `/treinador/alunos/${estado.plano.alunoId}`,
-    aoVoltar: pasta?.voltar,
-  } as const;
-  const topoDoAluno = (comCabecalho: boolean) => (
-    <TopoDoTreino editor={comVerificacao} aoProblemas={aoProblemas} pendencias={estadoDasPendencias} nomeDoAluno={nomeDoAluno} cabecalho={comCabecalho ? doAluno : undefined} />
+  const topoDoAluno = (
+    <TopoDoPlano tipo="treino" editor={comVerificacao} cabecalho={doAluno}
+      aoProblemas={(r) => { if (r) setValidou(true); aoProblemas(r); }}
+      validacao={(validar, validando) => (validou ? <BotaoDaValidacao {...estadoDasPendencias} aoValidar={validar} validando={validando} /> : null)} />
   );
   const doModelo = {
     titulo: nomeDoModelo || titulo,
@@ -473,21 +485,13 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
     <TopoDoModeloDoEditor editor={comVerificacao} receita={receita} previa={previaDoModelo} comDesfazer cabecalho={comCabecalho ? doModelo : undefined}
       validacao={<BotaoDaValidacao {...estadoDasPendencias} aoValidar={() => setVerificando(true)} validando={false} />} />
   );
-  const cabecalho = modelo
-    ? cabecalhoUnico ? topoDoModelo(true) : <Cabecalho {...doModelo} />
-    : cabecalhoUnico ? topoDoAluno(true) : <Cabecalho {...doAluno} />;
+  const cabecalho = cabecalhoUnico ? topoDoModelo(true) : <Cabecalho {...doModelo} />;
 
-  return (
-    <TelaDoEditor
-      colunas
-      tresDesde="larga"
-      // Plano do aluno e modelo (10/12): o cabeçalho com as ações rola com a página; só as colunas grudam.
-      cabecalhoRola
-      cabecalho={cabecalho}
-      barra={cabecalhoUnico ? null : modelo ? topoDoModelo(false) : topoDoAluno(false)}>
-      {/* Plano de uma pasta: lê a atualização sem perder o rascunho (reunião de 30/10); a volta à pasta é a seta e a trilha. */}
-      {!modelo && estado.plano.pastaId ? <AtualizacaoDoPlano cartao alunoId={estado.plano.alunoId} pastaId={estado.plano.pastaId} /> : null}
-      <ProblemasDoPlano editor={editor} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao} aoIrAoPrimeiro={irAoPrimeiro} />
+  const corpo = (
+    <>
+      <ProblemasDoPlano editor={editor} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao}
+        // Campo da raiz (título, objetivo, orientações): mora na Configuração do plano, que abre e foca o campo.
+        aoIrAoPrimeiro={(uids, caminho) => (caminho && !caminho.startsWith('sessoes') ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho))} />
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as sessões. */}
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
@@ -495,9 +499,14 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
       {modelo ? <NomeDoModeloDeTreino editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
       <View nativeID={ID_DA_CONFIGURACAO}>
-        <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao}`} aberta={aberturaDaConfiguracao > 0} editor={editor} modelo={modelo} simples={simples}
+        <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
+      {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
+      {unica || c.sessoes.length === 0 ? null : (
+        <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
+          semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} />
+      )}
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
@@ -506,7 +515,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
             comProblema={sessoesComProblema}
-            aoSelecionar={setSelecionadaUid}
+            aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={adicionarSessao}
           />
         </View>
@@ -587,7 +596,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           motivoSemGrupo: motivoSemGrupo(sessaoAtual, config),
         };
         const vazia = estadoDaSessao(sessaoAtual);
-        const resumo = resumoDaSessaoPorContagem(sessaoAtual, config, (e) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null));
+        const resumo = resumoDoTreino([sessaoAtual], config, grupoMuscularDe);
         const pontos = pontosDaSessao(sessaoAtual, indiceSelecionado);
         // Simples sem exercício avançado na sessão: toda série é de trabalho, o "de trabalho" sai (03/12, item 2.4).
         const semTrabalho = simples && sessaoTodaSimples(sessaoAtual, config);
@@ -814,7 +823,14 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           }}
         />
       ) : null}
-    </TelaDoEditor>
+    </>
+  );
+  // Modelo: a tela própria (10/12: o cabeçalho com as ações rola com a página; só as colunas grudam). Plano do aluno: a área
+  // de conteúdo da moldura (11/12), que tem o cabeçalho, o seletor da pasta e o cartão da atualização e não desmonta na troca.
+  return modelo ? (
+    <TelaDoEditor colunas tresDesde="larga" cabecalhoRola cabecalho={cabecalho} barra={cabecalhoUnico ? null : topoDoModelo(false)}>{corpo}</TelaDoEditor>
+  ) : (
+    <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>
   );
 }
 

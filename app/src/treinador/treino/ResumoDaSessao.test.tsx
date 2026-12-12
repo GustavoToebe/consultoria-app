@@ -1,3 +1,4 @@
+import type { ReactTestInstance } from 'react-test-renderer';
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import type { PontoParaRevisar } from '../../dominio/pontosParaRevisar';
@@ -32,7 +33,9 @@ const ponto = (b: number): PontoParaRevisar => ({
 function montar(props: Partial<Parameters<typeof ResumoDaSessao>[0]> = {}) {
   let raiz!: Raiz;
   Renderer.act(() => { raiz = Renderer.create(<ResumoDaSessao resumo={RESUMO} {...props} />); });
-  const textos = () => raiz.root.findAllByType(RN.Text).map((t) => String(t.props.children));
+  // O texto de cada nó com os aninhados juntos (a faixa dos totais põe "7\nexercícios" num nó só, 12/12), espaço normalizado.
+  const textoDoNo = (t: ReactTestInstance): string => t.children.map((c) => (typeof c === 'string' ? c : textoDoNo(c))).join('');
+  const textos = () => raiz.root.findAllByType(RN.Text).map((t) => textoDoNo(t).replace(/\s+/g, ' '));
   return { raiz, textos };
 }
 
@@ -95,5 +98,17 @@ describe('ResumoDaSessao', () => {
     const corDaBarra = (l: (typeof linhas)[number]) => RN.StyleSheet.flatten(l.findAll((x) => typeof x.type === 'string' && RN.StyleSheet.flatten(x.props.style)?.height === 6 && RN.StyleSheet.flatten(x.props.style)?.backgroundColor !== tokens.ESCURO.superficie2)[0].props.style).backgroundColor;
     expect(corDaBarra(linhas[0])).toBe(ciano);
     expect(corDaBarra(linhas[1])).toBe(tokens.ESCURO.bordaCampo);
+  });
+
+  it('cardio (11/12): o selo nos totais e o bloco "Cardio" por tipo, com o "sem duração"; sem cardio, nem selo nem bloco', () => {
+    const cardio = { segundos: 50 * 60, sessoes: 1, semDuracao: 1, porTipo: [{ tipo: 'Contínuo', segundos: 50 * 60 }] };
+    const comCardio = montar({ resumo: { ...RESUMO, cardio } });
+    expect(comCardio.textos()).toEqual(expect.arrayContaining(['Cardio 50 min', 'Cardio', 'Contínuo · 50 min', '1 sem duração']));
+    // Na faixa compacta o bloco segue à vista (fora do recolhível); os totais ficam no cabeçalho da sessão.
+    const faixa = montar({ resumo: { ...RESUMO, cardio }, compacto: true });
+    expect(faixa.textos()).toEqual(expect.arrayContaining(['Contínuo · 50 min']));
+    expect(faixa.textos()).not.toContain('Cardio 50 min');
+    const semCardio = montar({ resumo: { ...RESUMO, cardio: { segundos: 0, sessoes: 0, semDuracao: 0, porTipo: [] } } });
+    expect(semCardio.textos().some((t) => t.startsWith('Cardio') || t.includes('min'))).toBe(false);
   });
 });

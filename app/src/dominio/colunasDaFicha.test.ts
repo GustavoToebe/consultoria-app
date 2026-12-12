@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, pilhasDaAba, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -162,15 +162,14 @@ describe('colunasDaFicha', () => {
     expect(resumoEmTresColunas(2272, 24)).toBe(true);
   });
 
-  it('pilhas do Acompanhamento e da Evolução só com 1000 px em cada, na ordem de cada pilha', () => {
+  it('Acompanhamento em pilhas equilibradas só com 1000 px em cada: Frequência abre a esquerda, as respostas a direita, as Trocas no fim', () => {
     const acompanhamento: BlocoDaFicha[] = ['frequencia', 'agua', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas'];
-    expect(pilhasDaAba('acompanhamento', acompanhamento, 1632, 24)).toBeNull();
-    expect(pilhasDaAba('acompanhamento', acompanhamento, 2023, 24)).toBeNull();
-    expect(pilhasDaAba('acompanhamento', acompanhamento, 2024, 24)).toEqual({
-      esquerda: ['frequencia', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio'], direita: ['agua', 'evolucaoDasRespostas'],
-    });
-    // A Evolução não tem pilhas fixas: equilibra pela altura medida (`evolucaoEmDuasPilhas`).
-    expect(pilhasDaAba('evolucao', ['peso', 'avaliacaoFisica', 'progresso', 'fotos'], 2272, 24)).toBeNull();
+    expect(acompanhamentoEmDuasPilhas(acompanhamento, 1632, 24)).toBeNull();
+    expect(acompanhamentoEmDuasPilhas(acompanhamento, 2023, 24)).toBeNull();
+    expect(acompanhamentoEmDuasPilhas(acompanhamento, 2024, 24)).toEqual(
+      ['frequencia', 'evolucaoDasRespostas', 'agua', 'treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio']);
+    // Sem as respostas (sem ATUALIZACAO_LER): a Água abre a direita.
+    expect(acompanhamentoEmDuasPilhas(['frequencia', 'agua', 'trocasDeExercicio'], 3000, 24)).toEqual(['frequencia', 'agua', 'trocasDeExercicio']);
   });
 
   it('Evolução em duas pilhas com a mesma régua (1000 px em cada) e pelo menos dois blocos', () => {
@@ -184,11 +183,11 @@ describe('colunasDaFicha', () => {
     expect(evolucaoEmDuasPilhas([], 3000, 24)).toBe(false);
   });
 
-  it('pilhas: sem um dos lados, uma coluna; Planos e Ficha não têm pilhas', () => {
-    // Sem água nem respostas (sem dado sensível): a direita ficaria vazia.
-    expect(pilhasDaAba('acompanhamento', ['frequencia', 'trocasDeExercicio'], 3000, 24)).toBeNull();
-    expect(pilhasDaAba('planos', ['pastas'], 3000, 24)).toBeNull();
-    expect(pilhasDaAba('ficha', ['dadosDoAluno', 'acessoAoApp'], 3000, 24)).toBeNull();
+  it('Acompanhamento: menos de dois blocos que sempre aparecem, uma coluna', () => {
+    // Sem água nem respostas (sem dado sensível) e sem o retorno: as Trocas podem não desenhar nada, e a direita ficaria vazia.
+    expect(acompanhamentoEmDuasPilhas(['frequencia', 'trocasDeExercicio'], 3000, 24)).toBeNull();
+    expect(acompanhamentoEmDuasPilhas(['frequencia'], 3000, 24)).toBeNull();
+    expect(acompanhamentoEmDuasPilhas([], 3000, 24)).toBeNull();
   });
   it('o formulário dos Dados com o vão no x do da leitura (26/11)', () => {
     expect(colunasDoFormulario(null, 900, VAO)).toBeNull();

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import type { EuResponse } from '../../src/api/tipos';
 import type { RespostasApi } from '../api-falsa';
+import type { Resolucao } from './base';
 
 /**
  * Uma rota do painel do treinador no teste-guarda "sem faixa vazia" (`e2e/sem-faixa-vazia.spec.ts`).
@@ -23,8 +24,16 @@ export interface RotaDoPainel {
    * visível, ou uma função que devolve o `Locator` (para exigir um título, por exemplo, quando o mesmo texto está no menu).
    */
   pronta: string | RegExp | ((page: Page) => Locator);
+  /**
+   * Folha ou modal aberto depois do `pronta` (11/12, a folha do exercício da Biblioteca): `abrir` o abre e espera o conteúdo,
+   * e a faixa interna e as colunas que acabam cedo são medidas DENTRO de `seletor` (a rolagem do corpo da folha), não na
+   * página atrás. A sobra das bordas continua sendo a da página.
+   */
+  modal?: { abrir: (page: Page) => Promise<void>; seletor: string };
   /** Prepara a página antes de abrir (armazenamento, relógio). */
   preparar?: (page: Page) => Promise<void>;
+  /** Depois de abrir: chega à parte da tela que é um estado dela, sem endereço próprio (o editor de layout, aberto pela lista). */
+  abrir?: (page: Page) => Promise<void>;
   /**
    * Um passo na tela depois de ela abrir e antes de medir (11/12): abrir um item para medir o item aberto, que tem faixa
    * vazia própria (os campos na metade esquerda) e não aparece na tela recém-aberta.
@@ -56,4 +65,9 @@ export interface RotaDoPainel {
    * caixa rola por dentro cortando o conteúdo havendo espaço e toda que rola tem a barra fina do app. Soma-se às outras três.
    */
   ateABase?: boolean;
+  /**
+   * Resoluções medidas além das cinco de sempre, só nesta rota (11/12: a revisão da atualização também em 1024×768 e
+   * 1366×650, notebook pequeno e com pouca altura).
+   */
+  resolucoesExtras?: Resolucao[];
 }

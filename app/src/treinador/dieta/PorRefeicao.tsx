@@ -2,10 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Refeicao } from '../../api/tipos';
 import { kcalPorRefeicao, type KcalDaRefeicao } from '../../dominio/dieta';
+import { linhasDaGrade } from '../../dominio/gradeDeIndicadores';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { kcalNaTela, MACROS, MarcaDoMacro } from '../../ui/ValoresDaDieta';
 import { tituloDaRefeicao } from './CartaoRefeicao';
 
@@ -30,23 +32,29 @@ function nomeDaLinha(nome: string, l: KcalDaRefeicao): string {
  * "Por refeição" do Total do dia (25/11; 01/12): uma linha por refeição, na ordem do dia, com o nome, as kcal da opção A e o
  * % do dia ("437 kcal · 31%"), a barra do quanto ela pesa no dia, dividida nas cores de P, C e G pela parte de cada um nas
  * kcal da refeição (as marcas do topo; sem macros, neutra em `texto`), e os macros em gramas embaixo, ao lado da barra
- * ("P 24  C 47  G 17 g"; a linha fica com a altura de antes, para o "Por refeição" terminar junto dos ladrilhos, 30/11). Sem total do dia conhecido (algum item sem kcal, ou 0) não há barra nem %; refeição que soma só os itens com kcal:
+ * ("P 24  C 47  G 17 g"). Embaixo dos cartões do Total do dia; na linha larga, em colunas (11/12). Sem total do dia conhecido (algum item sem kcal, ou 0) não há barra nem %; refeição que soma só os itens com kcal:
  * "N kcal (parcial)". A barra é decorativa (o nome acessível diz tudo e a cor nunca é a única informação). Tocar leva à
  * refeição no editor (`aoEscolher`). Com uma refeição só a seção não aparece (uma barra cheia não diz nada).
  */
 export function PorRefeicao({ refeicoes, aoEscolher }: { refeicoes: Refeicao[]; aoEscolher: (uid: string) => void }) {
   const { cores } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
   if (refeicoes.length < 2) return null;
   const linhas = kcalPorRefeicao(refeicoes);
+  // Linha larga (11/12, Total do dia em cartões): as refeições em colunas de pelo menos `COLUNA_MINIMA`, em linhas
+  // equilibradas (5 em até 4 colunas = 3 + 2), na ordem do dia da esquerda para a direita; estreito, uma embaixo da outra.
+  const colunas = largura > 0 ? (linhasDaGrade(refeicoes.length, Math.floor((largura + VAO_DAS_COLUNAS) / (COLUNA_MINIMA + VAO_DAS_COLUNAS)))[0] ?? 1) : 1;
+  // `- 1`: o onLayout da web arredonda a largura e a última célula desceria por meio pixel (como na `ui/Grade`).
+  const celula = colunas > 1 ? { width: (largura - 1 - VAO_DAS_COLUNAS * (colunas - 1)) / colunas } : null;
   return (
     <View style={estilos.secao}>
       <Texto variante="rotulo" nivel={3}>Por refeição</Texto>
-      <View role="list" style={estilos.lista}>
+      <View role="list" onLayout={aoMedir} style={[estilos.lista, colunas > 1 ? estilos.emColunas : null]}>
         {refeicoes.map((r, i) => {
           const l = linhas[i];
           const nome = tituloDaRefeicao(r, i);
           return (
-            <View key={r.uid} role="listitem">
+            <View key={r.uid} role="listitem" style={celula}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={nomeDaLinha(nome, l)}
@@ -101,10 +109,15 @@ function Barra({ linha: l }: { linha: KcalDaRefeicao }) {
   );
 }
 
+/** Largura mínima de uma refeição em coluna: a barra (120) e os macros (156) numa linha, com folga. */
+const COLUNA_MINIMA = 340;
+/** Entre as colunas: maior que as duas margens negativas do realce (8 + 8), para o hover de uma não encostar na outra. */
+const VAO_DAS_COLUNAS = espaco(3);
+
 const estilos = StyleSheet.create({
-  // Teto quando o cartão ocupa a faixa toda (celular, uma ou duas colunas): a barra não estica pela tela.
-  secao: { gap: espaco(0.5), maxWidth: 560 },
+  secao: { gap: espaco(0.5) },
   lista: { gap: 2 },
+  emColunas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO_DAS_COLUNAS, rowGap: 2 },
   // A linha toda é o alvo (44 px); a margem negativa alinha o texto com o resto do cartão e deixa o hover respirar.
   linha: { minHeight: ALVO_TOQUE, justifyContent: 'center', gap: 2, borderRadius: 8, paddingVertical: espaco(0.5), paddingHorizontal: espaco(1), marginHorizontal: -espaco(1) },
   topo: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(1) },

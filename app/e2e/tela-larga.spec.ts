@@ -691,6 +691,8 @@ for (const c of [
     // "Por refeição" escolhe a refeição no editor (a escolhida abre com as abas das opções).
     await coluna.getByRole('button', { name: /^12:00 · Almoço, 192 kcal, 59% do dia/ }).click();
     await expect(page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' }).getByRole('tab')).toHaveCount(2);
+    // Nada nasce aberto (11/12): abre o arroz, que antes já vinha aberto (a altura que o teste rola conta com ele).
+    await page.getByRole('button', { name: new RegExp(`^${ARROZ.nome}, `) }).click();
     await conferirColunasDaDieta(page, c.total);
     if (c.larguraConteudo === 'LIMITADA') {
       // Limitada segura o conteúdo em 1800: as três colunas cabem dentro dele.
@@ -698,11 +700,16 @@ for (const c of [
       const total = await caixa(coluna);
       expect(total.x + total.width - lista.x).toBeLessThanOrEqual(1800 + 1);
     }
-    // P, C, G e Fibra numa linha só na coluna.
+    // Na coluna, os cartões do total em 2 + 2 + 1 (11/12): Calorias e Proteína, Carboidrato e Gordura, e a Fibra na linha toda.
     // Com nova tentativa: logo depois do clique a coluna ainda pode estar assentando (era a intermitência do teste).
     await expect(async () => {
-      const ys = await Promise.all(['Proteína', 'Carboidrato', 'Gordura', 'Fibra'].map(async (m) => (await caixa(coluna.getByRole('listitem', { name: new RegExp(`^${m}:`) }))).y));
-      expect(Math.max(...ys) - Math.min(...ys)).toBeLessThanOrEqual(2);
+      const [kcal, p, cb, g, f] = await Promise.all(['Calorias', 'Proteína', 'Carboidrato', 'Gordura', 'Fibra'].map((m) => caixa(coluna.getByRole('listitem', { name: new RegExp(`^${m}:`) }))));
+      expect(Math.abs(kcal.y - p.y)).toBeLessThanOrEqual(2);
+      expect(Math.abs(cb.y - g.y)).toBeLessThanOrEqual(2);
+      expect(cb.y).toBeGreaterThan(kcal.y + kcal.height - 1);
+      expect(f.y).toBeGreaterThan(cb.y + cb.height - 1);
+      expect(Math.abs(f.x - kcal.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs((f.x + f.width) - (p.x + p.width))).toBeLessThanOrEqual(2);
     }).toPass({ timeout: 5_000 });
     // Fixo ao rolar: rolada a tela, a coluna gruda logo abaixo da barra do editor (16 px), à vista.
     const titulo = page.getByTestId('titulo-das-refeicoes');

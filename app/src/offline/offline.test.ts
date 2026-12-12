@@ -9,7 +9,7 @@ import { emMemoria } from './armazenamento';
 import { fabricaNode, type FabricaDeTeste } from './bancoNode.apoioTeste';
 import { CHAVE_FILAS_RETIDAS, registrarFilaRetida, varrerFilasRetidas } from './filasRetidas';
 import { VERSAO_ESQUEMA } from './banco';
-import { chaveDoInicioDoTreino, DIAS_FILA_RETIDA, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
+import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
 import { MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
 
@@ -247,6 +247,29 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     await repo.salvarRascunhoAtualizacao('p1',salvo);
     expect(await aparelho('u1').lerRascunhoAtualizacao('p1')).toBeNull();
     expect(await aparelho('u1').lerRascunhoAtualizacao('p2')).toBeNull();
+  });
+
+  it('rascunho da ocorrência: chave pelo id; o do fim guardado pela pasta (app antes da V153) passa intacto para o id', async () => {
+    const repo = aparelho('u1');
+    const digitado = {questionarioVersaoId:'v-uuid-1',respostas:{peso:80.5,sono:7},fotosLocais:{fotos:['f1.jpg']}};
+    expect(chaveDoRascunhoDaAtualizacao({id:'a-fim',pastaId:'p1'})).toBe('a-fim');
+    expect(chaveDoRascunhoDaAtualizacao({id:null,pastaId:'p1'})).toBe('p1');
+    await repo.salvarRascunhoAtualizacao('p1',digitado);
+    // Outra ocorrência da mesma pasta (semanal) não herda o rascunho do fim.
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-semanal',pastaId:'p1',tipo:'SEMANAS'})).toBeNull();
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1',tipo:'FIM'})).toEqual(digitado);
+    expect(await repo.lerRascunhoAtualizacao('a-fim')).toEqual(digitado);
+    expect(await repo.lerRascunhoAtualizacao('p1')).toBeNull();
+    // Já no id: lê de lá, sem olhar a pasta.
+    await repo.salvarRascunhoAtualizacao('p1',{questionarioVersaoId:'v-velho',respostas:{}});
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1',tipo:'FIM'})).toEqual(digitado);
+    // Cópia da API antiga com id e sem tipo: também é a do fim.
+    await repo.salvarRascunhoAtualizacao('p2',digitado);
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-antiga',pastaId:'p2'})).toEqual(digitado);
+    expect(await repo.lerRascunhoAtualizacao('a-antiga')).toEqual(digitado);
+    expect(await repo.lerRascunhoAtualizacao('p2')).toBeNull();
+    // Cópia salva antes da V153 (sem id): a pasta, como antes.
+    expect(await lerRascunhoDaOcorrencia(repo,{id:null,pastaId:'p1'})).toEqual({questionarioVersaoId:'v-velho',respostas:{}});
   });
 
   it('rascunho da anamnese persiste por anamnese, fica isolado, separado do da atualização, e some ao sair', async () => {

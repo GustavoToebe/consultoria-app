@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -14,6 +15,11 @@ export interface PainelDeTagsProps {
   titulo?: string;
   dica?: string;
   desabilitado?: boolean;
+  /**
+   * `coluna` (Editar layout, 11/12): o painel ocupa a altura do pai, a lista rola por dentro só quando passa dela e cada grupo
+   * abre e fecha pelo cabeçalho (com filtro, todos ficam abertos). `compacta` (padrão): lista com altura máxima e grupos fixos.
+   */
+  variante?: 'compacta' | 'coluna';
 }
 
 function normalizarBusca(texto: string): string {
@@ -30,9 +36,17 @@ export function PainelDeTags({
   titulo = 'Tags disponíveis',
   dica = 'Toque numa tag para inserir na posição do cursor.',
   desabilitado = false,
+  variante = 'compacta',
 }: PainelDeTagsProps) {
   const { cores } = useTema();
   const [busca, setBusca] = useState('');
+  const [fechados, setFechados] = useState<ReadonlySet<string>>(new Set());
+  const coluna = variante === 'coluna';
+  const alternar = (nome: string) => setFechados((atual) => {
+    const proximo = new Set(atual);
+    if (!proximo.delete(nome)) proximo.add(nome);
+    return proximo;
+  });
 
   const grupos = useMemo(() => {
     const termo = normalizarBusca(busca);
@@ -64,6 +78,7 @@ export function PainelDeTags({
     <View
       style={[
         estilos.painel,
+        coluna ? estilos.cresce : null,
         { backgroundColor: cores.superficie, borderColor: cores.divisor },
       ]}>
       <View style={estilos.cabecalho}>
@@ -85,7 +100,7 @@ export function PainelDeTags({
       />
 
       <ScrollView
-        style={estilos.lista}
+        style={coluna ? estilos.cresce : estilos.lista}
         contentContainerStyle={estilos.listaConteudo}
         keyboardShouldPersistTaps="handled">
         {grupos.length === 0 ? (
@@ -93,14 +108,31 @@ export function PainelDeTags({
             <Texto variante="pequeno">Nenhuma tag encontrada para &ldquo;{busca}&rdquo;.</Texto>
           </View>
         ) : (
-          grupos.map((grupo, idx) => (
+          grupos.map((grupo, idx) => {
+            const recolhivel = coluna && !!grupo.nome && !busca.trim();
+            const aberto = !recolhivel || !fechados.has(grupo.nome ?? '');
+            const Seta = aberto ? ChevronDown : ChevronRight;
+            return (
             <View key={grupo.nome ?? `grupo-${idx}`} style={estilos.grupo}>
-              {grupo.nome ? (
+              {recolhivel ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${grupo.nome}, ${grupo.itens.length} ${grupo.itens.length === 1 ? 'tag' : 'tags'}`}
+                  accessibilityState={{ expanded: aberto }}
+                  onPress={() => alternar(grupo.nome ?? '')}
+                  style={(estado) => [estilos.cabecalhoGrupo, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
+                  <Seta size={16} color={cores.textoSuave} strokeWidth={2} />
+                  <Texto variante="pequeno" style={[estilos.tituloGrupo, estilos.encolhe, { color: cores.textoSuave }]}>
+                    {grupo.nome}
+                  </Texto>
+                  <Texto variante="pequeno" numerico aria-hidden style={{ color: cores.textoSuave }}>{grupo.itens.length}</Texto>
+                </Pressable>
+              ) : grupo.nome ? (
                 <Texto variante="pequeno" style={[estilos.tituloGrupo, { color: cores.textoSuave }]}>
                   {grupo.nome}
                 </Texto>
               ) : null}
-              <View style={estilos.itensGrupo}>
+              {aberto ? <View style={estilos.itensGrupo}>
                 {grupo.itens.map((tag) => (
                   <Pressable
                     key={tag.codigo}
@@ -124,9 +156,10 @@ export function PainelDeTags({
                     </Texto>
                   </Pressable>
                 ))}
-              </View>
+              </View> : null}
             </View>
-          ))
+            );
+          })
         )}
       </ScrollView>
     </View>
@@ -145,6 +178,16 @@ const estilos = StyleSheet.create({
   },
   lista: {
     maxHeight: 460,
+  },
+  cresce: { flex: 1, minHeight: 0 },
+  encolhe: { flex: 1 },
+  cabecalhoGrupo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espaco(0.75),
+    minHeight: ALVO_TOQUE,
+    paddingHorizontal: espaco(0.5),
+    borderRadius: RAIO_CONTROLE,
   },
   listaConteudo: {
     gap: espaco(2),

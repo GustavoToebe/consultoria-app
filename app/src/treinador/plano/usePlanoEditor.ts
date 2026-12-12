@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ErroApi } from '../../api/cliente';
-import { plano as buscarPlano, publicarPlano, salvarRascunho, validarPlano, receita, salvarConteudoReceita } from '../../api/rotas';
+import { publicarPlano, salvarRascunho, validarPlano, receita, salvarConteudoReceita } from '../../api/rotas';
 import type { CorpoDaLiberacao } from '../../api/liberacaoDePlano';
 import type { PlanoDetalhe, PlanoResumo, Problema, TipoPlano, VersaoResumo } from '../../api/tipos';
 import { destinoDoErro } from '../../dominio/liberacaoDePlano';
@@ -11,6 +11,7 @@ import { dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { desfazer as desfazerNoHistorico, historicoVazio, refazer as refazerNoHistorico, registrar, rotuloDoDesfazer, rotuloDoRefazer, type Historico } from '../../dominio/historicoDoEditor';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { buscarPlanoNaSessao, guardarPlanoSalvo, planoNaSessao, revalidacaoEntra } from './cacheDosPlanos';
 
 export type SituacaoRascunho = 'salvo' | 'pendente' | 'salvando' | 'erro' | 'conflito' | 'dataInvalida';
 
@@ -65,6 +66,11 @@ function datasDoPlano(e: { plano: PlanoResumo; inicio: string; fim: string }) {
   return { inicio: dataDaTelaNaFaixa(e.inicio, 'PLANEJAMENTO'), fim: dataDaTelaNaFaixa(e.fim, 'PLANEJAMENTO') };
 }
 
+function estadoDoDetalhe<C>(d: PlanoDetalhe<unknown>, normalizar: (c: unknown) => C): Estado<C> {
+  const salvo = { titulo: d.plano.titulo, inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim), conteudo: normalizar(d.rascunho) };
+  return { plano: d.plano, versoes: d.versoes, ...salvo, revisao: 0, salvoEm: 0, salvo, historico: historicoVazio<C>() };
+}
+
 function problemas(erro: ErroApi): Problema[] {
   return erro.campos.map((c) => ({ caminho: c.field, mensagem: c.message }));
 }
@@ -83,7 +89,9 @@ export function usePlanoEditor<C>(
   /** Dá nome à alteração pelo antes e depois (`dominio/rotuloDaMudanca` no treino); sem ela, "Alteração". */
   rotular?: (antes: C, depois: C) => OpcoesDaAlteracao | null,
 ) {
-  const [estado, setEstado] = useState<Estado<C> | null>(null);
+  // Plano do aluno já guardado na sessão (aberto antes ou pré-carregado pelo seletor): abre na hora e revalida embaixo.
+  const [inicial] = useState(() => (modelo ? undefined : planoNaSessao<unknown>(tipo, id)));
+  const [estado, setEstado] = useState<Estado<C> | null>(() => (inicial ? estadoDoDetalhe(inicial, normalizar) : null));
   const [erroCarga, setErroCarga] = useState<unknown>(null);
   const [rodada, setRodada] = useState(0);
   const [salvando, setSalvando] = useState(false);
@@ -94,7 +102,7 @@ export function usePlanoEditor<C>(
   const [salvoAs, setSalvoAs] = useState<Date | null>(null);
 
   const atual = useRef<Estado<C> | null>(null);
-  const versao = useRef(0);
+  const versao = useRef(inicial?.plano.versao ?? 0);
   const emVoo = useRef<Promise<boolean> | null>(null);
   /** Texto da última falha ao salvar, lido logo depois de `await salvar()` (o estado ainda não chegou). */
   const falhaAoSalvar = useRef<string | null>(null);
@@ -109,16 +117,22 @@ export function usePlanoEditor<C>(
 
   const aplicarDetalhe = useCallback((d: PlanoDetalhe<unknown>) => {
     versao.current = d.plano.versao;
-    const salvo = { titulo: d.plano.titulo, inicio: dataParaTela(d.plano.inicio), fim: dataParaTela(d.plano.fim), conteudo: normalizarAtual.current(d.rascunho) };
-    setEstado({ plano: d.plano, versoes: d.versoes, ...salvo, revisao: 0, salvoEm: 0, salvo, historico: historicoVazio<C>() });
+    setEstado(estadoDoDetalhe(d, normalizarAtual.current));
   }, []);
 
   useEffect(() => {
     if (!id) return;
     let vivo = true;
-    (modelo ? receita(id).then(detalheDoModelo) : buscarPlano<unknown>(tipo, id)).then(
+    (modelo ? receita(id).then(detalheDoModelo) : buscarPlanoNaSessao<unknown>(tipo, id, rodada > 0)).then(
       (d) => {
         if (!vivo) return;
+        // Revalidação do plano que já está na tela (aberto do cache): `revalidacaoEntra` nunca passa por cima do que a tela
+        // tem por salvar. O "Recarregar" (rodada > 0) sempre aplica.
+        const naTela = atual.current;
+        if (rodada === 0 && naTela && naTela.plano.id === d.plano.id && !revalidacaoEntra({
+          versaoNaTela: versao.current, versaoDoServidor: d.plano.versao,
+          temAlteracao: naTela.revisao !== naTela.salvoEm && difereDoSalvo(naTela), salvando: !!emVoo.current,
+        })) return;
         setErroCarga(null);
         setErroSalvar(null);
         setSalvoAs(null);
@@ -170,6 +184,7 @@ export function usePlanoEditor<C>(
             salvo: { ...enviado, ...daPasta },
           } : s));
           if (atual.current) atual.current = { ...atual.current, salvoEm: enviada };
+          if (!modelo) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: enviado.conteudo });
           return true;
         },
         (erro: unknown) => {
@@ -191,7 +206,7 @@ export function usePlanoEditor<C>(
   // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
   // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
   const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
-  useGuardaDeSaida(pendente, salvar);
+  useGuardaDeSaida(pendente, salvar, { nome: estado?.titulo });
 
   const alterar = useCallback((mudanca: (e: Estado<C>) => Partial<Estado<C>>) => {
     setEstado((e) => (e ? { ...e, ...mudanca(e), revisao: e.revisao + 1 } : e));
@@ -240,6 +255,9 @@ export function usePlanoEditor<C>(
         const d = await publicarPlano<unknown>(tipo, id, versao.current, confirmarAvisos, liberacao);
         versao.current = d.plano.versao;
         setEstado((s) => (s ? { ...s, plano: d.plano, versoes: d.versoes } : s));
+        // O publicado é o rascunho salvo: o cache fica com ele e o selo do plano nas listas muda junto.
+        const salvoAgora = atual.current?.salvo.conteudo;
+        if (salvoAgora !== undefined) guardarPlanoSalvo(tipo, { plano: d.plano, versoes: d.versoes, rascunho: salvoAgora });
         return { tipo: 'publicado', numero: d.plano.versaoPublicada, liberarEm: d.plano.liberarEm ?? null };
       } catch (erro) {
         if (erro instanceof ErroApi && erro.codigo === 'PLANO_INVALIDO') return { tipo: 'erros', erros: problemas(erro) };

@@ -1,4 +1,4 @@
-import { diaETipoDaSessao, linhaDaSessao, partesDaSessao, sessaoTodaSimples, totaisSemTrabalho } from './abasDasSessoes';
+import { diaETipoDaSessao, partesDaSessao, sessaoTodaSimples, totaisSemTrabalho } from './abasDasSessoes';
 import { exercicio, rpe, serie, sessao } from './exemplosDeTreino.apoioTeste';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 
@@ -47,10 +47,8 @@ describe('partesDaSessao', () => {
 });
 
 describe('cabeçalho da sessão', () => {
-  it('dia e tipo, e a linha com os totais', () => {
-    const s = sessao('s', [], [], { diaSemana: 1 });
-    expect(diaETipoDaSessao(s)).toBe('Segunda · Treino');
-    expect(linhaDaSessao(s, { exercicios: 7, series: 23, seriesDeTrabalho: 16 })).toBe('Segunda · Treino · 7 exercícios · 23 séries · 16 de trabalho');
+  it('dia e tipo (os totais vão em selos, `contagensDaSessao`)', () => {
+    expect(diaETipoDaSessao(sessao('s', [], [], { diaSemana: 1 }))).toBe('Segunda · Treino');
   });
 
   it('sem dia fixo e com frequência', () => {
@@ -60,9 +58,8 @@ describe('cabeçalho da sessão', () => {
 });
 
 describe('sessão toda simples (Simples, 2.4)', () => {
-  it('sem "de trabalho": "… · 7 exercícios · 7 séries", no singular também', () => {
-    const s = sessao('s', [], [], { diaSemana: 1 });
-    expect(linhaDaSessao(s, { exercicios: 7, series: 7, seriesDeTrabalho: 7 }, true)).toBe('Segunda · Treino · 7 exercícios · 7 séries');
+  it('sem "de trabalho": "7 exercícios · 7 séries", no singular também', () => {
+    expect(totaisSemTrabalho({ exercicios: 7, series: 7 })).toBe('7 exercícios · 7 séries');
     expect(totaisSemTrabalho({ exercicios: 1, series: 1 })).toBe('1 exercício · 1 série');
   });
 
