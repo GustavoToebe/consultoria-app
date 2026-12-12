@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { Platform, useWindowDimensions, type ViewStyle } from 'react-native';
 
 import { LARGURA_DO_INDICE_DOS_TERMOS } from '../dominio/colunasDosTermos';
 import { secaoAtiva, type SecaoDoDocumento } from '../dominio/termos';
 import { espaco } from '../tema/tokens';
 import { IndiceDeSecoes, type ItemDeSecao } from './IndiceDeSecoes';
 import { useRolagem } from './RolagemComTopo';
+import { SecaoRecolhivel } from './SecaoRecolhivel';
 
 /** Teclas que rolam a página à mão (fora de campo e de botão, onde Espaço e Enter são do controle). */
 const TECLAS_DE_ROLAR = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -71,9 +72,9 @@ export function useSecaoVisivel(ids: readonly string[]) {
 /**
  * "Nesta página" dos termos no cartão das três telas (`IndiceDeSecoes`, como no editor de questionário e na Ajuda): as
  * seções numeradas do documento aberto (o número no quadradinho, o título ao lado; o nome acessível é o do texto, "1. O
- * que é este aplicativo"), parado ao rolar e nunca além da base da janela (`fixo`), com a seção visível destacada (fundo
- * tonal, barra de 2 px, peso e `aria-current`). Tocar rola até a seção. Só no PC, à esquerda do texto: no celular a tela
- * não o monta.
+ * que é este aplicativo"), parado ao rolar na lateral e nunca além da base da janela (`fixo`), com a seção visível
+ * destacada (fundo tonal, barra de 2 px, peso e `aria-current`). Tocar rola até a seção. À esquerda do texto quando cabe
+ * (`dominio/colunasDosTermos`); no estreito a tela usa o `IrParaSecao`.
  */
 export function IndiceDosTermos({ secoes }: { secoes: readonly SecaoDoDocumento[] }) {
   const { rolarAte } = useRolagem();
@@ -93,42 +94,31 @@ const itensDoIndice = (secoes: readonly SecaoDoDocumento[]): ItemDeSecao[] => se
   return numerada ? { chave: s.id, numero: Number(numerada[1]), titulo: numerada[2], rotulo: s.rotulo } : { chave: s.id, titulo: s.rotulo };
 });
 
-/** O índice de um documento, com o nome dele no lugar do "Nesta página" (os dois documentos estão na página ao mesmo tempo). */
-function IndiceDoDocumento({ titulo, secoes }: { titulo: string; secoes: readonly SecaoDoDocumento[] }) {
+/**
+ * O índice em tela estreita (celular, coluna de Configurações em 1280 e 1366): "Ir para seção" recolhível no topo do
+ * documento (acordeão da APG, `SecaoRecolhivel`), com a seção visível ao lado do rótulo quando fechado. Aberto, a mesma lista
+ * do índice lateral; escolher uma seção fecha a lista e rola até ela.
+ */
+export function IrParaSecao({ titulo, secoes }: { titulo: string; secoes: readonly SecaoDoDocumento[] }) {
   const { rolarAte } = useRolagem();
   const { atual, marcar } = useSecaoVisivel(secoes.map((s) => s.id));
+  const [aberta, setAberta] = useState(false);
   if (!secoes.length) return null;
   return (
-    <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} titulo={titulo} aria={`Nesta página: ${titulo}`} style={{ width: '100%' }}
-      aoEscolher={(i) => {
-        marcar(i);
-        rolarAte([secoes[i].id]);
-      }} />
-  );
-}
-
-/**
- * Os índices dos documentos lado a lado (tela larga, `dominio/colunasDosTermos`, arranjo `lado`): um cartão por documento,
- * empilhados na coluna da esquerda, parada ao rolar e com rolagem própria se passar da janela. Cada cartão destaca a seção
- * visível do documento dele e rola até a seção tocada.
- */
-export function IndicesDosTermos({ documentos, largura = LARGURA_DO_INDICE_DOS_TERMOS }: {
-  documentos: readonly { id: string; titulo: string; secoes: readonly SecaoDoDocumento[] }[];
-  /** A coluna dos índices (`colunasDosTermos`: 260, ou mais com as colunas de texto no teto). */
-  largura?: number;
-}) {
-  const fixo = useFixoAoRolar();
-  if (!documentos.some((d) => d.secoes.length)) return null;
-  return (
-    <View testID="indices-dos-termos" style={[{ width: largura, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(2) }, fixo]}>
-      {documentos.map((d) => <IndiceDoDocumento key={d.id} titulo={d.titulo} secoes={d.secoes} />)}
-    </View>
+    <SecaoRecolhivel titulo="Ir para seção" nivel={2} aberta={aberta} aoMudar={setAberta} resumo={secoes[atual]?.rotulo}>
+      <IndiceDeSecoes itens={itensDoIndice(secoes)} atual={atual} titulo={titulo} aria={`Seções: ${titulo}`} style={{ alignSelf: 'stretch' }}
+        aoEscolher={(i) => {
+          marcar(i);
+          setAberta(false);
+          rolarAte([secoes[i].id]);
+        }} />
+    </SecaoRecolhivel>
   );
 }
 
 /**
  * Parado ao rolar (web: `sticky` na rolagem da `Tela`, com rolagem própria se passar da altura da janela): a
- * coluna "Versão e aceite" dos termos. O pai precisa de `alignItems: 'flex-start'`, senão a coluna estica e não para.
+ * coluna das notas para o advogado, à direita do texto. O pai precisa de `alignItems: 'flex-start'`, senão a coluna estica e não para.
  */
 export function useFixoAoRolar(): ViewStyle {
   const { height } = useWindowDimensions();

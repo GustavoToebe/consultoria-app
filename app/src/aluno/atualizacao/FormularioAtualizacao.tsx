@@ -12,7 +12,7 @@ import { dataDaTelaNaFaixa, erroDaData } from '../../dominio/datasValidas';
 import { dataParaTela, hojeIso, somarDias } from '../../dominio/formatos';
 import { errosRespostasAtualizacao, respostasParaEnviar } from '../../dominio/respostasAtualizacao';
 import { useAluno } from '../../offline/AlunoProvider';
-import type { RascunhoAtualizacao } from '../../offline/repositorioLocal';
+import { chaveDoRascunhoDaAtualizacao, type RascunhoAtualizacao } from '../../offline/repositorioLocal';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -79,13 +79,15 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
   useEffect(()=>{
     // Rascunho de outra versão vira o da versão em uso: a próxima abertura já o encontra assim.
     // Só uma vez por montagem: `atualizacao` chega novo a cada foco e não pode sobrescrever o que o aluno digitou depois.
-    if(rascunhoRegravado.current||!rascunhoAdaptado||!atualizacao.pastaId||!atualizacao.questionarioVersaoId)return;
+    const chave=chaveDoRascunhoDaAtualizacao(atualizacao);
+    if(rascunhoRegravado.current||!rascunhoAdaptado||!chave||!atualizacao.questionarioVersaoId)return;
     rascunhoRegravado.current=true;
-    void repositorio.salvarRascunhoAtualizacao(atualizacao.pastaId,{questionarioVersaoId:atualizacao.questionarioVersaoId,respostas:vigente.respostas,
+    void repositorio.salvarRascunhoAtualizacao(chave,{questionarioVersaoId:atualizacao.questionarioVersaoId,respostas:vigente.respostas,
       ...(rascunho?.fotosLocais?{fotosLocais:rascunho.fotosLocais}:{})}).catch(()=>undefined);
   },[rascunhoAdaptado,atualizacao,repositorio,vigente.respostas,rascunho?.fotosLocais]);
   const gravarRascunho=(estado:EstadoDasFotos)=>{
-    if(atual.pastaId && atual.questionarioVersaoId) void repositorio.salvarRascunhoAtualizacao(atual.pastaId,{
+    const chave=chaveDoRascunhoDaAtualizacao(atual);
+    if(chave && atual.questionarioVersaoId) void repositorio.salvarRascunhoAtualizacao(chave,{
       questionarioVersaoId:atual.questionarioVersaoId,respostas:estado.respostas,...(Object.keys(estado.locais).length?{fotosLocais:estado.locais}:{})})
       .catch(()=>avisar('Não foi possível salvar o rascunho no aparelho.','perigo'));
   };
@@ -126,9 +128,9 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
       // As fotos do aparelho sobem agora (uma a uma) e viram ids nas respostas; falhou uma, o resto fica salvo para tentar de novo.
       const completas=fotos.habilitado===true ? await fotos.subirLocais() : ultimo.current.respostas;
       // Resposta de pergunta escondida por condição não vai (o servidor também a descartaria).
-      const resultado=await enviarAtualizacao(atual.pastaId,atual.questionarioVersaoId,respostasParaEnviar(atual.modelo,completas,fotos.habilitado===true));
+      const resultado=await enviarAtualizacao(atual,atual.questionarioVersaoId,respostasParaEnviar(atual.modelo,completas,fotos.habilitado===true));
       await atualizarAtualizacao(resultado);
-      await repositorio.apagarRascunhoAtualizacao(atual.pastaId);
+      await repositorio.apagarRascunhoAtualizacao(chaveDoRascunhoDaAtualizacao(atual)??atual.pastaId);
       await fotos.apagarLocais();
       setAtual(resultado);setEnviada(true);
     } catch(erro) {
@@ -146,11 +148,11 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
           // Guarda o que está na tela (com a versão antiga) para a remontagem reconciliar com o questionário novo.
           // Já enviada: o rascunho não serve mais.
           if(erro.codigo==='ATUALIZACAO_JA_ENVIADA') {
-            await repositorio.apagarRascunhoAtualizacao(atual.pastaId).catch(()=>undefined);
+            await repositorio.apagarRascunhoAtualizacao(chaveDoRascunhoDaAtualizacao(atual)??atual.pastaId).catch(()=>undefined);
             await fotos.apagarLocais();
           } else {
             const estado=ultimo.current;
-            await repositorio.salvarRascunhoAtualizacao(atual.pastaId,{questionarioVersaoId:atual.questionarioVersaoId,respostas:estado.respostas,
+            await repositorio.salvarRascunhoAtualizacao(chaveDoRascunhoDaAtualizacao(atual)??atual.pastaId,{questionarioVersaoId:atual.questionarioVersaoId,respostas:estado.respostas,
               ...(Object.keys(estado.locais).length?{fotosLocais:estado.locais}:{})}).catch(()=>undefined);
           }
           recarregar();
@@ -169,7 +171,7 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
     if(!online){avisar('Conecte-se para avisar o atraso. Seu rascunho continua salvo.');return;}
     setOcupado(true);
     try {
-      const resultado=await avisarAtrasoAtualizacao(atual.pastaId,nova,motivo);
+      const resultado=await avisarAtrasoAtualizacao(atual,nova,motivo);
       await atualizarAtualizacao(resultado);
       setAtual(resultado);setAtraso(false);avisar('Atraso avisado.');
     }catch(erro){

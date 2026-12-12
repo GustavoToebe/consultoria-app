@@ -1,6 +1,8 @@
 package br.com.treinos.api.contratos;
 
+import br.com.treinos.api.auth.LimiteTentativas;
 import br.com.treinos.api.contratos.ContratoDtos.ArquivarModeloRequest;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.contratos.ContratoDtos.ImportarDocxResponse;
 import br.com.treinos.api.contratos.ContratoDtos.ModeloRequest;
 import br.com.treinos.api.contratos.ContratoDtos.ModeloResponse;
@@ -10,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,9 +39,11 @@ public class ContratoModeloController {
     private static final String ALTERAR = "hasAuthority('PERM_CONTRATO_ALTERAR')";
 
     private final ContratoModeloService modelos;
+    private final LimiteTentativas limites;
 
-    public ContratoModeloController(ContratoModeloService modelos) {
+    public ContratoModeloController(ContratoModeloService modelos, LimiteTentativas limites) {
         this.modelos = modelos;
+        this.limites = limites;
     }
 
     @PreAuthorize(LER)
@@ -74,8 +79,9 @@ public class ContratoModeloController {
 
     @PreAuthorize(ALTERAR)
     @PostMapping(value = "/contratos/modelos/importar-docx", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<ImportarDocxResponse> importarDocx(
+    public ResponseEntity<ImportarDocxResponse> importarDocx(@AuthenticationPrincipal UsuarioAutenticado eu,
             @RequestPart(value = "arquivo", required = false) MultipartFile arquivo) {
+        limites.importacaoDeContrato(eu.usuarioId());
         if (arquivo == null) {
             throw ImportadorDocxContrato.docxInvalido();
         }
@@ -88,5 +94,29 @@ public class ContratoModeloController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(modelos.importarDocx(arquivo.getOriginalFilename(), bytes));
+    }
+
+    /**
+     * Mesmo corpo e mesma resposta do Word; o PDF não é gravado. Limites em {@link ImportadorPdfContrato}; o balde por usuário
+     * (429) vale para o Word e o PDF juntos, e 2 leituras de PDF por vez na API (503 {@code PDF_IMPORTACAO_OCUPADA}).
+     */
+    @PreAuthorize(ALTERAR)
+    @PostMapping(value = "/contratos/modelos/importar-pdf", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ImportarDocxResponse> importarPdf(@AuthenticationPrincipal UsuarioAutenticado eu,
+            @RequestPart(value = "arquivo", required = false) MultipartFile arquivo) {
+        limites.importacaoDeContrato(eu.usuarioId());
+        String invalido = "Não foi possível ler este PDF. Verifique se é um arquivo PDF válido.";
+        if (arquivo == null || arquivo.getSize() > ImportadorPdfContrato.MAX_BYTES) {
+            throw ImportadorPdfContrato.invalido(invalido);
+        }
+        byte[] bytes;
+        try {
+            bytes = arquivo.getBytes();
+        } catch (IOException e) {
+            throw ImportadorPdfContrato.invalido(invalido);
+        }
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(modelos.importarPdf(arquivo.getOriginalFilename(), bytes));
     }
 }

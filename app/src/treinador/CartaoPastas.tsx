@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'r
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
-import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, escolherQuestionarioDaPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
+import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, trocarQuestionarioDaAtualizacao, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import { SeletorDeQuestionario } from './questionarios/SeletorDeQuestionario';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
@@ -259,9 +259,11 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
     principal: !revisarNaFolha, podePublicarAlgo,
   });
   const comRodape = !etapa.aberta && publicacao.visivel;
-  const seletorDoQuestionario = (rotulo: string, gatilho?: ComponentProps<typeof SeletorDeQuestionario>['gatilho']) => aberta ? (
-    <SeletorDeQuestionario rotulo={rotulo} valor={aberta.questionarioId} rotuloDoNulo="O mesmo do aluno" podeAlterar={pode('PASTA_ALTERAR')} gatilho={gatilho}
-      aoEscolher={async (questionarioId) => { await escolherQuestionarioDaPasta(aberta.id, questionarioId); recarregar(); recarregarAtualizacoes(); }} />
+  // Até a Folha ganhar o cartão "Atualizações" (passo 3), o questionário da pasta é o do item "No fim do período".
+  const fimDaAberta = aberta?.atualizacoes?.find((i) => i.tipo === 'FIM') ?? null;
+  const seletorDoQuestionario = (rotulo: string, gatilho?: ComponentProps<typeof SeletorDeQuestionario>['gatilho']) => aberta && fimDaAberta ? (
+    <SeletorDeQuestionario rotulo={rotulo} valor={fimDaAberta.questionarioId} rotuloDoNulo="O mesmo do aluno" podeAlterar={pode('PASTA_ALTERAR')} gatilho={gatilho}
+      aoEscolher={async (questionarioId) => { await trocarQuestionarioDaAtualizacao(aberta.id, fimDaAberta.id, questionarioId); recarregar(); recarregarAtualizacoes(); }} />
   ) : null;
 
   return (
@@ -335,7 +337,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
               (só vale para esta pasta; a atualização ainda aberta passa a usar o escolhido na hora) fica no próprio cartão,
               na linha "Questionário", com o "Trocar questionário". */}
           {verAtualizacoes ? (
-            <AtualizacaoDaPasta atualizacao={daPasta(aberta.id)} carregando={!atualizacoes} destaque={revisarNaFolha} herdaDoAluno={!aberta.questionarioId}
+            <AtualizacaoDaPasta atualizacao={daPasta(aberta.id)} carregando={!atualizacoes} destaque={revisarNaFolha} herdaDoAluno={!fimDaAberta?.questionarioId}
               aoAbrir={(a) => confirmar(() => { setAbertaId(null); router.push(caminhoAtualizacaoTreinador(a)); })}
               seletor={(gatilho) => seletorDoQuestionario('Questionário deste período', gatilho)} />
           ) : seletorDoQuestionario('Questionário')}

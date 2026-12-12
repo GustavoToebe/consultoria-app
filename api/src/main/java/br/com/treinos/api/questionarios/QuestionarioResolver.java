@@ -13,8 +13,8 @@ import java.util.UUID;
 @Component
 public class QuestionarioResolver {
 
-    /** Versão publicada pronta para uso: id, número, nome do questionário e o conteúdo (JSON). */
-    public record Resolvida(UUID versaoId, int numero, String nome, String conteudo) { }
+    /** Versão publicada pronta para uso: id, número, nome do questionário, o conteúdo (JSON) e o questionário dela. */
+    public record Resolvida(UUID versaoId, int numero, String nome, String conteudo, UUID questionarioId) { }
 
     private final QuestionarioRepository questionarios;
     private final QuestionarioVersaoRepository versoes;
@@ -24,7 +24,7 @@ public class QuestionarioResolver {
         this.versoes = versoes;
     }
 
-    /** Pasta &gt; aluno &gt; padrão. Os dois primeiros podem ser nulos. */
+    /** Item da pasta &gt; aluno &gt; padrão. Os dois primeiros podem ser nulos. */
     public Resolvida vigente(UUID daPasta, UUID doAluno) {
         for (UUID id : new UUID[] {daPasta, doAluno}) {
             if (id == null) {
@@ -47,7 +47,7 @@ public class QuestionarioResolver {
     public Resolvida fixa(UUID versaoId) {
         QuestionarioVersao v = versoes.findById(versaoId).orElseThrow(naoEncontrado());
         Questionario q = questionarios.findById(v.getQuestionarioId()).orElseThrow(naoEncontrado());
-        return new Resolvida(v.getId(), v.getNumero(), q.getNome(), v.getConteudo());
+        return new Resolvida(v.getId(), v.getNumero(), q.getNome(), v.getConteudo(), q.getId());
     }
 
     /** Link público aberto de inscrição (do tenant da sessão); anamnese e atualização nunca saem por aqui. */
@@ -68,7 +68,7 @@ public class QuestionarioResolver {
     public Resolvida publicada(Questionario q) {
         QuestionarioVersao v = versoes.findByQuestionarioIdAndNumero(q.getId(), q.getVersaoPublicada())
                 .orElseThrow(naoEncontrado());
-        return new Resolvida(v.getId(), v.getNumero(), q.getNome(), v.getConteudo());
+        return new Resolvida(v.getId(), v.getNumero(), q.getNome(), v.getConteudo(), q.getId());
     }
 
     private static java.util.function.Supplier<NaoEncontradoException> naoEncontrado() {

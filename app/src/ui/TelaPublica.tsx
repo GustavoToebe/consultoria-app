@@ -21,19 +21,21 @@ export const LARGURA_PUBLICA = 440;
  * janela alta, o topo com o símbolo e o nome do produto (ou a marca da consultoria, quando a tela já a conhece) e o
  * título da tela, que é o h1. Antes cada tela tinha largura e margens próprias e o Entrar não dizia que app era.
  */
-export function TelaPublica({ titulo, subtitulo, marca, comFundo, children }: {
+export function TelaPublica({ titulo, subtitulo, marca, comFundo, largura = LARGURA_PUBLICA, children }: {
   titulo: string;
   subtitulo?: string;
   /** Marca da consultoria (convite, inscrição); sem ela, o símbolo e o nome do produto. */
   marca?: Marca | null;
   /** Papel de parede das telas de entrada (Entrar, convites, esqueci/redefinir senha), com a cor da marca quando houver. */
   comFundo?: boolean;
+  /** Só as páginas dos termos (coluna de leitura de 720); as demais ficam nos 440 de sempre. */
+  largura?: number;
   children: ReactNode;
 }) {
   const { height } = useWindowDimensions();
   const centrado = height >= 700;
   return (
-    <Tela largura={LARGURA_PUBLICA} centrado={centrado} decoracao={comFundo ? <FundoDaEntrada corDeDestaque={marca?.corPrimaria} /> : undefined}>
+    <Tela largura={largura} centrado={centrado} decoracao={comFundo ? <FundoDaEntrada corDeDestaque={marca?.corPrimaria} /> : undefined}>
       <View style={[estilos.topo, !centrado && estilos.topoAlto]}>
         {marca ? <MarcaTitulo marca={marca} tamanho="grande" /> : <TopoDoProduto />}
         <View style={estilos.titulos}>

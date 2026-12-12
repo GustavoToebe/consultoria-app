@@ -120,5 +120,5 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
     pronta: (page) => page.getByRole('dialog', { name: 'Novidades' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
-    excecao: 'texto corrido de leitura: em área estreita o documento fica numa coluna de leitura (~80 caracteres, até 760 px) e a sobra fica à direita; na área larga os documentos ficam lado a lado em colunas de leitura, sem sobra', soASobra: true },
+    excecao: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados', soASobra: true },
 ];

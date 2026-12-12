@@ -1,7 +1,6 @@
 package br.com.treinos.api.questionarios;
 
 import br.com.treinos.api.alunos.dto.AlunoDtos.AlunoDetalhe;
-import br.com.treinos.api.pastas.PastaDtos.PastaResumo;
 import br.com.treinos.api.planos.ResultadoValidacao;
 import br.com.treinos.api.questionarios.dto.QuestionarioDtos.*;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -117,9 +116,4 @@ public class QuestionarioController {
         return questionarios.escolherDoAluno(id, request.questionarioId());
     }
 
-    @PreAuthorize("hasAuthority('PERM_PASTA_ALTERAR')")
-    @PutMapping("/pastas/{id}/questionario")
-    public PastaResumo escolherDaPasta(@PathVariable UUID id, @RequestBody @Valid EscolhaRequest request) {
-        return questionarios.escolherDaPasta(id, request.questionarioId());
-    }
 }

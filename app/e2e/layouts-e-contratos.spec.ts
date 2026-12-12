@@ -12,7 +12,8 @@ import {
  * Telas novas do lote de 08/12 (Layouts e Contratos 2.0), lado do treinador, em 390 e 1280 px:
  * - Negócio › Layouts: lista, filtro "Tipo de envio", editar layout de WhatsApp (tag pelo painel, prévia do balão, salvar)
  *   e de e-mail (editor rico, assunto, prévia), conflito de edição que mantém o texto digitado e só leitura (`LAYOUT_LER`).
- * - Contratos: aba "Contratos enviados" (`GET /contratos`), editor de modelo (editor rico, painel de tags, importar Word) e o
+ * - Contratos: aba "Contratos enviados" (`GET /contratos`), editor de modelo (editor rico, painel de tags, "Importar" com Word,
+ *   PDF e Colar texto) e o
  *   leitor do PDF (`VisualizadorPdf`, páginas em PNG) na ficha do aluno.
  * Capturas com `E2E_CAPTURAS` (fora do git). Só dados fictícios.
  */
@@ -192,10 +193,10 @@ const MODELO: ModeloDeContrato = {
   atualizadoEm: '2026-12-01T15:00:00Z', texto: '<p>Contratante: <strong>#ALUNO.NOME#</strong>, CPF #ALUNO.CPF#.</p>',
 };
 
-async function abrirContratos(page: Page, largura: number, o: { modelos?: ModeloDeContrato[]; rotas?: RespostasApi } = {}) {
+async function abrirContratos(page: Page, largura: number, o: { modelos?: ModeloDeContrato[]; rotas?: RespostasApi; permissoes?: string[] } = {}) {
   await page.setViewportSize({ width: largura, height: 900 });
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: PERM_CONTRATOS, contratosHabilitados: true })),
+    ...(await sessao(page, TREINADOR, { permissoes: o.permissoes ?? PERM_CONTRATOS, contratosHabilitados: true })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria/contratos': { corpo: { prazoDias: null } },
@@ -259,17 +260,22 @@ for (const largura of LARGURAS) {
       await page.getByRole('button', { name: 'Novo modelo em branco' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Novo modelo de contrato' })).toBeVisible();
 
-      // Importar Word: o 422 vira alerta, sem trocar o texto; o segundo arquivo preenche o texto e o nome sugerido.
+      // Importar › Word: o 422 vira erro na folha, sem trocar o texto; o segundo arquivo preenche o texto e o nome sugerido.
       const escolherDocx = async () => {
         const seletor = page.waitForEvent('filechooser');
-        await page.getByRole('button', { name: 'Importar Word (.docx)' }).click();
+        await page.getByRole('button', { name: 'Word (.docx)', exact: true }).click();
         await (await seletor).setFiles({
           name: 'contrato.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: Buffer.from('PK fictício'),
         });
       };
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
       await escolherDocx();
       await expect(page.getByText('O arquivo não é um documento Word válido.')).toBeVisible();
       await escolherDocx();
+      // Prévia do que foi lido antes de trocar o texto do editor.
+      await expect(page.getByText('Confira o texto lido do documento Word antes de trazer.')).toBeVisible();
+      await expect(page.getByText('Cláusula importada do Word para #ALUNO.NOME#.')).toBeVisible();
+      await page.getByRole('button', { name: 'Trazer para o editor' }).click();
       await expect(page.getByText('Documento Word importado.')).toBeVisible();
       await expect(page.getByLabel('Nome do modelo')).toHaveValue('Contrato importado');
       await expect(page.getByRole('textbox', { name: 'Texto do contrato' })).toContainText('Cláusula importada do Word');
@@ -298,6 +304,66 @@ for (const largura of LARGURAS) {
       expect((post?.corpo as { texto: string }).texto).toBe('<p>Valor total: #CONTRATACAO.VALOR_TOTAL#</p>');
       expect(api.naoTratadas).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('"Importar": menu com Word, PDF e Colar texto; PDF escaneado avisa, PDF com texto mostra a prévia e troca; colar com título, lista e tag', async ({ page }) => {
+      let pdf = 0;
+      const api = await abrirContratos(page, largura, {
+        modelos: [],
+        rotas: {
+          'POST /contratos/modelos/importar-pdf': (_p, r) => (pdf++ === 0
+            ? json(r, erroApi(422, 'Este PDF é uma imagem (foi digitalizado ou escaneado) e não tem texto para trazer. Use o arquivo Word original ou copie e cole o texto.', 'PDF_SEM_TEXTO').corpo, 422)
+            : json(r, { nomeSugerido: 'Contrato do PDF', html: '<h2>CONTRATO DO PDF</h2><p>Texto lido do PDF para #ALUNO.NOME#.</p>' })),
+        },
+      });
+      await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+      await page.getByRole('button', { name: 'Novo modelo em branco' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Novo modelo de contrato' })).toBeVisible();
+
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Importar texto do contrato' })).toBeVisible();
+      for (const opcao of ['Word (.docx)', 'PDF', 'Colar texto']) await expect(page.getByRole('button', { name: opcao, exact: true })).toBeVisible();
+
+      const escolherPdf = async () => {
+        const seletor = page.waitForEvent('filechooser');
+        await page.getByRole('button', { name: 'PDF', exact: true }).click();
+        await (await seletor).setFiles({ name: 'contrato.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 fictício') });
+      };
+      await escolherPdf();
+      await expect(page.getByText('Este PDF é uma imagem (foi digitalizado ou escaneado)', { exact: false })).toBeVisible();
+      await escolherPdf();
+      await expect(page.getByText('Confira o texto lido do PDF antes de trazer.')).toBeVisible();
+      await expect(page.getByText('Texto lido do PDF para #ALUNO.NOME#.')).toBeVisible();
+      await page.getByRole('button', { name: 'Trazer para o editor' }).click();
+      await expect(page.getByText('Texto do PDF importado.')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Importar texto do contrato' })).toHaveCount(0);
+      await expect(page.getByLabel('Nome do modelo')).toHaveValue('Contrato do PDF');
+      await expect(page.getByRole('textbox', { name: 'Texto do contrato', exact: true })).toContainText('Texto lido do PDF');
+      expect(api.pedidos.filter((p) => p.caminho === '/contratos/modelos/importar-pdf')).toHaveLength(2);
+
+      // Colar texto: prévia ao vivo; o texto já mudou, então "Trazer para o editor" pergunta antes de substituir.
+      await page.getByRole('button', { name: 'Importar', exact: true }).click();
+      await page.getByRole('button', { name: 'Colar texto', exact: true }).click();
+      await page.getByLabel('Texto do contrato colado').fill('CLÁUSULAS\n- Pagamento mensal\n- Treino para #ALUNO.NOME#');
+      await expect(page.getByText('Pagamento mensal', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Trazer para o editor' }).click();
+      await expect(page.getByText('Substituir o texto do contrato?')).toBeVisible();
+      await page.getByRole('button', { name: 'Substituir texto' }).click();
+      await expect(page.getByText('Texto colado no editor.')).toBeVisible();
+      await page.getByRole('button', { name: 'Alternar para código HTML' }).click();
+      await expect(page.getByLabel('Texto do contrato', { exact: true })).toHaveValue(
+        '<h2>CLÁUSULAS</h2><ul><li>Pagamento mensal</li><li>Treino para #ALUNO.NOME#</li></ul>',
+      );
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('só leitura (sem CONTRATO_ALTERAR): o modelo abre sem o botão "Importar"', async ({ page }) => {
+      await abrirContratos(page, largura, { permissoes: [...PERMISSOES_TREINADOR, 'CONTRATO_LER'] });
+      await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+      await page.getByRole('button', { name: 'Ver modelo Prestação de serviço' }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Modelo de contrato' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Importar', exact: true })).toHaveCount(0);
     });
   });
 }

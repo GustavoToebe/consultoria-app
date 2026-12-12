@@ -56,7 +56,7 @@ public class AtencaoDaAtualizacao {
      * volta): nada é engolido aqui.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public List<AvaliadorDeAtencao.Fato> avaliarEGravar(UUID atualizacaoId, UUID alunoId, LocalDate data, JsonNode conteudo,
+    public List<AvaliadorDeAtencao.Fato> avaliarEGravar(UUID atualizacaoId, UUID alunoId, UUID questionarioId, LocalDate data, JsonNode conteudo,
             JsonNode respostas, LongSupplier diasComTreino) {
         if (!ligada()) {
             return null;
@@ -81,7 +81,7 @@ public class AtencaoDaAtualizacao {
         }
         boolean precisaAnterior = vigentes.stream().anyMatch(r -> r.tipo() == TipoDeRegra.NOTA_CAIU || r.tipo() == TipoDeRegra.PESO_MUDOU);
         boolean precisaDias = vigentes.stream().anyMatch(r -> r.tipo() == TipoDeRegra.POUCOS_TREINOS);
-        AvaliadorDeAtencao.Anterior anterior = precisaAnterior ? anterior(alunoId, data) : null;
+        AvaliadorDeAtencao.Anterior anterior = precisaAnterior ? anterior(alunoId, questionarioId, data) : null;
         Long dias = precisaDias ? diasComTreino.getAsLong() : null;
         List<AvaliadorDeAtencao.Fato> lista = AvaliadorDeAtencao.avaliar(conteudo, respostas, anterior, dias, vigentes);
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -90,8 +90,9 @@ public class AtencaoDaAtualizacao {
         return lista;
     }
 
-    private AvaliadorDeAtencao.Anterior anterior(UUID alunoId, LocalDate data) {
-        List<LinhaEvolucao> linhas = atualizacoes.anteriores(alunoId, data, PageRequest.of(0, 1));
+    /** A enviada anterior do mesmo questionário (D8): a mensal não se compara com a semanal. */
+    private AvaliadorDeAtencao.Anterior anterior(UUID alunoId, UUID questionarioId, LocalDate data) {
+        List<LinhaEvolucao> linhas = atualizacoes.anteriores(alunoId, questionarioId, data, PageRequest.of(0, 1));
         if (linhas.isEmpty()) {
             return null;
         }

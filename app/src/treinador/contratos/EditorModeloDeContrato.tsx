@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import {
-  alterarModeloDeContrato, criarModeloDeContrato, importarDocxDeModelo, LIMITES_DO_CONTRATO, listarModelosDeContrato,
+  alterarModeloDeContrato, criarModeloDeContrato, importarDocxDeModelo, importarPdfDeModelo, LIMITES_DO_CONTRATO, listarModelosDeContrato,
   type ModeloDeContrato,
 } from '../../api/contratos';
 import { erroDosCamposDesconhecidos, TEXTO_DE_EXEMPLO_DO_MODELO } from '../../dominio/contratos';
@@ -23,7 +23,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
 import { EditorDocumentoRico, PreviaFolhaDocumento, type EditorInserivelHandle } from '../../ui/editor/EditorDocumentoRico';
 import { PainelDeTags } from '../../ui/editor/PainelDeTags';
-import { Alerta } from '../../ui/Estados';
+import { Alerta, MensagemErro } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { useGuardaDeSaida, useSaidaGuardada } from '../../ui/GuardaDeSaida';
@@ -31,8 +31,11 @@ import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
+import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
+import { FolhaColarTextoDoContrato } from './FolhaColarTextoDoContrato';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
+const ARQUIVO_GRANDE = 'O arquivo passa de 1 MB, o limite para importar. Use um arquivo menor ou cole o texto.';
 /**
  * Três colunas a partir desta ÁREA (medida no próprio editor, não na janela): editor (~470) | prévia A4 (~390) | tags (300)
  * com os vãos. Abaixo, abas Editar | Prévia. Vale igual na tela de Contratos e dentro de Configurações (área mais estreita).
@@ -42,7 +45,16 @@ const AREA_PARA_TRES_COLUNAS = 1200;
 type OpcaoModalidade = ModalidadeSugeridaContrato | 'NENHUMA';
 type AbaEstreita = 'editar' | 'previa';
 interface AlertaDoEditor { tom: 'perigo' | 'atencao'; texto: string; recarregar?: boolean }
-type Substituicao = { tipo: 'pronto'; pronto: ModeloDeContratoPronto } | { tipo: 'docx' };
+type Arquivo = 'docx' | 'pdf';
+/** O texto lido (Word, PDF ou colado) esperando "Trazer para o editor"; o aviso é o de sucesso. */
+interface Importado { html: string; aviso: string; nomeSugerido?: string }
+type Substituicao = { tipo: 'pronto'; pronto: ModeloDeContratoPronto } | ({ tipo: 'importado' } & Importado);
+
+/** Word e PDF: o seletor de arquivo, a rota e o aviso de sucesso (a resposta das duas rotas é a mesma). */
+const ARQUIVOS: Record<Arquivo, { tipos: string[]; enviar: typeof importarDocxDeModelo; aviso: string }> = {
+  docx: { tipos: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.docx'], enviar: importarDocxDeModelo, aviso: 'Documento Word importado.' },
+  pdf: { tipos: ['application/pdf', '.pdf'], enviar: importarPdfDeModelo, aviso: 'Texto do PDF importado.' },
+};
 
 /** Texto com conteúdo de verdade (o editor rico deixa `<p></p>` quando está vazio). */
 const temTexto = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
@@ -57,11 +69,13 @@ const OPCOES_MODALIDADE: readonly { valor: OpcaoModalidade; rotulo: string }[] =
 
 /**
  * Editor de modelo de contrato em tela ampla:
- * - Cabeçalho com nome do modelo, modalidade sugerida, "Importar Word (.docx)", "Começar de um modelo pronto" e salvar/descartar.
+ * - Cabeçalho com nome do modelo, modalidade sugerida, "Importar" (folha com Word (.docx), PDF e Colar texto), "Começar de um
+ *   modelo pronto" e salvar/descartar.
  * - Área do editor `>= AREA_PARA_TRES_COLUNAS`: 3 colunas (EditorDocumentoRico | PreviaFolhaDocumento A4 ao vivo | PainelDeTags).
  * - Abaixo: abas `Editar | Prévia`.
  * - Com alteração não salva, sair (Voltar, menu, trilha, voltar do navegador) pergunta antes, com "Salvar e sair"
- *   (`useGuardaDeSaida`); "Usar modelo" e "Importar Word" pedem confirmação antes de trocar um texto já alterado.
+ *   (`useGuardaDeSaida`); "Usar modelo" e o "Trazer para o editor" das três formas de importar (sempre depois da prévia)
+ *   pedem confirmação antes de trocar um texto já alterado.
  */
 export function EditorModeloDeContrato({
   modelo,
@@ -96,7 +110,12 @@ export function EditorModeloDeContrato({
   const editavel = podeAlterar && !atual?.arquivadoEm && !arquivou;
   const [abaEstreita, setAbaEstreita] = useState<AbaEstreita>('editar');
   const [escolhendoPronto, setEscolhendoPronto] = useState(false);
-  const [importandoDocx, setImportandoDocx] = useState(false);
+  const [importar, setImportar] = useState<'opcoes' | 'colar' | null>(null);
+  const [importando, setImportando] = useState<Arquivo | null>(null);
+  const [erroDoArquivo, setErroDoArquivo] = useState<string | null>(null);
+  const [lido, setLido] = useState<(Importado & { tipo: Arquivo }) | null>(null);
+  // Cada abertura da folha é uma leitura: a resposta que chega com a folha fechada (ou reaberta) é descartada.
+  const leitura = useRef(0);
   const [erros, setErros] = useState<{ nome?: string; texto?: string }>({});
   const [alerta, setAlerta] = useState<AlertaDoEditor | null>(null);
   const [salvando, setSalvando] = useState(false);
@@ -134,40 +153,59 @@ export function EditorModeloDeContrato({
     else aplicarModeloPronto(pronto);
   };
 
-  const importarDocx = async () => {
-    if (importandoDocx || !editavel) return;
-    setAlerta(null);
+  const fecharImportar = () => {
+    leitura.current += 1;
+    setImportar(null);
+    setSubstituir(null);
+    setErroDoArquivo(null);
+    setLido(null);
+  };
+
+  /** Troca o texto do editor pelo importado (o nome sugerido só entra com o nome vazio) e fecha a folha. */
+  const trazerTexto = ({ html, aviso, nomeSugerido }: Importado) => {
+    setTexto(html);
+    if (!nome.trim() && nomeSugerido?.trim()) setNome(nomeSugerido.trim().slice(0, LIMITES_DO_CONTRATO.nomeDoModelo));
+    setErros((e) => ({ ...e, texto: undefined }));
+    // Sem leitura em andamento aqui (as opções ficam desabilitadas enquanto lê): fecha sem mexer no contador.
+    setImportar(null);
+    setSubstituir(null);
+    setLido(null);
+    avisar(aviso, 'sucesso');
+  };
+
+  /** "Trazer para o editor" (Word, PDF ou colado): com texto já alterado, confirma antes de trocar. */
+  const pedirTrazer = (importado: Importado) => {
+    if (textoAlterado) setSubstituir({ ...importado, tipo: 'importado' });
+    else trazerTexto(importado);
+  };
+
+  /** Escolhe o arquivo e mostra a prévia do que a API leu; nada muda no editor até "Trazer para o editor". */
+  const lerArquivo = async (tipo: Arquivo) => {
+    if (importando || !editavel) return;
+    const esta = leitura.current;
+    setErroDoArquivo(null);
     try {
-      const res = await DocumentPicker.getDocumentAsync({
-        type: [
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-          '.docx',
-        ],
-        copyToCacheDirectory: true,
-      });
-      if (res.canceled || !res.assets?.[0]) return;
+      const res = await DocumentPicker.getDocumentAsync({ type: ARQUIVOS[tipo].tipos, copyToCacheDirectory: true });
+      if (res.canceled || !res.assets?.[0] || esta !== leitura.current) return;
       const asset = res.assets[0];
-      setImportandoDocx(true);
-      const importado = await importarDocxDeModelo({
+      // O corte de 1 MB da API responde antes de ler o arquivo: aqui o aviso sai sem enviar nada.
+      if ((asset.size ?? 0) > LIMITES_DO_CONTRATO.arquivoImportado) {
+        setErroDoArquivo(ARQUIVO_GRANDE);
+        return;
+      }
+      setImportando(tipo);
+      const importado = await ARQUIVOS[tipo].enviar({
         uri: asset.uri,
         nome: asset.name,
         mimeType: asset.mimeType ?? undefined,
         file: Platform.OS === 'web' ? asset.file : undefined,
       });
-      setTexto(importado.html);
-      if (!nome.trim() && importado.nomeSugerido?.trim()) setNome(importado.nomeSugerido.trim().slice(0, LIMITES_DO_CONTRATO.nomeDoModelo));
-      setErros((e) => ({ ...e, texto: undefined }));
-      avisar('Documento Word importado.', 'sucesso');
+      if (esta === leitura.current) setLido({ tipo, html: importado.html, aviso: ARQUIVOS[tipo].aviso, nomeSugerido: importado.nomeSugerido });
     } catch (e: unknown) {
-      setAlerta({ tom: 'perigo', texto: erroDeConexao(e) ? SEM_INTERNET : textoDoErro(e) });
+      if (esta === leitura.current) setErroDoArquivo(erroDeConexao(e) ? SEM_INTERNET : codigoApi(e) === 'CORPO_EXCEDIDO' ? ARQUIVO_GRANDE : textoDoErro(e));
     } finally {
-      setImportandoDocx(false);
+      setImportando(null);
     }
-  };
-
-  const pedirImportarDocx = () => {
-    if (textoAlterado) setSubstituir({ tipo: 'docx' });
-    else void importarDocx();
   };
 
   const recarregar = () => {
@@ -294,13 +332,13 @@ export function EditorModeloDeContrato({
       titulo="Substituir o texto do contrato?"
       mensagem={substituir?.tipo === 'pronto'
         ? `O texto do editor será trocado pelo modelo "${substituir.pronto.nome}". As alterações que você fez no texto serão perdidas.`
-        : 'O texto do editor será trocado pelo conteúdo do arquivo Word que você escolher. As alterações que você fez no texto serão perdidas.'}
+        : 'O texto do editor será trocado pelo texto importado. As alterações que você fez no texto serão perdidas.'}
       rotuloConfirmar="Substituir texto"
       aoConfirmar={() => {
         const pedido = substituir;
         setSubstituir(null);
         if (pedido?.tipo === 'pronto') aplicarModeloPronto(pedido.pronto);
-        else if (pedido) void importarDocx();
+        else if (pedido) trazerTexto(pedido);
       }}
       aoCancelar={() => setSubstituir(null)}
     />
@@ -315,7 +353,7 @@ export function EditorModeloDeContrato({
         </View>
         {editavel ? (
           <View style={estilos.acoesBarra}>
-            <Botao rotulo="Importar Word (.docx)" tipo="secundario" Icone={FileUp} carregando={importandoDocx} aoTocar={pedirImportarDocx} />
+            <Botao rotulo="Importar" tipo="secundario" Icone={FileUp} carregando={!!importando} aoTocar={() => setImportar('opcoes')} />
             <Botao rotulo="Começar de um modelo pronto" tipo="secundario" Icone={Sparkles} aoTocar={() => setEscolhendoPronto(true)} />
             {mudou ? <Botao rotulo="Descartar" tipo="secundario" desabilitado={salvando} aoTocar={descartar} /> : null}
             <Botao rotulo="Salvar modelo" tipo="acao" carregando={salvando} desabilitado={!mudou && !!atual} motivo={!mudou && !!atual ? 'Nenhuma alteração pendente.' : undefined} aoTocar={() => { void salvar(); }} />
@@ -420,7 +458,39 @@ export function EditorModeloDeContrato({
         </Folha>
       ) : null}
 
-      {painelSubstituir('docx')}
+      {importar === 'opcoes' ? (
+        <Folha
+          visivel
+          titulo="Importar texto do contrato"
+          aoFechar={fecharImportar}
+          rodape={lido ? (
+            <>
+              <Botao rotulo="Escolher outro" tipo="secundario" aoTocar={() => setLido(null)} />
+              <Botao rotulo="Trazer para o editor" aoTocar={() => pedirTrazer(lido)} />
+            </>
+          ) : undefined}>
+          {lido ? (
+            <View style={estilos.listaProntos}>
+              <Texto variante="suave">{lido.tipo === 'pdf' ? 'Confira o texto lido do PDF antes de trazer.' : 'Confira o texto lido do documento Word antes de trazer.'}</Texto>
+              <PreviaFolhaDocumento conteudo={lido.html} titulo={lido.nomeSugerido || 'Texto importado'} selecionavel permitirLinks={false} formato="HTML" />
+            </View>
+          ) : (
+            <View style={estilos.listaProntos}>
+              <Texto variante="suave">Traga o texto de um arquivo ou cole. Você confere a prévia antes; nada é salvo até “Salvar modelo”.</Texto>
+              <OpcaoDeModelo titulo="Word (.docx)" descricao="Traz títulos, negrito, listas e as #TAGS# do documento Word." desabilitado={!!importando} aoEscolher={() => void lerArquivo('docx')} />
+              <OpcaoDeModelo titulo="PDF" descricao="Lê o texto de um PDF de até 30 páginas. PDF escaneado (imagem) não tem texto para trazer." desabilitado={!!importando} aoEscolher={() => void lerArquivo('pdf')} />
+              <OpcaoDeModelo titulo="Colar texto" descricao="Cole o texto do Word, Google Docs, PDF ou WhatsApp e veja a prévia antes de trazer." desabilitado={!!importando} aoEscolher={() => { setErroDoArquivo(null); setImportar('colar'); }} />
+              {importando ? <Texto variante="suave" accessibilityLiveRegion="polite">{importando === 'pdf' ? 'Lendo o PDF…' : 'Lendo o documento Word…'}</Texto> : null}
+              {erroDoArquivo ? <MensagemErro texto={erroDoArquivo} /> : null}
+            </View>
+          )}
+          {painelSubstituir('importado')}
+        </Folha>
+      ) : null}
+
+      {importar === 'colar' ? (
+        <FolhaColarTextoDoContrato aoFechar={fecharImportar} aoTrazer={(html) => pedirTrazer({ html, aviso: 'Texto colado no editor.' })} confirmacao={painelSubstituir('importado')} />
+      ) : null}
     </View>
   );
 }
