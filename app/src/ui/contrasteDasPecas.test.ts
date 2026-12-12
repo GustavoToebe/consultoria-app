@@ -100,6 +100,13 @@ describe.each(VARIANTES)('peças comuns no tema %s', (_nome, cores) => {
     }
   });
 
+  // 11/12: o "Sair sem salvar" da janela única (`PainelConfirmacao variante="saida"`) é o perigo discreto: rótulo e lixeira
+  // `perigo` sem fundo sobre o painel (`superficie`); mouse em cima, o fundo `perigoSuave` do tonal (par conferido acima).
+  it('"Sair sem salvar" discreto: rótulo `perigo` ≥ 4,5:1 sobre o painel e sobre o fundo do hover', () => {
+    expect(contraste(cores.perigo, cores.superficie)).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(cores.perigo, cores.perigoSuave)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('Botao primario neutro (D7): rótulo `fundo` sobre o fundo `texto` e sobre o hover ≥ 4,5:1; o botão ≥ 3:1 contra onde fica', () => {
     const p = coresDoBotaoPrincipal(cores);
     expect(p).toMatchObject({ fundo: cores.texto, texto: cores.fundo });
