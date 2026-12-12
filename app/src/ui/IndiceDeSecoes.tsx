@@ -57,10 +57,14 @@ interface Props {
   style?: StyleProp<ViewStyle>;
   fixo?: number;
   papel?: 'button' | 'link';
+  /** A lista rola com a barra fina do app (`data-rolagem-fina` do `global.css`), não a nativa com setas (o editor de mobilidade, 11/12). */
+  rolagemFina?: boolean;
 }
 
-export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button' }: Props) {
-  const { cores, bordas } = useTema();
+export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo = 'Nesta página', testID, style, fixo, papel = 'button', rolagemFina = false }: Props) {
+  const { cores, bordas, modo, preferencias } = useTema();
+  // O `dataSet` do react-native-web vira `data-*` no DOM; clara no escuro com "Barras de rolagem escuras" desligada.
+  const barra: object = rolagemFina ? { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } : {};
   const fora = useRef<View>(null);
   const teto = useTetoNaJanela(fixo, fora);
   // `sticky` não está no tipo do React Native; o react-native-web o passa direto ao CSS.
@@ -69,7 +73,7 @@ export function IndiceDeSecoes({ itens, atual, aoEscolher, rodape, aria, titulo 
     <View ref={fora} role="navigation" aria-label={aria} testID={testID} style={[estilos.fora, style, grudado]}>
       <Cartao style={estilos.cartao}>
         <Texto variante="secao" style={estilos.titulo}>{titulo}</Texto>
-        <ScrollView style={estilos.rolagem} contentContainerStyle={estilos.lista}>
+        <ScrollView {...barra} style={estilos.rolagem} contentContainerStyle={estilos.lista}>
           <View role="list" style={estilos.itens}>
             {itens.map((item, i) => <Item key={item.chave} item={item} ativo={i === atual} papel={papel} aoTocar={() => aoEscolher(i)} />)}
           </View>
@@ -109,9 +113,9 @@ function Item({ item, ativo, papel, aoTocar }: { item: ItemDeSecao; ativo: boole
  * Web, com `fixo`: a altura máxima do cartão, da posição dele agora até 16 px acima da base da janela (o `sticky` sozinho
  * só vale grudado; com a página no topo o cabeçalho empurra o cartão para baixo e a base passava da janela). Relida a cada
  * quadro de rolagem (de qualquer rolagem, na captura) e ao mudar a janela; só muda o estado quando o valor muda. Fora da
- * web ou sem `fixo`, `undefined`.
+ * web ou sem `fixo`, `undefined`. Também nas colunas laterais da Ajuda (`ajuda/NavegacaoDaAjuda.useColunaLateral`).
  */
-function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
+export function useTetoNaJanela(fixo: number | undefined, ref: RefObject<View | null>): number | undefined {
   const { height } = useWindowDimensions();
   const web = Platform.OS === 'web' && typeof window !== 'undefined';
   const [teto, setTeto] = useState<number | null>(null);

@@ -51,4 +51,9 @@ export interface RotaDoPainel {
    * no limite de uma combinação não esconde uma regressão nas outras.
    */
   faixaAceitaEm?: Record<string, string>;
+  /**
+   * Quarta medida (`base-da-janela.ts`, 11/12): a área de trabalho do editor vai até a base da janela (plano novo), nenhuma
+   * caixa rola por dentro cortando o conteúdo havendo espaço e toda que rola tem a barra fina do app. Soma-se às outras três.
+   */
+  ateABase?: boolean;
 }

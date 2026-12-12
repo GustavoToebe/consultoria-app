@@ -31,7 +31,7 @@ import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
 import { LinhaComPrevia, useDuasColunas, useTresColunas } from '../plano/ColunasDoEditor';
 import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
 import { TituloComContagens } from '../plano/SeloContagem';
-import { mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
+import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, useTopoAbaixoDaBarra } from '../plano/TelaDoEditor';
 import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
@@ -94,21 +94,20 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const [desfazer, setDesfazer] = useState<DesfazerDaTela | null>(null);
   const duas = useDuasColunas();
   const tres = useTresColunas();
-  // Web: o índice, o Resumo e a prévia grudam abaixo da barra ao rolar, com a altura do conteúdo, e rolam por dentro.
-  const fixo = useFixoAbaixoDaBarra();
-  // Sem faixa vazia (09/12): a coluna do editor manda na altura da linha. Antes o índice tinha a altura da janela inteira
-  // (e a prévia do celular, alta, também), e com uma seção curta o editor acabava centenas de px antes deles. Agora cada
-  // coluna que gruda vai no máximo até a altura do editor (ou da janela, o que for menor) e rola por dentro.
-  const [alturaDoEditor, setAlturaDoEditor] = useState<number | null>(null);
-  const teto = fixo && typeof fixo.maxHeight === 'number' && alturaDoEditor ? { maxHeight: Math.min(fixo.maxHeight, alturaDoEditor) } : null;
+  // Editor vazio até a base (11/12): a linha das colunas vai da linha "Seções" até a base da janela (`flexGrow` na
+  // `TelaDoEditor`), a coluna do editor estica até ela e o bloco "Adicionar próxima seção" fica com a sobra. O índice, o
+  // Resumo e a prévia grudam abaixo da barra ao rolar na altura do conteúdo (01/12: sem caixa vazia embaixo) e só rolam
+  // por dentro quando passam da base da janela, com a barra fina do app (`FixoAbaixoDaBarra rola`). Antes (09/12) elas
+  // tinham no máximo a altura do editor: com o plano novo, o editor tinha ~360 px e a coluna cortava o Resumo com a barra nativa.
+  const topo = useTopoAbaixoDaBarra();
+  // Crescido (muita sobra), o bloco "Adicionar próxima seção" vira o convite do plano novo e leva as `acoes` consigo.
+  const [crescido, setCrescido] = useState(false);
   const { rolarAte } = useRolagem();
   const web = Platform.OS === 'web';
   // Ultralarga: índice + Resumo | seção | prévia do aluno ao vivo (`previaAoVivoNaLinha`), pela largura medida da linha.
   // Medida da própria linha (nunca a janela): antes dela, as três colunas de sempre.
   const [larguraDaLinha, setLarguraDaLinha] = useState<number | null>(null);
   const aoVivo = previaAoVivoNaLinha(larguraDaLinha, tres);
-  // A coluna que gruda abaixo da barra e rola por dentro quando passa da janela (o Resumo, o índice com o Resumo, a prévia).
-  const colunaQueRola = [fixo, fixo ? ROLA_POR_DENTRO : null, teto];
   // Seção do editor; a que sumiu (removida, modelo recarregado) cai na primeira.
   const [escolhidaUid, setEscolhidaUid] = useState<string | null>(null);
   // Seção que espera o "Excluir seção" confirmado (só a que tem itens pergunta).
@@ -227,9 +226,10 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
   const propsDoAdicionar = { rotulo: 'Adicionar seção', tipo: 'acao', Icone: Plus, desabilitado: mob.secoes.length >= MAXIMO_DE_SECOES,
     motivo: `No máximo ${MAXIMO_DE_SECOES} seções.`, aoTocar: adicionarSecao } as const;
   const adicionar = (
-    <View testID="adicionar-secao">
-      <BlocoAdicionar titulo="Adicionar próxima seção" descricao="Um bloco do plano, como Aquecimento ou Alongamento.">
-        {duas ? <Botao {...propsDoAdicionar} style={estilos.botaoDoAdicionar} /> : <BotaoDoBloco {...propsDoAdicionar} />}
+    <View testID="adicionar-secao" style={estilos.cresce}>
+      <BlocoAdicionar titulo="Adicionar próxima seção" descricao="Um bloco do plano, como Aquecimento ou Alongamento."
+        crescer={{ crescido, aoMudar: setCrescido, atalhos: acoes }}>
+        {duas || crescido ? <Botao {...propsDoAdicionar} style={crescido ? null : estilos.botaoDoAdicionar} /> : <BotaoDoBloco {...propsDoAdicionar} />}
       </BlocoAdicionar>
     </View>
   );
@@ -270,7 +270,7 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
       <View testID="titulo-das-secoes" style={estilos.tituloDasSecoes}>
         <TituloComContagens titulo="Seções" contagens={contagensDaMobilidade(mob.secoes.length, mob.secoes.reduce((n, s) => n + s.itens.length, 0))} />
       </View>
-      {acoes ? <View style={estilos.linha}>{acoes}</View> : null}
+      {acoes && !crescido ? <View style={estilos.linha}>{acoes}</View> : null}
     </View>
     {avisoNaSecao || avisoNoLugar !== null ? null : barra}
   </>;
@@ -279,19 +279,20 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
     {duas && escolhida ? null : linhaDoSobre}
     {/* Sem a 3ª coluna, o Resumo é a faixa compacta acima das seções (como o Resumo da sessão do treino abaixo de 1600). */}
     {tres && duas && escolhida ? null : <Cartao faixa titulo="Resumo">{resumo(true)}</Cartao>}
-    {duas && escolhida ? <LinhaComPrevia onLayout={(e) => setLarguraDaLinha(e.nativeEvent.layout.width)}>
+    {duas && escolhida ? <LinhaComPrevia style={estilos.cresce} onLayout={(e) => setLarguraDaLinha(e.nativeEvent.layout.width)}>
       {aoVivo ? (
-        // O índice e o Resumo empilhados à esquerda, na altura do conteúdo: a coluna gruda e rola por dentro se passar da janela.
-        <View key="indice" style={[estilos.indiceComResumo, colunaQueRola]} testID="coluna-indice-e-resumo">
+        // O índice e o Resumo empilhados à esquerda, na altura do conteúdo: rola por dentro só quando passa da base da janela.
+        <FixoAbaixoDaBarra key="indice" rola style={estilos.indiceComResumo} testID="coluna-indice-e-resumo">
           <IndiceDeSecoes itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
             aria="Índice da mobilidade" testID="indice-da-mobilidade" style={estilos.indiceNaColuna} />
           <Cartao faixa titulo="Resumo">{resumo(false)}</Cartao>
-        </View>
+        </FixoAbaixoDaBarra>
       ) : (
+        // Só o índice: ele mesmo gruda, com o teto até a base da janela (`fixo`), e a lista rola dentro do cartão com a barra fina.
         <IndiceDeSecoes key="indice" itens={itensDoIndice} atual={mob.secoes.indexOf(escolhida) + antesDasSecoes} aoEscolher={escolherNoIndice}
-          aria="Índice da mobilidade" testID="indice-da-mobilidade" style={[estilos.indice, fixo, teto]} />
+          aria="Índice da mobilidade" testID="indice-da-mobilidade" fixo={topo} rolagemFina style={estilos.indice} />
       )}
-      <View key="editor" style={estilos.editor} onLayout={(e) => setAlturaDoEditor(Math.round(e.nativeEvent.layout.height))}>
+      <View key="editor" style={estilos.editor}>
         {linhaDoSobre}
         <View style={estilos.listaNoEditor}>
           {cabecalhoDaLista}
@@ -300,14 +301,14 @@ export function SecoesDeMobilidade({ conteudo: mob, aoMudar, irPara, acoes, situ
         {adicionar}
       </View>
       {aoVivo ? (
-        <ColunaRecolhivel key="direita" chave={PAINEL_DA_PREVIA} nome="prévia do aluno" Icone={Eye} recolhida={fixo}
-          style={[estilos.colunaDaPrevia, colunaQueRola]} testID="coluna-previa-mobilidade">
+        <ColunaRecolhivel key="direita" chave={PAINEL_DA_PREVIA} nome="prévia do aluno" Icone={Eye} rola
+          style={estilos.colunaDaPrevia} testID="coluna-previa-mobilidade">
           {(recolher) => <PreviaAoVivoDaMobilidade conteudo={mob} acao={recolher} />}
         </ColunaRecolhivel>
       ) : tres ? (
-        // Grudado abaixo da barra, na altura do conteúdo; rola por dentro só quando passa da janela (`maxHeight` do `fixo`).
-        <ColunaRecolhivel key="direita" chave={PAINEL_DO_RESUMO} nome="resumo" Icone={ClipboardList} recolhida={fixo}
-          style={[estilos.colunaDoResumo, colunaQueRola]} testID="coluna-resumo-mobilidade">
+        // Grudado abaixo da barra, na altura do conteúdo; rola por dentro só quando passa da base da janela.
+        <ColunaRecolhivel key="direita" chave={PAINEL_DO_RESUMO} nome="resumo" Icone={ClipboardList} rola
+          style={estilos.colunaDoResumo} testID="coluna-resumo-mobilidade">
           {(recolher) => <Cartao faixa titulo="Resumo" acoes={recolher}>{resumo(false)}</Cartao>}
         </ColunaRecolhivel>
       ) : null}
@@ -341,27 +342,31 @@ export const PAINEL_DA_PREVIA = 'editor:previa-da-mobilidade';
  * A coluna da direita na tela larga (o Resumo, ou a prévia do aluno ao vivo na ultralarga) que recolhe num trilho estreito,
  * com o botão de expandir e o ícone do painel, como o "Resumo da sessão" do treino (10/12); lembrado no aparelho. O editor
  * da seção fica com o espaço. `recolhida`: o estilo da coluna recolhida (o grudar abaixo da barra, sem largura nem teto).
- * A visualização (`SecoesEmLeitura`) usa a mesma coluna, com as mesmas chaves.
+ * A visualização (`SecoesEmLeitura`) usa a mesma coluna, com as mesmas chaves. `rola` (o editor, 11/12): a coluna é a
+ * `FixoAbaixoDaBarra`, com o teto até a base da janela (aberta ou no trilho) e a barra fina do app quando rola por dentro.
+ * Sem ele, `recolhida` é o grudar da coluna recolhida.
  */
-export function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, testID, children }: {
+export function ColunaRecolhivel({ chave, nome, Icone, style, recolhida, rola, testID, children }: {
   chave: string; nome: string; Icone: LucideIcon; style: StyleProp<ViewStyle>;
-  recolhida: ViewStyle | undefined; testID: string; children: (recolher: ReactNode) => ReactNode;
+  recolhida?: ViewStyle | undefined; rola?: boolean; testID: string; children: (recolher: ReactNode) => ReactNode;
 }) {
   const { cores } = useTema();
   const painel = usePainelRecolhivel(chave, true);
-  return (
-    <View style={painel.recolhido ? [estilos.colunaRecolhida, recolhida] : style} testID={testID}>
-      <PainelRecolhivel painel={painel} nome={nome} lado="direita"
-        trilho={(expandir) => (
-          <TrilhoDoPainel rotulo={`${nome.charAt(0).toUpperCase()}${nome.slice(1)} recolhido`}>
-            {expandir}
-            <View aria-hidden style={estilos.iconeDoTrilho}><Icone size={20} color={cores.textoSuave} strokeWidth={2} /></View>
-          </TrilhoDoPainel>
-        )}>
-        {children}
-      </PainelRecolhivel>
-    </View>
+  const corpo = (
+    <PainelRecolhivel painel={painel} nome={nome} lado="direita"
+      trilho={(expandir) => (
+        <TrilhoDoPainel rotulo={`${nome.charAt(0).toUpperCase()}${nome.slice(1)} recolhido`}>
+          {expandir}
+          <View aria-hidden style={estilos.iconeDoTrilho}><Icone size={20} color={cores.textoSuave} strokeWidth={2} /></View>
+        </TrilhoDoPainel>
+      )}>
+      {children}
+    </PainelRecolhivel>
   );
+  if (rola) {
+    return <FixoAbaixoDaBarra rola style={painel.recolhido ? estilos.colunaRecolhida : style} testID={testID}>{corpo}</FixoAbaixoDaBarra>;
+  }
+  return <View style={painel.recolhido ? [estilos.colunaRecolhida, recolhida] : style} testID={testID}>{corpo}</View>;
 }
 
 /**
@@ -436,14 +441,17 @@ function PainelDaSecao({ secao: sec, posicao, total, noEditor, itemNovo, itemAbe
 const estilos = StyleSheet.create({
   // As ações (Modelos, Colar mobilidade) quebram de linha dentro da largura, sem passar da borda no celular.
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), maxWidth: '100%' },
-  // Índice de 260 px (o do questionário, 28/11).
-  indice: { width: LARGURA_DO_INDICE_DO_EDITOR },
+  // Índice de 260 px (o do questionário, 28/11), na coluna que vai até a base da janela; o cartão estica até ela.
+  indice: { width: LARGURA_DO_INDICE_DO_EDITOR, flexShrink: 0, alignSelf: 'flex-start' },
+  // Fica com a sobra da coluna ou da linha (a linha das colunas, o bloco de adicionar, o último cartão da coluna).
+  cresce: { flexGrow: 1 },
   // Ultralarga: o índice e o Resumo na mesma coluna, com a largura do Resumo; a prévia, com a de um celular.
   indiceComResumo: { width: LARGURA_DO_INDICE_COM_RESUMO, flexShrink: 0, alignSelf: 'flex-start', gap: espaco(3) },
   indiceNaColuna: { width: '100%' },
   colunaDaPrevia: { width: LARGURA_DA_PREVIA_AO_VIVO, flexShrink: 0, alignSelf: 'flex-start' },
-  // O editor fica com o resto da linha (sem teto: as três colunas enchem a área, receita do treino de 30/11).
-  editor: { flex: 1, minWidth: 0, gap: espaco(3) },
+  // O editor fica com o resto da linha (sem teto: as três colunas enchem a área, receita do treino de 30/11) e estica até a
+  // base dela (a linha vai até a base da janela; o bloco de adicionar fica com a sobra).
+  editor: { flex: 1, minWidth: 0, gap: espaco(3), alignSelf: 'stretch' },
   // O cabeçalho "Seções (N)" fica junto do cartão da seção (metade do vão entre os blocos da coluna).
   listaNoEditor: { gap: espaco(1.5) },
   botaoDoAdicionar: { alignSelf: 'flex-start' },
