@@ -7,7 +7,7 @@ import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { MODO_DE_PREPARO_MAXIMO } from '../../dominio/dieta';
 import { MACROS, valoresPorExtenso } from '../../ui/ValoresDaDieta';
 import { ESCURO } from '../../tema/tokens';
-import { CartaoRefeicao, colunasDosValores, larguraDaTabela, larguraDoValor } from './CartaoRefeicao';
+import { CartaoRefeicao, colunasDosValores, contagemDaRefeicao, contagensDaRefeicao, contagensDasRefeicoes, larguraDaTabela, larguraDoValor } from './CartaoRefeicao';
 import { COLUNAS, CONTORNO_DA_FAIXA, FIM_DA_LINHA, largurasDasColunas, NOME_CONFORTAVEL, RECUO_DA_FAIXA, TETO_DA_COLUNA, VAO_DA_TABELA } from './colunasDoAlimento';
 
 // Frase com número leva o número num Text aninhado (fonte mono só nele): o texto do nó é o das duas partes juntas.
@@ -650,5 +650,24 @@ describe('largurasDasColunas (tabela de alimentos na largura da coluna central, 
     }
     const larga = largurasDasColunas(1500);
     for (const [chave, teto] of Object.entries(TETO_DA_COLUNA)) expect(larga[chave]).toBe(teto);
+  });
+});
+
+describe('selos de contagem da dieta (12/12)', () => {
+  const textos = (cs: { texto: string; cor: string }[]) => cs.map((c) => `${c.texto} (${c.cor})`);
+
+  it('refeição fechada: os mesmos números de `contagemDaRefeicao`, itens em ciano e opções em violeta', () => {
+    const r = refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [item('i1', 'Suco fictício'), item('i2', 'Pão fictício'), item('i3', 'Ovo fictício')] }, { uid: 'b', rotulo: 'B', itens: [] }] });
+    expect(contagemDaRefeicao(r)).toBe('3 itens · 2 opções');
+    expect(textos(contagensDaRefeicao(r))).toEqual(['3 itens (CIANO)', '2 opções (VIOLETA)']);
+  });
+
+  it('com uma opção só, só o selo dos itens (no singular também)', () => {
+    expect(textos(contagensDaRefeicao(refeicao({ opcoes: [{ uid: 'a', rotulo: 'A', itens: [item('i1', 'Suco fictício')] }] })))).toEqual(['1 item (CIANO)']);
+  });
+
+  it('título "Refeições": refeições e os itens de todas as opções', () => {
+    expect(textos(contagensDasRefeicoes([refeicao(), refeicao({ uid: 'r2' })]))).toEqual(['2 refeições (AZUL)', '4 itens (CIANO)']);
+    expect(textos(contagensDasRefeicoes([]))).toEqual(['0 refeições (AZUL)', '0 itens (CIANO)']);
   });
 });

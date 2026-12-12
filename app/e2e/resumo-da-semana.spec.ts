@@ -77,18 +77,18 @@ for (const onde of ['aluno', 'modelo'] as const) {
 
     test(`${onde}: recolher o corpo, recarregar e continuar recolhido; os totais ficam (${largura})`, async ({ page }) => {
       const api = await abrir(page, onde, largura);
-      await expect(botao(page, 'Recolher resumo da semana')).toHaveAttribute('aria-expanded', 'true');
-      await botao(page, 'Recolher resumo da semana').click();
-      await expect(botao(page, 'Expandir resumo da semana')).toBeFocused();
-      await expect(botao(page, 'Expandir resumo da semana')).toHaveAttribute('aria-expanded', 'false');
+      await expect(botao(page, 'Resumo da semana, expandido')).toHaveAttribute('aria-expanded', 'true');
+      await botao(page, 'Resumo da semana, expandido').click();
+      await expect(botao(page, 'Resumo da semana, recolhido')).toBeFocused();
+      await expect(botao(page, 'Resumo da semana, recolhido')).toHaveAttribute('aria-expanded', 'false');
       await expect(cartao(page).getByText('Séries por tipo', { exact: true })).toHaveCount(0);
       await expect(totais(page)).toContainText('18 de trabalho');
       await expect.poll(() => preferencias(page)).toContain(CHAVE);
       await page.reload();
-      await expect(botao(page, 'Expandir resumo da semana')).toBeVisible();
+      await expect(botao(page, 'Resumo da semana, recolhido')).toBeVisible();
       await expect(cartao(page).getByText('Séries por tipo', { exact: true })).toHaveCount(0);
       await expect(totais(page)).toContainText('24 séries');
-      await botao(page, 'Expandir resumo da semana').click();
+      await botao(page, 'Resumo da semana, recolhido').click();
       await expect(cartao(page).getByText('Séries por tipo', { exact: true })).toBeVisible();
       await expect.poll(() => preferencias(page)).not.toContain(CHAVE);
       expect(api.errosDaPagina).toEqual([]);

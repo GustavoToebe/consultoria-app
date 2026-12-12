@@ -1,10 +1,10 @@
-import type { ConteudoDieta, Refeicao } from '../api/tipos';
+import type { ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
 import { normalizarDieta } from './dieta';
 import { localizar, uidsComProblema } from './caminhos';
 import {
   alternarDia, criarVariacoes, DIAS_DA_SEMANA, diaDeHojeEmBrasilia, diasSemVariacao, dividirPorDia, duplicarVariacao, excluirVariacao,
   LIMITE_DE_VARIACOES, mudarRefeicoesDaSecao, novaVariacao, numeroDaVariacaoNoDia, refeicoesDaSecao, refeicoesDoDia, renomearVariacao, ROTULO_MAXIMO,
-  secoesDaDieta, soAVariacao, textoDosDiasCurtos, usarEmTodosOsDias, variacaoAberta, variacaoDoDia, variacaoMostrada,
+  secoesDaDieta, soAVariacao, textoDosDiasCurtos, totalDaSemana, usarEmTodosOsDias, variacaoAberta, variacaoDoDia, variacaoMostrada,
 } from './variacoesDaDieta';
 
 let mockProximo = 0;
@@ -248,5 +248,41 @@ describe('problemas da API dentro das variações', () => {
     expect(localizar(c, 'variacoes[1].refeicoes[0].nome')).toEqual({ texto: 'Zero carbo › Refeição z', uids: ['zero', 'z'] });
     expect(localizar(c, 'variacoes').texto).toBe('Variações');
     expect(uidsComProblema(c, ['variacoes[0].dias'])).toEqual(new Set(['alto']));
+  });
+});
+
+describe('total da semana (12/12): a regra do Total do dia, dia a dia', () => {
+  const item = (uid: string, kcal: number | null, fibra: number | null = null): ItemDieta =>
+    ({ uid, alimentoId: null, nome: 'Item (fictício)', quantidade: 1, unidade: 'g', kcal, proteina: kcal === null ? null : 2, carboidrato: 3, gordura: 1, fibra, manual: true });
+
+  it('mesma dieta todos os dias: o total do dia × 7, média por 7', () => {
+    const r = totalDaSemana(raiz());
+    expect(r.dias).toBe(7);
+    expect([r.total.kcal, r.total.proteina, r.total.carboidrato, r.total.gordura]).toEqual([7, 7, 7, 7]);
+  });
+
+  it('dias diferentes: cada dia soma a variação dele; dia sem dieta não soma nem entra na média', () => {
+    const c = duas();
+    c.variacoes[0].refeicoes[0].opcoes[0].itens = [item('a1', 300)];
+    c.variacoes[1].refeicoes[0].opcoes[0].itens = [item('z1', 100)];
+    expect(totalDaSemana(c)).toMatchObject({ dias: 7, total: { kcal: 4 * 300 + 3 * 100 } });
+    c.variacoes[1].dias = [2, 4];
+    expect(totalDaSemana(c)).toMatchObject({ dias: 6, total: { kcal: 4 * 300 + 2 * 100 } });
+  });
+
+  it('opções A/B: só a opção A conta, como no Total do dia', () => {
+    const c = raiz();
+    c.refeicoes[0].opcoes = [{ uid: 'a', rotulo: 'A', itens: [item('a', 100)] }, { uid: 'b', rotulo: 'B', itens: [item('b', 900)] }];
+    expect(totalDaSemana(c).total.kcal).toBe(700);
+  });
+
+  it('item sem valor fica de fora e marca "parcial"; fibra só com todos os itens fica completa', () => {
+    const c = raiz();
+    c.refeicoes[0].opcoes[0].itens = [item('a', 100, 5), item('b', null)];
+    const { total } = totalDaSemana(c);
+    expect(total.kcal).toBe(700);
+    expect(total.parcial.kcal).toBe(true);
+    expect(total.fibra).toBe(35);
+    expect(total.fibraCompleta).toBe(false);
   });
 });

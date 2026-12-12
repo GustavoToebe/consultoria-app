@@ -51,8 +51,9 @@ export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, se
     : resumo.porTipo.map((t, i) => `${t.quantidade} ${curtos[i]}`).join(', ');
   return (
     <View style={estilos.resumo}>
-      {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). */}
-      {compacto ? null : <LinhaDeContagens rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
+      {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). Na coluna, uma faixa de colunas iguais
+          (12/12: os selos quebravam o "de trabalho" sozinho na linha de baixo). */}
+      {compacto ? null : <LinhaDeContagens forma="colunas" rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
       {pontos.length ? <PontosParaRevisar pontos={pontos} aoAbrir={aoAbrirPonto} /> : null}
       {compacto ? (
         <SecaoRecolhivel titulo={semTipos ? 'Séries por grupo' : 'Séries por tipo e por grupo'} nivel={4} resumo={resumoRecolhido || undefined}>

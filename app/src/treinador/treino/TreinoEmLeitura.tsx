@@ -2,10 +2,11 @@ import { Fragment, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoTreino, ExercicioPlano } from '../../api/tipos';
-import { diaETipoDaSessao, linhaDaSessao } from '../../dominio/abasDasSessoes';
+import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { gruposDaSessao } from '../../dominio/combinacoes';
 import { resumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
@@ -13,8 +14,11 @@ import { Vazio } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useDuasColunas } from '../plano/ColunasDoEditor';
 import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
+import { LinhaDeContagens } from '../plano/SeloContagem';
 import { ColunaDoResumo, PAINEL_DO_RESUMO } from './ColunaDoResumo';
+import { contagensDaSessao } from './ContadoresDoTreino';
 import { ExercicioEmLeitura, GrupoEmLeitura } from './ExercicioEmLeitura';
+import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SeletorDeSessoes } from './SeletorDeSessoes';
 
@@ -22,7 +26,7 @@ const SEM_SESSOES = new Set<string>();
 
 /**
  * O treino só para ler (visualização do treino do aluno, Frente 4; no passo 3, também dos modelos de semana e de dia):
- * o cartão "Plano" (período, metodologia, objetivo e orientações, "—" no que falta), as sessões em abas (a mesma faixa do
+ * o cartão "Plano" (período, metodologia, objetivo e orientações, "—" no que falta), o "Resumo da semana" do editor (12/12), as sessões em abas (a mesma faixa do
  * editor, sem "+ Sessão") e a sessão aberta: o cabeçalho com dia, tipo e totais, a observação e os exercícios em grade
  * (um cartão por exercício; o grupo ocupa a linha inteira com os membros embaixo). Em duas colunas o "Resumo da sessão"
  * fica à direita, recolhível e grudado (`ColunaDoResumo`); numa coluna, compacto acima dos exercícios. Sem os pontos para
@@ -70,6 +74,10 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
         </View>
       </Cartao>
 
+      {/* Resumo da semana (12/12): o mesmo cartão e a mesma conta do editor, entre o plano e as sessões. A leitura não tem modo
+          Simples, então vai como o Avançado (com "Séries por tipo" e "de trabalho"). Recolher só guarda a preferência do aparelho. */}
+      {unica || c.sessoes.length === 0 ? null : <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscular, 'volume')} />}
+
       {c.sessoes.length === 0 ? <Vazio titulo="Sem sessões" texto="Este treino ainda não tem sessões." /> : null}
       {sessao && resumo ? (
         <View style={estilos.sessao}>
@@ -77,7 +85,9 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
             <SeletorDeSessoes sessoes={c.sessoes} selecionada={sessao.uid} comProblema={SEM_SESSOES} aoSelecionar={setSelecionadaUid} />
           )}
           <View role="region" aria-label={`Sessão ${sessao.nome || diaETipoDaSessao(sessao)}`} style={estilos.sessao}>
-            <CabecalhoDeGrupo titulo={sessao.nome || 'Sessão sem nome'} resumo={resumo.exercicios > 0 ? linhaDaSessao(sessao, resumo) : diaETipoDaSessao(sessao)}
+            {/* 12/12: os totais em selos depois de "Segunda · Treino", como no cabeçalho da sessão do editor (`CartaoSessao`). */}
+            <CabecalhoDeGrupo titulo={sessao.nome || 'Sessão sem nome'} resumo={diaETipoDaSessao(sessao)}
+              contagens={resumo.exercicios > 0 ? <LinhaDeContagens rotulo="Totais da sessão" contagens={contagensDaSessao(resumo)} /> : undefined}
               acoes={painelDoResumo.recolhido ? <PainelRecolhivel painel={painelDoResumo} nome="resumo da sessão" lado="direita" trilho={(expandir) => expandir}>{null}</PainelRecolhivel> : undefined} />
             {sessao.observacao?.trim() ? <Texto style={estilos.leitura}>{sessao.observacao.trim()}</Texto> : null}
             {sessao.cardio?.trim() ? <Texto style={estilos.leitura}>{`Cardio: ${sessao.cardio.trim()}`}</Texto> : null}

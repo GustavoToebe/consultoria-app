@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Apple, ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma, UtensilsCrossed } from 'lucide-react-native';
+import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -42,7 +42,7 @@ import { ComColunas } from '../plano/ColunasDoEditor';
 import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
 import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
-import { TrilhoDoPainel } from '../plano/TrilhoDoPainel';
+import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModeloDoEditor } from '../plano/TopoModelo';
 import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
@@ -51,13 +51,14 @@ import { trilhaDoPlano } from '../plano/trilha';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
-import { CartaoRefeicao, idDaRefeicao, resumoDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
+import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, resumoDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
 import { ConfiguracaoDoPlanoDaDieta } from './ConfiguracaoDoPlanoDaDieta';
 import { type FolhaDaDieta, FolhasDaDieta } from './FolhasDaDieta';
 import { ItemDoComplemento } from './ItemDoComplemento';
 import { LapisDoNome, NomeDoModeloDeDieta } from './NomeDoModeloDeDieta';
 import { TotalDoDia } from './TotalDoDia';
+import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
 import { VariacoesNoTopo } from './VariacoesDaDieta';
 
 /**
@@ -275,6 +276,8 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           aoMudar={mudar} variacao={aberta} aoAbrirVariacao={setAbertaUid}
           comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })} />
       )}
+      {/* Resumo da semana (12/12), como no treino: a semana inteira, antes das variações do dia e das Refeições. */}
+      {unica ? null : <ResumoDaSemanaDaDieta conteudo={c} />}
       {unica ? null : (
         <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aoCriar={abrirConfiguracao}
           comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })}
@@ -348,10 +351,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           <View style={estilos.cabecalhoRefeicoes}>
             {/* Selos de contagem (10/12, como "Sessões" no treino): refeições e itens de todas as opções da seção aberta. */}
             <View testID="titulo-das-refeicoes" style={estilos.tituloDasRefeicoes}>
-              <TituloComContagens titulo="Refeições" contagens={[
-                { texto: contar(refs.length, 'refeição', 'refeições'), Icone: UtensilsCrossed, cor: 'AZUL' },
-                { texto: contar(refs.reduce((n, r) => n + r.opcoes.reduce((m, o) => m + o.itens.length, 0), 0), 'item', 'itens'), Icone: Apple, cor: 'CIANO' },
-              ]} />
+              <TituloComContagens titulo="Refeições" contagens={contagensDasRefeicoes(refs)} />
             </View>
             <LinhaDeAcoes>
               {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
@@ -371,7 +371,11 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
           {duas ? (
             <View style={estilos.colunas} onLayout={(e) => setLinhaDasColunas(Math.round(e.nativeEvent.layout.width))}>
               {/* A lista gruda abaixo da barra com a altura do conteúdo (09/12, sem faixa vazia embaixo dela), como o total. */}
-              <FixoAbaixoDaBarra rola style={estilos.lista} testID="coluna-lista-dieta">
+              <ColunaDaLista numeros={refs.map((r, ri) => ({
+                chave: r.uid, numero: ri + 1, rotulo: `Refeição ${ri + 1} de ${refs.length}: ${tituloDaRefeicao(r, ri)}`,
+                escolhido: r.uid === escolhida?.uid, comProblema: comErro.has(r.uid),
+                aoEscolher: () => { escolherRefeicao(r.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); },
+              }))}>
                 {refs.length === 0 ? vazio : (
                   <ListaDeRefeicoes refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
                     aoSoltar={(de, para) => {
@@ -383,7 +387,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                 {adicionar}
                 <ListaDosComplementos conteudo={c} veErgogenicos={veErgogenicos} escolhida={escolhaAtual.tipo === 'complemento' ? escolhaAtual.aba : null}
                   aoEscolher={(aba) => { setEscolha({ tipo: 'complemento', aba }); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
-              </FixoAbaixoDaBarra>
+              </ColunaDaLista>
               <View style={estilos.inspetor} nativeID={ID_DO_INSPETOR}>
                 {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? (
                   <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
@@ -486,7 +490,31 @@ function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher }
   );
 }
 
-const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+/** Chave da coluna da lista na preferência `paineisRecolhidos` (por aparelho), como a `editor:lista-de-exercicios` do treino. */
+export const PAINEL_DA_LISTA_DA_DIETA = 'editor:lista-de-refeicoes';
+
+/**
+ * A coluna da esquerda em duas colunas (refeições, "Adicionar próxima refeição" e complementos), grudada abaixo da barra.
+ * Recolhe (12/12) como a lista de exercícios do treino: o « no topo e, recolhida, o trilho com os números das refeições
+ * (tocar abre a refeição); lembrado no aparelho. A refeição aberta fica com a largura que sobra.
+ */
+function ColunaDaLista({ numeros, children }: { numeros: readonly ItemDoTrilho[]; children: ReactNode }) {
+  const painel = usePainelRecolhivel(PAINEL_DA_LISTA_DA_DIETA, true);
+  return (
+    <FixoAbaixoDaBarra rola style={painel.recolhido ? estilos.listaRecolhida : estilos.lista} testID="coluna-lista-dieta">
+      <PainelRecolhivel painel={painel} nome="lista de refeições" lado="esquerda"
+        cabecalho={<Texto variante="rotulo" cor="suave">Refeições e complementos</Texto>}
+        trilho={(expandir) => (
+          <TrilhoDoPainel rotulo="Lista de refeições recolhida">
+            {expandir}
+            <NumerosDoTrilho itens={numeros} />
+          </TrilhoDoPainel>
+        )}>
+        {children}
+      </PainelRecolhivel>
+    </FixoAbaixoDaBarra>
+  );
+}
 
 /** Chave do painel do total na preferência `paineisRecolhidos` (por aparelho). */
 export const PAINEL_DO_TOTAL = 'editor:total-do-dia';
@@ -561,6 +589,8 @@ const estilos = StyleSheet.create({
   // Não estica até a linha (precisa ser mais baixa que ela para grudar ao rolar). A folga de 4 px, com a margem negativa
   // (a coluna fica no mesmo lugar), deixa o anel de foco do `global.css` inteiro dentro da rolagem por dentro.
   lista: { flexGrow: 1, flexShrink: 0, flexBasis: 248 + 2 * FOLGA_DO_FOCO, maxWidth: 400 + 2 * FOLGA_DO_FOCO, gap: espaco(2), alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
+  // Recolhida: só o trilho (44 px de alvo e a folga do foco), como a lista do treino; a refeição fica com o resto.
+  listaRecolhida: { flexShrink: 0, alignSelf: 'flex-start', padding: FOLGA_DO_FOCO, margin: -FOLGA_DO_FOCO },
   itens: { gap: espaco(1) },
   // Os complementos são outro grupo do índice: o dobro do vão entre os itens acima deles.
   complementos: { gap: espaco(1), marginTop: espaco(1) },

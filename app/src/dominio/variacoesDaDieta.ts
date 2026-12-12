@@ -1,6 +1,6 @@
 import type { ConteudoDieta, Refeicao, VariacaoDaDieta } from '../api/tipos';
 import { hojeEmBrasilia } from './agendaPresencial';
-import { comUidsNovos } from './dieta';
+import { comUidsNovos, somar, type TotaisComFibra } from './dieta';
 import { DIAS_CURTOS } from './editorTreino';
 import { diaDaSemanaIso } from './formatos';
 import { novoUid } from './uid';
@@ -27,6 +27,22 @@ export function variacaoDoDia(c: ConteudoDieta, dia: number): VariacaoDaDieta | 
 export function refeicoesDoDia(c: ConteudoDieta, dia: number): Refeicao[] {
   if (c.variacoes.length === 0) return c.refeicoes;
   return variacaoDoDia(c, dia)?.refeicoes ?? [];
+}
+
+/** O total da semana da dieta e em quantos dias da semana há dieta marcada (a média por dia divide por eles). */
+export interface TotalDaSemana {
+  total: TotaisComFibra;
+  dias: number;
+}
+
+/**
+ * "Resumo da semana" da dieta (12/12): a regra do Total do dia (`somar` dos itens da opção A de cada refeição, item sem
+ * valor fica de fora e marca "parcial"), dia a dia: sem variações, a raiz nos 7 dias (o total do dia × 7); com variações,
+ * as refeições da variação de cada dia (`refeicoesDoDia`); dia sem dieta marcada não soma nada nem entra na média.
+ */
+export function totalDaSemana(c: ConteudoDieta): TotalDaSemana {
+  const dias = DIAS_DA_SEMANA.filter((d) => c.variacoes.length === 0 || variacaoDoDia(c, d) !== null);
+  return { total: somar(dias.flatMap((d) => refeicoesDoDia(c, d).flatMap((r) => r.opcoes[0]?.itens ?? []))), dias: dias.length };
 }
 
 /**

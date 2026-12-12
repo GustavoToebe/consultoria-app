@@ -137,7 +137,8 @@ test('1280: recolher o resumo leva o botão de expandir ao cabeçalho da sessão
   await expect(page.getByTestId('coluna-resumo-sessao')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Recolher resumo da sessão' })).toBeFocused();
-  await expect(page.getByText('Séries por tipo', { exact: true })).toBeVisible();
+  // O resumo da sessão volta (a visualização também tem o "Séries por tipo" da semana, 12/12).
+  await expect(page.getByTestId('coluna-resumo-sessao').getByText('Séries por tipo', { exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 

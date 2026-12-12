@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Trash2 } from 'lucide-react-native';
+import { Apple, ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Split, Trash2, UtensilsCrossed } from 'lucide-react-native';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 
@@ -48,6 +48,7 @@ import { TotalParaLeitor, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
+import { LinhaDeContagens, type Contagem } from '../plano/SeloContagem';
 import { rotuloSalvarComo } from '../planejamento/modelos';
 import { AbasDeOpcao, type ReordenarOpcoes } from './AbasDeOpcao';
 import { AlimentosDaOpcao } from './AlimentosDaOpcao';
@@ -71,6 +72,29 @@ export function tituloDaRefeicao(r: Refeicao, posicao: number): string {
 export function contagemDaRefeicao(r: Refeicao): string {
   const nItens = r.opcoes[0]?.itens.length ?? 0;
   return `${nItens} ${nItens === 1 ? 'item' : 'itens'}${r.opcoes.length > 1 ? ` · ${r.opcoes.length} opções` : ''}`;
+}
+
+const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/** "5 refeições" e "18 itens" (de todas as opções) em selos (10/12): o título "Refeições" do editor e da visualização. */
+export function contagensDasRefeicoes(refs: readonly Refeicao[]): Contagem[] {
+  const itens = refs.reduce((n, r) => n + r.opcoes.reduce((m, o) => m + o.itens.length, 0), 0);
+  return [
+    { texto: contar(refs.length, 'refeição', 'refeições'), Icone: UtensilsCrossed, cor: 'AZUL' },
+    { texto: contar(itens, 'item', 'itens'), Icone: Apple, cor: 'CIANO' },
+  ];
+}
+
+/**
+ * "3 itens" e "2 opções" da refeição fechada em selos (12/12): o texto e a ordem de `contagemDaRefeicao`. Os itens com o
+ * ícone e a cor do título "Refeições"; as opções (alternativas, o aluno escolhe uma) em violeta, que a linha não usa.
+ */
+export function contagensDaRefeicao(r: Refeicao): Contagem[] {
+  const [itens, opcoes] = contagemDaRefeicao(r).split(' · ');
+  return [
+    { texto: itens, Icone: Apple, cor: 'CIANO' },
+    ...(opcoes ? [{ texto: opcoes, Icone: Split, cor: 'VIOLETA' as const }] : []),
+  ];
 }
 
 /** "540 kcal · 3 itens · 2 opções" (lista do inspetor, que é estreita): o total e os itens são os da opção A ("—" sem valor, "(parcial)" com só parte). */
@@ -302,8 +326,8 @@ export function CartaoRefeicao(p: Props) {
           // A posição por extenso só no inspetor: empilhadas, a ordem já está à vista.
           contexto={p.aoAbrir ? undefined : `Refeição ${p.posicao + 1} de ${p.total}`}
           titulo={titulo}
-          // Fechada, a contagem; os valores (kcal e P/C/G da opção A) ficam embaixo, aberta ou fechada.
-          resumo={p.aberta ? undefined : contagemDaRefeicao(r)}
+          // Fechada, a contagem em selos (12/12); os valores (kcal e P/C/G da opção A) ficam embaixo, aberta ou fechada.
+          contagens={p.aberta ? undefined : <LinhaDeContagens contagens={contagensDaRefeicao(r)} />}
           detalhe={subtotal}
           selo={problema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
           aberto={p.aberta}

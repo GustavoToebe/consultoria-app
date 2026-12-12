@@ -1,7 +1,7 @@
 import { Card } from '../components/ui/card';
 import { CalendarDays, ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Children, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { contornoDoCartao } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
@@ -13,8 +13,11 @@ interface Props {
   titulo?: string;
   /** Uma linha `suave` abaixo do título, no lugar de texto solto de explicação. */
   descricao?: string;
-  /** Uma linha de dado abaixo do título que fica à vista também com o cartão recolhido ("Objetivo: hipertrofia"). */
-  resumo?: string;
+  /**
+   * Uma linha de dado abaixo do título que fica à vista também com o cartão recolhido ("Objetivo: hipertrofia"). Texto vira
+   * `Texto`; outra peça (os selos dos totais do "Resumo da semana", 12/12) entra como está.
+   */
+  resumo?: ReactNode;
   /** Faixa de grupo (`CabecalhoDeGrupo`) rente às bordas, no lugar do título: o conteúdo ganha o padding só embaixo. */
   cabecalho?: ReactNode;
   /** Botões do cartão, à direita do título. */
@@ -25,6 +28,11 @@ interface Props {
   recolhivel?: boolean;
   /** Só vale com `recolhivel`: padrão `true` (seção nasce fechada, regra de 18/11); `recolhido={false}` só onde a tela precisa abrir (uso do aluno). */
   recolhido?: boolean;
+  /**
+   * Só com `recolhivel`: o estado passa a ser de quem chama (`recolhido` manda, a cada render) e o toque chama este aviso
+   * (quem lembra o estado no aparelho, `usePainelRecolhivel`). Sem ele, o cartão guarda o próprio estado, como sempre.
+   */
+  aoAlternar?: () => void;
   /** Nível do título para o leitor de tela; padrão h2 (o h1 é o `Cabecalho` da tela). */
   nivel?: 2 | 3;
   /**
@@ -58,10 +66,11 @@ interface Props {
  * no contraste alto, `contornoDoCartao`), cantos de 20 px e a `sombra` do tema, que é quem separa o cartão da página; o
  * título fica no próprio cartão, com o filete `divisor` embaixo (divisória interna: não acompanha o contorno no contraste alto). Separa seções, dias, exercícios.
  */
-export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, rodape, recolhivel, recolhido = true, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, preencher, style }: Props) {
+export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, rodape, recolhivel, recolhido = true, aoAlternar, nivel = 2, faixa = true, marcador, periodo, aoLadoDoTitulo, preencher, style }: Props) {
   const { cores, bordas, preferencias } = useTema();
   const { width } = useWindowDimensions();
-  const [fechado, setFechado] = useState(recolhivel ? recolhido : false);
+  const [fechadoAqui, setFechado] = useState(recolhivel ? recolhido : false);
+  const fechado = recolhivel && aoAlternar ? recolhido : fechadoAqui;
   const Seta = fechado ? ChevronDown : ChevronUp;
   const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
   const comFaixa = faixa && !cabecalho && !!(titulo || acoes);
@@ -69,12 +78,23 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
   // Faixa sem nada embaixo (recolhido, ou vazio dito na própria faixa): sem o filete, que dobraria a borda do cartão.
   const semCorpo = Children.toArray(children).length === 0;
   const soAFaixa = fechado || (semCorpo && !rodape);
+  const alternar = () => (aoAlternar ? aoAlternar() : setFechado((v) => !v));
+  // 12/12 (Gustavo: "a barra inteira" recolhe e expande): na web, o clique em qualquer ponto da faixa alterna, menos em
+  // botão, link ou campo dela (o título, que já alterna e é o alvo do teclado; o ⓘ; as ações). Sem segundo botão.
+  const naFaixa = titulo && recolhivel && Platform.OS === 'web' ? {
+    onClick: (e: { target: unknown; currentTarget: unknown }) => {
+      // Só controle de dentro da própria faixa barra o clique (um ancestral focável fora dela não conta).
+      const alvo = (e.target as HTMLElement | null)?.closest?.(CONTROLE);
+      if (!alvo || !(e.currentTarget as HTMLElement).contains(alvo)) alternar();
+    },
+  } : null;
   const tituloDoCartao = titulo && recolhivel ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${titulo}, ${fechado ? 'recolhido' : 'expandido'}`}
       accessibilityState={{ expanded: !fechado }}
-      onPress={() => setFechado((v) => !v)}
+      aria-expanded={!fechado}
+      onPress={alternar}
       style={({ pressed }) => [estilos.tituloBotao, { opacity: pressed ? 0.7 : 1 }]}>
       {marcador ?? null}
       <Texto variante="bloco" nivel={nivel} style={estilos.titulo}>{titulo}</Texto>
@@ -87,7 +107,7 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
     <Card testID="cartao" style={[estilos.cartao, { borderWidth: bordas.bloco, backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste), boxShadow: cores.sombra, padding: rente ? 0 : recuo }, rente ? estilos.comCabecalho : null, style]}>
       {cabecalho ?? null}
       {titulo || acoes ? (
-        <View style={[estilos.topo, comFaixa ? [estilos.faixa, { backgroundColor: cores.superficie, borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco, paddingHorizontal: recuo }, soAFaixa ? estilos.faixaFechada : null] : null]}>
+        <View {...naFaixa} style={[estilos.topo, naFaixa ? estilos.clicavel : null, comFaixa ? [estilos.faixa, { backgroundColor: cores.superficie, borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco, paddingHorizontal: recuo }, soAFaixa ? estilos.faixaFechada : null] : null]}>
           <View style={estilos.tituloEDescricao}>
             {/* Fora do botão do recolhível e do h2: a peça não entra no nome do título nem vira botão dentro de botão. */}
             {titulo && aoLadoDoTitulo ? (
@@ -99,7 +119,8 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
                 <Texto numerico variante="pequeno" cor={cores.texto} style={estilos.textoDoPeriodo}>{periodo}</Texto>
               </View>
             ) : null}
-            {resumo ? <Texto style={[estilos.resumo, titulo && recolhivel ? estilos.resumoSobAlvo : null]}>{resumo}</Texto> : null}
+            {typeof resumo === 'string' ? <Texto style={[estilos.resumo, titulo && recolhivel ? estilos.resumoSobAlvo : null]}>{resumo}</Texto>
+              : resumo ? <View style={titulo && recolhivel ? estilos.resumoSobAlvo : null}>{resumo}</View> : null}
             {descricao && !fechado ? <Texto variante="suave">{descricao}</Texto> : null}
           </View>
           {acoes ? <View style={estilos.acoes}>{acoes}</View> : null}
@@ -110,6 +131,9 @@ export function Cartao({ children, cabecalho, titulo, descricao, resumo, acoes, 
     </Card>
   );
 }
+
+/** O que, clicado na faixa, faz o que é seu e não recolhe o cartão (o título, o ⓘ, as ações, campos e afins). */
+const CONTROLE = 'button, a, input, textarea, select, [role="button"], [role="link"], [role="switch"], [role="checkbox"], [role="radio"], [role="tab"], [role="menuitem"], [role="combobox"], [tabindex]:not([tabindex="-1"])';
 
 const estilos = StyleSheet.create({
   cartao: { borderWidth: BORDA_BLOCO, borderRadius: RAIO, gap: espaco(2) },
@@ -130,6 +154,8 @@ const estilos = StyleSheet.create({
   resumo: { maxWidth: LARGURA_TEXTO_CORRIDO },
   resumoSobAlvo: { marginTop: -espaco(0.5) },
   acoes: { flexDirection: 'row', gap: espaco(1), flexWrap: 'wrap', maxWidth: '100%' },
+  // A faixa do recolhível é alvo de clique inteira (web).
+  clicavel: { cursor: 'pointer' },
   // `marginTop: 'auto'` empurra o rodapé para a base quando o cartão é esticado pela grade.
   rodape: { marginTop: 'auto' },
 });
