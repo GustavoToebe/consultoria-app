@@ -377,7 +377,7 @@ for (const largura of [390, 1280]) {
       [`GET /planos-dieta/${PLANO_ID}/versoes/1`]: { corpo: { ...DIETA, planoId: PLANO_ID, numero: 1 } },
     });
     await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
-    await page.getByRole('button', { name: /PDF/ }).click();
+    await page.getByRole('button', { name: /^PDF da versão/ }).click();
     const folha = page.getByRole('dialog', { name: 'PDF da dieta' });
     await expect(folha).toBeVisible();
     await folha.getByRole('radiogroup', { name: 'Forma do PDF' }).getByRole('radio', { name: 'Detalhado' }).click();
@@ -392,9 +392,10 @@ for (const largura of [390, 1280]) {
 }
 
 /**
- * Prévia do treinador no editor da dieta (26/11): folha média com o selo "Prévia", o ⓘ das notas, a contagem e o
- * período numa linha; grupos como títulos em duas colunas a partir de 640 px de lista (uma no celular), "Outros itens"
- * por último; linhas com o "Na dieta" embaixo e a quantidade à direita, ovo com as dúzias; PDF e Fechar no rodapé.
+ * Prévia do treinador no editor da dieta (26/11; duas colunas em 12/12): folha média com o selo "Prévia", o ⓘ das notas,
+ * a contagem e o período numa linha; embaixo, "Opções das refeições" (~35%) ao lado da lista (~65%) no PC e empilhadas no
+ * celular; grupos como títulos, "Outros itens" por último; linhas com o "Na dieta" embaixo e a quantidade à direita,
+ * ovo com as dúzias; PDF e Fechar no rodapé.
  * Os grupos e os fatores vêm de `GET /alimentos/fatores` (a prévia sobrescreve os do rascunho, como a publicação).
  */
 const PREVIA: ConteudoDieta = {
@@ -442,7 +443,7 @@ async function abrirPrevia(page: Page, rascunho: ConteudoDieta, extra: Respostas
 }
 
 for (const largura of [390, 1280]) {
-  test(`prévia do treinador: topo numa linha, grupos em colunas, dúzias do ovo, ⓘ por teclado e rodapé, em ${largura}px`, async ({ page }) => {
+  test(`prévia do treinador: topo numa linha, opções ao lado da lista, dúzias do ovo, ⓘ por teclado e rodapé, em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, PREVIA);
 
@@ -453,21 +454,47 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText('Lista de 7 dias')).toHaveCount(0);
     await expect(folha.getByText(/^Prévia com os fatores atuais/).filter({ visible: true })).toHaveCount(0);
 
-    // Grupos como títulos (h3), na ordem do mercado, "Outros itens" (sal manual, sem grupo) por último.
+    // "Opções das refeições" e, depois, os grupos como títulos (h3), na ordem do mercado, "Outros itens" (sal manual, sem
+    // grupo) por último.
     const titulos = folha.getByRole('heading', { level: 3 });
     await expect(titulos).toHaveText([
+      'Opções das refeições',
       'Verduras, hortaliças e derivados', 'Frutas e derivados', 'Carnes e derivados', 'Ovos e derivados', 'Cereais e derivados', 'Suplementos', 'Outros itens',
     ]);
-    // Duas colunas em 1280 (folha de 800 px), uma no celular.
-    const xs = new Set<number>();
-    for (const t of await titulos.all()) xs.add(Math.round((await t.boundingBox())?.x ?? 0));
-    expect(xs.size).toBe(largura === 1280 ? 2 : 1);
+    // 12/12 (pedido do Gustavo): as opções numa coluna à esquerda e a lista à direita no PC; no celular, as opções em cima
+    // e a lista embaixo, na mesma borda. A lista, com ~65% da folha de 800 px, tem os grupos numa coluna só (antes, duas).
+    const caixas = await Promise.all((await titulos.all()).map((t) => t.boundingBox()));
+    const [opcoes, ...grupos] = caixas.map((c) => ({ x: Math.round(c?.x ?? 0), y: Math.round(c?.y ?? 0) }));
+    expect(new Set(grupos.map((g) => g.x)).size).toBe(1);
+    if (largura === 1280) {
+      expect(opcoes.x).toBeLessThan(grupos[0].x - 200);
+      expect(Math.abs(opcoes.y - grupos[0].y)).toBeLessThan(8);
+    } else {
+      expect(opcoes.x).toBe(grupos[0].x);
+      expect(opcoes.y).toBeLessThan(grupos[0].y);
+    }
+    // A refeição com escolha: o subtítulo curto (o texto completo no ⓘ) e o que a opção escolhida tem, sob o segmento.
+    await expect(folha.getByText('Escolha a que entra na lista.', { exact: true })).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Sobre as opções das refeições' })).toHaveAccessibleDescription(/Nas refeições com mais de uma opção, escolha a que vai comprar/);
+    await expect(folha.getByText('Arroz branco cozido, Frango grelhado', { exact: true })).toBeVisible();
 
     // A linha: "Na dieta" embaixo do nome e a quantidade à direita; o ovo de 7 dias (14 un) não é dúzia exata.
     await expect(folha.getByText('Na dieta: 700 g pronto → ~900 g cru limpo')).toBeVisible();
     await expect(folha.getByText('Na dieta: 1,05 kg cozido')).toBeVisible();
     await expect(folha.getByText('14 un', { exact: true })).toBeVisible();
     await expect(folha.getByText(/dúzia/)).toHaveCount(0);
+    // As quantidades alinhadas pela direita, na fonte do texto com algarismos tabulares (não a mono).
+    const quantidades = ['14 un', '420 g cru', '1,01 kg cru'].map((q) => folha.getByText(q, { exact: true }));
+    const direitas = await Promise.all(quantidades.map(async (q) => { const c = await q.boundingBox(); return (c?.x ?? 0) + (c?.width ?? 0); }));
+    for (const d of direitas) expect(Math.abs(d - direitas[0])).toBeLessThan(1.5);
+    const fonte = await quantidades[0].evaluate((el) => { const e = getComputedStyle(el); return { familia: e.fontFamily, numeros: e.fontVariantNumeric }; });
+    expect(fonte.familia).not.toMatch(/mono/i);
+    expect(fonte.numeros).toContain('tabular-nums');
+    // 14 dias: as quantidades mudam como antes (ovo 2 un × 14).
+    await folha.getByRole('radiogroup', { name: 'Período da lista' }).getByRole('radio', { name: '14 dias', exact: true }).click();
+    await expect(folha.getByText('7 itens · 14 dias', { exact: true })).toBeVisible();
+    await expect(folha.getByText('28 un', { exact: true })).toBeVisible();
+    await expect(folha.getByText('840 g cru', { exact: true })).toBeVisible();
     await folha.getByRole('radiogroup', { name: 'Período da lista' }).getByRole('radio', { name: '30 dias', exact: true }).click();
     await expect(folha.getByText('7 itens · 30 dias', { exact: true })).toBeVisible();
     await expect(folha.getByText('60 un · 5 dúzias', { exact: true })).toBeVisible();
@@ -504,6 +531,139 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+for (const largura of [390, 1280]) {
+  test(`prévia do treinador: trocar a opção muda a lista e destaca o que entrou e o que saiu por um instante, em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, PREVIA);
+    await expect(folha.getByText('420 g cru', { exact: true })).toBeVisible();
+    await expect(folha.getByTestId(/^destaque-/)).toHaveCount(0);
+
+    // Opção B do almoço: sai o arroz e o frango, entra a batata (200 g × 1,25 × 7 = 1,75 kg). As que saíram ficam riscadas
+    // por um instante, com o motivo; a que entrou acende. O destaque é conferido logo depois do clique (dura ~1 s).
+    await folha.getByRole('radiogroup', { name: '12:00 · Almoço' }).getByRole('radio', { name: 'Opção B' }).click();
+    await expect(folha.getByTestId('destaque-mudou')).toHaveCount(1);
+    await expect(folha.getByTestId('destaque-mudou')).toContainText('Batata cozida');
+    await expect(folha.getByTestId('destaque-saiu')).toHaveCount(2);
+    await expect(folha.getByTestId('destaque-saiu').first()).toContainText('Saiu da lista com a troca de opção');
+    await expect(folha.getByText('Batata cozida', { exact: true }).last()).toBeVisible();
+    await expect(folha.getByText('6 itens · 7 dias', { exact: true })).toBeVisible();
+    // O resumo sob o segmento acompanha a opção escolhida.
+    await expect(folha.getByText('Batata cozida', { exact: true }).first()).toBeVisible();
+    // Passado o instante, o destaque apaga e as que saíram somem.
+    await expect(folha.getByTestId(/^destaque-/)).toHaveCount(0, { timeout: 3000 });
+    await expect(folha.getByText('Arroz branco cozido', { exact: true })).toHaveCount(0);
+    await expect(folha.getByText('1,75 kg', { exact: true })).toBeVisible();
+
+    // De volta à A: o arroz e o frango voltam acesos, a batata sai riscada.
+    await folha.getByRole('radiogroup', { name: '12:00 · Almoço' }).getByRole('radio', { name: 'Opção A' }).click();
+    await expect(folha.getByTestId('destaque-mudou')).toHaveCount(2);
+    await expect(folha.getByTestId('destaque-saiu')).toContainText('Batata cozida');
+    await expect(folha.getByTestId(/^destaque-/)).toHaveCount(0, { timeout: 3000 });
+
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`prévia do treinador: o balão do ⓘ das opções fica por cima da lista, em ${largura}px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { folha, errosDaPagina } = await abrirPrevia(page, PREVIA);
+    await folha.getByRole('button', { name: 'Sobre as opções das refeições' }).click();
+    const texto = folha.getByText(/^Nas refeições com mais de uma opção/).filter({ visible: true });
+    await expect(texto).toHaveCount(1);
+    // Os quatro cantos do texto do balão (no PC ele passa da coluna das opções e cobre a lista): nada pinta por cima.
+    const cobertos = await texto.evaluate((t) => {
+      const r = t.getBoundingClientRect();
+      return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]].filter(([x, y]) => {
+        const no = document.elementFromPoint(x, y);
+        return !no || !(no === t || t.contains(no) || no.contains(t));
+      }).length;
+    });
+    expect(cobertos).toBe(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('prévia do treinador: o destaque esmaece, e sem transição com "Reduzir animações"', async ({ browser }) => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    const contexto = await browser.newContext({ reducedMotion, viewport: { width: 1280, height: 900 } });
+    const page = await contexto.newPage();
+    const { folha, errosDaPagina } = await abrirPrevia(page, PREVIA);
+    await folha.getByRole('radiogroup', { name: '12:00 · Almoço' }).getByRole('radio', { name: 'Opção B' }).click();
+    const duracao = await folha.getByTestId('destaque-mudou').evaluate((el) => getComputedStyle(el).transitionDuration);
+    expect(duracao).toBe(reducedMotion === 'reduce' ? '0s' : '0.2s');
+    expect(errosDaPagina).toEqual([]);
+    await contexto.close();
+  }
+});
+
+for (const largura of [390, 1280]) {
+  test(`prévia do treinador: uma rolagem só, a do corpo da folha, e as duas colunas rolam juntas, em ${largura}px`, async ({ page }) => {
+    // Janela baixa: a lista passa da altura e o corpo rola.
+    await page.setViewportSize({ width: largura, height: 560 });
+    const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, PREVIA);
+    await expect(folha.getByText('420 g cru', { exact: true })).toBeVisible();
+    const rolaveis = await folha.evaluate((raiz) => Array.from(raiz.querySelectorAll('div')).filter((el) => {
+      const e = getComputedStyle(el);
+      return (e.overflowY === 'auto' || e.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+    }).length);
+    expect(rolaveis).toBe(1);
+    const opcoes = folha.getByRole('heading', { name: 'Opções das refeições' });
+    const lista = folha.getByRole('heading', { name: 'Verduras, hortaliças e derivados' });
+    const antes = [(await opcoes.boundingBox())?.y ?? 0, (await lista.boundingBox())?.y ?? 0];
+    await folha.evaluate((raiz) => {
+      const rolagem = Array.from(raiz.querySelectorAll('div')).find((el) => {
+        const e = getComputedStyle(el);
+        return (e.overflowY === 'auto' || e.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+      });
+      if (rolagem) rolagem.scrollTop = 80;
+    });
+    await expect.poll(async () => Math.round(antes[1] - ((await lista.boundingBox())?.y ?? 0))).toBe(80);
+    expect(Math.round(antes[0] - ((await opcoes.boundingBox())?.y ?? 0))).toBe(80);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('prévia do treinador: sem grupo nenhum, o título é "Itens da lista"; sem refeição com escolha, a lista ocupa a folha toda', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const semEscolha: ConteudoDieta = {
+    ...CONTEUDO,
+    refeicoes: [CONTEUDO.refeicoes[0], {
+      uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: null,
+      opcoes: [{ uid: 'almoco-a', rotulo: 'A', itens: [item('arroz', 'Arroz branco cozido', 150, 'g'), item('frango', 'Frango grelhado', 100, 'g')] }],
+    }],
+  };
+  const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, semEscolha, { 'GET /alimentos/fatores': { corpo: [] } });
+  await expect(folha.getByRole('heading', { level: 3 })).toHaveText(['Itens da lista']);
+  await expect(folha.getByText('· 3 itens', { exact: true })).toBeVisible();
+  await expect(folha.getByText('Opções das refeições')).toHaveCount(0);
+  // A lista vai de uma borda à outra do corpo: o título à esquerda e a quantidade perto da borda direita da folha.
+  const caixaDaFolha = await folha.boundingBox();
+  const quantidade = await folha.getByText('14 un', { exact: true }).boundingBox();
+  expect((caixaDaFolha?.x ?? 0) + (caixaDaFolha?.width ?? 0) - ((quantidade?.x ?? 0) + (quantidade?.width ?? 0))).toBeLessThan(48);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('prévia do treinador: o PDF da lista sai como antes, com a opção escolhida', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => { window.print = () => undefined; });
+  const { folha, naoTratadas, errosDaPagina } = await abrirPrevia(page, PREVIA);
+  await folha.getByRole('radiogroup', { name: '12:00 · Almoço' }).getByRole('radio', { name: 'Opção B' }).click();
+  await folha.getByRole('button', { name: 'Baixar PDF da lista' }).click();
+  const bloco = page.locator('#treinos-impressao');
+  await expect(bloco).toContainText('Almoço: opção B');
+  await expect(bloco).toContainText('Batata cozida');
+  await expect(bloco).not.toContainText('Arroz branco cozido');
+  // O PDF não mostra as dúzias nem o destaque da tela.
+  await expect(bloco).not.toContainText('dúzia');
+  await expect(bloco).not.toContainText('Saiu da lista');
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
 
 test('prévia do treinador: lista vazia diz por quê e o PDF fica desabilitado com o motivo', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
