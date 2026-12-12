@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { Atualizacao } from '../../api/tipos';
@@ -30,20 +30,23 @@ const SEM_PLANO: Record<'treino' | 'dieta', string> = { treino: 'treino publicad
 const RECUO_DO_CARTAO = espaco(2.5);
 
 /**
- * "Prescrição no envio" na revisão da atualização (bloco D, 2.2; reorganizado em `docs/planos/prescricao-no-envio-10-12.md`):
- * o treino e a dieta da pasta desta atualização que o aluno via no envio (sem envio, os de agora), só leitura, ao lado
- * das respostas. Abas com a contagem num selo ("Treino 7"; a vazia apagada, mas clicável), numa faixa que rola quando não
+ * "Prescrição no envio" na revisão da atualização (bloco D, 2.2; reorganizado em `docs/planos/prescricao-no-envio-10-12.md`;
+ * aba da área principal desde `docs/planos/revisao-atualizacao-telas-pequenas-11-12.md`): o treino e a dieta da pasta desta
+ * atualização que o aluno via no envio (sem envio, os de agora), só leitura. Abas com a contagem num selo ("Treino 7"; a vazia apagada, mas clicável), numa faixa que rola quando não
  * cabem; aba sem permissão some e uma só vira título. Na linha de cima, o selo da versão e "Abrir no editor", com a mesma
  * altura. Busca o treino e a dieta ao abrir (a contagem das abas precisa dos dois); o erro de um tipo fica na aba
  * dele, com "Tentar de novo", e nunca derruba a tela.
  *
- * `rolagemPropria`: lado a lado, o apoio tem a altura da janela e o painel rola por dentro da caixa de quem o põe; então
- * as abas e os atalhos (dias, refeições) grudam no topo dessa rolagem (`sticky`; o cartão troca o `overflow: hidden` por `clip`,
- * que recorta os cantos sem virar ele mesmo a caixa da rolagem). Empilhado, o painel não rola: só a página.
+ * Sem rolagem própria: rola com a página. No PC (`curto` falso) as abas e os atalhos (dias, refeições) grudam no topo da
+ * página ao rolar (`sticky`; o cabeçalho da tela rola junto, não há barra fixa; o cartão troca o `overflow: hidden` por `clip`, que recorta os cantos sem virar ele
+ * mesmo a caixa da rolagem); no celular (`curto`), o tipo da série abreviado e nada gruda. `acao`: o botão da faixa do título
+ * ("Ver ao lado", "Ver na aba"). `esticar`: o cartão cresce até a base da linha (ao lado das Respostas, sem faixa vazia).
  */
-export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: {
+export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
   atualizacao: Pick<Atualizacao, 'id' | 'pastaId' | 'enviadaEm'>;
-  rolagemPropria?: boolean;
+  curto: boolean;
+  acao?: ReactNode;
+  esticar?: boolean;
 }) {
   const { pastaId } = atualizacao;
   const { pode } = useSessao();
@@ -61,8 +64,7 @@ export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: 
   const tipo = aba ? TIPO_DA_ABA[aba] : 'treino';
   const versao = versaoDe(tipo);
   const carga = cargas[tipo];
-  // Tipo da série por extenso lado a lado (PC) e abreviado empilhado (celular): o arranjo que a tela mede na área de conteúdo.
-  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo, !rolagemPropria) : [];
+  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo, curto) : [];
   const dieta = aba && aba !== 'treino' && versao ? dietaLida(versao.conteudo) : null;
   const secoes = aba === 'dieta' && dieta ? dietaDoPrescrito(dieta) : [];
   const estadoDosDias = useBlocosRecolhiveis(blocosDosDias(dias), versao?.id ?? '');
@@ -74,12 +76,12 @@ export function PrescritoDaAtualizacao({ atualizacao, rolagemPropria = false }: 
     const v = versaoDe(TIPO_DA_ABA[a]);
     return contagemDaAba(a, v === undefined ? undefined : v?.conteudo ?? null);
   };
-  const grudado = rolagemPropria && Platform.OS === 'web';
-  // Até onde o dia para ao rolar: logo abaixo do topo grudado (lado a lado) ou da barra do app (empilhado).
+  const grudado = !curto && Platform.OS === 'web';
+  // Até onde o dia para ao rolar: logo abaixo do topo grudado (PC) ou da barra do app (celular).
   const margem = grudado ? alturaDoTopo + espaco(1) : TOPO_DO_APOIO;
   return (
     <Cartao titulo={abas.length === 1 ? `${titulo}: ${ROTULO_DA_ABA_DO_PRESCRITO[aba]}` : titulo} descricao={descricaoDoPrescrito(atualizacao.enviadaEm)}
-      style={grudado ? CORTE_SEM_ROLAGEM : undefined}>
+      acoes={acao} style={[grudado ? CORTE_SEM_ROLAGEM : null, esticar ? estilos.esticar : null]}>
       <View style={estilos.conteudo}>
         {versao ? (
           <View testID="versao-do-prescrito" style={estilos.versao}>
@@ -124,6 +126,7 @@ const CORTE_SEM_ROLAGEM = { overflow: 'clip' } as unknown as ViewStyle;
 
 const estilos = StyleSheet.create({
   conteudo: { gap: espaco(2) },
+  esticar: { flexGrow: 1 },
   topo: { gap: espaco(1) },
   // Selo à esquerda e botão encostado à direita, centrados na mesma altura (32, a do desenho do `Botao pequeno`).
   versao: { alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },

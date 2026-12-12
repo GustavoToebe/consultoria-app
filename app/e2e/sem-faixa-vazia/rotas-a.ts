@@ -24,6 +24,12 @@ const EU_RESTRITO = { permissoes: eu.permissoes.filter((p) => !SEM_NO_PERFIL_RES
 const alunos = { api: API_INICIO_E_ALUNOS, ...comRelogio };
 const INSCRICOES = { 'GET /inscricoes/contagens': { corpo: { porSituacao: { NOVA: 4, EM_CONTATO: 3, EM_NEGOCIACAO: 2, ACEITA: 5, RECUSADA: 1, DESISTIU: 1 }, abertas: 9, todas: 16, retornosAtrasados: 1, retornosHoje: 2 } } };
 
+/** Notebook pequeno e com pouca altura (11/12): só a revisão da atualização é medida nelas. */
+const TELAS_PEQUENAS = [{ largura: 1024, altura: 768, nome: '1024×768' }, { largura: 1366, altura: 650, nome: '1366×650' }];
+// Pedido de 11/12: a coluna do feedback "acompanha a altura do conteúdo, sem esticar"; na tela de 1440 de altura sobra a faixa embaixo dela.
+const FEEDBACK_SEM_ESTICAR = 'coluna do feedback com a altura do conteúdo, sem esticar (pedido de 11/12, revisão em telas pequenas); em 1440 de altura sobra a faixa embaixo dela';
+const FEEDBACK_EM_3440 = { '3440×1440 · aberto': FEEDBACK_SEM_ESTICAR, '3440×1440 · recolhido': FEEDBACK_SEM_ESTICAR };
+
 const ABAS_DA_FICHA = [
   ['resumo', 'Resumo', 'Plano publicado'], ['planos', 'Planos', 'Pasta de setembro'], ['acompanhamento', 'Acompanhamento', 'Supino com halteres'],
   ['evolucao', 'Evolução', '17/10/2026'], ['ficha', 'Dados', 'Ombro direito'],
@@ -69,8 +75,13 @@ export const ROTAS_A: RotaDoPainel[] = [
     arquivo: 'treinador/atualizacoes/index', nome: `Atualizações · ${['Para revisar', 'Atrasadas', 'Avisaram atraso', 'Próximas'][i]}`,
     caminho: `/treinador/atualizacoes?situacao=${situacao}`, ...alunos, pronta: PRIMEIRO,
   })),
-  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Respostas', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, ...comRelogio, pronta: /Semana corrida no trabalho/ },
-  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Evolução', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=evolucao`, api: API_DA_REVISAO, ...comRelogio, pronta: /5 atualizações enviadas/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Respostas', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, faixaAceitaEm: FEEDBACK_EM_3440, pronta: /Semana corrida no trabalho/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Evolução', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=evolucao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, faixaAceitaEm: FEEDBACK_EM_3440, pronta: /5 atualizações enviadas/ },
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição no envio', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}?aba=prescricao`, api: API_DA_REVISAO, ...comRelogio, resolucoesExtras: TELAS_PEQUENAS, faixaAceitaEm: FEEDBACK_EM_3440, pronta: /Treino de outubro · versão/ },
+  // "Ver ao lado" lembrado neste aparelho: de 1600 de janela, a prescrição ao lado das Respostas; abaixo, as Respostas de sempre.
+  { arquivo: 'treinador/atualizacoes/[id]', nome: 'Revisão · Prescrição ao lado', caminho: `/treinador/atualizacoes/${ID_DA_REVISAO}`, api: API_DA_REVISAO, eu, faixaAceitaEm: FEEDBACK_EM_3440,
+    preparar: async (page) => { await fixarHoje(page); await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: ['revisao:prescricao-ao-lado'] })), TREINADOR.id); },
+    pronta: /Semana corrida no trabalho/ },
 
   ...(['dia', 'semana', 'mes', 'ano'] as const).map((visao, i): RotaDoPainel => ({
     arquivo: 'treinador/agenda', nome: `Agenda · ${['Dia', 'Semana', 'Mês', 'Ano'][i]}`, caminho: `/treinador/agenda?visao=${visao}`, api: API_DA_AGENDA, ...comRelogio,
