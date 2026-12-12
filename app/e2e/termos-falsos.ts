@@ -18,6 +18,13 @@ export const CONTATO_FICTICIO = '- **Consultoria:** Equipe Teste\n- **WhatsApp:*
 const NOTA_INTERNA = /[ \t]*\[REVISAR COM ADVOGADO:\s*([^\]]+?)\s*\]/g;
 const MARCADOR = '{{CONTATO_DA_CONSULTORIA}}';
 
+/**
+ * Como `Termos.comContato` da API: marcador sozinho na linha (termo §8) recebe o contato em itens; depois de um rótulo
+ * (aviso §1, "Contato para assuntos de privacidade:"), o contato numa linha só (o fictício não tem linha em branco).
+ */
+const comContato = (texto: string) => texto.split('\n').map((l) => l.replace(MARCADOR, l.trim() === MARCADOR
+  ? CONTATO_FICTICIO : CONTATO_FICTICIO.split('\n').map((c) => c.replace(/^- /, '')).join(' '))).join('\n');
+
 function lerTermo(arquivo: string): { titulo: string; bruto: string } {
   const tudo = readFileSync(join(process.cwd(), '..', 'api', 'src', 'main', 'resources', 'termos', arquivo), 'utf8').replace(/\r\n/g, '\n').trim();
   const quebra = tudo.indexOf('\n');
@@ -33,7 +40,7 @@ export const TERMOS: TermosVigentes = {
   rascunho: true,
   aceito: true,
   aceitoEm: '2026-11-28T14:00:00Z',
-  documentos: LIDOS.map((d) => ({ id: d.id, titulo: d.titulo, texto: d.bruto.replace(NOTA_INTERNA, '').split(MARCADOR).join(CONTATO_FICTICIO) })),
+  documentos: LIDOS.map((d) => ({ id: d.id, titulo: d.titulo, texto: comContato(d.bruto.replace(NOTA_INTERNA, '')) })),
   notasInternas: LIDOS.flatMap((d) => [...d.bruto.matchAll(NOTA_INTERNA)].map((m) => ({ documentoId: d.id, documentoTitulo: d.titulo, texto: m[1].trim() }))),
 };
 

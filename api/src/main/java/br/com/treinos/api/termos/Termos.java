@@ -5,13 +5,15 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Textos vigentes do termo de uso e do aviso de privacidade (em {@code resources/termos/}) e a versão deles.
  * Mudou qualquer texto? Mude {@link #VERSAO}: todo mundo precisa aceitar de novo. Os textos são rascunho até o advogado
  * revisar; ao revisar, troque {@link #RASCUNHO} para {@code false} e a versão. O aviso de rascunho não mora no texto (só
  * o app da equipe mostra o selo pelo {@link #RASCUNHO}); tirá-lo do texto e pôr o marcador do contato (28/11) foi
- * deliberado e sem nova versão.
+ * deliberado e sem nova versão. Levar o marcador do contato do aviso para a linha do rótulo (11/12) também: só forma,
+ * as mesmas palavras na mesma ordem, sem nova versão (nova versão pede novo aceite a todos os alunos).
  */
 public final class Termos {
 
@@ -41,9 +43,34 @@ public final class Termos {
      */
     public static List<Documento> documentos(String contato) {
         return DOCUMENTOS.stream()
-                .map(d -> new Documento(d.id(), d.titulo(),
-                        NOTA_INTERNA.matcher(d.texto()).replaceAll("").replace(ContatoDosTermos.MARCADOR, contato)))
+                .map(d -> new Documento(d.id(), d.titulo(), comContato(NOTA_INTERNA.matcher(d.texto()).replaceAll(""), contato)))
                 .toList();
+    }
+
+    /**
+     * Marcador sozinho na linha (termo §8, abaixo do título "Contato"): o contato em itens, como {@code montar} devolve.
+     * Marcador depois de um rótulo (aviso §1, "Contato para assuntos de privacidade:"): o mesmo contato numa linha só, ao
+     * lado do rótulo (11/12: em itens embaixo, o espaço depois dos dois-pontos parecia vazio). Só a forma muda, as palavras
+     * e a ordem são as mesmas; por isso não muda {@link #VERSAO}.
+     */
+    static String comContato(String texto, String contato) {
+        String marcador = ContatoDosTermos.MARCADOR;
+        return texto.lines()
+                .map(l -> !l.contains(marcador) ? l : l.replace(marcador, l.strip().equals(marcador) ? contato : emLinha(contato)))
+                .collect(Collectors.joining("\n"));
+    }
+
+    /** "- **Consultoria:** X\n- **WhatsApp:** Y" vira "**Consultoria:** X **WhatsApp:** Y"; a linha em branco antes da frase vira ponto. */
+    private static String emLinha(String contato) {
+        StringBuilder linha = new StringBuilder();
+        for (String paragrafo : contato.strip().split("\n\\s*\n")) {
+            if (!linha.isEmpty()) {
+                linha.append(linha.toString().matches("(?s).*[.!?]$") ? " " : ". ");
+            }
+            linha.append(paragrafo.lines().map(l -> l.strip().replaceFirst("^- ", "")).filter(l -> !l.isEmpty())
+                    .collect(Collectors.joining(" ")));
+        }
+        return linha.toString();
     }
 
     /** As notas internas dos dois documentos, na ordem do texto. Só para a equipe ({@code TermosService}). */

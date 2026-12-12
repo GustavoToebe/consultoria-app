@@ -1,6 +1,6 @@
 # Termos e privacidade em coluna de leitura (pedido de 11/12)
 
-Situação: Pronta para revisão (sem commit) · Onde: branch `front/termos-coluna-de-leitura` (base `origin/main` `c638f59e`, sem commit) · Atualizado: 11/12/2026
+Situação: Pronta para revisão · Onde: branch `front/termos-coluna-de-leitura` (PR #268) e, por cima, `front/termos-ajustes-finais` (ajustes finais de 11/12, sem commit) · Atualizado: 11/12/2026 (noite)
 
 ## Objetivo
 Na tela larga o texto jurídico estava espalhado em até quatro colunas tipo jornal e ficava ilegível. A tela passa a ter um
@@ -31,11 +31,13 @@ hoje; "Ir para seção" no estreito; texto renderizado igual antes e depois, pal
 | D4 | Releitura do aluno | O mesmo desenho da equipe, sem selo nem notas (a `Tela` deixou de travar em 720: no PC, índice + texto centralizados; no celular, "Ir para seção") | Sessão (é a mesma tela do pedido) |
 | D5 | Página pública e aceite | Usam o mesmo `DocumentoDosTermos`: ganharam a coluna (720) e a tipografia. A `TelaPublica` ganhou `largura` opcional (padrão 440 de sempre; só `/privacidade` e `/termos-de-uso` passam 720). O aceite já tinha 720 | Sessão |
 | D6 | Aba no link | `?aba=termo-de-uso` \| `?aba=aviso-de-privacidade` por `router.setParams` (como a Comunidade do aluno); valor desconhecido cai no termo; trocar rola ao topo da página | Sessão |
-| D7 | Centralizar dentro de Configurações | Centralizado (pedido), mesmo contra o `flex-start` dos outros itens: em 2560/3440 fica um vão de ~300/~740 px de cada lado do conjunto de 1400 (a exceção de leitura do "sem faixa vazia" cobre) | Gustavo (pedido) |
+| D7 | Dentro de Configurações | **Trocada em 11/12 (ajustes finais):** o bloco encosta à esquerda, junto do menu, e a sobra fica só à direita (`TelaDosTermos embutida`, passado pelo `TelaDoItem`); texto ≤ 720 e teto de 1400 iguais. A rota inteira `/treinador/termos`, a releitura do aluno e as páginas públicas continuam centralizadas. Antes: centralizado também em Configurações, com ~740 px de vão de cada lado em 3440 | Gustavo (11/12) |
 | D8 | Tipografia | Corpo 16/26 (1,6) em cada trecho, título do documento 22/28, título de seção 18/26 com 32 acima e 12 abaixo, marcador numa coluna de 20 (a linha que quebra alinha com o texto). Estilo local de `TextosDosTermos`, não da escala `tipografia.ts` | Sessão |
+| D10 | Contato de privacidade ao lado do rótulo | No aviso §1 o marcador foi para a linha do rótulo (`- **Contato para assuntos de privacidade:** {{CONTATO_DA_CONSULTORIA}}`) e `Termos.comContato` (API) troca o marcador pelo contato numa linha só quando ele vem depois de um rótulo (`**Consultoria:** X **WhatsApp:** Y **E-mail:** Z`; só o nome: `**Consultoria:** X. Fale com o seu treinador pelo app.`; sem nada: a frase). Marcador sozinho na linha (termo §8, abaixo do título "Contato") continua em itens. Nenhuma palavra do texto jurídico muda (a base de `termos-texto.spec.ts`, que cobre o contato completo, não foi regravada); ressalva: no contato só com o nome, o nome ganha um ponto antes da frase (dado da consultoria, não texto jurídico; combinação fora da base); o fixture `e2e/termos-falsos.ts` repete a regra | Gustavo (pedido) · forma: sessão |
+| D11 | `Termos.VERSAO` | **Não muda** com D10: é só formatação (mesmas palavras, mesma ordem), e mudar a versão pede novo aceite a todos os alunos | Gustavo (pedido) |
 | D9 | Código que saiu | `LadoALado`, `IndicesDosTermos`, `LateralDosTermos` (cartão "Versão e aceite"), `partesDoDocumento` e o teste dele, props `blocos`/`continuacao` | Sessão |
 
-## Contato de privacidade vazio (o que foi achado, sem mudar nada)
+## Contato de privacidade vazio (o que foi achado; corrigido em 11/12 pela D10, o que vem abaixo é o diagnóstico de antes)
 - Texto: em `api/src/main/resources/termos/aviso-de-privacidade.md` a linha é o item `- **Contato para assuntos de privacidade:**`
   e o marcador `{{CONTATO_DA_CONSULTORIA}}` vem **na linha de baixo**, sem recuo.
 - Dado: a API troca o marcador por `ContatoDosTermos.montar(nome, WhatsApp, "Responder para")` da consultoria da sessão
@@ -69,6 +71,14 @@ hoje; "Ir para seção" no estreito; texto renderizado igual antes e depois, pal
 - Capturas conferidas (fora do git, scratchpad da sessão): equipe 390/1280/1366/1920/2560/3440 em claro, escuro e areia; "Ir para seção" aberto em 390/1280/1366; aceite 390; `/privacidade` 1280; rota inteira `/treinador/termos` 1280 claro e escuro (índice ao lado, notas no topo); releitura do aluno 1920 claro e escuro; erro da API 1920 escuro. Contraste alto não conferido.
 - Composição: P5 (aviso/notas com `Alerta`) e a peça `IndiceDeSecoes` de sempre; nenhuma peça nova de `ui/` (o `IrParaSecao` junta `SecaoRecolhivel` + `IndiceDeSecoes`).
 
+## Ajustes finais (11/12, noite; branch `front/termos-ajustes-finais`, sem commit, build local na porta 8851, workers=2)
+- D7 trocada (bloco encostado no menu em Configurações) e D10/D11 (contato ao lado do rótulo, sem mudar `Termos.VERSAO`).
+- Asserção trocada em `termos.spec.ts` (por pedido, não para passar): no item de Configurações (≥ 1024) "margens iguais (≤ 2 px)" virou "margem esquerda ≤ 2 px" e, em 2560/3440, "bloco de 1400 e sobra à direita > 400"; em 390 (vai para a rota inteira) continua "margens iguais". A rota inteira em 1280 e a releitura do aluno continuam com margens iguais. `tela-larga-configuracoes.spec.ts`: Termos saiu do `FORA` e passou a ser medido "colado à lista" como os outros itens.
+- API: `mvn -o test -Dtest='br.com.treinos.api.termos.**'`: `ContatoDosTermosTest` 9, `TermosIntegrationTest` 8, `AvisoDePrivacidadeDaIaTest` 3, 0 falhas.
+- App: `tsc --noEmit` e `eslint` dos arquivos tocados sem erro; jest `colunasDosTermos`, `termos`, `pdf/injecao`: 1.829 passaram.
+- E2e (`expo export --clear`): `termos` + `termos-texto` + `tela-larga-configuracoes`: 46 passaram, 24 pulados (capturas, sem `E2E_CAPTURAS`); a base `termos-texto-da-base.json` não foi regravada e o texto bate palavra por palavra. `sem-faixa-vazia -g Termos` (rota inteira e Configurações, nas 5 resoluções) + `paginas-publicas` + `tela-larga-configuracoes`: 22 passaram.
+- Não conferido: capturas (dispensadas), aparelho nativo, contraste alto.
+
 ## Asserções do `termos.spec.ts` antigo que saíram (o desenho mudou por pedido) e o que entrou no lugar
 - Cartão "Versão e aceite" na coluna à direita (1920) → versão no cabeçalho em toda largura.
 - Os dois documentos lado a lado sem abas (2560/3440), índices por documento, colunas de 540–760 de borda a borda → abas em toda largura, uma coluna ≤ 720 (= 720 em 2560/3440), conjunto de 1400 centralizado.
@@ -82,8 +92,6 @@ hoje; "Ir para seção" no estreito; texto renderizado igual antes e depois, pal
 - Guarda do "sem faixa vazia" (`e2e/sem-faixa-vazia/rotas-a.ts` e `rotas-c.ts`) e `docs/design-e-front.md`: não editados (outras frentes); o texto deles ficou desatualizado (ver abaixo).
 
 ## O que ficou para trás
-- `docs/design-e-front.md` 4.10 ("Termos e privacidade… 3 colunas… bloco para em 1488") e 4.19 item 4 ("os dois documentos lado a lado a partir de 1668 px e a sobra na coluna dos índices") descrevem o desenho antigo; trocar por "um documento por vez em coluna de até 720, índice | texto | notas centralizados até 1400".
-- O motivo da exceção do guarda (`rotas-a.ts:93`, `rotas-c.ts:42`) diz "na área larga os documentos ficam lado a lado"; trocar por "centralizado até 1400, sobra dos dois lados". A exceção em si continua.
-- Comentário de `e2e/tela-larga-configuracoes.spec.ts:67` ("bloco de três colunas para em 1488") idem.
+- (Resolvido no commit de docs e nos ajustes finais de 11/12) `docs/design-e-front.md` 4.10 e 4.19 item 4, o motivo da exceção do guarda (`rotas-a.ts` rota inteira: centralizado; `rotas-c.ts` Configurações: encostado no menu, sobra à direita) e o comentário de `e2e/tela-larga-configuracoes.spec.ts` (Termos saiu do `FORA` e passa a ser medido como os outros itens).
 - Contato de privacidade e base legal: dependem do advogado do cliente (`termos-e-privacidade.md` D2/D4).
 - Não conferido no aparelho nativo nem em contraste alto.
