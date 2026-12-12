@@ -113,11 +113,13 @@ for (const largura of [1280, 390, 1920]) {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     if (largura < 1280) await abrirRefeicao(page, largura, 1, '07:00 · Café da manhã');
     const cafe = page.locator('#refeicao-cafe');
-    // Uma opção: a barra com a A e o "+ Nova opção", sem comparação. Os quatro alimentos são linhas expansíveis; a
-    // primeira nasce aberta e só ela tem o "Trocar alimento" (uma aberta por vez).
+    // Uma opção: a barra com a A e o "+ Nova opção", sem comparação. Os quatro alimentos são linhas expansíveis, todas
+    // recolhidas ao abrir (11/12); aberta a primeira, só ela tem o "Trocar alimento" (uma aberta por vez).
     await expect(cafe.getByRole('tablist').getByRole('tab')).toHaveCount(1);
     await expect(cafe.getByRole('group', { name: 'Comparação das opções' })).toHaveCount(0);
     await expect(cafe.getByRole('button', { name: 'Adicionar opção em 07:00 · Café da manhã' })).toBeVisible();
+    for (const a of [PAO, IOGURTE, BANANA, AVEIA]) await expect(linhaDo(cafe, a.nome)).toHaveAttribute('aria-expanded', 'false');
+    await linhaDo(cafe, PAO.nome).click();
     for (const a of [PAO, IOGURTE, BANANA, AVEIA]) await expect(linhaDo(cafe, a.nome)).toHaveAttribute('aria-expanded', a === PAO ? 'true' : 'false');
     await expect(cafe.getByRole('button', { name: /^Trocar alimento: / })).toHaveCount(1);
     await expect(cafe.getByRole('button', { name: `Trocar alimento: ${PAO.nome}` })).toBeVisible();
@@ -192,6 +194,8 @@ for (const largura of [1280, 390, 1920]) {
       const kcalDoFrango = (await linhaDo(almoco, FRANGO.nome).getByText('191', { exact: true }).boundingBox())!;
       expect(Math.abs(kcalDoFrango.x + kcalDoFrango.width - (titulo.x + titulo.width))).toBeLessThan(2);
       // Pela linha: em 1920 a prévia do aluno pode abrir ao lado e repetir o nome.
+      // Nada nasce aberto (11/12): abre o arroz.
+      await linhaDo(almoco, ARROZ.nome).click();
       const nome = (await linhaDo(almoco, ARROZ.nome).getByText(ARROZ.nome, { exact: true }).boundingBox())!;
       const editor = almoco.getByRole('region', { name: `Editando ${ARROZ.nome}` });
       const trocar = (await editor.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).boundingBox())!;
@@ -281,7 +285,9 @@ test('a linha da comparação abre a aba; a validação abre a opção com o err
   await page.getByRole('button', { name: 'Validar', exact: true }).click();
   await expect(aba(page, 'B')).toHaveAttribute('aria-selected', 'true');
   await expect(aba(page, 'B')).toHaveAccessibleName(/com problema a corrigir$/);
-  // E o alimento com o erro abre sozinho, com o campo da quantidade à vista.
+  // O alimento com o erro só abre pela pendência clicada (11/12: validar não abre linha), com o campo da quantidade à vista.
+  await expect(linhaDo(page, BATATA.nome)).toHaveAttribute('aria-expanded', 'false');
+  await page.getByRole('button', { name: /· ir ao primeiro$/ }).click();
   await expect(linhaDo(page, BATATA.nome)).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('region', { name: `Editando ${BATATA.nome}` }).getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
   await capturar(page, 'almoco', 'erro-na-aba-B-1280-claro');

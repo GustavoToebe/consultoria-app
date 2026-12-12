@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Receita, Serie } from '../src/api/tipos';
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
 import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { linhaDaSerie } from './linhaDaSerie';
 
 // Libras, fase 2: a escolha de unidade é do treinador (neste aparelho) e vale para o que ele digita e lê. Dados fictícios.
 const ID_PLANO = 'm0000000-0000-4000-8000-000000000030';
@@ -44,6 +45,8 @@ async function irAoModelo(page: Page) {
 async function abrirExercicio(page: Page, largura: number) {
   if (largura >= 960) await page.getByRole('button', { name: /^Exercício 1 de 1: Supino fictício/ }).click();
   else await page.getByRole('button', { name: 'Editar Supino fictício', exact: true }).click();
+  // Nada nasce aberto (11/12): abre a série, onde fica a forma de carga.
+  await linhaDaSerie(page, /^Série 1( ·|,)/).click();
 }
 
 for (const largura of [390, 1280]) {

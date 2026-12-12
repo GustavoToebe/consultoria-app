@@ -46,6 +46,8 @@ async function abrir(page: Page) {
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)1 refeiç/ })).toBeVisible();
   const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
   if (await fechada.count()) await fechada.click();
+  // Os alimentos nascem recolhidos (11/12): abre o item.
+  await page.getByRole('button', { name: new RegExp(`^${ITEM}, `) }).click();
   return api;
 }
 

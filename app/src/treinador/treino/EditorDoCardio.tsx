@@ -10,6 +10,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CamadaDaSerie, fundoDaSerie } from '../../ui/CamadaDaSerie';
+import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { pinturaDaSerie } from '../../ui/pinturaDaSerie';
@@ -55,8 +56,8 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
   const { cardioIntervaladoHabilitado } = useSessao();
   const [abertoInterno, setAbertoInterno] = useState<string | null>(null);
   const guardado = aoAbrirBloco ? blocoAbertoUid ?? null : abertoInterno;
-  // Como as séries: nulo ou desconhecido = o primeiro bloco aberto; o sentinela = todos fechados.
-  const aberto = guardado === NENHUM_BLOCO_ABERTO ? null : (series.find((s) => s.uid === guardado) ?? series[0] ?? null);
+  // Como as séries: nulo e o sentinela = todos recolhidos (11/12, nada abre por padrão); desconhecido = o primeiro.
+  const aberto = guardado === null || guardado === NENHUM_BLOCO_ABERTO ? null : (series.find((s) => s.uid === guardado) ?? series[0] ?? null);
   const abrir = (uid: string | null) => (aoAbrirBloco ? aoAbrirBloco(uid) : setAbertoInterno(uid));
   const [menuDe, setMenuDe] = useState<number | null>(null);
   const cheio = series.length >= LIMITE_SERIES;
@@ -76,11 +77,16 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
     linhasRef.current.get(uidAberto ?? antes ?? '')?.focus();
   }, [uidAberto]);
 
+  // Bloco novo abre em edição com o foco no 1º campo (11/12), depois de o detalhe aparecer.
+  const raiz = useRef<View>(null);
+  const [criados, setCriados] = useState(0);
+  useEffect(() => { if (criados) focarCampoDaLinhaAberta(raiz.current); }, [criados]);
   const novo = () => {
     if (cheio) return;
     const serie = novaSerieDeCardio();
     aoMudar([...series, serie]);
     abrir(serie.uid);
+    setCriados((n) => n + 1);
   };
   const duplicar = (i: number) => {
     const novas = duplicarSerie(series, i);
@@ -147,7 +153,7 @@ export function EditorDoCardio({ series, medidas, aoMudar, blocoAbertoUid, aoAbr
   };
 
   return (
-    <View style={estilos.lista}>
+    <View ref={raiz} style={estilos.lista}>
       {series.length ? null : <Texto variante="suave">{`Nenhum bloco ainda. O aluno vê cada bloco na ordem, com a prescrição${cardioIntervaladoHabilitado ? ' e o timer do intervalado' : ''}.`}</Texto>}
       <View style={estilos.blocos} role="group" aria-label="Blocos de cardio">
         {series.map(linha)}
