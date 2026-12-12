@@ -75,9 +75,9 @@ function BlocoDoDia({ dia, aberto, aoAlternar, estiloDoTitulo }: { dia: DiaDoPre
 /**
  * Um grupo de séries: o selo curto na cor do tipo ("2× 6–8 · Working set · 1 RIR" no PC, "2× 6–8 · WS · 1 RIR" no celular)
  * e o texto inteiro ("2x6 a 8 - Working set · 1 RIR") para o leitor de tela e, na web, na dica do mouse; o selo sai da
- * leitura para não ler "Aquec." e "WS".
+ * leitura para não ler "Aquec." e "WS". Também nas séries feitas do registro aberto da lista de treinos concluídos (11/12).
  */
-function SeloDaSerieNaTela({ selo }: { selo: SeloDaSerie }) {
+export function SeloDaSerieNaTela({ selo }: { selo: SeloDaSerie }) {
   const { categoria } = useCorDaSerie(selo.cor);
   const comDica = (no: View | null) => elementoDaWeb(no)?.setAttribute('title', selo.dica);
   return (
