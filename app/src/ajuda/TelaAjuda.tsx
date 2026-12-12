@@ -26,7 +26,7 @@ import { ColunaDasPerguntas } from './ColunaDasPerguntas';
 import { GUIAS, secoesDoGuia, textoDoItem, type Publico, type SecaoGuia } from './conteudo';
 import { IndiceDaAjuda, NestaPagina, type EntradaDoIndice } from './NavegacaoDaAjuda';
 import { PaginaInicialDaAjuda } from './PaginaInicialDaAjuda';
-import { TutorialGuiado } from './TutorialGuiado';
+import { useTutorial } from './ProvedorDoTutorial';
 import { useTopicoVisivel } from './useTopicoVisivel';
 import { VIDEOS_DA_AJUDA, type VideosDaAjuda } from './videos';
 
@@ -84,7 +84,8 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
     rever();
   };
   const { rolarAte } = useRolagem();
-  const [tutorial, setTutorial] = useState(false);
+  // O tutorial abre no painel do layout (`ProvedorDoTutorial`), que continua aberto enquanto os passos trocam de tela.
+  const tutorial = useTutorial();
   const [busca, setBusca] = useState('');
   const { largura, aoMedir } = useFaixaDeLargura();
   const { faixa } = useAreaDaTela();
@@ -185,7 +186,7 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
     </View>
   ) : (
     <PaginaInicialDaAjuda publico={publico} guia={guia} artigos={artigos} comPrimeirosPassos={comPrimeirosPassos}
-      aoTutorial={() => setTutorial(true)} aoConhecerOMenu={conhecerOMenu} aoAbrir={(id) => abrir(id)} />
+      aoTutorial={tutorial.abrir} aoConhecerOMenu={conhecerOMenu} aoAbrir={(id) => abrir(id)} />
   );
 
   // No artigo, a busca e o conteúdo formam um grupo centrado na coluna principal (a largura não muda ao buscar: a busca
@@ -229,7 +230,6 @@ function CorpoDaAjuda({ publico, videos, folga }: { publico: Publico; videos: Vi
             {perguntas ? <ColunaDasPerguntas artigo={perguntas} largura={larguraDasPerguntas(largura)} achadas={achadas} pedida={perguntaPedida} teto={alturaDaPrincipal} /> : null}
           </View>
         )}
-        {tutorial ? <TutorialGuiado passos={guia.tutorial} aoFechar={() => setTutorial(false)} /> : null}
       </View>
     </View>
   );
