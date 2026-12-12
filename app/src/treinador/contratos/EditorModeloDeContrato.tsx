@@ -242,7 +242,7 @@ export function EditorModeloDeContrato({
     );
   };
 
-  useGuardaDeSaida(editavel && mudou, salvar);
+  useGuardaDeSaida(editavel && mudou, salvar, { nome });
 
   const titulo = !atual ? 'Novo modelo de contrato' : editavel ? 'Editar modelo de contrato' : 'Modelo de contrato';
   const previaHtml = renderizarPreviaContratoDeExemplo(texto, marca?.nome);

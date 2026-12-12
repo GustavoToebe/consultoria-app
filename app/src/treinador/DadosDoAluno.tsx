@@ -23,12 +23,11 @@ import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
-import { useSaidaGuardada } from '../ui/GuardaDeSaida';
+import { AvisoSairSemSalvar, useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
 import { IconeWhatsApp } from '../ui/IconeWhatsApp';
 import { LinkTexto } from '../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
-import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
@@ -119,15 +118,12 @@ export function DadosDoAluno({ aluno, padrao, aoAlterar, editando, aoEditar, col
       {!editando || colunas ? (
         <Leitura aluno={aluno} padrao={padrao} questionario={comQuestionario ? questionarios : null} aoAlterar={aoAlterar} editando={editando} colunas={colunas} />
       ) : null}
-      <PainelConfirmacao
+      <AvisoSairSemSalvar
         visivel={descartar}
-        titulo="Descartar alterações?"
-        mensagem="Há alterações que ainda não foram salvas. Se descartar agora, elas serão perdidas."
-        rotuloConfirmar="Descartar"
-        rotuloCancelar="Continuar editando"
-        perigo
-        aoConfirmar={() => { setDescartar(false); setEditando(false); }}
-        aoCancelar={() => setDescartar(false)}
+        textos={{ titulo: 'Descartar alterações?', sair: 'Descartar' }}
+        nome={`Dados de ${aluno.nome}`}
+        aoSair={() => { setDescartar(false); setEditando(false); }}
+        aoContinuar={() => setDescartar(false)}
       />
     </View>
   );

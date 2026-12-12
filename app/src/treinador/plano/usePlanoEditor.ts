@@ -191,7 +191,7 @@ export function usePlanoEditor<C>(
   // Nada é salvo sozinho: com alteração pendente, sair da tela pergunta antes ("Salvar e sair", "Sair sem salvar" ou
   // "Continuar editando"). Desfazer até o que o servidor tem não deixa nada pendente.
   const pendente = !!estado && estado.revisao !== estado.salvoEm && difereDoSalvo(estado);
-  useGuardaDeSaida(pendente, salvar);
+  useGuardaDeSaida(pendente, salvar, { nome: estado?.titulo });
 
   const alterar = useCallback((mudanca: (e: Estado<C>) => Partial<Estado<C>>) => {
     setEstado((e) => (e ? { ...e, ...mudanca(e), revisao: e.revisao + 1 } : e));

@@ -140,7 +140,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   // Nada é salvo sozinho: com alteração pendente, Voltar, menu lateral e voltar do navegador perguntam antes.
   const atuais = { nome, tipoLayout, tipoEnvio, assunto, conteudo, ativo, padrao, metaModeloNome, metaModeloIdioma, metaVariaveis };
   const pendente = podeAlterar && JSON.stringify(atuais) !== JSON.stringify(valoresBase);
-  useGuardaDeSaida(pendente);
+  useGuardaDeSaida(pendente, undefined, { nome });
   const { confirmar } = useSaidaGuardada();
   const sairSemPerguntar = useSairSemPerguntar();
 
