@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { ConteudoDieta } from '../api/tipos';
 import {
@@ -13,8 +13,9 @@ import {
   type PeriodoDaLista,
 } from '../dominio/listaDeCompras';
 import { nomeDaOpcao } from '../dominio/dieta';
-import { agruparLista, contagemDoGrupo } from '../dominio/gruposDaLista';
+import { agruparLista, contagemDoGrupo, TITULO_SEM_GRUPO } from '../dominio/gruposDaLista';
 import { textoDosDiasCurtos } from '../dominio/variacoesDaDieta';
+import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { Alvenaria } from './Alvenaria';
 import { Escolha } from './Escolha';
@@ -22,6 +23,7 @@ import { Vazio } from './Estados';
 import { LinhaDeCompra } from './LinhaDeCompra';
 import { ListaDeLinhas } from './LinhaDaLista';
 import { Texto } from './Texto';
+import { useMovimentoReduzido } from './useMovimentoReduzido';
 
 // "30 dias": o rótulo diz a conta, para ninguém ler o mês do calendário (reunião de 29/10; "7 dias · 14 dias · 30 dias" desde 25/11).
 const PERIODOS = PERIODOS_DA_LISTA.map((valor) => ({ valor, rotulo: textoDoPeriodo(valor) }));
@@ -102,16 +104,26 @@ const LARGURA_DAS_DUAS_COLUNAS = 640;
  * Os itens da prévia do treinador (26/11), já calculados por quem chama: um título de seção por grupo do alimento
  * (`agruparLista`: catálogo na ordem do mercado, grupos do treinador depois, "Outros itens" por último), com a contagem
  * em secundário, sem cartão nem faixa; os itens em linhas com divisória (`ui/LinhaDeCompra`, a mesma do aluno, sem a
- * caixa). A partir de 640 px de lista, os grupos vão em duas colunas equilibradas (`Alvenaria`, cada um na coluna mais
- * baixa, na ordem de hoje; o Tab e o leitor seguem a ordem lógica). À direita de cada linha, o que comprar: a quantidade
- * em negrito e números tabulares, "cru" e o equivalente em dúzias do ovo em secundário.
+ * caixa). A partir de 640 px de lista e com **dois grupos ou mais**, os grupos vão em duas colunas equilibradas
+ * (`Alvenaria`; o Tab e o leitor seguem a ordem lógica): um grupo só em duas colunas deixava a da direita vazia (12/12).
+ * Quando todos os itens estão sem grupo, o título é "Itens da lista", não "Outros itens" (outros em relação a nada).
+ * À direita de cada linha, o que comprar: a quantidade em negrito com algarismos tabulares na fonte do texto, "cru" e o
+ * equivalente em dúzias do ovo em secundário. `mudaram` (chaves) acende as linhas que a troca de opção mexeu e `saidas`
+ * mostra, riscadas, as que saíram, pelo instante que quem chama decide.
  */
-export function ListaDeCompras({ linhas }: { linhas: readonly LinhaDaLista[] }) {
-  if (!linhas.length) return <Vazio titulo="Nada para listar" texto="A dieta não tem itens com quantidade." />;
-  const grupos = agruparLista([...linhas], (l) => l.grupo);
+export function ListaDeCompras({ linhas, mudaram, saidas = [] }: {
+  linhas: readonly LinhaDaLista[];
+  mudaram?: ReadonlySet<string>;
+  saidas?: readonly LinhaDaLista[];
+}) {
+  if (!linhas.length && !saidas.length) return <Vazio titulo="Nada para listar" texto="A dieta não tem itens com quantidade." />;
+  const saiu = new Set(saidas.map((l) => l.chave));
+  const grupos = agruparLista([...linhas, ...saidas], (l) => l.grupo);
+  const soSemGrupo = grupos.length === 1 && grupos[0].titulo === TITULO_SEM_GRUPO;
+  const restantes = (itens: readonly LinhaDaLista[]) => itens.filter((l) => !saiu.has(l.chave)).length;
   return (
     <Alvenaria
-      colunas={(largura) => (largura >= LARGURA_DAS_DUAS_COLUNAS ? 2 : 1)}
+      colunas={(largura) => (grupos.length > 1 && largura >= LARGURA_DAS_DUAS_COLUNAS ? 2 : 1)}
       vao={espaco(3)}
       pecas={grupos.map((g) => ({
         chave: g.chave,
@@ -119,11 +131,12 @@ export function ListaDeCompras({ linhas }: { linhas: readonly LinhaDaLista[] }) 
         conteudo: (
           <View style={estilos.grupo}>
             <View style={estilos.tituloDoGrupo}>
-              <Texto variante="bloco" nivel={3} style={estilos.encolhe}>{g.titulo}</Texto>
-              <Texto variante="suave" numerico>{contagemDoGrupo(g.itens.length)}</Texto>
+              <Texto variante="bloco" nivel={3} style={estilos.encolhe}>{soSemGrupo ? 'Itens da lista' : g.titulo}</Texto>
+              {/* Grupo cujos itens todos acabaram de sair: sem "· 0 itens" no instante em que ainda aparece riscado. */}
+              {restantes(g.itens) ? <Texto variante="suave">{`· ${contagemDoGrupo(restantes(g.itens))}`}</Texto> : null}
             </View>
             <ListaDeLinhas divisorias>
-              {g.itens.map((l) => <LinhaDaPrevia key={l.chave} linha={l} />)}
+              {g.itens.map((l) => <LinhaDaPrevia key={l.chave} linha={l} destaque={saiu.has(l.chave) ? 'saiu' : mudaram?.has(l.chave) ? 'mudou' : null} />)}
             </ListaDeLinhas>
           </View>
         ),
@@ -132,21 +145,31 @@ export function ListaDeCompras({ linhas }: { linhas: readonly LinhaDaLista[] }) 
   );
 }
 
-function LinhaDaPrevia({ linha: l }: { linha: LinhaDaLista }) {
+// O destaque acende e apaga com um esmaecer curto; com "Reduzir animações", acende e apaga sem transição.
+const TRANSICAO = { transitionProperty: 'background-color', transitionDuration: '200ms' } as ViewStyle;
+
+function LinhaDaPrevia({ linha: l, destaque }: { linha: LinhaDaLista; destaque: 'mudou' | 'saiu' | null }) {
+  const { cores } = useTema();
+  const reduzido = useMovimentoReduzido();
   const duzias = textoDasDuzias(l);
   const complemento = l.cru ? ' cru' : duzias ? ` · ${duzias}` : '';
+  const riscado = destaque === 'saiu' ? { textDecorationLine: 'line-through' as const, color: cores.textoSuave } : null;
   return (
-    <LinhaDeCompra
-      nome={l.nome}
-      linhasDoNome={2}
-      detalhe={detalheDaConversao(l)}
-      quantidade={(
-        <Texto numerico style={estilos.quantidade}>
-          {quantidadeParaTela(l.quantidade, l.unidade)}
-          {complemento ? <Texto variante="suave">{complemento}</Texto> : null}
-        </Texto>
-      )}
-    />
+    <View testID={destaque ? `destaque-${destaque}` : undefined}
+      style={[estilos.realce, !reduzido && TRANSICAO, { backgroundColor: destaque ? cores.superficie3 : 'transparent' }]}>
+      <LinhaDeCompra
+        nome={l.nome}
+        estiloDoNome={riscado}
+        linhasDoNome={2}
+        detalhe={destaque === 'saiu' ? 'Saiu da lista com a troca de opção' : detalheDaConversao(l)}
+        quantidade={(
+          <Texto style={[estilos.quantidade, riscado]}>
+            {quantidadeParaTela(l.quantidade, l.unidade)}
+            {complemento ? <Texto variante="suave">{complemento}</Texto> : null}
+          </Texto>
+        )}
+      />
+    </View>
   );
 }
 
@@ -154,6 +177,8 @@ const estilos = StyleSheet.create({
   grupo: { gap: espaco(1) },
   tituloDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
   encolhe: { flexShrink: 1 },
-  quantidade: { fontFamily: fontes.semi, textAlign: 'right' },
+  // Algarismos tabulares na fonte do texto (não a mono do `numerico`): as quantidades alinham pela direita, coluna a coluna.
+  quantidade: { fontFamily: fontes.semi, fontVariant: ['tabular-nums'], textAlign: 'right' },
+  realce: { borderRadius: espaco(0.5) },
   opcoes: { gap: espaco(1.5), paddingTop: espaco(1) },
 });

@@ -279,3 +279,16 @@ export function detalheDaConversao(l: Pick<LinhaDaLista, 'unidade' | 'cru' | 'br
 
 /** Aviso da prévia no editor do treinador (a lista do aluno sai dos fatores copiados na publicação). */
 export const NOTA_DA_PREVIA = 'Prévia com os fatores atuais da biblioteca; o aluno vê os fatores que estiverem na biblioteca quando você publicar.';
+
+/**
+ * O que mudou na lista entre duas contas (prévia do treinador, ao trocar a opção de uma refeição): as chaves que entraram
+ * ou mudaram de quantidade e as linhas que saíram. A tela destaca umas e mostra as outras riscadas por um instante.
+ */
+export function mudancasNaLista(antes: readonly LinhaDaLista[], depois: readonly LinhaDaLista[]): { mudaram: Set<string>; saidas: LinhaDaLista[] } {
+  const anteriores = new Map(antes.map((l) => [l.chave, l.quantidade]));
+  const atuais = new Set(depois.map((l) => l.chave));
+  return {
+    mudaram: new Set(depois.filter((l) => anteriores.get(l.chave) !== l.quantidade).map((l) => l.chave)),
+    saidas: antes.filter((l) => !atuais.has(l.chave)),
+  };
+}
