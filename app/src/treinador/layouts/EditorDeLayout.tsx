@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
-import { ArrowLeft, MessageSquare, Save } from 'lucide-react-native';
-import { useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { router, usePathname, type Href } from 'expo-router';
+import { ArrowLeft, MessageSquare, Save, Tag } from 'lucide-react-native';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import {
   atualizarLayout,
@@ -26,19 +26,21 @@ import {
   type TipoEnvio,
   type TipoLayout,
 } from '../../dominio/tagsDeLayout';
+import { mesmaTela } from '../../dominio/mesmaTela';
 import { semAcento } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Cabecalho } from '../../ui/Cabecalho';
+import { Cabecalho, type PassoDaTrilha } from '../../ui/Cabecalho';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { EscolhaEmFolha, type OpcaoDaFolha } from '../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { Folha } from '../../ui/Folha';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida, useSaidaGuardada, useSairSemPerguntar } from '../../ui/GuardaDeSaida';
@@ -51,6 +53,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EditorDocumentoRico, PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { EditorWhatsApp, PreviaBalaoWhatsApp, type EditorInserivelHandle } from '../../ui/editor/EditorWhatsApp';
 import { PainelDeTags } from '../../ui/editor/PainelDeTags';
+import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
 
 const TIPOS_LAYOUT: readonly TipoLayout[] = [
   'ANIVERSARIO',
@@ -67,6 +70,13 @@ const TIPOS_LAYOUT: readonly TipoLayout[] = [
 ];
 
 const TIPOS_ENVIO: readonly TipoEnvio[] = ['EMAIL', 'WHATSAPP', 'WHATSAPP_OFICIAL', 'IMPRESSAO'];
+
+/** Área (medida) a partir da qual Mensagem, Prévia e Tags ficam lado a lado; abaixo, empilham e as tags viram o "Inserir tag". */
+const AREA_PARA_TRES_COLUNAS = 880;
+/** As três colunas não ficam mais baixas que isto (janela baixa: a página rola). */
+const ALTURA_MINIMA_DAS_COLUNAS = 480;
+/** O que a `Tela` e a raiz põem em volta da área das colunas: o recuo de cima, o vão depois do topo e o recuo de baixo. */
+const FOLGA_EM_VOLTA_DAS_COLUNAS = espaco(2) * 3;
 
 function ehTipoRico(tipo: TipoEnvio): boolean {
   return tipo === 'EMAIL' || tipo === 'IMPRESSAO';
@@ -103,7 +113,13 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   const { cores } = useTema();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
-  const largo = largura >= 1024;
+  const largo = largura >= AREA_PARA_TRES_COLUNAS;
+  const { height: alturaDaJanela } = useWindowDimensions();
+  // Altura do topo (cabeçalho, alerta e Identificação): as colunas ficam com o resto da janela, todas com a mesma altura.
+  const [alturaDoTopo, setAlturaDoTopo] = useState(0);
+  const alturaDasColunas = Math.max(ALTURA_MINIMA_DAS_COLUNAS, alturaDaJanela - alturaDoTopo - FOLGA_EM_VOLTA_DAS_COLUNAS);
+  const [tagsAbertas, setTagsAbertas] = useState(false);
+  const caminho = usePathname();
   const podeAlterar = pode('LAYOUT_ALTERAR');
   const podeWhatsAppOficial = pode('WHATSAPP_ALTERAR');
 
@@ -391,95 +407,151 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
     return partes.length ? partes.join(' · ') : (d.phoneNumberId ?? 'Conectado');
   }, [catalogoMeta.dados]);
 
+  // Trilha até o layout. O passo "Layouts" volta à lista pela guarda (o editor é um estado da tela da lista); o endereço é só
+  // para o Ctrl+clique e precisa ser outro que o atual, senão a trilha o trataria como a mesma tela e não faria nada.
+  const enderecoDaLista: Href = mesmaTela(caminho, '/treinador/layouts') ? '/treinador/configuracoes/layouts' : '/treinador/layouts';
+  const sair = () => confirmar(aoVoltar);
+  const trilha: PassoDaTrilha[] = [
+    { rotulo: 'Configurações', href: '/treinador/configuracoes' },
+    { rotulo: 'Layouts', href: enderecoDaLista, aoTocar: sair },
+    { rotulo: base?.nome ?? 'Novo layout' },
+  ];
+  // "● Salvo" só para o que já existe salvo; layout novo mostra o estado só depois de mudar algo. Só leitura, nenhum.
+  const situacao = salvando ? 'salvando' : pendente ? 'pendente' : 'salvo';
+  const comIndicador = podeAlterar && (!!base || pendente || salvando);
+
+  const dasTags = {
+    tags,
+    titulo: 'Tags disponíveis',
+    dica: tipoEnvio === 'WHATSAPP_OFICIAL' ? 'Toque numa tag para preencher a próxima variável vazia.' : 'Toque numa tag para inserir na posição do cursor.',
+    desabilitado: !podeAlterar || (tipoEnvio === 'WHATSAPP_OFICIAL' && (!templateSelecionado || quantidadeVariaveisMeta <= 0)),
+  };
+  const abrirTags = () => setTagsAbertas(true);
+
+  // Mensagem (~40%), Prévia (~35%) e Tags (~25%), lado a lado com a mesma altura; no estreito, empilhadas e sem a coluna das
+  // tags (o "Inserir tag" abre a mesma lista).
+  const colunas = (mensagem: ReactNode, previa: ReactNode) =>
+    largo ? (
+      <View style={[estilos.colunas, { height: alturaDasColunas }]} testID="colunas-do-layout">
+        <View style={estilos.colMensagem}>{mensagem}</View>
+        <View style={estilos.colPrevia}>{previa}</View>
+        <View style={estilos.colTags}><PainelDeTags {...dasTags} aoEscolher={inserirTag} variante="coluna" /></View>
+      </View>
+    ) : (
+      <View style={estilos.empilhado}>
+        {mensagem}
+        {previa}
+      </View>
+    );
+
   return (
     <View style={estilos.raiz} onLayout={aoMedir}>
-      <Cabecalho
-        titulo={inicial ? 'Editar layout' : 'Novo layout'}
-        subtitulo={inicial ? inicial.nome : undefined}
-        descricao="Monte a mensagem e use as tags para preencher os dados de cada pessoa automaticamente."
-        acoes={
-          <LinhaDeAcoes>
-            <Botao rotulo="Voltar" tipo="secundario" Icone={ArrowLeft} aoTocar={() => confirmar(aoVoltar)} />
-            {podeAlterar ? (
-              <Botao rotulo="Salvar layout" Icone={Save} aoTocar={salvar} carregando={salvando} />
-            ) : null}
-          </LinhaDeAcoes>
-        }
-      />
+      <View style={estilos.topo} onLayout={(e) => setAlturaDoTopo(Math.round(e.nativeEvent.layout.height))}>
+        <Cabecalho
+          titulo={inicial ? 'Editar layout' : 'Novo layout'}
+          subtitulo={base?.nome}
+          trilha={trilha}
+          setaNaTrilha
+          acoesNaLinha
+          voltar="/treinador/layouts"
+          aoVoltar={sair}
+          descricao="Monte a mensagem e use as tags para preencher os dados de cada pessoa automaticamente."
+          acoes={
+            <View style={estilos.acoes} accessibilityRole="toolbar" accessibilityLabel="Ações do layout">
+              {comIndicador ? <IndicadorDeSalvamento situacao={situacao} salvoAs={null} /> : null}
+              <Botao rotulo="Voltar" tipo="secundario" Icone={ArrowLeft} aoTocar={sair} />
+              {podeAlterar ? <Botao rotulo="Salvar layout" Icone={Save} aoTocar={salvar} carregando={salvando} /> : null}
+            </View>
+          }
+        />
 
-      {conflito ? (
-        <Alerta
-          tom="atencao"
-          texto="Outra pessoa alterou este layout enquanto você editava. O seu texto continua aqui: copie o que quiser manter e recarregue para ver a versão atual."
-        >
-          <View style={estilos.acaoDoAlerta}>
-            <Botao rotulo="Recarregar versão atual" tipo="secundario" carregando={recarregando} aoTocar={recarregarVersaoAtual} />
-          </View>
-        </Alerta>
-      ) : null}
+        {conflito ? (
+          <Alerta
+            tom="atencao"
+            texto="Outra pessoa alterou este layout enquanto você editava. O seu texto continua aqui: copie o que quiser manter e recarregue para ver a versão atual."
+          >
+            <View style={estilos.acaoDoAlerta}>
+              <Botao rotulo="Recarregar versão atual" tipo="secundario" carregando={recarregando} aoTocar={recarregarVersaoAtual} />
+            </View>
+          </Alerta>
+        ) : null}
 
-      <Cartao titulo="Identificação">
-        <View style={[estilos.identificacao, largo ? estilos.identificacaoLarga : null]}>
-          <View style={estilos.campoNome}>
-            <Campo
-              ref={nomeRef}
-              rotulo="Nome do layout *"
-              valor={nome}
-              aoMudar={setNome}
-              maxLength={120}
-              editable={podeAlterar}
-              erro={erroDe('nome')}
-              placeholder="Ex.: Parabéns no WhatsApp"
-            />
-          </View>
-          <View style={estilos.seletores}>
-            <EscolhaEmFolha<TipoLayout>
-              rotulo="Tipo de layout *"
-              valor={tipoLayout}
-              opcoes={opcoesTipoLayout}
-              aoMudar={setTipoLayout}
-              desabilitado={!podeAlterar}
-              busca={{ valor: buscaTipoLayout, aoMudar: setBuscaTipoLayout, rotulo: 'Buscar tipo de layout' }}
-            />
-            <EscolhaEmFolha<TipoEnvio>
-              rotulo="Tipo de envio *"
-              valor={tipoEnvio}
-              opcoes={opcoesTipoEnvio}
-              aoMudar={solicitarTrocaDeEnvio}
-              desabilitado={!podeAlterar}
-              busca={{ valor: buscaTipoEnvio, aoMudar: setBuscaTipoEnvio, rotulo: 'Buscar tipo de envio' }}
-            />
+        <Cartao titulo="Identificação">
+          {/* Grade: Nome (metade) · Tipo de layout · Tipo de envio; embaixo Ativo e Padrão, nas mesmas bordas. */}
+          <View style={largo ? estilos.linhaDaGrade : estilos.empilhado}>
+            <View style={largo ? estilos.metade : null}>
+              <Campo
+                ref={nomeRef}
+                rotulo="Nome do layout *"
+                valor={nome}
+                aoMudar={setNome}
+                maxLength={120}
+                editable={podeAlterar}
+                erro={erroDe('nome')}
+                placeholder="Ex.: Parabéns no WhatsApp"
+              />
+            </View>
+            <View style={largo ? estilos.quarto : null}>
+              <EscolhaEmFolha<TipoLayout>
+                rotulo="Tipo de layout *"
+                rotuloEmCima
+                valor={tipoLayout}
+                opcoes={opcoesTipoLayout}
+                aoMudar={setTipoLayout}
+                desabilitado={!podeAlterar}
+                busca={{ valor: buscaTipoLayout, aoMudar: setBuscaTipoLayout, rotulo: 'Buscar tipo de layout' }}
+              />
+            </View>
+            <View style={largo ? estilos.quarto : null}>
+              <EscolhaEmFolha<TipoEnvio>
+                rotulo="Tipo de envio *"
+                rotuloEmCima
+                valor={tipoEnvio}
+                opcoes={opcoesTipoEnvio}
+                aoMudar={solicitarTrocaDeEnvio}
+                desabilitado={!podeAlterar}
+                busca={{ valor: buscaTipoEnvio, aoMudar: setBuscaTipoEnvio, rotulo: 'Buscar tipo de envio' }}
+              />
+            </View>
           </View>
           {podeAlterar ? (
-            <View style={[estilos.interruptores, largo ? estilos.interruptoresLargo : null]}>
-              <Interruptor
-                rotulo="Ativo"
-                ajuda="Só layouts ativos aparecem na hora de enviar."
-                valor={ativo}
-                aoMudar={(v) => {
-                  setAtivo(v);
-                  if (!v) setPadrao(false);
-                }}
-              />
-              {/* Layout inativo não pode ser o padrão: a opção só existe com ele ativo. */}
-              {ativo ? (
+            <View style={largo ? estilos.linhaDaGrade : estilos.empilhado}>
+              <View style={largo ? estilos.metade : null}>
                 <Interruptor
-                  rotulo="Padrão"
-                  ajuda="Vem escolhido ao enviar este tipo de mensagem."
-                  valor={padrao}
-                  aoMudar={setPadrao}
+                  rotulo="Ativo"
+                  ajuda="Só layouts ativos aparecem na hora de enviar."
+                  valor={ativo}
+                  aoMudar={(v) => {
+                    setAtivo(v);
+                    if (!v) setPadrao(false);
+                  }}
                 />
-              ) : null}
+              </View>
+              <View style={largo ? estilos.metadeDaDireita : null}>
+                {/* Layout inativo não pode ser o padrão: no lugar do interruptor, o motivo. */}
+                {ativo ? (
+                  <Interruptor
+                    rotulo="Padrão"
+                    ajuda="Vem escolhido ao enviar este tipo de mensagem."
+                    valor={padrao}
+                    aoMudar={setPadrao}
+                  />
+                ) : (
+                  <View style={estilos.padraoIndisponivel}>
+                    <Texto variante="rotulo" cor={cores.textoSuave}>Padrão</Texto>
+                    <Texto variante="pequeno">Só um layout ativo pode ser o padrão.</Texto>
+                  </View>
+                )}
+              </View>
             </View>
           ) : (
             <CampoLeitura rotulo="Situação" valor={!ativo ? 'Inativo' : padrao ? 'Ativo · padrão' : 'Ativo'} />
           )}
-        </View>
-      </Cartao>
+        </Cartao>
+      </View>
 
-      {tipoEnvio === 'WHATSAPP' ? (
-        <View style={largo ? estilos.tresColunas : estilos.empilhado}>
-          <View style={largo ? estilos.colEditor : null}>
+      {tipoEnvio === 'WHATSAPP'
+        ? colunas(
             <EditorWhatsApp
               ref={editorRef}
               rotulo="Mensagem do WhatsApp"
@@ -488,39 +560,35 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
               erro={erroDe('conteudo')}
               desabilitado={!podeAlterar}
               limite={4096}
-            />
-          </View>
-          <View style={largo ? estilos.colPrevia : null}>
-            <PreviaBalaoWhatsApp textoRenderizado={previaConteudo} titulo="Prévia no WhatsApp" />
-          </View>
-          <View style={largo ? estilos.colTags : null}>
-            <PainelDeTags
               tags={tags}
-              aoEscolher={inserirTag}
-              titulo="Tags disponíveis"
-              dica="Toque numa tag para inserir na posição do cursor."
-              desabilitado={!podeAlterar}
-            />
-          </View>
-        </View>
-      ) : null}
+              aoInserirTag={abrirTags}
+              preencher={largo}
+            />,
+            <PreviaBalaoWhatsApp textoRenderizado={previaConteudo} titulo="Prévia no WhatsApp" preencher={largo} />,
+          )
+        : null}
 
-      {ehTipoRico(tipoEnvio) ? (
-        <View style={estilos.blocoRico}>
-          {tipoEnvio === 'EMAIL' ? (
-            <Campo
-              ref={assuntoRef}
-              rotulo="Assunto sugerido"
-              valor={assunto}
-              aoMudar={setAssunto}
-              maxLength={200}
-              editable={podeAlterar}
-              erro={erroDe('assunto')}
-              placeholder="Ex.: Boas-vindas à #CONSULTORIA.NOME#"
-            />
-          ) : null}
-          <View style={largo ? estilos.tresColunas : estilos.empilhado}>
-            <View style={largo ? estilos.colEditor : null}>
+      {ehTipoRico(tipoEnvio)
+        ? colunas(
+            <View style={[estilos.painel, largo ? estilos.cresce : null, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
+              {tipoEnvio === 'EMAIL' ? (
+                <Campo
+                  ref={assuntoRef}
+                  rotulo="Assunto sugerido"
+                  valor={assunto}
+                  aoMudar={setAssunto}
+                  maxLength={200}
+                  editable={podeAlterar}
+                  erro={erroDe('assunto')}
+                  placeholder="Ex.: Boas-vindas à #CONSULTORIA.NOME#"
+                />
+              ) : null}
+              {largo ? null : (
+                <View style={estilos.inserirTag}>
+                  <Botao rotulo="Inserir tag" tipo="secundario" Icone={Tag} aoTocar={abrirTags}
+                    desabilitado={!podeAlterar} motivo="Só quem pode alterar layouts insere tags." />
+                </View>
+              )}
               <EditorDocumentoRico
                 ref={editorRef}
                 rotulo={tipoEnvio === 'EMAIL' ? 'Conteúdo do e-mail' : 'Conteúdo para impressão'}
@@ -530,28 +598,22 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                 desabilitado={!podeAlterar}
                 permitirLinks={tipoEnvio === 'EMAIL'}
                 limite={50000}
+                preencher={largo}
               />
-            </View>
-            <View style={largo ? estilos.colPrevia : null}>
-              <PreviaFolhaDocumento
-                conteudo={previaConteudo}
-                titulo={tipoEnvio === 'EMAIL' ? 'Prévia do e-mail' : 'Prévia de impressão'}
-                consultoriaNome={marca?.nome}
-                assuntoEmail={previaAssunto}
-              />
-            </View>
-            <View style={largo ? estilos.colTags : null}>
-              <PainelDeTags
-                tags={tags}
-                aoEscolher={inserirTag}
-                titulo="Tags disponíveis"
-                dica="Toque numa tag para inserir na posição do cursor."
-                desabilitado={!podeAlterar}
-              />
-            </View>
-          </View>
-        </View>
-      ) : null}
+            </View>,
+            <View style={[estilos.painel, largo ? estilos.cresce : null, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
+              <ScrollView style={largo ? estilos.cresce : null} contentContainerStyle={estilos.rolagemDaPrevia}>
+                <PreviaFolhaDocumento
+                  conteudo={previaConteudo}
+                  titulo={tipoEnvio === 'EMAIL' ? 'Prévia do e-mail' : 'Prévia de impressão'}
+                  consultoriaNome={marca?.nome}
+                  assuntoEmail={previaAssunto}
+                  preencher={largo}
+                />
+              </ScrollView>
+            </View>,
+          )
+        : null}
 
       {tipoEnvio === 'WHATSAPP_OFICIAL' ? (
         <View style={estilos.blocoMeta}>
@@ -650,14 +712,8 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
                   </View>
                 </Cartao>
               </View>
-              <View style={largo ? estilos.colTags : null}>
-                <PainelDeTags
-                  tags={tags}
-                  aoEscolher={inserirTag}
-                  titulo="Tags disponíveis"
-                  dica="Toque numa tag para preencher a próxima variável vazia."
-                  desabilitado={!podeAlterar || !templateSelecionado || quantidadeVariaveisMeta <= 0}
-                />
+              <View style={largo ? estilos.colTagsMeta : null}>
+                <PainelDeTags {...dasTags} aoEscolher={inserirTag} />
               </View>
             </View>
           )}
@@ -674,28 +730,48 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
         acaoPrincipal={{ rotulo: 'Converter conteúdo', aoTocar: () => confirmarConversaoDeEnvio(true) }}
         aoCancelar={() => setTrocaPendente(null)}
       />
+
+      {/* A mesma lista da coluna de tags: no estreito é o único caminho até ela. Escolher fecha e insere no cursor. */}
+      {tagsAbertas ? (
+        <Folha visivel titulo="Inserir tag" aoFechar={() => setTagsAbertas(false)}>
+          <PainelDeTags
+            {...dasTags}
+            aoEscolher={(codigo) => {
+              setTagsAbertas(false);
+              inserirTag(codigo);
+            }}
+          />
+        </Folha>
+      ) : null}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
   raiz: { gap: espaco(2) },
-  identificacao: { gap: espaco(1.5) },
-  identificacaoLarga: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
-  campoNome: { flex: 1, minWidth: 240 },
-  seletores: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  interruptores: { gap: espaco(0.5), maxWidth: 420 },
-  interruptoresLargo: { flexBasis: 320, flexGrow: 1 },
+  topo: { gap: espaco(2) },
+  acoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1) },
+  // Nome = metade; cada tipo = um quarto. Embaixo, a metade da direita começa onde começa o "Tipo de layout": a base de
+  // `espaco(2)` repõe o vão que a linha de cima tem a mais.
+  linhaDaGrade: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(2) },
+  metade: { flexGrow: 2, flexBasis: 0, minWidth: 0 },
+  metadeDaDireita: { flexGrow: 2, flexBasis: espaco(2), minWidth: 0 },
+  quarto: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
+  padraoIndisponivel: { gap: 2, minHeight: ALVO_TOQUE, justifyContent: 'center' },
   acaoDoAlerta: { marginTop: espaco(1), alignItems: 'flex-start' },
-  blocoRico: { gap: espaco(1.5) },
+  empilhado: { gap: espaco(2) },
+  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  colMensagem: { flex: 4, minWidth: 0 },
+  colPrevia: { flex: 3.5, minWidth: 0 },
+  colTags: { flex: 2.5, minWidth: 0 },
+  cresce: { flex: 1, minHeight: 0 },
+  painel: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1.5) },
+  inserirTag: { alignItems: 'flex-start' },
+  rolagemDaPrevia: { flexGrow: 1 },
   blocoMeta: { gap: espaco(1.5) },
-  empilhado: { gap: espaco(1.5) },
-  tresColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
-  colEditor: { flex: 1.2, minWidth: 0 },
-  colPrevia: { flex: 1, minWidth: 0 },
-  colTags: { width: 290, flexShrink: 0 },
   duasColunasMeta: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
   colConfigMeta: { flex: 1, minWidth: 0 },
+  colTagsMeta: { width: 290, flexShrink: 0 },
   camposMeta: { gap: espaco(1.5) },
   variaveisMeta: { gap: espaco(1) },
   cartaoTemplateMeta: { borderWidth: 1, borderRadius: RAIO_CONTROLE, padding: espaco(1.5), gap: espaco(1) },

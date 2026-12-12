@@ -1,6 +1,6 @@
 import { Trash2 } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextInput, type TextInputProps, type ViewStyle } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type KeyboardTypeOptions, type StyleProp, type TextInput, type TextInputProps, type ViewStyle } from 'react-native';
 
 import type { SituacaoHomologacao } from '../../api/financeiroOvertrainingPay';
 import type { FormasDeRecebimento, TipoDeChavePix } from '../../api/financeiroTipos';
@@ -14,7 +14,8 @@ import {
 import { faltaNaInfinitePay, faltaNoPix, type ResultadoDaSecao } from '../../dominio/recebimento';
 import { seloDaHomologacao } from '../../dominio/overtrainingPay';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
+import { useTema } from '../../tema/TemaProvider';
+import { ALVO_TOQUE, espaco, LARGURA_FORMULARIO } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -27,9 +28,10 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { Selo } from '../../ui/Selo';
+import { Selo, type TipoSelo } from '../../ui/Selo';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { useRolagem } from '../../ui/RolagemComTopo';
 import { useCarregar } from '../../ui/useCarregar';
 import { GrupoDeOpcoes, LinhaDeOpcao, LinkDeAba } from './AjustesDaAba';
 import { CampoEmDestaque, ConfiguracaoDaForma } from './BlocoDaForma';
@@ -57,6 +59,13 @@ const DO_TIPO: Readonly<Record<TipoDeChavePix, { teclado: KeyboardTypeOptions; m
   TELEFONE: { teclado: 'phone-pad', modo: 'tel', ajuda: 'Com DDD, como (45) 99999-8888.' },
   ALEATORIA: { teclado: 'default', modo: 'text', ajuda: 'Cole a chave de 36 caracteres que o seu banco mostra.' },
 };
+
+/** A forma, para o selo do resumo "Ligadas agora" achar a linha dela. */
+type Forma = 'overtrainingPay' | 'infinitePay' | 'linkProprio' | 'pix' | 'manual';
+interface Ligada { forma: Forma; texto: string; tipo: TipoSelo }
+/** "Falta a InfiniteTag" no meio da frase: "InfinitePay · falta a InfiniteTag". */
+const comFalta = (titulo: string, falta: string | null): Pick<Ligada, 'texto' | 'tipo'> =>
+  (falta ? { texto: `${titulo} · ${falta.charAt(0).toLowerCase()}${falta.slice(1)}`, tipo: 'atencao' } : { texto: titulo, tipo: 'neutro' });
 
 const rotuloDoTipo = (t: TipoDeChavePix | null) => TIPOS_DE_CHAVE_PIX.find((o) => o.valor === t)?.rotulo ?? null;
 const ligada = (v: boolean) => (v ? 'Ligado' : 'Desligado');
@@ -176,7 +185,7 @@ function Leitura({ dados, comInfinitePay, comOvertrainingPay, style, preencher }
   const valor = (texto: string) => <Texto variante="suave">{texto}</Texto>;
   return (
     <Cartao titulo={TITULO} descricao={DESCRICAO} style={style} preencher={preencher}>
-      <GrupoDeOpcoes>
+      <GrupoDeOpcoes preencher={preencher}>
         {comOvertrainingPay ? (
           <LinhaDeOpcao titulo="Overtraining Pay" descricao="Principal · No aplicativo" controle={valor(ligada(dados.overtrainingPay === true))} />
         ) : null}
@@ -249,6 +258,8 @@ function Formulario({
   const refNome = useRef<TextInput>(null);
   const refCidade = useRef<TextInput>(null);
   const refTrocar = useRef<View>(null);
+  // O resumo "Ligadas agora" leva às linhas das formas (`LinhaDeOpcao alvo`) pela rolagem da `Tela` (web e celular).
+  const { rolarAte } = useRolagem();
 
   // Trocar o tipo da chave gravada pede a chave nova (o servidor recusa sem ela): o campo aparece sozinho. Erro na chave (do
   // servidor, com a gravada) também abre o campo: o erro precisa de um lugar e a saída é digitar outra.
@@ -360,6 +371,20 @@ function Formulario({
   const faltaNaInfinite = faltaNaInfinitePay(estado.infinitePay, infinitePayConfigurada);
   const faltaPix = faltaNoPix(estado.pix, estado.chaveConfigurada);
 
+  // "Ligadas agora" (11/12): o que está ligado NA TELA (salvo ou não), com o mesmo "Falta a ..." das linhas; o Manual sempre.
+  const ligadas: Ligada[] = [
+    ...(comOvertrainingPay && estado.overtrainingPay ? [{ forma: 'overtrainingPay' as const, texto: 'Overtraining Pay', tipo: 'neutro' as const }] : []),
+    ...(comInfinitePay && estado.infinitePay ? [{ forma: 'infinitePay' as const, ...comFalta('InfinitePay', faltaNaInfinite) }] : []),
+    ...(estado.linkProprio ? [{ forma: 'linkProprio' as const, texto: 'Link de pagamento próprio', tipo: 'neutro' as const }] : []),
+    ...(estado.pix ? [{ forma: 'pix' as const, ...comFalta('Pix copia e cola', faltaPix) }] : []),
+    { forma: 'manual', texto: 'Manual', tipo: 'neutro' },
+  ];
+  // Clicar no selo rola até a linha da forma e, na web, leva o foco a ela (quem usa o teclado continua de lá).
+  const irParaALinha = (forma: Forma) => {
+    rolarAte([`forma-${forma}`]);
+    if (Platform.OS === 'web') document.getElementById(`forma-${forma}`)?.focus({ preventScroll: true });
+  };
+
   const ligarInfinitePay = (v: boolean) => {
     mudar({ infinitePay: v });
     if (v && infinitePayConfigurada === false) aoLigarInfinitePaySemTag?.();
@@ -380,10 +405,12 @@ function Formulario({
   );
 
   return (
-    <Cartao titulo={TITULO} descricao={DESCRICAO} style={style} preencher={preencher}>
-      <GrupoDeOpcoes>
+    <Cartao titulo={TITULO} descricao={DESCRICAO} style={style} preencher={preencher}
+      rodape={<LigadasAgora ligadas={ligadas} aoEscolher={irParaALinha} />}>
+      <GrupoDeOpcoes preencher={preencher}>
         {comOvertrainingPay ? (
           <LinhaDeOpcao
+            alvo="forma-overtrainingPay"
             titulo="Overtraining Pay"
             descricao={overtrainingPayAtivo
               ? 'Principal · No aplicativo. O aluno paga com Pix na hora, pelo QR Code, no aplicativo, ou com cartão na página de pagamento, com baixa automática.'
@@ -403,13 +430,13 @@ function Formulario({
           </LinhaDeOpcao>
         ) : null}
         {comInfinitePay ? (
-          <LinhaDeOpcao titulo="InfinitePay" descricao={ajudaDaInfinitePay} interruptor={{ valor: estado.infinitePay, aoMudar: ligarInfinitePay }}>
+          <LinhaDeOpcao alvo="forma-infinitePay" titulo="InfinitePay" descricao={ajudaDaInfinitePay} interruptor={{ valor: estado.infinitePay, aoMudar: ligarInfinitePay }}>
             {faltaNaInfinite ? <Selo texto={faltaNaInfinite} tipo="atencao" ponto /> : null}
           </LinhaDeOpcao>
         ) : null}
-        <LinhaDeOpcao titulo="Link de pagamento próprio" descricao={textoDoLinkProprio}
+        <LinhaDeOpcao alvo="forma-linkProprio" titulo="Link de pagamento próprio" descricao={textoDoLinkProprio}
           interruptor={{ valor: estado.linkProprio, aoMudar: (v) => mudar({ linkProprio: v }) }} />
-        <LinhaDeOpcao titulo="Pix copia e cola" descricao={TEXTO_PIX} interruptor={{ valor: estado.pix, aoMudar: ligarPix }}>
+        <LinhaDeOpcao alvo="forma-pix" titulo="Pix copia e cola" descricao={TEXTO_PIX} interruptor={{ valor: estado.pix, aoMudar: ligarPix }}>
           {/* Ligado sem chave gravada: o aluno não vê o Pix até os dados abaixo serem salvos (o Pix só vale ligado e configurado). */}
           {faltaPix ? <Selo texto={faltaPix} tipo="atencao" ponto /> : null}
           {estado.pix ? (
@@ -458,7 +485,7 @@ function Formulario({
           ) : null}
         </LinhaDeOpcao>
         {/* Sempre ligado: não é um interruptor apagado (que pareceria quebrado), é um selo na mesma coluna dos interruptores. */}
-        <LinhaDeOpcao titulo="Manual" descricao={TEXTO_MANUAL} controle={<Selo texto="Sempre ligado" tipo="neutro" />} />
+        <LinhaDeOpcao alvo="forma-manual" titulo="Manual" descricao={TEXTO_MANUAL} controle={<Selo texto="Sempre ligado" tipo="neutro" />} />
       </GrupoDeOpcoes>
       {mensagem ? <MensagemErro texto={mensagem} erro={erroGeral ?? undefined} /> : null}
       <PainelConfirmacao visivel={confirmandoApagar} titulo="Apagar os dados do Pix?" mensagem={MENSAGEM_APAGAR_PIX}
@@ -472,6 +499,29 @@ function Formulario({
   );
 }
 
+/**
+ * Rodapé do cartão das formas (11/12): o resumo ao vivo do que o aluno vê, um selo por forma ligada (o âmbar diz o que falta),
+ * encostado na base do cartão esticado. Cada selo é um botão que leva à linha da forma.
+ */
+function LigadasAgora({ ligadas, aoEscolher }: { ligadas: readonly Ligada[]; aoEscolher: (forma: Forma) => void }) {
+  const { cores, bordas } = useTema();
+  return (
+    <View style={[estilos.resumo, { borderTopColor: cores.divisor, borderTopWidth: bordas.item }]}>
+      <Texto variante="rotulo" cor={cores.texto} nativeID="ligadas-agora">Ligadas agora:</Texto>
+      <View role="list" aria-labelledby="ligadas-agora" style={estilos.selos}>
+        {ligadas.map((l) => (
+          <View key={l.forma} role="listitem">
+            <Pressable accessibilityRole="button" accessibilityLabel={l.texto}
+              onPress={() => aoEscolher(l.forma)} style={({ pressed }) => [estilos.seloDoResumo, { opacity: pressed ? 0.7 : 1 }]}>
+              <Selo texto={l.texto} tipo={l.tipo} pilula />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   // Teto de formulário (30/11): numa coluna só (1366), os campos do Pix não esticam até ~1040 px.
   secao: { gap: espaco(1.5), width: '100%', maxWidth: LARGURA_FORMULARIO },
@@ -480,4 +530,9 @@ const estilos = StyleSheet.create({
   grupoDaChave: { marginBottom: espaco(0.5) },
   // O fantasma não tem contorno: sem o recuo do preenchimento, o texto dele começa na mesma borda dos rótulos dos campos.
   fantasmaNaColuna: { marginLeft: -espaco(2) },
+  resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), paddingTop: espaco(1) },
+  // `flexShrink`: sem ele (padrão 0 na web) a fila não cabe na linha e os selos vazam do cartão em vez de quebrar (390 px).
+  selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5), flexShrink: 1, minWidth: 0 },
+  // O selo tem 22 px; o alvo do toque, 44 (o mesmo `ALVO_TOQUE` dos botões).
+  seloDoResumo: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
 });

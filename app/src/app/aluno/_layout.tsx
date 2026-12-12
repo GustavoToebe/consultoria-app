@@ -19,6 +19,7 @@ import { Navegacao, type ItemMenu } from '../../ui/Navegacao';
 import { ProvedorDoPasseio } from '../../ui/Passeio';
 import { ProvedorDaUnidadeDeCarga } from '../../ui/ProvedorDaUnidadeDeCarga';
 import { GUIAS } from '../../ajuda/conteudo';
+import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ContextoDeImagens } from '../../aluno/atualizacao/ImagemDaPergunta';
 import { baixarImagemDoAluno } from '../../api/rotas';
 import { useAnamnese } from '../../aluno/anamnese/useAnamnese';
@@ -125,7 +126,8 @@ function MenuAluno() {
       <ProvedorDaBarraAoRolar ativo={!lateral && !ehTelaDoExercicio(caminho)} fixa={descansoCorrendo}>
         <Navegacao
           itens={ITENS.map(item=>item.caminho==='/aluno'?{...item,ponto}:item)}
-          conteudo={lateral ? <><Slot /><RodapeAluno /></> : undefined}
+          // O tutorial da Ajuda fica em volta do conteúdo nas duas formas: ao lado no menu lateral, folha embaixo no celular.
+          conteudo={<ProvedorDoTutorial publico="aluno">{lateral ? <><Slot /><RodapeAluno /></> : <Slot />}</ProvedorDoTutorial>}
           rodape={lateral ? undefined : <RodapeAluno />}
           semInferior={!lateral && execucao}
         />

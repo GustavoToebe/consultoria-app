@@ -2,6 +2,8 @@ package br.com.treinos.api.termos;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContatoDosTermosTest {
@@ -45,7 +47,20 @@ class ContatoDosTermosTest {
         assertThat(termo.texto()).contains("## 8. Contato\nX").doesNotContain(ContatoDosTermos.MARCADOR, "PREENCHER]");
         assertThat(Termos.documentos("X")).allSatisfy(d -> assertThat(d.texto()).doesNotContain("RASCUNHO", "{{"));
         // O contato de privacidade do aviso usa o mesmo marcador (decisão de 28/11, a confirmar com o advogado do cliente).
-        assertThat(Termos.documentos("X").get(1).texto()).contains("**Contato para assuntos de privacidade:**\nX");
+        assertThat(Termos.documentos("X").get(1).texto()).contains("**Contato para assuntos de privacidade:** X\n");
+    }
+
+    @Test
+    void noAvisoOContatoFicaNaLinhaDoRotuloENoTermoContinuaEmItens() {
+        List<Termos.Documento> docs = Termos.documentos(ContatoDosTermos.montar("Equipe Fictícia", "(45) 99999-8888", "contato@exemplo.test"));
+        assertThat(docs.getFirst().texto()).contains("## 8. Contato\n- **Consultoria:** Equipe Fictícia\n- **WhatsApp:** (45) 99999-8888\n- **E-mail:** contato@exemplo.test");
+        assertThat(docs.get(1).texto()).contains("- **Contato para assuntos de privacidade:** **Consultoria:** Equipe Fictícia **WhatsApp:** (45) 99999-8888 "
+                + "**E-mail:** contato@exemplo.test\n\n## 2.");
+        // Só o nome: a frase vem depois de um ponto; sem nada (página pública), só a frase.
+        assertThat(Termos.documentos(ContatoDosTermos.montar("Equipe Fictícia", null, null)).get(1).texto())
+                .contains("privacidade:** **Consultoria:** Equipe Fictícia. Fale com o seu treinador pelo app.\n\n## 2.");
+        assertThat(Termos.documentos(ContatoDosTermos.montar(null, null, null)).get(1).texto())
+                .contains("privacidade:** Fale com o seu treinador pelo app.\n\n## 2.");
     }
 
     /** Colchete de modelo (`[CONTATO … PREENCHER]`, `[REVISAR …]`) ou marcador `{{…}}` não resolvido: nunca no texto servido. */

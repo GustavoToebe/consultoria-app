@@ -4,7 +4,7 @@ import { EntradaEmCascata, usePrimeiraLista } from '../ui/EntradaEmCascata';
 import { router, type Href } from 'expo-router';
 import { CalendarClock, CalendarCog, Copy, Ellipsis, FileDown, Pencil, Send, Trash2, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { excluirPlano, criarPlano, listarPlanos, listarReceitas, replicarPlano, versaoPlano } from '../api/rotas';
 import type { ConteudoDieta, PastaResumo, PlanoResumo, TipoPlano } from '../api/tipos';
@@ -157,7 +157,8 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
               style={(st) => [estilos.nome, { backgroundColor: sobre(st) ? cores.sobre : 'transparent' }]}>
               <Texto variante={linha.discreto ? undefined : 'subtitulo'} style={estilos.link}>{p.titulo}</Texto>
             </Pressable>
-            {linha.selo ? <Selo texto={linha.selo.texto} tipo={linha.selo.tipo} Icone={linha.selo.agendado ? CalendarClock : undefined} /> : null}
+            {/* O `Selo` se prende ao topo (`alignSelf: flex-start`); a caixa o devolve ao centro da linha, na altura do nome (11/12). */}
+            {linha.selo ? <View testID="selo-do-plano"><Selo texto={linha.selo.texto} tipo={linha.selo.tipo} Icone={linha.selo.agendado ? CalendarClock : undefined} /></View> : null}
             {linha.meta ? <Texto variante="pequeno" numerico>{linha.meta}</Texto> : null}
           </View>
           {/* "Editar" é o que se faz todo dia e vem primeiro; o resto (PDF, duplicar, copiar, excluir) fica no ⋯.
@@ -414,7 +415,12 @@ const estilos = StyleSheet.create({
   dadosPlano: { flexGrow: 1, flexShrink: 1, flexBasis: 200, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   // O nome é o link da visualização: 44 px nas duas direções, sem passar da linha; o realce do hover passa um pouco do
   // texto (a margem negativa mantém o nome alinhado com o resto do cartão).
-  nome: { flexShrink: 1, minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5) },
+  // `scrollMargin` (só web): o foco do teclado rola o nome até o anel inteiro ficar à vista na rolagem da Folha (o
+  // navegador para na borda, e o anel de 2 px + folga ficava cortado embaixo, acima da barra de publicar).
+  nome: {
+    flexShrink: 1, minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(0.5), marginHorizontal: -espaco(0.5),
+    ...(Platform.OS === 'web' ? ({ scrollMarginTop: espaco(1), scrollMarginBottom: espaco(1) } as object) : null),
+  },
   // Link de texto do app: sublinhado, na cor do texto (cor é sinal; não há cor de link no tema).
   link: { textDecorationLine: 'underline' },
 });

@@ -66,4 +66,22 @@ describe('PainelDeTags', () => {
     expect(botoes).toHaveLength(1);
     expect(botoes[0].props.accessibilityLabel).toContain('#COBRANCA.VALOR#');
   });
+
+  it('variante coluna: cada grupo abre e fecha pelo cabeçalho; com filtro, os grupos ficam abertos', () => {
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(<PainelDeTags tags={TAGS} aoEscolher={() => undefined} variante="coluna" />);
+    });
+    const tags = () => r.root.findAll((n) => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function' && String(n.props.accessibilityLabel).startsWith('Inserir tag'));
+    const cabecalho = () => r.root.find((n) => n.props.accessibilityLabel === 'Pessoa, 1 tag' && typeof n.props.onPress === 'function');
+    expect(tags()).toHaveLength(3);
+    expect(cabecalho().props.accessibilityState).toEqual({ expanded: true });
+
+    act(() => cabecalho().props.onPress());
+    expect(cabecalho().props.accessibilityState).toEqual({ expanded: false });
+    expect(tags().map((t) => t.props.accessibilityLabel)).not.toContain('Inserir tag #PESSOA.NOME#: Nome completo da pessoa');
+
+    act(() => r.root.findByType(TextInput).props.onChangeText('nome'));
+    expect(tags().map((t) => t.props.accessibilityLabel)).toContain('Inserir tag #PESSOA.NOME#: Nome completo da pessoa');
+  });
 });

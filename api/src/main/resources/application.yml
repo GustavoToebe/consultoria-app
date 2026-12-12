@@ -362,3 +362,9 @@ management:
   endpoint:
     health:
       show-details: never
+
+logging:
+  level:
+    # PDF enviado pelo usuário: os avisos do PDFBox ao ler um arquivo malformado não vão para o log.
+    org.apache.pdfbox: ERROR
+    org.apache.fontbox: ERROR

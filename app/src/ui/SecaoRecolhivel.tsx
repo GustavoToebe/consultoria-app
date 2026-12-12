@@ -24,6 +24,11 @@ interface Props {
   rotuloAcessivel?: string;
   /** Logo depois do título, dentro do botão e escondido do leitor de tela (que lê o `rotuloAcessivel`): a contagem da seção. */
   aoLadoDoTitulo?: ReactNode;
+  /**
+   * Onde fica a seta: `junto` (padrão) logo depois do título; `na-borda`, na borda direita da linha, na mesma posição em
+   * todas as seções de uma lista, com o título quebrando linha antes dela (perguntas frequentes da Ajuda, 11/12).
+   */
+  seta?: 'junto' | 'na-borda';
   children: ReactNode;
 }
 
@@ -34,7 +39,7 @@ interface Props {
  * `resumo` fica ao lado; aberta, o conteúdo é uma região nomeada pelo título. O ⓘ (`ajuda`) é um disclosure, não um balão:
  * o texto fica na página, lido na ordem. Sem animação (abre e fecha no lugar), então o "Reduzir movimento" já vale.
  */
-export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta: controlada, aoMudar, ajuda, nivel = 3, rotuloAcessivel, aoLadoDoTitulo, children }: Props) {
+export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta: controlada, aoMudar, ajuda, nivel = 3, rotuloAcessivel, aoLadoDoTitulo, seta = 'junto', children }: Props) {
   const { cores } = useTema();
   const [propria, setPropria] = useState(abertaInicial);
   const [explicando, setExplicando] = useState(false);
@@ -48,15 +53,16 @@ export function SecaoRecolhivel({ titulo, resumo, abertaInicial = false, aberta:
     aoMudar?.(!aberta);
   };
   const Seta = aberta ? ChevronUp : ChevronDown;
+  const naBorda = seta === 'na-borda';
   return (
     <View style={estilos.secao}>
       <View style={estilos.linha}>
-        <View role="heading" aria-level={nivel} style={estilos.encolhe}>
+        <View role="heading" aria-level={nivel} style={[estilos.encolhe, naBorda && estilos.cresce]}>
           <Pressable nativeID={idDoTitulo} accessibilityRole="button" accessibilityLabel={rotuloAcessivel ?? titulo} accessibilityState={{ expanded: aberta }} aria-expanded={aberta}
             // O RN não tipa `aria-controls`; o react-native-web o leva ao HTML. Só aberta: fechada, o conteúdo não existe.
             {...(web && aberta ? ({ 'aria-controls': idDoConteudo } as object) : null)}
             onPress={alternar} style={(estado) => [estilos.botao, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
-            <Texto style={[estilos.titulo, { color: cores.texto }]}>{titulo}</Texto>
+            <Texto style={[estilos.titulo, naBorda && estilos.cresce, { color: cores.texto }]}>{titulo}</Texto>
             {aoLadoDoTitulo ? <View aria-hidden>{aoLadoDoTitulo}</View> : null}
             <Seta size={18} color={cores.texto} strokeWidth={2} />
           </Pressable>
@@ -90,6 +96,8 @@ const estilos = StyleSheet.create({
   secao: { gap: espaco(0.5) },
   linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.5) },
   encolhe: { flexShrink: 1 },
+  // `na-borda`: o título ocupa a sobra da linha e empurra a seta para a borda direita.
+  cresce: { flexGrow: 1, flexBasis: 0 },
   // O recuo à esquerda é negativo para o texto alinhar com os rótulos dos campos; o fundo do hover ainda tem folga. Sem
   // `maxWidth: '100%'`: ele mede pelo título sem o recuo e cortava 8 px, e o título quebrava em duas linhas com espaço sobrando.
   botao: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginLeft: -espaco(1), borderRadius: RAIO },

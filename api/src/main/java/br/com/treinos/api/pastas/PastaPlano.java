@@ -43,12 +43,7 @@ public class PastaPlano {
     public void concluir(Instant quando) { this.concluidaEm = quando; }
     public void reabrir() { this.concluidaEm = null; }
 
-    /** Questionário de atualização só deste período; nulo = o do aluno. */
-    @Column(name = "questionario_id")
-    private java.util.UUID questionarioId;
-    public java.util.UUID getQuestionarioId() { return questionarioId; }
-    public void alterarQuestionario(java.util.UUID id) { this.questionarioId = id; }
-
+    // pasta_plano.questionario_id fica no banco sem mapeamento (D16): o questionário é do item de atualização (V152); sai no passo 5.
 
     private LocalDate inicio;
 

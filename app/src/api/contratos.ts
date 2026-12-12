@@ -25,6 +25,8 @@ export type SituacaoDoContrato = 'PENDENTE' | 'ASSINADO' | 'CANCELADO';
 export const LIMITES_DO_CONTRATO = {
   nomeDoModelo: 80,
   textoDoModelo: 100_000,
+  /** Word ou PDF do "Importar": o corpo da API corta em 1 MiB (413 `CORPO_EXCEDIDO`), com uma folga para o resto do multipart. */
+  arquivoImportado: 1024 * 1024 - 16 * 1024,
   titulo: 120,
   motivoDoCancelamento: 300,
   nomeDoAssinante: 200,
@@ -246,10 +248,14 @@ export const arquivarModeloDeContrato = (id: string, versao: number) =>
 export const previaDoModeloDeContrato = (id: string) =>
   requisicao<PreviaDoModelo>(`/contratos/modelos/${seg(id)}/previa`, { metodo: 'POST' });
 
-export async function importarDocxDeModelo(arquivo: { uri: string; nome: string; mimeType?: string; file?: File }): Promise<{ nomeSugerido: string; html: string }> {
+type ArquivoDoModelo = { uri: string; nome: string; mimeType?: string; file?: File };
+type TextoImportado = { nomeSugerido: string; html: string };
+
+/** Word e PDF do modelo: mesmo corpo (multipart `arquivo`) e mesma resposta; a API não guarda o arquivo. */
+async function importarArquivoDoModelo(caminho: string, arquivo: ArquivoDoModelo, nomePadrao: string, tipoPadrao: string): Promise<TextoImportado> {
   const corpo = new FormData();
-  const nome = arquivo.nome || 'modelo.docx';
-  const tipo = arquivo.mimeType || 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  const nome = arquivo.nome || nomePadrao;
+  const tipo = arquivo.mimeType || tipoPadrao;
   if (Platform.OS === 'web') {
     if (arquivo.file) {
       corpo.append('arquivo', arquivo.file, nome);
@@ -261,8 +267,15 @@ export async function importarDocxDeModelo(arquivo: { uri: string; nome: string;
   } else {
     await anexarArquivoDoAparelho(corpo, 'arquivo', { nome, tipo, uri: arquivo.uri });
   }
-  return requisicao<{ nomeSugerido: string; html: string }>('/contratos/modelos/importar-docx', { metodo: 'POST', corpoBruto: corpo, limiteMs: 60000 });
+  return requisicao<TextoImportado>(caminho, { metodo: 'POST', corpoBruto: corpo, limiteMs: 60000 });
 }
+
+export const importarDocxDeModelo = (arquivo: ArquivoDoModelo) => importarArquivoDoModelo(
+  '/contratos/modelos/importar-docx', arquivo, 'modelo.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+/** 422 `PDF_SEM_TEXTO` (escaneado), `PDF_PROTEGIDO`, `PDF_PAGINAS_DEMAIS` (mais de 30) ou `PDF_INVALIDO`, com a mensagem pronta. */
+export const importarPdfDeModelo = (arquivo: ArquivoDoModelo) => importarArquivoDoModelo(
+  '/contratos/modelos/importar-pdf', arquivo, 'modelo.pdf', 'application/pdf');
 
 // ---- rotas: contratos da consultoria e do aluno, lado da equipe ----
 

@@ -70,11 +70,17 @@ public class MarcaService {
              * manda o campo), {@code "SIMPLES"} ou {@code "AVANCADO"} grava; o resto é 422 {@code MARCA_INVALIDA} no campo, sem
              * repetir o valor. {@code JsonNode} para recusar número, booleano e objeto com 422 e não 400.
              */
-            JsonNode modoDoEditor) {
+            JsonNode modoDoEditor,
+            /**
+             * Atualizações de toda pasta nova (V152): ausente ou {@code null} mantém a gravada (o app instalado não manda o campo);
+             * a lista substitui a gravada (sem data avulsa, até 10, um "No fim do período" só; 422 {@code ATUALIZACAO_ITEM_INVALIDO}).
+             * Não mexe nas pastas que já existem.
+             */
+            java.util.List<br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.ItemPadrao> atualizacoesPadrao) {
 
         public MarcaRequest(String nome, String corPrimaria, Consultoria.Fonte fonteTitulo, Consultoria.Tema temaPadrao,
                             Long versao) {
-            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null, null, null);
+            this(nome, corPrimaria, fonteTitulo, temaPadrao, versao, null, null, null, null, null, null, null, null, null, null, null, null);
         }
     }
 
@@ -113,7 +119,9 @@ public class MarcaService {
             /** O aluno pode trocar o exercício do dia por qualquer um da biblioteca (V131, padrão {@code true}); o aluno recebe em {@code GET /eu}. */
             boolean alunoTrocaLivre,
             /** Modo padrão do editor de treino (V137): {@code SIMPLES} ou {@code AVANCADO}; vale para quem nunca escolheu o próprio. */
-            Consultoria.ModoDoEditor modoDoEditor) {
+            Consultoria.ModoDoEditor modoDoEditor,
+            /** A lista de atualizações que toda pasta nova recebe (V152). */
+            java.util.List<br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.ItemPadrao> atualizacoesPadrao) {
     }
 
     private final ConsultoriaRepository consultorias;
@@ -122,9 +130,12 @@ public class MarcaService {
     private final PerfilRepository perfis;
     private final br.com.treinos.api.ciclo.CicloMenstrualService ciclo;
     private final br.com.treinos.api.auditoria.Auditoria auditoria;
+    private final br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes;
 
     public MarcaService(ConsultoriaRepository consultorias, LogoRepositorio logos, UsuarioRepository usuarios, PerfilRepository perfis,
-                        br.com.treinos.api.ciclo.CicloMenstrualService ciclo, br.com.treinos.api.auditoria.Auditoria auditoria) {
+                        br.com.treinos.api.ciclo.CicloMenstrualService ciclo, br.com.treinos.api.auditoria.Auditoria auditoria,
+                        br.com.treinos.api.atualizacoes.AtualizacoesDaPasta atualizacoes) {
+        this.atualizacoes = atualizacoes;
         this.auditoria = auditoria;
         this.consultorias = consultorias;
         this.logos = logos;
@@ -201,6 +212,11 @@ public class MarcaService {
                     "Alterou o modo padrão do editor de treino da consultoria.");
         }
         consultorias.saveAndFlush(c);
+        if (r.atualizacoesPadrao() != null) {
+            // Duas gravações da lista ao mesmo tempo: a segunda espera a primeira (a lista troca tudo, apaga e insere).
+            consultorias.travar(c.getId());
+            atualizacoes.definirPadrao(r.atualizacoesPadrao());
+        }
         return resposta(c);
     }
 
@@ -408,7 +424,8 @@ public class MarcaService {
     private ConsultoriaResponse resposta(Consultoria c) {
         return new ConsultoriaResponse(MarcaPublica.de(c), c.getVersao(), c.getDiasAtualizacaoPadrao(), ciclo.textos(c.getId()),
                 c.getMetaDoPeso(), c.getWhatsapp(), c.getEmailRemetenteNome(), c.getEmailResponderPara(),
-                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre(), c.getModoDoEditor());
+                RedesSociaisDto.de(c.redesSociais()), c.isMostrarViaOvertraining(), c.getTotaisContam(), c.isAlunoTrocaLivre(), c.getModoDoEditor(),
+                atualizacoes.padrao());
     }
 
     private Consultoria buscar(UUID consultoriaId) {

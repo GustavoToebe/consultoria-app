@@ -38,6 +38,8 @@ export function distribuirNasPilhas(alturas: readonly number[], vao: number): La
   const quantos = { esquerda: 0, direita: 0 };
   return alturas.map((altura, i) => {
     const lado: LadoDaPilha = i === 0 ? 'esquerda' : i === 1 ? 'direita' : fundo.direita < fundo.esquerda ? 'direita' : 'esquerda';
+    // Bloco de altura 0 (o cartão não desenha nada: Trocas sem troca) não ocupa a pilha nem soma o vão.
+    if (altura <= 0) return lado;
     fundo[lado] += altura + (quantos[lado] > 0 ? vao : 0);
     quantos[lado] += 1;
     return lado;
@@ -98,3 +100,20 @@ export const blocosDasPilhas = <K extends string>(e: EstadoDasPilhas<K>): Record
  * a altura esticada; o único sem altura natural é o último da ordem, cuja altura a regra nunca lê.
  */
 export const todosNasPilhas = <K extends string>(e: EstadoDasPilhas<K>): boolean => e.blocos.every((b) => e.lados[b] !== undefined);
+
+/** Uma peça da pilha na tela: se leva o vão antes dela e se é a que cresce até a base. */
+export interface PecaDaPilha<K extends string> { bloco: K; vaoAntes: boolean; esticar: boolean }
+
+/**
+ * As peças de uma pilha com o vão e o crescimento (11/12, regra "sem faixa vazia embaixo das colunas"): um bloco que já disse
+ * altura 0 (o cartão devolve nada, como as Trocas sem troca) fica no DOM, mas sem vão antes dele e sem esticar; o vão vai só
+ * entre blocos que aparecem e quem estica é o último que aparece (ainda sem medida conta como aparecendo). Só estica com todos
+ * os blocos já numa pilha (`todosNasPilhas`).
+ */
+export function pecasDaPilha<K extends string>(e: EstadoDasPilhas<K>, lado: LadoDaPilha): PecaDaPilha<K>[] {
+  const blocos = blocosDasPilhas(e)[lado];
+  const aparece = (b: K) => (e.medidas[b]?.altura ?? 1) > 0;
+  const visiveis = blocos.filter(aparece);
+  const estica = todosNasPilhas(e) ? visiveis[visiveis.length - 1] : undefined;
+  return blocos.map((b) => ({ bloco: b, vaoAntes: aparece(b) && b !== visiveis[0], esticar: b === estica }));
+}

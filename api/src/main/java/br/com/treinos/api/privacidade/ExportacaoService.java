@@ -243,7 +243,9 @@ public class ExportacaoService {
 
     /** As fotos saem só como metadados (pergunta e data de envio); os bytes não vão no arquivo. */
     private List<AtualizacaoExportada> atualizacoesExportadas(UUID alunoId) {
-        List<Atualizacao> todas = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId);
+        // As ocorrências ABERTA sem aviso de atraso (futuras ou não respondidas) não têm nada do aluno: ficam fora.
+        List<Atualizacao> todas = atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).stream()
+                .filter(Atualizacao::isDadoDoAluno).toList();
         var ids = todas.stream().map(Atualizacao::getId).toList();
         var fotosPorAtualizacao = fotos.metadados(ids);
         // Pontos de atenção congelados no envio (tipo, pergunta, limite e valor; sem legenda), também com a chave desligada.

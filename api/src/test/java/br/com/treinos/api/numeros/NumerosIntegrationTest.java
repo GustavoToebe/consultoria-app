@@ -94,9 +94,10 @@ class NumerosIntegrationTest extends AbstractIntegrationTest {
         UUID pasta = UUID.randomUUID();
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício',?,?)",
                 pasta, consultoria, aluno, data.minusDays(27), data);
-        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,respostas,enviada_em,"
-                        + "atraso_ate,questionario_versao_id) values (?,?,?,?,?,?,'{}'::jsonb,?,?,?)",
-                UUID.randomUUID(), consultoria, aluno, pasta, data, enviadaEm == null ? "ABERTA" : "ENVIADA", enviadaEm,
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,respostas,enviada_em,"
+                        + "atraso_ate,questionario_versao_id) values (?,?,?,?,(select id from atualizacao_item where pasta_id = ?),?,?,'{}'::jsonb,?,?,?)",
+                UUID.randomUUID(), consultoria, aluno, pasta, pasta, data, enviadaEm == null ? "ABERTA" : "ENVIADA", enviadaEm,
                 atrasoAte, enviadaEm == null ? null : versao);
         planoPublicado(consultoria, aluno, pasta, "plano_treino");
         return pasta;
@@ -117,21 +118,33 @@ class NumerosIntegrationTest extends AbstractIntegrationTest {
                 UUID.randomUUID(), consultoria, aluno, pasta, pasta);
     }
 
-    /** Pasta com {@code inicio}, {@code fim} e {@code criado_em} explícitos (desempate de início), sem linha de atualização. */
+    /**
+     * A ocorrência do "No fim do período" que o {@code sincronizar} grava (e a V153 gravou nas pastas que já existiam): item FIM e
+     * a linha ABERTA com a data no fim, ninguém enviou nem avisou atraso.
+     */
+    private void ocorrenciaDoFim(UUID consultoria, UUID aluno, UUID pasta, LocalDate fim) {
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado) "
+                + "values (gen_random_uuid(),?,?,?,(select id from atualizacao_item where pasta_id = ?),?,'ABERTA')", consultoria, aluno, pasta, pasta, fim);
+    }
+
+    /** Pasta com {@code inicio}, {@code fim} e {@code criado_em} explícitos (desempate de início), sem envio nem aviso. */
     private UUID pastaComDatas(UUID consultoria, UUID aluno, LocalDate inicio, LocalDate fim, Timestamp criadoEm,
                                String tabelaDoPlano) {
         UUID pasta = UUID.randomUUID();
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim,criado_em) values (?,?,?,'Período fictício',?,?,?)",
                 pasta, consultoria, aluno, inicio, fim, criadoEm);
+        ocorrenciaDoFim(consultoria, aluno, pasta, fim);
         planoPublicado(consultoria, aluno, pasta, tabelaDoPlano);
         return pasta;
     }
 
-    /** Pasta com {@code fim} e plano publicado, sem linha de atualização (ninguém enviou nem avisou atraso). */
+    /** Pasta com {@code fim} e plano publicado, só com a ocorrência ABERTA do fim (ninguém enviou nem avisou atraso). */
     private UUID pastaSemLinha(UUID consultoria, UUID aluno, LocalDate fim, String tabelaDoPlano) {
         UUID pasta = UUID.randomUUID();
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício',?,?)",
                 pasta, consultoria, aluno, fim.minusDays(27), fim);
+        ocorrenciaDoFim(consultoria, aluno, pasta, fim);
         if (tabelaDoPlano != null) {
             planoPublicado(consultoria, aluno, pasta, tabelaDoPlano);
         }

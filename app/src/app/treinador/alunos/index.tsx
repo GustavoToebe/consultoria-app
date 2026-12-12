@@ -30,6 +30,7 @@ import { SeletoresDosFiltrosDeAlunos } from '../../../treinador/SeletoresDosFilt
 import { SelosETagsDaLinha, useMaisTagsDaLinha } from '../../../treinador/SelosETagsDaLinha';
 import { rotuloDasTagsNaLinha } from '../../../treinador/tags/textosDasTags';
 import { BarraDeFiltros } from '../../../ui/BarraDeFiltros';
+import { ALVOS_DO_TUTORIAL } from '../../../dominio/tutorial';
 import { BarraDeLote } from '../../../ui/BarraDeLote';
 import { FolhaColarLista } from '../../../treinador/alunos/FolhaColarLista';
 import { ManutencaoColetiva } from '../../../treinador/alunos/ManutencaoColetiva';
@@ -219,6 +220,7 @@ export default function Alunos() {
         chips={chips}
         aoTirar={(chave) => aplicar(semOFiltro(filtros, chave as ChaveDoFiltro))}
         painelLateral={{ titulo: 'Filtros de alunos', rodape: 'limparEMostrar', limpar: rascunhoLimpo }}
+        alvo={ALVOS_DO_TUTORIAL.filtrosDosAlunos}
         resultado={{ itens: { um: 'aluno', varios: 'alunos' }, total: dadosDeOutraChave ? undefined : dados?.total, buscar: (r) => listarAlunos({ busca: termo, pagina: 0, filtros: pedidoDaApi(r, usuario?.id) }).then((p) => p.total) }}
         seletores={(atuais, mudar) => (
           <SeletoresDosFiltrosDeAlunos visiveis={visiveis} filtros={atuais} aoMudar={mudar} responsaveis={responsaveis} usuarioId={usuario?.id}

@@ -12,6 +12,7 @@ import { Campo } from './Campo';
 import { MensagemErro } from './Estados';
 import { Folha } from './Folha';
 import { depoisDeFecharAsFolhas } from './historicoDasFolhas';
+import { useAlvoDoPasseio } from './Passeio';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
 
@@ -90,6 +91,8 @@ interface Props<T> {
   resultado?: ResultadoDoRascunho<T>;
   /** O painel lateral abriu (a Biblioteca só busca a lista inteira, para as contagens, quando alguém abre os filtros). */
   aoAbrirPainel?: () => void;
+  /** Registra o botão Filtros para o destaque do Tutorial passo a passo (`ALVOS_DO_TUTORIAL`, `ui/Passeio`). */
+  alvo?: string;
 }
 
 /** Campos com problema dentro do painel lateral: quem tem erro se registra, o "Aplicar filtros" soma. */
@@ -178,8 +181,9 @@ export function rotuloDoBotaoDeFiltros(quantos: number, rotulo = 'Filtros'): str
  * (B3): o rascunho copiaria o valor antigo e a gravação atrasada cairia na entrada da folha nova. Se a tela sai antes de a
  * gravação correr (saída confirmada de um editor com a guarda ativa), ela é descartada: o `setParams` cairia na rota nova.
  */
-export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTirar, seletores, painelLateral, naFolha, antes, depois, arranjo, fim, rotuloDoAplicar, resultado, aoAbrirPainel }: Props<T>) {
+export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTirar, seletores, painelLateral, naFolha, antes, depois, arranjo, fim, rotuloDoAplicar, resultado, aoAbrirPainel, alvo }: Props<T>) {
   const { cores } = useTema();
+  const refDoAlvo = useAlvoDoPasseio(alvo ?? '');
   // O que foi escolhido e ainda não foi aplicado; `null` = painel fechado.
   const [rascunho, setRascunho] = useState<{ filtros: T } | null>(null);
   const aplicando = useRef(false);
@@ -239,6 +243,7 @@ export function BarraDeFiltros<T>({ busca, valor, aoAplicar, limpo, chips, aoTir
           </View>
         ) : null}
         {naFolha?.fixo ? null : <Pressable
+          ref={alvo ? refDoAlvo : undefined}
           accessibilityRole="button"
           accessibilityLabel={rotuloDoBotaoDeFiltros(quantos)}
           accessibilityState={{ expanded: aberto }}
