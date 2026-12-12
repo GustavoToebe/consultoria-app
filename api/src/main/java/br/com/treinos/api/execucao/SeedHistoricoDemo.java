@@ -519,7 +519,8 @@ public class SeedHistoricoDemo {
             }
             Instant envio = enviadaEm;
             tx.executeWithoutResult(s -> {
-                Atualizacao a = new Atualizacao(aluno, pastasIds.get(ciclo), fim);
+                // A pasta nasceu pelo PastaService com a ocorrência do fim (ABERTA); o seed a responde.
+                Atualizacao a = atualizacaoRepo.doFimDaPasta(pastasIds.get(ciclo)).getFirst();
                 if (idx == 7 && ciclo == 2) {
                     a.avisarAtraso(fim.plusDays(4), "Viagem a trabalho; envio no retorno.", instante(fim.minusDays(1), 18));
                 }

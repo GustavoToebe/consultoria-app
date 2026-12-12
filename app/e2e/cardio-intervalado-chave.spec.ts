@@ -64,6 +64,8 @@ test.beforeEach(async ({ page }) => {
 
 test('chave desligada: só o contínuo, que sai sem modo', async ({ page }, testInfo) => {
   const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)], false);
+  // Os blocos nascem recolhidos (11/12): abre o 1º.
+  await page.getByRole('button', { name: /^Bloco 1 · / }).click();
   await expect(page.getByRole('radio', { name: 'Contínuo', exact: true })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Intervalado', exact: true })).toHaveCount(0);
   await expect(page.getByText('O intervalado ainda não foi liberado: por enquanto, só contínuo.', { exact: true })).toBeVisible();
@@ -81,6 +83,8 @@ test('chave desligada: só o contínuo, que sai sem modo', async ({ page }, test
 
 test('chave desligada: o intervalado que já existe fica legível, com aviso; salvar mostra o 422 e "Contínuo" destrava', async ({ page }, testInfo) => {
   const api = await abrir(page, [bloco('b1', SIT)], false);
+  // Os blocos nascem recolhidos (11/12): abre o 1º.
+  await page.getByRole('button', { name: /^Bloco 1 · / }).click();
   await expect(page.getByText('Cardio intervalado ainda não liberado: este bloco só pode ser salvo depois da liberação.', { exact: true })).toBeVisible();
   // Só leitura: sem os campos do intervalado, com o resumo e a prévia do aluno.
   await expect(page.getByRole('button', { name: /^Protocolo: / })).toHaveCount(0);
@@ -108,6 +112,8 @@ test('chave desligada: o intervalado que já existe fica legível, com aviso; sa
 
 test('chave ligada: o Intervalado volta e grava o modo', async ({ page }) => {
   const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)], true);
+  // Os blocos nascem recolhidos (11/12): abre o 1º.
+  await page.getByRole('button', { name: /^Bloco 1 · / }).click();
   await expect(page.getByText(/^O intervalado ainda não foi liberado/)).toHaveCount(0);
   await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
   await page.getByRole('button', { name: /^Protocolo: / }).click();

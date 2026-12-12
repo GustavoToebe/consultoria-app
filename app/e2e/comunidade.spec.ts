@@ -391,7 +391,8 @@ for (const largura of [390, 1280]) {
       await folha.getByRole('radio', { name: 'Dúvida', exact: true }).click();
       await texto.fill('Rascunho de teste');
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
-      await expect(aviso.getByText('Há alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.')).toBeVisible();
+      // Texto da janela única (pedido de 11/12): curto, sem nome (a folha não diz o que edita).
+      await expect(aviso.getByText('Você tem alterações não salvas.', { exact: true })).toBeVisible();
       await expect(aviso.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
       await expect(aviso.getByRole('button', { name: 'Sair sem salvar' })).toBeVisible();
       await capturar(page, `aluno-sair-sem-salvar-escuro-${largura}`);
@@ -1526,7 +1527,8 @@ for (const largura of [390, 1280]) {
       await link.fill('https://exemplo.test/video');
       await titulo.fill('Vídeo de teste');
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
-      await expect(aviso.getByText('Há alterações que ainda não foram salvas. Se sair agora, elas serão perdidas.')).toBeVisible();
+      // Texto da janela única (pedido de 11/12): curto, sem nome (a folha não diz o que edita).
+      await expect(aviso.getByText('Você tem alterações não salvas.', { exact: true })).toBeVisible();
       await expect(aviso.getByRole('button', { name: 'Continuar editando' })).toBeVisible();
       await expect(aviso.getByRole('button', { name: 'Sair sem salvar' })).toBeVisible();
       await capturar(page, `sair-sem-salvar-escuro-${largura}`);

@@ -7,7 +7,7 @@ import { API_DA_CONTA, NOME_DO_PLANO } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
-import { API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
+import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
 
 /**
@@ -45,6 +45,18 @@ export const ROTAS_A: RotaDoPainel[] = [
 
   // Frente 5: a lista do quadro "Concluídos" do Início (tabela a partir de 1024 px, empilhada abaixo).
   { arquivo: 'treinador/treinos-concluidos', nome: 'Treinos concluídos', caminho: '/treinador/treinos-concluidos?meus=false', api: API_DOS_TREINOS_CONCLUIDOS, ...comRelogio, pronta: '40 treinos concluídos' },
+  // 11/12: o registro de um treino aberto no modal (900 px), medido por dentro.
+  {
+    arquivo: 'treinador/treinos-concluidos', nome: 'Treinos concluídos · Registro aberto', caminho: '/treinador/treinos-concluidos?meus=false', api: API_DO_REGISTRO,
+    ...comRelogio, pronta: '40 treinos concluídos',
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: new RegExp(`^${NOMES[0]}, `) }).first().click();
+        await page.getByRole('dialog').getByText('Nota fictícia: senti o ombro.').waitFor();
+      },
+    },
+  },
 
   { arquivo: 'treinador/alunos/index', nome: 'Alunos · Grupos', caminho: '/treinador/alunos', ...alunos, pronta: PRIMEIRO },
   { arquivo: 'treinador/alunos/index', nome: 'Alunos · Por atraso', caminho: '/treinador/alunos?ordem=ATRASO', ...alunos, pronta: PRIMEIRO },

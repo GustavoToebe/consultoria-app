@@ -362,8 +362,9 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         LocalDate antes = LocalDate.now(Fuso.BRASILIA).minusDays(28);
         banco.update("insert into pasta_plano(id,consultoria_id,aluno_id,titulo,inicio,fim) values (?,?,?,'Período fictício anterior',?,?)",
                 pasta, consultoria, a.id(), antes.minusDays(27), antes);
-        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
-                + "values (?,?,?,?,?,'ENVIADA',?::jsonb,now(),?)", UUID.randomUUID(), consultoria, a.id(), pasta, antes, "{\"humor\":8,\"peso\":82}", versao);
+        banco.update("insert into atualizacao_item(id,consultoria_id,pasta_id,tipo) values (gen_random_uuid(),?,?,'FIM')", consultoria, pasta);
+        banco.update("insert into atualizacao(id,consultoria_id,aluno_id,pasta_id,item_id,data_atualizacao,estado,respostas,enviada_em,questionario_versao_id) "
+                + "values (?,?,?,?,(select id from atualizacao_item where pasta_id = ?),?,'ENVIADA',?::jsonb,now(),?)", UUID.randomUUID(), consultoria, a.id(), pasta, pasta, antes, "{\"humor\":8,\"peso\":82}", versao);
 
         JsonNode detalhe = api.get("/atualizacoes/" + enviar(a, Map.of("humor", 6, "peso", 80.5)).path("id").asString(), treinador, 200);
         Map<String, JsonNode> porTipo = new LinkedHashMap<>();

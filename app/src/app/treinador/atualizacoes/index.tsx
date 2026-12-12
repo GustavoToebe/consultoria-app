@@ -17,6 +17,7 @@ import { CaixaSelecao } from '../../../ui/CaixaSelecao';
 import { CamposDePeriodo } from '../../../treinador/SeletoresDeFiltro';
 import { SelecaoMultiplaSuspensa } from '../../../ui/SelecaoMultiplaSuspensa';
 import { BarraDeFiltros, GrupoDoPainel } from '../../../ui/BarraDeFiltros';
+import { ALVOS_DO_TUTORIAL } from '../../../dominio/tutorial';
 import { ICONE_DO_SELO } from '../../../treinador/iconesDosSelos';
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
@@ -98,7 +99,7 @@ export default function ListaAtualizacoes() {
   const soAtencao=!buscaAtrasada&&chips.length===1&&chips[0].chave==='atencao';
   return <Tela largura={LARGURA_LISTA} bordas={['top']}>
     <Cabecalho titulo="Atualizações" descricao="Revise os envios e acompanhe os prazos." mostrarMarca="celular" />
-    <BarraDeFiltros busca={{valor:busca,aoMudar:setBusca,placeholder:'Nome do aluno'}} valor={filtros} aoAplicar={aplicar} limpo={SEM_FILTROS}
+    <BarraDeFiltros alvo={ALVOS_DO_TUTORIAL.filtrosDasAtualizacoes} busca={{valor:busca,aoMudar:setBusca,placeholder:'Nome do aluno'}} valor={filtros} aoAplicar={aplicar} limpo={SEM_FILTROS}
       chips={chips} aoTirar={(chave)=>aplicar(semOFiltro(filtros,chave as ChaveDoFiltro))}
       painelLateral={{titulo:'Filtros de atualizações'}}
       // "Mostrar N atualizações": a mesma página 0 da aba em vigor, com o rascunho.

@@ -41,8 +41,10 @@ public interface QuestionarioRepository extends JpaRepository<Questionario, UUID
             + "from Aluno a where a.questionarioId is not null group by a.questionarioId")
     List<ContagemPorQuestionario> contarAlunos();
 
-    @Query("select new br.com.treinos.api.questionarios.ContagemPorQuestionario(p.questionarioId, count(p)) "
-            + "from PastaPlano p where p.questionarioId is not null group by p.questionarioId")
+    /** "Usado em N pastas": pastas com algum item vivo de atualização que usa o questionário. */
+    @Query("select new br.com.treinos.api.questionarios.ContagemPorQuestionario(i.questionarioId, count(distinct i.pastaId)) "
+            + "from br.com.treinos.api.atualizacoes.AtualizacaoItem i where i.questionarioId is not null and i.pastaId is not null "
+            + "and i.removidoEm is null group by i.questionarioId")
     List<ContagemPorQuestionario> contarPastas();
 
     @Query("select new br.com.treinos.api.questionarios.ContagemPorQuestionario(v.questionarioId, count(t)) "

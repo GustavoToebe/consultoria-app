@@ -100,11 +100,13 @@ const contornoDaFaixa = (page: Page, nome: string) =>
 const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
 
 /**
- * "Validar" acha os dois problemas: os itens com problema ganham o contorno na cor dele (âmbar falta, vermelho zero) e o
- * primeiro deles (o frango, sem quantidade) abre sozinho, com o campo à vista; os outros ficam sem contorno.
+ * "Validar" acha os dois problemas: os itens com problema ganham o contorno na cor dele (âmbar falta, vermelho zero); a
+ * pendência clicada (11/12: validar não abre linha) abre o primeiro deles (o frango, sem quantidade), com o campo à vista;
+ * os outros ficam sem contorno.
  */
 async function validarComProblemas(page: Page) {
   await page.getByRole('button', { name: 'Validar', exact: true }).click();
+  await page.getByRole('button', { name: /· ir ao primeiro$/ }).click();
   await expect(linha(page, FRANGO.nome)).toHaveAttribute('aria-expanded', 'true');
   await expect(editor(page, FRANGO.nome).getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
   await expect.poll(() => contornoDaFaixa(page, FRANGO.nome)).not.toBe(TRANSPARENTE);
@@ -170,8 +172,11 @@ for (const escuro of [false, true]) {
       expect((await opcoes(page).boundingBox())!.width).toBeGreaterThan(660);
       await expect(cabecalho(page)).toHaveCount(1);
       await expect(cabecalho(page).getByText('Alimento', { exact: true })).toHaveCount(1);
-      // Quatro linhas expansíveis; a primeira nasce aberta, as outras recolhidas (uma aberta por vez).
+      // Quatro linhas expansíveis, todas recolhidas ao abrir (11/12); aberta a primeira, as outras ficam recolhidas (uma
+      // aberta por vez).
       await expect(linhas(page)).toHaveCount(4);
+      await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(0);
+      await linha(page, ARROZ.nome).click();
       await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
       for (const nome of [FRANGO.nome, SALADA, MOLHO]) await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'false');
       await expect(page.getByRole('region', { name: /^Editando / })).toHaveCount(1);
@@ -252,6 +257,8 @@ for (const escuro of [false, true]) {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, { escuro });
       await expect(cabecalho(page)).toHaveCount(0);
       await expect(linhas(page)).toHaveCount(4);
+      // Nada nasce aberto (11/12): abre o arroz.
+      await linha(page, ARROZ.nome).click();
       await expect(linha(page, ARROZ.nome)).toHaveAttribute('aria-expanded', 'true');
       // Recolhida: a quantidade e os valores em texto corrido, com a unidade.
       await expect(linha(page, SALADA).getByText('80 g', { exact: true })).toBeVisible();
@@ -365,6 +372,8 @@ test('alimento aberto sem prévia própria, mesmo com Sempre aberta; "Ver como o
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920, { previa: 'SEMPRE_ABERTA' });
   for (const largura of [1920, 1280]) {
     await page.setViewportSize({ width: largura, height: 1000 });
+    // Nada nasce aberto (11/12): abre o arroz uma vez (a troca de largura não o fecha).
+    if (largura === 1920) await linha(page, ARROZ.nome).click();
     const aberto = editor(page, ARROZ.nome);
     await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Prévia para o aluno' })).toHaveCount(0);

@@ -1,8 +1,8 @@
 import type { DiaDeTreino, NotaDoExercicioParaTreinador, SessaoConcluidaDoServidor, TrocaDeExercicio } from '../api/tipos';
 import { esforcoEDuracao } from './treinoConcluidoEvolucao';
 import {
-  deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, metadadosDaLinha, nomeRegistrado, rotuloDaFoto, separarMidias,
-  SEM_PERMISSAO_PARA_O_TEXTO, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
+  comRecorde, deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, metadadosDaLinha, nomeRegistrado, rotuloDaFoto, separarMidias,
+  selosDasSeriesFeitas, SEM_PERMISSAO_PARA_O_TEXTO, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
 } from './treinoConcluidoNaFicha';
 
 // Dados fictícios.
@@ -158,4 +158,32 @@ describe('modo restrito e "Visto" da nota (decisão de 30/11)', () => {
     expect(textoDaRegraNotaNoTreino(null)).toBeNull();
     expect(textoDaRegraNotaNoTreino(undefined)).toBeNull();
   });
+});
+
+describe('selos das séries feitas (registro aberto da lista de treinos concluídos, 11/12)', () => {
+  it('texto do registro e cor pelo papel: Feeder azul, Working índigo, Back off magenta; rest-pause com o total', () => {
+    const etapa = (posicao: number, repeticoes: number) => ({ posicao, repeticoes, carga: 48, situacao: 'FEITA' as const });
+    const selos = selosDasSeriesFeitas([
+      { ...serie, id: 'a', tipo: 'Feeder', papel: 'PREPARACAO', carga: 33.5, repeticoes: 5 },
+      { ...serie, id: 'b', tipo: 'Working', papel: 'TRABALHO', carga: 48, repeticoes: 11, etapas: [etapa(1, 7), etapa(2, 4)] },
+      { ...serie, id: 'c', tipo: 'Back off', papel: 'POS_TRABALHO', carga: 25, repeticoes: 8 },
+    ], 'kg');
+    expect(selos.map((s) => [s.texto, s.cor])).toEqual([
+      ['Feeder 33,5 kg × 5', 'AZUL'],
+      ['Working 48 kg × 7+4 = 11', 'INDIGO'],
+      ['Back off 25 kg × 8', 'MAGENTA'],
+    ]);
+    // A dica (leitor de tela e dica do mouse) é o mesmo texto inteiro; a chave é a da série.
+    expect(selos.map((s) => [s.chave, s.dica === s.texto])).toEqual([['a', true], ['b', true], ['c', true]]);
+  });
+
+  it('sem papel (cardio, histórico antigo) ou papel "Outro": selo neutro', () => {
+    expect(selosDasSeriesFeitas([serie, { ...serie, id: 'o', papel: 'OUTRO' }], 'kg').map((s) => s.cor)).toEqual([null, null]);
+  });
+});
+
+it('recorde no exercício: pelo exercício da biblioteca; sem ele, nunca', () => {
+  const [supino, remada] = exerciciosDoTreino(DIAS, sessao(), []);
+  const recordes = [{ exercicioId: 'x1' }];
+  expect([comRecorde(supino, recordes), comRecorde(remada, recordes), comRecorde({ exercicioId: null }, recordes)]).toEqual([true, false, false]);
 });

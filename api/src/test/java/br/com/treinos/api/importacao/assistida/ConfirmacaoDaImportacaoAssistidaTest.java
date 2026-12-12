@@ -101,7 +101,8 @@ class ConfirmacaoDaImportacaoAssistidaTest {
                 mock(PastaRepository.class), mock(PlanoTreinoRepository.class), mock(PlanoDietaRepository.class),
                 mock(ReceitaService.class), mock(Auditoria.class), mock(ImportacaoRepository.class), transacoes,
                 mock(br.com.treinos.api.biblioteca.AlimentoRepository.class),
-                mock(br.com.treinos.api.biblioteca.BibliotecaService.class));
+                mock(br.com.treinos.api.biblioteca.BibliotecaService.class),
+                mock(br.com.treinos.api.atualizacoes.AtualizacoesDaPasta.class));
     }
 
     @AfterEach

@@ -231,6 +231,8 @@ for (const largura of [1920, 390]) {
     await expect(botao).toHaveText('2 pendências');
     for (let i = 0; i < 2; i++) {
       await botao.click();
+      // O foco chega depois da espera da seleção: digitar antes perde o começo do texto.
+      await expect(page.getByRole('textbox', { name: /^Prescrição do item \d+$/ }).and(page.locator(':focus'))).toHaveCount(1);
       await page.keyboard.type('2 x 10');
     }
     await expect(botao).toHaveText('Sem pendências');

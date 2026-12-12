@@ -76,6 +76,8 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 1000 });
     const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)]);
     if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
+    // Os blocos nascem recolhidos (11/12): abre o 1º.
+    await page.getByRole('button', { name: /^Bloco 1 · / }).click();
     await expect(page.getByText('Prescrição do cardio', { exact: true })).toBeVisible();
     // Sem tabela de séries de musculação.
     await expect(page.getByRole('button', { name: 'Nova série', exact: true })).toHaveCount(0);
@@ -104,6 +106,8 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 1000 });
     const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)]);
     if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
+    // Os blocos nascem recolhidos (11/12): abre o 1º.
+    await page.getByRole('button', { name: /^Bloco 1 · / }).click();
     await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
     // Personalizado e vazio: nenhum número inventado.
     await expect(page.getByRole('button', { name: 'Tiro: —. Escolher.', exact: true })).toBeVisible();
@@ -178,6 +182,8 @@ for (const largura of [390, 1280, 1920]) {
         aquecimentoSeg: 240, desaquecimentoSeg: 180, recuperacaoTipo: 'PASSIVA', intervalos: { trabalhoSeg: 30, descansoSeg: 180, voltas: 6 } };
       await abrir(page, [bloco('b1', sit), bloco('b2', { ...CONTINUO_VAZIO, duracaoMin: 10, zona: 2 })], tema);
       if (largura < 960) await page.getByRole('button', { name: 'Editar Bike de teste', exact: true }).click();
+      // Os blocos nascem recolhidos (11/12): abre o 1º.
+      await page.getByRole('button', { name: /^Bloco 1 · / }).click();
       await expect(page.getByText('6 × 30 s / 3 min · ~25 min no total', { exact: true })).toBeVisible();
       await capturar(page, `editor-${largura}-${tema.toLowerCase()}.png`, testInfo.outputPath(), true);
     });
@@ -198,6 +204,8 @@ for (const [largura, altura] of [[1366, 768], [1536, 864], [1920, 1080], [2560, 
     test(`cardio intervalado: "Tempos e intervalos" sem texto cortado nem vazamento (${largura}×${altura}${preenchido ? ', preenchido' : ', sem recuperação e sem desaquecimento'})`, async ({ page }) => {
       await page.setViewportSize({ width: largura, height: altura });
       const api = await abrir(page, [bloco('b1', CONTINUO_VAZIO)]);
+      // Os blocos nascem recolhidos (11/12): abre o 1º.
+      await page.getByRole('button', { name: /^Bloco 1 · / }).click();
       await page.getByRole('radio', { name: 'Intervalado', exact: true }).click();
       if (preenchido) await escolherNaLista(page, /^Protocolo: /, /^HIIT de intervalo longo/);
       const faixa = page.getByText('Tempos e intervalos', { exact: true });

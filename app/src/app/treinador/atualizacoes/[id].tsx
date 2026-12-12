@@ -79,7 +79,7 @@ function RevisaoDaAtualizacao() {
   const titulo=a?`${a.nomeAluno??'Aluno'} · Atualização${data?` ${data}`:''}`:'Atualização';
   const navegacao=a?.modelo?<>
     <Botao rotulo="Abrir pasta" tipo="secundario" aoTocar={()=>router.push(`/treinador/alunos/${a.alunoId}?pastaId=${a.pastaId}` as never)} />
-    {fila&&!acabou?<ProximaDaFila fila={fila} pastaAtual={a.pastaId} aoAcabar={()=>setAcabou(true)} />:null}
+    {fila&&!acabou?<ProximaDaFila fila={fila} idAtual={a.id} aoAcabar={()=>setAcabou(true)} />:null}
   </>:undefined;
   return <View onLayout={aoMedir} style={estilos.composicao}>
     <Cabecalho titulo={titulo}
@@ -299,13 +299,13 @@ function CartaoComDica({titulo,rotuloDaDica,dica,children}:{titulo:string;rotulo
  * "Próxima ›" da revisão em fila: busca a lista de onde o treinador veio e abre a primeira que não é esta, trocando a
  * tela (replace) para o voltar não acumular uma por atualização revisada. No fim da lista, avisa a tela (`aoAcabar`).
  */
-function ProximaDaFila({fila,pastaAtual,aoAcabar}:{fila:FilaDeAtualizacoes;pastaAtual:string|null;aoAcabar:()=>void}) {
+function ProximaDaFila({fila,idAtual,aoAcabar}:{fila:FilaDeAtualizacoes;idAtual:string|null;aoAcabar:()=>void}) {
   const [buscando,setBuscando]=useState(false);
   const {avisar}=useAviso();
   const proxima=async()=>{
     setBuscando(true);
     try {
-      const item=proximaDaFila(await listarAtualizacoes(fila.situacao,fila.meus,filtroDaFila(fila)),pastaAtual);
+      const item=proximaDaFila(await listarAtualizacoes(fila.situacao,fila.meus,filtroDaFila(fila)),idAtual);
       if(item)router.replace(caminhoAtualizacaoTreinador(item,fila) as never);
       else aoAcabar();
     }catch(erro){avisar(textoDoErro(erro),'perigo');}

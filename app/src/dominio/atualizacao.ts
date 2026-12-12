@@ -116,9 +116,12 @@ export const caminhoAtualizacaoTreinador = (a: Pick<Atualizacao,'id'|'alunoId'>,
   if (!fila) return base;
   return `${base}${a.id ? '?' : '&'}situacao=${fila.situacao}${fila.meus ? '&meus=true' : ''}${restoDaFila(fila)}`;
 };
-/** "Próxima ›": a primeira da lista que não é a atual (ao responder, a atual sai de "Para revisar"). */
-export const proximaDaFila = <T extends { pastaId: string | null }>(itens: readonly T[], pastaAtual: string | null): T | null =>
-  itens.find((i) => i.pastaId !== pastaAtual) ?? null;
+/**
+ * "Próxima ›": a primeira da lista que não é a atual (ao responder, a atual sai de "Para revisar"). Pelo id da ocorrência:
+ * a mesma pasta pode ter várias na fila (uma semanal atrasada e a do fim, por exemplo).
+ */
+export const proximaDaFila = <T extends { id: string | null }>(itens: readonly T[], idAtual: string | null): T | null =>
+  itens.find((i) => i.id !== idAtual) ?? null;
 /** Lista aberta a partir de um contador do Início: leva junto o escopo "Meus alunos", para o total bater com a lista. */
 export const caminhoListaAtualizacoes = (situacao: string, meus: boolean, fila?: Omit<FilaDeAtualizacoes, 'situacao' | 'meus'>) =>
   `/treinador/atualizacoes?situacao=${situacao}${meus ? '&meus=true' : ''}${fila ? restoDaFila({ situacao: 'PARA_REVISAR', meus, ...fila }) : ''}`;

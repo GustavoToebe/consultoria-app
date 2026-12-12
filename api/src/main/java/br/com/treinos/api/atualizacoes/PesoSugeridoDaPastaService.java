@@ -10,10 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Peso que a atualização da pasta gravou, para pré-preencher o "Finalizar pasta". Não calcula nem inventa nada: lê o
+ * Peso que a última atualização enviada da pasta com a pergunta PESO gravou, para pré-preencher o "Finalizar pasta". Não calcula nem inventa nada: lê o
  * registro de peso do aluno na data da atualização, mas só se a atualização foi ENVIADA ou REVISADA e o aluno respondeu a
  * pergunta {@code PESO} (é assim que o envio grava o peso). Um peso lançado à mão nesse dia, sem a pergunta respondida, não
  * conta como da atualização. Sem atualização, sem resposta ou sem registro: ambos nulos (nunca zero). Dado sensível: não
@@ -43,18 +44,21 @@ public class PesoSugeridoDaPastaService {
     public PesoSugeridoDaPasta doPasta(UUID pastaId) {
         // Pasta de outra consultoria some no filtro de tenant: 404.
         Exigir.existe(pastas.findById(pastaId), () -> new NaoEncontradoException("Pasta não encontrada."));
-        var atualizacao = atualizacoes.findByPastaId(pastaId)
-                .filter(a -> "ENVIADA".equals(a.getEstado()) || "REVISADA".equals(a.getEstado()))
-                .filter(a -> a.getQuestionarioVersaoId() != null).orElse(null);
+        // A última enviada da pasta com a pergunta PESO respondida (a pasta pode ter várias ocorrências, D2).
+        List<Atualizacao> enviadas = atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(pastaId).stream()
+                .filter(a -> ("ENVIADA".equals(a.getEstado()) || "REVISADA".equals(a.getEstado())) && a.getQuestionarioVersaoId() != null)
+                .toList();
+        Atualizacao atualizacao = null;
+        for (Atualizacao a : enviadas.reversed()) {
+            var versao = versoes.findById(a.getQuestionarioVersaoId()).orElse(null);
+            if (versao == null) continue;
+            String idDoPeso = AtualizacaoService.idDaPergunta(json.readTree(versao.getConteudo()), "PESO");
+            if (!idDoPeso.isEmpty() && json.readTree(a.getRespostas()).path(idDoPeso).isNumber()) {
+                atualizacao = a;
+                break;
+            }
+        }
         if (atualizacao == null) {
-            return NENHUM;
-        }
-        var versao = versoes.findById(atualizacao.getQuestionarioVersaoId()).orElse(null);
-        if (versao == null) {
-            return NENHUM;
-        }
-        String idDoPeso = AtualizacaoService.idDaPergunta(json.readTree(versao.getConteudo()), "PESO");
-        if (idDoPeso.isEmpty() || !json.readTree(atualizacao.getRespostas()).path(idDoPeso).isNumber()) {
             return NENHUM;
         }
         return pesos.findByAlunoIdAndData(atualizacao.getAlunoId(), atualizacao.getDataAtualizacao())
