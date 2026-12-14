@@ -468,6 +468,92 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         api.get("/satisfacao/painel?de=2020-01-01", admin, 400);
     }
 
+    // ---- trava "só os próprios alunos" ----
+
+    private JsonNode membroTravado() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Satisfação travada " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", Set.of("ALUNO_LER", "SATISFACAO_LER", "SATISFACAO_ALTERAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro travado fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private UUID alunoDe(JsonNode responsavel, String nome) throws Exception {
+        return UUID.fromString(api.post("/alunos", admin, Map.of("nome", nome, "responsavelId",
+                responsavel.path("usuario").path("id").asString()), 200).path("id").asString());
+    }
+
+    /** O membro travado, um aluno dele e um de outro responsável (o Administrador), com respostas de cada. */
+    private JsonNode travado;
+    private UUID meu;
+    private UUID alheio;
+
+    private void doisResponsaveisComRespostas() throws Exception {
+        travado = membroTravado();
+        meu = alunoDe(travado, "Aluno Próprio Fictício");
+        alheio = alunoDe(admin, "Aluno Alheio Fictício");
+        inserirResposta(meu, 10, 8, false);
+        inserirResposta(alheio, 2, 3, false);
+        inserirResposta(alheio, 4, 1, false);
+        // O alheio com atenção, contato e problema, e mais um convite sem resposta: nada disso pode vazar pela contagem.
+        jdbc.update("update satisfacao_resposta set atencao = true, autoriza_contato = true, teve_problema = true where aluno_id = ?", alheio);
+        jdbc.update("insert into satisfacao_convite (id, consultoria_id, aluno_id, criado_em, expira_em) "
+                + "values (?, ?, ?, now(), now() + interval '14 days')", UUID.randomUUID(), consultoria, alheio);
+    }
+
+    @Test
+    void perfilTravadoSoListaAsRespostasDosPropriosAlunosEmTodoFiltro() throws Exception {
+        doisResponsaveisComRespostas();
+        for (String filtro : List.of("TODAS", "ATENCAO", "CONTATO", "PROBLEMA")) {
+            JsonNode lista = api.get("/satisfacao/respostas?filtro=" + filtro, travado, 200);
+            assertThat(lista.path("itens").findValuesAsString("alunoId")).as(filtro).doesNotContain(alheio.toString());
+            assertThat(lista.path("itens").findValuesAsString("alunoNome")).as(filtro).doesNotContain("Aluno Alheio Fictício");
+            assertThat(lista.path("total").asInt()).as(filtro).isEqualTo(filtro.equals("TODAS") ? 1 : 0);
+        }
+    }
+
+    @Test
+    void perfilTravadoTemPainelNpsMediasEContagensSoDosPropriosAlunos() throws Exception {
+        doisResponsaveisComRespostas();
+        JsonNode painel = api.get("/satisfacao/painel", travado, 200);
+        assertThat(painel.path("totalRespostas").asInt()).isEqualTo(1);
+        assertThat(painel.path("nps").asInt()).isEqualTo(100);
+        assertThat(painel.path("detratores").asInt()).isZero();
+        assertThat(painel.path("convidados").asLong()).isEqualTo(1);
+        assertThat(painel.path("respondidos").asLong()).isEqualTo(1);
+        assertThat(painel.path("comAtencao").asLong()).isZero();
+        // Só a resposta do próprio: APLICATIVO 8 e DIETA 10, uma avaliação cada (com o alheio, APLICATIVO seria 4,0 em 3).
+        assertThat(painel.path("areas").findValuesAsString("codigo")).containsExactly("APLICATIVO", "DIETA");
+        assertThat(painel.path("areas").get(0).path("media").asDouble()).isEqualTo(8.0);
+        assertThat(painel.path("areas").get(0).path("avaliacoes").asInt()).isEqualTo(1);
+        assertThat(painel.path("areas").get(1).path("avaliacoes").asInt()).isEqualTo(1);
+        // A configuração não tem dado de aluno: continua aberta.
+        api.get(CONFIG, travado, 200);
+    }
+
+    @Test
+    void perfilTravadoNaoPedeNemVeAPreviaDaConsultoriaInteira() throws Exception {
+        doisResponsaveisComRespostas();
+        ligar(admin, Set.of());
+        assertThat(api.get("/satisfacao/pedir/previa", travado, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(api.post("/satisfacao/pedir", travado, null, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_convite")).isEqualTo(4);
+    }
+
+    @Test
+    void semATravaOAdministradorContinuaVendoTodos() throws Exception {
+        doisResponsaveisComRespostas();
+        assertThat(api.get("/satisfacao/respostas", admin, 200).path("total").asInt()).isEqualTo(3);
+        JsonNode painel = api.get("/satisfacao/painel", admin, 200);
+        assertThat(painel.path("totalRespostas").asInt()).isEqualTo(3);
+        assertThat(painel.path("convidados").asLong()).isEqualTo(4);
+        assertThat(painel.path("respondidos").asLong()).isEqualTo(3);
+        assertThat(painel.path("comAtencao").asLong()).isEqualTo(2);
+        ligar(admin, Set.of());
+        assertThat(api.get("/satisfacao/pedir/previa", admin, 200).path("foraSemApp").asInt()).isEqualTo(2);
+    }
+
     @Test
     void outraConsultoriaNaoVeNemMexeNaPesquisa() throws Exception {
         JsonNode ana = alunoComAcesso(admin, "Ana Fictícia");
