@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Link2, Plus, Unlink } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsUpDown, ChevronUp, Link2, Plus, Unlink } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,11 +14,18 @@ import { CampoNumerico } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { type Vizinho, motivoParaTrocarTipoDoGrupo, opcoesDeGrupo } from './acoesDeGrupo';
 import { ErroDoCampo } from './CamposDaPrescricao';
+
+const COMO_MOVER: ItemComIcone[] = [
+  { icone: ChevronsUpDown, texto: 'As setas de cada exercício trocam a ordem dentro do grupo.' },
+  { icone: Unlink, texto: 'Na ponta, o exercício sai do grupo.' },
+  { icone: Link2, texto: 'As setas do grupo movem todos juntos.' },
+];
 
 /** "3 exercícios · 4 voltas · 90 s depois do grupo" (o que a linha do grupo na lista mostra, sem abrir). */
 export function linhaDoGrupo(g: Grupo, tamanho: number): string {
@@ -149,7 +156,7 @@ export function EditorDoGrupo(p: Props) {
           )}
         </View>
 
-        <Texto variante="pequeno">As setas de cada exercício trocam a ordem dentro do grupo; na ponta, o exercício sai do grupo. As setas do grupo movem todos juntos.</Texto>
+        <ListaComIcones itens={COMO_MOVER} />
         <LinhaDeAcoes>
           {p.vizinhos.map((v) => (
             <Botao key={v.indice} rotulo={`Incluir ${v.nome}`} rotuloAcessivel={`Incluir ${v.nome} no grupo ${nome}, ${v.lado === 'antes' ? 'o exercício logo acima' : 'o exercício logo abaixo'}`}

@@ -1,4 +1,4 @@
-import { Lock, Trash2 } from 'lucide-react-native';
+import { Lock, Tag, Target, Trash2 } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Configuracao } from '../../api/tipos';
@@ -15,6 +15,7 @@ import { useCorDaSerie } from '../../ui/CamadaDaSerie';
 import { Campo } from '../../ui/Campo';
 import { Escolha } from '../../ui/Escolha';
 import { Grade } from '../../ui/Grade';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { BotaoDeInfo, Explicacao } from '../treino/BotaoDeAbrir';
@@ -77,7 +78,7 @@ export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, ab
 }
 
 /** Um bloco do tipo aberto: título de verdade (com o ⓘ, se houver), uma linha curta e o conteúdo. */
-function Bloco({ titulo, dica, info, children }: { titulo: string; dica?: string; info?: { rotulo: string; texto: string }; children: ReactNode }) {
+function Bloco({ titulo, dica, info, children }: { titulo: string; dica?: string; info?: { rotulo: string; itens: readonly ItemComIcone[] }; children: ReactNode }) {
   const [aberto, setAberto] = useState(false);
   return <View style={estilos.bloco}>
     <View style={estilos.cabecalho}>
@@ -86,7 +87,7 @@ function Bloco({ titulo, dica, info, children }: { titulo: string; dica?: string
         {info ? <BotaoDeInfo rotulo={info.rotulo} aberto={aberto} aoAlternar={() => setAberto(!aberto)} /> : null}
       </View>
       {dica ? <Texto variante="pequeno">{dica}</Texto> : null}
-      {info && aberto ? <Explicacao texto={info.texto} /> : null}
+      {info && aberto ? <ListaComIcones itens={info.itens} /> : null}
     </View>
     {children}
   </View>;
@@ -96,7 +97,10 @@ function Identificacao({ tipo: t, problemas: p, aoMudar }: { tipo: TipoEmEdicao;
   const [sobreOCodigo, setSobreOCodigo] = useState(false);
   return <Bloco titulo="Identificação" info={{
     rotulo: 'Sobre o nome e o papel',
-    texto: 'O nome é o que o treinador e o aluno leem, e pode mudar quando quiser. O papel diz para que a série serve; o primeiro tipo de trabalho dá nome ao percentual da carga.',
+    itens: [
+      { icone: Tag, texto: 'O nome é o que o treinador e o aluno leem, e pode mudar quando quiser.' },
+      { icone: Target, texto: 'O papel diz para que a série serve; o primeiro tipo de trabalho dá nome ao percentual da carga.' },
+    ],
   }}>
     <View style={estilos.nomeEPapel}>
       <View style={estilos.nome}>

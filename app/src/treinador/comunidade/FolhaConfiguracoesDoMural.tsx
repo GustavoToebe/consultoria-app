@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react-native';
+import { IdCard, Megaphone, MessageCircle, Pencil, Plus, Trash2, TriangleAlert, Users, UsersRound } from 'lucide-react-native';
 import { codigoApi } from '@plataforma/web';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -26,6 +26,7 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
@@ -49,6 +50,16 @@ function erroNoCampo(e: unknown): { mensagem: string; noCampo: boolean } {
   const { mensagem, noCampoNome } = traduzirErroDoPod(e);
   return { mensagem, noCampo: noCampoNome || codigoApi(e) === 'POD_NOME_EM_USO' };
 }
+
+const QUEM_PUBLICA: ItemComIcone[] = [
+  { icone: Megaphone, texto: 'A equipe sempre publica.' },
+  { icone: MessageCircle, texto: 'Comentar e curtir continuam liberados para os alunos.' },
+];
+const COMO_FUNCIONAM_OS_GRUPOS: ItemComIcone[] = [
+  { icone: Users, texto: 'Cada grupo tem um mural próprio, que só os alunos dele veem.' },
+  { icone: UsersRound, texto: `Até ${POD_TETO} alunos por grupo.` },
+  { icone: IdCard, texto: 'O aluno entra pela ficha dele, em Dados.' },
+];
 
 /**
  * "Configurações do mural" (D5 de 19/11, `COMUNIDADE_MODERAR`): uma folha só, com "Quem publica" (as duas chaves) e
@@ -74,7 +85,7 @@ export function FolhaConfiguracoesDoMural({ grupos, secao = 'quemPublica', aoFec
     <Folha visivel titulo="Configurações do mural" aoFechar={fechar}>
       <View style={estilos.secao}>
         <Texto variante="secao" nivel={3}>Quem publica</Texto>
-        <Texto variante="suave">A equipe sempre publica; comentar e curtir continuam liberados para os alunos.</Texto>
+        <ListaComIcones itens={QUEM_PUBLICA} />
         <ChavesDoMural />
       </View>
       <AlvoDeRolagem chave={ALVO_DOS_GRUPOS}>
@@ -241,9 +252,7 @@ function SecaoDosGrupos({ grupos, novo, setNovo, editando, setEditando, focar, a
       <View ref={titulo} tabIndex={-1}>
         <Texto variante="secao" nivel={3}>Grupos</Texto>
       </View>
-      <Texto variante="suave">
-        {`Cada grupo tem um mural próprio, que só os alunos dele veem. Até ${POD_TETO} alunos por grupo; o aluno entra pela ficha dele, em Dados.`}
-      </Texto>
+      <ListaComIcones itens={COMO_FUNCIONAM_OS_GRUPOS} />
       {recusa ? <Alerta tom="perigo" texto={recusa} /> : null}
 
       <View style={estilos.novo}>

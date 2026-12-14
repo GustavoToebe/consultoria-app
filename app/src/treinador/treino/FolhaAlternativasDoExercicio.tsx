@@ -1,4 +1,4 @@
-import { Plus, Repeat, X } from 'lucide-react-native';
+import { Library, Plus, Repeat, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { AlternativaDeExercicio, ExercicioPlano } from '../../api/tipos';
@@ -11,6 +11,7 @@ import { Botao } from '../../ui/Botao';
 import { MensagemDeErro } from '../../ui/Campo';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 
 /**
@@ -38,7 +39,10 @@ export function FolhaAlternativasDoExercicio({ exercicio: e, erros = {}, aoMudar
     <Folha visivel titulo={`Alternativas de troca · ${lista.length} de ${MAXIMO_DE_ALTERNATIVAS}`} aoFechar={aoFechar} largura={LARGURA_FOLHA}
       rodape={<Botao rotulo="Concluir" tipo="primario" aoTocar={aoFechar} />}>
       <View style={estilos.corpo}>
-        <Texto variante="suave">{`O aluno pode trocar ${nome} por uma destas só no dia, com as mesmas séries. Até ${MAXIMO_DE_ALTERNATIVAS}, da biblioteca e do mesmo tipo.`}</Texto>
+        <ListaComIcones itens={[
+          { icone: Repeat, texto: `O aluno pode trocar ${nome} por uma destas só no dia, com as mesmas séries.` },
+          { icone: Library, texto: `Até ${MAXIMO_DE_ALTERNATIVAS}, da biblioteca e do mesmo tipo.` },
+        ]} />
         <View role="list" style={estilos.chips}>
           {lista.map((a, i) => {
             const erro = erroDaLinha(i);

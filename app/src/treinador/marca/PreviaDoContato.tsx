@@ -1,4 +1,4 @@
-import { AtSign, BookOpen, ChevronRight, SlidersHorizontal, type LucideIcon } from 'lucide-react-native';
+import { AtSign, BookOpen, ChevronRight, FlaskConical, RefreshCw, SlidersHorizontal, Smartphone, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { REDES_DA_CONSULTORIA, type LinkDeRede, type ValoresDasRedes } from '../
 import { espaco, fontes, paletaDe, RAIO, type Cores } from '../../tema/tokens';
 import { IconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { RedesSociais } from '../../ui/RedesSociais';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { LARGURA_DO_CELULAR, type ArranjoDaMarca, type ColunasDaMarca } from '../../dominio/arranjoDaMarca';
 import { ALTURA_DO_CELULAR_COM_LEGENDA, Celular } from './Celular';
@@ -49,9 +50,11 @@ export function PreviaDoContato({ marca, temWhatsApp, redes, remetente, responde
       <View style={estilos.titulos}>
         <Texto variante="bloco" nivel={2}>Prévia</Texto>
         {/* O celular é inerte e fora do leitor de tela: este texto diz o que ele mostra. */}
-        <Texto variante="suave">
-          {`A Conta do aluno ${temWhatsApp ? 'com o botão "Falar com o treinador"' : 'sem o botão do WhatsApp'}${links.length ? ` e ${links.length === 1 ? '1 rede' : `${links.length} redes`}` : ''}, e o e-mail de lembrete de cobrança. Muda junto com o que você preenche ${larga ? 'ao lado' : 'acima'}; dados de exemplo, nada é enviado.`}
-        </Texto>
+        <ListaComIcones itens={[
+          { icone: Smartphone, texto: `A Conta do aluno ${temWhatsApp ? 'com o botão "Falar com o treinador"' : 'sem o botão do WhatsApp'}${links.length ? ` e ${links.length === 1 ? '1 rede' : `${links.length} redes`}` : ''}, e o e-mail de lembrete de cobrança.` },
+          { icone: RefreshCw, texto: `Muda junto com o que você preenche ${larga ? 'ao lado' : 'acima'}.` },
+          { icone: FlaskConical, texto: 'Dados de exemplo, nada é enviado.' },
+        ]} />
       </View>
       <View style={larga ? estilos.emPe : [estilos.lado, estilos.quebra]}>
         <Inerte style={larga ? { width: colunas?.celulares ?? LARGURA_DO_CELULAR, maxWidth: '100%' } : estilos.celular}>

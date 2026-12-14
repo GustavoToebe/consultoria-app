@@ -220,7 +220,7 @@ class FibraDoAlimentoIntegrationTest extends AbstractIntegrationTest {
     void todoMetodoQueReconstroiOItemLevaAFibra() {
         Item item = new Item(UUID.randomUUID(), null, "Item fictício", BigDecimal.TEN, "g", BigDecimal.ONE, BigDecimal.ONE,
                 BigDecimal.ONE, BigDecimal.ONE, true, null, null, null, new BigDecimal("4.2"), null);
-        assertThat(item.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo").fibra()).isEqualByComparingTo("4.2");
+        assertThat(item.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo", null).fibra()).isEqualByComparingTo("4.2");
         ConteudoDieta base = new ConteudoDieta("Objetivo", null, null, List.of(new Refeicao(UUID.randomUUID(), "Almoço",
                 "12:00", null, List.of(new Opcao(UUID.randomUUID(), "A", List.of(item))))), List.of(), null, List.of());
         assertThat(primeiroItem(base.comUidsNovos()).fibra()).isEqualByComparingTo("4.2");

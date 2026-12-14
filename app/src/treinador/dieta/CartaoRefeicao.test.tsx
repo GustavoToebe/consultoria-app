@@ -94,6 +94,9 @@ jest.mock('../../ui/ArrasteDaLista', () => ({
 // O aviso (toast) só registra o que seria mostrado; o Desfazer é chamado à mão.
 const mockAvisar = jest.fn();
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
+// A folha de substituto (busca da biblioteca) puxa o AsyncStorage pelo Passeio; aqui ela nunca abre.
+jest.mock('./FolhaAlimentos', () => ({ FolhaAlimentos: () => null }));
+jest.mock('./FolhaMedidaCaseira', () => ({ FolhaMedidaCaseira: () => null }));
 jest.mock('../biblioteca/AbaAlimentos', () => ({ UNIDADES: [{ valor: 'g', rotulo: 'g' }, { valor: 'ml', rotulo: 'ml' }, { valor: 'un', rotulo: 'un' }] }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

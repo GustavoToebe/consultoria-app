@@ -25,6 +25,17 @@ it('junta histórico e locais, e desmarcar no aparelho prevalece',()=>{
  expect(progressoSemana(plano,'2026-10-08',[registro,registro],historico)).toEqual({feitas:1,total:2});
 });
 
+it('treino por semanas: vale a semana com mais feitas; sem nada feito, a sugerida pela data', () => {
+ const w2 = [{...segunda,uid:'seg2'},{...novaSessao(3),uid:'qua2',exercicios:segunda.exercicios},{...novaSessao(6),uid:'sab2',exercicios:segunda.exercicios}];
+ const porSemanas:TreinoAtual={...plano,conteudo:{...plano.conteudo,sessoes:[],semanas:[{sessoes:plano.conteudo.sessoes},{sessoes:w2}]}};
+ // Nada feito e sem início: a Semana 1 (seg e sex).
+ expect(progressoSemana(porSemanas,'2026-10-08',[])).toEqual({feitas:0,total:2});
+ // Feito na Semana 2: ela vale (3 previstos).
+ expect(progressoSemana(porSemanas,'2026-10-08',[{...registro,sessaoUid:'seg2'}])).toEqual({feitas:1,total:3});
+ // Empate (nada feito): a sugerida pela data; 10 dias desde o início = Semana 2.
+ expect(progressoSemana({...porSemanas,inicio:'2026-09-28'},'2026-10-08',[])).toEqual({feitas:0,total:3});
+});
+
 describe('semana completa (Engajamento 0.6)', () => {
  it('todos os treinos com dia fixo feitos; plano sem dia fixo (nada previsto) não comemora', () => {
   expect(semanaCompleta({ feitas: 3, total: 3 })).toBe(true);

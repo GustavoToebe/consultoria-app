@@ -1,3 +1,4 @@
+import { Combine, ShieldCheck } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -19,6 +20,7 @@ import { errosPorCampo, separarErros, textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { CaixaDaLinha, LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
@@ -26,6 +28,11 @@ import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 const web = Platform.OS === 'web';
 const NENHUM: readonly Exercicio[] = [];
 const NENHUM_NOME: readonly string[] = [];
+/** A faixa fixa da folha, uma regra por item (14/12, lista com ícones). */
+const COMO_UNIR: readonly ItemComIcone[] = [
+  { icone: Combine, texto: 'Marque dois ou mais grupos para juntá-los num nome só.' },
+  { icone: ShieldCheck, texto: 'Os exercícios da biblioteca passam a usar esse nome; os planos já montados não mudam.' },
+];
 
 /** Foco na web depois de a troca de passo ser desenhada (o alvo ainda não existe no toque que troca). */
 function focarDepois(alvo: { current: { focus: () => void } | null }): void {
@@ -97,7 +104,7 @@ export function FolhaOrganizarGruposMusculares({ exercicios, erro, carregando, r
 
   return (
     <Folha visivel titulo="Organizar grupos musculares" aoFechar={aoFechar}
-      faixa={<View style={estilos.faixa}><Texto variante="suave">Marque dois ou mais grupos para juntá-los num nome só. Os exercícios da biblioteca passam a usar esse nome; os planos já montados não mudam.</Texto></View>}
+      faixa={<View style={estilos.faixa}><ListaComIcones itens={COMO_UNIR} /></View>}
       statusDoRodape={quantas ? <Texto variante="suave" numerico>{quantas === 1 ? '1 grupo marcado' : `${quantas} grupos marcados`}</Texto> : undefined}
       rodape={linhas.length ? (
         <Botao ref={unir} rotulo="Unir" rotuloAcessivel="Unir grupos marcados" desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => abrirConfirmar(nomes)} />

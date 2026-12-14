@@ -25,9 +25,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
+import br.com.treinos.api.auth.Papel;
 
 /**
- * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais e preenche o {@link TenantContext} com a
+ * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais ({@link CacheDeAutenticacao}: banco, guardado até
+ * 10 s e invalidado no commit de qualquer mudança do usuário ou do perfil) e preenche o {@link TenantContext} com a
  * consultoria <b>do banco</b> (nunca do token nem do corpo). Token inválido não autentica: a rota protegida responde
  * 401. O contexto é limpo no {@code finally}, mesmo com exceção.
  * <p>
@@ -49,9 +51,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final PermissoesDoUsuario permissoes;
     private final AcessoPorDireitos direitos;
     private final SuporteRepositorio suportes;
+    private final CacheDeAutenticacao cache;
 
     public JwtAuthenticationFilter(Autenticador autenticador, UsuarioRepository usuarioRepository, PermissoesDoUsuario permissoes,
-                                   AcessoPorDireitos acesso, SuporteRepositorio suportes) {
+                                   AcessoPorDireitos acesso, SuporteRepositorio suportes, CacheDeAutenticacao cache) {
+        this.cache = cache;
         this.suportes = suportes;
         this.permissoes=permissoes;
         this.direitos=acesso;
@@ -90,26 +94,24 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (IllegalArgumentException semUuid) {
             return;
         }
-        Usuario usuario = usuarioRepository.findById(usuarioId).filter(u -> u.isAtivo() && !u.isTecnico()).orElse(null);
+        // A mesma entrada que o módulo acabou de usar para conferir o cv (CacheDeAutenticacao): uma leitura do banco no máximo.
+        var usuario = cache.buscar(usuarioId).filter(u -> !u.tecnico()).orElse(null);
         if (usuario == null) {
             return;
         }
         // Consultoria suspensa pela Central, sem confirmação além da tolerância ou com o teste encerrado: a sessão deixa de valer na
         // hora (401), menos a do Administrador no teste encerrado, que segue só nas rotas da assinatura (AcessoSoAssinaturaInterceptor).
-        var decisao = direitos.decidir(usuario);
+        var decisao = direitos.decidir(usuario.consultoriaId(), usuario.usuarioId(), Papel.valueOf(usuario.papel()), usuario.tecnico());
         if (!decisao.entra()) {
             return;
         }
-        TenantContext.set(usuario.getConsultoriaId());
-        var autenticado = new UsuarioAutenticado(usuario.getId(), usuario.getConsultoriaId(),
-                usuario.getPapel().name(), usuario.getAlunoId());
-        List<GrantedAuthority> autoridades = new ArrayList<>(permissoes.autoridades(usuario));
+        TenantContext.set(usuario.consultoriaId());
+        var autenticado = new UsuarioAutenticado(usuario.usuarioId(), usuario.consultoriaId(), usuario.papel(), usuario.alunoId());
+        List<GrantedAuthority> autoridades = new ArrayList<>(usuario.autoridades());
         if (decisao.soAssinatura()) {
             autoridades.add(new SimpleGrantedAuthority(AcessoSoAssinaturaInterceptor.AUTORIDADE));
         }
-        var autenticacao = new UsernamePasswordAuthenticationToken(autenticado, null, autoridades);
-        SecurityContextHolder.getContext().setAuthentication(autenticacao);
-        TenantContext.set(usuario.getConsultoriaId());
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(autenticado, null, autoridades));
     }
 
     private void autenticarSuporte(String bruto) {

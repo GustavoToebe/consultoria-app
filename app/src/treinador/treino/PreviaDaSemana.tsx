@@ -7,6 +7,7 @@ import { DIAS_SEMANA, normalizarTreino } from '../../dominio/editorTreino';
 import { COR_DA_MODALIDADE, nomeDaModalidade, ORDEM_DAS_MODALIDADES } from '../../dominio/exerciciosDaBiblioteca';
 import { plural } from '../../dominio/formatos';
 import { abaDaSemana, faixaDaSemana, sessaoInicial, type SessaoDaFaixa } from '../../dominio/listaDeSemanas';
+import { daSemana, quantasSemanas } from '../../dominio/semanasDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { sobre } from '../../ui/sobre';
@@ -30,7 +31,10 @@ export function PreviaDaSemana({ semana: r, gruposMusculares, colecao }: {
   gruposMusculares: ReadonlyMap<string, string | null>;
   colecao: string | null;
 }) {
-  const conteudo = useMemo(() => normalizarTreino(r.conteudo), [r.conteudo]);
+  const inteiro = useMemo(() => normalizarTreino(r.conteudo), [r.conteudo]);
+  // Modelo separado por semanas: a prévia é a Semana 1, a única que "Usar semana" traz (`aplicarReceitaDePlano`).
+  const semanas = quantasSemanas(inteiro);
+  const conteudo = useMemo(() => daSemana(inteiro, 0), [inteiro]);
   const { cores } = useTema();
   const faixa = useMemo(() => faixaDaSemana(conteudo), [conteudo]);
   const estrutura = abaDaSemana(conteudo) === 'ESTRUTURAS';
@@ -56,7 +60,13 @@ export function PreviaDaSemana({ semana: r, gruposMusculares, colecao }: {
       </View>
 
       <View style={estilos.bloco}>
-        <Texto variante="secao">Semana</Texto>
+        <Texto variante="secao">{semanas > 1 ? 'Semana 1' : 'Semana'}</Texto>
+        {semanas > 1 ? (
+          <View style={estilos.aviso}>
+            <Info size={16} color={cores.textoSuave} aria-hidden />
+            <Texto variante="suave" style={estilos.textoDoAviso}>{`Este modelo tem ${semanas} semanas: aqui entra só a Semana 1.`}</Texto>
+          </View>
+        ) : null}
         {estrutura ? (
           <View style={estilos.aviso}>
             <Info size={16} color={cores.textoSuave} aria-hidden />

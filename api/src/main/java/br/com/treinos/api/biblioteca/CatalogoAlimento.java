@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -55,6 +57,11 @@ public class CatalogoAlimento {
 
     /** Nutrientes que a fonte marca como traço ({@code Tr}), gravados como 0: ex. {@code gordura,carboidrato}. */
     private String tracos;
+
+    /** Medidas caseiras da curadoria (V155), JSON {@code [{"nome":"colher de sopa","quantidade":25}]} na unidade da base; nulo = nenhuma. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "medidas_caseiras", columnDefinition = "jsonb", insertable = false, updatable = false)
+    private String medidasCaseiras;
 
     @Column(name = "nome_busca", nullable = false)
     private String nomeBusca;
@@ -136,5 +143,9 @@ public class CatalogoAlimento {
 
     public BigDecimal getFatorCoccao() {
         return fatorCoccao;
+    }
+
+    public String getMedidasCaseiras() {
+        return medidasCaseiras;
     }
 }

@@ -75,7 +75,7 @@ public class ItensDoPlanoService {
     private List<ItensDoPlano.Item> exercicios(UUID alunoId, PastaPlano pasta) {
         List<ItensDoPlano.Item> lista = new ArrayList<>();
         treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).ifPresent(v -> {
-            for (var sessao : v.conteudo().sessoesOuVazio()) {
+            for (var sessao : v.conteudo().todasAsSessoes()) {
                 for (var exercicio : sessao.exerciciosOuVazio()) {
                     adicionar(lista, exercicio.uid(), exercicio.nome());
                 }
@@ -122,7 +122,7 @@ public class ItensDoPlanoService {
             return lista;
         }
         Map<UUID, String> nomesDasSessoes = new HashMap<>();
-        treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).ifPresent(v -> v.conteudo().sessoesOuVazio().forEach(sessao -> {
+        treinos.versaoLiberadaDaPasta(alunoId, pasta.getId()).ifPresent(v -> v.conteudo().todasAsSessoes().forEach(sessao -> {
             if (sessao.uid() != null && sessao.nome() != null && !sessao.nome().isBlank()) {
                 nomesDasSessoes.put(sessao.uid(), sessao.nome().strip());
             }

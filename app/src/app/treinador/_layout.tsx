@@ -3,14 +3,13 @@ import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, Clipb
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
 import { useEffect, useRef } from 'react';
-import { listarInscricoes, painelTreinador } from '../../api/rotas';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
-import { useCarregar } from '../../ui/useCarregar';
+import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
 import { useAviso } from '../../ui/Aviso';
@@ -31,6 +30,7 @@ import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
 import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
+import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
@@ -111,15 +111,22 @@ function LayoutComMenu() {
   useLimparCacheAoSair(usuario?.id, aoSair);
   // Ponto em Atualizações quando há alguma para revisar (no celular, no Início, que leva a elas) e em Interessados quando
   // há inscrição nova (no celular, no Perfil, que tem o atalho). Só para quem pode ver; falha silenciosa, sem travar o menu.
+  // Um pedido só (`GET /painel/contadores-menu`) no cache da sessão, com a chave da conta: antes a chave levava o caminho e
+  // cada navegação refazia o `/painel` inteiro e as inscrições. Voltar ao app ou à aba revalida com piso de 15 s; as telas
+  // que mudam os números buscam na hora.
   const verAtualizacoes=pode('PAINEL_VER')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
-  const painel=useCarregar(verAtualizacoes?`ponto-atualizacoes:${caminho}`:null,()=>painelTreinador(false));
-  const pontoAtualizacoes=verAtualizacoes&&(painel.dados?.atualizacoesParaRevisar??0)>0;
   const verInscricoes=pode('INSCRICAO_LER');
-  const novas=useCarregar(verInscricoes?`ponto-interessados:${caminho}`:null,()=>listarInscricoes({situacao:'NOVA',meus:false,pagina:0}));
-  const pontoInteressados=verInscricoes&&(novas.dados?.total??0)>0;
-  // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado, nada aparece.
-  const paraRevisar=verAtualizacoes?painel.dados?.atualizacoesParaRevisar??0:0;
-  const inscricoesNovas=verInscricoes?novas.dados?.total??0:0;
+  const verContadores=verAtualizacoes||verInscricoes;
+  const contadores=useContadoresDoMenu(verContadores,usuario?.id);
+  // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
+  // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou. Os contadores
+  // revalidam junto, com piso de 15 s.
+  useEffect(()=>{if(!caminho.startsWith('/treinador')) return; relerAoTrocarDeTela(); if(verContadores) revalidarContadoresDoMenu();},[relerAoTrocarDeTela,caminho,verContadores]);
+  // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado (nulo), nada aparece.
+  const paraRevisar=verAtualizacoes?contadores?.atualizacoesParaRevisar??0:0;
+  const inscricoesNovas=verInscricoes?contadores?.inscricoesNovas??0:0;
+  const pontoAtualizacoes=paraRevisar>0;
+  const pontoInteressados=inscricoesNovas>0;
   // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
   const novidades=useNovidadesDoPainel();
   const naoVistas=novidades.estado?novidades.naoVistas.length:0;
@@ -148,7 +155,8 @@ function LayoutComMenu() {
         <View style={{ flex: 1 }}>
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
-        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
+        {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
+        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario /></> : undefined}
           itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>

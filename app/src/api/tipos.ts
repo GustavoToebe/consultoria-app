@@ -672,8 +672,17 @@ export interface Alimento {
   fatorCoccao: number | null;
   /** Grupo do alimento ("Carnes e derivados"), texto livre até 60; agrupa a lista de compras. Nulo = sem grupo. */
   grupo: string | null;
+  /** Medidas caseiras (V155): "colher de sopa" = 25 na unidade da base. Ausente ou vazia = nenhuma. */
+  medidasCaseiras?: MedidaCaseira[];
 }
 
+/** Medida caseira do alimento: o nome no singular ("colher de sopa") e o peso de uma medida na unidade da base (g ou ml). */
+export interface MedidaCaseira {
+  nome: string;
+  quantidade: number;
+}
+
+/** No envio, `medidasCaseiras` ausente (ou nula) mantém as gravadas; a lista vazia apaga. */
 export type AlimentoRequest = Omit<Alimento, 'id' | 'origem'>;
 
 export interface CatalogoExercicio {
@@ -713,6 +722,8 @@ export interface CatalogoAlimento {
   fatorCoccao: number | null;
   /** A consultoria já tem um alimento ativo com este nome (a importação o ignoraria); ausente = não. */
   naBiblioteca?: boolean;
+  /** Medidas caseiras da curadoria (V155), copiadas na importação; ausente ou vazia = nenhuma. */
+  medidasCaseiras?: MedidaCaseira[];
 }
 
 /** Página de exercícios da consultoria; `grupos` e `modalidades` são todos os dela, sem filtro nenhum. */
@@ -1120,11 +1131,22 @@ export interface Sessao {
   grupos: Grupo[];
 }
 
+/** Uma semana do treino separado por semanas (o nome na tela é "Semana N", pela posição). */
+export interface SemanaDoTreino {
+  sessoes: Sessao[];
+}
+
+/**
+ * Treino por semanas (docs/planos/treino-semanas-14-12.md): com uma semana só, `sessoes` e sem `semanas`; com 2 a 8,
+ * cada semana leva as suas em `semanas[i].sessoes` e `sessoes` fica vazia. Quem lê o plano inteiro usa
+ * `todasAsSessoes` (`dominio/semanasDoTreino`), nunca `sessoes` direto.
+ */
 export interface ConteudoTreino {
   metodologia?: { id: string; nome: string; configuracao: Configuracao } | null;
   objetivo: string | null;
   orientacoes: string | null;
   sessoes: Sessao[];
+  semanas?: SemanaDoTreino[];
 }
 
 /** Fatores e grupo atuais de um alimento da biblioteca (`GET /alimentos/fatores`), para a prévia da lista de compras. */
@@ -1133,6 +1155,19 @@ export interface FatoresDoAlimento {
   fatorCorrecao: number | null;
   fatorCoccao: number | null;
   grupo: string | null;
+  /** Nome do alimento na biblioteca (vira o `nomeBiblioteca` da prévia, como a publicação faz). */
+  nome?: string | null;
+}
+
+/**
+ * Alimento que o aluno pode usar no lugar do item (D3, lote 3A): nome, quantidade equivalente (sugerida pelo editor,
+ * editável) e unidade. Sem kcal nem macros: nunca soma no dia, na refeição nem na lista de compras.
+ */
+export interface SubstitutoDieta {
+  alimentoId: string | null;
+  nome: string;
+  quantidade: number | null;
+  unidade: UnidadeAlimento;
 }
 
 export interface ItemDieta {
@@ -1158,6 +1193,16 @@ export interface ItemDieta {
   fatorCoccao?: number | null;
   /** Grupo do alimento, copiado pelo servidor ao publicar, como os fatores; agrupa a lista de compras. Nulo = sem grupo. */
   grupo?: string | null;
+  /**
+   * Medida caseira (D4, lote 3A): "colher de sopa" e quantas ("4"). `quantidade` continua sendo o peso real em g ou ml; a
+   * medida só se mostra ("4 colheres de sopa (100 g)"). Nulas = sem medida.
+   */
+  medidaCaseira?: string | null;
+  medidaCaseiraQtd?: number | null;
+  /** Até 6 substitutos (D3); ausente ou vazia = nenhum. Nunca entram em total. */
+  substitutos?: SubstitutoDieta[];
+  /** Nome do alimento na biblioteca, gravado pelo servidor na publicação (nulo no manual); a lista de compras estima por ele. */
+  nomeBiblioteca?: string | null;
 }
 
 export interface OpcaoRefeicao {
@@ -1231,7 +1276,12 @@ export interface ConteudoDieta {
   ergogenicos: ItemErgogenico[] | null;
   /** Água por dia que o treinador escreveu (0,1 a 20 L); nulo não aparece. Nada é calculado. */
   aguaLitros: number | null;
+  /** O que o aluno vê dos valores (D1 de 14/12; tela, prévia e PDF). Ausente = `COMPLETO`; o editor sempre mostra tudo. */
+  exibicaoValores?: ExibicaoValores;
 }
+
+/** Valores da dieta para o aluno: tudo, sem a kcal (macros e fibra ficam) ou só alimentos e quantidades. */
+export type ExibicaoValores = 'COMPLETO' | 'SEM_KCAL' | 'SO_QUANTIDADES';
 
 /** Mobilidade como a API entrega (campos de texto opcionais vêm nulos); o editor usa `dominio/mobilidade`. */
 export interface ConteudoMobilidadeApi {
@@ -1931,7 +1981,8 @@ export interface RecordeDoTreino {
  * Um treino da lista do quadro "Concluídos" do Início (`GET /treinos-concluidos`, Frente 5). `sessao` é a mesma linha da ficha
  * (o "Ver treino" a abre como está); `sessaoDiaSemana` = dia fixo da sessão no plano (1 = segunda; nulo sem dia);
  * `seriesPrevistas` nulo = a versão não existe mais; `recordes` = séries com recorde (a conta do `/recordes/semana`);
- * `comObservacao` = o aluno deixou nota de exercício com texto.
+ * `comObservacao` = o aluno deixou nota de exercício com texto ou, para quem tem `ALUNO_SENSIVEL_LER`, comentário geral (D15);
+ * restrito, o comentário não conta.
  */
 export interface TreinoConcluidoDaLista {
   aluno: { id: string; nome: string };

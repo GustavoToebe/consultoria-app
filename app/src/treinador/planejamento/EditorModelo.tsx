@@ -13,6 +13,7 @@ import { alterarReceita, listarReceitas } from '../../api/rotas';
 import type { Configuracao, ConteudoPastaModelo, Receita, Serie } from '../../api/tipos';
 import { normalizarDieta } from '../../dominio/dieta';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
+import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { mover, normalizarTreino, novoExercicio, seriesDaReceita, seriesParaReceita } from '../../dominio/editorTreino';
@@ -153,7 +154,7 @@ function ItemDoPacote({ posicao, total, plano: p, aberto, aoAlternar, aoTitulo, 
   const { cores } = useTema();
   const [removendo, setRemovendo] = useState(false);
   const tipo = p.treino ? 'Semana de treino' : p.mobilidade ? 'Mobilidade' : 'Dieta';
-  const partes = p.treino ? p.treino.sessoes.map((x) => x.nome || 'Sessão') : p.mobilidade ? p.mobilidade.secoes.map((sec) => sec.titulo || 'Seção') : p.dieta ? partesDaDieta(p.dieta) : [];
+  const partes = p.treino ? todasAsSessoes(p.treino).map((x) => x.nome || 'Sessão') : p.mobilidade ? p.mobilidade.secoes.map((sec) => sec.titulo || 'Seção') : p.dieta ? partesDaDieta(p.dieta) : [];
   return <View style={[estilos.item, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
     <CabecalhoDoItem titulo={`${posicao + 1}. ${p.titulo || tipo}`} resumo={`${tipo} · ${partes.join(' · ') || 'vazio'}`} aberto={aberto} aoAlternar={aoAlternar}
       nomeDoItem="plano" posicao={posicao} total={total} aoMover={aoMover}

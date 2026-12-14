@@ -1,7 +1,8 @@
-import type { DiaDeTreino, TreinoAtual } from '../api/tipos';
+import type { DiaDeTreino, Sessao, TreinoAtual } from '../api/tipos';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { normalizarTreino } from './editorTreino';
 import { diaDaSemanaIso, somarDias } from './formatos';
+import { daSemana, quantasSemanas, semanaSugerida } from './semanasDoTreino';
 export function periodoDaSemana(hoje: string) {
  const inicio = somarDias(hoje, 1 - diaDaSemanaIso(hoje));
  return { inicio, fim: somarDias(inicio, 6) };
@@ -18,15 +19,28 @@ export function progressoSemana(treino: TreinoAtual | null, hoje: string, locais
  for (const r of locais) {
   if (r.planoVersaoId === treino.versaoId && r.situacao !== 'FALHOU') registros.set(`${r.sessaoUid}|${r.serieUid}|${r.data}`, r.concluida);
  }
- let total = 0, feitas = 0;
- for (const s of normalizarTreino(treino.conteudo).sessoes) {
-  if (s.tipo !== 'TREINO' || !s.diaSemana) continue;
-  const data = somarDias(inicio, s.diaSemana - 1);
-  if ((treino.inicio && data < treino.inicio) || (treino.fim && data > treino.fim)) continue;
-  total++;
-  if (data <= hoje && s.exercicios.some(e => e.series.some(serie => registros.get(`${s.uid}|${serie.uid}|${data}`)))) feitas++;
+ const conteudo = normalizarTreino(treino.conteudo);
+ const contar = (sessoes: Sessao[]) => {
+  let total = 0, feitas = 0;
+  for (const s of sessoes) {
+   if (s.tipo !== 'TREINO' || !s.diaSemana) continue;
+   const data = somarDias(inicio, s.diaSemana - 1);
+   if ((treino.inicio && data < treino.inicio) || (treino.fim && data > treino.fim)) continue;
+   total++;
+   if (data <= hoje && s.exercicios.some(e => e.series.some(serie => registros.get(`${s.uid}|${serie.uid}|${data}`)))) feitas++;
+  }
+  return { feitas, total };
+ };
+ // Treino por semanas: vale a semana do plano com mais sessões feitas nesta semana; empate (ou nada feito), a sugerida
+ // pela data (a mesma regra do XP na API).
+ const n = quantasSemanas(conteudo);
+ const sugerida = semanaSugerida(n, treino.inicio, hoje);
+ let melhor = contar(daSemana(conteudo, sugerida).sessoes);
+ for (let w = 0; w < n; w++) {
+  const c = contar(daSemana(conteudo, w).sessoes);
+  if (c.feitas > melhor.feitas) melhor = c;
  }
- return { feitas, total };
+ return melhor;
 }
 
 /**

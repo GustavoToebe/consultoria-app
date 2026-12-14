@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Interessados
 para: [INSCRICAO_LER]
-status: rascunho
+status: publicado
 resumo: "O Aprovar aluno agora cadastra, libera o acesso ao app, registra o pagamento e envia a anamnese de uma vez."
 link: /treinador/interessados
 prs: [154]

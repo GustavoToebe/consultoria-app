@@ -106,6 +106,15 @@ public class Alimento {
     @Column(columnDefinition = "jsonb")
     private String sabores;
 
+    /**
+     * Medidas caseiras (V155, D4 do lote 3A): JSON {@code [{"nome":"colher de sopa","quantidade":25}]}, a quantidade na
+     * unidade da base (g ou ml). Nulo = nenhuma. Fora de {@link Valores}: só a criação, a edição e a cópia do catálogo
+     * mexem ({@link #definirMedidasCaseiras}).
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "medidas_caseiras", columnDefinition = "jsonb")
+    private String medidasCaseiras;
+
     @Column(name = "porcoes_por_embalagem", length = 40)
     private String porcoesPorEmbalagem;
 
@@ -167,6 +176,14 @@ public class Alimento {
         this.porcoesPorEmbalagem = v.porcoesPorEmbalagem();
         this.sabores = v.saboresJson();
         this.nomeBusca = v.nomeBusca();
+    }
+
+    public void definirMedidasCaseiras(String json) {
+        this.medidasCaseiras = json;
+    }
+
+    public String getMedidasCaseiras() {
+        return medidasCaseiras;
     }
 
     public void inativar() {

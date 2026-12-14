@@ -73,15 +73,20 @@ public class AcessoPorDireitos {
      * de cobrança; no teste encerrado, quem tem {@code CONTA_LER} entra só para assinar.
      */
     public Decisao decidir(Usuario usuario) {
-        Decisao decisao = decidir(usuario.getConsultoriaId());
+        return decidir(usuario.getConsultoriaId(), usuario.getId(), usuario.getPapel(), usuario.isTecnico());
+    }
+
+    /** O mesmo para quem o filtro JWT já tem em cache (sem carregar a entidade). */
+    public Decisao decidir(UUID consultoriaId, UUID usuarioId, Papel papel, boolean tecnico) {
+        Decisao decisao = decidir(consultoriaId);
         if (decisao.liberado()) {
             return decisao;
         }
-        if (usuario.getPapel() == Papel.ALUNO) {
+        if (papel == Papel.ALUNO) {
             return new Decisao(false, MENSAGEM_ALUNO, decisao.bloqueio(), false);
         }
-        if (TESTE_ENCERRADO.equals(decisao.bloqueio()) && usuario.getPapel() == Papel.TREINADOR && !usuario.isTecnico()
-                && repositorio.podeVerConta(usuario.getConsultoriaId(), usuario.getId())) {
+        if (TESTE_ENCERRADO.equals(decisao.bloqueio()) && papel == Papel.TREINADOR && !tecnico
+                && repositorio.podeVerConta(consultoriaId, usuarioId)) {
             return new Decisao(false, MENSAGEM_TESTE_ADMINISTRADOR, TESTE_ENCERRADO, true);
         }
         return decisao;

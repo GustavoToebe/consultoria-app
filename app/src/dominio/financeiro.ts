@@ -91,11 +91,11 @@ export const DEFINICOES_DO_PAINEL: readonly { termo: string; explicacao: string 
 ];
 
 /** Parte 2, "Períodos e limites dos dados": o que vale para vários números ao mesmo tempo (não é definição de um só). */
-export const LIMITES_DOS_DADOS: readonly string[] = [
+export const LIMITES_DOS_DADOS = [
   'Previsto, vencidas e inadimplência consideram as cobranças já geradas. A mensalidade é gerada todo mês, paga ou não, uma de cada vez: os meses depois da próxima cobrança ainda não entram no previsto.',
   'Resultado do mês: entradas menos saídas registradas, somando o recebido das cobranças com os lançamentos avulsos. Não é um resultado contábil.',
   'Com o filtro "Meus", os lançamentos avulsos ficam de fora, porque não pertencem a um aluno.',
-];
+] as const;
 
 // ---- Datas ----
 
@@ -525,10 +525,19 @@ export function camposDoMeuPlano(p: Pick<PlanoDoAluno, 'valorCentavos' | 'period
 export const TEXTO_RECEBIMENTO_ONLINE =
   'O aluno paga por Pix ou cartão por um link da InfinitePay e o dinheiro cai direto na sua conta InfinitePay. O app não recebe nem guarda dinheiro.';
 export const TEXTO_SEM_CONFIGURAR_O_RECEBIMENTO = 'Configure o recebimento online para copiar o link de pagamento.';
-export const TEXTO_CHAVE_DO_RECEBIMENTO =
-  'Sem a chave o link pode ser pago mais de uma vez e não vence; com a chave o link vale para um pagamento e 30 dias.';
-export const TEXTO_NADA_E_BAIXADO =
-  'Nada é baixado nem desfeito sozinho: se o pagamento for válido, registre-o na cobrança; se houve estorno, ajuste a cobrança à mão.';
+/** Um caso por item (`ui/ListaComIcones`, fora do campo); a ajuda do campo da chave é a frase juntada. */
+export const ITENS_DA_CHAVE_DO_RECEBIMENTO = [
+  'Sem a chave o link pode ser pago mais de uma vez e não vence.',
+  'Com a chave o link vale para um pagamento e 30 dias.',
+] as const;
+export const TEXTO_CHAVE_DO_RECEBIMENTO = ITENS_DA_CHAVE_DO_RECEBIMENTO.join(' ');
+/** Uma regra por item na folha do pagamento; a descrição do cartão "Pagamentos para conferir" é a frase juntada. */
+export const ITENS_NADA_E_BAIXADO = [
+  'Nada é baixado nem desfeito sozinho.',
+  'Se o pagamento for válido, registre-o na cobrança.',
+  'Se houve estorno, ajuste a cobrança à mão.',
+] as const;
+export const TEXTO_NADA_E_BAIXADO = ITENS_NADA_E_BAIXADO.join(' ');
 
 const MOTIVOS_DA_CONFERENCIA: Record<MotivoDaConferencia, string> = {
   COBRANCA_CANCELADA: 'Cobrança já cancelada',
@@ -588,8 +597,11 @@ export function validarRecebimentoOnline(dados: { infiniteTag: string; apiKey?: 
 // ---- Juros do parcelamento ----
 
 export const TITULO_JUROS_DO_PARCELAMENTO = 'Quem paga os juros do parcelamento';
-export const TEXTO_JUROS_DO_PARCELAMENTO =
-  'Aluno: ele paga os juros quando parcela no cartão. Você: você absorve os juros do parcelamento.';
+/** Uma opção do "Parcelamento no cartão" por item (`ui/ListaComIcones`). */
+export const TEXTO_JUROS_DO_PARCELAMENTO = [
+  'Aluno: ele paga os juros quando parcela no cartão.',
+  'Você: você absorve os juros do parcelamento.',
+] as const;
 export const MOTIVO_JUROS_SEM_CHAVE = 'Precisa da chave de API para valer.';
 
 export const OPCOES_DE_JUROS: readonly { valor: JurosDoParcelamento; rotulo: string }[] = [
@@ -823,8 +835,11 @@ export function vencidasDoPeriodo(venceuNoPeriodo: Partial<ValorEQuantidade> | n
   return typeof venceuNoPeriodo?.cobrancas === 'number' && Number.isFinite(venceuNoPeriodo.cobrancas) ? venceuNoPeriodo.cobrancas : null;
 }
 
-/** Nota sob o "Venceu neste período": a diferença para o cartão "Vencidas" (D1 de `docs/planos/inadimplencia.md`). */
-export const NOTA_VENCEU_NO_PERIODO = 'Só as vencidas com vencimento dentro do período. O cartão Vencidas soma todas, de qualquer data.';
+/** Nota sob o "Venceu neste período", uma regra por item: a diferença para o cartão "Vencidas" (D1 de `docs/planos/inadimplencia.md`). */
+export const NOTA_VENCEU_NO_PERIODO = [
+  'Só as vencidas com vencimento dentro do período.',
+  'O cartão Vencidas soma todas, de qualquer data.',
+] as const;
 
 /**
  * Ao lado do percentual da inadimplência: "Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças" (o vencido em

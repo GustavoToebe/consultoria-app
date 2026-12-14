@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { FileUp } from 'lucide-react-native';
+import { Droplet, FileCheck, FileUp, Pin, Replace, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 
@@ -11,10 +11,19 @@ import { Botao } from '../../ui/Botao';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { formulario } from '../importacao/formularioDaImportacao';
 
 const AVISOS_MOSTRADOS = 6;
+
+const COMO_FUNCIONA: ItemComIcone[] = [
+  { icone: FileCheck, texto: AJUDA_DA_DIETA_DE_PDF },
+  { icone: Replace, tom: 'aviso', texto: 'As refeições do plano, e as variações por dia, serão trocadas pelas do PDF.' },
+  { icone: Droplet, texto: 'O objetivo e a água só entram se o plano ainda não tiver.' },
+  { icone: Pin, texto: 'As orientações, as observações e a suplementação ficam.' },
+  { icone: Undo2, texto: 'Dá para desfazer.' },
+];
 
 /**
  * "Trazer dieta de PDF" do editor de dieta: escolhe o PDF, a API lê o formato conhecido (sem IA, sem guardar o arquivo) e a
@@ -53,8 +62,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
           <Botao rotulo="Trazer para o editor" aoTocar={() => lida && aoTrazer(lida.dieta)} desabilitado={!lida} motivo={lida ? undefined : 'Escolha um PDF primeiro.'} />
         </>
       }>
-      <Texto variante="suave">{AJUDA_DA_DIETA_DE_PDF}</Texto>
-      <Texto variante="suave">As refeições do plano, e as variações por dia, serão trocadas pelas do PDF. O objetivo e a água só entram se o plano ainda não tiver. As orientações, as observações e a suplementação ficam. Dá para desfazer.</Texto>
+      <ListaComIcones itens={COMO_FUNCIONA} />
       <View>
         <Botao
           rotulo={lida ? 'Escolher outro PDF' : 'Escolher o PDF'}

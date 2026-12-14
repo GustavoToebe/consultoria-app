@@ -29,7 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Corte do teste de 7 dias (14/12/2026) com a chave global {@code bloqueio-ativo} no padrão (desligada): TRIAL com {@code vigenteAte}
  * anterior a hoje em Brasília, ou BLOQUEADA com {@code TESTE_ENCERRADO}, bloqueia sozinho. O Administrador entra e só usa {@code GET /eu}
- * e {@code /minha-conta/**} (mais refresh e logout); equipe e aluno ficam fora. A linha local de teste nasce sem contratação (V154).
+ * e {@code /minha-conta/**} (mais refresh e logout); equipe e aluno ficam fora. A linha local de teste nasce sem contratação (V156).
  */
 @AutoConfigureMockMvc
 class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {

@@ -250,7 +250,11 @@ export function cobrancasCriadas(modo: ModoFechado, temEntrada: boolean, parcela
 }
 
 export const NOTA_DO_RESUMO = 'O aluno vê as cobranças na Conta dele.';
-export const LEGENDA_DAS_PARCELAS = 'Cada parcela vira uma cobrança normal: pode ser paga pelo link da InfinitePay ou com baixa manual. Ajuste a data e o valor de qualquer uma.';
+/** Uma ideia por item (`ui/ListaComIcones`). */
+export const LEGENDA_DAS_PARCELAS = [
+  'Cada parcela vira uma cobrança normal: pode ser paga pelo link da InfinitePay ou com baixa manual.',
+  'Ajuste a data e o valor de qualquer uma.',
+] as const;
 
 export type EstadoDoCriar = { habilitado: true } | { habilitado: false; motivo: string };
 

@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { Copy, FileSignature } from 'lucide-react-native';
+import { ClipboardList, Copy, FileSignature, Gift, KeyRound, Link, Send, UserPlus, Wallet } from 'lucide-react-native';
 import { useRef, useState, type RefObject } from 'react';
 import { Linking, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -44,6 +44,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
@@ -267,16 +268,16 @@ function useFormulario({ dados, aoFechar, aoAprovado, aoRecarregar, aoAbrirFicha
   }));
 
   const emailDeAcesso = dados.email?.trim() || email.trim();
-  const resumo = [
-    `Cadastra ${dados.nome} como aluno, com o WhatsApp${dados.instagram ? ' e o Instagram' : ''} da inscrição.`,
+  const resumo: ItemComIcone[] = [
+    { icone: UserPlus, texto: `Cadastra ${dados.nome} como aluno, com o WhatsApp${dados.instagram ? ' e o Instagram' : ''} da inscrição.` },
     emailDeAcesso
-      ? `Libera o acesso ao app pelo e-mail ${emailDeAcesso}: o aluno entra com um código de ${TAMANHO_DO_CODIGO} dígitos, sem senha.`
-      : 'Sem e-mail, o aluno fica sem acesso ao app até você informar o e-mail na ficha.',
-    modo === 'CORTESIA' ? 'Aceita como cortesia, sem plano nem cobrança.'
-      : plano ? (modo === 'PAGO_AGORA' ? `Contrata ${plano.nome} e registra a primeira cobrança como paga.` : `Contrata ${plano.nome}; a primeira cobrança fica em aberto.`)
-        : 'Não cria plano nem cobrança.',
-    anamneseId ? 'Envia a anamnese com um link para o aluno responder, sem precisar entrar no app.' : null,
-  ].filter((l): l is string => !!l);
+      ? { icone: KeyRound, texto: `Libera o acesso ao app pelo e-mail ${emailDeAcesso}: o aluno entra com um código de ${TAMANHO_DO_CODIGO} dígitos, sem senha.` }
+      : { icone: KeyRound, tom: 'aviso', texto: 'Sem e-mail, o aluno fica sem acesso ao app até você informar o e-mail na ficha.' },
+    modo === 'CORTESIA' ? { icone: Gift, texto: 'Aceita como cortesia, sem plano nem cobrança.' }
+      : { icone: Wallet, texto: plano ? (modo === 'PAGO_AGORA' ? `Contrata ${plano.nome} e registra a primeira cobrança como paga.` : `Contrata ${plano.nome}; a primeira cobrança fica em aberto.`)
+        : 'Não cria plano nem cobrança.' },
+    ...(anamneseId ? [{ icone: ClipboardList, texto: 'Envia a anamnese com um link para o aluno responder, sem precisar entrar no app.' }] : []),
+  ];
 
   return {
     rodape: (
@@ -388,13 +389,19 @@ function SeletorDaAnamnese({ opcoes, carregando, erro, aoTentarDeNovo, valor, ao
   return <Escolha rotulo="Enviar anamnese" valor={valor} opcoes={opcoesDeAnamneseDoAceite(opcoes)} aoMudar={aoMudar} />;
 }
 
+/** O lembrete sob a mensagem de boas-vindas, uma ideia por item (14/12, lista com ícones). */
+const ANTES_DE_ENVIAR: readonly ItemComIcone[] = [
+  { icone: Send, texto: 'Abrir o WhatsApp não envia nada: confira e envie.' },
+  { icone: Link, texto: 'O link da anamnese só aparece agora; depois, gere outro na ficha do aluno.' },
+];
+
 /** O que a aprovação faz, em frases curtas, antes do botão: a confirmação mora aqui (sem painel por cima). */
-function ResumoDaAprovacao({ linhas }: { linhas: readonly string[] }) {
+function ResumoDaAprovacao({ linhas }: { linhas: readonly ItemComIcone[] }) {
   const { cores } = useTema();
   return (
     <View style={[estilos.resumo, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <Texto variante="secao" nivel={3}>Ao aprovar</Texto>
-      {linhas.map((l) => <Texto key={l} variante="pequeno" cor={cores.texto}>{`• ${l}`}</Texto>)}
+      <ListaComIcones itens={linhas} />
     </View>
   );
 }
@@ -489,9 +496,7 @@ export function useAlunoAprovado({ dados, resultado: r, aoAbrirFicha }: {
             {mensagem === null ? <Texto variante="suave">{CARREGANDO_A_MENSAGEM}</Texto>
               : <Texto selectable style={estilos.textoDaMensagem}>{mensagem}</Texto>}
           </View>
-          <Texto variante="pequeno">
-            Abrir o WhatsApp não envia nada: confira e envie. O link da anamnese só aparece agora; depois, gere outro na ficha do aluno.
-          </Texto>
+          <ListaComIcones itens={ANTES_DE_ENVIAR} />
         </View>
         {pode('ALUNO_LER') || (contratosHabilitados && pode('CONTRATO_ALTERAR')) ? (
           <LinhaDeAcoes>
@@ -517,7 +522,7 @@ const estilos = StyleSheet.create({
   corpo: { gap: espaco(2.5) },
   grupo: { gap: espaco(1) },
   campoCurto: { alignSelf: 'stretch', maxWidth: LARGURA_FORMULARIO },
-  resumo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.5) },
+  resumo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
   emailDeAcesso: { fontFamily: fontes.negrito, fontSize: 18 },
   linhaDoSelo: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
   mensagem: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },

@@ -65,7 +65,7 @@ public final class IndiceVersao {
         ConfiguracaoConsultoria metodologia = conteudo.metodologia() != null && conteudo.metodologia().configuracao() != null
                 ? conteudo.metodologia().configuracao() : ConfiguracaoConsultoria.padrao();
         int ordem = 0;
-        for (Sessao s : conteudo.sessoesOuVazio()) {
+        for (Sessao s : conteudo.todasAsSessoes()) {
             if (s.uid() != null) {
                 nomesSessao.put(s.uid(), s.nome());
                 if (s.diaSemana() != null) {

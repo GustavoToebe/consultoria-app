@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Planejamento
 para: []
-status: rascunho
+status: publicado
 resumo: "O modelo de metodologia ganhou uma arrumação nova, com as três listas em cartões iguais e as ações num menu."
 link: /treinador/planejamento
 prs: [188]

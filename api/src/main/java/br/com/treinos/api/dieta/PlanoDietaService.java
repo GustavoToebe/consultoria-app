@@ -97,6 +97,11 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
      *
      * <p>O grupo do alimento ({@code Alimento.grupo}, que agrupa a lista de compras, pedido do Gustavo em 28/10) segue
      * exatamente a mesma regra: o do momento, sobrescrevendo o que o cliente mandou; nulo no item manual ou sem alimento.
+     *
+     * <p>O nome do item não segue essa regra: é o nome mostrado que o treinador escolheu (pode diferir do da biblioteca
+     * mantendo o {@code alimentoId}) e a versão o guarda como veio. O nome do alimento na biblioteca vai à parte, em
+     * {@code nomeBiblioteca} (mesma regra do grupo; a lista de compras estima por ele o fator que falta, pendência P4 do
+     * lote 2C). O {@code exibicaoValores}, a medida caseira e os substitutos passam intactos.
      */
     @Override
     protected ConteudoDieta paraPublicar(ConteudoDieta conteudo) {
@@ -108,8 +113,8 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
                 : alimentos.findAllById(ids).stream().collect(Collectors.toMap(Alimento::getId, Function.identity()));
         return conteudo.comItens(i -> {
             Alimento a = i.alimentoId() == null ? null : porId.get(i.alimentoId());
-            return a == null ? i.comDadosDaBiblioteca(null, null, null)
-                    : i.comDadosDaBiblioteca(a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo());
+            return a == null ? i.comDadosDaBiblioteca(null, null, null, null)
+                    : i.comDadosDaBiblioteca(a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
         });
     }
 

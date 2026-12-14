@@ -1,3 +1,4 @@
+import { FileText, PenLine } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -18,6 +19,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { erroDeConexao, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -139,7 +141,10 @@ export function ConteudoDoContrato({
                 />
               ) : (
                 <>
-                  <Texto>O contrato é o PDF enviado pela equipe. O aluno abre o mesmo arquivo para assinar.</Texto>
+                  <ListaComIcones itens={[
+                    { icone: FileText, texto: 'O contrato é o PDF enviado pela equipe.' },
+                    { icone: PenLine, texto: 'O aluno abre o mesmo arquivo para assinar.' },
+                  ]} />
                   <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" carregando={pdf.abrindo} desabilitado={offline}
                     motivo="Sem internet: conecte-se para abrir o PDF." style={estilos.botao} aoTocar={pdf.abrir} />
                 </>

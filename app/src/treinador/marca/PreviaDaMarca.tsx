@@ -1,4 +1,4 @@
-import { Dumbbell, House, Salad, UserRound, type LucideIcon } from 'lucide-react-native';
+import { Dumbbell, FlaskConical, House, RefreshCw, Salad, Smartphone, UserRound, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, fontes, marcaParaPeca, marcaParaTexto, paletaDe, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
 import { Escolha } from '../../ui/Escolha';
 import { Grade } from '../../ui/Grade';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { MarcaTitulo } from '../../ui/MarcaTitulo';
 import { Texto } from '../../ui/Texto';
@@ -77,8 +78,13 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
       <View style={estilos.topo}>
         <View style={estilos.titulos}>
           <Texto variante="bloco" nivel={2}>Prévia</Texto>
-          {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. */}
-          <Texto variante="suave">{`O Início do aluno e a tela de entrar, o cabeçalho do PDF e o e-mail de convite. Muda junto com o que você escolhe ${larga ? 'ao lado' : 'acima'}; dados de exemplo, nada é enviado.`}</Texto>
+          {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. Deitada (tela muito
+              larga), as três frases lado a lado ocupam a largura do título: numa pilha de frases curtas sobrava uma faixa vazia. */}
+          <ListaComIcones colunas={deitada ? 3 : 1} itens={[
+            { icone: Smartphone, texto: 'O Início do aluno e a tela de entrar, o cabeçalho do PDF e o e-mail de convite.' },
+            { icone: RefreshCw, texto: `Muda junto com o que você escolhe ${larga ? 'ao lado' : 'acima'}.` },
+            { icone: FlaskConical, texto: 'Dados de exemplo, nada é enviado.' },
+          ]} />
         </View>
         <View style={estilos.verEm}>
           <Texto variante="rotulo" aria-hidden>Ver em</Texto>

@@ -69,17 +69,21 @@ public class ValidadorTreino {
     public ResultadoValidacao validar(ConteudoTreino conteudo, LocalDate inicio, LocalDate fim,
                                       Map<UUID, Exercicio.Modalidade> biblioteca, Set<UUID> arquivados) {
         ResultadoValidacao.Coletor c = new ResultadoValidacao.Coletor();
+        // Um conjunto só para o plano inteiro: os uids não repetem nem entre semanas (o registro do aluno é por uid).
         Set<UUID> uids = new HashSet<>();
-        Map<Integer, Integer> sessoesPorDia = new HashMap<>();
+        // Dia repetido conta por semana (caminho até ".sessoes[" = a semana; sem semanas, a raiz).
+        Map<String, Map<Integer, Integer>> sessoesPorDia = new HashMap<>();
         boolean temDescanso = false;
         ConfiguracaoConsultoria metodologia = conteudo.metodologia() == null ? null : conteudo.metodologia().configuracao();
-        List<Sessao> sessoes = conteudo.sessoesOuVazio();
+        semanas(c, conteudo);
+        Map<String, Sessao> sessoes = conteudo.sessoesPorCaminho();
         if (sessoes.isEmpty()) {
             c.erro("sessoes", "O plano não tem nenhuma sessão.");
         }
-        for (int i = 0; i < sessoes.size(); i++) {
-            Sessao s = sessoes.get(i);
-            String cs = "sessoes[" + i + "]";
+        for (Map.Entry<String, Sessao> entrada : sessoes.entrySet()) {
+            Sessao s = entrada.getValue();
+            String cs = entrada.getKey();
+            String semana = cs.substring(0, cs.lastIndexOf("sessoes["));
             uid(c, uids, s.uid(), cs);
             if (vazio(s.nome())) {
                 c.erro(cs + ".nome", "Sessão sem nome.");
@@ -93,7 +97,7 @@ public class ValidadorTreino {
             if (s.diaSemana() != null) {
                 if (s.diaSemana() < 1 || s.diaSemana() > 7) {
                     c.erro(cs + ".diaSemana", "Dia da semana precisa ser de 1 (segunda) a 7 (domingo).");
-                } else if (sessoesPorDia.merge(s.diaSemana(), 1, Integer::sum) == 2) {
+                } else if (sessoesPorDia.computeIfAbsent(semana, k -> new HashMap<>()).merge(s.diaSemana(), 1, Integer::sum) == 2) {
                     c.aviso(cs + ".diaSemana", "Duas sessões no mesmo dia da semana.");
                 }
             }
@@ -116,6 +120,31 @@ public class ValidadorTreino {
             c.aviso("fim", "O fim do período é antes do início.");
         }
         return c.resultado();
+    }
+
+    /**
+     * Forma das semanas (docs/planos/treino-semanas-14-12.md): sem semanas, as sessões ficam na raiz; com semanas, são de
+     * 2 a {@value ConteudoTreino#MAXIMO_DE_SEMANAS}, cada uma com sessão, e a raiz fica vazia.
+     */
+    private static void semanas(ResultadoValidacao.Coletor c, ConteudoTreino conteudo) {
+        List<ConteudoTreino.Semana> semanas = conteudo.semanasOuVazio();
+        if (semanas.isEmpty()) {
+            return;
+        }
+        if (semanas.size() == 1) {
+            c.erro("semanas", "Com uma semana só, as sessões ficam fora da separação por semanas.");
+        }
+        if (semanas.size() > ConteudoTreino.MAXIMO_DE_SEMANAS) {
+            c.erro("semanas", "No máximo " + ConteudoTreino.MAXIMO_DE_SEMANAS + " semanas.");
+        }
+        if (!conteudo.sessoesOuVazio().isEmpty()) {
+            c.erro("sessoes", "Com semanas, as sessões ficam dentro de cada semana.");
+        }
+        for (int w = 0; w < semanas.size(); w++) {
+            if (semanas.get(w).sessoesOuVazio().isEmpty()) {
+                c.erro("semanas[" + w + "].sessoes", "A semana " + (w + 1) + " não tem nenhuma sessão.");
+            }
+        }
     }
 
     /**

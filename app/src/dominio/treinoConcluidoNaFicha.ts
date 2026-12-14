@@ -32,6 +32,13 @@ export const deveMarcarNotasVistas = (s: Pick<SessaoConcluidaDoServidor, 'id' | 
   !!s.id && !!s.comNota && !s.restrito;
 
 /**
+ * O aluno deixou observação no treino (selo "Observação", D15 de 14/12): nota de exercício com texto (`comNota`, vale mesmo
+ * restrito) ou o comentário geral com texto. Restrito (sem `ALUNO_SENSIVEL_LER`) o comentário não conta nem se revela.
+ */
+export const temObservacaoDoAluno = (s: Pick<SessaoConcluidaDoServidor, 'comNota' | 'comentario' | 'restrito'>): boolean =>
+  !!s.comNota || (!s.restrito && !!s.comentario?.trim());
+
+/**
  * Linha da regra de atenção "Nota no treino" no painel da nota: ligada ou desligada para este aluno; nula (some) com as regras
  * de atenção desligadas no servidor ou sem a informação.
  */

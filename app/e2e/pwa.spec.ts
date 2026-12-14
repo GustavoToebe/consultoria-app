@@ -151,8 +151,9 @@ test('Instalação em 1 clique e theme-color em Aparência e preferências', asy
 
   const cartao = page.getByTestId('cartao-instalar-pwa');
   await expect(cartao).toBeVisible();
-  await expect(cartao.getByText('Aplicativo neste aparelho', { exact: true })).toBeVisible();
-  const botaoInstalar = cartao.getByRole('button', { name: 'Instalar aplicativo' });
+  // Lote 1B (14/12): o cartão virou "Instalar o app" com o botão "Instalar app" (`pwa/CartaoInstalarPwa`).
+  await expect(cartao.getByText('Instalar o app', { exact: true })).toBeVisible();
+  const botaoInstalar = cartao.getByRole('button', { name: 'Instalar app' });
   await expect(botaoInstalar).toBeVisible();
 
   if (process.env.PWA_SCREENSHOT) {

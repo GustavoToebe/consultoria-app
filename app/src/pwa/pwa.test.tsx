@@ -3,7 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 
 import { apagarDadosDaSessaoLocal } from '../dominio/encerrarSessaoLocal';
 import { alturaDaBarraDeBaixo, BarraAtualizacaoPwa, baseDaBarraPwa } from './BarraAtualizacaoPwa';
-import { CartaoInstalarPwa } from './CartaoInstalarPwa';
+import { CartaoInstalarPwa, ItemInstalarNoMenu } from './CartaoInstalarPwa';
 import {
   iniciarPwaWeb,
   notificarLimpezaDeSessaoPwa,
@@ -43,10 +43,23 @@ jest.mock('../ui/Folha', () => ({
     return React.createElement(View, { testID: 'folha-guia-ios' }, React.createElement(Text, null, titulo), children, rodape);
   },
 }));
+// A barra de atualização (frente W1-B) passou a ler a guarda de saída e a rota: fora do teste destes cartões.
+jest.mock('../ui/GuardaDeSaida', () => ({ guardaAtiva: () => jest.requireActual('../ui/guarda').SEM_GUARDA }));
+jest.mock('expo-router', () => ({ usePathname: () => '/treinador' }));
+const mockAvisar = jest.fn();
+jest.mock('../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
+jest.mock('../sessao/SessaoProvider', () => ({ useSessao: () => ({ usuario: { papel: 'TREINADOR' } }) }));
+jest.mock('../api/rotas', () => ({ configuracaoPublica: jest.fn(() => Promise.resolve({})) }));
+jest.mock('../ui/Navegacao', () => ({
+  useMenuLateral: () => ({ recolhido: false, trilho: false }),
+  useDicaNoMenu: () => ({}),
+}));
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 });
+
+const UA_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 type Ouvinte = (evento?: unknown) => void;
 
@@ -221,7 +234,8 @@ describe('PWA no cliente web', () => {
     expect(rBarra.toJSON()).toBeNull();
   });
 
-  it('detecta beforeinstallprompt, exibe CartaoInstalarPwa e chama prompt() ao clicar em "Instalar aplicativo"', async () => {
+  // Rótulo "Instalar app" (era "Instalar aplicativo"): texto do plano de 14/12 (D8).
+  it('detecta beforeinstallprompt, exibe CartaoInstalarPwa e chama prompt() ao clicar em "Instalar app"', async () => {
     const env = montarAmbienteWeb();
     desligarPwa = iniciarPwaWeb();
     await drenarMicrotarefas();
@@ -250,7 +264,7 @@ describe('PWA no cliente web', () => {
     expect(JSON.stringify(r.toJSON())).not.toMatch(/internet|offline/i);
 
     const botaoInstalar = r.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Instalar aplicativo' && typeof n.props.onPress === 'function',
+      (n) => n.props.accessibilityLabel === 'Instalar app' && typeof n.props.onPress === 'function',
     )[0];
     await act(async () => {
       botaoInstalar.props.onPress();
@@ -273,9 +287,10 @@ describe('PWA no cliente web', () => {
     });
 
     expect(r.toJSON()).not.toBeNull();
-    expect(JSON.stringify(r.toJSON())).toContain('"Uma nova versão do app está pronta"');
+    // Texto e rótulo do aviso de versão nova (D20/D21, 14/12).
+    expect(JSON.stringify(r.toJSON())).toContain('"Nova versão do Overtraining disponível"');
     const botaoAtualizar = r.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Atualizar agora' && typeof n.props.onPress === 'function',
+      (n) => n.props.accessibilityLabel === 'Atualizar para a versão nova' && typeof n.props.onPress === 'function',
     )[0];
 
     act(() => {
@@ -324,11 +339,9 @@ describe('PWA no cliente web', () => {
     expect(controller.postMessage).toHaveBeenCalledWith({ type: 'LIMPAR_CACHE_SESSAO' });
   });
 
-  it('exibe instrução em Folha apenas no Safari real de iPhone/iPad fora do standalone', async () => {
-    montarAmbienteWeb({
-      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
-      standalone: false,
-    });
+  // Plano de 14/12 (D8): os passos do Safari ficam no próprio cartão (antes abriam numa folha por "Como instalar no iPhone/iPad").
+  it('mostra os passos do Compartilhar no cartão apenas no Safari real de iPhone/iPad fora do standalone', async () => {
+    montarAmbienteWeb({ userAgent: UA_IPHONE, standalone: false });
     desligarPwa = iniciarPwaWeb();
     await drenarMicrotarefas();
 
@@ -337,16 +350,76 @@ describe('PWA no cliente web', () => {
       r = create(<CartaoInstalarPwa />);
     });
 
-    expect(r.toJSON()).not.toBeNull();
-    const botaoGuia = r.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Como instalar no iPhone/iPad' && typeof n.props.onPress === 'function',
-    )[0];
+    const texto = JSON.stringify(r.toJSON());
+    expect(texto).toContain('Adicionar à Tela de Início');
+    // Em Aparência e preferências não há "Agora não": é o lugar fixo de instalar.
+    expect(texto).not.toContain('Agora não');
+  });
 
+  it('o item do menu abre os passos numa folha no Safari do iPhone', async () => {
+    montarAmbienteWeb({ userAgent: UA_IPHONE, standalone: false });
+    desligarPwa = iniciarPwaWeb();
+    await drenarMicrotarefas();
+
+    let r!: ReactTestRenderer;
     act(() => {
-      botaoGuia.props.onPress();
+      r = create(<ItemInstalarNoMenu />);
+    });
+    const item = r.root.findAll((n) => n.props.accessibilityLabel === 'Instalar o app' && typeof n.props.onPress === 'function')[0];
+    act(() => item.props.onPress());
+    expect(r.root.findByProps({ testID: 'folha-guia-ios' })).toBeTruthy();
+    act(() => r.unmount());
+  });
+
+  it('"Agora não" no Início grava a data e esconde o cartão; outro cartão montado depois continua escondido', async () => {
+    const env = montarAmbienteWeb();
+    const guardado = new Map<string, string>();
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => void guardado.set(k, v) },
+      configurable: true, writable: true,
+    });
+    desligarPwa = iniciarPwaWeb();
+    await drenarMicrotarefas();
+    act(() => {
+      env.winEmissor.disparar('beforeinstallprompt', { preventDefault: jest.fn(), prompt: jest.fn(), userChoice: new Promise(() => undefined) });
     });
 
-    expect(r.root.findByProps({ testID: 'folha-guia-ios' })).toBeTruthy();
+    let r!: ReactTestRenderer;
+    act(() => {
+      r = create(<CartaoInstalarPwa onde="inicio" />);
+    });
+    const agoraNao = r.root.findAll((n) => n.props.accessibilityLabel === 'Agora não instalar o app' && typeof n.props.onPress === 'function')[0];
+    act(() => agoraNao.props.onPress());
+    expect(r.toJSON()).toBeNull();
+    expect(guardado.get('treinos:instalarApp:dispensadoEm')).toMatch(/^\d+$/);
+
+    let outro!: ReactTestRenderer;
+    act(() => {
+      outro = create(<CartaoInstalarPwa onde="inicio" />);
+    });
+    expect(outro.toJSON()).toBeNull();
+    // O item do menu ignora a dispensa: é o caminho de volta.
+    let item!: ReactTestRenderer;
+    act(() => {
+      item = create(<ItemInstalarNoMenu />);
+    });
+    expect(item.toJSON()).not.toBeNull();
+    act(() => [r, outro, item].forEach((x) => x.unmount()));
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+
+  it('"App instalado ✓" uma vez só no appinstalled, mesmo com o cartão e o item do menu montados', async () => {
+    const env = montarAmbienteWeb();
+    desligarPwa = iniciarPwaWeb();
+    await drenarMicrotarefas();
+    const montados: ReactTestRenderer[] = [];
+    act(() => {
+      montados.push(create(<CartaoInstalarPwa onde="inicio" />), create(<ItemInstalarNoMenu />));
+    });
+    act(() => env.winEmissor.disparar('appinstalled', {}));
+    expect(mockAvisar).toHaveBeenCalledTimes(1);
+    expect(mockAvisar).toHaveBeenCalledWith('App instalado ✓', 'sucesso');
+    act(() => montados.forEach((x) => x.unmount()));
   });
 
   it('barra de título do PWA no PC: altura só com o overlay visível, reage ao geometrychange e conta como instalado', () => {

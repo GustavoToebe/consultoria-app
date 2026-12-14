@@ -63,7 +63,7 @@ class ExerciciosDaVersao {
         }
         for (PlanoTreinoVersao v : lista) {
             Map<UUID, Exercicio> exercicios = new HashMap<>();
-            for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).sessoesOuVazio()) {
+            for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).todasAsSessoes()) {
                 for (ConteudoTreino.ExercicioPlano e : s.exerciciosOuVazio()) {
                     if (e.uid() == null) {
                         continue;

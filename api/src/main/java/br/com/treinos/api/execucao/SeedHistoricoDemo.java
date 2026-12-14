@@ -360,7 +360,7 @@ public class SeedHistoricoDemo {
         ConteudoDieta c = criado.rascunho();
         // Como antes, sem ergogênicos nem água do modelo; só as variações passam a ir junto.
         ConteudoDieta comData = new ConteudoDieta(c.objetivo(), inicio.toString(), c.profissional(), c.refeicoes(),
-                c.orientacoes(), c.observacoes(), c.suplementacao(), null, null, c.variacoes());
+                c.orientacoes(), c.observacoes(), c.suplementacao(), null, null, c.variacoes(), c.exibicaoValores());
         PlanoDetalhe<ConteudoDieta> salvo = dietas.salvarRascunho(criado.plano().id(),
                 new SalvarRascunhoRequest<>("Dieta " + modelo.nome(), inicio, fim, comData, criado.plano().versao()));
         dietas.publicar(salvo.plano().id(), new PublicarRequest(salvo.plano().versao(), true), treinador);

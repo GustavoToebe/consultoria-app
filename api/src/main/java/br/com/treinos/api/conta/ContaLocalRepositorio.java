@@ -69,7 +69,7 @@ public class ContaLocalRepositorio {
     /**
      * Webhook e sincronização (contrato 5.3): só uma versão <b>maior</b> que a gravada substitui o snapshot. A conferência
      * está no próprio {@code UPDATE}, então duas entregas simultâneas não deixam a menor ganhar. A linha local sem contratação
-     * (teste gravado aqui antes da Central, V154) é assumida pela primeira gravação, qualquer que seja a versão dela.
+     * (teste gravado aqui antes da Central, V156) é assumida pela primeira gravação, qualquer que seja a versão dela.
      * {@code true} = gravou.
      */
     public boolean aplicarSeMaisNova(DireitosLocais d) {

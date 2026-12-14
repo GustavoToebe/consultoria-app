@@ -3,10 +3,10 @@ id: nov-2026-12-acesso-do-aluno-por-codigo
 data: 2026-12-10
 titulo: "Aluno entra com o código do e-mail, sem convite nem senha"
 tipo: novidade
-destaque: true
+destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "Ao salvar um aluno ativo com e-mail, o acesso ao app já nasce liberado: ele entra com um código de 6 dígitos que chega no e-mail."
 link: /treinador/alunos
 prs: [154, 159, 175, 208, 211]

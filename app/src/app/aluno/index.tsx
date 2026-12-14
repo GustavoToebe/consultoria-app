@@ -13,6 +13,7 @@ import { NivelDoAluno } from '../../aluno/NivelDoAluno';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
+import { AvisoDeAtualizacaoDoAluno } from '../../aluno/inicio/AvisoDeAtualizacaoDoAluno';
 import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
 import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
@@ -25,10 +26,12 @@ import { useDiaDeHojeEmBrasilia } from '../../aluno/useDiaDeHoje';
 import { useDietaDoAluno } from '../../aluno/useDietaDoAluno';
 import { caminhoDaConclusao, caminhoDaSessao } from '../../aluno/useSessaoDoDia';
 import { normalizarTreino } from '../../dominio/editorTreino';
+import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
 import { diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { dietaNoInicio, estadoDoHoje, proximoTreino } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
+import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -65,7 +68,9 @@ export default function InicioAluno() {
   // Data da próxima atualização (lida da cópia do aparelho): no celular, acima do corpo; no computador, na largura de uma coluna.
   const proxima = proximaAtualizacao(atualizacao, hoje);
   const treino = pacote?.pacote.treino ?? null;
-  const conteudo = treino ? normalizarTreino(treino.conteudo) : null;
+  const completo = treino ? normalizarTreino(treino.conteudo) : null;
+  // Treino por semanas: o Início mostra a semana sugerida pela data do início do plano (o da pasta); trocar é na aba Treino.
+  const conteudo = completo && treino ? daSemana(completo, semanaSugerida(quantasSemanas(completo), treino.inicio, hoje)) : null;
   const nome = pacote?.pacote.aluno.nome ?? usuario?.nome ?? null;
   const dietaDoPlano = dieta.dados ? dieta.dados.dieta : undefined;
   // Dieta por dia da semana: o dia de Brasília, relido na virada do dia e na volta do app.
@@ -83,7 +88,7 @@ export default function InicioAluno() {
   // Treino começado hoje e não concluído: sendo o do Hoje, o próprio cartão vira "Continuar treino" (um botão só para o
   // mesmo destino); sendo outro, a faixa aparece. O "Sua semana" segura o "Semana completa" só no primeiro caso: a
   // sessão do Hoje é a que entra na conta da semana; um treino extra de outra divisão não contradiz a comemoração.
-  const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, conteudo, hoje);
+  const andamento = useTreinoEmAndamento(treino?.versaoId ?? null, completo, hoje);
   const andamentoNoHoje = !!andamento && estadoHoje.tipo === 'treino' && estadoHoje.sessao.uid === andamento.sessao.uid;
 
   // Na web larga (`largo`) a vitrine leva o "Ver tudo" no cabeçalho do cartão e o Hoje, a Dieta e a Água ganham o desenho
@@ -108,7 +113,7 @@ export default function InicioAluno() {
         );
       case 'dieta':
         return largo
-          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} />
+          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
           : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />;
       case 'agua': return dietaDoPlano?.conteudo.aguaLitros ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano.conteudo.aguaLitros} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
@@ -140,6 +145,7 @@ export default function InicioAluno() {
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
       <AvisoDePlanoNovo atuais={versoes} />
+      <AvisoDeAtualizacaoDoAluno emTreino={!!andamento} />
       <CartaoContratoPendenteInicio />
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
@@ -195,6 +201,8 @@ export default function InicioAluno() {
           </View>
         )}
       />
+      {/* Depois do corpo: em 390 o botão do treino de hoje continua na primeira tela. Só na web (no Android com APK, o APK). */}
+      <CartaoInstalarPwa onde="inicio" />
     </TelaDoAluno>
   );
 }

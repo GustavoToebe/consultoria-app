@@ -188,7 +188,7 @@ O desenho é expand/contract:
 
 Envio e atraso:
 - `atualizacaoId` é conferido no serviço, sem `@NotNull`. De outro aluno, de pasta que não é a vigente ou apagada pelo `sincronizar`, dá 409 `ATUALIZACAO_NAO_ATUAL`.
-- **Transição: há alunos reais em produção, então a regra "sem compatibilidade antes do primeiro cliente" não vale aqui.** O corpo antigo, com `pastaId` e sem `atualizacaoId` (no envio e no "vou atrasar"), é aceito: `pastaId` continua no DTO, opcional, e o serviço o leva à linha da ocorrência `FIM` daquela pasta, a única que existia antes. Sem `FIM` vivo, ou com a pasta fora da vigente, dá 409 `ATUALIZACAO_NAO_ATUAL`, como hoje. É código de transição, marcado com `shortcut:`. Sai num PR futuro (passo 5), quando os aparelhos já estiverem no app novo.
+- **Transição: há alunos reais em produção, então a regra "sem compatibilidade antes do primeiro cliente" não vale aqui.** O corpo antigo, com `pastaId` e sem `atualizacaoId` (no envio e no "vou atrasar"), é aceito: `pastaId` continua no DTO, opcional, e o serviço o leva à ocorrência principal daquela pasta (a que o aluno vê, a mesma do `GET /aluno/atualizacao`; antes da V153 só existia a do fim). Pasta sem ocorrência, ou fora da vigente, dá 409 `ATUALIZACAO_NAO_ATUAL`, como hoje; pasta de outro aluno, 404. É código de transição, marcado com `shortcut:`. Sai num PR futuro (passo 5), quando os aparelhos já estiverem no app novo.
 - O reenvio do que já foi enviado continua 200 sem alterar nada, e a conferência vem antes da pasta.
 - A liberação continua na véspera, e o formulário continua abrindo pela data original.
 - A nova data do atraso segue a faixa de hoje, da data até 15 dias depois (`RegrasAtualizacao.novaDataValida`, sem mudança). Como a não enviada continua respondível (D11), não há corte pela próxima.
@@ -271,7 +271,7 @@ Isolamento, permissão e auditoria:
   - a V152 só cria o `FIM`, e mudar a lista padrão não mexe em pasta existente;
   - aceitação: com os mesmos dados, Atrasadas, Avisaram atraso, Próximas, Para revisar, os cartões do Início e os Números dão **o mesmo número antes e depois da V152** (teste no passo 1) **e de novo depois da V153 com o código novo** (teste no passo 2).
 - **App antigo durante a troca** (OTA ainda não aplicado ou aba velha da web):
-  - coberto pela D15: o corpo antigo vai para a ocorrência `FIM`, e o rascunho guardado pela pasta é movido para o id da `FIM` na primeira carga do app novo. Nada do que o aluno digitou se perde.
+  - coberto pela D15: o corpo antigo vai para a ocorrência principal da pasta (a que o aluno vê; pasta sem ocorrência dá 409 `ATUALIZACAO_NAO_ATUAL`, pasta de outro aluno 404), e o rascunho guardado pela pasta é movido para o id da principal na primeira carga do app novo. Nada do que o aluno digitou se perde.
 - **Prova em produção:** contagens só de leitura na VPS antes do merge do passo 2 e de novo depois do deploy. Mesmos números = aceitação. Detalhe no passo 2.
 - **Acúmulo de semanais (D11):** um aluno que não responde por semanas fica com várias linhas em Atrasadas. É o comportamento escolhido. O app do aluno mostra uma de cada vez, a mais antiga primeiro.
 - **Tenant e LGPD:**
@@ -298,7 +298,7 @@ Isolamento, permissão e auditoria:
 | D12 | Semanal e mensal a até 3 dias uma da outra | Pula a de intervalo menor (a semanal), como no fim. Prioridade: FIM, DATA, MENSAL, depois SEMANAS com mais semanas | Recomendada; Gustavo ausente, ordem de 11/12 de seguir as recomendações |
 | D13 | Réplica e "copiar para aluno" | A pasta copiada leva os itens da origem (a semanal ligada para a aluna segue no próximo ciclo). A pasta nova do zero e a importada recebem a lista padrão | Recomendada; Gustavo ausente, ordem de 11/12 de seguir as recomendações |
 | D14 | Pulo do fim | Só vale com o item `FIM` vivo na pasta, na faixa fechada `[fim − 3, fim]` | Recomendada; Gustavo ausente, ordem de 11/12 de seguir as recomendações |
-| D15 | Transição para os aparelhos com o app antigo | Corpo antigo (`pastaId` sem `atualizacaoId`) vai para a ocorrência `FIM` da pasta. O rascunho guardado pela pasta passa para o id da `FIM` na primeira carga. Sai no passo 5 | Coordenador, 11/12 (há alunos reais em produção) |
+| D15 | Transição para os aparelhos com o app antigo | Corpo antigo (`pastaId` sem `atualizacaoId`) vai para a ocorrência principal da pasta (pasta sem ocorrência dá 409 `ATUALIZACAO_NAO_ATUAL`; pasta de outro aluno 404). O rascunho guardado pela pasta passa para o id da principal na primeira carga. Sai no passo 5 | Coordenador, 11/12 (há alunos reais em produção) |
 | D16 | `pasta_plano.questionario_id` | Fica sem mapeamento depois da V153 e sai numa migration posterior (passo 5) | Coordenador, 11/12 |
 | D17 | Revisão e ordem | O `revisor` revisa os passos 1 e 2 antes do merge. O passo 3 espera o passo 1 do modo somente leitura (F4, [modo-somente-leitura.md](modo-somente-leitura.md)), porque os dois mexem na Folha da pasta e no `CartaoPlanos` | Coordenador, 11/12 |
 
@@ -350,7 +350,7 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
         - a semanal atrasa e entra em Atrasadas;
         - semanais não enviadas acumulam em Atrasadas, continuam respondíveis e contam nos Números;
         - envio e atraso por `atualizacaoId`, com 409 vindo de outra pasta e reenvio 200;
-        - **o corpo do app antigo (D15):** exatamente `{pastaId, questionarioVersaoId, respostas}` no envio e `{pastaId, novaData, motivo}` no "vou atrasar", sem `atualizacaoId`, vai para a ocorrência `FIM` da pasta (200, linha da `FIM` enviada ou adiada). O teste prova que o Jackson 3 aceita o corpo antigo, sem 400. Pasta sem `FIM` vivo dá 409;
+        - **o corpo do app antigo (D15):** exatamente `{pastaId, questionarioVersaoId, respostas}` no envio e `{pastaId, novaData, motivo}` no "vou atrasar", sem `atualizacaoId`, vai para a ocorrência principal da pasta (200, linha da principal enviada ou adiada). O teste prova que o Jackson 3 aceita o corpo antigo, sem 400. Pasta sem ocorrência dá 409 `ATUALIZACAO_NAO_ATUAL`; pasta de outro aluno, 404;
         - números e abas iguais aos de antes depois da V153, com o mesmo cenário do passo 1;
         - "Desfazer" da planilha com pasta que ganhou período;
         - outra consultoria 404 e sem permissão 403;
@@ -363,7 +363,7 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
       - `dominio/atualizacao.ts` (`rotuloDaAtualizacao`, caminho pelo id, `proximaDaFila`), `dominio/mudancasDaAtualizacao.ts` e `dominio/lembretesAtualizacao.ts`, com os testes;
       - `aluno/atualizacao/useAtualizacao.ts`, `FormularioAtualizacao.tsx` e `lembretes.ts`;
       - `offline/repositorioLocal*.ts` (a chave) e `offline/offline.test.ts`;
-      - **transição do rascunho (D15):** na primeira carga, quando a atualização é a da ocorrência `FIM` e não há rascunho no id dela, o rascunho guardado pela chave da pasta (respostas e `fotosLocais`) é movido para o id e a chave antiga é apagada. Teste em `offline.test.ts` ou no do `useAtualizacao`: o que foi digitado aparece igual depois da troca. Marcado com `shortcut:` e sai no passo 5;
+      - **transição do rascunho (D15):** na primeira carga, quando a atualização é a principal (a cópia salva do painel) e não há rascunho no id dela, o rascunho guardado pela chave da pasta (respostas e `fotosLocais`) é movido para o id e a chave antiga é apagada. Teste em `offline.test.ts` ou no do `useAtualizacao`: o que foi digitado aparece igual depois da troca. Marcado com `shortcut:` e sai no passo 5;
       - `treinador/AtualizacaoDaPasta.tsx` e `treinador/CartaoPastas.tsx` (só trocar o questionário pelo item `FIM`, até o 3);
       - a lista e o detalhe de `app/treinador/atualizacoes/`;
       - `treinador/equipe/acoesAuditoria.ts`.
@@ -382,7 +382,8 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
   - Revisão: `revisor` antes do merge (obrigatória), porque mexe em contrato, tenant e migration.
   - Situação (11/12, worktree `rec-passo2`, sem commit): API, V153 e contrato no app escritos. Verde: aceitação da seção 4 (`AtualizacoesRecorrentesIntegrationTest.numerosDasAbas...`, conferida antes no código antigo com a V152 e de novo no novo com a V153), teste da V153, `OcorrenciasDaPastaTest` (7), `FlywayMigrationIntegrationTest`, `LimpezaDaProducaoIntegrationTest`, `ArquiteturaTest`; app: typecheck, lint dos tocados, jest 764 suítes / 18351 testes, e2e `pasta-e-atualizacao`, `proxima-atualizacao`, `revisao-da-atualizacao`, `leitura-da-atualizacao` e `folha-da-pasta` (175 ok, 2 pulados). Pendente: o `mvn verify` completo achou falhas em `atualizacoes/` (testes que gravavam o questionário em `pasta_plano.questionario_id`, id nulo esperado na pasta sem linha, precisão do instante); corrigidas no teste, falta rodar de novo; o resto do verify não tinha terminado. Não feito: `rotuloDaAtualizacao`, lembretes das `outras`, rótulo do tipo na lista (sem item recorrente em produção antes dos passos 3 e 4).
   - Rollback (revisão de 11/12): não há volta automática. Voltar a imagem da API para antes do passo 2 depois da V153 degrada: as ABERTA vazias que a V153 gravou aparecem no histórico e na exportação do código antigo, o "Desfazer" da planilha fica barrado por elas, e o `NOT NULL` de `item_id` quebra o envio do código antigo (que grava linha sem item). Só correção para frente.
-- [ ] **3. Folha da pasta: cartão "Atualizações"**, `executor-front`. Skill `front-consultoria`. Só começa depois do passo 1 do modo somente leitura (F4) na `main`. Só sobe para produção com a OTA do passo 2 aplicada nos aparelhos, ou com o corpo antigo (`pastaId`) passando a mirar a ocorrência principal (hoje vai à do fim: com item recorrente criado, o app antigo responderia a ocorrência errada ou levaria 422 antes da véspera do fim). — commit: —
+- [x] **3. Folha da pasta: cartão "Atualizações"**, `executor-front`. Skill `front-consultoria`. Só começa depois do passo 1 do modo somente leitura (F4) na `main`. Gate: o corpo antigo (`pastaId`) já vai para a ocorrência principal (pasta sem ocorrência dá 409 `ATUALIZACAO_NAO_ATUAL`; pasta de outro aluno 404), e esse fallback da API tem de subir no MESMO PR do passo 3. — commit: —
+  - Situação (14/12, worktree `wt-feedbacks-rec`, sem commit): feito no código; e2e e `mvn verify` pendentes.
   - Arquivos:
     - `treinador/AtualizacaoDaPasta.tsx`, que vira `AtualizacoesDaPasta.tsx`;
     - `treinador/atualizacoes/FormItemDeAtualizacao.tsx` (novo);
@@ -395,7 +396,8 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
     - remover pede confirmação;
     - só leitura sem `PASTA_ALTERAR`;
     - conferido em 390 e 1280 px, nos temas claro e escuro.
-- [ ] **4. Marca › Acompanhamento: lista padrão**, `executor-front`, depois do 3. — commit: —
+- [x] **4. Marca › Acompanhamento: lista padrão**, `executor-front`, depois do 3. — commit: —
+  - Situação (14/12, worktree `wt-feedbacks-rec`, sem commit): feito no código; e2e e `mvn verify` pendentes.
   - Arquivos:
     - `treinador/marca/FormAcompanhamento.tsx` e `treinador/marca/corpoDaConsultoria.ts`;
     - o teste dos dois;
@@ -420,3 +422,7 @@ Cada passo é um PR. A ordem é 1 → 2 → 3 → 4, e o 5 vem depois.
 ## O que ficou para trás
 - `POUCOS_TREINOS` com semanal: avaliar limite proporcional à janela. Origem: este plano. Próximo responsável: Gustavo decide se entra.
 - Passo 5 (limpeza da transição e `DROP` de `pasta_plano.questionario_id`). Origem: este plano (D15, D16). Próximo responsável: coordenador, quando os aparelhos estiverem no app novo.
+- `revisarNaFolha`/`destaque` (`CartaoPastas.tsx`, ~207) ainda segue a lógica de uma atualização por pasta. Origem: revisão do lote 2A (14/12). Próximo responsável: coordenador.
+- O estado do feedback "Enviado · o aluno ainda não leu" e o "Ver questionário do período" saíram da Folha da pasta: confirmar com o plano do passo 3 se voltam. Origem: revisão do lote 2A (14/12). Próximo responsável: coordenador (com o Gustavo, se for decisão de tela).
+- O fallback do corpo antigo para a principal (API) tem de subir no MESMO PR do passo 3. Origem: revisão do lote 2A (14/12). Próximo responsável: coordenador, no PR.
+- A proteção de reenvio do corpo antigo (10 min, `AtualizacaoService.reenvioDoCorpoAntigo`) pode engolir o envio de uma segunda ocorrência vencida com respostas idênticas (fica ABERTA até passar a janela; nunca grava A em B). Sai com o corpo legado no passo 5. Origem: revisão do lote 2A (14/12). Próximo responsável: coordenador.

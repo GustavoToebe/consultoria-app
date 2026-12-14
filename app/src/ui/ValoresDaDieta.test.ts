@@ -1,6 +1,6 @@
 import { somar } from '../dominio/dieta';
 import type { ItemDieta } from '../api/tipos';
-import { fibraParcial, kcalComParcial, textoDaFibra, valoresPorExtenso } from './ValoresDaDieta';
+import { fibraParcial, kcalComParcial, macrosParciais, textoDaFibra, valoresPorExtenso } from './ValoresDaDieta';
 
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({}) }));
 jest.mock('./Texto', () => ({ Texto: () => null }));
@@ -64,5 +64,17 @@ describe('kcal e macros parciais', () => {
 
   it('item sozinho nunca é parcial', () => {
     expect(kcalComParcial(somar([item({})]))).toBe('— kcal');
+  });
+});
+
+/** Dieta "Sem kcal" do aluno (D1 de 14/12): a kcal some também do leitor; o parcial passa a ser só o dos macros. */
+describe('sem kcal', () => {
+  it('o leitor não ouve a kcal', () => {
+    expect(valoresPorExtenso({ ...macros, fibra: null }, true)).toBe('proteína 1,0 g, carboidrato 2,0 g, gordura 3,0 g, fibra sem dado');
+  });
+  it('macrosParciais ignora a kcal', () => {
+    expect(macrosParciais({ ...macros, parcial: { kcal: true } })).toBe(false);
+    expect(macrosParciais({ ...macros, parcial: { gordura: true } })).toBe(true);
+    expect(macrosParciais(macros)).toBe(false);
   });
 });

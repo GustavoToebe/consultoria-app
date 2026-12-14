@@ -1,4 +1,4 @@
-import { CalendarDays, Copy, Trash2 } from 'lucide-react-native';
+import { CalendarDays, CalendarPlus, Copy, Layers, Trash2 } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -12,10 +12,20 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { AbasDeVariacao } from './AbasDeVariacao';
 import { FaixaDaSemana } from './FaixaDaSemana';
+
+const SEM_VARIACAO: ItemComIcone[] = [
+  { icone: CalendarDays, texto: 'A mesma dieta vale em todos os dias.' },
+  { icone: CalendarPlus, texto: 'Para refeições diferentes em alguns dias, crie uma variação.' },
+];
+const COMO_VALEM: ItemComIcone[] = [
+  { icone: CalendarDays, texto: 'Cada variação tem as próprias refeições e vale nos dias marcados.' },
+  { icone: Layers, texto: 'Orientações, observações, suplementação e água valem para todas.' },
+];
 
 const nomeDe = (v: VariacaoDaDieta) => v.rotulo.trim() || 'Variação sem nome';
 const limiteDe = (c: ConteudoDieta) => (c.variacoes.length >= LIMITE_DE_VARIACOES ? `No máximo ${LIMITE_DE_VARIACOES} variações, uma por dia.` : null);
@@ -46,7 +56,7 @@ export function VariacoesDaDieta({ conteudo: c, aberta, aoAbrir, alterar, comDes
       <View style={estilos.convite}>
         <View style={estilos.textoDoConvite}>
           <Texto variante="rotulo" nivel={3}>Dias da semana</Texto>
-          <Texto variante="suave">A mesma dieta vale em todos os dias. Para refeições diferentes em alguns dias, crie uma variação.</Texto>
+          <ListaComIcones itens={SEM_VARIACAO} />
         </View>
         <Botao rotulo="Criar variação por dia" tipo="acao" Icone={CalendarDays} aoTocar={() => {
           const dividida = dividirPorDia(c);
@@ -75,7 +85,7 @@ export function VariacoesDaDieta({ conteudo: c, aberta, aoAbrir, alterar, comDes
   return (
     <View style={estilos.secao}>
       <Texto variante="rotulo" nivel={3}>{`Dias da semana · ${nomeDe(aberta)}`}</Texto>
-      <Texto variante="suave">Cada variação tem as próprias refeições e vale nos dias marcados. Orientações, observações, suplementação e água valem para todas.</Texto>
+      <ListaComIcones itens={COMO_VALEM} />
       <View style={estilos.linha}>
         <View style={estilos.nome}>
           <Campo

@@ -94,7 +94,7 @@ public class ProvisionamentoService {
             usuarioId = treinador.usuarioId();
             situacao = "VINCULADO";
             var direitos = contas.direitos(consultoriaId);
-            // Linha local sem contratação (teste gravado aqui, V154): a contratação a assume (aplicarSeMaisNova grava o id).
+            // Linha local sem contratação (teste gravado aqui, V156): a contratação a assume (aplicarSeMaisNova grava o id).
             if (direitos.isPresent() && direitos.get().contratacaoId() != null && !direitos.get().contratacaoId().equals(r.contratacaoId())) {
                 throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
             }

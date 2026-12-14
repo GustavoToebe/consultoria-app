@@ -75,7 +75,7 @@ public class DireitosService {
         return gravar(d.tenantId(), d, existente) ? Efeito.APLICADO : Efeito.CONFIRMADO;
     }
 
-    /** A linha local sem contratação (teste gravado aqui, V154) é assumida pela da Central; com contratação, tem de ser a mesma. */
+    /** A linha local sem contratação (teste gravado aqui, V156) é assumida pela da Central; com contratação, tem de ser a mesma. */
     static boolean daContratacao(DireitosLocais existente, DireitosInstancia d) {
         return existente.contratacaoId() == null || existente.contratacaoId().equals(d.contratacaoId());
     }

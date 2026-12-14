@@ -702,7 +702,7 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao() throws Exception {
-        // PUT de direitos: a linha sem contratação (V154) é assumida mesmo com versão local maior; depois, outra contratação é 409.
+        // PUT de direitos: a linha sem contratação (V156) é assumida mesmo com versão local maior; depois, outra contratação é 409.
         UUID contratacao = UUID.randomUUID();
         UUID tenant = UUID.fromString(provisionar(contratacao, ApiDeTeste.emailUnico("admin")).path("tenantId").asString());
         String caminho = "/integracao/v1/instancias/" + tenant + "/direitos";

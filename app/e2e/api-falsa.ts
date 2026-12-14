@@ -102,8 +102,11 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/atividade-recente': { corpo: { itens: [] } },
     // "O que mudou" da revisão da atualização compara com o histórico do aluno: nenhuma anterior nos testes que não conferem isso.
     'GET /alunos/{id}/atualizacoes': { corpo: [] },
+    'GET /pastas/{id}/atualizacoes': { corpo: [] },
     // O selo "Vigente" da Folha da pasta (e o cartão de frequência) perguntam isto; nenhuma vigente nos testes que não conferem.
     'GET /alunos/{id}/pastas/vigente': { corpo: { pasta: null } },
+    // Os números do menu do treinador (pontos de Atualizações e Interessados); nada nos testes que não conferem isso.
+    'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0 } },
     // O número das abas de Atualizações (os mesmos filtros da lista); zero nos testes que não conferem isso.
     'GET /atualizacoes/contagens': { corpo: { PARA_REVISAR: 0, ATRASADAS: 0, AVISARAM_ATRASO: 0, PROXIMAS: 0 } },
     // Alertas de troca (Início e ficha): nenhuma troca nos testes que não conferem isso.

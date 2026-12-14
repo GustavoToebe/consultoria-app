@@ -85,6 +85,10 @@ public class ValidadorDieta {
                 || agua.stripTrailingZeros().scale() > 1)) {
             c.erro("aguaLitros", "Água por dia entre 0,1 e 20 litros, com no máximo uma casa decimal.");
         }
+        // Mensagem fixa: o valor recebido nunca volta na resposta.
+        if (!ConteudoDieta.EXIBICOES_DE_VALORES.contains(conteudo.exibicaoValores())) {
+            c.erro("exibicaoValores", "Exibição dos valores precisa ser COMPLETO, SEM_KCAL ou SO_QUANTIDADES.");
+        }
         dataDeInicio(c, conteudo.dataInicio(), hoje);
         if (inicio != null && fim != null && fim.isBefore(inicio)) {
             c.aviso("fim", "O fim do período é antes do início.");
@@ -223,6 +227,9 @@ public class ValidadorDieta {
         uid(c, uids, item.uid(), ci);
         if (item.nome() == null || item.nome().isBlank()) {
             c.erro(ci + ".nome", "Item sem nome.");
+        } else if (item.nome().length() > ConteudoDieta.NOME_DO_ITEM_MAXIMO) {
+            // Só o limite: o nome mostrado é do treinador e nunca vai para a mensagem.
+            c.erro(ci + ".nome", "Nome do item com até " + ConteudoDieta.NOME_DO_ITEM_MAXIMO + " caracteres.");
         }
         if (item.quantidade() == null || item.quantidade().signum() <= 0) {
             c.erro(ci + ".quantidade", "Quantidade precisa ser maior que zero.");
@@ -241,6 +248,60 @@ public class ValidadorDieta {
             if (valor != null && (valor.signum() < 0 || valor.compareTo(MAXIMO) > 0)) {
                 c.erro(ci, "Valores nutricionais precisam ficar entre 0 e 99999.");
                 break;
+            }
+        }
+        medidaCaseira(c, item, ci);
+        substitutos(c, item, ci);
+    }
+
+    /**
+     * Medida caseira (D4): só junto da quantidade dela, maior que zero, e só em item de g ou ml, porque {@code quantidade}
+     * é o peso real que a medida representa. Nada é recalculado: a quantidade fica a que veio. Mensagens fixas.
+     */
+    private static void medidaCaseira(ResultadoValidacao.Coletor c, Item item, String ci) {
+        if (item.medidaCaseira() == null) {
+            if (item.medidaCaseiraQtd() != null) {
+                c.erro(ci + ".medidaCaseira", "Informe a medida caseira da quantidade.");
+            }
+            return;
+        }
+        if (item.medidaCaseira().length() > ConteudoDieta.MEDIDA_CASEIRA_MAXIMO) {
+            c.erro(ci + ".medidaCaseira", "Medida caseira com até " + ConteudoDieta.MEDIDA_CASEIRA_MAXIMO + " caracteres.");
+        }
+        if (item.medidaCaseiraQtd() == null || item.medidaCaseiraQtd().signum() <= 0
+                || item.medidaCaseiraQtd().compareTo(MAXIMO) > 0) {
+            c.erro(ci + ".medidaCaseiraQtd", "Quantidade da medida caseira precisa ser maior que zero.");
+        }
+        // List.of(...).contains(null) lança NPE (viraria 500): unidade nula com medida é o mesmo erro de validação.
+        if (item.unidade() == null || !List.of("g", "ml").contains(item.unidade())) {
+            c.erro(ci + ".unidade", "Com medida caseira, a quantidade fica em g ou ml.");
+        }
+    }
+
+    /** Substitutos (D3): até 6, com nome e quantidade, sem repetir o alimento nem usar o do próprio item. */
+    private static void substitutos(ResultadoValidacao.Coletor c, Item item, String ci) {
+        List<ConteudoDieta.Substituto> lista = item.substitutos();
+        if (lista.size() > ConteudoDieta.SUBSTITUTOS_MAXIMO) {
+            c.erro(ci + ".substitutos", "Até " + ConteudoDieta.SUBSTITUTOS_MAXIMO + " substitutos por alimento.");
+        }
+        Set<UUID> alimentos = new HashSet<>();
+        if (item.alimentoId() != null) {
+            alimentos.add(item.alimentoId());
+        }
+        for (int s = 0; s < lista.size(); s++) {
+            ConteudoDieta.Substituto sub = lista.get(s);
+            String cs = ci + ".substitutos[" + s + "]";
+            if (sub.nome() == null || sub.nome().isBlank()) {
+                c.erro(cs + ".nome", "Substituto sem nome.");
+            }
+            if (sub.quantidade() == null || sub.quantidade().signum() <= 0 || sub.quantidade().compareTo(MAXIMO) > 0) {
+                c.erro(cs + ".quantidade", "Quantidade do substituto precisa ser maior que zero.");
+            }
+            if (sub.unidade() == null || !List.of("g", "ml", "un").contains(sub.unidade())) {
+                c.erro(cs + ".unidade", "Unidade precisa ser g, ml ou un.");
+            }
+            if (sub.alimentoId() != null && !alimentos.add(sub.alimentoId())) {
+                c.erro(cs + ".alimentoId", "Substituto repetido ou igual ao próprio alimento.");
             }
         }
     }

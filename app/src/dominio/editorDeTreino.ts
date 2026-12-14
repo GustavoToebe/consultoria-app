@@ -88,7 +88,9 @@ export interface PrimeiraPendencia {
   total: number;
   caminho: string;
   mensagem: string;
-  /** Índice e uid da sessão; nulos quando o erro não é de uma sessão (período, plano sem sessão). */
+  /** Semana do erro (`semanas[w].…`, treino por semanas); nula sem a separação ou quando o erro não é de uma sessão. */
+  semana: number | null;
+  /** Índice (dentro da semana, se houver) e uid da sessão; nulos quando o erro não é de uma sessão (período, plano sem sessão). */
   sessao: number | null;
   sessaoUid: string | null;
   exercicio: number | null;
@@ -101,32 +103,36 @@ export interface PrimeiraPendencia {
   campo: string;
 }
 
-const CAMINHO_DA_SESSAO = /^sessoes\[(\d+)\](?:\.exercicios\[(\d+)\])?(?:\.(.+))?$/;
+const CAMINHO_DA_SESSAO = /^(?:semanas\[(\d+)\]\.)?sessoes\[(\d+)\](?:\.exercicios\[(\d+)\])?(?:\.(.+))?$/;
 const CAMINHO_DA_SERIE = /^series\[(\d+)\](?:\.(.+))?$/;
 
 /**
  * Onde fica a primeira pendência de `erros` (na ordem em que a validação os devolve, a mesma que `ir ao primeiro` usa) para
- * selecionar sessão, exercício e bloco e focar o campo. Sem erro, `null`. Índice que não existe mais no conteúdo vira `null`.
+ * selecionar semana, sessão, exercício e bloco e focar o campo. `conteudo` é o plano inteiro (com `semanas`, o caminho é
+ * `semanas[w].sessoes[i]…`). Sem erro, `null`. Índice que não existe mais no conteúdo vira `null`.
  */
-export function primeiraPendencia(conteudo: Pick<ConteudoTreino, 'sessoes'>, erros: readonly Problema[]): PrimeiraPendencia | null {
+export function primeiraPendencia(conteudo: Pick<ConteudoTreino, 'sessoes' | 'semanas'>, erros: readonly Problema[]): PrimeiraPendencia | null {
   const erro = erros[0];
   if (!erro) return null;
   const base: PrimeiraPendencia = {
     total: erros.length, caminho: erro.caminho, mensagem: erro.mensagem, campo: erro.caminho,
-    sessao: null, sessaoUid: null, exercicio: null, exercicioUid: null, serie: null, serieUid: null, bloco: null,
+    semana: null, sessao: null, sessaoUid: null, exercicio: null, exercicioUid: null, serie: null, serieUid: null, bloco: null,
   };
   const m = CAMINHO_DA_SESSAO.exec(erro.caminho);
-  const sessao = m ? conteudo.sessoes[Number(m[1])] : undefined;
+  // Sem `daSemana`: ela prende o índice na última semana, e uma semana que não existe tem de dar `null`.
+  const sessoes = m?.[1] === undefined ? conteudo.sessoes : conteudo.semanas?.[Number(m[1])]?.sessoes;
+  const sessao = m ? sessoes?.[Number(m[2])] : undefined;
   if (!m || !sessao) return base;
-  base.sessao = Number(m[1]);
+  base.semana = m[1] === undefined ? null : Number(m[1]);
+  base.sessao = Number(m[2]);
   base.sessaoUid = sessao.uid;
-  base.campo = m[3] ?? 'sessao';
-  const exercicio = m[2] === undefined ? undefined : sessao.exercicios[Number(m[2])];
+  base.campo = m[4] ?? 'sessao';
+  const exercicio = m[3] === undefined ? undefined : sessao.exercicios[Number(m[3])];
   if (!exercicio) return base;
-  base.exercicio = Number(m[2]);
+  base.exercicio = Number(m[3]);
   base.exercicioUid = exercicio.uid;
-  base.campo = m[3] ?? 'exercicio';
-  const s = m[3] ? CAMINHO_DA_SERIE.exec(m[3]) : null;
+  base.campo = m[4] ?? 'exercicio';
+  const s = m[4] ? CAMINHO_DA_SERIE.exec(m[4]) : null;
   const serie = s ? exercicio.series[Number(s[1])] : undefined;
   if (!s || !serie) return base;
   base.serie = Number(s[1]);

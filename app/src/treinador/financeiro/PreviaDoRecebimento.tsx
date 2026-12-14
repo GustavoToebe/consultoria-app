@@ -1,4 +1,4 @@
-import { Copy, CreditCard, ExternalLink, QrCode, type LucideIcon } from 'lucide-react-native';
+import { Copy, CreditCard, ExternalLink, Link2, QrCode, ShieldCheck, Smartphone, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { ProvedorDaPrevia } from '../../ui/emPrevia';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 
@@ -54,6 +55,12 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
   const cobranca = cobrancaDeExemplo(hojeEmBrasilia());
   const nomeDaPlataforma = OPCOES_VER_COMO.find((o) => o.valor === verComo)?.rotulo ?? 'Web';
   const celular = avisoDoCelular(chaves);
+  // Os avisos de sempre, embaixo do aparelho: um por item, com ícone (14/12, `ui/ListaComIcones`).
+  const avisos: ItemComIcone[] = [
+    ...(previa.notaDoLinkProprio ? [{ icone: Link2, texto: AVISO_DO_LINK_PROPRIO }] : []),
+    ...(celular ? [{ icone: Smartphone, texto: celular }] : []),
+    { icone: ShieldCheck, texto: AVISO_SEM_DINHEIRO },
+  ];
   const resumo = `Prévia ${verComo === 'web' ? 'na web' : `no ${nomeDaPlataforma}`}: mensalidade em aberto. ${previa.modo === 'informar'
     ? 'Só o valor e o vencimento, sem botão de pagamento.'
     : previa.botoes.length > 0 ? `Botões: ${previa.botoes.join(', ')}.` : previa.combinar ?? ''}`;
@@ -101,11 +108,7 @@ export function PreviaDoRecebimento({ estado, comInfinitePay, infinitePayConfigu
             {previa.faltam.map((f) => <Texto key={f} variante="pequeno" cor={cores.texto}>{f}</Texto>)}
           </View>
         ) : null}
-        <View style={[estilos.notas, estilos.naBase]}>
-          {previa.notaDoLinkProprio ? <Texto variante="pequeno">{AVISO_DO_LINK_PROPRIO}</Texto> : null}
-          {celular ? <Texto variante="pequeno">{celular}</Texto> : null}
-          <Texto variante="pequeno">{AVISO_SEM_DINHEIRO}</Texto>
-        </View>
+        <View style={estilos.naBase}><ListaComIcones itens={avisos} /></View>
       </View>
     </Cartao>
   );

@@ -35,6 +35,9 @@ jest.mock('../../ui/EscolhaSuspensa', () => ({
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   EscolhaSuspensa: ({ rotulo, valor }: { rotulo: string; valor: string }) => require('react').createElement(require('react-native').View, { accessibilityLabel: `suspensa ${rotulo}: ${valor}` }),
 }));
+// A folha de substituto (busca da biblioteca) puxa o AsyncStorage pelo Passeio; aqui ela nunca abre.
+jest.mock('./FolhaAlimentos', () => ({ FolhaAlimentos: () => null }));
+jest.mock('./FolhaMedidaCaseira', () => ({ FolhaMedidaCaseira: () => null }));
 jest.mock('../biblioteca/AbaAlimentos', () => ({ UNIDADES: [{ valor: 'g', rotulo: 'g' }, { valor: 'ml', rotulo: 'ml' }, { valor: 'un', rotulo: 'un' }] }));
 jest.mock('./CampoDaQuantidade', () => ({ CampoDaQuantidade: () => campoFalso({ rotulo: 'Quantidade' }) }));
 jest.mock('../FolhaDeAcoes', () => ({

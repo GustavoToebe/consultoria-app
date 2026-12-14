@@ -34,6 +34,7 @@ import { BlocoDeBaixo } from './BarraAoRolar';
 import { ProvedorDoFundoDaArea } from './fundoDaArea';
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { FAMILIAS } from './MarcaTitulo';
+import { useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { ROLAGEM_DO_MENU, useAlvoDoPasseio } from './Passeio';
 import { propsDeLink } from './propsDeLink';
 import { sobre } from './sobre';
@@ -574,7 +575,8 @@ function MarcaDoMenu({ marca }: { marca: Marca | null }) {
   const { cores, marca: cor, sobreMarca } = useTema();
   const [larga, setLarga] = useState(false);
   const nome = marca?.nome?.trim() || NOME_DO_PRODUTO;
-  const fonte = marca?.fonteTitulo && marca.fonteTitulo !== 'PADRAO' ? FAMILIAS[marca.fonteTitulo] : undefined;
+  const familia = marca?.fonteTitulo && marca.fonteTitulo !== 'PADRAO' ? FAMILIAS[marca.fonteTitulo] : undefined;
+  const fonte = useFamiliaCarregada(familia);
   const metal = marca?.fonteTitulo === 'METAL';
   return (
     <View style={estilos.marca} {...(larga ? { accessibilityRole: 'image' as const, accessibilityLabel: nome } : null)}>

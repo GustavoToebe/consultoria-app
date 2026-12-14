@@ -1,3 +1,4 @@
+import { ClipboardPaste, Layers, ListChecks, Video } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,10 +9,18 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { LIMITE_DO_TEXTO_COLADO } from '../treino/FolhaImportarDeTexto';
 
 const EXEMPLO = 'Aquecimento\n1. Gato-camelo – 2x10\n2. Rotação torácica: 10 repetições cada lado\n\nMobilidade de quadril\n- 90/90 de quadril 2x8\nhttps://youtu.be/…';
+
+const COMO_COLAR: ItemComIcone[] = [
+  { icone: ClipboardPaste, texto: 'Copie a mobilidade do PDF, do Google Docs ou do Word e cole aqui.' },
+  { icone: Layers, texto: 'Reconhecemos seções (Aquecimento, Dia A…).' },
+  { icone: ListChecks, texto: 'Reconhecemos itens com a prescrição, como “Gato-camelo – 2x10”.' },
+  { icone: Video, texto: 'Reconhecemos o link do YouTube na linha do item ou na de baixo.' },
+];
 
 /**
  * Colar mobilidade (11/12, o "Colar treino" da mobilidade; a Folha do treino não foi generalizada): o treinador cola o texto
@@ -43,9 +52,7 @@ export function FolhaColarMobilidade({ conteudo, aoFechar, aoTrazer }: {
           <Botao rotulo={substitui ? 'Trazer para o editor' : 'Adicionar ao plano'} aoTocar={() => aoTrazer(secoes)} desabilitado={secoes.length === 0} motivo={motivo} />
         </>
       }>
-      <Texto variante="suave">
-        Copie a mobilidade do PDF, do Google Docs ou do Word e cole aqui. Reconhecemos seções (Aquecimento, Dia A…), itens com a prescrição como “Gato-camelo – 2x10” e o link do YouTube na linha do item ou na de baixo.
-      </Texto>
+      <ListaComIcones itens={COMO_COLAR} />
       <Campo
         rotulo="Texto da mobilidade"
         valor={texto}

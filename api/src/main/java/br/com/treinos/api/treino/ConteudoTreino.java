@@ -22,18 +22,37 @@ import java.util.function.Supplier;
  * <p>Quatro conceitos separados: o <b>tipo</b> da série (o papel dela, um código da metodologia), a <b>técnica</b> (a
  * forma de executar), a <b>prescrição</b> (repetições, carga, esforço, descanso) e a <b>execução</b> do exercício
  * (cadência, isometria). A carga e o esforço não se misturam: RIR/RPE é esforço, nunca uma forma de carga.</p>
+ *
+ * <p>Treino por semanas (docs/planos/treino-semanas-14-12.md): com uma semana só, as sessões ficam em {@code sessoes} e
+ * {@code semanas} não aparece no JSON; com 2 a {@value #MAXIMO_DE_SEMANAS} semanas, cada uma leva as suas sessões em
+ * {@code semanas[i].sessoes} e {@code sessoes} fica vazia. Quem lê o plano inteiro usa {@link #todasAsSessoes()}; os
+ * uids não repetem entre semanas (o registro do aluno é por uid).</p>
  */
 public record ConteudoTreino(
         @Size(max = 200) String objetivo,
         @Size(max = 8000) String orientacoes,
         @NotNull @Size(max = 20) List<@Valid @NotNull Sessao> sessoes,
-        @Valid Metodologia metodologia) {
+        @Valid Metodologia metodologia,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) @Size(max = MAXIMO_DE_SEMANAS) List<@Valid @NotNull Semana> semanas) {
+
+    public static final int MAXIMO_DE_SEMANAS = 8;
 
     public record Metodologia(UUID id, @Size(max = 120) String nome,
                               @NotNull ConfiguracaoConsultoria configuracao) { }
 
+    /** Uma semana do treino separado por semanas: só as sessões dela (o nome na tela é "Semana N", pela posição). */
+    public record Semana(@NotNull @Size(max = 20) List<@Valid @NotNull Sessao> sessoes) {
+        public List<Sessao> sessoesOuVazio() {
+            return sessoes == null ? List.of() : sessoes;
+        }
+    }
+
     public ConteudoTreino(String objetivo, String orientacoes, List<Sessao> sessoes) {
-        this(objetivo, orientacoes, sessoes, null);
+        this(objetivo, orientacoes, sessoes, null, null);
+    }
+
+    public ConteudoTreino(String objetivo, String orientacoes, List<Sessao> sessoes, Metodologia metodologia) {
+        this(objetivo, orientacoes, sessoes, metodologia, null);
     }
 
     public static final String TREINO = "TREINO";
@@ -966,6 +985,51 @@ public record ConteudoTreino(
         return sessoes == null ? List.of() : sessoes;
     }
 
+    public List<Semana> semanasOuVazio() {
+        return semanas == null ? List.of() : semanas;
+    }
+
+    /** O plano está separado por semanas (2 ou mais; uma só não conta: as sessões dela ficam na raiz). */
+    public boolean temSemanas() {
+        return !semanasOuVazio().isEmpty();
+    }
+
+    /**
+     * Todas as sessões do plano, de todas as semanas, na ordem (semana 1 primeiro). É o que lê quem olha o plano inteiro:
+     * publicação, índice da versão, exercícios da biblioteca, nomes das sessões. Quem quer só uma semana usa
+     * {@link #semanasOuVazio()}.
+     */
+    public List<Sessao> todasAsSessoes() {
+        return temSemanas() ? semanasOuVazio().stream().flatMap(w -> w.sessoesOuVazio().stream()).toList() : sessoesOuVazio();
+    }
+
+    /**
+     * Cada sessão com o caminho dela no conteúdo ({@code sessoes[i]} ou {@code semanas[w].sessoes[i]}), na ordem: o
+     * caminho é o do {@code fieldErrors} do 422, que o app usa para achar o item.
+     */
+    public Map<String, Sessao> sessoesPorCaminho() {
+        Map<String, Sessao> mapa = new LinkedHashMap<>();
+        List<Sessao> raiz = sessoesOuVazio();
+        for (int i = 0; i < raiz.size(); i++) {
+            mapa.put("sessoes[" + i + "]", raiz.get(i));
+        }
+        List<Semana> lista = semanasOuVazio();
+        for (int w = 0; w < lista.size(); w++) {
+            List<Sessao> doSemana = lista.get(w).sessoesOuVazio();
+            for (int i = 0; i < doSemana.size(); i++) {
+                mapa.put("semanas[" + w + "].sessoes[" + i + "]", doSemana.get(i));
+            }
+        }
+        return mapa;
+    }
+
+    /** Mesmo treino com cada sessão trocada por {@code f}, na raiz e em todas as semanas (a estrutura fica). */
+    public ConteudoTreino comSessoes(java.util.function.UnaryOperator<Sessao> f) {
+        List<Semana> novasSemanas = semanas == null ? null
+                : semanas.stream().map(w -> new Semana(w.sessoesOuVazio().stream().map(f).toList())).toList();
+        return new ConteudoTreino(objetivo, orientacoes, sessoesOuVazio().stream().map(f).toList(), metodologia, novasSemanas);
+    }
+
     /**
      * Cópia com todos os uids novos: receita aplicada, plano copiado ou replicado. As referências entre uids
      * ({@code grupos[].uid} e {@code grupoUid} dos exercícios) são remapeadas para os uids novos; uma referência que não
@@ -977,19 +1041,18 @@ public record ConteudoTreino(
 
     /** Mesmo treino com cada exercício trocado por {@code f} (sessões, grupos e o resto ficam como estão). */
     public ConteudoTreino comExercicios(java.util.function.UnaryOperator<ExercicioPlano> f) {
-        List<Sessao> novas = sessoesOuVazio().stream().map(s -> new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(),
+        return comSessoes(s -> new Sessao(s.uid(), s.nome(), s.diaSemana(), s.tipo(),
                 s.frequenciaSemanal(), s.observacao(), s.cardio(),
-                s.exercicios() == null ? null : s.exercicios().stream().map(f).toList(), s.grupos())).toList();
-        return new ConteudoTreino(objetivo, orientacoes, novas, metodologia);
+                s.exercicios() == null ? null : s.exercicios().stream().map(f).toList(), s.grupos()));
     }
 
     /** Mesmo treino com outra metodologia (a cópia das regras que acompanha o plano). */
     public ConteudoTreino comMetodologia(Metodologia nova) {
-        return new ConteudoTreino(objetivo, orientacoes, sessoes, nova);
+        return new ConteudoTreino(objetivo, orientacoes, sessoes, nova, semanas);
     }
 
     private ConteudoTreino comUids(Supplier<UUID> novo) {
-        List<Sessao> novas = sessoesOuVazio().stream().map(s -> {
+        return comSessoes(s -> {
             Map<UUID, UUID> gruposNovos = new HashMap<>();
             List<Grupo> grupos = s.grupos() == null ? null : s.grupos().stream().map(g -> {
                 UUID uid = novo.get();
@@ -1004,8 +1067,7 @@ public record ConteudoTreino(
             }).toList();
             return new Sessao(novo.get(), s.nome(), s.diaSemana(), s.tipo(), s.frequenciaSemanal(), s.observacao(),
                     s.cardio(), exercicios, grupos);
-        }).toList();
-        return new ConteudoTreino(objetivo, orientacoes, novas, metodologia);
+        });
     }
 
     /** Séries com uid novo. */

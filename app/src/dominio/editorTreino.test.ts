@@ -494,6 +494,19 @@ describe('receita de semana e cópia com uids novos', () => {
     expect(novo.sessoes[0].grupos).toEqual([]);
   });
 
+  it('receita separada por semanas traz só a Semana 1, com uids novos e sem semanas no resultado', () => {
+    const atual = normalizarTreino({ objetivo: 'Secar', sessoes: [] });
+    const receita = { sessoes: [], semanas: [
+      { sessoes: [{ uid: 'w1', nome: 'Treino A', diaSemana: 1, tipo: 'TREINO', exercicios: [] }] },
+      { sessoes: [{ uid: 'w2', nome: 'Treino B', diaSemana: 2, tipo: 'TREINO', exercicios: [] }] },
+    ] };
+    const novo = aplicarReceitaDePlano(atual, receita);
+    expect(novo.sessoes.map((s) => s.nome)).toEqual(['Treino A']);
+    expect(novo.sessoes[0].uid).not.toBe('w1');
+    expect(novo.semanas).toBeUndefined();
+    expect(novo.objetivo).toBe('Secar');
+  });
+
   it('os grupos e o grupoUid dos exercícios acompanham os uids novos', () => {
     const copia = comUidsNovos(conteudoComGrupos());
     const [s] = copia.sessoes;

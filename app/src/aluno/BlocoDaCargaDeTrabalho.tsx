@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, CircleHelp, TrendingUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, CircleHelp, Layers, Percent, Target, TrendingUp } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { StepperDeCarga } from '../ui/AjusteDeCarga';
 import { useCorDaSerie } from '../ui/CamadaDaSerie';
 import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
+import { ListaComIcones } from '../ui/ListaComIcones';
 import { Selo } from '../ui/Selo';
 import { sobre } from '../ui/sobre';
 import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
@@ -125,18 +126,13 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
       {/* Em `texto`, não no suave (C15, 08/12: a última carga "apagada" não se lia no celular). */}
       <Texto numerico variante="pequeno" cor={cores.texto}>{textoDoUltimoRegistro(ultima, unidade)}</Texto>
       <Folha visivel={ajuda} titulo="Carga de trabalho de hoje" aoFechar={() => abrirAjuda(false)}>
-        <View style={estilos.ajuda}>
-          <Texto>
-            {`É o ponto de partida do dia${valorKg == null && base != null ? '; sem nada aqui, as séries em % saem do último registro e a série de trabalho sugere a progressão' : ''}.`}
-          </Texto>
-          <Texto>{`Depois que você registrar a ${tipoTrabalho} nesta sessão (marcando a série como feita), as séries em "% da ${tipoTrabalho}" passam a sair dela.`}</Texto>
-          {textoDaProgressao ? (
-            <Texto>{`${textoDaProgressao} Use − e + ou digite ${placas ? 'outro número de placas' : 'outra carga'} se quiser fixar a base do dia.`}</Texto>
-          ) : null}
-          {placas ? (
-            <Texto>{`Em placas, a base do dia é o número de placas × o peso da placa (${textoDaCarga(placas.pesoKg, unidade)}). − e + andam 1 placa.`}</Texto>
-          ) : null}
-        </View>
+        {/* Uma ideia por item (regra da lista com ícones, 14/12); as frases são as de antes, inteiras. */}
+        <ListaComIcones itens={[
+          { icone: Target, texto: `É o ponto de partida do dia${valorKg == null && base != null ? '; sem nada aqui, as séries em % saem do último registro e a série de trabalho sugere a progressão' : ''}.` },
+          { icone: Percent, texto: `Depois que você registrar a ${tipoTrabalho} nesta sessão (marcando a série como feita), as séries em "% da ${tipoTrabalho}" passam a sair dela.` },
+          ...(textoDaProgressao ? [{ icone: TrendingUp, texto: `${textoDaProgressao} Use − e + ou digite ${placas ? 'outro número de placas' : 'outra carga'} se quiser fixar a base do dia.` }] : []),
+          ...(placas ? [{ icone: Layers, texto: `Em placas, a base do dia é o número de placas × o peso da placa (${textoDaCarga(placas.pesoKg, unidade)}). − e + andam 1 placa.` }] : []),
+        ]} />
       </Folha>
     </View>,
   );
@@ -154,7 +150,6 @@ const estilos = StyleSheet.create({
   valor: { fontFamily: fontes.monoSemi },
   minimizar: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   stepper: { maxWidth: 360 },
-  ajuda: { gap: espaco(1.5) },
   comAviso: { gap: espaco(1) },
   aviso: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   iconeDoAviso: { paddingTop: 1, flexShrink: 0 },

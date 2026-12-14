@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { Calculator, Check, ListFilter } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -24,6 +24,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { focarPrimeiroComErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { CampoMoeda } from './comum';
@@ -32,6 +33,11 @@ type Etapa = 1 | 2 | 3;
 const NOMES_DAS_ETAPAS: Record<Etapa, string> = { 1: 'Cobranças', 2: 'Condições', 3: 'Prévia' };
 /** Abaixo desta largura da janela o indicador vira uma linha só ("Etapa 2 de 3 · Condições"), como na avulsa. */
 const LARGURA_DAS_ETAPAS = 480;
+/** A regra das cobranças que entram e de onde vem a conta, uma ideia por item (14/12, `ui/ListaComIcones`). */
+const QUAIS_ENTRAM: readonly ItemComIcone[] = [
+  { icone: ListFilter, texto: 'Só cobranças em aberto (vencidas incluídas) de mensalidade ou avulsa, de um aluno por vez.' },
+  { icone: Calculator, texto: 'O total e as parcelas vêm do servidor na prévia.' },
+];
 
 /** A prévia mostrada e o corpo e o motivo que a geraram: a confirmação manda exatamente isso. */
 interface PreviaMostrada { corpo: PreviaDaRenegociacaoRequest; motivo: string; dados: PreviaDaRenegociacao }
@@ -250,7 +256,7 @@ function EtapaDasCobrancas({ separacao, hoje }: { separacao: SeparacaoDaRenegoci
   const { entram, ficam, alunoNome, problema } = separacao;
   return (
     <>
-      <Texto variante="suave">Só cobranças em aberto (vencidas incluídas) de mensalidade ou avulsa, de um aluno por vez. O total e as parcelas vêm do servidor na prévia.</Texto>
+      <ListaComIcones itens={QUAIS_ENTRAM} />
       {problema ? <View aria-live="polite"><Alerta tom="atencao" texto={problema} /></View> : null}
       {entram.length > 0 && !problema ? (
         <View style={estilos.grupo}>

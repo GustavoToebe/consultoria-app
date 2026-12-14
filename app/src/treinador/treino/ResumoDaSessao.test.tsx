@@ -15,6 +15,11 @@ jest.mock('../../tema/TemaProvider', () => ({
 jest.mock('../../ui/Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
+// O botão vira um alvo com o nome acessível e o toque (o de verdade lê o movimento reduzido do Reanimated).
+jest.mock('../../ui/Botao', () => ({
+  Botao: ({ rotuloAcessivel, rotulo, aoTocar }: { rotuloAcessivel?: string; rotulo: string; aoTocar: () => void }) =>
+    require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotuloAcessivel ?? rotulo, onPress: aoTocar }),
+}));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 const RN = require('react-native') as typeof import('react-native');
@@ -110,5 +115,24 @@ describe('ResumoDaSessao', () => {
     expect(faixa.textos()).not.toContain('Cardio 50 min');
     const semCardio = montar({ resumo: { ...RESUMO, cardio: { segundos: 0, sessoes: 0, semDuracao: 0, porTipo: [] } } });
     expect(semCardio.textos().some((t) => t.startsWith('Cardio') || t.includes('min'))).toBe(false);
+  });
+});
+
+describe('ResumoDaSessao: adicionar à biblioteca (D6)', () => {
+  const ROTULO = 'Adicionar à biblioteca: exercícios fora da biblioteca desta sessão';
+  const botoes = (raiz: Raiz) => raiz.root.findAll((n) => n.props.accessibilityLabel === ROTULO && typeof n.props.onPress === 'function');
+  const COM_SEM_GRUPO = { ...RESUMO, porGrupoMuscular: [{ grupo: 'Peito', seriesDeTrabalho: 3 }, { grupo: 'Sem grupo', seriesDeTrabalho: 2 }] };
+
+  it('com "Sem grupo" e a ação: o botão ao lado de "Séries por grupo" chama o editor', () => {
+    const aoAdicionar = jest.fn();
+    const { raiz } = montar({ resumo: COM_SEM_GRUPO, aoAdicionarNaBiblioteca: aoAdicionar });
+    expect(botoes(raiz).length).toBeGreaterThan(0);
+    Renderer.act(() => { botoes(raiz)[0].props.onPress(); });
+    expect(aoAdicionar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem "Sem grupo" ou sem a ação: sem botão', () => {
+    expect(botoes(montar({ aoAdicionarNaBiblioteca: jest.fn() }).raiz)).toHaveLength(0);
+    expect(botoes(montar({ resumo: COM_SEM_GRUPO }).raiz)).toHaveLength(0);
   });
 });

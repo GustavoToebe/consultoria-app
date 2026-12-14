@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { FolderTree, PenLine, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,12 +26,14 @@ import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { SeletorDeCategoria } from '../SeletorDeCategoria';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_ERGOGENICOS } from '../plano/cacheDosPlanos';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { espaco, fontes } from '../../tema/tokens';
 import { BarraDaBiblioteca } from './BarraDaBiblioteca';
@@ -58,6 +60,12 @@ const estilos = StyleSheet.create({
  */
 const COLUNA_DO_ITEM: readonly ColunaDaLista[] = [{ chave: 'item', rotulo: 'Item', peso: 1 }];
 
+/** O que entra em "Outros", uma ideia por item (14/12, lista com ícones; antes, a descrição do cartão). */
+const SOBRE_OUTROS: readonly ItemComIcone[] = [
+  { icone: FolderTree, texto: 'Medicação, ergogênicos e o que mais você quiser ter à mão, nas categorias que você criar.' },
+  { icone: PenLine, texto: 'Só o que está no rótulo: dose, horário e prescrição quem escreve é você, na dieta do aluno.' },
+];
+
 function TituloDoItem({ item }: { item: ErgogenicoDaBiblioteca }) {
   const { nome, principio } = tituloDoErgogenico(item);
   const detalhe = detalheDoErgogenico(item);
@@ -77,7 +85,7 @@ function TituloDoItem({ item }: { item: ErgogenicoDaBiblioteca }) {
 export function AbaErgogenicos() {
   const { avisar } = useAviso();
   const { pode } = useSessao();
-  const { dados, erro, carregando, recarregar } = useCarregar('biblioteca-ergogenicos', () => listarErgogenicos());
+  const { dados, erro, carregando, recarregar } = useCarregarDaSessao(CHAVE_DOS_ERGOGENICOS, () => listarErgogenicos(), { validade: 0 });
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState('');
   const [editando, setEditando] = useState<ErgogenicoDaBiblioteca | 'novo' | null>(null);
@@ -124,11 +132,11 @@ export function AbaErgogenicos() {
     <>
       <Cartao
         titulo="Outros"
-        descricao="Medicação, ergogênicos e o que mais você quiser ter à mão, nas categorias que você criar. Só o que está no rótulo: dose, horário e prescrição quem escreve é você, na dieta do aluno."
         acoes={<Permitido codigo="ERGOGENICO_ALTERAR">
           {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
           {s.selecionando ? null : <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setEditando('novo')} />}
         </Permitido>}>
+        <ListaComIcones itens={SOBRE_OUTROS} />
         <BarraDaBiblioteca rotulo="Buscar em Outros" placeholder="Nome, princípio ativo ou categoria" valor={busca} aoMudar={(b) => filtrar(b, categoria)} painelLateral={{ titulo: 'Filtros de outros itens' }}
           filtro={categorias.length ? { tipo: 'uma', rotulo: 'Categoria', valor: categoria, todos: '', aoMudar: (c) => filtrar(busca, c),
             opcoes: [{ valor: '', rotulo: 'Todas' }, ...categorias.map((c) => ({ valor: c, rotulo: c }))] } : null} />

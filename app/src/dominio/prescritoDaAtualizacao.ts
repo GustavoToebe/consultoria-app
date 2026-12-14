@@ -17,6 +17,7 @@ import { quantidadeParaTela } from './listaDeCompras';
 import { nomeDoTipo, papelDe, tipoTrabalho } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { secoesDaDieta, textoDosDiasCurtos } from './variacoesDaDieta';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * "Prescrição no envio" na revisão da atualização (bloco D de `docs/planos/atualizacao-pasta-e-questionarios.md`; painel
@@ -73,7 +74,7 @@ export function contagemDaAba(aba: AbaDoPrescrito, conteudo: unknown): ContagemD
   if (conteudo === undefined) return null;
   if (conteudo === null) return { numero: null, vazia: true };
   if (aba === 'treino') {
-    const { sessoes } = normalizarTreino(conteudo);
+    const sessoes = todasAsSessoes(normalizarTreino(conteudo));
     return { numero: sessoes.length, vazia: sessoes.length === 0 };
   }
   const dieta = dietaLida(conteudo);
@@ -188,7 +189,7 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
 export function treinoDoPrescrito(conteudo: unknown, curto: boolean): DiaDoPrescrito[] {
   const treino = normalizarTreino(conteudo);
   const cfg = treino.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
-  return treino.sessoes.map((s, i) => {
+  return todasAsSessoes(treino).map((s, i) => {
     const partes = partesDaSessao(s, i);
     const titulo = s.diaSemana ? `${DIAS_SEMANA[s.diaSemana - 1]} · ${partes.nome}` : partes.nome;
     const exercicios = s.exercicios.map((e, j) => ({

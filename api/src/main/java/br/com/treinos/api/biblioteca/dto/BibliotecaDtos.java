@@ -93,7 +93,27 @@ public final class BibliotecaDtos {
             String cupom,
             @Size(max = 20) List<@NotNull @Size(max = 60) String> sabores,
             @Size(max = 40) String porcoesPorEmbalagem,
-            @Size(max = 80) String porcao) {
+            @Size(max = 80) String porcao,
+            List<MedidaCaseira> medidasCaseiras) {
+
+        /** Sem as medidas caseiras (seed e testes): nulo mantém as gravadas (nenhuma na criação). */
+        public AlimentoRequest(String nome, BigDecimal baseQuantidade, String baseUnidade, BigDecimal kcal,
+                               BigDecimal proteina, BigDecimal carboidrato, BigDecimal gordura, BigDecimal fibra,
+                               BigDecimal gramasPorUnidade, String fonte, BigDecimal fatorCorrecao,
+                               BigDecimal fatorCoccao, String grupo, String tipo, String marca, String link,
+                               String cupom, List<String> sabores, String porcoesPorEmbalagem, String porcao) {
+            this(nome, baseQuantidade, baseUnidade, kcal, proteina, carboidrato, gordura, fibra, gramasPorUnidade, fonte,
+                    fatorCorrecao, fatorCoccao, grupo, tipo, marca, link, cupom, sabores, porcoesPorEmbalagem, porcao,
+                    null);
+        }
+    }
+
+    /**
+     * Medida caseira do alimento (V155): "colher de sopa" = 25 (na unidade da base, g ou ml). Sem anotações de propósito: o
+     * serviço confere (até 12, nome de 1 a 40 sem repetir, quantidade de 0,01 a 9.999,99) e responde 422
+     * {@code ALIMENTO_INVALIDO} no campo {@code medidasCaseiras[i].nome}/{@code .quantidade}.
+     */
+    public record MedidaCaseira(String nome, BigDecimal quantidade) {
     }
 
     public record AlimentoResponse(UUID id, String nome, BigDecimal baseQuantidade, String baseUnidade,
@@ -101,23 +121,25 @@ public final class BibliotecaDtos {
                                    BigDecimal fibra, BigDecimal gramasPorUnidade, String fonte, String origem,
                                    BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo,
                                    String tipo, String marca, String link, String cupom, List<String> sabores,
-                                   String porcoesPorEmbalagem, String porcao) {
-        public static AlimentoResponse de(Alimento a, List<String> sabores) {
+                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras) {
+        public static AlimentoResponse de(Alimento a, List<String> sabores, List<MedidaCaseira> medidasCaseiras) {
             return new AlimentoResponse(a.getId(), a.getNome(), a.getBaseQuantidade(), a.getBaseUnidade(),
                     a.getKcal(), a.getProteina(), a.getCarboidrato(), a.getGordura(), a.getFibra(), a.getGramasPorUnidade(),
                     a.getFonte(), a.getOrigem().name(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(),
                     a.getTipo().name(), a.getMarca(), a.getLink(), a.getCupom(), sabores,
-                    a.getPorcoesPorEmbalagem(), a.getPorcao());
+                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras);
         }
     }
 
     /**
      * Fatores e grupo atuais de um alimento da biblioteca, para a prévia da lista de compras no editor da dieta (o
-     * rascunho não os guarda: a publicação copia os do momento). Nulo = não informado / sem grupo.
+     * rascunho não os guarda: a publicação copia os do momento). Nulo = não informado / sem grupo. {@code nome} é o nome do
+     * alimento na biblioteca (o {@code nomeBiblioteca} que a publicação grava no item, lote 3A).
      */
-    public record FatoresDoAlimento(UUID alimentoId, BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo) {
+    public record FatoresDoAlimento(UUID alimentoId, BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo,
+                                    String nome) {
         public static FatoresDoAlimento de(Alimento a) {
-            return new FatoresDoAlimento(a.getId(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo());
+            return new FatoresDoAlimento(a.getId(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
         }
     }
 
@@ -138,13 +160,13 @@ public final class BibliotecaDtos {
                                            BigDecimal kcal, BigDecimal proteina, BigDecimal carboidrato,
                                            BigDecimal gordura, BigDecimal fibra, String fonte, String grupo,
                                            String codigoFonte, List<String> tracos, BigDecimal fatorCorrecao, BigDecimal fatorCoccao,
-                                           boolean naBiblioteca) {
-        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca) {
+                                           boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras) {
+        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras) {
             List<String> tracos = c.getTracos() == null || c.getTracos().isBlank()
                     ? List.of() : List.of(c.getTracos().split(","));
             return new CatalogoAlimentoResponse(c.getId(), c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                     c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getFonte(), c.getGrupo(),
-                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca);
+                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca, medidasCaseiras);
         }
     }
 

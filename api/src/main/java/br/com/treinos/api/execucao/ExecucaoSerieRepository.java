@@ -96,6 +96,26 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     List<ExecucaoSerie> findByAlunoIdAndExercicioIdInAndConcluidaTrueAndDataIn(
             UUID alunoId, Collection<UUID> exercicioIds, Collection<LocalDate> datas);
 
-    /** Atividade recente do Início: as 300 séries mais recentes dos alunos do escopo (o teto vale dentro do escopo, não da consultoria). */
-    List<ExecucaoSerie> findTop300ByAlunoIdInOrderByRecebidoEmDesc(Collection<UUID> alunoIds);
+    /** Séries de um (aluno, dia, sessão, versão) entre as mais recentes: um item da atividade recente do Início. */
+    record SessaoRecente(UUID alunoId, LocalDate data, UUID sessaoUid, UUID planoVersaoId, long series) {
+    }
+
+    /**
+     * Atividade recente do Início, passo 1: o {@code recebidoEm} da série na posição pedida (a 300ª, por {@code Pageable}) entre as
+     * mais recentes dos alunos do escopo (o teto vale dentro do escopo, não da consultoria). Vazio = há menos séries que isso.
+     */
+    @Query("select e.recebidoEm from ExecucaoSerie e where e.consultoriaId = :consultoriaId and e.alunoId in :alunoIds "
+            + "order by e.recebidoEm desc")
+    List<java.time.Instant> recebidoNaPosicao(UUID consultoriaId, Collection<UUID> alunoIds,
+                                              org.springframework.data.domain.Pageable posicao);
+
+    /**
+     * Atividade recente do Início, passo 2: as séries recebidas desde {@code desde} agrupadas por aluno, dia, sessão e versão, do
+     * grupo com a série mais recente para o mais antigo; o teto ({@code Pageable}) vem do banco, sem carregar as séries.
+     */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$SessaoRecente(e.alunoId, e.data, e.sessaoUid, "
+            + "e.planoVersaoId, count(e)) from ExecucaoSerie e where e.consultoriaId = :consultoriaId and e.alunoId in :alunoIds "
+            + "and e.recebidoEm >= :desde group by e.alunoId, e.data, e.sessaoUid, e.planoVersaoId order by max(e.recebidoEm) desc")
+    List<SessaoRecente> sessoesRecentes(UUID consultoriaId, Collection<UUID> alunoIds, java.time.Instant desde,
+                                        org.springframework.data.domain.Pageable teto);
 }

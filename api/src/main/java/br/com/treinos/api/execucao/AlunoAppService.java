@@ -209,7 +209,7 @@ public class AlunoAppService {
      * recordes, o "Anterior" e as demonstrações do aluno, que contam no exercício que ele de fato fez.
      */
     public static Set<UUID> exerciciosDaBiblioteca(ConteudoTreino conteudo) {
-        return conteudo.sessoesOuVazio().stream()
+        return conteudo.todasAsSessoes().stream()
                 .flatMap(s -> s.exerciciosOuVazio().stream())
                 .flatMap(e -> java.util.stream.Stream.concat(java.util.stream.Stream.of(e.exercicioId()),
                         e.alternativas().stream().map(ConteudoTreino.Alternativa::exercicioId)))

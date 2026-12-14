@@ -80,3 +80,14 @@ test('a sessão que abre é a primeira com exercício na ordem da semana; estrut
   expect(sessaoInicial(normalizarTreino({ sessoes: [sessao('livre', null, 1), sessao('seg', 1, 0)] }))).toBe(0);
   expect(sessaoInicial(normalizarTreino(SEMANAS[2].conteudo))).toBeNull();
 });
+
+test('modelo separado por semanas: faixa e sessão inicial da Semana 1 (a raiz é vazia)', () => {
+  const c = normalizarTreino({ sessoes: [], semanas: [
+    { sessoes: [sessao('w1-seg', 1, 0), sessao('w1-qua', 3, 2, { nome: 'Quarta - Pernas' })] },
+    { sessoes: [sessao('w2-ter', 2, 3)] },
+  ] });
+  const { dias } = faixaDaSemana(c);
+  expect(dias[2].sessoes.map((s) => [s.indice, s.nome, s.exercicios])).toEqual([[1, 'Pernas', 2]]);
+  expect(dias[1].sessoes).toEqual([]);
+  expect(sessaoInicial(c)).toBe(1);
+});

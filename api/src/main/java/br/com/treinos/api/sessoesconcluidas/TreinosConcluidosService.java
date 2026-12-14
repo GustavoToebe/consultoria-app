@@ -41,9 +41,10 @@ import java.util.stream.Collectors;
  * {@link Periodo#ate}. Sem filtro, {@code totalDoPeriodo} e {@code total} da lista são o número do cartão.
  *
  * <p>Filtro de aluno e de tag só recortam o escopo (aluno fora dele, de outra consultoria ou de outro responsável com a trava,
- * não aparece; nunca 403/404 que confirme que existe). Recordes = a conta do {@code /recordes/semana}, por sessão; observação =
- * nota de exercício com texto ({@code comNota}, que sai mesmo sem {@code ALUNO_SENSIVEL_LER}). Comentário, esforço e mídias
- * seguem a regra da ficha: só com {@code ALUNO_SENSIVEL_LER}, e nunca em log.</p>
+ * não aparece; nunca 403/404 que confirme que existe). Recordes = a conta do {@code /recordes/semana}, por sessão; observação
+ * (D15, 14/12) = nota de exercício com texto ({@code comNota}, que conta mesmo sem {@code ALUNO_SENSIVEL_LER}) ou comentário geral
+ * com texto, que só conta com {@code ALUNO_SENSIVEL_LER}: sem ela, selo, filtro e total agem como se o comentário não existisse.
+ * Comentário, esforço e mídias seguem a regra da ficha: só com {@code ALUNO_SENSIVEL_LER}, e nunca em log.</p>
  */
 @Service
 public class TreinosConcluidosService {
@@ -69,7 +70,7 @@ public class TreinosConcluidosService {
     /**
      * Um treino concluído: o aluno, a linha da ficha ({@link SessaoConcluidaLinha}, a mesma que o "Ver treino" lê), o dia fixo
      * da sessão no plano (1 = segunda; nulo sem dia), as séries feitas e as da sessão na versão (nulo sem a versão), as séries
-     * com recorde e se o aluno deixou nota.
+     * com recorde e se o aluno deixou observação (nota ou, com {@code ALUNO_SENSIVEL_LER}, comentário geral).
      */
     public record TreinoConcluido(AlunoRef aluno, SessaoConcluidaLinha sessao, Integer sessaoDiaSemana, long seriesFeitas,
                                   Integer seriesPrevistas, List<RecordeDoTreino> recordes, boolean comObservacao) {
@@ -145,10 +146,11 @@ public class TreinosConcluidosService {
         List<Aluno> doRecorte = alunosDe(recorte, porId);
         Map<ChaveDaSessao, List<SerieComRecorde>> recordesDoRecorte = f.comRecorde() ? recordes(doRecorte, hoje, versoes) : null;
         Set<NotaDeExercicioRepository.ChaveDaSessao> notasDoRecorte = f.comObservacao() ? comNota(doRecorte, p) : null;
+        boolean sensivel = AcessoAtual.pode("ALUNO_SENSIVEL_LER");
 
         List<SessaoConcluida> filtradas = recorte.stream()
                 .filter(s -> recordesDoRecorte == null || recordesDoRecorte.containsKey(chave(s)))
-                .filter(s -> notasDoRecorte == null || notasDoRecorte.contains(chaveDaNota(s)))
+                .filter(s -> notasDoRecorte == null || comObservacao(s, notasDoRecorte, sensivel))
                 .sorted(Comparator.comparing(SessaoConcluida::getData).reversed()
                         .thenComparing(TreinosConcluidosService::fim, Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing((SessaoConcluida s) -> porId.get(s.getAlunoId()).getNome(), String.CASE_INSENSITIVE_ORDER)
@@ -160,17 +162,18 @@ public class TreinosConcluidosService {
         Map<ChaveDaSessao, List<SerieComRecorde>> recordes = recordesDoRecorte != null ? recordesDoRecorte : recordes(alunosDaPagina, hoje, versoes);
         Set<NotaDeExercicioRepository.ChaveDaSessao> comNota = notasDoRecorte != null ? notasDoRecorte : comNota(alunosDaPagina, p);
 
-        List<TreinoConcluido> itens = montar(daPagina, porId, recordes, comNota, p, versoes);
+        List<TreinoConcluido> itens = montar(daPagina, porId, recordes, comNota, sensivel, p, versoes);
         return new PaginaDeTreinosConcluidos(p.de(), p.ate(), doPeriodo.size(), filtradas.size(), pag, tam, opcoes, itens);
     }
 
     private List<TreinoConcluido> montar(List<SessaoConcluida> daPagina, Map<UUID, Aluno> porId,
                                          Map<ChaveDaSessao, List<SerieComRecorde>> recordes,
-                                         Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, Periodo p, Map<UUID, IndiceVersao> versoes) {
+                                         Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, boolean sensivel, Periodo p,
+                                         Map<UUID, IndiceVersao> versoes) {
         if (daPagina.isEmpty()) {
             return List.of();
         }
-        List<SessaoConcluidaLinha> linhas = sessoes.linhas(daPagina, comNota, AcessoAtual.pode("ALUNO_SENSIVEL_LER"), versoes);
+        List<SessaoConcluidaLinha> linhas = sessoes.linhas(daPagina, comNota, sensivel, versoes);
         Map<UUID, IndiceVersao> porVersao = indices.carregar(versoes, daPagina.stream().map(SessaoConcluida::getPlanoVersaoId).distinct().toList());
         Map<ChaveDaSessao, Long> feitas = new HashMap<>();
         execucoes.seriesFeitasPorSessao(daPagina.stream().map(SessaoConcluida::getAlunoId).distinct().toList(), p.de(), p.ate())
@@ -184,9 +187,14 @@ public class TreinosConcluidosService {
                     .map(r -> new RecordeDoTreino(r.exercicioId(), r.exercicioNome(), r.recordes())).toList();
             itens.add(new TreinoConcluido(new AlunoRef(a.getId(), a.getNome()), linhas.get(i),
                     indice == null ? null : indice.diaDaSessao(s.getSessaoUid()), feitas.getOrDefault(chave(s), 0L),
-                    indice == null ? null : indice.seriesDaSessao(s.getSessaoUid()), doTreino, comNota.contains(chaveDaNota(s))));
+                    indice == null ? null : indice.seriesDaSessao(s.getSessaoUid()), doTreino, comObservacao(s, comNota, sensivel)));
         }
         return itens;
+    }
+
+    /** D15: nota com texto ou comentário geral; sem {@code sensivel} o comentário não conta, para não revelar que existe. */
+    private static boolean comObservacao(SessaoConcluida s, Set<NotaDeExercicioRepository.ChaveDaSessao> comNota, boolean sensivel) {
+        return comNota.contains(chaveDaNota(s)) || (sensivel && s.getComentario() != null && !s.getComentario().isBlank());
     }
 
     private static List<Aluno> alunosDe(List<SessaoConcluida> lista, Map<UUID, Aluno> porId) {

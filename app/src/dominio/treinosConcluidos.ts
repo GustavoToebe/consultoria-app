@@ -3,7 +3,7 @@ import { dataEmBrasilia, horaEmBrasilia } from './agendaPresencial';
 import { dataCurta, plural } from './formatos';
 import { SO_OS_MEUS } from './painelDoInicio';
 import { nomeComDia } from './semana';
-import { textoDaDuracaoDoTreino, tituloDoTreino } from './treinoConcluidoNaFicha';
+import { temObservacaoDoAluno, textoDaDuracaoDoTreino, tituloDoTreino } from './treinoConcluidoNaFicha';
 
 /**
  * Lista do quadro "Concluídos" do Início (Frente 5, `docs/planos/treinos-concluidos-10-12.md`): endereço com os filtros, a
@@ -101,6 +101,9 @@ export function seriesDaLinha(t: Pick<TreinoConcluidoDaLista, 'seriesFeitas' | '
 export const seloDeRecorde = (t: Pick<TreinoConcluidoDaLista, 'recordes'>) =>
   t.recordes.length ? plural(t.recordes.length, 'recorde', 'recordes') : null;
 
+/** Selo "Observação" da linha (D15): a nota que a API marcou (`comObservacao`) ou o comentário geral (`temObservacaoDoAluno`). */
+export const temObservacaoNaLinha = (t: Pick<TreinoConcluidoDaLista, 'comObservacao' | 'sessao'>) => t.comObservacao || temObservacaoDoAluno(t.sessao);
+
 /** Nome acessível da linha inteira (o leitor de tela lê tudo de uma vez e sabe que abre o registro). */
 export function faladoDaLinha(t: TreinoConcluidoDaLista): string {
   const quando = quandoConcluiu(t);
@@ -112,7 +115,7 @@ export function faladoDaLinha(t: TreinoConcluidoDaLista): string {
     duracao ? `duração ${duracao}` : null,
     seriesDaLinha(t),
     seloDeRecorde(t),
-    t.comObservacao ? 'com observação' : null,
+    temObservacaoNaLinha(t) ? 'com observação' : null,
   ];
   return `${partes.filter(Boolean).join(', ')}. Abrir o registro`;
 }

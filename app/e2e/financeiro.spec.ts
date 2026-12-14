@@ -2,7 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 import type { CobrancaResponse, ContratacaoResponse, Inadimplente, PlanoResponse, PreviaDoEncerramento } from '../src/api/financeiroTipos';
 import type { AlunoDetalhe } from '../src/api/tipos';
-import { NOTA_VENCEU_NO_PERIODO, TEXTO_COMBINE_COM_O_TREINADOR, TEXTO_NADA_E_BAIXADO } from '../src/dominio/financeiro';
+import { NOTA_VENCEU_NO_PERIODO, TEXTO_COMBINE_COM_O_TREINADOR, TEXTO_JUROS_DO_PARCELAMENTO, TEXTO_NADA_E_BAIXADO } from '../src/dominio/financeiro';
 import { TEXTO_COBRANCA_MUDOU, TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
 import { MOTIVO_SEM_TELEFONE } from '../src/dominio/lembretesDeCobranca';
 import { ROTULO_GERAR_MESES_ANTERIORES } from '../src/dominio/contratarNoPassado';
@@ -65,7 +65,8 @@ test('visão geral com dados: cartões, líquido indisponível, resultado do mê
   await expect(page.getByText('Em atraso', { exact: true })).toHaveCount(0);
   await expect(page.getByText('12,5%', { exact: true })).toBeVisible();
   await expect(page.getByText('Venceu neste período: R$ 300,00 de R$ 2.400,00 · 2 cobranças', { exact: true })).toBeVisible();
-  await expect(page.getByText(NOTA_VENCEU_NO_PERIODO, { exact: true })).toBeVisible();
+  // A nota, uma regra por item da lista com ícones (14/12).
+  for (const t of NOTA_VENCEU_NO_PERIODO) await expect(page.getByText(t, { exact: true })).toBeVisible();
   // A lista é por aluno e de qualquer data, num cartão próprio (a base é outra: não se mistura ao resumo do período).
   await expect(page.getByRole('heading', { name: 'Alunos com cobrança vencida' })).toBeVisible();
   await expect(page.getByText('Aluno Ficticio Tres')).toBeVisible();
@@ -1800,7 +1801,8 @@ test('juros do parcelamento: "Você" fica apagado sem chave, com o motivo; com a
   await page.goto('/treinador/financeiro?aba=recebimento');
 
   await expect(page.getByText(JUROS, { exact: true })).toBeVisible();
-  await expect(page.getByText('Aluno: ele paga os juros quando parcela no cartão. Você: você absorve os juros do parcelamento.')).toBeVisible();
+  // Uma opção por item da lista com ícones (14/12).
+  for (const t of TEXTO_JUROS_DO_PARCELAMENTO) await expect(page.getByText(t, { exact: true })).toBeVisible();
   await expect(opcao(page, JUROS, 'Aluno')).toBeVisible();
   await expect(opcao(page, JUROS, 'Você')).toBeDisabled();
   await expect(page.getByText('Precisa da chave de API para valer.')).toBeVisible();

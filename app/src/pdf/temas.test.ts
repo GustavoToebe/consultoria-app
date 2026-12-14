@@ -79,7 +79,9 @@ describe('o CSS do CLASSICO não mudou um caractere', () => {
         .replace('.doc .item .macros { color: #666666; font-size: 9pt; }', '.doc .item .macros { color: #777; font-size: 9pt; }')
         .replace('.doc table.dark th { background: #1A1A2E; color: #fff; }', '.doc table.dark th { background: #1A1A2E; }')
         // 30/11: observação por alimento (regra nova `.item .obs`, só usada onde o item tem observação).
-        .replace('.doc .item .obs { color: #666666; font-size: 9pt; margin: 0 0 0 9pt; }\n', ''),
+        .replace('.doc .item .obs { color: #666666; font-size: 9pt; margin: 0 0 0 9pt; }\n', '')
+        // 14/12: substitutos do alimento (regra nova `.item .sub`, só usada onde o item tem substituto).
+        .replace('.doc .item .sub { font-size: 9pt; margin: 0 0 0 18pt; }\n', ''),
     });
     expect(comoAntesDaDieta(documentoDeExemploDeDieta(marca, emitidoEm)).css).not.toBe(documentoDeExemploDeDieta(marca, emitidoEm).css);
     for (const m of [marca, { ...marca, temaPdf: 'CLASSICO' }, { ...marca, temaPdf: 'inexistente' }, { ...marca, temaPdf: null }]) {

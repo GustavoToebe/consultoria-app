@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy } from 'lucide-react-native';
+import { CircleCheck, Copy, EyeOff, RefreshCw, Send, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
@@ -16,6 +16,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Alerta } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
@@ -137,7 +138,10 @@ export function FolhaLinkDoResponsavel({ link, aoFechar, aoGerarNovo }: {
       <View style={estilos.corpo}>
         {url ? (
           <>
-            <Texto>Envie este link ao responsável. Ele confere o CPF, lê o contrato e assina, sem conta no app.</Texto>
+            <ListaComIcones itens={[
+              { icone: Send, texto: 'Envie este link ao responsável.' },
+              { icone: ShieldCheck, texto: 'Ele confere o CPF, lê o contrato e assina, sem conta no app.' },
+            ]} />
             <View style={[estilos.link, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
               <Texto variante="pequeno">Link</Texto>
               <Texto selectable style={estilos.url}>{url}</Texto>
@@ -151,7 +155,11 @@ export function FolhaLinkDoResponsavel({ link, aoFechar, aoGerarNovo }: {
           </>
         ) : (
           <>
-            <Texto>O contrato foi gerado. O link do responsável aparece só uma vez e não está mais disponível aqui. Para enviar, gere um novo: o anterior deixa de valer.</Texto>
+            <ListaComIcones itens={[
+              { icone: CircleCheck, texto: 'O contrato foi gerado.' },
+              { icone: EyeOff, texto: 'O link do responsável aparece só uma vez e não está mais disponível aqui.' },
+              { icone: RefreshCw, texto: 'Para enviar, gere um novo: o anterior deixa de valer.' },
+            ]} />
             {aoGerarNovo ? <Botao rotulo="Gerar novo link do responsável" tipo="secundario" style={estilos.inicio} aoTocar={aoGerarNovo} /> : null}
           </>
         )}

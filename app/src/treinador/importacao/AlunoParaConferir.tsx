@@ -1,4 +1,4 @@
-import { Check, Merge } from 'lucide-react-native';
+import { Check, FileText, Merge } from 'lucide-react-native';
 import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -33,6 +33,7 @@ import { Campo } from '../../ui/Campo';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -169,7 +170,10 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
       {aviso ? <Alerta tom="atencao" texto={aviso.texto ? `${aviso.titulo}. ${aviso.texto}` : `${aviso.titulo}.`} /> : null}
       {partes?.length && aoJuntarPartes ? (
         <View style={estilos.lista}>
-          <Texto variante="suave">{`Este arquivo foi lido em ${partes.length + 1} partes sem o nome do aluno. Se for um aluno só, junte as partes: as divisões e refeições de todas ficam neste.`}</Texto>
+          <ListaComIcones itens={[
+            { icone: FileText, texto: `Este arquivo foi lido em ${partes.length + 1} partes sem o nome do aluno.` },
+            { icone: Merge, texto: 'Se for um aluno só, junte as partes: as divisões e refeições de todas ficam neste.' },
+          ]} />
           <LinhaDeAcoes>
             <Botao rotulo={`Juntar as ${partes.length + 1} partes`} tipo="secundario" Icone={Merge} carregando={juntandoPartes}
               desabilitado={ocupado && !juntandoPartes} motivo="Aguarde a ação em andamento terminar." aoTocar={aoJuntarPartes} />

@@ -268,7 +268,7 @@ export const detalheAtualizacaoAluno = (id: string) => requisicao<Atualizacao>(`
 /** A API confere o id da versão respondida: se o treinador publicou outra no meio, responde 409. */
 /**
  * Envio pela ocorrência (`atualizacaoId`). shortcut: o `pastaId` vai junto para a cópia salva antes da V153 (sem id), que a
- * API leva ao "No fim do período" (D15); sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
+ * API leva à ocorrência principal da pasta (D15); sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
  */
 export const enviarAtualizacao = (a: Pick<Atualizacao, 'id' | 'pastaId'>, questionarioVersaoId: string, respostas: RespostasAtualizacao) =>
   requisicao<Atualizacao>('/aluno/atualizacao/enviar', { metodo: 'POST', corpo: { atualizacaoId: a.id, pastaId: a.pastaId, questionarioVersaoId, respostas } });
@@ -879,6 +879,8 @@ export const alterarMarca = (dados: {
   alunoTrocaLivre?: boolean;
   /** Modo padrão do editor de treino. Ausente ou nulo mantém o gravado. */
   modoDoEditor?: import('../dominio/preferencias').ModoDoEditor;
+  /** A lista de atualizações de toda pasta nova (substitui a gravada). Ausente ou nulo mantém; só a tela dos Padrões manda. */
+  atualizacoesPadrao?: import('./tipos').ItemDeAtualizacaoPadrao[];
 }) => requisicao<ConsultoriaResponse>('/consultoria/marca', { metodo: 'PUT', corpo: dados });
 
 /** `arquivo`: FormData já montado (web: File; nativo: objeto com bytes(), `anexarArquivoDoAparelho`). */

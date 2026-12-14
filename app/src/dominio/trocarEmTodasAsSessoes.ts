@@ -1,4 +1,5 @@
 import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano } from '../api/tipos';
+import { mapearSessoes } from './semanasDoTreino';
 
 /**
  * "Trocar em todas as sessões deste plano" (editor, só o rascunho; Lote B, decisão 5a): todo exercício do plano cujo
@@ -28,6 +29,7 @@ export function trocarEmTodasAsSessoes(
       ...(lista.length ? { alternativas: lista } : {}),
     };
   };
-  const sessoes = (conteudo.sessoes ?? []).map((s) => ({ ...s, exercicios: (s.exercicios ?? []).map(trocar) }));
-  return trocados ? { conteudo: { ...conteudo, sessoes }, trocados } : { conteudo, trocados };
+  // Todas as semanas: "em todas as sessões" é no plano inteiro.
+  const novo = mapearSessoes(conteudo, (s) => ({ ...s, exercicios: (s.exercicios ?? []).map(trocar) }));
+  return trocados ? { conteudo: novo, trocados } : { conteudo, trocados };
 }

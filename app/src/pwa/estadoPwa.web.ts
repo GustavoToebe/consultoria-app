@@ -4,7 +4,6 @@ export interface SnapshotPwa {
   suportado: boolean;
   instalado: boolean;
   podeInstalar: boolean;
-  iosSafari: boolean;
   atualizacaoDisponivel: boolean;
   instalando: boolean;
 }
@@ -18,7 +17,6 @@ const SNAPSHOT_INICIAL: SnapshotPwa = {
   suportado: false,
   instalado: false,
   podeInstalar: false,
-  iosSafari: false,
   atualizacaoDisponivel: false,
   instalando: false,
 };
@@ -43,7 +41,6 @@ function atualizarSnapshot(parcial: Partial<SnapshotPwa>): void {
     proximo.suportado === snapshot.suportado &&
     proximo.instalado === snapshot.instalado &&
     proximo.podeInstalar === snapshot.podeInstalar &&
-    proximo.iosSafari === snapshot.iosSafari &&
     proximo.atualizacaoDisponivel === snapshot.atualizacaoDisponivel &&
     proximo.instalando === snapshot.instalando
   ) {
@@ -118,7 +115,6 @@ export function iniciarPwaWeb(): () => void {
     suportado: suportaSw || iosSafari,
     instalado,
     podeInstalar: !instalado && eventoPrompt !== null,
-    iosSafari,
   });
 
   const aoAntesDeInstalar = (evento: Event) => {
@@ -135,7 +131,6 @@ export function iniciarPwaWeb(): () => void {
     atualizarSnapshot({
       instalado: true,
       podeInstalar: false,
-      iosSafari: false,
       instalando: false,
     });
   };
@@ -156,7 +151,6 @@ export function iniciarPwaWeb(): () => void {
     atualizarSnapshot({
       instalado: agoraInstalado,
       podeInstalar: !agoraInstalado && eventoPrompt !== null,
-      iosSafari: agoraInstalado ? false : ehIosSafari(),
     });
   };
 
@@ -266,7 +260,6 @@ export async function instalarPwa(): Promise<'aceito' | 'recusado' | 'indisponiv
       atualizarSnapshot({
         instalado: true,
         podeInstalar: false,
-        iosSafari: false,
         instalando: false,
       });
       return 'aceito';

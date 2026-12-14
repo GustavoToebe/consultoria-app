@@ -2,7 +2,7 @@ import type { DiaDeTreino, NotaDoExercicioParaTreinador, SessaoConcluidaDoServid
 import { esforcoEDuracao } from './treinoConcluidoEvolucao';
 import {
   comRecorde, deveMarcarNotasVistas, duracaoDoVideo, exerciciosDoTreino, metadadosDaLinha, nomeRegistrado, rotuloDaFoto, separarMidias,
-  selosDasSeriesFeitas, SEM_PERMISSAO_PARA_O_TEXTO, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
+  selosDasSeriesFeitas, SEM_PERMISSAO_PARA_O_TEXTO, temObservacaoDoAluno, textoDasMidias, textoDaRegraNotaNoTreino, textoDaSerieFeita, textoDoEsforco, textoDoInicio, tituloDoTreino,
 } from './treinoConcluidoNaFicha';
 
 // Dados fictícios.
@@ -150,6 +150,15 @@ describe('modo restrito e "Visto" da nota (decisão de 30/11)', () => {
     expect(deveMarcarNotasVistas(sessao({ comNota: true, restrito: true }))).toBe(false);
     expect(deveMarcarNotasVistas(sessao({ comNota: false }))).toBe(false);
     expect(deveMarcarNotasVistas(sessao({ comNota: true, id: undefined }))).toBe(false);
+  });
+
+  it('observação do aluno (D15): nota ou comentário geral com texto; restrito, só a nota conta', () => {
+    expect(temObservacaoDoAluno(sessao())).toBe(false);
+    expect(temObservacaoDoAluno(sessao({ comNota: true }))).toBe(true);
+    expect(temObservacaoDoAluno(sessao({ comentario: 'Rendeu bem' }))).toBe(true);
+    expect(temObservacaoDoAluno(sessao({ comentario: '   ' }))).toBe(false);
+    expect(temObservacaoDoAluno(sessao({ comentario: 'Rendeu bem', restrito: true }))).toBe(false);
+    expect(temObservacaoDoAluno(sessao({ comNota: true, restrito: true }))).toBe(true);
   });
 
   it('a linha da regra "Nota no treino": ligada, desligada ou some sem a informação', () => {

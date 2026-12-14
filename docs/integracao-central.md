@@ -111,7 +111,7 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
     `fieldErrors[0].field = "TESTE_ENCERRADO"` (o corpo de erro da biblioteca não tem campo extra; mesmo padrão do
     `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
     sem `fieldErrors`.
-- **Linha local de teste sem contratação** (V154, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
+- **Linha local de teste sem contratação** (V156, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
   `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)
   **assumem** a linha: sem `409 CONSULTORIA_JA_VINCULADA`/`IDEMPOTENCY_KEY_CONFLITO` e gravando a da Central qualquer que seja a
   versão local (`ContaLocalRepositorio.aplicarSeMaisNova`). Depois de assumida, vale a regra de sempre (outra contratação = 409).
