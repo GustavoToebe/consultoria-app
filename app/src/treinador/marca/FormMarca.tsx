@@ -9,6 +9,7 @@ import { avaliarMarca, avisoDeMarcaPertoDeStatus, paletaDaCor, PALETAS } from '.
 import { remetenteDosEmails } from '../../dominio/previaDaMarca';
 import { mostrarViaOvertraining } from '../../dominio/viaOvertraining';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useFamiliaCarregada } from '../../tema/fontesDaMarca';
 import { useTema } from '../../tema/TemaProvider';
 import { CODIGOS_PALETAS_VISIVEIS, espaco, fontes, PALETAS as PALETAS_DO_TEMA, RAIO, RAIO_CONTROLE, textoSobre, type Cores } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
@@ -282,6 +283,8 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
  */
 function OpcaoDeFonte({ nome, familia, descricao, selecionada, aoEscolher }: { nome: string; familia?: string; descricao: string; selecionada: boolean; aoEscolher: () => void }) {
   const { cores } = useTema();
+  // As 15 fontes de estilo só carregam aqui, ao abrir a Marca (o boot leva só a Geist); até chegar, cada cartão mostra a Geist.
+  const carregada = useFamiliaCarregada(familia);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -299,7 +302,7 @@ function OpcaoDeFonte({ nome, familia, descricao, selecionada, aoEscolher }: { n
         },
       ]}>
       {/* Sempre a altura de duas linhas (reticências depois): os dezesseis cartões ficam do mesmo tamanho em toda linha da grade. */}
-      <Texto numberOfLines={2} style={[estilos.nomeNaFonte, { fontFamily: familia }]}>{nome}</Texto>
+      <Texto numberOfLines={2} style={[estilos.nomeNaFonte, { fontFamily: carregada }]}>{nome}</Texto>
       <View style={estilos.rodapeDaFonte}>
         <Texto variante="suave" style={estilos.descricaoDaFonte}>{descricao}</Texto>
         {selecionada ? <Check size={18} color={cores.texto} strokeWidth={3} /> : null}

@@ -74,6 +74,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.placas.PlacasDoExercicioService placas;
     private final br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao;
     private final br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin;
+    private final br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao;
 
     public AnonimizacaoService(AlunoRepository alunos, ConsultoriaRepository consultorias, UsuarioRepository usuarios, Autenticador autenticador,
                                PasswordEncoder senhas, RegistroPesoRepository pesos,
@@ -94,7 +95,9 @@ public class AnonimizacaoService {
                                br.com.treinos.api.fotos.SessaoMidiaService midiasDasSessoes,
                                br.com.treinos.api.placas.PlacasDoExercicioService placas,
                                br.com.treinos.api.auth.CodigoLoginEmailRepositorio codigosDeLogin,
-                               br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao) {
+                               br.com.treinos.api.satisfacao.SatisfacaoDoAluno satisfacao,
+                               br.com.treinos.api.execucao.IndicesDeVersao indicesDeVersao) {
+        this.indicesDeVersao = indicesDeVersao;
         this.satisfacao = satisfacao;
         this.codigosDeLogin = codigosDeLogin;
         this.placas = placas;
@@ -228,6 +231,7 @@ public class AnonimizacaoService {
         alunos.tirarDoPod(consultoriaId, alunoId);
         nativo.apagarNomesDosTitulos(consultoriaId, alunoId);
         nativo.apagarTextoLivreDosPlanos(consultoriaId, alunoId);
+        indicesDeVersao.esquecerDoAluno(consultoriaId, alunoId); // o LRU guardava as versões de antes da limpeza
 
         if (aluno.getUsuarioId() != null) {
             usuarios.buscarParaAlterar(aluno.getUsuarioId()).ifPresent(u -> {

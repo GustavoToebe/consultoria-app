@@ -10,7 +10,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/** Sem cache: editar permissões do perfil vale na próxima requisição, mesmo com o mesmo JWT. */
+/**
+ * Lê do banco, sem cache próprio. Na requisição, quem chama é o {@code security/CacheDeAutenticacao} (TTL de até 10 s por
+ * instância): editar o perfil pela JPA o invalida no commit e vale na próxima requisição, mesmo com o mesmo JWT; gravação
+ * fora da JPA espera o TTL.
+ */
 @Service
 public class PermissoesDoUsuario {
     private final PerfilRepository perfis;

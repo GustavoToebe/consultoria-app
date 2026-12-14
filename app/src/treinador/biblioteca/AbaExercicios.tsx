@@ -15,7 +15,9 @@ import { textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
-import { useAtrasado, useCarregar } from '../../ui/useCarregar';
+import { useAtrasado } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_EXERCICIOS } from '../plano/cacheDosPlanos';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
@@ -43,7 +45,7 @@ const estilos = StyleSheet.create({
 /** Exercícios da consultoria: lista, novo/editar (com vídeo) e inativar (planos já montados guardam a cópia). */
 export function AbaExercicios() {
   const { avisar } = useAviso();
-  const { pode } = useSessao();
+  const { pode, usuario } = useSessao();
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(0);
   const [filtros, setFiltros] = useState<FiltrosDeExercicios>(SEM_FILTROS_DE_EXERCICIOS);
@@ -57,9 +59,9 @@ export function AbaExercicios() {
   const video = midiaParaApi(filtros.video);
   const imagem = midiaParaApi(filtros.imagem);
   // Chave própria da página: a 'biblioteca-exercicios' é da lista inteira, usada em outras telas.
-  const chave = JSON.stringify(['biblioteca-exercicios-pagina', pagina, buscaAtrasada, gruposEscolhidos, modalidadesEscolhidas, video, imagem]);
+  const chave = JSON.stringify(['biblioteca-exercicios-pagina', usuario?.id, pagina, buscaAtrasada, gruposEscolhidos, modalidadesEscolhidas, video, imagem]);
   const consulta = { texto: buscaAtrasada, grupos: gruposEscolhidos, modalidades: modalidadesEscolhidas, video, imagem };
-  const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregar(chave, () => listarExerciciosPagina({ ...consulta, pagina }));
+  const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregarDaSessao(chave, () => listarExerciciosPagina({ ...consulta, pagina }), { validade: 0 });
   // Modo Selecionar: busca (a digitada e a que já foi ao servidor) e filtros limpam a marcação; trocar de página mantém.
   const s = useSelecaoDaBiblioteca(JSON.stringify([busca.trim(), consulta]));
   const [editando, setEditando] = useState<Exercicio | 'novo' | null>(null);
@@ -80,7 +82,7 @@ export function AbaExercicios() {
   // A lista inteira (a mesma chave das outras telas) só quando alguém abre os filtros: dá a contagem de cada grupo e o
   // "Mostrar N exercícios". Sem ela (carregando ou com erro) os chips ficam só com o nome e o botão sem número.
   const [querContagem, setQuerContagem] = useState(false);
-  const listaInteira = useCarregar(querContagem ? 'biblioteca-exercicios' : null, () => listarExercicios());
+  const listaInteira = useCarregarDaSessao(querContagem ? CHAVE_DOS_EXERCICIOS : null, () => listarExercicios(), { validade: 0 });
   const todos = listaInteira.dados;
   // Cada abertura depois da primeira busca de novo: salvar, criar ou tirar um exercício muda as contagens.
   const abrirPainel = () => { if (querContagem) listaInteira.recarregar(); else setQuerContagem(true); };

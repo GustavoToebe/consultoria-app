@@ -18,6 +18,8 @@ async function abrir(page: Page, largura: number, altura: number, permissoes = T
     ...(await sessao(page, TREINADOR, { permissoes, pagamentosHabilitados: true }, aparelho)),
     'GET /inscricoes': { corpo: { itens: [], total: contagens.novas } },
     'GET /painel': { corpo: { atualizacoesParaRevisar: contagens.revisar } },
+    // Os pontos e números do menu vêm só daqui (um pedido, no cache da sessão), não mais do `/painel` nem das inscrições.
+    'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: contagens.revisar, inscricoesNovas: contagens.novas } },
   });
   await page.goto(caminho);
   // Qualquer item serve: com grupos recolhidos, Alunos pode não estar na lista.
@@ -867,6 +869,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
         ...(await sessao(page, TREINADOR, { permissoes: TODAS, pagamentosHabilitados: true, marca })),
         'GET /inscricoes': { corpo: { itens: [], total: 1 } },
         'GET /painel': { corpo: { atualizacoesParaRevisar: 3 } },
+        'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 3, inscricoesNovas: 1 } },
         'GET /publico/marcas/{id}/logo': (_pedido, route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: LOGO_LARGA }),
       });
       await page.goto('/treinador/ajuda');

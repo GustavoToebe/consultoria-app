@@ -7,6 +7,7 @@ import type { Marca } from '../../api/tipos';
 import { coresDoDestaque, resolver, type ValoresPdf } from '../../dominio/configuracaoPdf';
 import { PAPEL_DA_FOLHA } from '../../dominio/editorDoPdf';
 import { BORDA_SUAVE, CINZA_DO_TEXTO_FRACO, DIVISORIA_NEUTRA, FUNDO_LEVE } from '../../pdf/cssDosTemas';
+import { useFamiliaCarregada } from '../../tema/fontesDaMarca';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, marcaParaTexto, RAIO, RAIO_CONTROLE, textoSobre } from '../../tema/tokens';
 import { FAMILIAS } from '../../ui/MarcaTitulo';
@@ -118,9 +119,10 @@ export function MiniaturaDoEmail({ variante, marca, remetente, responderPara, li
   linhaDaAcao?: boolean;
 }) {
   const corDoTexto = marcaParaTexto(marca.corPrimaria, PAPEL_DA_FOLHA);
+  const familia = useFamiliaCarregada(FAMILIAS[marca.fonteTitulo] ?? fontes.negrito);
   const topo = marca.logoUrl
     ? <Image source={{ uri: urlDaApi(marca.logoUrl) }} style={estilos.logoDoEmail} contentFit="contain" contentPosition="left" />
-    : <Texto numberOfLines={1} style={[estilos.nomeDoEmail, { color: corDoTexto, fontFamily: FAMILIAS[marca.fonteTitulo] ?? fontes.negrito }]}>{marca.nome}</Texto>;
+    : <Texto numberOfLines={1} style={[estilos.nomeDoEmail, { color: corDoTexto, fontFamily: familia }]}>{marca.nome}</Texto>;
   const responder = responderPara?.trim();
   const assunto = variante === 'convite' ? `Convite para a ${marca.nome}` : `Lembrete de mensalidade - ${marca.nome}`;
   return (

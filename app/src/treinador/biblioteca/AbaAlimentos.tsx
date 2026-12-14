@@ -45,6 +45,8 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_ALIMENTOS } from '../plano/cacheDosPlanos';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
@@ -165,7 +167,7 @@ export function descricaoDoAlimento(a: Pick<Alimento, 'grupo' | 'fatorCorrecao' 
 export function AbaAlimentos() {
   const { avisar } = useAviso();
   const { pode } = useSessao();
-  const { dados, erro, carregando, recarregar } = useCarregar('biblioteca-alimentos', () => listarAlimentos());
+  const { dados, erro, carregando, recarregar } = useCarregarDaSessao(CHAVE_DOS_ALIMENTOS, () => listarAlimentos(), { validade: 0 });
   const [busca, setBusca] = useState('');
   const [filtros, setFiltros] = useState<FiltrosDeAlimentos>(SEM_FILTROS);
   const [editando, setEditando] = useState<Alimento | 'novo' | null>(null);

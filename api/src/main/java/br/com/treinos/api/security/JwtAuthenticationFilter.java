@@ -27,7 +27,8 @@ import java.util.UUID;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
 
 /**
- * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais e preenche o {@link TenantContext} com a
+ * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais ({@link CacheDeAutenticacao}: banco, guardado até
+ * 10 s e invalidado no commit de qualquer mudança do usuário ou do perfil) e preenche o {@link TenantContext} com a
  * consultoria <b>do banco</b> (nunca do token nem do corpo). Token inválido não autentica: a rota protegida responde
  * 401. O contexto é limpo no {@code finally}, mesmo com exceção.
  * <p>
@@ -49,9 +50,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final PermissoesDoUsuario permissoes;
     private final AcessoPorDireitos direitos;
     private final SuporteRepositorio suportes;
+    private final CacheDeAutenticacao cache;
 
     public JwtAuthenticationFilter(Autenticador autenticador, UsuarioRepository usuarioRepository, PermissoesDoUsuario permissoes,
-                                   AcessoPorDireitos acesso, SuporteRepositorio suportes) {
+                                   AcessoPorDireitos acesso, SuporteRepositorio suportes, CacheDeAutenticacao cache) {
+        this.cache = cache;
         this.suportes = suportes;
         this.permissoes=permissoes;
         this.direitos=acesso;
@@ -90,21 +93,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         } catch (IllegalArgumentException semUuid) {
             return;
         }
-        Usuario usuario = usuarioRepository.findById(usuarioId).filter(u -> u.isAtivo() && !u.isTecnico()).orElse(null);
+        // A mesma entrada que o módulo acabou de usar para conferir o cv (CacheDeAutenticacao): uma leitura do banco no máximo.
+        var usuario = cache.buscar(usuarioId).filter(u -> !u.tecnico()).orElse(null);
         if (usuario == null) {
             return;
         }
         // Consultoria suspensa pela Central (ou sem confirmação além da tolerância): a sessão deixa de valer na hora.
-        if (!direitos.liberada(usuario.getConsultoriaId())) {
+        if (!direitos.liberada(usuario.consultoriaId())) {
             return;
         }
-        TenantContext.set(usuario.getConsultoriaId());
-        var autenticado = new UsuarioAutenticado(usuario.getId(), usuario.getConsultoriaId(),
-                usuario.getPapel().name(), usuario.getAlunoId());
-        var autenticacao = new UsernamePasswordAuthenticationToken(
-                autenticado, null, permissoes.autoridades(usuario));
-        SecurityContextHolder.getContext().setAuthentication(autenticacao);
-        TenantContext.set(usuario.getConsultoriaId());
+        TenantContext.set(usuario.consultoriaId());
+        var autenticado = new UsuarioAutenticado(usuario.usuarioId(), usuario.consultoriaId(), usuario.papel(), usuario.alunoId());
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(autenticado, null, usuario.autoridades()));
     }
 
     private void autenticarSuporte(String bruto) {
