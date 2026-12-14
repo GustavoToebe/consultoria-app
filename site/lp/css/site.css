@@ -385,15 +385,16 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .faixas caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .faixas th, .faixas td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--linha); font-weight: 500; }
 .faixas thead th { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-2); }
-.faixas tbody td:nth-child(n+3) { font-family: var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
-.faixas tbody td:nth-child(2), .faixas tfoot td { color: var(--texto-2); }
+.faixas tbody td:nth-child(n+4) { font-family: var(--mono); letter-spacing: -0.02em; white-space: nowrap; }
+.faixas tbody td:nth-child(2), .faixas tbody td:nth-child(3), .faixas tfoot td { color: var(--texto-2); }
+.faixas tbody td:nth-child(2) { white-space: nowrap; }
 .faixas tbody tr.atual th, .faixas tbody tr.atual td { background: rgba(255,255,255,0.07); color: var(--texto); }
 .faixas tbody tr.atual th { border-radius: 10px 0 0 10px; box-shadow: inset 3px 0 0 var(--texto); }
 .faixas tbody tr.atual td:last-child { border-radius: 0 10px 10px 0; }
 .faixas tfoot th, .faixas tfoot td { border-bottom: 0; }
 .faixas tfoot a { color: var(--texto); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 980px) { .escolha { grid-template-columns: minmax(0, 1fr); grid-template-areas: "conta" "plano" "faixas"; } }
-@media (max-width: 520px) { .faixas .un { display: none; } .faixas { font-size: 14px; } .faixas th, .faixas td { padding: 11px 8px; } .faixas thead th { font-size: 11.5px; letter-spacing: 0.03em; } .faixas-caixa { padding: 6px 4px; } }
+@media (max-width: 520px) { .faixas thead th:nth-child(3), .faixas tbody td:nth-child(3) { display: none; } .faixas .un { display: none; } .faixas { font-size: 14px; } .faixas th, .faixas td { padding: 11px 8px; } .faixas thead th { font-size: 11.5px; letter-spacing: 0.03em; } .faixas-caixa { padding: 6px 4px; } }
 
 /* ---------- produção: classes no lugar de estilos embutidos (a CSP não aceita style="") ---------- */
 .r1 { --r: 1; } .r2 { --r: 2; } .r3 { --r: 3; } .r4 { --r: 4; } .r5 { --r: 5; } .r6 { --r: 6; } .r7 { --r: 7; }

@@ -10,7 +10,7 @@
 <meta name="color-scheme" content="dark">
 <link rel="preload" href="/lp/fontes/geist-600semibold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/lp/fontes/geist-400regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/lp/css/site.css?v=5">
+<link rel="stylesheet" href="/lp/css/site.css?v=6">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/lp/icones/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/lp/icones/apple-touch-icon.png">
@@ -28,9 +28,9 @@
 <meta name="twitter:title" content="Overtraining: app para consultorias de treino e dieta">
 <meta name="twitter:description" content="Treino, dieta, acompanhamento e cobrança num lugar só, com a marca da sua consultoria na frente. Painel web para o treinador e app para o aluno no Android e no iPhone.">
 <meta name="twitter:image" content="https://www.overtraining.app/lp/img/og.jpg">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Overtraining", "url": "https://www.overtraining.app/", "image": "https://www.overtraining.app/lp/img/og.jpg", "inLanguage": "pt-BR", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Android, iOS", "description": "Treino, dieta, acompanhamento e cobrança num lugar só, com a marca da sua consultoria na frente. Painel web para o treinador e app para o aluno no Android e no iPhone.", "offers": {"@type": "AggregateOffer", "priceCurrency": "BRL", "lowPrice": "59.90", "highPrice": "297.90", "offerCount": "5", "description": "Preço por faixa de alunos ativos: de R$ 59,90 por mês (até 50 alunos) a R$ 297,90 por mês (até 1000 alunos), com opção anual. Teste grátis de 7 dias, sem cartão."}, "publisher": {"@type": "Organization", "name": "Overtraining", "url": "https://www.overtraining.app/", "sameAs": ["https://www.instagram.com/OvertrainingApp", "https://www.youtube.com/@OvertrainingApp", "https://www.tiktok.com/@overtrainingapp"]}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Overtraining", "url": "https://www.overtraining.app/", "image": "https://www.overtraining.app/lp/img/og.jpg", "inLanguage": "pt-BR", "applicationCategory": "BusinessApplication", "operatingSystem": "Web, Android, iOS", "description": "Treino, dieta, acompanhamento e cobrança num lugar só, com a marca da sua consultoria na frente. Painel web para o treinador e app para o aluno no Android e no iPhone.", "offers": {"@type": "AggregateOffer", "priceCurrency": "BRL", "lowPrice": "79.90", "highPrice": "189.90", "offerCount": "3", "description": "Três planos, com base mensal mais um valor por aluno ativo: Starter (R$ 79,90 + R$ 1,50 por aluno, até 30 alunos), Premium (R$ 99,90 + R$ 1,00 por aluno, até 150) e Pro (R$ 189,90 + R$ 0,50 por aluno, sem limite). Base anual opcional. Teste grátis de 7 dias, sem cartão."}, "publisher": {"@type": "Organization", "name": "Overtraining", "url": "https://www.overtraining.app/", "sameAs": ["https://www.instagram.com/OvertrainingApp", "https://www.youtube.com/@OvertrainingApp", "https://www.tiktok.com/@overtrainingapp"]}}</script>
 <script src="/lp/js/config.js?v=5" defer></script>
-<script src="/lp/js/site.js?v=5" defer></script>
+<script src="/lp/js/site.js?v=6" defer></script>
 </head>
 <body>
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
@@ -370,23 +370,23 @@
     <div class="cab centro">
       <span class="chip neutro">Preços</span>
       <h2 id="t-precos">O preço acompanha o tamanho da consultoria.</h2>
-      <p class="apoio">As funções são as mesmas em todas as faixas. Teste grátis de 7 dias com tudo liberado, sem cartão.</p>
+      <p class="apoio">As funções são as mesmas nos três planos. Teste grátis de 7 dias com tudo liberado, sem cartão.</p>
     </div>
 
     <div class="escolha">
       <div class="conta">
         <div>
           <label for="alunos">Quantos alunos ativos você tem?</label>
-          <div class="quantos" id="alunos-num" aria-hidden="true">40</div>
-          <input type="range" id="alunos" min="1" max="1000" step="1" value="40" aria-describedby="conta-nota">
+          <div class="quantos" id="alunos-num" aria-hidden="true">30</div>
+          <input type="range" id="alunos" min="1" max="1000" step="1" value="30" aria-describedby="conta-nota">
         </div>
       </div>
 
       <div class="plano destaque">
         <div aria-live="polite">
-          <h3 id="fx-nome">Até 50 alunos ativos</h3>
-          <div class="preco"><span id="fx-mensal">R$ 59,90</span><small>/mês</small></div>
-          <div class="mais" id="fx-anual">ou R$ 597 no ano</div>
+          <h3 id="fx-nome">Starter · até 30 alunos ativos</h3>
+          <div class="preco"><span id="fx-mensal">R$ 124,90</span><small>/mês</small></div>
+          <div class="mais" id="fx-anual">R$ 79,90 de base + 30 alunos × R$ 1,50</div>
         </div>
         <ul>
           <li>Todas as funções do produto</li>
@@ -394,7 +394,7 @@
           <li id="fx-equipe">Para 1 treinador</li>
           <li>Chat pelo WhatsApp (em breve)</li>
         </ul>
-        <div class="equivale"><strong id="fx-equiv">No anual, equivale a R$ 49,75/mês</strong><span id="fx-econ">economia de R$ 121,80 no ano (17%)</span></div>
+        <div class="equivale"><strong id="fx-equiv">No 1º mês, só a base: R$ 79,90</strong><span id="fx-econ">No anual, a base sai por R$ 797 (economia de R$ 161,80 no ano)</span></div>
         <a class="botao marca" href="#lista" data-quando="espera" data-evento="clique_cta" data-local="preco">Entrar na lista de espera</a>
         <a class="botao marca" href="https://overtraining.app/cadastro" data-quando="conta" data-evento="clique_cta" data-local="preco" data-cadastro>Começar meus 7 dias grátis</a>
         <span class="sob-botao" data-quando="conta">sem cartão</span>
@@ -402,20 +402,18 @@
 
       <div class="faixas-caixa">
         <table class="faixas">
-          <caption>Preços por faixa de alunos ativos</caption>
-          <thead><tr><th scope="col">Alunos ativos</th><th scope="col">Equipe</th><th scope="col">Mensal</th><th scope="col">Anual</th></tr></thead>
+          <caption>Planos: limite de alunos ativos, equipe, base mensal e valor por aluno</caption>
+          <thead><tr><th scope="col">Plano</th><th scope="col">Alunos</th><th scope="col">Equipe</th><th scope="col">Base</th><th scope="col">Por aluno</th></tr></thead>
           <tbody>
-            <tr class="atual"><th scope="row">Até 50</th><td>1<span class="un"> pessoa</span></td><td>R$ 59,90</td><td>R$ 597</td></tr>
-            <tr><th scope="row">Até 100</th><td>2<span class="un"> pessoas</span></td><td>R$ 79,90</td><td>R$ 797</td></tr>
-            <tr><th scope="row">Até 200</th><td>3<span class="un"> pessoas</span></td><td>R$ 99,90</td><td>R$ 997</td></tr>
-            <tr><th scope="row">Até 500</th><td>5<span class="un"> pessoas</span></td><td>R$ 197,90</td><td>R$ 1.997</td></tr>
-            <tr><th scope="row">Até 1000</th><td>10<span class="un"> pessoas</span></td><td>R$ 297,90</td><td>R$ 2.997</td></tr>
+            <tr class="atual"><th scope="row">Starter</th><td>até 30</td><td>1<span class="un"> pessoa</span></td><td>R$ 79,90</td><td>R$ 1,50</td></tr>
+            <tr><th scope="row">Premium</th><td>até 150</td><td>3<span class="un"> pessoas</span></td><td>R$ 99,90</td><td>R$ 1,00</td></tr>
+            <tr><th scope="row">Pro</th><td>sem limite</td><td>10<span class="un"> pessoas</span></td><td>R$ 189,90</td><td>R$ 0,50</td></tr>
           </tbody>
-          <tfoot><tr><th scope="row">Acima de 1000</th><td colspan="3">Plano sob medida. <a href="https://wa.me/5545998108716?text=Oi%2C%20vim%20pelo%20site%20do%20Overtraining%20e%20quero%20saber%20mais" target="_blank" rel="noopener" data-evento="clique_whatsapp" data-local="preco_sob_medida">Fale com a gente</a>.</td></tr></tfoot>
+          <tfoot><tr><th scope="row">Anual</th><td colspan="4">Base de R$ 797, R$ 997 ou R$ 1.897 no ano. Os alunos seguem por mês.</td></tr></tfoot>
         </table>
       </div>
     </div>
-    <p class="rodape-precos" id="conta-nota">Aluno ativo é o aluno com acesso liberado no mês; arquivado ou pausado não conta. A equipe inclui você. No plano anual, o pagamento é à vista ou parcelado, com os juros do parcelamento por sua conta.</p>
+    <p class="rodape-precos" id="conta-nota">A mensalidade é a base do plano mais o valor por aluno ativo. Aluno ativo é o aluno com acesso liberado no dia em que a fatura fecha; arquivado ou pausado não conta. No primeiro mês da assinatura você paga só a base. A equipe inclui você, e cada pessoa extra custa R$ 19,90 por mês. No plano anual, a base é paga à vista ou parcelada, com os juros do parcelamento por sua conta, e os alunos são cobrados mês a mês.</p>
 
     <div class="cartao garantia">
       <div class="icone" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/></svg></div>
@@ -436,14 +434,15 @@
     <div class="itens">
       <details><summary>O Overtraining monta o treino ou a dieta por mim?</summary><p>Não. Quem prescreve é você. O app organiza a montagem, faz as contas de macros e volume e entrega para o aluno.</p></details>
       <details><summary>Preciso de cartão para testar?</summary><p>Não. São 7 dias grátis, com tudo liberado e sem cartão. Depois você assina ou para por aí.</p></details>
-      <details><summary>O que muda de uma faixa para outra?</summary><p>Só o número de alunos ativos e de pessoas na equipe. As funções são as mesmas em todas as faixas.</p></details>
-      <details><summary>O que acontece se eu passar do limite de alunos?</summary><p>O cadastro de aluno novo fica bloqueado e o app avisa o limite do seu plano. Para subir de faixa, fale com a gente.</p></details>
-      <details><summary>Posso parcelar o plano anual?</summary><p>Sim. Você escolhe à vista ou parcelado, e os juros do parcelamento ficam por sua conta.</p></details>
-      <details><summary>O que conta como aluno ativo?</summary><p>O aluno com acesso liberado no mês. Aluno arquivado ou pausado não entra na conta.</p></details>
+      <details><summary>Como funciona a cobrança?</summary><p>Todo mês você paga a base do plano mais um valor por aluno ativo no dia em que a fatura fecha. No primeiro mês da assinatura, só a base.</p></details>
+      <details><summary>O que muda de um plano para outro?</summary><p>O limite de alunos ativos, o tamanho da equipe e o valor por aluno, que diminui nos planos maiores. As funções são as mesmas nos três.</p></details>
+      <details><summary>O que acontece se eu passar do limite de alunos?</summary><p>O cadastro de aluno novo fica bloqueado e o app avisa o limite do seu plano. Para subir de plano, fale com a gente.</p></details>
+      <details><summary>Posso parcelar o plano anual?</summary><p>Sim. A base anual pode ser paga à vista ou parcelada, e os juros do parcelamento ficam por sua conta. Os alunos continuam cobrados mês a mês.</p></details>
+      <details><summary>O que conta como aluno ativo?</summary><p>O aluno com acesso liberado no dia em que a fatura fecha. Aluno arquivado ou pausado não entra na conta.</p></details>
       <details><summary>O app recebe o pagamento dos meus alunos?</summary><p>Não. Hoje o recebimento é por InfinitePay, Pix copia e cola ou link de pagamento próprio, e o dinheiro vai direto para a sua conta. O Overtraining Pay, com pagamento dentro do app, está em breve.</p></details>
       <details><summary>Meus alunos usam no Android e no iPhone?</summary><p>Sim. O app do aluno funciona no Android e no iPhone, e registra o treino mesmo sem internet.</p></details>
       <details><summary>Consigo trazer a planilha que já uso?</summary><p>Sim. A importação lê a planilha e você confere antes de aplicar.</p></details>
-      <details><summary>Posso trabalhar com equipe?</summary><p>Sim, a partir da faixa de 100 alunos. Você adiciona membros com perfis e permissões e divide os alunos entre eles.</p></details>
+      <details><summary>Posso trabalhar com equipe?</summary><p>Sim. O Starter é para 1 pessoa, o Premium inclui 3 e o Pro inclui 10; cada pessoa extra custa R$ 19,90 por mês. Você adiciona membros com perfis e permissões e divide os alunos entre eles.</p></details>
       <details><summary>Tem chat com o aluno?</summary><p>Ainda não. O chat pelo WhatsApp está previsto. Hoje as atualizações chegam pelos seus questionários.</p></details>
     </div>
     <p class="outra">Ficou com outra dúvida? <a href="https://wa.me/5545998108716?text=Oi%2C%20vim%20pelo%20site%20do%20Overtraining%20e%20quero%20saber%20mais" target="_blank" rel="noopener" data-evento="clique_whatsapp" data-local="duvidas">Falar com a gente</a></p>
