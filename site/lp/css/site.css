@@ -459,3 +459,16 @@ footer ul a, footer ul button.link { display: inline-flex; align-items: center; 
 .vbarra { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,0.14); pointer-events: none; }
 .vbarra i { display: block; height: 100%; width: 0; background: var(--texto); }
 @media (prefers-reduced-motion: reduce) { .vtocar svg { transition: none; } }
+
+/* periodicidade da base (mensal ou anual) e selo do plano indicado */
+.periodo-linha { display: flex; justify-content: center; margin-top: 30px; }
+.periodo { display: inline-flex; gap: 4px; padding: 5px; border: 1px solid var(--linha-forte); border-radius: 999px; background: var(--cartao); }
+.periodo button { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: transparent; color: var(--texto-2); font: 600 16px/1 var(--fonte); cursor: pointer; }
+.periodo button:hover { color: var(--texto); }
+.periodo button[aria-pressed="true"] { background: var(--texto); color: #0A0A0A; }
+.periodo .per-bonus { font-size: 12px; font-weight: 600; padding: 5px 9px; border-radius: 999px; background: rgba(255,255,255,0.10); color: var(--texto); white-space: nowrap; }
+.periodo button[aria-pressed="true"] .per-bonus { background: #0A0A0A; color: var(--texto); }
+.periodo-linha + .escolha { margin-top: 40px; }
+.selo-plano { position: absolute; top: 0; left: 50%; translate: -50% -50%; display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 999px; background: var(--texto); color: #0A0A0A; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.precos[data-per="a"] .faixas tfoot { display: none; }
+@media (max-width: 420px) { .periodo button { padding: 0 14px; font-size: 15px; } }
