@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Treino
 para: [ALUNO_SENSIVEL_LER]
-status: rascunho
+status: publicado
 resumo: "Um bloco novo no Início reúne as notas que os alunos deixaram nos exercícios e que você ainda não leu."
 link: /treinador
 prs: [168]
