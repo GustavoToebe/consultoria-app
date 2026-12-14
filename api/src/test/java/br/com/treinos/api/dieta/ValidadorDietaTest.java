@@ -63,7 +63,7 @@ class ValidadorDietaTest {
         assertThat(comUidsNovos.refeicoes().getFirst().uid()).isNotEqualTo(original.refeicoes().getFirst().uid());
         assertThat(comUidsNovos.refeicoes().getFirst().modoDePreparo()).isEqualTo(receita);
 
-        assertThat(original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, null)).refeicoes().getFirst()
+        assertThat(original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, null, null)).refeicoes().getFirst()
                 .modoDePreparo()).isEqualTo(receita);
         assertThat(original.semErgogenicos().refeicoes().getFirst().modoDePreparo()).isEqualTo(receita);
     }
@@ -251,7 +251,7 @@ class ValidadorDietaTest {
             assertThat(observacoes(c.comUidsNovos())).isEqualTo(observacoes(c)).isNotEmpty();
             assertThat(observacoes(c.semErgogenicos())).isEqualTo(observacoes(c));
             assertThat(observacoes(c.comDataInicio("2026-12-07"))).isEqualTo(observacoes(c));
-            assertThat(observacoes(c.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.TEN, "Grupo"))))
+            assertThat(observacoes(c.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.TEN, "Grupo", null))))
                     .isEqualTo(observacoes(c));
         }
     }
@@ -294,7 +294,7 @@ class ValidadorDietaTest {
         assertThat(original.comDataInicio("2026-12-07").variacoes()).isEqualTo(original.variacoes());
         assertThat(original.comDataInicio("2026-12-07").aguaLitros()).isEqualByComparingTo("2.5");
 
-        ConteudoDieta comItens = original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.TEN, "Grupo"));
+        ConteudoDieta comItens = original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.TEN, "Grupo", null));
         assertThat(comItens.variacoes()).hasSize(2);
         assertThat(comItens.variacoes().get(0).uid()).isEqualTo(original.variacoes().get(0).uid());
         assertThat(comItens.variacoes().get(1).refeicoes().getFirst().opcoes().getFirst().itens().getFirst().grupo())
@@ -363,7 +363,7 @@ class ValidadorDietaTest {
         assertThat(original.semErgogenicos().exibicaoValores()).isEqualTo("SEM_KCAL");
         assertThat(original.comErgogenicos(List.of()).exibicaoValores()).isEqualTo("SEM_KCAL");
         assertThat(original.comDataInicio("2026-12-14").exibicaoValores()).isEqualTo("SEM_KCAL");
-        assertThat(original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo fictício"))
+        assertThat(original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo fictício", null))
                 .exibicaoValores()).isEqualTo("SEM_KCAL");
     }
 
@@ -388,5 +388,56 @@ class ValidadorDietaTest {
         assertThat(caminhosDosErros(longo)).containsExactly("refeicoes[0].opcoes[0].itens[0].nome");
         assertThat(longo.erros().getFirst().mensagem()).isEqualTo("Nome do item com até 160 caracteres.")
                 .doesNotContain("nnn");
+    }
+
+    private static Item comAvancados(String unidade, String medida, BigDecimal qtd, List<ConteudoDieta.Substituto> subs) {
+        return new Item(UUID.randomUUID(), UUID.randomUUID(), "Arroz fictício", new BigDecimal("100"), unidade,
+                new BigDecimal("130"), BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, false, null, null, null, null, null,
+                medida, qtd, subs, null);
+    }
+
+    private static ConteudoDieta dietaCom(Item i) {
+        return dieta(new Refeicao(UUID.randomUUID(), "Almoço", "12:00", null,
+                List.of(new Opcao(UUID.randomUUID(), "A", List.of(i))), null));
+    }
+
+    private static ConteudoDieta.Substituto substituto(String nome) {
+        return new ConteudoDieta.Substituto(UUID.randomUUID(), nome, new BigDecimal("120"), "g");
+    }
+
+    @Test
+    void medidaCaseiraEmGramasComQuantidadePublicaESemElaNao() {
+        assertThat(validador.validar(dietaCom(comAvancados("g", "colher de sopa", new BigDecimal("4"), null)), null, null)
+                .erros()).isEmpty();
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, BigDecimal.ONE, null)), null, null)))
+                .containsExactly("refeicoes[0].opcoes[0].itens[0].medidaCaseira");
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("un", "fatia", BigDecimal.ZERO, null)), null, null)))
+                .containsExactlyInAnyOrder("refeicoes[0].opcoes[0].itens[0].medidaCaseiraQtd",
+                        "refeicoes[0].opcoes[0].itens[0].unidade");
+        // Em branco é "sem medida", como a observação.
+        assertThat(comAvancados("g", "  ", null, null).medidaCaseira()).isNull();
+    }
+
+    @Test
+    void substitutosAteSeisComQuantidadeENuncaSomamNoDia() {
+        List<ConteudoDieta.Substituto> seis = java.util.stream.IntStream.range(0, 6).mapToObj(n -> substituto("S" + n)).toList();
+        ConteudoDieta ok = dietaCom(comAvancados("g", null, null, seis));
+        assertThat(validador.validar(ok, null, null).erros()).isEmpty();
+
+        List<ConteudoDieta.Substituto> sete = new java.util.ArrayList<>(seis);
+        sete.add(new ConteudoDieta.Substituto(null, " ", BigDecimal.ZERO, "kg"));
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, sete)), null, null)))
+                .containsExactlyInAnyOrder("refeicoes[0].opcoes[0].itens[0].substitutos",
+                        "refeicoes[0].opcoes[0].itens[0].substitutos[6].nome",
+                        "refeicoes[0].opcoes[0].itens[0].substitutos[6].quantidade",
+                        "refeicoes[0].opcoes[0].itens[0].substitutos[6].unidade");
+
+        // As cópias levam medida, substitutos e nome da biblioteca.
+        Item copiado = ok.comUidsNovos().refeicoes().getFirst().opcoes().getFirst().itens().getFirst();
+        assertThat(copiado.substitutos()).hasSize(6);
+        Item publicado = ok.comItens(i -> i.comDadosDaBiblioteca(null, null, null, "Da biblioteca")).refeicoes().getFirst()
+                .opcoes().getFirst().itens().getFirst();
+        assertThat(publicado.substitutos()).hasSize(6);
+        assertThat(publicado.nomeBiblioteca()).isEqualTo("Da biblioteca");
     }
 }

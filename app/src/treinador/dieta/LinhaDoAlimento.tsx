@@ -1,9 +1,11 @@
-import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, Plus, RotateCcw, Ruler, Trash2, TriangleAlert, X } from 'lucide-react-native';
 import { type ReactNode, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
-import { comKcalDosMacros, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { temMedida, textoDaMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
+import { novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
 import { escalar } from '../../dominio/preferencias';
@@ -29,6 +31,8 @@ import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { FolhaAlimentos } from './FolhaAlimentos';
+import { FolhaMedidaCaseira } from './FolhaMedidaCaseira';
 import { FolhaNomeDoAlimento } from './FolhaNomeDoAlimento';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 
@@ -53,6 +57,8 @@ interface Props {
   aoMover: (d: -1 | 1) => void;
   /** Só item da biblioteca: o manual troca pelo campo de nome. */
   aoTrocar?: () => void;
+  /** Alimentos da biblioteca para escolher substitutos (D3); sem ela, a linha dos substitutos não oferece "Adicionar". */
+  biblioteca?: Alimento[];
   /** A alça de arrastar (ou a desativada, com um item só), fora do botão da linha. */
   alca: ReactNode;
   arraste: ArrasteDoItem<number>;
@@ -79,7 +85,11 @@ export function LinhaDoAlimento(p: Props) {
   const emTabela = modo === 'tabela';
   const nome = item.nome || 'item';
   // No item manual, kcal vazia (ou ainda a calculada) acompanha a conta de P, C e G; a digitada fica.
-  const mudar = (parcial: Partial<ItemDieta>) => p.aoMudar(comKcalDosMacros(item, { ...item, ...parcial }));
+  // Quantidade ou unidade digitada tira a medida caseira e leva os substitutos na proporção (`comQuantidadeDigitada`).
+  const mudar = (parcial: Partial<ItemDieta>) => {
+    const base = 'quantidade' in parcial || 'unidade' in parcial ? { ...comQuantidadeDigitada(item, parcial), ...parcial } : { ...item, ...parcial };
+    p.aoMudar(comKcalDosMacros(item, base));
+  };
   // Quantidade vazia ou zero, a condição que a publicação recusa (`ValidadorDieta`). Vazia é pendência: "Falta a
   // quantidade" em âmbar com o ícone; zero ou negativa é valor errado: a mensagem no campo, em vermelho (D12).
   const semQuantidade = !(item.quantidade && item.quantidade > 0);
@@ -88,9 +98,12 @@ export function LinhaDoAlimento(p: Props) {
   const erroDaQuantidade = semQuantidade && !faltaQuantidade ? 'Quantidade precisa ser maior que zero.' : null;
   const totais = somar([item]);
   const semGramas = semConversao(item, p.alimento);
-  const quantidadeNaTela = item.quantidade === null ? '—' : `${numeroParaTela(item.quantidade, 3)} ${item.unidade}`;
+  const quantidadeNaTela = temMedida(item) ? textoDaQuantidade(item) : item.quantidade === null ? '—' : `${numeroParaTela(item.quantidade, 3)} ${item.unidade}`;
+  const substitutos = item.substitutos ?? [];
   const [menu, setMenu] = useState(false);
   const [folhaDoNome, setFolhaDoNome] = useState(false);
+  const [folhaDaMedida, setFolhaDaMedida] = useState(false);
+  const [folhaDoSubstituto, setFolhaDoSubstituto] = useState(false);
   const idDoEditor = `editor-do-alimento-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   // Nome de exibição (D2): só o item da biblioteca; o manual já digita o nome no editor. Mudar o nome não solta o vínculo.
   const original = nomeDaBiblioteca(item, p.alimento);
@@ -113,14 +126,16 @@ export function LinhaDoAlimento(p: Props) {
     semGramas ? 'informe gramas por unidade no alimento' : null,
     erroDaQuantidade ? 'quantidade precisa ser maior que zero' : null,
     normalizarObservacaoDoItem(item.observacao) ? 'com observação' : null,
+    substitutos.length ? `${substitutos.length} ${substitutos.length === 1 ? 'substituto' : 'substitutos'}` : null,
   ].filter(Boolean).join(', ');
 
-  const selos = faltaQuantidade || semGramas || item.manual ? (
+  const selos = faltaQuantidade || semGramas || item.manual || substitutos.length ? (
     <View style={estilos.selos}>
       {faltaQuantidade ? <Selo texto="Falta a quantidade" tipo="atencao" Icone={TriangleAlert} /> : null}
       {/* A unidade escolhida não converte para a base do alimento: o valor fica "—" e não se inventa gramatura. */}
       {semGramas ? <Selo texto="Informe gramas por unidade no alimento" tipo="atencao" Icone={TriangleAlert} /> : null}
       {item.manual ? <Selo texto="Item manual" tipo="neutro" /> : null}
+      {substitutos.length ? <Selo texto={`${substitutos.length} ${substitutos.length === 1 ? 'substituto' : 'substitutos'}`} tipo="neutro" Icone={ArrowLeftRight} /> : null}
     </View>
   ) : null;
   const corDaQuantidade = erroDaQuantidade ? cores.perigo : faltaQuantidade ? cores.textoSuave : cores.texto;
@@ -180,10 +195,20 @@ export function LinhaDoAlimento(p: Props) {
       {aberta ? (
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
           <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade}
-            aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar} />
+            aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar}
+            aoAbrirMedida={() => setFolhaDaMedida(true)} aoAdicionarSubstituto={p.biblioteca ? () => setFolhaDoSubstituto(true) : undefined} />
         </View>
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
+      {folhaDaMedida ? (
+        <FolhaMedidaCaseira item={item} alimento={p.alimento} aoSalvar={p.aoMudar} aoFechar={() => setFolhaDaMedida(false)} />
+      ) : null}
+      {folhaDoSubstituto && p.biblioteca ? (
+        <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
+          explicacao="A quantidade sugerida dá o mesmo do macro que mais pesa no alimento (ou da kcal); você pode mudar. O substituto não soma no total."
+          aoEscolher={(a) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a)] }); setFolhaDoSubstituto(false); }}
+          aoFechar={() => setFolhaDoSubstituto(false)} />
+      ) : null}
       {folhaDoNome ? (
         <FolhaNomeDoAlimento nomeAtual={item.nome} nomeDaBiblioteca={original}
           aoSalvar={(n) => (p.aoRenomear ?? p.aoMudar)(comNomeDeExibicao(item, n))} aoFechar={() => setFolhaDoNome(false)} />
@@ -196,10 +221,14 @@ export function LinhaDoAlimento(p: Props) {
  * O corpo do alimento aberto: o formulário em linhas na largura toda e o rodapé embaixo. O nome não se repete aqui: a
  * linha acima já é o título (o item manual digita o nome na linha "Alimento").
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoTrocar, aoRemover, aoFechar }: {
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto }: {
   item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
+  aoAbrirMedida: () => void; aoAdicionarSubstituto?: () => void;
 }) {
+  const substitutos = item.substitutos ?? [];
+  const mudarSubstituto = (i: number, quantidade: number | null) =>
+    aoMudar({ substitutos: substitutos.map((s, j) => (j === i ? { ...s, quantidade } : s)) });
   const mudarValor = (chave: NonNullable<ColunaDoItem['valor']>, v: number | null) => aoMudar({ ...item, [chave]: v });
   const campoDoValor = (c: ColunaDoItem) => {
     const macro = macroDa(c.valor);
@@ -239,6 +268,33 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoT
               aoMudar={(u) => aoMudar({ unidade: u })} style={estilos.unidade} />
           </View>
         )}
+      </LinhaDoEditor>
+      {/* Medida caseira (D4): "4 colheres de sopa"; a quantidade acima continua o peso real, que é o que conta. */}
+      <LinhaDoEditor nome="Medida caseira">
+        <Texto cor={temMedida(item) ? undefined : 'suave'}>{temMedida(item) ? textoDaMedida(item.medidaCaseira!, item.medidaCaseiraQtd!) : 'Nenhuma'}</Texto>
+        <Botao tipo="secundario" rotulo={temMedida(item) ? 'Alterar medida' : 'Usar medida caseira'} rotuloAcessivel={`Medida caseira de ${nome}`} Icone={Ruler} aoTocar={aoAbrirMedida} />
+      </LinhaDoEditor>
+      {/* Substitutos (D3): até 6, com a quantidade equivalente editável; nunca somam no total. */}
+      <LinhaDoEditor nome="Substitutos">
+        <View style={estilos.substitutos}>
+          {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : null}
+          {substitutos.map((s, i) => (
+            <View key={`${s.alimentoId ?? s.nome}-${i}`} style={estilos.substituto}>
+              <Texto style={estilos.nomeDoSubstituto} numberOfLines={2}>{s.nome}</Texto>
+              <View style={estilos.numeroDaQuantidade}>
+                <CampoNumerico rotulo={`Quantidade de ${s.nome} (${s.unidade})`} rotuloOculto valor={s.quantidade} aoMudar={(q) => mudarSubstituto(i, q)}
+                  erro={s.quantidade !== null && s.quantidade <= 0 ? 'Use um número maior que zero.' : null} erroSemTexto />
+              </View>
+              <Texto cor="suave">{s.unidade}</Texto>
+              <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
+            </View>
+          ))}
+          {aoAdicionarSubstituto && substitutos.length < SUBSTITUTOS_MAXIMO ? (
+            <View style={estilos.adicionar}>
+              <Botao tipo="secundario" rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} Icone={Plus} aoTocar={aoAdicionarSubstituto} />
+            </View>
+          ) : null}
+        </View>
       </LinhaDoEditor>
       {/* Os valores do item manual são campos (o da biblioteca vem calculado, nas colunas da linha). */}
       {item.manual ? (
@@ -431,4 +487,8 @@ const estilos = StyleSheet.create({
   textoDoTrocar: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
   valores: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO_DOS_VALORES, flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
   valorAntesDaMedida: { width: VALOR_MINIMO },
+  substitutos: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0, gap: espaco(1) },
+  substituto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  nomeDoSubstituto: { flex: 1, minWidth: 0 },
+  adicionar: { alignItems: 'flex-start' },
 });

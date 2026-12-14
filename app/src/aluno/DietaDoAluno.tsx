@@ -9,7 +9,7 @@ import { corDaRefeicao } from '../dominio/corDaSerie';
 import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosValores';
-import { dataParaTela, numeroParaTela } from '../dominio/formatos';
+import { dataParaTela } from '../dominio/formatos';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
 import { duasColunasCom } from '../dominio/grade';
 import { kcalDaAba, letraDoMarcador, tituloDaOpcao } from '../dominio/opcoesDaRefeicao';
@@ -33,7 +33,9 @@ import { NumeroAnimado } from '../ui/NumeroAnimado';
 import { useFaixaDaTela } from '../ui/Tela';
 import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, macrosParciais, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
+import { partesDaQuantidade } from '../dominio/medidaCaseira';
 import { DietaComApoio } from './dieta/DietaComApoio';
+import { SubstitutosDoItem } from './dieta/SubstitutosDoItem';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
 import { ModoDePreparo } from './ModoDePreparo';
 import { ObservacoesDaDieta, OrientacaoDaDieta } from './OrientacoesEObservacoesDaDieta';
@@ -314,8 +316,8 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: 
         />
       ) : null}
       {opcao?.itens.map((i) => {
-        const quantidade = numeroParaTela(i.quantidade);
-        const unidade = i.quantidade === null ? '' : (i.unidade ?? '').trim();
+        // Com medida caseira (D4): o número de medidas grande e "colheres de sopa (100 g)" ao lado; o peso real sempre aparece.
+        const { numero: quantidade, resto: unidade } = partesDaQuantidade(i);
         return (
           <View key={i.uid} style={[estilos.itemComQuantidade, { borderColor: cores.divisor }]}>
             <View style={estilos.nomeDoItem}>
@@ -323,6 +325,7 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: 
               {visiveis.macros ? <ValoresDaDieta totais={valores([i])} inicio semKcal={semKcal} /> : null}
               {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
               {normalizarObservacaoDoItem(i.observacao) ? <Texto variante="pequeno" testID="observacao-do-alimento">{normalizarObservacaoDoItem(i.observacao)}</Texto> : null}
+              <SubstitutosDoItem substitutos={i.substitutos} nome={i.nome} />
             </View>
             <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={cor.cor} fundo={cor.fundo}
               rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />

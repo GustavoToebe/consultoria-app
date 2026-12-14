@@ -1,7 +1,9 @@
-import type { Alimento, ConteudoDieta, ItemDieta, OpcaoRefeicao, Refeicao, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
+import type { Alimento, ConteudoDieta, ItemDieta, OpcaoRefeicao, Refeicao, SubstitutoDieta, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
 import { numeroParaTela } from './formatos';
 import { kcalDosMacros } from './kcalDosMacros';
+import { semMedidaCaseira } from './medidaCaseira';
 import { moverPara } from './reordenar';
+import { escalarSubstitutos } from './substitutos';
 import { novoUid } from './uid';
 
 /**
@@ -100,7 +102,20 @@ export function comKcalDosMacros(antes: ItemDieta | null, depois: ItemDieta): It
  * do plano `dieta-pronta-para-comecar`). Os fatores eram do alimento anterior: o servidor regrava os do novo ao publicar.
  */
 export function trocarAlimento(item: ItemDieta, alimento: Alimento): ItemDieta {
-  return recalcularItem({ ...item, alimentoId: alimento.id, nome: alimento.nome, manual: false, fatorCorrecao: null, fatorCoccao: null }, alimento);
+  // A medida caseira era do alimento anterior (o peso dela não vale para o novo); o substituto igual ao novo sai.
+  const substitutos = item.substitutos?.filter((s) => s.alimentoId !== alimento.id);
+  return recalcularItem({ ...semMedidaCaseira(item), substitutos, alimentoId: alimento.id, nome: alimento.nome, manual: false, fatorCorrecao: null, fatorCoccao: null }, alimento);
+}
+
+/**
+ * A quantidade digitada direto em g/ml (ou a unidade trocada): a medida caseira deixa de valer (o número já não é "N
+ * medidas") e os substitutos acompanham a proporção nova (`escalarSubstitutos`). Quem chama recalcula os valores.
+ */
+export function comQuantidadeDigitada(item: ItemDieta, parcial: Pick<Partial<ItemDieta>, 'quantidade' | 'unidade'>): ItemDieta {
+  const quantidade = parcial.quantidade === undefined ? item.quantidade : parcial.quantidade;
+  const novo = { ...semMedidaCaseira(item), ...parcial };
+  const substitutos = escalarSubstitutos(item.substitutos, item.quantidade, quantidade);
+  return substitutos ? { ...novo, substitutos } : novo;
 }
 
 /** Troca o alimento do item `uid` onde ele estiver (refeição e opção), sem mexer na ordem nem nos outros itens. */
@@ -460,6 +475,13 @@ function normalizarRefeicoes(refeicoes: unknown): Refeicao[] {
         grupo: i.grupo ?? null,
         // Ausente (versão publicada antes do campo) é nula, como na API.
         observacao: i.observacao ?? null,
+        // Lote 3A: sem estes, o editor perderia medida e substitutos no próximo salvar.
+        medidaCaseira: i.medidaCaseira ?? null,
+        medidaCaseiraQtd: i.medidaCaseiraQtd ?? null,
+        substitutos: objetosDe<Partial<SubstitutoDieta>>(i.substitutos).map((s) => ({
+          alimentoId: s.alimentoId ?? null, nome: s.nome ?? '', quantidade: s.quantidade ?? null, unidade: s.unidade ?? 'g',
+        })),
+        nomeBiblioteca: i.nomeBiblioteca ?? null,
       })),
     })),
   }));

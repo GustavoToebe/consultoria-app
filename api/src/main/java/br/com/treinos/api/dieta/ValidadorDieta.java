@@ -250,6 +250,59 @@ public class ValidadorDieta {
                 break;
             }
         }
+        medidaCaseira(c, item, ci);
+        substitutos(c, item, ci);
+    }
+
+    /**
+     * Medida caseira (D4): só junto da quantidade dela, maior que zero, e só em item de g ou ml, porque {@code quantidade}
+     * é o peso real que a medida representa. Nada é recalculado: a quantidade fica a que veio. Mensagens fixas.
+     */
+    private static void medidaCaseira(ResultadoValidacao.Coletor c, Item item, String ci) {
+        if (item.medidaCaseira() == null) {
+            if (item.medidaCaseiraQtd() != null) {
+                c.erro(ci + ".medidaCaseira", "Informe a medida caseira da quantidade.");
+            }
+            return;
+        }
+        if (item.medidaCaseira().length() > ConteudoDieta.MEDIDA_CASEIRA_MAXIMO) {
+            c.erro(ci + ".medidaCaseira", "Medida caseira com até " + ConteudoDieta.MEDIDA_CASEIRA_MAXIMO + " caracteres.");
+        }
+        if (item.medidaCaseiraQtd() == null || item.medidaCaseiraQtd().signum() <= 0
+                || item.medidaCaseiraQtd().compareTo(MAXIMO) > 0) {
+            c.erro(ci + ".medidaCaseiraQtd", "Quantidade da medida caseira precisa ser maior que zero.");
+        }
+        if (!List.of("g", "ml").contains(item.unidade())) {
+            c.erro(ci + ".unidade", "Com medida caseira, a quantidade fica em g ou ml.");
+        }
+    }
+
+    /** Substitutos (D3): até 6, com nome e quantidade, sem repetir o alimento nem usar o do próprio item. */
+    private static void substitutos(ResultadoValidacao.Coletor c, Item item, String ci) {
+        List<ConteudoDieta.Substituto> lista = item.substitutos();
+        if (lista.size() > ConteudoDieta.SUBSTITUTOS_MAXIMO) {
+            c.erro(ci + ".substitutos", "Até " + ConteudoDieta.SUBSTITUTOS_MAXIMO + " substitutos por alimento.");
+        }
+        Set<UUID> alimentos = new HashSet<>();
+        if (item.alimentoId() != null) {
+            alimentos.add(item.alimentoId());
+        }
+        for (int s = 0; s < lista.size(); s++) {
+            ConteudoDieta.Substituto sub = lista.get(s);
+            String cs = ci + ".substitutos[" + s + "]";
+            if (sub.nome() == null || sub.nome().isBlank()) {
+                c.erro(cs + ".nome", "Substituto sem nome.");
+            }
+            if (sub.quantidade() == null || sub.quantidade().signum() <= 0 || sub.quantidade().compareTo(MAXIMO) > 0) {
+                c.erro(cs + ".quantidade", "Quantidade do substituto precisa ser maior que zero.");
+            }
+            if (!List.of("g", "ml", "un").contains(sub.unidade())) {
+                c.erro(cs + ".unidade", "Unidade precisa ser g, ml ou un.");
+            }
+            if (sub.alimentoId() != null && !alimentos.add(sub.alimentoId())) {
+                c.erro(cs + ".alimentoId", "Substituto repetido ou igual ao próprio alimento.");
+            }
+        }
     }
 
     private static void uid(ResultadoValidacao.Coletor c, Set<UUID> uids, UUID uid, String caminho) {

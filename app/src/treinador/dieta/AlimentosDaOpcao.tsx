@@ -1,5 +1,5 @@
 import { PencilLine, Plus } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
@@ -58,6 +58,8 @@ export function AlimentosDaOpcao({
   const rotuloDoTotal = `Total da ${opcaoNaFrase(opcao.rotulo)}`;
   const itens = opcao.itens;
   const totais = somar(itens);
+  // A biblioteca inteira, para escolher substitutos (D3).
+  const biblioteca = useMemo(() => [...alimentos.values()], [alimentos]);
   const web = Platform.OS === 'web';
   // Arrastar o alimento pela alça (18/11): a mesma regra da seta, de uma casa em uma (`moverPara`).
   const arraste = useArrasteDaLista({ total: itens.length, folga: 3, aoSoltar: (de, para) => aoMudarItens((lista) => moverPara(lista, de, para)) });
@@ -138,6 +140,7 @@ export function AlimentosDaOpcao({
             aoRemover={() => (aoRemoverItem ? aoRemoverItem(ii, item.nome || `Item ${ii + 1}`) : aoMudarItens((lista) => remover(lista, ii)))}
             aoMover={(d) => aoMudarItens((lista) => moverPara(lista, ii, ii + d))}
             aoTrocar={aoTrocarAlimento && !item.manual ? () => aoTrocarAlimento(item.uid) : undefined}
+            biblioteca={biblioteca}
             // Com um item só a alça aparece desativada: o nome começa sempre no mesmo lugar.
             alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : <AlcaDesativada />}
             arraste={arraste}

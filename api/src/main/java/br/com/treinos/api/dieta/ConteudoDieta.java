@@ -62,9 +62,16 @@ import java.util.stream.Stream;
  * O editor do treinador mostra tudo sempre. <b>Todo método que reconstrói o record leva {@code exibicaoValores}</b>.
  *
  * <p>{@code Item.nome} é o nome mostrado do alimento: o treinador pode trocá-lo mantendo o {@code alimentoId}. A
- * publicação recopia da biblioteca só os fatores e o grupo; kcal, macros e fibra ficam os do item (calculados no editor) e
- * trocar o nome não recalcula nada. O item não guarda o nome da biblioteca. A publicação nunca substitui o nome pelo da
- * biblioteca e ele nunca vai a log nem à auditoria.
+ * publicação recopia da biblioteca os fatores, o grupo e o {@code nomeBiblioteca} (o nome do alimento no momento; nulo no
+ * item manual), que só a lista de compras usa para estimar o fator que falta; kcal, macros e fibra ficam os do item
+ * (calculados no editor) e trocar o nome não recalcula nada. A publicação nunca substitui o nome pelo da biblioteca e ele
+ * nunca vai a log nem à auditoria.
+ *
+ * <p>{@code Item.medidaCaseira}/{@code medidaCaseiraQtd} (lote 3A, D4): "4 colheres de sopa". {@code quantidade} continua
+ * sendo sempre o peso real em g ou ml ("(100 g)"); a medida só se mostra e a publicação não recalcula nada com ela.
+ * {@code Item.substitutos} (D3): até {@link #SUBSTITUTOS_MAXIMO} alimentos que o aluno pode usar no lugar do item, com a
+ * quantidade equivalente que o editor sugeriu (e o treinador pode ter mudado); nunca entram em total nem na lista de
+ * compras. <b>Todo método que reconstrói o {@code Item} leva os quatro campos</b>.
  */
 public record ConteudoDieta(
         @Size(max = 200) String objetivo,
@@ -91,6 +98,10 @@ public record ConteudoDieta(
 
     /** Limite do nome mostrado do item (o mesmo do app); conferido ao salvar e na publicação. */
     public static final int NOME_DO_ITEM_MAXIMO = 160;
+
+    /** Substitutos por item (D3) e tamanho do nome da medida caseira (o mesmo do app e da biblioteca). */
+    public static final int SUBSTITUTOS_MAXIMO = 6;
+    public static final int MEDIDA_CASEIRA_MAXIMO = 40;
 
     /**
      * Conteúdo novo (importação e seed), que nasce {@code COMPLETO}.
@@ -166,11 +177,17 @@ public record ConteudoDieta(
             BigDecimal fatorCoccao,
             @Size(max = 60) String grupo,
             BigDecimal fibra,
-            @Size(max = OBSERVACAO_DO_ITEM_MAXIMO) String observacao) {
+            @Size(max = OBSERVACAO_DO_ITEM_MAXIMO) String observacao,
+            @Size(max = MEDIDA_CASEIRA_MAXIMO) String medidaCaseira,
+            BigDecimal medidaCaseiraQtd,
+            @Size(max = SUBSTITUTOS_MAXIMO) List<@Valid @NotNull Substituto> substitutos,
+            @Size(max = NOME_DO_ITEM_MAXIMO) String nomeBiblioteca) {
 
         /** Aparada; em branco vira nulo, então toda leitura (corpo, rascunho, versão antiga sem o campo) sai igual. */
         public Item {
             observacao = observacao == null || observacao.isBlank() ? null : observacao.strip();
+            medidaCaseira = medidaCaseira == null || medidaCaseira.isBlank() ? null : medidaCaseira.strip();
+            substitutos = substitutos == null ? List.of() : substitutos;
         }
 
         /** Sem os dados da biblioteca (rascunho, modelo, seed e testes: só a publicação os preenche), fibra nem observação. */
@@ -180,11 +197,40 @@ public record ConteudoDieta(
                     null, null, null);
         }
 
-        /** Cópia com os fatores e o grupo trocados (a publicação põe os do alimento atual; nulos sem alimento). */
-        public Item comDadosDaBiblioteca(BigDecimal correcao, BigDecimal coccao, String grupoDoAlimento) {
-            return new Item(uid, alimentoId, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, manual,
-                    correcao, coccao, grupoDoAlimento, fibra, observacao);
+        /**
+         * Item novo sem medida caseira, substitutos nem nome da biblioteca (importação, dietas padrão e a V130).
+         * shortcut: só para item que nunca teve esses campos (lido de fora ou da lista padrão); copiar um item gravado por
+         * aqui apagaria medida e substitutos. Sai quando a importação passar a usar o construtor completo.
+         */
+        public Item(UUID uid, UUID alimentoId, String nome, BigDecimal quantidade, String unidade, BigDecimal kcal,
+                    BigDecimal proteina, BigDecimal carboidrato, BigDecimal gordura, Boolean manual,
+                    BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo, BigDecimal fibra, String observacao) {
+            this(uid, alimentoId, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, manual, fatorCorrecao,
+                    fatorCoccao, grupo, fibra, observacao, null, null, null, null);
         }
+
+        /**
+         * Cópia com os fatores, o grupo e o nome da biblioteca trocados (a publicação põe os do alimento atual; nulos sem
+         * alimento). Medida caseira e substitutos passam intactos.
+         */
+        public Item comDadosDaBiblioteca(BigDecimal correcao, BigDecimal coccao, String grupoDoAlimento,
+                                         String nomeDoAlimento) {
+            return new Item(uid, alimentoId, nome, quantidade, unidade, kcal, proteina, carboidrato, gordura, manual,
+                    correcao, coccao, grupoDoAlimento, fibra, observacao, medidaCaseira, medidaCaseiraQtd, substitutos,
+                    nomeDoAlimento);
+        }
+    }
+
+    /**
+     * Alimento que o aluno pode usar no lugar do item (D3, um nível só): nome, quantidade equivalente e unidade. Sem kcal nem
+     * macros de propósito: não soma em nada e não há número a esconder nos modos de exibição. {@code alimentoId} é o da
+     * biblioteca de onde veio (nulo se não há).
+     */
+    public record Substituto(
+            UUID alimentoId,
+            @Size(max = NOME_DO_ITEM_MAXIMO) String nome,
+            BigDecimal quantidade,
+            @Size(max = 5) String unidade) {
     }
 
     /** Variação da dieta por dias da semana; {@code dias} de 1 (segunda) a 7 (domingo), sem repetir entre variações. */
@@ -279,7 +325,9 @@ public record ConteudoDieta(
                         .map(o -> new Opcao(novo.get(), o.rotulo(), o.itensOuVazio().stream().map(i -> new Item(
                                 novo.get(), i.alimentoId(), i.nome(), i.quantidade(), i.unidade(), i.kcal(),
                                 i.proteina(), i.carboidrato(), i.gordura(), i.manual(), i.fatorCorrecao(),
-                                i.fatorCoccao(), i.grupo(), i.fibra(), i.observacao())).toList())).toList(), r.modoDePreparo())).toList();
+                                i.fatorCoccao(), i.grupo(), i.fibra(), i.observacao(), i.medidaCaseira(),
+                                i.medidaCaseiraQtd(), i.substitutos(), i.nomeBiblioteca())).toList())).toList(),
+                        r.modoDePreparo())).toList();
         ConteudoDieta base = mapearRefeicoes(novasRefeicoes,
                 v -> new Variacao(novo.get(), v.rotulo(), v.dias(), v.refeicoes()));
         List<Suplemento> suplementos = suplementacaoOuVazio().stream().map(s -> new Suplemento(novo.get(), s.nome(),
