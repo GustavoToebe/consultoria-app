@@ -128,6 +128,14 @@ describe('Infraestrutura PWA (manifesto, ícones, sw.js e pós-build)', () => {
       expect(precache).toContain('/_expo/static/css/app-a1b2c3.css');
       expect(precache).toContain('/_expo/static/js/web/entry-d4e5f6.js');
       expect(precache.some((item) => item.includes('cloudflare') || item.startsWith('/api'))).toBe(false);
+
+      // Aviso de versão nova: a mesma versão no sw.js, no version.json e na meta do index.html.
+      const versao = matchVersao![1];
+      expect(JSON.parse(readFileSync(join(dirTemp, 'version.json'), 'utf8'))).toEqual({ versao, versaoMinima: null });
+      const htmlGerado = readFileSync(join(dirTemp, 'index.html'), 'utf8');
+      expect(htmlGerado.match(/<meta name="overtraining-version" content="([a-f0-9]{12})" \/>/)?.[1]).toBe(versao);
+      expect(htmlGerado.indexOf('overtraining-version')).toBeLessThan(htmlGerado.indexOf('</head>'));
+      expect(precache).not.toContain('/version.json');
     } finally {
       rmSync(dirTemp, { recursive: true, force: true });
     }

@@ -68,6 +68,7 @@ import {
   type IdConferivel,
   type ItemDosPrimeirosPassos,
 } from '../../dominio/primeirosPassos';
+import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -506,6 +507,8 @@ export default function InicioTreinador() {
           <PrimeirosPassosConcluidos passos={passos} aoAcao={aoAcao} aoFechar={() => gravar(fecharConcluidos)} />
         ) : null}
         {!editando && topo.proximoPasso ? <ProximoPasso passo={topo.proximoPasso} /> : null}
+        {/* Só na web, enquanto houver como instalar e sem o "Agora não" dos últimos 30 dias. */}
+        {!editando ? <CartaoInstalarPwa onde="inicio" /> : null}
 
         <View onLayout={aoMedir} style={estilos.painel}>
           {rascunho ? (

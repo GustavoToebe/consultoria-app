@@ -5,6 +5,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 import * as rotas from '../api/rotas';
 import type { ConvitePublico } from '../api/tipos';
 import { codigoDoFragmento } from '../dominio/linkDeConvite';
+import { CartaoInstalarPwa } from '../pwa/CartaoInstalarPwa';
 import { useSessao } from '../sessao/SessaoProvider';
 import { Campo } from '../ui/Campo';
 import { CampoSenha } from '../ui/CampoSenha';
@@ -147,6 +148,8 @@ export default function Convite() {
           <BotaoPublico rotulo="Criar meu acesso" aoTocar={aceitar} carregando={enviando} cor={convite.consultoria.corPrimaria} />
         </Cartao>
       )}
+      {/* Só na web; no Android com o APK configurado, o download do APK no lugar do PWA. */}
+      <CartaoInstalarPwa onde="convite" />
       <View style={estilos.links}>
         {/* O convite da equipe da consultoria é outro (outro código e outra tela). */}
         {convite ? null : <LinkTexto href="/convite-equipe" texto="Sou da equipe da consultoria" />}

@@ -9,6 +9,17 @@ import { PainelConfirmacao } from './PainelConfirmacao';
 
 const Contexto = createContext<Guarda>(SEM_GUARDA);
 
+// A guarda montada agora (uma por vez: a do painel do treinador), para quem vive fora dela, na raiz (o aviso de versão).
+let guardaMontada: Guarda | null = null;
+
+/**
+ * Para quem está fora da `GuardaDeSaida` (a barra de versão nova, na raiz): a guarda montada agora, ou a que nunca
+ * pergunta. `confirmar` abre o mesmo "Sair sem salvar?" (com "Salvar e sair" quando a tela sabe salvar).
+ */
+export function guardaAtiva(): Guarda {
+  return guardaMontada ?? SEM_GUARDA;
+}
+
 /**
  * Nada é salvo sozinho nos editores: quem tem alteração pendente chama `useGuardaDeSaida(true)` e qualquer saída da
  * tela (menu, busca, trilha, voltar, cartão do usuário, botão físico) passa por `confirmar`, que pergunta antes. Na web,
@@ -23,9 +34,17 @@ export function GuardaDeSaida({ children }: { children: ReactNode }) {
   const guarda = useMemo<Guarda>(() => criarGuarda((a) => setAcao(() => a)), []);
 
   useEffect(() => {
+    guardaMontada = guarda;
+    return () => {
+      if (guardaMontada === guarda) guardaMontada = null;
+    };
+  }, [guarda]);
+
+  useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    // Liberada = a pessoa já respondeu "Sair sem salvar" (o recarregar da versão nova): o navegador não pergunta de novo.
     const avisar = (e: BeforeUnloadEvent) => {
-      if (guarda.pendente()) e.preventDefault();
+      if (guarda.pendente() && !guarda.liberado()) e.preventDefault();
     };
     window.addEventListener('beforeunload', avisar);
     return () => window.removeEventListener('beforeunload', avisar);

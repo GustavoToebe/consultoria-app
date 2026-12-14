@@ -1,4 +1,5 @@
-// Pós-build PWA: carimba a versão (hash SHA-256) e a lista de PRECACHE em dist/sw.js.
+// Pós-build PWA: carimba a versão (hash SHA-256) e a lista de PRECACHE em dist/sw.js, grava dist/version.json e põe a
+// mesma versão no index.html (<meta name="overtraining-version">): o app compara as duas para avisar de versão nova.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, relative, resolve } from 'node:path';
@@ -17,6 +18,16 @@ const ICONES_CANDIDATOS = [
 
 const PLACEHOLDER_VERSAO = '__OVERTRAINING_SW_VERSION__';
 const REGEX_PRECACHE = /\/\*__OVERTRAINING_PRECACHE__\*\/\s*\[[\s\S]*?\];/;
+const REGEX_META_VERSAO = /\s*<meta name="overtraining-version"[^>]*>/g;
+
+/** Tira a meta de versão (se o script já passou) e põe a nova antes de </head>. */
+export function injetarMetaDeVersao(indexHtml, versao) {
+  const limpo = indexHtml.replace(REGEX_META_VERSAO, '');
+  if (!limpo.includes('</head>')) {
+    throw new Error('index.html sem </head>: não dá para pôr a meta de versão');
+  }
+  return limpo.replace('</head>', `  <meta name="overtraining-version" content="${versao}" />\n  </head>`);
+}
 
 function normalizarCaminhoPublico(caminhoBruto) {
   if (!caminhoBruto) return null;
@@ -103,7 +114,8 @@ export function carimbarServiceWorker(distDir) {
     throw new Error(`Arquivo não encontrado: ${caminhoSw}`);
   }
 
-  const indexHtml = readFileSync(caminhoIndex, 'utf8');
+  // A versão sai do HTML sem a meta (senão dependeria de si mesma e mudaria ao rodar de novo).
+  const indexHtml = readFileSync(caminhoIndex, 'utf8').replace(REGEX_META_VERSAO, '');
   const swOriginal = readFileSync(caminhoSw, 'utf8');
 
   if (!swOriginal.includes(PLACEHOLDER_VERSAO)) {
@@ -122,6 +134,9 @@ export function carimbarServiceWorker(distDir) {
     .replace(REGEX_PRECACHE, () => `${JSON.stringify(precache, null, 2)};`);
 
   writeFileSync(caminhoSw, swCarimbado, 'utf8');
+  // `versaoMinima` nula = nenhuma versão obrigatória (o app só oferece "Atualizar"); quem quiser obrigar grava o hash.
+  writeFileSync(join(raiz, 'version.json'), JSON.stringify({ versao, versaoMinima: null }), 'utf8');
+  writeFileSync(caminhoIndex, injetarMetaDeVersao(indexHtml, versao), 'utf8');
   return { versao, precache, assetsEstaticos, caminhoSw };
 }
 
@@ -144,6 +159,6 @@ if (ehExecucaoDireta) {
   const { distDir } = parseArgs(process.argv.slice(2), appDir);
   const resultado = carimbarServiceWorker(distDir);
   console.log(
-    `[pos-export-pwa] sw.js carimbado: versao=${resultado.versao}, precache=${resultado.precache.length} itens (${resultado.caminhoSw})`
+    `[pos-export-pwa] sw.js, version.json e index.html carimbados: versao=${resultado.versao}, precache=${resultado.precache.length} itens (${resultado.caminhoSw})`
   );
 }

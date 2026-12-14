@@ -13,6 +13,7 @@ import { NivelDoAluno } from '../../aluno/NivelDoAluno';
 import { ParaFazer } from '../../aluno/ParaFazer';
 import { ProgressoSemana } from '../../aluno/ProgressoSemana';
 import { ProximaAtualizacao } from '../../aluno/ProximaAtualizacao';
+import { AvisoDeAtualizacaoDoAluno } from '../../aluno/inicio/AvisoDeAtualizacaoDoAluno';
 import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
 import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
@@ -29,6 +30,7 @@ import { textoDoHojeConcluido } from '../../dominio/conclusaoNaTela';
 import { diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { dietaNoInicio, estadoDoHoje, proximoTreino } from '../../dominio/inicioDoAluno';
 import { useAluno } from '../../offline/AlunoProvider';
+import { CartaoInstalarPwa } from '../../pwa/CartaoInstalarPwa';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -140,6 +142,7 @@ export default function InicioAluno() {
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
       <AvisoDePlanoNovo atuais={versoes} />
+      <AvisoDeAtualizacaoDoAluno emTreino={!!andamento} />
       <CartaoContratoPendenteInicio />
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
@@ -195,6 +198,8 @@ export default function InicioAluno() {
           </View>
         )}
       />
+      {/* Depois do corpo: em 390 o botão do treino de hoje continua na primeira tela. Só na web (no Android com APK, o APK). */}
+      <CartaoInstalarPwa onde="inicio" />
     </TelaDoAluno>
   );
 }
