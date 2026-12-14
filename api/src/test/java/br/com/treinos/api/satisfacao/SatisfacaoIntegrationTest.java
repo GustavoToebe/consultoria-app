@@ -151,6 +151,7 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         api.get("/satisfacao/painel", sem, 403);
         api.get("/satisfacao/respostas", sem, 403);
         api.post("/satisfacao/pedir", sem, null, 403);
+        api.get("/satisfacao/pedir/previa", sem, 403);
 
         String perfilLer = api.post("/perfis", admin, Map.of("nome", "Lê satisfação " + UUID.randomUUID(),
                 "permissoes", Set.of("ALUNO_LER", "SATISFACAO_LER")), 200).path("id").asString();
@@ -160,6 +161,7 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", convite2.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
         api.get("/satisfacao/painel", le, 200);
         api.post("/satisfacao/pedir", le, null, 403);
+        api.get("/satisfacao/pedir/previa", le, 403);
         api.put(CONFIG, le, Map.of("ligada", true, "areas", areas(Set.of())), 403);
         // SATISFACAO_ALTERAR sozinha não vale: depende de SATISFACAO_LER.
         api.post("/perfis", admin, Map.of("nome", "Só altera " + UUID.randomUUID(), "permissoes", Set.of("ALUNO_LER", "SATISFACAO_ALTERAR")), 400);
@@ -193,6 +195,49 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
                 + "where consultoria_id = ?", consultoria);
         assertThat(pedir().path("convidados").asInt()).isEqualTo(1);
         assertThat(contar("satisfacao_convite")).isEqualTo(2);
+    }
+
+    @Test
+    void previaDoPedidoContaComARegraDoEnvioSemGravarESoDaPropriaConsultoria() throws Exception {
+        assertThat(api.get("/satisfacao/pedir/previa", admin, 409).path("codigo").asString()).isEqualTo("SATISFACAO_DESLIGADA");
+        alunoComAcesso(admin, "Ana Fictícia");
+        JsonNode bia = alunoComAcesso(admin, "Bia Convidada");
+        jdbc.update("insert into satisfacao_convite (id, consultoria_id, aluno_id, criado_em, expira_em) "
+                + "values (?, ?, ?::uuid, now() - interval '5 days', now() + interval '9 days')",
+                UUID.randomUUID(), consultoria, bia.path("alunoId").asString());
+        api.criarAluno(admin, "Caio Sem App");
+        JsonNode dani = alunoComAcesso(admin, "Dani Desativada");
+        api.post("/alunos/" + dani.path("alunoId").asString() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        UUID eva = api.criarAluno(admin, "Eva Anonimizada");
+        api.patch("/alunos/" + eva + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + eva + "/anonimizar", admin, Map.of("nomeConfirmado", "Eva Anonimizada"), 200);
+        // Outra consultoria, com a pesquisa ligada e dois alunos com app: não entra na conta desta.
+        JsonNode outro = api.novoTreinador();
+        alunoComAcesso(outro, "Zeca Fictício");
+        alunoComAcesso(outro, "Yara Fictícia");
+        ligar(outro, Set.of());
+        ligar(admin, Set.of());
+
+        JsonNode previa = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(previa.propertyNames()).containsExactlyInAnyOrder("receberao", "foraPorConviteRecente", "foraSemApp");
+        assertThat(previa.path("receberao").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraPorConviteRecente").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraSemApp").asInt()).isEqualTo(2);
+        assertThat(contar("satisfacao_convite")).isEqualTo(1);
+
+        // A prévia é o que o envio faz.
+        JsonNode envio = pedir();
+        assertThat(envio.path("convidados").asInt()).isEqualTo(previa.path("receberao").asInt());
+        assertThat(envio.path("ignorados").asInt()).isEqualTo(previa.path("foraPorConviteRecente").asInt());
+        JsonNode depois = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(depois.path("receberao").asInt()).isZero();
+        assertThat(depois.path("foraPorConviteRecente").asInt()).isEqualTo(2);
+        assertThat(depois.path("foraSemApp").asInt()).isEqualTo(2);
+
+        JsonNode doOutro = api.get("/satisfacao/pedir/previa", outro, 200);
+        assertThat(doOutro.path("receberao").asInt()).isEqualTo(2);
+        assertThat(doOutro.path("foraPorConviteRecente").asInt()).isZero();
+        assertThat(doOutro.path("foraSemApp").asInt()).isZero();
     }
 
     @Test

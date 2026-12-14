@@ -193,6 +193,89 @@ export function textoDoPedido({ convidados, ignorados }: { convidados: number; i
   return `${partes.join(' · ')}.`;
 }
 
+// ---- passo a passo e estados da tela do treinador (14/12, `docs/planos/satisfacao-passo-a-passo-14-12.md`) ----
+
+/**
+ * O que a tela mostra: o passo a passo (desligada e sem nenhuma resposta em TODO o período), o painel sem respostas no
+ * período escolhido, o painel com respostas, ou o painel com a faixa "desligada" (respostas antigas). `respostasNoHistorico`
+ * vem do painel sem datas: o período curto nunca devolve ao passo a passo. `noPassoAPasso`: a tela abriu no passo a passo e o
+ * primeiro pedido ainda não saiu; ele fica aberto depois de salvar ligada, senão o passo 3 sumiria ao salvar o passo 2.
+ */
+export type EstadoDaTelaDeSatisfacao = 'nao-configurada' | 'configurada-sem-respostas' | 'com-respostas' | 'desligada-com-respostas';
+
+export function estadoDaTelaDeSatisfacao({ ligada, respostasNoHistorico, respostasNoPeriodo, noPassoAPasso }: {
+  ligada: boolean; respostasNoHistorico: number; respostasNoPeriodo: number; noPassoAPasso: boolean;
+}): EstadoDaTelaDeSatisfacao {
+  if (noPassoAPasso || (!ligada && respostasNoHistorico === 0)) return 'nao-configurada';
+  if (!ligada) return 'desligada-com-respostas';
+  return respostasNoPeriodo > 0 ? 'com-respostas' : 'configurada-sem-respostas';
+}
+
+export type EstadoDoPasso = 'feito' | 'atual' | 'pendente';
+
+/**
+ * Os três passos: 1 feito = áreas salvas (a consultoria já salvou e não há área mexida); 2 feito = ligada e salva; 3 feito =
+ * já pediu. O primeiro não feito é o atual, os seguintes ficam pendentes. Pedir só com 1 e 2 feitos e sem nada por salvar.
+ */
+export function passosDaSatisfacao({ jaSalvou, areasMudaram, ligadaSalva, ligadaMudou, pediu }: {
+  jaSalvou: boolean; areasMudaram: boolean; ligadaSalva: boolean; ligadaMudou: boolean; pediu: boolean;
+}): { passos: [EstadoDoPasso, EstadoDoPasso, EstadoDoPasso]; motivoDoPedido: string | null } {
+  const feitos = [jaSalvou && !areasMudaram, ligadaSalva && !ligadaMudou, pediu];
+  const atual = feitos.indexOf(false);
+  const passos = feitos.map((f, i) => (f ? 'feito' : i === atual ? 'atual' : 'pendente')) as [EstadoDoPasso, EstadoDoPasso, EstadoDoPasso];
+  const motivoDoPedido = areasMudaram || ligadaMudou ? 'Salve a pesquisa antes de pedir.'
+    : !feitos[1] ? 'Ligue a pesquisa e salve antes de pedir.'
+      : !feitos[0] ? 'Salve as áreas antes de pedir.'
+        : null;
+  return { passos, motivoDoPedido };
+}
+
+export const ROTULO_DO_PASSO: Record<EstadoDoPasso, string> = { feito: 'Feito', atual: 'Agora', pendente: 'Depois' };
+
+/** "Como funciona" do passo a passo, uma ideia por item (ícones na tela, `comIcones`). */
+export const COMO_FUNCIONA_A_SATISFACAO = [
+  'Ligar a pesquisa não envia nada. O aluno só recebe o convite quando você toca em “Pedir avaliação”.',
+  'O convite vai a todos os alunos ativos com o app: um cartão no Início e um aviso no celular de quem ligou as notificações. Não vai por e-mail.',
+  'O convite vale 14 dias e o aluno pode adiar por 3 dias. Quem foi convidado nos últimos 30 dias não recebe outro.',
+  'O aluno dá uma nota de 0 a 10 à consultoria e a cada área ligada, ou marca “Não se aplica”.',
+  'Ao ligar, nasce a regra “Avaliação baixa”: nota geral até 6 ou problema relatado entram em “Precisam de atenção”.',
+] as const;
+
+/** Quem vê o quê (privacidade: fica em texto corrido, fora da lista). */
+export const RESPOSTAS_IDENTIFICADAS = 'As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.';
+
+/** O passo 2 (pedido do Gustavo, 14/12): ligar não convida ninguém. */
+export const LIGAR_NAO_ENVIA = 'Ligar deixa a pesquisa pronta; ninguém recebe convite até você clicar em “Pedir avaliação”.';
+
+/** O que o diálogo do pedido diz além dos números (pedido do Gustavo, 14/12; ícones na tela). */
+export const POR_ONDE_VAI_O_CONVITE = [
+  'Cartão no Início do app + aviso no celular (sem e-mail)',
+  'O convite vale 14 dias',
+  'Você verá o nome de quem responder; o telefone, só se o aluno autorizou contato',
+] as const;
+
+/** Os números do diálogo, da `GET /satisfacao/pedir/previa`: quem recebe e quem fica de fora, e por quê. */
+export function linhasDaPreviaDoPedido(p: { receberao: number; foraPorConviteRecente: number; foraSemApp: number }): [string, string, string] {
+  const fora = (n: number) => (n === 1 ? '1 fica de fora' : `${n} ficam de fora`);
+  return [
+    p.receberao === 1 ? '1 aluno vai receber' : `${p.receberao} alunos vão receber`,
+    `${fora(p.foraPorConviteRecente)}: já convidados nos últimos 30 dias`,
+    `${fora(p.foraSemApp)}: não têm o app`,
+  ];
+}
+
+/** "Enviar" sem ninguém para receber não vale. */
+export const motivoDeEnviarOPedido = (p: { receberao: number }): string | null =>
+  p.receberao > 0 ? null : 'Ninguém para receber agora: os alunos ativos já foram convidados nos últimos 30 dias ou não têm o app.';
+
+export const AVISO_DESLIGADA = 'Pesquisa desligada: o aluno não vê convite. As respostas já recebidas continuam aqui.';
+
+/** O que a barra de salvar diz sem alteração pendente: "Tudo salvo", e o que falta quando a pesquisa está desligada ou nunca foi salva. */
+export function textoDaPesquisaSalva({ ligada, versao }: { ligada: boolean; versao: number | null }): string {
+  if (versao === null) return 'Ainda não salva: ligue a pesquisa e toque em “Salvar pesquisa”.';
+  return ligada ? 'Tudo salvo' : 'Tudo salvo. A pesquisa está desligada.';
+}
+
 /** Período padrão da tela: um trimestre. */
 export const PERIODO_PADRAO: ChaveDoPeriodo = '90';
 

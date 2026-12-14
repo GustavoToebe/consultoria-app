@@ -22,6 +22,14 @@ public final class SatisfacaoDtos {
 
     public record PedirResponse(int convidados, int ignorados) { }
 
+    /**
+     * Prévia do "Pedir avaliação", só contagens e com a mesma regra do envio. Base = alunos ativos não anonimizados da consultoria
+     * (o envio não filtra por responsável); a soma dos três é essa base. {@code foraSemApp} = sem conta no app ou com o acesso
+     * desativado (MANUAL ou ATRASO), mesmo que tenha convite recente; {@code foraPorConviteRecente} = com app e acesso ativo, mas
+     * convidado nos últimos 30 dias (é o {@code ignorados} do envio); {@code receberao} = o {@code convidados} do envio agora.
+     */
+    public record PreviaDoPedido(int receberao, int foraPorConviteRecente, int foraSemApp) { }
+
     // ---- aluno ----
 
     public record AreaDaPergunta(String codigo, String nome) { }

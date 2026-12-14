@@ -8,7 +8,7 @@ import { PLANO_ID, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './d
 import { rotasDoFinanceiroB } from './dados-b/financeiro';
 import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
-import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
+import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
@@ -164,6 +164,11 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: PERFIL, nome: 'Perfil · Editar (seções abertas)', caminho: '/treinador/equipe/perfis/p-est?secao=Alunos,Planos,Conte%C3%BAdo,Consultoria', api: ROTAS_EQUIPE, pronta: 'Criar e editar perfis' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
+  // 14/12: os outros dois estados da tela (o passo a passo com a prévia do aluno e a configurada sem respostas no período).
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Não configurada', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_NAO_CONFIGURADA, preparar: fixarHoje, pronta: 'Peça a primeira avaliação' },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Configurar aberto', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01',
+    depoisDeAbrir: (page) => page.getByRole('button', { name: 'Configurar pesquisa' }).click() },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Sem respostas', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_SEM_RESPOSTAS, preparar: fixarHoje, pronta: 'Sem respostas no período' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
   // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa

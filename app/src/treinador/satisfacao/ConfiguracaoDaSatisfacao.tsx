@@ -1,41 +1,44 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { salvarSatisfacao, type CodigoDaArea, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
+import { salvarSatisfacao, type AreaDaPergunta, type CodigoDaArea, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
+import { textoDaPesquisaSalva } from '../../dominio/satisfacao';
 import { Switch } from '../../components/ui/switch';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
+import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { useGuardaDeSaida } from '../../ui/GuardaDeSaida';
+import { RodapeDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinhaDeConfiguracao } from '../../ui/LinhaDeConfiguracao';
+import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
-import { BarraDeSalvar } from '../financeiro/AjustesDaAba';
 import { ehConflito } from '../financeiro/comum';
 
 export const NOME_DO_INTERRUPTOR = 'Pesquisa de satisfação';
 const DESCRICAO_LIGADA = 'Ligada: você pode pedir avaliações e o aluno convidado vê o convite no Início.';
-const DESCRICAO_DESLIGADA = 'Desligada: o aluno não vê convite. As respostas já recebidas continuam aqui.';
+const DESCRICAO_DESLIGADA = 'Desligada: ligue e salve para poder pedir avaliações.';
 export const MOTIVO_SEM_PERMISSAO = 'Só quem administra a consultoria muda a pesquisa e pede avaliações.';
 export const AVISO_DE_CONFLITO = 'Outra pessoa alterou a pesquisa enquanto você editava. Recarregamos para você conferir.';
 
-/**
- * A configuração da pesquisa (chave por consultoria, desligada por padrão): o interruptor geral e o liga/desliga de cada
- * área (os nomes vêm do servidor; criar e renomear ficam para depois). Sem `podeAlterar` os controles ficam à vista,
- * desabilitados, com um motivo só no topo do cartão. Salvar pela barra do rodapé do cartão (a das abas de ajustes do
- * Financeiro), com a versão: 409 `CONFLITO_EDICAO` avisa e recarrega (a tela remonta este formulário pela versão).
- * `aoAlterar` conta à tela se há rascunho, para o "Pedir avaliação" esperar o salvar.
- */
-export function ConfiguracaoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarregar, aoAlterar }: {
+type ComoSalvar = {
   dados: Configuracao;
   podeAlterar: boolean;
   aoSalvar: (nova: Configuracao) => void;
   aoRecarregar: () => void;
+  /** Conta à tela se há rascunho, para o "Pedir avaliação" esperar o salvar. */
   aoAlterar: (alterado: boolean) => void;
-}) {
-  const { cores } = useTema();
+};
+
+/**
+ * O rascunho da configuração (chave por consultoria, desligada por padrão): o interruptor geral e o liga/desliga de cada área.
+ * Nada salva sozinho: só o "Salvar pesquisa", com a versão; 409 `CONFLITO_EDICAO` avisa e recarrega (quem usa remonta pela
+ * versão, sem resto). O passo a passo e o painel "Configurar pesquisa" usam as mesmas peças sobre o mesmo rascunho.
+ */
+export function useRascunhoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarregar, aoAlterar }: ComoSalvar) {
   const { avisar } = useAviso();
   const [ligada, setLigada] = useState(dados.ligada);
   const [ativas, setAtivas] = useState<Record<string, boolean>>(() => Object.fromEntries(dados.areas.map((a) => [a.codigo, a.ativa])));
@@ -43,8 +46,9 @@ export function ConfiguracaoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecar
   const [erro, setErro] = useState<unknown>(null);
 
   const difere = (l: boolean, a: Record<string, boolean>) => l !== dados.ligada || dados.areas.some((x) => a[x.codigo] !== x.ativa);
-  const mudou = podeAlterar && difere(ligada, ativas);
-  useGuardaDeSaida(mudou);
+  const ligadaMudou = podeAlterar && ligada !== dados.ligada;
+  const areasMudaram = podeAlterar && dados.areas.some((x) => ativas[x.codigo] !== x.ativa);
+  const mudou = ligadaMudou || areasMudaram;
 
   const mudarLigada = (v: boolean) => { setLigada(v); setErro(null); aoAlterar(difere(v, ativas)); };
   const mudarArea = (codigo: CodigoDaArea, v: boolean) => {
@@ -60,16 +64,18 @@ export function ConfiguracaoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecar
     aoAlterar(false);
   };
 
-  const salvar = () => {
-    if (enviando) return;
+  // `true` = salvou (o "Salvar e sair" da janela "Sair sem salvar?" usa a resposta para sair ou ficar).
+  const salvar = (): Promise<boolean> => {
+    if (enviando) return Promise.resolve(false);
     setEnviando(true);
     setErro(null);
-    salvarSatisfacao({ ligada, areas: dados.areas.map((a) => ({ codigo: a.codigo, ativa: ativas[a.codigo] ?? a.ativa })), versao: dados.versao }).then(
+    return salvarSatisfacao({ ligada, areas: dados.areas.map((a) => ({ codigo: a.codigo, ativa: ativas[a.codigo] ?? a.ativa })), versao: dados.versao }).then(
       (nova) => {
         setEnviando(false);
         aoAlterar(false);
         avisar(nova.ligada ? 'Pesquisa salva e ligada.' : 'Pesquisa salva.', 'sucesso');
         aoSalvar(nova);
+        return true;
       },
       (e: unknown) => {
         setEnviando(false);
@@ -77,40 +83,127 @@ export function ConfiguracaoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecar
           aoAlterar(false);
           avisar(AVISO_DE_CONFLITO, 'neutro');
           aoRecarregar();
-          return;
+          return false;
         }
         setErro(e);
+        return false;
       },
     );
   };
 
-  const nenhumaArea = dados.areas.every((a) => !(ativas[a.codigo] ?? a.ativa));
+  // Sair com alteração pendente: a janela padrão "Sair sem salvar?", com "Salvar e sair".
+  useGuardaDeSaida(mudou, salvar);
+
+  /** As áreas ligadas no rascunho, na ordem do servidor: o que a prévia do aluno mostra. */
+  const areasLigadas: AreaDaPergunta[] = dados.areas.filter((a) => ativas[a.codigo] ?? a.ativa).map((a) => ({ codigo: a.codigo, nome: a.nome ?? a.codigo }));
+  return { dados, podeAlterar, ligada, ativas, mudou, ligadaMudou, areasMudaram, enviando, erro, areasLigadas, mudarLigada, mudarArea, descartar, salvar };
+}
+
+export type RascunhoDaSatisfacao = ReturnType<typeof useRascunhoDaSatisfacao>;
+
+/** O interruptor geral, numa `LinhaDeConfiguracao`; sem permissão fica à vista, desabilitado, com o motivo no leitor de tela. */
+export function InterruptorDaPesquisa({ r, descricao }: { r: RascunhoDaSatisfacao; descricao: string }) {
   return (
-    <Cartao titulo="Pesquisa" descricao={ligada ? DESCRICAO_LIGADA : DESCRICAO_DESLIGADA}
-      rodape={podeAlterar ? (
-        <BarraDeSalvar mudou={mudou} enviando={enviando} aoSalvar={salvar} aoDescartar={descartar} rotuloSalvar="Salvar pesquisa"
-          erro={erro ? <MensagemErro texto={`Não foi possível salvar. ${textoDoErro(erro)}`} erro={erro} /> : null} />
-      ) : undefined}>
-      {!podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
+    <LinhaDeConfiguracao nome={NOME_DO_INTERRUPTOR} descricao={descricao} forma="interruptor">
+      <Switch checked={r.ligada} onCheckedChange={r.mudarLigada} disabled={!r.podeAlterar}
+        accessibilityLabel={NOME_DO_INTERRUPTOR} accessibilityHint={r.podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
+    </LinhaDeConfiguracao>
+  );
+}
+
+/** Um interruptor por área (os nomes vêm do servidor), com o fio entre as linhas; `solta`: sem lista em volta, recolhe o respiro. */
+export function AreasDaPesquisa({ r, solta }: { r: RascunhoDaSatisfacao; solta?: boolean }) {
+  const { cores } = useTema();
+  const { areas } = r.dados;
+  return (
+    <View style={solta ? estilos.lista : null}>
+      {areas.map((a, i) => (
+        <View key={a.codigo} style={i < areas.length - 1 ? [estilos.linha, { borderBottomColor: cores.divisor }] : null}>
+          <LinhaDeConfiguracao nome={a.nome ?? a.codigo} forma="interruptor">
+            <Switch checked={r.ativas[a.codigo] ?? a.ativa} onCheckedChange={(v) => r.mudarArea(a.codigo, v)} disabled={!r.podeAlterar}
+              accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={r.podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
+          </LinhaDeConfiguracao>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** "Áreas avaliadas" em uma linha: o que o aluno faz com elas (ou que a etapa some sem nenhuma). */
+export function TextoDasAreas({ r }: { r: RascunhoDaSatisfacao }) {
+  return (
+    <Texto variante="pequeno">
+      {r.areasLigadas.length === 0 ? 'Nenhuma área ligada: a pesquisa pula a etapa das áreas.' : 'As 5 áreas são fixas: ligue as que entram. O aluno dá uma nota a cada uma, ou marca “Não se aplica”.'}
+    </Texto>
+  );
+}
+
+/**
+ * A barra de salvar da pesquisa (o desenho da `BarraDeSalvar` dos ajustes do Financeiro, com o fio de borda a borda): com
+ * QUALQUER alteração pendente, ligada ou desligada, "● Alterações não salvas" (ponto âmbar), "Descartar" e "Salvar pesquisa"
+ * (o principal); sem pendência, "Tudo salvo" e o que falta (desligada ou nunca salva, `textoDaPesquisaSalva`).
+ */
+export function BarraDaPesquisa({ r }: { r: RascunhoDaSatisfacao }) {
+  const { cores, bordas } = useTema();
+  const { width } = useWindowDimensions();
+  const status = useRef<View>(null);
+  if (!r.podeAlterar) return null;
+  const recuo = espaco(width >= LARGURA_MENU_LATERAL ? 2.5 : 2);
+  const descartar = () => {
+    r.descartar();
+    requestAnimationFrame(() => status.current?.focus());
+  };
+  return (
+    <View style={[estilos.barra, { borderTopWidth: bordas.item, borderTopColor: cores.divisor, marginHorizontal: -recuo, paddingHorizontal: recuo }]}>
+      {r.erro ? <MensagemErro texto={`Não foi possível salvar. ${textoDoErro(r.erro)}`} erro={r.erro} /> : null}
+      <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL} status={(
+        <View ref={status} tabIndex={-1} aria-live="polite" style={estilos.status} testID="estado-da-pesquisa">
+          {r.mudou ? <View aria-hidden style={[estilos.ponto, { backgroundColor: cores.atencao }]} /> : null}
+          <Texto variante={r.mudou ? undefined : 'suave'} cor={r.mudou ? cores.texto : undefined} style={estilos.textoDoStatus}>
+            {r.mudou ? 'Alterações não salvas' : textoDaPesquisaSalva(r.dados)}
+          </Texto>
+        </View>
+      )}>
+        {r.mudou ? (
+          <>
+            <Botao rotulo="Descartar" tipo="secundario" desabilitado={r.enviando} aoTocar={descartar} />
+            <Botao rotulo="Salvar pesquisa" carregando={r.enviando} aoTocar={() => void r.salvar()} />
+          </>
+        ) : null}
+      </RodapeDeAcoes>
+    </View>
+  );
+}
+
+/**
+ * O selo do estado salvo, sempre com o texto: ligada em verde, desligada em âmbar (o aluno não vê convite: pede ação).
+ * `corpo`: o tamanho do texto do corpo, ao lado do título da tela.
+ */
+export function SeloDaPesquisa({ ligada, corpo }: { ligada: boolean; corpo?: boolean }) {
+  return <Selo texto={ligada ? 'Pesquisa ligada' : 'Pesquisa desligada'} tipo={ligada ? 'sucesso' : 'atencao'} corpo={corpo} />;
+}
+
+/**
+ * "Configurar pesquisa" do painel de resultados: o cartão com o selo do estado salvo, o interruptor, as áreas e a barra
+ * de salvar no rodapé. Sem `podeAlterar` os controles ficam à vista, desabilitados, com um motivo só no topo do cartão.
+ */
+export function ConfiguracaoDaSatisfacao(props: ComoSalvar) {
+  const { cores } = useTema();
+  const r = useRascunhoDaSatisfacao(props);
+  // `r.ligada` é o rascunho; o selo mostra o que está salvo (o que o aluno vê agora).
+  return (
+    <Cartao titulo="Pesquisa" aoLadoDoTitulo={<SeloDaPesquisa ligada={props.dados.ligada} />} descricao={r.ligada ? DESCRICAO_LIGADA : DESCRICAO_DESLIGADA}
+      rodape={r.podeAlterar ? <BarraDaPesquisa r={r} /> : undefined}>
+      {!r.podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
       <View style={estilos.lista}>
         <View style={[estilos.linha, { borderBottomColor: cores.divisor }]}>
-          <LinhaDeConfiguracao nome={NOME_DO_INTERRUPTOR} descricao="Notas de 0 a 6 e quem relatou problema entram em “Precisam de atenção”." forma="interruptor">
-            <Switch checked={ligada} onCheckedChange={mudarLigada} disabled={!podeAlterar}
-              accessibilityLabel={NOME_DO_INTERRUPTOR} accessibilityHint={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
-          </LinhaDeConfiguracao>
+          <InterruptorDaPesquisa r={r} descricao="Notas de 0 a 6 e quem relatou problema entram em “Precisam de atenção”." />
         </View>
         <View style={estilos.titulo}>
           <Texto variante="rotulo" nivel={3} cor={cores.texto}>Áreas avaliadas</Texto>
-          <Texto variante="pequeno">{nenhumaArea ? 'Nenhuma área ligada: a pesquisa pula a etapa das áreas.' : 'O aluno dá uma nota a cada área ligada, ou marca “Não se aplica”.'}</Texto>
+          <TextoDasAreas r={r} />
         </View>
-        {dados.areas.map((a, i) => (
-          <View key={a.codigo} style={i < dados.areas.length - 1 ? [estilos.linha, { borderBottomColor: cores.divisor }] : null}>
-            <LinhaDeConfiguracao nome={a.nome ?? a.codigo} forma="interruptor">
-              <Switch checked={ativas[a.codigo] ?? a.ativa} onCheckedChange={(v) => mudarArea(a.codigo, v)} disabled={!podeAlterar}
-                accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
-            </LinhaDeConfiguracao>
-          </View>
-        ))}
+        <AreasDaPesquisa r={r} />
       </View>
     </Cartao>
   );
@@ -121,4 +214,8 @@ const estilos = StyleSheet.create({
   lista: { marginVertical: -espaco(1) },
   linha: { borderBottomWidth: 1 },
   titulo: { gap: 2, paddingTop: espaco(2), paddingBottom: espaco(0.5) },
+  barra: { paddingTop: espaco(2), gap: espaco(1) },
+  status: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
+  ponto: { width: 8, height: 8, borderRadius: 4 },
+  textoDoStatus: { flexShrink: 1 },
 });
