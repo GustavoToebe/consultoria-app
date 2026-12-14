@@ -107,7 +107,7 @@ public class Alimento {
     private String sabores;
 
     /**
-     * Medidas caseiras (V199, D4 do lote 3A): JSON {@code [{"nome":"colher de sopa","quantidade":25}]}, a quantidade na
+     * Medidas caseiras (V155, D4 do lote 3A): JSON {@code [{"nome":"colher de sopa","quantidade":25}]}, a quantidade na
      * unidade da base (g ou ml). Nulo = nenhuma. Fora de {@link Valores}: só a criação, a edição e a cópia do catálogo
      * mexem ({@link #definirMedidasCaseiras}).
      */

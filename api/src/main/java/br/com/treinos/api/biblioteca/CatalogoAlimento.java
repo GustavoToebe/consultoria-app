@@ -58,7 +58,7 @@ public class CatalogoAlimento {
     /** Nutrientes que a fonte marca como traço ({@code Tr}), gravados como 0: ex. {@code gordura,carboidrato}. */
     private String tracos;
 
-    /** Medidas caseiras da curadoria (V199), JSON {@code [{"nome":"colher de sopa","quantidade":25}]} na unidade da base; nulo = nenhuma. */
+    /** Medidas caseiras da curadoria (V155), JSON {@code [{"nome":"colher de sopa","quantidade":25}]} na unidade da base; nulo = nenhuma. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "medidas_caseiras", columnDefinition = "jsonb", insertable = false, updatable = false)
     private String medidasCaseiras;

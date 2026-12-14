@@ -109,7 +109,7 @@ public final class BibliotecaDtos {
     }
 
     /**
-     * Medida caseira do alimento (V199): "colher de sopa" = 25 (na unidade da base, g ou ml). Sem anotações de propósito: o
+     * Medida caseira do alimento (V155): "colher de sopa" = 25 (na unidade da base, g ou ml). Sem anotações de propósito: o
      * serviço confere (até 12, nome de 1 a 40 sem repetir, quantidade de 0,01 a 9.999,99) e responde 422
      * {@code ALIMENTO_INVALIDO} no campo {@code medidasCaseiras[i].nome}/{@code .quantidade}.
      */

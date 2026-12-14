@@ -349,7 +349,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
   const [fc, setFc] = useState<number | null>(inicial?.fatorCorrecao ?? null);
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
-  // Medidas caseiras (V199): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
+  // Medidas caseiras (V155): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
   const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null }[]>(inicial?.medidasCaseiras ?? []);
   const mudarMedida = (i: number, parcial: Partial<{ nome: string; quantidade: number | null }>) =>
     setMedidas((atual) => atual.map((m, j) => (j === i ? { ...m, ...parcial } : m)));

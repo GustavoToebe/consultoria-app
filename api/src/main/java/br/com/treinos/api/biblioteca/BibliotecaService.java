@@ -505,7 +505,7 @@ public class BibliotecaService {
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
                 Exercicio.Origem.CATALOGO);
-        // A curadoria da V199 já está no formato da biblioteca: vai como está.
+        // A curadoria da V155 já está no formato da biblioteca: vai como está.
         a.definirMedidasCaseiras(c.getMedidasCaseiras());
         return a;
     }

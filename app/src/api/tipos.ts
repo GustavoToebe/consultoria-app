@@ -670,7 +670,7 @@ export interface Alimento {
   fatorCoccao: number | null;
   /** Grupo do alimento ("Carnes e derivados"), texto livre até 60; agrupa a lista de compras. Nulo = sem grupo. */
   grupo: string | null;
-  /** Medidas caseiras (V199): "colher de sopa" = 25 na unidade da base. Ausente ou vazia = nenhuma. */
+  /** Medidas caseiras (V155): "colher de sopa" = 25 na unidade da base. Ausente ou vazia = nenhuma. */
   medidasCaseiras?: MedidaCaseira[];
 }
 
@@ -720,7 +720,7 @@ export interface CatalogoAlimento {
   fatorCoccao: number | null;
   /** A consultoria já tem um alimento ativo com este nome (a importação o ignoraria); ausente = não. */
   naBiblioteca?: boolean;
-  /** Medidas caseiras da curadoria (V199), copiadas na importação; ausente ou vazia = nenhuma. */
+  /** Medidas caseiras da curadoria (V155), copiadas na importação; ausente ou vazia = nenhuma. */
   medidasCaseiras?: MedidaCaseira[];
 }
 
