@@ -37,19 +37,23 @@ export function DialogoDoPedido({ visivel, abertura, enviando, aoEnviar, aoCance
   const [quemRecebe, ...deFora] = dados ? linhasDaPreviaDoPedido(dados) : [];
 
   return (
-    <PainelConfirmacao visivel={visivel} titulo="Pedir avaliação aos alunos?" rotuloConfirmar="Enviar" rotuloCancelar="Cancelar"
+    <PainelConfirmacao visivel={visivel} titulo="Pedir avaliação aos alunos?" mensagem="Confira quantos alunos recebem antes de enviar."
+      rotuloConfirmar="Enviar" rotuloCancelar="Cancelar"
       carregando={enviando} desabilitado={!!motivo} motivo={motivo ?? undefined} aoConfirmar={aoEnviar} aoCancelar={aoCancelar}>
       <View style={estilos.corpo}>
-        {dados ? (
-          <View style={estilos.numeros} testID="previa-do-pedido" accessibilityLiveRegion="polite">
-            <Texto variante="subtitulo" numerico>{quemRecebe}</Texto>
-            {deFora.map((linha) => <Texto key={linha} variante="suave" numerico>{linha}</Texto>)}
-          </View>
-        ) : erro ? (
-          <MensagemErro texto={desligada ? 'A pesquisa foi desligada. Ligue-a de novo para pedir.' : `Não foi possível contar quem recebe. ${textoDoErro(erro)}`}
-            erro={erro} tentarDeNovo={desligada ? undefined : previa.recarregar}
-            acao={desligada ? { rotulo: 'Ver a pesquisa', aoTocar: aoDesligada } : undefined} />
-        ) : <Esqueleto texto="Contando quem recebe" cartoes={1} />}
+        {/* Região viva estável em volta dos três estados: o leitor anuncia a troca de "contando" para os números ou o erro. */}
+        <View accessibilityLiveRegion="polite" aria-live="polite">
+          {dados ? (
+            <View style={estilos.numeros} testID="previa-do-pedido">
+              <Texto variante="subtitulo" numerico>{quemRecebe}</Texto>
+              {deFora.map((linha) => <Texto key={linha} variante="suave" numerico>{linha}</Texto>)}
+            </View>
+          ) : erro ? (
+            <MensagemErro texto={desligada ? 'A pesquisa foi desligada. Ligue-a de novo para pedir.' : `Não foi possível contar quem recebe. ${textoDoErro(erro)}`}
+              erro={erro} tentarDeNovo={desligada ? undefined : previa.recarregar}
+              acao={desligada ? { rotulo: 'Ver a pesquisa', aoTocar: aoDesligada } : undefined} />
+          ) : <Esqueleto texto="Contando quem recebe" cartoes={1} />}
+        </View>
         <ListaComIcones itens={POR_ONDE} />
       </View>
     </PainelConfirmacao>

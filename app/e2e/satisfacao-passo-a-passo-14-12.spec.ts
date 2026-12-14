@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConfiguracaoDaSatisfacao, PainelDaSatisfacao } from '../src/api/satisfacao';
 import { fixarHoje } from './aluno';
-import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
  * Satisfação explicada (14/12, `docs/planos/satisfacao-passo-a-passo-14-12.md`): o passo a passo enquanto a pesquisa não
@@ -248,6 +248,55 @@ for (const largura of [390, 1280]) {
       expect(doCaminho(api.pedidos, 'POST', '/satisfacao/pedir')).toHaveLength(0);
     });
 
+    test('diálogo do pedido: carregando com "Enviar" desabilitado, erro com "Tentar de novo" e os números depois', async ({ page }) => {
+      let soltar: () => void = () => {};
+      const espera = new Promise<void>((r) => { soltar = r; });
+      let chamadas = 0;
+      const api = await abrir(page, {
+        largura, config: LIGADA, painel: COM_RESPOSTAS,
+        rotas: {
+          'GET /satisfacao/pedir/previa': async (_p, r) => {
+            chamadas += 1;
+            if (chamadas === 1) { await espera; return json(r, erroApi(500, 'Falha fictícia.').corpo, 500); }
+            return json(r, PREVIA);
+          },
+        },
+      });
+      await page.getByRole('button', { name: 'Pedir avaliação' }).click();
+      await expect(dialogo(page).getByText('Confira quantos alunos recebem antes de enviar.')).toBeVisible();
+      // Carregando: o esqueleto e "Enviar" desabilitado com o motivo.
+      await expect(dialogo(page).getByRole('button', { name: /^Enviar/ })).toBeDisabled();
+      await expect(dialogo(page).getByText('Contando quem recebe…').first()).toBeVisible();
+      await expect(dialogo(page).getByTestId('previa-do-pedido')).toHaveCount(0);
+      soltar();
+      // Erro: a mensagem com "Tentar de novo"; "Enviar" continua desabilitado.
+      await expect(dialogo(page).getByText(/^Não foi possível contar quem recebe\./).first()).toBeVisible();
+      await expect(dialogo(page).getByRole('button', { name: /^Enviar/ })).toBeDisabled();
+      await expect(dialogo(page).getByRole('button', { name: 'Ver a pesquisa' })).toHaveCount(0);
+      await dialogo(page).getByRole('button', { name: 'Tentar de novo' }).click();
+      await expect(dialogo(page).getByTestId('previa-do-pedido')).toContainText('7 alunos vão receber');
+      await expect(dialogo(page).getByRole('button', { name: 'Enviar', exact: true })).toBeEnabled();
+      expect(doCaminho(api.pedidos, 'GET', '/satisfacao/pedir/previa')).toHaveLength(2);
+      expect(doCaminho(api.pedidos, 'POST', '/satisfacao/pedir')).toHaveLength(0);
+    });
+
+    test('diálogo do pedido: 409 SATISFACAO_DESLIGADA mostra "Ver a pesquisa", que fecha e relê a configuração', async ({ page }) => {
+      const api = await abrir(page, {
+        largura, config: LIGADA, painel: COM_RESPOSTAS,
+        rotas: { 'GET /satisfacao/pedir/previa': erroApi(409, 'A pesquisa está desligada.', 'SATISFACAO_DESLIGADA') },
+      });
+      await page.getByRole('button', { name: 'Pedir avaliação' }).click();
+      await expect(dialogo(page).getByText('A pesquisa foi desligada. Ligue-a de novo para pedir.')).toBeVisible();
+      await expect(dialogo(page).getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
+      await expect(dialogo(page).getByRole('button', { name: /^Enviar/ })).toBeDisabled();
+      const antes = doCaminho(api.pedidos, 'GET', '/satisfacao/configuracao').length;
+      await capturar(page, `dialogo-desligada-${largura}-claro`);
+      await dialogo(page).getByRole('button', { name: 'Ver a pesquisa' }).click();
+      await expect(dialogo(page)).toHaveCount(0);
+      await expect.poll(() => doCaminho(api.pedidos, 'GET', '/satisfacao/configuracao').length).toBeGreaterThan(antes);
+      expect(doCaminho(api.pedidos, 'POST', '/satisfacao/pedir')).toHaveLength(0);
+    });
+
     test('temas escuro e areia (capturas)', async ({ page }) => {
       test.skip(!process.env.E2E_CAPTURAS, 'só gera as imagens');
       for (const tema of ['ESCURO', 'AREIA'] as const) {
@@ -258,3 +307,39 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+// A guarda de saída com "Salvar e sair" (o menu lateral só está à vista no PC; o desenho da janela em 390 já tem e2e próprio).
+test.describe('Satisfação, sair com alteração por salvar (1280)', () => {
+  const sairPeloMenu = (page: Page) => page.getByRole('link', { name: 'Alunos', exact: true }).first().click();
+  const janela = (page: Page) => page.getByRole('alertdialog', { name: 'Sair sem salvar?' });
+
+  async function alterar(page: Page, put: RespostasApi[string]) {
+    const api = await abrir(page, { largura: 1280, config: LIGADA, painel: COM_RESPOSTAS, rotas: { 'PUT /satisfacao/configuracao': put, 'GET /alunos': { corpo: { itens: [], total: 0 } } } });
+    await configurar(page).click();
+    await page.getByRole('complementary', { name: 'Configuração da pesquisa' }).getByRole('switch', { name: 'Avaliar Uso do aplicativo' }).click();
+    await expect(page.getByText('Alterações não salvas')).toBeVisible();
+    return api;
+  }
+
+  test('"Salvar e sair" salva a pesquisa e vai para onde a pessoa ia', async ({ page }) => {
+    const api = await alterar(page, (p, r) => json(r, { ...(p.corpo as ConfiguracaoDaSatisfacao), areas: AREAS.map((a) => ({ ...a, ativa: a.codigo !== 'APLICATIVO' })), versao: 4 }));
+    await sairPeloMenu(page);
+    await expect(janela(page)).toBeVisible();
+    await janela(page).getByRole('button', { name: 'Salvar e sair', exact: true }).click();
+    await expect(page).toHaveURL(/\/treinador\/alunos$/);
+    const puts = doCaminho(api.pedidos, 'PUT', '/satisfacao/configuracao');
+    expect(puts).toHaveLength(1);
+    expect(puts[0].corpo).toEqual({ ligada: true, versao: 3, areas: AREAS.map((a) => ({ codigo: a.codigo, ativa: a.codigo !== 'APLICATIVO' })) });
+  });
+
+  test('o salvar devolve 409: a janela fica aberta com o erro e ninguém sai', async ({ page }) => {
+    const api = await alterar(page, erroApi(409, 'A pesquisa mudou.', 'CONFLITO_EDICAO'));
+    const url = page.url();
+    await sairPeloMenu(page);
+    await janela(page).getByRole('button', { name: 'Salvar e sair', exact: true }).click();
+    await expect(janela(page).getByText(/^Não deu para salvar\./)).toBeVisible();
+    await expect(janela(page)).toBeVisible();
+    expect(page.url()).toBe(url);
+    expect(doCaminho(api.pedidos, 'PUT', '/satisfacao/configuracao')).toHaveLength(1);
+  });
+});

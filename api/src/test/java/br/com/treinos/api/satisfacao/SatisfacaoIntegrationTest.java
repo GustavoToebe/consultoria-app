@@ -208,6 +208,8 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         api.criarAluno(admin, "Caio Sem App");
         JsonNode dani = alunoComAcesso(admin, "Dani Desativada");
         api.post("/alunos/" + dani.path("alunoId").asString() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        // Só se anonimiza aluno inativo (409 ALUNO_ATIVO), então a Eva sai pela base de ativos; o ramo isAnonimizado() do
+        // serviço é defensivo e o domínio não o alcança.
         UUID eva = api.criarAluno(admin, "Eva Anonimizada");
         api.patch("/alunos/" + eva + "/situacao", admin, Map.of("ativo", false), 200);
         api.post("/alunos/" + eva + "/anonimizar", admin, Map.of("nomeConfirmado", "Eva Anonimizada"), 200);
@@ -238,6 +240,25 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(doOutro.path("receberao").asInt()).isEqualTo(2);
         assertThat(doOutro.path("foraPorConviteRecente").asInt()).isZero();
         assertThat(doOutro.path("foraSemApp").asInt()).isZero();
+    }
+
+    @Test
+    void previaContaConvidadoDepoisDesativadoComoSemAppAntesDoConviteRecente() throws Exception {
+        JsonNode gil = alunoComAcesso(admin, "Gil Desativado");
+        alunoComAcesso(admin, "Hugo Convidado");
+        ligar(admin, Set.of());
+        assertThat(pedir().path("convidados").asInt()).isEqualTo(2);
+        api.post("/alunos/" + gil.path("alunoId").asString() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+
+        // Os dois têm convite recente; o Gil, com o acesso desativado, conta só em foraSemApp.
+        JsonNode previa = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(previa.path("receberao").asInt()).isZero();
+        assertThat(previa.path("foraPorConviteRecente").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraSemApp").asInt()).isEqualTo(1);
+        JsonNode envio = pedir();
+        assertThat(envio.path("convidados").asInt()).isZero();
+        assertThat(envio.path("ignorados").asInt()).isEqualTo(1);
+        assertThat(contar("satisfacao_convite")).isEqualTo(2);
     }
 
     @Test

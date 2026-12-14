@@ -5,8 +5,10 @@ Situação: Pronto, aguardando commit · Onde: branch `lote/satisfacao` (worktre
 ## Objetivo
 O pessoal não entende o que é a tela Satisfação nem como usar. Com a pesquisa ainda não configurada, a tela vira um passo a
 passo no meio (áreas, ligar, pedir a primeira avaliação) com "Como funciona" e a prévia do que o aluno vê; configurada, vira
-o painel de resultados com "Pedir avaliação" e "Configurar pesquisa" no topo. Nenhuma regra de negócio muda: sem endpoint
-novo, sem cálculo novo, sem mexer na API.
+o painel de resultados com "Pedir avaliação" e "Configurar pesquisa" no topo. Nenhuma regra de negócio muda e não há
+migration. Na API, o lote só acrescenta a rota read-only `GET /satisfacao/pedir/previa` (quantos recebem e quantos ficam de
+fora), que usa a mesma regra de elegibilidade do envio (`POST /satisfacao/pedir`, `SatisfacaoPedidoService`): uma regra só,
+compartilhada pelos dois.
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
@@ -16,7 +18,7 @@ novo, sem cálculo novo, sem mexer na API.
 | 3 | O passo a passo fica aberto depois de salvar ligada | até o primeiro "Pedir avaliação" dar certo (ou a tela ser aberta de novo): sem isso o passo 3 sumiria ao salvar o passo 2 | Claude |
 | 4 | Estado dos passos | 1 feito = áreas salvas; 2 feito = ligada salva; o primeiro não feito é o atual; 3 só habilita com 1 e 2 feitos e sem rascunho (`passosDaSatisfacao`) | Claude |
 | 5 | Prévia | `aluno/satisfacao`: o visual do convite saiu para `ConviteDaSatisfacao` (o `CartaoSatisfacao` usa) e o `FormularioDaSatisfacao` em `useEmPrevia` avança sem validar e não envia; sem `AlunoProvider` nem API | Claude |
-| 6 | Quantos recebem | números reais antes de enviar por `GET /satisfacao/pedir/previa` `{receberao, foraPorConviteRecente, foraSemApp}` (rota nova da API, outro executor); "Enviar" desabilitado com 0; por onde vai, validade e o que o treinador vê em `ListaComIcones` | Gustavo (complemento de 14/12) |
+| 6 | Quantos recebem | números reais antes de enviar por `GET /satisfacao/pedir/previa` `{receberao, foraPorConviteRecente, foraSemApp}` (rota nova read-only da API, deste lote); "Enviar" desabilitado com 0; por onde vai, validade e o que o treinador vê em `ListaComIcones` | Gustavo (complemento de 14/12) |
 | 7 | "Configurar pesquisa" | painel de apoio (ao lado na tela larga, em cima no celular), fechado por padrão; não fecha com alteração não salva | Claude |
 | 8 | Barra de salvar | qualquer pendência, ligada ou desligada: "● Alterações não salvas" + "Salvar pesquisa" (principal); sem pendência "Tudo salvo" (mais o que falta se desligada ou nunca salva); sair com pendência: "Sair sem salvar?" com "Salvar e sair" | Gustavo (complemento de 14/12) |
 | 9 | Passo 2 | "Ligar deixa a pesquisa pronta; ninguém recebe convite até você clicar em “Pedir avaliação”." Só o passo 3 envia | Gustavo (complemento de 14/12) |
@@ -33,7 +35,15 @@ novo, sem cálculo novo, sem mexer na API.
 - Ajuda (`ajuda/conteudo.ts`) não muda.
 
 ## O que ficou para trás
-- A rota `GET /satisfacao/pedir/previa` é do outro executor: a tela só foi exercida com a API simulada; conferir com a API real depois do merge.
-- Os textos do aluno não dizem com todas as letras que a resposta não é anônima (só "Suas respostas são vistas pela sua consultoria."); decisão do Gustavo.
+- A rota `GET /satisfacao/pedir/previa` é deste lote (teste em `SatisfacaoIntegrationTest`); a tela só foi exercida com a API simulada: conferir com a API real depois do merge.
 - O painel "Configurar pesquisa" aberto não vai para o endereço (some ao voltar).
 - 3440×1440 do passo a passo só conferido pela medida da guarda, sem captura olhada.
+
+## Pendências/Decisões do Gustavo
+- (a) Trava "só os próprios alunos": a prévia (`GET /satisfacao/pedir/previa`) e o envio (`POST /satisfacao/pedir`) contam a
+  consultoria inteira, e um perfil travado vê essas contagens. Opção mínima: pôr `"/satisfacao/pedir"` em `NEGADAS` de
+  `TravaDosAlunosProprios` (o prefixo cobre a `/previa`; o perfil travado passa a receber 403 nas duas). Decisão de produto.
+- (b) Fora deste lote: `GET /satisfacao/respostas` e o restante de `api/.../satisfacao/` não usam `AlunosDoEscopo` e podem
+  devolver nomes de alunos de outros responsáveis a um perfil travado.
+- (c) Texto de anonimato do aluno: os textos não dizem com todas as letras que a resposta não é anônima (só "Suas respostas
+  são vistas pela sua consultoria."). Decisão do Gustavo, ajuste separado.
