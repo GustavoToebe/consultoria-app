@@ -160,7 +160,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
     const comDica = recolhido && !trilho;
     // Grupos (N29): título no menu aberto; no trilho do tablet, um fio. O leitor de tela ouve o nome do grupo nos dois.
     const doMenu = gruposDoMenu(itens.filter((item) => !item.soCelular && !item.rodape));
-    // Configurações e Ajuda (10/12) no rodapé fixo, acima da conta: fora da rolagem e dos grupos, com o mesmo item do menu.
+    // Atalhos no rodapé fixo, acima da conta (só o tablet nativo: na web do treinador eles vão ao menu da conta, 14/12).
     const doRodape = itens.filter((item) => !item.soCelular && item.rodape);
     // Só o menu aberto recolhe grupo (D1) e todo grupo recolhe, o da tela aberta também (D9, 19/11): abrir uma tela não mexe
     // na escolha. Recolhido, o título do grupo da tela leva a barrinha e o `aria-current` do item atual.

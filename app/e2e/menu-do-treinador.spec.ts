@@ -445,6 +445,33 @@ test('PC (1280×720), Administrador com Assinatura e Marca: o menu da conta mais
   expect(errosDaPagina).toEqual([]);
 });
 
+for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const) {
+  test(`janela baixa (${largura}×430, zoom de 150%), ${onde}: o menu da conta não sai da janela; Sair fixo à vista e a lista rola até o fim pelas setas`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 430 });
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { permissoes: [...TODAS, 'CONTA_LER'], perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0 } },
+    });
+    await page.goto('/treinador/ajuda');
+    await botaoDaConta(page).click();
+    const opcoes = menuDaConta(page);
+    await expect(opcoes.getByRole('menuitem', { name: 'Configurações', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(opcoes.getByRole('menuitem', { name: 'Sair', exact: true })).toBeInViewport({ ratio: 1 });
+    const caixa = (await opcoes.boundingBox())!;
+    expect(caixa.y).toBeGreaterThanOrEqual(0);
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(430);
+    await page.screenshot({ path: test.info().outputPath(`menu-conta-janela-baixa-${largura}.png`) });
+    // Seta para cima a partir de nada vai ao Sair; a seguinte, à última linha da lista que rola.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(opcoes.getByRole('menuitem', { name: 'Aparência e preferências', exact: true })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/treinador\/ajustes$/);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('PC (1280) e trilho (900): as novidades não vistas aparecem no item do menu da conta e no cartão (número aberto, ponto recolhido e no trilho), e o nome diz quantas', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
   const conta = botaoDaConta(page);
