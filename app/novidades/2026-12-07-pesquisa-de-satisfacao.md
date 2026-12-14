@@ -3,10 +3,10 @@ id: nov-2026-12-pesquisa-de-satisfacao
 data: 2026-12-07
 titulo: "Pesquisa de satisfação dos alunos"
 tipo: novidade
-destaque: true
+destaque: false
 area: Alunos
 para: [SATISFACAO_LER]
-status: rascunho
+status: publicado
 resumo: "Peça uma avaliação curta aos alunos e acompanhe a nota da consultoria, a média por área e quem precisa de atenção."
 link: /treinador/satisfacao
 prs: [176]

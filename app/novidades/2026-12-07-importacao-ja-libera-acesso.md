@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "Na importação de alunos e na planilha completa, o aluno novo, ativo e com e-mail já ganha o acesso ao app."
 link: /treinador/importacao
 prs: [167, 173]

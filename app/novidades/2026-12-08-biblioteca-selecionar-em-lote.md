@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Biblioteca
 para: [BIBLIOTECA_ALTERAR]
-status: rascunho
+status: publicado
 resumo: "Exercícios, Alimentos e Outros ganharam o modo Selecionar, para tirar vários itens da biblioteca numa ação."
 link: /treinador/biblioteca
 prs: [182]
