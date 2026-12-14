@@ -43,7 +43,7 @@ for (const largura of [390, 1280]) {
     const { liberar, pedidosDeAlunos, pedidos, naoTratadas, errosDaPagina } = await abrir(page, largura);
     // Navegação dentro do app (o `goto` recarregaria a página e o cache, que é só da memória, iria junto).
     await page.getByRole('link', { name: 'Biblioteca', exact: true }).first().click();
-    await expect(page.getByRole('heading', { name: 'Biblioteca' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Biblioteca', exact: true })).toBeVisible();
     await page.getByRole('link', { name: 'Alunos', exact: true }).first().click();
     // A revalidação está presa: o que aparece é o guardado, sem esperar a rede.
     await expect(page.getByText('Ana Fictícia').first()).toBeVisible({ timeout: 1500 });
