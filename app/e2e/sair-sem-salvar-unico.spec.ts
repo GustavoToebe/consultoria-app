@@ -220,6 +220,9 @@ const LAYOUT: LayoutDeEnvio = {
   versao: 1, atualizadoEm: '2026-12-08T10:00:00Z',
 };
 
+// O editor do layout tem duas saídas com o mesmo nome (a seta da trilha e o "Voltar" da barra de ações, 11/12), as duas pela mesma janela.
+const voltarDoLayout = (page: Page) => page.getByRole('toolbar', { name: 'Ações do layout' }).getByRole('button', { name: 'Voltar', exact: true }).click();
+
 test.describe('layout (1280)', () => {
   test('sem "Salvar e sair" (o salvar do layout já sai sozinho): foco em "Continuar editando"; Esc e clique fora ficam; "Sair sem salvar" volta à lista', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -232,7 +235,7 @@ test.describe('layout (1280)', () => {
     await page.goto('/treinador/layouts');
     await page.getByRole('button', { name: 'Novo layout', exact: true }).click();
     await page.getByLabel('Nome do layout').fill('Parabéns animado');
-    await voltar(page);
+    await voltarDoLayout(page);
     const dialogo = janela(page);
     await expect(dialogo.getByText('Você tem alterações não salvas em Parabéns animado.', { exact: true })).toBeVisible();
     // Hoje o layout tem duas saídas (regra que não muda neste pedido).
@@ -241,8 +244,8 @@ test.describe('layout (1280)', () => {
     expect(await ordemDoTab(page, 2)).toEqual(['Sair sem salvar', 'Continuar editando']);
     await botao(dialogo, 'Continuar editando').click();
     await expect(page.getByLabel('Nome do layout')).toHaveValue('Parabéns animado');
-    await escEFora(page, () => voltar(page));
-    await voltar(page);
+    await escEFora(page, () => voltarDoLayout(page));
+    await voltarDoLayout(page);
     await botao(dialogo, 'Sair sem salvar').click();
     await expect(page.getByRole('heading', { level: 1, name: 'Layouts' })).toBeVisible();
     expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === '/layouts')).toBe(false);
