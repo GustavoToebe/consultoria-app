@@ -5,7 +5,6 @@ import type { AlunoDetalhe, ConteudoMobilidadeApi, EuResponse, PlanoDetalhe, Rec
 import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { nomesDasAcoesDoLote } from './barra-de-selecao';
 import { focarPeloTecladoComAnel } from './anelDeFoco';
 import {
   COBRANCA_ATRASADA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, PERMISSOES_FINANCEIRO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro,
@@ -383,11 +382,10 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     const { pedidos, errosDaPagina } = await simularApi(page, { ...base, ...rotasDoFinanceiro(estado) });
     await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de / }).first().click();
-    // Lote 1D (14/12): o "Mais ações" do lote virou a barra de seleção, com as ações à vista e o excedente no "Mais"; o
-    // "Cancelar" segue e o "Exportar" (antes "Exportar selecionadas") não aparece em nenhum dos dois lugares.
-    const acoes = await nomesDasAcoesDoLote(page);
-    expect(acoes).toContain('Cancelar');
-    expect(acoes.filter((a) => a.startsWith('Exportar'))).toEqual([]);
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    const menu = page.getByRole('dialog', { name: /^Ações com/ });
+    await expect(menu.getByRole('button', { name: /Cancelar cobranças/ })).toBeVisible();
+    await expect(menu.getByRole('button', { name: /Exportar selecionadas/ })).toHaveCount(0);
     await expect(page.getByText(/Pagamentos para conferir/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Exportar CSV' })).toHaveCount(0);
     const fechadas = ['/financeiro/conferencias', '/financeiro/exportacao', '/financeiro/numeros', '/financeiro/alunos-em-atraso'];
