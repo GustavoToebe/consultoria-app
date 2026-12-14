@@ -3,15 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
 import { simularApi } from './api-falsa';
-import { abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
   AJUSTE_PERMITIDO, COBRANCA_ATRASADA, estadoDoAjuste, estadoFinanceiro, rotasDoAjusteDeCobranca, rotasDoFinanceiro, sessaoComFinanceiro,
   type EstadoDoAjuste, type EstadoFinanceiro,
 } from './financeiro-falso';
 
 /**
- * Ajustes de cobrança (item 5 de `docs/planos/inadimplencia.md`, D4): no modal da cobrança em aberto (D18), "Mudar vencimento"
- * na barra de ações e "Dar desconto" no ⋯ (só com FINANCEIRO_ALTERAR); o vencimento desabilitado com o motivo escrito
+ * Ajustes de cobrança (item 5 de `docs/planos/inadimplencia.md`, D4): na folha da cobrança em aberto, o grupo "Ajustar a
+ * cobrança" com "Mudar vencimento" e "Dar desconto" (só com FINANCEIRO_ALTERAR); o vencimento desabilitado com o motivo escrito
  * quando a API não deixa, e o desconto fora da folha quando não vale (Kiwify, contrato fechado, acordo); o valor final do desconto vem sempre da prévia do servidor (resposta fora de ordem descartada); confirmação
  * por painel; erros da API no campo; e, depois, "Valor original" e "Vencimento original" no detalhe, sem o motivo digitado
  * em lugar nenhum. Relógio em 19/10/2026; só dados fictícios, API simulada.
@@ -21,10 +20,6 @@ const CAPTURAS = 'test-results/financeiro-ajustar-cobranca';
 const MOTIVO_DIGITADO = 'Combinado por telefone com a aluna';
 const MOTIVO_KIWIFY = 'Mensalidade cobrada pela Kiwify: ajuste o vencimento e o valor lá.';
 const MOTIVO_SEM_DESCONTO = 'Parcela de acordo: o valor segue o combinado. Para mudar o valor, desfaça o acordo e renegocie.';
-
-/** O modal da cobrança da Bruna (D18): o ⋯ e as folhas de ajuste abrem por cima dele, cada um um diálogo com nome. */
-const modalDaBruna = (page: Page) => modalDaCobranca(page, 'Bruna Teste');
-const abrirDarDesconto = async (page: Page) => (await abrirMaisDaCobranca(page, modalDaBruna(page))).getByRole('button', { name: /^Dar desconto/ }).click();
 
 /** R$ 150,00, venceu em 05/10/2026 (14 dias de atraso), versão 0, ajuste permitido. */
 const VENCIDA: CobrancaResponse = { ...COBRANCA_ATRASADA, alunoNome: 'Bruna Teste', criadoEm: '2026-09-28T12:00:00Z', ajuste: { ...AJUSTE_PERMITIDO } };
@@ -52,13 +47,9 @@ for (const largura of [390, 1280]) {
   test(`${largura}px: mudar vencimento com resumo, painel e "Vencimento original" depois, sem o motivo à vista`, async ({ page }) => {
     const ajuste = estadoDoAjuste();
     const { errosDaPagina } = await abrir(page, largura, VENCIDA, ajuste);
-    const detalhe = modalDaBruna(page);
-    // D18: "Mudar vencimento" na barra; "Dar desconto" no ⋯, habilitado.
-    await expect(detalhe.getByRole('button', { name: 'Mudar vencimento' })).toBeEnabled();
-    const mais = await abrirMaisDaCobranca(page, detalhe);
-    await expect(mais.getByRole('button', { name: /^Dar desconto/ })).toBeEnabled();
-    await mais.getByRole('button', { name: 'Fechar' }).click();
-    await expect(mais).toHaveCount(0);
+    const detalhe = page.getByRole('dialog');
+    await expect(detalhe.getByRole('heading', { name: 'Ajustar a cobrança' })).toBeVisible();
+    await expect(detalhe.getByRole('button', { name: 'Dar desconto' })).toBeEnabled();
     await detalhe.getByRole('button', { name: 'Mudar vencimento' }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/detalhe-${largura}.png` });
     await detalhe.getByRole('button', { name: 'Mudar vencimento' }).click();
@@ -91,8 +82,8 @@ for (const largura of [390, 1280]) {
 
     // A lista recarregou: a cobrança aberta de novo mostra a data nova e a original; o motivo não aparece em lugar nenhum.
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
-    await expect(modalDaBruna(page).getByLabel('Vencimento: 10/11/2026')).toBeVisible();
-    await expect(modalDaBruna(page).getByRole('group', { name: 'Contrato e acordo' }).getByText('Vencimento original 05/10/2026')).toBeVisible();
+    await expect(page.getByRole('dialog').getByLabel('Vencimento: 10/11/2026')).toBeVisible();
+    await expect(page.getByRole('dialog').getByText('Vencimento original 05/10/2026')).toBeVisible();
     await expect(page.getByText(MOTIVO_DIGITADO)).toHaveCount(0);
     await page.screenshot({ path: `${CAPTURAS}/vencimento-depois-${largura}.png` });
     expect(errosDaPagina).toEqual([]);
@@ -102,7 +93,7 @@ for (const largura of [390, 1280]) {
     // A primeira prévia demora: chega depois da segunda e não pode valer.
     const ajuste = estadoDoAjuste({ atrasosDaPrevia: [1_500, 0] });
     const { errosDaPagina } = await abrir(page, largura, VENCIDA, ajuste);
-    await abrirDarDesconto(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Dar desconto' }).click();
     const folha = page.getByRole('dialog', { name: 'Dar desconto' });
 
     // Sem desconto: confirmar desabilitado com o motivo escrito.
@@ -139,15 +130,15 @@ for (const largura of [390, 1280]) {
     expect(corpos(ajuste, 'desconto')).toEqual([{ percentual: 10, versao: 0 }]);
 
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
-    await expect(modalDaBruna(page).getByLabel(/^Valor: R\$\s135,00$/)).toBeVisible();
-    await expect(modalDaBruna(page).getByText(/^Valor original R\$\s150,00$/)).toBeVisible();
+    await expect(page.getByRole('dialog').getByLabel(/^Valor: R\$\s135,00$/)).toBeVisible();
+    await expect(page.getByRole('dialog').getByText(/^Valor original R\$\s150,00$/)).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 
   test(`${largura}px: desconto em reais que zera a cobrança: a mensagem da API no campo e confirmar desabilitado`, async ({ page }) => {
     const ajuste = estadoDoAjuste();
     const { errosDaPagina } = await abrir(page, largura, VENCIDA, ajuste);
-    await abrirDarDesconto(page);
+    await page.getByRole('dialog').getByRole('button', { name: 'Dar desconto' }).click();
     const folha = page.getByRole('dialog', { name: 'Dar desconto' });
     await folha.getByLabel('Valor do desconto').pressSequentially('15000');
     await expect(folha.getByLabel('Valor do desconto')).toHaveValue(/R\$\s150,00/);
@@ -163,15 +154,10 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrir(page, largura, {
       ...VENCIDA, ajuste: { permitido: false, motivo: MOTIVO_KIWIFY, descontoPermitido: false, descontoMotivo: MOTIVO_KIWIFY },
     });
-    const detalhe = modalDaBruna(page);
+    const detalhe = page.getByRole('dialog');
     await expect(detalhe.getByRole('button', { name: /^Mudar vencimento/ })).toBeDisabled();
+    await expect(detalhe.getByRole('button', { name: /^Dar desconto/ })).toHaveCount(0);
     await expect(detalhe.getByText(MOTIVO_KIWIFY, { exact: true })).toHaveCount(1);
-    // D18: "Dar desconto" moraria no ⋯ (que tem outras ações); não está lá.
-    const mais = await abrirMaisDaCobranca(page, detalhe);
-    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeVisible();
-    await expect(mais.getByRole('button', { name: /^Dar desconto/ })).toHaveCount(0);
-    await mais.getByRole('button', { name: 'Fechar' }).click();
-    await expect(mais).toHaveCount(0);
     await detalhe.getByText(MOTIVO_KIWIFY, { exact: true }).scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/indisponivel-${largura}.png` });
     expect(errosDaPagina).toEqual([]);
@@ -182,16 +168,11 @@ for (const largura of [390, 1280]) {
     const { errosDaPagina } = await abrir(page, largura, {
       ...VENCIDA, ajuste: { ...AJUSTE_PERMITIDO, descontoPermitido: false, descontoMotivo: MOTIVO_SEM_DESCONTO },
     }, ajuste);
-    const detalhe = modalDaBruna(page);
+    const detalhe = page.getByRole('dialog');
+    await expect(detalhe.getByRole('heading', { name: 'Ajustar a cobrança' })).toBeVisible();
     await expect(detalhe.getByRole('button', { name: 'Mudar vencimento' })).toBeEnabled();
-    // O motivo de não haver desconto fica em "Contrato e acordo", uma vez.
+    await expect(detalhe.getByRole('button', { name: /^Dar desconto/ })).toHaveCount(0);
     await expect(detalhe.getByText(MOTIVO_SEM_DESCONTO, { exact: true })).toHaveCount(1);
-    await expect(detalhe.getByRole('group', { name: 'Contrato e acordo' }).getByText(MOTIVO_SEM_DESCONTO, { exact: true })).toBeVisible();
-    const mais = await abrirMaisDaCobranca(page, detalhe);
-    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeVisible();
-    await expect(mais.getByRole('button', { name: /^Dar desconto/ })).toHaveCount(0);
-    await mais.getByRole('button', { name: 'Fechar' }).click();
-    await expect(mais).toHaveCount(0);
     await detalhe.getByRole('button', { name: 'Mudar vencimento' }).scrollIntoViewIfNeeded();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/sem-desconto-${largura}.png` });
@@ -206,7 +187,7 @@ for (const largura of [390, 1280]) {
 test('conflito ao mudar o vencimento: avisa, recarrega e fecha', async ({ page }) => {
   const ajuste = estadoDoAjuste({ recusa: { rota: 'vencimento', status: 409, codigo: 'CONFLITO_EDICAO', mensagem: 'Alguém alterou este registro.' } });
   const { errosDaPagina } = await abrir(page, 1280, VENCIDA, ajuste);
-  await modalDaBruna(page).getByRole('button', { name: 'Mudar vencimento' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mudar vencimento' }).click();
   const folha = page.getByRole('dialog', { name: 'Mudar vencimento' });
   await folha.getByLabel('Novo vencimento').fill('10/11/2026');
   await folha.getByRole('button', { name: 'Mudar vencimento' }).click();
@@ -219,7 +200,7 @@ test('conflito ao mudar o vencimento: avisa, recarrega e fecha', async ({ page }
 test('ajuste que deixou de valer ao confirmar o desconto: a mensagem da API no campo', async ({ page }) => {
   const ajuste = estadoDoAjuste({ recusa: { rota: 'desconto', status: 409, codigo: 'AJUSTE_INDISPONIVEL', mensagem: 'Há um pagamento em andamento no Overtraining Pay.' } });
   const { errosDaPagina } = await abrir(page, 390, VENCIDA, ajuste);
-  await abrirDarDesconto(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Dar desconto' }).click();
   const folha = page.getByRole('dialog', { name: 'Dar desconto' });
   await folha.getByLabel('Valor do desconto').pressSequentially('1000');
   await expect(folha.getByLabel(/^Valor final: R\$\s140,00$/)).toBeVisible();
@@ -231,23 +212,17 @@ test('ajuste que deixou de valer ao confirmar o desconto: a mensagem da API no c
   expect(errosDaPagina).toEqual([]);
 });
 
-test('sem FINANCEIRO_ALTERAR, nem "Mudar vencimento" nem o ⋯ (onde mora o "Dar desconto") aparecem', async ({ page }) => {
+test('sem FINANCEIRO_ALTERAR, o grupo "Ajustar a cobrança" não aparece', async ({ page }) => {
   await abrir(page, 1280, VENCIDA, estadoDoAjuste(), ['FINANCEIRO_LER']);
-  const detalhe = modalDaBruna(page);
-  await expect(detalhe.getByLabel(/^Vencimento: 05\/10\/2026/)).toBeVisible();
-  await expect(detalhe.getByRole('button', { name: /^Mudar vencimento/ })).toHaveCount(0);
-  await expect(botaoMaisDaCobranca(detalhe)).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Datas' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Ajustar a cobrança' })).toHaveCount(0);
 });
 
-test('na cobrança paga, nem "Mudar vencimento" nem "Dar desconto" aparecem (nem desabilitados)', async ({ page }) => {
+test('na cobrança paga, o grupo "Ajustar a cobrança" não aparece (nem desabilitado)', async ({ page }) => {
   const paga: CobrancaResponse = {
     ...VENCIDA, situacao: 'PAGA', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-15', forma: 'PIX_DIRETO', provedor: 'MANUAL', baixaPorNome: 'Treinador Teste',
   };
   await abrir(page, 1280, paga);
-  const detalhe = modalDaBruna(page);
-  await expect(detalhe.getByText('Paga', { exact: true })).toBeVisible();
-  await expect(detalhe.getByRole('button', { name: /^Mudar vencimento/ })).toHaveCount(0);
-  const mais = await abrirMaisDaCobranca(page, detalhe);
-  await expect(mais.getByRole('button', { name: /^Desfazer baixa/ })).toBeVisible();
-  await expect(mais.getByRole('button', { name: /^Dar desconto/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByText('Paga', { exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'Ajustar a cobrança' })).toHaveCount(0);
 });

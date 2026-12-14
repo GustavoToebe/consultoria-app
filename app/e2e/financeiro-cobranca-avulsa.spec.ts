@@ -4,8 +4,6 @@ import type { CobrancaResponse, ContratacaoResponse } from '../src/api/financeir
 import type { AlunoResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { acaoDoLote, barraDeSelecao, nomesDasAcoesDoLote } from './barra-de-selecao';
-import { modalDaCobranca } from './modal-da-cobranca';
 import {
   COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro,
 } from './financeiro-falso';
@@ -337,10 +335,10 @@ test('cancelar em lote: confirmação destrutiva com motivo opcional, resultado 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Caio/ }).click();
-  // D18: as ações ficam à vista na barra de seleção (o menu "Ações com N cobranças" saiu); a que não cabe vai para o "Mais".
-  await expect(barraDeSelecao(page)).toContainText('2 cobranças selecionadas · R$ 350,00');
-  await page.screenshot({ path: `${CAPTURAS}/barra-do-lote-1280.png` });
-  await (await acaoDoLote(page, /^Cancelar/)).click();
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
+  await page.screenshot({ path: `${CAPTURAS}/menu-do-lote-1280.png` });
+  await menu.getByRole('button', { name: /Cancelar cobranças/ }).click();
   const confirmar = page.getByRole('alertdialog', { name: 'Cancelar 2 cobranças?' });
   await expect(confirmar).toContainText('Não tem volta');
   await expect(confirmar).toContainText('R$ 350,00');
@@ -364,7 +362,8 @@ test('gerar links em lote com falha parcial: diz quantos deram certo, o motivo d
   const { pedidos, errosDaPagina } = await abrir(page, estado);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
-  await (await acaoDoLote(page, /^Gerar links/)).click();
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  await page.getByRole('dialog', { name: 'Ações com 3 cobranças' }).getByRole('button', { name: /Gerar links de pagamento/ }).click();
 
   const resultado = page.getByRole('dialog', { name: 'Links de pagamento' });
   await expect(resultado.getByText('2 de 3 links gerados. 1 não foi gerado: veja o motivo abaixo.')).toBeVisible();
@@ -399,10 +398,11 @@ test('sem recebimento online na plataforma não há "Gerar links"; exportar as s
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Dora/ }).click();
-  // Nem à vista nem no "Mais": a ação que não existe para a consultoria não aparece.
-  expect(await nomesDasAcoesDoLote(page)).not.toContain('Gerar links');
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
+  await expect(menu.getByRole('button', { name: /Gerar links de pagamento/ })).toHaveCount(0);
   const baixando = page.waitForEvent('download');
-  await (await acaoDoLote(page, /^Exportar/)).click();
+  await menu.getByRole('button', { name: /Exportar selecionadas/ }).click();
   const arquivo = await baixando;
   expect(arquivo.suggestedFilename()).toBe('financeiro-selecionadas-2026-10-19.csv');
   await expect(page.getByText('2 cobranças exportadas.')).toBeVisible();
@@ -435,10 +435,10 @@ for (const largura of [1280, 390]) {
     await page.screenshot({ path: `${CAPTURAS}/lista-avulsa-${largura}.png` });
 
     await page.getByRole('button', { name: 'Abrir cobrança avulsa de Ana Avulsa' }).click();
-    const folha = modalDaCobranca(page, 'Ana Avulsa');
-    // A origem por extenso; sem competência, o chip da linha do tempo (D18) diz "Avulsa" (30/11).
+    const folha = page.getByRole('dialog', { name: 'Cobrança avulsa' });
+    // folha da cobrança (23/11): a origem por extenso; sem competência, a linha das datas diz "Avulsa" (30/11).
     await expect(folha.getByText('Avulsa · Camiseta do time · Parcela 1 de 3')).toBeVisible();
-    await expect(folha.getByLabel('Avulsa', { exact: true })).toBeVisible();
+    await expect(folha.getByLabel('Competência: Avulsa')).toBeVisible();
     await expect(folha.getByRole('button', { name: /Pausar|Encerrar/ })).toHaveCount(0);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/folha-avulsa-${largura}.png`, fullPage: true });

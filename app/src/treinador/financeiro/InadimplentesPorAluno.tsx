@@ -35,8 +35,8 @@ import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
+import { FolhaDaCobranca } from './FolhaDaCobranca';
 import { FolhaRenegociar } from './FolhaRenegociar';
-import { ModalDaCobranca } from './ModalDaCobranca';
 
 type Acao = 'whatsapp' | 'baixa' | 'renegociar';
 
@@ -222,10 +222,8 @@ export function InadimplentesPorAluno({ meus, aoMudar }: { meus: boolean; aoMuda
           veFicha && { rotulo: 'Abrir ficha', Icone: UserRound, aoTocar: () => abrirFicha(menu) },
         ]} />
       ) : null}
-      {aberta ? (
-        <ModalDaCobranca cobrancaId={aberta.cobranca.id} idsDaLista={[aberta.cobranca.id]} aoTrocar={() => undefined} cobrancas={[aberta.cobranca]}
-          podeAlterar={podeAlterar} abrirEmBaixa={aberta.emBaixa} aoFechar={() => setAberta(null)} aoMudou={depoisDeMudar} />
-      ) : null}
+      <FolhaDaCobranca cobranca={aberta?.cobranca ?? null} podeAlterar={podeAlterar} abrirEmBaixa={aberta?.emBaixa} mostrarFicha
+        aoFechar={() => setAberta(null)} aoMudar={depoisDeMudar} />
       {renegociando ? <FolhaRenegociar cobrancas={[renegociando]} aoFechar={() => setRenegociando(null)} aoMudar={depoisDeMudar} /> : null}
     </Cartao>
   );

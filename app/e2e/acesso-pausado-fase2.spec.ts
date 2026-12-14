@@ -418,38 +418,24 @@ for (const largura of [390, 1280]) {
 
       await page.goto('/treinador/financeiro?aba=cobrancas');
       await page.getByRole('button', { name: 'Abrir cobrança de Carlos Atrasado' }).click();
-      // D18: o modal pelo nome (o ⋯ aberto é um segundo diálogo); pausar e reativar ficam no ⋯ e o grupo "Acesso ao app" explica.
-      const modal = page.getByRole('dialog', { name: 'Cobrança · Carlos Atrasado' });
-      const acessoAoApp = modal.getByRole('group', { name: 'Acesso ao app' });
-      await expect(acessoAoApp).toContainText('Pausar acesso até quitar');
-      const mais = page.getByRole('dialog', { name: 'Mais ações', exact: true });
-      const abrirMais = async () => {
-        await modal.getByRole('button', { name: 'Mais ações da cobrança' }).click();
-        await expect(mais).toBeVisible();
-      };
+      const folha = page.getByRole('dialog');
+      await expect(folha.getByRole('heading', { name: 'Acesso ao aplicativo' })).toBeVisible();
 
-      // Pausar acesso pelo ⋯ da cobrança vencida.
-      await abrirMais();
-      await expect(mais.getByRole('button', { name: /^Reativar acesso/ })).toHaveCount(0);
-      await mais.getByRole('button', { name: /^Pausar acesso até quitar/ }).click();
+      // Pausar acesso pela folha da cobrança vencida.
+      await folha.getByRole('button', { name: 'Pausar acesso até quitar' }).click();
       const painelPausar = page.getByRole('alertdialog', { name: 'Pausar acesso até quitar?' });
       await expect(painelPausar).toBeVisible();
       await painelPausar.getByRole('button', { name: 'Pausar acesso' }).click();
       await expect(page.getByText('Acesso do aluno pausado até a quitação.')).toBeVisible();
-      await expect(acessoAoApp).toContainText('pausado até a quitação');
+      await expect(folha.getByRole('button', { name: 'Reativar acesso' })).toBeVisible();
 
-      // Reativar acesso pelo ⋯ da cobrança vencida: o item troca.
-      await abrirMais();
-      await expect(mais.getByRole('button', { name: /^Pausar acesso até quitar/ })).toHaveCount(0);
-      await mais.getByRole('button', { name: /^Reativar acesso/ }).click();
+      // Reativar acesso pela folha da cobrança vencida.
+      await folha.getByRole('button', { name: 'Reativar acesso' }).click();
       const painelReativar = page.getByRole('alertdialog', { name: 'Reativar acesso do aluno?' });
       await expect(painelReativar).toBeVisible();
       await painelReativar.getByRole('button', { name: 'Reativar acesso' }).click();
       await expect(page.getByText('Acesso do aluno reativado.')).toBeVisible();
-      await expect(acessoAoApp).toContainText('Pausar acesso até quitar');
-      await abrirMais();
-      await expect(mais.getByRole('button', { name: /^Pausar acesso até quitar/ })).toBeVisible();
-      await expect(mais.getByRole('button', { name: /^Reativar acesso/ })).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: 'Pausar acesso até quitar' })).toBeVisible();
 
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/pausar-acesso`)).toBe(true);
       expect(pedidos.some((p) => p.metodo === 'POST' && p.caminho === `/alunos/${ALUNO_ID}/reativar-acesso`)).toBe(true);

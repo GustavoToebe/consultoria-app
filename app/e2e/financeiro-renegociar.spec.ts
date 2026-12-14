@@ -3,12 +3,10 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import type { CobrancaResponse, ContratacaoResponse } from '../src/api/financeiroTipos';
 import { ALUNO, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { acaoDoLote, esperarAcaoApagada, fecharMaisDoLote } from './barra-de-selecao';
-import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import { COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
 /**
- * Renegociar (D14): pela barra de seleção do lote (D18) e pela folha de uma cobrança, em três etapas (cobranças, condições, prévia do
+ * Renegociar (D14): pelo "Mais ações" do lote e pela folha de uma cobrança, em três etapas (cobranças, condições, prévia do
  * servidor), com as que ficam de fora e o porquê, os erros do servidor (prévia que falha, 422 no campo, 409 que trava a
  * folha, sem conexão com o mesmo pedido), o selo "Renegociada" e o "Acordo" nas listas, desfazer o acordo e o que o aluno
  * vê. Relógio em 19/10/2026; só dados fictícios, API simulada.
@@ -49,12 +47,13 @@ async function semRolagemHorizontal(page: Page) {
   expect(sobra).toBeLessThanOrEqual(0);
 }
 
-/** Marca as três de Bruna (duas renegociáveis e a de saída) e abre "Renegociar" na barra de seleção (ou no "Mais" dela). */
+/** Marca as três de Bruna (duas renegociáveis e a de saída) e abre "Renegociar" no "Mais ações". */
 async function abrirPeloLote(page: Page) {
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 09\/2026/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 10\/2026/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 11\/2026/ }).click();
-  await (await acaoDoLote(page, /^Renegociar/)).click();
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  await page.getByRole('dialog', { name: 'Ações com 3 cobranças' }).getByRole('button', { name: /^Renegociar/ }).click();
   return page.getByRole('dialog', { name: 'Renegociar 2 cobranças' });
 }
 
@@ -150,51 +149,44 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('alunos diferentes: o aviso vem antes, na barra (ação apagada); só inelegíveis: a primeira etapa explica e só deixa fechar', async ({ page }) => {
+test('alunos diferentes: o aviso vem antes, no menu (item apagado); só inelegíveis: a primeira etapa explica e só deixa fechar', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const { pedidos, errosDaPagina } = await abrir(page, comCobrancas());
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 09\/2026/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Caio Teste/ }).click();
-  // O aviso vem ANTES de abrir a renegociação: a ação fica apagada e a explicação é o motivo (nenhuma folha, nenhum pedido).
-  // D18: a ação está na barra de seleção (ou no "Mais" dela, se não couber), não mais no menu "Ações com N cobranças".
-  const item = await esperarAcaoApagada(page, /^Renegociar/, 'As cobranças são de alunos diferentes. Renegocie um aluno por vez: filtre pelo aluno e marque só as dele.');
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  // O aviso vem ANTES de abrir a renegociação: o item fica apagado e a explicação é o motivo (nenhuma folha, nenhum pedido).
+  const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
+  const item = menu.getByRole('button', { name: /^Renegociar/ });
+  await expect(item).toBeDisabled();
+  await expect(menu.getByText('As cobranças são de alunos diferentes. Renegocie um aluno por vez: filtre pelo aluno e marque só as dele.')).toHaveCount(1);
+  await expect(menu.getByRole('button', { name: /^Exportar selecionadas/ })).toBeEnabled();
   await page.screenshot({ path: `${CAPTURAS}/alunos-diferentes-1280.png` });
   await item.click({ force: true });
   await expect(page.getByRole('dialog', { name: 'Renegociar 2 cobranças' })).toHaveCount(0);
   expect(pedidos.filter((p) => ehPrevia(p) || ehConfirmar(p))).toHaveLength(0);
-  await fecharMaisDoLote(page);
-  await expect(await acaoDoLote(page, /^Exportar/)).toBeEnabled();
-  await fecharMaisDoLote(page);
+  await menu.getByRole('button', { name: 'Fechar' }).first().click();
   // A seleção continua para a pessoa ajustar.
   await expect(page.getByText('2 cobranças selecionadas')).toBeVisible();
 
   // Só a de saída: nada entra.
   await page.getByRole('button', { name: 'Limpar seleção' }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 11\/2026/ }).click();
-  await (await acaoDoLote(page, /^Renegociar/)).click();
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  await page.getByRole('dialog', { name: 'Ações com 1 cobrança' }).getByRole('button', { name: /^Renegociar/ }).click();
   const uma = page.getByRole('dialog', { name: 'Renegociar cobrança' });
   await expect(uma.getByText('Esta cobrança não pode ser renegociada.')).toBeVisible();
   await expect(uma.getByText('Cobrança de saída não entra em renegociação.')).toBeVisible();
   await expect(uma.getByText('Saída', { exact: true })).toBeVisible();
   await uma.getByRole('button', { name: 'Fechar' }).last().click();
 
-  // Paga e de saída não têm "Renegociar" no ⋯ do modal (D18), que tem outras ações; a em aberto tem.
+  // Paga e de saída não têm "Renegociar" na folha; a em aberto tem.
   await page.getByRole('button', { name: 'Abrir cobrança de Elis Teste' }).click();
-  const maisDaPaga = await abrirMaisDaCobranca(page, modalDaCobranca(page, 'Elis Teste'));
-  await expect(maisDaPaga.getByRole('button', { name: /^Desfazer baixa/ })).toBeVisible();
-  await expect(maisDaPaga.getByRole('button', { name: /^Renegociar/ })).toHaveCount(0);
-  await maisDaPaga.getByRole('button', { name: 'Fechar' }).click();
-  await expect(maisDaPaga).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Renegociar' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(modalDaCobranca(page, 'Elis Teste')).toHaveCount(0);
   await page.getByRole('button', { name: 'Abrir cobrança de saída de Bruna Teste' }).click();
-  const maisDaSaida = await abrirMaisDaCobranca(page, modalDaCobranca(page, 'Bruna Teste'));
-  await expect(maisDaSaida.getByRole('button', { name: /^Cancelar cobrança/ })).toBeVisible();
-  await expect(maisDaSaida.getByRole('button', { name: /^Renegociar/ })).toHaveCount(0);
-  await maisDaSaida.getByRole('button', { name: 'Fechar' }).click();
-  await expect(maisDaSaida).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Renegociar' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await expect(modalDaCobranca(page, 'Bruna Teste')).toHaveCount(0);
   expect(pedidos.filter((p) => ehPrevia(p) || ehConfirmar(p))).toHaveLength(0);
   expect(errosDaPagina).toEqual([]);
 });
@@ -299,15 +291,12 @@ test('pela folha de uma cobrança: renegociar, ver o "Acordo" na original e desf
   const estado = comCobrancas();
   const { errosDaPagina } = await abrir(page, estado);
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  // D18: "Renegociar" mora no ⋯ do modal; a folha abre por cima dele.
-  const modal = modalDaCobranca(page, 'Dora Teste');
-  await (await abrirMaisDaCobranca(page, modal)).getByRole('button', { name: /^Renegociar/ }).click();
+  await page.getByRole('dialog', { name: 'Cobrança de 10/2026' }).getByRole('button', { name: 'Renegociar' }).click();
   const folha = page.getByRole('dialog', { name: 'Renegociar cobrança' });
   // "Cancelar" volta ao detalhe da cobrança, sem fechar tudo.
   await folha.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(folha).toHaveCount(0);
-  await expect(modal).toBeVisible();
-  await (await abrirMaisDaCobranca(page, modal)).getByRole('button', { name: /^Renegociar/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Cobrança de 10/2026' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Cobrança de 10/2026' }).getByRole('button', { name: 'Renegociar' }).click();
   await folha.getByRole('button', { name: 'Continuar' }).click();
   await folha.getByLabel('Primeiro vencimento').fill('05/11/2026');
   await folha.getByLabel('Motivo', { exact: true }).fill('Novo vencimento combinado');
@@ -318,18 +307,15 @@ test('pela folha de uma cobrança: renegociar, ver o "Acordo" na original e desf
   await expect(page.getByText('1 cobrança renegociada em 1 parcela.')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // A original: selo "Renegociada", o grupo "Contrato e acordo", o motivo e "Desfazer acordo" (no ⋯).
+  // A original: selo "Renegociada", o grupo "Acordo", o motivo e "Desfazer acordo".
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  const original = modalDaCobranca(page, 'Dora Teste');
-  // O selo no topo (ao lado do "Abrir ficha") e o marco do pagamento na linha do tempo (D18) dizem "Renegociada".
-  const topoDaOriginal = original.getByRole('link', { name: 'Abrir ficha de Dora Teste' }).locator('xpath=..');
-  await expect(topoDaOriginal.getByText('Renegociada', { exact: true })).toBeVisible();
-  await expect(original.getByRole('listitem', { name: /^Pagamento: .*Renegociada$/ })).toBeVisible();
-  await expect(original.getByRole('group', { name: 'Contrato e acordo' }).getByText(/Entrou num acordo de renegociação e não é mais cobrada/)).toBeVisible();
+  const original = page.getByRole('dialog', { name: 'Cobrança de 10/2026' });
+  await expect(original.getByText('Renegociada', { exact: true })).toBeVisible();
+  await expect(original.getByText(/Entrou num acordo de renegociação e não é mais cobrada/)).toBeVisible();
   await expect(original.getByText('Novo vencimento combinado')).toBeVisible();
   await expect(original.getByRole('button', { name: 'Registrar pagamento' })).toHaveCount(0);
   await page.screenshot({ path: `${CAPTURAS}/folha-renegociada-1280.png` });
-  await (await abrirMaisDaCobranca(page, original)).getByRole('button', { name: /^Desfazer acordo/ }).click();
+  await original.getByRole('button', { name: 'Desfazer acordo' }).click();
   const painel = page.getByRole('alertdialog', { name: 'Desfazer o acordo?' });
   await expect(painel.getByRole('button', { name: 'Desfazer acordo' })).toBeDisabled();
   await painel.getByRole('textbox', { name: 'Motivo' }).fill('Lançado por engano');
@@ -341,22 +327,13 @@ test('pela folha de uma cobrança: renegociar, ver o "Acordo" na original e desf
   expect(errosDaPagina).toEqual([]);
 });
 
-test('modal de uma cobrança em aberto em 390px com o recebimento online: as ações não tomam o corpo', async ({ page }) => {
+test('folha de uma cobrança em aberto em 390px com o recebimento online: o rodapé com Renegociar não toma o corpo', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { errosDaPagina } = await abrir(page, comCobrancas({ recebimento: { ...RECEBIMENTO_CONFIGURADO } }));
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  const folha = modalDaCobranca(page, 'Dora Teste');
-  // D18: na barra, "Registrar pagamento" e "Cobrar ▾" (com o link); no ⋯, "Renegociar" e "Cancelar cobrança".
-  await expect(folha.getByRole('button', { name: 'Registrar pagamento', exact: true })).toBeVisible();
+  const folha = page.getByRole('dialog', { name: 'Cobrança de 10/2026' });
+  for (const nome of ['Cancelar cobrança', 'Copiar link de pagamento', 'Renegociar', 'Registrar pagamento']) await expect(folha.getByRole('button', { name: nome })).toBeVisible();
   await expect(folha.getByText('R$ 100,00').first()).toBeInViewport();
-  const cobrar = await abrirCobrar(page, folha, 'Dora Teste');
-  await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento/ })).toBeEnabled();
-  await cobrar.getByRole('button', { name: 'Fechar' }).click();
-  await expect(cobrar).toHaveCount(0);
-  const mais = await abrirMaisDaCobranca(page, folha);
-  for (const nome of [/^Renegociar/, /^Cancelar cobrança/]) await expect(mais.getByRole('button', { name: nome })).toBeEnabled();
-  await mais.getByRole('button', { name: 'Fechar' }).click();
-  await expect(mais).toHaveCount(0);
   await semRolagemHorizontal(page);
   await page.screenshot({ path: `${CAPTURAS}/folha-aberta-rodape-390.png` });
   expect(errosDaPagina).toEqual([]);
@@ -433,32 +410,30 @@ const AUTOMATICA = cobranca('7', 'Dora Teste', {
 });
 
 for (const largura of [1280, 390]) {
-  test(`cobrança automática da Kiwify em ${largura}px: "Renegociar" desabilitado com o motivo, na folha e na barra do lote`, async ({ page }) => {
+  test(`cobrança automática da Kiwify em ${largura}px: "Renegociar" desabilitado com o motivo, na folha e no "Mais ações" do lote`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const estado = comCobrancas({ cobrancas: [SETEMBRO, OUTUBRO, AUTOMATICA].map((c) => ({ ...c })) });
     const { pedidos, errosDaPagina } = await abrir(page, estado);
 
-    // Modal da cobrança (D18): no ⋯, o item existe, apagado, com o motivo no próprio item; as outras ações seguem.
+    // Folha da cobrança: o botão existe, apagado, com o motivo logo abaixo; as outras ações seguem.
     await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-    const folha = modalDaCobranca(page, 'Dora Teste');
-    await expect(folha.getByRole('button', { name: 'Registrar pagamento', exact: true })).toBeEnabled();
-    const mais = await abrirMaisDaCobranca(page, folha);
-    await expect(mais.getByRole('button', { name: `Renegociar, ${MOTIVO_AUTOMATICA}`, exact: true })).toBeDisabled();
-    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeEnabled();
+    const folha = page.getByRole('dialog', { name: 'Cobrança de 11/2026' });
+    await expect(folha.getByRole('button', { name: 'Renegociar' })).toBeDisabled();
+    await expect(folha.getByText(MOTIVO_AUTOMATICA)).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Registrar pagamento' })).toBeEnabled();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/automatica-folha-${largura}.png` });
-    await mais.getByRole('button', { name: 'Fechar' }).click();
-    await expect(mais).toHaveCount(0);
     await folha.getByRole('button', { name: 'Fechar' }).first().click();
-    await expect(folha).toHaveCount(0);
 
-    // Lote: uma automática junto com outras deixa a ação apagada, com o motivo (D18: na barra de seleção ou no "Mais" dela).
+    // Lote: uma automática junto com outras deixa o item apagado, com o motivo no lugar da explicação.
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna Teste, 09\/2026/ }).click();
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Dora Teste, 11\/2026/ }).click();
-    await esperarAcaoApagada(page, /^Renegociar/, MOTIVO_AUTOMATICA);
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
+    await expect(menu.getByRole('button', { name: /^Renegociar/ })).toBeDisabled();
+    await expect(menu.getByText(MOTIVO_AUTOMATICA)).toBeVisible();
+    await expect(menu.getByRole('button', { name: /^Exportar selecionadas/ })).toBeEnabled();
     await page.screenshot({ path: `${CAPTURAS}/automatica-lote-${largura}.png` });
-    await fecharMaisDoLote(page);
-    await expect(await acaoDoLote(page, /^Exportar/)).toBeEnabled();
     // Nenhum pedido de renegociação saiu.
     expect(pedidos.filter((p) => ehPrevia(p) || ehConfirmar(p))).toHaveLength(0);
     expect(errosDaPagina).toEqual([]);
@@ -470,7 +445,7 @@ test('409 RENEGOCIACAO_COBRANCA_AUTOMATICA ao confirmar (a lista estava velha): 
   const estado = comCobrancas();
   const { pedidos, errosDaPagina } = await abrir(page, estado);
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  await (await abrirMaisDaCobranca(page, modalDaCobranca(page, 'Dora Teste'))).getByRole('button', { name: /^Renegociar/ }).click();
+  await page.getByRole('dialog', { name: 'Cobrança de 10/2026' }).getByRole('button', { name: 'Renegociar' }).click();
   const folha = page.getByRole('dialog', { name: 'Renegociar cobrança' });
   await folha.getByRole('button', { name: 'Continuar' }).click();
   await folha.getByLabel('Primeiro vencimento').fill('05/11/2026');
@@ -489,9 +464,8 @@ test('409 RENEGOCIACAO_COBRANCA_AUTOMATICA ao confirmar (a lista estava velha): 
   await page.screenshot({ path: `${CAPTURAS}/automatica-409-390.png` });
   await folha.getByRole('button', { name: 'Fechar' }).last().click();
   expect(estado.cobrancas.filter((c) => c.situacao === 'RENEGOCIADA')).toHaveLength(0);
-  // A lista recarregada já sabe: agora o item do ⋯ vem apagado, com o motivo.
+  // A lista recarregada já sabe: agora o botão vem apagado.
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  const mais = await abrirMaisDaCobranca(page, modalDaCobranca(page, 'Dora Teste'));
-  await expect(mais.getByRole('button', { name: `Renegociar, ${MOTIVO_AUTOMATICA}`, exact: true })).toBeDisabled();
+  await expect(page.getByRole('dialog', { name: 'Cobrança de 10/2026' }).getByRole('button', { name: 'Renegociar' })).toBeDisabled();
   expect(errosDaPagina.filter((e) => !/409/.test(e))).toEqual([]);
 });

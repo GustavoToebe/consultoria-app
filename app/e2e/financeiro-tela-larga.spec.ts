@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { CobrancaResponse, LancamentoResponse, PlanoResponse } from '../src/api/financeiroTipos';
 import { fixarHoje } from './aluno';
@@ -7,8 +7,9 @@ import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanc
 
 /**
  * Financeiro em tela larga (23/11, `docs/planos/financeiro-em-tela-larga.md`): Cobranças e Lançamentos sem teto de largura
- * (o espaço vira colunas), a cobrança no modal único de 760 px (D18, 14/12; o painel fixo à direita da faixa `ultralarga`
- * foi aposentado), com o teclado (foco no título, ← → e Esc), e a grade de Planos de 1 a 6 colunas. Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
+ * (o espaço vira colunas), o detalhe da cobrança fixo à direita (480 px) só na faixa `ultralarga` da área (2560 com o menu
+ * recolhido: área de 2488 px) e a folha abaixo dela (2560 com o menu aberto é `larga`), e a grade de Planos de 1 a 4
+ * colunas sem cartão sozinho na última linha. Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
  */
 
 const cobranca = (n: number, alunoNome: string, parcial: Partial<CobrancaResponse> = {}): CobrancaResponse => ({
@@ -39,6 +40,10 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, aba:
   return api;
 }
 
+/** As caixas dos botões do painel, na ordem pedida. */
+const caixasDosBotoes = (painel: Locator, nomes: string[]) =>
+  Promise.all(nomes.map(async (name) => (await painel.getByRole('button', { name, exact: true }).boundingBox())!));
+
 /** A borda direita do conteúdo: a do cabeçalho de abas (que já ocupa a largura útil). */
 async function bordaDoConteudo(page: Page) {
   const abas = (await page.getByRole('tablist').first().boundingBox())!;
@@ -46,7 +51,7 @@ async function bordaDoConteudo(page: Page) {
 }
 
 for (const largura of [1920, 2560]) {
-  test(`${largura}px: a tabela de Cobranças ocupa a largura toda e a cobrança abre no modal`, async ({ page }) => {
+  test(`${largura}px: a tabela de Cobranças ocupa a largura toda e, com o menu aberto, a cobrança abre na folha`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, largura, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas');
     const tabela = page.getByRole('table', { name: 'Cobranças' });
     await expect(tabela).toBeVisible();
@@ -54,9 +59,8 @@ for (const largura of [1920, 2560]) {
     // Só o recuo do cartão separa a tabela da borda do conteúdo (antes parava em 2400 ou 1800 px).
     expect(caixa.x + caixa.width).toBeGreaterThan((await bordaDoConteudo(page)) - 48);
     await page.getByRole('button', { name: 'Abrir cobrança de Ana Teste' }).click();
-    await expect(page.getByRole('dialog', { name: 'Cobrança · Ana Teste' })).toBeVisible();
-    // O painel fixo à direita foi aposentado (D18): nenhuma região de detalhe ao lado da tabela.
-    await expect(page.getByRole('region', { name: /Cobrança/ })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Cobrança de 10/2026' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Cobrança de 10/2026' })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 
@@ -75,69 +79,69 @@ for (const largura of [1920, 2560]) {
   });
 }
 
-// O modal tem o mesmo formato em toda largura de PC (760 px, centralizado) e ocupa a tela inteira no celular; a tabela não encolhe.
-for (const [largura, recolhido] of [[390, false], [1280, false], [1920, false], [2560, true], [3440, true]] as const) {
-  test(`${largura}px${recolhido ? ' com o menu recolhido' : ''}: modal único da cobrança, centralizado, sem encolher a tabela`, async ({ page }) => {
-    const { errosDaPagina } = await abrir(page, largura, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas', recolhido);
-    const linha = page.getByRole('button', { name: 'Abrir cobrança de Ana Teste' });
-    await linha.click();
-    const modal = page.getByRole('dialog', { name: 'Cobrança · Ana Teste' });
-    await expect(modal).toBeVisible();
-    const caixa = (await modal.boundingBox())!;
-    if (largura === 390) {
-      expect(Math.round(caixa.width)).toBe(390);
-    } else {
-      expect(Math.round(caixa.width)).toBe(760);
-      expect(Math.abs(caixa.x + caixa.width / 2 - largura / 2)).toBeLessThan(2);
-    }
-    await expect(modal.getByText('14 dias de atraso')).toBeVisible();
-    // Esc fecha e o foco volta à linha que abriu.
-    await page.keyboard.press('Escape');
-    await expect(modal).toHaveCount(0);
-    await expect(linha).toBeFocused();
-    expect(errosDaPagina).toEqual([]);
-  });
-}
-
-test('1280 px: teclado no modal: foco no título, ← e → alternam pela lista, Esc da confirmação fecha só ela', async ({ page }) => {
-  const { errosDaPagina } = await abrir(page, 1280, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas');
+test('2560 px com o menu recolhido (ultralarga): o detalhe abre fixo à direita, com 480 px, e a tabela encolhe', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 2560, estadoFinanceiro({ cobrancas: COBRANCAS }), 'cobrancas', true);
+  const tabela = page.getByRole('table', { name: 'Cobranças' });
+  // A `Tela` nasce na faixa compacta (recuo de 16) e passa à ultralarga (48) quando se mede: a largura de antes é a assentada.
+  let antes = 0;
+  await expect.poll(async () => {
+    const agora = Math.round((await tabela.boundingBox())!.width);
+    const parou = agora === antes;
+    antes = agora;
+    return parou;
+  }, { timeout: 10_000, intervals: [300] }).toBe(true);
   const linha = page.getByRole('button', { name: 'Abrir cobrança de Ana Teste' });
   await linha.click();
-  const ana = page.getByRole('dialog', { name: 'Cobrança · Ana Teste' });
-  await expect(ana).toBeVisible();
-  // O foco vai ao título do modal.
-  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe('Cobrança · Ana Teste');
-  // Na primeira da lista a anterior não existe; → vai à próxima (a ordem da tabela), ← volta.
-  await expect(ana.getByRole('button', { name: 'Cobrança anterior' })).toBeDisabled();
-  await page.keyboard.press('ArrowRight');
-  const bruno = page.getByRole('dialog', { name: 'Cobrança · Bruno Teste' });
-  await expect(bruno).toBeVisible();
-  await expect(bruno.getByText('Vence em 7 dias')).toBeVisible();
-  await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe('Cobrança · Bruno Teste');
-  await expect(bruno.getByRole('button', { name: 'Próxima cobrança' })).toBeDisabled();
-  await page.keyboard.press('ArrowRight');
-  await expect(bruno).toBeVisible();
-  await bruno.getByRole('button', { name: 'Cobrança anterior' }).click();
-  await expect(ana).toBeVisible();
+  const painel = page.getByRole('region', { name: 'Cobrança de 10/2026' });
+  await expect(painel).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const caixa = (await painel.boundingBox())!;
+  expect(Math.round(caixa.width)).toBe(480);
+  const depois = (await tabela.boundingBox())!;
+  expect(depois.width).toBeLessThan(antes - 400);
+  expect(depois.x + depois.width).toBeLessThan(caixa.x);
+  // O mesmo conteúdo da folha: nome como link, prazo e rodapé de ações dentro do painel.
+  await expect(painel.getByRole('link', { name: 'Abrir ficha de Ana Teste' })).toBeVisible();
+  await expect(painel.getByText('14 dias de atraso')).toBeVisible();
+  // Rodapé em duas linhas fixas: "Registrar pagamento" em cima, na largura toda; "Cancelar cobrança" e "Renegociar" embaixo, meia largura cada.
+  const [registrar, cancelar, renegociar] = await caixasDosBotoes(painel, ['Registrar pagamento', 'Cancelar cobrança', 'Renegociar']);
+  expect(cancelar.y).toBeGreaterThan(registrar.y + registrar.height - 1);
+  expect(Math.round(cancelar.y)).toBe(Math.round(renegociar.y));
+  expect(cancelar.x).toBeLessThan(renegociar.x);
+  expect(Math.abs(cancelar.width - renegociar.width)).toBeLessThan(2);
+  // As duas metades vão da borda esquerda à direita da principal.
+  expect(Math.abs(cancelar.x - registrar.x)).toBeLessThan(2);
+  expect(Math.abs(renegociar.x + renegociar.width - (registrar.x + registrar.width))).toBeLessThan(2);
+  expect(cancelar.width).toBeLessThan(registrar.width / 2);
+  // O foco vai ao título do painel.
+  await expect.poll(() => painel.evaluate((el) => (el.contains(document.activeElement) ? document.activeElement?.textContent : null))).toBe('Cobrança de 10/2026');
 
-  // A confirmação aberta do ⋯: o Esc fecha só ela; as setas não trocam a cobrança por trás dela.
-  await ana.getByRole('button', { name: 'Mais ações da cobrança' }).click();
-  await page.getByRole('dialog', { name: 'Mais ações' }).getByRole('button', { name: /^Cancelar cobrança/ }).click();
-  const confirmacao = page.getByRole('alertdialog', { name: 'Cancelar esta cobrança?' });
-  await expect(confirmacao).toBeVisible();
-  await page.keyboard.press('ArrowRight');
+  // Abrir outra troca o conteúdo; a tabela continua usável ao lado.
+  await page.getByRole('button', { name: 'Abrir cobrança de Bruno Teste' }).click();
+  await expect(painel.getByRole('link', { name: 'Abrir ficha de Bruno Teste' })).toBeVisible();
+  await expect(painel.getByText('Vence em 7 dias')).toBeVisible();
+
+  // Fechar devolve a largura à tabela e o foco à linha que abriu.
+  await painel.getByRole('button', { name: 'Fechar' }).click();
+  await expect(painel).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruno Teste' })).toBeFocused();
+  await expect.poll(async () => Math.round((await tabela.boundingBox())!.width)).toBe(antes);
+
+  // O Esc da confirmação aberta a partir do painel fecha só a confirmação; o Esc dentro do painel fecha o painel.
+  await linha.click();
+  await expect(painel).toBeVisible();
+  await painel.getByRole('button', { name: 'Cancelar cobrança' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Cancelar esta cobrança?' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await expect(ana).toBeVisible();
-  // Esc no modal fecha e o foco volta à linha que abriu (a da Ana, mesmo depois de passar pela do Bruno).
-  await ana.getByRole('button', { name: 'Fechar' }).focus();
+  await expect(painel).toBeVisible();
+  await painel.getByRole('button', { name: 'Fechar' }).focus();
   await page.keyboard.press('Escape');
-  await expect(ana).toHaveCount(0);
-  await expect(linha).toBeFocused();
+  await expect(painel).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 
-test('2560 px com o menu recolhido: na cobrança paga as ações que valem ficam no menu do modal', async ({ page }) => {
+test('2560 px com o menu recolhido: na cobrança paga o rodapé do painel segue as duas linhas (a última ação em cima, as outras lado a lado)', async ({ page }) => {
   const paga = cobranca(3, 'Dora Teste', {
     situacao: 'PAGA', vencimento: '2026-10-10', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-15', forma: 'PIX_DIRETO', provedor: 'MANUAL',
     baixaPor: 'u1', baixaPorNome: 'Treinador Teste', versao: 1,
@@ -146,13 +150,14 @@ test('2560 px com o menu recolhido: na cobrança paga as ações que valem ficam
   // A aba abre em "A receber" (30/11): a cobrança paga só aparece em "Todas".
   await page.getByRole('radiogroup', { name: 'Atalhos de cobranças' }).getByRole('radio', { name: 'Todas' }).click();
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
-  const modal = page.getByRole('dialog', { name: 'Cobrança · Dora Teste' });
-  await expect(modal).toBeVisible();
-  await modal.getByRole('button', { name: 'Ações da cobrança' }).click();
-  const mais = page.getByRole('dialog', { name: 'Mais ações' });
-  for (const b of ['Marcar contestação', 'Marcar estorno', 'Desfazer baixa']) await expect(mais.getByRole('button', { name: new RegExp(`^${b}`) })).toBeVisible();
-  // "Marcar estorno" (perigo) vem depois das outras.
-  await expect(mais.getByRole('button').last()).toHaveAccessibleName(/^Marcar estorno/);
+  const painel = page.getByRole('region', { name: 'Cobrança de 10/2026' });
+  await expect(painel).toBeVisible();
+  const [contestar, estorno, desfazer] = await caixasDosBotoes(painel, ['Marcar contestação', 'Marcar estorno', 'Desfazer baixa']);
+  expect(estorno.y).toBeGreaterThan(contestar.y + contestar.height - 1);
+  expect(Math.round(estorno.y)).toBe(Math.round(desfazer.y));
+  expect(Math.abs(estorno.x - contestar.x)).toBeLessThan(2);
+  expect(Math.abs(desfazer.x + desfazer.width - (contestar.x + contestar.width))).toBeLessThan(2);
+  expect(Math.abs(estorno.width - desfazer.width)).toBeLessThan(2);
   expect(errosDaPagina).toEqual([]);
 });
 
