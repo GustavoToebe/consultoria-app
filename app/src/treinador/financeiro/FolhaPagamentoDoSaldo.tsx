@@ -22,7 +22,7 @@ type Situacao = 'PAGA' | 'ABERTA';
 
 /**
  * "Registrar pagamento do saldo" (D4): uma cobrança nova, de valor exato, ligada ao contrato de saldo livre, já paga (com a
- * forma) ou aberta (o link sai depois pelo modal da cobrança, que abre em seguida). O saldo e o limite são os da API (o
+ * forma) ou aberta (o link sai depois pela folha da cobrança, que abre em seguida). O saldo e o limite são os da API (o
  * bloco `contrato`); a tela não compara o valor com eles: acima do limite é o 422 `SALDO_INVALIDO`, no campo. Limite zero =
  * botão desabilitado com o motivo. Um `pedidoId` por abertura: repetir depois de falha de rede não lança em dobro; só o 409
  * `PEDIDO_JA_USADO` (o pedido já existe com outros dados) troca o id para o próximo envio.
@@ -33,7 +33,7 @@ export function FolhaPagamentoDoSaldo({ contratacao, contrato, aoFechar, aoMudar
   aoFechar: () => void;
   /** Recarrega o cartão (contratações e cobranças). */
   aoMudar: () => void;
-  /** O id da cobrança aberta recém-criada: quem chama abre o modal dela (gerar o link) quando a lista recarregar. */
+  /** O id da cobrança aberta recém-criada: quem chama abre a folha dela (copiar o link) quando a lista recarregar. */
   aoAbrirCobranca: (cobrancaId: string) => void;
 }) {
   const { avisar } = useAviso();
@@ -67,7 +67,7 @@ export function FolhaPagamentoDoSaldo({ contratacao, contrato, aoFechar, aoMudar
     const jaPaga = situacao === 'PAGA';
     registrarPagamentoDoSaldo(contratacao.id, { pedidoId, valorCentavos, vencimento, jaPaga, ...(jaPaga ? { forma } : {}) }).then(
       ({ cobrancaId }) => {
-        avisar(jaPaga ? 'Pagamento registrado.' : 'Cobrança criada em aberto. Gere o link de pagamento em Cobrar › Gerar link de pagamento.', 'sucesso');
+        avisar(jaPaga ? 'Pagamento registrado.' : 'Cobrança criada em aberto. Copie o link de pagamento na folha dela.', 'sucesso');
         aoMudar();
         aoFechar();
         if (!jaPaga) aoAbrirCobranca(cobrancaId);
@@ -110,7 +110,7 @@ export function FolhaPagamentoDoSaldo({ contratacao, contrato, aoFechar, aoMudar
             {situacao === 'PAGA' ? (
               <Escolha rotulo="Como o aluno pagou" valor={forma} aoMudar={setForma} erro={erros.forma}
                 opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))} />
-            ) : <Texto variante="suave">A cobrança nasce em aberto e abre em seguida; o link de pagamento sai em Cobrar › Gerar link de pagamento.</Texto>}
+            ) : <Texto variante="suave">A cobrança nasce em aberto; o link de pagamento sai na folha dela, que abre em seguida.</Texto>}
           </>
         )}
         {mensagem ? <MensagemErro texto={mensagem} /> : null}

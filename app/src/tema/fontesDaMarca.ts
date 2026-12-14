@@ -59,13 +59,15 @@ export function carregarFamilia(familia: string | undefined): Promise<void> {
  * nativo não conhece: aparece na Geist e troca ao carregar.
  */
 export function useFamiliaCarregada(familia: string | undefined): string | undefined {
-  const [, setCarregou] = useState(0);
-  const falta = pendente(familia);
+  // A família que chegou fica no estado: o React Compiler guarda `pendente(familia)` pela `familia` (o expo-font é estado de
+  // fora do React) e, só com um contador, nunca a reavaliava; os cartões da Marca e o nome no menu ficavam na Geist.
+  const [carregada, setCarregada] = useState<string | undefined>(undefined);
+  const falta = pendente(familia) && carregada !== familia;
   useEffect(() => {
     if (!falta) return;
     let ativo = true;
     void carregarFamilia(familia).then(() => {
-      if (ativo) setCarregou((n) => n + 1);
+      if (ativo && !pendente(familia)) setCarregada(familia);
     });
     return () => {
       ativo = false;

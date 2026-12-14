@@ -132,7 +132,7 @@ export function FolhaDosDetalhes({ aberto, aoFechar, aoEditar }: { aberto: ItemA
 }
 
 /**
- * `position: sticky` existe no react-native-web (CSS), não no tipo do React Native (o mesmo jeito do `DetalheDoEvento`):
+ * `position: sticky` existe no react-native-web (CSS), não no tipo do React Native (o mesmo jeito do `PainelDaCobranca`):
  * o painel acompanha a rolagem da página e só o corpo dele rola (sem rolagem dupla na janela).
  */
 const grudado = (alturaDaJanela: number) =>
@@ -150,7 +150,7 @@ interface PropsDoPainel {
 /**
  * Detalhes "Na lateral" dentro da Agenda larga: região fixa à direita do calendário (não é diálogo: a grade continua usável
  * ao lado), faixa do título com o X, corpo que rola sozinho e o rodapé de ações à vista. Ao abrir o foco vai ao título; o X e
- * o Esc fecham e devolvem o foco a quem abriu. Mesmo molde do painel da Auditoria (`DetalheDoEvento`).
+ * o Esc fecham e devolvem o foco a quem abriu. Modelo: a casca do `PainelDaCobranca`.
  */
 export function PainelDoItemNaPagina({ item, hoje, agendas, aoFechar, aoEditar, aoAlterado }: PropsDoPainel) {
   const aberto = useItemAberto(item, { hoje, agendas, aoAlterado, aoFechar });

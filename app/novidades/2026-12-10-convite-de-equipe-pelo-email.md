@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Equipe
 para: [USUARIO_ALTERAR]
-status: rascunho
+status: publicado
 resumo: "O convite para a equipe é enviado na hora, a tela confirma o envio e o link só funciona para quem recebeu o e-mail."
 link: /treinador/equipe
 prs: [206, 142]

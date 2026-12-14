@@ -1,7 +1,7 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, Plus, UserRound } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
-import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
 import { aluno, listarCobrancas, listarPlanosComerciais } from '../../api/rotas';
@@ -9,11 +9,10 @@ import {
   atalhoDasSituacoes, ATALHOS_DE_COBRANCAS, cartoesDosTotais, comOAtalho, listaCrescente, naOrdemDaLista, situacaoNoVazio,
   type AtalhoDeCobrancas,
 } from '../../dominio/atalhosDeCobrancas';
-import type { AcaoDaLinha, ChaveDaAcaoDaBarra } from '../../dominio/barraDeSelecaoDeCobrancas';
 import { competenciaNaLista } from '../../dominio/competenciaNaLista';
 import {
-  alternarNoLote, ehPagamentoOnline, emissaoDaCobranca,
-  hojeEmBrasilia, idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote,
+  alternarNoLote, contagemDoLote, ehPagamentoOnline, emissaoDaCobranca, estadoDaPaginaNoLote,
+  hojeEmBrasilia, idCurtoDaCobranca, marcarPaginaNoLote, opcoesDePlanoDoFiltro, podeEntrarNoLote, problemaDoLote,
   referenciaDaCobranca, resumoDaCobranca, ROTULO_ONLINE, rotuloDaForma, rotuloDoTipoDaCobranca, seloDaCobranca, seloDaCobrancaNaTabela, seloDoTipoDaCobranca,
   temBaixaRegistrada, temDescricaoPropria,
 } from '../../dominio/financeiro';
@@ -31,7 +30,7 @@ import { podeChamarApi } from '../../dominio/permissoes';
 import { escalar } from '../../dominio/preferencias';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { OPCOES_RESPONSABILIDADE } from '../EscolhaResponsabilidade';
 import { CamposDePeriodo, UmaOpcao } from '../SeletoresDeFiltro';
 import { useAviso } from '../../ui/Aviso';
@@ -45,6 +44,7 @@ import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { CaixaDaLinha } from '../../ui/LinhaDaLista';
+import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { ChipsDeUmaOpcao, ChipsMultiplos, type TomDoChip } from '../../ui/ChipsDeFiltro';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { Selo } from '../../ui/Selo';
@@ -52,19 +52,18 @@ import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { FolhaDoResultadoDaAcao, useAcoesEmLote, type ResultadoDaAcao } from './AcoesDoLote';
-import { BarraDeSelecaoDeCobrancas, useForaDaVista } from './BarraDeSelecaoDeCobrancas';
+import { useFaixaDaTela } from '../../ui/Tela';
+import { AcoesDoLote, FolhaDoResultadoDaAcao, type ResultadoDaAcao } from './AcoesDoLote';
 import { CartaoDeConferencias } from './CartaoDeConferencias';
 import { AcaoDaBusca } from './comum';
 import { FilaDoWhatsApp } from './FilaDoWhatsApp';
+import { FolhaDaCobranca } from './FolhaDaCobranca';
 import { FolhaDaCobrancaAvulsa } from './FolhaDaCobrancaAvulsa';
 import { FolhaDoLote } from './FolhaDoLote';
-import { FolhaMudarVencimento } from './FolhaMudarVencimento';
 import { FolhaRenegociar } from './FolhaRenegociar';
 import { InadimplentesPorAluno } from './InadimplentesPorAluno';
 import { ListaOuTabela } from './ListaOuTabela';
-import { MenuDaCobranca } from './MenuDaCobranca';
-import { ModalDaCobranca } from './ModalDaCobranca';
+import { PainelDaCobranca } from './PainelDaCobranca';
 
 const TAMANHO_PAGINA = 50;
 
@@ -78,28 +77,24 @@ const TAMANHO_PAGINA = 50;
  */
 const MINIMOS = { id: 72, competencia: 96, data: 92, valor: 112 };
 const FOLGADA = { vao: espaco(3), aluno: 220, situacao: 280 };
-// D18: o ⋯ no fim da linha (48 px e mais um vão) entrou na mesma largura; o Aluno da justa cedeu 20 px e o vão mínimo 1.
-const JUSTA = { vao: 5, aluno: 80, situacao: 160 };
-/** A caixa do lote (44 + 12 de recuo) e o ⋯ das ações (44 + 4 de recuo, `Tabela.fim`); com o ⋯ a linha não tem recuo à direita. */
-const LADOS_DA_LINHA = ALVO_TOQUE + espaco(1.5) + ALVO_TOQUE + espaco(0.5);
-const VAOS = 9;
+const JUSTA = { vao: 6, aluno: 100, situacao: 160 };
+/** A caixa do lote (44 + 12 de recuo) e o recuo da direita da linha; o recuo da esquerda some com a caixa. */
+const LADOS_DA_LINHA = ALVO_TOQUE + espaco(1.5) + espaco(1.5);
 const larguraDas = (m: typeof FOLGADA) =>
-  MINIMOS.id + m.aluno + MINIMOS.competencia + 3 * MINIMOS.data + MINIMOS.valor + m.situacao + VAOS * m.vao + LADOS_DA_LINHA;
-/** 1376 px: a partir daqui, a medida folgada. */
+  MINIMOS.id + m.aluno + MINIMOS.competencia + 3 * MINIMOS.data + MINIMOS.valor + m.situacao + 8 * m.vao + LADOS_DA_LINHA;
+/** 1196 px: a partir daqui, a medida folgada. */
 const LARGURA_FOLGADA = larguraDas(FOLGADA);
-/** Na medida justa, a sobra da largura vira vão (9 vãos: 7 entre colunas, o da caixa do lote e o do ⋯), de 5 a 24 px. */
+/** Na medida justa, a sobra da largura vira vão (8 vãos: 7 entre colunas e o da caixa do lote), de 8 a 24 px. */
 const vaoDaJusta = (largura: number) =>
-  Math.min(FOLGADA.vao, Math.max(JUSTA.vao, Math.floor((largura - larguraDas({ ...JUSTA, vao: 0 })) / VAOS)));
-/** A medida justa pede 945 px (1280 px com o menu aberto dá uns 955 de tabela; 1225 px já são cartões). */
-const LARGURA_DA_TABELA = larguraDas(JUSTA);
+  Math.min(FOLGADA.vao, Math.max(JUSTA.vao, Math.floor((largura - larguraDas({ ...JUSTA, vao: 0 })) / 8)));
+/** A medida justa pede 932 px; 940 deixa a folga de antes (1280 px é tabela, 1225 px já são cartões). */
+const LARGURA_DA_TABELA = 940;
 
 const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) : SEM_DADO);
 
 /**
  * Cobranças dos alunos, por vencimento. "A vencer" e "Vencidas" são só filtros, sem sobreposição (a API decide pela data
- * de Brasília: de hoje em diante e antes de hoje). Tocar na linha abre a cobrança no `ModalDaCobranca` (D18), com o id no
- * endereço (`&cobranca=<id>`): o link direto abre a aba com o detalhe aberto, ← e → andam pela lista à vista e fechar tira só
- * o `cobranca` do endereço (os filtros ficam).
+ * de Brasília: de hoje em diante e antes de hoje). Tocar na linha abre a cobrança, com Registrar pagamento, Desfazer e Cancelar para quem pode alterar.
  * No topo, com o recebimento online ligado, "Pagamentos para conferir" (só aparece quando há algum). Cobrança paga pelo
  * provedor leva o selo "Online". Na barra de filtros: a busca pelo nome do aluno (na API, 300 ms depois de digitar) fica
  * na página; o resto mora no painel lateral "Filtros de cobranças" (`docs/planos/filtros-laterais.md`), em grupos:
@@ -120,22 +115,19 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
  * e só sai por "Ver cobranças de todos os alunos". Valor desconhecido no endereço é ignorado.
  *
  * Com `FINANCEIRO_ALTERAR`, cada cobrança em aberto (vencida incluída) tem a caixa de marcar ao lado da linha (fora do
- * toque que a abre), e a marcada ganha o fundo suave e a borda esquerda na cor de ação (D18). A barra de seleção no topo
- * (`BarraDeSelecaoDeCobrancas`) conta as marcadas e soma os valores, limpa, seleciona as da página e traz as ações à vista:
- * "Registrar pagamento (N)" (abre a revisão obrigatória, `FolhaDoLote`), gerar links, lembrar no WhatsApp, renegociar,
- * exportar e cancelar (`useAcoesEmLote`); o que não cabe vai para "Mais". Quando ela sai da tela ao rolar, uma barra compacta
- * flutua no rodapé (só na web), com um espaço do mesmo tamanho no fim da lista para nunca cobrir a última linha. No fim de
- * cada linha, o ⋯ (`MenuDaCobranca`) faz o mesmo com uma cobrança só, mais "Mudar vencimento". Trocar de página mantém a
- * seleção. Seleção × filtros (D9, `selecaoDepoisDosFiltros`): aplicar filtros diferentes (painel, ✕ do chip, "Limpar
- * filtros") ou mudar a busca limpa a seleção, com aviso; aplicar os mesmos filtros e Cancelar/X/Esc/fundo do painel não
- * mexem nela. Assim o lote nunca leva cobrança que a lista não mostra.
+ * toque que a abre) e a barra do lote conta as marcadas, seleciona as da página e abre a revisão obrigatória
+ * (`FolhaDoLote`). Trocar de página mantém a seleção. Seleção × filtros (D9, `selecaoDepoisDosFiltros`): aplicar filtros
+ * diferentes (painel, ✕ do chip, "Limpar filtros") ou mudar a busca limpa a seleção, com aviso; aplicar os mesmos filtros
+ * e Cancelar/X/Esc/fundo do painel não mexem nela. Assim o lote nunca leva cobrança que a lista não mostra. Ao lado do
+ * "Revisar pagamentos", "Mais ações" cancela, gera os links e exporta as selecionadas (`AcoesDoLote`).
  *
  * Na linha da busca, à direita (no celular, embaixo, na largura toda), "Nova cobrança avulsa" (`FINANCEIRO_ALTERAR`) abre o passo a passo (`FolhaDaCobrancaAvulsa`); acima da lista, os
  * totais do filtro inteiro (todas as páginas), calculados pelo servidor (`PaginaCobrancas.totais`); a avulsa aparece com
  * o selo "Avulsa" e a descrição no lugar do plano.
  *
- * Tela larga (financeiro em tela larga, 23/11): a tabela ocupa a largura toda, em todas as faixas (o painel fixo à direita
- * saiu com o modal único do D18).
+ * Tela larga (financeiro em tela larga, 23/11): a tabela ocupa a largura toda. Na faixa `ultralarga` da área (a régua de
+ * 4.10, medida pela `Tela`), a cobrança tocada abre num painel fixo à direita (`PainelDaCobranca`, o mesmo conteúdo da
+ * folha) e a tabela encolhe; abrir outra troca o conteúdo. Abaixo dela, a `FolhaDaCobranca` de sempre.
  */
 export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const { pode, recebimentoOnlineHabilitado, kiwifyHabilitada, soAlunosProprios } = useSessao();
@@ -143,8 +135,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const parametros = useLocalSearchParams<{
     situacao?: string; meus?: string; vencimento?: string; de?: string; ate?: string; alunoId?: string; planoId?: string; forma?: string;
     emissaoDe?: string; emissaoAte?: string; pagoDe?: string; pagoAte?: string; mesVencimento?: string; filtro?: string;
-    /** A cobrança aberta no modal (link direto): só o id, nunca dado do aluno. */
-    cobranca?: string;
   }>();
   const hoje = hojeEmBrasilia();
   // Filtro padrão das cobranças (19/11, A receber desde 30/11): sem chave das cobranças no endereço, A receber e o mês atual.
@@ -152,14 +142,11 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.
   const atalho = atalhoDasSituacoes(filtros.situacoes);
   const [pagina, setPagina] = useState(0);
-  const aberta = typeof parametros.cobranca === 'string' && parametros.cobranca ? parametros.cobranca : null;
+  const [aberta, setAberta] = useState<CobrancaResponse | null>(null);
   const [buscaDigitada, setBuscaDigitada] = useState('');
   const [selecao, setSelecao] = useState<CobrancaResponse[]>([]);
   // A revisão tem estado próprio: com sucesso total a seleção esvazia, e o resultado precisa continuar na tela.
   const [revisando, setRevisando] = useState(false);
-  // A revisão de uma cobrança só, pelo ⋯ da linha: a lista é dela (tirar daqui não mexe na seleção).
-  const [revisaoDaLinha, setRevisaoDaLinha] = useState<CobrancaResponse[] | null>(null);
-  const [mudandoVencimento, setMudandoVencimento] = useState<CobrancaResponse | null>(null);
   const [novaAvulsa, setNovaAvulsa] = useState(false);
   // Fora da barra do lote: cancelar tudo esvazia a seleção e a barra some, mas o resultado continua na tela.
   const [resultadoDoLote, setResultadoDoLote] = useState<ResultadoDaAcao | null>(null);
@@ -172,10 +159,13 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // lista; com o aluno da ficha, outro critério do painel ou a busca, continua a tabela das vencidas, que os respeita.
   const inadimplentes = atalho === 'INADIMPLENTES' && !filtros.alunoId && !busca
     && chipsDasCobrancas(filtros, hoje).every((c) => c.chave === 'responsavel' || c.chave === 'situacao');
-  const { cores, fatorTexto } = useTema();
+  const { fatorTexto, preferencias } = useTema();
   // A largura da própria lista decide a medida das colunas (folgada ou justa).
   const { largura: larguraDaLista, aoMedir: aoMedirLista } = useFaixaDeLargura();
   const medida = larguraDaLista >= escalar(LARGURA_FOLGADA, fatorTexto) ? FOLGADA : JUSTA;
+  // Painel fixo só na `ultralarga` da área inteira; abaixo, a folha. A mesma `aberta` serve aos dois.
+  // "Detalhes abrem: No centro" (24/11) vale também na ultralarga: sem painel fixo, a folha central de 800 px.
+  const comPainel = useFaixaDaTela() === 'ultralarga' && preferencias.detalhesAbrem !== 'CENTRO';
   const lista = useCarregar(inadimplentes ? null : `cobrancas|${chaveDasCobrancas(filtros, busca)}|${hoje}|${pagina}`, () =>
     listarCobrancas({ ...cobrancasParaApi(filtros, hoje), busca: busca || undefined, pagina }));
   // Planos ativos e arquivados (uma cobrança antiga pode ser de um plano já arquivado); falha deixa o filtro sem opções.
@@ -226,38 +216,15 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const lote = selecao.map((s) => naPagina.get(s.id) ?? s).filter(podeEntrarNoLote);
   const marcadas = new Set(lote.map((c) => c.id));
   const comLote = podeAlterar && !!dados && dados.itens.length > 0 && !desatualizada;
-  // A cobrança mexida (no modal, no ⋯ ou no lote) sai da seleção: a versão mudou ou não está mais em aberto. A lista e os totais recarregam.
-  const tirarERecarregar = (ids: readonly string[]) => {
-    const feitos = new Set(ids);
-    setSelecao((s) => s.filter((x) => !feitos.has(x.id)));
+  // A versão que a lista recarregou (a cobrança mexida em outro lugar), senão a que foi tocada.
+  const abertaAgora = aberta ? (dados?.itens.find((c) => c.id === aberta.id) ?? aberta) : null;
+  const aoMudarAAberta = () => {
+    // A cobrança mexida no detalhe sai do lote (a versão mudou ou não está mais em aberto).
+    const id = aberta?.id;
+    if (id) setSelecao((s) => s.filter((x) => x.id !== id));
     recarregar();
   };
-  // Abrir, trocar e fechar o modal mexem só no `cobranca` do endereço, sem empilhar histórico (os filtros ficam).
-  const abrir = (id: string) => router.setParams({ cobranca: id });
-  const fechar = () => router.setParams({ cobranca: undefined });
-  const acoes = useAcoesEmLote({ aoResultado: setResultadoDoLote, aoCancelar: tirarERecarregar });
-  const agirNoLote = (acao: ChaveDaAcaoDaBarra) => {
-    const lista = [...lote];
-    if (acao === 'REGISTRAR') setRevisando(true);
-    else if (acao === 'LINKS') acoes.gerarLinks(lista);
-    else if (acao === 'WHATSAPP') setFilaDoWhatsApp(naOrdemDaLista(lista, listaCrescente(filtros.situacoes)));
-    else if (acao === 'RENEGOCIAR') setRenegociando(lista);
-    else if (acao === 'EXPORTAR') acoes.exportar(lista);
-    else acoes.pedirCancelamento(lista);
-  };
-  const agirNaLinha = (acao: AcaoDaLinha, c: CobrancaResponse) => {
-    if (acao === 'REGISTRAR') setRevisaoDaLinha([c]);
-    else if (acao === 'WHATSAPP') setFilaDoWhatsApp([c]);
-    else if (acao === 'LINK') acoes.gerarLinks([c]);
-    else if (acao === 'VENCIMENTO') setMudandoVencimento(c);
-    else if (acao === 'RENEGOCIAR') setRenegociando([c]);
-    else acoes.pedirCancelamento([c]);
-  };
-  const comExportar = podeChamarApi('/financeiro/exportacao', soAlunosProprios);
-  // A barra do topo fora da tela (rolou para baixo) com algo marcado: a compacta flutua no rodapé.
-  const barraDoTopo = useRef<View>(null);
-  const flutuante = useForaDaVista(barraDoTopo, comLote && lote.length > 0);
-  const [alturaDaFlutuante, setAlturaDaFlutuante] = useState(0);
+  const painelAberto = comPainel && !!abertaAgora;
 
   return (
     <View style={estilos.coluna}>
@@ -282,6 +249,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
           valor={atalho ?? SEM_ATALHO} aoMudar={(a) => { if (a !== SEM_ATALHO) aplicar(comOAtalho(filtros, a)); }} />
       </FaixaDeChips>
       {inadimplentes ? <InadimplentesPorAluno meus={filtros.meus} /> : (<>
+      <View style={painelAberto ? estilos.comPainel : estilos.coluna}>
+      <View style={painelAberto ? estilos.ladoDaTabela : estilos.coluna}>
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
       {!dados && lista.carregando ? <Esqueleto /> : null}
       {/* Sem resposta (primeira carga ou erro) não há totais: nunca um zero inventado. Lista vazia: o vazio já diz tudo. */}
@@ -308,15 +277,24 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       {dados && dados.itens.length > 0 ? (
         <Cartao>
           {comLote ? (
-            <BarraDeSelecaoDeCobrancas ref={barraDoTopo} lote={lote} pagina={dados.itens} comLink={recebimentoOnlineHabilitado} comExportar={comExportar}
-              ocupado={acoes.ocupado} aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
-              aoLimpar={() => setSelecao([])} aoAcao={agirNoLote} />
+            <BarraDoLote lote={lote} pagina={dados.itens}
+              aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
+              aoLimpar={() => setSelecao([])} aoRevisar={() => setRevisando(true)}
+              acoes={(estilo) => (
+                <AcoesDoLote lote={lote} comLink={recebimentoOnlineHabilitado} comExportar={podeChamarApi('/financeiro/exportacao', soAlunosProprios)} aoResultado={setResultadoDoLote} estilo={estilo} aoRenegociar={setRenegociando}
+                  aoWhatsApp={(selecao) => setFilaDoWhatsApp(naOrdemDaLista(selecao, listaCrescente(filtros.situacoes)))}
+                  aoCancelar={(cancelados) => {
+                    const feitos = new Set(cancelados);
+                    setSelecao((s) => s.filter((x) => !feitos.has(x.id)));
+                    recarregar();
+                  }} />
+              )} />
           ) : null}
           {/* O `descricao` do Cartao só aparece com título; a contagem e a ordem ("da mais atrasada…") ficam logo acima da lista. */}
           {desatualizada ? null : <Texto variante="suave">{descricaoDasCobrancas(filtros, hoje, dados.total)}</Texto>}
           <View style={lista.carregando ? estilos.esmaecido : null} pointerEvents={desatualizada ? 'none' : 'auto'}
             onLayout={aoMedirLista}>
-            <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={(c) => abrir(c.id)} larguraMinima={LARGURA_DA_TABELA}
+            <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={setAberta} larguraMinima={LARGURA_DA_TABELA}
               vao={medida === FOLGADA ? FOLGADA.vao : vaoDaJusta(larguraDaLista)} alinharLinhas="topo"
               rotuloDaLinha={(c) => `Abrir ${c.tipo === 'MENSALIDADE' ? 'cobrança' : rotuloDoTipoDaCobranca(c.tipo).toLowerCase()} de ${c.alunoNome ?? 'aluno'}`}
               // `null` (nunca `undefined`) na que não entra no lote: a coluna fica, vazia, e a tabela não desalinha.
@@ -325,9 +303,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
                 <CaixaDaLinha rotulo={`Selecionar cobrança de ${c.alunoNome ?? 'aluno'}, ${referenciaDaCobranca(c)}`} marcado={marcadas.has(c.id)}
                   aoMudar={() => setSelecao((s) => alternarNoLote(s, c))} />
               ) : null) : undefined}
-              selecionada={comLote ? (c) => marcadas.has(c.id) : undefined}
-              // O ⋯ só para quem altera; a cobrança sem ação nenhuma (paga, cancelada) fica com a coluna vazia.
-              fim={comLote ? (c) => <MenuDaCobranca cobranca={c} comLink={recebimentoOnlineHabilitado} aoAgir={agirNaLinha} /> : undefined}
               item={(c) => {
                 const selo = seloDaCobranca(c);
                 const doTipo = seloDoTipoDaCobranca(c.tipo, c.contratacaoId);
@@ -366,49 +341,79 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
               <Botao rotulo="Próxima" tipo="secundario" desabilitado={pagina + 1 >= paginas} aoTocar={() => setPagina(pagina + 1)} />
             </View>
           ) : null}
-          {flutuante ? (
-            <>
-              {/* Fixa no rodapé da janela, alinhada à lista (posição estática na horizontal e a largura medida dela). */}
-              <View style={[estilos.flutuante, { width: larguraDaLista, backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}
-                onLayout={(e) => setAlturaDaFlutuante(e.nativeEvent.layout.height)}>
-                <BarraDeSelecaoDeCobrancas compacta lote={lote} pagina={dados.itens} comLink={recebimentoOnlineHabilitado} comExportar={comExportar}
-                  ocupado={acoes.ocupado} aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
-                  aoLimpar={() => setSelecao([])} aoAcao={agirNoLote} />
-              </View>
-              {/* O mesmo tanto de espaço no fim: rolando até o fim, a última linha e a paginação ficam acima da barra. */}
-              <View aria-hidden style={{ height: alturaDaFlutuante + espaco(1) }} />
-            </>
-          ) : null}
         </Cartao>
       ) : null}
+      </View>
+      {painelAberto ? <PainelDaCobranca cobranca={abertaAgora} podeAlterar={podeAlterar} mostrarFicha aoFechar={() => setAberta(null)} aoMudar={aoMudarAAberta} /> : null}
+      </View>
       </>)}
-      {/* A lista por aluno dos Inadimplentes tem o próprio detalhe; o modal sai da página carregada (a API não lê uma cobrança pelo id). */}
-      {aberta && !inadimplentes ? (
-        <ModalDaCobranca cobrancaId={aberta} idsDaLista={dados?.itens.map((c) => c.id) ?? []} cobrancas={dados?.itens}
-          erro={dados ? undefined : lista.erro} aoTentarDeNovo={recarregar} aoTrocar={abrir} aoFechar={fechar}
-          aoMudou={() => tirarERecarregar([aberta])} />
-      ) : null}
+      <FolhaDaCobranca cobranca={comPainel ? null : abertaAgora} podeAlterar={podeAlterar} mostrarFicha aoFechar={() => setAberta(null)} aoMudar={aoMudarAAberta} />
       {resultadoDoLote ? <FolhaDoResultadoDaAcao {...resultadoDoLote} aoFechar={() => setResultadoDoLote(null)} /> : null}
-      {acoes.painel}
       {novaAvulsa ? <FolhaDaCobrancaAvulsa aoFechar={() => setNovaAvulsa(false)} aoGerar={recarregar} /> : null}
       {filaDoWhatsApp ? <FilaDoWhatsApp cobrancas={filaDoWhatsApp} aoFechar={() => setFilaDoWhatsApp(null)} /> : null}
-      {renegociando ? <FolhaRenegociar cobrancas={renegociando} aoFechar={() => setRenegociando(null)} aoMudar={tirarERecarregar} /> : null}
-      {mudandoVencimento ? (
-        <FolhaMudarVencimento cobranca={mudandoVencimento} aoCancelar={() => setMudandoVencimento(null)} aoFechar={() => setMudandoVencimento(null)}
-          aoMudar={() => tirarERecarregar([mudandoVencimento.id])} />
+      {renegociando ? (
+        <FolhaRenegociar cobrancas={renegociando} aoFechar={() => setRenegociando(null)}
+          aoMudar={(renegociadas) => {
+            const feitas = new Set(renegociadas);
+            setSelecao((s) => s.filter((x) => !feitas.has(x.id)));
+            recarregar();
+          }} />
       ) : null}
       {revisando ? (
         <FolhaDoLote itens={lote} aoFechar={() => setRevisando(false)}
           aoTirar={(id) => setSelecao((s) => s.filter((x) => x.id !== id))}
           aoTrocar={setSelecao}
-          aoRegistrar={tirarERecarregar} />
+          aoRegistrar={(registrados) => {
+            const feitos = new Set(registrados);
+            setSelecao((s) => s.filter((x) => !feitos.has(x.id)));
+            recarregar();
+          }} />
       ) : null}
-      {revisaoDaLinha ? (
-        <FolhaDoLote itens={revisaoDaLinha} aoFechar={() => setRevisaoDaLinha(null)}
-          aoTirar={(id) => setRevisaoDaLinha((r) => r?.filter((x) => x.id !== id) ?? null)}
-          aoTrocar={setRevisaoDaLinha}
-          aoRegistrar={tirarERecarregar} />
-      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Barra do lote, acima da lista: quantas estão marcadas (anunciado), selecionar ou desmarcar as desta página e a ação
+ * principal, que só abre a revisão. Sem nada marcado, diz como começar; acima de 100, o botão fica desabilitado com o motivo.
+ */
+function BarraDoLote({ lote, pagina, aoMarcarPagina, aoLimpar, aoRevisar, acoes }: {
+  lote: readonly CobrancaResponse[];
+  pagina: readonly CobrancaResponse[];
+  aoMarcarPagina: (marcar: boolean) => void;
+  aoLimpar: () => void;
+  aoRevisar: () => void;
+  /** O menu das outras ações (cancelar, links, exportar), ao lado do "Revisar pagamentos"; recebe o estilo dos botões da barra. */
+  acoes: (estilo: StyleProp<ViewStyle>) => ReactNode;
+}) {
+  const estado = estadoDaPaginaNoLote(lote, pagina);
+  const n = lote.length;
+  const idsDaPagina = new Set(pagina.map((c) => c.id));
+  const emOutras = lote.filter((c) => !idsDaPagina.has(c.id)).length;
+  const problema = problemaDoLote(n);
+  // No celular cada fileira de botões ocupa a largura toda (os que cabem juntos dividem a linha): sem a escadinha de
+  // larguras diferentes que a quebra de linha deixava.
+  const { width } = useWindowDimensions();
+  const cheia = width < LARGURA_MENU_LATERAL ? estilos.cresce : undefined;
+  if (estado === null && n === 0) return null;
+  return (
+    <View style={estilos.barra}>
+      <View style={estilos.contagem} aria-live="polite">
+        <Texto variante="rotulo">{n === 0 ? 'Registrar vários pagamentos' : contagemDoLote(n)}</Texto>
+        <Texto variante="suave">
+          {n === 0 ? 'Marque as cobranças em aberto para registrar o pagamento, cancelar, renegociar, gerar o link ou lembrar pelo WhatsApp várias de uma vez.'
+            : emOutras > 0 ? `${emOutras === 1 ? '1 está' : `${emOutras} estão`} em outra página.` : 'Revise antes de registrar.'}
+        </Texto>
+      </View>
+      <LinhaDeAcoes>
+        {estado !== null ? (
+          <Botao tipo="secundario" rotulo={estado === 'todas' ? 'Desmarcar as desta página' : 'Selecionar todas desta página'}
+            aoTocar={() => aoMarcarPagina(estado !== 'todas')} style={cheia} />
+        ) : null}
+        {n > 0 ? <Botao tipo="secundario" rotulo="Limpar seleção" aoTocar={aoLimpar} style={cheia} /> : null}
+        {n > 0 ? acoes(cheia) : null}
+        {n > 0 ? <Botao rotulo="Revisar pagamentos" aoTocar={aoRevisar} desabilitado={!!problema} motivo={problema ?? undefined} style={cheia} /> : null}
+      </LinhaDeAcoes>
     </View>
   );
 }
@@ -599,16 +604,18 @@ function TotaisDaLista({ totais, atalho, atualizando }: { totais: TotaisDasCobra
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
+  // A tabela e o painel fixo lado a lado; a tabela fica com o que sobra (o vão é o de entre blocos).
+  comPainel: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  ladoDaTabela: { flex: 1, minWidth: 0, gap: espaco(2) },
+  cheio: { alignSelf: 'stretch' },
   esmaecido: { opacity: 0.6 },
   selos: { flexDirection: 'row', columnGap: espaco(1), alignItems: 'center' },
   seloDoTipo: { flexDirection: 'row' },
   celula: { gap: 2, minWidth: 0 },
   pagamento: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(1), rowGap: 2, alignItems: 'baseline', minWidth: 0 },
-  // A barra compacta do rodapé: `fixed` só existe na web (o tipo do RN não o conhece); sem `left`/`right`, fica na posição
-  // horizontal da lista. Só aparece na web (`useForaDaVista`).
-  flutuante: {
-    position: 'fixed', bottom: espaco(2), zIndex: 10, borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1),
-  } as unknown as ViewStyle,
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
+  contagem: { flexGrow: 1, flexShrink: 1, flexBasis: 260, gap: 2 },
+  cresce: { flexGrow: 1 },
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   faixaDoAluno: {
     flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5),

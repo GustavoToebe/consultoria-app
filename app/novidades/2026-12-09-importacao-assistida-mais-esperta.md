@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Dieta
 para: []
-status: rascunho
+status: publicado
 resumo: "Os alimentos da dieta importada já entram ligados à biblioteca, com calorias e macros, e as sugestões que você aceita passam a valer nas próximas importações."
 link: /treinador/importacao
 prs: [141, 145, 195]

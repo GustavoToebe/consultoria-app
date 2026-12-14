@@ -4,7 +4,6 @@ import type { AlunoDetalhe } from '../src/api/tipos';
 import type { ResponsavelFinanceiro } from '../src/api/financeiroResponsavel';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
-import { abrirCobrar, modalDaCobranca } from './modal-da-cobranca';
 import {
   ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel, type EstadoDoResponsavel,
 } from './financeiro-falso';
@@ -205,9 +204,8 @@ for (const largura of [1280, 390]) {
   test(`${largura}px: a folha da cobrança diz "Os lembretes vão ao responsável." só quando a API diz`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, estadoDoResponsavel({ responsavel: { ...GRAVADO } }), { largura, paraResponsavel: true });
     await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-    const folha = modalDaCobranca(page, ALUNO.nome);
-    // D18: a linha fica no bloco "Como cobrar" do modal.
-    await expect(folha.getByRole('group', { name: 'Como cobrar' }).getByText(LINHA_DOS_LEMBRETES)).toBeVisible();
+    const folha = page.getByRole('dialog');
+    await expect(folha.getByText(LINHA_DOS_LEMBRETES)).toBeVisible();
     // Sem o nome do responsável na folha da cobrança.
     await expect(folha.getByText('Responsável Teste')).toHaveCount(0);
     await folha.getByText(LINHA_DOS_LEMBRETES).scrollIntoViewIfNeeded();
@@ -219,11 +217,7 @@ for (const largura of [1280, 390]) {
 test('sem responsável com contato, a linha dos lembretes não aparece', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, estadoDoResponsavel(), { paraResponsavel: false });
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = modalDaCobranca(page, ALUNO.nome);
-  // "Como cobrar" aparece (o WhatsApp tem telefone), mas sem a linha do responsável; no "Cobrar ▾", o WhatsApp habilitado.
-  await expect(folha.getByRole('group', { name: 'Como cobrar' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Abrir WhatsApp com a mensagem' })).toBeVisible();
   await expect(page.getByText(LINHA_DOS_LEMBRETES)).toHaveCount(0);
-  const cobrar = await abrirCobrar(page, folha, ALUNO.nome);
-  await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeEnabled();
   expect(errosDaPagina).toEqual([]);
 });

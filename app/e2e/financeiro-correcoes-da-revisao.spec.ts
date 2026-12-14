@@ -4,8 +4,6 @@ import type { CobrancaResponse, ContratacaoResponse, PlanoResponse } from '../sr
 import type { AlunoResumo } from '../src/api/tipos';
 import { ALUNO, sessao, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { acaoDoLote, barraDeSelecao, MAIS_DO_LOTE, nomesDasAcoesDoLote } from './barra-de-selecao';
-import { abrirCobrar, modalDaCobranca } from './modal-da-cobranca';
 import {
   CHAVE_PIX_FALSA, COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, LINK_DE_PAGAMENTO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro,
   sessaoComFinanceiro, type EstadoFinanceiro,
@@ -13,8 +11,8 @@ import {
 
 /**
  * Correções da revisão de front do Financeiro, Fase 1: a cópia recusada pelo navegador nunca vira "copiado" (lote de links e
- * folha da cobrança) e os estados que a revisão não tinha visto, capturados em 390 e 1280 px (barra de seleção com a
- * contagem, as ações e o "Mais" delas (D18), o resultado do cancelamento, a avulsa com 100 alunos e "Ver todos", e o rodapé da folha com a
+ * folha da cobrança) e os estados que a revisão não tinha visto, capturados em 390 e 1280 px (barra do lote com os quatro
+ * botões, o menu "Mais ações", o resultado do cancelamento, a avulsa com 100 alunos e "Ver todos", e o rodapé da folha com a
  * tela baixa do teclado aberto). Relógio em 19/10/2026; só dados fictícios, API simulada.
  */
 
@@ -64,7 +62,8 @@ test('cópia recusada: no lote de links e na folha da cobrança o aviso manda co
   const { errosDaPagina } = await abrir(page, estado);
 
   await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
-  await (await acaoDoLote(page, /^Gerar links/)).click();
+  await page.getByRole('button', { name: 'Mais ações' }).click();
+  await page.getByRole('dialog', { name: 'Ações com 2 cobranças' }).getByRole('button', { name: /Gerar links de pagamento/ }).click();
   const resultado = page.getByRole('dialog', { name: 'Links de pagamento' });
   await resultado.getByRole('button', { name: 'Copiar os 2 links' }).click();
   await expect(page.getByText('Não foi possível copiar sozinho. Selecione o link na lista e copie à mão.')).toBeVisible();
@@ -74,9 +73,8 @@ test('cópia recusada: no lote de links e na folha da cobrança o aviso manda co
   await resultado.getByRole('button', { name: 'Fechar' }).first().click();
 
   await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
-  // D18: o link sai do "Cobrar ▾" do modal; recusada a cópia, ele fica no modal para copiar à mão.
-  const folha = modalDaCobranca(page, 'Bruna Teste');
-  await (await abrirCobrar(page, folha, 'Bruna Teste')).getByRole('button', { name: /^Gerar link de pagamento/ }).click();
+  const folha = page.getByRole('dialog', { name: /^Cobrança de/ });
+  await folha.getByRole('button', { name: 'Copiar link de pagamento' }).click();
   await expect(page.getByText('Não foi possível copiar sozinho. Selecione o link e copie à mão.')).toBeVisible();
   await expect(page.getByText('Link copiado.')).toHaveCount(0);
   await expect(folha.getByText(LINK_DE_PAGAMENTO, { exact: true })).toBeVisible();
@@ -85,20 +83,14 @@ test('cópia recusada: no lote de links e na folha da cobrança o aviso manda co
 });
 
 for (const largura of [390, 1280]) {
-  test(`lote em ${largura}px: a barra de seleção com as ações, o "Mais" e o resultado do cancelamento`, async ({ page }) => {
+  test(`lote em ${largura}px: a barra com os quatro botões, o menu "Mais ações" e o resultado do cancelamento`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const estado = estadoFinanceiro({ cobrancas: [{ ...BRUNA }, { ...CAIO }, { ...DORA }], recebimento: { ...RECEBIMENTO_CONFIGURADO }, recusasDoLote: { [CAIO.id]: 'CONFLITO_EDICAO' } });
     const { errosDaPagina } = await abrir(page, estado);
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Caio/ }).click();
-    // D18: os quatro botões fixos de antes viraram a barra com a contagem e todas as ações (as que não cabem vão para o
-    // "Mais"); a regra de antes continua para cada botão à vista: alvo de 44 px e nada passa da largura.
-    const barra = barraDeSelecao(page);
-    await expect(barra).toContainText('2 cobranças selecionadas · R$ 350,00');
-    const nomes = await nomesDasAcoesDoLote(page);
-    expect(nomes).toEqual(['Registrar pagamento (2)', 'Gerar links', 'Lembrar no WhatsApp', 'Renegociar', 'Exportar', 'Cancelar']);
-    for (const botao of await barra.getByRole('button').all()) {
-      const caixa = await botao.boundingBox();
+    for (const nome of ['Selecionar todas desta página', 'Limpar seleção', 'Mais ações', 'Revisar pagamentos']) {
+      const caixa = await page.getByRole('button', { name: nome }).boundingBox();
       expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect((caixa?.x ?? 0) + (caixa?.width ?? 0)).toBeLessThanOrEqual(largura);
     }
@@ -106,20 +98,13 @@ for (const largura of [390, 1280]) {
     await page.getByText('2 cobranças selecionadas').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/barra-do-lote-${largura}.png` });
 
-    // No celular as ações que não cabem ficam no "Mais"; "Cancelar" nunca é a primeira dele.
-    const mais = barra.getByRole('button', { name: MAIS_DO_LOTE });
-    if (largura === 390) await expect(mais).toBeVisible();
-    if (await mais.count()) {
-      await mais.click();
-      const menu = page.getByRole('dialog', { name: MAIS_DO_LOTE });
-      await expect(menu.getByRole('button').first()).not.toHaveAccessibleName(/^Cancelar/);
-      await semRolagemHorizontal(page);
-      await page.screenshot({ path: `${CAPTURAS}/menu-mais-acoes-${largura}.png` });
-      await page.keyboard.press('Escape');
-      await expect(menu).toHaveCount(0);
-    }
+    await page.getByRole('button', { name: 'Mais ações' }).click();
+    const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
+    await expect(menu.getByRole('button', { name: /Cancelar cobranças/ })).toBeVisible();
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${CAPTURAS}/menu-mais-acoes-${largura}.png` });
 
-    await (await acaoDoLote(page, /^Cancelar/)).click();
+    await menu.getByRole('button', { name: /Cancelar cobranças/ }).click();
     await page.getByRole('alertdialog', { name: 'Cancelar 2 cobranças?' }).getByRole('button', { name: 'Cancelar 2 cobranças' }).click();
     const resultado = page.getByRole('dialog', { name: 'Resultado do cancelamento' });
     await expect(resultado.getByText('1 de 2 cobranças canceladas. 1 não foi cancelada: veja o motivo abaixo.')).toBeVisible();
@@ -171,16 +156,14 @@ test('avulsa no celular com a tela baixa (teclado aberto, ~480 px): o rodapé da
 });
 
 for (const tema of ['ESCURO', 'AREIA'] as const) {
-  test(`barra do lote no tema ${tema.toLowerCase()} em 390px: as ações descem para baixo da contagem, sem rolagem horizontal`, async ({ page }) => {
+  test(`barra do lote no tema ${tema.toLowerCase()} em 390px: as fileiras ocupam a largura, sem rolagem horizontal`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
     const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: [{ ...BRUNA }, { ...CAIO }, { ...DORA }] }));
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
-    // D18: no lugar das fileiras de largura igual, a barra empilha: a ação principal fica abaixo da contagem, na mesma borda.
-    const contagem = await page.getByText('1 cobrança selecionada').boundingBox();
-    const registrar = await page.getByRole('button', { name: 'Registrar pagamento (1)' }).boundingBox();
-    expect(registrar?.y ?? 0).toBeGreaterThan((contagem?.y ?? 0) + (contagem?.height ?? 0));
-    expect(Math.abs((registrar?.x ?? 0) - (contagem?.x ?? 0))).toBeLessThan(1);
+    const selecionar = await page.getByRole('button', { name: 'Selecionar todas desta página' }).boundingBox();
+    const revisar = await page.getByRole('button', { name: 'Revisar pagamentos' }).boundingBox();
+    expect(Math.abs((selecionar?.width ?? 0) - (revisar?.width ?? 0))).toBeLessThan(1);
     await semRolagemHorizontal(page);
     await page.getByText('1 cobrança selecionada').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${CAPTURAS}/barra-do-lote-${tema.toLowerCase()}-390.png` });

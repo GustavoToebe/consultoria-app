@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "Os filtros de Alunos abrem num painel lateral com seções, e a lista ganhou o Ordenar por."
 link: /treinador/alunos
 prs: [163]

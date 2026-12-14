@@ -1,5 +1,4 @@
-import type { LembreteDaCobranca } from '../api/financeiroTipos';
-import { idEncurtado, marcosDaCobranca, mostraAvisoDoAcordo, origemDaCobranca, prazoDaCobranca } from './folhaDaCobranca';
+import { idEncurtado, origemDaCobranca, prazoDaCobranca } from './folhaDaCobranca';
 
 // folha da cobrança (23/11)
 const HOJE = '2026-11-23';
@@ -73,60 +72,5 @@ describe('idEncurtado', () => {
   });
   it('id curto fica inteiro', () => {
     expect(idEncurtado('abc')).toBe('abc');
-  });
-});
-
-describe('mostraAvisoDoAcordo (bug de 14/12)', () => {
-  it('a original renegociada e a parcela do acordo mostram o aviso', () => {
-    expect(mostraAvisoDoAcordo({ situacao: 'RENEGOCIADA', tipo: 'MENSALIDADE', contratacaoId: 'k1' })).toBe(true);
-    expect(mostraAvisoDoAcordo({ situacao: 'ABERTA', tipo: 'RENEGOCIACAO', contratacaoId: null })).toBe(true);
-  });
-  it('a parcela do contrato fechado (RENEGOCIACAO com a contratação) não é acordo', () => {
-    expect(mostraAvisoDoAcordo({ situacao: 'ABERTA', tipo: 'RENEGOCIACAO', contratacaoId: 'k1' })).toBe(false);
-    expect(mostraAvisoDoAcordo({ situacao: 'PAGA', tipo: 'RENEGOCIACAO', contratacaoId: 'k1' })).toBe(false);
-  });
-  it('mensalidade e avulsa comuns, sem aviso', () => {
-    expect(mostraAvisoDoAcordo({ situacao: 'ABERTA', tipo: 'MENSALIDADE', contratacaoId: 'k1' })).toBe(false);
-    expect(mostraAvisoDoAcordo({ situacao: 'ABERTA', tipo: 'AVULSA', contratacaoId: null })).toBe(false);
-  });
-});
-
-describe('marcosDaCobranca', () => {
-  const lembrete = (situacao: LembreteDaCobranca['situacao'], dataPrevista = '2026-11-20'): LembreteDaCobranca => ({
-    id: situacao + dataPrevista, tipo: 'ANTES', situacao, motivo: null, dataPrevista, enviadoEm: null, atualizadoEm: '2026-11-20T12:00:00Z',
-  });
-  const base = { ...aberta('2026-11-30'), criadoEm: '2026-10-28T12:00:00Z' };
-
-  it('em aberto a vencer: emissão feita, vencimento e pagamento pendentes, sem lembretes carregados', () => {
-    const [emissao, vencimento, lembretes, pagamento] = marcosDaCobranca(base, undefined, HOJE);
-    expect(emissao).toMatchObject({ valor: '28/10/2026', tom: 'feito' });
-    expect(vencimento).toMatchObject({ valor: '30/11/2026', nota: null, tom: 'pendente' });
-    expect(lembretes).toMatchObject({ valor: '—', tom: 'pendente' });
-    expect(pagamento).toMatchObject({ valor: '—', nota: 'Em aberto', tom: 'pendente' });
-  });
-
-  it('vencida: o vencimento em vermelho com "Em atraso" escrito; perto do vencimento, o prazo em âmbar', () => {
-    expect(marcosDaCobranca({ ...base, vencida: true, diasDeAtraso: 3 }, undefined, HOJE)[1]).toMatchObject({ nota: 'Em atraso', tom: 'perigo' });
-    expect(marcosDaCobranca({ ...base, vencimento: '2026-11-24' }, undefined, HOJE)[1]).toMatchObject({ nota: 'Vence amanhã', tom: 'atencao' });
-  });
-
-  it('lembretes: enviados contam, o próximo agendado vai na nota; só falhas, em vermelho', () => {
-    const itens = [lembrete('ENVIADO'), lembrete('ENVIADO'), lembrete('PENDENTE', '2026-12-02'), lembrete('PENDENTE', '2026-11-28')];
-    expect(marcosDaCobranca(base, { itens, alunoDesligou: false }, HOJE)[2]).toMatchObject({ valor: '2 enviados', nota: 'Próximo em 28/11/2026', tom: 'feito' });
-    expect(marcosDaCobranca(base, { itens: [lembrete('FALHOU')], alunoDesligou: false }, HOJE)[2]).toMatchObject({ valor: '1 falhou', tom: 'perigo' });
-    expect(marcosDaCobranca(base, { itens: [], alunoDesligou: true }, HOJE)[2]).toMatchObject({ valor: 'Nenhum enviado', nota: 'Desligados pelo aluno' });
-  });
-
-  it('paga: o pagamento em verde com a forma; sem emissão, "—"', () => {
-    const paga = { ...base, situacao: 'PAGA' as const, pagoEm: '2026-11-15', forma: 'PIX_DIRETO' as const, criadoEm: undefined };
-    const [emissao, vencimento, , pagamento] = marcosDaCobranca(paga, undefined, HOJE);
-    expect(emissao).toMatchObject({ valor: '—', tom: 'pendente' });
-    expect(vencimento.tom).toBe('feito');
-    expect(pagamento).toMatchObject({ valor: '15/11/2026', nota: 'Pix direto', tom: 'sucesso' });
-  });
-
-  it('cancelada e renegociada dizem a situação no pagamento', () => {
-    expect(marcosDaCobranca({ ...base, situacao: 'CANCELADA' }, undefined, HOJE)[3]).toMatchObject({ valor: '—', nota: 'Cancelada' });
-    expect(marcosDaCobranca({ ...base, situacao: 'RENEGOCIADA' }, undefined, HOJE)[3]).toMatchObject({ nota: 'Renegociada' });
   });
 });

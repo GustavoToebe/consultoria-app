@@ -1,32 +1,29 @@
 import { router, type Href } from 'expo-router';
-import {
-  CalendarClock, ChevronDown, Copy, Ellipsis, FileText, Handshake, Link2, Lock, Mail, MessageCircle, Receipt, RefreshCw, StickyNote, Tag,
-  UserRound, Wallet,
-} from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { Copy } from 'lucide-react-native';
+import { useState, type ComponentProps, type ComponentType, type ReactNode } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { desfazerAcordo } from '../../api/financeiroRenegociar';
 import type { CobrancaResponse, FormaDePagamento, LembretesDaCobranca, RecebimentoOnline } from '../../api/financeiroTipos';
 import {
-  cancelarCobranca, contestarCobranca, desfazerBaixaDaCobranca, estornarCobranca, lembretesDaCobranca, linkDaCobranca,
+  buscarRecebimentoOnline, cancelarCobranca, contestarCobranca, desfazerBaixaDaCobranca, estornarCobranca, lembretesDaCobranca, linkDaCobranca,
   manterCobrancaPaga, pausarAcessoDoAluno, reativarAcessoPausadoDoAluno, registrarPagamentoManual,
 } from '../../api/rotas';
 import type { AlunoDetalhe } from '../../api/tipos';
-import { colunasDaAlvenaria } from '../../dominio/alvenaria';
 import { ajusteNaFolha } from '../../dominio/ajusteDeCobranca';
 import {
-  cpfMascarado, ehPagamentoOnline, FORMAS_MANUAIS, hojeEmBrasilia, LIMITES, podeCancelarCobranca, podeCopiarLink, podeDesfazerBaixa,
-  podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, ROTULO_ONLINE, rotuloDaForma, seloDaCobranca,
-  temBaixaRegistrada, validarBaixa,
+  cpfMascarado, ehPagamentoOnline, emissaoDaCobranca, FORMAS_MANUAIS, hojeEmBrasilia, LIMITES, podeCancelarCobranca, podeCopiarLink, podeDesfazerBaixa,
+  podeManterPaga, podeMarcarContestacao, podeMarcarEstorno, podeRegistrarPagamento, referenciaDaCobranca, ROTULO_ONLINE, rotuloDaForma,
+  rotuloDoTipoDaCobranca, seloDaCobranca, seloDoTipoDaCobranca, temBaixaRegistrada, temDescricaoPropria, validarBaixa,
 } from '../../dominio/financeiro';
-import {
-  idEncurtado, mostraAvisoDoAcordo, origemDaCobranca, prazoDaCobranca, TEXTO_CONFIGURE_PARA_O_LINK, type TomDoPrazo,
-} from '../../dominio/folhaDaCobranca';
+import { competenciaNaLista } from '../../dominio/competenciaNaLista';
+import { idEncurtado, origemDaCobranca, prazoDaCobranca, TEXTO_CONFIGURE_PARA_O_LINK, type TomDoPrazo } from '../../dominio/folhaDaCobranca';
 import { centavosParaTela, dataDaTela, dataParaTela } from '../../dominio/formatos';
 import { DETALHE_COBRADA_PELA_KIWIFY, ehCobradaPelaKiwify, TEXTO_COBRADA_PELA_KIWIFY } from '../../dominio/kiwify';
 import { botaoDoWhatsApp, MOTIVO_SEM_TELEFONE, rotuloDoTipo, situacaoDoLembrete } from '../../dominio/lembretesDeCobranca';
 import { linkParaAbrir } from '../../dominio/links';
+import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
+import { escalar } from '../../dominio/preferencias';
 import { motivoDeRenegociarDesabilitado, podeDesfazerAcordo, podeRenegociar } from '../../dominio/renegociar';
 import { LINHA_DOS_LEMBRETES } from '../../dominio/responsavelFinanceiro';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -35,32 +32,31 @@ import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { CampoLeitura } from '../../ui/CampoLeitura';
+import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { CampoData } from '../../ui/Campos';
 import { Divisor } from '../../ui/Divisor';
 import { Escolha } from '../../ui/Escolha';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
-import { Folha } from '../../ui/Folha';
 import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { propsDeLink } from '../../ui/propsDeLink';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
-import { FolhaDeAcoes, type AcaoDoMenu } from '../FolhaDeAcoes';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
 import { FolhaDarDesconto } from './FolhaDarDesconto';
 import { FolhaMudarVencimento } from './FolhaMudarVencimento';
 import { FolhaRenegociar } from './FolhaRenegociar';
-import { LinhaDoTempoDaCobranca } from './LinhaDoTempoDaCobranca';
-import { depoisDoMenu } from './MenuDaCobranca';
 
+type Modo = 'detalhe' | 'baixa';
 type Pergunta = 'desfazer' | 'cancelar' | 'contestar' | 'estornar' | 'manterPaga' | 'desfazerAcordo' | null;
-type PorCima = 'baixa' | 'renegociar' | 'vencimento' | 'desconto' | 'cobrar' | 'mais' | null;
 
 /**
  * O painel de cada ação que pede motivo. Estorno e contestação só registram o que aconteceu fora do app: nenhum move
@@ -97,96 +93,149 @@ const PERGUNTAS: Record<Exclude<Pergunta, null>, { titulo: string; mensagem: str
   },
 };
 
+/** O que a casca recebe: título, fechar, as ações do rodapé (fora da rolagem) e o corpo. */
+export interface PropsDaCasca {
+  titulo: string;
+  aoFechar: () => void;
+  rodape?: ReactNode;
+  children: ReactNode;
+}
+
 /**
- * Enviar uma alteração da cobrança: o aviso de sucesso, quem abriu recarrega e o modal fecha; o 409 de versão também recarrega
- * e fecha (a cobrança mudou em outro lugar); os outros erros ficam na tela.
+ * Onde o detalhe da cobrança mora (variante nomeada): a `Folha` por cima da tela ou o painel fixo ao lado da tabela.
+ * `renegociarPorCima`: na folha, "Renegociar" troca o conteúdo pelo passo a passo (sem folha sobre folha); no painel, o
+ * passo a passo abre por cima e o painel fica. `rodapeEmDuasLinhas`: no painel estreito (480 px) a ação principal fica
+ * em cima, na largura toda, e as outras embaixo, duas por linha, em meia largura; a folha mantém a fila de sempre.
  */
-function useConcluir(aoMudar: () => void, aoFechar: () => void) {
-  const { avisar } = useAviso();
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<unknown>(null);
-  const concluir = (acao: () => Promise<unknown>, sucesso: string, depois?: () => void) => {
-    setEnviando(true);
-    setErro(null);
-    acao().then(
-      () => {
-        setEnviando(false);
-        depois?.();
-        avisar(sucesso, 'sucesso');
-        aoMudar();
-        aoFechar();
-      },
-      (e: unknown) => {
-        setEnviando(false);
-        if (ehConflito(e)) {
-          depois?.();
-          avisar(avisoDeConflito('A cobrança foi alterada'), 'neutro');
-          aoMudar();
-          aoFechar();
-          return;
-        }
-        setErro(e);
-      },
+export interface CascaDoDetalhe {
+  Componente: ComponentType<PropsDaCasca>;
+  renegociarPorCima: boolean;
+  rodapeEmDuasLinhas: boolean;
+}
+
+/** Uma ação do rodapé, descrita para a casca arranjar: em fila (folha) ou em duas linhas (painel). */
+type AcaoDoRodape = { chave: string } & Pick<ComponentProps<typeof Botao>, 'rotulo' | 'tipo' | 'aoTocar' | 'desabilitado' | 'motivo' | 'carregando'>;
+
+/** `fila`: tamanho do texto (cheio só no rodapé empilhado do celular); `topo`: largura toda; `par`: metade da linha. */
+function BotaoDoRodape({ acao, lugar }: { acao: AcaoDoRodape; lugar: 'fila' | 'topo' | 'par' }) {
+  return (
+    <Botao rotulo={acao.rotulo} tipo={acao.tipo} aoTocar={acao.aoTocar} desabilitado={acao.desabilitado} motivo={acao.motivo} carregando={acao.carregando}
+      cheio={lugar === 'fila' ? undefined : true} style={lugar === 'par' ? estilos.meiaLargura : undefined} />
+  );
+}
+
+/**
+ * Folha: o que destrói à esquerda, os secundários e a principal por último, à direita (a fila de sempre, que no celular
+ * empilha). Painel: a principal (ou, sem ela, a última) em cima e cheia; as demais embaixo, duas por linha, na ordem.
+ */
+function RodapeDoDetalhe({ principal, secundarias, emDuasLinhas }: { principal: AcaoDoRodape | null; secundarias: AcaoDoRodape[]; emDuasLinhas: boolean }) {
+  if (!emDuasLinhas) {
+    return (
+      <LinhaDeAcoes alinhar="fim">
+        {secundarias.map((a) => <BotaoDoRodape key={a.chave} acao={a} lugar="fila" />)}
+        {principal ? <BotaoDoRodape acao={principal} lugar="fila" /> : null}
+      </LinhaDeAcoes>
     );
-  };
-  return { enviando, erro, setErro, concluir };
+  }
+  const topo = principal ?? secundarias[secundarias.length - 1];
+  const resto = principal ? secundarias : secundarias.slice(0, -1);
+  const pares = Array.from({ length: Math.ceil(resto.length / 2) }, (_, i) => resto.slice(i * 2, i * 2 + 2));
+  return (
+    <View style={estilos.duasLinhas}>
+      <BotaoDoRodape acao={topo} lugar="topo" />
+      {pares.map((par) => (
+        <View key={par[0].chave} style={estilos.par}>
+          {par.map((a) => <BotaoDoRodape key={a.chave} acao={a} lugar="par" />)}
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export interface PropsDoDetalhe {
-  cobranca: CobrancaResponse;
+  cobranca: CobrancaResponse | null;
   podeAlterar: boolean;
-  /** Abre direto no "Registrar pagamento" (atalho da lista de inadimplentes). */
-  abrirEmBaixa: boolean;
-  /** "Abrir ficha" no topo: em toda lista fora da ficha (na própria ficha seria voltar ao mesmo lugar). */
-  mostrarFicha: boolean;
-  /** Motivo do acesso desativado do aluno, quando já conhecido (a ficha): `ATRASO` mostra "Reativar acesso" e `MANUAL` esconde a ação (só a equipe o reativa, em Acesso ao app). */
+  /** Abre direto no formulário de pagamento (atalho da lista de inadimplentes). */
+  abrirEmBaixa?: boolean;
+  /** O nome do aluno vira link para a ficha: em toda lista fora da ficha (na própria ficha seria voltar ao mesmo lugar). */
+  mostrarFicha?: boolean;
+  /** Motivo do acesso desativado do aluno, quando já conhecido (a ficha): `ATRASO` mostra "Reativar acesso" e `MANUAL` esconde a seção (só a equipe o reativa, em Acesso ao app). */
   alunoAcessoMotivo?: AlunoDetalhe['acessoDesativadoMotivo'];
   /** Chamado quando pausar/reativar acesso devolve o `AlunoDetalhe` atualizado. */
   aoAlterarAluno?: (aluno: AlunoDetalhe) => void;
-  /** Mostra o "Gerar link de pagamento" (ou o motivo de não poder). */
-  querLink: boolean;
-  /** Estado do recebimento online; `undefined` enquanto carrega ou se a busca falhou (então nada é oferecido). */
-  recebimento: RecebimentoOnline | undefined;
-  /** Largura do corpo do modal (pela janela, sem medir): decide 1 ou 2 colunas e a linha do tempo deitada ou em pé. */
-  larguraDoCorpo: number;
   aoFechar: () => void;
-  /** Depois de qualquer mudança (ou conflito): quem abriu recarrega a lista e os totais. */
+  /** Depois de qualquer mudança (ou conflito): quem chamou recarrega as listas. */
   aoMudar: () => void;
 }
 
-/** Os itens de um bloco, sem os que não valem nesta cobrança. */
-const soOsItens = (...itens: (ItemComIcone | false)[]): ItemComIcone[] => itens.filter((i): i is ItemComIcone => !!i);
-
-/** Abaixo disto o corpo fica numa coluna (os blocos de `ListaComIcones` precisam de ~260 px cada para não quebrar palavra a palavra). */
-const DUAS_COLUNAS = 560;
-
 /**
- * O corpo do `ModalDaCobranca` (D18, 14/12; antes `docs/planos/folha-da-cobranca.md`): o topo com "Abrir ficha" e o selo, a
- * origem e o ID com cópia, o valor e o prazo, a barra de ações ("Registrar pagamento", "Cobrar", "Mudar vencimento" e o ⋯
- * com o resto), a linha do tempo e os blocos ("Como cobrar", "Contrato e acordo", "Acesso ao app", "Pagamento",
- * "Lembretes por e-mail" e "Observações", só os que têm o que dizer). Cada ação só aparece na situação em que vale e com
- * `FINANCEIRO_ALTERAR` (a API confere de novo). O app nunca envia valor de cobrança: só data, forma, observação, motivo e a
- * versão que viu. Quem o usa remonta pela chave `id:versao` (o estado das perguntas recomeça a cada cobrança).
+ * Uma cobrança (folha da cobrança, 23/11; `docs/planos/folha-da-cobranca.md`), na casca que quem chama escolhe (`Folha` ou
+ * painel fixo). Cabeçalho com o nome (link para a ficha), a origem e o selo; o valor e o prazo relativo; as quatro datas;
+ * "Cobrar o aluno" (link de pagamento, WhatsApp e os lembretes) só em aberto; o id encurtado no fim. Com
+ * `FINANCEIRO_ALTERAR`, o rodapé: Registrar pagamento, Desfazer a baixa, Cancelar, Marcar contestação, Marcar estorno,
+ * Manter como paga, Desfazer acordo e Renegociar, cada um só na situação em que vale (a API confere de novo). O app nunca
+ * envia valor de cobrança: só data, forma, observação e a versão que viu. "Copiar link de pagamento" pede o link da
+ * InfinitePay (cobrança em aberto, recebimento online configurado) para a equipe mandar ao aluno.
  */
-export function DetalheDaCobranca({
-  cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, larguraDoCorpo, aoFechar, aoMudar,
-}: PropsDoDetalhe) {
+export function DetalheDaCobranca({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, aoFechar, aoMudar, casca }: PropsDoDetalhe & { casca: CascaDoDetalhe }) {
+  const { recebimentoOnlineHabilitado } = useSessao();
+  // O estado do recebimento online só é buscado quando o link pode ser copiado (em aberto, com permissão e a InfinitePay
+  // ligada); fica aqui, fora do `Conteudo`, para não buscar de novo a cada versão da cobrança.
+  // A cobrança de saída não tem link de pagamento nesta fase (só baixa manual e WhatsApp): nem busca o recebimento online.
+  // A cobrada pela Kiwify também não (D18): um link da InfinitePay ao lado da assinatura faria o aluno pagar duas vezes.
+  const querLink = !!cobranca && cobranca.situacao === 'ABERTA' && cobranca.tipo !== 'SAIDA' && !ehCobradaPelaKiwify(cobranca) && podeAlterar && recebimentoOnlineHabilitado;
+  const recebimento = useCarregar(querLink ? 'recebimento-online|folha' : null, () => buscarRecebimentoOnline());
+  // Os lembretes por e-mail desta cobrança e a mensagem pronta do WhatsApp; falha na busca só esconde o que depende deles.
+  // O id sai antes: o React Compiler lê as dependências da função na renderização, e `cobranca` pode ser nula aqui.
+  const cobrancaId = cobranca?.id ?? null;
+  const lembretes = useCarregar(cobrancaId ? `lembretes-da-cobranca|${cobrancaId}|${cobranca?.versao}` : null,
+    () => lembretesDaCobranca(cobrancaId ?? ''));
+  if (!cobranca) return null;
+  // A chave reinicia o formulário a cada cobrança aberta.
+  return <Conteudo key={`${cobranca.id}:${cobranca.versao}:${abrirEmBaixa ? 'b' : 'd'}`} cobranca={cobranca} podeAlterar={podeAlterar}
+    abrirEmBaixa={!!abrirEmBaixa} mostrarFicha={!!mostrarFicha} alunoAcessoMotivo={alunoAcessoMotivo} aoAlterarAluno={aoAlterarAluno}
+    querLink={querLink} recebimento={recebimento.dados} lembretes={lembretes.dados}
+    aoFechar={aoFechar} aoMudar={aoMudar} casca={casca} />;
+}
+
+function Conteudo({ cobranca, podeAlterar, abrirEmBaixa, mostrarFicha, alunoAcessoMotivo, aoAlterarAluno, querLink, recebimento, lembretes, aoFechar, aoMudar, casca }: {
+  cobranca: CobrancaResponse;
+  podeAlterar: boolean;
+  abrirEmBaixa: boolean;
+  mostrarFicha: boolean;
+  alunoAcessoMotivo?: AlunoDetalhe['acessoDesativadoMotivo'];
+  aoAlterarAluno?: (aluno: AlunoDetalhe) => void;
+  /** Mostra o "Copiar link de pagamento" (ou o aviso de que falta configurar). */
+  querLink: boolean;
+  /** Estado do recebimento online; `undefined` enquanto carrega ou se a busca falhou (então nada é oferecido). */
+  recebimento: RecebimentoOnline | undefined;
+  /** Lembretes por e-mail e a mensagem do WhatsApp; `undefined` enquanto carrega ou se a busca falhou. */
+  lembretes: LembretesDaCobranca | undefined;
+  aoFechar: () => void;
+  aoMudar: () => void;
+  casca: CascaDoDetalhe;
+}) {
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { cores } = useTema();
-  // Os lembretes por e-mail desta cobrança e a mensagem pronta do WhatsApp; falha na busca só esconde o que depende deles.
-  const lembretes = useCarregar(`lembretes-da-cobranca|${cobranca.id}|${cobranca.versao}`, () => lembretesDaCobranca(cobranca.id)).dados;
-  const [porCima, setPorCima] = useState<PorCima>(abrirEmBaixa && podeAlterar && podeRegistrarPagamento(cobranca) ? 'baixa' : null);
+  const [modo, setModo] = useState<Modo>(abrirEmBaixa && podeAlterar && podeRegistrarPagamento(cobranca) ? 'baixa' : 'detalhe');
   const [pergunta, setPergunta] = useState<Pergunta>(null);
   // O painel continua com o texto da última pergunta enquanto fecha.
   const [ultimaPergunta, setUltimaPergunta] = useState<Exclude<Pergunta, null>>('desfazer');
+  const [data, setData] = useState(dataParaTela(hojeEmBrasilia()));
+  const [forma, setForma] = useState<FormaDePagamento | null>('PIX_DIRETO');
+  const [observacao, setObservacao] = useState('');
   const [motivo, setMotivo] = useState('');
-  const { enviando, erro, setErro, concluir } = useConcluir(aoMudar, aoFechar);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
+  const [tentou, setTentou] = useState(false);
   const [copiando, setCopiando] = useState(false);
   /** Só quando o navegador recusa a cópia: o link fica na tela para a pessoa copiar à mão. */
   const [linkParaCopiarAMao, setLinkParaCopiarAMao] = useState<string | null>(null);
   /** O mesmo para o id da cobrança. */
   const [idParaCopiarAMao, setIdParaCopiarAMao] = useState(false);
+  /** "Renegociar", "Mudar vencimento" e "Dar desconto" abrem a folha própria; "Cancelar" nela volta ao detalhe. */
+  const [porCima, setPorCima] = useState<'renegociar' | 'vencimento' | 'desconto' | null>(null);
   const [motivoLocal, setMotivoLocal] = useState<AlunoDetalhe['acessoDesativadoMotivo'] | undefined>(undefined);
   const [confirmarAcesso, setConfirmarAcesso] = useState<'pausar' | 'reativar' | null>(null);
   const [alterandoAcesso, setAlterandoAcesso] = useState(false);
@@ -214,6 +263,44 @@ export function DetalheDaCobranca({
     );
   };
 
+  const hoje = hojeEmBrasilia();
+  const iso = dataDaTela(data);
+  const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
+
+  const concluir = (acao: () => Promise<unknown>, sucesso: string) => {
+    setEnviando(true);
+    setErro(null);
+    acao().then(
+      () => {
+        setEnviando(false);
+        setPergunta(null);
+        avisar(sucesso, 'sucesso');
+        aoMudar();
+        aoFechar();
+      },
+      (e: unknown) => {
+        setEnviando(false);
+        if (ehConflito(e)) {
+          setPergunta(null);
+          avisar(avisoDeConflito('A cobrança foi alterada'), 'neutro');
+          aoMudar();
+          aoFechar();
+          return;
+        }
+        setErro(e);
+      },
+    );
+  };
+
+  const registrar = () => {
+    setTentou(true);
+    if (erroDaBaixa || !iso || !forma) return;
+    concluir(
+      () => registrarPagamentoManual(cobranca.id, { data: iso, forma, observacao: observacao.trim() || null, versao: cobranca.versao }),
+      'Pagamento registrado.',
+    );
+  };
+
   const confirmarPergunta = () => {
     const texto = motivo.trim();
     if (!texto || !pergunta) return;
@@ -225,10 +312,10 @@ export function DetalheDaCobranca({
       desfazerAcordo: (_id: string, c: { motivo: string }) => desfazerAcordo(cobranca.acordoId ?? '', { motivo: c.motivo }),
     };
     const acao = acoes[pergunta];
-    concluir(() => acao(cobranca.id, corpo), PERGUNTAS[pergunta].sucesso, () => setPergunta(null));
+    concluir(() => acao(cobranca.id, corpo), PERGUNTAS[pergunta].sucesso);
   };
 
-  const gerarLink = () => {
+  const copiarLink = () => {
     setCopiando(true);
     setErro(null);
     setLinkParaCopiarAMao(null);
@@ -271,7 +358,7 @@ export function DetalheDaCobranca({
     });
   };
 
-  // Saídas para outra tela passam pela guarda (a ficha pode estar em edição, D7); o modal só fecha se a pessoa sair.
+  // Saídas para outra tela passam pela guarda (a ficha pode estar em edição, D7); a casca só fecha se a pessoa sair.
   const { confirmar } = useSaidaGuardada();
   const sairPara = (href: Href) => () => confirmar(() => {
     aoFechar();
@@ -279,338 +366,297 @@ export function DetalheDaCobranca({
   });
 
   const whatsapp = botaoDoWhatsApp(lembretes);
-  const mensagem = lembretes?.whatsapp?.mensagem ?? null;
   // Abre fora do app, sem token; nada é registrado como enviado (é a equipe quem manda a mensagem).
   const abrirWhatsApp = () => {
     if (!whatsapp?.link) return;
     Linking.openURL(whatsapp.link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'));
   };
-  const copiarMensagem = () => {
-    if (!mensagem) return;
-    void copiarTexto(mensagem).then((ok) => avisar(ok ? 'Mensagem copiada.' : 'Não foi possível copiar a mensagem. Tente de novo ou envie pelo WhatsApp.', ok ? 'sucesso' : 'neutro'));
-  };
 
   const perguntar = (p: Exclude<Pergunta, null>) => { setMotivo(''); setErro(null); setUltimaPergunta(p); setPergunta(p); };
-  const voltar = () => setPorCima(null);
 
-  const hoje = hojeEmBrasilia();
-  const ajuste = ajusteNaFolha(cobranca, podeAlterar);
+  const voltarAoDetalhe = () => setPorCima(null);
+  const folhaPorCima = porCima === 'renegociar' ? <FolhaRenegociar cobrancas={[cobranca]} aoFechar={aoFechar} aoCancelar={voltarAoDetalhe} aoMudar={aoMudar} />
+    : porCima === 'vencimento' ? <FolhaMudarVencimento cobranca={cobranca} aoCancelar={voltarAoDetalhe} aoFechar={aoFechar} aoMudar={aoMudar} />
+    : porCima === 'desconto' ? <FolhaDarDesconto cobranca={cobranca} aoCancelar={voltarAoDetalhe} aoFechar={aoFechar} aoMudar={aoMudar} />
+    : null;
+  // Na folha, a ação troca o conteúdo (sem folha sobre folha); no painel, abre por cima e o painel fica.
+  if (folhaPorCima && !casca.renegociarPorCima) return folhaPorCima;
+  const ajuste = modo === 'detalhe' ? ajusteNaFolha(cobranca, podeAlterar) : null;
+
+  const doTipo = seloDoTipoDaCobranca(cobranca.tipo, cobranca.contratacaoId);
+  // A mensalidade pelo mês; a saída e a avulsa pelo tipo (a origem diz o resto, logo abaixo do nome).
+  const titulo = modo === 'baixa' ? 'Registrar pagamento' : doTipo ? rotuloDoTipoDaCobranca(cobranca.tipo) : `Cobrança de ${rotuloDoMesNumerico(cobranca.competencia)}`;
   const cpf = cpfMascarado(cobranca.alunoCpf);
   const nome = cobranca.alunoNome ?? '—';
   const prazo = prazoDaCobranca(cobranca, hoje);
   const corDoPrazo: Record<TomDoPrazo, string> = { suave: cores.textoSuave, atencao: cores.atencao, perigo: cores.perigo, sucesso: cores.sucesso };
   const emAberto = cobranca.situacao === 'ABERTA';
-  const selo = seloDaCobranca(cobranca);
-  const kiwify = emAberto && ehCobradaPelaKiwify(cobranca);
-  const comLink = querLink && !!recebimento && podeCopiarLink(cobranca, recebimento.configurado);
-  const semConfigurar = querLink && !!recebimento && !recebimento.configurado;
+  const Casca = casca.Componente;
+
+  // Ordem de todo rodapé: o que destrói primeiro, os secundários e a ação principal por último (a casca arranja).
+  const acoes: { principal: AcaoDoRodape | null; secundarias: (AcaoDoRodape | false)[] } = modo === 'baixa' ? {
+    principal: { chave: 'registrar', rotulo: 'Registrar pagamento', aoTocar: registrar, carregando: enviando },
+    secundarias: [{ chave: 'voltar', rotulo: 'Voltar', tipo: 'secundario', aoTocar: () => (abrirEmBaixa ? aoFechar() : setModo('detalhe')), desabilitado: enviando }],
+  } : podeAlterar ? {
+    principal: podeRegistrarPagamento(cobranca) ? { chave: 'baixa', rotulo: 'Registrar pagamento', aoTocar: () => setModo('baixa') } : null,
+    secundarias: [
+      podeCancelarCobranca(cobranca) && { chave: 'cancelar', rotulo: 'Cancelar cobrança', tipo: 'perigoTexto', aoTocar: () => perguntar('cancelar') },
+      podeMarcarEstorno(cobranca) && { chave: 'estornar', rotulo: 'Marcar estorno', tipo: 'perigoTexto', aoTocar: () => perguntar('estornar') },
+      podeDesfazerBaixa(cobranca) && { chave: 'desfazer', rotulo: 'Desfazer baixa', tipo: 'secundario', aoTocar: () => perguntar('desfazer') },
+      podeMarcarContestacao(cobranca) && { chave: 'contestar', rotulo: 'Marcar contestação', tipo: 'secundario', aoTocar: () => perguntar('contestar') },
+      podeManterPaga(cobranca) && { chave: 'manterPaga', rotulo: 'Manter como paga', tipo: 'secundario', aoTocar: () => perguntar('manterPaga') },
+      podeDesfazerAcordo(cobranca) && { chave: 'desfazerAcordo', rotulo: 'Desfazer acordo', tipo: 'secundario', aoTocar: () => perguntar('desfazerAcordo') },
+      podeRenegociar(cobranca) && {
+        chave: 'renegociar', rotulo: 'Renegociar', tipo: 'secundario', aoTocar: () => setPorCima('renegociar'),
+        desabilitado: !!motivoDeRenegociarDesabilitado(cobranca), motivo: motivoDeRenegociarDesabilitado(cobranca) ?? undefined,
+      },
+    ],
+  } : { principal: null, secundarias: [] };
+  const secundarias = acoes.secundarias.filter((a): a is AcaoDoRodape => !!a);
+  const rodape = acoes.principal || secundarias.length > 0
+    ? <RodapeDoDetalhe principal={acoes.principal} secundarias={secundarias} emDuasLinhas={casca.rodapeEmDuasLinhas} />
+    : undefined;
+
+  const dataInvalida = tentou && (!iso || iso > hoje) ? erroDaBaixa : null;
   const temHistorico = !!lembretes && (lembretes.itens.length > 0 || lembretes.alunoDesligou);
-  const acessoNoMenu = emAberto && cobranca.vencida && podeAlterar && motivoDoAcesso !== 'MANUAL';
-  const motivoDoRenegociar = motivoDeRenegociarDesabilitado(cobranca);
-
-  // ⋯: as ações que não são do dia a dia, na ordem da folha de antes; as que destroem por último, em vermelho.
-  const mais: (AcaoDoMenu | false)[] = podeAlterar ? [
-    !!ajuste?.mostraDesconto && { rotulo: 'Dar desconto', Icone: Tag, aoTocar: () => setPorCima('desconto') },
-    podeRenegociar(cobranca) && {
-      rotulo: 'Renegociar', detalhe: motivoDoRenegociar ?? 'Monta um acordo em parcelas.', Icone: Handshake,
-      desabilitado: !!motivoDoRenegociar, aoTocar: () => setPorCima('renegociar'),
-    },
-    acessoNoMenu && (acessoPausado
-      ? { rotulo: 'Reativar acesso', detalhe: 'O aluno volta a acessar o aplicativo.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('reativar'); } }
-      : { rotulo: 'Pausar acesso até quitar', detalhe: 'Até quitar as cobranças vencidas.', Icone: Lock, aoTocar: () => { setErro(null); setConfirmarAcesso('pausar'); } }),
-    podeDesfazerBaixa(cobranca) && { rotulo: 'Desfazer baixa', aoTocar: () => perguntar('desfazer') },
-    podeMarcarContestacao(cobranca) && { rotulo: 'Marcar contestação', aoTocar: () => perguntar('contestar') },
-    podeManterPaga(cobranca) && { rotulo: 'Manter como paga', aoTocar: () => perguntar('manterPaga') },
-    podeDesfazerAcordo(cobranca) && { rotulo: 'Desfazer acordo', aoTocar: () => perguntar('desfazerAcordo') },
-    podeMarcarEstorno(cobranca) && { rotulo: 'Marcar estorno', perigo: true, aoTocar: () => perguntar('estornar') },
-    podeCancelarCobranca(cobranca) && { rotulo: 'Cancelar cobrança', perigo: true, aoTocar: () => perguntar('cancelar') },
-  ] : [];
-  const temMais = mais.some(Boolean);
-  const registrar = podeAlterar && podeRegistrarPagamento(cobranca);
-  // "Cobrar" fica estável enquanto os lembretes carregam: os itens que dependem deles nascem apagados, com o motivo.
-  const cobrar: (AcaoDoMenu | false)[] = emAberto ? [
-    {
-      rotulo: 'Enviar pelo WhatsApp', Icone: MessageCircle, desabilitado: !whatsapp?.link, aoTocar: abrirWhatsApp,
-      detalhe: whatsapp?.link ? 'Abre o WhatsApp com o lembrete pronto; quem envia é você.' : whatsapp?.motivo ?? (lembretes ? 'Sem mensagem para esta cobrança.' : 'Carregando a mensagem…'),
-    },
-    querLink && {
-      rotulo: 'Gerar link de pagamento', Icone: Link2, desabilitado: !comLink, aoTocar: gerarLink,
-      detalhe: comLink ? 'Gera o link e copia para você mandar ao aluno.' : semConfigurar ? TEXTO_CONFIGURE_PARA_O_LINK : 'Conferindo o recebimento online…',
-    },
-    {
-      rotulo: 'Copiar mensagem', Icone: Copy, desabilitado: !mensagem, aoTocar: copiarMensagem,
-      detalhe: mensagem ? 'O texto do lembrete, para colar onde quiser.' : lembretes ? 'Sem mensagem para esta cobrança.' : 'Carregando a mensagem…',
-    },
-  ] : [];
-
-  // Os blocos, só os que têm o que dizer; em duas colunas no PC, cada um na coluna mais baixa (pelo número de linhas).
-  const blocos: { chave: string; peso: number; conteudo: ReactNode }[] = [];
-  const comoCobrar = soOsItens(
-    kiwify && { icone: RefreshCw, texto: DETALHE_COBRADA_PELA_KIWIFY },
-    comLink && { icone: Link2, texto: 'Link de pagamento: gere e copie em “Cobrar”.' },
-    semConfigurar && {
-      icone: Link2, tom: 'aviso', texto: (
-        <>
-          {TEXTO_CONFIGURE_PARA_O_LINK}{' '}
-          <LinkNaFrase texto="Configurar" rotulo="Configurar o recebimento online"
-            href="/treinador/financeiro?aba=recebimento" aoAbrir={sairPara({ pathname: '/treinador/financeiro', params: { aba: 'recebimento' } })} />
-        </>
-      ),
-    },
-    !!whatsapp?.link && { icone: MessageCircle, texto: 'WhatsApp: abre a mensagem pronta; quem envia é você.' },
-    !!whatsapp?.motivo && {
-      icone: MessageCircle, tom: 'aviso', texto: (
-        <>
-          {whatsapp.motivo}
-          {whatsapp.motivo === MOTIVO_SEM_TELEFONE && pode('ALUNO_ALTERAR') ? (
-            <>
-              {' '}
-              <LinkNaFrase texto="Adicionar telefone" rotulo={`Adicionar telefone de ${nome}`}
-                href={`/treinador/alunos/${cobranca.alunoId}?editar=1`} aoAbrir={sairPara(`/treinador/alunos/${cobranca.alunoId}?editar=1`)} />
-            </>
-          ) : null}
-        </>
-      ),
-    },
-    !!lembretes?.paraResponsavel && { icone: Mail, texto: LINHA_DOS_LEMBRETES },
-  );
-  if (emAberto && comoCobrar.length > 0) blocos.push({ chave: 'cobrar', peso: comoCobrar.length + 1, conteudo: <ListaComIcones titulo="Como cobrar" itens={comoCobrar} /> });
-
-  const avisoDoAcordo = mostraAvisoDoAcordo(cobranca);
-  const contrato = soOsItens(
-    // A parcela de um acordo aponta as originais (situação "Renegociada", do mesmo aluno); a parcela do contrato fechado, não.
-    avisoDoAcordo && {
-      icone: Handshake, texto: cobranca.situacao === 'RENEGOCIADA'
-        ? 'Entrou num acordo de renegociação e não é mais cobrada. Quem se cobra agora são as parcelas, com o selo “Acordo” na lista.'
-        : (
-          <>
-            {'Parcela de um acordo de renegociação. '}
-            <LinkNaFrase texto="Ver cobranças originais" rotulo="Ver cobranças originais"
-              href={`/treinador/financeiro?aba=cobrancas&alunoId=${encodeURIComponent(cobranca.alunoId)}&situacao=RENEGOCIADA`}
-              aoAbrir={sairPara({ pathname: '/treinador/financeiro', params: { aba: 'cobrancas', alunoId: cobranca.alunoId, situacao: 'RENEGOCIADA' } })} />
-          </>
-        ),
-    },
-    !!cobranca.vencimentoOriginal && { icone: CalendarClock, texto: <Texto variante="pequeno" numerico>{`Vencimento original ${dataParaTela(cobranca.vencimentoOriginal)}`}</Texto> },
-    // O motivo de não haver desconto (o do vencimento fica sob o "Mudar vencimento", uma vez só).
-    !!ajuste?.vencimentoPermitido && !!ajuste.motivo && { icone: Tag, texto: ajuste.motivo },
-  );
-  if (contrato.length > 0) blocos.push({ chave: 'contrato', peso: contrato.length + 1, conteudo: <ListaComIcones titulo="Contrato e acordo" itens={contrato} /> });
-
-  if (acessoNoMenu) {
-    blocos.push({
-      chave: 'acesso', peso: 2, conteudo: (
-        <ListaComIcones titulo="Acesso ao app" itens={[{
-          icone: Lock, tom: acessoPausado ? 'aviso' : 'neutro',
-          texto: acessoPausado
-            ? 'O acesso deste aluno está pausado até a quitação das cobranças vencidas. “Reativar acesso” fica no menu ⋯.'
-            : 'Você pode pausar o acesso deste aluno ao aplicativo até que as cobranças vencidas sejam quitadas: “Pausar acesso até quitar”, no menu ⋯.',
-        }]} />
-      ),
-    });
-  }
-
-  if (temBaixaRegistrada(cobranca)) {
-    // A data e (na paga) a forma já estão no prazo e na linha do tempo; aqui fica quem deu a baixa e o provedor.
-    const baixaPor = cobranca.provedor === 'KIWIFY' ? 'Automática (Kiwify)' : ehPagamentoOnline(cobranca) ? 'Automática (pagamento online)' : cobranca.baixaPorNome ?? '—';
-    const pagamento = soOsItens(
-      cobranca.situacao !== 'PAGA' && { icone: Wallet, texto: `Forma: ${rotuloDaForma(cobranca.forma)}` },
-      { icone: UserRound, texto: `Baixa dada por ${baixaPor}` },
-      !!cobranca.idExterno && { icone: Receipt, texto: `Transação no provedor: ${cobranca.idExterno}` },
-    );
-    blocos.push({ chave: 'pagamento', peso: pagamento.length + 1, conteudo: <ListaComIcones titulo="Pagamento" itens={pagamento} /> });
-  }
-
-  if (lembretes && temHistorico) {
-    blocos.push({
-      chave: 'lembretes', peso: lembretes.itens.length + 2, conteudo: (
-        <View role="group" aria-label="Lembretes por e-mail" style={estilos.lembretes}>
-          <Texto variante="rotulo">Lembretes por e-mail</Texto>
-          {/* No aberto a linha do responsável já está em "Como cobrar". */}
-          {!emAberto && lembretes.paraResponsavel ? <Texto variante="suave">{LINHA_DOS_LEMBRETES}</Texto> : null}
-          <HistoricoDosLembretes lembretes={lembretes} />
-        </View>
-      ),
-    });
-  }
-
-  const observacoes = soOsItens(
-    !!cobranca.observacao && { icone: StickyNote, texto: `Observação: ${cobranca.observacao}` },
-    !!cobranca.motivo && { icone: FileText, texto: `Motivo: ${cobranca.motivo}` },
-  );
-  if (observacoes.length > 0) blocos.push({ chave: 'observacoes', peso: observacoes.length + 1, conteudo: <ListaComIcones titulo="Observações" itens={observacoes} /> });
-
-  const colunas = larguraDoCorpo >= DUAS_COLUNAS && blocos.length > 1 ? 2 : 1;
-  const colunaDe = colunasDaAlvenaria(blocos.map((b) => b.peso), colunas);
-  const temBarra = registrar || emAberto || !!ajuste || temMais;
-  const soOMenu = !registrar && !emAberto && !ajuste;
+  const comLink = querLink && recebimento && podeCopiarLink(cobranca, recebimento.configurado);
+  const semConfigurar = querLink && recebimento && !recebimento.configurado;
+  const kiwify = emAberto && ehCobradaPelaKiwify(cobranca);
+  const cobrar = emAberto && (comLink || semConfigurar || kiwify || whatsapp || lembretes?.paraResponsavel || temHistorico);
 
   return (
-    <View style={estilos.corpo}>
-      {/* Quem, de onde e quanto, num grupo só; o resto vem em grupos, do mais usado ao menos. */}
-      <View style={estilos.identidade}>
-      <View style={estilos.cabeca}>
-        <View style={estilos.topo}>
-          {mostrarFicha ? (
-            <Pressable accessibilityRole="link" accessibilityLabel={`Abrir ficha de ${nome}`} style={estilos.alvoDoLink}
-              {...propsDeLink(`/treinador/alunos/${cobranca.alunoId}?aba=ficha`, sairPara(`/treinador/alunos/${cobranca.alunoId}?aba=ficha`))}>
-              <Texto style={[estilos.sublinhado, estilos.forte]}>Abrir ficha</Texto>
-            </Pressable>
-          ) : <View />}
-          <View style={estilos.selos}>
-            <Selo texto={selo.rotulo} tipo={selo.tom} />
-            {cobranca.situacao === 'PAGA' && ehPagamentoOnline(cobranca) ? <Selo texto={ROTULO_ONLINE} tipo="neutro" /> : null}
-            {ehCobradaPelaKiwify(cobranca) ? <Selo texto={TEXTO_COBRADA_PELA_KIWIFY} tipo="neutro" /> : null}
-          </View>
-        </View>
-        <View style={estilos.subtitulo}>
-          <Texto variante="suave">{origemDaCobranca(cobranca)}</Texto>
-          {/* CPF só quando a API manda (com `ALUNO_SENSIVEL_LER`), e só o meio dele. */}
-          {cpf ? <Texto variante="suave" numerico accessibilityLabel={`CPF ${cpf}`}>· CPF {cpf}</Texto> : null}
-          {/* O id encurtado; o inteiro vai na cópia e no leitor de tela, para conferir com quem pergunta pela cobrança. */}
-          <View style={estilos.id}>
-            <Texto variante="suave" accessibilityLabel={`ID da cobrança: ${cobranca.id}`}>ID <Texto variante="suave" style={NUMERICO}>{idEncurtado(cobranca.id)}</Texto></Texto>
-            <IconeBotao Icone={Copy} rotulo="Copiar ID da cobrança" aoTocar={copiarId} compacto />
-          </View>
-        </View>
-        {idParaCopiarAMao ? <Texto variante="pequeno" style={NUMERICO} selectable>{cobranca.id}</Texto> : null}
-      </View>
-
-      <View style={estilos.valor}>
-        <Texto variante="destaque" numerico accessibilityLabel={`Valor: ${centavosParaTela(cobranca.valorCentavos)}`}>{centavosParaTela(cobranca.valorCentavos)}</Texto>
-        {/* Depois de um desconto, o valor atual fica em destaque e o original logo abaixo, em texto secundário. */}
-        {cobranca.valorOriginalCentavos ? <Texto variante="suave" numerico>{`Valor original ${centavosParaTela(cobranca.valorOriginalCentavos)}`}</Texto> : null}
-        {/* A cor acompanha o selo (texto, nunca só a cor); a data exata fica na linha do tempo. */}
-        {prazo ? <Texto cor={corDoPrazo[prazo.tom]} style={prazo.tom === 'suave' ? null : estilos.forte}>{prazo.texto}</Texto> : null}
-      </View>
-      </View>
-
-      {temBarra ? (
-        <LinhaDeAcoes>
-          {registrar ? <Botao rotulo="Registrar pagamento" aoTocar={() => { setErro(null); setPorCima('baixa'); }} /> : null}
-          {emAberto ? (
-            <Botao rotulo="Cobrar" rotuloAcessivel="Cobrar: escolher como" tipo="secundario" Icone={ChevronDown} carregando={copiando}
-              aoTocar={() => setPorCima('cobrar')} />
-          ) : null}
-          {ajuste ? (
-            <Botao rotulo="Mudar vencimento" tipo="secundario" aoTocar={() => setPorCima('vencimento')} desabilitado={!ajuste.vencimentoPermitido}
-              motivo={ajuste.vencimentoPermitido ? undefined : ajuste.motivo ?? undefined} />
-          ) : null}
-          {temMais ? (soOMenu
-            ? <Botao rotulo="Ações da cobrança" tipo="secundario" Icone={Ellipsis} aoTocar={() => setPorCima('mais')} />
-            : <IconeBotao Icone={Ellipsis} rotulo="Mais ações da cobrança" aoTocar={() => setPorCima('mais')} moldura />) : null}
-        </LinhaDeAcoes>
-      ) : null}
-      {erro && !pergunta ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-      {linkParaCopiarAMao ? (
-        // A cópia foi recusada: o link fica aqui, com rótulo, para selecionar e copiar à mão.
-        <View style={estilos.aMao}>
-          <Texto variante="rotulo">Link de pagamento para copiar</Texto>
-          <Texto selectable>{linkParaCopiarAMao}</Texto>
-        </View>
-      ) : null}
-
-      <Divisor />
-      <LinhaDoTempoDaCobranca cobranca={cobranca} lembretes={lembretes} hoje={hoje} larguraDisponivel={larguraDoCorpo} />
-
-      {blocos.length > 0 ? (
-        <View style={colunas === 2 ? estilos.duasColunas : estilos.umaColuna}>
-          {Array.from({ length: colunas }, (_, c) => (
-            <View key={c} style={colunas === 2 ? estilos.coluna : estilos.umaColuna}>
-              {blocos.filter((_, i) => colunaDe[i] === c).map((b) => <View key={b.chave}>{b.conteudo}</View>)}
+    <>
+      <Casca titulo={titulo} aoFechar={aoFechar} rodape={rodape}>
+        <View style={estilos.coluna}>
+          {/* Quem, de onde e a situação, num bloco só: o resto são os detalhes, em grupos. */}
+          <View style={estilos.topo}>
+            <View style={estilos.quem}>
+              {mostrarFicha ? (
+                <Pressable accessibilityRole="link" accessibilityLabel={`Abrir ficha de ${nome}`} style={estilos.alvoDoLink}
+                  {...propsDeLink(`/treinador/alunos/${cobranca.alunoId}?aba=ficha`, sairPara(`/treinador/alunos/${cobranca.alunoId}?aba=ficha`))}>
+                  <Texto variante="bloco" style={estilos.sublinhado}>{nome}</Texto>
+                </Pressable>
+              ) : <Texto variante="bloco">{nome}</Texto>}
+              {/* CPF só quando a API manda (com `ALUNO_SENSIVEL_LER`), e só o meio dele. */}
+              {cpf ? <Texto variante="suave" numerico accessibilityLabel={`CPF ${cpf}`}>CPF {cpf}</Texto> : null}
+              <Texto variante="suave">{origemDaCobranca(cobranca)}{modo === 'baixa' && !temDescricaoPropria(cobranca.tipo) ? ` · ${referenciaDaCobranca(cobranca)}` : ''}</Texto>
             </View>
-          ))}
+            <View style={estilos.selos}>
+              <Selo texto={seloDaCobranca(cobranca).rotulo} tipo={seloDaCobranca(cobranca).tom} />
+              {cobranca.situacao === 'PAGA' && ehPagamentoOnline(cobranca) ? <Selo texto={ROTULO_ONLINE} tipo="neutro" /> : null}
+              {ehCobradaPelaKiwify(cobranca) ? <Selo texto={TEXTO_COBRADA_PELA_KIWIFY} tipo="neutro" /> : null}
+            </View>
+          </View>
+          <View style={estilos.valor}>
+            <Texto variante="destaque" numerico accessibilityLabel={`Valor: ${centavosParaTela(cobranca.valorCentavos)}`}>{centavosParaTela(cobranca.valorCentavos)}</Texto>
+            {/* Depois de um desconto, o valor atual fica em destaque e o original logo abaixo, em texto secundário. */}
+            {cobranca.valorOriginalCentavos ? <Texto variante="suave" numerico>{`Valor original ${centavosParaTela(cobranca.valorOriginalCentavos)}`}</Texto> : null}
+            {/* A cor acompanha o selo (texto, nunca só a cor); a data exata fica nas Datas. */}
+            {prazo ? <Texto cor={corDoPrazo[prazo.tom]} style={prazo.tom === 'suave' ? null : estilos.forte}>{prazo.texto}</Texto> : null}
+          </View>
+          {modo === 'detalhe' ? (
+            <>
+              <Grupo titulo="Datas">
+                <DatasDaCobranca cobranca={cobranca} />
+                {/* Fora da grade das quatro datas (o arranjo de 4 ou 2 por linha é medido para quatro). */}
+                {cobranca.vencimentoOriginal ? <Texto variante="suave" numerico>{`Vencimento original ${dataParaTela(cobranca.vencimentoOriginal)}`}</Texto> : null}
+              </Grupo>
+              {cobrar ? (
+                <Grupo titulo="Cobrar o aluno">
+                  {kiwify ? <Texto variante="suave">{DETALHE_COBRADA_PELA_KIWIFY}</Texto> : null}
+                  {comLink ? (
+                    <LinhaDeAcoes><Botao rotulo="Copiar link de pagamento" tipo="secundario" Icone={Copy} carregando={copiando} aoTocar={copiarLink} /></LinhaDeAcoes>
+                  ) : null}
+                  {semConfigurar ? (
+                    <Texto variante="suave">
+                      {TEXTO_CONFIGURE_PARA_O_LINK}{' '}
+                      <LinkNaFrase texto="Configurar" rotulo="Configurar o recebimento online"
+                        href="/treinador/financeiro?aba=recebimento" aoAbrir={sairPara({ pathname: '/treinador/financeiro', params: { aba: 'recebimento' } })} />
+                    </Texto>
+                  ) : null}
+                  {linkParaCopiarAMao ? (
+                    // A cópia foi recusada: o link fica aqui, com rótulo, para selecionar e copiar à mão.
+                    <View style={estilos.aMao}>
+                      <Texto variante="rotulo">Link de pagamento para copiar</Texto>
+                      <Texto selectable>{linkParaCopiarAMao}</Texto>
+                    </View>
+                  ) : null}
+                  {whatsapp ? (
+                    <View style={estilos.linhaComLink}>
+                      {/* O motivo fica ao lado do botão, uma vez (P5): por isso não vai também no `motivo` do botão. */}
+                      <Botao rotulo="Enviar pelo WhatsApp" rotuloAcessivel="Enviar pelo WhatsApp: abrir WhatsApp com a mensagem" tipo="acao"
+                        Icone={iconeWhatsApp(!!whatsapp.link)} aoTocar={abrirWhatsApp} desabilitado={!whatsapp.link} />
+                      {whatsapp.link ? <Texto variante="suave" style={estilos.encolher}>Abre o WhatsApp com o lembrete pronto; quem envia é você.</Texto> : null}
+                      {whatsapp.motivo ? (
+                        <Texto variante="suave" style={estilos.encolher}>
+                          {whatsapp.motivo}
+                          {whatsapp.motivo === MOTIVO_SEM_TELEFONE && pode('ALUNO_ALTERAR') ? (
+                            <>
+                              {' '}
+                              <LinkNaFrase texto="Adicionar telefone" rotulo={`Adicionar telefone de ${nome}`}
+                                href={`/treinador/alunos/${cobranca.alunoId}?editar=1`} aoAbrir={sairPara(`/treinador/alunos/${cobranca.alunoId}?editar=1`)} />
+                            </>
+                          ) : null}
+                        </Texto>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {lembretes && (lembretes.paraResponsavel || temHistorico) ? (
+                    <View style={estilos.lembretes}>
+                      <Texto variante="rotulo" nivel={3}>Lembretes por e-mail</Texto>
+                      <ParaQuemVaoOsLembretes lembretes={lembretes} />
+                      {temHistorico ? <HistoricoDosLembretes lembretes={lembretes} /> : null}
+                    </View>
+                  ) : null}
+                </Grupo>
+              ) : null}
+              {ajuste ? (
+                // Grupo próprio, não no rodapé: cinco ações não cabem numa fila da folha, e o motivo (quando não pode) fica
+                // escrito uma vez, ao lado dos botões (P5). "Dar desconto" indisponível nem aparece (contrato fechado, acordo, Kiwify).
+                <Grupo titulo="Ajustar a cobrança">
+                  <View style={estilos.linhaComLink}>
+                    <Botao rotulo="Mudar vencimento" tipo="secundario" aoTocar={() => setPorCima('vencimento')} desabilitado={!ajuste.vencimentoPermitido}
+                      rotuloAcessivel={ajuste.vencimentoPermitido ? undefined : `Mudar vencimento: indisponível. ${ajuste.motivo}`} />
+                    {ajuste.mostraDesconto ? <Botao rotulo="Dar desconto" tipo="secundario" aoTocar={() => setPorCima('desconto')} /> : null}
+                    {ajuste.motivo ? <Texto variante="suave" style={estilos.encolher}>{ajuste.motivo}</Texto> : null}
+                  </View>
+                </Grupo>
+              ) : null}
+              {emAberto && cobranca.vencida && podeAlterar && motivoDoAcesso !== 'MANUAL' ? (
+                <Grupo titulo="Acesso ao aplicativo">
+                  <Texto variante="suave">
+                    {acessoPausado
+                      ? 'O acesso deste aluno está pausado até a quitação das cobranças vencidas.'
+                      : 'Você pode pausar o acesso deste aluno ao aplicativo até que as cobranças vencidas sejam quitadas.'}
+                  </Texto>
+                  <LinhaDeAcoes>
+                    {acessoPausado ? (
+                      <Botao rotulo="Reativar acesso" tipo="secundario" aoTocar={() => { setErro(null); setConfirmarAcesso('reativar'); }} />
+                    ) : (
+                      <Botao rotulo="Pausar acesso até quitar" tipo="secundario" aoTocar={() => { setErro(null); setConfirmarAcesso('pausar'); }} />
+                    )}
+                  </LinhaDeAcoes>
+                </Grupo>
+              ) : null}
+              {temBaixaRegistrada(cobranca) ? (
+                // A data e (na paga) a forma já estão no prazo e nas Datas; aqui fica quem deu a baixa e o provedor.
+                <Grupo titulo="Pagamento">
+                  <CamposEmLinha>
+                    {cobranca.situacao === 'PAGA' ? null : <CampoLeitura rotulo="Forma" valor={rotuloDaForma(cobranca.forma)} />}
+                    <CampoLeitura rotulo="Baixa dada por" valor={cobranca.provedor === 'KIWIFY' ? 'Automática (Kiwify)' : ehPagamentoOnline(cobranca) ? 'Automática (pagamento online)' : cobranca.baixaPorNome} />
+                  </CamposEmLinha>
+                  {cobranca.idExterno ? <CampoLeitura rotulo="Transação no provedor" valor={cobranca.idExterno} /> : null}
+                </Grupo>
+              ) : null}
+              {cobranca.situacao === 'RENEGOCIADA' || cobranca.tipo === 'RENEGOCIACAO' ? (
+                <Grupo titulo="Acordo">
+                  <Texto variante="suave">
+                    {cobranca.situacao === 'RENEGOCIADA'
+                      ? 'Entrou num acordo de renegociação e não é mais cobrada. Quem se cobra agora são as parcelas, com o selo “Acordo” na lista.'
+                      : 'Parcela de um acordo de renegociação. As cobranças originais estão na lista como “Renegociada”.'}
+                  </Texto>
+                </Grupo>
+              ) : null}
+              {cobranca.observacao || cobranca.motivo ? (
+                <Grupo titulo="Observações">
+                  {cobranca.observacao ? <CampoLeitura rotulo="Observação" valor={cobranca.observacao} /> : null}
+                  {cobranca.motivo ? <CampoLeitura rotulo="Motivo" valor={cobranca.motivo} /> : null}
+                </Grupo>
+              ) : null}
+              {/* Fora do aberto não há o que cobrar, mas o histórico dos lembretes que saíram continua à vista. */}
+              {!cobrar && lembretes && temHistorico ? (
+                <Grupo titulo="Lembretes por e-mail">
+                  <ParaQuemVaoOsLembretes lembretes={lembretes} />
+                  <HistoricoDosLembretes lembretes={lembretes} />
+                </Grupo>
+              ) : null}
+              <Divisor />
+              {/* O id encurtado; o inteiro vai na cópia e no leitor de tela, para conferir com quem pergunta pela cobrança. */}
+              <View style={estilos.id}>
+                <Texto variante="pequeno" accessibilityLabel={`ID da cobrança: ${cobranca.id}`}>ID <Texto variante="pequeno" style={NUMERICO}>{idEncurtado(cobranca.id)}</Texto></Texto>
+                <IconeBotao Icone={Copy} rotulo="Copiar ID da cobrança" aoTocar={copiarId} compacto />
+              </View>
+              {idParaCopiarAMao ? <Texto variante="pequeno" style={NUMERICO} selectable>{cobranca.id}</Texto> : null}
+            </>
+          ) : (
+            <>
+              <CampoData rotulo="Data do pagamento" valor={data} aoMudar={setData} erro={dataInvalida} />
+              <Escolha rotulo="Forma de pagamento" opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))}
+                valor={forma} aoMudar={setForma} />
+              <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} linhas={3} maxLength={LIMITES.observacao}
+                ajuda="Só a equipe vê; o aluno não." />
+            </>
+          )}
+          {erro && !pergunta ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
         </View>
-      ) : null}
+        <PainelConfirmacao visivel={pergunta !== null}
+          titulo={PERGUNTAS[ultimaPergunta].titulo}
+          mensagem={PERGUNTAS[ultimaPergunta].mensagem}
+          rotuloConfirmar={PERGUNTAS[ultimaPergunta].confirmar} rotuloCancelar="Voltar"
+          perigo={PERGUNTAS[ultimaPergunta].perigo} carregando={enviando} desabilitado={!motivo.trim()} motivo="Informe o motivo."
+          aoConfirmar={confirmarPergunta} aoCancelar={() => setPergunta(null)}>
+          <Campo rotulo="Motivo" valor={motivo} aoMudar={setMotivo} linhas={3} maxLength={LIMITES.motivo} />
+          {erro && pergunta ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
+        </PainelConfirmacao>
+        <PainelConfirmacao
+          visivel={confirmarAcesso === 'pausar'}
+          titulo="Pausar acesso até quitar?"
+          mensagem="O aluno continua entrando, mas vê só as cobranças em aberto. O acesso volta sozinho quando ele quitar as vencidas."
+          rotuloConfirmar="Pausar acesso"
+          rotuloCancelar="Voltar"
+          carregando={alterandoAcesso}
+          aoConfirmar={() => executarAcesso('pausar')}
+          aoCancelar={() => setConfirmarAcesso(null)}
+        />
+        <PainelConfirmacao
+          visivel={confirmarAcesso === 'reativar'}
+          titulo="Reativar acesso do aluno?"
+          mensagem="O aluno volta a acessar o aplicativo normalmente."
+          rotuloConfirmar="Reativar acesso"
+          rotuloCancelar="Voltar"
+          carregando={alterandoAcesso}
+          aoConfirmar={() => executarAcesso('reativar')}
+          aoCancelar={() => setConfirmarAcesso(null)}
+        />
+      </Casca>
+      {folhaPorCima}
+    </>
+  );
+}
 
-      <PainelConfirmacao visivel={pergunta !== null}
-        titulo={PERGUNTAS[ultimaPergunta].titulo}
-        mensagem={PERGUNTAS[ultimaPergunta].mensagem}
-        rotuloConfirmar={PERGUNTAS[ultimaPergunta].confirmar} rotuloCancelar="Voltar"
-        perigo={PERGUNTAS[ultimaPergunta].perigo} carregando={enviando} desabilitado={!motivo.trim()} motivo="Informe o motivo."
-        aoConfirmar={confirmarPergunta} aoCancelar={() => setPergunta(null)}>
-        <Campo rotulo="Motivo" valor={motivo} aoMudar={setMotivo} linhas={3} maxLength={LIMITES.motivo} />
-        {erro && pergunta ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-      </PainelConfirmacao>
-      <PainelConfirmacao
-        visivel={confirmarAcesso === 'pausar'}
-        titulo="Pausar acesso até quitar?"
-        mensagem="O aluno continua entrando, mas vê só as cobranças em aberto. O acesso volta sozinho quando ele quitar as vencidas."
-        rotuloConfirmar="Pausar acesso"
-        rotuloCancelar="Voltar"
-        carregando={alterandoAcesso}
-        aoConfirmar={() => executarAcesso('pausar')}
-        aoCancelar={() => setConfirmarAcesso(null)}
-      />
-      <PainelConfirmacao
-        visivel={confirmarAcesso === 'reativar'}
-        titulo="Reativar acesso do aluno?"
-        mensagem="O aluno volta a acessar o aplicativo normalmente."
-        rotuloConfirmar="Reativar acesso"
-        rotuloCancelar="Voltar"
-        carregando={alterandoAcesso}
-        aoConfirmar={() => executarAcesso('reativar')}
-        aoCancelar={() => setConfirmarAcesso(null)}
-      />
+/** Cada data com 96 px cabe "05/10/2026" e "COMPETÊNCIA"; quatro numa linha pedem isto de largura (painel de 480, folha de 600). */
+const MINIMO_DA_DATA = 96;
+const QUATRO_DATAS = 4 * MINIMO_DA_DATA + 3 * espaco(2);
+/** Abaixo das quatro, duas por linha (celular): o mínimo maior impede a fileira de 3 + 1. */
+const MINIMO_DE_DUAS = 140;
 
-      {/* As folhas de cada ação abrem por cima do modal, que fica: "Cancelar" nelas volta à cobrança. */}
-      {porCima === 'cobrar' ? <FolhaDeAcoes titulo={`Cobrar ${nome}`} acoes={cobrar} aoFechar={voltar} /> : null}
-      {porCima === 'mais' ? <FolhaDeAcoes titulo="Mais ações" acoes={mais.map((a) => a && { ...a, aoTocar: () => depoisDoMenu(a.aoTocar) })} aoFechar={voltar} /> : null}
-      {porCima === 'baixa' ? (
-        <FolhaDaBaixa cobranca={cobranca} nome={nome} aoVoltar={abrirEmBaixa ? aoFechar : voltar} aoFechar={aoFechar} aoMudar={aoMudar} />
-      ) : null}
-      {porCima === 'renegociar' ? <FolhaRenegociar cobrancas={[cobranca]} aoFechar={aoFechar} aoCancelar={voltar} aoMudar={aoMudar} /> : null}
-      {porCima === 'vencimento' ? <FolhaMudarVencimento cobranca={cobranca} aoCancelar={voltar} aoFechar={aoFechar} aoMudar={aoMudar} /> : null}
-      {porCima === 'desconto' ? <FolhaDarDesconto cobranca={cobranca} aoCancelar={voltar} aoFechar={aoFechar} aoMudar={aoMudar} /> : null}
+/** Competência | Vencimento | Emissão | Pagamento, numa linha onde cabem as quatro; senão duas por linha. "—" sem a data. */
+function DatasDaCobranca({ cobranca }: { cobranca: CobrancaResponse }) {
+  const { fatorTexto } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const quatro = largura >= escalar(QUATRO_DATAS, fatorTexto);
+  const competencia = competenciaNaLista(cobranca);
+  return (
+    <View onLayout={aoMedir}>
+      <CamposEmLinha minimo={escalar(quatro ? MINIMO_DA_DATA : MINIMO_DE_DUAS, fatorTexto)}>
+        {/* A avulsa, a parcela do acordo e a do contrato fechado não têm competência: dizem o tipo, como a lista (30/11). */}
+        <CampoLeitura rotulo="Competência" valor={competencia.texto} numerico={competencia.numerico} />
+        <CampoLeitura rotulo="Vencimento" valor={dataParaTela(cobranca.vencimento)} numerico />
+        <CampoLeitura rotulo="Emissão" valor={dataParaTela(emissaoDaCobranca(cobranca))} numerico />
+        <CampoLeitura rotulo="Pagamento" valor={temBaixaRegistrada(cobranca) ? dataParaTela(cobranca.pagoEm) : null} numerico />
+      </CamposEmLinha>
     </View>
   );
 }
 
-/**
- * "Registrar pagamento" (baixa manual) numa folha por cima do modal, como "Mudar vencimento": data (até hoje), forma e
- * observação; o valor é sempre o do servidor. Sucesso fecha tudo e quem abriu recarrega.
- */
-function FolhaDaBaixa({ cobranca, nome, aoVoltar, aoFechar, aoMudar }: {
-  cobranca: CobrancaResponse; nome: string; aoVoltar: () => void; aoFechar: () => void; aoMudar: () => void;
-}) {
-  const [data, setData] = useState(dataParaTela(hojeEmBrasilia()));
-  const [forma, setForma] = useState<FormaDePagamento | null>('PIX_DIRETO');
-  const [observacao, setObservacao] = useState('');
-  const [tentou, setTentou] = useState(false);
-  const { enviando, erro, concluir } = useConcluir(aoMudar, aoFechar);
-  const hoje = hojeEmBrasilia();
-  const iso = dataDaTela(data);
-  const erroDaBaixa = validarBaixa({ data: iso ?? null, forma }, hoje);
-  const dataInvalida = tentou && (!iso || iso > hoje) ? erroDaBaixa : null;
-  const registrar = () => {
-    setTentou(true);
-    if (erroDaBaixa || !iso || !forma) return;
-    concluir(
-      () => registrarPagamentoManual(cobranca.id, { data: iso, forma, observacao: observacao.trim() || null, versao: cobranca.versao }),
-      'Pagamento registrado.',
-    );
-  };
-  return (
-    <Folha visivel titulo="Registrar pagamento" subtitulo={`${nome} · ${centavosParaTela(cobranca.valorCentavos)}`} aoFechar={aoVoltar}
-      statusDoRodape={erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : undefined}
-      rodape={(
-        <>
-          <Botao rotulo="Voltar" tipo="secundario" aoTocar={aoVoltar} desabilitado={enviando} />
-          <Botao rotulo="Registrar pagamento" aoTocar={registrar} carregando={enviando} />
-        </>
-      )}>
-      <Texto variante="suave">{origemDaCobranca(cobranca)}</Texto>
-      <CampoData rotulo="Data do pagamento" valor={data} aoMudar={setData} erro={dataInvalida} />
-      <Escolha rotulo="Forma de pagamento" opcoes={FORMAS_MANUAIS.map((f) => ({ valor: f.valor as FormaDePagamento | null, rotulo: f.rotulo }))}
-        valor={forma} aoMudar={setForma} />
-      <Campo rotulo="Observação (opcional)" valor={observacao} aoMudar={setObservacao} linhas={3} maxLength={LIMITES.observacao}
-        ajuda="Só a equipe vê; o aluno não." />
-    </Folha>
-  );
+/** Logo abaixo do título "Lembretes por e-mail". D15: sem o nome do responsável e sem prometer os dois canais. */
+function ParaQuemVaoOsLembretes({ lembretes }: { lembretes: LembretesDaCobranca }) {
+  return lembretes.paraResponsavel ? <Texto variante="suave">{LINHA_DOS_LEMBRETES}</Texto> : null;
 }
 
 /**
- * Lembretes por e-mail desta cobrança, numa lista compacta: o tipo e a data à esquerda, o selo da situação à direita.
+ * Lembretes por e-mail desta cobrança, numa lista compacta: o tipo e a data à esquerda, o selo da situação à direita. O
+ * título fica com quem chama (subtítulo no bloco "Cobrar o aluno", título do grupo fora do aberto).
  */
 function HistoricoDosLembretes({ lembretes }: { lembretes: LembretesDaCobranca }) {
   return (
@@ -633,38 +679,49 @@ function HistoricoDosLembretes({ lembretes }: { lembretes: LembretesDaCobranca }
 }
 
 /**
- * Link dentro da frase (o motivo e o caminho na mesma linha) que sai do modal para outra tela: na web é `<a href>`
- * (Ctrl+clique abre outra guia); o clique simples passa pela guarda de saída, fecha o modal e navega (`aoAbrir`). O
+ * Link dentro da frase (o motivo e o caminho na mesma linha) que sai da folha para outra tela: na web é `<a href>`
+ * (Ctrl+clique abre outra guia); o clique simples passa pela guarda de saída, fecha a casca e navega (`aoAbrir`). O
  * `LinkTexto` não fecha a folha, por isso este. Link no meio do texto dispensa o alvo de 44 px (WCAG 2.5.8, exceção "inline").
  */
 function LinkNaFrase({ texto, rotulo, href, aoAbrir }: { texto: string; rotulo: string; href: Href; aoAbrir: () => void }) {
   const { cores } = useTema();
   return (
-    <Texto variante="pequeno" accessibilityRole="link" accessibilityLabel={rotulo} cor={cores.texto} style={[estilos.sublinhado, estilos.forte]} {...propsDeLink(href, aoAbrir)}>
+    <Texto variante="suave" accessibilityRole="link" accessibilityLabel={rotulo} cor={cores.texto} style={[estilos.sublinhado, estilos.forte]} {...propsDeLink(href, aoAbrir)}>
       {texto}
     </Texto>
   );
 }
 
+/** Um grupo de detalhes: título de seção e os campos, separado do anterior por um fio. */
+function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <View style={estilos.grupo}>
+      <Divisor />
+      <Texto variante="secao" nivel={3}>{titulo}</Texto>
+      {children}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
-  // Entre grupos o dobro do vão de dentro deles (P2): cabeça, valor, ações, linha do tempo e blocos.
-  corpo: { gap: espaco(3) },
-  cabeca: { gap: espaco(0.5) },
-  topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5), flexWrap: 'wrap' },
-  selos: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espaco(0.5) },
-  subtitulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75) },
-  id: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.25) },
-  identidade: { gap: espaco(1.5) },
-  valor: { gap: espaco(0.25) },
   aMao: { gap: espaco(0.5) },
+  coluna: { gap: espaco(2) },
+  grupo: { gap: espaco(1.5) },
+  topo: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1.5) },
   quem: { flex: 1, gap: 2, minWidth: 0 },
+  selos: { alignItems: 'flex-end', gap: espaco(0.5) },
+  valor: { gap: espaco(0.25) },
   forte: { fontFamily: fontes.semi },
   sublinhado: { textDecorationLine: 'underline' },
-  // O link da ficha fica na altura do texto (o alvo de 44 px vem do `minHeight`).
-  alvoDoLink: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  duasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
-  coluna: { flex: 1, minWidth: 0, gap: espaco(3) },
-  umaColuna: { gap: espaco(3) },
+  // O link do nome fica na altura do texto (o alvo de 44 px vem do `minHeight`, sem empurrar o CPF e a origem para longe).
+  alvoDoLink: { minHeight: ALVO_TOQUE, justifyContent: 'center', alignSelf: 'flex-start' },
+  linhaComLink: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5) },
+  encolher: { flexShrink: 1 },
   lembretes: { gap: espaco(1) },
   lembrete: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
+  id: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  duasLinhas: { width: '100%', gap: espaco(1) },
+  par: { flexDirection: 'row', gap: espaco(1) },
+  // Metade da linha cada (o motivo de uma desabilitada fica sob ela, dentro da mesma metade).
+  meiaLargura: { flex: 1, minWidth: 0 },
 });

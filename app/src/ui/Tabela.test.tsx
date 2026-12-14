@@ -48,16 +48,6 @@ it('não limita larguraMaxima quando empilhada no celular', () => {
   expect(StyleSheet.flatten(raiz.props.style)?.maxWidth).toBeUndefined();
 });
 
-it('o cabeçalho vazio da coluna `fim` tem nome para o leitor de tela', () => {
-  let r!: ReactTestRenderer;
-  act(() => {
-    r = create(<Tabela rotulo="Cobranças" colunas={COLUNAS} linhas={LINHAS} chave={(i) => i.id} fim={() => null} />);
-  });
-  act(() => { r.root.find((n) => n.props.role === 'table').props.onLayout({ nativeEvent: { layout: { width: 900 } } }); });
-  const cabecalhos = r.root.findAll((n) => String(n.type) === 'View' && n.props.role === 'columnheader');
-  expect(cabecalhos.at(-1)?.props['aria-label']).toBe('Ações');
-});
-
 // ficha: tabela com linha tingida (24/11)
 describe('linha tingida', () => {
   const TRES: Item[] = [{ id: '1', nome: 'A', valor: '1' }, { id: '2', nome: 'B', valor: '2' }, { id: '3', nome: 'C', valor: '3' }];

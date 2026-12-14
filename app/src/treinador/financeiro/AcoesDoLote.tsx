@@ -1,6 +1,6 @@
-import { Copy, RotateCw } from 'lucide-react-native';
+import { Ban, Copy, Download, Ellipsis, Handshake, Link2, MessageCircle, RotateCw } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse } from '../../api/financeiroTipos';
 import { cancelarCobrancasEmLote, exportarCobrancasSelecionadas, gerarLinksEmLote } from '../../api/rotas';
@@ -9,6 +9,7 @@ import {
 } from '../../dominio/acoesEmLote';
 import { hojeEmBrasilia, LIMITES, problemaDoLote, referenciaDaCobranca, totalDoLote } from '../../dominio/financeiro';
 import { centavosParaTela } from '../../dominio/formatos';
+import { motivoDeLoteComAlunosDiferentes, motivoDeRenegociarOLoteDesabilitado } from '../../dominio/renegociar';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -21,33 +22,50 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
+import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { baixarCsv } from './baixarCsv';
 import { copiarTexto } from './comum';
 import { MarcaDoResultado } from './FolhaDoLote';
 
 const quantas = (n: number) => (n === 1 ? '1 cobrança' : `${n} cobranças`);
 
-export type OcupacaoDoLote = AcaoDoLote | 'EXPORTAR' | null;
-
 /**
- * As ações em lote que não são a baixa (cancelar, gerar os links de pagamento e exportar em CSV), para a barra de seleção e
- * para o ⋯ de cada linha (uma lista de uma cobrança só). Cancelar pede o `PainelConfirmacao` destrutivo (motivo opcional, não
- * tem volta), que quem chama põe na tela (`painel`). Cancelar e link entregam o resultado de cada uma, na ordem do pedido, a
- * `aoResultado` (falha parcial nunca aparece como sucesso); as canceladas vão também a `aoCancelar`, que as tira da seleção.
- * O segundo toque chega antes de a tela redesenhar (o `ocupado` do estado ainda é o velho): sem a trava sairiam dois pedidos
- * (dois cancelamentos, links pedidos duas vezes, dois CSVs). Uma trava para as três ações.
+ * As ações em lote que não são a baixa (Fase 1 do financeiro), num menu secundário ao lado do "Revisar pagamentos" (o único
+ * primário da barra): cancelar (`PainelConfirmacao` destrutivo, motivo opcional, não tem volta), gerar os links de pagamento
+ * (só com o recebimento online ligado na plataforma) e exportar as selecionadas em CSV. A seleção é a mesma do lote de
+ * baixa (só em aberto, que é o que as três aceitam). Cancelar e link mostram o resultado de cada uma, na ordem do pedido;
+ * falha parcial nunca aparece como sucesso. Quem chamou recebe as canceladas (`aoCancelar`), que saem da seleção, e mostra
+ * o resultado (`aoResultado` + `FolhaDoResultadoDaAcao`): esta barra some quando a seleção esvazia. "Renegociar" (D14) só
+ * entrega a seleção a quem chamou (`aoRenegociar`), que abre a `FolhaRenegociar` fora desta barra pelo mesmo motivo.
  */
-export function useAcoesEmLote({ aoCancelar, aoResultado }: {
+export function AcoesDoLote({ lote, comLink, comExportar = true, aoCancelar, aoRenegociar, aoWhatsApp, aoResultado, estilo }: {
+  lote: readonly CobrancaResponse[];
+  comLink: boolean;
+  /** Falso para o perfil com a trava "Só os próprios alunos": a API fecha a exportação a ele (`podeChamarApi`). */
+  comExportar?: boolean;
   aoCancelar: (cancelados: string[]) => void;
+  /** Abre a renegociação com a seleção de agora (as que não podem entrar são explicadas na primeira etapa). */
+  aoRenegociar?: (selecao: CobrancaResponse[]) => void;
+  /** Abre a fila de lembretes pelo WhatsApp (30/11) com a seleção de agora; quem chama ordena como a lista. */
+  aoWhatsApp?: (selecao: CobrancaResponse[]) => void;
   aoResultado: (resultado: ResultadoDaAcao) => void;
+  /** O estilo dos botões da barra (no celular, crescer para a fileira ocupar a largura). */
+  estilo?: StyleProp<ViewStyle>;
 }) {
   const { avisar } = useAviso();
-  const [cancelando, setCancelando] = useState<readonly CobrancaResponse[] | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState('');
-  const [ocupado, setOcupado] = useState<OcupacaoDoLote>(null);
+  const [ocupado, setOcupado] = useState<AcaoDoLote | 'EXPORTAR' | null>(null);
   const [erro, setErro] = useState<unknown>(null);
+  // O segundo toque chega antes de a tela redesenhar (o `ocupado` do estado ainda é o velho): sem a trava sairiam dois
+  // pedidos (dois cancelamentos, links pedidos duas vezes, dois CSVs). Uma trava para as três ações.
   const trava = useRef(false);
-  const comecar = (acao: Exclude<OcupacaoDoLote, null>) => {
+  const n = lote.length;
+  const problema = problemaDoLote(n);
+  // O aviso vem antes de abrir a folha: item apagado com o motivo no lugar da explicação (Kiwify, e alunos diferentes).
+  const semRenegociar = motivoDeRenegociarOLoteDesabilitado(lote) ?? motivoDeLoteComAlunosDiferentes(lote);
+  const comecar = (acao: AcaoDoLote | 'EXPORTAR') => {
     if (trava.current) return false;
     trava.current = true;
     setOcupado(acao);
@@ -58,22 +76,15 @@ export function useAcoesEmLote({ aoCancelar, aoResultado }: {
     setOcupado(null);
   };
 
-  const pedirCancelamento = (lista: readonly CobrancaResponse[]) => {
-    if (problemaDoLote(lista.length)) return;
-    setMotivo('');
-    setErro(null);
-    setCancelando([...lista]);
-  };
-
   const cancelar = () => {
-    if (!cancelando || problemaDoLote(cancelando.length) || !comecar('CANCELAR')) return;
-    const enviadas = [...cancelando];
+    if (problema || !comecar('CANCELAR')) return;
+    const enviadas = [...lote];
     setErro(null);
     cancelarCobrancasEmLote({ itens: enviadas.map((c) => ({ cobrancaId: c.id, versao: c.versao })), motivo: motivo.trim() || null }).then(
       ({ resultados }) => {
         const resumo = resumoDaAcaoEmLote('CANCELAR', enviadas.map((c) => c.id), resultados);
         terminar();
-        setCancelando(null);
+        setCancelando(false);
         aoResultado({ acao: 'CANCELAR', resumo, enviadas });
         aoCancelar(resumo.itens.filter((i) => i.ok).map((i) => i.cobrancaId));
       },
@@ -82,9 +93,9 @@ export function useAcoesEmLote({ aoCancelar, aoResultado }: {
     );
   };
 
-  const gerarLinks = (lista: readonly CobrancaResponse[]) => {
-    if (problemaDoLote(lista.length) || !comecar('LINK')) return;
-    const enviadas = [...lista];
+  const gerarLinks = () => {
+    if (!comecar('LINK')) return;
+    const enviadas = [...lote];
     gerarLinksEmLote({ cobrancaIds: enviadas.map((c) => c.id) }).then(
       ({ resultados }) => {
         terminar();
@@ -94,33 +105,48 @@ export function useAcoesEmLote({ aoCancelar, aoResultado }: {
     );
   };
 
-  const exportar = (lista: readonly CobrancaResponse[]) => {
-    if (problemaDoLote(lista.length) || !comecar('EXPORTAR')) return;
-    const n = lista.length;
-    exportarCobrancasSelecionadas({ cobrancaIds: lista.map((c) => c.id) })
+  const exportar = () => {
+    if (!comecar('EXPORTAR')) return;
+    exportarCobrancasSelecionadas({ cobrancaIds: lote.map((c) => c.id) })
       .then((texto) => baixarCsv(nomeDoCsvDasSelecionadas(hojeEmBrasilia()), texto))
       .then(() => avisar(textoDaExportacaoDasSelecionadas(n), 'sucesso'), (e: unknown) => avisar(textoDoErro(e), 'perigo'))
       .finally(terminar);
   };
 
-  const n = cancelando?.length ?? 0;
-  const painel = (
-    <PainelConfirmacao visivel={!!cancelando} perigo titulo={`Cancelar ${quantas(n)}?`}
-      mensagem={`${n === 1 ? 'A cobrança deixa' : `As ${n} cobranças deixam`} de valer e ${n === 1 ? 'sai' : 'saem'} das contas de recebimento. Soma dos valores: ${centavosParaTela(totalDoLote(cancelando ?? [])).replace('R$ ', 'R$\u00a0')}. Não tem volta: para cobrar de novo, gere outra cobrança.`}
-      rotuloConfirmar={`Cancelar ${quantas(n)}`} rotuloCancelar="Voltar" carregando={ocupado === 'CANCELAR'}
-      aoConfirmar={cancelar} aoCancelar={() => { if (ocupado !== 'CANCELAR') setCancelando(null); }}>
-      <Campo rotulo="Motivo (opcional)" valor={motivo} aoMudar={setMotivo} linhas={2} maxLength={LIMITES.motivo}
-        ajuda={n === 1 ? 'Só a equipe vê; o aluno não.' : 'Vai para todas. Só a equipe vê; o aluno não.'} />
-      {erro ? (
-        <>
-          <MensagemErro texto={textoDoErro(erro)} erro={erro} />
-          <Texto variante="suave">Nada foi cancelado por este envio.</Texto>
-        </>
+  return (
+    <>
+      <Botao rotulo="Mais ações" tipo="secundario" Icone={Ellipsis} carregando={ocupado === 'LINK' || ocupado === 'EXPORTAR'}
+        desabilitado={!!problema} motivo={problema ?? undefined} aoTocar={() => setMenu(true)} style={estilo} />
+      {menu ? (
+        <FolhaDeAcoes titulo={`Ações com ${quantas(n)}`} aoFechar={() => setMenu(false)} acoes={[
+          comLink && { rotulo: 'Gerar links de pagamento', detalhe: 'Um link da InfinitePay para cada uma, para você mandar ao aluno.', Icone: Link2, aoTocar: gerarLinks },
+          !!aoWhatsApp && {
+            rotulo: 'Enviar lembrete pelo WhatsApp', detalhe: 'Abre um por vez, na ordem da lista, com o lembrete pronto.', Icone: MessageCircle,
+            aoTocar: () => aoWhatsApp([...lote]),
+          },
+          comExportar && { rotulo: 'Exportar selecionadas', detalhe: 'Baixa um CSV só com estas cobranças.', Icone: Download, aoTocar: exportar },
+          !!aoRenegociar && {
+            rotulo: 'Renegociar', detalhe: semRenegociar ?? 'Junta as cobranças de um aluno num acordo, em parcelas.', Icone: Handshake,
+            desabilitado: !!semRenegociar, aoTocar: () => aoRenegociar([...lote]),
+          },
+          { rotulo: 'Cancelar cobranças', detalhe: 'Deixam de valer. Não tem volta.', Icone: Ban, perigo: true, aoTocar: () => { setMotivo(''); setErro(null); setCancelando(true); } },
+        ]} />
       ) : null}
-    </PainelConfirmacao>
+      <PainelConfirmacao visivel={cancelando} perigo titulo={`Cancelar ${quantas(n)}?`}
+        mensagem={`${n === 1 ? 'A cobrança deixa' : `As ${n} cobranças deixam`} de valer e ${n === 1 ? 'sai' : 'saem'} das contas de recebimento. Soma dos valores: ${centavosParaTela(totalDoLote(lote)).replace('R$ ', 'R$\u00a0')}. Não tem volta: para cobrar de novo, gere outra cobrança.`}
+        rotuloConfirmar={`Cancelar ${quantas(n)}`} rotuloCancelar="Voltar" carregando={ocupado === 'CANCELAR'}
+        aoConfirmar={cancelar} aoCancelar={() => { if (ocupado !== 'CANCELAR') setCancelando(false); }}>
+        <Campo rotulo="Motivo (opcional)" valor={motivo} aoMudar={setMotivo} linhas={2} maxLength={LIMITES.motivo}
+          ajuda="Vai para todas. Só a equipe vê; o aluno não." />
+        {erro ? (
+          <>
+            <MensagemErro texto={textoDoErro(erro)} erro={erro} />
+            <Texto variante="suave">Nada foi cancelado por este envio.</Texto>
+          </>
+        ) : null}
+      </PainelConfirmacao>
+    </>
   );
-
-  return { ocupado, pedirCancelamento, gerarLinks, exportar, painel };
 }
 
 export interface ResultadoDaAcao { acao: AcaoDoLote; resumo: ResumoDaAcaoEmLote; enviadas: CobrancaResponse[] }

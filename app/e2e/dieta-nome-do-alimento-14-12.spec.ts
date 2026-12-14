@@ -55,8 +55,9 @@ async function abrirEditor(page: Page, largura: number, tema: 'CLARO' | 'ESCURO'
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes')).toBeVisible();
-  // No celular as refeições começam fechadas; no PC a primeira já está no inspetor.
-  if (largura < 1280) await page.getByRole('button', { name: 'Abrir 12:00 · Almoço' }).click();
+  // A única refeição já abre (no celular, empilhada e aberta; no PC, no inspetor): os itens estão à vista.
+  if (largura < 1280) await expect(page.getByRole('button', { name: 'Fechar 12:00 · Almoço' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mais ações de Arroz fictício' })).toBeVisible();
   return api;
 }
 
