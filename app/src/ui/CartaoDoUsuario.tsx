@@ -4,15 +4,16 @@ import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
+import { inteiroComMilhar } from '../dominio/formatos';
 import { iniciais } from '../dominio/fotoDePerfil';
-import { naConta } from '../dominio/gruposDoMenu';
+import { itemAtivo, naConta } from '../dominio/gruposDoMenu';
 import { itensDoMenuDoUsuario, type IdDoItemDoMenu } from '../dominio/menuDoUsuario';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { ConfirmarSaida } from './ConfirmarSaida';
 import { useSaidaGuardada } from './GuardaDeSaida';
-import { useDicaNoMenu, useMenuLateral } from './Navegacao';
+import { useDicaNoMenu, useMenuLateral, type ItemMenu } from './Navegacao';
 import { useAlvoDoPasseio } from './Passeio';
 import { sobre } from './sobre';
 import { propsDeLink } from './propsDeLink';
@@ -30,22 +31,43 @@ export const ICONES_DO_MENU: Record<IdDoItemDoMenu, LucideIcon> = {
   sair: LogOut,
 };
 
+/** Uma linha do menu da conta: um atalho (Configurações, Ajuda, Novidades) ou um item da conta. `href` nulo = Sair. */
+interface LinhaDoMenu {
+  id: string;
+  rotulo: string;
+  href: Href | null;
+  Icone: LucideIcon;
+  /** A tela aberta é a desta linha (ou uma das telas dela). */
+  atual: boolean;
+  contagem?: { numero: number; descricao: string };
+  /** Primeira linha da conta depois dos atalhos, ou Sair: leva o divisor em cima. */
+  divisor: boolean;
+}
+
 /**
  * Conta de quem está logado, no rodapé fixo do menu lateral da web (guia de 11/11, D3). Menu aberto: as iniciais, o nome
- * (longo trunca com reticências), o perfil na equipe e a seta. Minimizado: só as iniciais, com o nome na dica. Trilho:
- * as iniciais com "Conta" embaixo. Fica realçado nas telas da conta. Abre o menu de sempre (Meus dados, Segurança,
- * Assinatura e faturas, Marca para o Administrador, Ajustes, Sair, conforme a permissão): para cima no menu aberto e para
- * o lado nos estreitos, sempre dentro da janela. Fecha com Esc (o foco volta ao botão) e com clique fora; setas escolhem e
- * Enter abre. Sair pede a confirmação de sempre. Sem foto: buscar a imagem aqui seria uma chamada a mais em toda tela.
+ * (longo trunca com reticências), o perfil na equipe, o número do `sinal` (novidades não vistas) e a seta. Minimizado: só
+ * as iniciais, com o nome na dica. Trilho: as iniciais com "Conta" embaixo. Nos dois, o `sinal` vira um ponto no avatar, e
+ * o nome acessível sempre o diz ("Conta de Ana, 4 novidades"). Fica realçado (e com `aria-current`) nas telas da conta e
+ * nas dos `atalhos`. Abre o menu: os `atalhos` (Configurações, Ajuda e Novidades, 14/12) no alto, um divisor, os itens da
+ * conta (Meus dados, Segurança, Assinatura e faturas, Marca para o Administrador, Aparência e preferências, conforme a
+ * permissão), outro divisor e Sair; a linha da tela aberta leva a barrinha e o `aria-current`. Abre para cima no menu aberto
+ * e para o lado nos estreitos, sempre dentro da janela. Fecha com Esc (o foco volta ao botão) e com clique fora; setas
+ * escolhem e Enter abre. Sair pede a confirmação de sempre. Sem foto: buscar a imagem aqui seria uma chamada a mais em toda tela.
  */
-export function CartaoDoUsuario() {
+export function CartaoDoUsuario({ atalhos = [], sinal }: {
+  /** Itens do menu lateral que moram no menu da conta (já filtrados pela permissão, com a contagem de cada um). */
+  atalhos?: readonly ItemMenu[];
+  /** O que o cartão avisa (o número de novidades não vistas); zero não aparece. */
+  sinal?: { numero: number; descricao: string };
+}) {
   const { usuario, perfilEquipe, pode } = useSessao();
   const administrador = !!perfilEquipe?.acessoTotal;
-  const { cores } = useTema();
+  const { cores, marcaPeca } = useTema();
   const { recolhido, trilho, esconderDica } = useMenuLateral();
   const soIcone = recolhido && !trilho;
   const nome = usuario?.nome?.trim() || '—';
-  const realce = naConta(usePathname());
+  const caminho = usePathname();
   const [aberto, setAberto] = useState(false);
   const [ativo, setAtivo] = useState(-1);
   const [saindo, setSaindo] = useState(false);
@@ -57,18 +79,42 @@ export function CartaoDoUsuario() {
     botaoRef.current = n;
     alvo(n);
   }, [alvo]);
-  const itens = itensDoMenuDoUsuario(pode, administrador);
+  const casa = (base: string) => caminho === base || caminho.startsWith(`${base}/`);
+  const itensDaConta = itensDoMenuDoUsuario(pode, administrador);
+  const linhas: LinhaDoMenu[] = [
+    ...atalhos.map((a) => ({
+      id: a.caminho,
+      rotulo: a.rotulo,
+      href: a.href,
+      Icone: a.Icone,
+      atual: itemAtivo(a, caminho, true),
+      contagem: a.contagem && a.contagem.numero > 0 ? a.contagem : undefined,
+      divisor: false,
+    })),
+    ...itensDaConta.map((item, i) => ({
+      id: item.id,
+      rotulo: item.rotulo,
+      href: item.href as Href | null,
+      Icone: ICONES_DO_MENU[item.id],
+      atual: item.href !== null && casa(item.href),
+      divisor: item.href === null || (i === 0 && atalhos.length > 0),
+    })),
+  ];
+  const realce = naConta(caminho) || linhas.some((l) => l.atual);
+  const numero = sinal && sinal.numero > 0 ? sinal.numero : 0;
+  // Começa por "Conta", o rótulo visível no trilho (WCAG 2.5.3), e contém o nome, o visível no menu aberto.
+  const nomeAcessivel = numero > 0 ? `Conta de ${nome}, ${inteiroComMilhar(numero)} ${sinal?.descricao}` : `Conta de ${nome}`;
 
   const { confirmar } = useSaidaGuardada();
   const fechar = () => {
     setAberto(false);
     setAtivo(-1);
   };
-  const escolher = (id: IdDoItemDoMenu, href: string | null) => {
+  const escolher = (href: Href | null) => {
     fechar();
     // Sair da conta tem a própria pergunta (que já avisa de alteração não salva): passar pela guarda perguntaria duas vezes.
     if (href === null) setSaindo(true);
-    else confirmar(() => router.navigate(href as Href));
+    else confirmar(() => router.navigate(href));
   };
 
   useCliqueFora(caixa, aberto, fechar);
@@ -84,24 +130,33 @@ export function CartaoDoUsuario() {
       return true;
     }
     if (key === 'ArrowDown' || key === 'ArrowUp') {
-      setAtivo((a) => (key === 'ArrowDown' ? (a + 1) % itens.length : (a <= 0 ? itens.length : a) - 1));
+      setAtivo((a) => (key === 'ArrowDown' ? (a + 1) % linhas.length : (a <= 0 ? linhas.length : a) - 1));
       return true;
     }
     if (key === 'Enter' && ativo >= 0) {
-      escolher(itens[ativo].id, itens[ativo].href);
+      escolher(linhas[ativo].href);
       return true;
     }
     return undefined;
   });
+
+  const selo = numero > 0 && !recolhido ? (
+    <View aria-hidden style={[estilos.contagem, { borderColor: cores.divisor }]}>
+      <Texto numerico style={[estilos.textoContagem, { color: cores.texto }]}>{inteiroComMilhar(numero)}</Texto>
+    </View>
+  ) : null;
 
   return (
     <View ref={caixa} style={estilos.caixa}>
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        // Começa por "Conta", o rótulo visível no trilho (WCAG 2.5.3), e contém o nome, o visível no menu aberto.
-        accessibilityLabel={`Conta de ${nome}`}
+        accessibilityLabel={nomeAcessivel}
         accessibilityState={{ expanded: aberto, selected: realce }}
+        // Botão de menu (APG): a web só recebe o estado pelos atributos ARIA, como no recolher da barra.
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        aria-current={realce ? true : undefined}
         onPress={() => {
           esconderDica?.();
           if (aberto) fechar();
@@ -114,8 +169,11 @@ export function CartaoDoUsuario() {
           realce && { backgroundColor: cores.superficie2 },
           (aberto || sobre(estado)) && { backgroundColor: cores.sobre },
         ]}>
+        {realce ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
         <View aria-hidden style={[estilos.avatar, { backgroundColor: cores.superficie3, borderColor: cores.divisor }]}>
           <Texto style={[estilos.iniciais, { color: cores.texto }]}>{iniciais(usuario?.nome)}</Texto>
+          {/* Recolhido e trilho não têm lugar para o número: o ponto avisa, como nos itens do menu. */}
+          {numero > 0 && recolhido ? <View style={[estilos.ponto, { backgroundColor: cores.atencao, borderColor: cores.fundo }]} /> : null}
         </View>
         {soIcone ? null : trilho ? (
           <Texto numberOfLines={1} style={[estilos.rotuloTrilho, { color: realce ? cores.texto : cores.textoSuave }]}>Conta</Texto>
@@ -125,6 +183,7 @@ export function CartaoDoUsuario() {
               <Texto numberOfLines={1} style={estilos.nome}>{nome}</Texto>
               <Texto variante="pequeno" numberOfLines={1}>{perfilEquipe?.nome ?? '—'}</Texto>
             </View>
+            {selo}
             <ChevronUp size={16} color={cores.textoSuave} strokeWidth={2} />
           </>
         )}
@@ -136,30 +195,40 @@ export function CartaoDoUsuario() {
             <Texto variante="pequeno" numberOfLines={1}>{perfilEquipe?.nome ?? '—'}</Texto>
           </View>
           <View accessibilityRole="menu" accessibilityLabel="Conta">
-            {itens.map((item, i) => {
-              const Icone = ICONES_DO_MENU[item.id];
-              const perigo = item.id === 'sair';
+            {linhas.map((linha, i) => {
+              const perigo = linha.href === null;
+              const { href, contagem } = linha;
               return (
-                <View key={item.id}>
-                  {perigo ? <View style={[estilos.separador, { backgroundColor: cores.divisor }]} /> : null}
+                <View key={linha.id}>
+                  {linha.divisor ? <View style={[estilos.separador, { backgroundColor: cores.divisor }]} /> : null}
                   <Pressable
                     accessibilityRole="menuitem"
-                    {...(item.href !== null
-                      ? propsDeLink(item.href as Href, () => escolher(item.id, item.href))
-                      : { onPress: () => escolher(item.id, item.href) })}
+                    {...(contagem ? { accessibilityLabel: `${linha.rotulo}, ${inteiroComMilhar(contagem.numero)} ${contagem.descricao}` } : null)}
+                    aria-current={linha.atual ? 'page' : undefined}
+                    {...(href !== null ? propsDeLink(href, () => escolher(href)) : { onPress: () => escolher(null) })}
                     onPress={(evento) => {
                       // Ctrl/Cmd+clique abre outra guia e o menu ficava aberto por cima da tela.
-                      if (item.href !== null && deixarParaONavegador(evento as unknown as CliqueDoNavegador)) {
+                      if (href !== null && deixarParaONavegador(evento as unknown as CliqueDoNavegador)) {
                         fechar();
                         return;
                       }
-                      if (item.href !== null) propsDeLink(item.href as Href, () => escolher(item.id, item.href)).onPress(evento);
-                      else escolher(item.id, item.href);
+                      if (href !== null) propsDeLink(href, () => escolher(href)).onPress(evento);
+                      else escolher(null);
                     }}
                     onHoverIn={() => setAtivo(i)}
-                    style={(estado) => [estilos.item, (i === ativo || sobre(estado)) && { backgroundColor: cores.sobre }]}>
-                    <Icone size={18} color={perigo ? cores.perigo : cores.textoSuave} strokeWidth={2} />
-                    <Texto style={[estilos.rotulo, perigo && { color: cores.perigo }]}>{item.rotulo}</Texto>
+                    style={(estado) => [
+                      estilos.item,
+                      linha.atual && { backgroundColor: cores.superficie2 },
+                      (i === ativo || sobre(estado)) && { backgroundColor: cores.sobre },
+                    ]}>
+                    {linha.atual ? <View aria-hidden style={[estilos.indicador, { backgroundColor: marcaPeca }]} /> : null}
+                    <linha.Icone size={18} color={perigo ? cores.perigo : linha.atual ? cores.texto : cores.textoSuave} strokeWidth={2} />
+                    <Texto style={[estilos.rotulo, perigo && { color: cores.perigo }]}>{linha.rotulo}</Texto>
+                    {contagem ? (
+                      <View aria-hidden style={[estilos.contagem, { borderColor: cores.divisor }]}>
+                        <Texto numerico style={[estilos.textoContagem, { color: cores.texto }]}>{inteiroComMilhar(contagem.numero)}</Texto>
+                      </View>
+                    ) : null}
                   </Pressable>
                 </View>
               );
@@ -187,9 +256,16 @@ const estilos = StyleSheet.create({
   cartaoTrilho: { flexDirection: 'column', justifyContent: 'center', gap: 2, paddingHorizontal: 0 },
   avatar: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   iniciais: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 16 },
+  // Ponto do recolhido e do trilho, no canto do avatar: o mesmo do ícone dos itens do menu (`ui/Navegacao`).
+  ponto: { position: 'absolute', right: -3, top: -3, width: 9, height: 9, borderRadius: 5, borderWidth: 1 },
   textos: { flex: 1, minWidth: 0 },
   nome: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 18 },
   rotuloTrilho: { alignSelf: 'stretch', textAlign: 'center', fontSize: 12, lineHeight: 16, fontFamily: fontes.medio },
+  // Contagem: a pílula neutra dos itens do menu aberto (`ui/Navegacao`), texto principal com contorno `divisor`.
+  contagem: { marginLeft: 'auto', minWidth: 22, height: 20, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  textoContagem: { fontFamily: fontes.semi, fontSize: 12, lineHeight: 16 },
+  // Barrinha da tela aberta (3 × 16, `marcaPeca`), como a do item ativo do menu lateral.
+  indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   menu: {
     position: 'absolute',
     borderWidth: 1,

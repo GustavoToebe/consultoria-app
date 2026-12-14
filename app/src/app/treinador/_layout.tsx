@@ -33,7 +33,7 @@ import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
  * (10/12): os modelos moram no Planejamento e os ajustes (Equipe, Auditoria, Importação, Layouts...) em Configurações, que
- * fica no rodapé do menu com a Ajuda e as Novidades. No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
+ * fica com a Ajuda e as Novidades no menu da conta (web, 14/12; no tablet nativo, no rodapé do menu). No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
  * fio). A barra do celular leva Início, Alunos, Planejamento, Biblioteca e Perfil; o resto abre pelo Início (Atualizações) ou
  * pelo Perfil, que tem os atalhos, Configurações, Ajuda e Novidades.
  */
@@ -110,6 +110,11 @@ export default function LayoutTreinador() {
     if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
     return i;
   };
+  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
+  // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12), com o número das novidades também no cartão. O
+  // tablet nativo, sem o cartão, os mantém no rodapé do menu lateral; a busca e o celular não mudam.
+  const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];
+  const sinalDaConta={numero:naoVistas,descricao:naoVistas===1?'novidade':'novidades'};
   return (
     <Navigator><GuardaDePapel papel="TREINADOR"><GuardaDeSaida>
       {/* Passeio pelo menu no primeiro acesso (depois dos termos, que a GuardaDePapel cobra); revisto pela Ajuda. */}
@@ -127,8 +132,8 @@ export default function LayoutTreinador() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
-        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario /></> : undefined}
-          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
+        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} sinal={sinalDaConta} /></> : undefined}
+          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>

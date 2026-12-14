@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { botaoDaConta, menuDaConta } from './menuDaConta';
 
 /**
  * Novidades do painel (página, selo do menu e janela de entrada) com as novidades FICTÍCIAS do build do e2e
@@ -143,14 +144,24 @@ for (const largura of [390, 1280]) {
     test('selo do menu conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
+      // Na web o item mora no menu da conta (14/12): o cartão diz o número e o item, o selo de contagem.
+      if (largura >= 1024) {
+        await expect(botaoDaConta(page)).toHaveAccessibleName(/, 4 novidades$/);
+        await botaoDaConta(page).click();
+        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
+      }
       await page.goto('/treinador/novidades');
       await expect(titulo(page)).toBeVisible();
       await page.getByRole('button', { name: 'Marcar todas como vistas' }).click();
       await expect.poll(() => [...new Set(servidor.enviadas.flat())].sort()).toEqual([...PUBLICADAS].sort());
       await expect(page.getByText('Você já viu todas.')).toBeVisible();
       await expect(page.getByText('Novo', { exact: true })).toHaveCount(0);
-      if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades', exact: true })).toBeVisible();
+      if (largura >= 1024) {
+        await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
+        await botaoDaConta(page).click();
+        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true })).toBeVisible();
+      }
     });
 
     test('cada novidade conta como vista quando aparece na tela, a de baixo só depois de rolar', async ({ page }) => {

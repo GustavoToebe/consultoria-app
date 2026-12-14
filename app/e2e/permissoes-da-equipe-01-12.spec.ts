@@ -4,6 +4,7 @@ import type { PerfilEquipe } from '../src/api/equipeTipos';
 import type { AlunoDetalhe, ConteudoMobilidadeApi, EuResponse, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { CATALOGO_DE_EXEMPLO } from '../src/dominio/catalogoDePermissoes.exemplo';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { botaoDaConta, menuDaConta } from './menuDaConta';
 import { fixarHoje } from './aluno';
 import { focarPeloTecladoComAnel } from './anelDeFoco';
 import {
@@ -355,8 +356,10 @@ test.describe('perfil com a trava "Só os próprios alunos": o que a API fecha s
     await page.goto('/treinador/equipe?aba=membros');
     await expect(page.getByRole('tab', { name: 'Membros' })).toBeVisible();
     for (const nome of ['Números', 'Auditoria', 'Importação']) await expect(page.getByRole('link', { name: nome, exact: true })).toHaveCount(0);
-    // 10/12: a Equipe mora em Configurações; a engrenagem do rodapé do menu continua à vista.
-    await expect(page.getByRole('link', { name: 'Configurações', exact: true })).toBeVisible();
+    // 10/12: a Equipe mora em Configurações; desde 14/12 ela fica no menu da conta e continua lá para este perfil.
+    await botaoDaConta(page).click();
+    await expect(menuDaConta(page).getByRole('menuitem', { name: 'Configurações', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
     // Nenhum perfil com a trava que ele possa dar: "Convidar membro" some (a API recusaria com 403).
     await expect(page.getByRole('button', { name: 'Convidar membro' })).toHaveCount(0);
 

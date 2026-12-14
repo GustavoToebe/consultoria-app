@@ -250,8 +250,8 @@ export function posicaoNoMenu(caminho: string, menu: readonly LugarNoMenu[] = ME
 }
 
 /**
- * Telas abertas pelo menu da conta (rodapé do menu lateral): com elas abertas o botão da conta fica realçado. Configurações
- * não entra (10/12): tem a engrenagem própria no rodapé, que acende sozinha.
+ * Telas da conta (as do menu da conta, no rodapé do menu lateral): com elas abertas o botão da conta fica realçado.
+ * Configurações, Ajuda e Novidades não entram: o cartão as acende pelos próprios atalhos (`ui/CartaoDoUsuario`, 14/12).
  */
 export const TELAS_DA_CONTA: readonly string[] = ['/treinador/meus-dados', '/treinador/seguranca', '/treinador/minha-conta', '/treinador/marca', '/treinador/ajustes'];
 

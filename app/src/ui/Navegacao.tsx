@@ -57,7 +57,10 @@ export interface ItemMenu {
   rotuloCurto?: string;
   /** Grupo do menu lateral (título no PC, fio no trilho); sem grupo, o item fica no topo. A barra do celular ignora. */
   grupo?: GrupoDoMenu;
-  /** Atalho do rodapé do menu lateral (Configurações, Ajuda), fixo acima da conta, fora da lista que rola. */
+  /**
+   * Atalho do rodapé do menu lateral (Configurações, Ajuda, Novidades), fixo acima da conta, fora da lista que rola. Na web
+   * do treinador eles vão para o menu da conta (14/12) e não chegam aqui; o rodapé fica para o tablet nativo.
+   */
   rodape?: RodapeDoMenu;
   href: Href;
   /** Caminho que marca o item como ativo (o item fica ativo também nas subpáginas). */
