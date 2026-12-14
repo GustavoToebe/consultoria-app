@@ -6,6 +6,7 @@ import { AppState, Platform } from 'react-native';
 import {
   aoAcessoPausado,
   aoContratoPendente,
+  aoTesteEncerrado,
   aoCicloDesligado,
   aoRetornoDesligado,
   aoVitrineDesligada,
@@ -121,6 +122,8 @@ interface ValorSessao {
   acessoPausado: boolean;
   /** Só do aluno: contrato pendente com o prazo vencido (D3/D5) e a chave dos contratos ligada; verdadeiro = só a tela de assinar. */
   contratoPendenteVencido: boolean;
+  /** Só do treinador: teste da consultoria encerrado; verdadeiro = só a tela de bloqueio e a Minha conta (para assinar). */
+  testeEncerrado: boolean;
   recarregarPerfil: () => Promise<void>;
   /**
    * A pessoa abriu outra tela (layout do treinador): relê o `/eu` com piso de 10 s, para a permissão dada ao perfil valer
@@ -541,6 +544,20 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     });
     return () => aoContratoPendente(null);
   }, []);
+  // 403 `ACESSO_BLOQUEADO` do teste encerrado numa rota fora da lista: o teste acabou com a sessão aberta. Marca o perfil e a
+  // tela de bloqueio entra na hora; o `GET /eu` sem `bloqueio` (depois de pagar) tira a marca.
+  useEffect(() => {
+    aoTesteEncerrado(() => {
+      setPerfil((atual) => {
+        if (!atual || atual.testeEncerrado === true) return atual;
+        const novo = { ...atual, testeEncerrado: true };
+        perfilAtual.current = novo;
+        salvarPerfil(novo);
+        return novo;
+      });
+    });
+    return () => aoTesteEncerrado(null);
+  }, []);
   const valor = useMemo<ValorSessao>(
     () => ({
       termosPendentes: perfil?.termosPendentes ?? false,
@@ -578,6 +595,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       modoDoEditorDaConta:perfil?.modoDoEditor??null,
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
+      testeEncerrado:perfil?.testeEncerrado===true,
       recarregarPerfil,
       relerAoTrocarDeTela,
       situacao,

@@ -94,15 +94,20 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (usuario == null) {
             return;
         }
-        // Consultoria suspensa pela Central (ou sem confirmação além da tolerância): a sessão deixa de valer na hora.
-        if (!direitos.liberada(usuario.getConsultoriaId())) {
+        // Consultoria suspensa pela Central, sem confirmação além da tolerância ou com o teste encerrado: a sessão deixa de valer na
+        // hora (401), menos a do Administrador no teste encerrado, que segue só nas rotas da assinatura (AcessoSoAssinaturaInterceptor).
+        var decisao = direitos.decidir(usuario);
+        if (!decisao.entra()) {
             return;
         }
         TenantContext.set(usuario.getConsultoriaId());
         var autenticado = new UsuarioAutenticado(usuario.getId(), usuario.getConsultoriaId(),
                 usuario.getPapel().name(), usuario.getAlunoId());
-        var autenticacao = new UsernamePasswordAuthenticationToken(
-                autenticado, null, permissoes.autoridades(usuario));
+        List<GrantedAuthority> autoridades = new ArrayList<>(permissoes.autoridades(usuario));
+        if (decisao.soAssinatura()) {
+            autoridades.add(new SimpleGrantedAuthority(AcessoSoAssinaturaInterceptor.AUTORIDADE));
+        }
+        var autenticacao = new UsernamePasswordAuthenticationToken(autenticado, null, autoridades);
         SecurityContextHolder.getContext().setAuthentication(autenticacao);
         TenantContext.set(usuario.getConsultoriaId());
     }

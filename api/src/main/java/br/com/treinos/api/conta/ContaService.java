@@ -1,18 +1,28 @@
 package br.com.treinos.api.conta;
 
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.conta.AssinaturaDto.AssinarRequest;
+import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
+import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
+import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
 import br.com.treinos.api.conta.ConsumoPlanoDto.Item;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.treinos.api.termos.Termos;
+import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Minha conta e consumo do plano da consultoria da requisição. Só leitura, nem entra na auditoria; quem bloqueia é o {@link PlanoDaConsultoria}, que usa a mesma contagem.
@@ -24,11 +34,16 @@ public class ContaService {
     private final FonteDaConta fonte;
     private final ContaLocalRepositorio contas;
     private final PlanoDaConsultoria plano;
+    private final Auditoria auditoria;
+    private final TransactionTemplate transacao;
 
-    public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano) {
+    public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano, Auditoria auditoria,
+                        PlatformTransactionManager transacoes) {
         this.fonte = fonte;
         this.contas = contas;
         this.plano = plano;
+        this.auditoria = auditoria;
+        this.transacao = new TransactionTemplate(transacoes);
     }
 
     /**
@@ -59,6 +74,32 @@ public class ContaService {
     public SituacaoCobrancaResposta consultarSituacaoCobranca(UUID cobrancaId) {
         return fonte.consultarSituacaoCobranca(consultoria(), cobrancaId);
     }
+
+    /** Sem transação: chamada HTTP à Central (contrato 6.7). */
+    public List<PlanoAssinavel> planos() {
+        return fonte.planos();
+    }
+
+    /**
+     * Assina um plano para a consultoria da sessão (nunca a do corpo), com a versão vigente dos termos. Sem transação: HTTP
+     * à Central; a auditoria grava depois da resposta, com resumo fixo (sem plano, valor nem documento).
+     */
+    public AssinaturaResposta assinar(String idempotencyKey, AssinarRequest corpo) {
+        if (idempotencyKey == null || !CHAVE_DE_IDEMPOTENCIA.matcher(idempotencyKey).matches()) {
+            throw new BadRequestException("Envie o cabeçalho Idempotency-Key (até 100 caracteres).", "IDEMPOTENCY_KEY_INVALIDA");
+        }
+        String documento = corpo.documento() == null || corpo.documento().isBlank() ? null : corpo.documento().strip();
+        UUID consultoria = consultoria();
+        AssinaturaResposta resposta = fonte.assinar(consultoria, idempotencyKey,
+                new PedidoDeAssinatura(corpo.planoCodigo().strip(), corpo.periodicidade().strip(), documento, Termos.VERSAO));
+        // A auditoria exige transação; curta, depois do HTTP, para não segurar conexão do pool durante a chamada à Central.
+        transacao.executeWithoutResult(s -> auditoria.registrarEvento("ASSINATURA_SOLICITADA", "CONTA", consultoria,
+                "Pediu a assinatura de um plano pelo app."));
+        return resposta;
+    }
+
+    /** ASCII visível, como o contrato 6.7 aceita: caractere de controle derrubaria o envio com 500. */
+    private static final Pattern CHAVE_DE_IDEMPOTENCIA = Pattern.compile("[\\x21-\\x7E]{1,100}");
 
     /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
     @Transactional(readOnly = true)

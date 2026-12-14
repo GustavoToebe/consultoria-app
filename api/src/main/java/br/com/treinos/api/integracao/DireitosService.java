@@ -45,7 +45,7 @@ public class DireitosService {
             throw new BadRequestException("Direitos de outro produto.");
         }
         DireitosLocais existente = contas.direitos(consultoriaId).orElseThrow(IntegracaoException::instanciaNaoEncontrada);
-        if (!existente.contratacaoId().equals(d.contratacaoId())) {
+        if (!daContratacao(existente, d)) {
             throw new ConflictException("A contratação dos direitos não é a vinculada a esta instância.",
                     "IDEMPOTENCY_KEY_CONFLITO");
         }
@@ -65,19 +65,24 @@ public class DireitosService {
             LOG.warn("Sincronização: a central lista a instância {} que não foi provisionada aqui; ignorada.", d.tenantId());
             return Efeito.IGNORADO;
         }
-        if (!existente.contratacaoId().equals(d.contratacaoId())) {
+        if (!daContratacao(existente, d)) {
             LOG.warn("Sincronização: a instância {} está vinculada a outra contratação; ignorada.", d.tenantId());
             return Efeito.IGNORADO;
         }
-        if (d.versao() < existente.versao()) {
+        if (existente.contratacaoId() != null && d.versao() < existente.versao()) {
             return Efeito.IGNORADO;
         }
         return gravar(d.tenantId(), d, existente) ? Efeito.APLICADO : Efeito.CONFIRMADO;
     }
 
+    /** A linha local sem contratação (teste gravado aqui, V154) é assumida pela da Central; com contratação, tem de ser a mesma. */
+    static boolean daContratacao(DireitosLocais existente, DireitosInstancia d) {
+        return existente.contratacaoId() == null || existente.contratacaoId().equals(d.contratacaoId());
+    }
+
     private boolean gravar(UUID consultoriaId, DireitosInstancia d, DireitosLocais existente) {
         Instant agora = Instant.now();
-        if (d.versao() < existente.versao()) {
+        if (existente.contratacaoId() != null && d.versao() < existente.versao()) {
             return false;
         }
         boolean aplicado = contas.aplicarSeMaisNova(d.paraLocal(consultoriaId, agora));

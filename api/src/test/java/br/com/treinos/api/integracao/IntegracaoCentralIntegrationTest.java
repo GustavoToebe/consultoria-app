@@ -700,6 +700,36 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         assertThat(central("PUT", caminho, semPlano, null).getResponse().getStatus()).isEqualTo(400);
     }
 
+    @Test
+    void linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao() throws Exception {
+        // PUT de direitos: a linha sem contratação (V154) é assumida mesmo com versão local maior; depois, outra contratação é 409.
+        UUID contratacao = UUID.randomUUID();
+        UUID tenant = UUID.fromString(provisionar(contratacao, ApiDeTeste.emailUnico("admin")).path("tenantId").asString());
+        String caminho = "/integracao/v1/instancias/" + tenant + "/direitos";
+        jdbc.update("update direitos_locais set contratacao_id = null, versao = 50, situacao = 'TRIAL', "
+                + "vigente_ate = current_date + 6 where consultoria_id = ?", tenant);
+        assertThat(central("PUT", caminho, direitos(contratacao, tenant, 2, "ATIVA", true), null, 200).path("aplicado").asBoolean())
+                .isTrue();
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L).containsEntry("situacao", "ATIVA");
+        assertThat(central("PUT", caminho, direitos(UUID.randomUUID(), tenant, 9, "ATIVA", true), null).getResponse().getStatus())
+                .isEqualTo(409);
+
+        // Provisionamento por adoção: o fundador com a linha local de teste ganha a contratação, sem 409.
+        String email = ApiDeTeste.emailUnico("teste");
+        var login = api.cadastrarTreinador(email);
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+        jdbc.update("insert into direitos_locais(consultoria_id, contratacao_id, versao, situacao, acesso_liberado, vigente_ate, "
+                + "plano_codigo, plano_nome, confirmado_em) values (?, null, 1, 'TRIAL', true, current_date + 6, 'teste', 'Teste', now())",
+                consultoria);
+        UUID outra = UUID.randomUUID();
+        JsonNode adocao = central("POST", "/integracao/v1/instancias", pedido(outra, email, slugUnico()), outra, 201);
+        assertThat(adocao.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
+        assertThat(jdbc.queryForObject("select contratacao_id from direitos_locais where consultoria_id = ?", UUID.class, consultoria))
+                .isEqualTo(outra);
+    }
+
     // ---- bloqueio de acesso ----
 
     @Test

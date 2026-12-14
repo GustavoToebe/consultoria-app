@@ -1,0 +1,41 @@
+import { ErroApi } from '@plataforma/web';
+
+import { perfilDoEu } from './perfilDaSessao';
+import { bloqueioDaEntrada, ehTesteEncerrado, soParaAssinar } from './testeEncerrado';
+import type { EuResponse } from '../api/tipos';
+
+const EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
+const ALUNO = 'O acesso do seu treinador está suspenso. Fale com ele.';
+const bloqueado = (mensagem: string, campo: string | null = 'TESTE_ENCERRADO') =>
+  new ErroApi(403, 'ACESSO_BLOQUEADO', mensagem, campo ? [{ field: campo, message: mensagem }] : []);
+
+describe('teste encerrado', () => {
+  it('o /eu do Administrador bloqueado marca o perfil só para assinar', () => {
+    expect(soParaAssinar({ bloqueio: { motivo: 'TESTE_ENCERRADO' } })).toBe(true);
+    expect(soParaAssinar({ bloqueio: { motivo: 'OUTRO' } })).toBe(false);
+    expect(soParaAssinar({})).toBe(false);
+    const eu = { usuario: { id: 'u', nome: 'Fulana', papel: 'TREINADOR' }, marca: {}, bloqueio: { motivo: 'TESTE_ENCERRADO' } } as unknown as EuResponse;
+    expect(perfilDoEu(eu).testeEncerrado).toBe(true);
+    expect(perfilDoEu({ ...eu, bloqueio: undefined }).testeEncerrado).toBe(false);
+  });
+
+  it('reconhece só o 403 com o motivo do teste encerrado', () => {
+    expect(ehTesteEncerrado(bloqueado(EQUIPE))).toBe(true);
+    expect(ehTesteEncerrado(bloqueado('Suspensa.', null))).toBe(false);
+    expect(ehTesteEncerrado(new ErroApi(401, 'NAO_AUTENTICADO', 'x'))).toBe(false);
+    expect(ehTesteEncerrado(new Error('x'))).toBe(false);
+  });
+
+  it('a entrada mostra a mensagem do servidor de qualquer bloqueio da consultoria', () => {
+    expect(bloqueioDaEntrada(bloqueado(EQUIPE), 'TREINADOR')).toBe(EQUIPE);
+    expect(bloqueioDaEntrada(bloqueado(ALUNO), 'ALUNO')).toBe(ALUNO);
+    expect(bloqueioDaEntrada(bloqueado('O acesso desta consultoria está suspenso.', null), 'TREINADOR')).toBe('O acesso desta consultoria está suspenso.');
+  });
+
+  it('sem mensagem, o texto do público; outro erro não é bloqueio', () => {
+    expect(bloqueioDaEntrada(new ErroApi(403, 'ACESSO_BLOQUEADO', ''), 'ALUNO')).toBe(ALUNO);
+    expect(bloqueioDaEntrada(new ErroApi(401, 'CREDENCIAIS_INVALIDAS', 'x'), 'ALUNO')).toBeNull();
+    expect(bloqueioDaEntrada(new ErroApi(403, 'PERMISSAO_NEGADA', 'x'), 'TREINADOR')).toBeNull();
+    expect(bloqueioDaEntrada(null, 'TREINADOR')).toBeNull();
+  });
+});

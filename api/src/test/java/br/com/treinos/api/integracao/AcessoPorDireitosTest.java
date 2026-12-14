@@ -4,6 +4,7 @@ import br.com.treinos.api.conta.DireitosLocais;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Regra do contrato: liberado = acessoLiberado E (agora − confirmadoEm) ≤ tolerância. */
+/** Regra do contrato: liberado = acessoLiberado E (agora − confirmadoEm) ≤ tolerância; antes dela, o corte do teste encerrado. */
 class AcessoPorDireitosTest {
 
     private static final Instant AGORA = Instant.parse("2026-10-13T12:00:00Z");
@@ -44,5 +45,64 @@ class AcessoPorDireitosTest {
         assertThat(comMotivo.liberado()).isFalse();
         assertThat(comMotivo.motivo()).contains("suspenso").contains("Inadimplência");
         assertThat(AcessoPorDireitos.avaliar(direitos(false, " ", AGORA), AGORA, 72).motivo()).contains("suspenso");
+    }
+
+    // ---- teste encerrado (14/12/2026): vale sem a chave global, sem tolerância e sem confirmadoEm fresco ----
+
+    /** 21/12/2026 00:00 em Brasília (03:00Z): dia do bloqueio dos clientes em teste desde 14/12. */
+    private static final Instant DIA_DO_CORTE = Instant.parse("2026-12-21T03:00:00Z");
+    private static final Instant CONFIRMADO_HA_MUITO = Instant.parse("2026-12-01T00:00:00Z");
+
+    private static DireitosLocais teste(String situacao, boolean liberado, String motivo, LocalDate vigenteAte) {
+        return new DireitosLocais(UUID.randomUUID(), null, 1, situacao, liberado, motivo, vigenteAte, "teste", "Teste",
+                Map.of(), List.of(), CONFIRMADO_HA_MUITO);
+    }
+
+    @Test
+    void trialVencidoBloqueiaSemAChaveComOCodigoDoTeste() {
+        var decisao = AcessoPorDireitos.avaliar(teste("TRIAL", true, null, LocalDate.of(2026, 12, 20)), DIA_DO_CORTE, 72, false);
+        assertThat(decisao.liberado()).isFalse();
+        assertThat(decisao.bloqueio()).isEqualTo(AcessoPorDireitos.TESTE_ENCERRADO);
+        assertThat(decisao.soAssinatura()).isFalse();
+    }
+
+    @Test
+    void trialNoUltimoDiaVigenteLiberaPeloDiaDeBrasilia() {
+        DireitosLocais ate20 = teste("TRIAL", true, null, LocalDate.of(2026, 12, 20));
+        // 02:59Z do dia 21 ainda é 20/12 em Brasília: último dia válido, inclusive.
+        assertThat(AcessoPorDireitos.avaliar(ate20, Instant.parse("2026-12-21T02:59:00Z"), 72, false).liberado()).isTrue();
+        assertThat(AcessoPorDireitos.avaliar(teste("TRIAL", true, null, LocalDate.of(2026, 12, 21)), DIA_DO_CORTE, 72, false)
+                .liberado()).isTrue();
+    }
+
+    @Test
+    void trialSemVigenteAteLibera() {
+        assertThat(AcessoPorDireitos.avaliar(teste("TRIAL", true, null, null), DIA_DO_CORTE, 72, false).liberado()).isTrue();
+    }
+
+    @Test
+    void bloqueadaComTesteEncerradoBloqueiaSemAChave() {
+        var decisao = AcessoPorDireitos.avaliar(teste("BLOQUEADA", false, "TESTE_ENCERRADO", null), DIA_DO_CORTE, 72, false);
+        assertThat(decisao.liberado()).isFalse();
+        assertThat(decisao.bloqueio()).isEqualTo(AcessoPorDireitos.TESTE_ENCERRADO);
+        // Com a chave ligada o código do teste continua vencendo a mensagem genérica.
+        assertThat(AcessoPorDireitos.avaliar(teste("BLOQUEADA", false, "TESTE_ENCERRADO", null), DIA_DO_CORTE, 72, true).bloqueio())
+                .isEqualTo(AcessoPorDireitos.TESTE_ENCERRADO);
+    }
+
+    @Test
+    void chaveDesligadaNaoAfetaLinhasForaDoTeste() {
+        // Bloqueada por outro motivo, confirmação vencida e TRIAL de outro estado: sem a chave, nada muda.
+        assertThat(AcessoPorDireitos.avaliar(teste("BLOQUEADA", false, "INADIMPLENCIA", null), DIA_DO_CORTE, 72, false).liberado())
+                .isTrue();
+        assertThat(AcessoPorDireitos.avaliar(teste("ATIVA", true, null, LocalDate.of(2026, 12, 1)), DIA_DO_CORTE, 72, false)
+                .liberado()).isTrue();
+        assertThat(AcessoPorDireitos.avaliar(teste("INADIMPLENTE", false, null, LocalDate.of(2026, 12, 1)), DIA_DO_CORTE, 72, false)
+                .liberado()).isTrue();
+        // Com a chave, a regra antiga segue igual (sem código estruturado).
+        var comChave = AcessoPorDireitos.avaliar(teste("ATIVA", true, null, null), DIA_DO_CORTE, 72, true);
+        assertThat(comChave.liberado()).isFalse();
+        assertThat(comChave.bloqueio()).isNull();
+        assertThat(comChave.motivo()).contains("confirmar o plano");
     }
 }

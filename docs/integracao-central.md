@@ -17,7 +17,7 @@ dados de demonstração.
 | `DireitosService` | Webhook e sincronização: só versão **maior** altera o snapshot; reenvio idempotente da mesma versão renova `confirmado_em`; versão inferior é ignorada sem alterar o banco. |
 | `SincronizacaoDireitosService` | `GET /integracao/v1/produtos/{produto}/direitos` na subida (em outra thread), a cada 8 h e a cada 30 min enquanto a última rodada falhou. Nunca lança. |
 | `CentralClient` / `FonteDaContaCentral` | Chamadas assinadas à Central (timeout de 5 s para conectar e 10 s para responder). Minha conta vem de `.../instancias/{idExterno}/minha-conta`; `idExterno` é o id da consultoria. `404` vira `CONTA_NAO_ENCONTRADA`; rede, 5xx, 401/403 ou corpo ilegível viram `502 CENTRAL_INDISPONIVEL`. `previa` passa a `false` e o aviso "Prévia" some sozinho. "Pagar" (`POST /minha-conta/cobrancas/{id}/pagar`, `CONTA_LER`) pede à Central o link do checkout (contrato 6.4, `POST .../instancias/{idExterno}/cobrancas/{cobrancaId}/link-de-pagamento`, corpo vazio e assinado) e só aceita `https` (sem usuário nem porta) de uma lista fechada de hosts, comparada exatamente: `www.mercadopago.com(.br)` e, desde 28/10/2026, os da InfinitePay `checkout.infinitepay.com.br` e `checkout.infinitepay.io` (os mesmos que a Central aceita, porque o provedor é escolhido lá; `FonteDaContaCentral.HOSTS_DE_CHECKOUT`, teste `FonteDaContaCentralTest`); Central `404` → 404, `409` → `COBRANCA_NAO_ABERTA`, `503` → `PAGAMENTO_INDISPONIVEL`, o resto → `502 CENTRAL_INDISPONIVEL`. Na prévia (fonte local) é sempre `503 PAGAMENTO_INDISPONIVEL`. A baixa é só da Central (conciliação), nunca do retorno do navegador. |
-| `AcessoPorDireitos` | Regra de acesso (seção 4). |
+| `AcessoPorDireitos` | Regra de acesso (seção 4) e corte do teste encerrado (seção 4.1). |
 | Migration `V026__integracao_central.sql` | `integracao_nonce`, `integracao_operacao` e `usuario_convite.criado_por` aceitando nulo (convite emitido pelo sistema). |
 
 `FonteDaContaLocal` só existe com a integração desligada; `SeedContaDemoRunner` não semeia com ela ligada (senão gravaria
@@ -35,7 +35,7 @@ Só em variável de ambiente; segredos nunca no git. Os nomes estão em `.env.ex
 | `TREINOS_INTEGRACAO_CENTRAL_URL` | Base da Central (`https://...`), sem `/integracao`. Se houver prefixo (ex.: `/api`), ele entra aqui. |
 | `TREINOS_INTEGRACAO_PRODUTO` | Código do produto na Central. Padrão `TREINOS`. |
 | `TREINOS_INTEGRACAO_TOLERANCIA_HORAS` | Padrão 72. |
-| `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO` | Padrão `false` (seção 4). |
+| `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO` | Padrão `false` (seção 4). O corte do teste encerrado (seção 4.1) não depende dela. |
 
 Gerar um segredo: `openssl rand -base64 48`.
 
@@ -81,6 +81,83 @@ Gerar um segredo: `openssl rand -base64 48`.
   `confirmado_em` está recente nas consultorias reais.
 - No app: quem já está dentro leva `401`, o refresh volta `401/403` e a sessão é encerrada (`api/cliente.ts`, sem laço de renovação); na tela de entrar a mensagem do `403` aparece como erro do login. **Ainda não foi testado no navegador com o bloqueio ligado**: fazer isso (suspender uma consultoria de teste na Central e ver login e sessão aberta) antes de ligar em produção.
 - `GET /integracao/v1/instancias/{tenantId}` informa `acessoEfetivo` mesmo com o bloqueio desligado, para a Central conciliar.
+
+## 4.1. Teste encerrado (sempre ligado, 14/12/2026)
+
+Teste de 7 dias dos treinadores: termina no dia 8 (para os três clientes em teste desde 14/12, bloqueio em 21/12/2026). A Central
+publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, ao bloquear, `situacao = BLOQUEADA` com
+`motivoBloqueio = TESTE_ENCERRADO`. O app bloqueia **sozinho**, sem depender de a Central responder:
+
+- **Regra** (`AcessoPorDireitos.avaliar`, antes da chave global): `TRIAL` com `vigenteAte` anterior a hoje **em Brasília**
+  (`America/Sao_Paulo`), ou `BLOQUEADA` com `motivoBloqueio = TESTE_ENCERRADO`. Vale com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=false`
+  (a chave não muda nem precisa ser ligada), sem a tolerância de 72 h e sem olhar o `confirmadoEm`. `TRIAL` sem `vigenteAte` ou no
+  último dia libera. O resto da seção 4 continua só com a chave. Com isso a linha de `direitos_locais` é lida a cada requisição
+  autenticada (uma consulta pela chave primária), mesmo com a chave desligada; `acessoEfetivo` também enxerga o corte.
+- **Uma decisão só** (`AcessoPorDireitos.decidir(Usuario)`): usada pelo login, pela renovação e pelo aceite de convite
+  (`AuthService.liberarAcesso`) e por toda requisição (`JwtAuthenticationFilter`).
+- **Quem fica fora:** equipe e alunos. A sessão aberta cai na hora (`401`); login e refresh dão `403 ACESSO_BLOQUEADO`.
+  Mensagens: equipe "O período de teste desta consultoria terminou. Fale com o administrador da consultoria."; aluno "O acesso do
+  seu treinador está suspenso. Fale com ele." (o aluno recebe esse texto em **todo** bloqueio da consultoria, sem falar de cobrança).
+- **Exceção do Administrador:** treinador ativo, não técnico, com perfil ativo que tem `CONTA_LER` (acesso total ou a permissão; nos
+  perfis padrão, só o Administrador; `IntegracaoRepositorio.podeVerConta`, JDBC porque o login roda sem consultoria no contexto),
+  bloqueado **só** por `TESTE_ENCERRADO`, entra (login, refresh, logout) e usa uma lista fechada: `GET /eu`, `POST /auth/refresh`,
+  `POST /auth/logout` e tudo sob `/minha-conta` e `/minha-conta/**` (as rotas de assinatura que vierem também ficam ali). Qualquer
+  outra rota dá `403 ACESSO_BLOQUEADO` (`security/AcessoSoAssinaturaInterceptor`, primeiro da fila de interceptores; o filtro marca a
+  sessão com a autoridade interna `SO_ASSINATURA`, nunca vinda do token). As permissões do perfil continuam valendo dentro da lista.
+  A sessão de suporte da Central não muda (contrato 5.4: instância bloqueada aceita suporte).
+- **Contrato do estado de bloqueio** (para o app mostrar a tela de bloqueio):
+  - `GET /eu` do Administrador nesse estado traz `"bloqueio": {"motivo": "TESTE_ENCERRADO"}`; fora dele o campo não vem.
+  - Os `403 ACESSO_BLOQUEADO` do teste encerrado (rota fora da lista, login e refresh de equipe e aluno) trazem o código em
+    `fieldErrors[0].field = "TESTE_ENCERRADO"` (o corpo de erro da biblioteca não tem campo extra; mesmo padrão do
+    `LIMITE_DO_PLANO`), com a mensagem também em `fieldErrors[0].message`. Os demais `403 ACESSO_BLOQUEADO` (chave global) seguem
+    sem `fieldErrors`.
+- **Linha local de teste sem contratação** (V154, número provisório): `direitos_locais.contratacao_id` é anulável, para gravar o
+  `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)
+  **assumem** a linha: sem `409 CONSULTORIA_JA_VINCULADA`/`IDEMPOTENCY_KEY_CONFLITO` e gravando a da Central qualquer que seja a
+  versão local (`ContaLocalRepositorio.aplicarSeMaisNova`). Depois de assumida, vale a regra de sempre (outra contratação = 409).
+- Testes: `AcessoPorDireitosTest` (corte em 21/12/2026, último dia pelo dia de Brasília, chave desligada sem efeito fora do teste),
+  `TesteEncerradoIntegrationTest` (chave desligada: Administrador só na lista, equipe e aluno recusados, coluna anulável) e
+  `IntegracaoCentralIntegrationTest.linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao`.
+
+## 4.2. Assinatura pelo app (contrato 6.7, 14/12/2026)
+
+O Administrador escolhe o plano e assina no fim do teste; o pagamento segue pelas rotas de cobrança que já existem
+(`POST /minha-conta/cobrancas/{id}/asaas/pix`, `/pagar`, `GET .../situacao`). Tudo sob `/minha-conta`, então vale no teste
+encerrado (seção 4.1) e a escrita fica barrada na sessão de suporte (seção 5.3; o `GET /minha-conta/planos` é leitura e passa,
+como o `GET /minha-conta`). Sem a integração (fonte local) as duas respondem `503 PAGAMENTO_INDISPONIVEL`.
+
+**Entrada no app** (`conta/ContaController`, `ContaService`, DTOs em `conta/AssinaturaDto`; ambas `CONTA_LER`, a mesma regra do
+"Pagar" e do Pix; não há regra de fundador: qualquer membro com `CONTA_LER`, nos perfis padrão só o Administrador, assina):
+
+- `GET /minha-conta/planos` → `200 [{codigo, nome, baseMensal, baseAnual|null, valorPorAluno, limiteAlunos|null,
+  limiteEquipe|null, funcionalidades[]}]`, a lista da Central como veio (valores `BigDecimal`, sem arredondar; nenhum preço no
+  código). Central fora, 5xx, 401/403 ou corpo ilegível → `502 CENTRAL_INDISPONIVEL`.
+- `POST /minha-conta/assinatura` com o cabeçalho `Idempotency-Key` (o cliente gera; ASCII visível, 1 a 100 caracteres; a mesma
+  em toda repetição do mesmo pedido; ausente ou fora do formato → `400 IDEMPOTENCY_KEY_INVALIDA`, sem chamar a Central) e corpo
+  `{planoCodigo, periodicidade, documento?, aceiteTermos}` (`aceiteTermos` tem de ser `true`, senão `400 DADOS_INVALIDOS`).
+  Responde `200 {cobrancaId, valor, vencimento, descricao}` tanto para a assinatura nova (Central `201`) quanto para a repetição
+  (Central `200`, mesma resposta). A instância é a consultoria da sessão, nunca do corpo. Auditoria `ASSINATURA_SOLICITADA`
+  (entidade `CONTA`, resumo fixo "Pediu a assinatura de um plano pelo app.") depois de cada resposta de sucesso da Central.
+- Erros: os de regra da Central voltam com o **mesmo** status e código e uma mensagem própria do app (nunca a da Central):
+  `422 PLANO_NAO_ASSINAVEL`, `ANUAL_INDISPONIVEL`, `PERIODICIDADE_INDISPONIVEL`, `DOCUMENTO_OBRIGATORIO` ("Informe o CPF ou CNPJ."),
+  `DOCUMENTO_INVALIDO`, `DOCUMENTO_DIVERGENTE`; `409 IDEMPOTENCY_KEY_CONFLITO`, `ASSINATURA_PENDENTE` ("Você já tem uma assinatura
+  aguardando pagamento."), `CONTRATACAO_NAO_EM_TESTE`, `TROCA_IMEDIATA_PENDENTE`, `PERIODO_JA_COBRADO`, `DOCUMENTO_EM_USO` (textos em
+  `FonteDaContaCentral.MENSAGENS_DA_ASSINATURA`). Central `400` → `400 DADOS_INVALIDOS`; `404` → `404 CONTA_NAO_ENCONTRADA`; `503` →
+  `503 PAGAMENTO_INDISPONIVEL`; rede, 5xx, 401/403, código fora da lista ou corpo ilegível → `502 CENTRAL_INDISPONIVEL`.
+- O documento (CPF/CNPJ) só vai no corpo para a Central: nunca em log (só status e código), auditoria, mensagem de erro nem
+  `toString` dos DTOs.
+
+**Saída para a Central** (`FonteDaContaCentral.planos`/`assinar`, `CentralClient.postJson(caminho, corpo, idempotencyKey)`):
+
+- `GET /integracao/v1/produtos/{produto}/planos`, corpo vazio, assinado.
+- `POST /integracao/v1/produtos/{produto}/instancias/{idExterno}/assinatura` (`idExterno` = id da consultoria da sessão), corpo
+  `{planoCodigo, periodicidade, documento (só se informado), termosVersao}` com `termosVersao = Termos.VERSAO` (a versão vigente
+  dos termos do app) e a `Idempotency-Key` do cliente repassada sem mudança. A chave não entra no HMAC (contrato 2.3); horário e
+  nonce saem novos a cada envio, também na repetição.
+
+`GET /minha-conta` já traz o que a tela precisa: `contratacao.situacaoComercial` (`TRIAL`, `BLOQUEADA`...), `vigenteAte` (último
+dia do teste) e `planoNome`, preenchidos pela Central; o motivo do bloqueio está em `GET /eu` (`bloqueio.motivo`). Nada mudou no DTO.
+Testes: `AssinaturaPeloAppIntegrationTest` (Central de mentira com HMAC) e `SuporteDaCentralIntegrationTest` (escrita barrada).
 
 ## 5. Como ligar (lado da Central e deste app)
 

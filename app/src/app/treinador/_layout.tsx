@@ -2,7 +2,7 @@ import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, Clipb
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { listarInscricoes, painelTreinador } from '../../api/rotas';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
@@ -13,6 +13,8 @@ import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPush
 import { useCarregar } from '../../ui/useCarregar';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
+import { useAviso } from '../../ui/Aviso';
+import { TelaTesteEncerrado } from '../../treinador/conta/TelaTesteEncerrado';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
@@ -75,14 +77,38 @@ function SemInicio() {
   return destino?<Redirect href={destino as never} />:null;
 }
 
+/**
+ * Teste encerrado (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
+ * (painel, interessados, novidades, lembretes, push, busca). Toda tela do treinador vira a de bloqueio, menos a Minha conta,
+ * que abre sem menu para assinar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
+ */
 export default function LayoutTreinador() {
-  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair}=useSessao();const caminho=usePathname();
+  const {relerAoTrocarDeTela,testeEncerrado,usuario}=useSessao();const caminho=usePathname();
+  const {avisar}=useAviso();
+  // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
+  // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou. Também é o que
+  // tira o bloqueio do teste depois de pagar, sem recarregar.
+  useEffect(()=>{if(caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho]);
+  const estavaBloqueado=useRef(testeEncerrado);
+  useEffect(()=>{
+    if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
+    estavaBloqueado.current=testeEncerrado;
+  },[testeEncerrado,usuario,avisar]);
+  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><AreaDoTesteEncerrado /></GuardaDePapel></Navigator>;
+  return <LayoutComMenu />;
+}
+
+/** Decide pela rota do navegador, não pelo endereço: no voltar o endereço muda um quadro depois e a tela de trás montaria (e chamaria a API). */
+function AreaDoTesteEncerrado() {
+  const {state}=Navigator.useContext();
+  return state.routes[state.index]?.name==='minha-conta' ? <GuardaDePermissao><Slot /></GuardaDePermissao> : <TelaTesteEncerrado />;
+}
+
+function LayoutComMenu() {
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
-  // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
-  // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou.
-  useEffect(()=>{if(caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho]);
   // Ponto em Atualizações quando há alguma para revisar (no celular, no Início, que leva a elas) e em Interessados quando
   // há inscrição nova (no celular, no Perfil, que tem o atalho). Só para quem pode ver; falha silenciosa, sem travar o menu.
   const verAtualizacoes=pode('PAINEL_VER')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
