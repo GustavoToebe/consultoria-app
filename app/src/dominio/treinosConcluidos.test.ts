@@ -2,7 +2,7 @@ import type { TreinoConcluidoDaLista } from '../api/tipos';
 import { enderecoDosConcluidos } from './painelDoInicio';
 import {
   consultaDosConcluidos, duracaoDaLinha, faladoDaLinha, filtrando, lerEnderecoDosConcluidos, quandoConcluiu, resumoDosConcluidos, seloDeRecorde,
-  chaveDaLinha, segmentosDoEsforco, seriesDoQuadro, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, textoDasNotasDoAluno, tomDoResultado,
+  chaveDaLinha, segmentosDoEsforco, seriesDoQuadro, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, temObservacaoNaLinha, textoDasNotasDoAluno, tomDoResultado,
 } from './treinosConcluidos';
 
 const ID = '11111111-2222-4333-8444-555555555555';
@@ -74,6 +74,15 @@ describe('treinos concluídos', () => {
     expect(seloDeRecorde(treino({ recordes: [recorde, recorde] }))).toBe('2 recordes');
     expect(faladoDaLinha(treino({ recordes: [recorde], comObservacao: true })))
       .toBe('Aluno Fictício, Segunda · Costas, concluído em 10/12 às 07:52, duração 52 min, 8 de 9 séries, 1 recorde, com observação. Abrir o registro');
+  });
+
+  it('selo "Observação" (D15): a nota da API ou o comentário geral; só espaços ou restrito não contam', () => {
+    expect(temObservacaoNaLinha(treino())).toBe(false);
+    expect(temObservacaoNaLinha(treino({ comObservacao: true }))).toBe(true);
+    expect(temObservacaoNaLinha(treino({}, { comentario: 'Rendeu bem' }))).toBe(true);
+    expect(temObservacaoNaLinha(treino({}, { comentario: '  ' }))).toBe(false);
+    expect(temObservacaoNaLinha(treino({}, { comentario: 'Rendeu bem', restrito: true }))).toBe(false);
+    expect(faladoDaLinha(treino({}, { comentario: 'Rendeu bem' }))).toContain(', com observação.');
   });
 });
 

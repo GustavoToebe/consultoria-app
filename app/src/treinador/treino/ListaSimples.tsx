@@ -95,6 +95,8 @@ export interface PropsDoExercicioNoSimples {
   comProblema: boolean;
   grupoMuscular?: string | null;
   equipamento?: string | null;
+  /** "Adicionar à biblioteca" da linha: só no exercício fora dela e com `BIBLIOTECA_ALTERAR` (o editor decide). */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 export interface PropsDaListaSimples {
@@ -125,6 +127,8 @@ export interface PropsDaListaSimples {
   semTrabalho?: boolean;
   pontos?: readonly PontoParaRevisar[];
   aoAbrirPonto?: (ponto: PontoParaRevisar) => void;
+  /** "Adicionar à biblioteca" do Resumo da coluna: os exercícios da sessão fora dela (o editor decide se há). */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 /**
@@ -213,7 +217,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
                   <View role="listitem">
                     <LinhaDoExercicioSimples exercicio={e} posicao={i} config={p.config} grupos={p.sessao.grupos}
                       selecionado={escolhido?.uid === e.uid} comProblema={q.comProblema} empilhado={empilhado} larguraDoNome={larguraDoNome}
-                      grupoMuscular={q.grupoMuscular} equipamento={q.equipamento}
+                      grupoMuscular={q.grupoMuscular} equipamento={q.equipamento} aoAdicionarNaBiblioteca={q.aoAdicionarNaBiblioteca}
                       alca={podeArrastarNoSimples(e) ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}
                       aoSelecionar={() => p.aoSelecionar(e.uid)} aoMudar={q.aoMudar}
                       aoAbrirMenu={() => setMenuUid(e.uid)} aoAbrirObservacao={() => setFolha({ uid: e.uid, qual: 'observacao' })} aoEditarNoAvancado={() => p.aoEditarNoAvancado(e.uid)} />
@@ -235,7 +239,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
           {lista}
           <FixoAbaixoDaBarra rola style={estilos.colunaDireita} testID="coluna-direita-simples">
             <Cartao faixa titulo="Resumo da sessão">
-              <ResumoDaSessao semTipos semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} />
+              <ResumoDaSessao semTipos semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} aoAdicionarNaBiblioteca={p.aoAdicionarNaBiblioteca} />
             </Cartao>
           </FixoAbaixoDaBarra>
         </View>

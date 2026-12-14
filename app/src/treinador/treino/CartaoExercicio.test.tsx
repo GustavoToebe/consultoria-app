@@ -77,7 +77,7 @@ function montar(e: ExercicioPlano, extra: { total?: number; grupoMuscular?: stri
         aoMudar={() => undefined} aoMover={() => undefined} aoRemover={() => undefined}
         aoEscolherDaBiblioteca={() => undefined} aoUsarReceita={() => undefined} aoSalvarReceita={() => undefined}
         destinos={extra.destinos} aoMoverParaSessao={extra.aoMoverParaSessao}
-        aoAdicionarAlternativa={extra.aoAdicionarAlternativa} aoTrocarEmTodas={extra.aoTrocarEmTodas} />,
+        aoAdicionarAlternativa={extra.aoAdicionarAlternativa} aoTrocarEmTodas={extra.aoTrocarEmTodas} aoAdicionarNaBiblioteca={extra.aoAdicionarNaBiblioteca} />,
     );
   });
   return arvore as Arvore;
@@ -254,5 +254,21 @@ describe('CartaoExercicio: séries', () => {
     const a = montar(comAquecimento, { total: 2 });
     expect(rotulos(a)).toContain('tabela editavel');
     expect(rotulos(a)).toContain('Usar receita de séries');
+  });
+});
+
+describe('CartaoExercicio: adicionar à biblioteca (D6)', () => {
+  const doBotao = (a: Arvore) => a.root.findAll((n) => n.props.accessibilityLabel === 'Adicionar à biblioteca: Remada curvada' && typeof n.props.onPress === 'function');
+
+  it('fora da biblioteca e com a ação: o botão abre a folha pelo editor', () => {
+    const aoAdicionar = jest.fn();
+    const a = montar(exercicio('e1', { nome: 'Remada curvada' }), { aoAdicionarNaBiblioteca: aoAdicionar });
+    Renderer.act(() => { doBotao(a)[0].props.onPress(); });
+    expect(aoAdicionar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem a ação (sem permissão ou só leitura) ou já na biblioteca: sem botão', () => {
+    expect(doBotao(montar(exercicio('e1', { nome: 'Remada curvada' })))).toHaveLength(0);
+    expect(doBotao(montar(exercicio('e1', { nome: 'Remada curvada', exercicioId: 'b1' }), { aoAdicionarNaBiblioteca: jest.fn() }))).toHaveLength(0);
   });
 });

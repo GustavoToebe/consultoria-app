@@ -239,10 +239,46 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         return r.path("itens").get(0);
     }
 
+    /**
+     * D15 (14/12): observação = nota com texto ou comentário geral com texto. Sem {@code ALUNO_SENSIVEL_LER} o comentário não conta
+     * no selo, no filtro nem no total, para não deixar inferir que ele existe.
+     */
+    @Test
+    void observacaoContaONotaEOComentarioGeralEORestritoSoANota() throws Exception {
+        AlunoLogado ana = logado(aluno(admin, "Aluno Fictício Observação"));
+        concluir(ana, hoje, null);                                          // só nota
+        enviarNota(ana, hoje, "Nota fictícia");
+        concluir(ana, hoje.minusDays(1), null, "Comentário fictício");      // só comentário
+        concluir(ana, hoje.minusDays(2), null, "Comentário fictício");      // os dois
+        enviarNota(ana, hoje.minusDays(2), "Nota fictícia");
+        concluir(ana, hoje.minusDays(3), null);                             // nenhum
+        concluir(ana, hoje.minusDays(4), null, "   ");                      // comentário só com espaços: nenhum
+
+        JsonNode todos = api.get("/treinos-concluidos", admin, 200);
+        assertThat(todos.path("itens").valueStream().map(i -> i.path("comObservacao").asBoolean()))
+                .containsExactly(true, true, true, false, false);
+        JsonNode filtro = api.get("/treinos-concluidos?comObservacao=true", admin, 200);
+        assertThat(filtro.path("total").asLong()).isEqualTo(3);
+        assertThat(filtro.path("totalDoPeriodo").asLong()).isEqualTo(5);
+        assertThat(filtro.path("itens").valueStream().map(i -> i.path("sessao").path("data").asString()))
+                .containsExactly(hoje.toString(), hoje.minusDays(1).toString(), hoje.minusDays(2).toString());
+
+        // Restrito: só a nota conta; o treino só com comentário fica igual ao sem nada.
+        JsonNode restrito = api.get("/treinos-concluidos", membro, 200);
+        assertThat(restrito.path("itens").valueStream().map(i -> i.path("comObservacao").asBoolean()))
+                .containsExactly(true, false, true, false, false);
+        assertThat(restrito.path("itens").get(1).path("sessao").path("comentario").isNull()).isTrue();
+        JsonNode filtroRestrito = api.get("/treinos-concluidos?comObservacao=true", membro, 200);
+        assertThat(filtroRestrito.path("total").asLong()).isEqualTo(2);
+        assertThat(filtroRestrito.path("totalDoPeriodo").asLong()).isEqualTo(5);
+        assertThat(filtroRestrito.path("itens").valueStream().map(i -> i.path("sessao").path("data").asString()))
+                .containsExactly(hoje.toString(), hoje.minusDays(2).toString());
+    }
+
     @Test
     void semRegistroLerOuSemAlunoLerDa403EORestritoNaoLevaComentario() throws Exception {
         AlunoLogado ana = logado(aluno(admin, "Aluno Fictício Restrito"));
-        concluir(ana, hoje, null);
+        concluir(ana, hoje, null, "Comentário fictício");
         api.get("/treinos-concluidos", membroCom(Set.of("ALUNO_LER")), 403);
         api.get("/treinos-concluidos", membroCom(Set.of("REGISTRO_LER")), 403);
         JsonNode linha = api.get("/treinos-concluidos", membro, 200).path("itens").get(0);
@@ -281,15 +317,20 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         return new AlunoLogado(aluno, login, versaoId, treino);
     }
 
+    /** Sem comentário geral: com a D15 ele também acende a observação, e os casos de nota ficariam misturados. */
     private void concluir(AlunoLogado a, LocalDate dia, Long duracao) throws Exception {
-        enviarSessao(a, dia, true, duracao);
+        concluir(a, dia, duracao, null);
+    }
+
+    private void concluir(AlunoLogado a, LocalDate dia, Long duracao, String comentario) throws Exception {
+        enviarSessao(a, dia, true, duracao, comentario);
     }
 
     private void reabrir(AlunoLogado a, LocalDate dia) throws Exception {
-        enviarSessao(a, dia, false, null);
+        enviarSessao(a, dia, false, null, null);
     }
 
-    private void enviarSessao(AlunoLogado a, LocalDate dia, boolean concluida, Long duracao) throws Exception {
+    private void enviarSessao(AlunoLogado a, LocalDate dia, boolean concluida, Long duracao, String comentario) throws Exception {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", UUID.randomUUID().toString());
         r.put("planoVersaoId", a.versaoId());
@@ -298,7 +339,7 @@ class TreinosConcluidosIntegrationTest extends AbstractIntegrationTest {
         r.put("concluida", concluida);
         r.put("resultado", concluida ? "COMPLETA" : null);
         r.put("duracaoSegundos", duracao);
-        r.put("comentario", concluida ? "Comentário fictício" : null);
+        r.put("comentario", comentario);
         r.put("alteradoNoAparelhoEm", Instant.now().toString());
         JsonNode resposta = api.post("/aluno/sessoes-concluidas", a.login(), Map.of("registros", List.of(r)), 200);
         assertThat(resposta.path("resultados").get(0).path("situacao").asString()).isEqualTo("ACEITO");

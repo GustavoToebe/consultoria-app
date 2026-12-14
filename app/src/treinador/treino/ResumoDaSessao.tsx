@@ -1,10 +1,12 @@
+import { BookPlus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { nomesCurtosDosTipos, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { textoDosPontos, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
-import type { CardioDoResumo } from '../../dominio/volumeDoTreino';
+import { SEM_GRUPO, type CardioDoResumo } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { Alerta } from '../../ui/Estados';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { sobre } from '../../ui/sobre';
@@ -32,6 +34,11 @@ interface Props {
   semTipos?: boolean;
   /** Simples com a sessão toda simples (`sessaoTodaSimples`): toda série é de trabalho, então nada de "de trabalho". */
   semTrabalho?: boolean;
+  /**
+   * "Adicionar à biblioteca" ao lado de "Séries por grupo" quando há "Sem grupo" (D6), como no Resumo da semana: o editor
+   * abre a `FolhaAdicionarNaBiblioteca`. Quem chama só passa com permissão, escrita liberada e algum exercício fora dela.
+   */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 /**
@@ -41,10 +48,10 @@ interface Props {
  * barras. Só contagens de `resumoDaSessaoPorContagem`: nada de meta, média, percentual ou cor de bom/ruim (a barra é da
  * cor de identificação, não de situação); lista vazia é "—". Sessão sem exercício não mostra nada.
  */
-export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho }: Props) {
+export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho, aoAdicionarNaBiblioteca }: Props) {
   const { cores } = useTema();
   if (resumo.exercicios === 0) return null;
-  const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} />;
+  const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} aoAdicionar={aoAdicionarNaBiblioteca} />;
   const curtos = nomesCurtosDosTipos(resumo.porTipo.map((t) => t.nome || t.codigo));
   const resumoRecolhido = semTipos
     ? resumo.porGrupoMuscular.map((g) => `${g.seriesDeTrabalho} ${g.grupo}`).join(', ')
@@ -87,8 +94,11 @@ function PontosParaRevisar({ pontos, aoAbrir }: { pontos: readonly PontoParaRevi
   );
 }
 
-function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean }) {
+function Detalhe({ resumo, coluna, semTipos, semTrabalho, aoAdicionar: aoAdicionarSemGrupo }: {
+  resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean; aoAdicionar?: () => void;
+}) {
   const { cores } = useTema();
+  const aoAdicionar = resumo.porGrupoMuscular.some((g) => g.grupo === SEM_GRUPO) ? aoAdicionarSemGrupo : undefined;
   return (
     <View style={[estilos.bloco, coluna ? estilos.blocoEmColuna : null, { borderTopColor: cores.divisor }]}>
       {semTipos ? null : <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
@@ -96,7 +106,10 @@ function Detalhe({ resumo, coluna, semTipos, semTrabalho }: { resumo: ResumoDaSe
         <SeriesPorTipo porTipo={resumo.porTipo} coluna={coluna} />
       </View>}
       <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
-        <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
+        <View style={[estilos.tituloDaParte, aoAdicionar ? estilos.comBotao : null]}>
+          <Texto variante="rotulo" cor="suave" style={estilos.flexivel}>{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
+          {aoAdicionar ? <Botao rotulo="Adicionar à biblioteca" rotuloAcessivel="Adicionar à biblioteca: exercícios fora da biblioteca desta sessão"tipo="secundario" tamanho="pequeno" Icone={BookPlus} aoTocar={aoAdicionar} /> : null}
+        </View>
         <SeriesPorGrupo grupos={resumo.porGrupoMuscular} coluna={coluna} />
       </View>
     </View>
@@ -112,6 +125,10 @@ const estilos = StyleSheet.create({
   parte: { flexGrow: 1, flexBasis: 300, minWidth: 0, gap: espaco(1) },
   // Empilhadas, a base de 300 viraria altura (um vão de ~100 px sob os ladrilhos e a coluna fixa mais alta que a janela).
   parteEmColuna: { flexGrow: 0, flexBasis: 'auto' },
+  tituloDaParte: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: espaco(1) },
+  // O botão pequeno tem o alvo de 44 em 32 de desenho: a margem negativa tira parte da sobra, a linha quase não cresce.
+  comBotao: { marginVertical: -espaco(1) },
+  flexivel: { flexShrink: 1 },
   // Alvo de 44 px (WCAG 2.5.8 pede 24; o projeto usa 44); recuo negativo para o texto alinhar com o título do alerta.
   ponto: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(0.75), marginHorizontal: -espaco(0.75) },
 });

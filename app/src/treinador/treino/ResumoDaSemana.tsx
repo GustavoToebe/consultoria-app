@@ -1,9 +1,10 @@
-import { CalendarDays } from 'lucide-react-native';
+import { BookPlus, CalendarDays } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
-import type { ResumoDoTreino } from '../../dominio/volumeDoTreino';
+import { SEM_GRUPO, type ResumoDoTreino } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Texto } from '../../ui/Texto';
@@ -29,6 +30,12 @@ interface Props {
   semTipos?: boolean;
   /** Simples com todas as sessões simples: sem o "de trabalho". */
   semTrabalho?: boolean;
+  /**
+   * "Adicionar à biblioteca" ao lado de "Séries por grupo" quando há "Sem grupo" (D6): o editor abre a
+   * `FolhaAdicionarNaBiblioteca` com os de fora. Quem chama só passa com `BIBLIOTECA_ALTERAR`, escrita liberada e algum
+   * exercício fora da biblioteca (`exerciciosForaDaBiblioteca`); sem ele (leitura), nada.
+   */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 /**
@@ -37,9 +44,10 @@ interface Props {
  * blocos da mesma altura lado a lado (empilham no estreito): séries de trabalho por grupo com a frequência, séries por
  * tipo e cardio. Só leitura e soma do que está no plano; atualiza a cada edição porque quem chama recalcula no render.
  */
-export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false }: Props) {
+export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false, aoAdicionarNaBiblioteca }: Props) {
   const { cores } = useTema();
   const painel = usePainelRecolhivel(PAINEL_DA_SEMANA, true);
+  const aoAdicionar = resumo.porGrupoMuscular.some((g) => g.grupo === SEM_GRUPO) ? aoAdicionarNaBiblioteca : undefined;
   // 12/12: recolhe pela barra inteira, com o chevron colado ao título, como a "Configuração do plano" (`Cartao recolhivel`);
   // os selos ficam na faixa, à vista também recolhido. O estado continua lembrado no aparelho.
   return (
@@ -48,7 +56,10 @@ export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false }: Props)
       resumo={<LinhaDeContagens rotulo="Totais da semana" contagens={contagensDaSemana(resumo, semTrabalho)} />}>
       <View style={estilos.blocos}>
         <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
-          <Texto variante="rotulo" cor="suave">{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
+          <View style={[estilos.tituloDoBloco, aoAdicionar ? estilos.comBotao : null]}>
+            <Texto variante="rotulo" cor="suave" style={estilos.flexivel}>{semTrabalho ? 'Séries por grupo' : 'Séries de trabalho por grupo'}</Texto>
+            {aoAdicionar ? <Botao rotulo="Adicionar à biblioteca" rotuloAcessivel="Adicionar à biblioteca: exercícios fora da biblioteca da semana"tipo="secundario" tamanho="pequeno" Icone={BookPlus} aoTocar={aoAdicionar} /> : null}
+          </View>
           <SeriesPorGrupo grupos={resumo.porGrupoMuscular} coluna naSemana />
         </View>
         {semTipos ? null : (
@@ -69,4 +80,8 @@ const estilos = StyleSheet.create({
   // Lado a lado com a mesma altura (`stretch` da linha); abaixo de ~3 × 280 px quebram e empilham.
   blocos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: espaco(2) },
   bloco: { flexGrow: 1, flexBasis: 280, minWidth: 0, borderWidth: 1, borderRadius: 12, padding: espaco(2), gap: espaco(1) },
+  tituloDoBloco: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: espaco(1) },
+  // O botão pequeno tem o alvo de 44 em 32 de desenho: a margem negativa tira parte da sobra, a linha quase não cresce.
+  comBotao: { marginVertical: -espaco(1) },
+  flexivel: { flexShrink: 1 },
 });

@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { listarExercicios } from '../../api/rotas';
 import type { AlternativaDeExercicio, ConteudoTreino, ExercicioPlano, Receita, ResultadoValidacao, Sessao } from '../../api/tipos';
 import { adicionarAlternativa, alternativasDepoisDaTroca } from '../../dominio/alternativasDoExercicio';
+import { exerciciosForaDaBiblioteca, foraDaBiblioteca, textoDoVinculo, vincularNaBiblioteca } from '../../dominio/adicionarNaBiblioteca';
 import { sessaoTodaSimples } from '../../dominio/abasDasSessoes';
 import { trocarEmTodasAsSessoes } from '../../dominio/trocarEmTodasAsSessoes';
 import { uidsComProblema } from '../../dominio/caminhos';
@@ -51,6 +52,8 @@ import { EditorDoGrupo, GrupoNaLista } from '../../treinador/treino/CartaoGrupo'
 import { novoUid } from '../../dominio/uid';
 import { CartaoSessao } from '../../treinador/treino/CartaoSessao';
 import { FolhaBiblioteca } from '../../treinador/treino/FolhaBiblioteca';
+import { FolhaAdicionarNaBiblioteca, type AoVincularNaBiblioteca } from './FolhaAdicionarNaBiblioteca';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { FolhaCriarGrupo } from '../../treinador/treino/FolhaCriarGrupo';
 import { FolhaImportarDeTexto } from '../../treinador/treino/FolhaImportarDeTexto';
 import { criarGrupoPronto, dicaDoGrupo, motivoSemGrupo, vizinhosQuePodemEntrar } from '../../treinador/treino/acoesDeGrupo';
@@ -110,7 +113,9 @@ type Alvo = { sessao: number; exercicio: number | null; cardio?: boolean };
  * `alternativa`: a folha da biblioteca para uma alternativa de troca do exercício `exercicioUid` da sessão `sessao`.
  * `busca` da biblioteca: o termo digitado na sessão vazia do modo Simples, já na busca ao abrir.
  */
-type FolhaAberta = FolhaDoTreino | { tipo: 'biblioteca'; alvo: Alvo; busca?: string } | { tipo: 'grupo' } | { tipo: 'alternativa'; sessao: number; exercicioUid: string };
+type FolhaAberta = FolhaDoTreino | { tipo: 'biblioteca'; alvo: Alvo; busca?: string } | { tipo: 'grupo' } | { tipo: 'alternativa'; sessao: number; exercicioUid: string }
+  // "Adicionar à biblioteca" (D6, 14/12): os exercícios fora da biblioteca que a folha oferece (um, do cartão; vários, do Resumo).
+  | { tipo: 'adicionarBiblioteca'; exercicios: ExercicioPlano[] };
 
 /** Troca de exercício da biblioteca que apagaria as séries (de ou para cardio): espera a confirmação. */
 interface TrocaPendente {
@@ -210,6 +215,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // A validação do topo (10/12, como na dieta): "Validar" simples até o primeiro resultado do servidor nesta abertura
   // (Validar, ou Publicar recusado); depois, o botão de estado das pendências. Salvar que falha não liga.
   const [validou, setValidou] = useState(false);
+  // "Adicionar à biblioteca" só aparece a quem pode alterar a biblioteca (a folha cria o exercício por `POST /exercicios`).
+  const { pode } = useSessao();
+  const podeAdicionar = pode('BIBLIOTECA_ALTERAR');
 
   const estado = editor.estado;
   if (!estado && !modelo) {
@@ -346,6 +354,18 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
     avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editor.desfazer(rotulo) });
   };
 
+  /** O botão "Adicionar à biblioteca" de um conjunto de sessões: só com permissão e algum exercício fora dela. */
+  const adicionarNaBiblioteca = (sessoes: readonly Sessao[]) => {
+    const lista = exerciciosForaDaBiblioteca(sessoes);
+    return podeAdicionar && lista.length > 0 ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: lista }) : undefined;
+  };
+  /** Liga as ocorrências do nome ao exercício da biblioteca; o "Desfazer" do aviso desfaz só o vínculo. */
+  const vincular: AoVincularNaBiblioteca = (nome, exercicio, criado) => {
+    const { vinculados } = vincularNaBiblioteca(c, nome, exercicio);
+    if (vinculados === 0) return;
+    comDesfazerNoAviso(textoDoVinculo(vinculados, nome, criado), (a) => vincularNaBiblioteca(a, nome, exercicio).conteudo);
+  };
+
   const mudarSessoes = (fn: (s: ConteudoTreino['sessoes']) => ConteudoTreino['sessoes']) =>
     editor.alterarConteudo((atual) => ({ ...atual, sessoes: fn(atual.sessoes) }));
 
@@ -452,6 +472,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       const sessoes = c.sessoes.filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
       setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
     },
+    aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
   });
 
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
@@ -505,7 +526,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
       {unica || c.sessoes.length === 0 ? null : (
         <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
-          semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} />
+          semTrabalho={simples && c.sessoes.every((s) => sessaoTodaSimples(s, config))} aoAdicionarNaBiblioteca={adicionarNaBiblioteca(c.sessoes)} />
       )}
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
@@ -600,6 +621,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         const pontos = pontosDaSessao(sessaoAtual, indiceSelecionado);
         // Simples sem exercício avançado na sessão: toda série é de trabalho, o "de trabalho" sai (03/12, item 2.4).
         const semTrabalho = simples && sessaoTodaSimples(sessaoAtual, config);
+        const adicionarDaSessao = adicionarNaBiblioteca([sessaoAtual]);
         return (
           <CartaoSessao
             key={sessaoAtual.uid}
@@ -607,7 +629,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             totais={resumo.exercicios > 0 ? resumo : undefined}
             semTrabalho={semTrabalho}
             // Abaixo de 1600 px, a faixa compacta (0.5): totais e pontos à vista, o detalhe por tipo e grupo recolhido.
-            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} semTrabalho={semTrabalho} resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />}
+            resumo={(simples ? colunaDireitaDoSimples : tres) ? undefined : <ResumoDaSessao compacto semTipos={simples} semTrabalho={semTrabalho} resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />}
             comErroNosDados={erroNosDadosDaSessao}
             sessao={sessaoAtual}
             posicao={indiceSelecionado}
@@ -645,7 +667,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
                   return {
                     aoMudar: q.aoMudar, aoMover: q.aoMover, aoRemover: q.aoRemover, destinos: q.destinos, aoMoverParaSessao: q.aoMoverParaSessao,
                     aoEscolherDaBiblioteca: q.aoEscolherDaBiblioteca, aoAdicionarAlternativa: q.aoAdicionarAlternativa, aoTrocarEmTodas: q.aoTrocarEmTodas,
-                    erros: q.erros, comProblema: q.comProblema, grupoMuscular: q.grupoMuscular,
+                    erros: q.erros, comProblema: q.comProblema, grupoMuscular: q.grupoMuscular, aoAdicionarNaBiblioteca: q.aoAdicionarNaBiblioteca,
                     equipamento: e.exercicioId ? demonstracoes.get(e.exercicioId)?.equipamento ?? null : null,
                   };
                 }}
@@ -663,7 +685,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
                 aoAbrirModelos={adicionar.aoAbrirModelos}
                 abrirFolha={pedidoDeFolha}
                 aoConsumirPedido={() => setPedidoDeFolha(null)}
-                resumo={resumo} semTrabalho={semTrabalho} pontos={pontos} aoAbrirPonto={irAoPonto}
+                resumo={resumo} semTrabalho={semTrabalho} pontos={pontos} aoAbrirPonto={irAoPonto} aoAdicionarNaBiblioteca={adicionarDaSessao}
               />
             ) : duas ? (
               // Lista (mestre) com largura fixa à esquerda; o inspetor (detalhe) do escolhido no meio; a partir de 1600 px, o resumo fixo ao lado.
@@ -679,7 +701,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
                 <InspetorDoExercicio props={noInspetor} grupo={grupoNoInspetor} />
                 {tres ? (
                   <ColunaDoResumo recolhivel>
-                    <ResumoDaSessao resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} />
+                    <ResumoDaSessao resumo={resumo} pontos={pontos} aoAbrirPonto={irAoPonto} aoAdicionarNaBiblioteca={adicionarDaSessao} />
                   </ColunaDoResumo>
                 ) : null}
               </View>
@@ -807,6 +829,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
             comDesfazer(`“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões.`, (a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo);
           }}
         />
+      ) : null}
+      {folha?.tipo === 'adicionarBiblioteca' ? (
+        <FolhaAdicionarNaBiblioteca exercicios={folha.exercicios} aoVincular={vincular} aoFechar={() => setFolha(null)} />
       ) : null}
       {folha?.tipo === 'grupo' && sessaoAtual ? (
         <FolhaCriarGrupo
