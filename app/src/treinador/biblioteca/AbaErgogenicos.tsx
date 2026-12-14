@@ -31,7 +31,8 @@ import { SeletorDeCategoria } from '../SeletorDeCategoria';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_ERGOGENICOS } from '../plano/cacheDosPlanos';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { espaco, fontes } from '../../tema/tokens';
 import { BarraDaBiblioteca } from './BarraDaBiblioteca';
@@ -77,7 +78,7 @@ function TituloDoItem({ item }: { item: ErgogenicoDaBiblioteca }) {
 export function AbaErgogenicos() {
   const { avisar } = useAviso();
   const { pode } = useSessao();
-  const { dados, erro, carregando, recarregar } = useCarregar('biblioteca-ergogenicos', () => listarErgogenicos());
+  const { dados, erro, carregando, recarregar } = useCarregarDaSessao(CHAVE_DOS_ERGOGENICOS, () => listarErgogenicos(), { validade: 0 });
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState('');
   const [editando, setEditando] = useState<ErgogenicoDaBiblioteca | 'novo' | null>(null);

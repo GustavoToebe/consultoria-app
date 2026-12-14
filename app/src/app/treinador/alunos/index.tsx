@@ -48,7 +48,8 @@ import { CabecalhoDasColunas, LinhaDaLista, ListaDeLinhas, type CelulasDaLinha, 
 import { Selo } from '../../../ui/Selo';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
-import { useAtrasado, useCarregar } from '../../../ui/useCarregar';
+import { useAtrasado } from '../../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../../ui/cacheDaSessao';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 import { gruposNaEsquerda } from '../../../dominio/gruposEmDuasColunas';
 
@@ -88,7 +89,7 @@ export default function Alunos() {
   const podeSelecionar = acoesPermitidas({ pode, financeiroLigado: !!pagamentosHabilitados, soAlunosProprios }).length > 0;
   const veRegistro = pode('REGISTRO_LER');
   // Nome do responsável (primeiro nome) pela rota que já existe; se falhar, a coluna fica "—" e a lista segue.
-  const responsaveis = useCarregar('responsaveis-da-lista', () => responsaveisEquipe().catch((): ResponsavelEquipe[] => [])).dados ?? [];
+  const responsaveis = useCarregarDaSessao(`responsaveis-da-lista:${usuario?.id}`, () => responsaveisEquipe().catch((): ResponsavelEquipe[] => []), { validade: 0 }).dados ?? [];
   const nomeDoResponsavel = (id: string | null | undefined) => {
     const r = id ? responsaveis.find((x) => x.id === id) : undefined;
     return r ? primeiroNome(r.nome) : null;
@@ -107,8 +108,9 @@ export default function Alunos() {
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(0);
   const termo = useAtrasado(busca.trim(), 300);
-  const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregar(`${termo}|${chaveFiltros}|${pagina}`, () =>
-    listarAlunos({ busca: termo, pagina, filtros: pedidoDaApi(filtros, usuario?.id) }),
+  // Cache da sessão (só em memória, da conta): voltar à lista mostra a página de antes na hora e a revalida por trás.
+  const { dados, erro, carregando, recarregar, dadosDeOutraChave } = useCarregarDaSessao(`alunos:${usuario?.id}|${termo}|${chaveFiltros}|${pagina}`, () =>
+    listarAlunos({ busca: termo, pagina, filtros: pedidoDaApi(filtros, usuario?.id) }), { validade: 0 },
   );
   const animar = usePrimeiraLista(!!dados, `${termo}|${chaveFiltros}|${pagina}`);
   const limparSelecao = () => { geracaoDaSelecao.current++; setPagina(0); setMarcados(new Set()); };
@@ -163,7 +165,7 @@ export default function Alunos() {
   const nomeCompleto = (id: string) => responsaveis.find((r) => r.id === id)?.nome ?? null;
   // Tags da consultoria para o seletor e os nomes do "Filtrando:" (id que não está nela = "Outra tag"). Falha aqui não
   // derruba a lista: o seletor some e o painel avisa.
-  const tagsDaConsultoria = useCarregar('tags-da-lista-de-alunos', () => listarTagsDeAlunos());
+  const tagsDaConsultoria = useCarregarDaSessao(`tags-da-lista-de-alunos:${usuario?.id}`, () => listarTagsDeAlunos(), { validade: 0 });
   const nomeDaTag = (id: string) => tagsDaConsultoria.dados?.find((t) => t.id === id)?.nome ?? null;
   const chips = chipsDosFiltros(filtros, nomeCompleto, nomeDaTag);
   const vazio = vazioDaLista({ termo, chaves: chips.map((c) => c.chave), responsaveis: filtros.responsaveis, soProprios });

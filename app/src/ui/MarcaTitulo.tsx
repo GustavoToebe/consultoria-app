@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { urlDaApi } from '../api/cliente';
 import type { Fonte, Marca } from '../api/tipos';
 import { NOME_DO_PRODUTO } from '../dominio/produto';
+import { useFamiliaCarregada } from '../tema/fontesDaMarca';
 import { useTema } from '../tema/TemaProvider';
 import { fontes, marcaParaTitulo } from '../tema/tokens';
 import { useFundoDaArea } from './fundoDaArea';
@@ -23,6 +24,8 @@ export function MarcaTitulo({ marca, tamanho = 'medio', nivel, fundo }: {
 }) {
   const { cores, marca: doTema } = useTema();
   const daArea = useFundoDaArea();
+  // A fonte de estilo carrega aqui, quando o nome aparece (sessão ou página pública); até lá, a Geist em negrito.
+  const familia = useFamiliaCarregada(marca && !marca.logoUrl ? FAMILIAS[marca.fonteTitulo] ?? fontes.negrito : undefined);
   const grande = tamanho === 'grande';
   const pequeno = tamanho === 'pequeno';
   if (!marca) {
@@ -44,7 +47,6 @@ export function MarcaTitulo({ marca, tamanho = 'medio', nivel, fundo }: {
       </View>
     );
   }
-  const familia = FAMILIAS[marca.fonteTitulo] ?? fontes.negrito;
   const metal = marca.fonteTitulo === 'METAL';
   return (
     <Texto

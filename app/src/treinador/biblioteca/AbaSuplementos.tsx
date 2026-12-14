@@ -31,13 +31,13 @@ import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { BarraDaBiblioteca } from './BarraDaBiblioteca';
 import { ImportarDePlanilha } from './ImportarDePlanilha';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 
 /** Suplementos da consultoria: nome, marca, categoria, porção, sabores e link do produto. Não somam nada na dieta. */
 export function AbaSuplementos() {
   const { avisar } = useAviso();
   const { pode } = useSessao();
-  const { dados, erro, carregando, recarregar } = useCarregar('biblioteca-suplementos', () => listarSuplementos());
+  const { dados, erro, carregando, recarregar } = useCarregarDaSessao('biblioteca-suplementos', () => listarSuplementos(), { validade: 0 });
   const [busca, setBusca] = useState('');
   const [categoria, setCategoria] = useState('');
   const [editando, setEditando] = useState<SuplementoDaBiblioteca | 'novo' | null>(null);

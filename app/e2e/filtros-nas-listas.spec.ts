@@ -93,7 +93,8 @@ for (const [largura, altura] of [[390, 844], [1280, 900]] as const) {
       const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
         ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER'] })),
         'GET /inscricoes': { corpo: { itens: [], total: 0 } },
-        // O ponto de Atualizações no menu ainda vem do /painel; o número das abas, não.
+        // O ponto de Atualizações no menu vem do /painel/contadores-menu (zero pela api-falsa); este /painel não o alimenta, e o
+        // número das abas vem das contagens, não dele.
         'GET /painel': { corpo: { atualizacoesParaRevisar: 9, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0 } },
         'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }, OUTRA] },
         'GET /atualizacoes/pagina': (p, route) => json(route, p.busca.get('busca') === 'bruno'

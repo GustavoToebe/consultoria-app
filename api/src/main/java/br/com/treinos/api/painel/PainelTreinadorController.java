@@ -20,4 +20,11 @@ public class PainelTreinadorController {
                                   @org.springframework.web.bind.annotation.RequestParam(defaultValue="7") int dias) {
         return painel.painel(meus, dias);
     }
+
+    /** Contadores do menu lateral: quem vê um deles entra; o que não pode ver vem nulo ({@link PainelService#contadoresDoMenu}). */
+    @PreAuthorize("hasAuthority('PERM_PAINEL_VER') or hasAuthority('PERM_INSCRICAO_LER')")
+    @GetMapping("/painel/contadores-menu")
+    public PainelService.ContadoresDoMenu contadoresDoMenu() {
+        return painel.contadoresDoMenu();
+    }
 }

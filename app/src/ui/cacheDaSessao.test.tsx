@@ -1,0 +1,89 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
+import {
+  buscarDaSessao, buscarNaRede, donoDaSessao, gravarNaSessao, lerDaSessao, limparCacheDaSessao, preCarregar, useCarregarDaSessao,
+} from './cacheDaSessao';
+
+const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
+
+/** O aviso aos ouvintes sai numa tarefa à parte (`setTimeout 0`): espera ela passar. */
+const proximaTarefa = () => new Promise((r) => setTimeout(r, 0));
+
+beforeEach(() => limparCacheDaSessao());
+
+describe('cache da sessão', () => {
+  it('validade 0 vai à rede mesmo com o dado guardado e guarda a resposta nova', async () => {
+    gravarNaSessao('lista', ['antiga']);
+    const buscar = jest.fn().mockResolvedValue(['nova']);
+    await expect(buscarDaSessao('lista', buscar, 0)).resolves.toEqual(['nova']);
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(lerDaSessao('lista')).toEqual(['nova']);
+  });
+
+  it('dentro da validade devolve o guardado sem ir à rede; preCarregar também não busca', async () => {
+    gravarNaSessao('lista', ['guardada']);
+    const buscar = jest.fn().mockResolvedValue(['nova']);
+    await expect(buscarDaSessao('lista', buscar, 60_000)).resolves.toEqual(['guardada']);
+    preCarregar('lista', buscar, 60_000);
+    expect(buscar).not.toHaveBeenCalled();
+  });
+
+  it('dois pedidos da mesma chave em voo viram um só', async () => {
+    const buscar = jest.fn().mockResolvedValue(1);
+    await Promise.all([buscarNaRede('c', buscar), buscarNaRede('c', buscar)]);
+    expect(buscar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a resposta que estava em voo quando a conta saiu não volta para o cache', async () => {
+    let responder!: (v: string[]) => void;
+    const pedido = buscarNaRede('alunos', () => new Promise<string[]>((r) => { responder = r; }));
+    limparCacheDaSessao();
+    responder(['de outra conta']);
+    await pedido;
+    expect(lerDaSessao('alunos')).toBeUndefined();
+  });
+
+  it('outra conta (entrar como) começa do zero; a mesma conta mantém', () => {
+    donoDaSessao('u1');
+    gravarNaSessao('contadoresDoMenu:u1', { atualizacoesParaRevisar: 3, inscricoesNovas: 1 });
+    donoDaSessao('u1');
+    expect(lerDaSessao('contadoresDoMenu:u1')).toBeDefined();
+    donoDaSessao('u2');
+    expect(lerDaSessao('contadoresDoMenu:u1')).toBeUndefined();
+  });
+});
+
+describe('useCarregarDaSessao (voltar à lista)', () => {
+  // Desmonta antes da limpeza do próximo caso: o aviso dela (numa tarefa à parte) não chega a uma lista esquecida montada.
+  const montadas: import('react-test-renderer').ReactTestRenderer[] = [];
+  afterEach(() => Renderer.act(() => { montadas.splice(0).forEach((m) => m.unmount()); }));
+  type Lido = { dados: string[] | undefined; carregando: boolean };
+  function Lista({ buscar, aoLer }: { buscar: () => Promise<string[]>; aoLer: (l: Lido) => void }) {
+    const { dados, carregando } = useCarregarDaSessao('lista', buscar, { validade: 0 });
+    aoLer({ dados, carregando });
+    return null;
+  }
+
+  it('com cache mostra o de antes na hora, sem "carregando", e troca pelo revalidado', async () => {
+    gravarNaSessao('lista', ['antiga']);
+    const lidos: Lido[] = [];
+    const buscar = jest.fn().mockResolvedValue(['nova']);
+    await Renderer.act(async () => {
+      montadas.push(Renderer.create(<Lista buscar={buscar} aoLer={(l) => lidos.push(l)} />));
+      await proximaTarefa();
+    });
+    expect(lidos[0]).toEqual({ dados: ['antiga'], carregando: false });
+    expect(lidos.every((l) => !l.carregando)).toBe(true);
+    expect(lidos.at(-1)?.dados).toEqual(['nova']);
+    expect(buscar).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem cache começa carregando (o esqueleto da primeira vez)', async () => {
+    const lidos: Lido[] = [];
+    await Renderer.act(async () => {
+      montadas.push(Renderer.create(<Lista buscar={() => Promise.resolve(['nova'])} aoLer={(l) => lidos.push(l)} />));
+      await proximaTarefa();
+    });
+    expect(lidos[0]).toEqual({ dados: undefined, carregando: true });
+    expect(lidos.at(-1)).toEqual({ dados: ['nova'], carregando: false });
+  });
+});

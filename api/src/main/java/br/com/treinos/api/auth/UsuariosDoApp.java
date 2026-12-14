@@ -2,6 +2,7 @@ package br.com.treinos.api.auth;
 
 import br.com.plataforma.comum.auth.UsuariosDaAutenticacao;
 import br.com.treinos.api.integracao.SuporteRepositorio;
+import br.com.treinos.api.security.CacheDeAutenticacao;
 import br.com.treinos.api.security.SessaoDeSuporte;
 import br.com.treinos.api.web.Emails;
 import org.springframework.stereotype.Component;
@@ -19,10 +20,12 @@ public class UsuariosDoApp implements UsuariosDaAutenticacao {
 
     private final UsuarioRepository usuarios;
     private final SuporteRepositorio suportes;
+    private final CacheDeAutenticacao cache;
 
-    public UsuariosDoApp(UsuarioRepository usuarios, SuporteRepositorio suportes) {
+    public UsuariosDoApp(UsuarioRepository usuarios, SuporteRepositorio suportes, CacheDeAutenticacao cache) {
         this.usuarios = usuarios;
         this.suportes = suportes;
+        this.cache = cache;
     }
 
     /**
@@ -37,10 +40,11 @@ public class UsuariosDoApp implements UsuariosDaAutenticacao {
                 new Credencial(u.getId().toString(), u.getSenhaHash(), u.isAtivo(), u.getCredenciaisVersao()));
     }
 
+    /** Conferida a cada requisição autenticada: vem do {@link CacheDeAutenticacao} (só usuário ativo), o mesmo que o filtro usa. */
     @Override
     public Optional<Long> versaoDeCredenciais(String sujeito) {
         try {
-            return usuarios.findById(UUID.fromString(sujeito)).filter(Usuario::isAtivo).map(Usuario::getCredenciaisVersao);
+            return cache.buscar(UUID.fromString(sujeito)).map(CacheDeAutenticacao.Entrada::credenciaisVersao);
         } catch (IllegalArgumentException sujeitoQueNaoEUuid) {
             return Optional.empty();
         }

@@ -2,8 +2,10 @@ package br.com.treinos.api.painel;
 
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.atualizacoes.AtualizacaoRepository;
 import br.com.treinos.api.atualizacoes.AtualizacaoService;
-import br.com.treinos.api.execucao.ExecucaoSerie;
+import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.inscricoes.FilaDeInscricoesService;
 import br.com.treinos.api.execucao.ExecucaoSerieRepository;
 import br.com.treinos.api.execucao.IndiceVersao;
 import br.com.treinos.api.execucao.IndicesDeVersao;
@@ -18,6 +20,7 @@ import br.com.treinos.api.treino.PlanoTreinoRepository;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +28,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -45,6 +47,8 @@ public class PainelService {
     /** "A renovar": pasta que termina em até 7 dias (ou já terminou); igual a {@code DIAS_PARA_RENOVAR} do app. */
     public static final int DIAS_PARA_RENOVAR = 7;
     private static final int ULTIMAS_EXECUCOES = 10;
+    /** As séries mais recentes do escopo que a atividade recente agrupa. */
+    private static final int SERIES_LIDAS = 300;
 
     public record AlunoRef(UUID id, String nome) {
     }
@@ -107,11 +111,14 @@ public class PainelService {
     private final TreinosConcluidosService treinosConcluidos;
     private final RetornoProperties retorno;
     private final AvisosDeReengajamento avisosDeReengajamento;
+    private final AtualizacaoRepository atualizacaoRepository;
+    private final FilaDeInscricoesService fila;
 
     public PainelService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, PlanoTreinoRepository planos,
                          IndicesDeVersao indices, AtualizacaoService atualizacoes, PastaRepository pastas,
                          TreinosConcluidosService treinosConcluidos, RetornoProperties retorno,
-                         AvisosDeReengajamento avisosDeReengajamento) {
+                         AvisosDeReengajamento avisosDeReengajamento, AtualizacaoRepository atualizacaoRepository,
+                         FilaDeInscricoesService fila) {
         this.alunos = alunos;
         this.execucoes = execucoes;
         this.planos = planos;
@@ -121,6 +128,8 @@ public class PainelService {
         this.treinosConcluidos = treinosConcluidos;
         this.retorno = retorno;
         this.avisosDeReengajamento = avisosDeReengajamento;
+        this.atualizacaoRepository = atualizacaoRepository;
+        this.fila = fila;
     }
 
     @Transactional(readOnly = true)
@@ -228,29 +237,50 @@ public class PainelService {
         return ativos.stream().filter(a -> !comPasta.contains(a.getId())).count();
     }
 
-    /** Agrupa os registros mais recentes por aluno, dia e sessão. Só alunos ativos do escopo: o filtro vai na consulta, não depois do teto de 300. */
+    /**
+     * Agrupa os registros mais recentes por aluno, dia e sessão, no banco: entre as 300 séries mais recentes dos alunos ativos do
+     * escopo (o filtro vai na consulta, não depois do teto), os 10 grupos com a série mais nova. Duas consultas pequenas no lugar de
+     * carregar as 300 séries.
+     */
     private List<ExecucaoRecente> ultimasExecucoes(Map<UUID, Aluno> porId) {
         if (porId.isEmpty()) {
             return List.of();
         }
-        List<ExecucaoSerie> recentes = execucoes.findTop300ByAlunoIdInOrderByRecebidoEmDesc(porId.keySet());
-        Map<UUID, IndiceVersao> indice = indices.carregar(recentes.stream()
-                .map(ExecucaoSerie::getPlanoVersaoId).distinct().toList());
-        record Grupo(UUID alunoId, LocalDate data, UUID sessaoUid, UUID versaoId) {
-        }
-        Map<Grupo, Integer> grupos = new LinkedHashMap<>();
-        for (ExecucaoSerie e : recentes) {
-            grupos.merge(new Grupo(e.getAlunoId(), e.getData(), e.getSessaoUid(), e.getPlanoVersaoId()), 1, Integer::sum);
-        }
-        List<ExecucaoRecente> lista = new ArrayList<>();
-        grupos.forEach((g, quantidade) -> {
-            if (lista.size() < ULTIMAS_EXECUCOES) {
-                Aluno a = porId.get(g.alunoId());
-                IndiceVersao i = indice.get(g.versaoId());
-                lista.add(new ExecucaoRecente(new AlunoRef(a.getId(), a.getNome()), g.data(),
-                        i == null ? "Sessão" : i.nomeSessao(g.sessaoUid()), quantidade));
-            }
-        });
-        return lista;
+        UUID consultoriaId = TenantContext.get();
+        Instant desde = execucoes.recebidoNaPosicao(consultoriaId, porId.keySet(), PageRequest.of(SERIES_LIDAS - 1, 1))
+                .stream().findFirst().orElse(Instant.EPOCH);
+        List<ExecucaoSerieRepository.SessaoRecente> grupos = execucoes.sessoesRecentes(consultoriaId, porId.keySet(), desde,
+                PageRequest.of(0, ULTIMAS_EXECUCOES));
+        Map<UUID, IndiceVersao> indice = indices.carregar(grupos.stream()
+                .map(ExecucaoSerieRepository.SessaoRecente::planoVersaoId).distinct().toList());
+        return grupos.stream().map(g -> {
+            Aluno a = porId.get(g.alunoId());
+            IndiceVersao i = indice.get(g.planoVersaoId());
+            return new ExecucaoRecente(new AlunoRef(a.getId(), a.getNome()), g.data(),
+                    i == null ? "Sessão" : i.nomeSessao(g.sessaoUid()), Math.toIntExact(g.series()));
+        }).toList();
+    }
+
+    /**
+     * Contadores do menu lateral do treinador ({@code GET /painel/contadores-menu}): só números, sem nome nem id. Cada um é
+     * {@code null} (nunca zero) sem a permissão que a tela dele pede: {@code atualizacoesParaRevisar} com {@code PAINEL_VER} +
+     * {@code ATUALIZACAO_LER} + {@code ALUNO_SENSIVEL_LER} (o mesmo número do painel, toda ENVIADA de aluno ativo do escopo) e
+     * {@code inscricoesNovas} com {@code INSCRICAO_LER} (o total da fila na situação NOVA, sem "Meus").
+     */
+    public record ContadoresDoMenu(Long atualizacoesParaRevisar, Long inscricoesNovas) {
+    }
+
+    @Transactional(readOnly = true)
+    public ContadoresDoMenu contadoresDoMenu() {
+        boolean verAtualizacoes = AcessoAtual.pode("PAINEL_VER") && AcessoAtual.pode("ATUALIZACAO_LER")
+                && AcessoAtual.pode("ALUNO_SENSIVEL_LER");
+        // shortcut: conta a lista de ENVIADAS em memória (a mesma consulta do "Para revisar"); trocar por count no banco se a fila crescer.
+        Long paraRevisar = verAtualizacoes
+                ? Long.valueOf(atualizacaoRepository.enviadas(br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(false, null)).size())
+                : null;
+        Long novas = AcessoAtual.pode("INSCRICAO_LER")
+                ? fila.listar(new FilaDeInscricoesService.Filtro("NOVA", null, null, null, null, null, null, null, null), 0, 1).total()
+                : null;
+        return new ContadoresDoMenu(paraRevisar, novas);
     }
 }

@@ -33,7 +33,9 @@ import { colunasDaListaDeAtualizacoes, VAO_DA_LISTA } from '../../../dominio/col
 import { useTema } from '../../../tema/TemaProvider';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
-import { useAtrasado, useCarregar } from '../../../ui/useCarregar';
+import { useAtrasado } from '../../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../../ui/cacheDaSessao';
+import { atualizarContadoresDoMenu } from '../../../treinador/contadoresDoMenu';
 import { useSessao } from '../../../sessao/SessaoProvider';
 
 const ABAS:{valor:SituacaoAtualizacao;rotulo:string}[]=[
@@ -71,13 +73,14 @@ export default function ListaAtualizacoes() {
   const [escolhida,setEscolhida]=useState({consulta:'',pagina:0});
   const pagina=escolhida.consulta===consulta?escolhida.pagina:0;
   const irParaPagina=(n:number)=>setEscolhida({consulta,pagina:n});
-  const lista=useCarregar(`${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro));
+  // Cache da sessão (só em memória, da conta): voltar da revisão mostra a lista de antes na hora e a revalida por trás.
+  const lista=useCarregarDaSessao(`atualizacoes:${usuario?.id}:${consulta}:${pagina}`,()=>listarAtualizacoesPagina(filtro,pagina,pedido.meus,pedido.filtro),{validade:0});
   const {recarregar}=lista;
   // Contagem de cada aba com os mesmos filtros da lista; se falhar, as abas ficam sem número (nunca um número errado).
-  const contagem=useCarregar(`contagens-atualizacoes:${chave}`,()=>contagensAtualizacoes(pedido.meus,pedido.filtro));
+  const contagem=useCarregarDaSessao(`contagens-atualizacoes:${usuario?.id}:${chave}`,()=>contagensAtualizacoes(pedido.meus,pedido.filtro),{validade:0});
   const contagens:Partial<Record<SituacaoAtualizacao,number>>=contagem.dados??{};
   const recarregarContagens=contagem.recarregar;
-  const listaDeResponsaveis=useCarregar('responsaveis-atualizacoes',()=>responsaveisEquipe());
+  const listaDeResponsaveis=useCarregarDaSessao(`responsaveis-atualizacoes:${usuario?.id}`,()=>responsaveisEquipe(),{validade:0});
   const responsaveis=listaDeResponsaveis.dados??[];
   // Sem permissão para ver a equipe (403) o filtro fica só com "Todos" e "Meus", sem aviso; qualquer outra falha avisa.
   const erroDosResponsaveis=listaDeResponsaveis.erro instanceof ErroApi&&listaDeResponsaveis.erro.status===403?null:listaDeResponsaveis.erro;
@@ -87,7 +90,8 @@ export default function ListaAtualizacoes() {
   const paginas=Math.max(1,Math.ceil(total/TAMANHO_DA_PAGINA_DE_ATUALIZACOES));
   // Revisou a última da última página: volta uma página em vez de mostrar uma página vazia.
   if(!lista.carregando&&lista.dados&&pagina>0&&pagina!==paginas-1&&itens.length===0&&total>0) irParaPagina(paginas-1);
-  useFocusEffect(useCallback(()=>{recarregar();recarregarContagens();},[recarregar,recarregarContagens]));
+  // Voltar da revisão também refaz o número "para revisar" do menu.
+  useFocusEffect(useCallback(()=>{recarregar();recarregarContagens();atualizarContadoresDoMenu();},[recarregar,recarregarContagens]));
   // Trocar um filtro troca o endereço sem empilhar histórico (o voltar sai da tela); a aba fica.
   const aplicar=(novos:FiltrosDeAtualizacoes)=>router.setParams(paraSetParams(CHAVES_DO_ENDERECO,paraEndereco(novos)));
   const chips=chipsDosFiltros(filtros,nomeDe);

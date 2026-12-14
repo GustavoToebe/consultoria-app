@@ -38,6 +38,7 @@ import { textoDoErro } from '../../../ui/erros';
 import { LinkTexto } from '../../../ui/LinkTexto';
 import { Selo } from '../../../ui/Selo';
 import { Tela, useFaixaDaTela } from '../../../ui/Tela';
+import { atualizarContadoresDoMenu } from '../../../treinador/contadoresDoMenu';
 import { Texto } from '../../../ui/Texto';
 import { useCarregar } from '../../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
@@ -225,7 +226,7 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
     if(!a.id||a.versao==null)return;
     setMarcando(true);
     try {
-      aoSalvar(await marcarAtualizacaoRevisada(a.id,a.versao));avisar('Atualização marcada como revisada.','sucesso');
+      aoSalvar(await marcarAtualizacaoRevisada(a.id,a.versao));atualizarContadoresDoMenu();avisar('Atualização marcada como revisada.','sucesso');
     }catch(erro){
       if(erro instanceof ErroApi && erro.status===409)setConflito(true);
       else avisar(textoDoErro(erro),'perigo');
@@ -237,7 +238,7 @@ function EditorFeedback({atualizacao:a,rascunho,aoMudar,aoSalvar,recarregar}: {
     setOcupado(true);
     try {
       const resultado=await responderAtualizacao(a.id,texto,a.versao);
-      aoSalvar(resultado);avisar('Feedback enviado.','sucesso');
+      aoSalvar(resultado);atualizarContadoresDoMenu();avisar('Feedback enviado.','sucesso');
     }catch(erro){
       if(erro instanceof ErroApi && erro.status===409)setConflito(true);
       else avisar(textoDoErro(erro),'perigo');
