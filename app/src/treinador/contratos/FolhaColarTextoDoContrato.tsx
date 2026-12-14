@@ -1,3 +1,4 @@
+import { ClipboardPaste, Hash, Heading, List } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { PreviaFolhaDocumento, sanitizarHtmlEditor } from '../../ui/editor/EditorDocumentoRico';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 
 const EXEMPLO = 'CONTRATO DE CONSULTORIA\n\nContratante: #ALUNO.NOME#, CPF #ALUNO.CPF#.\n1. Do objeto\n- Treino mensal\n- Ajustes por mensagem';
@@ -36,10 +38,12 @@ export function FolhaColarTextoDoContrato({ aoFechar, aoTrazer, confirmacao }: {
           <Botao rotulo="Trazer para o editor" aoTocar={() => aoTrazer(html)} desabilitado={!html} motivo="Cole o texto do contrato primeiro." />
         </>
       }>
-      <Texto variante="suave">
-        Copie o contrato do Word, do Google Docs, de um PDF ou do WhatsApp e cole aqui. Linhas curtas em MAIÚSCULAS e “1. Título” viram
-        título; linhas com “- ”, “• ” ou “1) ” viram lista; as #TAGS# ficam como estão.
-      </Texto>
+      <ListaComIcones itens={[
+        { icone: ClipboardPaste, texto: 'Copie o contrato do Word, do Google Docs, de um PDF ou do WhatsApp e cole aqui.' },
+        { icone: Heading, texto: 'Linhas curtas em MAIÚSCULAS e “1. Título” viram título.' },
+        { icone: List, texto: 'Linhas com “- ”, “• ” ou “1) ” viram lista.' },
+        { icone: Hash, texto: 'As #TAGS# ficam como estão.' },
+      ]} />
       <Campo
         rotulo="Texto do contrato colado"
         valor={texto}

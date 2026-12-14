@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as DocumentPicker from 'expo-document-picker';
-import { CheckCircle2, FilePlus2, FileSearch, FileUp, RotateCcw } from 'lucide-react-native';
+import { CheckCircle2, FilePlus2, FileSearch, FileUp, Files, ListChecks, RotateCcw, ScanSearch, Unlink } from 'lucide-react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -82,6 +82,7 @@ import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { useRolagem } from '../../ui/RolagemComTopo';
@@ -110,6 +111,16 @@ type Acao = 'arquivos' | 'texto' | 'processar' | 'responder' | 'aceitar' | 'revo
 type Onde = 'entrada' | 'duvidas' | 'ler' | 'gravar' | `grupo:${string}`;
 
 const ACOMPANHAR_A_CADA_MS = 2000;
+
+/** O que explicam as etapas 1 e 3, uma ideia por item (14/12, lista com ícones; antes, a `descricao` da seção). */
+const SOBRE_OS_ARQUIVOS: readonly ItemComIcone[] = [
+  { icone: Files, texto: 'PDFs de treino, DOCX de dieta, planilhas e mensagens num lote só.' },
+  { icone: ListChecks, texto: 'Você confere os termos e escolhe o que gravar antes de confirmar.' },
+];
+const SOBRE_OS_TERMOS: readonly ItemComIcone[] = [
+  { icone: ScanSearch, texto: 'Abreviações e nomes de exercícios ou alimentos que não foram reconhecidos com certeza.' },
+  { icone: Unlink, texto: AVISO_TERMO_NAO_CONFERIDO },
+];
 
 /**
  * Importação assistida: enviar arquivos ou texto, ler, conferir termos e alunos, escolher o que gravar e gravar em
@@ -600,7 +611,8 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   // Etapa 1 · Arquivos: antes do envio, a área de soltar; depois, a linha do que foi enviado, "Ver" (a lista) e
   // "Adicionar arquivos" (a área de novo, 2.1), com o aviso de privacidade no ⓘ ao lado.
   const etapa1 = !sessao ? (
-    <SecaoDaEtapa numero={1} situacao={situacoes[0]} descricao="PDFs de treino, DOCX de dieta, planilhas e mensagens num lote só. Você confere os termos e escolhe o que gravar antes de confirmar.">
+    <SecaoDaEtapa numero={1} situacao={situacoes[0]}>
+      <ListaComIcones itens={SOBRE_OS_ARQUIVOS} />
       {envio}
     </SecaoDaEtapa>
   ) : (
@@ -691,7 +703,6 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       rotuloDasPendencias={(n) => plural(n, 'pendente', 'pendentes')}
       resumo={plural(duvidas.length, 'termo conferido', 'termos conferidos')}
       rotuloDoVer="Editar"
-      descricao={`Abreviações e nomes de exercícios ou alimentos que não foram reconhecidos com certeza. ${AVISO_TERMO_NAO_CONFERIDO}`}
       acoes={sugestoesUnicas > 0 ? (
         <View style={estilos.emLinha}>
           <Botao rotulo={`Aceitar todas as sugestões (${sugestoesUnicas})`} tipo="secundario" carregando={acao === 'aceitar'}
@@ -700,6 +711,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         </View>
       ) : undefined}
     >
+      <ListaComIcones itens={SOBRE_OS_TERMOS} />
       {erroEm('duvidas')}
       <TermosParaConferir
         duvidas={duvidas}

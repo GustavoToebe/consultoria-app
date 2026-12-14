@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { CheckCircle2, Copy, CreditCard, QrCode } from 'lucide-react-native';
+import { CheckCircle2, Copy, CreditCard, Lock, QrCode, ShieldCheck, Zap } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Image, Platform, StyleSheet, View } from 'react-native';
 
@@ -24,6 +24,7 @@ import { CodigoQr } from '../../ui/CodigoQr';
 import { Alerta } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
@@ -245,9 +246,10 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
                     numerico
                   />
                 ) : null}
-                <Texto variante="suave">
-                  O QR Code Pix é gerado na hora e a confirmação acontece automaticamente em poucos segundos.
-                </Texto>
+                <ListaComIcones itens={[
+                  { icone: Zap, texto: 'O QR Code Pix é gerado na hora.' },
+                  { icone: CheckCircle2, texto: 'A confirmação acontece automaticamente em poucos segundos.' },
+                ]} />
                 <Botao
                   rotulo="Gerar QR Code Pix"
                   Icone={QrCode}
@@ -298,9 +300,10 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
 
           <View style={[estilos.bloco, estilos.cartao, { borderTopColor: cores.divisor }]}>
             <Texto variante="secao">Cartão de crédito</Texto>
-            <Texto variante="suave">
-              Com cartão, você paga na página segura do Asaas, no navegador. O app não recebe nem guarda os dados do cartão.
-            </Texto>
+            <ListaComIcones itens={[
+              { icone: Lock, texto: 'Com cartão, você paga na página segura do Asaas, no navegador.' },
+              { icone: ShieldCheck, texto: 'O app não recebe nem guarda os dados do cartão.' },
+            ]} />
             <Botao
               rotulo="Pagar com cartão"
               Icone={CreditCard}

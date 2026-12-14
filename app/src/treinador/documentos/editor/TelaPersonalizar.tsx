@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { Lock, Monitor, RotateCcw, Save } from 'lucide-react-native';
+import { FlaskConical, Lock, Monitor, RotateCcw, Save, ScrollText } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -23,6 +23,7 @@ import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
 import { useGuardaDeSaida } from '../../../ui/GuardaDeSaida';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
+import { ListaComIcones } from '../../../ui/ListaComIcones';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
 import { useCarregar } from '../../../ui/useCarregar';
@@ -206,7 +207,11 @@ function Personalizar() {
     const { documentos, escolha } = previasDaLargura(areaDasPrevias, escolhidos);
     const previas = (
       <View style={estilos.previas} onLayout={aoMedirAsPrevias}>
-        <Texto variante="pequeno">Dados de exemplo, nenhum é real. A folha é contínua: as quebras de página só aparecem no PDF.</Texto>
+        {/* Fora do modo compacto a área das prévias é larga: as duas ideias lado a lado. */}
+        <ListaComIcones colunas={2} itens={[
+          { icone: FlaskConical, texto: 'Dados de exemplo, nenhum é real.' },
+          { icone: ScrollText, texto: 'A folha é contínua: as quebras de página só aparecem no PDF.' },
+        ]} />
         {/* Nada antes da primeira medida: o PC não pisca uma prévia só antes de abrir as três. */}
         {areaDasPrevias > 0 ? (
           <View style={estilos.linhaDasPrevias}>

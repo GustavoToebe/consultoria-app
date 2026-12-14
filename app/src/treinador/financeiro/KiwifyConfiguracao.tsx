@@ -1,4 +1,4 @@
-import { Copy } from 'lucide-react-native';
+import { Copy, KeyRound, Lock, Save, Webhook } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 
@@ -20,6 +20,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, focarPrimeiroComErro, separarErros, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -29,6 +30,17 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { AvisoDaChaveGravada, useChaveConferida } from './AvisoDaChave';
 import { avisoDeConflito, copiarTexto, ehConflito } from './comum';
 import { useSecaoDoSalvar } from './SalvarDoRecebimento';
+
+/** Onde a URL vai e o cuidado com ela, uma ideia por item (14/12, `ui/ListaComIcones`); o cuidado em âmbar. */
+const DA_URL: readonly ItemComIcone[] = [
+  { icone: Webhook, texto: 'Cole esta URL no webhook da Kiwify, em Apps › Webhooks.' },
+  { icone: Lock, tom: 'aviso', texto: 'Ela é só desta consultoria: não a compartilhe.' },
+];
+/** Antes dos campos de "Novas credenciais". */
+const AO_TROCAR: readonly ItemComIcone[] = [
+  { icone: Save, texto: 'Em branco, fica o que está salvo.' },
+  { icone: KeyRound, texto: 'Se trocar o token, troque também no webhook da Kiwify.' },
+];
 
 /** Largura mínima de cada campo de credencial para irem dois por linha. */
 const MINIMO_DO_CAMPO_DE_CHAVE = 320;
@@ -202,7 +214,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar, abreColunas }: 
                 {dados.configurada && dados.webhookUrl ? (
                   <View style={estilos.secao}>
                     <Texto variante="secao">URL do webhook</Texto>
-                    <Texto variante="suave">Cole esta URL no webhook da Kiwify, em Apps › Webhooks. Ela é só desta consultoria: não a compartilhe.</Texto>
+                    <ListaComIcones itens={DA_URL} />
                     {/* A URL fica selecionável na tela (cópia à mão se o navegador recusar); o botão de copiar não a repete no nome. */}
                     <Texto selectable style={NUMERICO}>{dados.webhookUrl}</Texto>
                     {urlAMao ? <Texto variante="pequeno">Selecione a URL acima e copie à mão.</Texto> : null}
@@ -242,7 +254,7 @@ function Formulario({ dados, podeAlterar, aoMudar, aoRecarregar, abreColunas }: 
                     ))}
                   </View>
                 ) : (
-                  <Texto variante="suave" style={estilos.antesDosCampos}>Em branco, fica o que está salvo. Se trocar o token, troque também no webhook da Kiwify.</Texto>
+                  <View style={estilos.antesDosCampos}><ListaComIcones itens={AO_TROCAR} /></View>
                 )}
                 {/* Nunca campo de senha (o navegador punha ali a senha do login; defeito de 28/11): só o digitado ou colado entra. */}
                 {/* Dois por linha só quando cabem dois de 320 (a seção sozinha num cartão largo); na coluna estreita, um por linha. */}

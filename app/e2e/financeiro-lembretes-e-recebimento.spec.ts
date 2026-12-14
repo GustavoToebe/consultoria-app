@@ -129,8 +129,14 @@ const diasDoAviso = (page: Page) => page.getByLabel('Dias de atraso para avisar'
 const diasDaPausa = (page: Page) => page.getByLabel('Dias de atraso para pausar', { exact: true });
 const cartaoDaPausa = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Pausar o acesso automaticamente', exact: true }) });
 const cartaoDoAviso = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Avisar-me quando um aluno atrasar', exact: true }) });
-const COMO_FUNCIONA_A_PAUSA =
-  'Depois desses dias de atraso, o aluno continua entrando no app, mas vê só as cobranças em aberto. Ele recebe um aviso por e-mail e no app 3 dias antes, e o acesso volta sozinho quando ele paga. A mensalidade da Kiwify não entra na pausa automática. Desligada, nada muda: atraso não bloqueia ninguém. Para um aluno que nunca deve ser pausado, use "Nunca pausar automaticamente" no cartão Acesso ao app da ficha.';
+const COMO_FUNCIONA_A_PAUSA = [
+  'Depois desses dias de atraso, o aluno continua entrando no app, mas vê só as cobranças em aberto.',
+  'Ele recebe um aviso por e-mail e no app 3 dias antes.',
+  'O acesso volta sozinho quando ele paga.',
+  'A mensalidade da Kiwify não entra na pausa automática.',
+  'Desligada, nada muda: atraso não bloqueia ninguém.',
+  'Para um aluno que nunca deve ser pausado, use "Nunca pausar automaticamente" no cartão Acesso ao app da ficha.',
+];
 
 for (const largura of [390, 1280]) {
   test(`atraso ${largura} px: desligados por padrão; ligar, conferir a faixa no campo e salvar manda os quatro campos`, async ({ page }) => {
@@ -147,10 +153,12 @@ for (const largura of [390, 1280]) {
     await expect(diasDaPausa(page)).toBeDisabled();
     await expect(cartaoDoAviso(page).getByText('Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.')).toBeVisible();
     await expect(cartaoDaPausa(page).getByText('Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.', { exact: true })).toBeVisible();
-    // "Como funciona" guarda o texto completo de antes (aviso 3 dias antes, volta ao pagar, Kiwify fora, "Nunca pausar").
-    await expect(cartaoDaPausa(page).getByText(COMO_FUNCIONA_A_PAUSA, { exact: true })).toHaveCount(0);
+    // "Como funciona" guarda o texto completo de antes (aviso 3 dias antes, volta ao pagar, Kiwify fora, "Nunca pausar"), uma regra por item da lista com ícones (14/12), na ordem.
+    for (const item of COMO_FUNCIONA_A_PAUSA) await expect(cartaoDaPausa(page).getByText(item, { exact: true })).toHaveCount(0);
     await cartaoDaPausa(page).getByRole('button', { name: 'Como funciona' }).click();
-    await expect(cartaoDaPausa(page).getByText(COMO_FUNCIONA_A_PAUSA, { exact: true })).toBeVisible();
+    const comoFunciona = cartaoDaPausa(page).getByRole('list').filter({ hasText: COMO_FUNCIONA_A_PAUSA[0] });
+    await expect(comoFunciona.getByRole('listitem')).toHaveText(COMO_FUNCIONA_A_PAUSA);
+    for (const item of COMO_FUNCIONA_A_PAUSA) await expect(cartaoDaPausa(page).getByText(item, { exact: true })).toBeVisible();
 
     // Aviso: fora da faixa, o erro fica no campo e o Salvar trava com o motivo.
     await aviso(page).click();

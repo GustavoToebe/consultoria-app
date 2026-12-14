@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Download } from 'lucide-react-native';
+import { BookCheck, ChevronDown, ChevronUp, Download, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -25,6 +25,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { CaixaDaLinha, LinhaDaLista } from '../../ui/LinhaDaLista';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Permitido } from '../../ui/Permitido';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
 import { sobre } from '../../ui/sobre';
@@ -40,6 +41,12 @@ type PaginaDoCatalogo =
   | { tipo: 'alimentos'; itens: CatalogoAlimento[]; total: number };
 
 const DICA_JA_NA_BIBLIOTECA = 'Já está na sua biblioteca (mesmo nome). A importação o ignoraria.';
+
+/** Como o catálogo funciona, uma regra por item (14/12, lista com ícones; antes, a descrição do cartão). */
+const COMO_FUNCIONA_O_CATALOGO: readonly ItemComIcone[] = [
+  { icone: Lock, texto: 'Só leitura: marque o que quer e importe para a sua biblioteca.' },
+  { icone: BookCheck, texto: 'O que já está nela (mesmo nome) aparece marcado como “Já na biblioteca”.' },
+];
 
 /**
  * Catálogo público (só leitura): marcar vários e importar para a biblioteca da consultoria. A linha, a legenda e os filtros
@@ -182,7 +189,6 @@ export function AbaCatalogo() {
   return (
     <Cartao
       titulo="Catálogo público"
-      descricao="Só leitura. Marque o que quer e importe para a sua biblioteca; o que já está nela (mesmo nome) aparece marcado como “Já na biblioteca”."
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR">
         <View style={estilos.acaoDoImportar}>
           <Botao rotulo={`Importar selecionados (${marcados.size})`} Icone={Download} carregando={importando} aoTocar={importar} />
@@ -192,6 +198,7 @@ export function AbaCatalogo() {
           </Texto>
         </View>
       </Permitido>}>
+      <ListaComIcones itens={COMO_FUNCIONA_O_CATALOGO} />
       <Escolha
         descricao="Catálogo"
         opcoes={[

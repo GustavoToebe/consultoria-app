@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Asterisk, Bell, CalendarRange, Save } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ErroApi } from '../../api/cliente';
@@ -22,6 +23,7 @@ import { CampoData } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { Bloqueado } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { textoDoErro } from '../../ui/erros';
@@ -196,7 +198,10 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
       {somenteLeitura&&!atual.enviadaEm?<Texto>Esta atualização é de um período anterior. Só é possível consultar.</Texto>:null}
       <Cartao titulo="Instruções">
         {atual.modelo?.instrucoes.map((texto,i)=><Texto key={i}>{texto}</Texto>)}
-        {!leitura?<Texto variante="pequeno">* Campos obrigatórios. O rascunho fica salvo neste aparelho.</Texto>:null}
+        {!leitura?<ListaComIcones itens={[
+          {icone:Asterisk,texto:'Os campos com * são obrigatórios.'},
+          {icone:Save,texto:'O rascunho fica salvo neste aparelho.'},
+        ]} />:null}
       </Cartao>
       <ContextoDeFotos.Provider value={fotos.controle}>
         <QuestionarioAtualizacao modelo={atual.modelo} dataAtualizacao={atual.dataAtualizacao} resumo={atual.resumo} respostas={respostas}
@@ -209,7 +214,10 @@ export function FormularioAtualizacao({atualizacao,somenteLeitura=false,rascunho
     </View>
     <Folha titulo="Vou atrasar" visivel={atraso} aoFechar={()=>setAtraso(false)}
       rodape={<Botao rotulo="Avisar treinador" carregando={ocupado} aoTocar={()=>void salvarAtraso()} />}>
-      <Texto>Seu treinador receberá o aviso. Escolha uma data de {dataParaTela(limites.minimo)} até {dataParaTela(limites.maximo)}.</Texto>
+      <ListaComIcones itens={[
+        {icone:Bell,texto:'Seu treinador receberá o aviso.'},
+        {icone:CalendarRange,texto:`Escolha uma data de ${dataParaTela(limites.minimo)} até ${dataParaTela(limites.maximo)}.`},
+      ]} />
       <CampoData rotulo="Nova data" regra="PLANEJAMENTO" valor={data} aoMudar={valor=>{setData(valor);setErroData(null);}} erro={erroData} />
       <Campo rotulo="Motivo (opcional)" valor={motivo} aoMudar={setMotivo} maxLength={300} linhas={3} />
     </Folha>

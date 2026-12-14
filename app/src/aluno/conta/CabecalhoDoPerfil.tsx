@@ -1,4 +1,4 @@
-import { Camera, ImagePlus, Trash2 } from 'lucide-react-native';
+import { Camera, CloudOff, Eye, ImagePlus, Trash2 } from 'lucide-react-native';
 import { Children, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { FolhaDeAcoes } from '../../treinador/FolhaDeAcoes';
 import { ICONE_DO_SELO } from '../../treinador/iconesDosSelos';
 import { useAviso } from '../../ui/Aviso';
 import { Cartao } from '../../ui/Cartao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { textoDoErro } from '../../ui/erros';
 import { FotoDePerfil } from '../../ui/FotoDePerfil';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -129,7 +130,10 @@ export function CabecalhoDoPerfil({ nome, email, plano, online, children }: {
           Platform.OS === 'web' ? null : { rotulo: 'Tirar foto', Icone: Camera, aoTocar: () => depoisDaFolha(() => void trocar('camera')) },
           temFoto ? { rotulo: 'Remover foto', Icone: Trash2, perigo: true, aoTocar: () => setConfirmarRemocao(true) } : null,
         ]}>
-          <Texto variante="pequeno">Opcional. Aparece no seu início e para a equipe do seu treinador. A foto não fica salva no aparelho.</Texto>
+          <ListaComIcones itens={[
+            { icone: Eye, texto: 'Opcional: aparece no seu início e para a equipe do seu treinador.' },
+            { icone: CloudOff, texto: 'A foto não fica salva no aparelho.' },
+          ]} />
         </FolhaDeAcoes>
       ) : null}
       <PainelConfirmacao visivel={confirmarRemocao} titulo="Remover a foto de perfil?" mensagem="Você pode escolher outra quando quiser."

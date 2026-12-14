@@ -219,7 +219,9 @@ for (const [largura, altura] of [[390, 900], [1280, 900], [1920, 1080]] as const
       await expect(folha.getByRole('heading', { name: 'Quem publica' })).toBeVisible();
       await expect(folha.getByRole('switch', { name: 'Alunos podem publicar' })).toBeChecked();
       await expect(folha.getByRole('heading', { name: 'Grupos', exact: true })).toBeAttached();
-      await expect(folha.getByText(/Até 12 alunos por grupo; o aluno entra pela ficha dele, em Dados\./)).toBeAttached();
+      // "Grupos" na lista com ícones (14/12): o teto e como o aluno entra, um item cada.
+      await expect(folha.getByText('Até 12 alunos por grupo.', { exact: true })).toBeAttached();
+      await expect(folha.getByText('O aluno entra pela ficha dele, em Dados.', { exact: true })).toBeAttached();
       // Quem tem COMUNIDADE_MODERAR (a sessão desta spec) vê "Excluir" em cada grupo; a exclusão em si é de `pods-da-comunidade.spec.ts`.
       await expect(folha.getByRole('button', { name: /^Excluir o grupo / })).toHaveCount(2);
       await expect(folha.getByRole('button', { name: `Excluir o grupo ${POD.nome}` })).toBeVisible();

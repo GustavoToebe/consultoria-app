@@ -1,3 +1,4 @@
+import { Asterisk, TriangleAlert } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -14,6 +15,7 @@ import { espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { useAviso } from '../../ui/Aviso';
 import { Cartao } from '../../ui/Cartao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Alerta } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { useRolagem } from '../../ui/RolagemComTopo';
@@ -150,7 +152,10 @@ export function FormularioAnamnesePublica({ codigo, anamnese, aoLinkInvalido, ao
         {paginas.posicao === 0 ? (
           <Cartao titulo="Instruções">
             {modelo.instrucoes.map((texto, i) => <Texto key={i}>{texto}</Texto>)}
-            <Texto variante="pequeno">* Campos obrigatórios. As respostas ficam só nesta página até você enviar: não feche antes de terminar.</Texto>
+            <ListaComIcones itens={[
+              { icone: Asterisk, texto: 'Os campos com * são obrigatórios.' },
+              { icone: TriangleAlert, tom: 'aviso', texto: 'As respostas ficam só nesta página até você enviar: não feche antes de terminar.' },
+            ]} />
           </Cartao>
         ) : null}
         <ContextoDeImagens.Provider value={carregarImagem}>

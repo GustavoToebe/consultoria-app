@@ -1,3 +1,4 @@
+import { CalendarClock, Receipt } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,12 +20,16 @@ import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { CampoData, Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Alerta, MensagemErro } from '../../ui/Estados';
+import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { CampoMoeda } from './comum';
 import { PassoDeDias } from './PassoDeDias';
+
+/** A legenda das parcelas, uma ideia por item. */
+const DA_LEGENDA = comIcones(LEGENDA_DAS_PARCELAS, [Receipt, CalendarClock]);
 
 /**
  * O contrato fechado dentro da folha de contratar (`docs/planos/contrato-fechado.md`): estado dos campos, a prévia do
@@ -189,7 +194,7 @@ function ParcelasDoContrato({ contrato, erroDe }: { contrato: Contrato; erroDe: 
         <Botao rotulo="Dividir o restante igual" tipo="secundario" aoTocar={c.dividirIgual} desabilitado={!editadas}
           motivo={editadas ? undefined : 'As parcelas já estão divididas igualmente pelo servidor.'} />
       </View>
-      <Texto variante="pequeno">{LEGENDA_DAS_PARCELAS}</Texto>
+      <ListaComIcones itens={DA_LEGENDA} />
       {linhas.length > 0 || entrada ? (
         <View style={esperando ? estilos.esperando : null} pointerEvents={esperando ? 'none' : 'auto'} aria-busy={esperando}>
           <Tabela rotulo="Cobranças do contrato" chave={(l) => l.chave} larguraMinima={480} vao={espaco(2)}

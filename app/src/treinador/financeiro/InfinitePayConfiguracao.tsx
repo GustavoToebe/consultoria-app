@@ -1,4 +1,4 @@
-import { CreditCard, PencilLine, ShieldCheck, Wallet } from 'lucide-react-native';
+import { CreditCard, KeyRound, LockOpen, PencilLine, ShieldCheck, UserRound, Wallet } from 'lucide-react-native';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 
@@ -7,7 +7,7 @@ import { removerRecebimentoOnline, salvarRecebimentoOnline } from '../../api/rot
 import { chaveParaEnviar } from '../../dominio/campoDeChave';
 import {
   jurosQueValem, MOTIVO_JUROS_SEM_CHAVE, normalizarInfiniteTag, OPCOES_DE_JUROS, rotuloDosJurosParaLeitura, temChaveParaJuros,
-  TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TITULO_JUROS_DO_PARCELAMENTO,
+  ITENS_DA_CHAVE_DO_RECEBIMENTO, TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TITULO_JUROS_DO_PARCELAMENTO,
   validarJurosDoParcelamento, validarRecebimentoOnline,
 } from '../../dominio/financeiro';
 import { colunasDeQuemRecebe } from '../../dominio/colunasDosLembretes';
@@ -26,7 +26,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { comIcones, ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
@@ -47,6 +47,11 @@ const COMO_FUNCIONA: readonly ItemComIcone[] = [
   { icone: ShieldCheck, texto: AVISO_SEM_DINHEIRO },
   { icone: PencilLine, texto: 'Enquanto não configurar, você segue registrando os pagamentos à mão.' },
 ];
+
+/** A chave fora do campo (chave gravada e leitura), um caso por item; a ajuda do campo é a frase juntada (`TEXTO_CHAVE_DO_RECEBIMENTO`). */
+const DA_CHAVE = comIcones(ITENS_DA_CHAVE_DO_RECEBIMENTO, [LockOpen, KeyRound]);
+/** Uma opção do "Parcelamento no cartão" por item. */
+const DOS_JUROS = comIcones(TEXTO_JUROS_DO_PARCELAMENTO, [UserRound, Wallet]);
 
 type Pergunta = 'chave' | 'tudo' | null;
 
@@ -127,7 +132,7 @@ function Leitura({ dados }: { dados: RecebimentoOnline }) {
         <CampoLeitura rotulo="API Key" valor={dados.apiKeyConfigurada ? 'Chave configurada' : 'Sem chave'} />
       </CamposEmLinha>
       <CampoLeitura rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={dados.configurado ? rotuloDosJurosParaLeitura(dados.jurosDoParcelamento) : null} />
-      <Texto variante="suave">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
+      <ListaComIcones itens={DA_CHAVE} />
       <Texto variante="suave">Para mudar o recebimento online, peça a quem administra o financeiro.</Texto>
     </View>
   );
@@ -294,7 +299,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
             ) : (
               <View style={[estilos.chave, estilos.grupoDaChave]}>
                 <Texto>Chave configurada</Texto>
-                <Texto variante="pequeno">{TEXTO_CHAVE_DO_RECEBIMENTO}</Texto>
+                <ListaComIcones itens={DA_CHAVE} />
                 <LinhaDeAcoes>
                   <Botao rotulo="Trocar chave" tipo="secundario" aoTocar={() => { setChave(''); setTrocando(true); requestAnimationFrame(() => refChave.current?.focus()); }} />
                   <Botao rotulo="Remover chave" tipo="perigoTexto" aoTocar={() => { setErro(null); setPergunta('chave'); }} />
@@ -309,7 +314,7 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
             opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
               ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
               : { ...o }))} />
-          <Texto variante="suave">{TEXTO_JUROS_DO_PARCELAMENTO}</Texto>
+          <ListaComIcones itens={DOS_JUROS} />
           {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
         </Passo>
       </View>

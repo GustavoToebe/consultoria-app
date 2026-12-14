@@ -10,6 +10,7 @@ jest.mock('../../ui/Folha', () => ({
   Folha: (p: { children?: unknown; rodape?: unknown }) => require('react').createElement(require('react-native').View, null, p.children, p.rodape),
 }));
 jest.mock('../../ui/Botao', () => ({ Botao: () => null }));
+jest.mock('../../ui/ListaComIcones', () => ({ ListaComIcones: () => null }));
 jest.mock('../../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 jest.mock('../../ui/Campo', () => ({ Campo: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}`, campo: p }) }));
 jest.mock('../../ui/Campos', () => ({ CampoNumerico: (p: { rotulo: string }) => require('react').createElement(require('react-native').View, { testID: `campo ${p.rotulo}`, campo: p }) }));

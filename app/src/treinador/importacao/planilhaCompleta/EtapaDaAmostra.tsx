@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight } from 'lucide-react-native';
+import { ArrowLeft, ArrowRight, Eye, UserX, Users } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, View } from 'react-native';
 
@@ -21,6 +21,7 @@ import { Cartao } from '../../../ui/Cartao';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../../ui/Estados';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../../ui/ListaComIcones';
 import { Selo } from '../../../ui/Selo';
 import { Texto } from '../../../ui/Texto';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
@@ -42,6 +43,13 @@ export interface AmostraNaTela {
   anteriores: () => void;
   limpar: () => void;
 }
+
+/** Como conferir a amostra, uma regra por item (14/12, lista com ícones). */
+const COMO_CONFERIR: readonly ItemComIcone[] = [
+  { icone: Users, texto: 'Confira um aluno de cada vez.' },
+  { icone: Eye, texto: 'O que aparece aqui é o que a confirmação grava.' },
+  { icone: UserX, texto: 'Com algum aluno com dado ruim, use “Ignorar aluno” e importe os outros.' },
+];
 
 /**
  * Migração assistida, fase 2: as páginas da amostra (`POST /importacoes/planilha-completa/amostra?inicio=`). `montar` faz o
@@ -147,7 +155,7 @@ export function EtapaDaAmostra({ amostra, partesPuladas, ignorados, aoAlternarIg
       {pagina ? (
         <View ref={faixa} accessible tabIndex={-1} style={estilos.coluna} testID="faixa-da-amostra">
           <Texto variante="subtitulo" nivel={2} numerico>{faixaDaAmostra(pagina)}</Texto>
-          <Texto variante="suave">Confira um aluno de cada vez. O que aparece aqui é o que a confirmação grava. Com algum aluno com dado ruim, use “Ignorar aluno” e importe os outros.</Texto>
+          <ListaComIcones itens={COMO_CONFERIR} />
           {ignorados.length > 0 ? <Texto variante="rotulo" numerico testID="resumo-dos-ignorados">{resumoDosIgnorados(pagina.total, ignorados)}</Texto> : null}
         </View>
       ) : null}

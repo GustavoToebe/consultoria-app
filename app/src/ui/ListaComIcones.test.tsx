@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
-import { colunasAutomaticas, ListaComIcones, type ItemComIcone } from './ListaComIcones';
+import { colunasAutomaticas, comIcones, ListaComIcones, type ItemComIcone } from './ListaComIcones';
 
 jest.mock('./Texto', () => {
   const { Text } = require('react-native') as typeof import('react-native');
@@ -101,4 +101,15 @@ it('auto: sem largura é 1 coluna; com largura escolhe até 4 e nunca deixa linh
   expect(colunasAutomaticas(300, 4)).toBe(1);
   expect(linhas(montar(4, 'auto', { larguraDisponivel: 1200 }))).toEqual([4]);
   expect(linhas(montar(4, 'auto'))).toEqual([]);
+});
+
+describe('comIcones', () => {
+  it('junta cada frase ao ícone da mesma posição; tamanho diferente não compila', () => {
+    const Outro = (() => null) as unknown as LucideIcon;
+    expect(comIcones(['A.', 'B.'] as const, [Icone, Outro])).toEqual([{ icone: Icone, texto: 'A.' }, { icone: Outro, texto: 'B.' }]);
+    // @ts-expect-error um ícone a menos que as frases
+    comIcones(['A.', 'B.'] as const, [Icone]);
+    // @ts-expect-error um ícone a mais que as frases
+    comIcones(['A.'] as const, [Icone, Outro]);
+  });
 });

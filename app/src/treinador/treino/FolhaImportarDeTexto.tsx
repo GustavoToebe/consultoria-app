@@ -1,3 +1,4 @@
+import { CalendarDays, ClipboardPaste, Dumbbell, Layers } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -10,6 +11,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
@@ -70,10 +72,12 @@ export function FolhaImportarDeTexto({
           <Botao rotulo={rotulo} aoTocar={() => aoTrazer(sessoes)} desabilitado={!comExercicio} motivo={temTexto ? 'Nenhum exercício foi reconhecido neste texto.' : 'Cole o texto do treino primeiro.'} />
         </>
       }>
-      <Texto variante="suave">
-        Copie o treino do PDF, do Google Docs, do Word ou do WhatsApp e cole aqui. Reconhecemos divisões (Treino A, Dia 1, Push...), exercícios e séries como “2x4 a 6 - FS”.
-        {unica ? ' Este é um dia de treino: vale só a primeira divisão.' : ''}
-      </Texto>
+      <ListaComIcones itens={[
+        { icone: ClipboardPaste, texto: 'Copie o treino do PDF, do Google Docs, do Word ou do WhatsApp e cole aqui.' },
+        { icone: Layers, texto: 'Reconhecemos divisões (Treino A, Dia 1, Push...).' },
+        { icone: Dumbbell, texto: 'Reconhecemos exercícios e séries como “2x4 a 6 - FS”.' },
+        ...(unica ? [{ icone: CalendarDays, texto: 'Este é um dia de treino: vale só a primeira divisão.' }] : []),
+      ]} />
       <Campo
         rotulo="Texto do treino"
         valor={texto}

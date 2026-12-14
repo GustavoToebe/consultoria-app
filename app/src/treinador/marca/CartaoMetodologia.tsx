@@ -1,4 +1,4 @@
-import { Info, Library, Plus, Trash2 } from 'lucide-react-native';
+import { Dumbbell, Eye, Info, Library, Link2, ListPlus, Plus, Target, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { CombinacaoDaMetodologia, Configuracao, PapelDaSerie, TecnicaDaMetodologia } from '../../api/tipos';
@@ -19,6 +19,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Folha } from '../../ui/Folha';
 import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
@@ -51,9 +52,18 @@ const SECOES = [
   { alvo: 'combinacoes', rotulo: 'Combinações' },
 ] as const;
 const SOBRE_AS_LISTAS = {
-  tipos: { titulo: 'Tipos de série', texto: 'O tipo diz para que a série serve (aquecimento, preparação, trabalho…). Os padrões preenchem séries novas; mudar aqui não altera séries já gravadas.' },
-  tecnicas: { titulo: 'Técnicas', texto: 'Técnicas que esta consultoria usa. O nome exibido e a explicação são o que o aluno lê.' },
-  combinacoes: { titulo: 'Combinações de exercícios', texto: 'Superset, circuito e as outras formas de juntar exercícios na sessão. O nome e a explicação aparecem para o aluno.' },
+  tipos: { titulo: 'Tipos de série', itens: [
+    { icone: Target, texto: 'O tipo diz para que a série serve (aquecimento, preparação, trabalho…).' },
+    { icone: ListPlus, texto: 'Os padrões preenchem séries novas; mudar aqui não altera séries já gravadas.' },
+  ] },
+  tecnicas: { titulo: 'Técnicas', itens: [
+    { icone: Dumbbell, texto: 'Técnicas que esta consultoria usa.' },
+    { icone: Eye, texto: 'O nome exibido e a explicação são o que o aluno lê.' },
+  ] },
+  combinacoes: { titulo: 'Combinações de exercícios', itens: [
+    { icone: Link2, texto: 'Superset, circuito e as outras formas de juntar exercícios na sessão.' },
+    { icone: Eye, texto: 'O nome e a explicação aparecem para o aluno.' },
+  ] },
 } as const;
 type Lista = keyof typeof SOBRE_AS_LISTAS;
 
@@ -234,7 +244,7 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
     </Grade>
     {menu ? <FolhaDeAcoes titulo={ROTULO_DO_ADICIONAR[menu]} aoFechar={() => setMenu(null)} acoes={acoesDoAdicionar[menu]} /> : null}
     <Folha visivel={sobre !== null} titulo={sobre ? SOBRE_AS_LISTAS[sobre].titulo : ''} aoFechar={() => setSobre(null)}>
-      <Texto>{sobre ? SOBRE_AS_LISTAS[sobre].texto : ''}</Texto>
+      {sobre ? <ListaComIcones itens={SOBRE_AS_LISTAS[sobre].itens} /> : null}
     </Folha>
     {catalogoAberto ? <FolhaDoCatalogo visivel titulo={folha === 'tipos' ? 'Tipos do catálogo' : folha === 'tecnicas' ? 'Técnicas do catálogo' : 'Combinações do catálogo'}
       itens={catalogoAberto} nota={folha === 'tecnicas' ? 'AMRAP, cadência e isometria já são campos da série e do exercício' : undefined}

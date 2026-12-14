@@ -1,3 +1,4 @@
+import { Pause, Timer } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { ExercicioPlano } from '../../api/tipos';
@@ -8,7 +9,13 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { Folha, LARGURA_FOLHA } from '../../ui/Folha';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
+
+const SOBRE_A_EXECUCAO: ItemComIcone[] = [
+  { icone: Timer, texto: 'Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível.' },
+  { icone: Pause, texto: 'Isometria: segure N s.' },
+];
 
 /** O teto da observação do exercício (o `@Size(max = 1000)` do `ConteudoTreino` na API). */
 export const LIMITE_DA_OBSERVACAO = 1000;
@@ -53,7 +60,7 @@ export function FolhaObservacaoDoExercicio({ exercicio: e, erros = {}, aoMudar, 
           </View>
         ) : null}
         {comExecucao ? (
-          <Texto variante="pequeno">Cadência: descida-pausa embaixo-subida-pausa em cima, em segundos; X = o mais rápido possível. Isometria: segure N s.</Texto>
+          <ListaComIcones itens={SOBRE_A_EXECUCAO} />
         ) : null}
       </View>
     </Folha>

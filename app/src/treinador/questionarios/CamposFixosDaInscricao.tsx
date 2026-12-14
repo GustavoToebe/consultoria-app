@@ -1,3 +1,4 @@
+import { EyeOff, Link, Lock } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { ErroApi } from '../../api/cliente';
@@ -13,6 +14,7 @@ import { Cartao } from '../../ui/Cartao';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Grade } from '../../ui/Grade';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
@@ -23,6 +25,13 @@ import { useCarregar } from '../../ui/useCarregar';
  * não 440: dentro de Configurações em 1280 e 1366 o cartão tem ~650 px, e numa coluna só o interruptor ficava a ~400 px do nome.
  */
 const COLUNAS_DOS_CAMPOS = colunasDe(300, espaco(3), 4);
+
+/** O que vale para os campos fixos, uma regra por item (14/12, lista com ícones; antes, a descrição do cartão). */
+const SOBRE_OS_CAMPOS_FIXOS: readonly ItemComIcone[] = [
+  { icone: Lock, texto: 'Nome, WhatsApp e a ciência do texto da consultoria sempre aparecem.' },
+  { icone: EyeOff, texto: 'Os outros você pode esconder, e as suas perguntas entram embaixo deles.' },
+  { icone: Link, texto: 'Os outros links se configuram no editor de cada formulário.' },
+];
 
 /**
  * Campos fixos da página "Quero ser aluno" (D4 de `docs/planos/inscricao-com-perguntas-proprias.md`), no topo da aba
@@ -55,8 +64,8 @@ function Campos({ podeAlterar }: { podeAlterar: boolean }) {
       .finally(() => setSalvando(false));
   };
 
-  return <Cartao titulo="Campos fixos da página"
-    descricao="Do link principal. Nome, WhatsApp e a ciência do texto da consultoria sempre aparecem; os outros você pode esconder, e as suas perguntas entram embaixo deles. Os outros links se configuram no editor de cada formulário.">
+  return <Cartao titulo="Campos fixos da página" descricao="Do link principal.">
+    <ListaComIcones itens={SOBRE_OS_CAMPOS_FIXOS} />
     {config.erro instanceof ErroApi && config.erro.status === 404 ? <Texto variante="suave">{SEM_FORMULARIO_PADRAO}</Texto>
       : config.erro ? <MensagemErro texto={textoDoErro(config.erro)} erro={config.erro} tentarDeNovo={config.recarregar} /> : null}
     {!config.dados && config.carregando ? <Esqueleto /> : null}

@@ -1,4 +1,5 @@
 import { codigoApi } from '@plataforma/web';
+import { KeyRound, Mail } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,6 +16,7 @@ import { CampoSenha } from '../../ui/CampoSenha';
 import { MensagemErro } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { UsuarioParaOGerenciador } from '../../ui/TrocarSenha';
 import { DICA_DE_SPAM } from '../../dominio/dicaDeSpam';
@@ -83,7 +85,10 @@ export function FolhaCriarSenha({ aoFechar, aoCriar }: { aoFechar: () => void; a
   return (
     <Folha visivel lateral detalhe titulo="Criar senha" aoFechar={aoFechar}
       rodape={<Botao rotulo="Criar senha" carregando={criando} desabilitado={!!motivo} motivo={motivo ?? undefined} aoTocar={() => void criar()} />}>
-      <Texto>Você entra pelo código que chega no e-mail. Crie uma senha para entrar também com ela.</Texto>
+      <ListaComIcones itens={[
+        { icone: Mail, texto: 'Você entra pelo código que chega no e-mail.' },
+        { icone: KeyRound, texto: 'Crie uma senha para entrar também com ela.' },
+      ]} />
       <View style={estilos.grupo}>
         {reenvio.pedido ? (
           <>

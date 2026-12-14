@@ -1,4 +1,4 @@
-import { ExternalLink, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { Calculator, ExternalLink, Pencil, Pill, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { alterarSuplemento, criarSuplemento, inativarSuplemento, listarSuplementos } from '../../api/rotas';
@@ -26,12 +26,19 @@ import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
 import { BarraDaBiblioteca } from './BarraDaBiblioteca';
 import { ImportarDePlanilha } from './ImportarDePlanilha';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+
+/** O que são os suplementos da biblioteca, uma ideia por item (14/12, lista com ícones; antes, a descrição do cartão). */
+const SOBRE_OS_SUPLEMENTOS: readonly ItemComIcone[] = [
+  { icone: Pill, texto: 'Os produtos que você escolhe na sugestão de suplementação da dieta.' },
+  { icone: Calculator, texto: 'Só nome, porção e link: nada é somado.' },
+];
 
 /** Suplementos da consultoria: nome, marca, categoria, porção, sabores e link do produto. Não somam nada na dieta. */
 export function AbaSuplementos() {
@@ -67,8 +74,8 @@ export function AbaSuplementos() {
   return (
     <Cartao
       titulo="Suplementos da biblioteca"
-      descricao="Os produtos que você escolhe na sugestão de suplementação da dieta. Só nome, porção e link: nada é somado."
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><Botao rotulo="Novo suplemento" Icone={Plus} aoTocar={() => setEditando('novo')} /></Permitido>}>
+      <ListaComIcones itens={SOBRE_OS_SUPLEMENTOS} />
       <BarraDaBiblioteca rotulo="Buscar suplemento" placeholder="Nome, marca ou categoria" valor={busca} aoMudar={setBusca} painelLateral={{ titulo: 'Filtros de suplementos' }}
         filtro={categorias.length ? { tipo: 'uma', rotulo: 'Categoria', valor: categoria, todos: '', aoMudar: setCategoria,
           opcoes: [{ valor: '', rotulo: 'Todas' }, ...categorias.map((c) => ({ valor: c, rotulo: c }))] } : null} />
