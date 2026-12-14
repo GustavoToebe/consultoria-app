@@ -2,7 +2,6 @@ export interface SnapshotPwa {
   suportado: boolean;
   instalado: boolean;
   podeInstalar: boolean;
-  iosSafari: boolean;
   atualizacaoDisponivel: boolean;
   instalando: boolean;
 }
@@ -11,7 +10,6 @@ const SNAPSHOT_NATIVO: SnapshotPwa = {
   suportado: false,
   instalado: false,
   podeInstalar: false,
-  iosSafari: false,
   atualizacaoDisponivel: false,
   instalando: false,
 };
