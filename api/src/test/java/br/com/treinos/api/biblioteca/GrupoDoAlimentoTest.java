@@ -44,7 +44,7 @@ class GrupoDoAlimentoTest {
         ConteudoDieta.Item item = new ConteudoDieta.Item(UUID.randomUUID(), UUID.randomUUID(), "Arroz fictício",
                 new BigDecimal("100"), "g", BigDecimal.TEN, BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE, false);
         assertThat(item.grupo()).isNull();
-        ConteudoDieta.Item daBiblioteca = item.comDadosDaBiblioteca(new BigDecimal("1.10"), null, "Cereais e derivados");
+        ConteudoDieta.Item daBiblioteca = item.comDadosDaBiblioteca(new BigDecimal("1.10"), null, "Cereais e derivados", null);
         assertThat(daBiblioteca.grupo()).isEqualTo("Cereais e derivados");
         assertThat(daBiblioteca.fatorCorrecao()).isEqualByComparingTo("1.10");
         assertThat(daBiblioteca.uid()).isEqualTo(item.uid());
@@ -55,7 +55,7 @@ class GrupoDoAlimentoTest {
         ConteudoDieta.Item copiado = conteudo.comUidsNovos().refeicoes().get(0).opcoes().get(0).itens().get(0);
         assertThat(copiado.uid()).isNotEqualTo(item.uid());
         assertThat(copiado.grupo()).isEqualTo("Cereais e derivados");
-        ConteudoDieta.Item limpo = conteudo.comItens(i -> i.comDadosDaBiblioteca(null, null, null)).refeicoes().get(0)
+        ConteudoDieta.Item limpo = conteudo.comItens(i -> i.comDadosDaBiblioteca(null, null, null, null)).refeicoes().get(0)
                 .opcoes().get(0).itens().get(0);
         assertThat(limpo.grupo()).isNull();
     }

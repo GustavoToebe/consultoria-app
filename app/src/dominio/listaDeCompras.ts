@@ -85,10 +85,13 @@ const positivo = (n: number | null | undefined): n is number => typeof n === 'nu
 
 const diferenteDeUm = (n: number) => Math.abs(n - 1) > 1e-9;
 
-/** FC e FCc do item em gramas: o que veio preenchido fica; o nulo é estimado pelo nome. */
+/**
+ * FC e FCc do item em gramas: o que veio preenchido fica; o nulo é estimado pelo nome da biblioteca (`nomeBiblioteca`, que a
+ * publicação grava; o nome de exibição só no item sem ele), para renomear o alimento não mudar a quantidade a comprar (P4).
+ */
 function fatoresEmGramas(item: ItemDieta): { fc: number; fcc: number } | null {
   if (item.unidade !== 'g') return null;
-  const fatores = completarFatores(item.fatorCorrecao ?? null, item.fatorCoccao ?? null, item.nome, item.grupo, item.kcal, item.quantidade, item.unidade);
+  const fatores = completarFatores(item.fatorCorrecao ?? null, item.fatorCoccao ?? null, item.nomeBiblioteca ?? item.nome, item.grupo, item.kcal, item.quantidade, item.unidade);
   return { fc: fatores.fatorCorrecao, fcc: fatores.fatorCoccao };
 }
 
@@ -200,7 +203,7 @@ export function alimentosDaDieta(conteudo: ConteudoDieta): string[] {
 
 /**
  * Conteúdo com os fatores e o grupo da biblioteca nos itens, como a publicação faz no servidor
- * (`PlanoDietaService.paraPublicar`): item com alimento achado recebe os dois fatores e o grupo atuais; item manual ou
+ * (`PlanoDietaService.paraPublicar`): item com alimento achado recebe os dois fatores, o grupo e o nome atuais; item manual ou
  * alimento não achado fica sem fator e sem grupo (nunca o que estava no item, que no rascunho não vale). Não muda o
  * conteúdo recebido.
  */
@@ -212,7 +215,7 @@ export function comFatoresDaBiblioteca(conteudo: ConteudoDieta, fatores: readonl
       ...o,
       itens: o.itens.map((i) => {
         const f = i.alimentoId ? porId.get(i.alimentoId) : undefined;
-        return { ...i, fatorCorrecao: f?.fatorCorrecao ?? null, fatorCoccao: f?.fatorCoccao ?? null, grupo: f?.grupo ?? null };
+        return { ...i, fatorCorrecao: f?.fatorCorrecao ?? null, fatorCoccao: f?.fatorCoccao ?? null, grupo: f?.grupo ?? null, nomeBiblioteca: f?.nome ?? null };
       }),
     })),
   }));

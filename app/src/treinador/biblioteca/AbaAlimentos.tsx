@@ -1,5 +1,5 @@
 import { Permitido } from '../../ui/Permitido';
-import { Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react-native';
+import { Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -349,6 +349,10 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
   const [fc, setFc] = useState<number | null>(inicial?.fatorCorrecao ?? null);
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
+  // Medidas caseiras (V199): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
+  const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null }[]>(inicial?.medidasCaseiras ?? []);
+  const mudarMedida = (i: number, parcial: Partial<{ nome: string; quantidade: number | null }>) =>
+    setMedidas((atual) => atual.map((m, j) => (j === i ? { ...m, ...parcial } : m)));
   // No alimento novo a sugestão acompanha o nome. Na edição, só depois de "Sugerir pelo nome", até a pessoa escolher um perfil ou digitar o número.
   const [tocouFatores, setTocouFatores] = useState(inicial !== null);
   // "Personalizado" escolhido com um número igual ao de um perfil: o campo do número continua aberto até escolher um perfil.
@@ -382,11 +386,14 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
   const erroFcc = erroDoFatorCoccao(fccMostrado);
   const macroForaDaFaixa = [proteina, carboidrato, gordura].some((m) => m !== null && (m < 0 || m > MACRO_MAXIMO));
   const erroFibra = erroDaFibra(fibra);
+  const comMedidas = unidade !== 'un';
+  const medidaIncompleta = comMedidas && medidas.some((m) => !m.nome.trim() || !m.quantidade || m.quantidade <= 0);
   const pendencia = !nome.trim() ? 'Informe o nome do alimento.'
     : !base ? 'Informe a quantidade-base.'
       : macroForaDaFaixa ? 'Confira os macros: de 0 a 99.999 g.'
         : erroFibra ? 'Confira as fibras: de 0 a 99.999 g.'
-          : erroFc || erroFcc ? 'Confira os fatores do alimento.' : null;
+          : erroFc || erroFcc ? 'Confira os fatores do alimento.'
+            : medidaIncompleta ? 'Confira as medidas caseiras: nome e peso em cada uma.' : null;
 
   const sugerirPeloNome = () => { setTocouFatores(false); setFcLivre(false); setFccLivre(false); };
   const perfilFc = fcLivre ? 'PERSONALIZADO' : perfilFcDoValor(fcMostrado);
@@ -416,6 +423,8 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
       fatorCorrecao: fcMostrado,
       fatorCoccao: fccMostrado,
       grupo: grupo.replace(/\s+/g, ' ').trim() || null,
+      // sempre no corpo (vazia apaga); em unidade não há medida caseira
+      medidasCaseiras: comMedidas ? medidas.map((m) => ({ nome: m.nome.trim(), quantidade: m.quantidade ?? 0 })) : [],
     };
     setSalvando(true);
     setErro(null);
@@ -532,6 +541,28 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
           </View>
         </Cartao>
 
+        {comMedidas ? (
+          <Cartao titulo="Medidas caseiras (opcional)" descricao={`Quanto pesa 1 medida, em ${unidade}. Aparecem ao montar a dieta.`} nivel={3}
+            acoes={medidas.length < 12 ? <Botao rotulo="Adicionar medida" tipo="secundario" Icone={Plus} aoTocar={() => setMedidas((a) => [...a, { nome: '', quantidade: null }])} /> : null}>
+            {medidas.length === 0 ? <Texto variante="pequeno">Nenhuma medida. Ex.: colher de sopa, 25 {unidade}.</Texto> : null}
+            {medidas.map((m, i) => (
+              <View key={i} style={estilos.linhaDaGrade}>
+                <Celula grade={grade} ocupa={g5 ? 3 : 2}>
+                  <Campo rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })} maxLength={40}
+                    placeholder="ex.: colher de sopa" erro={campos[`medidasCaseiras[${i}].nome`]} />
+                </Celula>
+                <Celula grade={grade} ocupa={1}>
+                  <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
+                    erro={campos[`medidasCaseiras[${i}].quantidade`]} />
+                </Celula>
+                <View style={estilos.tirarMedida}>
+                  <IconeBotao Icone={X} rotulo={`Tirar a medida ${m.nome.trim() || i + 1}`} aoTocar={() => setMedidas((a) => a.filter((_, j) => j !== i))} />
+                </View>
+              </View>
+            ))}
+          </Cartao>
+        ) : null}
+
         <Cartao titulo="Lista de compras" descricao="O nome sugere os fatores. Escolha um perfil, ou “Personalizado” para digitar o número." nivel={3}
           acoes={inicial ? <Botao rotulo="Sugerir pelo nome" tipo="secundario" aoTocar={sugerirPeloNome} /> : null}>
           {/* O fator está no nome do perfil; o "Personalizado" abre o número logo abaixo, já com o valor de agora. FC são
@@ -612,6 +643,8 @@ const estilos = StyleSheet.create({
   exemplo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   iconeDoExemplo: { flexShrink: 0, paddingTop: 2 },
   textoDoExemplo: { flexShrink: 1 },
+  // O X na altura da caixa do campo (abaixo do rótulo).
+  tirarMedida: { alignSelf: 'flex-end' },
   tirar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   textoDoTirar: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },
 });

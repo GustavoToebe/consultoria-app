@@ -3,6 +3,7 @@ package br.com.treinos.api.biblioteca;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.AlimentoRequest;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.AlimentoResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.CatalogoAlimentoResponse;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.MedidaCaseira;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.CatalogoExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.CatalogoPagina;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioRequest;
@@ -68,6 +69,10 @@ public class BibliotecaService {
     /** Nome neutro: o rótulo não trouxe marca nem nome comercial. */
     static final String WHEY = WheyDoRotulo.NOME;
     private static final TypeReference<List<String>> TEXTOS = new TypeReference<>() { };
+    private static final TypeReference<List<MedidaCaseira>> MEDIDAS = new TypeReference<>() { };
+    private static final int MEDIDAS_MAXIMAS = 12;
+    private static final int NOME_DA_MEDIDA_MAXIMO = 40;
+    private static final BigDecimal PESO_DA_MEDIDA_MAXIMO = new BigDecimal("9999.99");
 
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
@@ -351,7 +356,9 @@ public class BibliotecaService {
         Alimento.Tipo tipo = tipoDoCorpo(r.tipo());
         Alimento.Valores valores = valores(r, tipo, null, false);
         exigirNomeLivre(valores, tipo, NENHUM);
-        return resposta(alimentos.saveAndFlush(new Alimento(valores, Exercicio.Origem.MANUAL, tipo)));
+        Alimento novo = new Alimento(valores, Exercicio.Origem.MANUAL, tipo);
+        novo.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
+        return resposta(alimentos.saveAndFlush(novo));
     }
 
     /**
@@ -375,6 +382,10 @@ public class BibliotecaService {
         Alimento.Valores valores = valores(r, a.getTipo(), a, false);
         exigirNomeLivre(valores, a.getTipo(), id);
         a.alterar(valores);
+        // Nulo mantém as gravadas (cliente que não conhece o campo); lista vazia apaga.
+        if (r.medidasCaseiras() != null) {
+            a.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
+        }
         return resposta(alimentos.saveAndFlush(a));
     }
 
@@ -447,7 +458,7 @@ public class BibliotecaService {
         Page<CatalogoAlimento> pagina = catalogoAlimentos.buscar(Buscas.padraoSemAcento(busca),
                 filtro.isEmpty(), filtro.isEmpty() ? SEM_GRUPO : filtro, unidades.isEmpty(), unidades.isEmpty() ? SEM_GRUPO : unidades,
                 modo, nomesDaConsulta(modo, nomes), primeiraPagina(limite));
-        return new CatalogoPagina<>(pagina.map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()))).getContent(),
+        return new CatalogoPagina<>(pagina.map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras()))).getContent(),
                 pagina.getTotalElements());
     }
 
@@ -490,10 +501,54 @@ public class BibliotecaService {
     private static Alimento copia(CatalogoAlimento c) {
         var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
                 c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
-        return new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
+        Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
                 Exercicio.Origem.CATALOGO);
+        // A curadoria da V199 já está no formato da biblioteca: vai como está.
+        a.definirMedidasCaseiras(c.getMedidasCaseiras());
+        return a;
+    }
+
+    /**
+     * Medidas caseiras do corpo, aparadas, em JSON (vazia = nulo). Até {@value #MEDIDAS_MAXIMAS}, nome de 1 a
+     * {@value #NOME_DA_MEDIDA_MAXIMO} sem repetir (sem caixa nem acento) e peso de 0,01 a 9.999,99 com até 2 casas, senão
+     * 422 {@code ALIMENTO_INVALIDO} no campo, com mensagem fixa (o texto digitado não volta).
+     */
+    private String medidasCaseiras(List<MedidaCaseira> pedidas) {
+        if (pedidas == null || pedidas.isEmpty()) {
+            return null;
+        }
+        List<ApiError.FieldError> erros = new ArrayList<>();
+        if (pedidas.size() > MEDIDAS_MAXIMAS) {
+            erros.add(new ApiError.FieldError("medidasCaseiras", "Use até " + MEDIDAS_MAXIMAS + " medidas caseiras."));
+        }
+        Set<String> nomes = new HashSet<>();
+        List<MedidaCaseira> limpas = new ArrayList<>();
+        for (int i = 0; i < pedidas.size(); i++) {
+            MedidaCaseira m = pedidas.get(i);
+            String campo = "medidasCaseiras[" + i + "]";
+            String nome = m == null ? null : Buscas.opcional(m.nome());
+            BigDecimal peso = m == null ? null : m.quantidade();
+            if (nome == null || nome.length() > NOME_DA_MEDIDA_MAXIMO) {
+                erros.add(new ApiError.FieldError(campo + ".nome", "Nome da medida de 1 a " + NOME_DA_MEDIDA_MAXIMO + " caracteres."));
+            } else if (!nomes.add(Buscas.semAcento(nome))) {
+                erros.add(new ApiError.FieldError(campo + ".nome", "Medida repetida."));
+            }
+            if (peso == null || peso.signum() <= 0 || peso.compareTo(PESO_DA_MEDIDA_MAXIMO) > 0
+                    || peso.stripTrailingZeros().scale() > 2) {
+                erros.add(new ApiError.FieldError(campo + ".quantidade", "Peso da medida de 0,01 a 9.999,99, com até 2 casas."));
+            }
+            limpas.add(new MedidaCaseira(nome, peso));
+        }
+        if (!erros.isEmpty()) {
+            throw new ValidacaoException("Confira os dados do alimento.", "ALIMENTO_INVALIDO", erros);
+        }
+        return json.writeValueAsString(limpas);
+    }
+
+    private List<MedidaCaseira> medidasDe(String gravadas) {
+        return gravadas == null || gravadas.isBlank() ? List.of() : json.readValue(gravadas, MEDIDAS);
     }
 
     private Alimento.Valores valores(AlimentoRequest r, Alimento.Tipo tipo, Alimento atual, boolean kcalDoCorpo) {
@@ -620,7 +675,7 @@ public class BibliotecaService {
     private AlimentoResponse resposta(Alimento a) {
         List<String> sabores = a.getSabores() == null || a.getSabores().isBlank()
                 ? List.of() : json.readValue(a.getSabores(), TEXTOS);
-        return AlimentoResponse.de(a, sabores);
+        return AlimentoResponse.de(a, sabores, medidasDe(a.getMedidasCaseiras()));
     }
 
     /**

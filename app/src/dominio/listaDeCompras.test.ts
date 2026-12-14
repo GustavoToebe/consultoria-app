@@ -47,6 +47,21 @@ describe('listaDeCompras', () => {
     expect(linha).toMatchObject({ quantidade: 120 * 1.45 * 7, cru: false, bruto: true, semFator: false });
   });
 
+  it('estima pelo nome da biblioteca, não pelo nome de exibição, e substituto não entra (lote 3A)', () => {
+    const renomeada = item('Fruta do café', 120, {
+      nomeBiblioteca: 'Banana', substitutos: [{ alimentoId: 'maca', nome: 'Maçã', quantidade: 130, unidade: 'g' }],
+    });
+    const linhas = listaDeCompras(dieta([refeicao('r', [opcao('a', [renomeada])])]), {}, 'semana');
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]).toMatchObject({ nome: 'Fruta do café', quantidade: 120 * 1.45 * 7, bruto: true });
+  });
+
+  it('a prévia do treinador recebe o nome da biblioteca junto dos fatores', () => {
+    const c = dieta([refeicao('r', [opcao('a', [item('Fruta do café', 120, { alimentoId: 'banana', manual: false })])])]);
+    const comNome = comFatoresDaBiblioteca(c, [{ alimentoId: 'banana', fatorCorrecao: null, fatorCoccao: null, grupo: null, nome: 'Banana' }]);
+    expect(comNome.refeicoes[0].opcoes[0].itens[0].nomeBiblioteca).toBe('Banana');
+  });
+
   it('fatores só valem em gramas; ml e unidade ficam como estão', () => {
     const c = dieta([
       refeicao('r', [

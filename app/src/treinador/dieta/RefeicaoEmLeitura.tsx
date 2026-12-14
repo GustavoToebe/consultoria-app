@@ -5,6 +5,8 @@ import type { ItemDieta, OpcaoRefeicao, Refeicao } from '../../api/tipos';
 import { nomeDaOpcao, opcaoNaFrase, somar } from '../../dominio/dieta';
 import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { numeroParaTela, SEM_DADO } from '../../dominio/formatos';
+import { temMedida, textoDaMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
+import { textoDoSubstituto } from '../../dominio/substitutos';
 import { CONTA_NO_TOTAL, kcalDaAba, letraDoMarcador, nomeDaAba, tituloDaOpcao } from '../../dominio/opcoesDaRefeicao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
@@ -104,14 +106,19 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
             const nome = i.nome.trim() || 'Alimento sem nome';
             const quantidade = quantidadeNaTela(i);
             const observacao = i.observacao?.trim();
+            // Lote 3A: a medida caseira (na tabela, sob o nome; a coluna fica com o peso) e os substitutos, que não somam.
+            const medida = temMedida(i) ? textoDaMedida(i.medidaCaseira!, i.medidaCaseiraQtd!) : null;
+            const substitutos = i.substitutos?.length ? `Pode trocar por: ${i.substitutos.map(textoDoSubstituto).join('; ')}` : null;
             return (
               <View key={i.uid} role="listitem" style={[estilos.item, tabela ? estilos.recuo : null, ii > 0 || tabela ? { borderTopWidth: 1, borderTopColor: cores.divisor } : null]}>
-                <Texto style={estilos.soParaLeitor}>{`${nome}, ${quantidade}: ${valoresPorExtenso(i)}${observacao ? `. ${observacao}` : ''}`}</Texto>
+                <Texto style={estilos.soParaLeitor}>{`${nome}, ${textoDaQuantidade(i)}: ${valoresPorExtenso(i)}${observacao ? `. ${observacao}` : ''}${substitutos ? `. ${substitutos}` : ''}`}</Texto>
                 {tabela ? (
                   <View aria-hidden style={estilos.linhaDaTabela}>
                     <View style={estilos.colunaDoNome}>
                       <Texto>{nome}</Texto>
+                      {medida ? <Texto variante="pequeno" numerico>{medida}</Texto> : null}
                       {observacao ? <Texto variante="pequeno">{observacao}</Texto> : null}
+                      {substitutos ? <Texto variante="pequeno" numerico>{substitutos}</Texto> : null}
                     </View>
                     <Texto numerico style={[estilos.numero, { width: LARGURA_DA_QUANTIDADE }]}>{quantidade}</Texto>
                     {COLUNAS_DE_VALOR.map((c) => c.valor ? (
@@ -122,10 +129,11 @@ function AlimentosEmLeitura({ opcao, varias }: { opcao: OpcaoRefeicao; varias: b
                   <View aria-hidden style={estilos.empilhado}>
                     <View style={estilos.linhaDoNome}>
                       <Texto style={estilos.nomeEmpilhado}>{nome}</Texto>
-                      <Texto numerico>{quantidade}</Texto>
+                      <Texto numerico>{textoDaQuantidade(i)}</Texto>
                     </View>
                     <ValoresDaDieta totais={i} inicio />
                     {observacao ? <Texto variante="pequeno">{observacao}</Texto> : null}
+                    {substitutos ? <Texto variante="pequeno" numerico>{substitutos}</Texto> : null}
                   </View>
                 )}
               </View>

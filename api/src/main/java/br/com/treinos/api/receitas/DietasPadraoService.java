@@ -90,9 +90,12 @@ public class DietasPadraoService {
 
     /** Sem {@code FatoresDeRendimento.completar}: o que o catálogo não tem continua nulo. */
     private static Alimento copiar(CatalogoAlimento c) {
-        return new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
+        Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), c.getFatorCorrecao(), c.getFatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
                 Exercicio.Origem.CATALOGO);
+        // Como `BibliotecaService.copia`: a curadoria da V199 vai como está.
+        a.definirMedidasCaseiras(c.getMedidasCaseiras());
+        return a;
     }
 }

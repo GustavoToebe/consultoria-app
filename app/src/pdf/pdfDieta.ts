@@ -2,6 +2,8 @@ import type { ConteudoDieta, ItemDieta, Marca, Refeicao, RegistroPeso, Suplement
 import { NOMES_DOS_DIAS } from '../dominio/calendario';
 import { secoesDaDieta, soAVariacao } from '../dominio/variacoesDaDieta';
 import { algumValorParcial, modoDePreparoParaMostrar, nomeDaOpcao, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
+import { textoDaQuantidade } from '../dominio/medidaCaseira';
+import { textoDoSubstituto } from '../dominio/substitutos';
 import { DIAS_DO_PERIODO, NOTA_DA_LISTA, NOTA_DA_PREVIA, type LinhaDaLista, type PeriodoDaLista } from '../dominio/listaDeCompras';
 import { cabecalhoDaTabela, corpoDaTabela } from './pdfListaDeCompras';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
@@ -97,11 +99,14 @@ const COR_OPCAO = ['', '#1A5276', '#117A65', '#7D3C98'];
 const NAVY = '#1A1A2E';
 
 function linhaItem(i: ItemDieta, cor: string, v: ValoresVisiveis): string {
-  const qtd = `${numeroParaTela(i.quantidade)} ${i.unidade}`;
+  // Com medida caseira, "4 colheres de sopa (100 g)": o peso real sempre aparece (D4).
+  const qtd = textoDaQuantidade(i);
   // Observação do alimento: só texto abaixo da linha (nada é calculado); vazia ou nula não gera linha.
   const obs = i.observacao?.trim();
   const valores = v.macros ? ` <span class="macros">| ${esc(textoTotaisPdf(somar([i]), v))}</span>` : '';
-  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong>${valores}${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}</div>`;
+  // Substitutos (D3): linhas recuadas, só nome e quantidade (não somam e não têm valores a esconder).
+  const subs = (i.substitutos ?? []).map((s) => `<div class="sub">ou ${esc(textoDoSubstituto(s))}</div>`).join('');
+  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong>${valores}${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}${subs}</div>`;
 }
 
 function secaoDaLista(lista: NonNullable<DadosPdfDieta['lista']>, versao: number | null, cor: string, comVariacoes: boolean): string {
@@ -145,6 +150,7 @@ const CSS_DIETA = `
 .doc .item { margin: 2pt 0; }
 .doc .item .macros { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; }
 .doc .item .obs { color: ${CINZA_DO_TEXTO_FRACO}; font-size: 9pt; margin: 0 0 0 9pt; }
+.doc .item .sub { font-size: 9pt; margin: 0 0 0 18pt; }
 .doc .total { font-size: 9pt; font-weight: 700; margin: 3pt 0 2pt; }
 .doc .escolha { font-size: 9pt; font-weight: 700; margin: 4pt 0 0; }
 .doc .preparo { margin: 6pt 0 2pt; padding: 5pt 8pt; border-left: 3px solid #bbb; background: #f7f7f7; break-inside: avoid; page-break-inside: avoid; }
