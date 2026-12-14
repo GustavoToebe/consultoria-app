@@ -40,10 +40,12 @@ compartilhada pelos dois.
 - 3440×1440 do passo a passo só conferido pela medida da guarda, sem captura olhada.
 
 ## Pendências/Decisões do Gustavo
-- (a) Trava "só os próprios alunos": a prévia (`GET /satisfacao/pedir/previa`) e o envio (`POST /satisfacao/pedir`) contam a
-  consultoria inteira, e um perfil travado vê essas contagens. Opção mínima: pôr `"/satisfacao/pedir"` em `NEGADAS` de
-  `TravaDosAlunosProprios` (o prefixo cobre a `/previa`; o perfil travado passa a receber 403 nas duas). Decisão de produto.
-- (b) Fora deste lote: `GET /satisfacao/respostas` e o restante de `api/.../satisfacao/` não usam `AlunosDoEscopo` e podem
-  devolver nomes de alunos de outros responsáveis a um perfil travado.
+- ~~(a) Trava "só os próprios alunos": prévia e envio contavam a consultoria inteira.~~ Resolvida pelo lote 5E
+  ([satisfacao-respeita-a-trava-14-12.md](satisfacao-respeita-a-trava-14-12.md)): API em af71e736 (`/satisfacao/pedir` em
+  `NEGADAS`, 403 nas duas) e app (botão desabilitado com o motivo, sem chamar a prévia; sem commit).
+- ~~(b) `GET /satisfacao/respostas` e o painel não usavam `AlunosDoEscopo`.~~ Resolvida pelo lote 5E (af71e736: leitura e
+  agregados só dos alunos do escopo).
+- Aberta (decisão do Gustavo): `GET|PUT /satisfacao/configuracao` continua aberto ao perfil travado com `SATISFACAO_ALTERAR`
+  (liga e desliga a pesquisa da consultoria inteira, sem expor dado de aluno).
 - (c) Texto de anonimato do aluno: os textos não dizem com todas as letras que a resposta não é anônima (só "Suas respostas
   são vistas pela sua consultoria."). Decisão do Gustavo, ajuste separado.

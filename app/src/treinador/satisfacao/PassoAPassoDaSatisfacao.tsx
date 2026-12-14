@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
 import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import {
-  COMO_FUNCIONA_A_SATISFACAO, LIGAR_NAO_ENVIA, passosDaSatisfacao, RESPOSTAS_IDENTIFICADAS, ROTULO_DO_PASSO, type EstadoDoPasso,
+  COMO_FUNCIONA_A_SATISFACAO, LIGAR_NAO_ENVIA, MOTIVO_SEM_PERMISSAO, motivoDeQuemPede, passosDaSatisfacao, RESPOSTAS_IDENTIFICADAS, ROTULO_DO_PASSO, type EstadoDoPasso,
 } from '../../dominio/satisfacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -16,7 +16,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import {
-  AreasDaPesquisa, BarraDaPesquisa, InterruptorDaPesquisa, MOTIVO_SEM_PERMISSAO, TextoDasAreas, useRascunhoDaSatisfacao,
+  AreasDaPesquisa, BarraDaPesquisa, InterruptorDaPesquisa, TextoDasAreas, useRascunhoDaSatisfacao,
 } from './ConfiguracaoDaSatisfacao';
 import { PreviaDaSatisfacao } from './PreviaDaSatisfacao';
 
@@ -35,9 +35,11 @@ const LARGURA_DA_PREVIA = 720;
  * Os interruptores e o "Salvar pesquisa" são os do painel "Configurar pesquisa" (o mesmo rascunho, `useRascunhoDaSatisfacao`);
  * o "Pedir avaliação" do passo 3 só vale com as áreas e a pesquisa ligada salvas. A tela remonta isto pela versão.
  */
-export function PassoAPassoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarregar, aoAlterar, aoPedir }: {
+export function PassoAPassoDaSatisfacao({ dados, podeAlterar, soAlunosProprios, aoSalvar, aoRecarregar, aoAlterar, aoPedir }: {
   dados: Configuracao;
   podeAlterar: boolean;
+  /** Trava "Só os próprios alunos": o passo 3 fica travado com o motivo (a API nega a prévia e o envio). */
+  soAlunosProprios: boolean;
   aoSalvar: (nova: Configuracao) => void;
   aoRecarregar: () => void;
   aoAlterar: (alterado: boolean) => void;
@@ -48,7 +50,7 @@ export function PassoAPassoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarr
   const { passos, motivoDoPedido } = passosDaSatisfacao({
     jaSalvou: dados.versao !== null, areasMudaram: r.areasMudaram, ligadaSalva: dados.ligada, ligadaMudou: r.ligadaMudou, pediu: false,
   });
-  const motivo = !podeAlterar ? MOTIVO_SEM_PERMISSAO : motivoDoPedido;
+  const motivo = motivoDeQuemPede({ podeAlterar, soAlunosProprios }) ?? motivoDoPedido;
   const colunas = area >= AREA_TRES_COLUNAS ? 3 : area >= AREA_DUAS_COLUNAS ? 2 : 1;
 
   const comoFunciona = (

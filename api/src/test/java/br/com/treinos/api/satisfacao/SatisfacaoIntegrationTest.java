@@ -542,6 +542,14 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void perfilTravadoRecebe403ComPesquisaDesligadaANaoDe409() throws Exception {
+        doisResponsaveisComRespostas();
+        assertThat(api.get("/satisfacao/pedir/previa", travado, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(api.post("/satisfacao/pedir", travado, null, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_convite")).isEqualTo(4);
+    }
+
+    @Test
     void semATravaOAdministradorContinuaVendoTodos() throws Exception {
         doisResponsaveisComRespostas();
         assertThat(api.get("/satisfacao/respostas", admin, 200).path("total").asInt()).isEqualTo(3);

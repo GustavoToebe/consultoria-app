@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { salvarSatisfacao, type AreaDaPergunta, type CodigoDaArea, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
-import { textoDaPesquisaSalva } from '../../dominio/satisfacao';
+import { MOTIVO_SEM_PERMISSAO, textoDaPesquisaSalva } from '../../dominio/satisfacao';
 import { Switch } from '../../components/ui/switch';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -21,7 +21,6 @@ import { ehConflito } from '../financeiro/comum';
 export const NOME_DO_INTERRUPTOR = 'Pesquisa de satisfação';
 const DESCRICAO_LIGADA = 'Ligada: você pode pedir avaliações e o aluno convidado vê o convite no Início.';
 const DESCRICAO_DESLIGADA = 'Desligada: ligue e salve para poder pedir avaliações.';
-export const MOTIVO_SEM_PERMISSAO = 'Só quem administra a consultoria muda a pesquisa e pede avaliações.';
 export const AVISO_DE_CONFLITO = 'Outra pessoa alterou a pesquisa enquanto você editava. Recarregamos para você conferir.';
 
 type ComoSalvar = {

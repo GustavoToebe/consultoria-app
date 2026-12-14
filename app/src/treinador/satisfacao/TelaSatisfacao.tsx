@@ -7,8 +7,8 @@ import { StyleSheet, View } from 'react-native';
 import { configuracaoDaSatisfacao, painelDaSatisfacao, pedirAvaliacao, salvarSatisfacao, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import {
-  AVISO_DESLIGADA, AVISO_POUCAS_RESPOSTAS, estadoDaTelaDeSatisfacao, lerEnderecoDaSatisfacao, linhaDaTaxa, PERIODO_PADRAO, PERIODOS,
-  periodoDaChave, textoDoPedido, type ChaveDoPeriodo,
+  AVISO_DESLIGADA, AVISO_POUCAS_RESPOSTAS, estadoDaTelaDeSatisfacao, lerEnderecoDaSatisfacao, linhaDaTaxa, MOTIVO_SEM_PERMISSAO, motivoDeQuemPede,
+  PERIODO_PADRAO, PERIODOS, periodoDaChave, textoDoPedido, type ChaveDoPeriodo,
 } from '../../dominio/satisfacao';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -23,7 +23,7 @@ import { PrincipalComApoio } from '../../ui/PrincipalComApoio';
 import { Tela } from '../../ui/Tela';
 import { useCarregar } from '../../ui/useCarregar';
 import { ehConflito } from '../financeiro/comum';
-import { AVISO_DE_CONFLITO, ConfiguracaoDaSatisfacao, MOTIVO_SEM_PERMISSAO, SeloDaPesquisa } from './ConfiguracaoDaSatisfacao';
+import { AVISO_DE_CONFLITO, ConfiguracaoDaSatisfacao, SeloDaPesquisa } from './ConfiguracaoDaSatisfacao';
 import { DialogoDoPedido } from './DialogoDoPedido';
 import { ListaDeRespostas } from './ListaDeRespostas';
 import { PassoAPassoDaSatisfacao } from './PassoAPassoDaSatisfacao';
@@ -44,7 +44,7 @@ type PassoAPasso = 'nao' | 'aberto' | 'concluido';
  * `SATISFACAO_ALTERAR`.
  */
 export function TelaSatisfacao() {
-  const { pode } = useSessao();
+  const { pode, soAlunosProprios } = useSessao();
   const { avisar } = useAviso();
   const podeAlterar = pode('SATISFACAO_ALTERAR');
   const parametros = useLocalSearchParams<{ periodo?: string; filtro?: string; pagina?: string }>();
@@ -77,11 +77,11 @@ export function TelaSatisfacao() {
   // Abriu no passo a passo: fica nele depois de salvar ligada, até o primeiro pedido (senão o passo 3 some ao salvar o 2).
   if (estado === 'nao-configurada' && passoAPasso === 'nao') setPassoAPasso('aberto');
 
-  const motivoDoPedido = !podeAlterar ? MOTIVO_SEM_PERMISSAO
-    : !config.dados ? 'Carregando a pesquisa…'
+  // Permissão e trava antes do estado: travado, o botão nem abre o diálogo (a prévia e o envio dariam 403).
+  const motivoDoPedido = motivoDeQuemPede({ podeAlterar, soAlunosProprios }) ?? (!config.dados ? 'Carregando a pesquisa…'
       : alterado ? 'Salve ou descarte as alterações da pesquisa antes de pedir.'
         : !ligada ? 'Ligue a pesquisa e salve para pedir avaliações.'
-          : undefined;
+          : undefined);
 
   const pedir = () => {
     if (enviando) return;
@@ -142,7 +142,7 @@ export function TelaSatisfacao() {
   } else if (estado === 'nao-configurada' && config.dados) {
     // A chave é a versão: salvar (ou recarregar depois de um conflito) traz outra e o rascunho nasce de novo, sem resto.
     corpoSemPainel = (
-      <PassoAPassoDaSatisfacao key={config.dados.versao ?? 'nova'} dados={config.dados} podeAlterar={podeAlterar}
+      <PassoAPassoDaSatisfacao key={config.dados.versao ?? 'nova'} dados={config.dados} podeAlterar={podeAlterar} soAlunosProprios={soAlunosProprios}
         aoSalvar={aoSalvar} aoRecarregar={config.recarregar} aoAlterar={setAlterado} aoPedir={abrirPedido} />
     );
   }

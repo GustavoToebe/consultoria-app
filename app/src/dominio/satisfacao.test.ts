@@ -4,6 +4,7 @@ import {
   linkDoWhatsAppDaResposta, linhaDaTaxa, passosDaPesquisa, periodoDaChave, rascunhoVazio, rotuloDaNota, rotuloDoPasso,
   textoDaMedia, textoDaTaxa, textoDoNps, rotuloDaFaixaDoNps, textoDoPedido, lerEnderecoDaSatisfacao, PERIODO_PADRAO,
   estadoDaTelaDeSatisfacao, passosDaSatisfacao, textoDaPesquisaSalva, linhasDaPreviaDoPedido, motivoDeEnviarOPedido,
+  motivoDeQuemPede, MOTIVO_DA_TRAVA, MOTIVO_SEM_PERMISSAO,
 } from './satisfacao';
 
 const AREAS: AreaDaPergunta[] = [
@@ -180,5 +181,11 @@ describe('passo a passo da tela do treinador (14/12)', () => {
     expect(linhasDaPreviaDoPedido({ receberao: 1, foraPorConviteRecente: 0, foraSemApp: 2 })[0]).toBe('1 aluno vai receber');
     expect(motivoDeEnviarOPedido({ receberao: 0 })).toMatch(/Ninguém para receber/);
     expect(motivoDeEnviarOPedido({ receberao: 1 })).toBeNull();
+  });
+
+  it('quem pede: sem a permissão vem antes da trava "Só os próprios alunos"; os dois liberados, nada', () => {
+    expect(motivoDeQuemPede({ podeAlterar: false, soAlunosProprios: true })).toBe(MOTIVO_SEM_PERMISSAO);
+    expect(motivoDeQuemPede({ podeAlterar: true, soAlunosProprios: true })).toBe(MOTIVO_DA_TRAVA);
+    expect(motivoDeQuemPede({ podeAlterar: true, soAlunosProprios: false })).toBeNull();
   });
 });

@@ -230,6 +230,15 @@ export function passosDaSatisfacao({ jaSalvou, areasMudaram, ligadaSalva, ligada
   return { passos, motivoDoPedido };
 }
 
+/** Sem `SATISFACAO_ALTERAR`. */
+export const MOTIVO_SEM_PERMISSAO = 'Só quem administra a consultoria muda a pesquisa e pede avaliações.';
+/** Trava "Só os próprios alunos": a API nega o pedido e a prévia (403, `TravaDosAlunosProprios.NEGADAS`), que contam a consultoria toda. */
+export const MOTIVO_DA_TRAVA = 'Seu perfil vê só os próprios alunos. Peça a quem administra a consultoria.';
+
+/** Quem não pode pedir avaliação, antes do estado da pesquisa: primeiro a permissão, depois a trava; `null` libera. */
+export const motivoDeQuemPede = ({ podeAlterar, soAlunosProprios }: { podeAlterar: boolean; soAlunosProprios: boolean }): string | null =>
+  !podeAlterar ? MOTIVO_SEM_PERMISSAO : soAlunosProprios ? MOTIVO_DA_TRAVA : null;
+
 export const ROTULO_DO_PASSO: Record<EstadoDoPasso, string> = { feito: 'Feito', atual: 'Agora', pendente: 'Depois' };
 
 /** "Como funciona" do passo a passo, uma ideia por item (ícones na tela, `comIcones`). */

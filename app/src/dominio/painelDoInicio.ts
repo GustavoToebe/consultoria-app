@@ -377,7 +377,7 @@ export interface FontesDoPainel {
   aniversarios?: Fonte<unknown>;
   /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
   notas?: Fonte<AvisosDeNotaNoTreino>;
-  /** `GET /satisfacao/painel` dos últimos 30 dias (da consultoria toda, sem "Meus"). */
+  /** `GET /satisfacao/painel` dos últimos 30 dias, sem "Meus": da consultoria toda, ou só dos próprios alunos no perfil com a trava. */
   satisfacao?: Fonte<PainelDaSatisfacao>;
   /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
   revisar?: Fonte<PaginaDeAtualizacoes>;
