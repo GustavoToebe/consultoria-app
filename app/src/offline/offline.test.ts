@@ -1,5 +1,5 @@
 import { ErroApi } from '../api/cliente';
-import type { EtapaRegistrada, LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { Atualizacao, EtapaRegistrada, LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import { inicioDaJanelaDeConclusao } from '../dominio/conclusaoDoTreino';
 import { chavePasseio } from '../dominio/passeio';
 import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
@@ -249,25 +249,27 @@ describe.each(implementacoes)('offline do aluno – %s', (_nome, criarAparelho) 
     expect(await aparelho('u1').lerRascunhoAtualizacao('p2')).toBeNull();
   });
 
-  it('rascunho da ocorrência: chave pelo id; o do fim guardado pela pasta (app antes da V153) passa intacto para o id', async () => {
+  it('rascunho da ocorrência: chave pelo id; o guardado pela pasta (app antes da V153) passa intacto para a principal', async () => {
     const repo = aparelho('u1');
     const digitado = {questionarioVersaoId:'v-uuid-1',respostas:{peso:80.5,sono:7},fotosLocais:{fotos:['f1.jpg']}};
+    // A principal é a atualização do painel, a cópia salva (aqui uma semanal, não a do fim).
+    const principal = (id: string, pastaId: string) => repo.salvarAtualizacao({id,pastaId} as Atualizacao);
     expect(chaveDoRascunhoDaAtualizacao({id:'a-fim',pastaId:'p1'})).toBe('a-fim');
     expect(chaveDoRascunhoDaAtualizacao({id:null,pastaId:'p1'})).toBe('p1');
+    await principal('a-semanal','p1');
     await repo.salvarRascunhoAtualizacao('p1',digitado);
-    // Outra ocorrência da mesma pasta (semanal) não herda o rascunho do fim.
-    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-semanal',pastaId:'p1',tipo:'SEMANAS'})).toBeNull();
-    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1',tipo:'FIM'})).toEqual(digitado);
-    expect(await repo.lerRascunhoAtualizacao('a-fim')).toEqual(digitado);
+    // Outra ocorrência da mesma pasta (o fim, aberto pelo id) não herda o rascunho da principal.
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1'})).toBeNull();
+    expect(await repo.lerRascunhoAtualizacao('p1')).toEqual(digitado);
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-semanal',pastaId:'p1'})).toEqual(digitado);
+    expect(await repo.lerRascunhoAtualizacao('a-semanal')).toEqual(digitado);
     expect(await repo.lerRascunhoAtualizacao('p1')).toBeNull();
     // Já no id: lê de lá, sem olhar a pasta.
     await repo.salvarRascunhoAtualizacao('p1',{questionarioVersaoId:'v-velho',respostas:{}});
-    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1',tipo:'FIM'})).toEqual(digitado);
-    // Cópia da API antiga com id e sem tipo: também é a do fim.
-    await repo.salvarRascunhoAtualizacao('p2',digitado);
-    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-antiga',pastaId:'p2'})).toEqual(digitado);
-    expect(await repo.lerRascunhoAtualizacao('a-antiga')).toEqual(digitado);
-    expect(await repo.lerRascunhoAtualizacao('p2')).toBeNull();
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-semanal',pastaId:'p1'})).toEqual(digitado);
+    // Principal de outra pasta: o rascunho da pasta antiga fica onde está.
+    await principal('a-p2','p2');
+    expect(await lerRascunhoDaOcorrencia(repo,{id:'a-fim',pastaId:'p1'})).toBeNull();
     // Cópia salva antes da V153 (sem id): a pasta, como antes.
     expect(await lerRascunhoDaOcorrencia(repo,{id:null,pastaId:'p1'})).toEqual({questionarioVersaoId:'v-velho',respostas:{}});
   });

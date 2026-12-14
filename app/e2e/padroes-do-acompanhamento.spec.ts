@@ -378,3 +378,108 @@ for (const largura of [1366, 1920, 2560, 3440]) for (const tema of ['CLARO', 'ES
     await capturaInteira(page, `${pasta}/padroes-${largura}-${tema.toLowerCase()}.png`);
   });
 }
+
+/**
+ * Passo 4 de `docs/planos/atualizacoes-recorrentes-11-12.md`: "Atualizações de toda pasta nova" (a lista padrão), com a mesma
+ * linha e o mesmo formulário da Folha da pasta, sem "Numa data". Fica só na tela até o "Salvar padrões"; o PUT só leva
+ * `atualizacoesPadrao` quando a lista mudou (ausente mantém a gravada) e não mexe nos outros campos. Dados fictícios.
+ */
+const COM_LISTA: ConsultoriaResponse = { ...VAZIA, atualizacoesPadrao: [{ tipo: 'FIM', semanas: null, questionarioId: null }] };
+const OPCOES = [{ id: 'q0000000-0000-4000-8000-000000000001', nome: 'Padrão', padrao: true }, { id: 'q0000000-0000-4000-8000-000000000002', nome: 'Check-in semanal', padrao: false }];
+const cartaoDaLista = (page: Page) => page.getByText('Atualizações de toda pasta nova', { exact: true });
+async function abrirComLista(page: Page, largura: number, extras: Parameters<typeof simularApi>[1] = {}) {
+  return abrir(page, largura, 900, {
+    'GET /consultoria': { corpo: COM_LISTA },
+    'GET /questionarios/opcoes': { corpo: OPCOES },
+    'PUT /consultoria/marca': (p, route) => json(route, { ...COM_LISTA, ...(p.corpo as object), marca: MARCA, versao: 4 }),
+    ...extras,
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`${largura}: lista padrão — adicionar "Toda semana" com questionário e salvar manda a lista e os outros campos como estão`, async ({ page }) => {
+    const { pedidos, errosDaPagina } = await abrirComLista(page, largura);
+    await expect(cartaoDaLista(page)).toBeVisible();
+    await expect(page.getByText('No fim do período', { exact: true })).toBeVisible();
+    await expect(page.getByText('Questionário: O mesmo do aluno', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Adicionar atualização à lista' }).click();
+    const folha = page.getByRole('dialog', { name: 'Adicionar atualização' });
+    // Sem data avulsa na lista padrão e sem um segundo "No fim do período".
+    await expect(folha.getByRole('radio', { name: 'A cada N semanas' })).toBeVisible();
+    await expect(folha.getByRole('radio', { name: 'Todo mês' })).toBeVisible();
+    await expect(folha.getByRole('radio', { name: 'Numa data' })).toHaveCount(0);
+    await expect(folha.getByRole('radio', { name: 'No fim do período' })).toHaveCount(0);
+    await expect(folha.getByRole('textbox', { name: /A cada quantas semanas/ })).toHaveValue('1');
+    await folha.getByRole('textbox', { name: /A cada quantas semanas/ }).fill('13');
+    await expect(folha.getByText('Use de 1 a 12 semanas.').first()).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Adicionar atualização', exact: true })).toBeDisabled();
+    await folha.getByRole('textbox', { name: /A cada quantas semanas/ }).fill('1');
+    await folha.getByRole('button', { name: /^Questionário/ }).click();
+    await page.getByRole('option', { name: 'Check-in semanal', exact: true }).click();
+    await folha.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+    await expect(folha).toHaveCount(0);
+    await expect(page.getByText('Toda semana', { exact: true })).toBeVisible();
+    await expect(page.getByText('Questionário: Check-in semanal', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar padrões', exact: true }).click();
+    await expect(page.getByText('Padrões do acompanhamento salvos.')).toBeVisible();
+    const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/marca');
+    expect(put?.corpo).toMatchObject({
+      diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR', versao: 3,
+      atualizacoesPadrao: [{ tipo: 'FIM', semanas: null, questionarioId: null }, { tipo: 'SEMANAS', semanas: 1, questionarioId: OPCOES[1].id }],
+    });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('1280: semanas ilegíveis travam o "Adicionar" só enquanto a frequência é "A cada N semanas"', async ({ page }) => {
+  const { errosDaPagina } = await abrirComLista(page, 1280);
+  await page.getByRole('button', { name: 'Adicionar atualização à lista' }).click();
+  const folha = page.getByRole('dialog', { name: 'Adicionar atualização' });
+  const adicionar = folha.getByRole('button', { name: 'Adicionar atualização', exact: true });
+  await folha.getByRole('textbox', { name: /A cada quantas semanas/ }).fill('1,5');
+  await expect(adicionar).toBeDisabled();
+  // O campo some sem avisar a validade: o botão não pode ficar preso no motivo das semanas.
+  await folha.getByRole('radio', { name: 'Todo mês' }).click();
+  await expect(folha.getByRole('textbox', { name: /A cada quantas semanas/ })).toHaveCount(0);
+  await expect(adicionar).toBeEnabled();
+  await folha.getByRole('radio', { name: 'A cada N semanas' }).click();
+  await expect(folha.getByRole('textbox', { name: /A cada quantas semanas/ })).toHaveValue('1');
+  await expect(adicionar).toBeEnabled();
+  await folha.getByRole('radio', { name: 'Todo mês' }).click();
+  await adicionar.click();
+  await expect(folha).toHaveCount(0);
+  await expect(page.getByText('Todo mês', { exact: true })).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1280: lista padrão — salvar outro campo não manda a lista; remover e Cancelar volta a gravada', async ({ page }) => {
+  const { pedidos, errosDaPagina } = await abrirComLista(page, 1280);
+  await page.getByRole('button', { name: 'Remover atualização do fim do período' }).click();
+  await expect(page.getByText('A pasta nova nasce sem atualização.')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(page.getByText('No fim do período', { exact: true })).toBeVisible();
+  await dias(page).fill('21');
+  await page.getByRole('button', { name: 'Salvar padrões', exact: true }).click();
+  await expect(page.getByText('Padrões do acompanhamento salvos.')).toBeVisible();
+  const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === '/consultoria/marca');
+  expect(put?.corpo).toMatchObject({ diasAtualizacaoPadrao: 21 });
+  expect(put?.corpo).not.toHaveProperty('atualizacoesPadrao');
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1280: lista padrão — o 422 da API em atualizacoesPadrao aparece no cartão; sem a lista na resposta, o cartão não existe', async ({ page }) => {
+  const { errosDaPagina } = await abrirComLista(page, 1280, {
+    'PUT /consultoria/marca': erroApi(422, 'Confira a atualização.', 'ATUALIZACAO_ITEM_INVALIDO', [{ field: 'atualizacoesPadrao', message: 'Use até 10 atualizações.' }]),
+  });
+  await page.getByRole('button', { name: 'Remover atualização do fim do período' }).click();
+  await page.getByRole('button', { name: 'Salvar padrões', exact: true }).click();
+  await expect(page.getByText('Use até 10 atualizações.', { exact: true })).toBeVisible();
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('1280: sem atualizacoesPadrao na resposta (API antiga), o cartão da lista padrão não aparece', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, 900);
+  await expect(page.getByRole('heading', { name: 'Peso', exact: true })).toBeVisible();
+  await expect(cartaoDaLista(page)).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});

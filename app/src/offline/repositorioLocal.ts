@@ -414,16 +414,17 @@ export const chaveDaMobilidade = (r: Pick<RegistroMobilidadeLocal, 'planoVersaoI
 export const chaveDoRascunhoDaAtualizacao = (a: Pick<Atualizacao, 'id' | 'pastaId'>) => a.id ?? a.pastaId;
 
 /**
- * Lê o rascunho da ocorrência. shortcut: transição do app sem OTA (D15): o rascunho do "No fim do período" ficava na chave da
- * pasta; sem rascunho no id, ele é movido para o id e a chave antiga sai. Sem `tipo` (cópia da API antiga com id) também é a do
- * fim: antes da V153 toda linha era a do fim. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
+ * Lê o rascunho da ocorrência. shortcut: transição do app sem OTA (D15): o app antigo guardava o rascunho na chave da pasta, e o
+ * que ele respondia era a atualização do painel, a principal (a mesma para onde a API leva o corpo antigo). Sem rascunho no id,
+ * o da pasta vai para a principal (a cópia salva por `salvarAtualizacao`) e a chave antiga sai; as outras ocorrências não o
+ * herdam. Sai no passo 5 de docs/planos/atualizacoes-recorrentes-11-12.md.
  */
-export async function lerRascunhoDaOcorrencia(repo: Pick<RepositorioLocal, 'lerRascunhoAtualizacao' | 'salvarRascunhoAtualizacao' | 'apagarRascunhoAtualizacao'>,
-  a: Pick<Atualizacao, 'id' | 'pastaId' | 'tipo'>): Promise<RascunhoAtualizacao | null> {
+export async function lerRascunhoDaOcorrencia(repo: Pick<RepositorioLocal, 'lerAtualizacao' | 'lerRascunhoAtualizacao' | 'salvarRascunhoAtualizacao' | 'apagarRascunhoAtualizacao'>,
+  a: Pick<Atualizacao, 'id' | 'pastaId'>): Promise<RascunhoAtualizacao | null> {
   const chave = chaveDoRascunhoDaAtualizacao(a);
   if (!chave) return null;
   const doId = await repo.lerRascunhoAtualizacao(chave);
-  if (doId || !a.id || !a.pastaId || (a.tipo ?? 'FIM') !== 'FIM') return doId;
+  if (doId || !a.id || !a.pastaId || (await repo.lerAtualizacao())?.id !== a.id) return doId;
   const daPasta = await repo.lerRascunhoAtualizacao(a.pastaId);
   if (!daPasta) return null;
   await repo.salvarRascunhoAtualizacao(a.id, daPasta);

@@ -261,9 +261,12 @@ class AtualizacoesRecorrentesIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(1);
     }
 
-    /** D15: o corpo antigo com {@code pastaId} vai para a ocorrência do fim; sem o fim, 409. Regras do item e isolamento. */
+    /**
+     * D15: o corpo antigo com {@code pastaId} vai para a ocorrência principal da pasta (aqui só existe a do fim); pasta sem
+     * nenhuma ocorrência, 409. Regras do item e isolamento.
+     */
     @Test
-    void corpoAntigoVaiParaOFimRegrasDoItemEIsolamento() throws Exception {
+    void corpoAntigoVaiParaAPrincipalRegrasDoItemEIsolamento() throws Exception {
         UUID avisa = alunoComPasta("Aluno que avisa fictício", hoje.plusDays(3));
         UUID pastaQueAvisa = pastaDe(avisa);
         api.post("/pastas/" + pastaQueAvisa + "/atualizacoes/itens", admin, Map.of("tipo", "MENSAL"), 200);
@@ -273,7 +276,7 @@ class AtualizacoesRecorrentesIntegrationTest extends AbstractIntegrationTest {
         api.delete("/pastas/" + pastaQueAvisa + "/atualizacoes/itens/" + doFim(ocorrencias(pastaQueAvisa)).path("itemId").asString(), admin, 200);
         assertThat(doFim(ocorrencias(pastaQueAvisa)).path("atrasoAte").asString()).isEqualTo(hoje.plusDays(5).toString());
 
-        // Pasta sem o "No fim do período": o corpo antigo não acha a ocorrência e responde 409.
+        // Pasta sem o "No fim do período" e sem nenhuma ocorrência (a quinzenal nasce hoje e não cabe): 409.
         UUID semFim = alunoComPasta("Aluna sem fim fictícia", hoje);
         JsonNode login = api.convidarEEntrar(admin, semFim);
         UUID pasta = pastaDe(semFim);
@@ -298,6 +301,66 @@ class AtualizacoesRecorrentesIntegrationTest extends AbstractIntegrationTest {
         api.get("/pastas/" + pasta + "/atualizacoes", outro, 404);
         api.delete("/pastas/" + pasta + "/atualizacoes/itens/" + itemFim, outro, 404);
         api.post("/pastas/" + pasta + "/atualizacoes/itens", membro(Set.of("ALUNO_LER")), Map.of("tipo", "MENSAL"), 403);
+    }
+
+    private String estado(UUID pasta, LocalDate data) {
+        return banco.queryForObject("select estado from atualizacao where pasta_id = ? and data_atualizacao = ?", String.class, pasta, data);
+    }
+
+    /**
+     * D15 com recorrentes (2A): o corpo antigo, só com {@code pastaId}, grava na ocorrência principal (a que o aluno vê, a semanal
+     * atrasada mais antiga), nunca na do fim; repetir o mesmo corpo é reenvio (200, mesma linha, a seguinte continua aberta);
+     * respostas novas vão para a seguinte; o "vou atrasar" antigo também mira a principal; pasta de outro aluno, 404.
+     */
+    @Test
+    void corpoAntigoVaiParaAPrincipalComReenvioIdempotenteEOutroAluno404() throws Exception {
+        UUID aluno = alunoComPasta("Aluna do app antigo fictícia", hoje.plusDays(10));
+        JsonNode login = api.convidarEEntrar(admin, aluno);
+        UUID pasta = pastaDe(aluno);
+        periodo(pasta, hoje.minusDays(20), hoje.plusDays(20));
+        api.post("/pastas/" + pasta + "/atualizacoes/itens", admin, Map.of("tipo", "SEMANAS", "semanas", 1), 200);
+        banco.update("update atualizacao_item set criado_em = now() - interval '60 days' where pasta_id = ? and tipo = 'SEMANAS'", pasta);
+        periodo(pasta, hoje.minusDays(20), hoje.plusDays(20));
+
+        JsonNode atual = api.get("/aluno/atualizacao", login, 200);
+        assertThat(atual.path("dataAtualizacao").asString()).isEqualTo(hoje.minusDays(13).toString());
+        Map<String, Object> corpoAntigo = new LinkedHashMap<>();
+        corpoAntigo.put("pastaId", pasta.toString());
+        corpoAntigo.put("questionarioVersaoId", atual.path("questionarioVersaoId").asString());
+        corpoAntigo.put("respostas", Map.of("peso", 80.5, "sono", 7, "alim_desempenho", 8, "treino_desempenho", 6));
+
+        JsonNode enviada = api.post("/aluno/atualizacao/enviar", login, corpoAntigo, 200);
+        assertThat(enviada.path("id").asString()).isEqualTo(atual.path("id").asString());
+        assertThat(estado(pasta, hoje.minusDays(13))).isEqualTo("ENVIADA");
+        assertThat(estado(pasta, hoje.plusDays(20))).isEqualTo("ABERTA");
+
+        // A resposta se perdeu e o aluno toca de novo: o mesmo corpo é o reenvio, e a semana seguinte não recebe as respostas.
+        JsonNode reenvio = api.post("/aluno/atualizacao/enviar", login, corpoAntigo, 200);
+        assertThat(reenvio.path("id").asString()).isEqualTo(enviada.path("id").asString());
+        assertThat(reenvio.path("enviadaEm").asString()).isEqualTo(enviada.path("enviadaEm").asString());
+        assertThat(estado(pasta, hoje.minusDays(6))).isEqualTo("ABERTA");
+
+        // Respostas da semana seguinte (outras): vão para a nova principal.
+        corpoAntigo.put("respostas", Map.of("peso", 80.0, "sono", 6, "alim_desempenho", 7, "treino_desempenho", 7));
+        JsonNode segunda = api.post("/aluno/atualizacao/enviar", login, corpoAntigo, 200);
+        assertThat(segunda.path("dataAtualizacao").asString()).isEqualTo(hoje.minusDays(6).toString());
+        assertThat(estado(pasta, hoje.minusDays(6))).isEqualTo("ENVIADA");
+
+        // O "vou atrasar" do app antigo vai para a principal de agora (a de amanhã), não para a do fim.
+        api.post("/aluno/atualizacao/atraso", login, Map.of("pastaId", pasta.toString(), "novaData", hoje.plusDays(4)), 200);
+        assertThat(banco.queryForObject("select atraso_ate from atualizacao where pasta_id = ? and data_atualizacao = ?",
+                LocalDate.class, pasta, hoje.plusDays(1))).isEqualTo(hoje.plusDays(4));
+        assertThat(banco.queryForObject("select atraso_ate from atualizacao where pasta_id = ? and data_atualizacao = ?",
+                LocalDate.class, pasta, hoje.plusDays(20))).isNull();
+
+        // Outro aluno (com pasta vigente própria) mandando a pasta desta aluna: 404 no envio e no atraso, nada gravado.
+        JsonNode outro = api.convidarEEntrar(admin, alunoComPasta("Aluno intruso fictício", hoje));
+        corpoAntigo.put("questionarioVersaoId", api.get("/aluno/atualizacao", outro, 200).path("questionarioVersaoId").asString());
+        api.post("/aluno/atualizacao/enviar", outro, corpoAntigo, 404);
+        api.post("/aluno/atualizacao/atraso", outro, Map.of("pastaId", pasta.toString(), "novaData", hoje.plusDays(2)), 404);
+        assertThat(banco.queryForObject("select count(*) from atualizacao where pasta_id = ? and estado = 'ENVIADA'", Integer.class, pasta))
+                .isEqualTo(2);
+        assertThat(estado(pasta, hoje.plusDays(8))).isEqualTo("ABERTA");
     }
 
     /** A lista padrão: o PUT da marca sem o campo mantém; com o campo troca (auditado uma vez); a pasta nova recebe a lista. */
