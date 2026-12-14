@@ -15,9 +15,10 @@ O treinador monta um plano com até 8 semanas diferentes (Semana 1, Semana 2…)
 | 5 | Troca de semana do aluno | `?semana=N` na tela Treino (abas "Semana N", a sugerida com "Agora"); só muda o que ele vê, o registro aponta para o uid da sessão e continua idempotente | Plano-Mestre 14/12 |
 | 6 | Início do aluno, prévia "Ver como o aluno", Frequência do treinador | Início e prévia usam a semana sugerida; o "Treinos previstos" da Frequência usa a Semana 1 (`shortcut:` no `CartaoFrequencia`) | Claude, a confirmar |
 | 7 | XP e progresso da semana | Contam pela semana do plano com mais sessões feitas na semana do calendário (empate = a primeira, ou a sugerida no app) | Claude, a confirmar |
-| 8 | Receita de plano com semanas aplicada no editor | Traz só a Semana 1 (`shortcut:` em `aplicarReceitaDePlano`) | Claude, a confirmar |
+| 8 | Receita de plano com semanas aplicada no editor | Traz só a Semana 1 (`shortcut:` em `aplicarReceitaDePlano`); a prévia do "Usar semana" mostra a Semana 1 e avisa "Este modelo tem N semanas: aqui entra só a Semana 1."; a linha do modelo (`metadadosDoModelo`) conta o plano todo com "N semanas · " na frente, porque o "Aplicar ao aluno" da API leva todas | Claude, a confirmar |
 | 9 | Itens do plano (atualização) | Os nomes de exercício se repetem por semana (sem deduplicar, como as variações da dieta) | Claude, a confirmar |
-| 10 | Contadores do editor | "Sessões", pendências e Resumo da semana contam a semana aberta | Claude, a confirmar |
+| 10 | Contadores do editor | "Sessões" e Resumo da semana contam a semana aberta; o botão da validação ("Pronto para publicar" / "N problemas") e os pontos para revisar contam o plano todo, e "ir à pendência" abre a semana dela; o ícone de erro na aba da semana aparece sempre (validação local e servidor), não só depois da 1ª tentativa (revisão de 14/12) | Claude, a confirmar |
+| 11 | Modelo "Dia de treino" (`SESSAO_TREINO`) | Uma sessão na raiz e sem `semanas` (nem lista vazia), senão 400 | Claude (revisão 14/12) |
 
 ## Passos
 - [x] 1. API: `semanas`, `todasAsSessoes`, validação por semana, leitores (publicação, `IndiceVersao`, execução, XP, notas, itens do plano, avisos) — commit: —

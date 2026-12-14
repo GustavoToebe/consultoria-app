@@ -2,7 +2,7 @@ import type { ConteudoTreino, PastaModelo, Receita } from '../api/tipos';
 import { filtrarModelos, SEM_COLECAO } from './colecoes';
 import { DIAS_CURTOS, DIAS_SEMANA, normalizarTreino } from './editorTreino';
 import { partesDaSessao } from './abasDasSessoes';
-import { todasAsSessoes } from './semanasDoTreino';
+import { daSemana, todasAsSessoes } from './semanasDoTreino';
 
 /**
  * A lista da folha "Usar semana de treino" (27/11, no padrão da "Usar receita"): duas abas pela forma do modelo (com
@@ -84,7 +84,7 @@ export function semanasDaLista(semanas: readonly Receita[], { aba, busca, filtro
 
 /** Uma sessão na faixa da semana. `abre` = tem exercício para mostrar embaixo (descanso sem exercício não abre). */
 export interface SessaoDaFaixa {
-  /** Posição em `conteudo.sessoes`. */
+  /** Posição nas sessões da Semana 1 (`daSemana(conteudo, 0).sessoes`; sem semanas, `conteudo.sessoes`). */
   indice: number;
   nome: string;
   exercicios: number;
@@ -107,15 +107,17 @@ export interface DiaDaFaixa {
  * (`partesDaSessao`: sem o prefixo do dia; o descanso sem nome vira "Descanso").
  */
 export function faixaDaSemana(conteudo: ConteudoTreino): { dias: DiaDaFaixa[]; semDia: SessaoDaFaixa[] } {
-  const daFaixa = conteudo.sessoes.map((s, indice): SessaoDaFaixa => {
+  // Modelo separado por semanas: a faixa é a da Semana 1, a que "Usar semana" aplica (`aplicarReceitaDePlano`).
+  const { sessoes } = daSemana(conteudo, 0);
+  const daFaixa = sessoes.map((s, indice): SessaoDaFaixa => {
     const p = partesDaSessao(s, indice);
     return { indice, nome: p.nome, exercicios: s.exercicios.length, descanso: p.descanso, abre: s.exercicios.length > 0 };
   });
-  const doDia = (dia: number | null) => daFaixa.filter((s) => conteudo.sessoes[s.indice].diaSemana === dia);
+  const doDia = (dia: number | null) => daFaixa.filter((s) => sessoes[s.indice].diaSemana === dia);
   const comDia = new Set(DIAS_SEMANA.map((_, i) => i + 1));
   return {
     dias: DIAS_SEMANA.map((inteiro, i) => ({ dia: i + 1, curto: DIAS_CURTOS[i], inteiro, sessoes: doDia(i + 1) })),
-    semDia: daFaixa.filter((s) => !comDia.has(conteudo.sessoes[s.indice].diaSemana ?? 0)),
+    semDia: daFaixa.filter((s) => !comDia.has(sessoes[s.indice].diaSemana ?? 0)),
   };
 }
 

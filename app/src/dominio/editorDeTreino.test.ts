@@ -125,6 +125,22 @@ describe('primeiraPendencia', () => {
     expect(r.total).toBeGreaterThanOrEqual(2); // série sem tipo e treino sem exercício
     expect(r).toMatchObject({ sessao: 0, exercicio: 0, serie: 0, bloco: 0 });
   });
+
+  it('treino por semanas: erro só na Semana 2 (com a 1 aberta) aponta a semana, a sessão e o bloco dela', () => {
+    const semana1 = sessao('w0s0', [exercicio('w0e0', { series: [serie('w0a')] })]);
+    const semana2 = sessao('w1s0', [exercicio('w1e0', { series: [serie('w1a'), serie('w1b', { tipo: null })] })]);
+    const porSemanas: ConteudoTreino = { objetivo: null, orientacoes: null, sessoes: [], semanas: [{ sessoes: [semana1] }, { sessoes: [semana2] }] };
+    const { erros } = validarTreino(porSemanas);
+    expect(erros.length).toBeGreaterThan(0);
+    expect(erros.every((e) => e.caminho.startsWith('semanas[1].'))).toBe(true);
+    expect(primeiraPendencia(porSemanas, erros)).toMatchObject({
+      semana: 1, sessao: 0, sessaoUid: 'w1s0', exercicio: 0, exercicioUid: 'w1e0', serie: 1, serieUid: 'w1b', campo: expect.stringMatching(/^tipo/),
+    });
+    // Semana que não existe: sem sessão (não cai na última).
+    expect(primeiraPendencia(porSemanas, [{ caminho: 'semanas[5].sessoes[0].nome', mensagem: 'z' }])).toMatchObject({ semana: null, sessao: null });
+    // Sem semanas, `semana` fica nula.
+    expect(primeiraPendencia(plano, [{ caminho: 'sessoes[0].nome', mensagem: 'z' }])).toMatchObject({ semana: null, sessao: 0 });
+  });
 });
 
 describe('estadoDaSessao', () => {

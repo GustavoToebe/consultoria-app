@@ -40,7 +40,7 @@ import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
 import { adicionarSemana } from '../../dominio/adicionarSemana';
-import { comSemana, daSemana, quantasSemanas, removerSemana, rotuloDaSemana, semanaDoCaminho, semanaDoUid, semanaValida, todasAsSessoes } from '../../dominio/semanasDoTreino';
+import { comSemana, daSemana, MAXIMO_DE_SEMANAS, quantasSemanas, removerSemana, rotuloDaSemana, semanaDoCaminho, semanaDoUid, semanaValida, todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { AbasDeSemanaDoTreino } from './AbasDeSemanaDoTreino';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
@@ -202,8 +202,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // nos campos só aparecem depois da primeira tentativa de salvar, validar, publicar ou de ir à pendência.
   const validacaoSempre = useMemo(() => (conteudoDaTela ? validarTreino(conteudoDaTela) : null), [conteudoDaTela]);
   const validacaoLocal = verificando ? validacaoSempre : null;
-  // Semanas com erro (o ícone na aba): pelo caminho do validador, `semanas[w].…`.
-  const semanasComErro = new Set((validacaoSempre?.erros ?? []).map((p) => semanaDoCaminho(p.caminho)).filter((w): w is number => w !== null));
   // "Editar nome" do modelo; e a configuração remonta aberta (por `key`) quando a pendência é um campo dela.
   const [editandoNome, setEditandoNome] = useState(false);
   // Pendência num campo da Configuração do plano: remonta o cartão aberto (`vez`) e foca o campo do caminho.
@@ -253,7 +251,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const errosDoServidor = problemas?.erros ?? [];
   // A tela da semana lê os problemas dela com o caminho de uma semana só (`sessoes[i]…`); os das outras semanas ficam na aba.
   const errosVivos = naSemanaAberta(juntarProblemas(validacaoLocal?.erros ?? [], errosDoServidor), cheio, semana);
-  const errosDoEstado = naSemanaAberta(juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor), cheio, semana);
+  // O botão da validação conta o plano inteiro (todas as semanas): "Pronto para publicar" só sem erro em nenhuma.
+  const errosDoPlano = juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor);
+  // Semanas com erro (o ícone na aba, sempre, como o botão): pelo caminho `semanas[w].…`, da validação local e do servidor.
+  const semanasComErro = new Set(errosDoPlano.map((p) => semanaDoCaminho(p.caminho)).filter((w): w is number => w !== null));
   // A carga ainda vazia é pendência (selo âmbar "Falta a carga" no exercício), não borda vermelha nem ponto na sessão.
   const comErro = uidsComProblema(c, errosVivos.filter((p) => !cargaPendente(c, p.caminho)).map((p) => p.caminho));
   // O "Validar", o "Salvar rascunho", o "Publicar" e o "Salvar modelo" ligam a validação local antes de agir; nenhum é travado por ela.
@@ -337,8 +338,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   /** "Ir à primeira pendência": campo da configuração abre o cartão dela; o resto segue o "ir ao primeiro". */
   const irAPendencia = (pendencia: PrimeiraPendencia, uids: string[]) => {
     setVerificando(true);
-    if (pendencia.sessaoUid === null) abrirConfiguracao(pendencia.caminho);
-    else irAoPrimeiro(uids, pendencia.caminho);
+    if (pendencia.sessaoUid === null) { abrirConfiguracao(pendencia.caminho); return; }
+    if (pendencia.semana !== null) setSemanaEscolhida(pendencia.semana);
+    irAoPrimeiro(uids, pendencia.caminho);
   };
   /**
    * Ponto para revisar ("Série 5 sem descanso", SERIE-ABERTA 0.6), do selo das Sessões e do resumo: abre sessão, exercício
@@ -359,7 +361,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       campo.scrollIntoView({ block: 'center' });
     }, ESPERA_DA_SELECAO);
   };
-  const estadoDasPendencias = { conteudo: c, erros: errosDoEstado, modelo, aoIrAPendencia: irAPendencia, aoIrAoPonto: irAoPonto };
+  // O plano inteiro (conteúdo e erros do mesmo plano: o caminho `semanas[w].…` só se acha nele); os totais do cabeçalho
+  // das Sessões continuam os da semana aberta (`conteudo={c}` no `ContadoresDoTreino`).
+  const estadoDasPendencias = { conteudo: cheio, erros: errosDoPlano, modelo, aoIrAPendencia: irAPendencia, aoIrAoPonto: irAoPonto };
   // Erro num campo da própria sessão aberta (nome, tipo, vezes por semana): "Editar sessão" fica aberto.
   const prefixoDaSessao = `sessoes[${indiceSelecionado}].`;
   const erroNosDadosDaSessao = errosVivos.some((p) => p.caminho.startsWith(prefixoDaSessao) && !/^(exercicios|grupos)\b/.test(p.caminho.slice(prefixoDaSessao.length)));
@@ -550,14 +554,15 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       </View>
       {/* Semanas (14/12): abas "Semana 1..8" e "+ Adicionar semana"; tudo abaixo é da semana aberta. */}
       {unica ? null : (
-        <AbasDeSemanaDoTreino quantas={quantasSemanas(cheio)} aberta={semana} comErro={verificando ? semanasComErro : SEM_SEMANAS}
+        <AbasDeSemanaDoTreino quantas={quantasSemanas(cheio)} aberta={semana} comErro={semanasComErro}
           aoAbrir={(w) => { fecharSeries(); setSemanaEscolhida(w); }}
           aoAdicionar={() => {
-            const depois = adicionarSemana(cheio, semana);
-            if (depois === cheio) return;
-            editorDoPlano.alterarConteudo(() => depois, { rotulo: 'Semana adicionada' });
+            if (quantasSemanas(cheio) >= MAXIMO_DE_SEMANAS) return;
+            // Forma funcional (clique duplo antes do render não copia duas vezes a mesma base); a nova é a última, e
+            // `semanaValida` prende o índice nela.
+            editorDoPlano.alterarConteudo((a) => adicionarSemana(a, semana), { rotulo: 'Semana adicionada' });
             fecharSeries();
-            setSemanaEscolhida(quantasSemanas(depois) - 1);
+            setSemanaEscolhida(MAXIMO_DE_SEMANAS);
           }}
           aoRemover={(w) => {
             editorDoPlano.alterarConteudo((a) => removerSemana(a, w), { rotulo: `${rotuloDaSemana(w)} removida` });
@@ -573,7 +578,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
-          <ContadoresDoTreino {...estadoDasPendencias} semPendencias antes={seletorDoModo} porCima={dicaDoModo} acao={botaoDeColar} />
+          <ContadoresDoTreino {...estadoDasPendencias} conteudo={c} semPendencias antes={seletorDoModo} porCima={dicaDoModo} acao={botaoDeColar} />
           <SeletorDeSessoes
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
@@ -903,9 +908,6 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
 }
 
 type EditorDoTreino = ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
-
-/** Nenhuma semana com erro (constante, para a aba não redesenhar à toa). */
-const SEM_SEMANAS: ReadonlySet<number> = new Set();
 
 /**
  * A vista de uma semana do editor: o estado com o conteúdo da semana e o `alterarConteudo` que grava de volta nela (o
