@@ -14,7 +14,7 @@ public interface AtualizacaoRepository extends JpaRepository<Atualizacao, UUID> 
 
     /**
      * As linhas do "No fim do período" da pasta, a do item vivo primeiro (a ocorrência que existia antes das recorrentes). Usado
-     * pelo corpo antigo do envio e do atraso, que só leva {@code pastaId} (D15) e pelo seed.
+     * pelo seed (o corpo antigo do envio e do atraso vai para a principal, em {@code AtualizacaoService}).
      */
     @Query("select u from Atualizacao u join AtualizacaoItem i on i.id = u.itemId where u.pastaId = :pastaId "
             + "and i.tipo = br.com.treinos.api.atualizacoes.AtualizacaoItem.Tipo.FIM "

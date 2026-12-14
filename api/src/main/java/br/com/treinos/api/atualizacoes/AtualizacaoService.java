@@ -36,7 +36,8 @@ public class AtualizacaoService {
     /**
      * {@code atualizacaoId} diz qual ocorrência o aluno está respondendo; só uma da pasta vigente aceita escrita. Conferido no
      * serviço, sem {@code @NotNull}: shortcut: o corpo do app antigo (sem OTA) leva só {@code pastaId}, que vai para a ocorrência
-     * do "No fim do período" da pasta (D15); {@code pastaId} sai no passo 5, quando os aparelhos estiverem no app novo.
+     * principal da pasta, a mesma que o {@code GET /aluno/atualizacao} mostrou (D15); {@code pastaId} sai no passo 5, quando os
+     * aparelhos estiverem no app novo.
      */
     public record EnviarRequest(UUID atualizacaoId, UUID pastaId, @NotNull UUID questionarioVersaoId, @NotNull JsonNode respostas) { }
     /** Mesma regra de {@link EnviarRequest} para {@code atualizacaoId} e {@code pastaId}. */
@@ -114,8 +115,7 @@ public class AtualizacaoService {
         PastaPlano pasta = pastaAtiva(alunoId);
         List<Atualizacao> linhas = pasta == null ? List.of() : atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(pasta.getId());
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        Atualizacao atual = OcorrenciasDaPasta.principal(linhas, a -> fase(hoje, a), Atualizacao::getDataAtualizacao,
-                a -> a.getFeedbackEm() != null && a.getFeedbackVistoEm() == null, false);
+        Atualizacao atual = principalDoAluno(hoje, linhas);
         // Sem pasta, pasta sem ocorrência, ou consultoria sem nenhum questionário de atualização (zerada, ou ainda sem criar): não
         // há o que responder. Sem isto o pacote do aluno (GET /aluno/painel) inteiro dava 404 por causa do questionário.
         if (atual == null || !temModelo(pasta, atual)) return new Detalhe(null,null,alunoId,null,null,"NENHUMA",0,0,null,null,0,null,null,null,null,null,null,null,null,null,null,null,null,0,null,List.of());
@@ -139,6 +139,12 @@ public class AtualizacaoService {
         return lista;
     }
 
+    /** A que o aluno vê (D7); o corpo antigo do envio e do atraso mira a mesma. */
+    private static Atualizacao principalDoAluno(LocalDate hoje, List<Atualizacao> linhas) {
+        return OcorrenciasDaPasta.principal(linhas, a -> fase(hoje, a), Atualizacao::getDataAtualizacao,
+                a -> a.getFeedbackEm() != null && a.getFeedbackVistoEm() == null, false);
+    }
+
     private static String fase(LocalDate hoje, Atualizacao a) {
         return RegrasAtualizacao.calcular(hoje, a.getDataAtualizacao(), a.getAtrasoAte(), a.getEstado()).fase();
     }
@@ -154,6 +160,8 @@ public class AtualizacaoService {
     public Detalhe enviar(UsuarioAutenticado eu, EnviarRequest r) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
         Atualizacao alvo = ocorrenciaDoPedido(alunoId, r.atualizacaoId(), r.pastaId());
+        Atualizacao repetida = reenvioDoCorpoAntigo(alunoId, r);
+        if (repetida != null) alvo = repetida;
         // Reenvio do que já foi gravado (rede caiu depois do commit) devolve o estado sem alterar nada,
         // mesmo que a pasta já tenha mudado; por isso vem antes da checagem de pasta vigente.
         if (alvo != null && !"ABERTA".equals(alvo.getEstado())) return detalhe(alvo);
@@ -492,13 +500,48 @@ public class AtualizacaoService {
         return item == null ? pasta.getInicio() : OcorrenciasDaPasta.inicioDaJanela(pasta.getInicio(), item.getTipo(), item.getSemanas(), data);
     }
     /**
-     * A ocorrência do pedido do aluno, ou nula: pelo id (só a dele) ou, no corpo antigo, a do "No fim do período" da pasta
-     * (D15). Sem nenhum dos dois, nula (vira 409 {@code ATUALIZACAO_NAO_ATUAL}).
+     * A ocorrência do pedido do aluno, ou nula: pelo id (só a dele) ou, no corpo antigo, a principal da pasta pedida, a mesma
+     * que o aluno vê (D15). Pasta que não é dele (ou de outra consultoria) = 404; pasta sem ocorrência, ou sem nenhum dos dois
+     * ids, nula (vira 409 {@code ATUALIZACAO_NAO_ATUAL}, como a pasta que não é mais a vigente, em {@link #exigirAtual}).
      */
     private Atualizacao ocorrenciaDoPedido(UUID alunoId, UUID atualizacaoId, UUID pastaId) {
         if (atualizacaoId != null) return atualizacoes.findById(atualizacaoId).filter(a -> a.getAlunoId().equals(alunoId)).orElse(null);
         if (pastaId == null) return null;
-        return atualizacoes.doFimDaPasta(pastaId).stream().filter(a -> a.getAlunoId().equals(alunoId)).findFirst().orElse(null);
+        Exigir.existe(pastas.findById(pastaId).filter(p -> p.getAlunoId().equals(alunoId)),
+                () -> new NaoEncontradoException("Atualização não encontrada."));
+        return principalDoAluno(LocalDate.now(Fuso.BRASILIA), linhasDoAluno(pastaId, alunoId));
+    }
+    private List<Atualizacao> linhasDoAluno(UUID pastaId, UUID alunoId) {
+        return atualizacoes.findByPastaIdOrderByDataAtualizacaoAscIdAsc(pastaId).stream().filter(a -> a.getAlunoId().equals(alunoId)).toList();
+    }
+    /** Até quanto depois do envio um corpo antigo igual ainda é tratado como reenvio (ver {@link #reenvioDoCorpoAntigo}). */
+    private static final java.time.Duration JANELA_DO_REENVIO_ANTIGO = java.time.Duration.ofMinutes(10);
+    /**
+     * O corpo antigo não diz qual ocorrência é: depois de um envio cuja resposta se perdeu, a principal já é a seguinte, e repetir
+     * o toque gravaria as mesmas respostas nela. Por isso, a enviada mais recente da pasta, há até 10 minutos, na mesma versão e
+     * com as mesmas respostas (depois da limpeza do validador) é o reenvio (200 sem gravar). shortcut: a janela pode engolir um
+     * envio legítimo: com duas ocorrências vencidas (duas semanais, A e B) e respostas idênticas em menos de 10 min, o envio de B
+     * vira 200 sem gravar, B segue ABERTA e só passa a aceitar o mesmo corpo depois dos 10 min; a falha é segura (nunca grava as
+     * respostas de A em B). Também, resposta que o validador reescreve conforme a data (nome dos itens do plano) não casa e segue
+     * como envio novo. Quando trocar: quando o app antigo sumir (depois da OTA com o {@code atualizacaoId}), remover o corpo legado.
+     */
+    private Atualizacao reenvioDoCorpoAntigo(UUID alunoId, EnviarRequest r) {
+        if (r.atualizacaoId() != null || r.pastaId() == null) return null;
+        Instant desde = Instant.now().minus(JANELA_DO_REENVIO_ANTIGO);
+        Atualizacao ultima = linhasDoAluno(r.pastaId(), alunoId).stream()
+                .filter(a -> a.getEnviadaEm() != null && a.getEnviadaEm().isAfter(desde))
+                .max(java.util.Comparator.comparing(Atualizacao::getEnviadaEm)).orElse(null);
+        if (ultima == null || !r.questionarioVersaoId().equals(ultima.getQuestionarioVersaoId())) return null;
+        PastaPlano pasta = pastas.findById(r.pastaId()).orElse(null);
+        if (pasta == null) return null;
+        try {
+            JsonNode limpas = validador.validar(json.readTree(questionarios.fixa(ultima.getQuestionarioVersaoId()).conteudo()),
+                    r.respostas(), fotos.ligadas(), "ATUALIZACAO_INVALIDA", LocalDate.now(Fuso.BRASILIA),
+                    itensDoPlano.da(alunoId, pasta, ultima.getDataAtualizacao()));
+            return json.readTree(json.writeValueAsString(limpas)).equals(json.readTree(ultima.getRespostas())) ? ultima : null;
+        } catch (ValidacaoException outraResposta) {
+            return null; // não é o reenvio; o fluxo normal valida de novo e devolve o erro certo
+        }
     }
     /**
      * A linha foi lida antes da trava da pasta; um envio, aviso ou {@code sincronizar} simultâneo pode tê-la mudado ou apagado.

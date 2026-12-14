@@ -77,6 +77,8 @@ async function abrir(page: Page, permissoesExtras: string[], extras: RespostasAp
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: ATUALIZACAO },
     [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [ATUALIZACAO] },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: PESOS },
+    // As datas do cartão "Atualizações" da Folha da pasta (passo 3 das atualizações recorrentes).
+    [`GET /pastas/${PASTA_ID}/atualizacoes`]: { corpo: [] },
     [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DIETA },
     [`POST /pastas/${PASTA_ID}/finalizar`]: { corpo: { ...PASTAS[0], concluidaEm: '2026-10-31T12:00:00Z' } },
     ...extras,

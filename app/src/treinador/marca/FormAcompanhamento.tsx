@@ -1,18 +1,25 @@
+import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ConsultoriaResponse, MetaDoPeso } from '../../api/tipos';
+import { opcoesDeQuestionario } from '../../api/rotas';
+import type { ConsultoriaResponse, ItemDeAtualizacaoPadrao, MetaDoPeso } from '../../api/tipos';
+import { itemPadraoDoRascunho, mesmaListaPadrao, motivoParaNaoAdicionar } from '../../dominio/itensDeAtualizacao';
 import { colunasDoAcompanhamento, previaDeTodasAsFases, VAO_DAS_COLUNAS } from '../../dominio/colunasDoAcompanhamento';
 import { OPCOES_DA_META } from '../../dominio/metaDoPesoNaFicha';
 import { FASE_INICIAL_DA_PREVIA, FASES_DOS_TEXTOS, prazoValido, type ChaveDaFase } from '../../dominio/padroesDoAcompanhamento';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
+import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
-import { MensagemErro } from '../../ui/Estados';
+import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { useCarregar } from '../../ui/useCarregar';
+import { FormItemDeAtualizacao, LinhaDoItemDeAtualizacao } from '../atualizacoes/FormItemDeAtualizacao';
 import { CicloDasFases, type TextosDigitados } from './CicloDasFases';
 import { textosDasFases } from './corpoDaConsultoria';
 import { ExemploDoPeso } from './ExemploDoPeso';
@@ -37,7 +44,8 @@ const digitados = (c: ConsultoriaResponse): TextosDigitados => {
 
 /**
  * Padrões do acompanhamento (Configurações › Alunos e atendimento; 28/11, colunas e exemplos ao vivo): o prazo da nova
- * atualização, a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
+ * atualização, as atualizações de toda pasta nova (a lista padrão, passo 4 de `docs/planos/atualizacoes-recorrentes-11-12.md`),
+ * a meta do peso e, com o ciclo ligado, os textos das fases. Valem para o aluno sem valor próprio no cadastro.
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado. As colunas vêm de `colunasDoAcompanhamento` (pela
  * área medida da `Tela`): três a partir de 1308 (a prévia "Como a aluna vê" numa coluna própria de 440), duas de 900 a 1307
  * (a prévia embaixo das fases, com os chips ao lado da "tela") e uma abaixo disso. Nas três com o ciclo de uma fase por linha
@@ -66,21 +74,26 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
   // "Cancelar" recria a caixa do prazo: o texto que não era número ("1a") volta ao salvo junto.
   const [reinicio, setReinicio] = useState(0);
   const atuais = textosDasFases(fases);
+  // A lista padrão: ausente na resposta (API antiga) = o bloco não aparece e o campo nunca vai (vazio apagaria a gravada).
+  const padraoSalvo = consultoria.atualizacoesPadrao;
+  const [padrao, setPadrao] = useState<ItemDeAtualizacaoPadrao[]>(padraoSalvo ?? []);
+  const padraoMudou = !!padraoSalvo && !mesmaListaPadrao(padrao, padraoSalvo);
   const { salvar, salvando, erro, campos } = useSalvarConsultoria({ consultoria, aoSalvar, aoConflito, sucesso: 'Padrões do acompanhamento salvos.' });
   const diasNaFaixa = prazoValido(dias);
-  const alterado = dias !== diasSalvos || meta !== metaSalva || FASES_DOS_TEXTOS.some(({ chave }) => atuais[chave] !== salvas[chave]);
+  const alterado = padraoMudou || dias !== diasSalvos || meta !== metaSalva || FASES_DOS_TEXTOS.some(({ chave }) => atuais[chave] !== salvas[chave]);
   const erroDosDias = campos.diasAtualizacaoPadrao ?? (diasNaFaixa ? null : 'Use de 1 a 365 dias.');
   const errosDasFases: Partial<Record<ChaveDaFase, string>> = Object.fromEntries(
     FASES_DOS_TEXTOS.flatMap(({ chave }) => { const e = campos[`textosFasesCiclo.${chave}`]; return e ? [[chave, e]] : []; }),
   );
   // Erro da API que nenhum campo mostra vai na mensagem geral (antes, um 422 de outro campo sumia).
-  const semCampo = !campos.diasAtualizacaoPadrao && !campos.metaDoPeso && Object.keys(errosDasFases).length === 0;
+  const semCampo = !campos.diasAtualizacaoPadrao && !campos.metaDoPeso && !campos.atualizacoesPadrao && Object.keys(errosDasFases).length === 0;
   const motivo = !legivel ? 'O prazo da atualização precisa ser um número inteiro.' : diasNaFaixa ? null : 'O prazo da atualização vai de 1 a 365 dias.';
   const cancelar = () => {
     setDias(diasSalvos);
     setLegivel(true);
     setMeta(metaSalva);
     setFases(digitados(consultoria));
+    setPadrao(padraoSalvo ?? []);
     setReinicio((n) => n + 1);
   };
   const abrirDica = (qual: 'prazo' | 'meta') => (aberta: boolean) => setDica((atual) => (aberta ? qual : atual === qual ? null : atual));
@@ -91,6 +104,7 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
         acoes={<DicaDeTexto rotulo="Sobre o prazo da atualização" texto={AJUDA_DO_PRAZO} aoMudar={abrirDica('prazo')} />}>
         <PrazoDaAtualizacao key={reinicio} dias={dias} aoMudar={setDias} aoValidade={setLegivel} legivel={legivel} erro={erroDosDias} />
       </Cartao>
+      {padraoSalvo ? <ListaPadrao itens={padrao} aoMudar={setPadrao} erro={campos.atualizacoesPadrao ?? null} /> : null}
       <Cartao titulo="Peso" preencher style={[estilos.esticado, dica === 'meta' ? estilos.cartaoComDica : null]}
         acoes={<DicaDeTexto rotulo="Sobre a meta do peso" texto={AJUDA_DA_META} aoMudar={abrirDica('meta')} />}>
         <View style={estilos.meta}>
@@ -122,8 +136,48 @@ export function FormAcompanhamento({ consultoria, aoSalvar, aoConflito }: Props)
       </View>
       {erro && semCampo ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       <RodapeDeSalvar alterado={alterado || !legivel} rotulo="Salvar padrões" salvando={salvando} motivo={motivo} aoCancelar={cancelar}
-        aoSalvar={() => salvar({ diasAtualizacaoPadrao: dias, metaDoPeso: meta, textosFasesCiclo: atuais })} />
+        aoSalvar={() => salvar({ diasAtualizacaoPadrao: dias, metaDoPeso: meta, textosFasesCiclo: atuais, ...(padraoMudou ? { atualizacoesPadrao: padrao } : null) })} />
     </View>
+  );
+}
+
+/**
+ * "Atualizações de toda pasta nova": a lista que a pasta criada do zero (e a importada) recebe, com a mesma linha e o mesmo
+ * formulário da Folha da pasta, sem "Numa data". Fica só na tela até o "Salvar padrões", como os outros campos: remover não
+ * pergunta, porque o "Cancelar" volta a lista gravada. Mudar a lista não mexe nas pastas que já existem.
+ */
+function ListaPadrao({ itens, aoMudar, erro }: { itens: ItemDeAtualizacaoPadrao[]; aoMudar: (itens: ItemDeAtualizacaoPadrao[]) => void; erro: string | null }) {
+  const { pode } = useSessao();
+  const verOpcoes = pode('QUESTIONARIO_LER') || pode('ALUNO_ALTERAR') || pode('PASTA_ALTERAR');
+  const opcoes = useCarregar(verOpcoes ? 'questionarios-opcoes' : null, () => opcoesDeQuestionario());
+  const [adicionando, setAdicionando] = useState(false);
+  const motivo = motivoParaNaoAdicionar(itens);
+  const abrir = () => setAdicionando(true);
+  return (
+    <Cartao titulo="Atualizações de toda pasta nova" descricao="A pasta nova recebe esta lista. As pastas que já existem não mudam."
+      acoes={itens.length ? <Botao rotulo="Adicionar" rotuloAcessivel="Adicionar atualização à lista" tipo="acao" Icone={Plus} aoTocar={abrir} desabilitado={!!motivo} motivo={motivo ?? undefined} /> : undefined}>
+      {itens.length ? (
+        <ListaDeLinhas>
+          {itens.map((item, k) => (
+            // A posição é a identidade: a lista padrão não tem id (a API troca a lista inteira) e a linha não guarda estado.
+            <LinhaDoItemDeAtualizacao key={`${k}:${item.tipo}`} item={item} opcoes={opcoes.dados ?? null}
+              alterar={{
+                aoTrocarQuestionario: async (questionarioId) => { aoMudar(itens.map((x, j) => (j === k ? { ...x, questionarioId } : x))); },
+                aoRemover: () => aoMudar(itens.filter((_, j) => j !== k)),
+              }} />
+          ))}
+        </ListaDeLinhas>
+      ) : <Vazio texto="A pasta nova nasce sem atualização." acao={{ rotulo: 'Adicionar atualização', aoTocar: abrir }} />}
+      {erro ? <MensagemErro texto={erro} /> : null}
+      {adicionando ? (
+        <FormItemDeAtualizacao contexto={{ tipo: 'padrao' }} itens={itens} opcoes={opcoes.dados ?? null} aoFechar={() => setAdicionando(false)}
+          aoAdicionar={async (r) => {
+            if (r.tipo === 'DATA') return;
+            aoMudar([...itens, itemPadraoDoRascunho({ ...r, tipo: r.tipo })]);
+            setAdicionando(false);
+          }} />
+      ) : null}
+    </Cartao>
   );
 }
 

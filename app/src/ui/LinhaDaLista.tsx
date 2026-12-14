@@ -238,7 +238,7 @@ export function LinhaDaLista(p: PropsDaLinha) {
 }
 
 function SelosDaLinha({ selos }: { selos: readonly SeloDaLinha[] }) {
-  return <View style={estilos.selos}>{selos.map((s) => <Selo key={s.texto} texto={s.texto} tipo={s.tipo} Icone={s.Icone} />)}</View>;
+  return <View style={estilos.selos}>{selos.map((s) => <Selo key={s.texto} texto={s.texto} tipo={s.tipo} Icone={s.Icone} pilula={s.pilula} />)}</View>;
 }
 
 function Celulas({ definicao, celulas }: { definicao: readonly ColunaDaLista[]; celulas: CelulasDaLinha }) {

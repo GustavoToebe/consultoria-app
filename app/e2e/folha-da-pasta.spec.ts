@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, Atualizacao, PastaResumo, PlanoResumo } from '../src/api/tipos';
-import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR, type PlanoDaPastaFalsa, type RespostasApi } from './api-falsa';
+import type { AlunoDetalhe, Atualizacao, ItemDeAtualizacao, OcorrenciaDaPasta, PastaResumo, PlanoResumo } from '../src/api/tipos';
+import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simularApi, TREINADOR, type PlanoDaPastaFalsa, type RespostasApi } from './api-falsa';
 
 /**
  * Folha da pasta (pedido de 27/11, sobre o bloco F de `docs/planos/atualizacao-pasta-e-questionarios.md`): o título é a
@@ -13,8 +13,8 @@ import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, rotasDaPasta, sessao, simu
  * "Publicar alterações (N) | ▾": o ▾ tem "Publicar agora" e "Agendar…" (popover com "Liberar em"); com a data, o selo
  * "Libera em dd/mm" com ✕ entra à esquerda do botão, que vira "Agendar publicação (N)". Estreito, o selo e o botão descem
  * para a linha 2 na largura toda. A linha do plano tem nome, selo e botões no mesmo centro vertical. As
- * capturas (390 e 1280, claro e escuro: vigente com 1 rascunho e rodapé, vencida, tudo publicado, e o seletor do questionário fechado e
- * aberto pelo "Trocar questionário" do cartão da atualização) saem do último bloco, na pasta
+ * capturas (390 e 1280, claro e escuro: vigente com 1 rascunho e rodapé, vencida, tudo publicado, e o cartão "Atualizações" com as
+ * datas abertas, a lista do "Trocar questionário" e o formulário de adicionar, passo 3 de `docs/planos/atualizacoes-recorrentes-11-12.md`) saem do último bloco, na pasta
  * `E2E_CAPTURAS`. Só dados fictícios.
  */
 const ALUNO_ID = 'a0000000-0000-4000-8000-000000000002';
@@ -42,6 +42,11 @@ const ATUALIZACAO: Atualizacao = {
 };
 /** Atualização ainda sem envio ("Aguardando envio") e dois questionários publicados, fictícios. */
 const ABERTA: Atualizacao = { ...ATUALIZACAO, dataAtualizacao: '2026-11-30', fase: 'ABERTA', diasParaData: 3, enviadaEm: null };
+/** A data da atualização no cartão "Atualizações" (`GET /pastas/{id}/atualizacoes`), do item "No fim do período". */
+const ocorrenciaDe = (a: Atualizacao, itemId = ITEM_FIM_ID, sequencia = 0): OcorrenciaDaPasta => ({
+  id: a.id ?? '', itemId, sequencia, data: a.dataAtualizacao ?? '', fase: a.fase, diasParaData: a.diasParaData, diasDeAtraso: a.diasDeAtraso, atrasoAte: a.atrasoAte,
+});
+const FIM = 'atualização do fim do período';
 const OPCOES_DE_QUESTIONARIO = [
   { id: 'q0000000-0000-4000-8000-000000000001', nome: 'Padrão', padrao: true },
   { id: 'q0000000-0000-4000-8000-000000000002', nome: 'Check-in quinzenal', padrao: false },
@@ -78,6 +83,7 @@ async function abrir(page: Page, opcoes: { tema?: 'CLARO' | 'ESCURO'; pasta?: Pa
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: opcoes.enviada === false ? erroApi(404, 'Sem atualização.', 'NAO_ENCONTRADO') : { corpo: ATUALIZACAO },
     [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: opcoes.enviada === false ? [] : [ATUALIZACAO] },
     [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
+    [`GET /pastas/${PASTA_ID}/atualizacoes`]: { corpo: [ocorrenciaDe(opcoes.enviada === false ? ABERTA : ATUALIZACAO)] },
     ...rotasDaPasta({ alunoId: ALUNO_ID, pastaId: PASTA_ID, planos: opcoes.planos.map((p) => ({ ...p, plano: { ...p.plano } })), permissoes }),
     ...opcoes.extras,
   });
@@ -341,64 +347,200 @@ for (const largura of [390, 1280]) {
       expect(await fundo(publicar)).toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
       expect(await fundo(revisar)).not.toBe(await fundo(publicar));
       await expect(folha.getByText('Para revisar', { exact: true })).toBeVisible();
-      await expect(folha.getByText('26/11/2026', { exact: true })).toBeVisible();
+      await expect(folha.getByText('26/11/2026 · 1 data', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Abrir atualização', exact: true })).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('atualização do período: aguardando envio, enviada e revisada (selo, data, questionário uma vez só e a ação de cada estado)', async ({ page }) => {
+    test('cartão "Atualizações": aguardando envio, enviada e revisada (selo, data com a contagem, questionário e as datas abertas)', async ({ page }) => {
       const REVISADA: Atualizacao = { ...ATUALIZACAO, fase: 'REVISADA', feedback: { texto: 'Boa!', em: '2026-11-27T10:00:00Z', editadoEm: null, naoLido: true } };
       const estados = [
-        { atualizacao: ABERTA, selo: 'Aguardando envio', data: '30/11/2026 · em 3 dias', acao: 'Ver questionário do período', feedback: false },
-        { atualizacao: ATUALIZACAO, selo: 'Para revisar', data: '26/11/2026', acao: 'Revisar atualização', feedback: false },
-        { atualizacao: REVISADA, selo: 'Revisada', data: '26/11/2026', acao: 'Ver atualização', feedback: true },
+        { atualizacao: ABERTA, selo: 'Aguardando envio', data: '30/11/2026 · em 3 dias', revisar: false },
+        { atualizacao: ATUALIZACAO, selo: 'Para revisar', data: '26/11/2026', revisar: true },
+        { atualizacao: REVISADA, selo: 'Revisada', data: '26/11/2026', revisar: false },
       ];
       for (const e of estados) {
         const { errosDaPagina } = await abrir(page, {
           planos: SEM_ALTERACOES,
-          extras: { 'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO }, [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: e.atualizacao }, [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [e.atualizacao] } },
+          extras: {
+            'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
+            [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: e.atualizacao },
+            [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [e.atualizacao] },
+            [`GET /pastas/${PASTA_ID}/atualizacoes`]: { corpo: [ocorrenciaDe(e.atualizacao)] },
+          },
         });
         await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
         const folha = page.getByRole('dialog', { name: TITULO });
+        await expect(folha.getByRole('heading', { name: 'Atualizações', exact: true })).toBeVisible();
+        await expect(folha.getByText('No fim do período', { exact: true })).toBeVisible();
         // Selo em pílula nos três estados (o neutro também: sem fundo ele parecia texto solto, 08/12).
-        await expect(folha.getByText(e.selo, { exact: true })).toBeVisible();
-        expect(await fundo(folha.getByText(e.selo, { exact: true }).locator('..'))).not.toBe('rgba(0, 0, 0, 0)');
-        await expect(folha.getByText(e.data, { exact: true })).toBeVisible();
-        await expect(folha.getByText('Padrão', { exact: false }).first()).toBeVisible();
-        await expect(folha.getByText('(o mesmo do aluno)')).toBeVisible();
-        await expect(folha.getByRole('button', { name: e.acao, exact: true })).toBeVisible();
-        await expect(folha.getByRole('button', { name: 'Abrir atualização', exact: true })).toHaveCount(0);
-        await expect(folha.getByText('Questionário', { exact: true })).toHaveCount(1);
-        await expect(folha.getByText('Questionário deste período')).toHaveCount(0);
-        await expect(folha.getByText('Enviado · o aluno ainda não leu')).toHaveCount(e.feedback ? 1 : 0);
-        // "Trocar questionário" é um secundário de verdade (o fundo do "Finalizar pasta", 08/12), com a altura do botão da ação.
-        const botaoTrocar = folha.getByRole('button', { name: 'Trocar questionário deste período' });
-        await expect(botaoTrocar).toBeVisible();
-        await expect(botaoTrocar).toHaveText('Trocar questionário');
-        expect(await fundo(botaoTrocar)).toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
-        const [botao, trocar] = [await folha.getByRole('button', { name: e.acao, exact: true }).boundingBox(), await botaoTrocar.boundingBox()];
-        expect(botao?.height).toBeGreaterThanOrEqual(44);
-        expect(trocar?.height).toBe(botao?.height);
+        await expect(folha.getByText(e.selo, { exact: true }).first()).toBeVisible();
+        expect(await fundo(folha.getByText(e.selo, { exact: true }).first().locator('..'))).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(folha.getByText(`${e.data} · 1 data`, { exact: true })).toBeVisible();
+        await expect(folha.getByText('Questionário: O mesmo do aluno', { exact: true })).toBeVisible();
+        await expect(folha.getByRole('button', { name: `Revisar ${FIM}`, exact: true })).toHaveCount(e.revisar ? 1 : 0);
+        const trocar = folha.getByRole('button', { name: new RegExp(`^Trocar questionário da ${FIM}`) });
+        await expect(trocar).toBeVisible();
+        expect((await caixa(trocar)).height).toBeGreaterThanOrEqual(44);
+        await folha.getByRole('button', { name: `Ver as datas da ${FIM}`, exact: true }).click();
+        const data = folha.getByRole('link', { name: `Atualização do fim do período, ${e.data}, ${e.selo}. Abrir.` });
+        await expect(data).toBeVisible();
+        expect(await fundo(data.getByText(e.selo, { exact: true }).locator('..'))).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(folha.getByRole('button', { name: `Ocultar as datas da ${FIM}`, exact: true })).toBeVisible();
         expect(errosDaPagina).toEqual([]);
       }
     });
 
-    test('trocar o questionário do período: escolhe na lista e grava no item "No fim do período" (PUT /pastas/{id}/atualizacoes/itens/{itemId})', async ({ page }) => {
+    test('trocar o questionário de uma atualização: escolhe na lista e grava no item (PUT /pastas/{id}/atualizacoes/itens/{itemId})', async ({ page }) => {
       const outro = OPCOES_DE_QUESTIONARIO[1];
+      // A Folha relê as pastas depois de gravar: a lista falsa devolve o que o PUT gravou.
+      let atual: PastaResumo = PASTA;
       const { pedidos, errosDaPagina } = await abrir(page, {
         planos: SEM_ALTERACOES,
         extras: {
           'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
-          [`PUT /pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`]: { corpo: { ...PASTA, questionarioId: outro.id, atualizacoes: [{ ...PASTA.atualizacoes![0], questionarioId: outro.id }] } },
+          [`GET /alunos/${ALUNO_ID}/pastas`]: (_p, route) => json(route, [atual]),
+          [`PUT /pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`]: (_p, route) => {
+            atual = { ...PASTA, atualizacoes: [{ ...PASTA.atualizacoes![0], questionarioId: outro.id }] };
+            return json(route, atual);
+          },
         },
       });
       await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
       const folha = page.getByRole('dialog', { name: TITULO });
-      await folha.getByRole('button', { name: 'Trocar questionário deste período' }).click();
+      await folha.getByRole('button', { name: new RegExp(`^Trocar questionário da ${FIM}`) }).click();
       await page.getByRole('option', { name: outro.nome, exact: true }).click();
       await expect(page.getByText('Questionário atualizado.')).toBeVisible();
+      await expect(folha.getByText(`Questionário: ${outro.nome}`, { exact: true })).toBeVisible();
       const put = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`);
       expect(put?.corpo).toMatchObject({ questionarioId: outro.id });
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('adicionar "A cada 1 semana" e "Todo mês": o POST leva o item e as datas vêm da API (exemplo do plano: 10/12 a 31/01)', async ({ page }) => {
+      // Pasta de 10/12/2026 a 31/01/2027 com o "No fim do período": a semanal pula 07/01 (perto do fim do mês, D12) e 28/01 (perto do fim).
+      const PERIODO: PastaResumo = { ...PASTA, inicio: '2026-12-10', fim: '2027-01-31', liberarEm: null };
+      const SEMANAL = 'f0000000-0000-4000-8000-000000000019';
+      const MENSAL = 'f0000000-0000-4000-8000-000000000020';
+      let itens: ItemDeAtualizacao[] = [...PERIODO.atualizacoes!];
+      const datas: Record<string, string[]> = {
+        [ITEM_FIM_ID]: ['2027-01-31'],
+        [SEMANAL]: ['2026-12-17', '2026-12-24', '2026-12-31', '2027-01-14', '2027-01-21'],
+        [MENSAL]: ['2027-01-10'],
+      };
+      const ocorrencias = () => itens.flatMap((i) => (datas[i.id] ?? []).map((data, n): OcorrenciaDaPasta => ({
+        id: `e${i.id.slice(1, 30)}${String(n).padStart(6, '0')}`, itemId: i.id, sequencia: n, data, fase: 'ABERTA', diasParaData: 1, diasDeAtraso: 0, atrasoAte: null,
+      })));
+      const { pedidos, errosDaPagina } = await abrir(page, {
+        pasta: PERIODO, enviada: false, planos: SEM_ALTERACOES,
+        extras: {
+          'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
+          [`GET /alunos/${ALUNO_ID}/pastas`]: (_p, route) => json(route, [{ ...PERIODO, atualizacoes: itens }]),
+          [`GET /pastas/${PASTA_ID}/atualizacoes`]: (_p, route) => json(route, ocorrencias()),
+          [`POST /pastas/${PASTA_ID}/atualizacoes/itens`]: (p, route) => {
+            const corpo = p.corpo as { tipo: ItemDeAtualizacao['tipo']; semanas: number | null; questionarioId: string | null };
+            itens = [...itens, { id: corpo.tipo === 'MENSAL' ? MENSAL : SEMANAL, tipo: corpo.tipo, semanas: corpo.semanas ?? null, data: null, questionarioId: corpo.questionarioId ?? null }];
+            return json(route, { ...PERIODO, atualizacoes: itens });
+          },
+        },
+      });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: /^Pasta de 10\/12/ });
+      await folha.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      const form = page.getByRole('dialog', { name: 'Adicionar atualização' });
+      await expect(form.getByRole('radio', { name: 'No fim do período' })).toHaveCount(0);
+      await expect(form.getByRole('textbox', { name: /A cada quantas semanas/ })).toHaveValue('1');
+      await form.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      await expect(page.getByText('Atualização adicionada.')).toBeVisible();
+      await expect(folha.getByText('Toda semana', { exact: true })).toBeVisible();
+      await expect(folha.getByText(/^17\/12\/2026 .*· 5 datas$/)).toBeVisible();
+      await folha.getByRole('button', { name: 'Ver as datas da atualização semanal', exact: true }).click();
+      for (const d of ['17/12/2026', '24/12/2026', '31/12/2026', '14/01/2027', '21/01/2027']) await expect(folha.getByRole('link', { name: new RegExp(`^Atualização semanal, ${d}`) })).toBeVisible();
+      await expect(folha.getByRole('link', { name: /07\/01\/2027|28\/01\/2027/ })).toHaveCount(0);
+
+      await folha.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      await form.getByRole('radio', { name: 'Todo mês' }).click();
+      await form.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      await expect(folha.getByText('Todo mês', { exact: true })).toBeVisible();
+      await expect(folha.getByText(/^10\/01\/2027 .*· 1 data$/)).toBeVisible();
+      const posts = pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/pastas/${PASTA_ID}/atualizacoes/itens`);
+      expect(posts.map((p) => p.corpo)).toEqual([
+        expect.objectContaining({ tipo: 'SEMANAS', semanas: 1, questionarioId: null }),
+        expect.objectContaining({ tipo: 'MENSAL', questionarioId: null }),
+      ]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('remover uma atualização pede confirmação no painel e manda o DELETE do item', async ({ page }) => {
+      let atual: PastaResumo = PASTA;
+      const { pedidos, errosDaPagina } = await abrir(page, {
+        planos: SEM_ALTERACOES,
+        extras: {
+          [`GET /alunos/${ALUNO_ID}/pastas`]: (_p, route) => json(route, [atual]),
+          [`GET /pastas/${PASTA_ID}/atualizacoes`]: (_p, route) => json(route, atual.atualizacoes?.length ? [ocorrenciaDe(ATUALIZACAO)] : []),
+          [`DELETE /pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`]: (_p, route) => { atual = { ...PASTA, atualizacoes: [] }; return json(route, atual); },
+        },
+      });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await folha.getByRole('button', { name: `Remover ${FIM}`, exact: true }).click();
+      await expect(page.getByText(`Remover a ${FIM}?`)).toBeVisible();
+      await page.getByRole('button', { name: 'Remover atualização', exact: true }).click();
+      await expect(page.getByText('Atualização removida.')).toBeVisible();
+      await expect(folha.getByText('Nenhuma atualização nesta pasta')).toBeVisible();
+      expect(pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === `/pastas/${PASTA_ID}/atualizacoes/itens/${ITEM_FIM_ID}`)).toBe(true);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('sem PASTA_ALTERAR o cartão é só leitura: sem adicionar, trocar nem remover', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, { planos: SEM_ALTERACOES, permissoes: PERMISSOES.filter((p) => p !== 'PASTA_ALTERAR') });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await expect(folha.getByText('No fim do período', { exact: true })).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Adicionar atualização', exact: true })).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: new RegExp(`^Trocar questionário da ${FIM}`) })).toHaveCount(0);
+      await expect(folha.getByRole('button', { name: `Remover ${FIM}`, exact: true })).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('o 422 da API aparece no campo do formulário e nada é adicionado', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, {
+        planos: SEM_ALTERACOES,
+        extras: { [`POST /pastas/${PASTA_ID}/atualizacoes/itens`]: erroApi(422, 'Confira a atualização.', 'ATUALIZACAO_ITEM_INVALIDO', [{ field: 'semanas', message: 'Use de 1 a 12 semanas.' }]) },
+      });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await folha.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      const form = page.getByRole('dialog', { name: 'Adicionar atualização' });
+      await form.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+      await expect(form.getByText('Use de 1 a 12 semanas.').first()).toBeVisible();
+      await expect(form).toBeVisible();
+      await expect(folha.getByText('Toda semana', { exact: true })).toHaveCount(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('pasta sem atualização: o vazio diz o porquê e oferece adicionar', async ({ page }) => {
+      const { errosDaPagina } = await abrir(page, { pasta: { ...PASTA, atualizacoes: [] }, enviada: false, planos: SEM_ALTERACOES, extras: { [`GET /pastas/${PASTA_ID}/atualizacoes`]: { corpo: [] } } });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await expect(folha.getByText('Nenhuma atualização nesta pasta')).toBeVisible();
+      await expect(folha.getByRole('button', { name: 'Adicionar atualização', exact: true })).toBeVisible();
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('falha ao carregar as datas: a lista de itens fica e o erro tem "Tentar de novo"', async ({ page }) => {
+      let falhar = true;
+      const { errosDaPagina } = await abrir(page, {
+        planos: SEM_ALTERACOES,
+        extras: { [`GET /pastas/${PASTA_ID}/atualizacoes`]: (_p, route) => (falhar ? json(route, { status: 500, message: 'Falha no servidor.', codigo: null, fieldErrors: [] }, 500) : json(route, [ocorrenciaDe(ATUALIZACAO)])) },
+      });
+      await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
+      const folha = page.getByRole('dialog', { name: TITULO });
+      await expect(folha.getByText(/^Não foi possível carregar as datas/)).toBeVisible();
+      await expect(folha.getByText('No fim do período', { exact: true })).toBeVisible();
+      falhar = false;
+      await folha.getByRole('button', { name: /Tentar de novo/ }).click();
+      await expect(folha.getByText('26/11/2026 · 1 data', { exact: true })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -646,28 +788,38 @@ for (const largura of [390, 1280]) {
         expect(errosDaPagina).toEqual([]);
       });
 
-      test(`capturas: cartão da atualização do período, com a lista do "Trocar" fechada e aberta (${tema})`, async ({ page }) => {
+      test(`capturas: cartão "Atualizações" com duas atualizações, as datas abertas, a lista do "Trocar" e o formulário de adicionar (${tema})`, async ({ page }) => {
         const sufixo = `${tema.toLowerCase()}-${largura}`;
         await page.emulateMedia({ reducedMotion: 'reduce' });
+        const SEMANAL: ItemDeAtualizacao = { id: 'f0000000-0000-4000-8000-000000000019', tipo: 'SEMANAS', semanas: 2, data: null, questionarioId: OPCOES_DE_QUESTIONARIO[1].id };
+        const pasta: PastaResumo = { ...PASTA, atualizacoes: [...PASTA.atualizacoes!, SEMANAL] };
         const { errosDaPagina } = await abrir(page, {
-          tema, planos: SEM_ALTERACOES,
+          tema, pasta, planos: SEM_ALTERACOES,
           extras: {
             'GET /questionarios/opcoes': { corpo: OPCOES_DE_QUESTIONARIO },
-            [`GET /alunos/${ALUNO_ID}/atualizacao`]: { corpo: ABERTA },
-            [`GET /alunos/${ALUNO_ID}/atualizacoes`]: { corpo: [ABERTA] },
+            [`GET /pastas/${PASTA_ID}/atualizacoes`]: { corpo: [
+              ocorrenciaDe(ATUALIZACAO),
+              ocorrenciaDe({ ...ATUALIZACAO, id: 'e0000000-0000-4000-8000-000000000006', dataAtualizacao: '2026-11-19', fase: 'REVISADA', diasParaData: -8 }, SEMANAL.id, 0),
+              ocorrenciaDe({ ...ABERTA, id: 'e0000000-0000-4000-8000-000000000007', dataAtualizacao: '2026-12-03', diasParaData: 6 }, SEMANAL.id, 1),
+            ] },
           },
         });
         await page.goto(`/treinador/alunos/${ALUNO_ID}?pastaId=${PASTA_ID}`);
         const folha = page.getByRole('dialog', { name: TITULO });
-        const verQuestionario = folha.getByRole('button', { name: 'Ver questionário do período', exact: true });
-        const seletor = folha.getByRole('button', { name: 'Trocar questionário deste período' });
-        await expect(verQuestionario).toBeVisible();
-        await expect(seletor).toBeVisible();
-        await seletor.scrollIntoViewIfNeeded();
-        await page.screenshot({ path: captura(`pasta-questionario-fechado-${sufixo}.png`) });
-        await seletor.click();
+        const cartao = folha.getByRole('heading', { name: 'Atualizações', exact: true });
+        await expect(folha.getByText('A cada 2 semanas', { exact: true })).toBeVisible();
+        await cartao.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: captura(`pasta-atualizacoes-${sufixo}.png`) });
+        await folha.getByRole('button', { name: 'Ver as datas da atualização a cada 2 semanas', exact: true }).click();
+        await expect(folha.getByRole('link', { name: /^Atualização a cada 2 semanas, 03\/12\/2026/ })).toBeVisible();
+        await page.screenshot({ path: captura(`pasta-atualizacoes-datas-${sufixo}.png`) });
+        await folha.getByRole('button', { name: new RegExp(`^Trocar questionário da ${FIM}`) }).click();
         await expect(page.getByRole('option', { name: 'Check-in quinzenal', exact: true })).toBeVisible();
         await page.screenshot({ path: captura(`pasta-questionario-aberto-${sufixo}.png`) });
+        await page.keyboard.press('Escape');
+        await folha.getByRole('button', { name: 'Adicionar atualização', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'Adicionar atualização' })).toBeVisible();
+        await page.screenshot({ path: captura(`pasta-adicionar-atualizacao-${sufixo}.png`) });
         expect(errosDaPagina).toEqual([]);
       });
     }

@@ -120,10 +120,13 @@ export function CampoNumerico({
   altura,
   mono,
   centralizado,
+  ref,
 }: {
   rotulo: string;
   valor: number | null;
   aoMudar: (valor: number | null) => void;
+  /** Para levar o foco ao campo (primeiro erro do formulário), como no `CampoData`. */
+  ref?: Ref<TextInput>;
   /** Altura fixa da caixa, `mono` e `centralizado`: os mesmos do `Campo`. */
   altura?: number;
   mono?: boolean;
@@ -154,6 +157,7 @@ export function CampoNumerico({
   const { texto, lido, mudar } = useNumeroDigitado(valor, aoMudar, inteiro, aoValidade, mascara, aoDigitar);
   return (
     <Campo
+      ref={ref}
       numerico
       rotulo={sufixo && !sufixoNaCaixa ? `${rotulo} (${sufixo})` : rotulo}
       rotuloAcessivel={rotuloAcessivel}

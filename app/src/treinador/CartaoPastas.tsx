@@ -6,12 +6,11 @@ import { rotuloAgendado } from '../dominio/liberacaoDePlano';
 import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, Users } from 'lucide-react-native';
 import { sobre } from '../ui/sobre';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
-import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, trocarQuestionarioDaAtualizacao, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
-import { SeletorDeQuestionario } from './questionarios/SeletorDeQuestionario';
+import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
 import { TEXTO_DA_ORDEM_DA_RENOVACAO } from '../dominio/ordemDaRenovacao';
@@ -60,7 +59,7 @@ import { FolhaSalvarReceita } from './FolhaSalvarReceita';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
 import type { useAcompanhamentoDoAluno } from './CartaoFrequencia';
-import { AtualizacaoDaPasta } from './AtualizacaoDaPasta';
+import { AtualizacoesDaPasta } from './AtualizacoesDaPasta';
 import { CartaoRegistros } from './CartaoRegistros';
 import { CartaoPlanos, podeCriarPlano } from './CartaoPlanos';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
@@ -259,13 +258,6 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
     principal: !revisarNaFolha, podePublicarAlgo,
   });
   const comRodape = !etapa.aberta && publicacao.visivel;
-  // Até a Folha ganhar o cartão "Atualizações" (passo 3), o questionário da pasta é o do item "No fim do período".
-  const fimDaAberta = aberta?.atualizacoes?.find((i) => i.tipo === 'FIM') ?? null;
-  const seletorDoQuestionario = (rotulo: string, gatilho?: ComponentProps<typeof SeletorDeQuestionario>['gatilho']) => aberta && fimDaAberta ? (
-    <SeletorDeQuestionario rotulo={rotulo} valor={fimDaAberta.questionarioId} rotuloDoNulo="O mesmo do aluno" podeAlterar={pode('PASTA_ALTERAR')} gatilho={gatilho}
-      aoEscolher={async (questionarioId) => { await trocarQuestionarioDaAtualizacao(aberta.id, fimDaAberta.id, questionarioId); recarregar(); recarregarAtualizacoes(); }} />
-  ) : null;
-
   return (
     <>
       <Cartao
@@ -333,14 +325,11 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
             </View>
           </View>
           <CartaoCicloNoPeriodo alunoId={alunoId} inicio={aberta.inicio} fim={aberta.fim} />
-          {/* A atualização fecha o período e é o motivo de abrir a pasta: logo abaixo do topo. O questionário do período
-              (só vale para esta pasta; a atualização ainda aberta passa a usar o escolhido na hora) fica no próprio cartão,
-              na linha "Questionário", com o "Trocar questionário". */}
-          {verAtualizacoes ? (
-            <AtualizacaoDaPasta atualizacao={daPasta(aberta.id)} carregando={!atualizacoes} destaque={revisarNaFolha} herdaDoAluno={!fimDaAberta?.questionarioId}
-              aoAbrir={(a) => confirmar(() => { setAbertaId(null); router.push(caminhoAtualizacaoTreinador(a)); })}
-              seletor={(gatilho) => seletorDoQuestionario('Questionário deste período', gatilho)} />
-          ) : seletorDoQuestionario('Questionário')}
+          {/* As atualizações da pasta (passo 3 de `docs/planos/atualizacoes-recorrentes-11-12.md`) são o motivo de abrir a pasta:
+              logo abaixo do topo. Cada item tem o próprio questionário, trocado na linha dele. */}
+          <AtualizacoesDaPasta pasta={aberta} destaque={revisarNaFolha} geracao={geracao + geracaoExterna}
+            aoAbrir={(id) => confirmar(() => { setAbertaId(null); router.push(caminhoAtualizacaoTreinador({ id, alunoId })); })}
+            aoMudar={() => { recarregar(); recarregarAtualizacoes(); }} />
           {/* Planos numa área só (bloco F): abas Treino | Dieta | Mobilidade com a contagem; o "+ Novo …" da aba ativa fica no
               cabeçalho do cartão, à direita do título, como as ações das outras folhas (08/12: na linha das abas ele encostava
               na divisória). Cor de ação: é o que cria (tabela de botões); a altura e o raio são os dos outros. A publicação mora no rodapé fixo da Folha, que só existe com alteração para publicar; aqui fica só o

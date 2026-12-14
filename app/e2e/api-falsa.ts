@@ -102,6 +102,7 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/atividade-recente': { corpo: { itens: [] } },
     // "O que mudou" da revisão da atualização compara com o histórico do aluno: nenhuma anterior nos testes que não conferem isso.
     'GET /alunos/{id}/atualizacoes': { corpo: [] },
+    'GET /pastas/{id}/atualizacoes': { corpo: [] },
     // O selo "Vigente" da Folha da pasta (e o cartão de frequência) perguntam isto; nenhuma vigente nos testes que não conferem.
     'GET /alunos/{id}/pastas/vigente': { corpo: { pasta: null } },
     // O número das abas de Atualizações (os mesmos filtros da lista); zero nos testes que não conferem isso.
