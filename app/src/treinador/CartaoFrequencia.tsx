@@ -15,6 +15,8 @@ import { GradeDeIndicadores } from '../ui/GradeDeIndicadores';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { normalizarTreino } from '../dominio/editorTreino';
+import { daSemana } from '../dominio/semanasDoTreino';
 
 export interface AcompanhamentoDoAluno {
   alunoId: string;
@@ -82,7 +84,8 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
       const ativo = (await listarPlanos('treino', alunoId)).find((p) => p.pastaId === vigente?.id && p.ativo && p.versaoPublicada > 0);
       if (!ativo) return null;
       const versao = await versaoPlano<ConteudoTreino>('treino', ativo.id, ativo.versaoPublicada);
-      return treinosPrevistosNaSemana(versao.conteudo?.sessoes ?? []);
+      // Treino por semanas: o previsto é o da Semana 1 (shortcut: semanas com frequências diferentes mostram a da 1; usar a sugerida pela data se pedirem).
+      return treinosPrevistosNaSemana(daSemana(normalizarTreino(versao.conteudo), 0).sessoes);
     },
   );
   const esperando = (c: { dados?: unknown; erro?: unknown }, ligado: boolean) => ligado && !!vigente && c.dados === undefined && !c.erro;

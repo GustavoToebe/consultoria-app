@@ -5,8 +5,10 @@ import type { ConteudoTreino, ExercicioPlano } from '../../api/tipos';
 import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { gruposDaSessao } from '../../dominio/combinacoes';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
+import { daSemana, quantasSemanas, rotuloDaSemana, semanaValida } from '../../dominio/semanasDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
+import { Abas } from '../../ui/Abas';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { Vazio } from '../../ui/Estados';
@@ -31,7 +33,7 @@ const SEM_SESSOES = new Set<string>();
  * fica à direita, recolhível e grudado (`ColunaDoResumo`); numa coluna, compacto acima dos exercícios. Sem os pontos para
  * revisar nem marcas de validação: isso é do editor, onde se corrige. Só mostra o que veio da API.
  */
-export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMuscular }: {
+export function TreinoEmLeitura({ conteudo: completo, periodo, unica = false, grupoMuscular }: {
   conteudo: ConteudoTreino;
   /** "01/12 a 31/12" do plano do aluno; modelo não tem período (a linha some). */
   periodo?: string;
@@ -41,6 +43,10 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
   grupoMuscular: (e: ExercicioPlano) => string | null;
 }) {
   const duas = useDuasColunas();
+  // Treino por semanas (14/12): abas só de leitura; tudo abaixo delas é da semana aberta.
+  const quantas = unica ? 1 : quantasSemanas(completo);
+  const [semanaAberta, setSemanaAberta] = useState(0);
+  const c = daSemana(completo, semanaValida(completo, semanaAberta));
   const config = c.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   const [selecionadaUid, setSelecionadaUid] = useState<string | null>(null);
   const sessao = c.sessoes.find((s) => s.uid === selecionadaUid) ?? c.sessoes[0] ?? null;
@@ -76,6 +82,10 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
 
       {/* Resumo da semana (12/12): o mesmo cartão e a mesma conta do editor, entre o plano e as sessões. A leitura não tem modo
           Simples, então vai como o Avançado (com "Séries por tipo" e "de trabalho"). Recolher só guarda a preferência do aparelho. */}
+      {quantas > 1 ? (
+        <Abas ativa={String(semanaValida(completo, semanaAberta))} aoMudar={(v) => { setSemanaAberta(Number(v)); setSelecionadaUid(null); }}
+          abas={Array.from({ length: quantas }, (_, i) => ({ valor: String(i), rotulo: rotuloDaSemana(i) }))} />
+      ) : null}
       {unica || c.sessoes.length === 0 ? null : <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscular, 'volume')} />}
 
       {c.sessoes.length === 0 ? <Vazio titulo="Sem sessões" texto="Este treino ainda não tem sessões." /> : null}

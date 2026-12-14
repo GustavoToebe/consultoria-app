@@ -1118,11 +1118,22 @@ export interface Sessao {
   grupos: Grupo[];
 }
 
+/** Uma semana do treino separado por semanas (o nome na tela é "Semana N", pela posição). */
+export interface SemanaDoTreino {
+  sessoes: Sessao[];
+}
+
+/**
+ * Treino por semanas (docs/planos/treino-semanas-14-12.md): com uma semana só, `sessoes` e sem `semanas`; com 2 a 8,
+ * cada semana leva as suas em `semanas[i].sessoes` e `sessoes` fica vazia. Quem lê o plano inteiro usa
+ * `todasAsSessoes` (`dominio/semanasDoTreino`), nunca `sessoes` direto.
+ */
 export interface ConteudoTreino {
   metodologia?: { id: string; nome: string; configuracao: Configuracao } | null;
   objetivo: string | null;
   orientacoes: string | null;
   sessoes: Sessao[];
+  semanas?: SemanaDoTreino[];
 }
 
 /** Fatores e grupo atuais de um alimento da biblioteca (`GET /alimentos/fatores`), para a prévia da lista de compras. */

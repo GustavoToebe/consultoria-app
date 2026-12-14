@@ -2,6 +2,7 @@ import type { ConteudoTreino, PastaModelo, Receita } from '../api/tipos';
 import { filtrarModelos, SEM_COLECAO } from './colecoes';
 import { DIAS_CURTOS, DIAS_SEMANA, normalizarTreino } from './editorTreino';
 import { partesDaSessao } from './abasDasSessoes';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * A lista da folha "Usar semana de treino" (27/11, no padrão da "Usar receita"): duas abas pela forma do modelo (com
@@ -20,7 +21,7 @@ export const ABAS_DE_SEMANAS: readonly { valor: AbaDeSemanas; rotulo: string }[]
 export const TODAS_AS_COLECOES = 'TODAS';
 export const CHIP_SEM_COLECAO = 'SEM_COLECAO';
 
-const totalDeExercicios = (conteudo: unknown) => normalizarTreino(conteudo).sessoes.reduce((n, s) => n + s.exercicios.length, 0);
+const totalDeExercicios = (conteudo: unknown) => todasAsSessoes(normalizarTreino(conteudo)).reduce((n, s) => n + s.exercicios.length, 0);
 
 /** Semana sem exercício nenhum é só a estrutura (os dias e os nomes das sessões). */
 export function abaDaSemana(conteudo: unknown): AbaDeSemanas {

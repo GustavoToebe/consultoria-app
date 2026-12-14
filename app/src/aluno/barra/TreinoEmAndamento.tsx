@@ -8,6 +8,7 @@ import { useAluno } from '../../offline/AlunoProvider';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
 import { caminhoDaSessao } from '../useSessaoDoDia';
+import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 
 /** O treino em andamento e o que a barra, o "Ainda treinando?" e o "Começar treino" fazem com ele. */
 export interface ValorDoTreinoEmAndamento {
@@ -59,7 +60,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
     if (!retornoHabilitado || !treino) return null;
     const t = treinoIniciado({
       versaoId: treino.versaoId,
-      sessoes: treino.conteudo.sessoes ?? [],
+      sessoes: todasAsSessoes(treino.conteudo),
       registros,
       inicios: iniciosDoTreino,
       hoje,

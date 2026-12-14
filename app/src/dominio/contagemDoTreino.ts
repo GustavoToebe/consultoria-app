@@ -1,5 +1,6 @@
 import type { ConteudoTreino, Sessao } from '../api/tipos';
 import type { ResumoDaSessaoPorContagem } from './inspetorDoTreino';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * Contagens do editor de treino (proposta de 27/11): o plano inteiro na linha das Sessões e os totais da sessão aberta no
@@ -22,8 +23,8 @@ export function contarSessao(sessao: Pick<Sessao, 'exercicios'>): ContagemDaSess
   return { exercicios: exercicios.length, series: exercicios.reduce((n, e) => n + (e.series?.length ?? 0), 0) };
 }
 
-export function contarPlano(conteudo: Pick<ConteudoTreino, 'sessoes'>): ContagemDoPlano {
-  const sessoes = conteudo.sessoes ?? [];
+export function contarPlano(conteudo: Pick<ConteudoTreino, 'sessoes'> & Partial<Pick<ConteudoTreino, 'semanas'>>): ContagemDoPlano {
+  const sessoes = todasAsSessoes(conteudo);
   return sessoes.reduce<ContagemDoPlano>((total, s) => {
     const c = contarSessao(s);
     return { sessoes: total.sessoes + 1, exercicios: total.exercicios + c.exercicios, series: total.series + c.series };

@@ -39,6 +39,9 @@ import { reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
+import { adicionarSemana } from '../../dominio/adicionarSemana';
+import { comSemana, daSemana, quantasSemanas, removerSemana, rotuloDaSemana, semanaDoCaminho, semanaDoUid, semanaValida, todasAsSessoes } from '../../dominio/semanasDoTreino';
+import { AbasDeSemanaDoTreino } from './AbasDeSemanaDoTreino';
 import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { TopoDoModeloDoEditor } from '../../treinador/plano/TopoModelo';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
@@ -152,8 +155,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
     return () => { vivo = false; };
   }, [colar]);
   // O histórico do editor dá nome a cada alteração pela diferença (R1128-C08): "Desfazer: Tipo da série trocado".
-  const editor = usePlanoEditor<ConteudoTreino>('treino', id, normalizarTreino, modelo, rotuloDaMudancaNoTreino);
-  useAtalhosDeDesfazer(editor.desfazer, editor.refazer);
+  const editorDoPlano = usePlanoEditor<ConteudoTreino>('treino', id, normalizarTreino, modelo, rotuloDaMudancaNoTreino);
+  useAtalhosDeDesfazer(editorDoPlano.desfazer, editorDoPlano.refazer);
+  // Treino por semanas (docs/planos/treino-semanas-14-12.md): a tela edita uma semana por vez. `editor` é a vista dela (o
+  // conteúdo de uma semana só, que o resto da tela já sabe ler, gravado de volta por `comSemana`); `editorDoPlano` é o plano
+  // inteiro (salvar, publicar, validar, PDF, pendências e as ações "em todas as sessões"). Sem semanas, os dois são o mesmo.
+  const [semanaEscolhida, setSemanaEscolhida] = useState(0);
+  const conteudoDoPlano = editorDoPlano.estado?.conteudo ?? null;
+  const semana = conteudoDoPlano && !unica ? semanaValida(conteudoDoPlano, semanaEscolhida) : 0;
+  const vistaDaSemana = useMemo(() => (conteudoDoPlano ? daSemana(conteudoDoPlano, semana) : null), [conteudoDoPlano, semana]);
+  const editor = editorNaSemana(editorDoPlano, vistaDaSemana, semana);
   // O plano na tela ou, enquanto ele chega, o resumo já conhecido (listas da pasta): o topo da moldura troca na hora.
   const resumoGuardado = useResumoNaSessao('treino', modelo ? undefined : id);
   const planoNaTela = editor.estado?.plano ?? resumoGuardado;
@@ -186,11 +197,13 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   // O grupo muscular da biblioteca, para o Resumo da sessão e o da semana (a mesma regra, `resumoDoTreino`).
   const grupoMuscularDe = (e: ExercicioPlano) => (e.exercicioId ? demonstracoes.get(e.exercicioId)?.grupoMuscular ?? null : null);
 
-  const conteudoDaTela = editor.estado?.conteudo ?? null;
+  const conteudoDaTela = conteudoDoPlano;
   // A validação local roda sempre para o estado das pendências ("Sem pendências" certo antes do 1º salvar); as marcas
   // nos campos só aparecem depois da primeira tentativa de salvar, validar, publicar ou de ir à pendência.
   const validacaoSempre = useMemo(() => (conteudoDaTela ? validarTreino(conteudoDaTela) : null), [conteudoDaTela]);
   const validacaoLocal = verificando ? validacaoSempre : null;
+  // Semanas com erro (o ícone na aba): pelo caminho do validador, `semanas[w].…`.
+  const semanasComErro = new Set((validacaoSempre?.erros ?? []).map((p) => semanaDoCaminho(p.caminho)).filter((w): w is number => w !== null));
   // "Editar nome" do modelo; e a configuração remonta aberta (por `key`) quando a pendência é um campo dela.
   const [editandoNome, setEditandoNome] = useState(false);
   // Pendência num campo da Configuração do plano: remonta o cartão aberto (`vez`) e foca o campo do caminho.
@@ -234,19 +247,21 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   }
 
   const c = estado.conteudo;
+  const cheio = editorDoPlano.estado?.conteudo ?? c;
   // O resultado do servidor vale só para o conteúdo validado: editou, o cartão volta à validação local (não fica velho).
-  const problemas = servidor && servidor.para === c ? servidor.resultado : null;
+  const problemas = servidor && servidor.para === cheio ? servidor.resultado : null;
   const errosDoServidor = problemas?.erros ?? [];
-  const errosVivos = juntarProblemas(validacaoLocal?.erros ?? [], errosDoServidor);
-  const errosDoEstado = juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor);
+  // A tela da semana lê os problemas dela com o caminho de uma semana só (`sessoes[i]…`); os das outras semanas ficam na aba.
+  const errosVivos = naSemanaAberta(juntarProblemas(validacaoLocal?.erros ?? [], errosDoServidor), cheio, semana);
+  const errosDoEstado = naSemanaAberta(juntarProblemas(validacaoSempre?.erros ?? [], errosDoServidor), cheio, semana);
   // A carga ainda vazia é pendência (selo âmbar "Falta a carga" no exercício), não borda vermelha nem ponto na sessão.
   const comErro = uidsComProblema(c, errosVivos.filter((p) => !cargaPendente(c, p.caminho)).map((p) => p.caminho));
   // O "Validar", o "Salvar rascunho", o "Publicar" e o "Salvar modelo" ligam a validação local antes de agir; nenhum é travado por ela.
   const comVerificacao = {
-    ...editor,
-    salvar: () => { setVerificando(true); return editor.salvar(); },
-    validar: () => { setVerificando(true); return editor.validar(); },
-    publicar: (...args: Parameters<typeof editor.publicar>) => { setVerificando(true); return editor.publicar(...args); },
+    ...editorDoPlano,
+    salvar: () => { setVerificando(true); return editorDoPlano.salvar(); },
+    validar: () => { setVerificando(true); return editorDoPlano.validar(); },
+    publicar: (...args: Parameters<typeof editorDoPlano.publicar>) => { setVerificando(true); return editorDoPlano.publicar(...args); },
   };
   const indiceSelecionado = Math.max(0, c.sessoes.findIndex((x) => x.uid === selecionadaUid));
   const sessaoAtual = c.sessoes[indiceSelecionado] ?? null;
@@ -267,10 +282,14 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   const sessoesComProblema = new Set(c.sessoes.filter((x) => comErro.has(x.uid) || x.exercicios.some((e) => comErro.has(e.uid))).map((x) => x.uid));
   /** Resultado da validação: com erro, abre a primeira sessão que precisa de correção. */
   const aoProblemas = (r: ResultadoValidacao | null) => {
-    setServidor(r ? { resultado: r, para: c } : null);
+    setServidor(r ? { resultado: r, para: cheio } : null);
     if (r?.erros.length) {
-      const uids = uidsComProblema(c, r.erros.map((p) => p.caminho));
-      setSelecionadaUid(sessaoSelecionadaDepois(c.sessoes, sessaoAtual?.uid ?? null, { tipo: 'erros', uidsComErro: uids }));
+      const uids = uidsComProblema(cheio, r.erros.map((p) => p.caminho));
+      // Sem erro na semana aberta, vai à primeira semana que tem.
+      const daAberta = new Set(todasAsSessoes(c).flatMap((s) => [s.uid, ...s.exercicios.map((e) => e.uid)]));
+      const outra = [...uids].some((u) => daAberta.has(u)) ? null : semanaDoUid(cheio, uids);
+      if (outra !== null) setSemanaEscolhida(outra);
+      setSelecionadaUid(sessaoSelecionadaDepois(daSemana(cheio, outra ?? semana).sessoes, sessaoAtual?.uid ?? null, { tipo: 'erros', uidsComErro: uids }));
     }
   };
 
@@ -284,7 +303,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
    * do grupo dela (D9). A rolagem é do `TopoPlano`.
    */
   const irAoPrimeiro = (uids: string[], caminho?: string) => {
-    const sessao = c.sessoes.find((x) => uids.includes(x.uid) || x.exercicios.some((e) => uids.includes(e.uid)) || (x.grupos ?? []).some((g) => uids.includes(g.uid)));
+    // Pendência de outra semana (a lista do topo é do plano inteiro): abre a semana dela primeiro.
+    const outra = semanaDoUid(cheio, uids);
+    if (outra !== null && outra !== semana) setSemanaEscolhida(outra);
+    const sessao = daSemana(cheio, outra ?? semana).sessoes.find((x) => uids.includes(x.uid) || x.exercicios.some((e) => uids.includes(e.uid)) || (x.grupos ?? []).some((g) => uids.includes(g.uid)));
     if (sessao) setSelecionadaUid(sessao.uid);
     if (simples) {
       // Lista única: sem painel nem abas de série. Pendência só do grupo (tipo, voltas, descanso), que o Simples não mostra,
@@ -294,7 +316,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
       const doSimples = sessao?.exercicios.find((e) => e.uid === uid);
       if (!doSimples) return;
       escolherExercicio(doSimples.uid);
-      const relativo = (caminho ?? '').replace(/^sessoes\[\d+\]\.exercicios\[\d+\]\./, '');
+      const relativo = (caminho ?? '').replace(/^(semanas\[\d+\]\.)?sessoes\[\d+\]\.exercicios\[\d+\]\./, '');
       const folhaDoCampo = folhaDaPendencia(relativo, doSimples, config);
       if (folhaDoCampo) setPedidoDeFolha({ uid: doSimples.uid, qual: folhaDoCampo });
       else if (Platform.OS === 'web') setTimeout(() => focarCampoDaLinha(doSimples.uid, campoDoProblema(relativo.replace(/^series\[\d+\]\./, '')) ?? undefined), ESPERA_DA_SELECAO);
@@ -361,9 +383,12 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   };
   /** Liga as ocorrências do nome ao exercício da biblioteca; o "Desfazer" do aviso desfaz só o vínculo. */
   const vincular: AoVincularNaBiblioteca = (nome, exercicio, criado) => {
-    const { vinculados } = vincularNaBiblioteca(c, nome, exercicio);
+    // Todas as ocorrências do plano, em todas as semanas.
+    const { vinculados } = vincularNaBiblioteca(cheio, nome, exercicio);
     if (vinculados === 0) return;
-    comDesfazerNoAviso(textoDoVinculo(vinculados, nome, criado), (a) => vincularNaBiblioteca(a, nome, exercicio).conteudo);
+    const rotulo = textoDoVinculo(vinculados, nome, criado);
+    editorDoPlano.alterarConteudo((a) => vincularNaBiblioteca(a, nome, exercicio).conteudo, { rotulo });
+    avisar(rotulo, 'neutro', { rotulo: 'Desfazer', aoTocar: () => editorDoPlano.desfazer(rotulo) });
   };
 
   const mudarSessoes = (fn: (s: ConteudoTreino['sessoes']) => ConteudoTreino['sessoes']) =>
@@ -468,8 +493,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
     aoTrocarEmTodas: (nova) => {
       if (!e.exercicioId) return;
       // A prévia da contagem sai da própria regra; ao confirmar ela roda de novo sobre o conteúdo daquela hora.
-      const { trocados } = trocarEmTodasAsSessoes(c, e.exercicioId, nova);
-      const sessoes = c.sessoes.filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
+      const { trocados } = trocarEmTodasAsSessoes(cheio, e.exercicioId, nova);
+      const sessoes = todasAsSessoes(cheio).filter((s) => s.exercicios.some((x) => x.exercicioId === e.exercicioId)).length;
       setTrocaEmTodas({ principalId: e.exercicioId, principalNome: e.nome || 'o exercício', nova, trocados, sessoes });
     },
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
@@ -510,9 +535,9 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
 
   const corpo = (
     <>
-      <ProblemasDoPlano editor={editor} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao}
+      <ProblemasDoPlano editor={editorDoPlano} problemas={problemas ?? validacaoLocal} aoProblemas={fecharVerificacao}
         // Campo da raiz (título, objetivo, orientações): mora na Configuração do plano, que abre e foca o campo.
-        aoIrAoPrimeiro={(uids, caminho) => (caminho && !caminho.startsWith('sessoes') ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho))} />
+        aoIrAoPrimeiro={(uids, caminho) => (caminho && !/^(sessoes|semanas)/.test(caminho) ? abrirConfiguracao(caminho) : irAoPrimeiro(uids, caminho))} />
       {/* Contexto (de quem é o plano, o ciclo da aluna) junto; depois o plano; depois as sessões. */}
       {/* O aviso do modelo mora no subtítulo do cabeçalho (SERIE-ABERTA 0.1). */}
       {/* Sem invólucro: o aviso do plano comercial e o ciclo somem sem deixar caixa vazia (nem o vão de 24 dela). */}
@@ -523,6 +548,23 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
+      {/* Semanas (14/12): abas "Semana 1..8" e "+ Adicionar semana"; tudo abaixo é da semana aberta. */}
+      {unica ? null : (
+        <AbasDeSemanaDoTreino quantas={quantasSemanas(cheio)} aberta={semana} comErro={verificando ? semanasComErro : SEM_SEMANAS}
+          aoAbrir={(w) => { fecharSeries(); setSemanaEscolhida(w); }}
+          aoAdicionar={() => {
+            const depois = adicionarSemana(cheio, semana);
+            if (depois === cheio) return;
+            editorDoPlano.alterarConteudo(() => depois, { rotulo: 'Semana adicionada' });
+            fecharSeries();
+            setSemanaEscolhida(quantasSemanas(depois) - 1);
+          }}
+          aoRemover={(w) => {
+            editorDoPlano.alterarConteudo((a) => removerSemana(a, w), { rotulo: `${rotuloDaSemana(w)} removida` });
+            fecharSeries();
+            setSemanaEscolhida(Math.max(0, w - 1));
+          }} />
+      )}
       {/* Resumo da semana (11/12): todas as sessões, cada uma uma vez; recalculado a cada render, então acompanha a edição. */}
       {unica || c.sessoes.length === 0 ? null : (
         <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscularDe, 'volume')} semTipos={simples}
@@ -826,7 +868,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
           aoConfirmar={() => {
             const t = trocaEmTodas;
             setTrocaEmTodas(null);
-            comDesfazer(`“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões.`, (a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo);
+            // Em todas as semanas: direto no plano inteiro, fora da vista da semana.
+            editorDoPlano.alterarConteudo((a) => trocarEmTodasAsSessoes(a, t.principalId, t.nova).conteudo, { rotulo: `“${t.principalNome}” trocado por “${t.nova.nome}” em todas as sessões.` });
           }}
         />
       ) : null}
@@ -857,6 +900,38 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
   ) : (
     <ConteudoDaMoldura colunas tresDesde="larga">{topoDoAluno}{corpo}</ConteudoDaMoldura>
   );
+}
+
+type EditorDoTreino = ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
+
+/** Nenhuma semana com erro (constante, para a aba não redesenhar à toa). */
+const SEM_SEMANAS: ReadonlySet<number> = new Set();
+
+/**
+ * A vista de uma semana do editor: o estado com o conteúdo da semana e o `alterarConteudo` que grava de volta nela (o
+ * histórico, o salvar e o publicar continuam os do plano inteiro). Sem semanas, o próprio editor.
+ */
+function editorNaSemana(e: EditorDoTreino, vista: ConteudoTreino | null, semana: number): EditorDoTreino {
+  if (!e.estado || !vista || vista === e.estado.conteudo) return e;
+  return {
+    ...e,
+    estado: { ...e.estado, conteudo: vista },
+    alterarConteudo: (mudanca, opcoes) => e.alterarConteudo((a) => comSemana(a, semana, mudanca(daSemana(a, semana))), opcoes),
+  };
+}
+
+/**
+ * Problemas na forma da semana aberta: o caminho `semanas[w].sessoes[i]…` da semana aberta perde o prefixo, o das outras
+ * semanas sai (fica no ícone da aba) e o resto (raiz, configuração) fica como está.
+ */
+function naSemanaAberta<P extends { caminho: string }>(lista: P[], conteudo: ConteudoTreino, semana: number): P[] {
+  if (!conteudo.semanas?.length) return lista;
+  const prefixo = `semanas[${semana}].`;
+  return lista.flatMap((p) => {
+    const w = semanaDoCaminho(p.caminho);
+    if (w === null) return [p];
+    return w === semana ? [{ ...p, caminho: p.caminho.slice(prefixo.length) }] : [];
+  });
 }
 
 /**

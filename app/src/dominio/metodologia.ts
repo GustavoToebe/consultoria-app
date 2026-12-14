@@ -17,6 +17,7 @@ import { numeroParaTela } from './formatos';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { textoAcimaDaAnterior, textoDaFaixa } from './percentuais';
 import { textoDaCarga } from './unidadeDeCarga';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * Leitura da metodologia para o editor, o aluno e o PDF. A metodologia só preenche padrões no editor (ao criar a série
@@ -299,11 +300,11 @@ export function explicacaoDaCombinacao(config: Configuracao | null | undefined, 
  * O que o treino usa, na ordem em que aparece: os CÓDIGOS dos tipos, as técnicas das séries e as combinações dos grupos
  * (o glossário "Como ler este treino" do PDF). O nome de cada tipo sai de `nomeDoTipo`.
  */
-export function tiposETecnicasUsados(conteudo: Pick<ConteudoTreino, 'sessoes'>): { tipos: string[]; tecnicas: TipoDeTecnica[]; combinacoes: TecnicaDeGrupo[] } {
+export function tiposETecnicasUsados(conteudo: Pick<ConteudoTreino, 'sessoes'> & Partial<Pick<ConteudoTreino, 'semanas'>>): { tipos: string[]; tecnicas: TipoDeTecnica[]; combinacoes: TecnicaDeGrupo[] } {
   const tipos = new Set<string>();
   const tecnicas = new Set<TipoDeTecnica>();
   const combinacoes = new Set<TecnicaDeGrupo>();
-  for (const sessao of conteudo.sessoes ?? []) {
+  for (const sessao of todasAsSessoes(conteudo)) {
     for (const exercicio of sessao.exercicios ?? []) {
       for (const serie of exercicio.series ?? []) {
         if (serie.tipo?.trim()) tipos.add(serie.tipo.trim());

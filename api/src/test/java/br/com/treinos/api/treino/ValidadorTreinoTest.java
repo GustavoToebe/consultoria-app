@@ -39,6 +39,63 @@ class ValidadorTreinoTest {
     private static final String GRUPO0 = "sessoes[0].grupos[0]";
     private final ValidadorTreino validador = new ValidadorTreino(new VideoUrls(List.of("youtube.com")));
 
+    // ---- Treino por semanas (docs/planos/treino-semanas-14-12.md) ----
+
+    @Test
+    void semanasValidasApontamOCaminhoDaSemanaENaoRepetemUid() {
+        Sessao a = sessao(exercicio(ws()));
+        Sessao b = sessao(exercicio(ws()));
+        assertThat(caminhosDeErro(porSemanas(List.of(), List.of(List.of(a), List.of(b))))).isEmpty();
+        // O mesmo dia em semanas diferentes não é "duas sessões no mesmo dia".
+        assertThat(validador.validar(porSemanas(List.of(), List.of(List.of(a), List.of(b))), null, null).avisos().stream()
+                .map(ResultadoValidacao.Problema::caminho)).doesNotContain("semanas[1].sessoes[0].diaSemana");
+        // Erro dentro da semana 2: o caminho leva a semana.
+        assertThat(caminhosDeErro(porSemanas(List.of(), List.of(List.of(a), List.of(sessao(exercicio(serie(null, 6, 8, CARGA, null))))))))
+                .containsExactly("semanas[1].sessoes[0].exercicios[0].series[0].tipo");
+        // Uid repetido entre semanas (semana copiada sem uids novos).
+        assertThat(caminhosDeErro(porSemanas(List.of(), List.of(List.of(a), List.of(a))))).contains("semanas[1].sessoes[0].uid");
+    }
+
+    @Test
+    void formaDasSemanas() {
+        Sessao a = sessao(exercicio(ws()));
+        Sessao b = sessao(exercicio(ws()));
+        assertThat(caminhosDeErro(porSemanas(List.of(), List.of(List.of(a))))).containsExactly("semanas");
+        assertThat(caminhosDeErro(porSemanas(List.of(sessao(exercicio(ws()))), List.of(List.of(a), List.of(b))))).containsExactly("sessoes");
+        assertThat(caminhosDeErro(porSemanas(List.of(), List.of(List.of(a), List.of())))).containsExactly("semanas[1].sessoes");
+        List<List<Sessao>> nove = new ArrayList<>();
+        for (int i = 0; i < 9; i++) {
+            nove.add(List.of(sessao(exercicio(ws()))));
+        }
+        assertThat(caminhosDeErro(porSemanas(List.of(), nove))).containsExactly("semanas");
+    }
+
+    @Test
+    void todasAsSessoesECopiasLevamAsSemanas() {
+        Sessao a = sessao(exercicio(ws()));
+        Sessao b = sessao(exercicio(ws()));
+        ConteudoTreino c = porSemanas(List.of(), List.of(List.of(a), List.of(b)));
+        assertThat(c.todasAsSessoes()).containsExactly(a, b);
+        ConteudoTreino copia = c.comUidsNovos();
+        assertThat(copia.semanasOuVazio()).hasSize(2);
+        assertThat(copia.sessoesOuVazio()).isEmpty();
+        assertThat(copia.todasAsSessoes()).extracting(Sessao::uid).doesNotContain(a.uid(), b.uid());
+        assertThat(c.comExercicios(e -> e).semanasOuVazio()).hasSize(2);
+        assertThat(c.comMetodologia(null).semanasOuVazio()).hasSize(2);
+        // Sem semanas: o de sempre.
+        ConteudoTreino simples = new ConteudoTreino(null, null, List.of(a));
+        assertThat(simples.todasAsSessoes()).containsExactly(a);
+        assertThat(simples.sessoesPorCaminho()).containsOnlyKeys("sessoes[0]");
+    }
+
+    private static ConteudoTreino porSemanas(List<Sessao> raiz, List<List<Sessao>> semanas) {
+        return new ConteudoTreino(null, null, raiz, null, semanas.stream().map(ConteudoTreino.Semana::new).toList());
+    }
+
+    private static Sessao sessao(ExercicioPlano... exercicios) {
+        return new Sessao(UUID.randomUUID(), "Treino A", 1, "TREINO", null, null, null, List.of(exercicios));
+    }
+
     // ---- Tipo, repetições e AMRAP ----
 
     @Test

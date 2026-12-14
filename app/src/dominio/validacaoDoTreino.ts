@@ -3,6 +3,7 @@ import { DESCANSO_MAXIMO_DO_GRUPO, grupoEmSequencia, MAXIMO_DE_VOLTAS, MAXIMO_PO
 import { TIPOS_DE_GRUPO, tipoPorCodigo } from './metodologia';
 import { problemasDaSerie, temEtapaEmPercentual } from './validacaoDeSerie';
 import { videoValido } from './video';
+import { MAXIMO_DE_SEMANAS } from './semanasDoTreino';
 
 /**
  * Validação do treino no editor, para as telas mostrarem o erro no próprio campo ANTES de publicar. Espelha o
@@ -30,6 +31,10 @@ class Coletor {
   /** Sessões por dia da semana (para avisar de duas no mesmo dia) e se o plano tem dia de descanso. */
   readonly sessoesPorDia = new Map<number, number>();
   temDescanso = false;
+  /** Dia repetido conta por semana do treino: cada semana recomeça a contagem (os uids, não). */
+  novaSemana() {
+    this.sessoesPorDia.clear();
+  }
   uid(uid: string | null | undefined, caminho: string) {
     if (!uid) this.erro(junta(caminho, 'uid'), 'Item sem identificador.');
     else if (this.uids.has(uid)) this.erro(junta(caminho, 'uid'), 'Identificador repetido.');
@@ -229,15 +234,25 @@ export interface PeriodoDoPlano {
  * plano inteiro: sessão, exercício, série e grupo não repetem identificador.
  */
 export function validarTreino(
-  conteudo: { sessoes: Sessao[]; metodologia?: { configuracao: Configuracao } | null },
+  conteudo: { sessoes: Sessao[]; semanas?: { sessoes: Sessao[] }[]; metodologia?: { configuracao: Configuracao } | null },
   periodo?: PeriodoDoPlano | null,
 ): ResultadoValidacao {
   const metodologia = conteudo.metodologia?.configuracao ?? null;
   const c = new Coletor();
-  const sessoes = conteudo.sessoes ?? [];
-  if (sessoes.length === 0) c.erro('sessoes', 'O plano não tem nenhuma sessão.');
-  sessoes.forEach((s, i) => validarSessaoNoColetor(c, s, `sessoes[${i}]`, metodologia));
-  if (sessoes.length > 0 && !c.temDescanso) c.aviso('sessoes', 'Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.');
+  // Treino por semanas (espelho do `ValidadorTreino.semanas`): caminho `semanas[w].sessoes[i]`, uids únicos no plano todo.
+  const semanas = conteudo.semanas ?? [];
+  if (semanas.length === 1) c.erro('semanas', 'Com uma semana só, as sessões ficam fora da separação por semanas.');
+  if (semanas.length > MAXIMO_DE_SEMANAS) c.erro('semanas', `No máximo ${MAXIMO_DE_SEMANAS} semanas.`);
+  if (semanas.length && (conteudo.sessoes ?? []).length) c.erro('sessoes', 'Com semanas, as sessões ficam dentro de cada semana.');
+  semanas.forEach((w, k) => { if (!(w.sessoes ?? []).length) c.erro(`semanas[${k}].sessoes`, `A semana ${k + 1} não tem nenhuma sessão.`); });
+  const porCaminho: [string, Sessao[]][] = [['', conteudo.sessoes ?? []], ...semanas.map((w, k): [string, Sessao[]] => [`semanas[${k}].`, w.sessoes ?? []])];
+  const total = porCaminho.reduce((n, [, lista]) => n + lista.length, 0);
+  if (total === 0) c.erro('sessoes', 'O plano não tem nenhuma sessão.');
+  for (const [prefixo, sessoes] of porCaminho) {
+    c.novaSemana();
+    sessoes.forEach((s, i) => validarSessaoNoColetor(c, s, `${prefixo}sessoes[${i}]`, metodologia));
+  }
+  if (total > 0 && !c.temDescanso) c.aviso('sessoes', 'Nenhuma sessão da semana é de Descanso ou Descanso ativo. É só um aviso: dá para publicar assim.');
   if (periodo?.inicio && periodo.fim && periodo.fim < periodo.inicio) c.aviso('fim', 'O fim do período é antes do início.');
   return c.resultado();
 }

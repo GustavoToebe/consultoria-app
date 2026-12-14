@@ -596,56 +596,71 @@ export function sessaoComUidsNovos(s: Sessao): Sessao {
   };
 }
 
-/** Cópia profunda com uids novos (receita de semana, cópia de plano). */
+/** Cópia profunda com uids novos (receita de semana, cópia de plano), em todas as semanas. */
 export function comUidsNovos(conteudo: ConteudoTreino): ConteudoTreino {
-  return { ...conteudo, sessoes: (conteudo.sessoes ?? []).map(sessaoComUidsNovos) };
+  return {
+    ...conteudo,
+    sessoes: (conteudo.sessoes ?? []).map(sessaoComUidsNovos),
+    ...(conteudo.semanas?.length ? { semanas: conteudo.semanas.map((w) => ({ sessoes: (w.sessoes ?? []).map(sessaoComUidsNovos) })) } : {}),
+  };
 }
 
-/** Receita de semana: troca as sessões do plano pelas da receita (o objetivo e as orientações ficam). */
+/**
+ * Receita de semana: troca as sessões do plano (no editor, as da semana aberta) pelas da receita (o objetivo e as
+ * orientações ficam). shortcut: receita separada por semanas traz só a semana 1; trazer todas se aparecer o pedido.
+ */
 export function aplicarReceitaDePlano(atual: ConteudoTreino, receita: unknown): ConteudoTreino {
   const daReceita = comUidsNovos(normalizarTreino(receita));
-  return { ...atual, sessoes: daReceita.sessoes, ...(daReceita.metodologia ? { metodologia: daReceita.metodologia } : {}) };
+  const sessoes = daReceita.semanas?.length ? daReceita.semanas[0].sessoes : daReceita.sessoes;
+  return { ...atual, sessoes, ...(daReceita.metodologia ? { metodologia: daReceita.metodologia } : {}) };
 }
 
-/** Garante listas e campos que o editor espera (receita parcial, servidor que manda `null`). */
+/** Garante listas e campos que o editor espera (receita parcial, servidor que manda `null`), em todas as semanas. */
 export function normalizarTreino(conteudo: unknown): ConteudoTreino {
   const c = (conteudo ?? {}) as Partial<ConteudoTreino>;
+  const semanas = (c.semanas ?? []).map((w) => ({ sessoes: (w?.sessoes ?? []).map(normalizarSessao) }));
   return {
     ...(c.metodologia ? { metodologia: JSON.parse(JSON.stringify(c.metodologia)) } : {}),
     objetivo: c.objetivo ?? null,
     orientacoes: c.orientacoes ?? null,
-    sessoes: (c.sessoes ?? []).map((s) => ({
-      uid: s.uid ?? novoUid(),
-      nome: s.nome ?? '',
-      diaSemana: s.diaSemana ?? null,
-      tipo: s.tipo ?? 'TREINO',
-      frequenciaSemanal: s.frequenciaSemanal ?? null,
-      observacao: s.observacao ?? null,
-      cardio: s.cardio ?? null,
-      grupos: (s.grupos ?? []).map((g) => ({
-        uid: g.uid ?? novoUid(),
-        tecnica: g.tecnica,
-        descansoAposSegundos: g.descansoAposSegundos ?? null,
-        voltas: g.voltas ?? null,
-      })),
-      exercicios: (s.exercicios ?? []).map((e) => ({
-        uid: e.uid ?? novoUid(),
-        exercicioId: e.exercicioId ?? null,
-        nome: e.nome ?? '',
-        modalidade: e.modalidade ?? null,
-        videoUrl: e.videoUrl ?? null,
-        observacao: e.observacao ?? null,
-        progressao: e.progressao ?? true,
-        unidade: e.unidade === 'nenhuma' ? 'nenhuma' : 'kg',
-        cadencia: e.cadencia ?? null,
-        isometriaSegundos: e.isometriaSegundos ?? null,
-        grupoUid: e.grupoUid ?? null,
-        // Sem a chave quando vazia: a API omite a lista vazia e o editor não pode devolvê-la ao salvar.
-        ...(e.alternativas?.length
-          ? { alternativas: e.alternativas.map((a) => ({ exercicioId: a.exercicioId, nome: a.nome, videoUrl: a.videoUrl ?? null })) }
-          : {}),
-        series: (e.series ?? []).map((x) => serieNormalizada(x, x.uid ?? novoUid())),
-      })),
+    sessoes: (c.sessoes ?? []).map(normalizarSessao),
+    // Sem a chave quando não há semanas: a API omite a lista vazia e o editor não pode devolvê-la ao salvar.
+    ...(semanas.length ? { semanas } : {}),
+  };
+}
+
+function normalizarSessao(s: Partial<Sessao>): Sessao {
+  return {
+    uid: s.uid ?? novoUid(),
+    nome: s.nome ?? '',
+    diaSemana: s.diaSemana ?? null,
+    tipo: s.tipo ?? 'TREINO',
+    frequenciaSemanal: s.frequenciaSemanal ?? null,
+    observacao: s.observacao ?? null,
+    cardio: s.cardio ?? null,
+    grupos: (s.grupos ?? []).map((g) => ({
+      uid: g.uid ?? novoUid(),
+      tecnica: g.tecnica,
+      descansoAposSegundos: g.descansoAposSegundos ?? null,
+      voltas: g.voltas ?? null,
+    })),
+    exercicios: (s.exercicios ?? []).map((e) => ({
+      uid: e.uid ?? novoUid(),
+      exercicioId: e.exercicioId ?? null,
+      nome: e.nome ?? '',
+      modalidade: e.modalidade ?? null,
+      videoUrl: e.videoUrl ?? null,
+      observacao: e.observacao ?? null,
+      progressao: e.progressao ?? true,
+      unidade: e.unidade === 'nenhuma' ? 'nenhuma' : 'kg',
+      cadencia: e.cadencia ?? null,
+      isometriaSegundos: e.isometriaSegundos ?? null,
+      grupoUid: e.grupoUid ?? null,
+      // Sem a chave quando vazia: a API omite a lista vazia e o editor não pode devolvê-la ao salvar.
+      ...(e.alternativas?.length
+        ? { alternativas: e.alternativas.map((a) => ({ exercicioId: a.exercicioId, nome: a.nome, videoUrl: a.videoUrl ?? null })) }
+        : {}),
+      series: (e.series ?? []).map((x) => serieNormalizada(x, x.uid ?? novoUid())),
     })),
   };
 }

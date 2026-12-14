@@ -95,25 +95,35 @@ public class XpService {
             feitasPorSemana.computeIfAbsent(segunda, k -> new HashMap<>()).computeIfAbsent(s.planoVersaoId(), k -> new HashSet<>())
                     .add(s.sessaoUid());
         }
-        Map<UUID, Set<UUID>> previstos = treinosComDiaFixo(concluidas.stream().map(SessaoParaXp::planoVersaoId).collect(Collectors.toSet()));
+        Map<UUID, List<Set<UUID>>> previstos = treinosComDiaFixo(concluidas.stream().map(SessaoParaXp::planoVersaoId).collect(Collectors.toSet()));
         List<SemanaDoPlano> semanas = new ArrayList<>();
         feitasPorSemana.forEach((segunda, porVersao) -> porVersao.forEach((versaoId, feitas) -> {
-            Set<UUID> daVersao = previstos.getOrDefault(versaoId, Set.of());
-            semanas.add(new SemanaDoPlano(segunda, (int) feitas.stream().filter(daVersao::contains).count(), daVersao.size()));
+            // Treino por semanas: a semana do plano é a que mais tem sessões feitas nesta semana do calendário.
+            Set<UUID> daSemana = previstos.getOrDefault(versaoId, List.of()).stream()
+                    .max(java.util.Comparator.comparingLong(w -> feitas.stream().filter(w::contains).count()))
+                    .orElse(Set.of());
+            semanas.add(new SemanaDoPlano(segunda, (int) feitas.stream().filter(daSemana::contains).count(), daSemana.size()));
         }));
         return semanas;
     }
 
-    /** Por versão, os uids das sessões do tipo TREINO que têm dia fixo (as que o plano prevê toda semana). */
-    private Map<UUID, Set<UUID>> treinosComDiaFixo(Collection<UUID> versaoIds) {
-        Map<UUID, Set<UUID>> mapa = new HashMap<>();
+    /**
+     * Por versão e por semana do plano (uma só sem a separação por semanas), os uids das sessões do tipo TREINO que têm
+     * dia fixo (as que o plano prevê naquela semana).
+     */
+    private Map<UUID, List<Set<UUID>>> treinosComDiaFixo(Collection<UUID> versaoIds) {
+        Map<UUID, List<Set<UUID>>> mapa = new HashMap<>();
         if (versaoIds.isEmpty()) {
             return mapa;
         }
         for (PlanoTreinoVersao v : versoes.findByIdIn(versaoIds)) {
-            mapa.put(v.getId(), json.readValue(v.getConteudo(), ConteudoTreino.class).sessoesOuVazio().stream()
+            ConteudoTreino conteudo = json.readValue(v.getConteudo(), ConteudoTreino.class);
+            List<List<ConteudoTreino.Sessao>> porSemana = conteudo.temSemanas()
+                    ? conteudo.semanasOuVazio().stream().map(ConteudoTreino.Semana::sessoesOuVazio).toList()
+                    : List.of(conteudo.sessoesOuVazio());
+            mapa.put(v.getId(), porSemana.stream().map(sessoes -> sessoes.stream()
                     .filter(s -> s.uid() != null && s.diaSemana() != null && ConteudoTreino.TREINO.equals(s.tipo()))
-                    .map(ConteudoTreino.Sessao::uid).collect(Collectors.toSet()));
+                    .map(ConteudoTreino.Sessao::uid).collect(Collectors.toSet())).toList());
         }
         return mapa;
     }

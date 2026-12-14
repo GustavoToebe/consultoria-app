@@ -8,6 +8,7 @@ const SEGMENTO = /^([A-Za-z]+)(?:\[(\d+)\])?$/;
 
 const NOMES_DE_CAMPO: Record<string, string> = {
   sessoes: 'Sessões',
+  semanas: 'Semanas',
   secoes: 'Seções',
   exercicios: 'exercícios',
   series: 'séries',
@@ -55,6 +56,7 @@ export function localizar(conteudo: unknown, caminho: string): Localizacao {
     else if (campo === 'alternativas') partes.push(`alternativa ${item.nome?.trim() || posicao}`);
     else if (campo === 'variacoes') partes.push(item.rotulo?.trim() || `variação ${posicao}`);
     else if (campo === 'secoes') partes.push(item.titulo?.trim() || `seção ${posicao}`);
+    else if (campo === 'semanas') partes.push(`Semana ${posicao}`);
     else partes.push(item.nome?.trim() || `${campo === 'sessoes' ? 'sessão' : 'item'} ${posicao}`);
     atual = item;
   }

@@ -3,6 +3,7 @@ import { normalizarDieta, novaRefeicao, totalDoDia } from '../../dominio/dieta';
 import { numeroParaTela } from '../../dominio/formatos';
 import { secoesDaDieta } from '../../dominio/variacoesDaDieta';
 import { normalizarTreino, novaSerie, novaSessao, seriesDaReceita } from '../../dominio/editorTreino';
+import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 import { temFuncionalidade } from '../../dominio/funcionalidadesDoPlano';
 import { mobilidadeParaApi, normalizarMobilidade } from '../../dominio/mobilidade';
 
@@ -135,9 +136,9 @@ const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 export function metadadosDoModelo(tipo: TipoReceita, conteudo: unknown): string {
   switch (tipo) {
     case 'PLANO_TREINO': case 'SESSAO_TREINO': {
-      const t = normalizarTreino(conteudo);
-      const exercicios = t.sessoes.reduce((n, x) => n + x.exercicios.length, 0);
-      return `${contar(t.sessoes.length, 'sessão', 'sessões')} · ${exercicios ? contar(exercicios, 'exercício', 'exercícios') : 'sem exercícios'}`;
+      const sessoes = todasAsSessoes(normalizarTreino(conteudo));
+      const exercicios = sessoes.reduce((n, x) => n + x.exercicios.length, 0);
+      return `${contar(sessoes.length, 'sessão', 'sessões')} · ${exercicios ? contar(exercicios, 'exercício', 'exercícios') : 'sem exercícios'}`;
     }
     case 'SERIES': return contar(seriesDaReceita(conteudo).length, 'série', 'séries');
     case 'PLANO_DIETA': case 'REFEICAO': {
