@@ -1,4 +1,4 @@
-import { Undo2 } from 'lucide-react-native';
+import { ShieldCheck, Trash2, Undo2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -15,12 +15,17 @@ import { CartaoDeIndicador } from '../../../ui/CartaoDeIndicador';
 import { Alerta, MensagemErro } from '../../../ui/Estados';
 import { GradeDeIndicadores } from '../../../ui/GradeDeIndicadores';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { textoDoErro } from '../../../ui/erros';
 import { ResultadoPorAba } from './ResultadoPorAba';
 
-const O_QUE_O_DESFAZER_FAZ = 'Apaga o que a importação criou e ninguém mexeu: planos nunca publicados, pastas vazias, pesos, exercícios sem uso e alunos sem acesso nem registros. O resto fica, com o motivo.';
+const O_QUE_O_DESFAZER_APAGA = 'Apaga o que a importação criou e ninguém mexeu: planos nunca publicados, pastas vazias, pesos, exercícios sem uso e alunos sem acesso nem registros.';
+const O_QUE_FICA = 'O resto fica, com o motivo.';
+/** A frase inteira vai ao painel de confirmação; no cartão, uma ideia por item (14/12, lista com ícones). */
+const O_QUE_O_DESFAZER_FAZ = `${O_QUE_O_DESFAZER_APAGA} ${O_QUE_FICA}`;
+const DESFAZER_EM_ITENS: readonly ItemComIcone[] = [{ icone: Trash2, texto: O_QUE_O_DESFAZER_APAGA }, { icone: ShieldCheck, texto: O_QUE_FICA }];
 
 /**
  * Detalhe de uma importação da planilha completa no histórico (resultado da importação, 23/11): selo, data e arquivo sob o
@@ -77,7 +82,8 @@ export function DetalheDaPlanilha({ dados, selo }: { dados: DetalheDeImportacao;
           tituloDaCopia={`Problemas da importação da planilha completa de ${quando}`} />
       ) : <Texto variante="suave">{dados.novos > 0 ? 'Nenhum problema: tudo entrou como estava na planilha.' : 'Nada foi criado e nenhum problema foi registrado.'}</Texto>}
       {pode('ALUNO_ALTERAR') ? (
-        <Cartao titulo="Desfazer importação" descricao={O_QUE_O_DESFAZER_FAZ}>
+        <Cartao titulo="Desfazer importação">
+          <ListaComIcones itens={DESFAZER_EM_ITENS} />
           {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
           {desfeita ? (
             <>

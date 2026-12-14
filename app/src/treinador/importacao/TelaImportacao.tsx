@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { Apple, Check, Download, Dumbbell, FileSpreadsheet, FileUp, FlaskConical, Pill, Scale, Trash2, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Apple, ArrowUpToLine, Ban, Check, Columns3, Download, Dumbbell, FileSpreadsheet, FileUp, FlaskConical, PencilLine, Pill, Rows3, Scale, ScanSearch, Trash2, Type, Undo2, Users, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { createElement, useId, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
@@ -42,6 +42,7 @@ import { ImportacoesAssistidasEmAberto } from './ImportacoesAssistidasEmAberto';
 import { corDoNumero } from '../../ui/indicador';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Selo, type TipoSelo } from '../../ui/Selo';
 import { coresDaSelecao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
@@ -173,10 +174,30 @@ export function TelaImportacao() {
   );
 }
 
+/** Como usar os modelos de planilha, uma regra por item (14/12, lista com ícones). */
+const SOBRE_OS_MODELOS: readonly ItemComIcone[] = [
+  { icone: FlaskConical, texto: 'Três linhas fictícias em cada arquivo.' },
+  { icone: Type, texto: 'CPF, telefone e CEP vão como texto.' },
+  { icone: FileUp, texto: 'Baixe, troque pelos seus dados e envie em Nova importação, Importação manual.' },
+];
+
+/** O que acontece com as linhas com erro da prévia, uma ideia por item (14/12, lista com ícones). */
+const SOBRE_AS_LINHAS_COM_ERRO: readonly ItemComIcone[] = [
+  { icone: Ban, texto: 'Ficam de fora se você confirmar agora.' },
+  { icone: PencilLine, texto: 'Ajuste os valores diretamente na tabela e valide de novo.' },
+];
+
+/** O que a "Linha do cabeçalho" faz, sob o controle (14/12, lista com ícones). */
+const SOBRE_A_LINHA_DO_CABECALHO: readonly ItemComIcone[] = [
+  { icone: Rows3, texto: 'Número da linha no arquivo com o nome das colunas, já escolhida pelo app: troque se estiver errada.' },
+  { icone: ArrowUpToLine, texto: 'As linhas acima dela não entram nos dados.' },
+  { icone: Columns3, texto: 'Escolha Nenhuma se a planilha começa direto nos dados; as colunas viram A, B, C…' },
+];
+
 function FolhaModelos({ destinos, aoFechar }: { destinos: Destino[]; aoFechar: () => void }) {
   return (
     <Folha visivel titulo="Modelos de planilha" aoFechar={aoFechar}>
-      <Texto variante="suave">Três linhas fictícias em cada arquivo. CPF, telefone e CEP vão como texto. Baixe, troque pelos seus dados e envie em Nova importação, Importação manual.</Texto>
+      <ListaComIcones itens={SOBRE_OS_MODELOS} />
       {destinos.map((d) => (
         <View key={d.id} style={estilos.linha}>
           <Texto variante="bloco">{d.rotulo}</Texto>
@@ -611,7 +632,7 @@ export function AssistenteDaImportacao() {
               <View style={estilos.campo}>
                 <EscolhaEmFolha rotulo="Linha do cabeçalho" valor={linhaDoCabecalho} opcoes={opcoesDaLinhaDoCabecalho()}
                   aoMudar={(v) => { setLinhaDoCabecalho(v); lerColunas(aba, v); }} />
-                <Texto variante="pequeno">Número da linha no arquivo com o nome das colunas, já escolhida pelo app: troque se estiver errada. As linhas acima dela não entram nos dados. Escolha Nenhuma se a planilha começa direto nos dados; as colunas viram A, B, C…</Texto>
+                <ListaComIcones itens={SOBRE_A_LINHA_DO_CABECALHO} />
               </View>
             </Cartao>
             {destino.id === 'cobrancas' ? (
@@ -665,8 +686,9 @@ export function AssistenteDaImportacao() {
                   </>
                 )}
                 {previa.comErro > 0 ? (
-                  <Cartao titulo="Linhas com erro" descricao="Ficam de fora se você confirmar agora. Ajuste os valores diretamente na tabela e valide de novo."
+                  <Cartao titulo="Linhas com erro"
                     acoes={<Botao rotulo="Corrigir na tabela" tipo="secundario" aoTocar={() => { setSoComErro(true); setEtapa(3); }} />}>
+                    <ListaComIcones itens={SOBRE_AS_LINHAS_COM_ERRO} />
                     <ListaDeErros erros={previa.erros} onde={(campo) => ondeDoErro(campo, destino, colunas.colunas, mapa)} />
                     {previa.errosAlem > 0
                       ? <Texto variante="suave">{`E mais ${previa.errosAlem} ${previa.errosAlem === 1 ? 'erro' : 'erros'} além dos listados.`}</Texto>
@@ -792,11 +814,13 @@ function Mapeamento({ destino, colunas, linhaDoCabecalho, chave, mapa, estreita,
         <Alerta tom="atencao" texto={`Falta escolher a coluna de: ${faltando.join(', ')}.`} />
       ) : null}
       {tituloDeDado ? <Alerta tom="atencao" texto={tituloDeDado} /> : null}
-      <Texto variante="suave">
-        {colunas.amostra.length > 0
-          ? `Em cada coluna, confira o campo do sistema; o que ficar em “Não importar” não entra.${[...paraConferir].some((c) => mapa[c] != null) ? ' As marcadas com “Confira” foram sugeridas por um nome parecido.' : ''} Dá para corrigir um valor direto na tabela ou tirar uma linha: o arquivo não muda e a correção vai junto na validação.`
-          : 'A aba não tem linhas de dados. Volte e confira a aba ou o cabeçalho.'}
-      </Texto>
+      {colunas.amostra.length > 0 ? (
+        <ListaComIcones itens={[
+          { icone: Columns3, texto: 'Em cada coluna, confira o campo do sistema; o que ficar em “Não importar” não entra.' },
+          ...([...paraConferir].some((c) => mapa[c] != null) ? [{ icone: ScanSearch, texto: 'As marcadas com “Confira” foram sugeridas por um nome parecido.' }] : []),
+          { icone: PencilLine, texto: 'Dá para corrigir um valor direto na tabela ou tirar uma linha: o arquivo não muda e a correção vai junto na validação.' },
+        ]} />
+      ) : <Texto variante="suave">A aba não tem linhas de dados. Volte e confira a aba ou o cabeçalho.</Texto>}
       {!podeSensivel && destino.campos.some((c) => c.sensivel) ? (
         <Texto variante="pequeno">{destino.id === 'cobrancas'
           ? 'O CPF precisa da permissão de ver dados sensíveis e não aparece na lista: o aluno é achado só pelo e-mail.'

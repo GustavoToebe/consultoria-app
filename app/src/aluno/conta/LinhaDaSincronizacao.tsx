@@ -1,4 +1,4 @@
-import { Info, RefreshCw } from 'lucide-react-native';
+import { Info, RefreshCw, Send, WifiOff } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,11 +9,15 @@ import { Botao } from '../../ui/Botao';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { SeloSincronizacao } from '../SeloSincronizacao';
 import { LinhaDaConta } from './SecaoDaConta';
 
-const SOBRE = 'Tudo o que você registra vai para o seu treinador. Sem internet, os registros ficam no aparelho e vão depois.';
+const SOBRE: readonly ItemComIcone[] = [
+  { icone: Send, texto: 'Tudo o que você registra vai para o seu treinador.' },
+  { icone: WifiOff, texto: 'Sem internet, os registros ficam no aparelho e vão depois.' },
+];
 
 /**
  * Sincronização na seção App (04/12): uma linha com o selo do estado à direita ("Sincronizado"); a explicação fica no ⓘ
@@ -46,7 +50,7 @@ export function LinhaDaSincronizacao() {
         </>
       ) : null}
       <Folha visivel={sobre} titulo="Sincronização" aoFechar={() => setSobre(false)}>
-        <Texto>{SOBRE}</Texto>
+        <ListaComIcones itens={SOBRE} />
       </Folha>
     </LinhaDaConta>
   );

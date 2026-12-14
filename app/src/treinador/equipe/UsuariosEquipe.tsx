@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { Clock, Link2, Mail, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as api from '../../api/rotas';
@@ -23,6 +24,7 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
@@ -148,11 +150,18 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
       {convite?<>
         {convite.emailEnviado?<Texto>O e-mail do convite já foi enviado para {email.trim()}. Você também pode mandar o link por WhatsApp ou outro meio.</Texto>
         :<Texto>O e-mail do convite não foi enviado agora. Você pode mandar o link por outro meio, mas o código para aceitar também vai para {email.trim()}: se a pessoa não o receber, convide de novo mais tarde.</Texto>}
-        <Texto>Para aceitar, a pessoa confirma o e-mail com um código de 6 dígitos enviado para ele na hora. Válido até {dataHoraParaTela(convite.expiraEm)}. O link só pode ser usado uma vez.</Texto>
+        <ListaComIcones itens={[
+          { icone: ShieldCheck, texto: 'Para aceitar, a pessoa confirma o e-mail com um código de 6 dígitos enviado para ele na hora.' },
+          { icone: Clock, texto: `Válido até ${dataHoraParaTela(convite.expiraEm)}.` },
+          { icone: Link2, texto: 'O link só pode ser usado uma vez.' },
+        ]}/>
         <Texto selectable>{convite.link}</Texto>
         <View style={{flexDirection:'row',gap:espaco(1),flexWrap:'wrap'}}><Botao rotulo="Copiar link do convite" tipo="secundario" aoTocar={()=>void copiar(convite.link)}/><Botao rotulo="Compartilhar convite" tipo="secundario" aoTocar={()=>void compartilhar()}/></View>
       </>:<>
-        {novo?<Texto variante="suave">O convite vai por e-mail na hora, e o link fica disponível para copiar ou compartilhar. Para aceitar, a pessoa confirma o e-mail com um código enviado para ele.</Texto>:null}
+        {novo?<ListaComIcones itens={[
+          { icone: Mail, texto: 'O convite vai por e-mail na hora, e o link fica disponível para copiar ou compartilhar.' },
+          { icone: ShieldCheck, texto: 'Para aceitar, a pessoa confirma o e-mail com um código enviado para ele.' },
+        ]}/>:null}
         {membro?.convitePendente?<Texto variante="suave">Gerar outro convite invalida o anterior.</Texto>:null}
         <Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/>
         {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:<CampoLeitura rotulo="E-mail do membro" valor={email}/>}

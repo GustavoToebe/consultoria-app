@@ -1,3 +1,4 @@
+import { ClipboardPaste, Replace, Salad, Utensils } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,11 +12,19 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { LIMITE_DO_TEXTO_COLADO } from '../treino/FolhaImportarDeTexto';
 
 const EXEMPLO = 'Refeição 1 – Café da manhã (07:00)\n2 ovos\n100 g Pão integral\n1 colher de sopa de azeite\n\nAlmoço\nArroz branco – 150g\nFrango grelhado 120 g\nOu: Tilápia 150 g';
+
+const COMO_COLAR: ItemComIcone[] = [
+  { icone: ClipboardPaste, texto: 'Copie a dieta do PDF, do Google Docs, do Word ou do WhatsApp e cole aqui.' },
+  { icone: Utensils, texto: 'Reconhecemos refeições (Café da manhã, Refeição 1, Almoço 12:30...).' },
+  { icone: Salad, texto: 'Reconhecemos alimentos como “100 g Arroz”, “Arroz – 100g” ou “2 ovos”.' },
+  { icone: Replace, texto: '“Ou: …” vira substituição.' },
+];
 
 /**
  * Colar dieta (Docs / PDF): o treinador cola o texto copiado de um PDF, Google Docs, Word ou WhatsApp e vê, na hora, o que
@@ -67,9 +76,7 @@ export function FolhaColarDieta({
             motivo={semEspaco ? `O dia já tem ${REFEICOES_POR_SECAO} refeições, o limite.` : temTexto ? 'Nenhum alimento foi reconhecido neste texto.' : 'Cole o texto da dieta primeiro.'} />
         </>
       }>
-      <Texto variante="suave">
-        Copie a dieta do PDF, do Google Docs, do Word ou do WhatsApp e cole aqui. Reconhecemos refeições (Café da manhã, Refeição 1, Almoço 12:30...) e alimentos como “100 g Arroz”, “Arroz – 100g” ou “2 ovos”; “Ou: …” vira substituição.
-      </Texto>
+      <ListaComIcones itens={COMO_COLAR} />
       <Campo
         rotulo="Texto da dieta"
         valor={texto}

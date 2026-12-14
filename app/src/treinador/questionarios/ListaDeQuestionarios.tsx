@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Archive, ArchiveRestore, Copy, Ellipsis, Pencil, Star, Trash2 } from 'lucide-react-native';
+import { Archive, ArchiveRestore, CalendarClock, Copy, Ellipsis, FileLock, Link, ListPlus, Pencil, Send, Star, Trash2, UserCheck } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -30,6 +30,7 @@ import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas, type SeloDaLinha } from '../../ui/LinhaDaLista';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { OpcaoCartao } from '../../ui/OpcaoCartao';
 import { InicioDaPaginacao, Paginacao } from '../../ui/Paginacao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -53,20 +54,29 @@ export function linhaDeUso(q: Pick<QuestionarioResumo, 'uso'>) {
 }
 
 /** Textos da lista por finalidade (o resto da tela é igual nas três abas). */
-const TEXTOS: Record<FinalidadeQuestionario, { titulo: string; descricao: string; novo: string; buscar: string; vazio: string }> = {
+const TEXTOS: Record<FinalidadeQuestionario, { titulo: string; explicacao: readonly ItemComIcone[]; novo: string; buscar: string; vazio: string }> = {
   ATUALIZACAO: {
     titulo: 'Questionários de atualização', novo: 'Novo questionário', buscar: 'Buscar questionário',
-    descricao: 'O check-in que o aluno responde a cada período. O padrão vale para quem não tem outro escolhido na ficha ou na pasta.',
+    explicacao: [
+      { icone: CalendarClock, texto: 'O check-in que o aluno responde a cada período.' },
+      { icone: UserCheck, texto: 'O padrão vale para quem não tem outro escolhido na ficha ou na pasta.' },
+    ],
     vazio: 'Nenhum questionário ainda.',
   },
   ANAMNESE: {
     titulo: 'Anamneses', novo: 'Nova anamnese', buscar: 'Buscar anamnese',
-    descricao: 'O questionário inicial que você envia ao aluno pela ficha dele (cartão Anamnese). Ele responde pelo link ou no app; a versão enviada não muda depois.',
+    explicacao: [
+      { icone: Send, texto: 'O questionário inicial que você envia ao aluno pela ficha dele (cartão Anamnese).' },
+      { icone: FileLock, texto: 'Ele responde pelo link ou no app; a versão enviada não muda depois.' },
+    ],
     vazio: 'Nenhuma anamnese ainda. Crie uma em branco e monte as seções.',
   },
   INSCRICAO: {
     titulo: 'Perguntas da inscrição', novo: 'Novas perguntas', buscar: 'Buscar perguntas',
-    descricao: 'As perguntas das páginas de inscrição, embaixo dos campos fixos. O link principal usa o padrão publicado; o link de cada formulário (como a Ficha rápida) se configura no editor dele.',
+    explicacao: [
+      { icone: ListPlus, texto: 'As perguntas das páginas de inscrição, embaixo dos campos fixos.' },
+      { icone: Link, texto: 'O link principal usa o padrão publicado; o link de cada formulário (como a Ficha rápida) se configura no editor dele.' },
+    ],
     vazio: 'Nenhuma pergunta de inscrição ainda.',
   },
 };
@@ -123,8 +133,9 @@ export function ListaDeQuestionarios({ finalidade = 'ATUALIZACAO', pedirNovo, ao
 
   return <>
     {finalidade === 'INSCRICAO' ? <CamposFixosDaInscricao /> : null}
-    <Cartao titulo={textos.titulo} descricao={textos.descricao}
+    <Cartao titulo={textos.titulo}
       acoes={<Permitido codigo="QUESTIONARIO_ALTERAR"><Botao rotulo={textos.novo} aoTocar={() => setNovoAberto(true)} /></Permitido>}>
+      <ListaComIcones itens={textos.explicacao} />
       {/* Busca e o botão "Filtros" (situação e publicação), como nas outras listas. */}
       <BarraDeFiltros busca={{ valor: busca, aoMudar: setBusca, rotulo: textos.buscar, placeholder: 'Nome ou descrição' }}
         valor={filtros} aoAplicar={setFiltros} limpo={SEM_FILTROS} chips={chips} aoTirar={(chave) => setFiltros(semOFiltro(filtros, chave as ChaveDoFiltro))}

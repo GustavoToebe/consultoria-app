@@ -102,7 +102,10 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'FS, recolhido', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Regra de percentuais por quantidade', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Como funciona', exact: true }).click();
-    await expect(page.getByText(/Máximo vazio = percentual único\. Vale quando a série está em percentual\. Exemplo:/)).toBeVisible();
+    // "Como funciona" na lista com ícones (14/12): uma ideia por item.
+    await expect(page.getByText('Máximo vazio = percentual único.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Vale quando a série está em percentual.', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Exemplo: com a regra de 3 séries/)).toBeVisible();
     // Uma linha por quantidade, com o resultado ao vivo no fim.
     const linha = (n: string) => page.getByRole('group', { name: n, exact: true });
     // No PC (item de ~400 px), as células formam colunas sob "1ª (%)", "2ª (%)"…; no celular, quebram linha com o "1ª" à frente.

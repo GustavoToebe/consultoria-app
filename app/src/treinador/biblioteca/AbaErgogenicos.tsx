@@ -1,4 +1,4 @@
-import { Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { FolderTree, PenLine, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,6 +26,7 @@ import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { SeletorDeCategoria } from '../SeletorDeCategoria';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -57,6 +58,12 @@ const estilos = StyleSheet.create({
  * jeito de pôr texto com dois pesos no título sem mexer na `LinhaDaLista` (o `titulo` é string). Sem cabeçalho de colunas.
  */
 const COLUNA_DO_ITEM: readonly ColunaDaLista[] = [{ chave: 'item', rotulo: 'Item', peso: 1 }];
+
+/** O que entra em "Outros", uma ideia por item (14/12, lista com ícones; antes, a descrição do cartão). */
+const SOBRE_OUTROS: readonly ItemComIcone[] = [
+  { icone: FolderTree, texto: 'Medicação, ergogênicos e o que mais você quiser ter à mão, nas categorias que você criar.' },
+  { icone: PenLine, texto: 'Só o que está no rótulo: dose, horário e prescrição quem escreve é você, na dieta do aluno.' },
+];
 
 function TituloDoItem({ item }: { item: ErgogenicoDaBiblioteca }) {
   const { nome, principio } = tituloDoErgogenico(item);
@@ -124,11 +131,11 @@ export function AbaErgogenicos() {
     <>
       <Cartao
         titulo="Outros"
-        descricao="Medicação, ergogênicos e o que mais você quiser ter à mão, nas categorias que você criar. Só o que está no rótulo: dose, horário e prescrição quem escreve é você, na dieta do aluno."
         acoes={<Permitido codigo="ERGOGENICO_ALTERAR">
           {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
           {s.selecionando ? null : <Botao rotulo="Novo item" Icone={Plus} aoTocar={() => setEditando('novo')} />}
         </Permitido>}>
+        <ListaComIcones itens={SOBRE_OUTROS} />
         <BarraDaBiblioteca rotulo="Buscar em Outros" placeholder="Nome, princípio ativo ou categoria" valor={busca} aoMudar={(b) => filtrar(b, categoria)} painelLateral={{ titulo: 'Filtros de outros itens' }}
           filtro={categorias.length ? { tipo: 'uma', rotulo: 'Categoria', valor: categoria, todos: '', aoMudar: (c) => filtrar(busca, c),
             opcoes: [{ valor: '', rotulo: 'Todas' }, ...categorias.map((c) => ({ valor: c, rotulo: c }))] } : null} />

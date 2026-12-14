@@ -1,4 +1,5 @@
 import { router, type Href } from 'expo-router';
+import { Eye, EyeOff, Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -24,6 +25,7 @@ import { useGuardaDeSaida, useSaidaGuardada, useSairSemPerguntar } from '../../u
 import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
 import { useSecaoVisivel } from '../../ui/IndiceDosTermos';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { Tela } from '../../ui/Tela';
@@ -39,8 +41,11 @@ export const AJUDA_SO_ALUNOS_PROPRIOS = 'Vê e edita só os alunos de quem ele �
 /** Quem edita tem a trava: não pode dar um perfil sem ela (a API recusa com 403). */
 const MOTIVO_DA_TRAVA_DO_ATOR = 'Seu perfil tem esta opção, então os perfis que você cria ou edita também ficam com ela.';
 /** "Ver" × "Criar e editar" (R1128-C42), coerente com a trava: "Ver" fica travado enquanto "Criar e editar" está marcado. */
-export const AJUDA_VER_E_EDITAR = '“Ver” deixa abrir e consultar; “Criar e editar” deixa mudar. Desmarcar só “Criar e editar” mantém a pessoa vendo. Para tirar o acesso, desmarque também “Ver”.';
-const AJUDA_DO_CADEADO = 'As permissões necessárias para outra ficam marcadas e travadas, com o cadeado. Para liberar uma delas, desmarque a que depende dela.';
+const COMO_FUNCIONA: readonly ItemComIcone[] = [
+  { icone: Eye, texto: '“Ver” deixa abrir e consultar; “Criar e editar” deixa mudar.' },
+  { icone: EyeOff, texto: 'Desmarcar só “Criar e editar” mantém a pessoa vendo. Para tirar o acesso, desmarque também “Ver”.' },
+  { icone: Lock, texto: 'As permissões necessárias para outra ficam marcadas e travadas, com o cadeado. Para liberar uma delas, desmarque a que depende dela.' },
+];
 /** A explicação em uma linha (11/12); o texto inteiro fica em "Como funciona". */
 export const EXPLICACAO_CURTA = 'Ver deixa consultar; Criar e editar deixa mudar. Permissões necessárias para outra ficam travadas com cadeado.';
 
@@ -165,8 +170,7 @@ export function EditorDePerfil({ inicial, catalogo, secoesAbertas = [] }: {
             <Texto variante="suave" cor={cores.texto}>{EXPLICACAO_CURTA}</Texto>
             <SecaoRecolhivel titulo="Como funciona" nivel={3}>
               {/* R1128-C42: desmarcar só "Criar e editar" deixava a pessoa vendo sem ninguém perceber; o nível de cada recurso aparece embaixo do nome. */}
-              <Texto variante="suave">{AJUDA_VER_E_EDITAR}</Texto>
-              <Texto variante="suave">{AJUDA_DO_CADEADO}</Texto>
+              <ListaComIcones itens={COMO_FUNCIONA} />
             </SecaoRecolhivel>
           </Cartao>
         </View>

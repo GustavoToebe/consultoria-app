@@ -1,4 +1,4 @@
-import { Library, PencilLine, Trash2 } from 'lucide-react-native';
+import { Library, Lock, PencilLine, Pill, Trash2 } from 'lucide-react-native';
 import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -19,6 +19,7 @@ import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { CabecalhoDoItem } from '../plano/CabecalhoDoItem';
 import { BotaoDeAbrir } from '../treino/BotaoDeAbrir';
@@ -159,9 +160,12 @@ function OutrosDaDieta({ ergogenicos, editavel, aoMudar, aoRemover, aoEscolherDa
   const [largura, setLargura] = useState(0);
   return (
     <View style={estilos.outros} onLayout={(ev) => setLargura(ev.nativeEvent.layout.width)}>
-      <Texto variante="suave">
-        {editavel ? 'Medicação e ergogênicos do aluno. Da biblioteca vêm o nome, o princípio ativo e a concentração.' : 'Medicação e ergogênicos do aluno. Seu perfil só pode ler esta lista.'}
-      </Texto>
+      <ListaComIcones itens={[
+        { icone: Pill, texto: 'Medicação e ergogênicos do aluno.' },
+        editavel
+          ? { icone: Library, texto: 'Da biblioteca vêm o nome, o princípio ativo e a concentração.' }
+          : { icone: Lock, texto: 'Seu perfil só pode ler esta lista.' },
+      ]} />
       {ergogenicos.length === 0 ? <Texto variante="suave">Nenhum item ainda.</Texto> : null}
       {ergogenicos.map((e, ei) => (
         <ItemDeErgogenico key={e.uid} item={e} posicao={ei} editavel={editavel} emColunas={largura >= LARGURA_DA_TABELA}

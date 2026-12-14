@@ -1,13 +1,14 @@
+import { BellRing, CreditCard, LockOpen, Receipt, ToggleLeft, UserCheck } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { Switch } from '../../../components/ui/switch';
-import { colunasDoAtraso, VAO_DAS_COLUNAS } from '../../../dominio/colunasDosLembretes';
+import { colunasDoAtraso, FOLGA_DO_CARTAO, VAO_DAS_COLUNAS } from '../../../dominio/colunasDosLembretes';
 import { FAIXA_DA_PAUSA_AUTOMATICA, FAIXA_DO_AVISO_DE_ATRASO, type AtrasoNaTela, type FaixaDeDias } from '../../../dominio/lembretesDeCobranca';
 import { espaco } from '../../../tema/tokens';
 import { Campo } from '../../../ui/Campo';
 import { Cartao } from '../../../ui/Cartao';
+import { ListaComIcones, type ItemComIcone } from '../../../ui/ListaComIcones';
 import { SecaoRecolhivel } from '../../../ui/SecaoRecolhivel';
-import { Texto } from '../../../ui/Texto';
 import { useAreaDaTela } from '../../../ui/useAreaDaTela';
 import { ColunasIguais } from './ColunasIguais';
 
@@ -17,9 +18,15 @@ export const ROTULO_PAUSA_AUTOMATICA = 'Pausar o acesso automaticamente por atra
 const TITULO_DA_PAUSA = 'Pausar o acesso automaticamente';
 const AJUDA_DO_AVISO = 'Aparece no Início, em Próximo passo, quando uma cobrança passa desses dias vencida.';
 const RESUMO_DA_PAUSA = 'Depois desses dias de atraso, o aluno só vê as cobranças em aberto até pagar.';
-/** O texto completo de antes de 11/12, sem cortar nada: fica em "Como funciona". */
-const COMO_FUNCIONA_A_PAUSA =
-  'Depois desses dias de atraso, o aluno continua entrando no app, mas vê só as cobranças em aberto. Ele recebe um aviso por e-mail e no app 3 dias antes, e o acesso volta sozinho quando ele paga. A mensalidade da Kiwify não entra na pausa automática. Desligada, nada muda: atraso não bloqueia ninguém. Para um aluno que nunca deve ser pausado, use "Nunca pausar automaticamente" no cartão Acesso ao app da ficha.';
+/** O texto completo de antes de 11/12, sem cortar nada, uma regra por item (14/12, `ui/ListaComIcones`): fica em "Como funciona". */
+const COMO_FUNCIONA_A_PAUSA: readonly ItemComIcone[] = [
+  { icone: Receipt, texto: 'Depois desses dias de atraso, o aluno continua entrando no app, mas vê só as cobranças em aberto.' },
+  { icone: BellRing, texto: 'Ele recebe um aviso por e-mail e no app 3 dias antes.' },
+  { icone: LockOpen, texto: 'O acesso volta sozinho quando ele paga.' },
+  { icone: CreditCard, texto: 'A mensalidade da Kiwify não entra na pausa automática.' },
+  { icone: ToggleLeft, texto: 'Desligada, nada muda: atraso não bloqueia ninguém.' },
+  { icone: UserCheck, texto: 'Para um aluno que nunca deve ser pausado, use "Nunca pausar automaticamente" no cartão Acesso ao app da ficha.' },
+];
 
 /**
  * Atraso, na aba Lembretes (30/11, `docs/planos/inadimplencia.md`; dois cartões desde 11/12): o aviso ao treinador e a pausa
@@ -36,8 +43,11 @@ export function CartoesDoAtraso({ tela, aoMudar, podeAlterar, motivo, erros }: {
   erros: { atrasoAvisoDias?: string | null; pausaAutomaticaDias?: string | null };
 }) {
   const area = useAreaDaTela();
+  const colunas = colunasDoAtraso(area.largura);
+  // O corpo de cada cartão (a área dividida pelas colunas, sem o recuo): dá as colunas do "Como funciona" já no 1º desenho.
+  const corpoDoCartao = (area.largura - VAO_DAS_COLUNAS * (colunas - 1)) / colunas - FOLGA_DO_CARTAO;
   return (
-    <ColunasIguais colunas={colunasDoAtraso(area.largura)} gap={VAO_DAS_COLUNAS}>
+    <ColunasIguais colunas={colunas} gap={VAO_DAS_COLUNAS}>
       <Cartao key="aviso" style={estilos.esticar} titulo={ROTULO_AVISO_DE_ATRASO} descricao={AJUDA_DO_AVISO}
         acoes={<Switch checked={tela.avisoLigado} onCheckedChange={(v) => aoMudar({ ...tela, avisoLigado: v })} disabled={!podeAlterar} accessibilityLabel={ROTULO_AVISO_DE_ATRASO} accessibilityHint={motivo} />}>
         <CampoDosDias rotulo="Dias de atraso para avisar" valor={tela.avisoDias} faixa={FAIXA_DO_AVISO_DE_ATRASO}
@@ -48,7 +58,7 @@ export function CartoesDoAtraso({ tela, aoMudar, podeAlterar, motivo, erros }: {
         <CampoDosDias rotulo="Dias de atraso para pausar" valor={tela.pausaDias} faixa={FAIXA_DA_PAUSA_AUTOMATICA}
           editavel={podeAlterar && tela.pausaLigada} erro={erros.pausaAutomaticaDias} aoMudar={(t) => aoMudar({ ...tela, pausaDias: t })} />
         <SecaoRecolhivel titulo="Como funciona">
-          <Texto variante="pequeno">{COMO_FUNCIONA_A_PAUSA}</Texto>
+          <ListaComIcones itens={COMO_FUNCIONA_A_PAUSA} colunas="auto" larguraDisponivel={corpoDoCartao} />
         </SecaoRecolhivel>
       </Cartao>
     </ColunasIguais>

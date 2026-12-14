@@ -1,3 +1,4 @@
+import { CalendarClock, Minus, Tag, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -26,6 +27,7 @@ import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Grade } from '../../ui/Grade';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
@@ -60,11 +62,11 @@ const COMO_CONTAMOS: { termo: string; explicacao: string }[] = [
 ];
 
 /** "Limites dos dados": o que os números não mostram. Sem fórmula nem prazo novos (a retenção é a da API). */
-const LIMITES_DOS_DADOS = [
-  'Recusadas e desistências sem atividade há mais de 180 dias são apagadas pela retenção, com o histórico delas, e saem das contas: períodos antigos mostram menos do que houve.',
-  'A origem conta como está registrada hoje: corrigir a origem de uma inscrição muda os períodos em que ela entra.',
-  'As datas são as de Brasília.',
-  `"${SEM_DADO}" quer dizer sem dado (conversão sem entradas, tempo sem nenhum aceite); zero é zero de verdade.`,
+const LIMITES_DOS_DADOS: readonly ItemComIcone[] = [
+  { icone: Trash2, texto: 'Recusadas e desistências sem atividade há mais de 180 dias são apagadas pela retenção, com o histórico delas, e saem das contas: períodos antigos mostram menos do que houve.' },
+  { icone: Tag, texto: 'A origem conta como está registrada hoje: corrigir a origem de uma inscrição muda os períodos em que ela entra.' },
+  { icone: CalendarClock, texto: 'As datas são as de Brasília.' },
+  { icone: Minus, texto: `"${SEM_DADO}" quer dizer sem dado (conversão sem entradas, tempo sem nenhum aceite); zero é zero de verdade.` },
 ];
 
 /** Vão do glossário (o mesmo do "Como calculamos" do Financeiro); as colunas vêm de `colunasDoGlossario` (1 a 4). */
@@ -122,7 +124,7 @@ export function Indicadores() {
   );
   const limites = (
     <Cartao titulo="Limites dos dados" style={estilos.esticado}>
-      {LIMITES_DOS_DADOS.map((t) => <Texto key={t} variante="suave" style={estilos.textoCorrido}>{t}</Texto>)}
+      <View style={estilos.textoCorrido}><ListaComIcones itens={LIMITES_DOS_DADOS} /></View>
     </Cartao>
   );
   return (

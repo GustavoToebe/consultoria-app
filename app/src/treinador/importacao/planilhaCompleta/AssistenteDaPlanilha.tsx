@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { ArrowRight, Ban, Columns3, Layers, ListChecks, ListX, PencilLine, Pill, ShieldCheck, Tag, Wrench } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -34,6 +35,7 @@ import { Grade } from '../../../ui/Grade';
 import { useGuardaDeSaida, useSaidaGuardada } from '../../../ui/GuardaDeSaida';
 import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../../ui/LinkTexto';
+import { ListaComIcones, type ItemComIcone } from '../../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { Texto } from '../../../ui/Texto';
 import { codigoApi, textoDoErro } from '../../../ui/erros';
@@ -313,7 +315,7 @@ export function AssistenteDaPlanilha({ voltarPara = '/treinador/importacao' }: {
           <ColunasDoAssistente largura={largura} igualar apoio={<ApoioDoArquivo />} abaixo={<AbasAceitas podeDicionario={pode('ALUNO_LER')} />} principal={
             <Cartao style={estilos.cartaoDaLinha} titulo={arquivo ? 'Planilha escolhida' : 'Carregue a planilha (.xlsx ou .csv)'}>
               <ZonaDeArquivo arquivo={arquivo} aoEscolher={escolherArquivo} tamanho="grande" />
-              {daEntrada && arquivo === daEntrada ? <Texto>O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa. Continuar lê as abas.</Texto> : null}
+              {daEntrada && arquivo === daEntrada ? <ListaComIcones itens={POR_QUE_ABRIU} /> : null}
               <ConferirOArquivo arquivo={arquivo} />
             </Cartao>
           } />
@@ -389,14 +391,32 @@ function AbasAceitas({ podeDicionario }: { podeDicionario: boolean }) {
   );
 }
 
+/** Por que a planilha completa abriu direto (arquivo vindo da entrada única), uma ideia por item (14/12). */
+const POR_QUE_ABRIU: readonly ItemComIcone[] = [
+  { icone: Layers, texto: 'O arquivo tem várias abas ligadas (alunos, treinos, dietas): por isso abriu a planilha completa.' },
+  { icone: ArrowRight, texto: 'Continuar lê as abas.' },
+];
+
+/** O que o cartão "Problemas encontrados" da prévia lista e o que fazer (14/12, lista com ícones). */
+const SOBRE_OS_PROBLEMAS: readonly ItemComIcone[] = [
+  { icone: ListX, texto: 'O que ficou de fora, foi cortado ou não foi entendido.' },
+  { icone: PencilLine, texto: 'Corrija na planilha e importe de novo, ou ajuste depois no app.' },
+];
+
+/** O "Antes de continuar" da etapa 1, uma regra por item (14/12, lista com ícones). */
+const ANTES_DE_CONTINUAR: readonly ItemComIcone[] = [
+  { icone: Columns3, texto: 'Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas.' },
+  { icone: ListChecks, texto: 'Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.' },
+  { icone: ShieldCheck, texto: 'O arquivo não fica guardado: ele, a leitura e as suas respostas ficam só nesta tela até você confirmar.' },
+];
+
 /** Coluna de apoio da etapa 1: como a leitura funciona, o único lugar do fluxo que diz que o arquivo não fica guardado. */
 function ApoioDoArquivo() {
   return (
     <>
       <Cartao titulo="Antes de continuar" style={estilos.cartaoDaLinha}>
-        <Texto variante="suave">Ao continuar, a planilha é lida e as abas são reconhecidas pelos títulos das colunas. Sem inteligência artificial: só regras fixas, e o que não for entendido vira observação ou fica na lista de problemas.</Texto>
         {/* "Nada foi gravado ainda." já está no rodapé, à esquerda: aqui só o porquê (P5, uma mensagem uma vez). */}
-        <Texto variante="suave">O arquivo não fica guardado: ele, a leitura e as suas respostas ficam só nesta tela até você confirmar.</Texto>
+        <ListaComIcones itens={ANTES_DE_CONTINUAR} />
       </Cartao>
     </>
   );
@@ -532,7 +552,13 @@ function EtapaDosNomes({ analise, respostas, aoMudar, podeBiblioteca, preenchida
     <>
       {preenchidas > 0 ? <Alerta tom="sucesso" texto={AVISO_PREENCHIDO_AUTOMATICAMENTE} /> : null}
       {nada ? <Texto>Nenhum nome pede resposta: todos os exercícios e alimentos casaram com a biblioteca ou com a lista da planilha.</Texto> : (
-        <Texto variante="suave">{`Sem resposta vale a regra fixa: o nome fica como na planilha e o suplemento sem par vai para Medicação e ergogênicos. Ainda sem resposta: ${p.exercicios} exercícios prováveis, ${p.alimentos} alimentos prováveis e ${p.suplementos} suplementos sem sugestão.`}</Texto>
+        <>
+          <ListaComIcones titulo="Sem resposta vale a regra fixa" itens={[
+            { icone: Tag, texto: 'O nome fica como na planilha.' },
+            { icone: Pill, texto: 'O suplemento sem par vai para Medicação e ergogênicos.' },
+          ]} />
+          <Texto variante="pequeno">{`Ainda sem resposta: ${p.exercicios} exercícios prováveis, ${p.alimentos} alimentos prováveis e ${p.suplementos} suplementos sem sugestão.`}</Texto>
+        </>
       )}
       {analise.exercicios.length > 0 ? (
         <ListaDeNomes titulo="Exercícios" lista="exercicios" perguntas={analise.exercicios} respostas={respostas} aoMudar={aoMudar}
@@ -634,7 +660,8 @@ function Previa({ previa }: { previa: PreviaDaPlanilha }) {
         {frasesDaCriacao(c).map((f) => <Texto key={f}>{f}</Texto>)}
       </Cartao>
       {previa.problemas.length > 0 ? (
-        <Cartao titulo="Problemas encontrados" descricao="O que ficou de fora, foi cortado ou não foi entendido. Corrija na planilha e importe de novo, ou ajuste depois no app.">
+        <Cartao titulo="Problemas encontrados">
+          <ListaComIcones itens={SOBRE_OS_PROBLEMAS} />
           <ProblemasAgrupados erros={errosDosProblemas(previa.problemas)} alem={previa.problemasAlem} />
         </Cartao>
       ) : null}
@@ -661,10 +688,20 @@ function apoioDaPrevia(previa: PreviaDaPlanilha) {
       {pendentes > 0 || validacao ? (
         <Cartao titulo="Antes de confirmar">
           {pendentes > 0 ? (
-            <Texto variante="suave">{`Sem resposta, valem as regras fixas: ${pend.exerciciosProvaveis} exercícios e ${pend.alimentosProvaveis} alimentos ficam com o nome da planilha, ${pend.suplementosSemClassificacao} suplementos vão para Medicação e ergogênicos e ${pend.ligacoesAmbiguas} linhas ambíguas não entram. Volte se quiser responder.`}</Texto>
+            // A ressalva vale para todas as contagens (título da lista); só as que têm algo (sem "0 linhas ambíguas não entram").
+            <ListaComIcones titulo="Sem resposta, valem as regras fixas" itens={[
+              ...(pend.exerciciosProvaveis + pend.alimentosProvaveis > 0
+                ? [{ icone: Tag, texto: `${pend.exerciciosProvaveis} exercícios e ${pend.alimentosProvaveis} alimentos ficam com o nome da planilha.` }] : []),
+              ...(pend.suplementosSemClassificacao > 0 ? [{ icone: Pill, texto: `${pend.suplementosSemClassificacao} suplementos vão para Medicação e ergogênicos.` }] : []),
+              ...(pend.ligacoesAmbiguas > 0 ? [{ icone: Ban, texto: `${pend.ligacoesAmbiguas} linhas ambíguas não entram.` }] : []),
+            ]} />
           ) : null}
+          {pendentes > 0 ? <Texto variante="pequeno">Volte se quiser responder.</Texto> : null}
           {validacao ? (
-            <Texto variante="suave">{`Ao publicar, os treinos montados teriam ${previa.validacaoDosTreinos.erros} problemas e ${previa.validacaoDosTreinos.avisos} avisos para corrigir no editor. Eles entram em rascunho mesmo assim.`}</Texto>
+            <ListaComIcones tom="aviso" itens={[{
+              icone: Wrench,
+              texto: `Ao publicar, os treinos montados teriam ${previa.validacaoDosTreinos.erros} problemas e ${previa.validacaoDosTreinos.avisos} avisos para corrigir no editor. Eles entram em rascunho mesmo assim.`,
+            }]} />
           ) : null}
         </Cartao>
       ) : null}

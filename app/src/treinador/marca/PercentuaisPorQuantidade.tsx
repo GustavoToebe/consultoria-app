@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react-native';
+import { Equal, Layers, Lightbulb, Percent, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { TipoEmEdicao } from '../../dominio/edicaoMetodologia';
@@ -10,10 +10,11 @@ import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CampoNumerico } from '../../ui/Campos';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { BotaoDeAbrir, Explicacao } from '../treino/BotaoDeAbrir';
+import { BotaoDeAbrir } from '../treino/BotaoDeAbrir';
 import { ErroDoCampo } from '../treino/CamposDaPrescricao';
 import { ALTURA_DO_CONTROLE } from '../treino/LinhaDoFormulario';
 
@@ -66,7 +67,12 @@ export function PercentuaisPorQuantidade({ regra: gravada, emPercentual, problem
   // A linha "Cada série recebe a sua faixa…" é a dica do bloco (`CartaoDoTipo`); aqui, o "Como funciona" logo embaixo dela.
   const cabecalho = <View style={estilos.comoFunciona}>
     <BotaoDeAbrir texto="Como funciona" pequeno aberto={comoFunciona} aoAlternar={() => setComoFunciona(!comoFunciona)} />
-    {comoFunciona ? <Explicacao texto={`Cada série recebe a sua faixa da carga de trabalho. Máximo vazio = percentual único. Vale quando a série está em percentual. Exemplo: com a regra de 3 séries em 50% · 70% · 85–90%, a 1ª série sai com 50% da ${ws}, a 2ª com 70% e a 3ª entre 85% e 90%.`} /> : null}
+    {comoFunciona ? <ListaComIcones itens={[
+      { icone: Layers, texto: 'Cada série recebe a sua faixa da carga de trabalho.' },
+      { icone: Equal, texto: 'Máximo vazio = percentual único.' },
+      { icone: Percent, texto: 'Vale quando a série está em percentual.' },
+      { icone: Lightbulb, texto: `Exemplo: com a regra de 3 séries em 50% · 70% · 85–90%, a 1ª série sai com 50% da ${ws}, a 2ª com 70% e a 3ª entre 85% e 90%.` },
+    ]} /> : null}
   </View>;
   if (!emPercentual && !comErro) {
     return <View style={estilos.bloco}>
