@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 
-import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
+import { colunasAutomaticas, ListaComIcones, type ItemComIcone } from './ListaComIcones';
 
 jest.mock('./Texto', () => {
   const { Text } = require('react-native') as typeof import('react-native');
@@ -17,9 +17,9 @@ jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../
 const Icone = (() => null) as unknown as LucideIcon;
 const itens = (n: number): ItemComIcone[] => Array.from({ length: n }, (_, i) => ({ icone: Icone, texto: `Regra ${i + 1}` }));
 
-function montar(n: number, colunas?: 1 | 2 | 4) {
+function montar(n: number, colunas?: 1 | 2 | 3 | 4 | 'auto', extra: Partial<Parameters<typeof ListaComIcones>[0]> = {}) {
   let r!: ReactTestRenderer;
-  act(() => { r = create(<ListaComIcones itens={itens(n)} colunas={colunas} />); });
+  act(() => { r = create(<ListaComIcones itens={itens(n)} colunas={colunas} {...extra} />); });
   return r;
 }
 
@@ -69,4 +69,36 @@ it('texto com link no meio (ReactNode) é aceito', () => {
   let r!: ReactTestRenderer;
   act(() => { r = create(<ListaComIcones itens={[{ icone: Icone, texto: <>em <>Cobranças</></> }]} />); });
   expect(comPapel(r, 'listitem')).toHaveLength(1);
+});
+
+it('3 colunas: 7 itens = 3 + 2 + 2, sem buraco', () => {
+  expect(linhas(montar(7, 3))).toEqual([3, 2, 2]);
+});
+
+it('tom: aviso e perigo pintam só o ícone; o item sobrescreve o da lista', () => {
+  const { CLARO } = require('../tema/tokens');
+  expect(montar(1, 1, { tom: 'aviso' }).root.find((n) => n.type === Icone).props.color).toBe(CLARO.atencao);
+  expect(montar(1, 1, { tom: 'perigo' }).root.find((n) => n.type === Icone).props.color).toBe(CLARO.perigo);
+  let r!: ReactTestRenderer;
+  act(() => { r = create(<ListaComIcones tom="aviso" itens={[{ icone: Icone, texto: 'a', tom: 'perigo' }]} />); });
+  expect(r.root.find((n) => n.type === Icone).props.color).toBe(CLARO.perigo);
+});
+
+it('título opcional: grupo nomeado com o rótulo acima da lista', () => {
+  const r = montar(2, 1, { titulo: 'Como cobrar' });
+  const grupo = comPapel(r, 'group');
+  expect(grupo).toHaveLength(1);
+  expect(grupo[0].props['aria-label']).toBe('Como cobrar');
+  expect(textos(r)[0]).toBe('Como cobrar');
+  expect(comPapel(montar(2), 'group')).toHaveLength(0);
+});
+
+it('auto: sem largura é 1 coluna; com largura escolhe até 4 e nunca deixa linha incompleta', () => {
+  expect(colunasAutomaticas(undefined, 4)).toBe(1);
+  expect(colunasAutomaticas(1000, 1)).toBe(1);
+  expect(colunasAutomaticas(1200, 4)).toBe(4);
+  expect(colunasAutomaticas(1200, 6)).toBeLessThanOrEqual(4);
+  expect(colunasAutomaticas(300, 4)).toBe(1);
+  expect(linhas(montar(4, 'auto', { larguraDisponivel: 1200 }))).toEqual([4]);
+  expect(linhas(montar(4, 'auto'))).toEqual([]);
 });
