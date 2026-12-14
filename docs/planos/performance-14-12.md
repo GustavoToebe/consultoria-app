@@ -11,18 +11,18 @@ Menos idas ao banco e à rede no uso do dia a dia do treinador (autenticação, 
 | D1 | Chave do `CacheDeAutenticacao` | Só `usuarioId` (desvio do plano, que pedia `usuarioId` + `consultoriaId`): o id é global e a entrada leva a consultoria lida do banco junto com o usuário; quem preenche o tenant usa a da entrada, nunca a do token | Executor, aceito na revisão do lote 1C |
 | D2 | TTL do cache de autenticação | `treinos.autenticacao.cache-ttl`, padrão e teto 10 s por instância; invalidação no commit (listeners Hibernate `POST_COMMIT_UPDATE`/`DELETE` de `Usuario` e `Perfil`) com geração; `0s` no `application-test.yml`, exceto `CacheDeAutenticacaoIntegrationTest` | Plano do lote |
 | D3 | Cabeçalho da biblioteca e do catálogo | `Cache-Control: private, no-cache` com ETag (no lugar de `no-store`) | Plano do lote |
-| D4 | Migration do índice | V199 **provisória**: renumerar para o próximo V### livre na integração e acertar `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest` e o AGENTS.md | Regra do projeto |
+| D4 | Migration do índice | V154 (renumerada da V199 na integração da Fase 1; acertados `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest` e o AGENTS.md | Regra do projeto |
 
 ## Passos
 - [x] P1.1 Cache de autenticação (`security/CacheDeAutenticacao`, usado pelo `JwtAuthenticationFilter` e pelo `UsuariosDoApp`): sem cache negativo, fora de transação, invalidado no commit — commit/run: —
 - [x] P1.2 `execucao/IndicesDeVersao` em LRU de 2000 entradas por (consultoria, versão), esquecido na anonimização (`esquecerDoAluno`) — commit/run: —
-- [x] Índice `ix_pasta_plano_ativas_fim` (V199 provisória, `V199__indices_e_painel_performance.sql`) e a atividade recente do painel agrupada no banco — commit/run: —
+- [x] Índice `ix_pasta_plano_ativas_fim` (`V154__indices_e_painel_performance.sql`, renumerada da V199) e a atividade recente do painel agrupada no banco — commit/run: —
 - [x] `GET /painel/contadores-menu` (só números; `null` sem a permissão, nunca zero) e o menu do treinador num pedido só, na chave `contadoresDoMenu:<usuarioId>` do cache da sessão, piso de 15 s na troca de tela e na volta ao app ou à aba — commit/run: —
 - [x] ETag da biblioteca e do catálogo (`biblioteca/EtagDaBiblioteca`, consultoria no hash; 304 sem corpo). Custo aceito: biblioteca e catálogo ficam no disco do navegador depois do logout (sem dado de aluno) — commit/run: —
 - [x] SWR das listas (alunos, atualizações, biblioteca) pelo `ui/cacheDaSessao` — commit/run: —
 - [x] Fontes sob demanda (`tema/fontesDaMarca`): de 2.026.036 B em 21 arquivos para 566.352 B em 6 — commit/run: —
 - [x] Correções da revisão do lote 1C: ETag provado com corpo idêntico entre consultorias (I3), contadores comparados com envio real e com membro travado em "Só os próprios alunos" (I4), chave por conta e piso no `focus` do menu (N6), documentação das armadilhas e invariantes — commit/run: —
-- [ ] Integração: renumerar a V199, `mvn verify`, e2e das áreas tocadas — commit/run: —
+- [ ] Integração (V199→V154 feita): `mvn verify`, e2e das áreas tocadas — commit/run: —
 
 Verify do lote antes da revisão: 4732 testes, 0 falhas (cache de autenticação desligado nas suítes, exceto 3 testes).
 
