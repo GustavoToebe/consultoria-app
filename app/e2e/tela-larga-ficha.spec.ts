@@ -560,6 +560,8 @@ for (const largura of LARGURAS) {
         expect((await caixaDe(page.getByRole('button', { name: /Medida/ }).first())).width).toBeLessThanOrEqual(641);
       }
       // As pilhas nascem no arranjo certo: os cartões não montam numa coluna e remontam em duas (cada um busca uma vez).
+      // Nas pilhas, os Treinos concluídos (4º cartão) só montam quando os de cima assentam: conta depois de a lista chegar.
+      if (aba === 'acompanhamento') await expect(page.getByRole('button', { name: /^Ver treino: / }).first()).toBeVisible({ timeout: 20000 });
       const rota = aba === 'evolucao' ? `/alunos/${ID}/avaliacoes-fisicas` : `/alunos/${ID}/sessoes-concluidas`;
       expect(pedidos.filter((p) => p.metodo === 'GET' && p.caminho === rota)).toHaveLength(1);
       await semRolagemHorizontal(page);
