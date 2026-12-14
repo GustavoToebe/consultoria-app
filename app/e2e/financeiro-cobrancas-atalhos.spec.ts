@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse, LembretesDaCobranca } from '../src/api/financeiroTipos';
 import { erroApi, json, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { acaoDoLote } from './barra-de-selecao';
 import { TEXTO_SEM_INADIMPLENTES } from '../src/dominio/inadimplentesPorAluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
@@ -177,8 +178,8 @@ for (const largura of [390, 1280]) {
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruno Teste/ }).click();
     await page.getByRole('checkbox', { name: /^Selecionar cobrança de Carla Teste/ }).click();
     for (const caixa of await page.getByRole('checkbox', { name: /^Selecionar cobrança de Ana Teste/ }).all()) await caixa.click();
-    await page.getByRole('button', { name: 'Mais ações' }).click();
-    await page.getByRole('dialog', { name: 'Ações com 4 cobranças' }).getByRole('button', { name: /^Enviar lembrete pelo WhatsApp/ }).click();
+    // D18: "Lembrar no WhatsApp" está na barra de seleção (ou no "Mais" dela, sem espaço); o painel de confirmação é o mesmo.
+    await (await acaoDoLote(page, /^Lembrar no WhatsApp/)).click();
     const confirmar = page.getByRole('alertdialog', { name: 'Enviar lembrete pelo WhatsApp de 4 cobranças?' });
     await expect(confirmar).toBeVisible();
     // Nada é buscado antes de confirmar.
@@ -274,8 +275,8 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await atalho(page, 'A receber').click();
     await expect.poll(() => nomesDaLista(page)).toEqual(['Ana Teste', 'Ana Teste', 'Carla Teste', 'Bruno Teste', 'Dani Teste']);
     for (const caixa of await page.getByRole('checkbox', { name: /^Selecionar cobrança de (Ana|Carla|Bruno) Teste/ }).all()) await caixa.click();
-    await page.getByRole('button', { name: 'Mais ações' }).click();
-    await page.getByRole('dialog', { name: 'Ações com 4 cobranças' }).getByRole('button', { name: /^Enviar lembrete pelo WhatsApp/ }).click();
+    // D18: "Lembrar no WhatsApp" está na barra de seleção (ou no "Mais" dela, sem espaço); o painel de confirmação é o mesmo.
+    await (await acaoDoLote(page, /^Lembrar no WhatsApp/)).click();
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await page.screenshot({ path: path.join(CAPTURAS, `whatsapp-confirmar-1920-${t}.png`) });
     await page.getByRole('alertdialog').getByRole('button', { name: 'Começar' }).click();
