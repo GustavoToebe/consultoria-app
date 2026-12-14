@@ -1,6 +1,7 @@
 import type { Alimento, ItemDieta } from '../api/tipos';
 import { comQuantidadeDigitada, somar } from './dieta';
-import { calcularQuantidadeEquivalente, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
+import { comMedidaCaseira } from './medidaCaseira';
+import { calcularQuantidadeEquivalente, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
 
 /** Alimentos e números fictícios (por 100 g). */
 const alimento = (id: string, extra: Partial<Alimento> = {}): Alimento => ({
@@ -29,9 +30,9 @@ describe('substitutos', () => {
     expect(calcularQuantidadeEquivalente(arroz, alimento('ovo', { baseQuantidade: 1, baseUnidade: 'un', carboidrato: 300 }))).toBe(0.5);
   });
 
-  it('novo substituto: a equivalência ou a base do alimento', () => {
+  it('novo substituto: a equivalência; sem dado, "—" (não inventa a base do alimento como equivalente)', () => {
     expect(novoSubstituto(arroz, alimento('macarrao', { carboidrato: 25 }))).toEqual({ alimentoId: 'macarrao', nome: 'macarrao', quantidade: 110, unidade: 'g' });
-    expect(novoSubstituto(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null })).quantidade).toBe(100);
+    expect(novoSubstituto(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null })).quantidade).toBeNull();
   });
 
   it('até 6, sem o próprio alimento nem repetido', () => {
@@ -45,8 +46,45 @@ describe('substitutos', () => {
   it('mudar a quantidade do item leva os substitutos na mesma proporção', () => {
     const subs = [{ alimentoId: 'm', nome: 'Macarrão', quantidade: 110, unidade: 'g' as const }];
     expect(escalarSubstitutos(subs, 100, 150)).toEqual([{ ...subs[0], quantidade: 165 }]);
-    expect(comQuantidadeDigitada({ ...arroz, substitutos: subs }, { quantidade: 200 }).substitutos?.[0].quantidade).toBe(220);
+    const com = { ...arroz, substitutos: subs };
+    expect(escalarNaEdicao(null, com, comQuantidadeDigitada(com, { quantidade: 200 }))[0].substitutos?.[0].quantidade).toBe(220);
     expect(escalarSubstitutos(subs, null, 150)).toBe(subs);
+  });
+
+  /** Simula a tela: cada tecla grava o item e a próxima parte do item gravado, com a escala guardada entre elas. */
+  const digitar = (inicial: ItemDieta, teclas: (number | null)[]) => {
+    let item = inicial;
+    let escala: EscalaEmCurso | null = null;
+    const vistos: (number | null)[] = [];
+    for (const q of teclas) {
+      [item, escala] = escalarNaEdicao(escala, item, comQuantidadeDigitada(item, { quantidade: q }));
+      vistos.push(item.substitutos![0].quantidade);
+    }
+    return { item, vistos, escala };
+  };
+  const comMacarrao = { ...arroz, substitutos: [{ alimentoId: 'm', nome: 'Macarrão', quantidade: 110, unidade: 'g' as const }] };
+
+  it('digitar tecla a tecla escala da base, sem acumular o arredondamento', () => {
+    // "2", "20", "200": antes ia a 5, 20, 200... e terminava em 500.
+    expect(digitar(comMacarrao, [2, 20, 200]).item.substitutos![0].quantidade).toBe(220);
+    // Apagar (vazio volta à base) e digitar "1", "15", "150".
+    const { vistos } = digitar(comMacarrao, [null, 1, 15, 150]);
+    expect(vistos).toEqual([110, 5, 15, 165]);
+  });
+
+  it('medida que troca a unidade (2 un → 100 g) não escala; os gramas digitados depois escalam dali', () => {
+    const ovo = alimento('ovo', { gramasPorUnidade: 50, medidasCaseiras: [{ nome: 'unidade', quantidade: 50 }] });
+    const emUn: ItemDieta = { ...arroz, alimentoId: 'ovo', quantidade: 2, unidade: 'un', substitutos: [{ alimentoId: 'm', nome: 'M', quantidade: 100, unidade: 'g' }] };
+    const [comMedida, escala] = escalarNaEdicao(null, emUn, comMedidaCaseira(emUn, ovo.medidasCaseiras![0], 2, ovo));
+    expect(comMedida).toMatchObject({ quantidade: 100, unidade: 'g' });
+    expect(comMedida.substitutos![0].quantidade).toBe(100);
+    expect(escalarNaEdicao(escala, comMedida, comQuantidadeDigitada(comMedida, { quantidade: 150 }))[0].substitutos![0].quantidade).toBe(150);
+  });
+
+  it('mexer à mão no substituto começa outra base', () => {
+    const { item, escala } = digitar(comMacarrao, [200]);
+    const ajustado = { ...item, substitutos: [{ ...item.substitutos![0], quantidade: 230 }] };
+    expect(escalarNaEdicao(escala, ajustado, comQuantidadeDigitada(ajustado, { quantidade: 100 }))[0].substitutos![0].quantidade).toBe(115);
   });
 
   it('substituto nunca soma no total', () => {

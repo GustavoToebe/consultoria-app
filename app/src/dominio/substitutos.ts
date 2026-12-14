@@ -41,12 +41,12 @@ export function calcularQuantidadeEquivalente(item: ItemDieta, alimento: Aliment
   return alvo ? arredondar((alvo.doItem / alvo.porBase) * base, unidade) : null;
 }
 
-/** Substituto novo pelo alimento: a quantidade equivalente, ou a base do alimento quando não há como calcular. */
+/** Substituto novo pelo alimento: a quantidade equivalente; sem dado para calcular, fica `null` ("—", o treinador digita). */
 export function novoSubstituto(item: ItemDieta, alimento: Alimento): SubstitutoDieta {
   return {
     alimentoId: alimento.id,
     nome: alimento.nome,
-    quantidade: calcularQuantidadeEquivalente(item, alimento) ?? alimento.baseQuantidade,
+    quantidade: calcularQuantidadeEquivalente(item, alimento),
     unidade: alimento.baseUnidade ?? 'g',
   };
 }
@@ -64,6 +64,33 @@ export function podeSubstituir(item: ItemDieta, alimento: Alimento): boolean {
 export function escalarSubstitutos(substitutos: SubstitutoDieta[] | undefined, antes: number | null, depois: number | null): SubstitutoDieta[] | undefined {
   if (!substitutos?.length || !antes || !depois || antes === depois) return substitutos;
   return substitutos.map((s) => (s.quantidade ? { ...s, quantidade: arredondar((s.quantidade * depois) / antes, s.unidade) } : s));
+}
+
+type QuantidadeESubstitutos = Pick<ItemDieta, 'quantidade' | 'unidade' | 'substitutos'>;
+const retrato = (i: ItemDieta): QuantidadeESubstitutos => ({ quantidade: i.quantidade, unidade: i.unidade, substitutos: i.substitutos });
+
+/** A escala da edição em curso: a base (de quando ela começou) e o que a última mudança gravou. */
+export interface EscalaEmCurso { base: QuantidadeESubstitutos; gravado: QuantidadeESubstitutos }
+
+const mesmosSubstitutos = (a: SubstitutoDieta[] | undefined, b: SubstitutoDieta[] | undefined): boolean =>
+  (a?.length ?? 0) === (b?.length ?? 0)
+  && (a ?? []).every((s, i) => s.alimentoId === b![i].alimentoId && s.nome === b![i].nome && s.quantidade === b![i].quantidade && s.unidade === b![i].unidade);
+
+/**
+ * A quantidade do item mudou (tecla a tecla ou pela medida caseira): os substitutos de `novo` saem da base de quando a edição
+ * começou, nunca do valor da tecla anterior, para o arredondamento não acumular (100 → "2", "20", "200" leva 110 a 220, não
+ * a 500). A base continua enquanto `atual` é o que a última mudança gravou; mexer à mão num substituto (ou desfazer, trocar o
+ * alimento) começa outra. Trocar a unidade (2 un → 2 unidades de 50 g = 100 g, pela medida) não é proporção: os substitutos
+ * ficam e a base recomeça no item novo. Devolve o item e a escala para a próxima mudança.
+ */
+export function escalarNaEdicao(emCurso: EscalaEmCurso | null, atual: ItemDieta, novo: ItemDieta): [ItemDieta, EscalaEmCurso] {
+  const continua = emCurso !== null && emCurso.gravado.quantidade === atual.quantidade && emCurso.gravado.unidade === atual.unidade
+    && mesmosSubstitutos(emCurso.gravado.substitutos, atual.substitutos);
+  const base = continua ? emCurso.base : retrato(atual);
+  if (novo.unidade !== base.unidade) return [novo, { base: retrato(novo), gravado: retrato(novo) }];
+  const substitutos = escalarSubstitutos(base.substitutos, base.quantidade, novo.quantidade);
+  const item = substitutos ? { ...novo, substitutos } : novo;
+  return [item, { base, gravado: retrato(item) }];
 }
 
 /** "Macarrão cozido · 120 g"; sem quantidade, "Macarrão cozido · —". */

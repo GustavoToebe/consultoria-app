@@ -1,11 +1,11 @@
 import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, Plus, RotateCcw, Ruler, Trash2, TriangleAlert, X } from 'lucide-react-native';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
 import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
 import { temMedida, textoDaMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
-import { novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
+import { type EscalaEmCurso, escalarNaEdicao, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
 import { escalar } from '../../dominio/preferencias';
@@ -85,9 +85,16 @@ export function LinhaDoAlimento(p: Props) {
   const emTabela = modo === 'tabela';
   const nome = item.nome || 'item';
   // No item manual, kcal vazia (ou ainda a calculada) acompanha a conta de P, C e G; a digitada fica.
-  // Quantidade ou unidade digitada tira a medida caseira e leva os substitutos na proporção (`comQuantidadeDigitada`).
+  // Quantidade mudada (digitada ou pela medida caseira) leva os substitutos na proporção, da base de quando a edição
+  // começou (`escalarNaEdicao`: tecla a tecla, o arredondamento não acumula); digitar tira a medida (`comQuantidadeDigitada`).
+  const escala = useRef<EscalaEmCurso | null>(null);
+  const comEscala = (novo: ItemDieta): ItemDieta => {
+    const [escalado, emCurso] = escalarNaEdicao(escala.current, item, novo);
+    escala.current = emCurso;
+    return escalado;
+  };
   const mudar = (parcial: Partial<ItemDieta>) => {
-    const base = 'quantidade' in parcial || 'unidade' in parcial ? { ...comQuantidadeDigitada(item, parcial), ...parcial } : { ...item, ...parcial };
+    const base = 'quantidade' in parcial || 'unidade' in parcial ? comEscala(comQuantidadeDigitada(item, parcial)) : { ...item, ...parcial };
     p.aoMudar(comKcalDosMacros(item, base));
   };
   // Quantidade vazia ou zero, a condição que a publicação recusa (`ValidadorDieta`). Vazia é pendência: "Falta a
@@ -201,7 +208,7 @@ export function LinhaDoAlimento(p: Props) {
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
       {folhaDaMedida ? (
-        <FolhaMedidaCaseira item={item} alimento={p.alimento} aoSalvar={p.aoMudar} aoFechar={() => setFolhaDaMedida(false)} />
+        <FolhaMedidaCaseira item={item} alimento={p.alimento} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
       ) : null}
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
@@ -278,17 +285,24 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoT
       <LinhaDoEditor nome="Substitutos">
         <View style={estilos.substitutos}>
           {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : null}
-          {substitutos.map((s, i) => (
-            <View key={`${s.alimentoId ?? s.nome}-${i}`} style={estilos.substituto}>
-              <Texto style={estilos.nomeDoSubstituto} numberOfLines={2}>{s.nome}</Texto>
-              <View style={estilos.numeroDaQuantidade}>
-                <CampoNumerico rotulo={`Quantidade de ${s.nome} (${s.unidade})`} rotuloOculto valor={s.quantidade} aoMudar={(q) => mudarSubstituto(i, q)}
-                  erro={s.quantidade !== null && s.quantidade <= 0 ? 'Use um número maior que zero.' : null} erroSemTexto />
+          {substitutos.map((s, i) => {
+            // O texto do erro fica embaixo da linha inteira (no campo estreito quebraria em várias linhas), não só a cor.
+            const erro = s.quantidade !== null && s.quantidade <= 0 ? 'Use um número maior que zero.' : null;
+            return (
+              <View key={`${s.alimentoId ?? s.nome}-${i}`}>
+                <View style={estilos.substituto}>
+                  <Texto style={estilos.nomeDoSubstituto} numberOfLines={2}>{s.nome}</Texto>
+                  <View style={estilos.numeroDaQuantidade}>
+                    <CampoNumerico rotulo={`Quantidade de ${s.nome} (${s.unidade})`} rotuloOculto valor={s.quantidade} aoMudar={(q) => mudarSubstituto(i, q)}
+                      erro={erro} erroSemTexto />
+                  </View>
+                  <Texto cor="suave">{s.unidade}</Texto>
+                  <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
+                </View>
+                {erro ? <MensagemDeErro erro={`${s.nome}: ${erro}`} /> : null}
               </View>
-              <Texto cor="suave">{s.unidade}</Texto>
-              <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
-            </View>
-          ))}
+            );
+          })}
           {aoAdicionarSubstituto && substitutos.length < SUBSTITUTOS_MAXIMO ? (
             <View style={estilos.adicionar}>
               <Botao tipo="secundario" rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} Icone={Plus} aoTocar={aoAdicionarSubstituto} />

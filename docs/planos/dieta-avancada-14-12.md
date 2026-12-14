@@ -21,8 +21,8 @@ da biblioteca (P4 do lote 2C).
 ### Decisões a confirmar (Gustavo)
 - **Exibição:** sempre "medida + gramas" (`4 colheres de sopa (100 g)`); o modo só-medida (SO_MEDIDA) não foi feito e o enum `exibicaoValores` não mudou.
 - **Substitutos guardam só nome, quantidade e unidade** (sem kcal nem macros): aparecem em todos os modos de exibição e nunca entram em total.
-- **Quantidade equivalente** = mesmo valor do macro dominante (P×4, C×4, G×9), senão a kcal, arredondada a 5 g (0,5 un); sem dado fica "—" e o treinador digita.
-- Mudar os gramas à mão **tira a medida** do item e **escala os substitutos** na mesma proporção; trocar o alimento tira a medida e o substituto igual ao novo alimento.
+- **Quantidade equivalente** = mesmo valor do macro dominante (P×4, C×4, G×9), senão a kcal, arredondada a 5 g (0,5 un); sem dado fica "—" (`null`, nunca a base do alimento) e o treinador digita.
+- Mudar os gramas à mão **tira a medida** do item e **escala os substitutos** na mesma proporção; escolher uma medida que muda os gramas escala igual. A escala parte da base de quando a edição começou (`escalarNaEdicao`), não da tecla anterior, para o arredondamento a 5 g não acumular; mexer à mão num substituto começa outra base. Trocar o alimento tira a medida e o substituto igual ao novo alimento.
 - Medida "avulsa" escolhida na linha (Outra medida) não é gravada na biblioteca (a folha sugere cadastrar lá).
 - Os pesos da curadoria TACO são aproximações de referência, editáveis pelo treinador.
 - A curadoria TACO da V199 foi escrita à mão, fora do `scripts/catalogo/` (que gera V002/V003/V030/V089): regerar o catálogo não a conhece; se for para o gerador, vira fonte em `dados/fontes/`.
@@ -42,6 +42,7 @@ da biblioteca (P4 do lote 2C).
 - Conferir na publicação que o `alimentoId` do substituto existe na biblioteca e copiar nome dele (hoje o nome vem do cliente, até 160).
 
 ## O que ficou para trás
+- Revisão de 14/12, não tratado neste lote: base em `un` apagando as medidas (acima), azeite na curadoria e o construtor de 15 argumentos do `Item`; plural não flexiona adjetivo depois do complemento ("colher de chá cheia", `shortcut:` em `pluralDaMedida`).
 - Substituto sem medida caseira e sem validação do `alimentoId` na publicação (acima).
 - Exportação e anonimização não mudaram: o conteúdo é JSON da dieta, já coberto.
 - Capturas de tela e e2e não rodados neste lote.

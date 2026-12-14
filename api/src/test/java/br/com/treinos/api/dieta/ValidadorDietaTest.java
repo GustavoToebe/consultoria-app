@@ -440,4 +440,13 @@ class ValidadorDietaTest {
         assertThat(publicado.substitutos()).hasSize(6);
         assertThat(publicado.nomeBiblioteca()).isEqualTo("Da biblioteca");
     }
+
+    @Test
+    void unidadeNulaNoSubstitutoOuNoItemComMedidaEhErroDeValidacaoNaoExcecao() {
+        ConteudoDieta.Substituto semUnidade = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("120"), null);
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, List.of(semUnidade))), null, null)))
+                .containsExactly("refeicoes[0].opcoes[0].itens[0].substitutos[0].unidade");
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados(null, "colher de sopa", new BigDecimal("4"), null)), null, null)))
+                .containsExactly("refeicoes[0].opcoes[0].itens[0].unidade");
+    }
 }

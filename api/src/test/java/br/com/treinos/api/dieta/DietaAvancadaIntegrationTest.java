@@ -172,4 +172,16 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
         assertThat(importado.get("medidasCaseiras").get(0).get("nome").asString()).isEqualTo("colher de sopa");
         assertThat(importado.get("medidasCaseiras").get(0).get("quantidade").decimalValue()).isEqualByComparingTo("20");
     }
+
+    @Test
+    void consultoriaNovaRecebeAsMedidasNosAlimentosDasDietasPadrao() throws Exception {
+        // As dietas padrão copiam o arroz do catálogo na criação da consultoria (`DietasPadraoService.copiar`).
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode treinador = api.novoTreinador();
+        JsonNode lista = api.get("/alimentos?busca=Arroz", treinador, 200);
+        JsonNode arroz = lista.valueStream().filter(a -> a.get("nome").asString().equals("Arroz, tipo 1, cozido"))
+                .findFirst().orElseThrow();
+        assertThat(arroz.get("medidasCaseiras").valueStream().map(m -> m.get("nome").asString()))
+                .containsExactly("colher de sopa", "escumadeira");
+    }
 }

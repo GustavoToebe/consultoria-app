@@ -3,7 +3,6 @@ import { numeroParaTela } from './formatos';
 import { kcalDosMacros } from './kcalDosMacros';
 import { semMedidaCaseira } from './medidaCaseira';
 import { moverPara } from './reordenar';
-import { escalarSubstitutos } from './substitutos';
 import { novoUid } from './uid';
 
 /**
@@ -109,13 +108,10 @@ export function trocarAlimento(item: ItemDieta, alimento: Alimento): ItemDieta {
 
 /**
  * A quantidade digitada direto em g/ml (ou a unidade trocada): a medida caseira deixa de valer (o número já não é "N
- * medidas") e os substitutos acompanham a proporção nova (`escalarSubstitutos`). Quem chama recalcula os valores.
+ * medidas"). Os substitutos acompanham pela base da edição (`escalarNaEdicao`). Quem chama recalcula os valores.
  */
 export function comQuantidadeDigitada(item: ItemDieta, parcial: Pick<Partial<ItemDieta>, 'quantidade' | 'unidade'>): ItemDieta {
-  const quantidade = parcial.quantidade === undefined ? item.quantidade : parcial.quantidade;
-  const novo = { ...semMedidaCaseira(item), ...parcial };
-  const substitutos = escalarSubstitutos(item.substitutos, item.quantidade, quantidade);
-  return substitutos ? { ...novo, substitutos } : novo;
+  return { ...semMedidaCaseira(item), ...parcial };
 }
 
 /** Troca o alimento do item `uid` onde ele estiver (refeição e opção), sem mexer na ordem nem nos outros itens. */

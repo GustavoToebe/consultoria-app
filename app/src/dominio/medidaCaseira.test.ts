@@ -16,12 +16,17 @@ const arroz: Alimento = {
 };
 
 describe('medida caseira', () => {
-  it('plural pela primeira palavra', () => {
+  it('plural do núcleo e do que concorda com ele, até a preposição', () => {
     expect(pluralDaMedida('colher de sopa')).toBe('colheres de sopa');
     expect(pluralDaMedida('fatia')).toBe('fatias');
     expect(pluralDaMedida('porção')).toBe('porções');
-    expect(pluralDaMedida('pastel')).toBe('pasteis');
-  });
+    // Antes saía "pasteis" (sem acento) e "copos americano": o teste fixava o erro.
+    expect(pluralDaMedida('pastel')).toBe('pastéis');
+    expect(pluralDaMedida('pão')).toBe('pães');
+    expect(pluralDaMedida('copo americano')).toBe('copos americanos');
+    expect(pluralDaMedida('pão francês')).toBe('pães franceses');
+    expect(pluralDaMedida('fatia média')).toBe('fatias médias');
+    expect(pluralDaMedida('xícara (chá)')).toBe('xícaras (chá)');  });
 
   it('mostra a medida e o peso real; sem medida, só o peso; sem quantidade, "—"', () => {
     expect(textoDaQuantidade(item({ medidaCaseira: 'colher de sopa', medidaCaseiraQtd: 4 }))).toBe('4 colheres de sopa (100 g)');

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta } from '../../api/tipos';
 import { numeroParaTela } from '../../dominio/formatos';
-import { comMedidaCaseira, MEDIDA_CASEIRA_MAXIMO, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade } from '../../dominio/medidaCaseira';
+import { comMedidaCaseira, MEDIDA_CASEIRA_MAXIMO, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -37,7 +37,7 @@ export function FolhaMedidaCaseira({ item, alimento, aoSalvar, aoFechar }: {
   const erroDeQuantas = quantas !== null && quantas <= 0 ? 'Use um número maior que zero.' : null;
   const resultado = medida && quantas && quantas > 0 ? comMedidaCaseira(item, medida, quantas, alimento) : null;
   const motivo = !medida ? (outra ? 'Informe o nome e o peso de uma medida.' : 'Escolha a medida.') : !resultado ? 'Informe quantas medidas.' : undefined;
-  const unidade = alimento?.baseUnidade === 'ml' ? 'ml' : 'g';
+  const unidade = unidadeDaMedida(item, alimento);
   const usar = () => {
     if (!resultado) return;
     aoSalvar(resultado);

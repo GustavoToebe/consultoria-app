@@ -272,7 +272,8 @@ public class ValidadorDieta {
                 || item.medidaCaseiraQtd().compareTo(MAXIMO) > 0) {
             c.erro(ci + ".medidaCaseiraQtd", "Quantidade da medida caseira precisa ser maior que zero.");
         }
-        if (!List.of("g", "ml").contains(item.unidade())) {
+        // List.of(...).contains(null) lança NPE (viraria 500): unidade nula com medida é o mesmo erro de validação.
+        if (item.unidade() == null || !List.of("g", "ml").contains(item.unidade())) {
             c.erro(ci + ".unidade", "Com medida caseira, a quantidade fica em g ou ml.");
         }
     }
@@ -296,7 +297,7 @@ public class ValidadorDieta {
             if (sub.quantidade() == null || sub.quantidade().signum() <= 0 || sub.quantidade().compareTo(MAXIMO) > 0) {
                 c.erro(cs + ".quantidade", "Quantidade do substituto precisa ser maior que zero.");
             }
-            if (!List.of("g", "ml", "un").contains(sub.unidade())) {
+            if (sub.unidade() == null || !List.of("g", "ml", "un").contains(sub.unidade())) {
                 c.erro(cs + ".unidade", "Unidade precisa ser g, ml ou un.");
             }
             if (sub.alimentoId() != null && !alimentos.add(sub.alimentoId())) {

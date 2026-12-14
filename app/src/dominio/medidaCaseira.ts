@@ -10,15 +10,41 @@ import { numeroParaTela, SEM_DADO } from './formatos';
 /** Mesmo teto do servidor (`ConteudoDieta.MEDIDA_CASEIRA_MAXIMO`). */
 export const MEDIDA_CASEIRA_MAXIMO = 40;
 
-/** Plural pela primeira palavra: "colher de sopa" → "colheres de sopa", "fatia" → "fatias", "porção" → "porções". */
+/** Plurais de "-ão" que não fazem "-ões". */
+const PLURAL_IRREGULAR: Record<string, string> = { pão: 'pães', mão: 'mãos', cão: 'cães', alemão: 'alemães' };
+/** O que liga o núcleo ao complemento ("colher de sopa"): dali em diante nada flexiona. */
+const PREPOSICOES = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'para', 'em', 'no', 'na', 'a', 'à', 'ao']);
+const TEM_ACENTO = /[áéíóúâêô]/;
+
+/** Plural de uma palavra pelas regras comuns do português (o suficiente para nomes de medida). */
+function pluralDaPalavra(p: string): string {
+  const minuscula = p.toLowerCase();
+  if (PLURAL_IRREGULAR[minuscula]) return PLURAL_IRREGULAR[minuscula];
+  if (/ão$/.test(p)) return p.replace(/ão$/, 'ões');
+  if (/ês$/.test(p)) return p.replace(/ês$/, 'eses');
+  if (/[sx]$/.test(p)) return p; // lápis, tórax: já valem no plural
+  if (/[rz]$/.test(p)) return `${p}es`;
+  if (/m$/.test(p)) return p.replace(/m$/, 'ns');
+  // Oxítona em -el/-ol ganha acento (pastel → pastéis, lençol → lençóis); a que já tem acento não (móvel → móveis).
+  if (/el$/.test(p)) return p.replace(/el$/, TEM_ACENTO.test(p) ? 'eis' : 'éis');
+  if (/ol$/.test(p)) return p.replace(/ol$/, TEM_ACENTO.test(p) ? 'ois' : 'óis');
+  if (/il$/.test(p)) return TEM_ACENTO.test(p) ? p.replace(/il$/, 'eis') : p.replace(/il$/, 'is');
+  if (/[aou]l$/.test(p)) return p.replace(/l$/, 'is');
+  return `${p}s`;
+}
+
+/**
+ * Plural da medida: flexionam o núcleo e o que concorda com ele até a preposição ("colher de sopa" → "colheres de sopa",
+ * "copo americano" → "copos americanos", "pão francês" → "pães franceses", "pastel" → "pastéis").
+ * shortcut: adjetivo depois do complemento ("colher de chá cheia") não flexiona; trocar se a curadoria trouxer nomes assim.
+ */
 export function pluralDaMedida(nome: string): string {
-  const [primeira, ...resto] = nome.trim().split(' ');
-  if (!primeira) return nome.trim();
-  const plural = /ão$/.test(primeira) ? primeira.replace(/ão$/, 'ões')
-    : /[rzs]$/.test(primeira) ? `${primeira}es`
-      : /l$/.test(primeira) ? primeira.replace(/l$/, 'is')
-        : `${primeira}s`;
-  return [plural, ...resto].join(' ');
+  const palavras = nome.trim().split(/\s+/);
+  if (!palavras[0]) return nome.trim();
+  // Um número ou um parêntese ("(chá)") também encerra o que flexiona.
+  const ate = palavras.findIndex((p, i) => !/^[A-Za-zÀ-ÿ]/.test(p) || (i > 0 && PREPOSICOES.has(p.toLowerCase())));
+  const fim = ate === -1 ? palavras.length : ate;
+  return palavras.map((p, i) => (i < fim ? pluralDaPalavra(p) : p)).join(' ');
 }
 
 /** "4 colheres de sopa", "1 fatia", "0,5 xícara" (até 1 fica no singular). */
@@ -55,12 +81,16 @@ export function pesoDaMedidaDoItem(item: ItemDieta): number | null {
   return temMedida(item) && item.quantidade ? item.quantidade / item.medidaCaseiraQtd! : null;
 }
 
+/** Unidade do peso da medida: a da base do alimento (g ou ml); sem alimento (ou base em un), a do item, ml ou g. */
+export const unidadeDaMedida = (item: Pick<ItemDieta, 'unidade'>, alimento?: Alimento): 'g' | 'ml' =>
+  alimento?.baseUnidade === 'ml' ? 'ml' : alimento?.baseUnidade === 'g' ? 'g' : item.unidade === 'ml' ? 'ml' : 'g';
+
 /**
- * Item com `qtd` medidas de `medida`: a quantidade vira o peso real (qtd × peso da medida, em 1 casa) na unidade da base do
- * alimento (g ou ml; sem alimento, a do item). Quem chama recalcula os valores pela quantidade nova.
+ * Item com `qtd` medidas de `medida`: a quantidade vira o peso real (qtd × peso da medida, em 1 casa) na unidade da medida
+ * (`unidadeDaMedida`). Quem chama recalcula os valores pela quantidade nova.
  */
 export function comMedidaCaseira(item: ItemDieta, medida: MedidaCaseira, qtd: number, alimento?: Alimento): ItemDieta {
-  const unidade = alimento?.baseUnidade === 'ml' ? 'ml' : alimento?.baseUnidade === 'g' ? 'g' : item.unidade === 'ml' ? 'ml' : 'g';
+  const unidade = unidadeDaMedida(item, alimento);
   return { ...item, medidaCaseira: medida.nome.trim(), medidaCaseiraQtd: qtd, quantidade: Math.round(qtd * medida.quantidade * 10) / 10, unidade };
 }
 
