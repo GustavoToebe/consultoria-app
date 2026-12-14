@@ -4,16 +4,17 @@ import { StyleSheet, View } from 'react-native';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { FIBRA, gramasNaTela, kcalComParcial, MACROS, MarcaDoMacro, textoDaFibra, TotalParaLeitor, type CorDoMacro, type ValoresComFibra } from '../../ui/ValoresDaDieta';
+import { FIBRA, gramasNaTela, kcalComParcial, MACROS, macrosParciais, MarcaDoMacro, textoDaFibra, TotalParaLeitor, type CorDoMacro, type ValoresComFibra } from '../../ui/ValoresDaDieta';
 
 /**
  * Total da refeição na aba Dieta do aluno com a coluna de apoio ao lado (web, `docs/planos/orientacoes-de-design-26-11.md`
  * 1.5): os mesmos valores e textos da linha de `ValoresDaDieta` ("P 10,0 g", "Fibra —", "(parcial)"), com respiro: o rótulo
  * e a kcal em destaque (20 px, semibold, tabular) numa linha e P · C · G · Fibra numa linha menor e suave embaixo. Cada
  * valor anda inteiro (quebra de linha, nunca reticências). O leitor ouve a frase inteira (`TotalParaLeitor`); o que se vê
- * fica escondido dele. O celular e a prévia do treinador seguem com a linha de sempre.
+ * fica escondido dele. O celular e a prévia do treinador seguem com a linha de sempre. `semKcal` (dieta "Sem kcal", D1 de
+ * 14/12): o rótulo fica sozinho na linha de cima e o "(parcial)" de algum macro vai depois dos macros.
  */
-export function TotalDaRefeicaoComRespiro({ rotulo, totais }: { rotulo: string; totais: ValoresComFibra }) {
+export function TotalDaRefeicaoComRespiro({ rotulo, totais, semKcal = false }: { rotulo: string; totais: ValoresComFibra; semKcal?: boolean }) {
   const { cores } = useTema();
   const fibra = textoDaFibra(totais);
   const valores: { chave: string; cor: CorDoMacro; texto: string }[] = [
@@ -22,10 +23,10 @@ export function TotalDaRefeicaoComRespiro({ rotulo, totais }: { rotulo: string; 
   ];
   return (
     <View style={[estilos.total, { borderColor: cores.bordaCampo }]} role="group" aria-label={rotulo}>
-      <TotalParaLeitor rotulo={rotulo} totais={totais} />
+      <TotalParaLeitor rotulo={rotulo} totais={totais} semKcal={semKcal} />
       <View style={estilos.linha} aria-hidden>
         <Texto numerico style={estilos.forte} cor={cores.texto}>{rotulo}</Texto>
-        <Texto numerico style={estilos.kcal} cor={cores.texto}>{kcalComParcial(totais)}</Texto>
+        {semKcal ? null : <Texto numerico style={estilos.kcal} cor={cores.texto}>{kcalComParcial(totais)}</Texto>}
       </View>
       <View style={estilos.macros} aria-hidden>
         {valores.map((v, i) => (
@@ -37,6 +38,7 @@ export function TotalDaRefeicaoComRespiro({ rotulo, totais }: { rotulo: string; 
             </View>
           </Fragment>
         ))}
+        {semKcal && macrosParciais(totais) ? <Texto variante="pequeno">(parcial)</Texto> : null}
       </View>
     </View>
   );

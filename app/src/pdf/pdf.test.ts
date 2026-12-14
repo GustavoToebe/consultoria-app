@@ -470,6 +470,54 @@ describe('PDF da dieta', () => {
     expect(html).not.toContain('Valores parciais');
   });
 
+  describe('o que o aluno vê dos valores (D1 de 14/12)', () => {
+    const comModo = (exibicaoValores: ConteudoDieta['exibicaoValores'], conteudo: ConteudoDieta = dieta) =>
+      documentoDieta({ ...base, versao: 1, conteudo: { ...conteudo, exibicaoValores }, pesos: [] }).corpo;
+    const comItens = (itens: ConteudoDieta['refeicoes'][number]['opcoes'][number]['itens']): ConteudoDieta =>
+      ({ ...dieta, refeicoes: [{ ...dieta.refeicoes[0], opcoes: [{ ...dieta.refeicoes[0].opcoes[0], itens }] }] });
+    const [pao] = dieta.refeicoes[0].opcoes[0].itens;
+    // Montados à mão: o `normalizarDieta` recalcula a kcal dos macros.
+    const soKcalFaltando = comItens([pao, { ...pao, uid: 'p2', kcal: null }]);
+    const gorduraFaltando = comItens([pao, { ...pao, uid: 'p3', gordura: null }]);
+
+    it('COMPLETO e ausente: o PDF de sempre', () => {
+      expect(comModo('COMPLETO')).toBe(html);
+      expect(comModo(undefined)).toBe(html);
+    });
+
+    it('SEM_KCAL: nenhuma kcal nas linhas, nos totais nem na tabela; macros e fibra ficam', () => {
+      const corpo = comModo('SEM_KCAL');
+      expect(corpo).not.toMatch(/kcal|Calorias/i);
+      expect(corpo).toContain('| P: 4,2 g · C: 24,8 g · G: 1,6 g · Fibra: —</span>');
+      expect(corpo).toContain('Total: P: 4,2 g · C: 24,8 g · G: 1,6 g · Fibra: —');
+      expect(corpo).toMatch(/<td>Proteína<\/td><td[^>]*>4,2 g<\/td>/);
+      expect(corpo).toContain('<tr><td>Fibra</td><td>—</td></tr>');
+      expect(corpo).toContain('Distribuição diária de macronutrientes');
+    });
+
+    it('SEM_KCAL: a kcal faltando não vira nota de parcial; macros parciais, sim', () => {
+      expect(comModo('COMPLETO', soKcalFaltando)).toContain('Valores parciais');
+      expect(comModo('SEM_KCAL', soKcalFaltando)).not.toContain('Valores parciais');
+      expect(comModo('SEM_KCAL', gorduraFaltando)).toContain('Valores parciais');
+    });
+
+    it('SO_QUANTIDADES: só alimentos e quantidades, sem macros, fibra nem totais', () => {
+      const corpo = comModo('SO_QUANTIDADES');
+      expect(corpo).not.toMatch(/kcal|Calorias|Proteína|Fibra|P: |Total|Distribuição diária/);
+      expect(corpo).toContain('• Pão <strong');
+      expect(corpo).toContain('50 g</strong></div>');
+      expect(corpo).toContain('<div class="escolha">Escolha uma das opções: A ou B.</div>');
+    });
+
+    it('SO_QUANTIDADES com variações: a seção da variação sem a tabela do total', () => {
+      const comVariacao = normalizarDieta({ variacoes: [{ uid: 'v1', rotulo: 'Treino', dias: [1, 3], refeicoes: dieta.refeicoes }] });
+      const corpo = comModo('SO_QUANTIDADES', comVariacao);
+      expect(corpo).toContain('Variação · Treino');
+      expect(corpo).toContain('Dias: seg, qua');
+      expect(corpo).not.toMatch(/kcal|Total do dia|table class="macros"/);
+    });
+  });
+
   it('não mostra profissional nem "Elaborado por" na capa', () => {
     expect(html).not.toContain('Profissional');
     expect(html).not.toContain('Elaborado por');

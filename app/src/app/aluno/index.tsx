@@ -108,7 +108,7 @@ export default function InicioAluno() {
         );
       case 'dieta':
         return largo
-          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} />
+          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
           : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />;
       case 'agua': return dietaDoPlano?.conteudo.aguaLitros ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano.conteudo.aguaLitros} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;

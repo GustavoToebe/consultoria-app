@@ -4,11 +4,15 @@ import { StyleSheet, View } from 'react-native';
 import type { ConteudoDieta, VariacaoDaDieta } from '../../api/tipos';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
 import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida } from '../../dominio/dieta';
+import { avisoDoModoNoEditor, MODOS_DE_EXIBICAO, modoDaDieta } from '../../dominio/exibicaoDosValores';
 import { dataParaTela, numeroParaTela } from '../../dominio/formatos';
 import { resumoDaConfiguracaoDaDieta } from '../../dominio/resumoDaDieta';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
+import { Escolha } from '../../ui/Escolha';
+import { Texto } from '../../ui/Texto';
 import { ConfiguracaoDoPlano } from '../plano/ConfiguracaoDoPlano';
 import type { usePlanoEditor } from '../plano/usePlanoEditor';
 import { VariacoesDaDieta } from './VariacoesDaDieta';
@@ -19,6 +23,8 @@ import { VariacoesDaDieta } from './VariacoesDaDieta';
  * data de início, profissional e água por dia (configuração, não resumo: saiu do Total do dia) e os "Dias da semana" da
  * variação aberta. As abas das variações e o aviso dos dias ficam fora, à vista (`VariacoesNoTopo`). O modelo não tem
  * data de início (C59). Nasce fechada (11/12); `aberta` abre na montagem (quem monta remonta por `key` para abrir).
+ * "O que o aluno vê" (D1 de 14/12, `exibicaoValores`): Tudo, Sem kcal ou Só quantidades, só para quem altera; o editor
+ * continua mostrando tudo, e o resumo à vista diz quando o aluno não vê tudo ("Aluno vê sem kcal").
  */
 export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, variacao, aoAbrirVariacao, comDesfazer }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoDieta>>;
@@ -35,6 +41,7 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, foc
   const estado = editor.estado;
   if (!estado) return null;
   const c = estado.conteudo;
+  const resumo = [resumoDaConfiguracaoDaDieta(c), avisoDoModoNoEditor(c.exibicaoValores)].filter(Boolean).join(' · ');
   return (
     <ConfiguracaoDoPlano
       editor={editor}
@@ -43,9 +50,10 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, foc
       periodoNaDica
       aberta={aberta}
       focar={focar}
-      descricao="Título, período, objetivo, profissional, água por dia e dias da semana da dieta."
-      resumo={resumoDaConfiguracaoDaDieta(c)}>
+      descricao="Título, período, objetivo, profissional, água por dia, o que o aluno vê e dias da semana da dieta."
+      resumo={resumo}>
       <CamposDaDieta conteudo={c} aoMudar={aoMudar} modelo={modelo} />
+      <OQueOAlunoVe conteudo={c} aoMudar={aoMudar} modelo={modelo} />
       <VariacoesDaDieta conteudo={c} aberta={variacao} aoAbrir={aoAbrirVariacao}
         alterar={(mudanca) => editor.alterarConteudo(mudanca)} comDesfazer={comDesfazer} />
     </ConfiguracaoDoPlano>
@@ -93,7 +101,22 @@ function CamposDaDieta({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta;
   );
 }
 
+/** Os três modos num segmento e a frase do escolhido embaixo (como a "Forma do PDF"); some para quem não altera a dieta. */
+function OQueOAlunoVe({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; aoMudar: (p: Partial<ConteudoDieta>) => void; modelo: boolean }) {
+  const { pode } = useSessao();
+  if (!pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR')) return null;
+  const modo = modoDaDieta(conteudo);
+  return (
+    <View style={estilos.exibicao}>
+      <Escolha rotulo="O que o aluno vê" opcoes={MODOS_DE_EXIBICAO.map(({ valor, rotulo }) => ({ valor, rotulo }))} valor={modo}
+        aoMudar={(exibicaoValores) => aoMudar({ exibicaoValores })} />
+      <Texto variante="suave">{MODOS_DE_EXIBICAO.find((m) => m.valor === modo)?.descricao} Vale na dieta e no PDF do aluno; aqui você vê tudo.</Texto>
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
+  exibicao: { gap: espaco(1) },
   // O mesmo vão da peça comum (`ConfiguracaoDoPlano`) entre os campos.
   medida: { width: '100%', gap: espaco(2) },
   cresce: { flex: 1, minWidth: 220, gap: espaco(1) },

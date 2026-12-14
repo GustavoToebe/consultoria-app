@@ -62,19 +62,23 @@ const fibraPorExtenso = (t: ValoresComFibra) =>
 
 /**
  * A linha inteira para o leitor de tela, na ordem da tela: "233 kcal, parcial, proteína 10,2 g, carboidrato 34,8 g, gordura
- * sem dado" (", parcial" depois de cada valor que soma só uma parte dos itens).
+ * sem dado" (", parcial" depois de cada valor que soma só uma parte dos itens). `semKcal` (dieta "Sem kcal" do aluno, D1 de
+ * 14/12): a kcal não entra, nem no leitor.
  */
-export const valoresPorExtenso = (t: ValoresComFibra) =>
-  [t.kcal === null ? 'kcal sem dado' : `${kcalNaTela(t.kcal)} kcal${parcialPorExtenso(t, 'kcal')}`,
+export const valoresPorExtenso = (t: ValoresComFibra, semKcal = false) =>
+  [...(semKcal ? [] : [t.kcal === null ? 'kcal sem dado' : `${kcalNaTela(t.kcal)} kcal${parcialPorExtenso(t, 'kcal')}`]),
     ...MACROS.map((m) => `${macroPorExtenso(m.nome.toLowerCase(), t[m.chave])}${parcialPorExtenso(t, m.chave)}`), ...fibraPorExtenso(t)].join(', ');
 
 /**
  * Um total (subtotal da refeição, total da opção) numa frase só para o leitor de tela, "Total da opção A: 233 kcal,
  * proteína…", em vez de números soltos. Quem usa esconde do leitor o rótulo visível e a linha dos valores (`aria-hidden`).
  */
-export function TotalParaLeitor({ rotulo, totais }: { rotulo: string; totais: ValoresComFibra }) {
-  return <Texto style={estilos.soParaLeitor}>{`${rotulo}: ${valoresPorExtenso(totais)}`}</Texto>;
+export function TotalParaLeitor({ rotulo, totais, semKcal = false }: { rotulo: string; totais: ValoresComFibra; semKcal?: boolean }) {
+  return <Texto style={estilos.soParaLeitor}>{`${rotulo}: ${valoresPorExtenso(totais, semKcal)}`}</Texto>;
 }
+
+/** Algum dos três macros soma só uma parte dos itens: sem a kcal à vista, o "(parcial)" vai depois dos macros. */
+export const macrosParciais = (t: ValoresComFibra) => MACROS.some((m) => t.parcial?.[m.chave]);
 
 /** Quadradinho de 8 px na cor do macro; sem a cor (tema de teste, sem `identificacao`), não aparece, a da fibra também não. */
 export function MarcaDoMacro({ cor }: { cor: CorDoMacro }) {
@@ -91,9 +95,10 @@ export function MarcaDoMacro({ cor }: { cor: CorDoMacro }) {
  * texto neutro e sem negrito (é dado de apoio; "Fibra 12,0 g (parcial)" anda inteiro, como o macro); sem valor, "Fibra —",
  * no editor e na dieta do aluno (Gustavo, 25/11: antes o aluno não a via quando faltava). Kcal ou macro que soma só os
  * itens com valor: um "(parcial)" depois da kcal (não um por número, para não poluir); o leitor ouve "parcial" em cada um.
+ * `semKcal` (dieta "Sem kcal" do aluno, D1 de 14/12): sem a kcal; o "(parcial)" de algum macro vai depois dos macros.
  */
-export function ValoresDaDieta({ totais: t, forte = false, inicio = false }: {
-  totais: ValoresComFibra; forte?: boolean; inicio?: boolean;
+export function ValoresDaDieta({ totais: t, forte = false, inicio = false, semKcal = false }: {
+  totais: ValoresComFibra; forte?: boolean; inicio?: boolean; semKcal?: boolean;
 }) {
   const estilo = forte ? estilos.forte : undefined;
   const variante = forte ? 'corpo' : 'pequeno';
@@ -101,7 +106,7 @@ export function ValoresDaDieta({ totais: t, forte = false, inicio = false }: {
   const fibra = textoDaFibra(t);
   return (
     <View style={[estilos.valores, lado]}>
-      <Texto variante={variante} numerico style={estilo}>{kcalComParcial(t)}</Texto>
+      {semKcal ? null : <Texto variante={variante} numerico style={estilo}>{kcalComParcial(t)}</Texto>}
       <View style={[estilos.macros, lado]}>
         {MACROS.map((m) => (
           <View key={m.chave} style={estilos.macro}>
@@ -117,6 +122,7 @@ export function ValoresDaDieta({ totais: t, forte = false, inicio = false }: {
           <Texto variante={variante} numerico numberOfLines={1} style={forte ? estilos.fibraNoTotal : null}>{fibra}</Texto>
         </View>
       ) : null}
+      {semKcal && macrosParciais(t) ? <Texto variante={variante} aria-hidden>(parcial)</Texto> : null}
     </View>
   );
 }

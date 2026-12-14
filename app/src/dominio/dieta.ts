@@ -488,6 +488,7 @@ export function normalizarDieta(conteudo: unknown): ConteudoDieta {
     profissional: c.profissional ?? null,
     refeicoes: normalizarRefeicoes(c.refeicoes),
     variacoes: normalizarVariacoes(c.variacoes),
+    ...(c.exibicaoValores ? { exibicaoValores: c.exibicaoValores } : {}),
     orientacoes: (c.orientacoes ?? []).map((o) => ({ titulo: o.titulo ?? '', texto: o.texto ?? '' })),
     observacoes: c.observacoes ?? null,
     aguaLitros: c.aguaLitros ?? null,

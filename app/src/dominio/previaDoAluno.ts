@@ -83,7 +83,8 @@ export function planoDaRefeicao(e: PlanoNoEditor<ConteudoDieta>): PlanoNoEditor<
 
 /**
  * A dieta do editor como `dieta` da `DietaAtual` do aluno, com fatores e grupo da biblioteca nos itens. `fatores` é o
- * resultado de `GET /alimentos/fatores` para `alimentosDaDieta(e.conteudo)`; lista vazia deixa os itens sem fator.
+ * resultado de `GET /alimentos/fatores` para `alimentosDaDieta(e.conteudo)`; lista vazia deixa os itens sem fator. Leva o
+ * que o aluno vê dos valores (`exibicaoValores`, D1 de 14/12): a prévia esconde o mesmo que a tela do aluno.
  */
 export function dietaDaPrevia(e: PlanoNoEditor<ConteudoDieta>, fatores: readonly FatoresDoAlimento[], agora: Date): VersaoDetalhe<ConteudoDieta> {
   return { ...versaoDaPrevia(e, agora, 'Dieta'), conteudo: comFatoresDaBiblioteca(normalizarDieta(e.conteudo), fatores) };

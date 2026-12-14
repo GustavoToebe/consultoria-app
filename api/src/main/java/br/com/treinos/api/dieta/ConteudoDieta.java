@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -54,6 +55,16 @@ import java.util.stream.Stream;
  * raiz. Nunca vem nulo (lista vazia = sem variação). O {@code rotulo} é texto do treinador: nunca em log nem em mensagem
  * de erro. <b>Todo método que reconstrói o record leva {@code variacoes}</b>; não crie construtor de 9 argumentos "sem
  * variações", que compilaria e apagaria as variações em silêncio.
+ *
+ * <p>{@code exibicaoValores} (o que o aluno vê dos números da dieta, no app e no PDF): {@code COMPLETO}, {@code SEM_KCAL}
+ * ou {@code SO_QUANTIDADES}; nulo lê {@code COMPLETO} (versão gravada antes do campo, sem migração do JSON). É texto, não
+ * enum, para o valor desconhecido chegar ao {@link ValidadorDieta} (422 {@code PLANO_INVALIDO}) em vez de cair no Jackson.
+ * O editor do treinador mostra tudo sempre. <b>Todo método que reconstrói o record leva {@code exibicaoValores}</b>.
+ *
+ * <p>{@code Item.nome} é o nome mostrado do alimento: o treinador pode trocá-lo mantendo o {@code alimentoId}. A
+ * publicação recopia da biblioteca só os fatores e o grupo; kcal, macros e fibra ficam os do item (calculados no editor) e
+ * trocar o nome não recalcula nada. O item não guarda o nome da biblioteca. A publicação nunca substitui o nome pelo da
+ * biblioteca e ele nunca vai a log nem à auditoria.
  */
 public record ConteudoDieta(
         @Size(max = 200) String objetivo,
@@ -65,10 +76,31 @@ public record ConteudoDieta(
         @Size(max = 40) List<@Valid @NotNull Suplemento> suplementacao,
         @Size(max = 40) List<@Valid @NotNull Ergogenico> ergogenicos,
         @DecimalMin("0") @DecimalMax("100") BigDecimal aguaLitros,
-        @Size(max = 7) List<@Valid @NotNull Variacao> variacoes) {
+        @Size(max = 7) List<@Valid @NotNull Variacao> variacoes,
+        @Size(max = 20) String exibicaoValores) {
 
     public ConteudoDieta {
         variacoes = variacoes == null ? List.of() : variacoes;
+        exibicaoValores = exibicaoValores == null ? EXIBICAO_COMPLETO : exibicaoValores;
+    }
+
+    public static final String EXIBICAO_COMPLETO = "COMPLETO";
+
+    /** Valores aceitos de {@code exibicaoValores} (o mesmo do app). */
+    public static final Set<String> EXIBICOES_DE_VALORES = Set.of(EXIBICAO_COMPLETO, "SEM_KCAL", "SO_QUANTIDADES");
+
+    /** Limite do nome mostrado do item (o mesmo do app); conferido ao salvar e na publicação. */
+    public static final int NOME_DO_ITEM_MAXIMO = 160;
+
+    /**
+     * Conteúdo novo (importação e seed), que nasce {@code COMPLETO}.
+     * shortcut: nunca para copiar um conteúdo existente (apagaria o exibicaoValores); sai quando a importação passar a usar o construtor completo.
+     */
+    public ConteudoDieta(String objetivo, String dataInicio, String profissional, List<Refeicao> refeicoes,
+                         List<Orientacao> orientacoes, String observacoes, List<Suplemento> suplementacao,
+                         List<Ergogenico> ergogenicos, BigDecimal aguaLitros, List<Variacao> variacoes) {
+        this(objetivo, dataInicio, profissional, refeicoes, orientacoes, observacoes, suplementacao, ergogenicos,
+                aguaLitros, variacoes, null);
     }
 
     /** Limite do modo de preparo da refeição (o mesmo do app, `MODO_DE_PREPARO_MAXIMO` em `dominio/dieta.ts`). */
@@ -122,7 +154,7 @@ public record ConteudoDieta(
     public record Item(
             UUID uid,
             UUID alimentoId,
-            @Size(max = 160) String nome,
+            @Size(max = NOME_DO_ITEM_MAXIMO) String nome,
             BigDecimal quantidade,
             @Size(max = 5) String unidade,
             BigDecimal kcal,
@@ -208,13 +240,13 @@ public record ConteudoDieta(
 
     public ConteudoDieta comErgogenicos(List<Ergogenico> lista) {
         return new ConteudoDieta(objetivo, dataInicio, profissional, refeicoes, orientacoes, observacoes, suplementacao,
-                lista, aguaLitros, variacoes);
+                lista, aguaLitros, variacoes, exibicaoValores);
     }
 
     /** Cópia com a data de início trocada (seed): leva todo o resto, inclusive as variações. */
     public ConteudoDieta comDataInicio(String data) {
         return new ConteudoDieta(objetivo, data, profissional, refeicoes, orientacoes, observacoes, suplementacao,
-                ergogenicos, aguaLitros, variacoes);
+                ergogenicos, aguaLitros, variacoes, exibicaoValores);
     }
 
     public List<Refeicao> refeicoesOuVazio() {
@@ -256,7 +288,7 @@ public record ConteudoDieta(
                 e.nome(), e.principioAtivo(), e.concentracao(), e.dose(), e.horario(), e.observacao(),
                 e.prescricao())).toList();
         return new ConteudoDieta(objetivo, dataInicio, profissional, base.refeicoes, orientacoes, observacoes,
-                suplementos, medicacao, aguaLitros, base.variacoes);
+                suplementos, medicacao, aguaLitros, base.variacoes, exibicaoValores);
     }
 
     /**
@@ -267,6 +299,6 @@ public record ConteudoDieta(
         List<Variacao> novas = variacoes.stream().map(v -> daVariacao.apply(
                 new Variacao(v.uid(), v.rotulo(), v.dias(), troca.apply(v.refeicoes())))).toList();
         return new ConteudoDieta(objetivo, dataInicio, profissional, troca.apply(refeicoes), orientacoes, observacoes,
-                suplementacao, ergogenicos, aguaLitros, novas);
+                suplementacao, ergogenicos, aguaLitros, novas, exibicaoValores);
     }
 }
