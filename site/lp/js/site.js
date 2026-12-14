@@ -110,20 +110,38 @@
   // nome, limite de alunos ativos, base mensal, valor por aluno, base anual, pessoas na equipe
   var PLANOS = [['Starter', 30, 79.9, 1.5, 797, 1], ['Premium', 150, 99.9, 1, 997, 3], ['Pro', Infinity, 189.9, 0.5, 1897, 10]];
   var alunos = doc.getElementById('alunos');
+  var per = 'm';
+  var secPrecos = doc.getElementById('precos');
+  var botoesPer = doc.querySelectorAll('.periodo button');
   function conta() {
+    var anual = per === 'a';
     var n = Number(alunos.value);
     doc.getElementById('alunos-num').textContent = n;
     alunos.setAttribute('aria-valuetext', n + ' alunos ativos');
     var i = 0; while (i < PLANOS.length - 1 && n > PLANOS[i][1]) i++;
     var f = PLANOS[i];
     doc.getElementById('fx-nome').textContent = f[0] + (f[1] === Infinity ? ' · sem limite de alunos' : ' · até ' + f[1] + ' alunos ativos');
-    doc.getElementById('fx-mensal').textContent = brl.format(Math.round((f[2] + n * f[3]) * 100) / 100);
-    doc.getElementById('fx-anual').textContent = brl.format(f[2]) + ' de base + ' + n + (n === 1 ? ' aluno' : ' alunos') + ' × ' + brl.format(f[3]);
+    var quantos = n + (n === 1 ? ' aluno' : ' alunos') + ' × ' + brl.format(f[3]);
+    doc.getElementById('fx-mensal').textContent = brl.format(Math.round(((anual ? f[4] / 12 : f[2]) + n * f[3]) * 100) / 100);
+    doc.getElementById('fx-anual').textContent = anual ? brl0.format(f[4]) + ' de base no ano (' + brl.format(f[4] / 12) + ' por mês) + ' + quantos : brl.format(f[2]) + ' de base + ' + quantos;
     doc.getElementById('fx-equipe').textContent = f[5] === 1 ? 'Para 1 treinador' : 'Equipe de até ' + f[5] + ' pessoas';
-    doc.getElementById('fx-equiv').textContent = 'No 1º mês, só a base: ' + brl.format(f[2]);
-    doc.getElementById('fx-econ').textContent = 'No anual, a base sai por ' + brl0.format(f[4]) + ' (economia de ' + brl.format(f[2] * 12 - f[4]) + ' no ano)';
+    doc.getElementById('fx-equiv').textContent = anual ? 'Economia de ' + brl.format(f[2] * 12 - f[4]) + ' no ano' : 'No 1º mês, só a base: ' + brl.format(f[2]);
+    doc.getElementById('fx-econ').textContent = anual ? 'A base é paga uma vez, à vista ou parcelada. Os alunos seguem por mês.' : 'No anual, a base sai por ' + brl0.format(f[4]) + ' (economia de ' + brl.format(f[2] * 12 - f[4]) + ' no ano)';
+    doc.querySelector('.faixas thead th:nth-child(4)').textContent = anual ? 'Base no ano' : 'Base';
     var linhas = doc.querySelectorAll('.faixas tbody tr');
-    for (var k = 0; k < linhas.length; k++) linhas[k].classList.toggle('atual', k === i);
+    for (var k = 0; k < linhas.length; k++) {
+      linhas[k].classList.toggle('atual', k === i);
+      linhas[k].cells[3].textContent = anual ? brl0.format(PLANOS[k][4]) : brl.format(PLANOS[k][2]);
+    }
+  }
+  for (var b = 0; b < botoesPer.length; b++) {
+    botoesPer[b].addEventListener('click', function () {
+      per = this.getAttribute('data-per');
+      for (var x = 0; x < botoesPer.length; x++) botoesPer[x].setAttribute('aria-pressed', botoesPer[x] === this ? 'true' : 'false');
+      secPrecos.setAttribute('data-per', per);
+      conta();
+      medir('periodicidade_planos', { periodicidade: per === 'a' ? 'anual' : 'mensal' });
+    });
   }
   alunos.addEventListener('input', conta);
   alunos.addEventListener('change', function () { medir('conta_planos', { alunos: Number(alunos.value) }); });
