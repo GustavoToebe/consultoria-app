@@ -1,0 +1,43 @@
+import { barraVisivel, lerVersaoPublicada, SILENCIO_DO_DEPOIS_MS, situacaoDaVersao, versaoEmbutidaValida } from './versaoDoApp';
+
+const A = 'aaaaaaaaaaaa';
+const B = 'bbbbbbbbbbbb';
+const C = 'cccccccccccc';
+
+describe('versaoDoApp', () => {
+  it('versão embutida só vale no formato do hash', () => {
+    expect(versaoEmbutidaValida(A)).toBe(A);
+    expect(versaoEmbutidaValida(null)).toBeNull();
+    expect(versaoEmbutidaValida('')).toBeNull();
+    expect(versaoEmbutidaValida('__OVERTRAINING_SW_VERSION__')).toBeNull();
+  });
+
+  it('lê o version.json e recusa o que não é do formato (fallback do SPA, JSON torto)', () => {
+    expect(lerVersaoPublicada({ versao: A, versaoMinima: null })).toEqual({ versao: A, versaoMinima: null });
+    expect(lerVersaoPublicada({ versao: A })).toEqual({ versao: A, versaoMinima: null });
+    expect(lerVersaoPublicada({ versao: A, versaoMinima: B })).toEqual({ versao: A, versaoMinima: B });
+    expect(lerVersaoPublicada(null)).toBeNull();
+    expect(lerVersaoPublicada('<!DOCTYPE html>')).toBeNull();
+    expect(lerVersaoPublicada({ versao: 'abc' })).toBeNull();
+    expect(lerVersaoPublicada({ versao: A, versaoMinima: 42 })).toBeNull();
+  });
+
+  it('compara a embutida com a publicada', () => {
+    expect(situacaoDaVersao(A, { versao: A, versaoMinima: null })).toBe('atual');
+    expect(situacaoDaVersao(A, { versao: B, versaoMinima: null })).toBe('nova');
+    expect(situacaoDaVersao(null, { versao: B, versaoMinima: null })).toBe('atual');
+    expect(situacaoDaVersao(A, null)).toBe('atual');
+    // versaoMinima: a própria mínima continua valendo; qualquer outra (que não a atual) é obrigada.
+    expect(situacaoDaVersao(A, { versao: B, versaoMinima: A })).toBe('nova');
+    expect(situacaoDaVersao(C, { versao: B, versaoMinima: A })).toBe('obrigatoria');
+    expect(situacaoDaVersao(B, { versao: B, versaoMinima: A })).toBe('atual');
+  });
+
+  it('"Depois" esconde a versão nova, nunca a obrigatória', () => {
+    expect(SILENCIO_DO_DEPOIS_MS).toBe(30 * 60_000);
+    expect(barraVisivel('atual', false)).toBe(false);
+    expect(barraVisivel('nova', false)).toBe(true);
+    expect(barraVisivel('nova', true)).toBe(false);
+    expect(barraVisivel('obrigatoria', true)).toBe(true);
+  });
+});

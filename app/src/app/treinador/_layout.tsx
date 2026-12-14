@@ -29,6 +29,7 @@ import { GUIAS } from '../../ajuda/conteudo';
 import { ProvedorDoTutorial } from '../../ajuda/ProvedorDoTutorial';
 import { ProvedorDeNovidades, useNovidadesDoPainel } from '../../novidades/estadoDasNovidades';
 import { JanelaDeNovidades } from '../../novidades/JanelaDeNovidades';
+import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
 
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
@@ -122,7 +123,8 @@ export default function LayoutTreinador() {
         <View style={{ flex: 1 }}>
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
-        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <CartaoDoUsuario /> : undefined}
+        {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
+        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario /></> : undefined}
           itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
