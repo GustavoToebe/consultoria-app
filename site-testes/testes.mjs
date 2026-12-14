@@ -255,4 +255,26 @@ for (const w of [390, 1280]) {
   ok(n1 === 1 && vazio && n2 === 1, '7.4 busca sem acento e filtro por assunto ' + JSON.stringify({ n1, vazio, n2 }));
   await p.context().close();
 }
+// 8. Planos: base mais valor por aluno ativo, com a troca de plano em 30 e 150 alunos
+{
+  const p = await nova({ config: CFG });
+  await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
+  await p.click('#ck-nao', { timeout: 2000 }).catch(() => {});
+  const com = async (n) => {
+    await p.evaluate((v) => { const e = document.getElementById('alunos'); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, n);
+    return p.evaluate(() => ({ nome: document.getElementById('fx-nome').textContent, total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), atual: document.querySelector('.faixas tbody tr.atual th').textContent }));
+  };
+  const casos = [[30, 'Starter', 'R$ 124,90'], [31, 'Premium', 'R$ 130,90'], [150, 'Premium', 'R$ 249,90'], [151, 'Pro', 'R$ 265,40'], [1000, 'Pro', 'R$ 689,90']];
+  const vistos = [];
+  for (const [n, plano, total] of casos) { const r = await com(n); vistos.push(r); ok(r.nome.startsWith(plano) && r.total === total && r.atual === plano, '8.1 ' + n + ' alunos: ' + plano + ', ' + total + ' ' + JSON.stringify(r)); }
+  const linhas = await p.locator('.faixas tbody tr').count();
+  const largo = await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  ok(linhas === 3 && largo <= 0, '8.2 três planos na tabela e sem rolagem lateral ' + JSON.stringify({ linhas, largo }));
+  await p.context().close();
+  const m = await nova({ config: CFG, viewport: { width: 390, height: 844 } });
+  await m.goto(BASE + '/'); await m.waitForLoadState('networkidle');
+  const sobra = await m.evaluate(() => { const t = document.querySelector('.faixas'), c = t.parentElement; const u = t.querySelector('tbody tr td:last-child').getBoundingClientRect(); return Math.round(u.right - c.getBoundingClientRect().right); });
+  ok(sobra <= 0, '8.3 no celular a tabela dos planos cabe na caixa (sobra ' + sobra + ' px)');
+  await m.context().close();
+}
 await b.close();
