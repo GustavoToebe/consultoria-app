@@ -2,15 +2,30 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { linhasDaGrade } from '../dominio/gradeDeIndicadores';
+import { colunasDaGradeDeIndicadores, linhasDaGrade } from '../dominio/gradeDeIndicadores';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Texto } from './Texto';
+
+/** Cor do ícone: `neutro` (texto suave, o padrão), `aviso` (atenção) e `perigo`; o texto não muda de cor. */
+export type TomDaLista = 'neutro' | 'aviso' | 'perigo';
 
 export interface ItemComIcone {
   icone: LucideIcon;
   /** Uma frase curta; pode levar um link no meio (o "Cobranças" do "Quem recebe e por onde"). */
   texto: ReactNode;
+  /** Sobrescreve o `tom` da lista neste item. */
+  tom?: TomDaLista;
+}
+
+/** Célula mínima de um item de texto em `colunas="auto"`: ícone, vão e ~28 caracteres por linha. */
+const MINIMO_DA_CELULA_AUTO = 220;
+const MAXIMO_DE_COLUNAS = 4;
+
+/** Colunas do modo `auto`: as que cabem na largura (até 4), sem linha incompleta pelo `linhasDaGrade`; sem largura, 1. */
+export function colunasAutomaticas(larguraDisponivel: number | undefined, total: number): number {
+  if (!larguraDisponivel || total <= 1) return 1;
+  return Math.min(MAXIMO_DE_COLUNAS, colunasDaGradeDeIndicadores(larguraDisponivel, total, { minimo: MINIMO_DA_CELULA_AUTO, vao: VAO }));
 }
 
 /** O vão entre as colunas e entre as linhas (o `VAO_DAS_COLUNAS` dos Lembretes, onde a peça nasceu). */
@@ -23,9 +38,29 @@ const VAO = espaco(3);
  * divide a largura toda (`linhasDaGrade`: 5 em 4 colunas = 3 + 2) e os itens da linha ficam com a mesma altura; em 1, um
  * embaixo do outro. `role="list"`: o leitor de tela anuncia quantos itens são.
  */
-export function ListaComIcones({ itens, colunas = 1 }: { itens: readonly ItemComIcone[]; colunas?: 1 | 2 | 4 }) {
-  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone}>{item.texto}</Item>);
-  if (colunas === 1) return <View role="list" style={estilos.pilha}>{celulas}</View>;
+export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', larguraDisponivel }: {
+  itens: readonly ItemComIcone[];
+  /** `auto` pede `larguraDisponivel` (a da área, já sem a folga) e escolhe 1 a 4 colunas; sem ela, 1. */
+  colunas?: 1 | 2 | 3 | 4 | 'auto';
+  /** Rótulo curto acima da lista (em `role="group"` com o mesmo nome para o leitor de tela). */
+  titulo?: string;
+  /** Tom padrão dos ícones; cada item pode trazer o seu. */
+  tom?: TomDaLista;
+  larguraDisponivel?: number;
+}) {
+  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} tom={item.tom ?? tom}>{item.texto}</Item>);
+  const n = colunas === 'auto' ? colunasAutomaticas(larguraDisponivel, celulas.length) : colunas;
+  const lista = n === 1 ? <View role="list" style={estilos.pilha}>{celulas}</View> : <EmColunas celulas={celulas} colunas={n} />;
+  if (!titulo) return lista;
+  return (
+    <View role="group" aria-label={titulo} style={estilos.comTitulo}>
+      <Texto variante="rotulo">{titulo}</Texto>
+      {lista}
+    </View>
+  );
+}
+
+function EmColunas({ celulas, colunas }: { celulas: ReactNode[]; colunas: number }) {
   const tamanhos = linhasDaGrade(celulas.length, colunas);
   const inicios = tamanhos.map((_, i) => tamanhos.slice(0, i).reduce((soma, n) => soma + n, 0));
   return (
@@ -39,11 +74,12 @@ export function ListaComIcones({ itens, colunas = 1 }: { itens: readonly ItemCom
   );
 }
 
-function Item({ icone: Icone, children }: { icone: LucideIcon; children: ReactNode }) {
+function Item({ icone: Icone, tom, children }: { icone: LucideIcon; tom: TomDaLista; children: ReactNode }) {
   const { cores } = useTema();
+  const cor = tom === 'aviso' ? cores.atencao : tom === 'perigo' ? cores.perigo : cores.textoSuave;
   return (
     <View role="listitem" style={estilos.item}>
-      <Icone size={18} color={cores.textoSuave} aria-hidden />
+      <Icone size={18} color={cor} aria-hidden />
       <Texto variante="pequeno" style={estilos.texto}>{children}</Texto>
     </View>
   );
@@ -51,6 +87,7 @@ function Item({ icone: Icone, children }: { icone: LucideIcon; children: ReactNo
 
 const estilos = StyleSheet.create({
   pilha: { gap: VAO },
+  comTitulo: { gap: espaco(2) },
   linha: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   celula: { flex: 1, minWidth: 0 },
   item: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'flex-start' },
