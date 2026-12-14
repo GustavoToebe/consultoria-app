@@ -1,4 +1,4 @@
-import { ArrowLeftRight, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
+import { ArrowLeftRight, BookPlus, CalendarDays, ChevronDown, ChevronUp, Ellipsis, NotebookTabs, Save, Trash2, Unlink } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -76,6 +76,11 @@ export interface PropsDoCartaoExercicio {
   /** "Mover para outra sessão" no ⋯ (R1128-C11): as sessões do plano, a atual desabilitada; sem eles a ação não aparece. */
   destinos?: DestinoDoMover[];
   aoMoverParaSessao?: (sessao: number) => void;
+  /**
+   * "Adicionar à biblioteca" do exercício fora dela (D6): o editor abre a `FolhaAdicionarNaBiblioteca`. Sem ele (sem
+   * `BIBLIOTECA_ALTERAR` ou só leitura) o botão não aparece.
+   */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 /**
@@ -271,6 +276,11 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           ) : null}
         </Pressable>
         <View style={[estilos.acoes, largo ? estilos.acoesLargas : estilos.acoesEstreitas]}>
+          {/* Irmão do título (nunca dentro do botão dele), antes do "Trocar exercício": as duas dizem de onde vem o exercício.
+              WCAG 2.5.3: o nome acessível começa pelo texto visível e diz de qual exercício é. */}
+          {foraDaBiblioteca && e.nome.trim() && p.aoAdicionarNaBiblioteca ? (largo
+            ? <Botao rotulo="Adicionar à biblioteca" rotuloAcessivel={`Adicionar à biblioteca: ${e.nome.trim()}`} tipo="secundario" Icone={BookPlus} aoTocar={p.aoAdicionarNaBiblioteca} />
+            : <IconeBotao moldura Icone={BookPlus} rotulo={`Adicionar à biblioteca: ${e.nome.trim()}`} aoTocar={p.aoAdicionarNaBiblioteca} />) : null}
           {largo
             // WCAG 2.5.3: o nome acessível começa pelo texto visível ("Trocar exercício: Supino reto").
             ? <Botao rotulo="Trocar exercício" rotuloAcessivel={`Trocar exercício: ${e.nome || 'o exercício'}`} tipo={tipoDoTrocar} Icone={ArrowLeftRight} aoTocar={p.aoEscolherDaBiblioteca} />

@@ -8,7 +8,7 @@ import { listarTagsDeAlunos } from '../../api/tagsDeAlunos';
 import type { TreinoConcluidoDaLista } from '../../api/tipos';
 import {
   chaveDaLinha, consultaDosConcluidos, duracaoDaLinha, faladoDaLinha, filtrando, lerEnderecoDosConcluidos, PERIODO_DOS_CONCLUIDOS, quandoConcluiu,
-  resumoDosConcluidos, SELO_OBSERVACAO, seloDeRecorde, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, TITULO_DOS_CONCLUIDOS, VAZIO_COM_FILTROS,
+  resumoDosConcluidos, SELO_OBSERVACAO, seloDeRecorde, sessaoDaLinha, seriesDaLinha, situacaoDasSeries, temObservacaoNaLinha, TITULO_DOS_CONCLUIDOS, VAZIO_COM_FILTROS,
   VAZIO_DOS_CONCLUIDOS,
 } from '../../dominio/treinosConcluidos';
 import { NOTA_SEM_RETORNO } from '../../dominio/painelDoInicio';
@@ -151,10 +151,11 @@ function LinhaDoTreino({ treino: t, largo, aoAbrir }: { treino: TreinoConcluidoD
   const { cores } = useTema();
   const quando = quandoConcluiu(t).texto;
   const recorde = seloDeRecorde(t);
-  const selos = (recorde || t.comObservacao) ? (
+  const observacao = temObservacaoNaLinha(t);
+  const selos = (recorde || observacao) ? (
     <View style={estilos.selos}>
       {recorde ? <Selo texto={recorde} Icone={Trophy} categoria={{ cor: cores.conquista, fundo: cores.conquistaSuave }} forte /> : null}
-      {t.comObservacao ? <Selo texto={SELO_OBSERVACAO} tipo="atencao" Icone={MessageSquareText} /> : null}
+      {observacao ? <Selo texto={SELO_OBSERVACAO} tipo="atencao" Icone={MessageSquareText} /> : null}
     </View>
   ) : null;
   const aluno = (

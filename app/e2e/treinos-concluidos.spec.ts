@@ -37,7 +37,9 @@ const T1 = treino('s0000000-0000-4000-8000-000000000001', { id: ANA, nome: ALUNO
   seriesFeitas: 8, seriesPrevistas: 9, comObservacao: true,
   recordes: [{ exercicioId: 'e1', exercicioNome: 'Remada baixa na polia', recordes: [{ tipo: 'MAIOR_CARGA', carga: 65, repeticoes: 10, valor: 65 }] }],
 }, { inicioEm: '2026-10-19T10:00:00Z', duracaoSegundos: 3120, comNota: true, comentario: 'Comentário fictício' });
-const T2 = treino('s0000000-0000-4000-8000-000000000002', { id: BIA, nome: 'Bia Fictícia' }, '2026-10-18', { sessaoDiaSemana: 3 }, { sessaoNome: 'Pernas' });
+// Só comentário geral, sem nota: com a D15 a API também marca `comObservacao` (quem vê tem ALUNO_SENSIVEL_LER).
+const T2 = treino('s0000000-0000-4000-8000-000000000002', { id: BIA, nome: 'Bia Fictícia' }, '2026-10-18', { sessaoDiaSemana: 3, comObservacao: true },
+  { sessaoNome: 'Pernas', comentario: 'Comentário fictício da Bia' });
 const T3 = treino('s0000000-0000-4000-8000-000000000003', { id: ANA, nome: ALUNO.nome }, '2026-10-16', { seriesFeitas: 4 }, { sessaoNome: 'Peito', resultado: 'PARCIAL' });
 const TODOS = [T1, T2, T3];
 
@@ -124,7 +126,8 @@ for (const largura of [390, 1280]) {
     expect(nomes.map((n) => n.split(',')[0])).toEqual([ALUNO.nome, 'Bia Fictícia', ALUNO.nome]);
     await expect(linha(page, `${ALUNO.nome}, Segunda · Costas, concluído em 19/10 às 07:52, duração 52 min, 8 de 9 séries, 1 recorde, com observação\\.`)).toBeVisible();
     await expect(page.getByText('1 recorde', { exact: true })).toBeVisible();
-    await expect(page.getByText('Observação', { exact: true })).toBeVisible();
+    await expect(page.getByText('Observação', { exact: true })).toHaveCount(2);
+    await expect(linha(page, 'Bia Fictícia, Quarta · Pernas, .*, com observação\\.')).toBeVisible();
     await expect(page.getByText('Quarta · Pernas')).toBeVisible();
     expect(await semRolagemLateral(page)).toBe(true);
 
@@ -147,7 +150,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: /^Tag do aluno: Turma da manhã/ }).click();
     await page.getByRole('option', { name: /^Todas as tags/ }).click();
     await page.getByRole('button', { name: /^Só com observação/ }).click();
-    await expect(page.getByText('1 de 3 treinos concluídos · Só os meus alunos')).toBeVisible();
+    await expect(page.getByText('2 de 3 treinos concluídos · Só os meus alunos')).toBeVisible();
     expect(api.buscas.at(-1)).toBe('meus=true&comObservacao=true&pagina=0&tamanho=20');
 
     // O registro só de leitura: recordes no topo, séries, nota e comentário do aluno, e a ficha a um toque.

@@ -4,7 +4,6 @@ import { StyleSheet, View } from 'react-native';
 import type { ConteudoTreino, ExercicioPlano } from '../../api/tipos';
 import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { gruposDaSessao } from '../../dominio/combinacoes';
-import { resumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
@@ -50,7 +49,8 @@ export function TreinoEmLeitura({ conteudo: c, periodo, unica = false, grupoMusc
     ['Metodologia', c.metodologia?.nome ?? 'Nenhuma vinculada'],
     ['Objetivo', c.objetivo?.trim() || '—'],
   ];
-  const resumo = sessao ? resumoDaSessaoPorContagem(sessao, config, grupoMuscular) : null;
+  // A mesma conta do editor (`resumoDoTreino` da sessão): séries por grupo e o cardio no resumo e nos totais do cabeçalho.
+  const resumo = sessao ? resumoDoTreino([sessao], config, grupoMuscular) : null;
   const comResumo = duas && !!resumo && resumo.exercicios > 0;
   // Recolhido, o resumo não fica numa coluna (o trilho deixava um vão vazio do lado da grade): o botão de expandir vai para o
   // cabeçalho da sessão e a grade usa a largura toda.

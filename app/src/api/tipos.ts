@@ -1929,7 +1929,8 @@ export interface RecordeDoTreino {
  * Um treino da lista do quadro "Concluídos" do Início (`GET /treinos-concluidos`, Frente 5). `sessao` é a mesma linha da ficha
  * (o "Ver treino" a abre como está); `sessaoDiaSemana` = dia fixo da sessão no plano (1 = segunda; nulo sem dia);
  * `seriesPrevistas` nulo = a versão não existe mais; `recordes` = séries com recorde (a conta do `/recordes/semana`);
- * `comObservacao` = o aluno deixou nota de exercício com texto.
+ * `comObservacao` = o aluno deixou nota de exercício com texto ou, para quem tem `ALUNO_SENSIVEL_LER`, comentário geral (D15);
+ * restrito, o comentário não conta.
  */
 export interface TreinoConcluidoDaLista {
   aluno: { id: string; nome: string };

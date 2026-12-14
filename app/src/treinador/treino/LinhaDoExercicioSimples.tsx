@@ -1,4 +1,4 @@
-import { Ellipsis, MessageSquareText } from 'lucide-react-native';
+import { BookPlus, Ellipsis, MessageSquareText } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -55,6 +55,11 @@ export interface PropsDaLinhaSimples {
   /** Abre a folha "Observação para o aluno" (a mesma do ⋯), pelo texto da observação ou pelo "Adicionar observação". */
   aoAbrirObservacao: () => void;
   aoEditarNoAvancado: () => void;
+  /**
+   * "Adicionar à biblioteca" do exercício fora dela (D6): o ícone antes do ⋯, que o editor liga à
+   * `FolhaAdicionarNaBiblioteca`; sem ele (sem `BIBLIOTECA_ALTERAR` ou só leitura), nada.
+   */
+  aoAdicionarNaBiblioteca?: () => void;
 }
 
 /**
@@ -165,6 +170,10 @@ export function LinhaDoExercicioSimples(p: PropsDaLinhaSimples) {
           <CampoDaObservacao nome={nome} observacao={e.observacao ?? null} aoFocar={() => { if (!p.selecionado) p.aoSelecionar(); }}
             aoGravar={(observacao) => p.aoMudar({ ...e, observacao })} />
         )) : null}
+        {/* Irmão do botão do nome (nunca dentro dele), no topo em todos os arranjos: empilhado, normal, ≥ 1600 e "Avançado". */}
+        {e.exercicioId === null && e.nome.trim() && p.aoAdicionarNaBiblioteca ? (
+          <IconeBotao Icone={BookPlus} rotulo={`Adicionar à biblioteca: ${nome}`} aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAdicionarNaBiblioteca?.(); }} />
+        ) : null}
         <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${nome}`} aoTocar={() => { if (!p.selecionado) p.aoSelecionar(); p.aoAbrirMenu(); }} />
       </View>
       {p.empilhado ? <View style={estilos.baixo}>{direita}</View> : null}
