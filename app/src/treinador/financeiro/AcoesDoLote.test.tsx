@@ -1,10 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import type { ReactElement } from 'react';
+
 import type { CobrancaResponse } from '../../api/financeiroTipos';
 import { resumoDaAcaoEmLote } from '../../dominio/acoesEmLote';
-import { AcoesDoLote, FolhaDoResultadoDaAcao } from './AcoesDoLote';
+import { FolhaDoResultadoDaAcao, useAcoesEmLote } from './AcoesDoLote';
 
 /**
- * As ações do lote: o segundo toque que chega antes de redesenhar não manda outro pedido (trava por `useRef`), a cópia
+ * As ações do lote (`useAcoesEmLote`, da barra de seleção e do ⋯ da linha): o segundo toque que chega antes de redesenhar não
+ * manda outro pedido (trava por `useRef`), a cópia
  * recusada pelo navegador (`setStringAsync` resolve `false` na web) nunca vira "copiado" e "Tentar de novo" só reenvia os
  * links que falharam. Peças de `ui/` trocadas por versões mínimas que só expõem o toque; só dados fictícios.
  */
@@ -22,10 +25,6 @@ const Toque = ({ rotulo, aoTocar }: { rotulo: string; aoTocar?: () => void }) =>
 const passa = ({ children }: { children?: unknown }) => h(require('react-native').View, null, children);
 jest.mock('../../ui/Botao', () => ({ Botao: Toque }));
 jest.mock('../../ui/IconeBotao', () => ({ IconeBotao: Toque }));
-jest.mock('../FolhaDeAcoes', () => ({
-  FolhaDeAcoes: ({ acoes }: { acoes: (false | { rotulo: string; aoTocar: () => void })[] }) =>
-    h(require('react-native').View, null, ...acoes.filter(Boolean).map((a) => a && h(Toque, { key: a.rotulo, rotulo: a.rotulo, aoTocar: a.aoTocar }))),
-}));
 jest.mock('../../ui/PainelConfirmacao', () => ({
   PainelConfirmacao: ({ visivel, rotuloConfirmar, aoConfirmar, children }: { visivel: boolean; rotuloConfirmar: string; aoConfirmar: () => void; children?: unknown }) =>
     (visivel ? h(require('react-native').View, null, h(Toque, { rotulo: rotuloConfirmar, aoTocar: aoConfirmar }), children) : null),
@@ -68,30 +67,36 @@ beforeEach(() => {
   mockRotas.exportarCobrancasSelecionadas.mockImplementation(nunca);
 });
 
-describe('AcoesDoLote: toque duplo antes de redesenhar manda um pedido só', () => {
-  const abrir = () => {
-    const t = montar(<AcoesDoLote lote={LOTE} comLink aoCancelar={jest.fn()} aoResultado={jest.fn()} />);
-    Renderer.act(() => t.tocar('Mais ações')());
-    return t;
-  };
+/** Quem usa o gancho: três botões que agem sobre o lote e o painel de cancelar que ele devolve. */
+function Acoes({ lote }: { lote: readonly CobrancaResponse[] }): ReactElement {
+  const a = useAcoesEmLote({ aoCancelar: jest.fn(), aoResultado: jest.fn() });
+  return h(require('react-native').View, null,
+    h(Toque, { rotulo: 'Gerar links', aoTocar: () => a.gerarLinks(lote) }),
+    h(Toque, { rotulo: 'Exportar', aoTocar: () => a.exportar(lote) }),
+    h(Toque, { rotulo: 'Cancelar', aoTocar: () => a.pedirCancelamento(lote) }),
+    a.painel) as ReactElement;
+}
+
+describe('useAcoesEmLote: toque duplo antes de redesenhar manda um pedido só', () => {
+  const abrir = () => montar(<Acoes lote={LOTE} />);
 
   it('gerar links', () => {
     const { tocar } = abrir();
-    const gerar = tocar('Gerar links de pagamento');
+    const gerar = tocar('Gerar links');
     Renderer.act(() => { gerar(); gerar(); });
     expect(mockRotas.gerarLinksEmLote).toHaveBeenCalledTimes(1);
   });
 
   it('exportar', () => {
     const { tocar } = abrir();
-    const exportar = tocar('Exportar selecionadas');
+    const exportar = tocar('Exportar');
     Renderer.act(() => { exportar(); exportar(); });
     expect(mockRotas.exportarCobrancasSelecionadas).toHaveBeenCalledTimes(1);
   });
 
   it('cancelar (na confirmação)', () => {
     const { tocar } = abrir();
-    Renderer.act(() => tocar('Cancelar cobranças')());
+    Renderer.act(() => tocar('Cancelar')());
     const confirmar = tocar('Cancelar 2 cobranças');
     Renderer.act(() => { confirmar(); confirmar(); });
     expect(mockRotas.cancelarCobrancasEmLote).toHaveBeenCalledTimes(1);
@@ -100,9 +105,16 @@ describe('AcoesDoLote: toque duplo antes de redesenhar manda um pedido só', () 
   it('depois da resposta a trava solta: dá para gerar de novo', async () => {
     mockRotas.gerarLinksEmLote.mockResolvedValue({ resultados: [] });
     const { tocar } = abrir();
-    await Renderer.act(async () => { tocar('Gerar links de pagamento')(); });
-    await Renderer.act(async () => { tocar('Gerar links de pagamento')(); });
+    await Renderer.act(async () => { tocar('Gerar links')(); });
+    await Renderer.act(async () => { tocar('Gerar links')(); });
     expect(mockRotas.gerarLinksEmLote).toHaveBeenCalledTimes(2);
+  });
+
+  it('uma cobrança só (o ⋯ da linha): o painel fala no singular e manda só ela', () => {
+    const { tocar } = montar(<Acoes lote={[LOTE[0]]} />);
+    Renderer.act(() => tocar('Cancelar')());
+    Renderer.act(() => tocar('Cancelar 1 cobrança')());
+    expect(mockRotas.cancelarCobrancasEmLote).toHaveBeenCalledWith({ itens: [{ cobrancaId: 'c-1', versao: 2 }], motivo: null });
   });
 });
 

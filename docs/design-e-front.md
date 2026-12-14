@@ -268,7 +268,7 @@ Uso de cada nível (11/11):
 | `CabecalhoDeGrupo` | Faixa de grupo (sessão, refeição, pasta, dia), recolhível, com resumo e selo. |
 | `Folha` | Painel por cima da tela (formulários, escolhas). No PC pode ser arrastada pelo cabeçalho; no celular o mesmo arraste fecha. Entra no histórico do navegador. Respeita a área segura inferior em todas as plataformas, Android incluído (25/11; `Folha.areaSegura.test`; sem aparelho Android para ver). |
 | `LinhaDaLista` / `ListaDeLinhas` | Lista de registros numa coluna: título, metadados, selos, ações. `ListaDeLinhas divisorias` (11/11): superfície comum, sem caixa por linha, divisória `divisor` só entre as linhas, realce `sobre` no hover com mouse, no foco e com o conteúdo de baixo aberto; seleção neutra mantida; padrão desligado (hoje só a Biblioteca usa). |
-| `Tabela` | Colunas no PC, cartões empilhados no celular. `detalhe` põe um conteúdo extra abaixo do registro (a observação do peso); a coluna `acao` com `largura` fixa guarda os botões (Ações do peso, 64 px). `tingida` (24/11): linha que pede atenção (a lesão ativa), fundo liso `forte` e fio de `atencao` (`ui/superficiePintada`). Na tabela larga a linha tingida não leva borda própria: o fio é o de baixo da linha de cima, na cor da tinta se qualquer das duas é tingida, e a última não tem fio (a caixa recorta e fecha). No cartão empilhado, a borda do cartão. Nunca só a cor: o motivo também vai em texto (selo). |
+| `Tabela` | Colunas no PC, cartões empilhados no celular. `detalhe` põe um conteúdo extra abaixo do registro (a observação do peso); a coluna `acao` com `largura` fixa guarda os botões (Ações do peso, 64 px). `tingida` (24/11): linha que pede atenção (a lesão ativa), fundo liso `forte` e fio de `atencao` (`ui/superficiePintada`). Na tabela larga a linha tingida não leva borda própria: o fio é o de baixo da linha de cima, na cor da tinta se qualquer das duas é tingida, e a última não tem fio (a caixa recorta e fecha). No cartão empilhado, a borda do cartão. Nunca só a cor: o motivo também vai em texto (selo). `fim` (14/12): controle no fim da linha, fora do toque que abre o registro (o ⋯ das Cobranças), coluna de 44 px vazia no cabeçalho. `selecionada` (14/12): linha marcada para o lote, borda esquerda de 3 px `acao` e fundo `acaoSuave` (exceção à seleção neutra, só nas Cobranças). |
 | `ListaDeDados` / `LinhaDeDado` / `SubtituloDeDados` (24/11) | Pares rótulo–valor de leitura com ações: rótulo `textoSuave` numa coluna de 200 px (× tamanho do texto), valor ao lado, coluna de ações à direita centralizada na altura, 48 px mínimos, fio `divisor` embaixo de toda linha, inclusive a última de uma seção seguida de outra seção; só a última do cartão fica sem (`dominio/listaDeDados.linhaSemDivisoria`). Subtítulo de seção com 24 px acima e 12 px até a primeira linha. Todo botão ou ícone numa linha é pequeno (25/11): `Botao tamanho="pequeno"` (desenho de 32 px dentro de um alvo transparente de 44, rótulo 13 e ícone 16) ou `IconeBotao compacto` (32 px, também com `moldura`); o alvo entra 6 px no respiro da linha e o desenho fica a 8 px da divisória, então a linha com botão tem a mesma altura da sem botão (48 px no arranjo em linha). Fora da lista de dados o `Botao` segue no tamanho padrão. A lista mede a própria largura e empilha (rótulo em cima, em todas as linhas juntas) abaixo de rótulo + 16 + 200 (`dominio/listaDeDados.empilhaDados`). `vazio` ("—" ou "Não informado"), `numerico` só nos números (`partesNumericas`), `conteudo` (chips, selo), `nota`, `dica` (title + nome acessível). Subtítulo em caixa alta abre um grupo. Grupo = `role="list"`, linha = `listitem` com `term`/`definition` (o react-native-web 0.21 não gera `dl`); o par tem o nome "Rótulo: valor" e as ações ficam fora dele. Quem chama decide quais linhas existem (componente que pode devolver `null` não abre grupo). Usada nos Dados do aluno, Acesso ao app, Plano contratado e Conta › Meus dados. **Valor e ação (25/11):** a coluna do valor tem largura mínima de 120 px (× tamanho do texto) e nunca encolhe abaixo disso: a linha quebra (`flexWrap`) e a ação que não cabe desce para baixo do valor, alinhada à direita; o `motivo` de um `Botao` desabilitado em `acoes` nunca fica na coluna da ação: sobe para uma linha de ajuda abaixo da linha, na largura toda, em texto pequeno e secundário (`testID` `ajuda-da-linha`), e vai no nome acessível do botão. Limite: só vale para `Botao` no topo de `acoes` ou em fragmento (`motivosDaAcao`); trocar por prop `ajuda` explícita. `ValorEmTexto` usa `Texto numerico`. |
 | `LinhaDeConfiguracao` / `SecaoDeConfiguracao` (`ui/`, 25/11) | Opção de preferência em linha: nome e descrição à esquerda, controle à direita (`interruptor`, `segmento`, `grade` na largura toda), fio `divisor` entre as linhas; seção sem linha some. Ver 4.15. |
 | `Alvenaria` (`ui/`, 25/11) | Colunas empilhadas equilibradas pela altura estimada de cada seção; uma só peça, usada por Aparência e preferências e pela lista de compras (`ui/ListaDeCompras`: grupos em 2 colunas a partir de 640 px de lista, 26/11). Configurações deixou de usá-la em 26/11 (duas colunas, 4.10). |
@@ -294,7 +294,7 @@ Uso de cada nível (11/11):
 | `ui/DicaDeTexto` (27/11) | ⓘ com balão de texto e nome acessível próprio (`rotulo`, "Variações de Panturrilha"), no comportamento do `AjudaDoCabecalho` (mouse, foco, toque, Esc fecha só o balão antes da `Folha`; o texto é a descrição acessível). Variações dos grupos musculares, observação da avaliação física, rodapé da pasta. |
 | `TabelaDeBlocos` (`treinador/treino`, 16/11) | Blocos de séries do exercício: lista de abas vertical com ativação manual (setas movem o foco, Enter e Espaço escolhem). Colunas Série, Tipo, Carga, Reps e Descanso; em tela ultralarga as colunas têm **largura máxima** (`treinador/treino/colunasDasSeries.ts`: Tipo 360, Carga 320, Reps 140, Descanso 140) e a sobra vai para o fim da linha, em vez de esticar os campos (26/11); abaixo de 390 px da coluna das séries cada bloco vira linha empilhada. Ver 4.7. |
 | `EscolhaDoExercicio` (`treinador/treino`, 16/11) | "Exercício aberto" no celular, com 3 ou mais exercícios na sessão: abre a folha com todos e rola até o escolhido (`EscolhaEmFolha`). |
-| `useFaixaDaTela` (`ui/Tela`, 23/11) | A faixa de largura (4.10) que a `Tela` mede para a área ao lado do menu, por contexto; é com ela que o layout dentro da tela decide colunas e painel fixo (`PainelDaCobranca` na `ultralarga`). Fora de uma `Tela`, `compacta`. |
+| `useFaixaDaTela` (`ui/Tela`, 23/11) | A faixa de largura (4.10) que a `Tela` mede para a área ao lado do menu, por contexto; é com ela que o layout dentro da tela decide colunas e painéis. Fora de uma `Tela`, `compacta`. |
 
 ### 4.5 Cor por situação (Gustavo, 03/11)
 
@@ -331,6 +331,11 @@ do aluno. O `Botao primario` já saiu (neutro, D7); os demais itens abaixo ainda
 **Exceção à seleção neutra nas páginas públicas de inscrição (27/11, pedido do Gustavo):** o cartão do plano escolhido
 (`EscolhaDoPlano`) e o passo atual (`PassosDaInscricao`) usam a cor da marca na peça (`marcaParaPeca`, 3:1) sobre fundo
 neutro, com ✓ ou círculo dizendo a escolha sem depender da cor. Os passos anteriores ficam com ✓.
+
+**Exceção à seleção neutra nas Cobranças (14/12, D18 das Cobranças):** a linha marcada para o lote na tabela de
+Financeiro › Cobranças fica na cor de ação (borda esquerda de 3 px `cores.acao` e fundo `acaoSuave`; `ui/Tabela`, prop
+`selecionada`). É o que liga a lista à barra de seleção (`BarraDeSelecaoDeCobrancas`), que conta e age sobre as marcadas;
+a caixa marcada continua dizendo o estado sem depender da cor.
 
 Qualquer outro lugar precisa de decisão nova.
 
@@ -498,12 +503,12 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   direita: foi o "bloco vazio" do Editar perfil). Mais 900 px para a matriz de
   permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional, só o editor de perfil usa) ocupa
   a tela inteira no celular; as outras folhas continuam na largura com o rodapé embaixo.
-- **Variante "painel fixo ao lado"** (23/11, `treinador/financeiro/PainelDaCobranca`): o mesmo conteúdo da folha, sem
-  modal, numa coluna fixa de 480 px à direita da tabela, só na faixa `ultralarga` (`useFaixaDaTela`, 4.10). É uma
-  `role="region"` com o título, grudada na rolagem; o corpo rola e o rodapé de ações é fixo, **em duas linhas**: a ação
-  principal em cima, cheia, e as secundárias embaixo, duas por linha. X e Esc fecham e devolvem o foco à linha de origem;
-  abrir outra troca o conteúdo; o passo a passo que abre por cima (Renegociar) fica sobre o painel. A folha (600 px, ou 800 px com "Detalhes abrem: No centro", e
-  celular) segue a preferência; o painel não muda.
+- **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
+  painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
+  centralizada no PC em toda faixa, sem seguir "Detalhes abrem", e `telaCheiaNoCelular`; ← → e os botões do topo andam pela
+  lista à vista, só o corpo remonta, o foco vai ao título a cada cobrança e volta a quem abriu ao fechar. O corpo
+  (`DetalheDaCobranca`) tem a barra de ações (principal, **Cobrar**, Mudar vencimento e ⋯), a `LinhaDoTempoDaCobranca`
+  deitada (em pé quando não cabe) e os blocos em duas colunas quando cabem.
 - **Responsivo:** no PC a folha é uma caixa centrada com a largura da variante; no celular ocupa a largura e o rodapé
   fica colado embaixo, com os botões em coluna, o principal em cima, `cheio`.
 - **Conferência visual:** o rodapé está sempre visível sem rolar a página; as ações ficam na mesma borda em todas as
@@ -762,9 +767,9 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
 - **Estrutura:** uma mensagem por motivo, uma vez. O mesmo texto não aparece como aviso e como `motivo` ao mesmo
   tempo. Legenda nunca fica solta entre dois blocos: ela pertence ao campo, ao grupo ou à faixa que descreve.
 - **Peça:** `Campo`, `Botao`, `Escolha`, `Alerta`, `Bloqueado`, `Incompleto`, `Cartao`, `Texto` (`pequeno`, `suave`).
-- **Exceção registrada (23/11):** na folha da cobrança, o motivo do "Enviar pelo WhatsApp" desabilitado (sem telefone) fica
-  **ao lado** do botão, na mesma linha, junto do link "Adicionar telefone" (só com `ALUNO_ALTERAR`), e não no `motivo` do
-  botão: continua uma vez só, mas a frase precisa de um link dentro dela e cabe melhor ao lado em 480 px.
+- **Exceção registrada (23/11; desde 14/12 no modal da cobrança):** o motivo do "Enviar pelo WhatsApp" desabilitado (sem
+  telefone) fica no bloco "Como cobrar", junto do link "Adicionar telefone" (só com `ALUNO_ALTERAR`), porque a frase precisa
+  de um link dentro dela; o item do **Cobrar** repete o motivo no `detalhe`.
 - **Responsivo:** o texto quebra linha; o motivo de um botão `cheio` fica centralizado, o de um botão com o tamanho do
   texto fica alinhado à esquerda dele. Num rodapé de modal (P1), o motivo fica sob a ação a que se refere.
 - **Conferência visual:** nenhuma mensagem repetida na mesma tela; nenhuma legenda sem o elemento a que se refere
@@ -986,9 +991,9 @@ Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useF
   estimar o primeiro quadro, até a medida chegar, e passa a valer a medida. **Exceção registrada (26/11): Configurações** decide as duas colunas pela largura da **janela** (`useDuasColunas`, janela ≥ `LARGURA_FAIXA_NORMAL`), não pela área, porque o pedido é duas colunas já em 1280 e, com o menu aberto, 1280 de janela dá ~1040 de área, que ainda seria `compacta` (ver "Equipe, Configurações…" abaixo).
 - **Layout dentro de uma tela: `useFaixaDaTela()`** (`ui/Tela`, 23/11). A `Tela` já mede a faixa da área (antes do recuo
   lateral) e a expõe por contexto; quem decide o layout por dentro dela lê a faixa dali (fora de uma `Tela`, `compacta`).
-  O `useFaixaDeLargura` medido por dentro do recuo não chega à `ultralarga` em 2560 px (o recuo de 48 px tira 96). Exemplo:
-  o painel fixo das Cobranças (`PainelDaCobranca`, 480 px) é a 3ª coluna da `ultralarga`; com a preferência "Limitada" ele
-  abre dentro de 1800 px (a faixa vem da área, o teto só segura o conteúdo). Abaixo da `ultralarga` a cobrança abre na folha.
+  O `useFaixaDeLargura` medido por dentro do recuo não chega à `ultralarga` em 2560 px (o recuo de 48 px tira 96). A faixa
+  vem da área; com a preferência "Limitada" o teto só segura o conteúdo. (O painel fixo das Cobranças, exemplo antigo, saiu
+  em 14/12: a cobrança abre no modal em toda faixa.)
 - **Espaço extra vira colunas, nunca elementos esticados.** Campo, botão, linha de lista e cartão de texto não ganham
   largura só porque ela existe: sobrou espaço, entra outra coluna (o `Grade` mede a si mesmo e escolhe 1, 2 ou 3 colunas;
   o Início escolhe de 1 a 6 por `colunasDaGrade`, com teto por faixa de 3, 4, 5 e 6).
@@ -1014,11 +1019,10 @@ Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useF
   centro**; campo `detalhesAbrem` (`LATERAL` | `CENTRO`, `dominio/preferencias.ts`, mesma chave por usuário). Vale na
   `Folha` pela variante `detalhe` (uma prop nas folhas de detalhe, não tela por tela): no PC, "No centro" abre a janela
   centralizada com `LARGURA_FOLHA_LARGA` (800), véu escurecido, o mesmo cabeçalho, rodapé e botões, altura do conteúdo com
-  rolagem interna; no celular nada muda. Folhas de detalhe: detalhe da cobrança (`FolhaDaCobranca`; no padrão ela já abria
-  centrada em 600, e na faixa ultralarga das Cobranças "No centro" desliga o painel fixo de 480 px e usa a folha), Meu
-  perfil, Meus dados, Trocar senha e Aparência da Conta do aluno e "Mostrar votos" da Comunidade. Não mudam: o painel de
-  filtros (`LARGURA_PAINEL_LATERAL`, 460), o `PainelDaCobranca` da ultralarga no padrão e os formulários e escolhas que já
-  abrem no centro. A preferência é lida na abertura da folha (a de Aparência não pula de lugar ao trocar a opção).
+  rolagem interna; no celular nada muda. Folhas de detalhe: Meu perfil, Meus dados, Trocar senha e Aparência da Conta do aluno e
+  "Mostrar votos" da Comunidade. Não mudam: o painel de filtros (`LARGURA_PAINEL_LATERAL`, 460), o modal da cobrança
+  (`ModalDaCobranca`, 760 px no centro sempre, D18 de 14/12: não usa a variante `detalhe`) e os formulários e escolhas que
+  já abrem no centro. A preferência é lida na abertura da folha (a de Aparência não pula de lugar ao trocar a opção).
 - **Regra: editor de uma coluna de campos não passa de ~1400 px.** Quando o editor tem uma coluna de campos (lista à
   esquerda, painel do item ao lado), limita-se a **largura do painel** a `LARGURA_EDITOR_DE_CAMPOS` (1400 px,
   `tema/tokens.ts`), alinhado à esquerda, junto da lista; nunca se alargam as colunas nem se esticam os campos para
@@ -1190,7 +1194,7 @@ Uma peça só (`ui/ArrasteDaLista`, núcleo `useArraste`; web em `ui/arrasteNaWe
 - **Bloco tonal (substitui "fundo neutro, cor só na faixa" de 11/11):** `BlocoDaAgenda` (`treinador/agenda/itemDaAgenda.tsx`) pinta o fundo com a superfície misturada à cor da agenda, `fundoDoBloco` com `TOM_DO_BLOCO` (`dominio/agendaItem.ts`): 0,16 em repouso e 0,26 no hover ou aberto. A faixa de 8 px continua; contorno neutro e, no item aberto (balão ou detalhes), o contorno inteiro na cor da agenda (≥ 3:1 sobre o fundo aceso). Texto sempre na cor `texto`, horário em Geist Mono, situação escrita. Contraste conferido em `contrasteDoBloco.test.ts` (texto ≥ 4,5:1, faixa e ícones ≥ 3:1, todos os temas, com contraste alto e bordas reforçadas). Vale para compromisso, evento e aniversário, na tela Agenda e no Início. **Exceção (01/12, plano `docs/planos/agenda-hora-01-12.md`):** a hora da Agenda (bloco, lista, cabeçalho, "02:00 – 03:00", falado "das 2h às 3h") sai do mono: fonte normal com algarismos tabulares, `dominio/horarioDaAgenda.ts`.
 - **Cores de agenda fixas:** compromissos com alunos, eventos pessoais (a cor de cada `agenda_pessoal`) e **Aniversários em MAGENTA** (`COR_DOS_ANIVERSARIOS`, identificação, nunca situação; o bolo e o texto "Aniversário" dizem o que é).
 - **Cartão Agenda do Início em lista** (`treinador/painel/CartaoAgendaDoInicio`, `dominio/agendaDoInicio`; no jeito do widget do Google Agenda): o mês, de hoje ao fim do mês (nos últimos 7 dias do mês continua no seguinte, com o cabeçalho dele), agrupado por mês e dia (cabeçalho com o nome do mês; à esquerda "dom." e o número; hoje num círculo na cor de ação e sempre presente, com "Nada agendado" se vazio), dia sem nada some, a lista rola dentro do cartão (altura máxima de 440 px, só a lista; a faixa e "Ver agenda completa" ficam à vista), sem corte de itens. Na faixa, "+" (ação tonal) cria compromisso ou evento e o funil abre a `Folha` "Filtrar a agenda" (Todos/Só os meus e quais agendas, a mesma preferência da tela). Mês sem mais nada: "Nada mais até 31 de dezembro" (a data de fim da janela). Falha total: alerta com "Tentar de novo"; falha de uma fonte: o que veio e um aviso discreto.
-- **Item aberto igual para todos** (`ItemDaAgendaAberto`): balão ao lado do bloco no PC, sem escurecer a tela (Esc e clique fora fecham), e `Folha` no celular; no topo, ícones Editar, Abrir detalhes, Excluir ou Cancelar (perigo, confirmação no próprio balão) e Fechar; embaixo, só as linhas preenchidas. Os detalhes abrem na lateral ou no centro pela preferência "Detalhes abrem"; na Agenda larga com "Na lateral", num painel ao lado do calendário (modelo `PainelDaCobranca`). O aniversário só informa.
+- **Item aberto igual para todos** (`ItemDaAgendaAberto`): balão ao lado do bloco no PC, sem escurecer a tela (Esc e clique fora fecham), e `Folha` no celular; no topo, ícones Editar, Abrir detalhes, Excluir ou Cancelar (perigo, confirmação no próprio balão) e Fechar; embaixo, só as linhas preenchidas. Os detalhes abrem na lateral ou no centro pela preferência "Detalhes abrem"; na Agenda larga com "Na lateral", num painel ao lado do calendário (no molde do antigo painel fixo das Cobranças, apagado em 14/12). O aniversário só informa.
 - **Editor único** (`EditorDaAgenda`): segmento "Compromisso com aluno / Evento pessoal" só ao criar; ao editar, o tipo fica. Sem painel rápido nem "Mais opções": o formulário inteiro de uma vez. Título e dia inteiro só no evento. Numa série, "Salvar em" Só este / Este e os seguintes / Todos fica no topo e é escolhido antes de salvar; o que o escopo não permite fica travado com o motivo (data só em Só este, agenda só em Todos, notificações do evento não em Só este). Evento ganhou notificações (até 5). Rodapé fixo Cancelar | Salvar; "Sair sem salvar?" com algo digitado.
 - **Status:** testes das peças escritos (`contrasteDoBloco.test.ts`, `EditorDaAgenda.test.tsx`, `ItemDaAgendaAberto.test.tsx`, `agendaDoInicio.test.ts`); **não conferido** no nativo nem por captura (capturas da Agenda pendentes em `capturas\30-11-agenda\`).
 
