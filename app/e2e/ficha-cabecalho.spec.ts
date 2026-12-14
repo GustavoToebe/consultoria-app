@@ -77,7 +77,7 @@ for (const largura of [1280, 390]) {
     expect([Math.round(seta.width), Math.round(seta.height)]).toEqual([44, 44]);
 
     // D5: a seta (o desenho), a foto e as abas partem da mesma borda esquerda.
-    const foto = (await page.getByRole('button', { name: 'Trocar foto', exact: true }).boundingBox())!;
+    const foto = (await page.getByRole('button', { name: 'Ver foto de perfil', exact: true }).boundingBox())!;
     const abas = (await page.getByRole('tablist').boundingBox())!;
     const desenhoDaSeta = (await voltar(page).locator('svg').boundingBox())!;
     expect(Math.abs(foto.x - abas.x)).toBeLessThanOrEqual(1);
@@ -126,7 +126,7 @@ for (const [tema, rotulo] of [['ESCURO', 'escuro'], ['CLARO', 'claro'], ['AREIA'
     test(`capturas: ${rotulo} em ${largura}px, cabeçalho e Dados do aluno`, async ({ page }) => {
       const { errosDaPagina } = await abrir(page, { largura, tema });
       await capturar(page, `cabecalho-${largura}-${rotulo}`);
-      await page.getByRole('button', { name: 'Trocar foto', exact: true }).hover();
+      await page.getByRole('button', { name: 'Ver foto de perfil', exact: true }).hover();
       await capturar(page, `foto-hover-${largura}-${rotulo}`);
       await page.getByRole('tab', { name: 'Ficha do aluno', exact: true }).click();
       await expect(page.getByRole('button', { name: `Copiar telefone de ${ALUNO.nome}`, exact: true })).toBeVisible();

@@ -256,14 +256,21 @@ test.describe('PC (1280)', () => {
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('configuração: recolhida com o resumo no plano montado, aberta no plano sem sessões', async ({ page }) => {
+  test('configuração: recolhida com o resumo no modelo e no plano com título, aberta no plano recém-criado sem título', async ({ page }) => {
     await abrirModelo(page);
     await expect(page.getByText('Sem objetivo · Metodologia: Metodologia de teste', { exact: true })).toBeVisible();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toHaveCount(0);
     await page.getByRole('button', { name: /^Configuração do plano/ }).click();
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toBeVisible();
 
-    const api = await abrirPlano(page, false, (d) => { d.rascunho.sessoes = []; }, false);
+    // Desde 11/12 (`configuracaoComecaAberta`) ela nasce recolhida também no plano sem sessões; abre sozinha só quando falta o
+    // Título, o campo obrigatório dela (plano recém-criado).
+    const comTitulo = await abrirPlano(page, false, (d) => { d.rascunho.sessoes = []; }, false);
+    await expect(page.getByRole('button', { name: /^Configuração do plano/ })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toHaveCount(0);
+    expect(comTitulo.errosDaPagina).toEqual([]);
+
+    const api = await abrirPlano(page, false, (d) => { d.rascunho.sessoes = []; d.plano.titulo = ''; }, false);
     await expect(page.getByRole('textbox', { name: 'Objetivo (opcional)' })).toBeVisible();
     await expect(page.getByText(/^O plano ainda não tem sessões/)).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);

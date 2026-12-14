@@ -161,7 +161,7 @@ test('modelo de dieta: o botão está lá e traz para o rascunho do modelo, que 
 
 test('sem permissão de alterar: quem só vê a dieta não tem o botão', async ({ page }) => {
   await abrirDieta(page, { refeicoes: [refeicao('r1', 'Café antigo', [item('i1', 'Pão antigo')])], permissoes: ['DIETA_LER'] });
-  await expect(page.getByRole('button', { name: 'Ver como o aluno vê', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
   await expect(colar(page)).toHaveCount(0);
 });
 
@@ -177,6 +177,6 @@ test('sem permissão de alterar: quem só vê o modelo de dieta não tem o botã
     [`GET /receitas/${MODELO_ID}`]: (_p, route) => json(route, modelo),
   });
   await page.goto(EDITOR_DO_MODELO);
-  await expect(page.getByRole('button', { name: 'Ver como o aluno vê', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
   await expect(colar(page)).toHaveCount(0);
 });
