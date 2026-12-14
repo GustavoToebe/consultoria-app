@@ -102,6 +102,19 @@ export function ModalDaCobranca({
     return () => document.removeEventListener('keydown', aoTeclar);
   }, [anterior, proxima, aoTrocar]);
 
+  // Esc numa confirmação por cima: ela fecha no keydown e o keyup do mesmo Esc chegaria ao Modal desta Folha (o RN Web fecha
+  // no keyup), fechando o modal junto. O keyup desse Esc para aqui.
+  // shortcut: a correção de raiz é na `ui/Folha` (vale para toda Folha com `PainelConfirmacao`); trocar quando ela vier.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return undefined;
+    let daConfirmacao = false;
+    const desceu = (e: KeyboardEvent) => { if (e.key === 'Escape') daConfirmacao = !!document.querySelector('[role="alertdialog"]'); };
+    const subiu = (e: KeyboardEvent) => { if (e.key === 'Escape' && daConfirmacao) { daConfirmacao = false; e.stopPropagation(); } };
+    window.addEventListener('keydown', desceu, true);
+    window.addEventListener('keyup', subiu, true);
+    return () => { window.removeEventListener('keydown', desceu, true); window.removeEventListener('keyup', subiu, true); };
+  }, []);
+
   const navegar = idsDaLista.length > 1 && indice >= 0 ? (
     <View style={estilos.navegar}>
       <IconeBotao Icone={ChevronLeft} rotulo="Cobrança anterior" aoTocar={() => anterior && aoTrocar(anterior)} desabilitado={!anterior}

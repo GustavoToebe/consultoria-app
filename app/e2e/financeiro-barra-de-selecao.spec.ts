@@ -4,7 +4,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { erroApi, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { barraDeSelecao, esperarAcaoApagada, MAIS_DO_LOTE, nomesDasAcoesDoLote } from './barra-de-selecao';
-import { COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { AJUSTE_PERMITIDO, COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { modalDaCobranca } from './modal-da-cobranca';
 
 /**
@@ -21,8 +21,10 @@ const cobranca = (n: number, alunoNome: string, parcial: Partial<CobrancaRespons
   ...COBRANCA_ATRASADA, id: `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, alunoNome, criadoEm: '2026-09-20T12:00:00Z', ...parcial,
 });
 const BRUNA = cobranca(1, 'Bruna Teste');
-// Outro aluno: renegociar as duas juntas fica apagado, com o motivo.
-const CAIO = cobranca(2, 'Caio Teste', { alunoId: 'a0000000-0000-4000-8000-000000000909', valorCentavos: 20_000, vencimento: '2026-10-10', diasDeAtraso: 9 });
+// Outro aluno: renegociar as duas juntas fica apagado, com o motivo. Com o `ajuste` que a API manda na em aberto ("Mudar vencimento" no ⋯).
+const CAIO = cobranca(2, 'Caio Teste', {
+  alunoId: 'a0000000-0000-4000-8000-000000000909', valorCentavos: 20_000, vencimento: '2026-10-10', diasDeAtraso: 9, ajuste: { ...AJUSTE_PERMITIDO },
+});
 const DORA = cobranca(3, 'Dora Teste', { valorCentavos: 10_000, competencia: '2026-11-05', vencimento: '2026-11-05', vencida: false, diasDeAtraso: null });
 const PAGA = cobranca(4, 'Elis Teste', { situacao: 'PAGA', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-12', forma: 'PIX_DIRETO', provedor: 'MANUAL', versao: 1 });
 

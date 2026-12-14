@@ -63,8 +63,9 @@ export const BarraDeSelecaoDeCobrancas = forwardRef<View, Props>(function BarraD
   const n = lote.length;
   if (n === 0) {
     if (estado === null || compacta) return null;
+    // Mede já aqui: o mesmo nó vira a barra com seleção, e o RN Web só observa a largura de quem nasceu com `onLayout`.
     return (
-      <View ref={ref} style={estilos.barra}>
+      <View ref={ref} onLayout={aoMedir} style={estilos.barra}>
         <View style={estilos.contagem} aria-live="polite">
           <Texto variante="rotulo">Registrar vários pagamentos</Texto>
           <Texto variante="suave">Marque as cobranças em aberto para registrar o pagamento, gerar links, lembrar no WhatsApp, renegociar, exportar ou cancelar várias de uma vez.</Texto>

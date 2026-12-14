@@ -54,7 +54,8 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome
   const api = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   // Sem o filtro padrão (A receber): a paga também abre daqui.
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
-  await page.getByRole('button', { name: `Abrir cobrança de ${nome}` }).click();
+  // O rótulo da linha diz o tipo ("Abrir cobrança de", "Abrir parcela do acordo de"…); o aluno é o que distingue.
+  await page.getByRole('button', { name: new RegExp(`^Abrir .+ de ${nome}$`) }).click();
   // O nome do diálogo é o título: com o menu "Cobrar" ou o ⋯ abertos por cima há outro diálogo na página.
   return { ...api, modal: page.getByRole('dialog', { name: `Cobrança · ${nome}` }) };
 }
@@ -196,7 +197,7 @@ for (const largura of [390, 1280]) {
     await expect(modal).toHaveCount(0);
 
     // A parcela do contrato anual é `RENEGOCIACAO` com a contratação: sem aviso nem link do acordo (o bug de 14/12).
-    await page.getByRole('button', { name: 'Abrir cobrança de Fábio Teste' }).click();
+    await page.getByRole('button', { name: /^Abrir .+ de Fábio Teste$/ }).click();
     const contrato = page.getByRole('dialog', { name: 'Cobrança · Fábio Teste' });
     await expect(contrato).toBeVisible();
     await expect(contrato.getByText(/acordo de renegociação/)).toHaveCount(0);
