@@ -784,8 +784,8 @@ function blocoNotas(o: Entrada): BlocoDoPainel {
 
 /**
  * Satisfação: os dois números dos últimos 30 dias (os que precisam de atenção e o total de respostas), cada um abrindo a tela
- * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda, então a faixa não
- * tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
+ * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda (ou só dos
+ * próprios alunos no perfil com a trava, que a API recorta), então a faixa não tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
  */
 function blocoSatisfacao(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.satisfacao);

@@ -542,6 +542,18 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void perfilTravadoLeMasNaoMudaAConfiguracaoDaConsultoriaInteira() throws Exception {
+        doisResponsaveisComRespostas();
+        Map<String, Object> corpo = new HashMap<>(Map.of("ligada", true, "areas", areas(Set.of())));
+        corpo.put("versao", null);
+        api.get(CONFIG, travado, 200);
+        assertThat(api.put(CONFIG, travado, corpo, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_configuracao")).isZero();
+        // Sem a trava, a mesma permissão grava.
+        assertThat(ligar(admin, Set.of()).path("ligada").asBoolean()).isTrue();
+    }
+
+    @Test
     void perfilTravadoRecebe403ComPesquisaDesligadaANaoDe409() throws Exception {
         doisResponsaveisComRespostas();
         assertThat(api.get("/satisfacao/pedir/previa", travado, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");

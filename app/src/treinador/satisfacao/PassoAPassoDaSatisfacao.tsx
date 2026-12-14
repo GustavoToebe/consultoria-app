@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import type { ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
 import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import {
-  COMO_FUNCIONA_A_SATISFACAO, LIGAR_NAO_ENVIA, MOTIVO_SEM_PERMISSAO, motivoDeQuemPede, passosDaSatisfacao, RESPOSTAS_IDENTIFICADAS, ROTULO_DO_PASSO, type EstadoDoPasso,
+  COMO_FUNCIONA_A_SATISFACAO, ligarNaoEnvia, motivoDeAlterarConfiguracao, motivoDeQuemPede, passosDaSatisfacao, RESPOSTAS_IDENTIFICADAS, ROTULO_DO_PASSO, type EstadoDoPasso,
 } from '../../dominio/satisfacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -38,7 +38,7 @@ const LARGURA_DA_PREVIA = 720;
 export function PassoAPassoDaSatisfacao({ dados, podeAlterar, soAlunosProprios, aoSalvar, aoRecarregar, aoAlterar, aoPedir }: {
   dados: Configuracao;
   podeAlterar: boolean;
-  /** Trava "Só os próprios alunos": o passo 3 fica travado com o motivo (a API nega a prévia e o envio). */
+  /** Trava "Só os próprios alunos": os três passos ficam travados com o motivo (a API nega gravar a configuração, a prévia e o envio). */
   soAlunosProprios: boolean;
   aoSalvar: (nova: Configuracao) => void;
   aoRecarregar: () => void;
@@ -46,7 +46,7 @@ export function PassoAPassoDaSatisfacao({ dados, podeAlterar, soAlunosProprios, 
   aoPedir: () => void;
 }) {
   const { largura: area } = useAreaDaTela();
-  const r = useRascunhoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarregar, aoAlterar });
+  const r = useRascunhoDaSatisfacao({ dados, motivo: motivoDeAlterarConfiguracao({ podeAlterar, soAlunosProprios }), aoSalvar, aoRecarregar, aoAlterar });
   const { passos, motivoDoPedido } = passosDaSatisfacao({
     jaSalvou: dados.versao !== null, areasMudaram: r.areasMudaram, ligadaSalva: dados.ligada, ligadaMudou: r.ligadaMudou, pediu: false,
   });
@@ -64,14 +64,14 @@ export function PassoAPassoDaSatisfacao({ dados, podeAlterar, soAlunosProprios, 
 
   const passoAPasso = (
     <Cartao titulo="Passo a passo" style={colunas > 1 ? estilos.esticado : undefined}>
-      {!podeAlterar ? <Texto variante="suave">{MOTIVO_SEM_PERMISSAO}</Texto> : null}
+      {r.motivo ? <Texto variante="suave">{r.motivo}</Texto> : null}
       <View role="list" aria-label="Passo a passo" style={estilos.passos}>
         <Passo numero={1} titulo="Escolha as áreas avaliadas" estado={passos[0]}>
           <TextoDasAreas r={r} />
           <View style={estilos.controles}><AreasDaPesquisa r={r} solta /></View>
         </Passo>
         <Passo numero={2} titulo="Ligue a pesquisa" estado={passos[1]}>
-          <Texto variante="pequeno">{LIGAR_NAO_ENVIA}</Texto>
+          <Texto variante="pequeno">{ligarNaoEnvia(r.podeAlterar)}</Texto>
           <View style={[estilos.solta, estilos.controles]}>
             <InterruptorDaPesquisa r={r} descricao={r.ligadaMudou ? 'Falta salvar: toque em “Salvar pesquisa”.' : dados.ligada ? 'Ligada.' : 'Desligada: o aluno não vê convite.'} />
           </View>

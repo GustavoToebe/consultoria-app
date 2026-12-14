@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { salvarSatisfacao, type AreaDaPergunta, type CodigoDaArea, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
-import { MOTIVO_SEM_PERMISSAO, textoDaPesquisaSalva } from '../../dominio/satisfacao';
+import { textoDaPesquisaSalva } from '../../dominio/satisfacao';
 import { Switch } from '../../components/ui/switch';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
@@ -21,11 +21,15 @@ import { ehConflito } from '../financeiro/comum';
 export const NOME_DO_INTERRUPTOR = 'Pesquisa de satisfação';
 const DESCRICAO_LIGADA = 'Ligada: você pode pedir avaliações e o aluno convidado vê o convite no Início.';
 const DESCRICAO_DESLIGADA = 'Desligada: ligue e salve para poder pedir avaliações.';
+// Quem não muda a pesquisa (sem a permissão ou com a trava) não ouve que pode pedir.
+const DESCRICAO_LIGADA_SO_LEITURA = 'Ligada: o aluno convidado vê o convite no Início.';
+const DESCRICAO_DESLIGADA_SO_LEITURA = 'Desligada: o aluno não vê convite.';
 export const AVISO_DE_CONFLITO = 'Outra pessoa alterou a pesquisa enquanto você editava. Recarregamos para você conferir.';
 
 type ComoSalvar = {
   dados: Configuracao;
-  podeAlterar: boolean;
+  /** Por que não pode gravar a configuração (`motivoDeAlterarConfiguracao`); `null` libera. */
+  motivo: string | null;
   aoSalvar: (nova: Configuracao) => void;
   aoRecarregar: () => void;
   /** Conta à tela se há rascunho, para o "Pedir avaliação" esperar o salvar. */
@@ -37,7 +41,8 @@ type ComoSalvar = {
  * Nada salva sozinho: só o "Salvar pesquisa", com a versão; 409 `CONFLITO_EDICAO` avisa e recarrega (quem usa remonta pela
  * versão, sem resto). O passo a passo e o painel "Configurar pesquisa" usam as mesmas peças sobre o mesmo rascunho.
  */
-export function useRascunhoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarregar, aoAlterar }: ComoSalvar) {
+export function useRascunhoDaSatisfacao({ dados, motivo, aoSalvar, aoRecarregar, aoAlterar }: ComoSalvar) {
+  const podeAlterar = motivo === null;
   const { avisar } = useAviso();
   const [ligada, setLigada] = useState(dados.ligada);
   const [ativas, setAtivas] = useState<Record<string, boolean>>(() => Object.fromEntries(dados.areas.map((a) => [a.codigo, a.ativa])));
@@ -95,17 +100,17 @@ export function useRascunhoDaSatisfacao({ dados, podeAlterar, aoSalvar, aoRecarr
 
   /** As áreas ligadas no rascunho, na ordem do servidor: o que a prévia do aluno mostra. */
   const areasLigadas: AreaDaPergunta[] = dados.areas.filter((a) => ativas[a.codigo] ?? a.ativa).map((a) => ({ codigo: a.codigo, nome: a.nome ?? a.codigo }));
-  return { dados, podeAlterar, ligada, ativas, mudou, ligadaMudou, areasMudaram, enviando, erro, areasLigadas, mudarLigada, mudarArea, descartar, salvar };
+  return { dados, podeAlterar, motivo, ligada, ativas, mudou, ligadaMudou, areasMudaram, enviando, erro, areasLigadas, mudarLigada, mudarArea, descartar, salvar };
 }
 
 export type RascunhoDaSatisfacao = ReturnType<typeof useRascunhoDaSatisfacao>;
 
-/** O interruptor geral, numa `LinhaDeConfiguracao`; sem permissão fica à vista, desabilitado, com o motivo no leitor de tela. */
+/** O interruptor geral, numa `LinhaDeConfiguracao`; sem permissão ou com a trava fica à vista, desabilitado, com o motivo no leitor de tela. */
 export function InterruptorDaPesquisa({ r, descricao }: { r: RascunhoDaSatisfacao; descricao: string }) {
   return (
     <LinhaDeConfiguracao nome={NOME_DO_INTERRUPTOR} descricao={descricao} forma="interruptor">
       <Switch checked={r.ligada} onCheckedChange={r.mudarLigada} disabled={!r.podeAlterar}
-        accessibilityLabel={NOME_DO_INTERRUPTOR} accessibilityHint={r.podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
+        accessibilityLabel={NOME_DO_INTERRUPTOR} accessibilityHint={r.motivo ?? undefined} />
     </LinhaDeConfiguracao>
   );
 }
@@ -120,7 +125,7 @@ export function AreasDaPesquisa({ r, solta }: { r: RascunhoDaSatisfacao; solta?:
         <View key={a.codigo} style={i < areas.length - 1 ? [estilos.linha, { borderBottomColor: cores.divisor }] : null}>
           <LinhaDeConfiguracao nome={a.nome ?? a.codigo} forma="interruptor">
             <Switch checked={r.ativas[a.codigo] ?? a.ativa} onCheckedChange={(v) => r.mudarArea(a.codigo, v)} disabled={!r.podeAlterar}
-              accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={r.podeAlterar ? undefined : MOTIVO_SEM_PERMISSAO} />
+              accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={r.motivo ?? undefined} />
           </LinhaDeConfiguracao>
         </View>
       ))}
@@ -184,16 +189,16 @@ export function SeloDaPesquisa({ ligada, corpo }: { ligada: boolean; corpo?: boo
 
 /**
  * "Configurar pesquisa" do painel de resultados: o cartão com o selo do estado salvo, o interruptor, as áreas e a barra
- * de salvar no rodapé. Sem `podeAlterar` os controles ficam à vista, desabilitados, com um motivo só no topo do cartão.
+ * de salvar no rodapé. Sem poder gravar (permissão ou trava) os controles ficam à vista, desabilitados, com o motivo só no topo do cartão.
  */
 export function ConfiguracaoDaSatisfacao(props: ComoSalvar) {
   const { cores } = useTema();
   const r = useRascunhoDaSatisfacao(props);
   // `r.ligada` é o rascunho; o selo mostra o que está salvo (o que o aluno vê agora).
   return (
-    <Cartao titulo="Pesquisa" aoLadoDoTitulo={<SeloDaPesquisa ligada={props.dados.ligada} />} descricao={r.ligada ? DESCRICAO_LIGADA : DESCRICAO_DESLIGADA}
+    <Cartao titulo="Pesquisa" aoLadoDoTitulo={<SeloDaPesquisa ligada={props.dados.ligada} />} descricao={r.podeAlterar ? (r.ligada ? DESCRICAO_LIGADA : DESCRICAO_DESLIGADA) : (r.ligada ? DESCRICAO_LIGADA_SO_LEITURA : DESCRICAO_DESLIGADA_SO_LEITURA)}
       rodape={r.podeAlterar ? <BarraDaPesquisa r={r} /> : undefined}>
-      {!r.podeAlterar ? <Texto variante="suave" cor={cores.texto}>{MOTIVO_SEM_PERMISSAO}</Texto> : null}
+      {r.motivo ? <Texto variante="suave" cor={cores.texto}>{r.motivo}</Texto> : null}
       <View style={estilos.lista}>
         <View style={[estilos.linha, { borderBottomColor: cores.divisor }]}>
           <InterruptorDaPesquisa r={r} descricao="Notas de 0 a 6 e quem relatou problema entram em “Precisam de atenção”." />

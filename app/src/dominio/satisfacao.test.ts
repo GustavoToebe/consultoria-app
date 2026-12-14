@@ -4,7 +4,7 @@ import {
   linkDoWhatsAppDaResposta, linhaDaTaxa, passosDaPesquisa, periodoDaChave, rascunhoVazio, rotuloDaNota, rotuloDoPasso,
   textoDaMedia, textoDaTaxa, textoDoNps, rotuloDaFaixaDoNps, textoDoPedido, lerEnderecoDaSatisfacao, PERIODO_PADRAO,
   estadoDaTelaDeSatisfacao, passosDaSatisfacao, textoDaPesquisaSalva, linhasDaPreviaDoPedido, motivoDeEnviarOPedido,
-  motivoDeQuemPede, MOTIVO_DA_TRAVA, MOTIVO_SEM_PERMISSAO,
+  motivoDeQuemPede, MOTIVO_DA_TRAVA, MOTIVO_SEM_PERMISSAO, motivoDeAlterarConfiguracao, MOTIVO_DA_TRAVA_NA_CONFIGURACAO, ligarNaoEnvia, LIGAR_NAO_ENVIA,
 } from './satisfacao';
 
 const AREAS: AreaDaPergunta[] = [
@@ -132,7 +132,9 @@ describe('tela do treinador: faixa, pedido e endereço', () => {
 
 describe('passo a passo da tela do treinador (14/12)', () => {
   const estado = (o: Partial<Parameters<typeof estadoDaTelaDeSatisfacao>[0]>) =>
-    estadoDaTelaDeSatisfacao({ ligada: false, respostasNoHistorico: 0, respostasNoPeriodo: 0, noPassoAPasso: false, ...o });
+    estadoDaTelaDeSatisfacao({
+      ligada: false, respostasNoHistorico: 0, respostasNoPeriodo: 0, noPassoAPasso: false, soAlunosProprios: false, jaSalva: false, ...o,
+    });
 
   it('desligada e sem nenhuma resposta no histórico: passo a passo; resposta antiga fora do período não volta a ele', () => {
     expect(estado({})).toBe('nao-configurada');
@@ -148,6 +150,15 @@ describe('passo a passo da tela do treinador (14/12)', () => {
 
   it('o passo a passo fica aberto depois de salvar ligada, até o primeiro pedido', () => {
     expect(estado({ ligada: true, noPassoAPasso: true })).toBe('nao-configurada');
+  });
+
+  it('trava "Só os próprios alunos" com a pesquisa já salva na consultoria: nunca o passo a passo', () => {
+    expect(estado({ soAlunosProprios: true, jaSalva: true })).toBe('desligada-com-respostas');
+    expect(estado({ soAlunosProprios: true, jaSalva: true, noPassoAPasso: true })).toBe('desligada-com-respostas');
+    expect(estado({ soAlunosProprios: true, jaSalva: true, ligada: true, noPassoAPasso: true })).toBe('configurada-sem-respostas');
+    // Nunca salva: o travado também vê o passo a passo (o passo 3 fica travado com o motivo); sem a trava, salva e desligada sem resposta também.
+    expect(estado({ soAlunosProprios: true })).toBe('nao-configurada');
+    expect(estado({ jaSalva: true })).toBe('nao-configurada');
   });
 
   const passos = (o: Partial<Parameters<typeof passosDaSatisfacao>[0]>) =>
@@ -187,5 +198,14 @@ describe('passo a passo da tela do treinador (14/12)', () => {
     expect(motivoDeQuemPede({ podeAlterar: false, soAlunosProprios: true })).toBe(MOTIVO_SEM_PERMISSAO);
     expect(motivoDeQuemPede({ podeAlterar: true, soAlunosProprios: true })).toBe(MOTIVO_DA_TRAVA);
     expect(motivoDeQuemPede({ podeAlterar: true, soAlunosProprios: false })).toBeNull();
+  });
+
+  it('quem muda a configuração: a trava também fecha (a API nega o PUT); sem a permissão vem antes; os dois liberados, nada', () => {
+    expect(motivoDeAlterarConfiguracao({ podeAlterar: false, soAlunosProprios: true })).toBe(MOTIVO_SEM_PERMISSAO);
+    expect(motivoDeAlterarConfiguracao({ podeAlterar: true, soAlunosProprios: true })).toBe(MOTIVO_DA_TRAVA_NA_CONFIGURACAO);
+    expect(motivoDeAlterarConfiguracao({ podeAlterar: true, soAlunosProprios: false })).toBeNull();
+    // Quem não muda a pesquisa não ouve "você clica em Pedir avaliação".
+    expect(ligarNaoEnvia(true)).toBe(LIGAR_NAO_ENVIA);
+    expect(ligarNaoEnvia(false)).not.toMatch(/você/);
   });
 });

@@ -200,13 +200,16 @@ export function textoDoPedido({ convidados, ignorados }: { convidados: number; i
  * período escolhido, o painel com respostas, ou o painel com a faixa "desligada" (respostas antigas). `respostasNoHistorico`
  * vem do painel sem datas: o período curto nunca devolve ao passo a passo. `noPassoAPasso`: a tela abriu no passo a passo e o
  * primeiro pedido ainda não saiu; ele fica aberto depois de salvar ligada, senão o passo 3 sumiria ao salvar o passo 2.
+ * Trava "Só os próprios alunos" com a pesquisa já salva na consultoria (`jaSalva`, versão não nula): o "zero respostas" é só
+ * dos alunos dele, então nunca o passo a passo; desligada, a faixa "desligada" de sempre.
  */
 export type EstadoDaTelaDeSatisfacao = 'nao-configurada' | 'configurada-sem-respostas' | 'com-respostas' | 'desligada-com-respostas';
 
-export function estadoDaTelaDeSatisfacao({ ligada, respostasNoHistorico, respostasNoPeriodo, noPassoAPasso }: {
-  ligada: boolean; respostasNoHistorico: number; respostasNoPeriodo: number; noPassoAPasso: boolean;
+export function estadoDaTelaDeSatisfacao({ ligada, respostasNoHistorico, respostasNoPeriodo, noPassoAPasso, soAlunosProprios, jaSalva }: {
+  ligada: boolean; respostasNoHistorico: number; respostasNoPeriodo: number; noPassoAPasso: boolean; soAlunosProprios: boolean; jaSalva: boolean;
 }): EstadoDaTelaDeSatisfacao {
-  if (noPassoAPasso || (!ligada && respostasNoHistorico === 0)) return 'nao-configurada';
+  const semPassoAPasso = soAlunosProprios && jaSalva;
+  if (!semPassoAPasso && (noPassoAPasso || (!ligada && respostasNoHistorico === 0))) return 'nao-configurada';
   if (!ligada) return 'desligada-com-respostas';
   return respostasNoPeriodo > 0 ? 'com-respostas' : 'configurada-sem-respostas';
 }
@@ -233,11 +236,18 @@ export function passosDaSatisfacao({ jaSalvou, areasMudaram, ligadaSalva, ligada
 /** Sem `SATISFACAO_ALTERAR`. */
 export const MOTIVO_SEM_PERMISSAO = 'Só quem administra a consultoria muda a pesquisa e pede avaliações.';
 /** Trava "Só os próprios alunos": a API nega o pedido e a prévia (403, `TravaDosAlunosProprios.NEGADAS`), que contam a consultoria toda. */
-export const MOTIVO_DA_TRAVA = 'Seu perfil vê só os próprios alunos. Peça a quem administra a consultoria.';
+export const MOTIVO_DA_TRAVA = 'Seu perfil vê só os próprios alunos. Quem administra a consultoria pode pedir a avaliação.';
 
 /** Quem não pode pedir avaliação, antes do estado da pesquisa: primeiro a permissão, depois a trava; `null` libera. */
 export const motivoDeQuemPede = ({ podeAlterar, soAlunosProprios }: { podeAlterar: boolean; soAlunosProprios: boolean }): string | null =>
   !podeAlterar ? MOTIVO_SEM_PERMISSAO : soAlunosProprios ? MOTIVO_DA_TRAVA : null;
+
+/** Trava "Só os próprios alunos" na configuração: a API nega `PUT /satisfacao/configuracao` (403); ler segue livre. */
+export const MOTIVO_DA_TRAVA_NA_CONFIGURACAO = 'Seu perfil vê só os próprios alunos. Quem administra a consultoria pode mudar a pesquisa.';
+
+/** Quem não pode gravar a configuração (interruptores, "Salvar pesquisa", "Ligar pesquisa"): permissão, depois a trava; `null` libera. */
+export const motivoDeAlterarConfiguracao = ({ podeAlterar, soAlunosProprios }: { podeAlterar: boolean; soAlunosProprios: boolean }): string | null =>
+  !podeAlterar ? MOTIVO_SEM_PERMISSAO : soAlunosProprios ? MOTIVO_DA_TRAVA_NA_CONFIGURACAO : null;
 
 export const ROTULO_DO_PASSO: Record<EstadoDoPasso, string> = { feito: 'Feito', atual: 'Agora', pendente: 'Depois' };
 
@@ -255,6 +265,9 @@ export const RESPOSTAS_IDENTIFICADAS = 'As respostas chegam com o nome do aluno.
 
 /** O passo 2 (pedido do Gustavo, 14/12): ligar não convida ninguém. */
 export const LIGAR_NAO_ENVIA = 'Ligar deixa a pesquisa pronta; ninguém recebe convite até você clicar em “Pedir avaliação”.';
+/** O mesmo, para quem não muda a pesquisa (sem a permissão ou com a trava): não promete que ele pede. */
+export const ligarNaoEnvia = (podeAlterar: boolean): string =>
+  podeAlterar ? LIGAR_NAO_ENVIA : 'Ligar deixa a pesquisa pronta; ninguém recebe convite até quem administra a consultoria pedir a avaliação.';
 
 /** O que o diálogo do pedido diz além dos números (pedido do Gustavo, 14/12; ícones na tela). */
 export const POR_ONDE_VAI_O_CONVITE = [

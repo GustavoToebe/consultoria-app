@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { configuracaoDaSatisfacao, painelDaSatisfacao, pedirAvaliacao, salvarSatisfacao, type ConfiguracaoDaSatisfacao as Configuracao } from '../../api/satisfacao';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
 import {
-  AVISO_DESLIGADA, AVISO_POUCAS_RESPOSTAS, estadoDaTelaDeSatisfacao, lerEnderecoDaSatisfacao, linhaDaTaxa, MOTIVO_SEM_PERMISSAO, motivoDeQuemPede,
+  AVISO_DESLIGADA, AVISO_POUCAS_RESPOSTAS, estadoDaTelaDeSatisfacao, lerEnderecoDaSatisfacao, linhaDaTaxa, motivoDeAlterarConfiguracao, motivoDeQuemPede,
   PERIODO_PADRAO, PERIODOS, periodoDaChave, textoDoPedido, type ChaveDoPeriodo,
 } from '../../dominio/satisfacao';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -37,11 +37,11 @@ type PassoAPasso = 'nao' | 'aberto' | 'concluido';
 
 /**
  * Satisfação (NPS, `docs/planos/pesquisa-de-satisfacao-nps.md`; passo a passo de 14/12, `satisfacao-passo-a-passo-14-12.md`).
- * Desligada e sem resposta nenhuma (`estadoDaTelaDeSatisfacao`): o passo a passo no meio, sem cabeçalho de ações nem painel
+ * Desligada e sem resposta nenhuma (`estadoDaTelaDeSatisfacao`; com a trava, só se a pesquisa nunca foi salva): o passo a passo no meio, sem cabeçalho de ações nem painel
  * lateral, que fica aberto até o primeiro pedido dar certo. Configurada: período, números e respostas, com "Pedir avaliação"
  * e "Configurar pesquisa" (painel de apoio, fechado por padrão) no topo; desligada com respostas antigas, a faixa âmbar com
  * "Ligar pesquisa". Período, filtro e página no endereço. Ler pede `SATISFACAO_LER` (guarda da rota); configurar e pedir,
- * `SATISFACAO_ALTERAR`.
+ * `SATISFACAO_ALTERAR` e não ter a trava "Só os próprios alunos" (a API nega o PUT da configuração, a prévia e o envio).
  */
 export function TelaSatisfacao() {
   const { pode, soAlunosProprios } = useSessao();
@@ -72,12 +72,14 @@ export function TelaSatisfacao() {
   const pronto = !!config.dados && (ligada || !!doHistorico.dados);
   const estado = pronto ? estadoDaTelaDeSatisfacao({
     ligada, respostasNoHistorico: doHistorico.dados?.totalRespostas ?? 0, respostasNoPeriodo: painel.dados?.totalRespostas ?? 0,
-    noPassoAPasso: passoAPasso === 'aberto',
+    noPassoAPasso: passoAPasso === 'aberto', soAlunosProprios, jaSalva: config.dados?.versao != null,
   }) : null;
   // Abriu no passo a passo: fica nele depois de salvar ligada, até o primeiro pedido (senão o passo 3 some ao salvar o 2).
   if (estado === 'nao-configurada' && passoAPasso === 'nao') setPassoAPasso('aberto');
 
   // Permissão e trava antes do estado: travado, o botão nem abre o diálogo (a prévia e o envio dariam 403).
+  // A configuração também: travado, nada grava (o PUT daria 403), e cada controle fica desabilitado com o motivo.
+  const motivoDaConfiguracao = motivoDeAlterarConfiguracao({ podeAlterar, soAlunosProprios });
   const motivoDoPedido = motivoDeQuemPede({ podeAlterar, soAlunosProprios }) ?? (!config.dados ? 'Carregando a pesquisa…'
       : alterado ? 'Salve ou descarte as alterações da pesquisa antes de pedir.'
         : !ligada ? 'Ligue a pesquisa e salve para pedir avaliações.'
@@ -164,10 +166,11 @@ export function TelaSatisfacao() {
       ? { texto: 'Nenhum convite neste período. Use “Pedir avaliação” para convidar os alunos ativos.' }
       : chaveDoPeriodo !== 'TUDO'
         ? { texto: 'Nenhum convite neste período.', acao: { rotulo: 'Ver todo o período', aoTocar: () => mudarPeriodo('TUDO') } }
-        : { texto: ligada ? 'A consultoria ainda não pediu avaliações.' : 'Ligue a pesquisa para pedir avaliações.' };
+        // Com a trava o painel é só dos alunos dele: o vazio fala deles, não da consultoria toda.
+        : { texto: soAlunosProprios ? 'Nenhum aluno seu foi convidado ainda.' : ligada ? 'A consultoria ainda não pediu avaliações.' : 'Ligue a pesquisa para pedir avaliações.' };
 
   const semRespostas = painel.dados?.totalRespostas === 0 && !painel.dadosDeOutraChave && !painel.erro;
-  const motivoDeLigar = !podeAlterar ? MOTIVO_SEM_PERMISSAO : alterado ? MOTIVO_COM_RASCUNHO : undefined;
+  const motivoDeLigar = motivoDaConfiguracao ?? (alterado ? MOTIVO_COM_RASCUNHO : undefined);
 
   const principal = (
     <>
@@ -196,7 +199,7 @@ export function TelaSatisfacao() {
 
   // "Configurar pesquisa": painel de apoio (ao lado na tela larga, em cima no celular). Não fecha com alteração não salva.
   const apoio = configAberta && config.dados ? (
-    <ConfiguracaoDaSatisfacao key={config.dados.versao ?? 'nova'} dados={config.dados} podeAlterar={podeAlterar}
+    <ConfiguracaoDaSatisfacao key={config.dados.versao ?? 'nova'} dados={config.dados} motivo={motivoDaConfiguracao}
       aoSalvar={aoSalvar} aoRecarregar={config.recarregar} aoAlterar={setAlterado} />
   ) : null;
   const motivoDeFechar = configAberta && alterado ? 'Salve ou descarte as alterações antes de fechar.' : undefined;

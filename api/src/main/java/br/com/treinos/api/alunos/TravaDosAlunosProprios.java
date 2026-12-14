@@ -81,10 +81,12 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
     /**
      * Listas e números da consultoria inteira sem recorte por responsável (nomes, contagens ou planilha de todos): com a trava, 403.
      * Importar fica de fora porque a planilha casa e sobrescreve aluno existente de qualquer responsável; o pedido da pesquisa de
-     * satisfação (envio e prévia) convida e conta os alunos da consultoria inteira.
+     * satisfação (envio e prévia) convida e conta os alunos da consultoria inteira, e a configuração dela vale para todos (ler segue
+     * aberto). Entrada com o método na frente ({@code "PUT /..."}) nega só esse método.
      */
     static final List<String> NEGADAS = List.of("/numeros", "/financeiro/numeros", "/financeiro/alunos-em-atraso",
-            "/financeiro/conferencias", "/financeiro/exportacao", "/importacoes", "/auditoria", "/satisfacao/pedir");
+            "/financeiro/conferencias", "/financeiro/exportacao", "/importacoes", "/auditoria", "/satisfacao/pedir",
+            "PUT /satisfacao/configuracao");
 
     private final AlunosDoEscopo escopo;
     private final EntityManager em;
@@ -109,7 +111,8 @@ public class TravaDosAlunosProprios implements HandlerInterceptor, WebMvcConfigu
         if (eu == null) return true;
         String padrao = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
         if (padrao == null) return true;
-        if (NEGADAS.stream().anyMatch(n -> casa(padrao, n))) {
+        String comMetodo = request.getMethod() + " " + padrao;
+        if (NEGADAS.stream().anyMatch(n -> casa(padrao, n) || casa(comMetodo, n))) {
             throw new ForbiddenException("Seu perfil vê só os próprios alunos e não abre esta área.", "PERMISSAO_NEGADA");
         }
         var variaveis = (Map<String, String>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
