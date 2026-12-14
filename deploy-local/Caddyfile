@@ -46,20 +46,26 @@
 		header Cache-Control "public, max-age=2592000"
 	}
 
+	# Pacotes do export (nome com hash): cache eterno. Sem o fallback do app: pedaço antigo que sumiu num deploy é 404, não
+	# o index.html guardado como `immutable`; por isso o cabeçalho só vai quando o arquivo existe.
+	handle /_expo/static/* {
+		root * /srv
+		encode zstd gzip
+		@existe file
+		header @existe Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	handle {
 		root * /srv
 		encode zstd gzip
 		try_files {path} /index.html
 		file_server
-		# Arquivos com hash no nome podem ficar em cache; /sw.js, /manifest.json e index.html nunca.
-		@hash {
-			path *.js *.css *.woff2 *.ttf
-			not path /sw.js
-		}
-		@sw path /sw.js
-		@resto not path *.js *.css *.woff2 *.ttf
-		header @hash Cache-Control "public, max-age=31536000, immutable"
-		header @sw Cache-Control "no-cache"
+		# /sw.js e /version.json dizem se há versão nova: nunca guardados. O resto (index.html, manifest.json, fontes e
+		# imagens sem hash no caminho) revalida a cada uso.
+		@versao path /sw.js /version.json
+		@resto not path /sw.js /version.json
+		header @versao Cache-Control "no-cache, no-store, must-revalidate"
 		header @resto Cache-Control "no-cache"
 	}
 }

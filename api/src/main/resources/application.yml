@@ -1,6 +1,9 @@
 spring:
   application:
     name: treinos-api
+  # Prazo do desligamento gracioso (server.shutdown abaixo).
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   threads:
     virtual:
       enabled: true
@@ -350,6 +353,9 @@ plataforma:
 
 server:
   port: ${PORT:8080}
+  # Troca de slot no deploy (a/b): no SIGTERM a API para de aceitar conexão e termina as requisições em andamento
+  # (até 30 s, spring.lifecycle abaixo); o stop_grace_period do compose precisa ser maior que isso.
+  shutdown: graceful
   forward-headers-strategy: none
   tomcat:
     max-swallow-size: 1MB

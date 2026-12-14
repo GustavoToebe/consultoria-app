@@ -28,6 +28,8 @@ services:
       secrets: [gh_token]
     restart: unless-stopped
     mem_limit: 768m
+    # Maior que os 30 s do desligamento gracioso da API (application.yml); o padrão do Docker (10 s) cortaria no meio.
+    stop_grace_period: 35s
     environment:
       # Sem demonstração por padrão (contas e dados fictícios com a mesma senha). Para ligar: SPRING_PROFILES_ACTIVE=docker,demo
       # e COMPOSE_PROFILES=demo no .env (o segundo sobe o serviço `importacao`).
