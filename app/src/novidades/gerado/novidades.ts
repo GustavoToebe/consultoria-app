@@ -67,6 +67,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-satisfacao-passo-a-passo",
+    "data": "2026-12-14",
+    "titulo": "Pesquisa de satisfação em três passos",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Satisfação",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/satisfacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na primeira vez, um passo a passo leva da escolha das áreas ao pedido da avaliação, com a prévia de quantos alunos vão receber.",
+    "corpo": "Pedir a primeira avaliação ficou mais simples.\n\n- Um passo a passo escolhe as áreas, liga a pesquisa e pede a avaliação.\n- Antes de enviar, você vê quantos alunos vão receber o convite.\n- Quem tem o perfil \"Só os próprios alunos\" vê apenas as respostas dos seus alunos e não pede nem muda a pesquisa da consultoria; o botão fica desabilitado e explica o motivo.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-telas-mais-rapidas",
     "data": "2026-12-14",
     "titulo": "O painel abre e atualiza mais rápido",
