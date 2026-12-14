@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Copy, ExternalLink } from 'lucide-react-native';
+import { CircleCheck, Copy, ExternalLink, KeyRound, LockOpen, LogOut, QrCode, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 
@@ -17,6 +17,7 @@ import { CodigoQr } from '../../ui/CodigoQr';
 import { Carregando, MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
@@ -165,10 +166,10 @@ export function VerificacaoEmDuasEtapas() {
           <View style={estilos.colunas}>
             <View style={estilos.colunaDoPasso}>
           <Texto variante="secao" nivel={3}>1. Adicione ao autenticador</Texto>
-          <Texto variante="suave">
-            Escaneie o QR code com o aplicativo (Google Authenticator, Microsoft Authenticator, Authy…). No próprio celular, use o botão
-            Abrir no autenticador ou digite o segredo.
-          </Texto>
+          <ListaComIcones itens={[
+            { icone: QrCode, texto: 'Escaneie o QR code com o aplicativo (Google Authenticator, Microsoft Authenticator, Authy…).' },
+            { icone: Smartphone, texto: Platform.OS === 'web' ? 'No próprio celular, digite o segredo no aplicativo.' : 'No próprio celular, use o botão Abrir no autenticador ou digite o segredo.' },
+          ]} />
           <View style={estilos.centro}>
             <CodigoQr conteudo={preparacao.otpauthUri} tamanho={200} descricao="QR code para o aplicativo autenticador" />
           </View>
@@ -187,7 +188,10 @@ export function VerificacaoEmDuasEtapas() {
             </View>
             <View style={estilos.colunaDoPasso}>
           <Texto variante="secao" nivel={3}>2. Confirme o código</Texto>
-          <Texto variante="suave">Ao ativar, as outras sessões abertas com a sua conta são encerradas. Esta continua.</Texto>
+          <ListaComIcones itens={[
+            { icone: LogOut, texto: 'Ao ativar, as outras sessões abertas com a sua conta são encerradas.' },
+            { icone: CircleCheck, texto: 'Esta sessão continua aberta.' },
+          ]} />
           <Campo rotulo="Código de 6 dígitos" valor={codigo} aoMudar={setCodigo} numerico inputMode="numeric"
             autoComplete="one-time-code" onSubmitEditing={ativar} />
           {erro ? <MensagemErro texto={erro} /> : null}
@@ -204,10 +208,11 @@ export function VerificacaoEmDuasEtapas() {
       {etapa === 'desativar' ? (
         <>
           <Texto variante="secao" nivel={3}>Desativar a verificação</Texto>
-          <Texto variante="suave">
-            Informe a senha e um código do aplicativo (ou de recuperação). O login volta a pedir só a senha, e as outras sessões
-            abertas com a sua conta são encerradas.
-          </Texto>
+          <ListaComIcones itens={[
+            { icone: KeyRound, texto: 'Informe a senha e um código do aplicativo (ou de recuperação).' },
+            { icone: LockOpen, texto: 'O login volta a pedir só a senha.' },
+            { icone: LogOut, texto: 'As outras sessões abertas com a sua conta são encerradas.' },
+          ]} />
           <CampoSenha rotulo="Senha atual" valor={senha} aoMudar={setSenha} autoComplete="current-password" />
           <Campo rotulo="Código" valor={codigo} aoMudar={setCodigo} autoComplete="one-time-code" autoCapitalize="none" />
           {erro ? <MensagemErro texto={erro} /> : null}

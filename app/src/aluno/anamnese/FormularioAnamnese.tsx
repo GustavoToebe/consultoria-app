@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { Asterisk, Save } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -16,6 +17,7 @@ import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { textoDoErro } from '../../ui/erros';
@@ -149,7 +151,10 @@ export function FormularioAnamnese({ anamnese, rascunho, recarregar }: {
       {leitura ? <Texto variante="suave">{atual.enviadaEm ? `Enviada em ${dataHoraParaTela(atual.enviadaEm)}. Para mudar alguma resposta, fale com seu treinador.` : 'Só consulta.'}</Texto> : null}
       {(leitura ? atual.modelo.instrucoes.length > 0 : paginas.posicao === 0) ? <Cartao titulo="Instruções">
         {atual.modelo.instrucoes.map((texto, i) => <Texto key={i}>{texto}</Texto>)}
-        {!leitura ? <Texto variante="pequeno">* Campos obrigatórios. O rascunho fica salvo neste aparelho; pode responder aos poucos.</Texto> : null}
+        {!leitura ? <ListaComIcones itens={[
+          { icone: Asterisk, texto: 'Os campos com * são obrigatórios.' },
+          { icone: Save, texto: 'O rascunho fica salvo neste aparelho; pode responder aos poucos.' },
+        ]} /> : null}
       </Cartao> : null}
       <ContextoDeFotos.Provider value={fotos.controle}>
         {leitura ? <QuestionarioAtualizacao modelo={atual.modelo} respostas={respostas} />

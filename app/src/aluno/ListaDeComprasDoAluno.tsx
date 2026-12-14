@@ -1,4 +1,4 @@
-import { FileDown, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import { Calculator, FileDown, Pencil, Plus, SlidersHorizontal, Smartphone, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -56,6 +56,7 @@ import { IconeBotao } from '../ui/IconeBotao';
 import { ListaDeLinhas } from '../ui/LinhaDaLista';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { LinhaDeCompra } from '../ui/LinhaDeCompra';
+import { ListaComIcones } from '../ui/ListaComIcones';
 import { EscolhasDaLista } from '../ui/ListaDeCompras';
 import { NoPlano } from '../ui/NoPlano';
 import { Texto } from '../ui/Texto';
@@ -152,8 +153,10 @@ export function ListaDeComprasDoAluno({
           ) : null}
           <Botao rotulo="Adicionar item" tipo="acao" Icone={Plus} aoTocar={() => setEdicao({ tipo: 'avulso', item: null })} />
         </LinhaDeAcoes>
-        <Texto variante="suave">{NOTA_DA_LISTA_ALUNO}</Texto>
-        <Texto variante="suave">Marcações, ajustes e itens adicionados ficam só neste aparelho e não mudam a dieta.</Texto>
+        <ListaComIcones itens={[
+          { icone: Calculator, texto: NOTA_DA_LISTA_ALUNO },
+          { icone: Smartphone, texto: 'Marcações, ajustes e itens adicionados ficam só neste aparelho e não mudam a dieta.' },
+        ]} />
       </Cartao>
       {grupos.map((g) => (
         <Cartao key={g.chave} cabecalho={<CabecalhoDeGrupo titulo={g.titulo} resumo={contagemDoGrupo(g.itens.length)} />}>

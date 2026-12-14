@@ -18,6 +18,14 @@ export interface ItemComIcone {
   tom?: TomDaLista;
 }
 
+/**
+ * Frases do domínio (tupla `as const`) com um ícone cada, na mesma ordem: o tipo exige um ícone por frase, então frase
+ * nova (ou a menos) no domínio sem ajustar os ícones não compila.
+ */
+export function comIcones<T extends readonly string[]>(textos: T, icones: { readonly [K in keyof T]: LucideIcon }): ItemComIcone[] {
+  return textos.map((texto, i) => ({ icone: (icones as readonly LucideIcon[])[i], texto }));
+}
+
 /** Célula mínima de um item de texto em `colunas="auto"`: ícone, vão e ~28 caracteres por linha. */
 const MINIMO_DA_CELULA_AUTO = 220;
 const MAXIMO_DE_COLUNAS = 4;

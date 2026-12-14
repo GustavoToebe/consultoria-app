@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { FileSpreadsheet } from 'lucide-react-native';
+import { FilePenLine, FileSpreadsheet, ShieldCheck } from 'lucide-react-native';
 
 import { CAMINHO_PLANILHA_COMPLETA } from '../../dominio/planilhaCompleta';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -8,6 +8,7 @@ import { Abas } from '../../ui/Abas';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Cartao } from '../../ui/Cartao';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { Tela } from '../../ui/Tela';
 import { DicionarioDaImportacao } from './DicionarioDaImportacao';
 import { TelaImportacao } from './TelaImportacao';
@@ -44,11 +45,19 @@ export function PaginaDaImportacao() {
   );
 }
 
+/** As regras da planilha completa, uma por item (14/12, lista com ícones). */
+const REGRAS_DA_PLANILHA_COMPLETA: readonly ItemComIcone[] = [
+  { icone: ShieldCheck, texto: 'Nada é gravado antes de Confirmar importação.' },
+  { icone: FilePenLine, texto: 'Treinos e dietas entram em rascunho.' },
+];
+
 /** Aba Planilha completa: o que ela faz e a entrada para o assistente (tela inteira, `/treinador/importacao/planilha-completa`). */
 function PlanilhaCompleta() {
   return (
     // A ação no cabeçalho do cartão, à direita: o cartão ocupa a largura toda (sem faixa vazia ao lado do texto).
-    <Cartao titulo="Planilha completa" descricao="Migre alunos com pesos, treinos e dietas de outra plataforma de uma vez. Nada é gravado antes de Confirmar importação; treinos e dietas entram em rascunho."
-      acoes={<Botao rotulo="Importar planilha completa" Icone={FileSpreadsheet} aoTocar={() => router.push(CAMINHO_PLANILHA_COMPLETA as Href)} />}>{null}</Cartao>
+    <Cartao titulo="Planilha completa" descricao="Migre alunos com pesos, treinos e dietas de outra plataforma de uma vez."
+      acoes={<Botao rotulo="Importar planilha completa" Icone={FileSpreadsheet} aoTocar={() => router.push(CAMINHO_PLANILHA_COMPLETA as Href)} />}>
+      <ListaComIcones itens={REGRAS_DA_PLANILHA_COMPLETA} />
+    </Cartao>
   );
 }

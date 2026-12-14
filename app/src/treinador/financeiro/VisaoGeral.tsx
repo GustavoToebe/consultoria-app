@@ -1,4 +1,5 @@
 import { useFocusEffect } from 'expo-router';
+import { CalendarRange, Filter, Receipt, Scale } from 'lucide-react-native';
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -8,6 +9,7 @@ import {
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
 import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
@@ -26,9 +28,11 @@ import { textoDoErro } from '../../ui/erros';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { GraficoBarras } from '../../ui/GraficoBarras';
 import { ItemDeLista } from '../../ui/ItemDeLista';
+import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
@@ -235,6 +239,9 @@ function LinhaDeBlocos({ nome, minimo, preencher = false, children }: { nome: st
 function ComoCalculamos() {
   const { cores, bordas } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
+  // A lista dos limites decide as colunas pela área da `Tela` (já medida no 1º desenho; o cartão ocupa a área toda), não
+  // pela largura medida aqui, que é 0 até o `onLayout` e faria a lista saltar de 1 coluna para várias.
+  const area = useAreaDaTela();
   const colunas = largura >= 2000 ? 4 : largura >= 1200 ? 3 : largura >= LARGURA_GLOSSARIO_DUAS ? 2 : 1;
   const celula = colunas > 1 ? (largura - VAO_GLOSSARIO * (colunas - 1)) / colunas : undefined;
   return (
@@ -250,7 +257,7 @@ function ComoCalculamos() {
       <View style={{ height: bordas.bloco, backgroundColor: cores.divisor }} />
       <View style={estilos.limites}>
         <Texto variante="subtitulo" nivel={3}>Períodos e limites dos dados</Texto>
-        {LIMITES_DOS_DADOS.map((t) => <Texto key={t} variante="suave">{t}</Texto>)}
+        <ListaComIcones itens={LIMITES_COM_ICONE} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       </View>
     </>
   );
@@ -315,7 +322,7 @@ function Inadimplencia({ painel, venceuNoPeriodo }: {
         <Texto variante="destaque" numerico>{i.percentual}</Texto>
         {venceu ? <Texto numerico>{venceu}</Texto> : null}
       </View>
-      {venceu ? <Texto variante="suave" style={estilos.textoCorrido}>{NOTA_VENCEU_NO_PERIODO}</Texto> : null}
+      {venceu ? <View style={estilos.textoCorrido}><ListaComIcones itens={DO_VENCEU_NO_PERIODO} /></View> : null}
     </Cartao>
   );
 }
@@ -333,6 +340,10 @@ const MINIMO_CARTAO = 360;
 /** O glossário passa a duas colunas quando cada uma tem ao menos ~270 px: a explicação não quebra palavra a palavra. */
 const LARGURA_GLOSSARIO_DUAS = 560;
 const VAO_GLOSSARIO = espaco(3);
+/** Os `LIMITES_DOS_DADOS`, na ordem do domínio: geradas, resultado do mês e o filtro "Meus" (14/12, `ui/ListaComIcones`). */
+const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt, Scale, Filter]);
+/** A `NOTA_VENCEU_NO_PERIODO`: o que entra neste número e como ele difere do cartão Vencidas. */
+const DO_VENCEU_NO_PERIODO = comIcones(NOTA_VENCEU_NO_PERIODO, [CalendarRange, Receipt]);
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
@@ -347,7 +358,7 @@ const estilos = StyleSheet.create({
   glossario: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO_GLOSSARIO, rowGap: espaco(2) },
   definicao: { gap: espaco(0.5) },
   inteira: { width: '100%' },
-  limites: { gap: espaco(1), maxWidth: LARGURA_FORMULARIO },
+  limites: { gap: espaco(1.5) },
   textoCorrido: { maxWidth: LARGURA_FORMULARIO },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   caber: { flexShrink: 1, maxWidth: '100%' },

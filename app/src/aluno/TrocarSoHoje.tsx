@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Search } from 'lucide-react-native';
+import { ArrowLeftRight, CalendarCheck, History, Search } from 'lucide-react-native';
 import { useState } from 'react';
 
 import type { ExercicioParaTroca, ExercicioPlano } from '../api/tipos';
@@ -11,6 +11,7 @@ import { Botao } from '../ui/Botao';
 import { Folha } from '../ui/Folha';
 import { GradeDeOpcoes } from '../ui/GradeDeOpcoes';
 import { IconeBotao } from '../ui/IconeBotao';
+import { ListaComIcones } from '../ui/ListaComIcones';
 import { OpcaoCartao } from '../ui/OpcaoCartao';
 import { Texto } from '../ui/Texto';
 import { FolhaDeBuscaDeExercicio } from './FolhaDeBuscaDeExercicio';
@@ -74,7 +75,10 @@ export function TrocarSoHoje({ principal, doDia, podeTrocar, aoEscolher, outroDi
         <Folha visivel titulo={`Trocar ${so}`} aoFechar={() => setAberta(null)}>
           {podeTrocar ? (
             <>
-              <Texto variante="suave">Vale só para {outroDia ? `o dia ${outroDia}` : 'hoje'}: o plano não muda. Séries, cargas e recordes passam a ser do exercício escolhido.</Texto>
+              <ListaComIcones itens={[
+                { icone: CalendarCheck, texto: `Vale só para ${outroDia ? `o dia ${outroDia}` : 'hoje'}: o plano não muda.` },
+                { icone: History, texto: 'Séries, cargas e recordes passam a ser do exercício escolhido.' },
+              ]} />
               <GradeDeOpcoes rotulo="Exercício do dia">
                 <OpcaoCartao
                   titulo={principal.nome}

@@ -120,7 +120,8 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
         await expect(page.getByRole('heading', { level: 2, name: 'Técnica' })).toBeVisible();
         // cabeçalho de coleção (23/11): "Coleção N" pela ordem, a vazia também; "Sem coleção" sem número.
         expect(await secoes(page)).toEqual(['Coleção 1: Técnica, 6 vídeos', 'Coleção 2: Alimentação, 1 vídeo', 'Coleção: Mobilidade, 0 vídeos', 'Sem coleção, 1 vídeo']);
-        await expect(page.getByText('O aluno vê as coleções nesta ordem, com os vídeos numerados. Coleção sem vídeo publicado não aparece para ele.')).toBeVisible();
+        await expect(page.getByText('O aluno vê as coleções nesta ordem, com os vídeos numerados.', { exact: true })).toBeVisible();
+        await expect(page.getByText('Coleção sem vídeo publicado não aparece para ele.', { exact: true })).toBeVisible();
         // O botão "Coleções" do topo saiu (D3); só o "Novo vídeo" fica no cabeçalho.
         await expect(page.getByRole('button', { name: 'Coleções', exact: true })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Novo vídeo' })).toBeVisible();

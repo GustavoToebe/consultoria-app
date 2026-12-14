@@ -1,9 +1,10 @@
 import { useFocusEffect } from 'expo-router';
+import { CircleCheck, Hand, Undo2 } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import type { ConferenciaDePagamento } from '../../api/financeiroTipos';
 import { listarConferencias, marcarConferido } from '../../api/rotas';
-import { rotuloDoMotivoDaConferencia, TEXTO_NADA_E_BAIXADO } from '../../dominio/financeiro';
+import { ITENS_NADA_E_BAIXADO, rotuloDoMotivoDaConferencia, TEXTO_NADA_E_BAIXADO } from '../../dominio/financeiro';
 import { centavosParaTela, dataHoraParaTela } from '../../dominio/formatos';
 import { rotuloDoProvedor } from '../../dominio/kiwify';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
@@ -17,10 +18,14 @@ import { MensagemErro } from '../../ui/Estados';
 import { codigoApi, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { ItemDeLista } from '../../ui/ItemDeLista';
+import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+
+/** Na folha do pagamento, uma regra por item; no cartão segue a frase juntada (`TEXTO_NADA_E_BAIXADO`) como descrição. */
+const O_QUE_FAZER = comIcones(ITENS_NADA_E_BAIXADO, [Hand, CircleCheck, Undo2]);
 
 /**
  * "Pagamentos para conferir (N)": pagamentos que a InfinitePay ou a Kiwify (D19, coluna "Origem") avisaram e o app não baixou sozinho (cobrança já cancelada
@@ -126,7 +131,7 @@ export function CartaoDeConferencias({ podeAlterar }: { podeAlterar: boolean }) 
             </CamposEmLinha>
             {/* Sem aluno casado, o id da venda é o jeito de achá-la no painel do provedor. */}
             {detalhe.idExterno ? <CampoLeitura rotulo="Venda no provedor" valor={detalhe.idExterno} /> : null}
-            <Texto variante="suave">{TEXTO_NADA_E_BAIXADO}</Texto>
+            <ListaComIcones itens={O_QUE_FAZER} />
           </View>
         </Folha>
       ) : null}

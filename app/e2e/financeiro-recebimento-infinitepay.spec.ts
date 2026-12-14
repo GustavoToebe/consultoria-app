@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { TEXTO_CHAVE_DO_RECEBIMENTO } from '../src/dominio/financeiro';
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import {
@@ -75,7 +76,7 @@ for (const [largura, altura] of [[1366, 768], [2560, 1080], [390, 844]] as const
     await expect(passos).toHaveText(['InfiniteTag', 'API Key (opcional)', 'Parcelamento no cartão']);
     // A frase da chave logo embaixo do campo; o motivo do "Você" junto do parcelamento.
     const campoDaChave = page.getByLabel('API Key (opcional)', { exact: true });
-    const frase = cartao.getByText('Sem a chave o link pode ser pago mais de uma vez e não vence; com a chave o link vale para um pagamento e 30 dias.');
+    const frase = cartao.getByText(TEXTO_CHAVE_DO_RECEBIMENTO);
     const doCampo = await caixa(campoDaChave);
     expect((await caixa(frase)).y - (doCampo.y + doCampo.height)).toBeLessThan(24);
     await expect(cartao.getByText('Precisa da chave de API para valer.')).toBeVisible();

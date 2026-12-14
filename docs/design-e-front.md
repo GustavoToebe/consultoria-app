@@ -763,6 +763,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   | Por que o botão está apagado | `Botao` `motivo` | **Colado embaixo do botão**, no mesmo alinhamento dele |
   | Por que uma opção está apagada | `OpcaoEscolha.motivo` | Embaixo do grupo |
   | Resumo de uma lista ou seção | `Texto` `suave` na faixa do `Cartao` | Na faixa, nunca solto no corpo |
+  | Explicação de 2+ ideias (como funciona, regras) | `ListaComIcones` (4.20) | No corpo, junto do que explica; o resumo do cartão continua na faixa (`descricao`) |
 
 - **Estrutura:** uma mensagem por motivo, uma vez. O mesmo texto não aparece como aviso e como `motivo` ao mesmo
   tempo. Legenda nunca fica solta entre dois blocos: ela pertence ao campo, ao grupo ou à faixa que descreve.
@@ -1263,6 +1264,16 @@ lado a lado (contêiner de 480 × 240 ou mais, colunas de 200 px ou mais; grade 
 rolar ficam de fora), a base desenhada de cada coluna fica a no máximo 24 px da base do contêiner. Tela ainda não
 corrigida fica em `COLUNAS_PENDENTES` (`sem-faixa-vazia/rotas.ts`): a medida vai para a tabela e as anotações, sem
 reprovar; a correção tira o nome de lá.
+
+### 4.20 Texto explicativo em lista com ícones (Gustavo, 14/12/2026; plano `docs/planos/lista-com-icones-global-14-12.md`)
+
+Texto explicativo de 2+ ideias (D17) não vai mais como texto corrido no painel nem no app do aluno: vira `ui/ListaComIcones` (a peça nasceu no "Quem recebe e por onde" dos Lembretes e é única, sem segundo componente).
+- Uma ideia por item, frase curta, ícone lucide que ajude a reconhecer (sempre `aria-hidden`); texto pode levar link (`ReactNode`).
+- `colunas`: 1, 2, 3, 4 ou `'auto'` (precisa de `larguraDisponivel`, a da área já sem folga; o 1º desenho já sai certo, a lista nunca salta de colunas); a última linha divide a largura (`linhasDaGrade`: 5 em 4 colunas = 3 + 2), sem buraco.
+- `titulo` opcional (rótulo acima, grupo nomeado para o leitor de tela). `tom` `neutro` (padrão), `aviso` ou `perigo` pinta só o ícone, por item ou pela lista.
+- Fora da regra: texto jurídico e de LGPD/privacidade (quem vê o dado, consentimento, cuidado com o arquivo exportado: fica corrido), texto escrito pelo treinador, ajuda de campo (`Campo` `ajuda`), `DicaDeTexto` (ⓘ), placeholder, PDF, estado vazio curto, erro e confirmação (`Alerta`, `PainelConfirmacao`), `descricao` do cabeçalho (ⓘ), o resumo na `descricao` do `Cartao` (P5: fica na faixa) e subtítulo de 1 linha.
+- Fonte única: quando a mesma explicação aparece corrida em outro lugar (ajuda do campo, `descricao` do cartão, ⓘ), o domínio guarda as frases num array `as const` e a frase corrida é a junção (`join(' ')`); a tela monta os itens com `comIcones(frases, ícones)`, que não compila com um ícone a mais ou a menos.
+- Tela nova já nasce assim; onde a conversão foi duvidosa, a lista está marcada `[duvidoso]` em `docs/planos/textos-explicativos-lista-com-icones-14-12.md`.
 
 ## 5. Os problemas de design que estamos resolvendo
 

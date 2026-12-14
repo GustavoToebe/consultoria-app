@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react-native';
+import { Archive, Check, ChevronDown, Layers } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -13,10 +13,16 @@ import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { useAviso } from '../ui/Aviso';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
+import { ListaComIcones, type ItemComIcone } from '../ui/ListaComIcones';
 import { Selo } from '../ui/Selo';
 import { coresDaSelecao } from '../ui/selecao';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+
+const SOBRE_A_TROCA: readonly ItemComIcone[] = [
+  { icone: Layers, texto: 'A troca vale para o treino, a dieta e a mobilidade.' },
+  { icone: Archive, texto: 'Planos antigos abrem só para consulta.' },
+];
 
 const periodoDa = (p: { inicio: string | null; fim: string | null }) => periodoCurto(p, hojeIso());
 
@@ -85,7 +91,7 @@ export function SeletorPlano({ rotulo, soComVarios }: { rotulo: string | null; /
       </Pressable>
       {aberto ? (
         <Folha visivel titulo="Trocar de plano" aoFechar={() => setAberto(false)}>
-          <Texto variante="suave">A troca vale para o treino, a dieta e a mobilidade. Planos antigos abrem só para consulta.</Texto>
+          <ListaComIcones itens={SOBRE_A_TROCA} />
           {pastas.map((p) => {
             const selecionada = p.id === emUso?.id;
             return (

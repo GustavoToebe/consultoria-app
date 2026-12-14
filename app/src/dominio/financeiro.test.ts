@@ -691,8 +691,8 @@ describe('informacaoDaCobranca (celular sem o "Pagar")', () => {
 describe('juros do parcelamento', () => {
   it('os textos e as duas escolhas, Aluno primeiro (o padrão)', () => {
     expect(TITULO_JUROS_DO_PARCELAMENTO).toBe('Quem paga os juros do parcelamento');
-    expect(TEXTO_JUROS_DO_PARCELAMENTO).toBe('Aluno: ele paga os juros quando parcela no cartão. Você: você absorve os juros do parcelamento.');
-    expect(TEXTO_JUROS_DO_PARCELAMENTO).not.toMatch(/\d/);
+    expect(TEXTO_JUROS_DO_PARCELAMENTO.join(' ')).toBe('Aluno: ele paga os juros quando parcela no cartão. Você: você absorve os juros do parcelamento.');
+    for (const t of TEXTO_JUROS_DO_PARCELAMENTO) expect(t).not.toMatch(/\d/);
     expect(OPCOES_DE_JUROS).toEqual([{ valor: 'ALUNO', rotulo: 'Aluno' }, { valor: 'TREINADOR', rotulo: 'Você' }]);
     expect(MOTIVO_JUROS_SEM_CHAVE).toBe('Precisa da chave de API para valer.');
   });
@@ -866,7 +866,7 @@ describe('sem boleto', () => {
       ...LIMITES_DOS_DADOS,
       AVISO_LIQUIDO,
       TEXTO_COMBINE_COM_O_TREINADOR,
-      TEXTO_JUROS_DO_PARCELAMENTO,
+      ...TEXTO_JUROS_DO_PARCELAMENTO,
       TEXTO_RECEBIMENTO_ONLINE,
       TEXTO_SEM_CONFIGURAR_O_RECEBIMENTO,
       TEXTO_CHAVE_DO_RECEBIMENTO,

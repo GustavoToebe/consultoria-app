@@ -1,5 +1,5 @@
 import * as DocumentPicker from 'expo-document-picker';
-import { ArrowLeft, FileText, FileUp, Sparkles } from 'lucide-react-native';
+import { ArrowLeft, Eye, FileText, FileUp, Sparkles } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
@@ -26,6 +26,7 @@ import { PainelDeTags } from '../../ui/editor/PainelDeTags';
 import { Alerta, MensagemErro } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { useGuardaDeSaida, useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
@@ -476,7 +477,10 @@ export function EditorModeloDeContrato({
             </View>
           ) : (
             <View style={estilos.listaProntos}>
-              <Texto variante="suave">Traga o texto de um arquivo ou cole. Você confere a prévia antes; nada é salvo até “Salvar modelo”.</Texto>
+              <ListaComIcones itens={[
+                { icone: FileUp, texto: 'Traga o texto de um arquivo ou cole.' },
+                { icone: Eye, texto: 'Você confere a prévia antes; nada é salvo até “Salvar modelo”.' },
+              ]} />
               <OpcaoDeModelo titulo="Word (.docx)" descricao="Traz títulos, negrito, listas e as #TAGS# do documento Word." desabilitado={!!importando} aoEscolher={() => void lerArquivo('docx')} />
               <OpcaoDeModelo titulo="PDF" descricao="Lê o texto de um PDF de até 30 páginas. PDF escaneado (imagem) não tem texto para trazer." desabilitado={!!importando} aoEscolher={() => void lerArquivo('pdf')} />
               <OpcaoDeModelo titulo="Colar texto" descricao="Cole o texto do Word, Google Docs, PDF ou WhatsApp e veja a prévia antes de trazer." desabilitado={!!importando} aoEscolher={() => { setErroDoArquivo(null); setImportar('colar'); }} />

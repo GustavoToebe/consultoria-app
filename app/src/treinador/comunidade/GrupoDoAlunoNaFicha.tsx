@@ -1,4 +1,5 @@
 import { codigoApi } from '@plataforma/web';
+import { Replace, UsersRound } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { atribuirPod, listarPods } from '../../api/comunidade';
@@ -13,6 +14,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { LinhaDeDado } from '../../ui/ListaDeDados';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
@@ -71,9 +73,10 @@ function FolhaDoGrupo({ aluno, aoAlterar, aoFechar }: { aluno: AlunoDetalhe; aoA
         </LinhaDeAcoes>
       }>
       {recusa ? <Alerta tom="perigo" texto={recusa} /> : null}
-      <Texto variante="suave">
-        {`Em qual grupo ${nome} fica. Cada aluno está em um grupo só: escolher outro substitui o atual.`}
-      </Texto>
+      <ListaComIcones itens={[
+        { icone: UsersRound, texto: `Em qual grupo ${nome} fica.` },
+        { icone: Replace, texto: 'Cada aluno está em um grupo só: escolher outro substitui o atual.' },
+      ]} />
       {pods.erro ? (
         <MensagemErro texto={textoDoErro(pods.erro)} erro={pods.erro} tentarDeNovo={pods.recarregar} />
       ) : !pods.dados ? (

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ExternalLink, FolderInput, FolderMinus, Pencil, Plus, Trash2 } from 'lucide-react-native';
+import { ArrowDown, ArrowUp, EyeOff, ExternalLink, FolderInput, FolderMinus, List, Pencil, Plus, Trash2 } from 'lucide-react-native';
 import { Fragment, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -25,6 +25,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { Grade } from '../../ui/Grade';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
@@ -34,7 +35,10 @@ import { SecaoDaColecao } from './SecaoDaColecao';
 import type { VideosDaEquipe } from './useVideosDaEquipe';
 
 /** O que o aluno vê (D3): fica numa linha logo abaixo das abas, no lugar da folha "Coleções" que saiu. */
-export const TEXTO_DA_ORDEM_DO_ALUNO = 'O aluno vê as coleções nesta ordem, com os vídeos numerados. Coleção sem vídeo publicado não aparece para ele.';
+const ORDEM_DO_ALUNO: ItemComIcone[] = [
+  { icone: List, texto: 'O aluno vê as coleções nesta ordem, com os vídeos numerados.' },
+  { icone: EyeOff, texto: 'Coleção sem vídeo publicado não aparece para ele.' },
+];
 /** 16 px entre os cartões da grade (o vão também guarda a linha guia do arrastar). */
 const VAO_DA_GRADE = espaco(2);
 
@@ -85,7 +89,7 @@ export function ListaDosVideos({ v, podePublicar, area, aoComentarios, aoAbrirFo
 
       {v.agrupar ? (
         <View style={estilos.barra}>
-          <Texto variante="suave" style={estilos.explicacao}>{TEXTO_DA_ORDEM_DO_ALUNO}</Texto>
+          <View style={estilos.explicacao}><ListaComIcones itens={ORDEM_DO_ALUNO} /></View>
           {/* Filtro por coleção no painel lateral (`docs/planos/filtros-laterais.md`) e o Selecionar ao lado, na mesma linha. */}
           {/* Sem coleção nenhuma, filtrar e mover para coleção não têm o que oferecer. */}
           {todas.length && colecoes.length ? (
