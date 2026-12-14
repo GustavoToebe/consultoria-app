@@ -222,5 +222,7 @@ export function pacoteNoFormatoAtual(v: unknown): v is PacoteSalvo {
   if (p.treino === null) return true;
   if (!objeto(p.treino) || !objeto(p.treino.conteudo)) return false;
   const c = p.treino.conteudo;
-  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao);
+  // Treino por semanas: cada semana também passa pela sessão (sem isto um pacote só com semanas passaria vazio).
+  return (c.metodologia == null || (objeto(c.metodologia) && metodologia(c.metodologia.configuracao))) && lista(c.sessoes, sessao)
+    && (c.semanas == null || lista(c.semanas, (w) => objeto(w) && lista(w.sessoes, sessao)));
 }

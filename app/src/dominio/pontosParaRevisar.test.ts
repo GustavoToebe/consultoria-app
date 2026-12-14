@@ -98,6 +98,11 @@ describe('pontosDoPlano', () => {
     expect(pontosDoPlano(plano).map((p) => p.texto)).toEqual(['A · Série 1 sem descanso', 'A · Série 3 sem descanso', 'B · Série 1 sem descanso', 'C · Série 1 sem descanso']);
     expect(pontosDoPlano(plano)[3].sessaoIndice).toBe(1);
   });
+
+  it('treino por semanas: os pontos de todas as semanas, com o caminho da semana', () => {
+    const plano = { sessoes: [], semanas: [{ sessoes: [sessao('s1', [exercicio('e1', 'A', [serie('a', 60)])])] }, { sessoes: [sessao('s2', [exercicio('e2', 'B', [pendente('b')])])] }] };
+    expect(pontosDoPlano(plano)).toEqual([expect.objectContaining({ sessaoUid: 's2', sessaoIndice: 0, caminho: 'semanas[1].sessoes[0].exercicios[0].series[0].descansoSegundos' })]);
+  });
 });
 
 describe('textoDosPontos', () => {

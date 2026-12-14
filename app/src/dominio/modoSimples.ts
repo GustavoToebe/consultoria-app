@@ -2,6 +2,7 @@ import type { Cardio, Carga, Configuracao, ConteudoTreino, ExercicioPlano, Serie
 import { DESCANSO_MAXIMO_SEGUNDOS, duplicarSerie, LIMITE_SERIES, novaSerie, sessaoComUidsNovos } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from './metodologia';
 import { mensagemDaCargaFixa, RIR_MAXIMO, VALOR_KG_MAXIMO } from './validacaoDeSerie';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * Modo simples do editor de treino (`docs/planos/modo-simples-do-editor.md`): uma linha "4 × 8 a 10, 90 s" por exercício
@@ -291,8 +292,8 @@ export interface ExercicioAvancado {
 }
 
 /** Os exercícios do plano que não cabem no simples, com o porquê: o aviso de "voltar ao simples". */
-export function avancadosDoPlano(conteudo: Pick<ConteudoTreino, 'sessoes'>, config: Configuracao | null | undefined): ExercicioAvancado[] {
-  return conteudo.sessoes.flatMap((sessao) =>
+export function avancadosDoPlano(conteudo: Pick<ConteudoTreino, 'sessoes'> & Partial<Pick<ConteudoTreino, 'semanas'>>, config: Configuracao | null | undefined): ExercicioAvancado[] {
+  return todasAsSessoes(conteudo).flatMap((sessao) =>
     sessao.exercicios.flatMap((ex) => {
       const motivos = motivosAvancados(ex, config);
       return motivos.length ? [{ sessaoUid: sessao.uid, exercicioUid: ex.uid, nome: ex.nome, motivos }] : [];

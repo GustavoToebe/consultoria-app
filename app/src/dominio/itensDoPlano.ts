@@ -3,6 +3,7 @@ import { dataCurta, diaDaSemanaIso } from './formatos';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { nomeNormalizadoDeItem } from './respostasAtualizacao';
 import { secoesDaDieta } from './variacoesDaDieta';
+import { todasAsSessoes } from './semanasDoTreino';
 
 /**
  * Lista da pergunta ITENS_DO_PLANO montada NO APARELHO (funciona sem internet), pelo pacote salvo e pelos registros locais.
@@ -52,7 +53,7 @@ function alimentos(entrada: EntradaDosItens): ItemDaLista[] {
 
 /** Exercícios principais do treino (as alternativas não têm uid). */
 function exercicios(entrada: EntradaDosItens): ItemDaLista[] {
-  return umPorNome((entrada.treino?.conteudo.sessoes ?? []).flatMap((s) => s.exercicios ?? []));
+  return umPorNome(todasAsSessoes(entrada.treino?.conteudo).flatMap((s) => s.exercicios ?? []));
 }
 
 /**
@@ -73,7 +74,7 @@ function diasTreinados(entrada: EntradaDosItens): ItemDaLista[] {
     }
   }
   if (sessoesPorDia.size === 0) return DIAS_POR_EXTENSO.map((nome, i) => ({ id: String(i + 1), nome }));
-  const nomesDasSessoes = new Map((entrada.treino?.conteudo.sessoes ?? []).filter((s) => s.nome?.trim()).map((s) => [s.uid, s.nome.trim()] as const));
+  const nomesDasSessoes = new Map(todasAsSessoes(entrada.treino?.conteudo).filter((s) => s.nome?.trim()).map((s) => [s.uid, s.nome.trim()] as const));
   return [...sessoesPorDia.keys()].sort().map((dia) => {
     const nomes = [...new Set([...(sessoesPorDia.get(dia) ?? [])].map((uid) => nomesDasSessoes.get(uid)).filter((n): n is string => !!n))];
     return { id: dia, nome: nomes.length ? `${rotuloDoDia(dia)} · ${nomes.join(', ')}` : rotuloDoDia(dia) };

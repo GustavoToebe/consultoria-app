@@ -14,6 +14,7 @@ import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Texto } from '../ui/Texto';
 import { caminhoDaSessao } from './useSessaoDoDia';
+import { todasAsSessoes } from '../dominio/semanasDoTreino';
 
 export interface TreinoEmAndamento {
   sessao: Sessao;
@@ -33,7 +34,7 @@ export function useTreinoEmAndamento(versaoId: string | null, conteudo: Conteudo
   if (!retornoHabilitado || !versaoId || !conteudo) return null;
   const sessao = treinoEmAndamento({
     versaoId,
-    sessoes: conteudo.sessoes,
+    sessoes: todasAsSessoes(conteudo),
     registros,
     hoje,
     concluidaHoje: (uid) => !!sessaoConcluidaDe(versaoId, uid, hoje)?.concluida,

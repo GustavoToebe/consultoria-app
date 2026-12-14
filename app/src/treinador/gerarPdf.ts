@@ -12,6 +12,7 @@ import { documentoCargas } from '../pdf/pdfCargas';
 import { documentoDieta, type DadosPdfDieta } from '../pdf/pdfDieta';
 import { documentoMobilidade } from '../pdf/pdfMobilidade';
 import { documentoTreino } from '../pdf/pdfTreino';
+import { todasAsSessoes } from '../dominio/semanasDoTreino';
 
 /**
  * PDF de um plano para o treinador: a versão publicada mais recente (o que o aluno vê). Plano nunca publicado sai
@@ -59,7 +60,7 @@ export async function gerarPdfDoPlano(tipo: TipoPlano, plano: PlanoResumo, rascu
 export async function treinosDoAluno(alunoId: string): Promise<{ plano: PlanoResumo; sessoes: Sessao[] }[]> {
   const planos = (await listarPlanos('treino', alunoId)).filter((p) => p.versaoPublicada > 0);
   const versoes = await Promise.all(planos.map((p) => versaoPlano<unknown>('treino', p.id, p.versaoPublicada).catch(() => null)));
-  return planos.map((plano, i) => ({ plano, sessoes: versoes[i] ? normalizarTreino(versoes[i].conteudo).sessoes : [] }));
+  return planos.map((plano, i) => ({ plano, sessoes: versoes[i] ? todasAsSessoes(normalizarTreino(versoes[i].conteudo)) : [] }));
 }
 
 /** Sessões dos treinos publicados do aluno (por uid), para o relatório mostrar "Quarta - Pernas" e a ordem da semana. */

@@ -54,7 +54,11 @@ export function pontosDaSessao(s: Sessao, indice: number): PontoParaRevisar[] {
   });
 }
 
-export function pontosDoPlano(c: Pick<ConteudoTreino, 'sessoes'>): PontoParaRevisar[] {
+/** Do plano inteiro: com semanas, de todas, com o caminho `semanas[w].sessoes[i]…` (o `sessaoIndice` é o da semana). */
+export function pontosDoPlano(c: Pick<ConteudoTreino, 'sessoes' | 'semanas'>): PontoParaRevisar[] {
+  if (c.semanas?.length) {
+    return c.semanas.flatMap((w, k) => (w.sessoes ?? []).flatMap((s, i) => pontosDaSessao(s, i).map((p) => ({ ...p, caminho: `semanas[${k}].${p.caminho}` }))));
+  }
   return c.sessoes.flatMap((s, i) => pontosDaSessao(s, i));
 }
 

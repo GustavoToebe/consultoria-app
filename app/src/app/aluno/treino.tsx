@@ -22,6 +22,7 @@ import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
 import { contagem } from '../../dominio/contagens';
 import { colunasDoTreino, divisaoEscolhida, ondeFicaAMobilidade } from '../../dominio/divisaoDoTreino';
 import { normalizarTreino } from '../../dominio/editorTreino';
+import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida, semanaValida } from '../../dominio/semanasDoTreino';
 import { feitoNaSemana } from '../../dominio/feitoNaSemana';
 import { dataParaTela, diaDaSemana, hojeIso } from '../../dominio/formatos';
 import { dataParaAbrir, detalheDaDivisao, ehDeHoje, letraDaDivisao, TEXTO_PACOTE_RECUSADO } from '../../dominio/inicioDoAluno';
@@ -41,6 +42,7 @@ import { Cartao } from '../../ui/Cartao';
 import { EntradaEmCascata, usePrimeiraLista } from '../../ui/EntradaEmCascata';
 import { textoDoErro } from '../../ui/erros';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { Abas } from '../../ui/Abas';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { Grade } from '../../ui/Grade';
 import { NoPlano } from '../../ui/NoPlano';
@@ -73,7 +75,7 @@ function ConteudoDoTreino() {
   const { temFuncionalidade } = useSessao();
   const faixa = useFaixaDaTela();
   const colunas = colunasDoTreino(faixa);
-  const { divisao: pedida } = useLocalSearchParams<{ divisao?: string }>();
+  const { divisao: pedida, semana: semanaPedida } = useLocalSearchParams<{ divisao?: string; semana?: string }>();
   const animar = usePrimeiraLista(!!pacote);
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
@@ -81,7 +83,13 @@ function ConteudoDoTreino() {
   const hoje = hojeIso();
   const somenteLeitura = !!escolhida;
   const treino = (escolhida ? escolhida.planos.treino : pacote?.pacote.treino) ?? null;
-  const conteudo = treino ? normalizarTreino(treino.conteudo) : null;
+  const completo = treino ? normalizarTreino(treino.conteudo) : null;
+  // Treino por semanas: abre na semana sugerida pela data do início do plano (o da pasta) e troca livre, sem internet; a
+  // escolha fica no endereço (`?semana=`, 1 a 8), como a divisão.
+  const quantas = completo ? quantasSemanas(completo) : 1;
+  const sugerida = semanaSugerida(quantas, treino?.inicio, hoje);
+  const semana = completo && semanaPedida && /^\d+$/.test(semanaPedida) ? semanaValida(completo, Number(semanaPedida) - 1) : sugerida;
+  const conteudo = completo ? daSemana(completo, semana) : null;
   const periodo = treino ? periodoCurto(treino, hoje) : null;
   const versaoMobilidade = mobilidadeParaExibir(mobilidade, escolhida ? { mobilidade: escolhida.planos.mobilidade } : null);
   const mostrarMobilidade = temAbaMobilidade(mobilidade, escolhida ? { mobilidade: escolhida.planos.mobilidade } : null);
@@ -185,6 +193,10 @@ function ConteudoDoTreino() {
       {/* Sem o título do plano (nome de trabalho do treinador, 25/11): o seletor mostra a pasta pelo nome limpo da API e, sem ela, só o período. */}
       {pacote ? <SeletorPlano soComVarios rotulo={treino ? periodo : null} /> : null}
       {somenteLeitura ? <Texto variante="suave">Você está vendo outro plano. Para registrar uma série, volte ao plano em uso.</Texto> : null}
+      {conteudo && treino && quantas > 1 ? (
+        <Abas abas={Array.from({ length: quantas }, (_, i) => ({ valor: String(i + 1), rotulo: rotuloDaSemana(i), ...(i === sugerida ? { detalhe: 'Agora' } : {}) }))}
+          ativa={String(semana + 1)} aoMudar={(v) => router.setParams({ semana: v })} />
+      ) : null}
       {pacote && !treino ? <Vazio titulo="Sem treino" texto={somenteLeitura ? 'Este plano só tem dieta publicada.' : 'Seu treinador ainda não publicou um treino.'} /> : null}
       {conteudo && treino && colunas === 'duas' ? (
         <View style={estilos.colunas}>

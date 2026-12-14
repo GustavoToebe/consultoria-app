@@ -99,6 +99,31 @@ class XpServiceTest {
         assertThat(xp.xp()).isEqualTo(10 + 10 + 10 + 20);
     }
 
+    /**
+     * Treino por semanas: a semana completa é a de UMA semana do plano (a com mais sessões feitas), nunca a união. Semana 1 =
+     * A (seg) e B (qua); Semana 2 = C (seg) e D (qua). C + D completam a Semana 2; A + D não completam nenhuma.
+     */
+    @Test
+    void semanaCompletaComDuasSemanasDoPlanoContaUmaSemanaSo() {
+        UUID treinoC = UUID.randomUUID();
+        UUID treinoD = UUID.randomUUID();
+        PlanoTreinoVersao v = mock(PlanoTreinoVersao.class);
+        when(v.getId()).thenReturn(versaoId);
+        when(v.getConteudo()).thenReturn("{\"sessoes\":[],\"semanas\":["
+                + "{\"sessoes\":[{\"uid\":\"" + treinoA + "\",\"nome\":\"A\",\"diaSemana\":1,\"tipo\":\"TREINO\"},"
+                + "{\"uid\":\"" + treinoB + "\",\"nome\":\"B\",\"diaSemana\":3,\"tipo\":\"TREINO\"}]},"
+                + "{\"sessoes\":[{\"uid\":\"" + treinoC + "\",\"nome\":\"C\",\"diaSemana\":1,\"tipo\":\"TREINO\"},"
+                + "{\"uid\":\"" + treinoD + "\",\"nome\":\"D\",\"diaSemana\":3,\"tipo\":\"TREINO\"}]}]}");
+        when(versoes.findByIdIn(anyCollection())).thenReturn(List.of(v));
+        when(conquistas.findByAlunoIdOrderByConquistadaEmDesc(alunoId)).thenReturn(List.of());
+
+        when(sessoes.sessoesParaXp(alunoId)).thenReturn(List.of(sessao(SEGUNDA, "COMPLETA", treinoC), sessao(QUARTA, "COMPLETA", treinoD)));
+        assertThat(servico(false).doAluno(alunoId).xp()).isEqualTo(10 + 10 + 20);
+
+        when(sessoes.sessoesParaXp(alunoId)).thenReturn(List.of(sessao(SEGUNDA, "COMPLETA", treinoA), sessao(QUARTA, "COMPLETA", treinoD)));
+        assertThat(servico(false).doAluno(alunoId).xp()).isEqualTo(10 + 10);
+    }
+
     @Test
     void planoSemDiaFixoNuncaComemora() {
         PlanoTreinoVersao v = mock(PlanoTreinoVersao.class);

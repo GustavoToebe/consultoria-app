@@ -39,6 +39,17 @@ describe('rotuloDaMudancaNoTreino', () => {
     expect(rotuloDaMudancaNoTreino(antes, { ...antes, sessoes: [...antes.sessoes, sessao('b')] })?.rotulo).toBe('Sessão adicionada');
     expect(rotuloDaMudancaNoTreino(antes, antes)).toBeNull();
   });
+
+  test('treino por semanas: semana adicionada e removida, e a série mudada na Semana 2 tem o nome dela', () => {
+    const umaSo = treino();
+    const semana2 = { sessoes: [sessao('b', [exercicio('e9', { series: [serie('s9')] })])] };
+    const duas: ConteudoTreino = { ...umaSo, sessoes: [], semanas: [{ sessoes: umaSo.sessoes }, semana2] };
+    expect(rotuloDaMudancaNoTreino(umaSo, duas)).toEqual({ rotulo: 'Semana adicionada' });
+    expect(rotuloDaMudancaNoTreino(duas, umaSo)).toEqual({ rotulo: 'Semana removida' });
+    const s = semana2.sessoes[0];
+    const comSerie: ConteudoTreino = { ...duas, semanas: [duas.semanas![0], { sessoes: [{ ...s, exercicios: [{ ...s.exercicios[0], series: [...s.exercicios[0].series, serie('s10')] }] }] }] };
+    expect(rotuloDaMudancaNoTreino(duas, comSerie)?.rotulo).toBe('Série adicionada');
+  });
 });
 
 describe('acaoDoAtalho', () => {

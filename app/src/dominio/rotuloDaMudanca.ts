@@ -1,4 +1,5 @@
 import type { ConteudoTreino, ExercicioPlano, Serie, Sessao } from '../api/tipos';
+import { quantasSemanas, todasAsSessoes } from './semanasDoTreino';
 
 /**
  * O nome de uma alteração do editor de treino para o "Desfazer: <rótulo>" (R1128-C08, 01/12), tirado da diferença entre o
@@ -65,15 +66,21 @@ function rotuloDaSessao(antes: Sessao, depois: Sessao): RotuloDaMudanca | null {
 /** O nome da alteração no treino inteiro (plano do aluno, semana ou dia de treino). Nulo quando nada mudou. */
 export function rotuloDaMudancaNoTreino(antes: ConteudoTreino, depois: ConteudoTreino): RotuloDaMudanca | null {
   if (antes === depois) return null;
-  const a = uids(antes.sessoes);
-  const d = uids(depois.sessoes);
+  const semanasAntes = quantasSemanas(antes);
+  const semanasDepois = quantasSemanas(depois);
+  if (semanasDepois > semanasAntes) return { rotulo: 'Semana adicionada' };
+  if (semanasDepois < semanasAntes) return { rotulo: 'Semana removida' };
+  const sessoesAntes = todasAsSessoes(antes);
+  const sessoesDepois = todasAsSessoes(depois);
+  const a = uids(sessoesAntes);
+  const d = uids(sessoesDepois);
   if (d.length > a.length) return { rotulo: contagem(d.length - a.length, 'Sessão adicionada', 'sessões adicionadas') };
   if (d.length < a.length) return { rotulo: contagem(a.length - d.length, 'Sessão removida', 'sessões removidas') };
   if (!mesmosItens(a, d)) return { rotulo: 'Sessões substituídas' };
   if (!mesmaOrdem(a, d)) return { rotulo: 'Sessão movida' };
   if (antes.metodologia !== depois.metodologia) return { rotulo: 'Metodologia trocada' };
-  const porUid = new Map(antes.sessoes.map((s) => [s.uid, s]));
-  for (const s of depois.sessoes) {
+  const porUid = new Map(sessoesAntes.map((s) => [s.uid, s]));
+  for (const s of sessoesDepois) {
     const r = rotuloDaSessao(porUid.get(s.uid)!, s);
     if (r) return r;
   }

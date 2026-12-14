@@ -81,7 +81,7 @@ public class AvisosDeNotaNoTreinoService {
         }
         for (PlanoTreinoVersao v : versoes.findByIdIn(ids)) {
             Map<UUID, ConteudoTreino.ExercicioPlano> exercicios = new HashMap<>();
-            for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).sessoesOuVazio()) {
+            for (ConteudoTreino.Sessao s : json.readValue(v.getConteudo(), ConteudoTreino.class).todasAsSessoes()) {
                 for (ConteudoTreino.ExercicioPlano e : s.exerciciosOuVazio()) {
                     if (e.uid() != null) {
                         exercicios.put(e.uid(), e);

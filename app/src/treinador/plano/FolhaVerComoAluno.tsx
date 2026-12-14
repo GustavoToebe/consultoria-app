@@ -37,6 +37,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
+import { daSemana, quantasSemanas, semanaSugerida } from '../../dominio/semanasDoTreino';
 
 /** Texto exato da D4 do plano `ver-como-aluno`. */
 export const TEXTO_DA_PREVIA = 'Prévia: é assim que o aluno vê. Nada é registrado aqui.';
@@ -139,7 +140,8 @@ function Entrada({ chave, children }: { chave: string; children: ReactNode }) {
 function PreviaDoTreino({ estado, abrirEm, agora }: { estado: PlanoNoEditor<ConteudoTreino>; abrirEm: 'semana' | 'dia' | 'exercicio'; agora: Date }) {
   const { rolarAte } = useRolagem();
   const treino = treinoDaPrevia(estado, agora);
-  const conteudo = treino.conteudo;
+  // Treino por semanas: a semana que o aluno veria hoje (a sugerida pela data do início).
+  const conteudo = daSemana(treino.conteudo, semanaSugerida(quantasSemanas(treino.conteudo), treino.inicio, hojeIso()));
   const divisoes = sessoesDaSemana(conteudo);
   const [sessaoUid, setSessaoUid] = useState<string | null>(() => (abrirEm === 'semana' ? null : divisoes[0]?.uid ?? null));
   const [exercicioUid, setExercicioUid] = useState<string | null>(() => (abrirEm === 'exercicio' ? divisoes[0]?.exercicios[0]?.uid ?? null : null));

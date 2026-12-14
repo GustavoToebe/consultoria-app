@@ -270,3 +270,22 @@ describe('treino todo', () => {
     });
   });
 });
+
+describe('treino por semanas (espelho do ValidadorTreino)', () => {
+  const dia = (uid: string, diaSemana = 1) => sessao(uid, [exercicio(`${uid}-e`, { nome: 'Remada', series: [serie(`${uid}-s`, { repsMin: 3, repsMax: 6 })] })], [], { diaSemana });
+  const folga = (uid: string) => sessao(uid, [], [], { tipo: 'DESCANSO' });
+
+  it('caminho com a semana, dia repetido só dentro da semana e uid único no plano todo', () => {
+    const r = validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a'), folga('f1')] }, { sessoes: [dia('b'), folga('f2')] }] });
+    expect(r.erros).toEqual([]);
+    expect(caminhos(r.avisos)).toEqual([]);
+    const repetida = validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a')] }, { sessoes: [dia('a')] }] });
+    expect(caminhos(repetida.erros)).toContain('semanas[1].sessoes[0].uid');
+  });
+
+  it('forma das semanas', () => {
+    expect(caminhos(validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a')] }] }).erros)).toEqual(['semanas']);
+    expect(caminhos(validarTreino({ sessoes: [dia('r')], semanas: [{ sessoes: [dia('a')] }, { sessoes: [dia('b')] }] }).erros)).toEqual(['sessoes']);
+    expect(caminhos(validarTreino({ sessoes: [], semanas: [{ sessoes: [dia('a')] }, { sessoes: [] }] }).erros)).toEqual(['semanas[1].sessoes']);
+  });
+});

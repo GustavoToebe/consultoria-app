@@ -217,7 +217,8 @@ public class ReceitaService {
         }
         if (valor instanceof ConteudoTreino t) {
             validarMetodologia(t);
-            if (tipo == Receita.Tipo.SESSAO_TREINO && t.sessoes().size() != 1)
+            // Uma sessão na raiz e nada em semanas (nem lista vazia): "dia de treino" não se separa por semanas.
+            if (tipo == Receita.Tipo.SESSAO_TREINO && (t.sessoesOuVazio().size() != 1 || t.semanas() != null))
                 throw new BadRequestException("Modelo de treino precisa de uma sessão.");
         }
         // Modelo nunca leva medicação e ergogênicos (dado pessoal de aluno): sai antes de gravar.

@@ -89,6 +89,9 @@ describe('Planejamento e as funcionalidades do plano', () => {
   it('metadados do cartão contam o que o modelo tem', () => {
     expect(metadadosDoModelo('PLANO_TREINO', { sessoes: [{ nome: 'A', exercicios: [{ nome: 'x', series: [] }, { nome: 'y', series: [] }] }] })).toBe('1 sessão · 2 exercícios');
     expect(metadadosDoModelo('PLANO_TREINO', { sessoes: [{ nome: 'A', exercicios: [] }] })).toBe('1 sessão · sem exercícios');
+    // Separado por semanas: o plano todo, com quantas semanas são.
+    expect(metadadosDoModelo('PLANO_TREINO', { sessoes: [], semanas: [{ sessoes: [{ nome: 'A', exercicios: [{ nome: 'x', series: [] }] }] }, { sessoes: [{ nome: 'B', exercicios: [] }] }] }))
+      .toBe('2 semanas · 2 sessões · 1 exercício');
     expect(metadadosDoModelo('PASTA_PLANO', { planos: [{}, {}] })).toBe('2 planos');
     expect(metadadosDoModelo('PLANO_DIETA', { refeicoes: [] })).toBe('0 refeições');
     // Com variações a raiz é vazia: conta as refeições de todas e só mostra kcal com uma variação (um total único).

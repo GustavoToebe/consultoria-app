@@ -85,6 +85,20 @@ test('PDF de treino sem metodologia copiada (consultoria sem receita de metodolo
   expect(corpo).toContain('1x3 a 6 - WS · 1 RIR');
 });
 
+test('PDF do treino por semanas: um bloco por semana, com a tabela dos dias e as sessões dela', () => {
+  const porSemanas: ConteudoTreino = { ...treino, sessoes: [], semanas: [{ sessoes: [treino.sessoes[0]] }, { sessoes: [treino.sessoes[1]] }] };
+  const corpo = documentoTreino(dadosDoTreino(porSemanas)).corpo;
+  const s1 = corpo.indexOf('<h2>Semana 1</h2>');
+  const s2 = corpo.indexOf('<h2>Semana 2</h2>');
+  expect(s1).toBeGreaterThan(-1);
+  expect(s2).toBeGreaterThan(s1);
+  expect(corpo.indexOf('Remada baixa')).toBeGreaterThan(s1);
+  expect(corpo.indexOf('Remada baixa')).toBeLessThan(s2);
+  expect(corpo.lastIndexOf('Quinta - Off ativo')).toBeGreaterThan(s2);
+  expect(corpo).not.toContain('<h2>Semana</h2>');
+  expect(documentoTreino(dadosDoTreino(treino)).corpo).toContain('<h2>Semana</h2>');
+});
+
 describe('PDF do treino', () => {
   const html = documentoTreino({
     ...base,

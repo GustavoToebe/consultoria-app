@@ -88,6 +88,22 @@ class CardioIntervaladoDesligadoIntegrationTest extends AbstractIntegrationTest 
                 treino(continuoComModo), plano.get("plano").get("versao").asLong()), 422);
     }
 
+    /** Treino por semanas: o intervalado novo na Semana 2 dá 422 no caminho dela ({@code semanas[1].…}). */
+    @Test
+    void intervaladoNovoNaSemana2Da422ComOCaminhoDaSemana() throws Exception {
+        ConteudoTreino semana1 = treino(continuo());
+        ConteudoTreino semana2 = treino(continuo(), sit());
+        ConteudoTreino porSemanas = new ConteudoTreino(null, null, List.of(), null,
+                List.of(new ConteudoTreino.Semana(semana1.sessoesOuVazio()), new ConteudoTreino.Semana(semana2.sessoesOuVazio())));
+        JsonNode plano = api.post("/alunos/" + aluno + "/planos-treino", treinador, Map.of("titulo", "Plano"), 200);
+        JsonNode erro = api.put("/planos-treino/" + plano.get("plano").get("id").asString() + "/rascunho", treinador,
+                ApiDeTeste.rascunho("Plano", porSemanas, plano.get("plano").get("versao").asLong()), 422);
+        assertThat(erro.get("codigo").asString()).isEqualTo("PLANO_INVALIDO");
+        assertThat(erro.get("fieldErrors")).hasSize(1);
+        assertThat(erro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("semanas[1].sessoes[0].exercicios[0].series[1].cardio");
+        assertThat(erro.get("fieldErrors").get(0).get("message").asString()).isEqualTo(TEXTO);
+    }
+
     @Test
     void continuoEIntervaladoAntigoSalvamEPublicam() throws Exception {
         Cardio antigo = new Cardio(null, null, null, 3, new Cardio.Intervalos(30, 60, 8));

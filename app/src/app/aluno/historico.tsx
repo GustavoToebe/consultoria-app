@@ -68,6 +68,7 @@ import { RegistrosPorSemana } from '../../aluno/historico/RegistrosPorSemana';
 import { CorpoDoHistorico } from '../../aluno/historico/CorpoDoHistorico';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../../ui/useCarregar';
+import { todasAsSessoes } from '../../dominio/semanasDoTreino';
 
 /**
  * Histórico: o que ainda está só no aparelho, os treinos registrados no período escolhido (a pasta em uso, a anterior ou
@@ -114,7 +115,7 @@ export default function HistoricoAluno() {
   // O tipo da série é um código: o nome sai da metodologia copiada na versão do treino.
   const metodologia = treinoEmUso?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   if (treinoEmUso) {
-    for (const s of normalizarTreino(treinoEmUso.conteudo).sessoes) {
+    for (const s of todasAsSessoes(normalizarTreino(treinoEmUso.conteudo))) {
       for (const e of s.exercicios) nomes.set(e.uid, { sessao: s, exercicio: e });
     }
   }

@@ -58,21 +58,20 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
         return novo;
     }
 
-    /** Blocos de cardio com chave nova, um por caminho ({@code sessoes[i].exercicios[j].series[k].cardio}); vazio com a chave ligada. */
+    /** Blocos de cardio com chave nova, um por caminho ({@code sessoes[i].exercicios[j].series[k].cardio}, ou com {@code semanas[w].} na frente); vazio com a chave ligada. */
     private List<ResultadoValidacao.Problema> intervaladoBloqueado(ConteudoTreino conteudo) {
         if (cardio.intervaladoHabilitado() || conteudo == null) {
             return List.of();
         }
         List<ResultadoValidacao.Problema> p = new ArrayList<>();
-        List<ConteudoTreino.Sessao> sessoes = conteudo.sessoesOuVazio();
-        for (int i = 0; i < sessoes.size(); i++) {
-            List<ConteudoTreino.ExercicioPlano> exs = sessoes.get(i).exerciciosOuVazio();
+        for (var sessao : conteudo.sessoesPorCaminho().entrySet()) {
+            List<ConteudoTreino.ExercicioPlano> exs = sessao.getValue().exerciciosOuVazio();
             for (int j = 0; j < exs.size(); j++) {
                 List<ConteudoTreino.Serie> series = exs.get(j).seriesOuVazio();
                 for (int k = 0; k < series.size(); k++) {
                     if (series.get(k).cardio() != null && series.get(k).cardio().temChaveNova()) {
                         p.add(new ResultadoValidacao.Problema(
-                                "sessoes[" + i + "].exercicios[" + j + "].series[" + k + "].cardio", INTERVALADO_DESLIGADO));
+                                sessao.getKey() + ".exercicios[" + j + "].series[" + k + "].cardio", INTERVALADO_DESLIGADO));
                     }
                 }
             }
@@ -170,7 +169,7 @@ public class PlanoTreinoService extends PlanoServiceBase<PlanoTreino, PlanoTrein
     /** Ids da biblioteca do plano: os exercícios e as alternativas deles. */
     private static Set<UUID> idsDosExercicios(ConteudoTreino conteudo) {
         Set<UUID> ids = new HashSet<>();
-        conteudo.sessoesOuVazio().stream().flatMap(s -> s.exerciciosOuVazio().stream()).forEach(x -> {
+        conteudo.todasAsSessoes().stream().flatMap(s -> s.exerciciosOuVazio().stream()).forEach(x -> {
             if (x.exercicioId() != null) {
                 ids.add(x.exercicioId());
             }

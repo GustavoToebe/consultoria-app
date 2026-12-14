@@ -21,6 +21,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
 import { useNomesDaTrocaLivre } from './nomesDaTrocaLivre';
+import { todasAsSessoes } from '../dominio/semanasDoTreino';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -36,9 +37,9 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const data = dataDaRota && ISO.test(dataDaRota) && podeRegistrarEm(dataDaRota, hoje) ? dataDaRota : hoje;
   const treino = aluno.pacote?.pacote.treino ?? null;
   // `normalizarTreino` é o do editor e descarta o `equipamento` (copiado na publicação, nunca digitado): aqui ele volta do pacote.
-  const equipamentoDe = new Map(treino?.conteudo.sessoes?.flatMap((s) => s.exercicios ?? []).map((e) => [e.uid, e.equipamento] as const));
+  const equipamentoDe = new Map(todasAsSessoes(treino?.conteudo).flatMap((s) => s.exercicios ?? []).map((e) => [e.uid, e.equipamento] as const));
   const sessao = treino
-    ? normalizarTreino(treino.conteudo).sessoes.filter((s) => s.uid === uid).map((s) => ({
+    ? todasAsSessoes(normalizarTreino(treino.conteudo)).filter((s) => s.uid === uid).map((s) => ({
         ...s, exercicios: s.exercicios.map((e) => (equipamentoDe.get(e.uid) ? { ...e, equipamento: equipamentoDe.get(e.uid) } : e)),
       }))[0]
     : undefined;
@@ -56,7 +57,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   /** A série está concluída nesta data (o `feita` das contagens de `dominio/semana` e `dominio/conclusaoDoTreino`). */
   const estaFeita = (serieUid: string) => !!registroDe(serieUid)?.concluida;
   // Troca do dia (Lote B): `e` é o exercício do dia (`diaDe`); trocado = o `exercicioId` difere do que o plano traz.
-  const exerciciosDaVersao = treino ? normalizarTreino(treino.conteudo).sessoes.flatMap((ss) => ss.exercicios) : [];
+  const exerciciosDaVersao = treino ? todasAsSessoes(normalizarTreino(treino.conteudo)).flatMap((ss) => ss.exercicios) : [];
   const principalDe = (e: ExercicioPlano) => exerciciosDaVersao.find((x) => x.uid === e.uid);
   const trocado = (e: ExercicioPlano) => {
     const principal = principalDe(e);
@@ -108,7 +109,7 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   const recordesDoPacote = retornoHabilitado ? aluno.pacote?.pacote.recordes : undefined;
   const serieDaVersao = (planoVersaoId: string, serieUid: string): { exercicio: ExercicioPlano; serie: Serie } | null => {
     if (!treino || planoVersaoId !== treino.versaoId) return null;
-    for (const ss of normalizarTreino(treino.conteudo).sessoes) {
+    for (const ss of todasAsSessoes(normalizarTreino(treino.conteudo))) {
       for (const ex of ss.exercicios) {
         const achada = ex.series.find((x) => x.uid === serieUid);
         if (achada) return { exercicio: ex, serie: achada };

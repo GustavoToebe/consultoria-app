@@ -1,6 +1,7 @@
 import type { ConteudoTreino, Exercicio, ExercicioPlano, Modalidade, Sessao } from '../api/tipos';
 import { chaveDeNome } from './importarTreinoDeTexto';
 import { MODALIDADES } from './modalidades';
+import { mapearSessoes } from './semanasDoTreino';
 
 /**
  * "Adicionar à biblioteca" do exercício "Sem grupo" (D6, 14/12): o exercício do treino digitado à mão (`exercicioId` nulo)
@@ -55,7 +56,8 @@ export function exerciciosForaDaBiblioteca(sessoes: readonly Sessao[]): Exercici
 export function vincularNaBiblioteca(conteudo: ConteudoTreino, nome: string, exercicio: Pick<Exercicio, 'id' | 'modalidade'>): { conteudo: ConteudoTreino; vinculados: number } {
   const chave = chaveDeNome(nome);
   let vinculados = 0;
-  const sessoes = conteudo.sessoes.map((s) => {
+  // Todas as semanas: "todas as ocorrências do rascunho" é no plano inteiro.
+  const novo = mapearSessoes(conteudo, (s) => {
     let mudou = false;
     const exercicios = s.exercicios.map((e) => {
       if (!chave || !foraDaBiblioteca(e) || chaveDeNome(e.nome) !== chave || ehCardio(e.modalidade) !== ehCardio(exercicio.modalidade)) return e;
@@ -65,7 +67,7 @@ export function vincularNaBiblioteca(conteudo: ConteudoTreino, nome: string, exe
     });
     return mudou ? { ...s, exercicios } : s;
   });
-  return { conteudo: vinculados ? { ...conteudo, sessoes } : conteudo, vinculados };
+  return { conteudo: vinculados ? novo : conteudo, vinculados };
 }
 
 /**
