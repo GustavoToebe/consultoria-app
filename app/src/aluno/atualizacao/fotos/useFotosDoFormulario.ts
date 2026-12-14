@@ -12,7 +12,7 @@ import { novoUid } from '../../../dominio/uid';
 import { useAviso } from '../../../ui/Aviso';
 import { textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
-import { aplicarAjuste } from './aplicarAjuste';
+import { aplicarAjuste, type Cobertura } from './aplicarAjuste';
 import { buscarConfiguracaoDeFotos } from './configuracaoSalva';
 import type { ControleDeFotos, ItemDeFoto } from './ControleDeFotos';
 import { enviarFotoDoAparelho } from './enviarFotoDoAparelho';
@@ -50,7 +50,7 @@ interface Entrada {
 /**
  * Fotos da atualização ou da anamnese no formulário do aluno. Celular: a foto é reduzida, fica na pasta privada do app e sobe no envio
  * (dá para tirar sem internet). Web: precisa de internet, sobe na hora e o rascunho guarda só os ids. Depois de escolher, cada
- * foto passa pelo "Ajustar foto": o recorte e o giro são aplicados no aparelho, antes de guardar ou subir.
+ * foto passa pelo "Ajustar foto": o recorte, o giro e as tarjas são aplicados no aparelho, antes de guardar ou subir.
  */
 export function useFotosDoFormulario({ usuarioId, destino, online, editavel, locais: locaisNaTela, ler, aplicar }: Entrada) {
   const { avisar } = useAviso();
@@ -170,13 +170,18 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     }
   };
 
-  const usarAjuste = async (tamanho: Tamanho | null, enquadramento: Enquadramento) => {
+  const usarAjuste = async (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura?: Cobertura | null) => {
     const atual = emAjuste;
     if (!atual || ocupado) return;
+    // Com tarja, a foto só sai pintada: sem o tamanho lido não dá para pintar, então nada sobe.
+    if (cobertura?.tarjas.length && !tamanho) {
+      avisar('A foto precisa carregar para a tarja ser aplicada.', 'perigo');
+      return;
+    }
     setOcupado(true);
     let ajustada: FotoPronta | null = null;
     try {
-      ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento) : null;
+      ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento, cobertura ?? undefined) : null;
       if (atual.tipo === 'nova') {
         await guardarNova(atual.perguntaId, atual.teto, ajustada ?? atual.foto);
         // A original reduzida só sai depois de a ajustada estar guardada (uma falha deixa tentar de novo).

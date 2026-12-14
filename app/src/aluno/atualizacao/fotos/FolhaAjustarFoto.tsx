@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Minus, Plus, ScanFace, Trash2, Undo2, type LucideIcon } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -15,28 +16,50 @@ import {
   type Sentido,
   type Tamanho,
 } from '../../../dominio/enquadramento';
+import {
+  desfazer, escalarTarja, FATOR_DO_TAMANHO, historicoVazio, moverTarjaPorTeclado, MAXIMO_DE_TARJAS, novaTarja, podeDesfazer, registrar, rotuloDaTarja, semTarja, trocarTarja,
+  type Tarja, type TipoDeTarja,
+} from '../../../dominio/tarjasDaFoto';
+import { novoUid } from '../../../dominio/uid';
 import { ControlesDoEnquadramento } from '../../../fotos/ControlesDoEnquadramento';
 import { GuiasDoEnquadramento, QuadroAjustavel, useGuiasDoGesto } from '../../../fotos/QuadroAjustavel';
 import { useTema } from '../../../tema/TemaProvider';
 import { ESCURO, espaco, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
 import { Folha } from '../../../ui/Folha';
+import { IconeBotao } from '../../../ui/IconeBotao';
+import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
 import { Texto } from '../../../ui/Texto';
+import { useTeclado } from '../../../ui/usoWeb';
+import type { Cobertura } from './aplicarAjuste';
 import type { FotoEmAjuste } from './ControleDeFotos';
+import { usePintorDeTarjas } from './PintorDeTarjas';
+import { TarjasNaPrevia } from './TarjasNaPrevia';
 
 /** Proporção do quadro antes de a foto dizer o tamanho dela (retrato, o comum das fotos de corpo). */
 const PROPORCAO_INICIAL = 3 / 4;
 /** O que a folha centralizada gasta além da prévia: cabeçalho, rodapé, respiros, dica e controles. */
-const FOLGA_DA_FOLHA = 330;
+const FOLGA_DA_FOLHA = 500;
 const ALTURA_MINIMA = 200;
 const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura.';
+/** Botões de um toque para a tarja escolhida (a alternativa ao arrasto). */
+const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; passo: (t: Tarja) => Tarja }[] = [
+  { Icone: ArrowLeft, nome: 'Mover a tarja para a esquerda', passo: (t) => moverTarjaPorTeclado(t, -1, 0, false) },
+  { Icone: ArrowUp, nome: 'Mover a tarja para cima', passo: (t) => moverTarjaPorTeclado(t, 0, -1, false) },
+  { Icone: ArrowDown, nome: 'Mover a tarja para baixo', passo: (t) => moverTarjaPorTeclado(t, 0, 1, false) },
+  { Icone: ArrowRight, nome: 'Mover a tarja para a direita', passo: (t) => moverTarjaPorTeclado(t, 1, 0, false) },
+  { Icone: Minus, nome: 'Diminuir a tarja', passo: (t) => escalarTarja(t, 1 / FATOR_DO_TAMANHO) },
+  { Icone: Plus, nome: 'Aumentar a tarja', passo: (t) => escalarTarja(t, FATOR_DO_TAMANHO) },
+];
+const INSTRUCOES_DA_TARJA = 'Setas movem a tarja, com Shift andam mais; mais e menos mudam o tamanho; Delete remove; Ctrl+Z desfaz.';
 
 interface Props {
   emAndamento: FotoEmAjuste | null;
   /** Nome da foto para o leitor ("Frente", ou o rótulo da pergunta). */
   rotulo: string;
   ocupado: boolean;
-  aoUsar: (tamanho: Tamanho | null, enquadramento: Enquadramento) => void;
+  /** `cobertura` = as tarjas a pintar (só com a foto carregada); sem tarja, nula. */
+  aoUsar: (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura: Cobertura | null) => void;
   aoTrocar: () => void;
   aoFechar: () => void;
 }
@@ -44,8 +67,10 @@ interface Props {
 /**
  * "Ajustar foto" (envio da atualização, P1 + P4): a prévia no formato em que a foto vai sair (o da própria foto, girada),
  * arrastar para enquadrar, pinça ou roda para aproximar, e os mesmos controles da comparação (zoom − +, girar ↺ ↻,
- * restaurar), que bastam sem gesto. A grade de terços aparece só enquanto mexe. "Usar foto" aplica o recorte no aparelho
- * (`aplicarAjuste`); "Trocar foto" abre o seletor de novo. Monta de novo a cada foto (`chave`), no enquadramento original.
+ * restaurar), que bastam sem gesto. A grade de terços aparece só enquanto mexe. "Cobrir rosto" e "Cobrir partes íntimas"
+ * põem uma tarja sólida no lugar sugerido, que se arrasta e redimensiona (várias, remover e desfazer; `dominio/tarjasDaFoto`).
+ * "Usar foto" aplica o recorte e pinta as tarjas no aparelho (`aplicarAjuste` + `usePintorDeTarjas`); "Trocar foto" abre
+ * o seletor de novo. Monta de novo a cada foto (`chave`), no enquadramento original e sem tarja.
  */
 export function FolhaAjustarFoto(props: Props) {
   const { emAndamento } = props;
@@ -57,7 +82,12 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
   const instrucoesId = useId();
+  const instrucoesDaTarjaId = useId();
   const guias = useGuiasDoGesto();
+  const pintor = usePintorDeTarjas();
+  const [historico, setHistorico] = useState(historicoVazio);
+  const [selecionada, setSelecionada] = useState<string | null>(null);
+  const tarjas = historico.atual;
   const [ajuste, setAjuste] = useState<Enquadramento>(ajustePadrao());
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -71,6 +101,8 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
   const escala = largura > 2 ? Math.min((largura - 2) / quadro.largura, alturaMaxima / quadro.altura) : 0;
   const caixa = { width: Math.max(1, Math.floor(quadro.largura * escala)), height: Math.max(1, Math.floor(quadro.altura * escala)) };
   const motivo = falhou ? 'A foto não carregou.' : !tamanho ? 'A foto ainda está carregando.' : undefined;
+  const motivoDaTarja = motivo ?? (tarjas.length >= MAXIMO_DE_TARJAS ? `Chegou ao limite de ${MAXIMO_DE_TARJAS} tarjas.` : undefined);
+  const escolhida = tarjas.find((t) => t.id === selecionada) ?? null;
 
   const mudar = (novo: Enquadramento, texto?: string) => {
     setAjuste(novo);
@@ -80,6 +112,33 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
     }
   };
+  const avisarTexto = (texto: string) => {
+    setAnuncio((a) => (a === texto ? `${texto} ` : texto));
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
+  };
+  const mudarTarjas = (novas: readonly Tarja[], texto?: string) => {
+    setHistorico((h) => registrar(h, novas));
+    if (texto) avisarTexto(texto);
+  };
+  const cobrir = (tipo: TipoDeTarja) => {
+    if (motivoDaTarja) return;
+    const nova = novaTarja(tipo, novoUid(), quadro.largura / quadro.altura);
+    mudarTarjas([...tarjas, nova], `${rotuloDaTarja([...tarjas, nova], nova)} adicionada. Arraste para cobrir.`);
+    setSelecionada(nova.id);
+  };
+  const remover = (id: string) => {
+    mudarTarjas(semTarja(tarjas, id), 'Tarja removida');
+    if (selecionada === id) setSelecionada(null);
+  };
+  const voltar = () => {
+    if (!podeDesfazer(historico)) return false;
+    setHistorico(desfazer);
+    avisarTexto('Tarja desfeita');
+    return true;
+  };
+  // Ctrl+Z (Cmd+Z) desfaz a última mudança das tarjas, com o foco em qualquer lugar da folha.
+  useTeclado(true, ({ key, ctrl, shift, alt }) => (!ocupado && ctrl && !shift && !alt && key.toLowerCase() === 'z' ? voltar() : false));
+
   const girar = (sentido: Sentido) => {
     if (tamanho) mudar(girarNoFormato(efetivo, tamanho, sentido), 'Foto girada');
   };
@@ -100,7 +159,9 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
     <Folha visivel titulo="Ajustar foto" aoFechar={() => { if (!ocupado) aoFechar(); }}
       rodape={<>
         {foto.podeTrocar ? <Botao rotulo="Trocar foto" tipo="secundario" desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={aoTrocar} /> : null}
-        <Botao rotulo="Usar foto" carregando={ocupado} aoTocar={() => aoUsar(tamanho, efetivo)} />
+        <Botao rotulo="Usar foto" carregando={ocupado}
+          desabilitado={tarjas.length > 0 && !tamanho} motivo="A foto precisa carregar para a tarja ser aplicada."
+          aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length && tamanho ? { tarjas, pintar: pintor.pintar } : null)} />
       </>}>
       <View style={estilos.corpo} aria-busy={ocupado || undefined}>
         <View style={estilos.palco} onLayout={(e) => setLargura(Math.floor(e.nativeEvent.layout.width))}>
@@ -130,11 +191,16 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
                 aoAtivar={guias.aoAtivar}
               />
               {guias.visiveis ? <GuiasDoEnquadramento tipo="tercos" /> : null}
+              <TarjasNaPrevia tarjas={tarjas} caixa={caixa} selecionada={selecionada} instrucoesId={instrucoesDaTarjaId}
+                aoSelecionar={setSelecionada}
+                aoMudar={(t, texto) => mudarTarjas(trocarTarja(tarjas, t), texto)}
+                aoRemover={remover} />
             </View>
           ) : null}
         </View>
         <Texto variante="pequeno" style={estilos.centro}>{dica}</Texto>
         {Platform.OS === 'web' ? <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto>{INSTRUCOES}</Texto></View> : null}
+        {Platform.OS === 'web' ? <View nativeID={instrucoesDaTarjaId} style={estilos.soParaLeitor}><Texto>{INSTRUCOES_DA_TARJA}</Texto></View> : null}
         <ControlesDoEnquadramento
           zoom={efetivo.zoom}
           minimo={1}
@@ -147,6 +213,36 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
           aoRestaurar={() => mudar(ajustePadrao(), 'Enquadramento restaurado')}
           aoMexer={guias.aoAtivar}
         />
+        <View style={estilos.cobrir}>
+          <LinhaDeAcoes>
+            <Botao rotulo="Cobrir rosto" tipo="secundario" Icone={ScanFace} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
+              aoTocar={() => cobrir('rosto')} />
+            <Botao rotulo="Cobrir partes íntimas" tipo="secundario" Icone={EyeOff} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
+              aoTocar={() => cobrir('intimas')} />
+          </LinhaDeAcoes>
+          {escolhida || podeDesfazer(historico) ? (
+            // Sem arrastar (WCAG 2.5.7): mover e mudar o tamanho da tarja escolhida com um toque.
+            <View style={estilos.linha}>
+              {escolhida ? PASSOS_DA_TARJA.map(({ Icone, nome, passo }) => (
+                <IconeBotao key={nome} Icone={Icone} rotulo={nome} moldura desabilitado={ocupado} motivo="Aguarde a foto ficar pronta."
+                  aoTocar={() => mudarTarjas(trocarTarja(tarjas, passo(escolhida)))} />
+              )) : null}
+              {escolhida ? (
+                <Botao rotulo="Remover" rotuloAcessivel={`Remover ${rotuloDaTarja(tarjas, escolhida).toLowerCase()}`} tipo="fantasma" tamanho="pequeno"
+                  Icone={Trash2} desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={() => remover(escolhida.id)} />
+              ) : null}
+              {podeDesfazer(historico) ? (
+                <Botao rotulo="Desfazer" rotuloAcessivel="Desfazer a última mudança da tarja" tipo="fantasma" tamanho="pequeno" Icone={Undo2}
+                  desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={voltar} />
+              ) : null}
+            </View>
+          ) : null}
+          {tarjas.length > 0 && !escolhida ? (
+            <Texto variante="pequeno" cor="suave">Toque numa tarja para mover, mudar o tamanho ou remover.</Texto>
+          ) : null}
+          <Texto variante="pequeno" cor="suave">A tarja é pintada na foto neste aparelho, antes do envio: o que fica embaixo dela não é enviado.</Texto>
+        </View>
+        {pintor.elemento}
         <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite" aria-live="polite">{anuncio}</Texto>
       </View>
     </Folha>
@@ -158,5 +254,7 @@ const estilos = StyleSheet.create({
   palco: { alignItems: 'center' },
   moldura: { position: 'relative', overflow: 'hidden', borderWidth: 1 },
   centro: { textAlign: 'center' },
+  cobrir: { gap: espaco(1) },
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });

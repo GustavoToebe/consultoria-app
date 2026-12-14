@@ -198,7 +198,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
           emAndamento={emAjusteAqui}
           rotulo={(emAjusteAqui && !emAjusteAqui.podeTrocar ? nomeReaberto : proximo?.nome) ?? (p.rotulo.trim() || 'Foto')}
           ocupado={controle.ocupado}
-          aoUsar={(tamanho, enquadramento) => void ajuste.usar(tamanho, enquadramento)}
+          aoUsar={(tamanho, enquadramento, cobertura) => void ajuste.usar(tamanho, enquadramento, cobertura)}
           aoTrocar={() => void ajuste.trocar()}
           aoFechar={ajuste.fechar}
         />
