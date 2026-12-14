@@ -1229,7 +1229,12 @@ export interface ConteudoDieta {
   ergogenicos: ItemErgogenico[] | null;
   /** Água por dia que o treinador escreveu (0,1 a 20 L); nulo não aparece. Nada é calculado. */
   aguaLitros: number | null;
+  /** O que o aluno vê dos valores (D1 de 14/12; tela, prévia e PDF). Ausente = `COMPLETO`; o editor sempre mostra tudo. */
+  exibicaoValores?: ExibicaoValores;
 }
+
+/** Valores da dieta para o aluno: tudo, sem a kcal (macros e fibra ficam) ou só alimentos e quantidades. */
+export type ExibicaoValores = 'COMPLETO' | 'SEM_KCAL' | 'SO_QUANTIDADES';
 
 /** Mobilidade como a API entrega (campos de texto opcionais vêm nulos); o editor usa `dominio/mobilidade`. */
 export interface ConteudoMobilidadeApi {

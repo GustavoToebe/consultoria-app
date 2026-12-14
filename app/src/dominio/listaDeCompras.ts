@@ -137,6 +137,7 @@ export function listaDeCompras(conteudo: ConteudoDieta, escolhas: EscolhasDeOpca
       const naDieta = item.quantidade * dias;
       const grupo = item.grupo?.trim() || null;
       const atual = linhas.get(chave);
+      // Mesmo alimentoId com nomes de exibição diferentes vira uma linha só, com o nome do primeiro item encontrado.
       if (atual) {
         atual.grupo ??= grupo;
         atual.quantidade += dia.quantidade * dias;

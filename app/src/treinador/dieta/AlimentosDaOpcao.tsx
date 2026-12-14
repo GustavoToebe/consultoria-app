@@ -134,6 +134,7 @@ export function AlimentosDaOpcao({
             comProblema={comProblema.has(item.uid)}
             alimento={item.alimentoId ? alimentos.get(item.alimentoId) : undefined}
             aoMudar={(novo) => aoMudarItens((lista) => substituir(lista, ii, recalcularItem(novo, novo.alimentoId ? alimentos.get(novo.alimentoId) : undefined)))}
+            aoRenomear={(novo) => aoMudarItens((lista) => substituir(lista, ii, novo))}
             aoRemover={() => (aoRemoverItem ? aoRemoverItem(ii, item.nome || `Item ${ii + 1}`) : aoMudarItens((lista) => remover(lista, ii)))}
             aoMover={(d) => aoMudarItens((lista) => moverPara(lista, ii, ii + d))}
             aoTrocar={aoTrocarAlimento && !item.manual ? () => aoTrocarAlimento(item.uid) : undefined}

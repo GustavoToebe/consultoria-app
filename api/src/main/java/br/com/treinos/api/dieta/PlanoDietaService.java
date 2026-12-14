@@ -97,6 +97,9 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
      *
      * <p>O grupo do alimento ({@code Alimento.grupo}, que agrupa a lista de compras, pedido do Gustavo em 28/10) segue
      * exatamente a mesma regra: o do momento, sobrescrevendo o que o cliente mandou; nulo no item manual ou sem alimento.
+     *
+     * <p>O nome do item não segue essa regra: é o nome mostrado que o treinador escolheu (pode diferir do da biblioteca
+     * mantendo o {@code alimentoId}) e a versão o guarda como veio. O {@code exibicaoValores} também passa intacto.
      */
     @Override
     protected ConteudoDieta paraPublicar(ConteudoDieta conteudo) {

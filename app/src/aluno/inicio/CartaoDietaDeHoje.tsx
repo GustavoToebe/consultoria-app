@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { Utensils } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import type { ExibicaoValores } from '../../api/tipos';
+import { valoresVisiveis } from '../../dominio/exibicaoDosValores';
 import type { DietaDeHoje } from '../../dominio/resumoDoInicio';
 import { contornoDoCartao } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
@@ -18,12 +20,14 @@ import { SecaoDoInicio } from '../SecaoDoInicio';
  * da opção A, a próxima com a seleção neutra e o selo "Próxima" (cor é sinal: a próxima refeição não é situação nem ação), o
  * total do dia à direita do título e "Ver dieta". Mesmo desenho do "Hoje": título de seção sobre a página e um cartão neutro.
  * Falha ao carregar nunca vira "não publicada". O celular continua com o `CartaoDietaDoInicio` de uma linha.
+ * `exibicao` (D1 de 14/12, o `exibicaoValores` da dieta): sem a kcal para o aluno, saem o total e a kcal de cada refeição.
  */
-export function CartaoDietaDeHoje({ estado, aoTentarDeNovo }: { estado: DietaDeHoje; aoTentarDeNovo: () => void }) {
+export function CartaoDietaDeHoje({ estado, aoTentarDeNovo, exibicao }: { estado: DietaDeHoje; aoTentarDeNovo: () => void; exibicao?: ExibicaoValores }) {
   const { cores, preferencias } = useTema();
+  const comKcal = valoresVisiveis(exibicao).kcal;
   const moldura = { backgroundColor: cores.superficie, borderColor: contornoDoCartao(cores, preferencias.contraste) };
   const [dicaAberta, setDicaAberta] = useState(false);
-  const total = estado.tipo === 'ok' && estado.total ? (
+  const total = comKcal && estado.tipo === 'ok' && estado.total ? (
     <View style={[estilos.totalComSelo, dicaAberta && estilos.porCima]}>
       <Texto variante="suave" numerico accessibilityLabel={`Total do dia: ${estado.total}${estado.totalSemKcal ? ', soma parcial' : ''}`}>{estado.total}</Texto>
       {estado.totalSemKcal ? <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={estado.totalSemKcal} aoMudar={setDicaAberta} /> : null}
@@ -70,8 +74,8 @@ export function CartaoDietaDeHoje({ estado, aoTentarDeNovo }: { estado: DietaDeH
                   <Texto style={[estilos.nome, proxima && estilos.nomeDaProxima]} numberOfLines={1}>{r.nome}</Texto>
                   {proxima ? <Selo texto="Próxima" /> : null}
                 </View>
-                <Texto numerico variante="suave" style={estilos.kcal}>{r.kcal ?? '—'}</Texto>
-                {r.semKcal ? <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={r.semKcal} /> : null}
+                {comKcal ? <Texto numerico variante="suave" style={estilos.kcal}>{r.kcal ?? '—'}</Texto> : null}
+                {comKcal && r.semKcal ? <SeloComDica texto="parcial" rotulo="Parcial: itens sem valor" dica={r.semKcal} /> : null}
               </View>
             );
           })}

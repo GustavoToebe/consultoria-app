@@ -8,6 +8,7 @@ import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arra
 import { corDaRefeicao } from '../dominio/corDaSerie';
 import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
+import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosValores';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
 import { duasColunasCom } from '../dominio/grade';
@@ -30,7 +31,7 @@ import { NoPlano } from '../ui/NoPlano';
 import { Texto } from '../ui/Texto';
 import { NumeroAnimado } from '../ui/NumeroAnimado';
 import { useFaixaDaTela } from '../ui/Tela';
-import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
+import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, macrosParciais, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
 import { DietaComApoio } from './dieta/DietaComApoio';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
@@ -85,6 +86,10 @@ const MOTIVO_NA_PREVIA = 'Só o aluno abre isto no app dele.';
  * Fibra (28/11): sem nenhum item com fibra na dieta inteira (`algumItemComFibra`), nada de fibra nos itens, nos totais nem
  * na legenda; com algum, "Fibra —" nos que não têm, como antes.
  *
+ * O que o aluno vê dos valores (D1 de 14/12, `exibicaoValores` da versão): "Sem kcal" tira a kcal de itens, totais, abas e
+ * leitor (macros e fibra ficam); "Só quantidades" tira também macros, fibra, os totais (do dia e da refeição), a legenda e o
+ * aviso de itens sem valor: sobram os alimentos e as quantidades. A prévia do treinador segue o mesmo modo.
+ *
  * O título do plano não aparece (25/11): é o nome de trabalho do treinador ("Dieta de <aluno>", o da importação) e a tela
  * já se chama Dieta; o plano em uso e o período ficam no `SeletorPlano`, acima. Sem objetivo, água, início nem
  * profissional, o cartão do plano não aparece.
@@ -124,7 +129,9 @@ export function DietaDoAluno({
   const semDietaHoje = c.variacoes.length > 0 && !mostrada;
   const refeicoes = mostrada ? mostrada.refeicoes : semDietaHoje ? [] : c.refeicoes;
   const totais = totalDoDia(refeicoes);
-  const comFibra = algumItemComFibra(c);
+  // Lido da versão como veio: o modo é da dieta inteira e vale também na prévia (`dietaDaPrevia` o leva).
+  const visiveis = valoresVisiveis(versao.conteudo.exibicaoValores);
+  const comFibra = visiveis.fibra && algumItemComFibra(c);
   const ergogenicos = ergogenicosPreenchidos(c.ergogenicos);
   const inicioEProfissional = [c.dataInicio ? `Início: ${dataParaTela(c.dataInicio)}` : null, c.profissional].filter(Boolean).join(' · ');
 
@@ -163,16 +170,18 @@ export function DietaDoAluno({
       aoEscolher={(uid) => setEscolha(uid === deHoje?.uid ? null : { uid, dia })} />
   ) : null;
   const opcaoDoTotal = opcaoDoTotalDoDia(refeicoes);
-  const total = semDietaHoje ? null : (
+  // "Só quantidades": sem total do dia. "Sem kcal": o aviso de itens sem valor olha só os macros (a kcal faltando não vaza).
+  const semValorNoTotal = visiveis.kcal ? CHAVES_DOS_MACROS.some((m) => totais[m] === null) : MACROS.some((m) => totais[m.chave] === null);
+  const total = semDietaHoje || !visiveis.macros ? null : (
     <Cartao titulo="Total do dia" descricao={opcaoDoTotal.padrao ? `Soma da ${opcaoDoTotal.nome} de cada refeição.` : `Soma · ${opcaoDoTotal.nome} de cada refeição.`}>
-      <TotalDoDia totais={totais} comFibra={comFibra} />
+      <TotalDoDia totais={totais} comFibra={comFibra} semKcal={!visiveis.kcal} />
       <LegendaDosMacros fibra={comFibra} />
       {/* Só os macros e a kcal: a fibra é opcional e nula não deixa o total incompleto. */}
-      {CHAVES_DOS_MACROS.some((m) => totais[m] === null) ? <Incompleto texto="Há itens sem valor nutricional informado; o total não os soma." /> : null}
+      {semValorNoTotal ? <Incompleto texto="Há itens sem valor nutricional informado; o total não os soma." /> : null}
     </Cartao>
   );
   const cartoesDasRefeicoes = (respiro: boolean) =>
-    refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro={respiro} comFibra={comFibra} />);
+    refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro={respiro} comFibra={comFibra} visiveis={visiveis} />);
   // Aba Dieta: uma coluna na ordem do dia. A prévia do treinador mantém a grade de sempre.
   const listaDeRefeicoes = () => (!refeicoes.length ? null : largo ? (
     <View style={estilos.refeicoes}>{cartoesDasRefeicoes(false)}</View>
@@ -223,7 +232,7 @@ export function DietaDoAluno({
       <>
         {selo}
         {variacao}
-        {emLinhas(refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro comFibra={comFibra} />))}
+        {emLinhas(refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro comFibra={comFibra} visiveis={visiveis} />))}
         {textos || suplementosEMedicacao ? <View style={estilos.refeicoes}>{textos}{suplementosEMedicacao}</View> : null}
         {plano}
       </>
@@ -255,7 +264,9 @@ export function DietaDoAluno({
  * quantidade e a unidade numa etiqueta grande à direita, na mesma cor. Só apresentação: a cor identifica a refeição, não
  * diz status, e a quantidade é a que o treinador escreveu (sem quantidade, "—").
  */
-function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao: Refeicao; indice: number; respiro: boolean; comFibra: boolean }) {
+function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: {
+  refeicao: Refeicao; indice: number; respiro: boolean; comFibra: boolean; visiveis: ValoresVisiveis;
+}) {
   const { cores, identificacao } = useTema();
   const cor = identificacao[corDaRefeicao(indice)];
   const [ativa, setAtiva] = useState(0);
@@ -265,7 +276,11 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
   const rotuloDoTotal = refeicao.opcoes.length > 1 && opcao ? totalDaOpcao(opcao.rotulo) : 'Total';
   // PC (`respiro`): o cartão cresce até a altura da linha da grade e o total vai no rodapé, preso à base (a sobra fica entre
   // os itens e o total, nunca depois dele); o modo de preparo, que vinha depois do total, sobe para antes dele.
-  const totalComRespiro = opcao && respiro ? <TotalDaRefeicaoComRespiro rotulo={rotuloDoTotal} totais={valores(opcao.itens)} /> : undefined;
+  const semKcal = !visiveis.kcal;
+  // Sem macros ("Só quantidades") não há total da refeição; a aba sem kcal diz só "vazia" na opção sem item.
+  const comTotal = visiveis.macros ? opcao : undefined;
+  const detalheDaAba = (o: Refeicao['opcoes'][number]) => (visiveis.kcal ? kcalDaAba(o) : o.itens.length ? null : kcalDaAba(o));
+  const totalComRespiro = comTotal && respiro ? <TotalDaRefeicaoComRespiro rotulo={rotuloDoTotal} totais={valores(comTotal.itens)} semKcal={semKcal} /> : undefined;
   return (
     <Cartao
       style={[{ borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: cor.cor }, respiro && estilos.esticado]}
@@ -279,7 +294,7 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
       {escolha ? (
         <View style={[estilos.escolha, { backgroundColor: cores.superficie3, borderLeftColor: cores.bordaCampo }]}>
           <Texto numerico style={estilos.forte} cor={cores.texto}>{escolha}</Texto>
-          <Texto variante="pequeno">As opções não se somam: o total do dia conta só {ehRotuloPadrao(refeicao.opcoes[0]?.rotulo ?? 'A') ? 'a opção A' : 'a primeira opção'}.</Texto>
+          {visiveis.macros ? <Texto variante="pequeno">As opções não se somam: o total do dia conta só {ehRotuloPadrao(refeicao.opcoes[0]?.rotulo ?? 'A') ? 'a opção A' : 'a primeira opção'}.</Texto> : null}
         </View>
       ) : null}
       {/* As mesmas abas do editor (círculo com a letra, preenchido na aberta, e a kcal ou "vazia" em texto secundário), sem o
@@ -287,10 +302,13 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
       {refeicao.opcoes.length > 1 ? (
         <AbasDasOpcoes
           rotulo={`Opções de ${refeicao.nome || 'Refeição'}`}
-          abas={refeicao.opcoes.map((o, i) => ({
-            valor: String(i), letra: letraDoMarcador(o.rotulo), titulo: tituloDaOpcao(o), rotuloAcessivel: `${tituloDaOpcao(o)}, ${kcalDaAba(o)}`,
-            detalhe: <Texto variante="suave" numerico={o.itens.length > 0}>{kcalDaAba(o)}</Texto>,
-          }))}
+          abas={refeicao.opcoes.map((o, i) => {
+            const detalhe = detalheDaAba(o);
+            return {
+              valor: String(i), letra: letraDoMarcador(o.rotulo), titulo: tituloDaOpcao(o), rotuloAcessivel: detalhe ? `${tituloDaOpcao(o)}, ${detalhe}` : tituloDaOpcao(o),
+              detalhe: detalhe ? <Texto variante="suave" numerico={o.itens.length > 0}>{detalhe}</Texto> : undefined,
+            };
+          })}
           aberta={String(Math.min(ativa, refeicao.opcoes.length - 1))}
           aoAbrir={(v) => setAtiva(Number(v))}
         />
@@ -302,7 +320,7 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
           <View key={i.uid} style={[estilos.itemComQuantidade, { borderColor: cores.divisor }]}>
             <View style={estilos.nomeDoItem}>
               <Texto numerico style={estilos.forte}>{i.nome}</Texto>
-              <ValoresDaDieta totais={valores([i])} inicio />
+              {visiveis.macros ? <ValoresDaDieta totais={valores([i])} inicio semKcal={semKcal} /> : null}
               {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
               {normalizarObservacaoDoItem(i.observacao) ? <Texto variante="pequeno" testID="observacao-do-alimento">{normalizarObservacaoDoItem(i.observacao)}</Texto> : null}
             </View>
@@ -312,12 +330,12 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra }: { refeicao
         );
       })}
       {respiro ? <ModoDePreparo texto={refeicao.modoDePreparo} /> : null}
-      {respiro ? null : opcao ? (
+      {respiro ? null : comTotal ? (
         <View style={[estilos.totalDaRefeicao, { borderColor: cores.bordaCampo }]} role="group" aria-label={rotuloDoTotal}>
           {/* O leitor ouve rótulo e valores numa frase só; o que se vê fica escondido dele. */}
-          <TotalParaLeitor rotulo={rotuloDoTotal} totais={valores(opcao.itens)} />
+          <TotalParaLeitor rotulo={rotuloDoTotal} totais={valores(comTotal.itens)} semKcal={semKcal} />
           <Texto numerico style={estilos.forte} cor={cores.texto} aria-hidden>{rotuloDoTotal}</Texto>
-          <View aria-hidden><ValoresDaDieta totais={valores(opcao.itens)} forte inicio /></View>
+          <View aria-hidden><ValoresDaDieta totais={valores(comTotal.itens)} forte inicio semKcal={semKcal} /></View>
         </View>
       ) : null}
       {respiro ? null : <ModoDePreparo texto={refeicao.modoDePreparo} />}
@@ -355,13 +373,13 @@ function VariacaoDoDia({ variacoes, mostrada, deHoje, aoEscolher }: {
  * Total do dia: kcal em destaque na cor do texto e, por macro, a marca de cor da peça única (`ui/ValoresDaDieta`, a mesma do
  * editor) com o valor e o nome por extenso ("—" sem valor). A fibra vem depois, com a marca dela e o texto neutro, "Fibra —"
  * sem valor (Gustavo, 25/11), com "(parcial)" e a ajuda quando algum item não a tem (a kcal e os macros também, 01/12); sem nenhum item com fibra na dieta
- * (`comFibra` falso, 28/11), a fibra não aparece.
+ * (`comFibra` falso, 28/11), a fibra não aparece. `semKcal` ("Sem kcal", D1 de 14/12): os macros sem a kcal em destaque.
  */
-function TotalDoDia({ totais, comFibra }: { totais: TotaisComFibra; comFibra: boolean }) {
+function TotalDoDia({ totais, comFibra, semKcal }: { totais: TotaisComFibra; comFibra: boolean; semKcal: boolean }) {
   const parcial = comFibra && fibraParcial(totais);
   return (
     <View style={estilos.totalDoDia}>
-      <NumeroAnimado valor={totais.kcal} variante="destaque" sufixo={` kcal${totais.parcial.kcal ? ' (parcial)' : ''}`} />
+      {semKcal ? null : <NumeroAnimado valor={totais.kcal} variante="destaque" sufixo={` kcal${totais.parcial.kcal ? ' (parcial)' : ''}`} />}
       <View style={estilos.macros}>
         {MACROS.map((m) => (
           <View key={m.chave} style={estilos.macro}>
@@ -384,7 +402,7 @@ function TotalDoDia({ totais, comFibra }: { totais: TotaisComFibra; comFibra: bo
           </View>
         ) : null}
       </View>
-      {algumValorParcial(totais) ? <Texto variante="pequeno">{AJUDA_DO_TOTAL_PARCIAL}</Texto> : null}
+      {(semKcal ? macrosParciais(totais) : algumValorParcial(totais)) ? <Texto variante="pequeno">{AJUDA_DO_TOTAL_PARCIAL}</Texto> : null}
       {parcial ? <Texto variante="pequeno">{AJUDA_DA_FIBRA_PARCIAL}</Texto> : null}
     </View>
   );

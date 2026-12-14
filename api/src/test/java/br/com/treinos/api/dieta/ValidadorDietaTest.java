@@ -335,4 +335,58 @@ class ValidadorDietaTest {
         assertThat(json.readValue("{\"refeicoes\":[],\"variacoes\":null}", ConteudoDieta.class).variacoes()).isEmpty();
         assertThat(ConteudoDieta.vazio().variacoes()).isEmpty();
     }
+
+    // ---------------------------------------------------------------- exibição dos valores e nome do item
+
+    private static ConteudoDieta comExibicao(String exibicao) {
+        return new ConteudoDieta(null, null, null, List.of(refeicao(null)), List.of(), null, List.of(), null, null,
+                List.of(), exibicao);
+    }
+
+    @Test
+    void exibicaoDosValoresAceitaOsTresModosENuloLeComoCompleto() {
+        for (String ok : new String[] {"COMPLETO", "SEM_KCAL", "SO_QUANTIDADES", null}) {
+            assertThat(validador.validar(comExibicao(ok), null, null).erros()).as("modo %s", ok).isEmpty();
+        }
+        assertThat(comExibicao(null).exibicaoValores()).isEqualTo("COMPLETO");
+        assertThat(dieta(refeicao(null)).exibicaoValores()).isEqualTo("COMPLETO");
+
+        ResultadoValidacao r = validador.validar(comExibicao("SEM_TUDO_FICTICIO"), null, null);
+        assertThat(caminhosDosErros(r)).containsExactly("exibicaoValores");
+        assertThat(r.erros().getFirst().mensagem()).doesNotContain("SEM_TUDO_FICTICIO");
+    }
+
+    @Test
+    void copiasDoConteudoLevamAExibicaoDosValores() {
+        ConteudoDieta original = comExibicao("SEM_KCAL");
+        assertThat(original.comUidsNovos().exibicaoValores()).isEqualTo("SEM_KCAL");
+        assertThat(original.semErgogenicos().exibicaoValores()).isEqualTo("SEM_KCAL");
+        assertThat(original.comErgogenicos(List.of()).exibicaoValores()).isEqualTo("SEM_KCAL");
+        assertThat(original.comDataInicio("2026-12-14").exibicaoValores()).isEqualTo("SEM_KCAL");
+        assertThat(original.comItens(i -> i.comDadosDaBiblioteca(BigDecimal.ONE, BigDecimal.ONE, "Grupo fictício"))
+                .exibicaoValores()).isEqualTo("SEM_KCAL");
+    }
+
+    @Test
+    void jsonGuardaAExibicaoESemOCampoLeComoCompleto() {
+        JsonMapper json = JsonMapper.builder().build();
+        String texto = json.writeValueAsString(comExibicao("SO_QUANTIDADES"));
+        assertThat(texto).contains("\"exibicaoValores\":\"SO_QUANTIDADES\"");
+        assertThat(json.readValue(texto, ConteudoDieta.class).exibicaoValores()).isEqualTo("SO_QUANTIDADES");
+        assertThat(json.readValue("{\"refeicoes\":[]}", ConteudoDieta.class).exibicaoValores()).isEqualTo("COMPLETO");
+    }
+
+    @Test
+    void nomeDoItemTemAte160CaracteresSemRepetirONomeNaMensagem() {
+        Function<String, ConteudoDieta> com = nome -> dieta(new Refeicao(UUID.randomUUID(), "Almoço",
+                "12:00", null, List.of(new Opcao(UUID.randomUUID(), "A", List.of(new Item(UUID.randomUUID(),
+                UUID.randomUUID(), nome, new BigDecimal("100"), "g", new BigDecimal("130"), BigDecimal.ONE,
+                BigDecimal.TEN, BigDecimal.ZERO, false))))));
+        assertThat(validador.validar(com.apply("n".repeat(160)), null, null).erros()).isEmpty();
+
+        ResultadoValidacao longo = validador.validar(com.apply("n".repeat(161)), null, null);
+        assertThat(caminhosDosErros(longo)).containsExactly("refeicoes[0].opcoes[0].itens[0].nome");
+        assertThat(longo.erros().getFirst().mensagem()).isEqualTo("Nome do item com até 160 caracteres.")
+                .doesNotContain("nnn");
+    }
 }

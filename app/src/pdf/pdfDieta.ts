@@ -5,6 +5,7 @@ import { algumValorParcial, modoDePreparoParaMostrar, nomeDaOpcao, opcaoDoTotalD
 import { DIAS_DO_PERIODO, NOTA_DA_LISTA, NOTA_DA_PREVIA, type LinhaDaLista, type PeriodoDaLista } from '../dominio/listaDeCompras';
 import { cabecalhoDaTabela, corpoDaTabela } from './pdfListaDeCompras';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
+import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosValores';
 import { dataParaTela, numeroParaTela } from '../dominio/formatos';
 import { doseNaTela } from '../dominio/doseDoSuplemento';
 import { linkParaAbrir } from '../dominio/links';
@@ -55,9 +56,16 @@ const p = (t: TotaisComFibra, m: keyof TotaisComFibra['parcial']) => (t.parcial[
 const kcalT = (t: TotaisComFibra) => `${kcal(t.kcal)}${p(t, 'kcal')}`;
 const gT = (t: TotaisComFibra, m: 'proteina' | 'carboidrato' | 'gordura') => `${g(t[m])}${p(t, m)}`;
 
-export function textoTotaisPdf(t: TotaisComFibra): string {
-  return `${kcalT(t)} · P: ${gT(t, 'proteina')} · C: ${gT(t, 'carboidrato')} · G: ${gT(t, 'gordura')} · Fibra: ${fibra(t)}`;
+const TUDO: ValoresVisiveis = valoresVisiveis('COMPLETO');
+
+/** Kcal, macros e fibra numa linha; sem a kcal ("Sem kcal" do aluno, D1 de 14/12), começa nos macros. */
+export function textoTotaisPdf(t: TotaisComFibra, v: ValoresVisiveis = TUDO): string {
+  return [v.kcal ? kcalT(t) : null, `P: ${gT(t, 'proteina')}`, `C: ${gT(t, 'carboidrato')}`, `G: ${gT(t, 'gordura')}`, v.fibra ? `Fibra: ${fibra(t)}` : null]
+    .filter(Boolean).join(' · ');
 }
+
+/** Algum valor à vista soma só uma parte dos itens (sem a kcal, só os macros contam). */
+const algumParcialVisivel = (t: TotaisComFibra, v: ValoresVisiveis) => (v.kcal ? algumValorParcial(t) : t.parcial.proteina || t.parcial.carboidrato || t.parcial.gordura);
 
 /** "seg, qua, sex" para os dias da variação (1 = segunda ... 7 = domingo), em ordem; sem dia válido, "—". */
 /** A nota sob o total do dia ("Total do dia considerando a opção A de cada refeição." ou "Total do dia · Principal de cada refeição."); já escapada. */
@@ -88,11 +96,12 @@ export function celulaDaDose(dose: string): string {
 const COR_OPCAO = ['', '#1A5276', '#117A65', '#7D3C98'];
 const NAVY = '#1A1A2E';
 
-function linhaItem(i: ItemDieta, cor: string): string {
+function linhaItem(i: ItemDieta, cor: string, v: ValoresVisiveis): string {
   const qtd = `${numeroParaTela(i.quantidade)} ${i.unidade}`;
   // Observação do alimento: só texto abaixo da linha (nada é calculado); vazia ou nula não gera linha.
   const obs = i.observacao?.trim();
-  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong> <span class="macros">| ${esc(textoTotaisPdf(somar([i])))}</span>${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}</div>`;
+  const valores = v.macros ? ` <span class="macros">| ${esc(textoTotaisPdf(somar([i]), v))}</span>` : '';
+  return `<div class="item">• ${esc(i.nome)} <strong style="color:${cor}">${esc(qtd)}</strong>${valores}${obs ? `<div class="obs">${escLinhas(obs)}</div>` : ''}</div>`;
 }
 
 function secaoDaLista(lista: NonNullable<DadosPdfDieta['lista']>, versao: number | null, cor: string, comVariacoes: boolean): string {
@@ -178,21 +187,22 @@ function cssDoTemaDeDieta(estilo: ValoresPdf['cabecalho']['estilo'], cor: string
 /**
  * PDF da dieta no layout do Saraiva Team (barras da marca, refeições em faixas escuras), com o cabeçalho comum dos PDFs
  * (logo na faixa da marca). Refeição com várias opções diz para escolher uma; o modo de preparo sai no fim da refeição,
- * com as quebras de linha.
+ * com as quebras de linha. O que o aluno vê dos valores (`exibicaoValores`, D1 de 14/12) vale aqui também: "Sem kcal" tira a
+ * kcal das linhas e dos totais; "Só quantidades" tira macros, fibra e todos os totais (o bloco da distribuição diária some).
  */
 export function documentoDieta(d: DadosPdfDieta): Documento {
   const c = soAVariacao(d.conteudo, d.variacaoUid ?? null);
+  const v = valoresVisiveis(c.exibicaoValores);
   const titulo = tituloDoPlano(d.titulo, 'dieta', d.aluno);
   const { valores, fundo: cor, texto: corTexto, textoNoCinza } = coresDoPdf(d.marca);
   const barra = `<div class="barra" style="background:${cor}"></div>`;
   const sec = (t: string) => `<h2 class="sec" style="color:${corTexto}">${esc(t)}</h2>`;
   const comVariacoes = c.variacoes.length > 0;
   const tabelaDoTotal = (t: TotaisComFibra) => `<table class="macros"><tbody>
-<tr><td>Calorias Totais</td><td style="color:${textoNoCinza}">${esc(kcalT(t))}</td></tr>
-<tr><td>Proteína</td><td style="color:${textoNoCinza}">${esc(gT(t, 'proteina'))}</td></tr>
+${v.kcal ? `<tr><td>Calorias Totais</td><td style="color:${textoNoCinza}">${esc(kcalT(t))}</td></tr>\n` : ''}<tr><td>Proteína</td><td style="color:${textoNoCinza}">${esc(gT(t, 'proteina'))}</td></tr>
 <tr><td>Carboidrato</td><td style="color:${textoNoCinza}">${esc(gT(t, 'carboidrato'))}</td></tr>
 <tr><td>Gordura</td><td style="color:${textoNoCinza}">${esc(gT(t, 'gordura'))}</td></tr>
-<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr></tbody></table>${algumValorParcial(t) ? `<div class="pequeno">${esc('Valores parciais: há itens sem valor informado.')}</div>` : ''}${fibraParcial(t) ? `<div class="pequeno">${esc('Fibra parcial: há itens sem fibra informada.')}</div>` : ''}`;
+${v.fibra ? `<tr><td>Fibra</td><td>${esc(fibra(t))}</td></tr>` : ''}</tbody></table>${algumParcialVisivel(t, v) ? `<div class="pequeno">${esc('Valores parciais: há itens sem valor informado.')}</div>` : ''}${v.fibra && fibraParcial(t) ? `<div class="pequeno">${esc('Fibra parcial: há itens sem fibra informada.')}</div>` : ''}`;
   // Nome do aluno e data de emissão ficam no cabeçalho comum (`cabecalhoDoPdf`), sem repetir aqui.
   const identificacao = [
     ['Objetivo', c.objetivo],
@@ -211,8 +221,9 @@ export function documentoDieta(d: DadosPdfDieta): Documento {
           // O CSS da faixa já é branco: só o fundo claro (destaque amarelo, por exemplo) leva a cor no atributo.
           const textoDaFaixa = textoSobre(corOpcao) === '#FFFFFF' ? '' : `;color:${textoSobre(corOpcao)}`;
           const faixa = varias ? `<div class="cab" style="background:${corOpcao}${textoDaFaixa}">▸ ${esc(nomeDaOpcao(o.rotulo).toUpperCase())}</div>` : '';
-          const itens = o.itens.map((i) => linhaItem(i, varias ? corDoItem : corTexto)).join('') || '<div class="suave">—</div>';
-          return `<div class="opcao">${faixa}${itens}<div class="total">Total: ${esc(textoTotaisPdf(somar(o.itens)))}</div></div>`;
+          const itens = o.itens.map((i) => linhaItem(i, varias ? corDoItem : corTexto, v)).join('') || '<div class="suave">—</div>';
+          const total = v.macros ? `<div class="total">Total: ${esc(textoTotaisPdf(somar(o.itens), v))}</div>` : '';
+          return `<div class="opcao">${faixa}${itens}${total}</div>`;
         })
         .join('');
       // Opções são alternativas: o PDF diz para escolher uma (nada é somado nem comparado entre elas).
@@ -231,15 +242,13 @@ ${r.observacao ? `<div class="suave">${escLinhas(r.observacao)}</div>` : ''}${es
     ? [
         sec('Sugestão de plano alimentar'),
         ...secoesDaDieta(c).map((s) => `<div class="bloco">${sec(`Variação · ${s.rotulo ?? ''}`)}<div class="escolha">Dias: ${esc(textoDosDias(s.dias))}</div>
-${tabelaDoTotal(totalDoDia(s.refeicoes))}
-<div class="pequeno">${fraseDoTotal(s.refeicoes, 'Total do dia desta variação')}</div></div>
+${v.macros ? `${tabelaDoTotal(totalDoDia(s.refeicoes))}\n<div class="pequeno">${fraseDoTotal(s.refeicoes, 'Total do dia desta variação')}</div>` : ''}</div>
 ${htmlDasRefeicoes(s.refeicoes) || '<div class="suave">—</div>'}`),
       ]
     : [
-        `<div class="bloco">${sec('Distribuição diária de macronutrientes')}
+        ...(v.macros ? [`<div class="bloco">${sec('Distribuição diária de macronutrientes')}
 ${tabelaDoTotal(totalDoDia(c.refeicoes))}
-<div class="pequeno">${fraseDoTotal(c.refeicoes, 'Total do dia')}</div></div>`,
-        barra,
+<div class="pequeno">${fraseDoTotal(c.refeicoes, 'Total do dia')}</div></div>`, barra] : []),
         sec('Sugestão de plano alimentar'),
         htmlDasRefeicoes(c.refeicoes) || '<div class="suave">—</div>',
       ];

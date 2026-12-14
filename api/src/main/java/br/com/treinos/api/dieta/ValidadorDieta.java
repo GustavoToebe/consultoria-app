@@ -85,6 +85,10 @@ public class ValidadorDieta {
                 || agua.stripTrailingZeros().scale() > 1)) {
             c.erro("aguaLitros", "Água por dia entre 0,1 e 20 litros, com no máximo uma casa decimal.");
         }
+        // Mensagem fixa: o valor recebido nunca volta na resposta.
+        if (!ConteudoDieta.EXIBICOES_DE_VALORES.contains(conteudo.exibicaoValores())) {
+            c.erro("exibicaoValores", "Exibição dos valores precisa ser COMPLETO, SEM_KCAL ou SO_QUANTIDADES.");
+        }
         dataDeInicio(c, conteudo.dataInicio(), hoje);
         if (inicio != null && fim != null && fim.isBefore(inicio)) {
             c.aviso("fim", "O fim do período é antes do início.");
@@ -223,6 +227,9 @@ public class ValidadorDieta {
         uid(c, uids, item.uid(), ci);
         if (item.nome() == null || item.nome().isBlank()) {
             c.erro(ci + ".nome", "Item sem nome.");
+        } else if (item.nome().length() > ConteudoDieta.NOME_DO_ITEM_MAXIMO) {
+            // Só o limite: o nome mostrado é do treinador e nunca vai para a mensagem.
+            c.erro(ci + ".nome", "Nome do item com até " + ConteudoDieta.NOME_DO_ITEM_MAXIMO + " caracteres.");
         }
         if (item.quantidade() == null || item.quantidade().signum() <= 0) {
             c.erro(ci + ".quantidade", "Quantidade precisa ser maior que zero.");

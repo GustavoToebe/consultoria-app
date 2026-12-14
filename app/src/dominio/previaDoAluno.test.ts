@@ -121,6 +121,11 @@ const dietaBase = (extra: Partial<ConteudoDieta> = {}): ConteudoDieta => ({ ...n
 const fator = (alimentoId: string, extra: Partial<FatoresDoAlimento> = {}): FatoresDoAlimento => ({ alimentoId, fatorCorrecao: null, fatorCoccao: null, grupo: null, ...extra });
 
 describe('dietaDaPrevia', () => {
+  it('leva o que o aluno vê dos valores (D1 de 14/12); ausente continua ausente (= tudo)', () => {
+    expect(dietaDaPrevia(editor({ ...dietaBase(), exibicaoValores: 'SO_QUANTIDADES' }), [], AGORA).conteudo.exibicaoValores).toBe('SO_QUANTIDADES');
+    expect(dietaDaPrevia(editor(dietaBase()), [], AGORA).conteudo.exibicaoValores).toBeUndefined();
+  });
+
   it('copia fatores e grupo da biblioteca para os itens, como a publicação (D7), e ignora o que o rascunho trazia', () => {
     const arroz = item('Arroz', { alimentoId: 'arroz', manual: false, fatorCoccao: 9, grupo: 'velho' }); // lixo do rascunho
     const conteudo = dietaBase({ refeicoes: [refeicao('almoco', [arroz, item('Receita da casa')])] });

@@ -1,10 +1,11 @@
-import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, Trash2, TriangleAlert, X } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react-native';
 import { type ReactNode, useId, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
 import { comKcalDosMacros, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
+import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
 import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -28,6 +29,7 @@ import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { FolhaNomeDoAlimento } from './FolhaNomeDoAlimento';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 
 interface Props {
@@ -45,6 +47,8 @@ interface Props {
   comProblema: boolean;
   alimento: Alimento | undefined;
   aoMudar: (i: ItemDieta) => void;
+  /** Só o nome de exibição mudou: grava sem recalcular kcal, macros e fibra (D2). Sem ela, vale `aoMudar`. */
+  aoRenomear?: (i: ItemDieta) => void;
   aoRemover: () => void;
   aoMover: (d: -1 | 1) => void;
   /** Só item da biblioteca: o manual troca pelo campo de nome. */
@@ -61,7 +65,8 @@ interface Props {
 /**
  * Um alimento da opção como linha expansível (30/11, no padrão das séries do treino, `TabelaDeBlocos` e `EditorGrupo`):
  * recolhida, uma faixa (`superficie2`, cantos de 12) com a alça, o botão da linha (o número, o nome com os selos, a
- * quantidade, os números nas colunas do cabeçalho e o chevron) e o ⋯ (mover e "Excluir alimento"); estreita, o mesmo
+ * quantidade, os números nas colunas do cabeçalho e o chevron) e o ⋯ (no item da biblioteca "Alterar nome de exibição" e, com
+ * o nome alterado, "Restaurar nome da biblioteca"; mover e "Excluir alimento"); estreita, o mesmo
  * botão com o texto corrido. Aberta (uma por opção), embaixo da linha: o formulário em linhas (rótulo à esquerda, controle
  * à direita: Alimento com o "Trocar alimento" ou o nome do item manual, Quantidade, no manual os valores, e a Observação);
  * no rodapé, "Excluir alimento" e "Fechar edição" (a prévia do aluno é a da dieta inteira, "Ver como o aluno", D7). O botão da
@@ -85,12 +90,24 @@ export function LinhaDoAlimento(p: Props) {
   const semGramas = semConversao(item, p.alimento);
   const quantidadeNaTela = item.quantidade === null ? '—' : `${numeroParaTela(item.quantidade, 3)} ${item.unidade}`;
   const [menu, setMenu] = useState(false);
+  const [folhaDoNome, setFolhaDoNome] = useState(false);
   const idDoEditor = `editor-do-alimento-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  // Nome de exibição (D2): só o item da biblioteca; o manual já digita o nome no editor. Mudar o nome não solta o vínculo.
+  const original = nomeDaBiblioteca(item, p.alimento);
+  const alterado = nomeFoiAlterado(item, p.alimento);
+  const renomear: AcaoDoMenu | null = !item.manual && item.alimentoId
+    ? { rotulo: 'Alterar nome de exibição', detalhe: 'O nome que o aluno vê; o alimento e os valores continuam.', Icone: PencilLine, aoTocar: () => setFolhaDoNome(true) }
+    : null;
+  const restaurar: AcaoDoMenu | null = alterado && original !== null
+    ? { rotulo: 'Restaurar nome da biblioteca', detalhe: `Volta para "${original}".`, Icone: RotateCcw, aoTocar: () => (p.aoRenomear ?? p.aoMudar)(comNomeDeExibicao(item, original)) }
+    : null;
   const excluir: AcaoDoMenu = { rotulo: 'Excluir alimento', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: p.aoRemover };
-  const acoesDoMenu = [...acoesDeMover({ nome, posicao: p.posicao, total: p.total, aoMover: p.aoMover }), excluir];
+  const acoesDoMenu = [renomear, restaurar, ...acoesDeMover({ nome, posicao: p.posicao, total: p.total, aoMover: p.aoMover }), excluir]
+    .filter((a): a is AcaoDoMenu => a !== null);
   // O leitor ouve a linha numa frase só (o que se vê dentro do botão não é lido de novo).
   const rotuloDaLinha = [
     item.nome || 'Item sem nome',
+    alterado ? `na biblioteca: ${original}` : null,
     faltaQuantidade ? 'falta a quantidade' : `quantidade ${quantidadeNaTela}`,
     valoresPorExtenso(totais),
     semGramas ? 'informe gramas por unidade no alimento' : null,
@@ -111,10 +128,12 @@ export function LinhaDoAlimento(p: Props) {
   const chevron = <View style={estilos.chevron} aria-hidden><Seta size={18} color={aberta ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>;
   const numero = <NumeroInvertido numero={p.posicao + 1} invertido={false} emEdicao={aberta} />;
   const nomeVisivel = item.nome ? <NomeNaTabela nome={item.nome} linhas={emTabela ? 1 : 2} /> : <Texto cor="suave" style={estilos.nomeDoItem}>Item sem nome</Texto>;
+  // Com o nome de exibição, o original fica logo abaixo, discreto (o leitor já ouve no rótulo da linha).
+  const nomeOriginal = alterado ? <Texto variante="pequeno" cor="suave" numberOfLines={1} aria-hidden>{`Na biblioteca: ${original}`}</Texto> : null;
 
   const celula = (c: ColunaDoItem): ReactNode => {
     if (c.chave === 'numero') return numero;
-    if (c.chave === 'nome') return <>{nomeVisivel}{selos}</>;
+    if (c.chave === 'nome') return <>{nomeVisivel}{nomeOriginal}{selos}</>;
     if (c.chave === 'quantidade') return <Texto numerico cor={corDaQuantidade} numberOfLines={1}>{quantidadeNaTela}</Texto>;
     if (!c.valor) return null;
     return <Texto numerico cor={cores.texto} style={estilos.textoADireita}>{valorNaTela(c.valor, totais[c.valor])}</Texto>;
@@ -133,6 +152,7 @@ export function LinhaDoAlimento(p: Props) {
       <View style={estilos.numeroEmpilhado}>{numero}</View>
       <View style={estilos.textosEmpilhados}>
         {nomeVisivel}
+        {nomeOriginal}
         {selos}
         {/* Sem quantidade, o selo "Falta a quantidade" já diz; não se repete em texto. */}
         {faltaQuantidade ? null : <Texto variante="pequeno" numerico cor={corDaQuantidade}>{quantidadeNaTela}</Texto>}
@@ -164,6 +184,10 @@ export function LinhaDoAlimento(p: Props) {
         </View>
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
+      {folhaDoNome ? (
+        <FolhaNomeDoAlimento nomeAtual={item.nome} nomeDaBiblioteca={original}
+          aoSalvar={(n) => (p.aoRenomear ?? p.aoMudar)(comNomeDeExibicao(item, n))} aoFechar={() => setFolhaDoNome(false)} />
+      ) : null}
     </View>
   );
 }
