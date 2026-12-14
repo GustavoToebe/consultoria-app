@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, Plus, UserRound } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
@@ -236,10 +236,17 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // Abrir, trocar e fechar o modal mexem só no `cobranca` do endereço, sem empilhar histórico (os filtros ficam).
   // Fechar esconde o modal na hora e só tira o `cobranca` depois de a Folha devolver a entrada dela no histórico: tirado antes,
   // o voltar dessa entrada cairia no endereço ainda com o `cobranca` e o modal reabriria.
+  // A vez de abrir: o fechar só tira o `cobranca` se nada abriu (nem a tela saiu) enquanto a Folha devolvia a entrada.
   const [fechando, setFechando] = useState(false);
   if (fechando && !aberta) setFechando(false);
-  const abrir = (id: string) => { setFechando(false); router.setParams({ cobranca: id }); };
-  const fechar = () => { setFechando(true); depoisDeFecharAsFolhas(() => router.setParams({ cobranca: undefined })); };
+  const vezDoModal = useRef(0);
+  useEffect(() => () => { vezDoModal.current += 1; }, []);
+  const abrir = (id: string) => { vezDoModal.current += 1; setFechando(false); router.setParams({ cobranca: id }); };
+  const fechar = () => {
+    const vez = vezDoModal.current;
+    setFechando(true);
+    depoisDeFecharAsFolhas(() => { if (vezDoModal.current === vez) router.setParams({ cobranca: undefined }); });
+  };
   const acoes = useAcoesEmLote({ aoResultado: setResultadoDoLote, aoCancelar: tirarERecarregar });
   const agirNoLote = (acao: ChaveDaAcaoDaBarra) => {
     const lista = [...lote];
@@ -322,7 +329,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
             onLayout={aoMedirLista}>
             <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={(c) => abrir(c.id)} larguraMinima={LARGURA_DA_TABELA}
               vao={medida === FOLGADA ? FOLGADA.vao : vaoDaJusta(larguraDaLista)} alinharLinhas="topo"
-              rotuloDaLinha={(c) => `Abrir ${c.tipo === 'MENSALIDADE' ? 'cobrança' : rotuloDoTipoDaCobranca(c.tipo).toLowerCase()} de ${c.alunoNome ?? 'aluno'}`}
+              // Como o selo do tipo: a entrada e a parcela do contrato fechado são cobranças do contrato, não avulsa nem acordo.
+              rotuloDaLinha={(c) => `Abrir ${seloDoTipoDaCobranca(c.tipo, c.contratacaoId) ? rotuloDoTipoDaCobranca(c.tipo).toLowerCase() : 'cobrança'} de ${c.alunoNome ?? 'aluno'}`}
               // `null` (nunca `undefined`) na que não entra no lote: a coluna fica, vazia, e a tabela não desalinha.
               // Coluna das caixas só quando a página tem alguma cobrança que pode entrar no lote.
               inicio={comLote && dados.itens.some(podeEntrarNoLote) ? (c) => (podeEntrarNoLote(c) ? (

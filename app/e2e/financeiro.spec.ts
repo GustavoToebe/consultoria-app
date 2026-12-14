@@ -1613,9 +1613,9 @@ test('cobrança paga: marcar contestação, manter como paga e marcar estorno, s
   await expect(page.getByText('Estornada', { exact: true }).first()).toBeVisible();
   await abrir();
   folha = modalDaCobranca(page, ALUNA);
-  // O selo no topo e o marco do pagamento na linha do tempo (D18) dizem "Estornada".
-  await expect(folha.getByText('Estornada', { exact: true })).toHaveCount(2);
-  await expect(folha.getByText('Estornada', { exact: true }).first()).toBeVisible();
+  // O selo no topo (ao lado do "Abrir ficha") e o marco do pagamento na linha do tempo (D18) dizem "Estornada".
+  await expect(folha.getByRole('link', { name: `Abrir ficha de ${ALUNA}` }).locator('xpath=..').getByText('Estornada', { exact: true })).toBeVisible();
+  await expect(folha.getByRole('listitem', { name: /^Pagamento: .*Estornada/ })).toBeVisible();
   // Nenhuma ação sobra: nem o ⋯ (onde elas moram) nem um botão solto com o nome delas.
   await expect(botaoMaisDaCobranca(folha)).toHaveCount(0);
   for (const rotulo of ['Marcar estorno', 'Marcar contestação', 'Manter como paga', 'Desfazer baixa']) {

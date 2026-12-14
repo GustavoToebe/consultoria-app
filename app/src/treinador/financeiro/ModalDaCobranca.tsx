@@ -108,7 +108,8 @@ export function ModalDaCobranca({
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
     let daConfirmacao = false;
-    const desceu = (e: KeyboardEvent) => { if (e.key === 'Escape') daConfirmacao = !!document.querySelector('[role="alertdialog"]'); };
+    // Esc segurado repete o keydown: a repetição (a confirmação já fechou) não pode desarmar a guarda do primeiro.
+    const desceu = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.repeat) daConfirmacao = !!document.querySelector('[role="alertdialog"]'); };
     const subiu = (e: KeyboardEvent) => { if (e.key === 'Escape' && daConfirmacao) { daConfirmacao = false; e.stopPropagation(); } };
     window.addEventListener('keydown', desceu, true);
     window.addEventListener('keyup', subiu, true);
