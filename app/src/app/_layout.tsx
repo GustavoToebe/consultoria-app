@@ -25,6 +25,7 @@ import { SessaoProvider, useSessao } from '../sessao/SessaoProvider';
 import { carregarFamilia } from '../tema/fontesDaMarca';
 import { TemaProvider, useTema } from '../tema/TemaProvider';
 import { AvisoProvider } from '../ui/Aviso';
+import { ComFaixaDeAtualizacao } from '../ui/FaixaDeAtualizacao';
 import { capturaDoGatilho } from '../ui/focoDaFolha';
 import { FAMILIAS } from '../ui/MarcaTitulo';
 
@@ -98,7 +99,9 @@ function Conteudo() {
     <View testID="raiz-do-tema" style={{ flex: 1, backgroundColor: cores.fundo }} {...capturaDoGatilho}>
       <StatusBar style={modo === 'ESCURO' ? 'light' : 'dark'} />
       <BarraDeTituloPwa>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+        <ComFaixaDeAtualizacao>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: cores.fundo } }} />
+        </ComFaixaDeAtualizacao>
         <BarraAtualizacaoPwa />
       </BarraDeTituloPwa>
     </View>

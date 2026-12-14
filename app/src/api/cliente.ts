@@ -23,6 +23,14 @@ import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
+import {
+  devoRepetir,
+  entrarNaTroca,
+  esperaDaTentativa,
+  FAIXA_DEPOIS_MS,
+  PRAZO_DA_TROCA_MS,
+  temChaveDeIdempotencia,
+} from './repetirNaTroca';
 import type { LoginResponse } from './tipos';
 
 export { ErroApi };
@@ -324,7 +332,65 @@ async function garantirXsrf(): Promise<void> {
   }
 }
 
+/**
+ * Envia e, na troca de versão da API (deploy), repete o MESMO pedido com espera crescente por até 2 min
+ * (`repetirNaTroca`): quem chamou só vê o erro depois disso, e a faixa "Estamos atualizando" aparece depois de 3 s.
+ * Devolve a última resposta (o erro normal sai do `tratar`) ou lança "sem conexão" se a última tentativa não teve resposta.
+ */
 async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
+  const metodo = opcoes.metodo ?? 'GET';
+  const chave = temChaveDeIdempotencia(opcoes.corpo);
+  // O corpo é montado uma vez: toda tentativa leva exatamente o mesmo.
+  const corpo = opcoes.corpoBruto ?? (opcoes.corpo !== undefined ? JSON.stringify(opcoes.corpo) : undefined);
+  const inicio = Date.now();
+  let relogioDaFaixa: ReturnType<typeof setTimeout> | null = null;
+  let sairDaTroca: (() => void) | null = null;
+  try {
+    for (let tentativas = 1; ; tentativas++) {
+      let resposta: Response;
+      try {
+        resposta = await enviarUmaVez(caminho, opcoes, corpo);
+      } catch (erro) {
+        const falha = { metodo, status: 0, temCorpoJson: false, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio };
+        // Sem rede no aparelho não é troca de versão: falha na hora e o app segue offline como sempre.
+        if (!devoRepetir(falha) || (await semRede())) throw erro;
+        relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
+        await esperarAntesDe(tentativas, inicio);
+        continue;
+      }
+      const temCorpoJson = (resposta.headers.get('Content-Type') ?? '').includes('json');
+      if (!devoRepetir({ metodo, status: resposta.status, temCorpoJson, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio })) {
+        return resposta;
+      }
+      relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
+      await esperarAntesDe(tentativas, inicio);
+    }
+  } finally {
+    if (relogioDaFaixa) clearTimeout(relogioDaFaixa);
+    (sairDaTroca as (() => void) | null)?.();
+  }
+}
+
+function esperarAntesDe(tentativas: number, inicio: number): Promise<void> {
+  const resta = Math.max(0, PRAZO_DA_TROCA_MS - (Date.now() - inicio));
+  return new Promise((pronto) => setTimeout(pronto, Math.min(esperaDaTentativa(tentativas), resta)));
+}
+
+/** O aparelho diz que está sem rede (web: `navigator.onLine`; nativo: NetInfo). Na dúvida (NetInfo falhou), sem rede. */
+async function semRede(): Promise<boolean> {
+  if (WEB) return typeof navigator !== 'undefined' && navigator.onLine === false;
+  try {
+    // require sob demanda: o NetInfo exige o módulo nativo ao carregar, e o cliente é importado por quase todo teste do Jest.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NetInfo = (require('@react-native-community/netinfo') as typeof import('@react-native-community/netinfo')).default;
+    const estado = await NetInfo.fetch();
+    return estado.isConnected === false || estado.isInternetReachable === false;
+  } catch {
+    return true;
+  }
+}
+
+async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | undefined): Promise<Response> {
   const url = urlDaApi(caminho);
   const daApi = caminhoDaApi(url, API_URL, base()) !== null;
   const headers: Record<string, string> = {
@@ -332,14 +398,11 @@ async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
     Accept: opcoes.binario ? `${opcoes.aceita ?? 'image/jpeg, application/zip'}, application/json` : opcoes.aceita ? `${opcoes.aceita}, application/json` : 'application/json',
     'X-Treinos-Cliente': WEB ? 'web' : 'nativo',
   };
-  let body: BodyInit | undefined;
   if (opcoes.corpoBruto !== undefined) {
-    body = opcoes.corpoBruto;
     if (opcoes.tipoConteudo) {
       headers['Content-Type'] = opcoes.tipoConteudo;
     }
   } else if (opcoes.corpo !== undefined) {
-    body = JSON.stringify(opcoes.corpo);
     headers['Content-Type'] = 'application/json';
   }
   if (daApi) {
