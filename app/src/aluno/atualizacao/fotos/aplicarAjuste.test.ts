@@ -94,6 +94,17 @@ describe('aplicarAjuste', () => {
     expect(mockPrepararFoto).toHaveBeenCalledWith('file:///cache/pintada.jpg', 800, 600);
   });
 
+  it('tudo ou nada: se uma tarja não vira retângulo, nada é pintado nem sobe', async () => {
+    const pintar = jest.fn();
+    const vazia = { id: 'v', tipo: 'intimas' as const, x: 1, y: 1, largura: 0, altura: 0 };
+    await expect(aplicarAjuste('file:///a.jpg', { largura: 800, altura: 600 }, ajustePadrao(), { tarjas: [TARJA, vazia], pintar }))
+      .rejects.toThrow('Não foi possível cobrir a foto');
+    expect(pintar).not.toHaveBeenCalled();
+    expect(mockPrepararFoto).not.toHaveBeenCalled();
+    expect(mockApagar).toHaveBeenCalledWith('file:///cache/sem-tarja.jpg');
+    expect(mockRecortada.release).toHaveBeenCalledTimes(1);
+  });
+
   it('lista de tarjas vazia é como sem tarja', async () => {
     const pintar = jest.fn();
     expect(await aplicarAjuste('file:///a.jpg', { largura: 800, altura: 600 }, ajustePadrao(), { tarjas: [], pintar })).toBeNull();

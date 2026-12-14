@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Minus, Plus, ScanFace, Trash2, Undo2, type LucideIcon } from 'lucide-react-native';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
@@ -39,17 +39,17 @@ import { TarjasNaPrevia } from './TarjasNaPrevia';
 /** Proporção do quadro antes de a foto dizer o tamanho dela (retrato, o comum das fotos de corpo). */
 const PROPORCAO_INICIAL = 3 / 4;
 /** O que a folha centralizada gasta além da prévia: cabeçalho, rodapé, respiros, dica e controles. */
-const FOLGA_DA_FOLHA = 500;
+const FOLGA_DA_FOLHA = 330;
 const ALTURA_MINIMA = 200;
 const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura.';
 /** Botões de um toque para a tarja escolhida (a alternativa ao arrasto). */
-const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; passo: (t: Tarja) => Tarja }[] = [
-  { Icone: ArrowLeft, nome: 'Mover a tarja para a esquerda', passo: (t) => moverTarjaPorTeclado(t, -1, 0, false) },
-  { Icone: ArrowUp, nome: 'Mover a tarja para cima', passo: (t) => moverTarjaPorTeclado(t, 0, -1, false) },
-  { Icone: ArrowDown, nome: 'Mover a tarja para baixo', passo: (t) => moverTarjaPorTeclado(t, 0, 1, false) },
-  { Icone: ArrowRight, nome: 'Mover a tarja para a direita', passo: (t) => moverTarjaPorTeclado(t, 1, 0, false) },
-  { Icone: Minus, nome: 'Diminuir a tarja', passo: (t) => escalarTarja(t, 1 / FATOR_DO_TAMANHO) },
-  { Icone: Plus, nome: 'Aumentar a tarja', passo: (t) => escalarTarja(t, FATOR_DO_TAMANHO) },
+const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; efeito: string; passo: (t: Tarja) => Tarja }[] = [
+  { Icone: ArrowLeft, nome: 'Mover a tarja para a esquerda', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, -1, 0, false) },
+  { Icone: ArrowUp, nome: 'Mover a tarja para cima', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, 0, -1, false) },
+  { Icone: ArrowDown, nome: 'Mover a tarja para baixo', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, 0, 1, false) },
+  { Icone: ArrowRight, nome: 'Mover a tarja para a direita', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, 1, 0, false) },
+  { Icone: Minus, nome: 'Diminuir a tarja', efeito: 'menor', passo: (t) => escalarTarja(t, 1 / FATOR_DO_TAMANHO) },
+  { Icone: Plus, nome: 'Aumentar a tarja', efeito: 'maior', passo: (t) => escalarTarja(t, FATOR_DO_TAMANHO) },
 ];
 const INSTRUCOES_DA_TARJA = 'Setas movem a tarja, com Shift andam mais; mais e menos mudam o tamanho; Delete remove; Ctrl+Z desfaz.';
 
@@ -126,9 +126,22 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
     mudarTarjas([...tarjas, nova], `${rotuloDaTarja([...tarjas, nova], nova)} adicionada. Arraste para cobrir.`);
     setSelecionada(nova.id);
   };
+  // Depois de remover, o foco vai para a próxima tarja (ou a anterior) e, sem nenhuma, para "Cobrir rosto" (web).
+  const focoDepoisDeRemover = useRef<string | null>(null);
+  useEffect(() => {
+    const alvo = focoDepoisDeRemover.current;
+    if (!alvo || Platform.OS !== 'web') return;
+    focoDepoisDeRemover.current = null;
+    const no = alvo === 'cobrir' ? document.querySelector<HTMLElement>('[data-testid="cobrir-rosto"]') : document.getElementById(`tarja-${alvo}`);
+    no?.focus();
+  });
   const remover = (id: string) => {
-    mudarTarjas(semTarja(tarjas, id), 'Tarja removida');
-    if (selecionada === id) setSelecionada(null);
+    const restantes = semTarja(tarjas, id);
+    const indice = tarjas.findIndex((t) => t.id === id);
+    const proxima = restantes[indice] ?? restantes[indice - 1] ?? null;
+    mudarTarjas(restantes, 'Tarja removida');
+    setSelecionada(proxima?.id ?? null);
+    focoDepoisDeRemover.current = proxima?.id ?? 'cobrir';
   };
   const voltar = () => {
     if (!podeDesfazer(historico)) return false;
@@ -161,7 +174,7 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
         {foto.podeTrocar ? <Botao rotulo="Trocar foto" tipo="secundario" desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={aoTrocar} /> : null}
         <Botao rotulo="Usar foto" carregando={ocupado}
           desabilitado={tarjas.length > 0 && !tamanho} motivo="A foto precisa carregar para a tarja ser aplicada."
-          aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length && tamanho ? { tarjas, pintar: pintor.pintar } : null)} />
+          aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length ? { tarjas, pintar: pintor.pintar } : null)} />
       </>}>
       <View style={estilos.corpo} aria-busy={ocupado || undefined}>
         <View style={estilos.palco} onLayout={(e) => setLargura(Math.floor(e.nativeEvent.layout.width))}>
@@ -215,7 +228,7 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
         />
         <View style={estilos.cobrir}>
           <LinhaDeAcoes>
-            <Botao rotulo="Cobrir rosto" tipo="secundario" Icone={ScanFace} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
+            <Botao rotulo="Cobrir rosto" testID="cobrir-rosto" tipo="secundario" Icone={ScanFace} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
               aoTocar={() => cobrir('rosto')} />
             <Botao rotulo="Cobrir partes íntimas" tipo="secundario" Icone={EyeOff} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
               aoTocar={() => cobrir('intimas')} />
@@ -223,9 +236,9 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
           {escolhida || podeDesfazer(historico) ? (
             // Sem arrastar (WCAG 2.5.7): mover e mudar o tamanho da tarja escolhida com um toque.
             <View style={estilos.linha}>
-              {escolhida ? PASSOS_DA_TARJA.map(({ Icone, nome, passo }) => (
+              {escolhida ? PASSOS_DA_TARJA.map(({ Icone, nome, efeito, passo }) => (
                 <IconeBotao key={nome} Icone={Icone} rotulo={nome} moldura desabilitado={ocupado} motivo="Aguarde a foto ficar pronta."
-                  aoTocar={() => mudarTarjas(trocarTarja(tarjas, passo(escolhida)))} />
+                  aoTocar={() => mudarTarjas(trocarTarja(tarjas, passo(escolhida)), `${rotuloDaTarja(tarjas, escolhida)} ${efeito}`)} />
               )) : null}
               {escolhida ? (
                 <Botao rotulo="Remover" rotuloAcessivel={`Remover ${rotuloDaTarja(tarjas, escolhida).toLowerCase()}`} tipo="fantasma" tamanho="pequeno"

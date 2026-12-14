@@ -11,6 +11,13 @@ import { COR_DA_TARJA, htmlDoPintor, lerRespostaDoPintor } from './paginaDoPinto
 const ESPERA_MAXIMA = 20_000;
 
 type Pendente = { resolver: (base64: string) => void; recusar: (erro: Error) => void; espera: ReturnType<typeof setTimeout> };
+type Pronto = { promessa: Promise<void>; avisar: () => void };
+
+function criarPronto(): Pronto {
+  let avisar = (): void => undefined;
+  const promessa = new Promise<void>((r) => { avisar = r; });
+  return { promessa, avisar: () => avisar() };
+}
 
 /**
  * Celular: o `expo-image-manipulator` não desenha, então a tarja é pintada num `<canvas>` dentro de um WebView escondido
@@ -21,12 +28,19 @@ type Pendente = { resolver: (base64: string) => void; recusar: (erro: Error) => 
 export function usePintorDeTarjas(): { pintar: Pintor; elemento: ReactNode } {
   const webview = useRef<WebView>(null);
   const pendentes = useRef(new Map<string, Pendente>());
-  // A página avisa quando o `window.pintar` existe; o pedido espera por isso (dentro do mesmo prazo).
-  const [pronto] = useState(() => {
-    let avisar = (): void => undefined;
-    const promessa = new Promise<void>((r) => { avisar = r; });
-    return { promessa, avisar: () => avisar() };
-  });
+  // A página avisa quando o `window.pintar` existe; o pedido espera por isso (dentro do mesmo prazo). Recarregar a
+  // página (processo do WebView morto) troca a espera por uma nova.
+  const pronto = useRef<Pronto | null>(null);
+  // Trocar a chave monta um WebView novo: no Android o que perdeu o processo não serve mais (não basta `reload`).
+  const [geracao, setGeracao] = useState(0);
+
+  const recusarPendentes = (mensagem: string) => {
+    for (const p of pendentes.current.values()) {
+      clearTimeout(p.espera);
+      p.recusar(new Error(mensagem));
+    }
+    pendentes.current.clear();
+  };
 
   useEffect(() => {
     const abertos = pendentes.current;
@@ -39,11 +53,19 @@ export function usePintorDeTarjas(): { pintar: Pintor; elemento: ReactNode } {
     };
   }, []);
 
+  // O sistema pode matar o processo do WebView (memória baixa no Android, ou o iOS encerra o conteúdo): o pedido em
+  // curso não terá resposta, então falha já e um WebView novo carrega a página para o próximo.
+  const aoMorrer = () => {
+    recusarPendentes('Não foi possível cobrir a foto. Tente de novo.');
+    pronto.current = criarPronto();
+    setGeracao((g) => g + 1);
+  };
+
   const aoMensagem = (ev: WebViewMessageEvent) => {
     const resposta = lerRespostaDoPintor(ev.nativeEvent.data);
     if (!resposta) return;
     if (resposta.tipo === 'pronto') {
-      pronto.avisar();
+      (pronto.current ??= criarPronto()).avisar();
       return;
     }
     const p = pendentes.current.get(resposta.id);
@@ -63,23 +85,32 @@ export function usePintorDeTarjas(): { pintar: Pintor; elemento: ReactNode } {
       }, ESPERA_MAXIMA);
       pendentes.current.set(id, { resolver, recusar, espera });
       const pedido = JSON.stringify({ id, base64: jpegBase64, retangulos, cor: COR_DA_TARJA });
-      void pronto.promessa.then(() => {
+      void (pronto.current ??= criarPronto()).promessa.then(() => {
         if (pendentes.current.has(id)) webview.current?.injectJavaScript(`window.pintar(${pedido});true;`);
       });
     });
     const arquivo = new File(Paths.cache, `tarja-${id}.jpg`);
-    arquivo.write(base64, { encoding: 'base64' });
+    try {
+      arquivo.write(base64, { encoding: 'base64' });
+    } catch (erro) {
+      // Disco cheio ou escrita interrompida: o pedaço gravado não pode ficar no cache.
+      await apagarTemporaria(arquivo.uri);
+      throw erro;
+    }
     return { uri: arquivo.uri, descartar: () => apagarTemporaria(arquivo.uri) };
   };
 
   const elemento = (
     <View style={estilos.escondido} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <WebView
+        key={geracao}
         ref={webview}
         source={{ html: htmlDoPintor() }}
         originWhitelist={['about:*']}
         onShouldStartLoadWithRequest={(pedido) => pedido.url.startsWith('about:')}
         onMessage={aoMensagem}
+        onRenderProcessGone={aoMorrer}
+        onContentProcessDidTerminate={aoMorrer}
         javaScriptEnabled
         incognito
         cacheEnabled={false}

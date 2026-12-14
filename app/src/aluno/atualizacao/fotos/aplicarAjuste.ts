@@ -49,7 +49,8 @@ async function cobrir(imagem: ImageRef, { tarjas, pintar }: Cobertura): Promise<
   const salvo = await imagem.saveAsync({ format: SaveFormat.JPEG, compress: 1, base64: true });
   let pintada: FotoPintada | null = null;
   try {
-    if (!salvo.base64 || !retangulos.length) throw new Error('Não foi possível cobrir a foto. Tente de novo.');
+    // Tudo ou nada: uma tarja que some na conversão para pixels deixaria parte da foto descoberta.
+    if (!salvo.base64 || !retangulos.length || retangulos.length < tarjas.length) throw new Error('Não foi possível cobrir a foto. Tente de novo.');
     pintada = await pintar(salvo.base64, retangulos);
     return await prepararFoto(pintada.uri, imagem.width, imagem.height);
   } finally {

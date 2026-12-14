@@ -169,6 +169,8 @@ for (const largura of [390, 1280]) {
     await page.keyboard.press('Delete');
     await expect(intimas).toHaveCount(0);
     await expect(folha.getByText('Tarja removida')).toBeAttached();
+    // O foco não se perde: vai para a tarja que sobrou.
+    await expect(rosto).toBeFocused();
     await page.keyboard.press('Control+z');
     await expect(intimas).toBeVisible();
     await page.keyboard.press('Control+z');
@@ -178,6 +180,7 @@ for (const largura of [390, 1280]) {
     await rosto.click();
     await folha.getByRole('button', { name: 'Remover tarja do rosto' }).click();
     await expect(rosto).toHaveCount(0);
+    await expect(intimas).toBeFocused();
     await folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' }).click();
     await expect(rosto).toBeVisible();
 
@@ -245,4 +248,111 @@ test('falha ao subir a foto coberta: avisa, a folha continua aberta com as tarja
   const cores = await coresDoJpeg(page, jpegDoCorpo(tentativas[0]), { rosto: [0.5, 0.2], canto: [0.1, 0.1] });
   expect(cores).toMatchObject({ rosto: 'tarja', canto: 'laranja' });
   expect(api.errosDaPagina).toEqual([]);
+});
+
+test('reabrir a foto já enviada, cobrir e reenviar: sobe a coberta no lugar e a antiga é apagada (a remoção que falhou é tentada de novo no envio)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const FOTO_2 = 'f0000000-0000-4000-8000-000000000042';
+  const subidas: Buffer[] = [];
+  let remocoes = 0;
+  const api = await simularApi(page, {
+    ...(await sessaoDeAluno(page)),
+    'GET /aluno/fotos/configuracao': { corpo: { habilitado: true, maximoPorPergunta: 6, bytesMaximo: 1_000_000, porDia: 12 } },
+    'GET /aluno/anamnese': { corpo: PENDENTE },
+    'POST /aluno/fotos': (_p, route) => {
+      subidas.push(route.request().postDataBuffer() ?? Buffer.alloc(0));
+      return json(route, { id: subidas.length === 1 ? FOTO_1 : FOTO_2 });
+    },
+    [`GET /aluno/fotos/${FOTO_1}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[0]) }),
+    [`GET /aluno/fotos/${FOTO_2}`]: (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: jpegDoCorpo(subidas[1]) }),
+    // A primeira remoção falha (servidor fora do ar); a segunda, no envio, dá certo.
+    [`DELETE /aluno/fotos/${FOTO_1}`]: (_p, route) => {
+      remocoes += 1;
+      return remocoes === 1 ? json(route, { codigo: 'ERRO_INTERNO', mensagem: 'Falha.' }, 500) : route.fulfill({ status: 204 });
+    },
+    [`POST /aluno/anamnese/${ANAMNESE_ID}/enviar`]: (p, route) => {
+      const corpo = p.corpo as { respostas: AnamneseDetalhe['respostas'] };
+      return json(route, { ...PENDENTE, situacao: 'ENVIADA', respostas: corpo.respostas, enviadaEm: '2026-12-14T12:00:00Z', versao: 2 });
+    },
+  });
+  await page.goto('/aluno/anamnese');
+  await expect(page.getByText('Próxima foto: Frente')).toBeVisible();
+
+  // Primeiro envio sem tarja.
+  await escolher(page, comExif(await jpegEmDuasCores(page)));
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
+  await folha.getByRole('button', { name: 'Usar foto' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect.poll(() => subidas.length).toBe(1);
+  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[0]), { rosto: [0.5, 0.2] })).toMatchObject({ rosto: 'laranja' });
+
+  // Reabre a enviada, cobre o rosto e usa: a coberta sobe e a antiga é removida (a remoção falha desta vez).
+  await page.getByRole('button', { name: 'Ajustar a foto: Frente' }).click();
+  await expect(folha.getByRole('button', { name: 'Cobrir rosto' })).toBeEnabled();
+  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
+  await folha.getByRole('button', { name: 'Usar foto' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect.poll(() => subidas.length).toBe(2);
+  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[1]), { rosto: [0.5, 0.2], canto: [0.1, 0.1], pe: [0.5, 0.9] }))
+    .toMatchObject({ rosto: 'tarja', canto: 'laranja', pe: 'azul' });
+  await expect.poll(() => remocoes).toBe(1);
+
+  // No envio, a antiga é tentada de novo antes de enviar; a resposta leva só a coberta.
+  await page.getByRole('button', { name: 'Enviar anamnese' }).click();
+  await expect(page.getByText('Anamnese enviada. Seu treinador vai ver as respostas.')).toBeVisible();
+  expect(remocoes).toBe(2);
+  const envio = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/enviar'));
+  expect(JSON.stringify(envio?.corpo)).toContain(FOTO_2);
+  expect(JSON.stringify(envio?.corpo)).not.toContain(FOTO_1);
+  const ordem = api.pedidos.map((p) => `${p.metodo} ${p.caminho}`);
+  expect(ordem.lastIndexOf(`DELETE /aluno/fotos/${FOTO_1}`)).toBeLessThan(ordem.indexOf(`POST /aluno/anamnese/${ANAMNESE_ID}/enviar`));
+  // A remoção deu certo na segunda: nenhum aviso de foto pendente.
+  await expect(page.getByText(/ainda não foi apagada/)).toHaveCount(0);
+  expect(api.naoTratadas).toEqual([]);
+  expect(api.errosDaPagina).toEqual([]);
+});
+
+test('com zoom, a tarja sai na foto onde estava na prévia (frações do quadro de saída)', async ({ page }) => {
+  const { subidas, naoTratadas, errosDaPagina } = await abrirAnamnese(page, 390);
+  await escolher(page, await jpegEmDuasCores(page));
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  const aproximar = folha.getByRole('button', { name: 'Aproximar' });
+  await expect(aproximar).toBeEnabled();
+  await aproximar.click();
+  await aproximar.click();
+  await expect(folha.getByRole('slider', { name: 'Zoom' })).toHaveAttribute('aria-valuetext', '150%');
+  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
+  // Leva a tarja para a direita (botão de um toque), para não depender da posição sugerida.
+  for (let i = 0; i < 5; i += 1) await folha.getByRole('button', { name: 'Mover a tarja para a direita' }).click();
+  await expect(folha.getByText('Tarja do rosto movida')).toBeAttached();
+
+  const previa = folha.getByRole('img', { name: 'Foto: Frente' });
+  await previa.scrollIntoViewIfNeeded();
+  const q = (await previa.boundingBox())!;
+  const t = await caixa(page, 'tarja-rosto');
+  const f = { x: (t.x - q.x) / q.width, y: (t.y - q.y) / q.height, l: t.width / q.width, a: t.height / q.height };
+  // A tarja cabe na metade de cima (laranja) da janela do zoom, para os pontos de fora terem cor conhecida.
+  expect(f.y + f.a).toBeLessThan(0.44);
+
+  await folha.getByRole('button', { name: 'Usar foto' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect.poll(() => subidas.length).toBe(1);
+  const m = 0.04;
+  const cores = await coresDoJpeg(page, jpegDoCorpo(subidas[0]), {
+    centro: [f.x + f.l / 2, f.y + f.a / 2],
+    dentroEsq: [f.x + m, f.y + f.a / 2], dentroDir: [f.x + f.l - m, f.y + f.a / 2],
+    foraEsq: [f.x - m, f.y + f.a / 2], foraDir: [Math.min(f.x + f.l + m, 0.99), f.y + f.a / 2],
+    foraBaixo: [f.x + f.l / 2, f.y + f.a + m], pe: [0.5, 0.9],
+  });
+  // 300×400 com zoom de 150% = a janela de 200×267 do centro.
+  expect(Number(cores.largura)).toBe(200);
+  expect(Math.abs(Number(cores.altura) - 267)).toBeLessThanOrEqual(1);
+  expect(cores).toMatchObject({
+    centro: 'tarja', dentroEsq: 'tarja', dentroDir: 'tarja', foraEsq: 'laranja', foraBaixo: 'laranja', pe: 'azul',
+  });
+  // À direita a tarja pode encostar na borda: só confere quando sobra espaço.
+  if (f.x + f.l + m < 0.99) expect(cores.foraDir).toBe('laranja');
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
 });

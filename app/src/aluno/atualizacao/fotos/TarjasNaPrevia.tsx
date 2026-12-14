@@ -88,7 +88,10 @@ function TarjaArrastavel({ tarja, rotulo, caixa, selecionada, instrucoesId, aoSe
     const setas: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     let nova: Tarja | null = null;
     let anuncio: string | undefined;
-    if (setas[ev.key]) nova = moverTarjaPorTeclado(tarja, setas[ev.key][0], setas[ev.key][1], !!ev.shiftKey);
+    if (setas[ev.key]) {
+      nova = moverTarjaPorTeclado(tarja, setas[ev.key][0], setas[ev.key][1], !!ev.shiftKey);
+      anuncio = `${rotulo} movida`;
+    }
     else if (ev.key === '+' || ev.key === '=' || ev.code === 'NumpadAdd') {
       nova = escalarTarja(tarja, FATOR_DO_TAMANHO);
       anuncio = `${rotulo} maior`;
@@ -145,6 +148,7 @@ function TarjaArrastavel({ tarja, rotulo, caixa, selecionada, instrucoesId, aoSe
       <GestureDetector gesture={Gesture.Exclusive(mover, tocar)}>
         <View
           testID={`tarja-${tarja.tipo}`}
+          nativeID={`tarja-${tarja.id}`}
           role={web ? 'application' : undefined}
           accessible
           accessibilityLabel={rotulo}
