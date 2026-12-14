@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "Cole nome e e-mail de muitos alunos já cadastrados e libere o acesso de todos numa ação, pelo computador."
 link: /treinador/alunos
 prs: [195]

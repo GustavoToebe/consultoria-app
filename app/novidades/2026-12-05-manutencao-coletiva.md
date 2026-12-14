@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "As ações em lote da lista de Alunos foram reunidas na Manutenção coletiva, que agora também libera o acesso ao app pelo e-mail de vários alunos."
 link: /treinador/alunos
 prs: [159]

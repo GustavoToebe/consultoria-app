@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Geral
 para: []
-status: rascunho
+status: publicado
 resumo: "O mesmo e-mail pode ter uma conta em cada consultoria, e a entrada pergunta qual delas você quer abrir."
 prs: [202]
 ---

@@ -3,10 +3,10 @@ id: nov-2026-12-aviso-para-quem-sumiu
 data: 2026-12-06
 titulo: "Aviso automático para o aluno que parou de treinar"
 tipo: novidade
-destaque: true
+destaque: false
 area: Alunos
 para: [MARCA_ALTERAR]
-status: rascunho
+status: publicado
 resumo: "O app pode chamar de volta, com uma notificação no celular, o aluno que ficou alguns dias sem registrar treino."
 link: /treinador/configuracoes
 prs: [159, 160, 161]

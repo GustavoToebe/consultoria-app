@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Geral
 para: []
-status: rascunho
+status: publicado
 resumo: "Em Aparência e preferências dá para escolher uma cor de destaque própria e instalar o Overtraining como aplicativo direto do navegador."
 link: /treinador/ajustes
 prs: [198, 199, 200]

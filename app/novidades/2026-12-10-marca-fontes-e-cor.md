@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Marca
 para: [MARCA_ALTERAR]
-status: rascunho
+status: publicado
 resumo: "A Marca ganhou oito fontes novas para o nome da consultoria e a opção de escolher uma cor personalizada."
 link: /treinador/marca
 prs: [199]
