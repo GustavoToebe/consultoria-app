@@ -6,8 +6,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 
 /**
  * Teste de 7 dias encerrado (docs/integracao-central.md 4.1) e assinatura pela Minha conta, com a API simulada e só dados
- * fictícios: (a) o Administrador bloqueado vê a tela cheia sem menu, só chama `/eu` e `/minha-conta/**`, e chega à aba
- * Assinatura; (b) equipe e aluno veem a mensagem própria na entrada (login e sessão aberta derrubada, sem laço de renovação);
+ * fictícios: (a) o Administrador bloqueado vê a tela cheia sem menu, só chama `/eu` e `/minha-conta/**`, e chega a
+ * Sua assinatura; (b) equipe e aluno veem a mensagem própria na entrada (login e sessão aberta derrubada, sem laço de renovação);
  * (c) assinar: caminho feliz com o Pix no app até o acesso voltar, e os erros (validação, documento pedido, Central fora,
  * sem conexão com a mesma chave, cobrança pendente, planos indisponíveis e lista vazia). Em 390 e 1280, claro e escuro.
  */
@@ -92,7 +92,7 @@ for (const tema of TEMAS) {
       await page.screenshot({ path: `${PASTA}/bloqueio-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
 
       await page.getByRole('button', { name: 'Escolher um plano e pagar' }).click();
-      await expect(page).toHaveURL(/\/treinador\/minha-conta\?aba=assinatura/);
+      await expect(page).toHaveURL(/\/treinador\/minha-conta$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Profissional' })).toBeVisible();
       await expect(page.getByText('R$ 149,90 por mês + R$ 2,00 por aluno ativo', { exact: false })).toBeVisible();

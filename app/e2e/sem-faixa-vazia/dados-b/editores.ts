@@ -64,3 +64,17 @@ export const ROTAS_DA_DIETA_COM_SUBSTITUTOS: RespostasApi = {
   ...ROTAS_DOS_EDITORES,
   [`GET /planos-dieta/${PLANO_ID.dieta}`]: { corpo: detalhe(PLANO_ID.dieta, 'Dieta de dezembro', DIETA_COM_SUBSTITUTOS) },
 };
+
+/**
+ * A dieta do aluno com um item sem kcal e macros na opção A das duas primeiras refeições (14/12): a entrada do teste-guarda
+ * mede a linha marcada, o chip da refeição, o aviso do Total do dia com os links e o item aberto com as saídas.
+ */
+const semValor = (uid: string, nome: string) => ({ uid, alimentoId: null, nome, quantidade: 100, unidade: 'g' as const, manual: false, kcal: null, proteina: null, carboidrato: null, gordura: null, fibra: null });
+const DIETA_COM_ITENS_SEM_VALOR = {
+  ...DIETA,
+  refeicoes: DIETA.refeicoes.map((r, i) => (i > 1 ? r : { ...r, opcoes: r.opcoes.map((o, j) => (j ? o : { ...o, itens: [semValor(`sv${i}`, `Frutas fictícias ${i + 1}`), ...o.itens] })) })),
+};
+export const ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR: RespostasApi = {
+  ...ROTAS_DOS_EDITORES,
+  [`GET /planos-dieta/${PLANO_ID.dieta}`]: { corpo: detalhe(PLANO_ID.dieta, 'Dieta de dezembro', DIETA_COM_ITENS_SEM_VALOR) },
+};
