@@ -12,6 +12,8 @@ import { ExercicioAluno } from '../../aluno/ExercicioAluno';
 import { ExerciciosDoDia } from '../../aluno/ExerciciosDoDia';
 import { HistoricoDoExercicio } from '../../aluno/HistoricoDoExercicio';
 import { LinhaDaDivisao } from '../../aluno/LinhaDaDivisao';
+import { CorpoDaListaDeCompras } from '../../aluno/ListaDeComprasDoAluno';
+import { useListaNaMemoria } from '../../aluno/useListaDoAparelho';
 import { OrientacoesDoTreinador } from '../../aluno/OrientacoesDoTreinador';
 import { ResumoAoVivo } from '../../aluno/ResumoAoVivo';
 import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
@@ -32,6 +34,7 @@ import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } fr
 import { contagemDoExercicio, datasDaSessao, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { progressoDosExercicios, topoDoExercicio } from '../../dominio/telaDoExercicio';
+import { tituloDoPlano } from '../../dominio/tituloDoPlano';
 import { vezNoGrupo } from '../../dominio/vezNoGrupo';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
@@ -104,10 +107,10 @@ export function BotaoVerComoAluno({ previa }: { previa: () => PreviaDoPlano }) {
  * "Ver como o aluno" (C34; igual ao celular desde o lote 5A, 14/12, `docs/planos/ver-como-aluno-14-12.md`): o que está no
  * editor, salvo ou não, nas mesmas peças, ordem e textos das telas do aluno no celular (Treino, o dia, o exercício e Dieta),
  * só para ler. Não monta o `AlunoProvider` (ele grava pacote e fila no aparelho em nome de quem está logado) e nada aqui
- * grava: dentro de `ProvedorDaPrevia` as peças que registram (✓, Concluir, Descanso, copos de água, PDF, lista de compras)
- * ficam desabilitadas com o motivo, e o que depende do histórico do aluno mostra o estado de quem ainda não treinou. Os
- * botões que só andam entre as telas (Começar treino, Próximo, Anterior, Lista do dia, Outras datas, semanas) andam dentro
- * da prévia, sem rota. A única chamada é o `GET /alimentos/fatores` da dieta. A folha é a tela inteira no celular e uma
+ * grava: dentro de `ProvedorDaPrevia` as peças que registram (✓, Concluir, Descanso, copos de água, PDF) ficam
+ * desabilitadas com o motivo, e o que depende do histórico do aluno mostra o estado de quem ainda não treinou. Os botões
+ * que só andam entre as telas (Começar treino, Próximo, Anterior, Lista do dia, Outras datas, semanas, Lista de compras)
+ * andam dentro da prévia, sem rota; a lista de compras guarda período, opções e marcações só na memória (15/12). A única chamada é o `GET /alimentos/fatores` da dieta. A folha é a tela inteira no celular e uma
  * "tela" de celular no PC, e a área é a `compacta` mesmo no PC, para as peças do aluno escolherem o desenho do celular.
  */
 export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano; aoFechar: () => void }) {
@@ -416,16 +419,33 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   // A folha cobre o editor: o conteúdo não muda enquanto ela está aberta, então a chave só serve para buscar uma vez.
   const fatores = useCarregar(ids.length ? `previa-fatores:${ids.join(',')}` : null, () => buscarFatores(ids));
   const prontos = ids.length ? fatores.dados : [];
+  // A lista de compras (15/12) é outra "tela" da prévia, como a do aluno (`app/aluno/lista-de-compras`); o estado dela fica
+  // aqui, só na memória, para período e opções sobreviverem à volta para a dieta. Nada vai ao aparelho.
+  const [naLista, setNaLista] = useState(false);
+  const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
   const agua = (noApoio: boolean) => (meta ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} diasNumaLinha={noApoio} /> : null);
+  const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
+  if (versao && naLista) {
+    return (
+      <FolhaDaPrevia aoFechar={aoFechar}>
+        <Entrada chave="lista-de-compras">
+          <TituloDaTela titulo="Lista de compras" aoVoltar={() => setNaLista(false)} />
+          {/* O `app/aluno/lista-de-compras`: o nome do plano (o publicado tira o "(rascunho)"), depois a lista. */}
+          <Texto variante="suave">{tituloDoPlano(versao.titulo, 'dieta', null)}</Texto>
+          <CorpoDaListaDeCompras conteudo={versao.conteudo} lista={lista} />
+        </Entrada>
+      </FolhaDaPrevia>
+    );
+  }
   return (
     <FolhaDaPrevia aoFechar={aoFechar}>
-      <View style={estilos.pilha}>
+      <Entrada chave="dieta">
         <TituloDaTela titulo="Dieta" descricao={refeicao ? 'Esta refeição na dieta do aluno; o total do dia conta só ela.' : SOBRE_A_DIETA} />
         {fatores.erro ? <MensagemErro texto={textoDoErro(fatores.erro)} erro={fatores.erro} tentarDeNovo={fatores.recarregar} /> : null}
         {!fatores.erro && !prontos ? <Esqueleto /> : null}
-        {!fatores.erro && prontos ? <DietaDoAluno versao={dietaDaPrevia(estado, prontos, agora)} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} /> : null}
-      </View>
+        {versao ? <DietaDoAluno versao={versao} salva={false} previa largo aguaNoCartao={!!meta} lado={agua} aoAbrirLista={() => setNaLista(true)} /> : null}
+      </Entrada>
     </FolhaDaPrevia>
   );
 }

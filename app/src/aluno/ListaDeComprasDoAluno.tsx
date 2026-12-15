@@ -59,8 +59,9 @@ import { LinhaDeCompra } from '../ui/LinhaDeCompra';
 import { ListaComIcones } from '../ui/ListaComIcones';
 import { EscolhasDaLista } from '../ui/ListaDeCompras';
 import { NoPlano } from '../ui/NoPlano';
+import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { Texto } from '../ui/Texto';
-import { useListaDoAparelho } from './useListaDoAparelho';
+import { useListaDoAparelho, type EstadoDaListaDeCompras } from './useListaDoAparelho';
 
 /** O que o PDF do aluno precisa: o período, as opções escolhidas e os itens com ajustes e avulsos. */
 export interface ListaParaPdf {
@@ -89,9 +90,28 @@ export function ListaDeComprasDoAluno({
   versaoId: string;
   aoGerarPdf: (lista: ListaParaPdf) => Promise<void>;
 }) {
+  const lista = useListaDoAparelho(versaoId);
+  return <CorpoDaListaDeCompras conteudo={conteudo} lista={lista} aoGerarPdf={aoGerarPdf} />;
+}
+
+/**
+ * A tela da lista com o estado que vier: o do aparelho (a rota do aluno) ou o da memória (`useListaNaMemoria`, o "Ver como
+ * o aluno", que não monta o `AlunoProvider`). Dentro de `ProvedorDaPrevia` o "Baixar PDF da lista" fica desabilitado com o
+ * motivo (o PDF leva o nome e a marca do pacote do aluno); marcar, ajustar e adicionar valem só na memória da prévia.
+ */
+export function CorpoDaListaDeCompras({
+  conteudo,
+  lista,
+  aoGerarPdf,
+}: {
+  conteudo: ConteudoDieta;
+  lista: EstadoDaListaDeCompras;
+  /** Sem ele (a prévia) o PDF não sai. */
+  aoGerarPdf?: (lista: ListaParaPdf) => Promise<void>;
+}) {
   const { avisar } = useAviso();
   const { cores, marcaPeca } = useTema();
-  const lista = useListaDoAparelho(versaoId);
+  const naPrevia = useEmPrevia();
   const [ajustando, setAjustando] = useState(false);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [gerando, setGerando] = useState(false);
@@ -122,6 +142,7 @@ export function ListaDeComprasDoAluno({
   };
 
   const pdf = async () => {
+    if (!aoGerarPdf) return;
     setGerando(true);
     try {
       await aoGerarPdf({ periodo, opcoes: textosDasOpcoes(conteudo, escolhas), linhas, itens });
@@ -175,7 +196,8 @@ export function ListaDeComprasDoAluno({
         </Cartao>
       ))}
       <NoPlano funcionalidade="PDF">
-        <Botao rotulo="Baixar PDF da lista" tipo="secundario" cheio Icone={FileDown} carregando={gerando} desabilitado={!itens.length} motivo="A lista está vazia." aoTocar={() => void pdf()} />
+        <Botao rotulo="Baixar PDF da lista" tipo="secundario" cheio Icone={FileDown} carregando={gerando} desabilitado={naPrevia || !itens.length}
+          motivo={naPrevia ? MOTIVO_NA_PREVIA : 'A lista está vazia.'} aoTocar={() => void pdf()} />
       </NoPlano>
       {edicao?.tipo === 'ajuste' ? (
         <FolhaAjuste

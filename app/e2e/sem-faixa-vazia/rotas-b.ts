@@ -121,8 +121,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   // 12/12: a folha "Lista de compras" aberta, medida por dentro: opções das refeições (~35%) ao lado da lista (~65%). Sem
   // grupo nos fatores (`GET /alimentos/fatores` vazio), os 10 itens caem num grupo só, o caso em que sobrava a metade direita.
   {
-    arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · Lista de compras', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
-    api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    // 15/12: o botão saiu do editor da dieta do aluno (a lista abre no "Ver como o aluno"); o do modelo de dieta ficou.
+    arquivo: MODELO_ID, nome: 'Modelo · Dieta · Lista de compras', caminho: `/treinador/planejamento/modelo/${MODELO.PLANO_DIETA.id}/editar`,
+    api: ROTAS_DO_PLANEJAMENTO, pronta: /Lanche da tarde/,
     modal: {
       seletor: '[role="dialog"]',
       abrir: async (page) => {
