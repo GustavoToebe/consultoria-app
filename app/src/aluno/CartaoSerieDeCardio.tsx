@@ -7,6 +7,7 @@ import { metaDaLinhaDaSerie } from '../dominio/telaDoExercicio';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
+import { useEmPrevia } from '../ui/emPrevia';
 import { Texto } from '../ui/Texto';
 import { TimerDoIntervalado } from './cardio/TimerDoIntervalado';
 import { CartaoDaSerie } from './CartaoDaSerie';
@@ -46,6 +47,8 @@ export function CartaoSerieDeCardio({
   const { cores, variante, bordas } = useTema();
   // Timer correndo: o bloco fica aberto mesmo fora de foco (recolher desmontaria o timer e perderia a contagem e o ✓ do fim).
   const [timerEmCurso, setTimerEmCurso] = useState(false);
+  // "Ver como o aluno": o treinador vê todos os blocos com o aquecimento e o desaquecimento (#376 de 15/12), sem recolher.
+  const naPrevia = useEmPrevia();
   const c = serie.cardio;
   const pintada = feita ? superficiePintada(cores.sucesso, cores.superficie, variante, cores) : null;
   const [protocolo, ...resto] = c?.modo ? partesDaPrevia(c) : [];
@@ -53,7 +56,7 @@ export function CartaoSerieDeCardio({
   const linhas = c?.modo ? [resto.join(' · ')].filter(Boolean) : linhasDoCardio(c);
   const aquecimento = c ? textoDoAquecimento(c) : null;
   const comTimer = !!c && fasesDoBloco(c).length > 0;
-  if (!feita && !ativa && !timerEmCurso && aoAbrir) {
+  if (!feita && !ativa && !timerEmCurso && !naPrevia && aoAbrir) {
     return (
       <CartaoDaSerie testID={`serie-${serie.uid}`} corDoTipo={null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={titulo ? `Bloco ${numero} · ${titulo}` : `Bloco ${numero}`} tipo={null} previa={linhas[0] ?? (metaDaLinhaDaSerie(serie) || '')} aoAbrir={aoAbrir} />

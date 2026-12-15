@@ -83,13 +83,7 @@ for (const largura of [390, 1280]) {
     for (const titulo of ['Bloco 1 · Contínuo', 'Bloco 2 · SIT', 'Bloco 3 · Contínuo', 'Bloco 4 · SIT']) await expect(folha.getByText(titulo, { exact: true })).toBeVisible();
     await expect(folha.getByText('30 min · 5 km · 5:30 · Zona 2', { exact: true })).toBeVisible();
     await expect(folha.getByText('6 × 30 s all-out / 3 min · ~25 min', { exact: true })).toHaveCount(2);
-    // Sanfona (15/12): o aquecimento e o desaquecimento ficam no bloco aberto; os fechados dizem só o resumo. Abre os dois SIT, um de cada vez.
-    const aquecimento = folha.getByText('Aquecimento 4 min · Desaquecimento 3 min', { exact: true });
-    await expect(aquecimento).toHaveCount(0);
-    await folha.getByRole('button', { name: /Bloco 2 · SIT/ }).click();
-    await expect(aquecimento).toHaveCount(1);
-    await folha.getByRole('button', { name: /Bloco 4 · SIT/ }).click();
-    await expect(aquecimento).toHaveCount(1);
+    await expect(folha.getByText('Aquecimento 4 min · Desaquecimento 3 min', { exact: true })).toHaveCount(2);
     await expect(folha.getByText('Respire pelo nariz', { exact: true })).toBeVisible();
     expect(await folha.innerText()).not.toMatch(/Zona —|— km|— min/);
   });
