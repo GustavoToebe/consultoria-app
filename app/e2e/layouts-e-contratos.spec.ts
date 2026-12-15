@@ -222,7 +222,8 @@ for (const largura of LARGURAS) {
       await expect(page.getByRole('tab', { name: 'Contratos enviados', selected: true })).toBeVisible();
       await expect(page.getByText('Bruna Exemplo')).toBeVisible();
       await expect(page.getByText('Carlos Fictício')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Abrir contratos de Aluno Teste' })).toBeVisible();
+      // 15/12 (3dedcac6b, `docs/planos/contratos-telas-14-12.md`): a ação da linha é o ícone "Abrir na ficha: <título> de <aluno>".
+      await expect(page.getByRole('button', { name: 'Abrir na ficha: Prestação de serviço de Aluno Teste' })).toBeVisible();
 
       await page.getByRole('radio', { name: 'Assinados' }).click();
       await expect(page.getByText('Carlos Fictício')).toHaveCount(0);

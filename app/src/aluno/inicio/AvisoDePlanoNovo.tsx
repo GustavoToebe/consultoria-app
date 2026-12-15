@@ -1,31 +1,27 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { X } from 'lucide-react-native';
+import { Dumbbell } from 'lucide-react-native';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import {
-  chaveDoPlanoVisto, destinoDoPlanoNovo, lerVersoesVistas, planosNovos, precisaDaBase, textoDoPlanoNovo, TITULO_DO_PLANO_NOVO,
-  versoesParaGravar, type VersoesAtuais,
+  chaveDoPlanoVisto, destinoDoPlanoNovo, lerVersoesVistas, planosNovos, precisaDaBase, TITULO_DO_PLANO_NOVO,
+  versoesParaGravar, type TipoDoPlanoNovo, type VersoesAtuais,
 } from '../../dominio/avisoDePlanoNovo';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
-import { IconeBotao } from '../../ui/IconeBotao';
-import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
-import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
+import { subtituloDoPlanoNovo } from '../../dominio/avisosDoInicio';
+import { CartaoDeAviso } from './CartaoDeAviso';
 
 /**
- * "Seu novo plano está disponível" no topo do Início (27/11): cartão pintado na cor de ação (`ui/superficiePintada`: fundo a
- * 14%, borda neutra, a bolinha na cor; título e texto neutros), com "Ver o plano" (secundário: o primário da tela é o do
- * Hoje) e o X. Aparece quando a versão publicada em uso (treino do pacote, dieta) não é a última vista neste aparelho
- * (`dominio/avisoDePlanoNovo`); ver ou fechar grava as atuais e o aviso some. Leitura do aparelho que falhou: não avisa.
+ * "Seu novo plano está disponível" no topo do Início (27/11; desenho único dos avisos em 15/12, `CartaoDeAviso`): ícone de
+ * treino na cor de ação, "Publicado pelo seu treinador · hoje", "Ver o plano" e o "×". Aparece quando a versão publicada em
+ * uso (treino do pacote, dieta) não é a última vista neste aparelho (`dominio/avisoDePlanoNovo`); ver ou fechar grava as
+ * atuais e o aviso some. Leitura do aparelho que falhou: não avisa.
  */
-export function AvisoDePlanoNovo({ atuais }: { atuais: VersoesAtuais }) {
+export function AvisoDePlanoNovo({ atuais, publicadoEm }: { atuais: VersoesAtuais; publicadoEm: Partial<Record<TipoDoPlanoNovo, string | null>> }) {
   const { usuario } = useSessao();
-  const { cores, variante, bordas } = useTema();
+  const { cores } = useTema();
   const chave = usuario ? chaveDoPlanoVisto(usuario.id) : null;
   const leitura = useCarregar(chave, (c) => AsyncStorage.getItem(c));
   const { definir } = leitura;
@@ -50,26 +46,17 @@ export function AvisoDePlanoNovo({ atuais }: { atuais: VersoesAtuais }) {
     // Gravar falhou: o aviso volta na próxima abertura, nada se perde.
     AsyncStorage.setItem(chave, valor).catch(() => undefined);
   };
-  const pintura = superficiePintada(cores.acao, cores.superficie, variante, cores);
+  // O mais recente dos planos novos.
+  const quando = novos.map((t) => publicadoEm[t]).filter((d): d is string => !!d).sort().at(-1);
   return (
-    <View testID="aviso-plano-novo" role="region" aria-label={TITULO_DO_PLANO_NOVO}
-      style={[estilos.cartao, { borderWidth: bordas.bloco, borderColor: pintura.borda, boxShadow: cores.sombra }, fundoPintado(pintura)]}>
-      <View aria-hidden style={[estilos.ponto, { backgroundColor: cores.acao, boxShadow: `0px 0px 10px ${cores.acao}` }]} />
-      <View style={estilos.textos}>
-        <Texto variante="bloco" nivel={2}>{TITULO_DO_PLANO_NOVO}</Texto>
-        <Texto variante="suave">{textoDoPlanoNovo(novos)}</Texto>
-      </View>
-      <View style={estilos.acoes}>
-        <Botao rotulo="Ver o plano" tipo="secundario" aoTocar={() => { marcarVisto(); router.push(destinoDoPlanoNovo(novos)); }} />
-        <IconeBotao Icone={X} rotulo="Fechar o aviso do plano novo" aoTocar={marcarVisto} />
-      </View>
-    </View>
+    <CartaoDeAviso
+      testID="aviso-plano-novo"
+      titulo={TITULO_DO_PLANO_NOVO}
+      subtitulo={subtituloDoPlanoNovo(quando)}
+      Icone={Dumbbell}
+      cor={cores.acao}
+      acao={{ rotulo: 'Ver o plano', aoTocar: () => { marcarVisto(); router.push(destinoDoPlanoNovo(novos)); } }}
+      dispensar={{ rotulo: 'Fechar o aviso do plano novo', aoTocar: marcarVisto }}
+    />
   );
 }
-
-const estilos = StyleSheet.create({
-  cartao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1.5), borderRadius: RAIO, paddingVertical: espaco(1.5), paddingLeft: espaco(2), paddingRight: espaco(1) },
-  ponto: { width: 10, height: 10, borderRadius: 5 },
-  textos: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 2 },
-  acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), marginLeft: 'auto' },
-});

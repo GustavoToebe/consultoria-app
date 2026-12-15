@@ -1,5 +1,5 @@
 import { LARGURA_EDITOR_DE_CAMPOS } from '../tema/tokens';
-import { ABAIXO_DAS_DUAS_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
+import { ABAIXO_DAS_DUAS_COLUNAS, ABAIXO_DAS_TRES_COLUNAS, abaixoDasColunas, arranjoDoFormulario, colunaUnica, colunasDaAbaDados, colunasDoFormulario, COLUNAS_DA_FICHA, emDuasColunas, evolucaoEmDuasPilhas, larguraMaximaDasColunas, ordemNumaColuna, acompanhamentoEmDuasPilhas, PROPORCAO_DAS_COLUNAS, resumoEmTresColunas, SECOES_DOS_DADOS, tetoDaColunaUnica, pecaQueEstica, lugarDasRedes, TRES_COLUNAS_DA_FICHA, TRES_COLUNAS_SEM_O_MEIO } from './colunasDaFicha';
 import type { BlocoDaFicha } from './fichaDoAluno';
 
 // ficha: colunas independentes (24/11)
@@ -8,16 +8,17 @@ const TODOS: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp', 'planoContratado',
 const VAO = 24;
 
 describe('colunasDaFicha', () => {
-  it('as duas e as três colunas na ordem pedida, cada peça num lugar só; as redes logo abaixo do Contato (26/11)', () => {
+  it('as duas e as três colunas na ordem pedida, cada peça num lugar só; as redes logo abaixo do Contato (26/11); a Anamnese embaixo (15/12)', () => {
     expect(COLUNAS_DA_FICHA.esquerda).toEqual(['identificacao', 'contato', 'redes', 'planoContratado']);
-    expect(COLUNAS_DA_FICHA.direita).toEqual(['acompanhamento', 'objetivo', 'acessoAoApp', 'anamnese']);
-    expect(ABAIXO_DAS_DUAS_COLUNAS).toEqual(['lesoes']);
+    expect(COLUNAS_DA_FICHA.direita).toEqual(['acompanhamento', 'objetivo', 'acessoAoApp']);
+    expect(ABAIXO_DAS_DUAS_COLUNAS).toEqual(['anamnese', 'lesoes']);
+    expect(ABAIXO_DAS_TRES_COLUNAS).toEqual(['anamnese']);
     // Numa coluna (compacta), a ordem do celular: as redes logo depois do Contato.
     expect(SECOES_DOS_DADOS).toEqual(['identificacao', 'contato', 'redes', 'acompanhamento', 'objetivo']);
     expect(TRES_COLUNAS_DA_FICHA).toEqual([
-      ['identificacao', 'contato', 'redes', 'objetivo'], ['planoContratado', 'lesoes'], ['acompanhamento', 'acessoAoApp', 'anamnese'],
+      ['identificacao', 'contato', 'redes', 'objetivo'], ['planoContratado', 'lesoes'], ['acompanhamento', 'acessoAoApp'],
     ]);
-    for (const todas of [[...COLUNAS_DA_FICHA.esquerda, ...COLUNAS_DA_FICHA.direita, ...ABAIXO_DAS_DUAS_COLUNAS], TRES_COLUNAS_DA_FICHA.flat()]) {
+    for (const todas of [[...COLUNAS_DA_FICHA.esquerda, ...COLUNAS_DA_FICHA.direita, ...ABAIXO_DAS_DUAS_COLUNAS], [...TRES_COLUNAS_DA_FICHA.flat(), ...ABAIXO_DAS_TRES_COLUNAS]]) {
       expect(new Set(todas).size).toBe(9);
       expect(todas).toHaveLength(9);
     }
@@ -38,21 +39,21 @@ describe('colunasDaFicha', () => {
     expect(colunasDaAbaDados('compacta', 3000, VAO, TODOS)).toBeNull();
   });
 
-  it('duas colunas (1280, 1920): seções e depois os blocos de cada uma, 3:2, e o Histórico de lesões abaixo das duas', () => {
+  it('duas colunas (1280, 1920): seções e depois os blocos de cada uma, 3:2, e a Anamnese e o Histórico de lesões abaixo das duas', () => {
     for (const largura of [928, 1632, 3 * 640 + 2 * VAO - 1]) {
       const colunas = colunasDaAbaDados('larga', largura, VAO, TODOS);
       expect(colunas).toEqual([
         { secoes: ['identificacao', 'contato', 'redes'], blocos: ['planoContratado'], proporcao: 3 },
-        { secoes: ['acompanhamento', 'objetivo'], blocos: ['acessoAoApp', 'anamnese'], proporcao: 2 },
+        { secoes: ['acompanhamento', 'objetivo'], blocos: ['acessoAoApp'], proporcao: 2 },
       ]);
-      expect(abaixoDasColunas(colunas, TODOS)).toEqual(['lesoes']);
+      expect(abaixoDasColunas(colunas, TODOS)).toEqual(['anamnese', 'lesoes']);
     }
   });
 
-  it('abaixo das colunas: só em duas e só com as lesões na aba; em três elas seguem na do meio, numa coluna na ordem do celular', () => {
+  it('abaixo das colunas: só o que a aba mostra; em três as lesões seguem na do meio e só a Anamnese desce, numa coluna na ordem do celular', () => {
     expect(abaixoDasColunas(colunasDaAbaDados('normal', 928, VAO, ['dadosDoAluno', 'acessoAoApp']), ['dadosDoAluno', 'acessoAoApp'])).toEqual([]);
     const tres = colunasDaAbaDados('larga', 2272, VAO, TODOS);
-    expect(abaixoDasColunas(tres, TODOS)).toEqual([]);
+    expect(abaixoDasColunas(tres, TODOS)).toEqual(['anamnese']);
     expect(tres?.[1].blocos).toEqual(['planoContratado', 'lesoes']);
     expect(abaixoDasColunas(null, TODOS)).toEqual([]);
   });
@@ -61,7 +62,7 @@ describe('colunasDaFicha', () => {
     const tres = [
       { secoes: ['identificacao', 'contato', 'redes', 'objetivo'], blocos: [], proporcao: 1 },
       { secoes: [], blocos: ['planoContratado', 'lesoes'], proporcao: 1.2 },
-      { secoes: ['acompanhamento'], blocos: ['acessoAoApp', 'anamnese'], proporcao: 1 },
+      { secoes: ['acompanhamento'], blocos: ['acessoAoApp'], proporcao: 1 },
     ];
     // 2560 com o menu aberto é a faixa `larga` (~2368 px de área): a largura decide.
     expect(colunasDaAbaDados('larga', 2272, VAO, TODOS)).toEqual(tres);
@@ -77,7 +78,7 @@ describe('colunasDaFicha', () => {
 
   // Regra mudada em 08/12 ("sem faixa vazia"): antes a do meio vazia voltava às duas, que na ultralarga paravam em 1400 px.
   it('a coluna do meio vazia (sem financeiro nem lesões): três colunas iguais, a direita das duas dividida; abaixo de três, 3:2', () => {
-    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp', 'anamnese']]);
+    expect(TRES_COLUNAS_SEM_O_MEIO).toEqual([['identificacao', 'contato', 'redes'], ['acompanhamento', 'objetivo'], ['acessoAoApp']]);
     const SEM_O_MEIO: BlocoDaFicha[] = ['dadosDoAluno', 'acessoAoApp'];
     const tres = [
       { secoes: ['identificacao', 'contato', 'redes'], blocos: [], proporcao: 1 },

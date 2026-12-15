@@ -14,10 +14,12 @@ import { Texto } from '../../ui/Texto';
 const MOTIVO_DO_FILTRO_MEUS = 'Fora do filtro “Meus”';
 
 /**
- * Célula mínima dos quatro números (variante `titulo`, 26 px, dentro do cartão): "R$ 100.000,00" cabe inteiro. Com o vão
- * de 12: 4 colunas a partir de ~880 px de cartão, 2 + 2 a partir de ~434, 1 abaixo (nunca 3 + 1).
+ * Célula mínima dos quatro números (variante `titulo`, 26 px, dentro do cartão): "R$ 1.000.000,00" e "-R$ 100.000,00"
+ * cabem inteiros com o recuo padrão (Gustavo, 15/12: em 1280 vira 2 + 2, nunca o valor cortado). Com o vão de 12: 4
+ * colunas a partir de ~1076 px de cartão, 2 + 2 a partir de ~532, 1 abaixo (nunca 3 + 1); a grade multiplica pelo
+ * tamanho do texto.
  */
-const MINIMO_DA_PARCELA = 211;
+const MINIMO_DA_PARCELA = 260;
 
 /**
  * Resultado do mês: o que entrou menos o que saiu, só do que foi registrado ("entradas − saídas registradas"). Não é

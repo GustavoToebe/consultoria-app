@@ -2267,6 +2267,8 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
   enviadaEm?: string | null;
   inicioDaPasta?: string | null;
+  /** Dias com treino registrado no período do envio; ainda não vem de `/pagina` (o chip só aparece com o número). */
+  diasComTreino?: number | null;
   atencao?: PontoDaLista[] | null;
 };
 /** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
