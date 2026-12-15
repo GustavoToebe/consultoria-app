@@ -1,4 +1,4 @@
-import { QrCode } from 'lucide-react-native';
+import { Copy, QrCode } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
 
@@ -37,8 +37,11 @@ import { useAviso } from '../../ui/Aviso';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
+import { CartaoDeIndicador } from '../../ui/CartaoDeIndicador';
 import { Divisor } from '../../ui/Divisor';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { IconeBotao } from '../../ui/IconeBotao';
+import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { LinhaDeDado, ListaDeDados } from '../../ui/ListaDeDados';
 import { Selo } from '../../ui/Selo';
@@ -47,10 +50,13 @@ import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { BotaoPagarLinkExterno } from './BotaoPagarLinkExterno';
 import { CartaoAssinar } from './CartaoAssinar';
+import { copiarTexto } from '../financeiro/comum';
 import { FolhaPagamentoCentralAsaas } from './FolhaPagamentoCentralAsaas';
 
 /** Números na fonte do app com algarismos tabulares (14/12), nunca a mono do `numerico`. */
 const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
+/** Os dois limites lado a lado na coluna de 1/3 (a célula padrão da grade, 250, só cabe sozinha ali). */
+const MINIMO_DO_MINI_CARTAO = 130;
 
 /** Rótulo pequeno em cima, valor embaixo; ausência de dado é "—". */
 function Fato({ rotulo, valor }: { rotulo: string; valor: string | null | undefined }) {
@@ -107,7 +113,7 @@ function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: Min
         <>
           <Divisor />
           <View style={estilos.bloco}>
-            <Texto variante="secao" nivel={3}>Adicionais</Texto>
+            <Texto variante="bloco" nivel={3}>Adicionais</Texto>
             {adicionais.length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : adicionais.map((a) => (
               <View key={a.nome} style={estilos.linhaEntre}>
                 <Texto>{a.nome}</Texto>
@@ -130,47 +136,50 @@ export function SemContaAinda({ titulo }: { titulo: string }) {
   );
 }
 
+/** Mini cartão de um limite (15/12): número grande; com limite, a barra de uso e "160 de 200"; sem limite, o selo "Sem limite". */
 function ItemDeConsumo({ item }: { item: ItemDoConsumo }) {
   const { cores } = useTema();
   const estado = estadoDoConsumoParaTela(item.estado);
   const fracao = fracaoDoConsumo(item);
   const tom = tomDoUso(item.estado);
   return (
-    <View testID={`consumo-${item.codigo}`} style={estilos.bloco}>
-      <Texto variante="rotulo">{item.nome}</Texto>
-      <View style={estilos.numeroESelo}>
-        <Texto variante="titulo" style={TABULAR}>{String(item.usado)}</Texto>
-        {item.limite === null ? <Selo texto="Sem limite" tipo="neutro" /> : null}
-      </View>
-      {fracao === null ? null : (
-        <>
-          <BarraProgresso feitas={Math.round(fracao * 1000)} total={1000} cor={tom ? cores[tom] : undefined}
-            rotulo={`Uso de ${item.nome}`} valorEmTexto={`${usoParaTela(item)}, ${estado.texto.toLowerCase()}`} />
-          <View style={estilos.linhaEntre}>
-            <Texto variante="suave" style={TABULAR}>{usoParaTela(item)}</Texto>
-            <Texto variante="suave">{estado.texto}</Texto>
+    <View testID={`consumo-${item.codigo}`} style={estilos.cresce}>
+      <CartaoDeIndicador rotulo={item.nome} valor={String(item.usado)} tabular lugar="cartao"
+        rotuloAcessivel={`${item.nome}: ${usoParaTela(item)}. ${item.limite === null ? 'Sem limite' : estado.texto}`}
+        abaixo={item.limite === null ? (
+          <View style={estilos.inicio}><Selo texto="Sem limite" tipo="neutro" /></View>
+        ) : (
+          <View style={estilos.uso}>
+            {fracao === null ? null : (
+              <BarraProgresso feitas={Math.round(fracao * 1000)} total={1000} cor={tom ? cores[tom] : undefined}
+                rotulo={`Uso de ${item.nome}`} valorEmTexto={`${usoParaTela(item)}, ${estado.texto.toLowerCase()}`} />
+            )}
+            <Texto variante="pequeno" cor="suave" style={TABULAR}>{usoParaTela(item)}</Texto>
           </View>
-        </>
-      )}
+        )} />
     </View>
   );
 }
 
-/** Consumo do plano (uma vez só na página): uso real contra os limites. Sem limite configurado: só o número e "Sem limite". */
+/**
+ * Consumo do plano (uma vez só na página): os limites em mini cartões lado a lado e "Atualizado em" logo abaixo. O cartão tem a
+ * altura do conteúdo: se a coluna vizinha for mais alta, a diferença fica no fim da coluna, nunca dentro do cartão.
+ */
 export function CartaoConsumo({ consumo, erro, recarregar }: { consumo: ConsumoDoPlano | undefined; erro: unknown; recarregar: () => void }) {
   return (
-    <Cartao titulo="Consumo do plano" preencher style={estilos.cresce}
-      rodape={consumo ? <Texto variante="suave" style={TABULAR}>{`Atualizado em ${dataHoraParaTela(consumo.consultadoEm)}`}</Texto> : undefined}>
+    <Cartao titulo="Consumo do plano">
       {/* 404: sem contratação ainda não há consumo a mostrar (não é erro). */}
       {erro instanceof ErroApi && erro.status === 404 ? <Texto variante="suave">O consumo aparece aqui depois que você assinar um plano.</Texto>
         : erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} erro={erro} />
         : !consumo ? <Esqueleto />
-          : consumo.itens.map((i, n) => (
-            <View key={i.codigo} style={estilos.bloco}>
-              {n > 0 ? <Divisor /> : null}
-              <ItemDeConsumo item={i} />
+          : (
+            <View style={estilos.bloco}>
+              <GradeDeIndicadores minimo={MINIMO_DO_MINI_CARTAO}>
+                {consumo.itens.map((i) => <ItemDeConsumo key={i.codigo} item={i} />)}
+              </GradeDeIndicadores>
+              <Texto variante="suave" style={TABULAR}>{`Atualizado em ${dataHoraParaTela(consumo.consultadoEm)}`}</Texto>
             </View>
-          ))}
+          )}
     </Cartao>
   );
 }
@@ -180,7 +189,7 @@ function BlocoDoSplit({ resumo }: { resumo: ResumoAbatimentoSplit }) {
   return (
     <View style={estilos.bloco}>
       <View style={estilos.linhaEntre}>
-        <Texto variante="secao" nivel={3}>{resumo.tituloModo}</Texto>
+        <Texto variante="bloco" nivel={3}>{resumo.tituloModo}</Texto>
         <Selo
           texto={resumo.quitadoNoMes ? 'Fatura quitada pelo Split' : `Split ${resumo.percentualFormatado}`}
           tipo={resumo.quitadoNoMes ? 'sucesso' : 'neutro'}
@@ -283,12 +292,14 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
   return (
     <Cartao titulo="Cadastro" preencher style={estilos.cresce}
       rodape={suporte ? (
-        <Botao rotulo="Falar com o suporte" rotuloAcessivel="Falar com o suporte (abre o seu e-mail)" tipo="secundario"
-          aoTocar={() => void abrirEmailDoSuporte().then((ok) => { if (!ok) avisar(avisoSemEmail(suporte), 'perigo'); })} />
+        <View style={estilos.direita}>
+          <Botao rotulo="Falar com o suporte" rotuloAcessivel="Falar com o suporte (abre o seu e-mail)" tipo="secundario"
+            aoTocar={() => void abrirEmailDoSuporte().then((ok) => { if (!ok) avisar(avisoSemEmail(suporte), 'perigo'); })} />
+        </View>
       ) : undefined}>
       <View style={estilos.bloco}>
-        <Texto variante="secao" nivel={3}>Consultoria</Texto>
-        <ListaDeDados arranjo={{ rotulo: { fracao: 0.34, maximo: 120 }, empilharAbaixoDe: 240 }}>
+        <Texto variante="bloco" nivel={3}>Consultoria</Texto>
+        <ListaDeDados arranjo={ARRANJO_DO_CADASTRO}>
           <LinhaDeDado rotulo="Nome" valor={cliente.nome} />
           <LinhaDeDado rotulo="Documento" valor={cliente.documento}
             conteudo={<Texto style={TABULAR}>{cliente.documento}</Texto>} />
@@ -297,9 +308,10 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
         </ListaDeDados>
       </View>
       <View style={estilos.bloco}>
-        <Texto variante="secao" nivel={3}>Contatos</Texto>
+        <Texto variante="bloco" nivel={3}>Contatos</Texto>
         {contatos.length === 0 ? <Texto variante="suave">Nenhum contato cadastrado.</Texto> : contatos.map((c, i) => {
           const nome = nomeDoContato(c);
+          const quem = nome ?? (c.principal ? 'contato principal' : 'contato');
           return (
             <View key={`${c.email ?? c.nome ?? i}`} role="group" aria-label={nome ?? (c.principal ? 'Contato principal' : 'Contato')}
               style={[estilos.contato, i > 0 ? { borderTopWidth: 1, borderTopColor: cores.divisor } : null]}>
@@ -309,8 +321,13 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
                   {c.principal ? <Selo texto="Principal" tipo="neutro" /> : null}
                 </View>
               ) : null}
-              <Texto variante="suave">{c.email ?? SEM_DADO}</Texto>
-              <Texto variante="suave" style={TABULAR}>{c.telefone ?? SEM_DADO}</Texto>
+              {/* A linha de contato da ficha (Redes sociais e Contato): rótulo, valor e o "Copiar" à direita. */}
+              <ListaDeDados arranjo={ARRANJO_DO_CADASTRO}>
+                <LinhaDeDado rotulo="E-mail" valor={c.email} acoes={<CopiarContato oQue="E-mail" valor={c.email} quem={quem} />} />
+                <LinhaDeDado rotulo="Telefone" valor={c.telefone}
+                  conteudo={c.telefone ? <Texto style={TABULAR}>{c.telefone}</Texto> : undefined}
+                  acoes={<CopiarContato oQue="Telefone" valor={c.telefone} quem={quem} />} />
+              </ListaDeDados>
             </View>
           );
         })}
@@ -319,9 +336,32 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
   );
 }
 
+/** Rótulo à esquerda e valor à direita na coluna de 1/3; empilha só bem estreito. */
+const ARRANJO_DO_CADASTRO = { rotulo: { fracao: 0.34, maximo: 120 }, empilharAbaixoDe: 240 };
+
+/** "Copiar" da linha de contato (o mesmo da ficha); sem valor, nada. Avisa se o navegador recusou. */
+function CopiarContato({ oQue, valor, quem }: { oQue: 'E-mail' | 'Telefone'; valor: string | null; quem: string }) {
+  const { avisar } = useAviso();
+  const texto = valor?.trim();
+  if (!texto) return null;
+  const copiar = () => {
+    void copiarTexto(texto).then((ok) => avisar(ok ? `${oQue} copiado.` : 'Não foi possível copiar. Selecione e copie à mão.', ok ? 'sucesso' : 'perigo'));
+  };
+  return (
+    <View style={estilos.copiar}>
+      <IconeBotao Icone={Copy} moldura compacto rotulo={`Copiar ${oQue.toLowerCase()} de ${quem}`} aoTocar={copiar} />
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   cresce: { flexGrow: 1 },
+  inicio: { alignItems: 'flex-start', paddingTop: 2 },
+  uso: { gap: espaco(0.5), paddingTop: 2 },
   coluna: { gap: espaco(3) },
+  direita: { flexDirection: 'row', justifyContent: 'flex-end' },
+  // O desenho compacto (32) no alvo de 44: -6 alinha a borda dele à das outras linhas (como na ficha).
+  copiar: { marginRight: -espaco(0.75) },
   bloco: { gap: espaco(1) },
   fato: { gap: 2, minWidth: 120 },
   fatos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(4), rowGap: espaco(1.5) },

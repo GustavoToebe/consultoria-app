@@ -132,7 +132,7 @@ test('1280: faturas em tabela, da mais recente para a mais antiga, com a situaç
   await expect(faturas.getByText('1 vencida', { exact: true })).toBeVisible();
 });
 
-test('1280: "Principal" aparece uma vez e "Falar com o suporte" abre o e-mail do suporte', async ({ page }) => {
+test('1280: Cadastro com subtítulos de bloco, contatos com copiar, "Principal" uma vez e "Falar com o suporte" à direita', async ({ page }) => {
   await abrir(page, '/treinador/minha-conta', 1280);
   const cadastro = secao(page, 'cadastro');
   await expect(page.getByText('Principal', { exact: true })).toHaveCount(1);
@@ -144,22 +144,68 @@ test('1280: "Principal" aparece uma vez e "Falar com o suporte" abre o e-mail do
   expect(valor.x).toBeGreaterThan(rotulo.x + rotulo.width);
   expect(Math.abs(valor.y - rotulo.y)).toBeLessThanOrEqual(4);
   await expect(cadastro.getByText(/fale com o suporte/i)).toHaveCount(0);
+  // Subtítulos no estilo de título de bloco (não em maiúsculas).
+  for (const titulo of ['Consultoria', 'Contatos']) {
+    const h3 = cadastro.getByRole('heading', { level: 3, name: titulo, exact: true });
+    await expect(h3).toBeVisible();
+    expect(await h3.evaluate((el) => getComputedStyle(el).textTransform)).not.toBe('uppercase');
+  }
+  // Cada contato na linha de contato, com o "Copiar" do e-mail e do telefone.
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await cadastro.getByRole('button', { name: 'Copiar e-mail de contato principal' }).click();
+  await expect(page.getByText('E-mail copiado.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('principal@exemplo.invalid');
+  await cadastro.getByRole('button', { name: 'Copiar telefone de Financeiro fictício' }).click();
+  await expect(page.getByText('Telefone copiado.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('(45) 99999-7777');
+  // "Falar com o suporte" alinhado à direita no rodapé do cartão.
+  const botao = await caixa(cadastro.getByRole('button', { name: /^Falar com o suporte/ }));
+  const doCartao = await caixa(cadastro.getByTestId('cartao').first());
+  expect(doCartao.x + doCartao.width - (botao.x + botao.width)).toBeLessThanOrEqual(32);
   await cadastro.getByRole('button', { name: /^Falar com o suporte/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { mailtos: string[] }).mailtos.length)).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { mailtos: string[] }).mailtos[0])).toMatch(/^mailto:suporte@overtraining\.app/);
 });
 
-test('1280: as colunas da mesma linha têm a mesma altura (2/3 + 1/3)', async ({ page }) => {
+test('1280: Faturas e Cadastro com a mesma altura; o Consumo com a altura do conteúdo, a diferença no fim da coluna', async ({ page }) => {
   await abrir(page, '/treinador/minha-conta', 1280);
   for (const [principal, apoio] of [['assinatura', 'consumo'], ['faturas', 'cadastro']]) {
-    const a = await caixa(secao(page, principal).getByTestId('cartao'));
-    const b = await caixa(secao(page, apoio).getByTestId('cartao'));
+    const a = await caixa(secao(page, principal).getByTestId('cartao').first());
+    const b = await caixa(secao(page, apoio).getByTestId('cartao').first());
     expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
     expect(b.x).toBeGreaterThan(a.x + a.width);
     expect(a.width / b.width).toBeGreaterThan(1.8);
     expect(a.width / b.width).toBeLessThan(2.2);
+    if (apoio === 'cadastro') expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
+    else expect(b.height).toBeLessThanOrEqual(a.height + 1);
   }
+});
+
+test('1280: Consumo em mini cartões lado a lado, "Sem limite" como selo sob o número e "Atualizado em" logo abaixo, sem vazio', async ({ page }) => {
+  await abrir(page, '/treinador/minha-conta', 1280);
+  const consumo = secao(page, 'consumo').getByTestId('cartao').first();
+  const verde = await caixa(page.getByTestId('consumo-VERDE'));
+  const ambar = await caixa(page.getByTestId('consumo-AMBAR'));
+  const vermelho = await caixa(page.getByTestId('consumo-VERMELHO'));
+  // Dois por linha: lado a lado, na mesma altura.
+  expect(Math.abs(verde.y - ambar.y)).toBeLessThanOrEqual(1);
+  expect(ambar.x).toBeGreaterThan(verde.x + verde.width);
+  expect(vermelho.y).toBeGreaterThan(verde.y + verde.height - 1);
+  const semLimite = page.getByTestId('consumo-SEM_LIMITE');
+  const numero = await caixa(semLimite.getByText('3', { exact: true }));
+  const selo = await caixa(semLimite.getByText('Sem limite', { exact: true }));
+  expect(selo.y).toBeGreaterThanOrEqual(numero.y + numero.height - 1);
+  // "Atualizado em" logo abaixo dos cartões e o cartão termina logo depois dele.
+  const atualizado = await caixa(consumo.getByText(/^Atualizado em /));
+  const ultimo = Math.max(...(await Promise.all(['VERDE', 'AMBAR', 'VERMELHO', 'SEM_LIMITE'].map((c) => caixa(page.getByTestId(`consumo-${c}`))))).map((c) => c.y + c.height));
+  expect(atualizado.y - ultimo).toBeGreaterThanOrEqual(0);
+  expect(atualizado.y - ultimo).toBeLessThanOrEqual(16);
+  const cartao = await caixa(consumo);
+  expect(cartao.y + cartao.height - (atualizado.y + atualizado.height)).toBeLessThanOrEqual(32);
+  // Números na fonte do app (não a mono), com algarismos tabulares.
+  const fonte = await semLimite.getByText('3', { exact: true }).evaluate((el) => [getComputedStyle(el).fontFamily, getComputedStyle(el).fontVariantNumeric]);
+  expect(fonte[0]).not.toMatch(/mono/i);
+  expect(fonte[1]).toContain('tabular-nums');
 });
 
 test('390: tudo empilha na ordem assinatura, consumo, faturas e cadastro', async ({ page }) => {
