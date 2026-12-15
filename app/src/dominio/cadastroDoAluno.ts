@@ -1,9 +1,10 @@
-import { cepValido, cpfValido, formatarCep, formatarCpf, formatarTelefone, somenteDigitos, telefoneValido, ufValida } from '@plataforma/web';
+import { cepValido, cpfValido, formatarCep, formatarCpf, somenteDigitos, ufValida } from '@plataforma/web';
 
 import type { AlunoDetalhe, EnderecoDoAluno } from '../api/tipos';
 import { seloDaSituacao } from './cabecalhoDaFicha';
 import { dataDaTelaNaFaixa } from './datasValidas';
 import { enderecoParaTela } from './minhaConta';
+import { erroDoTelefonePais, formatarTelefoneComPais } from './telefone';
 
 /**
  * CPF, endereço e telefone do cadastro do aluno. As regras de formato são as do `@plataforma/web` (iguais às do
@@ -117,13 +118,13 @@ export function errosDoEndereco(e: Partial<Record<CampoDoEndereco, string | null
 export const mascaraCpf = (v: string) => formatarCpf(somenteDigitos(v).slice(0, 11));
 /** Máscara do CEP enquanto digita (só dígitos, até 8). */
 export const mascaraCep = (v: string) => formatarCep(somenteDigitos(v).slice(0, 8));
-/** Máscara do telefone enquanto digita. */
-export const mascaraTelefone = (v: string) => formatarTelefone(v);
+/** Máscara do telefone enquanto digita (Brasil como sempre; com "+", outro país: `dominio/telefone`). */
+export const mascaraTelefone = (v: string) => formatarTelefoneComPais(v);
 
 /** Vazio é válido (campo opcional); preenchido precisa de CPF válido (dígitos verificadores). */
 export const erroDoCpf = (v: string) => (v.trim() && !cpfValido(v) ? 'CPF inválido.' : undefined);
-/** Vazio é válido; preenchido precisa de DDD e número. */
-export const erroDoTelefone = (v: string) => (v.trim() && !telefoneValido(v) ? 'Telefone inválido. Informe o DDD e o número.' : undefined);
+/** Vazio é válido; preenchido precisa de DDD e número (outro país: DDI e número). */
+export const erroDoTelefone = (v: string) => erroDoTelefonePais(v);
 
 /** Endereço para a leitura da ficha: até duas linhas, sem partes vazias (`Rua Exemplo, 100 - Centro` / `Cidade/UF - CEP`). */
 export const enderecoParaLeitura = (e: EnderecoDoAluno | null | undefined): string | null => {

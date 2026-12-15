@@ -219,6 +219,10 @@ export function textoCardio(c: Cardio | null | undefined): string {
   return partes.length ? partes.join(' · ') : '—';
 }
 
+/** Uma linha por bloco de cardio, na ordem do exercício, sem os blocos sem nada (a lista do dia mostrava só o primeiro). */
+export const linhasDoCardio = (series: readonly Pick<Serie, 'cardio'>[]): string[] =>
+  series.map((s) => (s.cardio ? textoCardio(s.cardio) : '—')).filter((t) => t !== '—');
+
 const n = (v: number | null | undefined) => (v == null ? '—' : String(v));
 
 /** "4 e 2", "4, 2 e 1". */

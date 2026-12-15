@@ -60,5 +60,35 @@ class FormatosTest {
         assertThat(Formatos.telefone("+55 (45) 3333-4444")).isEqualTo("(45) 3333-4444");
         assertThat(Formatos.telefone(" ")).isNull();
         assertThatThrownBy(() -> Formatos.telefone("(45) 9999-8888")).isInstanceOf(BadRequestException.class);
+        assertThat(Formatos.telefone("(45) 3222-1111")).isEqualTo("(45) 3222-1111");
+        assertThat(Formatos.telefone("5545999998888")).isEqualTo("(45) 99999-8888");
+    }
+
+    @Test
+    void telefoneDeOutroPaisGravaMaisDdiEONumero() {
+        assertThat(Formatos.telefone("+351 912345678")).isEqualTo("+351 912345678");
+        assertThat(Formatos.telefone("+351 912 345 678")).isEqualTo("+351 912345678");
+        assertThat(Formatos.telefone(" + 595 (981) 234-567 ")).isEqualTo("+595 981234567");
+        assertThat(Formatos.telefone("+351912345678")).as("sem espaço, grava como veio").isEqualTo("+351912345678");
+        assertThat(Formatos.telefone("+351-912-345-678")).as("sem espaço, sem separar").isEqualTo("+351912345678");
+        assertThat(Formatos.telefone("+55 (45) 99999-8888")).as("+55 é o Brasil").isEqualTo("(45) 99999-8888");
+    }
+
+    @Test
+    void telefoneDeOutroPaisForaDoE164EhRecusadoSemEcoar() {
+        for (String ruim : new String[] {"+1234567", "+1234567890123456", "+351 91234567a", "+351 912+345678", "+0351 912345678", "+"}) {
+            assertThatThrownBy(() -> Formatos.telefone(ruim)).as(ruim).isInstanceOf(BadRequestException.class)
+                    .hasMessage("Telefone inválido. Informe o código do país e o número.");
+        }
+    }
+
+    @Test
+    void telefoneGravadoPassaDeNovoSemMudar() {
+        for (String bruto : new String[] {"45999998888", "+55 45 3222-1111", "+351 912 345 678", "+595981234567", "+1 202 555 0100"}) {
+            String gravado = Formatos.telefone(bruto);
+            assertThat(Formatos.telefone(gravado)).as(bruto).isEqualTo(gravado);
+            assertThat(gravado.length()).isLessThanOrEqualTo(17);
+        }
+        assertThat(Formatos.telefone("+123 456789012345")).hasSize(17);
     }
 }

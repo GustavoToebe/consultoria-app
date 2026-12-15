@@ -302,9 +302,12 @@ public class Consultoria {
         return emailResponderPara;
     }
 
-    /** O número só com dígitos (DDD + número, sem o 55): o app monta {@code https://wa.me/55<dígitos>}. Nulo = sem número. */
+    /**
+     * Brasileiro: só dígitos (DDD + número, sem o 55), o app monta {@code https://wa.me/55<dígitos>}. De outro país: como
+     * gravado ({@code +351 912345678}); o app decide pelo "+" e não põe o 55. Nulo = sem número.
+     */
     public String whatsappParaLink() {
-        return whatsapp == null ? null : whatsapp.replaceAll("\\D", "");
+        return whatsapp == null || whatsapp.startsWith("+") ? whatsapp : whatsapp.replaceAll("\\D", "");
     }
 
     public void definirContato(String whatsapp, String emailRemetenteNome, String emailResponderPara) {

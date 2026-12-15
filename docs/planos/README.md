@@ -411,6 +411,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Teste grátis de 7 dias no cadastro de treinador (contrato 6.8; V157 `central_saida`; direitos v0 e pedido `TESTE_REGISTRAR` na mesma transação; entregador com repetição, adoção do `contratacaoId`, `SLUG_EM_USO` e alerta) | [assinatura-e-teste-encerrado-app.md](assinatura-e-teste-encerrado-app.md) (bloco "Teste grátis: cadastro") | branch `feat/teste-gratis-app` | Implementado no PR #316 (revisão independente aplicada), aguardando CI; pré-condições para abrir o cadastro em Pendências soltas | 15/12/2026 |
 | Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | branch `front/atualizacoes-pontos-de-atencao` | Em andamento | 15/12/2026 |
 | Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | PRs #297, #307, #310 e o das sobras | Concluída | 15/12/2026 |
+| Telefone com país (`+DDI nacional`, bandeira e lista com busca em todos os formulários) e endereço em grade no cartão "Contato e endereço" | [telefone-com-pais.md](telefone-com-pais.md) | branch `lote/contato-telefone` | Em andamento: código pronto e conferido no jest; falta e2e no Actions, testes Java, revisão e PR | 15/12/2026 |
 
 ## Pendências soltas
 

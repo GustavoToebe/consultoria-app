@@ -45,9 +45,10 @@ for (const [largura, altura] of [[1366, 768], [2560, 1080]] as const) for (const
         const fins = await Promise.all(TITULOS_DAS_COLUNAS.map(async (t) => { const c = await caixa(cartaoCom(page, t)); return c.y + c.height; }));
         return Math.max(...fins) - Math.min(...fins);
       }).toBeLessThanOrEqual(24);
-      // Lado a lado, da esquerda para a direita.
-      expect(cartoes[0].x + cartoes[0].width).toBeLessThan(cartoes[1].x);
-      expect(cartoes[1].x + cartoes[1].width).toBeLessThan(cartoes[2].x);
+      // Lado a lado, da esquerda para a direita (medidos de novo: os de cima saíram do 1º quadro, antes de as colunas assentarem).
+      const lado = await Promise.all(TITULOS_DAS_COLUNAS.map((t) => caixa(cartaoCom(page, t))));
+      expect(lado[0].x + lado[0].width).toBeLessThan(lado[1].x);
+      expect(lado[1].x + lado[1].width).toBeLessThan(lado[2].x);
       // O rodapé das formas e as notas da prévia encostam na base dos seus cartões (o recuo do cartão e nada mais).
       const formas = await caixa(cartaoCom(page, 'Formas de recebimento'));
       const doResumo = await caixa(resumo(page));

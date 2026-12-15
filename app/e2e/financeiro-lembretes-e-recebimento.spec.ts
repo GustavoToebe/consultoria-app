@@ -313,10 +313,13 @@ for (const [nomeDoTema, tema] of [['claro', 'CLARO'], ['escuro', 'ESCURO']] as c
 
     // Lembretes (11/12): o interruptor geral na borda direita do cartão, os momentos em 3 colunas com os papéis na mesma
     // base, o aviso e a pausa com a mesma altura e "Quem recebe" na largura do cartão de lembretes.
-    const config = await caixa(cartaoCom(page, 'Lembretes por e-mail'));
-    const geral = await caixa(principal(page));
-    expect(config.x + config.width - (geral.x + geral.width)).toBeLessThan(64);
-    expect(Math.abs((await caixa(cartaoCom(page, 'Quem recebe e por onde'))).width - config.width)).toBeLessThan(2);
+    // As colunas saem da largura medida da área: mede de novo até assentar (no runner mais lento, o 1º quadro ainda é o de antes).
+    await expect(async () => {
+      const config = await caixa(cartaoCom(page, 'Lembretes por e-mail'));
+      const geral = await caixa(principal(page));
+      expect(config.x + config.width - (geral.x + geral.width)).toBeLessThan(64);
+      expect(Math.abs((await caixa(cartaoCom(page, 'Quem recebe e por onde'))).width - config.width)).toBeLessThan(2);
+    }).toPass({ timeout: 10_000 });
     await expect.poll(async () => {
       const papeis = await Promise.all(['ANTES', 'NO_DIA', 'DEPOIS'].map((t) => caixa(page.getByTestId(`previa-do-email-${t}`))));
       return Math.max(...papeis.map((c) => c.y + c.height)) - Math.min(...papeis.map((c) => c.y + c.height));
