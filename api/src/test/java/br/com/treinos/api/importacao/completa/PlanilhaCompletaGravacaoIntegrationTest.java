@@ -492,25 +492,27 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
         Map<String, List<List<Object>>> abas = new java.util.LinkedHashMap<>();
         abas.put("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS,
                 PlanilhaDeTeste.linha("AL1", "Aluno Pausado Fictício", null, null, null, null, null, "Pausado", null),
-                PlanilhaDeTeste.linha("AL2", "Aluno Ativo Fictício", null, null, null, null, null, "Ativo", null)));
+                PlanilhaDeTeste.linha("AL2", "Aluno Ativo Fictício", null, null, null, null, null, "Ativo", null),
+                PlanilhaDeTeste.linha("AL3", "Aluno Trancou Fictício", null, null, null, null, null, "Trancou", null)));
         byte[] planilha = PlanilhaDeTeste.xlsx(abas);
 
         JsonNode analise = enviar(planilha, treinador, "analisar", null, null, 200);
-        assertThat(analise.path("situacoes").size()).isEqualTo(1);
+        assertThat(analise.path("situacoes").size()).isEqualTo(2);
         assertThat(analise.path("situacoes").get(0).path("palavra").asString()).isEqualTo("Pausado");
         assertThat(analise.path("situacoes").get(0).path("alunos").asInt()).isEqualTo(1);
 
-        // Sem resposta: o aluno da palavra em dúvida não entra; o outro entra.
+        // Sem resposta: os alunos das palavras em dúvida não entram; o "Ativo" entra.
         JsonNode previa = enviar(planilha, treinador, "previa", null, null, 200);
-        assertThat(previa.path("pendencias").path("situacoesSemResposta").asInt()).isEqualTo(1);
+        assertThat(previa.path("pendencias").path("situacoesSemResposta").asInt()).isEqualTo(2);
         assertThat(previa.path("criacao").path("alunosNovos").asInt()).isEqualTo(1);
         String id = enviar(planilha, treinador, "confirmar", null, previa.path("hash").asString(), 200)
                 .path("importacaoId").asString();
         assertThat(contar("aluno", id, "")).isEqualTo(1);
-        assertThat(contar("aluno", id, " and nome = 'Aluno Pausado Fictício'")).isZero();
+        assertThat(contar("aluno", id, " and nome in ('Aluno Pausado Fictício', 'Aluno Trancou Fictício')")).isZero();
 
-        // Com a resposta (Inativo), entra inativo; sem ela, a mesma planilha não tem outro hash.
-        String respostas = "{\"situacoes\":[{\"palavra\":\"Pausado\",\"situacao\":\"INATIVO\"}]}";
+        // Com as respostas, cada um entra na situação escolhida (Pausado = Inativo, Trancou = Ativo), com outro hash.
+        String respostas = "{\"situacoes\":[{\"palavra\":\"Pausado\",\"situacao\":\"INATIVO\"},"
+                + "{\"palavra\":\"Trancou\",\"situacao\":\"ATIVO\"}]}";
         JsonNode comResposta = enviar(planilha, treinador, "previa", respostas, null, 200);
         assertThat(comResposta.path("hash").asString()).isNotEqualTo(previa.path("hash").asString());
         assertThat(comResposta.path("pendencias").path("situacoesSemResposta").asInt()).isZero();
@@ -518,5 +520,6 @@ class PlanilhaCompletaGravacaoIntegrationTest extends AbstractIntegrationTest {
         String id2 = enviar(planilha, treinador, "confirmar", respostas, comResposta.path("hash").asString(), 200)
                 .path("importacaoId").asString();
         assertThat(contar("aluno", id2, " and nome = 'Aluno Pausado Fictício' and not ativo")).isEqualTo(1);
+        assertThat(contar("aluno", id2, " and nome = 'Aluno Trancou Fictício' and ativo")).isEqualTo(1);
     }
 }
