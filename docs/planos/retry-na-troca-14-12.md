@@ -17,7 +17,7 @@ que são seguras de repetir e mostra uma faixa neutra "Estamos atualizando", em 
 ## Passos
 - [x] 1. `repetirNaTroca.ts`, `cliente.ts` (repetição e guarda), `FaixaDeAtualizacao.tsx`, `Folha.tsx`; e2e `repetir-na-troca.spec.ts` — commits `93d1cebe`, `40b0e3a0`
 - [x] 2. Achados da revisão independente (15/12): testes dos DELETEs de push, margem dos visualizadores de foto (`useMargemDaJanela`), trava de uma consulta por vez na importação assistida, `trocarSenha` sem repetição, região viva na folha — commit `50aac0ac`
-- [ ] 3. Merge com a main, jest, tsc, eslint e e2e de Folha — push — commit/run: —
+- [x] 3. Merge com a main; bateria ampla de Folha (Folha/Esc/filtros 149, financeiro 351+, agenda e ficha 305, sem-faixa-vazia 913; 15/12). Três specs de "sem conexão" (`financeiro-cobranca-avulsa:236`, `financeiro-renegociar:254`, `financeiro-kiwify:264`) passaram a simular a falta de rede com `setOffline` (o `route.abort` deixa `navigator.onLine` verdadeiro e o cliente agora repete em silêncio, por desenho); caso novo da repetição automática na avulsa; nenhuma asserção afrouxada — commit/run: —
 
 ## Pendências
 - Aparelho (iOS e Android): anúncio da região viva (TalkBack, VoiceOver) e margem sob a barra de status não conferidos.

@@ -268,15 +268,20 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
   const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=recebimento', {
     kiwify,
     extra: {
-      'GET /financeiro/kiwify': (_p, route) => {
+      'GET /financeiro/kiwify': async (_p, route) => {
         vezes += 1;
-        return vezes === 1 ? route.abort('internetdisconnected') : json(route, kiwify.config);
+        if (vezes > 1) return json(route, kiwify.config);
+        // Aparelho sem rede (`navigator.onLine` falso) antes do abort: só assim o cliente desiste na hora em vez de repetir
+        // sozinho. Ligado aqui, e não antes de abrir a tela, para o resto da carga chegar.
+        await page.context().setOffline(true);
+        return route.abort('internetdisconnected');
       },
     },
   });
   await abrirIntegracoesExternas(page);
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/sem-conexao-1280.png`, fullPage: true });
+  await page.context().setOffline(false);
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(cartao(page)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
