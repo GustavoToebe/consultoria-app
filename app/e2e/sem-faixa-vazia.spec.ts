@@ -8,7 +8,7 @@ import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
-import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
@@ -48,6 +48,11 @@ const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
  * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
  */
 const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
+/**
+ * A quinta medida também em Assinatura e faturas (15/12, pedido do Gustavo: "sem área vazia interna"), com o limite geral do
+ * cartão (`VAZIO_MAXIMO_NO_CARTAO`): lá nenhum cartão estica (colunas independentes).
+ */
+const VAZIO_INTERNO_TAMBEM: Record<string, number> = { 'Assinatura e faturas': VAZIO_MAXIMO_NO_CARTAO, 'Config · Assinatura e faturas': VAZIO_MAXIMO_NO_CARTAO };
 
 /**
  * Marca (`data-sozinho`) o cartão sozinho na coluna: subindo pelos ancestrais, o primeiro que tem outro cartão o tem ao lado
@@ -141,14 +146,16 @@ for (const rota of ROTAS_DO_PAINEL) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
         }
-        if (rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)) {
+        const limiteDoVazio = rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)
+          ? VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA : VAZIO_INTERNO_TAMBEM[rota.nome];
+        if (limiteDoVazio !== undefined) {
           // O cartão sozinho no contêiner (uma coluna com um cartão só) estica com o conteúdo no topo (decisão de 15/12): fica de
           // fora e vai só para o registro, para o relatório dizer onde isso acontece.
           await marcarCartoesSozinhos(pagina);
           const vazio = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"]:not([data-sozinho])');
           const sozinho = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"][data-sozinho]');
           fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'vazioNosCartoes', vazio, sozinho })}\n`);
-          if (vazio.vazio > VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA) falhas.push(`menu ${menu}: cartão com ${Math.round(vazio.vazio)} px vazios embaixo do conteúdo (${vazio.cartao})`);
+          if (vazio.vazio > limiteDoVazio) falhas.push(`menu ${menu}: cartão com ${Math.round(vazio.vazio)} px vazios embaixo do conteúdo (${vazio.cartao})`);
         }
         // Quarta medida (só com `ateABase`), com a página no topo: até a base da janela, sem caixa que corta havendo espaço.
         if (rota.ateABase) {

@@ -29,9 +29,10 @@ let secaoAoChegar: SecaoDaConta | null = null;
 
 /**
  * Assinatura e faturas (rota `/treinador/minha-conta`, só com `CONTA_LER`), página única (14/12; plano
- * `docs/planos/assinatura-e-faturas-pagina-unica-14-12.md`): linha 1 com Sua assinatura (2/3) e Consumo do plano (1/3, uma
- * vez só); linha 2 com Faturas (2/3) e Cadastro (1/3). As colunas de uma linha têm a mesma altura; na área estreita tudo
- * empilha, nessa ordem. A escrita é só o "Pagar" das faturas e, enquanto há teste (ou sem contratação, 404), "Assinar e pagar"
+ * `docs/planos/assinatura-e-faturas-pagina-unica-14-12.md`): duas colunas independentes (15/12, regra 4.10, plano
+ * `docs/planos/assinatura-e-faturas-ajustes-15-12.md`), Sua assinatura e Faturas (2/3) e Consumo do plano e Cadastro (1/3),
+ * com o vão fixo e cada cartão na altura do conteúdo; a sobra fica no fim da coluna mais curta. Na área estreita, uma coluna
+ * na ordem Sua assinatura, Consumo, Faturas e Cadastro. A escrita é só o "Pagar" das faturas e, enquanto há teste (ou sem contratação, 404), "Assinar e pagar"
  * em Sua assinatura; as outras seções dizem por que estão vazias. Enquanto a Central não está ligada, `previa` vem verdadeiro
  * e a tela avisa. Com o teste encerrado (sem menu), o voltar leva à tela de bloqueio.
  * As abas antigas (`?aba=cadastro|assinatura|faturas`) saem do endereço e a página rola até a seção de mesmo nome.
@@ -72,12 +73,11 @@ export function TelaMinhaConta() {
       {conta.erro && !semConta ? <MensagemErro texto={textoDoErro(conta.erro)} tentarDeNovo={conta.recarregar} erro={conta.erro} /> : null}
       {conta.dados || semConta ? (
         <View onLayout={aoMedir} style={estilos.pagina}>
-          <LinhaDeColunas larga={larga}
-            principal={<Secao id="assinatura"><SuaAssinatura conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
-            apoio={<Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>} />
-          <LinhaDeColunas larga={larga}
-            principal={<Secao id="faturas">{conta.dados ? <CartaoFaturas conta={conta.dados} aoAtualizar={conta.recarregar} /> : <SemContaAinda titulo="Faturas" />}</Secao>}
-            apoio={<Secao id="cadastro">{conta.dados ? <CartaoCadastro conta={conta.dados} /> : <SemContaAinda titulo="Cadastro" />}</Secao>} />
+          <Colunas larga={larga}
+            assinatura={<Secao id="assinatura"><SuaAssinatura conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
+            consumo={<Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>}
+            faturas={<Secao id="faturas">{conta.dados ? <CartaoFaturas conta={conta.dados} aoAtualizar={conta.recarregar} /> : <SemContaAinda titulo="Faturas" />}</Secao>}
+            cadastro={<Secao id="cadastro">{conta.dados ? <CartaoCadastro conta={conta.dados} /> : <SemContaAinda titulo="Cadastro" />}</Secao>} />
           <RolarAte secao={secaoPedida} pronto={pronto} />
         </View>
       ) : null}
@@ -86,15 +86,18 @@ export function TelaMinhaConta() {
 }
 
 function Secao({ id, children }: { id: SecaoDaConta; children: ReactNode }) {
-  return <AlvoDeRolagem chave={`conta-${id}`} style={estilos.cresce}><View testID={`secao-${id}`} style={estilos.cresce}>{children}</View></AlvoDeRolagem>;
+  return <AlvoDeRolagem chave={`conta-${id}`}><View testID={`secao-${id}`}>{children}</View></AlvoDeRolagem>;
 }
 
-/** Duas colunas 2:1 esticadas à mesma altura; estreito, uma embaixo da outra. */
-function LinhaDeColunas({ larga, principal, apoio }: { larga: boolean; principal: ReactNode; apoio: ReactNode }) {
+type Pecas = { larga: boolean; assinatura: ReactNode; consumo: ReactNode; faturas: ReactNode; cadastro: ReactNode };
+
+/** Duas pilhas independentes 2:1 (nada estica; `colunasLivres`: podem acabar em alturas diferentes); estreito, uma coluna. */
+function Colunas({ larga, assinatura, consumo, faturas, cadastro }: Pecas) {
+  if (!larga) return <View style={estilos.pagina}>{assinatura}{consumo}{faturas}{cadastro}</View>;
   return (
-    <View style={larga ? estilos.linha : estilos.pagina}>
-      <View style={larga ? estilos.principal : null}>{principal}</View>
-      <View style={larga ? estilos.apoio : null}>{apoio}</View>
+    <View style={estilos.linha} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
+      <View style={[estilos.pagina, estilos.principal]}>{assinatura}{faturas}</View>
+      <View style={[estilos.pagina, estilos.apoio]}>{consumo}{cadastro}</View>
     </View>
   );
 }
@@ -114,8 +117,7 @@ function RolarAte({ secao, pronto }: { secao: SecaoDaConta | null; pronto: boole
 
 const estilos = StyleSheet.create({
   pagina: { gap: espaco(3) },
-  linha: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   principal: { flex: 2, minWidth: 0 },
   apoio: { flex: 1, minWidth: 0 },
-  cresce: { flexGrow: 1 },
 });

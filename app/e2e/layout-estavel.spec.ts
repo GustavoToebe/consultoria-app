@@ -74,7 +74,7 @@ for (const largura of LARGURAS) {
 /**
  * As outras telas com cartões em colunas que espalhavam a sobra nos vãos (15/12): Marca e Contato (`CartoesDoFormulario`,
  * a Prévia ao lado; no Contato ela gruda ao rolar), a ficha do aluno › Dados (`ColunasDaFicha`) e Evolução e Acompanhamento
- * (`ColunasMedidas ateABase`). Em cada uma das cinco resoluções: estável por 2 s e o vão padrão entre os cartões da coluna.
+ * (`ColunasMedidas ateABase`) e Assinatura e faturas (colunas independentes). Em cada uma das cinco resoluções: estável por 2 s e o vão padrão entre os cartões da coluna.
  */
 const OUTRAS: { nome: string; alvo: string; vao: number; minimo: number }[] = [
   { nome: 'Config · Marca', alvo: 'cartao-do-formulario-', vao: 16, minimo: 3 },
@@ -82,6 +82,9 @@ const OUTRAS: { nome: string; alvo: string; vao: number; minimo: number }[] = [
   { nome: 'Ficha · Dados', alvo: 'css:[data-colunas-livres] > div > *', vao: 24, minimo: 3 },
   { nome: 'Ficha · Evolução', alvo: 'ficha-evolucao-', vao: 24, minimo: 2 },
   { nome: 'Ficha · Acompanhamento', alvo: 'ficha-acompanhamento-', vao: 24, minimo: 2 },
+  // Assinatura e faturas (15/12): duas colunas independentes, 24 entre os cartões de cada uma.
+  { nome: 'Assinatura e faturas', alvo: 'css:[data-colunas-livres] > div > *', vao: 24, minimo: 4 },
+  { nome: 'Config · Assinatura e faturas', alvo: 'css:[data-colunas-livres] > div > *', vao: 24, minimo: 4 },
 ];
 for (const o of OUTRAS) for (const r of RESOLUCOES) {
   test(`${o.nome} ${r.nome}: estável por 2 s e vão padrão entre os cartões, sem ResizeObserver`, async ({ page }) => {
@@ -93,6 +96,12 @@ for (const o of OUTRAS) for (const r of RESOLUCOES) {
     // Evolução e Acompanhamento só ficam em duas pilhas a partir de 2560: abaixo, uma pilha comum, sem as peças medidas.
     if ((o.nome === 'Ficha · Evolução' || o.nome === 'Ficha · Acompanhamento') && r.largura < 2560) {
       await expect(page.locator(`[data-testid^="${o.alvo}"]`)).toHaveCount(0);
+      return;
+    }
+    // Assinatura e faturas abaixo de 840 px de área (Configurações em 1280 e 1366): uma coluna só, sem as pilhas.
+    if (o.nome === 'Config · Assinatura e faturas' && r.largura < 1600) {
+      await expect(page.getByTestId('secao-consumo')).toBeVisible();
+      await expect(page.locator('[data-colunas-livres]')).toHaveCount(0);
       return;
     }
     await esperarAssentar(page, o.alvo, o.minimo);
