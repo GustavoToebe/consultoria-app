@@ -509,7 +509,8 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   pelo `acaoNoTopo`; no celular selos e decisões descem para a 1ª linha do corpo. Corpo: barra de etapas (tocar escolhe a etapa
   do Andamento, só o "Salvar andamento" grava), faixa âmbar de duplicidade com as ações na mesma linha e duas colunas
   (Inscrição | Atendimento) a partir de 1000 px de corpo, o último cartão de cada uma esticado até a base. As frases
-  explicativas ficam no ⓘ do título de cada cartão (`DicaDeTexto`); o motivo do botão apagado vai na `DicaDoBotao`.
+  explicativas ficam no ⓘ do título de cada cartão (`DicaDeTexto`; com duas ideias, a prop `itens` desenha a `ListaComIcones`
+  no balão); o motivo do botão apagado vai na `DicaDoBotao`.
 - **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
   painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
   centralizada no PC em toda faixa, sem seguir "Detalhes abrem", e `telaCheiaNoCelular`; ← → e os botões do topo andam pela

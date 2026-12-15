@@ -1,3 +1,4 @@
+import { FileText, UserX } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import type { InscricaoDetalhe } from '../../api/inscricoesTipos';
@@ -18,6 +19,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { comIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 
 /**
@@ -54,10 +56,12 @@ export function RespostasDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
   ];
   if (!secoes.length) return null;
   const versao = dados.respostas?.questionarioVersaoNumero;
+  // Duas ideias (a versão e o aceite) viram lista com ícones no ⓘ; sem versão, fica a frase do aceite.
+  const sobre = [...(versao ? [`Versão ${versao} das perguntas.`] : []), 'Não vão para o cadastro do aluno no aceite.'];
   return (
     <Cartao titulo="Respostas às perguntas da página" nivel={3}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre as respostas"
-        texto={`${versao ? `Versão ${versao} das perguntas. ` : ''}Não vão para o cadastro do aluno no aceite.`} />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre as respostas" texto={sobre.join(' ')}
+        itens={versao ? comIcones(sobre as [string, string], [FileText, UserX]) : undefined} />}>
       {secoes.map((s, i) => (
         <View key={`${i}:${s.titulo}`} style={estilos.secao}>
           {s.titulo ? <Texto variante="secao">{s.titulo}</Texto> : null}

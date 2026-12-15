@@ -1,6 +1,6 @@
 # Detalhe do interessado em modal largo
 
-Situação: Pronta (sem push)  · Onde: branch `front/interessado-modal-largo` · Atualizado: 14/12/2026
+Situação: Pronta (sem push)  · Onde: branch `front/interessado-modal-largo` · Atualizado: 15/12/2026
 
 ## Objetivo
 Vendas › Interessados › abrir uma inscrição: os 8 blocos empilhados numa coluna estreita viram um modal largo (~1100 px, tela
@@ -16,7 +16,7 @@ aprovar, encerrar, reabrir, duplicidade e o "Salvar andamento" explícito).
 | D3 | Link direto | rota `/treinador/interessados/:id` (`interessados/[id].tsx`) abre a lista com o modal; fechar volta a `/treinador/interessados` | Gustavo (pedido) |
 | D4 | Cabeçalho | título = nome como veio; subtítulo "Inscrição em …"; selos e Encerrar/Reabrir/Aprovar no `acaoNoTopo` da `Folha` (no PC); no celular selos e botões descem para a 1ª linha do corpo (a faixa do topo não quebra linha). O rodapé sai | sessão (sem mexer em `ui/Folha`) |
 | D5 | Barra de etapas e duplicidade | no topo do corpo (não na `faixa` da folha): o estado do Andamento mora no conteúdo | sessão |
-| D6 | ⓘ | cada ⓘ ficou com uma frase, menos o das Respostas, que guarda o texto de antes ("Versão N das perguntas. Não vão para o cadastro do aluno no aceite."); o `DicaDeTexto` só aceita texto e a 4.20 deixa o ⓘ fora da lista com ícones, então nenhum virou lista (estender o `DicaDeTexto` seria mudar `ui/`) | sessão |
+| D6 | ⓘ | uma frase por ⓘ; onde há duas ideias (Respostas: a versão e o aceite; Histórico: só a equipe vê e fica guardado), o balão desenha a `ListaComIcones` pela prop nova e opcional `itens` do `ui/DicaDeTexto` (aditiva; a descrição acessível é a junção das frases). A 4.20 deixava o ⓘ fora da lista; o pedido de 14/12 manda usá-la | Gustavo (pedido) |
 | D7 | "Página de inscrição" | só o evento `CRIADA` (o único gravado sem autor); outro evento sem autor segue "—" (membro removido) | sessão |
 | D8 | Nota do WhatsApp | "Abrir o WhatsApp não envia nada…" fica num ⓘ colado ao botão (o botão está habilitado; `DicaDoBotao` é só para desabilitado) | sessão |
 | D9 | Respostas | linhas pergunta → resposta por seção (`dominio/inscricoes.secoesDasRespostas`, com `avaliarRespostas` para as perguntas escondidas por condição); os campos fixos (sexo, objetivo, plano da página…) numa seção "O que a pessoa escreveu" no mesmo cartão; pergunta escondida pela condição segue "Não se aplica" | sessão |
@@ -28,7 +28,7 @@ aprovar, encerrar, reabrir, duplicidade e o "Salvar andamento" explícito).
 
 ## Fora do escopo
 - Mudar o mapa `PAGAMENTOS` (alimenta lista, Kanban e segmentados): o selo do cabeçalho é montado à parte.
-- Mudar `ui/Folha` ou `ui/DicaDeTexto`.
+- Mudar `ui/Folha` (o `ui/DicaDeTexto` ganhou só a prop opcional `itens`).
 
 ## O que ficou para trás
 - Não conferido: celular nativo (só web), leitor de tela de verdade, temas escuro/areia por captura (só tokens do tema no código).

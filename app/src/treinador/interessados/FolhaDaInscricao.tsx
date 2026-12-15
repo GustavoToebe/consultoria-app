@@ -472,7 +472,7 @@ function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao
   ) : null;
   return (
     <Cartao titulo="Andamento" nivel={3}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O app não confere pagamento: o registro é manual." />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O app não confere pagamento." />}>
       {podeAlterar && podeAceitar(dados.situacao) ? (
         <Escolha rotulo="Etapa" opcoes={situacoesDoAndamento(dados.situacao)} valor={situacao} aoMudar={aoMudarSituacao} />
       ) : (

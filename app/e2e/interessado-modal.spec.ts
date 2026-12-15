@@ -210,6 +210,12 @@ test('linha do tempo: nota nova em cima e a inscrição recebida vem da "Página
   const linha = modal.getByRole('list', { name: 'Linha do tempo do atendimento' });
   await expect(linha.getByRole('listitem').last()).toContainText('Página de inscrição');
   await expect(linha.getByRole('listitem').last()).toContainText('Inscrição recebida');
+  // "Só a equipe vê" e "fica guardado" são duas ideias: no ⓘ, em lista com ícones; a descrição acessível as junta.
+  const sobre = modal.getByRole('button', { name: 'Sobre o histórico' });
+  await expect(sobre).toHaveAccessibleDescription('Só a equipe vê. Fica guardado junto com a inscrição.');
+  await sobre.hover();
+  for (const frase of ['Só a equipe vê.', 'Fica guardado junto com a inscrição.']) await expect(modal.getByText(frase, { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.mouse.move(0, 0);
   const acrescentar = modal.getByRole('button', { name: 'Acrescentar nota' });
   await expect(modal.getByText('Escreva a nota antes.').filter({ visible: true })).toHaveCount(0);
   await modal.getByLabel('Nova nota').fill('Combinou de pagar na sexta.');

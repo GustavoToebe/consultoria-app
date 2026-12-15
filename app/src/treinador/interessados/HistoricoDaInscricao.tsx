@@ -1,4 +1,4 @@
-import { ArrowRightLeft, CircleX, Clock, Inbox, StickyNote, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
+import { Archive, ArrowRightLeft, CircleX, Clock, Inbox, Lock, StickyNote, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -19,12 +19,14 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { DicaDoBotao } from '../../ui/DicaDoBotao';
+import { comIcones } from '../../ui/ListaComIcones';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Texto } from '../../ui/Texto';
 
 /** Quantos itens o histórico mostra antes de "Ver tudo". */
 const ITENS_INICIAIS = 8;
 const MARCA = 28;
+const SOBRE_O_HISTORICO = ['Só a equipe vê.', 'Fica guardado junto com a inscrição.'] as const;
 
 const ICONES: Record<CategoriaDoHistorico, LucideIcon> = {
   inscricao: Inbox, etapa: ArrowRightLeft, pagamento: Wallet, responsavel: UserRound, nota: StickyNote,
@@ -59,7 +61,7 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
   const semTexto = !nota.trim();
   return (
     <Cartao titulo="Histórico e notas" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
-      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o histórico" texto="Só a equipe vê; fica guardado junto com a inscrição." />}>
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o histórico" texto={SOBRE_O_HISTORICO.join(' ')} itens={comIcones(SOBRE_O_HISTORICO, [Lock, Archive])} />}>
       {podeAlterar ? (
         <View style={estilos.novaNota}>
           <View style={estilos.campoDaNota}>

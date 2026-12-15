@@ -205,8 +205,11 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText(versao).filter({ visible: true })).toHaveCount(0);
     const sobre = page.getByRole('button', { name: 'Sobre as respostas' });
     await expect(sobre).toHaveAccessibleDescription(versao);
+    // Duas ideias: o balão as mostra em lista com ícones (item 6 do pedido de 14/12).
     await sobre.click();
-    await expect(page.getByText(versao).filter({ visible: true })).toBeVisible();
+    for (const frase of ['Versão 3 das perguntas.', 'Não vão para o cadastro do aluno no aceite.']) {
+      await expect(page.getByText(frase, { exact: true }).filter({ visible: true })).toBeVisible();
+    }
     await expect(page.getByText('Já treina?')).toBeVisible();
     await expect(page.getByText('Noite', { exact: true })).toBeVisible();
     // A pergunta escondida pela condição aparece como "Não se aplica" na leitura.
