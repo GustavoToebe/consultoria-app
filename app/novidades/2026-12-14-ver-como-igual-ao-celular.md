@@ -4,7 +4,7 @@ data: 2026-12-14
 titulo: '"Ver como o aluno" mostra a mesma tela do celular do aluno'
 tipo: melhoria
 destaque: false
-area: Treinos
+area: Treino
 para: []
 status: publicado
 resumo: 'No editor de treino e de dieta, "Ver como o aluno" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.'

@@ -208,7 +208,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
     "tipo": "melhoria",
     "destaque": false,
-    "area": "Treinos",
+    "area": "Treino",
     "para": [],
     "status": "publicado",
     "link": "/treinador/alunos",
