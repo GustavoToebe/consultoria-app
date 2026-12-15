@@ -10,9 +10,11 @@ import {
 import { inteiroComMilhar } from '../../dominio/formatos';
 import { espaco } from '../../tema/tokens';
 import { BarraProgresso } from '../../ui/BarraProgresso';
+import { Botao } from '../../ui/Botao';
 import { MensagemDeErro } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { Cartao } from '../../ui/Cartao';
+import { useEmPrevia } from '../../ui/emPrevia';
 import { Escolha } from '../../ui/Escolha';
 import { Texto } from '../../ui/Texto';
 import { textoDoErro } from '../../ui/erros';
@@ -53,6 +55,7 @@ export function FormularioDaSatisfacao({ areas, aoEnviado, aoIndisponivel }: {
   const scroll = useRef<ScrollView>(null);
   const titulo = useRef<View>(null);
   const trocouDePasso = useRef(false);
+  const emPrevia = useEmPrevia();
 
   // Ao trocar de passo, o topo e o foco vão para o título do passo novo (o leitor de tela começa por ele).
   useEffect(() => {
@@ -72,11 +75,13 @@ export function FormularioDaSatisfacao({ areas, aoEnviado, aoIndisponivel }: {
   };
 
   const avancar = () => {
-    const falta = erroDoPasso(passo, r, areas);
+    // Na prévia do treinador ("Como o aluno vê") os passos andam sem responder, para mostrar as áreas e o último passo.
+    const falta = emPrevia ? null : erroDoPasso(passo, r, areas);
     if (falta) { setErro(falta); return; }
     irPara(posicao + 1);
   };
   const enviar = async () => {
+    if (emPrevia) return;
     const falta = erroDoPasso(passo, r, areas);
     if (falta) { setErro(falta); return; }
     const corpo = corpoDaResposta(r, areas);
@@ -142,8 +147,16 @@ export function FormularioDaSatisfacao({ areas, aoEnviado, aoIndisponivel }: {
           </View>
         </Cartao>
         {erro ? <MensagemDeErro erro={erro} /> : null}
-        <RodapeDasPaginas posicao={posicao} total={passos.length} ocupado={enviando} rotuloFinal="Enviar avaliação"
-          aoVoltar={() => irPara(posicao - 1)} aoAvancar={avancar} aoConcluir={() => void enviar()} />
+        {emPrevia && posicao >= passos.length - 1 ? (
+          // Prévia do treinador, último passo: o mesmo rodapé, com o envio inerte e o motivo.
+          <View style={estilos.rodapeDaPrevia}>
+            {posicao > 0 ? <Botao rotulo="Voltar" rotuloAcessivel="Voltar à parte anterior" tipo="secundario" aoTocar={() => irPara(posicao - 1)} /> : <View />}
+            <Botao rotulo="Enviar avaliação" desabilitado motivo="Prévia: nada é enviado." aoTocar={() => undefined} />
+          </View>
+        ) : (
+          <RodapeDasPaginas posicao={posicao} total={passos.length} ocupado={enviando} rotuloFinal="Enviar avaliação"
+            aoVoltar={() => irPara(posicao - 1)} aoAvancar={avancar} aoConcluir={() => void enviar()} />
+        )}
       </ScrollView>
     </View>
   );
@@ -154,4 +167,5 @@ const estilos = StyleSheet.create({
   conteudo: { gap: espaco(3), paddingBottom: espaco(3) },
   passo: { gap: espaco(3) },
   parte: { gap: espaco(1) },
+  rodapeDaPrevia: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: espaco(1), flexWrap: 'wrap' },
 });

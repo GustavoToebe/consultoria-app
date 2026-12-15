@@ -126,7 +126,8 @@ for (const largura of [390, 1280]) {
         nome: 'Prestação de serviço',
         texto: '<p>Contratante: #ALUNO.NOME#.</p>',
       });
-      await page.getByRole('button', { name: 'Voltar' }).click();
+      // A seta do cabeçalho e o botão "Voltar" da barra (como no Editar layout): o da barra, com texto.
+      await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ hasText: 'Voltar' }).click();
       await page.getByRole('tab', { name: 'Modelos e regras' }).click();
       await page.getByRole('button', { name: 'Mais ações do modelo Prestação de serviço' }).click();
       await page.getByRole('button', { name: 'Arquivar modelo' }).click();
@@ -164,6 +165,12 @@ async function caixas(page: Page) {
   };
 }
 const MODELOS_DO_DESENHO = [MODELO, modelo(2, 'Termo antigo', { arquivadoEm: '2026-11-01T12:00:00Z' })];
+/** Modelos e prazo lado a lado com a mesma altura (14/12: "o cartão do prazo estica até a altura do cartão da esquerda"). */
+async function mesmaAltura(page: Page) {
+  const [m, p] = [await page.getByTestId('coluna-dos-modelos').boundingBox(), await page.getByTestId('coluna-do-prazo').boundingBox()];
+  expect(Math.abs(m!.y - p!.y)).toBeLessThanOrEqual(1);
+  expect(Math.abs(m!.height - p!.height)).toBeLessThanOrEqual(4);
+}
 
 /** Vazio no fim do cartão: a borda de baixo menos o fim do último texto, ícone ou controle dele (o recuo do cartão entra). */
 const vazioNoFimDoCartao = (cartao: Locator) => cartao.evaluate((el) => {
@@ -224,7 +231,10 @@ test('1280 e 1920 dentro das Configurações: modelos e prazo no layout novo de 
     } else {
       expect(prazo.y).toBeGreaterThan(modelos.y + modelos.height);
     }
-    expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
+    // 14/12 (pedido do Gustavo): lado a lado, as duas colunas têm a mesma altura (o prazo estica até os modelos e o contrário);
+    // empilhado, o cartão dos modelos tem a altura do que mostra.
+    if (largura === 1920) await mesmaAltura(page);
+    else expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
     await opcaoDoPrazo(page, 'Travar depois de um prazo').click();
     await page.getByRole('button', { name: 'Salvar prazo' }).scrollIntoViewIfNeeded();
     const salvar = (await page.getByRole('button', { name: 'Salvar prazo' }).boundingBox())!;
@@ -259,7 +269,7 @@ test('2560 na rota inteira, Automática: sem teto, o bloco enche a área; modelo
   expect(Math.abs(bloco.width - await larguraDoPai(page))).toBeLessThanOrEqual(1);
   expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
   expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
-  expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
+  await mesmaAltura(page);
   await capturar(page, 'contratos-2560');
 });
 
@@ -271,7 +281,7 @@ test('2560, Limitada: o bloco para nos 1800 da `Tela`; modelos ao lado do prazo'
   expect(Math.abs(bloco.width - 1800)).toBeLessThanOrEqual(1);
   expect(Math.abs(prazo.width - LARGURA_DO_PRAZO)).toBeLessThanOrEqual(1);
   expect(prazo.x).toBeGreaterThan(modelos.x + modelos.width);
-  expect(await vazioNoFimDoCartao(cartaoDe(page, /^Modelos de contrato/))).toBeLessThan(40);
+  await mesmaAltura(page);
   await capturar(page, 'contratos-2560-limitada');
 });
 
@@ -430,8 +440,9 @@ for (const largura of [390, 1280]) {
 
 test('vazio útil: atalhos de modelos prontos e botão "Novo modelo em branco"', async ({ page }) => {
   await abrirModelos(page, { largura: 1280 });
-  await expect(page.getByText('Nenhum modelo de contrato')).toBeVisible();
-  await expect(page.getByText('Começar de um modelo pronto')).toBeVisible();
+  // 14/12: os pontos de partida em cartões (os três prontos, em branco e importar), cada um com "Usar".
+  await expect(page.getByText('Nenhum modelo de contrato ainda', { exact: false })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Recorrente (mensalidade)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo modelo em branco' })).toHaveCount(1);
 });
 
@@ -471,7 +482,7 @@ async function abrirFicha(page: Page, o: OpcoesDaFicha) {
   return api;
 }
 
-const cartao = (page: Page) => page.getByRole('heading', { name: /^Contratos( \(\d+\))?$/ });
+const cartao = (page: Page) => page.getByRole('heading', { name: /^Contratos( · \d+)?$/ });
 const folhaGerar = (page: Page) => page.getByRole('dialog', { name: 'Gerar contrato' });
 
 for (const largura of [390, 1280]) {
@@ -531,12 +542,9 @@ for (const largura of [390, 1280]) {
         largura, contratos: [PENDENTE],
         rotas: { 'POST /contratos/{id}/cancelar': erroApi(409, 'Contrato assinado.', 'CONTRATO_ASSINADO') },
       });
-      if (mestreDetalhe) {
-        await page.getByRole('button', { name: 'Cancelar contrato' }).click();
-      } else {
-        await page.getByRole('button', { name: 'Mais ações do contrato Prestação de serviço' }).click();
-        await page.getByRole('dialog').getByRole('button', { name: 'Cancelar contrato' }).click();
-      }
+      // 14/12: nas duas larguras, pelo ⋯ (o botão vermelho solto do detalhe saiu).
+      await page.getByRole('button', { name: 'Mais ações do contrato Prestação de serviço' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancelar contrato' }).click();
       const painel = page.getByRole('alertdialog', { name: 'Cancelar este contrato?' });
       await expect(painel.getByRole('button', { name: 'Cancelar contrato' })).toBeDisabled();
       await expect(painel.getByText('Escreva o motivo.')).toBeVisible();
@@ -555,10 +563,14 @@ for (const largura of [390, 1280]) {
         rotas: { 'POST /contratos/{id}/prorrogar': { corpo: { ...detalheDe(comPrazo), prazoAte: '2026-12-15T02:59:59Z' } } },
       });
       if (mestreDetalhe) {
-        await page.getByRole('button', { name: /Prestação de serviço/ }).click();
-        await expect(page.getByRole('button', { name: 'Prorrogar prazo' })).toHaveCount(0);
-        await page.getByRole('button', { name: /Com prazo/ }).click();
-        await page.getByRole('button', { name: 'Prorrogar prazo' }).click();
+        // 14/12: as ações do detalhe ficam no ⋯ do cabeçalho.
+        await page.getByRole('button', { name: /^Prestação de serviço,/ }).click();
+        await page.getByRole('button', { name: 'Mais ações do contrato Prestação de serviço' }).click();
+        await expect(page.getByRole('dialog').getByRole('button', { name: 'Prorrogar prazo' })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Fechar' }).click();
+        await page.getByRole('button', { name: /^Com prazo,/ }).click();
+        await page.getByRole('button', { name: 'Mais ações do contrato Com prazo' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Prorrogar prazo' }).click();
       } else {
         await page.getByRole('button', { name: 'Mais ações do contrato Prestação de serviço' }).click();
         await expect(page.getByRole('dialog').getByRole('button', { name: 'Prorrogar prazo' })).toHaveCount(0);
@@ -591,7 +603,8 @@ for (const largura of [390, 1280]) {
         await expect(page.getByText(HASH)).toBeVisible();
         await expect(page.getByText('203.0.113.7')).toBeVisible();
         await capturar(page, `ficha-contrato-assinado-${largura}`);
-        await page.getByRole('button', { name: 'Baixar comprovante' }).click();
+        // 14/12: no contrato de modelo assinado, o "Baixar PDF" da barra do documento é o comprovante.
+        await page.getByTestId('visualizador-do-contrato').getByRole('button', { name: 'Baixar PDF' }).click();
       } else {
         await page.getByRole('button', { name: 'Ver contrato Contrato anual' }).click();
         const folha = page.getByRole('dialog', { name: 'Contrato anual' });
@@ -670,8 +683,9 @@ for (const largura of [390, 1280]) {
 
       await link.getByRole('button', { name: 'Concluir' }).click();
       await expect(page.getByRole('dialog', { name: 'Link do responsável' })).toHaveCount(0);
-      await expect(page.getByText('Assina: responsável', { exact: false })).toBeVisible();
-      await expect(page.getByText('Link válido até 26/12/2026', { exact: false })).toBeVisible();
+      // A lista e o cabeçalho do detalhe (mestre-detalhe) dizem quem assina: basta um à vista.
+      await expect(page.getByText('Assina: responsável', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText('Link válido até 26/12/2026', { exact: false }).first()).toBeVisible();
       // O código nunca vai a caminho nem busca de pedido algum.
       for (const p of api.pedidos) expect(`${p.caminho}?${p.busca.toString()}`).not.toContain(CODIGO_DO_LINK);
       expect(api.naoTratadas.filter((r) => r.includes('contrat'))).toEqual([]);
@@ -705,16 +719,21 @@ for (const largura of [390, 1280]) {
           },
         },
       });
-      await expect(page.getByText('Assina: aluno', { exact: false })).toBeVisible();
-      await expect(page.getByText('Assina: responsável', { exact: false })).toBeVisible();
+      // A lista e o cabeçalho do detalhe (mestre-detalhe) dizem quem assina: basta um à vista.
+      await expect(page.getByText('Assina: aluno', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText('Assina: responsável', { exact: false }).first()).toBeVisible();
       await capturar(page, `ficha-par-${largura}`);
       if (largura >= 1024) {
         // No mestre-detalhe, o do aluno vem selecionado primeiro (sem link); selecionar o do responsável mostra a validade e o botão.
-        await expect(page.getByRole('button', { name: 'Gerar novo link do responsável' })).toHaveCount(0);
+        // 14/12: a validade do link na linha do cabeçalho e o "Gerar novo link" no ⋯.
+        await page.getByRole('button', { name: 'Mais ações do contrato Contrato em par' }).click();
+        await expect(page.getByRole('dialog').getByRole('button', { name: 'Gerar novo link do responsável' })).toHaveCount(0);
+        await page.getByRole('button', { name: 'Fechar' }).click();
         await page.getByRole('button', { name: /Assina: responsável/ }).click();
-        await expect(page.getByText('Responsável, pelo link')).toBeVisible();
-        await expect(page.getByText('Válido até 26/12/2026', { exact: true })).toBeVisible();
-        await page.getByRole('button', { name: 'Gerar novo link do responsável' }).click();
+        await expect(page.getByTestId('detalhe-do-contrato').getByText('Assina: responsável, pelo link', { exact: false })).toBeVisible();
+        await expect(page.getByTestId('detalhe-do-contrato').getByText('Link válido até 26/12/2026', { exact: false })).toBeVisible();
+        await page.getByRole('button', { name: 'Mais ações do contrato Contrato em par' }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Gerar novo link do responsável' }).click();
         const link = page.getByRole('dialog', { name: 'Link do responsável' });
         await expect(link.getByText(`/contrato#codigo=${CODIGO_NOVO}`, { exact: false })).toBeVisible();
         await link.getByRole('button', { name: 'Concluir' }).click();
@@ -738,7 +757,8 @@ for (const largura of [390, 1280]) {
         const ver = page.getByRole('dialog', { name: 'Contrato em par' });
         await expect(ver.getByText('Responsável, pelo link')).toBeVisible();
         await expect(ver.getByText('Válido até 26/12/2026')).toBeVisible();
-        await ver.getByRole('button', { name: 'Gerar novo link do responsável' }).click();
+        await ver.getByRole('button', { name: 'Mais ações do contrato Contrato em par' }).click();
+        await page.getByRole('button', { name: 'Gerar novo link do responsável' }).click();
         await expect(page.getByRole('dialog', { name: 'Link do responsável' })).toBeVisible();
         await expect.poll(() => api.pedidos.filter((p) => p.caminho === `/contratos/${PAR_RESPONSAVEL.id}/link`).length).toBe(2);
       }
@@ -749,8 +769,8 @@ for (const largura of [390, 1280]) {
 
 test('ficha em 1920: o cartão Contratos na coluna da esquerda', async ({ page }) => {
   await abrirFicha(page, { largura: 1920, contratos: [ASSINADO, PENDENTE] });
-  // O cartão carregando ("Contratos") é outro elemento que o carregado ("Contratos (2)"): rolar só depois da lista chegar.
-  const carregado = page.getByRole('heading', { name: 'Contratos (2)' });
+  // O cartão carregando ("Contratos") é outro elemento que o carregado ("Contratos · 2"): rolar só depois da lista chegar.
+  const carregado = page.getByRole('heading', { name: 'Contratos · 2' });
   await expect(carregado).toBeVisible();
   await carregado.scrollIntoViewIfNeeded();
   await expect(carregado).toBeInViewport();

@@ -151,6 +151,7 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         api.get("/satisfacao/painel", sem, 403);
         api.get("/satisfacao/respostas", sem, 403);
         api.post("/satisfacao/pedir", sem, null, 403);
+        api.get("/satisfacao/pedir/previa", sem, 403);
 
         String perfilLer = api.post("/perfis", admin, Map.of("nome", "Lê satisfação " + UUID.randomUUID(),
                 "permissoes", Set.of("ALUNO_LER", "SATISFACAO_LER")), 200).path("id").asString();
@@ -160,6 +161,7 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
                 Map.of("codigo", convite2.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
         api.get("/satisfacao/painel", le, 200);
         api.post("/satisfacao/pedir", le, null, 403);
+        api.get("/satisfacao/pedir/previa", le, 403);
         api.put(CONFIG, le, Map.of("ligada", true, "areas", areas(Set.of())), 403);
         // SATISFACAO_ALTERAR sozinha não vale: depende de SATISFACAO_LER.
         api.post("/perfis", admin, Map.of("nome", "Só altera " + UUID.randomUUID(), "permissoes", Set.of("ALUNO_LER", "SATISFACAO_ALTERAR")), 400);
@@ -192,6 +194,70 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update satisfacao_convite set criado_em = now() - interval '31 days', expira_em = now() - interval '17 days' "
                 + "where consultoria_id = ?", consultoria);
         assertThat(pedir().path("convidados").asInt()).isEqualTo(1);
+        assertThat(contar("satisfacao_convite")).isEqualTo(2);
+    }
+
+    @Test
+    void previaDoPedidoContaComARegraDoEnvioSemGravarESoDaPropriaConsultoria() throws Exception {
+        assertThat(api.get("/satisfacao/pedir/previa", admin, 409).path("codigo").asString()).isEqualTo("SATISFACAO_DESLIGADA");
+        alunoComAcesso(admin, "Ana Fictícia");
+        JsonNode bia = alunoComAcesso(admin, "Bia Convidada");
+        jdbc.update("insert into satisfacao_convite (id, consultoria_id, aluno_id, criado_em, expira_em) "
+                + "values (?, ?, ?::uuid, now() - interval '5 days', now() + interval '9 days')",
+                UUID.randomUUID(), consultoria, bia.path("alunoId").asString());
+        api.criarAluno(admin, "Caio Sem App");
+        JsonNode dani = alunoComAcesso(admin, "Dani Desativada");
+        api.post("/alunos/" + dani.path("alunoId").asString() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+        // Só se anonimiza aluno inativo (409 ALUNO_ATIVO), então a Eva sai pela base de ativos; o ramo isAnonimizado() do
+        // serviço é defensivo e o domínio não o alcança.
+        UUID eva = api.criarAluno(admin, "Eva Anonimizada");
+        api.patch("/alunos/" + eva + "/situacao", admin, Map.of("ativo", false), 200);
+        api.post("/alunos/" + eva + "/anonimizar", admin, Map.of("nomeConfirmado", "Eva Anonimizada"), 200);
+        // Outra consultoria, com a pesquisa ligada e dois alunos com app: não entra na conta desta.
+        JsonNode outro = api.novoTreinador();
+        alunoComAcesso(outro, "Zeca Fictício");
+        alunoComAcesso(outro, "Yara Fictícia");
+        ligar(outro, Set.of());
+        ligar(admin, Set.of());
+
+        JsonNode previa = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(previa.propertyNames()).containsExactlyInAnyOrder("receberao", "foraPorConviteRecente", "foraSemApp");
+        assertThat(previa.path("receberao").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraPorConviteRecente").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraSemApp").asInt()).isEqualTo(2);
+        assertThat(contar("satisfacao_convite")).isEqualTo(1);
+
+        // A prévia é o que o envio faz.
+        JsonNode envio = pedir();
+        assertThat(envio.path("convidados").asInt()).isEqualTo(previa.path("receberao").asInt());
+        assertThat(envio.path("ignorados").asInt()).isEqualTo(previa.path("foraPorConviteRecente").asInt());
+        JsonNode depois = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(depois.path("receberao").asInt()).isZero();
+        assertThat(depois.path("foraPorConviteRecente").asInt()).isEqualTo(2);
+        assertThat(depois.path("foraSemApp").asInt()).isEqualTo(2);
+
+        JsonNode doOutro = api.get("/satisfacao/pedir/previa", outro, 200);
+        assertThat(doOutro.path("receberao").asInt()).isEqualTo(2);
+        assertThat(doOutro.path("foraPorConviteRecente").asInt()).isZero();
+        assertThat(doOutro.path("foraSemApp").asInt()).isZero();
+    }
+
+    @Test
+    void previaContaConvidadoDepoisDesativadoComoSemAppAntesDoConviteRecente() throws Exception {
+        JsonNode gil = alunoComAcesso(admin, "Gil Desativado");
+        alunoComAcesso(admin, "Hugo Convidado");
+        ligar(admin, Set.of());
+        assertThat(pedir().path("convidados").asInt()).isEqualTo(2);
+        api.post("/alunos/" + gil.path("alunoId").asString() + "/acesso/desativar", admin, Map.of("motivo", "MANUAL"), 200);
+
+        // Os dois têm convite recente; o Gil, com o acesso desativado, conta só em foraSemApp.
+        JsonNode previa = api.get("/satisfacao/pedir/previa", admin, 200);
+        assertThat(previa.path("receberao").asInt()).isZero();
+        assertThat(previa.path("foraPorConviteRecente").asInt()).isEqualTo(1);
+        assertThat(previa.path("foraSemApp").asInt()).isEqualTo(1);
+        JsonNode envio = pedir();
+        assertThat(envio.path("convidados").asInt()).isZero();
+        assertThat(envio.path("ignorados").asInt()).isEqualTo(1);
         assertThat(contar("satisfacao_convite")).isEqualTo(2);
     }
 
@@ -400,6 +466,112 @@ class SatisfacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(vazio.path("areas")).isEmpty();
         api.get("/satisfacao/painel?de=2021-01-31&ate=2021-01-01", admin, 400);
         api.get("/satisfacao/painel?de=2020-01-01", admin, 400);
+    }
+
+    // ---- trava "só os próprios alunos" ----
+
+    private JsonNode membroTravado() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Satisfação travada " + UUID.randomUUID(), "soAlunosProprios", true,
+                "permissoes", Set.of("ALUNO_LER", "SATISFACAO_LER", "SATISFACAO_ALTERAR")), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro travado fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    private UUID alunoDe(JsonNode responsavel, String nome) throws Exception {
+        return UUID.fromString(api.post("/alunos", admin, Map.of("nome", nome, "responsavelId",
+                responsavel.path("usuario").path("id").asString()), 200).path("id").asString());
+    }
+
+    /** O membro travado, um aluno dele e um de outro responsável (o Administrador), com respostas de cada. */
+    private JsonNode travado;
+    private UUID meu;
+    private UUID alheio;
+
+    private void doisResponsaveisComRespostas() throws Exception {
+        travado = membroTravado();
+        meu = alunoDe(travado, "Aluno Próprio Fictício");
+        alheio = alunoDe(admin, "Aluno Alheio Fictício");
+        inserirResposta(meu, 10, 8, false);
+        inserirResposta(alheio, 2, 3, false);
+        inserirResposta(alheio, 4, 1, false);
+        // O alheio com atenção, contato e problema, e mais um convite sem resposta: nada disso pode vazar pela contagem.
+        jdbc.update("update satisfacao_resposta set atencao = true, autoriza_contato = true, teve_problema = true where aluno_id = ?", alheio);
+        jdbc.update("insert into satisfacao_convite (id, consultoria_id, aluno_id, criado_em, expira_em) "
+                + "values (?, ?, ?, now(), now() + interval '14 days')", UUID.randomUUID(), consultoria, alheio);
+    }
+
+    @Test
+    void perfilTravadoSoListaAsRespostasDosPropriosAlunosEmTodoFiltro() throws Exception {
+        doisResponsaveisComRespostas();
+        for (String filtro : List.of("TODAS", "ATENCAO", "CONTATO", "PROBLEMA")) {
+            JsonNode lista = api.get("/satisfacao/respostas?filtro=" + filtro, travado, 200);
+            assertThat(lista.path("itens").findValuesAsString("alunoId")).as(filtro).doesNotContain(alheio.toString());
+            assertThat(lista.path("itens").findValuesAsString("alunoNome")).as(filtro).doesNotContain("Aluno Alheio Fictício");
+            assertThat(lista.path("total").asInt()).as(filtro).isEqualTo(filtro.equals("TODAS") ? 1 : 0);
+        }
+    }
+
+    @Test
+    void perfilTravadoTemPainelNpsMediasEContagensSoDosPropriosAlunos() throws Exception {
+        doisResponsaveisComRespostas();
+        JsonNode painel = api.get("/satisfacao/painel", travado, 200);
+        assertThat(painel.path("totalRespostas").asInt()).isEqualTo(1);
+        assertThat(painel.path("nps").asInt()).isEqualTo(100);
+        assertThat(painel.path("detratores").asInt()).isZero();
+        assertThat(painel.path("convidados").asLong()).isEqualTo(1);
+        assertThat(painel.path("respondidos").asLong()).isEqualTo(1);
+        assertThat(painel.path("comAtencao").asLong()).isZero();
+        // Só a resposta do próprio: APLICATIVO 8 e DIETA 10, uma avaliação cada (com o alheio, APLICATIVO seria 4,0 em 3).
+        assertThat(painel.path("areas").findValuesAsString("codigo")).containsExactly("APLICATIVO", "DIETA");
+        assertThat(painel.path("areas").get(0).path("media").asDouble()).isEqualTo(8.0);
+        assertThat(painel.path("areas").get(0).path("avaliacoes").asInt()).isEqualTo(1);
+        assertThat(painel.path("areas").get(1).path("avaliacoes").asInt()).isEqualTo(1);
+        // A configuração não tem dado de aluno: continua aberta.
+        api.get(CONFIG, travado, 200);
+    }
+
+    @Test
+    void perfilTravadoNaoPedeNemVeAPreviaDaConsultoriaInteira() throws Exception {
+        doisResponsaveisComRespostas();
+        ligar(admin, Set.of());
+        assertThat(api.get("/satisfacao/pedir/previa", travado, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(api.post("/satisfacao/pedir", travado, null, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_convite")).isEqualTo(4);
+    }
+
+    @Test
+    void perfilTravadoLeMasNaoMudaAConfiguracaoDaConsultoriaInteira() throws Exception {
+        doisResponsaveisComRespostas();
+        Map<String, Object> corpo = new HashMap<>(Map.of("ligada", true, "areas", areas(Set.of())));
+        corpo.put("versao", null);
+        api.get(CONFIG, travado, 200);
+        assertThat(api.put(CONFIG, travado, corpo, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_configuracao")).isZero();
+        // Sem a trava, a mesma permissão grava.
+        assertThat(ligar(admin, Set.of()).path("ligada").asBoolean()).isTrue();
+    }
+
+    @Test
+    void perfilTravadoRecebe403ComPesquisaDesligadaANaoDe409() throws Exception {
+        doisResponsaveisComRespostas();
+        assertThat(api.get("/satisfacao/pedir/previa", travado, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(api.post("/satisfacao/pedir", travado, null, 403).path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(contar("satisfacao_convite")).isEqualTo(4);
+    }
+
+    @Test
+    void semATravaOAdministradorContinuaVendoTodos() throws Exception {
+        doisResponsaveisComRespostas();
+        assertThat(api.get("/satisfacao/respostas", admin, 200).path("total").asInt()).isEqualTo(3);
+        JsonNode painel = api.get("/satisfacao/painel", admin, 200);
+        assertThat(painel.path("totalRespostas").asInt()).isEqualTo(3);
+        assertThat(painel.path("convidados").asLong()).isEqualTo(4);
+        assertThat(painel.path("respondidos").asLong()).isEqualTo(3);
+        assertThat(painel.path("comAtencao").asLong()).isEqualTo(2);
+        ligar(admin, Set.of());
+        assertThat(api.get("/satisfacao/pedir/previa", admin, 200).path("foraSemApp").asInt()).isEqualTo(2);
     }
 
     @Test

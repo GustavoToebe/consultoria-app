@@ -178,7 +178,7 @@ describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () =>
   });
 
   it('não chama as rotas da API que a trava fecha (conferências e exportação do Financeiro inclusive)', () => {
-    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes']) {
+    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes', '/satisfacao/pedir', '/satisfacao/pedir/previa']) {
       expect(podeChamarApi(r, true)).toBe(false);
       expect(podeChamarApi(r, false)).toBe(true);
     }
