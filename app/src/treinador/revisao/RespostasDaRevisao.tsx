@@ -2,7 +2,7 @@ import { Flag } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { GradeLida, NotasPorDia } from '../../aluno/atualizacao/LeituraDasRespostas';
+import { GradeLida } from '../../aluno/atualizacao/LeituraDasRespostas';
 import { ImagemDaPergunta } from '../../aluno/atualizacao/ImagemDaPergunta';
 import { OpcoesComImagem } from '../../aluno/atualizacao/OpcoesComImagem';
 import type { ConteudoQuestionario, FatoDeAtencao, RespostasAtualizacao } from '../../api/tipos';
@@ -10,9 +10,10 @@ import { NAO_RESPONDEU, NAO_SE_APLICA, textoDasPerguntas } from '../../dominio/a
 import { escalaDaNota } from '../../dominio/questionario';
 import { avaliarRespostas } from '../../dominio/respostasAtualizacao';
 import {
-  cartoesDaSecao, colunasDasRespostas, linhasDosCartoes, segmentosDaNota, VAO_DOS_CARTOES, type CartaoDeResposta,
+  cartoesDaSecao, colunasDasRespostas, graficoDosDias, linhasDosCartoes, segmentosDaNota, VAO_DOS_CARTOES, type CartaoDeResposta,
 } from '../../dominio/respostasDaRevisao';
 import { useTema } from '../../tema/TemaProvider';
+import { numeroParaTela } from '../../dominio/formatos';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
@@ -65,8 +66,10 @@ function GradeDeRespostas({ cartoes, respostas }: { cartoes: CartaoDeResposta[];
 function CartaoDaResposta({ c, respostas }: { c: CartaoDeResposta; respostas: RespostasAtualizacao }) {
   const { cores } = useTema();
   const borda = c.atencao ? cores.atencao : cores.divisor;
+  // O feedback livre longo é o que o treinador mais lê: fundo do cartão (mais claro que o poço) e a barrinha à esquerda.
   return <View testID="cartao-de-resposta" role="group" aria-label={c.p.rotulo}
-    style={[estilos.cartao, { backgroundColor: cores.superficie2, borderColor: borda, borderWidth: c.atencao ? 2 : 1 }]}>
+    style={[estilos.cartao, { backgroundColor: c.longo ? cores.superficie : cores.superficie2, borderColor: borda, borderWidth: c.atencao ? 2 : 1 },
+      c.longo && !c.atencao ? { borderLeftWidth: 4, borderLeftColor: cores.bordaCampo } : null]}>
     <View style={estilos.pergunta}>
       {c.atencao ? <Flag size={14} color={cores.atencao} strokeWidth={2.25} aria-label="Ponto de atenção" style={estilos.bandeira} /> : null}
       <View ref={comDica(c.p.rotulo)} style={estilos.textoDaPergunta}><Texto variante="pequeno" numberOfLines={2}>{c.p.rotulo}</Texto></View>
@@ -83,12 +86,12 @@ function Resposta({ c, valor }: { c: CartaoDeResposta; valor: RespostasAtualizac
   switch (lida.forma) {
     case 'vazia': return <Texto variante="suave">{NAO_RESPONDEU}</Texto>;
     case 'desconhecida': return <Texto variante="suave">Atualize o app para ver esta resposta.</Texto>;
-    case 'texto': return c.largo
-      ? <Texto style={estilos.textoCorrido}>{lida.texto}</Texto>
+    case 'texto': return c.longo
+      ? <Texto cor={cores.texto} style={[estilos.textoCorrido, estilos.leitura]}>{lida.texto}</Texto>
       : <Texto cor={cores.texto} style={[estilos.destaque, lida.numerico ? estilos.tabular : null]}>{lida.texto}</Texto>;
     case 'nota': return <EscalaDaNota valor={typeof valor === 'number' ? valor : null} texto={lida.nota} escala={escalaDaNota(c.p)} legenda={lida.escala} />;
     case 'simNao': return <Texto cor={cores.texto} style={estilos.destaque}>{lida.texto}</Texto>;
-    case 'notasPorDia': return <NotasPorDia dias={lida.dias} />;
+    case 'notasPorDia': return <GraficoDosDias dias={c.p.dias ?? []} valor={valor} />;
     case 'grade': return <GradeLida linhas={lida.linhas} />;
     case 'itens': return <View style={estilos.itens}>
       {lida.itens.map((i) => <View key={i.id} style={estilos.item}>
@@ -125,6 +128,33 @@ export function EscalaDaNota({ valor, texto, escala, legenda }: { valor: number 
   </View>;
 }
 
+/**
+ * Notas por dia (0 a 10) num gráfico de colunas: a altura pela nota e a cor pela escala (a mesma da barrinha), o número em
+ * cima e "Dia N" embaixo; o dia sem resposta é uma coluna vazia tracejada com "—". Ao lado, a média dos dias respondidos. O
+ * leitor de tela ouve a lista dos dias (o gráfico é decorativo).
+ */
+export function GraficoDosDias({ dias, valor }: { dias: readonly number[]; valor: unknown }) {
+  const { cores } = useTema();
+  const g = graficoDosDias(dias, valor);
+  const media = g.media === null ? 'média —' : `média ${g.media.toFixed(1).replace('.', ',')}`;
+  const resumo = `${media} · ${g.respondidos} de ${g.colunas.length} ${g.colunas.length === 1 ? 'dia' : 'dias'}`;
+  const lido = g.colunas.map((c) => `Dia ${c.dia}: ${c.nota === null ? 'sem resposta' : numeroParaTela(c.nota, 0)}`).join(', ');
+  return <View testID="grafico-dos-dias" style={estilos.dias} accessible accessibilityLabel={`${lido}. ${resumo}.`}>
+    <View style={estilos.colunas} aria-hidden>
+      {g.colunas.map((c) => <View key={c.dia} testID="coluna-do-dia" style={estilos.colunaDoDia}>
+        <Texto variante="pequeno" cor={c.nota === null ? cores.textoSuave : cores.texto} style={[estilos.tabular, estilos.numeroDoDia]}>{c.nota === null ? '—' : numeroParaTela(c.nota, 0)}</Texto>
+        <View style={estilos.trilho}>
+          {c.nota === null
+            ? <View style={[estilos.vazia, { borderColor: cores.bordaCampo }]} />
+            : <View style={[estilos.barraDoDia, { height: `${Math.max(4, c.altura * 100)}%`, backgroundColor: cores[c.tom!] }]} />}
+        </View>
+        <Texto variante="pequeno" style={estilos.tabular}>{`Dia ${c.dia}`}</Texto>
+      </View>)}
+    </View>
+    <Texto variante="pequeno" cor={cores.texto} style={[estilos.tabular, estilos.mediaDosDias]}>{resumo}</Texto>
+  </View>;
+}
+
 const estilos = StyleSheet.create({
   esticar: { flexGrow: 1 },
   grade: { gap: VAO_DOS_CARTOES },
@@ -145,4 +175,14 @@ const estilos = StyleSheet.create({
   notaGrande: { fontFamily: fontes.semi, fontSize: 24, lineHeight: 30 },
   barra: { flexDirection: 'row', gap: 2, maxWidth: 220 },
   segmento: { flex: 1, height: 6, borderRadius: 2 },
+  // O feedback em tamanho de leitura.
+  leitura: { fontSize: 16, lineHeight: 24 },
+  dias: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(2) },
+  colunas: { flexDirection: 'row', alignItems: 'flex-end', gap: espaco(1), flexShrink: 1 },
+  colunaDoDia: { flexBasis: 40, flexShrink: 1, minWidth: 28, maxWidth: 48, alignItems: 'center', gap: espaco(0.5) },
+  numeroDoDia: { fontFamily: fontes.semi },
+  trilho: { height: 64, width: 24, justifyContent: 'flex-end' },
+  barraDoDia: { width: '100%', borderRadius: 4 },
+  vazia: { flex: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: 4 },
+  mediaDosDias: { paddingBottom: espaco(0.25) },
 });
