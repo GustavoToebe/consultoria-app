@@ -1,0 +1,47 @@
+import { expect, test, type Page } from '@playwright/test';
+
+import { fixarHoje } from './aluno';
+import { abrirRota, ACESSO_TOTAL } from './sem-faixa-vazia/base';
+import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
+
+/** Texto D2 (15/12): o sublinhado da aba ativa desliza até a nova. */
+const eu = { permissoes: [...ACESSO_TOTAL] };
+const abrir = (page: Page) => abrirRota(page, {
+  arquivo: 'treinador/alunos/[id]', nome: 'd2', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=resumo`, preparar: fixarHoje, eu, pronta: /./, api: apiDaFicha(),
+}, { largura: 1280, altura: 800, nome: '1280' }, false);
+
+/** Onde está o sublinhado e onde está a aba (em px da página). */
+async function indicadorEAba(page: Page, rotulo: string) {
+  const ind = await page.getByTestId('indicador-das-abas').boundingBox();
+  const aba = await page.getByRole('tab', { name: rotulo, exact: true }).boundingBox();
+  return { ind, aba };
+}
+
+test('o sublinhado fica sob a aba ativa e desliza até a nova (e só há um)', async ({ page }) => {
+  await abrir(page);
+  await expect(page.getByTestId('indicador-das-abas')).toHaveCount(1);
+  const confere = async (rotulo: string) => expect.poll(async () => {
+    const { ind, aba } = await indicadorEAba(page, rotulo);
+    return !!ind && !!aba && Math.abs(ind.x - aba.x) < 1.5 && Math.abs(ind.width - aba.width) < 1.5 && Math.abs(ind.y + ind.height - (aba.y + aba.height)) < 2;
+  }).toBe(true);
+  await confere('Resumo');
+  const antes = (await indicadorEAba(page, 'Resumo')).ind!;
+  await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
+  // No meio do deslize o traço está entre as duas abas (não pula de uma vez).
+  await page.waitForTimeout(60);
+  const meio = (await indicadorEAba(page, 'Evolução'));
+  expect(meio.ind!.x).toBeGreaterThan(antes.x);
+  expect(meio.ind!.x).toBeLessThan(meio.aba!.x);
+  await confere('Evolução');
+});
+
+test('com movimento reduzido o sublinhado vai direto, sem deslizar', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await abrir(page);
+  await page.getByRole('tab', { name: 'Evolução', exact: true }).click();
+  await page.waitForTimeout(30);
+  const { ind, aba } = await indicadorEAba(page, 'Evolução');
+  expect(Math.abs(ind!.x - aba!.x)).toBeLessThan(1.5);
+});
+
+// O atraso do esqueleto está no `src/ui/Esqueleto.test.tsx` (na ficha o pré-carregamento já enche o cache antes do toque).
