@@ -9,6 +9,7 @@ para: []
 status: publicado
 resumo: 'Em todo campo de telefone você escolhe o país pela bandeira, e o WhatsApp abre com o código certo.'
 link: /treinador
+prs: [364]
 ---
 Aluno que mora fora do Brasil agora tem o telefone certo no cadastro.
 

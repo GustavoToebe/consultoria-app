@@ -22,13 +22,14 @@ telefone, e o cartão "Contato e endereço" mostra o endereço em grade. Pedido 
 - [x] 4. Main mesclada, `tsc` e `eslint` limpos, jest dos arquivos tocados (14 suítes, 181 testes) — commit: merge `6036ddff0`
 - [ ] 5. e2e `telefone-com-pais.spec.ts` e `endereco-em-grade.spec.ts` no Actions — run: —
 - [ ] 6. Testes Java da API (a CI do PR roda) — run: —
-- [ ] 7. Revisão independente (API valida entrada; segurança de dados pessoais) — —
-- [ ] 8. PR, CI verde, merge, deploy — PR: —
+- [x] 7. Revisão independente (`revisor`, 15/12): 1 bloqueio (`montarLinkWaMe` punha 55 em número com `+DDI`), corrigido com teste — commit: `c751a2360`
+- [ ] 8. PR, CI verde, merge, deploy — PR: #364 (aberto; falta o e2e do passo 5)
 
 ## Fora do escopo
 - Validar o número contra a tabela de operadoras de cada país: a regra é só E.164.
 - Telefone dentro da "linha de contato" compartilhada (itens 23 e 25 da Coordenação): a formatação fica nas funções de `dominio/telefone`; a peça da linha não foi tocada aqui.
 
 ## O que ficou para trás
+- Achados da revisão que não bloqueiam: (a) trocar o país apaga o número quando o DDI está fora da tabela e sem espaço (`CampoDeTelefone`); (b) a API trata como DDI tudo antes do primeiro espaço (`+44 (0)20 7946 0958`, `+351-912 345 678`), sem limite de 1 a 4 dígitos; (c) `erroDoTelefonePais` aceita `+0351 …` e a API recusa; (d) caracteres invisíveis e NBSP no começo passam pelo `strip()` do `Formatos.telefone` (normalizar `\p{Cf}` e `\p{Z}`); (e) `colarListaDeAlunos.telefoneDaLinha` tira o `+` e transforma estrangeiro em brasileiro; (f) a regra de 10 a 13 dígitos da pergunta TELEFONE do questionário (`respostasAtualizacao.ts`) e do `ValidadorAtualizacao` na API não foi conferida para estrangeiro.
 - Celular e nativo: só a web está conferida (o campo usa `EscolhaSuspensa`, folha no celular).
 - Valores já gravados em outro formato continuam como estão; a API só valida o que chega.
