@@ -168,7 +168,8 @@ const ETAPA1 = '1 · Arquivos';
 const ETAPA3 = '3 · Conferir termos e dúvidas';
 const ETAPA4 = '4 · Escolher o que gravar';
 const ETAPA5 = '5 · Confirmar';
-const ENVIADO = '1 arquivo enviado: Mensagens de teste';
+/** O resumo da etapa 1 em chips (15/12): sem o nome do arquivo, que fica no cartão. */
+const ENVIADO = 'Resumo dos arquivos: 1 arquivo · Enviado';
 /** Linha da etapa 2 recolhida: lida sem IA (o modo vem dos arquivos de teste). */
 const LIDO = /^Lido sem IA · \d+ alunos?/;
 
@@ -184,7 +185,7 @@ async function colarELer(page: Page) {
   await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste\nTreino A\nsup inc 4x10');
   await adicionar.click();
   // Enviou: a etapa 1 recolhe numa linha, com "Ver"; a área de soltar some.
-  await expect(page.getByText(ENVIADO)).toBeVisible();
+  await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Ver a etapa ${ETAPA1}` })).toBeVisible();
   await expect(page.getByTestId('area-de-soltar')).toHaveCount(0);
   // 2.6: a sessão fica no endereço.
@@ -587,7 +588,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Colar texto' }).click();
       await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste');
       await page.getByRole('button', { name: 'Adicionar o texto' }).click();
-      await expect(page.getByText(ENVIADO)).toBeVisible();
+      await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
       expect(api.pedidos.find((p) => p.metodo === 'POST' && p.caminho === BASE)?.corpo).toBeNull();
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -621,7 +622,7 @@ for (const largura of [390, 1280]) {
       expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/cancelar`)).toBe(true);
 
       await page.getByRole('button', { name: 'Retomar a importação de 25/11/2026 09:05' }).click();
-      await expect(page.getByText(ENVIADO)).toBeVisible();
+      await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'GET' && p.caminho === `${BASE}/s2`)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -672,7 +673,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     expect(await area.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe(repouso);
     await capturar(page, 'importacao-arrastando-1280');
     await area.dispatchEvent('drop', { dataTransfer: await arquivosArrastados(page, ['treino.pdf', 'dieta.pdf']) });
-    await expect(page.getByText(ENVIADO)).toBeVisible();
+    await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/arquivos`)).toHaveLength(2);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -839,7 +840,7 @@ const semNome: SessaoDetalhe = {
 async function lerDoisArquivos(page: Page) {
   await colarELer(page);
   await page.getByRole('button', { name: 'Ler os arquivos' }).click();
-  await expect(page.getByText(/^2 arquivos lidos: plano\.pdf, Joana Ficticia\.pdf/)).toBeVisible();
+  await expect(page.getByLabel(/^Resumo dos arquivos: 2 arquivos · Lido/)).toBeVisible();
 }
 
 for (const largura of [390, 1280]) {
@@ -1154,5 +1155,96 @@ test.describe('cartões de destino (15/12)', () => {
       expect(internas?.faixas ?? []).toEqual([]);
       expect(api.errosDaPagina).toEqual([]);
     });
+  }
+});
+
+/**
+ * Cartões de arquivo da etapa 1 (15/12): ícone colorido do tipo no lugar do "PDF" solto, nome numa linha com reticências
+ * e o nome inteiro na dica, chips das páginas (âmbar na leitura parcial) e de como foi lido, grade sem buraco e o resumo
+ * do cabeçalho sem nome de arquivo. Guarda "sem faixa vazia" com 1, 3 e 7 arquivos nas cinco resoluções.
+ */
+const NOME_LONGO = 'Plano de treino e dieta completo da aluna fictícia com nome de arquivo bem comprido demais.pdf';
+const ARQUIVOS: SessaoDetalhe['arquivos'] = [
+  { ...revisando.arquivos[0], id: 'a1', nomeOriginal: NOME_LONGO, formato: 'PDF', modo: 'IA', motivoFallback: null, cobertura: { status: 'COMPLETA', paginasTotal: 6, paginasLidas: 6 } },
+  { ...revisando.arquivos[0], id: 'a2', nomeOriginal: 'escaneado.pdf', formato: 'PDF', modo: 'REGRAS', cobertura: { status: 'PARCIAL', paginasTotal: 6, paginasLidas: 4, paginasSemTexto: 2 } },
+  { ...revisando.arquivos[0], id: 'a3', nomeOriginal: 'dieta.docx', formato: 'DOCX', modo: 'IA', motivoFallback: null, cobertura: { status: 'COMPLETA', blocos: 12 } },
+  { ...revisando.arquivos[0], id: 'a4', nomeOriginal: 'cargas.xlsx', formato: 'XLSX', modo: 'REGRAS' },
+  { ...revisando.arquivos[0], id: 'a5', nomeOriginal: 'pesos.csv', formato: 'CSV', modo: 'REGRAS' },
+  { ...revisando.arquivos[0], id: 'a6', nomeOriginal: 'print.png', formato: 'PNG', modo: 'IA', motivoFallback: null, enviadoComoArquivo: true },
+  { ...revisando.arquivos[0], id: 'a7', nomeOriginal: 'quebrado.pdf', formato: 'PDF', erroCodigo: 'ARQUIVO_ILEGIVEL' },
+];
+const comArquivos = (n: number): SessaoDetalhe => ({ ...revisando, arquivos: ARQUIVOS.slice(0, n) });
+
+async function abrirArquivos(page: Page, n: number) {
+  const api = await abrir(page, { inicial: comArquivos(n), lida: comArquivos(n) });
+  await page.goto('/treinador/importacao/assistida?sessaoId=s1');
+  await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
+  const lista = page.getByRole('list', { name: 'Arquivos da importação' });
+  await expect(lista.getByRole('listitem')).toHaveCount(n);
+  return { api, lista };
+}
+
+test.describe('cartões de arquivo (15/12)', () => {
+  test('ícone do tipo, chips, nome longo com reticências e dica; parcial em âmbar; resumo sem o nome', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { api, lista } = await abrirArquivos(page, 7);
+    const item = (id: string) => page.getByTestId(`arquivo-${id}`);
+    await expect(item('a1').getByRole('img', { name: 'PDF (PDF)' })).toBeVisible();
+    await expect(item('a3').getByRole('img', { name: 'Documento do Word (DOCX)' })).toBeVisible();
+    await expect(item('a4').getByRole('img', { name: 'Planilha do Excel (XLSX)' })).toBeVisible();
+    await expect(item('a5').getByRole('img', { name: 'Planilha CSV (CSV)' })).toBeVisible();
+    await expect(item('a6').getByRole('img', { name: 'Imagem (PNG)' })).toBeVisible();
+    // O "PDF" solto saiu.
+    await expect(lista.getByText('PDF', { exact: true })).toHaveCount(0);
+    await expect(item('a1').getByText('6/6 páginas', { exact: true })).toBeVisible();
+    await expect(item('a1').getByText('Lido com IA', { exact: true })).toBeVisible();
+    await expect(item('a2').getByText('Lido sem IA', { exact: true })).toBeVisible();
+    await expect(item('a2').getByRole('button', { name: 'Por que "4/6 páginas"' })).toHaveAccessibleDescription('4 de 6 páginas lidas · 2 sem texto');
+    await expect(item('a7').getByText('Não lido', { exact: true })).toBeVisible();
+    // Nome longo: uma linha, com reticências, e o nome inteiro na dica.
+    const nome = item('a1').getByText(NOME_LONGO);
+    await expect(item('a1').locator(`[title="${NOME_LONGO}"]`)).toHaveCount(1);
+    const corte = await nome.evaluate((el) => ({ cabe: el.scrollWidth <= el.clientWidth, linhas: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
+    expect(corte.cabe).toBe(false);
+    expect(corte.linhas).toBe(1);
+    // Chip âmbar na leitura parcial: mesma cor do "Pendente" (atenção), diferente do verde do "6/6 páginas".
+    const cor = (t: string, id: string) => item(id).getByText(t, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+    expect(await cor('4/6 páginas', 'a2')).not.toBe(await cor('6/6 páginas', 'a1'));
+    // Resumo do cabeçalho em chips, sem o nome de nenhum arquivo.
+    const resumo = page.getByLabel(/^Resumo dos arquivos: /);
+    await expect(resumo).toHaveAccessibleName('Resumo dos arquivos: 7 arquivos · 10/12 páginas · Lido com e sem IA · 1 não lido');
+    await expect(resumo).not.toContainText('escaneado');
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  for (const r of RESOLUCOES) {
+    for (const n of [1, 3, 7]) {
+      test(`grade sem buraco e sem faixa vazia · ${n} ${n === 1 ? 'arquivo' : 'arquivos'} · ${r.nome}`, async ({ page }) => {
+        await page.setViewportSize({ width: r.largura, height: r.altura });
+        const { api } = await abrirArquivos(page, n);
+        await page.waitForTimeout(300);
+        const caixas = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="arquivo-"]')).map((c) => {
+          const b = c.getBoundingClientRect();
+          const lista = c.closest('[role="list"]')!.getBoundingClientRect();
+          return { topo: Math.round(b.top), esquerda: Math.round(b.left), direita: Math.round(b.right), fimDaLista: Math.round(lista.right), inicioDaLista: Math.round(lista.left) };
+        }));
+        // Cada linha começa na borda esquerda da lista e termina na direita: nenhum buraco, nem na última linha.
+        const porLinha = new Map<number, typeof caixas>();
+        for (const c of caixas) porLinha.set(c.topo, [...(porLinha.get(c.topo) ?? []), c]);
+        for (const linha of porLinha.values()) {
+          expect(Math.min(...linha.map((c) => c.esquerda)) - linha[0].inicioDaLista).toBeLessThanOrEqual(1);
+          expect(linha[0].fimDaLista - Math.max(...linha.map((c) => c.direita))).toBeLessThanOrEqual(1);
+          expect(linha.length).toBeLessThanOrEqual(4);
+        }
+        const sobra = await medirSobra(page);
+        expect(sobra).not.toBeNull();
+        const limite = limiteDeSobra(sobra!.area);
+        expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+        expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+        expect(await vazaParaOLado(page)).toBeFalsy();
+        expect((await medirFaixasInternas(page))?.faixas ?? []).toEqual([]);
+        expect(api.errosDaPagina).toEqual([]);
+      });
+    }
   }
 });

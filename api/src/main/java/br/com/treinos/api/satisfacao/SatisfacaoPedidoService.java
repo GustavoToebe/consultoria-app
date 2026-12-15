@@ -5,6 +5,7 @@ import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.PedirResponse;
+import br.com.treinos.api.satisfacao.SatisfacaoDtos.PreviaDoPedido;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,12 +20,16 @@ import java.util.UUID;
  * "Pedir avaliação" (D4): um convite por aluno elegível. Elegível = ativo, não anonimizado, com conta no app, com o acesso não
  * desativado (nem {@code MANUAL} nem a pausa por {@code ATRASO}: o servidor barraria a tela) e sem convite nos últimos 30 dias
  * (aberto, respondido ou expirado). O push sai depois do commit ({@link br.com.treinos.api.push.PushDeSatisfacao}), fora daqui.
+ * A prévia ({@link #previa()}) usa a mesma {@link #elegiveis(Instant)}.
  */
 @Service
 public class SatisfacaoPedidoService {
 
     /** O resultado e os usuários a avisar por push (só ids; fora de log). */
     public record Pedido(PedirResponse resposta, List<UUID> usuarioIds) { }
+
+    /** A regra de elegibilidade, num ponto só: quem recebe e por que os outros ficam de fora. */
+    record Elegiveis(List<Aluno> convidar, int foraPorConviteRecente, int foraSemApp) { }
 
     private final SatisfacaoConfiguracaoService configuracao;
     private final AlunoRepository alunos;
@@ -41,21 +46,11 @@ public class SatisfacaoPedidoService {
 
     @Transactional
     public Pedido pedir() {
-        if (!configuracao.ligada()) {
-            throw new ConflictException("Ligue a pesquisa de satisfação antes de pedir a avaliação.", "SATISFACAO_DESLIGADA");
-        }
+        exigirLigada();
         Instant agora = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        Set<UUID> recentes = convites.alunosConvidadosDesde(agora.minus(SatisfacaoConvite.INTERVALO));
-        List<Aluno> elegiveis = alunos.ativosDoEscopo(null).stream()
-                .filter(a -> !a.isAnonimizado() && a.getUsuarioId() != null && a.getAcessoDesativadoEm() == null)
-                .toList();
+        Elegiveis e = elegiveis(agora);
         List<UUID> usuarios = new ArrayList<>();
-        int ignorados = 0;
-        for (Aluno a : elegiveis) {
-            if (recentes.contains(a.getId())) {
-                ignorados++;
-                continue;
-            }
+        for (Aluno a : e.convidar()) {
             convites.save(new SatisfacaoConvite(a.getId(), agora));
             usuarios.add(a.getUsuarioId());
         }
@@ -63,6 +58,41 @@ public class SatisfacaoPedidoService {
         if (!usuarios.isEmpty()) {
             auditoria.registrarEvento("SATISFACAO_PEDIDA", "SATISFACAO", null, "Pediu a avaliação aos alunos.");
         }
-        return new Pedido(new PedirResponse(usuarios.size(), ignorados), usuarios);
+        return new Pedido(new PedirResponse(usuarios.size(), e.foraPorConviteRecente()), usuarios);
+    }
+
+    /** Só leitura: o que o {@link #pedir()} faria agora, em contagens. */
+    @Transactional(readOnly = true)
+    public PreviaDoPedido previa() {
+        exigirLigada();
+        Elegiveis e = elegiveis(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        return new PreviaDoPedido(e.convidar().size(), e.foraPorConviteRecente(), e.foraSemApp());
+    }
+
+    private void exigirLigada() {
+        if (!configuracao.ligada()) {
+            throw new ConflictException("Ligue a pesquisa de satisfação antes de pedir a avaliação.", "SATISFACAO_DESLIGADA");
+        }
+    }
+
+    /** Ativos da consultoria toda ({@code @TenantId}); sem app ou acesso desativado conta antes do convite recente. */
+    private Elegiveis elegiveis(Instant agora) {
+        Set<UUID> recentes = convites.alunosConvidadosDesde(agora.minus(SatisfacaoConvite.INTERVALO));
+        List<Aluno> convidar = new ArrayList<>();
+        int recente = 0;
+        int semApp = 0;
+        for (Aluno a : alunos.ativosDoEscopo(null)) {
+            if (a.isAnonimizado()) {
+                continue;
+            }
+            if (a.getUsuarioId() == null || a.getAcessoDesativadoEm() != null) {
+                semApp++;
+            } else if (recentes.contains(a.getId())) {
+                recente++;
+            } else {
+                convidar.add(a);
+            }
+        }
+        return new Elegiveis(convidar, recente, semApp);
     }
 }

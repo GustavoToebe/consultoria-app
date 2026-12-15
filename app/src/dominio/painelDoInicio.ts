@@ -16,6 +16,7 @@ import { contadorDeRetornos } from './inicioTreinador';
 import { rotuloDoMes } from './numeros';
 import { textoDoRecorde } from './recordesPessoais';
 import { fraseDoAvisoEnviado } from './reengajamento';
+import { enderecoDoSemRegistro, regraDoSemRegistro } from './semRegistro';
 import { idDaTroca, metadadosDaTroca, textoDaTroca } from './trocasDeExercicio';
 import type { UnidadeDeCarga } from './unidadeDeCarga';
 import { ehFinanceiroDesligado, TEXTO_RECURSO_DESATIVADO } from './financeiroDesligado';
@@ -49,6 +50,7 @@ export type { BlocoDoPainelId, DiasDoAniversario, PainelDoInicioPreferido, Taman
 // ---- Blocos ----
 
 export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
+  semRegistro: 'Sem registro',
   atualizacoes: 'Atualizações',
   interessados: 'Interessados',
   treinos: 'Treinos',
@@ -64,9 +66,10 @@ export const TITULOS_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
 
 /** Frase pequena do "Editar" sob o nome de cada bloco. */
 export const DESCRICOES_DOS_BLOCOS: Record<BlocoDoPainelId, string> = {
+  semRegistro: 'Alunos que pararam de registrar treino',
   atualizacoes: 'Para revisar, atrasadas e próximos 7 dias',
   interessados: 'Novos, retornos e em contato ou negociação',
-  treinos: 'Concluídos, recordes e trocas para ver dos últimos 7 dias, sem registro',
+  treinos: 'Concluídos, recordes e trocas para ver dos últimos 7 dias, sem registro (atalho)',
   pastas: 'A renovar em 7 dias e sem pasta com período',
   agenda: 'Compromissos, eventos e aniversários de hoje ao fim do mês',
   financeiro: 'Vencidas, vencendo e recebido no mês',
@@ -141,6 +144,8 @@ export function blocoDisponivel(id: BlocoDoPainelId, ctx: ContextoDoPainel): boo
   switch (id) {
     case 'atualizacoes': return pode('PAINEL_VER') && pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
     case 'interessados': return pode('INSCRICAO_LER');
+    // "Sem registro" vem do mesmo `/painel` do Treinos: as mesmas permissões (o servidor só manda a lista com `REGISTRO_LER`).
+    case 'semRegistro':
     case 'treinos': return pode('PAINEL_VER') && pode('REGISTRO_LER') && pode('ALUNO_LER');
     case 'pastas': return pode('PAINEL_VER') && pode('TREINO_LER') && pode('ALUNO_LER');
     case 'agenda': return pode('AGENDA_LER');
@@ -377,7 +382,7 @@ export interface FontesDoPainel {
   aniversarios?: Fonte<unknown>;
   /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
   notas?: Fonte<AvisosDeNotaNoTreino>;
-  /** `GET /satisfacao/painel` dos últimos 30 dias (da consultoria toda, sem "Meus"). */
+  /** `GET /satisfacao/painel` dos últimos 30 dias, sem "Meus": da consultoria toda, ou só dos próprios alunos no perfil com a trava. */
   satisfacao?: Fonte<PainelDaSatisfacao>;
   /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
   revisar?: Fonte<PaginaDeAtualizacoes>;
@@ -441,6 +446,7 @@ export function consultasDoBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: 
   switch (id) {
     // A lista "Para revisar" (tela alta e larga) é o único pedido a mais das listas: as outras vêm do `/painel` e dos inadimplentes.
     case 'atualizacoes': return o.linhas ? [{ fonte: 'painel', meus, dias: o.dias }, { fonte: 'revisar', meus }] : [{ fonte: 'painel', meus, dias: o.dias }];
+    case 'semRegistro':
     case 'pastas':
     case 'alunos': return [{ fonte: 'painel', meus, dias: o.dias }];
     case 'interessados': return [{ fonte: 'interessados', meus }];
@@ -598,6 +604,7 @@ export function enderecoDoBloco(id: BlocoDoPainelId, meus: boolean): string | nu
     case 'financeiro': return comConsulta('/treinador/financeiro', meusQ(meus));
     // As barras vêm do mesmo `/financeiro/painel` da Visão geral, que respeita `?meus=`; a aba Lançamentos não filtra por aluno.
     case 'recebido': return comConsulta('/treinador/financeiro', 'aba=visao', meusQ(meus));
+    case 'semRegistro': return enderecoDoSemRegistro(meus);
     case 'notas': return null;
     case 'satisfacao': return comConsulta('/treinador/satisfacao', 'periodo=30');
   }
@@ -743,6 +750,7 @@ export function montarBloco(id: BlocoDoPainelId, ctx: ContextoDoPainel, o: Opcoe
   switch (id) {
     case 'atualizacoes': return blocoAtualizacoes(o);
     case 'interessados': return blocoInteressados(o);
+    case 'semRegistro': return blocoSemRegistro(o);
     case 'treinos': return blocoTreinos(ctx, o);
     case 'pastas': return blocoPastas(ctx, o);
     case 'agenda': return blocoAgenda(o);
@@ -784,8 +792,8 @@ function blocoNotas(o: Entrada): BlocoDoPainel {
 
 /**
  * Satisfação: os dois números dos últimos 30 dias (os que precisam de atenção e o total de respostas), cada um abrindo a tela
- * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda, então a faixa não
- * tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
+ * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda (ou só dos
+ * próprios alunos no perfil com a trava, que a API recorta), então a faixa não tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
  */
 function blocoSatisfacao(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.satisfacao);
@@ -854,6 +862,20 @@ function blocoInteressados(o: Entrada): BlocoDoPainel {
   });
 }
 
+/**
+ * Sem registro (14/12): o número grande em âmbar com a regra escrita (abre a tela "Sem registro") e, no corpo próprio
+ * (`treinador/painel/CartaoSemRegistro`, com a lista de `GET /painel/sem-registro`), as faixas e a lista ordenada por dias.
+ */
+function blocoSemRegistro(o: Entrada): BlocoDoPainel {
+  const p = dadosDe(o.fontes.painel);
+  return fechar(cabecalho('semRegistro', o.meus), {
+    cartoes: [cartao({
+      chave: 'semRegistro.total', rotulo: regraDoSemRegistro(o.dias), nome: regraDoSemRegistro(o.dias), situacao: situacaoDe(o.fontes.painel),
+      valor: p?.alunosSemRegistroTotal, destaque: 'ambar', destino: { tipo: 'endereco', href: enderecoDoSemRegistro(o.meus) }, largo: true, nuloEPermissao: true,
+    })],
+  });
+}
+
 function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   const sitPainel = situacaoDe(o.fontes.painel);
   const p = dadosDe(o.fontes.painel);
@@ -863,7 +885,8 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
   const sitRecordes = situacaoDe(o.fontes.recordes);
   const semRegistro = cartao({
     chave: 'treinos.semRegistro', rotulo: `Sem registro há ${dias} dias`, nome: `Alunos sem registro há ${dias} dias`, situacao: sitPainel,
-    valor: p?.alunosSemRegistroTotal, destaque: 'ambar', destino: { tipo: 'folha', folha: 'semRegistro' }, largo: true, abreLista: true,
+    // Atalho para a tela "Sem registro" (14/12): a lista mora lá e no bloco próprio.
+    valor: p?.alunosSemRegistroTotal, destaque: 'ambar', destino: { tipo: 'endereco', href: enderecoDoSemRegistro(o.meus) }, largo: true,
   });
   // A troca "só hoje" vem das séries, então aparece com ou sem o "Concluir treino". Trocas e Sem registro deitados, um por
   // linha: o rótulo longo não quebra ao lado de outro cartão.
@@ -871,8 +894,8 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
     chave: 'treinos.trocas', rotulo: 'Trocas para ver', nome: 'Trocas de exercício para ver nos últimos 7 dias', situacao: situacaoDe(o.fontes.trocas),
     valor: dadosDe(o.fontes.trocas)?.total, destaque: 'ambar', destino: { tipo: 'folha', folha: 'trocas' }, largo: true, abreLista: true,
   });
-  const lista = listaDaFolhaNoBloco(p && Array.isArray(p.alunosSemRegistro) ? folhaSemRegistro(p, { dias, meus: o.meus, hoje: o.hoje }) : null, `Sem registro há ${dias} dias`, o.linhas);
-  if (!retorno) return fechar(cabecalho('treinos', o.meus), { cartoes: [trocas, semRegistro], nota: NOTA_SEM_RETORNO, lista });
+  // A lista dos alunos sem registro saiu daqui (14/12): mora no bloco "Sem registro"; o cartão é o atalho até ele.
+  if (!retorno) return fechar(cabecalho('treinos', o.meus), { cartoes: [trocas, semRegistro], nota: NOTA_SEM_RETORNO });
   // "Concluídos" abre a lista dos treinos (a mesma regra do número, `GET /treinos-concluidos`), não a lista de alunos.
   const concluidos: DestinoDoCartao = { tipo: 'endereco', href: enderecoDosConcluidos(o.meus) };
   const recordes = dadosDe(o.fontes.recordes);
@@ -883,7 +906,6 @@ function blocoTreinos(ctx: ContextoDoPainel, o: Entrada): BlocoDoPainel {
       trocas,
       semRegistro,
     ],
-    lista,
   });
 }
 
