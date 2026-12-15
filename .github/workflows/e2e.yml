@@ -1,0 +1,65 @@
+name: Testes de tela (e2e)
+
+# Os testes de tela rodam aqui, e não no PC: o repositório é público, então o Actions não cobra minutos (15/12/2026).
+# Só por disparo manual, da branch que se quer testar:
+#   gh workflow run e2e.yml --ref <branch> -f specs="e2e/a.spec.ts e2e/b.spec.ts"
+#   gh run watch $(gh run list --workflow e2e.yml --branch <branch> --limit 1 --json databaseId --jq '.[0].databaseId') --exit-status
+# Sem `specs`, roda a suíte inteira (só nos casos da regra do e2e do AGENTS.md). Não é check de pull request: não trava o merge.
+on:
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: 'Specs separados por espaço (vazio = suíte inteira)'
+        required: false
+        default: ''
+      grep:
+        description: 'Filtro -g opcional (nome do teste)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}-${{ inputs.specs }}-${{ inputs.grep }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04 # o Playwright 1.56.1 não instala o Chromium no ubuntu-latest (26.04)
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: app/.nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Testes de tela (parte ${{ matrix.parte }} de 4)
+        env:
+          CI: '1'
+          SPECS: ${{ inputs.specs }}
+          FILTRO: ${{ inputs.grep }}
+        run: |
+          set -o noglob
+          args=()
+          for s in $SPECS; do args+=("$s"); done
+          if [ -n "$FILTRO" ]; then args+=(-g "$FILTRO"); fi
+          npx playwright test "${args[@]}" --shard=${{ matrix.parte }}/4 --workers=2 --pass-with-no-tests
+      - name: Guardar falhas (traços e capturas, só dados fictícios)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-falhas-parte-${{ matrix.parte }}
+          path: app/test-results-e2e-*/
+          retention-days: 7

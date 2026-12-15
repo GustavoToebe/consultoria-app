@@ -10,7 +10,9 @@ import {
   mascaraCpf, mascaraTelefone, nascimentoParaEnvio, SECOES_DO_ALUNO,
 } from '../dominio/cadastroDoAluno';
 import { lugarDasRedes, type ArranjoDoFormulario, type MedidaDaColuna } from '../dominio/colunasDaFicha';
-import { dataParaTela } from '../dominio/formatos';
+import { hojeEmBrasilia } from '../dominio/agendaPresencial';
+import { dataDaTela, dataParaTela } from '../dominio/formatos';
+import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
 import { entradaDoTelefone } from '../dominio/entradaDoTelefone';
 import { CamposDeEndereco } from '../ui/CamposDeEndereco';
 import { Escolha } from '../ui/Escolha';
@@ -28,6 +30,7 @@ import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
 import { RodapeDeAcoes } from '../ui/LinhaDeAcoes';
 import { Campo } from '../ui/Campo';
 import { CampoData } from '../ui/Campos';
+import { RotuloDoCampo, SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { MensagemErro } from '../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../ui/erros';
 import { RedesSociais } from '../ui/RedesSociais';
@@ -62,6 +65,10 @@ interface Props {
 /** Texto do campo em número de 1 a 365; vazio = sem prazo (undefined → null no envio) e inválido = null. */
 /** Objetivo e observações são dados sensíveis (LGPD): a nota é a mesma nos dois campos. */
 const SENSIVEL = 'Dado sensível: só membros com permissão de dados sensíveis veem.';
+/** A explicação inteira da data de nascimento, no ⓘ do rótulo; embaixo do campo vai a linha curta. */
+const AJUDA_DO_NASCIMENTO = 'Ajuda a definir o perfil do aluno na comunidade. Só a equipe vê.';
+/** A partir desta largura (do cartão) a Identificação tem duas colunas. */
+const LARGURA_DA_GRADE_DUPLA = 480;
 
 /** O cartão próprio das redes do aluno (26/11), logo abaixo do Contato, aqui e na leitura (`DadosDoAluno`). */
 export const TITULO_DAS_REDES = 'Redes sociais';
@@ -88,6 +95,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const [nome, setNome] = useState(inicial?.nome ?? '');
   const [sexo, setSexo] = useState(inicial?.sexo ?? '');
   const [nascimento, setNascimento] = useState(dataParaTela(inicial?.dataNascimento ?? null));
+  // A idade ao lado da data, no "hoje" de Brasília: só exibição, da data que está no campo (completa e válida).
+  const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hojeEmBrasilia());
+  const [larguraDaIdentificacao, setLarguraDaIdentificacao] = useState(0);
+  const duasNaIdentificacao = larguraDaIdentificacao >= LARGURA_DA_GRADE_DUPLA;
   const [email, setEmail] = useState(inicial?.email ?? '');
   const [telefone, setTelefone] = useState(inicial?.telefone ?? '');
   // Texto que não é telefone (um e-mail colado ou preenchido pelo navegador) é recusado: fica o valor anterior e este erro.
@@ -199,22 +210,30 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}>
         <View style={coluna(0)}>
           <Cartao titulo={SECOES_DO_ALUNO.identificacao} nivel={nivel} style={cartao}>
-            <View style={estilos.linha}>
-              <View style={[estilos.inteiro, largo]}>
-                <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} autoComplete="off" maxLength={120} />
-              </View>
-              <View style={[estilos.curto, estilos.comAjuda]}>
-                <CampoData rotulo="Data de nascimento (opcional)" nome="Data de nascimento" regra="REGISTRO" valor={nascimento} aoMudar={setNascimento}
-                  erro={campos.dataNascimento ?? (nascimentoIncompleto ? 'Complete a data: DD/MM/AAAA.' : null)} />
-                <Texto variante="pequeno">Ajuda a definir o perfil do aluno na comunidade. Só a equipe vê.</Texto>
-              </View>
-              <View style={estilos.conteudo}>
-                <Escolha rotulo="Sexo" valor={sexo} aoMudar={setSexo} opcoes={[{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO]} />
+            {/* Grade de 2 colunas na largura do cartão (lote E, 15/12): Nome; Data de nascimento · Sexo; CPF · (nada). Uma coluna no estreito. */}
+            <View style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDaIdentificacao(e.nativeEvent.layout.width)}>
+              <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} autoComplete="off" maxLength={120} />
+              <View style={duasNaIdentificacao ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
+                <View style={estilos.celulaDaGrade}>
+                  <RotuloDoCampo rotulo="Data de nascimento (opcional)" dica={AJUDA_DO_NASCIMENTO} />
+                  <CampoData rotulo="Data de nascimento (opcional)" rotuloOculto nome="Data de nascimento" regra="REGISTRO" valor={nascimento} aoMudar={setNascimento}
+                    erro={campos.dataNascimento ?? (nascimentoIncompleto ? 'Complete a data: DD/MM/AAAA.' : null)}
+                    acaoExtra={idade === null ? undefined : <Texto variante="suave" testID="idade-do-aluno">{textoDaIdade(idade)}</Texto>} />
+                  <Texto variante="pequeno" numberOfLines={1}>Para o perfil na comunidade · só a equipe vê.</Texto>
+                </View>
+                <View style={estilos.celulaDaGrade}>
+                  <Escolha rotulo="Sexo" valor={sexo} aoMudar={setSexo} opcoes={[{ valor: '', rotulo: 'Não informado' }, ...OPCOES_DE_SEXO]} />
+                </View>
               </View>
               {comSensivel ? (
-                <View style={estilos.curto}>
-                  <Campo rotulo="CPF (opcional)" valor={cpf} aoMudar={(t) => setCpf(mascaraCpf(t))} erro={erroCpf ?? cpfEmUso ?? campos.cpf} keyboardType="number-pad"
-                    inputMode="numeric" maxLength={14} ajuda={SENSIVEL} />
+                <View style={duasNaIdentificacao ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
+                  <View style={estilos.celulaDaGrade}>
+                    <RotuloDoCampo rotulo="CPF (opcional)" extras={<SeloDePrivacidade texto="Dado sensível" dica="Só membros com permissão de dados sensíveis veem." />} />
+                    <Campo rotulo="CPF (opcional)" rotuloOculto valor={cpf} aoMudar={(t) => setCpf(mascaraCpf(t))} erro={erroCpf ?? cpfEmUso ?? campos.cpf} keyboardType="number-pad"
+                      inputMode="numeric" maxLength={14} />
+                  </View>
+                  {/* Não há outro campo neste cartão: a direita fica livre (o CPF não estica). */}
+                  {duasNaIdentificacao ? <View style={estilos.celulaDaGrade} /> : null}
                 </View>
               ) : null}
             </View>
@@ -304,6 +323,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
 }
 
 const estilos = StyleSheet.create({
+  gradeDaIdentificacao: { gap: espaco(2) },
+  linhaDaGrade: { flexDirection: 'row', gap: espaco(2), alignItems: 'flex-start' },
+  pilhaDaGrade: { gap: espaco(2) },
+  celulaDaGrade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
   form: { gap: espaco(3) },
   // 24 px entre as seções, como as do "Editar alimento"; 420 é o mínimo de uma coluna (cabe o endereço com número e
   // complemento lado a lado): abaixo de ~864 px úteis as colunas descem.
