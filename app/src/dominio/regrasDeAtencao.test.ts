@@ -96,7 +96,7 @@ describe('modelos', () => {
     });
     expect(fraseDaRegra('NOTA_NO_TREINO', '')).toEqual({ antes: 'Avisar quando o aluno escrever uma nota num exercício.', depois: null });
     expect(textoDaRegra('NOTA_NO_TREINO', null)).toBe('nota no treino');
-    expect(legendaDaRegra('NOTA_NO_TREINO', null)).toBe('Sua regra: nota no treino');
+    expect(legendaDaRegra('NOTA_NO_TREINO', null)).toBe('Regra: nota no treino');
     expect(ehTipoDeRegra('NOTA_NO_TREINO')).toBe(true);
     // Nasce desligada: só o interruptor cria a regra, e a nova vai no lote sem pergunta nem número.
     const ligada = alternarModelo([], 'NOTA_NO_TREINO', true, 'k');
@@ -154,12 +154,12 @@ describe('texto e legenda da regra (operador inclusivo, em palavras)', () => {
     expect(textoDaRegra('NOTA_ABAIXO', null, 'Sono')).toBe('Sono — ou menos');
   });
 
-  test('legenda: "Sua regra:" com o limite gravado; dias com treino dizem que a conta foi no envio', () => {
-    expect(legendaDaRegra('NOTA_ABAIXO', 5, 'Sono')).toBe('Sua regra: Sono 5 ou menos');
-    expect(legendaDaRegra('NOTA_CAIU', 2, 'Sono')).toBe('Sua regra: nota caiu 2 pontos ou mais');
-    expect(legendaDaRegra('PESO_MUDOU', 2, 'Peso')).toBe('Sua regra: peso mudou 2 kg ou mais');
-    expect(legendaDaRegra('POUCOS_TREINOS', 3)).toBe('Sua regra: 3 dias com treino ou menos, contados no envio');
-    expect(legendaDaRegra('SIM', null, 'Sentiu dores')).toBe('Sua regra: resposta Sim em Sentiu dores');
+  test('legenda: "Regra:" com o limite gravado; dias com treino dizem que a conta foi no envio', () => {
+    expect(legendaDaRegra('NOTA_ABAIXO', 5, 'Sono')).toBe('Regra: Sono 5 ou menos');
+    expect(legendaDaRegra('NOTA_CAIU', 2, 'Sono')).toBe('Regra: nota caiu 2 pontos ou mais');
+    expect(legendaDaRegra('PESO_MUDOU', 2, 'Peso')).toBe('Regra: peso mudou 2 kg ou mais');
+    expect(legendaDaRegra('POUCOS_TREINOS', 3)).toBe('Regra: 3 dias com treino ou menos, contados no envio');
+    expect(legendaDaRegra('SIM', null, 'Sentiu dores')).toBe('Regra: resposta Sim em Sentiu dores');
   });
 
   test('rótulo da pergunta: o curto, o completo ou "Pergunta"', () => {

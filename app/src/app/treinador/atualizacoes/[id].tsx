@@ -4,9 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { FeedbackAtualizacao } from '../../../aluno/atualizacao/FeedbackAtualizacao';
-import { LeituraDasRespostas } from '../../../aluno/atualizacao/LeituraDasRespostas';
 import { ErroApi } from '../../../api/cliente';
-import { atualizacaoDoAluno, baixarFotoDoTreinador, detalheAtualizacao, listarAtualizacoes, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
+import { atualizacaoDoAluno, detalheAtualizacao, listarAtualizacoes, marcarAtualizacaoRevisada, responderAtualizacao } from '../../../api/rotas';
 import type { Atualizacao } from '../../../api/tipos';
 import { apoioGruda, arranjoPrincipalComApoio, TOPO_DO_APOIO, VAO_DA_PRINCIPAL } from '../../../dominio/arranjoPrincipalComApoio';
 import { caminhoAtualizacaoTreinador, caminhoListaAtualizacoes, explicacaoDaRevisao, filaDosParametros, filtroDaFila, type FilaDeAtualizacoes, pontosDeAtencaoVisiveis, proximaDaFila, statusAtualizacaoTreinador } from '../../../dominio/atualizacao';
@@ -24,6 +23,7 @@ import { usePainelRecolhivel } from '../../../treinador/plano/PainelRecolhivel';
 import { blocosDaEvolucaoDaRevisao, EvolucaoDaRevisao } from '../../../treinador/revisao/EvolucaoDaRevisao';
 import { MudancasDaAtualizacao } from '../../../treinador/revisao/MudancasDaAtualizacao';
 import { PrescritoDaAtualizacao } from '../../../treinador/revisao/PrescritoDaAtualizacao';
+import { RespostasDaRevisao } from '../../../treinador/revisao/RespostasDaRevisao';
 import { Abas } from '../../../ui/Abas';
 import { useAviso } from '../../../ui/Aviso';
 import { Botao } from '../../../ui/Botao';
@@ -108,7 +108,7 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
   atualizacao:Atualizacao;definir:(a:Atualizacao)=>void;recarregar:()=>void;largura:number;
   faixa:ReturnType<typeof useFaixaDaTela>;abaDaUrl:string|undefined;
 }) {
-  const {pode}=useSessao();
+  const {pode,regrasAtencaoHabilitada}=useSessao();
   const janela=useWindowDimensions();
   // Rascunho do feedback acima das composições; volta ao gravado quando a atualização (ou a versão dela) muda.
   const [guardado,setRascunho]=useState<RascunhoDoFeedback>(()=>rascunhoInicial(a));
@@ -152,8 +152,9 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
     </Cartao>:null}
   </>;
   // A leitura das respostas (a do `QuestionarioAtualizacao` sem formulário); ao lado da prescrição, o último cartão estica.
-  const respostas=(esticarUltimo:boolean)=><>{resumo}<LeituraDasRespostas modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
-    carregarFotoDaEquipe={a.id?(foto)=>baixarFotoDoTreinador(a.id??'',foto):undefined} esticarUltimo={esticarUltimo} /></>;
+  // As respostas em cartões (lote 2 de `docs/planos/atualizacoes-pontos-de-atencao.md`); as fotos ficam só no Resumo.
+  const respostas=(esticarUltimo:boolean)=><>{resumo}<RespostasDaRevisao modelo={modelo} dataAtualizacao={a.dataAtualizacao} respostas={a.respostas??{}}
+    atencao={pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)?a.atencao??[]:[]} esticarUltimo={esticarUltimo} /></>;
   const rotulos:Record<AbaDaRevisao,string>={respostas:'Respostas',evolucao:'Evolução',prescricao:tituloDaPrescricao};
   const abas=aba.abas.length>1?<Abas abas={aba.abas.map(valor=>({valor,rotulo:rotulos[valor]}))} ativa={aba.ativa}
     aoMudar={(valor)=>router.setParams({aba:valor==='respostas'?undefined:valor})} />:null;

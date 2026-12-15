@@ -1,4 +1,4 @@
-import { Check, Ellipsis, FilePlus, FileSignature } from 'lucide-react-native';
+import { Check, Clock, Ellipsis, FilePlus, FileSignature, Link2, Smartphone } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,7 @@ import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
@@ -45,6 +46,22 @@ const metadados = (c: ContratoResumo) => [
   ...(c.assinadoEm ? [`Assinado em ${dia(c.assinadoEm)}`] : []),
   ...(c.canceladoEm ? [`Cancelado em ${dia(c.canceladoEm)}`] : []),
 ].join(' · ');
+/** A data que diz a situação, no cartão da lista (14/12): assinado, cancelado ou, pendente, quando foi gerado. */
+const dataPrincipal = (c: ContratoResumo) => (c.assinadoEm ? `Assinado em ${dia(c.assinadoEm)}`
+  : c.canceladoEm ? `Cancelado em ${dia(c.canceladoEm)}` : `Gerado em ${dia(c.geradoEm)}`);
+/** A linha de baixo do cartão da lista: quem assina (no responsável e no par), a data principal e, pendente, a validade do link. */
+const linhaDoCartao = (c: ContratoResumo) => [
+  ...(c.signatario === 'RESPONSAVEL' || c.grupoId ? [rotuloDoSignatario(c.signatario)] : []),
+  dataPrincipal(c),
+  ...(c.situacao === 'PENDENTE' && c.linkExpiraEm ? [`Link válido até ${dia(c.linkExpiraEm)}`] : []),
+].join(' · ');
+/** O que acontece ao gerar, no vazio da aba (sem prometer o prazo: ele é o da consultoria, em Gestão › Contratos). */
+const AO_GERAR = [
+  { icone: FileSignature, texto: 'Quem assina: o aluno. Menor de 16 anos, o responsável; de 16 a 17, os dois, cada um com o seu contrato.' },
+  { icone: Smartphone, texto: 'O aluno assina no app, na aba Contratos da conta dele.' },
+  { icone: Link2, texto: 'O responsável assina por um link, sem conta no app.' },
+  { icone: Clock, texto: 'O prazo para assinar é o de Gestão › Contratos › Modelos e regras; sem prazo, o contrato fica só como pendência.' },
+];
 
 /**
  * Contratos do aluno na aba Contratos da ficha (`CONTRATO_LER` e a chave ligada).
@@ -52,7 +69,7 @@ const metadados = (c: ContratoResumo) => [
  * esquerda (o aberto com a seleção neutra: `sobre` + `bordaCampo` + ✓ e `aria-current`) e o detalhe com o documento à
  * direita. Abaixo, lista com abertura em `FolhaDoContrato`.
  */
-export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento, pedidoDeGeracao }: {
+export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNascimento, pedidoDeGeracao, contratoInicialId }: {
   alunoId: string;
   alunoNome: string;
   ativo: boolean;
@@ -61,9 +78,11 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   dataNascimento?: string | null;
   /** Pedido externo (ex.: `?gerarContrato=1` vindo da contratação) para abrir a folha de geração. */
   pedidoDeGeracao?: { vez: number; contratacaoId: string | null };
+  /** O contrato aberto ao chegar (`?contrato=` vindo de Contratos enviados); ausente = o mais novo. */
+  contratoInicialId?: string | null;
 }) {
   const { pode } = useSessao();
-  const { cores } = useTema();
+  const { cores, bordas } = useTema();
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const mestreDetalhe = largura >= AREA_MESTRE_DETALHE;
@@ -73,7 +92,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   const contratos = [...(lista.dados ?? [])].sort((a, b) => b.geradoEm.localeCompare(a.geradoEm) || a.signatario.localeCompare(b.signatario));
   const [gerar, setGerar] = useState(false);
   const [contratacaoInicialId, setContratacaoInicialId] = useState<string | null>(null);
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
+  const [selecionadoId, setSelecionadoId] = useState<string | null>(contratoInicialId ?? null);
   const [geracaoDetalhe, setGeracaoDetalhe] = useState(0);
   const [ver, setVer] = useState<ContratoResumo | null>(null);
   const [menu, setMenu] = useState<ContratoResumo | null>(null);
@@ -100,6 +119,17 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   }, [pedidoDeGeracao, podeGerar, ativo]);
 
   const selecionado = contratos.find((c) => c.id === selecionadoId) ?? contratos[0] ?? null;
+
+  // No estreito (sem o detalhe ao lado), o contrato pedido pelo endereço abre na folha, uma vez, quando a lista chega.
+  const pedidoAberto = useRef(false);
+  const pedido = !mestreDetalhe && contratoInicialId && largura > 0 ? contratos.find((c) => c.id === contratoInicialId) ?? null : null;
+  useEffect(() => {
+    if (!pedido || pedidoAberto.current) return;
+    pedidoAberto.current = true;
+    let vivo = true;
+    void Promise.resolve().then(() => { if (vivo) setVer(pedido); });
+    return () => { vivo = false; };
+  }, [pedido]);
 
   const recarregarTudo = () => {
     lista.recarregar();
@@ -221,8 +251,18 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
   if (contratos.length === 0) {
     return medido(
-      <Cartao titulo="Contratos" acoes={botaoGerar}>
-        <Vazio Icone={FileSignature} texto="Nenhum contrato gerado para este aluno." />
+      <Cartao titulo="Contratos">
+        <View style={estilos.vazio}>
+          <FileSignature size={32} color={cores.textoSuave} aria-hidden />
+          <Texto variante="subtitulo" nivel={3} style={estilos.textoCentro}>Nenhum contrato gerado para este aluno.</Texto>
+          {podeGerar ? (
+            <>
+              {/* Em colunas quando há largura: o vazio fica largo e baixo, sem faixa dos lados. */}
+              <View style={estilos.listaDoVazio}><ListaComIcones itens={AO_GERAR} colunas="auto" larguraDisponivel={Math.max(0, largura - espaco(8))} /></View>
+              {botaoGerar}
+            </>
+          ) : null}
+        </View>
         {paineis}
       </Cartao>
     );
@@ -230,10 +270,19 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
 
   if (mestreDetalhe && selecionado) {
     const acoesSel = acoesDoContrato(selecionado, pode);
+    // "Contratos · 2" e o "Gerar contrato" na mesma linha: a faixa própria não deixa o botão descer na coluna de 360.
+    const cabecalhoDaLista = (
+      <View style={[estilos.faixaDaLista, { borderBottomColor: cores.divisor, borderBottomWidth: bordas.bloco }]}>
+        <Texto variante="bloco" nivel={2} numerico style={estilos.tituloDaLista}>{`Contratos · ${contratos.length}`}</Texto>
+        {podeGerar ? (
+          <Botao rotulo="Gerar contrato" tipo="acao" tamanho="pequeno" Icone={FilePlus} desabilitado={!ativo} motivo="Aluno inativo. Reative para gerar um contrato." aoTocar={abrirGeracao} />
+        ) : null}
+      </View>
+    );
     return medido(
       <View style={estilos.mestreDetalhe}>
         <View style={estilos.colunaLista}>
-          <Cartao titulo={`Contratos (${contratos.length})`} acoes={botaoGerar} style={estilos.esticar}>
+          <Cartao cabecalho={cabecalhoDaLista} style={estilos.esticar}>
             <View style={estilos.listaMestre}>
               {contratos.map((c) => {
                 const ativoItem = c.id === selecionado.id;
@@ -241,6 +290,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
                 return (
                   <Pressable
                     key={c.id}
+                    testID={`contrato-da-lista-${c.id}`}
                     accessibilityRole="button"
                     // `aria-selected` não vale em botão: o aberto é dito por `aria-current` (web) e ", aberto" no nome
                     // (o leitor do celular não lê o `aria-current`).
@@ -249,9 +299,9 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
                     onPress={() => setSelecionadoId(c.id)}
                     style={(estado) => [
                       estilos.itemMestre,
-                      // Seleção neutra: `sobre` + `bordaCampo` + ✓; nunca a cor da marca. Hover e apertado usam o mesmo `sobre`.
+                      // O aberto: borda de 2 px na cor de ação (pedido de 14/12) e o ✓, para não depender só da cor.
                       ativoItem
-                        ? { backgroundColor: coresDaSelecao(cores, true).fundo, borderColor: cores.bordaCampo }
+                        ? { backgroundColor: coresDaSelecao(cores, true).fundo, borderColor: cores.acao, borderWidth: 2, padding: espaco(1.5) - 1 }
                         : { backgroundColor: sobre(estado) ? cores.sobre : cores.superficie, borderColor: cores.divisor },
                     ]}
                   >
@@ -260,7 +310,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
                       <Texto variante="rotulo" numberOfLines={2} style={estilos.tituloItem}>{c.titulo}</Texto>
                       <Selo texto={selo.texto} tipo={selo.tipo} />
                     </View>
-                    <Texto variante="pequeno" numberOfLines={2}>{metadados(c)}</Texto>
+                    <Texto variante="pequeno" numerico numberOfLines={2}>{linhaDoCartao(c)}</Texto>
                   </Pressable>
                 );
               })}
@@ -268,8 +318,9 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
           </Cartao>
         </View>
         <View style={estilos.colunaDetalhe}>
-          <Cartao titulo={selecionado.titulo} style={estilos.esticar}>
+          <Cartao style={estilos.esticar}>
             <ConteudoDoContrato
+              key={selecionado.id}
               contratoId={selecionado.id}
               alunoNome={alunoNome}
               geracao={geracaoDetalhe}
@@ -285,7 +336,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
   }
 
   return medido(
-    <Cartao titulo="Contratos" acoes={botaoGerar}>
+    <Cartao titulo={`Contratos · ${contratos.length}`} acoes={botaoGerar}>
       <ListaDeLinhas>
         {contratos.map((c) => {
           const selo = seloDoContrato(c);
@@ -319,6 +370,11 @@ const estilos = StyleSheet.create({
   colunaDetalhe: { flex: 1, minWidth: 0 },
   esticar: { flexGrow: 1 },
   listaMestre: { gap: espaco(1) },
+  faixaDaLista: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
+  tituloDaLista: { flexShrink: 1 },
+  vazio: { alignItems: 'center', gap: espaco(2), paddingVertical: espaco(4), paddingHorizontal: espaco(2) },
+  listaDoVazio: { alignSelf: 'stretch' },
+  textoCentro: { textAlign: 'center' },
   itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   topoItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },
   tituloItem: { flex: 1, minWidth: 0 },
