@@ -112,6 +112,9 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(banco.queryForObject("select count(*) from receita where consultoria_id = ?", Integer.class, consultoria))
                 .as("receitas padrão").isPositive();
         assertThat(pedidos(email)).as("o pedido some na confirmação").isZero();
+        // Sem a integração com a Central (padrão do teste) o cadastro é o de sempre: sem teste local e sem pedido à Central.
+        assertThat(banco.queryForObject("select count(*) from direitos_locais where consultoria_id = ?", Integer.class, consultoria)).isZero();
+        assertThat(banco.queryForObject("select count(*) from central_saida where consultoria_id = ?", Integer.class, consultoria)).isZero();
 
         // A senha da confirmação é a da conta; o link é de uso único.
         assertThat(status(post("/auth/login").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)

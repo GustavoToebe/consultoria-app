@@ -26,3 +26,35 @@ O administrador assina um plano pelo app quando o teste de 7 dias acaba (ou est�
 
 ## O que ficou para trás
 - Todas as sobras estão em "Pendências soltas" do README, com origem neste arquivo.
+
+# Teste grátis: cadastro
+
+Situação: Implementado, esperando CI do PR e decisão dos termos · Onde: branch `feat/teste-gratis-app` (a partir da `main` com o #285) · Atualizado: 15/12/2026
+
+## Objetivo
+O cadastro de treinador abre sozinho o teste de 7 dias e o registra na Central (contrato 6.8, `docs/integracao-central.md` seção 4.3). O cadastro segue **fechado em produção** (`TREINOS_CADASTRO_ABERTO=false`) e nada foi ligado.
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| T1 | Quando age | Só com `TREINOS_INTEGRACAO_ATIVA=true`: sem Central ninguém adotaria a linha nem venderia o plano, e o corte do teste trancaria o administrador | revisão desta unidade (a confirmar) |
+| T2 | Atomicidade | Direitos v0 e o pedido `TESTE_REGISTRAR` (`central_saida`, V157) na mesma transação da consultoria: se um falha, a conta não nasce | pedido da Coordenação |
+| T3 | Corpo | Congelado no cadastro (a repetição sai idêntica) e apagado ao entregar ou falhar de vez: nenhum nome ou e-mail fica na tabela depois | decisão técnica (idempotência por hash do corpo na Central) |
+| T4 | `SLUG_EM_USO` | Repete com `-2` a `-5` no slug enviado; o endereço local não muda; esgotado, falha terminal com alerta | Coordenação, 14/12/2026 |
+| T5 | Falha terminal (4xx fora o slug, tentativas esgotadas) | `FALHOU` + alerta de operação (log, contador, relatório de erros da Central); a consultoria **continua** aqui, com o teste local até o dia 8 e sem vínculo | contrato 6.8 ("marcada como aguardando a Central no alerta") |
+| T5b | **`SLUG_EM_USO` esgotado no `-5`** | Hoje igual ao T5 (consultoria fica, alerta). **Conflito em aberto**: o 6.8 e o pedido dizem "não cria nada pela metade (nem consultoria nem teste local)", mas o registro é assíncrono e a pessoa já está dentro. Opções: (A) manter + alerta (o que está); (B) registrar na Central de forma síncrona antes de criar a conta (perde a outbox e a resiliência com a Central fora do ar); (C) desfazer a consultoria depois (destrutivo para quem já entrou) | **a decidir pela Coordenação** |
+| T6 | Limite de 10 alunos | Sem código novo: v0 leva `alunos_ativos` 10 e o `PlanoDaConsultoria` já barra (`TREINOS_PLANO_APLICAR`, padrão ligado) | pedido da Coordenação |
+| T7 | Limites da equipe | A v0 também leva `membros_equipe` 10, como o `TESTE` do catálogo da Central, para nada mudar quando a versão 1 chegar | decisão técnica |
+
+## Passos
+- [x] 1. V157 `central_saida`, `TesteGratisNoCadastro`, `EntregadorDeTesteGratis`, `AlertaDeOperacao`, adoção atômica (`ContaLocalRepositorio.adotarContratacaoDoTeste`) — commit: — (alterações locais, sem commit)
+- [x] 2. `TesteGratisNoCadastroIntegrationTest` e docs — commit: — (alterações locais, sem commit)
+- [ ] 3. CI do PR verde — commit/run: —
+- [ ] 4. **Decisões antes de abrir o cadastro:** `termosAceitosEm` e o T5b (ver pendências)
+
+## Pendências
+- **Termos**: o cadastro não tem passo de aceite; `termosVersao` = `Termos.VERSAO` e `termosAceitosEm` = instante do cadastro (`TesteGratisNoCadastro.termosAceitosEm`, um ponto só). Decidir: aceite no cadastro (checkbox na confirmação) ou avisar a Central de que o campo é o do cadastro.
+- **T5b**: ao fim dos 5 slugs o app não consegue mostrar "Tente com outro nome da consultoria" nem desfazer a conta (o registro é assíncrono e a pessoa já está dentro): só o alerta de operação. Decisão da Coordenação (A, B ou C acima).
+- Sem tela nem rota para o operador reenviar um pedido `FALHOU`: hoje é SQL (`update central_saida ... situacao = 'PENDENTE'` exige também o corpo, que já foi apagado). Se a Central criar a contratação à mão, o PUT de direitos adota a linha sozinho.
+- `central_saida` mantém as linhas `ENTREGUE` e `FALHOU` (sem dado pessoal): sem rotina de limpeza.
+

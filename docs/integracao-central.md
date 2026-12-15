@@ -18,6 +18,7 @@ dados de demonstração.
 | `SincronizacaoDireitosService` | `GET /integracao/v1/produtos/{produto}/direitos` na subida (em outra thread), a cada 8 h e a cada 30 min enquanto a última rodada falhou. Nunca lança. |
 | `CentralClient` / `FonteDaContaCentral` | Chamadas assinadas à Central (timeout de 5 s para conectar e 10 s para responder). Minha conta vem de `.../instancias/{idExterno}/minha-conta`; `idExterno` é o id da consultoria. `404` vira `CONTA_NAO_ENCONTRADA`; rede, 5xx, 401/403 ou corpo ilegível viram `502 CENTRAL_INDISPONIVEL`. `previa` passa a `false` e o aviso "Prévia" some sozinho. "Pagar" (`POST /minha-conta/cobrancas/{id}/pagar`, `CONTA_LER`) pede à Central o link do checkout (contrato 6.4, `POST .../instancias/{idExterno}/cobrancas/{cobrancaId}/link-de-pagamento`, corpo vazio e assinado) e só aceita `https` (sem usuário nem porta) de uma lista fechada de hosts, comparada exatamente: `www.mercadopago.com(.br)` e, desde 28/10/2026, os da InfinitePay `checkout.infinitepay.com.br` e `checkout.infinitepay.io` (os mesmos que a Central aceita, porque o provedor é escolhido lá; `FonteDaContaCentral.HOSTS_DE_CHECKOUT`, teste `FonteDaContaCentralTest`); Central `404` → 404, `409` → `COBRANCA_NAO_ABERTA`, `503` → `PAGAMENTO_INDISPONIVEL`, o resto → `502 CENTRAL_INDISPONIVEL`. Na prévia (fonte local) é sempre `503 PAGAMENTO_INDISPONIVEL`. A baixa é só da Central (conciliação), nunca do retorno do navegador. |
 | `AcessoPorDireitos` | Regra de acesso (seção 4) e corte do teste encerrado (seção 4.1). |
+| `TesteGratisNoCadastro` / `EntregadorDeTesteGratis` / `AlertaDeOperacao` | Teste grátis do cadastro de treinador: direitos v0 e pedido `TESTE_REGISTRAR` na mesma transação, entrega à Central com repetição e alerta de operação (seção 4.3). Migration `V157__saida_para_a_central.sql` (`central_saida`). |
 | Migration `V026__integracao_central.sql` | `integracao_nonce`, `integracao_operacao` e `usuario_convite.criado_por` aceitando nulo (convite emitido pelo sistema). |
 
 `FonteDaContaLocal` só existe com a integração desligada; `SeedContaDemoRunner` não semeia com ela ligada (senão gravaria
@@ -171,6 +172,47 @@ o da Central) a quem tem só `CONTA_LER`; o app já só oferece o botão a quem 
 `Idempotency-Key` entra no CORS (`SecurityConfig`, `allowedHeaders`) para o app web enviá-la. No app, a chave da tentativa é mantida quando
 o resultado é incerto (sem resposta, 502/503 ou outro 5xx) e trocada nas respostas 4xx.
 Testes: `AssinaturaPeloAppIntegrationTest` (Central de mentira com HMAC; inclui o perfil só com `CONTA_LER`) e `SuporteDaCentralIntegrationTest` (escrita barrada).
+
+## 4.3. Teste grátis no cadastro (contrato 6.8, 15/12/2026)
+
+O cadastro de treinador (confirmação do e-mail, `CadastroTreinadorService.confirmar`) abre o teste de 7 dias **pelo próprio app**: não há
+contratação pelo operador nem `POST /instancias`. Só age com `TREINOS_INTEGRACAO_ATIVA=true` (sem Central ninguém adotaria a linha nem
+venderia o plano, e o corte do teste trancaria o administrador); com ela desligada o cadastro é o de antes. O cadastro em produção segue
+fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
+
+- **Na mesma transação da consultoria** (`integracao/TesteGratisNoCadastro`, V157): (1) `direitos_locais` v0 (`TRIAL`, plano `TESTE`,
+  `vigente_ate` = dia de São Paulo do cadastro + 6, `contratacao_id` nulo, `alunos_ativos` 10 e `membros_equipe` 10, as três
+  funcionalidades) e (2) uma linha `TESTE_REGISTRAR` em `central_saida` com o corpo do 6.8 congelado (`idExterno` = id da consultoria,
+  `adminNome`, `adminEmail`, `nomeInstancia`, `slugInstancia`, `cadastradoEm`, `termosVersao`, `termosAceitosEm`) e nada além. Se um dos dois
+  falha, a conta não nasce. O teste local vale com a Central fora do ar e vence sozinho no dia 8 (seção 4.1).
+- **Limite de 10 alunos**: já é o mecanismo de direitos (`PlanoDaConsultoria`, `TREINOS_PLANO_APLICAR`, padrão ligado): o 11º aluno ativo dá
+  `409 LIMITE_DO_PLANO` ("Seu plano permite até 10 alunos ativos."); a versão 1 da Central traz o mesmo limite e o substitui.
+- **Entrega** (`EntregadorDeTesteGratis`, a cada 15 s, só com a integração ligada; `TREINOS_INTEGRACAO_SAIDA_AGENDADA=false` só em teste):
+  reserva até 10 pedidos vencidos de uma vez (`for update skip locked`, reserva de 2 min: no blue-green duas APIs rodam o entregador) e faz o
+  `POST /integracao/v1/produtos/{produto}/testes` fora de transação, assinado, com `Idempotency-Key` = id da consultoria, igual em toda
+  repetição (horário e nonce novos).
+
+  | Resposta | O que o app faz |
+  |---|---|
+  | `201` / `200` | Adota o `contratacaoId` na linha local, atômico e só se ela ainda não tem vínculo (`ContaLocalRepositorio.adotarContratacaoDoTeste`; o PUT e a sincronização que chegaram antes já adotaram: vale a mesma contratação, outra = falha terminal `CONTRATACAO_DIVERGENTE` com alerta). Com `testeJaUsado`, grava junto o `vigenteAte` de ontem que a Central informou: o `TRIAL` do plano `TESTE` já está vencido e o administrador cai na tela de assinatura (seção 4.1). Marca `ENTREGUE` e apaga o corpo. 2xx sem `contratacaoId` válido: não adota e repete (`RESPOSTA_INVALIDA`). |
+  | 5xx, `503 TESTE_INDISPONIVEL`, `401`, 408, 429, timeout, rede | Repete com a mesma chave e o mesmo corpo, esperando 1, 5, 15 e depois 60 min; na 50ª tentativa (cerca de dois dias) é falha terminal `ENTREGA_ESGOTADA`. |
+  | `422 SLUG_EM_USO` | Repete já com o `slugInstancia` trocado por `<slug>-2`, `-3`, `-4` e `-5` (sempre a partir do slug original; decisão da Coordenação, 14/12/2026). Só o slug enviado à Central muda: o endereço local da consultoria não. Passado do `-5`, falha terminal. |
+  | os demais 4xx (`IDEMPOTENCY_KEY_CONFLITO`, `CONSULTORIA_JA_VINCULADA`, `PRODUTO_SEM_TESTE`, `TERMOS_ACEITOS_EM_INVALIDO`, `CADASTRO_FORA_DA_JANELA`, `DADOS_INVALIDOS`, 403, 404) | Falha terminal na hora, sem repetir. |
+
+- **Falha terminal** = linha `FALHOU` com o código curto em `ultimo_codigo` (nunca texto da Central; o corpo, que leva nome e e-mail, é apagado) e
+  **alerta de operação** (`AlertaDeOperacao`): log ERROR `ALERTA_OPERACAO tipo= codigo= consultoria=` (só o id da consultoria), contador
+  `treinos_alerta_operacao_total{tipo,codigo}` e um 5xx no relatório de erros da Central (tela "Logs" dela). Consultar:
+  `select consultoria_id, ultimo_codigo from central_saida where situacao = 'FALHOU'`. A consultoria **continua existindo** aqui, com o teste
+  local valendo até o dia 8 e sem vínculo: no contrato a consultoria nunca fica órfã em silêncio, e quem opera corrige o vínculo ou a Central
+  cria a contratação à mão. **Conflito em aberto com o 6.8 no caso `SLUG_EM_USO` esgotado:** o contrato manda não criar nada pela metade e mostrar "Tente com outro
+  nome da consultoria", mas o registro é assíncrono (a pessoa já está dentro): hoje fica só o alerta; a decisão é da Coordenação
+  (`docs/planos/assinatura-e-teste-encerrado-app.md`, T5b).
+- **Termos**: o cadastro de hoje não tem passo de aceite (o aceite dos termos é depois do login). `termosVersao` é `Termos.VERSAO` e
+  `termosAceitosEm` é o instante do cadastro (um só ponto para trocar: `TesteGratisNoCadastro.termosAceitosEm`). **Decisão aberta antes de
+  abrir o cadastro em produção**: pôr o aceite no cadastro ou informar a Central de que o campo é o do cadastro.
+- Testes: `TesteGratisNoCadastroIntegrationTest` (Central de mentira com HMAC: v0 e pedido, atomicidade, 201, 200 de repetição, 503 e 401
+  com a mesma chave e nonce novo, `testeJaUsado`, adoção anterior pelo PUT, `SLUG_EM_USO` com sufixo e esgotado, 4xx terminais, tentativas
+  esgotadas, limite de 10 alunos) e a asserção "sem integração, sem linha" em `CadastroComConfirmacaoIntegrationTest`.
 
 ## 5. Como ligar (lado da Central e deste app)
 
