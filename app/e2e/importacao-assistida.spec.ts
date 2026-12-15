@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConfirmacaoResultado, GrupoImportavel, SessaoDetalhe, SessaoListaItem } from '../src/servicos/importacaoAssistida';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { RESOLUCOES } from './sem-faixa-vazia/base';
+import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
+import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 
 /**
  * Importação assistida (texto colado → ler → conferir → escolher → gravar rascunhos), com a API simulada e só dados fictícios.
@@ -11,6 +14,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
  * o "—" sem permissão de ler, a opção desabilitada com motivo sem permissão de alterar, e os 409/403 do gravar.
  */
 const BASE = '/importacoes/assistidas/sessoes';
+/** O rádio do destino é a camada do cartão inteiro e o "Abrir a ficha" fica por cima dela: o clique vai no círculo. */
+const NO_CIRCULO = { x: 20, y: 20 };
 const TODAS = [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR', 'PASTA_ALTERAR', 'MODELO_ALTERAR'];
 
 const grupo = (id: string, nome: string, estado: GrupoImportavel['estado'], extra: Partial<GrupoImportavel> = {}): GrupoImportavel => ({
@@ -245,7 +250,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Escolha o destino de Aluno Fictício.')).toBeVisible();
       await capturar(page, `importacao-revisando-${largura}`);
 
-      await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+      await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
       await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
       // Respondido: "Pronto", e o termo aberto do arquivo aparece ao lado (não segura a gravação).
       await expect(page.getByText('Falta: escolher destino', { exact: true })).toHaveCount(0);
@@ -439,7 +444,7 @@ for (const largura of [390, 1280]) {
         await lerEConferir(page);
         await expect(page.getByText('Falta: escolher destino')).toBeVisible();
         await capturar(page, `importacao-tema-${nome}-revisando-${largura}`);
-        await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+        await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
         await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
         await incluirNaGravacao(page, 2);
         await gravar(page).click();
@@ -492,7 +497,7 @@ test.describe('1920 px', () => {
     // O arquivo só aparece com termos de mais de um arquivo (28/11): com um só, o nome já está na etapa 1.
     await expect(tabela.getByText(/^Arquivo: /)).toHaveCount(0);
     await capturar(page, 'importacao-1920-revisando');
-    await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+    await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
     await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
     await incluirNaGravacao(page, 2);
     await gravar(page).click();
@@ -742,7 +747,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     const ficha = page.getByRole('link', { name: 'Abrir a ficha' });
     await expect(ficha).toHaveCount(1);
     await expect(ficha).toHaveAttribute('href', '/treinador/alunos/a1');
-    await expect(page.getByText('Parecido pelo mesmo nome. Os dados entram na ficha dele.')).toBeVisible();
+    await expect(page.getByText('Parecido pelo mesmo nome', { exact: true })).toBeVisible();
     // O porquê é a descrição do rádio (o leitor de tela o ouve junto do nome).
     await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toHaveAccessibleDescription(/mesmo nome/);
     const corpoDoG1 = () => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/grupos/g1`).map((p) => p.corpo);
@@ -1074,3 +1079,80 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+/**
+ * Cartões de destino em três linhas iguais (15/12): um aluno só com treino e outro com treino, dieta e peso. A linha "O
+ * que vai ser gravado" de cada destino sai da mesma regra da barra da gravação; os cartões de uma linha têm a mesma
+ * altura, com a última linha no pé (sem área vazia embaixo), e a tela passa pela guarda "sem faixa vazia".
+ */
+const DESTINOS: SessaoDetalhe = {
+  ...revisando,
+  grupos: [
+    grupo('g1', 'Aluna Só Treino', 'PRONTO', { treino: { sessoes: [{}, {}, {}, {}] } }),
+    grupo('g2', 'Aluno Completo', 'PRONTO', {
+      destino: 'VINCULAR_EXISTENTE', alunoExistenteId: 'a1', candidatos: [{ alunoId: 'a1', nome: 'Aluno Completo', motivo: 'NOME' }],
+      treino: { sessoes: [{}, {}] }, dieta: { refeicoes: [{}] }, pesos: [{ data: '2026-10-01', kg: 70 }, { data: '', kg: 71 }],
+    }),
+  ],
+  duvidas: [],
+};
+
+test.describe('cartões de destino (15/12)', () => {
+  test('a linha "O que vai ser gravado" de cada destino; "Abrir a ficha" na descrição; contagem da etapa 5 igual', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const api = await abrir(page, { lida: DESTINOS });
+    await lerEConferir(page);
+    const soTreino = page.getByTestId('destino-NOVO').first();
+    await expect(soTreino).toContainText('Aluno novo com: treino (4 divisões)');
+    await expect(page.getByTestId('destino-MODELO_BIBLIOTECA').first()).toContainText('Vai para o Planejamento: 1 semana de treino');
+    await expect(page.getByTestId('destino-IGNORAR').first()).toContainText('Nada será gravado deste aluno.');
+    const ficha = page.getByTestId('destino-aluno:a1');
+    // O peso sem data não é gravado: só 1 pesagem.
+    await expect(ficha).toContainText('A ficha dele recebe: treino (2 divisões), dieta e peso (1 pesagem)');
+    await expect(page.getByTestId('destino-NOVO').nth(1)).toContainText('Aluno novo com: treino (2 divisões), dieta e peso (1 pesagem)');
+    await expect(page.getByTestId('destino-MODELO_BIBLIOTECA').nth(1)).toContainText('Vai para o Planejamento: 1 semana de treino e 1 modelo de dieta');
+    // "Abrir a ficha" na linha da descrição, em outra aba.
+    const link = ficha.getByRole('link', { name: /Abrir a ficha/ });
+    await expect(link).toHaveAttribute('target', '_blank');
+    const caixaDaDescricao = (await ficha.getByText('Parecido pelo mesmo nome', { exact: true }).boundingBox())!;
+    const caixaDoLink = (await link.boundingBox())!;
+    expect(Math.abs((caixaDoLink.y + caixaDoLink.height / 2) - (caixaDaDescricao.y + caixaDaDescricao.height / 2))).toBeLessThan(6);
+    // A descrição do rádio leva o que vai ser gravado.
+    await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toHaveAccessibleDescription(/Aluno novo com: treino \(4 divisões\)/);
+    // Etapa 5: a barra conta pela mesma regra (2 treinos, 1 dieta).
+    await expect(page.getByText('2 alunos selecionados · 2 treinos · 1 dieta')).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  for (const r of RESOLUCOES) {
+    test(`mesma altura, sem área vazia embaixo e sem faixa vazia · ${r.nome}`, async ({ page }) => {
+      await page.setViewportSize({ width: r.largura, height: r.altura });
+      const api = await abrir(page, { lida: DESTINOS });
+      await lerEConferir(page);
+      await page.getByTestId('destino-IGNORAR').first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const medidas = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="destino-"]')).map((c) => {
+        const cartao = c.getBoundingClientRect();
+        const pe = c.querySelectorAll('[id]');
+        const ultimo = pe[pe.length - 1]?.getBoundingClientRect();
+        return { topo: Math.round(cartao.top), altura: Math.round(cartao.height), sobraEmbaixo: ultimo ? Math.round(cartao.bottom - ultimo.bottom) : -1 };
+      }));
+      // g1: criar, modelo, ignorar; g2: o aluno parecido, criar, modelo, ignorar.
+      expect(medidas.length).toBe(7);
+      // Cartões na mesma linha (mesmo topo) com a mesma altura; a última linha do texto no pé do cartão.
+      const porLinha = new Map<number, number[]>();
+      for (const m of medidas) porLinha.set(m.topo, [...(porLinha.get(m.topo) ?? []), m.altura]);
+      for (const alturas of porLinha.values()) expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(1);
+      for (const m of medidas) expect(m.sobraEmbaixo).toBeLessThanOrEqual(16);
+      const sobra = await medirSobra(page);
+      expect(sobra).not.toBeNull();
+      const limite = limiteDeSobra(sobra!.area);
+      expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+      expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+      expect(await vazaParaOLado(page)).toBeFalsy();
+      const internas = await medirFaixasInternas(page);
+      expect(internas?.faixas ?? []).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+});
