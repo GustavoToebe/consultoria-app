@@ -26,8 +26,8 @@ rascunho), R1 (o PDF nunca salva) e R2 (os "Outros" da dieta só para quem pode 
 | D5 | Abas das seções da mobilidade | faixa própria em `treinador/mobilidade/`, no desenho do chip do `SeletorDeSessoes` (que a Coordenação pode extrair) | sessão, avisado à Coordenação |
 
 ## Passos
-- [ ] 1. Frente 1: treino em leitura pelo `EditorDeTreino` (plano do aluno e modelos de semana e de dia); sai a grade de cartões — commit: —
-- [ ] 2. Frente 1: dieta conferida (ver "O que ficou para trás") — commit: —
+- [x] 1. Frente 1: treino em leitura pelo `EditorDeTreino` (plano do aluno e modelos de semana e de dia); sai a grade de cartões — commits e5145787 e b732700b (branch `front/leitura-do-treino-14-12`)
+- [ ] 2. Dieta em leitura: ainda é a tela à parte `DietaEmLeitura`; vai num PR próprio depois do PR #291 (combinado com a Coordenação em 15/12) — commit: —
 - [ ] 3. Frente 2: mobilidade na estrutura do treino (plano do aluno, modelo e visualização) — commit: —
 - [ ] 4. e2e da área, `sem-faixa-vazia` e AGENTS.md — commit: —
 
