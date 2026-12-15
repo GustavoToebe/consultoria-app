@@ -456,7 +456,7 @@ const trilha = (page: Page) => page.getByRole('list', { name: 'Etapas da importa
 const naTrilha = (page: Page, nome: string | RegExp) => trilha(page).getByRole('button', { name: nome });
 const SESSAO_COM_REFERENCIA: SessaoDetalhe = {
   ...comTermosVazios,
-  // sup inc: uma sugestão ligada à biblioteca (entra no "Aceitar todas"); whey iso: sem sugestão (fica para a linha).
+  // sup inc: uma sugestão ligada à biblioteca (entra no "Aceitar sugestões seguras"); whey iso: sem sugestão (fica para a linha).
   duvidas: comTermosVazios.duvidas.map((d) => (d.id === 'd1' ? { ...d, sugestoes: [{ termo: 'Supino inclinado', origem: 'BIBLIOTECA', referenciaId: 'e1', nota: 0.9 }] } : d)),
 };
 
@@ -700,7 +700,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('termos: estado e contagem; "Aceitar todas (N)" conta só as de sugestão única da biblioteca e diz isso no ⓘ', async ({ page }) => {
+  test('termos: estado e contagem; "Aceitar N sugestões seguras" conta só as de sugestão única e segura e diz isso no ⓘ', async ({ page }) => {
     let aceitou = false;
     const api = await abrir(page, { lida: SESSAO_COM_REFERENCIA });
     await page.route(`**${BASE}/s1/respostas/sugestoes`, (route) => {
@@ -715,10 +715,11 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     // Tabela na largura toda, lista de cartões no estreito: o rótulo é o mesmo.
     const termos = page.getByLabel('Termos para conferir', { exact: true });
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(2);
-    // whey iso não tem sugestão: o "Aceitar todas" conta 1, e a linha dele não tem "Usar sugestão".
-    const aceitar = page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' });
+    // whey iso não tem sugestão: o aceitar conta 1, e a linha dele diz "Sem sugestão segura", sem "Usar sugestão".
+    const aceitar = page.getByRole('button', { name: 'Aceitar 1 sugestão segura' });
     await expect(aceitar).toBeVisible();
-    await expect(page.getByRole('button', { name: 'O que o Aceitar todas conta' })).toHaveAccessibleDescription(/única sugestão ligada à biblioteca/);
+    await expect(page.getByRole('button', { name: 'O que o Aceitar sugestões seguras conta' })).toHaveAccessibleDescription(/única sugestão segura/);
+    await expect(termos.getByText('Sem sugestão segura').first()).toBeVisible();
     await expect(page.getByRole('button', { name: /^Usar .* para whey iso$/ })).toHaveCount(0);
     // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
     const caixaDosTermos = (await termos.boundingBox())!;
@@ -731,7 +732,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(1);
     // Resolvido pela sugestão: a parte "Usar sugestão" fica marcada.
     await expect(page.getByRole('button', { name: 'Usar Supino inclinado para sup inc' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Aceitar 1 sugestão segura' })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 

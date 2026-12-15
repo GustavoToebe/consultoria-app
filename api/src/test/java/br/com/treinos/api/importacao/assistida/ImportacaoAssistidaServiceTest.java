@@ -509,6 +509,25 @@ class ImportacaoAssistidaServiceTest {
     }
 
     @Test
+    void aceitarSugestoesDeixaDeForaASugestaoUnicaSemNotaSegura() {
+        ImportacaoSessao sessao = sessaoAberta();
+        String duvidas = """
+                [{"id":"duvida-1","tipo":"EXERCICIO_NAO_RECONHECIDO","termoOriginal":"puxada frent","trechoOriginal":"",
+                "arquivoOrigem":"treino.pdf","ocorrencias":1,"resolvida":false,"respostaEscolhida":null,
+                "sugestoes":[{"termo":"Puxada frontal","referenciaId":"%s","origem":"BIBLIOTECA","nota":0.6}]},
+                {"id":"duvida-2","tipo":"EXERCICIO_NAO_RECONHECIDO","termoOriginal":"remada","trechoOriginal":"",
+                "arquivoOrigem":"treino.pdf","ocorrencias":1,"resolvida":false,"respostaEscolhida":null,
+                "sugestoes":[{"termo":"Remada curvada","referenciaId":"%s","origem":"BIBLIOTECA","nota":null}]}]
+                """.formatted(UUID.randomUUID(), UUID.randomUUID());
+        sessao.atualizarResultados(GRUPO_DE_EXERCICIOS, duvidas, "{}");
+
+        service.aceitarSugestoes(sessao.getId(), sessao.getRevisao());
+
+        // Abaixo de 0,8 (ou sessão antiga sem nota) não é sugestão segura: fica para a pessoa.
+        assertThat(SessaoJson.duvidas(json, sessao)).noneMatch(ImportacaoAssistidaDtos.DuvidaImportacao::resolvida);
+    }
+
+    @Test
     void aceitarSugestoesIgnoraExercicioSemTreinoLer() {
         ImportacaoSessao sessao = sessaoAberta();
         String duvidas = """

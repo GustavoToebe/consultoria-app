@@ -212,7 +212,8 @@ for (const largura of LARGURAS) {
     expect(corpos).toHaveLength(1);
     await page.screenshot({ path: `${PASTA}/assinatura-documento-${largura}.png`, fullPage: true });
 
-    // CENTRAL_INDISPONIVEL: aviso para tentar de novo; a chave é nova (o corpo mudou e houve resposta antes).
+    // CENTRAL_INDISPONIVEL (503): aviso para tentar de novo; a chave é nova só porque o corpo mudou depois do 422.
+    // Daqui em diante a chave se mantém: 5xx e falha de rede não dizem se a Central criou a cobrança.
     await documento.fill('52998224725');
     await expect(documento).toHaveValue('529.982.247-25');
     await assinar.click();
@@ -221,13 +222,13 @@ for (const largura of LARGURAS) {
     expect(chaves[1]).not.toBe(chaves[0]);
     await page.screenshot({ path: `${PASTA}/assinatura-central-fora-${largura}.png`, fullPage: true });
 
-    // Sem conexão: a repetição leva a MESMA chave, para não criar outra cobrança.
+    // Depois do 503 e do sem conexão, a repetição leva a MESMA chave, para não criar outra cobrança.
     await assinar.click();
     await expect(page.getByText(/Sem resposta do servidor/)).toBeVisible();
     await assinar.click();
     await expect(page.getByRole('button', { name: 'Pagar a cobrança em aberto' })).toBeVisible();
+    expect(chaves[2]).toBe(chaves[1]);
     expect(chaves[3]).toBe(chaves[2]);
-    expect(chaves[2]).not.toBe(chaves[1]);
     await page.screenshot({ path: `${PASTA}/assinatura-pendente-${largura}.png`, fullPage: true });
     expect(api.errosDaPagina).toEqual([]);
   });

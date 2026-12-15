@@ -96,10 +96,9 @@ class AlimentosDaImportacaoTest {
         assertThat(porTermo.get("Ricota").sugestoes()).extracting(ResultadoInterpretacao.PropostaSugestao::termo,
                 ResultadoInterpretacao.PropostaSugestao::referenciaId).containsExactly(
                 org.assertj.core.groups.Tuple.tuple("Queijo, ricota", ricota.getId()));
-        // Iogurte: os iogurtes da biblioteca, sem o "(ou pense zero)" puxar outra coisa e sem ir ao catálogo.
-        assertThat(porTermo.get("Iogurte zero lactose (ou pense zero)").sugestoes())
-                .extracting(ResultadoInterpretacao.PropostaSugestao::termo)
-                .containsExactlyInAnyOrder("Iogurte, natural", "Iogurte, natural, desnatado");
+        // Iogurte zero lactose não é o iogurte natural (15/12): nenhum da biblioteca nem do catálogo tem "zero lactose",
+        // então fica "Sem sugestão segura" e a escolha é da pessoa.
+        assertThat(porTermo.get("Iogurte zero lactose (ou pense zero)").sugestoes()).isEmpty();
         assertThat(porTermo.get("Whey").sugestoes()).extracting(ResultadoInterpretacao.PropostaSugestao::referenciaId)
                 .containsExactly(whey.getId());
         assertThat(porTermo.get("Xyzqk Wplm").sugestoes()).isEmpty();
