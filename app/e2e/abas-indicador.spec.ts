@@ -11,15 +11,18 @@ const abrir = (page: Page) => abrirRota(page, {
 }, { largura: 1280, altura: 800, nome: '1280' }, false);
 
 /** Onde está o sublinhado e onde está a aba (em px da página). */
+/** As abas da ficha (dentro de uma aba pode haver outras `Abas`, cada uma com o seu traço). */
+const abasDaFicha = (page: Page) => page.getByRole('tablist').filter({ has: page.getByRole('tab', { name: 'Resumo', exact: true }) });
+
 async function indicadorEAba(page: Page, rotulo: string) {
-  const ind = await page.getByTestId('indicador-das-abas').boundingBox();
+  const ind = await abasDaFicha(page).getByTestId('indicador-das-abas').boundingBox();
   const aba = await page.getByRole('tab', { name: rotulo, exact: true }).boundingBox();
   return { ind, aba };
 }
 
 test('o sublinhado fica sob a aba ativa e desliza até a nova (e só há um)', async ({ page }) => {
   await abrir(page);
-  await expect(page.getByTestId('indicador-das-abas')).toHaveCount(1);
+  await expect(abasDaFicha(page).getByTestId('indicador-das-abas')).toHaveCount(1);
   const confere = async (rotulo: string) => expect.poll(async () => {
     const { ind, aba } = await indicadorEAba(page, rotulo);
     return !!ind && !!aba && Math.abs(ind.x - aba.x) < 1.5 && Math.abs(ind.width - aba.width) < 1.5 && Math.abs(ind.y + ind.height - (aba.y + aba.height)) < 2;
