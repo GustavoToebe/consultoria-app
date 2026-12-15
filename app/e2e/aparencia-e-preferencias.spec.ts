@@ -1,12 +1,14 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
-import { colunasEstaveis, diferencasVizinhas } from './alturasDeColunas';
+import { colunasEstaveis } from './alturasDeColunas';
+import { SOBRA_MAXIMA_NA_BASE } from './sem-faixa-vazia/colunas';
+import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
 
 /**
  * Aparência e preferências (25/11): título igual ao menu, "Restaurar padrão" secundário no cabeçalho com confirmação na tela,
- * cinco seções (Tema e cores, Leitura, Layout, Treino e dados, Navegador) com uma linha por opção, o nome de cada opção uma
+ * cinco seções (Tema e cores, Leitura, Navegador e app (15/12), Layout, Treino e dados) com uma linha por opção, o nome de cada opção uma
  * vez só, temas sem código de cor, prévia da cor de ação inerte, e as seções em colunas empilhadas pela faixa (1 no
  * celular, 2 na normal e na larga, 3 na ultralarga). O aluno vê o mesmo componente numa folha, numa coluna. Menu aberto
  * (o padrão). Capturas só com `E2E_CAPTURAS` (pasta fora do git). Só dados fictícios.
@@ -25,9 +27,9 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const CAPTURAS = process.env.E2E_CAPTURAS;
-const SECOES = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Navegador'];
+const SECOES = ['Tema e cores', 'Leitura', 'Navegador e app', 'Layout', 'Treino e dados'];
 /** O aluno tem também "Treino em andamento" (04/12), depois de Treino e dados; o treinador não muda. */
-const SECOES_DO_ALUNO = ['Tema e cores', 'Leitura', 'Layout', 'Treino e dados', 'Treino em andamento', 'Navegador'];
+const SECOES_DO_ALUNO = ['Tema e cores', 'Leitura', 'Navegador e app', 'Layout', 'Treino e dados', 'Treino em andamento'];
 const BARRA = 'Barra do treino dentro do app';
 /** Linhas que só existem no Android (ou no celular, a Vibração): na web não aparecem, nem desabilitadas. */
 const SO_NO_CELULAR = ['Notificação do treino em andamento', 'Mostrar carga e repetições na tela de bloqueio', 'Botão Concluir série na notificação', 'Aviso de fim do descanso', 'Som do aviso', 'Vibração'];
@@ -39,13 +41,6 @@ const PREVIA_NO_EDITOR = 'Prévia do aluno no editor de séries';
  * ultralarga (3).
  */
 const COLUNAS: Record<number, number> = { 390: 1, 1280: 2, 1366: 2, 1920: 2, 2560: 3, 3440: 3 };
-/**
- * A seção embaixo da qual o "Avisos no celular" cai (a coluna mais baixa pela altura medida, 30/11): em 1 e 2 colunas,
- * Navegador; em 3 (tema | leitura | layout+treino+navegador, medido em 30/11, também em 2560), Leitura. A regra em si é
- * conferida à parte: a peça de cima dos avisos termina antes (ou junto) do fim de todas as outras colunas.
- */
-// 01/12: com a linha "Modo do editor de treino" em Treino e dados, em 3 colunas os avisos caem depois do Layout.
-const VIZINHA_DOS_AVISOS: Record<number, string> = { 1: 'navegador', 2: 'navegador', 3: 'layout' };
 const AVISOS = 'Avisos no celular';
 
 /** A rolagem é da `Tela`, não da página: para caber tudo, a janela cresce na altura (a faixa depende só da largura). */
@@ -88,7 +83,7 @@ async function abrirAjustes(page: Page, largura: number, preferencias: object = 
   });
   await page.goto('/treinador/ajustes');
   await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
-  await expect(secao(page, 'Navegador')).toBeVisible();
+  await expect(secao(page, 'Navegador e app')).toBeVisible();
   if (!pushDemorado) await expect(secao(page, AVISOS)).toBeVisible();
   return errosDaPagina;
 }
@@ -147,18 +142,21 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     const colunas = await colunasEstaveis(page, 'preferencias');
     expect(colunas).toHaveLength(COLUNAS[largura]);
     const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-    const daVizinha = colunas.find((c) => c.pecas.includes(VIZINHA_DOS_AVISOS[COLUNAS[largura]]))!;
-    expect(daVizinha.pecas.at(-1), resumo).toBe('avisos');
-    // A coluna mais baixa: antes dos avisos, a coluna deles terminava antes (ou junto) de todas as outras.
-    const deCima = await caixa(page.getByTestId(`preferencias-${daVizinha.pecas.at(-2)!}`));
-    const fimAntesDosAvisos = deCima.y + deCima.height;
-    for (const outra of colunas.filter((c) => c !== daVizinha)) expect(fimAntesDosAvisos, resumo).toBeLessThanOrEqual(outra.fim + 1);
+    // 15/12: as peças na divisão de menor diferença entre as colunas (`dominio/colunasMedidas`), não mais cada uma na
+    // coluna mais baixa no momento; "Avisos no celular" é só mais uma peça, em alguma coluna.
+    expect(colunas.flatMap((c) => c.pecas), resumo).toContain('avisos');
     const larguraDaColuna = (await caixa(page.getByTestId('preferencias-tema'))).width;
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);
     }
-    // As colunas terminam na mesma linha (09/12: o último cartão de cada uma estica até a base; antes, teto de 200 px).
-    if (COLUNAS[largura] > 1) expect(Math.max(...diferencasVizinhas(colunas)), resumo).toBeLessThanOrEqual(1);
+    // As colunas terminam juntas pela regra das colunas do teste-guarda (15/12: até 24 px; o último cartão só estica com a
+    // diferença pequena, para não ficar com área vazia dentro) e nenhum cartão tem área vazia interna.
+    if (COLUNAS[largura] > 1) {
+      const fins = colunas.map((c) => c.fim);
+      expect(Math.max(...fins) - Math.min(...fins), resumo).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
+      const vazio = await maiorVazioNosCartoes(page, '[data-testid^="preferencias-"] [data-testid="cartao"]');
+      expect(vazio.vazio, `vazio dentro de "${vazio.cartao}" · ${resumo}`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
+    }
 
     // Grades sem buraco (11/12, `dominio/colunasSemBuraco`): em cada linha as opções têm a mesma largura e vão de uma borda à
     // outra da grade, todas as linhas com o mesmo número de opções e todas as opções do grupo com a mesma altura. As
@@ -316,7 +314,11 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   soltar();
   await expect(page.getByRole('switch', { name: 'Avisar quando a atualização de um aluno tiver pontos de atenção' })).toBeChecked();
   const colunas = await colunasEstaveis(page, 'preferencias');
-  expect(colunas.find((c) => c.pecas.includes('navegador'))!.pecas.at(-1)).toBe('avisos');
+  // 15/12: a divisão é refeita com o cartão (a de menor diferença, `dominio/colunasMedidas`); ele entra numa das colunas e
+  // elas continuam terminando juntas.
+  const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
+  expect(colunas.flatMap((c) => c.pecas), resumo).toContain('avisos');
+  expect(Math.max(...colunas.map((c) => c.fim)) - Math.min(...colunas.map((c) => c.fim)), resumo).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -393,7 +395,7 @@ for (const largura of [390, 1280]) {
 
     // Recarregar: tudo continua escolhido.
     await page.reload();
-    await expect(secao(page, 'Navegador')).toBeVisible();
+    await expect(secao(page, 'Navegador e app')).toBeVisible();
     expect(await gravadas(page)).toMatchObject(esperado);
     await expect(page.getByRole('group', { name: 'Variações de tom' }).getByRole('radio', { name: 'Oceano', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('radio', { name: 'Personalizada. #1E3A8A', exact: true })).toHaveAttribute('aria-checked', 'true');
@@ -491,7 +493,7 @@ for (const largura of [390, 1280]) {
     await page.goto('/aluno/conta');
     await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
     const folha = page.getByRole('dialog', { name: 'Aparência e preferências' });
-    await expect(secao(folha, 'Navegador')).toBeVisible();
+    await expect(secao(folha, 'Navegador e app')).toBeVisible();
 
     const xs: number[] = [];
     const ys: number[] = [];

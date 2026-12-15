@@ -319,7 +319,7 @@ for (const largura of [390, 1280]) {
   test.describe(`Avisos no celular em ${largura} px`, () => {
     test('chave desligada: não aparece e não consulta', async ({ page }) => {
       const api = await abrirAjustes(page, largura, false);
-      await expect(page.getByRole('heading', { name: 'Navegador', level: 2 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
       await expect(page.getByRole('switch', { name: ROTULO_DO_PUSH })).toHaveCount(0);
       expect(api.pedidos.filter((p) => p.caminho === '/eu/preferencias-de-push')).toEqual([]);
     });
@@ -346,7 +346,7 @@ for (const largura of [390, 1280]) {
 
 test('Avisos no celular: sem ALUNO_SENSIVEL_LER não aparece', async ({ page }) => {
   const api = await abrirAjustes(page, 1280, true, {}, ALTERAR.filter((p) => p !== 'ALUNO_SENSIVEL_LER'));
-  await expect(page.getByRole('heading', { name: 'Navegador', level: 2 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
   await expect(page.getByRole('switch', { name: ROTULO_DO_PUSH })).toHaveCount(0);
   expect(api.pedidos.filter((p) => p.caminho === '/eu/preferencias-de-push')).toEqual([]);
 });

@@ -96,7 +96,7 @@ function dietasP06() {
 /** Adiciona um alimento da biblioteca na opção aberta e ajusta a quantidade (o item entra aberto com a porção base). */
 async function adicionarAlimento(page: Page, nome: string, quantidade: number): Promise<void> {
   await page.getByTestId('novo-alimento').click();
-  await page.getByRole('button', { name: `Escolher ${nome}`, exact: true }).click();
+  await page.getByRole('option', { name: new RegExp(`^${nome},`) }).click();
   const aberto = page.getByTestId('alimento-aberto');
   await expect(aberto).toBeVisible();
   await aberto.getByLabel('Quantidade', { exact: true }).fill(String(quantidade));
@@ -167,7 +167,7 @@ test('P06 — Refeição com substituições', async ({ page }) => {
   });
 
   await page.getByTestId('novo-alimento').click();
-  const escolherAzeite = page.getByRole('button', { name: `Escolher ${azeite.nome}`, exact: true });
+  const escolherAzeite = page.getByRole('option', { name: new RegExp(`^${azeite.nome},`) });
   await expect(escolherAzeite).toBeVisible();
   await g.quadro({
     passo: 'escolher-alimento',
@@ -225,7 +225,7 @@ test('P06 — Refeição com substituições', async ({ page }) => {
   // Primeiro alimento da substituição com o toque registrado; os demais entram fora de quadro.
   const [primeiro, ...resto] = opcaoC.itens;
   await page.getByTestId('novo-alimento').click();
-  const escolherPrimeiro = page.getByRole('button', { name: `Escolher ${primeiro.nome}`, exact: true });
+  const escolherPrimeiro = page.getByRole('option', { name: new RegExp(`^${primeiro.nome},`) });
   await expect(escolherPrimeiro).toBeVisible();
   await g.quadro({
     passo: 'escolher-alimento-da-substituicao',
