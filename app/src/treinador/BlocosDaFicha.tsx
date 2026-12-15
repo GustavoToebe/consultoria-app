@@ -78,10 +78,10 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
     <View style={[estilos.aba, { maxWidth: maximo }]}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
       {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, o
-          Histórico de lesões (24/11; em três, ele fica no meio). O embrulho fica sempre (a parte "tudo" sempre desenha), para
+          Histórico de lesões (24/11; em três, ele fica no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre (a parte "tudo" sempre desenha), para
           não remontar ao entrar na edição. */}
       {abaixoDasColunas(arranjo, blocos).map((b) => (
-        <View key={b} style={{ maxWidth: teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
+        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
       ))}
       {!colunas ? ordemNumaColuna(blocos).map((p) => (
         p === 'lesoesAtivas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="ativas" />

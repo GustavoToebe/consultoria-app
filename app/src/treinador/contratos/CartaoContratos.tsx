@@ -280,7 +280,8 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
       </View>
     );
     return medido(
-      <View style={estilos.mestreDetalhe}>
+      // `colunasLivres`: a lista e o contrato acabam em alturas diferentes (4.10); o guarda não cobra que terminem juntos.
+      <View style={estilos.mestreDetalhe} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         <View style={estilos.colunaLista}>
           <Cartao cabecalho={cabecalhoDaLista}>
             <View style={estilos.listaMestre}>
