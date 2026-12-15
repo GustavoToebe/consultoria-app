@@ -7,7 +7,8 @@ import { fixarHoje } from './aluno';
 
 /**
  * Assinatura e faturas em página única (14/12; `docs/planos/assinatura-e-faturas-pagina-unica-14-12.md`): sem abas, quatro
- * seções em duas linhas 2/3 + 1/3 da mesma altura, empilhadas no estreito; os `?aba=` antigos levam à seção. Só dados fictícios.
+ * seções em duas colunas independentes 2/3 + 1/3 (15/12, `assinatura-e-faturas-ajustes-15-12.md`), empilhadas no estreito;
+ * os `?aba=` antigos levam à seção. Só dados fictícios.
  */
 
 const CONTA: MinhaConta = {
@@ -78,7 +79,8 @@ test('1280: página única sem abas, quatro seções, Consumo uma vez só e a as
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(0);
   const h2 = (await page.getByRole('heading', { level: 2 }).allTextContents()).map((t) => t.trim());
-  expect(h2).toEqual(['Sua assinatura', 'Consumo do plano', 'Faturas', 'Cadastro']);
+  // Ordem de leitura das colunas independentes: a da esquerda inteira, depois a da direita.
+  expect(h2).toEqual(['Sua assinatura', 'Faturas', 'Consumo do plano', 'Cadastro']);
   await expect(page.getByText('Consumo do plano')).toHaveCount(1);
   const assinatura = secao(page, 'assinatura');
   await expect(assinatura.getByText('Gratuito', { exact: true })).toBeVisible();
@@ -167,18 +169,20 @@ test('1280: Cadastro com subtítulos de bloco, contatos com copiar, "Principal" 
   expect(await page.evaluate(() => (window as unknown as { mailtos: string[] }).mailtos[0])).toMatch(/^mailto:suporte@overtraining\.app/);
 });
 
-test('1280: Faturas e Cadastro com a mesma altura; o Consumo com a altura do conteúdo, a diferença no fim da coluna', async ({ page }) => {
+test('1280: duas colunas independentes 2/3 + 1/3, vão fixo, cada cartão na altura do conteúdo', async ({ page }) => {
   await abrir(page, '/treinador/minha-conta', 1280);
-  for (const [principal, apoio] of [['assinatura', 'consumo'], ['faturas', 'cadastro']]) {
-    const a = await caixa(secao(page, principal).getByTestId('cartao').first());
-    const b = await caixa(secao(page, apoio).getByTestId('cartao').first());
-    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
-    expect(b.x).toBeGreaterThan(a.x + a.width);
-    expect(a.width / b.width).toBeGreaterThan(1.8);
-    expect(a.width / b.width).toBeLessThan(2.2);
-    if (apoio === 'cadastro') expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(1);
-    else expect(b.height).toBeLessThanOrEqual(a.height + 1);
-  }
+  const c = Object.fromEntries(await Promise.all(['assinatura', 'consumo', 'faturas', 'cadastro']
+    .map(async (id) => [id, await caixa(secao(page, id).getByTestId('cartao').first())] as const)));
+  // Assinatura e Faturas à esquerda, Consumo e Cadastro à direita, as duas colunas começando juntas.
+  expect(Math.abs(c.assinatura.y - c.consumo.y)).toBeLessThanOrEqual(1);
+  expect(c.consumo.x).toBeGreaterThan(c.assinatura.x + c.assinatura.width);
+  expect(c.assinatura.width / c.consumo.width).toBeGreaterThan(1.8);
+  expect(c.assinatura.width / c.consumo.width).toBeLessThan(2.2);
+  expect(Math.abs(c.faturas.x - c.assinatura.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(c.cadastro.x - c.consumo.x)).toBeLessThanOrEqual(1);
+  // O mesmo vão (24) entre os cartões de cada coluna: o Cadastro sobe junto do Consumo, não espera a linha da Assinatura.
+  expect(c.faturas.y - (c.assinatura.y + c.assinatura.height)).toBeCloseTo(24, 0);
+  expect(c.cadastro.y - (c.consumo.y + c.consumo.height)).toBeCloseTo(24, 0);
 });
 
 test('1280: Consumo em mini cartões lado a lado, "Sem limite" como selo sob o número e "Atualizado em" logo abaixo, sem vazio', async ({ page }) => {
@@ -210,11 +214,14 @@ test('1280: Consumo em mini cartões lado a lado, "Sem limite" como selo sob o n
 
 test('390: tudo empilha na ordem assinatura, consumo, faturas e cadastro', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, '/treinador/minha-conta', 390, 844);
-  const caixas = await Promise.all(['assinatura', 'consumo', 'faturas', 'cadastro'].map((id) => caixa(secao(page, id))));
-  for (let i = 1; i < caixas.length; i++) {
-    expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThanOrEqual(1);
-    expect(caixas[i].y).toBeGreaterThanOrEqual(caixas[i - 1].y + caixas[i - 1].height);
-  }
+  // Espera o layout assentar (a grade do Consumo mede a largura antes de montar as linhas).
+  await expect(async () => {
+    const caixas = await Promise.all(['assinatura', 'consumo', 'faturas', 'cadastro'].map((id) => caixa(secao(page, id))));
+    for (let i = 1; i < caixas.length; i++) {
+      expect(Math.abs(caixas[i].x - caixas[0].x)).toBeLessThanOrEqual(1);
+      expect(caixas[i].y).toBeGreaterThanOrEqual(caixas[i - 1].y + caixas[i - 1].height);
+    }
+  }).toPass({ timeout: 10_000 });
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sobra).toBeLessThanOrEqual(0);
   expect(errosDaPagina).toEqual([]);

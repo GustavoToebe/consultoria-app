@@ -82,7 +82,7 @@ export function SuaAssinatura({ conta, aoAtualizar }: { conta: MinhaConta | null
   const { testeEncerrado } = useSessao();
   const oferecer = oferecerPlanos({ situacaoComercial: conta?.contratacao.situacaoComercial, testeEncerrado, contaExiste: conta !== null });
   return (
-    <View style={[estilos.coluna, estilos.cresce]}>
+    <View style={estilos.coluna}>
       {conta ? <CartaoAssinatura conta={conta} testeEncerrado={testeEncerrado} semAdicionais={oferecer && (conta.contratacao.adicionais ?? []).length === 0} /> : null}
       {oferecer ? <CartaoAssinar conta={conta} recarregarConta={aoAtualizar} /> : null}
     </View>
@@ -95,7 +95,7 @@ function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: Min
   const adicionais = c.adicionais ?? [];
   const teste = textoDoTeste(c, testeEncerrado);
   return (
-    <Cartao titulo="Sua assinatura" preencher style={estilos.cresce}>
+    <Cartao titulo="Sua assinatura">
       <View style={estilos.planoESelo}>
         <Texto variante="titulo">{c.planoNome ?? SEM_DADO}</Texto>
         <Selo texto={situacao.texto} tipo={situacao.tipo} />
@@ -130,7 +130,7 @@ function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: Min
 /** Seção sem os dados comerciais ainda (404: consultoria em teste, antes de assinar). */
 export function SemContaAinda({ titulo }: { titulo: string }) {
   return (
-    <Cartao titulo={titulo} preencher style={estilos.cresce}>
+    <Cartao titulo={titulo}>
       <Vazio titulo="Conta ainda não disponível" texto="Os dados comerciais aparecem aqui depois que você assinar um plano, em Sua assinatura." />
     </Cartao>
   );
@@ -259,7 +259,7 @@ export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta; aoAtu
     });
   }
   return (
-    <Cartao titulo="Faturas" preencher style={estilos.cresce}
+    <Cartao titulo="Faturas"
       acoes={(
         <View style={estilos.selos}>
           {resumo.vencidas > 0 ? <Selo texto={`${resumo.vencidas} ${resumo.vencidas === 1 ? 'vencida' : 'vencidas'}`} tipo="perigo" /> : null}
@@ -290,7 +290,7 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
   // Sem um endereço de suporte válido o botão não aparece (nada que não leve a lugar nenhum).
   const suporte = mailtoDoSuporte(CONTATO_DO_SUPORTE) ? CONTATO_DO_SUPORTE : null;
   return (
-    <Cartao titulo="Cadastro" preencher style={estilos.cresce}
+    <Cartao titulo="Cadastro"
       rodape={suporte ? (
         <View style={estilos.direita}>
           <Botao rotulo="Falar com o suporte" rotuloAcessivel="Falar com o suporte (abre o seu e-mail)" tipo="secundario"
