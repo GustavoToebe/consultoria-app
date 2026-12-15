@@ -76,8 +76,8 @@ const medir = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => {
       && unidade.scrollWidth <= unidade.clientWidth + 1 && ru.right <= dentroDir + 0.5 && rn.left >= dentroEsq - 0.5 && rc.height <= 56,
   };
 });
-/** Largura da caixa de reps (o campo de reps não tem a unidade colada: a caixa é o pai direto). */
-const largura = (campo: Locator) => campo.evaluate((el: HTMLElement) => Math.round(el.parentElement!.getBoundingClientRect().width * 10) / 10);
+/** Largura da caixa de reps (15/12: o "reps" é colado ao número como o "kg"; a caixa é o avô do campo). */
+const largura = (campo: Locator) => campo.evaluate((el: HTMLElement) => Math.round(el.parentElement!.parentElement!.getBoundingClientRect().width * 10) / 10);
 
 /** Número e unidade inteiros, sem quebra, a unidade logo depois do número, e a caixa da carga com a largura da de reps (±1 px). */
 async function conferirCaixa(page: Page, campo: Locator, n: number, nome: string) {
