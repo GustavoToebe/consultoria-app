@@ -7,9 +7,9 @@ import { alterarMarca } from '../../api/rotas';
 import { FormContato } from './FormContato';
 
 /**
- * Redes sociais do Contato (26/11; desde 27/11 em `FormContato`, fora da Marca): a peça no modo edição com só as redes salvas,
+ * Redes sociais do Contato (26/11; desde 27/11 em `FormContato`, fora da Marca; desde 15/12 em `RedesDoContato`): só as redes salvas,
  * o erro 422 na rede certa, remover uma rede salva conta como alteração (aparece o "Salvar contato") e o PUT leva as oito
- * chaves, com a removida em branco, e o resto da consultoria como está gravado. A peça (`ui/RedesSociais`, testada à parte)
+ * chaves, com a removida em branco, e o resto da consultoria como está gravado. A peça (`RedesDoContato`, coberta no e2e `redes-sociais`)
  * e o resto da tela viram nós mínimos; só dados fictícios.
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
@@ -35,10 +35,10 @@ jest.mock('../../ui/Botao', () => ({
   Botao: ({ rotulo, aoTocar }: { rotulo: string; aoTocar: () => void }) => h(require('react-native').Pressable, { accessibilityLabel: rotulo, onPress: aoTocar }),
 }));
 // A peça vira: um botão "Remover <rede>" por rede adicionada (tira a chave, como a peça) e o erro de cada rede como texto.
-jest.mock('../../ui/RedesSociais', () => ({
-  RedesSociais: ({ modo, redesPermitidas, valores, aoMudar, erros }: {
-    modo: string; redesPermitidas: string[]; valores: Record<string, string>; aoMudar: (v: Record<string, string>) => void; erros?: Record<string, string>;
-  }) => h(require('react-native').View, { testID: 'redes', accessibilityHint: `${modo}|${redesPermitidas.join(',')}` },
+jest.mock('./RedesDoContato', () => ({
+  RedesDoContato: ({ redesPermitidas, valores, aoMudar, erros }: {
+    redesPermitidas: string[]; valores: Record<string, string>; aoMudar: (v: Record<string, string>) => void; erros?: Record<string, string>;
+  }) => h(require('react-native').View, { testID: 'redes', accessibilityHint: redesPermitidas.join(',') },
     redesPermitidas.filter((r) => valores[r] !== undefined).map((r) => h(require('react-native').View, { key: r },
       h(require('react-native').Pressable, { accessibilityLabel: `Remover ${r}`, onPress: () => { const { [r]: _tirada, ...resto } = valores; aoMudar(resto); } }),
       h(require('react-native').TextInput, { accessibilityLabel: `Campo ${r}`, value: valores[r], onChangeText: (t: string) => aoMudar({ ...valores, [r]: t }) }),
@@ -66,9 +66,9 @@ const textos = (raiz: ReactTestRenderer) => raiz.root.findAllByType(require('rea
 
 beforeEach(() => salvarApi.mockReset());
 
-it('a peça abre em edição com as oito redes permitidas e só as salvas adicionadas; nada por salvar', () => {
+it('a peça recebe as oito redes permitidas e só as salvas adicionadas; nada por salvar', () => {
   const raiz = montar();
-  expect(raiz.root.findByProps({ testID: 'redes' }).props.accessibilityHint).toBe('edicao|instagram,tiktok,youtube,facebook,linkedin,telegram,x,site');
+  expect(raiz.root.findByProps({ testID: 'redes' }).props.accessibilityHint).toBe('instagram,tiktok,youtube,facebook,linkedin,telegram,x,site');
   expect(toque(raiz, 'Remover instagram')).toHaveLength(1);
   expect(toque(raiz, 'Remover site')).toHaveLength(1);
   expect(toque(raiz, 'Remover tiktok')).toHaveLength(0);
