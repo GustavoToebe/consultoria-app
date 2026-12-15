@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { AlternativaDeExercicio, Configuracao, ExercicioPlano, MedidaDeCardio } from '../../api/tipos';
 import { descreverSeries } from '../../dominio/agrupamento';
 import { resumoDosExtras } from '../../dominio/camposDaSerie';
+import { linhaDoExercicio } from '../../dominio/inspetorDoTreino';
 import { blocoContinuo, resumoDaLista } from '../../dominio/cardio';
 import { MODALIDADES } from '../../dominio/modalidades';
 import { erroDaCadencia, erroDaIsometria, normalizarCadencia, temCadenciaEIsometria, textoExecucao } from '../../dominio/execucaoDoExercicio';
@@ -109,7 +110,8 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   const unidade = useUnidadeDeCarga();
   // Cardio: um resumo só, o da lista ("SIT · 6 × 30 s · ~25 min", "2 blocos · ~30 min"); cada série é um bloco (D1).
   const resumoDoCardio = cardio ? resumoDaLista(e.series.map((s) => s.cardio ?? blocoContinuo())) : null;
-  const resumo = resumoDoCardio ? [resumoDoCardio] : descreverSeries(e.series, p.config, unidade);
+  // Na leitura, a linha da lista ("4 séries: 1 Aq, 3 WS"), não a descrição crua "1x10 a 15 - Aquecimento" (pedido de 14/12).
+  const resumo = resumoDoCardio ? [resumoDoCardio] : p.leitura ? [linhaDoExercicio(e, p.config)] : descreverSeries(e.series, p.config, unidade);
   const execucao = textoExecucao(e);
   const mudar = (parcial: Partial<ExercicioPlano>) => p.aoMudar({ ...e, ...parcial });
   // Estado do exercício na faixa, pela mesma validação da publicação, ao vivo (protótipo de 30/10).
