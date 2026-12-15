@@ -74,14 +74,14 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
   await page.goto(EXERCICIO);
   await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('40');
   // Com a WS pendente o Back off é uma linha fechada da sanfona (15/12): a sugestão vem na prévia dela ("~32 kg").
-  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, ~32 kg\b/);
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   // O aviso só aparece com carga digitada na WS e sem o ✓ (25/11).
   await expect(page.getByText(AVISO_DO_MARCAR, { exact: true })).toHaveCount(0);
 
   // Carga digitada sem o ✓ não conta: o Back off segue partindo da base do dia, e o aviso aparece na WS.
   await peso(page, 1).fill('50');
   await expect(page.getByText(AVISO_DO_MARCAR, { exact: true })).toHaveCount(1);
-  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, ~32 kg\b/);
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   await expect(peso(page, 2)).toHaveCount(0);
 
   // Com o ✓ a WS passa a valer: 80% de 50 kg (e a sanfona abre o Back off, a primeira não feita).
@@ -96,7 +96,7 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
   // Desmarcar a WS tira a carga da conta de novo (e a WS volta a ser a aberta; o Back off fecha com a prévia de antes).
   await fazerSerie(page, 1);
   await expect(marcar(page, 1)).not.toBeChecked();
-  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, ~32 kg\b/);
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   expect(api.errosDaPagina).toEqual([]);
 });
 

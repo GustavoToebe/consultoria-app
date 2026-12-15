@@ -172,6 +172,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const [comoFazerAberto, abrirComoFazer] = useState(false);
   // Sanfona das séries: a aberta é a primeira não feita, ou a pendente que o aluno tocou para registrar fora de ordem.
   const [focoUid, setFocoUid] = useState<string | null>(null);
+  // A série feita em edição ("Editando"): é a única aberta enquanto durar; abrir outra encerra a edição (o digitado já está gravado).
+  const [editandoUid, setEditandoUid] = useState<string | null>(null);
   const [notaAberta, setNotaAberta] = useState(false);
   // O toque no "Nota" com o campo aberto chega depois do blur, que já fechou (e salvou): não reabre logo em seguida.
   const notaFechadaEm = useRef(0);
@@ -206,7 +208,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const ativa = indiceDaSerieAtiva(e.series, feita);
   // O foco só vale enquanto a série tocada segue pendente: ao marcá-la, a sanfona volta para a primeira não feita.
   const focada = focoUid ? e.series.findIndex((s) => s.uid === focoUid && !feita(s.uid)) : -1;
-  const aberta = focada >= 0 ? focada : ativa;
+  const editada = editandoUid ? e.series.findIndex((s) => s.uid === editandoUid && feita(s.uid)) : -1;
+  const aberta = editada >= 0 ? editada : focada >= 0 ? focada : ativa;
+  const abrirSerie = (uid: string) => { setEditandoUid(null); setFocoUid(uid); };
   const passo = passoDaCarga(e, p.config.arredondamentoKg);
   const semCarga = e.unidade === 'nenhuma';
   const cardio = ehExercicioDeCardio(e);
@@ -293,7 +297,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         numero={i + 1}
         feita={feita(c.serie.uid)}
         ativa={i === aberta}
-        aoAbrir={() => setFocoUid(c.serie.uid)}
+        aoAbrir={() => abrirSerie(c.serie.uid)}
         ultimaDoExercicio={feitas === e.series.length - 1}
         emBlocos={emBlocos}
         aoMarcar={(concluida) => p.aoRegistrar(c.serie.uid, { carga: null, repeticoes: null, concluida })}
@@ -315,7 +319,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         execucao={p.chaveDaExecucao(c.serie.uid)}
         anterior={anterior(i)}
         ativa={i === aberta}
-        aoAbrir={() => setFocoUid(c.serie.uid)}
+        aoAbrir={() => abrirSerie(c.serie.uid)}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
         aoCancelarPausa={p.aoCancelarPausa}
@@ -332,7 +336,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         seriesDoExercicio={e.series}
         descansoNaSerie={p.descansoNaSerie ?? true}
         aberta={i === aberta}
-        aoAbrir={() => setFocoUid(c.serie.uid)}
+        aoAbrir={() => abrirSerie(c.serie.uid)}
+        aoEditar={(editando) => setEditandoUid(editando ? c.serie.uid : null)}
         registro={p.registroDe(c.serie.uid)}
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}

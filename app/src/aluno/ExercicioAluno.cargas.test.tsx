@@ -22,7 +22,7 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
  * sem kg digitado, grava a sugestão (`dominio/marcarSerie`). O digitado antes do ✓ vai para o rascunho (`rascunhos`).
  *
  * Sanfona (15/12): só a série aberta (a primeira não feita, ou a pendente tocada) tem campos; as outras pendentes são uma
- * linha fechada ("Série 2, Back off, ~32 kg · 6 a 8 reps, abrir para registrar"). Os localizadores de campo e do ✓ abrem a
+ * linha fechada ("Série 2, Back off, cerca de 32 kg · 6 a 8 reps, abrir para registrar"). Os localizadores de campo e do ✓ abrem a
  * série antes (`abrirSerie`, o toque do aluno na linha fechada), então cada leitura vê o campo de verdade.
  */
 // Cada ícone vira um elemento com o nome dele (o teste do aviso confere que o alvo saiu).
@@ -255,6 +255,8 @@ async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40
       const ph = campoDoPeso(n).props.placeholder as string | undefined;
       return ph && ph !== '—' ? ph : null;
     },
+    /** A sugestão da série `n` lida na linha fechada ("cerca de 33,5 kg"), sem abri-la: abrir encerraria a edição de outra série. */
+    sugestaoDaFechada: (n: number) => (linhaFechada(arvore, n)?.props.accessibilityLabel as string | undefined)?.match(/cerca de ([\d.,]+) kg/)?.[1] ?? null,
     /** O aviso do N6 está na tela? */
     avisoSemCarga: () => JSON.stringify(arvore.toJSON()).includes(AVISO_SEM_CARGA),
     caixaDaBase: () => arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith('Carga de trabalho de hoje') && typeof x.props.onChangeText === 'function')[0]!.props.value as string,
@@ -347,6 +349,20 @@ describe('B1 · o Back off acompanha a WS? (cartão real, estado por estado)', (
     expect(t.controle.gravacoes.at(-1)).toMatchObject({ serieUid: 'w', dados: { carga: 50, concluida: true } });
     expect(t.peso(1)).toBe('50');
     expect(t.sugestao(2)).toBe('40'); // 80% de 50
+  });
+
+  it('um cartão aberto por vez: com a série 1 em "Editando" a 2 fica em linha fechada, e abrir a 2 encerra a edição sem perder o digitado', async () => {
+    const t = await montar(treino(ws('w'), backOff('b1')));
+    await t.fazer(1, '42');
+    expect(t.linhaFechada(2)).toBeUndefined(); // a 2 é a aberta da vez
+    await t.tocar('Editar série 1');
+    expect(t.linhaFechada(2)).toBeDefined(); // a edição tomou o lugar de aberta
+    await t.digitarPeso(1, '50');
+    expect(t.controle.registros.get('w')).toMatchObject({ carga: 50, concluida: true });
+    await Renderer.act(async () => t.linhaFechada(2)!.props.onPress());
+    expect(t.linhaFechada(2)).toBeUndefined(); // a 2 abriu
+    expect(JSON.stringify(t.arvore.toJSON())).not.toContain('Editando a série 1'); // a 1 voltou a linha resumida
+    expect(t.controle.registros.get('w')).toMatchObject({ carga: 50, concluida: true });
   });
 
   it('(3b) desmarcar o ✓ da WS mantém a carga na caixa, mas o Back off volta à base do dia (decisão de 31/10)', async () => {
@@ -540,11 +556,11 @@ describe('B1 · gravação ASSÍNCRONA (como no app): o que a caixa mostra entre
     t.adiar();
     await t.digitarPeso(1, '50');
     expect(t.peso(1)).toBe('50');
-    expect(t.sugestao(2)).toBe('33,5'); // o Back off ainda não viu a WS nova (a conta usa só o gravado)
+    expect(t.sugestaoDaFechada(2)).toBe('33,5'); // o Back off ainda não viu a WS nova (a conta usa só o gravado)
     expect(t.controle.gravacoes.at(-1)).toMatchObject({ serieUid: 'w', dados: { carga: 50, concluida: true } });
     await t.liberar();
     expect(t.peso(1)).toBe('50');
-    expect(t.sugestao(2)).toBe('40');
+    expect(t.sugestaoDaFechada(2)).toBe('40');
   });
 
   it('(3-assíncrono-b) duas teclas seguidas antes de a gravação terminar: grava 50, nunca 420', async () => {
@@ -572,10 +588,10 @@ describe('B1 · gravação ASSÍNCRONA (como no app): o que a caixa mostra entre
     await t.digitarPeso(1, `${t.peso(1)}0`);
     await t.liberarUm(); // chega a gravação do "5"
     expect(t.peso(1)).toBe('50');
-    expect(t.sugestao(2)).toBe('4'); // o Back off acompanha o gravado (80% de 5 = 4), como antes
+    expect(t.sugestaoDaFechada(2)).toBe('4'); // o Back off acompanha o gravado (80% de 5 = 4), como antes
     await t.liberarUm(); // chega a do "50"
     expect(t.peso(1)).toBe('50');
-    expect(t.sugestao(2)).toBe('40');
+    expect(t.sugestaoDaFechada(2)).toBe('40');
     expect(t.controle.registros.get('w')?.carga).toBe(50);
   });
 
@@ -686,7 +702,7 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
   it('a sugestão fica apagada dentro do campo (sem legenda "sugerido") e na prévia da linha fechada; some quando a série é feita', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
     // A série 2 fechada antecipa a sugestão na prévia, com a mesma conta do campo.
-    expect(t.linhaFechada(2)!.props.accessibilityLabel).toBe('Série 2, BACK_OFF, ~32 kg · 6 a 8 reps, abrir para registrar');
+    expect(t.linhaFechada(2)!.props.accessibilityLabel).toBe('Série 2, BACK_OFF, cerca de 32 kg · 6 a 8 reps, abrir para registrar');
     expect([t.sugestao(1), t.sugestao(2)]).toEqual(['40', '32']);
     expect(textos(t)).not.toContain('sugerido');
     await t.fazer(1, '42');

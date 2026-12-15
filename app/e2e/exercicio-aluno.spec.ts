@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { abrirSerie, fixarHoje, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
+import { abrirSerie, fixarHoje, linhaFechada, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
 import { json, simularApi } from './api-falsa';
 import type { RegistroEnvio } from '../src/api/tipos';
 
@@ -51,6 +51,14 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await expect(faltam(20)).toBeVisible();
   await expect(page.getByText('Feito até agora: 8 reps', { exact: true })).toBeVisible();
   await expect(page.getByText('Falta o rest-pause para concluir.', { exact: true })).toBeVisible();
+  // Revisão de 15/12: a série com etapa parcial, recolhida, diz o andamento; abrir de novo devolve o cartão como estava.
+  await abrirSerie(page, 1);
+  // O foco do teclado vai para o cabeçalho da série que abriu (o botão que tinha o foco sumiu ao recolher).
+  await expect(page.getByLabel('Série 1 aberta', { exact: true })).toBeFocused();
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/1 de 2 etapas feitas/);
+  await abrirSerie(page, 2);
+  await expect(page.getByLabel('Série 2 aberta', { exact: true })).toBeFocused();
+  await expect(page.getByText('Falta o rest-pause para concluir.', { exact: true })).toBeVisible();
   // O peso dado na etapa inicial preenche o rest-pause, que ainda estava vazio.
   await expect(page.getByRole('textbox', { name: 'Peso, rest-pause da série 2, em quilos', exact: true })).toHaveValue('42');
 
@@ -76,6 +84,9 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await etapaInicial.click();
   await expect(etapaInicial).not.toBeChecked();
   await expect(pular).toHaveCount(0);
+  // Depois de recolher e reabrir a série (o cartão é remontado), o que estava digitado não sobrevive ao desfazer: digita de novo.
+  await page.getByRole('textbox', { name: 'Peso, etapa inicial da série 2, em quilos', exact: true }).fill('42');
+  await page.getByRole('textbox', { name: 'Repetições feitas, etapa inicial da série 2', exact: true }).fill('8');
   await etapaInicial.click();
   await expect(etapaInicial).toBeChecked();
   await expect(faltam(20)).toBeVisible();

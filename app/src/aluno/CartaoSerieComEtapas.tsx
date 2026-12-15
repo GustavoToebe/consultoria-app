@@ -31,6 +31,7 @@ import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { Texto } from '../ui/Texto';
 import { CartaoDaSerie } from './CartaoDaSerie';
+import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
 import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
 import { PainelDoCheck } from './PainelDoCheck';
@@ -82,6 +83,7 @@ export function CartaoSerieComEtapas(p: Props) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const emPrevia = useEmPrevia();
+  const alvoDoFoco = useFocoAoAbrir(!!p.ativa);
   // O último registro montado aqui (com a execução dele): a prop pode atrasar o salvamento e a próxima etapa nasceria do dado velho.
   const ultimoLocal = useRef<UltimoLocalDeEtapas | null>(null);
   const s = p.calculada.serie;
@@ -140,16 +142,20 @@ export function CartaoSerieComEtapas(p: Props) {
     }
   };
 
+  // Etapa parcial recolhida: o andamento ("1 de 2 etapas feitas") vem antes da estrutura, para não parecer que nada foi feito.
+  const feitasAteAgora = etapas.filter((e) => e.situacao === 'FEITA').length;
+  const previaDaFechada = [feitasAteAgora > 0 ? `${feitasAteAgora} de ${quantas} ${cluster ? (quantas === 1 ? 'bloco feito' : 'blocos feitos') : (quantas === 1 ? 'etapa feita' : 'etapas feitas')}` : null, estruturaDaSerie(s, p.metodologia)].filter(Boolean).join(' · ');
   if (!feita && !p.ativa && p.aoAbrir) {
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
-        <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={estruturaDaSerie(s, p.metodologia)} aoAbrir={p.aoAbrir} />
+        <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={previaDaFechada} aoAbrir={p.aoAbrir} />
       </CartaoDaSerie>
     );
   }
 
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={!!p.ativa}>
+      <AlvoDoFoco ref={alvoDoFoco} rotulo={`Série ${p.numero} aberta`} />
       <CabecalhoDaSerie numero={p.numero} tipo={selos.tipo} tecnica={selos.tecnica} registro={seloDaSerieComEtapas(feita, etapas, quantas)} agora={agora} />
       <MetaDaSerie texto={estruturaDaSerie(s, p.metodologia)} />
       {p.cargaIlegivel ? <Texto numerico variante="pequeno">{TEXTO_CARGA_ILEGIVEL}</Texto> : null}
