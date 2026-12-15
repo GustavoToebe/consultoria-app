@@ -47,7 +47,7 @@ function escolhaDaLinha(d: DuvidaImportacao, emEdicao: boolean): Escolha | null 
  * Ação do termo como controle segmentado (10/12): "Usar sugestão | Corrigir | Manter como está", na trilha do `Escolha`
  * (`coresDoSegmento`: a escolhida sobe com o contorno forte). Cada parte é um botão com `aria-pressed` e não um rádio:
  * cada toque grava na API, então mover o foco pelas setas não pode responder. O nome acessível diz o termo ("Usar Supino
- * inclinado para sup inc"). Sem sugestão, a parte "Usar sugestão" não aparece (a coluna Sugestão diz "Sem sugestão").
+ * inclinado para sup inc"). Sem sugestão, a parte "Usar sugestão" não aparece (a coluna Sugestão diz "Sem sugestão segura").
  */
 function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoCorrigir, aoManter }: {
   d: DuvidaImportacao;
@@ -172,7 +172,7 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
       render: (d) => {
         if (d.resolvida) return <Texto cor={corDaLinha(d)}><Texto variante="suave">Ficou como: </Texto>{d.respostaEscolhida ?? '—'}</Texto>;
         const melhor = melhorSugestao(d);
-        return melhor ? <Texto style={estilos.termo}>{melhor.termo}</Texto> : <Texto variante="suave">Sem sugestão</Texto>;
+        return melhor ? <Texto style={estilos.termo}>{melhor.termo}</Texto> : <Texto variante="suave">Sem sugestão segura</Texto>;
       },
     },
     {

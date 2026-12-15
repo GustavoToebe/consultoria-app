@@ -13,6 +13,7 @@ import type {
   ModoProcessamentoResumo,
   SessaoDetalhe,
   SessaoListaItem,
+  SugestaoDuvida,
   TipoDuvida,
 } from '../servicos/importacaoAssistida';
 import type { TipoSelo } from '../ui/Selo';
@@ -512,23 +513,35 @@ export function textoDaLeitura(leitura?: LeituraEmAndamento | null): string | nu
 }
 
 /**
- * Dúvidas de exercício ou alimento que o "Aceitar todas as sugestões" resolve: ainda abertas e com uma única sugestão,
- * ligada a um item da biblioteca, de exercício só com `TREINO_LER` e de alimento só com `DIETA_LER` (a regra de
- * `ImportacaoAssistidaService.aceitarSugestoes`, que confere de novo). Várias sugestões, só da IA ou nenhuma ficam para a
- * pessoa escolher: é esta contagem que vai no botão.
+ * Nota mínima de uma sugestão segura (espelho de `ConfiancaDaSugestao.SEGURA` da API, 15/12): o servidor só manda
+ * sugestão com essa nota; abaixo dela (ou sessão antiga, sem nota) a tela diz "Sem sugestão segura".
  */
-export const duvidasComSugestaoUnica = (duvidas: readonly DuvidaImportacao[], pode: Pode): DuvidaImportacao[] =>
+export const NOTA_SUGESTAO_SEGURA = 0.8;
+
+const notaSegura = (s: Pick<SugestaoDuvida, 'nota'>) => (s.nota ?? 0) >= NOTA_SUGESTAO_SEGURA;
+const segura = (s: Pick<SugestaoDuvida, 'referenciaId' | 'nota'>) => !!s.referenciaId && notaSegura(s);
+
+/**
+ * Dúvidas de exercício ou alimento que o "Aceitar N sugestões seguras" resolve: ainda abertas e com uma única sugestão,
+ * ligada a um item da biblioteca e com nota segura, de exercício só com `TREINO_LER` e de alimento só com `DIETA_LER` (a
+ * regra de `ImportacaoAssistidaService.aceitarSugestoes`, que confere de novo). Várias sugestões, só da IA ou nenhuma
+ * ficam para a pessoa escolher: é esta contagem que vai no botão.
+ */
+export const duvidasComSugestaoSegura = (duvidas: readonly DuvidaImportacao[], pode: Pode): DuvidaImportacao[] =>
   duvidas.filter(
     (d) =>
       !d.resolvida &&
       ((d.tipo.startsWith('EXERCICIO') && pode('TREINO_LER')) || (d.tipo.startsWith('ALIMENTO') && pode('DIETA_LER'))) &&
       d.sugestoes.length === 1 &&
-      !!d.sugestoes[0].referenciaId
+      segura(d.sugestoes[0])
   );
 
-/** A dica do "Aceitar todas as sugestões (N)": o que N conta e o que fica de fora. */
+/** O rótulo do botão de aceitar em lote: diz que só as seguras entram. */
+export const rotuloDoAceitarSeguras = (n: number) => (n === 1 ? 'Aceitar 1 sugestão segura' : `Aceitar ${n} sugestões seguras`);
+
+/** A dica do "Aceitar N sugestões seguras": o que N conta e o que fica de fora. */
 export const DICA_DO_ACEITAR_TODAS =
-  'Conta os termos pendentes que têm uma única sugestão ligada à biblioteca: esses são aceitos de uma vez e entram no dicionário. Termo com mais de uma sugestão, só com sugestão da IA ou sem sugestão fica para você escolher na linha.';
+  'Conta só os termos pendentes com uma única sugestão segura: do mesmo movimento (ou do mesmo alimento), ligada à biblioteca. Esses são aceitos de uma vez e entram no dicionário. Termo com mais de uma sugestão ou sem sugestão segura fica para você escolher na linha.';
 
 /**
  * Como o lote foi lido (`modoEfetivo` e `fallbackParaRegras`), em uma frase, sem falar de servidor, chave ou provedor (2.8).
@@ -918,12 +931,15 @@ export function mudancasDoCadastro(antes: CadastroEditavel, agora: CadastroEdita
   return Object.keys(mudou).length ? mudou : null;
 }
 
-/** A sugestão que vira botão na linha do termo ("Usar Supino reto", 2.4): a ligada à biblioteca de maior nota. */
+/**
+ * A sugestão que vira botão na linha do termo ("Usar Supino reto", 2.4): entre as de nota segura (a partir de
+ * `NOTA_SUGESTAO_SEGURA`), a ligada à biblioteca de maior nota. Sem nenhuma segura, `null`: a linha diz "Sem sugestão segura".
+ */
 export function melhorSugestao(d: Pick<DuvidaImportacao, 'sugestoes'>): DuvidaImportacao['sugestoes'][number] | null {
-  const ordenadas = [...(d.sugestoes ?? [])].sort(
+  const seguras = (d.sugestoes ?? []).filter(notaSegura).sort(
     (a, b) => Number(!!b.referenciaId) - Number(!!a.referenciaId) || (b.nota ?? 0) - (a.nota ?? 0),
   );
-  return ordenadas[0] ?? null;
+  return seguras[0] ?? null;
 }
 
 /**
