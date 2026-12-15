@@ -20,7 +20,7 @@ As semanas do treino (2 a 8, `treino-semanas-14-12.md`) usam a mesma faixa das o
 ## Passos
 - [ ] 1. `NovaAba` em `ui/`, dieta usando ela sem mudar nada — commit: —
 - [ ] 2. `AbasDeSemanaDoTreino` sobre `AbasDasOpcoes`, sempre visível, métrica, "…" e leitura — commit: —
-- [ ] 3. Leitura (`TreinoEmLeitura`) com a mesma faixa — commit: —
+- [ ] 3. Leitura: a visualização vira o `EditorDeTreino` com `leitura` (Frente 1, outra sessão); aqui só `leitura={!!leitura}` depois do merge dela — commit: —
 - [ ] 4. e2e `abas-de-semana.spec.ts` + specs da dieta e da faixa vazia do editor — commit: —
 
 ## Fora do escopo
