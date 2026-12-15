@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
-  comFotoLocal, contagemDeFotos, espacosDasFotos, fotosAceitas, idsDeFotos, lugarDaFoto, LIMITES_FOTO, redimensionamento, reducoesDeFoto, selecaoDeFotos, semFotoLocal, todasAsFotosLocais, trocarFotoLocal, trocarNaLista, vagasDeFoto,
+  formatoPelaAssinatura, medidasReduzidas, mensagemFotoGrande, comFotoLocal, contagemDeFotos, espacosDasFotos, fotosAceitas, idsDeFotos, lugarDaFoto, LIMITES_FOTO, redimensionamento, reducoesDeFoto, selecaoDeFotos, semFotoLocal, todasAsFotosLocais, trocarFotoLocal, trocarNaLista, vagasDeFoto,
 } from './fotosAtualizacao';
 import { maximoDeFotos } from './questionario';
 
@@ -130,5 +133,39 @@ describe('trocar a foto ajustada no mesmo lugar', () => {
     const mapa = { p1: ['a.jpg', 'b.jpg'], p2: ['c.jpg'] };
     expect(trocarFotoLocal(mapa, 'p1', 'a.jpg', 'n.jpg')).toEqual({ p1: ['n.jpg', 'b.jpg'], p2: ['c.jpg'] });
     expect(mapa.p1).toEqual(['a.jpg', 'b.jpg']);
+  });
+});
+
+describe('formato da foto pelos primeiros bytes', () => {
+  const fixture = (nome: string) => new Uint8Array(readFileSync(join(__dirname, '../../e2e/fotos-ficticias', nome)).subarray(0, 64));
+  const bytes = (...partes: (string | number[])[]) =>
+    new Uint8Array(partes.flatMap((p) => (typeof p === 'string' ? [...p].map((c) => c.charCodeAt(0)) : p)));
+
+  it('reconhece HEIC pela caixa ftyp, sem depender do tipo nem do nome que o navegador informa', () => {
+    expect(formatoPelaAssinatura(fixture('girada-com-gps.heic'))).toBe('heif');
+    // Marca principal genérica (mif1) com heic entre as compatíveis, como algumas câmeras gravam.
+    expect(formatoPelaAssinatura(bytes([0, 0, 0, 24], 'ftyp', 'mif1', [0, 0, 0, 0], 'mif1', 'heic'))).toBe('heif');
+    // AVIF também usa ftyp, mas não é HEIF de HEVC: não vai ao decodificador.
+    expect(formatoPelaAssinatura(bytes([0, 0, 0, 20], 'ftyp', 'avif', [0, 0, 0, 0], 'avif'))).toBeNull();
+  });
+  it('JPEG, PNG, WebP e GIF são formatos que o navegador lê; o resto é desconhecido', () => {
+    expect(formatoPelaAssinatura(fixture('grande-girada-com-gps.jpg'))).toBe('jpeg');
+    expect(formatoPelaAssinatura(bytes([0x89], 'PNG', [13, 10, 26, 10]))).toBe('png');
+    expect(formatoPelaAssinatura(bytes('RIFF', [0, 0, 0, 0], 'WEBP'))).toBe('webp');
+    expect(formatoPelaAssinatura(bytes('GIF89a'))).toBe('gif');
+    expect(formatoPelaAssinatura(bytes('II*', [0]))).toBeNull();
+    expect(formatoPelaAssinatura(new Uint8Array())).toBeNull();
+  });
+});
+
+describe('mensagens com o limite real', () => {
+  it('escreve o teto de bytes do envio', () => {
+    expect(mensagemFotoGrande(1_000_000)).toBe('Esta foto passou de 1 MB mesmo depois de reduzida. Escolha outra.');
+    expect(mensagemFotoGrande(300_000)).toContain('300 KB');
+    expect(mensagemFotoGrande()).toContain(`${LIMITES_FOTO.bytesMaximo / 1_000_000} MB`);
+  });
+  it('a redução para abrir no ajuste mantém a proporção e nunca amplia', () => {
+    expect(medidasReduzidas(3000, 4000, 1600)).toEqual({ width: 1200, height: 1600 });
+    expect(medidasReduzidas(300, 400, 1600)).toEqual({ width: 300, height: 400 });
   });
 });
