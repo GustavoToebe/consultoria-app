@@ -207,7 +207,7 @@ export function LinhaDoAlimento(p: Props) {
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
       {folhaDaMedida ? (
-        <FolhaMedidaCaseira item={item} alimento={p.alimento} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
+        <FolhaMedidaCaseira item={item} alimento={p.alimento} biblioteca={p.biblioteca} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
       ) : null}
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}

@@ -219,16 +219,20 @@ test('janela da medida: sem medidas na Biblioteca, "Outra medida" com o link e a
   await expect(link).toHaveAttribute('href', '/treinador/biblioteca?aba=alimentos');
   await expect(link).toHaveAttribute('target', '_blank');
   // A grade: nome (metade), peso (1/4) e quantas (1/4) na mesma linha.
-  const nome = await caixa(janela.getByRole('textbox', { name: 'Nome da medida' }));
+  const botaoDoNome = janela.getByRole('button', { name: 'Nome da medida: —. Escolher.', exact: true });
+  const nome = await caixa(botaoDoNome);
   const peso = await caixa(janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }));
   const quantas = await caixa(janela.getByRole('textbox', { name: 'Quantas medidas' }));
-  expect(Math.abs(nome.y - peso.y)).toBeLessThan(2);
+  expect(Math.abs(nome.y + nome.height - (peso.y + peso.height))).toBeLessThan(2);
   expect(Math.abs(peso.y - quantas.y)).toBeLessThan(2);
   expect(nome.width).toBeGreaterThan(peso.width * 1.6);
   expect(Math.abs(peso.width - quantas.width)).toBeLessThan(2);
   const resultado = janela.getByTestId('resultado-da-medida');
   await expect(resultado).toHaveText('O aluno vê: —');
-  await janela.getByRole('textbox', { name: 'Nome da medida' }).fill('concha');
+  // O nome com as sugestões da Biblioteca (a mesma peça da Biblioteca › Alimentos): "concha" vem da medida do arroz.
+  await botaoDoNome.click();
+  await page.getByRole('listbox', { name: 'Nome da medida' }).getByRole('option', { name: 'concha', exact: true }).click();
+  await expect(janela.getByRole('button', { name: 'Nome da medida: concha. Escolher.', exact: true })).toBeVisible();
   await janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }).fill('80');
   await janela.getByRole('textbox', { name: 'Quantas medidas' }).fill('2');
   await expect(resultado).toHaveText('O aluno vê: 2 conchas (160 g)');

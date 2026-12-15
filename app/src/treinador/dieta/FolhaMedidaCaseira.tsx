@@ -4,16 +4,16 @@ import { Platform, Pressable, type PressableProps, StyleSheet, View } from 'reac
 
 import type { Alimento, ItemDieta } from '../../api/tipos';
 import { numeroParaTela, SEM_DADO } from '../../dominio/formatos';
-import { comMedidaCaseira, MEDIDA_CASEIRA_MAXIMO, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
+import { comMedidaCaseira, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { Campo } from '../../ui/Campo';
 import { CampoNumerico } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Folha } from '../../ui/Folha';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
+import { CampoDoNomeDaMedida } from '../biblioteca/CampoDoNomeDaMedida';
 
 const OUTRA = '__outra__';
 /** A lista de alimentos da Biblioteca (não há endereço para um alimento só; `AbaAlimentos` não lê id). */
@@ -31,9 +31,11 @@ const EXPLICACAO = [
  * é o que conta nos valores e na lista de compras; o resultado ("O aluno vê: …") acompanha ao vivo. Rascunho local: só
  * "Usar medida" grava; "Tirar medida" (à esquerda do rodapé) tira a que está no item.
  */
-export function FolhaMedidaCaseira({ item, alimento, aoSalvar, aoFechar }: {
+export function FolhaMedidaCaseira({ item, alimento, biblioteca = [], aoSalvar, aoFechar }: {
   item: ItemDieta;
   alimento: Alimento | undefined;
+  /** Alimentos da biblioteca: os nomes de medida já gravados viram sugestões do "Nome da medida". */
+  biblioteca?: readonly Alimento[];
   aoSalvar: (i: ItemDieta) => void;
   aoFechar: () => void;
 }) {
@@ -81,7 +83,7 @@ export function FolhaMedidaCaseira({ item, alimento, aoSalvar, aoFechar }: {
           {outra ? (
             <>
               <View style={estilos.metade}>
-                <Campo rotulo="Nome da medida" valor={nome} aoMudar={setNome} maxLength={MEDIDA_CASEIRA_MAXIMO} placeholder="Ex.: concha" />
+                <CampoDoNomeDaMedida rotulo="Nome da medida" valor={nome} aoMudar={setNome} alimentos={biblioteca} />
               </View>
               <View style={estilos.quarto}>
                 <CampoNumerico rotulo={`Peso de 1 medida (${unidade})`} valor={peso} aoMudar={setPeso} />
@@ -128,7 +130,8 @@ const estilos = StyleSheet.create({
   dica: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1) },
   link: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
   textoDoLink: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
-  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
+  // Pela base: o nome (lista com o rótulo dentro) e os números (rótulo em cima) terminam na mesma linha.
+  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
   metade: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: 220 },
   quarto: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 150, maxWidth: 220 },
   resultado: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderWidth: 1, borderRadius: RAIO },
