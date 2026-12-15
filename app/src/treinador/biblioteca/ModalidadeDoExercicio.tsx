@@ -144,8 +144,11 @@ export function SeletoresDeExercicios<F extends FiltrosDeExercicios>({ atual, mu
 export type OpcaoDaModalidadeNoPainel = { valor: Modalidade; rotulo: string; contagem?: number };
 
 /** "Peito, 18 exercícios" (o nome falado da opção); sem a contagem, só o nome. */
-const nomeComContagem = (rotulo: string, contagem: number | undefined) =>
-  contagem === undefined ? rotulo : `${rotulo}, ${contagem === 1 ? '1 exercício' : `${inteiroComMilhar(contagem)} exercícios`}`;
+/** O que a contagem conta, no singular e no plural (o painel do alimento conta alimentos). */
+export type ItensDaContagem = readonly [string, string];
+const EXERCICIOS: ItensDaContagem = ['exercício', 'exercícios'];
+const nomeComContagem = (rotulo: string, contagem: number | undefined, [um, varios]: ItensDaContagem = EXERCICIOS) =>
+  contagem === undefined ? rotulo : `${rotulo}, ${contagem === 1 ? `1 ${um}` : `${inteiroComMilhar(contagem)} ${varios}`}`;
 
 /**
  * Painel de filtros dos exercícios na Biblioteca e na folha "Escolher exercício" (pedido de 27/11): com o painel medindo a
@@ -190,8 +193,10 @@ export function PainelDeExercicios<F extends FiltrosDeExercicios>({ atual, mudar
 /** Acima disto (linhas da lista, já agrupadas) o filtro de grupos ganha a busca; até aqui, só a lista. */
 export const GRUPOS_PARA_BUSCAR = 12;
 
-export function FiltroDeGrupos({ opcoes, marcados, aoMudar }: {
+export function FiltroDeGrupos({ opcoes, marcados, aoMudar, rotulo = 'Grupo muscular', itens = EXERCICIOS }: {
   opcoes: readonly OpcaoDoGrupoNoPainel[]; marcados: ReadonlySet<string>; aoMudar: (m: Set<string>) => void;
+  /** O nome do filtro e o que a contagem conta ("Grupo do alimento" e alimentos, na escolha do alimento). */
+  rotulo?: string; itens?: ItensDaContagem;
 }) {
   const { cores } = useTema();
   const [busca, setBusca] = useState('');
@@ -203,8 +208,8 @@ export function FiltroDeGrupos({ opcoes, marcados, aoMudar }: {
   const visiveis = comMarcadosNoTopo(gruposDaBuscaAgrupada(agrupados, busca, marcados), noTopo);
   const colunas = largura >= LARGURA_DA_LISTA_EM_DUAS_COLUNAS ? emDuasColunas(visiveis) : [visiveis];
   return (
-    <View role="group" aria-label="Grupo muscular" style={estilos.grupo}>
-      <Texto variante="rotulo" cor={cores.texto}>Grupo muscular</Texto>
+    <View role="group" aria-label={rotulo} style={estilos.grupo}>
+      <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
       {agrupados.length > GRUPOS_PARA_BUSCAR
         ? <Campo rotulo="Buscar grupo" rotuloOculto valor={busca} aoMudar={setBusca} placeholder="Buscar grupo" autoCorrect={false} autoCapitalize="none" />
         : null}
@@ -212,7 +217,7 @@ export function FiltroDeGrupos({ opcoes, marcados, aoMudar }: {
         {colunas.map((coluna, i) => (
           <View key={i} style={estilos.colunaDeGrupos}>
             {coluna.map((g) => (
-              <LinhaDoGrupo key={g.chave} grupo={g} semContagem={semContagem} estado={estadoDoGrupo(g, marcados)} aoTocar={() => aoMudar(alternarGrupo(g, marcados))} />
+              <LinhaDoGrupo key={g.chave} grupo={g} semContagem={semContagem} itens={itens} estado={estadoDoGrupo(g, marcados)} aoTocar={() => aoMudar(alternarGrupo(g, marcados))} />
             ))}
           </View>
         ))}
@@ -227,7 +232,7 @@ export function FiltroDeGrupos({ opcoes, marcados, aoMudar }: {
  * como o da `SecaoRecolhivel`: abre as variações logo abaixo, no lugar, sem balão que a rolagem da folha cortaria. O resto
  * da linha à direita (a contagem) também marca, mas fica fora do Tab e do leitor de tela (a caixa já diz a contagem).
  */
-function LinhaDoGrupo({ grupo, estado, semContagem, aoTocar }: { grupo: GrupoAgrupado; estado: EstadoDosVisiveis; semContagem: boolean; aoTocar: () => void }) {
+function LinhaDoGrupo({ grupo, estado, semContagem, itens, aoTocar }: { grupo: GrupoAgrupado; estado: EstadoDosVisiveis; semContagem: boolean; itens: ItensDaContagem; aoTocar: () => void }) {
   const { cores } = useTema();
   const [vendo, setVendo] = useState(false);
   const [emCima, setEmCima] = useState(false);
@@ -237,7 +242,7 @@ function LinhaDoGrupo({ grupo, estado, semContagem, aoTocar }: { grupo: GrupoAgr
   return (
     <View>
       <View style={[estilos.linhaDoGrupo, { backgroundColor: emCima ? cores.sobre : 'transparent' }]}>
-        <Pressable accessibilityRole="checkbox" accessibilityLabel={nomeComContagem(grupo.rotulo, semContagem ? undefined : grupo.total)}
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={nomeComContagem(grupo.rotulo, semContagem ? undefined : grupo.total, itens)}
           accessibilityState={{ checked: estado === 'alguns' ? 'mixed' : marcada }} aria-checked={estado === 'alguns' ? 'mixed' : marcada}
           onPress={aoTocar} {...sobreA} style={estilos.marcarGrupo}>
           <View style={[estilos.caixa, { backgroundColor: marcada ? cores.texto : cores.campo, borderColor: marcada ? cores.texto : cores.bordaCampo }]}>
@@ -266,18 +271,32 @@ function LinhaDoGrupo({ grupo, estado, semContagem, aoTocar }: { grupo: GrupoAgr
  * (nenhum = todas), quebrando só quando não cabem. A seleção é a neutra dos chips (superfície de seleção, contorno e ✓).
  */
 function ChipsDeModalidade({ opcoes, marcados, aoMudar }: { opcoes: readonly OpcaoDaModalidadeNoPainel[]; marcados: ReadonlySet<string>; aoMudar: (m: Set<string>) => void }) {
+  return (
+    <ChipsComContagem rotulo="Modalidade" marcados={marcados} aoMudar={aoMudar}
+      opcoes={opcoes.map((o) => ({ ...o, marca: <MarcaDaModalidade modalidade={o.valor} /> }))} />
+  );
+}
+
+/**
+ * Chips compactos de várias escolhas com a contagem (a Modalidade do exercício; a Origem e o Macro predominante do alimento,
+ * 14/12): `marca` opcional antes do nome (a bolinha da modalidade, o quadradinho do macro). Nenhum marcado = todos.
+ */
+export function ChipsComContagem({ rotulo, opcoes, marcados, aoMudar, itens = EXERCICIOS }: {
+  rotulo: string; opcoes: readonly { valor: string; rotulo: string; contagem?: number; marca?: ReactNode }[]; itens?: ItensDaContagem;
+  marcados: ReadonlySet<string>; aoMudar: (m: Set<string>) => void;
+}) {
   const { cores } = useTema();
   if (opcoes.length === 0) return null;
   return (
-    <View role="group" aria-label="Modalidade" style={estilos.grupo}>
-      <Texto variante="rotulo" cor={cores.texto}>Modalidade</Texto>
+    <View role="group" aria-label={rotulo} style={estilos.grupo}>
+      <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>
       <View style={estilos.chips}>
         {opcoes.map((o) => {
           const marcado = marcados.has(o.valor);
           const visual = coresDaSelecao(cores, marcado);
           return (
             <Pressable key={o.valor} accessibilityRole="checkbox" aria-checked={marcado} accessibilityState={{ checked: marcado }}
-              accessibilityLabel={nomeComContagem(o.rotulo, o.contagem)}
+              accessibilityLabel={nomeComContagem(o.rotulo, o.contagem, itens)}
               onPress={() => {
                 const novo = new Set(marcados);
                 if (marcado) novo.delete(o.valor); else novo.add(o.valor);
@@ -285,7 +304,7 @@ function ChipsDeModalidade({ opcoes, marcados, aoMudar }: { opcoes: readonly Opc
               }}
               style={(estado) => [estilos.chip, estilos.chipCompacto, { borderColor: visual.borda, backgroundColor: !marcado && sobre(estado) ? cores.superficie2 : visual.fundo }]}>
               {marcado ? <Check size={14} color={visual.texto} strokeWidth={2.5} aria-hidden /> : null}
-              <MarcaDaModalidade modalidade={o.valor} />
+              {o.marca}
               <Texto style={[estilos.textoDoChip, { color: visual.texto, fontFamily: marcado ? fontes.semi : fontes.medio }]}>{o.rotulo}</Texto>
               {o.contagem === undefined ? null : <Texto numerico aria-hidden style={[estilos.textoDoChip, { color: cores.textoSuave }]}>{inteiroComMilhar(o.contagem)}</Texto>}
             </Pressable>

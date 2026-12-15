@@ -1,4 +1,5 @@
 import type { EuResponse, Marca, PerfilDaEquipe, UsuarioResumo } from '../api/tipos';
+import { soParaAssinar } from './testeEncerrado';
 
 /**
  * Perfil guardado na sessão (e no aparelho, para abrir sem internet): o que o `GET /eu` diz de quem entrou e das chaves
@@ -43,6 +44,8 @@ export interface PerfilDaSessao {
   acessoPausado?: boolean;
   /** Só do aluno: contrato pendente com o prazo vencido (`eu.aluno.contratoPendenteVencido`); salvo no aparelho para travar também offline. */
   contratoPendenteVencido?: boolean;
+  /** Só do treinador: o teste da consultoria acabou e a pessoa entra só para assinar (`GET /eu` `bloqueio`, ou o 403 do teste encerrado). */
+  testeEncerrado?: boolean;
   usuario: UsuarioResumo;
   marca: Marca;
   termosPendentes?: boolean;
@@ -84,6 +87,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     modoDoEditor: eu.modoDoEditor ?? null,
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
+    testeEncerrado: soParaAssinar(eu),
     termosPendentes: eu.termosPendentes,
     suporte: eu.suporte,
   };

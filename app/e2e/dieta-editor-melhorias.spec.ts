@@ -130,14 +130,19 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await cafeAberto.getByRole('button', { name: /^Leite fictício, (quantidade|falta a quantidade)/ }).click();
       await cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' }).click();
       await expect(page.getByText('No lugar de “Leite fictício”. A posição, a quantidade e a unidade ficam; os valores são recalculados.')).toBeVisible();
-      // O alimento atual não aparece na lista da troca; a busca sem resultado diz que não achou.
-      await expect(page.getByRole('button', { name: 'Escolher Leite fictício' })).toHaveCount(0);
+      // Como o "Trocar exercício" (14/12): o alimento atual aparece marcado "Atual" e a folha abre filtrada pelo macro
+      // predominante dele (o leite, carboidrato: um chip que se tira); a busca sem resultado diz o que buscou.
+      await expect(page.getByRole('option', { name: /^Leite fictício,.*atual$/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' })).toBeVisible();
       await page.getByRole('textbox', { name: 'Buscar alimento' }).fill('nada parecido');
-      await expect(page.getByText('Nenhum alimento encontrado.')).toBeVisible();
+      await expect(page.getByText('Nenhum alimento com “nada parecido” nesses filtros.')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`troca-sem-resultado-${sufixo}.png`) });
+      // O iogurte tem mais gordura: fica de fora até tirar o filtro do macro.
       await page.getByRole('textbox', { name: 'Buscar alimento' }).fill('iog');
+      await expect(page.getByRole('option', { name: /^Iogurte fictício,/ })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
       await page.screenshot({ path: testInfo.outputPath(`troca-folha-${sufixo}.png`) });
-      await page.getByRole('button', { name: 'Escolher Iogurte fictício' }).click();
+      await page.getByRole('option', { name: /^Iogurte fictício,/ }).click();
 
       await expect(page.getByText('“Leite fictício” trocado por “Iogurte fictício”.')).toBeVisible();
       // O item trocado mantém o uid: a linha continua a aberta, no mesmo lugar, agora com o iogurte.
@@ -182,7 +187,7 @@ for (const largura of [390, 1280]) {
     // A banana é o 3º item, recolhido (30/11): o "Trocar alimento" só existe na linha aberta.
     await cafe2.getByRole('button', { name: /^Banana fictícia, (quantidade|falta a quantidade)/ }).click();
     await cafe2.getByRole('button', { name: 'Trocar alimento: Banana fictícia' }).click();
-    await page.getByRole('button', { name: 'Escolher Arroz fictício' }).click();
+    await page.getByRole('option', { name: /^Arroz fictício,/ }).click();
     await expect(cafe2.getByText('Informe gramas por unidade no alimento')).toBeVisible();
     await expect(cafe2.getByRole('group', { name: 'Subtotal da refeição' }).getByText(/^\d+ kcal \(parcial\)$/)).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`variacao-sem-conversao-${largura}.png`), fullPage: true });

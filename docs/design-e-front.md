@@ -126,7 +126,7 @@ borda de 1 px, Geist, seleção neutra, conteúdo num painel ao lado do menu. O 
   (ou, no grupo segmentado de até cinco opções, sobe da trilha `superficie2`); a marca só aparece no indicador pequeno
   (sublinhado da aba, barra do menu ativo). Caixa de seleção e interruptor continuam preenchidos (é o desenho do controle).
   **Exceção registrada (26/11): a opção escolhida de uma grade de opções pode ser tonal na cor de ação** (fundo `acaoSuave`, contorno a 35% da ação e cheio com o mouse em cima, rótulo e ✓ em `acao`, rótulo em semibold). Valem só a grade de regiões e a de lados da folha de lesão (`treinador/FolhaLesao`, `GradeDeOpcoes` local) e os dias da `FaixaDaSemana` da dieta (4.7), que já eram assim; o `Escolha`, os chips e o resto seguem neutros. É o mesmo tonal do `Botao acao`, então o ✓ e o rótulo dizem a escolha sem depender da cor.
-  **Segunda exceção (04/12, limpeza do app do aluno, `docs/planos/aluno-limpeza.md`): chip de data aberta em cor de ação**, no desenho da sessão ativa do editor de treino (`treinador/treino/SeletorDeSessoes`, o precedente): fundo `acaoSuave`, contorno cheio em `acao`, halo de `acaoSuave` em volta e rótulo semibold em `acao`. Vale só para as "Outras datas" do treino do aluno (`aluno/DatasDaDivisao`) e os dias da mobilidade e da água (`aluno/DatasDaMobilidade`). Ali o ✓ pequeno do chip diz "tem série registrada" ou "dia com algo feito", não a seleção; quem diz a data aberta é o rótulo e o contorno.
+  **Segunda exceção (04/12, limpeza do app do aluno, `docs/planos/aluno-limpeza.md`): chip de data aberta em cor de ação**, no desenho da sessão ativa do editor de treino (`treinador/treino/SeletorDeSessoes`, o precedente): fundo `acaoSuave`, contorno cheio em `acao`, halo de `acaoSuave` em volta e rótulo semibold em `acao`. Vale só para as "Outras datas" do treino do aluno (`aluno/DatasDaDivisao`) e os dias da mobilidade e da água (`aluno/DatasDaMobilidade`). Ali o ✓ pequeno do chip diz "tem série registrada" ou "dia com algo feito", não a seleção; quem diz a data aberta é o rótulo e o contorno. Também os atalhos da "Prescrição no envio" (14/12, pedido do Gustavo, `docs/planos/chips-prescricao-no-envio.md`): o chip é o mesmo das abas de sessão (`treinador/treino/ChipDaSessao`), e o do bloco à vista usa esse destaque.
 - **Mostrar aos poucos (progressive disclosure, padrão "acordeão"):** uma série aberta por vez e as outras resumidas
   numa linha.
 - **Status sempre com texto e ícone:** "Pronta", "Corrigir", "1 problema a corrigir"; a cor nunca fala sozinha.
@@ -501,7 +501,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   `Folha`, no PC, tem sempre a altura do conteúdo até 90% da janela (25/11), com ou sem `largura`, inclusive a de detalhe "No centro"; só o corpo rola, com cabeçalho e rodapé fixos; o painel lateral e a `telaCheiaNoCelular` mantêm a altura da janela. A prop `alturaDoConteudo` ficou sem efeito (a Nova importação e o resultado da planilha completa ainda a passam; sai numa próxima limpeza). Na folha centralizada no PC, quando o status ou o erro do rodapé aparece, some ou cresce, a folha cresce ou encolhe só para cima (`ui/ancoraDoRodape.ts`, medido antes da pintura): a ação do rodapé não sai do lugar (P4); o que o corpo muda continua centralizado e, no teto de 90%, quem cede é o corpo. O formulário da Vitrine (Novo/Editar item) usa cartões de seção com título (Item, Preço, Onde comprar, Visibilidade), como Editar alimento e Editar exercício. Campos de formulário na
   folha ocupam a largura toda dela, alinhados com os demais (nada de `maxWidth` que deixe uma área vazia reservada à
   direita: foi o "bloco vazio" do Editar perfil). Mais 900 px para a matriz de
-  permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional, só o editor de perfil usa) ocupa
+  permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional; o editor de perfil e o "Editar membro" usam) ocupa
   a tela inteira no celular; as outras folhas continuam na largura com o rodapé embaixo.
 - **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
   painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
@@ -1058,9 +1058,13 @@ Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useF
     não fecha), rola até ela logo abaixo da barra (`TelaDoEditor.mostrarAbaixoDaBarra`, que conta com a barra já
     grudada no topo, mesmo com a página no início), põe o foco no título e leva a prévia junto. Os itens formam uma lista
     (`role=list`) e o índice tem a altura da área visível, com rolagem própria. **Embaixo das seções (28/11), sem deixar a
-    coluna vazia** (`dominio/resumoDoQuestionario`): "Resumo" ("26 perguntas · 4 seções · 3 obrigatórias", contado do
-    rascunho), a situação ("Publicado v1 · rascunho com alterações", "Publicado v1 · sem alterações" ou "Ainda não
-    publicado"; o editor não conta as alterações, só sabe se há) e, se houver, "Para publicar" com um link por tipo de
+    coluna vazia** (`dominio/resumoDoQuestionario`): "Resumo" (14/12, plano `docs/planos/resumo-do-questionario.md`:
+    Seções, Perguntas e Obrigatórias em cartões pequenos e neutros, no desenho dos da mobilidade, dois em cima e o terceiro
+    na linha toda quando os três não cabem; a barra fina "N de M obrigatórias" em `acao` sobre `acaoSuave`, só informativa;
+    e o selo da publicação, `seloDaPublicacao`: "Publicado · v1" verde com "sem alterações", "Alterações não publicadas"
+    âmbar com "v1 publicada em dd/mm", "Rascunho" neutro com o ponto; o mesmo selo e texto no cabeçalho do editor com tudo
+    salvo; o âmbar é pedido do Gustavo e vale só neste editor, contra a D12; o editor não conta as alterações, só sabe se
+    há) e, se houver, "Para publicar" com um link por tipo de
     problema ("1 pergunta sem texto"), contado ao vivo pelo validador da publicação (`validarQuestionario`); o link abre a
     pergunta e leva até ela, com o foco. Os selos "Corrigir" seguem só o último publicar. Na Inscrição, "Seu contato · N
     campos fixos" (os do cartão "Seu contato" da prévia, sem os escondidos no link; `camposDoSeuContato`)

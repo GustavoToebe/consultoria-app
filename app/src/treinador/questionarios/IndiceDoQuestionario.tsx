@@ -3,11 +3,13 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { idDoBloco, itemVisivel, secaoDaChave, type ItemDoIndice } from '../../dominio/indiceDoQuestionario';
-import type { ProblemaDoIndice } from '../../dominio/resumoDoQuestionario';
+import { type ProblemaDoIndice, type SeloDaPublicacao, textoDasObrigatorias } from '../../dominio/resumoDoQuestionario';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, LARGURA_FORMULARIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_FORMULARIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { BarraProgresso } from '../../ui/BarraProgresso';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { IndiceDeSecoes, type ItemDeSecao } from '../../ui/IndiceDeSecoes';
+import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { ID_DA_BARRA, mostrarAbaixoDaBarra, useFixoAbaixoDaBarra } from '../plano/TelaDoEditor';
@@ -32,13 +34,15 @@ export function ColunaCheia({ style, ...resto }: ViewProps) {
  * tudo, os campos fixos da página; "Instruções" (ícone) e cada seção (número) com a meta ("6 perguntas · 2
  * obrigatórias") e a bolinha âmbar da pendência para publicar. Parado ao rolar logo abaixo da barra (`fixo` da peça), com a
  * altura do conteúdo e nunca além da base da janela: a lista rola por dentro (correções do lote de 30/11: o cartão
- * esticado deixava um vão sob o último item e cortava o Resumo na base da janela). No rodapé, sem deixar a coluna vazia: o resumo do rascunho, a situação em relação ao publicado e os
- * problemas que travam a publicação, cada um um link até o lugar.
+ * esticado deixava um vão sob o último item e cortava o Resumo na base da janela). No rodapé, sem deixar a coluna vazia: o Resumo
+ * (14/12: Seções, Perguntas e Obrigatórias em cartões pequenos e neutros, como os do Resumo da mobilidade; a barra fina da
+ * proporção de obrigatórias, só informativa; o selo da publicação, o mesmo do cabeçalho) e os problemas que travam a
+ * publicação, cada um um link até o lugar.
  */
-export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, camposFixos, resumo, situacao, problemas, aoIrAoProblema }: {
+export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, camposFixos, contagens: n, publicacao, problemas, aoIrAoProblema }: {
   itens: readonly ItemDoIndice[]; atual: number; largura: number; aoEscolher: (indice: number) => void;
   camposFixos?: CamposFixosDoIndice | null;
-  resumo: string; situacao: string;
+  contagens: { secoes: number; perguntas: number; obrigatorias: number }; publicacao: SeloDaPublicacao;
   problemas: readonly ProblemaDoIndice[]; aoIrAoProblema: (problema: ProblemaDoIndice) => void;
 }) {
   const { cores } = useTema();
@@ -52,10 +56,27 @@ export function IndiceDoQuestionario({ itens, atual, largura, aoEscolher, campos
     }),
   ];
   const rodape = <>
-    <View style={estilos.bloco}>
+    <View style={estilos.resumo}>
       <Texto variante="secao">Resumo</Texto>
-      <Texto variante="pequeno" numerico testID="resumo-do-questionario">{resumo}</Texto>
-      <Texto variante="pequeno" numerico testID="situacao-do-questionario">{situacao}</Texto>
+      {/* `flexBasis` 80: três numa linha quando cabem; senão dois em cima e o terceiro cresce até a linha toda (sem buraco). */}
+      <View style={estilos.numeros} testID="resumo-do-questionario">
+        {([['Seções', n.secoes], ['Perguntas', n.perguntas], ['Obrigatórias', n.obrigatorias]] as const).map(([nome, valor]) => (
+          <View key={nome} accessible accessibilityLabel={`${nome}: ${valor}`}
+            style={[estilos.numero, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
+            <Texto variante="pequeno" numberOfLines={1}>{nome}</Texto>
+            <Texto numerico style={estilos.valorGrande}>{valor}</Texto>
+          </View>
+        ))}
+      </View>
+      {n.perguntas ? <View style={estilos.proporcao}>
+        <BarraProgresso feitas={n.obrigatorias} total={n.perguntas} cor={cores.acao} trilho={cores.acaoSuave}
+          rotulo="Perguntas obrigatórias" valorEmTexto={textoDasObrigatorias(n.obrigatorias, n.perguntas)} />
+        <Texto variante="pequeno" numerico aria-hidden>{textoDasObrigatorias(n.obrigatorias, n.perguntas)}</Texto>
+      </View> : null}
+      <View style={estilos.publicacao} testID="situacao-do-questionario">
+        <Selo texto={publicacao.texto} tipo={publicacao.tipo} ponto={publicacao.ponto} />
+        {publicacao.detalhe ? <Texto variante="pequeno" numerico>{publicacao.detalhe}</Texto> : null}
+      </View>
     </View>
     {problemas.length ? <View style={estilos.bloco}>
       <Texto variante="secao">Para publicar</Texto>
@@ -150,6 +171,12 @@ export function irParaBloco(chave: string): void {
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(0.5) },
+  resumo: { gap: espaco(1) },
+  numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  numero: { flexGrow: 1, flexBasis: 80, minWidth: 72, borderWidth: 1, borderRadius: 12, paddingVertical: espaco(1), paddingHorizontal: espaco(1.25), gap: 2 },
+  valorGrande: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 28 },
+  proporcao: { gap: espaco(0.5) },
+  publicacao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: 2 },
   // Um seletor não estica com a coluna (4.10: espaço extra não vira campo largo).
   suspenso: { width: '100%', maxWidth: LARGURA_FORMULARIO },
   problema: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginHorizontal: -espaco(1), paddingHorizontal: espaco(1), borderRadius: RAIO_CONTROLE },
