@@ -10,8 +10,7 @@ import { Texto } from './Texto';
 /** Cor do ícone: `neutro` (texto suave, o padrão), `aviso` (atenção) e `perigo`; o texto não muda de cor. */
 export type TomDaLista = 'neutro' | 'aviso' | 'perigo';
 
-export interface ItemComIcone {
-  icone: LucideIcon;
+interface BaseDoItem {
   /** Uma frase curta; pode levar um link no meio (o "Cobranças" do "Quem recebe e por onde"). */
   texto: ReactNode;
   /** Sobrescreve o `tom` da lista neste item. */
@@ -21,6 +20,9 @@ export interface ItemComIcone {
   /** Glossário de métricas: o resto da definição, à vista depois do "ver mais" do próprio item. */
   mais?: string;
 }
+
+/** Cada item tem um ícone ou, numa lista de passos (15/12, "Como fechar o período" da pasta), o número no lugar dele. */
+export type ItemComIcone = BaseDoItem & ({ icone: LucideIcon; numero?: undefined } | { numero: number; icone?: undefined });
 
 /**
  * Frases do domínio (tupla `as const`) com um ícone cada, na mesma ordem: o tipo exige um ícone por frase, então frase
@@ -62,7 +64,7 @@ export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', lar
   /** Vão de lista (8 px) em vez do de parágrafo (24 px), para regras curtas dentro de um formulário ("Editar membro", 15/12). */
   compacta?: boolean;
 }) {
-  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} tom={item.tom ?? tom} nome={item.nome} mais={item.mais}>{item.texto}</Item>);
+  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} numero={item.numero} tom={item.tom ?? tom} nome={item.nome} mais={item.mais}>{item.texto}</Item>);
   const n = colunas === 'auto' ? colunasAutomaticas(larguraDisponivel, celulas.length) : colunas;
   const vao = compacta ? { gap: espaco(1) } : undefined;
   const lista = n === 1 ? <View role="list" style={[estilos.pilha, vao]}>{celulas}</View> : <EmColunas celulas={celulas} colunas={n} vao={vao} />;
@@ -89,7 +91,7 @@ function EmColunas({ celulas, colunas, vao }: { celulas: ReactNode[]; colunas: n
   );
 }
 
-function Item({ icone: Icone, tom, nome, mais, children }: { icone: LucideIcon; tom: TomDaLista; nome?: string; mais?: string; children: ReactNode }) {
+function Item({ icone: Icone, numero, tom, nome, mais, children }: { icone?: LucideIcon; numero?: number; tom: TomDaLista; nome?: string; mais?: string; children: ReactNode }) {
   const { cores } = useTema();
   const [aberto, setAberto] = useState(false);
   const cor = tom === 'aviso' ? cores.atencao : tom === 'perigo' ? cores.perigo : cores.textoSuave;
@@ -98,7 +100,11 @@ function Item({ icone: Icone, tom, nome, mais, children }: { icone: LucideIcon; 
     : <Texto variante="pequeno" style={estilos.texto}>{children}</Texto>;
   return (
     <View role="listitem" style={estilos.item}>
-      <Icone size={18} color={cor} aria-hidden />
+      {Icone ? <Icone size={18} color={cor} aria-hidden /> : (
+        <View style={[estilos.numero, { borderColor: cores.bordaCampo }]}>
+          <Texto variante="pequeno" numerico cor={cores.texto} style={estilos.textoDoNumero}>{numero}</Texto>
+        </View>
+      )}
       {nome || mais ? (
         <View style={estilos.texto}>
           {nome ? <Texto variante="pequeno" cor={cores.texto} style={estilos.nome}>{nome}</Texto> : null}
@@ -124,6 +130,9 @@ const estilos = StyleSheet.create({
   item: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'flex-start' },
   texto: { flex: 1, minWidth: 0 },
   nome: { fontFamily: fontes.semi },
+  // O número do passo no lugar do ícone: o mesmo canto (18 px de largura útil), num círculo fino.
+  numero: { width: 20, height: 20, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: -1 },
+  textoDoNumero: { fontFamily: fontes.semi, fontSize: 12, lineHeight: 16 },
   // Alvo de toque de 44 px (o link fica no topo dele, rente ao texto); só a largura do rótulo.
   verMais: { alignSelf: 'flex-start', minHeight: ALVO_TOQUE, paddingTop: espaco(0.5) },
   link: { fontFamily: fontes.semi, textDecorationLine: 'underline' },

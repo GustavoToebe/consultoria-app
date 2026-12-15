@@ -823,7 +823,8 @@ for (const largura of [390, 1280]) {
     // A explicação longa mora no ⓘ do campo (15/12), em lista.
     const dica = folha.getByRole('button', { name: 'Quem vê o plano na inscrição' });
     await dica.click();
-    await expect(folha.getByText(/^Desmarque para planos internos/)).toBeVisible();
+    // Lista vai em popover (15/12): abre no clique, num portal fora do painel da folha.
+    await expect(page.getByRole('dialog', { name: 'Quem vê o plano na inscrição' }).getByText(/^Desmarque para planos internos/)).toBeVisible();
     await dica.click();
     await naInscricao.click();
     await folha.getByLabel('Nome do plano').fill('Aluno antigo');

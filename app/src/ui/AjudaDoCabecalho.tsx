@@ -1,23 +1,22 @@
 import { Link, router, usePathname, type Href } from 'expo-router';
 import { Info } from 'lucide-react-native';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type PointerEvent, type ViewStyle } from 'react-native';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View, type PointerEvent } from 'react-native';
 
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
 import { mesmaTela } from '../dominio/mesmaTela';
 import { escalar } from '../dominio/preferencias';
-import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { BalaoAncorado, elementoDaWeb, foraDe } from './Balao';
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { sobre } from './sobre';
+import { useTabEntreGatilhoEBalao } from './tabDoBalao';
 import { Texto } from './Texto';
-import { useCliqueFora } from './usoWeb';
 
 /** O nome do botão e do balão. */
 const ROTULO = 'Sobre esta tela';
 const LARGURA_DO_BALAO = 320;
-const FOLGA = 16;
 /** Mouse: um instante antes de abrir (passar por cima a caminho de outro lugar não pisca o balão) e antes de fechar (o vão até o balão). */
 const ABRIR_APOS = 250;
 const FECHAR_APOS = 200;
@@ -27,22 +26,19 @@ const LINHA_DO_TITULO = 32;
 /** Quem abriu: o mouse fecha ao sair, o teclado ao perder o foco; o toque (e o clique) só fecha com outro toque, fora ou Esc. */
 type Origem = 'mouse' | 'teclado' | 'toque';
 
-/** Na web o `ref` de uma `View` é o elemento do DOM; aqui sem conversão às cegas. */
-function elementoDaWeb(no: unknown): HTMLElement | null {
-  return typeof HTMLElement !== 'undefined' && no instanceof HTMLElement ? no : null;
-}
-
 /**
  * O ⓘ "Sobre esta tela" logo depois do título do cabeçalho: guarda a descrição da tela, que sai da tela (pedido de 25/11).
  * Abre com o mouse em cima (com um instante de espera), no foco do teclado (`:focus-visible`; o foco do clique não) e no
  * toque ou clique (alterna). Esc, tocar fora, o mouse sair (só o que o mouse abriu) e o foco sair (o que o teclado ou o
  * toque abriu) fecham; o Esc devolve o foco ao ⓘ. O mouse pode entrar no balão (WCAG 1.4.13) e o Tab passa do ⓘ ao
- * "Saiba mais", que vem logo depois no DOM. Sem animação (as caixas ancoradas do app abrem sem ela), então o "Reduzir
+ * "Saiba mais" (e dele ao que vem depois do ⓘ). Sem animação (as caixas ancoradas do app abrem sem ela), então o "Reduzir
  * movimento" já vale. A descrição é a descrição acessível do ⓘ (`aria-describedby` na web, `accessibilityHint` no
  * celular); o texto do balão fica fora da leitura para não ser lido duas vezes.
- * Web: o balão mora ao lado do ⓘ (`position: absolute`) e só é montado aberto (fechado, um `role=dialog` oculto no DOM
+ * O balão (15/12) mora num portal fora do modal e do cartão (`ui/Balao`), inteiro na janela pela regra
+ * `dominio/lugarDoBalao` (vira de lado e desliza), e só é montado aberto (fechado, um `role=dialog` oculto no DOM
  * confundia quem procura diálogo aberto); a descrição do `aria-describedby` fica num nó oculto à parte, sempre montado.
- * Celular: um `Modal` transparente ancorado (o padrão das tags da linha, `ListaDeTagsAncorada`); tocar fora fecha.
+ * Como o portal fica longe do ⓘ no DOM, o Tab do ⓘ ao "Saiba mais" e de volta é refeito (`ui/tabDoBalao`). No celular, o
+ * portal é um `Modal` transparente; tocar fora fecha.
  */
 export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
   texto: string;
@@ -51,18 +47,17 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
   aoMudar?: (aberto: boolean) => void;
 }) {
   const { cores, bordas, fatorTexto } = useTema();
-  const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';
   const idDoBalao = useId();
   const idDoTexto = useId();
   const [origem, setOrigem] = useState<Origem | null>(null);
-  const [ancora, setAncora] = useState<Retangulo | null>(null);
   const envolve = useRef<View>(null);
   const botao = useRef<View>(null);
+  const balao = useRef<View>(null);
   const relogio = useRef<ReturnType<typeof setTimeout> | null>(null);
   // O Esc devolve o foco ao ⓘ: esse foco (visível, depois de uma tecla) não pode reabrir o balão.
   const devolvendo = useRef(false);
-  const aberto = origem !== null && ancora !== null;
+  const aberto = origem !== null;
 
   const limparRelogio = () => {
     if (relogio.current) clearTimeout(relogio.current);
@@ -72,7 +67,6 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
 
   const abrir = (quem: Origem) => {
     limparRelogio();
-    botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
     setOrigem(quem);
     aoMudar?.(true);
   };
@@ -102,10 +96,15 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
       document.removeEventListener('keyup', segurar, true);
     };
   });
-  useCliqueFora(envolve, web && aberto, () => fechar());
+  // Clique fora do ⓘ e do balão (que moram em lugares diferentes do DOM) fecha.
+  useEffect(() => {
+    if (!web || !aberto) return undefined;
+    const fora = (e: MouseEvent) => { if (foraDe(e.target, envolve.current, balao.current)) fechar(); };
+    document.addEventListener('mousedown', fora);
+    return () => document.removeEventListener('mousedown', fora);
+  });
+  useTabEntreGatilhoEBalao(web && aberto, botao, balao, () => fechar());
 
-  // shortcut: a posição é medida ao abrir; mudar o tamanho da janela com o balão aberto não a refaz, trocar se incomodar.
-  const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
   const conteudo = (
     <>
       <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}>
@@ -114,28 +113,25 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
       {artigo ? <SaibaMais href={artigo} aoTocar={() => fechar()} /> : null}
     </>
   );
-  const caixa = { width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco };
+  const caixa = { backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco };
 
   // O alvo de 44 px centrado na primeira linha do título, com margens negativas: o cabeçalho não fica mais alto.
   const meio = (escalar(LINHA_DO_TITULO, fatorTexto) - ALVO_TOQUE) / 2;
-  const doMouse = web ? {
-    onPointerEnter: (e: PointerEvent) => {
-      if (e.nativeEvent.pointerType !== 'mouse') return;
-      limparRelogio();
-      if (!origem) relogio.current = setTimeout(() => abrir('mouse'), ABRIR_APOS);
-    },
-    onPointerLeave: (e: PointerEvent) => {
-      if (e.nativeEvent.pointerType !== 'mouse') return;
-      limparRelogio();
-      if (!origem) return;
-      if (origem === 'mouse') relogio.current = setTimeout(() => fechar(), FECHAR_APOS);
-    },
-    // O foco que sai do ⓘ para o "Saiba mais" fica dentro: só fecha quando vai para fora do envoltório.
-    onBlur: () => setTimeout(() => {
-      const el = elementoDaWeb(envolve.current);
-      if (el && !el.contains(document.activeElement) && (origem === 'teclado' || origem === 'toque')) fechar();
-    }, 0),
-  } : {};
+  const entrar = (e: PointerEvent) => {
+    if (e.nativeEvent.pointerType !== 'mouse') return;
+    limparRelogio();
+    if (!origem) relogio.current = setTimeout(() => abrir('mouse'), ABRIR_APOS);
+  };
+  const sair = (e: PointerEvent) => {
+    if (e.nativeEvent.pointerType !== 'mouse') return;
+    limparRelogio();
+    if (origem === 'mouse') relogio.current = setTimeout(() => fechar(), FECHAR_APOS);
+  };
+  // O foco que sai do ⓘ para o "Saiba mais" fica: só fecha quando vai para fora do ⓘ e do balão.
+  const aoSairDoFoco = () => setTimeout(() => {
+    if (foraDe(document.activeElement, envolve.current, balao.current) && (origem === 'teclado' || origem === 'toque')) fechar();
+  }, 0);
+  const doMouse = web ? { onPointerEnter: entrar, onPointerLeave: sair, onBlur: aoSairDoFoco } : {};
 
   return (
     <View ref={envolve} collapsable={false} style={[estilos.envolve, { marginVertical: meio }, aberto && estilos.porCima]} {...doMouse}>
@@ -149,6 +145,7 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
         aria-expanded={aberto}
         aria-controls={web && aberto ? idDoBalao : undefined}
         accessibilityState={{ expanded: aberto }}
+        {...({ dataSet: { dica: 'clicar' } } as object)}
         onPress={() => (aberto ? fechar() : abrir('toque'))}
         onFocus={() => {
           if (devolvendo.current || !elementoDaWeb(botao.current)?.matches(':focus-visible')) return;
@@ -164,35 +161,14 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
       </Pressable>
       {/* A descrição do ⓘ (alvo do `aria-describedby`) fica sempre no DOM, oculta; o balão só existe aberto. */}
       {web ? <View id={idDoTexto} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
-      {web ? (
-        aberto && ancora ? (
-          <View id={idDoBalao} role="dialog" aria-label={ROTULO}
-            style={[estilos.balao, caixa, { left: lugarDaListaDeTags(ancora, { largura, altura: 0 }, { largura: width, altura: height }, FOLGA).esquerda - ancora.x }]}>
-            {conteudo}
-          </View>
-        ) : null
-      ) : aberto && ancora ? (
-        <BalaoNoCelular ancora={ancora} largura={largura} estilo={caixa} aoFechar={() => fechar()}>{conteudo}</BalaoNoCelular>
+      {aberto ? (
+        <BalaoAncorado ancora={botao} balaoRef={balao} aoFechar={() => fechar()} largura={LARGURA_DO_BALAO} estilo={[estilos.balao, caixa]}
+          propsDoBalao={{ id: idDoBalao, role: 'dialog', 'aria-label': ROTULO, accessibilityViewIsModal: !web,
+            ...(web ? { onPointerEnter: entrar, onPointerLeave: sair, onBlur: aoSairDoFoco } : {}) }}>
+          {conteudo}
+        </BalaoAncorado>
       ) : null}
     </View>
-  );
-}
-
-/** Celular: `Modal` transparente, fundo que fecha no toque (também em cima do ⓘ) e o balão abaixo dele, dentro da janela. */
-function BalaoNoCelular({ ancora, largura, estilo, aoFechar, children }: {
-  ancora: Retangulo; largura: number; estilo: ViewStyle; aoFechar: () => void; children: ReactNode;
-}) {
-  const { width, height } = useWindowDimensions();
-  const [altura, setAltura] = useState(0);
-  const lugar = lugarDaListaDeTags(ancora, { largura, altura }, { largura: width, altura: height }, FOLGA, 0);
-  return (
-    <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={aoFechar}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={aoFechar} accessibilityLabel="Fechar" />
-      <View role="dialog" aria-label={ROTULO} accessibilityViewIsModal onLayout={(e) => setAltura(Math.round(e.nativeEvent.layout.height))}
-        style={[estilos.balao, estilo, { left: lugar.esquerda, top: lugar.topo, maxHeight: height - 2 * FOLGA }]}>
-        {children}
-      </View>
-    </Modal>
   );
 }
 
@@ -226,8 +202,7 @@ const estilos = StyleSheet.create({
   porCima: { zIndex: 10 },
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  // Logo abaixo do alvo, sem vão: o mouse passa do ⓘ ao balão sem sair do envoltório.
-  balao: { position: 'absolute', top: ALVO_TOQUE, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingTop: espaco(1.5), paddingBottom: espaco(1.5), gap: espaco(0.5) },
+  balao: { borderRadius: RAIO, paddingHorizontal: espaco(2), paddingTop: espaco(1.5), paddingBottom: espaco(1.5), gap: espaco(0.5) },
   oculto: { display: 'none' },
   alvoDoLink: { minHeight: ALVO_TOQUE, paddingVertical: 11, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -espaco(1) },
   link: { fontFamily: fontes.semi, textDecorationLine: 'underline' },

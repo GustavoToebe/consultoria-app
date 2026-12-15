@@ -10,6 +10,7 @@ import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medi
 import { invadeAMargem } from './sem-faixa-vazia/margens';
 import { cortaNaBorda } from './sem-faixa-vazia/sem-rolagem-horizontal';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
+import { dicasForaDaJanela } from './sem-faixa-vazia/dicas-na-janela';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
@@ -28,6 +29,8 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    janela, nenhuma caixa corta o conteúdo rolando por dentro havendo espaço e toda que rola tem a barra fina do app.
  * 5. nas abas da ficha do aluno (15/12, texto B): nenhum cartão com mais de 120 px vazios embaixo do último conteúdo (o
  *    cartão sozinho no contêiner fica de fora: decisão de 15/12, ele estica com o conteúdo no topo).
+ * 6. (15/12) as dicas e os popovers da tela (`dicas-na-janela.ts`) abrem inteiros na janela, por cima e sem corte de
+ *    `overflow`; os gatilhos perto da borda de um contêiner que corta vêm primeiro.
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -175,6 +178,8 @@ for (const rota of ROTAS_DO_PAINEL) {
           fs.mkdirSync(FOTOS, { recursive: true });
           await pagina.screenshot({ path: path.join(FOTOS, `${rota.nome.replace(/[^\p{L}\p{N}]+/gu, '_')}-${resolucao.largura}-${menu}.png`) });
         }
+        // Sexta medida (15/12): as dicas e os popovers da tela abrem inteiros na janela, sem corte (com o menu aberto).
+        if (!menuRecolhido) for (const d of await dicasForaDaJanela(pagina)) falhas.push(`menu ${menu}: ${d}`);
         if (!ok && rota.excecao === undefined) falhas.push(`menu ${menu}: sobra de ${medida.esquerda} px à esquerda e ${medida.direita} px à direita (limite ${limite}, área de ${medida.area}; o que chega mais à direita: ${medida.maisADireita})`);
         expect(api.errosDaPagina, `${rota.nome}: exceção na página`).toEqual([]);
         if (menuRecolhido) await pagina.close();

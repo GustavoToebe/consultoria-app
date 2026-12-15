@@ -4,7 +4,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 import { X } from 'lucide-react-native';
 import { PortalHost } from '@rn-primitives/portal';
-import { createContext, useContext, useEffect, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,7 @@ import { ComMargemDaJanela, TEXTO_NEUTRO_DA_ATUALIZACAO, useEmTroca } from './Fa
 import { capturaDoGatilho, useDevolverFocoNoNativo } from './focoDaFolha';
 import { IconeBotao } from './IconeBotao';
 import { RodapeDeAcoes } from './LinhaDeAcoes';
+import { PortalDaFolha, usePortalDaFolha } from './portalDaFolha';
 import { RolagemComTopo } from './RolagemComTopo';
 import { useRegistroDoRodapeDaFolha } from './rodapeFixoDaPagina';
 import { useTecladoDaWeb } from './tecladoDaWeb';
@@ -54,14 +55,7 @@ if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addE
 }
 const escDeOutraCamada = () => escTratado;
 
-/**
- * Destino do diálogo aberto de dentro da folha. O `Modal` fica por cima do `PortalHost` da raiz, então a confirmação
- * precisa ir para dentro do próprio Modal: no nativo pelo `nome` do portal, na web pelo `elemento` (o `hostName` do
- * primitivo é ignorado na web, e sem container o diálogo iria para o fim do body, atrás do Modal). Fora de folha é `undefined`.
- */
-export interface PortalDaFolhaValor { nome: string; elemento: HTMLElement | null; /** Painel lateral (filtros): só a folha aberta dentro dele dispensa o véu. */ lateral?: boolean }
-const PortalDaFolha = createContext<PortalDaFolhaValor | undefined>(undefined);
-export const usePortalDaFolha = () => useContext(PortalDaFolha);
+export { usePortalDaFolha, type PortalDaFolhaValor } from './portalDaFolha';
 
 interface Props {
   visivel: boolean;
