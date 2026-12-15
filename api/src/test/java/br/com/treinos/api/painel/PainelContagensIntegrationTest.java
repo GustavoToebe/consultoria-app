@@ -203,8 +203,8 @@ class PainelContagensIntegrationTest extends AbstractIntegrationTest {
         assertThat(todos.path("alunosSemRegistroTotal").asLong()).isEqualTo(24);
         assertThat(todos.path("alunosSemRegistro")).hasSize(20);
         todos.path("alunosSemRegistro").forEach(i -> assertThat(i.path("nome").asString()).isNotEqualTo("Aluno sem acesso e sem registro"));
-        // Os ativos seguem todos (com e sem acesso): 21 + 3 + 1 que registrou + 1 sem acesso.
-        assertThat(todos.path("alunosAtivos").asLong()).isEqualTo(26);
+        // Os ativos seguem todos (com e sem acesso): 21 + 3 + 1 que registrou + 1 sem acesso + 1 sem treino publicado.
+        assertThat(todos.path("alunosAtivos").asLong()).isEqualTo(27);
         assertThat(todos.path("alunosSemAcesso").asLong()).isEqualTo(1);
         JsonNode meusDoAdmin = painel(admin, true);
         assertThat(meusDoAdmin.path("alunosSemRegistroTotal").asLong()).isEqualTo(21);
