@@ -37,6 +37,22 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-satisfacao-diz-que-leva-o-nome",
+    "data": "2026-12-15",
+    "titulo": "A pesquisa de satisfação avisa o aluno que leva o nome dele",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/satisfacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No topo do formulário, o aluno lê que a resposta chega à consultoria com o nome dele.",
+    "corpo": "O formulário da pesquisa de satisfação agora diz, logo no começo: \"Sua resposta chega à consultoria com o seu nome.\"\n\n- A pesquisa continua identificada, como sempre foi; só ficou claro para o aluno.\n- A prévia da pesquisa, em Satisfação, mostra a mesma frase.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-sem-registro",
     "data": "2026-12-15",
     "titulo": "Alunos sem registro ganham bloco próprio no Início e uma tela no menu",

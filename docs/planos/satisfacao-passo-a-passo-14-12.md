@@ -48,4 +48,4 @@ compartilhada pelos dois.
 - Aberta (decisão do Gustavo): `GET|PUT /satisfacao/configuracao` continua aberto ao perfil travado com `SATISFACAO_ALTERAR`
   (liga e desliga a pesquisa da consultoria inteira, sem expor dado de aluno).
 - (c) Texto de anonimato do aluno: os textos não dizem com todas as letras que a resposta não é anônima (só "Suas respostas
-  são vistas pela sua consultoria."). Decisão do Gustavo, ajuste separado.
+  são vistas pela sua consultoria."). Decidido pelo Gustavo em 15/12: o formulário diz "Sua resposta chega à consultoria com o seu nome." (feito no lote `lote/satisfacao-com-nome`).

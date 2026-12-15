@@ -99,8 +99,8 @@ const dataOuNada = (iso: string | null | undefined) => (iso ? dataParaTela(iso) 
 /**
  * Cobranças dos alunos, por vencimento. "A vencer" e "Vencidas" são só filtros, sem sobreposição (a API decide pela data
  * de Brasília: de hoje em diante e antes de hoje). Tocar na linha abre a cobrança no `ModalDaCobranca` (D18), com o id no
- * endereço (`&cobranca=<id>`): o link direto abre a aba com o detalhe aberto, ← e → andam pela lista à vista e fechar tira só
- * o `cobranca` do endereço (os filtros ficam).
+ * endereço (`&cobranca=<id>`): o link direto abre a aba com o detalhe aberto, ← e → andam pela lista à vista (sem mexer no
+ * endereço, que fica com a cobrança com que o modal abriu) e fechar tira só o `cobranca` do endereço (os filtros ficam).
  * No topo, com o recebimento online ligado, "Pagamentos para conferir" (só aparece quando há algum). Cobrança paga pelo
  * provedor leva o selo "Online". Na barra de filtros: a busca pelo nome do aluno (na API, 300 ms depois de digitar) fica
  * na página; o resto mora no painel lateral "Filtros de cobranças" (`docs/planos/filtros-laterais.md`), em grupos:
@@ -153,7 +153,12 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // O atalho é lido das situações (sem chave própria no endereço); combinação do painel = nenhum escolhido.
   const atalho = atalhoDasSituacoes(filtros.situacoes);
   const [pagina, setPagina] = useState(0);
-  const aberta = typeof parametros.cobranca === 'string' && parametros.cobranca ? parametros.cobranca : null;
+  const doEndereco = typeof parametros.cobranca === 'string' && parametros.cobranca ? parametros.cobranca : null;
+  // Trocada pelo ← → com o modal aberto: fica só aqui. O endereço mantém a cobrança com que o modal abriu, então a entrada
+  // da Folha e a de baixo têm o mesmo endereço e o voltar do navegador só fecha, sem reabrir noutra cobrança. A troca vale
+  // só para o `cobranca` de onde saiu: se o endereço mudar por fora, ela é ignorada.
+  const [trocada, setTrocada] = useState<{ de: string; id: string } | null>(null);
+  const aberta = doEndereco && trocada?.de === doEndereco ? trocada.id : doEndereco;
   const [buscaDigitada, setBuscaDigitada] = useState('');
   const [selecao, setSelecao] = useState<CobrancaResponse[]>([]);
   // A revisão tem estado próprio: com sucesso total a seleção esvazia, e o resultado precisa continuar na tela.
@@ -233,7 +238,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     setSelecao((s) => s.filter((x) => !feitos.has(x.id)));
     recarregar();
   };
-  // Abrir, trocar e fechar o modal mexem só no `cobranca` do endereço, sem empilhar histórico (os filtros ficam).
+  // Abrir e fechar o modal mexem só no `cobranca` do endereço, sem empilhar histórico (os filtros ficam); trocar não mexe nele.
   // Fechar esconde o modal na hora e só tira o `cobranca` depois de a Folha devolver a entrada dela no histórico: tirado antes,
   // o voltar dessa entrada cairia no endereço ainda com o `cobranca` e o modal reabriria.
   // A vez de abrir: o fechar só tira o `cobranca` se nada abriu (nem a tela saiu) enquanto a Folha devolvia a entrada.
@@ -241,21 +246,12 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   if (fechando && !aberta) setFechando(false);
   const vezDoModal = useRef(0);
   useEffect(() => () => { vezDoModal.current += 1; }, []);
-  const abrir = (id: string) => { vezDoModal.current += 1; setFechando(false); router.setParams({ cobranca: id }); };
-  // A cobrança do endereço quando o modal abriu: é a que fica na entrada de baixo do histórico (a da Folha vai por cima).
+  const abrir = (id: string) => { vezDoModal.current += 1; setFechando(false); setTrocada(null); router.setParams({ cobranca: id }); };
+  const trocar = (id: string) => { if (doEndereco) setTrocada({ de: doEndereco, id }); };
   const mostrando = !!aberta && !fechando && !inadimplentes;
-  const daEntradaDeBaixo = useRef<string | null>(null);
-  useEffect(() => {
-    if (!mostrando) daEntradaDeBaixo.current = null;
-    else daEntradaDeBaixo.current ??= aberta;
-  }, [mostrando, aberta]);
   const fechar = () => {
     const vez = vezDoModal.current;
-    // Trocada com o modal aberto (← →), a cobrança só muda na entrada da Folha; a de baixo ficou com a primeira. O endereço
-    // volta a ela antes de a Folha devolver a entrada: senão o voltar cai num endereço diferente, o expo-router remonta a
-    // tela e o modal reabre na primeira (o Esc, o X e o clique fora pareciam não fechar).
-    const deBaixo = daEntradaDeBaixo.current;
-    if (deBaixo && deBaixo !== aberta) router.setParams({ cobranca: deBaixo });
+    setTrocada(null);
     setFechando(true);
     depoisDeFecharAsFolhas(() => { if (vezDoModal.current === vez) router.setParams({ cobranca: undefined }); });
   };
@@ -404,7 +400,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       {/* A lista por aluno dos Inadimplentes tem o próprio detalhe; o modal sai da página carregada (a API não lê uma cobrança pelo id). */}
       {mostrando ? (
         <ModalDaCobranca cobrancaId={aberta} idsDaLista={dados?.itens.map((c) => c.id) ?? []} cobrancas={dados?.itens}
-          erro={dados ? undefined : lista.erro} aoTentarDeNovo={recarregar} aoTrocar={abrir} aoFechar={fechar}
+          erro={dados ? undefined : lista.erro} aoTentarDeNovo={recarregar} aoTrocar={trocar} aoFechar={fechar}
           aoMudou={() => tirarERecarregar([aberta])} />
       ) : null}
       {resultadoDoLote ? <FolhaDoResultadoDaAcao {...resultadoDoLote} aoFechar={() => setResultadoDoLote(null)} /> : null}
