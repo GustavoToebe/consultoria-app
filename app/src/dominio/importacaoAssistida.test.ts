@@ -2,6 +2,10 @@ import { ErroApi } from '@plataforma/web';
 
 import type { ConfirmacaoResultado, DuvidaImportacao, GrupoImportavel, SessaoDetalhe } from '../servicos/importacaoAssistida';
 import {
+  situacaoPendente,
+  ehDuvidaDeSituacao,
+  alunosDaSituacao,
+  resumoDaSituacao,
   campoDoErroDoTexto,
   contagensDaSessaoEmAberto,
   duvidasVisiveis,
@@ -442,6 +446,38 @@ describe('termos para conferir e resumo da sessão', () => {
     expect(resumoDaLeitura(lida, () => false)).toBe('Lido com IA · 3 alunos');
     expect(resumoDaBarraDeGravacao(sessao.grupos, new Set(['1', '3']), () => true)).toBe('2 alunos selecionados · 1 treino · 0 dietas');
     expect(resumoDaBarraDeGravacao(sessao.grupos, new Set(['2']), com(['TREINO_LER']))).toBe('1 aluno selecionado · 1 treino');
+  });
+});
+
+describe('situação do aluno lida em dúvida (15/12)', () => {
+  const pausado = (id: string, ativo: boolean | null, extra: Partial<GrupoImportavel> = {}) =>
+    grupo({ id, estado: ativo === null ? 'COM_DUVIDAS' : 'PRONTO', cadastro: { nome: id, ativo, situacao: 'Pausado' }, ...extra });
+
+  it('sem a escolha o aluno novo fica "Falta: definir situação", fora do Selecionar prontos e do Gravar', () => {
+    expect(situacaoPendente(pausado('a', null))).toBe(true);
+    expect(situacaoPendente(pausado('a', false))).toBe(false);
+    expect(situacaoPendente(pausado('a', null, { destino: 'VINCULAR_EXISTENTE', alunoExistenteId: 'x' }))).toBe(false);
+    // Cadastro sem o campo (sessão antiga) não trava: só o nulo explícito da API.
+    expect(situacaoPendente(grupo())).toBe(false);
+    expect(faltaDoAluno(pausado('a', null), com(TUDO))).toBe('Falta: definir situação');
+    expect(faltaDoAluno(pausado('a', true), com(TUDO))).toBeNull();
+    expect(idsSelecionaveisProntos([pausado('a', null), pausado('b', false)], com(TUDO))).toEqual(['b']);
+    expect(motivoParaNaoConfirmar([pausado('a', null)], com(TUDO)))
+      .toBe('Defina se Aluna Fictícia entra como Ativo ou Inativo, em "Conferir termos e dúvidas".');
+  });
+
+  it('a linha da dúvida conta os alunos e resume a escolha', () => {
+    const d: DuvidaImportacao = {
+      id: 's1', tipo: 'SITUACAO_DO_ALUNO', termoOriginal: 'Pausado', trechoOriginal: '', arquivoOrigem: 'a.txt', ocorrencias: 4,
+      sugestoes: [], resolvida: true, respostaEscolhida: 'INATIVO', ocorrenciaIds: ['g1', 'g2', 'g3', 'g4'],
+    };
+    expect(ehDuvidaDeSituacao(d)).toBe(true);
+    expect(rotuloDaDuvida(d.tipo)).toBe('Situação do aluno');
+    expect(alunosDaSituacao(d)).toBe('4 alunos');
+    expect(resumoDaSituacao(d)).toBe('Entram como Inativo');
+    expect(resumoDaSituacao({ ...d, respostaEscolhida: 'ATIVO', ocorrenciaIds: ['g1'] })).toBe('Entra como Ativo');
+    // Não é termo de exercício nem de alimento: o "Aceitar sugestões seguras" não a pega.
+    expect(duvidasComSugestaoSegura([{ ...d, resolvida: false }], com(TUDO))).toEqual([]);
   });
 });
 

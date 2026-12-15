@@ -415,7 +415,7 @@ public class RoteadorInterpretadorIa {
                 primeiro(a.email(), b == null ? null : b.email()), primeiro(a.telefone(), b == null ? null : b.telefone()),
                 primeiro(a.objetivo(), b == null ? null : b.objetivo()),
                 primeiro(a.observacoes(), b == null ? null : b.observacoes()), List.copyOf(pesos), treino, dieta,
-                List.copyOf(avisos), a.origemDoNome());
+                List.copyOf(avisos), a.origemDoNome(), primeiro(a.situacao(), b == null ? null : b.situacao()));
     }
 
     /** Também o "Juntar as N partes" da revisão ({@code ImportacaoAssistidaService.juntarGrupos}). */

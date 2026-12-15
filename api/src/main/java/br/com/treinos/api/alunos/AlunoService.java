@@ -74,6 +74,7 @@ public class AlunoService {
     private final UltimoPlanoPublicadoService ultimoPlano;
     private final br.com.treinos.api.tags.TagsDeAlunoService tags;
     private final br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso;
+    private final br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano;
     private final AcessoAutomaticoDoAluno acessoAutomatico;
 
     public AlunoService(AlunoRepository alunos, UsuarioRepository usuarios, Autenticador autenticador,
@@ -86,9 +87,11 @@ public class AlunoService {
                         br.com.treinos.api.push.PushService push,
                         br.com.treinos.api.comunidade.ComunidadePodRepository pods, UltimoPlanoPublicadoService ultimoPlano,
                         br.com.treinos.api.tags.TagsDeAlunoService tags,
-                        br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico) {
+                        br.com.treinos.api.pagamentos.AtrasoDosAlunos atraso, AcessoAutomaticoDoAluno acessoAutomatico,
+                        br.com.treinos.api.pagamentos.AlunosDoPlanoComercial alunosDoPlano) {
         this.acessoAutomatico = acessoAutomatico;
         this.atraso = atraso;
+        this.alunosDoPlano = alunosDoPlano;
         this.tags = tags;
         this.ultimoPlano = ultimoPlano;
         this.pods = pods;
@@ -148,6 +151,7 @@ public class AlunoService {
             responsaveis = filtros.responsaveis();
         }
         tags.exigirExistem(filtros.tags()); // tag de outra consultoria ou inexistente = 404
+        alunosDoPlano.exigirExistem(filtros.planosComerciais()); // plano comercial de outra consultoria ou inexistente = 404
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         Specification<Aluno> consulta = filtros.especificacao(Buscas.padrao(busca), filtro, responsaveis, hoje);
         int numero = Math.max(0, pagina);
@@ -189,7 +193,8 @@ public class AlunoService {
                         && br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_LER")))
                 || ((f.plano() != null || f.pastaARenovar()) && !br.com.treinos.api.equipe.AcessoAtual.pode("TREINO_LER"))
                 || (f.registro() != null && !br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER"))
-                || (f.usaAtraso() && !br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER"));
+                || ((f.usaAtraso() || !f.planosComerciais().isEmpty())
+                        && !br.com.treinos.api.equipe.AcessoAtual.pode("FINANCEIRO_LER"));
         if (semPermissao) {
             throw new ForbiddenException("Seu perfil não permite este filtro.", "PERMISSAO_NEGADA");
         }

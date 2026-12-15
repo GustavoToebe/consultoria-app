@@ -13,6 +13,10 @@ public final class PistaDeIdentidade {
     private static final Pattern CABECALHO_NOME = Pattern.compile(
             "(?im)^(?:aluno(?:a)?|paciente|atleta|nome|cliente)\\s*[:=-]\\s*([A-Za-zÀ-ÖØ-öø-ÿ\\s]{3,60})");
 
+    /** "Situação: Pausado" ou "Status - Ativo" no começo de uma linha: a palavra, como está, até o fim da linha. */
+    private static final Pattern CABECALHO_SITUACAO = Pattern.compile(
+            "(?im)^[ \\t]*(?:situa[cç][aã]o|status)(?:[ \\t]+do[ \\t]+alun[oa])?[ \\t]*[:=-][ \\t]*([^\\r\\n]{1,60}?)[ \\t]*$");
+
     private static final Pattern PREFIXOS_ARQUIVO = Pattern.compile(
             "(?i)^(?:treino(?:s)?|dieta(?:s)?|plano(?:s)?|ficha(?:s)?|rotina(?:s)?|protocolo(?:s)?|"
                     + "consultoria|avaliacao(?:es)?|anamnese(?:s)?|aluno(?:a)?|paciente|copia\\s+de|copy\\s+of)"
@@ -66,6 +70,25 @@ public final class PistaDeIdentidade {
     /**
      * Tenta extrair o nome do aluno das primeiras linhas do texto do documento.
      */
+    /**
+     * A situação do aluno escrita no cabeçalho do documento ("Situação: Pausado"), como está; nula se não há. Só as 30
+     * primeiras linhas, como o nome: mais embaixo "Status" pode ser de outra coisa.
+     */
+    public static String situacaoDoCabecalho(String texto) {
+        if (texto == null || texto.isBlank()) {
+            return null;
+        }
+        String[] linhas = texto.split("\\R", 31);
+        for (int i = 0; i < Math.min(linhas.length, 30); i++) {
+            Matcher m = CABECALHO_SITUACAO.matcher(linhas[i]);
+            if (m.find()) {
+                String achado = m.group(1).strip();
+                return achado.isEmpty() ? null : achado;
+            }
+        }
+        return null;
+    }
+
     public static String extrairDoCabecalho(String texto) {
         if (texto == null || texto.isBlank()) {
             return "";

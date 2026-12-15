@@ -243,9 +243,15 @@ for (const largura of [1280, 390]) {
       'POST /financeiro/cobrancas-avulsas': async (p, route) => {
         envios += 1;
         // 1º: caiu antes de chegar. 2º: o servidor gerou, mas a resposta se perdeu no caminho. 3º: chega e recebe 200.
-        if (envios === 1) return route.abort('internetdisconnected');
+        // O aparelho fica sem rede (`navigator.onLine` falso) ANTES do abort: só assim o cliente desiste na hora em vez de
+        // repetir sozinho. Ligado aqui, e não antes do clique, para o envio passar pelo handler e entrar em `pedidos`.
+        if (envios === 1) {
+          await page.context().setOffline(true);
+          return route.abort('internetdisconnected');
+        }
         if (envios === 2) {
           await criar(p, Object.assign(Object.create(route) as Route, { fulfill: async () => undefined }));
+          await page.context().setOffline(true);
           return route.abort('internetdisconnected');
         }
         return criar(p, route);
@@ -259,6 +265,7 @@ for (const largura of [1280, 390]) {
     await expect(confirmar.getByRole('button', { name: 'Gerar 6 cobranças' })).toBeEnabled();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/sem-conexao-${largura}.png` });
+    await page.context().setOffline(false);
 
     // Voltar e revisar de novo mantém o mesmo pedido.
     await confirmar.getByRole('button', { name: 'Voltar' }).click();
@@ -268,6 +275,7 @@ for (const largura of [1280, 390]) {
     expect(estado.cobrancas.filter((c) => c.tipo === 'AVULSA')).toHaveLength(6);
 
     // A conexão voltou: o servidor reconhece o pedido, responde 200 com o que gerou e a tela trata como sucesso.
+    await page.context().setOffline(false);
     await confirmar.getByRole('button', { name: 'Gerar 6 cobranças' }).click();
     await expect(page.getByText('6 cobranças geradas para 2 alunos.')).toBeVisible();
     await expect(folhaDaAvulsa(page)).toHaveCount(0);
@@ -279,6 +287,40 @@ for (const largura of [1280, 390]) {
     expect(errosDaPagina.filter((e) => !/internet|Failed to fetch/i.test(e))).toEqual([]);
   });
 }
+
+test('falha passageira com o aparelho na rede: o app repete sozinho o mesmo pedido e a cobrança sai sem reenviar nem dobrar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const estado = comCobrancas();
+  const criar = rotasDoFinanceiro(estado)['POST /financeiro/cobrancas-avulsas'];
+  if (typeof criar !== 'function') throw new Error('A rota da avulsa do falso mudou de forma.');
+  let envios = 0;
+  const { pedidos, errosDaPagina } = await abrir(page, estado, {
+    'POST /financeiro/cobrancas-avulsas': async (p, route) => {
+      envios += 1;
+      // Sem `setOffline`: `navigator.onLine` segue verdadeiro, então o cliente repete (espera real de 1 s e 2 s, ±20%).
+      // 1º: caiu antes de chegar. 2º: o servidor gerou, mas a resposta se perdeu. 3º: 200 com o que já gerou.
+      if (envios === 1) return route.abort('internetdisconnected');
+      if (envios === 2) {
+        await criar(p, Object.assign(Object.create(route) as Route, { fulfill: async () => undefined }));
+        return route.abort('internetdisconnected');
+      }
+      return criar(p, route);
+    },
+  });
+  const folha = await preencherAteAEtapa3(page);
+  await folha.getByRole('button', { name: 'Revisar e gerar' }).click();
+  await page.getByRole('alertdialog', { name: 'Gerar 6 cobranças?' }).getByRole('button', { name: 'Gerar 6 cobranças' }).click();
+
+  await expect(page.getByText('6 cobranças geradas para 2 alunos.')).toBeVisible({ timeout: 15_000 });
+  await expect(folhaDaAvulsa(page)).toHaveCount(0);
+  await expect(page.getByText(/Sem conexão com o servidor/)).toHaveCount(0);
+  expect(estado.cobrancas.filter((c) => c.tipo === 'AVULSA')).toHaveLength(6);
+  const ids = pedidos.filter(ehAvulsa).map((p) => (p.corpo as { pedidoId?: unknown }).pedidoId);
+  expect(ids).toHaveLength(3);
+  expect(ids[0]).toMatch(UUID_V4);
+  expect(ids).toEqual([ids[0], ids[0], ids[0]]);
+  expect(errosDaPagina.filter((e) => !/internet|Failed to fetch/i.test(e))).toEqual([]);
+});
 
 test('totais do filtro: total, pago, em aberto e vencido do servidor; mudam com o filtro; sem lista, sem totais', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, comCobrancas());

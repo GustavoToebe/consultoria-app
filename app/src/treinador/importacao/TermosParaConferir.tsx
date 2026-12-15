@@ -4,14 +4,16 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { listarAlimentos } from '../../api/rotas';
 import {
-  escolhaDoTermo, grupoMuscularInferido, melhorSugestao, MOTIVO_SEM_SUGESTAO_SEGURA, RESUMO_DA_ESCOLHA, rotuloDaDuvida, termosDeVariosArquivos,
-  termosNaOrdemDaTabela, trechoDaDuvida, type EscolhaDoTermo,
+  alunosDaSituacao, ehDuvidaDeSituacao, escolhaDoTermo, grupoMuscularInferido, melhorSugestao, MOTIVO_SEM_SUGESTAO_SEGURA,
+  RESUMO_DA_ESCOLHA, resumoDaSituacao, ROTULO_DA_SITUACAO, rotuloDaDuvida, termosDeVariosArquivos, termosNaOrdemDaTabela,
+  trechoDaDuvida, type EscolhaDoTermo, type SituacaoEscolhida,
 } from '../../dominio/importacaoAssistida';
 import type { DecisaoImportacao, DuvidaImportacao, SugestaoDuvida } from '../../servicos/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { Escolha as EscolhaSegmentada } from '../../ui/Escolha';
 import { Interruptor } from '../../ui/Campos';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { coresDoSegmento } from '../../ui/selecao';
@@ -102,7 +104,7 @@ function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoC
  * mantém 4,5:1). "Corrigir" abre, embaixo da linha, as sugestões, o campo com busca na biblioteca e o "Lembrar nas
  * próximas importações"; resolvido com decisão também tem "Desfazer".
  */
-export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respondendo, revogando, pendente, buscaNaBiblioteca, aoEditar, aoMudarResposta, aoMudarDicionario, aoSalvar, aoCancelar, aoResponder, aoRevogar }: {
+export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respondendo, revogando, pendente, buscaNaBiblioteca, aoEditar, aoMudarResposta, aoMudarDicionario, aoSalvar, aoCancelar, aoResponder, aoResponderSituacao, aoRevogar }: {
   duvidas: readonly DuvidaImportacao[];
   /** O botão que recebe o foco ao entrar na tela (T-206): o ref vai só no "Corrigir" desta dúvida. */
   pendente?: { id: string; ref: Ref<View> };
@@ -122,6 +124,8 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
   aoCancelar: () => void;
   /** Resposta de um toque, sem abrir a edição. `null` = manter o termo do documento. */
   aoResponder: (d: DuvidaImportacao, sugestao: SugestaoDuvida | null) => void;
+  /** A situação lida em dúvida ("Pausado"): Ativo ou Inativo para todos os alunos com a palavra. */
+  aoResponderSituacao: (d: DuvidaImportacao, situacao: SituacaoEscolhida) => void;
   aoRevogar: (decisao: DecisaoImportacao) => void;
 }) {
   const { cores } = useTema();
@@ -158,7 +162,9 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
           <View style={estilos.celula}>
             <View style={estilos.emLinha}>
               <Texto style={estilos.termo} cor={corDaLinha(d)}>{d.termoOriginal}</Texto>
-              <View accessibilityLabel={`${vezes} ${vezes === 1 ? 'ocorrência' : 'ocorrências'}`}><Selo texto={`×${vezes}`} pilula /></View>
+              {ehDuvidaDeSituacao(d)
+                ? <Selo texto={alunosDaSituacao(d)} pilula />
+                : <View accessibilityLabel={`${vezes} ${vezes === 1 ? 'ocorrência' : 'ocorrências'}`}><Selo texto={`×${vezes}`} pilula /></View>}
             </View>
             <View style={estilos.emLinha}>
               {d.resolvida ? <Selo texto="Resolvido" tipo="sucesso" Icone={Check} /> : <Selo texto="Pendente" tipo="atencao" />}
@@ -171,6 +177,14 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
     {
       chave: 'onde', titulo: 'Onde aparece', flex: 2, minimo: 160,
       render: (d) => {
+        if (ehDuvidaDeSituacao(d)) {
+          return (
+            <View style={estilos.celula}>
+              <Texto variante="suave">Situação escrita no documento. Sem a escolha, esses alunos não entram.</Texto>
+              {comArquivo ? <Texto variante="pequeno">{`Arquivo: ${d.arquivoOrigem?.trim() || '—'}`}</Texto> : null}
+            </View>
+          );
+        }
         const trecho = trechoDaDuvida(d);
         const aberto = trechosAbertos.has(d.id);
         return (
@@ -188,6 +202,11 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
     {
       chave: 'sugestao', titulo: 'Sugestão', flex: 1.2, minimo: 140,
       render: (d) => {
+        if (ehDuvidaDeSituacao(d)) {
+          return d.resolvida
+            ? <Texto cor={corDaLinha(d)}><Texto variante="suave">Ficou como: </Texto>{ROTULO_DA_SITUACAO[d.respostaEscolhida as SituacaoEscolhida] ?? '—'}</Texto>
+            : <Texto variante="suave">Falta definir</Texto>;
+        }
         if (d.resolvida) return <Texto cor={corDaLinha(d)}><Texto variante="suave">Ficou como: </Texto>{d.respostaEscolhida ?? '—'}</Texto>;
         const melhor = melhorSugestao(d);
         return melhor ? <Texto style={estilos.termo}>{melhor.termo}</Texto> : <Texto variante="suave">Sem sugestão segura</Texto>;
@@ -197,6 +216,31 @@ export function TermosParaConferir({ duvidas, decisoes, edicao, salvando, respon
       chave: 'acao', titulo: 'Ação', largura: LARGURA_DA_ACAO, acao: true, tituloNaTabela: true, alinhar: 'direita',
       render: (d) => {
         const decisao = d.resolvida ? decisoes.get(d.id) : undefined;
+        if (ehDuvidaDeSituacao(d)) {
+          if (d.resolvida) {
+            return (
+              <View style={estilos.resolvido}>
+                <View style={estilos.resumoDaEscolha}>
+                  <Check size={16} color={cores.sucesso} strokeWidth={2.5} aria-hidden />
+                  <Texto cor={cores.textoSuave} style={estilos.termo}>{resumoDaSituacao(d)}</Texto>
+                </View>
+                {decisao ? (
+                  <Botao rotulo="Desfazer" rotuloAcessivel={`Desfazer a situação de ${d.termoOriginal}`} tipo="fantasma" tamanho="pequeno"
+                    carregando={revogando === decisao.decisaoId} desabilitado={ocupado && revogando !== decisao.decisaoId}
+                    motivo="Aguarde a resposta em andamento." aoTocar={() => aoRevogar(decisao)} />
+                ) : null}
+              </View>
+            );
+          }
+          // Nada marcado: só a escolha do treinador decide (sem padrão silencioso).
+          return (
+            <View style={estilos.acoes}>
+              <EscolhaSegmentada<SituacaoEscolhida | null> descricao={`Situação de “${d.termoOriginal}”`} valor={null}
+                opcoes={[{ valor: 'ATIVO', rotulo: 'Ativo' }, { valor: 'INATIVO', rotulo: 'Inativo' }]}
+                aoMudar={(v) => { if (v && !ocupado) aoResponderSituacao(d, v); }} />
+            </View>
+          );
+        }
         const resolvida = escolhaDoTermo(d);
         // Resolvido (e fora da edição): o resumo da escolha e o "Desfazer" na mesma linha, sem o seletor inteiro.
         if (resolvida && edicao?.id !== d.id) {

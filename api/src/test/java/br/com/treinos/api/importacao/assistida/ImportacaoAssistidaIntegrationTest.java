@@ -120,6 +120,43 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
     }
 
+    // ------------------------------------------------------------------------------------- situação do aluno (15/12)
+
+    @Test
+    void situacaoEmDuvidaSoGravaComAEscolhaAtivoOuInativo() throws Exception {
+        String pausado = nomeUnico();
+        String trancou = nomeUnico();
+        String sessao = sessaoProcessada(admin,
+                "Aluno: " + pausado + "\nSituação: Pausado\nPeso: 80 kg em 12/03/2026\n",
+                "Aluno: " + trancou + "\nStatus: Trancou\nPeso: 70 kg em 13/03/2026\n");
+        Map<String, JsonNode> porPalavra = new java.util.HashMap<>();
+        for (JsonNode d : detalhe(admin, sessao).path("duvidas")) {
+            if ("SITUACAO_DO_ALUNO".equals(d.path("tipo").asString())) {
+                porPalavra.put(d.path("termoOriginal").asString(), d);
+            }
+        }
+        assertThat(porPalavra).containsOnlyKeys("Pausado", "Trancou");
+        assertThat(detalhe(admin, sessao).path("grupos")).allMatch(g -> "COM_DUVIDAS".equals(g.path("estado").asString()));
+
+        // Sem a escolha nada é gravado.
+        JsonNode recusa = confirmar(admin, sessao, 422);
+        assertThat(recusa.path("codigo").asString()).isEqualTo("SITUACAO_DO_ALUNO_PENDENTE");
+        assertThat(alunosComNome(pausado) + alunosComNome(trancou)).isZero();
+
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", porPalavra.get("Pausado").path("id").asString(),
+                "respostaEscolhida", "INATIVO", "salvarNoDicionario", false, "tipo", "SITUACAO_DO_ALUNO",
+                "termoOriginal", "Pausado"), 200);
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", porPalavra.get("Trancou").path("id").asString(),
+                "respostaEscolhida", "ATIVO", "salvarNoDicionario", false, "tipo", "SITUACAO_DO_ALUNO",
+                "termoOriginal", "Trancou"), 200);
+
+        confirmar(admin, sessao, 200);
+        assertThat(banco.queryForObject("select ativo from aluno where lower(nome) = lower(?)", Boolean.class, pausado))
+                .isFalse();
+        assertThat(banco.queryForObject("select ativo from aluno where lower(nome) = lower(?)", Boolean.class, trancou))
+                .isTrue();
+    }
+
     // ------------------------------------------------------------------------------------------------ isolamento
 
     @Test

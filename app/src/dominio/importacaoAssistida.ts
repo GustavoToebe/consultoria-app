@@ -40,7 +40,31 @@ const DUVIDAS: Record<TipoDuvida, string> = {
   ALUNO_AMBIGUO: 'Aluno ambíguo',
   UNIDADE_CARGA: 'Unidade da carga',
   CONFLITO_VERSAO: 'Conflito de versão',
+  SITUACAO_DO_ALUNO: 'Situação do aluno',
 };
+
+// ---------------------------------------------------------------------- situação do aluno (15/12, sem padrão silencioso)
+
+export const DUVIDA_DE_SITUACAO = 'SITUACAO_DO_ALUNO';
+export type SituacaoEscolhida = 'ATIVO' | 'INATIVO';
+export const ROTULO_DA_SITUACAO: Record<SituacaoEscolhida, string> = { ATIVO: 'Ativo', INATIVO: 'Inativo' };
+
+export const ehDuvidaDeSituacao = (d: Pick<DuvidaImportacao, 'tipo'>): boolean => d.tipo === DUVIDA_DE_SITUACAO;
+
+/** Aluno novo com a situação lida em dúvida e ainda sem a escolha: não entra nem no "Selecionar prontos". */
+export const situacaoPendente = (g: Pick<GrupoImportavel, 'destino' | 'cadastro'>): boolean =>
+  g.destino === 'CRIAR_ALUNO' && !!g.cadastro && g.cadastro.ativo === null;
+
+/** "4 alunos" da dúvida de situação (as ocorrências são os alunos dela). */
+export const alunosDaSituacao = (d: Pick<DuvidaImportacao, 'ocorrenciaIds' | 'ocorrencias'>): string =>
+  plural(d.ocorrenciaIds?.length ?? d.ocorrencias, 'aluno', 'alunos');
+
+/** O resumo da linha respondida: "Entram como Inativo". */
+export function resumoDaSituacao(d: Pick<DuvidaImportacao, 'respostaEscolhida' | 'ocorrenciaIds' | 'ocorrencias'>): string {
+  const n = d.ocorrenciaIds?.length ?? d.ocorrencias;
+  const rotulo = ROTULO_DA_SITUACAO[(d.respostaEscolhida ?? '') as SituacaoEscolhida] ?? '—';
+  return `${n === 1 ? 'Entra' : 'Entram'} como ${rotulo}`;
+}
 
 export const rotuloDaDuvida = (tipo: string): string => DUVIDAS[tipo as TipoDuvida] ?? 'Termo ambíguo';
 
@@ -388,6 +412,7 @@ export const idsParaGravar = (grupos: GrupoImportavel[]): string[] =>
 export function faltaDoAluno(g: GrupoImportavel, pode: Pode, conferidos: ReadonlySet<string> = new Set()): string | null {
   if (grupoResumido(g) || g.estado === 'ERRO' || g.destino === 'IGNORAR') return null;
   if (nomeTravado(g)) return 'Falta: informar o nome';
+  if (situacaoPendente(g)) return 'Falta: definir situação';
   if (precisaEscolherAluno(g, conferidos)) return 'Falta: escolher destino';
   if (g.destino === 'VINCULAR_EXISTENTE' && !g.alunoExistenteId) return 'Falta: escolher o aluno';
   const faltam = g.destino === 'MODELO_BIBLIOTECA' ? (pode('MODELO_ALTERAR') ? [] : ['MODELO_ALTERAR']) : faltamParaAluno(g, pode);
@@ -455,6 +480,8 @@ export function motivoParaNaoConfirmar(
       ? `${semNome[0].nomeDetectado} está sem nome. ${MOTIVO_DO_NOME_TRAVADO}`
       : `${plural(semNome.length, 'aluno está', 'alunos estão')} sem nome. ${MOTIVO_DO_NOME_TRAVADO}`;
   }
+  const semSituacao = vao.find(situacaoPendente);
+  if (semSituacao) return `Defina se ${semSituacao.nomeDetectado} entra como Ativo ou Inativo, em "Conferir termos e dúvidas".`;
   const semEscolha = vao.find((g) => precisaEscolherAluno(g, conferidos));
   if (semEscolha) return `Escolha o destino de ${semEscolha.nomeDetectado}.`;
   const semAluno = vao.find((g) => g.destino === 'VINCULAR_EXISTENTE' && !g.alunoExistenteId);

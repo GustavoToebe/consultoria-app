@@ -16,7 +16,9 @@ export type TipoDuvida =
   | 'ALIMENTO_NAO_RECONHECIDO'
   | 'ALUNO_AMBIGUO'
   | 'UNIDADE_CARGA'
-  | 'CONFLITO_VERSAO';
+  | 'CONFLITO_VERSAO'
+  /** A situação lida do documento ("Pausado") que a regra de sim/não não decide: uma por palavra, com os alunos dela. */
+  | 'SITUACAO_DO_ALUNO';
 
 export interface ModoProcessamentoResumo {
   modoEfetivo: string;
@@ -58,7 +60,10 @@ export interface CadastroImportavel {
   telefone?: string | null;
   objetivo?: string | null;
   observacoes?: string | null;
+  /** Nulo = a situação lida ficou em dúvida e falta a escolha do treinador (o aluno novo não entra). */
   ativo?: boolean | null;
+  /** A situação como está no documento ("Pausado"); nula se o documento não diz. */
+  situacao?: string | null;
 }
 
 export interface PesoImportavel {

@@ -280,6 +280,7 @@ public class ConfirmacaoDaImportacaoAssistida {
         }
         escolhidos.forEach(ConfirmacaoDaImportacaoAssistida::exigirPermissoes);
         exigirNomeDosAlunosNovos(escolhidos);
+        exigirSituacaoDosAlunosNovos(escolhidos);
         return new PreparoConfirmacao(escolhidos.stream().map(GrupoImportavel::id).toList(), hashPedido, null);
     }
 
@@ -295,6 +296,21 @@ public class ConfirmacaoDaImportacaoAssistida {
             throw new ValidacaoException(NOME_PENDENTE, "NOME_DO_ALUNO_PENDENTE", semNome);
         }
     }
+
+    /**
+     * Aluno novo com a situação lida em dúvida ("Pausado") e sem a escolha do treinador: 422
+     * {@code SITUACAO_DO_ALUNO_PENDENTE} com um erro por grupo ({@code grupos.<id>.situacao}), antes de qualquer efeito.
+     * Nada de padrão silencioso: entrar ativo dispararia cobrança e convites; inativo esconderia o aluno.
+     */
+    private static void exigirSituacaoDosAlunosNovos(List<GrupoImportavel> escolhidos) {
+        List<ApiError.FieldError> pendentes = escolhidos.stream().filter(ImportacaoAssistidaService::situacaoPendente)
+                .map(g -> new ApiError.FieldError("grupos." + g.id() + ".situacao", SITUACAO_PENDENTE)).toList();
+        if (!pendentes.isEmpty()) {
+            throw new ValidacaoException(SITUACAO_PENDENTE, "SITUACAO_DO_ALUNO_PENDENTE", pendentes);
+        }
+    }
+
+    private static final String SITUACAO_PENDENTE = "Defina se o aluno entra como Ativo ou Inativo.";
 
     private static boolean semNomeParaCriar(GrupoImportavel g) {
         return "CRIAR_ALUNO".equals(g.destino()) && g.nomeSubstituto();
@@ -469,6 +485,9 @@ public class ConfirmacaoDaImportacaoAssistida {
             // A fase 1 já recusa; aqui fecha a corrida com um PUT do destino entre as duas fases.
             throw new BadRequestException(NOME_PENDENTE, "NOME_DO_ALUNO_PENDENTE");
         }
+        if (ImportacaoAssistidaService.situacaoPendente(g)) {
+            throw new BadRequestException(SITUACAO_PENDENTE, "SITUACAO_DO_ALUNO_PENDENTE");
+        }
         if (!temTexto(nome) || nome.strip().length() > NOME_DO_ALUNO) {
             throw new BadRequestException("Nome do aluno inválido.", "NOME_INVALIDO");
         }
@@ -506,6 +525,11 @@ public class ConfirmacaoDaImportacaoAssistida {
                     null, null, null, null, null, null, null, null, null, null, null, null, null));
             alunoId = criado.id();
             nomeDoAluno = criado.nome();
+            if (Boolean.FALSE.equals(c == null ? null : c.ativo())) {
+                // Aluno novo, sem acesso nem cobrança: como a planilha completa, só a situação muda.
+                alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."))
+                        .alterarSituacao(false, java.time.Instant.now());
+            }
         } else {
             if (g.alunoExistenteId() == null) {
                 throw new BadRequestException("Escolha o aluno existente.", "ALUNO_NAO_ESCOLHIDO");

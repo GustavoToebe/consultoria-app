@@ -106,6 +106,12 @@ public class PlanoComercial {
         this.arquivadoEm = quando;
     }
 
+    /** Volta a aceitar contratações, sempre como plano interno: aparecer na inscrição de novo é escolha de quem desarquiva. */
+    void desarquivar() {
+        this.arquivadoEm = null;
+        this.mostrarNaInscricao = false;
+    }
+
     public boolean isArquivado() {
         return arquivadoEm != null;
     }

@@ -343,6 +343,11 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const fimEstimado = textoDoFimEstimado(inicioEm, segundos);
   // O descarte também apaga as notas dos exercícios deste treino: a confirmação diz quantas há.
   const notasDoTreino = sessao.exercicios.filter((e) => aluno.notaDoExercicio(versaoId, e.uid, data)).length;
+  // O que o `descartarTreino` apaga: toda série marcada (ou com alguma etapa feita), aquecimento incluído.
+  const seriesParaApagar = sessao.exercicios.flatMap((e) => e.series).filter((s) => {
+    const r = registroDe(s.uid);
+    return !!r && (r.concluida || !!r.etapas?.some((e) => e.situacao === 'FEITA'));
+  }).length;
   const preenchidas = pergunta?.tipo === 'preenchidas' ? pergunta.series.length : 0;
 
   return (
@@ -410,7 +415,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         <Botao rotulo="Salvar sem elas" tipo="secundario" aoTocar={() => void gravar([])} />
       </PainelConfirmacao>
       <PainelConfirmacao
-        visivel={pergunta?.tipo === 'descartar'} titulo="Descartar treino?" mensagem={mensagemDoDescarte(notasDoTreino, form.midias.length > 0)}
+        visivel={pergunta?.tipo === 'descartar'} titulo="Descartar treino?" mensagem={mensagemDoDescarte(seriesParaApagar, notasDoTreino, form.midias.length > 0)}
         rotuloConfirmar="Descartar treino" perigo carregando={descartando}
         aoConfirmar={() => void descartar()} aoCancelar={() => setPergunta(null)}
       />

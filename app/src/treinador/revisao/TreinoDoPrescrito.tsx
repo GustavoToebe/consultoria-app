@@ -2,6 +2,7 @@ import { Dumbbell } from 'lucide-react-native';
 import { useId } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
+import { rotulosCompactosDosDias } from '../../dominio/chipsCompactos';
 import type { DiaDoPrescrito, SeloDaSerie } from '../../dominio/prescritoDaAtualizacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -22,13 +23,16 @@ import { Bloco, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, 
 
 /**
  * Os atalhos dos dias, no chip das abas de sessão do editor: ícone do tipo, dia curto, nome e quantos exercícios (o
- * `DESCANSO` sem contagem); o nome inteiro na dica; a folga apagada e sem abrir.
+ * `DESCANSO` sem contagem); o nome inteiro na dica; a folga apagada e sem abrir. `nomeCompacto` ("Qui", "A") é o que o
+ * chip mostra quando os completos não cabem na faixa.
  */
-export const atalhosDosDias = (dias: DiaDoPrescrito[]): AtalhoDoBloco[] =>
-  dias.map((d) => ({
-    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, apagado: d.folga, recolhivel: !d.folga,
+export const atalhosDosDias = (dias: DiaDoPrescrito[]): AtalhoDoBloco[] => {
+  const compactos = rotulosCompactosDosDias(dias);
+  return dias.map((d, i) => ({
+    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, apagado: d.folga, recolhivel: !d.folga, nomeCompacto: compactos[i],
     Icone: ICONE_DA_SESSAO[d.tipo] ?? Dumbbell, apoio: d.dia, nome: d.nome, contagem: d.descanso ? null : d.exercicios.length,
   }));
+};
 
 /** As chaves dos dias que abrem e fecham (a folga é uma linha). */
 export const blocosDosDias = (dias: DiaDoPrescrito[]) => dias.filter((d) => !d.folga).map((d) => d.chave);

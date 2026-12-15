@@ -60,6 +60,7 @@
     "expo-system-ui": "~57.0.4",
     "expo-updates": "~57.0.29",
     "expo-video": "~57.0.5",
+    "libheif-js": "1.23.7",
     "lucide-react-native": "^1.52.0",
     "react": "19.2.3",
     "react-dom": "19.2.3",
