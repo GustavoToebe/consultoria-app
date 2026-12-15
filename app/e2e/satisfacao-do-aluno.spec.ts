@@ -75,7 +75,7 @@ for (const largura of [390, 1280]) {
     await page.getByTestId('cartao-satisfacao').getByRole('button', { name: 'Avaliar a consultoria' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Avaliar a consultoria' })).toBeVisible();
     // A linha de transparência (LGPD) vem logo abaixo do título, antes do passo.
-    await expect(page.getByTestId('transparencia-da-pesquisa')).toHaveText('Suas respostas são vistas pela sua consultoria.');
+    await expect(page.getByTestId('transparencia-da-pesquisa')).toHaveText('Sua resposta chega à consultoria com o seu nome.');
     await expect(page.getByText('Passo 1 de 3')).toBeVisible();
 
     // Avançar sem nota: o erro aparece e o passo não muda.

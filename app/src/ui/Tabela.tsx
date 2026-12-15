@@ -65,6 +65,8 @@ interface Props<T> {
   fim?: (linha: T) => ReactNode;
   /** Nome do cabeçalho (vazio na tela) da coluna `fim`, para o leitor de tela. Padrão "Ações". */
   rotuloDoFim?: string;
+  /** Largura da coluna `fim` quando ela tem mais de um controle (15/12: "Abrir na ficha" e ⋯); padrão, um alvo de 44 px. */
+  larguraDoFim?: number;
   /**
    * Linha marcada para uma ação em lote (Cobranças): seleção neutra do app (fundo `sobre`, sem borda nem cor de ação), como a
    * lista de alunos (decidido pelo Gustavo em 14/12, D18.3). A caixa marcada continua dizendo o estado.
@@ -80,7 +82,7 @@ export const LARGURA_TABELA = 520;
  * empilhados no celular, cada um com os pares "rótulo: valor" (nenhuma coluna some, nada rola na horizontal). A
  * coluna `principal` é o título do cartão e a coluna `acao` fica no canto dele.
  */
-export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', vao, alinharLinhas, larguraMaxima, tingida, selecionada }: Props<T>) {
+export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABELA, detalhe, rotulo, aoTocarLinha, rotuloDaLinha, inicio, fim, rotuloDoFim = 'Ações', larguraDoFim, vao, alinharLinhas, larguraMaxima, tingida, selecionada }: Props<T>) {
   const { cores, bordas, variante } = useTema();
   const [largura, setLargura] = useState<number | null>(null);
   const empilhada = largura !== null && largura < larguraMinima;
@@ -110,7 +112,7 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
       style={empilhada ? estilos.cartoes : [estilos.tabela, larguraMaxima !== undefined ? { maxWidth: larguraMaxima } : null, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
       {largura === null ? null : empilhada ? (
         linhas.map((l) => (
-          <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} comLados={comLados} estilo={estilos.cartaoComInicio}>
+          <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} larguraDoFim={larguraDoFim} comLados={comLados} estilo={estilos.cartaoComInicio}>
             <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha}
               style={(ativo) => {
                 const t = tinta(l, 'superficie2');
@@ -145,7 +147,7 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
                 )}
               </View>
             ))}
-            {fim ? <View role="columnheader" aria-label={rotuloDoFim} style={estilos.fim} /> : null}
+            {fim ? <View role="columnheader" aria-label={rotuloDoFim} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null]} /> : null}
           </View>
           {linhas.map((l, i) => {
             // Um fio só entre duas linhas (o de baixo da de cima), sempre o das divisórias (borda neutra, 26/11): a linha
@@ -155,7 +157,8 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
             const fundo = t ? { backgroundColor: t.fundo } : marcada(l) ? { backgroundColor: cores.sobre } : null;
             return (
               // O `vao` também entre a caixa e a primeira coluna: no cabeçalho a célula vazia do `inicio` já leva esse vão.
-              <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo]} papel="row" topo={topo}>
+              <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} larguraDoFim={larguraDoFim} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo]} papel="row" topo={topo}
+                realce={aoTocarLinha && !t ? cores.sobre : undefined}>
                 <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha} papel={comLados ? undefined : 'row'}
                   style={(ativo) => [estilos.corpoLinha, comLados ? estilos.resto : null, ativo && !t ? { backgroundColor: cores.sobre } : null, !comLados && divisoria, !comLados && fundo]}>
                   <View style={[estilos.linha, espacoDasColunas, topo ? estilos.topo : null, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null]}>
@@ -178,17 +181,31 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
  * Sem `inicio` nem `fim` na tabela, só os filhos (a tabela de sempre); com algum, os controles em colunas fixas ao lado do
  * toque da linha (a coluna fica, vazia, na linha que não tem o controle).
  */
-function ComLados({ inicio, fim, comLados, estilo, papel, topo, children }: {
-  inicio: ReactNode | undefined; fim: ReactNode | undefined; comLados: boolean; estilo: StyleProp<ViewStyle>; papel?: 'row'; topo?: boolean; children: ReactNode;
+function ComLados({ inicio, fim, larguraDoFim, comLados, estilo, papel, topo, realce, children }: {
+  inicio: ReactNode | undefined; fim: ReactNode | undefined; larguraDoFim?: number; comLados: boolean; estilo: StyleProp<ViewStyle>; papel?: 'row'; topo?: boolean;
+  /**
+   * Fundo da linha inteira com o mouse em cima ou o foco dentro (15/12, "Contratos enviados"): o realce do toque do meio
+   * também nas células do `inicio` e do `fim`, que antes ficavam de fora. Só na linha da tabela que abre ao tocar.
+   */
+  realce?: string;
+  children: ReactNode;
 }) {
+  const [mouse, setMouse] = useState(false);
+  const [foco, setFoco] = useState(false);
   if (!comLados) return <>{children}</>;
   const lado = [topo ? estilos.inicioNoTopo : null];
+  const doRealce = realce ? {
+    onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse') setMouse(true); },
+    onPointerLeave: () => setMouse(false),
+    onFocus: () => setFoco(true),
+    onBlur: () => setFoco(false),
+  } : {};
   return (
-    <View role={papel} style={estilo}>
+    <View role={papel} style={[estilo, realce && (mouse || foco) ? { backgroundColor: realce } : null]} {...doRealce}>
       {/* No `topo`, a caixa de 44 acompanha a primeira linha de texto em vez do meio da linha alta. */}
       {inicio !== undefined ? <View role={papel ? 'cell' : undefined} style={[estilos.inicio, lado]}>{inicio}</View> : null}
       {children}
-      {fim !== undefined ? <View role={papel ? 'cell' : undefined} style={[estilos.fim, lado]}>{fim}</View> : null}
+      {fim !== undefined ? <View role={papel ? 'cell' : undefined} style={[estilos.fim, larguraDoFim ? { width: larguraDoFim } : null, lado]}>{fim}</View> : null}
     </View>
   );
 }

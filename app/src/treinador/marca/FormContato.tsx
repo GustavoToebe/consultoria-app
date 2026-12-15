@@ -127,11 +127,10 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
     ) },
   ];
 
-  // `esticar` (09/12, sem faixa vazia embaixo das colunas): os cartões e a prévia terminam na mesma linha; a prévia (a Conta
-  // e o e-mail, um embaixo do outro) é a mais alta, e o último cartão (Redes sociais, a lista que cresce) vai até a base dela.
+  // 15/12 (pedido do Gustavo): sem `esticar`. Os cartões ficam com o vão de sempre e, se a coluna deles for mais curta que a
+  // prévia, a diferença fica no fim dela; a prévia gruda ao rolar quando cabe na janela.
   return (
     <ComPrevia
-      esticar
       colunas={colunasDoContato}
       cartoes={cartoes}
       previa={(arranjo, colunas) => (

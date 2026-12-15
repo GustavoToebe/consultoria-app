@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis, conferirAlturasDeColunas } from './alturasDeColunas';
+import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
@@ -158,3 +159,16 @@ test.describe('capturas de comparação: Aparência e preferências do treinador
     });
   }
 });
+
+// Layout estável (15/12, pedido do Gustavo): depois de assentar, nenhuma seção se mexe por 2 s e o vão entre as da mesma
+// coluna é o de sempre; a coluna mais curta termina antes.
+for (const largura of [1280, 1366, 1920, 2560, 3440]) {
+  test(`Conta ${largura}: layout estável por 2 s e vão padrão entre as seções`, async ({ page }) => {
+    await preparar(page, largura, 1080, 'ESCURO');
+    const { errosDaPagina } = await abrir(page);
+    await esperarAssentar(page, `${PREFIXO}-`, 2);
+    await conferirLayoutEstavel(page, `${PREFIXO}-`);
+    await conferirVaosEntreCartoes(page, `${PREFIXO}-`, 24);
+    expect(errosDaPagina).toEqual([]);
+  });
+}

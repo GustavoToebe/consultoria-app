@@ -9,7 +9,7 @@ import { abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 /**
  * O Esc nas folhas (`ui/Folha`), pelo modal da cobrança (Financeiro › Cobranças): fecha só a camada de cima (menu ⋯ ou
  * confirmação → a folha), segurar o Esc não fecha duas camadas, e fechar depois de trocar de cobrança (← → ou os botões do
- * topo) fecha de verdade, sem reabrir a primeira. Relógio em 19/10/2026; só dados fictícios, API simulada.
+ * topo), pelo Esc, pelo X ou pelo voltar do navegador, fecha de verdade, sem reabrir a primeira. Relógio em 19/10/2026; só dados fictícios, API simulada.
  */
 
 const CAPTURAS = 'test-results/esc-fecha-a-folha';
@@ -71,7 +71,8 @@ for (const largura of [1280, 390]) {
     await abrirModalDaBruna(page);
     await page.getByRole('button', { name: 'Próxima cobrança' }).click();
     await expect(modalDaCobranca(page, 'Caio Teste')).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`cobranca=${CAIO.id}`));
+    // Trocar não mexe no endereço: ele fica com a cobrança com que o modal abriu.
+    await expect(page).toHaveURL(new RegExp(`cobranca=${BRUNA.id}`));
     await page.keyboard.press('Escape');
     await esperarFechadoDeVez(page);
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeFocused();
@@ -84,6 +85,19 @@ for (const largura of [1280, 390]) {
     await caio.getByRole('button', { name: 'Fechar', exact: true }).click();
     await esperarFechadoDeVez(page);
     // O foco volta à linha que abriu o modal (a da Bruna), mesmo fechando na do Caio.
+    await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeFocused();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura}px: depois de trocar de cobrança, o voltar do navegador fecha sem reabrir a primeira`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await abrirLista(page);
+    await abrirModalDaBruna(page);
+    await page.keyboard.press('ArrowRight');
+    await expect(modalDaCobranca(page, 'Caio Teste')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`cobranca=${BRUNA.id}`));
+    await page.goBack();
+    await esperarFechadoDeVez(page);
     await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeFocused();
     expect(errosDaPagina).toEqual([]);
   });

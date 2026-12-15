@@ -1,4 +1,4 @@
-import { comMaiuscula, dataRelativa, dataSemAnoCorrente, instanteRelativo, periodoCurto } from './datasRelativas';
+import { comMaiuscula, dataRelativa, diaCurtoEmBrasilia, dataSemAnoCorrente, instanteRelativo, periodoCurto } from './datasRelativas';
 
 const HOJE = '2026-10-19';
 
@@ -50,5 +50,24 @@ describe('comMaiuscula', () => {
   it('só a primeira letra', () => {
     expect(comMaiuscula('em 3 dias')).toBe('Em 3 dias');
     expect(comMaiuscula('')).toBe('');
+  });
+});
+
+describe('diaCurtoEmBrasilia', () => {
+  const agora = new Date('2026-12-15T15:00:00Z');
+  it('dd/mm no ano corrente e dd/mm/aa em outro ano', () => {
+    expect(diaCurtoEmBrasilia('2026-11-30T15:00:00Z', agora)).toBe('30/11');
+    expect(diaCurtoEmBrasilia('2025-11-30T15:00:00Z', agora)).toBe('30/11/25');
+    expect(diaCurtoEmBrasilia('2099-12-11T02:59:59Z', agora)).toBe('10/12/99');
+  });
+  it('o dia e o ano são os de Brasília, não os do UTC', () => {
+    // 01/01/2027 01:00 UTC ainda é 31/12/2026 em Brasília: mesmo ano, sem o ano.
+    expect(diaCurtoEmBrasilia('2027-01-01T01:00:00Z', agora)).toBe('31/12');
+    // Agora já em 2027 no UTC, mas 31/12/2026 em Brasília: 2026 continua sendo o ano corrente.
+    expect(diaCurtoEmBrasilia('2026-06-01T15:00:00Z', new Date('2027-01-01T02:00:00Z'))).toBe('01/06');
+  });
+  it('ausente ou inválido = "—"', () => {
+    expect(diaCurtoEmBrasilia(null, agora)).toBe('—');
+    expect(diaCurtoEmBrasilia('x', agora)).toBe('—');
   });
 });

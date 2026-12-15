@@ -1,19 +1,23 @@
 import * as Clipboard from 'expo-clipboard';
-import { Ban, Clock, Infinity as SemFim, Link2, Lock, Mail, ShieldCheck, Users } from 'lucide-react-native';
-import { useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { Ban, ChevronDown, ChevronUp, Clock, Infinity as SemFim, Link2, Lock, Mail, ShieldCheck, Users } from 'lucide-react-native';
+import { useId, useState } from 'react';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 import * as api from '../../api/rotas';
 import type { ConviteEquipe, MembroEquipe, PerfilEquipe } from '../../api/equipeTipos';
 import { naOrdem } from '../../dominio/filtrosComuns';
 import { chipsDosFiltros, filtrarMembros, SEM_FILTROS, semOFiltro, SITUACOES_DO_MEMBRO, type ChaveDoFiltro, type FiltrosDeMembros } from '../../dominio/filtrosDeMembros';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { MOTIVO_FORA_DO_PLANO } from '../../dominio/funcionalidadesDoPlano';
-import { avisoDoLimiteAbaixo, FRASES_DO_LIMITE, lerLimiteDeAlunos, limiteParaCampo, textoDoLimite, textoDosAlunosDeHoje } from '../../dominio/limiteDeAlunos';
+import { avisoDoLimiteAbaixo, FRASES_DO_LIMITE_COMO_FUNCIONA, FRASES_DO_LIMITE_SEMPRE, lerLimiteDeAlunos, limiteParaCampo, textoDoLimite, textoDosAlunosDeHoje } from '../../dominio/limiteDeAlunos';
 import { perfisAtribuiveis, podeCancelarConvite, podeConvidar, podeEditarMembro, podeEditarPerfil } from '../../dominio/perfilEquipe';
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
+import { Switch } from '../../components/ui/switch';
+import { Divisor } from '../../ui/Divisor';
+import { sobre } from '../../ui/sobre';
+import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
@@ -28,7 +32,6 @@ import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { useCarregar } from '../../ui/useCarregar';
 import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
-import { InterruptorComMotivo } from '../vitrine/InterruptorComMotivo';
 import { EscolhaDoPerfil } from './EscolhaDoPerfil';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { NoPlano } from '../../ui/NoPlano';
@@ -148,6 +151,11 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
     ||(mostraLimite&&limiteTexto.trim()!==limiteParaCampo(limiteGravado)));
   const {fechar,aviso}=useFecharComAviso(true,mudou&&!convite,aoFechar);
   const {cores}=useTema();
+  const {largura:larguraDoLimite,aoMedir:medirLimite}=useFaixaDeLargura();
+  // Acesso e Limite lado a lado só com duas colunas de verdade (folha de 800 px no PC); no celular, um embaixo do outro.
+  const {largura:larguraDeBaixo,aoMedir:medirBaixo}=useFaixaDeLargura();
+  const [comoFunciona,setComoFunciona]=useState(false);const idDoComoFunciona=useId();
+  const ladoALado=!novo&&!euMesmo&&larguraDeBaixo>=2*COLUNA_MINIMA+espaco(4)+1;
   const membroMudou=!salvo||!corpoDoMembro||corpoDoMembro.nome!==salvo.nome||corpoDoMembro.perfilId!==salvo.perfilId||corpoDoMembro.ativo!==salvo.ativo;
   const salvar=async()=>{setConfirmar(false);setOcupado(true);setErro(null);setErroDoLimite(null);let membroSalvo=!membroMudou;try{if(novo||!membro||!corpoDoMembro)setConvite(await api.convidarMembro({nome:nome.trim(),email:email.trim(),perfilId}));else{
     if(membroMudou){setSalvo(await api.alterarMembro(membro.id,corpoDoMembro));membroSalvo=true;}
@@ -159,7 +167,7 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
   const copiar=async(texto:string)=>{try{await Clipboard.setStringAsync(texto);avisar('Copiado.','sucesso');}catch{avisar('Selecione o texto e copie à mão.','neutro');}};
   const compartilhar=async()=>{if(!convite)return;try{if(Platform.OS==='web'){if(typeof navigator.share==='function')await navigator.share({title:'Convite para a equipe',url:convite.link});else await copiar(convite.link);}else await Share.share({message:convite.link});}catch{avisar('Não foi possível compartilhar. Use Copiar link do convite.','neutro');}};
   return <>
-    <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={fechar} telaCheiaNoCelular={!novo}
+    <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={fechar} telaCheiaNoCelular={!novo} largura={LARGURA_FOLHA_LARGA}
       statusDoRodape={mudou?<IndicadorDeSalvamento situacao="pendente" salvoAs={null}/>:undefined}
       rodape={convite?<Botao rotulo="Concluir" aoTocar={aoFechar}/>:<><Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar}/><Botao rotulo={novo?'Enviar convite':'Salvar membro'} carregando={ocupado} desabilitado={!nome.trim()||(!perfilId&&!euMesmo)||(novo&&!email.trim())||limiteInvalido} motivo={limiteInvalido?'Corrija o limite de alunos.':undefined} aoTocar={()=>{if(!novo&&atual?.ativo&&!ativo)setConfirmar(true);else void salvar();}}/></>}>
       {convite?<>
@@ -178,7 +186,8 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
           { icone: ShieldCheck, texto: 'Para aceitar, a pessoa confirma o e-mail com um código enviado para ele.' },
         ]}/>:null}
         {membro?.convitePendente?<Texto variante="suave">Gerar outro convite invalida o anterior.</Texto>:null}
-        {novo?null:<View style={estilos.topo}>
+        <View style={estilos.duasColunas}>
+        {novo?null:<View style={[estilos.topo,estilos.coluna]}>
           <IniciaisDePerfil nome={membro?.nome} tamanho={48}/>
           <View style={estilos.topoTextos}>
             <Texto variante="bloco">{membro?.nome}</Texto>
@@ -189,23 +198,52 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
             <Texto variante="pequeno">O e-mail é o login do membro e não muda aqui.</Texto>
           </View>
         </View>}
-        <Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/>
+        <View style={estilos.coluna}><Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/></View>
+        </View>
         {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:null}
         {euMesmo?<><CampoLeitura rotulo="Perfil do membro" valor={membro.perfilNome}/><Texto variante="pequeno">Você não pode trocar o próprio perfil nem se desativar. Peça a outro administrador.</Texto></>
           :<EscolhaDoPerfil rotulo="Perfil" perfis={opcoes} valor={perfilId} aoMudar={setPerfilId} comPermissoes={p=>pode('PERFIL_ALTERAR')&&podeEditarPerfil(ator,p)}/>}
-        {!novo&&!euMesmo?<InterruptorComMotivo rotulo="Membro ativo" valor={ativo} aoMudar={setAtivo} desabilitado={reativacaoBloqueada} motivo={`${MOTIVO_FORA_DO_PLANO}.`}
-          ajuda={ativo?AJUDA_DO_ATIVO:AJUDA_DO_INATIVO}/>:null}
-        {mostraLimite?<View style={estilos.limite}>
+        {novo?null:<View style={[estilos.parteDeBaixo,ladoALado&&estilos.parteLadoALado]} onLayout={medirBaixo}>
+        {!novo&&!euMesmo?<View style={[estilos.secao,ladoALado&&estilos.coluna]}>
+          <Texto variante="rotulo" cor={cores.texto} role="heading" aria-level={3}>Acesso</Texto>
+          {/* "Membro ativo" com o interruptor na mesma linha e a explicação embaixo, em tom suave (15/12). */}
+          <View style={estilos.linhaDoAtivo}>
+            <Pressable accessible={false} tabIndex={-1} disabled={reativacaoBloqueada} onPress={()=>setAtivo(!ativo)} style={estilos.encolhe}>
+              <Texto style={{fontFamily:fontes.semi,color:cores.texto}}>Membro ativo</Texto>
+            </Pressable>
+            <Switch checked={ativo} onCheckedChange={setAtivo} disabled={reativacaoBloqueada} accessibilityLabel="Membro ativo"
+              accessibilityHint={reativacaoBloqueada?`${MOTIVO_FORA_DO_PLANO}.`:(ativo?AJUDA_DO_ATIVO:AJUDA_DO_INATIVO)}/>
+          </View>
+          <Texto variante="suave">{ativo?AJUDA_DO_ATIVO:AJUDA_DO_INATIVO}</Texto>
+          {reativacaoBloqueada?<Texto variante="pequeno">{`${MOTIVO_FORA_DO_PLANO}.`}</Texto>:null}
+        </View>:null}
+        {!novo&&!euMesmo?<Divisor style={ladoALado?estilos.divisorVertical:undefined}/>:null}
+        {mostraLimite?<View style={[estilos.secao,ladoALado&&estilos.coluna]} onLayout={medirLimite}>
+          {/* Uma linha só: o campo é curto e o rótulo dele não cabe em cima sem quebrar; o leitor de tela ouve o nome inteiro. */}
+          {/* O "Como funciona" fica na linha do título (o modal cabe sem rolar em 1366×768); o conteúdo abre depois das regras fixas. */}
+          <View style={estilos.cabecalhoDoLimite}>
+            <Texto variante="rotulo" cor={cores.texto} role="heading" aria-level={3} numberOfLines={1} style={estilos.encolhe}>Limite de alunos · opcional</Texto>
+            <Pressable nativeID={idDoComoFunciona} accessibilityRole="button" accessibilityLabel="Como funciona" accessibilityState={{expanded:comoFunciona}} aria-expanded={comoFunciona}
+              {...(Platform.OS==='web'&&comoFunciona?({'aria-controls':`${idDoComoFunciona}-conteudo`} as object):null)}
+              onPress={()=>setComoFunciona(!comoFunciona)} style={(estado)=>[estilos.comoFunciona,{backgroundColor:sobre(estado)?cores.sobre:'transparent'}]}>
+              <Texto style={{fontFamily:fontes.semi,color:cores.texto}}>Como funciona</Texto>
+              {comoFunciona?<ChevronUp size={18} color={cores.texto} strokeWidth={2}/>:<ChevronDown size={18} color={cores.texto} strokeWidth={2}/>}
+            </Pressable>
+          </View>
           <View style={estilos.linhaDoLimite}>
-            <View style={estilos.campoDoLimite}><Campo rotulo="Limite de alunos (opcional)" valor={limiteTexto} aoMudar={(t)=>{setLimiteTexto(t);setErroDoLimite(null);}} numerico keyboardType="number-pad" inputMode="numeric" maxLength={4} placeholder="Sem limite"
+            <View style={estilos.campoDoLimite}><Campo rotulo="Limite de alunos (opcional)" rotuloOculto rotuloAcessivel="Limite de alunos (opcional)" valor={limiteTexto} aoMudar={(t)=>{setLimiteTexto(t);setErroDoLimite(null);}} numerico keyboardType="number-pad" inputMode="numeric" maxLength={4} placeholder="Sem limite"
               erro={erroDoLimiteVisivel} erroSemTexto/></View>
             {alunosHoje!==null?<View style={estilos.hoje}><Texto variante="suave">{textoDosAlunosDeHoje(alunosHoje)}</Texto></View>:null}
           </View>
           {erroDoLimiteVisivel?<MensagemDeErro erro={erroDoLimiteVisivel}/>:null}
           {avisoDoLimite?<Alerta tom="atencao" texto={avisoDoLimite}/>:null}
-          <ListaComIcones itens={comIcones(FRASES_DO_LIMITE,[Users,SemFim,Ban,ShieldCheck])}/>
+          <ListaComIcones compacta colunas="auto" larguraDisponivel={larguraDoLimite||undefined} itens={comIcones(FRASES_DO_LIMITE_SEMPRE,[Ban,ShieldCheck])}/>
+          {comoFunciona?<View role="region" aria-labelledby={idDoComoFunciona} accessibilityLabel={Platform.OS==='web'?undefined:'Como funciona'} nativeID={`${idDoComoFunciona}-conteudo`}>
+            <ListaComIcones compacta colunas="auto" larguraDisponivel={larguraDoLimite||undefined} itens={comIcones(FRASES_DO_LIMITE_COMO_FUNCIONA,[Users,SemFim])}/>
+          </View>:null}
         </View>
-          :!novo?<><CampoLeitura rotulo="Limite de alunos" valor={textoDoLimite(limiteGravado)}/><Texto variante="pequeno">Só um administrador altera o limite de alunos.</Texto></>:null}
+          :!novo?<View style={[estilos.secao,ladoALado&&estilos.coluna]}><Texto variante="rotulo" cor={cores.texto} role="heading" aria-level={3}>Limite de alunos</Texto><CampoLeitura rotulo="Limite de alunos" valor={textoDoLimite(limiteGravado)}/><Texto variante="pequeno">Só um administrador altera o limite de alunos.</Texto></View>:null}
+        </View>}
       </>}
       {erro?<MensagemErro texto={textoDoErro(erro)}/>:null}
       {aviso}
@@ -218,16 +256,28 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
 const AJUDA_DO_ATIVO='Desativar encerra a sessão dele na hora e bloqueia a entrada; os alunos continuam com ele como responsável.';
 const AJUDA_DO_INATIVO='Inativo: não entra no app; os alunos continuam com ele como responsável.';
 
+const COLUNA_MINIMA = 300;
+
 const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   topoTextos: { flex: 1, minWidth: 0, gap: 2 },
   email: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
-  limite: { gap: espaco(1) },
+  secao: { gap: espaco(1) },
+  linhaDoAtivo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5), minHeight: ALVO_TOQUE },
+  encolhe: { flexShrink: 1 },
   linhaDoLimite: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(2), rowGap: espaco(1) },
   // Campo curto (até 3 dígitos): não ocupa a largura toda.
   campoDoLimite: { width: 160 },
   // A altura do campo: o "Hoje" fica centrado na linha dele.
-  hoje: { minHeight: 48, justifyContent: 'center' },
+  hoje: { flex: 1, minWidth: 140, minHeight: 48, justifyContent: 'center' },
+  cabecalhoDoLimite: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: espaco(1) },
+  comoFunciona: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1), marginRight: -espaco(1), borderRadius: RAIO },
+  // Duas colunas que quebram para baixo quando a folha é estreita.
+  duasColunas: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(3), rowGap: espaco(2) },
+  coluna: { flexGrow: 1, flexShrink: 1, flexBasis: COLUNA_MINIMA, minWidth: 0 },
+  parteDeBaixo: { gap: espaco(2) },
+  parteLadoALado: { flexDirection: 'row', alignItems: 'stretch' },
+  divisorVertical: { width: 1, height: 'auto', alignSelf: 'stretch' },
   // `flex-start`: a coluna ao lado tem a própria altura (e gruda ao rolar), não a da tabela.
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_LATERAL },
   tabelaAoLado: { flex: 1, minWidth: 0 },

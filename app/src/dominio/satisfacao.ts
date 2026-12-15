@@ -10,7 +10,7 @@ import { linkDoWhatsAppComTexto } from './inscricoes';
  */
 
 /** A linha de transparência (LGPD) que abre a pesquisa: a pesquisa é identificada, não anônima. */
-export const TRANSPARENCIA_DA_PESQUISA = 'Suas respostas são vistas pela sua consultoria.';
+export const TRANSPARENCIA_DA_PESQUISA = 'Sua resposta chega à consultoria com o seu nome.';
 export const TEXTO_MAXIMO_DA_PESQUISA = 1000;
 export const NOTA_MAXIMA = 10;
 /** Menos respostas que isto no período: os números aparecem com o aviso. */

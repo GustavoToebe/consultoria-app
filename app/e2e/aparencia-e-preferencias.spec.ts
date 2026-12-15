@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { colunasEstaveis } from './alturasDeColunas';
-import { SOBRA_MAXIMA_NA_BASE } from './sem-faixa-vazia/colunas';
+import { conferirVaosEntreCartoes } from './layoutEstavel';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta } from './api-falsa';
 
@@ -142,18 +142,17 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) for (const tema of ['
     const colunas = await colunasEstaveis(page, 'preferencias');
     expect(colunas).toHaveLength(COLUNAS[largura]);
     const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-    // 15/12: as peças na divisão de menor diferença entre as colunas (`dominio/colunasMedidas`), não mais cada uma na
-    // coluna mais baixa no momento; "Avisos no celular" é só mais uma peça, em alguma coluna.
+    // 15/12: as peças na ordem fixa da faixa (`dominio/arranjoDasPreferencias.ORDEM_POR_COLUNAS`), nunca pela altura medida;
+    // "Avisos no celular" no fim da última coluna (três) ou da primeira (duas).
     expect(colunas.flatMap((c) => c.pecas), resumo).toContain('avisos');
     const larguraDaColuna = (await caixa(page.getByTestId('preferencias-tema'))).width;
     for (const chave of ['leitura', 'layout', 'treino', 'navegador', 'avisos']) {
       expect(Math.abs((await caixa(page.getByTestId(`preferencias-${chave}`))).width - larguraDaColuna)).toBeLessThan(2);
     }
-    // As colunas terminam juntas pela regra das colunas do teste-guarda (15/12: até 24 px; o último cartão só estica com a
-    // diferença pequena, para não ficar com área vazia dentro) e nenhum cartão tem área vazia interna.
+    // 15/12 (regra do Gustavo, trocada): o vão entre os cartões da mesma coluna é sempre o padrão (16) e a diferença de altura
+    // entre as colunas fica no fim da mais curta, nunca espalhada entre os cartões; nenhum cartão tem área vazia interna.
     if (COLUNAS[largura] > 1) {
-      const fins = colunas.map((c) => c.fim);
-      expect(Math.max(...fins) - Math.min(...fins), resumo).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
+      await conferirVaosEntreCartoes(page, 'preferencias-', 16);
       const vazio = await maiorVazioNosCartoes(page, '[data-testid^="preferencias-"] [data-testid="cartao"]');
       expect(vazio.vazio, `vazio dentro de "${vazio.cartao}" · ${resumo}`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
     }
@@ -314,11 +313,11 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   soltar();
   await expect(page.getByRole('switch', { name: 'Avisar quando a atualização de um aluno tiver pontos de atenção' })).toBeChecked();
   const colunas = await colunasEstaveis(page, 'preferencias');
-  // 15/12: a divisão é refeita com o cartão (a de menor diferença, `dominio/colunasMedidas`); ele entra numa das colunas e
-  // elas continuam terminando juntas.
+  // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da primeira coluna em 1280) sem mover os outros, com o
+  // vão padrão.
   const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-  expect(colunas.flatMap((c) => c.pecas), resumo).toContain('avisos');
-  expect(Math.max(...colunas.map((c) => c.fim)) - Math.min(...colunas.map((c) => c.fim)), resumo).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
+  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'layout', 'avisos'], ['leitura', 'navegador', 'treino']]);
+  await conferirVaosEntreCartoes(page, 'preferencias-', 16);
   expect(errosDaPagina).toEqual([]);
 });
 

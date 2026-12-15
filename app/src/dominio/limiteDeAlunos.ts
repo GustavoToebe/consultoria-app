@@ -9,12 +9,17 @@ export const LIMITE_MAXIMO_DE_ALUNOS = 999;
 /** Mesmo texto do 422 da API (campo `limite`), sem repetir o valor digitado. */
 export const ERRO_DO_LIMITE = `Informe um número inteiro de 0 a ${LIMITE_MAXIMO_DE_ALUNOS}, ou deixe em branco para não ter limite.`;
 
-/** Explicação do campo, uma ideia por item (lista com ícones, 4.20): o que conta, o branco, o 0 e o que nunca é barrado (D4, D6, D8). */
-export const FRASES_DO_LIMITE = [
-  'Conta só alunos ativos com este membro como responsável',
-  'Em branco: sem limite',
+/**
+ * Explicação do campo, uma ideia por item (lista com ícones, 4.20). Sempre à vista o que muda o comportamento (o 0 e o que
+ * nunca é barrado, D4 e D8); no "Como funciona", recolhido, o que conta e o branco (D6). Pedido do Gustavo de 15/12.
+ */
+export const FRASES_DO_LIMITE_SEMPRE = [
   '0: não recebe aluno novo',
   'Baixar o limite não tira aluno de ninguém; só impede receber novos',
+] as const;
+export const FRASES_DO_LIMITE_COMO_FUNCIONA = [
+  'Conta só alunos ativos com este membro como responsável',
+  'Em branco: sem limite',
 ] as const;
 
 const alunos = (n: number) => `${n} ${n === 1 ? 'aluno' : 'alunos'}`;

@@ -91,14 +91,17 @@ test('pela barra do treino em andamento: a seta do exercício abre a divisão e 
   await expect(page).not.toHaveURL(/\/aluno\/sessao\//);
 });
 
-for (const largura of [360, 390]) test(`treino concluído: selo e resultado numa linha, acima de "Ver resumo" e "Reabrir" (${largura})`, async ({ page }) => {
+// Desde 15/12 o principal ("Ver resumo") fica dentro do cartão do dia, antes da linha do concluído; o "Reabrir" vem embaixo dela.
+for (const largura of [360, 390]) test(`treino concluído: selo e resultado numa linha, entre o "Ver resumo" e o "Reabrir" (${largura})`, async ({ page }) => {
   await abrir(page, largura, [concluida('sc', '2026-10-21', 'PARCIAL', 45)]);
   await page.goto(LISTA_C);
   const selo = page.getByText('Treino concluído', { exact: true }).first();
   const resumo = page.getByText('Fiz em parte · 45 min', { exact: true }).first();
   const verResumo = page.getByRole('button', { name: 'Ver o resumo do treino' }).first();
-  const [s, r, b] = [await selo.boundingBox(), await resumo.boundingBox(), await verResumo.boundingBox()];
-  if (!s || !r || !b) throw new Error('sem caixa');
+  const reabrir = page.getByRole('button', { name: 'Reabrir o treino' }).first();
+  const [s, r, v, b] = [await selo.boundingBox(), await resumo.boundingBox(), await verResumo.boundingBox(), await reabrir.boundingBox()];
+  if (!s || !r || !v || !b) throw new Error('sem caixa');
+  expect(v.y + v.height).toBeLessThanOrEqual(Math.min(s.y, r.y));
   // Uma linha só (16 px de altura de linha): o selo nunca quebra palavra.
   expect(s.height).toBeLessThan(24);
   // Mesma linha: o resultado ao lado do selo, e os botões embaixo dos dois.

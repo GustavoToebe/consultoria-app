@@ -6,9 +6,9 @@ silencioso.
 
 | ID | O quê | Situação | Commit / PR |
 | --- | --- | --- | --- |
-| A1 | API: a IA lê a situação (`FormatoDaResposta`, esquema do Gemini) e as regras fixas também; `ValoresDeCelula.simNao` decide "ativo"/"inativo" e equivalentes; vazia = ativo; outra palavra vira dúvida `SITUACAO` na etapa 3, agrupada por palavra (`SITUACAO_DO_ALUNO`) | feito; `ImportacaoAssistidaServiceTest`, `PistaDeIdentidadeTest`, `DecodificadorDaPropostaTest` verdes | PR deste lote |
-| A2 | API: o grupo com a situação sem resposta fica de fora da confirmação; com a resposta grava Ativo ou Inativo (422 `SITUACAO_DO_ALUNO_PENDENTE`) | feito; `ImportacaoAssistidaIntegrationTest.situacaoEmDuvidaSoGravaComAEscolhaAtivoOuInativo` verde (15/12) | PR deste lote |
-| A3 | App: Ativo · Inativo na etapa 3 ("Pausado · 4 alunos"); "Falta: definir situação" na etapa 4 e fora do "Selecionar prontos" | feito; jest (`importacaoAssistida.test.ts`, 64), typecheck, lint e e2e `importacao-assistida.spec.ts` | PR deste lote |
+| A1 | API: a IA lê a situação (`FormatoDaResposta`, esquema do Gemini) e as regras fixas também; `ValoresDeCelula.simNao` decide "ativo"/"inativo" e equivalentes; vazia = ativo; outra palavra vira dúvida `SITUACAO` na etapa 3, agrupada por palavra (`SITUACAO_DO_ALUNO`) | feito; `ImportacaoAssistidaServiceTest`, `PistaDeIdentidadeTest`, `DecodificadorDaPropostaTest` verdes | PR #335, merge d6d12d44, deploy 49542834450 |
+| A2 | API: o grupo com a situação sem resposta fica de fora da confirmação; com a resposta grava Ativo ou Inativo (422 `SITUACAO_DO_ALUNO_PENDENTE`) | feito; `ImportacaoAssistidaIntegrationTest.situacaoEmDuvidaSoGravaComAEscolhaAtivoOuInativo` verde (15/12) | PR #335, merge d6d12d44, deploy 49542834450 |
+| A3 | App: Ativo · Inativo na etapa 3 ("Pausado · 4 alunos"); "Falta: definir situação" na etapa 4 e fora do "Selecionar prontos" | feito; jest (`importacaoAssistida.test.ts`, 64), typecheck, lint e e2e `importacao-assistida.spec.ts` | PR #335, merge d6d12d44, deploy 49542834450 |
 
 ## Regra
 
