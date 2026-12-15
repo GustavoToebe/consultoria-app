@@ -151,6 +151,101 @@ test('contato: copiar cada um, abrir WhatsApp e Instagram fora do app', async ({
   expect(insta.url()).toContain('instagram.com/pessoa.ficticia');
 });
 
+test('contato: uma linha por contato com as ações à direita, sem os botões grandes de abrir', async ({ page }) => {
+  await abrir(page);
+  const modal = await abrirDetalhe(page);
+  const contato = modal.getByRole('region', { name: 'Inscrição' }).getByRole('list').first();
+  const linha = (rotulo: string) => contato.getByRole('listitem').filter({ has: page.getByText(rotulo, { exact: true }) });
+  await expect(contato.getByRole('listitem')).toHaveCount(3);
+  await expect(linha('WhatsApp').getByRole('button')).toHaveCount(2);
+  await expect(linha('WhatsApp').getByRole('button', { name: 'Abrir WhatsApp' })).toBeVisible();
+  await expect(linha('WhatsApp').getByRole('button', { name: 'Copiar WhatsApp' })).toBeVisible();
+  await expect(linha('E-mail').getByRole('button')).toHaveCount(1);
+  await expect(linha('E-mail').getByRole('button', { name: 'Copiar e-mail' })).toBeVisible();
+  await expect(linha('Instagram').getByRole('button', { name: 'Abrir Instagram' })).toBeVisible();
+  await expect(linha('Instagram').getByRole('button', { name: 'Copiar Instagram' })).toBeVisible();
+  // As ações ficam à direita do valor, na mesma linha.
+  const valor = await linha('WhatsApp').getByText('(11) 98765-4321', { exact: true }).boundingBox();
+  const abrirW = await linha('WhatsApp').getByRole('button', { name: 'Abrir WhatsApp' }).boundingBox();
+  expect(abrirW!.x).toBeGreaterThan(valor!.x + valor!.width);
+  expect(Math.abs((abrirW!.y + abrirW!.height / 2) - (valor!.y + valor!.height / 2))).toBeLessThan(12);
+  // Um "Abrir" de cada, só nas linhas: os botões grandes de baixo saíram, e o ⓘ do WhatsApp também.
+  await expect(modal.getByRole('button', { name: 'Abrir WhatsApp' })).toHaveCount(1);
+  await expect(modal.getByRole('button', { name: 'Abrir Instagram' })).toHaveCount(1);
+  await expect(modal.getByRole('button', { name: 'Sobre abrir o WhatsApp' })).toHaveCount(0);
+  // O telefone na fonte do app, com algarismos tabulares (não na mono).
+  const fonte = await linha('WhatsApp').getByText('(11) 98765-4321', { exact: true }).evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { familia: cs.fontFamily, variante: cs.fontVariantNumeric };
+  });
+  expect(fonte.familia.toLowerCase()).not.toContain('mono');
+  expect(fonte.variante).toContain('tabular-nums');
+  // "Responder com modelo" sozinho embaixo das linhas, com a largura do conteúdo.
+  const responder = await modal.getByRole('button', { name: 'Responder com modelo' }).boundingBox();
+  const lista = await contato.boundingBox();
+  expect(responder!.y).toBeGreaterThanOrEqual(lista!.y + lista!.height - 1);
+  expect(responder!.width).toBeLessThan(lista!.width / 2);
+});
+
+for (const largura of [390, 1280]) {
+  test(`contato: e-mail longo numa linha só, cortado com reticências e inteiro na dica (${largura}px)`, async ({ page }) => {
+    const email = 'nome.sobrenome.muito.comprido.de.teste.ficticio@exemplo-de-dominio-longo.invalid';
+    await abrir(page, { largura, detalhe: { ...detalheCheio(1), email } });
+    const modal = await abrirDetalhe(page);
+    const texto = modal.getByText(email, { exact: true });
+    await expect(texto).toBeVisible();
+    const medida = await texto.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      return { alto: el.getBoundingClientRect().height, linha: parseFloat(cs.lineHeight), cortado: el.scrollWidth > el.clientWidth, reticencias: cs.textOverflow, dica: el.closest('[title]')?.getAttribute('title') };
+    });
+    expect(medida.alto).toBeLessThan(medida.linha * 1.5);
+    expect(medida.cortado).toBe(true);
+    expect(medida.reticencias).toBe('ellipsis');
+    expect(medida.dica).toBe(email);
+    await expect(page.getByLabel(`E-mail: ${email}`)).toBeVisible();
+  });
+}
+
+test('nova nota: caixa na largura toda (3 linhas no mínimo), botão embaixo à direita e Ctrl+Enter acrescenta no topo', async ({ page }) => {
+  const { estado, pedidos } = await abrir(page, {
+    extra: { [`POST /inscricoes/${ID}/notas`]: (p, route) => {
+      const texto = (p.corpo as { texto: string }).texto;
+      estado.atual = { ...estado.atual, versao: 4, notas: [...estado.atual.notas, { id: 'n9', texto, autorId: TREINADOR.id, autorNome: TREINADOR.nome, criadaEm: '2026-10-19T12:00:00Z' }] };
+      return json(route, estado.atual);
+    } },
+  });
+  const modal = await abrirDetalhe(page);
+  const cartao = modal.getByRole('region', { name: 'Atendimento' });
+  const campo = modal.getByLabel('Nova nota');
+  const linhaDoTempo = modal.getByRole('list', { name: 'Linha do tempo do atendimento' });
+  const caixa = await campo.boundingBox();
+  const lista = await linhaDoTempo.boundingBox();
+  // Na largura toda do cartão: o mesmo começo e fim da linha do tempo, logo abaixo.
+  expect(Math.abs(caixa!.x - lista!.x)).toBeLessThan(2);
+  expect(Math.abs((caixa!.x + caixa!.width) - (lista!.x + lista!.width))).toBeLessThan(2);
+  const linhaDoCampo = await campo.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+  expect(caixa!.height).toBeGreaterThanOrEqual(linhaDoCampo * 3);
+  // Cresce com o texto.
+  await campo.fill('Linha 1\nLinha 2\nLinha 3\nLinha 4\nLinha 5');
+  expect((await campo.boundingBox())!.height).toBeGreaterThan(caixa!.height);
+  await campo.fill('');
+  const acrescentar = cartao.getByRole('button', { name: 'Acrescentar nota' }).last();
+  // Medidos juntos: o "fill" pode ter rolado o modal desde a primeira medida.
+  const [botao, caixaVazia] = [await acrescentar.boundingBox(), await campo.boundingBox()];
+  expect(botao!.y).toBeGreaterThanOrEqual(caixaVazia!.y + caixaVazia!.height - 1);
+  expect(Math.abs((botao!.x + botao!.width) - (caixaVazia!.x + caixaVazia!.width))).toBeLessThan(2);
+  // Vazia, o Ctrl+Enter não acrescenta nada.
+  await campo.focus();
+  await page.keyboard.press('Control+Enter');
+  expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/notas'))).toHaveLength(0);
+  await campo.fill('Mandou o comprovante.');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByText('Nota acrescentada.')).toBeVisible();
+  await expect(campo).toHaveValue('');
+  expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/notas'))).toHaveLength(1);
+  await expect(linhaDoTempo.getByRole('listitem').first()).toContainText('Mandou o comprovante.');
+});
+
 test('responder com modelo abre a escolha do modelo', async ({ page }) => {
   await abrir(page, { extra: { 'GET /layouts/ativos': { corpo: [] } } });
   const modal = await abrirDetalhe(page);
