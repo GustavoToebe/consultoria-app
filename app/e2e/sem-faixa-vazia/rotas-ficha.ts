@@ -1,6 +1,7 @@
 import { fixarHoje } from '../aluno';
 import { ACESSO_TOTAL } from './base';
-import { ID_DA_FICHA } from './dados-a/ficha';
+import type { AvaliacaoFisica } from '../../src/api/avaliacaoFisicaTipos';
+import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { apiDaFichaComContratos, apiDaFichaSemDados, apiDaFichaSemTreinoNaSemana } from './dados-a/ficha-sem-dados';
 import type { RotaDoPainel } from './tipos';
 
@@ -27,7 +28,22 @@ const ABAS_SEM_DADOS: [string, string, RotaDoPainel['pronta']][] = [
   ['Ficha do aluno', 'ficha', /^Acesso ao app$/],
 ];
 
+/** Avaliação física com 1 e com muitas datas (14/12, texto A): a tabela lateral rola na altura do gráfico. */
+const avaliacoes = (n: number): AvaliacaoFisica[] => Array.from({ length: n }, (_, i) => {
+  const data = new Date(Date.UTC(2026, 9, 5 - i * 14)).toISOString().slice(0, 10);
+  return {
+    id: `avf${i}`, data, observacao: i === 0 ? 'Observação fictícia.' : null, pesoKg: i % 3 ? 80 + i * 0.3 : null, versao: 1,
+    criadoEm: `${data}T12:00:00Z`, alteradoEm: `${data}T12:00:00Z`,
+    medidas: { bracoDireito: 36 + (i % 4) * 0.5, bracoEsquerdo: 35.5 + (i % 3) * 0.5, peitoral: 100, cintura: 88 + i * 0.2, abdomen: 90, quadril: 101,
+      coxaDireita: 58, coxaEsquerda: 57.5, panturrilhaDireita: 38, panturrilhaEsquerda: 37.5 },
+  };
+});
+const comAvaliacoes = (n: number): RotaDoPainel['api'] => ({ ...apiDaFicha(), [`GET /alunos/${ID_DA_FICHA}/avaliacoes-fisicas`]: { corpo: avaliacoes(n) } });
+
 export const ROTAS_DA_FICHA: RotaDoPainel[] = [
+  aba('Ficha · Evolução (1 avaliação física)', 'evolucao', comAvaliacoes(1), 'Evolução por medida'),
+  aba('Ficha · Evolução (3 avaliações físicas)', 'evolucao', comAvaliacoes(3), 'Evolução por medida'),
+  aba('Ficha · Evolução (14 avaliações físicas)', 'evolucao', comAvaliacoes(14), 'Evolução por medida'),
   aba('Ficha · Contratos', 'contratos', apiDaFichaComContratos(), 'Contrato trimestral'),
   aba('Ficha · Acompanhamento (sem treino na semana)', 'acompanhamento', apiDaFichaSemTreinoNaSemana(), 'Nenhum recorde nos últimos 7 dias.'),
   ...ABAS_SEM_DADOS.map(([rotulo, valor, pronta]) => aba(`Ficha sem dados · ${rotulo}`, valor, apiDaFichaSemDados(), pronta)),

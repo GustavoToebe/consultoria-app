@@ -241,7 +241,8 @@ for (const [largura, escuro] of [[1280, false], [1280, true], [390, false], [390
     await expect(totalA.getByText(/fibra 1,6 g, parcial$/)).toHaveCount(1);
     // Total do dia: a fibra depois dos macros, com o texto e a ajuda uma vez só; a kcal não muda (128 + 159 + 15).
     await expect(page.getByRole('listitem', { name: 'Fibra: 1,6 g, parcial' })).toBeVisible();
-    await expect(page.getByText('Fibra parcial: há itens sem fibra informada.')).toHaveCount(1);
+    // 14/12: a nota da fibra parcial mora no ⓘ ao lado do título do Total do dia.
+    await expect(page.getByRole('button', { name: 'Sobre o total parcial', exact: true })).toBeVisible();
     await expect(page.getByRole('listitem', { name: 'Calorias: 302 kcal' })).toBeVisible();
     // Macros do alimento e cor da fibra (19/11): a fibra tem a marca dela na linha, no total da opção e no total do dia.
     expect(await marcasDaFibra(page.locator('body'), escuro)).toBeGreaterThanOrEqual(3);

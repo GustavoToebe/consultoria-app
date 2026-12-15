@@ -18,7 +18,7 @@ export const ID_DO_INSPETOR = 'inspetor-do-exercicio';
 
 export function InspetorDoExercicio({ props, grupo }: { props: PropsDoInspetor | null; grupo?: ReactNode }) {
   return (
-    <View style={estilos.coluna} nativeID={ID_DO_INSPETOR}>
+    <View style={estilos.coluna} nativeID={ID_DO_INSPETOR} testID="inspetor-do-exercicio">
       {grupo ? grupo : props
         ? <CartaoExercicio key={props.exercicio.uid} {...props} aberto preencher />
         : <Vazio texto="Adicione um exercício na lista para editar as séries aqui." />}

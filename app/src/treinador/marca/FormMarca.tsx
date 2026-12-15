@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Check, ImagePlus, Trash2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { consultoria as buscarConsultoria, enviarLogo, removerLogo } from '../../api/rotas';
 import type { ConsultoriaResponse, Fonte, Marca, Tema } from '../../api/tipos';
@@ -26,7 +26,8 @@ import { FAMILIAS } from '../../ui/MarcaTitulo';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { anexarLogo } from './anexarLogo';
+import { anexarLogo, type LogoEscolhida } from './anexarLogo';
+import { LogoNosFundos } from './LogoNosFundos';
 import { colunasDaMarca } from '../../dominio/arranjoDaMarca';
 import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
@@ -77,6 +78,7 @@ interface Props {
  */
 export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const { atualizarMarca } = useSessao();
+  const { cores } = useTema();
   const { avisar } = useAviso();
   const inicial = consultoria.marca;
   const [nome, setNome] = useState(inicial.nome);
@@ -111,24 +113,21 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
   const paletaAtual = paletaDaCor(cor);
   const nomeNaFonte = nome.trim() || inicial.nome;
 
-  const escolherLogo = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false });
-    if (r.canceled || !r.assets[0]) return;
-    const a = r.assets[0];
-    const tipo = a.mimeType ?? (a.uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+  // Galeria e arquivo solto sobre a prévia (web) passam pelas mesmas conferências antes de enviar.
+  const enviarLogoEscolhida = async (logo: LogoEscolhida, tipo: string, tamanho: number | null | undefined) => {
     setErroLogo(null);
     if (tipo !== 'image/png' && tipo !== 'image/jpeg') {
       setErroLogo('A logo precisa ser PNG ou JPEG.');
       return;
     }
-    if (a.fileSize && a.fileSize > LOGO_MAXIMO) {
+    if (tamanho && tamanho > LOGO_MAXIMO) {
       setErroLogo('A logo pode ter no máximo 512 KB.');
       return;
     }
     const dados = new FormData();
     setEnviando(true);
     try {
-      await anexarLogo(dados, a, tipo);
+      await anexarLogo(dados, logo, tipo);
       const marca = await enviarLogo(dados);
       setLogoUrl(marca.logoUrl);
       atualizarMarca(marca);
@@ -140,6 +139,18 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     } finally {
       setEnviando(false);
     }
+  };
+
+  const escolherLogo = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1, allowsMultipleSelection: false });
+    if (r.canceled || !r.assets[0]) return;
+    const a = r.assets[0];
+    await enviarLogoEscolhida(a, a.mimeType ?? (a.uri.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'), a.fileSize);
+  };
+
+  const soltarLogo = (arquivo: File) => {
+    if (enviando) return;
+    void enviarLogoEscolhida({ uri: '', fileName: arquivo.name, file: arquivo }, arquivo.type, arquivo.size);
   };
 
   const tirarLogo = () => {
@@ -160,14 +171,18 @@ export function FormMarca({ consultoria, aoSalvar, aoConflito }: Props) {
     { chave: 'identidade', peso: 29, conteudo: (
       <Cartao style={estilos.estica} titulo="Identidade" descricao="Nome e logo que os alunos veem no topo do app.">
         <Campo rotulo="Nome da consultoria" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={120} />
-        <View style={estilos.logo}>
-          <Texto variante="rotulo">Logo</Texto>
-          <Texto variante="suave">PNG ou JPEG de até 512 KB. Com logo, ela aparece no lugar do nome.</Texto>
+        {/* 15/12: a prévia da logo nos dois fundos (sem logo, o nome na fonte escolhida), os botões e a dica embaixo deles. */}
+        <View role="group" aria-label="Logo" style={estilos.logo}>
+          <Texto variante="rotulo" cor={cores.texto}>Logo</Texto>
+          <View style={estilos.corpoDaLogo}>
+          <LogoNosFundos marca={previa} aoSoltarArquivo={soltarLogo} />
           <View style={estilos.botoes}>
             <Botao rotulo={logoUrl ? 'Trocar logo' : 'Enviar logo'} tipo={logoUrl ? 'secundario' : 'acao'} Icone={ImagePlus} carregando={enviando} aoTocar={() => void escolherLogo()} />
             {logoUrl ? <Botao rotulo="Remover logo" tipo="perigo" Icone={Trash2} aoTocar={() => setConfirmarRemocao(true)} /> : null}
           </View>
+          <Texto variante="suave">PNG ou JPEG de até 512 KB{Platform.OS === 'web' ? '; dá para soltar o arquivo na prévia' : ''}. Com logo, ela aparece no lugar do nome.</Texto>
           {erroLogo ? <MensagemDeErro erro={erroLogo} /> : null}
+          </View>
         </View>
       </Cartao>
     ) },
@@ -350,7 +365,9 @@ function MiniaturaDoTema({ cores, marca }: { cores: Cores; marca: string }) {
 const estilos = StyleSheet.create({
   // O cartão que fica por último numa coluna cresce até a base da linha (`CartoesDoFormulario`); nos outros, não muda nada.
   estica: { flexGrow: 1 },
-  logo: { gap: espaco(0.75) },
+  // O rótulo a 4 px do que vem embaixo, como o de "Nome da consultoria" (`ui/Campo`).
+  logo: { gap: espaco(0.5) },
+  corpoDaLogo: { gap: espaco(1) },
   botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
   // A cor escolhida no lugar do conta-gotas, do tamanho da bolinha da cor de ação em Aparência.
   bolinhaDaPersonalizada: { width: 26, height: 26, borderRadius: 13 },

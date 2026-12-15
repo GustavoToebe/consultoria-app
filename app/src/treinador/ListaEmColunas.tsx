@@ -21,7 +21,11 @@ const VAO = espaco(3);
  * quebra numa só e a última fileira incompleta viraria coluna curta) e, com `divisorias`, cada célula traz o fio `divisor`
  * em cima a partir da segunda fileira, como a divisória entre as linhas da lista. Em 1280 e no celular, uma coluna só.
  */
-export function ListaEmColunas({ children, divisorias, minimo = MINIMO_DA_COLUNA }: { children: ReactNode; divisorias?: boolean; minimo?: number }) {
+export function ListaEmColunas({ children, divisorias, minimo = MINIMO_DA_COLUNA, esticarUltima }: {
+  children: ReactNode; divisorias?: boolean; minimo?: number;
+  /** A última fileira incompleta divide a largura toda entre os seus itens (sem a vaga vazia à direita). */
+  esticarUltima?: boolean;
+}) {
   const { cores } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
   const colunas = quantasColunasNaLista(largura, minimo, VAO);
@@ -36,7 +40,7 @@ export function ListaEmColunas({ children, divisorias, minimo = MINIMO_DA_COLUNA
         <View key={i} style={estilos.fileira}>
           {fileira.map((linha, j) => (
             <View key={isValidElement(linha) && linha.key !== null ? linha.key : j}
-              style={[{ width: larguraDaColuna }, divisorias && i > 0 ? [estilos.fio, { borderTopColor: cores.divisor }] : null]}>
+              style={[{ width: esticarUltima && fileira.length < colunas ? (largura - VAO * (fileira.length - 1)) / fileira.length : larguraDaColuna }, divisorias && i > 0 ? [estilos.fio, { borderTopColor: cores.divisor }] : null]}>
               <ListaDeLinhas divisorias={divisorias}>{linha}</ListaDeLinhas>
             </View>
           ))}

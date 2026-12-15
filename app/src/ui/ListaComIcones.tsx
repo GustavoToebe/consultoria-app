@@ -1,10 +1,10 @@
 import type { LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { colunasDaGradeDeIndicadores, linhasDaGrade } from '../dominio/gradeDeIndicadores';
 import { useTema } from '../tema/TemaProvider';
-import { espaco } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { Texto } from './Texto';
 
 /** Cor do ícone: `neutro` (texto suave, o padrão), `aviso` (atenção) e `perigo`; o texto não muda de cor. */
@@ -16,6 +16,10 @@ export interface ItemComIcone {
   texto: ReactNode;
   /** Sobrescreve o `tom` da lista neste item. */
   tom?: TomDaLista;
+  /** Glossário de métricas: o termo, em negrito acima do texto. */
+  nome?: string;
+  /** Glossário de métricas: o resto da definição, à vista depois do "ver mais" do próprio item. */
+  mais?: string;
 }
 
 /**
@@ -56,7 +60,7 @@ export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', lar
   tom?: TomDaLista;
   larguraDisponivel?: number;
 }) {
-  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} tom={item.tom ?? tom}>{item.texto}</Item>);
+  const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} tom={item.tom ?? tom} nome={item.nome} mais={item.mais}>{item.texto}</Item>);
   const n = colunas === 'auto' ? colunasAutomaticas(larguraDisponivel, celulas.length) : colunas;
   const lista = n === 1 ? <View role="list" style={estilos.pilha}>{celulas}</View> : <EmColunas celulas={celulas} colunas={n} />;
   if (!titulo) return lista;
@@ -82,13 +86,29 @@ function EmColunas({ celulas, colunas }: { celulas: ReactNode[]; colunas: number
   );
 }
 
-function Item({ icone: Icone, tom, children }: { icone: LucideIcon; tom: TomDaLista; children: ReactNode }) {
+function Item({ icone: Icone, tom, nome, mais, children }: { icone: LucideIcon; tom: TomDaLista; nome?: string; mais?: string; children: ReactNode }) {
   const { cores } = useTema();
+  const [aberto, setAberto] = useState(false);
   const cor = tom === 'aviso' ? cores.atencao : tom === 'perigo' ? cores.perigo : cores.textoSuave;
+  const texto = mais && aberto
+    ? <Texto variante="pequeno" style={estilos.texto}>{children}{` ${mais}`}</Texto>
+    : <Texto variante="pequeno" style={estilos.texto}>{children}</Texto>;
   return (
     <View role="listitem" style={estilos.item}>
       <Icone size={18} color={cor} aria-hidden />
-      <Texto variante="pequeno" style={estilos.texto}>{children}</Texto>
+      {nome || mais ? (
+        <View style={estilos.texto}>
+          {nome ? <Texto variante="pequeno" cor={cores.texto} style={estilos.nome}>{nome}</Texto> : null}
+          {texto}
+          {mais ? (
+            <Pressable accessibilityRole="button" aria-expanded={aberto} accessibilityState={{ expanded: aberto }}
+              accessibilityLabel={`${aberto ? 'Ver menos' : 'Ver mais'}${nome ? `: ${nome}` : ''}`}
+              onPress={() => setAberto((v) => !v)} style={estilos.verMais}>
+              <Texto variante="pequeno" cor={cores.texto} style={estilos.link}>{aberto ? 'ver menos' : 'ver mais'}</Texto>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : texto}
     </View>
   );
 }
@@ -100,4 +120,8 @@ const estilos = StyleSheet.create({
   celula: { flex: 1, minWidth: 0 },
   item: { flexDirection: 'row', gap: espaco(1.5), alignItems: 'flex-start' },
   texto: { flex: 1, minWidth: 0 },
+  nome: { fontFamily: fontes.semi },
+  // Alvo de toque de 44 px (o link fica no topo dele, rente ao texto); só a largura do rótulo.
+  verMais: { alignSelf: 'flex-start', minHeight: ALVO_TOQUE, paddingTop: espaco(0.5) },
+  link: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
 });

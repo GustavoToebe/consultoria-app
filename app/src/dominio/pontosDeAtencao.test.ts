@@ -1,7 +1,6 @@
 import type { Atualizacao, ConteudoQuestionario, FatoDeAtencao, TipoPergunta } from '../api/tipos';
-import { mudancasDaAtualizacao } from './mudancasDaAtualizacao';
 import { respostaDeItens } from './respostasAtualizacao';
-import { CHAVE_DIAS_COM_TREINO, outrasMudancas, pontosDeAtencao, textoDosPontos } from './pontosDeAtencao';
+import { chipsDosPontos, linhaDaAtualizacao, pontosDeAtencao, textoDoPonto, textoDosPontos } from './pontosDeAtencao';
 
 const modelo: ConteudoQuestionario = {
   instrucoes: [],
@@ -45,105 +44,114 @@ describe('textoDosPontos', () => {
   });
 });
 
-describe('pontosDeAtencao', () => {
-  test('sem fatos, nada', () => {
-    expect(pontosDeAtencao(base('c', '2026-11-20', respostasAtuais), null)).toEqual([]);
-    expect(pontosDeAtencao(base('c', '2026-11-20', respostasAtuais, { atencao: null }), null)).toEqual([]);
+describe('textoDoPonto: o mesmo texto na lista e no detalhe, um por tipo de regra', () => {
+  test.each([
+    [fato('POUCOS_TREINOS', null, 3, 0), null, 'Dias com treino registrado: 0', 'Regra: 3 dias com treino ou menos, contados no envio'],
+    [fato('POUCOS_TREINOS', null, 1, 1), null, 'Dias com treino registrado: 1', 'Regra: 1 dia com treino ou menos, contados no envio'],
+    [fato('NOTA_ABAIXO', 'sono', 5, 4), 'Sono', 'Sono: 4', 'Regra: Sono 5 ou menos'],
+    [fato('NOTA_ABAIXO', 'sono', 5, 4.5), 'Sono', 'Sono: 4,5', 'Regra: Sono 5 ou menos'],
+    [fato('NOTA_CAIU', 'sono', 2, -3), 'Sono', 'Sono: caiu 3 pontos', 'Regra: nota caiu 2 pontos ou mais'],
+    [fato('NOTA_CAIU', 'sono', 1, -1), 'Sono', 'Sono: caiu 1 ponto', 'Regra: nota caiu 1 ponto ou mais'],
+    [fato('SIM', 'dor', null), 'Sentiu dores', 'Sentiu dores: Sim', 'Regra: resposta Sim em Sentiu dores'],
+    [fato('PESO_MUDOU', 'p-peso', 2, 2.5), 'Peso em jejum', 'Peso em jejum: mudou +2,5 kg', 'Regra: peso mudou 2 kg ou mais'],
+    [fato('PESO_MUDOU', null, 1.5, -2), null, 'Peso: mudou −2,0 kg', 'Regra: peso mudou 1,5 kg ou mais'],
+    [fato('ITEM_MARCADO', 'trocar', null), 'Quer trocar', 'Quer trocar: item marcado', 'Regra: item marcado em Quer trocar'],
+    [fato('SIM', 'sumiu', null), null, 'Pergunta: Sim', 'Regra: resposta Sim em Pergunta'],
+  ] as const)('%o', (f, rotulo, texto, regra) => {
+    expect(textoDoPonto(f, rotulo)).toMatchObject({ texto, regra });
   });
 
-  test('os seis tipos sem histórico: ordem do questionário, dias com treino e peso no fim; fatos da mesma pergunta numa linha', () => {
+  test('sem o número gravado: só o rótulo', () => {
+    expect(textoDoPonto(fato('NOTA_ABAIXO', 'sono', 5, null), 'Sono')).toMatchObject({ rotulo: 'Sono', valor: null, texto: 'Sono' });
+  });
+});
+
+describe('pontosDeAtencao (detalhe)', () => {
+  test('sem fatos, nada', () => {
+    expect(pontosDeAtencao(base('c', '2026-11-20', respostasAtuais))).toEqual([]);
+    expect(pontosDeAtencao(base('c', '2026-11-20', respostasAtuais, { atencao: null }))).toEqual([]);
+  });
+
+  test('um ponto por fato, na ordem: perguntas do questionário, dias com treino e o peso no fim', () => {
     const atual = base('c', '2026-11-20', respostasAtuais, { atencao: TODOS });
-    expect(pontosDeAtencao(atual, null)).toEqual([
-      { chave: 'sono', id: 'sono', rotulo: 'Sono', valor: '4', mudanca: null,
-        legendas: ['Sua regra: Sono 5 ou menos', 'Sua regra: nota caiu 2 pontos ou mais'] },
-      { chave: 'dor', id: 'dor', rotulo: 'Sentiu dores', valor: 'Sim', mudanca: null, legendas: ['Sua regra: resposta Sim em Sentiu dores'] },
-      { chave: 'trocar', id: 'trocar', rotulo: 'Quer trocar', valor: 'Batata-doce, Arroz branco', mudanca: null,
-        legendas: ['Sua regra: item marcado em Quer trocar'] },
-      { chave: CHAVE_DIAS_COM_TREINO, id: CHAVE_DIAS_COM_TREINO, rotulo: 'Dias com treino registrado', valor: '2', mudanca: null,
-        legendas: ['Sua regra: 3 dias com treino ou menos, contados no envio'] },
-      { chave: 'p-peso', id: 'p-peso', rotulo: 'Peso em jejum', valor: '72,5 kg', mudanca: null, legendas: ['Sua regra: peso mudou 2 kg ou mais'] },
+    expect(pontosDeAtencao(atual).map((p) => [p.texto, p.regra])).toEqual([
+      ['Sono: 4', 'Regra: Sono 5 ou menos'],
+      ['Sono: caiu 3 pontos', 'Regra: nota caiu 2 pontos ou mais'],
+      ['Sentiu dores: Sim', 'Regra: resposta Sim em Sentiu dores'],
+      ['Quer trocar: item marcado', 'Regra: item marcado em Quer trocar'],
+      ['Dias com treino registrado: 2', 'Regra: 3 dias com treino ou menos, contados no envio'],
+      ['Peso em jejum: mudou +2,5 kg', 'Regra: peso mudou 2 kg ou mais'],
     ]);
   });
 
-  test('com o histórico: casa o fato com a linha do "O que mudou" pela chave real (id da pergunta, PESO inclusive, e dias-com-treino)', () => {
-    const anterior = base('b', '2026-10-20', { 'p-peso': 70, sono: 7, dor: true, humor: 6 }, { resumo: { diasComTreino: 5, mediaDiasPorSemana: 2, pesoAnterior: null } });
-    const atual = base('c', '2026-11-20', respostasAtuais, { atencao: TODOS });
-    const mudancas = mudancasDaAtualizacao(atual, anterior);
-    const pontos = pontosDeAtencao(atual, mudancas);
-    const porChave = Object.fromEntries(pontos.map((p) => [p.id, p.mudanca]));
-    expect(porChave.sono).toEqual({ chave: 'sono', rotulo: 'Sono', anterior: '7', atual: '4' });
-    expect(porChave['p-peso']).toEqual({ chave: 'p-peso', rotulo: 'Peso em jejum', anterior: '70,0 kg', atual: '72,5 kg' });
-    expect(porChave[CHAVE_DIAS_COM_TREINO]).toEqual({ chave: CHAVE_DIAS_COM_TREINO, rotulo: 'Dias com treino registrado', anterior: '5', atual: '2' });
-    // Sim repetido não tem linha; o item marcado tem (a onda 2 da rodada de 28/11 compara os itens com a anterior).
-    expect(porChave.dor).toBeNull();
-    expect(porChave.trocar).toEqual({ chave: 'trocar', rotulo: 'Quer trocar', anterior: 'Nenhum', atual: 'Batata-doce, Arroz branco' });
-  });
-
-  test('fato sem linha: valor igual ao anterior e primeira atualização', () => {
-    const atual = base('c', '2026-11-20', { sono: 4 }, { atencao: [fato('NOTA_ABAIXO', 'sono', 5, 4)] });
-    const igual = base('b', '2026-10-20', { sono: 4 });
-    expect(pontosDeAtencao(atual, mudancasDaAtualizacao(atual, igual))[0].mudanca).toBeNull();
-    expect(pontosDeAtencao(atual, { tipo: 'primeira' })[0]).toMatchObject({ chave: 'sono', valor: '4', mudanca: null });
-  });
-
-  test('peso sem pergunta: linha "Peso" só com a legenda, no fim', () => {
-    const atual = base('c', '2026-11-20', { sono: 4 }, { atencao: [fato('PESO_MUDOU', null, 2, -2.4), fato('NOTA_ABAIXO', 'sono', 5, 4)] });
-    const pontos = pontosDeAtencao(atual, null);
-    expect(pontos.map((p) => p.id)).toEqual(['sono', '#PESO_MUDOU']);
-    expect(pontos[1]).toEqual({ chave: null, id: '#PESO_MUDOU', rotulo: 'Peso', valor: null, mudanca: null, legendas: ['Sua regra: peso mudou 2 kg ou mais'] });
-  });
-
-  test('chave desconhecida: pergunta fora desta versão vai depois das do questionário, sem linha', () => {
+  test('pergunta fora desta versão vai depois das do questionário, como "Pergunta"', () => {
     const atual = base('c', '2026-11-20', { sono: 4 }, {
       atencao: [fato('POUCOS_TREINOS', null, 3, 2), fato('SIM', 'sumiu', null), fato('NOTA_ABAIXO', 'sono', 5, 4)],
     });
-    const anterior = base('b', '2026-10-20', { sono: 7 });
-    const pontos = pontosDeAtencao(atual, mudancasDaAtualizacao(atual, anterior));
-    expect(pontos.map((p) => p.id)).toEqual(['sono', 'sumiu', CHAVE_DIAS_COM_TREINO]);
-    expect(pontos[1]).toEqual({ chave: 'sumiu', id: 'sumiu', rotulo: 'Pergunta', valor: 'Sim', mudanca: null, legendas: ['Sua regra: resposta Sim em Pergunta'] });
+    expect(pontosDeAtencao(atual).map((p) => p.texto)).toEqual(['Sono: 4', 'Pergunta: Sim', 'Dias com treino registrado: 2']);
   });
 
   test('tipo que o app não conhece fica fora, sem quebrar', () => {
     const atual = base('c', '2026-11-20', {}, { atencao: [fato('NOVO' as FatoDeAtencao['tipo'], 'sono', 1), fato('SIM', 'dor', null)] });
-    expect(pontosDeAtencao(atual, null).map((p) => p.id)).toEqual(['dor']);
+    expect(pontosDeAtencao(atual).map((p) => p.texto)).toEqual(['Sentiu dores: Sim']);
   });
 
-  test('valores: rótulo da versão da própria atualização; sem resposta, o observado só na nota até e nos dias', () => {
-    const semResposta = base('c', '2026-11-20', {}, { resumo: null, atencao: [
-      fato('NOTA_ABAIXO', 'sono', 5, 3), fato('NOTA_CAIU', 'humor', 2, -4), fato('POUCOS_TREINOS', null, 3, 1),
-      fato('ITEM_MARCADO', 'trocar', null), fato('PESO_MUDOU', 'p-peso', 2, 3),
-    ] });
-    expect(pontosDeAtencao(semResposta, null).map((p) => [p.id, p.valor])).toEqual([
-      ['sono', '3'], ['humor', null], ['trocar', null], [CHAVE_DIAS_COM_TREINO, '1'], ['p-peso', null],
-    ]);
-    const outraVersao = base('c', '2026-11-20', { sono: 4 }, {
+  test('rótulo da versão da própria atualização e o limite gravado no envio', () => {
+    const outraVersao = base('c', '2026-11-20', { sono: 6 }, {
       modelo: { instrucoes: [], secoes: [{ titulo: 'x', perguntas: [{ id: 'sono', tipo: 'NOTA', rotulo: 'Qualidade do sono', obrigatoria: false }] }] },
-      atencao: [fato('NOTA_ABAIXO', 'sono', 5, 4)],
+      atencao: [fato('NOTA_ABAIXO', 'sono', 6, 6)],
     });
-    expect(pontosDeAtencao(outraVersao, null)[0].legendas).toEqual(['Sua regra: Qualidade do sono 5 ou menos']);
+    expect(pontosDeAtencao(outraVersao)[0]).toMatchObject({ texto: 'Qualidade do sono: 6', regra: 'Regra: Qualidade do sono 6 ou menos' });
   });
 
-  test('itens marcados: o nome da resposta; sem ele, o da API', () => {
+  test('itens marcados: os nomes da resposta; sem eles, os da API', () => {
+    const atual = base('c', '2026-11-20', respostasAtuais, { atencao: [fato('ITEM_MARCADO', 'trocar', null)] });
+    expect(pontosDeAtencao(atual)[0].itens).toBe('Batata-doce, Arroz branco');
     const daApi = base('c', '2026-11-20', { trocar: respostaDeItens([{ id: 'i1' }]) }, {
       atencao: [{ ...fato('ITEM_MARCADO', 'trocar', null), itensMarcados: [' Ovo ', ''] }],
     });
-    expect(pontosDeAtencao(daApi, null)[0].valor).toBe('Ovo');
+    expect(pontosDeAtencao(daApi)[0].itens).toBe('Ovo');
   });
 
-  test('o limite é o gravado no envio, não o da regra de hoje', () => {
-    const atual = base('c', '2026-11-20', { sono: 6 }, { atencao: [fato('NOTA_ABAIXO', 'sono', 6, 6)] });
-    expect(pontosDeAtencao(atual, null)[0].legendas).toEqual(['Sua regra: Sono 6 ou menos']);
+  test('a lista (rótulo vindo da API) e o detalhe dizem o mesmo texto', () => {
+    const atual = base('c', '2026-11-20', respostasAtuais, { atencao: TODOS });
+    const daLista = chipsDosPontos(TODOS_NA_ORDEM.map((f, i) => ({ ...f, rotulo: ROTULOS_NA_ORDEM[i] })), 6).textos;
+    expect(daLista).toEqual(pontosDeAtencao(atual).map((p) => p.texto));
   });
 });
 
-describe('outrasMudancas', () => {
-  test('tira as linhas que os pontos já mostram e mantém o resto na ordem', () => {
-    const anterior = base('b', '2026-10-20', { 'p-peso': 70, sono: 7, humor: 8 });
-    const atual = base('c', '2026-11-20', { 'p-peso': 72.5, sono: 4, humor: 6 }, { atencao: [fato('NOTA_ABAIXO', 'sono', 5, 4), fato('PESO_MUDOU', null, 2, 2.5)] });
-    const mudancas = mudancasDaAtualizacao(atual, anterior);
-    if (mudancas.tipo !== 'comparada') throw new Error('esperava comparada');
-    const pontos = pontosDeAtencao(atual, mudancas);
-    // O peso sem pergunta não ocupa a linha do peso: ela continua nas outras mudanças.
-    expect(outrasMudancas(mudancas.mudancas, pontos).map((m) => m.chave)).toEqual(['p-peso', 'humor']);
+const TODOS_NA_ORDEM = [TODOS[5], TODOS[3], TODOS[4], TODOS[2], TODOS[1], TODOS[0]];
+const ROTULOS_NA_ORDEM = ['Sono', 'Sono', 'Sentiu dores', 'Quer trocar', null, 'Peso em jejum'];
+
+describe('chipsDosPontos (lista)', () => {
+  const pontos = [
+    { ...fato('NOTA_ABAIXO', 'sono', 5, 4), rotulo: 'Sono' },
+    { ...fato('SIM', 'dor', null), rotulo: 'Sentiu dores' },
+    { ...fato('POUCOS_TREINOS', null, 3, 0), rotulo: null },
+    { ...fato('PESO_MUDOU', null, 2, -2.4), rotulo: null },
+  ];
+  test('os 2 primeiros e quantos sobram', () => {
+    expect(chipsDosPontos(pontos)).toEqual({ textos: ['Sono: 4', 'Sentiu dores: Sim'], mais: 2 });
+    expect(chipsDosPontos(pontos.slice(0, 2))).toEqual({ textos: ['Sono: 4', 'Sentiu dores: Sim'], mais: 0 });
+  });
+  test('sem pontos, nulo e tipo desconhecido', () => {
+    expect(chipsDosPontos(null)).toEqual({ textos: [], mais: 0 });
+    expect(chipsDosPontos([{ ...fato('NOVO' as FatoDeAtencao['tipo'], null, 1), rotulo: null }])).toEqual({ textos: [], mais: 0 });
+  });
+});
+
+describe('linhaDaAtualizacao (linha suave da lista)', () => {
+  const agora = new Date('2026-12-14T15:00:00Z');
+  test('enviada: data, há N dias e a pasta; a data completa na dica', () => {
+    expect(linhaDaAtualizacao({ dataAtualizacao: '2026-12-15', enviadaEm: '2026-12-10T14:32:00Z', inicioDaPasta: '2026-12-01', fimDaPasta: '2026-12-15' }, agora))
+      .toEqual({ texto: 'Enviada em 10/12 · há 4 dias · Pasta 01/12–15/12', dica: 'Enviada em 10/12/2026 às 11:32' });
+  });
+  test('hoje, ontem e plano anterior', () => {
+    expect(linhaDaAtualizacao({ dataAtualizacao: '2026-12-15', enviadaEm: '2026-12-14T12:00:00Z' }, agora).texto).toBe('Enviada em 14/12 · hoje');
+    expect(linhaDaAtualizacao({ dataAtualizacao: '2026-12-15', enviadaEm: '2026-12-13T12:00:00Z', pastaAnterior: true }, agora).texto).toBe('Enviada em 13/12 · ontem · Plano anterior');
+  });
+  test('sem envio: a data da atualização', () => {
+    expect(linhaDaAtualizacao({ dataAtualizacao: '2026-12-18', enviadaEm: null, inicioDaPasta: '2026-12-01', fimDaPasta: '2026-12-18' }, agora))
+      .toEqual({ texto: 'Data: 18/12 · Pasta 01/12–18/12', dica: null });
   });
 });

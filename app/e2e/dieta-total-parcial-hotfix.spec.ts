@@ -118,7 +118,8 @@ for (const largura of [1366, 390]) {
         await expect(page.getByRole('listitem', { name: 'Carboidrato: 64,6 g, parcial', exact: true })).toBeVisible();
         await expect(page.getByRole('listitem', { name: 'Gordura: 14,8 g, parcial', exact: true })).toBeVisible();
         await expect(page.getByRole('listitem', { name: 'Fibra: 5,4 g, parcial', exact: true })).toBeVisible();
-        await expect(page.getByText('Valores parciais: há itens sem valor informado.', { exact: true })).toBeVisible();
+        // 14/12: as notas de parcial moraram para o ⓘ ao lado do título do Total do dia.
+        await expect(page.getByRole('button', { name: 'Sobre o total parcial', exact: true })).toBeVisible();
 
         // "Por refeição": "N kcal (parcial)"; a refeição só com itens sem valor fica "—"; o dia é parcial: sem % e sem barra (01/12).
         await expect(page.getByRole('button', { name: '07:00 · Café da manhã, 271 kcal, parcial, proteína 18 g, carboidrato 23 g, gordura 12 g', exact: true })).toBeVisible();
@@ -127,9 +128,9 @@ for (const largura of [1366, 390]) {
         await expect(page.getByText('271 kcal (parcial)', { exact: true }).first()).toBeVisible();
         for (const trilho of await page.getByTestId('barra-da-refeicao').all()) expect(await trilho.evaluate((e) => e.children.length)).toBe(0);
 
-        // O aviso âmbar continua, com "Mostrar o primeiro".
+        // O aviso âmbar continua; desde 14/12 com um link para cada item ("Item · Refeição") no lugar do "Mostrar o primeiro".
         await expect(page.getByText('3 itens da opção A sem kcal, proteína, carboidrato ou gordura', { exact: true })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Mostrar o primeiro item sem valor: Frutas (fictícias)' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Mostrar Frutas (fictícias) · Café da manhã' })).toBeVisible();
 
         // Lista da esquerda (só em duas colunas): o resumo da refeição com "(parcial)" e o "—" da só sem valor.
         const lista = page.getByRole('group', { name: 'Refeições do plano' });
