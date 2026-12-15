@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Banknote, Ellipsis, ExternalLink, FilePlus2, FileSignature, FileUp, Layers, Plus, Repeat, type LucideIcon } from 'lucide-react-native';
+import { Banknote, CircleAlert, Ellipsis, ExternalLink, FilePlus2, FileSignature, FileUp, Layers, Plus, Repeat, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -10,13 +10,14 @@ import {
 import { LARGURA_DO_PRAZO, minimoDaColunaDosModelos, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoSignatario, temTagDesconhecida, textoDoUso } from '../../dominio/contratos';
+import { diaCurtoEmBrasilia } from '../../dominio/datasRelativas';
 import { dataParaTela } from '../../dominio/formatos';
 import {
   MODELOS_DE_CONTRATO_PRONTOS, ROTULO_MODALIDADE_CONTRATO, type ModeloDeContratoPronto,
 } from '../../dominio/modelosDeContratoProntos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -26,6 +27,7 @@ import { Cartao } from '../../ui/Cartao';
 import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Grade } from '../../ui/Grade';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
@@ -165,8 +167,8 @@ const vencido = (c: ContratoDaConsultoriaResumo, agora: number) =>
 
 /**
  * "Contratos enviados" (14/12): tabela no padrão das listas do Financeiro (Aluno com as iniciais, Contrato, Gerado em,
- * Situação, a data que fecha (assinado; pendente: o prazo, em vermelho se venceu; cancelado: "—", a lista da API não traz
- * a data do cancelamento) e "Abrir na ficha"); a linha inteira abre a ficha na aba Contratos, com este contrato aberto.
+ * Situação, a data que fecha (assinado ou cancelado em; pendente: o prazo, em vermelho se venceu, ou "Sem prazo") e as
+ * ações "Abrir na ficha" e ⋯); a linha inteira abre a ficha na aba Contratos, com este contrato aberto.
  * Filtro de situação com a contagem de cada uma (uma leitura sem `situacao`, a mesma busca) e a busca na mesma linha.
  * A lista filtrada continua indo ao servidor.
  */
@@ -185,6 +187,7 @@ function AbaContratosEnviados() {
   // O "agora" da tela aberta basta para dizer o vencido (a lista recarrega a cada busca e a cada filtro).
   const [agora] = useState(() => Date.now());
   const abrir = (c: ContratoDaConsultoriaResumo) => router.push(caminhoDoContrato(c) as never);
+  const [acoesDe, setAcoesDe] = useState<ContratoDaConsultoriaResumo | null>(null);
 
   const colunas: ColunaDaTabela<ContratoDaConsultoriaResumo>[] = [
     {
@@ -192,7 +195,8 @@ function AbaContratosEnviados() {
       render: (c) => (
         <View style={estilos.aluno}>
           <IniciaisDePerfil nome={c.alunoNome} tamanho={32} />
-          <Texto variante="rotulo" numberOfLines={1} style={estilos.nomeDoAluno}>{c.alunoNome}</Texto>
+          {/* O nome é o texto principal da linha (15/12): peso médio, na cor do texto; o título do contrato em texto normal. */}
+          <Texto numberOfLines={1} cor={cores.texto} style={estilos.nomeDoAluno}>{c.alunoNome}</Texto>
         </View>
       ),
     },
@@ -205,18 +209,26 @@ function AbaContratosEnviados() {
         </View>
       ),
     },
-    { chave: 'gerado', titulo: 'Gerado em', flex: 0.8, minimo: 110, render: (c) => <Texto numerico>{dia(c.geradoEm)}</Texto> },
+    { chave: 'gerado', titulo: 'Gerado em', flex: 0.8, minimo: 110, render: (c) => <Texto style={estilos.data}>{dia(c.geradoEm)}</Texto> },
     {
       chave: 'situacao', titulo: 'Situação', flex: 0.8, minimo: 120,
       render: (c) => <Selo texto={ROTULO_DA_SITUACAO[c.situacao]} tipo={TOM_DA_SITUACAO[c.situacao]} />,
     },
     {
       chave: 'fechamento', titulo: 'Assinado/Cancelado em', flex: 1, minimo: 150,
-      render: (c) => c.assinadoEm ? <Texto numerico>{dia(c.assinadoEm)}</Texto>
-        : c.canceladoEm ? <Texto numerico>{dia(c.canceladoEm)}</Texto>
-        : c.situacao === 'PENDENTE' && c.prazoAte
-          ? <Texto numerico cor={vencido(c, agora) ? cores.perigo : undefined}>{`${vencido(c, agora) ? 'Prazo vencido: ' : 'Prazo: '}${dia(c.prazoAte)}`}</Texto>
-          : <Texto variante="suave">—</Texto>,
+      // Datas na fonte do app com algarismos tabulares (15/12), não na mono do `numerico`; "dd/mm" no ano corrente e
+      // "dd/mm/aa" em outro (ano de Brasília). Pendente sem prazo: "Sem prazo" suave.
+      render: (c) => c.assinadoEm ? <Texto style={estilos.data}>{diaCurtoEmBrasilia(c.assinadoEm)}</Texto>
+        : c.canceladoEm ? <Texto style={estilos.data}>{diaCurtoEmBrasilia(c.canceladoEm)}</Texto>
+        : c.situacao === 'PENDENTE' && c.prazoAte ? (
+          vencido(c, agora) ? (
+            // Vencido: vermelho e com o ícone (a cor não é o único sinal); o leitor de tela ouve "Prazo vencido".
+            <View style={estilos.prazo} aria-label={`Prazo vencido: ${diaCurtoEmBrasilia(c.prazoAte)}`}>
+              <CircleAlert size={16} color={cores.perigo} aria-hidden />
+              <Texto cor={cores.perigo} style={estilos.data} aria-hidden>{`Prazo: ${diaCurtoEmBrasilia(c.prazoAte)}`}</Texto>
+            </View>
+          ) : <Texto style={estilos.data}>{`Prazo: ${diaCurtoEmBrasilia(c.prazoAte)}`}</Texto>
+        ) : c.situacao === 'PENDENTE' ? <Texto variante="suave">Sem prazo</Texto> : <Texto variante="suave">—</Texto>,
     },
   ];
 
@@ -265,12 +277,27 @@ function AbaContratosEnviados() {
           larguraMinima={760}
           aoTocarLinha={abrir}
           rotuloDaLinha={(c) => `Abrir ${c.titulo} de ${c.alunoNome}`}
-          rotuloDoFim="Abrir na ficha"
+          rotuloDoFim="Ações"
+          larguraDoFim={ALVO_TOQUE * 2 + espaco(0.5)}
           fim={(c) => (
-            <IconeBotao Icone={ExternalLink} rotulo={`Abrir contratos de ${c.alunoNome}`} aoTocar={() => abrir(c)} />
+            <View style={estilos.acoesDaLinha}>
+              <IconeBotao Icone={ExternalLink} rotulo={`Abrir na ficha: ${c.titulo} de ${c.alunoNome}`} aoTocar={() => abrir(c)} />
+              <IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${c.titulo} de ${c.alunoNome}`} aoTocar={() => setAcoesDe(c)} />
+            </View>
           )}
         />
       )}
+      {acoesDe ? (
+        // As ações de contrato (cancelar, prorrogar, link, comprovante) moram no detalhe, que tem a versão: daqui, os caminhos até ele.
+        <FolhaDeAcoes
+          titulo={`${acoesDe.titulo} · ${acoesDe.alunoNome}`}
+          aoFechar={() => setAcoesDe(null)}
+          acoes={[
+            { rotulo: 'Abrir contrato na ficha', Icone: ExternalLink, aoTocar: () => { const c = acoesDe; depoisDeFecharAsFolhas(() => abrir(c)); } },
+            { rotulo: 'Abrir ficha do aluno', aoTocar: () => { const c = acoesDe; depoisDeFecharAsFolhas(() => router.push(`/treinador/alunos/${encodeURIComponent(c.alunoId)}` as never)); } },
+          ]}
+        />
+      ) : null}
     </Cartao>
   );
 }
@@ -478,7 +505,10 @@ const estilos = StyleSheet.create({
   filtros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(3), rowGap: espaco(1.5), marginBottom: espaco(2) },
   campoBusca: { flexGrow: 1, flexBasis: 280, maxWidth: 480 },
   aluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minWidth: 0 },
-  nomeDoAluno: { flexShrink: 1 },
+  nomeDoAluno: { flexShrink: 1, fontFamily: fontes.medio },
+  data: { fontVariant: ['tabular-nums'] },
+  prazo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  acoesDaLinha: { flexDirection: 'row', alignItems: 'center' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   arquivados: { marginTop: espaco(1) },
   conteudoModelos: { gap: espaco(2) },
