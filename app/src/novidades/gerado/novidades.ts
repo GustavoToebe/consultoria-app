@@ -3,6 +3,24 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-cadastro-em-tres-passos",
+    "data": "2026-12-15",
+    "titulo": "Cadastro de novos treinadores em 3 passos",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quem cria a conta para testar o Overtraining agora informa os dados de cobrança em 3 passos curtos: conta, dados e endereço.",
+    "corpo": "O cadastro de quem vai testar o Overtraining ficou mais completo.\n\n- Passo 1: consultoria, nome e e-mail.\n- Passo 2: CPF ou CNPJ, nome ou razão social e telefone.\n- Passo 3: endereço (o CEP preenche rua, bairro e cidade) e aceite dos termos.\n- Quem já usou o teste grátis recebe um aviso claro e um botão para falar com a equipe.",
+    "prs": [
+      385
+    ]
+  },
+  {
     "id": "nov-2026-12-cobrir-foto-do-aluno",
     "data": "2026-12-15",
     "titulo": "O aluno pode cobrir partes da foto antes de enviar",
