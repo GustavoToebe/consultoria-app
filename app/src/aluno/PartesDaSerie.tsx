@@ -1,15 +1,17 @@
-import { Check, Medal } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { Check, Medal, type LucideIcon } from 'lucide-react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { partesDaDica } from '../dominio/dicaDeCarga';
 import { textoDoRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { useEmPrevia } from '../ui/emPrevia';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { SeloComExplicacao } from './SeloComExplicacao';
+import { coresDoMarcarSerie } from './coresDoMarcarSerie';
 import type { SeloDaSerie } from './serieDoAluno';
 import { TipoDaSerieComExplicacao } from './TipoDaSerieComExplicacao';
 
@@ -144,6 +146,60 @@ export function RotuloDeHoje() {
   return <Texto variante="secao" nivel={3} style={estilos.hoje}>Hoje</Texto>;
 }
 
+/**
+ * Botão da linha da série com a altura e o raio do ✓ (52 px, `RAIO`; 14/12): "Editar" (lápis e, com espaço, o texto) e o
+ * "Salvar" da edição (✓ de 52 × 52, botão e não caixa de marcar: salvar nunca desmarca). `forte` pinta como o ✓ pronto.
+ */
+export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = false, desabilitado = false }: {
+  rotuloAcessivel: string;
+  aoTocar: () => void;
+  Icone: LucideIcon;
+  /** O texto visível ao lado do ícone; sem ele, só o ícone (o nome fica no `rotuloAcessivel`). */
+  texto?: string;
+  forte?: boolean;
+  desabilitado?: boolean;
+}) {
+  const { cores } = useTema();
+  const c = forte || desabilitado ? coresDoMarcarSerie(cores, desabilitado ? 'INCOMPLETA' : 'PRONTA') : { fundo: cores.campo, borda: cores.bordaCampo, icone: cores.texto, tracejado: false };
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={rotuloAcessivel}
+      accessibilityState={{ disabled: desabilitado }}
+      disabled={desabilitado}
+      onPress={aoTocar}
+      style={({ pressed }) => [estilos.botaoDaSerie, texto ? estilos.comTexto : null, { backgroundColor: c.fundo, borderColor: c.borda, borderStyle: c.tracejado ? 'dashed' : 'solid', opacity: pressed && !desabilitado ? 0.85 : 1 }]}>
+      <Icone size={texto ? 20 : 26} color={c.icone} strokeWidth={texto ? 2 : 3} />
+      {texto ? <Texto style={estilos.textoDoBotao} cor={c.icone}>{texto}</Texto> : null}
+    </Pressable>
+  );
+}
+
+/**
+ * Repetições com um toque (14/12): um botão por número de `repsRapidas` ("3" e "6"). O toque só preenche o campo; quem
+ * marca é o ✓. Na prévia do treinador ficam desabilitados, como o ✓.
+ */
+export function RepsRapidas({ numeros, numero, aoEscolher }: { numeros: number[]; numero: number; aoEscolher: (n: number) => void }) {
+  const { cores } = useTema();
+  const emPrevia = useEmPrevia();
+  return (
+    <View style={estilos.rapidas}>
+      {numeros.map((n) => (
+        <Pressable
+          key={n}
+          accessibilityRole="button"
+          accessibilityLabel={`Preencher ${n} repetições na série ${numero}`}
+          accessibilityState={{ disabled: emPrevia }}
+          disabled={emPrevia}
+          onPress={() => aoEscolher(n)}
+          style={({ pressed }) => [estilos.rapida, { backgroundColor: cores.campo, borderColor: cores.bordaCampo, opacity: pressed ? 0.85 : 1 }]}>
+          <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{String(n)}</Texto>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const estilos = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 1 },
@@ -155,4 +211,10 @@ const estilos = StyleSheet.create({
   repsDaMeta: { fontFamily: fontes.semi, fontSize: 20, lineHeight: 26 },
   dica: { gap: 2 },
   textoDaDica: { fontFamily: fontes.semi },
+  botaoDaSerie: { minWidth: 52, height: 52, borderWidth: 2, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
+  comTexto: { flexDirection: 'row', gap: espaco(0.75), paddingHorizontal: espaco(1.5) },
+  textoDoBotao: { fontFamily: fontes.semi },
+  rapidas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  rapida: { minWidth: ALVO_TOQUE, height: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
+  textoDaRapida: { fontFamily: fontes.semi, fontSize: 18, lineHeight: 24 },
 });
