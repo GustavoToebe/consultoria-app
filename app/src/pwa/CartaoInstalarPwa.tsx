@@ -156,6 +156,45 @@ export function CartaoInstalarPwa({ onde = 'preferencias' }: { onde?: 'preferenc
 }
 
 /**
+ * "Instalar o app" dentro do cartão "Navegador e app" de Aparência e preferências (15/12; antes, um cartão próprio na
+ * largura toda). Mesma lista e mesmos botões do cartão; já instalado, a lista do clique único e "✓ App instalado neste
+ * aparelho" no lugar do botão, na altura dele (o cartão não muda de tamanho ao instalar). Navegador sem instalação (ex.:
+ * Firefox) e o app nativo: nada.
+ */
+/** Se a `SecaoInstalarApp` mostra algo aqui (quem monta o cartão decide se a linha existe, sem deixar um divisor solto). */
+export function useTemSecaoInstalarApp(): boolean {
+  const { como } = useComoInstalar();
+  return useEstadoPwa().instalado || como.tipo !== 'nada';
+}
+
+export function SecaoInstalarApp() {
+  const { como, instalando } = useComoInstalar();
+  const { instalado } = useEstadoPwa();
+  const { avisar } = useAviso();
+  const { cores } = useTema();
+  useAvisoDeAppInstalado();
+  if (!instalado && como.tipo === 'nada') return null;
+  const tipo = instalado || como.tipo === 'nada' ? 'prompt' : como.tipo;
+  return (
+    <View testID="secao-instalar-app" style={estilos.secao}>
+      <Texto variante="secao" nivel={3}>Instalar o app</Texto>
+      <ListaComIcones itens={ITENS[tipo]} />
+      {instalado ? (
+        <View style={estilos.instalado}>
+          <Check size={18} color={cores.sucesso} strokeWidth={2.5} aria-hidden />
+          <Texto>App instalado neste aparelho</Texto>
+        </View>
+      ) : como.tipo === 'prompt' ? (
+        <Botao tipo="secundario" rotulo="Instalar app" Icone={Download} carregando={instalando} aoTocar={() => void instalarPwa()} />
+      ) : como.tipo === 'apk' ? (
+        <Botao tipo="secundario" rotulo="Baixar app Android" Icone={Download}
+          aoTocar={() => void Linking.openURL(como.url).catch(() => avisar(FALHA_AO_ABRIR_APK, 'perigo'))} />
+      ) : null}
+    </View>
+  );
+}
+
+/**
  * Item fixo "Instalar o app" no rodapé do menu lateral do treinador (web), acima da conta, no desenho dos itens do menu
  * (aberto, minimizado com a dica e trilho com o rótulo embaixo). Ignora o "Agora não": é o caminho de volta. Só aparece com
  * instalação em um clique ou com os passos do Safari; os passos abrem numa folha.
@@ -211,6 +250,9 @@ export function ItemInstalarNoMenu() {
 
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
+  secao: { gap: espaco(1.5), paddingVertical: espaco(1.5) },
+  // A altura do botão (`ALVO_TOQUE`): trocar o botão por esta linha não muda o tamanho do cartão.
+  instalado: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE },
   // O desenho dos itens do menu (`ui/Navegacao`: `itemLateral`, `itemRecolhido`, `itemTrilho`), com a folga do anel de foco
   // dos lados e embaixo (em cima, a do bloco de Configurações e Ajuda já separa).
   folgaDoItem: { paddingHorizontal: espaco(0.5), paddingBottom: espaco(0.5) },

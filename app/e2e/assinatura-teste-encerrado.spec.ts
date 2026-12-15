@@ -6,8 +6,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 
 /**
  * Teste de 7 dias encerrado (docs/integracao-central.md 4.1) e assinatura pela Minha conta, com a API simulada e só dados
- * fictícios: (a) o Administrador bloqueado vê a tela cheia sem menu, só chama `/eu` e `/minha-conta/**`, e chega à aba
- * Assinatura; (b) equipe e aluno veem a mensagem própria na entrada (login e sessão aberta derrubada, sem laço de renovação);
+ * fictícios: (a) o Administrador bloqueado vê a tela cheia sem menu, só chama `/eu` e `/minha-conta/**`, e chega a
+ * Sua assinatura; (b) equipe e aluno veem a mensagem própria na entrada (login e sessão aberta derrubada, sem laço de renovação);
  * (c) assinar: caminho feliz com o Pix no app até o acesso voltar, e os erros (validação, documento pedido, Central fora,
  * sem conexão com a mesma chave, cobrança pendente, planos indisponíveis e lista vazia). Em 390 e 1280, claro e escuro.
  */
@@ -92,7 +92,7 @@ for (const tema of TEMAS) {
       await page.screenshot({ path: `${PASTA}/bloqueio-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
 
       await page.getByRole('button', { name: 'Escolher um plano e pagar' }).click();
-      await expect(page).toHaveURL(/\/treinador\/minha-conta\?aba=assinatura/);
+      await expect(page).toHaveURL(/\/treinador\/minha-conta$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Profissional' })).toBeVisible();
       await expect(page.getByText('R$ 149,90 por mês + R$ 2,00 por aluno ativo', { exact: false })).toBeVisible();
@@ -212,7 +212,8 @@ for (const largura of LARGURAS) {
     expect(corpos).toHaveLength(1);
     await page.screenshot({ path: `${PASTA}/assinatura-documento-${largura}.png`, fullPage: true });
 
-    // CENTRAL_INDISPONIVEL: aviso para tentar de novo; a chave é nova (o corpo mudou e houve resposta antes).
+    // CENTRAL_INDISPONIVEL (503): aviso para tentar de novo; a chave é nova só porque o corpo mudou depois do 422.
+    // Daqui em diante a chave se mantém: 5xx e falha de rede não dizem se a Central criou a cobrança.
     await documento.fill('52998224725');
     await expect(documento).toHaveValue('529.982.247-25');
     await assinar.click();
@@ -221,13 +222,13 @@ for (const largura of LARGURAS) {
     expect(chaves[1]).not.toBe(chaves[0]);
     await page.screenshot({ path: `${PASTA}/assinatura-central-fora-${largura}.png`, fullPage: true });
 
-    // Sem conexão: a repetição leva a MESMA chave, para não criar outra cobrança.
+    // Depois do 503 e do sem conexão, a repetição leva a MESMA chave, para não criar outra cobrança.
     await assinar.click();
     await expect(page.getByText(/Sem resposta do servidor/)).toBeVisible();
     await assinar.click();
     await expect(page.getByRole('button', { name: 'Pagar a cobrança em aberto' })).toBeVisible();
+    expect(chaves[2]).toBe(chaves[1]);
     expect(chaves[3]).toBe(chaves[2]);
-    expect(chaves[2]).not.toBe(chaves[1]);
     await page.screenshot({ path: `${PASTA}/assinatura-pendente-${largura}.png`, fullPage: true });
     expect(api.errosDaPagina).toEqual([]);
   });

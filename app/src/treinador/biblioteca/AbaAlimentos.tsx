@@ -1,5 +1,5 @@
 import { Permitido } from '../../ui/Permitido';
-import { Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Download, Pencil, Plus, Ruler, Scale, ShoppingCart, Trash2, X } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -43,6 +43,9 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -164,8 +167,21 @@ export function descricaoDoAlimento(a: Pick<Alimento, 'grupo' | 'fatorCorrecao' 
   return descricaoDosFatores(a);
 }
 
+/**
+ * O que a biblioteca de alimentos faz, uma ideia por item (15/12, o bloco de "Outros"). Conferido no código: a base varia
+ * (`baseQuantidade`/`baseUnidade`, nem sempre 100 g) e `recalcularItem` faz a proporção; a `FolhaMedidaCaseira` oferece as
+ * medidas do alimento; `calcularQuantidadeEquivalente` usa a kcal e os macros daqui; a cópia do catálogo e a planilha.
+ */
+const SOBRE_OS_ALIMENTOS: readonly ItemComIcone[] = [
+  { icone: Scale, texto: 'Na dieta, kcal e macros seguem a quantidade que você escreve, na proporção da base.' },
+  { icone: Ruler, texto: 'As medidas caseiras cadastradas aqui aparecem para escolher na dieta.' },
+  { icone: ArrowLeftRight, texto: 'Os substitutos da dieta usam estes valores para sugerir a quantidade equivalente.' },
+  { icone: Download, texto: 'Entram pelo catálogo pronto (ex.: TACO), por planilha ou pelo Novo alimento.' },
+];
+
 /** Alimentos da consultoria com os valores por quantidade-base (digitados pelo treinador ou importados). */
 export function AbaAlimentos() {
+  const area = useAreaDaTela();
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { dados, erro, carregando, recarregar } = useCarregarDaSessao(CHAVE_DOS_ALIMENTOS, () => listarAlimentos(), { validade: 0 });
@@ -250,6 +266,7 @@ export function AbaAlimentos() {
         {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
         {s.selecionando ? null : <Botao rotulo="Novo alimento" Icone={Plus} aoTocar={() => setEditando('novo')} />}
       </Permitido>}>
+      <ListaComIcones itens={SOBRE_OS_ALIMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <BarraDeFiltros busca={{ rotulo: 'Buscar alimento', placeholder: 'Nome do alimento', valor: busca, aoMudar: setBusca }}
         valor={filtros} aoAplicar={setFiltros} limpo={SEM_FILTROS} chips={chips}
         aoTirar={(chave) => setFiltros((f) => ({ ...f, [chave]: new Set<string>() }))} painelLateral={{ titulo: 'Filtros de alimentos' }}

@@ -15,7 +15,7 @@ import { colunasDoQuestionario } from '../../dominio/colunasDoQuestionario';
 import { AVISO_SAUDE_NA_INSCRICAO } from '../../dominio/inscricoes';
 import { ID_DA_PERGUNTA_DO_PLANO, semAPerguntaDoPlano } from '../../dominio/planosDaInscricao';
 import {
-  camposDoSeuContato, chaveDaPergunta, errosAoVivo, problemasDoIndice, type ProblemaDoIndice, quantosCamposFixos, resumoDoQuestionario, situacaoDoRascunho,
+  camposDoSeuContato, chaveDaPergunta, contagensDoQuestionario, errosAoVivo, problemasDoIndice, type ProblemaDoIndice, quantosCamposFixos, seloDaPublicacao,
 } from '../../dominio/resumoDoQuestionario';
 import { LIMITES_QUESTIONARIO as L, type ProblemaDoQuestionario } from '../../dominio/questionario';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -177,7 +177,14 @@ export function EditorQuestionario({ id }: { id: string }) {
   const instrucoes = e.conteudo.instrucoes;
 
   const ultima = d.versoes[d.versoes.length - 1];
-  const selo = seloDoEditor(editavel ? editor.situacao : 'salvo', editavel ? editor.salvoAs : null, { versao: d.versaoPublicada, alterado: d.alteradoDesdePublicacao || (d.versaoPublicada > 0 && editor.pendente) });
+  const alterado = d.alteradoDesdePublicacao || (d.versaoPublicada > 0 && editor.pendente);
+  const publicacao = seloDaPublicacao(d.versaoPublicada, alterado, ultima?.publicadoEm ?? null);
+  const situacaoDaBarra = editavel ? editor.situacao : 'salvo';
+  const salvoAs = editavel ? editor.salvoAs : null;
+  // Com tudo salvo (e fora do "Salvo às HH:MM"), o cabeçalho diz a publicação com o mesmo selo e texto do Resumo do índice.
+  const selo = situacaoDaBarra === 'salvo' && !((d.versaoPublicada === 0 || alterado) && salvoAs)
+    ? { texto: publicacao.texto, tipo: publicacao.tipo, ...(publicacao.ponto ? { ponto: true as const } : {}) }
+    : seloDoEditor(situacaoDaBarra, salvoAs, { versao: d.versaoPublicada, alterado });
   const info = [d.padrao ? 'Padrão' : null, d.arquivado ? 'Arquivado' : null,
     ultima ? `publicado em ${quandoPublicado(ultima.publicadoEm)}` : inscricao ? 'a página de inscrição ainda não mostra' : anamnese ? 'ainda não dá para enviar a um aluno' : 'nenhum aluno vê ainda']
     .filter(Boolean).join(' · ');
@@ -225,7 +232,7 @@ export function EditorQuestionario({ id }: { id: string }) {
           resumo: fixos.carregando ? 'Carregando…' : quantosCamposFixos(camposDoSeuContato(fixos.campos).length),
           aoEscolher: () => setFoco((f) => ({ secao: SECAO_DOS_CAMPOS_FIXOS, vez: (f?.vez ?? 0) + 1 })),
         } : null}
-        resumo={resumoDoQuestionario(e.conteudo)} situacao={situacaoDoRascunho(d.versaoPublicada, d.alteradoDesdePublicacao || (d.versaoPublicada > 0 && editor.pendente))}
+        contagens={contagensDoQuestionario(e.conteudo)} publicacao={publicacao}
         problemas={problemasDoIndice(e.conteudo, d.finalidade, aoVivo)} aoIrAoProblema={irParaProblema} /> : null}
       <View style={[estilos.pilha, colunas ? { width: colunas.editor } : null]}>
         {/* Abaixo de 1280 de área o índice é a lista suspensa no topo (só web: a rolagem até a seção é da web). */}

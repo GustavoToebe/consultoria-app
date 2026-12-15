@@ -21,7 +21,7 @@ jest.mock('../../offline/AlunoProvider', () => ({
       { uid: 'e1', nome: 'Supino', series: [{ uid: 'a1' }, { uid: 'a2' }] },
       { uid: 'e2', nome: 'Remada', series: [{ uid: 'b1' }] },
     ] }] } } } },
-    registros: [], iniciosDoTreino: mockInicios, sessaoConcluidaDe: () => null, descartarTreino: jest.fn(),
+    registros: [], iniciosDoTreino: mockInicios, sessaoConcluidaDe: () => null, descartarAndamento: jest.fn(),
   }),
 }));
 

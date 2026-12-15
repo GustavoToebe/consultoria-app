@@ -137,7 +137,7 @@ test('trocar alimento pelo botão do cabeçalho', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, FEIJAO.nome);
   await aberto.getByTestId('cabecalho-do-alimento').getByRole('button', { name: `Trocar alimento: ${FEIJAO.nome}` }).click();
-  await page.getByRole('button', { name: `Escolher ${BATATA.nome}` }).click();
+  await page.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) }).click();
   await expect(linha(page, BATATA.nome)).toHaveAttribute('aria-expanded', 'true');
   await expect(editor(page, BATATA.nome).getByRole('button', { name: `Trocar alimento: ${BATATA.nome}` })).toBeVisible();
   expect(naoTratadas).toEqual([]);
@@ -148,7 +148,7 @@ test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula com
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
-  await page.getByRole('button', { name: `Escolher ${BATATA.nome}` }).click();
+  await page.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) }).click();
   await expect(aberto.getByText('Substitutos · 3', { exact: true })).toBeVisible();
   const batata = aberto.getByRole('textbox', { name: `Quantidade de ${BATATA.nome} (g)` });
   await batata.fill('300');

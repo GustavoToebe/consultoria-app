@@ -10,6 +10,7 @@ import {
   ListOrdered,
   Pilcrow,
   Strikethrough,
+  Tag,
   Underline,
 } from 'lucide-react-native';
 import {
@@ -32,6 +33,8 @@ import {
   type TextInputSelectionChangeEventData,
 } from 'react-native';
 
+import { trechosComTags } from '../../dominio/destaqueDeTags';
+import type { TagLayout } from '../../dominio/tagsDeLayout';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../Botao';
@@ -57,6 +60,59 @@ export interface EditorDocumentoRicoProps {
   placeholder?: string;
   /** Ocupa a altura que o pai der e rola por dentro (a coluna do Editar layout, 11/12). Sem isto, cresce com o texto. */
   preencher?: boolean;
+  /**
+   * As tags que o texto aceita (14/12, editor de modelo de contrato): com elas, as `#TAGS#` ganham destaque no modo visual da
+   * web (CSS Custom Highlight, sem mexer no HTML) e a desconhecida, o sublinhado âmbar e a nota `avisoDaTagDesconhecida`. Só
+   * aviso: nada aqui bloqueia o salvar (quem recusa, se recusar, é a API).
+   */
+  tags?: readonly TagLayout[];
+  avisoDaTagDesconhecida?: (lista: string) => string;
+  /** "Inserir tag" na barra (no estreito, quando a coluna das tags sai): abre a lista de quem chama. */
+  aoInserirTag?: () => void;
+  /** O contador "944 / 100.000" no canto inferior direito da caixa, em vez de ao lado do rótulo. */
+  contadorEmbaixo?: boolean;
+}
+
+/** Nomes dos destaques no `CSS.highlights` (um editor de tags por tela). */
+const DESTAQUE_DA_TAG = 'tag-do-editor';
+const DESTAQUE_DA_DESCONHECIDA = 'tag-desconhecida-do-editor';
+
+type RegistroDeDestaques = { set: (nome: string, h: unknown) => void; delete: (nome: string) => void };
+const destaquesDoNavegador = (): { registro: RegistroDeDestaques; Destaque: new (...r: Range[]) => unknown } | null => {
+  if (typeof CSS === 'undefined' || typeof window === 'undefined') return null;
+  const registro = (CSS as unknown as { highlights?: RegistroDeDestaques }).highlights;
+  const Destaque = (window as unknown as { Highlight?: new (...r: Range[]) => unknown }).Highlight;
+  return registro && Destaque ? { registro, Destaque } : null;
+};
+
+/**
+ * Destaca as `#TAGS#` do `<div>` editável sem tocar no HTML (o cursor e o desfazer ficam intactos): uma faixa por tag
+ * conhecida e outra, sublinhada, por desconhecida. Sem a API (navegador antigo), só a nota embaixo do campo avisa.
+ */
+function destacarTags(div: HTMLElement, conhecidas: Set<string>, cores: { acaoSuave: string; atencaoSuave: string; atencao: string }) {
+  const api = destaquesDoNavegador();
+  if (!api) return;
+  const tag: Range[] = [];
+  const desconhecida: Range[] = [];
+  const andador = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
+  for (let no = andador.nextNode(); no; no = andador.nextNode()) {
+    for (const m of (no.textContent ?? '').matchAll(/#[A-Z_]+\.[A-Z_]+#/g)) {
+      const r = document.createRange();
+      r.setStart(no, m.index);
+      r.setEnd(no, m.index + m[0].length);
+      (conhecidas.has(m[0]) ? tag : desconhecida).push(r);
+    }
+  }
+  api.registro.set(DESTAQUE_DA_TAG, new api.Destaque(...tag));
+  api.registro.set(DESTAQUE_DA_DESCONHECIDA, new api.Destaque(...desconhecida));
+  let estilo = document.getElementById('estilo-dos-destaques-de-tag');
+  if (!estilo) {
+    estilo = document.createElement('style');
+    estilo.id = 'estilo-dos-destaques-de-tag';
+    document.head.appendChild(estilo);
+  }
+  estilo.textContent = `::highlight(${DESTAQUE_DA_TAG}){background-color:${cores.acaoSuave}}`
+    + `::highlight(${DESTAQUE_DA_DESCONHECIDA}){background-color:${cores.atencaoSuave};text-decoration:underline solid ${cores.atencao}}`;
 }
 
 function formatarInteiro(n: number): string {
@@ -231,6 +287,10 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
       rotulo = 'Conteúdo do documento',
       placeholder = 'Escreva o conteúdo do documento…',
       preencher = false,
+      tags,
+      avisoDaTagDesconhecida = (lista) => `Tag desconhecida: não será trocada (${lista}).`,
+      aoInserirTag,
+      contadorEmbaixo = false,
     },
     ref,
   ) {
@@ -258,6 +318,19 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     const rangeSalvoRef = useRef<Range | null>(null);
 
     const emModoVisualWeb = PODE_WYSIWYG && !modoCodigo;
+
+    // Destaque das tags no modo visual: refeito a cada mudança do texto; sai ao desmontar ou sair do modo visual.
+    const codigosDasTags = tags?.map((t) => t.codigo).join('|') ?? '';
+    useEffect(() => {
+      const div = divEditavelRef.current;
+      if (!emModoVisualWeb || !div || !codigosDasTags) return;
+      destacarTags(div, new Set(codigosDasTags.split('|')), cores);
+      return () => {
+        const api = destaquesDoNavegador();
+        api?.registro.delete(DESTAQUE_DA_TAG);
+        api?.registro.delete(DESTAQUE_DA_DESCONHECIDA);
+      };
+    }, [emModoVisualWeb, codigosDasTags, valor, cores]);
 
     useEffect(() => {
       if (!emModoVisualWeb || !divEditavelRef.current) return;
@@ -411,7 +484,8 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
     };
 
     const excedeu = valor.length > limiteEfetivo;
-    const temNota = Boolean(erro || excedeu || ajuda);
+    const desconhecidas = tags ? [...new Set(trechosComTags(valor, tags).filter((t) => t.tipo === 'desconhecida').map((t) => t.texto))] : [];
+    const temNota = Boolean(erro || excedeu || ajuda || desconhecidas.length > 0);
     const corBorda = erro || excedeu ? cores.perigo : foco ? cores.anelFoco : cores.bordaCampo;
 
     const botoesBarra = [
@@ -479,9 +553,11 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
           <Texto variante="rotulo" style={{ color: cores.texto }}>
             {rotulo}
           </Texto>
-          <Texto variante="pequeno" numerico cor={excedeu ? cores.perigo : cores.textoSuave}>
-            {`${formatarInteiro(valor.length)} / ${formatarInteiro(limiteEfetivo)}`}
-          </Texto>
+          {contadorEmbaixo ? null : (
+            <Texto variante="pequeno" numerico cor={excedeu ? cores.perigo : cores.textoSuave}>
+              {`${formatarInteiro(valor.length)} / ${formatarInteiro(limiteEfetivo)}`}
+            </Texto>
+          )}
         </View>
 
         <View
@@ -529,6 +605,27 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
                 <Link2 size={17} color={cores.texto} strokeWidth={2} />
                 <Texto variante="pequeno" style={{ color: cores.texto }}>
                   Link
+                </Texto>
+              </Pressable>
+            ) : null}
+
+            {aoInserirTag ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Inserir tag"
+                accessibilityState={{ disabled: desabilitado }}
+                disabled={desabilitado}
+                onPress={() => {
+                  salvarSelecaoWeb();
+                  aoInserirTag();
+                }}
+                style={(estado) => [
+                  estilos.botaoBarraTexto,
+                  { backgroundColor: sobre(estado) && !desabilitado ? cores.sobre : 'transparent', opacity: desabilitado ? 0.5 : 1 },
+                ]}>
+                <Tag size={16} color={cores.texto} strokeWidth={2} />
+                <Texto variante="pequeno" style={{ color: cores.texto }}>
+                  Inserir tag
                 </Texto>
               </Pressable>
             ) : null}
@@ -688,6 +785,13 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               ]}
             />
           )}
+          {contadorEmbaixo ? (
+            <View style={[estilos.contadorEmbaixo, { borderTopColor: cores.divisor }]}>
+              <Texto variante="pequeno" numerico cor={excedeu ? cores.perigo : cores.textoSuave}>
+                {`${formatarInteiro(valor.length)} / ${formatarInteiro(limiteEfetivo)}`}
+              </Texto>
+            </View>
+          ) : null}
         </View>
 
         {/* Sem nota, nada: uma `View` vazia ganharia o `gap` do container. */}
@@ -698,6 +802,9 @@ export const EditorDocumentoRico = forwardRef<EditorInserivelHandle, EditorDocum
               <MensagemDeErro erro={`O documento excede o limite de ${formatarInteiro(limiteEfetivo)} caracteres.`} />
             ) : null}
             {!erro && !excedeu && ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
+            {!erro && desconhecidas.length > 0 ? (
+              <Texto variante="pequeno" cor={cores.atencao}>{avisoDaTagDesconhecida(desconhecidas.join(', '))}</Texto>
+            ) : null}
           </View>
         ) : null}
       </View>
@@ -750,6 +857,7 @@ const estilos = StyleSheet.create({
     gap: espaco(1),
   },
   cresce: { flex: 1, minHeight: 0 },
+  contadorEmbaixo: { alignItems: 'flex-end', paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.5), borderTopWidth: 1 },
   areaVisualWeb: {
     minHeight: 260,
   },

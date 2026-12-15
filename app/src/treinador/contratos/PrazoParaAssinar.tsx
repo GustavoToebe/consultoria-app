@@ -1,3 +1,4 @@
+import { CalendarClock, ClipboardList, Lock } from 'lucide-react-native';
 import { useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
@@ -13,6 +14,7 @@ import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { EscolhaEmCartoes } from '../../ui/EscolhaEmCartoes';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../ui/Estados';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { erroDeConexao, errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
@@ -21,6 +23,12 @@ const SEM_INTERNET = 'Confira a internet e tente de novo.';
 const TITULO = 'Prazo para assinar';
 const AJUDA = 'Depois desse prazo, quem não assinou fica sem acesso ao app até assinar. Vale para os contratos gerados daqui em diante: os que já foram gerados não mudam.';
 export const ROTULO_DA_ESCOLHA = 'Quando o aluno não assina';
+/** O que o prazo faz, embaixo das opções (14/12): a mesma explicação do ⓘ, em itens. */
+const COMO_FUNCIONA_O_PRAZO = [
+  { icone: Lock, texto: 'Depois do prazo, quem não assinou fica sem acesso ao app até assinar.' },
+  { icone: CalendarClock, texto: 'Vale para os contratos gerados daqui em diante; os já gerados não mudam.' },
+  { icone: ClipboardList, texto: 'Sem prazo, o contrato fica só como pendência para o aluno.' },
+];
 /** Ao escolher "Travar" sem dias digitados, o campo já nasce com isto. */
 const PRAZO_SUGERIDO = 7;
 
@@ -154,6 +162,7 @@ function FormularioDoPrazo({ prazo, campo }: { prazo: PrazoParaAssinar; campo: R
         { valor: 'livre', titulo: 'Não travar o acesso', descricao: 'O contrato fica como pendência para o aluno, sem travar o acesso.' },
         { valor: 'prazo', titulo: 'Travar depois de um prazo', conteudo: <View style={estilos.conteudo}>{dias}</View> },
       ]} />
+      <ListaComIcones itens={COMO_FUNCIONA_O_PRAZO} />
     </View>
   );
 }
