@@ -81,23 +81,25 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 
 ### Lote D, medida (15/12; API falsa com 150 ms por pedido, 1920 px; `e2e/ficha-troca-de-abas-medida.spec.ts`)
 
-"Visível" = a aba desenhada sem esqueleto; pedidos contados até a aba ficar completa.
+"Visível" = a aba desenhada sem esqueleto; pedidos contados até a aba ficar completa (na 1ª de Planos entram os do
+pré-carregamento, que sai 800 ms depois de a ficha abrir e é contado na aba em que começa).
 
 | Visita | Aba | Antes: visível · pedidos | Depois: visível · pedidos |
 | --- | --- | --- | --- |
-| 1ª | Planos | ~194 ms · 7 | ~157 ms · 5 |
-| 1ª | Acompanhamento | ~393 ms · 10 (2 ondas) | ~432 ms · 10 (2 ondas; já pré-carregada na maior parte) |
-| 1ª | Evolução | ~278 ms · 10 | ~318 ms · 9 |
-| 1ª | Ficha do aluno | ~289 ms · 12 | ~298 ms · 11 |
-| 2ª | Resumo | ~221 ms · 5 | ~136 ms · 0 |
-| 2ª | Planos | ~130 ms · 7 | ~122 ms · 3 (as listas de planos, de propósito) |
-| 2ª | Acompanhamento | ~396 ms · 10 | ~96 ms · 0 |
-| 2ª | Evolução | ~279 ms · 10 | ~266 ms · 4 |
-| 2ª | Ficha do aluno | ~259 ms · 12 | ~253 ms · 8 |
+| 1ª | Planos | ~194 ms · 7 | ~181 ms · 18 (5 da aba + o pré-carregamento das outras) |
+| 1ª | Acompanhamento | ~393 ms · 10 (2 ondas, cascata das versões) | ~176 ms · 0 (pré-carregada, a cascata já resolvida) |
+| 1ª | Evolução | ~278 ms · 10 | ~302 ms · 7 |
+| 1ª | Ficha do aluno | ~289 ms · 12 | ~275 ms · 10 |
+| 2ª | Resumo | ~221 ms · 5 | ~103 ms · 0 |
+| 2ª | Planos | ~130 ms · 7 | ~110 ms · 3 (as listas de planos, de propósito: o "Publicar tudo" precisa das versões do servidor) |
+| 2ª | Acompanhamento | ~396 ms · 10 | ~142 ms · 0 |
+| 2ª | Evolução | ~279 ms · 10 | ~272 ms · 4 |
+| 2ª | Ficha do aluno | ~259 ms · 12 | ~249 ms · 8 |
 
-A medida da 1ª visita é tomada 1,5 s depois de abrir a ficha, e o pré-carregamento sai 800 ms depois da aba aberta; num
-uso real, quem demora mais de 1 s para trocar de aba já acha a aba no cache. Verificações: tsc, eslint, jest (2 casos novos
-no `cacheDaSessao`), guarda `sem-faixa-vazia` nas 95 rotas da ficha (duas vezes), 501 specs da ficha, da lista de alunos,
-da biblioteca e dos editores, e o e2e novo "a aba que volta aparece sem esqueleto e sem ir à rede, e na rolagem onde
-estava" (passa 4 de 4; falha na build de antes do D).
+O que ainda vai à rede na Evolução e na Ficha do aluno são buscas que os cartões fazem com chave própria fora do
+pré-carregamento (progresso por exercício, ciclo, exercícios, cobranças); a rota única `GET /alunos/{id}/ficha` só volta a
+ser proposta se o Gustavo ainda vir a troca piscar (decisão de 15/12).
 
+Verificações: tsc, eslint, jest inteiro (18.998), os e2e do D ("a aba que volta aparece sem esqueleto e sem ir à rede, e na
+rolagem onde estava", que falha na build de antes do D, e "chegar de novo à ficha revalida na rede"), as specs da ficha, da
+lista de alunos, das atualizações, das bibliotecas, das folhas e do `layout-estavel`, e a guarda.

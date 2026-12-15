@@ -60,7 +60,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const { avisar } = useAviso();
   const daEquipe = p.alunoId !== undefined;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
-    () => (daEquipe ? avaliacoesFisicasDoAluno(p.alunoId) : minhasAvaliacoesFisicas()));
+    () => (daEquipe ? avaliacoesFisicasDoAluno(p.alunoId) : minhasAvaliacoesFisicas()), daEquipe);
   const [editando, setEditando] = useState<AvaliacaoFisica | 'nova' | null>(null);
   const [excluir, setExcluir] = useState<AvaliacaoFisica | null>(null);
   const [erroAcao, setErroAcao] = useState<unknown>(null);

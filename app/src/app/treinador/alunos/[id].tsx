@@ -79,7 +79,13 @@ export default function FichaAluno() {
   // `?editar=1` e `?pastaId=` mandam na aba até saírem do endereço (quem os consome grava a aba junto, para não voltar ao Resumo).
   const aba: AbaDaFicha = abaParaEditar(editar) ?? abaParaPasta(pastaId) ?? abaDaUrl(abaPedida, visiveis);
   // O aluno pelo cache da ficha (texto D, 15/12; a mesma chave dos editores do plano): voltar à ficha mostra na hora.
-  const { dados: alunoDaApi, erro, carregando, recarregar, definir } = useCarregarDaFicha(id ? chaveDoAluno(id) : null, () => buscarAluno(id!));
+  const { dados: alunoDaApi, erro, carregando, recarregar, definir: definirNoCache } = useCarregarDaFicha(id ? chaveDoAluno(id) : null, () => buscarAluno(id!));
+  // A meta do peso vai em cada registro da lista de pesos: salvar outra meta faz o cartão (remontado pela `key`) buscar de
+  // novo em vez de ler o guardado com as cores de antes.
+  const definir = (novo: AlunoDetalhe) => {
+    if (id && novo.metaDoPeso !== alunoDaApi?.metaDoPeso) esquecerDaSessao(`peso:${id}`);
+    definirNoCache(novo);
+  };
   // Sem `FINANCEIRO_LER` o atraso não aparece: o `ATRASO` vira `MANUAL` aqui, antes de qualquer cartão, selo ou ação.
   const veFinanceiro = pode('FINANCEIRO_LER');
   const aluno = useMemo(() => (alunoDaApi ? comMotivoVisivel(alunoDaApi, veFinanceiro) : alunoDaApi), [alunoDaApi, veFinanceiro]);
