@@ -66,9 +66,8 @@ interface Props<T> {
   /** Nome do cabeçalho (vazio na tela) da coluna `fim`, para o leitor de tela. Padrão "Ações". */
   rotuloDoFim?: string;
   /**
-   * Linha marcada para uma ação em lote (D18, Cobranças): fundo `acaoSuave` e borda esquerda de 3 px em `acao` (exceção à
-   * seleção neutra, decidida no D18). Na tabela larga toda linha e o cabeçalho levam a borda (transparente nas não marcadas),
-   * para nada andar ao marcar; no cartão empilhado, só o marcado, com o recuo compensado. A caixa marcada continua dizendo o estado.
+   * Linha marcada para uma ação em lote (Cobranças): seleção neutra do app (fundo `sobre`, sem borda nem cor de ação), como a
+   * lista de alunos (decidido pelo Gustavo em 14/12, D18.3). A caixa marcada continua dizendo o estado.
    */
   selecionada?: (linha: T) => boolean;
 }
@@ -102,8 +101,6 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
   const topo = alinharLinhas === 'topo';
   const comLados = inicio !== undefined || fim !== undefined;
   const marcada = (l: T) => !!selecionada?.(l);
-  /** A borda esquerda da tabela larga: cheia em `acao` na marcada, transparente nas outras e no cabeçalho. */
-  const bordaDaMarca = (cheia: boolean) => (selecionada ? { borderLeftWidth: 3, borderLeftColor: cheia ? cores.acao : 'transparent' } : null);
   return (
     <View
       accessibilityRole={empilhada ? 'list' : undefined}
@@ -117,8 +114,7 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
             <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha}
               style={(ativo) => {
                 const t = tinta(l, 'superficie2');
-                return [estilos.cartao, comLados ? estilos.resto : null, t ? { backgroundColor: t.fundo, borderColor: t.borda } : { backgroundColor: ativo ? cores.sobre : cores.superficie2, borderColor: cores.divisor },
-                  marcada(l) ? [estilos.cartaoMarcado, { borderLeftColor: cores.acao }, ativo ? null : { backgroundColor: cores.acaoSuave }] : null];
+                return [estilos.cartao, comLados ? estilos.resto : null, t ? { backgroundColor: t.fundo, borderColor: t.borda } : { backgroundColor: ativo || marcada(l) ? cores.sobre : cores.superficie2, borderColor: cores.divisor }];
               }}>
               {principal || acao ? (
                 <View style={estilos.topoCartao}>
@@ -138,7 +134,7 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
         ))
       ) : (
         <>
-          <View role="row" style={[estilos.linha, espacoDasColunas, estilos.cabecalho, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo }, bordaDaMarca(false)]}>
+          <View role="row" style={[estilos.linha, espacoDasColunas, estilos.cabecalho, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo }]}>
             {inicio ? <View role="columnheader" style={estilos.inicio} /> : null}
             {colunas.map((c) => (
               <View key={c.chave} role="columnheader" style={estiloColuna(c)}>
@@ -156,13 +152,12 @@ export function Tabela<T>({ colunas, linhas, chave, larguraMinima = LARGURA_TABE
             // tingida não leva borda própria, que dobraria a da caixa nas laterais e embaixo.
             const t = tinta(l, 'superficie');
             const divisoria = i < linhas.length - 1 && { borderColor: cores.divisor, borderBottomWidth: 1 };
-            const fundo = t ? { backgroundColor: t.fundo } : marcada(l) ? { backgroundColor: cores.acaoSuave } : null;
-            const marca = bordaDaMarca(marcada(l));
+            const fundo = t ? { backgroundColor: t.fundo } : marcada(l) ? { backgroundColor: cores.sobre } : null;
             return (
               // O `vao` também entre a caixa e a primeira coluna: no cabeçalho a célula vazia do `inicio` já leva esse vão.
-              <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo, marca]} papel="row" topo={topo}>
+              <ComLados key={chave(l)} inicio={inicio?.(l)} fim={fim?.(l)} comLados={comLados} estilo={[estilos.linhaComInicio, espacoDasColunas, divisoria, fundo]} papel="row" topo={topo}>
                 <Toque linha={l} aoTocar={aoTocarLinha} rotulo={rotuloDaLinha} papel={comLados ? undefined : 'row'}
-                  style={(ativo) => [estilos.corpoLinha, comLados ? estilos.resto : null, ativo && !t ? { backgroundColor: cores.sobre } : null, !comLados && divisoria, !comLados && fundo, !comLados && marca]}>
+                  style={(ativo) => [estilos.corpoLinha, comLados ? estilos.resto : null, ativo && !t ? { backgroundColor: cores.sobre } : null, !comLados && divisoria, !comLados && fundo]}>
                   <View style={[estilos.linha, espacoDasColunas, topo ? estilos.topo : null, inicio ? estilos.semRecuo : null, fim ? estilos.semRecuoAoFim : null]}>
                     {colunas.map((c) => (
                       <View key={c.chave} role="cell" style={estiloColuna(c)}>{c.render(l)}</View>
@@ -241,6 +236,5 @@ const estilos = StyleSheet.create({
   // Coluna do `fim`: o ⋯ de 44 px e 4 de recuo à direita (o desenho do ícone já fica para dentro do alvo de 44).
   fim: { width: ALVO_TOQUE + espaco(0.5), paddingRight: espaco(0.5), alignItems: 'flex-end', justifyContent: 'center', flexShrink: 0 },
   // O cartão marcado: borda esquerda de 3 px, com o recuo da esquerda 2 px menor para o conteúdo não andar.
-  cartaoMarcado: { borderLeftWidth: 3, paddingLeft: espaco(1.5) - 2 },
   valorPar: { flex: 1, alignItems: 'flex-start' },
 });
