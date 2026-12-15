@@ -1,5 +1,5 @@
 import { Copy, Pencil } from 'lucide-react-native';
-import { Fragment, useState, type ComponentProps, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
@@ -58,6 +58,9 @@ const PADRAO = 'Padrão da consultoria';
  * linha do telefone; sem nenhuma, "Nenhuma rede informada". Tags (`docs/planos/tags-de-aluno.md`, D10) na Configuração do acompanhamento,
  * logo depois do questionário e no mesmo padrão dele: na leitura, os chips; na edição, o `CampoDeTags`, que grava na hora.
  */
+/** Quanto o "✓ Salvo" fica no rótulo do campo que gravou na hora. */
+const TEMPO_DO_SALVO = 2500;
+
 export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, aoEditar, colunas }: {
   aluno: AlunoDetalhe; padrao: number | null;
   /** A meta do peso padrão da consultoria (a mesma busca do ciclo padrão); nula sem ela: a linha diz só "Padrão da consultoria". */
@@ -72,6 +75,15 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
   const { pendente } = useSaidaGuardada();
   const setEditando = aoEditar;
   const [descartar, setDescartar] = useState(false);
+  // O campo que acabou de gravar na hora: o rótulo diz "✓ Salvo" por `TEMPO_DO_SALVO` e volta ao "Salva na hora".
+  const [salvoAgora, setSalvoAgora] = useState<'questionario' | 'tags' | null>(null);
+  const relogioDoSalvo = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (relogioDoSalvo.current) clearTimeout(relogioDoSalvo.current); }, []);
+  const marcarSalvo = (campo: 'questionario' | 'tags') => {
+    if (relogioDoSalvo.current) clearTimeout(relogioDoSalvo.current);
+    setSalvoAgora(campo);
+    relogioDoSalvo.current = setTimeout(() => setSalvoAgora(null), TEMPO_DO_SALVO);
+  };
   const podeEditar = !aluno.anonimizado && pode('ALUNO_ALTERAR');
   // As mesmas permissões do `SeletorDeQuestionario`: sem elas (ou com 403 nas opções) a linha do questionário some.
   const podeVerQuestionario = pode('QUESTIONARIO_LER') || pode('ALUNO_ALTERAR') || pode('PASTA_ALTERAR');
@@ -98,19 +110,17 @@ export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, a
           diasPadrao={padrao}
           rotuloSalvar="Salvar"
           aoCancelar={() => { if (pendente()) setDescartar(true); else setEditando(false); }}
-          // O questionário fica na seção do acompanhamento, mas grava na hora (não espera o Salvar), como antes.
-          noAcompanhamento={(
-            <>
-              {comQuestionario ? (
-                <View style={estilos.comAjuda}>
-                  <SeletorDeQuestionario rotulo="Questionário de atualização" valor={aluno.questionarioId} rotuloDoNulo={PADRAO} podeAlterar={pode('ALUNO_ALTERAR')}
-                    aoEscolher={async (questionarioId) => { aoAlterar(await escolherQuestionarioDoAluno(aluno.id, questionarioId)); avisar('Questionário trocado.', 'sucesso'); }} />
-                  <Texto variante="pequeno">Troca na hora, sem esperar o Salvar.</Texto>
-                </View>
-              ) : null}
-              {podeEditar ? <CampoDeTags aluno={aluno} aoAlterar={aoAlterar} /> : null}
-            </>
-          )}
+          // O questionário e as tags ficam na seção do acompanhamento, mas gravam na hora (não esperam o Salvar), como antes; o
+          // rótulo com o "Salva na hora" e o "✓ Salvo" de um instante ficam com o formulário (lote F, 15/12).
+          noAcompanhamento={{
+            questionario: comQuestionario ? (
+              <SeletorDeQuestionario rotulo="Questionário de atualização" rotuloFora valor={aluno.questionarioId} rotuloDoNulo={PADRAO} podeAlterar={pode('ALUNO_ALTERAR')}
+                aoSalvar={() => marcarSalvo('questionario')}
+                aoEscolher={async (questionarioId) => { aoAlterar(await escolherQuestionarioDoAluno(aluno.id, questionarioId)); avisar('Questionário trocado.', 'sucesso'); }} />
+            ) : undefined,
+            tags: podeEditar ? <CampoDeTags aluno={aluno} semTopo aoAlterar={(a) => { aoAlterar(a); marcarSalvo('tags'); }} /> : undefined,
+            salvoAgora,
+          }}
           aoSalvar={async (dados) => {
             const a = await alterarAluno(aluno.id, dados);
             aoAlterar(a);
@@ -294,8 +304,9 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
 }
 
 /**
- * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`wa.me/55…` fora do app, sem token e sem
- * texto pronto; o número é o de `linkParaFalarComOTreinador`, que só aceita DDD + número). Sem valor nada aparece; telefone
+ * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`wa.me/<DDI e número>` fora do app, sem
+ * token e sem texto pronto; o número é o de `linkParaFalarComOTreinador`: Brasil com DDD, 55 na frente, ou o DDI gravado de
+ * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
 function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {

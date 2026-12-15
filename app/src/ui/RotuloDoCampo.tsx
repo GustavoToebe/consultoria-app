@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Lock } from 'lucide-react-native';
+import { Check, Lock } from 'lucide-react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
@@ -38,7 +38,23 @@ export function SeloDePrivacidade({ texto, dica }: { texto: string; dica: string
   );
 }
 
+/**
+ * "Salva na hora" ao lado do rótulo do campo que grava sem esperar o Salvar (o mesmo selo da troca livre na metodologia); logo
+ * depois de gravar, "Salvo" com o ✓ em verde por um instante (`salvo`). O anúncio vai ao leitor de tela.
+ */
+export function SeloDaHora({ salvo }: { salvo: boolean }) {
+  return (
+    <View accessibilityLiveRegion="polite" testID={salvo ? 'salvo-agora' : 'salva-na-hora'}>
+      {salvo ? <Selo texto="Salvo" tipo="sucesso" Icone={Check} pilula /> : <Selo texto="Salva na hora" pilula />}
+    </View>
+  );
+}
+
+/** A altura de uma linha de rótulo com selo (o `Selo` em pílula e o ⓘ). */
+const ALTURA_DO_ROTULO = 24;
+
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75), rowGap: espaco(0.5) },
+  // Altura mínima de um selo: rótulos com e sem selo ficam na mesma altura, e os campos lado a lado começam juntos.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75), rowGap: espaco(0.5), minHeight: ALTURA_DO_ROTULO },
   selo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.25) },
 });

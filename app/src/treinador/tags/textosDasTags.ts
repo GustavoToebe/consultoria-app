@@ -8,6 +8,8 @@ import { chaveDaTag, resumoDasTagsNaLinha, tagPeloNome } from '../../dominio/tag
 
 /** Aviso fixo (D6) do campo e da tela de gestão. */
 export const AVISO_DAS_TAGS = 'Rótulos só da equipe: o aluno não vê. Não use para saúde.';
+/** A explicação do selo de privacidade das tags na ficha (lote F). */
+export const DICA_DAS_TAGS = 'Rótulos só da equipe: o aluno não vê. Não use para dado de saúde.';
 
 /** Tela de gestão (28/11): o "só da equipe" vai no ⓘ do título; o "não use para saúde" fica à vista, com o cadeado. */
 export const SOBRE_A_TELA_DAS_TAGS = 'Rótulos só da equipe para achar e filtrar alunos: o aluno não vê. Renomear ou trocar a cor vale em todos os alunos que têm a tag.';

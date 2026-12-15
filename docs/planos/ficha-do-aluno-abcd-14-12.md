@@ -11,7 +11,8 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 | B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts`, `e2e/ficha-dados.spec.ts`, `e2e/tela-larga-ficha.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | ✅ (commit do lote B) |
 | C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` (+ teste), `app/treinador/alunos/[id].tsx` (`aoAbrirPlanos`), `e2e/ficha-cabecalho.spec.ts` | jest + e2e do texto (C) | ✅ (commit do lote C) |
 | D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `treinador/cacheDaFicha.ts` e `treinador/preCarregarDaFicha.ts` (novos), `ui/cacheDaSessao.ts` (`recarregar` da rede, `usar`), `ui/LinhaDaLista.tsx` (`aoPararEmCima`), `ui/RolagemComTopo.tsx` (`posicao`, `rolarPara`), os cartões da ficha (`useCarregarDaFicha`), `app/treinador/alunos/[id].tsx` e `index.tsx`, `e2e/ficha-troca-de-abas-medida.spec.ts` | medições antes/depois, jest + e2e do texto (D) | ✅ #352 (merge 3324469f7, no ar) |
-| E | Formulário › Identificação: grade de 2 colunas (Nome; Data de nascimento · Sexo; CPF), idade ao lado da data, dica da data numa linha com o texto inteiro no ⓘ, selo "Dado sensível" com cadeado no rótulo do CPF, cartão na altura do conteúdo | `treinador/FormAluno.tsx`, `dominio/idade.ts` (+ teste), `ui/RotuloDoCampo.tsx` (novo: `RotuloDoCampo` e `SeloDePrivacidade`, também para o F e a lesão), `e2e/ficha-identificacao.spec.ts` | e2e do texto (E) | em andamento |
+| E | Formulário › Identificação: grade de 2 colunas (Nome; Data de nascimento · Sexo; CPF), idade ao lado da data, dica da data numa linha com o texto inteiro no ⓘ, selo "Dado sensível" com cadeado no rótulo do CPF, cartão na altura do conteúdo | `treinador/FormAluno.tsx`, `dominio/idade.ts` (+ teste), `ui/RotuloDoCampo.tsx` (novo: `RotuloDoCampo` e `SeloDePrivacidade`, também para o F e a lesão), `e2e/ficha-identificacao.spec.ts` | e2e do texto (E) | ✅ #357 (merge a4c2e328b, no ar) |
+| F | Formulário › Configuração do acompanhamento: grade (Responsável · Questionário; Tags; Dias · próxima data), rótulos todos em cima (`RotuloDoCampo`), "Salva na hora" e "✓ Salvo" só no questionário e nas tags, selo de privacidade das tags, padrão no placeholder dos dias e a próxima data sugerida | `treinador/FormAluno.tsx`, `treinador/DadosDoAluno.tsx`, `treinador/tags/CampoDeTags.tsx` (`semTopo`), `treinador/questionarios/SeletorDeQuestionario.tsx` (`rotuloFora`, `aoSalvar`), `ui/EscolhaSuspensa.tsx` e `ui/EscolhaEmFolha.tsx` (`rotuloFora`, opcionais), `ui/RotuloDoCampo.tsx` (`SeloDaHora`), `e2e/ficha-configuracao-acompanhamento.spec.ts`, `e2e/tags-de-aluno.spec.ts` (o aviso das tags virou o selo) | e2e do texto (F) | em andamento |
 
 ## Decisões
 
@@ -104,3 +105,10 @@ ser proposta se o Gustavo ainda vir a troca piscar (decisão de 15/12).
 Verificações: tsc, eslint, jest inteiro (18.998), os e2e do D ("a aba que volta aparece sem esqueleto e sem ir à rede, e na
 rolagem onde estava", que falha na build de antes do D, e "chegar de novo à ficha revalida na rede"), as specs da ficha, da
 lista de alunos, das atualizações, das bibliotecas, das folhas e do `layout-estavel`, e a guarda.
+
+### Lote F, o que ficou de fora (15/12)
+
+- A edição dos Dados continua fora da checagem de vazio interno da guarda: para entrar, a distribuição dos cartões do
+  formulário mudaria (o esticar do Contato/Redes/Acompanhamento e o cartão Anamnese em 2560/3440), que é do hotfix do
+  layout (Coordenação). O cartão "Configuração do acompanhamento" não tem vazio interno de 1280 a 3440 (e2e do F).
+

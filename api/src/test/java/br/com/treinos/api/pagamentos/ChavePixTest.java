@@ -44,6 +44,7 @@ class ChavePixTest {
         assertThat(ChavePix.normalizar(Tipo.TELEFONE, "99999-8888")).isNull();
         assertThat(ChavePix.normalizar(Tipo.TELEFONE, "(45) 99999-88ab")).isNull();
         assertThat(ChavePix.normalizar(Tipo.TELEFONE, "(05) 99999-8888")).isNull();
+        assertThat(ChavePix.normalizar(Tipo.TELEFONE, "+351 912345678")).as("Pix por telefone é só do Brasil").isNull();
     }
 
     @Test

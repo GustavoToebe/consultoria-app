@@ -44,10 +44,16 @@ interface Props<T> {
   style?: StyleProp<ViewStyle>;
   /** Botão próprio no lugar do campo (um "Trocar" ao lado do valor já mostrado); a lista e as regras são as mesmas. */
   gatilho?: (g: GatilhoDaEscolha) => ReactNode;
+  /** O rótulo fica fora, em cima (quem chama o desenha): o botão mostra só o valor; o nome acessível não muda. */
+  rotuloFora?: boolean;
   /** Não abre, sai do Tab e fica no cinza único do desabilitado (`ui/desabilitado`); o valor continua à vista. */
   desabilitado?: boolean;
   /** Por que está desabilitado: vai no `accessibilityHint` (o texto visível fica com quem chama, perto do campo). */
   motivo?: string;
+  /** Desenho decorativo antes do rótulo de cada opção da lista (a bandeira do país no `CampoDeTelefone`); o rótulo é que é lido. */
+  iconeDaOpcao?: (opcao: OpcaoSuspensa<T>) => ReactNode;
+  /** Depois de escolher, o foco vai aqui em vez de voltar ao botão (o número, no `CampoDeTelefone`); o Esc continua voltando ao botão. */
+  focarDepoisDeEscolher?: () => void;
 }
 
 const LARGURA_MINIMA = 300;
@@ -63,7 +69,8 @@ const ALTURA_DA_BUSCA = 92;
  * mesma lista abre numa `Folha`. Regras puras em `dominio/escolhaSuspensa`.
  */
 export function EscolhaSuspensa<T extends string | number | null>({
-  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho,
+  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
+  iconeDaOpcao, focarDepoisDeEscolher,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -77,9 +84,14 @@ export function EscolhaSuspensa<T extends string | number | null>({
     if (width < LARGURA_MENU_LATERAL) setAberta('folha');
     else botao.current?.measureInWindow((x, y, w, h) => setAberta({ x, y, w, h }));
   };
-  const fechar = () => {
+  const fechar = (escolheu = false) => {
     setAberta(null);
-    // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam).
+    // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam), ou vai a quem chama pediu
+    // depois de uma escolha: no mesmo quadro, senão este foco no botão venceria o de lá.
+    if (escolheu && focarDepoisDeEscolher) {
+      requestAnimationFrame(focarDepoisDeEscolher);
+      return;
+    }
     if (Platform.OS === 'web') requestAnimationFrame(() => {
       const no = botao.current as unknown as HTMLElement | null;
       // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco volta ao botão de dentro.
@@ -98,10 +110,10 @@ export function EscolhaSuspensa<T extends string | number | null>({
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
-        style={(estado) => [estilos.botao, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
+        style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
         <View style={estilos.textos}>
-          <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>
+          {rotuloFora ? null : <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>}
           {escolhida?.cor ? (
             <View style={estilos.comBolinha}>
               <Bolinha cor={escolhida.cor} />
@@ -112,9 +124,9 @@ export function EscolhaSuspensa<T extends string | number | null>({
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>}
       {aberta ? (
-        <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={fechar}
+        <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={() => fechar()}
           semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
-          aoEscolher={(v) => { aoMudar(v); fechar(); }} />
+          iconeDaOpcao={iconeDaOpcao} aoEscolher={(v) => { aoMudar(v); fechar(true); }} />
       ) : null}
     </>
   );
@@ -125,9 +137,9 @@ function DoGatilho({ gatilho, abrir, aberta }: GatilhoDaEscolha & { gatilho: (g:
   return <>{gatilho({ abrir, aberta })}</>;
 }
 
-function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado }: {
+function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, iconeDaOpcao }: {
   ancora: Ancora | null; rotulo: string; valor: T; opcoes: readonly OpcaoSuspensa<T>[]; aoEscolher: (valor: T) => void; aoFechar: () => void;
-  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado'];
+  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
 }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
@@ -146,8 +158,15 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   const [primeiroFoco] = useState(() => Math.max(destaqueInicial(visiveis, valor), 0));
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
-    const t = setTimeout(() => (semBusca ? (itens.current[primeiroFoco] as unknown as HTMLElement | null)?.focus?.() : busca.current?.focus()), 30);
-    return () => clearTimeout(t);
+    // Tenta de novo (30, 120 e 300 ms) enquanto o foco não pousou: uma lista que monta devagar (os países com bandeira) ou o `Modal`
+    // de uma folha podem ficar com o foco depois do primeiro quadro. Janela curta, para não roubar o foco de quem já navega.
+    const alvo = () => (semBusca ? itens.current[primeiroFoco] : busca.current) as unknown as HTMLElement | null;
+    const ativo = () => (globalThis as { document?: { activeElement: unknown } }).document?.activeElement;
+    const tentativas = [30, 120, 300].map((ms) => setTimeout(() => {
+      const el = alvo();
+      if (el && ativo() !== el) el.focus?.();
+    }, ms));
+    return () => tentativas.forEach(clearTimeout);
   }, [semBusca, primeiroFoco]);
 
   const mostrar = (i: number) => {
@@ -212,6 +231,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
             accessibilityLabel={o.detalhe ? `${o.rotulo}, ${o.detalhe}` : o.rotulo}
             onHoverIn={() => setDestaque(i)} onFocus={() => setDestaque(i)} onPress={() => aoEscolher(o.valor)}
             style={[estilos.opcao, { backgroundColor: escolhida ? cores.sobre : i === atual ? cores.sobre : 'transparent', borderColor: escolhida ? cores.bordaCampo : 'transparent' }]}>
+            {iconeDaOpcao ? <View aria-hidden>{iconeDaOpcao(o)}</View> : null}
             {o.cor ? <Bolinha cor={o.cor} /> : null}
             <View style={estilos.textos}>
               <Texto style={[estilos.rotuloOpcao, { color: cores.texto }]}>{o.rotulo}</Texto>
@@ -261,6 +281,8 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RAIO_CONTROLE,
   },
+  // Só o valor (o rótulo fora): a altura de um campo, para ficar igual aos outros da linha.
+  botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
   comBolinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },

@@ -7,10 +7,11 @@ import { buscarCep } from '../api/rotas';
 
 import { enderecoComCep, LIMITES_ENDERECO, mascaraCep, type CampoDoEndereco, type EnderecoNoForm } from '../dominio/cadastroDoAluno';
 import { separarNumeroDaRua } from '../dominio/enderecoDoNavegador';
-import { espaco } from '../tema/tokens';
+import { espaco, fontes } from '../tema/tokens';
 import { Campo, MensagemDeErro } from './Campo';
 import { Texto } from './Texto';
 import { EscolhaEmFolha, type OpcaoDaFolha } from './EscolhaEmFolha';
+import { useFaixaDeLargura } from './useFaixaDeLargura';
 
 const OPCOES_UF: readonly OpcaoDaFolha<string | null>[] = [{ valor: '', rotulo: 'Não informar' }, ...UFS.map((uf) => ({ valor: uf as string, rotulo: uf as string }))];
 
@@ -34,15 +35,15 @@ interface Props {
   desabilitado?: boolean;
   /**
    * Dentro de uma pergunta de endereço (que já tem o rótulo "Endereço" em cima): a linha de instrução não repete
-   * "Endereço" e diz se a pergunta é obrigatória. Sem isto (ficha do aluno), a linha começa por "Endereço (opcional)".
+   * "Endereço" e diz se a pergunta é obrigatória. Sem isto (ficha do aluno), o subtítulo "Endereço · opcional" e a regra abaixo dele.
    */
   naPergunta?: { obrigatoria: boolean };
 }
 
 /**
  * Os sete campos do endereço: o endereço inteiro é opcional, mas preenchido qualquer campo, CEP, rua, número (ou "s/n"),
- * cidade e UF são obrigatórios (marcados com *); complemento e bairro são opcionais. CEP com máscara, UF numa folha
- * de escolha. Ao completar um CEP novo (8 dígitos), rua, bairro, cidade e UF vêm da busca de CEP da própria API (o app
+ * cidade e UF são obrigatórios (marcados com *); complemento e bairro são opcionais. Grade de 4 colunas na largura toda do
+ * pai (um campo por linha quando estreito). CEP com máscara, UF numa folha de escolha com o rótulo em cima. Ao completar um CEP novo (8 dígitos), rua, bairro, cidade e UF vêm da busca de CEP da própria API (o app
  * não fala com serviço de fora); se a busca falha, a pessoa preenche à mão. Um CEP que já veio preenchido (edição) não é
  * buscado de novo, para não trocar um endereço salvo. Usado na ficha do aluno e na pergunta de endereço da anamnese.
  */
@@ -96,36 +97,52 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
       })
       .finally(() => { if (busca.current === id) setBuscando(false); });
   };
+  // Grade de 4 colunas na largura medida (a do pai inteiro); abaixo de `GRADE_A_PARTIR_DE`, um campo por linha. A mesma árvore
+  // nos dois modos (só a largura das células muda): passar de um para o outro não remonta os campos nem tira o foco.
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const emGrade = largura >= GRADE_A_PARTIR_DE;
+  const celula = (colunas: 1 | 2 | 3) => (emGrade ? { width: larguraDaCelula(largura, colunas, VAO) } : null);
   return (
     <View style={estilos.grupo}>
-      <Texto variante="pequeno">{!naPergunta ? 'Endereço (opcional). Se preencher, informe CEP, rua, número, cidade e UF (* obrigatório).'
-        : naPergunta.obrigatoria ? 'Informe CEP, rua, número, cidade e UF; complemento e bairro são opcionais.'
-          : 'Opcional. Se preencher, informe CEP, rua, número, cidade e UF (* obrigatório).'}</Texto>
-      <Campo rotulo="CEP *" valor={valor.cep} aoMudar={mudarCep} erro={erros.cep} ajuda={buscando ? 'Buscando o endereço…' : aviso ?? undefined}
-        keyboardType="number-pad" inputMode="numeric" autoComplete={AUTOCOMPLETE.cep} maxLength={LIMITES_ENDERECO.cep} editable={!desabilitado} />
-      <Campo rotulo="Rua, avenida… *" valor={valor.logradouro} aoMudar={mudarRua} onBlur={sairDaRua} erro={erros.logradouro} autoComplete={AUTOCOMPLETE.logradouro}
-        maxLength={LIMITES_ENDERECO.logradouro} editable={!desabilitado} />
-      <View style={estilos.linha}>
-        <View style={estilos.estreito}>
+      {!naPergunta ? (
+        <View style={estilos.cabeca}>
+          <Texto style={estilos.subtitulo}>Endereço <Texto variante="suave">· opcional</Texto></Texto>
+          <Texto variante="pequeno">Se preencher, CEP, rua, número, cidade e UF são obrigatórios.</Texto>
+        </View>
+      ) : (
+        <Texto variante="pequeno">{naPergunta.obrigatoria ? 'Informe CEP, rua, número, cidade e UF; complemento e bairro são opcionais.'
+          : 'Opcional. Se preencher, CEP, rua, número, cidade e UF são obrigatórios.'}</Texto>
+      )}
+      <View testID="grade-do-endereco" onLayout={aoMedir} style={emGrade ? estilos.grade : estilos.pilha}>
+        {/* Linha 1: CEP (1) · Rua (3). Linha 2: Número (1) · Complemento (1) · Bairro (2). Linha 3: Cidade (3) · UF (1). Cada linha
+            soma 4 colunas e a seguinte quebra sozinha; a ordem do Tab é a da leitura. */}
+        <View style={celula(1)}>
+          <Campo rotulo="CEP *" valor={valor.cep} aoMudar={mudarCep} erro={erros.cep} ajuda={buscando ? 'Buscando o endereço…' : aviso ?? undefined}
+            keyboardType="number-pad" inputMode="numeric" autoComplete={AUTOCOMPLETE.cep} maxLength={LIMITES_ENDERECO.cep} editable={!desabilitado} />
+        </View>
+        <View style={celula(3)}>
+          <Campo rotulo="Rua, avenida… *" valor={valor.logradouro} aoMudar={mudarRua} onBlur={sairDaRua} erro={erros.logradouro} autoComplete={AUTOCOMPLETE.logradouro}
+            maxLength={LIMITES_ENDERECO.logradouro} editable={!desabilitado} />
+        </View>
+        <View style={celula(1)}>
           <Campo rotulo="Número *" placeholder="ou s/n" valor={valor.numero} aoMudar={(t) => mudar('numero', t)} erro={erros.numero} maxLength={LIMITES_ENDERECO.numero} editable={!desabilitado} />
         </View>
-        <View style={estilos.largo}>
+        <View style={celula(1)}>
           <Campo rotulo="Complemento (opcional)" valor={valor.complemento} aoMudar={(t) => mudar('complemento', t)} erro={erros.complemento}
             autoComplete={AUTOCOMPLETE.complemento} maxLength={LIMITES_ENDERECO.complemento} editable={!desabilitado} />
         </View>
-      </View>
-      <Campo rotulo="Bairro (opcional)" valor={valor.bairro} aoMudar={(t) => mudar('bairro', t)} erro={erros.bairro} autoComplete={AUTOCOMPLETE.bairro} maxLength={LIMITES_ENDERECO.bairro} editable={!desabilitado} />
-      {/* Cidade e UF na mesma linha; o rótulo vazio em cima da UF alinha o botão com o campo da cidade. Sem UF o botão diz
-          só "—" ("Não informar" fica na folha), para a cidade não ficar espremida no celular. */}
-      <View style={estilos.linha}>
-        <View style={estilos.largo}>
+        <View style={celula(2)}>
+          <Campo rotulo="Bairro (opcional)" valor={valor.bairro} aoMudar={(t) => mudar('bairro', t)} erro={erros.bairro} autoComplete={AUTOCOMPLETE.bairro}
+            maxLength={LIMITES_ENDERECO.bairro} editable={!desabilitado} />
+        </View>
+        <View style={celula(3)}>
           <Campo rotulo="Cidade *" valor={valor.cidade} aoMudar={(t) => mudar('cidade', t)} erro={erros.cidade} autoComplete={AUTOCOMPLETE.cidade} maxLength={LIMITES_ENDERECO.cidade}
             editable={!desabilitado} />
         </View>
-        <View style={estilos.uf}>
-          <Texto variante="rotulo" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"> </Texto>
+        {/* UF com o rótulo em cima, como os campos; o botão abre a lista (folha no celular). Sem UF ele diz "—". */}
+        <View style={[estilos.uf, celula(1)]}>
           <EscolhaEmFolha<string | null> rotulo="UF *" titulo="Escolha a UF" valor={valor.uf || null} opcoes={OPCOES_UF} aoMudar={(uf) => mudar('uf', uf ?? '')} rotuloDoValor="—"
-            desabilitado={desabilitado} />
+            desabilitado={desabilitado} rotuloEmCima />
           {erros.uf ? <MensagemDeErro erro={erros.uf} /> : null}
         </View>
       </View>
@@ -133,10 +150,25 @@ export function CamposDeEndereco({ valor, aoMudar, erros = {}, desabilitado, naP
   );
 }
 
+/** Largura do contêiner a partir da qual o endereço vira grade: a coluna (~160 px) cabe "Complemento (opcional)" numa linha com folga (a 641 ele já quebrava em duas, 14/12). */
+export const GRADE_A_PARTIR_DE = 680;
+const VAO = espaco(1.5);
+
+/**
+ * Largura de uma célula de `colunas` numa grade de 4 colunas com `vao` entre elas. O `- 1`: na web o onLayout arredonda a
+ * largura e a linha passaria meio pixel, jogando a última célula para baixo (o mesmo cuidado da `Grade`).
+ */
+export function larguraDaCelula(largura: number, colunas: number, vao: number): number {
+  const coluna = (largura - 1 - 3 * vao) / 4;
+  return colunas * coluna + (colunas - 1) * vao;
+}
+
 const estilos = StyleSheet.create({
   grupo: { gap: espaco(1.5) },
-  linha: { flexDirection: 'row', gap: espaco(1.5) },
-  estreito: { flex: 1 },
-  largo: { flex: 2 },
+  cabeca: { gap: espaco(0.5) },
+  subtitulo: { fontFamily: fontes.semi },
+  pilha: { gap: VAO },
+  // Topos alinhados: um erro ou uma ajuda embaixo de um campo não estica o vizinho.
+  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: VAO },
   uf: { gap: espaco(0.5) },
 });
