@@ -818,9 +818,15 @@ for (const largura of [390, 1280]) {
     const grupo = p.getByRole('group', { name: 'Ir para o dia' });
     const atalhos = grupo.getByRole('button');
     // Os atalhos são o chip das abas de sessão do editor (14/12, `prescricao-chips.spec.ts`): sem dia fixo, o nome da sessão.
+    // Desde 15/12 os sete completos não cabem em 390 nem em 1280 e todos ficam compactos: o dia que o nome traz no começo
+    // e o nome inteiro na dica.
     const nomes = ['Segunda - Inferiores', 'Terça - Superiores', 'Quarta - Posteriores', 'Quinta - Costas', 'Sexta - Peito e ombros', 'Sábado - Off', 'Domingo'];
+    const compactos = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     await expect(atalhos).toHaveCount(nomes.length);
-    for (const [i, nome] of nomes.entries()) await expect(atalhos.nth(i)).toContainText(nome);
+    for (const [i, nome] of nomes.entries()) {
+      await expect(atalhos.nth(i).getByText(compactos[i], { exact: true })).toBeVisible();
+      await expect(atalhos.nth(i)).toHaveAttribute('title', nome);
+    }
     const quinta = p.getByRole('button', { name: 'Qui, ir para Quinta - Costas', exact: true });
     await expect(quinta).toHaveAttribute('title', 'Quinta - Costas');
     expect(await corDoTexto(atalhos.nth(5))).not.toBe(await corDoTexto(atalhos.nth(0)));
