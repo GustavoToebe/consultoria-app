@@ -90,7 +90,8 @@ test.describe('ver abre em leitura (R1130-C26)', () => {
     await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO_ID}$`));
     // Frente 4, passo 5: a visualização própria do modelo de mobilidade, com o selo "Somente leitura" no lugar da frase.
     await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
-    await expect(page.getByText('Gato-vaca', { exact: true })).toBeVisible();
+    // 15/12 (61a31a85b): a visualização é o editor em leitura (lista + item aberto); o item aberto tem o nome no título.
+    await expect(page.getByRole('heading', { name: 'Gato-vaca', exact: true })).toBeVisible();
     await expect(page.getByText('Faça antes do treino, sem pressa.')).toBeVisible();
     for (const nome of ['Salvar modelo', 'Aplicar ao aluno', 'Editar nome', 'Novo item', 'Nova seção']) await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
     await expect(page.getByRole('textbox')).toHaveCount(0);
