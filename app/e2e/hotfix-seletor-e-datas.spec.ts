@@ -35,7 +35,9 @@ async function medirSeletor(page: Page) {
   const aoLado = trilha.x >= titulo.x + titulo.width - 1 && Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)) <= 12;
   const embaixo = trilha.y >= titulo.y + titulo.height - 1 && trilha.y - (titulo.y + titulo.height) <= 12;
   expect.soft(aoLado || embaixo, `na faixa do título das séries (ao lado ${aoLado}, embaixo ${embaixo})`).toBe(true);
-  return { x: Math.round(trilha.x), y: Math.round(trilha.y), largura: Math.round(trilha.width), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
+  // O grupo é encostado à direita (ao lado do Histórico): o rótulo ativo é semibold, então a trilha muda ~3 px de largura ao trocar
+  // e a borda esquerda anda com ela. O que não pode mexer é a linha (y, altura), a borda direita e a opção "kg".
+  return { fim: Math.round(trilha.x + trilha.width), y: Math.round(trilha.y), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
 }
 
 /**
