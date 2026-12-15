@@ -33,6 +33,13 @@ describe('versaoDoApp', () => {
     expect(situacaoDaVersao(B, { versao: B, versaoMinima: A })).toBe('atual');
   });
 
+  it('já recarregou nesta aba rumo à versão publicada e voltou a antiga: não avisa de novo; versão mais nova avisa', () => {
+    expect(situacaoDaVersao(A, { versao: B, versaoMinima: null }, B)).toBe('atual');
+    expect(situacaoDaVersao(A, { versao: B, versaoMinima: C }, B)).toBe('atual');
+    expect(situacaoDaVersao(A, { versao: C, versaoMinima: null }, B)).toBe('nova');
+    expect(situacaoDaVersao(A, { versao: B, versaoMinima: null }, null)).toBe('nova');
+  });
+
   it('"Depois" esconde a versão nova, nunca a obrigatória', () => {
     expect(SILENCIO_DO_DEPOIS_MS).toBe(30 * 60_000);
     expect(barraVisivel('atual', false)).toBe(false);

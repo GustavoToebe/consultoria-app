@@ -7,11 +7,6 @@ import { BarraAtualizacaoPwa } from './BarraAtualizacaoPwa';
 
 let mockRota = '/treinador';
 jest.mock('expo-router', () => ({ usePathname: () => mockRota }));
-const mockEstadoPwa = { atualizacaoDisponivel: false, aplicar: jest.fn() };
-jest.mock('./estadoPwa', () => ({
-  useEstadoPwa: () => ({ atualizacaoDisponivel: mockEstadoPwa.atualizacaoDisponivel }),
-  aplicarAtualizacaoPwa: () => mockEstadoPwa.aplicar(),
-}));
 let mockGuarda: Guarda;
 jest.mock('../ui/GuardaDeSaida', () => ({ guardaAtiva: () => mockGuarda }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
@@ -31,6 +26,7 @@ let corpo: unknown;
 const reload = jest.fn();
 const unregister = jest.fn(async () => true);
 const apagarCache = jest.fn(async () => true);
+let sessao: Record<string, string> = {};
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -41,7 +37,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockRota = '/treinador';
   corpo = { versao: NOVA, versaoMinima: null };
-  mockEstadoPwa.atualizacaoDisponivel = false;
   mockGuarda = criarGuarda(() => undefined);
   const g = globalThis as Record<string, unknown>;
   g.document = {
@@ -51,8 +46,10 @@ beforeEach(() => {
     addEventListener: jest.fn(),
     removeEventListener: jest.fn(),
   };
-  g.window = { addEventListener: jest.fn(), removeEventListener: jest.fn(), innerHeight: 800, location: { reload } };
+  g.window = { addEventListener: jest.fn(), removeEventListener: jest.fn(), innerHeight: 800, location: { reload, href: 'https://overtraining.app/treinador' } };
   g.fetch = jest.fn(async () => ({ ok: true, json: async () => corpo }));
+  sessao = {};
+  g.sessionStorage = { getItem: (k: string) => sessao[k] ?? null, setItem: (k: string, v: string) => { sessao[k] = v; } };
   g.navigator = { serviceWorker: { getRegistrations: async () => [{ unregister }] } };
   g.caches = { keys: async () => ['overtraining-shell-x', 'outro-cache'], delete: apagarCache };
 });
@@ -127,13 +124,19 @@ describe('BarraAtualizacaoPwa (versão nova pelo /version.json)', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('Service Worker novo em espera: "Atualizar" o ativa (o estadoPwa recarrega no controllerchange)', async () => {
-    corpo = { versao: EMBUTIDA, versaoMinima: null };
-    mockEstadoPwa.atualizacaoDisponivel = true;
+  it('"Atualizar" busca o HTML da rota sem o cache do navegador e anota a versão na aba', async () => {
     const r = await montar();
-    await act(async () => { tocar(r, 'Atualizar para a versão nova'); });
-    expect(mockEstadoPwa.aplicar).toHaveBeenCalledTimes(1);
-    expect(reload).not.toHaveBeenCalled();
+    await act(async () => { tocar(r, 'Atualizar para a versão nova'); await drenar(); });
+    expect(fetch).toHaveBeenCalledWith('https://overtraining.app/treinador', { cache: 'reload', credentials: 'same-origin' });
+    expect(sessao['overtraining:atualizouPara']).toBe(NOVA);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a aba já recarregou rumo a esta versão e voltou a antiga: o aviso não insiste; versão mais nova volta a avisar', async () => {
+    sessao['overtraining:atualizouPara'] = NOVA;
+    expect((await montar()).toJSON()).toBeNull();
+    corpo = { versao: 'cccccccccccc', versaoMinima: null };
+    expect(JSON.stringify((await montar()).toJSON())).toContain('Nova versão do Overtraining disponível');
   });
 
   it('no treino do aluno não aparece (nem a janela obrigatória); fora dele, sim', async () => {

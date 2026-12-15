@@ -36,8 +36,15 @@ export function lerVersaoPublicada(corpo: unknown): VersaoPublicada | null {
  * shortcut: hash não tem ordem, então `versaoMinima` só sabe dizer "esta ou a atual"; quem estiver numa intermediária
  * também é obrigado. Trocar por número de build crescente se um dia houver versão obrigatória de verdade.
  */
-export function situacaoDaVersao(embutida: string | null, publicada: VersaoPublicada | null): SituacaoDaVersao {
+export function situacaoDaVersao(
+  embutida: string | null,
+  publicada: VersaoPublicada | null,
+  jaAtualizouPara: string | null = null,
+): SituacaoDaVersao {
   if (!embutida || !publicada || publicada.versao === embutida) return 'atual';
+  // Já recarregou nesta aba rumo a esta versão e o navegador ainda entregou a antiga: avisar de novo não resolve
+  // (o aviso voltava a cada recarregar, 15/12). Uma versão mais nova que essa volta a avisar.
+  if (jaAtualizouPara === publicada.versao) return 'atual';
   if (publicada.versaoMinima !== null && publicada.versaoMinima !== embutida) return 'obrigatoria';
   return 'nova';
 }
