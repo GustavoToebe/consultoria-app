@@ -33,6 +33,4 @@ Substitui a D7 de 28/11 ("situação desconhecida entra ativa com `STATUS_NAO_RE
 
 - Importação de uma aba (alunos): já recusa palavra desconhecida (a linha fica de fora com "Situação inválida. Use
   ativo ou inativo."), pela mesma `simNao`. Sem padrão silencioso.
-- Importação assistida (pendência para o Gustavo): não lê situação (a proposta da IA e as regras não têm o campo); todo aluno novo entra ativo.
-  Documento que diz "Inativo" ou "Pausado" entra ativo sem aviso. Ler a situação mudaria o formato pedido ao provedor:
-  fica como pendência para o Gustavo decidir.
+- Importação assistida: passou a ler a situação com a mesma regra em 15/12 (`importacao-assistida-situacao-15-12.md`).

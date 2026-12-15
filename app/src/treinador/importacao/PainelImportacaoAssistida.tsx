@@ -739,6 +739,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           setReferenciaEscolhida(null);
         }}
         aoResponder={responderDaLinha}
+        aoResponderSituacao={(d, situacao) => responder(d, situacao, null, false, true)}
         aoRevogar={revogar}
       />
     </SecaoDaEtapa>
