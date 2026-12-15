@@ -7,7 +7,7 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } f
  * Dieta em tabela (18/11; em 1280 com o menu aberto desde 20/11; linhas expansíveis desde 30/11, no padrão das séries do
  * treino): o cabeçalho de colunas uma vez e cada alimento numa linha recolhida (o número, o nome com os selos, a
  * quantidade e os números sem o "g", o chevron e o ⋯), com uma aberta por vez (a primeira nasce aberta) e, embaixo dela,
- * o formulário (rótulo à esquerda, controle à direita) e o rodapé "Excluir alimento" e "Fechar edição" (sem prévia
+ * o formulário (desde 14/12, o cabeçalho com o "Trocar" e as colunas "Quanto" e "Substitutos") e o rodapé "Excluir alimento" e "Fechar edição" (sem prévia
  * própria desde 01/12, D7). Estreita (390), a linha vira texto corrido, sem cabeçalho.
  * Só dados fictícios.
  */
@@ -199,14 +199,15 @@ for (const escuro of [false, true]) {
       const fibras = (await cabecalho(page).getByText('Fibras (g)', { exact: true }).boundingBox())!;
       expect(Math.abs(fibras.height - kcal.height)).toBeLessThan(1);
 
-      // A linha aberta (o arroz): o formulário com o rótulo à esquerda e o controle à direita; o "Trocar alimento", o
+      // A linha aberta (o arroz): o formulário com o rótulo em cima do controle; o "Trocar alimento", o
       // campo da quantidade com a unidade dentro e o rodapé. O nome não se repete no formulário.
       const aberto = editor(page, ARROZ.nome);
       await expect(aberto.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` })).toBeVisible();
       const campos = page.getByRole('textbox', { name: 'Quantidade', exact: true });
       await expect(campos).toHaveCount(1);
       const rotuloDaQuantidade = (await aberto.getByText('Quantidade', { exact: true }).boundingBox())!;
-      expect((await campos.first().boundingBox())!.x).toBeGreaterThan(rotuloDaQuantidade.x + rotuloDaQuantidade.width);
+      // Hotfix 14/12 (pedido do Gustavo): a coluna "Quanto" tem o rótulo em cima do campo, não mais à esquerda.
+      expect((await campos.first().boundingBox())!.y).toBeGreaterThanOrEqual(rotuloDaQuantidade.y + rotuloDaQuantidade.height);
       await expect(page.getByRole('button', { name: 'Unidade: g. Escolher.' })).toHaveCount(1);
       await unidadeDentroDoCampo(page, campos.first(), aberto.getByTestId('segmento-da-unidade'), aberto.getByTestId('realce-da-unidade'));
       // O rodapé da aberta: "Excluir alimento" (perigo) e "Fechar edição"; a lixeira não aparece nas recolhidas.
