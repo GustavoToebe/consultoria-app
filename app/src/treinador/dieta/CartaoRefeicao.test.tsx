@@ -509,8 +509,8 @@ describe('CartaoRefeicao: itens em tabela', () => {
     expect(cabecalhos(a)).toHaveLength(1);
     expect(cabecalhos(a)[0].props['aria-hidden']).toBe(true);
     expect(cabecalhos(a)[0].findAll((f) => f.props.children === 'Alimento').length).toBeGreaterThan(0);
-    // Fora do cabeçalho, "Alimento" só como o rótulo da linha "Alimento" do formulário aberto (um alimento aberto por vez).
-    expect(textos(a).filter((t) => t === 'Alimento')).toHaveLength(2);
+    // Fora do cabeçalho, nenhum "Alimento": a linha "Alimento" do formulário aberto saiu (hotfix 14/12, o "Trocar" fica ao lado do nome).
+    expect(textos(a).filter((t) => t === 'Alimento')).toHaveLength(1);
     // Quantidade e unidade num campo só (20/11): sem a coluna "Unidade".
     for (const titulo of ['#', 'Quantidade', 'Kcal', 'P (g)', 'C (g)', 'G (g)', 'Fibras (g)']) expect(textos(a)).toContain(titulo);
     expect(textos(a)).not.toContain('Unidade');
@@ -519,7 +519,8 @@ describe('CartaoRefeicao: itens em tabela', () => {
     expect(textos(a)).toContain('1,0');
     expect(textos(a)).not.toContain('1,0 g');
     expect(comRotulo(a, 'Pão fictício, quantidade 100 ml, 50 kcal, proteína 1,0 g, carboidrato 10,0 g, gordura 0,0 g, fibra sem dado')).toHaveLength(1);
-    expect(textos(a)).toContain('Trocar alimento');
+    // O botão diz só "Trocar" (hotfix 14/12); o nome acessível continua "Trocar alimento: X".
+    expect(textos(a)).toContain('Trocar');
     // O total da opção embaixo das colunas: os números soltos, a frase só para o leitor.
     expect(textos(a)).toContain('100');
     expect(textos(a)).toContain('Total da opção A: 100 kcal, proteína 2,0 g, carboidrato 20,0 g, gordura 0,0 g, fibra sem dado');
