@@ -7,7 +7,7 @@ Pedido do Gustavo (três textos, nesta ordem), em lotes separados, cada um com c
 | 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | em andamento | — |
 | 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pendente (o modal genérico é da sessão "Escolher alimento no padrão do Escolher exercício") | — |
 | 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pronto, testes da área verdes | branch `front/importacao-cartoes-destino` |
-| 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pendente | — |
+| 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pronto, testes da área verdes | branch `front/importacao-cartoes-arquivo` |
 
 ## 1A: como a sugestão era calculada (antes)
 
@@ -52,3 +52,20 @@ do movimento certo ou não há sugestão), os que já existiam em `AlimentosDaIm
 Testes: jest de `dominio/importacaoAssistida` e e2e "cartões de destino (15/12)" em `importacao-assistida.spec.ts`
 (texto por destino, link na linha da descrição, contagem da barra, mesma altura e guarda "sem faixa vazia" em 1280,
 1366, 1920, 2560 e 3440).
+
+## 3: cartões de arquivo
+
+- `ArquivosDaImportacao`: grade de 1 a 4 colunas (`colunasDosArquivos`; a última linha estica, sem buraco). Ícone do
+  tipo na cor de identificação do tema (PDF magenta, DOCX azul, XLSX ciano, CSV índigo, imagem violeta, texto colado
+  neutro). Nome numa linha, com o nome inteiro no `title`. Chips de `chipsDoArquivo`: páginas ("6/6 páginas" verde;
+  âmbar quando leu menos, com o porquê na dica ⓘ) e como foi lido ("Lido com IA", "Lido sem IA", "Lido pela imagem",
+  "Formato conhecido").
+- O arquivo não lido tem borda e fundo em `perigo`/`perigoSuave` e a mensagem de sempre. Não há "Tentar de novo" por
+  arquivo: o "Tentar ler de novo" é da sessão, na etapa 2.
+- O "⋯" por arquivo não foi criado: a API não tem ação por arquivo (remover nem ver só um).
+- O resumo do cabeçalho virou chips (`resumoDosArquivosEmChips`, sem nome de arquivo): "1 arquivo · 6/6 páginas · Lido
+  com IA", e com vários arquivos "3 arquivos · 10/12 páginas · Lido com e sem IA · 1 não lido".
+
+Testes: jest de `dominio/importacaoAssistida` e e2e "cartões de arquivo (15/12)": ícones, chips, nome longo com
+reticências e dica, chip âmbar, resumo sem nome e a guarda "sem faixa vazia" com 1, 3 e 7 arquivos em 1280, 1366, 1920,
+2560 e 3440. O e2e da leitura por imagem passou a conferir os chips.

@@ -738,32 +738,71 @@ export function etapaAtual(situacoes: readonly SituacaoDaEtapa[]): NumeroDaEtapa
   return (i < 0 ? 5 : i + 1) as NumeroDaEtapa;
 }
 
-/**
- * Linha da etapa 1 recolhida: um arquivo com o nome, quanto foi lido e como ("1 arquivo lido: plano.pdf · 4 de 4 páginas
- * lidas · Lido com IA"); vários, a contagem e os dois primeiros nomes, e quantos não foram lidos.
- */
-export function resumoDosArquivos(arquivos: readonly ArquivoResumo[]): string {
-  if (arquivos.length === 1) {
-    const a = arquivos[0];
-    const como = a.erroCodigo ? 'não lido' : a.modo ? 'lido' : 'enviado';
-    const partes = [`1 arquivo ${como}: ${a.nomeOriginal}`];
-    if (!a.erroCodigo) {
-      const cobertura = resumoDaCoberturaDoArquivo(a.cobertura, a.enviadoComoArquivo);
-      const modo = textoDoModoDoArquivo(a);
-      if (cobertura) partes.push(cobertura.texto);
-      if (modo) partes.push(modo.texto);
-    }
-    return partes.join(' · ');
-  }
-  const nomes = arquivos.slice(0, 2).map((a) => a.nomeOriginal).join(', ');
-  const resto = arquivos.length - 2;
-  const naoLidos = arquivos.filter((a) => !!a.erroCodigo).length;
-  const lidos = arquivos.some((a) => a.modo);
-  return [
-    `${arquivos.length} arquivos ${lidos ? 'lidos' : 'enviados'}: ${nomes}${resto > 0 ? ` e mais ${resto}` : ''}`,
-    ...(naoLidos ? [plural(naoLidos, 'não lido', 'não lidos')] : []),
-  ].join(' · ');
+/** Um chip da etapa 1 (15/12): o texto, o tom do `Selo` e, quando o chip resume demais, o porquê para a dica. */
+export interface ChipDoArquivo {
+  texto: string;
+  tipo: 'sucesso' | 'atencao' | 'perigo' | 'neutro';
+  dica?: string;
 }
+
+/**
+ * Chips do cartão de um arquivo (15/12): as páginas ("6/6 páginas", verde; âmbar com menos lidas, truncado ou página sem
+ * texto, com o porquê na dica; DOCX e planilha em blocos) e como foi lido ("Lido com IA", "Lido sem IA", "Lido pela
+ * imagem", "Formato conhecido"; âmbar quando caiu nas regras fixas, com o porquê). Não lido: só o chip vermelho; ainda
+ * não lido: "Enviado".
+ */
+export function chipsDoArquivo(a: ArquivoResumo): ChipDoArquivo[] {
+  if (a.erroCodigo) return [{ texto: 'Não lido', tipo: 'perigo' }];
+  const chips: ChipDoArquivo[] = [];
+  const c = a.cobertura;
+  const cobertura = resumoDaCoberturaDoArquivo(c, a.enviadoComoArquivo);
+  if (c && cobertura) {
+    const tipo = cobertura.tom === 'sucesso' ? 'sucesso' : cobertura.tom === 'perigo' ? 'perigo' : 'atencao';
+    const texto = c.paginasTotal != null && c.paginasLidas != null ? `${c.paginasLidas}/${c.paginasTotal} ${c.paginasTotal === 1 ? 'página' : 'páginas'}`
+      : c.status === 'SEM_TEXTO' ? 'Sem texto' : cobertura.texto;
+    chips.push({ texto, tipo, ...(tipo !== 'sucesso' && cobertura.texto !== texto ? { dica: cobertura.texto } : {}) });
+  }
+  const modo = textoDoModoDoArquivo(a);
+  if (!modo) {
+    chips.push({ texto: 'Enviado', tipo: 'neutro' });
+  } else {
+    const texto = a.modo === 'IA' ? (a.enviadoComoArquivo ? 'Lido pela imagem' : 'Lido com IA')
+      : a.motivoFallback === 'FORMATO_CONHECIDO' ? 'Formato conhecido' : 'Lido sem IA';
+    chips.push({ texto, tipo: modo.atencao ? 'atencao' : 'neutro', ...(modo.texto !== texto ? { dica: modo.texto } : {}) });
+  }
+  return chips;
+}
+
+/**
+ * Resumo da etapa 1 em chips (15/12), sem nome de arquivo (o nome está no cartão): "1 arquivo · 6/6 páginas · Lido com
+ * IA". As páginas somam os arquivos que as contam; o modo diz com ou sem IA (ou os dois); quem não foi lido vira
+ * "N não lido(s)" em vermelho; nada lido ainda, "Enviado".
+ */
+export function resumoDosArquivosEmChips(arquivos: readonly ArquivoResumo[]): ChipDoArquivo[] {
+  const chips: ChipDoArquivo[] = [{ texto: plural(arquivos.length, 'arquivo', 'arquivos'), tipo: 'neutro' }];
+  const comPaginas = arquivos.filter((a) => !a.erroCodigo && !a.enviadoComoArquivo && a.cobertura?.paginasTotal != null && a.cobertura.paginasLidas != null);
+  if (comPaginas.length) {
+    const total = comPaginas.reduce((n, a) => n + (a.cobertura!.paginasTotal ?? 0), 0);
+    const lidas = comPaginas.reduce((n, a) => n + (a.cobertura!.paginasLidas ?? 0), 0);
+    const inteiro = comPaginas.every((a) => a.cobertura!.status === 'COMPLETA' && !a.cobertura!.truncado);
+    chips.push({ texto: `${lidas}/${total} ${total === 1 ? 'página' : 'páginas'}`, tipo: inteiro ? 'sucesso' : 'atencao' });
+  }
+  const lidos = arquivos.filter((a) => !a.erroCodigo && a.modo);
+  if (lidos.length) {
+    const comIa = lidos.some((a) => a.modo === 'IA');
+    const semIa = lidos.some((a) => a.modo === 'REGRAS');
+    const atencao = lidos.some((a) => textoDoModoDoArquivo(a)?.atencao);
+    chips.push({ texto: comIa && semIa ? 'Lido com e sem IA' : comIa ? 'Lido com IA' : 'Lido sem IA', tipo: atencao ? 'atencao' : 'neutro' });
+  } else if (arquivos.some((a) => !a.erroCodigo)) {
+    chips.push({ texto: 'Enviado', tipo: 'neutro' });
+  }
+  const naoLidos = arquivos.filter((a) => !!a.erroCodigo).length;
+  if (naoLidos) chips.push({ texto: plural(naoLidos, 'não lido', 'não lidos'), tipo: 'perigo' });
+  return chips;
+}
+
+/** O resumo em texto ("1 arquivo · 6/6 páginas · Lido com IA"): o nome acessível da linha de chips. */
+export const textoDosChips = (chips: readonly ChipDoArquivo[]) => chips.map((c) => c.texto).join(' · ');
 
 /**
  * Linha da etapa 2 recolhida: como foi lido e o que saiu ("Lido sem IA · 4 alunos · 2 treinos · 1 dieta"); treino e
