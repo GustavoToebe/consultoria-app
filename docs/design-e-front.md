@@ -503,6 +503,14 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   direita: foi o "bloco vazio" do Editar perfil). Mais 900 px para a matriz de
   permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional; o editor de perfil e o "Editar membro" usam) ocupa
   a tela inteira no celular; as outras folhas continuam na largura com o rodapé embaixo.
+- **Modal do interessado** (14/12, `treinador/interessados/FolhaDaInscricao`; plano `docs/planos/interessado-modal-largo-14-12.md`):
+  `Folha` de `LARGURA_DO_MODAL_DO_INTERESSADO` (1100 px) e `telaCheiaNoCelular`, sem rodapé. No cabeçalho o nome, "Inscrição em …",
+  os selos (etapa e "Pagamento confirmado · manual") e Encerrar (`perigo`) / Reabrir / Aprovar aluno (principal, à direita),
+  pelo `acaoNoTopo`; no celular selos e decisões descem para a 1ª linha do corpo. Corpo: barra de etapas (tocar escolhe a etapa
+  do Andamento, só o "Salvar andamento" grava), faixa âmbar de duplicidade com as ações na mesma linha e duas colunas
+  (Inscrição | Atendimento) a partir de 1000 px de corpo, o último cartão de cada uma esticado até a base. As frases
+  explicativas ficam no ⓘ do título de cada cartão (`DicaDeTexto`; com duas ideias, a prop `itens` desenha a `ListaComIcones`
+  no balão); o motivo do botão apagado vai na `DicaDoBotao`.
 - **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
   painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
   centralizada no PC em toda faixa, sem seguir "Detalhes abrem", e `telaCheiaNoCelular`; ← → e os botões do topo andam pela
