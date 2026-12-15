@@ -18,6 +18,8 @@ import org.springframework.stereotype.Component;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.ToDoubleFunction;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -431,7 +433,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
             String chave = entry.getKey();
             List<ResultadoInterpretacao.PropostaSugestao> sugestoes = ativos == null
                     ? List.of()
-                    : sugerirExercicios(chave, ativos);
+                    : sugerirExercicios(originalPorChave.get(chave), ativos);
             duvidas.add(new ResultadoInterpretacao.PropostaDuvida(
                     "EXERCICIO_NAO_RECONHECIDO",
                     originalPorChave.get(chave),
@@ -486,7 +488,8 @@ public class InterpretadorPorRegras implements InterpretadorIa {
             String original = originalPorChave.get(entry.getKey());
             Alimento quase = ambiguo(original) ? null : semParenteses.get(chaveDoAlimento(original));
             List<ResultadoInterpretacao.PropostaSugestao> sugestoes = quase != null
-                    ? List.of(new ResultadoInterpretacao.PropostaSugestao(quase.getNome(), quase.getId(), null))
+                    ? List.of(new ResultadoInterpretacao.PropostaSugestao(quase.getNome(), quase.getId(),
+                            ConfiancaDaSugestao.alimento(original, quase.getNome())))
                     : sugerirAlimentos(original, ativos);
             if (sugestoes.isEmpty() && catalogo != null) {
                 if (doCatalogo == null) doCatalogo = catalogo.findAll();
@@ -545,85 +548,44 @@ public class InterpretadorPorRegras implements InterpretadorIa {
 
     private static final Pattern PARENTESES = Pattern.compile("\\([^)]*(?:\\)|$)");
 
-    private static List<ResultadoInterpretacao.PropostaSugestao> sugerirExercicios(String chave, List<Exercicio> ativos) {
-        String[] tokens = tokens(chave);
-        return ativos.stream()
-                .filter(e -> casaComTokens(Buscas.semAcento(e.getNome()), chave, tokens))
-                .limit(5)
-                .map(e -> new ResultadoInterpretacao.PropostaSugestao(e.getNome(), e.getId(), null))
-                .toList();
+    /** Até 5 exercícios da biblioteca com nota segura ({@link ConfiancaDaSugestao#exercicio}), a maior primeiro. */
+    private static List<ResultadoInterpretacao.PropostaSugestao> sugerirExercicios(String termo, List<Exercicio> ativos) {
+        return seguras(ativos, Exercicio::getNome, Exercicio::getId, n -> ConfiancaDaSugestao.exercicio(termo, n));
     }
 
-    /**
-     * Até 5 da biblioteca que têm alguma palavra do termo (o mesmo "contém" do exercício, sobre as chaves normalizadas),
-     * primeiro os que têm mais palavras em comum.
-     */
+    /** Até 5 alimentos da biblioteca com nota segura ({@link ConfiancaDaSugestao#alimento}), a maior primeiro. */
     private static List<ResultadoInterpretacao.PropostaSugestao> sugerirAlimentos(String termo, List<Alimento> ativos) {
-        String chave = chaveDoAlimento(termo);
-        String[] tokens = tokens(chave);
-        return ativos.stream()
-                .filter(a -> casaComTokens(chaveDoAlimento(a.getNome()), chave, tokens))
-                .sorted(java.util.Comparator.comparingInt(
-                        (Alimento a) -> -emComum(chaveDoAlimento(a.getNome()), tokens)))
-                .limit(5)
-                .map(a -> new ResultadoInterpretacao.PropostaSugestao(a.getNome(), a.getId(), null))
-                .toList();
+        return seguras(ativos, Alimento::getNome, Alimento::getId, n -> ConfiancaDaSugestao.alimento(termo, n));
     }
 
     /**
-     * Até 5 do catálogo (TACO) com todas as palavras do termo, os de nome mais curto primeiro: "Ricota" sugere
-     * "Queijo, ricota". Mais estrito que o da biblioteca, senão quase todo termo ganharia sugestão entre centenas de
-     * itens. Nome inteiro igual ao de um único item ({@link #chaveCompleta}) devolve só ele. O {@code referenciaId} é o do
-     * catálogo: a confirmação copia o item para a biblioteca.
+     * Até 5 do catálogo (TACO) com nota segura, a maior primeiro: "Ricota" sugere "Queijo, ricota". Nome inteiro igual ao
+     * de um único item ({@link #chaveCompleta}) devolve só ele. O {@code referenciaId} é o do catálogo: a confirmação copia
+     * o item para a biblioteca.
      */
     private static List<ResultadoInterpretacao.PropostaSugestao> sugerirDoCatalogo(String termo, List<CatalogoAlimento> itens) {
-        String[] tokens = tokens(chaveDoAlimento(termo));
-        if (tokens.length == 0) return List.of();
         // Nome inteiro igual ao de um único item do catálogo ("arroz integral cozido" = "Arroz, integral, cozido"): ele
-        // é a única sugestão, para entrar no "Aceitar todas as sugestões" num toque (09/12).
+        // é a única sugestão, para entrar no "Aceitar sugestões seguras" num toque (09/12).
         String inteira = chaveCompleta(termo);
         List<CatalogoAlimento> iguais = ambiguo(termo) ? List.of()
                 : itens.stream().filter(c -> chaveCompleta(c.getNome()).equals(inteira)).limit(2).toList();
         if (iguais.size() == 1) {
-            return List.of(new ResultadoInterpretacao.PropostaSugestao(iguais.getFirst().getNome(), iguais.getFirst().getId(), null));
+            return List.of(new ResultadoInterpretacao.PropostaSugestao(iguais.getFirst().getNome(), iguais.getFirst().getId(), 1.0));
         }
+        return seguras(itens, CatalogoAlimento::getNome, CatalogoAlimento::getId, n -> ConfiancaDaSugestao.alimento(termo, n));
+    }
+
+    /** Os itens com nota a partir de {@link ConfiancaDaSugestao#SEGURA}, maior nota, nome mais curto e nome primeiro. */
+    private static <T> List<ResultadoInterpretacao.PropostaSugestao> seguras(List<T> itens, Function<T, String> nome,
+                                                                         Function<T, UUID> id, ToDoubleFunction<String> nota) {
         return itens.stream()
-                .filter(c -> emComum(chaveDoAlimento(c.getNome()), tokens) == tokens.length)
-                .sorted(java.util.Comparator.comparingInt((CatalogoAlimento c) -> c.getNome().length())
-                        .thenComparing(CatalogoAlimento::getNome))
+                .map(i -> new java.util.AbstractMap.SimpleEntry<>(i, nota.applyAsDouble(nome.apply(i))))
+                .filter(e -> e.getValue() >= ConfiancaDaSugestao.SEGURA)
+                .sorted(java.util.Comparator.comparingDouble((java.util.Map.Entry<T, Double> e) -> -e.getValue())
+                        .thenComparingInt(e -> nome.apply(e.getKey()).length())
+                        .thenComparing(e -> nome.apply(e.getKey())))
                 .limit(5)
-                .map(c -> new ResultadoInterpretacao.PropostaSugestao(c.getNome(), c.getId(), null))
+                .map(e -> new ResultadoInterpretacao.PropostaSugestao(nome.apply(e.getKey()), id.apply(e.getKey()), e.getValue()))
                 .toList();
-    }
-
-    /** Quantas palavras do termo são palavras inteiras da chave do candidato. */
-    private static int emComum(String chaveDoCandidato, String[] tokens) {
-        java.util.Set<String> palavras = new java.util.HashSet<>(java.util.Arrays.asList(chaveDoCandidato.split(" ")));
-        int n = 0;
-        for (String t : tokens) {
-            if (palavras.contains(t)) n++;
-        }
-        return n;
-    }
-
-    private static String[] tokens(String chave) {
-        if (chave == null || chave.isBlank()) {
-            return new String[0];
-        }
-        return java.util.Arrays.stream(chave.split("\\s+"))
-                .filter(t -> t.length() >= 3)
-                .toArray(String[]::new);
-    }
-
-    private static boolean casaComTokens(String candidato, String chave, String[] tokens) {
-        if (candidato.contains(chave) || chave.contains(candidato)) {
-            return true;
-        }
-        for (String t : tokens) {
-            if (candidato.contains(t)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

@@ -17,7 +17,6 @@ import br.com.treinos.api.sessoesconcluidas.TreinosConcluidosService;
 import br.com.treinos.api.recordes.RecordesDaSemanaService;
 import br.com.treinos.api.treino.PlanoTreino;
 import br.com.treinos.api.treino.PlanoTreinoRepository;
-import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Fuso;
 import org.springframework.data.domain.PageRequest;
@@ -56,8 +55,11 @@ public class PainelService {
     public record PlanoRef(UUID id, String titulo) {
     }
 
-    /** {@code avisoEnviadoEm}: quando saiu o push de reengajamento deste sumiço (o do último registro atual); nulo se nunca. */
-    public record AlunoSemRegistro(UUID id, String nome, LocalDate ultimoRegistro, Instant avisoEnviadoEm) {
+    /**
+     * {@code avisoEnviadoEm}: quando saiu o push de reengajamento deste sumiço (o do último registro atual); nulo se nunca.
+     * {@code planoDesde}: só de quem nunca registrou, o dia do primeiro treino publicado (de onde contam os {@code dias}).
+     */
+    public record AlunoSemRegistro(UUID id, String nome, LocalDate ultimoRegistro, Instant avisoEnviadoEm, LocalDate planoDesde, int dias) {
     }
 
     public record ExecucaoRecente(AlunoRef aluno, LocalDate data, String sessao, int series) {
@@ -113,12 +115,13 @@ public class PainelService {
     private final AvisosDeReengajamento avisosDeReengajamento;
     private final AtualizacaoRepository atualizacaoRepository;
     private final FilaDeInscricoesService fila;
+    private final SemRegistroService semRegistro;
 
     public PainelService(AlunoRepository alunos, ExecucaoSerieRepository execucoes, PlanoTreinoRepository planos,
                          IndicesDeVersao indices, AtualizacaoService atualizacoes, PastaRepository pastas,
                          TreinosConcluidosService treinosConcluidos, RetornoProperties retorno,
                          AvisosDeReengajamento avisosDeReengajamento, AtualizacaoRepository atualizacaoRepository,
-                         FilaDeInscricoesService fila) {
+                         FilaDeInscricoesService fila, SemRegistroService semRegistro) {
         this.alunos = alunos;
         this.execucoes = execucoes;
         this.planos = planos;
@@ -130,6 +133,7 @@ public class PainelService {
         this.avisosDeReengajamento = avisosDeReengajamento;
         this.atualizacaoRepository = atualizacaoRepository;
         this.fila = fila;
+        this.semRegistro = semRegistro;
     }
 
     @Transactional(readOnly = true)
@@ -139,9 +143,7 @@ public class PainelService {
 
     @Transactional(readOnly = true)
     public PainelTreinador painel(boolean meus, int diasSemRegistro) {
-        if (diasSemRegistro < 1 || diasSemRegistro > DIAS_SEM_REGISTRO_MAXIMO) {
-            throw new BadRequestException("Dias sem registro precisa estar entre 1 e " + DIAS_SEM_REGISTRO_MAXIMO + ".");
-        }
+        SemRegistroService.conferirDias(diasSemRegistro);
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
         UUID responsavelId = br.com.treinos.api.alunos.AlunosDoEscopo.responsavel(meus, meus ? ((br.com.treinos.api.security.UsuarioAutenticado)
                 org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication().getPrincipal()).usuarioId() : null);
@@ -155,17 +157,17 @@ public class PainelService {
         if (!acompanhados.isEmpty()) {
             execucoes.ultimoRegistro(acompanhadosPorId.keySet()).forEach(u -> ultimo.put(u.alunoId(), u.data()));
         }
-        List<Aluno> paradosHaDias = acompanhados.stream()
-                .filter(a -> ultimo.get(a.getId()) == null || ultimo.get(a.getId()).isBefore(hoje.minusDays(diasSemRegistro)))
-                .toList();
-        List<Aluno> listados = paradosHaDias.stream().limit(LIMITE_LISTA).toList();
+        // A regra única do "Sem registro" (cartão, quadro do Treinos, tela e selo do menu): mais dias primeiro.
+        List<SemRegistroService.Parado> paradosHaDias = semRegistro.parados(acompanhados, ultimo, diasSemRegistro, hoje);
+        List<SemRegistroService.Parado> listados = paradosHaDias.stream().limit(LIMITE_LISTA).toList();
         Map<UUID, LocalDate> ultimoDosListados = new HashMap<>();
-        listados.stream().filter(a -> ultimo.get(a.getId()) != null).forEach(a -> ultimoDosListados.put(a.getId(), ultimo.get(a.getId())));
+        listados.stream().filter(p -> p.ultimoRegistro() != null).forEach(p -> ultimoDosListados.put(p.aluno().getId(), p.ultimoRegistro()));
         // Uma consulta para os listados (até 20), só com REGISTRO_LER (sem ela a lista sai vazia).
         Map<UUID, Instant> avisados = br.com.treinos.api.equipe.AcessoAtual.pode("REGISTRO_LER")
                 ? avisosDeReengajamento.doSumicoAtual(TenantContext.get(), ultimoDosListados) : Map.of();
-        List<AlunoSemRegistro> semRegistro = listados.stream()
-                .map(a -> new AlunoSemRegistro(a.getId(), a.getNome(), ultimo.get(a.getId()), avisados.get(a.getId())))
+        List<AlunoSemRegistro> listaSemRegistro = listados.stream()
+                .map(p -> new AlunoSemRegistro(p.aluno().getId(), p.aluno().getNome(), p.ultimoRegistro(), avisados.get(p.aluno().getId()),
+                        p.planoDesde(), p.dias()))
                 .toList();
 
         List<PlanoTerminando> terminando = new ArrayList<>();
@@ -211,7 +213,7 @@ public class PainelService {
         Long semAcesso = ativos.stream().filter(a -> a.getUsuarioId() == null).count();
         // Mesma janela dos recordes da semana (hoje e os 6 dias antes); sem retorno ou sem REGISTRO_LER, null.
         Long concluidas = registros && retorno.habilitado() ? concluidasNa7Dias(ativos, hoje) : null;
-        return new PainelTreinador(ativos.size(), registros ? semRegistro : List.of(), registros ? ultimasExecucoes(porId) : List.of(),
+        return new PainelTreinador(ativos.size(), registros ? listaSemRegistro : List.of(), registros ? ultimasExecucoes(porId) : List.of(),
                 treinos ? terminando : List.of(),
                 contagem.get("PARA_REVISAR"), contagem.get("ATRASADAS"),
                 contagem.get("AVISARAM_ATRASO"), contagem.get("PROXIMAS"),
@@ -267,11 +269,22 @@ public class PainelService {
      * {@code ATUALIZACAO_LER} + {@code ALUNO_SENSIVEL_LER} (o mesmo número do painel, toda ENVIADA de aluno ativo do escopo) e
      * {@code inscricoesNovas} com {@code INSCRICAO_LER} (o total da fila na situação NOVA, sem "Meus").
      */
-    public record ContadoresDoMenu(Long atualizacoesParaRevisar, Long inscricoesNovas) {
+    public record ContadoresDoMenu(Long atualizacoesParaRevisar, Long inscricoesNovas, Long semRegistro) {
     }
 
     @Transactional(readOnly = true)
     public ContadoresDoMenu contadoresDoMenu() {
+        return contadoresDoMenu(false, DIAS_SEM_REGISTRO_PADRAO);
+    }
+
+    /**
+     * {@code semRegistro}: a mesma regra e o mesmo número do cartão "Sem registro" ({@link SemRegistroService}), no escopo e nos
+     * dias que a tela manda; nulo sem {@code PAINEL_VER} + {@code REGISTRO_LER} + {@code ALUNO_LER}.
+     */
+    @Transactional(readOnly = true)
+    public ContadoresDoMenu contadoresDoMenu(boolean meus, int dias) {
+        Long parados = AcessoAtual.pode("PAINEL_VER") && AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_LER")
+                ? semRegistro.contar(meus, dias) : null;
         boolean verAtualizacoes = AcessoAtual.pode("PAINEL_VER") && AcessoAtual.pode("ATUALIZACAO_LER")
                 && AcessoAtual.pode("ALUNO_SENSIVEL_LER");
         // shortcut: conta a lista de ENVIADAS em memória (a mesma consulta do "Para revisar"); trocar por count no banco se a fila crescer.
@@ -281,6 +294,6 @@ public class PainelService {
         Long novas = AcessoAtual.pode("INSCRICAO_LER")
                 ? fila.listar(new FilaDeInscricoesService.Filtro("NOVA", null, null, null, null, null, null, null, null), 0, 1).total()
                 : null;
-        return new ContadoresDoMenu(paraRevisar, novas);
+        return new ContadoresDoMenu(paraRevisar, novas, parados);
     }
 }

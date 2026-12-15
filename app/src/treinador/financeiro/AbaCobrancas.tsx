@@ -242,8 +242,20 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   const vezDoModal = useRef(0);
   useEffect(() => () => { vezDoModal.current += 1; }, []);
   const abrir = (id: string) => { vezDoModal.current += 1; setFechando(false); router.setParams({ cobranca: id }); };
+  // A cobrança do endereço quando o modal abriu: é a que fica na entrada de baixo do histórico (a da Folha vai por cima).
+  const mostrando = !!aberta && !fechando && !inadimplentes;
+  const daEntradaDeBaixo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!mostrando) daEntradaDeBaixo.current = null;
+    else daEntradaDeBaixo.current ??= aberta;
+  }, [mostrando, aberta]);
   const fechar = () => {
     const vez = vezDoModal.current;
+    // Trocada com o modal aberto (← →), a cobrança só muda na entrada da Folha; a de baixo ficou com a primeira. O endereço
+    // volta a ela antes de a Folha devolver a entrada: senão o voltar cai num endereço diferente, o expo-router remonta a
+    // tela e o modal reabre na primeira (o Esc, o X e o clique fora pareciam não fechar).
+    const deBaixo = daEntradaDeBaixo.current;
+    if (deBaixo && deBaixo !== aberta) router.setParams({ cobranca: deBaixo });
     setFechando(true);
     depoisDeFecharAsFolhas(() => { if (vezDoModal.current === vez) router.setParams({ cobranca: undefined }); });
   };
@@ -390,7 +402,7 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
       ) : null}
       </>)}
       {/* A lista por aluno dos Inadimplentes tem o próprio detalhe; o modal sai da página carregada (a API não lê uma cobrança pelo id). */}
-      {aberta && !fechando && !inadimplentes ? (
+      {mostrando ? (
         <ModalDaCobranca cobrancaId={aberta} idsDaLista={dados?.itens.map((c) => c.id) ?? []} cobrancas={dados?.itens}
           erro={dados ? undefined : lista.erro} aoTentarDeNovo={recarregar} aoTrocar={abrir} aoFechar={fechar}
           aoMudou={() => tirarERecarregar([aberta])} />

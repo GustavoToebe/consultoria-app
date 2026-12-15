@@ -28,7 +28,8 @@ export function ResultadoDaSatisfacao({ painel, vazio }: {
 }) {
   const { largura, aoMedir } = useFaixaDeLargura();
   if (painel.totalRespostas === 0) {
-    return <Vazio Icone={Smile} titulo="Sem respostas no período" texto={vazio.texto} acao={vazio.acao} />;
+    // Num cartão da largura toda (sem faixa vazia, 14/12): solto no fundo, o texto centrado deixava as laterais vazias.
+    return <Cartao><Vazio Icone={Smile} titulo="Sem respostas no período" texto={vazio.texto} acao={vazio.acao} /></Cartao>;
   }
   const lado = largura >= LARGURA_DOIS_CARTOES;
   const total = painel.totalRespostas;
