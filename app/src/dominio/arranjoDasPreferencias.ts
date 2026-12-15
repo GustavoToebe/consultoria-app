@@ -33,17 +33,23 @@ export function colunasDasSecoes(largura: number, vao: number, teto: number, pec
  * aparece sai do seu lugar sem mover as outras; peça fora da lista (cartão novo de quem usa) vai para o fim da última coluna.
  * A diferença de altura entre as colunas fica no fim da mais curta, nunca espalhada entre os cartões.
  */
-export const ORDEM_POR_COLUNAS: Record<2 | 3, readonly (readonly string[])[]> = {
-  // Medido em 1280 (colunas de ~476): Tema 1164 + Layout 240 + Avisos 163 ≈ Leitura 707 + Navegador 141 + Treino 662.
-  2: [['tema', 'layout', 'avisos'], ['leitura', 'navegador', 'treino', 'treino-em-andamento', 'lembretes']],
-  // Em 2560 (~740): Tema 966 | Leitura 652 + Navegador 141 | Layout 222 + Treino 513 + Avisos 133.
-  3: [['tema'], ['leitura', 'navegador'], ['layout', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+export const ORDEM_POR_COLUNAS: Record<'2' | '3' | '3-ultralarga', readonly (readonly string[])[]> = {
+  // 15/12 (com o "Instalar o app" sempre no Navegador e app, ~310): o Navegador sobe para a primeira coluna e o Layout desce.
+  // 1280 (~476): Tema 1132 + Navegador 310 + Avisos 163 ≈ Leitura 707 + Layout 240 + Treino 662 (diferença ~2);
+  // 1366: ~13; 1920 (~796): ~10 a 17.
+  '2': [['tema', 'navegador', 'avisos'], ['leitura', 'layout', 'treino', 'treino-em-andamento', 'lembretes']],
+  // 2560 (~740, faixa larga): Tema 934 | Leitura 652 + Navegador 310 | Layout 222 + Treino 513 + Avisos 133. Nenhuma ordem
+  // fica abaixo de ~70: o Tema sozinho já é um terço da altura e a Leitura (652) só cabe com o Navegador ou com o Layout.
+  '3': [['tema'], ['leitura', 'navegador'], ['layout', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+  // 3440 (~1020, ultralarga): Tema 934 | Leitura 641 + Layout 222 | Navegador 310 + Treino 459 + Avisos 133 (diferença ~55;
+  // com a ordem da larga, ~120).
+  '3-ultralarga': [['tema'], ['leitura', 'layout'], ['navegador', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
 };
 
-/** As chaves de cada coluna (só as presentes, na ordem fixa); com 1 coluna, a ordem dada. */
-export function pecasPorColuna(chaves: readonly string[], colunas: number): string[][] {
+/** As chaves de cada coluna (só as presentes, na ordem fixa); com 1 coluna, a ordem dada. `ultralarga`: a faixa da `Tela`. */
+export function pecasPorColuna(chaves: readonly string[], colunas: number, ultralarga = false): string[][] {
   if (colunas !== 2 && colunas !== 3) return [[...chaves]];
-  const ordem = ORDEM_POR_COLUNAS[colunas];
+  const ordem = ORDEM_POR_COLUNAS[colunas === 3 && ultralarga ? '3-ultralarga' : colunas === 3 ? '3' : '2'];
   const grupos = ordem.map((col) => col.filter((c) => chaves.includes(c)));
   grupos[grupos.length - 1].push(...chaves.filter((c) => !ordem.some((col) => col.includes(c))));
   return grupos;
