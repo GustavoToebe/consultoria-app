@@ -261,9 +261,15 @@ for (const largura of [1280, 390]) {
       'POST /cobrancas/renegociar': async (p, route) => {
         envios += 1;
         // 1º: caiu antes de chegar. 2º: o servidor fez, mas a resposta se perdeu. 3º: chega e recebe 200 com o que já fez.
-        if (envios === 1) return route.abort('internetdisconnected');
+        // O aparelho fica sem rede (`navigator.onLine` falso) ANTES do abort: só assim o cliente desiste na hora em vez de
+        // repetir sozinho. Ligado aqui, e não antes do clique, para o envio passar pelo handler e entrar em `pedidos`.
+        if (envios === 1) {
+          await page.context().setOffline(true);
+          return route.abort('internetdisconnected');
+        }
         if (envios === 2) {
           await confirmar(p, Object.assign(Object.create(route) as Route, { fulfill: async () => undefined }));
+          await page.context().setOffline(true);
           return route.abort('internetdisconnected');
         }
         return confirmar(p, route);
@@ -279,9 +285,11 @@ for (const largura of [1280, 390]) {
     await expect(botao).toBeEnabled();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/sem-conexao-${largura}.png` });
+    await page.context().setOffline(false);
     await botao.click();
     await expect(folha.getByText(/Sem conexão com o servidor\./)).toBeVisible();
     expect(estado.cobrancas.filter((c) => c.tipo === 'RENEGOCIACAO')).toHaveLength(2);
+    await page.context().setOffline(false);
     await botao.click();
     await expect(page.getByText('2 cobranças renegociadas em 2 parcelas.')).toBeVisible();
     await expect(folha).toHaveCount(0);

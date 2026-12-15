@@ -173,6 +173,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const [esperaLonga, setEsperaLonga] = useState(false);
   const falhas = useRef(0);
   const inicioDaEspera = useRef<number | null>(null);
+  const consultandoRef = useRef(false);
 
   const [focoInicial, setFocoInicial] = useState<FocoAoEntrar | null>(() => (sessaoIdInicial ? null : { tipo: 'titulo' }));
   const refRaiz = useRef<View>(null);
@@ -225,6 +226,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         setEsperaLonga(true);
         return;
       }
+      // Uma consulta por vez: na troca de versão da API o pedido repete por até 2 min e o intervalo de 2 s empilharia outras.
+      if (consultandoRef.current) return;
+      consultandoRef.current = true;
       obterSessao(sessaoId).then(
         (atual) => {
           if (!ativo) return;
@@ -239,7 +243,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           falhas.current += 1;
           if (falhas.current >= FALHAS_ATE_AVISAR) setEsperaLonga(true);
         },
-      );
+      ).finally(() => { consultandoRef.current = false; });
     }, ACOMPANHAR_A_CADA_MS);
     return () => {
       ativo = false;
@@ -739,6 +743,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           setReferenciaEscolhida(null);
         }}
         aoResponder={responderDaLinha}
+        aoResponderSituacao={(d, situacao) => responder(d, situacao, null, false, true)}
         aoRevogar={revogar}
       />
     </SecaoDaEtapa>

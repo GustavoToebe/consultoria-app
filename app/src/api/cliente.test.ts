@@ -547,6 +547,230 @@ describe('cliente HTTP: renovação entre abas (Web Locks)', () => {
   });
 });
 
+const mockRede = { isConnected: true, isInternetReachable: true as boolean | null };
+jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { fetch: () => Promise.resolve(mockRede) } }));
+
+describe('cliente HTTP: repetir na troca de versão da API', () => {
+  let fetchSimulado: jest.Mock;
+  type Troca = typeof import('./repetirNaTroca');
+
+  /** Cliente e o estado da faixa da mesma cópia isolada (o contador da troca é do módulo). */
+  function carregar(): Cliente & Pick<Troca, 'emTroca'> {
+    let par!: Cliente & Pick<Troca, 'emTroca'>;
+    jest.isolateModules(() => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const cliente = require('./cliente') as Cliente;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { emTroca } = require('./repetirNaTroca') as Troca;
+      par = { ...cliente, emTroca };
+    });
+    return par;
+  }
+
+  const proxy502 = () => new Response(null, { status: 502 });
+  /** As respostas na ordem; a última se repete. */
+  const respostas = (...lista: (() => Response | Promise<never>)[]) => {
+    let vez = 0;
+    fetchSimulado.mockImplementation(() => {
+      const r = lista[Math.min(vez++, lista.length - 1)]();
+      return r instanceof Response ? Promise.resolve(r) : r;
+    });
+  };
+  const semRede = () => Promise.reject(new TypeError('Failed to fetch'));
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    // Sorteio da espera no meio (fator 1,0): as contagens por tempo ficam exatas.
+    jest.spyOn(Math, 'random').mockReturnValue(0.5);
+    process.env.EXPO_PUBLIC_API_URL = API;
+    mockLerRefresh.mockResolvedValue('refresh-velho');
+    mockRede.isConnected = true;
+    fetchSimulado = jest.fn();
+    global.fetch = fetchSimulado as unknown as typeof fetch;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('502 do proxy num GET: repete com espera, a faixa liga depois de 3 s e desliga quando a API volta', async () => {
+    respostas(proxy502, proxy502, proxy502, proxy502, () => json(200, { ok: true }));
+    const { requisicao, emTroca } = carregar();
+    const pedido = requisicao('/alunos');
+
+    await jest.advanceTimersByTimeAsync(2_999);
+    expect(emTroca()).toBe(false);
+    await jest.advanceTimersByTimeAsync(1);
+    expect(emTroca()).toBe(true);
+    await jest.advanceTimersByTimeAsync(15_000);
+
+    await expect(pedido).resolves.toEqual({ ok: true });
+    expect(fetchSimulado).toHaveBeenCalledTimes(5);
+    expect(emTroca()).toBe(false);
+  });
+
+  it('reenvia o mesmo corpo no salvar', async () => {
+    respostas(proxy502, () => new Response('<html>Bad Gateway</html>', { status: 503, headers: { 'Content-Type': 'text/html' } }), () => json(200, { salvo: true }));
+    const { requisicao } = carregar();
+    const pedido = requisicao('/planos-treino/1', { metodo: 'PUT', corpo: { titulo: 'Treino A', versao: 3 } });
+    await jest.advanceTimersByTimeAsync(5_000);
+
+    await expect(pedido).resolves.toEqual({ salvo: true });
+    const corpos = fetchSimulado.mock.calls.map((c) => c[1].body);
+    expect(corpos).toHaveLength(3);
+    expect(new Set(corpos)).toEqual(new Set([JSON.stringify({ titulo: 'Treino A', versao: 3 })]));
+  });
+
+  it('409, 504 e 503 com JSON da API não repetem', async () => {
+    const { requisicao } = carregar();
+    for (const [status, codigo] of [[409, 'CONFLITO_EDICAO'], [504, null], [503, 'RETORNO_INDISPONIVEL']] as [number, string | null][]) {
+      fetchSimulado.mockReset();
+      fetchSimulado.mockResolvedValue(status === 504 ? new Response(null, { status }) : json(status, { status, message: 'x', codigo, fieldErrors: null }));
+      await expect(requisicao('/planos-treino/1', { metodo: 'PUT', corpo: {} })).rejects.toMatchObject({ status });
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('falha de rede: POST sem chave e PUT não repetem; POST com pedidoId e GET repetem', async () => {
+    const { requisicao } = carregar();
+    respostas(semRede);
+    await expect(requisicao('/alunos', { metodo: 'POST', corpo: { nome: 'Fulano' } })).rejects.toMatchObject({ status: 0, codigo: 'SEM_CONEXAO' });
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    fetchSimulado.mockClear();
+    await expect(requisicao('/planos-treino/1', { metodo: 'PUT', corpo: { titulo: 'A' } })).rejects.toMatchObject({ status: 0 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+
+    fetchSimulado.mockReset();
+    respostas(semRede, () => json(201, { criadas: 1 }));
+    const avulsa = requisicao('/financeiro/cobrancas-avulsas', { metodo: 'POST', corpo: { pedidoId: 'p-1', valorCentavos: 100 } });
+    await jest.advanceTimersByTimeAsync(1_000);
+    await expect(avulsa).resolves.toEqual({ criadas: 1 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    fetchSimulado.mockReset();
+    respostas(semRede, () => json(200, []));
+    const lista = requisicao('/alunos');
+    await jest.advanceTimersByTimeAsync(1_000);
+    await expect(lista).resolves.toEqual([]);
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('POST sem chave: 502 não repete (pode ter sido repassado); 503 sem JSON repete; com pedidoId, 502 repete', async () => {
+    const { requisicao } = carregar();
+    respostas(proxy502);
+    await expect(requisicao('/alunos', { metodo: 'POST', corpo: { nome: 'Fulano' } })).rejects.toMatchObject({ status: 502 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+
+    fetchSimulado.mockReset();
+    respostas(() => new Response(null, { status: 503 }), () => json(201, { id: 'x' }));
+    const criar = requisicao('/alunos', { metodo: 'POST', corpo: { nome: 'Fulano' } });
+    await jest.advanceTimersByTimeAsync(1_000);
+    await expect(criar).resolves.toEqual({ id: 'x' });
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    fetchSimulado.mockReset();
+    respostas(proxy502, () => json(201, { criadas: 1 }));
+    const avulsa = requisicao('/financeiro/cobrancas-avulsas', { metodo: 'POST', corpo: { pedidoId: 'p-1', valorCentavos: 100 } });
+    await jest.advanceTimersByTimeAsync(1_000);
+    await expect(avulsa).resolves.toEqual({ criadas: 1 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('prazo do próprio cliente esgotado (15 s) não repete, nem em GET nem em PUT', async () => {
+    fetchSimulado.mockImplementation((_url: string, init: RequestInit) => new Promise((_ok, falhar) => {
+      init.signal?.addEventListener('abort', () => falhar(new Error('abortado')));
+    }));
+    const { requisicao } = carregar();
+    for (const opcoes of [{}, { metodo: 'PUT' as const, corpo: { titulo: 'A' } }]) {
+      fetchSimulado.mockClear();
+      const pedido = requisicao('/planos-treino/1', opcoes);
+      const resultado = expect(pedido).rejects.toMatchObject({ status: 0, codigo: 'SEM_CONEXAO' });
+      await jest.advanceTimersByTimeAsync(15_000);
+      await resultado;
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(fetchSimulado).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('refresh, health e rotas de sessão não repetem; rota pública repete', async () => {
+    const { requisicao, renovarSessao } = carregar();
+    respostas(proxy502);
+    await expect(renovarSessao()).rejects.toMatchObject({ status: 0 });
+    expect(chamados(fetchSimulado)).toEqual(['/auth/refresh']);
+
+    fetchSimulado.mockClear();
+    await expect(requisicao('/auth/logout', { metodo: 'POST', semRenovar: true })).rejects.toMatchObject({ status: 502 });
+    await expect(requisicao('/alunos', { semRepetir: true })).rejects.toMatchObject({ status: 502 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+
+    fetchSimulado.mockReset();
+    respostas(proxy502, () => json(200, { codigo: 'x' }));
+    const publica = requisicao('/publico/loja/x', { semRenovar: true });
+    await jest.advanceTimersByTimeAsync(1_000);
+    await expect(publica).resolves.toEqual({ codigo: 'x' });
+    expect(fetchSimulado).toHaveBeenCalledTimes(2);
+  });
+
+  it('sessão limpa no meio da espera ("Sair"): desiste sem enviar de novo e a faixa some', async () => {
+    respostas(proxy502);
+    const { requisicao, limparSessaoLocal, emTroca } = carregar();
+    const pedido = requisicao('/alunos');
+    const resultado = expect(pedido).rejects.toMatchObject({ status: 0, codigo: 'SEM_CONEXAO' });
+    await jest.advanceTimersByTimeAsync(3_500);
+    expect(emTroca()).toBe(true);
+    const antes = fetchSimulado.mock.calls.length;
+    await limparSessaoLocal();
+    await jest.advanceTimersByTimeAsync(10_000);
+    await resultado;
+    expect(fetchSimulado).toHaveBeenCalledTimes(antes);
+    expect(emTroca()).toBe(false);
+  });
+
+  it('troca de usuário no meio da espera: o pedido de A nunca sai com o token de B', async () => {
+    respostas(proxy502);
+    const { requisicao, guardarSessao, definirUsuarioDaSessao } = carregar();
+    const login = (id: string) => ({ accessToken: `token-${id}`, usuario: { id: `usuario-${id}` } }) as Parameters<typeof guardarSessao>[0];
+    await guardarSessao(login('A'));
+    definirUsuarioDaSessao('usuario-A');
+    const pedido = requisicao('/alunos');
+    const resultado = expect(pedido).rejects.toMatchObject({ status: 0 });
+    await jest.advanceTimersByTimeAsync(1_500);
+    // Entre gravar o token de B e saber quem é (o `GET /eu`, que também pode estar repetindo) o pedido de A já não sai.
+    await guardarSessao(login('B'));
+    await jest.advanceTimersByTimeAsync(5_000);
+    definirUsuarioDaSessao('usuario-B');
+    await jest.advanceTimersByTimeAsync(10_000);
+    await resultado;
+    const tokens = fetchSimulado.mock.calls.map((c) => (c[1].headers as Record<string, string>).Authorization);
+    expect(tokens.length).toBeGreaterThan(0);
+    expect(tokens.every((t) => t === 'Bearer token-A')).toBe(true);
+  });
+
+  it('aparelho sem rede não espera: falha na hora, como antes', async () => {
+    mockRede.isConnected = false;
+    respostas(semRede);
+    const { requisicao } = carregar();
+    await expect(requisicao('/aluno/painel')).rejects.toMatchObject({ status: 0 });
+    expect(fetchSimulado).toHaveBeenCalledTimes(1);
+  });
+
+  it('depois de 2 min repetindo mostra o erro normal e a faixa some', async () => {
+    respostas(proxy502);
+    const { requisicao, emTroca } = carregar();
+    const pedido = requisicao('/alunos');
+    const resultado = expect(pedido).rejects.toMatchObject({ status: 502 });
+
+    await jest.advanceTimersByTimeAsync(119_000);
+    expect(emTroca()).toBe(true);
+    await jest.advanceTimersByTimeAsync(1_000);
+    await resultado;
+    expect(emTroca()).toBe(false);
+    // 0, 1, 3, 7, 15 s e depois a cada 8 s até 2 min.
+    expect(fetchSimulado).toHaveBeenCalledTimes(19);
+  });
+});
+
 describe('endereço da API no nativo', () => {
   const global_ = globalThis as unknown as { __DEV__: boolean };
   const devOriginal = global_.__DEV__;

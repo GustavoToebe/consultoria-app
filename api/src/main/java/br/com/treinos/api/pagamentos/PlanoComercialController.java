@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-/** Planos comerciais: ler com {@code FINANCEIRO_LER}, criar, editar e arquivar com {@code FINANCEIRO_ALTERAR}. */
+/** Planos comerciais: ler com {@code FINANCEIRO_LER}, criar, editar, arquivar e desarquivar com {@code FINANCEIRO_ALTERAR}. */
 @RestController
 @ExigePagamentos
 public class PlanoComercialController {
@@ -25,15 +25,24 @@ public class PlanoComercialController {
     private static final String ALTERAR = LER + " and hasAuthority('PERM_FINANCEIRO_ALTERAR')";
 
     private final PlanoComercialService planos;
+    private final AlunosDoPlanoComercial alunosDoPlano;
 
-    public PlanoComercialController(PlanoComercialService planos) {
+    public PlanoComercialController(PlanoComercialService planos, AlunosDoPlanoComercial alunosDoPlano) {
         this.planos = planos;
+        this.alunosDoPlano = alunosDoPlano;
     }
 
     @PreAuthorize(LER)
     @GetMapping("/financeiro/planos")
     public List<PlanoResponse> listar(@RequestParam(defaultValue = "false") boolean arquivados) {
         return planos.listar(arquivados);
+    }
+
+    /** Alunos ativos de cada plano (o "N ativos" da tabela); plano sem nenhum fica fora da lista. */
+    @PreAuthorize(LER + " and hasAuthority('PERM_ALUNO_LER')")
+    @GetMapping("/financeiro/planos/alunos-ativos")
+    public List<AlunosDoPlanoComercial.Contagem> alunosAtivos() {
+        return alunosDoPlano.contar();
     }
 
     @PreAuthorize(ALTERAR)
@@ -52,5 +61,11 @@ public class PlanoComercialController {
     @PostMapping("/financeiro/planos/{id}/arquivar")
     public PlanoResponse arquivar(@PathVariable UUID id, @Valid @RequestBody VersaoRequest r) {
         return planos.arquivar(id, r.versao());
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/financeiro/planos/{id}/desarquivar")
+    public PlanoResponse desarquivar(@PathVariable UUID id, @Valid @RequestBody VersaoRequest r) {
+        return planos.desarquivar(id, r.versao());
     }
 }
