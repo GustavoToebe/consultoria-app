@@ -128,4 +128,44 @@ export const todasAsFotosLocais = (mapa: Record<string, string[]> | undefined) =
 
 /** Texto do erro do envio de foto, no tom do app (a API manda mensagens próprias para os casos que ela conhece). */
 export const MENSAGEM_FOTO_NAO_LIDA = 'Não foi possível ler esta foto. Escolha outra.';
-export const MENSAGEM_FOTO_GRANDE = 'Esta foto ficou grande demais mesmo depois de reduzida. Escolha outra.';
+export const MENSAGEM_FORMATO_NAO_ACEITO = 'Este formato de foto não é aceito. Tente uma foto em JPG ou PNG.';
+
+/** O teto real de bytes do envio, escrito ("300 KB", "1 MB"). */
+export function mensagemFotoGrande(bytesMaximo: number = LIMITES_FOTO.bytesMaximo) {
+  const limite = bytesMaximo >= 1_000_000 ? `${(bytesMaximo / 1_000_000).toLocaleString('pt-BR')} MB` : `${Math.round(bytesMaximo / 1000)} KB`;
+  return `Esta foto passou de ${limite} mesmo depois de reduzida. Escolha outra.`;
+}
+
+/**
+ * Foto HEIC aberta no navegador: o decodificador monta a imagem inteira na memória antes de reduzir (cerca de 4 bytes por
+ * pixel, duas vezes). 50 MP cobre o modo de 50 MP das câmeras; o modo de 200 MP estoura a memória do celular.
+ */
+export const MEGAPIXELS_MAXIMOS_HEIC = 50;
+export const MENSAGEM_HEIC_GRANDE = `Esta foto passa de ${MEGAPIXELS_MAXIMOS_HEIC} megapixels e não dá para abrir aqui. Use o modo padrão da câmera ou escolha outra.`;
+
+export type FormatoDaFoto = 'heif' | 'jpeg' | 'png' | 'webp' | 'gif';
+const MARCAS_HEIF = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'heif', 'mif1', 'msf1']);
+
+/**
+ * Formato pelos primeiros bytes do arquivo (o tipo e o nome que o navegador informa variam: o Chrome do Android pode
+ * mandar `image/heif` ou nada). HEIF: caixa `ftyp` com uma marca HEIC/HEIF. `null` = formato que não conhecemos.
+ */
+export function formatoPelaAssinatura(b: Uint8Array): FormatoDaFoto | null {
+  const texto = (inicio: number, fim: number) => String.fromCharCode(...b.slice(inicio, fim));
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpeg';
+  if (b[0] === 0x89 && texto(1, 4) === 'PNG') return 'png';
+  if (texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP') return 'webp';
+  if (texto(0, 4) === 'GIF8') return 'gif';
+  if (texto(4, 8) === 'ftyp') {
+    // A marca principal e as compatíveis (de 4 em 4 bytes, até o fim da caixa ftyp).
+    const fim = Math.min(b.length, (b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]);
+    for (let i = 8; i + 4 <= fim; i += 4) if (i !== 12 && MARCAS_HEIF.has(texto(i, i + 4))) return 'heif';
+  }
+  return null;
+}
+
+/** Medidas para o maior lado caber em `lado`, sem ampliar. */
+export function medidasReduzidas(largura: number, altura: number, lado: number) {
+  const fator = Math.min(1, lado / Math.max(largura, altura));
+  return { width: Math.max(1, Math.round(largura * fator)), height: Math.max(1, Math.round(altura * fator)) };
+}

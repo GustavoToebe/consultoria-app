@@ -3,8 +3,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
 
 import {
-  LIMITES_FOTO, MENSAGEM_FOTO_GRANDE, MENSAGEM_FOTO_NAO_LIDA, redimensionamento, reducoesDeFoto, selecaoDeFotos,
+  LIMITES_FOTO, MENSAGEM_FORMATO_NAO_ACEITO, MENSAGEM_FOTO_NAO_LIDA, mensagemFotoGrande, redimensionamento, reducoesDeFoto, selecaoDeFotos,
 } from '../../../dominio/fotosAtualizacao';
+import { abrirNoNavegador } from './abrirNoNavegador';
 import { apagarTemporaria } from './fotosLocais';
 import { blobDeBase64 } from './jpegDaWeb';
 
@@ -18,8 +19,15 @@ export interface FotoPronta {
   arquivo: Blob | null;
 }
 
+/** Por que a foto não entrou, para a tela pôr a mensagem no lugar certo. */
+export type MotivoDaRecusa = 'formato' | 'grande' | 'leitura';
+
 /** Falha que a pessoa pode entender e resolver (foto ilegível, grande demais, câmera sem permissão). */
-export class FotoRecusada extends Error {}
+export class FotoRecusada extends Error {
+  constructor(mensagem: string, readonly motivo?: MotivoDaRecusa) {
+    super(mensagem);
+  }
+}
 
 /** Lados (do maior para o menor) e teto de bytes; o padrão é o da foto de atualização. */
 export interface LimitesDaReducao { lados?: readonly number[]; bytesMaximo?: number }
@@ -51,24 +59,26 @@ export async function prepararFoto(origem: string | ImageRef, largura: number, a
     const web = Platform.OS === 'web';
     const salvo = await imagem.saveAsync({ format: SaveFormat.JPEG, compress: qualidade, base64: web });
     const arquivo = web && salvo.base64 ? blobDeBase64(salvo.base64) : null;
-    if (web && !arquivo) throw new FotoRecusada(MENSAGEM_FOTO_NAO_LIDA);
+    if (web && !arquivo) throw new FotoRecusada(MENSAGEM_FOTO_NAO_LIDA, 'leitura');
     const bytes = arquivo ? arquivo.size : await tamanhoDe(salvo.uri);
     if (bytes > 0 && bytes <= bytesMaximo) return { uri: salvo.uri, bytes, arquivo };
     await apagarTemporaria(salvo.uri);
   }
-  throw new FotoRecusada(MENSAGEM_FOTO_GRANDE);
+  throw new FotoRecusada(mensagemFotoGrande(bytesMaximo), 'grande');
 }
 
 export interface FotosEscolhidas {
   fotos: FotoPronta[];
   /** Fotos que não couberam ou não foram lidas. As que deram certo continuam em `fotos`. */
   recusa: string | null;
+  /** O motivo da primeira recusa. */
+  motivo?: MotivoDaRecusa;
 }
 
 /** Abre a galeria (ou a câmera, no celular) e devolve a foto já reduzida; `null` se a pessoa desistiu. */
 export async function escolherFoto(origem: OrigemDaFoto, limites: LimitesDaReducao = {}): Promise<FotoPronta | null> {
-  const { fotos, recusa } = await escolherFotos(origem, 1, limites);
-  if (recusa) throw new FotoRecusada(recusa);
+  const { fotos, recusa, motivo } = await escolherFotos(origem, 1, limites);
+  if (recusa) throw new FotoRecusada(recusa, motivo);
   return fotos[0] ?? null;
 }
 
@@ -85,20 +95,43 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
   const opcoes: ImagePicker.ImagePickerOptions = {
     mediaTypes: ['images'], quality: 1, allowsMultipleSelection: varias, selectionLimit: limite, exif: false,
   };
-  const r = origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+  const r = await abrirSeletor(origem, opcoes);
   const assets = r.canceled ? [] : r.assets.slice(0, limite);
   const fotos: FotoPronta[] = [];
-  const recusas: string[] = [];
+  const recusas: FotoRecusada[] = [];
   for (const asset of assets) {
+    const aberta = await abrirNoNavegador(asset, limites.lados?.[0] ?? LIMITES_FOTO.ladoMaximo).catch((erro: unknown) => {
+      recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(MENSAGEM_FOTO_NAO_LIDA, 'leitura'));
+      return null;
+    });
     try {
-      fotos.push(await prepararFoto(asset.uri, asset.width, asset.height, limites));
+      if (aberta) fotos.push(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites));
     } catch (erro) {
-      recusas.push(erro instanceof FotoRecusada ? erro.message : MENSAGEM_FOTO_NAO_LIDA);
+      recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(recusaDoManipulador(asset.mimeType), 'leitura'));
     } finally {
+      aberta?.liberar();
       // A cópia do seletor tem o EXIF original: não fica no cache.
       if (Platform.OS !== 'web') await apagarTemporaria(asset.uri);
     }
   }
-  const recusa = recusas.length === 0 ? null : recusas.length === 1 ? recusas[0] : `${recusas.length} fotos não entraram. ${recusas[0]}`;
-  return { fotos, recusa };
+  const primeira = recusas[0];
+  const recusa = !primeira ? null : recusas.length === 1 ? primeira.message : `${recusas.length} fotos não entraram. ${primeira.message}`;
+  return { fotos, recusa, motivo: primeira?.motivo };
+}
+
+/** O manipulador não abriu: HEIC que o aparelho não decodifica (Android antigo) é formato; o resto, leitura. */
+function recusaDoManipulador(tipo: string | null | undefined) {
+  return /^image\/hei[cf]/i.test(tipo ?? '') ? MENSAGEM_FORMATO_NAO_ACEITO : MENSAGEM_FOTO_NAO_LIDA;
+}
+
+/** Na web o seletor recusa sozinho o arquivo sem tipo ("Unsupported file type"): é formato, não erro do app. */
+async function abrirSeletor(origem: OrigemDaFoto, opcoes: ImagePicker.ImagePickerOptions) {
+  try {
+    return origem === 'camera' ? await ImagePicker.launchCameraAsync(opcoes) : await ImagePicker.launchImageLibraryAsync(opcoes);
+  } catch (erro) {
+    if (Platform.OS === 'web' && erro instanceof Error && /unsupported file type/i.test(erro.message)) {
+      throw new FotoRecusada(MENSAGEM_FORMATO_NAO_ACEITO, 'formato');
+    }
+    throw erro;
+  }
 }
