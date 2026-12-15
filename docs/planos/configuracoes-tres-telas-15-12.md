@@ -20,7 +20,7 @@ fundos e colunas sem área vazia; (C) Tags dos alunos em lista com painel Nova/E
 - [x] A. Aparência: cartão "Navegador e app", colunas pela menor diferença com a sobra nos vãos, e2e — commit: 2e0d957c (PR #290, merge 90e307d7, publicado)
 - [x] B. Marca: prévia da logo (escuro e claro), arrastar e soltar, colunas com a sobra nos vãos (`CartoesDoFormulario`, também no Contato) — commit: d0d773a5 (PR #302, merge 35aad374, publicado no run 49486920690)
 - [x] C. Tags: lista + painel Nova/Editar tag, aviso âmbar, e2e — commit: 067d8a85 (PR #306, merge 567ce02a, publicado no run 49486920690)
-- [ ] D. Contato (conteúdo dos cartões; a distribuição em colunas fica com o hotfix da Coordenação): WhatsApp com "Testar: abrir conversa ↗" ao lado e a explicação numa linha embaixo; os dois campos de e-mail em duas colunas na largura toda do cartão; as redes em linhas de contato (`LinhaDeDado` + `QuadradoDaRede`: rede, ícone e valor, com "Editar" e "Remover"), em que "Editar" troca a linha pelo campo, e "Adicionar rede" — commit: —
+- [x] D. Contato (conteúdo dos cartões; a distribuição em colunas fica com o hotfix da Coordenação): WhatsApp com "Testar: abrir conversa ↗" ao lado e a explicação numa linha embaixo; os dois campos de e-mail em duas colunas na largura toda do cartão; as redes em linhas de contato (`LinhaDeDado` + `QuadradoDaRede`: rede, ícone e valor, com "Editar" e "Remover"), em que "Editar" troca a linha pelo campo, e "Adicionar rede" — commit: e76581735 (PR #348, merge 3bf617d2, publicado no run 49563394503)
 
 ## Fora do escopo
 - Nenhuma regra de preferência, upload, cor, fonte ou tag muda.
