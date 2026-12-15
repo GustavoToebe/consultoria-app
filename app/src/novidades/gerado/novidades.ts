@@ -3,11 +3,29 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
-    "titulo": "Atualizações recorrentes dentro da pasta do aluno",
+    "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
     "tipo": "novidade",
-    "destaque": false,
+    "destaque": true,
     "area": "Alunos",
     "para": [],
     "status": "publicado",
@@ -46,7 +64,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
-    "resumo": "O item da dieta aceita medida caseira (\\\"4 colheres de sopa (100 g)\\\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
+    "resumo": "O item da dieta aceita medida caseira (\"4 colheres de sopa (100 g)\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
     "corpo": "A dieta ficou mais natural de montar e de ler.\n\n- **Medida caseira:** escolha \"colher de sopa\", \"unidade\", \"fatia\" e o aluno vê também o peso em gramas.\n- **Biblioteca:** cada alimento guarda suas medidas caseiras, para reaproveitar em qualquer dieta.\n- **Substitutos:** ao mudar a quantidade do item, os substitutos acompanham e mostram a quantidade equivalente; sem dados de nutrição, mostram \"—\".\n- Dietas antigas continuam como estavam.",
     "prs": []
   },
@@ -126,7 +144,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "No editor de treino, \\\"Adicionar à biblioteca\\\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \\\"Observação\\\" passa a contar também o comentário geral.",
+    "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
     "prs": []
   },
