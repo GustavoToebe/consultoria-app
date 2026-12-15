@@ -91,14 +91,17 @@ describe('mídia', () => {
 });
 
 describe('descarte', () => {
+  it('diz quantas séries saem (todas), no singular ou no plural, e que não dá para desfazer', () => {
+    expect(mensagemDoDescarte(6, 0)).toBe('Todas as 6 séries marcadas neste treino serão apagadas. Não dá para desfazer.');
+    expect(mensagemDoDescarte(1, 0)).toBe('A série marcada neste treino será apagada. Não dá para desfazer.');
+    expect(mensagemDoDescarte(0, 0)).toBe('Nenhuma série foi marcada neste treino. Não dá para desfazer.');
+  });
   it('diz as notas só quando há, no singular ou no plural', () => {
-    expect(mensagemDoDescarte(0)).toBe('As séries marcadas deste treino serão apagadas.');
-    expect(mensagemDoDescarte(1)).toBe('As séries marcadas e a nota do exercício deste treino serão apagadas.');
-    expect(mensagemDoDescarte(3)).toBe('As séries marcadas e as notas dos exercícios deste treino serão apagadas.');
+    expect(mensagemDoDescarte(2, 1)).toBe('Todas as 2 séries marcadas neste treino serão apagadas. A nota do exercício também sai. Não dá para desfazer.');
+    expect(mensagemDoDescarte(2, 3)).toBe('Todas as 2 séries marcadas neste treino serão apagadas. As 3 notas dos exercícios também saem. Não dá para desfazer.');
   });
   it('avisa que a mídia escolhida também sai', () => {
-    expect(mensagemDoDescarte(0, true)).toBe('As séries marcadas deste treino serão apagadas. As fotos e o vídeo escolhidos também saem.');
-    expect(mensagemDoDescarte(1, true)).toBe('As séries marcadas e a nota do exercício deste treino serão apagadas. As fotos e o vídeo escolhidos também saem.');
+    expect(mensagemDoDescarte(1, 1, true)).toBe('A série marcada neste treino será apagada. A nota do exercício também sai. As fotos e o vídeo escolhidos também saem. Não dá para desfazer.');
   });
 });
 
