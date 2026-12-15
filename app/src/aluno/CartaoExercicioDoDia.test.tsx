@@ -1,5 +1,7 @@
+import type { Serie } from '../api/tipos';
 import { contagemDoExercicio } from '../dominio/semana';
 import { CONFIGURACAO_PADRAO } from '../dominio/metodologiaPadrao';
+import { padraoDoProtocolo } from '../dominio/cardio';
 import { exercicio, serie } from '../dominio/exemplosDeTreino.apoioTeste';
 import { CartaoExercicioDoDia } from './CartaoExercicioDoDia';
 
@@ -71,5 +73,54 @@ describe('CartaoExercicioDoDia: a carga de trabalho em placas (D22)', () => {
     const tudo = desenhar({ cargaDoDia: 60 });
     expect(tudo.some((t) => t.includes('60 kg'))).toBe(true);
     expect(tudo.some((t) => t.includes('placa'))).toBe(false);
+  });
+});
+
+/** Hotfix 15/12: a lista do dia mostrava só o primeiro bloco do cardio; agora cada bloco tem a sua linha, na ordem. */
+describe('CartaoExercicioDoDia: cardio com vários blocos', () => {
+  const CONTINUO = { duracaoMin: 30, distanciaKm: 5, ritmo: '5:30', zona: 2, intervalos: null, modo: 'CONTINUO' as const };
+  const bloco = (uid: string, cardio: Serie['cardio']) => serie(uid, { tipo: null, repsMin: null, repsMax: null, carga: null, cardio });
+  const desenhar = (series: ReturnType<typeof bloco>[], extra = {}) => {
+    let r!: import('react-test-renderer').ReactTestRenderer;
+    Renderer.act(() => {
+      r = Renderer.create(
+        <CartaoExercicioDoDia exercicio={exercicio('co', { nome: 'Corrida', modalidade: 'CARDIO', series, ...extra })} posicao={0} contagem={{ total: series.length, feitas: 0 }} cargaDoDia={null}
+          ultima={null} tipoTrabalho="WS" metodologia={CONFIGURACAO_PADRAO} aoAbrir={() => undefined} />,
+      );
+    });
+    // Só o texto de cada linha (o `textos` de cima mistura os textos aninhados com "[object Object]").
+    const juntar = (n: { children: unknown[] } | string): string => (typeof n === 'string' ? n : (n.children as ({ children: unknown[] } | string)[]).map(juntar).join(''));
+    return r.root.findAll((n) => String(n.type) === 'Text' && String(n.parent?.type) !== 'Text', { deep: true }).map(juntar);
+  };
+
+  it('contínuo e intervalado no mesmo exercício: os dois aparecem, na ordem', () => {
+    const t = desenhar([bloco('a', CONTINUO), bloco('b', padraoDoProtocolo('SIT'))]);
+    expect(t).toContain('Contínuo · 30 min · 5 km · 5:30 · Zona 2');
+    expect(t).toContain('SIT · 6 × 30 s all-out / 3 min · ~25 min');
+    expect(t.indexOf('Contínuo · 30 min · 5 km · 5:30 · Zona 2')).toBeLessThan(t.indexOf('SIT · 6 × 30 s all-out / 3 min · ~25 min'));
+    expect(t.some((x) => x.includes('2') && x.includes('planejados'))).toBe(true);
+  });
+
+  it('intervalado primeiro, contínuo depois (antes só o primeiro saía)', () => {
+    const t = desenhar([bloco('a', padraoDoProtocolo('SIT')), bloco('b', CONTINUO)]);
+    expect(t).toContain('SIT · 6 × 30 s all-out / 3 min · ~25 min');
+    expect(t).toContain('Contínuo · 30 min · 5 km · 5:30 · Zona 2');
+  });
+
+  it('vários blocos de cada modo', () => {
+    const t = desenhar([bloco('a', CONTINUO), bloco('b', padraoDoProtocolo('SIT')), bloco('c', CONTINUO), bloco('d', padraoDoProtocolo('SIT'))]);
+    expect(t.filter((x) => x.startsWith('Contínuo ·'))).toHaveLength(2);
+    expect(t.filter((x) => x.startsWith('SIT ·'))).toHaveLength(2);
+  });
+
+  it('bloco só com a duração: sem campo vazio, e o bloco sem nada não vira linha', () => {
+    const t = desenhar([bloco('a', { duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null }), bloco('b', null)]);
+    expect(t).toContain('20 min');
+    expect(t.some((x) => x === '—' || x.includes('Zona') || x.includes('km'))).toBe(false);
+  });
+
+  it('musculação não ganha linha de cardio', () => {
+    const t = desenhar([serie('m1', { tipo: 'WORKING' })], { modalidade: 'BARRA', nome: 'Supino' });
+    expect(t.some((x) => x.includes('min') && x.includes('·'))).toBe(false);
   });
 });
