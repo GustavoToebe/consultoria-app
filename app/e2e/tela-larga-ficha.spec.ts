@@ -302,7 +302,8 @@ const TRES_COLUNAS = [
 /**
  * O formulário de "Editar dados" com a aba em três colunas (D4, 08/12; `dominio/colunasDaFicha.arranjoDoFormulario`): os cinco
  * cartões numa linha com a aba de `5 × 480 + 4 × 24` px ou mais (3440), senão em duas (Identificação, Contato e Redes |
- * Acompanhamento e Objetivo). Cada linha: mesmo topo, mesma altura e de uma borda da aba à outra (as da leitura). Numa linha só
+ * Acompanhamento e Objetivo). Cada linha: mesmo topo e de uma borda da aba à outra (as da leitura); cada cartão na altura do
+ * próprio conteúdo (15/12, 4.10: antes todos com a altura do mais alto, com até 389 px vazios por dentro). Numa linha só
  * as larguras ficam iguais com folga de poucos px (a linha divide 3:2 entre os dois grupos, e os vãos de dentro não entram na conta).
  */
 async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: number }, cartoes = CARTOES_DO_FORMULARIO) {
@@ -313,7 +314,6 @@ async function formularioEmLinhas(page: Page, aba: { esquerda: number; direita: 
       const caixas = await Promise.all(linha.map((t) => caixaDe(cartaoCom(page, t))));
       for (const [k, c] of caixas.entries()) {
         expect(Math.abs(c.y - caixas[0].y)).toBeLessThanOrEqual(1);
-        expect(Math.abs(c.height - caixas[0].height)).toBeLessThanOrEqual(1);
         if (k) expect(Math.abs(c.x - (caixas[k - 1].x + caixas[k - 1].width) - 24)).toBeLessThanOrEqual(1);
         // Os cinco com a mesma largura (sem o cartão do objetivo, o do acompanhamento fica com a parte dos dois).
         if (umaLinha && caixas.length === 5) expect(Math.abs(c.width - caixas[0].width)).toBeLessThanOrEqual(6);
@@ -368,7 +368,7 @@ for (const largura of [2560, 3440]) {
     await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);
     await semRolagemHorizontal(page);
 
-    // Editando (D4, 08/12): os cinco cartões do formulário em linhas da mesma altura que ocupam a aba (antes o formulário parava
+    // Editando (D4, 08/12): os cinco cartões do formulário em linhas que ocupam a aba, cada um na altura do conteúdo (15/12) (antes o formulário parava
     // no teto do editor de campos, 1400, e o vão do meio seguia o da leitura; as duas conferências saíram com esse desenho).
     // Os blocos das colunas continuam montados (não buscam de novo).
     await page.getByRole('button', { name: 'Editar dados' }).click();
