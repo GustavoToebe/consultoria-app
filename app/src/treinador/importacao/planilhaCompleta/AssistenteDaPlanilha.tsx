@@ -7,7 +7,9 @@ import {
   analisarPlanilhaCompleta, confirmarPlanilhaCompleta, esquecerRespostasDaPlanilha, listarAlimentos, listarExercicios,
   previaDaPlanilhaCompleta,
 } from '../../../api/rotas';
-import type { AnaliseDaPlanilha, ConfirmacaoDaPlanilha, PerguntaDaPlanilha, PreviaDaPlanilha, RespostasDaPlanilha } from '../../../api/tipos';
+import type {
+  AnaliseDaPlanilha, ConfirmacaoDaPlanilha, PerguntaDaPlanilha, PreviaDaPlanilha, RespostasDaPlanilha, SituacaoDoAlunoDaPlanilha,
+} from '../../../api/tipos';
 import { TODOS_IGNORADOS, alternarIgnorado, avisoDeVagaAoIgnorar, textoDosIgnoradosSemAmostra, todosIgnorados, type AlunoIgnorado } from '../../../dominio/amostraDaPlanilha';
 import { tipoDoArquivo } from '../../../dominio/assistenteDaImportacao';
 import {
@@ -15,7 +17,7 @@ import {
   aceitarSugestoesDeSuplemento, aceitarTodosOsProvaveis, blocoFicaDeFora, chaveDaLigacao, errosDosProblemas, escolherLigacao, etapasDaPlanilha,
   escolherTipo, filtrarPorNome, frasesDaCriacao, linhasAmbiguas, motivoParaNaoAvancar, nomeRespondidoAntes, opcoesDaPergunta,
   opcoesDoSuplemento, opcoesDoTipoDaAba, pendencias, preencherSugestoes, respostaDoValor, respostasParaApi, respostasSalvasMarcadas, responderNome,
-  AVISO_NOME_DE_ABA_INVALIDO, temNomeDeAbaInvalido,
+  AVISO_NOME_DE_ABA_INVALIDO, avisoDasSituacoes, responderSituacao, rotuloDaSituacao, temNomeDeAbaInvalido,
   responderSuplemento, rotuloDoTipoDeAba, semRespostasSalvas, suplementoRespondidoAntes, textoDaLeitura, textoDaLigacao,
   textoDaPartePulada, textoDasRespostasSalvas, textoDoBloco, textoDoFormato, textoDosAlunosDaAba, tipoDaAba, valorDaResposta,
   type EstadoDasRespostas, type EtapaDaPlanilha, type TipoEscolhido,
@@ -28,6 +30,7 @@ import { Botao } from '../../../ui/Botao';
 import { Cabecalho } from '../../../ui/Cabecalho';
 import { Campo } from '../../../ui/Campo';
 import { Cartao } from '../../../ui/Cartao';
+import { Escolha } from '../../../ui/Escolha';
 import { EscolhaEmFolha } from '../../../ui/EscolhaEmFolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { Alerta, MensagemErro } from '../../../ui/Estados';
@@ -540,18 +543,20 @@ function EtapaDasAbas({ analise, respostas, aoMudar, aoEsquecer, largura }: {
   );
 }
 
-/** Etapa 3: os nomes que pedem resposta (exercícios, alimentos e suplementos), com busca e "aceitar todos". */
+/** Etapa 3: os nomes que pedem resposta (situação dos alunos, exercícios, alimentos e suplementos), com busca e "aceitar todos". */
 function EtapaDosNomes({ analise, respostas, aoMudar, podeBiblioteca, preenchidas }: {
   analise: AnaliseDaPlanilha; respostas: EstadoDasRespostas; aoMudar: (r: EstadoDasRespostas) => void; podeBiblioteca: boolean; preenchidas: number;
 }) {
   const p = pendencias(analise, respostas);
   const exercicios = useCarregar(podeBiblioteca && analise.exercicios.length > 0 ? 'planilha:exercicios' : null, () => listarExercicios());
   const alimentos = useCarregar(podeBiblioteca && analise.alimentos.length > 0 ? 'planilha:alimentos' : null, () => listarAlimentos());
-  const nada = analise.exercicios.length === 0 && analise.alimentos.length === 0 && analise.suplementos.length === 0;
+  const soSituacoes = analise.exercicios.length === 0 && analise.alimentos.length === 0 && analise.suplementos.length === 0;
+  const nada = soSituacoes && analise.situacoes.length === 0;
   return (
     <>
+      {analise.situacoes.length > 0 ? <ListaDeSituacoes analise={analise} respostas={respostas} aoMudar={aoMudar} /> : null}
       {preenchidas > 0 ? <Alerta tom="sucesso" texto={AVISO_PREENCHIDO_AUTOMATICAMENTE} /> : null}
-      {nada ? <Texto>Nenhum nome pede resposta: todos os exercícios e alimentos casaram com a biblioteca ou com a lista da planilha.</Texto> : (
+      {nada || soSituacoes ? (nada ? <Texto>Nenhum nome pede resposta: todos os exercícios e alimentos casaram com a biblioteca ou com a lista da planilha.</Texto> : null) : (
         <>
           <ListaComIcones titulo="Sem resposta vale a regra fixa" itens={[
             { icone: Tag, texto: 'O nome fica como na planilha.' },
@@ -570,6 +575,33 @@ function EtapaDosNomes({ analise, respostas, aoMudar, podeBiblioteca, preenchida
       ) : null}
       {analise.suplementos.length > 0 ? <ListaDeSuplementos analise={analise} respostas={respostas} aoMudar={aoMudar} /> : null}
     </>
+  );
+}
+
+/**
+ * Situação dos alunos (15/12): a palavra que a regra não decide ("Pausado"), agrupada, com Ativo · Inativo e nada marcado.
+ * Sem a escolha os alunos dela não entram: entrar ativo dispararia cobrança e convites; inativo esconderia o aluno.
+ */
+function ListaDeSituacoes({ analise, respostas, aoMudar }: { analise: AnaliseDaPlanilha; respostas: EstadoDasRespostas; aoMudar: (r: EstadoDasRespostas) => void }) {
+  const { cores } = useTema();
+  const aviso = avisoDasSituacoes(analise, respostas);
+  const opcoes: { valor: SituacaoDoAlunoDaPlanilha | null; rotulo: string }[] = [{ valor: 'ATIVO', rotulo: 'Ativo' }, { valor: 'INATIVO', rotulo: 'Inativo' }];
+  return (
+    <Cartao titulo="Situação dos alunos" descricao="A planilha usa estas palavras na situação. Escolha Ativo ou Inativo para cada uma.">
+      {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
+      <Grade gap={VAO_DOS_ITENS} colunas={colunasDosItens(CARTAO_DO_NOME, analise.situacoes.length)}>
+        {analise.situacoes.map((x) => (
+          <View key={x.palavra} style={[estilos.item, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
+            <View style={estilos.textos}>
+              <Texto variante="bloco">{rotuloDaSituacao(x)}</Texto>
+              {respostas.situacoes[x.palavra] ? null : <Texto variante="suave">Falta: definir situação</Texto>}
+            </View>
+            <Escolha descricao={`Situação de “${x.palavra}”`} opcoes={opcoes} valor={respostas.situacoes[x.palavra] ?? null}
+              aoMudar={(v) => aoMudar(responderSituacao(respostas, x.palavra, v))} />
+          </View>
+        ))}
+      </Grade>
+    </Cartao>
   );
 }
 
@@ -675,7 +707,8 @@ function Previa({ previa }: { previa: PreviaDaPlanilha }) {
  */
 function apoioDaPrevia(previa: PreviaDaPlanilha) {
   const pend = previa.pendencias;
-  const pendentes = pend.exerciciosProvaveis + pend.alimentosProvaveis + pend.ligacoesAmbiguas + pend.suplementosSemClassificacao;
+  const pendentes = pend.exerciciosProvaveis + pend.alimentosProvaveis + pend.ligacoesAmbiguas + pend.suplementosSemClassificacao
+    + pend.situacoesSemResposta;
   const validacao = previa.validacaoDosTreinos.erros + previa.validacaoDosTreinos.avisos > 0;
   if (previa.partesPuladas.length === 0 && pendentes === 0 && !validacao) return null;
   return (
@@ -694,6 +727,8 @@ function apoioDaPrevia(previa: PreviaDaPlanilha) {
                 ? [{ icone: Tag, texto: `${pend.exerciciosProvaveis} exercícios e ${pend.alimentosProvaveis} alimentos ficam com o nome da planilha.` }] : []),
               ...(pend.suplementosSemClassificacao > 0 ? [{ icone: Pill, texto: `${pend.suplementosSemClassificacao} suplementos vão para Medicação e ergogênicos.` }] : []),
               ...(pend.ligacoesAmbiguas > 0 ? [{ icone: Ban, texto: `${pend.ligacoesAmbiguas} linhas ambíguas não entram.` }] : []),
+              ...(pend.situacoesSemResposta > 0
+                ? [{ icone: Ban, texto: `${pend.situacoesSemResposta} ${pend.situacoesSemResposta === 1 ? 'situação sem resposta: os alunos dela não entram' : 'situações sem resposta: os alunos delas não entram'}.` }] : []),
             ]} />
           ) : null}
           {pendentes > 0 ? <Texto variante="pequeno">Volte se quiser responder.</Texto> : null}

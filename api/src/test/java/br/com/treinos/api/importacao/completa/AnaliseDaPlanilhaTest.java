@@ -191,7 +191,11 @@ class AnaliseDaPlanilhaTest {
         Analise a = analisar(titulo, List.of());
         assertThat(a.resumo().alunos()).isEqualTo(1);
         assertThat(a.resumo().pesos()).isEqualTo(1);
-        assertThat(a.resumo().alunosInativos()).isEqualTo(1);
+        // 15/12: "Pausado" não é decidido pela regra (era inativo na D7): vira dúvida com a contagem, sem problema na análise.
+        assertThat(a.resumo().alunosInativos()).isZero();
+        assertThat(a.situacoes()).extracting(PlanilhaCompletaDtos.PerguntaDeSituacao::palavra,
+                PlanilhaCompletaDtos.PerguntaDeSituacao::alunos).containsExactly(org.assertj.core.groups.Tuple.tuple("Pausado", 1));
+        assertThat(a.situacoes().toString()).doesNotContain("Pausado");
         assertThat(a.problemas()).isEmpty();
 
         // "nome repetido é anotado e mantido; peso inicial na mesma data do histórico não duplica"

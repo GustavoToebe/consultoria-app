@@ -105,9 +105,8 @@ public final class DiagnosticoDoArquivo {
                     continue;
                 }
                 daAba.add(chave);
-                String situacao = Normalizacao.chaveDoNome(AnaliseDaPlanilha.texto(l, r.coluna(Campo.STATUS)));
-                // Como a montagem (D7): só a palavra de inativo conhecida deixa de gastar vaga; vazio ou desconhecido entra ativo.
-                if (!MontagemDaImportacao.INATIVO.matcher(situacao).matches()) {
+                // Teto superior: só o "não"/"inativo" certo deixa de gastar vaga; a palavra em dúvida pode virar ativo.
+                if (!Boolean.FALSE.equals(MontagemDaImportacao.situacaoDaCelula(LigacaoDeAbas.celula(l, r.coluna(Campo.STATUS))))) {
                     candidatos++;
                 }
             }

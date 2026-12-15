@@ -219,7 +219,7 @@ class FormatoDasAbasTest {
     @Test
     void abaIgnoradaNaoCriaOAluno() {
         RespostasDaPlanilha r = new RespostasDaPlanilha(List.of(new RespostasDaPlanilha.TipoDaAba(2, "IGNORAR")), List.of(),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
         Montagem m = montar(umaAbaPorAluno(), List.of(), null, r);
         assertThat(m.alunosNovos()).extracting(MontagemDaImportacao.AlunoNovo::nome).containsExactly("Ana Fictícia");
     }
