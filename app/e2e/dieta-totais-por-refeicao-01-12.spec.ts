@@ -145,7 +145,8 @@ for (const largura of [1366, 390]) {
           await total.screenshot({ path: path.join(PASTA, `dieta-totais-completo-total-${contexto}-${largura}-${tema}.png`) });
         }
         const selo = total.getByRole('button', { name: 'Parcial: itens sem valor', exact: true });
-        const balao = total.getByTestId('balao-do-selo');
+        // O balão mora num portal fora do cartão (15/12): a busca é na página.
+        const balao = page.getByTestId('balao-do-selo');
         if (largura >= 1366) await selo.hover();
         else await selo.click();
         await expect(balao).toHaveText('Ovo cozido fictício sem fibra.');

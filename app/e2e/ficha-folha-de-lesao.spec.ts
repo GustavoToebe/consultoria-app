@@ -74,8 +74,9 @@ async function motivoDoSalvar(page: Page, folha: Locator, texto: string) {
     await expect(folha.getByText(texto, { exact: true })).toBeVisible();
     return;
   }
-  // Nada escrito solto na folha: a dica só aparece no foco (ou com o mouse), acima do botão e inteira à vista.
-  const dica = folha.getByTestId('dica-do-botao');
+  // Nada escrito solto na folha: a dica só aparece no foco (ou com o mouse), acima do botão e inteira à vista. Desde 15/12
+  // ela mora num portal fora do painel da folha (por isso a busca é na página).
+  const dica = page.getByTestId('dica-do-botao');
   await expect(dica).toHaveCount(0);
   await salvar.focus();
   await expect(dica).toHaveText(texto);

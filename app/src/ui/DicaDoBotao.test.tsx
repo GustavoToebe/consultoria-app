@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
+import { FECHAR_APOS } from './Balao';
 import { DicaDoBotao } from './DicaDoBotao';
 
 /**
@@ -84,6 +85,7 @@ describe('DicaDoBotao', () => {
   });
 
   it('abre no foco, fecha no blur; abre com o mouse e não com o toque; o Esc dispensa sem tirar o foco', () => {
+    jest.useFakeTimers();
     RN.Platform.OS = 'web';
     const raiz = montar(MOTIVO);
     const env = () => envoltorio(raiz)!;
@@ -96,7 +98,11 @@ describe('DicaDoBotao', () => {
     expect(dicaAberta(raiz)).toBe(false);
     Renderer.act(() => env().props.onPointerEnter({ nativeEvent: { pointerType: 'mouse' } }));
     expect(dicaAberta(raiz)).toBe(true);
+    // O mouse que sai tem um instante para chegar ao balão (15/12, a dica mora num portal): fecha depois dele.
     Renderer.act(() => env().props.onPointerLeave());
+    expect(dicaAberta(raiz)).toBe(true);
+    Renderer.act(() => { jest.advanceTimersByTime(FECHAR_APOS); });
     expect(dicaAberta(raiz)).toBe(false);
+    jest.useRealTimers();
   });
 });
