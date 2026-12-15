@@ -3,10 +3,10 @@ id: nov-2026-12-modo-simples-do-editor
 data: 2026-12-03
 titulo: "Modo Simples: uma linha por exercício no treino"
 tipo: novidade
-destaque: true
+destaque: false
 area: Treino
 para: []
-status: rascunho
+status: publicado
 resumo: "O editor de treino ganhou o modo Simples: cada exercício numa linha com séries, repetições e descanso, para montar treinos rápido."
 prs: [135]
 ---

@@ -6,7 +6,7 @@ tipo: correcao
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "Ao renovar ou copiar a pasta para outro período, vai junto o que você alterou e ainda não publicou; e o editor avisa quando outro plano da pasta ficou sem publicar."
 prs: [209]
 ---

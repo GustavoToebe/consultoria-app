@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Contratos
 para: [CONTRATO_LER]
-status: rascunho
+status: publicado
 resumo: "Os modelos de contrato ganharam um editor com formatação e importação de arquivo do Word, e o PDF do contrato abre na própria tela."
 link: /treinador/contratos
 prs: [198, 204]

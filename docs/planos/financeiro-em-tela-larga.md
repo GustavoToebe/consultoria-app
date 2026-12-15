@@ -1,5 +1,7 @@
 # Financeiro em tela larga (só app)
 
+> Substituído em 14/12 pelo modal (ver [cobrancas-redesenho-14-12.md](cobrancas-redesenho-14-12.md)): o painel fixo das Cobranças (D3) saiu; Planos e Lançamentos não mudaram.
+
 Situação: Entregue (commit `96077067`, só local; sem push) · Onde: `main` · Atualizado: 23/11/2026
 
 ## Objetivo

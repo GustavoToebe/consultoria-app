@@ -203,7 +203,7 @@ export function FolhaDoLote({ itens, aoTirar, aoRegistrar, aoTrocar, aoFechar }:
         {erro && !confirmando ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
       </View>
       <PainelConfirmacao visivel={confirmando} titulo={`${rotuloDoEnvio}?`}
-        mensagem={`Cada cobrança recebe a baixa de ${data}, forma ${rotuloDaForma(forma)}. Soma dos valores: ${centavosParaTela(total)}. Para desfazer, é uma a uma, na folha da cobrança.`}
+        mensagem={`Cada cobrança recebe a baixa de ${data}, forma ${rotuloDaForma(forma)}. Soma dos valores: ${centavosParaTela(total)}. Para desfazer, é uma a uma, no modal da cobrança.`}
         rotuloConfirmar={rotuloDoEnvio} rotuloCancelar="Voltar" carregando={enviando}
         aoConfirmar={enviar} aoCancelar={() => { setConfirmando(false); setErro(null); }}>
         {erro && confirmando ? (

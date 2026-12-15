@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Treino
 para: []
-status: rascunho
+status: publicado
 resumo: "No Top set, o aluno recebe a sugestão de carga com base na série que acabou de fazer, numa faixa que você define em % ou em kg."
 prs: [178, 180, 197]
 ---

@@ -1,116 +1,24 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { erroApi } from './api-falsa';
+import { abrir, COM_FINANCEIRO, janela, PUBLICADAS, RASCUNHO, servidorDasNovidades, titulo } from './novidades-apoio';
 
 /**
- * Novidades do painel (página, selo do menu e janela de entrada) com as novidades FICTÍCIAS do build do e2e
- * (`EXPO_PUBLIC_NOVIDADES_FICTICIAS=1`, `src/novidades/ficticias.ts`) e o estado "já vi" em memória, como o servidor:
- * `GET /novidades/estado`, `POST /novidades/vistas {ids}` e `POST /novidades/adiar` devolvem o estado atualizado.
+ * Página "Novidades" do treinador e o selo do menu, com as novidades FICTÍCIAS do build do e2e (`src/novidades/ficticias.ts`:
+ * em dezembro de 2026 Agenda e Pix (novidades) e Treino (melhoria); em novembro a correção da Dieta). A janela de entrada
+ * fica em `novidades-janela.spec.ts`. Largo (1280): filtros com contagem na coluna da esquerda; 1920: também "Neste mês" à
+ * direita; 390: a barra de sempre, com o botão "Filtros".
  */
-const COM_FINANCEIRO = [...PERMISSOES_TREINADOR, 'FINANCEIRO_LER', 'AGENDA_LER'];
-const PUBLICADAS = ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix', 'nov-teste-treino-rapido', 'nov-teste-correcao-dieta'];
-const RASCUNHO = 'Rascunho fictício que não aparece';
-
-function servidorDasNovidades(inicial: { vistas?: string[]; adiadoHoje?: boolean } = {}) {
-  const estado = { vistas: new Set(inicial.vistas ?? []), adiadoHoje: inicial.adiadoHoje ?? false };
-  const enviadas: string[][] = [];
-  let adiamentos = 0;
-  let leituras = 0;
-  const responder = (route: Route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ vistas: [...estado.vistas], adiadoHoje: estado.adiadoHoje }) });
-  const api: RespostasApi = {
-    'GET /novidades/estado': (_p: PedidoFalso, route: Route) => { leituras += 1; return responder(route); },
-    'POST /novidades/vistas': (p: PedidoFalso, route: Route) => {
-      const ids = (p.corpo as { ids: string[] }).ids;
-      enviadas.push(ids);
-      for (const id of ids) estado.vistas.add(id);
-      return responder(route);
-    },
-    'POST /novidades/adiar': (_p: PedidoFalso, route: Route) => {
-      adiamentos += 1;
-      estado.adiadoHoje = true;
-      return responder(route);
-    },
-  };
-  return { api, estado, enviadas, adiamentos: () => adiamentos, leituras: () => leituras };
-}
-
-async function abrir(page: Page, largura: number, caminho: string, api: RespostasApi, permissoes = COM_FINANCEIRO, altura = largura < 768 ? 844 : 800) {
-  await page.setViewportSize({ width: largura, height: altura });
-  const simulada = await simularApi(page, { ...(await sessao(page, TREINADOR, { permissoes })), 'GET /inscricoes': { corpo: { itens: [], total: 0 } }, ...api });
-  await page.goto(caminho);
-  return simulada;
-}
-
-const janela = (page: Page) => page.getByRole('dialog', { name: 'Novidades' });
-
-/** Recarrega e espera o app ler o estado de novo e redesenhar a Ajuda: só então "a janela não abriu" quer dizer algo. */
-async function recarregarSemJanela(page: Page, leituras: () => number) {
-  const antes = leituras();
-  await page.reload();
-  await expect.poll(leituras).toBeGreaterThan(antes);
-  await expect(page.getByRole('heading', { level: 1, name: 'Ajuda', exact: true })).toBeVisible();
-  await expect(page.getByRole('menubar').first()).toBeVisible();
-  await expect(janela(page)).toHaveCount(0);
-}
-const titulo = (page: Page) => page.getByRole('heading', { level: 1, name: 'Novidades', exact: true });
+const HOJE = new Date('2026-12-10T15:00:00Z');
+const busca = (page: Page) => page.getByRole('searchbox', { name: 'Buscar nas novidades' }).or(page.getByRole('textbox', { name: 'Buscar nas novidades' })).first();
+const cartao = (page: Page, id: string) => page.getByTestId(`novidade-${id}`);
+const pontos = (page: Page) => page.getByRole('img', { name: 'Não vista' });
+const lateral = (page: Page) => page.getByTestId('filtros-das-novidades');
+const filtro = (page: Page, nome: string | RegExp) => lateral(page).getByRole('button', { name: nome, exact: typeof nome === 'string' });
+const bloco = (page: Page) => page.getByTestId('bloco-das-novidades');
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
-    test('janela de entrada: um destaque por vez, ordem, "e mais" e "Ver amanhã" não reabre', async ({ page }) => {
-      const servidor = servidorDasNovidades();
-      const { naoTratadas, errosDaPagina } = await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      await expect(janela(page)).toBeVisible();
-      await expect(janela(page).getByText('1 de 2')).toBeVisible();
-      await expect(janela(page).getByText('Agenda fictícia com lembretes')).toBeVisible();
-      await expect(janela(page).getByText('E mais 2 melhorias e correções')).toBeVisible();
-      await expect(page.getByText(RASCUNHO)).toHaveCount(0);
-      await janela(page).getByRole('button', { name: 'Próxima' }).click();
-      await expect(janela(page).getByText('2 de 2')).toBeVisible();
-      await expect(janela(page).getByText('Cobrança fictícia por Pix')).toBeVisible();
-      await janela(page).getByRole('radio', { name: 'Mais antiga' }).click();
-      await expect(janela(page).getByText('1 de 2')).toBeVisible();
-      await expect(janela(page).getByText('Cobrança fictícia por Pix')).toBeVisible();
-
-      await janela(page).getByRole('button', { name: 'Ver amanhã' }).click();
-      await expect(janela(page)).toHaveCount(0);
-      await expect.poll(servidor.adiamentos).toBe(1);
-      await recarregarSemJanela(page, servidor.leituras);
-      expect(naoTratadas).toEqual([]);
-      expect(errosDaPagina).toEqual([]);
-    });
-
-    test('janela: Esc vale "Ver amanhã" e "Já vi" marca os destaques', async ({ page }) => {
-      const servidor = servidorDasNovidades();
-      await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      await expect(janela(page)).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(janela(page)).toHaveCount(0);
-      await expect.poll(servidor.adiamentos).toBe(1);
-
-      // Outro dia (sem o adiamento): "Já vi" marca as duas e a janela não volta.
-      servidor.estado.adiadoHoje = false;
-      await page.reload();
-      await expect(janela(page)).toBeVisible();
-      await janela(page).getByRole('button', { name: 'Já vi as 2 novidades' }).click();
-      await expect(janela(page)).toHaveCount(0);
-      await expect.poll(() => servidor.enviadas.flat().sort()).toEqual(['nov-teste-agenda-nova', 'nov-teste-financeiro-pix']);
-      servidor.estado.adiadoHoje = false;
-      await recarregarSemJanela(page, servidor.leituras);
-    });
-
-    test('sem a permissão do `para`, a novidade do financeiro não aparece', async ({ page }) => {
-      const servidor = servidorDasNovidades();
-      await abrir(page, largura, '/treinador/ajuda', servidor.api, PERMISSOES_TREINADOR);
-      await expect(janela(page).getByText('Agenda fictícia com lembretes')).toBeVisible();
-      await expect(janela(page).getByText(/de 2/)).toHaveCount(0);
-      await expect(janela(page).getByText('Cobrança fictícia por Pix')).toHaveCount(0);
-      await janela(page).getByRole('button', { name: 'Ver todas as novidades' }).click();
-      await expect(titulo(page)).toBeVisible();
-      await expect(page.getByText('Editor de treino fictício mais rápido')).toBeVisible();
-      await expect(page.getByText('Cobrança fictícia por Pix')).toHaveCount(0);
-      await expect(page.getByText(RASCUNHO)).toHaveCount(0);
-    });
-
     test('página: por mês, busca, filtro vazio e "Ler mais" com vídeo, capítulo e "Abrir no app"', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       const { errosDaPagina } = await abrir(page, largura, '/treinador/novidades', servidor.api);
@@ -119,11 +27,10 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { name: 'Novembro de 2026' })).toBeVisible();
       await expect(page.getByText(RASCUNHO)).toHaveCount(0);
 
-      const busca = page.getByRole('searchbox', { name: 'Buscar nas novidades' }).or(page.getByRole('textbox', { name: 'Buscar nas novidades' })).first();
-      await busca.fill('calorias');
+      await busca(page).fill('calorias');
       await expect(page.getByText('Correção fictícia na dieta')).toBeVisible();
       await expect(page.getByText('Agenda fictícia com lembretes')).toHaveCount(0);
-      await busca.fill('palavra-que-nao-existe');
+      await busca(page).fill('palavra-que-nao-existe');
       await expect(page.getByText('Nenhuma novidade encontrada')).toBeVisible();
       await page.getByRole('button', { name: 'Limpar busca e filtros' }).click();
       await expect(page.getByText('Agenda fictícia com lembretes')).toBeVisible();
@@ -140,16 +47,34 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('"Ler mais" abre no mesmo cartão (e marca como vista) e "Mostrar menos" fecha', async ({ page }) => {
+      const servidor = servidorDasNovidades({ adiadoHoje: true });
+      await abrir(page, largura, '/treinador/novidades', servidor.api);
+      const treino = cartao(page, 'nov-teste-treino-rapido');
+      await treino.getByRole('button', { name: 'Ler mais: Editor de treino fictício mais rápido' }).click();
+      await expect(treino.getByText('Corpo fictício da melhoria.')).toBeVisible();
+      // Vídeo fora do YouTube: abre fora do app, sem player embutido.
+      await expect(treino.getByRole('button', { name: 'Abrir vídeo: Editor de treino fictício mais rápido' })).toBeVisible();
+      await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-treino-rapido');
+      await treino.getByRole('button', { name: 'Mostrar menos: Editor de treino fictício mais rápido' }).click();
+      await expect(treino.getByText('Corpo fictício da melhoria.')).toHaveCount(0);
+      await expect(treino.getByRole('button', { name: 'Ler mais: Editor de treino fictício mais rápido' })).toBeVisible();
+    });
+
     test('selo do menu conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
       if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
       await page.goto('/treinador/novidades');
       await expect(titulo(page)).toBeVisible();
+      // A de novembro fica abaixo da dobra: ela ainda tem o ponto e o selo do topo ainda conta (o 0 abaixo testa algo).
+      await expect(page.getByTestId('nao-vista-nov-teste-correcao-dieta')).toHaveCount(1);
+      await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toBeVisible();
       await page.getByRole('button', { name: 'Marcar todas como vistas' }).click();
       await expect.poll(() => [...new Set(servidor.enviadas.flat())].sort()).toEqual([...PUBLICADAS].sort());
       await expect(page.getByText('Você já viu todas.')).toBeVisible();
-      await expect(page.getByText('Novo', { exact: true })).toHaveCount(0);
+      await expect(pontos(page)).toHaveCount(0);
+      await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toHaveCount(0);
       if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades', exact: true })).toBeVisible();
     });
 
@@ -160,18 +85,172 @@ for (const largura of [390, 1280]) {
       await expect(titulo(page)).toBeVisible();
       await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-agenda-nova');
       expect(servidor.enviadas.flat()).not.toContain('nov-teste-correcao-dieta');
-      await page.getByTestId('novidade-nov-teste-correcao-dieta').scrollIntoViewIfNeeded();
+      await cartao(page, 'nov-teste-correcao-dieta').scrollIntoViewIfNeeded();
       await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-correcao-dieta');
     });
 
-    test('estado do servidor fora do ar: a página lista sem "Novo" e sem janela', async ({ page }) => {
+    test('`?filtro=nao-vistas` (o "+N" da janela) abre já em "Só não vistas" e a lista não encolhe enquanto as novidades contam como vistas', async ({ page }) => {
+      const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
+      await abrir(page, largura, '/treinador/novidades?filtro=nao-vistas', servidor.api);
+      await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+      await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(1);
+      await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+      await expect(cartao(page, 'nov-teste-financeiro-pix')).toHaveCount(0);
+      if (largura >= 1024) await expect(filtro(page, 'Só não vistas: 2')).toHaveAttribute('aria-pressed', 'true');
+      else await expect(page.getByText('Só não vistas', { exact: true })).toBeVisible();
+      // O Treino aparece e conta como visto: o ponto some, o cartão fica.
+      await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-treino-rapido');
+      await expect(page.getByTestId('nao-vista-nov-teste-treino-rapido')).toHaveCount(0);
+      await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+    });
+
+    test('estado do servidor fora do ar: a página lista sem pontos, sem "Marcar todas" e sem "Só não vistas"', async ({ page }) => {
       const { errosDaPagina } = await abrir(page, largura, '/treinador/novidades', { 'GET /novidades/estado': erroApi(500, 'Falha.') });
       await expect(titulo(page)).toBeVisible();
       await expect(page.getByText('Agenda fictícia com lembretes')).toBeVisible();
-      await expect(page.getByText('Novo', { exact: true })).toHaveCount(0);
+      await expect(pontos(page)).toHaveCount(0);
+      await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Marcar todas como vistas' })).toHaveCount(0);
+      if (largura >= 1024) {
+        await expect(filtro(page, 'Novidade: 2')).toBeVisible();
+        await expect(filtro(page, /^Só não vistas/)).toHaveCount(0);
+      } else {
+        await page.getByRole('button', { name: 'Filtros, nenhum ligado' }).click();
+        const painel = page.getByRole('dialog', { name: 'Filtros das novidades' });
+        await expect(painel.getByRole('radio', { name: /^Melhoria/ })).toBeVisible();
+        await expect(painel.getByRole('radio', { name: /^Só não vistas/ })).toHaveCount(0);
+      }
       await expect(janela(page)).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
     });
   });
 }
+
+test.describe('1280 px: filtros na coluna da esquerda', () => {
+  test('Tipo e Área com contagem: tocar filtra, a contagem das outras facetas reage e tocar de novo desliga', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api);
+    await expect(titulo(page)).toBeVisible();
+    // Sem coluna "Neste mês" em 1280 (o arranjo completo pede 1304 px de área).
+    await expect(page.getByTestId('neste-mes')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Filtros,/ })).toHaveCount(0);
+    for (const nome of ['Novidade: 2', 'Melhoria: 1', 'Correção: 1', 'Agenda: 1', 'Dieta: 1', 'Financeiro: 1', 'Treino: 1']) {
+      await expect(filtro(page, nome)).toHaveAttribute('aria-pressed', 'false');
+    }
+
+    await filtro(page, 'Novidade: 2').click();
+    await expect(filtro(page, 'Novidade: 2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+    await expect(cartao(page, 'nov-teste-financeiro-pix')).toBeVisible();
+    await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(0);
+    for (const nome of ['Agenda: 1', 'Financeiro: 1', 'Dieta: 0', 'Treino: 0']) await expect(filtro(page, nome)).toBeVisible();
+
+    // Área junto do tipo: a contagem dos tipos passa a valer dentro da área.
+    await filtro(page, 'Agenda: 1').click();
+    await expect(cartao(page, 'nov-teste-financeiro-pix')).toHaveCount(0);
+    for (const nome of ['Novidade: 1', 'Melhoria: 0', 'Correção: 0']) await expect(filtro(page, nome)).toBeVisible();
+
+    // Tocar de novo desliga.
+    await filtro(page, 'Novidade: 1').click();
+    await expect(filtro(page, 'Novidade: 1')).toHaveAttribute('aria-pressed', 'false');
+    await lateral(page).getByRole('button', { name: 'Limpar filtros aplicados' }).click();
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toBeVisible();
+    await expect(lateral(page).getByRole('button', { name: 'Limpar filtros aplicados' })).toHaveCount(0);
+  });
+
+  test('a busca fica no topo da coluna e as contagens seguem a busca', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api);
+    const campo = lateral(page).getByRole('searchbox', { name: 'Buscar nas novidades' }).or(lateral(page).getByRole('textbox', { name: 'Buscar nas novidades' })).first();
+    await campo.fill('calorias');
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toBeVisible();
+    await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+    for (const nome of ['Correção: 1', 'Novidade: 0', 'Dieta: 1', 'Agenda: 0']) await expect(filtro(page, nome)).toBeVisible();
+  });
+
+  test('"Só não vistas" + "Marcar todas como vistas": a lista não encolhe, porque o filtro segue a foto', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 480);
+    await filtro(page, 'Só não vistas: 2').click();
+    await expect(filtro(page, 'Só não vistas: 2')).toHaveAttribute('aria-pressed', 'true');
+    // A Dieta está abaixo da dobra: ainda não vista, então o botão está ligado.
+    await expect(page.getByTestId('nao-vista-nov-teste-correcao-dieta')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Marcar todas como vistas' }).click();
+    await expect(pontos(page)).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(1);
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(1);
+    await expect(filtro(page, 'Só não vistas: 2')).toBeVisible();
+  });
+
+  test('"Só não vistas": filtra pela foto de quando foi ligado; a lista não encolhe ao rolar', async ({ page }) => {
+    // Janela baixa e as duas de cima já vistas: Treino e Dieta ficam não vistas até rolar.
+    const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 480);
+    await filtro(page, 'Só não vistas: 2').click();
+    await expect(filtro(page, 'Só não vistas: 2')).toHaveAttribute('aria-pressed', 'true');
+    await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(1);
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(1);
+
+    await cartao(page, 'nov-teste-correcao-dieta').scrollIntoViewIfNeeded();
+    await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-correcao-dieta');
+    await expect(page.getByTestId('nao-vista-nov-teste-correcao-dieta')).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toBeVisible();
+
+    // Ao rolar, Treino e Dieta apareceram e já contam como vistas: não sobra o que marcar (o botão fica desligado, como sempre)
+    // e a lista não encolhe, porque o filtro segue a foto de quando foi ligado.
+    await expect(page.getByRole('button', { name: 'Marcar todas como vistas' })).toBeDisabled();
+    await expect(pontos(page)).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(1);
+    await expect(filtro(page, 'Só não vistas: 2')).toBeVisible();
+
+    // Desligar e ligar de novo tira outra foto: agora não sobra nenhuma.
+    await filtro(page, 'Só não vistas: 2').click();
+    await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(1);
+    await filtro(page, 'Só não vistas: 0').click();
+    await expect(page.getByText('Nenhuma novidade encontrada')).toBeVisible();
+  });
+});
+
+test('1920 px: "Neste mês" mostra o mês de hoje por tipo e tocar num número filtra', async ({ page }) => {
+  await page.clock.setFixedTime(HOJE);
+  const servidor = servidorDasNovidades({ adiadoHoje: true });
+  await abrir(page, 1920, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 1080);
+  const mes = page.getByTestId('neste-mes');
+  await expect(mes.getByRole('heading', { name: 'Neste mês' })).toBeVisible();
+  await expect(mes.getByText('Dezembro de 2026')).toBeVisible();
+  await expect(mes.getByRole('button', { name: 'Filtrar por novidades: 2 neste mês', exact: true })).toBeVisible();
+  await expect(mes.getByRole('button', { name: 'Filtrar por melhorias: 1 neste mês', exact: true })).toBeVisible();
+  // A correção é de novembro: zero no mês, sem botão (não há o que filtrar).
+  await expect(mes.getByText('0 correções', { exact: true })).toBeVisible();
+  await expect(mes.getByRole('button', { name: /correções/ })).toHaveCount(0);
+
+  await mes.getByRole('button', { name: 'Filtrar por melhorias: 1 neste mês' }).click();
+  await expect(mes.getByRole('button', { name: 'Filtrar por melhorias: 1 neste mês' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(filtro(page, 'Melhoria: 1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+  await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+  await mes.getByRole('button', { name: 'Filtrar por melhorias: 1 neste mês' }).click();
+  await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+});
+
+test('390 px: sem coluna lateral; "Filtros" abre o painel com Tipo, Área e "Só não vistas"', async ({ page }) => {
+  await page.clock.setFixedTime(HOJE);
+  const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
+  await abrir(page, 390, '/treinador/novidades', servidor.api);
+  await expect(titulo(page)).toBeVisible();
+  await expect(lateral(page)).toHaveCount(0);
+  await expect(page.getByTestId('neste-mes')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filtros, nenhum ligado' }).click();
+  const painel = page.getByRole('dialog', { name: 'Filtros das novidades' });
+  await expect(painel.getByRole('radio', { name: 'Novidade, 2' })).toBeVisible();
+  await expect(painel.getByRole('radio', { name: 'Dieta, 1' })).toBeVisible();
+  await painel.getByRole('radio', { name: /^Só não vistas, / }).click();
+  await painel.getByRole('button', { name: /^Mostrar / }).click();
+  await expect(page.getByText('Só não vistas', { exact: true })).toBeVisible();
+  await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
+  await expect(cartao(page, 'nov-teste-financeiro-pix')).toHaveCount(0);
+  // A Dieta começa bem abaixo da dobra: estava na foto, com certeza.
+  await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(1);
+});

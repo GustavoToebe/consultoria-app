@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Geral
 para: []
-status: rascunho
+status: publicado
 resumo: "Em monitores largos, as telas do painel ocupam toda a área ao lado do menu, sem faixas vazias embaixo das colunas."
 link: /treinador
 prs: [186, 187, 189, 201, 205]

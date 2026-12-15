@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "O cartão Aniversários do Início ganhou o botão Dar parabéns, que abre o WhatsApp com a mensagem pronta."
 link: /treinador
 prs: [161, 162, 170]

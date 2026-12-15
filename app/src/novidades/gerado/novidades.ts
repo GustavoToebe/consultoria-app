@@ -3,11 +3,29 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
-    "titulo": "Atualizações recorrentes dentro da pasta do aluno",
+    "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
     "tipo": "novidade",
-    "destaque": false,
+    "destaque": true,
     "area": "Alunos",
     "para": [],
     "status": "publicado",
@@ -16,6 +34,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A atualização do período vira uma lista de itens, cada um com sua frequência: a cada N semanas, todo mês, data avulsa ou no fim do período.",
     "corpo": "Em vez de uma caixa única, a pasta tem uma lista de atualizações.\n\n- Cada item tem o questionário e a frequência própria.\n- Em Marca › Acompanhamento você define a lista padrão que novas pastas já recebem.\n- As atualizações antigas continuam na ocorrência principal.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-cobrancas-modal-e-selecao",
+    "data": "2026-12-14",
+    "titulo": "Cobranças mais fáceis: abra uma cobrança em tela cheia e aja nas selecionadas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A cobrança abre num modal com a linha do tempo e as ações agrupadas, e a lista ganha barra de seleção e o menu ⋯ em cada linha.",
+    "corpo": "Em Financeiro › Cobranças:\n\n- **Modal da cobrança:** toque numa cobrança para ver a linha do tempo (emissão, vencimento, lembretes e pagamento) e as ações juntas: registrar pagamento, cobrar pelo WhatsApp, gerar link, mudar vencimento e as demais em \"Mais ações\". Use as setas para passar para a cobrança vizinha.\n- **Barra de seleção:** marque várias cobranças e veja a contagem, a soma e as ações do lote à vista.\n- **Menu ⋯ na linha:** as ações mais usadas ficam no fim de cada linha, sem abrir a cobrança.\n- No celular, a barra e as linhas foram refeitas para caber sem sobra.",
     "prs": []
   },
   {
@@ -46,7 +82,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
-    "resumo": "O item da dieta aceita medida caseira (\\\"4 colheres de sopa (100 g)\\\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
+    "resumo": "O item da dieta aceita medida caseira (\"4 colheres de sopa (100 g)\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
     "corpo": "A dieta ficou mais natural de montar e de ler.\n\n- **Medida caseira:** escolha \"colher de sopa\", \"unidade\", \"fatia\" e o aluno vê também o peso em gramas.\n- **Biblioteca:** cada alimento guarda suas medidas caseiras, para reaproveitar em qualquer dieta.\n- **Substitutos:** ao mudar a quantidade do item, os substitutos acompanham e mostram a quantidade equivalente; sem dados de nutrição, mostram \"—\".\n- Dietas antigas continuam como estavam.",
     "prs": []
   },
@@ -65,6 +101,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "Um cartão e um item no menu lateral ensinam a instalar o app no celular ou no computador, e uma barra avisa quando existe uma versão nova.",
     "corpo": "Quem usa o app pelo navegador pode instalá-lo como um aplicativo, sem passar pela loja.\n\n- O cartão \"Instalar o app\" e o item no menu lateral mostram o passo a passo do seu aparelho.\n- Quando sai uma versão nova, uma barra avisa e deixa você atualizar quando for conveniente, sem perder o que estava preenchido.\n- Para o aluno, a barra não aparece durante o treino.",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-novidades-pagina-de-leitura",
+    "data": "2026-12-14",
+    "titulo": "Novidades redesenhadas: filtros na lateral e uma novidade por vez ao entrar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A página de novidades ganhou filtros com contagem, linha do tempo por mês e dia e o botão Ler mais. A janela de entrada mostra uma novidade por vez.",
+    "corpo": "Na página de novidades, os filtros de tipo e área ficam numa coluna ao lado, com a contagem de cada um e a opção \"Só não vistas\". As novidades aparecem por mês e por dia, com selo colorido por tipo, e o texto completo abre em \"Ler mais\". Em telas largas, o card \"Neste mês\" resume quantas novidades, melhorias e correções saíram.\n\nNa janela ao entrar, você vê uma novidade por vez e navega pelas setas, pelas bolinhas ou pelo teclado. \"Lembrar amanhã\" e \"Entendi\" funcionam como antes.",
+    "prs": [
+      283
+    ]
   },
   {
     "id": "nov-2026-12-telas-mais-rapidas",
@@ -126,7 +180,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "No editor de treino, \\\"Adicionar à biblioteca\\\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \\\"Observação\\\" passa a contar também o comentário geral.",
+    "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
     "prs": []
   },
@@ -147,14 +201,361 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-ajuda-e-termos",
+    "data": "2026-12-11",
+    "titulo": "Tutorial ao lado da tela e termos mais fáceis de ler",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/ajuda",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O tutorial agora abre num painel ao lado, sem tapar a tela, e lembra em que passo você parou. Termos e privacidade ganharam índice e coluna de leitura.",
+    "corpo": "- **Tutorial:** painel à direita no computador (embaixo no celular), com os passos, \"Ver detalhes\" e destaque do lugar na tela. Fechar guarda o passo; reabrir pela Ajuda oferece continuar.\n- **Ajuda:** as perguntas ocupam a largura da tela e o índice acompanha a rolagem.\n- **Termos e privacidade:** um documento por vez, texto em coluna de leitura, índice ao lado e Baixar PDF. O texto jurídico não mudou.",
+    "prs": [
+      264,
+      268,
+      270,
+      271
+    ]
+  },
+  {
+    "id": "nov-2026-12-aparencia-fontes-e-layouts",
+    "data": "2026-12-11",
+    "titulo": "Mais fontes para a marca e editor de layout reorganizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Configurações",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/layouts",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A marca ganhou quatro fontes novas para o nome (Elegante, Arredondada, Futurista e Quadrinhos), e o editor de layouts mostra mensagem, prévia e tags lado a lado.",
+    "corpo": "- **Marca:** quatro fontes novas para o nome da consultoria.\n- **Aparência e Marca:** grades de opções sem buracos, alinhadas em qualquer tamanho de tela.\n- **Layouts:** mensagem, prévia e tags lado a lado; as tags ficam destacadas no texto e a prévia do WhatsApp mostra negrito, itálico e tachado.",
+    "prs": [
+      228,
+      244,
+      259
+    ]
+  },
+  {
+    "id": "nov-2026-12-colar-plano-de-pdf-ou-docs",
+    "data": "2026-12-11",
+    "titulo": "Cole o treino, a dieta ou a mobilidade de um PDF ou do Google Docs",
+    "tipo": "novidade",
+    "destaque": true,
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Nos editores de treino, dieta e mobilidade, o botão Colar (Docs / PDF) transforma o texto copiado de outro documento num plano pronto para revisar.",
+    "corpo": "Tem planos antigos em PDF ou no Google Docs? Copie o texto e cole no editor.\n\n- **Treino:** lê exercícios, séries e repetições, inclusive no formato \"aquecimento, preparação e válidas\".\n- **Dieta:** lê refeições com horário, alimentos com a quantidade, substituições (\"Ou:\"), orientações e água. O alimento com o mesmo nome da sua biblioteca já entra com as calorias e os macros; os outros entram sem valor, para você completar.\n- **Mobilidade:** lê seções, itens, prescrição e link de vídeo.\n\nAntes de trazer, você vê a prévia do que foi lido. Tudo entra como rascunho, com **Desfazer**, e nada é publicado sozinho. O texto colado não sai do seu aparelho.\n\nTambém dá para trazer a dieta direto de um PDF e a importação assistida passou a ler, sem IA, PDFs de formatos que ela já conhece.",
+    "prs": [
+      221,
+      235,
+      239
+    ]
+  },
+  {
+    "id": "nov-2026-12-contratos-pdf-e-colar",
+    "data": "2026-12-11",
+    "titulo": "Modelo de contrato a partir de PDF ou de texto colado",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Contratos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/contratos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Além do Word, o modelo de contrato pode ser importado de um PDF ou criado colando o texto. As tags conhecidas são reconhecidas sozinhas.",
+    "corpo": "Arquivos de até 1 MB. O texto vira o modelo, e você confere antes de usar.",
+    "prs": [
+      262
+    ]
+  },
+  {
+    "id": "nov-2026-12-dieta-total-e-lista-de-compras",
+    "data": "2026-12-11",
+    "titulo": "Total do dia em cartões, resumo da semana e lista de compras em duas colunas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O Total do dia da dieta mostra calorias, proteína, carboidrato, gordura e fibra em cinco cartões, e a lista de compras do editor ficou em duas colunas.",
+    "corpo": "- **Total do dia** em cinco cartões: Calorias, Proteína, Carboidrato, Gordura e Fibra, com \"parcial\" quando falta valor em algum item.\n- **Resumo da semana** da dieta com refeições, itens e a média de kcal por dia.\n- Selos com o número de refeições, itens e opções.\n- **Lista de compras** com as opções das refeições à esquerda e a lista à direita. Ao trocar uma opção, o que mudou na lista fica destacado por um instante.",
+    "prs": [
+      269,
+      277,
+      279
+    ]
+  },
+  {
+    "id": "nov-2026-12-editores-de-plano",
+    "data": "2026-12-11",
+    "titulo": "Editores de treino, dieta e mobilidade mais organizados",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Troque entre treino, dieta e mobilidade da mesma pasta pelo topo do editor, sem recarregar a tela, e veja o resumo da semana do treino.",
+    "corpo": "- **Treino · Dieta · Mobilidade** no topo do editor: troca de plano da mesma pasta sem piscar a tela. Se houver algo não salvo, o app pergunta antes.\n- **Resumo da semana** no treino: sessões, exercícios, séries de trabalho por grupo muscular, séries por tipo e minutos de cardio.\n- Contagens em selos no resumo e no cabeçalho de cada sessão.\n- Os editores abrem com as linhas recolhidas; tocar numa pendência abre o campo que falta.\n- Painéis laterais que recolhem e a área de trabalho que vai até o fim da janela.\n- A mobilidade ganhou a mesma validação do treino, com \"ir ao campo\" em cada problema.\n- Uma janela só para **Sair sem salvar?** em todos os editores, com **Salvar e sair** como opção principal.",
+    "prs": [
+      218,
+      245,
+      251,
+      256,
+      267,
+      272,
+      273,
+      276,
+      280
+    ]
+  },
+  {
+    "id": "nov-2026-12-equipe-e-perfis",
+    "data": "2026-12-11",
+    "titulo": "Convite de equipe por link com código no e-mail e perfis em página própria",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Equipe",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/equipe",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O convite de equipe voltou a ter link para compartilhar, e quem aceita confirma o e-mail com um código de 6 dígitos. Editar perfil de acesso abre numa página própria.",
+    "corpo": "- **Convite de equipe:** copie ou compartilhe o link; ao aceitar, a pessoa recebe um código de 6 dígitos no e-mail convidado.\n- **Editar perfil:** página própria, com a matriz de permissões alinhada, índice das seções e selo em todo dado sensível.\n- **Suporte:** quando você pedir ajuda, nosso suporte pode entrar na sua conta por um acesso temporário. Tudo o que ele fizer fica registrado na Auditoria como \"Suporte da Central\".",
+    "prs": [
+      214,
+      217,
+      238
+    ]
+  },
+  {
+    "id": "nov-2026-12-estabilidade-e-preparacao",
+    "data": "2026-12-11",
+    "titulo": "Correções de estabilidade",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Ajustes internos para o app do celular receber as atualizações sem reinstalar e a base para atualizações em mais de um momento da pasta.",
+    "corpo": "- O app do celular volta a receber as correções automáticas sem precisar instalar de novo.\n- Preparamos a base para a pasta ter atualizações em mais de um momento (por exemplo, uma curta toda semana e a completa no fim). O jeito de configurar chega numa próxima novidade.",
+    "prs": [
+      230,
+      236,
+      242,
+      255
+    ]
+  },
+  {
+    "id": "nov-2026-12-ficha-do-aluno",
+    "data": "2026-12-11",
+    "titulo": "Foto de perfil com ajuste e envio do acesso mais fácil",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na ficha do aluno, a foto abre grande e pode ser trocada com recorte e zoom. O cartão Acesso ao app tem Copiar mensagem e Enviar no WhatsApp lado a lado.",
+    "corpo": "- **Foto de perfil:** tocar na foto abre a imagem grande, com **Trocar foto** (com recorte redondo e zoom) e **Remover foto**.\n- **Acesso ao app:** \"Copiar mensagem\" e \"Enviar acesso no WhatsApp\" lado a lado; sem telefone, um link leva direto ao campo para cadastrar.\n- **Gerar imagem** das fotos de evolução reorganizado: prévia grande e controles de formato, enquadramento e marca.\n- O aluno pode **ajustar cada foto** (recortar e girar) antes de enviar a atualização.\n- As abas da ficha aproveitam melhor a tela, sem espaços vazios.",
+    "prs": [
+      227,
+      261,
+      263,
+      266
+    ]
+  },
+  {
+    "id": "nov-2026-12-financeiro-lembretes-e-recebimento",
+    "data": "2026-12-11",
+    "titulo": "Lembretes de cobrança e Recebimento mais claros",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Os lembretes de cobrança ficaram em três colunas (Antes, No dia, Depois) com a prévia do e-mail, e a InfinitePay é configurada em passos numerados.",
+    "corpo": "- **Lembretes:** Antes, No dia e Depois lado a lado, cada um com a prévia do e-mail, alinhados linha a linha.\n- **Recebimento:** a InfinitePay mostra se já está configurada e guia em três passos. As formas de recebimento ligadas aparecem num rodapé com um selo por forma.\n- Nenhuma regra de cobrança mudou.",
+    "prs": [
+      241,
+      253,
+      265
+    ]
+  },
+  {
+    "id": "nov-2026-12-importacao-assistida-em-etapas",
+    "data": "2026-12-11",
+    "titulo": "Importação assistida em etapas numeradas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Importação",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/importacao/assistida",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A importação assistida mostra as etapas numeradas, recolhe as que já foram feitas e diz em cada aluno se está pronto ou o que falta.",
+    "corpo": "- Etapas numeradas no topo, com a concluída resumida.\n- Cada aluno mostra **Pronto** ou **Falta: …**.\n- A barra de gravar diz o motivo quando ainda não dá para gravar.",
+    "prs": [
+      223
+    ]
+  },
+  {
+    "id": "nov-2026-12-metodologia-e-biblioteca",
+    "data": "2026-12-11",
+    "titulo": "Tipo de série e mídia do exercício mais fáceis de editar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Biblioteca",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "O editor do tipo de série da metodologia foi dividido em blocos, e o vídeo e a imagem do exercício ficam lado a lado na Biblioteca.",
+    "corpo": "- **Metodologia › Tipos de série:** blocos de identificação, explicação (com a prévia do que o aluno vê), prescrição padrão em frase e a tabela de percentuais alinhada por série.\n- **Biblioteca › Editar exercício:** vídeo e imagem em duas colunas da mesma altura. A miniatura do YouTube abre o vídeo em outra aba.",
+    "prs": [
+      257,
+      258
+    ]
+  },
+  {
+    "id": "nov-2026-12-novidades-do-painel",
+    "data": "2026-12-11",
+    "titulo": "Nova página Novidades",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Tudo o que muda no Overtraining aparece aqui, com o número de novidades no menu. Marque como vista ou deixe para amanhã.",
+    "corpo": "A página **Novidades** fica no fim do menu, ao lado da Ajuda. As mais importantes aparecem numa janela ao entrar no painel.",
+    "prs": [
+      225
+    ]
+  },
+  {
+    "id": "nov-2026-12-pasta-publicar-e-agendar",
+    "data": "2026-12-11",
+    "titulo": "Publicar ou agendar a pasta num botão só",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na pasta do aluno, o botão Publicar tem uma seta com Publicar agora e Agendar, e a barra de publicação cabe numa linha.",
+    "corpo": "- **Publicar alterações (N) ▾**: escolha publicar agora ou agendar para uma data.\n- Com data escolhida, aparece \"Libera em 15/12 ✕\"; o ✕ volta a publicar agora.\n- Tocar em **N alterações** mostra a lista do que mudou. Sem nada pendente, aparece **Tudo publicado**.\n- **Avisar o aluno** continua na mesma barra.",
+    "prs": [
+      240,
+      260
+    ]
+  },
+  {
+    "id": "nov-2026-12-planos-somente-leitura",
+    "data": "2026-12-11",
+    "titulo": "Abra treinos, dietas e modelos só para ver, sem risco de alterar",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Planos",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Tocar no nome de um plano ou modelo agora abre a visualização. Para mudar, use o botão Editar, que só aparece para quem tem permissão.",
+    "corpo": "Treinos, dietas, mobilidades, pacotes, modelos e a metodologia ganharam uma tela de visualização.\n\n- O nome do plano, na pasta e no Planejamento, abre a leitura.\n- **Editar** leva ao editor de sempre e só aparece para quem pode alterar.\n- Quem da equipe só tem permissão de ver consegue consultar tudo, sem nenhum campo editável.\n- Na visualização continuam o **Ver como o aluno** e o PDF.",
+    "prs": [
+      237,
+      247,
+      248,
+      249,
+      254
+    ]
+  },
+  {
+    "id": "nov-2026-12-revisao-da-atualizacao",
+    "data": "2026-12-11",
+    "titulo": "Revisar a atualização ficou mais rápido, com a prescrição ao lado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Atualizações",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na revisão da atualização, as respostas, a evolução e a prescrição da época estão em abas, e em telas grandes a prescrição pode ficar ao lado das respostas.",
+    "corpo": "- Abas **Respostas | Evolução | Prescrição no envio**, que ficam fixas no topo ao rolar.\n- **Ver ao lado:** em telas grandes, respostas e prescrição lado a lado.\n- A prescrição mostra os dias com atalhos curtos (\"Qui\"), séries em selos na cor do tipo (FS, WS) e suplementos agrupados pelo momento do dia. Tudo pode ser recolhido de uma vez.\n- A coluna da direita fica só com o seu feedback: **Enviar** e **Marcar como revisada** lado a lado.\n- **Abrir pasta** e **Próxima ›** ficam na linha do título.",
+    "prs": [
+      224,
+      231,
+      243,
+      250,
+      252,
+      275
+    ]
+  },
+  {
+    "id": "nov-2026-12-treinos-concluidos",
+    "data": "2026-12-11",
+    "titulo": "Veja todos os treinos concluídos da semana numa tela só",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/treinos-concluidos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O quadro Concluídos do Início abre a lista de todos os treinos concluídos nos últimos 7 dias, com filtros e o registro completo de cada um.",
+    "corpo": "- Filtros por aluno, tag, só com recorde e só com observação.\n- Selos de recorde, observação e séries completas ou incompletas.\n- O registro abre numa janela com início, duração, séries, resultado, esforço, recordes e a nota do aluno em cada exercício, com **Abrir ficha do aluno**.",
+    "prs": [
+      226,
+      274
+    ]
+  },
+  {
     "id": "nov-2026-12-acesso-do-aluno-por-codigo",
     "data": "2026-12-10",
     "titulo": "Aluno entra com o código do e-mail, sem convite nem senha",
     "tipo": "novidade",
-    "destaque": true,
+    "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
@@ -176,7 +577,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Geral",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/ajustes",
     "video": null,
     "capitulos": [],
@@ -196,7 +597,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/atualizacoes",
     "video": null,
     "capitulos": [],
@@ -218,7 +619,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "CONTRATO_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/contratos",
     "video": null,
     "capitulos": [],
@@ -239,7 +640,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "USUARIO_ALTERAR"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/equipe",
     "video": null,
     "capitulos": [],
@@ -258,7 +659,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -273,12 +674,12 @@ export const NOVIDADES: readonly Novidade[] = [
     "data": "2026-12-10",
     "titulo": "Modelos de mensagem prontos para cada ocasião",
     "tipo": "novidade",
-    "destaque": true,
+    "destaque": false,
     "area": "Geral",
     "para": [
       "LAYOUT_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/layouts",
     "video": null,
     "capitulos": [],
@@ -299,7 +700,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "MARCA_ALTERAR"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/marca",
     "video": null,
     "capitulos": [],
@@ -317,7 +718,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Geral",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador",
     "video": null,
     "capitulos": [],
@@ -339,7 +740,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Geral",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -359,7 +760,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "FINANCEIRO_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -378,7 +779,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
@@ -396,7 +797,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Treino",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -416,7 +817,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Dieta",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/importacao",
     "video": null,
     "capitulos": [],
@@ -436,7 +837,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Treino",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -456,7 +857,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Treino",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -479,7 +880,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "BIBLIOTECA_ALTERAR"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/biblioteca",
     "video": null,
     "capitulos": [],
@@ -497,7 +898,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Planejamento",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/planejamento",
     "video": null,
     "capitulos": [],
@@ -515,7 +916,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador",
     "video": null,
     "capitulos": [],
@@ -535,7 +936,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
@@ -553,7 +954,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/importacao",
     "video": null,
     "capitulos": [],
@@ -574,7 +975,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "ALUNO_SENSIVEL_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador",
     "video": null,
     "capitulos": [],
@@ -589,12 +990,12 @@ export const NOVIDADES: readonly Novidade[] = [
     "data": "2026-12-07",
     "titulo": "Pesquisa de satisfação dos alunos",
     "tipo": "novidade",
-    "destaque": true,
+    "destaque": false,
     "area": "Alunos",
     "para": [
       "SATISFACAO_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/satisfacao",
     "video": null,
     "capitulos": [],
@@ -609,12 +1010,12 @@ export const NOVIDADES: readonly Novidade[] = [
     "data": "2026-12-06",
     "titulo": "Aviso automático para o aluno que parou de treinar",
     "tipo": "novidade",
-    "destaque": true,
+    "destaque": false,
     "area": "Alunos",
     "para": [
       "MARCA_ALTERAR"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/configuracoes",
     "video": null,
     "capitulos": [],
@@ -636,7 +1037,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "ANAMNESE_ALTERAR"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -657,7 +1058,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "para": [
       "INSCRICAO_LER"
     ],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/interessados",
     "video": null,
     "capitulos": [],
@@ -675,7 +1076,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Alunos",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
@@ -693,7 +1094,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "destaque": false,
     "area": "Dieta",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
@@ -708,10 +1109,10 @@ export const NOVIDADES: readonly Novidade[] = [
     "data": "2026-12-03",
     "titulo": "Modo Simples: uma linha por exercício no treino",
     "tipo": "novidade",
-    "destaque": true,
+    "destaque": false,
     "area": "Treino",
     "para": [],
-    "status": "rascunho",
+    "status": "publicado",
     "link": null,
     "video": null,
     "capitulos": [],
