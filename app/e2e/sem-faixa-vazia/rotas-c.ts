@@ -25,7 +25,7 @@ const h1 = (titulo: string) => (page: import('@playwright/test').Page) => page.g
 
 /** O item que mostra a tela de outro grupo reaproveita os dados fictícios da entrada dela (nome da entrada em A ou B). */
 const REAPROVEITA: Record<string, string> = {
-  'meus-dados': 'Meus dados', seguranca: 'Segurança', ajustes: 'Aparência e preferências', 'minha-conta': 'Assinatura · Cadastro',
+  'meus-dados': 'Meus dados', seguranca: 'Segurança', ajustes: 'Aparência e preferências', 'minha-conta': 'Assinatura e faturas',
   'whatsapp-oficial': 'WhatsApp', 'documentos-pdf': 'Documentos', 'equipe-membros': 'Equipe · Membros', 'equipe-perfis': 'Equipe · Perfis',
   auditoria: 'Auditoria', questionarios: 'Planejamento · Atualização', anamneses: 'Planejamento · Anamnese',
   'perguntas-inscricao': 'Planejamento · Inscrição', interessados: 'Interessados · Lista', metodologias: 'Planejamento · Treino',

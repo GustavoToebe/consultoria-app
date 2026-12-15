@@ -48,7 +48,7 @@ function cobrancaDaResposta(r: CobrancaDaAssinatura): CobrancaDaConta {
 }
 
 /**
- * "Escolha um plano" da aba Assinatura (teste em andamento, teste encerrado ou consultoria sem contratação): os planos da
+ * "Escolha um plano" da seção Sua assinatura (teste em andamento, teste encerrado ou consultoria sem contratação): os planos da
  * Central (`GET /minha-conta/planos`), o aceite dos termos e "Assinar e pagar", que cria a assinatura e a primeira cobrança e
  * abre o pagamento pelos fluxos que a Minha conta já tem (Pix no app com o Asaas; senão a página de pagamento). O CPF/CNPJ só
  * aparece quando a API pede. A chave de idempotência vive numa ref e só é reusada quando o servidor não respondeu.
