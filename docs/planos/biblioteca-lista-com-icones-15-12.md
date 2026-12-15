@@ -1,6 +1,6 @@
 # Biblioteca: lista com ícones nas abas
 
-Situação: Em andamento · Onde: branch `front/biblioteca-lista-com-icones` · Atualizado: 15/12/2026
+Situação: Concluída em 15/12/2026 · Onde: branch `front/biblioteca-lista-com-icones` · Atualizado: 15/12/2026
 
 ## Objetivo
 As abas Exercícios, Alimentos (e a sub-aba Suplementos) e "Copiar do catálogo pronto" ganham o mesmo bloco de "Outros"
@@ -20,7 +20,7 @@ conferidos no código.
 ## Passos
 - [x] 1. Frases conferidas e aplicadas nas quatro listas — commit: `7ba97976`
 - [x] 2. e2e `biblioteca-lista-com-icones` (390 e 1280, 8 casos) e a guarda "sem faixa vazia" da Biblioteca nas 5 resoluções (30) e `biblioteca-*` (138) verdes — commit: `7ba97976`
-- [ ] 3. PR #289, merge e deploy — run: —
+- [x] 3. PR #289 mesclado (`b33b4c4c`); deploy no run 49473509800 (`9c5ae598`, testar-app, imagem-web e publicar ✅; o run do próprio merge, 49473406405, foi cancelado pelo push seguinte)
 
 ## Fora do escopo
 - "Outros" não muda.
