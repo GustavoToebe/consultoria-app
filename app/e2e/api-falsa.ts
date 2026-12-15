@@ -106,7 +106,9 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // O selo "Vigente" da Folha da pasta (e o cartão de frequência) perguntam isto; nenhuma vigente nos testes que não conferem.
     'GET /alunos/{id}/pastas/vigente': { corpo: { pasta: null } },
     // Os números do menu do treinador (pontos de Atualizações e Interessados); nada nos testes que não conferem isso.
-    'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0 } },
+    'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0, semRegistro: 0 } },
+    // A lista do bloco e da tela "Sem registro" (14/12): ninguém nos testes que não conferem isso.
+    'GET /painel/sem-registro': { corpo: { dias: 7, total: 0, itens: [], voltaram: [], avisosEnviados7Dias: 0, mensagem: 'Oi, {primeiro_nome}!' } },
     // O número das abas de Atualizações (os mesmos filtros da lista); zero nos testes que não conferem isso.
     'GET /atualizacoes/contagens': { corpo: { PARA_REVISAR: 0, ATRASADAS: 0, AVISARAM_ATRASO: 0, PROXIMAS: 0 } },
     // Alertas de troca (Início e ficha): nenhuma troca nos testes que não conferem isso.

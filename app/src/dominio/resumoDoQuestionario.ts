@@ -1,6 +1,8 @@
 import type { CampoDaInscricao } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, FinalidadeQuestionario } from '../api/tipos';
+import { dataSemAnoCorrente } from './barraDoEditor';
 import { aceitaObrigatoria, paraApi } from './editorQuestionario';
+import { dataHoraParaTela } from './formatos';
 import { perguntasParecidasComInstagram } from './inscricoes';
 import { type ProblemaDoQuestionario, validarQuestionario } from './questionario';
 
@@ -12,15 +14,38 @@ import { type ProblemaDoQuestionario, validarQuestionario } from './questionario
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** "26 perguntas · 4 seções · 3 obrigatórias" (obrigatória = a que vai obrigatória na publicação, `aceitaObrigatoria`). */
-export function resumoDoQuestionario(c: ConteudoQuestionario): string {
+/** Os números do Resumo do índice (obrigatória = a que vai obrigatória na publicação, `aceitaObrigatoria`). */
+export function contagensDoQuestionario(c: ConteudoQuestionario): { secoes: number; perguntas: number; obrigatorias: number } {
   const perguntas = c.secoes.flatMap((s) => s.perguntas);
-  const obrigatorias = perguntas.filter((p) => aceitaObrigatoria(p.tipo) && p.obrigatoria).length;
+  return { secoes: c.secoes.length, perguntas: perguntas.length, obrigatorias: perguntas.filter((p) => aceitaObrigatoria(p.tipo) && p.obrigatoria).length };
+}
+
+/** "26 perguntas · 4 seções · 3 obrigatórias": as mesmas contagens em uma frase. */
+export function resumoDoQuestionario(c: ConteudoQuestionario): string {
+  const { secoes, perguntas, obrigatorias } = contagensDoQuestionario(c);
   return [
-    perguntas.length ? plural(perguntas.length, 'pergunta', 'perguntas') : 'Nenhuma pergunta',
-    plural(c.secoes.length, 'seção', 'seções'),
+    perguntas ? plural(perguntas, 'pergunta', 'perguntas') : 'Nenhuma pergunta',
+    plural(secoes, 'seção', 'seções'),
     obrigatorias ? plural(obrigatorias, 'obrigatória', 'obrigatórias') : 'nenhuma obrigatória',
   ].join(' · ');
+}
+
+/** "35 de 57 obrigatórias": o texto da barra de proporção do Resumo (e o valor falado dela). */
+export const textoDasObrigatorias = (obrigatorias: number, perguntas: number) => `${obrigatorias} de ${perguntas} ${perguntas === 1 ? 'obrigatória' : 'obrigatórias'}`;
+
+/** Selo da publicação, o mesmo no Resumo do índice e no cabeçalho do editor (`ponto` = o "●" do neutro). */
+export interface SeloDaPublicacao { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro'; ponto?: true; detalhe: string | null }
+
+/**
+ * Estado do questionário em relação ao publicado (pedido do Gustavo, 14/12): "Publicado · v1" verde com "sem alterações";
+ * com mudança, "Alterações não publicadas" âmbar com "v1 publicada em dd/mm" (sem a data, sem detalhe); nunca publicado,
+ * "Rascunho" neutro com o ponto. `publicadoEm` é o instante da última versão.
+ */
+export function seloDaPublicacao(versao: number, alterado: boolean, publicadoEm: string | null, agora: Date = new Date()): SeloDaPublicacao {
+  if (versao <= 0) return { texto: 'Rascunho', tipo: 'neutro', ponto: true, detalhe: null };
+  if (!alterado) return { texto: `Publicado · v${versao}`, tipo: 'sucesso', detalhe: 'sem alterações' };
+  const data = publicadoEm ? dataHoraParaTela(publicadoEm).slice(0, 10) : '';
+  return { texto: 'Alterações não publicadas', tipo: 'atencao', detalhe: /^\d{2}\/\d{2}\/\d{4}$/.test(data) ? `v${versao} publicada em ${dataSemAnoCorrente(data, agora)}` : null };
 }
 
 /**

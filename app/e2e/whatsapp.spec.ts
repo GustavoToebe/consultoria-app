@@ -402,7 +402,7 @@ for (const largura of [390, 1280]) {
     test('com whatsappHabilitado desligado o cartão não aparece e a API nem é consultada', async ({ page }) => {
       // Chave desligada: nem pergunta à API.
       const desligada = await abrirPreferencias(page, false, { 'GET /aluno/avisos-pelo-whatsapp': { corpo: { receber: true, disponivel: true, temTelefone: true } } });
-      await expect(desligada.folha.getByRole('heading', { name: 'Navegador', level: 2, exact: true })).toBeVisible();
+      await expect(desligada.folha.getByRole('heading', { name: 'Navegador e app', level: 2, exact: true })).toBeVisible();
       await expect(desligada.folha.getByText('Avisos pelo WhatsApp', { exact: true })).toHaveCount(0);
       expect(desligada.pedidos.filter((p) => p.caminho === '/aluno/avisos-pelo-whatsapp')).toHaveLength(0);
       expect(desligada.errosDaPagina).toEqual([]);
@@ -414,14 +414,14 @@ for (const largura of [390, 1280]) {
         'GET /aluno/avisos-pelo-whatsapp': (p, route) => (typeof resposta === 'function' ? resposta(p, route) : json(route, resposta.corpo, resposta.status)),
       });
       await expect.poll(() => pedido(pedidos, 'GET', '/aluno/avisos-pelo-whatsapp').length).toBeGreaterThan(0);
-      await expect(folha.getByRole('heading', { name: 'Navegador', level: 2, exact: true })).toBeVisible();
+      await expect(folha.getByRole('heading', { name: 'Navegador e app', level: 2, exact: true })).toBeVisible();
       await expect(folha.getByText('Avisos pelo WhatsApp', { exact: true })).toHaveCount(0);
 
       // Leitura recusada (500): o cartão também some (sem aviso; ver relatório).
       resposta = erroApi(500, 'Falha fictícia.');
       await page.reload();
       await page.getByRole('button', { name: /^Aparência e preferências/ }).click();
-      await expect(folha.getByRole('heading', { name: 'Navegador', level: 2, exact: true })).toBeVisible();
+      await expect(folha.getByRole('heading', { name: 'Navegador e app', level: 2, exact: true })).toBeVisible();
       await expect.poll(() => pedido(pedidos, 'GET', '/aluno/avisos-pelo-whatsapp').length).toBeGreaterThan(1);
       await expect(folha.getByText('Avisos pelo WhatsApp', { exact: true })).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);

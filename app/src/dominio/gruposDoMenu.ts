@@ -2,7 +2,7 @@ import { inteiroComMilhar } from './formatos';
 
 /**
  * Nomes dos grupos do menu lateral do treinador (N29; reorganizados em 10/12, "cada coisa mora num lugar só"), na ordem
- * em que aparecem. Configurações e Ajuda saíram dos grupos: moram no rodapé do menu.
+ * em que aparecem. Configurações e Ajuda saíram dos grupos: na web moram no menu da conta (14/12); no tablet nativo, no rodapé.
  */
 export const GRUPOS_DO_MENU = ['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão'] as const;
 export type GrupoDoMenu = (typeof GRUPOS_DO_MENU)[number];
@@ -151,15 +151,15 @@ export function rotuloCurtoDoMenu(item: { rotulo: string; rotuloCurto?: string }
   return item.rotuloCurto ?? item.rotulo;
 }
 
-/** Atalhos do rodapé do menu lateral (acima da conta): não têm grupo e são o nome da seção na legenda da busca. */
+/** Atalhos fora dos grupos (na web, no menu da conta; no tablet nativo, no rodapé): são o nome da seção na legenda da busca. */
 export type RodapeDoMenu = 'Configurações' | 'Ajuda';
 
 /** Uma tela do menu lateral do treinador: o caminho, o grupo e as telas que se abrem a partir dela (fora do menu). */
 export interface LugarNoMenu {
   caminho: string;
-  /** Sem grupo: fica no topo (o Início) ou, com `rodape`, no rodapé do menu. */
+  /** Sem grupo: fica no topo (o Início) ou, com `rodape`, no menu da conta (web) ou no rodapé (tablet nativo). */
   grupo?: GrupoDoMenu;
-  /** Atalho do rodapé do menu (Configurações, Ajuda, Novidades e, no tablet nativo, o Perfil). */
+  /** Atalho fora dos grupos: Configurações, Ajuda e Novidades (na web, no menu da conta) e, no tablet nativo, o Perfil (no rodapé). */
   rodape?: RodapeDoMenu;
   /** Telas sem item próprio que acendem este item e ganham o mesmo grupo na legenda da busca. */
   tambem?: readonly string[];
@@ -167,14 +167,14 @@ export interface LugarNoMenu {
 
 /**
  * Telas que moram em Configurações e têm rota inteira (o celular abre por ela; no PC ela devolve ao item de Configurações):
- * acendem a engrenagem do rodapé e a busca as mostra em Configurações.
+ * acendem o item Configurações (e o botão da conta, na web) e a busca as mostra em Configurações.
  */
 const TELAS_DE_CONFIGURACOES = ['/treinador/equipe', '/treinador/auditoria', '/treinador/importacao', '/treinador/layouts', '/treinador/whatsapp', '/treinador/documentos', '/treinador/regras-de-atencao', '/treinador/termos'];
 
 /**
  * Fonte única da ordem e dos grupos do menu do treinador (D6 de `docs/planos/auditoria-ficha.md`; 10/12, um lugar só): o
  * menu lateral (`app/treinador/_layout.tsx`) e a legenda da busca global (`dominio/telas.ts`) saem daqui. Menu = trabalho do
- * dia a dia; os modelos moram no Planejamento e os ajustes em Configurações, que fica no rodapé com a Ajuda. A ordem de
+ * dia a dia; os modelos moram no Planejamento e os ajustes em Configurações, que fica com a Ajuda no menu da conta (web). A ordem de
  * Início, Alunos, Planejamento, Biblioteca e Perfil é a da barra do celular. O Perfil só aparece no menu lateral do tablet
  * nativo (no rodapé); na web as telas da conta ficam no menu da conta.
  */
@@ -182,6 +182,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador' },
   { caminho: '/treinador/alunos', grupo: 'Acompanhamento' },
   { caminho: '/treinador/atualizacoes', grupo: 'Acompanhamento' },
+  { caminho: '/treinador/sem-registro', grupo: 'Acompanhamento' },
   { caminho: '/treinador/agenda', grupo: 'Acompanhamento' },
   { caminho: '/treinador/comunidade', grupo: 'Acompanhamento' },
   { caminho: '/treinador/satisfacao', grupo: 'Acompanhamento' },
@@ -250,8 +251,8 @@ export function posicaoNoMenu(caminho: string, menu: readonly LugarNoMenu[] = ME
 }
 
 /**
- * Telas abertas pelo menu da conta (rodapé do menu lateral): com elas abertas o botão da conta fica realçado. Configurações
- * não entra (10/12): tem a engrenagem própria no rodapé, que acende sozinha.
+ * Telas da conta (as do menu da conta, no rodapé do menu lateral): com elas abertas o botão da conta fica realçado.
+ * Configurações, Ajuda e Novidades não entram: o cartão as acende pelos próprios atalhos (`ui/CartaoDoUsuario`, 14/12).
  */
 export const TELAS_DA_CONTA: readonly string[] = ['/treinador/meus-dados', '/treinador/seguranca', '/treinador/minha-conta', '/treinador/marca', '/treinador/ajustes'];
 

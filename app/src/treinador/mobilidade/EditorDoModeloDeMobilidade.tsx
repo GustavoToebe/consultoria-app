@@ -1,4 +1,4 @@
-import { FileText, Pencil } from 'lucide-react-native';
+import { Pencil } from 'lucide-react-native';
 import { useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
 
@@ -9,7 +9,8 @@ import { textoDoResumo, trazerMobilidadeParaOEditor } from '../../dominio/import
 import { type ConteudoMobilidade, mobilidadeParaApi, mobilidadeValida, normalizarMobilidade } from '../../dominio/mobilidade';
 import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
-import { problemasDaMobilidade, validarMobilidade } from '../../dominio/resumoDaMobilidade';
+import { problemasDaMobilidade, resumoDoSobre, validarMobilidade } from '../../dominio/resumoDaMobilidade';
+import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
 import { LIMITE_DESCRICAO_DO_MODELO } from '../../dominio/modelos';
 import { SUBTITULO_DO_MODELO, tituloDoModelo } from '../../dominio/planoDoAluno';
 import { escalar } from '../../dominio/preferencias';
@@ -27,7 +28,8 @@ import { TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModelo } from '../plano/TopoModelo';
 import { FolhaColarMobilidade } from './FolhaColarMobilidade';
 import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
-import { SecoesDeMobilidade } from './SecoesDeMobilidade';
+import { EditorDaMobilidade } from './EditorDaMobilidade';
+import { LinhaDoSobreOModelo } from './SobreAMobilidade';
 
 const DESCRICAO = 'O molde que você reaproveita: monte aqui e aplique a um aluno, que recebe uma cópia sem ligação com o modelo.';
 const MOTIVO_DO_CONTEUDO = 'Toda seção precisa de item, todo item de nome e o vídeo precisa ser do YouTube.';
@@ -38,7 +40,7 @@ const MOTIVO_DO_CONTEUDO = 'Toda seção precisa de item, todo item de nome e o 
  * "Aplicar ao aluno", o botão das pendências, o salvamento e "Salvar modelo"; no celular as ações seguem na barra à parte).
  * O cabeçalho rola com a página (`cabecalhoRola`). Sem histórico de alterações aqui (estado local, não o `usePlanoEditor`):
  * não há Desfazer/Refazer no topo. O corpo é o
- * das seções (`SecoesDeMobilidade`), com "Sobre o modelo" na linha recolhível do topo do editor. Nada salva sozinho: sair
+ * da mobilidade (`EditorDaMobilidade`, 14/12), com "Sobre o modelo" recolhido no topo do editor. Nada salva sozinho: sair
  * com alteração pergunta antes. Nome e descrição são da receita; as orientações e as seções, do conteúdo.
  */
 export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, aoSalvar }: {
@@ -55,6 +57,7 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   const [pendente, setPendente] = useState(false);
   // O lápis do título abre "Sobre o modelo" e leva o foco ao Nome: cada toque é um pedido novo.
   const [pedidoDoNome, setPedidoDoNome] = useState(0);
+  const [sobreAberto, setSobreAberto] = useState(false);
   const [irPara, setIrPara] = useState<{ uids: string[]; vez: number } | null>(null);
   // Colar mobilidade (11/12): sem histórico aqui, o Desfazer é a faixa logo acima das seções, como no plano do aluno.
   const [colando, setColando] = useState(false);
@@ -62,7 +65,26 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
   useGuardaDeSaida(pendente);
   const { avisar } = useAviso();
   const cabecalhoUnico = useCabecalhoUnico();
-  const mudar = (c: ConteudoMobilidade) => { setMob(c); setPendente(true); };
+  // Desfazer/Refazer (14/12, o do editor de treino): o modelo guarda o histórico na tela (não usa o `usePlanoEditor`, que não
+  // salva a descrição). shortcut: um passo por alteração, sem juntar a digitação de um campo; juntar se a lista ficar comprida.
+  const [historico, setHistorico] = useState<{ antes: ConteudoMobilidade[]; depois: ConteudoMobilidade[] }>({ antes: [], depois: [] });
+  const mudar = (c: ConteudoMobilidade) => {
+    setHistorico((h) => ({ antes: [...h.antes.slice(-49), mob], depois: [] }));
+    setMob(c); setPendente(true);
+  };
+  const desfazerUm = () => {
+    const anterior = historico.antes.at(-1);
+    if (!anterior) return;
+    setHistorico({ antes: historico.antes.slice(0, -1), depois: [mob, ...historico.depois] });
+    setMob(anterior); setPendente(true);
+  };
+  const refazerUm = () => {
+    const proximo = historico.depois[0];
+    if (!proximo) return;
+    setHistorico({ antes: [...historico.antes, mob], depois: historico.depois.slice(1) });
+    setMob(proximo); setPendente(true);
+  };
+  useAtalhosDeDesfazer(desfazerUm, refazerUm);
   const erroDoNome = nome.trim() ? null : 'Informe o nome do modelo.';
   const motivo = erroDoNome ?? (mobilidadeValida(mob) ? null : MOTIVO_DO_CONTEUDO);
   const salvar = async () => {
@@ -100,7 +122,11 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
       }} />
   );
   // O arranjo do editor de treino (10/12): na web a partir de 768 px, as ações na linha do título, que rola com a página.
-  const topo = (comCabecalho: boolean) => <TopoDoModelo {...acoes} validacao={validacao} cabecalho={comCabecalho ? doModelo : undefined} />;
+  const desfazerDoModelo = {
+    rotulo: historico.antes.length ? 'Alteração' : null, aoDesfazer: desfazerUm,
+    rotuloRefazer: historico.depois.length ? 'Alteração' : null, aoRefazer: refazerUm,
+  };
+  const topo = (comCabecalho: boolean) => <TopoDoModelo {...acoes} validacao={validacao} desfazer={desfazerDoModelo} cabecalho={comCabecalho ? doModelo : undefined} />;
   return (
     <TelaDoEditor colunas tresDesde="larga" cabecalhoRola
       cabecalho={cabecalhoUnico ? topo(true) : <Cabecalho {...doModelo} />}
@@ -110,17 +136,12 @@ export function EditorDoModeloDeMobilidade({ receita: r, aoRecarregar, salvoAs, 
         <BarraDesfazer desfazer={desfazer} aoFechar={() => setDesfazer(null)}
           aoDesfazer={() => { const anterior = desfazer.conteudo; setDesfazer(null); mudar(anterior); }} />
       ) : null}
-      <SecoesDeMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara}
-        acoes={<Botao rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} />}
-        sobre={{
-          pedidoDoNome,
-          campos: {
-            nome, descricao, maximoDaDescricao: LIMITE_DESCRICAO_DO_MODELO, erroDoNome,
-            orientacoes: { valor: mob.orientacoes, aoMudar: (orientacoes) => mudar({ ...mob, orientacoes }) },
-            aoMudarNome: (v) => { setNome(v); setPendente(true); },
-            aoMudarDescricao: (v) => { setDescricao(v); setPendente(true); },
-          },
-        }} />
+      {/* "Sobre o modelo" (a "Configuração do plano" do treino): recolhida, com o resumo; abre sozinha sem o nome e pelo lápis. */}
+      <LinhaDoSobreOModelo key={`sobre-${pedidoDoNome}`} aberta={sobreAberto || !!erroDoNome || pedidoDoNome > 0} aoMudarAberta={setSobreAberto}
+        resumo={resumoDoSobre(nome, mob.orientacoes)} nome={nome} descricao={descricao} maximoDaDescricao={LIMITE_DESCRICAO_DO_MODELO} erroDoNome={erroDoNome} focarNome={pedidoDoNome > 0}
+        orientacoes={{ valor: mob.orientacoes, aoMudar: (orientacoes) => mudar({ ...mob, orientacoes }) }}
+        aoMudarNome={(v) => { setNome(v); setPendente(true); }} aoMudarDescricao={(v) => { setDescricao(v); setPendente(true); }} />
+      <EditorDaMobilidade conteudo={mob} aoMudar={mudar} irPara={irPara} aoColar={() => setColando(true)} />
       {colando ? (
         <FolhaColarMobilidade
           conteudo={mob}

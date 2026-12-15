@@ -43,6 +43,9 @@ jobs:
       app: ${{ steps.p.outputs.app }}
       reaproveitar-api: ${{ steps.r.outputs.api }}
       reaproveitar-app: ${{ steps.r.outputs.app }}
+      # Rótulos da imagem da API para o atualizar.sh da Central (troca de slot sem queda só com migration compatível).
+      migracao-compat: ${{ steps.p.outputs.migracao-compat }}
+      migracao-base: ${{ steps.p.outputs.migracao-base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -53,6 +56,7 @@ jobs:
           bash .github/scripts/partes-mudadas.test.sh
           bash .github/scripts/arvore-ja-testada.test.sh
           bash .github/scripts/migrations-em-ordem.test.sh
+          bash .github/scripts/classificar-migrations.test.sh
       - name: Migrations novas com número acima da maior da main (só no pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -73,6 +77,10 @@ jobs:
               --jq '.workflow_runs[0].head_sha // empty' 2>/dev/null || true)"
           fi
           bash .github/scripts/partes-mudadas.sh "$base" >> "$GITHUB_OUTPUT"
+          # Migrations novas desde a mesma base (compativel|quebra|nenhuma) e o rótulo de migration da base: o atualizar.sh da Central
+          # só sobe o slot novo com o antigo atendendo se for `compativel` E a base for a migration que está no ar. Na dúvida, `quebra`.
+          echo "migracao-compat=$(bash .github/scripts/classificar-migrations.sh "$base")" >> "$GITHUB_OUTPUT"
+          echo "migracao-base=$(bash .github/scripts/classificar-migrations.sh --rotulo "$base" 2>/dev/null || true)" >> "$GITHUB_OUTPUT"
       - id: r
         name: Esta árvore já passou nos testes de um pull request?
         env:
@@ -203,10 +211,9 @@ jobs:
           echo "sha=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
           # O rollback.sh recusa voltar quando este rótulo muda: última migration do app mais a versão da plataforma
           # (as tabelas do módulo auth vivem no schema `plataforma`, com histórico próprio, fora de db/migration).
-          # As duas pastas (SQL e Java); a maior pelo número da versão.
-          migracao="$(ls api/src/main/resources/db/migration api/src/main/java/db/migration | grep -E '^V[0-9]+__' | sort -t_ -k1.2,1n | tail -1 || true)"
-          plataforma="$(sed -n '/<parent>/,/<\/parent>/p' api/pom.xml | sed -n 's|.*<version>\(.*\)</version>.*|\1|p' | head -1)"
-          echo "migracao=${migracao}+plataforma-${plataforma}" >> "$GITHUB_OUTPUT"
+          # As duas pastas (SQL e Java); a maior pelo número da versão. A conta mora no script (a mesma dá o rótulo da base no escopo).
+          migracao="$(bash .github/scripts/classificar-migrations.sh --rotulo HEAD)"
+          echo "migracao=$migracao" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Construir a imagem da API (sem publicar)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -221,6 +228,8 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             br.plataforma.migration-ultima=${{ steps.meta.outputs.migracao }}
+            br.plataforma.migration-compat=${{ needs.escopo.outputs.migracao-compat }}
+            br.plataforma.migration-compat-base=${{ needs.escopo.outputs.migracao-base }}
           secrets: |
             gh_token=${{ secrets.GH_PACKAGES_READ_TOKEN || secrets.GITHUB_TOKEN }}
       - name: Varredura de vulnerabilidades (Trivy)

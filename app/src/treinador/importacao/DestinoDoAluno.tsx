@@ -1,28 +1,56 @@
-import type { Href } from 'expo-router';
-import { useId, useImperativeHandle, useRef, type Ref } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { CornerDownRight, ExternalLink } from 'lucide-react-native';
+import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { Platform, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
 import type { OpcaoDoDestino, ValorDoDestino } from '../../dominio/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { Alerta } from '../../ui/Estados';
-import { LinkTexto } from '../../ui/LinkTexto';
 import { coresDaEdicao } from '../../ui/selecao';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import type { Focavel } from './useFocoAoEntrar';
 
 const CIRCULO = 22;
+/** Largura mínima de um cartão: abaixo dela a grade passa de todos numa linha para 2 por linha, e depois para 1. */
+const MINIMO_DO_CARTAO = 240;
+const VAO = espaco(1);
 const web = Platform.OS === 'web';
 
+/** Todos numa linha quando cabem; senão 2 por linha; senão 1. A última linha estica, então nunca sobra buraco. */
+export function colunasDosDestinos(quantos: number, largura: number): number {
+  const cabem = (n: number) => n * MINIMO_DO_CARTAO + (n - 1) * VAO <= largura;
+  if (cabem(quantos)) return quantos;
+  return quantos > 2 && cabem(2) ? 2 : 1;
+}
+
+type PropsDeAncora = PressableProps & { href: string; hrefAttrs: { target: string; rel: string } };
+
+/** "Abrir a ficha ↗": na web abre em outra aba (o `<a target="_blank">`), no celular navega. Fica fora do rádio. */
+function AbrirAFicha({ alunoId, rotulo }: { alunoId: string; rotulo: string }) {
+  const { cores } = useTema();
+  const href = `/treinador/alunos/${alunoId}`;
+  const props: PressableProps = web
+    ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } } as PropsDeAncora)
+    : { onPress: () => router.push(href as Href) };
+  return (
+    <Pressable {...props} accessibilityRole="link" accessibilityLabel={`Abrir a ficha de ${rotulo} (abre em outra aba)`} style={estilos.link}>
+      <Texto style={[estilos.textoDoLink, { color: cores.texto }]}>Abrir a ficha</Texto>
+      <ExternalLink size={14} color={cores.texto} aria-hidden />
+    </Pressable>
+  );
+}
+
 /**
- * "Destino" do aluno em cartões de escolha (10/12): um cartão por opção, com o rádio, o título ("É o aluno Ana Souza (já
- * cadastrado)", "Criar aluno novo"…) e a linha do que faz; no aluno já cadastrado, "Abrir a ficha" fora do rádio (nada
- * clicável dentro de clicável). Escolhido: contorno de 2 px e rádio cheio na cor de ação, fundo tingido a 8% (o desenho do
- * `ui/EscolhaEmCartoes`, que não tem opção desabilitada nem link fora do rádio). O aviso do aluno parecido fica dentro do
- * bloco, em âmbar, acima dos cartões. Teclado: só o escolhido (ou o primeiro) no Tab; setas movem o foco, Espaço e Enter
- * escolhem. A seta não escolhe sozinha porque cada escolha grava na API. Desabilitado: cinza, com o motivo no lugar da linha.
+ * "Destino" do aluno em cartões de escolha (10/12; três linhas iguais em 15/12): cada cartão tem o título com o rádio, a
+ * descrição (no aluno já cadastrado, "Parecido pelo mesmo nome · Abrir a ficha ↗") e, embaixo, "O que vai ser gravado"
+ * (`OpcaoDoDestino.gravado`, a mesma regra da barra da gravação). O rádio é a camada do cartão inteiro, por baixo do
+ * texto, e o link da ficha fica por cima dela: nada clicável dentro de clicável. Os cartões de uma linha têm a mesma
+ * altura e a linha "O que vai ser gravado" fica no pé de cada um. Escolhido: contorno de 2 px e rádio cheio na cor de
+ * ação, fundo tingido. Teclado: só o escolhido (ou o primeiro) no Tab; setas movem o foco, Espaço e Enter escolhem (a
+ * seta não escolhe sozinha porque cada escolha grava na API). Desabilitado: cinza, com o motivo no lugar da descrição.
  */
 export function DestinoDoAluno({ opcoes, valor, aoMudar, aviso, podeVerFicha, ref }: {
   opcoes: readonly OpcaoDoDestino[];
@@ -39,6 +67,7 @@ export function DestinoDoAluno({ opcoes, valor, aoMudar, aviso, podeVerFicha, re
   const { cores } = useTema();
   const radios = useRef<(View | null)[]>([]);
   const id = useId();
+  const [largura, setLargura] = useState(0);
   const marcada = opcoes.findIndex((o) => o.valor === valor);
   const noTab = marcada >= 0 ? marcada : Math.max(0, opcoes.findIndex((o) => !o.desabilitada));
   useImperativeHandle(ref, () => ({ focus: () => radios.current[noTab]?.focus() }), [noTab]);
@@ -59,50 +88,71 @@ export function DestinoDoAluno({ opcoes, valor, aoMudar, aviso, podeVerFicha, re
     radios.current[(i + passo + opcoes.length) % opcoes.length]?.focus();
   };
 
+  const cartao = (o: OpcaoDoDestino, i: number) => {
+    const escolhida = i === marcada;
+    const desabilitada = !!o.desabilitada;
+    const borda = desabilitada
+      ? { borderColor: cinza.borda, borderWidth: 1, backgroundColor: cinza.fundo }
+      : escolhida ? { borderColor: cores.acao, borderWidth: 2, backgroundColor: tingido } : { borderColor: cores.bordaCampo, borderWidth: 1, backgroundColor: cores.superficie };
+    const recuo = espaco(1.5) - (escolhida ? 1 : 0);
+    const descricao = desabilitada ? o.motivo : o.descricao;
+    return (
+      <View key={o.valor} testID={`destino-${o.valor}`} style={[estilos.cartao, borda]}>
+        <Pressable
+          ref={(no) => { radios.current[i] = no; }}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: escolhida, disabled: desabilitada }}
+          aria-checked={escolhida}
+          aria-disabled={desabilitada}
+          accessibilityLabel={o.rotulo}
+          // A descrição e o que vai ser gravado descrevem o rádio: na web pelos ids, no celular pela dica.
+          accessibilityHint={web ? undefined : `${descricao ?? ''}. ${o.gravado}`}
+          aria-describedby={web ? `${id}-${i}-d ${id}-${i}-g` : undefined}
+          tabIndex={i === noTab ? 0 : -1}
+          disabled={desabilitada}
+          onPress={() => { if (!escolhida) aoMudar(o.valor); }}
+          {...({ onKeyDown: aoTeclar(i) } as object)}
+          style={(estado) => [StyleSheet.absoluteFill, estilos.camada, { backgroundColor: !escolhida && !desabilitada && sobre(estado) ? cores.superficie2 : 'transparent' }]}
+        />
+        <View style={[estilos.conteudo, estilos.atravessa, { padding: recuo }]}>
+          <View aria-hidden style={[estilos.circulo, estilos.semToque, { borderColor: desabilitada ? cinza.texto : escolhida ? cores.acao : cores.bordaCampo, backgroundColor: escolhida ? cores.acao : 'transparent' }]}>
+            {escolhida ? <View style={[estilos.ponto, { backgroundColor: cores.sobreAcao }]} /> : null}
+          </View>
+          <View style={[estilos.textos, estilos.atravessa]}>
+            <Texto variante="bloco" aria-hidden cor={desabilitada ? cinza.texto : undefined} style={estilos.semToque}>{o.rotulo}</Texto>
+            <View style={[estilos.linhaDaDescricao, estilos.atravessa]}>
+              <Texto variante="suave" nativeID={`${id}-${i}-d`} style={estilos.semToque}>{descricao}</Texto>
+              {o.alunoId && podeVerFicha && !desabilitada ? (
+                <>
+                  <Texto variante="suave" aria-hidden style={estilos.semToque}>·</Texto>
+                  <AbrirAFicha alunoId={o.alunoId} rotulo={o.rotulo.replace(/^É o aluno /, '').replace(/ \(já cadastrado\)$/, '')} />
+                </>
+              ) : null}
+            </View>
+            <View style={[estilos.gravado, estilos.semToque]}>
+              <CornerDownRight size={14} color={cores.textoSuave} aria-hidden />
+              <Texto variante="pequeno" nativeID={`${id}-${i}-g`} cor={cores.textoSuave} style={estilos.encolher}>{o.gravado}</Texto>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  const colunas = colunasDosDestinos(opcoes.length, largura);
+  const linhas: OpcaoDoDestino[][] = [];
+  for (let i = 0; i < opcoes.length; i += colunas) linhas.push(opcoes.slice(i, i + colunas));
+
   return (
     <View style={estilos.bloco}>
       <Texto variante="rotulo" cor={cores.texto}>Destino</Texto>
       {aviso ? <Alerta tom="atencao" texto={aviso} /> : null}
-      <View role="radiogroup" accessibilityLabel="Destino" style={estilos.grade}>
-        {opcoes.map((o, i) => {
-          const escolhida = i === marcada;
-          const desabilitada = !!o.desabilitada;
-          const recuo = espaco(1.5) - (escolhida ? 1 : 0);
-          return (
-            <View key={o.valor} style={[estilos.cartao, desabilitada
-              ? { borderColor: cinza.borda, borderWidth: 1, backgroundColor: cinza.fundo }
-              : escolhida ? { borderColor: cores.acao, borderWidth: 2, backgroundColor: tingido } : { borderColor: cores.bordaCampo, borderWidth: 1, backgroundColor: cores.superficie }]}>
-              <Pressable
-                ref={(no) => { radios.current[i] = no; }}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: escolhida, disabled: desabilitada }}
-                aria-checked={escolhida}
-                aria-disabled={desabilitada}
-                accessibilityLabel={o.rotulo}
-                // A linha do que faz (ou o motivo) é a descrição do rádio: na web pelo id da linha, no celular pela dica.
-                accessibilityHint={web ? undefined : desabilitada ? o.motivo : o.descricao}
-                aria-describedby={web ? `${id}-${i}` : undefined}
-                tabIndex={i === noTab ? 0 : -1}
-                disabled={desabilitada}
-                onPress={() => { if (!escolhida) aoMudar(o.valor); }}
-                {...({ onKeyDown: aoTeclar(i) } as object)}
-                style={(estado) => [estilos.radio, { padding: recuo, backgroundColor: !escolhida && !desabilitada && sobre(estado) ? cores.superficie2 : 'transparent' }]}>
-                <View aria-hidden style={[estilos.circulo, { borderColor: desabilitada ? cinza.texto : escolhida ? cores.acao : cores.bordaCampo, backgroundColor: escolhida ? cores.acao : 'transparent' }]}>
-                  {escolhida ? <View style={[estilos.ponto, { backgroundColor: cores.sobreAcao }]} /> : null}
-                </View>
-                <View style={estilos.textos}>
-                  <Texto variante="bloco" cor={desabilitada ? cinza.texto : undefined}>{o.rotulo}</Texto>
-                  <Texto variante="suave" nativeID={`${id}-${i}`}>{desabilitada ? o.motivo : o.descricao}</Texto>
-                </View>
-              </Pressable>
-              {o.alunoId && podeVerFicha ? (
-                <View style={[estilos.ficha, { paddingLeft: recuo + CIRCULO + espaco(1.5), paddingBottom: recuo }]}>
-                  <LinkTexto href={`/treinador/alunos/${o.alunoId}` as Href} texto="Abrir a ficha" />
-                </View>
-              ) : null}
-            </View>
-          );
-        })}
+      <View role="radiogroup" accessibilityLabel="Destino" style={estilos.grade} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+        {linhas.map((linha, l) => (
+          <View key={l} style={estilos.linha}>
+            {linha.map((o, j) => cartao(o, l * colunas + j))}
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -110,12 +160,22 @@ export function DestinoDoAluno({ opcoes, valor, aoMudar, aviso, podeVerFicha, re
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1) },
-  // Os cartões lado a lado quando cabem (a linha toda na tela larga, sem sobra esticada), empilhados no celular.
-  grade: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  cartao: { borderRadius: RAIO, flexGrow: 1, flexBasis: 240, minWidth: 0 },
-  radio: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), borderRadius: RAIO - 1 },
+  grade: { gap: VAO },
+  // Os cartões de uma linha esticam até a mesma altura (`stretch`) e dividem a largura igual.
+  linha: { flexDirection: 'row', gap: VAO, alignItems: 'stretch' },
+  cartao: { borderRadius: RAIO, flex: 1, minWidth: 0 },
+  camada: { borderRadius: RAIO - 1 },
+  conteudo: { flex: 1, minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'stretch', gap: espaco(1.5) },
+  semToque: { pointerEvents: 'none' },
+  // O toque passa por estas caixas até o rádio de baixo; só o link da ficha o pega.
+  atravessa: { pointerEvents: 'box-none' },
   circulo: { width: CIRCULO, height: CIRCULO, borderRadius: CIRCULO / 2, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   ponto: { width: 8, height: 8, borderRadius: 4 },
   textos: { flex: 1, minWidth: 0, gap: 2 },
-  ficha: { marginTop: -espaco(0.5) },
+  linhaDaDescricao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75) },
+  link: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: -espaco(1) },
+  textoDoLink: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
+  // "O que vai ser gravado" no pé do cartão: a sobra de altura fica acima dela, nunca embaixo.
+  gravado: { marginTop: 'auto', paddingTop: espaco(0.5), flexDirection: 'row', alignItems: 'flex-start', gap: espaco(0.75) },
+  encolher: { flex: 1, minWidth: 0 },
 });

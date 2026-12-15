@@ -54,7 +54,7 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
     pontos: [
       // Os grupos vêm da definição do menu: mudou o menu, o passo muda junto.
       { icone: PanelLeft, texto: `No computador, o menu fica à esquerda, em grupos: ${lista(GRUPOS_DO_MENU)}.` },
-      { icone: Settings, texto: 'Configurações, Ajuda e Novidades ficam no pé do menu, acima da sua conta.' },
+      { icone: Settings, texto: 'Configurações, Ajuda e Novidades ficam no menu da sua conta, o botão com o seu nome no pé do menu.' },
       { icone: Search, texto: '"Buscar" (Ctrl+K, ou Cmd+K no Mac) acha telas e ações pelo nome; a estrela marca as favoritas.' },
       { icone: ChevronDown, texto: 'A seta no título de um grupo recolhe ou abre o grupo; o botão do alto minimiza o menu.' },
       { icone: Smartphone, texto: 'No celular, a barra de baixo tem Início, Alunos, Planos, Biblioteca e Perfil; o resto abre pelo Perfil.' },
@@ -200,7 +200,8 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: TriangleAlert, texto: 'Linhas com erro ficam de fora: corrija e valide de novo, ou baixe o CSV delas.' },
       { icone: Settings, texto: 'Importação fica em Configurações (no celular, em Perfil › Configurações).' },
     ],
-    alvos: ['menu:/treinador/configuracoes'],
+    // Na web Configurações mora no menu da conta (14/12); no tablet nativo, no rodapé do menu: vale o que estiver na tela.
+    alvos: ['menu:/treinador/configuracoes', 'menu:conta'],
     nomes: ['Importação', 'Nova importação', 'Importação manual', 'Continuar', 'Confirmar importação', 'Configurações', 'Perfil'],
   },
   Planejamento: {
@@ -223,19 +224,19 @@ const TREINADOR: Readonly<Record<string, ExtraDoPasso>> = {
       { icone: Settings, texto: 'As duas ficam em Configurações, conforme o seu perfil.' },
       { icone: Palette, texto: 'Marca (cor, logo e tema) fica no menu da sua conta, só para o perfil Administrador.' },
     ],
-    alvos: ['menu:/treinador/configuracoes'],
+    alvos: ['menu:/treinador/configuracoes', 'menu:conta'],
     nomes: ['Equipe', 'Auditoria', 'Configurações', 'Marca', 'Administrador'],
   },
   'Sua conta e Ajuda': {
     resumo: 'Seus dados, a segurança da conta, as preferências deste aparelho e onde achar ajuda.',
     pontos: [
       { icone: CircleUserRound, texto: 'O botão com o seu nome, no pé do menu (no celular, Perfil), abre a sua conta.' },
-      { icone: UserRound, texto: 'Lá ficam Meus dados, Segurança, Assinatura e faturas, Aparência e preferências e Sair, conforme o seu perfil.' },
-      { icone: Settings, texto: 'Configurações, no pé do menu, junta os ajustes: no computador, a lista à esquerda e o item aberto à direita.' },
-      { icone: CircleHelp, texto: 'Esta Ajuda fica sempre à mão, no pé do menu.' },
+      { icone: CircleHelp, texto: 'No computador, no alto ficam Configurações, Ajuda e Novidades; o número no botão avisa das novidades que você ainda não viu.' },
+      { icone: UserRound, texto: 'Depois, Meus dados, Segurança, Assinatura e faturas, Aparência e preferências e Sair, conforme o seu perfil.' },
+      { icone: Settings, texto: 'Configurações junta os ajustes: no computador, a lista à esquerda e o item aberto à direita.' },
     ],
     alvos: ['menu:conta', 'menu:/treinador/perfil'],
-    nomes: ['Perfil', 'Meus dados', 'Segurança', 'Assinatura e faturas', 'Aparência e preferências', 'Sair', 'Configurações', 'Ajuda'],
+    nomes: ['Perfil', 'Meus dados', 'Segurança', 'Assinatura e faturas', 'Aparência e preferências', 'Sair', 'Configurações', 'Ajuda', 'Novidades'],
   },
 };
 

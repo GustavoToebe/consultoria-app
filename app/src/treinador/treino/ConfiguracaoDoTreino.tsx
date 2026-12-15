@@ -6,6 +6,7 @@ import type { ConteudoTreino } from '../../api/tipos';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
+import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -26,7 +27,7 @@ const ALTURA_DA_LINHA = 22;
  * na largura toda, que crescem com o texto e mostram o contador. Abaixo de 900 px do bloco, tudo empilha. A metodologia
  * mora só aqui, em qualquer largura (o exercício não a repete).
  */
-export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, simples = false, aoTrocarMetodologia }: {
+export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, simples = false, aoTrocarMetodologia, leitura = false }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoTreino>>;
   modelo: boolean;
   /** Abre na montagem (o editor remonta por `key` para abrir no "Ir à primeira pendência" de um campo daqui). */
@@ -39,6 +40,8 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, si
    */
   simples?: boolean;
   aoTrocarMetodologia: () => void;
+  /** Visualização (o editor em leitura, 14/12): Metodologia, Objetivo e Orientações como valores, sem campos. */
+  leitura?: boolean;
 }) {
   const [largura, setLargura] = useState(0);
   const janela = useWindowDimensions().height;
@@ -48,6 +51,17 @@ export function ConfiguracaoDoTreino({ editor, modelo, aberta = false, focar, si
   const ladoALado = largura >= LARGURA_LADO_A_LADO;
   const maximoDeLinhas = Math.max(LINHAS_MINIMAS_DAS_ORIENTACOES, Math.floor((0.6 * janela) / ALTURA_DA_LINHA));
   const orientacoes = c.orientacoes ?? '';
+  if (leitura) {
+    return (
+      <ConfiguracaoDoPlano editor={editor} modelo={modelo} leitura resumo={resumoDaConfiguracao(c)}>
+        <View onLayout={(e) => setLargura(Math.round(e.nativeEvent.layout.width))} style={[estilos.textos, ladoALado ? estilos.ladoALado : null]}>
+          <View style={ladoALado ? estilos.metodologiaAoLado : null}><CampoLeitura rotulo="Metodologia" valor={c.metodologia?.nome ?? 'Nenhuma vinculada'} /></View>
+          <View style={ladoALado ? estilos.objetivo : null}><CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} /></View>
+        </View>
+        <View style={estilos.largura}><CampoLeitura rotulo="Orientações gerais" valor={orientacoes.trim()} /></View>
+      </ConfiguracaoDoPlano>
+    );
+  }
   return (
     <ConfiguracaoDoPlano
       editor={editor}

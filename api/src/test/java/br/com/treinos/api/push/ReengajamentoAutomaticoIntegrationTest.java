@@ -246,7 +246,8 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
         Aluno gil = aluno(admin, "Gil Fictício Reeng", true);
         registrar(gil, hoje.minusDays(30));
         UUID consultoria = jdbc.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, gil.id());
-        contas.aplicarSeMaisNova(new DireitosLocais(consultoria, UUID.randomUUID(), 1L, "BLOQUEADA", true, null, null,
+        UUID contratacao = UUID.randomUUID();
+        contas.aplicarSeMaisNova(new DireitosLocais(consultoria, contratacao, 1L, "BLOQUEADA", true, null, null,
                 "P", "Plano fictício", Map.of(), List.of(), Instant.now()));
 
         rotina.rodar(hoje);
@@ -254,7 +255,7 @@ class ReengajamentoAutomaticoIntegrationTest extends AbstractIntegrationTest {
         assertThat(avisos(gil)).isEmpty();
 
         // Reativada pela Central (versão maior, ATIVA e liberada): volta a mandar.
-        contas.aplicarSeMaisNova(new DireitosLocais(consultoria, UUID.randomUUID(), 2L, "ATIVA", true, null, null,
+        contas.aplicarSeMaisNova(new DireitosLocais(consultoria, contratacao, 2L, "ATIVA", true, null, null,
                 "P", "Plano fictício", Map.of(), List.of(), Instant.now()));
         rotina.rodar(hoje);
         assertThat(mensagensPara(gil)).hasSize(1);

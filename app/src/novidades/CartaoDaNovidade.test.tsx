@@ -79,6 +79,13 @@ it('fechado: resumo em até duas linhas e "Ler mais" com o título no nome', () 
   expect(r.root.findAll((n) => n.props.accessibilityLabel === 'Ler mais: Medida caseira na dieta' && typeof n.props.onPress === 'function').length).toBeGreaterThan(0);
 });
 
+it('a data vai no cabeçalho do cartão, junto dos selos, com o dia da semana', () => {
+  const todos = textos(montar(false));
+  expect(todos).toContain('08/12, ter');
+  const cabecalho = todos.slice(0, 3);
+  expect(cabecalho).toEqual(['melhoria', 'Dieta', '08/12, ter']);
+});
+
 it('o ponto "não vista" aparece só com naoVista', () => {
   const ponto = (r: ReactTestRenderer) => r.root.findAll((n) => n.props.testID === 'nao-vista-nov-teste-medida' && String(n.type) === 'View').length;
   expect(ponto(montar(true))).toBe(1);

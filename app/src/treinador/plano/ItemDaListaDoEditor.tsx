@@ -28,6 +28,8 @@ interface Props {
   alca?: ReactNode;
   /** Ícone antes do título (o cardio na lista do treino), decorativo: o resumo já diz o tipo. */
   Icone?: LucideIcon;
+  /** Visualização (o editor em leitura, 14/12): o escolhido sem o selo "Editando". */
+  leitura?: boolean;
 }
 
 /**
@@ -36,7 +38,7 @@ interface Props {
  * barra na cor de ação com halo, número cheio e o selo "Editando", com `aria-current` e `selected`. Os outros ficam sem
  * fundo nem contorno (só o hover), como as linhas do canvas.
  */
-export function ItemDaListaDoEditor({ numero, titulo, selo, linha, rotulo, escolhido, comProblema, aoEscolher, alca, Icone }: Props) {
+export function ItemDaListaDoEditor({ numero, titulo, selo, linha, rotulo, escolhido, comProblema, aoEscolher, alca, Icone, leitura = false }: Props) {
   const { cores, bordas } = useTema();
   const edicao = coresDaEdicao(cores);
   const borda = escolhido ? edicao.borda : comProblema ? cores.perigo : 'transparent';
@@ -68,7 +70,7 @@ export function ItemDaListaDoEditor({ numero, titulo, selo, linha, rotulo, escol
             <Texto style={[estilos.nome, estilos.nomeAoLado]} numberOfLines={2}>{titulo}</Texto>
           </View>
         ) : <Texto style={estilos.nome} numberOfLines={2}>{titulo}</Texto>}
-        {escolhido ? <SeloEditando /> : null}
+        {escolhido && !leitura ? <SeloEditando /> : null}
         {selo ? <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.Icone} /></View> : null}
         <Texto variante="pequeno" numerico numberOfLines={2}>{linha}</Texto>
       </View>

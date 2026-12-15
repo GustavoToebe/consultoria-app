@@ -21,8 +21,8 @@ export function pesosMedidos(chaves: readonly string[], medidas: Readonly<Record
 }
 
 /**
- * Em colunas flex (Aparência e preferências, 09/12), a peça de cada coluna que estica até a base da linha: a última com
- * conteúdo (peso > 0). Peça vazia nunca estica: esticada, ganharia altura e mudaria a assinatura da própria distribuição.
+ * Em colunas flex (grade das Novidades, 15/12; antes, Aparência e preferências), a peça de cada coluna que estica até a base da
+ * linha: a última com conteúdo (peso > 0). Peça vazia nunca estica: esticada, ganharia altura e mudaria a assinatura da própria distribuição.
  */
 export function pecasQueEsticam(coluna: readonly number[], pesos: readonly number[]): ReadonlySet<number> {
   const ultima = new Map<number, number>();

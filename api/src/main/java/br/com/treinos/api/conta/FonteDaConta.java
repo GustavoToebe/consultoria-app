@@ -1,9 +1,13 @@
 package br.com.treinos.api.conta;
 
+import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
+import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
+import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +37,16 @@ public interface FonteDaConta {
 
     /** Consulta a situação atual de uma cobrança na Central (polling de confirmação). */
     default SituacaoCobrancaResposta consultarSituacaoCobranca(UUID consultoriaId, UUID cobrancaId) {
+        throw new PagamentoIndisponivelException();
+    }
+
+    /** Planos que o app pode assinar (contrato 6.7), como a Central os devolve. Sem Central não há assinatura. */
+    default List<PlanoAssinavel> planos() {
+        throw new PagamentoIndisponivelException();
+    }
+
+    /** Pede a assinatura da instância na Central com a chave de idempotência do cliente; devolve a primeira cobrança. */
+    default AssinaturaResposta assinar(UUID consultoriaId, String idempotencyKey, PedidoDeAssinatura pedido) {
         throw new PagamentoIndisponivelException();
     }
 

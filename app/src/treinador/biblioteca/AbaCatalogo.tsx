@@ -1,4 +1,4 @@
-import { BookCheck, ChevronDown, ChevronUp, Download, Lock } from 'lucide-react-native';
+import { BookCheck, ChevronDown, ChevronUp, Download, Lock, PackageOpen, Pencil } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -26,6 +26,8 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { CaixaDaLinha, LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { Permitido } from '../../ui/Permitido';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
 import { sobre } from '../../ui/sobre';
@@ -45,7 +47,11 @@ const DICA_JA_NA_BIBLIOTECA = 'Já está na sua biblioteca (mesmo nome). A impor
 /** Como o catálogo funciona, uma regra por item (14/12, lista com ícones; antes, a descrição do cartão). */
 const COMO_FUNCIONA_O_CATALOGO: readonly ItemComIcone[] = [
   { icone: Lock, texto: 'Só leitura: marque o que quer e importe para a sua biblioteca.' },
-  { icone: BookCheck, texto: 'O que já está nela (mesmo nome) aparece marcado como “Já na biblioteca”.' },
+  // `BibliotecaService.importarCatalogo*`: copia nome, grupo, equipamento e as fotos (pelo id do catálogo) do exercício e
+  // valores, fonte e medidas do alimento; o nome que já está ativo na biblioteca (sem caixa) fica de fora.
+  { icone: PackageOpen, texto: 'Exercícios vêm com nome, grupo, equipamento e fotos; alimentos, com valores, fonte e medidas caseiras.' },
+  { icone: Pencil, texto: 'A cópia vira item da sua biblioteca: você pode editar, e o catálogo pronto não muda.' },
+  { icone: BookCheck, texto: 'O que já está nela (mesmo nome) aparece marcado como “Já na biblioteca” e não é copiado de novo.' },
 ];
 
 /**
@@ -54,6 +60,8 @@ const COMO_FUNCIONA_O_CATALOGO: readonly ItemComIcone[] = [
  * biblioteca", que compara o nome como a importação.
  */
 export function AbaCatalogo() {
+  // A lista com ícones em colunas pela área (nunca a janela): numa coluna só, as frases curtas deixavam faixa vazia à direita.
+  const area = useAreaDaTela();
   const { cores, bordas } = useTema();
   // Mesmo corte da `LinhaDaLista`: abaixo dele a linha empilha e o bloco usa a largura toda.
   const largo = useWindowDimensions().width >= LARGURA_MENU_LATERAL;
@@ -198,7 +206,7 @@ export function AbaCatalogo() {
           </Texto>
         </View>
       </Permitido>}>
-      <ListaComIcones itens={COMO_FUNCIONA_O_CATALOGO} />
+      <ListaComIcones itens={COMO_FUNCIONA_O_CATALOGO} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <Escolha
         descricao="Catálogo"
         opcoes={[

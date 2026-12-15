@@ -68,6 +68,8 @@ export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 export interface EuResponse {
   /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
   suporte?: { operadorNome: string; expiraEm: string };
+  /** Só quando a consultoria está bloqueada e a pessoa entra apenas para assinar (hoje `TESTE_ENCERRADO`, o Administrador); some fora disso. */
+  bloqueio?: { motivo: string };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;
@@ -1454,8 +1456,11 @@ export interface PainelTreinador {
   atualizacoesAvisaramAtraso: number | null;
   atualizacoesProximas: number | null;
   alunosAtivos: number;
-  /** `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). */
-  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null }[];
+  /**
+   * `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). `dias`: há quantos dias
+   * (do último registro ou, sem nenhum, do primeiro treino publicado, `planoDesde`, 14/12). Mais dias primeiro.
+   */
+  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null; planoDesde?: string | null; dias?: number }[];
   ultimasExecucoes: { aluno: { id: string; nome: string }; data: string; sessao: string; series: number }[];
   planosTerminando: { plano: { id: string; titulo: string }; aluno: { id: string; nome: string }; fim: string }[];
   /** Pastas a renovar (termina em até 7 dias ou já terminou, sem a seguinte; `precisaRenovar`): total sem teto. `null` sem `TREINO_LER`. */
@@ -2252,7 +2257,16 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   pontosDeAtencao?: number | null;
   /** Enviada de uma pasta que não é mais a vigente (só em "Para revisar"); a lista diz "Plano anterior". */
   pastaAnterior?: boolean;
+  /** Responsável do aluno (id de membro); nulo sem responsável. */
+  responsavelId?: string | null;
+  fimDaPasta?: string | null;
+  /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
+  enviadaEm?: string | null;
+  inicioDaPasta?: string | null;
+  atencao?: PontoDaLista[] | null;
 };
+/** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
+export type PontoDaLista = Pick<FatoDeAtencao, 'tipo' | 'perguntaId' | 'limiteVigente' | 'valorObservado'> & { rotulo: string | null };
 /** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
 export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }
 

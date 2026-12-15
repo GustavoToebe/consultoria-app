@@ -1,47 +1,107 @@
-import { StyleSheet, View } from 'react-native';
+import { FileImage, FileSpreadsheet, FileText, FileType, MessageSquareText, Sheet, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { motivoDoErroDoArquivo, resumoDaCoberturaDoArquivo, textoDoModoDoArquivo } from '../../dominio/importacaoAssistida';
+import { chipsDoArquivo, motivoDoErroDoArquivo, textoDosChips, type ChipDoArquivo } from '../../dominio/importacaoAssistida';
 import type { ArquivoResumo } from '../../servicos/importacaoAssistida';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, fontes, RAIO, type ChaveDeIdentificacao } from '../../tema/tokens';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 
+/** Largura mínima de um cartão e o máximo por linha no largo (3 ou 4, conforme cabe). */
+const MINIMO_DO_CARTAO = 260;
+const MAXIMO_POR_LINHA = 4;
+const VAO = espaco(1);
+
+/** Ícone e cor de identificação do tipo do arquivo (no lugar do "PDF" solto); o texto colado fica neutro. */
+const TIPOS: Record<string, { Icone: LucideIcon; cor?: ChaveDeIdentificacao; nome: string }> = {
+  PDF: { Icone: FileText, cor: 'MAGENTA', nome: 'PDF' },
+  DOCX: { Icone: FileType, cor: 'AZUL', nome: 'Documento do Word' },
+  XLSX: { Icone: FileSpreadsheet, cor: 'CIANO', nome: 'Planilha do Excel' },
+  CSV: { Icone: Sheet, cor: 'INDIGO', nome: 'Planilha CSV' },
+  JPG: { Icone: FileImage, cor: 'VIOLETA', nome: 'Imagem' },
+  PNG: { Icone: FileImage, cor: 'VIOLETA', nome: 'Imagem' },
+};
+const TEXTO_COLADO = { Icone: MessageSquareText, cor: undefined, nome: 'Texto colado' };
+export const tipoDoArquivo = (formato: string) => TIPOS[formato?.toUpperCase()] ?? TEXTO_COLADO;
+
+/** Cabendo, 4 por linha (3 se só cabem 3); a última linha estica, então nunca sobra buraco. */
+export function colunasDosArquivos(quantos: number, largura: number): number {
+  const cabem = Math.floor((largura + VAO) / (MINIMO_DO_CARTAO + VAO));
+  return Math.max(1, Math.min(quantos, MAXIMO_POR_LINHA, cabem));
+}
+
+/** Os chips de um arquivo ou do resumo da etapa: o `Selo` e, quando ele resume demais, o porquê numa dica ⓘ. */
+export function ChipsDosArquivos({ chips, rotulo }: { chips: readonly ChipDoArquivo[]; rotulo: string }) {
+  return (
+    <View accessibilityLabel={`${rotulo}: ${textoDosChips(chips)}`} style={estilos.chips}>
+      {chips.map((c) => (
+        <View key={c.texto} style={estilos.chip}>
+          <Selo texto={c.texto} tipo={c.tipo} pilula />
+          {c.dica ? <DicaDeTexto rotulo={`Por que "${c.texto}"`} texto={c.dica} /> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
- * Os arquivos e textos da sessão, um por linha: nome, formato (ou "Não lido"), quanto foi lido e como foi lido (1.6:
- * com IA ou sem IA, e por quê, numa frase; 4.2: "Lido pela imagem do documento", sem a cobertura do texto). Âmbar só no
- * que pede atenção (caiu para as regras fixas, leitura parcial).
+ * Os arquivos e textos da sessão em cartões compactos (15/12), numa grade de 1 a 4 colunas: o ícone colorido do tipo,
+ * o nome numa linha (reticências; o nome inteiro na dica do navegador e no leitor de tela) e os chips das páginas e de
+ * como foi lido (`chipsDoArquivo`). O arquivo não lido tem a borda vermelha e a mensagem de sempre. Não há ação por
+ * arquivo na API (remover ou ver só um arquivo), então o cartão não tem o "⋯".
  */
 export function ArquivosDaImportacao({ arquivos }: { arquivos: readonly ArquivoResumo[] }) {
-  const { cores } = useTema();
+  const { cores, identificacao } = useTema();
+  const [largura, setLargura] = useState(0);
+  const colunas = colunasDosArquivos(arquivos.length, largura);
+  const linhas: ArquivoResumo[][] = [];
+  for (let i = 0; i < arquivos.length; i += colunas) linhas.push(arquivos.slice(i, i + colunas));
+
   return (
-    <View role="list" aria-label="Arquivos da importação" style={estilos.lista}>
-      {arquivos.map((arq) => {
-        const cobertura = resumoDaCoberturaDoArquivo(arq.cobertura, arq.enviadoComoArquivo);
-        const modo = textoDoModoDoArquivo(arq);
-        return (
-          <View key={arq.id} role="listitem" style={[estilos.arquivo, { borderBottomColor: cores.divisor }]}>
-            <View style={estilos.linha}>
-              <Texto style={estilos.encolher}>{arq.nomeOriginal}</Texto>
-              {arq.erroCodigo ? <Selo texto="Não lido" tipo="perigo" /> : <Selo texto={arq.formato} tipo="neutro" />}
-            </View>
-            {cobertura ? (
-              <Texto variante="pequeno" cor={cobertura.tom === 'perigo' ? cores.perigo : cobertura.tom === 'atencao' ? cores.atencao : cores.textoSuave}>
-                {cobertura.texto}
-              </Texto>
-            ) : null}
-            {modo ? <Texto variante="pequeno" cor={modo.atencao ? cores.atencao : cores.textoSuave}>{modo.texto}</Texto> : null}
-            {arq.erroCodigo ? <Texto variante="suave">{motivoDoErroDoArquivo(arq.erroCodigo)}</Texto> : null}
-          </View>
-        );
-      })}
+    <View role="list" aria-label="Arquivos da importação" style={estilos.grade} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+      {linhas.map((linha, l) => (
+        <View key={l} style={estilos.linha}>
+          {linha.map((arq) => {
+            const tipo = tipoDoArquivo(arq.formato);
+            const cor = tipo.cor ? identificacao[tipo.cor].cor : cores.textoSuave;
+            const erro = !!arq.erroCodigo;
+            return (
+              <View key={arq.id} role="listitem" testID={`arquivo-${arq.id}`}
+                style={[estilos.cartao, erro
+                  ? { borderColor: cores.perigo, backgroundColor: cores.perigoSuave }
+                  : { borderColor: cores.divisor, backgroundColor: cores.superficie }]}>
+                <View style={[estilos.icone, { backgroundColor: tipo.cor ? identificacao[tipo.cor].fundo : cores.superficie2 }]}
+                  accessibilityLabel={tipo.cor ? `${tipo.nome} (${arq.formato.toUpperCase()})` : tipo.nome} role="img">
+                  <tipo.Icone size={20} color={cor} aria-hidden />
+                </View>
+                <View style={estilos.textos}>
+                  <View
+                    // O nome inteiro na dica do navegador (o `title` do elemento); o RN-web não repassa a prop.
+                    ref={(no: View | null) => { if (no && Platform.OS === 'web') (no as unknown as HTMLElement).setAttribute?.('title', arq.nomeOriginal); }}>
+                    <Texto numberOfLines={1} style={estilos.nome}>{arq.nomeOriginal}</Texto>
+                  </View>
+                  <ChipsDosArquivos chips={chipsDoArquivo(arq)} rotulo={`Leitura de ${arq.nomeOriginal}`} />
+                  {erro ? <Texto variante="pequeno" cor={cores.perigo}>{motivoDoErroDoArquivo(arq.erroCodigo!)}</Texto> : null}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 const estilos = StyleSheet.create({
-  lista: { gap: espaco(1) },
-  arquivo: { gap: espaco(0.5), paddingVertical: espaco(1), borderBottomWidth: 1 },
-  linha: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espaco(1) },
-  encolher: { flex: 1, minWidth: 0 },
+  grade: { gap: VAO },
+  linha: { flexDirection: 'row', gap: VAO, alignItems: 'stretch' },
+  cartao: { flex: 1, minWidth: 0, flexDirection: 'row', gap: espaco(1.5), padding: espaco(1.5), borderWidth: 1, borderRadius: RAIO },
+  icone: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  textos: { flex: 1, minWidth: 0, gap: espaco(0.75) },
+  nome: { fontFamily: fontes.semi },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 2 },
 });

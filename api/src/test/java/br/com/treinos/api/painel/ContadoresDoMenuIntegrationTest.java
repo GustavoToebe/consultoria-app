@@ -84,6 +84,32 @@ class ContadoresDoMenuIntegrationTest extends AbstractIntegrationTest {
         assertThat(paraRevisar(api, travado)).isEqualTo(1L).isEqualTo(noPainel(api, travado));
     }
 
+    /**
+     * "Sem registro" (14/12): o membro travado em "Só os próprios alunos" pede {@code meus=false} e ainda assim só conta e só vê os
+     * dele, no selo do menu e na tela ({@code AlunosDoEscopo.responsavel} força o "Meus"); o administrador vê os dois.
+     */
+    @Test
+    void semRegistroDoTravadoSoContaOsPropriosMesmoPedindoTodos() throws Exception {
+        ApiDeTeste api = new ApiDeTeste(mvc, json);
+        JsonNode admin = api.novoTreinador();
+        JsonNode travado = membro(api, admin, Set.of("PAINEL_VER", "ALUNO_LER", "REGISTRO_LER"), true);
+        UUID doAdmin = alunoComAcessoDe(api, admin, admin, "Aluno fictício do admin");
+        UUID doTravado = alunoComAcessoDe(api, admin, travado, "Aluno fictício do travado");
+        api.publicarTreinoHa(admin, doAdmin, 20, banco);
+        api.publicarTreinoHa(admin, doTravado, 20, banco);
+
+        assertThat(api.get("/painel/contadores-menu?meus=false&dias=7", admin, 200).path("semRegistro").asLong()).isEqualTo(2L);
+        assertThat(api.get("/painel/contadores-menu?meus=false&dias=7", travado, 200).path("semRegistro").asLong()).isEqualTo(1L);
+        JsonNode tela = api.get("/painel/sem-registro?meus=false&dias=7", travado, 200);
+        assertThat(tela.path("total").asLong()).isEqualTo(1L);
+        assertThat(tela.path("itens").get(0).path("id").asString()).isEqualTo(doTravado.toString());
+    }
+
+    private static UUID alunoComAcessoDe(ApiDeTeste api, JsonNode admin, JsonNode responsavel, String nome) throws Exception {
+        return UUID.fromString(api.post("/alunos", admin, Map.of("nome", nome, "email", ApiDeTeste.emailUnico("aluno"),
+                "responsavelId", responsavel.path("usuario").path("id").asString()), 200).path("id").asString());
+    }
+
     private static long paraRevisar(ApiDeTeste api, JsonNode quem) throws Exception {
         return api.get("/painel/contadores-menu", quem, 200).path("atualizacoesParaRevisar").asLong();
     }

@@ -12,7 +12,7 @@ import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens'
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
-import { useCliqueFora, useTeclado } from './usoWeb';
+import { useCliqueFora } from './usoWeb';
 
 /** O nome do botão e do balão. */
 const ROTULO = 'Sobre esta tela';
@@ -86,10 +86,21 @@ export function AjudaDoCabecalho({ texto, artigo, aoMudar }: {
     devolvendo.current = false;
   };
 
-  useTeclado(web && aberto, ({ key }) => {
-    if (key !== 'Escape') return undefined;
-    fechar(origem !== 'mouse');
-    return true;
+  // Esc: segura o `keydown` e fecha no `keyup`, antes do ouvinte do `Modal` (bolha no `document`), que fecharia a folha por baixo.
+  useEffect(() => {
+    if (!web || !aberto) return undefined;
+    const segurar = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === 'keyup') fechar(origem !== 'mouse');
+    };
+    document.addEventListener('keydown', segurar, true);
+    document.addEventListener('keyup', segurar, true);
+    return () => {
+      document.removeEventListener('keydown', segurar, true);
+      document.removeEventListener('keyup', segurar, true);
+    };
   });
   useCliqueFora(envolve, web && aberto, () => fechar());
 
