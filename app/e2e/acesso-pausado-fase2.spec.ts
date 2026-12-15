@@ -108,6 +108,9 @@ async function rotasDoTreinador(page: Page, aluno: () => AlunoDetalhe, permissoe
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /consultoria': { corpo: { diasAtualizacaoPadrao: 30 } },
     'GET /questionarios/opcoes': { corpo: [] },
+    // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12): as listas que este spec não confere vêm vazias.
+    [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/avaliacoes-fisicas`]: { corpo: [] },
     'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
     'GET /alunos': (_p, route) => json(route, { itens: [resumoLista()], total: 1 }),
     [`GET /alunos/${ALUNO_ID}`]: (_p, route) => json(route, aluno()),
