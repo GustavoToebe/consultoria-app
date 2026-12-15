@@ -9,10 +9,11 @@ import { fixarHoje } from './aluno';
 import { ALUNO, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
- * Ficha do aluno › Evolução em duas colunas equilibradas (28/11, pedido do Gustavo; regra em `dominio/pilhasEquilibradas`,
- * peça `ui/PilhasEquilibradas`): Peso abre a esquerda, Avaliação física a direita, Progresso por exercício e Fotos, em
- * ordem, vão para a coluna mais baixa. Em 1920 (uma coluna) a ordem é Peso, Avaliação, Progresso, Fotos. A ordem no DOM
- * (e no Tab) é a visual, e expandir, trocar Lista/Gráfico ou mostrar mais linhas não muda a distribuição nem remonta os
+ * Ficha do aluno › Evolução em duas colunas equilibradas (28/11, pedido do Gustavo; desde 15/12 a alvenaria pela altura
+ * medida, `aluno/inicio/ColunasMedidas`, texto B de `docs/planos/ficha-do-aluno-abcd-14-12.md`): Peso abre a esquerda,
+ * Avaliação física a direita, Progresso por exercício e Fotos onde as colunas terminam mais perto. Em 1920 (uma coluna) a ordem é
+ * Peso, Avaliação, Progresso, Fotos. A ordem no DOM (e no Tab) é essa ordem lógica também em duas colunas (posição
+ * absoluta), e expandir, trocar Lista/Gráfico ou mostrar mais linhas não muda a distribuição nem remonta os
  * cartões (cada lista é buscada uma vez). Três alunos fictícios: sem fotos, sem avaliação e com muitas avaliações.
  * Capturas só com `E2E_CAPTURAS=<pasta>` (fora do git).
  */
@@ -185,18 +186,15 @@ for (const caso of CASOS) {
       // Peso abre a esquerda e a Avaliação a direita, no mesmo topo.
       expect(avaliacaoFisica.x).toBeGreaterThan(peso.x);
       expect(Math.abs(avaliacaoFisica.y - peso.y)).toBeLessThanOrEqual(1);
-      // O Progresso foi para a coluna que era a mais baixa (empate: a esquerda).
+      // Progresso e Fotos não seguem mais "cada um para a coluna mais baixa na hora" (regra de 28/11): desde 15/12 vale a
+      // distribuição em que as duas colunas terminam mais perto (`dominio/colunasMedidas`, com o teste dela; o vão padrão e
+      // o cartão sozinho que estica ficam no `ficha-alvenaria.spec.ts`).
       const lado = lados(cartoes);
-      expect(lado['Progresso por exercício']).toBe(avaliacaoFisica.fim < peso.fim ? 'direita' : 'esquerda');
-      // As Fotos foram para a mais baixa depois do Progresso.
-      const fimSemFotos = (l: 'esquerda' | 'direita') =>
-        Math.max(...cartoes.filter((c) => c.titulo !== 'Fotos' && lado[c.titulo] === l).map((c) => c.fim));
-      expect(lado.Fotos).toBe(fimSemFotos('direita') < fimSemFotos('esquerda') ? 'direita' : 'esquerda');
-      if (caso.nome === 'sem-avaliacao') expect(lado['Progresso por exercício']).toBe('direita');
       // Progresso e Fotos ficam abaixo do cartão que abre a coluna deles (nunca por cima).
       for (const c of [progresso, fotos]) expect(c.y).toBeGreaterThan((lado[c.titulo] === 'esquerda' ? peso : avaliacaoFisica).fim);
-      // DOM (e o Tab) = ordem visual: a coluna da esquerda de cima a baixo, depois a da direita.
-      expect(cartoes.map((c) => c.titulo)).toEqual(ordemVisual(cartoes));
+      // DOM (e o Tab) = a ordem lógica dos blocos (Peso, Avaliação, Progresso, Fotos), não a das colunas: desde 15/12 a aba é
+      // a alvenaria `ColunasMedidas` (posição absoluta; `docs/planos/ficha-do-aluno-abcd-14-12.md`, texto B).
+      expect(cartoes.map((c) => c.titulo)).toEqual([...TITULOS]);
       await capturar(page, `evolucao-${caso.nome}-${largura}`);
 
       // Cada lista foi buscada uma vez ao abrir (as execuções também pelo resumo de frequência da ficha, com outro período).
@@ -245,7 +243,7 @@ test('2560 px: mudar a largura (ainda em duas colunas) redistribui sem perder ca
   // A coluna ficou mais larga de fato (senão o teste não provaria a redistribuição).
   expect(await larguraDoPeso(page)).toBeGreaterThan(larguraAntes + 100);
   expect(cartoes.map((c) => c.titulo).sort()).toEqual([...TITULOS].sort());
-  expect(cartoes.map((c) => c.titulo)).toEqual(ordemVisual(cartoes));
+  expect(cartoes.map((c) => c.titulo)).toEqual([...TITULOS]);
   expect(lados(cartoes)['Avaliação física']).toBe('direita');
   expect(errosDaPagina).toEqual([]);
 });
