@@ -357,6 +357,37 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(achouDaBiblioteca).isTrue();
     }
 
+    /**
+     * O caso que antes virava sugestão (15/12): "Puxada neutra" com só "Puxada Neutra Barra Reta" na biblioteca. "Reta" é
+     * variante que o termo não diz, então não é segura: o termo fica sem sugestão ("Sem sugestão segura" na tela) e o
+     * "Aceitar sugestões seguras" não o resolve.
+     */
+    @Test
+    void varianteQueOTermoNaoDizNaoViraSugestaoNemEntraNoAceitar() throws Exception {
+        String sufixo = "z" + UUID.randomUUID().toString().substring(0, 6);
+        String exId = api.post("/exercicios", admin, Map.of("nome", "Puxada Neutra Barra Reta " + sufixo, "modalidade", "MAQUINA"), 200)
+                .path("id").asString();
+
+        String sessao = sessaoProcessada(admin,
+                "Aluno: " + nomeUnico() + "\nTreino A - Costas\n1. Puxada neutra " + sufixo + " 4x10\n");
+        JsonNode det = detalhe(admin, sessao);
+        JsonNode duvida = null;
+        for (JsonNode d : det.path("duvidas")) {
+            if (d.path("termoOriginal").asString().contains(sufixo)) duvida = d;
+        }
+        assertThat(duvida).isNotNull();
+        assertThat(duvida.path("sugestoes")).isEmpty();
+        assertThat(det.toString()).doesNotContain(exId);
+
+        JsonNode depois = api.post(BASE + "/" + sessao + "/respostas/sugestoes", admin,
+                Map.of("revisaoEsperada", det.path("revisao").asLong()), 200);
+        for (JsonNode d : depois.path("duvidas")) {
+            if (d.path("termoOriginal").asString().contains(sufixo)) {
+                assertThat(d.path("resolvida").asBoolean()).isFalse();
+            }
+        }
+    }
+
     @Test
     void alimentosDaDietaEntramLigadosABibliotecaComValores() throws Exception {
         JsonNode outro = api.novoTreinador();
