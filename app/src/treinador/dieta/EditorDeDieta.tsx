@@ -1,9 +1,9 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { listarAlimentos, listarErgogenicos, suplementoDaResposta } from '../../api/rotas';
+import { listarAlimentos, listarErgogenicos, suplementoDaResposta, versaoPlano } from '../../api/rotas';
 import type { Alimento, ConteudoDieta, Receita, Refeicao, ResultadoValidacao } from '../../api/tipos';
 import { uidsComProblema } from '../../dominio/caminhos';
 import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
@@ -19,6 +19,7 @@ import { resumoDasPendencias } from '../../dominio/pontosParaRevisar';
 import { mudarRefeicoesDaSecao, refeicoesDaSecao, secoesDaDieta, variacaoAberta } from '../../dominio/variacoesDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
+import { useAviso } from '../../ui/Aviso';
 import { useTema } from '../../tema/TemaProvider';
 import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
@@ -26,6 +27,7 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { FolhaPdfDieta } from '../../ui/FolhaPdfDieta';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
@@ -33,6 +35,7 @@ import { useRolagem } from '../../ui/RolagemComTopo';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
+import { gerarPdfDoPlano } from '../gerarPdf';
 import { CHAVE_DOS_ALIMENTOS, CHAVE_DOS_ERGOGENICOS, CHAVE_DOS_SUPLEMENTOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
 import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
@@ -44,6 +47,7 @@ import { FaixaDoPlanoDoAluno, useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { ItemDaListaDoEditor } from '../plano/ItemDaListaDoEditor';
 import { PainelRecolhivel, usePainelRecolhivel } from '../plano/PainelRecolhivel';
 import { NumerosDoTrilho, TrilhoDoPainel, type ItemDoTrilho } from '../plano/TrilhoDoPainel';
+import { TelaDaVisualizacao, visibilidadeDoEstado } from '../plano/TelaDaVisualizacao';
 import { FixoAbaixoDaBarra, mostrarAbaixoDaBarra, TelaDoEditor, useCabecalhoUnico } from '../plano/TelaDoEditor';
 import { TopoDoModeloDoEditor } from '../plano/TopoModelo';
 import { ProblemasDoPlano, TopoDoPlano } from '../plano/TopoPlano';
@@ -54,10 +58,12 @@ import { useVoltarParaAPasta } from '../plano/VoltarParaAPasta';
 import { ESPERA_DA_SELECAO } from '../treino/ContadoresDoTreino';
 import { CartaoRefeicao, contagensDasRefeicoes, idDaRefeicao, resumoDaRefeicao, tituloDaRefeicao } from './CartaoRefeicao';
 import { ComplementoNoEditor, ComplementosDaDieta } from './ComplementosDaDieta';
+import { ComplementosEmLeitura } from './ComplementosEmLeitura';
 import { ConfiguracaoDoPlanoDaDieta } from './ConfiguracaoDoPlanoDaDieta';
 import { type FolhaDaDieta, FolhasDaDieta } from './FolhasDaDieta';
 import { ItemDoComplemento } from './ItemDoComplemento';
 import { LapisDoNome, NomeDoModeloDeDieta } from './NomeDoModeloDeDieta';
+import { RefeicaoEmLeitura } from './RefeicaoEmLeitura';
 import { TotalDoDia } from './TotalDoDia';
 import { ResumoDaSemanaDaDieta } from './ResumoDaSemanaDaDieta';
 import { VariacoesNoTopo } from './VariacoesDaDieta';
@@ -77,39 +83,65 @@ import { VariacoesNoTopo } from './VariacoesDaDieta';
  * preenchem a largura (`larguraDoTotalNaColuna`). O modelo de uma refeição só fica sempre empilhado e aberto. Com variações por dia, total, refeições e
  * folhas agem na variação aberta (`secao`): toda escrita passa por `mudarRefeicoesDaSecao` com o uid dela, nunca na raiz.
  */
-export default function EditorDeDieta({ modelo = false, unica = false, receita }: { modelo?: boolean; unica?: boolean; receita?: Receita }) {
+export interface LeituraDaDieta {
+  /** O ⓘ do título: o que esta tela mostra. */
+  descricao: string;
+  /** O editor do item, só para quem tem o `*_ALTERAR`; nulo = sem "Editar". */
+  editar: Href | null;
+  /** Antes da Configuração do plano (o "Sobre o modelo" da visualização do modelo). */
+  antes?: ReactNode;
+}
+
+const semEfeito = () => undefined;
+
+/**
+ * Com `leitura` (15/12, como o treino), a visualização: a casca é a `TelaDaVisualizacao` (selo "Somente leitura", "Ver como o
+ * aluno", PDF e "Editar" só para quem pode) e o corpo, o mesmo layout do editor sem campos nem ações de escrita: a
+ * refeição e o complemento abertos são os de leitura (`RefeicaoEmLeitura`, `ComplementosEmLeitura`); empilhado, todas as
+ * refeições abertas e os complementos em cartões. Nada da biblioteca é pedido; Outros só da lista que a API mandou (R2).
+ */
+export default function EditorDeDieta({ modelo = false, unica = false, receita, leitura }: { modelo?: boolean; unica?: boolean; receita?: Receita; leitura?: LeituraDaDieta }) {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Ao abrir: nome vazio vira "Refeição N" e o modelo não leva data de início (C57, C59; o campo nem aparece nele).
   const abrirConteudo = (c: unknown): ConteudoDieta => {
     const d = comNomesPadrao(normalizarDieta(c));
     return modelo ? { ...d, dataInicio: null } : d;
   };
-  const editor = usePlanoEditor<ConteudoDieta>('dieta', id, abrirConteudo, modelo);
+  const editorBruto = usePlanoEditor<ConteudoDieta>('dieta', id, abrirConteudo, modelo);
+  // Em leitura a escrita para na raiz: nenhuma alteração chega ao rascunho (nem um handler esquecido).
+  const editor: typeof editorBruto = leitura ? { ...editorBruto, alterarConteudo: semEfeito, alterar: semEfeito, desfazer: semEfeito, refazer: semEfeito } : editorBruto;
+  const { avisar } = useAviso();
+  // PDF da visualização: a folha e o conteúdo dela (nulo enquanto a versão publicada chega: a folha mostra o esqueleto).
+  const [folhaPdf, setFolhaPdf] = useState(false);
+  const [conteudoPdf, setConteudoPdf] = useState<ConteudoDieta | null>(null);
   // O plano na tela ou, enquanto ele chega, o resumo já conhecido (listas da pasta): o topo da moldura troca na hora.
   const resumoGuardado = useResumoNaSessao('dieta', modelo ? undefined : id);
   const planoNaTela = editor.estado?.plano ?? resumoGuardado;
   const nomeDoAluno = useNomeDoAluno(modelo ? null : planoNaTela?.alunoId);
   // Bibliotecas no cache da sessão (troca entre os editores sem nova busca; o seletor as pré-carrega).
-  const cargaDosAlimentos = useCarregarDaSessao(CHAVE_DOS_ALIMENTOS, () => listarAlimentos());
+  // Em leitura nada vem da biblioteca: a refeição de leitura só mostra o que está gravado na dieta.
+  const cargaDosAlimentos = useCarregarDaSessao(leitura ? null : CHAVE_DOS_ALIMENTOS, () => listarAlimentos());
   const alimentosComuns = cargaDosAlimentos.dados ?? [];
   const { pode } = useSessao();
   // "Colar dieta (Docs / PDF)" (11/12): só para quem altera; a rota já não monta o editor para quem só vê, e o botão confere de novo.
   const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
-  const veBiblioteca = pode('BIBLIOTECA_LER');
+  const veBiblioteca = !leitura && pode('BIBLIOTECA_LER');
   const suplementosAlimento = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO')).dados ?? [];
   const suplementosDaBiblioteca = suplementosAlimento.map(suplementoDaResposta);
   const alimentos = [...alimentosComuns, ...suplementosAlimento];
   // Medicação e ergogênicos é dado sensível: sem ERGOGENICO_LER a lista nem é pedida; modelos nunca a levam.
   const veErgogenicos = !modelo && pode('ERGOGENICO_LER');
   const editaErgogenicos = veErgogenicos && pode('ERGOGENICO_ALTERAR');
-  const ergogenicosDaBiblioteca = useCarregarDaSessao(veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos()).dados ?? [];
+  const ergogenicosDaBiblioteca = useCarregarDaSessao(!leitura && veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos()).dados ?? [];
   const porId = new Map<string, Alimento>(alimentos.map((a) => [a.id, a]));
   // O que a coluna do editor mostra em duas colunas: uma refeição (a que sumiu da lista cai na primeira) ou um complemento
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
   const [escolha, setEscolha] = useState<EscolhaDaDieta | null>(null);
   // A pendência clicada abre o alimento dela; escolher outra refeição a esquece (voltar não reabre a linha, 11/12).
-  const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number } | null>(null);
+  const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number; saidas?: boolean } | null>(null);
+  // Vez dos links do item sem valor: contagem própria, longe da das pendências (que recomeça em 1), para nunca repetir uma já vista.
+  const vezDoLink = useRef(1_000_000);
   const escolherRefeicao = (uid: string) => { setLinhaDaPendencia(null); setEscolha({ tipo: 'refeicao', uid }); };
   // Variação aberta (dieta por dia); a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
   const [abertaUid, setAbertaUid] = useState<string | null>(null);
@@ -142,6 +174,15 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const aberta = estado ? variacaoAberta(estado.conteudo, abertaUid) : null;
   // A única seção abre sozinha (D2); a que chega depois (outra variação, refeição de modelo) entra fechada. Nova, erro e desfazer abrem à mão.
   const refeicoesAbertas = useSecoesAbertas((estado ? refeicoesDaSecao(estado.conteudo, aberta?.uid ?? null) : []).map((r) => r.uid));
+  if (!estado && leitura) {
+    return (
+      <Tela bordas={['top']} largura={LARGURA_EDITOR}>
+        <Cabecalho {...(modelo ? { titulo: 'Modelo', voltar: '/treinador/planejamento' as const } : doAluno)} />
+        {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
+          acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate(modelo ? '/treinador/planejamento' : '/treinador/alunos') }} /> : <Esqueleto />}
+      </Tela>
+    );
+  }
   if (!estado && !modelo) {
     return <EditorCarregando tipo="dieta" plano={planoNaTela} cabecalho={doAluno} erro={editor.erroCarga} tentarDeNovo={editor.recarregar} colunas={!unica} />;
   }
@@ -207,6 +248,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const escolhida = escolhaAtual.tipo === 'refeicao' ? refs.find((r) => r.uid === escolhaAtual.uid) : undefined;
   /** Abre (empilhado) e escolhe (duas colunas) a refeição; a rolagem, quando há, é de quem chama. */
   const abrirRefeicao = (uid: string) => { escolherRefeicao(uid); refeicoesAbertas.abrir(uid); };
+  // Link para um item sem valor (o chip da refeição, o aviso do Total do dia; 14/12): abre a refeição, a aba da opção dele
+  // e o próprio item, com o foco em "Trocar alimento".
+  const irAoItemSemValor = (refeicaoUid: string, itemUid: string) => {
+    abrirRefeicao(refeicaoUid);
+    vezDoLink.current += 1;
+    setLinhaDaPendencia({ uids: [itemUid, refeicaoUid], vez: vezDoLink.current, saidas: true });
+  };
   // Os complementos (o cartão com abas empilhado e o da coluna do editor) recebem o mesmo.
   const dosComplementos = {
     conteudo: c, aoMudar: mudar, comDesfazer, porcoes, veBiblioteca, veErgogenicos, editaErgogenicos,
@@ -220,14 +268,14 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   };
 
   // O único lugar de adicionar: no fim da lista (PC) ou dos cartões (celular), como o "Adicionar próximo exercício" do treino.
-  const adicionar = unica ? null : (
+  const adicionar = unica || leitura ? null : (
     <BlocoAdicionar titulo="Adicionar próxima refeição" descricao="Comece em branco ou acrescente uma refeição pronta dos modelos.">
       <BotaoAdicionarRefeicao aoAdicionar={adicionarRefeicao} />
       <BotaoDoBloco rotulo="Modelos prontos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setFolha({ tipo: 'modelos' })} />
     </BlocoAdicionar>
   );
 
-  const barra = desfazer ? (
+  const barra = desfazer && !leitura ? (
     <BarraDesfazer
       key="desfazer"
       desfazer={desfazer}
@@ -244,7 +292,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
 
   const corpo = (
     <>
-      {modelo ? null : <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
+      {modelo || leitura ? null : <ProblemasDoPlano editor={editor} problemas={problemas} aoProblemas={setProblemas}
         aoIrAoPrimeiro={(uids, caminho) => {
           // Com variações, abre antes a primeira variação com problema (nela ou numa refeição dela).
           const alvo = secoesDaDieta(c).find((s) => (s.uid !== null && uids.includes(s.uid)) || s.refeicoes.some((r) => uids.includes(r.uid)));
@@ -265,22 +313,23 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
       {/* Sem invólucro (como no treino): o aviso do plano comercial e o ciclo somem sem deixar caixa vazia. */}
       {modelo ? null : <FaixaDoPlanoDoAluno tipo="dieta" alunoId={estado.plano.alunoId} semFrase />}
       {modelo ? null : <CartaoCicloNoPeriodo alunoId={estado.plano.alunoId} inicio={estado.plano.inicio} fim={estado.plano.fim} />}
-      {modelo ? <NomeDoModeloDeDieta editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
+      {modelo && !leitura ? <NomeDoModeloDeDieta editor={editor} aberto={editandoNome} aoConcluir={() => setEditandoNome(false)} /> : null}
+      {leitura?.antes}
       {unica ? null : (
         <ConfiguracaoDoPlanoDaDieta key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo}
           aoMudar={mudar} variacao={aberta} aoAbrirVariacao={setAbertaUid}
-          comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })} />
+          comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })} leitura={!!leitura} />
       )}
       {/* Resumo da semana (12/12), como no treino: a semana inteira, antes das variações do dia e das Refeições. */}
       {unica ? null : <ResumoDaSemanaDaDieta conteudo={c} />}
       {unica ? null : (
         <VariacoesNoTopo conteudo={c} aberta={aberta} comProblema={comErro} aoAbrir={setAbertaUid} aoCriar={() => abrirConfiguracao()}
           comDesfazer={(rotulo, mudanca) => comDesfazer(rotulo, mudanca, { secao: 'variacoes' })}
-          aviso={desfazer?.secao === 'variacoes' ? barra : undefined} />
+          aviso={desfazer?.secao === 'variacoes' ? barra : undefined} leitura={!!leitura} />
       )}
       <ComColunas>{(duas, tres) => {
         const totalDoDiaEl = (acoes?: ReactNode) => (
-          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} acoes={acoes} />
+          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} aoIrAoItem={leitura ? undefined : irAoItemSemValor} acoes={acoes} />
         );
         // Da faixa `larga` em diante (medida na própria linha), o total vira a 3ª coluna e as três preenchem a largura;
         // antes da primeira medida vale o palpite da `TelaDoEditor` (ultralarga em Automática), para não pular no 1º quadro.
@@ -297,8 +346,12 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         // Item de complemento removido: o aviso fica no cartão dos complementos (empilhado) ou no complemento aberto na
         // coluna do editor; com uma refeição aberta ali, no topo da lista.
         const avisoNosComplementos = desfazer?.secao === 'complementos' && (!duas || escolhaAtual.tipo === 'complemento');
-        const vazio = <Vazio texto={aberta ? 'Nenhuma refeição nesta variação ainda. Adicione a primeira ou comece de um modelo pronto.' : 'Nenhuma refeição ainda. Adicione a primeira ou comece de um modelo pronto.'} />;
-        const cartao = (r: ConteudoDieta['refeicoes'][number], ri: number, noInspetor: boolean) => (
+        const vazio = leitura
+          ? <Vazio titulo="Sem refeições" texto={aberta ? 'Esta variação ainda não tem refeições.' : unica ? 'Este modelo ainda não tem a refeição.' : 'Esta dieta ainda não tem refeições.'} />
+          : <Vazio texto={aberta ? 'Nenhuma refeição nesta variação ainda. Adicione a primeira ou comece de um modelo pronto.' : 'Nenhuma refeição ainda. Adicione a primeira ou comece de um modelo pronto.'} />;
+        const cartao = (r: ConteudoDieta['refeicoes'][number], ri: number, noInspetor: boolean) => leitura ? (
+          <RefeicaoEmLeitura key={r.uid} refeicao={r} posicao={ri} style={noInspetor ? estilos.cresce : undefined} />
+        ) : (
           <CartaoRefeicao
             key={r.uid}
             refeicao={r}
@@ -340,10 +393,12 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             aoSalvarModelo={unica ? undefined : () => setFolha({ tipo: 'salvarRefeicao', indice: ri })}
             aoEscolherAlimento={(opcao) => setFolha({ tipo: 'alimento', refeicao: ri, opcao })}
             aoTrocarAlimento={(uid) => setFolha({ tipo: 'trocar', refeicao: ri, uid })}
+            aoIrAoItemSemValor={(itemUid) => irAoItemSemValor(r.uid, itemUid)}
           />
         );
         return <>
-          {totalNaColuna ? null : totalDoDiaEl()}
+          {/* Em leitura, sem refeição ou no modelo de uma refeição só, não há total do dia (a visualização de sempre). */}
+          {totalNaColuna || (leitura && (unica || refs.length === 0)) ? null : totalDoDiaEl()}
           <View style={estilos.cabecalhoRefeicoes}>
             {/* Selos de contagem (10/12, como "Sessões" no treino): refeições e itens de todas as opções da seção aberta. */}
             <View testID="titulo-das-refeicoes" style={estilos.tituloDasRefeicoes}>
@@ -351,12 +406,14 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             </View>
             <LinhaDeAcoes>
               {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
-              {podeColar && !unica ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
-              {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". */}
-              <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
-                motivo="Adicione uma refeição primeiro." aoTocar={() => setFolha({ tipo: 'compras' })} />
+              {podeColar && !unica && !leitura ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
+              {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". Só no modelo
+                  (15/12): na dieta do aluno a lista é a dele, vista pelo "Ver como o aluno". */}
+              {modelo ? <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
+                motivo="Adicione uma refeição primeiro." aoTocar={() => setFolha({ tipo: 'compras' })} /> : null}
               {/* Em duas colunas a escolhida já está aberta: não há o que abrir todas. */}
-              {!duas && !unica && refs.length > 1 ? (
+              {/* Em leitura (empilhado) todas já estão abertas. */}
+              {!duas && !unica && !leitura && refs.length > 1 ? (
                 <Botao rotulo={refeicoesAbertas.todasAbertas ? 'Fechar todas' : 'Abrir todas'} tipo="fantasma" Icone={refeicoesAbertas.todasAbertas ? ChevronsDownUp : ChevronsUpDown}
                   aoTocar={refeicoesAbertas.todasAbertas ? refeicoesAbertas.fecharTodas : refeicoesAbertas.abrirTodas} />
               ) : null}
@@ -373,7 +430,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                 aoEscolher: () => { escolherRefeicao(r.uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); },
               }))}>
                 {refs.length === 0 ? vazio : (
-                  <ListaDeRefeicoes refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
+                  <ListaDeRefeicoes leitura={!!leitura} refs={refs} escolhidaUid={escolhida?.uid ?? null} comErro={comErro} aoEscolher={(uid) => { escolherRefeicao(uid); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }}
                     aoSoltar={(de, para) => {
                       const anterior = c;
                       mudarRefeicoes((lista) => moverPara(lista, de, para));
@@ -381,11 +438,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
                     }} />
                 )}
                 {adicionar}
-                <ListaDosComplementos conteudo={c} veErgogenicos={veErgogenicos} escolhida={escolhaAtual.tipo === 'complemento' ? escolhaAtual.aba : null}
+                <ListaDosComplementos leitura={!!leitura} conteudo={c} veErgogenicos={veErgogenicos} escolhida={escolhaAtual.tipo === 'complemento' ? escolhaAtual.aba : null}
                   aoEscolher={(aba) => { setEscolha({ tipo: 'complemento', aba }); mostrarAbaixoDaBarra(ID_DO_INSPETOR); }} />
               </ColunaDaLista>
               <View style={estilos.inspetor} nativeID={ID_DO_INSPETOR}>
-                {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? (
+                {escolhida ? cartao(escolhida, refs.indexOf(escolhida), true) : escolhaAtual.tipo === 'complemento' ? leitura ? (
+                  <ComplementosEmLeitura conteudo={c} outros={veErgogenicos ? c.ergogenicos ?? [] : null} bloco={escolhaAtual.aba} />
+                ) : (
                   <ComplementoNoEditor {...dosComplementos} preencher aba={escolhaAtual.aba} aviso={desfazer?.secao === 'complementos' ? barra : undefined} />
                 ) : null}
               </View>
@@ -397,11 +456,12 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             {adicionar}
             {/* Empilhado não há índice: os complementos ficam no cartão com abas, depois das refeições. O modelo de uma
                 refeição só não os tem (seriam descartados ao aplicar o modelo numa dieta). */}
-            {unica ? null : <ComplementosDaDieta {...dosComplementos} aviso={desfazer?.secao === 'complementos' ? barra : undefined} irPara={irAoComplemento} />}
+            {unica ? null : leitura ? <ComplementosEmLeitura conteudo={c} outros={veErgogenicos ? c.ergogenicos ?? [] : null} /> : <ComplementosDaDieta {...dosComplementos} aviso={desfazer?.secao === 'complementos' ? barra : undefined} irPara={irAoComplemento} />}
           </>}
         </>;
       }}</ComColunas>
-      <FolhasDaDieta
+      {/* Em leitura só a lista de compras (consulta, só no modelo) abre. */}
+      {leitura && folha?.tipo !== 'compras' ? null : <FolhasDaDieta
         folha={folha}
         abrir={setFolha}
         fechar={() => setFolha(null)}
@@ -426,9 +486,37 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
         mudarRefeicoes={mudarRefeicoes}
         comDesfazer={comDesfazer}
         aoPorcao={(uid, porcao) => setPorcoes((atual) => ({ ...atual, [uid]: porcao }))}
-      />
+      />}
     </>
   );
+  if (leitura) {
+    const p = estado.plano;
+    // O PDF sobre a versão publicada ou, nunca publicado, o rascunho carregado; baixa sem salvar nada (R1).
+    const abrirPdf = async () => {
+      setFolhaPdf(true);
+      if (p.versaoPublicada === 0) return setConteudoPdf(c);
+      setConteudoPdf(null);
+      versaoPlano<unknown>('dieta', p.id, p.versaoPublicada)
+        .then((v) => setConteudoPdf(normalizarDieta(v.conteudo)))
+        .catch((erro: unknown) => { setFolhaPdf(false); avisar(textoDoErro(erro), 'perigo'); });
+    };
+    return (
+      <TelaDaVisualizacao
+        colunas={!unica}
+        cabecalho={{ ...(modelo ? { ...doModelo, aoLadoDoTitulo: undefined } : doAluno), descricao: leitura.descricao }}
+        visibilidade={modelo ? undefined : visibilidadeDoEstado(estado)}
+        previa={modelo ? previaDoModelo : () => ({ tipo: 'dieta', estado })}
+        pdf={modelo ? undefined : { versao: p.versaoPublicada, gerar: abrirPdf }}
+        editar={leitura.editar}>
+        {corpo}
+        {modelo ? null : (
+          <FolhaPdfDieta visivel={folhaPdf} aoFechar={() => setFolhaPdf(false)} conteudo={conteudoPdf}
+            versao={p.versaoPublicada > 0 ? p.versaoPublicada : null}
+            aoBaixar={(lista, variacaoUid) => gerarPdfDoPlano('dieta', p, c, lista, undefined, variacaoUid)} />
+        )}
+      </TelaDaVisualizacao>
+    );
+  }
   // Modelo: a tela própria (10/12: o cabeçalho com as ações rola com a página; só as colunas grudam). Plano do aluno: a área
   // de conteúdo da moldura (11/12), que tem o cabeçalho, o seletor da pasta e o cartão da atualização e não desmonta na troca.
   return modelo ? (
@@ -442,8 +530,10 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
  * Lista (mestre) das refeições em duas colunas: um item por refeição, com a alça de arrastar (arrastar, 18/11). Soltar
  * leva a refeição pela mesma regra das setas (`moverPara`, de uma casa em uma); as setas ficam no ⋯ da refeição.
  */
-function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar }: {
+function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar, leitura }: {
   refs: Refeicao[];
+  /** O editor em leitura: sem a alça de arrastar nem o selo "Editando". */
+  leitura: boolean;
   /** Nulo: um complemento está na coluna do editor. */
   escolhidaUid: string | null;
   comErro: ReadonlySet<string>;
@@ -462,7 +552,7 @@ function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar }:
             <ItemDaListaDoEditor numero={ri + 1} titulo={tituloDaLinha} linha={resumo} escolhido={r.uid === escolhidaUid}
               comProblema={problema} selo={problema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
               rotulo={`Refeição ${ri + 1} de ${refs.length}: ${tituloDaLinha}${problema ? ', corrigir' : ''}. ${resumo}`}
-              aoEscolher={() => aoEscolher(r.uid)} alca={<AlcaDeArraste arraste={arraste} indice={ri} />} />
+              aoEscolher={() => aoEscolher(r.uid)} alca={leitura ? undefined : <AlcaDeArraste arraste={arraste} indice={ri} />} leitura={leitura} />
           </ItemArrastavel>
         );
       })}
@@ -475,8 +565,9 @@ function ListaDeRefeicoes({ refs, escolhidaUid, comErro, aoEscolher, aoSoltar }:
  * Suplementação e, com `ERGOGENICO_LER`, Outros, com a contagem e o que falta (`dominio/indiceDaDieta`). Tocar abre o
  * complemento na coluna do editor.
  */
-function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher }: {
+function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher, leitura }: {
   conteudo: ConteudoDieta;
+  leitura: boolean;
   veErgogenicos: boolean;
   escolhida: AbaDosComplementos | null;
   aoEscolher: (aba: AbaDosComplementos) => void;
@@ -486,7 +577,7 @@ function ListaDosComplementos({ conteudo, veErgogenicos, escolhida, aoEscolher }
       <Texto variante="bloco" nivel={2}>Complementos</Texto>
       <View style={estilos.itens} role="group" accessibilityLabel="Complementos do plano">
         {complementosNoIndice(conteudo, veErgogenicos).map((item) => (
-          <ItemDoComplemento key={item.aba} item={item} escolhido={item.aba === escolhida} aoEscolher={() => aoEscolher(item.aba)} />
+          <ItemDoComplemento key={item.aba} item={item} escolhido={item.aba === escolhida} aoEscolher={() => aoEscolher(item.aba)} leitura={leitura} />
         ))}
       </View>
     </View>
@@ -606,6 +697,7 @@ const estilos = StyleSheet.create({
   // O total NÃO estica: precisa ser mais baixo que a linha para grudar 16 px abaixo da barra ao rolar (esticado até a
   // linha, o `sticky` não tinha para onde andar e o total rolava junto com a refeição).
   colunaTotal: { flexShrink: 0, alignSelf: 'flex-start' },
+  cresce: { flexGrow: 1 },
   iconeDoTrilho: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center' },
   tituloDasRefeicoes: { flexShrink: 1 },
   cabecalhoRefeicoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },

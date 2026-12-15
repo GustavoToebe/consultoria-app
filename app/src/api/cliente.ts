@@ -22,7 +22,16 @@ import { ehLojaDesligada } from '../dominio/lojaDesligada';
 import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
+import { CODIGO_ACESSO_BLOQUEADO, ehTesteEncerrado } from '../dominio/testeEncerrado';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
+import {
+  devoRepetir,
+  entrarNaTroca,
+  esperaDaTentativa,
+  FAIXA_DEPOIS_MS,
+  PRAZO_DA_TROCA_MS,
+  temChaveDeIdempotencia,
+} from './repetirNaTroca';
 import type { LoginResponse } from './tipos';
 
 export { ErroApi };
@@ -76,11 +85,19 @@ let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
+let aoTesteEncerradoSessao: (() => void) | null = null;
+/** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
+let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
 let usuarioEsperado: string | null = null;
 let recusaPorTroca = false;
 /** Sessão de suporte da Central: sem refresh; o 401 encerra direto, sem tocar no cookie de renovação de quem usa o navegador. */
 let semRenovacao = false;
+/**
+ * Sobe ao limpar a sessão local e ao trocar de usuário: o pedido que está repetindo na troca de versão confere antes de
+ * cada tentativa e desiste se mudou, para nunca mandar o pedido de A com o token de B (nem o de A depois do "Sair").
+ */
+let geracaoDaSessao = 0;
 
 export function definirSessaoSemRenovacao(valor: boolean) {
   semRenovacao = valor;
@@ -147,7 +164,28 @@ export function aoContratoPendente(callback: (() => void) | null) {
   aoContratoPendenteSessao = callback;
 }
 
+/**
+ * O SessaoProvider é avisado quando uma rota responde 403 `ACESSO_BLOQUEADO` com o motivo `TESTE_ENCERRADO` (o teste acabou com
+ * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar.
+ */
+export function aoTesteEncerrado(callback: (() => void) | null) {
+  aoTesteEncerradoSessao = callback;
+}
+
+/** O 403 `ACESSO_BLOQUEADO` que encerrou a sessão na última renovação, ou `null` (a entrada mostra a mensagem do servidor). */
+export function bloqueioDaUltimaRenovacao(): ErroApi | null {
+  return bloqueioDaRenovacao;
+}
+
+/** A pessoa leu o aviso e vai tentar outra conta: a entrada volta ao formulário de sempre. */
+export function esquecerBloqueioDaRenovacao(): void {
+  bloqueioDaRenovacao = null;
+}
+
 export async function guardarSessao(resposta: LoginResponse): Promise<void> {
+  bloqueioDaRenovacao = null;
+  // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
+  if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
   accessToken = resposta.accessToken;
   if (!WEB && resposta.refreshToken) {
     await salvarRefresh(resposta.refreshToken);
@@ -160,6 +198,7 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
  * ação"). O SessaoProvider diz quem abriu a sessão; a renovação de outra pessoa vira recusa.
  */
 export function definirUsuarioDaSessao(id: string | null) {
+  if (id !== usuarioEsperado) geracaoDaSessao += 1;
   usuarioEsperado = id;
 }
 
@@ -171,6 +210,7 @@ export function recusadaPorTrocaDeUsuario(): boolean {
 }
 
 export async function limparSessaoLocal(): Promise<void> {
+  geracaoDaSessao += 1;
   accessToken = null;
   semRenovacao = false;
   await apagarRefresh();
@@ -203,8 +243,10 @@ export interface Opcoes {
   /** Corpo já pronto (texto CSV, FormData). */
   corpoBruto?: BodyInit;
   tipoConteudo?: string;
-  /** Rotas de sessão (login, refresh...) não tentam renovar no 401. */
+  /** Rotas de sessão (login, refresh...) não tentam renovar no 401 e, fora das públicas (`/publico/`), não repetem na troca de versão. */
   semRenovar?: boolean;
+  /** Não repete na troca de versão da API (`repetirNaTroca`): falha na hora, como o "Sair" precisa. */
+  semRepetir?: boolean;
   /** A resposta é uma imagem: devolve o `Blob` em vez de JSON (erros continuam vindo em JSON). */
   binario?: boolean;
   /** Prazo da chamada; o padrão é de 15 s (envio de foto em rede lenta pede mais). */
@@ -213,6 +255,8 @@ export interface Opcoes {
   semCache?: boolean;
   /** Tipo aceito na resposta, quando não é JSON (CSV de exportação; com `binario`, troca o padrão de imagem e ZIP). Erros continuam vindo em JSON. */
   aceita?: string;
+  /** Cabeçalhos a mais (ex.: `Idempotency-Key`); os de credencial e de cliente continuam sendo do app. */
+  cabecalhos?: Record<string, string>;
 }
 
 export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
@@ -251,6 +295,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     }
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();
+    }
+    if (ehTesteEncerrado(erro)) {
+      aoTesteEncerradoSessao?.();
     }
     throw erro;
   }
@@ -297,6 +344,11 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   }
   const resposta = await enviar('/auth/refresh', { metodo: 'POST', corpo, semRenovar: true });
   if (desfechoDoRefresh(resposta.status) === 'encerrar') {
+    // Consultoria bloqueada (equipe e aluno no teste encerrado): guarda o porquê para a entrada, sem renovar de novo.
+    if (resposta.status === 403) {
+      const recusa = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
+      bloqueioDaRenovacao = recusa.codigo === CODIGO_ACESSO_BLOQUEADO ? recusa : null;
+    }
     await limparSessaoLocal();
     return null;
   }
@@ -310,6 +362,7 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   const sessao = await tratar<LoginResponse>(resposta);
   if (usuarioEsperado && sessao.usuario?.id && sessao.usuario.id !== usuarioEsperado) {
     recusaPorTroca = true;
+    geracaoDaSessao += 1;
     accessToken = null;
     return null;
   }
@@ -324,22 +377,87 @@ async function garantirXsrf(): Promise<void> {
   }
 }
 
+/**
+ * Envia e, na troca de versão da API (deploy), repete o MESMO pedido com espera crescente por até 2 min
+ * (`repetirNaTroca`): quem chamou só vê o erro depois disso, e a faixa "Estamos atualizando" aparece depois de 3 s.
+ * Devolve a última resposta (o erro normal sai do `tratar`) ou lança "sem conexão" se a última tentativa não teve resposta.
+ * Rotas de sessão (refresh, login, health, sair: `semRenovar` fora de `/publico/`) e `semRepetir` não repetem: o
+ * refresh repetido pode contar como reuso, e a abertura do app sem a API segue offline na hora, como antes.
+ */
 async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
+  const metodo = opcoes.metodo ?? 'GET';
+  const chave = temChaveDeIdempotencia(opcoes.corpo);
+  // O corpo é montado uma vez: toda tentativa leva exatamente o mesmo.
+  const corpo = opcoes.corpoBruto ?? (opcoes.corpo !== undefined ? JSON.stringify(opcoes.corpo) : undefined);
+  if (opcoes.semRepetir || (opcoes.semRenovar && !caminho.startsWith('/publico/'))) return enviarUmaVez(caminho, opcoes, corpo);
+  const geracao = geracaoDaSessao;
+  const inicio = Date.now();
+  let relogioDaFaixa: ReturnType<typeof setTimeout> | null = null;
+  let sairDaTroca: (() => void) | null = null;
+  try {
+    for (let tentativas = 1; ; tentativas++) {
+      // A sessão mudou durante a espera ("Sair", outro usuário): desiste sem enviar.
+      if (geracao !== geracaoDaSessao) throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+      let resposta: Response;
+      try {
+        resposta = await enviarUmaVez(caminho, opcoes, corpo);
+      } catch (erro) {
+        const falha = {
+          metodo, status: 0, prazoEsgotado: porPrazoEsgotado.has(erro as object), temCorpoJson: false, temChaveDeIdempotencia: chave,
+          tentativas, decorridoMs: Date.now() - inicio,
+        };
+        // Sem rede no aparelho não é troca de versão: falha na hora e o app segue offline como sempre.
+        if (!devoRepetir(falha) || (await semRede())) throw erro;
+        relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
+        await esperarAntesDe(tentativas, inicio);
+        continue;
+      }
+      const temCorpoJson = (resposta.headers.get('Content-Type') ?? '').includes('json');
+      if (!devoRepetir({ metodo, status: resposta.status, prazoEsgotado: false, temCorpoJson, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio })) {
+        return resposta;
+      }
+      relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
+      await esperarAntesDe(tentativas, inicio);
+    }
+  } finally {
+    if (relogioDaFaixa) clearTimeout(relogioDaFaixa);
+    (sairDaTroca as (() => void) | null)?.();
+  }
+}
+
+function esperarAntesDe(tentativas: number, inicio: number): Promise<void> {
+  const resta = Math.max(0, PRAZO_DA_TROCA_MS - (Date.now() - inicio));
+  return new Promise((pronto) => setTimeout(pronto, Math.min(esperaDaTentativa(tentativas), resta)));
+}
+
+/** O aparelho diz que está sem rede (web: `navigator.onLine`; nativo: NetInfo). Na dúvida (NetInfo falhou), sem rede. */
+async function semRede(): Promise<boolean> {
+  if (WEB) return typeof navigator !== 'undefined' && navigator.onLine === false;
+  try {
+    // require sob demanda: o NetInfo exige o módulo nativo ao carregar, e o cliente é importado por quase todo teste do Jest.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const NetInfo = (require('@react-native-community/netinfo') as typeof import('@react-native-community/netinfo')).default;
+    const estado = await NetInfo.fetch();
+    return estado.isConnected === false || estado.isInternetReachable === false;
+  } catch {
+    return true;
+  }
+}
+
+async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | undefined): Promise<Response> {
   const url = urlDaApi(caminho);
   const daApi = caminhoDaApi(url, API_URL, base()) !== null;
   const headers: Record<string, string> = {
     // Imagem: o erro continua vindo em JSON, então o servidor precisa aceitar os dois tipos.
     Accept: opcoes.binario ? `${opcoes.aceita ?? 'image/jpeg, application/zip'}, application/json` : opcoes.aceita ? `${opcoes.aceita}, application/json` : 'application/json',
+    ...opcoes.cabecalhos,
     'X-Treinos-Cliente': WEB ? 'web' : 'nativo',
   };
-  let body: BodyInit | undefined;
   if (opcoes.corpoBruto !== undefined) {
-    body = opcoes.corpoBruto;
     if (opcoes.tipoConteudo) {
       headers['Content-Type'] = opcoes.tipoConteudo;
     }
   } else if (opcoes.corpo !== undefined) {
-    body = JSON.stringify(opcoes.corpo);
     headers['Content-Type'] = 'application/json';
   }
   if (daApi) {
@@ -357,11 +475,16 @@ async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
       signal: controle.signal,
     });
   } catch {
-    throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+    const erro = new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+    if (controle.signal.aborted) porPrazoEsgotado.add(erro);
+    throw erro;
   } finally {
     clearTimeout(limite);
   }
 }
+
+/** "Sem conexão" que veio do prazo do próprio cliente (o pedido pode estar sendo processado): não repete. */
+const porPrazoEsgotado = new WeakSet<object>();
 
 async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
   if (resposta.ok) {

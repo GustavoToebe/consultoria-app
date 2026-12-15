@@ -20,6 +20,7 @@ let mockEu: Record<string, unknown> = {};
 jest.mock('../api/cliente', () => ({
   aoAcessoPausado: jest.fn(),
   aoContratoPendente: jest.fn(),
+  aoTesteEncerrado: jest.fn(),
   aoCicloDesligado: jest.fn(),
   aoRetornoDesligado: jest.fn(),
   aoVitrineDesligada: jest.fn(),

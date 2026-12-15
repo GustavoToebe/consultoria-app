@@ -4,6 +4,7 @@ import br.com.plataforma.comum.auth.EnviadorDeEmail;
 import br.com.plataforma.comum.web.ConflictException;
 import br.com.plataforma.comum.web.ResourceNotFoundException;
 import br.com.treinos.api.auth.dto.CadastroTreinadorRequest;
+import br.com.treinos.api.integracao.TesteGratisNoCadastro;
 import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.tenant.TenantContext;
@@ -24,7 +25,8 @@ import java.util.Locale;
  * Cadastro público de treinador ("Sou treinador, criar conta") em dois passos: {@link #solicitar} guarda o pedido em
  * {@code cadastro_pendente} e manda o link ao e-mail; {@link #confirmar}, com o código do link e a senha, cria a consultoria com a
  * configuração padrão (7.3), o usuário TREINADOR, as receitas padrão (9.6) e a sessão. Nada entra em {@code usuario} nem em
- * {@code consultoria} antes de o e-mail ser provado: a adoção do provisionamento da Central pelo e-mail depende disso.
+ * {@code consultoria} antes de o e-mail ser provado: a adoção do provisionamento da Central pelo e-mail depende disso. Com a integração
+ * ligada, a mesma transação grava o teste grátis de 7 dias ({@link TesteGratisNoCadastro}).
  *
  * <p>Sem transação no topo, de propósito: o Hibernate lê a consultoria ao abrir a sessão, e as receitas ({@code @TenantId}) só
  * podem ser gravadas numa transação aberta depois que a consultoria existe e está no {@link TenantContext}. Se as receitas
@@ -42,6 +44,7 @@ public class CadastroTreinadorService {
     private final CadastroPendenteRepositorio pendentes;
     private final LimiteTentativas limite;
     private final ObjectProvider<EnviadorDeEmail> emails;
+    private final TesteGratisNoCadastro testeGratis;
     private final TransactionTemplate transacao;
     private final boolean aberto;
     private final boolean emailDeVerdade;
@@ -51,7 +54,8 @@ public class CadastroTreinadorService {
 
     public CadastroTreinadorService(CriacaoDeConta criacaoDeConta, ReceitaService receitas, AuthService authService,
                                     UsuarioRepository usuarios, CadastroPendenteRepositorio pendentes, LimiteTentativas limite,
-                                    ObjectProvider<EnviadorDeEmail> emails, PlatformTransactionManager transacoes,
+                                    ObjectProvider<EnviadorDeEmail> emails, TesteGratisNoCadastro testeGratis,
+                                    PlatformTransactionManager transacoes,
                                     @Value("${treinos.cadastro.aberto:false}") boolean aberto,
                                     @Value("${plataforma.auth.email.habilitado:false}") boolean emailHabilitado,
                                     @Value("${plataforma.auth.email.provedor:log}") String provedor,
@@ -69,6 +73,7 @@ public class CadastroTreinadorService {
         this.pendentes = pendentes;
         this.limite = limite;
         this.emails = emails;
+        this.testeGratis = testeGratis;
         this.transacao = new TransactionTemplate(transacoes);
         this.aberto = aberto;
         // O provedor "log" finge o envio: com ele ninguém receberia o link (só os testes o aceitam).
@@ -145,6 +150,8 @@ public class CadastroTreinadorService {
                     return new Desfecho(null, true);
                 }
                 Usuario criado = criacaoDeConta.criarTreinador(pedido.nomeConsultoria(), pedido.nome(), pedido.email(), senha);
+                // Na mesma transação: sem o teste local e o pedido à Central a conta não nasce (só com a integração ligada).
+                testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), Instant.now());
                 pendentes.apagar(pedido.id());
                 return new Desfecho(criado, false);
             });

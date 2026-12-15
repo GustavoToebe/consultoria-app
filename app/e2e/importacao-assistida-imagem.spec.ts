@@ -114,10 +114,14 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
       const arquivos = page.getByRole('list', { name: 'Arquivos da importação' });
       const imagem = arquivos.getByRole('listitem').nth(0);
-      await expect(imagem.getByText('Lido pela imagem do documento')).toBeVisible();
-      await expect(imagem.getByText('PNG', { exact: true })).toBeVisible();
+      // 15/12: chips no cartão; o porquê inteiro fica na dica do chip.
+      await expect(imagem.getByText('Lido pela imagem', { exact: true })).toBeVisible();
+      await expect(imagem.getByRole('button', { name: 'Por que "Lido pela imagem"' })).toHaveAccessibleDescription('Lido pela imagem do documento');
+      await expect(imagem.getByRole('img', { name: 'Imagem (PNG)' })).toBeVisible();
       await expect(imagem.getByText('Sem texto legível no arquivo')).toHaveCount(0);
-      await expect(arquivos.getByRole('listitem').nth(1).getByText('Nenhuma página legível (0 de 2)')).toBeVisible();
+      const escaneado = arquivos.getByRole('listitem').nth(1);
+      await expect(escaneado.getByText('0/2 páginas', { exact: true })).toBeVisible();
+      await expect(escaneado.getByRole('button', { name: 'Por que "0/2 páginas"' })).toHaveAccessibleDescription('Nenhuma página legível (0 de 2)');
       await capturar(page, `importacao-imagem-lida-${largura}`);
       expect(api.errosDaPagina).toEqual([]);
     });

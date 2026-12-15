@@ -7,7 +7,10 @@ import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
+import { invadeAMargem } from './sem-faixa-vazia/margens';
+import { cortaNaBorda } from './sem-faixa-vazia/sem-rolagem-horizontal';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
+import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
@@ -23,6 +26,8 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    aceita desde 10/12: as 55 telas acusadas em 09/12 foram corrigidas, e a medida reprova em qualquer rota (exceto as de `excecao`).
  * 4. nas rotas com `ateABase` (`base-da-janela.ts`, 11/12: os editores com o plano novo), a área de trabalho vai até a base da
  *    janela, nenhuma caixa corta o conteúdo rolando por dentro havendo espaço e toda que rola tem a barra fina do app.
+ * 5. nas abas da ficha do aluno (15/12, texto B): nenhum cartão com mais de 120 px vazios embaixo do último conteúdo (o
+ *    cartão sozinho no contêiner fica de fora: decisão de 15/12, ele estica com o conteúdo no topo).
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -33,6 +38,41 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  * Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+/**
+ * Quinta medida, só nas abas da ficha do aluno (texto B, 14/12): nenhum cartão com mais que isto de área vazia embaixo do
+ * último conteúdo (o cartão esticado para acompanhar o vizinho). Só acrescenta: as outras medidas continuam as mesmas.
+ */
+const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
+/**
+ * Fora da quinta medida por enquanto (15/12), com o dono: a edição dos Dados (o formulário de edição põe os cartões de cada
+ * linha com a altura do mais alto: Redes sociais e Contato até 389 px vazios, Plano contratado 130 px em 1366; redesenho do
+ * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
+ */
+const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
+/**
+ * A quinta medida também em Assinatura e faturas (15/12, pedido do Gustavo: "sem área vazia interna"), com o limite geral do
+ * cartão (`VAZIO_MAXIMO_NO_CARTAO`): lá nenhum cartão estica (colunas independentes).
+ */
+const VAZIO_INTERNO_TAMBEM: Record<string, number> = { 'Assinatura e faturas': VAZIO_MAXIMO_NO_CARTAO, 'Config · Assinatura e faturas': VAZIO_MAXIMO_NO_CARTAO };
+
+/**
+ * Marca (`data-sozinho`) o cartão sozinho na coluna: subindo pelos ancestrais, o primeiro que tem outro cartão o tem ao lado
+ * (linha), não em cima nem embaixo. É o que a decisão de 15/12 deixa esticar com o conteúdo no topo.
+ */
+async function marcarCartoesSozinhos(pagina: import('@playwright/test').Page) {
+  await pagina.evaluate(() => {
+    const cartoes = [...document.querySelectorAll<HTMLElement>('[data-testid="cartao"]')].filter((c) => !c.parentElement?.closest('[data-testid="cartao"]'));
+    for (const c of cartoes) {
+      const r = c.getBoundingClientRect();
+      let el = c.parentElement;
+      while (el && !cartoes.some((o) => o !== c && el!.contains(o))) el = el.parentElement;
+      const outros = el ? cartoes.filter((o) => o !== c && el!.contains(o)) : [];
+      const emCimaOuEmbaixo = outros.some((o) => { const q = o.getBoundingClientRect(); return q.left < r.right - 1 && q.right > r.left + 1; });
+      if (!emCimaOuEmbaixo) c.setAttribute('data-sozinho', '');
+    }
+  });
+}
 
 const SAIDA = process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
 const FOTOS = process.env.SEM_FAIXA_FOTOS;
@@ -96,6 +136,11 @@ for (const rota of ROTAS_DO_PAINEL) {
         // Em qualquer resolução, com ou sem exceção da sobra (que não reprova; o motivo está na entrada da rota): nada vaza para o lado.
         const vaza = await vazaParaOLado(pagina);
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
+        // Sexta e sétima medidas (15/12): nada cortado na borda da área, e o conteúdo com a margem padrão nas duas laterais.
+        const corta = await cortaNaBorda(pagina);
+        if (corta) falhas.push(`menu ${menu}: ${corta}`);
+        const margem = rota.excecao === undefined ? await invadeAMargem(pagina) : null;
+        if (margem) falhas.push(`menu ${menu}: ${margem}`);
         // Segunda medida: faixa vazia por dentro da área (coluna larga com conteúdo estreito, colunas que acabam cedo).
         const aceitaAqui = rota.faixaAceitaEm?.[`${resolucao.nome} · ${menu}`];
         const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina, rota.modal?.seletor) : null;
@@ -107,6 +152,17 @@ for (const rota of ROTAS_DO_PAINEL) {
         for (const c of colunas) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
+        }
+        const limiteDoVazio = rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)
+          ? VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA : VAZIO_INTERNO_TAMBEM[rota.nome];
+        if (limiteDoVazio !== undefined) {
+          // O cartão sozinho no contêiner (uma coluna com um cartão só) estica com o conteúdo no topo (decisão de 15/12): fica de
+          // fora e vai só para o registro, para o relatório dizer onde isso acontece.
+          await marcarCartoesSozinhos(pagina);
+          const vazio = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"]:not([data-sozinho])');
+          const sozinho = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"][data-sozinho]');
+          fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'vazioNosCartoes', vazio, sozinho })}\n`);
+          if (vazio.vazio > limiteDoVazio) falhas.push(`menu ${menu}: cartão com ${Math.round(vazio.vazio)} px vazios embaixo do conteúdo (${vazio.cartao})`);
         }
         // Quarta medida (só com `ateABase`), com a página no topo: até a base da janela, sem caixa que corta havendo espaço.
         if (rota.ateABase) {

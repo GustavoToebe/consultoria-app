@@ -94,7 +94,8 @@ public class ProvisionamentoService {
             usuarioId = treinador.usuarioId();
             situacao = "VINCULADO";
             var direitos = contas.direitos(consultoriaId);
-            if (direitos.isPresent() && !direitos.get().contratacaoId().equals(r.contratacaoId())) {
+            // Linha local sem contratação (teste gravado aqui, V156): a contratação a assume (aplicarSeMaisNova grava o id).
+            if (direitos.isPresent() && direitos.get().contratacaoId() != null && !direitos.get().contratacaoId().equals(r.contratacaoId())) {
                 throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
             }
             // Depois do 409: contratação nova para consultoria já vinculada continua 409 (a Central só libera editar o administrador depois de 422).
@@ -116,8 +117,13 @@ public class ProvisionamentoService {
 
         Instant agora = Instant.now();
         contas.aplicarSeMaisNova(r.direitos().paraLocal(consultoriaId, agora));
+        // Reler depois do upsert: outra contratação pode ter adotado a linha entre a conferência acima e a gravação (a adoção é atômica).
+        DireitosLocais gravada = contas.direitos(consultoriaId).orElse(null);
+        if (gravada != null && gravada.contratacaoId() != null && !gravada.contratacaoId().equals(r.contratacaoId())) {
+            throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
+        }
         contas.confirmar(consultoriaId, agora);
-        long versaoAplicada = contas.direitos(consultoriaId).map(DireitosLocais::versao).orElse(r.direitos().versao());
+        long versaoAplicada = gravada == null ? r.direitos().versao() : gravada.versao();
 
         Map<String, Object> administrador = new LinkedHashMap<>();
         administrador.put("usuarioId", usuarioId);

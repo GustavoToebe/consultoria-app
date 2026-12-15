@@ -1,5 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao } from '../api/tipos';
-import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
+import { aguaValida, algumItemComFibra, divisaoDasCalorias, itensSemValorPorCampo, percentuaisInteiros, textoDosItensSemValor, algumValorParcial, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, anuncioDaOpcaoMovida, aplicarReceitaDeDieta, avisoDaNovaOpcaoA, ehRotuloPadrao, letraDaPosicao, moverOpcao, nomeDaOpcao, novaOpcao, opcaoNaFrase, reletrarOpcoes, restaurarOrdemDasOpcoes, comKcalDosMacros, comNomesPadrao, erroDaFibra, fibraValida, itensSemValorNoTotal, kcalPorRefeicao, MODO_DE_PREPARO_MAXIMO, modoDePreparoParaMostrar, modoDePreparoValido, novaRefeicao, textoEscolhaDasOpcoes, normalizarDieta, novoItem, recalcularItem, semConversao, somar, textoDaAgua, textoDoMacro, textoItensSemValor, itemSemValor, soFaltaFibra, linksDoAviso, textoDoChipSemValor, opcaoDoTotalDoDia, descricaoDoTotalDoDia, totalDaOpcao,totalDoDia, trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from './formatos';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
@@ -279,13 +279,55 @@ describe('água por dia (reunião de 17/10)', () => {
 });
 
 describe('total do dia incompleto', () => {
+  // A regra única da marca "sem valor" (14/12): falta kcal, falta algum macro, falta só a fibra, item completo.
+  describe('itemSemValor e soFaltaFibra', () => {
+    const base = { kcal: 100, proteina: 5, carboidrato: 10, gordura: 2, fibra: 1 };
+    it('falta a kcal: sem valor', () => {
+      expect(itemSemValor({ ...base, kcal: null })).toBe(true);
+      expect(soFaltaFibra({ ...base, kcal: null })).toBe(false);
+    });
+    it('falta algum macro (nulo ou ausente): sem valor', () => {
+      expect(itemSemValor({ ...base, gordura: null })).toBe(true);
+      expect(itemSemValor({ ...base, proteina: undefined } as unknown as typeof base)).toBe(true);
+    });
+    it('falta só a fibra: não é sem valor, é "só falta fibra"', () => {
+      expect(itemSemValor({ ...base, fibra: null })).toBe(false);
+      expect(soFaltaFibra({ ...base, fibra: null })).toBe(true);
+      expect(soFaltaFibra({ ...base, fibra: 0 })).toBe(false);
+    });
+    it('item completo: nem uma nem outra', () => {
+      expect(itemSemValor(base)).toBe(false);
+      expect(soFaltaFibra(base)).toBe(false);
+    });
+  });
+
+  it('links do aviso: refeição primeiro ("Almoço · Frutas"), a opção quando há várias, até 5 e "e mais N"; refeição sem nome vira "Refeição N"', () => {
+    const sv = (n: number) => Array.from({ length: n }, (_, i) => ({ refeicaoUid: 'r', itemUid: `i${i}`, nome: i === 0 ? '' : `Frutas ${i}`, refeicao: 'Almoço', opcao: i === 2 ? 'opção A' : null }));
+    expect(linksDoAviso(sv(3))).toMatchObject({ links: [
+      { onde: 'Almoço', alimento: 'Item sem nome', texto: 'Almoço · Item sem nome' },
+      { onde: 'Almoço', alimento: 'Frutas 1', texto: 'Almoço · Frutas 1' },
+      { onde: 'Almoço · opção A', alimento: 'Frutas 2', texto: 'Almoço · opção A · Frutas 2' },
+    ], mais: 0 });
+    const sete = linksDoAviso(sv(7));
+    expect(sete.links).toHaveLength(5);
+    expect(sete.mais).toBe(2);
+    const semNome = normalizarDieta({ refeicoes: [{ uid: 'r1', nome: '  ', opcoes: [{ uid: 'a', rotulo: 'A', itens: [{ ...novoItem(), uid: 'm', nome: 'Legumes' }] }] }] });
+    expect(itensSemValorNoTotal(semNome.refeicoes)[0].refeicao).toBe('Refeição 1');
+  });
+
+  it('chip da refeição: "parcial · N itens sem valor"; sem nada somado, só a contagem', () => {
+    expect(textoDoChipSemValor(1, true)).toBe('parcial · 1 item sem valor');
+    expect(textoDoChipSemValor(3, true)).toBe('parcial · 3 itens sem valor');
+    expect(textoDoChipSemValor(2, false)).toBe('2 itens sem valor');
+  });
+
   it('aponta só os itens da opção A sem valor', () => {
     const manual = { ...novoItem(), uid: 'm', nome: 'Item manual' };
     const comValor = { ...recalcularItem({ ...novoItem(pao), uid: 'c', quantidade: 50, unidade: 'g' as const }, pao) };
     const c: ConteudoDieta = normalizarDieta({ refeicoes: [
       { uid: 'r1', nome: 'Café', opcoes: [{ uid: 'a', rotulo: 'A', itens: [comValor, manual] }, { uid: 'b', rotulo: 'B', itens: [{ ...manual, uid: 'x' }] }] },
     ] });
-    expect(itensSemValorNoTotal(c)).toEqual([{ refeicaoUid: 'r1', itemUid: 'm', nome: 'Item manual' }]);
+    expect(itensSemValorNoTotal(c)).toEqual([{ refeicaoUid: 'r1', itemUid: 'm', nome: 'Item manual', refeicao: 'Café', opcao: 'opção A' }]);
     expect(textoItensSemValor(1)).toBe('1 item da opção A sem kcal, proteína, carboidrato ou gordura');
     expect(textoItensSemValor(2)).toMatch(/^2 itens/);
   });
@@ -614,7 +656,7 @@ describe('variações por dia da semana: normalizarDieta e receita', () => {
   it('total e itens sem valor aceitam a lista de refeições de uma variação', () => {
     const c = normalizarDieta({ variacoes: [{ uid: 'v', rotulo: 'A', dias: [1], refeicoes: [refeicao('r')] }] });
     expect(totalDoDia(c.variacoes[0].refeicoes)).toMatchObject({ kcal: 10, proteina: null }); // só o macro que falta fica "—"
-    expect(itensSemValorNoTotal(c.variacoes[0].refeicoes)).toEqual([{ refeicaoUid: 'r', itemUid: 'ir', nome: 'Arroz (fictício)' }]);
+    expect(itensSemValorNoTotal(c.variacoes[0].refeicoes)).toEqual([{ refeicaoUid: 'r', itemUid: 'ir', nome: 'Arroz (fictício)', refeicao: 'Almoço', opcao: null }]);
   });
 
   it('comNomesPadrao também preenche o nome das refeições das variações', () => {

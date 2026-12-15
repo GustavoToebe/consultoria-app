@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { obterPreferenciasDePush, salvarPreferenciasDePush } from '../../api/rotas';
 import { AJUDA_SEM_PERMISSAO_DO_PUSH, AVISO_PUSH_FALHOU, AVISO_PUSH_NEGADO, oferecerAvisoNoCelular } from '../../dominio/pushDoAluno';
@@ -29,9 +29,9 @@ const AVISO_ATIVADO = 'Este celular vai receber o aviso.';
  * preferência nasce ligada, então sem o botão ninguém pediria) ou ligar o interruptor. Desligar só grava a preferência: o
  * servidor não manda a quem desligou, e o token fica para o próximo ligar.
  */
-export function InterruptorDoPushDeAtencao({ estica = false }: { estica?: boolean }) {
+export function InterruptorDoPushDeAtencao() {
   if (!useVePushDeAtencao()) return null;
-  return <CartaoDoPush style={estica ? estilos.estica : undefined} />;
+  return <CartaoDoPush />;
 }
 
 /** Quem vê o cartão (a montagem das Ajustes só cria a peça da coluna para quem o vê: peça vazia deixaria um vão). */
@@ -40,8 +40,7 @@ export function useVePushDeAtencao() {
   return regrasAtencaoHabilitada && pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
 }
 
-/** `style`: o cartão cresce até a base da coluna (o último dela em Aparência e preferências). */
-function CartaoDoPush({ style }: { style?: StyleProp<ViewStyle> }) {
+function CartaoDoPush() {
   const { avisar } = useAviso();
   const aparelho = useAparelho();
   const carga = useCarregar('preferencias-de-push', () => obterPreferenciasDePush());
@@ -50,7 +49,7 @@ function CartaoDoPush({ style }: { style?: StyleProp<ViewStyle> }) {
   // Sem os dados ainda (primeira carga), nada: o cartão entra quando souber o valor, para não mostrar um interruptor falso.
   if (carga.erro && !carga.dados) {
     return (
-      <Cartao titulo="Avisos no celular" style={style}>
+      <Cartao titulo="Avisos no celular">
         <MensagemErro texto={erroDeConexao(carga.erro) ? 'Não foi possível carregar o aviso. Confira a internet e tente de novo.' : textoDoErro(carga.erro)}
           erro={carga.erro} tentarDeNovo={carga.recarregar} />
       </Cartao>
@@ -70,7 +69,7 @@ function CartaoDoPush({ style }: { style?: StyleProp<ViewStyle> }) {
   };
 
   return (
-    <Cartao titulo="Avisos no celular" style={style}>
+    <Cartao titulo="Avisos no celular">
       {/* O interruptor na borda direita do cartão, na mesma coluna dos de Aparência e preferências (09/12). */}
       <Interruptor rotulo={ROTULO_DO_PUSH_DE_ATENCAO} ajuda={atual.atencao && aparelho.negada ? `${AJUDA} ${AJUDA_SEM_PERMISSAO_DO_PUSH}` : AJUDA}
         valor={atual.atencao} aoMudar={mudar} />
@@ -117,4 +116,4 @@ function useAparelho() {
   return { permitido: oferecer ? permitido : undefined, negada, ativando, ativar };
 }
 
-const estilos = StyleSheet.create({ estica: { flexGrow: 1 }, receber: { marginTop: espaco(1.5), alignItems: 'flex-start' } });
+const estilos = StyleSheet.create({ receber: { marginTop: espaco(1.5), alignItems: 'flex-start' } });

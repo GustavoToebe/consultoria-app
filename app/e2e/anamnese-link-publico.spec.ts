@@ -288,30 +288,34 @@ for (const largura of [390, 1280]) {
 
     await folha.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    // A lista recarregou: a pendente aparece com os botões do link (a nota fica só no item pendente do cartão).
-    await expect(page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer.')).toBeVisible();
+    // A lista recarregou: a aguardando aparece com os botões do link na linha dela (o aviso do link novo fica na dica, sem frase solta).
+    await expect(page.getByTestId(`anamnese-${ANAMNESE_ID}`).getByRole('button', { name: /^Copiar link/ })).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`ficha: na pendente, "Copiar link" gera outro; sem telefone o WhatsApp fica desabilitado com o motivo (${largura} px)`, async ({ page }) => {
+  test(`ficha: na pendente, "Copiar link" gera outro com o aviso; sem telefone o WhatsApp fica desabilitado com o motivo (${largura} px)`, async ({ page }) => {
     const api = await ficha(page, largura, null, {
       [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [RESUMO_PENDENTE] },
       [`POST /anamneses/${ANAMNESE_ID}/link`]: { corpo: { link: LINK_NOVO } },
     });
-    await expect(page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Enviar no WhatsApp', exact: true })).toBeDisabled();
-    await expect(page.getByText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.')).toBeVisible();
+    const pendente = page.getByTestId(`anamnese-${ANAMNESE_ID}`);
+    const whatsapp = pendente.getByRole('button', { name: 'Enviar no WhatsApp', exact: true });
+    // O motivo: escrito embaixo no celular; na dica com o menu lateral (sem frase solta).
+    if (largura < 768) {
+      await expect(whatsapp).toBeDisabled();
+      await expect(page.getByText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.')).toBeVisible();
+    } else {
+      await expect(whatsapp).toHaveAttribute('aria-disabled', 'true');
+      await whatsapp.hover();
+      await expect(page.getByTestId('dica-do-botao')).toHaveText('Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.');
+    }
     await capturar(page, `ficha-pendente-${largura}`);
 
-    // O item pendente do cartão: o bloco com a nota do link (outra peça da ficha pode ter outro "Copiar link").
-    const pendente = page.locator('div').filter({ has: page.getByRole('button', { name: 'Copiar link', exact: true }) })
-      .filter({ has: page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer.') }).last();
-    await pendente.getByRole('button', { name: 'Copiar link', exact: true }).click();
-    const folha = page.getByRole('dialog');
-    await expect(folha.getByRole('heading', { name: 'Link da anamnese' })).toBeVisible();
-    await expect(folha.getByText(LINK_NOVO)).toBeVisible();
-    await expect(folha.getByText('Novo link gerado. O anterior deixou de valer.')).toBeVisible();
+    await pendente.getByRole('button', { name: /^Copiar link/ }).click();
+    await expect(page.getByText('Link novo gerado · o anterior deixou de valer')).toBeVisible();
     expect(api.pedidos.filter((p) => p.caminho === `/anamneses/${ANAMNESE_ID}/link`)).toHaveLength(1);
+    // Copiou: nenhuma folha; se o navegador recusou, a folha do link abre para copiar à mão.
+    if (await page.getByRole('dialog').count()) await expect(page.getByRole('dialog').getByText(LINK_NOVO)).toBeVisible();
     await capturar(page, `ficha-link-renovado-${largura}`);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -324,15 +328,16 @@ for (const largura of [390, 1280]) {
     });
     await page.getByRole('button', { name: /^Anamnese inicial/ }).first().click();
     const folha = page.getByRole('dialog');
-    await expect(folha.getByText('O aluno responde no início do app ou pelo link, sem entrar.')).toBeVisible();
+    // A frase solta virou a lista "Como o aluno responde" (15/12).
+    await expect(folha.getByRole('group', { name: 'Como o aluno responde' }).getByText('Ou pelo link, sem precisar entrar')).toBeVisible();
     await expect(folha.getByText('Aguardando o aluno responder.')).toHaveCount(0);
     await expect(folha.getByRole('button', { name: 'Dispensar anamnese' })).toBeVisible();
     await capturar(page, `ficha-folha-pendente-${largura}`);
 
-    await folha.getByRole('button', { name: 'Copiar link', exact: true }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(1);
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Link da anamnese' })).toBeVisible();
-    await expect(page.getByRole('dialog').getByText(/^(Link copiado\.|Não foi possível copiar)/)).toBeVisible();
+    // Copiar no modal: o aviso confirma e o modal continua aberto (a folha do link só abre se a cópia falhar).
+    await folha.getByRole('button', { name: /^Copiar link/ }).click();
+    await expect(page.getByText('Link novo gerado · o anterior deixou de valer')).toBeVisible();
+    await expect(page.getByRole('dialog').first()).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
 }

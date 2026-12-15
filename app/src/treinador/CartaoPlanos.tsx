@@ -48,6 +48,7 @@ import { FolhaDeAcoes, type AcaoDoMenu } from './FolhaDeAcoes';
 import type { CargaDosPlanos } from './usePlanosDaPasta';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { FolhaAlterarLiberacao, PainelLiberarAgora } from './plano/AcoesDaLiberacao';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 const NOMES: Record<TipoPlano, { titulo: string; novo: string; receita: 'PLANO_TREINO' | 'PLANO_DIETA' | 'MOBILIDADE' }> = {
   treino: { titulo: 'Treino', novo: 'Novo treino', receita: 'PLANO_TREINO' },
@@ -85,7 +86,7 @@ export function CartaoPlanos({ tipo, alunoId, pasta, geracao = 0, aoNavegar, car
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
-  const propria = useCarregar(carga ? null : `${tipo}:${alunoId}:${geracao}`, () => listarPlanos(tipo, alunoId));
+  const propria = useCarregarDaFicha(carga ? null : `${tipo}:${alunoId}:${geracao}`, () => listarPlanos(tipo, alunoId));
   const todos = carga ?? propria;
   const { erro, carregando, recarregar } = todos;
   const dados = todos.dados ? todos.dados.filter((p) => p.pastaId === pasta.id) : null;

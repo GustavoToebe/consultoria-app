@@ -1,4 +1,4 @@
-import { ERRO_DO_LIMITE, lerLimiteDeAlunos, limiteParaCampo, situacaoDoLimite, textoDoLimite } from './limiteDeAlunos';
+import { avisoDoLimiteAbaixo, ERRO_DO_LIMITE, lerLimiteDeAlunos, limiteParaCampo, situacaoDoLimite, textoDoLimite, textoDosAlunosDeHoje } from './limiteDeAlunos';
 
 describe('lerLimiteDeAlunos', () => {
   it('vazio (ou só espaços) é sem limite', () => {
@@ -42,5 +42,20 @@ describe('situacaoDoLimite', () => {
     expect(situacaoDoLimite(30, 30)).toBe('cheio');
     expect(situacaoDoLimite(0, 0)).toBe('cheio');
     expect(situacaoDoLimite(31, 30)).toBe('acima');
+  });
+});
+
+describe('textoDosAlunosDeHoje e avisoDoLimiteAbaixo', () => {
+  it('singular e plural', () => {
+    expect(textoDosAlunosDeHoje(1)).toBe('Hoje: 1 aluno ativo como responsável');
+    expect(textoDosAlunosDeHoje(12)).toBe('Hoje: 12 alunos ativos como responsável');
+  });
+  it('só avisa com o limite abaixo de quantos ele já tem', () => {
+    expect(avisoDoLimiteAbaixo(12, null)).toBeNull();
+    expect(avisoDoLimiteAbaixo(null, 5)).toBeNull();
+    expect(avisoDoLimiteAbaixo(12, 12)).toBeNull();
+    expect(avisoDoLimiteAbaixo(12, 20)).toBeNull();
+    expect(avisoDoLimiteAbaixo(12, 10)).toBe('Ele já tem 12 alunos; com o limite 10, não recebe novos até baixar para menos de 10.');
+    expect(avisoDoLimiteAbaixo(1, 0)).toBe('Ele já tem 1 aluno; com o limite 0, não recebe aluno novo.');
   });
 });

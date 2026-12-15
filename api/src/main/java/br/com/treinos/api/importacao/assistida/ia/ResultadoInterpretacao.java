@@ -61,12 +61,22 @@ public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDu
     public record PropostaGrupo(String identificadorOrigem, String nomeAluno, String email,
                                 String telefone, String objetivo, String observacoes,
                                 List<PropostaPeso> pesos, ConteudoTreino treino,
-                                ConteudoDieta dieta, List<String> avisos, OrigemDoNome origemDoNome) {
+                                ConteudoDieta dieta, List<String> avisos, OrigemDoNome origemDoNome,
+                                String situacao) {
+        /** {@code situacao} = a situação do aluno como está no documento ("Ativo", "Pausado"); nula = o documento não diz. */
         public PropostaGrupo {
             avisos = avisos == null ? List.of() : List.copyOf(avisos);
             if (origemDoNome == null) {
                 origemDoNome = nomeAluno == null || nomeAluno.isBlank() ? OrigemDoNome.AUSENTE : OrigemDoNome.CONTEUDO;
             }
+        }
+
+        /** Sem a situação do aluno (o documento não diz). */
+        public PropostaGrupo(String identificadorOrigem, String nomeAluno, String email, String telefone,
+                             String objetivo, String observacoes, List<PropostaPeso> pesos, ConteudoTreino treino,
+                             ConteudoDieta dieta, List<String> avisos, OrigemDoNome origemDoNome) {
+            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, avisos,
+                    origemDoNome, null);
         }
 
         /**
@@ -76,14 +86,16 @@ public record ResultadoInterpretacao(List<PropostaGrupo> grupos, List<PropostaDu
         public PropostaGrupo(String identificadorOrigem, String nomeAluno, String email, String telefone,
                              String objetivo, String observacoes, List<PropostaPeso> pesos, ConteudoTreino treino,
                              ConteudoDieta dieta, List<String> avisos) {
-            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, avisos, null);
+            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, avisos,
+                    null, null);
         }
 
         /** Sem avisos de corte e com a origem deduzida do nome (testes). */
         public PropostaGrupo(String identificadorOrigem, String nomeAluno, String email, String telefone,
                              String objetivo, String observacoes, List<PropostaPeso> pesos, ConteudoTreino treino,
                              ConteudoDieta dieta) {
-            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, List.of(), null);
+            this(identificadorOrigem, nomeAluno, email, telefone, objetivo, observacoes, pesos, treino, dieta, List.of(),
+                    null, null);
         }
 
         @Override

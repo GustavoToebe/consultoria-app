@@ -119,10 +119,10 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await folha.getByRole('button', { name: /^Aumentar/ }).first().click();
       await page.screenshot({ path: testInfo.outputPath(`treino-exercicio-${largura}-${tema}.png`) });
 
-      // Voltar percorre o mesmo caminho, sem sair da folha.
-      await folha.getByRole('button', { name: 'Voltar para lista do dia' }).click();
+      // Voltar (a seta do topo, como no celular do aluno) percorre o mesmo caminho, sem sair da folha.
+      await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
       await expect(folha.getByText('1 exercício programado')).toBeVisible();
-      await folha.getByRole('button', { name: 'Voltar para divisões da semana' }).click();
+      await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
       await expect(folha.getByText('Divisões da semana', { exact: true })).toBeVisible();
 
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -156,17 +156,17 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       // O título é nome de trabalho do treinador: o aluno não o vê (25/11), nem o salvo nem o do rascunho.
       await expect(folha.getByText(/Dieta no rascunho|Dieta de teste/)).toHaveCount(0);
       await expect(folha.getByText('Arroz fictício').first()).toBeVisible();
-      await expect(folha.getByText('Só o aluno abre isto no app dele.')).toHaveCount(2);
+      // Só o PDF: a Lista de compras abre dentro da prévia (15/12, pedido do Gustavo; `ver-como-aluno-lista.spec.ts`).
+      await expect(folha.getByText('Só o aluno abre isto no app dele.')).toHaveCount(1);
       // D7: os fatores vêm da biblioteca na hora (prova também que o ouvinte de pedidos está ligado).
       expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
 
-      // Lista de compras e PDF ficam desabilitados e sem efeito.
+      // O PDF fica desabilitado e sem efeito; a Lista de compras fica habilitada (15/12) e abre dentro da prévia.
       const url = page.url();
-      for (const rotulo of ['Lista de compras', 'Baixar PDF da dieta']) {
-        const botao = folha.getByRole('button', { name: rotulo });
-        await expect(botao).toBeDisabled();
-        await botao.click({ force: true });
-      }
+      const pdf = folha.getByRole('button', { name: 'Baixar PDF da dieta' });
+      await expect(pdf).toBeDisabled();
+      await pdf.click({ force: true });
+      await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeEnabled();
       expect(page.url()).toBe(url);
       await expect(folha.getByRole('dialog', { name: 'PDF da dieta' })).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath(`dieta-${largura}-${tema}.png`) });
@@ -266,9 +266,9 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText('1 exercício programado')).toBeVisible();
     await expect(folha.getByText('Divisões da semana', { exact: true })).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Voltar para divisões da semana' })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
     await folha.getByRole('link', { name: /Remada fictícia/ }).click();
-    await folha.getByRole('button', { name: 'Voltar para lista do dia' }).click();
+    await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(folha.getByText('1 exercício programado')).toBeVisible();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     expect(escritas).toEqual([]);
@@ -282,8 +282,12 @@ for (const largura of [390, 1280]) {
     const { escritas } = gravarEscritas(page);
     await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
-    await expect(folha.getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
-    await expect(folha.getByRole('button', { name: /^Voltar para/ })).toHaveCount(0);
+    // A explicação mora no ⓘ do título (14/12, lote 5A), como nas outras telas da prévia.
+    const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
+    await sobre.click();
+    await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
+    await sobre.click();
+    await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
     const marcas = folha.getByRole('checkbox');
     await expect(marcas).toHaveCount(2);
     await expect(marcas.first()).toBeDisabled();
@@ -379,7 +383,8 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText('Arroz fictício').first()).toBeVisible();
     await expect(folha.getByText('Dieta fictícia de manutenção')).toHaveCount(0);
     expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
-    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeDisabled();
+    // 15/12: a lista abre dentro da prévia (`ver-como-aluno-lista.spec.ts`).
+    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeEnabled();
     await page.screenshot({ path: testInfo.outputPath(`modelo-dieta-previa-${largura}.png`) });
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(folha).toHaveCount(0);
@@ -398,7 +403,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
     const fechada = page.getByRole('button', { name: /Almoço, fechado$/ });
     if (await fechada.count()) await fechada.click();
-    const arroz = page.getByRole('button', { name: /^Arroz fictício, quantidade/ });
+    const arroz = page.getByRole('button', { name: /^Arroz fictício, (sem kcal e macros, não entra no total, )?quantidade/ });
     if ((await arroz.getAttribute('aria-expanded')) !== 'true') await arroz.click();
     await expect(page.getByRole('region', { name: 'Editando Arroz fictício' })).toBeVisible();
     await semPreviaPorItem(page);

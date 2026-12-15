@@ -98,7 +98,9 @@ for (const largura of [390, 1280]) {
     const campo = page.getByLabel('Data de nascimento (opcional)');
     await campo.pressSequentially('09032001');
     await expect(campo).toHaveValue('09/03/2001');
-    await expect(page.getByText('Ajuda a definir o perfil do aluno na comunidade.', { exact: false })).toBeVisible();
+    // Lote E (15/12): a ajuda virou a linha curta embaixo do campo, com o texto inteiro no ⓘ do rótulo.
+    await expect(page.getByText('Para o perfil na comunidade · só a equipe vê.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sobre Data de nascimento' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Data de nascimento fora do intervalo permitido.')).toBeVisible();

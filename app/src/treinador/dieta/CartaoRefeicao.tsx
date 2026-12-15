@@ -1,6 +1,6 @@
-import { Apple, ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Split, Trash2, UtensilsCrossed } from 'lucide-react-native';
+import { Apple, ArrowLeft, ArrowLeftToLine, ArrowRight, Ellipsis, NotebookTabs, Split, Trash2, TriangleAlert, UtensilsCrossed } from 'lucide-react-native';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao, Refeicao } from '../../api/tipos';
 import {
@@ -16,7 +16,10 @@ import {
   opcaoNaFrase,
   reletrarOpcoes,
   restaurarOrdemDasOpcoes,
+  algumValorParcial,
+  itensSemValorNoTotal,
   somar,
+  textoDoChipSemValor,
 } from '../../dominio/dieta';
 import { corDaRefeicao } from '../../dominio/corDaSerie';
 import { substituir } from '../../dominio/editorTreino';
@@ -31,7 +34,7 @@ import {
   temObservacaoOuPreparo,
 } from '../../dominio/observacaoEPreparo';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -112,8 +115,10 @@ interface Props {
   total: number;
   aberta: boolean;
   comProblema: Set<string>;
-  /** A pendência clicada: abre o alimento dela (`AlimentosDaOpcao`). */
-  irPara?: { uids: string[]; vez: number } | null;
+  /** A pendência clicada: abre o alimento dela (`AlimentosDaOpcao`), na opção em que ele está. */
+  irPara?: { uids: string[]; vez: number; saidas?: boolean } | null;
+  /** O chip "parcial · N itens sem valor" do subtotal: leva ao primeiro item sem valor da opção A e o abre. */
+  aoIrAoItemSemValor?: (itemUid: string) => void;
   alimentos: Map<string, Alimento>;
   /** Sem ele, a refeição fica sempre aberta (inspetor do editor em duas colunas, modelo de uma refeição só). */
   aoAbrir?: () => void;
@@ -160,6 +165,14 @@ export function CartaoRefeicao(p: Props) {
   // A aba aberta é estado da tela; a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
   const [abertaUid, setAbertaUid] = useState<string | null>(null);
   const aberta = r.opcoes.find((o) => o.uid === abertaUid) ?? r.opcoes[0];
+  // Link para um item (o chip, o aviso do Total do dia, a pendência): abre a aba da opção que o tem (14/12).
+  const [irVisto, setIrVisto] = useState<number | null>(null);
+  if (p.irPara && p.irPara.vez !== irVisto) {
+    const alvo = p.irPara.uids;
+    setIrVisto(p.irPara.vez);
+    const dona = r.opcoes.find((o) => o.itens.some((i) => alvo.includes(i.uid)));
+    if (dona) setAbertaUid(dona.uid);
+  }
   // Problemas novos da validação: a opção com erro abre sozinha, para ele não ficar escondido atrás de uma aba fechada.
   // Pela chave (o conjunto chega outro a cada desenho), então digitar ou validar de novo com os mesmos erros não muda a aba.
   // Começa vazia: a refeição que abre já com erro (o "Ir ao primeiro" monta o cartão no inspetor) também vai à opção dele.
@@ -207,13 +220,24 @@ export function CartaoRefeicao(p: Props) {
   // Subtotal da refeição (C66): a opção A, a que entra no "Total do dia", também com a refeição aberta.
   const rotuloDoSubtotal = varias && opcaoA ? `Subtotal da refeição, ${opcaoNaFrase(opcaoA.rotulo)}` : 'Subtotal da refeição';
   // O leitor ouve uma frase só (rótulo e os quatro valores por extenso); o que se vê fica escondido dele.
-  const subtotal = opcaoA ? (
-    <View role="group" aria-label={rotuloDoSubtotal}>
-      <TotalParaLeitor rotulo={rotuloDoSubtotal} totais={somar(opcaoA.itens)} />
-      <View aria-hidden style={estilos.subtotal}>
-        {varias ? <Texto variante="pequeno">{nomeDaOpcao(opcaoA.rotulo)}:</Texto> : null}
-        <ValoresDaDieta totais={somar(opcaoA.itens)} inicio />
+  // Com item sem valor na opção A, o "(parcial)" vira o chip âmbar (14/12): a linha visível sai sem ele (o leitor segue
+  // ouvindo "parcial" em cada valor) e o chip leva ao primeiro item.
+  const totalA = opcaoA ? somar(opcaoA.itens) : null;
+  const semValorA = itensSemValorNoTotal([r]);
+  const subtotal = opcaoA && totalA ? (
+    <View style={estilos.subtotalComChip}>
+      {/* Encolhe na linha do chip: estreito (390), os valores quebram dentro dela em vez de vazar do cabeçalho. */}
+      <View role="group" aria-label={rotuloDoSubtotal} style={estilos.encolhe}>
+        <TotalParaLeitor rotulo={rotuloDoSubtotal} totais={totalA} />
+        <View aria-hidden style={estilos.subtotal}>
+          {varias ? <Texto variante="pequeno">{nomeDaOpcao(opcaoA.rotulo)}:</Texto> : null}
+          <ValoresDaDieta totais={semValorA.length ? { ...totalA, parcial: {} } : totalA} inicio />
+        </View>
       </View>
+      {semValorA.length ? (
+        <ChipSemValor texto={textoDoChipSemValor(semValorA.length, algumValorParcial(totalA))}
+          aoTocar={p.aoIrAoItemSemValor ? () => p.aoIrAoItemSemValor!(semValorA[0].itemUid) : undefined} />
+      ) : null}
     </View>
   ) : undefined;
 
@@ -459,7 +483,30 @@ function CampoDosExtras({ rotulo, valor, maximo, idDoContador, aoMudar }: {
   );
 }
 
+/**
+ * "parcial · 1 item sem valor" (14/12): chip âmbar pequeno ao lado do subtotal; tocar leva ao primeiro item sem valor da
+ * opção A e o abre (desenho de 24 px, alvo de 44). Sem destino (leitura), só o selo.
+ */
+function ChipSemValor({ texto, aoTocar }: { texto: string; aoTocar?: () => void }) {
+  const { cores } = useTema();
+  const desenho = (
+    <View style={[estilos.chip, { backgroundColor: cores.atencaoSuave, borderColor: cores.atencao }]}>
+      <TriangleAlert size={12} color={cores.atencao} strokeWidth={2.25} aria-hidden />
+      <Texto variante="pequeno" cor={cores.atencao}>{texto}</Texto>
+    </View>
+  );
+  if (!aoTocar) return desenho;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${texto}: mostrar o item`} testID="chip-sem-valor" onPress={aoTocar} style={estilos.alvoDoChip}>
+      {desenho}
+    </Pressable>
+  );
+}
+
 const estilos = StyleSheet.create({
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 24, paddingHorizontal: espaco(1), borderWidth: 1, borderRadius: 999 },
+  alvoDoChip: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
+  subtotalComChip: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1) },
   soLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   // Observação e Modo de preparo lado a lado, na mesma largura, a partir de ~900 px de seção (2 × 442 + o vão); abaixo, empilhados.
   extras: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(2) },

@@ -24,12 +24,14 @@ import type {
   PrevisaoInicio,
   PropostaInscricao,
   SituacaoInscricao,
+  TipoEventoInscricao,
 } from '../api/inscricoesTipos';
 import type { ConteudoQuestionario, OpcaoQuestionario, RespostasAtualizacao } from '../api/tipos';
 import { centavosDaTela, inteiroComMilhar, SEM_DADO } from './formatos';
 import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 import { erroDoUsuarioDaRede } from './redesSociais';
-import { respostasParaEnviar } from './respostasAtualizacao';
+import { NAO_SE_APLICA, textoDaResposta } from './atualizacaoQuestionario';
+import { avaliarRespostas, respondida, respostasParaEnviar } from './respostasAtualizacao';
 import { erroDoTelefonePais, formatarTelefoneComPais, linkDoWhatsApp as linkDoWhatsAppDoTelefone } from './telefone';
 
 /**
@@ -615,7 +617,7 @@ export function textoDoEvento(e: Pick<EventoInscricao, 'tipo' | 'de' | 'para' | 
 
 /** Item do histórico: evento ou nota, para a tela ordenar junto. */
 export type ItemDoHistorico =
-  | { tipo: 'evento'; id: string; quando: string; autor: string | null; texto: string }
+  | { tipo: 'evento'; evento: TipoEventoInscricao; id: string; quando: string; autor: string | null; texto: string }
   | { tipo: 'nota'; id: string; quando: string; autor: string | null; texto: string };
 
 /** Eventos e notas juntos, do mais novo ao mais antigo (empate: nota depois do evento do mesmo instante). */
@@ -624,10 +626,68 @@ export function historicoDaInscricao(
   notas: readonly { id: string; texto: string; autorNome: string | null; criadaEm: string }[],
 ): ItemDoHistorico[] {
   const itens: ItemDoHistorico[] = [
-    ...eventos.map((e) => ({ tipo: 'evento' as const, id: e.id, quando: e.criadoEm, autor: e.autorNome, texto: textoDoEvento(e) })),
+    ...eventos.map((e) => ({ tipo: 'evento' as const, evento: e.tipo, id: e.id, quando: e.criadoEm, autor: e.autorNome, texto: textoDoEvento(e) })),
     ...notas.map((n) => ({ tipo: 'nota' as const, id: n.id, quando: n.criadaEm, autor: n.autorNome, texto: n.texto })),
   ];
   return itens.sort((a, b) => (a.quando === b.quando ? (a.tipo === b.tipo ? 0 : a.tipo === 'nota' ? -1 : 1) : a.quando < b.quando ? 1 : -1));
+}
+
+/**
+ * Quem fez, na linha do tempo. A inscrição recebida é o único evento gravado sem autor (veio da página pública); outro
+ * evento sem autor é de um membro que saiu da equipe, e fica "—" (não se inventa a origem).
+ */
+export function autorDoHistorico(item: ItemDoHistorico): string {
+  if (item.autor) return item.autor;
+  return item.tipo === 'evento' && item.evento === 'CRIADA' ? 'Página de inscrição' : SEM_DADO;
+}
+
+/** Tipo de marca da linha do tempo (a tela põe ícone e cor; o rótulo vai junto, a cor nunca é o único sinal). */
+export type CategoriaDoHistorico = 'inscricao' | 'etapa' | 'pagamento' | 'responsavel' | 'nota' | 'aceite' | 'encerramento' | 'atendimento';
+
+export const ROTULO_DA_CATEGORIA: Record<CategoriaDoHistorico, string> = {
+  inscricao: 'Inscrição', etapa: 'Etapa', pagamento: 'Pagamento', responsavel: 'Responsável', nota: 'Nota',
+  aceite: 'Aceite', encerramento: 'Encerramento', atendimento: 'Atendimento',
+};
+
+export function categoriaDoHistorico(item: ItemDoHistorico): CategoriaDoHistorico {
+  if (item.tipo === 'nota') return 'nota';
+  switch (item.evento) {
+    case 'CRIADA': return 'inscricao';
+    case 'ETAPA': case 'REABERTA': return 'etapa';
+    case 'PAGAMENTO': return 'pagamento';
+    case 'RESPONSAVEL': return 'responsavel';
+    case 'ACEITA': return 'aceite';
+    case 'ENCERRADA': return 'encerramento';
+    default: return 'atendimento';
+  }
+}
+
+/** Selo de pagamento do cabeçalho do detalhe; "Não controlado" (o padrão) não tem selo. O mapa da lista não muda. */
+export function seloDoPagamentoNoCabecalho(p: PagamentoInscricao): { texto: string; tipo: TipoDeSelo } | null {
+  if (p === 'CONFIRMADO_MANUAL') return { texto: 'Pagamento confirmado · manual', tipo: 'sucesso' };
+  if (p === 'AGUARDANDO') return { texto: 'Pagamento aguardando', tipo: 'atencao' };
+  return null;
+}
+
+/**
+ * Uma linha "pergunta → resposta": `respondida` com o texto da resposta, `semResposta` ("Não respondeu") ou `naoSeAplica`
+ * (a condição escondeu a pergunta da pessoa; nunca vira "não").
+ */
+export interface LinhaDaResposta { id: string; pergunta: string; estado: 'respondida' | 'semResposta' | 'naoSeAplica'; resposta: string }
+
+/** Respostas às perguntas da página em linhas, por seção, só leitura; o informativo (sem resposta) fica de fora e seção sem linha some. */
+export function secoesDasRespostas(modelo: ConteudoQuestionario, respostas: RespostasAtualizacao): { titulo: string; linhas: LinhaDaResposta[] }[] {
+  const { escondidas, secoesEscondidas } = avaliarRespostas(modelo, respostas);
+  return modelo.secoes.flatMap((secao, i) => {
+    const linhas = secao.perguntas
+      .filter((p) => p.tipo !== 'INFORMATIVO' && p.tipo !== 'DATA_AUTOMATICA')
+      .map((p): LinhaDaResposta => {
+        if (secoesEscondidas.has(i) || escondidas.has(p.id)) return { id: p.id, pergunta: p.rotulo, estado: 'naoSeAplica', resposta: NAO_SE_APLICA };
+        if (respondida(respostas[p.id])) return { id: p.id, pergunta: p.rotulo, estado: 'respondida', resposta: textoDaResposta(p, respostas[p.id]) };
+        return { id: p.id, pergunta: p.rotulo, estado: 'semResposta', resposta: 'Não respondeu' };
+      });
+    return linhas.length ? [{ titulo: secao.titulo, linhas }] : [];
+  });
 }
 
 // ---- Kanban ----

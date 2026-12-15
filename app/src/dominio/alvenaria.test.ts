@@ -1,4 +1,4 @@
-import { colunasDaAlvenaria, posicoesDaAlvenaria } from './alvenaria';
+import { colunasDaAlvenaria, corteEmDuasColunas, posicoesDaAlvenaria } from './alvenaria';
 
 // Pesos do acesso total no hub (itens + 1): Sua conta 5, Consultoria 5, Equipe 4, Alunos e atendimento 8, Financeiro 4,
 // Dados 3, Ajuda 3.
@@ -51,5 +51,20 @@ describe('posicoesDaAlvenaria', () => {
   it('o primeiro de cada coluna fica no topo mesmo com altura ainda não medida (0); coluna vazia não conta', () => {
     expect(posicoesDaAlvenaria([0, 0, 1], [0, 40, 10], 3, 24)).toEqual({ topos: [0, 24, 0], altura: 64 });
     expect(posicoesDaAlvenaria([], [], 2, 24)).toEqual({ topos: [], altura: 0 });
+  });
+});
+
+describe('corteEmDuasColunas', () => {
+  it('corta onde as duas colunas seguidas ficam com o peso mais parecido, sem mudar a ordem', () => {
+    expect(corteEmDuasColunas([6, 4, 5, 3, 4, 6, 3, 4])).toBe(4); // 18 | 17
+    expect(corteEmDuasColunas([1, 1, 10])).toBe(2);
+  });
+  it('no empate, a coluna da esquerda fica com o maior', () => {
+    expect(corteEmDuasColunas([2, 2, 2, 2])).toBe(2);
+    expect(corteEmDuasColunas([3, 2, 3])).toBe(2);
+  });
+  it('um grupo só (ou nenhum) não corta', () => {
+    expect(corteEmDuasColunas([5])).toBe(1);
+    expect(corteEmDuasColunas([])).toBe(0);
   });
 });

@@ -10,7 +10,7 @@ import { linkDoWhatsAppComTexto } from './inscricoes';
  */
 
 /** A linha de transparência (LGPD) que abre a pesquisa: a pesquisa é identificada, não anônima. */
-export const TRANSPARENCIA_DA_PESQUISA = 'Suas respostas são vistas pela sua consultoria.';
+export const TRANSPARENCIA_DA_PESQUISA = 'Sua resposta chega à consultoria com o seu nome.';
 export const TEXTO_MAXIMO_DA_PESQUISA = 1000;
 export const NOTA_MAXIMA = 10;
 /** Menos respostas que isto no período: os números aparecem com o aviso. */
@@ -191,6 +191,168 @@ export function textoDoPedido({ convidados, ignorados }: { convidados: number; i
   const partes = [convidados === 1 ? '1 aluno convidado' : convidados === 0 ? 'Nenhum aluno convidado' : `${convidados} alunos convidados`];
   if (ignorados > 0) partes.push(ignorados === 1 ? '1 já tinha convite recente' : `${ignorados} já tinham convite recente`);
   return `${partes.join(' · ')}.`;
+}
+
+// ---- passo a passo e estados da tela do treinador (14/12, `docs/planos/satisfacao-passo-a-passo-14-12.md`) ----
+
+/**
+ * O que a tela mostra: o passo a passo (desligada e sem nenhuma resposta em TODO o período), o painel sem respostas no
+ * período escolhido, o painel com respostas, ou o painel com a faixa "desligada" (respostas antigas). `respostasNoHistorico`
+ * vem do painel sem datas: o período curto nunca devolve ao passo a passo. `noPassoAPasso`: a tela abriu no passo a passo e o
+ * primeiro pedido ainda não saiu; ele fica aberto depois de salvar ligada, senão o passo 3 sumiria ao salvar o passo 2.
+ * Trava "Só os próprios alunos" com a pesquisa já salva na consultoria (`jaSalva`, versão não nula): o "zero respostas" é só
+ * dos alunos dele, então nunca o passo a passo; desligada, a faixa "desligada" de sempre.
+ */
+export type EstadoDaTelaDeSatisfacao = 'nao-configurada' | 'configurada-sem-respostas' | 'com-respostas' | 'desligada-com-respostas';
+
+export function estadoDaTelaDeSatisfacao({ ligada, respostasNoHistorico, respostasNoPeriodo, noPassoAPasso, soAlunosProprios, jaSalva }: {
+  ligada: boolean; respostasNoHistorico: number; respostasNoPeriodo: number; noPassoAPasso: boolean; soAlunosProprios: boolean; jaSalva: boolean;
+}): EstadoDaTelaDeSatisfacao {
+  const semPassoAPasso = soAlunosProprios && jaSalva;
+  if (!semPassoAPasso && (noPassoAPasso || (!ligada && respostasNoHistorico === 0))) return 'nao-configurada';
+  if (!ligada) return 'desligada-com-respostas';
+  return respostasNoPeriodo > 0 ? 'com-respostas' : 'configurada-sem-respostas';
+}
+
+export type EstadoDoPasso = 'feito' | 'atual' | 'pendente';
+
+/**
+ * Os três passos: 1 feito = áreas salvas (a consultoria já salvou e não há área mexida); 2 feito = ligada e salva; 3 feito =
+ * já pediu. O primeiro não feito é o atual, os seguintes ficam pendentes. Pedir só com 1 e 2 feitos e sem nada por salvar.
+ */
+export function passosDaSatisfacao({ jaSalvou, areasMudaram, ligadaSalva, ligadaMudou, pediu }: {
+  jaSalvou: boolean; areasMudaram: boolean; ligadaSalva: boolean; ligadaMudou: boolean; pediu: boolean;
+}): { passos: [EstadoDoPasso, EstadoDoPasso, EstadoDoPasso]; motivoDoPedido: string | null } {
+  const feitos = [jaSalvou && !areasMudaram, ligadaSalva && !ligadaMudou, pediu];
+  const atual = feitos.indexOf(false);
+  const passos = feitos.map((f, i) => (f ? 'feito' : i === atual ? 'atual' : 'pendente')) as [EstadoDoPasso, EstadoDoPasso, EstadoDoPasso];
+  const motivoDoPedido = areasMudaram || ligadaMudou ? 'Salve a pesquisa antes de pedir.'
+    : !feitos[1] ? 'Ligue a pesquisa e salve antes de pedir.'
+      : !feitos[0] ? 'Salve as áreas antes de pedir.'
+        : null;
+  return { passos, motivoDoPedido };
+}
+
+/** Sem `SATISFACAO_ALTERAR`. */
+export const MOTIVO_SEM_PERMISSAO = 'Só quem administra a consultoria muda a pesquisa e pede avaliações.';
+/** Trava "Só os próprios alunos": a API nega o pedido e a prévia (403, `TravaDosAlunosProprios.NEGADAS`), que contam a consultoria toda. */
+export const MOTIVO_DA_TRAVA = 'Seu perfil vê só os próprios alunos. Quem administra a consultoria pode pedir a avaliação.';
+
+/** Quem não pode pedir avaliação, antes do estado da pesquisa: primeiro a permissão, depois a trava; `null` libera. */
+export const motivoDeQuemPede = ({ podeAlterar, soAlunosProprios }: { podeAlterar: boolean; soAlunosProprios: boolean }): string | null =>
+  !podeAlterar ? MOTIVO_SEM_PERMISSAO : soAlunosProprios ? MOTIVO_DA_TRAVA : null;
+
+/** Trava "Só os próprios alunos" na configuração: a API nega `PUT /satisfacao/configuracao` (403); ler segue livre. */
+export const MOTIVO_DA_TRAVA_NA_CONFIGURACAO = 'Seu perfil vê só os próprios alunos. Quem administra a consultoria pode mudar a pesquisa.';
+
+/** Quem não pode gravar a configuração (interruptores, "Salvar pesquisa", "Ligar pesquisa"): permissão, depois a trava; `null` libera. */
+export const motivoDeAlterarConfiguracao = ({ podeAlterar, soAlunosProprios }: { podeAlterar: boolean; soAlunosProprios: boolean }): string | null =>
+  !podeAlterar ? MOTIVO_SEM_PERMISSAO : soAlunosProprios ? MOTIVO_DA_TRAVA_NA_CONFIGURACAO : null;
+
+export const ROTULO_DO_PASSO: Record<EstadoDoPasso, string> = { feito: 'Feito', atual: 'Agora', pendente: 'Depois' };
+
+/**
+ * "Como funciona" do passo a passo, uma ideia por item (ícones na tela, `comIcones`). A última (quem vê o quê) é de
+ * privacidade e a 4.20 a deixaria corrida; entrou na lista com ícone a pedido do Gustavo (15/12), para não ficar solta.
+ */
+export const COMO_FUNCIONA_A_SATISFACAO = [
+  'Ligar a pesquisa não envia nada. O aluno só recebe o convite quando você toca em “Pedir avaliação”.',
+  'O convite vai a todos os alunos ativos com o app: um cartão no Início e um aviso no celular de quem ligou as notificações. Não vai por e-mail.',
+  'O convite vale 14 dias e o aluno pode adiar por 3 dias. Quem foi convidado nos últimos 30 dias não recebe outro.',
+  'O aluno dá uma nota de 0 a 10 à consultoria e a cada área ligada, ou marca “Não se aplica”.',
+  'Ao ligar, nasce a regra “Avaliação baixa”: nota geral até 6 ou problema relatado entram em “Precisam de atenção”.',
+  'As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.',
+] as const;
+
+/** O que o passo 2 diz do salvamento sem pendência: "Salvo" (com o ✓) só depois de salvar; nunca salva, o que falta. */
+export const textoDoSalvoNoPasso = ({ ligada, versao }: { ligada: boolean; versao: number | null }): string =>
+  versao === null ? textoDaPesquisaSalva({ ligada, versao }) : 'Salvo';
+
+/** Vão entre as colunas do passo a passo (passos e prévia) e entre os três passos lado a lado. */
+export const VAO_DO_PASSO_A_PASSO = 24;
+export const VAO_DOS_PASSOS = 16;
+/** A prévia é de celular: um quarto da área, entre 380 e 720 (o resto vai aos passos, regra "sem faixa vazia"). */
+export const PREVIA_MINIMA = 380;
+export const PREVIA_MAXIMA = 720;
+/** Abaixo disto de área, uma coluna só (celular e tablet estreito). */
+export const AREA_DO_PASSO_A_PASSO_EM_COLUNAS = 900;
+/** A coluna dos passos põe os três lado a lado a partir disto (~1920 com o menu aberto; em 1366 empilham). */
+export const PASSOS_LADO_A_LADO_A_PARTIR_DE = 1140;
+/**
+ * Peso do passo 1 lado a lado (os 5 interruptores em 2 colunas pedem mais largura que o texto dos passos 2 e 3). Com 1,5 a
+ * célula de 1920 ficava com ~214 px e o interruptor descia para baixo do nome (captura de 15/12); 1,75 dá ~235.
+ */
+export const PESO_DO_PASSO_1 = 1.75;
+/**
+ * O conteúdo do passo 1 põe as áreas em 2 colunas a partir disto: duas células com o nome (base de 160 da
+ * `LinhaDeConfiguracao`), o vão de 16 e o interruptor (40) na mesma linha, mais o vão de 24 entre as células.
+ */
+export const AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE = 2 * (160 + 16 + 40) + 24;
+/** Recuo do cartão (os dois lados), o marcador com o vão (empilhado) e o recuo do passo (lado a lado). */
+const FOLGA_DO_CARTAO = 44;
+const MARCADOR_COM_VAO = 48;
+const RECUO_DO_PASSO = 16;
+
+export interface ArranjoDoPassoAPasso {
+  /** Passos (com "Como funciona") e prévia lado a lado; senão, uma coluna só. */
+  emColunas: boolean;
+  larguraDaPrevia: number;
+  larguraDosPassos: number;
+  /** Os três passos lado a lado, ligados pela linha de progresso; senão, um embaixo do outro. */
+  passosLadoALado: boolean;
+  areasEmDuasColunas: boolean;
+}
+
+/**
+ * Arranjo do passo a passo (15/12) pela largura útil da área da `Tela` (nunca a janela). A prévia leva um quarto da área
+ * (380 a 720) e os passos o resto; os passos ficam lado a lado quando a coluna deles cabe três passos com o passo 1 largo o
+ * bastante para as áreas em 2 colunas.
+ */
+export function arranjoDoPassoAPasso(area: number): ArranjoDoPassoAPasso {
+  const emColunas = area >= AREA_DO_PASSO_A_PASSO_EM_COLUNAS;
+  const larguraDaPrevia = emColunas ? Math.min(PREVIA_MAXIMA, Math.max(PREVIA_MINIMA, Math.round((area - VAO_DO_PASSO_A_PASSO) / 4))) : area;
+  const larguraDosPassos = emColunas ? area - VAO_DO_PASSO_A_PASSO - larguraDaPrevia : area;
+  const passosLadoALado = emColunas && larguraDosPassos >= PASSOS_LADO_A_LADO_A_PARTIR_DE;
+  const interno = larguraDosPassos - FOLGA_DO_CARTAO;
+  const conteudoDoPasso1 = passosLadoALado
+    ? ((interno - 2 * VAO_DOS_PASSOS) * PESO_DO_PASSO_1) / (PESO_DO_PASSO_1 + 2) - 2 * RECUO_DO_PASSO
+    : interno - MARCADOR_COM_VAO;
+  return { emColunas, larguraDaPrevia, larguraDosPassos, passosLadoALado, areasEmDuasColunas: conteudoDoPasso1 >= AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE };
+}
+
+/** O passo 2 (pedido do Gustavo, 14/12): ligar não convida ninguém. */
+export const LIGAR_NAO_ENVIA = 'Ligar deixa a pesquisa pronta; ninguém recebe convite até você clicar em “Pedir avaliação”.';
+/** O mesmo, para quem não muda a pesquisa (sem a permissão ou com a trava): não promete que ele pede. */
+export const ligarNaoEnvia = (podeAlterar: boolean): string =>
+  podeAlterar ? LIGAR_NAO_ENVIA : 'Ligar deixa a pesquisa pronta; ninguém recebe convite até quem administra a consultoria pedir a avaliação.';
+
+/** O que o diálogo do pedido diz além dos números (pedido do Gustavo, 14/12; ícones na tela). */
+export const POR_ONDE_VAI_O_CONVITE = [
+  'Cartão no Início do app + aviso no celular (sem e-mail)',
+  'O convite vale 14 dias',
+  'Você verá o nome de quem responder; o telefone, só se o aluno autorizou contato',
+] as const;
+
+/** Os números do diálogo, da `GET /satisfacao/pedir/previa`: quem recebe e quem fica de fora, e por quê. */
+export function linhasDaPreviaDoPedido(p: { receberao: number; foraPorConviteRecente: number; foraSemApp: number }): [string, string, string] {
+  const fora = (n: number) => (n === 1 ? '1 fica de fora' : `${n} ficam de fora`);
+  return [
+    p.receberao === 1 ? '1 aluno vai receber' : `${p.receberao} alunos vão receber`,
+    `${fora(p.foraPorConviteRecente)}: já convidados nos últimos 30 dias`,
+    `${fora(p.foraSemApp)}: não têm o app`,
+  ];
+}
+
+/** "Enviar" sem ninguém para receber não vale. */
+export const motivoDeEnviarOPedido = (p: { receberao: number }): string | null =>
+  p.receberao > 0 ? null : 'Ninguém para receber agora: os alunos ativos já foram convidados nos últimos 30 dias ou não têm o app.';
+
+export const AVISO_DESLIGADA = 'Pesquisa desligada: o aluno não vê convite. As respostas já recebidas continuam aqui.';
+
+/** O que a barra de salvar diz sem alteração pendente: "Tudo salvo", e o que falta quando a pesquisa está desligada ou nunca foi salva. */
+export function textoDaPesquisaSalva({ ligada, versao }: { ligada: boolean; versao: number | null }): string {
+  if (versao === null) return 'Ainda não salva: ligue a pesquisa e toque em “Salvar pesquisa”.';
+  return ligada ? 'Tudo salvo' : 'Tudo salvo. A pesquisa está desligada.';
 }
 
 /** Período padrão da tela: um trimestre. */

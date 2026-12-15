@@ -68,10 +68,26 @@ public class ContaLocalRepositorio {
 
     /**
      * Webhook e sincronização (contrato 5.3): só uma versão <b>maior</b> que a gravada substitui o snapshot. A conferência
-     * está no próprio {@code UPDATE}, então duas entregas simultâneas não deixam a menor ganhar. {@code true} = gravou.
+     * está no próprio {@code UPDATE}, então duas entregas simultâneas não deixam a menor ganhar. A linha local sem contratação
+     * (teste gravado aqui antes da Central, V156) é assumida pela primeira gravação, qualquer que seja a versão dela; depois de
+     * vinculada, só a mesma contratação grava (a adoção é atômica: duas contratações disputando a linha não se sobrepõem).
+     * {@code true} = gravou.
      */
     public boolean aplicarSeMaisNova(DireitosLocais d) {
-        return gravar(UPSERT_DIREITOS + " where excluded.versao > direitos_locais.versao", d) == 1;
+        return gravar(UPSERT_DIREITOS + " where (excluded.versao > direitos_locais.versao or direitos_locais.contratacao_id is null)"
+                + " and (direitos_locais.contratacao_id is null or direitos_locais.contratacao_id = excluded.contratacao_id)",
+                d) == 1;
+    }
+
+    /**
+     * Resposta da rota de teste da Central (contrato 6.8): grava o {@code contratacaoId} só se a linha local ainda não tem
+     * vínculo (o {@code UPDATE} é a conferência, atômico com o upsert do webhook e da sincronização: quem chega primeiro leva) e,
+     * quando o e-mail já usou o teste, o {@code vigenteAte} de ontem que a Central informou. {@code true} = adotou.
+     */
+    public boolean adotarContratacaoDoTeste(UUID consultoriaId, UUID contratacaoId, LocalDate vigenteAte) {
+        return jdbc.update("update direitos_locais set contratacao_id = ?, vigente_ate = coalesce(?, vigente_ate), "
+                        + "confirmado_em = now(), atualizado_em = now() where consultoria_id = ? and contratacao_id is null",
+                contratacaoId, vigenteAte == null ? null : Date.valueOf(vigenteAte), consultoriaId) == 1;
     }
 
     /** A Central confirmou o estado desta consultoria agora (webhook ou presença na sincronização), mesmo com versão igual. */

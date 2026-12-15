@@ -460,6 +460,7 @@ const ANALISE_PLANILHA_AURORA = {
     { nome: 'Creatina monohidratada', sugestao: 'SUPLEMENTO', ocorrencias: 10, destinoSalvo: null },
     { nome: 'Whey protein isolado', sugestao: 'SUPLEMENTO', ocorrencias: 8, destinoSalvo: null },
   ],
+  situacoes: [],
   respostasSalvas: 0,
 };
 
@@ -494,6 +495,7 @@ const PREVIA_PLANILHA_AURORA = {
     alimentosProvaveis: 0,
     ligacoesAmbiguas: 0,
     suplementosSemClassificacao: 0,
+    situacoesSemResposta: 0,
   },
   validacaoDosTreinos: { erros: 0, avisos: 0 },
   problemas: [],

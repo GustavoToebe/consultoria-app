@@ -6,7 +6,7 @@ data: 2026-12-31
 titulo: "Frase curta do que mudou, do ponto de vista de quem usa"   # até 120
 tipo: novidade                      # novidade, melhoria ou correcao
 destaque: false                     # true = entra na janela ao entrar no painel
-area: Alunos                        # rótulo livre do filtro de área (Alunos, Agenda, Financeiro, Geral...)
+area: Alunos                        # uma das áreas de AREAS_DAS_NOVIDADES (src/novidades/leitura.ts): Treino, nunca Treinos
 para: []                            # códigos de permissão (ex.: [FINANCEIRO_LER]); vazio = todos os treinadores
 status: rascunho                    # rascunho (só em dev e prévia) ou publicado (produção)
 resumo: "Uma ou duas frases que bastam sozinhas: o que mudou e onde."   # obrigatório, até 400

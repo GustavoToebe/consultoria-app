@@ -1,5 +1,5 @@
 import { Permitido } from '../../ui/Permitido';
-import { Pencil, Plus, ShoppingCart, Trash2, X } from 'lucide-react-native';
+import { ArrowLeftRight, Download, Pencil, Plus, Ruler, Scale, ShoppingCart, Trash2, X } from 'lucide-react-native';
 import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -43,6 +43,9 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -52,6 +55,7 @@ import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { normalizar } from '../treino/FolhaBiblioteca';
 import { colunasDaGrade, larguraDaCelula, VAO_DA_GRADE, type ColunasDaGrade } from './gradeDoAlimento';
+import { CampoDoNomeDaMedida } from './CampoDoNomeDaMedida';
 import { BarraDaSelecaoDaBiblioteca, BotaoSelecionar, CaixaDoItem } from './SelecaoDaBiblioteca';
 import { useSelecaoDaBiblioteca } from './useSelecaoDaBiblioteca';
 
@@ -163,8 +167,21 @@ export function descricaoDoAlimento(a: Pick<Alimento, 'grupo' | 'fatorCorrecao' 
   return descricaoDosFatores(a);
 }
 
+/**
+ * O que a biblioteca de alimentos faz, uma ideia por item (15/12, o bloco de "Outros"). Conferido no código: a base varia
+ * (`baseQuantidade`/`baseUnidade`, nem sempre 100 g) e `recalcularItem` faz a proporção; a `FolhaMedidaCaseira` oferece as
+ * medidas do alimento; `calcularQuantidadeEquivalente` usa a kcal e os macros daqui; a cópia do catálogo e a planilha.
+ */
+const SOBRE_OS_ALIMENTOS: readonly ItemComIcone[] = [
+  { icone: Scale, texto: 'Na dieta, kcal e macros seguem a quantidade que você escreve, na proporção da base.' },
+  { icone: Ruler, texto: 'As medidas caseiras cadastradas aqui aparecem para escolher na dieta.' },
+  { icone: ArrowLeftRight, texto: 'Os substitutos da dieta usam estes valores para sugerir a quantidade equivalente.' },
+  { icone: Download, texto: 'Entram pelo catálogo pronto (ex.: TACO), por planilha ou pelo Novo alimento.' },
+];
+
 /** Alimentos da consultoria com os valores por quantidade-base (digitados pelo treinador ou importados). */
 export function AbaAlimentos() {
+  const area = useAreaDaTela();
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { dados, erro, carregando, recarregar } = useCarregarDaSessao(CHAVE_DOS_ALIMENTOS, () => listarAlimentos(), { validade: 0 });
@@ -249,6 +266,7 @@ export function AbaAlimentos() {
         {s.selecionando || (dados?.length ?? 0) > 0 ? <BotaoSelecionar s={s} /> : null}
         {s.selecionando ? null : <Botao rotulo="Novo alimento" Icone={Plus} aoTocar={() => setEditando('novo')} />}
       </Permitido>}>
+      <ListaComIcones itens={SOBRE_OS_ALIMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <BarraDeFiltros busca={{ rotulo: 'Buscar alimento', placeholder: 'Nome do alimento', valor: busca, aoMudar: setBusca }}
         valor={filtros} aoAplicar={setFiltros} limpo={SEM_FILTROS} chips={chips}
         aoTirar={(chave) => setFiltros((f) => ({ ...f, [chave]: new Set<string>() }))} painelLateral={{ titulo: 'Filtros de alimentos' }}
@@ -295,6 +313,7 @@ export function AbaAlimentos() {
         <FolhaAlimento
           inicial={editando === 'novo' ? null : editando}
           gruposDaConsultoria={(dados ?? []).map((a) => a.grupo)}
+          biblioteca={dados ?? []}
           aoTirar={editando === 'novo' ? undefined : () => { const alvo = editando; setEditando(null); setInativar(alvo); }}
           aoFechar={() => setEditando(null)}
           aoSalvar={() => {
@@ -327,11 +346,13 @@ function Celula({ grade, ocupa, style, children }: { grade: Grade; ocupa: number
   return <View style={[{ width: larguraDaCelula(grade.largura, grade.colunas, ocupa) }, style]}>{children}</View>;
 }
 
-function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTirar }: {
+function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoSalvar, aoTirar }: {
   aoTirar?: () => void;
   inicial: Alimento | null;
   /** Grupos já usados na biblioteca, para as opções do campo Grupo. */
   gruposDaConsultoria: (string | null)[];
+  /** Alimentos da biblioteca: os nomes de medida já gravados viram sugestões. */
+  biblioteca: Alimento[];
   aoFechar: () => void;
   aoSalvar: () => void;
 }) {
@@ -548,8 +569,8 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
             {medidas.map((m, i) => (
               <View key={i} style={estilos.linhaDaGrade}>
                 <Celula grade={grade} ocupa={g5 ? 3 : 2}>
-                  <Campo rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })} maxLength={40}
-                    placeholder="ex.: colher de sopa" erro={campos[`medidasCaseiras[${i}].nome`]} />
+                  <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
+                    alimentos={biblioteca} erro={campos[`medidasCaseiras[${i}].nome`]} />
                 </Celula>
                 <Celula grade={grade} ocupa={1}>
                   <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}

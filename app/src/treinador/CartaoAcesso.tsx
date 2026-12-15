@@ -35,9 +35,9 @@ import { PainelConfirmacao } from '../ui/PainelConfirmacao';
 import { propsDeLink } from '../ui/propsDeLink';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { FolhaAlterarEmailDeAcesso } from './FolhaAlterarEmailDeAcesso';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /**
  * Acesso do aluno ao app. Sem conta: gera o convite (código de 10 letras e link, válidos por 7 dias; gerar outro
@@ -134,7 +134,7 @@ export function CartaoAcesso({ aluno, aoAlterar, esticar }: {
   const podeFinanceiro = pode('FINANCEIRO_ALTERAR');
   const pausarVisivel = pagamentosHabilitados && pode('FINANCEIRO_LER') && pode('ALUNO_LER');
   const consultaAtraso = podeFinanceiro && pausarVisivel && aluno.ativo && !aluno.anonimizado && aluno.temAcesso && !aluno.acessoDesativadoMotivo;
-  const cobrancas = useCarregar(consultaAtraso ? `cobrancas-do-aluno:${aluno.id}` : null, () => listarCobrancasDoAluno(aluno.id).catch(() => null)).dados;
+  const cobrancas = useCarregarDaFicha(consultaAtraso ? `cobrancas-do-aluno:${aluno.id}` : null, () => listarCobrancasDoAluno(aluno.id).catch(() => null)).dados;
   const emAtraso = cobrancas ? cobrancas.some((c) => c.vencida) : null;
   const motivo = motivoDoAcesso(aluno);
   const acoes = acoesDoAcesso(aluno, { convite: pode('ALUNO_CONVITE'), financeiro: podeFinanceiro, pausarVisivel }, emAtraso);

@@ -12,6 +12,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, LINHA_DA_FAIXA, RAIO, VEU } from '../tema/tokens';
 import { marcarFolhaDoTopoFechando, useFolhaNoHistorico } from './historicoDasFolhas';
 import { ajusteDoRodape } from './ancoraDoRodape';
+import { ComMargemDaJanela, TEXTO_NEUTRO_DA_ATUALIZACAO, useEmTroca } from './FaixaDeAtualizacao';
 import { capturaDoGatilho, useDevolverFocoNoNativo } from './focoDaFolha';
 import { IconeBotao } from './IconeBotao';
 import { RodapeDeAcoes } from './LinhaDeAcoes';
@@ -32,6 +33,26 @@ export const LARGURA_FOLHA = 600;
 export const LARGURA_PAINEL_LATERAL = 460;
 /** Entrada do painel lateral (D1: curta e discreta); com movimento reduzido não há animação. */
 const DURACAO_DA_ENTRADA = 180;
+
+/**
+ * Esc na web: o `Modal` do react-native-web fecha no `keyup` do Esc, e a camada por cima da Folha que trata a tecla (a
+ * confirmação, o balão do ⓘ ou do gráfico, a lista de um campo, o arraste) fecha já no `keydown` e o marca como tratado
+ * (`preventDefault`). Sem olhar isso, o `keyup` desse mesmo Esc chegava ao Modal da Folha de baixo e a fechava junto. Vale
+ * o primeiro `keydown` do toque: segurar o Esc repete o `keydown`, e a repetição (a camada de cima já fechou) não solta a
+ * Folha. Na captura da `window`, antes de todos; o `defaultPrevented` é lido no `keyup`, com o `keydown` já tratado. Menu
+ * ou escolha que é outro `Modal` por cima não precisa disto: só o `Modal` de cima ouve o `keyup`.
+ */
+let escDoToque: KeyboardEvent | null = null;
+let escTratado = false;
+if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.repeat) escDoToque = e; }, true);
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Escape') return;
+    escTratado = !!escDoToque?.defaultPrevented;
+    escDoToque = null;
+  }, true);
+}
+const escDeOutraCamada = () => escTratado;
 
 /**
  * Destino do diálogo aberto de dentro da folha. O `Modal` fica por cima do `PortalHost` da raiz, então a confirmação
@@ -83,6 +104,12 @@ interface Props {
    * de uma linha; sem ela, a folha é a de sempre. A coluna existe só na folha centralizada.
    */
   aoLado?: ReactNode;
+  /**
+   * Web: reserva a faixa da barra de rolagem dos dois lados do corpo (`scrollbar-gutter: stable both-edges`, 16/12), para a
+   * largura do corpo não mudar quando a barra aparece. Para folha cujo conteúdo decide colunas pela largura medida (a lista
+   * de compras piscava: a barra tirava ~15 px, as colunas mudavam, o conteúdo encolhia e a barra sumia).
+   */
+  reservarBarra?: boolean;
 }
 
 /**
@@ -91,7 +118,7 @@ interface Props {
  * de tela é um diálogo modal com o nome do título; na web o foco entra no primeiro controle do conteúdo e, ao fechar,
  * volta a quem abriu a folha; no celular, com leitor de tela, também volta (`ui/focoDaFolha.ts`).
  */
-export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, aoLado }: Props) {
+export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, aoLado, reservarBarra }: Props) {
   // Quem estava com o foco ao abrir (web). Ao fechar, o foco volta para ele (C3): na hora em que o painel sai (a folha
   // inteira deixou a tela) e de novo no `onDismiss`, quando a camada do Modal some. Antes disso a trava de foco do Modal,
   // que fica um render a mais depois do `visible={false}`, puxaria o foco de volta para dentro.
@@ -104,8 +131,11 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, chi
   // Folha aberta de dentro do painel de filtros (a lista "Situação"): o painel já escurece a tela, um segundo véu escureceria
   // duas vezes. As outras folhas aninhadas do sistema seguem como antes até haver captura de cada uma.
   const dentroDeOutra = usePortalDaFolha()?.lateral === true;
-  return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={fechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
-    {visivel ? <Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel> : null}
+  // Na web o `onRequestClose` só vem do Esc (o `keyup` que o Modal ouve); o Esc que outra camada já tratou não fecha esta.
+  const aoPedirParaFechar = Platform.OS === 'web' ? () => { if (!escDeOutraCamada()) fechar(); } : fechar;
+  return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={aoPedirParaFechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
+    {/* O Modal cobre a faixa "Estamos atualizando": a folha usa a margem segura da janela inteira. */}
+    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} reservarBarra={reservarBarra} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
   </Modal>;
 }
 
@@ -138,7 +168,7 @@ function devolverFoco(quemAbriuRef: RefObject<HTMLElement | null>) {
 }
 
 /** Arraste no cabeçalho para preservar a rolagem e os campos dentro do conteúdo: no PC move a folha, no celular fecha. */
-function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,aoLado,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
+function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,aoLado,reservarBarra,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
   const { cores, bordas, preferencias } = useTema();
   const { width, height } = useWindowDimensions();
   // "Detalhes abrem" lido ao abrir (a folha "Aparência e preferências" é ela mesma um detalhe: não pula de lugar ao escolher).
@@ -147,6 +177,8 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
   // A margem de baixo vale em todas as plataformas: no Android com edge-to-edge (SDK 57) o `Modal` desenha por baixo dos
   // botões de navegação, e é esta folga que mantém o painel e o rodapé (botões) acima deles.
   const margem = useSafeAreaInsets();
+  // A faixa da troca de versão fica atrás do Modal: a linha no topo da folha explica o salvar que está demorando.
+  const emTroca = useEmTroca();
   const centralizado = width >= LARGURA_MENU_LATERAL;
   // Detalhe no centro (só no PC): janela de `LARGURA_FOLHA_LARGA`, no lugar da lateral ou da de 600.
   const centroDoDetalhe = centralizado && noCentro;
@@ -318,9 +350,17 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
               <View ref={fechar} collapsable={false}><IconeBotao Icone={X} rotulo="Fechar" aoTocar={aoFechar} moldura /></View>
             </View>
           </View>
+          {/* Região viva sempre montada (só o conteúdo muda), como a da faixa: o leitor de tela anuncia ao aparecer. */}
+          <View testID="regiao-da-atualizacao-na-folha" role="status" aria-live="polite" accessibilityLiveRegion="polite">
+            {emTroca ? (
+              <View testID="atualizacao-na-folha" style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>
+                <Texto variante="pequeno">{TEXTO_NEUTRO_DA_ATUALIZACAO}</Texto>
+              </View>
+            ) : null}
+          </View>
           {faixa ? <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>{faixa}</View> : null}
           <View ref={conteudo} collapsable={false} style={[estilos.area, alturaFixa && estilos.areaQuePreenche, emLinha && estilos.areaEmLinha]}>
-            <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral]} preencher={alturaFixa || emLinha}>{children}</RolagemComTopo>
+            <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral]} preencher={alturaFixa || emLinha} reservarBarra={reservarBarra}>{children}</RolagemComTopo>
             {emLinha ? aoLado : null}
           </View>
           {rodape || statusDoRodape ? (

@@ -4,6 +4,8 @@ import type { CobrancaResponse, ContratacaoResponse } from '../src/api/financeir
 import type { AlunoResumo } from '../src/api/tipos';
 import { ALUNO, erroApi, json, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
+import { acaoDoLote, barraDeSelecao, nomesDasAcoesDoLote } from './barra-de-selecao';
+import { modalDaCobranca } from './modal-da-cobranca';
 import {
   COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro,
 } from './financeiro-falso';
@@ -241,9 +243,15 @@ for (const largura of [1280, 390]) {
       'POST /financeiro/cobrancas-avulsas': async (p, route) => {
         envios += 1;
         // 1º: caiu antes de chegar. 2º: o servidor gerou, mas a resposta se perdeu no caminho. 3º: chega e recebe 200.
-        if (envios === 1) return route.abort('internetdisconnected');
+        // O aparelho fica sem rede (`navigator.onLine` falso) ANTES do abort: só assim o cliente desiste na hora em vez de
+        // repetir sozinho. Ligado aqui, e não antes do clique, para o envio passar pelo handler e entrar em `pedidos`.
+        if (envios === 1) {
+          await page.context().setOffline(true);
+          return route.abort('internetdisconnected');
+        }
         if (envios === 2) {
           await criar(p, Object.assign(Object.create(route) as Route, { fulfill: async () => undefined }));
+          await page.context().setOffline(true);
           return route.abort('internetdisconnected');
         }
         return criar(p, route);
@@ -257,6 +265,7 @@ for (const largura of [1280, 390]) {
     await expect(confirmar.getByRole('button', { name: 'Gerar 6 cobranças' })).toBeEnabled();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/sem-conexao-${largura}.png` });
+    await page.context().setOffline(false);
 
     // Voltar e revisar de novo mantém o mesmo pedido.
     await confirmar.getByRole('button', { name: 'Voltar' }).click();
@@ -266,6 +275,7 @@ for (const largura of [1280, 390]) {
     expect(estado.cobrancas.filter((c) => c.tipo === 'AVULSA')).toHaveLength(6);
 
     // A conexão voltou: o servidor reconhece o pedido, responde 200 com o que gerou e a tela trata como sucesso.
+    await page.context().setOffline(false);
     await confirmar.getByRole('button', { name: 'Gerar 6 cobranças' }).click();
     await expect(page.getByText('6 cobranças geradas para 2 alunos.')).toBeVisible();
     await expect(folhaDaAvulsa(page)).toHaveCount(0);
@@ -277,6 +287,40 @@ for (const largura of [1280, 390]) {
     expect(errosDaPagina.filter((e) => !/internet|Failed to fetch/i.test(e))).toEqual([]);
   });
 }
+
+test('falha passageira com o aparelho na rede: o app repete sozinho o mesmo pedido e a cobrança sai sem reenviar nem dobrar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const estado = comCobrancas();
+  const criar = rotasDoFinanceiro(estado)['POST /financeiro/cobrancas-avulsas'];
+  if (typeof criar !== 'function') throw new Error('A rota da avulsa do falso mudou de forma.');
+  let envios = 0;
+  const { pedidos, errosDaPagina } = await abrir(page, estado, {
+    'POST /financeiro/cobrancas-avulsas': async (p, route) => {
+      envios += 1;
+      // Sem `setOffline`: `navigator.onLine` segue verdadeiro, então o cliente repete (espera real de 1 s e 2 s, ±20%).
+      // 1º: caiu antes de chegar. 2º: o servidor gerou, mas a resposta se perdeu. 3º: 200 com o que já gerou.
+      if (envios === 1) return route.abort('internetdisconnected');
+      if (envios === 2) {
+        await criar(p, Object.assign(Object.create(route) as Route, { fulfill: async () => undefined }));
+        return route.abort('internetdisconnected');
+      }
+      return criar(p, route);
+    },
+  });
+  const folha = await preencherAteAEtapa3(page);
+  await folha.getByRole('button', { name: 'Revisar e gerar' }).click();
+  await page.getByRole('alertdialog', { name: 'Gerar 6 cobranças?' }).getByRole('button', { name: 'Gerar 6 cobranças' }).click();
+
+  await expect(page.getByText('6 cobranças geradas para 2 alunos.')).toBeVisible({ timeout: 15_000 });
+  await expect(folhaDaAvulsa(page)).toHaveCount(0);
+  await expect(page.getByText(/Sem conexão com o servidor/)).toHaveCount(0);
+  expect(estado.cobrancas.filter((c) => c.tipo === 'AVULSA')).toHaveLength(6);
+  const ids = pedidos.filter(ehAvulsa).map((p) => (p.corpo as { pedidoId?: unknown }).pedidoId);
+  expect(ids).toHaveLength(3);
+  expect(ids[0]).toMatch(UUID_V4);
+  expect(ids).toEqual([ids[0], ids[0], ids[0]]);
+  expect(errosDaPagina.filter((e) => !/internet|Failed to fetch/i.test(e))).toEqual([]);
+});
 
 test('totais do filtro: total, pago, em aberto e vencido do servidor; mudam com o filtro; sem lista, sem totais', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, comCobrancas());
@@ -335,10 +379,10 @@ test('cancelar em lote: confirmação destrutiva com motivo opcional, resultado 
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Caio/ }).click();
-  await page.getByRole('button', { name: 'Mais ações' }).click();
-  const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
-  await page.screenshot({ path: `${CAPTURAS}/menu-do-lote-1280.png` });
-  await menu.getByRole('button', { name: /Cancelar cobranças/ }).click();
+  // D18: as ações ficam à vista na barra de seleção (o menu "Ações com N cobranças" saiu); a que não cabe vai para o "Mais".
+  await expect(barraDeSelecao(page)).toContainText('2 cobranças selecionadas · R$ 350,00');
+  await page.screenshot({ path: `${CAPTURAS}/barra-do-lote-1280.png` });
+  await (await acaoDoLote(page, /^Cancelar/)).click();
   const confirmar = page.getByRole('alertdialog', { name: 'Cancelar 2 cobranças?' });
   await expect(confirmar).toContainText('Não tem volta');
   await expect(confirmar).toContainText('R$ 350,00');
@@ -362,8 +406,7 @@ test('gerar links em lote com falha parcial: diz quantos deram certo, o motivo d
   const { pedidos, errosDaPagina } = await abrir(page, estado);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
-  await page.getByRole('button', { name: 'Mais ações' }).click();
-  await page.getByRole('dialog', { name: 'Ações com 3 cobranças' }).getByRole('button', { name: /Gerar links de pagamento/ }).click();
+  await (await acaoDoLote(page, /^Gerar links/)).click();
 
   const resultado = page.getByRole('dialog', { name: 'Links de pagamento' });
   await expect(resultado.getByText('2 de 3 links gerados. 1 não foi gerado: veja o motivo abaixo.')).toBeVisible();
@@ -398,11 +441,10 @@ test('sem recebimento online na plataforma não há "Gerar links"; exportar as s
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Bruna/ }).click();
   await page.getByRole('checkbox', { name: /^Selecionar cobrança de Dora/ }).click();
-  await page.getByRole('button', { name: 'Mais ações' }).click();
-  const menu = page.getByRole('dialog', { name: 'Ações com 2 cobranças' });
-  await expect(menu.getByRole('button', { name: /Gerar links de pagamento/ })).toHaveCount(0);
+  // Nem à vista nem no "Mais": a ação que não existe para a consultoria não aparece.
+  expect(await nomesDasAcoesDoLote(page)).not.toContain('Gerar links');
   const baixando = page.waitForEvent('download');
-  await menu.getByRole('button', { name: /Exportar selecionadas/ }).click();
+  await (await acaoDoLote(page, /^Exportar/)).click();
   const arquivo = await baixando;
   expect(arquivo.suggestedFilename()).toBe('financeiro-selecionadas-2026-10-19.csv');
   await expect(page.getByText('2 cobranças exportadas.')).toBeVisible();
@@ -435,10 +477,10 @@ for (const largura of [1280, 390]) {
     await page.screenshot({ path: `${CAPTURAS}/lista-avulsa-${largura}.png` });
 
     await page.getByRole('button', { name: 'Abrir cobrança avulsa de Ana Avulsa' }).click();
-    const folha = page.getByRole('dialog', { name: 'Cobrança avulsa' });
-    // folha da cobrança (23/11): a origem por extenso; sem competência, a linha das datas diz "Avulsa" (30/11).
+    const folha = modalDaCobranca(page, 'Ana Avulsa');
+    // A origem por extenso; sem competência, o chip da linha do tempo (D18) diz "Avulsa" (30/11).
     await expect(folha.getByText('Avulsa · Camiseta do time · Parcela 1 de 3')).toBeVisible();
-    await expect(folha.getByLabel('Competência: Avulsa')).toBeVisible();
+    await expect(folha.getByLabel('Avulsa', { exact: true })).toBeVisible();
     await expect(folha.getByRole('button', { name: /Pausar|Encerrar/ })).toHaveCount(0);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/folha-avulsa-${largura}.png`, fullPage: true });

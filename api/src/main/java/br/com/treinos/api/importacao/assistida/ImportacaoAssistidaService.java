@@ -30,6 +30,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RespostaD
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SugestaoDuvida;
+import br.com.treinos.api.importacao.assistida.ia.ConfiancaDaSugestao;
 import br.com.treinos.api.importacao.assistida.ia.ContextoIa;
 import br.com.treinos.api.importacao.assistida.ia.ResultadoInterpretacao;
 import br.com.treinos.api.importacao.assistida.ia.RoteadorInterpretadorIa;
@@ -430,7 +431,7 @@ public class ImportacaoAssistidaService {
             }
             return new ResultadoInterpretacao.PropostaGrupo(pg.identificadorOrigem(), pg.nomeAluno(), pg.email(),
                     pg.telefone(), pg.objetivo(), pg.observacoes(), pg.pesos(), treino, pg.dieta(), pg.avisos(),
-                    pg.origemDoNome());
+                    pg.origemDoNome(), pg.situacao());
         }).toList();
         return new RoteadorInterpretadorIa.ExecucaoInterpretacao(
                 new ResultadoInterpretacao(grupos, exec.resultado().duvidas(), exec.resultado().uso()), exec.modoEfetivo(),
@@ -507,7 +508,8 @@ public class ImportacaoAssistidaService {
         }
 
         long processados = todos.stream().filter(a -> !"RECEBIDO".equals(a.getEstado())).count();
-        grupos = comEstadoDasDuvidas(grupos, duvidas);
+        duvidas = duvidasDeSituacao(grupos, duvidas);
+        grupos = comEstadoDasDuvidas(comSituacoesDecididas(grupos, duvidas), duvidas);
         sessao.atualizarResultados(json.writeValueAsString(grupos), json.writeValueAsString(duvidas),
                 serializarProgresso(sessao, processados, modo));
         sessao.atualizarEstado("REVISANDO");
@@ -613,7 +615,9 @@ public class ImportacaoAssistidaService {
                 temTexto(ca.telefone()) ? ca.telefone() : cb.telefone(),
                 temTexto(ca.objetivo()) ? ca.objetivo() : cb.objetivo(),
                 temTexto(ca.observacoes()) ? ca.observacoes() : cb.observacoes(),
-                ca.ativo() != null ? ca.ativo() : cb.ativo());
+                // A situação vem junto com a palavra (de quem a tem): nunca uma decidida em cima de uma em dúvida.
+                (temTexto(ca.situacao()) || !temTexto(cb.situacao())) ? ca.ativo() : cb.ativo(),
+                temTexto(ca.situacao()) ? ca.situacao() : cb.situacao());
         boolean usaOAlunoDoOutro = alvo.alunoExistenteId() == null && outro.alunoExistenteId() != null;
         UUID alunoExistente = usaOAlunoDoOutro ? outro.alunoExistenteId() : alvo.alunoExistenteId();
         String destino = usaOAlunoDoOutro ? outro.destino() : alvo.destino();
@@ -689,9 +693,122 @@ public class ImportacaoAssistidaService {
                 continue;
             }
             boolean aberta = g.ocorrencias().keySet().stream().anyMatch(id -> ocorrenciasAbertas.contains(id.toString()))
-                    || (g.arquivosOrigem() != null && g.arquivosOrigem().stream().anyMatch(arquivosAbertos::contains));
+                    || (g.arquivosOrigem() != null && g.arquivosOrigem().stream().anyMatch(arquivosAbertos::contains))
+                    || situacaoPendente(g);
             String estado = aberta ? "COM_DUVIDAS" : "PRONTO";
             saida.add(estado.equals(g.estado()) ? g : g.comEstado(estado));
+        }
+        return saida;
+    }
+
+    // ------------------------------------------------------------------ situação do aluno (15/12, sem padrão silencioso)
+
+    /** Tipo da dúvida da situação: uma por palavra, com os grupos dela em {@code ocorrenciaIds}. */
+    static final String DUVIDA_DE_SITUACAO = "SITUACAO_DO_ALUNO";
+    static final Set<String> SITUACOES = Set.of("ATIVO", "INATIVO");
+    private static final int PALAVRA_DA_SITUACAO = 60;
+
+    /**
+     * A situação lida, pela regra única de sim/não ({@link br.com.treinos.api.importacao.ValoresDeCelula#simNao}):
+     * nada escrito, "sim" ou "ativo" = ativo; "não" ou "inativo" = inativo; outra palavra = {@code null}, que só a
+     * escolha do treinador decide (o aluno novo não entra enquanto isso).
+     */
+    static Boolean situacaoLida(String palavra) {
+        return switch (br.com.treinos.api.importacao.ValoresDeCelula.simNao(
+                br.com.treinos.api.importacao.LeitorDePlanilha.Celula.deTextoLido(palavraDaSituacao(palavra)))) {
+            case SIM, VAZIO -> true;
+            case NAO -> false;
+            case INVALIDO -> null;
+        };
+    }
+
+    /** A palavra como volta ao treinador: uma linha, até 60 caracteres; nula sem palavra. */
+    static String palavraDaSituacao(String palavra) {
+        if (palavra == null) {
+            return null;
+        }
+        String t = palavra.replaceAll("\\s+", " ").strip();
+        if (t.length() > PALAVRA_DA_SITUACAO) {
+            t = t.substring(0, PALAVRA_DA_SITUACAO).strip();
+        }
+        return t.isEmpty() ? null : t;
+    }
+
+    private static String chaveDaSituacao(String palavra) {
+        return br.com.treinos.api.web.Buscas.semAcento(palavra == null ? "" : palavra);
+    }
+
+    /** A palavra do grupo pede a escolha do treinador (a regra de sim/não não a decide). */
+    private static boolean palavraEmDuvida(GrupoImportavel g) {
+        return g.cadastro() != null && temTexto(g.cadastro().situacao()) && situacaoLida(g.cadastro().situacao()) == null;
+    }
+
+    /** Aluno novo com a situação ainda sem escolha: fica "com dúvidas" e a confirmação o recusa. */
+    static boolean situacaoPendente(GrupoImportavel g) {
+        return "CRIAR_ALUNO".equals(g.destino()) && g.cadastro() != null && g.cadastro().ativo() == null;
+    }
+
+    /**
+     * Uma dúvida de situação por palavra em dúvida (sem acento nem caixa), com os grupos dela: a já respondida fica
+     * como está (e vale para os grupos novos com a mesma palavra); a aberta sem grupo sai.
+     */
+    static List<DuvidaImportacao> duvidasDeSituacao(List<GrupoImportavel> grupos, List<DuvidaImportacao> duvidas) {
+        Map<String, List<GrupoImportavel>> porPalavra = new LinkedHashMap<>();
+        for (GrupoImportavel g : grupos) {
+            if (palavraEmDuvida(g) && !"IMPORTADO".equals(g.estado())) {
+                porPalavra.computeIfAbsent(chaveDaSituacao(g.cadastro().situacao()), k -> new ArrayList<>()).add(g);
+            }
+        }
+        Map<String, DuvidaImportacao> existentes = new HashMap<>();
+        List<DuvidaImportacao> saida = new ArrayList<>();
+        Set<String> ids = new HashSet<>();
+        for (DuvidaImportacao d : duvidas) {
+            ids.add(d.id());
+            if (DUVIDA_DE_SITUACAO.equals(d.tipo())) {
+                existentes.put(chaveDaSituacao(d.termoOriginal()), d);
+            } else {
+                saida.add(d);
+            }
+        }
+        int n = 0;
+        for (Map.Entry<String, List<GrupoImportavel>> e : porPalavra.entrySet()) {
+            DuvidaImportacao antes = existentes.remove(e.getKey());
+            List<String> gruposIds = e.getValue().stream().map(GrupoImportavel::id).toList();
+            String id = antes != null ? antes.id() : null;
+            while (id == null || (antes == null && ids.contains(id))) {
+                id = "situacao-" + (++n);
+            }
+            ids.add(id);
+            GrupoImportavel primeiro = e.getValue().getFirst();
+            String arquivo = primeiro.arquivosOrigem() == null || primeiro.arquivosOrigem().isEmpty()
+                    ? primeiro.identificadorOrigem() : primeiro.arquivosOrigem().getFirst();
+            saida.add(new DuvidaImportacao(id, DUVIDA_DE_SITUACAO,
+                    antes != null ? antes.termoOriginal() : primeiro.cadastro().situacao(), "", arquivo,
+                    gruposIds.size(), List.of(), antes != null && antes.resolvida(),
+                    antes != null ? antes.respostaEscolhida() : null, gruposIds));
+        }
+        // A respondida que ficou sem grupo (aluno juntado ou relido) continua, para o "Desfazer" e o histórico.
+        existentes.values().stream().filter(DuvidaImportacao::resolvida).forEach(saida::add);
+        return saida;
+    }
+
+    /** A situação de cada grupo com palavra em dúvida vem da dúvida dela: respondida = a escolha; aberta = falta definir. */
+    static List<GrupoImportavel> comSituacoesDecididas(List<GrupoImportavel> grupos, List<DuvidaImportacao> duvidas) {
+        Map<String, DuvidaImportacao> porPalavra = new HashMap<>();
+        for (DuvidaImportacao d : duvidas) {
+            if (DUVIDA_DE_SITUACAO.equals(d.tipo())) {
+                porPalavra.put(chaveDaSituacao(d.termoOriginal()), d);
+            }
+        }
+        List<GrupoImportavel> saida = new ArrayList<>();
+        for (GrupoImportavel g : grupos) {
+            if (!palavraEmDuvida(g) || "IMPORTADO".equals(g.estado())) {
+                saida.add(g);
+                continue;
+            }
+            DuvidaImportacao d = porPalavra.get(chaveDaSituacao(g.cadastro().situacao()));
+            Boolean ativo = (d == null || !d.resolvida()) ? null : "ATIVO".equals(d.respostaEscolhida());
+            saida.add(java.util.Objects.equals(ativo, g.cadastro().ativo()) ? g : g.comCadastro(g.cadastro().comAtivo(ativo)));
         }
         return saida;
     }
@@ -736,7 +853,8 @@ public class ImportacaoAssistidaService {
             }
         }
         CadastroImportavel cadastro = new CadastroImportavel(nome, emailValido(email != null ? email : pg.email()),
-                telefoneValido(telefone != null ? telefone : pg.telefone()), pg.objetivo(), pg.observacoes(), true);
+                telefoneValido(telefone != null ? telefone : pg.telefone()), pg.objetivo(), pg.observacoes(),
+                situacaoLida(pg.situacao()), palavraDaSituacao(pg.situacao()));
         Map<UUID, OcorrenciaOrigem> ocorrencias = extrairOcorrencias(arq.getNomeOriginal(), pg.treino(), pg.dieta());
         return new GrupoImportavel(id, arq.getNomeOriginal(), nome, destino, alunoExistente,
                 List.of(arq.getNomeOriginal()), cadastro, pesos, pg.treino(), pg.dieta(), List.of(), "PRONTO", null,
@@ -848,8 +966,9 @@ public class ImportacaoAssistidaService {
     static final int SUGESTOES_POR_CHAMADA = 200;
 
     /**
-     * Aceita de uma vez as sugestões da biblioteca que são únicas: dúvida de exercício ou alimento ainda aberta, com
-     * exatamente uma sugestão e ela ligada a um item da biblioteca. As com várias sugestões, só da IA ou sem sugestão
+     * Aceita de uma vez as sugestões seguras e únicas: dúvida de exercício ou alimento ainda aberta, com exatamente uma
+     * sugestão, ligada a um item da biblioteca e com nota a partir de {@link ConfiancaDaSugestao#SEGURA} (sessão antiga,
+     * de nota nula, fica de fora). As com várias sugestões, só da IA ou sem sugestão
      * ficam para a pessoa; quem não lê treino ou dieta não aceita o que não vê. Não grava no dicionário da consultoria
      * (isso é escolha item a item) e repetir a chamada não faz nada, pois só olha o que ainda está aberto.
      */
@@ -871,7 +990,8 @@ public class ImportacaoAssistidaService {
             boolean exercicio = d.tipo() != null && d.tipo().startsWith("EXERCICIO") && treinoLer;
             boolean alimento = d.tipo() != null && d.tipo().startsWith("ALIMENTO") && dietaLer;
             if (d.resolvida() || !(exercicio || alimento) || d.sugestoes() == null || d.sugestoes().size() != 1
-                    || d.sugestoes().getFirst().referenciaId() == null) {
+                    || d.sugestoes().getFirst().referenciaId() == null || d.sugestoes().getFirst().nota() == null
+                    || d.sugestoes().getFirst().nota() < ConfiancaDaSugestao.SEGURA) {
                 continue;
             }
             SugestaoDuvida unica = d.sugestoes().getFirst();
@@ -915,6 +1035,10 @@ public class ImportacaoAssistidaService {
         if (encontrada == null) {
             throw new NaoEncontradoException("Dúvida não encontrada na sessão.");
         }
+        boolean situacao = DUVIDA_DE_SITUACAO.equals(encontrada.tipo());
+        if (situacao && !SITUACOES.contains(termoPara)) {
+            throw new BadRequestException("Escolha Ativo ou Inativo.", "RESPOSTA_INVALIDA");
+        }
 
         List<String> alvos = resolverAlvos(encontrada, req.ocorrenciaIds());
         Set<String> alvosSet = new HashSet<>(alvos);
@@ -928,10 +1052,12 @@ public class ImportacaoAssistidaService {
         decisoes.add(new DecisaoImportacao(UUID.randomUUID().toString(), encontrada.id(), alvos,
                 encontrada.tipo(), encontrada.termoOriginal(), termoPara, req.referenciaId(), true));
 
-        List<GrupoImportavel> gruposAtualizados = comEstadoDasDuvidas(
-                reconstruirGrupos(grupos, decisoes, encontrada.termoOriginal(), termoPara), atualizadas);
+        // A situação não é um termo do plano: não substitui texto no treino nem na dieta, só decide o cadastro.
+        List<GrupoImportavel> gruposAtualizados = comEstadoDasDuvidas(comSituacoesDecididas(situacao
+                ? reconstruirGrupos(grupos, decisoes, null, null)
+                : reconstruirGrupos(grupos, decisoes, encontrada.termoOriginal(), termoPara), atualizadas), atualizadas);
 
-        if (req.salvarNoDicionario() && req.tipo() != null && req.termoOriginal() != null) {
+        if (!situacao && req.salvarNoDicionario() && req.tipo() != null && req.termoOriginal() != null) {
             salvarApelido(req.tipo(), req.termoOriginal(), termoPara, req.referenciaId());
         }
         sessao.aplicarRespostas(json.writeValueAsString(decisoes), json.writeValueAsString(gruposAtualizados),
@@ -972,8 +1098,8 @@ public class ImportacaoAssistidaService {
                 }
             }
         }
-        List<GrupoImportavel> gruposAtualizados = comEstadoDasDuvidas(
-                reconstruirGrupos(SessaoJson.grupos(json, sessao), decisoes, null, null), duvidas);
+        List<GrupoImportavel> gruposAtualizados = comEstadoDasDuvidas(comSituacoesDecididas(
+                reconstruirGrupos(SessaoJson.grupos(json, sessao), decisoes, null, null), duvidas), duvidas);
         sessao.aplicarRespostas(json.writeValueAsString(decisoes), json.writeValueAsString(gruposAtualizados),
                 json.writeValueAsString(duvidas));
         return detalheDaSessao(sessao);

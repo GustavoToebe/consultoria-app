@@ -6,7 +6,7 @@ import { rotaInteiraDoCaminho } from './rotasDasConfiguracoes';
 
 /**
  * Seção de uma tela na busca global: o grupo do menu lateral (D24 de `docs/planos/auditoria-ficha.md`, os mesmos do
- * D6) ou o atalho do rodapé (Configurações, Ajuda), tirado de `MENU_DO_TREINADOR`. `null` = o Início, no topo e sem título.
+ * D6) ou o atalho fora dos grupos (Configurações, Ajuda), tirado de `MENU_DO_TREINADOR`. `null` = o Início, no topo e sem título.
  */
 export type SecaoDeTela = GrupoDoMenu | RodapeDoMenu | null;
 
@@ -38,6 +38,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'inicio', rotulo: 'Início', href: '/treinador', palavras: ['painel', 'resumo', 'home'], permissao: null },
   { id: 'alunos', rotulo: 'Alunos', href: '/treinador/alunos', palavras: ['clientes', 'lista', 'ficha', 'cadastro'], permissao: null },
   { id: 'atualizacoes', rotulo: 'Atualizações', href: '/treinador/atualizacoes', palavras: ['check-in', 'checkin', 'revisar', 'feedback', 'atraso'], permissao: null },
+  { id: 'sem-registro', rotulo: 'Sem registro', href: '/treinador/sem-registro', palavras: ['parou', 'sumiu', 'sumico', 'parados', 'sem treino', 'faltando', 'lembrete', 'whatsapp', 'voltaram'], permissao: null },
   { id: 'agenda', rotulo: 'Agenda', href: '/treinador/agenda', palavras: ['semana', 'calendario', 'proximas', 'vencem', 'dias', 'prazos', 'compromissos', 'consultas', 'retornos', 'horarios', 'presencial', 'mes', 'ano', 'eventos', 'agendas'], permissao: null },
   { id: 'comunidade', rotulo: 'Comunidade', href: '/treinador/comunidade', palavras: ['mural', 'auloes', 'aulas', 'videos', 'comunidade'], permissao: null },
   { id: 'satisfacao', rotulo: 'Satisfação', href: '/treinador/satisfacao', palavras: ['nps', 'pesquisa', 'avaliacao', 'nota', 'opiniao', 'feedback', 'promotores', 'detratores', 'satisfeito', 'reclamacao'], permissao: null },
@@ -48,7 +49,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'financeiro', rotulo: 'Financeiro', href: '/treinador/financeiro', palavras: ['pagamentos', 'cobrancas', 'recebimentos', 'planos comerciais', 'mensalidade', 'inadimplencia', 'inadimplentes', 'lancamentos', 'lembretes', 'lembrete de cobranca', 'receita', 'caixa', 'baixa', 'pix'], permissao: null },
   { id: 'contratos', rotulo: 'Contratos', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico'], permissao: null },
   { id: 'numeros', rotulo: 'Números', href: '/treinador/numeros', palavras: ['relatorio', 'contagem', 'alunos ativos', 'meses', 'no prazo', 'atrasadas'], permissao: null },
-  // A Ajuda antes de Configurações (o rodapé mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
+  // A Ajuda antes de Configurações (o menu da conta mostra o contrário): perfil sem tela de trabalho cai na Ajuda (`primeiraTela`).
   { id: 'ajuda', rotulo: 'Ajuda', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'perguntas', 'conhecer o menu'], permissao: null },
   { id: 'configuracoes', rotulo: 'Configurações', href: '/treinador/configuracoes', palavras: ['ajustes', 'preferencias', 'opcoes', 'configurar'], permissao: null },
   { id: 'novidades', rotulo: 'Novidades', href: '/treinador/novidades', palavras: ['o que mudou', 'atualizacoes do app', 'lancamentos', 'melhorias', 'correcoes', 'versao nova', 'changelog'], permissao: null },
@@ -87,7 +88,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
 
 /**
  * Grupo do menu de um caminho do catálogo: o do item do menu, o do item que abre a tela (Equipe, Importação e as outras
- * que moram em Configurações ficam com a engrenagem do rodapé; Termos com a Ajuda) ou o da tela de que ela é subpágina.
+ * que moram em Configurações ficam com o item Configurações; Termos com a Ajuda) ou o da tela de que ela é subpágina.
  * Caminho fora do menu (as telas do menu da conta) cai em Configurações (D24).
  */
 export function secaoDaTela(href: string): SecaoDeTela {
@@ -256,6 +257,7 @@ export function atalhosPadrao(permitidas: readonly TelaDoCatalogo[]): TelaDoCata
  */
 const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/atualizacoes', '/treinador'],
+  ['/treinador/sem-registro', '/treinador'],
   ['/treinador/agenda', '/treinador'],
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],

@@ -68,7 +68,7 @@ async function abrirIndicadores(page: Page, largura: number) {
 const cartoesDosIndicadores = (page: Page) =>
   Promise.all(ROTULOS.map((r) => caixa(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first())));
 
-test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
+test('Interessados › Indicadores em 3440 px: os números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 3440);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
@@ -91,11 +91,13 @@ test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabe
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Interessados › Indicadores em 1920 px: continua em duas linhas de quatro e o glossário em faixa inteira', async ({ page }) => {
+// 14/12 (`docs/planos/glossario-de-metricas-15-12.md`): os números em grupos; em 1920 e 2560 o Funil (5) numa linha e
+// Saídas + Pagamento na de baixo; em 3440 os doze numa linha.
+test('Interessados › Indicadores em 1920 px: o Funil numa linha, Saídas embaixo, e o glossário em faixa inteira', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 1920);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
-    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(4);
+    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(5);
     const [perdas, origem, glossario] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos'].map((n) => caixa(titulo(page, n))));
     expect(Math.abs(origem.y - perdas.y)).toBeLessThan(2);
     expect(glossario.y).toBeGreaterThan(perdas.y + 40);
@@ -104,11 +106,12 @@ test('Interessados › Indicadores em 1920 px: continua em duas linhas de quatro
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Interessados › Indicadores em 2560 px: oito números numa linha; as tabelas lado a lado e o glossário em faixa inteira', async ({ page }) => {
+test('Interessados › Indicadores em 2560 px: o Funil numa linha, Saídas embaixo; as tabelas lado a lado e o glossário em faixa inteira', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 2560);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
-    for (const c of cartoes) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
+    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(5);
+    for (const c of cartoes.slice(5)) expect(Math.abs(c.y - cartoes[5].y)).toBeLessThan(2);
     const [perdas, origem, glossario] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos'].map((n) => caixa(titulo(page, n))));
     expect(Math.abs(origem.y - perdas.y)).toBeLessThan(2);
     expect(glossario.y).toBeGreaterThan(perdas.y + 40);
@@ -188,33 +191,20 @@ test('Financeiro › Visão geral em 3440 px (limitada): o conteúdo para em 180
   expect(errosDaPagina).toEqual([]);
 });
 
-/** Cartões na primeira linha da grade, a largura de todos e a borda esquerda da primeira e da última linha. */
-const linhasDosPlanos = (page: Page) => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
-  const caixas = els.map((el) => el.getBoundingClientRect());
-  const naLinha = (topo: number) => caixas.filter((c) => Math.abs(c.top - topo) < 2);
-  const primeira = naLinha(caixas[0].top);
-  const ultima = naLinha(caixas[caixas.length - 1].top);
-  const larguras = caixas.map((c) => c.width);
-  return {
-    porLinha: primeira.length, variacaoDaLargura: Math.max(...larguras) - Math.min(...larguras),
-    esquerdaDaPrimeira: Math.round(Math.min(...primeira.map((c) => c.left))), esquerdaDaUltima: Math.round(Math.min(...ultima.map((c) => c.left))),
-  };
-});
-
-// #205 (10/12, `LARGURA_MAXIMA_DO_CARTAO` = 520 em `dominio/gradeDosPlanos`): esticar a última linha (ou descer o teto para
-// fugir de um cartão sozinho) passaria de 520 px, então nesses casos a grade fica `igual`: células de largura única e a última
-// linha à esquerda (`ultimaLinhaDosPlanos`). Colunas do jest: 3440 (~3044 px de grade) com 8 ou 7 planos = 6; 1920 (~1589) com 8 = 3.
-const LARGURA_MAXIMA_DO_CARTAO = 520;
-for (const [largura, planos, porLinha] of [[3440, 8, 6], [3440, 7, 6], [1920, 8, 3]] as const) {
-  test(`Financeiro › Planos em ${largura} px com ${planos} planos: ${porLinha} na primeira linha, células iguais e a última linha à esquerda`, async ({ page }) => {
+// Planos comerciais em tabela (15/12, `docs/planos/planos-comerciais-redesenho-15-12.md`; antes, a grade de cartões do #205):
+// em 3440 e 1920 a tabela vai de uma borda à outra do conteúdo, uma linha por plano, todas da mesma largura.
+for (const [largura, planos] of [[3440, 8], [3440, 7], [1920, 8]] as const) {
+  test(`Financeiro › Planos em ${largura} px com ${planos} planos: tabela na largura toda, uma linha por plano`, async ({ page }) => {
     const { errosDaPagina } = await abrirFinanceiro(page, largura, 'planos', planos);
+    const tabela = page.getByRole('table', { name: 'Planos comerciais' });
     await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-    await expect.poll(async () => (await linhasDosPlanos(page)).porLinha).toBe(porLinha);
-    const linhas = await linhasDosPlanos(page);
-    expect(linhas.variacaoDaLargura).toBeLessThanOrEqual(1);
-    expect(Math.abs(linhas.esquerdaDaUltima - linhas.esquerdaDaPrimeira)).toBeLessThanOrEqual(1);
-    const cartao = await caixa(page.getByRole('button', { name: 'Abrir plano Plano 1' }));
-    expect(cartao.width).toBeLessThanOrEqual(LARGURA_MAXIMA_DO_CARTAO);
+    const linhas = await page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    expect(linhas).toHaveLength(planos);
+    expect(Math.max(...linhas) - Math.min(...linhas)).toBeLessThanOrEqual(1);
+    // Até a borda direita do conteúdo: a do "Novo plano", encostado à direita.
+    const novo = await caixa(page.getByRole('button', { name: 'Novo plano' }));
+    const caixaDaTabela = await caixa(tabela);
+    expect(Math.abs(caixaDaTabela.x + caixaDaTabela.width - (novo.x + novo.width))).toBeLessThanOrEqual(2);
     await semRolagemLateral(page);
     expect(errosDaPagina).toEqual([]);
   });
@@ -233,7 +223,7 @@ const ANALISE = {
   },
   problemas: [], problemasAlem: 0, problemasPorTipo: {},
   exercicios: [{ nome: 'Supino reto c/ hal.', nivel: 'PROVAVEL', sugestao: 'Supino reto com halteres', origem: 'BIBLIOTECA', nota: 0.7, ocorrencias: 3, respostaSalva: null, idSalvo: null }],
-  alimentos: [], suplementos: [], respostasSalvas: 0,
+  alimentos: [], suplementos: [], situacoes: [], respostasSalvas: 0,
 };
 
 async function abrirImportacao(page: Page, largura: number) {

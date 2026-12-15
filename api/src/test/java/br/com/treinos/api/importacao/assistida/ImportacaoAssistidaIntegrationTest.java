@@ -120,6 +120,43 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
         api.patch("/alunos/" + aluno + "/situacao", admin, Map.of("ativo", false), 200);
     }
 
+    // ------------------------------------------------------------------------------------- situação do aluno (15/12)
+
+    @Test
+    void situacaoEmDuvidaSoGravaComAEscolhaAtivoOuInativo() throws Exception {
+        String pausado = nomeUnico();
+        String trancou = nomeUnico();
+        String sessao = sessaoProcessada(admin,
+                "Aluno: " + pausado + "\nSituação: Pausado\nPeso: 80 kg em 12/03/2026\n",
+                "Aluno: " + trancou + "\nStatus: Trancou\nPeso: 70 kg em 13/03/2026\n");
+        Map<String, JsonNode> porPalavra = new java.util.HashMap<>();
+        for (JsonNode d : detalhe(admin, sessao).path("duvidas")) {
+            if ("SITUACAO_DO_ALUNO".equals(d.path("tipo").asString())) {
+                porPalavra.put(d.path("termoOriginal").asString(), d);
+            }
+        }
+        assertThat(porPalavra).containsOnlyKeys("Pausado", "Trancou");
+        assertThat(detalhe(admin, sessao).path("grupos")).allMatch(g -> "COM_DUVIDAS".equals(g.path("estado").asString()));
+
+        // Sem a escolha nada é gravado.
+        JsonNode recusa = confirmar(admin, sessao, 422);
+        assertThat(recusa.path("codigo").asString()).isEqualTo("SITUACAO_DO_ALUNO_PENDENTE");
+        assertThat(alunosComNome(pausado) + alunosComNome(trancou)).isZero();
+
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", porPalavra.get("Pausado").path("id").asString(),
+                "respostaEscolhida", "INATIVO", "salvarNoDicionario", false, "tipo", "SITUACAO_DO_ALUNO",
+                "termoOriginal", "Pausado"), 200);
+        api.post(BASE + "/" + sessao + "/respostas", admin, Map.of("duvidaId", porPalavra.get("Trancou").path("id").asString(),
+                "respostaEscolhida", "ATIVO", "salvarNoDicionario", false, "tipo", "SITUACAO_DO_ALUNO",
+                "termoOriginal", "Trancou"), 200);
+
+        confirmar(admin, sessao, 200);
+        assertThat(banco.queryForObject("select ativo from aluno where lower(nome) = lower(?)", Boolean.class, pausado))
+                .isFalse();
+        assertThat(banco.queryForObject("select ativo from aluno where lower(nome) = lower(?)", Boolean.class, trancou))
+                .isTrue();
+    }
+
     // ------------------------------------------------------------------------------------------------ isolamento
 
     @Test
@@ -330,12 +367,14 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void semSugestoesHardcodedECandidatosReaisDaBiblioteca() throws Exception {
-        String nomeExercicio = "Puxada Neutra Barra Reta " + UUID.randomUUID().toString().substring(0, 6);
+        // Sugestão segura (15/12): o mesmo movimento, sem variante que o termo não diz; o equipamento a mais não briga.
+        String sufixo = "z" + UUID.randomUUID().toString().substring(0, 6);
+        String nomeExercicio = "Puxada Neutra na Polia " + sufixo;
         String exId = api.post("/exercicios", admin, Map.of("nome", nomeExercicio, "modalidade", "MAQUINA"), 200)
                 .path("id").asString();
 
         String sessao = sessaoProcessada(admin,
-                "Aluno: " + nomeUnico() + "\nTreino A - Costas\n1. Puxada neutra 4x10\n");
+                "Aluno: " + nomeUnico() + "\nTreino A - Costas\n1. Puxada neutra " + sufixo + " 4x10\n");
         JsonNode det = detalhe(admin, sessao);
         JsonNode duvidas = det.path("duvidas");
         assertThat(duvidas).isNotEmpty();
@@ -349,10 +388,41 @@ class ImportacaoAssistidaIntegrationTest extends AbstractIntegrationTest {
             if (exId.equals(s.path("referenciaId").asString())) {
                 achouDaBiblioteca = true;
                 assertThat(s.path("origem").asString()).isEqualTo("BIBLIOTECA");
-                assertThat(s.path("nota").isNull()).isTrue();
+                assertThat(s.path("nota").asDouble()).isGreaterThanOrEqualTo(0.8);
             }
         }
         assertThat(achouDaBiblioteca).isTrue();
+    }
+
+    /**
+     * O caso que antes virava sugestão (15/12): "Puxada neutra" com só "Puxada Neutra Barra Reta" na biblioteca. "Reta" é
+     * variante que o termo não diz, então não é segura: o termo fica sem sugestão ("Sem sugestão segura" na tela) e o
+     * "Aceitar sugestões seguras" não o resolve.
+     */
+    @Test
+    void varianteQueOTermoNaoDizNaoViraSugestaoNemEntraNoAceitar() throws Exception {
+        String sufixo = "z" + UUID.randomUUID().toString().substring(0, 6);
+        String exId = api.post("/exercicios", admin, Map.of("nome", "Puxada Neutra Barra Reta " + sufixo, "modalidade", "MAQUINA"), 200)
+                .path("id").asString();
+
+        String sessao = sessaoProcessada(admin,
+                "Aluno: " + nomeUnico() + "\nTreino A - Costas\n1. Puxada neutra " + sufixo + " 4x10\n");
+        JsonNode det = detalhe(admin, sessao);
+        JsonNode duvida = null;
+        for (JsonNode d : det.path("duvidas")) {
+            if (d.path("termoOriginal").asString().contains(sufixo)) duvida = d;
+        }
+        assertThat(duvida).isNotNull();
+        assertThat(duvida.path("sugestoes")).isEmpty();
+        assertThat(det.toString()).doesNotContain(exId);
+
+        JsonNode depois = api.post(BASE + "/" + sessao + "/respostas/sugestoes", admin,
+                Map.of("revisaoEsperada", det.path("revisao").asLong()), 200);
+        for (JsonNode d : depois.path("duvidas")) {
+            if (d.path("termoOriginal").asString().contains(sufixo)) {
+                assertThat(d.path("resolvida").asBoolean()).isFalse();
+            }
+        }
     }
 
     @Test

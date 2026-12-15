@@ -379,6 +379,8 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         UUID outra = UUID.randomUUID();
         assertCodigo(central("POST", "/integracao/v1/instancias", pedido(outra, email, slugUnico()), outra),
                 409, "CONSULTORIA_JA_VINCULADA");
+        assertThat(jdbc.queryForObject("select contratacao_id from direitos_locais where consultoria_id = ?", UUID.class, consultoria))
+                .isEqualTo(contratacao);
         api.get("/eu", login, 200);
     }
 
@@ -637,10 +639,13 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
     void consumoDeInstanciaDesconhecidaDa404ESemAssinaturaDa401() throws Exception {
         assertCodigo(central("GET", "/integracao/v1/instancias/" + UUID.randomUUID() + "/consumo", null, null),
                 404, "INSTANCIA_NAO_ENCONTRADA");
-        // Consultoria que existe, mas sem linha de direitos (não veio da Central): também 404.
+        // Com a integração ligada o cadastro já grava a v0 do teste grátis, que a Central conhece e consome (idExterno = id da consultoria).
         JsonNode login = api.novoTreinador();
         UUID semDireitos = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
+        central("GET", "/integracao/v1/instancias/" + semDireitos + "/consumo", null, null, 200);
+        // Consultoria que existe, mas sem linha de direitos (não veio da Central nem do teste grátis): 404. Tira-se a v0 do cadastro.
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", semDireitos);
         assertCodigo(central("GET", "/integracao/v1/instancias/" + semDireitos + "/consumo", null, null),
                 404, "INSTANCIA_NAO_ENCONTRADA");
 
@@ -698,6 +703,61 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> semPlano = direitos(contratacao, tenant, 9, "ATIVA", true);
         semPlano.remove("plano");
         assertThat(central("PUT", caminho, semPlano, null).getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    void linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao() throws Exception {
+        // PUT de direitos: a linha sem contratação (V156) é assumida mesmo com versão local maior; depois, outra contratação é 409.
+        UUID contratacao = UUID.randomUUID();
+        UUID tenant = UUID.fromString(provisionar(contratacao, ApiDeTeste.emailUnico("admin")).path("tenantId").asString());
+        String caminho = "/integracao/v1/instancias/" + tenant + "/direitos";
+        jdbc.update("update direitos_locais set contratacao_id = null, versao = 50, situacao = 'TRIAL', "
+                + "vigente_ate = current_date + 6 where consultoria_id = ?", tenant);
+        assertThat(central("PUT", caminho, direitos(contratacao, tenant, 2, "ATIVA", true), null, 200).path("aplicado").asBoolean())
+                .isTrue();
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L).containsEntry("situacao", "ATIVA");
+        assertThat(central("PUT", caminho, direitos(UUID.randomUUID(), tenant, 9, "ATIVA", true), null).getResponse().getStatus())
+                .isEqualTo(409);
+
+        // Provisionamento por adoção: o fundador com a linha local de teste ganha a contratação, sem 409.
+        String email = ApiDeTeste.emailUnico("teste");
+        var login = api.cadastrarTreinador(email);
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+        // O cadastro com a integração ligada já gravou a v0 (sem contratação); só se confere que ela é a linha de teste.
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", consultoria))
+                .containsEntry("contratacao_id", null).containsEntry("versao", 0L).containsEntry("situacao", "TRIAL");
+        UUID outra = UUID.randomUUID();
+        JsonNode adocao = central("POST", "/integracao/v1/instancias", pedido(outra, email, slugUnico()), outra, 201);
+        assertThat(adocao.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
+        assertThat(jdbc.queryForObject("select contratacao_id from direitos_locais where consultoria_id = ?", UUID.class, consultoria))
+                .isEqualTo(outra);
+    }
+
+    @Test
+    void sincronizacaoAdotaALinhaSemContratacaoEDepoisSoAMesmaContratacaoGrava() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        UUID tenant = UUID.fromString(provisionar(contratacao, ApiDeTeste.emailUnico("admin")).path("tenantId").asString());
+        jdbc.update("update direitos_locais set contratacao_id = null, versao = 50, situacao = 'TRIAL', "
+                + "vigente_ate = current_date + 6 where consultoria_id = ?", tenant);
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens", List.of(
+                direitos(contratacao, tenant, 2, "ATIVA", true)))));
+
+        // A linha local sem contratação é adotada pela sincronização, qualquer que seja a versão local.
+        assertThat(sincronizacao.executar().aplicados()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L).containsEntry("situacao", "ATIVA");
+
+        // Já vinculada: a gravação atômica recusa outra contratação mesmo com versão maior (corrida entre a conferência e o upsert).
+        boolean gravou = contas.aplicarSeMaisNova(new DireitosLocais(tenant, UUID.randomUUID(), 99L, "BLOQUEADA", false, "x", null,
+                "P", "Plano fictício", Map.of(), List.of(), Instant.now()));
+        assertThat(gravou).isFalse();
+        assertThat(jdbc.queryForMap("select contratacao_id, versao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L);
+        // A mesma contratação com versão maior continua gravando.
+        assertThat(contas.aplicarSeMaisNova(new DireitosLocais(tenant, contratacao, 3L, "ATIVA", true, null, null,
+                "P", "Plano fictício", Map.of(), List.of(), Instant.now()))).isTrue();
     }
 
     // ---- bloqueio de acesso ----

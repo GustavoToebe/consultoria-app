@@ -28,6 +28,7 @@ import { FolhaComparar } from './avaliacao/CompararAvaliacoes';
 import { EvolucaoDaMedida } from './avaliacao/EvolucaoDaMedida';
 import { FolhaAvaliacao } from './avaliacao/FolhaAvaliacao';
 import { HistoricoDeAvaliacoes } from './avaliacao/HistoricoDeAvaliacoes';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 type Props =
   /**
@@ -58,8 +59,8 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const { pode, marca: marcaDaSessao, usuario } = useSessao();
   const { avisar } = useAviso();
   const daEquipe = p.alunoId !== undefined;
-  const { dados, erro, carregando, recarregar } = useCarregar(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
-    () => (daEquipe ? avaliacoesFisicasDoAluno(p.alunoId) : minhasAvaliacoesFisicas()));
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
+    () => (daEquipe ? avaliacoesFisicasDoAluno(p.alunoId) : minhasAvaliacoesFisicas()), daEquipe);
   const [editando, setEditando] = useState<AvaliacaoFisica | 'nova' | null>(null);
   const [excluir, setExcluir] = useState<AvaliacaoFisica | null>(null);
   const [erroAcao, setErroAcao] = useState<unknown>(null);
@@ -158,14 +159,14 @@ export function CartaoAvaliacaoFisica(p: Props) {
       {!daEquipe && dados && dados.length === 0 ? <Texto variante="suave">Nenhuma avaliação registrada.</Texto> : null}
       {lista.length ? (
         <View style={estilos.corpo}>
-          {daEquipe ? <Texto variante="secao" nivel={3}>Evolução por medida</Texto> : null}
+          {daEquipe ? <Texto variante="bloco" nivel={3}>Evolução por medida</Texto> : null}
           {campo && series ? (
             <EvolucaoDaMedida avaliacoes={lista} daEquipe={daEquipe} opcoes={opcoes} campo={campo} aoEscolher={setMedida}
-              series={series} verPar={verPar} aoVerPar={setVerPar} meta={meta} acao={comparar} />
+              series={series} verPar={verPar} aoVerPar={setVerPar} meta={meta} acao={comparar}
+              comparar={daEquipe ? { aoTocar: () => setComparando(true), motivo: poucas ? 'Com duas avaliações dá para comparar.' : undefined } : undefined} />
           ) : comparar}
           {daEquipe ? (
-            <HistoricoDeAvaliacoes avaliacoes={lista} meta={meta} podeGravar={podeGravar} aoEditar={abrirFolha} aoExcluir={setExcluir}
-              aoComparar={() => setComparando(true)} />
+            <HistoricoDeAvaliacoes avaliacoes={lista} meta={meta} podeGravar={podeGravar} aoEditar={abrirFolha} aoExcluir={setExcluir} />
           ) : null}
         </View>
       ) : null}

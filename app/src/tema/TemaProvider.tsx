@@ -210,6 +210,21 @@ export function TemaProvider({ children }: { children: ReactNode }) {
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 
+/**
+ * O papel do documento (contrato, prévia do modelo): sempre a paleta clara, também no tema escuro, como a folha impressa
+ * (14/12). Só para o conteúdo da folha; quem está em volta segue o tema da pessoa.
+ */
+export function PapelClaro({ children }: { children: ReactNode }) {
+  const valor = useTema();
+  const claro = paletaDe('CLARO');
+  const papel = useMemo<ValorTema>(() => ({
+    ...valor, modo: claro.modo, variante: claro.variante, cores: claro.cores, stndrd: tokensStndrdDe(claro.modo),
+    marcaTexto: marcaParaTexto(valor.marca, claro.cores.superficie3),
+    identificacao: { ...coresDeIdentificacao(claro.cores, claro.variante), AGUA: corDaAgua(claro.cores, claro.variante) },
+  }), [valor, claro]);
+  return <Contexto.Provider value={papel}>{children}</Contexto.Provider>;
+}
+
 export function useTema(): ValorTema {
   const valor = useContext(Contexto);
   if (!valor) {

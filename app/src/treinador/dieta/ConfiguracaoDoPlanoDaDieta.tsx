@@ -3,13 +3,14 @@ import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta, VariacaoDaDieta } from '../../api/tipos';
 import { dataDaTelaNaFaixa } from '../../dominio/datasValidas';
-import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida } from '../../dominio/dieta';
+import { AGUA_MAXIMA, AGUA_MINIMA, aguaValida, textoDaAgua } from '../../dominio/dieta';
 import { avisoDoModoNoEditor, MODOS_DE_EXIBICAO, modoDaDieta } from '../../dominio/exibicaoDosValores';
 import { dataParaTela, numeroParaTela } from '../../dominio/formatos';
 import { resumoDaConfiguracaoDaDieta } from '../../dominio/resumoDaDieta';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
+import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
 import { Texto } from '../../ui/Texto';
@@ -26,7 +27,7 @@ import { VariacoesDaDieta } from './VariacoesDaDieta';
  * "O que o aluno vê" (D1 de 14/12, `exibicaoValores`): Tudo, Sem kcal ou Só quantidades, só para quem altera; o editor
  * continua mostrando tudo, e o resumo à vista diz quando o aluno não vê tudo ("Aluno vê sem kcal").
  */
-export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, variacao, aoAbrirVariacao, comDesfazer }: {
+export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, focar, aoMudar, variacao, aoAbrirVariacao, comDesfazer, leitura = false }: {
   editor: ReturnType<typeof usePlanoEditor<ConteudoDieta>>;
   modelo: boolean;
   aberta?: boolean;
@@ -37,11 +38,27 @@ export function ConfiguracaoDoPlanoDaDieta({ editor, modelo, aberta = false, foc
   variacao: VariacaoDaDieta | null;
   aoAbrirVariacao: (uid: string) => void;
   comDesfazer: (rotulo: string, mudanca: (a: ConteudoDieta) => ConteudoDieta) => void;
+  /** O editor em leitura (15/12): Título, Período e os campos da dieta como valores, sem campos ("—" no que falta). */
+  leitura?: boolean;
 }) {
   const estado = editor.estado;
   if (!estado) return null;
   const c = estado.conteudo;
   const resumo = [resumoDaConfiguracaoDaDieta(c), avisoDoModoNoEditor(c.exibicaoValores)].filter(Boolean).join(' · ');
+  if (leitura) {
+    const n = c.variacoes.length;
+    return (
+      <ConfiguracaoDoPlano editor={editor} modelo={modelo} leitura resumo={resumo}>
+        <CampoLeitura rotulo="Objetivo" valor={c.objetivo?.trim()} />
+        <View style={estilos.dados}>
+          {modelo ? null : <View style={estilos.dado}><CampoLeitura rotulo="Data de início" numerico valor={c.dataInicio ? dataParaTela(c.dataInicio) : null} /></View>}
+          <View style={estilos.dado}><CampoLeitura rotulo="Profissional" valor={c.profissional?.trim()} /></View>
+          <View style={estilos.dado}><CampoLeitura rotulo="Água por dia" numerico valor={textoDaAgua(c.aguaLitros)} /></View>
+          <View style={estilos.dado}><CampoLeitura rotulo="Semana" valor={n === 0 ? 'Mesma dieta todos os dias' : `${n} ${n === 1 ? 'variação' : 'variações'} por dia`} /></View>
+        </View>
+      </ConfiguracaoDoPlano>
+    );
+  }
   return (
     <ConfiguracaoDoPlano
       editor={editor}
@@ -116,6 +133,8 @@ function OQueOAlunoVe({ conteudo, aoMudar, modelo }: { conteudo: ConteudoDieta; 
 }
 
 const estilos = StyleSheet.create({
+  dados: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(4), rowGap: espaco(2) },
+  dado: { minWidth: 160 },
   exibicao: { gap: espaco(1) },
   // O mesmo vão da peça comum (`ConfiguracaoDoPlano`) entre os campos.
   medida: { width: '100%', gap: espaco(2) },

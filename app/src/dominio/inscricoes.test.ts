@@ -37,6 +37,10 @@ import {
   dias,
   estadoVazio,
   historicoDaInscricao,
+  autorDoHistorico,
+  categoriaDoHistorico,
+  seloDoPagamentoNoCabecalho,
+  secoesDasRespostas,
   intervaloDoPeriodo,
   INTERESSES,
   linhasPorMotivo,
@@ -459,6 +463,40 @@ describe('CRM: histórico', () => {
       [{ id: 'n1', texto: 'Liguei', autorNome: 'Ana', criadaEm: '2026-10-02T10:00:00Z' }],
     );
     expect(itens.map((i) => i.id)).toEqual(['n1', 'e1']);
+  });
+
+  it('autor: só a inscrição recebida sem autor vem da "Página de inscrição"; outro evento sem autor fica "—"', () => {
+    const base = { ciclo: 1, de: null, para: null, motivo: null, detalhe: null, autorNome: null, criadoEm: '2026-10-01T10:00:00Z' };
+    const [criada, etapa] = historicoDaInscricao([{ ...base, id: 'e1', tipo: 'CRIADA' }, { ...base, id: 'e2', tipo: 'ETAPA', criadoEm: '2026-10-02T10:00:00Z' }], []).reverse();
+    expect(autorDoHistorico(criada)).toBe('Página de inscrição');
+    expect(autorDoHistorico(etapa)).toBe('—');
+    expect(autorDoHistorico({ ...etapa, autor: 'Saraiva' })).toBe('Saraiva');
+    expect(categoriaDoHistorico(criada)).toBe('inscricao');
+    expect(categoriaDoHistorico(etapa)).toBe('etapa');
+    expect(categoriaDoHistorico({ tipo: 'nota', id: 'n', quando: '', autor: null, texto: 'x' })).toBe('nota');
+  });
+
+  it('selo de pagamento do cabeçalho: confirmado e aguardando; não controlado não tem selo', () => {
+    expect(seloDoPagamentoNoCabecalho('CONFIRMADO_MANUAL')).toEqual({ texto: 'Pagamento confirmado · manual', tipo: 'sucesso' });
+    expect(seloDoPagamentoNoCabecalho('AGUARDANDO')?.tipo).toBe('atencao');
+    expect(seloDoPagamentoNoCabecalho('NAO_CONTROLADO')).toBeNull();
+  });
+
+  it('respostas em linhas: "Não respondeu", "Não se aplica" para o que a condição escondeu, informativo de fora', () => {
+    const modelo = { instrucoes: [], secoes: [
+      { titulo: 'Plano combinado', perguntas: [
+        { id: 'p1', tipo: 'SIM_NAO' as const, rotulo: 'Já combinou o plano?', obrigatoria: false },
+        { id: 'p2', tipo: 'TEXTO' as const, rotulo: 'Qual?', obrigatoria: false, mostrarSe: { perguntaId: 'p1', valores: ['sim'] } },
+        { id: 'p3', tipo: 'INFORMATIVO' as const, rotulo: 'Leia', obrigatoria: false },
+        { id: 'p4', tipo: 'TEXTO' as const, rotulo: 'Observação', obrigatoria: false },
+      ] },
+      { titulo: 'Vazia', perguntas: [{ id: 'p5', tipo: 'INFORMATIVO' as const, rotulo: 'Só texto', obrigatoria: false }] },
+    ] };
+    expect(secoesDasRespostas(modelo, { p1: false, p2: 'esconder' })).toEqual([{ titulo: 'Plano combinado', linhas: [
+      { id: 'p1', pergunta: 'Já combinou o plano?', estado: 'respondida', resposta: 'Não' },
+      { id: 'p2', pergunta: 'Qual?', estado: 'naoSeAplica', resposta: 'Não se aplica' },
+      { id: 'p4', pergunta: 'Observação', estado: 'semResposta', resposta: 'Não respondeu' },
+    ] }]);
   });
 });
 

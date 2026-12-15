@@ -4,14 +4,16 @@ import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
-import { PLANO_ID, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
-import { rotasDoFinanceiroB } from './dados-b/financeiro';
-import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
+import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
+import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
+import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
-import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
+import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
+/** Modelos e regras de quem edita (a base só lê contratos): os pontos de partida e o formulário do prazo. */
+const COM_CONTRATO_ALTERAR = { permissoes: [...ACESSO_TOTAL, 'CONTRATO_ALTERAR'] };
 const PLANEJAMENTO = 'treinador/planejamento/index';
 // Frente 4 (D5): cada modelo tem a visualização (`/:id`, o `index`) e o editor (`/:id/editar`).
 const MODELO_ID = 'treinador/planejamento/modelo/[id]/editar';
@@ -37,6 +39,16 @@ const recolhidos = (...chaves: string[]) => (page: Page) => page.addInitScript((
 const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: QUESTIONARIO, nome: `Questionário · ${nome}`, caminho: `/treinador/planejamento/questionario/${id}`, api: ROTAS_DOS_QUESTIONARIOS, pronta });
 /** O item aberto da mobilidade (11/12): abre o 1º item da seção em edição; a medida vê os campos na largura do item. */
+/** O 1º alimento do café aberto (hotfix 14/12): o cabeçalho com o "Trocar" e as colunas "Quanto" e "Substitutos" (com dois). */
+async function abrirAlimentoDaDieta(page: Page) {
+  await page.getByRole('button', { name: /^Pão fictício, quantidade/ }).first().click();
+  await expect(page.getByTestId('alimento-aberto')).toBeVisible();
+}
+/** O 1º item sem valor aberto (14/12): o bloco âmbar com "Trocar alimento" no topo do alimento. */
+async function abrirItemSemValor(page: Page) {
+  await page.getByRole('link', { name: /^Mostrar .* · Frutas fictícias 1$/ }).click();
+  await expect(page.getByTestId('saidas-sem-valor')).toBeVisible();
+}
 async function abrirItemDaMobilidade(page: Page) {
   await page.getByRole('button', { name: /^Item 1 de \d+:/ }).first().click();
   await expect(page.getByTestId('item-aberto')).toBeVisible();
@@ -44,10 +56,15 @@ async function abrirItemDaMobilidade(page: Page) {
 // Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
 /** Painel fixo de detalhe da Auditoria (pedido de 27/11): fica à espera de um evento escolhido. */
 export const AUDITORIA_PAINEL = 'painel de detalhe à espera de uma escolha (pedido de 27/11): mostra o evento tocado na lista';
+/** Glossário de métricas aberto (14/12): a preferência do aparelho que lembra o bloco aberto (`ui/GlossarioDeMetricas`). */
+export const comGlossarioAberto = (chave: string) => async (page: Page) => {
+  await fixarHoje(page);
+  await page.addInitScript(([id, k]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: [`glossario-aberto:${k}`] })), [TREINADOR.id, chave] as const);
+};
 const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
-  ({ arquivo: 'treinador/interessados', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
+  ({ arquivo: 'treinador/interessados/index', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
 
 /** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts, Documentos e Importação. */
 export const ROTAS_B: RotaDoPainel[] = [
@@ -104,8 +121,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   // 12/12: a folha "Lista de compras" aberta, medida por dentro: opções das refeições (~35%) ao lado da lista (~65%). Sem
   // grupo nos fatores (`GET /alimentos/fatores` vazio), os 10 itens caem num grupo só, o caso em que sobrava a metade direita.
   {
-    arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · Lista de compras', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
-    api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
+    // 15/12: o botão saiu do editor da dieta do aluno (a lista abre no "Ver como o aluno"); o do modelo de dieta ficou.
+    arquivo: MODELO_ID, nome: 'Modelo · Dieta · Lista de compras', caminho: `/treinador/planejamento/modelo/${MODELO.PLANO_DIETA.id}/editar`,
+    api: ROTAS_DO_PLANEJAMENTO, pronta: /Lanche da tarde/,
     modal: {
       seletor: '[role="dialog"]',
       abrir: async (page) => {
@@ -114,6 +132,11 @@ export const ROTAS_B: RotaDoPainel[] = [
       },
     },
   },
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · alimento aberto', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DA_DIETA_COM_SUBSTITUTOS, pronta: /Lanche da tarde/, depoisDeAbrir: abrirAlimentoDaDieta },
+  // Itens sem kcal e macros (14/12): a linha marcada, o chip, o aviso com os links e o item aberto com "Trocar alimento".
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · itens sem valor', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, pronta: /Lanche da tarde/, depoisDeAbrir: abrirItemSemValor },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
   // O item aberto (11/12): os campos na largura toda do item; com vídeo no 1º item, também a linha Vídeo | miniatura.
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade · item aberto', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`,
@@ -129,11 +152,11 @@ export const ROTAS_B: RotaDoPainel[] = [
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
-  // ---- Passo 5 (mobilidade em leitura): o Resumo e a prévia recolhidos (mesmas chaves do editor) não ficam num trilho: o
-  // botão de expandir vai para a linha de "Seções" e a seção fica com a largura ----
+  // ---- Mobilidade em leitura (o editor em leitura, 14/12): o Resumo da 3ª coluna e o "Resumo do plano" recolhidos (as
+  // chaves do editor) ----
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização · resumo recolhido', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
-      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
+      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:resumo-do-plano-mobilidade']] as const) },
   // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
@@ -143,8 +166,23 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),
+  { ...financeiro('Visão geral · glossário aberto', 'visao', /Aluno fictício 01/), preparar: comGlossarioAberto('financeiro') },
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
+  // Planos comerciais (redesenho de 15/12): a tabela sem planos, com muitos e o modal Novo plano aberto, medido por dentro.
+  { ...financeiro('Planos · nenhum', 'planos', 'Nenhum plano comercial ainda'), api: rotasDoFinanceiroB([]) },
+  { ...financeiro('Planos · muitos', 'planos', 'Plano fictício extra 1'), api: rotasDoFinanceiroB(MUITOS_PLANOS) },
+  {
+    ...financeiro('Planos · modal Novo plano', 'planos', 'Plano fictício 1'),
+    // Sem exceção (Gustavo, 15/12): a prévia e Onde aparece numa coluna com a altura do conteúdo, que gruda no topo; a sobra fica no fim dela.
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Novo plano' }).first().click();
+        await page.getByRole('dialog', { name: 'Novo plano' }).getByText('Como aparece na inscrição').waitFor();
+      },
+    },
+  },
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),
@@ -153,6 +191,17 @@ export const ROTAS_B: RotaDoPainel[] = [
   interessados('Lista', 'lista', 'Interessado fictício 01'),
   interessados('Kanban', 'kanban', 'Interessado fictício 01'),
   interessados('Indicadores', 'indicadores', '7 de 42 já viraram aluno'),
+  { ...interessados('Indicadores · glossário aberto', 'indicadores', '7 de 42 já viraram aluno'), preparar: comGlossarioAberto('interessados') },
+  // 14/12: o detalhe de uma inscrição pelo link direto, no modal largo (~1100 px), medido por dentro: as duas colunas
+  // (Inscrição e Atendimento) acabam juntas, com o último cartão de cada uma esticado até a base.
+  {
+    arquivo: 'treinador/interessados/[id]', nome: 'Interessados · Detalhe aberto', caminho: `/treinador/interessados/${INTERESSADO_ABERTO}`,
+    api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta: 'Interessado fictício 01',
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => { await page.getByRole('dialog').getByRole('region', { name: 'Atendimento' }).waitFor(); },
+    },
+  },
 
   { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
@@ -164,7 +213,26 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: PERFIL, nome: 'Perfil · Editar (seções abertas)', caminho: '/treinador/equipe/perfis/p-est?secao=Alunos,Planos,Conte%C3%BAdo,Consultoria', api: ROTAS_EQUIPE, pronta: 'Criar e editar perfis' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
+  // 14/12: os outros dois estados da tela (o passo a passo com a prévia do aluno e a configurada sem respostas no período).
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Não configurada', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_NAO_CONFIGURADA, preparar: fixarHoje, pronta: 'Peça a primeira avaliação' },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Configurar aberto', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01',
+    depoisDeAbrir: (page) => page.getByRole('button', { name: 'Configurar pesquisa' }).click() },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Sem respostas', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_SEM_RESPOSTAS, preparar: fixarHoje, pronta: 'Sem respostas no período' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
+  // Modelos e regras (14/12): com modelos (lista e prazo lado a lado, mesma altura) e sem nenhum (os pontos de partida em cartões).
+  { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01', eu: COM_CONTRATO_ALTERAR,
+    depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByText('Modelo de contrato fictício 01').first().waitFor(); } },
+  { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras (sem modelos)', caminho: '/treinador/contratos', api: { ...ROTAS_CONTRATOS, 'GET /contratos/modelos': { corpo: [] } }, eu: COM_CONTRATO_ALTERAR,
+    pronta: 'Aluno fictício 01',
+    depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByRole('group', { name: 'Em branco' }).waitFor(); } },
+  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/TresColunasDoDocumento`), até a base.
+  { arquivo: 'treinador/contratos', nome: 'Contratos · Editar modelo', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, eu: COM_CONTRATO_ALTERAR,
+    abrir: async (page) => {
+      await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+      await page.getByRole('button', { name: 'Editar modelo Modelo de contrato fictício 01' }).click();
+    },
+    pronta: (page) => page.getByRole('heading', { level: 1, name: 'Editar modelo de contrato' }),
+    faixaAceitaEm: { '3440×1440 · aberto': EDITOR_NA_ALTURA, '3440×1440 · recolhido': EDITOR_NA_ALTURA } },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
   // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa
   // interna aceita é só onde ela aparece (telas altas); a medida das colunas (mesma base) e a da sobra seguem valendo.

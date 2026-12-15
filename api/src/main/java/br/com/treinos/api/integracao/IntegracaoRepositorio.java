@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -80,6 +81,18 @@ public class IntegracaoRepositorio {
                         rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), email).stream().findFirst();
     }
 
+    /**
+     * Treinador ativo (não técnico) cujo perfil ativo tem {@code CONTA_LER} (acesso total ou a permissão): quem assina no teste
+     * encerrado ({@link AcessoPorDireitos}). JDBC e não JPA: o login e a renovação rodam sem consultoria no contexto.
+     */
+    public boolean podeVerConta(UUID consultoriaId, UUID usuarioId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from usuario u join perfil p "
+                + "on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id where u.id = ? and u.consultoria_id = ? "
+                + "and u.papel = 'TREINADOR' and u.ativo and not u.tecnico and p.ativo and (p.acesso_total or exists "
+                + "(select 1 from perfil_permissao pp where pp.perfil_id = p.id and pp.codigo = 'CONTA_LER')))",
+                Boolean.class, usuarioId, consultoriaId));
+    }
+
     public long alunosAtivos(UUID consultoriaId) {
         Long total = jdbc.queryForObject("select count(*) from aluno where consultoria_id = ? and ativo", Long.class, consultoriaId);
         return total == null ? 0 : total;
@@ -111,5 +124,64 @@ public class IntegracaoRepositorio {
 
     public void apagarConvitesPendentesDoAdministrador(UUID consultoriaId) {
         jdbc.update("delete from usuario_convite where consultoria_id = ? and criado_por is null and usado_em is null", consultoriaId);
+    }
+
+    // --- saída durável para a Central (central_saida, V157) -------------------------------------------------------------
+
+    /** Item reservado para entrega. {@code corpo} leva nome e e-mail: o {@code toString} não mostra nada. */
+    public record SaidaReservada(UUID id, UUID consultoriaId, String tipo, String corpo, int tentativas, int slugN, String slugBase) {
+        @Override
+        public String toString() {
+            return "SaidaReservada[" + id + "]";
+        }
+    }
+
+    /** Dentro da transação de quem cria a consultoria: o pedido nasce junto, ou nenhum dos dois. */
+    public void inserirSaida(UUID consultoriaId, String tipo, String corpo, String slugBase) {
+        jdbc.update("insert into central_saida(id, consultoria_id, tipo, corpo, slug_base) values (?, ?, ?, ?, ?)",
+                UUID.randomUUID(), consultoriaId, tipo, corpo, slugBase);
+    }
+
+    /**
+     * Reserva por 5 minutos (mais que uma rodada de 10 itens com o timeout da Central) até {@code limite} itens pendentes e
+     * vencidos, de uma vez e sem disputa entre instâncias ({@code skip locked}: no blue-green duas APIs rodam o entregador).
+     * Quem reservou entrega fora de transação; reserva que expira (API caiu no meio) volta sozinha à fila. Todo desfecho abaixo
+     * só vale para item ainda {@code PENDENTE}: resposta tardia de quem perdeu a reserva nunca desfaz um item já encerrado.
+     */
+    public List<SaidaReservada> reservarSaidas(int limite) {
+        return jdbc.query("update central_saida set reservado_ate = now() + interval '5 minutes', atualizado_em = now() "
+                        + "where id in (select id from central_saida where situacao = 'PENDENTE' and proxima_em <= now() "
+                        + "and (reservado_ate is null or reservado_ate <= now()) order by proxima_em limit ? for update skip locked) "
+                        + "returning id, consultoria_id, tipo, corpo, tentativas, slug_n, slug_base",
+                (rs, n) -> new SaidaReservada(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getString(3),
+                        rs.getString(4), rs.getInt(5), rs.getInt(6), rs.getString(7)), limite);
+    }
+
+    /** Entregue: apaga o corpo (dado pessoal) e encerra. Devolve falso se o item já não estava pendente. */
+    public boolean concluirSaida(UUID id, UUID consultoriaId) {
+        return jdbc.update("update central_saida set situacao = 'ENTREGUE', corpo = null, reservado_ate = null, ultimo_codigo = null, "
+                + "entregue_em = now(), atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
+                id, consultoriaId) == 1;
+    }
+
+    /** Falha terminal, com o código curto do motivo (nunca texto da Central): apaga o corpo e não repete mais. Falso se já encerrado. */
+    public boolean falharSaida(UUID id, UUID consultoriaId, String codigo) {
+        return jdbc.update("update central_saida set situacao = 'FALHOU', corpo = null, reservado_ate = null, ultimo_codigo = ?, "
+                + "atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'", codigo, id, consultoriaId) == 1;
+    }
+
+    /** Repete depois de {@code segundos}, contando a tentativa. */
+    public void reagendarSaida(UUID id, UUID consultoriaId, String codigo, long segundos) {
+        jdbc.update("update central_saida set tentativas = tentativas + 1, proxima_em = now() + make_interval(secs => ?), "
+                + "reservado_ate = null, ultimo_codigo = ?, atualizado_em = now() "
+                + "where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
+                (double) segundos, codigo, id, consultoriaId);
+    }
+
+    /** SLUG_EM_USO: troca o slug do corpo (o novo número da tentativa) e repete já. */
+    public void trocarSlugDaSaida(UUID id, UUID consultoriaId, String corpo, int slugN) {
+        jdbc.update("update central_saida set corpo = ?, slug_n = ?, proxima_em = now(), reservado_ate = null, "
+                + "ultimo_codigo = 'SLUG_EM_USO', atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
+                corpo, slugN, id, consultoriaId);
     }
 }

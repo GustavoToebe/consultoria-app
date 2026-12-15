@@ -34,6 +34,7 @@ import { useFaixaDaTela } from '../ui/Tela';
 import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, macrosParciais, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
 import { partesDaQuantidade } from '../dominio/medidaCaseira';
+import { MOTIVO_NA_PREVIA } from '../ui/emPrevia';
 import { DietaComApoio } from './dieta/DietaComApoio';
 import { SubstitutosDoItem } from './dieta/SubstitutosDoItem';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
@@ -57,8 +58,6 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
   return null;
 }
 
-/** Por que a lista de compras e o PDF ficam desabilitados na prévia do treinador. */
-const MOTIVO_NA_PREVIA = 'Só o aluno abre isto no app dele.';
 
 /**
  * A dieta publicada do aluno (só leitura): título, orientações, total do dia, refeições com opções, medicação e
@@ -68,13 +67,14 @@ const MOTIVO_NA_PREVIA = 'Só o aluno abre isto no app dele.';
  * `aguaNoCartao`: a meta de água desta dieta já está no cartão "Água de hoje" logo acima; a linha "Água: 3 L por dia" do
  * topo some para não repetir (31/10). Numa dieta de outra pasta, só para consulta, a linha continua.
  *
- * `previa`: "Lista de compras" e "Baixar PDF" ficam desabilitados e sem efeito (a lista abre uma tela do aluno e o PDF busca
- * o peso do aluno); sem `aoBaixarPdf` o PDF também não sai. O resto é igual.
+ * `previa`: "Baixar PDF" fica desabilitado e sem efeito (o PDF busca o peso do aluno); sem `aoBaixarPdf` o PDF também não
+ * sai. "Lista de compras" chama `aoAbrirLista` (15/12: a prévia abre a lista dentro dela, sem rota); sem ele, na prévia
+ * o botão fica desabilitado com o motivo e, fora dela, abre a rota do aluno. O resto é igual.
  *
  * Dieta por dia da semana: abre na variação de hoje (data de Brasília, relida na virada do dia e na volta do app) e o
  * aluno troca à mão; total e refeições são os da variação mostrada. Sem variação, nada muda.
  *
- * `largo` (só a aba Dieta passa, a folha da prévia não muda): mede a própria área e, quando ela comporta
+ * `largo` (a aba Dieta e a folha do "Ver como o aluno", que mede a "tela" de celular dela e por isso fica empilhada): mede a própria área e, quando ela comporta
  * (`arranjoPrincipalComApoio` com o apoio da faixa da `Tela`: 380, 420 na larga, 440 na ultralarga; só na web, no nativo
  * empilha sempre), o desenho do PC (28/11, `aluno/dieta/DietaComApoio`): à direita o apoio, sem rolagem própria e fixo ao
  * rolar só quando cabe inteiro na janela, com "Lista de compras" e "Baixar PDF da dieta" lado a lado no topo, o Total do dia
@@ -101,6 +101,7 @@ export function DietaDoAluno({
   salva,
   aguaNoCartao = false,
   previa = false,
+  aoAbrirLista,
   aoBaixarPdf,
   largo = false,
   lado,
@@ -109,6 +110,8 @@ export function DietaDoAluno({
   salva: boolean;
   aguaNoCartao?: boolean;
   previa?: boolean;
+  /** Abre a lista de compras no lugar da rota do aluno (o "Ver como o aluno"). */
+  aoAbrirLista?: () => void;
   /** Gera o PDF (a tela do aluno monta o documento com o pacote); fora da prévia, sem ele o botão não aparece. */
   aoBaixarPdf?: (lista?: DadosPdfDieta['lista'], variacaoUid?: string | null) => Promise<void>;
   largo?: boolean;
@@ -165,8 +168,9 @@ export function DietaDoAluno({
       <ObservacoesDaDieta texto={c.observacoes} />
     </Cartao>
   ) : null);
-  const irParaALista = () => { if (!previa) router.push('/aluno/lista-de-compras'); };
-  const listaDeCompras = <Botao rotulo="Lista de compras" tipo="secundario" cheio Icone={ShoppingCart} desabilitado={previa} motivo={previa ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />;
+  const irParaALista = aoAbrirLista ?? (() => { if (!previa) router.push('/aluno/lista-de-compras'); });
+  const listaSemSaida = previa && !aoAbrirLista;
+  const listaDeCompras = <Botao rotulo="Lista de compras" tipo="secundario" cheio Icone={ShoppingCart} desabilitado={listaSemSaida} motivo={listaSemSaida ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />;
   const variacao = c.variacoes.length > 0 ? (
     <VariacaoDoDia variacoes={c.variacoes} mostrada={mostrada} deHoje={deHoje}
       aoEscolher={(uid) => setEscolha(uid === deHoje?.uid ? null : { uid, dia })} />
@@ -243,7 +247,7 @@ export function DietaDoAluno({
       <>
         {/* As duas ações lado a lado, dividindo a largura (o rótulo quebra em duas linhas antes de empurrar o vizinho). */}
         <LinhaDeAcoes>
-          <Botao rotulo="Lista de compras" tipo="acao" Icone={ShoppingCart} style={estilos.metade} desabilitado={previa} motivo={previa ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />
+          <Botao rotulo="Lista de compras" tipo="acao" Icone={ShoppingCart} style={estilos.metade} desabilitado={listaSemSaida} motivo={listaSemSaida ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />
           {botaoPdf(true)}
         </LinhaDeAcoes>
         {total}

@@ -52,3 +52,17 @@ export function instanteRelativo(instante: string | null | undefined, agora: Dat
   if (d === -1) return `Ontem, ${hora}`;
   return `${dataSemAnoCorrente(dia, hoje)} ${hora}`;
 }
+
+/** Dia de Brasília (UTC−3 fixo, como `dataEmBrasilia`) de um instante ISO ou `Date`. */
+const diaEmBrasilia = (instante: string | Date) =>
+  new Date((typeof instante === 'string' ? Date.parse(instante) : instante.getTime()) - 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+/**
+ * Data de um instante nas tabelas (Contratos enviados, 15/12): "30/11" no ano corrente e "30/11/25" em outro ano, os dois
+ * pelo dia e pelo ano de Brasília. Ausente = "—".
+ */
+export function diaCurtoEmBrasilia(instante: string | null | undefined, agora: Date = new Date()): string {
+  if (!instante || Number.isNaN(Date.parse(instante))) return SEM_DADO;
+  const [a, m, d] = diaEmBrasilia(instante).split('-');
+  return a === diaEmBrasilia(agora).slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${a.slice(2)}`;
+}

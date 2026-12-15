@@ -108,7 +108,7 @@
   var brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   var brl0 = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   // nome, limite de alunos ativos, base mensal, valor por aluno, base anual, pessoas na equipe
-  var PLANOS = [['Starter', 30, 79.9, 1.5, 797, 1], ['Premium', 150, 99.9, 1, 997, 3], ['Pro', Infinity, 189.9, 0.5, 1897, 10]];
+  var PLANOS = [['Starter', 30, 59.9, 1, 599, 1], ['Premium', 50, 79.9, 0.7, 799, 3], ['Pro', Infinity, 189.9, 0.5, 1899, 10]];
   var alunos = doc.getElementById('alunos');
   var per = 'm';
   var secPrecos = doc.getElementById('precos');

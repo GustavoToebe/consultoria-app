@@ -19,9 +19,10 @@ export function TelaDaParteDoFinanceiro({ parte, titulo, descricao }: { parte: P
   const podeAlterar = useSessao().pode('FINANCEIRO_ALTERAR');
   return (
     <Tela largura={LARGURA_LISTA} bordas={['top']}>
-      <Cabecalho titulo={titulo} descricao={descricao} />
+      {/* Planos (15/12): o cabeçalho é da aba, com o ⓘ em lista e as ações ao lado do título. */}
+      {parte === 'planos' ? null : <Cabecalho titulo={titulo} descricao={descricao} />}
       <View style={{ gap: espaco(2) }}>
-        {parte === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} /> : null}
+        {parte === 'planos' ? <AbaPlanos podeAlterar={podeAlterar} titulo={titulo} /> : null}
         {parte === 'lembretes' ? <AbaLembretes podeAlterar={podeAlterar} /> : null}
         {parte === 'recebimento' ? <AbaRecebimentoOnline podeAlterar={podeAlterar} lugar="configuracoes" /> : null}
       </View>

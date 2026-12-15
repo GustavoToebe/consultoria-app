@@ -5,9 +5,9 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { rotuloAgendado } from '../dominio/liberacaoDePlano';
 import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, Users } from 'lucide-react-native';
 import { sobre } from '../ui/sobre';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
@@ -67,6 +67,7 @@ import { ICONE_DO_SELO } from './iconesDosSelos';
 import { CopiarPastaParaAluno } from './CopiarPastaParaAluno';
 import { usePublicarDaPasta } from './PublicarTudoDaPasta';
 import { usePlanosDaPasta } from './usePlanosDaPasta';
+import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
 const TIPOS_DOS_PLANOS: readonly TipoPlano[] = ['treino', 'dieta', 'mobilidade'];
 const ROTULO_DO_TIPO: Record<TipoPlano, string> = { treino: 'Treino', dieta: 'Dieta', mobilidade: 'Mobilidade' };
@@ -135,7 +136,7 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   // sem ela ou com ela em erro. Toda mudança de pasta daqui passa por `recarregar`, que chama `aoMudar` (a ficha refaz a
   // busca uma vez e a lista e o Resumo acompanham).
   const buscarAqui = !acompanhamento || !!acompanhamento.erro;
-  const propria = useCarregar(buscarAqui ? `pastas:${alunoId}:${geracaoExterna}` : null, () => listarPastas(alunoId));
+  const propria = useCarregarDaFicha(buscarAqui ? `pastas:${alunoId}:${geracaoExterna}` : null, () => listarPastas(alunoId));
   // Na troca entre as duas fontes (a busca da ficha refazendo depois de um erro), a última lista própria segura a tela:
   // a Folha aberta não fecha e a lista não vira esqueleto.
   const dados = (buscarAqui ? propria.dados : acompanhamento.dados?.pastas) ?? propria.dados;
@@ -193,15 +194,15 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   const emRascunho = (id: string) => pastaSoComRascunho(planosDaPasta(id, listasDePlanos, temFuncionalidade('MOBILIDADE')));
   // "Vigente" no cabeçalho da Folha (guia premium, pág. 8) vem só da regra da API (`PastaVigente`), nunca da data; falhou
   // ou nenhuma = sem "Vigente". Também decide o prazo (lista e Folha): a vigente vencida fica vermelha mesmo renovada.
-  const { dados: vigentePropria } = useCarregar(buscarAqui ? `pasta-vigente:${alunoId}:${geracao}:${geracaoExterna}` : null, () => pastaVigenteDoAluno(alunoId));
+  const { dados: vigentePropria } = useCarregarDaFicha(buscarAqui ? `pasta-vigente:${alunoId}:${geracao}:${geracaoExterna}` : null, () => pastaVigenteDoAluno(alunoId));
   const idDaVigente = (buscarAqui ? vigentePropria?.pasta : acompanhamento.dados?.pasta)?.id ?? null;
   // A atualização fecha o período da pasta: vem junto na lista e na folha (dado sensível, só com ATUALIZACAO_LER).
   const verAtualizacoes = pode('ATUALIZACAO_LER');
-  const { dados: atualizacoes, recarregar: recarregarAtualizacoes } = useCarregar(verAtualizacoes ? `atualizacoes-pastas:${alunoId}` : null, async () => {
+  const { dados: atualizacoes, recarregar: recarregarAtualizacoes } = useCarregarDaFicha(verAtualizacoes ? `atualizacoes-pastas:${alunoId}` : null, async () => {
     const [atual, historico] = await Promise.all([atualizacaoDoAluno(alunoId), atualizacoesDoAluno(alunoId)]);
     return { atual, historico };
   });
-  useFocusEffect(useCallback(() => { recarregarAtualizacoes(); }, [recarregarAtualizacoes]));
+  useRevalidarAoVoltar(recarregarAtualizacoes);
   const daPasta = (id: string) => atualizacoes ? atualizacaoDaPasta(id, atualizacoes.atual, atualizacoes.historico) : null;
   // Com a atualização da pasta aberta para revisar, a ação principal da folha passa a ser revisá-la.
   const revisarNaFolha = !!aberta && verAtualizacoes && daPasta(aberta.id)?.fase === 'ENVIADA' && pode('ATUALIZACAO_RESPONDER');
@@ -227,23 +228,6 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   // do histórico); tipo que sumiu cai no primeiro. A contagem só aparece com a lista do tipo carregada e sem erro
   // (desconhecida nunca vira 0).
   const [ajudaAberta, setAjudaAberta] = useState(false);
-  // O Esc com o balão do ⓘ aberto fecha só o balão (o ⓘ trata o `keydown`); o `Modal` da `Folha` fecha no `keyup` (no
-  // `document`), então o `keyup` desse mesmo Esc é engolido na captura da `window`, como nas coleções do Planejamento.
-  const ajudaAbertaRef = useRef(false);
-  useEffect(() => { ajudaAbertaRef.current = ajudaAberta; });
-  useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
-    let engolir = false;
-    const descer = (e: KeyboardEvent) => { if (e.key === 'Escape' && ajudaAbertaRef.current) engolir = true; };
-    const subir = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !engolir) return;
-      engolir = false;
-      e.stopPropagation();
-    };
-    window.addEventListener('keydown', descer, true);
-    window.addEventListener('keyup', subir, true);
-    return () => { window.removeEventListener('keydown', descer, true); window.removeEventListener('keyup', subir, true); };
-  }, []);
   const tiposVisiveis = TIPOS_DOS_PLANOS.filter((t) => pode(PERMISSOES_DO_PLANO[t].ler));
   const [tipoDoPlano, setTipoDoPlano] = useState<TipoPlano>('treino');
   const tipoAberto = tiposVisiveis.includes(tipoDoPlano) ? tipoDoPlano : (tiposVisiveis[0] ?? 'treino');

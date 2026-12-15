@@ -5,8 +5,9 @@ import { MENSAGEM_REMOVER_KIWIFY, MOTIVOS_DA_KIWIFY, TEXTO_KIWIFY_NOS_LEMBRETES 
 import { LARGURA_DO_CARTAO_DA_INTEGRACAO, VAO_DO_RECEBIMENTO } from '../src/dominio/recebimento';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, escolherPeriodicidade, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { CREDENCIAIS_FALSAS, estadoKiwify, KIWIFY_CONFIGURADA, rotasDaKiwify, URL_DO_WEBHOOK, type EstadoKiwify } from './kiwify-falso';
+import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 
 /**
  * Kiwify automática (D16 a D20, frente F7): a configuração na aba Recebimento (chave desligada, não configurada, 422, configurada
@@ -267,15 +268,20 @@ test('sem conexão ao buscar: mensagem de erro e "Tentar de novo"', async ({ pag
   const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=recebimento', {
     kiwify,
     extra: {
-      'GET /financeiro/kiwify': (_p, route) => {
+      'GET /financeiro/kiwify': async (_p, route) => {
         vezes += 1;
-        return vezes === 1 ? route.abort('internetdisconnected') : json(route, kiwify.config);
+        if (vezes > 1) return json(route, kiwify.config);
+        // Aparelho sem rede (`navigator.onLine` falso) antes do abort: só assim o cliente desiste na hora em vez de repetir
+        // sozinho. Ligado aqui, e não antes de abrir a tela, para o resto da carga chegar.
+        await page.context().setOffline(true);
+        return route.abort('internetdisconnected');
       },
     },
   });
   await abrirIntegracoesExternas(page);
   await expect(page.getByRole('button', { name: 'Tentar de novo' })).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/sem-conexao-1280.png`, fullPage: true });
+  await page.context().setOffline(false);
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
   await expect(cartao(page)).toBeVisible();
   expect(errosDaPagina).toEqual([]);
@@ -398,9 +404,9 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     await page.screenshot({ path: `${CAPTURAS}/plano-erro-${largura}-${t}.png` });
 
     // Trimestral: a opção some (o servidor também recusa, D17); voltar ao mensal a traz de volta, com o que estava.
-    await folha.getByRole('radio', { name: 'Trimestral' }).click();
+    await escolherPeriodicidade(page, 'Trimestral');
     await expect(folha.getByRole('switch', { name: 'Assinatura cobrada pela Kiwify' })).toHaveCount(0);
-    await folha.getByRole('radio', { name: 'Mensal' }).click();
+    await escolherPeriodicidade(page, 'Mensal');
     await folha.getByLabel('ID do produto na Kiwify').fill('produto-ficticio-9');
     await folha.getByRole('button', { name: 'Criar plano' }).click();
     await expect(page.getByText('Plano criado.')).toBeVisible();
@@ -413,7 +419,7 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     await page.getByRole('button', { name: 'Abrir plano Assinatura Kiwify' }).click();
     const edicao = page.getByRole('dialog', { name: 'Editar plano' });
     await expect(edicao.getByRole('switch', { name: 'Assinatura cobrada pela Kiwify' })).toBeChecked();
-    await edicao.getByRole('radio', { name: 'Anual' }).click();
+    await escolherPeriodicidade(page, 'Anual');
     await expect(edicao.getByText(/A assinatura pela Kiwify vale só no plano mensal/)).toBeVisible();
     await edicao.getByRole('button', { name: 'Salvar plano' }).click();
     await expect(page.getByText('Plano salvo.')).toBeVisible();
@@ -494,7 +500,7 @@ const AVULSA: CobrancaResponse = {
 };
 
 for (const largura of LARGURAS) {
-  test(`folha da cobrança em ${largura}px: "Cobrada pela Kiwify", sem copiar link, com baixa e cancelar manuais`, async ({ page }) => {
+  test(`modal da cobrança em ${largura}px: "Cobrada pela Kiwify", sem link de pagamento, com baixa e cancelar manuais`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const financeiro = estadoFinanceiro({
       planos: [{ ...PLANO_KIWIFY }], contratacoes: [{ ...CONTRATACAO }], cobrancas: [{ ...MENSALIDADE_KIWIFY }], recebimento: { ...RECEBIMENTO_CONFIGURADO },
@@ -502,13 +508,19 @@ for (const largura of LARGURAS) {
     // As cobranças do cenário são de outros meses: sem o filtro padrão (Ativas, mês de vencimento atual), `filtro=nenhum`.
     const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=cobrancas&filtro=nenhum', { financeiro, infinitePay: true });
     await page.getByRole('button', { name: /^Abrir cobrança de/ }).first().click();
-    const folha = page.getByRole('dialog');
+    const folha = modalDaCobranca(page, ALUNO.nome);
     await expect(folha.getByText('Cobrada pela Kiwify', { exact: true })).toBeVisible();
-    await expect(folha.getByText(/A Kiwify cobra esta mensalidade e o app dá baixa sozinho/)).toBeVisible();
+    await expect(folha.getByRole('group', { name: 'Como cobrar' }).getByText(/A Kiwify cobra esta mensalidade e o app dá baixa sozinho/)).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Cancelar cobrança' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
     await page.screenshot({ path: `${CAPTURAS}/folha-da-cobranca-${largura}.png` });
+    // D18: "Cancelar cobrança" no ⋯; o link moraria no "Cobrar ▾", e com a Kiwify (mesmo com a InfinitePay configurada) não está lá.
+    const mais = await abrirMaisDaCobranca(page, folha);
+    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeEnabled();
+    await mais.getByRole('button', { name: 'Fechar' }).click();
+    await expect(mais).toHaveCount(0);
+    const cobrar = await abrirCobrar(page, folha, ALUNO.nome);
+    await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeVisible();
+    await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento/ })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }

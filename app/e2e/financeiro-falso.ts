@@ -1439,3 +1439,9 @@ export function rotasDoAjusteDeCobranca(estado: EstadoFinanceiro, ajuste: Estado
     },
   };
 }
+
+/** Periodicidade no modal do plano (lista suspensa desde 15/12): abre "Periodicidade: <atual>. Escolher." e escolhe a opção. */
+export async function escolherPeriodicidade(page: Page, rotulo: string) {
+  await page.getByRole('dialog').getByRole('button', { name: /^Periodicidade: .*Escolher\.$/ }).click();
+  await page.getByRole('option', { name: rotulo, exact: true }).click();
+}

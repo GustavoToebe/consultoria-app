@@ -151,9 +151,9 @@ describe('MENU_DO_TREINADOR', () => {
     expect(rodape.every((m) => m.rodape && !m.grupo)).toBe(true);
   });
 
-  it('o menu do dia a dia tem 11 itens, cada um num lugar só (10/12)', () => {
+  it('o menu do dia a dia tem 12 itens, cada um num lugar só (10/12; Sem registro em 14/12)', () => {
     const porGrupo = (g: GrupoDoMenu) => MENU_DO_TREINADOR.filter((m) => m.grupo === g).map((m) => m.caminho.replace('/treinador/', ''));
-    expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'agenda', 'comunidade', 'satisfacao']);
+    expect(porGrupo('Acompanhamento')).toEqual(['alunos', 'atualizacoes', 'sem-registro', 'agenda', 'comunidade', 'satisfacao']);
     expect(porGrupo('Conteúdo')).toEqual(['planejamento', 'biblioteca']);
     expect(porGrupo('Vendas')).toEqual(['interessados', 'vitrine']);
     expect(porGrupo('Gestão')).toEqual(['financeiro', 'contratos', 'numeros']);
@@ -207,7 +207,7 @@ describe('posicaoNoMenu', () => {
 describe('naConta', () => {
   it('as telas do menu da conta, e as subpáginas delas, acendem o botão da conta', () => {
     expect(naConta('/treinador/marca')).toBe(true);
-    // Configurações tem a engrenagem própria no rodapé: não acende a conta junto.
+    // Configurações é um atalho próprio (o realce do botão vem do item, no `CartaoDoUsuario`), não uma tela da conta.
     expect(naConta('/treinador/configuracoes')).toBe(false);
     expect(naConta('/treinador/ajustes')).toBe(true);
     expect(naConta('/treinador/minha-conta/faturas')).toBe(true);

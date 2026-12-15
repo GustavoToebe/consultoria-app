@@ -1,3 +1,4 @@
+import { AtSign, Eye } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -13,15 +14,15 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { Cartao } from '../../ui/Cartao';
-import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { RedesSociais } from '../../ui/RedesSociais';
+import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { colunasDoContato } from '../../dominio/arranjoDaMarca';
 import type { CartaoDoFormulario } from './CartoesDoFormulario';
 import { ComPrevia } from './ComPrevia';
 import { PreviaDoContato } from './PreviaDoContato';
+import { RedesDoContato } from './RedesDoContato';
 import { RodapeDeSalvar } from './RodapeDeSalvar';
 import { useSalvarConsultoria } from './useSalvarConsultoria';
 
@@ -46,9 +47,8 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
   const contatoSalvo = { whatsapp: consultoria.whatsapp ?? '', emailRemetenteNome: consultoria.emailRemetenteNome ?? '', emailResponderPara: consultoria.emailResponderPara ?? '' };
   const [contato, setContato] = useState(contatoSalvo);
   const campoDoWhatsApp = useRef<TextInput>(null);
-  // Com o balão do ⓘ aberto, o primeiro cartão sobe de camada: o balão passa por cima do cartão de baixo (na web cada
-  // `View` empilha os filhos, e o de baixo vem depois).
-  const [dicaAberta, setDicaAberta] = useState(false);
+  // Salvar e cancelar sobem a rodada: as redes em edição voltam à leitura.
+  const [rodada, setRodada] = useState(0);
   const mudarContato = (campo: keyof typeof contato) => (valor: string) => setContato((atual) => ({ ...atual, [campo]: valor }));
   const problemas = problemasDoContato(contato);
   const valido = Object.keys(problemas).length === 0;
@@ -67,23 +67,21 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
   const enviar = () => salvar(
     // Os três sempre: em branco apaga na API.
     { whatsapp: contato.whatsapp.trim(), emailRemetenteNome: contato.emailRemetenteNome.trim(), emailResponderPara: contato.emailResponderPara.trim(), redesSociais: corpoDasRedes(redes) },
-    (c) => setRedes(valoresDasRedesDaConsultoria(c.redesSociais)),
+    (c) => { setRedes(valoresDasRedesDaConsultoria(c.redesSociais)); setRodada((n) => n + 1); },
   );
   const cancelar = () => {
     setContato(contatoSalvo);
     setRedes(valoresDasRedesDaConsultoria(consultoria.redesSociais));
+    setRodada((n) => n + 1);
     // O rodapé some com os botões: o foco vai ao primeiro campo (que continua na tela).
     campoDoWhatsApp.current?.focus();
   };
 
   const cartoes: CartaoDoFormulario[] = [
-    { chave: 'whatsapp', peso: 20, porCima: dicaAberta, conteudo: (
-      <Cartao titulo="Como o aluno fala com você" descricao="Opcional. Vazio, o botão não aparece para o aluno." style={[estilos.estica, dicaAberta ? estilos.porCima : null]}>
+    { chave: 'whatsapp', peso: 20, conteudo: (
+      <Cartao titulo="Como o aluno fala com você" style={estilos.estica}>
         <View style={estilos.campoDoWhatsApp}>
-          <View style={estilos.rotuloComDica}>
-            <Texto variante="rotulo" aria-hidden>{ROTULO_DO_WHATSAPP}</Texto>
-            <DicaDeTexto rotulo="Onde o aluno vê o WhatsApp" texto="Aparece para o aluno em Conta › Falar com o treinador." aoMudar={setDicaAberta} />
-          </View>
+          <Texto variante="rotulo" aria-hidden>{ROTULO_DO_WHATSAPP}</Texto>
           <View style={estilos.linhaDoWhatsApp}>
             <View style={estilos.whatsapp}>
               <CampoDeTelefone ref={campoDoWhatsApp} rotulo={ROTULO_DO_WHATSAPP} rotuloOculto rotuloDoPais="País do WhatsApp"
@@ -91,16 +89,17 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
                 erro={problemas.whatsapp ?? campos.whatsapp} autoComplete="tel" textContentType="telephoneNumber" />
             </View>
             {linkDoWhatsApp ? (
-              <Botao rotulo="Testar" rotuloAcessivel="Testar o WhatsApp (abre fora do app)" tipo="fantasma"
+              <Botao rotulo="Testar: abrir conversa ↗" rotuloAcessivel="Testar: abrir conversa no WhatsApp (abre fora do app)" tipo="fantasma"
                 aoTocar={() => void abrirLinkExterno(linkDoWhatsApp).then((ok) => { if (!ok) avisar('Não foi possível abrir o WhatsApp.', 'perigo'); })} />
             ) : null}
           </View>
+          <Texto variante="pequeno">Opcional. Aparece em Conta › Falar com o treinador; vazio, o botão some para o aluno.</Texto>
         </View>
       </Cartao>
     ) },
     { chave: 'emails', peso: 32, conteudo: (
       <Cartao style={estilos.estica} titulo="E-mails do app" descricao="De quem o lembrete de cobrança e o convite de equipe parecem vir.">
-        {/* Os dois campos lado a lado quando o cartão comporta (cada um com 320 ou mais); senão, um embaixo do outro. */}
+        {/* Os dois campos lado a lado na largura toda do cartão (cada um com 240 ou mais); senão, um embaixo do outro. */}
         <View style={estilos.campos}>
         <View style={estilos.campoMedio}>
           <Campo rotulo="Nome que aparece nos e-mails" valor={contato.emailRemetenteNome} aoMudar={mudarContato('emailRemetenteNome')}
@@ -112,25 +111,28 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
           <Campo rotulo="Responder para" valor={contato.emailResponderPara} aoMudar={mudarContato('emailResponderPara')}
             erro={problemas.emailResponderPara ?? campos.emailResponderPara} keyboardType="email-address" inputMode="email" autoCapitalize="none"
             autoComplete="email" spellCheck={false} maxLength={RESPONDER_PARA_MAXIMO} placeholder={usuario?.email || undefined}
-            ajuda="Quem responde ao lembrete de cobrança ou ao convite de equipe escreve para este e-mail." />
+            ajuda="As respostas aos e-mails chegam aqui." />
         </View>
         </View>
       </Cartao>
     ) },
     { chave: 'redes', peso: 17, conteudo: (
-      <Cartao style={estilos.estica} titulo="Redes sociais" descricao="O aluno vê as preenchidas na Conta, como botões que abrem fora do app. Use @usuário ou o link do perfil; no site, o link completo.">
+      <Cartao style={estilos.estica} titulo="Redes sociais">
         <View style={estilos.redes}>
-          <RedesSociais modo="edicao" redesPermitidas={REDES_DA_CONSULTORIA} valores={redes} aoMudar={setRedes} erros={errosDasRedes} />
+          <ListaComIcones itens={[
+            { icone: Eye, texto: 'O aluno vê as preenchidas na Conta, como botões que abrem fora do app.' },
+            { icone: AtSign, texto: 'Use @usuário ou o link do perfil; no site, o link completo.' },
+          ]} />
+          <RedesDoContato redesPermitidas={REDES_DA_CONSULTORIA} valores={redes} aoMudar={setRedes} erros={errosDasRedes} versao={rodada} />
         </View>
       </Cartao>
     ) },
   ];
 
-  // `esticar` (09/12, sem faixa vazia embaixo das colunas): os cartões e a prévia terminam na mesma linha; a prévia (a Conta
-  // e o e-mail, um embaixo do outro) é a mais alta, e o último cartão (Redes sociais, a lista que cresce) vai até a base dela.
+  // 15/12 (pedido do Gustavo): sem `esticar`. Os cartões ficam com o vão de sempre e, se a coluna deles for mais curta que a
+  // prévia, a diferença fica no fim dela; a prévia gruda ao rolar quando cabe na janela.
   return (
     <ComPrevia
-      esticar
       colunas={colunasDoContato}
       cartoes={cartoes}
       previa={(arranjo, colunas) => (
@@ -151,16 +153,13 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
 
 const estilos = StyleSheet.create({
   campoDoWhatsApp: { gap: espaco(0.5) },
-  rotuloComDica: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   linhaDoWhatsApp: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), flexWrap: 'wrap' },
   // O país (bandeira e seta) e o número: a caixa do número fica com os 240 de antes.
   whatsapp: { width: 312, maxWidth: '100%', flexShrink: 1 },
   campos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(2) },
-  // Cada campo com 320 ou mais; divide a linha com o vizinho e para em 480, o teto de antes (campo isolado tem teto; em 1280 nada muda).
-  campoMedio: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 480 },
-  redes: { maxWidth: 480 },
-  // O `Cartao` com título corta o que passa da borda (`overflow: hidden`); com o balão aberto, não corta.
-  porCima: { zIndex: 2, overflow: 'visible' },
+  // Duas colunas iguais na largura toda do cartão; abaixo de 240 cada (o cartão do celular), uma embaixo da outra.
+  campoMedio: { flexGrow: 1, flexShrink: 1, flexBasis: 240 },
+  redes: { gap: espaco(2) },
   // Só o último cartão de cada coluna cresce (o invólucro dele em `CartoesDoFormulario`); nos outros, não faz nada.
   estica: { flexGrow: 1 },
 });

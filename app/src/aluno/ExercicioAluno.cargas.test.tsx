@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
 
 import type { Configuracao, ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
 import { AVISO_SEM_CARGA } from '../dominio/avisoDaSerie';
@@ -20,7 +21,9 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
  * (placeholder, legenda "sugerido"), lida por `sugestao(n)`. O ✓ só habilita com kg e reps (digitados ou sugeridos) e,
  * sem kg digitado, grava a sugestão (`dominio/marcarSerie`). O digitado antes do ✓ vai para o rascunho (`rascunhos`).
  */
-jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+// Cada ícone vira um elemento com o nome dele (o teste do aviso confere que o alvo saiu).
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+jest.mock('lucide-react-native', () => new Proxy({}, { get: (_, nome) => () => require('react').createElement('Icone', { nome: String(nome) }) }));
 // O segmento "kg | Placas" usa uma biblioteca que o Jest não transforma; aqui cada opção é um botão.
 jest.mock('../ui/Escolha', () => ({
   Escolha: ({ opcoes, aoMudar }: { opcoes: { valor: string; rotulo: string }[]; aoMudar: (v: string) => void }) =>
@@ -662,14 +665,137 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
     expect(textos(t)).not.toContain(aviso);
   });
 
-  it('só a série feita tem selo ("Feita"); a meta fica no cabeçalho de cada série e a ativa diz o que falta para o ✓', async () => {
+  it('só a série feita tem selo ("Feita"); cada série tem a meta e o ✓ desabilitado diz o que falta só ao leitor de tela (14/12)', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
     expect(textos(t)).not.toContain('Feita');
     expect(textos(t).filter((x) => x.startsWith('3 a 6 reps'))).toHaveLength(1);
     expect(textos(t).filter((x) => x.startsWith('6 a 8 reps'))).toHaveLength(1);
-    expect(textos(t)).toContain('Digite as repetições para marcar a série.');
+    expect(textos(t).some((x) => x.startsWith('Digite'))).toBe(false); // a frase visível saiu
     await t.fazer(1, '40');
     expect(textos(t).filter((x) => x === 'Feita')).toHaveLength(1);
+  });
+
+  describe('cartão da série: cinco ajustes do vídeo de uso real (14/12)', () => {
+    const porRotulo = (t: { arvore: Arvore }, rotulo: string) => t.arvore.root.findAll((x) => x.props.accessibilityLabel === rotulo && typeof x.props.onPress === 'function');
+    const fixa = (uid: string, n: number): Serie => serieDeTeste(uid, { tipo: 'WORKING', repsMin: n, repsMax: n, carga: carga('CARGA_TRABALHO') });
+    const soFalha = (uid: string): Serie => serieDeTeste(uid, { tipo: 'WORKING', repsMin: null, repsMax: null, esforco: { rir: 0 }, carga: carga('CARGA_TRABALHO') });
+
+    it('aviso "Meta … atingida!" sem o ícone de alvo', async () => {
+      const t = await montar(treino(ws('w')), 40, null, { tipos: [{ codigo: 'WORKING', nome: 'WS', papel: 'TRABALHO' }] } as unknown as Configuracao);
+      await t.digitarPeso(1, '40');
+      await t.digitarReps(1, '6');
+      expect(textos(t).some((x) => x.startsWith('Meta de 6 repetições atingida!'))).toBe(true);
+      expect(t.arvore.root.findAll((x) => (x.type as unknown) === 'Icone' && x.props.nome === 'Target')).toHaveLength(0);
+    });
+
+    it('a meta fica centralizada logo acima dos campos de peso e reps', async () => {
+      const t = await montar(treino(ws('w')));
+      const meta = t.arvore.root.findAll((x) => x.props.children === '3 a 6 reps' && x.props.style != null)[0]!;
+      const estilo = Object.assign({}, ...[meta.props.style].flat(Infinity).filter(Boolean)) as { textAlign?: string };
+      expect(estilo.textAlign).toBe('center');
+      // A meta vem antes do campo de peso na ordem da tela (logo acima dele).
+      const ordem = JSON.stringify(t.arvore.toJSON());
+      expect(ordem.indexOf('3 a 6 reps')).toBeLessThan(ordem.indexOf('Carga da série 1, em quilos'));
+    });
+
+    it('botões rápidos: faixa = mínimo e máximo, número fixo = um, só "até a falha" = nenhum', async () => {
+      const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')));
+      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(1);
+      expect(porRotulo(t, 'Preencher 6 repetições na série 1')).toHaveLength(1);
+      expect(t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith('na série 2') && typeof x.props.onPress === 'function').map((x) => x.props.accessibilityLabel)).toEqual(['Preencher 8 repetições na série 2']);
+      expect(t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith('na série 3') && typeof x.props.onPress === 'function')).toHaveLength(0);
+    });
+
+    it('o toque preenche as reps e habilita o ✓, sem marcar; com o campo preenchido os botões somem', async () => {
+      const t = await montar(treino(ws('w')), null);
+      await t.digitarPeso(1, '40');
+      expect(t.habilitado(1)).toBe(false);
+      await Renderer.act(async () => porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props.onPress());
+      expect(t.controle.rascunhos.get('w')).toMatchObject({ repeticoes: 6 });
+      expect(t.controle.gravacoes).toEqual([]); // não marcou
+      expect(t.habilitado(1)).toBe(true);
+      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
+      await t.marcar(1);
+      expect(t.controle.registros.get('w')).toMatchObject({ carga: 40, repeticoes: 6, concluida: true });
+    });
+
+    it('botões colados ao campo de reps: na linha das legendas, no lugar de "reps" (que vira o placeholder), e a linha guarda a altura ao preencher', async () => {
+      const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')), null);
+      const linha = (n: number) => t.arvore.root.findAll((x) => x.props.testID === `legendas-da-serie-${n}`)[0]!;
+      const altura = (n: number) => (Object.assign({}, ...[linha(n).props.style].flat(Infinity).filter(Boolean)) as { minHeight?: number }).minHeight;
+      // O mesmo texto aparece no componente e no nó de baixo dele: uma vez cada, na ordem da tela.
+      const textosNo = (no: ReactTestInstance) => [...new Set(no.findAll((x) => typeof x.props.children === 'string').map((x) => x.props.children as string))];
+      expect(textosNo(linha(1))).toEqual(['3', '6']);
+      expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Repetições da série 1' && typeof x.props.onChangeText === 'function')[0]!.props.placeholder).toBe('reps');
+      expect(altura(1)).toBe(44);
+      expect(porRotulo(t, 'Preencher 8 repetições na série 2')).toHaveLength(1);
+      expect(altura(2)).toBe(44);
+      expect(altura(3)).toBeUndefined(); // só "até a falha": sem botões, a linha é só a legenda
+      expect(textosNo(linha(3))).toEqual(['reps']);
+      await t.digitarReps(1, '5');
+      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
+      expect(altura(1)).toBe(44); // os botões saem, a altura fica: a tela não pula
+      expect(textosNo(linha(1))).toEqual(['reps']);
+    });
+
+    it('o campo de reps não vem preenchido sozinho', async () => {
+      const t = await montar(treino(ws('w')));
+      expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Repetições da série 1' && typeof x.props.onChangeText === 'function')[0]!.props.value).toBe('');
+    });
+
+    it('Editar e Salvar: a série continua feita, com os valores novos (e o ✓ some durante a edição)', async () => {
+      const t = await montar(treino(ws('w')));
+      await t.fazer(1, '42', '6');
+      await t.tocar('Editar série 1');
+      expect(t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith('Marcar série 1 como feita'))).toHaveLength(0);
+      await t.digitarPeso(1, '50');
+      await t.digitarReps(1, '5');
+      await t.tocar('Salvar série 1');
+      expect(t.controle.registros.get('w')).toMatchObject({ carga: 50, repeticoes: 5, concluida: true });
+      expect(t.controle.gravacoes.every((g) => g.dados.concluida)).toBe(true); // nada desmarcou
+      expect(textos(t)).toContain('50 kg × 5');
+      // Desmarcar continua com o cartão fechado, pelo ✓ verde.
+      await t.marcar(1);
+      expect(t.controle.registros.get('w')).toMatchObject({ carga: 50, repeticoes: 5, concluida: false });
+    });
+
+    it('Editar e Cancelar: a série continua feita, com os valores de antes', async () => {
+      const t = await montar(treino(ws('w')));
+      await t.fazer(1, '42', '6');
+      await t.tocar('Editar série 1');
+      await t.digitarPeso(1, '50');
+      await t.digitarReps(1, '5');
+      await t.tocar('Cancelar edição da série 1');
+      expect(t.controle.registros.get('w')).toMatchObject({ carga: 42, repeticoes: 6, concluida: true });
+      expect(t.controle.gravacoes.every((g) => g.dados.concluida)).toBe(true);
+      expect(textos(t)).toContain('42 kg × 6');
+    });
+
+    it('Cancelar sem mudar nada não grava', async () => {
+      const t = await montar(treino(ws('w')));
+      await t.fazer(1, '42', '6');
+      const antes = t.controle.gravacoes.length;
+      await t.tocar('Editar série 1');
+      await t.tocar('Cancelar edição da série 1');
+      expect(t.controle.gravacoes).toHaveLength(antes);
+    });
+
+    it('Salvar fica desabilitado com as reps vazias, com o motivo no nome', async () => {
+      const t = await montar(treino(ws('w')));
+      await t.fazer(1, '42', '6');
+      await t.tocar('Editar série 1');
+      await t.digitarReps(1, '');
+      const salvar = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Salvar série 1: digite as repetições' && typeof x.props.onPress === 'function')[0]!;
+      expect(salvar.props.accessibilityState.disabled).toBe(true);
+    });
+
+    it('✓ desabilitado: o motivo vai no nome acessível, não na tela', async () => {
+      const t = await montar(treino(ws('w')), null);
+      await t.digitarPeso(1, '40');
+      const check = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Marcar série 1 como feita: digite as repetições' && typeof x.props.onPress === 'function')[0]!;
+      expect(check.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
+      expect(textos(t).some((x) => x.startsWith('Digite'))).toBe(false);
+    });
   });
 
   it('observação do treinador aparece como "Observação desta série", nunca "Alvo extra"', async () => {

@@ -14,6 +14,7 @@ import { colunaDasSeriesNoBloco, colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM } f
 import { BarraDescanso } from '../../../../aluno/BarraDescanso';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { TopoDoExercicio } from '../../../../aluno/TopoDoExercicio';
+import { NOTA_DO_SALVAMENTO_NO_EXERCICIO } from '../../../../aluno/treino/PecasDoDia';
 import { HistoricoDoExercicio, PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { exercicioPodeEmPlacas } from '../../../../aluno/exercicioEmPlacas';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
@@ -265,7 +266,7 @@ export default function ExercicioDaSessao() {
           {proximo || retornoHabilitado ? <Botao rotulo="Lista do dia" Icone={List} tipo="secundario" aoTocar={sair} /> : null}
         </LinhaDeAcoes>
       </View>
-      <Texto variante="suave">Cada série marcada fica salva no aparelho na hora e é enviada quando houver internet. O que você digita também fica guardado no aparelho.</Texto>
+      <Texto variante="suave">{NOTA_DO_SALVAMENTO_NO_EXERCICIO}</Texto>
     </>
   );
 

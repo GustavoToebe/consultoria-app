@@ -1,5 +1,5 @@
 import { Switch } from '../components/ui/switch';
-import { useRef, useState, type Ref } from 'react';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { type RegraDeData, erroDaData } from '../dominio/datasValidas';
@@ -27,11 +27,14 @@ export function CampoData({
   rotuloAcessivel,
   ref,
   desabilitado,
+  acaoExtra,
 }: {
   rotulo: string;
   valor: string;
   aoMudar: (texto: string) => void;
   erro?: string | null;
+  /** Botão pequeno dentro do campo, antes do calendário ("Usar hoje" da folha de lesão, 15/12); some com `desabilitado`. */
+  acaoExtra?: ReactNode;
   /** Para levar o foco ao campo (primeiro erro do formulário); no React 19 o ref chega como prop e vai ao `Campo`. */
   ref?: Ref<TextInput>;
   /**
@@ -72,8 +75,11 @@ export function CampoData({
       editable={!desabilitado}
       erro={erro ?? (regra ? erroDaData(valor, nome ?? rotulo, regra) : null) ?? (invalida ? 'Data inválida.' : null)}
       acao={desabilitado ? undefined : (
-        <View ref={botao} collapsable={false}>
-          <BotaoCalendario aoTocar={() => botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }))} />
+        <View style={estilos.acoesDaData}>
+          {acaoExtra}
+          <View ref={botao} collapsable={false}>
+            <BotaoCalendario aoTocar={() => botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }))} />
+          </View>
         </View>
       )}
     />
@@ -343,6 +349,7 @@ export function Interruptor({
 }
 
 const estilos = StyleSheet.create({
+  acoesDaData: { flexDirection: 'row', alignItems: 'center' },
   interruptor: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 2 },
   grande: { flex: 1, minWidth: 0, gap: espaco(0.75) },

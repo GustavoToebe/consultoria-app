@@ -9,7 +9,8 @@ import type { RespostasApi } from './api-falsa';
 
 /**
  * Ficha do aluno › Acompanhamento (pedido do Gustavo de 11/12; `docs/planos/ficha-abas-sem-faixa-11-12.md`):
- * - as duas pilhas (2560 e 3440) terminam na mesma linha, com tolerância de 24 px, e Frequência e mobilidade abre a esquerda;
+ * - as duas pilhas (2560 e 3440) com o vão padrão (24) entre os cartões de cada uma e Frequência e mobilidade abrindo a esquerda
+ *   (15/12, regra do Gustavo, trocada: a diferença de altura fica no fim da pilha mais curta, nunca espalhada entre os cartões);
  * - nas larguras de uma coluna (390, 1280 e 1920) nenhuma coluna lado a lado acaba antes da base (a medida do guarda);
  * - estado vazio (Treinos concluídos, Recordes da semana, Evolução das respostas) sem faixa interna: o corpo do cartão
  *   nunca fica em branco, e o vazio (ícone e texto) fica no meio do espaço do corpo, esticado ou não.
@@ -63,7 +64,7 @@ async function corpoDoCartao(c: Locator) {
 
 for (const cenario of CENARIOS) {
   for (const largura of LARGURAS) {
-    test(`${largura} px · ${cenario.nome}: colunas terminam juntas e o vazio não deixa faixa no cartão`, async ({ page }) => {
+    test(`${largura} px · ${cenario.nome}: vão padrão entre os cartões e o vazio não deixa faixa no cartão`, async ({ page }) => {
       const api = await abrirRota(page, { arquivo: '', nome: cenario.nome, caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=acompanhamento`, api: cenario.api(), preparar: fixarHoje, eu, pronta: cenario.pronta },
         { largura, altura: largura >= 2560 ? 1440 : 900, nome: '' }, false);
       await expect(page.getByText(cenario.pronta).first()).toBeVisible();
@@ -85,8 +86,10 @@ for (const cenario of CENARIOS) {
           const freq = caixas.find((x) => x.t === 'Frequência e mobilidade')!.c;
           expect(freq.x).toBeLessThanOrEqual(esquerda + 1);
           expect(freq.y).toBeLessThanOrEqual(Math.min(...caixas.map((x) => x.c.y)) + 1);
-          const bases = colunas.map((c) => Math.max(...c.map((x) => x.c.y + x.c.height)));
-          expect(Math.abs(bases[0] - bases[1])).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
+          for (const c of colunas) {
+            const ordem = [...c].sort((a, b) => a.c.y - b.c.y);
+            for (let i = 1; i < ordem.length; i++) expect(Math.abs(ordem[i].c.y - (ordem[i - 1].c.y + ordem[i - 1].c.height) - 24), `vão entre ${ordem[i - 1].t} e ${ordem[i].t}`).toBeLessThanOrEqual(1);
+          }
         }
       }).toPass({ timeout: 10_000 });
 

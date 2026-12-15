@@ -79,7 +79,11 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
     await botao.click();
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText(TEXTO_DA_PREVIA)).toBeVisible();
-    await expect(folha.getByText('Esta refeição na dieta do aluno; o total do dia conta só ela.')).toBeVisible();
+    // A explicação mora no ⓘ do título, como no cabeçalho do aluno (14/12, lote 5A), e não solta abaixo dele.
+    const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
+    await sobre.click();
+    await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('Esta refeição na dieta do aluno; o total do dia conta só ela.')).toBeVisible();
+    await sobre.click();
     await expect(folha.getByText('Lanche fictício').first()).toBeVisible();
     await expect(folha.getByText('Iogurte fictício').first()).toBeVisible();
     await expect(folha.getByText('Aveia fictícia').first()).toBeVisible();
@@ -88,7 +92,8 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
       await expect(folha.getByText(texto, { exact: true })).toHaveCount(0);
     }
     await expect(folha.getByText(/Objetivo:|Água:/)).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeDisabled();
+    // 15/12: a lista abre dentro da prévia (`ver-como-aluno-lista.spec.ts`).
+    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeEnabled();
     expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
     await page.waitForTimeout(300);
     await page.screenshot({ path: destino('aberta') });

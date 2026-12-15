@@ -11,6 +11,8 @@ import type { Page } from '@playwright/test';
  *   conta é o que há dentro dela. É o que faz a coluna da prévia, que tem fundo próprio, não esconder a faixa ao lado do conteúdo.
  * - Faixa = retângulo vazio com `LARGURA_MINIMA_DA_FAIXA` px ou mais de largura e `ALTURA_MINIMA_DA_FAIXA` da altura visível.
  * - O vazio que ocupa quase a largura toda (`FIM_DA_PAGINA`) é a página que acabou (lista curta), não uma faixa: fica de fora.
+ *   Também quando as colunas acabam a poucos px uma da outra (até `TOLERANCIA_DO_FIM`, 15/12): com o vão fixo entre os
+ *   cartões, a diferença fica no fim da coluna (regra do Gustavo) e o vazio embaixo da que acaba antes só parecia mais alto.
  */
 export interface FaixaInterna {
   /** Distância da borda esquerda da área até a faixa. */
@@ -34,10 +36,12 @@ export const LARGURA_MINIMA_DA_FAIXA = 96;
 export const ALTURA_MINIMA_DA_FAIXA = 0.6;
 /** Vazio com esta fração da largura da área, ou mais, é a página que acabou, não uma faixa. */
 export const FIM_DA_PAGINA = 0.8;
+/** Colunas que acabam até esta distância uma da outra ainda são "a página que acabou" (o vazio embaixo de todas). */
+export const TOLERANCIA_DO_FIM = 48;
 
 /** `raiz`: seletor de uma folha ou modal aberto; a área passa a ser a rolagem de dentro dele (ou ele mesmo). */
 export async function medirFaixasInternas(page: Page, raiz?: string): Promise<MedidaDeFaixas | null> {
-  return page.evaluate(({ larguraMinima, alturaMinima, fimDaPagina, raiz }) => {
+  return page.evaluate(({ larguraMinima, alturaMinima, fimDaPagina, toleranciaDoFim, raiz }) => {
     const CELULA = 8;
     const menu = document.querySelector('[role="menubar"]') as HTMLElement | null;
     let direitaDoMenu = 0;
@@ -133,11 +137,22 @@ export async function medirFaixasInternas(page: Page, raiz?: string): Promise<Me
     // Trechos que se sobrepõem na horizontal são a mesma faixa: fica o mais largo.
     const ordenadas = [...achadas.values()].sort((a, b) => (b.c1 - b.c0) - (a.c1 - a.c0));
     const faixas: { c0: number; c1: number; l1: number; h: number }[] = [];
-    for (const f of ordenadas) if (!faixas.some((g) => f.c0 < g.c1 && f.c1 > g.c0)) faixas.push(f);
+    // O vazio que, uns px mais abaixo (`toleranciaDoFim`), já atravessa quase a largura toda é o fim da página com colunas que
+    // acabam em alturas um pouco diferentes, não uma faixa.
+    const colunaVazia = (c: number, l0: number, l1: number) => { for (let l = l0; l < l1; l++) if (ocupada[l * colunas + c]) return false; return true; };
+    const fimDaPaginaRagged = (f: { c0: number; c1: number; l1: number; h: number }) => {
+      const l0 = f.l1 - f.h + Math.ceil(toleranciaDoFim / CELULA);
+      if (l0 >= f.l1) return false;
+      let a = f.c0; let b = f.c1;
+      while (a > 0 && colunaVazia(a - 1, l0, f.l1)) a--;
+      while (b < colunas && colunaVazia(b, l0, f.l1)) b++;
+      return (b - a) * CELULA >= fimDaPagina * (dir - esq);
+    };
+    for (const f of ordenadas) if (!fimDaPaginaRagged(f) && !faixas.some((g) => f.c0 < g.c1 && f.c1 > g.c0)) faixas.push(f);
     faixas.sort((a, b) => a.c0 - b.c0);
     return {
       faixas: faixas.map((f) => ({ esquerda: f.c0 * CELULA, largura: (f.c1 - f.c0) * CELULA, topo: (f.l1 - f.h) * CELULA, altura: f.h * CELULA })),
       area: Math.round(dir - esq), altura: Math.round(base - topo),
     };
-  }, { larguraMinima: LARGURA_MINIMA_DA_FAIXA, alturaMinima: ALTURA_MINIMA_DA_FAIXA, fimDaPagina: FIM_DA_PAGINA, raiz: raiz ?? null });
+  }, { larguraMinima: LARGURA_MINIMA_DA_FAIXA, alturaMinima: ALTURA_MINIMA_DA_FAIXA, fimDaPagina: FIM_DA_PAGINA, toleranciaDoFim: TOLERANCIA_DO_FIM, raiz: raiz ?? null });
 }

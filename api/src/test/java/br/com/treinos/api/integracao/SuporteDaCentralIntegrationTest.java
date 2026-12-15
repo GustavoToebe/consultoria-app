@@ -325,9 +325,11 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         MvcResult r = central("POST", "/integracao/v1/instancias/" + UUID.randomUUID() + "/suporte", pedidoDeSuporte("x"), null, BYTES_ENTRADA);
         assertThat(r.getResponse().getStatus()).isEqualTo(404);
         assertThat(json.readTree(r.getResponse().getContentAsString()).path("codigo").asString()).isEqualTo("INSTANCIA_NAO_ENCONTRADA");
-        // Consultoria do cadastro próprio (sem direitos_locais) não é instância da Central.
+        // Consultoria sem direitos_locais não é instância da Central. O cadastro com a integração ligada grava a v0 do teste grátis
+        // (a Central conhece essa instância), então ela é tirada aqui.
         JsonNode treinador = api.novoTreinador();
         UUID propria = UUID.fromString(api.get("/eu", treinador, 200).path("marca").path("id").asString());
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", propria);
         assertThat(central("POST", "/integracao/v1/instancias/" + propria + "/suporte", pedidoDeSuporte("x"), null, BYTES_ENTRADA)
                 .getResponse().getStatus()).isEqualTo(404);
         Instancia i = provisionar();
@@ -395,6 +397,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/eu/senha/codigo"}, new String[]{"POST", "/eu/mfa/preparar"}, new String[]{"PUT", "/eu/push-token"},
                 new String[]{"POST", "/termos/aceite"}, new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/pagar"},
                 new String[]{"POST", "/minha-conta/cobrancas/" + UUID.randomUUID() + "/asaas/pix"},
+                new String[]{"POST", "/minha-conta/assinatura"},
                 // Equipe: nada de convite, membro ou perfil (senão o operador criaria um Administrador permanente para si).
                 new String[]{"POST", "/usuarios/convites"}, new String[]{"PUT", "/usuarios/" + i.admin().path("usuario").path("id").asString()},
                 new String[]{"POST", "/perfis"},
@@ -406,6 +409,7 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
                 new String[]{"POST", "/alunos/lote/convites"}, new String[]{"POST", "/alunos/lote/acesso/liberar"})) {
             assertThat(status(rota[0], rota[1], sessao)).as(rota[1]).isEqualTo(403);
         }
+        assertThat(CENTRAL.pedidos).noneMatch(p -> p.caminho().endsWith("/assinatura"));
         assertThat(status("POST", "/auth/logout", sessao)).isNotEqualTo(500);
 
         // Caminho codificado chega ao mesmo controller (o Spring MVC decodifica) e a barreira o casa do mesmo jeito.

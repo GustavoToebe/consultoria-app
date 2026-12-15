@@ -7,6 +7,7 @@ import type { Page } from '@playwright/test';
  * Com a página no topo:
  * 1. se a página não rola, a base da última peça desenhada (texto, campo, imagem, caixa com borda ou fundo) fica a no máximo
  *    `SOBRA_NA_BASE` px da base da área (o recuo de 16 da rolagem e o respiro de 24 das outras medidas);
+ *    uma linha de colunas livres (`data-colunas-livres`, 15/12) conta até a base dela: as colunas podem acabar antes;
  * 2. nenhuma caixa com rolagem própria corta o conteúdo havendo espaço: se ela rola (conteúdo maior que ela), a base dela
  *    fica a no máximo `SOBRA_NA_BASE` px da base da janela (a coluna de altura fixa e pequena que cortava o Resumo);
  * 3. toda caixa com rolagem própria que rola tem a barra fina do app (`data-rolagem-fina`), nunca a nativa com setas.
@@ -56,7 +57,10 @@ export async function medirAteABase(page: Page): Promise<string[]> {
           const midia = ['IMG', 'SVG', 'CANVAS', 'VIDEO', 'INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName.toUpperCase());
           const borda = ['top', 'right', 'bottom', 'left'].some((l) => parseFloat(estilo.getPropertyValue(`border-${l}-width`)) > 0 && !transparente(estilo.getPropertyValue(`border-${l}-color`)));
           const fundo = !transparente(estilo.backgroundColor) && estilo.backgroundColor !== fundoDaArea;
-          if (midia || borda || fundo) base = Math.max(base, Math.min(r.bottom, recorteDeBaixo));
+          // Linha de colunas livres (`data-colunas-livres`, regra de 15/12: o item fica com a altura do conteúdo e a sobra fica no
+          // fim da coluna, nunca dentro do item): a própria linha é a área de trabalho e vale até onde ela vai.
+          const livres = el.hasAttribute('data-colunas-livres');
+          if (midia || borda || fundo || livres) base = Math.max(base, Math.min(r.bottom, recorteDeBaixo));
           for (const no of Array.from(el.childNodes)) {
             if (no.nodeType !== Node.TEXT_NODE || !no.textContent?.trim()) continue;
             const trecho = document.createRange();

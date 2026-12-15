@@ -269,7 +269,7 @@ test('plano com link de pagamento: http é recusado na tela, o 422 do servidor f
   await page.goto('/treinador/financeiro?aba=planos');
   await page.getByRole('button', { name: 'Novo plano' }).click();
   const folha = page.getByRole('dialog', { name: 'Novo plano' });
-  await expect(folha.getByText(/Para quem cobra por outra plataforma/)).toBeVisible();
+  await expect(folha.getByText('Para quem cobra por outra plataforma.', { exact: true })).toBeVisible();
   await folha.getByLabel('Nome do plano').fill('Consultoria com link');
   await folha.getByLabel('Valor', { exact: true }).pressSequentially('15000');
   await folha.getByLabel('Link de pagamento (opcional)').fill('http://pagamento.exemplo.invalid/x');
@@ -293,7 +293,7 @@ test('plano com link de pagamento: http é recusado na tela, o 422 do servidor f
   await folha.getByRole('button', { name: 'Criar plano' }).click();
   await expect(page.getByText('Plano criado.')).toBeVisible();
   expect(estado.planos[0]?.linkDePagamento).toBe(LINK_DO_PLANO);
-  await expect(page.getByText('Com link de pagamento')).toBeVisible();
+  await expect(page.getByText('Com link', { exact: true })).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/planos-com-link-1280.png`, fullPage: true });
 
   // Editar o nome reenvia o link (o PUT substitui inteiro); apagar o link manda nulo.
@@ -308,7 +308,7 @@ test('plano com link de pagamento: http é recusado na tela, o 422 do servidor f
   await page.getByRole('dialog', { name: 'Editar plano' }).getByLabel('Link de pagamento (opcional)').fill('');
   await page.getByRole('dialog', { name: 'Editar plano' }).getByRole('button', { name: 'Salvar plano' }).click();
   await expect.poll(() => estado.planos[0]?.linkDePagamento).toBeNull();
-  await expect(page.getByText('Com link de pagamento')).toHaveCount(0);
+  await expect(page.getByText('Com link', { exact: true })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
 

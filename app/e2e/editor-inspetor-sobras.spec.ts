@@ -172,7 +172,8 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
       await expect(page.getByRole('tablist', { name: 'Opções de 12:00 · Almoço' }).getByRole('tab')).toHaveCount(2);
       if (largura === 1920) {
         // Sem teto de 1440: a linha de "Refeições" vai até a beirada da área útil (1920 − 16 de recuo).
-        const compras = await page.getByRole('button', { name: 'Lista de compras' }).boundingBox();
+        // A última ação da linha (15/12: a "Lista de compras" saiu da dieta do aluno; o "Colar dieta" ficou no fim).
+        const compras = await page.getByRole('button', { name: 'Colar dieta (Docs / PDF)' }).boundingBox();
         expect((compras?.x ?? 0) + (compras?.width ?? 0)).toBeGreaterThan(1850);
       }
       // Adicionar escolhe a refeição nova.
@@ -231,34 +232,34 @@ for (const [largura, escuro] of [[1920, false], [1920, true], [1440, false], [12
     await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-    const secao1 = page.getByRole('textbox', { name: 'Título da seção 1' });
-    const secao2 = page.getByRole('textbox', { name: 'Título da seção 2' });
-    // O índice é o cartão "Nesta página" (`ui/IndiceDeSecoes`, 30/11): nome acessível "Título, meta[, pendente…]", a seção em
-    // edição com `aria-current="location"` e o que trava o salvar no ponto âmbar (a peça não leva "Seção N de M" no nome).
-    const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
+    // As seções em abas (14/12): nome acessível "Título, N itens[, precisa corrigir]"; o item sem nome marca a seção.
+    const aquecimento = page.getByRole('tab', { name: 'Aquecimento, 2 itens', exact: true });
+    const alongamento = page.getByRole('tab', { name: 'Alongamento, 1 item, precisa corrigir', exact: true });
+    await expect(aquecimento).toHaveAttribute('aria-selected', 'true');
+    await expect(alongamento).not.toHaveAttribute('aria-selected', 'true');
+    const item = page.getByTestId('item-aberto');
+    const linha = (n: number, total: number, nome: string) => page.getByRole('button', { name: new RegExp(`^Item ${n} de ${total}: ${nome}`) });
     if (duasColunas(largura)) {
-      const item1 = indice.getByRole('button', { name: 'Aquecimento, 2 itens: Gato-vaca, Lunge', exact: true });
-      const item2 = indice.getByRole('button', { name: 'Alongamento, 1 item, pendente para publicar: corrigir 1 item', exact: true });
-      await expect(item1).toHaveAttribute('aria-current', 'location');
-      await expect(item2).toBeVisible();
-      await expect(item2).not.toHaveAttribute('aria-current', 'location');
-      await expect(item2.getByTestId('pendencia-da-secao')).toHaveCount(1);
-      await expect(item1.getByTestId('pendencia-da-secao')).toHaveCount(0);
-      await expect(secao1).toHaveValue('Aquecimento');
-      await expect(secao2).toHaveCount(0);
-      await item2.click();
-      await expect(secao2).toHaveValue('Alongamento');
-      await expect(secao1).toHaveCount(0);
-      await expect(item2).toHaveAttribute('aria-current', 'location');
-      await expect(item1).not.toHaveAttribute('aria-current', 'location');
+      // A lista dos itens à esquerda e o escolhido (o 1º) no centro.
+      await expect(page.getByTestId('lista-de-itens')).toBeVisible();
+      await expect(item).toContainText('Item 1 de 2 · Aquecimento');
+      await alongamento.click();
+      await expect(alongamento).toHaveAttribute('aria-selected', 'true');
+      await expect(aquecimento).not.toHaveAttribute('aria-selected', 'true');
+      await expect(item).toContainText('Item 1 de 1 · Alongamento');
+      await expect(page.getByTestId('lista-de-itens').getByText('Corrigir', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Adicionar seção' }).click();
       await expect(page.getByRole('textbox', { name: 'Título da seção 3' })).toHaveValue('');
-      await expect(indice.getByRole('button', { name: /^Seção 3, / })).toHaveAttribute('aria-current', 'location');
-      await expect(indice.locator('[aria-current="location"]')).toHaveCount(1);
+      await expect(page.getByRole('tab', { name: /^Seção 3, / })).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByRole('tablist', { name: 'Seções da mobilidade' }).locator('[role="tab"][aria-selected="true"]')).toHaveCount(1);
     } else {
-      await expect(indice).toHaveCount(0);
-      await expect(secao1).toHaveValue('Aquecimento');
-      await expect(secao2).toHaveValue('Alongamento');
+      // Empilhado: a lista sem o item aberto; tocar abre o item logo embaixo.
+      await expect(page.getByTestId('lista-de-itens')).toHaveCount(0);
+      await expect(item).toHaveCount(0);
+      await linha(1, 2, 'Gato-vaca').click();
+      await expect(item).toContainText('Item 1 de 2 · Aquecimento');
+      await alongamento.click();
+      await expect(linha(1, 1, 'Item 1')).toBeVisible();
     }
     await capturar(page, `mobilidade-${largura}${escuro ? '-escuro' : ''}`);
     expect(naoTratadas).toEqual([]);

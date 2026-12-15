@@ -141,6 +141,7 @@ export function FolhaListaDeCompras({
       titulo="Lista de compras"
       aoFechar={aoFechar}
       largura={LARGURA_FOLHA_LARGA}
+      reservarBarra
       rodape={(
         <LinhaDeAcoes alinhar={comPdf ? 'entre' : 'fim'}>
           {comPdf ? (

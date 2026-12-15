@@ -55,9 +55,13 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Há senha definida; o aluno que entra só com o código do e-mail ainda não tem (a Conta oferece "Criar senha" em vez de "Trocar senha"). */
                          boolean temSenha,
                          /* Só na sessão de suporte da Central (acesso do Administrador, toda ação auditada com o operador): quem é o operador e até quando a sessão vale; some fora dela. */
-                         SuporteResumo suporte) {
+                         SuporteResumo suporte,
+                         /* Só quando a consultoria está bloqueada e quem pede entra apenas para assinar (hoje: {@code motivo = TESTE_ENCERRADO}, o Administrador); some fora disso. O app mostra a tela de bloqueio e só usa {@code /eu} e {@code /minha-conta/**}. */
+                         BloqueioResumo bloqueio) {
 
     public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
+
+    public record BloqueioResumo(String motivo) { }
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

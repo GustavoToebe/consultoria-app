@@ -17,6 +17,7 @@ import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
+import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
 import { FilaDeMidiaDoTreino } from './salvar/FilaDeMidiaDoTreino';
 import { caminhoDoSalvar } from './salvar/rascunhoDoSalvar';
@@ -35,9 +36,10 @@ interface Props {
   feita: (serieUid: string) => boolean;
   /**
    * Um primário por área: o rodapé do último exercício (e o da lista quando não há o que começar) é primário; com todas
-   * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5).
+   * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5). `fantasma`: no cartão do dia,
+   * enquanto nenhuma série foi feita (15/12), abaixo do "Começar/Continuar".
    */
-  tipo: 'primario' | 'secundario';
+  tipo: 'primario' | 'secundario' | 'fantasma';
   cheio?: boolean;
   /** Em data futura, mostra aqui a linha "Você poderá concluir..." (só num dos pontos da tela, para não repetir). */
   avisarDataFutura?: boolean;
@@ -53,7 +55,20 @@ interface Props {
  * componente vai no topo e no rodapé da lista do dia e do último exercício; todos leem a mesma conclusão do
  * `AlunoProvider`, então mostram o mesmo estado. A fila de mídia aparece só no ponto com `comFilaDeMidia`. Com a chave `retornoHabilitado` desligada não desenha nada.
  */
-export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
+export function ConcluirTreino(props: Props) {
+  return useEmPrevia() ? <ConcluirNaPrevia {...props} /> : <ConcluirDoAluno {...props} />;
+}
+
+/** "Ver como o aluno": o botão de quem ainda não concluiu, no mesmo lugar, desabilitado (concluir abre o Salvar do aluno). */
+function ConcluirNaPrevia({ sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura }: Props) {
+  const { retornoHabilitado } = useSessao();
+  if (!retornoHabilitado) return null;
+  if (!podeConcluirEm(data, hoje)) return avisarDataFutura && data > hoje ? <Texto variante="suave">{disponivelAPartirDe(data)}</Texto> : null;
+  const marcadas = contagemDeSeries(sessao, feita, metodologia);
+  return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
+}
+
+function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
   const { retornoHabilitado } = useSessao();
   const { sessaoConcluidaDe, reabrirTreino, sessoesConcluidasNoAparelho, midias, reenviarMidia, removerMidia } = useAluno();
   const { avisar } = useAviso();

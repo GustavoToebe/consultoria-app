@@ -13,7 +13,8 @@ import {
   campoDoErroDoTexto,
   DICA_DE_TREINO_DESMONTADO,
   DICA_DO_ACEITAR_TODAS,
-  duvidasComSugestaoUnica,
+  rotuloDoAceitarSeguras,
+  duvidasComSugestaoSegura,
   duvidasVisiveis,
   ETAPAS_DA_IMPORTACAO,
   FALHAS_ATE_AVISAR,
@@ -35,7 +36,7 @@ import {
   resumoDaLeitura,
   resumoDoModoProcessamento,
   resumoDoResultado,
-  resumoDosArquivos,
+  resumoDosArquivosEmChips,
   rotuloDoLer,
   sessaoAceitaArquivos,
   sessaoPodeCancelar,
@@ -89,7 +90,7 @@ import { useRolagem } from '../../ui/RolagemComTopo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { AlunoParaConferir, LinhaResumida } from './AlunoParaConferir';
-import { ArquivosDaImportacao } from './ArquivosDaImportacao';
+import { ArquivosDaImportacao, ChipsDosArquivos } from './ArquivosDaImportacao';
 import { EnvioDeArquivos, ResultadosDoEnvio } from './EnvioDeArquivos';
 import { LinhaDasEtapas } from './EtapasDaImportacao';
 import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
@@ -172,6 +173,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   const [esperaLonga, setEsperaLonga] = useState(false);
   const falhas = useRef(0);
   const inicioDaEspera = useRef<number | null>(null);
+  const consultandoRef = useRef(false);
 
   const [focoInicial, setFocoInicial] = useState<FocoAoEntrar | null>(() => (sessaoIdInicial ? null : { tipo: 'titulo' }));
   const refRaiz = useRef<View>(null);
@@ -224,6 +226,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
         setEsperaLonga(true);
         return;
       }
+      // Uma consulta por vez: na troca de versão da API o pedido repete por até 2 min e o intervalo de 2 s empilharia outras.
+      if (consultandoRef.current) return;
+      consultandoRef.current = true;
       obterSessao(sessaoId).then(
         (atual) => {
           if (!ativo) return;
@@ -238,7 +243,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           falhas.current += 1;
           if (falhas.current >= FALHAS_ATE_AVISAR) setEsperaLonga(true);
         },
-      );
+      ).finally(() => { consultandoRef.current = false; });
     }, ACOMPANHAR_A_CADA_MS);
     return () => {
       ativo = false;
@@ -588,7 +593,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
   };
 
   const duvidas = duvidasVisiveis(sessao?.duvidas);
-  const sugestoesUnicas = duvidasComSugestaoUnica(duvidas, pode).length;
+  const sugestoesUnicas = duvidasComSugestaoSegura(duvidas, pode).length;
   const lendo = acao === 'processar' || sessao?.estado === 'PROCESSANDO';
   const podeLer = !!sessao && sessaoPodeLer(sessao.estado, sessao.arquivos);
   const aceitaArquivos = !!sessao && sessaoAceitaArquivos(sessao.estado) && !lendo;
@@ -619,7 +624,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     <SecaoDaEtapa
       numero={1}
       situacao={situacoes[0]}
-      resumo={resumoDosArquivos(sessao.arquivos)}
+      resumo={<ChipsDosArquivos chips={resumoDosArquivosEmChips(sessao.arquivos)} rotulo="Resumo dos arquivos" />}
       forcarAberta={adicionando && aceitaArquivos}
       acoes={aceitaArquivos ? (
         <View style={estilos.emLinha}>
@@ -692,7 +697,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     </SecaoDaEtapa>
   );
 
-  // Etapa 3 · Termos: a tabela, "N pendentes" e "Aceitar todas as sugestões (N)" com o ⓘ do que ele conta; tudo
+  // Etapa 3 · Termos: a tabela, "N pendentes" e "Aceitar N sugestões seguras" com o ⓘ do que ele conta; tudo
   // resolvido, recolhe sozinha ("2 termos conferidos") e "Editar" reabre (para desfazer).
   const etapa3 = !lida ? <SecaoDaEtapa numero={3} situacao={situacoes[2]} apagada /> : duvidas.length === 0 ? (
     <SecaoDaEtapa numero={3} situacao={situacoes[2]} resumo="Nenhum termo para conferir" />
@@ -705,9 +710,9 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       rotuloDoVer="Editar"
       acoes={sugestoesUnicas > 0 ? (
         <View style={estilos.emLinha}>
-          <Botao rotulo={`Aceitar todas as sugestões (${sugestoesUnicas})`} tipo="secundario" carregando={acao === 'aceitar'}
+          <Botao rotulo={rotuloDoAceitarSeguras(sugestoesUnicas)} tipo="secundario" carregando={acao === 'aceitar'}
             desabilitado={!!acao} motivo="Aguarde a ação em andamento." aoTocar={aceitarTodas} />
-          <DicaDeTexto rotulo="O que o Aceitar todas conta" texto={DICA_DO_ACEITAR_TODAS} />
+          <DicaDeTexto rotulo="O que o Aceitar sugestões seguras conta" texto={DICA_DO_ACEITAR_TODAS} />
         </View>
       ) : undefined}
     >
@@ -738,6 +743,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           setReferenciaEscolhida(null);
         }}
         aoResponder={responderDaLinha}
+        aoResponderSituacao={(d, situacao) => responder(d, situacao, null, false, true)}
         aoRevogar={revogar}
       />
     </SecaoDaEtapa>

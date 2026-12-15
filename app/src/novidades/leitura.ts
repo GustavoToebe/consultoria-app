@@ -47,6 +47,15 @@ const FORMATO_DA_PERMISSAO = /^[A-Z][A-Z0-9_]*$/;
 const TEMPO = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/;
 export const TIPOS: readonly TipoDaNovidade[] = ['novidade', 'melhoria', 'correcao'];
 const SITUACOES: readonly SituacaoDaNovidade[] = ['rascunho', 'publicado'];
+/**
+ * As áreas válidas (o filtro "Área" da página): uma forma só por área, sem variar singular, plural nem acento ("Treino", não
+ * "Treinos"). Área nova entra aqui, no mesmo commit da primeira novidade que a usa.
+ */
+export const AREAS_DAS_NOVIDADES: readonly string[] = [
+  'Agenda', 'Alunos', 'Atualizações', 'Biblioteca', 'Configurações', 'Contratos', 'Dieta', 'Equipe', 'Financeiro', 'Geral',
+  'Importação', 'Interessados', 'Marca', 'Planejamento', 'Planos', 'Treino',
+];
+
 const CHAVES = ['id', 'data', 'titulo', 'tipo', 'destaque', 'area', 'para', 'status', 'link', 'video', 'capitulos', 'resumo', 'prs'];
 export const TITULO_MAXIMO = 120;
 export const RESUMO_MAXIMO = 400;
@@ -77,6 +86,7 @@ function semComentario(linha: string): string {
   let aspas: string | null = null;
   for (let i = 0; i < linha.length; i++) {
     const c = linha[i];
+    if (aspas === '"' && c === '\\') { i++; continue; } // \" dentro de aspas duplas não fecha o valor
     if (aspas) { if (c === aspas) aspas = null; continue; }
     if (c === '"' || c === "'") aspas = c;
     else if (c === '#' && (i === 0 || /\s/.test(linha[i - 1]))) return linha.slice(0, i).trimEnd();
@@ -90,7 +100,10 @@ function partir(texto: string): string[] {
   let aspas: string | null = null;
   let nivel = 0;
   let atual = '';
+  let escapado = false;
   for (const c of texto) {
+    if (escapado) { escapado = false; atual += c; continue; }
+    if (aspas === '"' && c === '\\') { escapado = true; atual += c; continue; }
     if (aspas) { if (c === aspas) aspas = null; atual += c; continue; }
     if (c === '"' || c === "'") aspas = c;
     else if (c === '[' || c === '{') nivel++;
@@ -107,6 +120,7 @@ function doisPontos(texto: string): number {
   let aspas: string | null = null;
   for (let i = 0; i < texto.length; i++) {
     const c = texto[i];
+    if (aspas === '"' && c === '\\') { i++; continue; }
     if (aspas) { if (c === aspas) aspas = null; continue; }
     if (c === '"' || c === "'") aspas = c;
     else if (c === ':') return i;
@@ -117,7 +131,9 @@ function doisPontos(texto: string): number {
 function escalar(texto: string): Valor {
   const t = texto.trim();
   if (t === '') return null;
-  if ((t.startsWith('"') && t.endsWith('"') && t.length >= 2) || (t.startsWith("'") && t.endsWith("'") && t.length >= 2)) return t.slice(1, -1);
+  // YAML: em aspas duplas `\"` e `\\` são escapes; em aspas simples a aspa vem dobrada (`''`).
+  if (t.startsWith('"') && t.endsWith('"') && t.length >= 2) return t.slice(1, -1).replace(/\\(["\\])/g, '$1');
+  if (t.startsWith("'") && t.endsWith("'") && t.length >= 2) return t.slice(1, -1).replace(/''/g, "'");
   if (t.startsWith('[') && t.endsWith(']')) return partir(t.slice(1, -1)).map(escalar);
   if (t.startsWith('{') && t.endsWith('}')) {
     const mapa: { [chave: string]: Valor } = {};
@@ -211,7 +227,8 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   const destaque = campos.destaque ?? false;
   if (typeof destaque !== 'boolean') problemas.push('destaque: true ou false');
   const area = texto(campos.area) ?? '';
-  if (!area) problemas.push('area: obrigatória (Treino, Dieta, Alunos, Financeiro, Geral…)');
+  if (!area) problemas.push(`area: obrigatória (${AREAS_DAS_NOVIDADES.join(', ')})`);
+  else if (!AREAS_DAS_NOVIDADES.includes(area)) problemas.push(`area: "${area}" não é uma área válida; use uma de ${AREAS_DAS_NOVIDADES.join(', ')} (ou inclua a nova em AREAS_DAS_NOVIDADES)`);
   const status = texto(campos.status) as SituacaoDaNovidade;
   if (!SITUACOES.includes(status)) problemas.push('status: rascunho ou publicado');
   const resumo = texto(campos.resumo) ?? '';
@@ -254,6 +271,10 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   }
 
   const corpo = partes[2].trim();
+  // Aspa escapada que sobrou depois da leitura apareceria com a barra na tela (o texto do frontmatter já vem sem o escape).
+  for (const [nomeDoCampo, valor] of [['titulo', titulo], ['resumo', resumo], ['corpo', corpo]] as const) {
+    if (valor.includes('\\"')) problemas.push(`${nomeDoCampo}: tem \\" escapado; escreva só a aspa (")`);
+  }
   if (/<\/?[a-zA-Z!]/.test(corpo)) problemas.push('corpo: sem HTML (use o markdown curto do modelo)');
   for (const m of corpo.matchAll(LINK_DO_CORPO)) {
     if (!rotaInterna(m[2]) && !httpsValido(m[2])) problemas.push(`corpo: o link "${m[2]}" precisa ser https ou rota interna`);

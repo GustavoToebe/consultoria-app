@@ -6,9 +6,10 @@ import { ALMOCO, ALUNO_ID, CAFE, detalhe, DIETA, PLANO_ID } from './modo-somente
 
 /**
  * Total do dia em cartões (11/12, `docs/planos/total-do-dia-em-cartoes-11-12.md`), na visualização da dieta
- * (`/treinador/dietas/:id`, o total na largura do conteúdo): Calorias, Proteína, Carboidrato, Gordura e Fibra numa linha,
- * com a mesma altura e preenchendo a largura do bloco, quando cabem (1280, 1920, 3440); no celular, 2 + 2 + 1 com a Fibra na
- * linha de baixo; o "Por refeição" embaixo dos cartões, em colunas na linha larga. Sem valor nenhum, "—" em cada cartão.
+ * (`/treinador/dietas/:id`, desde 15/12 o editor em leitura): até a faixa larga o total fica na largura do conteúdo, com
+ * Calorias, Proteína, Carboidrato, Gordura e Fibra numa linha, a mesma altura e preenchendo a largura do bloco (1280); da
+ * faixa larga em diante (1920, 3440) ele vai à 3ª coluna, como no editor; no celular, 2 + 2 + 1 com a Fibra na linha de
+ * baixo; o "Por refeição" embaixo dos cartões. Sem valor nenhum, "—" em cada cartão.
  * Na coluna fixa do editor (400/460 px) o 2 + 2 + 1 fica em `tela-larga.spec.ts`; o editor em faixa, em
  * `dieta-correcoes-30-11.spec.ts`. Capturas só com `E2E_CAPTURAS=<pasta>` (claro, escuro e areia). Só dados fictícios.
  */
@@ -62,7 +63,7 @@ async function capturar(page: Page, nome: string) {
   await page.screenshot({ path: `${BASE}/${nome}.png` });
 }
 
-for (const largura of [1280, 1920, 3440]) {
+for (const largura of [1280]) {
   test(`total do dia em ${largura}px: os cinco cartões numa linha, mesma altura, na largura do bloco; "Por refeição" embaixo`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1080 });
     const { errosDaPagina } = await abrir(page, CINCO);
@@ -78,13 +79,15 @@ for (const largura of [1280, 1920, 3440]) {
       const titulo = await caixa(page.getByText('Por refeição', { exact: true }));
       expect(titulo.y).toBeGreaterThan(c[0].base);
     }).toPass({ timeout: 5_000 });
-    if (largura >= 1920) {
-      // Linha larga: as refeições em colunas (Café e o Lanche da manhã lado a lado, na ordem do dia).
-      const cafe = await caixa(page.getByRole('button', { name: /^07:00 · Café da manhã, / }));
-      const lanche = await caixa(page.getByRole('button', { name: /^10:00 · Lanche da manhã, / }));
-      expect(Math.abs(cafe.y - lanche.y)).toBeLessThanOrEqual(2);
-      expect(lanche.x).toBeGreaterThan(cafe.direita);
-    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const largura of [1920, 3440]) {
+  test(`total do dia em ${largura}px: na 3ª coluna, como no editor`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 1080 });
+    const { errosDaPagina } = await abrir(page, CINCO);
+    await expect(page.getByTestId('coluna-total-dieta').getByRole('listitem', { name: /^Calorias: / })).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
 }
@@ -115,7 +118,8 @@ test('total do dia sem nenhum valor: "—" em cada cartão, sem unidade, e o avi
   const { errosDaPagina } = await abrir(page, SEM_VALOR);
   for (const n of NOMES) await expect(page.getByRole('listitem', { name: `${n}: —`, exact: true })).toBeVisible();
   await expect(page.getByText('Por refeição', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Mostrar o primeiro item sem valor/ })).toBeVisible();
+  // 14/12: os itens sem valor listados ("Refeição · Item", 15/12) no lugar do "Mostrar o primeiro"; na leitura, sem link (não há o que abrir).
+  await expect(page.getByRole('listitem', { name: 'Almoço · Tempero fictício', exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 

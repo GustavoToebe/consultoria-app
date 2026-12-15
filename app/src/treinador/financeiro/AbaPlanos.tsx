@@ -1,328 +1,226 @@
-import { Plus } from 'lucide-react-native';
+import { Archive, Ellipsis, Link2, Pencil, Plus, ReceiptText, Scale, UserRoundCheck, WalletCards } from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import type { PeriodoDoPlano, PlanoResponse } from '../../api/financeiroTipos';
-import { alterarPlanoComercial, arquivarPlanoComercial, criarPlanoComercial, listarPlanosComerciais } from '../../api/rotas';
-import { LIMITES, OPCOES_DE_PERIODICIDADE, rotuloDaPeriodicidade, validarPlano } from '../../dominio/financeiro';
-import { centavosDaTela, centavosParaCampo, centavosParaTela } from '../../dominio/formatos';
-import { LINK_DO_PLANO_MAXIMO, lerLinkDoPlano } from '../../dominio/formasDeRecebimento';
-import { kiwifyDoPlanoParaEnvio, perdeAKiwify, ROTULO_DO_PRODUTO, TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
-import { colunasDosPlanos, ultimaLinhaDosPlanos } from '../../dominio/gradeDosPlanos';
-import { AJUDA_DO_QUE_INCLUI, erroDoQueInclui, textoDoQueInclui } from '../../dominio/planosAtivos';
-import { AJUDA_MOSTRAR_NA_INSCRICAO, apareceNaInscricao, ROTULO_MOSTRAR_NA_INSCRICAO, seloDoPlanoNaInscricao } from '../../dominio/planosDaInscricao';
+import type { PlanoResponse } from '../../api/financeiroTipos';
+import { arquivarPlanoComercial, listarPlanosComerciais } from '../../api/rotas';
+import { TEXTO_DO_PLANO_KIWIFY } from '../../dominio/kiwify';
 import {
-  errosDoMinimoDoServidor, minimoDoPlanoParaEnvio, minimoDoPlanoParaForm, planoPodeTerMinimo, REGRA_DE_SAIDA_MAXIMA, textoDoMinimoDoPlano,
-} from '../../dominio/saidaDoPlano';
+  chipsDoQueInclui, fraseCorrida, ordenarPlanos, SOBRE_OS_PLANOS, textoDoEquivalenteMensal, textoDoMinimoNaLista, textoDoValorDoPlano,
+} from '../../dominio/planosComerciais';
+import { textoDoQueInclui } from '../../dominio/planosAtivos';
+import { seloDoPlanoNaInscricao } from '../../dominio/planosDaInscricao';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, RAIO } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { Campo, MensagemDeErro } from '../../ui/Campo';
-import { CampoLeitura } from '../../ui/CampoLeitura';
-import { CamposEmLinha } from '../../ui/CamposEmLinha';
+import { Cabecalho } from '../../ui/Cabecalho';
 import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
-import { Escolha } from '../../ui/Escolha';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Esqueleto } from '../../ui/Esqueleto';
-import { MensagemErro, Vazio } from '../../ui/Estados';
-import { errosPorCampo, textoDoErro } from '../../ui/erros';
-import { Folha } from '../../ui/Folha';
-import { Grade } from '../../ui/Grade';
+import { MensagemErro } from '../../ui/Estados';
+import { textoDoErro } from '../../ui/erros';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
+import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
-import { sobre } from '../../ui/sobre';
+import type { ColunaDaTabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { useSessao } from '../../sessao/SessaoProvider';
-import { avisoDeConflito, CampoMoeda, ehConflito } from './comum';
-import { KiwifyNoPlano } from './KiwifyNoPlano';
+import { FolhaDeAcoes } from '../FolhaDeAcoes';
+import { avisoDeConflito, ehConflito } from './comum';
+import { ListaOuTabela } from './ListaOuTabela';
+import { depoisDoMenu } from './MenuDaCobranca';
+import { ModalDoPlano } from './ModalDoPlano';
+
+const ITENS_SOBRE_OS_PLANOS = comIcones(SOBRE_OS_PLANOS, [WalletCards, UserRoundCheck, Link2, Scale, Archive, ReceiptText]);
+/** Abaixo disto a tabela vira cartões (a área do item em Configurações, no PC, cabe as seis colunas). */
+const LARGURA_DA_TABELA = 680;
 
 /**
  * Planos comerciais da consultoria (o que o aluno contrata do treinador; não confundir com a assinatura da consultoria
- * em Assinatura e faturas). Criar, editar e arquivar exigem `FINANCEIRO_ALTERAR`. Arquivar não apaga as contratações que já usam o plano.
+ * em Assinatura e faturas). Redesenho de 15/12 (`docs/planos/planos-comerciais-redesenho-15-12.md`): uma tabela, um plano por
+ * linha (Plano, Valor, Equivalente mensal, Tempo mínimo, Inscrição, Link de pagamento e o ⋯), na ordem de `ordenarPlanos`;
+ * a linha abre o modal. Criar, editar e arquivar exigem `FINANCEIRO_ALTERAR`; arquivar não apaga as contratações.
+ * Com `titulo` (Configurações), o cabeçalho da tela é daqui (título, ⓘ e as ações); sem ele (aba do Financeiro), uma barra.
  */
-export function AbaPlanos({ podeAlterar }: { podeAlterar: boolean }) {
+export function AbaPlanos({ podeAlterar, titulo }: { podeAlterar: boolean; titulo?: string }) {
   const { kiwifyHabilitada } = useSessao();
+  const { avisar } = useAviso();
+  const { cores } = useTema();
   const [arquivados, setArquivados] = useState(false);
   const [aberto, setAberto] = useState<PlanoResponse | 'novo' | null>(null);
+  const [arquivar, setArquivar] = useState<PlanoResponse | null>(null);
+  const [arquivando, setArquivando] = useState(false);
+  const [erroAoArquivar, setErroAoArquivar] = useState<unknown>(null);
   const lista = useCarregar(`planos-comerciais|${arquivados}`, () => listarPlanosComerciais(arquivados));
   const { recarregar } = lista;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
-  const dados = lista.dados;
-  const { largura: larguraDaGrade, aoMedir: aoMedirGrade } = useFaixaDeLargura();
+  const dados = lista.dados ? ordenarPlanos(lista.dados) : null;
+
+  const confirmarArquivar = () => {
+    if (!arquivar) return;
+    setArquivando(true);
+    setErroAoArquivar(null);
+    arquivarPlanoComercial(arquivar.id, arquivar.versao).then(() => {
+      setArquivando(false);
+      setArquivar(null);
+      avisar('Plano arquivado.', 'sucesso');
+      recarregar();
+    }, (e: unknown) => {
+      setArquivando(false);
+      if (ehConflito(e)) {
+        setArquivar(null);
+        avisar(avisoDeConflito('O plano foi alterado'), 'neutro');
+        recarregar();
+        return;
+      }
+      setErroAoArquivar(e);
+    });
+  };
+
+  // O balão desce por cima da tabela: o topo sobe de camada enquanto ele está aberto (na web toda `View` empilha).
+  const [dicaAberta, setDicaAberta] = useState(false);
+  const dica = <DicaDeTexto rotulo="Sobre os planos comerciais" texto={fraseCorrida(SOBRE_OS_PLANOS)} itens={ITENS_SOBRE_OS_PLANOS} aoMudar={setDicaAberta} />;
+  const controles = (
+    <LinhaDeAcoes alinhar="fim">
+      <Interruptor rotulo="Mostrar arquivados" valor={arquivados} aoMudar={setArquivados} />
+      {/* Sem planos, o "Novo plano" fica só no estado vazio (um botão por área). */}
+      {podeAlterar && dados?.length !== 0 ? <Botao rotulo="Novo plano" Icone={Plus} aoTocar={() => setAberto('novo')} /> : null}
+    </LinhaDeAcoes>
+  );
+
+  const colunas: ColunaDaTabela<PlanoResponse>[] = [
+    { chave: 'plano', titulo: 'Plano', flex: 1.6, minimo: 140, principal: true, render: (p) => <CelulaDoPlano plano={p} /> },
+    { chave: 'valor', titulo: 'Valor', flex: 1.4, minimo: 120, render: (p) => <Numero apagado={p.arquivado}>{semQuebrarValor(textoDoValorDoPlano(p.valorCentavos, p.periodicidade))}</Numero> },
+    { chave: 'equivalente', titulo: 'Equivalente mensal', flex: 1.3, minimo: 100, render: (p) => <Numero apagado={p.arquivado}>{semQuebrarValor(textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade))}</Numero> },
+    { chave: 'minimo', titulo: 'Tempo mínimo', flex: 1, minimo: 80, render: (p) => <Texto cor={p.arquivado ? cores.textoSuave : undefined}>{semQuebra(textoDoMinimoNaLista(p))}</Texto> },
+    { chave: 'inscricao', titulo: 'Inscrição', flex: 1, minimo: 100, render: (p) => <SeloDaInscricao plano={p} /> },
+    { chave: 'link', titulo: 'Link de pagamento', flex: 1.1, minimo: 90, render: (p) => <SelosDoPagamento plano={p} kiwify={kiwifyHabilitada} /> },
+  ];
 
   return (
     <View style={estilos.coluna}>
-      <LinhaDeAcoes alinhar="entre">
-        <Interruptor rotulo="Mostrar arquivados" valor={arquivados} aoMudar={setArquivados} />
-        {podeAlterar ? <Botao rotulo="Novo plano" Icone={Plus} aoTocar={() => setAberto('novo')} /> : null}
-      </LinhaDeAcoes>
+      {titulo ? <View style={dicaAberta ? estilos.porCima : null}><Cabecalho titulo={titulo} depoisDaAjuda={dica} acoes={controles} /></View> : (
+        <View style={[estilos.barra, dicaAberta ? estilos.porCima : null]}>
+          <View style={estilos.contagem}>
+            {dados ? <Texto variante="suave">{`${dados.length} ${dados.length === 1 ? 'plano' : 'planos'}`}</Texto> : null}
+            {dica}
+          </View>
+          {controles}
+        </View>
+      )}
       {lista.erro ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={recarregar} /> : null}
       {!dados && lista.carregando ? <Esqueleto /> : null}
-      {dados && dados.length === 0 ? (
-        <Vazio titulo={arquivados ? 'Nenhum plano arquivado' : 'Nenhum plano comercial ainda'}
-          texto={arquivados ? 'Os planos arquivados aparecem aqui.' : podeAlterar ? 'Crie um plano (nome, valor e periodicidade) para depois contratá-lo na ficha de um aluno.' : 'Peça a quem gerencia o financeiro para criar os planos.'} />
-      ) : null}
+      {dados && dados.length === 0 ? <SemPlanos podeAlterar={podeAlterar} aoCriar={() => setAberto('novo')} /> : null}
       {dados && dados.length > 0 ? (
-        <Cartao descricao={`${dados.length} ${dados.length === 1 ? 'plano' : 'planos'}. Toque no plano para ${podeAlterar ? 'editar' : 'ver os detalhes'}.`}>
-          {/* Grade de cartões (financeiro em tela larga, 23/11): o espaço extra vira coluna, de 1 a 6 pela régua; com mais de
-              uma linha, as linhas equilibram e esticam só até 520 px por cartão (09/12, 10/12). A medida daqui é a mesma da `Grade` (a largura toda do cartão). */}
-          <View onLayout={aoMedirGrade}>
-            <Grade gap={espaco(2)} colunas={(largura) => colunasDosPlanos(largura, dados.length)} ultimaLinha={ultimaLinhaDosPlanos(larguraDaGrade, dados.length)}>
-              {dados.map((p) => <CartaoDoPlano key={p.id} plano={p} kiwify={kiwifyHabilitada} aoAbrir={() => setAberto(p)} />)}
-            </Grade>
-          </View>
-        </Cartao>
+        <ListaOuTabela rotulo="Planos comerciais" linhas={dados} chave={(p) => p.id} colunas={colunas} larguraMinima={LARGURA_DA_TABELA}
+          item={(p) => ({
+            titulo: p.nome,
+            detalhe: [textoDoValorDoPlano(p.valorCentavos, p.periodicidade), textoDoEquivalenteMensal(p.valorCentavos, p.periodicidade), textoDoMinimoNaLista(p),
+              textoDoQueInclui(p), p.linkDePagamento ? 'Com link' : null, kiwifyHabilitada && p.kiwifyAssinatura ? TEXTO_DO_PLANO_KIWIFY : null]
+              .filter((t): t is string => !!t && t !== '—').join(' · '),
+            selo: p.arquivado ? { texto: 'Arquivado', tipo: 'neutro' } : seloDoPlanoNaInscricao(p),
+          })}
+          aoTocar={(p) => setAberto(p)} rotuloDaLinha={(p) => `Abrir plano ${p.nome}`}
+          fim={podeAlterar ? (p) => <MenuDoPlano plano={p} aoEditar={() => setAberto(p)} aoArquivar={() => { setErroAoArquivar(null); setArquivar(p); }} /> : undefined} />
       ) : null}
-      <FolhaDoPlano plano={aberto} podeAlterar={podeAlterar} aoFechar={() => setAberto(null)} aoMudar={recarregar} />
+      {aberto ? <ModalDoPlano key={aberto === 'novo' ? 'novo' : `${aberto.id}:${aberto.versao}`} plano={aberto === 'novo' ? null : aberto}
+        podeAlterar={podeAlterar} aoFechar={() => setAberto(null)} aoMudar={recarregar} /> : null}
+      <PainelConfirmacao visivel={!!arquivar} titulo="Arquivar este plano?"
+        mensagem="O plano deixa de aparecer para novas contratações. Quem já contratou continua com as cobranças que já existem."
+        rotuloConfirmar="Arquivar plano" rotuloCancelar="Voltar" perigo carregando={arquivando}
+        aoConfirmar={confirmarArquivar} aoCancelar={() => setArquivar(null)}>
+        {erroAoArquivar ? <MensagemErro texto={textoDoErro(erroAoArquivar)} erro={erroAoArquivar} /> : null}
+      </PainelConfirmacao>
     </View>
   );
 }
 
-/**
- * Um plano na grade: nome, valor em destaque e a periodicidade, o mínimo, o que inclui e, quando há, "Com link de pagamento"
- * e a Kiwify. O cartão inteiro abre o plano (o mesmo nome acessível da lista de antes). Arquivado: selo "Arquivado" e o
- * valor em texto secundário, sem opacidade (o texto continua a 4,5:1 e o cartão continua tocável).
- */
-function CartaoDoPlano({ plano: p, kiwify, aoAbrir }: { plano: PlanoResponse; kiwify: boolean; aoAbrir: () => void }) {
-  const { cores, bordas } = useTema();
-  const minimo = textoDoMinimoDoPlano(p);
-  const inclui = textoDoQueInclui(p);
-  // Plano interno (fora dos links de inscrição, D1): selo neutro discreto, ao lado do "Arquivado".
-  const interno = seloDoPlanoNaInscricao(p);
+/** Nenhum plano: o que são os planos, em ícones, e o "Novo plano". */
+function SemPlanos({ podeAlterar, aoCriar }: { podeAlterar: boolean; aoCriar: () => void }) {
+  const { largura, aoMedir } = useFaixaDeLargura();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir plano ${p.nome}`} onPress={aoAbrir}
-      style={(estado) => [estilos.plano, { borderWidth: bordas.bloco, borderColor: cores.divisor, backgroundColor: sobre(estado) ? cores.sobre : cores.superficie2 }]}>
-      <View style={estilos.nome}>
-        <Texto variante="bloco" numberOfLines={2} style={estilos.encolher}>{p.nome}</Texto>
-        {p.arquivado ? <Selo texto="Arquivado" tipo="neutro" /> : null}
-        {interno ? <Selo texto={interno.texto} tipo={interno.tipo} /> : null}
+    <Cartao titulo="Nenhum plano comercial ainda">
+      <View style={estilos.vazio} onLayout={aoMedir}>
+        {/* Só depois da medida: a lista nasce no número de colunas certo e não salta (4.20). */}
+        {largura ? <ListaComIcones itens={ITENS_SOBRE_OS_PLANOS} colunas="auto" larguraDisponivel={largura} /> : null}
+        {podeAlterar
+          ? <View style={estilos.inicio}><Botao rotulo="Novo plano" Icone={Plus} aoTocar={aoCriar} /></View>
+          : <Texto variante="suave">Peça a quem gerencia o financeiro para criar os planos.</Texto>}
       </View>
-      <View style={estilos.preco}>
-        <Texto variante="destaque" numerico cor={p.arquivado ? cores.textoSuave : undefined}>{centavosParaTela(p.valorCentavos)}</Texto>
-        <Texto variante="suave">{rotuloDaPeriodicidade(p.periodicidade)}</Texto>
-      </View>
-      {minimo || inclui ? <Texto variante="pequeno">{[minimo, inclui].filter(Boolean).join(' · ')}</Texto> : null}
-      {p.linkDePagamento || (kiwify && p.kiwifyAssinatura) ? (
-        <View style={estilos.selosDoPlano}>
-          {p.linkDePagamento ? <Selo texto={COM_LINK} tipo="neutro" /> : null}
-          {kiwify && p.kiwifyAssinatura ? <Texto variante="pequeno">{TEXTO_DO_PLANO_KIWIFY}</Texto> : null}
-        </View>
-      ) : null}
-    </Pressable>
+    </Cartao>
   );
 }
 
-function FolhaDoPlano({ plano, podeAlterar, aoFechar, aoMudar }: {
-  plano: PlanoResponse | 'novo' | null;
-  podeAlterar: boolean;
-  aoFechar: () => void;
-  aoMudar: () => void;
-}) {
-  if (!plano) return null;
-  return <Formulario key={plano === 'novo' ? 'novo' : `${plano.id}:${plano.versao}`} plano={plano === 'novo' ? null : plano}
-    podeAlterar={podeAlterar} aoFechar={aoFechar} aoMudar={aoMudar} />;
-}
-
-function Formulario({ plano, podeAlterar, aoFechar, aoMudar }: {
-  plano: PlanoResponse | null;
-  podeAlterar: boolean;
-  aoFechar: () => void;
-  aoMudar: () => void;
-}) {
-  const { avisar } = useAviso();
+/** Nome e, embaixo, os chips do que inclui; arquivado com o selo "Arquivado" e o nome em texto secundário. */
+function CelulaDoPlano({ plano: p }: { plano: PlanoResponse }) {
   const { cores } = useTema();
-  const editavel = podeAlterar && !plano?.arquivado;
-  const [nome, setNome] = useState(plano?.nome ?? '');
-  const [valor, setValor] = useState(centavosParaCampo(plano?.valorCentavos));
-  const [periodicidade, setPeriodicidade] = useState<PeriodoDoPlano>(plano?.periodicidade ?? 'MENSAL');
-  const inicial = minimoDoPlanoParaForm(plano);
-  const [tempoMinimo, setTempoMinimo] = useState(inicial.tempoMinimoTexto);
-  const [regraDeSaida, setRegraDeSaida] = useState(inicial.regraDeSaidaTexto);
-  const [link, setLink] = useState(plano?.linkDePagamento ?? '');
-  // Plano novo inclui tudo (D1); o antigo traz o que está gravado.
-  const [incluiTreino, setIncluiTreino] = useState(plano?.incluiTreino ?? true);
-  const [incluiDieta, setIncluiDieta] = useState(plano?.incluiDieta ?? true);
-  // Plano novo aparece na inscrição (padrão da API); desmarcado = plano interno, fora dos links públicos.
-  const [naInscricao, setNaInscricao] = useState(apareceNaInscricao(plano ?? {}));
-  // Assinatura pela Kiwify (D17): só com a chave ligada aparece; desligada, o corpo reenvia o gravado (o PUT substitui inteiro).
-  const { kiwifyHabilitada } = useSessao();
-  const [kiwifyLigado, setKiwifyLigado] = useState(plano?.kiwifyAssinatura === true);
-  const [produtoKiwify, setProdutoKiwify] = useState(plano?.kiwifyProdutoId ?? '');
-  const [errosDoServidor, setErrosDoServidor] = useState<{
-    tempoMinimo?: string; regraDeSaida?: string; link?: string; inclui?: string; kiwifyAssinatura?: string; kiwifyProdutoId?: string;
-  }>({});
-  const [tentou, setTentou] = useState(false);
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState<unknown>(null);
-  const [arquivando, setArquivando] = useState(false);
-
-  const centavos = centavosDaTela(valor);
-  const problema = validarPlano({ nome, valorCentavos: centavos });
-  const comMinimo = planoPodeTerMinimo(periodicidade);
-  const minimo = minimoDoPlanoParaEnvio({ periodicidade, tempoMinimoTexto: tempoMinimo, regraDeSaidaTexto: regraDeSaida });
-  // Campo a campo: o do servidor vira `undefined` ao digitar, e espalhar o objeto apagaria o erro da tela junto.
-  const locais = tentou && !minimo.ok ? minimo.erros : {};
-  const errosDoMinimo = {
-    tempoMinimo: errosDoServidor.tempoMinimo ?? locais.tempoMinimo,
-    regraDeSaida: errosDoServidor.regraDeSaida ?? locais.regraDeSaida,
-  };
-  const linkLido = lerLinkDoPlano(link);
-  const erroDoLink = errosDoServidor.link ?? (tentou ? linkLido.erro : null);
-  // Os dois desligados: o erro aparece na hora (o gesto já é a tentativa), não só ao salvar.
-  const erroDoGrupo = errosDoServidor.inclui ?? erroDoQueInclui(incluiTreino, incluiDieta);
-  const alternarInclui = (definir: (v: boolean) => void) => (v: boolean) => { definir(v); setErrosDoServidor((e) => ({ ...e, inclui: undefined })); };
-  // Trocar a periodicidade de um plano que tinha mínimo apaga o mínimo e a regra ao salvar: a tela avisa antes.
-  const perdeMinimo = !comMinimo && !!(plano?.tempoMinimoMeses || plano?.regraDeSaida);
-  const kiwify = kiwifyDoPlanoParaEnvio({ habilitada: kiwifyHabilitada, periodicidade, ligado: kiwifyLigado, produtoTexto: produtoKiwify, gravado: plano });
-
-  const terminar = (mensagem: string) => {
-    setEnviando(false);
-    avisar(mensagem, 'sucesso');
-    aoMudar();
-    aoFechar();
-  };
-  const falhar = (e: unknown) => {
-    setEnviando(false);
-    if (ehConflito(e)) {
-      setArquivando(false);
-      avisar(avisoDeConflito('O plano foi alterado'), 'neutro');
-      aoMudar();
-      aoFechar();
-      return;
-    }
-    const porCampo = errosDoMinimoDoServidor(e);
-    const doServidor = errosPorCampo(e);
-    const doLink = doServidor.linkDePagamento;
-    const doQueInclui = doServidor.incluiTreino ?? doServidor.incluiDieta;
-    const { kiwifyAssinatura, kiwifyProdutoId } = doServidor;
-    if (porCampo.tempoMinimo || porCampo.regraDeSaida || doLink || doQueInclui || kiwifyAssinatura || kiwifyProdutoId) {
-      setErrosDoServidor({ ...porCampo, link: doLink, inclui: doQueInclui, kiwifyAssinatura, kiwifyProdutoId });
-      return;
-    }
-    setErro(e);
-  };
-
-  const salvar = () => {
-    setTentou(true);
-    if (problema || centavos === null || !minimo.ok || linkLido.erro || erroDoQueInclui(incluiTreino, incluiDieta) || kiwify.erro) return;
-    setEnviando(true);
-    setErro(null);
-    setErrosDoServidor({});
-    // O `PUT` substitui inteiro: os campos opcionais vão sempre (mínimo e regra nulos fora do plano mensal; o link nulo apaga).
-    const corpo = {
-      nome: nome.trim(), valorCentavos: centavos, periodicidade, tempoMinimoMeses: minimo.tempoMinimoMeses, regraDeSaida: minimo.regraDeSaida,
-      linkDePagamento: linkLido.valor, incluiTreino, incluiDieta, mostrarNaInscricao: naInscricao, kiwifyAssinatura: kiwify.kiwifyAssinatura, kiwifyProdutoId: kiwify.kiwifyProdutoId,
-      versao: plano?.versao ?? null,
-    };
-    (plano ? alterarPlanoComercial(plano.id, corpo) : criarPlanoComercial(corpo)).then(
-      () => terminar(plano ? 'Plano salvo.' : 'Plano criado.'),
-      falhar,
-    );
-  };
-
-  const arquivar = () => {
-    if (!plano) return;
-    setEnviando(true);
-    setErro(null);
-    arquivarPlanoComercial(plano.id, plano.versao).then(() => terminar('Plano arquivado.'), falhar);
-  };
-
   return (
-    <Folha visivel titulo={plano ? (editavel ? 'Editar plano' : 'Plano') : 'Novo plano'} aoFechar={aoFechar}
-      rodape={editavel ? (
-        <LinhaDeAcoes alinhar="fim">
-          {plano ? <Botao rotulo="Arquivar" tipo="perigoTexto" aoTocar={() => { setErro(null); setArquivando(true); }} desabilitado={enviando} /> : null}
-          <Botao rotulo={plano ? 'Salvar plano' : 'Criar plano'} aoTocar={salvar} carregando={enviando} />
-        </LinhaDeAcoes>
-      ) : undefined}>
-      <View style={{ gap: espaco(1.5) }}>
-        {plano?.arquivado ? <Texto variante="suave">Plano arquivado: não aceita novas contratações nem edição.</Texto> : null}
-        {editavel ? (
-          <Campo rotulo="Nome do plano" valor={nome} aoMudar={setNome} maxLength={LIMITES.nomeDoPlano}
-            erro={tentou && !nome.trim() ? 'Informe o nome do plano.' : null} />
-        ) : <CampoLeitura rotulo="Nome do plano" valor={plano?.nome} />}
-        {editavel ? (
-          <>
-            <View role="group" aria-label="O que inclui" style={estilos.grupo}>
-              {/* Mesmo rótulo dos campos (cor do texto): o grupo não pode parecer mais fraco que os itens dele. */}
-              <Texto variante="rotulo" cor={cores.texto}>O que inclui</Texto>
-              <Interruptor rotulo="Treino" valor={incluiTreino} aoMudar={alternarInclui(setIncluiTreino)} />
-              <Interruptor rotulo="Dieta" valor={incluiDieta} aoMudar={alternarInclui(setIncluiDieta)} />
-              {erroDoGrupo ? <MensagemDeErro erro={erroDoGrupo} /> : <Texto variante="pequeno">{AJUDA_DO_QUE_INCLUI}</Texto>}
-            </View>
-            <CampoMoeda mascara rotulo="Valor" texto={valor} aoMudar={setValor} erro={tentou && centavos === null ? 'Informe um valor maior que zero, por exemplo 150,00.' : null}
-              ajuda="Valor de cada cobrança do plano. Na ficha do aluno dá para combinar outro valor, com o motivo." />
-            <Escolha rotulo="Periodicidade" opcoes={OPCOES_DE_PERIODICIDADE.map((o) => ({ valor: o.valor, rotulo: o.rotulo }))} valor={periodicidade} aoMudar={setPeriodicidade} />
-            {perdeMinimo ? <Texto variante="pequeno">Tempo mínimo e regra de saída valem só no plano mensal: ao salvar com outra periodicidade, eles são apagados.</Texto> : null}
-            {comMinimo ? (
-              <>
-                <Campo numerico rotulo="Tempo mínimo (meses)" valor={tempoMinimo} aoMudar={(t) => { setTempoMinimo(t.replace(/\D/g, '')); setErrosDoServidor((e) => ({ ...e, tempoMinimo: undefined })); }}
-                  keyboardType="number-pad" inputMode="numeric" maxLength={2} placeholder="Sem mínimo" erro={errosDoMinimo.tempoMinimo ?? null}
-                  ajuda="De 1 a 60. Em branco, o plano não tem mínimo. Vale para as contratações feitas depois." />
-                <Campo rotulo="Regra de saída" valor={regraDeSaida} aoMudar={(t) => { setRegraDeSaida(t); setErrosDoServidor((e) => ({ ...e, regraDeSaida: undefined })); }}
-                  linhas={3} maxLength={REGRA_DE_SAIDA_MAXIMA} erro={errosDoMinimo.regraDeSaida ?? null}
-                  ajuda="Lembrete do que o contrato diz sobre sair antes do mínimo. Aparece só para a equipe, ao encerrar o plano; o app não calcula multa." />
-              </>
-            ) : null}
-            {/* Depois da periodicidade, de que ele depende (só mensal), e antes do link: as duas formas de cobrar o plano. */}
-            {kiwifyHabilitada ? (
-              <KiwifyNoPlano periodicidade={periodicidade} ligado={kiwifyLigado} perde={perdeAKiwify(plano, periodicidade)}
-                aoMudarLigado={(v) => { setKiwifyLigado(v); setErrosDoServidor((e) => ({ ...e, kiwifyAssinatura: undefined, kiwifyProdutoId: undefined })); }}
-                produto={produtoKiwify} aoMudarProduto={(t) => { setProdutoKiwify(t); setErrosDoServidor((e) => ({ ...e, kiwifyProdutoId: undefined })); }}
-                erroDoProduto={errosDoServidor.kiwifyProdutoId ?? (tentou ? kiwify.erro : null)} erroDaAssinatura={errosDoServidor.kiwifyAssinatura ?? null} />
-            ) : null}
-            <Campo rotulo="Link de pagamento (opcional)" valor={link} aoMudar={(t) => { setLink(t); setErrosDoServidor((e) => ({ ...e, link: undefined })); }}
-              erro={erroDoLink} maxLength={LINK_DO_PLANO_MAXIMO} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false}
-              placeholder="https://" ajuda={AJUDA_DO_LINK} />
-            <Interruptor rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={naInscricao} aoMudar={setNaInscricao} ajuda={AJUDA_MOSTRAR_NA_INSCRICAO} />
-          </>
-        ) : (
-          <>
-            {textoDoQueInclui(plano) ? <CampoLeitura rotulo="O que inclui" valor={textoDoQueInclui(plano)} /> : null}
-            <CamposEmLinha>
-              <CampoLeitura rotulo="Valor" valor={centavosParaTela(plano?.valorCentavos)} numerico />
-              <CampoLeitura rotulo="Periodicidade" valor={rotuloDaPeriodicidade(plano?.periodicidade)} />
-            </CamposEmLinha>
-            {plano && planoPodeTerMinimo(plano.periodicidade) ? (
-              <>
-                <CampoLeitura rotulo="Tempo mínimo" valor={textoDoMinimoDoPlano(plano) ?? 'Sem mínimo'} />
-                {plano.regraDeSaida ? <CampoLeitura rotulo="Regra de saída" valor={plano.regraDeSaida} /> : null}
-              </>
-            ) : null}
-            {kiwifyHabilitada && plano?.kiwifyAssinatura ? <CampoLeitura rotulo={ROTULO_DO_PRODUTO} valor={plano.kiwifyProdutoId} /> : null}
-            {plano?.linkDePagamento ? <CampoLeitura rotulo="Link de pagamento" valor={plano.linkDePagamento} /> : null}
-            {plano ? <CampoLeitura rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={apareceNaInscricao(plano) ? 'Sim, aparece nos links de inscrição' : 'Não, plano interno'} /> : null}
-          </>
-        )}
-        {tentou && problema && centavos !== null && nome.trim() ? <MensagemErro texto={problema} /> : null}
-        {erro && !arquivando ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
+    <View style={estilos.celula}>
+      <Texto variante="rotulo" cor={p.arquivado ? cores.textoSuave : cores.texto}>{p.nome}</Texto>
+      <View style={estilos.selos}>
+        {chipsDoQueInclui(p).map((c) => <Selo key={c} texto={c} tipo="neutro" />)}
+        {p.arquivado ? <Selo texto="Arquivado" tipo="neutro" /> : null}
       </View>
-      <PainelConfirmacao visivel={arquivando} titulo="Arquivar este plano?"
-        mensagem="O plano deixa de aparecer para novas contratações. Quem já contratou continua com as cobranças que já existem."
-        rotuloConfirmar="Arquivar plano" rotuloCancelar="Voltar" perigo carregando={enviando}
-        aoConfirmar={arquivar} aoCancelar={() => setArquivando(false)}>
-        {erro && arquivando ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-      </PainelConfirmacao>
-    </Folha>
+    </View>
   );
 }
 
-const COM_LINK = 'Com link de pagamento';
-const AJUDA_DO_LINK =
-  'Para quem cobra por outra plataforma. O aluno abre este link no "Pagar" das mensalidades do plano, com "Link de pagamento próprio" ligado em Recebimento. Em branco, sem link.';
+/** Espaços sem quebra: na tabela apertada (Configurações em 1280) "≈ R$ 18,75/mês" e "Sem mínimo" não partem no meio. */
+const semQuebra = (t: string) => t.replace(/ /g, '\u00A0');
+/** No valor, o dinheiro ("R$ 225,00", "≈ R$ 18,75") fica inteiro; a linha pode quebrar antes do período ("/ ano", "/mês"). */
+const semQuebrarValor = (t: string) => t.replace(/^(≈ )?R\$ /, (m) => m.replace(/ /g, '\u00A0')).replace(/\/mês$/, '\u200B/mês');
+
+/** Valor em reais: a fonte do app com algarismos tabulares (nunca a mono). */
+function Numero({ apagado, children }: { apagado: boolean; children: string }) {
+  const { cores } = useTema();
+  return <Texto cor={apagado ? cores.textoSuave : undefined} style={estilos.tabular}>{children}</Texto>;
+}
+
+function SeloDaInscricao({ plano }: { plano: PlanoResponse }) {
+  const s = seloDoPlanoNaInscricao(plano);
+  return <View style={estilos.inicio}><Selo texto={s.texto} tipo={plano.arquivado ? 'neutro' : s.tipo} ponto={!plano.arquivado && s.tipo === 'sucesso'} /></View>;
+}
+
+/** "Com link" e, com a Kiwify ligada, a assinatura por ela; nenhum dos dois, "—". */
+function SelosDoPagamento({ plano: p, kiwify }: { plano: PlanoResponse; kiwify: boolean }) {
+  const selos: ReactNode[] = [];
+  if (p.linkDePagamento) selos.push(<Selo key="link" texto="Com link" tipo="neutro" Icone={Link2} />);
+  if (kiwify && p.kiwifyAssinatura) selos.push(<Selo key="kiwify" texto={TEXTO_DO_PLANO_KIWIFY} tipo="neutro" />);
+  return selos.length ? <View style={estilos.selos}>{selos}</View> : <Texto variante="suave">—</Texto>;
+}
+
+/** O ⋯ da linha: Editar e Arquivar (o plano arquivado só abre, pela linha: não há como desarquivar). */
+function MenuDoPlano({ plano, aoEditar, aoArquivar }: { plano: PlanoResponse; aoEditar: () => void; aoArquivar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  if (plano.arquivado) return null;
+  return (
+    <>
+      <IconeBotao Icone={Ellipsis} rotulo={`Ações do plano ${plano.nome}`} aoTocar={() => setAberto(true)} />
+      {aberto ? (
+        <FolhaDeAcoes titulo={plano.nome} aoFechar={() => setAberto(false)} acoes={[
+          { rotulo: 'Editar', Icone: Pencil, aoTocar: () => depoisDoMenu(aoEditar) },
+          { rotulo: 'Arquivar', detalhe: 'Sai das novas contratações; quem já contratou continua.', Icone: Archive, perigo: true, aoTocar: () => depoisDoMenu(aoArquivar) },
+        ]} />
+      ) : null}
+    </>
+  );
+}
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(2) },
-  // Mais junto que o espaço entre campos (1,5): os dois interruptores, a ajuda e o erro são um grupo só.
-  grupo: { gap: espaco(0.5) },
-  nome: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
-  encolher: { flexShrink: 1 },
-  plano: { gap: espaco(1), padding: espaco(2), borderRadius: RAIO, flexGrow: 1 },
-  preco: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
-  selosDoPlano: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  barra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1) },
+  contagem: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  celula: { gap: espaco(0.5) },
+  selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.5) },
+  tabular: { fontVariant: ['tabular-nums'] },
+  inicio: { alignItems: 'flex-start' },
+  vazio: { gap: espaco(2) },
+  porCima: { zIndex: 10 },
 });

@@ -36,11 +36,16 @@ export function conteudoDaJanela(lista: readonly Novidade[], estado: EstadoConhe
 export const janelaDeveAbrir = (lista: readonly Novidade[], estado: EstadoConhecido | null): boolean =>
   !!estado && !estado.adiadoHoje && conteudoDaJanela(lista, estado).destaques.length > 0;
 
-/** "e mais 3 melhorias e correções" (a linha do fim da janela, que leva à página). */
-export const textoDasOutras = (n: number): string => (n === 1 ? 'E mais 1 melhoria ou correção' : `E mais ${n} melhorias e correções`);
+/** "+3 melhorias e correções" (o cartão do fim da janela, que leva à página filtrada em "Só não vistas"). */
+export const textoDasOutras = (n: number): string => (n === 1 ? '+1 melhoria ou correção' : `+${n} melhorias e correções`);
 
-export type OrdemDaJanela = 'recente' | 'antiga';
-export const naOrdem = (lista: readonly Novidade[], ordem: OrdemDaJanela): Novidade[] => (ordem === 'recente' ? [...lista] : [...lista].reverse());
+/** A página com o filtro "Só não vistas" já ligado (o cartão "+N" da janela de entrada abre aqui). */
+export const ROTA_DAS_NAO_VISTAS = '/treinador/novidades?filtro=nao-vistas';
+/** Valor do `?filtro=` que liga "Só não vistas". */
+export const FILTRO_NAO_VISTAS = 'nao-vistas';
+
+/** Bolinha ativa da navegação da janela: o índice vai de 0 a `total - 1` e nunca sai disso (seta, bolinha e teclado usam). */
+export const irPara = (indice: number, total: number): number => Math.max(0, Math.min(total - 1, indice));
 
 export const ROTULO_DO_TIPO: Record<TipoDaNovidade, string> = { novidade: 'Novidade', melhoria: 'Melhoria', correcao: 'Correção' };
 
@@ -61,15 +66,30 @@ export function porMes(lista: readonly Novidade[]): { chave: string; rotulo: str
   return grupos;
 }
 
-export interface FiltroDasNovidades { tipo: TipoDaNovidade | null; area: string | null }
-export const SEM_FILTRO: FiltroDasNovidades = { tipo: null, area: null };
+const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
-/** Busca sem acento nem caixa no título, resumo, área e corpo; tipo e área exatos. */
-export function filtrar(lista: readonly Novidade[], filtro: FiltroDasNovidades, busca: string): Novidade[] {
+/** "2026-12-14" → "14/12, seg" (a data do cabeçalho do cartão; pela string e `Date.UTC`: o dia da semana não depende do fuso). */
+export function dataComSemana(data: string): string {
+  const [a, m, d] = [Number(data.slice(0, 4)), Number(data.slice(5, 7)), Number(data.slice(8, 10))];
+  return `${data.slice(8, 10)}/${data.slice(5, 7)}, ${DIAS_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}`;
+}
+
+export interface FiltroDasNovidades { tipo: TipoDaNovidade | null; area: string | null; soNaoVistas: boolean }
+export const SEM_FILTRO: FiltroDasNovidades = { tipo: null, area: null, soNaoVistas: false };
+export const filtroAtivo = (f: FiltroDasNovidades): boolean => !!f.tipo || !!f.area || f.soNaoVistas;
+
+/**
+ * Busca sem acento nem caixa no título, resumo, área e corpo; tipo e área exatos. `naoVistas` é a foto dos ids não vistos
+ * de quando "Só não vistas" foi ligado: com ela o item some do filtro só quando a pessoa o liga de novo, não no instante em
+ * que aparece na tela e conta como visto (senão a lista encolheria enquanto se rola). Sem a foto (estado do servidor ainda
+ * desconhecido), o "Só não vistas" não filtra nada.
+ */
+export function filtrar(lista: readonly Novidade[], filtro: FiltroDasNovidades, busca: string, naoVistas: ReadonlySet<string> | null = null): Novidade[] {
   const termos = semAcento(busca).split(/\s+/).filter(Boolean);
   return lista.filter((n) => {
     if (filtro.tipo && n.tipo !== filtro.tipo) return false;
     if (filtro.area && n.area !== filtro.area) return false;
+    if (filtro.soNaoVistas && naoVistas && !naoVistas.has(n.id)) return false;
     if (!termos.length) return true;
     const texto = semAcento(`${n.titulo} ${n.resumo} ${n.area} ${n.corpo}`);
     return termos.every((t) => texto.includes(t));
@@ -80,11 +100,82 @@ export function filtrar(lista: readonly Novidade[], filtro: FiltroDasNovidades, 
 export const areasDa = (lista: readonly Novidade[]): string[] =>
   [...new Set(lista.map((n) => n.area))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
-export function chipsDoFiltro(filtro: FiltroDasNovidades): { chave: 'tipo' | 'area'; texto: string }[] {
+/**
+ * As áreas do filtro: só as que trazem pelo menos uma novidade (com a busca e os outros filtros valendo), da maior contagem para
+ * a menor (empate: ordem alfabética); a área escolhida fica sempre, para dar para desligar. `todas` mostra também as com zero.
+ */
+export function areasDoFiltro(areas: readonly string[], contagens: Record<string, number>, escolhida: string | null, todas: boolean): string[] {
+  const total = (a: string) => contagens[a] ?? 0;
+  return areas
+    .filter((a) => todas || total(a) > 0 || a === escolhida)
+    .sort((x, y) => total(y) - total(x) || x.localeCompare(y, 'pt-BR'));
+}
+
+/** "Por área" do mês (`AAAA-MM`): só as áreas com itens nele, da maior contagem para a menor. */
+export function areasDoMes(lista: readonly Novidade[], mes: string): { area: string; total: number }[] {
+  const porArea = new Map<string, number>();
+  for (const n of lista) if (n.data.startsWith(mes)) porArea.set(n.area, (porArea.get(n.area) ?? 0) + 1);
+  return [...porArea].map(([area, total]) => ({ area, total })).sort((x, y) => y.total - x.total || x.area.localeCompare(y.area, 'pt-BR'));
+}
+
+export function chipsDoFiltro(filtro: FiltroDasNovidades): { chave: 'tipo' | 'area' | 'soNaoVistas'; texto: string }[] {
   return [
     ...(filtro.tipo ? [{ chave: 'tipo' as const, texto: `Tipo: ${ROTULO_DO_TIPO[filtro.tipo]}` }] : []),
     ...(filtro.area ? [{ chave: 'area' as const, texto: `Área: ${filtro.area}` }] : []),
+    ...(filtro.soNaoVistas ? [{ chave: 'soNaoVistas' as const, texto: 'Só não vistas' }] : []),
   ];
+}
+
+/** Quantas novidades cada opção do filtro lateral traria, com a busca e os OUTROS filtros valendo (a própria faceta não conta). */
+export function contagensDoFiltro(lista: readonly Novidade[], filtro: FiltroDasNovidades, busca: string, naoVistas: ReadonlySet<string> | null): {
+  tipos: Record<TipoDaNovidade, number>; areas: Record<string, number>; naoVistas: number;
+} {
+  const quantas = (f: FiltroDasNovidades) => filtrar(lista, f, busca, naoVistas).length;
+  return {
+    tipos: { novidade: quantas({ ...filtro, tipo: 'novidade' }), melhoria: quantas({ ...filtro, tipo: 'melhoria' }), correcao: quantas({ ...filtro, tipo: 'correcao' }) },
+    areas: Object.fromEntries(areasDa(lista).map((a) => [a, quantas({ ...filtro, area: a })])),
+    naoVistas: quantas({ ...filtro, soNaoVistas: true }),
+  };
+}
+
+/** "Neste mês": as novidades do mês (`AAAA-MM`) por tipo. */
+export function resumoDoMes(lista: readonly Novidade[], mes: string): Record<TipoDaNovidade, number> {
+  const doMes = lista.filter((n) => n.data.startsWith(mes));
+  return { novidade: doMes.filter((n) => n.tipo === 'novidade').length, melhoria: doMes.filter((n) => n.tipo === 'melhoria').length, correcao: doMes.filter((n) => n.tipo === 'correcao').length };
+}
+
+/** O mês de hoje em Brasília (`AAAA-MM`), o do cartão "Neste mês". */
+export const mesDeHoje = (agora: Date = new Date()): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(agora).slice(0, 7);
+
+/** Textos do resumo: "3 novidades", "1 melhoria", "0 correções". */
+export const PLURAL_DO_TIPO: Record<TipoDaNovidade, { um: string; varios: string }> = {
+  novidade: { um: 'novidade', varios: 'novidades' }, melhoria: { um: 'melhoria', varios: 'melhorias' }, correcao: { um: 'correção', varios: 'correções' },
+};
+
+/**
+ * Arranjo da página, medido na largura útil da `Tela`: ocupa a largura toda, sem esticar o texto. `completo`: filtros (260,
+ * na lateral esquerda) | feed em grade (o que sobrar) | resumo (280, na lateral direita); `filtros`: filtros | feed, com o
+ * "Neste mês" no topo do feed; `estreito`: só o feed, com o botão "Filtros" no topo. Cada cartão da grade fica entre 500 e
+ * 720: as colunas são as que cabem com 500 (até 4); o que sobra das colunas cheias vira largura do cartão, no máximo 720.
+ */
+export const LARGURA_DOS_FILTROS = 260;
+export const LARGURA_DO_RESUMO = 280;
+export const VAO_DAS_COLUNAS = 32;
+export const CARTAO_MINIMO = 500;
+export const CARTAO_MAXIMO = 720;
+export const VAO_DA_GRADE = 24;
+export const COLUNAS_MAXIMAS = 4;
+
+export interface ArranjoDasNovidades { arranjo: 'estreito' | 'filtros' | 'completo'; feed: number; colunas: number }
+
+export function arranjoDasNovidades(largura: number): ArranjoDasNovidades {
+  const util = Math.max(0, Math.floor(largura));
+  const comFiltros = util - LARGURA_DOS_FILTROS - VAO_DAS_COLUNAS;
+  const comTudo = comFiltros - LARGURA_DO_RESUMO - VAO_DAS_COLUNAS;
+  const colunasDe = (feed: number) => Math.max(1, Math.min(COLUNAS_MAXIMAS, Math.floor((feed + VAO_DA_GRADE) / (CARTAO_MINIMO + VAO_DA_GRADE))));
+  if (comTudo >= CARTAO_MINIMO) return { arranjo: 'completo', feed: comTudo, colunas: colunasDe(comTudo) };
+  if (comFiltros >= CARTAO_MINIMO) return { arranjo: 'filtros', feed: comFiltros, colunas: colunasDe(comFiltros) };
+  return { arranjo: 'estreito', feed: util, colunas: 1 };
 }
 
 /** "08/12/2026 · Treino" (a linha de metadados do item). */

@@ -16,8 +16,8 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
-import { useCarregar } from '../ui/useCarregar';
 import { FolhaTreinoConcluido } from './treinoConcluido/FolhaTreinoConcluido';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Dias para trás na lista (hoje incluído): duas semanas, o padrão da rota. */
 const DIAS = 14;
@@ -31,12 +31,17 @@ const DIAS = 14;
  * `REGISTRO_LER` e a chave do retorno. Sem treino na janela, o vazio do padrão dos cartões (ícone e texto, 11/12) no corpo;
  * `esticar` (o último de uma pilha do Acompanhamento) cresce até a base, com a lista no topo e o vazio no meio da sobra.
  */
+/** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
+export function consultaDosTreinosConcluidos(alunoId: string) {
+  const hoje = hojeIso();
+  return { hoje, chave: `treinos-concluidos:${alunoId}:${hoje}`, buscar: () => sessoesConcluidasDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje) };
+}
+
 export function CartaoTreinosConcluidos({ alunoId, esticar }: { alunoId: string; esticar?: boolean }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
-  const hoje = hojeIso();
-  const { dados, erro, recarregar, definir } = useCarregar(`treinos-concluidos:${alunoId}:${hoje}`,
-    () => sessoesConcluidasDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS - 1)), hoje));
+  const consulta = consultaDosTreinosConcluidos(alunoId);
+  const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   const [salvando, setSalvando] = useState<string | null>(null);
   const [aberto, setAberto] = useState<SessaoConcluidaDoServidor | null>(null);
   const reagir = pode('REGISTRO_REAGIR');

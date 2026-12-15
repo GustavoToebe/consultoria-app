@@ -42,10 +42,11 @@ describe('perguntar o plano', () => {
 });
 
 describe('plano interno', () => {
-  it('ausente aparece; `false` leva o selo neutro "Só interno"', () => {
+  it('ausente aparece ("Na inscrição", verde); `false` leva o selo neutro "Interno"', () => {
     expect(apareceNaInscricao({})).toBe(true);
     expect(apareceNaInscricao({ mostrarNaInscricao: false })).toBe(false);
-    expect(seloDoPlanoNaInscricao({ mostrarNaInscricao: true })).toBeNull();
-    expect(seloDoPlanoNaInscricao({ mostrarNaInscricao: false })).toEqual({ texto: 'Só interno', tipo: 'neutro' });
+    expect(seloDoPlanoNaInscricao({ mostrarNaInscricao: true })).toEqual({ texto: 'Na inscrição', tipo: 'sucesso' });
+    expect(seloDoPlanoNaInscricao({})).toEqual({ texto: 'Na inscrição', tipo: 'sucesso' });
+    expect(seloDoPlanoNaInscricao({ mostrarNaInscricao: false })).toEqual({ texto: 'Interno', tipo: 'neutro' });
   });
 });

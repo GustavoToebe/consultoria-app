@@ -605,22 +605,58 @@ export function textoDaAgua(litros: number | null | undefined): string | null {
   return `${numeroParaTela(litros, 1)} L por dia`;
 }
 
+/**
+ * O item fica fora de alguma soma do total (falta kcal, proteína, carboidrato ou gordura): a regra única da marca "sem
+ * valor" na linha do editor, do chip da refeição e do aviso do Total do dia (14/12). Só a fibra faltando não conta.
+ */
+export const itemSemValor = (item: Pick<ItemDieta, Macro> & Partial<Pick<ItemDieta, 'fibra'>>): boolean => MACROS.some((m) => item[m] === null || item[m] === undefined);
+
+/** Tem kcal e os três macros, mas não a fibra: a linha não marca, só a célula da fibra explica (quase todo alimento vem assim). */
+export const soFaltaFibra = (item: Pick<ItemDieta, Macro | 'fibra'>): boolean => !itemSemValor(item) && (item.fibra === null || item.fibra === undefined);
+
 /** Item da opção A que deixa o total do dia incompleto (algum valor vazio): onde ele está, para o editor levar até lá. */
 export interface ItemSemValor {
   refeicaoUid: string;
   itemUid: string;
   nome: string;
+  /** "Lanche da manhã"; sem nome, "Refeição N" (o mesmo texto do cartão). */
+  refeicao: string;
+  /** "opção A" quando a refeição tem mais de uma opção (o aviso distingue "Almoço · opção A"); senão `null`. */
+  opcao: string | null;
 }
 
 /**
- * Itens que fazem o "Total do dia" ficar "—": só a opção A de cada refeição entra no total (`totalDoDia`), então só ela
- * é conferida. O editor diz quantos são e leva ao primeiro, em vez de mostrar "— g de proteína" sem explicar.
+ * Itens que fazem o "Total do dia" ficar parcial: só a opção A de cada refeição entra no total (`totalDoDia`), então só
+ * ela é conferida. O editor lista cada um ("Frutas · Lanche da manhã") e leva até ele.
  */
 export function itensSemValorNoTotal(fonte: Refeicao[] | ConteudoDieta): ItemSemValor[] {
   const refeicoes = Array.isArray(fonte) ? fonte : fonte.refeicoes;
-  return refeicoes.flatMap((r) => (r.opcoes[0]?.itens ?? [])
-    .filter((i) => MACROS.some((m) => i[m] === null || i[m] === undefined))
-    .map((i) => ({ refeicaoUid: r.uid, itemUid: i.uid, nome: i.nome })));
+  return refeicoes.flatMap((r, ri) => (r.opcoes[0]?.itens ?? [])
+    .filter(itemSemValor)
+    .map((i) => ({ refeicaoUid: r.uid, itemUid: i.uid, nome: i.nome, refeicao: r.nome.trim() || `Refeição ${ri + 1}`,
+      opcao: r.opcoes.length > 1 ? opcaoNaFrase(r.opcoes[0].rotulo) : null })));
+}
+
+/** Quantos links o aviso do Total do dia mostra; o resto vira "e mais N". */
+export const LINKS_DO_AVISO = 5;
+
+/**
+ * Os links do aviso, refeição primeiro (15/12: é ela que distingue dois "Legumes…"): `onde` = "Almoço" ou "Almoço · opção A",
+ * `alimento` (sem nome, "Item sem nome") e `texto` = "Almoço · Legumes" para a dica e o leitor; e quantos ficaram de fora.
+ */
+export function linksDoAviso(itens: ItemSemValor[], maximo = LINKS_DO_AVISO): { links: (ItemSemValor & { onde: string; alimento: string; texto: string })[]; mais: number } {
+  const links = itens.slice(0, maximo).map((i) => {
+    const onde = i.opcao ? `${i.refeicao} · ${i.opcao}` : i.refeicao;
+    const alimento = i.nome.trim() || 'Item sem nome';
+    return { ...i, onde, alimento, texto: `${onde} · ${alimento}` };
+  });
+  return { links, mais: Math.max(0, itens.length - maximo) };
+}
+
+/** O chip da refeição: "parcial · 1 item sem valor"; sem nenhum valor somado (só itens sem valor), "2 itens sem valor". */
+export function textoDoChipSemValor(n: number, parcial: boolean): string {
+  const itens = `${n} ${n === 1 ? 'item' : 'itens'} sem valor`;
+  return parcial ? `parcial · ${itens}` : itens;
 }
 
 /** "Proteína 180,2 g"; sem valor, só "Proteína —" (valor ausente não leva unidade). */

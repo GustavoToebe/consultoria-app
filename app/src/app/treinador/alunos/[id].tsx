@@ -1,7 +1,7 @@
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, UserCheck, UserMinus } from 'lucide-react-native';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
@@ -47,9 +47,13 @@ import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { depoisDeFecharAsFolhas, usePassoNoHistorico } from '../../../ui/historicoDasFolhas';
 import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
-import { PilhasEquilibradas } from '../../../ui/PilhasEquilibradas';
+import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
-import { useCarregar } from '../../../ui/useCarregar';
+import { useRolagem } from '../../../ui/RolagemComTopo';
+import { esquecerDaSessao } from '../../../ui/cacheDaSessao';
+import { envelhecerFichaAoChegar, useCarregarDaFicha } from '../../../treinador/cacheDaFicha';
+import { ORDEM_DO_PRE_CARREGAMENTO, preCarregarBlocosDaFicha } from '../../../treinador/preCarregarDaFicha';
+import { chaveDoAluno } from '../../../treinador/plano/cacheDosPlanos';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 
 /**
@@ -61,9 +65,12 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
  * `?secao=trocas` (as trocas do Início) faz o mesmo com o cartão das trocas, na aba Acompanhamento.
  * Ações raras (inativar, exportar, anonimizar) ficam no menu ⋯ do cabeçalho, fora das abas.
  */
+/** Quanto a aba aberta espera antes de pré-carregar as outras (a dela vai primeiro na rede). */
+const ESPERA_DO_PRE_CARREGAMENTO = 800;
+
 export default function FichaAluno() {
-  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId } = useLocalSearchParams<{
-    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string;
+  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
+    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
   }>();
   const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
   const { confirmar } = useSaidaGuardada();
@@ -71,14 +78,28 @@ export default function FichaAluno() {
   const visiveis = abasVisiveis(contexto);
   // `?editar=1` e `?pastaId=` mandam na aba até saírem do endereço (quem os consome grava a aba junto, para não voltar ao Resumo).
   const aba: AbaDaFicha = abaParaEditar(editar) ?? abaParaPasta(pastaId) ?? abaDaUrl(abaPedida, visiveis);
-  const { dados: alunoDaApi, erro, carregando, recarregar, definir } = useCarregar(id ?? null, (i) => buscarAluno(i));
+  // O aluno pelo cache da ficha (texto D, 15/12; a mesma chave dos editores do plano): voltar à ficha mostra na hora.
+  const { dados: alunoDaApi, erro, carregando, recarregar, definir: definirNoCache } = useCarregarDaFicha(id ? chaveDoAluno(id) : null, () => buscarAluno(id!));
+  // A meta do peso vai em cada registro da lista de pesos: salvar outra meta faz o cartão (remontado pela `key`) buscar de
+  // novo em vez de ler o guardado com as cores de antes.
+  const definir = (novo: AlunoDetalhe) => {
+    if (id && novo.metaDoPeso !== alunoDaApi?.metaDoPeso) esquecerDaSessao(`peso:${id}`);
+    definirNoCache(novo);
+  };
   // Sem `FINANCEIRO_LER` o atraso não aparece: o `ATRASO` vira `MANUAL` aqui, antes de qualquer cartão, selo ou ação.
   const veFinanceiro = pode('FINANCEIRO_LER');
   const aluno = useMemo(() => (alunoDaApi ? comMotivoVisivel(alunoDaApi, veFinanceiro) : alunoDaApi), [alunoDaApi, veFinanceiro]);
   // Ciclo padrão da consultoria (V009). Quem não pode ler a consultoria fica só com o do aluno.
-  const padrao = useCarregar('consultoria-ciclo', () => buscarConsultoria().then((c) => c.diasAtualizacaoPadrao ?? null, () => null)).dados ?? null;
+  // A meta do peso padrão vem na mesma resposta: os Dados do aluno dizem qual é o "Padrão da consultoria" (texto B, 14/12).
+  const daConsultoria = useCarregarDaFicha('consultoria-ciclo', () => buscarConsultoria().then((c) => ({ dias: c.diasAtualizacaoPadrao ?? null, meta: c.metaDoPeso ?? null }), () => null)).dados ?? null;
+  const padrao = daConsultoria?.dias ?? null;
   // Finalizar uma pasta ou aplicar uma alteração da anamnese pode gravar peso: o cartão de peso é remontado para buscar de novo.
-  const [geracaoPeso, setGeracaoPeso] = useState(0);
+  const [geracaoPeso, setGeracaoPesoNoEstado] = useState(0);
+  // O peso novo vale também para o guardado da ficha: sem esquecer, o cartão remontado leria o de antes (cache, 15/12).
+  const setGeracaoPeso = (mudar: (g: number) => number) => {
+    if (id) esquecerDaSessao(`peso:${id}`);
+    setGeracaoPesoNoEstado(mudar);
+  };
   // Mudou alguma pasta (aqui ou pelo resumo): resumo, frequência e lista de pastas buscam de novo.
   const [geracaoPastas, setGeracaoPastas] = useState(0);
   const mudouPastas = () => setGeracaoPastas((g) => g + 1);
@@ -146,6 +167,22 @@ export default function FichaAluno() {
       depoisDeFecharAsFolhas(() => router.setParams({ aba: valor }));
     });
   };
+  // Texto D (15/12): 800 ms depois de o aluno chegar, as outras abas vêm para o cache da ficha (Planos e Acompanhamento
+  // primeiro); a troca mostra na hora. Uma vez por aluno (trocar de aba rápido não adia); a aba e a permissão de agora ficam
+  // numa ref.
+  // Antes de os cartões lerem o cache (o inicializador roda no primeiro desenho, antes dos filhos): chegar à ficha revalida.
+  useState(() => { if (id) envelhecerFichaAoChegar(id); return null; });
+  const paraPreCarregar = useRef({ visiveis, contexto, pode, aba });
+  useEffect(() => { paraPreCarregar.current = { visiveis, contexto, pode, aba }; });
+  const alunoCarregado = aluno?.id ?? null;
+  useEffect(() => {
+    if (!alunoCarregado) return;
+    const relogio = setTimeout(() => {
+      const { visiveis: abas, contexto: ctx, pode: podeAgora, aba: aberta } = paraPreCarregar.current;
+      for (const t of ORDEM_DO_PRE_CARREGAMENTO) if (t !== aberta && abas.includes(t)) preCarregarBlocosDaFicha(blocosDaAba(t, ctx), alunoCarregado, podeAgora);
+    }, ESPERA_DO_PRE_CARREGAMENTO);
+    return () => clearTimeout(relogio);
+  }, [alunoCarregado]);
   // `?gerarContrato=1` (ex.: vindo de Nova Contratação) abre a geração na aba Contratos e limpa o param do endereço.
   const [pedidoDeContrato, setPedidoDeContrato] = useState<{ vez: number; contratacaoId: string | null }>({ vez: 0, contratacaoId: null });
   useEffect(() => {
@@ -211,7 +248,7 @@ export default function FichaAluno() {
       case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).
-      case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
+      case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} metaPadrao={daConsultoria?.meta ?? null} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
       // Bloco próprio (guia de 11/11, pág. 34; compacto desde 23/11): situação, conta vinculada e as formas de dar o acesso.
       case 'acessoAoApp':
         return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
@@ -222,7 +259,7 @@ export default function FichaAluno() {
       // Contrato digital (aba Contratos): modelos e PDFs gerados para o aluno assinar.
       case 'contratos':
         return <CartaoContratos alunoId={a.id} alunoNome={a.nome} dataNascimento={a.dataNascimento} ativo={a.ativo} anonimizado={a.anonimizado}
-          pedidoDeGeracao={pedidoDeContrato} />;
+          pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
       // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.
@@ -242,11 +279,17 @@ export default function FichaAluno() {
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas quando cada uma tem 1000 px (2560 em diante), equilibradas
-    // pela altura medida (Evolução 28/11; Acompanhamento 11/12): o 1º e o 2º abrem as pilhas, os outros vão à mais baixa e o
-    // último de cada uma estica; cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
+    // pela altura medida (Evolução 28/11; Acompanhamento 11/12).
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
       : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
-    if (pilhas) return <PilhasEquilibradas key={`${aba}:${a.id}`} blocos={pilhas} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
+    // Texto B (14/12): alvenaria pela altura medida (`ColunasMedidas`): a distribuição é a que deixa as duas colunas terminarem
+    // mais perto, congelada por largura; só o cartão sozinho numa coluna estica (`ateABase`) e, com dois ou mais, a diferença fica
+    // no fim da coluna (15/12). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
+    // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
+    if (pilhas) {
+      return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
+        pecas={pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
+    }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
       <>
@@ -267,14 +310,17 @@ export default function FichaAluno() {
 
   return (
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
+      <RolagemPorAba aba={aba} />
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
+        aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
         foto={aluno ? (
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
             folhaAberta={folhaDaFoto} aoMudarFolha={setFolhaDaFoto} />
         ) : undefined}
-        abas={aluno ? <Abas abas={ABAS_DA_FICHA.filter((a) => visiveis.includes(a.valor))} ativa={aba} aoMudar={setAba} ativacao="manual" /> : undefined} />
+        abas={aluno ? <Abas abas={ABAS_DA_FICHA.filter((a) => visiveis.includes(a.valor))} ativa={aba} aoMudar={setAba} ativacao="manual"
+          aoApontar={(t) => { if (t !== aba) preCarregarBlocosDaFicha(blocosDaAba(t, contexto), aluno.id, pode); }} /> : undefined} />
       </View>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar}
         acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : null}
@@ -392,3 +438,32 @@ const estilos = StyleSheet.create({
   blocoDoProgresso: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
 });
+
+/**
+ * Cada aba volta onde estava (texto D, 15/12): ao trocar, guarda a rolagem da que sai e leva a que entra à posição dela (a
+ * que nunca foi aberta, ao topo). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
+ */
+function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
+  const { posicao, rolarPara } = useRolagem();
+  const posicoes = useRef(new Map<AbaDaFicha, number>());
+  const anterior = useRef(aba);
+  // Antes de pintar: a rolagem guardada ainda é a da aba que saiu (o evento de rolagem da troca vem depois).
+  useLayoutEffect(() => {
+    if (anterior.current === aba) return;
+    posicoes.current.set(anterior.current, posicao());
+    anterior.current = aba;
+    const y = posicoes.current.get(aba) ?? 0;
+    // A aba nova ainda assenta as colunas depois do primeiro desenho (a altura cresce): tenta de novo até chegar à posição,
+    // por no máximo 1 s, e para assim que chega (depois disso a rolagem é de quem usa).
+    let tentativas = 0;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const tentar = () => {
+      rolarPara(y);
+      tentativas += 1;
+      if (Math.abs(posicao() - y) > 2 && tentativas < 20) relogio = setTimeout(tentar, 50);
+    };
+    const quadro = requestAnimationFrame(tentar);
+    return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
+  }, [aba, posicao, rolarPara]);
+  return null;
+}

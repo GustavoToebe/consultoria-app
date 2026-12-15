@@ -173,6 +173,9 @@ treinos:
     aberto: true
     aceita-provedor-log: true
     limpeza-agendada: false
+  # A entrega do teste grátis à Central (EntregadorDeTesteGratis) fica sem agenda: os testes chamam entregar() à mão.
+  integracao:
+    saida-agendada: false
   # Plano aplicado DESLIGADO na suíte (ligado por padrão na produção): várias classes gravam direitos_locais no banco
   # compartilhado. O modo ligado tem as suas classes (PlanoAplicadoIntegrationTest e as com treinos.plano.aplicar=true) e os
   # padrões da produção, a ChavesPadraoDaProducaoIntegrationTest.
