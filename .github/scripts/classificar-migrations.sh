@@ -8,18 +8,19 @@
 # Saída: uma palavra em stdout, `compativel`, `quebra` ou `nenhuma`; o motivo vai para stderr. O script nunca falha o job.
 # O deploy.yml grava a palavra no rótulo br.plataforma.migration-compat e o rótulo da base em br.plataforma.migration-compat-base;
 # o atualizar.sh da Central só sobrepõe os slots com `compativel` E a base igual à migration que está no ar.
-# Regra expand/contract (AGENTS.md, item "Migration nova"): no mesmo deploy só o que é aditivo; remover, renomear, mudar tipo,
-# SET NOT NULL, índice sem CONCURRENTLY em tabela que já existe e mexer em dado vão para um deploy seguinte, como `quebra`.
+# Regra expand/contract (AGENTS.md, item "Migration nova"): no mesmo deploy só o que é aditivo; constraint e índice em tabela que já
+# existe, remover, renomear, mudar tipo, SET NOT NULL e mexer em dado vão para um deploy seguinte, como `quebra`.
 # É uma lista do que é permitido: instrução fora dela é `quebra`. NA DÚVIDA É SEMPRE `quebra` (a API antiga para antes, como sempre foi).
 set -uo pipefail
 SQL=api/src/main/resources/db/migration
 JAVA=api/src/main/java/db/migration
 
 plataforma() { git show "$1:api/pom.xml" | sed -n '/<parent>/,/<\/parent>/p' | sed -n 's|.*<version>\(.*\)</version>.*|\1|p' | head -1; }
-# A mesma conta que o passo "Tag e rótulo de migration" sempre fez (a maior das duas pastas pelo número, mais a versão da plataforma).
+# A mesma conta que o passo "Tag e rótulo de migration" sempre fez (a maior das duas pastas pelo número, mais a versão da plataforma),
+# só com migration de verdade (.sql e .java): um .conf ao lado não muda o rótulo.
 rotulo() {
   local m
-  m="$(git ls-tree --name-only "$1" -- "$SQL/" "$JAVA/" | sed 's|.*/||' | grep -E '^V[0-9]+__' | sort -t_ -k1.2,1n | tail -1)"
+  m="$(git ls-tree --name-only "$1" -- "$SQL/" "$JAVA/" | sed 's|.*/||' | grep -E '^V[0-9]+__.*\.(sql|java)$' | sort -t_ -k1.2,1n | tail -1)"
   echo "${m}+plataforma-$(plataforma "$1")"
 }
 if [ "${1:-}" = --rotulo ]; then
@@ -38,8 +39,8 @@ if [ -z "$mudancas" ]; then echo nenhuma; echo "migrations: nenhuma nova desde $
 novas=()
 while IFS=$'\t' read -r st arq; do
   [ "$st" = A ] || quebra "$arq mudou ($st): migration que já existe não se altera"
-  if [[ "$arq" =~ ^$SQL/V[0-9]+__[^/]*\.sql\.conf$ ]]; then continue; fi # configuração do script (executeInTransaction=false)
-  [[ "$arq" =~ ^$SQL/V[0-9]+__[^/]*\.sql$ ]] || quebra "$arq: só migration SQL versionada é conferida (Java, callback e outros não)"
+  # Nome só com letras, números, _ . e -: o nome vai para o marcador da análise e para o git show.
+  [[ "$arq" =~ ^$SQL/V[0-9]+__[A-Za-z0-9_.-]*\.sql$ ]] || quebra "$arq: só migration SQL versionada, com nome simples, é conferida (Java, .conf, callback e outros não)"
   novas+=("$arq")
 done <<< "$mudancas"
 
@@ -47,32 +48,47 @@ done <<< "$mudancas"
 read -r -d '' ANALISE <<'PERL'
 my $s = do { local $/; <STDIN> };
 # Comentários, literais e corpos $tag$...$tag$ saem numa passada só, na ordem em que aparecem: o que está dentro de um não abre o
-# outro. Identificador entre aspas vira palavra própria (qid_...), para "drop" não se passar por comando.
-# shortcut: comentário /* */ aninhado (o Postgres aceita) não é tratado; se aparecer, a análise erra para o lado de quebra ou vê texto de comentário.
+# outro. Identificador entre aspas vira palavra própria, colada ao que vem em volta ("public"."x" = qid_public.qid_x), para "drop"
+# não se passar por comando. Comentário /* */ aninhado (o Postgres aceita) é recusado: aqui ele terminaria cedo demais.
+my $aninhado = 0;
 $s =~ s{(\b[eE]'(?:[^'\\]|\\.|'')*')|('(?:[^']|'')*')|(--[^\n]*)|(/\*.*?\*/)|(\$(\w*)\$.*?\$\6\$)|"((?:[^"]|"")*)"}{
-  defined $1 || defined $2 ? "''" : defined $5 ? ' $$ ' : defined $7 ? do { my $q = lc $7; $q =~ s/\W/_/g; " qid_$q " } : ' '
+  defined $1 || defined $2 ? "''" : defined $5 ? ' $$ ' : defined $7 ? do { my $q = lc $7; $q =~ s/\W/_/g; "qid_$q" }
+  : defined $4 ? do { $aninhado = 1 if substr($4, 2) =~ m{/\*}; ' ' } : ' '
 }gse;
-my %nova; my $arquivo = '?'; my $travou = 0; # $travou: o arquivo já alterou tabela que existe (a trava fica até o commit)
-sub nome { my $n = lc shift; $n =~ s/^public\.//; $n }
+my %nova; my $arquivo = '?'; my $travou = 0; # $travou: o arquivo já pegou trava em tabela que existe (fica até o commit)
 sub recusa { my ($t, $m) = @_; print "$arquivo: $m: " . substr($t, 0, 90) . "\n"; exit 1 }
+sub nome { my ($n, $t) = @_; recusa($t, 'nome de tabela ilegível') if $n eq '' || $n =~ /\.$/; $n =~ s/^public\.//; $n }
+recusa('', 'comentário /* */ aninhado') if $aninhado;
+# DEFAULT que não reescreve a tabela: literal (com ou sem cast), NULL, booleano ou o instante/data da transação. Função própria,
+# uuidv4/uuidv7, gen_random_uuid, nextval e afins são voláteis e reescrevem a tabela inteira sob trava.
+my $cast = qr/(?:::[a-z_][a-z0-9_ ]*(?:\(\d+(?:,\d+)?\))?(?:\[\])?)?/;
+my $default_ok = qr/^(?:''|-?\d+(?:\.\d+)?|true|false|null|now\(\)|current_timestamp|current_date|current_time|localtimestamp|localtime)$cast$/;
 for my $st (split /;/, $s) {
   my $t = lc $st; $t =~ s/\s+/ /g; $t =~ s/^ | $//g;
   next if $t eq '';
   if ($st =~ /^\s*\@\@arquivo (\S+)/) { $arquivo = $1; $travou = 0; next }
-  next if $t =~ /^(set|comment on|grant) /;
-  if ($t =~ /^create table (?:if not exists )?([\w.]+)/) {
+  recusa($t, 'nome com espaço em volta do ponto') if $t =~ /\w \.\s?\w|\w\. \w/; # "public . x" enganaria a captura do nome
+  next if $t =~ /^(comment on|grant) /;
+  # Com uma trava presa em tabela que existe, o resto do arquivo roda com ela: só mais ALTER, COMMENT e GRANT (rápidos).
+  recusa($t, 'instrução depois de pegar trava em tabela que já existe (ponha em outra migration)') if $travou && $t !~ /^alter table /;
+  if ($t =~ /^create table (if not exists )?([\w.]*)/) {
+    my ($se_nao_existe, $n) = ($1, nome($2, $t));
     recusa($t, 'tabela ligada a uma que já existe') if $t =~ / partition of /;
     $travou = 1 if $t =~ / references /; # a FK trava a tabela referida até o commit
-    $nova{nome($1)} = 1; next;
+    $nova{$n} = 1 unless $se_nao_existe; # IF NOT EXISTS pode não ter criado nada: a tabela não conta como nova
+    next;
   }
-  if ($t =~ /^create (?:unique )?index (concurrently )?(?:if not exists )?(?:[\w.]+ )?on (?:only )?([\w.]+)/) {
-    next if $1 || $nova{nome($2)};
-    recusa($t, 'índice sem CONCURRENTLY em tabela que já existe');
+  if ($t =~ /^create (?:unique )?index (concurrently )?(?:if not exists )?(?:[\w.]+ )?on (?:only )?([\w.]*)/) {
+    # shortcut: CONCURRENTLY é sempre quebra até a primeira migration assim ser ensaiada (trava consultiva do Flyway, índice INVALID).
+    recusa($t, 'índice CONCURRENTLY (ainda sem ensaio no Flyway)') if $1;
+    next if $nova{nome($2, $t)};
+    recusa($t, 'índice em tabela que já existe');
   }
-  if ($t =~ /^insert into ([\w.]+)/) { next if $nova{nome($1)}; recusa($t, 'INSERT em tabela que já existe (o código antigo lê as linhas novas)') }
-  if ($t =~ /^alter table (?:if exists )?(?:only )?([\w.]+) (.*)$/) {
-    next if $nova{nome($1)};
-    my ($resto, $nivel, $acao, @acoes) = ($2, 0, '');
+  if ($t =~ /^insert into ([\w.]*)/) { next if $nova{nome($1, $t)}; recusa($t, 'INSERT em tabela que já existe (o código antigo lê as linhas novas)') }
+  if ($t =~ /^alter table (?:if exists )?(?:only )?([\w.]*) (.*)$/) {
+    my ($n, $resto) = (nome($1, $t), $2);
+    if ($nova{$n}) { $travou = 1 if $t =~ / references /; next }
+    my ($nivel, $acao, @acoes) = (0, '');
     for my $c (split //, $resto) {
       $nivel++ if $c eq '('; $nivel-- if $c eq ')';
       if ($c eq ',' && $nivel == 0) { push @acoes, $acao; $acao = '' } else { $acao .= $c }
@@ -80,20 +96,24 @@ for my $st (split /;/, $s) {
     push @acoes, $acao;
     for my $ac (@acoes) {
       $ac =~ s/^ | $//g;
-      next if $ac =~ /^add (?:constraint \w+ )?(?:check|foreign key)\b.* not valid$/;
       if ($ac =~ /^validate constraint \w+$/) {
         # A varredura do VALIDATE não trava leitura nem escrita, mas a trava forte de um ALTER anterior no mesmo arquivo (a mesma
         # transação) ficaria presa durante ela: VALIDATE vai sozinho, numa migration seguinte.
         recusa($t, 'VALIDATE no mesmo arquivo de outro ALTER (a varredura roda com a trava presa; ponha em outra migration)') if $travou || @acoes > 1;
         next;
       }
-      recusa($t, 'constraint que valida a tabela inteira sob trava (use NOT VALID e VALIDATE)') if $ac =~ /^add (?:constraint|check|foreign|primary|unique|exclude)\b/;
+      # NOT VALID só poupa as linhas que já existem: todo INSERT e UPDATE do código antigo passa a ser conferido.
+      recusa($t, 'constraint em tabela que já existe (o código antigo passa a ser conferido por ela)') if $ac =~ /^add (?:constraint|check|foreign|primary|unique|exclude)\b/;
       if ($ac =~ /^add (?:column )?(?:if not exists )?\w+ (.*)$/) {
         my $c = $1;
         recusa($t, 'coluna com chave, UNIQUE, CHECK ou GENERATED (constrói ou valida sob trava)') if $c =~ /\b(?:primary key|unique|check|generated)\b/;
-        recusa($t, 'coluna com DEFAULT volátil (reescreve a tabela sob trava)')
-          if $c =~ /\b(?:small|big)?serial\d?\b/ || $c =~ /\bdefault\b.*\b(?:gen_random_uuid|uuid_generate_v\w*|random|clock_timestamp|statement_timestamp|timeofday|nextval)\s*\(/;
-        recusa($t, 'coluna NOT NULL sem DEFAULT') if $c =~ /\bnot null\b/ && $c !~ /\bdefault\b/;
+        recusa($t, 'coluna serial (reescreve a tabela sob trava)') if $c =~ /\b(?:small|big)?serial\d?\b/;
+        if ($c =~ /\bdefault\b/) {
+          my ($d) = $c =~ /\bdefault (\S+(?: \S+)*?)(?= not null\b| null\b| references\b| constraint\b| collate\b|$)/;
+          recusa($t, 'coluna com DEFAULT que não é literal nem now()/current_* (reescreve a tabela sob trava)') unless defined $d && $d =~ $default_ok;
+        } elsif ($c =~ /\bnot null\b/) {
+          recusa($t, 'coluna NOT NULL sem DEFAULT');
+        }
         next;
       }
       recusa($t, 'alteração que não é aditiva');
@@ -105,8 +125,9 @@ for my $st (split /;/, $s) {
 }
 PERL
 
-motivo="$(for a in $(printf '%s\n' "${novas[@]}" | sed 's|.*/V\([0-9]*\)__.*|\1 &|' | sort -n | cut -d' ' -f2-); do
-  printf '@@arquivo %s;\n' "${a##*/}"; git show "HEAD:$a"; printf '\n;\n'
+# Leitura que falha (git show) derruba o pipeline inteiro: nunca `compativel` com um arquivo faltando.
+motivo="$(printf '%s\n' "${novas[@]}" | sed 's|.*/V\([0-9]*\)__.*|\1 &|' | sort -n | cut -d' ' -f2- | while IFS= read -r a; do
+  printf '@@arquivo %s;\n' "${a##*/}"; git show "HEAD:$a" || exit 1; printf '\n;\n'
 done | perl -e "$ANALISE" 2>&1)" || quebra "${motivo:-análise falhou}"
 echo compativel
 echo "migrations: compatível (${#novas[@]} nova(s), só aditivas)" >&2
