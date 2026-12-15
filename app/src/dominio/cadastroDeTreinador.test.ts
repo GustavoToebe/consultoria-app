@@ -12,6 +12,10 @@ describe('cadastro de treinador com confirmação de e-mail', () => {
     });
     expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: 'ana@' }).email).toMatch(/e-mail válido/);
     expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: ' ana@exemplo.test ' })).toEqual({});
+    // Até 200 caracteres, como a API (a Central recusa mais no registro do teste grátis).
+    const com = (n: number) => `${'a'.repeat(60)}@${'d'.repeat(60)}.${'e'.repeat(60)}.${'f'.repeat(n - 188)}.test`;
+    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: com(200) })).toEqual({});
+    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: com(201) }).email).toMatch(/e-mail válido/);
   });
 
   it('o texto do envio é o mesmo para qualquer e-mail, só muda o endereço, e diz a validade', () => {

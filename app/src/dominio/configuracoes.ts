@@ -100,7 +100,7 @@ export const CARTOES_DE_CONFIGURACAO: readonly CartaoDeConfiguracao[] = [
   { id: 'perguntas-inscricao', grupo: 'Mudaram de lugar', lugar: 'Planejamento › Formulários', titulo: 'Perguntas da inscrição', descricao: 'Perguntas da página pública "Quero ser aluno".', href: '/treinador/planejamento?aba=inscricao', palavras: ['quero ser aluno', 'inscricao', 'formulario de inscricao', 'formularios', 'campos ocultos', 'interessados'], permissao: 'QUESTIONARIO_LER' },
   // CONTRATO_LER vem da guarda da rota (`podeAcessarTela`); a chave da plataforma esconde o cartão com o contrato digital desligado.
   { id: 'contratos', grupo: 'Mudaram de lugar', lugar: 'Gestão › Contratos', titulo: 'Contratos', descricao: 'Modelos de contrato que o aluno assina no app.', href: '/treinador/contratos', palavras: ['contrato', 'assinatura', 'assinar', 'aceite', 'modelo de contrato', 'prestacao de servico', 'termo'], chave: 'contratosHabilitados' },
-  { id: 'ajuda', grupo: 'Mudaram de lugar', lugar: 'Menu › Ajuda (rodapé)', titulo: 'Ajuda', descricao: 'Guias e respostas sobre o uso do app.', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'como fazer'] },
+  { id: 'ajuda', grupo: 'Mudaram de lugar', lugar: 'Menu da conta › Ajuda (no celular, Perfil)', titulo: 'Ajuda', descricao: 'Guias e respostas sobre o uso do app.', href: '/treinador/ajuda', palavras: ['guia', 'tutorial', 'suporte', 'duvidas', 'como fazer'] },
 ];
 
 /**

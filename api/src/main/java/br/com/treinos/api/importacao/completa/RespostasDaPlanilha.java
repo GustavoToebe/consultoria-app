@@ -16,8 +16,9 @@ import java.util.stream.Collectors;
 
 /**
  * O que o treinador respondeu depois da análise: o tipo de cada aba (trocar ou ignorar), as ligações ambíguas, o destino
- * de cada nome de exercício e de alimento e a classificação de cada nome de suplemento. Tudo opcional: sem resposta vale a
- * regra fixa (ver {@link MontagemDaImportacao}). As prescrições não entendidas sempre vão para a observação do exercício.
+ * de cada nome de exercício e de alimento, a classificação de cada nome de suplemento e a situação de cada palavra de status
+ * que a regra não decide. Tudo opcional: sem resposta vale a regra fixa (ver {@link MontagemDaImportacao}), menos na
+ * situação, em que o aluno novo sem resposta fica de fora. As prescrições não entendidas sempre vão para a observação do exercício.
  *
  * <p>Nunca é guardado: entra no hash da prévia e só vive na requisição (nomes de medicamento são dado sensível).
  */
@@ -26,7 +27,8 @@ public record RespostasDaPlanilha(
         List<LigacaoResolvida> ligacoes,
         List<NomeResolvido> exercicios,
         List<NomeResolvido> alimentos,
-        List<SuplementoClassificado> suplementos) {
+        List<SuplementoClassificado> suplementos,
+        List<SituacaoResolvida> situacoes) {
 
     /** Teto de itens em cada lista (a planilha inteira tem até 500.000 células). */
     static final int ITENS_MAXIMOS = 5000;
@@ -52,10 +54,23 @@ public record RespostasDaPlanilha(
     public record SuplementoClassificado(String nome, String destino) {
     }
 
+    /**
+     * {@code palavra} = a situação como está na planilha ("Pausado"); {@code situacao}: {@code ATIVO} ou {@code INATIVO}.
+     * A palavra é texto de célula: fora do {@code toString}.
+     */
+    public record SituacaoResolvida(String palavra, String situacao) {
+        @Override
+        public String toString() {
+            return "SituacaoResolvida[" + situacao + "]";
+        }
+    }
+
     static final Set<String> ACOES = Set.of("ACEITAR", "BIBLIOTECA", "CRIAR", "MANTER");
     static final Set<String> DESTINOS = Set.of("SUPLEMENTO", "SENSIVEL");
+    static final Set<String> SITUACOES = Set.of("ATIVO", "INATIVO");
 
-    public static final RespostasDaPlanilha VAZIAS = new RespostasDaPlanilha(List.of(), List.of(), List.of(), List.of(), List.of());
+    public static final RespostasDaPlanilha VAZIAS = new RespostasDaPlanilha(List.of(), List.of(), List.of(), List.of(), List.of(),
+            List.of());
 
     public RespostasDaPlanilha {
         abas = abas == null ? List.of() : List.copyOf(abas);
@@ -63,6 +78,7 @@ public record RespostasDaPlanilha(
         exercicios = exercicios == null ? List.of() : List.copyOf(exercicios);
         alimentos = alimentos == null ? List.of() : List.copyOf(alimentos);
         suplementos = suplementos == null ? List.of() : List.copyOf(suplementos);
+        situacoes = situacoes == null ? List.of() : List.copyOf(situacoes);
     }
 
     /** Lê e confere o JSON da parte {@code respostas}. Vazio = sem respostas. Erro com mensagem fixa, sem o conteúdo. */
@@ -80,7 +96,8 @@ public record RespostasDaPlanilha(
             return VAZIAS;
         }
         if (r.abas.size() > ITENS_MAXIMOS || r.ligacoes.size() > ITENS_MAXIMOS || r.exercicios.size() > ITENS_MAXIMOS
-                || r.alimentos.size() > ITENS_MAXIMOS || r.suplementos.size() > ITENS_MAXIMOS) {
+                || r.alimentos.size() > ITENS_MAXIMOS || r.suplementos.size() > ITENS_MAXIMOS
+                || r.situacoes.size() > ITENS_MAXIMOS) {
             throw invalidas();
         }
         for (TipoDaAba a : r.abas) {
@@ -101,6 +118,11 @@ public record RespostasDaPlanilha(
         }
         for (SuplementoClassificado s : r.suplementos) {
             if (s == null || texto(s.nome()) || s.destino() == null || !DESTINOS.contains(s.destino())) {
+                throw invalidas();
+            }
+        }
+        for (SituacaoResolvida s : r.situacoes) {
+            if (s == null || texto(s.palavra()) || s.situacao() == null || !SITUACOES.contains(s.situacao())) {
                 throw invalidas();
             }
         }
@@ -147,6 +169,12 @@ public record RespostasDaPlanilha(
     Map<String, String> suplementosPorNome() {
         return suplementos.stream().collect(Collectors.toMap(s -> MontagemDaImportacao.nomeDeSuplemento(s.nome()),
                 SuplementoClassificado::destino, (x, y) -> y));
+    }
+
+    /** Situação escolhida para cada palavra, pela {@link MontagemDaImportacao#chaveDaSituacao}: verdadeiro = ativo. */
+    Map<String, Boolean> situacoesPorPalavra() {
+        return situacoes.stream().collect(Collectors.toMap(s -> MontagemDaImportacao.chaveDaSituacao(s.palavra()),
+                s -> "ATIVO".equals(s.situacao()), (x, y) -> y));
     }
 
     /** Linha da mãe escolhida para a linha ambígua: chave "aba:linha". */

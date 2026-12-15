@@ -24,12 +24,11 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type TomDoIndicador } from '../../ui/CartaoDeIndicador';
-import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
+import { DicaDaMetrica, GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
 import { Grade } from '../../ui/Grade';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
@@ -181,7 +180,7 @@ function Numero({ rotulo, valor, texto, tom = 'neutro', medida, detalhe, motivo,
 
 /** ⓘ de uma tabela, com a definição do "Como contamos". */
 function Dica({ termo }: { termo: TermoDeInteressados }) {
-  return <DicaDeTexto rotulo={`Sobre ${termo}`} texto={definicaoDeInteressados(termo)} />;
+  return <DicaDaMetrica termo={termo} texto={definicaoDeInteressados(termo)} />;
 }
 
 /**

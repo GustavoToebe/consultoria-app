@@ -1024,6 +1024,60 @@ export function melhorSugestao(d: Pick<DuvidaImportacao, 'sugestoes'>): DuvidaIm
   return seguras[0] ?? null;
 }
 
+/** Como o termo resolvido ficou (15/12): a melhor sugestão, o termo do documento ou outra coisa (corrigido). */
+export type EscolhaDoTermo = 'usar' | 'corrigir' | 'manter';
+
+export function escolhaDoTermo(d: Pick<DuvidaImportacao, 'resolvida' | 'respostaEscolhida' | 'termoOriginal' | 'sugestoes'>): EscolhaDoTermo | null {
+  if (!d.resolvida) return null;
+  const resposta = d.respostaEscolhida?.trim();
+  if (resposta && resposta === melhorSugestao(d)?.termo.trim()) return 'usar';
+  if (resposta === d.termoOriginal.trim()) return 'manter';
+  return 'corrigir';
+}
+
+/** O resumo compacto da linha resolvida, no lugar do seletor inteiro. */
+export const RESUMO_DA_ESCOLHA: Record<EscolhaDoTermo, string> = {
+  usar: 'Usou a sugestão',
+  corrigir: 'Corrigiu',
+  manter: 'Manteve como está',
+};
+
+/** O porquê do "Usar sugestão" desabilitado, na dica do botão. */
+export const MOTIVO_SEM_SUGESTAO_SEGURA = 'Sem sugestão segura para este termo: corrija ou mantenha como está.';
+
+/** Pendentes primeiro, resolvidos depois, cada grupo na ordem do documento (a ordem em que a API manda). */
+export const termosNaOrdemDaTabela = <T extends Pick<DuvidaImportacao, 'resolvida'>>(duvidas: readonly T[]): T[] =>
+  [...duvidas.filter((d) => !d.resolvida), ...duvidas.filter((d) => d.resolvida)];
+
+/**
+ * Palavras do movimento que dizem o grupo muscular (15/12): o "Corrigir" abre a escolha da biblioteca já filtrada pelo
+ * grupo dela que tem uma dessas palavras no nome. Sem movimento conhecido ou sem o grupo na biblioteca, abre sem filtro.
+ */
+const GRUPOS_POR_MOVIMENTO: [RegExp, string[]][] = [
+  [/\b(remada|puxada|pulldown|barra fixa|pull ?up)\b/, ['costa', 'dorsa']],
+  [/\b(supino|crucifixo|voador|peck|crossover|flexao de braco)\b/, ['peito', 'peitora']],
+  [/\b(rosca testa|triceps|frances|testa)\b/, ['tricep']],
+  [/\b(rosca|biceps)\b/, ['bicep']],
+  [/\b(desenvolvimento|elevacao lateral|elevacao frontal|face pull|militar)\b/, ['ombro', 'deltoide']],
+  [/\b(abducao|abdutora|gluteo|elevacao pelvica|hip thrust|coice)\b/, ['glute']],
+  [/\b(flexora|stiff|terra romeno)\b/, ['posterior', 'isquio']],
+  [/\b(agachamento|leg press|extensora|afundo|passada|hack|bulgaro)\b/, ['quadricep', 'perna', 'coxa']],
+  [/\b(panturrilha|gemeos|soleo)\b/, ['panturrilha']],
+  [/\b(abdominal|abdomen|prancha|crunch|infra)\b/, ['abdom', 'core']],
+];
+
+const semAcentoMinusculo = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+export function grupoMuscularInferido(termo: string, grupos: readonly string[]): string | null {
+  const t = semAcentoMinusculo(termo);
+  for (const [movimento, chaves] of GRUPOS_POR_MOVIMENTO) {
+    if (!movimento.test(t)) continue;
+    const achado = grupos.find((g) => chaves.some((c) => semAcentoMinusculo(g).includes(c)));
+    return achado ?? null;
+  }
+  return null;
+}
+
 /**
  * A coluna "Arquivo" dos termos só aparece quando os termos vêm de mais de um arquivo (28/11): com um só, ela repetia em
  * toda linha o nome que já está em "Arquivos da importação", logo acima. Sem origem conta como um arquivo ("—").

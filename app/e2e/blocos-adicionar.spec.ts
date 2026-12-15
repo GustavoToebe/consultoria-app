@@ -263,13 +263,13 @@ test.describe('treino', () => {
 test.describe('mobilidade', () => {
   for (const largura of [1280, 390]) {
     for (const tema of TEMAS) {
-      test(`o botão do bloco fica à esquerda e é do tipo acao: cheio numa coluna, do tamanho do texto em duas (${largura}, ${tema})`, async ({ page }) => {
+      test(`botões do bloco empilhados, largura útil, à esquerda e com os tipos certos (${largura}, ${tema})`, async ({ page }) => {
         const api = await abrirMobilidade(page, largura, tema);
-        // Duas colunas = o índice "Nesta página" à esquerda; esperado antes de medir (a linha assenta depois da 1ª medida).
+        // A estrutura do treino (14/12): o bloco "Adicionar próximo item" no fim da lista dos itens (duas colunas, a lista
+        // à esquerda; esperada antes de medir) ou da seção empilhada.
         const duas = largura >= 1280;
-        const indice = page.getByRole('navigation', { name: 'Índice da mobilidade' });
-        if (duas) await expect(indice).toBeVisible(); else await expect(indice).toHaveCount(0);
-        await conferir(page, 'Adicionar próxima seção', ['Adicionar seção'], tema, !duas);
+        if (duas) await expect(page.getByTestId('lista-de-itens')).toBeVisible(); else await expect(page.getByTestId('lista-de-itens')).toHaveCount(0);
+        await conferir(page, 'Adicionar próximo item', ['Novo item', 'Modelos', 'Colar mobilidade (Docs / PDF)'], tema);
         expect(api.errosDaPagina).toEqual([]);
       });
     }
@@ -289,7 +289,7 @@ test.describe('capturas', () => {
   const casos: { nome: string; titulo: string; abrir: typeof abrirDieta; temas: Tema[] }[] = [
     { nome: 'dieta', titulo: 'Adicionar próxima refeição', abrir: abrirDieta, temas: ['ESCURO', 'CLARO'] },
     { nome: 'treino', titulo: 'Adicionar próximo exercício', abrir: abrirTreino, temas: ['ESCURO', 'CLARO'] },
-    { nome: 'mobilidade', titulo: 'Adicionar próxima seção', abrir: abrirMobilidade, temas: ['ESCURO'] },
+    { nome: 'mobilidade', titulo: 'Adicionar próximo item', abrir: abrirMobilidade, temas: ['ESCURO'] },
   ];
   for (const c of casos) {
     for (const tema of c.temas) {

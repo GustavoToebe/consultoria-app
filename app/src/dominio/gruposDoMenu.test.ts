@@ -207,7 +207,7 @@ describe('posicaoNoMenu', () => {
 describe('naConta', () => {
   it('as telas do menu da conta, e as subpáginas delas, acendem o botão da conta', () => {
     expect(naConta('/treinador/marca')).toBe(true);
-    // Configurações tem a engrenagem própria no rodapé: não acende a conta junto.
+    // Configurações é um atalho próprio (o realce do botão vem do item, no `CartaoDoUsuario`), não uma tela da conta.
     expect(naConta('/treinador/configuracoes')).toBe(false);
     expect(naConta('/treinador/ajustes')).toBe(true);
     expect(naConta('/treinador/minha-conta/faturas')).toBe(true);

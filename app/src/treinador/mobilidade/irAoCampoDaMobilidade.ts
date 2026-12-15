@@ -26,13 +26,13 @@ export function seletorDoCampo(caminho: string): { secao: number; seletor: strin
     return { secao, seletor: rotulo[campoDoItem] ? `[aria-label="${rotulo[campoDoItem]}"]` : null };
   }
   if (campoDaSecao === 'titulo') return { secao, seletor: `[aria-label="Título da seção ${secao + 1}"]` };
-  if (caminho.endsWith('.itens')) return { secao, seletor: '[data-testid="novo-item"]' };
+  if (caminho.endsWith('.itens')) return { secao, seletor: '[data-testid="novo-item"] [role="button"], [data-testid="novo-item"] button' };
   return { secao, seletor: null };
 }
 
 /**
  * Leva o foco ao campo do problema (web), depois de a seção ser escolhida e a linha do item aberta pelo `irPara` de
- * `SecoesDeMobilidade` (o mesmo caminho da pendência do Resumo): foca sem rolar e põe o campo no meio da tela, como o "ir à
+ * `EditorDaMobilidade` (o mesmo caminho da pendência do Resumo): foca sem rolar e põe o campo no meio da tela, como o "ir à
  * pendência" do treino. Sem o campo na tela, rola até o item ou a seção.
  * shortcut: no celular nativo só a rolagem do `irPara`, sem foco no campo (como no treino); trocar por ref por campo se pedirem.
  */

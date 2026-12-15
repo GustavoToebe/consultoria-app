@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ErroApi } from '../../../api/cliente';
 import { baixarFotoDoAluno, removerFoto, type DestinoDaFoto } from '../../../api/rotas';
@@ -12,7 +12,7 @@ import { novoUid } from '../../../dominio/uid';
 import { useAviso } from '../../../ui/Aviso';
 import { textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
-import { aplicarAjuste } from './aplicarAjuste';
+import { aplicarAjuste, type Cobertura } from './aplicarAjuste';
 import { buscarConfiguracaoDeFotos } from './configuracaoSalva';
 import type { ControleDeFotos, ItemDeFoto } from './ControleDeFotos';
 import { enviarFotoDoAparelho } from './enviarFotoDoAparelho';
@@ -22,6 +22,9 @@ import {
 import { escolherFotos, FotoRecusada, type FotoPronta, type OrigemDaFoto } from './prepararFoto';
 
 export type FotosLocais = Record<string, string[]>;
+
+/** Aviso neutro, sem dado da foto: a antiga trocada pelo "Ajustar" ainda não saiu do servidor. */
+export const TEXTO_FOTO_ANTIGA_PENDENTE = 'Uma foto trocada ainda não foi apagada do servidor. Vamos tentar de novo; se não der, ela sai sozinha em até 24 horas.';
 
 /**
  * A foto no "Ajustar foto". `nova`: acabou de ser escolhida (já reduzida e sem EXIF) e ainda não entrou na pergunta; as
@@ -50,7 +53,7 @@ interface Entrada {
 /**
  * Fotos da atualização ou da anamnese no formulário do aluno. Celular: a foto é reduzida, fica na pasta privada do app e sobe no envio
  * (dá para tirar sem internet). Web: precisa de internet, sobe na hora e o rascunho guarda só os ids. Depois de escolher, cada
- * foto passa pelo "Ajustar foto": o recorte e o giro são aplicados no aparelho, antes de guardar ou subir.
+ * foto passa pelo "Ajustar foto": o recorte, o giro e as tarjas são aplicados no aparelho, antes de guardar ou subir.
  */
 export function useFotosDoFormulario({ usuarioId, destino, online, editavel, locais: locaisNaTela, ler, aplicar }: Entrada) {
   const { avisar } = useAviso();
@@ -59,6 +62,28 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   const configuracao = useCarregar(`${usuarioId}:${online}`, () => buscarConfiguracaoDeFotos(usuarioId, online));
   const habilitado = configuracao.carregando ? null : configuracao.dados ? configuracao.dados.habilitado : null;
   const maximo = configuracao.dados?.maximoPorPergunta ?? 6;
+  // Fotos antigas que o "Ajustar" trocou e o servidor ainda não apagou: novas tentativas antes do envio e ao sair.
+  const remocoesPendentes = useRef(new Set<string>());
+
+  /** Tenta apagar as antigas que ficaram; 404 = já saiu. Devolve quantas continuam no servidor. */
+  const tentarRemocoesPendentes = async () => {
+    for (const id of [...remocoesPendentes.current]) {
+      try {
+        await removerFoto(id);
+        remocoesPendentes.current.delete(id);
+      } catch (erro) {
+        if (erro instanceof ErroApi && erro.status === 404) remocoesPendentes.current.delete(id);
+      }
+    }
+    return remocoesPendentes.current.size;
+  };
+  // Ao fechar o formulário, uma última tentativa (sem aviso: a tela já saiu).
+  useEffect(() => {
+    const pendentes = remocoesPendentes.current;
+    return () => {
+      for (const id of pendentes) void removerFoto(id).catch(() => undefined);
+    };
+  }, []);
 
   const anexar = async (perguntaId: string, origem: OrigemDaFoto, limite: number) => {
     if (!editavel || ocupado || emAjuste || !destino) return;
@@ -157,8 +182,10 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     await apagarTemporaria(foto.uri);
     const agora = ler();
     aplicar({ respostas: { ...agora.respostas, [perguntaId]: trocarNaLista(idsDeFotos(agora.respostas[perguntaId]), item.id, id) }, locais: agora.locais });
-    // A antiga é pendente: se a remoção falhar, a limpeza do servidor a apaga (pendente sem vínculo, 24 h).
-    await removerFoto(item.id).catch(() => undefined);
+    // A antiga é pendente: se a remoção falhar, tenta de novo antes do envio e ao sair (e a limpeza do servidor apaga a
+    // pendente sem vínculo em 24 h).
+    remocoesPendentes.current.add(item.id);
+    await tentarRemocoesPendentes();
   };
 
   /** Fecha a foto atual do ajuste e abre a próxima que estava esperando (fotos escolhidas de uma vez). */
@@ -170,13 +197,20 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     }
   };
 
-  const usarAjuste = async (tamanho: Tamanho | null, enquadramento: Enquadramento) => {
+  const usarAjuste = async (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura?: Cobertura | null) => {
     const atual = emAjuste;
     if (!atual || ocupado) return;
+    // Com tarja, a foto só sai pintada: sem o tamanho lido não dá para pintar, então nada sobe.
+    if (cobertura?.tarjas.length && !tamanho) {
+      avisar('A foto precisa carregar para a tarja ser aplicada.', 'perigo');
+      return;
+    }
     setOcupado(true);
     let ajustada: FotoPronta | null = null;
     try {
-      ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento) : null;
+      ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento, cobertura ?? undefined) : null;
+      // Invariante: com tarja, nunca sobe a foto sem pintar (não depende do botão desabilitado da folha).
+      if (cobertura?.tarjas.length && !ajustada) throw new FotoRecusada('Não foi possível cobrir a foto. Tente de novo.');
       if (atual.tipo === 'nova') {
         await guardarNova(atual.perguntaId, atual.teto, ajustada ?? atual.foto);
         // A original reduzida só sai depois de a ajustada estar guardada (uma falha deixa tentar de novo).
@@ -251,6 +285,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
    * primeira foto que falhar.
    */
   const subirLocais = async (): Promise<RespostasAtualizacao> => {
+    if (remocoesPendentes.current.size && (await tentarRemocoesPendentes())) avisar(TEXTO_FOTO_ANTIGA_PENDENTE);
     if (!destino) return ler().respostas;
     for (const [perguntaId, nomes] of Object.entries(ler().locais)) {
       for (const nome of nomes) {

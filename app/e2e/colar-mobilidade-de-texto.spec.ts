@@ -132,8 +132,10 @@ for (const largura of [390, 1280]) {
     await expect(page.getByTestId('resumo-da-mobilidade-colada')).toContainText('As seções entram no fim do plano.');
     await page.getByRole('button', { name: 'Adicionar ao plano', exact: true }).click();
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)3 seç/ })).toBeVisible();
-    // A primeira seção trazida fica escolhida (na tela larga, o editor mostra uma seção por vez).
-    await expect(page.getByRole('textbox', { name: 'Título da seção 2' })).toHaveValue('Aquecimento');
+    // As seções trazidas entram no fim, e a primeira delas fica escolhida (o editor mostra uma seção por vez, em abas).
+    const abas = page.getByRole('tablist', { name: 'Seções da mobilidade' }).getByRole('tab');
+    expect(await abas.evaluateAll((as) => as.map((a) => (a.getAttribute('aria-label') ?? '').split(', ')[0]))).toEqual(['Respiração', 'Aquecimento', 'Mobilidade de quadril']);
+    await expect(page.getByRole('tab', { name: /^Aquecimento, / })).toHaveAttribute('aria-selected', 'true');
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toEqual([]);
     expect(await semRolagemDeLado(page)).toBe(true);
 

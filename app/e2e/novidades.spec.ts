@@ -1,13 +1,17 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { erroApi } from './api-falsa';
-import { abrir, COM_FINANCEIRO, janela, PUBLICADAS, RASCUNHO, servidorDasNovidades, titulo } from './novidades-apoio';
+import { erroApi, TREINADOR } from './api-falsa';
+import { botaoDaConta, menuDaConta } from './menuDaConta';
+import { abrir, COM_FINANCEIRO, COM_VOLUME, janela, PUBLICADAS, RASCUNHO, servidorDasNovidades, titulo } from './novidades-apoio';
+import { limiteDeSobra, medirSobra } from './sem-faixa-vazia/medida';
+import { CARTAO_MINIMO } from '../src/novidades/regras';
 
 /**
  * Página "Novidades" do treinador e o selo do menu, com as novidades FICTÍCIAS do build do e2e (`src/novidades/ficticias.ts`:
- * em dezembro de 2026 Agenda e Pix (novidades) e Treino (melhoria); em novembro a correção da Dieta). A janela de entrada
- * fica em `novidades-janela.spec.ts`. Largo (1280): filtros com contagem na coluna da esquerda; 1920: também "Neste mês" à
- * direita; 390: a barra de sempre, com o botão "Filtros".
+ * em dezembro de 2026 Agenda e Pix (novidades) e Treino (melhoria); em novembro a correção da Dieta; com `COM_VOLUME`, mais 12
+ * de dezembro). A janela de entrada fica em `novidades-janela.spec.ts`. Na largura toda: 1280 e 1366, filtros à esquerda e o
+ * feed em 1 coluna com "Neste mês" no topo; 1920 em diante, também a coluna do resumo encostada na direita ("Marcar todas",
+ * "Neste mês" e "Por área") e o feed em grade (2 colunas em 1920, 3 em 2560); 390: a barra de sempre, com o botão "Filtros".
  */
 const HOJE = new Date('2026-12-10T15:00:00Z');
 const busca = (page: Page) => page.getByRole('searchbox', { name: 'Buscar nas novidades' }).or(page.getByRole('textbox', { name: 'Buscar nas novidades' })).first();
@@ -16,6 +20,14 @@ const pontos = (page: Page) => page.getByRole('img', { name: 'Não vista' });
 const lateral = (page: Page) => page.getByTestId('filtros-das-novidades');
 const filtro = (page: Page, nome: string | RegExp) => lateral(page).getByRole('button', { name: nome, exact: typeof nome === 'string' });
 const bloco = (page: Page) => page.getByTestId('bloco-das-novidades');
+/** As colunas da grade de dezembro (todas existem, mesmo vazias). */
+const colunasDeDezembro = (page: Page) => page.locator('[data-testid^="coluna-da-grade-2026-12-"]');
+const cartoesDa = (coluna: Locator) => coluna.locator('[data-testid^="novidade-"]');
+async function caixa(l: Locator) {
+  const c = await l.boundingBox();
+  if (!c) throw new Error('elemento sem caixa (fora da tela ou escondido)');
+  return c;
+}
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
@@ -64,7 +76,13 @@ for (const largura of [390, 1280]) {
     test('selo do menu conta as não vistas e "Marcar todas como vistas" zera', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
       await abrir(page, largura, '/treinador/ajuda', servidor.api);
-      if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
+      // Na web o item mora no menu da conta (14/12): o cartão diz o número e o item, o selo de contagem.
+      if (largura >= 1024) {
+        await expect(botaoDaConta(page)).toHaveAccessibleName(/, 4 novidades$/);
+        await botaoDaConta(page).click();
+        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
+      }
       await page.goto('/treinador/novidades');
       await expect(titulo(page)).toBeVisible();
       // A de novembro fica abaixo da dobra: ela ainda tem o ponto e o selo do topo ainda conta (o 0 abaixo testa algo).
@@ -75,13 +93,18 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Você já viu todas.')).toBeVisible();
       await expect(pontos(page)).toHaveCount(0);
       await expect(bloco(page).getByText(/^\d+ não vistas?$/)).toHaveCount(0);
-      if (largura >= 1024) await expect(page.getByRole('menubar').getByRole('link', { name: 'Novidades', exact: true })).toBeVisible();
+      if (largura >= 1024) {
+        await expect(botaoDaConta(page)).toHaveAccessibleName(`Conta de ${TREINADOR.nome}`);
+        await botaoDaConta(page).click();
+        await expect(menuDaConta(page).getByRole('menuitem', { name: 'Novidades', exact: true })).toBeVisible();
+      }
     });
 
     test('cada novidade conta como vista quando aparece na tela, a de baixo só depois de rolar', async ({ page }) => {
       const servidor = servidorDasNovidades({ adiadoHoje: true });
-      // Janela baixa: a novidade de novembro (a última) começa abaixo da dobra.
-      await abrir(page, largura, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 480);
+      // Janela baixa: a novidade de novembro (a última) começa abaixo da dobra. Em 1280 o "Neste mês" fica no topo do feed e
+      // empurra a Agenda: 720 (a menor altura do teste-guarda) a deixa inteira à vista e a Dieta continua bem abaixo.
+      await abrir(page, largura, '/treinador/novidades', servidor.api, COM_FINANCEIRO, largura < 768 ? 480 : 720);
       await expect(titulo(page)).toBeVisible();
       await expect.poll(() => servidor.enviadas.flat()).toContain('nov-teste-agenda-nova');
       expect(servidor.enviadas.flat()).not.toContain('nov-teste-correcao-dieta');
@@ -131,8 +154,9 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     const servidor = servidorDasNovidades({ adiadoHoje: true });
     await abrir(page, 1280, '/treinador/novidades', servidor.api);
     await expect(titulo(page)).toBeVisible();
-    // Sem coluna "Neste mês" em 1280 (o arranjo completo pede 1304 px de área).
-    await expect(page.getByTestId('neste-mes')).toHaveCount(0);
+    // Em 1280 o "Neste mês" vai no topo do feed (sem a coluna do resumo, que pede mais área).
+    await expect(page.getByTestId('feed-das-novidades').getByTestId('neste-mes')).toBeVisible();
+    await expect(page.getByTestId('coluna-do-resumo')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Filtros,/ })).toHaveCount(0);
     for (const nome of ['Novidade: 2', 'Melhoria: 1', 'Correção: 1', 'Agenda: 1', 'Dieta: 1', 'Financeiro: 1', 'Treino: 1']) {
       await expect(filtro(page, nome)).toHaveAttribute('aria-pressed', 'false');
@@ -144,7 +168,17 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     await expect(cartao(page, 'nov-teste-financeiro-pix')).toBeVisible();
     await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(0);
     await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(0);
-    for (const nome of ['Agenda: 1', 'Financeiro: 1', 'Dieta: 0', 'Treino: 0']) await expect(filtro(page, nome)).toBeVisible();
+    // Só as áreas com novidade nestes filtros; as com zero ficam atrás de "Mostrar todas as áreas".
+    for (const nome of ['Agenda: 1', 'Financeiro: 1']) await expect(filtro(page, nome)).toBeVisible();
+    for (const nome of [/^Dieta:/, /^Treino:/]) await expect(filtro(page, nome)).toHaveCount(0);
+    await lateral(page).getByRole('button', { name: 'Mostrar todas as áreas' }).click();
+    for (const nome of ['Dieta: 0', 'Treino: 0']) await expect(filtro(page, nome)).toBeVisible();
+    // A maior contagem primeiro: as com 1 antes das com 0.
+    const ordem = await lateral(page).getByRole('group', { name: 'Área' }).getByRole('listitem').getByRole('button')
+      .evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    expect(ordem).toEqual(['Agenda: 1', 'Financeiro: 1', 'Dieta: 0', 'Treino: 0']);
+    await lateral(page).getByRole('button', { name: 'Mostrar só com novidades' }).click();
+    await expect(filtro(page, 'Dieta: 0')).toHaveCount(0);
 
     // Área junto do tipo: a contagem dos tipos passa a valer dentro da área.
     await filtro(page, 'Agenda: 1').click();
@@ -166,7 +200,24 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     await campo.fill('calorias');
     await expect(cartao(page, 'nov-teste-correcao-dieta')).toBeVisible();
     await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
-    for (const nome of ['Correção: 1', 'Novidade: 0', 'Dieta: 1', 'Agenda: 0']) await expect(filtro(page, nome)).toBeVisible();
+    for (const nome of ['Correção: 1', 'Novidade: 0', 'Dieta: 1']) await expect(filtro(page, nome)).toBeVisible();
+    // Agenda tem zero com esta busca: escondida até "Mostrar todas as áreas".
+    await expect(filtro(page, /^Agenda:/)).toHaveCount(0);
+    await expect(lateral(page).getByRole('button', { name: 'Mostrar todas as áreas' })).toBeVisible();
+  });
+
+  test('a data vai no cabeçalho do cartão, na linha dos selos, sem a coluna de datas ao lado', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api);
+    const dieta = cartao(page, 'nov-teste-correcao-dieta');
+    const data = dieta.getByText('20/11, sex', { exact: true });
+    await expect(data).toBeVisible();
+    const [d, selo, c] = await Promise.all([data, dieta.getByText('Correção', { exact: true }), dieta].map(caixa));
+    expect(Math.abs((d.y + d.height / 2) - (selo.y + selo.height / 2))).toBeLessThan(8);
+    // O cartão começa na borda esquerda do feed: nada de coluna de data antes dele.
+    const feed = await caixa(page.getByTestId('feed-das-novidades'));
+    expect(Math.abs(c.x - feed.x)).toBeLessThanOrEqual(1);
+    await expect(cartao(page, 'nov-teste-agenda-nova').getByText('08/12, ter', { exact: true })).toBeVisible();
   });
 
   test('"Só não vistas" + "Marcar todas como vistas": a lista não encolhe, porque o filtro segue a foto', async ({ page }) => {
@@ -213,11 +264,15 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
   });
 });
 
-test('1920 px: "Neste mês" mostra o mês de hoje por tipo e tocar num número filtra', async ({ page }) => {
+test('1920 px: a coluna do resumo traz "Marcar todas", "Neste mês" por tipo e "Por área"; tocar filtra', async ({ page }) => {
   await page.clock.setFixedTime(HOJE);
   const servidor = servidorDasNovidades({ adiadoHoje: true });
   await abrir(page, 1920, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 1080);
-  const mes = page.getByTestId('neste-mes');
+  const resumo = page.getByTestId('coluna-do-resumo');
+  // "Marcar todas" sai do cabeçalho e vai para o topo da coluna do resumo (uma vez só na página).
+  await expect(resumo.getByRole('button', { name: 'Marcar todas como vistas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Marcar todas como vistas' })).toHaveCount(1);
+  const mes = resumo.getByTestId('neste-mes');
   await expect(mes.getByRole('heading', { name: 'Neste mês' })).toBeVisible();
   await expect(mes.getByText('Dezembro de 2026')).toBeVisible();
   await expect(mes.getByRole('button', { name: 'Filtrar por novidades: 2 neste mês', exact: true })).toBeVisible();
@@ -233,6 +288,97 @@ test('1920 px: "Neste mês" mostra o mês de hoje por tipo e tocar num número f
   await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
   await mes.getByRole('button', { name: 'Filtrar por melhorias: 1 neste mês' }).click();
   await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+
+  // "Por área": só as áreas de dezembro com novidade (a Dieta é de novembro).
+  const porArea = resumo.getByTestId('por-area');
+  for (const area of ['Agenda', 'Financeiro', 'Treino']) {
+    await expect(porArea.getByRole('button', { name: `Filtrar por área ${area}: 1 neste mês`, exact: true })).toBeVisible();
+  }
+  await expect(porArea.getByRole('button', { name: /Dieta/ })).toHaveCount(0);
+  const agenda = porArea.getByRole('button', { name: 'Filtrar por área Agenda: 1 neste mês' });
+  await agenda.click();
+  await expect(agenda).toHaveAttribute('aria-pressed', 'true');
+  await expect(filtro(page, 'Agenda: 1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(0);
+  await agenda.click();
+  await expect(cartao(page, 'nov-teste-treino-rapido')).toBeVisible();
+});
+
+test.describe('grade na largura toda', () => {
+  for (const [largura, colunas] of [[1366, 1], [1920, 2], [2560, 3]] as const) {
+    test(`${largura} px: ${colunas} ${colunas === 1 ? 'coluna' : 'colunas'} na grade`, async ({ page }) => {
+      const servidor = servidorDasNovidades({ adiadoHoje: true });
+      await abrir(page, largura, '/treinador/novidades', servidor.api, COM_VOLUME, 1080);
+      await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+      await expect(colunasDeDezembro(page)).toHaveCount(colunas);
+      // As colunas dividem o feed por igual, com o cartão de pelo menos 500 (CARTAO_MINIMO).
+      const larguras = await colunasDeDezembro(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+      for (const l of larguras) expect(l).toBeGreaterThanOrEqual(CARTAO_MINIMO - 1);
+      expect(Math.max(...larguras) - Math.min(...larguras)).toBeLessThanOrEqual(1);
+    });
+  }
+
+  test('1366 px: "Neste mês" no topo do feed, acima do primeiro mês', async ({ page }) => {
+    await page.clock.setFixedTime(HOJE);
+    const servidor = servidorDasNovidades({ adiadoHoje: true });
+    await abrir(page, 1366, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 768);
+    const feed = page.getByTestId('feed-das-novidades');
+    const mes = feed.getByTestId('neste-mes');
+    await expect(mes).toBeVisible();
+    await expect(page.getByTestId('coluna-do-resumo')).toHaveCount(0);
+    const [m, f, dezembro] = await Promise.all([mes, feed, page.getByRole('heading', { name: 'Dezembro de 2026' })].map(caixa));
+    expect(Math.abs(m.y - f.y)).toBeLessThanOrEqual(1);
+    expect(m.y + m.height).toBeLessThan(dezembro.y);
+    // Na largura do feed e com os três tipos lado a lado.
+    expect(Math.abs(m.width - f.width)).toBeLessThanOrEqual(1);
+    await expect(mes.getByRole('button', { name: 'Filtrar por novidades: 2 neste mês', exact: true })).toBeVisible();
+    // "Marcar todas" fica no cabeçalho da página.
+    await expect(page.getByRole('button', { name: 'Marcar todas como vistas' })).toHaveCount(1);
+    await expect(page.getByTestId('coluna-do-resumo').getByRole('button', { name: 'Marcar todas como vistas' })).toHaveCount(0);
+  });
+
+  for (const [largura, altura] of [[2560, 1080], [3440, 1440]] as const) {
+    test(`${largura} px: sem faixa vazia dos lados; filtros e resumo encostados nas laterais`, async ({ page }) => {
+      const servidor = servidorDasNovidades({ adiadoHoje: true });
+      await abrir(page, largura, '/treinador/novidades', servidor.api, COM_VOLUME, altura);
+      await expect(cartao(page, 'nov-teste-agenda-nova')).toBeVisible();
+      const [b, filtros, resumo] = await Promise.all([bloco(page), lateral(page), page.getByTestId('coluna-do-resumo')].map(caixa));
+      expect(Math.abs(filtros.x - b.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs((resumo.x + resumo.width) - (b.x + b.width))).toBeLessThanOrEqual(1);
+      // E o bloco vai de uma borda à outra da área, só com o respiro lateral do tema.
+      const sobra = await medirSobra(page);
+      if (!sobra) throw new Error('a página não desenhou nada');
+      expect(sobra.esquerda).toBeLessThanOrEqual(limiteDeSobra(sobra.area));
+      expect(sobra.direita).toBeLessThanOrEqual(limiteDeSobra(sobra.area));
+    });
+  }
+
+  test('2560 px: "Ler mais" abre dentro do cartão e só empurra a própria coluna, sem buraco', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true });
+    await abrir(page, 2560, '/treinador/novidades', servidor.api, COM_VOLUME, 1080);
+    await expect(colunasDeDezembro(page)).toHaveCount(3);
+    const [primeira, ...outras] = await colunasDeDezembro(page).all();
+    const doAberto = cartoesDa(primeira).nth(0);
+    const deBaixo = cartoesDa(primeira).nth(1);
+    await expect(deBaixo).toBeVisible();
+    const posicoes = async () => Promise.all(outras.map(async (c) => (await cartoesDa(c).evaluateAll((els) => els.map((e) => {
+      const r = e.getBoundingClientRect();
+      return [Math.round(r.left), Math.round(r.top)];
+    })))));
+    const antes = await posicoes();
+    const alturaAntes = (await caixa(doAberto)).height;
+
+    await doAberto.getByRole('button', { name: /^Ler mais: / }).click();
+    await expect(doAberto.getByRole('button', { name: /^Mostrar menos: / })).toBeVisible();
+    await expect(doAberto.locator('[data-testid^="detalhe-"]')).toBeVisible();
+    const [a, b] = await Promise.all([doAberto, deBaixo].map(caixa));
+    expect(a.height).toBeGreaterThan(alturaAntes);
+    // O de baixo encosta no aberto com o vão da grade (24), sem buraco.
+    expect(Math.abs(b.y - (a.y + a.height) - 24)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.x - a.x)).toBeLessThanOrEqual(1);
+    // As outras colunas não se mexem.
+    expect(await posicoes()).toEqual(antes);
+  });
 });
 
 test('390 px: sem coluna lateral; "Filtros" abre o painel com Tipo, Área e "Só não vistas"', async ({ page }) => {
@@ -246,8 +392,16 @@ test('390 px: sem coluna lateral; "Filtros" abre o painel com Tipo, Área e "Só
   const painel = page.getByRole('dialog', { name: 'Filtros das novidades' });
   await expect(painel.getByRole('radio', { name: 'Novidade, 2' })).toBeVisible();
   await expect(painel.getByRole('radio', { name: 'Dieta, 1' })).toBeVisible();
+  // Com o tipo Novidade, as áreas sem novidade somem do painel até "Mostrar todas as áreas".
+  await painel.getByRole('radio', { name: 'Novidade, 2' }).click();
+  await expect(painel.getByRole('radio', { name: 'Agenda, 1' })).toBeVisible();
+  await expect(painel.getByRole('radio', { name: /^Dieta, / })).toHaveCount(0);
+  await painel.getByRole('button', { name: 'Mostrar todas as áreas' }).click();
+  await expect(painel.getByRole('radio', { name: 'Dieta, 0' })).toBeVisible();
+  await painel.getByRole('radio', { name: /^Todos/ }).click();
   await painel.getByRole('radio', { name: /^Só não vistas, / }).click();
-  await painel.getByRole('button', { name: /^Mostrar / }).click();
+  // O "Mostrar N novidades" do rodapé (o "Mostrar todas as áreas" e o "Mostrar só com novidades" também começam assim).
+  await painel.getByRole('button', { name: /^Mostrar (\d+ )?novidades?$/ }).click();
   await expect(page.getByText('Só não vistas', { exact: true })).toBeVisible();
   await expect(cartao(page, 'nov-teste-agenda-nova')).toHaveCount(0);
   await expect(cartao(page, 'nov-teste-financeiro-pix')).toHaveCount(0);

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { botaoDaConta, escolherNoMenuDaConta, menuDaConta } from './menuDaConta';
 
 /**
  * Cada coisa mora num lugar só (10/12): o menu lateral é o dia a dia, o Planejamento guarda os modelos (e os Formulários), e
- * Configurações, os ajustes (com a engrenagem e a Ajuda no rodapé do menu). Confere os destinos do menu, os endereços antigos
+ * Configurações, os ajustes (com a Ajuda e as Novidades no menu da conta, 14/12). Confere os destinos do menu, os endereços antigos
  * que levam ao lugar novo, a lupa achando o que mudou de lugar com o caminho e o perfil limitado. Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
@@ -31,7 +32,7 @@ async function abrir(page: Page, caminho: string, permissoes = TODAS, largura = 
 
 const menu = (page: Page) => page.getByRole('menubar');
 
-test('1280: cada item do menu leva à tela dele, na ordem do dia a dia, e o rodapé leva a Configurações e à Ajuda', async ({ page }) => {
+test('1280: cada item do menu leva à tela dele, na ordem do dia a dia, e o menu da conta leva a Configurações, à Ajuda e às Novidades', async ({ page }) => {
   await abrir(page, '/treinador/ajuda');
   await expect(menu(page).getByRole('link').first()).toBeVisible();
   const destinos = await menu(page).getByRole('link').evaluateAll((ls) => ls.map((l) => [l.getAttribute('aria-label'), l.getAttribute('href')]));
@@ -42,12 +43,14 @@ test('1280: cada item do menu leva à tela dele, na ordem do dia a dia, e o roda
     ['Planejamento', '/treinador/planejamento'], ['Biblioteca', '/treinador/biblioteca'],
     ['Interessados', '/treinador/interessados'], ['Vitrine', '/treinador/vitrine'],
     ['Financeiro', '/treinador/financeiro'], ['Contratos', '/treinador/contratos'], ['Números', '/treinador/numeros'],
-    // Novidades entrou no rodapé, depois da Ajuda (#225, `MENU_DO_TREINADOR`).
-    ['Configurações', '/treinador/configuracoes'], ['Ajuda', '/treinador/ajuda'], ['Novidades', '/treinador/novidades'],
   ]);
   const grupos = await menu(page).getByRole('group').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label')));
   expect(grupos).toEqual(['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão']);
-  await menu(page).getByRole('link', { name: 'Configurações', exact: true }).click();
+  // Configurações, Ajuda e Novidades (nessa ordem, a de `MENU_DO_TREINADOR`) saíram do pé do menu para o menu da conta (14/12).
+  await botaoDaConta(page).click();
+  const atalhos = await menuDaConta(page).getByRole('menuitem').evaluateAll((ls) => ls.slice(0, 3).map((l) => [l.textContent, l.getAttribute('href')]));
+  expect(atalhos).toEqual([['Configurações', '/treinador/configuracoes'], ['Ajuda', '/treinador/ajuda'], ['Novidades', '/treinador/novidades']]);
+  await escolherNoMenuDaConta(page, 'Configurações');
   await expect(page).toHaveURL(/\/treinador\/configuracoes\/meus-dados$/);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Meus dados');
 });
@@ -103,7 +106,9 @@ test('perfil limitado: grupo, aba e sub-aba sem nada visível somem', async ({ p
   await expect(page.getByRole('tab', { name: 'Formulários', exact: true })).toHaveCount(0);
   await expect(menu(page).getByRole('group', { name: 'Vendas' })).toHaveCount(0);
   await expect(menu(page).getByRole('group', { name: 'Gestão' }).getByRole('link')).toHaveText(['Números']);
-  await expect(menu(page).getByRole('link', { name: 'Configurações', exact: true })).toBeVisible();
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Configurações', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   // Só formulários: o Planejamento abre direto nos Formulários, sem as abas dos modelos.
   await abrir(page, '/treinador/planejamento', ['PAINEL_VER', 'ALUNO_LER', 'QUESTIONARIO_LER']);
   await expect(page.getByRole('tab', { name: 'Treino', exact: true })).toHaveCount(0);

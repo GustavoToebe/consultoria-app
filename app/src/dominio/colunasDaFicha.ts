@@ -256,3 +256,4 @@ export function lugarDasRedes(arranjo: ArranjoDoFormulario, medidasDaLeitura: bo
   if (!medidasDaLeitura) return 'segunda';
   return comObjetivo ? 'contato' : 'abaixo';
 }
+

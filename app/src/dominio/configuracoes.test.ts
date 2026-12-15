@@ -61,7 +61,7 @@ describe('cartoesVisiveis', () => {
   it('sem nenhuma permissão ficam só os cartões pessoais, e os grupos vazios somem', () => {
     const vistos = cartoesVisiveis(com([]));
     expect(ids(vistos)).toEqual(PESSOAIS);
-    // A Ajuda mudou de lugar (rodapé do menu): só aparece na busca, não na lista.
+    // A Ajuda mudou de lugar (menu da conta; no celular, Perfil): só aparece na busca, não na lista.
     expect(gruposDeCartoes(buscarCartoes('', vistos)).map((g) => g.grupo)).toEqual(['Sua conta', 'Privacidade']);
   });
 
@@ -246,7 +246,7 @@ describe('gruposDeCartoes', () => {
     expect(achado('anamnese').map((c) => c.lugar)).toContain('Planejamento › Formulários');
     expect(achado('formularios').map((c) => c.id)).toEqual(['anamneses', 'questionarios', 'perguntas-inscricao']);
     expect(achado('contratos').map((c) => destinoNaColuna(c))).toContain('/treinador/contratos');
-    expect(achado('ajuda').map((c) => c.lugar)).toContain('Menu › Ajuda (rodapé)');
+    expect(achado('ajuda').map((c) => c.lugar)).toContain('Menu da conta › Ajuda (no celular, Perfil)');
     expect(abreDentro(CARTOES_DE_CONFIGURACAO.find((c) => c.id === 'metodologias')!)).toBe(false);
     // A permissão de antes vale no lugar novo: sem MODELO_LER, nada de metodologias.
     expect(ids(buscarCartoes('metodologias', cartoesVisiveis(com(['QUESTIONARIO_LER']))))).toEqual([]);

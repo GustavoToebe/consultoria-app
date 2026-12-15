@@ -5,6 +5,7 @@ import type { Compromisso } from '../src/api/agendaTipos';
 import type { PainelTreinador, RecordesDaSemana } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type AparelhoFalso, type Resposta, type RespostasApi } from './api-falsa';
+import { escolherNoMenuDaConta } from './menuDaConta';
 import { PAINEL_COM_DADOS } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 
@@ -746,7 +747,7 @@ test('dispensar pede confirmação, e a Ajuda traz os primeiros passos de volta'
   await expect(page.getByText('Próximo passo', { exact: true })).toBeVisible();
 
   // Pelo menu (sem recarregar): o Início continua montado e tem de ver a escolha feita na Ajuda.
-  await page.getByRole('link', { name: 'Ajuda' }).first().click();
+  await escolherNoMenuDaConta(page, 'Ajuda');
   await page.getByRole('button', { name: 'Mostrar no Início de novo' }).click();
   await expect(page.getByText('Os primeiros passos voltaram ao Início.')).toBeVisible();
   await page.getByRole('link', { name: 'Início' }).first().click();

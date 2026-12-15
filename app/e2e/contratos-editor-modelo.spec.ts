@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ModeloDeContrato } from '../src/api/contratos';
 import { MODELOS_DE_CONTRATO_PRONTOS } from '../src/dominio/modelosDeContratoProntos';
-import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 
 /**
  * Editor "Novo/Editar modelo de contrato" (14/12, `docs/planos/contratos-telas-14-12.md`, pedido B): identificação numa linha,
- * as três colunas do Editar layout (`ui/editor/ColunasDoEditor`) com a mesma altura até a base da janela, a prévia no mesmo
+ * as três colunas do Editar layout (`ui/editor/TresColunasDoDocumento`) com a mesma altura até a base da janela, a prévia no mesmo
  * visualizador da ficha (`visualizador-do-contrato`), tags pelo painel e pelo "Inserir tag" no estreito, a tag desconhecida
  * só como aviso, Importar e modelo pronto como antes, salvar e recarregar, e a pergunta ao sair com pendência. Só dados fictícios.
  */
@@ -30,10 +30,9 @@ async function abrirEditor(page: Page, largura: number, altura = 900) {
     'GET /contratos/modelos': (_p, r) => json(r, modelos),
     'PUT /contratos/modelos/{id}': (p, r) => {
       const c = p.corpo as { nome: string; texto: string; modalidadeSugerida: ModeloDeContrato['modalidadeSugerida'] };
-      if (/#CONTRATO\.MULTA#/.test(c.texto)) {
-        return json(r, erroApi(422, 'O modelo tem problemas.', 'CONTRATO_MODELO_INVALIDO', [{ field: 'texto', message: 'O texto tem 1 campo desconhecido. Use só os campos da lista.' }]).corpo, 422);
-      }
-      modelos = [{ ...MODELO, ...c, versao: MODELO.versao + 1, atualizadoEm: '2026-12-14T15:00:00Z' }];
+      // Como a API (decisão do Gustavo, 15/12): salva com a tag desconhecida e devolve a lista em `tagsDesconhecidas`.
+      const tagsDesconhecidas = /#CONTRATO\.MULTA#/.test(c.texto) ? ['#CONTRATO.MULTA#'] : [];
+      modelos = [{ ...MODELO, ...c, versao: MODELO.versao + 1, atualizadoEm: '2026-12-14T15:00:00Z', tagsDesconhecidas }];
       return json(r, modelos[0]);
     },
   });
@@ -79,7 +78,7 @@ test.describe('editor de modelo em 1440', () => {
     await expect(previa.getByText('#CONTRATACAO.VALOR_TOTAL#')).toHaveCount(0);
   });
 
-  test('tag desconhecida: aviso em âmbar, o salvar continua liberado e a recusa da API aparece no campo', async ({ page }) => {
+  test('tag desconhecida: aviso em âmbar e o modelo salva assim (decisão de 15/12: quem recusa é o gerar)', async ({ page }) => {
     const api = await abrirEditor(page, 1440);
     await page.getByRole('button', { name: 'Alternar para código HTML' }).click();
     await page.getByLabel('Texto do contrato', { exact: true }).fill('<p>Multa: #CONTRATO.MULTA#.</p>');
@@ -87,8 +86,9 @@ test.describe('editor de modelo em 1440', () => {
     const salvar = page.getByRole('button', { name: 'Salvar modelo' });
     await expect(salvar).toBeEnabled();
     await salvar.click();
-    await expect(page.getByText('O texto tem 1 campo desconhecido. Use só os campos da lista.')).toBeVisible();
+    await expect(page.getByText('Modelo salvo.')).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'PUT')).toHaveLength(1);
+    await expect(page.getByText('O modelo salva assim, mas só gera contrato depois de trocar', { exact: false })).toBeVisible();
   });
 
   test('salvar, recarregar e conferir; sair com pendência pergunta antes', async ({ page }) => {

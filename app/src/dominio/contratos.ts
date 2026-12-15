@@ -415,3 +415,25 @@ export function erroDoPdfEscolhido(a: { nome: string; tipo?: string | null; tama
   if (a.tamanho != null && a.tamanho > LIMITES_DO_CONTRATO.arquivoPdf) return ERRO_PDF_GRANDE;
   return null;
 }
+
+// ---- modelo com tag desconhecida, uso do modelo e o menor sem o Financeiro (decisões do Gustavo, 15/12) ----
+
+/** Modelo que salvou com tag fora da lista: não gera contrato até corrigir (o servidor recusa com 422). */
+export function temTagDesconhecida(m: { tagsDesconhecidas?: readonly string[] }): boolean {
+  return (m.tagsDesconhecidas?.length ?? 0) > 0;
+}
+
+/** Por que o modelo não gera contrato, com a lista das tags. */
+export function motivoDaTagDesconhecida(tags: readonly string[]): string {
+  return `Este modelo tem ${tags.length === 1 ? 'uma tag desconhecida' : 'tags desconhecidas'}: ${tags.join(', ')}. Corrija o modelo para gerar o contrato.`;
+}
+
+/** "Usado em N contratos" da lista de modelos; sem o dado, nada. */
+export function textoDoUso(usadoEm: number | undefined): string | null {
+  if (usadoEm === undefined) return null;
+  if (usadoEm === 0) return 'Ainda não usado';
+  return `Usado em ${usadoEm} ${usadoEm === 1 ? 'contrato' : 'contratos'}`;
+}
+
+/** Texto do Gustavo (15/12): sem `FINANCEIRO_LER`, o contrato do aluno menor não sai (o responsável mora no Financeiro). */
+export const TEXTO_DO_MENOR_SEM_FINANCEIRO = 'Para aluno menor, o contrato usa dados do responsável no Financeiro. Peça a alguém com esse acesso.';

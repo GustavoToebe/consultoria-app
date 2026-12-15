@@ -66,29 +66,12 @@ export function porMes(lista: readonly Novidade[]): { chave: string; rotulo: str
   return grupos;
 }
 
-/** Um dia do mês e os itens dele (a linha do tempo: data pequena à esquerda, cartões à direita). */
-export interface DiaDaLinhaDoTempo { data: string; itens: Novidade[] }
-
-/** Agrupa por mês e, dentro dele, por dia, na ordem recebida (mais novo primeiro). */
-export function porMesEDia(lista: readonly Novidade[]): { chave: string; rotulo: string; dias: DiaDaLinhaDoTempo[] }[] {
-  return porMes(lista).map((g) => {
-    const dias: DiaDaLinhaDoTempo[] = [];
-    for (const n of g.itens) {
-      const dia = dias.find((d) => d.data === n.data);
-      if (dia) dia.itens.push(n);
-      else dias.push({ data: n.data, itens: [n] });
-    }
-    return { chave: g.chave, rotulo: g.rotulo, dias };
-  });
-}
-
-const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const DIAS_DA_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
-/** "2026-12-08" → `{ dia: '8', mes: 'dez', semana: 'ter' }` (pela string e `Date.UTC`: o dia da semana não depende do fuso). */
-export function partesDoDia(data: string): { dia: string; mes: string; semana: string } {
+/** "2026-12-14" → "14/12, seg" (a data do cabeçalho do cartão; pela string e `Date.UTC`: o dia da semana não depende do fuso). */
+export function dataComSemana(data: string): string {
   const [a, m, d] = [Number(data.slice(0, 4)), Number(data.slice(5, 7)), Number(data.slice(8, 10))];
-  return { dia: String(d), mes: MESES_CURTOS[m - 1] ?? '', semana: DIAS_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()] };
+  return `${data.slice(8, 10)}/${data.slice(5, 7)}, ${DIAS_DA_SEMANA[new Date(Date.UTC(a, m - 1, d)).getUTCDay()]}`;
 }
 
 export interface FiltroDasNovidades { tipo: TipoDaNovidade | null; area: string | null; soNaoVistas: boolean }
@@ -116,6 +99,24 @@ export function filtrar(lista: readonly Novidade[], filtro: FiltroDasNovidades, 
 /** Áreas que existem na lista (em ordem alfabética, sem acento pesando), para o filtro. */
 export const areasDa = (lista: readonly Novidade[]): string[] =>
   [...new Set(lista.map((n) => n.area))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+/**
+ * As áreas do filtro: só as que trazem pelo menos uma novidade (com a busca e os outros filtros valendo), da maior contagem para
+ * a menor (empate: ordem alfabética); a área escolhida fica sempre, para dar para desligar. `todas` mostra também as com zero.
+ */
+export function areasDoFiltro(areas: readonly string[], contagens: Record<string, number>, escolhida: string | null, todas: boolean): string[] {
+  const total = (a: string) => contagens[a] ?? 0;
+  return areas
+    .filter((a) => todas || total(a) > 0 || a === escolhida)
+    .sort((x, y) => total(y) - total(x) || x.localeCompare(y, 'pt-BR'));
+}
+
+/** "Por área" do mês (`AAAA-MM`): só as áreas com itens nele, da maior contagem para a menor. */
+export function areasDoMes(lista: readonly Novidade[], mes: string): { area: string; total: number }[] {
+  const porArea = new Map<string, number>();
+  for (const n of lista) if (n.data.startsWith(mes)) porArea.set(n.area, (porArea.get(n.area) ?? 0) + 1);
+  return [...porArea].map(([area, total]) => ({ area, total })).sort((x, y) => y.total - x.total || x.area.localeCompare(y.area, 'pt-BR'));
+}
 
 export function chipsDoFiltro(filtro: FiltroDasNovidades): { chave: 'tipo' | 'area' | 'soNaoVistas'; texto: string }[] {
   return [
@@ -152,33 +153,29 @@ export const PLURAL_DO_TIPO: Record<TipoDaNovidade, { um: string; varios: string
 };
 
 /**
- * Arranjo da página, medido na largura útil da `Tela` (como os Termos): o conjunto fica centralizado e para em 1300.
- * `completo`: filtros (240) | feed (até 760) | "Neste mês" (240); `filtros`: filtros | feed; `estreito`: só o feed, com o
- * botão "Filtros" no topo (a barra de sempre).
+ * Arranjo da página, medido na largura útil da `Tela`: ocupa a largura toda, sem esticar o texto. `completo`: filtros (260,
+ * na lateral esquerda) | feed em grade (o que sobrar) | resumo (280, na lateral direita); `filtros`: filtros | feed, com o
+ * "Neste mês" no topo do feed; `estreito`: só o feed, com o botão "Filtros" no topo. Cada cartão da grade fica entre 500 e
+ * 720: as colunas são as que cabem com 500 (até 4); o que sobra das colunas cheias vira largura do cartão, no máximo 720.
  */
-export const LARGURA_DOS_FILTROS = 240;
-export const LARGURA_DO_FEED = 760;
-export const LARGURA_DO_RESUMO = 240;
+export const LARGURA_DOS_FILTROS = 260;
+export const LARGURA_DO_RESUMO = 280;
 export const VAO_DAS_COLUNAS = 32;
-export const CONJUNTO_MAXIMO = 1300;
-/** Abaixo disto o feed não ganha a coluna de filtros (cartão com pelo menos ~560). */
-const FEED_MINIMO = 560;
+export const CARTAO_MINIMO = 500;
+export const CARTAO_MAXIMO = 720;
+export const VAO_DA_GRADE = 24;
+export const COLUNAS_MAXIMAS = 4;
 
-export type ArranjoDasNovidades =
-  | { arranjo: 'estreito'; feed: number; conjunto: number }
-  | { arranjo: 'filtros' | 'completo'; feed: number; conjunto: number };
+export interface ArranjoDasNovidades { arranjo: 'estreito' | 'filtros' | 'completo'; feed: number; colunas: number }
 
 export function arranjoDasNovidades(largura: number): ArranjoDasNovidades {
   const util = Math.max(0, Math.floor(largura));
-  const aoLadoDosFiltros = util - LARGURA_DOS_FILTROS - VAO_DAS_COLUNAS;
-  if (aoLadoDosFiltros - VAO_DAS_COLUNAS - LARGURA_DO_RESUMO >= LARGURA_DO_FEED) {
-    return { arranjo: 'completo', feed: LARGURA_DO_FEED, conjunto: Math.min(CONJUNTO_MAXIMO, LARGURA_DOS_FILTROS + LARGURA_DO_FEED + LARGURA_DO_RESUMO + 2 * VAO_DAS_COLUNAS) };
-  }
-  if (aoLadoDosFiltros >= FEED_MINIMO) {
-    const feed = Math.min(LARGURA_DO_FEED, aoLadoDosFiltros);
-    return { arranjo: 'filtros', feed, conjunto: LARGURA_DOS_FILTROS + VAO_DAS_COLUNAS + feed };
-  }
-  return { arranjo: 'estreito', feed: util, conjunto: util };
+  const comFiltros = util - LARGURA_DOS_FILTROS - VAO_DAS_COLUNAS;
+  const comTudo = comFiltros - LARGURA_DO_RESUMO - VAO_DAS_COLUNAS;
+  const colunasDe = (feed: number) => Math.max(1, Math.min(COLUNAS_MAXIMAS, Math.floor((feed + VAO_DA_GRADE) / (CARTAO_MINIMO + VAO_DA_GRADE))));
+  if (comTudo >= CARTAO_MINIMO) return { arranjo: 'completo', feed: comTudo, colunas: colunasDe(comTudo) };
+  if (comFiltros >= CARTAO_MINIMO) return { arranjo: 'filtros', feed: comFiltros, colunas: colunasDe(comFiltros) };
+  return { arranjo: 'estreito', feed: util, colunas: 1 };
 }
 
 /** "08/12/2026 · Treino" (a linha de metadados do item). */

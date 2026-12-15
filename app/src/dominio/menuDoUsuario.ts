@@ -1,4 +1,7 @@
-/** `configuracoes` não está na lista (10/12: a engrenagem do rodapé do menu e a linha própria do Perfil), só o ícone dela. */
+/**
+ * `configuracoes` não está na lista, só o ícone dela: no PC ela entra no menu da conta como atalho do menu lateral, com a
+ * Ajuda e as Novidades (14/12, `ui/CartaoDoUsuario`); no celular tem linha própria no Perfil.
+ */
 export type IdDoItemDoMenu = 'configuracoes' | 'meus-dados' | 'seguranca' | 'minha-conta' | 'marca' | 'ajustes' | 'sair';
 
 export interface ItemDoMenuDoUsuario {
@@ -9,8 +12,8 @@ export interface ItemDoMenuDoUsuario {
 }
 
 /**
- * Itens do menu do cartão do usuário (PC) e da tela Perfil (celular), na ordem em que aparecem: só a conta da pessoa (o
- * hub de Configurações tem a engrenagem própria no rodapé do menu, 10/12). Assinatura e faturas (`minha-conta`) só entra com `CONTA_LER`.
+ * Itens do menu do cartão do usuário (PC) e da tela Perfil (celular), na ordem em que aparecem: só a conta da pessoa (no
+ * PC, Configurações, Ajuda e Novidades vêm antes, como atalhos do menu lateral, 14/12). Assinatura e faturas (`minha-conta`) só entra com `CONTA_LER`.
  * Marca só entra para o perfil Administrador. Sair vem sempre por último, separado dos demais.
  */
 export function itensDoMenuDoUsuario(pode: (codigo: string) => boolean, administrador = false): ItemDoMenuDoUsuario[] {

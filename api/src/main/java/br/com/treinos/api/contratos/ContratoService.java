@@ -124,6 +124,7 @@ public class ContratoService {
         return gerarDe(eu, alunoId, r.pedidoId(), aluno -> {
             Quem quem = quem(aluno, r.signatario());
             Preenchido p = preencher(aluno, r);
+            exigirSemTagDesconhecida(p.tagsDesconhecidas());
             exigirSemFaltas(juntar(p.resultado().faltas(), faltasDoResponsavel(aluno, quem)));
             String texto = TextoDoContrato.normalizar(p.texto());
             if (texto.length() > TEXTO_PREENCHIDO_MAXIMO) {
@@ -354,8 +355,19 @@ public class ContratoService {
         }
     }
 
+    /**
+     * Modelo com tag fora da lista não gera contrato (decisão do Gustavo, 15/12): o contrato nunca sai com tag crua. As tags vão
+     * em {@code fieldErrors} (campo {@code tagsDesconhecidas}); são texto do modelo, nunca dado de aluno.
+     */
+    private static void exigirSemTagDesconhecida(List<String> tags) {
+        if (!tags.isEmpty()) {
+            throw new ValidacaoException("O modelo tem tags desconhecidas. Corrija o modelo antes de gerar o contrato.",
+                    "CONTRATO_MODELO_COM_TAG_DESCONHECIDA", tags.stream().map(t -> new ApiError.FieldError("tagsDesconhecidas", t)).toList());
+        }
+    }
+
     private record Preenchido(String titulo, String texto, FormatoDoContrato formato, UUID modeloId, Integer prazoDias,
-                              PreenchimentoDoContrato.Resultado resultado) {
+                              PreenchimentoDoContrato.Resultado resultado, List<String> tagsDesconhecidas) {
         @Override
         public String toString() {
             return "Preenchido[...]";
@@ -378,7 +390,7 @@ public class ContratoService {
         Short dias = consultoria.getContratoPrazoDias();
         return new Preenchido(titulo, CamposDoContrato.preencher(modelo.getTexto(), resultado.valores()),
                 FormatoDoContrato.doModelo(modelo.getTexto()), modelo.getId(),
-                dias == null ? null : dias.intValue(), resultado);
+                dias == null ? null : dias.intValue(), resultado, CamposDoContrato.tagsDesconhecidas(modelo.getTexto()));
     }
 
     /** O signatário pedido (D1): ausente é o aluno; qualquer valor que não seja um dos dois nomes é 422. */
@@ -429,7 +441,7 @@ public class ContratoService {
                 .sorted(ordem)
                 .map(c -> new ContratoConsultoriaResumo(c.getId(), c.getAlunoId(),
                         nomesPorAluno.getOrDefault(c.getAlunoId(), ""), c.getTitulo(), c.getOrigem(),
-                        c.getSignatario(), c.getSituacao(), c.getGeradoEm(), c.getPrazoAte(), c.getAssinadoEm()))
+                        c.getSignatario(), c.getSituacao(), c.getGeradoEm(), c.getPrazoAte(), c.getAssinadoEm(), c.getCanceladoEm()))
                 .toList();
     }
 

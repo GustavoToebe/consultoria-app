@@ -159,11 +159,13 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
 
       {/* Planejamento e medição lado a lado no PC; em ultralarga, Atividade recente entra como 3ª coluna. */}
       <View style={estilos.linha}>
-        <Cartao titulo="Planejamento" style={estilos.bloco}>
+        {/* `preencher`: esticado na linha (ao lado da Atividade recente, em três colunas), o "Abrir pasta" fica no pé (15/12). */}
+        <Cartao titulo="Planejamento" style={estilos.bloco} preencher>
           {acompanhamento.erro && !dados ? <MensagemErro texto={textoDoErro(acompanhamento.erro)} erro={acompanhamento.erro} tentarDeNovo={acompanhamento.recarregar} /> : null}
           {!dados && !acompanhamento.erro ? <Esqueleto cartoes={1} texto="Carregando as pastas" /> : null}
           {planejamento ? (
-            <View style={estilos.planejamento}>
+            // Sem atalho para o pé (nenhuma pasta), a frase fica no meio da sobra quando o cartão estica (15/12).
+            <View style={[estilos.planejamento, planejamento.atalho && abas.includes('planos') ? null : estilos.noMeio]}>
               <Texto variante="rotulo">{planejamento.titulo}</Texto>
               {planejamento.vigente ? (
                 <>
@@ -207,6 +209,7 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(3), alignItems: 'stretch' },
   bloco: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0 },
   planejamento: { gap: espaco(0.5), flexGrow: 1 },
+  noMeio: { justifyContent: 'center' },
   periodo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   atalho: { flexDirection: 'row', marginTop: 'auto', paddingTop: espaco(1) },
 });

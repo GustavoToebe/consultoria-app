@@ -9,6 +9,8 @@ import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, 
  * estado atualizado.
  */
 export const COM_FINANCEIRO = [...PERMISSOES_TREINADOR, 'FINANCEIRO_LER', 'AGENDA_LER'];
+/** Com as 12 fictícias de volume de dezembro (`para: CONTA_LER`): a grade larga com várias linhas por coluna. */
+export const COM_VOLUME = [...COM_FINANCEIRO, 'CONTA_LER'];
 export const PUBLICADAS = ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix', 'nov-teste-treino-rapido', 'nov-teste-correcao-dieta'];
 export const RASCUNHO = 'Rascunho fictício que não aparece';
 

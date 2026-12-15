@@ -18,6 +18,7 @@ import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.Contagem;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.Ligacao;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.LinhaAmbigua;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.Pergunta;
+import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.PerguntaDeSituacao;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.PerguntaDeSuplemento;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.Problema;
 import br.com.treinos.api.importacao.completa.PlanilhaCompletaDtos.Resumo;
@@ -56,7 +57,6 @@ public final class AnaliseDaPlanilha {
     /** Marcadores de "sem e-mail" que valem como célula vazia (os mesmos do {@code planilha-lib.mjs}). */
     static final Set<String> SEM_EMAIL = Set.of("x", "-", "--", "—", ".", "sem", "sem email", "sem e-mail",
             "nao tem", "não tem", "n/a", "na");
-    static final Pattern ATIVO = Pattern.compile("^ativ[oa]s?$");
 
     private AnaliseDaPlanilha() {
     }
@@ -151,10 +151,11 @@ public final class AnaliseDaPlanilha {
         Ocorrencias exercicios = new Ocorrencias();
         Ocorrencias alimentos = new Ocorrencias();
         Map<String, String[]> suplementos = new LinkedHashMap<>();
+        Map<String, String[]> situacoes = new LinkedHashMap<>();
         List<String> listaDaPlanilha = new ArrayList<>();
         // Alunos primeiro: os pesos conferem o aluno que ficou fora e o peso inicial do cadastro.
         abas.stream().filter(a -> a.tipo() == TipoDeAba.ALUNOS)
-                .forEach(a -> alunos(a, leitura.data1904(), hoje, contas, problemas));
+                .forEach(a -> alunos(a, leitura.data1904(), hoje, contas, situacoes, problemas));
         for (AbaReconhecida aba : abas) {
             if (!aba.emTabela()) {
                 for (AbaReconhecida parte : aba.partes()) {
@@ -232,6 +233,7 @@ public final class AnaliseDaPlanilha {
                 resumo, List.copyOf(problemas.lista), problemas.alem, problemas.porTipo, deExercicios.perguntas(), deAlimentos.perguntas(),
                 suplementosDaBiblioteca == null ? List.of()
                         : perguntasDeSuplemento(suplementos, suplementosDaBiblioteca, ergogenicosDaBiblioteca, salvas.suplementos()),
+                situacoes.values().stream().map(v -> new PerguntaDeSituacao(v[0], Integer.parseInt(v[1]))).toList(),
                 salvas.total());
     }
 
@@ -320,10 +322,12 @@ public final class AnaliseDaPlanilha {
     /**
      * Cadastro de alunos, na ordem do {@code converter} do {@code planilha-lib.mjs}, com um problema por linha: sem código
      * (se há coluna de código), código repetido, sem nome; depois, sem tirar o aluno, e-mail inválido, nome repetido e o
-     * peso inicial (inválido, sem data de início, data inválida ou no futuro). Status inativo (só as palavras
-     * conhecidas de {@code MontagemDaImportacao.INATIVO}, D7) só é contado.
+     * peso inicial (inválido, sem data de início, data inválida ou no futuro). A situação segue a regra da montagem
+     * ({@link MontagemDaImportacao#situacaoDaCelula}): inativo só é contado; a palavra que a regra não decide vira dúvida em
+     * {@code situacoes} (chave → palavra como veio na primeira vez e quantos alunos), na ordem da planilha.
      */
-    private static void alunos(AbaReconhecida aba, boolean data1904, LocalDate hoje, Contas contas, Problemas problemas) {
+    private static void alunos(AbaReconhecida aba, boolean data1904, LocalDate hoje, Contas contas,
+                               Map<String, String[]> situacoes, Problemas problemas) {
         Reconhecimento r = aba.reconhecimento();
         int cNome = r.coluna(Campo.ALUNO);
         int cCodigo = r.coluna(Campo.CODIGO);
@@ -357,10 +361,15 @@ public final class AnaliseDaPlanilha {
             if (!nomes.add(Normalizacao.chaveDoNome(nome))) {
                 problemas.add(aba.nome(), l.numero(), Campo.ALUNO, "NOME_REPETIDO");
             }
-            String status = Normalizacao.chaveDoNome(texto(l, cStatus));
-            // D7: só palavra conhecida de inativo conta como inativo, a mesma regra da gravação (MontagemDaImportacao).
-            if (!status.isEmpty() && MontagemDaImportacao.INATIVO.matcher(status).matches()) {
+            Celula celulaDaSituacao = LigacaoDeAbas.celula(l, cStatus);
+            Boolean situacao = MontagemDaImportacao.situacaoDaCelula(celulaDaSituacao);
+            if (Boolean.FALSE.equals(situacao)) {
                 contas.alunosInativos++;
+            } else if (situacao == null) {
+                String palavra = MontagemDaImportacao.palavraDaSituacao(celulaDaSituacao);
+                String[] v = situacoes.computeIfAbsent(MontagemDaImportacao.chaveDaSituacao(palavra),
+                        k -> new String[] {palavra, "0"});
+                v[1] = String.valueOf(Integer.parseInt(v[1]) + 1);
             }
             pesoInicial(aba, l, codigo, data1904, hoje, contas, problemas);
         }

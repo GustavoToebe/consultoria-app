@@ -4,6 +4,7 @@ import {
   erroDoPdfEscolhido, htmlDoTextoFormatado, inserirCampo, instanteDeBrasilia, linhasDeEvidencia, modalidadeDaContratacao, notaDasFaltas,
   PADRAO_DA_TAG, podeCompletarOCadastro, rotuloDaContratacao, seloDoContrato, seloDoContratoDoAluno, TEXTO_DA_NOTA_DAS_FALTAS,
   CLAUSULA_DE_ACEITE_ELETRONICO, faixaDoMenor, podeCompletarOResponsavel, rotuloDoSignatario, TEXTO_DE_EXEMPLO_DO_MODELO,
+  motivoDaTagDesconhecida, temTagDesconhecida, textoDoUso, TEXTO_DO_MENOR_SEM_FINANCEIRO,
 } from './contratos';
 
 const CODIGOS_OFICIAIS = [
@@ -262,5 +263,26 @@ describe('texto de exemplo do modelo (D27)', () => {
     const usados = [...TEXTO_DE_EXEMPLO_DO_MODELO.matchAll(PADRAO_DA_TAG)].map((m) => `#${m[1]}#`);
     expect([...new Set(usados)].sort()).toEqual(['#ALUNO.NOME#', '#CONSULTORIA.NOME#', '#DATA.GERACAO#']);
     expect(TEXTO_DE_EXEMPLO_DO_MODELO.length).toBeLessThanOrEqual(50_000);
+  });
+});
+
+describe('modelo com tag desconhecida, uso e o menor sem o Financeiro (15/12)', () => {
+  it('tag desconhecida: só quando a lista tem algo; o motivo cita as tags', () => {
+    expect(temTagDesconhecida({})).toBe(false);
+    expect(temTagDesconhecida({ tagsDesconhecidas: [] })).toBe(false);
+    expect(temTagDesconhecida({ tagsDesconhecidas: ['#CONTRATO.MULTA#'] })).toBe(true);
+    expect(motivoDaTagDesconhecida(['#CONTRATO.MULTA#'])).toBe('Este modelo tem uma tag desconhecida: #CONTRATO.MULTA#. Corrija o modelo para gerar o contrato.');
+    expect(motivoDaTagDesconhecida(['#A.B#', '{x}'])).toBe('Este modelo tem tags desconhecidas: #A.B#, {x}. Corrija o modelo para gerar o contrato.');
+  });
+
+  it('uso do modelo: singular, plural, zero e sem dado', () => {
+    expect(textoDoUso(undefined)).toBeNull();
+    expect(textoDoUso(0)).toBe('Ainda não usado');
+    expect(textoDoUso(1)).toBe('Usado em 1 contrato');
+    expect(textoDoUso(12)).toBe('Usado em 12 contratos');
+  });
+
+  it('o texto do menor sem o Financeiro é o do Gustavo', () => {
+    expect(TEXTO_DO_MENOR_SEM_FINANCEIRO).toBe('Para aluno menor, o contrato usa dados do responsável no Financeiro. Peça a alguém com esse acesso.');
   });
 });

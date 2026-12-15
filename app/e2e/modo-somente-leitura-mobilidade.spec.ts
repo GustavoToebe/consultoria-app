@@ -6,7 +6,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 /**
  * Modo somente leitura (Frente 4, `docs/planos/modo-somente-leitura.md`), passo 5: a visualização da mobilidade do aluno
  * (`/treinador/mobilidades/:id`), do modelo de mobilidade e do pacote de planos (`/treinador/planejamento/modelo/:id`). O
- * rascunho no arranjo do editor (índice, seção, Resumo), o selo "Somente leitura" e nenhum controle de escrita; "Editar"
+ * rascunho no próprio editor em leitura (14/12: abas, lista, item aberto, Resumo), o selo "Somente leitura" e nenhum controle de escrita; "Editar"
  * só com a permissão de alterar, e leva ao `…/editar`; o PDF do rascunho sai sem salvar (R1). No pacote, cada plano abre a
  * leitura dele. Só dados fictícios.
  */
@@ -97,24 +97,29 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { level: 1, name: 'Mobilidade de Aluna Fictícia' })).toBeVisible();
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await expect(page.getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
+      // As orientações na Configuração do plano (recolhida, como no editor).
+      await page.getByRole('button', { name: /^Configuração do plano/ }).click();
       await expect(page.getByText('Faça antes do treino, sem pressa.', { exact: true })).toBeVisible();
-      // A seção com os itens: nome, prescrição ("—" quando falta), o vídeo e a observação.
-      await expect(page.getByRole('heading', { name: 'Aquecimento', exact: true })).toBeVisible();
-      const itens = page.getByRole('list', { name: 'Itens de Aquecimento' });
-      await expect(itens.getByRole('listitem')).toHaveCount(2);
-      await expect(itens.getByText('Gato-vaca', { exact: true })).toBeVisible();
-      await expect(itens.getByText('2 x 10', { exact: true })).toBeVisible();
-      await expect(itens.getByText('Respire fundo em cada volta.', { exact: true })).toBeVisible();
-      await expect(itens.getByRole('button', { name: 'Abrir vídeo: Gato-vaca' })).toBeVisible();
-      await expect(itens.getByRole('listitem').nth(1).getByText('—', { exact: true }).first()).toBeVisible();
-      if (largura >= 768) {
-        // Em duas colunas, o índice escolhe a seção (como no editor); leitura também.
-        await expect(page.getByText('Abertura de quadril', { exact: true })).toHaveCount(0);
-        await page.getByTestId('indice-da-mobilidade').getByRole('button', { name: /Quadril/ }).click();
-        await expect(page.getByText('Abertura de quadril', { exact: true })).toBeVisible();
-      } else {
-        await expect(page.getByText('Abertura de quadril', { exact: true })).toBeVisible();
-      }
+      // O editor em leitura (14/12): a seção pela aba, os itens na lista e o escolhido com os valores no lugar dos campos.
+      await expect(page.getByRole('tab', { name: /^Aquecimento, 2 itens/ })).toHaveAttribute('aria-selected', 'true');
+      const item = page.getByTestId('item-aberto');
+      const linha = (n: number, nome: string) => page.getByRole('button', { name: new RegExp(`^Item ${n} de 2: ${nome}`) });
+      // Em uma coluna nada vem aberto; em duas, o 1º item fica no centro.
+      if (largura < 768) await linha(1, 'Gato-vaca').click();
+      await expect(item).toContainText('Item 1 de 2 · Aquecimento');
+      await expect(item.getByText('2 x 10', { exact: true })).toBeVisible();
+      await expect(item.getByText('Respire fundo em cada volta.', { exact: true })).toBeVisible();
+      await expect(item.getByText('Vídeo adicionado', { exact: true })).toBeVisible();
+      await expect(item.getByRole('button', { name: 'Abrir vídeo do item 1 (nova aba)' })).toBeVisible();
+      // Sem prescrição, "—".
+      await linha(2, 'Rotação torácica').click();
+      await expect(item).toContainText('Item 2 de 2 · Aquecimento');
+      await expect(item.getByText('—', { exact: true }).first()).toBeVisible();
+      // A aba escolhe a seção, também na leitura.
+      await expect(page.getByText('Abertura de quadril', { exact: true })).toHaveCount(0);
+      await page.getByRole('tab', { name: /^Quadril, / }).click();
+      await expect(page.getByText('Abertura de quadril', { exact: true }).first()).toBeVisible();
+      await expect(page.getByTestId('alca-de-arraste')).toHaveCount(0);
       // Sem pendências nem "Corrigir" na leitura (o item sem prescrição é pendência só no editor).
       await expect(page.getByText(/pendência/)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
@@ -126,7 +131,7 @@ for (const largura of [390, 1280]) {
     test('plano do aluno, quem edita: o mesmo selo, "Editar" leva ao …/editar e a visualização não grava nada', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, EDITA, `/treinador/mobilidades/${MOB_ID}`);
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
-      await expect(page.getByText('Gato-vaca', { exact: true })).toBeVisible();
+      await expect(page.getByText('Gato-vaca', { exact: true }).first()).toBeVisible();
       await semEscrita(page);
       // Recarregar continua na visualização (link direto).
       await page.reload();
@@ -135,7 +140,7 @@ for (const largura of [390, 1280]) {
       expect(escritas(pedidos)).toEqual([]);
       await page.getByRole('button', { name: 'Editar', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/treinador/mobilidades/${MOB_ID}/editar$`));
-      await expect(page.getByRole('textbox', { name: /^Título da seção/ }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Adicionar seção' })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -173,8 +178,9 @@ for (const largura of [390, 1280]) {
         [`GET /planos-mobilidade/${MOB_ID}`]: (_p, route) => json(route, { ...PLANO, rascunho: { orientacoes: null, secoes: [] } }),
       });
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
+      // O vazio da leitura ("Sem itens"), nunca a seção em branco que o editor cria para começar.
       await expect(page.getByText('Sem itens', { exact: true })).toBeVisible();
-      await expect(page.getByText('Seção 1', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /^Seção 1, / })).toHaveCount(0);
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -182,8 +188,10 @@ for (const largura of [390, 1280]) {
       const { pedidos, errosDaPagina } = await abrir(page, SO_VER, `/treinador/planejamento/modelo/${MODELO_ID}`);
       await expect(page.getByRole('heading', { level: 1, name: MODELO.nome })).toBeVisible();
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
+      // "Sobre o modelo" recolhido, como no editor: aberto, nome, descrição e orientações.
+      await page.getByRole('button', { name: /^Sobre o modelo/ }).click();
       await expect(page.getByText('Modelo fictício para o aquecimento.', { exact: true })).toBeVisible();
-      await expect(page.getByText('Gato-vaca', { exact: true })).toBeVisible();
+      await expect(page.getByText('Gato-vaca', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/^PDF/)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
       await semEscrita(page);
@@ -256,18 +264,18 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('1920: recolher o Resumo leva o botão de expandir à linha de "Seções", com o foco junto', async ({ page }) => {
+test('1920: o Resumo da 3ª coluna recolhe num trilho e volta, com o foco no botão', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { errosDaPagina } = await abrir(page, SO_VER, `/treinador/mobilidades/${MOB_ID}`);
-  const recolher = page.getByRole('button', { name: 'Recolher resumo' });
-  await recolher.focus();
+  const coluna = page.getByTestId('coluna-resumo-mobilidade');
+  await expect(coluna.getByText('Itens por seção', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Recolher resumo da mobilidade' }).focus();
   await page.keyboard.press('Enter');
-  const expandir = page.getByTestId('titulo-das-secoes').getByRole('button', { name: 'Expandir resumo' });
-  await expect(expandir).toBeFocused();
-  await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Expandir resumo da mobilidade' })).toBeFocused();
+  await expect(coluna.getByText('Itens por seção', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Recolher resumo' })).toBeFocused();
-  await expect(page.getByText('Itens por seção', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Recolher resumo da mobilidade' })).toBeFocused();
+  await expect(coluna.getByText('Itens por seção', { exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 

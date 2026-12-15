@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { menuDaConta } from './menuDaConta';
 
 /**
  * Menu do treinador (auditoria-ficha, N29 e o menu do tablet): grupos com título e fio vertical no PC, rótulo curto embaixo
@@ -8,11 +9,11 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './ap
  * APG), barra do celular igual. Guia de 11/11 (p. 28, 29 e 37): sem
  * barra de topo; no topo (24/11, ícones ao lado do logo) a marca e, à direita, "Recolher barra lateral" e a lupa, só ícones
  * com a dica e o atalho (Ctrl+B, Ctrl+K); minimizado, a logo e os dois ícones empilhados embaixo; a conta fixa no pé do
- * menu; o menu aberto mostra as contagens. Só dados fictícios.
+ * menu, com Configurações, Ajuda e Novidades dentro do menu dela (14/12); o menu aberto mostra as contagens. Só dados fictícios.
  */
 const TODAS = [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'AGENDA_LER', 'BIBLIOTECA_LER', 'MODELO_LER', 'FINANCEIRO_LER', 'EQUIPE_LER', 'AUDITORIA_LER'];
 
-async function abrir(page: Page, largura: number, altura: number, permissoes = TODAS, aparelho = {}, contagens = { revisar: 0, novas: 0 }, caminho = '/treinador/ajuda') {
+async function abrir(page: Page, largura: number, altura: number, permissoes = TODAS, aparelho = {}, contagens = { revisar: 0, novas: 0 }, caminho = '/treinador/ajuda', extra: RespostasApi = {}) {
   await page.setViewportSize({ width: largura, height: altura });
   const { errosDaPagina } = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes, pagamentosHabilitados: true }, aparelho)),
@@ -20,6 +21,7 @@ async function abrir(page: Page, largura: number, altura: number, permissoes = T
     'GET /painel': { corpo: { atualizacoesParaRevisar: contagens.revisar } },
     // Os pontos e números do menu vêm só daqui (um pedido, no cache da sessão), não mais do `/painel` nem das inscrições.
     'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: contagens.revisar, inscricoesNovas: contagens.novas } },
+    ...extra,
   });
   await page.goto(caminho);
   // Qualquer item serve: com grupos recolhidos, Alunos pode não estar na lista.
@@ -37,7 +39,7 @@ function rotuloDoLink(link: Locator) {
   });
 }
 
-test('PC (1280): quatro grupos com título, na ordem do dia a dia, Configurações e Ajuda no rodapé, e o fim do menu alcançável', async ({ page }) => {
+test('PC (1280): quatro grupos com título, na ordem do dia a dia, o pé só com a conta, e o fim do menu alcançável', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 720);
   const nomes = async (grupo: string) => menu(page).getByRole('group', { name: grupo }).getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
   expect(await nomes('Acompanhamento')).toEqual(['Alunos', 'Atualizações', 'Agenda']);
@@ -45,17 +47,12 @@ test('PC (1280): quatro grupos com título, na ordem do dia a dia, Configuraçõ
   expect(await nomes('Vendas')).toEqual(['Interessados']);
   expect(await nomes('Gestão')).toEqual(['Financeiro', 'Números']);
   for (const titulo of ['Acompanhamento', 'Conteúdo', 'Vendas', 'Gestão']) await expect(menu(page).getByText(titulo, { exact: true })).toBeVisible();
-  // Um lugar só (10/12): sem grupo Configurações; a engrenagem, a Ajuda e as Novidades ficam no rodapé, fora dos grupos, acima da conta.
+  // Um lugar só (10/12): sem grupo Configurações. Desde 14/12 a engrenagem, a Ajuda e as Novidades moram no menu da conta:
+  // o pé do menu fica só com o cartão, e todo link do menu lateral está na lista que rola.
   await expect(menu(page).getByRole('group', { name: 'Configurações' })).toHaveCount(0);
-  for (const nome of ['Equipe', 'Importação', 'Auditoria', 'Layouts']) await expect(menu(page).getByRole('link', { name: nome, exact: true })).toHaveCount(0);
-  const rodape = ['Configurações', 'Ajuda', 'Novidades'].map((nome) => menu(page).getByRole('link', { name: nome, exact: true }));
-  const conta = (await botaoDaConta(page).boundingBox())!;
-  for (const link of rodape) {
-    await expect(link).toBeInViewport({ ratio: 1 });
-    expect(await link.evaluate((el) => !!el.closest('[role="group"]'))).toBe(false);
-    expect((await link.boundingBox())!.y).toBeLessThan(conta.y);
-  }
-  await expect(rodape[0]).toHaveAttribute('href', '/treinador/configuracoes');
+  for (const nome of ['Equipe', 'Importação', 'Auditoria', 'Layouts', 'Configurações', 'Ajuda', 'Novidades']) await expect(menu(page).getByRole('link', { name: nome, exact: true })).toHaveCount(0);
+  expect(await menu(page).getByRole('link').evaluateAll((ls) => ls.every((l) => !!l.closest('#rolagem-do-menu')))).toBe(true);
+  await expect(botaoDaConta(page)).toBeInViewport({ ratio: 1 });
   // O Início fica no topo, fora de grupo.
   await expect(menu(page).getByRole('link').first()).toHaveAttribute('aria-label', 'Início');
   // Submenu dos grupos (18/11): no grupo aberto, um fio vertical de 1 px, só desenho, liga os itens na coluna da barrinha
@@ -374,6 +371,184 @@ test('PC minimizado (1280): a busca vira a lupa com nome e a conta, só as inici
   expect(errosDaPagina).toEqual([]);
 });
 
+// Menu da conta (14/12, docs/planos/menu-da-conta-14-12.md): Configurações, Ajuda e Novidades no alto, divisor, a conta e Sair.
+const NOVIDADES_NAO_VISTAS: RespostasApi = { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: true } } };
+/** Há um ponto de 9 × 9 (o de pendência) dentro do elemento. */
+const temPonto = (alvo: Locator) => alvo.evaluate((el) => [...el.querySelectorAll('*')].some((n) => {
+  const r = n.getBoundingClientRect();
+  return Math.round(r.width) === 9 && Math.round(r.height) === 9;
+}));
+
+test('PC (1280×720): o menu da conta traz Configurações, Ajuda e Novidades no alto, um divisor, a conta e Sair por último, dentro da janela; teclado abre, setas, Enter e Esc', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, 720, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros');
+  const conta = botaoDaConta(page);
+  await expect(conta).not.toHaveAttribute('aria-current', /.+/);
+  expect(await temPonto(conta)).toBe(false);
+  await conta.focus();
+  await page.keyboard.press('Enter');
+  const opcoes = menuDaConta(page);
+  await expect(opcoes).toBeVisible();
+  await expect(conta).toHaveAttribute('aria-expanded', 'true');
+  const itens = opcoes.getByRole('menuitem');
+  const nomes = await itens.evaluateAll((ls) => ls.map((l) => (l.textContent ?? '').trim()));
+  expect(nomes.slice(0, 4)).toEqual(['Configurações', 'Ajuda', 'Novidades', 'Meus dados']);
+  expect(nomes[nomes.length - 1]).toBe('Sair');
+  expect(nomes.filter((n) => n === 'Configurações')).toHaveLength(1);
+  // O divisor (1 px) fica antes de Meus dados e antes de Sair, e só ali.
+  const divisores = await itens.evaluateAll((ls) => ls.flatMap((l, i) => {
+    const antes = l.previousElementSibling;
+    return antes && Math.round(antes.getBoundingClientRect().height) === 1 ? [i] : [];
+  }));
+  expect(divisores).toEqual([3, nomes.length - 1]);
+  for (const altura of await itens.evaluateAll((ls) => ls.map((l) => l.getBoundingClientRect().height))) expect(altura).toBeGreaterThanOrEqual(44);
+  // Com três linhas a mais o menu continua inteiro na janela baixa, acima do botão.
+  const caixa = (await opcoes.boundingBox())!;
+  expect(caixa.y).toBeGreaterThanOrEqual(0);
+  expect(caixa.y + caixa.height).toBeLessThanOrEqual((await conta.boundingBox())!.y + 1);
+  // Nenhuma linha marcada como a tela aberta (Números não mora aqui).
+  expect(await itens.evaluateAll((ls) => ls.filter((l) => l.getAttribute('aria-current')).length)).toBe(0);
+  await page.screenshot({ path: test.info().outputPath('menu-conta-aberto-1280x720.png') });
+  // Esc fecha e devolve o foco ao cartão; de novo pelo teclado, ↓ escolhe a primeira linha e Enter abre Configurações.
+  await page.keyboard.press('Escape');
+  await expect(opcoes).toHaveCount(0);
+  await expect(conta).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(opcoes).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/treinador\/configuracoes\/meus-dados$/);
+  await expect(opcoes).toHaveCount(0);
+  await expect(conta).toHaveAttribute('aria-current', 'true');
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('PC (1280×720), Administrador com Assinatura e Marca: o menu da conta mais longo cabe inteiro na janela, aberto e minimizado', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const { errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...TODAS, 'CONTA_LER'], perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0 } },
+  });
+  await page.goto('/treinador/ajuda');
+  for (const minimizar of [false, true]) {
+    if (minimizar) await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
+    await botaoDaConta(page).click();
+    const opcoes = menuDaConta(page);
+    await expect(opcoes.getByRole('menuitem', { name: 'Marca', exact: true })).toBeVisible();
+    await expect(opcoes.getByRole('menuitem', { name: 'Assinatura e faturas', exact: true })).toBeVisible();
+    const caixa = (await opcoes.boundingBox())!;
+    expect(caixa.y).toBeGreaterThanOrEqual(0);
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(720);
+    await page.keyboard.press('Escape');
+  }
+  await menu(page).getByRole('button', { name: 'Expandir barra lateral' }).click();
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const [largura, onde] of [[1024, 'menu aberto'], [911, 'trilho']] as const) {
+  test(`janela baixa (${largura}×430, zoom de 150%), ${onde}: o menu da conta não sai da janela; Sair fixo à vista e a lista rola até o fim pelas setas`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 430 });
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { permissoes: [...TODAS, 'CONTA_LER'], perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
+      'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+      'GET /painel/contadores-menu': { corpo: { atualizacoesParaRevisar: 0, inscricoesNovas: 0 } },
+    });
+    await page.goto('/treinador/ajuda');
+    await botaoDaConta(page).click();
+    const opcoes = menuDaConta(page);
+    await expect(opcoes.getByRole('menuitem', { name: 'Configurações', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(opcoes.getByRole('menuitem', { name: 'Sair', exact: true })).toBeInViewport({ ratio: 1 });
+    const caixa = (await opcoes.boundingBox())!;
+    expect(caixa.y).toBeGreaterThanOrEqual(0);
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(430);
+    await page.screenshot({ path: test.info().outputPath(`menu-conta-janela-baixa-${largura}.png`) });
+    // Seta para cima a partir de nada vai ao Sair; a seguinte, à última linha da lista que rola.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await expect(opcoes.getByRole('menuitem', { name: 'Aparência e preferências', exact: true })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/treinador\/ajustes$/);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('PC (1280) e trilho (900): as novidades não vistas aparecem no item do menu da conta e no cartão (número aberto, ponto recolhido e no trilho), e o nome diz quantas', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros', NOVIDADES_NAO_VISTAS);
+  const conta = botaoDaConta(page);
+  const nome = `Conta de ${TREINADOR.nome}, 4 novidades`;
+  const item = menuDaConta(page).getByRole('menuitem', { name: 'Novidades, 4 não vistas', exact: true });
+  const conferirItem = async (captura: string) => {
+    await conta.click();
+    await expect(item).toBeVisible();
+    await expect(item.getByText('4', { exact: true })).toBeVisible();
+    const caixa = (await menuDaConta(page).boundingBox())!;
+    expect(caixa.y).toBeGreaterThanOrEqual(0);
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+    await page.screenshot({ path: test.info().outputPath(captura) });
+    await page.keyboard.press('Escape');
+  };
+  // Menu aberto: o número ao lado do nome, sem o ponto.
+  await expect(conta).toHaveAccessibleName(nome);
+  await expect(conta.getByText('4', { exact: true })).toBeVisible();
+  expect(await temPonto(conta)).toBe(false);
+  await conferirItem('menu-conta-novidades-1280.png');
+  // Minimizado: só o ponto no avatar; o nome continua dizendo quantas.
+  await menu(page).getByRole('button', { name: 'Recolher barra lateral' }).click();
+  await expect(conta).toHaveAccessibleName(nome);
+  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
+  expect(await temPonto(conta)).toBe(true);
+  await conferirItem('menu-conta-novidades-minimizado-1280.png');
+  await menu(page).getByRole('button', { name: 'Expandir barra lateral' }).click();
+  // Trilho do tablet: o ponto e o rótulo "Conta".
+  await page.setViewportSize({ width: 900, height: 720 });
+  await expect(conta).toContainText('Conta');
+  await expect(conta).toHaveAccessibleName(nome);
+  await expect(conta.getByText('4', { exact: true })).toHaveCount(0);
+  expect(await temPonto(conta)).toBe(true);
+  await conferirItem('menu-conta-novidades-trilho-900.png');
+  // A tela de Novidades aberta pelo item fica marcada no item e no cartão.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await conta.click();
+  await item.click();
+  await expect(page).toHaveURL(/\/treinador\/novidades$/);
+  await expect(conta).toHaveAttribute('aria-current', 'true');
+  await conta.click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: /^Novidades/ })).toHaveAttribute('aria-current', 'page');
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('PC (1280): Ctrl+K com o menu da conta aberto fecha o menu e abre a busca de sempre, com Ajuda, Novidades e Configurações nas seções de antes', async ({ page }) => {
+  const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros');
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page)).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await expect(menuDaConta(page)).toHaveCount(0);
+  const folha = page.getByRole('dialog', { name: 'Buscar' });
+  const campo = folha.getByRole('searchbox', { name: 'Buscar tela ou ação' });
+  await expect(campo).toBeFocused();
+  for (const [texto, resultado] of [['novidades', 'Novidades, Ajuda'], ['ajuda', 'Ajuda, Ajuda'], ['configurações', 'Configurações, Configurações']] as const) {
+    await campo.fill(texto);
+    await expect(folha.getByRole('link', { name: resultado, exact: true })).toBeVisible();
+  }
+  await folha.getByRole('link', { name: 'Configurações, Configurações', exact: true }).click();
+  await expect(page).toHaveURL(/\/treinador\/configuracoes/);
+  await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
+  test(`PC (1280), tema ${tema.toLowerCase()}: captura do menu da conta aberto na Ajuda, com o item e o cartão marcados`, async ({ page }) => {
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+    const { errosDaPagina } = await abrir(page, 1280, 800, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/ajuda', NOVIDADES_NAO_VISTAS);
+    await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
+    await botaoDaConta(page).click();
+    await expect(menuDaConta(page).getByRole('menuitem', { name: 'Ajuda', exact: true })).toHaveAttribute('aria-current', 'page');
+    await page.mouse.move(900, 500);
+    await page.screenshot({ path: test.info().outputPath(`menu-conta-${tema.toLowerCase()}-1280.png`) });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('PC (1280): o menu aberto mostra o número de Atualizações e Interessados; recolhido volta ao ponto', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1280, 900, TODAS, {}, { revisar: 3, novas: 1 });
   await expect(menu(page).getByRole('link', { name: 'Atualizações, 3 para revisar', exact: true })).toBeVisible();
@@ -403,12 +578,21 @@ test('PC (1280×720): o passeio traz para a tela o item que a lista rolada escon
   for (let i = 0; i < 20; i++) {
     const nome = ((await passeio.getAttribute('aria-label')) ?? '').replace('Passeio pelo menu: ', '');
     passos.push(nome);
-    if (nome === 'Números' || nome === 'Ajuda') await expect(menu(page).getByRole('link', { name: nome, exact: true })).toBeInViewport();
-    if (nome === 'Ajuda') break;
-    await passeio.getByRole('button', { name: 'Próximo' }).click();
+    if (nome === 'Números') await expect(menu(page).getByRole('link', { name: nome, exact: true })).toBeInViewport();
+    // Na web a Ajuda mora no menu da conta (14/12): o passo "Sua conta" aponta o cartão, e o passo "Ajuda" (do tablet) sai.
+    if (nome === 'Sua conta') {
+      await expect(botaoDaConta(page)).toBeInViewport({ ratio: 1 });
+      await expect(passeio).toContainText('Configurações');
+      await expect(passeio).toContainText('Novidades');
+    }
+    const proximo = passeio.getByRole('button', { name: 'Próximo' });
+    if (!(await proximo.count())) break;
+    await proximo.click();
     await expect(passeio).not.toHaveAttribute('aria-label', `Passeio pelo menu: ${nome}`);
   }
   expect(passos).toContain('Números');
+  expect(passos).toContain('Sua conta');
+  expect(passos).not.toContain('Ajuda');
   // O passeio segue a ordem do menu (D6): os passos que apontam um item vêm na mesma ordem dos links.
   const links = await menu(page).getByRole('link').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label') ?? ''));
   const doMenu = passos.filter((p) => links.includes(p));
@@ -416,19 +600,21 @@ test('PC (1280×720): o passeio traz para a tela o item que a lista rolada escon
 });
 
 test('PC (1280×720): o item da tela aberta não fica cortado no fim da lista', async ({ page }) => {
-  await abrir(page, 1280, 720);
-  await expect(menu(page).getByRole('link', { name: 'Ajuda', exact: true })).toBeInViewport({ ratio: 1 });
+  // O último item da lista (a Ajuda, que era o fim, foi para o menu da conta em 14/12).
+  await abrir(page, 1280, 720, TODAS, {}, { revisar: 0, novas: 0 }, '/treinador/numeros');
+  await expect(menu(page).getByRole('link', { name: 'Números', exact: true })).toBeInViewport({ ratio: 1 });
 });
 
-test('perfil sem nenhum item de Vendas nem de Gestão: os grupos somem com o título; o rodapé fica', async ({ page }) => {
+test('perfil sem nenhum item de Vendas nem de Gestão: os grupos somem com o título; Configurações e Ajuda ficam no menu da conta', async ({ page }) => {
   await abrir(page, 1280, 720, ['ALUNO_LER', 'BIBLIOTECA_LER']);
   await expect(menu(page).getByRole('link', { name: 'Alunos', exact: true })).toBeVisible();
   for (const grupo of ['Vendas', 'Gestão']) {
     await expect(menu(page).getByRole('group', { name: grupo })).toHaveCount(0);
     await expect(menu(page).getByText(grupo, { exact: true })).toHaveCount(0);
   }
-  await expect(menu(page).getByRole('link', { name: 'Configurações', exact: true })).toBeVisible();
-  await expect(menu(page).getByRole('link', { name: 'Ajuda', exact: true })).toBeVisible();
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Configurações', exact: true })).toBeVisible();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Ajuda', exact: true })).toBeVisible();
 });
 
 test('PC (1280): Contratos aparece no grupo Gestão com as permissões e o destino certos; Layouts mora em Configurações', async ({ page }) => {
@@ -457,8 +643,9 @@ for (const [largura, altura] of [[900, 720], [768, 1024]] as const) {
     const { errosDaPagina } = await abrir(page, largura, altura);
     const links = menu(page).getByRole('link');
     const total = await links.count();
-    // Início, Alunos, Atualizações, Agenda, Planejamento, Biblioteca, Interessados, Financeiro, Números, Configurações, Ajuda, Novidades.
-    expect(total).toBe(12);
+    // Início, Alunos, Atualizações, Agenda, Planejamento, Biblioteca, Interessados, Financeiro e Números; Configurações, Ajuda
+    // e Novidades estão no menu da conta (14/12).
+    expect(total).toBe(9);
     for (let i = 0; i < total; i++) {
       const rotulo = await rotuloDoLink(links.nth(i));
       expect(rotulo, `item ${i}`).not.toBeNull();
@@ -476,9 +663,10 @@ for (const [largura, altura] of [[900, 720], [768, 1024]] as const) {
     // Busca e conta com o rótulo embaixo, como os itens; o nome acessível começa pelo texto visível.
     await expect(botaoDaBusca(page)).toContainText('Buscar');
     await expect(botaoDaConta(page)).toContainText('Conta');
-    const ajuda = menu(page).getByRole('link', { name: 'Ajuda', exact: true });
-    await ajuda.scrollIntoViewIfNeeded();
-    await expect(ajuda).toBeInViewport();
+    const numeros = menu(page).getByRole('link', { name: 'Números', exact: true });
+    await numeros.scrollIntoViewIfNeeded();
+    await expect(numeros).toBeInViewport();
+    await expect(botaoDaConta(page)).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: test.info().outputPath(`menu-tablet-${largura}.png`) });
     expect(errosDaPagina).toEqual([]);
   });
@@ -518,8 +706,8 @@ test('PC minimizado em janela baixa (1280×720): o "Expandir" fica à vista e o 
   const submenu = menu(page).getByRole('menu', { name: 'Gestão' });
   await expect(submenu).toBeInViewport({ ratio: 1 });
   await expect(submenu.getByRole('menuitem', { name: 'Números', exact: true })).toBeInViewport({ ratio: 1 });
-  // O rodapé (Configurações e Ajuda) continua à vista no trilho minimizado.
-  await expect(menu(page).getByRole('link', { name: 'Configurações', exact: true })).toBeInViewport({ ratio: 1 });
+  // A conta (com Configurações e Ajuda dentro, 14/12) continua à vista no trilho minimizado.
+  await expect(botaoDaConta(page)).toBeInViewport({ ratio: 1 });
   const [caixaDoIcone, caixaDoSubmenu] = [await gestao.boundingBox(), await submenu.boundingBox()];
   expect(caixaDoSubmenu!.x).toBeGreaterThan(caixaDoIcone!.x + caixaDoIcone!.width);
   expect(caixaDoSubmenu!.y + caixaDoSubmenu!.height).toBeLessThanOrEqual(720);
@@ -649,13 +837,16 @@ test('PC (1280): o grupo da tela aberta também recolhe; recolhido, o título le
   await expect(recolherGestao).not.toHaveAttribute('aria-current');
   expect(await recolherGestao.evaluate(corDaBarrinha)).toBeNull();
 
-  // Até a Ajuda (rodapé): a marca sai dos grupos e vai para o item do rodapé; nenhum grupo abre sozinho.
+  // Até a Ajuda (menu da conta, 14/12): a marca sai dos grupos e vai para o cartão da conta e o item dele; nenhum grupo abre sozinho.
   await buscar('ajuda', /^Ajuda, /);
-  await expect(menu(page).getByRole('link', { name: 'Ajuda', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page).toHaveURL(/\/treinador\/ajuda/);
+  await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
   await expect(menu(page).getByRole('link', { name: 'Números', exact: true })).not.toHaveAttribute('aria-current');
   const vendas = botaoDoGrupo(page, 'Abrir', 'Vendas');
   await expect(vendas).not.toHaveAttribute('aria-current');
   await expect(vendas).toHaveAttribute('aria-expanded', 'false');
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Ajuda', exact: true })).toHaveAttribute('aria-current', 'page');
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -767,8 +958,8 @@ test('PC minimizado (1280): o ícone do grupo abre o submenu pelo teclado, setas
   await expect(submenu('Acompanhamento')).toHaveCount(0);
   await expect(grupo('Conteúdo')).toBeFocused();
 
-  // A tela aberta (Ajuda) mora no rodapé: o item dela, fora dos grupos, tem o aria-current e nenhum grupo fica marcado.
-  await expect(menu(page).getByRole('link', { name: 'Ajuda', exact: true })).toHaveAttribute('aria-current', 'page');
+  // A tela aberta (Ajuda) mora no menu da conta (14/12): o cartão da conta tem o aria-current e nenhum grupo fica marcado.
+  await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
   await expect(acompanhamento).not.toHaveAttribute('aria-current', /.+/);
   const gestao = grupo('Gestão');
   await expect(gestao).not.toHaveAttribute('aria-current', /.+/);
@@ -908,7 +1099,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await recorte('1280-minimizado-trilho-72');
     await preparar(1280, { gruposRecolhidos: ['Acompanhamento'] });
     await foto('1280-grupo-recolhido');
-    // D9: os grupos recolhidos (Vendas e Gestão; a tela aberta, a Ajuda, mora no rodapé).
+    // D9: os grupos recolhidos (Vendas e Gestão; a tela aberta, a Ajuda, mora no menu da conta).
     await preparar(1280, { gruposRecolhidos: ['Vendas', 'Gestão'] });
     await foto('1280-grupo-atual-recolhido');
     await recorte('1280-grupo-atual-recolhido-recorte');

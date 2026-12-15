@@ -29,7 +29,7 @@ export function useAlturaDasColunas() {
  * Abaixo de `AREA_PARA_TRES_COLUNAS`, texto e prévia empilham e a coluna das tags sai (quem chama põe o "Inserir tag").
  * `proporcoes` divide a largura (Editar layout: 40/35/25; contrato: 40/40/20).
  */
-export function ColunasDoEditor({ largo, altura, texto, previa, tags, proporcoes = [4, 3.5, 2.5], testID }: {
+export function TresColunasDoDocumento({ largo, altura, texto, previa, tags, proporcoes = [4, 3.5, 2.5], testID }: {
   largo: boolean;
   altura: number;
   texto: ReactNode;

@@ -112,6 +112,9 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(banco.queryForObject("select count(*) from receita where consultoria_id = ?", Integer.class, consultoria))
                 .as("receitas padrão").isPositive();
         assertThat(pedidos(email)).as("o pedido some na confirmação").isZero();
+        // Sem a integração com a Central (padrão do teste) o cadastro é o de sempre: sem teste local e sem pedido à Central.
+        assertThat(banco.queryForObject("select count(*) from direitos_locais where consultoria_id = ?", Integer.class, consultoria)).isZero();
+        assertThat(banco.queryForObject("select count(*) from central_saida where consultoria_id = ?", Integer.class, consultoria)).isZero();
 
         // A senha da confirmação é a da conta; o link é de uso único.
         assertThat(status(post("/auth/login").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
@@ -187,6 +190,17 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     void configuracaoPublicaDizQueOCadastroEstaAberto() throws Exception {
         MvcResult r = mvc.perform(get("/publico/configuracao")).andReturn();
         assertThat(json.readTree(r.getResponse().getContentAsString()).path("cadastroAberto").asBoolean()).isTrue();
+    }
+
+    @Test
+    void emailComMaisDe200CaracteresEhRecusadoComoOsDemaisCampos() throws Exception {
+        // Válido pelo formato (local até 64, rótulos até 63), mas com 217 caracteres: a Central recusaria o registro do teste grátis.
+        String longo = "a".repeat(64) + "@" + "d".repeat(63) + "." + "e".repeat(63) + "." + "f".repeat(20) + ".com";
+        assertThat(longo).hasSizeGreaterThan(200);
+
+        assertThat(pedir(longo).getResponse().getStatus()).isEqualTo(400);
+
+        assertThat(banco.queryForObject("select count(*) from cadastro_pendente where lower(email) = lower(?)", Integer.class, longo)).isZero();
     }
 
     // ---- ajudantes ----
