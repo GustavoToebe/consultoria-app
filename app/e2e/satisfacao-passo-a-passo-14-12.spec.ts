@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { ConfiguracaoDaSatisfacao, PainelDaSatisfacao } from '../src/api/satisfacao';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 
 /**
  * Satisfação explicada (14/12, `docs/planos/satisfacao-passo-a-passo-14-12.md`): o passo a passo enquanto a pesquisa não
@@ -51,8 +52,8 @@ async function capturar(page: Page, nome: string) {
   await page.screenshot({ path: `${pasta}/${nome}.png`, fullPage: true });
 }
 
-async function abrir(page: Page, o: { largura: number; config: ConfiguracaoDaSatisfacao; permissoes?: string[]; tema?: Tema; rotas?: RespostasApi; painel?: PainelDaSatisfacao }) {
-  await page.setViewportSize({ width: o.largura, height: 900 });
+async function abrir(page: Page, o: { largura: number; altura?: number; config: ConfiguracaoDaSatisfacao; permissoes?: string[]; tema?: Tema; rotas?: RespostasApi; painel?: PainelDaSatisfacao }) {
+  await page.setViewportSize({ width: o.largura, height: o.altura ?? 900 });
   await fixarHoje(page);
   if (o.tema) await page.addInitScript(([id, tema]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema })), [TREINADOR.id, o.tema] as const);
   const api = await simularApi(page, {
@@ -75,6 +76,9 @@ const pedirNoPasso = (page: Page) => passo(page, 3).getByRole('button', { name: 
 const dialogo = (page: Page) => page.getByRole('alertdialog', { name: 'Pedir avaliação aos alunos?' });
 const previa = (page: Page) => page.getByTestId('previa-da-satisfacao');
 const configurar = (page: Page) => page.getByRole('button', { name: 'Configurar pesquisa' });
+const estadoNoPasso = (page: Page) => passo(page, 2).getByTestId('estado-da-pesquisa');
+const salvarNoPasso = (page: Page) => passo(page, 2).getByRole('button', { name: 'Salvar pesquisa' });
+const cartaoDe = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
 const doCaminho = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho);
 
 for (const largura of [390, 1280]) {
@@ -100,22 +104,25 @@ for (const largura of [390, 1280]) {
       await expect(page.getByTestId('apoio-da-satisfacao')).toHaveCount(0);
       await expect(configurar(page)).toHaveCount(0);
 
-      // Estados dos passos e a barra que diz o que falta (nunca "Tudo salvo").
+      // Estados dos passos e o salvar do passo 2 dizendo o que falta (nunca "Tudo salvo"; 15/12: o salvar mora no passo 2).
       await expect(passo(page, 1)).toContainText('Agora');
       await expect(passo(page, 2)).toContainText('Depois');
       await expect(passo(page, 3)).toContainText('Depois');
-      await expect(page.getByText('Ainda não salva: ligue a pesquisa e toque em “Salvar pesquisa”.')).toBeVisible();
+      await expect(estadoNoPasso(page)).toHaveText('Ainda não salva: ligue a pesquisa e toque em “Salvar pesquisa”.');
+      await expect(estadoNoPasso(page).locator('svg')).toHaveCount(0);
       await expect(page.getByText('Tudo salvo')).toHaveCount(0);
+      await expect(salvarNoPasso(page)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salvar pesquisa' })).toHaveCount(1);
       await expect(pedirNoPasso(page)).toBeDisabled();
-      await expect(page.getByText('Ligue a pesquisa e salve antes de pedir.')).toBeVisible();
+      await expect(passo(page, 3).getByText('Ligue a pesquisa e salve antes de pedir.')).toBeVisible();
       await capturar(page, `passo-a-passo-${largura}-claro-inicio`);
 
       // A prévia mostra o convite e a avaliação com as áreas ligadas no rascunho, sem enviar nada.
       await expect(previa(page).getByText('Como está sendo sua experiência?')).toBeVisible();
       await page.getByRole('switch', { name: 'Avaliar Dieta e alimentação' }).click();
-      // Qualquer alteração, com a pesquisa ainda desligada: "● Alterações não salvas" e o "Salvar pesquisa".
-      await expect(page.getByText('Alterações não salvas')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Salvar pesquisa' })).toBeVisible();
+      // Qualquer alteração, com a pesquisa ainda desligada: "● Alterações não salvas" e o "Salvar pesquisa", no passo 2.
+      await expect(estadoNoPasso(page)).toHaveText('Alterações não salvas');
+      await expect(salvarNoPasso(page)).toBeVisible();
       await previa(page).getByRole('button', { name: 'Avançar para a próxima parte' }).click();
       await expect(previa(page).getByTestId('area-MONTAGEM_TREINOS')).toBeVisible();
       await expect(previa(page).getByTestId('area-DIETA')).toHaveCount(0);
@@ -124,11 +131,11 @@ for (const largura of [390, 1280]) {
       await expect(previa(page).getByText('Prévia: nada é enviado.').first()).toBeVisible();
 
       // Ligar sem salvar não libera o pedido.
-      await page.getByRole('switch', { name: 'Pesquisa de satisfação' }).click();
-      await expect(page.getByText('Alterações não salvas')).toBeVisible();
+      await passo(page, 2).getByRole('switch', { name: 'Pesquisa de satisfação' }).click();
+      await expect(estadoNoPasso(page)).toHaveText('Alterações não salvas');
       await expect(pedirNoPasso(page)).toBeDisabled();
-      await expect(page.getByText('Salve a pesquisa antes de pedir.')).toBeVisible();
-      await page.getByRole('button', { name: 'Salvar pesquisa' }).click();
+      await expect(passo(page, 3).getByText('Salve a pesquisa antes de pedir.')).toBeVisible();
+      await salvarNoPasso(page).click();
       await expect(page.getByText('Pesquisa salva e ligada.').first()).toBeVisible();
       expect(doCaminho(api.pedidos, 'PUT', '/satisfacao/configuracao')[0].corpo).toEqual({
         ligada: true, versao: null, areas: AREAS.map((a) => ({ codigo: a.codigo, ativa: a.codigo !== 'DIETA' })),
@@ -138,7 +145,11 @@ for (const largura of [390, 1280]) {
       await expect(passo(page, 1)).toContainText('Feito');
       await expect(passo(page, 2)).toContainText('Feito');
       await expect(passo(page, 3)).toContainText('Agora');
-      await expect(page.getByText('Tudo salvo', { exact: true })).toBeVisible();
+      // 15/12: "✓ Salvo" no passo 2 (antes, "Tudo salvo" na barra solta) e o "Salvar pesquisa" sai.
+      await expect(estadoNoPasso(page)).toHaveText('Salvo');
+      await expect(estadoNoPasso(page).locator('svg')).toHaveCount(1);
+      await expect(page.getByText('Tudo salvo')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Salvar pesquisa' })).toHaveCount(0);
       await expect(pedirNoPasso(page)).toBeEnabled();
       await capturar(page, `passo-a-passo-${largura}-claro-salva`);
 
@@ -297,16 +308,146 @@ for (const largura of [390, 1280]) {
       expect(doCaminho(api.pedidos, 'POST', '/satisfacao/pedir')).toHaveLength(0);
     });
 
-    test('temas escuro e areia (capturas)', async ({ page }) => {
-      test.skip(!process.env.E2E_CAPTURAS, 'só gera as imagens');
-      for (const tema of ['ESCURO', 'AREIA'] as const) {
-        await abrir(page, { largura, config: NUNCA_SALVA, tema });
-        await expect(passo(page, 1)).toBeVisible();
-        await capturar(page, `passo-a-passo-${largura}-${tema.toLowerCase()}`);
+    test('salva e desligada: "✓ Salvo" no passo 2, sem a linha solta; pedir só com a pesquisa ligada e salva', async ({ page }) => {
+      let config = DESLIGADA_SALVA;
+      const api = await abrir(page, {
+        largura, config: DESLIGADA_SALVA,
+        rotas: {
+          'GET /satisfacao/configuracao': (_p, r) => json(r, config),
+          'PUT /satisfacao/configuracao': (p, r) => {
+            const corpo = p.corpo as ConfiguracaoDaSatisfacao;
+            config = { ligada: corpo.ligada, areas: AREAS.map((a) => ({ ...a, ativa: corpo.areas.find((x) => x.codigo === a.codigo)?.ativa ?? true })), versao: (config.versao ?? 0) + 1 };
+            return json(r, config);
+          },
+        },
+      });
+      // Desligada sem resposta é "não configurada": o passo a passo, com "✓ Salvo" e sem a frase da barra antiga.
+      await expect(page.getByTestId('passo-a-passo-da-satisfacao')).toBeVisible();
+      await expect(estadoNoPasso(page)).toHaveText('Salvo');
+      await expect(estadoNoPasso(page).locator('svg')).toHaveCount(1);
+      await expect(page.getByText('Tudo salvo. A pesquisa está desligada.')).toHaveCount(0);
+      await expect(page.getByText('Tudo salvo')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Salvar pesquisa' })).toHaveCount(0);
+      await expect(pedirNoPasso(page)).toBeDisabled();
+      await expect(passo(page, 3).getByText('Ligue a pesquisa e salve antes de pedir.')).toBeVisible();
+
+      // Ligar sem salvar: "● Alterações não salvas", "Salvar pesquisa" e "Descartar" no passo 2; o pedido segue travado.
+      await passo(page, 2).getByRole('switch', { name: 'Pesquisa de satisfação' }).click();
+      await expect(estadoNoPasso(page)).toHaveText('Alterações não salvas');
+      await expect(passo(page, 2).getByRole('button', { name: 'Descartar' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Salvar pesquisa' })).toHaveCount(1);
+      await expect(pedirNoPasso(page)).toBeDisabled();
+      await expect(passo(page, 3).getByText('Salve a pesquisa antes de pedir.')).toBeVisible();
+      await capturar(page, `passo-a-passo-${largura}-claro-nao-salva`);
+      await salvarNoPasso(page).click();
+      await expect(estadoNoPasso(page)).toHaveText('Salvo');
+      await expect(pedirNoPasso(page)).toBeEnabled();
+      expect(doCaminho(api.pedidos, 'PUT', '/satisfacao/configuracao')[0].corpo).toEqual({
+        ligada: true, versao: 2, areas: AREAS.map((a) => ({ codigo: a.codigo, ativa: true })),
+      });
+
+      // Ligada e salva, uma área mudada trava o pedido de novo; "Descartar" devolve o "✓ Salvo" e o pedido.
+      await passo(page, 1).getByRole('switch', { name: 'Avaliar Uso do aplicativo' }).click();
+      await expect(estadoNoPasso(page)).toHaveText('Alterações não salvas');
+      await expect(pedirNoPasso(page)).toBeDisabled();
+      await passo(page, 2).getByRole('button', { name: 'Descartar' }).click();
+      await expect(estadoNoPasso(page)).toHaveText('Salvo');
+      await expect(pedirNoPasso(page)).toBeEnabled();
+      expect(doCaminho(api.pedidos, 'PUT', '/satisfacao/configuracao')).toHaveLength(1);
+    });
+
+    test('"Como funciona" com ícone em todos os itens e sem buraco; "Como o aluno vê" na altura do conteúdo, selo no topo e "Avaliar" habilitado', async ({ page }) => {
+      await abrir(page, { largura, config: NUNCA_SALVA });
+      const itens = cartaoDe(page, 'Como funciona').getByRole('listitem');
+      await expect(itens).toHaveCount(6);
+      for (const item of await itens.all()) await expect(item.locator('svg')).toHaveCount(1);
+      await expect(cartaoDe(page, 'Como funciona').getByText('As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.')).toBeVisible();
+      // A grade: cada linha vai até a borda direita da lista (sem célula vazia no fim de uma linha).
+      const caixas = (await Promise.all((await itens.all()).map((i) => i.boundingBox()))).map((c) => c!);
+      const direita = Math.max(...caixas.map((c) => c.x + c.width));
+      const linhas = [...new Set(caixas.map((c) => Math.round(c.y)))];
+      for (const y of linhas) {
+        const daLinha = caixas.filter((c) => Math.abs(c.y - y) < 2);
+        expect(Math.max(...daLinha.map((c) => c.x + c.width)), `linha em y=${y} com buraco`).toBeGreaterThan(direita - 2);
       }
+
+      // "Como o aluno vê": o cartão termina no fim da prévia (só o recuo do cartão), sem área vazia dentro.
+      const cartao = (await cartaoDe(page, 'Como o aluno vê').boundingBox())!;
+      const conteudo = (await previa(page).boundingBox())!;
+      expect(cartao.y + cartao.height - (conteudo.y + conteudo.height)).toBeLessThanOrEqual(24);
+      // O selo pequeno "Prévia: nada é enviado" no topo, acima do convite.
+      const selo = (await previa(page).getByText('Prévia: nada é enviado', { exact: true }).boundingBox())!;
+      const convite = (await previa(page).getByText('Convite no Início do app', { exact: true }).boundingBox())!;
+      expect(selo.y + selo.height).toBeLessThanOrEqual(convite.y);
+      // "Avaliar" como no app do aluno: habilitado, sem opacidade (nem dele nem de quem o envolve) e sem o motivo embaixo.
+      const avaliar = previa(page).getByRole('button', { name: 'Avaliar a consultoria' });
+      await expect(avaliar).toBeEnabled();
+      const opacidade = await avaliar.evaluate((el) => {
+        let o = 1;
+        for (let n: Element | null = el; n && n.getAttribute('data-testid') !== 'previa-da-satisfacao'; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
+        return o;
+      });
+      expect(opacidade).toBe(1);
+      await expect(previa(page).getByText('Prévia: nada é enviado.', { exact: true })).toHaveCount(0);
     });
   });
 }
+
+/**
+ * Arranjo do passo a passo por largura (15/12, `arranjoDoPassoAPasso`): a partir de ~1920 os três passos lado a lado, com a
+ * mesma altura e a linha de progresso; abaixo, empilhados. Áreas do passo 1 em 2 colunas quando cabem (não em 390). Nada se
+ * mexe sozinho e o vão entre os cartões da mesma coluna é o padrão (a sobra fica no fim da coluna mais curta).
+ */
+const LARGURAS = [390, 1280, 1366, 1920, 2560, 3440] as const;
+const LADO_A_LADO: readonly number[] = [1920, 2560, 3440];
+const CARTOES_DAS_COLUNAS = 'css:[data-testid="coluna-dos-passos"] > [data-testid="cartao"], [data-testid="passo-a-passo-da-satisfacao"] > [data-testid="cartao"], [data-testid="coluna-da-previa"] > [data-testid="cartao"]';
+
+test.describe('Satisfação, arranjo do passo a passo', () => {
+  for (const largura of LARGURAS) {
+    test(`${largura} px: passos ${LADO_A_LADO.includes(largura) ? 'lado a lado com a mesma altura' : 'empilhados'}, layout estável e vãos padrão`, async ({ page }) => {
+      await abrir(page, { largura, config: NUNCA_SALVA });
+      await esperarAssentar(page, 'passo-', 4);
+      const [p1, p2, p3] = (await Promise.all([1, 2, 3].map((n) => passo(page, n).boundingBox()))).map((c) => c!);
+      if (LADO_A_LADO.includes(largura)) {
+        expect(Math.abs(p1.y - p2.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(p1.y - p3.y)).toBeLessThanOrEqual(1);
+        expect(Math.abs(p1.height - p2.height)).toBeLessThanOrEqual(1);
+        expect(Math.abs(p1.height - p3.height)).toBeLessThanOrEqual(1);
+        expect(p2.x).toBeGreaterThan(p1.x + p1.width);
+        expect(p3.x).toBeGreaterThan(p2.x + p2.width);
+        await expect(page.getByTestId('linha-do-passo-1')).toBeVisible();
+        await expect(page.getByTestId('linha-do-passo-2')).toBeVisible();
+        await expect(page.getByTestId('linha-do-passo-3')).toHaveCount(0);
+      } else {
+        expect(Math.abs(p1.x - p2.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(p1.x - p3.x)).toBeLessThanOrEqual(1);
+        expect(p2.y).toBeGreaterThan(p1.y + p1.height);
+        expect(p3.y).toBeGreaterThan(p2.y + p2.height);
+        await expect(page.locator('[data-testid^="linha-do-passo-"]')).toHaveCount(0);
+      }
+      // As cinco áreas: 2 por linha onde cabem (a 1ª e a 2ª na mesma altura); em 390, uma por linha.
+      const a = (await passo(page, 1).getByRole('switch', { name: 'Avaliar Montagem dos treinos' }).boundingBox())!;
+      const b = (await passo(page, 1).getByRole('switch', { name: 'Avaliar Dieta e alimentação' }).boundingBox())!;
+      if (largura === 390) expect(b.y).toBeGreaterThan(a.y + a.height);
+      else expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(2);
+      await conferirLayoutEstavel(page, 'css:[data-testid^="passo-"], [data-testid^="coluna-d"]');
+      await conferirVaosEntreCartoes(page, CARTOES_DAS_COLUNAS, 24);
+    });
+
+    for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
+      test(`${largura} px, tema ${tema.toLowerCase()} (capturas)`, async ({ page }) => {
+        test.skip(!process.env.E2E_CAPTURAS, 'só gera as imagens');
+        // A rolagem é da área do app (o `fullPage` não a estende): a janela alta mostra a tela inteira na imagem.
+        await abrir(page, { largura, altura: largura < 900 ? 3000 : largura < 1900 ? 2000 : 1300, config: NUNCA_SALVA, tema });
+        await esperarAssentar(page, 'passo-', 4);
+        await capturar(page, `arranjo-${largura}-${tema.toLowerCase()}`);
+        await passo(page, 2).getByRole('switch', { name: 'Pesquisa de satisfação' }).click();
+        await expect(estadoNoPasso(page)).toHaveText('Alterações não salvas');
+        await capturar(page, `arranjo-${largura}-${tema.toLowerCase()}-nao-salva`);
+      });
+    }
+  }
+});
 
 // A guarda de saída com "Salvar e sair" (o menu lateral só está à vista no PC; o desenho da janela em 390 já tem e2e próprio).
 test.describe('Satisfação, sair com alteração por salvar (1280)', () => {

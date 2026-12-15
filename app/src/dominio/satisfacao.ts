@@ -278,10 +278,16 @@ export const PREVIA_MAXIMA = 720;
 export const AREA_DO_PASSO_A_PASSO_EM_COLUNAS = 900;
 /** A coluna dos passos põe os três lado a lado a partir disto (~1920 com o menu aberto; em 1366 empilham). */
 export const PASSOS_LADO_A_LADO_A_PARTIR_DE = 1140;
-/** Peso do passo 1 lado a lado (os 5 interruptores em 2 colunas pedem mais largura que o texto dos passos 2 e 3). */
-export const PESO_DO_PASSO_1 = 1.5;
-/** O conteúdo do passo 1 põe as áreas em 2 colunas a partir disto (cada interruptor com o nome numa linha). */
-export const AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE = 420;
+/**
+ * Peso do passo 1 lado a lado (os 5 interruptores em 2 colunas pedem mais largura que o texto dos passos 2 e 3). Com 1,5 a
+ * célula de 1920 ficava com ~214 px e o interruptor descia para baixo do nome (captura de 15/12); 1,75 dá ~235.
+ */
+export const PESO_DO_PASSO_1 = 1.75;
+/**
+ * O conteúdo do passo 1 põe as áreas em 2 colunas a partir disto: duas células com o nome (base de 160 da
+ * `LinhaDeConfiguracao`), o vão de 16 e o interruptor (40) na mesma linha, mais o vão de 24 entre as células.
+ */
+export const AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE = 2 * (160 + 16 + 40) + 24;
 /** Recuo do cartão (os dois lados), o marcador com o vão (empilhado) e o recuo do passo (lado a lado). */
 const FOLGA_DO_CARTAO = 44;
 const MARCADOR_COM_VAO = 48;
