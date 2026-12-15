@@ -16,7 +16,8 @@ interface Props {
   comProblema: ReadonlySet<string>;
   nomeDe: (v: VariacaoDaDieta) => string;
   aoAbrir: (uid: string) => void;
-  aoCriar: () => void;
+  /** Sem ele (o editor em leitura), não há "+ Nova variação". */
+  aoCriar?: () => void;
   /** Motivo do "+ Nova variação" travado (no limite); `null` = liberado. */
   motivoDoCriar: string | null;
 }
@@ -30,7 +31,7 @@ export function AbasDeVariacao({ variacoes, aberta, comProblema, nomeDe, aoAbrir
   const { cores } = useTema();
   return (
     <AbasDasOpcoes rotulo="Variações da dieta" aberta={aberta} aoAbrir={aoAbrir}
-      depois={<NovaVariacao aoTocar={aoCriar} motivo={motivoDoCriar} />}
+      depois={aoCriar ? <NovaVariacao aoTocar={aoCriar} motivo={motivoDoCriar} /> : undefined}
       abas={variacoes.map((v, i) => {
         const erro = comProblema.has(v.uid);
         const dias = textoDosDiasCurtos(v.dias);

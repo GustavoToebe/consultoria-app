@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
+import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
 import { TITULO_DO_COMPLEMENTO } from '../../dominio/indiceDaDieta';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
@@ -16,7 +17,7 @@ import { Texto } from '../../ui/Texto';
 /** Junta as partes preenchidas com " · " ("5 g · Pós-treino"); nenhuma, nulo (a linha não aparece). */
 const linha = (...partes: (string | null | undefined)[]) => partes.map((p) => p?.trim()).filter(Boolean).join(' · ') || null;
 
-type Bloco = 'orientacoes' | 'observacoes' | 'suplementacao' | 'outros';
+type Bloco = AbaDosComplementos;
 /** Abaixo disso (celular, tablet, PC estreito) uma coluna só: cada uma das duas teria menos de ~370 px. */
 const LARGURA_DAS_DUAS_COLUNAS = 760;
 
@@ -26,10 +27,12 @@ const LARGURA_DAS_DUAS_COLUNAS = 760;
  * ergogênicos). Um cartão por complemento, em duas pilhas equilibradas pela altura (`PilhasEquilibradas`, a regra das
  * outras telas: só o último de cada pilha estica até a base, com o conteúdo no topo); vazio diz que não há. Nada aqui vem da biblioteca: só o que está gravado na dieta.
  */
-export function ComplementosEmLeitura({ conteudo: c, outros }: {
+export function ComplementosEmLeitura({ conteudo: c, outros, bloco }: {
   conteudo: ConteudoDieta;
   /** A lista de Outros, só para quem pode vê-la e só a que veio da API; nulo = o cartão não existe. */
   outros: NonNullable<ConteudoDieta['ergogenicos']> | null;
+  /** Só este complemento, esticado até a base (a coluna do editor em leitura, escolhido no índice; 15/12). */
+  bloco?: Bloco;
 }) {
   const { avisar } = useAviso();
   const abrir = (url: string) => void abrirLinkExterno(url).then((ok) => { if (!ok) avisar('Não foi possível abrir o link.', 'perigo'); });
@@ -84,6 +87,7 @@ export function ComplementosEmLeitura({ conteudo: c, outros }: {
       );
     }
   };
+  if (bloco) return cartao(bloco, true);
   const blocos: Bloco[] = outros ? ['orientacoes', 'observacoes', 'suplementacao', 'outros'] : ['orientacoes', 'observacoes', 'suplementacao'];
   return (
     <View onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
