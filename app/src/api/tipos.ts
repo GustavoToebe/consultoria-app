@@ -68,6 +68,8 @@ export type TotaisContam = 'TODAS' | 'SO_TRABALHO';
 export interface EuResponse {
   /** Só na sessão de suporte da Central (acesso do Administrador, 30 min, sem renovação): quem é o operador e até quando vale. */
   suporte?: { operadorNome: string; expiraEm: string };
+  /** Só quando a consultoria está bloqueada e a pessoa entra apenas para assinar (hoje `TESTE_ENCERRADO`, o Administrador); some fora disso. */
+  bloqueio?: { motivo: string };
   /** O usuário tem senha definida; falso = só entra por código (aluno criado pelo acesso por e-mail). Ausente = tem senha. */
   temSenha?: boolean;
   perfil?: PerfilDaEquipe;

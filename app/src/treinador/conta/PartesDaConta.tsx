@@ -1,14 +1,13 @@
-import { CreditCard, QrCode } from 'lucide-react-native';
+import { QrCode } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { lerDetalhesAsaasMinhaConta } from '../../api/minhaContaAsaas';
-import { linkDePagamento } from '../../api/rotas';
-
 import type { CobrancaDaConta, ConsumoDoPlano, ItemDoConsumo, MinhaConta } from '../../api/tipos';
 import { calcularResumoAbatimentoSplit, type ResumoAbatimentoSplit } from '../../dominio/checkoutTransparente';
 import { plataformaDoApp } from '../../dominio/financeiro';
-import { centavosParaTela, dataParaTela, dataHoraParaTela, moedaParaTela, SEM_DADO } from '../../dominio/formatos';
+import { oferecerPlanos } from '../../dominio/assinatura';
+import { centavosParaTela, dataCurta, dataParaTela, dataHoraParaTela, moedaParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
   competenciaParaTela,
   contatosOrdenados,
@@ -25,8 +24,6 @@ import {
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
-import { abrirPagamentoComAviso } from '../../ui/abrirPagamentoComAviso';
-import { useAviso } from '../../ui/Aviso';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -34,8 +31,9 @@ import { Vazio } from '../../ui/Estados';
 import { Grade } from '../../ui/Grade';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
-import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { BotaoPagarLinkExterno } from './BotaoPagarLinkExterno';
+import { CartaoAssinar } from './CartaoAssinar';
 import { FolhaPagamentoCentralAsaas } from './FolhaPagamentoCentralAsaas';
 
 /** Rótulo pequeno em cima, valor embaixo; ausência de dado é "—". */
@@ -83,53 +81,62 @@ export function AbaCadastro({ conta }: { conta: MinhaConta }) {
   );
 }
 
-/** Aba Assinatura: contratação e adicionais. */
-export function AbaPlano({ conta }: { conta: MinhaConta }) {
-  const { cores } = useTema();
-  const c = conta.contratacao;
-  const situacao = situacaoComercialParaTela(c.situacaoComercial);
+/**
+ * Aba Assinatura: a contratação (quando a Minha conta existe), a escolha do plano enquanto há teste (`oferecerPlanos`) e os
+ * adicionais. Sem contratação ainda (404), só a escolha do plano.
+ */
+export function AbaPlano({ conta, aoAtualizar }: { conta: MinhaConta | null; aoAtualizar: () => void }) {
+  const { testeEncerrado } = useSessao();
+  const oferecer = oferecerPlanos({ situacaoComercial: conta?.contratacao.situacaoComercial, testeEncerrado, contaExiste: conta !== null });
   return (
     <View style={estilos.coluna}>
-      <Cartao titulo={c.planoNome ?? 'Plano'} acoes={<Selo texto={situacao.texto} tipo={situacao.tipo} />}>
-        <Grade ultimaLinha="esticar">
-          <Dado rotulo="Valor" valor={moedaParaTela(c.valor)} />
-          <Dado rotulo="Periodicidade" valor={periodicidadeParaTela(c.periodicidade)} />
-          <Dado rotulo="Vencimento" valor={c.diaVencimento ? `Todo dia ${c.diaVencimento}` : null} />
-          <Dado rotulo="Início" valor={dataParaTela(c.inicio)} />
-          <Dado rotulo="Vigente até" valor={c.vigenteAte ? dataParaTela(c.vigenteAte) : 'Sem data de término'} />
-          <Dado rotulo="Instância" valor={c.nomeInstancia} />
-        </Grade>
-      </Cartao>
-      <Cartao titulo="Adicionais">
-        {(c.adicionais ?? []).length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : (
-          <Grade ultimaLinha="esticar">
-            {(c.adicionais ?? []).map((a) => (
-              <View key={a.nome} style={[estilos.item, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
-                <Texto variante="bloco">{a.nome}</Texto>
-                <Texto variante="suave" numerico>Quantidade: {a.quantidade}</Texto>
-              </View>
-            ))}
-          </Grade>
-        )}
-      </Cartao>
+      {conta ? <CartaoDaContratacao conta={conta} testeEncerrado={testeEncerrado} /> : null}
+      {oferecer ? <CartaoAssinar conta={conta} recarregarConta={aoAtualizar} /> : null}
+      {conta && !(oferecer && (conta.contratacao.adicionais ?? []).length === 0) ? <CartaoAdicionais conta={conta} /> : null}
     </View>
   );
 }
 
-/**
- * "Pagar" (provedor da Central sem checkout no app) pede à API o link do checkout e abre fora do app, só https, sem token nem
- * cookie. A baixa só acontece quando a Central confirma o pagamento: a lista atualiza ao abrir a tela de novo.
- */
-function BotaoPagarLinkExterno({ cobrancaId }: { cobrancaId: string }) {
-  const { avisar } = useAviso();
-  const [abrindo, setAbrindo] = useState(false);
-  const pagar = () => {
-    setAbrindo(true);
-    abrirPagamentoComAviso(() => linkDePagamento(cobrancaId), avisar, 'Pagar')
-      .catch((erro: unknown) => avisar(textoDoErro(erro), 'perigo'))
-      .finally(() => setAbrindo(false));
-  };
-  return <Botao rotulo="Pagar" Icone={CreditCard} tipo="secundario" carregando={abrindo} aoTocar={pagar} />;
+/** "Teste até 20/12" enquanto dura; "Seu teste terminou em 20/12" depois (o `vigenteAte` é o último dia valendo). */
+function textoDoTeste(c: MinhaConta['contratacao'], testeEncerrado: boolean): string | undefined {
+  if (testeEncerrado) return c.vigenteAte ? `Seu teste terminou em ${dataCurta(c.vigenteAte)}.` : 'Seu teste terminou.';
+  return c.situacaoComercial === 'TRIAL' && c.vigenteAte ? `Teste até ${dataCurta(c.vigenteAte)}.` : undefined;
+}
+
+function CartaoDaContratacao({ conta, testeEncerrado }: { conta: MinhaConta; testeEncerrado: boolean }) {
+  const c = conta.contratacao;
+  const situacao = situacaoComercialParaTela(c.situacaoComercial);
+  return (
+    <Cartao titulo={c.planoNome ?? 'Plano'} descricao={textoDoTeste(c, testeEncerrado)} acoes={<Selo texto={situacao.texto} tipo={situacao.tipo} />}>
+      <Grade ultimaLinha="esticar">
+        <Dado rotulo="Valor" valor={moedaParaTela(c.valor)} />
+        <Dado rotulo="Periodicidade" valor={periodicidadeParaTela(c.periodicidade)} />
+        <Dado rotulo="Vencimento" valor={c.diaVencimento ? `Todo dia ${c.diaVencimento}` : null} />
+        <Dado rotulo="Início" valor={dataParaTela(c.inicio)} />
+        <Dado rotulo="Vigente até" valor={c.vigenteAte ? dataParaTela(c.vigenteAte) : 'Sem data de término'} />
+        <Dado rotulo="Instância" valor={c.nomeInstancia} />
+      </Grade>
+    </Cartao>
+  );
+}
+
+function CartaoAdicionais({ conta }: { conta: MinhaConta }) {
+  const { cores } = useTema();
+  const c = conta.contratacao;
+  return (
+    <Cartao titulo="Adicionais">
+      {(c.adicionais ?? []).length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : (
+        <Grade ultimaLinha="esticar">
+          {(c.adicionais ?? []).map((a) => (
+            <View key={a.nome} style={[estilos.item, { borderColor: cores.borda, backgroundColor: cores.superficie2 }]}>
+              <Texto variante="bloco">{a.nome}</Texto>
+              <Texto variante="suave" numerico>Quantidade: {a.quantidade}</Texto>
+            </View>
+          ))}
+        </Grade>
+      )}
+    </Cartao>
+  );
 }
 
 function LinhaDeCobranca({

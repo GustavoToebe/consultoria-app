@@ -17,6 +17,7 @@ import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
+import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
 import { FilaDeMidiaDoTreino } from './salvar/FilaDeMidiaDoTreino';
 import { caminhoDoSalvar } from './salvar/rascunhoDoSalvar';
@@ -53,7 +54,20 @@ interface Props {
  * componente vai no topo e no rodapé da lista do dia e do último exercício; todos leem a mesma conclusão do
  * `AlunoProvider`, então mostram o mesmo estado. A fila de mídia aparece só no ponto com `comFilaDeMidia`. Com a chave `retornoHabilitado` desligada não desenha nada.
  */
-export function ConcluirTreino({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
+export function ConcluirTreino(props: Props) {
+  return useEmPrevia() ? <ConcluirNaPrevia {...props} /> : <ConcluirDoAluno {...props} />;
+}
+
+/** "Ver como o aluno": o botão de quem ainda não concluiu, no mesmo lugar, desabilitado (concluir abre o Salvar do aluno). */
+function ConcluirNaPrevia({ sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura }: Props) {
+  const { retornoHabilitado } = useSessao();
+  if (!retornoHabilitado) return null;
+  if (!podeConcluirEm(data, hoje)) return avisarDataFutura && data > hoje ? <Texto variante="suave">{disponivelAPartirDe(data)}</Texto> : null;
+  const marcadas = contagemDeSeries(sessao, feita, metodologia);
+  return <Botao rotulo={rotuloDoConcluir(marcadas.total, marcadas.feitas)} tipo={tipo} cheio={cheio} Icone={CheckCheck} desabilitado motivo={MOTIVO_NA_PREVIA} aoTocar={() => undefined} />;
+}
+
+function ConcluirDoAluno({ versaoId, sessao, data, hoje, metodologia, feita, tipo, cheio, avisarDataFutura, comFilaDeMidia, semVerResumo }: Props) {
   const { retornoHabilitado } = useSessao();
   const { sessaoConcluidaDe, reabrirTreino, sessoesConcluidasNoAparelho, midias, reenviarMidia, removerMidia } = useAluno();
   const { avisar } = useAviso();
