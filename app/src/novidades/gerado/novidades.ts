@@ -123,7 +123,7 @@ export const NOVIDADES: readonly Novidade[] = [
   {
     "id": "nov-2026-12-menu-da-conta",
     "data": "2026-12-14",
-    "titulo": "Menu da conta: perfil, novidades e sair num lugar só",
+    "titulo": "Configurações, Ajuda e Novidades agora ficam no menu da conta",
     "tipo": "melhoria",
     "destaque": false,
     "area": "Geral",
@@ -132,8 +132,8 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "Toque no seu nome no topo para abrir o menu da conta, com perfil, aparência, novidades e sair.",
-    "corpo": "O menu da conta agora fica junto do seu nome, no topo da tela.\n\n- Perfil, aparência e preferências, novidades e sair estão no mesmo menu.\n- No celular, o mesmo menu abre pelo botão da conta.",
+    "resumo": "No computador, Configurações, Ajuda e Novidades saíram do pé do menu lateral e entraram no menu da conta, com o número de novidades não vistas à vista.",
+    "corpo": "No menu lateral do computador, toque no cartão com o seu nome para abrir o menu da conta.\n\n- Configurações, Ajuda e Novidades ficam no topo, seguidos de Meus dados, Segurança, Assinatura e faturas, Marca, Aparência e preferências e Sair.\n- O número de novidades não vistas aparece no cartão e no item.\n- No celular nada mudou.",
     "prs": []
   },
   {
