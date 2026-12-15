@@ -43,6 +43,7 @@ const ANALISE = {
     { nome: 'Feijão de exemplo', nivel: 'PROVAVEL', sugestao: 'Feijão carioca cozido', origem: 'BIBLIOTECA', nota: 0.6, ocorrencias: 1, respostaSalva: null, idSalvo: null },
   ],
   suplementos: [{ nome: 'Creatina de exemplo', sugestao: 'SUPLEMENTO', ocorrencias: 1, destinoSalvo: null }],
+  situacoes: [],
   respostasSalvas: 2,
 };
 const CRIACAO = {
@@ -52,7 +53,7 @@ const CRIACAO = {
 };
 const PREVIA = {
   hash: 'hash-da-previa', criacao: CRIACAO, partesPuladas: [{ parte: 'OBJETIVO_E_OBSERVACOES', permissao: 'ALUNO_SENSIVEL_ALTERAR' }],
-  pendencias: { exerciciosProvaveis: 1, alimentosProvaveis: 1, ligacoesAmbiguas: 0, suplementosSemClassificacao: 0 },
+  pendencias: { exerciciosProvaveis: 1, alimentosProvaveis: 1, ligacoesAmbiguas: 0, suplementosSemClassificacao: 0, situacoesSemResposta: 0 },
   validacaoDosTreinos: { erros: 0, avisos: 1 },
   problemas: [
     { aba: 'Alunos', linha: 4, campo: 'EMAIL', tipo: 'EMAIL_INVALIDO' },

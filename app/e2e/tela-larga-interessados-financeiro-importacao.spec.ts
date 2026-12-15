@@ -233,7 +233,7 @@ const ANALISE = {
   },
   problemas: [], problemasAlem: 0, problemasPorTipo: {},
   exercicios: [{ nome: 'Supino reto c/ hal.', nivel: 'PROVAVEL', sugestao: 'Supino reto com halteres', origem: 'BIBLIOTECA', nota: 0.7, ocorrencias: 3, respostaSalva: null, idSalvo: null }],
-  alimentos: [], suplementos: [], respostasSalvas: 0,
+  alimentos: [], suplementos: [], situacoes: [], respostasSalvas: 0,
 };
 
 async function abrirImportacao(page: Page, largura: number) {

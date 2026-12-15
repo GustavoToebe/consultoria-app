@@ -9,7 +9,7 @@ import {
   AVISO_RESPONDIDO_ANTES, abaRespondidaAntes, alunosDaAba, blocoFicaDeFora, nomeRespondidoAntes, quantasRespostasSalvasMarcadas,
   respostasSalvasMarcadas, semRespostasSalvas, suplementoRespondidoAntes, textoDaSituacaoDoAluno, textoDasRespostasSalvas,
   textoDoBloco, textoDoFormato, textoDosAlunosDaAba, preencherSugestoes, alertaDoResultado,
-  AVISO_NOME_DE_ABA_INVALIDO, temNomeDeAbaInvalido,
+  AVISO_NOME_DE_ABA_INVALIDO, temNomeDeAbaInvalido, avisoDasSituacoes, responderSituacao, rotuloDaSituacao, situacoesSemResposta,
 } from './planilhaCompleta';
 
 const ANALISE: AnaliseDaPlanilha = {
@@ -39,6 +39,7 @@ const ANALISE: AnaliseDaPlanilha = {
     { nome: 'Creatina', sugestao: 'SUPLEMENTO', ocorrencias: 2, destinoSalvo: null },
     { nome: 'Remédio Fictício', sugestao: null, ocorrencias: 1, destinoSalvo: null },
   ],
+  situacoes: [],
   respostasSalvas: 0,
 };
 
@@ -104,23 +105,45 @@ test('busca sem acento no nome e na sugestão', () => {
 
 test('ligações ambíguas, pendências e a parte respostas só com o que foi respondido', () => {
   expect(linhasAmbiguas(ANALISE)).toEqual([{ aba: 2, abaMae: 1, linha: 6, candidatas: [2, 3] }]);
-  expect(pendencias(ANALISE, SEM_RESPOSTAS)).toEqual({ exercicios: 1, alimentos: 1, suplementos: 1, ligacoes: 1 });
+  expect(pendencias(ANALISE, SEM_RESPOSTAS)).toEqual({ exercicios: 1, alimentos: 1, suplementos: 1, situacoes: 0, ligacoes: 1 });
 
   let e = escolherTipo(ANALISE, SEM_RESPOSTAS, 3, 'IGNORAR');
   e = escolherLigacao(e, 2, 6, 3);
   e = responderNome(e, 'exercicios', 'Supino reto c/ hal.', { acao: 'BIBLIOTECA', id: 'e1' });
   e = responderNome(e, 'alimentos', 'Arroz fictício', { acao: 'ACEITAR' });
   e = responderSuplemento(e, 'Remédio Fictício', 'SENSIVEL');
-  expect(pendencias(ANALISE, e)).toEqual({ exercicios: 0, alimentos: 0, suplementos: 0, ligacoes: 0 });
+  expect(pendencias(ANALISE, e)).toEqual({ exercicios: 0, alimentos: 0, suplementos: 0, situacoes: 0, ligacoes: 0 });
   expect(respostasParaApi(ANALISE, e)).toEqual({
     abas: [{ indice: 3, tipo: 'IGNORAR' }],
     ligacoes: [{ aba: 2, linha: 6, linhaDaMae: 3 }],
     exercicios: [{ nome: 'Supino reto c/ hal.', acao: 'BIBLIOTECA', id: 'e1' }],
     alimentos: [{ nome: 'Arroz fictício', acao: 'ACEITAR' }],
     suplementos: [{ nome: 'Remédio Fictício', destino: 'SENSIVEL' }],
+    situacoes: [],
   });
   expect(escolherLigacao(e, 2, 6, null).ligacoes).toEqual({});
-  expect(respostasParaApi(ANALISE, SEM_RESPOSTAS)).toEqual({ abas: [], ligacoes: [], exercicios: [], alimentos: [], suplementos: [] });
+  expect(respostasParaApi(ANALISE, SEM_RESPOSTAS)).toEqual({ abas: [], ligacoes: [], exercicios: [], alimentos: [], suplementos: [], situacoes: [] });
+});
+
+test('situação dos alunos (15/12): nada vem marcado, a resposta vai por palavra e falta aparece no aviso', () => {
+  const comSituacoes: AnaliseDaPlanilha = { ...ANALISE, situacoes: [{ palavra: 'Pausado', alunos: 4 }, { palavra: 'Trancou', alunos: 1 }] };
+  expect(rotuloDaSituacao(comSituacoes.situacoes[0])).toBe('Pausado · 4 alunos');
+  expect(rotuloDaSituacao(comSituacoes.situacoes[1])).toBe('Trancou · 1 aluno');
+  // Nem as sugestões nem as respostas salvas preenchem a situação sozinhas.
+  expect(preencherSugestoes(comSituacoes, SEM_RESPOSTAS).estado.situacoes).toEqual({});
+  expect(respostasSalvasMarcadas(comSituacoes).situacoes).toEqual({});
+  expect(pendencias(comSituacoes, SEM_RESPOSTAS).situacoes).toBe(2);
+  expect(avisoDasSituacoes(comSituacoes, SEM_RESPOSTAS)).toBe('Falta definir a situação de 5 alunos: sem a escolha, eles não entram na importação.');
+
+  let e = responderSituacao(SEM_RESPOSTAS, 'Pausado', 'INATIVO');
+  expect(situacoesSemResposta(comSituacoes, e).map((p) => p.palavra)).toEqual(['Trancou']);
+  expect(avisoDasSituacoes(comSituacoes, e)).toBe('Falta definir a situação de 1 aluno: sem a escolha, ele não entra na importação.');
+  e = responderSituacao(e, 'Trancou', 'ATIVO');
+  expect(avisoDasSituacoes(comSituacoes, e)).toBeNull();
+  expect(respostasParaApi(comSituacoes, e).situacoes).toEqual([
+    { palavra: 'Pausado', situacao: 'INATIVO' }, { palavra: 'Trancou', situacao: 'ATIVO' },
+  ]);
+  expect(responderSituacao(e, 'Pausado', null).situacoes).toEqual({ Trancou: 'ATIVO' });
 });
 
 test('frases da prévia e do resultado, sem zero e com o aviso do rascunho', () => {

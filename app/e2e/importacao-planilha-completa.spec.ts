@@ -38,6 +38,7 @@ const ANALISE = {
     { nome: 'Creatina', sugestao: 'SUPLEMENTO', ocorrencias: 2, destinoSalvo: null },
     { nome: 'Remédio Fictício', sugestao: null, ocorrencias: 1, destinoSalvo: null },
   ],
+  situacoes: [],
   respostasSalvas: 0,
 };
 /**
@@ -73,7 +74,7 @@ const CRIACAO = {
 };
 const PREVIA = {
   hash: 'hash-da-planilha', criacao: CRIACAO, partesPuladas: [{ parte: 'PESOS', permissao: 'ALUNO_SENSIVEL_ALTERAR' }],
-  pendencias: { exerciciosProvaveis: 0, alimentosProvaveis: 0, ligacoesAmbiguas: 0, suplementosSemClassificacao: 1 },
+  pendencias: { exerciciosProvaveis: 0, alimentosProvaveis: 0, ligacoesAmbiguas: 0, suplementosSemClassificacao: 1, situacoesSemResposta: 0 },
   validacaoDosTreinos: { erros: 0, avisos: 2 },
   problemas: [
     { aba: 'Alunos', linha: 3, campo: 'EMAIL', tipo: 'EMAIL_INVALIDO' },
@@ -296,6 +297,7 @@ for (const largura of [390, 1280]) {
       alimentos: [],
       // "Creatina" já tinha sugestão e chegou preenchida (N20); o treinador só escolheu o "Remédio Fictício".
       suplementos: [{ nome: 'Creatina', destino: 'SUPLEMENTO' }, { nome: 'Remédio Fictício', destino: 'SENSIVEL' }],
+      situacoes: [],
     });
 
     await page.getByRole('button', { name: 'Confirmar importação' }).click();
@@ -308,6 +310,33 @@ for (const largura of [390, 1280]) {
     await expect(page).toHaveURL(/\/treinador\/importacao$/);
     expect(pedidos.analisar).toBe(1);
     expect(pedidos.previa).toBe(1);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`planilha completa (15/12): situação em dúvida por palavra, sem nada marcado, e a resposta na prévia em ${largura}px`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina, pedidos } = await preparar(page, largura, {
+      analise: { ...ANALISE, situacoes: [{ palavra: 'Pausado', alunos: 4 }, { palavra: 'Trancou', alunos: 1 }] },
+    });
+    await abrirELer(page);
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(page.getByText('Situação dos alunos', { exact: true })).toBeVisible();
+    await expect(page.getByText('Pausado · 4 alunos', { exact: true })).toBeVisible();
+    await expect(page.getByText('Trancou · 1 aluno', { exact: true })).toBeVisible();
+    await expect(page.getByText('Falta: definir situação')).toHaveCount(2);
+    await expect(page.getByText('Falta definir a situação de 5 alunos: sem a escolha, eles não entram na importação.')).toBeVisible();
+    // Nada vem marcado: nem Ativo nem Inativo.
+    const pausado = page.getByRole('radiogroup', { name: 'Situação de “Pausado”' });
+    await expect(pausado.getByRole('radio', { checked: true })).toHaveCount(0);
+
+    await pausado.getByRole('radio', { name: 'Inativo' }).click();
+    await expect(pausado.getByRole('radio', { name: 'Inativo' })).toBeChecked();
+    await expect(page.getByText('Falta: definir situação')).toHaveCount(1);
+    await expect(page.getByText('Falta definir a situação de 1 aluno: sem a escolha, ele não entra na importação.')).toBeVisible();
+    await page.getByRole('button', { name: 'Gerar prévia' }).click();
+    await expect(page.getByText('Vai criar 3 alunos, sem convite.')).toBeVisible();
+    expect((pedidos.respostas as { situacoes: unknown }).situacoes).toEqual([{ palavra: 'Pausado', situacao: 'INATIVO' }]);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
@@ -402,6 +431,7 @@ for (const largura of [390, 1280]) {
       exercicios: [{ nome: 'Supino reto c/ hal.', acao: 'BIBLIOTECA', id: 'e1' }],
       alimentos: [],
       suplementos: [{ nome: 'Creatina', destino: 'SUPLEMENTO' }, { nome: 'Remédio Fictício', destino: 'SENSIVEL' }],
+      situacoes: [],
     });
 
     // Esquecer: pede confirmação; Cancelar não apaga; Esquecer tira as marcas que vieram delas.
@@ -422,7 +452,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Gerar prévia' }).click();
     await expect(page.getByText('Vai criar 3 alunos, sem convite.')).toBeVisible();
     // Esquecidas as respostas salvas, só sobra o que o app preenche sozinho (N20): a "Creatina" já tinha sugestão.
-    expect(pedidos.respostas).toEqual({ abas: [], ligacoes: [], exercicios: [], alimentos: [], suplementos: [{ nome: 'Creatina', destino: 'SUPLEMENTO' }] });
+    expect(pedidos.respostas).toEqual({ abas: [], ligacoes: [], exercicios: [], alimentos: [], suplementos: [{ nome: 'Creatina', destino: 'SUPLEMENTO' }], situacoes: [] });
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

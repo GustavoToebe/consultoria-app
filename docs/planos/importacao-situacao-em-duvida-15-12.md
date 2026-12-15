@@ -9,8 +9,13 @@ Substitui a D7 de 28/11 ("situação desconhecida entra ativa com `STATUS_NAO_RE
 
 | ID | O quê | Situação | Commit / PR |
 | --- | --- | --- | --- |
-| S1 | API: regra única pela `ValoresDeCelula.simNao`; dúvida na análise; resposta em `respostas.situacoes` (no `hash`); aluno novo sem resposta fica de fora (`SITUACAO_SEM_RESPOSTA`, não gasta vaga); pendência na prévia | em andamento | — |
-| S2 | App: seção "Situação dos alunos" na etapa Nomes do `AssistenteDaPlanilha` (Ativo · Inativo por palavra); pendência na prévia | pendente | — |
+| S1 | API: regra única pela `ValoresDeCelula.simNao`; dúvida na análise; resposta em `respostas.situacoes` (no `hash`); aluno novo sem resposta fica de fora (`SITUACAO_SEM_RESPOSTA`, não gasta vaga); pendência na prévia | feito | branch `fix/importacao-situacao-duvida` |
+| S2 | App: seção "Situação dos alunos" na etapa Nomes do `AssistenteDaPlanilha` (Ativo · Inativo por palavra, nada marcado, "Falta: definir situação"); pendência na prévia | feito | branch `fix/importacao-situacao-duvida` |
+
+## Evidência (15/12, local)
+
+- API: `mvn test` nas classes da planilha completa (Montagem, Análise, Respostas, Diagnóstico, Amostra, FormatoDasAbas): 70 testes verdes. O teste de integração novo (`PlanilhaCompletaGravacaoIntegrationTest.situacaoEmDuvidaSoEntraComAResposta`) roda na CI (Testcontainers).
+- App: typecheck e lint verdes; jest `planilhaCompleta` e `resultadoDaPlanilha` (31); e2e `importacao-planilha-completa` e `migracao-assistida-amostra` (33, em 390 e 1280).
 
 ## Regra
 
