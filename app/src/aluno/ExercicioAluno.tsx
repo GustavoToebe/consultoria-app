@@ -1,4 +1,4 @@
-import { Trophy } from 'lucide-react-native';
+import { StickyNotePlus, Trophy } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -39,6 +39,7 @@ import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
 import { EscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
 import { LinhaDaSerie } from './LinhaDaSerie';
+import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
 import { ehExercicioDeCardio, selosDaSerie } from './serieDoAluno';
 
@@ -104,6 +105,8 @@ interface Props {
    * aparelho (as ações viram nada, não há registro, rascunho no aparelho, pausa nem demonstração).
    */
   previa?: boolean;
+  /** Na prévia: o botão Nota no lugar (desabilitado), quando a tela do aluno o teria ("Concluir treino" ligado). */
+  notaNaPrevia?: boolean;
   /**
    * Web larga, decidida pela rota com a mesma régua (`exercicio/colunasDoExercicio`): o exercício numa coluna de apoio à
    * esquerda, fixa ao rolar (`topo` da rota, meta com o Histórico e as seções Descanso, Vídeo embutido e "Como fazer"
@@ -127,7 +130,7 @@ const SEM_EFEITO = () => undefined;
 /**
  * Na prévia as ações viram nada, o aparelho não é lido (`registroDe` sempre vazio, rascunho só na memória) e a
  * demonstração, que busca a imagem pela rota do aluno, não aparece. Um lugar só, para a garantia não depender de quem
- * monta a tela. Sem `rascunhoDe`/`salvarRascunho` (prévia, testes) o digitado fica num mapa da própria tela.
+ * monta a tela. O Descanso e o Histórico ficam no lugar: dentro da prévia eles mesmos se desabilitam (`useEmPrevia`). Sem `rascunhoDe`/`salvarRascunho` (prévia, testes) o digitado fica num mapa da própria tela.
  */
 export function ExercicioAluno(props: Props) {
   const [naMemoria, setNaMemoria] = useState<RascunhosDeSerie>({});
@@ -136,7 +139,7 @@ export function ExercicioAluno(props: Props) {
     salvarRascunho: (uid: string, m: MudancaDoRascunho | null) => setNaMemoria((antes) => aplicarRascunho(antes, uid, m, '')),
   };
   const p: Props = props.previa
-    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, acaoDescanso: undefined, acaoHistorico: undefined, demonstracao: null, nota: undefined }
+    ? { ...props, ...memoria, registroDe: SEM_EFEITO, aoMudarCargaDoDia: props.aoMudarCargaDoDia ?? SEM_EFEITO, aoRegistrar: SEM_EFEITO, aoIniciarPausa: undefined, aoCancelarPausa: undefined, demonstracao: null, nota: undefined }
     : props.rascunhoDe && props.salvarRascunho ? props : { ...props, ...memoria };
   return (
     <ProvedorDaPrevia value={!!props.previa}>
@@ -233,7 +236,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   if (video) acoes.push({ chave: 'video', peca: <Botao rotulo="Vídeo" rotuloAcessivel={`Vídeo de ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={abrirVideo} /> });
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Como fazer" rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
-  const botaoDaNota = p.nota || p.previa ? <BotaoDaNota nome={e.nome} comNota={!!p.nota?.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
+  // Na prévia, a Nota aparece onde o aluno a tem: só com "Concluir treino" ligado (é quando a tela dele recebe `nota`).
+  // Na prévia, o mesmo `BotaoNaPrevia` do Descanso e do Histórico: o motivo não alarga a vaga e as três ações ficam numa
+  // linha, como no celular do aluno (o `motivo` do `Botao` empurrava a "Nota" para a linha de baixo).
+  const botaoDaNota = p.previa && p.notaNaPrevia
+    ? <BotaoNaPrevia rotulo="Nota" rotuloAcessivel={`Adicionar nota de ${e.nome}`} Icone={StickyNotePlus} tipo="secundario" cheio style={ESTREITO} />
+    : p.nota ? <BotaoDaNota nome={e.nome} comNota={!!p.nota.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 

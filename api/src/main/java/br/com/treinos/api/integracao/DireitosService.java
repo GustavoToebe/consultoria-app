@@ -15,8 +15,10 @@ import java.util.UUID;
 /**
  * Aplica os direitos que a Central manda (webhook, contrato 5.3) ou lista na sincronização (6.1). Regra única: só versão
  * maior que a gravada altera o snapshot; reenvio idempotente da mesma versão renova {@code confirmado_em}, que é o que mantém o
- * acesso liberado dentro da tolerância; versão inferior é ignorada sem alterar o banco. A consultoria precisa ter sido provisionada antes (tem linha em
- * {@code direitos_locais}): a Central não adota uma consultoria só por conhecer o UUID dela.
+ * acesso liberado dentro da tolerância; versão inferior é ignorada sem alterar o banco. A consultoria precisa ter linha em
+ * {@code direitos_locais} (provisionada, ou o teste gravado aqui, V156): linha sem contratação é adotada pela primeira contratação
+ * que a Central enviar (webhook ou sincronização, desenho do 6.8) e, vinculada, só a mesma contratação a altera; sem linha, a
+ * Central não adota uma consultoria só por conhecer o UUID dela.
  */
 @Service
 public class DireitosService {
@@ -45,7 +47,7 @@ public class DireitosService {
             throw new BadRequestException("Direitos de outro produto.");
         }
         DireitosLocais existente = contas.direitos(consultoriaId).orElseThrow(IntegracaoException::instanciaNaoEncontrada);
-        if (!existente.contratacaoId().equals(d.contratacaoId())) {
+        if (!daContratacao(existente, d)) {
             throw new ConflictException("A contratação dos direitos não é a vinculada a esta instância.",
                     "IDEMPOTENCY_KEY_CONFLITO");
         }
@@ -65,23 +67,30 @@ public class DireitosService {
             LOG.warn("Sincronização: a central lista a instância {} que não foi provisionada aqui; ignorada.", d.tenantId());
             return Efeito.IGNORADO;
         }
-        if (!existente.contratacaoId().equals(d.contratacaoId())) {
+        if (!daContratacao(existente, d)) {
             LOG.warn("Sincronização: a instância {} está vinculada a outra contratação; ignorada.", d.tenantId());
             return Efeito.IGNORADO;
         }
-        if (d.versao() < existente.versao()) {
+        if (existente.contratacaoId() != null && d.versao() < existente.versao()) {
             return Efeito.IGNORADO;
         }
         return gravar(d.tenantId(), d, existente) ? Efeito.APLICADO : Efeito.CONFIRMADO;
     }
 
+    /** A linha local sem contratação (teste gravado aqui, V156) é assumida pela da Central; com contratação, tem de ser a mesma. */
+    static boolean daContratacao(DireitosLocais existente, DireitosInstancia d) {
+        return existente.contratacaoId() == null || existente.contratacaoId().equals(d.contratacaoId());
+    }
+
     private boolean gravar(UUID consultoriaId, DireitosInstancia d, DireitosLocais existente) {
         Instant agora = Instant.now();
-        if (d.versao() < existente.versao()) {
+        if (existente.contratacaoId() != null && d.versao() < existente.versao()) {
             return false;
         }
         boolean aplicado = contas.aplicarSeMaisNova(d.paraLocal(consultoriaId, agora));
-        if (!aplicado && d.versao() == existente.versao()) {
+        // Só confirma se a linha é desta contratação: a adoção é atômica e outra pode tê-la levado depois da leitura.
+        if (!aplicado && d.versao() == existente.versao()
+                && contas.direitos(consultoriaId).filter(l -> d.contratacaoId().equals(l.contratacaoId())).isPresent()) {
             contas.confirmar(consultoriaId, agora);
         }
         return aplicado;

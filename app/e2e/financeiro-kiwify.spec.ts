@@ -7,6 +7,7 @@ import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type 
 import { fixarHoje, sessaoDeAluno } from './aluno';
 import { COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { CREDENCIAIS_FALSAS, estadoKiwify, KIWIFY_CONFIGURADA, rotasDaKiwify, URL_DO_WEBHOOK, type EstadoKiwify } from './kiwify-falso';
+import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 
 /**
  * Kiwify automática (D16 a D20, frente F7): a configuração na aba Recebimento (chave desligada, não configurada, 422, configurada
@@ -494,7 +495,7 @@ const AVULSA: CobrancaResponse = {
 };
 
 for (const largura of LARGURAS) {
-  test(`folha da cobrança em ${largura}px: "Cobrada pela Kiwify", sem copiar link, com baixa e cancelar manuais`, async ({ page }) => {
+  test(`modal da cobrança em ${largura}px: "Cobrada pela Kiwify", sem link de pagamento, com baixa e cancelar manuais`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const financeiro = estadoFinanceiro({
       planos: [{ ...PLANO_KIWIFY }], contratacoes: [{ ...CONTRATACAO }], cobrancas: [{ ...MENSALIDADE_KIWIFY }], recebimento: { ...RECEBIMENTO_CONFIGURADO },
@@ -502,13 +503,19 @@ for (const largura of LARGURAS) {
     // As cobranças do cenário são de outros meses: sem o filtro padrão (Ativas, mês de vencimento atual), `filtro=nenhum`.
     const { errosDaPagina } = await abrir(page, '/treinador/financeiro?aba=cobrancas&filtro=nenhum', { financeiro, infinitePay: true });
     await page.getByRole('button', { name: /^Abrir cobrança de/ }).first().click();
-    const folha = page.getByRole('dialog');
+    const folha = modalDaCobranca(page, ALUNO.nome);
     await expect(folha.getByText('Cobrada pela Kiwify', { exact: true })).toBeVisible();
-    await expect(folha.getByText(/A Kiwify cobra esta mensalidade e o app dá baixa sozinho/)).toBeVisible();
+    await expect(folha.getByRole('group', { name: 'Como cobrar' }).getByText(/A Kiwify cobra esta mensalidade e o app dá baixa sozinho/)).toBeVisible();
     await expect(folha.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Cancelar cobrança' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
     await page.screenshot({ path: `${CAPTURAS}/folha-da-cobranca-${largura}.png` });
+    // D18: "Cancelar cobrança" no ⋯; o link moraria no "Cobrar ▾", e com a Kiwify (mesmo com a InfinitePay configurada) não está lá.
+    const mais = await abrirMaisDaCobranca(page, folha);
+    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeEnabled();
+    await mais.getByRole('button', { name: 'Fechar' }).click();
+    await expect(mais).toHaveCount(0);
+    const cobrar = await abrirCobrar(page, folha, ALUNO.nome);
+    await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeVisible();
+    await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento/ })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }

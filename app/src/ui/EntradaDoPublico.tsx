@@ -2,7 +2,7 @@ import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
-import { ErroApi, retryAfterDe } from '../api/cliente';
+import { bloqueioDaUltimaRenovacao, ErroApi, esquecerBloqueioDaRenovacao, retryAfterDe } from '../api/cliente';
 import { configuracaoPublica, solicitarCodigoDeAcesso } from '../api/rotas';
 import type { ContaDaEscolha, EscolhaDeConta, Papel } from '../api/tipos';
 import { avisoDeEntradaErrada, TEXTOS_DA_ENTRADA } from '../dominio/entradaPorPublico';
@@ -14,6 +14,7 @@ import {
   TEXTO_ATIVAR_CONVITE_COM_CODIGO, textoDoErroDoOtp, type ErroDoPedidoDoCodigo, type EtapaDoOtp,
 } from '../dominio/otpAluno';
 import { errosDaNovaSenha, pedeNovaSenha } from '../dominio/senhaProvisoria';
+import { bloqueioDaEntrada } from '../dominio/testeEncerrado';
 import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
@@ -46,13 +47,40 @@ export function EntradaDoPublico({ publico }: { publico: Papel }) {
   const config = useCarregar(publico === 'ALUNO' ? 'configuracao-publica-entrada' : null, () => configuracaoPublica());
   const [email, setEmail] = useState('');
   const [comSenha, setComSenha] = useState(false);
+  // Consultoria bloqueada (403 `ACESSO_BLOQUEADO`): no login, no código ou na renovação que derrubou a sessão aberta.
+  const [bloqueio, setBloqueio] = useState<string | null>(() => bloqueioDaEntrada(bloqueioDaUltimaRenovacao(), publico));
   const codigoLigado = publico === 'ALUNO' && oferecerCodigo(config.dados);
+  if (bloqueio) {
+    return <EntradaBloqueada mensagem={bloqueio} aoVoltar={() => { esquecerBloqueioDaRenovacao(); setBloqueio(null); }} />;
+  }
   if (publico === 'ALUNO' && !comSenha) {
     // Sem piscar o formulário de senha antes de saber: a configuração costuma vir do cache do navegador.
     if (config.carregando && !config.dados) return <AguardandoConfiguracao />;
-    if (codigoLigado) return <EntradaPorCodigo email={email} aoMudarEmail={setEmail} aoUsarSenha={() => setComSenha(true)} />;
+    if (codigoLigado) return <EntradaPorCodigo email={email} aoMudarEmail={setEmail} aoUsarSenha={() => setComSenha(true)} aoBloquear={setBloqueio} />;
   }
-  return <EntradaComSenha publico={publico} email={email} aoMudarEmail={setEmail} aoUsarCodigo={codigoLigado ? () => setComSenha(false) : undefined} />;
+  return <EntradaComSenha publico={publico} email={email} aoMudarEmail={setEmail} aoUsarCodigo={codigoLigado ? () => setComSenha(false) : undefined}
+    aoBloquear={setBloqueio} />;
+}
+
+/**
+ * A conta existe, mas a consultoria está bloqueada (teste encerrado para equipe e aluno, ou suspensa): um estado próprio com a
+ * mensagem do servidor, no lugar do formulário, para não parecer senha errada. A equipe é orientada a falar com o
+ * administrador; o aluno, com o treinador (nunca fala de cobrança com ele). "Entrar com outra conta" volta ao formulário.
+ */
+function EntradaBloqueada({ mensagem, aoVoltar }: { mensagem: string; aoVoltar: () => void }) {
+  const sessao = useSessao();
+  if (sessao.situacao === 'autenticado') return <Redirect href="/" />;
+  return (
+    <TelaPublica comFundo titulo="Acesso suspenso">
+      <Cartao>
+        <View accessibilityLiveRegion="polite" aria-live="polite">
+          <Alerta tom="atencao" texto={mensagem} />
+        </View>
+        <BotaoPublico rotulo="Entrar com outra conta" aoTocar={aoVoltar} />
+      </Cartao>
+      <LinksDosTermos />
+    </TelaPublica>
+  );
 }
 
 /**
@@ -60,8 +88,8 @@ export function EntradaDoPublico({ publico }: { publico: Papel }) {
  * API nem dá papel: depois do login a área abre pelo papel da conta, com um aviso se a entrada era a do outro público.
  * Símbolo e nome do produto: a marca do treinador só aparece depois do login.
  */
-function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo }: {
-  publico: Papel; email: string; aoMudarEmail: (email: string) => void; aoUsarCodigo?: () => void;
+function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo, aoBloquear }: {
+  publico: Papel; email: string; aoMudarEmail: (email: string) => void; aoUsarCodigo?: () => void; aoBloquear: (mensagem: string) => void;
 }) {
   const sessao = useSessao();
   const { avisar } = useAviso();
@@ -176,7 +204,10 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
     } catch (e) {
       entrouAqui.current = false;
       falha = e;
-      if (daEscolha && escolhaVencida(e)) {
+      const bloqueio = bloqueioDaEntrada(e, publico);
+      if (bloqueio) {
+        aoBloquear(bloqueio);
+      } else if (daEscolha && escolhaVencida(e)) {
         voltarAoFormulario(TEXTO_ESCOLHA_VENCIDA);
       } else if (pedeCodigoMfa(e)) {
         setPedirCodigo(true);
@@ -246,7 +277,9 @@ function EntradaComSenha({ publico, email, aoMudarEmail: setEmail, aoUsarCodigo 
       } else if (escolhaVencida(e)) {
         voltarAoFormulario(TEXTO_ESCOLHA_VENCIDA);
       } else {
-        throw e;
+        const bloqueio = bloqueioDaEntrada(e, publico);
+        if (!bloqueio) throw e;
+        aoBloquear(bloqueio);
       }
     }
   };
@@ -340,7 +373,9 @@ function AguardandoConfiguracao() {
  * verificação humana só vale para pedir o código: no passo do código, o widget só aparece quando a contagem do "Pedir outro
  * código" acaba. O código e o e-mail ficam só no estado desta tela.
  */
-function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string; aoMudarEmail: (email: string) => void; aoUsarSenha: () => void }) {
+function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha, aoBloquear }: {
+  email: string; aoMudarEmail: (email: string) => void; aoUsarSenha: () => void; aoBloquear: (mensagem: string) => void;
+}) {
   const sessao = useSessao();
   const { avisar } = useAviso();
   const verificacao = useVerificacaoHumana();
@@ -457,9 +492,11 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
       if (varias) setEscolha(varias);
       else router.replace('/');
     } catch (e) {
-      // Código errado ou vencido (401) é do campo; limite, conexão e o resto vão ao alerta.
+      // Código errado ou vencido (401) é do campo; consultoria bloqueada tem estado próprio; limite, conexão e o resto vão ao alerta.
       const texto = textoDoErroDoOtp(e);
-      if (e instanceof ErroApi && e.status === 401) mostrar({ codigo: texto }, null);
+      const bloqueio = bloqueioDaEntrada(e, 'ALUNO');
+      if (bloqueio) aoBloquear(bloqueio);
+      else if (e instanceof ErroApi && e.status === 401) mostrar({ codigo: texto }, null);
       else mostrar({}, texto);
     } finally {
       travaDoEnvio.current = false;
@@ -499,6 +536,11 @@ function EntradaPorCodigo({ email, aoMudarEmail, aoUsarSenha }: { email: string;
       await sessao.escolherConta(escolha.token, conta.usuarioId);
       router.replace('/');
     } catch (e) {
+      const bloqueio = bloqueioDaEntrada(e, 'ALUNO');
+      if (bloqueio) {
+        aoBloquear(bloqueio);
+        return;
+      }
       if (!escolhaVencida(e)) throw e;
       sairDaEscolha(TEXTO_ESCOLHA_VENCIDA);
     }

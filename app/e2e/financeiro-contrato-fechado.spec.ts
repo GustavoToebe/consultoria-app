@@ -4,6 +4,7 @@ import type { AlunoResumo, AlunoDetalhe } from '../src/api/tipos';
 import type { CobrancaResponse, ContratacaoResponse, PlanoResponse } from '../src/api/financeiroTipos';
 import { ALUNO, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel, sessaoComFinanceiro } from './financeiro-falso';
 
 /**
@@ -191,12 +192,16 @@ for (const [largura, tema] of LARGURAS_E_TEMAS) {
     await cartao.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.screenshot({ path: captura(`cartao-com-atraso-${sufixo}`) });
 
-    // A folha da parcela do contrato não oferece "Desfazer acordo" nem "Renegociar" (D2 e D11).
+    // O modal da parcela do contrato não oferece "Desfazer acordo" nem "Renegociar" (D2 e D11; D18: no ⋯, onde moram).
     await vencida.click();
-    const daParcela = page.getByRole('dialog').last();
+    const daParcela = modalDaCobranca(page, ALUNO.nome);
     await expect(daParcela.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
-    await expect(daParcela.getByRole('button', { name: 'Desfazer acordo' })).toHaveCount(0);
-    await expect(daParcela.getByRole('button', { name: 'Renegociar' })).toHaveCount(0);
+    const mais = await abrirMaisDaCobranca(page, daParcela);
+    await expect(mais.getByRole('button', { name: /^Cancelar cobrança/ })).toBeVisible();
+    await expect(mais.getByRole('button', { name: /^Desfazer acordo/ })).toHaveCount(0);
+    await expect(mais.getByRole('button', { name: /^Renegociar/ })).toHaveCount(0);
+    await mais.getByRole('button', { name: 'Fechar' }).click();
+    await expect(mais).toHaveCount(0);
     await daParcela.getByRole('button', { name: /Fechar/ }).first().click();
 
     await page.getByRole('button', { name: 'Encerrar', exact: true }).click();
@@ -320,7 +325,7 @@ test('encerrar contrato em 1280: as futuras mudaram (409), a prévia recarrega e
   expect(errosDaPagina).toEqual([]);
 });
 
-test('pagamento do saldo em aberto em 390: a folha da cobrança nova abre depois de recarregar', async ({ page }) => {
+test('pagamento do saldo em aberto em 390: o modal da cobrança nova abre depois de recarregar', async ({ page }) => {
   const estado = estadoFinanceiro({
     planos: [{ ...PLANO }], contratacoes: [{ ...CONTRATACAO }], cobrancas: SALDO.map((c) => ({ ...c })),
     contratos: { [CONTRATACAO.id]: { modo: 'SALDO_ABERTO', valorTotalCentavos: 200_000 } },
@@ -332,8 +337,8 @@ test('pagamento do saldo em aberto em 390: a folha da cobrança nova abre depois
   await folha.getByRole('radiogroup', { name: 'Situação' }).getByRole('radio', { name: 'Fica em aberto' }).click();
   await folha.getByLabel('Vencimento').fill('30/10/2026');
   await folha.getByRole('button', { name: 'Criar cobrança' }).click();
-  await expect(page.getByText('Cobrança criada em aberto. Copie o link de pagamento na folha dela.')).toBeVisible();
-  const daCobranca = page.getByRole('dialog').last();
+  await expect(page.getByText('Cobrança criada em aberto. Gere o link de pagamento em Cobrar › Gerar link de pagamento.')).toBeVisible();
+  const daCobranca = modalDaCobranca(page, ALUNO.nome);
   await expect(daCobranca.getByText('R$ 400,00').first()).toBeVisible();
   await expect(daCobranca.getByText('30/10/2026').first()).toBeVisible();
   expect(estado.pagamentosDoSaldo.at(-1)).toMatchObject({ valorCentavos: 40_000, vencimento: '2026-10-30', jaPaga: false });

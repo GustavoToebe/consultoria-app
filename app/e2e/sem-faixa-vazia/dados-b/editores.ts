@@ -48,3 +48,19 @@ export const ROTAS_DA_MOBILIDADE_COM_VIDEO: RespostasApi = {
   ...ROTAS_DOS_EDITORES,
   [`GET /planos-mobilidade/${PLANO_ID.mobilidade}`]: { corpo: detalhe(PLANO_ID.mobilidade, 'Mobilidade de dezembro', MOBILIDADE_COM_VIDEO) },
 };
+
+/**
+ * A dieta do aluno com o 1º alimento do café (o pão) com medida caseira e dois substitutos (hotfix 14/12): a entrada do
+ * alimento aberto no teste-guarda mede as duas colunas com conteúdo dos dois lados, não só o "Nenhum".
+ */
+const DIETA_COM_SUBSTITUTOS = {
+  ...DIETA,
+  refeicoes: DIETA.refeicoes.map((r, i) => (i ? r : { ...r, opcoes: r.opcoes.map((o, j) => (j ? o : { ...o, itens: o.itens.map((it, k) => (k ? it : {
+    ...it, medidaCaseira: 'fatia', medidaCaseiraQtd: 2,
+    substitutos: [{ alimentoId: null, nome: 'Tapioca fictícia', quantidade: 60, unidade: 'g' }, { alimentoId: null, nome: 'Cuscuz fictício', quantidade: 80, unidade: 'g' }],
+  })) })) })),
+};
+export const ROTAS_DA_DIETA_COM_SUBSTITUTOS: RespostasApi = {
+  ...ROTAS_DOS_EDITORES,
+  [`GET /planos-dieta/${PLANO_ID.dieta}`]: { corpo: detalhe(PLANO_ID.dieta, 'Dieta de dezembro', DIETA_COM_SUBSTITUTOS) },
+};

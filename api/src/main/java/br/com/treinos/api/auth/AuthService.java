@@ -6,7 +6,6 @@ import br.com.plataforma.comum.seguranca.login.LimiteLogin;
 import br.com.plataforma.comum.seguranca.login.LimiteLoginException;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
-import br.com.plataforma.comum.web.ForbiddenException;
 import br.com.plataforma.comum.web.UnauthorizedException;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.auditoria.Auditoria;
@@ -14,6 +13,7 @@ import br.com.treinos.api.auth.dto.EuResponse;
 import br.com.treinos.api.auth.dto.UsuarioResumo;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.consultoria.MarcaPublica;
+import br.com.treinos.api.integracao.AcessoBloqueadoException;
 import br.com.treinos.api.integracao.AcessoPorDireitos;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.security.UsuarioAutenticado;
@@ -368,7 +368,13 @@ public class AuthService {
                 usuario.getPapel() == Papel.TREINADOR ? permissoes.codigos(usuario) : null,
                 termos.pendente(usuario.getId()), usuario.getConsultoriaId(), contato,
                 usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null,
-                usuario.temSenha(), null);
+                usuario.temSenha(), null, bloqueio(usuario));
+    }
+
+    /** O estado de "entra só para assinar" (teste encerrado do Administrador); nulo para quem está liberado. */
+    private EuResponse.BloqueioResumo bloqueio(Usuario usuario) {
+        var decisao = acesso.decidir(usuario);
+        return decisao.soAssinatura() ? new EuResponse.BloqueioResumo(decisao.bloqueio()) : null;
     }
 
     private EuResponse.PerfilResumo perfilResumo(Usuario usuario) {
@@ -385,13 +391,13 @@ public class AuthService {
         var sessao = suporte.sessao(autenticado).orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
         return montarEu(br.com.treinos.api.integracao.SuporteService.usuario(sessao, tecnico.getId()), marca(tecnico), null,
                 perfilResumo(tecnico), permissoes.codigos(tecnico), false, tecnico.getConsultoriaId(),
-                java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()));
+                java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()), null);
     }
 
     private EuResponse montarEu(UsuarioResumo usuario, MarcaPublica marca, EuResponse.AlunoResumo aluno, EuResponse.PerfilResumo perfil,
                                 java.util.Set<String> codigos, boolean termosPendentes, UUID consultoriaId,
                                 java.util.Optional<br.com.treinos.api.consultoria.Consultoria> contato, String modoDoEditor,
-                                boolean temSenha, EuResponse.SuporteResumo suporteResumo) {
+                                boolean temSenha, EuResponse.SuporteResumo suporteResumo, EuResponse.BloqueioResumo bloqueio) {
         return new EuResponse(usuario, marca, aluno, perfil, codigos, termosPendentes, Termos.VERSAO,
                 plano.funcionalidadesLiberadas(consultoriaId), pagamentos.habilitado(),
                 pagamentos.habilitado() && infinitePay.habilitado(), pagamentos.habilitado() && kiwify.habilitado(),
@@ -405,7 +411,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                modoDoEditor, temSenha, suporteResumo);
+                modoDoEditor, temSenha, suporteResumo, bloqueio);
     }
 
     /**
@@ -493,11 +499,14 @@ public class AuthService {
         return new BadRequestException("A nova senha precisa ser diferente da que o treinador passou.");
     }
 
-    /** Todo caminho que abre sessão (login, renovação, convite aceito) passa por aqui: consultoria suspensa não entra. */
+    /**
+     * Todo caminho que abre sessão (login, renovação, convite aceito) passa por aqui: consultoria suspensa não entra. No teste
+     * encerrado, quem tem {@code CONTA_LER} entra (só para assinar; o filtro JWT limita as rotas), os demais recebem 403.
+     */
     private void liberarAcesso(Usuario usuario) {
-        var decisao = acesso.decidir(usuario.getConsultoriaId());
-        if (!decisao.liberado()) {
-            throw new ForbiddenException(decisao.motivo(), "ACESSO_BLOQUEADO");
+        var decisao = acesso.decidir(usuario);
+        if (!decisao.entra()) {
+            throw new AcessoBloqueadoException(decisao);
         }
     }
 
