@@ -145,10 +145,12 @@ export function resumoDoPlanoNoLink(l: { perguntarPlano?: boolean; mostrarPrecoD
 /** O plano aparece na inscrição pública (`mostrarNaInscricao` ausente = sim). */
 export const apareceNaInscricao = (plano: Pick<PlanoResponse, 'mostrarNaInscricao'>): boolean => plano.mostrarNaInscricao !== false;
 
-/** Selo do plano interno em `Financeiro › Planos`; `null` para o que aparece na inscrição. */
-export function seloDoPlanoNaInscricao(plano: Pick<PlanoResponse, 'mostrarNaInscricao'>): { texto: string; tipo: 'neutro' } | null {
-  return apareceNaInscricao(plano) ? null : { texto: 'Só interno', tipo: 'neutro' };
+/** Selo da coluna Inscrição em `Financeiro › Planos` (15/12): "Na inscrição" verde ou "Interno" neutro. */
+export function seloDoPlanoNaInscricao(plano: Pick<PlanoResponse, 'mostrarNaInscricao'>): { texto: string; tipo: 'sucesso' | 'neutro' } {
+  return apareceNaInscricao(plano) ? { texto: 'Na inscrição', tipo: 'sucesso' } : { texto: 'Interno', tipo: 'neutro' };
 }
 
 export const ROTULO_MOSTRAR_NA_INSCRICAO = 'Mostrar na inscrição';
 export const AJUDA_MOSTRAR_NA_INSCRICAO = 'Desmarque para planos internos (como "Free" ou "Aluno antigo"): eles não aparecem nos links de inscrição.';
+/** O ⓘ do "Mostrar na inscrição" no modal do plano (lista com ícones). */
+export const AJUDA_MOSTRAR_NA_INSCRICAO_EM_ITENS = ['Ligado, o plano aparece como opção nos links de inscrição.', AJUDA_MOSTRAR_NA_INSCRICAO] as const;
