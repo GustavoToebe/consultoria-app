@@ -97,6 +97,9 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
     return linhasDaDicaDosDoisLados(ponto.data, { rotulo: a.rotulo, valor: direito.valor }, { rotulo: b.rotulo, valor: esquerdo.valor });
   };
   const lado = largura >= LARGURA_LADO_A_LADO;
+  // Só na ficha (texto A, 14/12): a tabela das datas na altura do gráfico, rolando por dentro. O Histórico do aluno continua
+  // com as duas colunas da altura da maior (09/12) e o "Mostrar todas".
+  const rolar = daEquipe && lado && grafico !== 'desligado';
   const resumo = (titulo: string, c: CampoDaMedida) => <Resumo titulo={titulo} resumo={resumoDaMedida(avaliacoes, c)} azul={azul} />;
   // Aluno com os dois lados iguais em todas as datas: um resumo e uma linha só no gráfico (a outra ficaria exatamente embaixo).
   const umLadoSo = !daEquipe && iguais;
@@ -163,7 +166,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
         </View>
       )}
 
-      <View style={lado ? estilos.ladoALado : estilos.bloco}>
+      <View style={lado ? [estilos.ladoALado, rolar ? estilos.ladoALadoDaEquipe : null] : estilos.bloco}>
         <View testID="coluna-do-grafico" style={lado ? estilos.colunaDoGrafico : estilos.bloco} onLayout={(e) => setAlturaDoGrafico(e.nativeEvent.layout.height)}>
           {grafico === 'linha' || grafico === 'ponto' ? (
             <GraficoLinha
@@ -193,9 +196,9 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
           {daEquipe && grafico === 'ponto' ? <Texto variante="pequeno">Com uma data só, o gráfico mostra o ponto; a linha aparece a partir de duas datas.</Texto> : null}
           {grafico === 'desligado' ? <Texto variante="pequeno">{daEquipe ? TEXTO_GRAFICOS_DESLIGADOS : TEXTO_GRAFICOS_DESLIGADOS_ALUNO}</Texto> : null}
         </View>
-        <View style={lado ? [estilos.colunaDaTabela, alturaDoGrafico && grafico !== 'desligado' ? { height: alturaDoGrafico } : null] : estilos.bloco}>
+        <View style={lado ? [estilos.colunaDaTabela, rolar && alturaDoGrafico ? { height: alturaDoGrafico } : null] : estilos.bloco}>
           <DatasDaMedida key={campo} avaliacoes={avaliacoes} series={series} campo={campo} azul={azul} comObservacao={!daEquipe}
-            rolar={lado && grafico !== 'desligado'} comparar={comparar} />
+            rolar={rolar} comparar={comparar} />
         </View>
       </View>
     </View>
@@ -416,9 +419,10 @@ const estilos = StyleSheet.create({
   forte: { fontFamily: fontes.semi },
   // Lado a lado, as duas colunas da altura da maior: a tabela das datas cresce até a base do gráfico com a legenda (09/12,
   // regra "sem faixa vazia embaixo das colunas"; antes ela acabava ~40 px antes). Empilhados, o `flexGrow` dela não faz nada.
-  // 14/12: a coluna do gráfico com a própria altura (medida) e a tabela com essa altura, rolando por dentro; esticar a linha
-  // faria a coluna do gráfico crescer até a tabela inteira e a medida nunca encolheria.
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  // Ficha (14/12): a coluna do gráfico com a própria altura (medida) e a tabela com essa altura, rolando por dentro; esticar a
+  // linha faria a coluna do gráfico crescer até a tabela inteira e a medida nunca encolheria.
+  ladoALadoDaEquipe: { alignItems: 'flex-start' },
   colunaDoGrafico: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   colunaDaTabela: { flexShrink: 0, gap: espaco(1.5) },
   // Sem `overflow: hidden`: o cabeçalho arredonda sozinho os cantos de cima.
