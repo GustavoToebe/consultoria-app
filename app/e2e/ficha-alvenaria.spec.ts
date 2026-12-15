@@ -6,12 +6,13 @@ import type { Resposta } from './api-falsa';
 import { abrirRota, ACESSO_TOTAL, RESOLUCOES } from './sem-faixa-vazia/base';
 import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import type { RotaDoPainel } from './sem-faixa-vazia/tipos';
+import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
- * Texto B (14/12): na ficha do aluno a alvenaria pela altura medida deixa as colunas terminarem o mais perto possível e só
- * essa sobra estica o último cartão das mais curtas (15/12): as colunas acabam juntas e nenhum cartão fica com mais de
- * 120 px vazios por dentro; "Objetivo e observações" mostra qual é o padrão
+ * Texto B (14/12, decisão de 15/12): na ficha do aluno as colunas acabam juntas sem esticar cartão com área vazia por dentro
+ * (a sobra vai para os vãos entre os cartões; só o cartão sozinho numa coluna estica; Evolução e Acompanhamento em
+ * alvenaria pela altura medida); "Objetivo e observações" mostra qual é o padrão
  * da meta do peso e corta a observação longa em 4 linhas com "Ver mais". Dados fictícios.
  */
 const LONGA = 'Prefere treinar de manhã, antes do trabalho. '.repeat(12).trim();
@@ -41,25 +42,23 @@ async function basesDasColunas(page: Page, prefixo: string): Promise<number[]> {
   }, prefixo);
 }
 
-for (const largura of [1920, 2560, 3440]) {
+const cartaoObjetivo = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Objetivo e observações', exact: true }) });
+
+for (const largura of [1280, 1920, 2560, 3440]) {
   test(`Ficha do aluno em ${largura}: colunas terminando juntas e nenhum cartão com área vazia grande por dentro`, async ({ page }) => {
     await abrir(page, 'ficha', largura);
-    const objetivo = page.getByTestId('ficha-dados-objetivo');
-    await expect(objetivo.getByText('Objetivo e observações')).toBeVisible();
-    await expect(objetivo).toHaveCSS('opacity', '1');
+    await expect(cartaoObjetivo(page)).toBeVisible();
     await page.waitForLoadState('networkidle');
-    // As colunas assentam depois de os cartões trazerem os dados (`assentar`): espera a base comum.
-    await expect.poll(async () => { const b = await basesDasColunas(page, 'ficha-dados'); return b.length >= 2 ? Math.max(...b) - Math.min(...b) : -1; })
-      .toBeGreaterThanOrEqual(0);
-    await expect.poll(async () => { const b = await basesDasColunas(page, 'ficha-dados'); return Math.max(...b) - Math.min(...b); }).toBeLessThanOrEqual(2);
-    const vazio = await maiorVazioNosCartoes(page, '[data-testid^="ficha-dados-"] [data-testid="cartao"]');
+    // A medida do guarda: nenhuma coluna acaba mais de 24 px antes da base, e nenhum cartão com mais de 120 px vazios.
+    await expect(async () => expect(await medirColunasQueAcabamCedo(page)).toEqual([])).toPass({ timeout: 10_000 });
+    const vazio = await maiorVazioNosCartoes(page, '[data-testid="cartao"]');
     expect(vazio.vazio, `vazio interno em ${vazio.cartao}`).toBeLessThanOrEqual(120);
   });
 }
 
 test('Objetivo e observações: o padrão da meta escrito, a observação longa em 4 linhas com "Ver mais" e o "Editar" do cartão', async ({ page }) => {
   await abrir(page, 'ficha', 1920, { metaDoPeso: null, observacoes: LONGA });
-  const objetivo = page.getByTestId('ficha-dados-objetivo');
+  const objetivo = cartaoObjetivo(page);
   await expect(objetivo.getByText('Padrão da consultoria', { exact: false })).toBeVisible();
   await expect(objetivo.getByText('· Reduzir')).toBeVisible();
   const texto = objetivo.getByText(LONGA);
@@ -73,7 +72,7 @@ test('Objetivo e observações: o padrão da meta escrito, a observação longa 
 
 test('observação curta: sem "Ver mais"', async ({ page }) => {
   await abrir(page, 'ficha', 1920);
-  await expect(page.getByTestId('ficha-dados-objetivo').getByText('Prefere treinar de manhã.', { exact: false })).toBeVisible();
+  await expect(cartaoObjetivo(page).getByText('Prefere treinar de manhã.', { exact: false })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver mais' })).toHaveCount(0);
 });
 

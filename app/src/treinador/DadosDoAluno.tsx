@@ -6,7 +6,7 @@ import { ErroApi } from '../api/cliente';
 import { alterarAluno, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
 import type { AlunoDetalhe, MetaDoPeso } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
-import { pecaQueEstica, SECOES_DOS_DADOS, SOBRA_MAXIMA_DA_ALVENARIA, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { pecaQueEstica, SECOES_DOS_DADOS, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
 import { OPCOES_DA_META, textoDaMeta } from '../dominio/metaDoPesoNaFicha';
@@ -30,7 +30,6 @@ import { LinkTexto } from '../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
-import { ColunasMedidas } from '../aluno/inicio/ColunasMedidas';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
 import { copiarTexto } from './financeiro/comum';
@@ -239,22 +238,14 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
   // logo embaixo, na mesma pilha; editando, o formulário fica em cima e as colunas só com os blocos, que continuam montados
   // (as chaves não mudam). Sem `colunas` (a faixa compacta), uma coluna só: 1, 2, 3 e 4, na ordem do celular.
   if (!colunas) return <View style={estilos.numaColuna}>{SECOES_DOS_DADOS.map((s) => <Fragment key={s}>{secoes[s]?.()}</Fragment>)}</View>;
-  // Leitura em colunas (texto B, 14/12): alvenaria pela altura MEDIDA (`ColunasMedidas`). A distribuição é a que deixa as
-  // colunas terminarem mais perto umas das outras; só a sobra que fica estica o último cartão das mais curtas (`ateABase`), e
-  // com sobra maior que `SOBRA_MAXIMA_DA_ALVENARIA` usa menos colunas (até uma). A ordem
-  // do DOM (Tab e leitor de tela) é a das colunas do arranjo; só a posição na tela muda. Na edição ficam as colunas de antes
-  // (o formulário em cima e os blocos embaixo, que não remontam).
-  if (!editando) {
-    const pecas = colunas.flatMap((c) => [
-      ...c.secoes.filter((s) => secoes[s]).map((s) => ({ chave: s, conteudo: (esticar: boolean) => secoes[s]?.(esticar ? estilos.esticar : undefined) })),
-      ...c.pecas,
-    ]);
-    return <ColunasMedidas colunas={() => colunas.length} colunasMinimas={1} limite={SOBRA_MAXIMA_DA_ALVENARIA} vao={espaco(3)} congelar assentar ateABase
-      idDasPecas="ficha-dados" pecas={pecas} />;
-  }
   return (
-    <ColunasDaFicha colunas={colunas.map((c) => {
-      const estica = pecaQueEstica(c.arranjo, editando, (s) => secoes[s] !== null);
+    // Leitura (texto B, 14/12; decisão de 15/12): as colunas acabam juntas sem esticar cartão com área vazia por dentro: com
+    // dois cartões ou mais, a sobra vai para os vãos entre eles (`espalhar`); só o cartão sozinho na coluna estica. Na edição,
+    // o de antes (o último estica).
+    <ColunasDaFicha espalhar={!editando} colunas={colunas.map((c) => {
+      const visiveis = c.secoes.filter((s) => secoes[s]);
+      const estica = editando ? pecaQueEstica(c.arranjo, editando, (s) => secoes[s] !== null)
+        : visiveis.length === 1 && c.blocos.length === 0 ? visiveis[0] : null;
       return {
         proporcao: c.proporcao, teto: c.teto,
         conteudo: [

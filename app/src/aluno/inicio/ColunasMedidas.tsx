@@ -12,7 +12,7 @@ const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
 
 export interface PecaMedida extends RegraDaPeca {
   chave: string;
-  /** Com `ateABase`, uma função: recebe `esticar` quando a peça cresce até a base da coluna mais alta. */
+  /** Com `ateABase`, uma função: recebe `esticar` quando a peça, sozinha na coluna, cresce até a base da mais alta. */
   conteudo: ReactNode | ((esticar: boolean) => ReactNode);
 }
 
@@ -32,8 +32,8 @@ export interface PecaMedida extends RegraDaPeca {
  * `assentar` (com `congelar`; a ficha do aluno, 15/12): só congela depois de as alturas ficarem `ASSENTAR_MS` sem mudar e, na
  * web, sem carregamento por dentro (o `Esqueleto`); antes disso a distribuição acompanha as medidas (os cartões trazem os
  * dados depois). Assim a escolha sai das alturas com os dados, e um "Ver mais" aberto depois não troca cartão de coluna.
- * `ateABase` (a ficha do aluno, 15/12): o último cartão de cada coluna mais curta cresce até a base da mais alta (recebe
- * `esticar`), para as colunas terminarem juntas; como a distribuição já é a de menor diferença, o que estica é só essa sobra.
+ * `ateABase` (a ficha do aluno, 15/12): as colunas mais curtas acabam junto da mais alta; a sobra (a menor possível, pela
+ * distribuição) vai para os vãos entre os cartões da coluna, e só o cartão sozinho numa coluna estica (recebe `esticar`).
  * Esticada, a peça continua valendo a altura natural na conta (a medida maior que a esticada é conteúdo que cresceu).
  * shortcut: encolher o conteúdo de uma peça esticada não entra na conta (a altura natural fica a última conhecida); medir o conteúdo por dentro se isso pesar.
  * Variante da `ui/Alvenaria` (sugestão para o design system: juntar as duas numa peça); a Conta do aluno também usa esta.
@@ -94,15 +94,22 @@ export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, va
   // Idem: guarda a primeira distribuição completa (e assentada, com `assentar`) desta largura e destas peças.
   if (congelar && emColunas && completas && fixa?.assinatura !== assinatura && (!assentar || assentada === chaveDasAlturas)) setFixa({ assinatura, coluna: calculada });
   const coluna = congelar && fixa?.assinatura === assinatura ? fixa.coluna : calculada;
-  const { topos, altura } = toposMedidos(coluna, lidas, colunas, vao);
-  // A última peça (com altura) de cada coluna mais curta: quanto ela cresce para a coluna acabar junto da mais alta.
+  const { topos: toposDaPilha, altura } = toposMedidos(coluna, lidas, colunas, vao);
+  // `ateABase`: cada coluna mais curta acaba junto da mais alta. Com dois cartões ou mais, a sobra vai para os vãos entre eles
+  // (nenhum estica); com um só, ele estica, com o conteúdo no topo (decisão do Gustavo, 15/12).
+  const topos = [...toposDaPilha];
   const extras = pecas.map(() => 0);
-  // Com `assentar`, só estica depois de congelar (alturas paradas e sem `Esqueleto`): esticada antes de os dados chegarem, a
-  // peça guardaria a altura do carregamento como natural.
+  // Com `assentar`, só depois de congelar (alturas paradas e sem `Esqueleto`): esticada antes de os dados chegarem, a peça
+  // guardaria a altura do carregamento como natural.
   if (ateABase && emColunas && completas && (!assentar || fixa?.assinatura === assinatura)) {
-    const ultima = new Map<number, number>();
-    pecas.forEach((_, i) => { if (lidas[i] > 0 && topos[i] >= (topos[ultima.get(coluna[i]) ?? -1] ?? -Infinity)) ultima.set(coluna[i], i); });
-    for (const i of ultima.values()) extras[i] = Math.max(0, altura - topos[i] - lidas[i]);
+    for (let c = 0; c < colunas; c++) {
+      const daColuna = pecas.map((_, i) => i).filter((i) => coluna[i] === c && lidas[i] > 0).sort((x, y) => topos[x] - topos[y]);
+      if (!daColuna.length) continue;
+      const ultima = daColuna[daColuna.length - 1];
+      const sobra = Math.max(0, altura - topos[ultima] - lidas[ultima]);
+      if (daColuna.length === 1) extras[ultima] = sobra;
+      else daColuna.forEach((i, k) => { topos[i] += (sobra * k) / (daColuna.length - 1); });
+    }
   }
   const esticadas: Record<string, number> = Object.fromEntries(pecas.map((p, i) => [p.chave, extras[i] > 0.5 ? lidas[i] + extras[i] : 0]));
   const medir = (chave: string) => (evento: LayoutChangeEvent) => {

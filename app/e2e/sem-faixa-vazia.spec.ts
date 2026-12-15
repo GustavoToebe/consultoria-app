@@ -24,7 +24,8 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    aceita desde 10/12: as 55 telas acusadas em 09/12 foram corrigidas, e a medida reprova em qualquer rota (exceto as de `excecao`).
  * 4. nas rotas com `ateABase` (`base-da-janela.ts`, 11/12: os editores com o plano novo), a área de trabalho vai até a base da
  *    janela, nenhuma caixa corta o conteúdo rolando por dentro havendo espaço e toda que rola tem a barra fina do app.
- * 5. nas abas da ficha do aluno (15/12, texto B): nenhum cartão com mais de 120 px vazios embaixo do último conteúdo.
+ * 5. nas abas da ficha do aluno (15/12, texto B): nenhum cartão com mais de 120 px vazios embaixo do último conteúdo (o
+ *    cartão sozinho no contêiner fica de fora: decisão de 15/12, ele estica com o conteúdo no topo).
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -47,6 +48,24 @@ const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
  * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
  */
 const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
+
+/**
+ * Marca (`data-sozinho`) o cartão sozinho na coluna: subindo pelos ancestrais, o primeiro que tem outro cartão o tem ao lado
+ * (linha), não em cima nem embaixo. É o que a decisão de 15/12 deixa esticar com o conteúdo no topo.
+ */
+async function marcarCartoesSozinhos(pagina: import('@playwright/test').Page) {
+  await pagina.evaluate(() => {
+    const cartoes = [...document.querySelectorAll<HTMLElement>('[data-testid="cartao"]')].filter((c) => !c.parentElement?.closest('[data-testid="cartao"]'));
+    for (const c of cartoes) {
+      const r = c.getBoundingClientRect();
+      let el = c.parentElement;
+      while (el && !cartoes.some((o) => o !== c && el!.contains(o))) el = el.parentElement;
+      const outros = el ? cartoes.filter((o) => o !== c && el!.contains(o)) : [];
+      const emCimaOuEmbaixo = outros.some((o) => { const q = o.getBoundingClientRect(); return q.left < r.right - 1 && q.right > r.left + 1; });
+      if (!emCimaOuEmbaixo) c.setAttribute('data-sozinho', '');
+    }
+  });
+}
 
 const SAIDA = process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
 const FOTOS = process.env.SEM_FAIXA_FOTOS;
@@ -123,8 +142,12 @@ for (const rota of ROTAS_DO_PAINEL) {
           falhas.push(texto);
         }
         if (rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)) {
-          const vazio = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"]');
-          fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'vazioNosCartoes', vazio })}\n`);
+          // O cartão sozinho no contêiner (uma coluna com um cartão só) estica com o conteúdo no topo (decisão de 15/12): fica de
+          // fora e vai só para o registro, para o relatório dizer onde isso acontece.
+          await marcarCartoesSozinhos(pagina);
+          const vazio = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"]:not([data-sozinho])');
+          const sozinho = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"][data-sozinho]');
+          fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'vazioNosCartoes', vazio, sozinho })}\n`);
           if (vazio.vazio > VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA) falhas.push(`menu ${menu}: cartão com ${Math.round(vazio.vazio)} px vazios embaixo do conteúdo (${vazio.cartao})`);
         }
         // Quarta medida (só com `ateABase`), com a página no topo: até a base da janela, sem caixa que corta havendo espaço.

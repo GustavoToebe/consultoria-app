@@ -15,8 +15,6 @@ export interface ColunaDaFicha {
   secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna;
   /** A coluna do arranjo (nomes das peças): o `DadosDoAluno` escolhe por ela a seção que estica (`pecaQueEstica`) quando a coluna não tem bloco. */
   arranjo: ColunaDaAbaDados;
-  /** Os mesmos blocos, desenhados sob pedido: a alvenaria da leitura (`DadosDoAluno`) diz qual estica até a base (15/12). */
-  pecas: { chave: string; conteudo: (esticar: boolean) => ReactNode }[];
   /** Como o formulário de edição arruma os cartões (o mesmo valor em todas as colunas): em tela larga, linhas que ocupam a aba. */
   formularioEm?: ArranjoDoFormulario;
 }
@@ -64,17 +62,13 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
   const colunas = arranjo?.map((c, i) => {
-    // Na leitura com os Dados, a alvenaria do `DadosDoAluno` decide quem estica (texto B, 14/12): aqui, ninguém.
-    const estica = editando || !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true) : null;
+    // Na leitura com os Dados (texto B, 15/12) a sobra vai para os vãos da coluna; só o bloco sozinho nela estica.
+    const estica = editando || !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true) : c.secoes.length === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
     return {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm, arranjo: c,
       blocos: c.blocos.map((b) => (b === 'lesoes'
         ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
         : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
-      pecas: c.blocos.map((b) => ({
-        chave: b,
-        conteudo: (esticar: boolean) => (b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" esticar={esticar} /> : bloco(b, undefined, esticar)),
-      })),
     };
   });
   if (atrasada) return null;
@@ -100,11 +94,15 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
  * até a base (quem o desenha recebe `esticar`, `pecaQueEstica`), sem a faixa vazia que sobrava embaixo da mais curta. Coluna sem nada (a das seções, durante a edição) não é desenhada; a chave de cada uma é a posição no arranjo, então
  * as outras não remontam. Cada uma para no `teto` dela (em três, `LARGURA_EDITOR_DE_CAMPOS`; a coluna única, o da esquerda).
  */
-export function ColunasDaFicha({ colunas }: { colunas: { conteudo: ReactNode[]; proporcao: number; teto?: number }[] }) {
+export function ColunasDaFicha({ colunas, espalhar = false }: {
+  colunas: { conteudo: ReactNode[]; proporcao: number; teto?: number }[];
+  /** A leitura dos Dados (15/12): a sobra da coluna mais curta vai para os vãos entre os cartões, sem esticar o último. */
+  espalhar?: boolean;
+}) {
   return (
     <View style={estilos.colunas}>
       {colunas.map((c, i) => (c.conteudo.length ? (
-        <View key={`coluna-${i}`} style={[estilos.coluna, { flex: c.proporcao, maxWidth: c.teto }]}>{c.conteudo}</View>
+        <View key={`coluna-${i}`} style={[estilos.coluna, espalhar ? estilos.espalhar : null, { flex: c.proporcao, maxWidth: c.teto }]}>{c.conteudo}</View>
       ) : null))}
     </View>
   );
@@ -114,4 +112,5 @@ const estilos = StyleSheet.create({
   aba: { gap: VAO },
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
   coluna: { minWidth: 0, gap: VAO },
+  espalhar: { justifyContent: 'space-between' },
 });

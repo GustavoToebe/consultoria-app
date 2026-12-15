@@ -8,7 +8,7 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 | ID | O quê | Arquivos de escrita | Aceitação | Situação |
 | --- | --- | --- | --- | --- |
 | A | Evolução › Avaliação física: topo numa linha (Medida + interruptor à esquerda, 2 mini cartões de resumo à direita), legenda no canto do gráfico com o chip "iguais", sem a linha "Escala vertical", tabela lateral da altura do gráfico com rolagem e "Comparar" no cabeçalho, histórico com data + "Mais recente" + ⓘ numa linha, peso vazio com um traço, algarismos tabulares na fonte do app, títulos de bloco, estreito com o histórico rolando e a Data fixa | `treinador/avaliacao/*`, `treinador/CartaoAvaliacaoFisica.tsx`, `ui/GraficoLinha.tsx` (prop opcional), `e2e/avaliacao-fisica.spec.ts`, guarda | e2e do texto (A), guarda verde | ✅ (commit do lote A) |
-| B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `dominio/colunasDaFicha.ts`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | em andamento |
+| B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts`, `e2e/ficha-dados.spec.ts`, `e2e/tela-larga-ficha.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | ✅ (commit do lote B) |
 | C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` | jest + e2e do texto (C) | pendente |
 | D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `ui/useCarregar`, ficha | medições antes/depois, jest + e2e do texto (D) | pendente |
 
@@ -23,13 +23,14 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 - A: no estreito, a coluna Data fixa tem 168 px e o "Mais recente" desce para baixo da data (ao lado, a coluna parada
   ocuparia metade da tela e cobriria o lápis).
 
-- B: a leitura de Ficha › Dados, Evolução e Acompanhamento (duas pilhas) usa a `ColunasMedidas` (alvenaria pela altura
-  medida, a distribuição de menor diferença). O guarda pede as colunas terminando juntas (24 px) e, desde o B, nenhum cartão
-  com mais de 120 px vazios: só a sobra que fica estica o último cartão das colunas mais curtas (`ateABase`), e com sobra
-  maior que `SOBRA_MAXIMA_DA_ALVENARIA` (96 px) a tela usa menos colunas (até uma). A distribuição espera os cartões
-  trazerem os dados (`assentar`) antes de congelar.
-- B: a leitura perdeu as proporções 3:2 e 1:1,2:1 dos Dados (colunas iguais) e a ordem visual pode mudar (a ordem do DOM
-  fica a das colunas do arranjo). A edição continua com as colunas de antes.
+- B (decisão do Gustavo, 15/12, pela Coordenação): as colunas da leitura acabam juntas sem esticar cartão com área vazia.
+  Coluna com dois cartões ou mais: a sobra vai para os vãos entre eles. Coluna com um cartão só: ele estica, com o conteúdo
+  no topo, sem inventar nada para preencher (o relatório diz onde). As larguras ficam as de sempre (3:2 e 1:1,2:1): na
+  Ficha › Dados os cartões não trocam de coluna (`ColunasDaFicha espalhar`); Evolução e Acompanhamento em duas pilhas iguais
+  usam a alvenaria pela altura medida (`ColunasMedidas` com `assentar` e `ateABase`; o 1º bloco abre a pilha da esquerda).
+- B: o guarda reprova cartão da ficha com mais de 120 px vazios, menos o sozinho no contêiner (registrado à parte). A edição
+  dos Dados (FormAluno: linhas de cartões da mesma altura, até 389 px vazios) e a aba Contratos (246 px, da sessão Contratos)
+  ficam fora da checagem por ora: pendência, decisão desta sessão enquanto a Coordenação não respondeu.
 - B: Resumo em três colunas (2560 em diante): Planejamento e Última medição esticam ao lado da Atividade recente; com
   `preencher`, o conteúdo fica no topo e o atalho ("Abrir pasta", "Ver evolução") no pé. Frequência ao lado da Água: os
   indicadores ficam no meio da sobra.
@@ -41,3 +42,14 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
   "Evolução"` (1, 3, 4 e 14 avaliações e a Revisão, 1280 a 3440, menu aberto e recolhido): 31 + 1 que estourou o tempo ao
   abrir a página com a máquina carregada e passou sozinho. Não conferido: tema areia (só claro e escuro nas capturas) e
   aparelho nativo (a coluna Data só fica parada na web).
+- B (15/12, sobre `origin/main` `a8101e34`): ✅ tsc; ✅ eslint dos arquivos; ✅ jest `dominio/colunasDaFicha` e
+  `colunasMedidas` (28); ✅ guarda `sem-faixa-vazia.spec.ts -g "Ficha( sem dados)? · "` 93 + as 20 de Dados de novo depois de
+  marcar o cartão sozinho na coluna (95 rotas × menu aberto e recolhido); ✅ `ficha-alvenaria`, `ficha-dados`,
+  `tela-larga-ficha`, `ficha-acompanhamento-colunas`, `ficha-resumo-em-cartoes`, `inicio-aluno` e `conta-do-aluno`: 155
+  passaram, 41 pulados. Asserções reescritas pela decisão de 15/12: o vão de 24 px entre os cartões de cada coluna virou "o
+  mesmo vão, de 24 px ou mais" (`ficha-dados` e `tela-larga-ficha`) e o Histórico em três pilhas, "abaixo do Plano" em vez de
+  "24 px abaixo". Cartão sozinho esticado (relatado, sem preenchimento inventado): Dados sem financeiro nem sensível em
+  2560/3440 (Configuração do acompanhamento 289 px, Acesso ao app 284 px), Acompanhamento sem treino na semana em 2560/3440
+  (Evolução das respostas 244 px); Resumo em três colunas, Planejamento e Última medição com o atalho no pé; Frequência ao
+  lado da Água, indicadores no meio. Não conferido: tema areia e aparelho nativo; a edição dos Dados e a aba Contratos
+  (fora da checagem de 120 px, pendência).

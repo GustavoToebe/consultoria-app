@@ -7,7 +7,7 @@ import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
 import { comMotivoVisivel } from '../../../dominio/acessoAoApp';
 import { cicloDoAluno } from '../../../dominio/periodo';
-import { acompanhamentoEmDuasPilhas, evolucaoEmDuasPilhas, SOBRA_MAXIMA_DA_ALVENARIA } from '../../../dominio/colunasDaFicha';
+import { acompanhamentoEmDuasPilhas, evolucaoEmDuasPilhas } from '../../../dominio/colunasDaFicha';
 import { ABAS_DA_FICHA, abaDaUrl, abaParaEditar, abaParaPasta, abasVisiveis, blocosDaAba, mostraMobilidade, type AbaDaFicha, type BlocoDaFicha } from '../../../dominio/fichaDoAluno';
 import type { AlunoDetalhe } from '../../../api/tipos';
 import type { ContratacaoResponse } from '../../../api/financeiroTipos';
@@ -248,11 +248,11 @@ export default function FichaAluno() {
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
       : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
     // Texto B (14/12): alvenaria pela altura medida (`ColunasMedidas`): a distribuição é a que deixa as duas colunas terminarem
-    // mais perto, e só essa sobra estica o último cartão da mais curta (`ateABase`); acima de `SOBRA_MAXIMA_DA_ALVENARIA`, uma pilha. Mudar de coluna
+    // mais perto, e só essa sobra estica o último cartão da mais curta (`ateABase`). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
     // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
     if (pilhas) {
-      return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} colunasMinimas={1} limite={SOBRA_MAXIMA_DA_ALVENARIA} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
-        pecas={pilhas.map((b) => ({ chave: b, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
+      return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
+        pecas={pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
     }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
