@@ -8,6 +8,20 @@ import type { Novidade } from './leitura';
  */
 const base = { destaque: false, para: [] as string[], status: 'publicado' as const, link: null, video: null, capitulos: [], prs: [] };
 
+/**
+ * Volume da grade larga: 12 novidades de dezembro só para quem tem `CONTA_LER` (o acesso total do teste-guarda e os e2e da
+ * grade em 2560 e 3440), para as 3 e 4 colunas e o item aberto terem vizinhos. Os outros e2e, sem essa permissão, veem só
+ * as quatro publicadas de cima (as contagens deles não mudam).
+ */
+const AREAS_DO_VOLUME = ['Alunos', 'Treino', 'Dieta', 'Financeiro', 'Planos', 'Agenda'] as const;
+const TIPOS_DO_VOLUME = ['melhoria', 'correcao', 'novidade'] as const;
+const VOLUME: Novidade[] = Array.from({ length: 12 }, (_, i) => ({
+  ...base, id: `nov-teste-volume-${String(i + 1).padStart(2, '0')}`, data: i < 6 ? '2026-12-02' : '2026-12-01', para: ['CONTA_LER'],
+  titulo: `Ajuste fictício ${i + 1} da grade`, tipo: TIPOS_DO_VOLUME[i % 3], area: AREAS_DO_VOLUME[i % 6],
+  resumo: i % 2 ? 'Resumo fictício curto.' : 'Resumo fictício mais longo, com texto que ocupa as duas linhas do cartão fechado em qualquer largura de coluna da grade.',
+  corpo: 'Corpo fictício do ajuste.',
+}));
+
 export const NOVIDADES_FICTICIAS: readonly Novidade[] = [
   {
     ...base, id: 'nov-teste-agenda-nova', data: '2026-12-08', titulo: 'Agenda fictícia com lembretes', tipo: 'novidade', destaque: true, area: 'Agenda',
@@ -26,6 +40,7 @@ export const NOVIDADES_FICTICIAS: readonly Novidade[] = [
     video: 'https://videos.exemplo.test/aula-ficticia.mp4', capitulos: [{ tempo: '0:30', segundos: 30, titulo: 'Parte fictícia' }],
     resumo: 'Resumo fictício de uma melhoria no treino.', corpo: 'Corpo fictício da melhoria.',
   },
+  ...VOLUME,
   {
     ...base, id: 'nov-teste-correcao-dieta', data: '2026-11-20', titulo: 'Correção fictícia na dieta', tipo: 'correcao', area: 'Dieta',
     resumo: 'Resumo fictício de uma correção na soma das calorias.', corpo: 'Corpo fictício da correção.',
