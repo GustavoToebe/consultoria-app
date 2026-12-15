@@ -4,7 +4,7 @@ import {
 
 describe('anamnese', () => {
   it('selo com cor de significado, diferente para o aluno e para a equipe', () => {
-    expect(seloDaAnamnese('PENDENTE')).toEqual({ texto: 'Aguardando o aluno', tipo: 'atencao' });
+    expect(seloDaAnamnese('PENDENTE')).toEqual({ texto: 'Aguardando o aluno', tipo: 'neutro' });
     expect(seloDaAnamnese('PENDENTE', true)).toEqual({ texto: 'Para responder', tipo: 'atencao' });
     expect(seloDaAnamnese('ENVIADA')).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
     expect(seloDaAnamnese('ENVIADA', true)).toEqual({ texto: 'Enviada · aguardando revisão', tipo: 'neutro' });
@@ -20,8 +20,8 @@ describe('anamnese', () => {
     expect(haQuantoTempo('2026-12-15', '2026-12-15')).toBe('hoje');
     expect(haQuantoTempo('2026-12-14', '2026-12-15')).toBe('ontem');
   });
-  it('selo da ficha: aguardando e para revisar em âmbar, respondida em verde com a data, dispensada cinza', () => {
-    expect(seloNaFicha({ situacao: 'PENDENTE', enviadaEm: null })).toEqual({ texto: 'Aguardando o aluno', tipo: 'atencao' });
+  it('selo da ficha: aguardando e dispensada cinza, para revisar âmbar, respondida em verde com a data', () => {
+    expect(seloNaFicha({ situacao: 'PENDENTE', enviadaEm: null })).toEqual({ texto: 'Aguardando o aluno', tipo: 'neutro' });
     expect(seloNaFicha({ situacao: 'ENVIADA', enviadaEm: '2026-12-10T12:00:00Z' })).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
     expect(seloNaFicha({ situacao: 'REVISADA', enviadaEm: '2026-12-10T12:00:00Z' })).toEqual({ texto: 'Respondida em 10/12', tipo: 'sucesso' });
     expect(seloNaFicha({ situacao: 'DISPENSADA', enviadaEm: null })).toEqual({ texto: 'Dispensada', tipo: 'neutro' });
