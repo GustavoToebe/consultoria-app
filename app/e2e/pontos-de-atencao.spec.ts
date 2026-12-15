@@ -63,8 +63,9 @@ for (const largura of [390, 1280, 1920]) {
       await page.goto('/treinador/atualizacoes?situacao=PARA_REVISAR');
       await expect(page.getByRole('heading', { level: 1, name: 'Atualizações' })).toBeVisible();
       const ana = linha(page, 'Ana Fictícia');
-      // A linha suave: envio, "há N dias" e a pasta.
-      await expect(ana.getByText('Enviada em 20/11 · há 4 dias · Pasta 01/11–20/11', { exact: true })).toBeVisible();
+      // Os chips (15/12): o envio em tempo relativo e a pasta, sem repetir a data.
+      await expect(ana.getByText('Enviada há 4 dias', { exact: true })).toBeVisible();
+      await expect(ana.getByText('Pasta 01/11 – 20/11', { exact: true })).toBeVisible();
       // Os pontos descritos com o mesmo texto do detalhe: os 2 primeiros e "+N" com o que sobra; o nome acessível diz todos os visíveis.
       await expect(ana.getByText('Sono: 4', { exact: true })).toBeVisible();
       await expect(ana.getByText('Sono: caiu 3 pontos', { exact: true })).toBeVisible();
