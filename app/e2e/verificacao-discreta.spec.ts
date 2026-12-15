@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { erroApi, json, simularApi, type PedidoFalso } from './api-falsa';
+import { erroApi, json, rotasDoCadastroDeTreinador, simularApi, type PedidoFalso } from './api-falsa';
+import { preencherTudo } from './cadastro-falso';
 import { CODIGO, paginaPublica } from './inscricoes-falsas';
 
 /*
@@ -43,7 +44,7 @@ async function api(page: Page, verificacaoHumana = true) {
     'GET /publico/configuracao': (_p, route) => json(route, { verificacaoHumana, siteKey: 'chave-ficticia-0000', cadastroAberto: true }),
     'POST /auth/login': erroApi(401, 'E-mail ou senha incorretos.', 'CREDENCIAIS_INVALIDAS'),
     'POST /auth/esqueci-senha': { status: 202 },
-    'POST /auth/cadastro-treinador': { status: 202, corpo: { aceito: true } },
+    ...rotasDoCadastroDeTreinador(),
     [`GET /publico/inscricoes/${CODIGO}`]: { corpo: paginaPublica() },
     [`POST /publico/inscricoes/${CODIGO}`]: { status: 202, corpo: { mensagem: 'Recebemos sua inscrição.' } },
   });
@@ -62,12 +63,9 @@ const TELAS = [
     preencher: async (page: Page) => { await page.getByLabel('E-mail da sua conta').fill(EMAIL); },
   },
   {
-    nome: 'cadastro', caminho: '/cadastro', envio: 'Enviar link de confirmação', rota: '/auth/cadastro-treinador',
-    preencher: async (page: Page) => {
-      await page.getByLabel('Nome da consultoria').fill('Consultoria Fictícia');
-      await page.getByLabel('Seu nome').fill('Pessoa Fictícia');
-      await page.getByLabel('E-mail', { exact: true }).fill(EMAIL);
-    },
+    // Três passos; a verificação humana fica no último, com o "Criar conta".
+    nome: 'cadastro', caminho: '/cadastro', envio: 'Criar conta', rota: '/auth/cadastro-treinador',
+    preencher: async (page: Page) => { await preencherTudo(page, EMAIL); },
   },
   {
     nome: 'inscrição', caminho: `/inscricao/${CODIGO}`, envio: 'Enviar inscrição', rota: `/publico/inscricoes/${CODIGO}`,

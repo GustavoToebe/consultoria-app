@@ -181,7 +181,7 @@ venderia o plano, e o corte do teste trancaria o administrador); com ela desliga
 fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
 
 - **Dados de cobrança no pedido (6.8 estendido, V158):** `POST /auth/cadastro-treinador` leva também `whatsapp`, `tipoPessoa` (`PF`|`PJ`),
-  `documento`, `nomeCobranca` (opcional; vazio = `nome`, que é o "Seu nome" e o contato principal), `cep`, `logradouro`, `numero`,
+  `documento`, `nomeCobranca` (obrigatório desde 15/12: nome completo em PF, razão social em PJ; o `nome`, "Seu nome", segue como contato principal), `cep`, `logradouro`, `numero`,
   `complemento` (opcional), `bairro`, `cidade` e `uf`, com os tamanhos da Central. Campo obrigatório ausente ou fora do formato (WhatsApp e
   CEP pelo `Formatos`, UF entre as 27, CPF ou CNPJ, numérico ou alfanumérico, com dígito verificador e conforme o tipo: "Para pessoa
   física, informe o CPF." e o contrário) = `400 DADOS_INVALIDOS` com a mensagem fixa no `fieldErrors[].field` do campo, sem o valor e sem

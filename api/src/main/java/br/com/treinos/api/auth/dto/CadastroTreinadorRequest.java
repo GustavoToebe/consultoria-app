@@ -7,8 +7,8 @@ import jakarta.validation.constraints.Size;
 
 /**
  * Pedido de cadastro de treinador: sem senha, que só é definida na confirmação pelo link do e-mail. Do {@code whatsapp} em diante,
- * os dados de cobrança do teste grátis (contrato 6.8 estendido): todos obrigatórios menos {@code complemento} e {@code nomeCobranca}
- * (vazio = o {@code nome}, que é também o contato principal). Os tamanhos são os da Central: o que passa aqui ela aceita.
+ * os dados de cobrança do teste grátis (contrato 6.8 estendido): todos obrigatórios menos {@code complemento} (decisão do Gustavo, 15/12:
+ * o nome completo ou a razão social de cobrança também é obrigatório; o {@code nome} segue sendo o contato principal). Os tamanhos são os da Central: o que passa aqui ela aceita.
  * Formato de WhatsApp, CEP, UF e CPF/CNPJ conforme o tipo: {@link CobrancaDoCadastroValida}. Nada disso vai a log nem a {@code toString}.
  */
 @CobrancaDoCadastroValida
@@ -22,7 +22,7 @@ public record CadastroTreinadorRequest(
         @NotBlank(message = "Escolha pessoa física ou jurídica.")
         @Pattern(regexp = "PF|PJ", message = "Escolha pessoa física ou jurídica.") String tipoPessoa,
         @NotBlank(message = "Informe o CPF ou o CNPJ.") @Size(max = 20, message = "Use no máximo 20 caracteres.") String documento,
-        @Size(max = 200, message = "Use no máximo 200 caracteres.") String nomeCobranca,
+        @NotBlank(message = "Informe o nome ou a razão social.") @Size(max = 200, message = "Use no máximo 200 caracteres.") String nomeCobranca,
         @NotBlank(message = "Informe o CEP.") @Size(max = 9, message = "Use no máximo 9 caracteres.") String cep,
         @NotBlank(message = "Informe a rua.") @Size(max = 200, message = "Use no máximo 200 caracteres.") String logradouro,
         @NotBlank(message = "Informe o número.") @Size(max = 20, message = "Use no máximo 20 caracteres.") String numero,

@@ -1,6 +1,6 @@
 # Cadastro de treinador em teste: Interessado "Em teste" e selo da contagem
 
-Situação: Planejando (decisões 1 e 2 fechadas em 15/12/2026; nada implementado) · Onde: branch `lote/cadastro-em-teste` (app) e worktree novo de `GustavoToebe/central` (Central) · Atualizado: 15/12/2026
+Situação: Em andamento (A1 e A2 prontos para PR; C1-C5 e A3 pendentes) · Onde: branch `lote/cadastro-em-teste` / `hotfix/cadastro-em-teste` (app) e worktree novo de `GustavoToebe/central` (Central) · Atualizado: 15/12/2026
 
 **Regra do Gustavo (15/12): nada de push nem PR sem a frase "PUSH AUTORIZADO".** Mudança na Central só por PR com os 7 checks. Migration só aditiva (Blue-Green). Ninguém mexe na VPS.
 
@@ -33,8 +33,8 @@ Ordem: o contrato da Central vem antes do app, porque o app só manda campo novo
 - [ ] C3. Central, conversão ao primeiro pagamento: Interessado → CONVERTIDO e Cliente ativado — PR: —
 - [ ] C4. Central, painel (`central-api-front`): etapa "Em teste" no filtro e no Kanban com chip ("Faltam 3 dias" / "Teste acabou há 2 dias", âmbar quando acabou); Clientes não lista quem está em teste e a busca mostra "Em teste: ver em Interessados"; Contratações com o selo "Em teste" e o link — PR: —
 - [ ] C5. Dados existentes: script/migração reversível que move para Interessados "Em teste" quem caiu em Clientes pelo teste (a Kamilly Evelyn Barros e outros). **Primeiro uma consulta só de leitura que lista quem seria movido; o Gustavo aprova a lista; só então roda.** — evidência: —
-- [ ] A1. App, API: `CadastroTreinadorRequest` com os campos novos, CPF/CNPJ com dígitos validados, CEP, nome do contato = "Seu nome", corpo 6.8 estendido (apagado ao entregar, como hoje); CPF/CNPJ, telefone, e-mail e endereço nunca em log — PR: —
-- [ ] A2. App, tela "Criar conta de treinador" em 3 passos (Conta, Dados, Endereço), indicador "1 de 3", volta sem perder o digitado (só memória), lista com ícones "Quem recebe e por onde", termos + Turnstile no último passo; campos com máscara e sem `type=password` — PR: —
+- [x] A1. App, API: `CadastroTreinadorRequest` com os campos novos, CPF/CNPJ com dígitos validados, CEP, nome do contato = "Seu nome", corpo 6.8 estendido (apagado ao entregar, como hoje); CPF/CNPJ, telefone, e-mail e endereço nunca em log — PR: em abertura (`hotfix/cadastro-em-teste`)
+- [x] A2. App, tela "Criar conta de treinador" em 3 passos (Conta, Dados, Endereço), indicador "1 de 3", volta sem perder o digitado (só memória), lista com ícones "Quem recebe e por onde", termos + Turnstile no último passo; campos com máscara e sem `type=password` — PR: em abertura (`hotfix/cadastro-em-teste`)
 - [ ] A3. App, selo da contagem + popover: rodapé (canto inferior direito no web; faixa fina acima da navegação no celular), "Teste grátis · faltam N dias" com barra dos 7 dias, cronômetro no último dia, "Teste grátis terminou" depois; neutro, âmbar nos 2 últimos dias, vermelho com ícone ao acabar; reserva o espaço (padding), recolhe em "⏳ 5d" só em memória; nunca para aluno; para a equipe só com a permissão de dono/financeiro que já existir (reusar a regra do `CartaoAssinar`); popover com o componente de colisão; "Escolher plano" vai à tela de assinatura que já existe; some quando a contratação vira paga — PR: —
 
 ## Contrato 6.8 estendido (campos opcionais no corpo, nomes planos; 15/12)

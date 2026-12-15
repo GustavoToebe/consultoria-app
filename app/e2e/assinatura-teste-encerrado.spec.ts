@@ -57,7 +57,7 @@ function contaEmTeste(cobrancas: MinhaConta['cobrancas'] = []): MinhaConta & { p
 
 /** Administrador com o teste encerrado: `/eu` com `bloqueio` enquanto `estado.bloqueado`; Minha conta 404 por padrão (sem contratação). */
 async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { bloqueado: true }) {
-  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO' } });
+  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false } });
   const euBloqueado = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
   const euLivre = { ...euBloqueado };
   delete euLivre.bloqueio;
@@ -70,6 +70,26 @@ async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { 
     ...extras,
   });
   return api;
+}
+
+for (const largura of LARGURAS) {
+  test(`teste já usado ${largura}px: a tela diz e oferece o WhatsApp da equipe com a mensagem pronta`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.addInitScript(() => {
+      (window as unknown as { __abertos: string[] }).__abertos = [];
+      window.open = ((url?: string | URL) => { (window as unknown as { __abertos: string[] }).__abertos.push(String(url)); return null; }) as typeof window.open;
+    });
+    const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: true } });
+    await simularApi(page, { ...base, 'GET /minha-conta': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA') });
+    await page.goto('/treinador/alunos');
+    await expect(page.getByRole('heading', { level: 1, name: 'Você já usou seu teste grátis' })).toBeVisible();
+    await expect(page.getByText('Fale com a gente para continuar.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Falar com o suporte' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Falar com a gente pelo WhatsApp' }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __abertos: string[] }).__abertos))
+      .toEqual([`https://wa.me/5545998108716?text=${encodeURIComponent('Oi! Já usei o teste do Overtraining e quero continuar.')}`]);
+    await page.screenshot({ path: `${PASTA}/teste-ja-usado-${largura}.png`, fullPage: true });
+  });
 }
 
 for (const tema of TEMAS) {

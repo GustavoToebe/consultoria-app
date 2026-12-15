@@ -46,6 +46,8 @@ export interface PerfilDaSessao {
   contratoPendenteVencido?: boolean;
   /** Só do treinador: o teste da consultoria acabou e a pessoa entra só para assinar (`GET /eu` `bloqueio`, ou o 403 do teste encerrado). */
   testeEncerrado?: boolean;
+  /** Só com o teste encerrado: a Central disse que o e-mail já tinha usado o teste grátis (`bloqueio.testeJaUsado`). */
+  testeJaUsado?: boolean;
   usuario: UsuarioResumo;
   marca: Marca;
   termosPendentes?: boolean;
@@ -88,6 +90,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     testeEncerrado: soParaAssinar(eu),
+    testeJaUsado: soParaAssinar(eu) && eu.bloqueio?.testeJaUsado === true,
     termosPendentes: eu.termosPendentes,
     suporte: eu.suporte,
   };

@@ -183,13 +183,12 @@ public class CadastroTreinadorService {
 
     /**
      * Os dados de cobrança na forma do contrato 6.8, depois do {@code @Valid} (o formato já foi conferido, então nada aqui lança):
-     * {@code nomeCobranca} vazio vira o "Seu nome", complemento vazio vira nulo.
+     * complemento vazio vira nulo.
      */
     static TesteGratisNoCadastro.DadosDeCobranca dadosDeCobranca(CadastroTreinadorRequest r) {
-        String nomeCobranca = r.nomeCobranca() == null || r.nomeCobranca().isBlank() ? r.nome().strip() : r.nomeCobranca().strip();
         String complemento = r.complemento() == null || r.complemento().isBlank() ? null : r.complemento().strip();
         return new TesteGratisNoCadastro.DadosDeCobranca(Formatos.telefone(r.whatsapp()), r.tipoPessoa(),
-                Formatos.documento(r.tipoPessoa(), r.documento()), nomeCobranca, Formatos.cep(r.cep()), r.logradouro().strip(),
+                Formatos.documento(r.tipoPessoa(), r.documento()), r.nomeCobranca().strip(), Formatos.cep(r.cep()), r.logradouro().strip(),
                 r.numero().strip(), complemento, r.bairro().strip(), r.cidade().strip(), Formatos.uf(r.uf()));
     }
 

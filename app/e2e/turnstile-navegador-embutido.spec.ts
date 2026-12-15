@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { json, simularApi } from './api-falsa';
+import { preencherAteOEndereco } from './cadastro-falso';
 import { CODIGO, paginaPublica } from './inscricoes-falsas';
 
 /*
@@ -57,7 +58,8 @@ const TELAS = [
   { nome: 'entrar do aluno', caminho: '/aluno/entrar', envio: 'Entrar' },
   { nome: 'entrar do treinador', caminho: '/treinador/entrar', envio: 'Entrar' },
   { nome: 'esqueci a senha', caminho: '/esqueci-senha', envio: 'Enviar link' },
-  { nome: 'cadastro', caminho: '/cadastro', envio: 'Enviar link de confirmação' },
+  // A verificação fica no último passo: chega lá sem digitar o CEP (a conta de POSTs abaixo continua zero).
+  { nome: 'cadastro', caminho: '/cadastro', antes: (page: Page) => preencherAteOEndereco(page), envio: 'Criar conta' },
   { nome: 'inscrição', caminho: `/inscricao/${CODIGO}`, antes: irParaASegundaParteDaInscricao, envio: 'Enviar inscrição' },
 ] as const;
 

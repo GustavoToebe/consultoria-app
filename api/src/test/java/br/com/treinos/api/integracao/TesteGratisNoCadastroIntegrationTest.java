@@ -201,7 +201,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         assertThat(pedido.path("tipoPessoa").asString()).isEqualTo("PF");
         // CPF só com os dígitos, como a Central recebe.
         assertThat(pedido.path("documento").asString()).matches("\\d{11}");
-        // Sem nome de cobrança, vai o "Seu nome" (o do administrador, contato principal).
+        // O nome de cobrança do pedido (o helper usa o "Seu nome").
         assertThat(pedido.path("nomeCobranca").asString()).isEqualTo("Treinador Teste");
         assertThat(pedido.path("cep").asString()).isEqualTo("85800-000");
         assertThat(pedido.path("logradouro").asString()).isEqualTo("Rua Fictícia");

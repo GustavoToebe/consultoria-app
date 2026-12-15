@@ -124,6 +124,8 @@ interface ValorSessao {
   contratoPendenteVencido: boolean;
   /** Só do treinador: teste da consultoria encerrado; verdadeiro = só a tela de bloqueio e a Minha conta (para assinar). */
   testeEncerrado: boolean;
+  /** Com o teste encerrado: o e-mail já tinha usado o teste grátis (a tela de bloqueio diz isso e oferece o WhatsApp da equipe). */
+  testeJaUsado: boolean;
   recarregarPerfil: () => Promise<void>;
   /**
    * A pessoa abriu outra tela (layout do treinador): relê o `/eu` com piso de 10 s, para a permissão dada ao perfil valer
@@ -596,6 +598,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       acessoPausado:perfil?.acessoPausado===true,
       contratoPendenteVencido:perfil?.contratosHabilitados===true&&perfil?.contratoPendenteVencido===true,
       testeEncerrado:perfil?.testeEncerrado===true,
+      testeJaUsado:perfil?.testeEncerrado===true&&perfil?.testeJaUsado===true,
       recarregarPerfil,
       relerAoTrocarDeTela,
       situacao,

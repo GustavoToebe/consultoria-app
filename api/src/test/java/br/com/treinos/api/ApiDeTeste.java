@@ -388,8 +388,8 @@ public final class ApiDeTeste {
     }
 
     /**
-     * Corpo válido de {@code POST /auth/cadastro-treinador} com os dados de cobrança fictícios (pessoa física, sem complemento nem
-     * nome de cobrança, que são opcionais). Mapa mutável: o teste troca ou tira um campo para conferir a validação.
+     * Corpo válido de {@code POST /auth/cadastro-treinador} com os dados de cobrança fictícios (pessoa física, nome de cobrança igual
+     * ao nome, sem o complemento, o único opcional). Mapa mutável: o teste troca ou tira um campo para conferir a validação.
      */
     public static Map<String, Object> pedidoDeCadastro(String nomeConsultoria, String nome, String email) {
         Map<String, Object> corpo = new LinkedHashMap<>();
@@ -399,6 +399,7 @@ public final class ApiDeTeste {
         corpo.put("whatsapp", "(45) 99999-8888");
         corpo.put("tipoPessoa", "PF");
         corpo.put("documento", Documentos.cpf());
+        corpo.put("nomeCobranca", nome);
         corpo.put("cep", "85800-000");
         corpo.put("logradouro", "Rua Fictícia");
         corpo.put("numero", "100");

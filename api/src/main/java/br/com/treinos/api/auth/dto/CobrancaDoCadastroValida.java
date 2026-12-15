@@ -38,8 +38,14 @@ public @interface CobrancaDoCadastroValida {
                 return true;
             }
             contexto.disableDefaultConstraintViolation();
-            boolean whatsapp = confere(contexto, "whatsapp", r.whatsapp(), Formatos::telefone,
-                    "WhatsApp inválido. Informe o DDD e o número.");
+            boolean whatsapp = confere(contexto, "whatsapp", r.whatsapp(), v -> {
+                try {
+                    return Formatos.telefone(v);
+                } catch (BadRequestException e) {
+                    // Preserva a distinção Brasil (DDD) vs. outro país (+DDI) sem repetir o valor.
+                    throw new BadRequestException(e.getMessage().replaceFirst("^Telefone", "WhatsApp"));
+                }
+            }, null);
             boolean cep = confere(contexto, "cep", r.cep(), Formatos::cep, "CEP inválido. Informe os 8 dígitos.");
             boolean uf = confere(contexto, "uf", r.uf(), Formatos::uf, null);
             // tipoPessoa fora de PF/PJ já é recusado pelo @Pattern; aqui só o documento contra o tipo.

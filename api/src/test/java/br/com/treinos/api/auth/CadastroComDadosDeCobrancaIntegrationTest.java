@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * Dados de cobrança do cadastro de treinador (contrato 6.8 estendido): cada campo obrigatório ausente e cada formato inválido é 400
  * {@code DADOS_INVALIDOS} com a mensagem fixa no campo certo (o app a mostra embaixo do campo), sem repetir o valor e sem gravar o
- * pedido; complemento e nome de cobrança são opcionais; os dados ficam no pedido até a confirmação e saem com ele. O corpo que
+ * pedido; só o complemento é opcional; os dados ficam no pedido até a confirmação e saem com ele. O corpo que
  * vai à Central está no {@code TesteGratisNoCadastroIntegrationTest}. Só dados fictícios.
  */
 @AutoConfigureMockMvc
@@ -40,6 +40,7 @@ class CadastroComDadosDeCobrancaIntegrationTest extends AbstractIntegrationTest 
         mensagens.put("whatsapp", "Informe o WhatsApp.");
         mensagens.put("tipoPessoa", "Escolha pessoa física ou jurídica.");
         mensagens.put("documento", "Informe o CPF ou o CNPJ.");
+        mensagens.put("nomeCobranca", "Informe o nome ou a razão social.");
         mensagens.put("cep", "Informe o CEP.");
         mensagens.put("logradouro", "Informe a rua.");
         mensagens.put("numero", "Informe o número.");
@@ -87,6 +88,7 @@ class CadastroComDadosDeCobrancaIntegrationTest extends AbstractIntegrationTest 
     void whatsappCepEUfForaDoFormatoDao400NoCampo() throws Exception {
         String[][] casos = {
                 {"whatsapp", "4599", "WhatsApp inválido. Informe o DDD e o número."},
+                {"whatsapp", "+351 12", "WhatsApp inválido. Informe o código do país e o número."},
                 {"cep", "8580-00", "CEP inválido. Informe os 8 dígitos."},
                 {"uf", "XX", "UF inválida."},
         };
@@ -96,12 +98,24 @@ class CadastroComDadosDeCobrancaIntegrationTest extends AbstractIntegrationTest 
             corpo.put(caso[0], caso[1]);
             JsonNode erro = pedir(corpo, 400);
             assertThat(mensagensDoCampo(erro, caso[0])).as(caso[0]).contains(caso[2]);
+            assertThat(erro.toString()).doesNotContain(caso[1]);
             assertThat(pendentes(email)).isZero();
         }
     }
 
     @Test
-    void semComplementoNemNomeDeCobrancaVale202EOsDadosSaemComOPedidoConfirmado() throws Exception {
+    void whatsappEstrangeiroValidoEhAceitoENormalizado() throws Exception {
+        String email = ApiDeTeste.emailUnico("estrangeiro");
+        Map<String, Object> corpo = corpo(email);
+        corpo.put("whatsapp", "+351 912-345-678");
+        pedir(corpo, 202);
+        JsonNode guardado = json.readTree(banco.queryForObject("select dados_cobranca from cadastro_pendente where lower(email) = ?",
+                String.class, email));
+        assertThat(guardado.path("whatsapp").asString()).isEqualTo("+351 912345678");
+    }
+
+    @Test
+    void semComplementoVale202EOsDadosSaemComOPedidoConfirmado() throws Exception {
         String email = ApiDeTeste.emailUnico("opcionais");
         Map<String, Object> corpo = corpo(email);
         corpo.put("complemento", "");
