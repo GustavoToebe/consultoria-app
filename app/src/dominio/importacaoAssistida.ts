@@ -253,6 +253,8 @@ export interface OpcaoDoDestino {
   alunoId?: string;
   desabilitada?: boolean;
   motivo?: string;
+  /** "O que vai ser gravado" (15/12): a terceira linha do cartão, pela `gravadoNoDestino`. */
+  gravado: string;
 }
 
 /**
@@ -264,20 +266,22 @@ export function opcoesDoDestino(g: GrupoImportavel, pode: Pode): OpcaoDoDestino[
   const faltam = faltamParaAluno(g, pode);
   const doAluno = faltam.length ? { desabilitada: true, motivo: motivoDaFalta(faltam) } : {};
   const candidatos = g.candidatos ?? [];
+  const gravado = (valor: ValorDoDestino) => gravadoNoDestino(g, valor, pode);
   const opcoes: OpcaoDoDestino[] = candidatos.map((c) => ({
     valor: `aluno:${c.alunoId}` as const,
     rotulo: `É o aluno ${c.nome} (já cadastrado)`,
-    descricao: c.motivo === 'EMAIL' ? 'Parecido pelo mesmo e-mail. Os dados entram na ficha dele.' : 'Parecido pelo mesmo nome. Os dados entram na ficha dele.',
+    descricao: c.motivo === 'EMAIL' ? 'Parecido pelo mesmo e-mail' : 'Parecido pelo mesmo nome',
     alunoId: c.alunoId,
+    gravado: gravado(`aluno:${c.alunoId}`),
     ...doAluno,
   }));
   if (g.destino === 'VINCULAR_EXISTENTE' && g.alunoExistenteId && !candidatos.some((c) => c.alunoId === g.alunoExistenteId)) {
-    opcoes.push({ valor: `aluno:${g.alunoExistenteId}`, rotulo: 'É um aluno já cadastrado', descricao: 'Os dados entram na ficha dele.', alunoId: g.alunoExistenteId, ...doAluno });
+    opcoes.push({ valor: `aluno:${g.alunoExistenteId}`, rotulo: 'É um aluno já cadastrado', descricao: 'Escolhido nesta importação', alunoId: g.alunoExistenteId, gravado: gravado(`aluno:${g.alunoExistenteId}`), ...doAluno });
   }
-  opcoes.push({ valor: 'NOVO', rotulo: 'Criar aluno novo', descricao: 'Cadastra um aluno novo com os dados lidos.', ...doAluno });
-  const modelo = { valor: 'MODELO_BIBLIOTECA' as const, rotulo: 'Salvar como modelo', descricao: 'O treino e a dieta vão para a biblioteca, sem aluno.' };
+  opcoes.push({ valor: 'NOVO', rotulo: 'Criar aluno novo', descricao: 'Cadastra um aluno novo com os dados lidos.', gravado: gravado('NOVO'), ...doAluno });
+  const modelo = { valor: 'MODELO_BIBLIOTECA' as const, rotulo: 'Salvar como modelo', descricao: 'O treino e a dieta vão para a biblioteca, sem aluno.', gravado: gravado('MODELO_BIBLIOTECA') };
   opcoes.push(pode('MODELO_ALTERAR') ? modelo : { ...modelo, desabilitada: true, motivo: motivoDaFalta(['MODELO_ALTERAR']) });
-  opcoes.push({ valor: 'IGNORAR', rotulo: 'Ignorar', descricao: 'Nada deste aluno é gravado.' });
+  opcoes.push({ valor: 'IGNORAR', rotulo: 'Ignorar', descricao: 'Pula este aluno nesta importação.', gravado: gravado('IGNORAR') });
   return opcoes;
 }
 
@@ -777,11 +781,50 @@ export function resumoDaLeitura(s: Pick<SessaoDetalhe, 'grupos' | 'modoProcessam
  * permissão de ler, pelo mesmo motivo do `resumoDaLeitura`.
  */
 export function resumoDaBarraDeGravacao(grupos: readonly GrupoImportavel[], marcados: ReadonlySet<string>, pode: Pode): string {
-  const vao = grupos.filter((g) => marcados.has(g.id));
+  const vao = grupos.filter((g) => marcados.has(g.id)).map((g) => conteudoGravavel(g, pode));
   const partes = [plural(vao.length, 'aluno selecionado', 'alunos selecionados')];
-  if (pode('TREINO_LER')) partes.push(plural(vao.filter((g) => g.treino).length, 'treino', 'treinos'));
-  if (pode('DIETA_LER')) partes.push(plural(vao.filter((g) => g.dieta).length, 'dieta', 'dietas'));
+  if (pode('TREINO_LER')) partes.push(plural(vao.filter((c) => c.divisoes !== null).length, 'treino', 'treinos'));
+  if (pode('DIETA_LER')) partes.push(plural(vao.filter((c) => c.dieta).length, 'dieta', 'dietas'));
   return partes.join(' · ');
+}
+
+/**
+ * O que o grupo leva para a gravação, só do que a pessoa pode ler (a API omite o resto): o treino (com as divisões), a
+ * dieta e as pesagens. Regra única da barra da gravação (`resumoDaBarraDeGravacao`) e da linha "O que vai ser gravado"
+ * de cada destino (`gravadoNoDestino`).
+ */
+export function conteudoGravavel(g: GrupoImportavel, pode: Pode): { divisoes: number | null; dieta: boolean; pesagens: number } {
+  return {
+    divisoes: pode('TREINO_LER') && g.treino ? g.treino.sessoes?.length ?? 0 : null,
+    dieta: pode('DIETA_LER') && !!g.dieta,
+    // Peso sem data nunca é gravado (`gravarPesos`): não conta.
+    pesagens: pode('ALUNO_SENSIVEL_LER') ? (g.pesos ?? []).filter((p) => !!p.data).length : 0,
+  };
+}
+
+/**
+ * A terceira linha do cartão de destino (15/12): o que a gravação faz com ESTE aluno naquele destino, pela
+ * `conteudoGravavel` (o que é vazio não aparece). O modelo não leva peso (a gravação só salva treino e dieta no
+ * Planejamento: "Semana de Treino" e "Dieta").
+ */
+export function gravadoNoDestino(g: GrupoImportavel, valor: ValorDoDestino, pode: Pode): string {
+  if (valor === 'IGNORAR') return 'Nada será gravado deste aluno.';
+  const c = conteudoGravavel(g, pode);
+  if (valor === 'MODELO_BIBLIOTECA') {
+    const itens = [
+      ...(c.divisoes !== null ? ['1 semana de treino'] : []),
+      ...(c.dieta ? ['1 modelo de dieta'] : []),
+    ];
+    return itens.length ? `Vai para o Planejamento: ${itens.join(' e ')}` : 'Nada para o Planejamento: não há treino nem dieta.';
+  }
+  const itens = [
+    ...(c.divisoes !== null ? [`treino (${plural(c.divisoes, 'divisão', 'divisões')})`] : []),
+    ...(c.dieta ? ['dieta'] : []),
+    ...(c.pesagens ? [`peso (${plural(c.pesagens, 'pesagem', 'pesagens')})`] : []),
+  ];
+  const lista = itens.length > 1 ? `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}` : itens[0];
+  if (valor === 'NOVO') return lista ? `Aluno novo com: ${lista}` : 'Aluno novo, só com o cadastro.';
+  return lista ? `A ficha dele recebe: ${lista}` : 'A ficha dele não recebe treino, dieta nem peso.';
 }
 
 /** Selo da importação em aberto: âmbar quando o treinador precisa agir (ler, revisar), vermelho no erro, neutro enquanto lê. */
