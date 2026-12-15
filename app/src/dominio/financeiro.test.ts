@@ -79,7 +79,7 @@ import {
   serieDoGrafico,
   temBaixaRegistrada,
   temChaveParaJuros,
-  TEXTO_CHAVE_DO_RECEBIMENTO,
+  ITENS_DA_CHAVE_DO_RECEBIMENTO,
   TEXTO_COMBINE_COM_O_TREINADOR,
   TEXTO_JUROS_DO_PARCELAMENTO,
   TEXTO_NADA_E_BAIXADO,
@@ -869,7 +869,7 @@ describe('sem boleto', () => {
       ...TEXTO_JUROS_DO_PARCELAMENTO,
       TEXTO_RECEBIMENTO_ONLINE,
       TEXTO_SEM_CONFIGURAR_O_RECEBIMENTO,
-      TEXTO_CHAVE_DO_RECEBIMENTO,
+      ...ITENS_DA_CHAVE_DO_RECEBIMENTO,
       TEXTO_NADA_E_BAIXADO,
     ];
     for (const t of textos) expect(t).not.toMatch(/boleto/i);

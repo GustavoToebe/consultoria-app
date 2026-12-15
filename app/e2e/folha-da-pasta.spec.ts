@@ -344,7 +344,9 @@ for (const largura of [390, 1280]) {
       const revisar = folha.getByRole('button', { name: 'Revisar atualização' });
       const publicar = folha.getByRole('button', { name: `Publicar alterações (1) ${DA_PASTA}` });
       await expect(publicar).toBeEnabled();
-      expect(await fundo(publicar)).toBe(await fundo(folha.getByRole('button', { name: 'Finalizar pasta' })));
+      // O fundo assenta depois de o botão habilitar (no runner mais lento o 1º quadro ainda tinha outro tom): espera ficar igual.
+      const finalizar = folha.getByRole('button', { name: 'Finalizar pasta' });
+      await expect.poll(async () => (await fundo(publicar)) === (await fundo(finalizar))).toBe(true);
       expect(await fundo(revisar)).not.toBe(await fundo(publicar));
       await expect(folha.getByText('Para revisar', { exact: true })).toBeVisible();
       await expect(folha.getByText('26/11/2026 · 1 data', { exact: true })).toBeVisible();

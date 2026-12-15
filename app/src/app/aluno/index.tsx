@@ -146,9 +146,10 @@ export default function InicioAluno() {
   return (
     <TelaDoAluno bordas={['top']}>
       <CabecalhoDoInicio nome={nome} hoje={hoje} />
-      <AvisoDePlanoNovo atuais={versoes} />
-      <AvisoDeAtualizacaoDoAluno emTreino={!!andamento} />
+      {/* Avisos (`CartaoDeAviso`): primeiro o que pede ação do aluno, depois as novidades. */}
       <CartaoContratoPendenteInicio />
+      <AvisoDePlanoNovo atuais={versoes} publicadoEm={{ treino: treino?.publicadoEm, dieta: dieta.dados?.dieta?.publicadoEm }} />
+      <AvisoDeAtualizacaoDoAluno emTreino={!!andamento} />
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
       {/* Treino começado e não concluído que não é o do Hoje: antes de tudo, para voltar a ele num toque. */}

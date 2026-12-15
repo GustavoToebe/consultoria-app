@@ -311,7 +311,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
     ...cartoes,
   ];
   const colunas = duasColunas && largura > 0 ? colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], todas.length) : 1;
-  const grupos = pecasPorColuna(todas.map((p) => p.chave), colunas).map((col) => col.map((c) => todas.find((p) => p.chave === c)!));
+  const grupos = pecasPorColuna(todas.map((p) => p.chave), colunas, faixa === 'ultralarga').map((col) => col.map((c) => todas.find((p) => p.chave === c)!));
 
   return (
     <View style={estilos.coluna}>
@@ -377,33 +377,23 @@ export function RestaurarPreferencias() {
   );
 }
 
-/** Caixa neutra rotulada "Prévia" (mesmo fundo da prévia do texto): só para olhar, nada aqui recebe foco nem toque. */
-function CaixaDePrevia({ rotulo, children }: { rotulo: string; children: ReactNode }) {
-  const { cores } = useTema();
-  const id = useId();
-  return (
-    <View role="group" aria-labelledby={id} style={[estilos.previa, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} testID="previa-da-acao">
-      <Texto variante="secao" nativeID={id}>{rotulo}</Texto>
-      {children}
-    </View>
-  );
-}
-
 /**
- * Botão de ação desabilitado (nas cores da escolha, que é o que se quer ver) e o selo "Editando". `cor`: a personalizada em
- * edição no seletor (já ajustada para o tema, como a escolhida seria).
+ * Prévia da cor de ação numa caixa neutra (o mesmo fundo da prévia do texto), numa linha só (15/12): o rótulo "Prévia", o
+ * botão de ação desabilitado nas cores da escolha e o selo "Editando". Só para olhar: nada aqui recebe foco nem toque.
+ * `cor`: a personalizada em edição no seletor (já ajustada para o tema, como a escolhida seria).
  */
 function PreviaDaAcao({ cor }: { cor?: string | null }) {
   const { cores, variante, marca } = useTema();
+  const id = useId();
   const { acao, acaoSuave } = cor ? coresDaAcao('INDIGO', cores, variante, marca, cor) : cores;
   return (
-    <CaixaDePrevia rotulo="Prévia">
-      <View style={estilos.linhaDaPrevia}>
-        <BotaoDeAcaoDaPrevia acao={acao} acaoSuave={acaoSuave} />
-        {/* O selo se alinha ao topo sozinho: a caixa o centra na altura do botão. */}
-        <View><SeloEditando /></View>
-      </View>
-    </CaixaDePrevia>
+    <View role="group" aria-labelledby={id} testID="previa-da-acao"
+      style={[estilos.previa, estilos.previaEmLinha, estilos.inerte, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+      <Texto variante="secao" nativeID={id}>Prévia</Texto>
+      <BotaoDeAcaoDaPrevia acao={acao} acaoSuave={acaoSuave} />
+      {/* O selo se alinha ao topo sozinho: a linha o centra na altura do botão. */}
+      <View><SeloEditando /></View>
+    </View>
   );
 }
 
@@ -496,6 +486,8 @@ const estilos = StyleSheet.create({
   inerte: { pointerEvents: 'none' },
   // Na largura toda do bloco, logo abaixo da grade (09/12; antes, na largura de um celular, à esquerda).
   previa: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(0.5) },
+  // A da cor de ação numa linha (15/12): o rótulo ao lado do botão, quebrando só se a coluna não couber.
+  previaEmLinha: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1.5), rowGap: espaco(1), paddingVertical: espaco(1.5) },
   linhaDaPrevia: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), flexWrap: 'wrap', marginTop: espaco(0.5) },
   botaoDaPrevia: { minHeight: 40, paddingHorizontal: espaco(2), borderRadius: RAIO_CONTROLE, borderWidth: 1, justifyContent: 'center' },
   textoDaPrevia: { fontFamily: fontes.semi, fontSize: 14 },

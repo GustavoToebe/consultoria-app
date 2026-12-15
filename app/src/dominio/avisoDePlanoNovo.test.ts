@@ -1,5 +1,5 @@
 import {
-  chaveDoPlanoVisto, destinoDoPlanoNovo, lerVersoesVistas, planosNovos, precisaDaBase, textoDoPlanoNovo, versoesParaGravar,
+  chaveDoPlanoVisto, destinoDoPlanoNovo, lerVersoesVistas, planosNovos, precisaDaBase, versoesParaGravar,
 } from './avisoDePlanoNovo';
 
 describe('avisoDePlanoNovo', () => {
@@ -38,10 +38,7 @@ describe('avisoDePlanoNovo', () => {
     expect(versoesParaGravar({ treino: null, dieta: 'd2' }, null)).toEqual({ treino: null, dieta: 'd2' });
   });
 
-  it('texto e destino do "Ver o plano"', () => {
-    expect(textoDoPlanoNovo(['treino'])).toBe('Seu treinador publicou um treino novo.');
-    expect(textoDoPlanoNovo(['dieta'])).toBe('Seu treinador publicou uma dieta nova.');
-    expect(textoDoPlanoNovo(['treino', 'dieta'])).toBe('Seu treinador publicou um treino e uma dieta novos.');
+  it('destino do "Ver o plano"', () => {
     expect(destinoDoPlanoNovo(['dieta'])).toBe('/aluno/dieta');
     expect(destinoDoPlanoNovo(['treino', 'dieta'])).toBe('/aluno/treino');
   });

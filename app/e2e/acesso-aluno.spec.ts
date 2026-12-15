@@ -191,6 +191,8 @@ test('aluno aguardando o primeiro acesso: "Definir nova senha" na linha Senha; i
   await expect(menu.getByRole('button', { name: /^Definir .*senha/ })).toHaveCount(0);
   await expect(menu.getByRole('button', { name: /^Gerar link de convite/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  // O Esc fecha a folha pelo histórico (volta a entrada dela): recarregar antes de a volta chegar abortava o reload.
+  await page.waitForFunction(() => !(window.history.state as { folhaNivel?: number } | null)?.folhaNivel);
 
   ficha = { ...SEM_CONTA, ativo: false };
   // Sem esperar o `load` (fontes e imagens): na bateria com 4 workers ele chegou a passar de 60 s; a ficha nova é esperada logo abaixo.

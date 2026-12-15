@@ -217,7 +217,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     : null;
   const video = videoValido(e.videoUrl);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
-  const temComoFazer = !!e.observacao || comoFazer.length > 0 || !!p.demonstracao;
+  // No cardio as instruções do treinador ficam à vista, junto dos blocos (não atrás do "Como fazer").
+  const temComoFazer = (!cardio && !!e.observacao) || comoFazer.length > 0 || !!p.demonstracao;
   const ultima = cardio ? null : (p.ultimaVez ?? null);
   const anterior = (i: number) => (ultima ? textoDoAnterior(anteriorDaSerie(ultima, e, i), semCarga || cargaIlegivel(e.series[i]), unidade) : null);
   const serieDeTrabalho = e.series.find(ehSerieDeTrabalho);
@@ -245,7 +246,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 
-  const meta = <Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
+  const meta = cardio && e.observacao
+    ? <View style={estilos.metaDoCardio}><Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto><Texto numerico style={estilos.observacao}>{e.observacao}</Texto></View>
+    : <Texto variante="suave">{cabecalhoDoExercicio(e, p.config.tipoTrabalho, p.config.metodologia)}</Texto>;
   const emBlocos = contaEmBlocos(e);
   const conteudoDoComoFazer = (
     <View style={estilos.comoFazer}>
@@ -253,7 +256,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         <DemonstracaoDoExercicio exercicioId={e.exercicioId} nome={e.nome} imagens={p.demonstracao.imagens}
           imagemPropriaEm={p.demonstracao.imagemPropriaEm} papel="ALUNO" largura={240} altura={180} ampliavel />
       ) : null}
-      {e.observacao ? <Texto numerico style={estilos.observacao}>{e.observacao}</Texto> : null}
+      {e.observacao && !cardio ? <Texto numerico style={estilos.observacao}>{e.observacao}</Texto> : null}
       {comoFazer.map((t) => <Texto key={t} numerico>{t}</Texto>)}
     </View>
   );
@@ -462,6 +465,7 @@ const estilos = StyleSheet.create({
   comoFazer: { gap: espaco(1.5) },
   descansoENota: { gap: espaco(1) },
   observacao: { fontStyle: 'italic' },
+  metaDoCardio: { gap: espaco(0.5) },
   series: { gap: espaco(1.5) },
   secao: { gap: espaco(1.5) },
   meta: { flexShrink: 1, minWidth: 0 },

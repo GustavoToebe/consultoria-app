@@ -26,9 +26,9 @@ const VAO = espaco(3);
  * `docs/planos/ficha-dados-colunas-independentes.md` e `tela-larga-revisao-2.md`). A partir da faixa `normal` da `Tela`
  * (`useFaixaDaTela`, 4.10): duas colunas independentes, 3 para 2, cada uma uma pilha com o mesmo vão: Identificação ›
  * Contato e endereço › Redes sociais (sempre, 01/12) › Plano contratado à esquerda; Configuração do acompanhamento › Objetivo e observações › Acesso ao app
- * › Anamnese à direita; e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
+ * à direita; e a Anamnese e o Histórico de lesões embaixo das duas, na largura delas (`abaixoDasColunas`). Com a largura medida da aba (`largura`, a do cabeçalho da ficha) para
  * três colunas (2560 e 3440 com o menu aberto), três pilhas: Identificação › Contato › Redes › Objetivo; Plano › Lesões;
- * Acompanhamento › Acesso › Anamnese › Contratos (09/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
+ * Acompanhamento › Acesso, com a Anamnese embaixo das três (15/12). As seções são do `DadosDoAluno`, que recebe as colunas (`colunas`). Numa coluna (faixa
  * `compacta`): os Dados e, depois, Lesões ativas › Plano › Acesso › Anamnese › Histórico (as recuperadas). Só aparece o que
  * `blocos` traz (`blocosDaAba`); as lesões são buscadas uma vez aqui e repartidas. Em duas colunas com a esquerda vazia (na
  * edição, sem o Plano contratado), uma coluna só, com o Histórico, na largura que a esquerda teria (`colunaUnica`, 24/11).
@@ -79,9 +79,12 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
     // campos; com a coluna única, ela e o Histórico (o formulário de edição tem a mesma largura da leitura, 25/11).
     <View style={[estilos.aba, { maxWidth: maximo }]}>
       {tem('dadosDoAluno') ? bloco('dadosDoAluno', colunas) : colunas ? <ColunasDaFicha colunas={colunas.map((c) => ({ conteudo: c.blocos, proporcao: c.proporcao, teto: c.teto }))} /> : null}
-      {/* Em duas colunas, o Histórico de lesões embaixo delas, na largura das duas somada (24/11), ou na da coluna única; em
-          três, na do meio. O embrulho fica sempre (a parte "tudo" sempre desenha), para não remontar ao entrar na edição. */}
-      {abaixoDasColunas(arranjo, blocos).map((b) => <View key={b} style={{ maxWidth: teto }}><CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /></View>)}
+      {/* Embaixo das colunas, na largura delas somada (ou na da coluna única): a Anamnese (15/12) e, em duas colunas, o
+          Histórico de lesões (24/11; em três, ele fica no meio, e a Anamnese ocupa as três, sem o teto de cada coluna). O embrulho fica sempre (a parte "tudo" sempre desenha), para
+          não remontar ao entrar na edição. */}
+      {abaixoDasColunas(arranjo, blocos).map((b) => (
+        <View key={b} style={{ maxWidth: arranjo?.length === 3 ? undefined : teto }}>{b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" /> : bloco(b)}</View>
+      ))}
       {!colunas ? ordemNumaColuna(blocos).map((p) => (
         p === 'lesoesAtivas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="ativas" />
           : p === 'lesoesRecuperadas' ? <CartaoLesoes key={p} alunoId={alunoId} carga={lesoes} parte="recuperadas" />

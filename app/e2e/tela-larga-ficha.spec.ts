@@ -296,7 +296,7 @@ const TRES_COLUNAS = [
   // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
   ['Identificação', 'Contato e endereço', 'Redes sociais', 'Objetivo e observações'],
   ['Plano contratado', 'Histórico de lesões'],
-  ['Configuração do acompanhamento', 'Acesso ao app', 'Anamnese'],
+  ['Configuração do acompanhamento', 'Acesso ao app'],
 ];
 
 /**
@@ -363,6 +363,12 @@ for (const largura of [2560, 3440]) {
       expect(Math.abs(editar.x + editar.width - (ultima.x + ultima.width))).toBeLessThanOrEqual(1);
       // As bordas da aba na leitura (a 1ª e a 3ª coluna), a régua da edição.
       aba = { esquerda: colunas[0][0].x, direita: ultima.x + ultima.width };
+      // A Anamnese embaixo das três (15/12), 24 px abaixo da mais alta, na largura delas somada (sem o teto de cada coluna).
+      const anamnese = await caixaDe(cartaoCom(page, 'Anamnese'));
+      const fundo = Math.max(...colunas.map((c) => c.at(-1)!.y + c.at(-1)!.height));
+      expect(Math.abs(anamnese.y - fundo - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(anamnese.x - aba.esquerda)).toBeLessThanOrEqual(1);
+      expect(Math.abs(anamnese.x + anamnese.width - aba.direita)).toBeLessThanOrEqual(1);
     });
     // A coluna do meio é a mais larga (1,2): as lesões continuam em tabela já em 2560.
     await expect(page.getByRole('table', { name: 'Lesões' })).toHaveCount(1);

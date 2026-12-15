@@ -40,9 +40,12 @@ for (const largura of LARGURAS) {
   test.describe(`aluno, contrato em PDF, em ${largura} px`, () => {
     test('Início: cartão do contrato pendente com título e prazo; "Ler e assinar" abre o contrato', async ({ page }) => {
       const api = await abrirAluno(page, largura, '/aluno');
-      const cartao = page.getByRole('region', { name: 'Contrato aguardando sua assinatura' });
+      const cartao = page.getByRole('region', { name: 'Contrato para assinar' });
       await expect(cartao).toBeVisible();
-      await expect(cartao.getByText('Contrato em PDF · Prazo até 14/12/2026')).toBeVisible();
+      await expect(cartao.getByText('Contrato em PDF', { exact: true })).toBeVisible();
+      await expect(cartao.getByText('Assine até 14/12')).toBeVisible();
+      // O contrato para assinar não se dispensa.
+      await expect(cartao.getByRole('button', { name: /fechar/i })).toHaveCount(0);
       await cartao.getByRole('button', { name: 'Ler e assinar' }).click();
       await expect(page).toHaveURL(new RegExp(`/aluno/contrato/${PENDENTE_PDF.id}$`));
       await expect(page.getByRole('heading', { level: 1, name: 'Contrato em PDF' })).toBeVisible();
@@ -106,7 +109,7 @@ for (const largura of LARGURAS) for (const tema of TEMAS) {
 
     test('Início com o contrato pendente e a tela do contrato', async ({ page }) => {
       await abrirAluno(page, largura, '/aluno');
-      await expect(page.getByRole('region', { name: 'Contrato aguardando sua assinatura' })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Contrato para assinar' })).toBeVisible();
       await capturar(page, `aluno-inicio-${largura}-${tema}`);
       await page.goto(`/aluno/contrato/${PENDENTE_PDF.id}`);
       await expect(paginaCarregada(page, 1)).toBeVisible();

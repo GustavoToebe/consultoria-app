@@ -36,7 +36,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('heading', { level: 1, name: 'Atualizações' })).toBeVisible();
     // Duas linhas do mesmo aluno, uma por pasta; só a anterior diz de qual período é.
     await expect(linhas(page)).toHaveCount(2);
-    await expect(linhas(page).nth(0)).toHaveAccessibleName(/, plano anterior, Para revisar$/);
+    // 15/12 (fa0a56604, `dominio/pontosDeAtencao.linhaDaAtualizacao`): "Plano anterior" é a última parte da linha "Data · Pasta".
+    await expect(linhas(page).nth(0)).toHaveAccessibleName(/ · Plano anterior, Para revisar$/);
     await expect(linhas(page).nth(0).getByText(/Plano anterior/)).toBeVisible();
     await expect(linhas(page).nth(1)).not.toContainText('Plano anterior');
 
