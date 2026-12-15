@@ -5,6 +5,8 @@
  * Nunca inclui peso, dieta, CPF, endereço, objetivo clínico ou idade/ano de nascimento.
  */
 
+import { numeroDoWhatsApp } from './telefone';
+
 export type TipoLayout =
   | 'ANIVERSARIO'
   | 'INTERESSADO'
@@ -348,21 +350,16 @@ export function removerEmojisForaDoBmp(texto: string): string {
 }
 
 /**
- * Monta link `https://wa.me/55...?text=...` com telefone brasileiro normalizado e texto limpo de emojis fora do BMP.
+ * Monta link `https://wa.me/<número>?text=...` com o telefone (Brasil ou `+DDI`) normalizado e texto limpo de emojis fora do BMP.
  * Retorna `null` se o telefone ou o texto final forem inválidos/vazios.
  */
 export function montarLinkWaMe(
   telefone: string | null | undefined,
   texto: string | null | undefined,
 ): string | null {
-  const digitos = (telefone ?? '').replace(/\D/g, '');
-  if (!digitos) return null;
-  let numero = digitos;
-  if (digitos.length === 10 || digitos.length === 11) {
-    numero = `55${digitos}`;
-  } else if (digitos.length < 10 || digitos.length > 15) {
-    return null;
-  }
+  // A regra do país mora em `dominio/telefone`: com "+" de outro país o número vai como está, sem 55 inventado.
+  const numero = numeroDoWhatsApp(telefone);
+  if (!numero) return null;
   // Tag de nome vazia deixa "Oi, !": a vírgula sem nada depois sai ("Oi!").
   const limpo = removerEmojisForaDoBmp(texto ?? '').replace(/,(?=[!?.])/g, '');
   if (!limpo) return null;
