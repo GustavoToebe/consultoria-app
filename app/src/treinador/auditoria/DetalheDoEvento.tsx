@@ -60,7 +60,7 @@ function ConteudoDoEvento({ evento }: { evento: EventoAuditoria }) {
 }
 
 /**
- * `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo de `PainelDaCobranca`): o
+ * `position: sticky` existe no react-native-web (CSS), mas não no tipo do React Native (o mesmo do `DetalhesDoItem` da Agenda): o
  * painel acompanha a rolagem da página com a altura da área visível (`height`, não `maxHeight`: sem evento o texto fica no
  * meio e não sobra vazio embaixo dele); o corpo rola sozinho quando o detalhe não cabe.
  */
@@ -70,7 +70,7 @@ const grudado = (alturaDaJanela: number) =>
   (Platform.OS === 'web' ? { position: 'sticky', top: espaco(2), height: alturaDaJanela - espaco(2) - FOLGA_DO_BOTAO } : {}) as unknown as ViewStyle;
 
 /**
- * O detalhe num painel fixo à direita da tabela (a partir da faixa `larga`, 27/11), no molde do `PainelDaCobranca`: região
+ * O detalhe num painel fixo à direita da tabela (a partir da faixa `larga`, 27/11), no molde do antigo painel da cobrança: região
  * com o título como nome (não é diálogo: a tabela continua usável ao lado), corpo que rola sozinho. Sem evento escolhido,
  * diz o que fazer. Ao escolher um evento (ou outro, que remonta o conteúdo) o foco vai ao título; "Fechar" e o Esc
  * devolvem o foco à linha que abriu.
