@@ -3,19 +3,19 @@ import type {
 } from '../api/tipos';
 import type { RascunhoAtualizacao } from '../offline/repositorioLocal';
 import { enderecoParaLeitura } from './cadastroDoAluno';
-import { dataParaTela, numeroParaTela, SEM_DADO } from './formatos';
+import { dataCurta, dataParaTela, hojeIso, numeroParaTela, SEM_DADO } from './formatos';
 import { linkDoWhatsAppComTexto, primeiroNome } from './inscricoes';
 import { codigoDoFragmento } from './linkDeConvite';
 import { ROTULO_DO_SEXO, sexoDoCampo } from './sexo';
 
 /**
- * Regras de apresentação da anamnese (a decisão é sempre da API). Cor pela seção 4.5 (D2): âmbar só para quem precisa
- * agir (o aluno responder, o treinador revisar), cinza para quem espera ("Enviada · aguardando revisão" no aluno,
- * "Aguardando o aluno" no treinador) e para a dispensada, verde = revisada.
+ * Regras de apresentação da anamnese (a decisão é sempre da API). Cor pela seção 4.5: âmbar para o que está em aberto (o
+ * aluno responder, o treinador revisar e, desde 15/12 por pedido do Gustavo, "Aguardando o aluno" na equipe, que antes era
+ * cinza pela D2), cinza para "Enviada · aguardando revisão" no aluno e para a dispensada, verde = revisada.
  */
 export function seloDaAnamnese(situacao: SituacaoAnamnese, paraAluno = false): { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' } {
   switch (situacao) {
-    case 'PENDENTE': return paraAluno ? { texto: 'Para responder', tipo: 'atencao' } : { texto: 'Aguardando o aluno', tipo: 'neutro' };
+    case 'PENDENTE': return paraAluno ? { texto: 'Para responder', tipo: 'atencao' } : { texto: 'Aguardando o aluno', tipo: 'atencao' };
     case 'ENVIADA': return paraAluno ? { texto: 'Enviada · aguardando revisão', tipo: 'neutro' } : { texto: 'Para revisar', tipo: 'atencao' };
     case 'REVISADA': return { texto: 'Revisada', tipo: 'sucesso' };
     case 'DISPENSADA': return { texto: 'Dispensada', tipo: 'neutro' };
@@ -25,15 +25,29 @@ export function seloDaAnamnese(situacao: SituacaoAnamnese, paraAluno = false): {
 /** Só uma pendente por aluno: com uma aberta, "Enviar anamnese" espera a resposta ou a dispensa. */
 export const temPendente = (lista: readonly Pick<AnamneseResumo, 'situacao'>[]) => lista.some((a) => a.situacao === 'PENDENTE');
 
-/** Linha de datas da lista na ficha: o último marco que aconteceu. */
-export function linhaDaAnamnese(a: Pick<AnamneseResumo, 'situacao' | 'atribuidaEm' | 'enviadaEm' | 'revisadaEm' | 'dispensadaEm'>): string {
-  const dia = (iso: string | null) => dataParaTela(iso ? iso.slice(0, 10) : null) || '—';
-  switch (a.situacao) {
-    case 'PENDENTE': return `Enviada ao aluno em ${dia(a.atribuidaEm)}`;
-    case 'ENVIADA': return `Respondida em ${dia(a.enviadaEm)}`;
-    case 'REVISADA': return `Respondida em ${dia(a.enviadaEm)} · revisada em ${dia(a.revisadaEm)}`;
-    case 'DISPENSADA': return `Dispensada em ${dia(a.dispensadaEm)}`;
-  }
+const diaDe = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : null);
+
+/** "hoje", "ontem" ou "há 10 dias" (dias de calendário até hoje; a data é a do instante, como na linha da ficha). */
+export function haQuantoTempo(dia: string, hoje: string = hojeIso()): string {
+  const dias = Math.round((Date.parse(hoje) - Date.parse(dia)) / 86_400_000);
+  if (dias <= 0) return 'hoje';
+  return dias === 1 ? 'ontem' : `há ${dias} dias`;
+}
+
+/** Linha da anamnese na ficha, a mesma em todo estado: "Enviada em 05/12/2026 · há 10 dias · v1". */
+export function linhaDeEnvio(a: Pick<AnamneseResumo, 'atribuidaEm' | 'questionarioVersaoNumero'>, hoje: string = hojeIso()): string {
+  const dia = diaDe(a.atribuidaEm);
+  return dia ? `Enviada em ${dataParaTela(dia)} · ${haQuantoTempo(dia, hoje)} · v${a.questionarioVersaoNumero}` : `Enviada · v${a.questionarioVersaoNumero}`;
+}
+
+/**
+ * Selo da linha na ficha (15/12): "Aguardando o aluno" âmbar, "Para revisar" âmbar (a equipe precisa revisar), "Respondida
+ * em dd/mm" verde depois de revisada e "Dispensada" cinza. O detalhe (quem revisou, quando) fica no modal.
+ */
+export function seloNaFicha(a: Pick<AnamneseResumo, 'situacao' | 'enviadaEm'>): { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' } {
+  if (a.situacao !== 'REVISADA') return seloDaAnamnese(a.situacao);
+  const dia = diaDe(a.enviadaEm);
+  return { texto: dia ? `Respondida em ${dataCurta(dia)}` : 'Respondida', tipo: 'sucesso' };
 }
 
 /** O cartão do início do aluno só aparece com anamnese para responder. */
@@ -162,9 +176,11 @@ export const podeTerLink = (a: Pick<AnamneseResumo, 'situacao'>): boolean => a.s
 export const ROTULO_ENVIAR_E_COPIAR_LINK = 'Enviar e copiar link';
 export const ROTULO_COPIAR_LINK = 'Copiar link';
 export const ROTULO_ENVIAR_NO_WHATSAPP = 'Enviar no WhatsApp';
-export const ROTULO_RENOVAR_LINK = 'Gerar novo link';
-export const AVISO_DO_LINK_RENOVADO = 'Novo link gerado. O anterior deixou de valer.';
-export const MOTIVO_SEM_LINK = 'Só a anamnese aguardando resposta tem link.';
+/** Só uma aguardando por vez: o motivo do "Enviar anamnese" desabilitado (na dica, com "Dispensar a atual" ao lado). */
+export const MOTIVO_JA_AGUARDANDO = 'Já há uma anamnese aguardando o aluno';
+/** Dica de "Copiar link" e "Enviar no WhatsApp" (cada toque gera um link novo na API) e o aviso depois do toque. */
+export const DICA_DO_LINK_NOVO = 'Copiar ou enviar gera um link novo e o anterior deixa de valer';
+export const AVISO_DO_LINK_NOVO = 'Link novo gerado · o anterior deixou de valer';
 export const MOTIVO_SEM_TELEFONE_DA_ANAMNESE = 'Cadastre o telefone do aluno para abrir o WhatsApp. Você ainda pode copiar o link.';
 
 /** Mensagem pronta para o WhatsApp (sem emoji); só nome, consultoria e o link de uso único. */
