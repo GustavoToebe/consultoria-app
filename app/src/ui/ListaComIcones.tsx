@@ -50,7 +50,7 @@ const VAO = espaco(3);
  * divide a largura toda (`linhasDaGrade`: 5 em 4 colunas = 3 + 2) e os itens da linha ficam com a mesma altura; em 1, um
  * embaixo do outro. `role="list"`: o leitor de tela anuncia quantos itens são.
  */
-export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', larguraDisponivel }: {
+export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', larguraDisponivel, compacta = false }: {
   itens: readonly ItemComIcone[];
   /** `auto` pede `larguraDisponivel` (a da área, já sem a folga) e escolhe 1 a 4 colunas; sem ela, 1. */
   colunas?: 1 | 2 | 3 | 4 | 'auto';
@@ -59,10 +59,13 @@ export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', lar
   /** Tom padrão dos ícones; cada item pode trazer o seu. */
   tom?: TomDaLista;
   larguraDisponivel?: number;
+  /** Vão de lista (8 px) em vez do de parágrafo (24 px), para regras curtas dentro de um formulário ("Editar membro", 15/12). */
+  compacta?: boolean;
 }) {
   const celulas = itens.map((item, i) => <Item key={i} icone={item.icone} tom={item.tom ?? tom} nome={item.nome} mais={item.mais}>{item.texto}</Item>);
   const n = colunas === 'auto' ? colunasAutomaticas(larguraDisponivel, celulas.length) : colunas;
-  const lista = n === 1 ? <View role="list" style={estilos.pilha}>{celulas}</View> : <EmColunas celulas={celulas} colunas={n} />;
+  const vao = compacta ? { gap: espaco(1) } : undefined;
+  const lista = n === 1 ? <View role="list" style={[estilos.pilha, vao]}>{celulas}</View> : <EmColunas celulas={celulas} colunas={n} vao={vao} />;
   if (!titulo) return lista;
   return (
     <View role="group" aria-label={titulo} style={estilos.comTitulo}>
@@ -72,13 +75,13 @@ export function ListaComIcones({ itens, colunas = 1, titulo, tom = 'neutro', lar
   );
 }
 
-function EmColunas({ celulas, colunas }: { celulas: ReactNode[]; colunas: number }) {
+function EmColunas({ celulas, colunas, vao }: { celulas: ReactNode[]; colunas: number; vao?: { gap: number } }) {
   const tamanhos = linhasDaGrade(celulas.length, colunas);
   const inicios = tamanhos.map((_, i) => tamanhos.slice(0, i).reduce((soma, n) => soma + n, 0));
   return (
-    <View role="list" style={estilos.pilha}>
+    <View role="list" style={[estilos.pilha, vao]}>
       {tamanhos.map((n, i) => (
-        <View key={i} style={estilos.linha}>
+        <View key={i} style={[estilos.linha, vao]}>
           {celulas.slice(inicios[i], inicios[i] + n).map((celula, j) => <View key={j} style={estilos.celula}>{celula}</View>)}
         </View>
       ))}

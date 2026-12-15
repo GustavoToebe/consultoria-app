@@ -7,7 +7,7 @@ import { Texto } from '../../ui/Texto';
 
 /**
  * O `Interruptor` de `ui/Campos`, com estado desabilitado e o motivo escrito abaixo (e no leitor de tela). Local da
- * vitrine porque a peça compartilhada ainda não tem desabilitado (sugestão para o design system); também na Equipe e nos
+ * vitrine porque a peça compartilhada ainda não tem desabilitado (sugestão para o design system); também nos
  * Interessados.
  */
 export function InterruptorComMotivo({ rotulo, valor, aoMudar, ajuda, desabilitado, motivo, testID }: {
