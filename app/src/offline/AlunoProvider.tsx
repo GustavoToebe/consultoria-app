@@ -30,6 +30,7 @@ import { fundirAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
 import { seriesParaDesmarcar } from '../dominio/descartarTreino';
+import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { validarMidia, type MidiaPendente, type TipoDeMidia } from '../dominio/midiaDoTreino';
 import { chaveDaNota, ultimaNotaDoExercicio as ultimaNotaDe, validarNota, vistoDaNota as vistoDaNotaDe, type UltimaNota } from '../dominio/notaDoExercicio';
 import { podeRegistrarEm } from '../dominio/semana';
@@ -48,7 +49,7 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type R
 import { apagarMidiaLocal, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
-import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, type DadosAgua, type DadosMobilidade, type DadosRegistro, type PacoteSalvo, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
+import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type PacoteSalvo, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
@@ -230,6 +231,13 @@ interface ValorAluno {
    * offline), apaga o início, o texto das notas e a mídia pendente. Treino concluído não descarta (`ok: false`: reabra antes).
    */
   descartarTreino: (treino: ChaveDoTreino) => Promise<ResultadoDoDescarte>;
+  /**
+   * "Descartar treino em andamento" (15/12, `docs/planos/descartar-treino-em-andamento-15-12.md`): tira só o andamento.
+   * Apaga o início e grava a marca do descarte no aparelho (`chaveDoDescarteDoTreino`); as séries marcadas, as notas e o
+   * que já foi enviado ficam. Nada vai ao servidor, então funciona sem internet e a volta da conexão não recria o
+   * andamento. Treino concluído não descarta (`ok: false`).
+   */
+  descartarAndamento: (treino: ChaveDoTreino) => Promise<{ ok: true } | { ok: false; motivo: string }>;
   /** O texto da nota do exercício naquele dia (versão do plano, exercício do plano e data); `null` se não há. */
   notaDoExercicio: (planoVersaoId: string, exercicioUid: string, data: string) => string | null;
   /** Quando o treinador viu essa nota (o aluno vê "Visto"); `null` se não viu, se a nota mudou no aparelho depois ou sem dado do servidor. */
@@ -1042,6 +1050,30 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio, recarregarRegistros, agendarEnvio, conclusoesDoServidor, doServidor],
   );
 
+  const descartarAndamento = useCallback(
+    async (treino: ChaveDoTreino): Promise<{ ok: true } | { ok: false; motivo: string }> => {
+      if (!retornoRef.current) return { ok: false, motivo: RETORNO_DESLIGADO };
+      const locais = await repositorio.listarSessoesConcluidas();
+      if (conclusaoDe(fundirConclusoes(locais, conclusoesDoServidor), treino.planoVersaoId, treino.sessaoUid, treino.data)?.concluida) {
+        return { ok: false, motivo: 'Este treino já foi concluído.' };
+      }
+      const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
+      const marca = chaveDoDescarteDoTreino(treino.planoVersaoId, treino.sessaoUid, treino.data);
+      // Depois de toda série deste treino (o `alteradoEm` pode estar um tico à frente do relógio): só atividade nova o reabre.
+      const ultima = (await repositorio.listar())
+        .filter((r) => r.planoVersaoId === treino.planoVersaoId && r.sessaoUid === treino.sessaoUid && r.data === treino.data)
+        .map((r) => r.alteradoEm).sort().at(-1);
+      const instante = proximoInstante(new Date(), ultima);
+      await repositorio.apagarInicioDoTreino(chave);
+      // O depósito dos inícios nunca sobrescreve: um segundo descarte no mesmo dia troca a marca apagando antes.
+      await repositorio.apagarInicioDoTreino(marca);
+      await repositorio.marcarInicioDoTreino(marca, instante);
+      setInicios((antes) => ({ ...Object.fromEntries(Object.entries(antes).filter(([k]) => k !== chave)), [marca]: instante }));
+      return { ok: true };
+    },
+    [repositorio, conclusoesDoServidor],
+  );
+
   const salvarNotaDoExercicio = useCallback(
     async (dados: DadosDaNota): Promise<ResultadoDaNota> => {
       if (!retornoRef.current) return { ok: false, problema: NOTA_DESLIGADA };
@@ -1136,6 +1168,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       reabrirTreino,
       iniciarTreino,
       descartarTreino,
+      descartarAndamento,
       notaDoExercicio: (v, e, d) => (retornoHabilitado ? notasLocais.find((n) => chaveDaNota(n) === chaveDaNota({ planoVersaoId: v, exercicioUid: e, data: d }))?.texto ?? null : null),
       vistoDaNota: (v, e, d) => {
         if (!retornoHabilitado) return null;
@@ -1173,7 +1206,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

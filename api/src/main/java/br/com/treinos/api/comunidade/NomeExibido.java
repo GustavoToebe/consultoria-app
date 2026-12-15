@@ -20,16 +20,16 @@ public final class NomeExibido {
 
     /**
      * Um aluno (qualquer situação) visto por quem pede. Equipe: {@code nomeParaEquipe} (o nome completo gravado) e o apelido, só de
-     * aluno ativo. Aluno: o nome montado por {@link #paraColegas} a partir do aluno de hoje e apelido nulo; o inativo perde o
-     * apelido (cai no primeiro nome) e o anonimizado mostra {@code nomeParaEquipe}, que já é o texto anonimizado.
+     * aluno ativo (o anonimizado mostra o texto já anonimizado). Aluno: o nome montado por {@link #paraColegas} a partir do aluno
+     * de hoje e apelido nulo; o inativo mantém o apelido escolhido (decisão do Gustavo, 14/12: cair no primeiro nome mostraria mais
+     * do que ele aceitou) e o anonimizado vira "Membro".
      */
     public static Nome doAluno(boolean paraAluno, VotanteDaComunidade a, String nomeParaEquipe) {
         boolean anonimizado = a.anonimizadoEm() != null;
-        String apelido = a.ativo() && !anonimizado ? a.apelido() : null;
         if (!paraAluno) {
-            return new Nome(nomeParaEquipe, apelido);
+            return new Nome(nomeParaEquipe, a.ativo() && !anonimizado ? a.apelido() : null);
         }
-        return new Nome(anonimizado ? nomeParaEquipe : paraColegas(a.exibicaoDoNome(), a.nome(), apelido), null);
+        return new Nome(anonimizado ? SEM_NOME : paraColegas(a.exibicaoDoNome(), a.nome(), a.apelido()), null);
     }
 
     /**
