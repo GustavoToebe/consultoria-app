@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { Clock, Link2, Mail, ShieldCheck } from 'lucide-react-native';
+import { Ban, Clock, Infinity as SemFim, Link2, Lock, Mail, ShieldCheck, Users } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as api from '../../api/rotas';
@@ -8,23 +8,29 @@ import { naOrdem } from '../../dominio/filtrosComuns';
 import { chipsDosFiltros, filtrarMembros, SEM_FILTROS, semOFiltro, SITUACOES_DO_MEMBRO, type ChaveDoFiltro, type FiltrosDeMembros } from '../../dominio/filtrosDeMembros';
 import { dataHoraParaTela } from '../../dominio/formatos';
 import { MOTIVO_FORA_DO_PLANO } from '../../dominio/funcionalidadesDoPlano';
-import { AJUDA_DO_LIMITE, lerLimiteDeAlunos, limiteParaCampo, textoDoLimite } from '../../dominio/limiteDeAlunos';
-import { perfisAtribuiveis, podeCancelarConvite, podeConvidar, podeEditarMembro } from '../../dominio/perfilEquipe';
+import { avisoDoLimiteAbaixo, FRASES_DO_LIMITE, lerLimiteDeAlunos, limiteParaCampo, textoDoLimite, textoDosAlunosDeHoje } from '../../dominio/limiteDeAlunos';
+import { perfisAtribuiveis, podeCancelarConvite, podeConvidar, podeEditarMembro, podeEditarPerfil } from '../../dominio/perfilEquipe';
+import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
-import { CaixaSelecao } from '../../ui/CaixaSelecao';
-import { Campo } from '../../ui/Campo';
+import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
-import { MensagemErro, Vazio } from '../../ui/Estados';
+import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
-import { ListaComIcones } from '../../ui/ListaComIcones';
+import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
+import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
+import { useCarregar } from '../../ui/useCarregar';
+import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
+import { InterruptorComMotivo } from '../vitrine/InterruptorComMotivo';
+import { EscolhaDoPerfil } from './EscolhaDoPerfil';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { NoPlano } from '../../ui/NoPlano';
 import { Permitido } from '../../ui/Permitido';
@@ -119,11 +125,16 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
   const [limiteTexto,setLimiteTexto]=useState(limiteParaCampo(limiteGravado));const [erroDoLimite,setErroDoLimite]=useState<string|null>(null);
   const leituraDoLimite=lerLimiteDeAlunos(limiteTexto);
   const limiteInvalido=mostraLimite&&!leituraDoLimite.ok;
+  const erroDoLimiteVisivel=erroDoLimite??(leituraDoLimite.ok?null:leituraDoLimite.erro);
+  // "Hoje: N alunos" (D6): a mesma conta do limite (ativos com ele como responsável), só para quem vê o limite. Falhou: some.
+  const hoje=useCarregar(mostraLimite&&membro?`alunos-do-membro:${membro.id}`:null,()=>api.listarAlunos({filtros:[['situacao','ATIVO'],['responsavel',membro!.id]],tamanho:1}).then(p=>p.total));
+  const alunosHoje=hoje.erro?null:hoje.dados??null;
+  const avisoDoLimite=leituraDoLimite.ok?avisoDoLimiteAbaixo(alunosHoje,leituraDoLimite.limite):null;
   const [nome,setNome]=useState(membro?.nome??'');const [email,setEmail]=useState(membro?.email??'');
   const [perfilId,setPerfilId]=useState(membro&&opcoes.some(p=>p.id===membro.perfilId)?membro.perfilId:opcoes.find(p=>p.nome==='Assistente')?.id??opcoes[0]?.id??'');
   const [ativo,setAtivo]=useState(membro?.ativo??true);const [confirmar,setConfirmar]=useState(false);
   const [convite,setConvite]=useState<ConviteEquipe|null>(null);const [erro,setErro]=useState<unknown>(null);const [ocupado,setOcupado]=useState(false);const {avisar}=useAviso();
-  const avisarDoPlano=useAvisoDoPlano();const {temFuncionalidade,usuario}=useSessao();
+  const avisarDoPlano=useAvisoDoPlano();const {temFuncionalidade,usuario,pode}=useSessao();
   // Segmentos iguais só na folha do PC: em 390 px cinco perfis iguais não cabem e o seletor fica como antes.
   const folhaCentral=useWindowDimensions().width>=LARGURA_MENU_LATERAL;
   // A própria pessoa não troca o próprio perfil nem se desativa (a API recusa): mostra o perfil só para leitura.
@@ -135,6 +146,11 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
   const [salvo,setSalvo]=useState<MembroEquipe|null>(null);
   const atual=salvo??membro;
   const corpoDoMembro=atual&&!novo?{nome:nome.trim(),perfilId:euMesmo?atual.perfilId:perfilId,ativo:euMesmo?atual.ativo:ativo}:null;
+  // Alteração pendente (só no editar): o que o membro tem gravado (`atual`, que já vale depois de uma falha parcial) e o limite.
+  const mudou=!novo&&!!corpoDoMembro&&!!atual&&(corpoDoMembro.nome!==atual.nome||corpoDoMembro.perfilId!==atual.perfilId||corpoDoMembro.ativo!==atual.ativo
+    ||(mostraLimite&&limiteTexto.trim()!==limiteParaCampo(limiteGravado)));
+  const {fechar,aviso}=useFecharComAviso(true,mudou&&!convite,aoFechar);
+  const {cores}=useTema();
   const membroMudou=!salvo||!corpoDoMembro||corpoDoMembro.nome!==salvo.nome||corpoDoMembro.perfilId!==salvo.perfilId||corpoDoMembro.ativo!==salvo.ativo;
   const salvar=async()=>{setConfirmar(false);setOcupado(true);setErro(null);setErroDoLimite(null);let membroSalvo=!membroMudou;try{if(novo||!membro||!corpoDoMembro)setConvite(await api.convidarMembro({nome:nome.trim(),email:email.trim(),perfilId}));else{
     if(membroMudou){setSalvo(await api.alterarMembro(membro.id,corpoDoMembro));membroSalvo=true;}
@@ -146,7 +162,9 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
   const copiar=async(texto:string)=>{try{await Clipboard.setStringAsync(texto);avisar('Copiado.','sucesso');}catch{avisar('Selecione o texto e copie à mão.','neutro');}};
   const compartilhar=async()=>{if(!convite)return;try{if(Platform.OS==='web'){if(typeof navigator.share==='function')await navigator.share({title:'Convite para a equipe',url:convite.link});else await copiar(convite.link);}else await Share.share({message:convite.link});}catch{avisar('Não foi possível compartilhar. Use Copiar link do convite.','neutro');}};
   return <>
-    <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={aoFechar} rodape={convite?<Botao rotulo="Concluir" aoTocar={aoFechar}/>:<><Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar}/><Botao rotulo={novo?'Enviar convite':'Salvar membro'} carregando={ocupado} desabilitado={!nome.trim()||(!perfilId&&!euMesmo)||(novo&&!email.trim())||limiteInvalido} motivo={limiteInvalido?'Corrija o limite de alunos.':undefined} aoTocar={()=>{if(!novo&&atual?.ativo&&!ativo)setConfirmar(true);else void salvar();}}/></>}>
+    <Folha visivel titulo={convite?'Convite criado':novo?'Convidar membro':'Editar membro'} aoFechar={fechar} telaCheiaNoCelular={!novo}
+      statusDoRodape={mudou?<IndicadorDeSalvamento situacao="pendente" salvoAs={null}/>:undefined}
+      rodape={convite?<Botao rotulo="Concluir" aoTocar={aoFechar}/>:<><Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar}/><Botao rotulo={novo?'Enviar convite':'Salvar membro'} carregando={ocupado} desabilitado={!nome.trim()||(!perfilId&&!euMesmo)||(novo&&!email.trim())||limiteInvalido} motivo={limiteInvalido?'Corrija o limite de alunos.':undefined} aoTocar={()=>{if(!novo&&atual?.ativo&&!ativo)setConfirmar(true);else void salvar();}}/></>}>
       {convite?<>
         {convite.emailEnviado?<Texto>O e-mail do convite já foi enviado para {email.trim()}. Você também pode mandar o link por WhatsApp ou outro meio.</Texto>
         :<Texto>O e-mail do convite não foi enviado agora. Você pode mandar o link por outro meio, mas o código para aceitar também vai para {email.trim()}: se a pessoa não o receber, convide de novo mais tarde.</Texto>}
@@ -163,22 +181,57 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
           { icone: ShieldCheck, texto: 'Para aceitar, a pessoa confirma o e-mail com um código enviado para ele.' },
         ]}/>:null}
         {membro?.convitePendente?<Texto variante="suave">Gerar outro convite invalida o anterior.</Texto>:null}
+        {novo?null:<View style={estilos.topo}>
+          <IniciaisDePerfil nome={membro?.nome} tamanho={48}/>
+          <View style={estilos.topoTextos}>
+            <Texto variante="bloco">{membro?.nome}</Texto>
+            <View style={estilos.email}>
+              <Lock size={14} color={cores.textoSuave} aria-hidden/>
+              <Texto variante="suave" selectable style={{flexShrink:1}}>{email}</Texto>
+            </View>
+            <Texto variante="pequeno">O e-mail é o login do membro e não muda aqui.</Texto>
+          </View>
+        </View>}
         <Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/>
-        {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:<CampoLeitura rotulo="E-mail do membro" valor={email}/>}
+        {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:null}
         {euMesmo?<><CampoLeitura rotulo="Perfil do membro" valor={membro.perfilNome}/><Texto variante="pequeno">Você não pode trocar o próprio perfil nem se desativar. Peça a outro administrador.</Texto></>
-          :<Escolha rotulo="Perfil do membro" segmentosIguais={folhaCentral} opcoes={opcoes.map(p=>({valor:p.id,rotulo:p.nome}))} valor={perfilId} aoMudar={setPerfilId}/>}
-        {!novo&&!euMesmo?<CaixaSelecao rotulo="Membro ativo" marcado={ativo} aoMudar={setAtivo} desabilitado={reativacaoBloqueada} ajuda={reativacaoBloqueada?`${MOTIVO_FORA_DO_PLANO}.`:undefined}/>:null}
-        {mostraLimite?<Campo rotulo="Limite de alunos (opcional)" valor={limiteTexto} aoMudar={(t)=>{setLimiteTexto(t);setErroDoLimite(null);}} numerico keyboardType="number-pad" inputMode="numeric" maxLength={4} placeholder="Sem limite"
-          erro={erroDoLimite??(leituraDoLimite.ok?null:leituraDoLimite.erro)} ajuda={AJUDA_DO_LIMITE}/>
+          :novo?<Escolha rotulo="Perfil do membro" segmentosIguais={folhaCentral} opcoes={opcoes.map(p=>({valor:p.id,rotulo:p.nome}))} valor={perfilId} aoMudar={setPerfilId}/>
+          :<EscolhaDoPerfil rotulo="Perfil" perfis={opcoes} valor={perfilId} aoMudar={setPerfilId} comPermissoes={p=>pode('PERFIL_ALTERAR')&&podeEditarPerfil(ator,p)}/>}
+        {!novo&&!euMesmo?<InterruptorComMotivo rotulo="Membro ativo" valor={ativo} aoMudar={setAtivo} desabilitado={reativacaoBloqueada} motivo={`${MOTIVO_FORA_DO_PLANO}.`}
+          ajuda={ativo?AJUDA_DO_ATIVO:AJUDA_DO_INATIVO}/>:null}
+        {mostraLimite?<View style={estilos.limite}>
+          <View style={estilos.linhaDoLimite}>
+            <View style={estilos.campoDoLimite}><Campo rotulo="Limite de alunos (opcional)" valor={limiteTexto} aoMudar={(t)=>{setLimiteTexto(t);setErroDoLimite(null);}} numerico keyboardType="number-pad" inputMode="numeric" maxLength={4} placeholder="Sem limite"
+              erro={erroDoLimiteVisivel} erroSemTexto/></View>
+            {alunosHoje!==null?<View style={estilos.hoje}><Texto variante="suave">{textoDosAlunosDeHoje(alunosHoje)}</Texto></View>:null}
+          </View>
+          {erroDoLimiteVisivel?<MensagemDeErro erro={erroDoLimiteVisivel}/>:null}
+          {avisoDoLimite?<Alerta tom="atencao" texto={avisoDoLimite}/>:null}
+          <ListaComIcones itens={comIcones(FRASES_DO_LIMITE,[Users,SemFim,Ban,ShieldCheck])}/>
+        </View>
           :!novo?<><CampoLeitura rotulo="Limite de alunos" valor={textoDoLimite(limiteGravado)}/><Texto variante="pequeno">Só um administrador altera o limite de alunos.</Texto></>:null}
       </>}
       {erro?<MensagemErro texto={textoDoErro(erro)}/>:null}
+      {aviso}
     </Folha>
     <PainelConfirmacao visivel={confirmar} titulo="Desativar membro?" mensagem="A sessão será encerrada e ele não poderá entrar até ser reativado." perigo rotuloConfirmar="Desativar membro" aoConfirmar={()=>void salvar()} aoCancelar={()=>setConfirmar(false)}/>
   </>;
 }
 
+/** O efeito real de desativar (D7, conferido no código): a sessão cai, o login é recusado e ninguém perde o responsável. */
+const AJUDA_DO_ATIVO='Desativar encerra a sessão dele na hora e bloqueia a entrada; os alunos continuam com ele como responsável.';
+const AJUDA_DO_INATIVO='Inativo: não entra no app; os alunos continuam com ele como responsável.';
+
 const estilos = StyleSheet.create({
+  topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
+  topoTextos: { flex: 1, minWidth: 0, gap: 2 },
+  email: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  limite: { gap: espaco(1) },
+  linhaDoLimite: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(2), rowGap: espaco(1) },
+  // Campo curto (até 3 dígitos): não ocupa a largura toda.
+  campoDoLimite: { width: 160 },
+  // A altura do campo: o "Hoje" fica centrado na linha dele.
+  hoje: { minHeight: 48, justifyContent: 'center' },
   // `flex-start`: a coluna ao lado tem a própria altura (e gruda ao rolar), não a da tabela.
   ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DA_LATERAL },
   tabelaAoLado: { flex: 1, minWidth: 0 },

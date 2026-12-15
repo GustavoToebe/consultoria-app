@@ -131,8 +131,9 @@ export function FolhasDaDieta(p: Props) {
         <FolhaAlimentos
           titulo="Trocar alimento"
           explicacao={`No lugar de “${atual.nome}”. A posição, a quantidade e a unidade ficam; os valores são recalculados.`}
-          alimentos={p.alimentos.filter((a) => a.id !== atual.alimentoId)}
-          vazio="Não há outro alimento na biblioteca para trocar. Cadastre-o na Biblioteca."
+          alimentos={p.alimentos}
+          atual={atual}
+          vazio="Não há alimento na biblioteca para trocar. Cadastre-o na Biblioteca."
           aoFechar={fechar}
           aoEscolher={(alimento) => {
             fechar();
