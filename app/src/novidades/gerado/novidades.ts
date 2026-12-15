@@ -174,7 +174,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "titulo": "Exercício sem grupo vai para a biblioteca; Observação conta o comentário geral",
     "tipo": "melhoria",
     "destaque": false,
-    "area": "Treinos",
+    "area": "Treino",
     "para": [],
     "status": "publicado",
     "link": "/treinador",
