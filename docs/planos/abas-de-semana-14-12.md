@@ -1,6 +1,6 @@
 # Abas de semana no padrão das opções da dieta
 
-Situação: Em andamento · Onde: branch `front/abas-de-semana` · Atualizado: 14/12/2026
+Situação: Concluída em 15/12/2026 · Onde: branch `front/abas-de-semana` (PR para a main) · Atualizado: 15/12/2026
 
 ## Objetivo
 As semanas do treino (2 a 8, `treino-semanas-14-12.md`) usam a mesma faixa das opções da refeição: círculo com o número,
@@ -18,14 +18,16 @@ As semanas do treino (2 a 8, `treino-semanas-14-12.md`) usam a mesma faixa das o
 | 6 | "Ver como o aluno" | não muda aqui: a folha é do Plano-mestre. Hoje a prévia mostra só a semana sugerida, sem trocar; avisado à Coordenação, que passa ao Plano-mestre | Coordenação 14/12 |
 
 ## Passos
-- [ ] 1. `NovaAba` em `ui/`, dieta usando ela sem mudar nada — commit: —
-- [ ] 2. `AbasDeSemanaDoTreino` sobre `AbasDasOpcoes`, sempre visível, métrica, "…" e leitura — commit: —
-- [ ] 3. Leitura: a visualização vira o `EditorDeTreino` com `leitura` (Frente 1, outra sessão); aqui só `leitura={!!leitura}` depois do merge dela — commit: —
-- [ ] 4. e2e `abas-de-semana.spec.ts` + specs da dieta e da faixa vazia do editor — commit: —
+- [x] 1. `NovaAba` em `ui/`, dieta usando ela sem mudar nada — commit: 4c6584f5
+- [x] 2. `AbasDeSemanaDoTreino` sobre `AbasDasOpcoes`, sempre visível, métrica, "…" e leitura — commit: 4c6584f5
+- [ ] 3. Leitura: a visualização vira o `EditorDeTreino` com `leitura` (Frente 1, outra sessão); aqui só `leitura={!!leitura}` depois do merge dela (PR #305) — commit: 78934d1c (merge)
+- [x] 4. e2e `abas-de-semana.spec.ts` (8/8), dieta-opcoes-em-abas/reordenar/e-preparo + resumo-da-semana (34/34), sem-faixa-vazia dos editores de treino e dieta nas 5 resoluções (105/105; 16 passaram só na 2ª rodada, com menos workers, por carga) e, depois do merge da leitura, treino + resumo (60/60) — commit: 4c6584f5
 
 ## Fora do escopo
 - Duplicar/renomear semana (não existem hoje).
 - "…" no hover das abas não abertas (decisão 4).
 
 ## O que ficou para trás
-- —
+- "Ver como o aluno" não troca de semana (mostra só a sugerida): com o Plano-mestre, pela Coordenação.
+- "…" no hover das abas não abertas (decisão 4), se o Gustavo quiser mesmo.
+- Não conferido em aparelho nem com capturas dos temas (só tokens do tema).
