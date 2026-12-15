@@ -18,8 +18,12 @@ import { ExercicioAluno, type DadosSerie } from './ExercicioAluno';
  * Plano do teste: WS (carga de trabalho), Back off 1 e Back off 2 (80% da WS), passo 0,5, base do dia 40.
  *
  * Tela redesenhada (25/11): a caixa do peso nunca vem preenchida pela sugestão; a sugestão fica apagada DENTRO do campo
- * (placeholder, legenda "sugerido"), lida por `sugestao(n)`. O ✓ só habilita com kg e reps (digitados ou sugeridos) e,
+ * (placeholder), lida por `sugestao(n)`. O ✓ só habilita com kg e reps (digitados ou sugeridos) e,
  * sem kg digitado, grava a sugestão (`dominio/marcarSerie`). O digitado antes do ✓ vai para o rascunho (`rascunhos`).
+ *
+ * Sanfona (15/12): só a série aberta (a primeira não feita, ou a pendente tocada) tem campos; as outras pendentes são uma
+ * linha fechada ("Série 2, Back off, ~32 kg · 6 a 8 reps, abrir para registrar"). Os localizadores de campo e do ✓ abrem a
+ * série antes (`abrirSerie`, o toque do aluno na linha fechada), então cada leitura vê o campo de verdade.
  */
 // Cada ícone vira um elemento com o nome dele (o teste do aviso confere que o alvo saiu).
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -173,6 +177,14 @@ function Harness({ exercicio, baseInicial, ultima, controle, ponte, metodologia,
 }
 
 type Arvore = import('react-test-renderer').ReactTestRenderer;
+/** A linha fechada da série `n` (pendente fora de foco), ou `undefined` se ela já está aberta ou feita. */
+const linhaFechada = (arvore: Arvore, n: number) =>
+  arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith(`Série ${n},`) && x.props.accessibilityLabel.endsWith('abrir para registrar') && typeof x.props.onPress === 'function')[0];
+/** Toca a linha fechada da série `n` (passa o foco da sanfona para ela); aberta ou feita, não faz nada. */
+const abrirSerie = (arvore: Arvore, n: number) => {
+  const linha = linhaFechada(arvore, n);
+  if (linha) Renderer.act(() => linha.props.onPress());
+};
 const montados: Arvore[] = [];
 afterEach(async () => {
   await Renderer.act(async () => {
@@ -201,20 +213,41 @@ async function montar(exercicio: ExercicioPlano, baseInicial: number | null = 40
   };
   /** O ✓ da série `n` (o nome ganha o motivo quando está desabilitado: "…: digite as repetições"). */
   const marcador = (n: number) => {
+    abrirSerie(arvore, n);
     const nome = `Marcar série ${n} como feita`;
     const no = arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && (x.props.accessibilityLabel === nome || x.props.accessibilityLabel.startsWith(`${nome}:`)) && typeof x.props.onPress === 'function')[0];
     if (!no) throw new Error(`Sem o ✓ da série ${n}`);
     return no;
   };
-  const campoDoPeso = (n: number, em: 'quilos' | 'libras' = 'quilos') => achar(`Carga da série ${n}, em ${em}`, 'onChangeText');
+  const campoDoPeso = (n: number, em: 'quilos' | 'libras' = 'quilos') => {
+    abrirSerie(arvore, n);
+    return achar(`Carga da série ${n}, em ${em}`, 'onChangeText');
+  };
+  const campoDasReps = (n: number) => {
+    abrirSerie(arvore, n);
+    return achar(`Repetições da série ${n}`, 'onChangeText');
+  };
   const t = {
     controle,
     /** Texto que está na caixa do peso da série `n` (1, 2, ...). */
     peso: (n: number, em: 'quilos' | 'libras' = 'quilos') => campoDoPeso(n, em).props.value as string,
-    digitarPeso: (n: number, texto: string) => Renderer.act(async () => campoDoPeso(n).props.onChangeText(texto)),
+    // O campo é achado (e a série aberta) FORA do act da digitação: dentro dele o toque na linha fechada só se aplicaria no fim.
+    digitarPeso: (n: number, texto: string) => {
+      const campo = campoDoPeso(n);
+      return Renderer.act(async () => campo.props.onChangeText(texto));
+    },
     digitarBase: (texto: string) => Renderer.act(async () => achar('Carga de trabalho de hoje, em quilos', 'onChangeText').props.onChangeText(texto)),
-    digitarReps: (n: number, texto: string) => Renderer.act(async () => achar(`Repetições da série ${n}`, 'onChangeText').props.onChangeText(texto)),
-    marcar: (n: number) => Renderer.act(async () => marcador(n).props.onPress()),
+    digitarReps: (n: number, texto: string) => {
+      const campo = campoDasReps(n);
+      return Renderer.act(async () => campo.props.onChangeText(texto));
+    },
+    campoDasReps,
+    abrir: (n: number) => abrirSerie(arvore, n),
+    linhaFechada: (n: number) => linhaFechada(arvore, n),
+    marcar: (n: number) => {
+      const no = marcador(n);
+      return Renderer.act(async () => no.props.onPress());
+    },
     /** O ✓ da série `n` está habilitado? */
     habilitado: (n: number) => !marcador(n).props.accessibilityState.disabled,
     /** A sugestão de peso apagada dentro do campo da série `n` ('32'); `null` = sem sugestão (ou já com valor). */
@@ -458,7 +491,12 @@ describe('sem − e + na linha da série (D17, 01/12): o aluno digita; o −/+ f
 
   it('nenhuma série tem −/+ (aquecimento, feeder, WS, back off); a carga de trabalho mantém os dela', async () => {
     const t = await montar(treino(nenhuma('a'), emPercentual('f'), ws('w'), backOff('b1')));
-    expect(passos(t, /em carga da série|placa na série/)).toHaveLength(0);
+    // Uma série aberta por vez: abre cada uma e confere que o campo está lá e não tem −/+.
+    for (const n of [1, 2, 3, 4]) {
+      t.abrir(n);
+      expect(t.peso(n)).toBe('');
+      expect(passos(t, /em carga da série|placa na série/)).toHaveLength(0);
+    }
     expect(passos(t, /^(Aumentar|Diminuir) 0,5 kg em carga de trabalho$/)).toHaveLength(2);
   });
 
@@ -645,14 +683,18 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       return juntar(n.props.children);
     });
 
-  it('a sugestão fica apagada dentro do campo, com a legenda "sugerido"; some quando a série é feita', async () => {
+  it('a sugestão fica apagada dentro do campo (sem legenda "sugerido") e na prévia da linha fechada; some quando a série é feita', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
+    // A série 2 fechada antecipa a sugestão na prévia, com a mesma conta do campo.
+    expect(t.linhaFechada(2)!.props.accessibilityLabel).toBe('Série 2, BACK_OFF, ~32 kg · 6 a 8 reps, abrir para registrar');
     expect([t.sugestao(1), t.sugestao(2)]).toEqual(['40', '32']);
-    expect(textos(t).filter((x) => x === 'sugerido')).toHaveLength(2);
+    expect(textos(t)).not.toContain('sugerido');
     await t.fazer(1, '42');
     expect(t.sugestao(2)).toBe('33,5');
-    expect(textos(t).filter((x) => x === 'sugerido')).toHaveLength(1); // a série feita mostra "42 kg × 6", sem campo
+    expect(textos(t)).not.toContain('sugerido');
+    // A série feita é uma linha com "42 kg × 6", sem campo de peso.
     expect(textos(t)).toContain('42 kg × 6');
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga da série 1, em quilos')).toHaveLength(0);
   });
 
   it('com peso digitado e sem ✓ a WS avisa que as seguintes só acompanham depois de marcar; o Back off não avisa', async () => {
@@ -665,14 +707,19 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
     expect(textos(t)).not.toContain(aviso);
   });
 
-  it('só a série feita tem selo ("Feita"); cada série tem a meta e o ✓ desabilitado diz o que falta só ao leitor de tela (14/12)', async () => {
+  it('nenhuma série tem selo "Feita" (a feita é a linha com resumo e ✓ marcado); cada série tem a meta e o ✓ desabilitado diz o que falta só ao leitor de tela (14/12)', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')));
     expect(textos(t)).not.toContain('Feita');
-    expect(textos(t).filter((x) => x.startsWith('3 a 6 reps'))).toHaveLength(1);
-    expect(textos(t).filter((x) => x.startsWith('6 a 8 reps'))).toHaveLength(1);
+    // A aberta traz a meta no cabeçalho; a fechada, na prévia ("~32 kg · 6 a 8 reps").
+    expect(textos(t).filter((x) => x === '3 a 6 reps')).toHaveLength(1);
+    expect(textos(t).filter((x) => x === '~32 kg · 6 a 8 reps')).toHaveLength(1);
     expect(textos(t).some((x) => x.startsWith('Digite'))).toBe(false); // a frase visível saiu
     await t.fazer(1, '40');
-    expect(textos(t).filter((x) => x === 'Feita')).toHaveLength(1);
+    expect(textos(t)).not.toContain('Feita');
+    expect(textos(t)).toContain('40 kg × 6');
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Editar série 1' && typeof x.props.onPress === 'function').length).toBeGreaterThan(0);
+    const check = t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Marcar série 1 como feita' && typeof x.props.onPress === 'function')[0]!;
+    expect(check.props.accessibilityState).toMatchObject({ checked: true });
   });
 
   describe('cartão da série: cinco ajustes do vídeo de uso real (14/12)', () => {
@@ -688,54 +735,76 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       expect(t.arvore.root.findAll((x) => (x.type as unknown) === 'Icone' && x.props.nome === 'Target')).toHaveLength(0);
     });
 
-    it('a meta fica centralizada logo acima dos campos de peso e reps', async () => {
+    it('a meta fica no cabeçalho, à direita do título e na mesma linha, antes dos campos de peso e reps', async () => {
       const t = await montar(treino(ws('w')));
       const meta = t.arvore.root.findAll((x) => x.props.children === '3 a 6 reps' && x.props.style != null)[0]!;
-      const estilo = Object.assign({}, ...[meta.props.style].flat(Infinity).filter(Boolean)) as { textAlign?: string };
-      expect(estilo.textAlign).toBe('center');
-      // A meta vem antes do campo de peso na ordem da tela (logo acima dele).
+      const achatar = (estilo: unknown) => Object.assign({}, ...[estilo].flat(Infinity).filter(Boolean)) as { textAlign?: string; flexDirection?: string };
+      expect(achatar(meta.props.style).textAlign).toBe('right');
+      // O primeiro ancestral em linha é o cabeçalho, e ele tem o título "Série 1": um eixo só.
+      let linha = meta.parent;
+      while (linha && achatar(linha.props.style).flexDirection !== 'row') linha = linha.parent;
+      expect(linha!.findAll((x) => x.props.children === 'Série 1').length).toBeGreaterThan(0);
+      // A meta vem antes do campo de peso na ordem da tela.
       const ordem = JSON.stringify(t.arvore.toJSON());
       expect(ordem.indexOf('3 a 6 reps')).toBeLessThan(ordem.indexOf('Carga da série 1, em quilos'));
     });
 
     it('botões rápidos: faixa = mínimo e máximo, número fixo = um, só "até a falha" = nenhum', async () => {
       const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')));
+      const chipsDa = (n: number) => t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith(`na série ${n}`) && typeof x.props.onPress === 'function').map((x) => x.props.accessibilityLabel);
       expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(1);
       expect(porRotulo(t, 'Preencher 6 repetições na série 1')).toHaveLength(1);
-      expect(t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith('na série 2') && typeof x.props.onPress === 'function').map((x) => x.props.accessibilityLabel)).toEqual(['Preencher 8 repetições na série 2']);
-      expect(t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith('na série 3') && typeof x.props.onPress === 'function')).toHaveLength(0);
+      // Cada série mostra os chips só aberta: abre a 2 e depois a 3 antes de contar (fechada, a ausência não provaria nada).
+      t.abrir(2);
+      expect(t.campoDasReps(2)).toBeDefined();
+      expect(chipsDa(2)).toEqual(['Preencher 8 repetições na série 2']);
+      t.abrir(3);
+      expect(t.campoDasReps(3)).toBeDefined();
+      expect(chipsDa(3)).toHaveLength(0);
     });
 
-    it('o toque preenche as reps e habilita o ✓, sem marcar; com o campo preenchido os botões somem', async () => {
+    it('o toque preenche as reps e habilita o ✓, sem marcar; os chips ficam, com o escolhido (ou o digitado) marcado', async () => {
       const t = await montar(treino(ws('w')), null);
+      const ligado = (n: number) => porRotulo(t, `Preencher ${n} repetições na série 1`)[0]!.props['aria-pressed'];
       await t.digitarPeso(1, '40');
       expect(t.habilitado(1)).toBe(false);
+      expect([ligado(3), ligado(6)]).toEqual([false, false]);
       await Renderer.act(async () => porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props.onPress());
       expect(t.controle.rascunhos.get('w')).toMatchObject({ repeticoes: 6 });
       expect(t.controle.gravacoes).toEqual([]); // não marcou
       expect(t.habilitado(1)).toBe(true);
-      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
+      expect([ligado(3), ligado(6)]).toEqual([false, true]);
+      expect(porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props['aria-pressed']).toBe(true);
+      await t.digitarReps(1, '3'); // digitar o número de um chip também o marca
+      expect([ligado(3), ligado(6)]).toEqual([true, false]);
+      await t.digitarReps(1, '6');
       await t.marcar(1);
       expect(t.controle.registros.get('w')).toMatchObject({ carga: 40, repeticoes: 6, concluida: true });
     });
 
-    it('botões colados ao campo de reps: na linha das legendas, no lugar de "reps" (que vira o placeholder), e a linha guarda a altura ao preencher', async () => {
+    it('chips no rodapé da série aberta ("3 reps"/"6 reps"), sempre à mostra; o campo de reps tem o sufixo "reps" e o placeholder nunca é a palavra', async () => {
       const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')), null);
-      const linha = (n: number) => t.arvore.root.findAll((x) => x.props.testID === `legendas-da-serie-${n}`)[0]!;
-      const altura = (n: number) => (Object.assign({}, ...[linha(n).props.style].flat(Infinity).filter(Boolean)) as { minHeight?: number }).minHeight;
-      // O mesmo texto aparece no componente e no nó de baixo dele: uma vez cada, na ordem da tela.
-      const textosNo = (no: ReactTestInstance) => [...new Set(no.findAll((x) => typeof x.props.children === 'string').map((x) => x.props.children as string))];
-      expect(textosNo(linha(1))).toEqual(['3', '6']);
-      expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Repetições da série 1' && typeof x.props.onChangeText === 'function')[0]!.props.placeholder).toBe('reps');
-      expect(altura(1)).toBe(44);
-      expect(porRotulo(t, 'Preencher 8 repetições na série 2')).toHaveLength(1);
-      expect(altura(2)).toBe(44);
-      expect(altura(3)).toBeUndefined(); // só "até a falha": sem botões, a linha é só a legenda
-      expect(textosNo(linha(3))).toEqual(['reps']);
+      const rodape = (n: number) => t.arvore.root.findAll((x) => x.props.testID === `rodape-da-serie-${n}`)[0];
+      // As frases visíveis dentro do nó (o número vai num `Text` aninhado, em mono: "3" + " reps" = "3 reps").
+      const juntar = (filhos: unknown): string => (Array.isArray(filhos) ? filhos.map(juntar).join('') : typeof filhos === 'string' || typeof filhos === 'number' ? String(filhos) : filhos && typeof filhos === 'object' && 'props' in filhos ? juntar((filhos as { props: { children?: unknown } }).props.children) : '');
+      const dentroDeTexto = (x: ReactTestInstance): boolean => !!x.parent && ((x.parent.type as unknown) === 'Text' || dentroDeTexto(x.parent));
+      const textosNo = (no: ReactTestInstance) => no.findAll((x) => (x.type as unknown) === 'Text' && !dentroDeTexto(x)).map((x) => juntar(x.props.children));
+      const campoDeReps = (n: number) => t.arvore.root.findAll((x) => x.props.rotuloAcessivel === `Repetições da série ${n}` && x.props.sufixo !== undefined)[0]!;
+      expect(textosNo(rodape(1)!)).toEqual(['3 reps', '6 reps']);
+      expect(rodape(1)!.findAll((x) => x.props.accessibilityLabel === 'Preencher 3 repetições na série 1')).not.toHaveLength(0);
+      expect(campoDeReps(1).props.sufixo).toBe('reps');
+      expect(t.campoDasReps(1).props.placeholder).toBe('—'); // sem sugestão de reps: o traço
+      expect(textosNo(t.arvore.root).filter((x) => x === 'sugerido')).toHaveLength(0);
+      t.abrir(2);
+      expect(textosNo(rodape(2)!)).toEqual(['8 reps']);
+      t.abrir(3);
+      expect(t.campoDasReps(3).props.placeholder).toBe('—');
+      // Só "até a falha" e sem registro anterior: nada para o rodapé.
+      expect(rodape(3)).toBeUndefined();
+      t.abrir(1);
       await t.digitarReps(1, '5');
-      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
-      expect(altura(1)).toBe(44); // os botões saem, a altura fica: a tela não pula
-      expect(textosNo(linha(1))).toEqual(['reps']);
+      expect(textosNo(rodape(1)!)).toEqual(['3 reps', '6 reps']); // preencher não tira os chips
+      expect(t.campoDasReps(1).props.value).toBe('5');
     });
 
     it('o campo de reps não vem preenchido sozinho', async () => {
@@ -918,11 +987,15 @@ describe('carga de trabalho de hoje minimizada com registro anterior (pedido de 
     expect(t.caixaDaBase()).toBe('');
   });
 
-  it('sem registro anterior abre aberta, como antes', async () => {
+  it('sem registro anterior abre aberta e também minimiza; minimizada diz "Sem registro anterior"', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')), null, null, undefined, { minimizada: true });
     expect(t.linhaMinimizada()).toBeUndefined();
+    expect(t.caixaDaBase()).toBe('');
+    await t.tocar('Minimizar a carga de trabalho de hoje');
+    expect(t.linhaMinimizada()!.props.accessibilityLabel).toBe('Carga de trabalho de hoje, sem valor, sem registro anterior, expandir para alterar');
     expect(textosDe(t)).toContain('Sem registro anterior');
-    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Minimizar a carga de trabalho de hoje')).toHaveLength(0);
+    await t.expandirBase();
+    expect(t.caixaDaBase()).toBe('');
   });
 
   it('mudou a carga: fica aberta até minimizar, e a linha mostra o valor novo e "alterado hoje" (em libras também)', async () => {
@@ -948,8 +1021,10 @@ describe('Placas (máquina sem o peso escrito): o ✓ grava placas × peso em kg
     mockPlacas = { emPlacas: false, pesoDaPlacaKg: null };
   });
   const texto = (t: { arvore: Arvore }) => JSON.stringify(t.arvore.toJSON());
-  const campoDasPlacas = (t: { arvore: Arvore }, n: number) =>
-    t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+  const campoDasPlacas = (t: { arvore: Arvore }, n: number) => {
+    abrirSerie(t.arvore, n);
+    return t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+  };
 
   it('a sugestão em kg vira placas apagadas no campo; o ✓ grava a carga em kg, as placas e o peso da placa', async () => {
     const t = await montar(treino(ws('w')));
@@ -1025,8 +1100,10 @@ describe('Placas só em máquina (D20) e carga de trabalho em placas (D21)', () 
   const ROTULO_DA_BASE = 'Carga de trabalho de hoje, em placas';
   const campoDaBase = (t: { arvore: Arvore }) =>
     t.arvore.root.findAll((x) => x.props.accessibilityLabel === ROTULO_DA_BASE && typeof x.props.onChangeText === 'function')[0]!;
-  const campoDasPlacas = (t: { arvore: Arvore }, n: number) =>
-    t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+  const campoDasPlacas = (t: { arvore: Arvore }, n: number) => {
+    abrirSerie(t.arvore, n);
+    return t.arvore.root.findAll((x) => x.props.accessibilityLabel === `Placas da série ${n}` && typeof x.props.onChangeText === 'function')[0]!;
+  };
   const ULTIMA_62: UltimaCarga = { carga: 62.5, repeticoes: 6, data: '2026-10-23' };
   const texto = (t: { arvore: Arvore }) => JSON.stringify(t.arvore.toJSON());
 

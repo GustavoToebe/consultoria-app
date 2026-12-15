@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
+import { abrirSerie } from './aluno';
 import { rotasDePlacasETrocaLivre, type PedidoFalso } from './api-falsa';
 import {
   capturar, diaComExercicio, enviados, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita, ultimoDaSerie,
@@ -156,6 +157,8 @@ test('última vez em placas: "Última carga: 6 placas", a linha "Anterior" e o h
 
   await page.goto(EXERCICIO_LEG);
   await expect(page.getByLabel('Série 1 da última vez: 6 placas × 10', { exact: true })).toBeVisible();
+  // O "Último" fica no rodapé da série aberta: a 2 abre antes (sanfona, 15/12).
+  await abrirSerie(page, 2);
   await expect(page.getByLabel('Série 2 da última vez: 6 placas × 9', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Histórico de Leg press' }).click();
   const historico = page.getByRole('dialog', { name: 'Histórico' });

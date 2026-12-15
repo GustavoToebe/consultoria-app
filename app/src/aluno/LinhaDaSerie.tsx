@@ -1,6 +1,6 @@
-import { Check, Pencil, Repeat, Timer, X } from 'lucide-react-native';
+import { Check, Pencil, Repeat, Timer, TriangleAlert, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Configuracao, Serie } from '../api/tipos';
 import { avisoDeSerieSemCarga, textoDoNumeroInvalido } from '../dominio/avisoDaSerie';
@@ -18,32 +18,36 @@ import { numeroDaCarga, textoDaCarga } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
+import { espaco, fontes } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { CampoNumericoGrande } from '../ui/Campos';
-import { fundoPintado, superficiePintada } from '../ui/superficiePintada';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { CampoDePlacas } from './CampoDePlacas';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
+import { FaixaDeProgressao } from './FaixaDeProgressao';
+import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import { MarcarSerie } from './MarcarSerie';
 import { BotaoDaSerie, CabecalhoDaSerie, LinhaDoUltimoRegistro, RepsRapidas } from './PartesDaSerie';
 import { selosDaSerie, textosDaSerie } from './serieDoAluno';
 
 /**
- * Uma série na tela do exercício (redesenho de 25/11): cabeçalho com "Série N" e o selo do tipo na cor dele; a meta fica
- * centralizada logo acima de `[kg] [reps] [✓]`, todos com 52 px (14/12), e, com as reps vazias, os botões de repetição com um
- * toque ("3" e "6", `repsRapidas`), que só preenchem: colados logo abaixo do campo de reps, depois da legenda (15/12). Sem − e + na carga (D17, 01/12): o aluno digita. Carga e reps têm a
- * mesma largura e a unidade fica logo depois do número ("102,5 kg", "12 placas"; 02/12). A carga sugerida fica apagada dentro do campo, com a
- * legenda "sugerido", e só vira valor com o ✓ (`dominio/marcarSerie`). Antes do ✓ o digitado vai para o rascunho do
- * aparelho (`salvarRascunho`); com registro (feita ou desmarcada), cada mudança regrava o registro, como sempre.
- * O cartão fica pintado na cor do tipo, com a faixa reta à esquerda (`CartaoDaSerie`, 25/11): a ativa (a primeira não
- * feita) ganha a borda de ação por cima, a pendente fica mais apagada e a feita continua na cor do tipo, com "90 kg × 7",
- * "Editar", o selo "Feita" e o ✓ verde. Em "Editar" o ✓ vira "Salvar" (fecha com a série feita, nunca desmarca) e
- * "Cancelar" regrava o que havia antes da edição; desmarcar só com o cartão fechado (14/12). A edição grava a cada tecla,
- * como antes.
+ * Uma série na tela do exercício, em sanfona (irmã da `TabelaDeBlocos` do treinador). Aberta (a da vez ou a que o aluno
+ * tocou, `aberta`): cabeçalho num eixo só, "Série 3 · [tipo ⓘ]" à esquerda e a meta ("3 a 6 reps · até a falha") à direita;
+ * observação, AMRAP e técnica logo abaixo; `[carga] [reps] [✓]` com 52 px e o raio dos controles; e um rodapé numa linha só,
+ * com o "Último: 77,5 kg × 6" à esquerda e, à direita, os chips de repetição com um toque ("3 reps", "6 reps", que só
+ * preenchem) e o "Repetir anterior". A frase da progressão (`avisoDeRepeticoes`) vem num bloco âmbar dentro do cartão.
+ * Pendente e fora de foco: uma linha fechada de 12 px (`LinhaFechadaDaSerie`) que, ao toque, passa o foco para ela (registrar
+ * fora de ordem). Feita e fechada: uma linha só com "Série 3 · [tipo]", o resumo ("60 kg × 3"), o lápis e o ✓ verde (que
+ * desmarca em um toque); a frase da progressão fica numa faixa fina na base da própria linha. Sem − e + na carga (D17,
+ * 01/12): o aluno digita. A carga sugerida fica apagada dentro do campo e só vira valor com o ✓ (`dominio/marcarSerie`).
+ * Antes do ✓ o digitado vai para o rascunho do aparelho (`salvarRascunho`); com registro (feita ou desmarcada), cada mudança
+ * regrava o registro, como sempre. O cartão fica pintado na cor do tipo, com a faixa reta à esquerda (`CartaoDaSerie`).
+ * "Editar" (o lápis ou o corpo da linha feita) abre a série com o selo "Editando" e a borda de ação; o ✓ vira "Salvar"
+ * (fecha com a série feita, nunca desmarca) e "Cancelar" regrava o que havia antes da edição; desmarcar só com o cartão
+ * fechado (14/12). A edição grava a cada tecla, como antes.
  * Em placas (máquina sem o peso escrito, `docs/planos/placas-no-aluno.md`): o campo é de placas (`CampoDePlacas`) e o ✓
  * grava `carga = placas × peso` com as placas e o peso da placa. A série feita mostra o que foi ("6 placas × 8") e, ao
  * editar, continua no modo e com o peso do próprio registro; a ainda não feita segue o modo do exercício e o peso de agora.
@@ -57,7 +61,8 @@ export function LinhaDaSerie({
   metodologia,
   seriesDoExercicio,
   descansoNaSerie,
-  ativa,
+  aberta,
+  aoAbrir,
   registro,
   rascunho,
   salvarRascunho,
@@ -80,8 +85,10 @@ export function LinhaDaSerie({
   metodologia?: Configuracao;
   seriesDoExercicio: readonly Serie[];
   descansoNaSerie: boolean;
-  /** A primeira série não feita: borda na cor de ação. */
-  ativa: boolean;
+  /** A série aberta da sanfona (a primeira não feita ou a que o aluno tocou): borda na cor de ação e os campos à mostra. */
+  aberta: boolean;
+  /** Toque na linha fechada de uma série pendente: passa o foco da sanfona para ela. */
+  aoAbrir: () => void;
   registro: RegistroLocal | undefined;
   /** O digitado antes do ✓ (só vale sem registro). */
   rascunho: Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
@@ -99,7 +106,7 @@ export function LinhaDaSerie({
   /** Peso da placa de agora (nulo = nunca informado, conta 5 kg). */
   pesoDaPlacaKg: number | null;
 }) {
-  const { cores, variante } = useTema();
+  const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const [cargaInvalida, setCargaInvalida] = useState(false);
   const [repsInvalidas, setRepsInvalidas] = useState(false);
@@ -131,7 +138,7 @@ export function LinhaDaSerie({
   const placas = registro ? (valorExibido(placasAcompanhadas, registro.placas) ?? null) : (rascunho?.placas ?? null);
   const sugestaoDePlacas = emPlacasNaLinha ? placasDaSugestao(calculada.sugestao, pesoDaLinha, sobeDaAnterior(calculada.serie) ? 'cima' : 'proximo') : null;
   const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
-  // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada já mostra os campos de novo).
+  // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada volta a ser a aberta, `marcar` chama `aoAbrir`).
   if (editando && !feita) setEdicao(null);
   const s = calculada.serie;
   const numero = indice + 1;
@@ -186,6 +193,8 @@ export function LinhaDaSerie({
   const marcar = () => {
     const gravar = marcarSerie(entrada);
     if (gravar) aoRegistrar(emPlacasNaLinha ? comPlacas(gravar, pesoDaLinha) : gravar);
+    // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
+    if (feita) aoAbrir();
   };
   const editar = () => {
     if (!registro) return;
@@ -208,30 +217,67 @@ export function LinhaDaSerie({
   const podeSalvar = !invalido && reps != null;
 
   const avisoDasReps = avisoDeRepeticoes(s, reps, metodologia, arredondamentoKg, unidade);
-  // Aviso da meta em destaque (C04, 08/12: o texto pequeno não era visto): o padrão pintado dos avisos (4.6), em âmbar.
-  const pintadoDoAviso = superficiePintada(cores.atencao, cores.superficie, variante, cores);
   const semCargaNaSerie = avisoDeSerieSemCarga({ feita, carga: cargaKg, semCampoDePeso, ehTrabalho: ehSerieDeTrabalho(s) || papelDe(metodologia, s.tipo) === 'TRABALHO' });
   // N15: a carga digitada só conta para as seguintes com o ✓; o aviso só aparece enquanto há carga digitada e sem registro.
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);
   const resumida = feita && !editando;
+  const fechada = !feita && !aberta;
   const textoDaCargaFeita = registroEmPlacas ? textoDasPlacas(registro.placas as number) : carga != null ? textoDaCarga(carga, unidade) : '—';
   const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
+  const rapidas = resumida ? [] : repsRapidas(s);
 
-  const rapidasDaMeta = resumida ? [] : repsRapidas(s);
-  const rapidas = reps == null ? rapidasDaMeta : [];
+  // Recolher descarta o texto da caixa: o erro de "só números" não pode sobrar para a próxima vez que a série abrir.
+  if (fechada && (cargaInvalida || repsInvalidas)) {
+    setCargaInvalida(false);
+    setRepsInvalidas(false);
+  }
+  if (fechada) {
+    // A prévia da linha fechada: a sugestão ("~80 kg", "~12 placas") e a meta; sem sugestão, só a meta.
+    const sugestaoNaPrevia = semCampoDePeso ? null : emPlacasNaLinha ? (sugestaoDePlacas != null ? textoDasPlacas(sugestaoDePlacas) : null) : calculada.sugestao != null ? textoDaCarga(calculada.sugestao, unidade) : null;
+    // O que o aluno já digitou nesta série (rascunho ou registro desmarcado) vale mais que a sugestão: fechar não pode parecer que apagou.
+    const digitado = reps != null || (semCampoDePeso ? false : emPlacasNaLinha ? placas != null : carga != null);
+    const textoDigitado = semCampoDePeso ? `${reps} reps` : `${emPlacasNaLinha ? (placas != null ? textoDasPlacas(placas) : '—') : carga != null ? textoDaCarga(carga, unidade) : '—'} × ${reps ?? '—'}`;
+    const previa = [digitado ? textoDigitado : sugestaoNaPrevia ? `~${sugestaoNaPrevia}` : null, meta || null].filter(Boolean).join(' · ');
+    return (
+      <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
+        <LinhaFechadaDaSerie titulo={`Série ${numero}`} tipo={selos.tipo} previa={previa} aoAbrir={aoAbrir} />
+        {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
+      </CartaoDaSerie>
+    );
+  }
+
+  // A série feita fecha numa linha só: os avisos (progressão e "sem kg") descem como faixas na base, para não sumirem com a linha fechada.
+  const avisoNaBase = resumida && (avisoDasReps || semCargaNaSerie) ? (
+    <>
+      {semCargaNaSerie ? <FaixaDeProgressao texto={semCargaNaSerie} forma="rodape" Icone={TriangleAlert} /> : null}
+      {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="rodape" /> : null}
+    </>
+  ) : null;
+  const temRodape = editando || anterior != null || rapidas.length > 0 || (!!repetir && !feita);
 
   return (
-    <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={ativa}>
-      <CabecalhoDaSerie numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={feita ? 'FEITA' : null} agora={feita} />
+    <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={aberta} editando={editando} compacto={resumida} rodape={avisoNaBase}>
       {resumida ? (
-        <View style={estilos.linhaFeita} onLayout={(e) => setLinhaEstreita(e.nativeEvent.layout.width < LINHA_ESTREITA)}>
-          <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
-          <BotaoDaSerie Icone={Pencil} texto={linhaEstreita ? undefined : 'Editar'} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
-          <MarcarSerie estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
+        <View style={estilos.linhaFeita}>
+          {/* O corpo da linha toca para editar; quem usa leitor de tela ou teclado tem o lápis com o nome, então o corpo fica fora. */}
+          <Pressable accessible={false} tabIndex={-1} onPress={editar} style={estilos.corpoDaFeita}>
+            <View style={estilos.cabecalhoEsq}>
+              <CabecalhoDaSerie compacto numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} />
+            </View>
+            <Texto numerico style={estilos.resumo} cor={cores.texto} accessibilityLabel={`Série ${numero} feita: ${resumo}`}>{resumo}</Texto>
+          </Pressable>
+          <BotaoDaSerie compacto Icone={Pencil} rotuloAcessivel={`Editar série ${numero}`} aoTocar={editar} />
+          <MarcarSerie compacto estado="FEITA" numero={numero} ultimaDoExercicio={ultimaDoExercicio} aoTocar={marcar} />
         </View>
       ) : (
         <>
+          <View style={estilos.cabecalho}>
+            <View style={estilos.cabecalhoEsq}>
+              <CabecalhoDaSerie numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} editando={editando} />
+            </View>
+            {meta ? <Texto numerico style={estilos.meta} cor={cores.texto}>{meta}</Texto> : null}
+          </View>
           {textos.alvoExtra ? <Texto numerico variante="pequeno">Observação desta série: {textos.alvoExtra}</Texto> : null}
           {textos.amrap ? <Texto numerico variante="pequeno">AMRAP: faça o máximo de repetições que conseguir e anote quantas fez.</Texto> : null}
           {textos.tecnica ? (
@@ -242,8 +288,7 @@ export function LinhaDaSerie({
               ) : null}
             </View>
           ) : null}
-          {meta ? <Texto numerico style={estilos.meta} cor={cores.texto}>{meta}</Texto> : null}
-          <View style={estilos.linhaDosCampos}>
+          <View style={estilos.linhaDosCampos} onLayout={(e) => setLinhaEstreita(e.nativeEvent.layout.width < LINHA_ESTREITA)}>
             {semCampoDePeso ? (
               <View style={estilos.semPeso}>
                 <Texto variante="pequeno">{cargaIlegivel ? 'Carga: atualize o app para ver' : 'Sem carga'}</Texto>
@@ -268,91 +313,76 @@ export function LinhaDaSerie({
                   aoMudarKg={(v) => mudar({ carga: v, placas: null })}
                   aoValidade={(v) => setCargaInvalida(!v)}
                   placeholder={valores.cargaEhSugestao ? numeroDaCarga(calculada.sugestao, unidade) : undefined}
-                  sufixoColado
                 />
               </View>
             )}
             <View style={estilos.reps}>
+              {/* O "reps" é o sufixo pequeno e suave da caixa, simétrico ao "kg"; o placeholder é só o número da sugestão ou o traço. */}
               <CampoNumericoGrande
                 rotulo="Reps"
                 rotuloOculto
                 rotuloAcessivel={`Repetições da série ${numero}`}
                 inteiro
+                sufixo="reps"
                 valor={reps}
                 aoMudar={(v) => mudar({ repeticoes: v })}
                 aoValidade={(v) => setRepsInvalidas(!v)}
-                placeholder={valores.repeticoesEhSugestao ? String(calculada.sugestaoReps) : rapidas.length ? 'reps' : '—'}
+                placeholder={valores.repeticoesEhSugestao ? String(calculada.sugestaoReps) : '—'}
               />
             </View>
             {editando ? (
-              <BotaoDaSerie Icone={Check} forte desabilitado={!podeSalvar} rotuloAcessivel={podeSalvar ? `Salvar série ${numero}` : `Salvar série ${numero}: ${invalido ? 'corrija o número' : 'digite as repetições'}`} aoTocar={fecharEdicao} />
+              <BotaoDaSerie Icone={Check} forte texto={linhaEstreita ? undefined : 'Salvar'} desabilitado={!podeSalvar} rotuloAcessivel={podeSalvar ? `Salvar série ${numero}` : `Salvar série ${numero}: ${invalido ? 'corrija o número' : 'digite as repetições'}`} aoTocar={fecharEdicao} />
             ) : (
               <MarcarSerie estado={feita ? 'FEITA' : pronta ? 'PRONTA' : 'INCOMPLETA'} numero={numero} ultimaDoExercicio={ultimaDoExercicio} motivo={motivo} aoTocar={marcar} />
             )}
           </View>
-          {/* As legendas embaixo das caixas numa linha só (mesma linha de base): "sugerido" sob o peso e, sob as reps, os
-              botões rápidos colados ao início do campo, no lugar da legenda (que vira o placeholder; com a legenda ao lado
-              eles passavam para baixo do ✓ em 320 a 412 px). A linha guarda a altura dos botões: preencher as reps tira os
-              botões sem a tela pular. */}
-          <View testID={`legendas-da-serie-${numero}`} style={[estilos.linhaDasLegendas, rapidasDaMeta.length ? estilos.comRapidas : null]}>
-            <View style={estilos.peso}>
-              {valores.cargaEhSugestao && !semCampoDePeso ? <Texto variante="pequeno">sugerido</Texto> : null}
-            </View>
-            <View style={[estilos.reps, estilos.legendaDasReps]}>
-              {rapidas.length
-                ? <RepsRapidas numeros={rapidas} numero={numero} aoEscolher={(n) => mudar({ repeticoes: n })} />
-                : <Texto variante="pequeno">{valores.repeticoesEhSugestao ? 'sugerido' : 'reps'}</Texto>}
-            </View>
-            <View style={estilos.vagaDoCheck} />
-          </View>
-          {editando ? (
-            <View style={estilos.linhaDaEdicao}>
-              <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar edição da série ${numero}`} tipo="secundario" Icone={X} aoTocar={cancelarEdicao} />
-            </View>
-          ) : null}
-          {anterior != null ? <LinhaDoUltimoRegistro texto={anterior} numero={numero} /> : null}
           {textoDoErro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{textoDoErro}</Texto> : null}
           {avisoDoMarcar ? <Texto numerico variante="pequeno">As séries seguintes só usam este peso depois que você marcar a série como feita.</Texto> : null}
-          {repetir && !feita ? (
-            <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" Icone={Repeat}
-              aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, concluida: true })} />
+          {semCargaNaSerie ? <Texto variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
+          {avisoDasReps ? <FaixaDeProgressao texto={avisoDasReps} forma="caixa" /> : null}
+          {temRodape ? (
+            // Uma linha só na base: à esquerda o "Último" (ou o "Cancelar" da edição), à direita os chips e o "Repetir anterior".
+            <View testID={`rodape-da-serie-${numero}`} style={[estilos.rodape, { borderTopColor: cores.divisor }]}>
+              <View style={estilos.rodapeEsq}>
+                {editando ? (
+                  <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar edição da série ${numero}`} tipo="secundario" tamanho="pequeno" Icone={X} aoTocar={cancelarEdicao} />
+                ) : anterior != null ? <LinhaDoUltimoRegistro texto={anterior} numero={numero} /> : null}
+              </View>
+              <View style={estilos.rodapeDir}>
+                {rapidas.length ? <RepsRapidas numeros={rapidas} numero={numero} selecionado={reps} aoEscolher={(n) => mudar({ repeticoes: n })} /> : null}
+                {repetir && !feita ? (
+                  <Botao rotulo={repetir.rotulo} rotuloAcessivel={`${repetir.rotulo} da série ${indice} e marcar a série ${numero} como feita`} tipo="fantasma" tamanho="pequeno" Icone={Repeat}
+                    aoTocar={() => aoRegistrar({ carga: repetir.carga, repeticoes: repetir.repeticoes, placas: repetir.placas, pesoDaPlacaKg: repetir.pesoDaPlacaKg, concluida: true })} />
+                ) : null}
+              </View>
+            </View>
           ) : null}
         </>
       )}
-      {semCargaNaSerie ? <Texto variante="pequeno" cor={cores.texto} accessibilityLiveRegion="polite">{semCargaNaSerie}</Texto> : null}
-      {avisoDasReps ? (
-        <View style={[estilos.aviso, fundoPintado(pintadoDoAviso), { borderColor: pintadoDoAviso.borda }]}>
-          <Texto numerico style={estilos.textoDoAviso} cor={cores.texto} accessibilityLiveRegion="polite">{avisoDasReps}</Texto>
-        </View>
-      ) : null}
       {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
     </CartaoDaSerie>
   );
 }
 
-/** Abaixo disto (em px) a linha da série feita mostra só o lápis do "Editar" (320 a 360 px de tela). */
-const LINHA_ESTREITA = 340;
+/** Abaixo desta largura (em px) a linha dos campos mostra só o ✓ do "Salvar" (320 px de tela). */
+const LINHA_ESTREITA = 300;
 
 const estilos = StyleSheet.create({
-  // A meta é o que o aluno procura no cartão (C05, 08/12): no tamanho das repetições da `MetaAoLado`, maior que o "Série N",
-  // centralizada logo acima dos campos (14/12).
-  meta: { fontFamily: fontes.semi, fontSize: 20, lineHeight: 26, textAlign: 'center' },
+  // Eixo único: título à esquerda, a meta tabular à direita na mesma linha (quebra só quando não cabe).
+  cabecalho: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },
+  cabecalhoEsq: { flexShrink: 1, minWidth: 0 },
+  meta: { marginLeft: 'auto', fontFamily: fontes.semi, fontSize: 14, lineHeight: 20, textAlign: 'right', flexShrink: 1 },
   linhaFeita: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  resumo: { flex: 1, minWidth: 0, fontFamily: fontes.negrito, fontSize: 20, lineHeight: 26 },
+  corpoDaFeita: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.25) },
+  resumo: { marginLeft: 'auto', fontFamily: fontes.negrito, fontSize: 16, lineHeight: 22, textAlign: 'right' },
   tecnica: { gap: espaco(1), alignItems: 'flex-start' },
   tecnicaTexto: { fontFamily: fontes.semi },
-  // As três caixas no topo: a legenda "sugerido" embaixo de uma não desalinha as outras.
-  linhaDosCampos: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  linhaDosCampos: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   peso: { flex: 1, minWidth: 0 },
   semPeso: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center' },
   // Carga e reps dividem o espaço por igual (pedido de 02/12); o ✓ fica com os 52 px dele.
   reps: { flex: 1, minWidth: 0 },
-  // Legendas sob as caixas, centradas na altura dos botões rápidos (a mesma linha de base nas duas colunas).
-  linhaDasLegendas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginTop: -espaco(0.5) },
-  comRapidas: { minHeight: ALVO_TOQUE },
-  legendaDasReps: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  vagaDoCheck: { width: 52 },
-  linhaDaEdicao: { alignItems: 'flex-end' },
-  aviso: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
-  textoDoAviso: { fontFamily: fontes.semi },
+  rodape: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: espaco(1), borderTopWidth: 1, paddingTop: espaco(1) },
+  rodapeEsq: { flexShrink: 1, minWidth: 0 },
+  rodapeDir: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espaco(1) },
 });

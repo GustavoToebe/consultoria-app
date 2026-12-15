@@ -12,6 +12,7 @@ import { CartaoSerieDeCardio } from '../CartaoSerieDeCardio';
 jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
+jest.mock('@rn-primitives/portal', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('@rn-primitives/label', () => jest.requireActual('../primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('../MarcarSerie', () => ({ MarcarSerie: () => null }));
 jest.mock('../../ui/Botao', () => {

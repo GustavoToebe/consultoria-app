@@ -108,8 +108,10 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await folha.getByRole('link', { name: /Remada fictícia/ }).click();
       await expect(folha.getByText(/Exercício 1 de 1/)).toBeVisible();
 
+      // Sanfona (15/12): só a série 1 aberta tem o ✓; a 2 é a linha fechada.
       const marcas = folha.getByRole('checkbox');
-      await expect(marcas).toHaveCount(2);
+      await expect(marcas).toHaveCount(1);
+      await expect(folha.getByRole('button', { name: /^Série 2, .*abrir para registrar$/ })).toBeVisible();
       const primeira = marcas.first();
       await expect(primeira).toBeDisabled();
       await primeira.click({ force: true });
@@ -288,8 +290,10 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
     await sobre.click();
     await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
+    // Sanfona (15/12): só a série 1 aberta tem o ✓; a 2 é a linha fechada.
     const marcas = folha.getByRole('checkbox');
-    await expect(marcas).toHaveCount(2);
+    await expect(marcas).toHaveCount(1);
+    await expect(folha.getByRole('button', { name: /^Série 2, .*abrir para registrar$/ })).toBeVisible();
     await expect(marcas.first()).toBeDisabled();
     // Nada de carga que ninguém escreveu: o campo da carga começa vazio.
     await expect(folha.getByText(/\d+(,\d+)? kg/)).toHaveCount(0);

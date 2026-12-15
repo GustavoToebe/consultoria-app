@@ -1,6 +1,6 @@
 import { History } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { progressoAluno } from '../api/rotas';
 import type { AnteriorDoExercicio, ExercicioPlano, UltimaCarga } from '../api/tipos';
@@ -22,10 +22,14 @@ import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha } from '../ui/Folha';
 import { GraficoLinha } from '../ui/GraficoLinha';
+import { IconeBotao } from '../ui/IconeBotao';
 import { larguraDaData } from '../ui/larguraDaData';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useCarregar } from '../ui/useCarregar';
+
+/** Abaixo desta largura de janela o Histórico da faixa das séries vira só o ícone (nome acessível e alvo de 44 px mantidos). */
+const LARGURA_DO_ICONE_SO = 430;
 
 /** Datas mostradas antes de "Ver todos os registros" (as mesmas do Progresso). */
 const DATAS_RECENTES = 5;
@@ -44,12 +48,18 @@ export function HistoricoDoExercicio(p: {
 }) {
   const [aberta, setAberta] = useState(false);
   const naPrevia = useEmPrevia();
+  // Celular estreito (360/390): "Séries X de Y feitas" + "kg | Placas" + Histórico numa linha só pede o Histórico só como ícone.
+  const soIcone = useWindowDimensions().width < LARGURA_DO_ICONE_SO;
   if (!temHistorico(p.exercicio, p.cardio)) return null;
   // "Ver como o aluno": o histórico é do aparelho e da conta do aluno; o botão fica no lugar, desabilitado.
   if (naPrevia) return <BotaoNaPrevia rotulo="Histórico" rotuloAcessivel={`Histórico de ${p.exercicio.nome}`} tipo="fantasma" Icone={History} />;
   return (
     <>
-      <Botao rotulo="Histórico" rotuloAcessivel={`Histórico de ${p.exercicio.nome}`} tipo="fantasma" Icone={History} aoTocar={() => setAberta(true)} />
+      {soIcone ? (
+        <IconeBotao Icone={History} rotulo={`Histórico de ${p.exercicio.nome}`} aoTocar={() => setAberta(true)} />
+      ) : (
+        <Botao rotulo="Histórico" rotuloAcessivel={`Histórico de ${p.exercicio.nome}`} tipo="fantasma" Icone={History} aoTocar={() => setAberta(true)} />
+      )}
       {aberta ? (
         <Folha visivel titulo="Histórico" aoFechar={() => setAberta(false)}>
           <ConteudoDoHistorico {...p} />

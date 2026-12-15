@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { AnterioresDoPacote, PainelAluno, ProgressoPonto, RecordesDoPacote, Sessao } from '../src/api/tipos';
 import { ALUNO, sessao, simularApi } from './api-falsa';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 
 /**
  * Exercício do aluno na web larga (27/11, contêiner do treinador; `aluno/exercicio/colunasDoExercicio`): com espaço, o
@@ -44,6 +44,8 @@ const ANTERIORES: AnterioresDoPacote = {
 const PASTA = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
 
 const marcar = (page: Page) => page.getByRole('checkbox', { name: /^Marcar série \d como feita/ });
+/** O cartão de cada série (aberta, fechada ou feita): na sanfona só a aberta tem o ✓, então posição e contagem vêm do cartão. */
+const cartoes = (page: Page) => page.locator('[data-testid^="serie-"]:not([data-testid$="-faixa"])');
 const apoio = (page: Page) => page.getByRole('complementary', { name: 'Sobre o exercício' });
 const extras = (page: Page) => page.getByRole('complementary', { name: 'Próximo exercício e histórico' });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
@@ -75,7 +77,7 @@ async function abrir(page: Page, largura: number, opcoes: Opcoes = {}) {
   });
   await page.goto(`/aluno/sessao/lay/${exercicio}?data=2026-10-19`);
   await expect(page.getByRole('heading', { level: 1, name: titulo })).toBeVisible();
-  await expect(marcar(page)).toHaveCount(series);
+  await expect(cartoes(page)).toHaveCount(series);
   return api;
 }
 
@@ -149,7 +151,7 @@ for (const { largura, apoio: larguraDoApoio, terceira } of CASOS) {
     await expect(page.getByRole('button', { name: 'Como fazer Remada curvada de teste' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Vídeo de Remada curvada de teste' })).toHaveCount(0);
     // As séries: uma coluna, na ordem, à direita do exercício.
-    const series = await Promise.all((await marcar(page).all()).map(caixa));
+    const series = await Promise.all((await cartoes(page).all()).map(caixa));
     expect(new Set(series.map((s) => Math.round(s.x))).size).toBe(1);
     for (let i = 1; i < series.length; i++) expect(series[i].y).toBeGreaterThan(series[i - 1].y);
     const coluna = await caixa(page.getByRole('heading', { name: /^Séries 0 de 6 feitas/ }));
@@ -232,7 +234,7 @@ test('3440 × 1440: rolando até o fim das séries, o exercício e a 3ª coluna 
   await abrir(page, 3440, { altura: 1440 });
   await expect(extras(page)).toBeVisible();
   const lista = page.getByRole('button', { name: 'Lista do dia' });
-  const serie = await caixa(marcar(page).first());
+  const serie = await caixa(cartoes(page).first());
   await page.mouse.move(serie.x, serie.y);
   await page.mouse.wheel(0, 20_000);
   await expect(lista).toBeInViewport();
@@ -244,7 +246,7 @@ test('1280 × 720: o exercício fica fixo ao rolar pelas séries', async ({ page
   await abrir(page, 1280, { altura: 720 });
   // O primeiro desenho é o empilhado: as séries são remontadas em colunas na primeira medida (falha de 30/11: "Element is not attached").
   await expect.poll(async () => Math.round((await caixa(apoio(page))).width)).toBe(380);
-  const quinta = marcar(page).nth(4);
+  const quinta = cartoes(page).nth(4);
   await quinta.scrollIntoViewIfNeeded();
   await expect(quinta).toBeInViewport();
   await expect(apoio(page).getByRole('heading', { level: 1, name: 'Remada curvada de teste' })).toBeInViewport();
@@ -256,7 +258,7 @@ for (const [largura, altura] of [[1280, 720], [1366, 640]]) {
     await abrir(page, largura, { altura });
     // Rola até o fim de verdade (a roda sobre as séries), não só até o botão aparecer.
     const lista = page.getByRole('button', { name: 'Lista do dia' });
-    const serie = await caixa(marcar(page).first());
+    const serie = await caixa(cartoes(page).first());
     await page.mouse.move(serie.x, serie.y);
     await page.mouse.wheel(0, 20_000);
     await expect(lista).toBeInViewport({ ratio: 1 });
@@ -278,10 +280,106 @@ for (const caso of [{ largura: 390, menu: '' }, { largura: 1024, menu: 'aberto' 
     await expect(page.getByRole('dialog').getByText('Tronco firme e cotovelos junto ao corpo.')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const series = await Promise.all((await marcar(page).all()).map(caixa));
+    const series = await Promise.all((await cartoes(page).all()).map(caixa));
     expect(new Set(series.map((s) => Math.round(s.x))).size).toBe(1);
     await expect(page.getByRole('button', { name: /^Anterior: / })).toHaveCount(1);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+/**
+ * Sanfona das séries (15/12; `aluno/LinhaDaSerie`, `LinhaFechadaDaSerie`): só a aberta (a primeira não feita ou a pendente
+ * tocada) tem campos; as outras pendentes são uma linha fechada (`aria-expanded` falso) e a feita fecha numa linha com o
+ * resumo, o lápis e o ✓. O bloco da carga de trabalho é outra sanfona, independente da série aberta.
+ */
+test.describe('sanfona das séries', () => {
+  const campoDaCarga = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
+  const campoDasReps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });
+  const ok = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
+
+  test('390: as pendentes fora de foco não têm campos e abrem ao toque, fechando a anterior', async ({ page }) => {
+    await abrir(page, 390);
+    // Só a série 1 (a primeira não feita) tem campos e ✓; as outras cinco são linhas fechadas.
+    await expect(marcar(page)).toHaveCount(1);
+    await expect(campoDaCarga(page, 1)).toBeVisible();
+    for (const n of [2, 3, 4, 5, 6]) {
+      await expect(campoDaCarga(page, n)).toHaveCount(0);
+      await expect(linhaFechada(page, n)).toHaveAttribute('aria-expanded', 'false');
+    }
+    await expect(linhaFechada(page, 1)).toHaveCount(0);
+    // O toque na 4 abre a 4 e fecha a 1, que vira linha fechada.
+    await linhaFechada(page, 4).click();
+    await expect(campoDaCarga(page, 4)).toBeVisible();
+    await expect(campoDasReps(page, 4)).toBeVisible();
+    await expect(ok(page, 4)).toBeVisible();
+    await expect(campoDaCarga(page, 1)).toHaveCount(0);
+    await expect(linhaFechada(page, 1)).toBeVisible();
+    await expect(linhaFechada(page, 4)).toHaveCount(0);
+    await expect(marcar(page)).toHaveCount(1);
+  });
+
+  test('390: marcar a aberta fora de ordem devolve a sanfona à primeira não feita', async ({ page }) => {
+    await abrir(page, 390);
+    await linhaFechada(page, 3).click();
+    await campoDaCarga(page, 3).fill('60');
+    await campoDasReps(page, 3).fill('8');
+    await ok(page, 3).click();
+    // A 3 fecha feita (resumo, lápis e ✓ marcado) e a aberta volta a ser a 1; a 2 continua fechada.
+    await expect(ok(page, 3)).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Editar série 3', exact: true })).toBeVisible();
+    await expect(campoDaCarga(page, 3)).toHaveCount(0);
+    await expect(campoDaCarga(page, 1)).toBeVisible();
+    await expect(linhaFechada(page, 2)).toBeVisible();
+    await expect(linhaFechada(page, 1)).toHaveCount(0);
+  });
+
+  test('390: a série feita fecha numa linha com o resumo, Editar e o ✓; Editar abre com "Editando", Salvar e Cancelar', async ({ page }) => {
+    await abrir(page, 390);
+    const cartao = page.getByTestId('serie-meio-s1');
+    await campoDaCarga(page, 1).fill('60');
+    await campoDasReps(page, 1).fill('8');
+    await ok(page, 1).click();
+    await expect(cartao.getByLabel('Série 1 feita: 60 kg × 8', { exact: true })).toBeVisible();
+    await expect(cartao.getByRole('button', { name: 'Editar série 1', exact: true })).toBeVisible();
+    await expect(cartao.getByRole('checkbox', { name: /^Marcar série 1 como feita/ })).toBeChecked();
+    await expect(campoDaCarga(page, 1)).toHaveCount(0);
+    // Sem o selo "Feita" na linha fechada (o ✓ verde já diz) e a 2 virou a aberta.
+    await expect(cartao.getByText('Feita', { exact: true })).toHaveCount(0);
+    await expect(campoDaCarga(page, 2)).toBeVisible();
+    // Editar: os campos voltam com o selo "Editando"; o ✓ vira "Salvar" e o rodapé traz o "Cancelar".
+    await cartao.getByRole('button', { name: 'Editar série 1', exact: true }).click();
+    await expect(cartao.getByText('Editando', { exact: true })).toBeVisible();
+    await expect(campoDaCarga(page, 1)).toHaveValue('60');
+    const salvar = cartao.getByRole('button', { name: 'Salvar série 1', exact: true });
+    await expect(salvar).toHaveText('Salvar');
+    await expect(page.getByTestId('rodape-da-serie-1').getByRole('button', { name: 'Cancelar edição da série 1', exact: true })).toBeVisible();
+    await expect(cartao.getByRole('checkbox')).toHaveCount(0);
+    await salvar.click();
+    await expect(cartao.getByLabel('Série 1 feita: 60 kg × 8', { exact: true })).toBeVisible();
+    await expect(cartao.getByText('Editando', { exact: true })).toHaveCount(0);
+  });
+
+  test('390: o bloco da carga de trabalho minimiza e reabre sem mexer na série aberta', async ({ page }) => {
+    await abrir(page, 390);
+    // Sem registro anterior o bloco nasce aberto, mas já pode minimizar.
+    const cargaDeHoje = page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true });
+    await expect(cargaDeHoje).toBeVisible();
+    await page.getByRole('button', { name: 'Minimizar a carga de trabalho de hoje', exact: true }).click();
+    const minimizado = page.getByRole('button', { name: /^Carga de trabalho de hoje, .*expandir para alterar$/ });
+    await expect(minimizado).toHaveAttribute('aria-expanded', 'false');
+    await expect(minimizado).toHaveAccessibleName(/sem registro anterior/);
+    await expect(cargaDeHoje).toHaveCount(0);
+    // Abrir outra série não reabre o bloco.
+    await linhaFechada(page, 2).click();
+    await expect(campoDaCarga(page, 2)).toBeVisible();
+    await expect(minimizado).toBeVisible();
+    await expect(cargaDeHoje).toHaveCount(0);
+    // Reabrir o bloco não fecha a série 2.
+    await minimizado.click();
+    await expect(cargaDeHoje).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Minimizar a carga de trabalho de hoje', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    await expect(campoDaCarga(page, 2)).toBeVisible();
+    await expect(linhaFechada(page, 1)).toBeVisible();
+  });
+});

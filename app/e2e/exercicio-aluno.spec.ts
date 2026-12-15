@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { fixarHoje, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
+import { abrirSerie, fixarHoje, sessaoComTecnicas, sessaoDeAlunoComTreino } from './aluno';
 import { json, simularApi } from './api-falsa';
 import type { RegistroEnvio } from '../src/api/tipos';
 
@@ -31,7 +31,9 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Rest-pause: etapa inicial feita (liga a pausa antes do rest-pause), rest-pause não feito, concluir.
+  // Rest-pause: etapa inicial feita (liga a pausa antes do rest-pause), rest-pause não feito, concluir. Com a série 1
+  // pendente, a 2 é uma linha fechada da sanfona (15/12): abre antes.
+  await abrirSerie(page, 2);
   const concluir2 = page.getByRole('button', { name: 'Concluir a série 2', exact: true });
   await expect(concluir2).toBeDisabled();
   // O peso da etapa nasce vazio, com a sugestão ao lado (D17); digitado, o ✓ marca direto, sem o painel.
@@ -96,7 +98,8 @@ for (const largura of [390, 1280]) test(`aluno: carga de trabalho editável, exp
   });
 
   // Cluster: o bloco 2 pede 90% da WS sobre a mesma referência (40 kg → 36 kg, só como sugestão); pausa só em respirações
-  // não tem cronômetro. Os campos nascem vazios (D17).
+  // não tem cronômetro. Os campos nascem vazios (D17). Concluída a 2, a sanfona volta à 1: abre a 3.
+  await abrirSerie(page, 3);
   await expect(page.getByText(/^Meta 2 reps · 90% da WS/)).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Peso, bloco 1 da série 3, em quilos', exact: true })).toHaveValue('');
   await expect(page.getByRole('textbox', { name: 'Peso, bloco 2 da série 3, em quilos', exact: true })).toHaveValue('');
