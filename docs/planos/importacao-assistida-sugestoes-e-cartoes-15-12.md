@@ -6,7 +6,7 @@ Pedido do Gustavo (três textos, nesta ordem), em lotes separados, cada um com c
 | --- | --- | --- | --- |
 | 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | em andamento | — |
 | 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pendente (o modal genérico é da sessão "Escolher alimento no padrão do Escolher exercício") | — |
-| 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pendente | — |
+| 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pronto, testes da área verdes | branch `front/importacao-cartoes-destino` |
 | 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pendente | — |
 
 ## 1A: como a sugestão era calculada (antes)
@@ -37,3 +37,18 @@ polia…" casava com "Abdução de quadril na polia" só pelo "polia"; "Bíceps 
 Testes: `ConfiancaDaSugestaoTest` (os três exemplos reais e mais de 20 variações de exercício e alimento: a sugestão é
 do movimento certo ou não há sugestão), os que já existiam em `AlimentosDaImportacaoTest` e
 `ImportacaoAssistidaServiceTest`, e o jest de `dominio/importacaoAssistida`.
+
+## 2: cartões de destino
+
+- A linha "O que vai ser gravado" sai de `gravadoNoDestino`, que usa `conteudoGravavel`, a mesma regra que a barra da
+  gravação (`resumoDaBarraDeGravacao`) usa para contar treinos e dietas. Peso sem data não conta, porque a gravação não
+  o grava. O modelo só leva treino ("Semana de Treino") e dieta, nunca peso.
+- O rádio é a camada do cartão inteiro, e o "Abrir a ficha ↗" (outra aba na web) fica por cima dela. Os cartões de
+  uma linha têm a mesma altura, e a última linha fica no pé. Cabendo, ficam todos numa linha; senão, 2 por linha; senão,
+  1 (`colunasDosDestinos`).
+- A descrição do aluno parecido virou "Parecido pelo mesmo nome/e-mail", e a do Ignorar "Pula este aluno nesta
+  importação.", porque a terceira linha já diz o que é gravado.
+
+Testes: jest de `dominio/importacaoAssistida` e e2e "cartões de destino (15/12)" em `importacao-assistida.spec.ts`
+(texto por destino, link na linha da descrição, contagem da barra, mesma altura e guarda "sem faixa vazia" em 1280,
+1366, 1920, 2560 e 3440).
