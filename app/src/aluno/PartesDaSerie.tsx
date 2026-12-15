@@ -5,7 +5,8 @@ import { partesDaDica } from '../dominio/dicaDeCarga';
 import { textoDoRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { useCorDaSerie } from '../ui/CamadaDaSerie';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
@@ -25,8 +26,10 @@ import { TipoDaSerieComExplicacao } from './TipoDaSerieComExplicacao';
  * "Não feita" (série sem registro não tem selo). Com recorde, a medalha e o selo "Recorde" em violeta (indicador de recorde,
  * `cores-de-destaque.md` D6; o "Feita" continua verde).
  * "Feita" só é verde na série que a pessoa acabou de marcar (`agora`); a que já estava feita leva o selo neutro.
+ * `compacto` (a linha fechada da sanfona, que é toda um botão): o tipo é só o selo, sem o ⓘ, e a técnica não aparece (botão
+ * dentro de botão); `editando` põe o selo "Editando" na cor de ação (a série feita aberta para corrigir).
  */
-export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, agora = false }: {
+export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, agora = false, compacto = false, editando = false }: {
   numero: number;
   tipo: SeloDaSerie | null;
   tecnica: SeloDaSerie | null;
@@ -35,7 +38,10 @@ export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, ag
   registro: 'FEITA' | 'NAO_FEITA' | null;
   /** Marcada agora, com a tela aberta (`useMarcadoAgora`). */
   agora?: boolean;
+  compacto?: boolean;
+  editando?: boolean;
 }) {
+  const { cores } = useTema();
   const { violeta } = useDestaques();
   const unidade = useUnidadeDeCarga();
   const comRecorde = !!recordes?.length;
@@ -51,17 +57,24 @@ export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, ag
         {tipo ? (
           <>
             <Texto variante="bloco" accessibilityElementsHidden importantForAccessibility="no">·</Texto>
-            <TipoDaSerieComExplicacao nome={tipo.nome} explicacao={tipo.explicacao} numero={numero} cor={tipo.cor} />
+            {compacto ? <SeloDoTipo tipo={tipo} /> : <TipoDaSerieComExplicacao nome={tipo.nome} explicacao={tipo.explicacao} numero={numero} cor={tipo.cor} />}
           </>
         ) : null}
       </View>
-      {tecnica ? <SeloComExplicacao nome={tecnica.nome} explicacao={tecnica.explicacao} rotuloAcessivel={`Explicação de ${tecnica.nome}, série ${numero}`} /> : null}
+      {tecnica && !compacto ? <SeloComExplicacao nome={tecnica.nome} explicacao={tecnica.explicacao} rotuloAcessivel={`Explicação de ${tecnica.nome}, série ${numero}`} /> : null}
       {/* O Selo se alinha ao topo (alignSelf); a caixa o centraliza na linha do título. */}
       {comRecorde ? <View><Selo texto="Recorde" categoria={{ cor: violeta.cor, fundo: violeta.fundo }} /></View> : null}
-      {registro === 'FEITA' ? <View><Selo texto="Feita" tipo={agora ? 'sucesso' : 'neutro'} Icone={Check} /></View> : null}
+      {editando ? <View><Selo texto="Editando" categoria={{ cor: cores.sobreAcao, fundo: cores.acao }} /></View> : null}
+      {registro === 'FEITA' && !editando ? <View><Selo texto="Feita" tipo={agora ? 'sucesso' : 'neutro'} Icone={Check} /></View> : null}
       {registro === 'NAO_FEITA' ? <View><Selo texto="Não feita" tipo="neutro" /></View> : null}
     </View>
   );
+}
+
+/** O tipo da série só como selo (sem a explicação): a linha fechada da sanfona. No modo "Cor de ação" fica neutro, lido pelo nome. */
+export function SeloDoTipo({ tipo }: { tipo: SeloDaSerie }) {
+  const tom = useCorDaSerie(tipo.cor).categoria;
+  return <View><Selo texto={tipo.nome} categoria={tom ? { cor: tom.cor, fundo: tom.fundo } : undefined} pilula={!tom} /></View>;
 }
 
 /** Os três botões da linha de ações do exercício (Vídeo, Como fazer, Descanso) cabem numa linha em 390 px só sem ícone e com 8 px de respiro. */
@@ -130,12 +143,12 @@ export function DicaDoCampo({ dica, origem, numero, de }: { dica: string; origem
   );
 }
 
-/** "Último registro 60 kg × 8": a mesma série da última vez ("—" = não casou com nenhuma ou não foi feita). */
+/** "Último: 60 kg × 8": a mesma série da última vez ("—" = não casou com nenhuma ou não foi feita: "Sem registro anterior"). */
 export function LinhaDoUltimoRegistro({ texto, numero }: { texto: string; numero: number }) {
+  const sem = texto === '—';
   return (
-    <View style={estilos.linha} accessible accessibilityLabel={`Série ${numero} da última vez: ${texto === '—' ? 'sem registro' : texto}`}>
-      <Texto variante="pequeno" style={estilos.rotuloDaLinha}>Último registro</Texto>
-      <Texto numerico variante="pequeno">{texto}</Texto>
+    <View style={estilos.linha} accessible accessibilityLabel={`Série ${numero} da última vez: ${sem ? 'sem registro' : texto}`}>
+      <Texto numerico variante="pequeno">{sem ? 'Sem registro anterior' : `Último: ${texto}`}</Texto>
     </View>
   );
 }
@@ -146,10 +159,11 @@ export function RotuloDeHoje() {
 }
 
 /**
- * Botão da linha da série com a altura e o raio do ✓ (52 px, `RAIO`; 14/12): "Editar" (lápis e, com espaço, o texto) e o
- * "Salvar" da edição (✓ de 52 × 52, botão e não caixa de marcar: salvar nunca desmarca). `forte` pinta como o ✓ pronto.
+ * Botão da linha da série com a altura e o raio do ✓ (52 px, `RAIO_CONTROLE`; 14/12): "Editar" (lápis e, com espaço, o texto) e
+ * o "Salvar" da edição (✓ e, com espaço, o texto; botão e não caixa de marcar: salvar nunca desmarca). `forte` pinta como o ✓
+ * pronto (cor de ação). `compacto` = 44 px, o do ✓ da linha fechada.
  */
-export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = false, desabilitado = false }: {
+export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = false, desabilitado = false, compacto = false }: {
   rotuloAcessivel: string;
   aoTocar: () => void;
   Icone: LucideIcon;
@@ -157,9 +171,10 @@ export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = f
   texto?: string;
   forte?: boolean;
   desabilitado?: boolean;
+  compacto?: boolean;
 }) {
   const { cores } = useTema();
-  const c = forte || desabilitado ? coresDoMarcarSerie(cores, desabilitado ? 'INCOMPLETA' : 'PRONTA') : { fundo: cores.campo, borda: cores.bordaCampo, icone: cores.texto, tracejado: false };
+  const c = forte || desabilitado ? coresDoMarcarSerie(cores, desabilitado ? 'INCOMPLETA' : 'PRONTA') : { fundo: cores.campo, borda: cores.bordaCampo, icone: cores.texto };
   return (
     <Pressable
       accessibilityRole="button"
@@ -167,31 +182,39 @@ export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = f
       accessibilityState={{ disabled: desabilitado }}
       disabled={desabilitado}
       onPress={aoTocar}
-      style={({ pressed }) => [estilos.botaoDaSerie, texto ? estilos.comTexto : null, { backgroundColor: c.fundo, borderColor: c.borda, borderStyle: c.tracejado ? 'dashed' : 'solid', opacity: pressed && !desabilitado ? 0.85 : 1 }]}>
-      <Icone size={texto ? 20 : 26} color={c.icone} strokeWidth={texto ? 2 : 3} />
+      style={({ pressed }) => [estilos.botaoDaSerie, compacto ? estilos.botaoCompacto : null, texto ? estilos.comTexto : null, { backgroundColor: c.fundo, borderColor: c.borda, opacity: pressed && !desabilitado ? 0.85 : 1 }]}>
+      <Icone size={texto || compacto ? 20 : 26} color={c.icone} strokeWidth={texto || compacto ? 2 : 3} />
       {texto ? <Texto style={estilos.textoDoBotao} cor={c.icone}>{texto}</Texto> : null}
     </Pressable>
   );
 }
 
 /**
- * Repetições com um toque (14/12): um botão por número de `repsRapidas` ("3" e "6"). O toque só preenche o campo; quem
- * marca é o ✓. Na prévia do treinador preenchem como o digitar (só na memória da prévia); o ✓ continua desabilitado.
+ * Repetições com um toque (14/12): um chip por número de `repsRapidas` ("3 reps" e "6 reps"), compacto (32 px, `RAIO_CONTROLE`,
+ * com `hitSlop` até o alvo de 44) para caber no rodapé do cartão aberto. O toque só preenche o campo; quem marca é o ✓. O que
+ * está no campo acende com a borda de ação (`selecionado`). Na prévia do treinador preenchem como o digitar (só na memória da
+ * prévia); o ✓ continua desabilitado.
  */
-export function RepsRapidas({ numeros, numero, aoEscolher }: { numeros: number[]; numero: number; aoEscolher: (n: number) => void }) {
+export function RepsRapidas({ numeros, numero, aoEscolher, selecionado = null }: { numeros: number[]; numero: number; aoEscolher: (n: number) => void; selecionado?: number | null }) {
   const { cores } = useTema();
   return (
     <View style={estilos.rapidas}>
-      {numeros.map((n) => (
-        <Pressable
-          key={n}
-          accessibilityRole="button"
-          accessibilityLabel={`Preencher ${n} repetições na série ${numero}`}
-          onPress={() => aoEscolher(n)}
-          style={({ pressed }) => [estilos.rapida, { backgroundColor: cores.campo, borderColor: cores.bordaCampo, opacity: pressed ? 0.85 : 1 }]}>
-          <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{String(n)}</Texto>
-        </Pressable>
-      ))}
+      {numeros.map((n) => {
+        const ligado = selecionado === n;
+        return (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={`Preencher ${n} repetições na série ${numero}`}
+            aria-pressed={ligado}
+            accessibilityState={{ selected: ligado }}
+            hitSlop={6}
+            onPress={() => aoEscolher(n)}
+            style={({ pressed }) => [estilos.rapida, { backgroundColor: cores.campo, borderColor: ligado ? cores.acao : cores.bordaCampo, borderWidth: ligado ? 1.5 : 1, opacity: pressed ? 0.85 : 1 }]}>
+            <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{`${n} reps`}</Texto>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -201,16 +224,16 @@ const estilos = StyleSheet.create({
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 1 },
   meta: { borderRadius: RAIO, borderLeftWidth: 3, paddingVertical: espaco(1), paddingHorizontal: espaco(1.25), gap: 2 },
   linha: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.75), flexWrap: 'wrap' },
-  rotuloDaLinha: { fontFamily: fontes.semi },
   hoje: { marginTop: espaco(0.5) },
   metaAoLado: { borderRadius: RAIO, borderLeftWidth: 3, paddingVertical: espaco(0.75), paddingHorizontal: espaco(1), gap: 2, justifyContent: 'center', minHeight: 52 },
   repsDaMeta: { fontFamily: fontes.semi, fontSize: 20, lineHeight: 26 },
   dica: { gap: 2 },
   textoDaDica: { fontFamily: fontes.semi },
-  botaoDaSerie: { minWidth: 52, height: 52, borderWidth: 2, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
+  botaoDaSerie: { minWidth: 52, height: 52, borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
+  botaoCompacto: { minWidth: 44, height: 44 },
   comTexto: { flexDirection: 'row', gap: espaco(0.75), paddingHorizontal: espaco(1.5) },
   textoDoBotao: { fontFamily: fontes.semi },
   rapidas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  rapida: { minWidth: ALVO_TOQUE, height: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
-  textoDaRapida: { fontFamily: fontes.semi, fontSize: 18, lineHeight: 24 },
+  rapida: { height: 32, paddingHorizontal: espaco(1.25), borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
+  textoDaRapida: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
 });

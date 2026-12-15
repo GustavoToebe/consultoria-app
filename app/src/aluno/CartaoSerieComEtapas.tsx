@@ -31,6 +31,7 @@ import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { Texto } from '../ui/Texto';
 import { CartaoDaSerie } from './CartaoDaSerie';
+import { LinhaFechadaDaSerie } from './LinhaFechadaDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
 import { PainelDoCheck } from './PainelDoCheck';
 import { CabecalhoDaSerie, DicaDoCampo, LinhaDoUltimoRegistro, MetaDaSerie, RotuloDeHoje } from './PartesDaSerie';
@@ -62,8 +63,10 @@ interface Props {
   aoCancelarPausa?: (origem: string) => void;
   /** O que foi feito nesta série da última vez ("40 kg × 4+4+2" ou "—"); nulo = sem a linha (Engajamento 0.3). */
   anterior?: string | null;
-  /** A primeira série não feita do exercício: borda na cor de ação por cima da cor do tipo (`CartaoDaSerie`, 25/11). */
+  /** A série aberta da sanfona (a primeira não feita ou a que o aluno tocou): borda na cor de ação por cima da cor do tipo (`CartaoDaSerie`, 25/11). */
   ativa?: boolean;
+  /** Com ele, a série pendente fora de foco vira a linha fechada da sanfona; o toque nela passa o foco para esta série. */
+  aoAbrir?: () => void;
 }
 
 /**
@@ -136,6 +139,14 @@ export function CartaoSerieComEtapas(p: Props) {
       p.aoCancelarPausa?.(origemDaPausa(p.execucao, pausaDeAgora.cancelar));
     }
   };
+
+  if (!feita && !p.ativa && p.aoAbrir) {
+    return (
+      <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
+        <LinhaFechadaDaSerie titulo={`Série ${p.numero}`} tipo={selos.tipo} previa={estruturaDaSerie(s, p.metodologia)} aoAbrir={p.aoAbrir} />
+      </CartaoDaSerie>
+    );
+  }
 
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={!!p.ativa}>

@@ -84,15 +84,28 @@ async function montar(exercicio: ExercicioPlano, previa: boolean) {
   });
   /** Os alvos de toque com a função de toque, pelo papel. */
   const alvos = (papel: 'checkbox' | 'button') => arvore.root.findAll((n) => n.props.accessibilityRole === papel && typeof n.props.onPress === 'function');
-  return { chamadas, alvos, arvore };
+  /** As linhas fechadas da sanfona (séries pendentes fora de foco). */
+  const fechadas = () => alvos('button').filter((n) => String(n.props.accessibilityLabel).endsWith('abrir para registrar'));
+  /** Toca na linha fechada da série N: na prévia ela abre só na memória. */
+  const abrir = (n: number) => Renderer.act(async () => {
+    const alvo = fechadas().find((x) => String(x.props.accessibilityLabel).startsWith(`Série ${n},`));
+    if (!alvo) throw new Error(`Série ${n} não está fechada`);
+    alvo.props.onPress();
+  });
+  return { chamadas, alvos, fechadas, abrir, arvore };
 }
 
 describe('Ver como o aluno: o exercício em modo leitura', () => {
   it('série simples: os ✓ ficam desabilitados e tocar neles não registra nada', async () => {
     const t = await montar(simples, true);
-    const marcas = t.alvos('checkbox');
-    expect(marcas.length).toBeGreaterThanOrEqual(2);
-    for (const m of marcas) {
+    // Só a primeira abre; a segunda é uma linha fechada que se abre com o toque (só na memória da tela).
+    expect(t.fechadas()).toHaveLength(1);
+    for (const n of [1, 2]) {
+      if (n > 1) await t.abrir(n);
+      const marcas = t.alvos('checkbox');
+      expect(marcas).toHaveLength(1);
+      const [m] = marcas;
+      expect(String(m.props.accessibilityLabel)).toMatch(new RegExp(`^Marcar série ${n} como feita`));
       expect(m.props.accessibilityState).toMatchObject({ disabled: true, checked: false });
       expect(m.props.disabled).toBe(true);
       await Renderer.act(async () => m.props.onPress()); // mesmo se o toque chegasse ao onPress
@@ -125,6 +138,9 @@ describe('Ver como o aluno: o exercício em modo leitura', () => {
   it('o que está salvo no aparelho não aparece: nenhuma série sai marcada como feita', async () => {
     const t = await montar(simples, true);
     expect(t.alvos('checkbox').every((m) => m.props.accessibilityState.checked === false)).toBe(true);
+    // Feita viraria a linha resumida com "Editar série N"; aqui a 2ª segue pendente (fechada) e a 1ª, aberta.
+    expect(t.arvore.root.findAll((n) => /^Editar série/.test(String(n.props.accessibilityLabel)))).toHaveLength(0);
+    expect(t.fechadas().map((n) => String(n.props.accessibilityLabel).split(',')[0])).toEqual(['Série 2']);
   });
 
   it('sem a prévia (o aluno), o ✓ continua habilitado e registra', async () => {

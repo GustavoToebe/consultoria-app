@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { fazerSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -139,7 +139,8 @@ for (const largura of [390, 1280]) {
       await expect(gravada).toHaveCount(0);
 
       // No topo do exercício o resumo também não rola (referência na coluna das séries, que é a que rola na tela larga).
-      await resumoFixoAoRolar(page, page.getByRole('checkbox', { name: /^Marcar série 3 como feita/ }));
+      // A série 3 é uma linha fechada da sanfona (a 2 é a aberta).
+      await resumoFixoAoRolar(page, linhaFechada(page, 3));
 
       // Outra carga hoje (no fim, para não mudar as sugestões das séries acima): minimizada com o valor novo e "alterado hoje".
       await minimizada.click();
@@ -149,9 +150,9 @@ for (const largura of [390, 1280]) {
       await page.mouse.wheel(0, -2000);
       await capturar(page, 'carga-alterada', largura, tema);
 
-      // Sem registro anterior a carga de trabalho abre aberta, como antes.
+      // Sem registro anterior a carga de trabalho abre aberta, como antes (o rodapé da série aberta também pode dizê-lo).
       await page.goto('/aluno/sessao/sx/sxe2?data=2026-10-19');
-      await expect(page.getByText('Sem registro anterior', { exact: true })).toBeVisible();
+      await expect(page.getByText('Sem registro anterior', { exact: true }).first()).toBeVisible();
       await expect(page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /expandir para alterar$/ })).toHaveCount(0);
       await capturar(page, 'carga-sem-registro', largura, tema);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AnterioresDoPacote, PainelAluno, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
+import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -53,10 +53,16 @@ for (const largura of [390, 1280]) {
     const api = await abrir(page, true);
     await page.goto(EXERCICIO);
 
+    // O "Último" fica no rodapé da série aberta (sanfona, 15/12): abre uma de cada vez e volta à 1.
     await expect(anterior(page, 1, '60 kg × 10')).toBeVisible();
+    await expect(page.getByText('Último: 60 kg × 10', { exact: true })).toBeVisible();
+    await abrirSerie(page, 2);
     await expect(anterior(page, 2, '62,5 kg × 8')).toBeVisible();
-    // A terceira WS não foi feita da última vez: a linha fica, com "—".
+    // A terceira WS não foi feita da última vez: a linha fica, "Sem registro anterior".
+    await abrirSerie(page, 3);
     await expect(anterior(page, 3, 'sem registro')).toBeVisible();
+    await expect(page.getByTestId('rodape-da-serie-3').getByText('Sem registro anterior', { exact: true })).toBeVisible();
+    await abrirSerie(page, 1);
 
     // O resumo ao vivo fica no topo fixo (30/11); sem "Começar treino" nem série marcada, a duração ainda não começou.
     await expect(page.getByLabel('Duração do treino: ainda não começou', { exact: true })).toBeVisible();
@@ -127,7 +133,9 @@ test('chave desligada: sem faixa e sem coluna "Anterior"', async ({ page }) => {
   const api = await abrir(page, false);
   await page.goto(EXERCICIO);
   await expect(peso(page, 1)).toBeVisible();
-  await expect(page.getByText('Último registro', { exact: true })).toHaveCount(0);
+  // Sem o "Último: …" (ou "Sem registro anterior") no rodapé da série aberta (15/12).
+  await expect(page.getByLabel(/^Série \d+ da última vez: /)).toHaveCount(0);
+  await expect(page.getByText(/^Último: /)).toHaveCount(0);
   await expect(page.getByLabel(/^Duração do treino/)).toHaveCount(0);
   await page.goto(LISTA);
   await expect(page.getByText('0 de 3 séries · 0 de 1 exercício', { exact: true })).toBeVisible();

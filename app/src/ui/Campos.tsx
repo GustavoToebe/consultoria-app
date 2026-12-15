@@ -6,7 +6,7 @@ import { type RegraDeData, erroDaData } from '../dominio/datasValidas';
 import { dataDaTela, dataParaTela, mascaraData, numeroDaTela, numeroParaTela } from '../dominio/formatos';
 import { escalar } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { type Ancora, BotaoCalendario, Calendario } from './Calendario';
 import { Campo } from './Campo';
 import { Texto } from './Texto';
@@ -356,7 +356,7 @@ const estilos = StyleSheet.create({
   caixa: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: RAIO,
+    borderRadius: RAIO_CONTROLE,
     minHeight: 52,
   },
   caixaDestaque: { minHeight: 64, alignSelf: 'stretch', minWidth: 0, maxWidth: 320 },

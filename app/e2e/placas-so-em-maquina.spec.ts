@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
-import { sessaoFalsa } from './aluno';
+import { abrirSerie, sessaoFalsa } from './aluno';
 import { ALUNO, json, type PedidoFalso } from './api-falsa';
 import {
   diaComExercicio, ELEVACAO, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita, SUPINO, SUPINO_HALTERES, ultimoDaSerie, type OpcoesDoAluno,
@@ -279,6 +279,8 @@ test('(a) máquina sem peso informado: seletor em kg, o bloco e as séries em kg
   const api = await abrir(page, { estado: { placas: [escolha(LEG, false, null)], dias: historico(60) } });
   await page.goto(exercicio('ex-leg'));
   await expect(modo(page).getByRole('radio', { name: 'kg' })).toBeChecked();
+  // Sanfona (15/12): a WS fica fechada com o aquecimento pendente; aberta, continua aberta ao trocar o modo.
+  await abrirSerie(page, 2);
   await expect(carga(page, 2)).toBeVisible();
   await expect(minimizada(page)).toHaveAccessibleName('Carga de trabalho de hoje, 60 quilos, igual a 12 de outubro, expandir para alterar');
   await minimizada(page).click();
@@ -332,7 +334,9 @@ test('(b) peso livre, halter e peso do corpo com "em placas" guardado: sem selet
   await page.keyboard.press('Escape');
   await expect(historicoDoSupino).toHaveCount(0);
 
-  // Uma série marcada e outra só preenchida: o "Salvar treino" marca a preenchida em kg.
+  // Uma série marcada e outra só preenchida: o "Salvar treino" marca a preenchida em kg. A 2 abre antes (sanfona); marcada,
+  // a aberta volta a ser a 1.
+  await abrirSerie(page, 2);
   await carga(page, 2).fill('40');
   await reps(page, 2).fill('9');
   await marcar(page, 2).click();
@@ -371,7 +375,8 @@ test('(c) base só do último registro (62,5 kg): 13 placas apagado; abrir, foca
   await expect(baseEmPlacas(page)).toHaveValue('');
   await expect(baseEmPlacas(page)).toHaveAttribute('placeholder', '13');
   await expect(ultimoRegistro(page)).toHaveText('Último registro: 62,5 kg × 7 em 12/10');
-  // As séries em % saem dos 62,5 kg: back off de 80% = 50 kg = 10 placas.
+  // As séries em % saem dos 62,5 kg: back off de 80% = 50 kg = 10 placas (abre o back off, fechado na sanfona).
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   await focarESair(page, baseEmPlacas(page));
   await minimizar(page).click();
@@ -381,9 +386,11 @@ test('(c) base só do último registro (62,5 kg): 13 placas apagado; abrir, foca
   await page.goto(LISTA_DO_DIA);
   await page.goto(exercicio('ex-leg'));
   await minimizada(page).click();
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
 
   // Registrar a WS em placas grava a série (placas × peso), não a base.
+  await abrirSerie(page, 2);
   await placas(page, 2).fill('13');
   await reps(page, 2).fill('7');
   await marcar(page, 2).click();
@@ -417,6 +424,7 @@ test('(c) base gravada em 62,5 kg: 13 placas de verdade; abrir, focar, minimizar
   await minimizada(page).click();
   await expect(baseEmPlacas(page)).toHaveValue('13');
   await expect(ultimoRegistro(page)).toHaveText('Último registro: 12 placas × 7 em 12/10');
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   await focarESair(page, baseEmPlacas(page));
   await minimizar(page).click();
@@ -428,8 +436,10 @@ test('(c) base gravada em 62,5 kg: 13 placas de verdade; abrir, focar, minimizar
   await page.goto(exercicio('ex-leg'));
   await minimizada(page).click();
   await expect(baseEmPlacas(page)).toHaveValue('13');
+  await abrirSerie(page, 3);
   await expect(placas(page, 3)).toHaveAttribute('placeholder', '10');
   // Salvar o treino (com uma série em placas, que é outro registro) também não mexe na base.
+  await abrirSerie(page, 2);
   await placas(page, 2).fill('13');
   await reps(page, 2).fill('7');
   await marcar(page, 2).click();
@@ -491,6 +501,7 @@ test('(d) máquina em kg: o bloco em kg, − e + de 2,5 kg', async ({ page }) =>
   await expect(baseEmKg(page)).toHaveAttribute('placeholder', '62,5');
   await page.getByRole('button', { name: 'Aumentar 2,5 kg em carga de trabalho', exact: true }).click();
   await expect.poll(() => baseNoAparelho(page)).toBe(65);
+  await abrirSerie(page, 3);
   await expect(carga(page, 3)).toHaveAttribute('placeholder', '52,5');
   expect(api.errosDaPagina).toEqual([]);
 });

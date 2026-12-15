@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS, pesoDaPlacaNaoInformado, textoDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
@@ -16,20 +16,24 @@ import { FolhaPesoDaPlaca } from './FolhaPesoDaPlaca';
 type Modo = 'kg' | 'placas';
 
 /**
- * kg ⇄ placas do exercício (D5 e D7 de `docs/planos/placas-no-aluno.md`), uma vez por exercício, acima das séries: o
- * segmento "kg | Placas" (lembrado por aluno e exercício, em todos os aparelhos; as duas opções da mesma largura, sempre no
- * mesmo lugar) e, abaixo dele em placas, "placa de 5 kg · Ajustar". Enquanto o peso nunca foi informado, no lugar dessa linha fica o aviso da primeira vez com "Informar peso da placa" (D8),
- * na tela e sem bloquear nada. Trocar de modo muda só as séries ainda não feitas; as feitas mostram o que foram.
+ * kg ⇄ placas do exercício (D5 e D7 de `docs/planos/placas-no-aluno.md`), uma vez por exercício, nas duas peças que a tela
+ * do exercício põe em lugares diferentes: `seletor`, o segmento compacto "kg | Placas" (lembrado por aluno e exercício, em
+ * todos os aparelhos; sempre no mesmo lugar) que vai na faixa do título das séries, junto do Histórico; e `linha`, que
+ * aparece logo abaixo dessa faixa só em placas: "placa de 5 kg · Ajustar" ou, enquanto o peso nunca foi informado, o aviso da
+ * primeira vez com "Informar peso da placa" (D8), na tela e sem bloquear nada. Trocar de modo muda só as séries ainda não
+ * feitas; as feitas mostram o que foram. Sem `dados` (exercício fora das placas, prévia), as duas peças são nulas.
  */
-export function EscolhaDePlacas({ nome, emPlacas, pesoDaPlacaKg, definir }: {
+export function useEscolhaDePlacas(dados: {
   nome: string;
   emPlacas: boolean;
   pesoDaPlacaKg: number | null;
   definir: (mudanca: MudancaDePlacas) => Promise<ResultadoDasPlacas>;
-}) {
+} | null): { seletor: ReactNode; linha: ReactNode } {
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const [folhaAberta, setFolhaAberta] = useState(false);
+  if (!dados) return { seletor: null, linha: null };
+  const { nome, emPlacas, pesoDaPlacaKg, definir } = dados;
   const semPeso = pesoDaPlacaNaoInformado(pesoDaPlacaKg);
   const mudarModo = (modo: Modo) => {
     definir({ emPlacas: modo === 'placas' }).then(
@@ -37,19 +41,17 @@ export function EscolhaDePlacas({ nome, emPlacas, pesoDaPlacaKg, definir }: {
       () => avisar('Não foi possível trocar o modo. Tente de novo.', 'perigo'),
     );
   };
-
-  return (
+  const seletor = (
+    <Escolha<Modo>
+      compacta
+      descricao={`Registrar a carga de ${nome} em`}
+      opcoes={[{ valor: 'kg', rotulo: unidade }, { valor: 'placas', rotulo: 'Placas' }]}
+      valor={emPlacas ? 'placas' : 'kg'}
+      aoMudar={mudarModo}
+    />
+  );
+  const linha = emPlacas || folhaAberta ? (
     <View style={estilos.bloco}>
-      {/* O seletor fica sempre no mesmo lugar e na mesma largura (hotfix 02/12): o peso e o aviso vêm embaixo, nunca ao lado. */}
-      <View style={estilos.seletor}>
-        <Escolha<Modo>
-          descricao={`Registrar a carga de ${nome} em`}
-          opcoes={[{ valor: 'kg', rotulo: unidade }, { valor: 'placas', rotulo: 'Placas' }]}
-          valor={emPlacas ? 'placas' : 'kg'}
-          aoMudar={mudarModo}
-          segmentosIguais
-        />
-      </View>
       {emPlacas && !semPeso ? (
         <View style={estilos.peso}>
           <Texto numerico variante="pequeno">{textoDoPesoDaPlaca(pesoDaPlacaKg as number, 'kg')}</Texto>
@@ -68,13 +70,12 @@ export function EscolhaDePlacas({ nome, emPlacas, pesoDaPlacaKg, definir }: {
       ) : null}
       {folhaAberta ? <FolhaPesoDaPlaca nome={nome} salvo={pesoDaPlacaKg} definir={definir} aoFechar={() => setFolhaAberta(false)} /> : null}
     </View>
-  );
+  ) : null;
+  return { seletor, linha };
 }
 
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1.5) },
-  // Na largura do cartão das séries no celular; no PC não passa de 360 (duas opções de 180, sem esticar a tela toda).
-  seletor: { alignSelf: 'stretch', maxWidth: 360 },
   peso: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   acao: { alignSelf: 'flex-start', marginTop: espaco(0.5) },
 });

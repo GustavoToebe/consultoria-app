@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { Serie, Sessao } from '../src/api/tipos';
-import { sessaoFalsa } from './aluno';
+import { abrirSerie, sessaoFalsa } from './aluno';
 import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizontal, serieFeita, ultimoDaSerie } from './placasDoAluno';
 
 /**
@@ -113,17 +113,23 @@ for (const largura of [360, 390]) {
       const api = await prepararAluno(page, { largura, tema, sessoes: plano(), arredondamentoKg: 2.5, estado: { dias: historico(128) } });
       await page.goto(EXERCICIO_LEG);
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
-      await expect(carga(page, 4)).toHaveAttribute('placeholder', '102,5');
+      await expect(carga(page, 1)).toHaveAttribute('placeholder', '65');
       await capturar(page, `kg-${sufixo}`);
+      // Sanfona (15/12): só a série aberta tem a caixa; abre uma de cada vez para medir.
       for (const [n, sugerida] of [[1, '65'], [2, '95'], [3, '130'], [4, '102,5']] as const) {
+        await abrirSerie(page, n);
         await expect(carga(page, n)).toHaveAttribute('placeholder', sugerida);
+        await expect(carga(page, n)).toHaveValue('');
         await conferirCaixa(page, carga(page, n), n, `série ${n}`);
+        await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
       }
-      await expect(page.getByTestId('serie-leg-bo').getByText('sugerido', { exact: true })).toBeVisible();
-      await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
+      // A sugestão é só o placeholder: a legenda "sugerido" saiu da série (15/12).
+      await expect(page.getByText('sugerido', { exact: true })).toHaveCount(0);
       // Tocar na unidade abre o campo (07/12: a caixa de texto cobre a unidade; o toque nela cai no campo).
+      await abrirSerie(page, 1);
       await page.getByTestId('serie-leg-aq').getByText('kg', { exact: true }).click({ force: true });
       await expect(carga(page, 1)).toBeFocused();
+      await abrirSerie(page, 4);
       await carga(page, 4).fill('112,5');
       await conferirCaixa(page, carga(page, 4), 4, 'série 4 digitada');
       await reps(page, 4).fill('9');
@@ -140,11 +146,16 @@ for (const largura of [360, 390]) {
         estado: { dias: historico(57.5), placas: [{ exercicioId: LEG, emPlacas: true, pesoDaPlacaKg: 5, alteradoEm: '2026-10-18T12:00:00Z' }] },
       });
       await page.goto(EXERCICIO_LEG);
+      await capturar(page, `placas-${sufixo}`);
+      // Sanfona (15/12): só a série aberta tem a caixa; abre uma de cada vez para medir.
+      for (const n of [1, 2, 3, 4]) {
+        await abrirSerie(page, n);
+        await conferirCaixa(page, placas(page, n), n, `série ${n}`);
+        await expect(page.getByRole('button', { name: /placa na série/ })).toHaveCount(0);
+      }
+      await abrirSerie(page, 3);
       await expect(placas(page, 3)).toHaveAttribute('placeholder', '12');
       await expect(page.getByTestId('serie-leg-ws').getByText('placas', { exact: true })).toBeVisible();
-      await capturar(page, `placas-${sufixo}`);
-      for (const n of [1, 2, 3, 4]) await conferirCaixa(page, placas(page, n), n, `série ${n}`);
-      await expect(page.getByRole('button', { name: /placa na série/ })).toHaveCount(0);
       await placas(page, 3).fill('13');
       await reps(page, 3).fill('7');
       await marcar(page, 3).click();

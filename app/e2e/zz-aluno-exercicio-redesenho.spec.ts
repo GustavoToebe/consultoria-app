@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import type { PainelAluno, RegistroEnvio, Serie, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -76,12 +76,12 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     // Duração, Volume e Séries ficam no resumo ao vivo, fixo no topo (30/11), não num cartão na lista.
     await expect(page.getByTestId('resumo-ao-vivo').getByText('Volume', { exact: true })).toBeVisible();
 
-    // (A) Série 1 ativa, sugestões apagadas nos campos ("sugerido"): a progressão sugere 90 kg × 8, então o ✓ já habilita.
+    // (A) Série 1 aberta, sugestões apagadas nos campos (o placeholder; a legenda "sugerido" saiu em 15/12): a progressão sugere 90 kg × 8, então o ✓ já habilita.
     await expect(carga(page, 1)).toHaveValue('');
     await expect(carga(page, 1)).toHaveAttribute('placeholder', '90');
     await expect(reps(page, 1)).toHaveValue('');
     await expect(reps(page, 1)).toHaveAttribute('placeholder', '8');
-    await expect(page.getByText('sugerido', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('sugerido', { exact: true })).toHaveCount(0);
     await expect(marcar(page, 1)).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Próximo: Leg press de teste', exact: true })).toBeVisible();
     await capturar(page, `A-recem-aberto-390-${tema.toLowerCase()}`);
@@ -128,11 +128,12 @@ test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarre
   const { errosDaPagina, enviados } = await abrir(page, 'ESCURO', false);
   await page.goto(EXERCICIO);
   // Sem histórico não há sugestão: o ✓ espera o kg e as reps, e a série ativa diz o que falta.
-  await expect(page.getByText('Sem registro anterior', { exact: true })).toBeVisible();
+  // O bloco da carga de trabalho e o rodapé da série aberta dizem "Sem registro anterior".
+  await expect(page.getByText('Sem registro anterior', { exact: true }).first()).toBeVisible();
   await expect(marcar(page, 1)).toBeDisabled();
   // O que falta vai no nome do ✓ (a frase visível saiu em 14/12).
   await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite a carga', exact: true })).toBeDisabled();
-  // (D) Sem sugestão: ✓ tracejado e desabilitado, campos vazios com "—".
+  // (D) Sem sugestão: ✓ neutro (sem tracejado desde 15/12) e desabilitado, campos vazios com "—".
   await capturar(page, 'D-sem-historico-390-escuro');
   // D17 (01/12): a linha da série não tem −/+; o aluno digita a carga.
   await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
@@ -141,9 +142,12 @@ test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarre
   await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite as repetições', exact: true })).toBeDisabled();
   await expect(marcar(page, 1)).toBeDisabled();
   // Rascunho: o digitado sem ✓ volta depois de recarregar a página, e nada foi enviado.
+  // A série 2 está fechada na sanfona: abre antes de digitar (e de novo depois de recarregar, que volta à primeira não feita).
+  await abrirSerie(page, 2);
   await carga(page, 2).fill('85');
   await reps(page, 2).fill('7');
   await page.reload();
+  await abrirSerie(page, 2);
   await expect(carga(page, 2)).toHaveValue('85');
   await expect(reps(page, 2)).toHaveValue('7');
   expect(enviados).toEqual([]);

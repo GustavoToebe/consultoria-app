@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AnterioresDoPacote, Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
+import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -95,8 +95,12 @@ for (const largura of [390, 1280]) {
 
     // Exercício: campo em libras, dica convertida (60 kg = 132,3 lb), "Última vez" e "Anterior" também.
     await page.goto(EXERCICIO);
-    for (const n of [2, 3, 4]) await expect(pesoEm(page, n, 'libras')).toHaveValue('');
-    for (const n of [2, 3, 4]) await expect(pesoEm(page, n, 'libras')).toHaveAttribute('placeholder', '132,3');
+    // Sanfona (15/12): com o aquecimento pendente as WS ficam fechadas; abre uma de cada vez.
+    for (const n of [2, 3, 4]) {
+      await abrirSerie(page, n);
+      await expect(pesoEm(page, n, 'libras')).toHaveValue('');
+      await expect(pesoEm(page, n, 'libras')).toHaveAttribute('placeholder', '132,3');
+    }
     // Com registro anterior a carga de trabalho abre minimizada (30/11), já em libras; aberta, o "Último registro".
     await expect(page.getByText('Carga de trabalho de hoje · 132,3 lb', { exact: false })).toBeVisible();
     await expandirBase(page);
@@ -106,6 +110,7 @@ for (const largura of [390, 1280]) {
     await page.screenshot({ path: testInfo.outputPath(`lb-${largura}.png`), fullPage: true });
 
     // Digita 100 lb e marca (as reps vêm da sugestão): o servidor recebe 45,35 kg (nunca 100).
+    await abrirSerie(page, 2);
     await pesoEm(page, 2, 'libras').fill('100');
     await fazerSerie(page, 2);
     await expect(marcar(page, 2)).toBeChecked();
@@ -199,6 +204,7 @@ test('chave desligada: sem a escolha e tudo em kg, mesmo com lb salvo de antes',
   await expect(page.getByText('Unidade da carga', { exact: true })).toHaveCount(0);
 
   await page.goto(EXERCICIO);
+  await abrirSerie(page, 2);
   await expect(pesoEm(page, 2, 'quilos')).toHaveValue('');
   await expect(pesoEm(page, 2, 'quilos')).toHaveAttribute('placeholder', '60');
   await expect(page.getByText(/ lb/)).toHaveCount(0);
@@ -212,6 +218,7 @@ test('controle da chave: o mesmo lb salvo, com a chave ligada, mostra o campo em
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { chave: true, preferida: 'lb' });
   await page.goto(EXERCICIO);
+  await abrirSerie(page, 2);
   await expect(pesoEm(page, 2, 'libras')).toHaveValue('');
   await expect(pesoEm(page, 2, 'libras')).toHaveAttribute('placeholder', '132,3');
   await expect(page.getByText(/ kg/)).toHaveCount(0);

@@ -117,7 +117,7 @@ const TELAS: Record<'treino' | 'dia' | 'exercicio' | 'dieta', Peca[]> = {
   treino: [{ titulo: 'Treino' }, 'Divisões da semana', 'Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Orientações do treinador', 'Baixar PDF do treino'],
   dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Hoje · 19/10/2026', /0 de 15 séries feitas/, 'Começar treino', 'Outras datas',
     'Registrar em outro dia', /Exercício sae1/, /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
-  exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Como fazer', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
+  exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Guia', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
     'Lista do dia', /O que você digita também fica guardado no aparelho/],
   dieta: [{ titulo: 'Dieta' }, 'Água de hoje', 'Orientações', 'Observações', 'Lista de compras', 'Total do dia', 'Almoço', 'Arroz fictício', 'Baixar PDF da dieta'],
 };
@@ -315,7 +315,7 @@ const COM_RETORNO: Record<'dia' | 'ultimo', Peca[]> = {
   dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Duração', 'Volume', 'Hoje · 19/10/2026', 'Concluir treino', 'Começar treino',
     'Outras datas', /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
   // A faixa do resumo (Duração, Volume, Séries) fica no topo do exercício, antes do nome.
-  ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Como fazer', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
+  ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Guia', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
     'Anterior', 'Lista do dia', /O que você digita também fica guardado no aparelho/],
 };
 

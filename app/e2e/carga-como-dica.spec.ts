@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { AnterioresDoPacote, Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie, SessoesConcluidasResponse } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
+import { abrirSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { ALUNO, json, sessao, simularApi } from './api-falsa';
 
 /**
@@ -84,17 +84,23 @@ for (const largura of [390, 1280]) {
     await page.goto(EXERCICIO);
 
     // D1: nenhum campo de peso vem preenchido; a sugestão (60 kg × 8, progressão da última vez) fica apagada nas quatro WS.
-    for (const n of [1, 2, 3, 4, 5, 6]) await expect(peso(page, n)).toHaveValue('');
-    for (const n of [3, 4, 5, 6]) await expect(peso(page, n)).toHaveAttribute('placeholder', '60');
-    for (const n of [1, 2]) await expect(peso(page, n)).toHaveAttribute('placeholder', '—');
+    // Sanfona (15/12): só a série aberta tem campos, então abre uma de cada vez.
+    for (const [n, sugestao] of [[1, '—'], [2, '—'], [3, '60'], [4, '60'], [5, '60'], [6, '60']] as const) {
+      await abrirSerie(page, n);
+      await expect(peso(page, n)).toHaveValue('');
+      await expect(peso(page, n)).toHaveAttribute('placeholder', sugestao);
+    }
+    await abrirSerie(page, 3);
     await expect(page.getByRole('textbox', { name: 'Repetições da série 3', exact: true })).toHaveAttribute('placeholder', '8');
-    // A meta de repetições fica no cabeçalho de cada série; D6: a contagem não conta os aquecimentos.
-    await expect(page.getByText('6 a 8 reps', { exact: true })).toHaveCount(4);
+    // A meta de repetições fica no cabeçalho da série aberta e na prévia das fechadas; D6: a contagem não conta os aquecimentos.
+    await expect(page.getByText('6 a 8 reps', { exact: true })).toHaveCount(1);
+    for (const n of [4, 5, 6]) await expect(linhaFechada(page, n)).toHaveAccessibleName(/~60 kg · 6 a 8 reps/);
     await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
     await semEstourar(page);
     await page.screenshot({ path: testInfo.outputPath(`sugestao-${largura}.png`), fullPage: true });
 
     // Aquecimento sem sugestão: o ✓ espera o kg e as reps; marcado, não entra na contagem.
+    await abrirSerie(page, 1);
     await expect(marcar(page, 1)).toBeDisabled();
     await peso(page, 1).fill('20');
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('12');
@@ -126,14 +132,20 @@ test('chave do retorno ligada: a sugestão continua a mesma (última carga), e o
   await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), ALUNO.id);
   const api = await abrir(page, true);
   await page.goto(EXERCICIO);
-  for (const n of [3, 4, 5, 6]) await expect(peso(page, n)).toHaveAttribute('placeholder', '60');
+  // Sanfona (15/12): abre uma série de cada vez; o "Último" fica no rodapé da aberta.
+  for (const n of [4, 5, 6, 3]) {
+    await abrirSerie(page, n);
+    await expect(peso(page, n)).toHaveAttribute('placeholder', '60');
+    await expect(peso(page, n)).toHaveValue('');
+  }
   await expect(page.getByLabel('Série 3 da última vez: 55 kg × 9', { exact: true })).toBeVisible();
-  for (const n of [3, 4, 5, 6]) await expect(peso(page, n)).toHaveValue('');
   await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
   await fazerSerie(page, 3);
   await page.getByText('60 kg × 8', { exact: true }).scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('feita-390-escuro.png') });
   for (const n of [4, 5, 6]) {
+    // Com os aquecimentos pendentes a sanfona volta à série 1 a cada ✓: abre a próxima WS antes de digitar.
+    await abrirSerie(page, n);
     await peso(page, n).fill('60');
     await fazerSerie(page, n);
   }
@@ -149,6 +161,7 @@ test('chave do retorno ligada: a sugestão continua a mesma (última carga), e o
 test('sem internet: o ✓ com a sugestão funciona e a série fica salva no aparelho', async ({ page }) => {
   const api = await abrir(page, false);
   await page.goto(EXERCICIO);
+  await abrirSerie(page, 3);
   await expect(peso(page, 3)).toHaveAttribute('placeholder', '60');
   await page.context().setOffline(true);
   await fazerSerie(page, 3);
@@ -172,6 +185,8 @@ test('atingiu a meta da série de trabalho: o aviso fala do passo do próximo tr
   const NO_TOPO = 'Meta de 8 repetições atingida! No próximo treino a sugestão sobe +1 kg.';
   const PASSOU = 'Passou de 8 repetições (meta atingida)! No próximo treino a sugestão sobe +1 kg.';
 
+  // A WS e o aquecimento abrem um de cada vez na sanfona (15/12).
+  await abrirSerie(page, 3);
   await reps(3).fill('8');
   await expect(page.getByText(NO_TOPO, { exact: true })).toHaveCount(1);
   await reps(3).fill('9');
@@ -179,8 +194,10 @@ test('atingiu a meta da série de trabalho: o aviso fala do passo do próximo tr
   // O aviso não escreve a carga no campo.
   await expect(peso(page, 3)).toHaveValue('');
   // Aquecimento (meta 12 a 15) não avisa, mesmo passando do máximo.
+  await abrirSerie(page, 1);
   await reps(1).fill('20');
   await expect(page.getByText(/^Passou de 15/)).toHaveCount(0);
+  await abrirSerie(page, 3);
   await reps(3).fill('7');
   await expect(page.getByText(NO_TOPO, { exact: true })).toHaveCount(0);
   await expect(page.getByText(PASSOU, { exact: true })).toHaveCount(0);
