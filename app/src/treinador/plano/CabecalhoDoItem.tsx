@@ -45,16 +45,19 @@ interface Props {
 export function CabecalhoDoItem({ titulo, contexto, resumo, contagens, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
   const { cores } = useTema();
   const Seta = aberto ? ChevronUp : ChevronDown;
+  // Sem abrir nem mover (o inspetor), as ações são poucas: o detalhe fica junto do título e elas se centralizam no bloco todo.
+  const detalheAoLado = !!detalhe && !aoAlternar && !(aoMover && total > 1);
   const textos = <>
     {contexto ? <Texto variante="pequeno" numerico>{contexto}</Texto> : null}
     <Texto variante="bloco" nivel={aoAlternar ? undefined : 3} style={estilos.titulo}>{titulo}</Texto>
     {resumo ? <Texto variante="suave" numerico>{resumo}</Texto> : null}
     {contagens ? <View style={estilos.contagens}>{contagens}</View> : null}
     {selo ? <View style={estilos.selo}><Selo texto={selo.texto} tipo={selo.tipo} /></View> : null}
+    {detalheAoLado ? <View style={estilos.contagens}>{detalhe}</View> : null}
   </>;
   const estiloDaFaixa = faixa && [estilos.faixa, { backgroundColor: cores.superficie3, borderColor: cores.borda }];
   const linha = (
-    <View style={[estilos.linha, !detalhe && estiloDaFaixa]}>
+    <View style={[estilos.linha, (!detalhe || detalheAoLado) && estiloDaFaixa]}>
       {aoAlternar ? (
         <Pressable
           accessibilityRole="button"
@@ -79,7 +82,7 @@ export function CabecalhoDoItem({ titulo, contexto, resumo, contagens, detalhe, 
   );
   // O detalhe desce para a largura toda, abaixo do título e das ações: ao lado dos 4 botões, no celular, sobravam uns
   // 150 px e o subtotal se partia em várias linhas. Fora do botão de abrir, o leitor de tela também o alcança.
-  return detalhe ? <View style={estiloDaFaixa}>{linha}<View style={estilos.detalhe}>{detalhe}</View></View> : linha;
+  return detalhe && !detalheAoLado ? <View style={estiloDaFaixa}>{linha}<View style={estilos.detalhe}>{detalhe}</View></View> : linha;
 }
 
 const estilos = StyleSheet.create({

@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
+import { barraDeSelecao } from './barra-de-selecao';
+import { modalDaCobranca } from './modal-da-cobranca';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 
 /**
@@ -127,8 +129,10 @@ test('lote com falha parcial: só as em aberto se marcam, a revisão mostra iten
   await expect(page.getByRole('button', { name: 'Desmarcar as desta página' })).toBeVisible();
   await page.screenshot({ path: `${CAPTURAS}/selecao-1280.png`, fullPage: true });
 
+  // D18: a ação principal da barra de seleção diz quantas vão; ela abre a mesma revisão de antes.
+  await expect(barraDeSelecao(page)).toContainText('3 cobranças selecionadas · R$ 450,00');
   // Revisão obrigatória: itens, total e os campos; nada sai antes da confirmação.
-  await page.getByRole('button', { name: 'Revisar pagamentos' }).click();
+  await page.getByRole('button', { name: 'Registrar pagamento (3)' }).click();
   const folha = page.getByRole('dialog', { name: 'Revisar pagamentos' });
   await expect(folha.getByText('Bruna Teste')).toBeVisible();
   await expect(folha.getByText('Caio Teste')).toBeVisible();
@@ -175,7 +179,7 @@ test('lote com falha parcial: só as em aberto se marcam, a revisão mostra iten
 test('lote: tirar da revisão atualiza o total; sem permissão de alterar não há caixa nem barra', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, estadoComCobrancas());
   await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
-  await page.getByRole('button', { name: 'Revisar pagamentos' }).click();
+  await page.getByRole('button', { name: 'Registrar pagamento (3)' }).click();
   const folha = page.getByRole('dialog', { name: 'Revisar pagamentos' });
   await folha.getByRole('button', { name: /^Tirar do lote: Caio/ }).click();
   await expect(folha.getByText('R$ 250,00')).toBeVisible();
@@ -206,7 +210,7 @@ for (const largura of [1280, 1440, 1920, 390]) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/lista-${largura}.png`, fullPage: true });
-    await page.getByRole('button', { name: 'Revisar pagamentos' }).click();
+    await page.getByRole('button', { name: 'Registrar pagamento (1)' }).click();
     await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByText('Caio Teste')).toBeVisible();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/revisao-${largura}.png` });
@@ -229,7 +233,7 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await page.getByRole('button', { name: 'Selecionar todas desta página' }).click();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/${nome}-lista-${largura}.png`, fullPage: true });
-    await page.getByRole('button', { name: 'Revisar pagamentos' }).click();
+    await page.getByRole('button', { name: 'Registrar pagamento (3)' }).click();
     await page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByRole('button', { name: 'Registrar 3 pagamentos' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Registrar 3 pagamentos' }).click();
     const resultado = page.getByRole('dialog', { name: 'Resultado do registro' });
@@ -238,13 +242,13 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await page.screenshot({ path: `${CAPTURAS}/${nome}-resultado-${largura}.png` });
     await resultado.getByRole('button', { name: 'Fechar' }).last().click();
 
-    // A folha refeita: datas, pagamento com a transação, ID no fim (encurtado na tela, inteiro no nome acessível; folha da cobrança, 23/11) e CPF mascarado.
+    // O modal (D18): as datas na linha do tempo, o bloco do pagamento, o ID encurtado (inteiro no nome acessível) e o CPF mascarado.
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
-    const folha = page.getByRole('dialog');
+    const folha = modalDaCobranca(page, 'Bruna Teste');
     await expect(folha.getByText('CPF ***.456.789-**')).toBeVisible();
     await expect(folha.getByText('123.456.789-09')).toHaveCount(0);
-    await expect(folha.getByText('Datas', { exact: true })).toBeVisible();
-    await expect(folha.getByRole('heading', { name: 'Pagamento' })).toBeVisible();
+    await expect(folha.getByLabel(/^Vencimento: /)).toBeVisible();
+    await expect(folha.getByRole('group', { name: 'Pagamento' })).toBeVisible();
     await expect(folha.getByLabel(`ID da cobrança: ${BRUNA.id}`)).toBeVisible();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/${nome}-folha-${largura}.png`, fullPage: true });

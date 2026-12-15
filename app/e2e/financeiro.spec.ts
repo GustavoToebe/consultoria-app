@@ -9,6 +9,7 @@ import { ROTULO_GERAR_MESES_ANTERIORES } from '../src/dominio/contratarNoPassado
 import { TEXTO_GENERICO_DO_INATIVAR } from '../src/dominio/saidaDoPlano';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
+import { abrirCobrar, abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
   ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
   LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
@@ -448,7 +449,9 @@ test('inadimplentes por aluno: duas vencidas são uma linha, e "Registrar pagame
   await expect(menu.getByRole('button', { name: /WhatsApp/ })).toHaveCount(0);
   await menu.getByRole('button', { name: /^Registrar pagamento/ }).click();
 
-  const folha = page.getByRole('dialog');
+  // D18: o modal da cobrança abre com a folha "Registrar pagamento" por cima (dois diálogos: cada um pelo nome).
+  await expect(page.getByRole('dialog', { name: 'Cobrança · Aluna Atrasada' })).toBeVisible();
+  const folha = page.getByRole('dialog', { name: /^Registrar pagamento/ });
   await expect(folha.getByRole('heading', { name: 'Registrar pagamento' })).toBeVisible();
   const painelAntes = pedidos.filter((p) => p.caminho === '/financeiro/painel').length;
   await folha.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
@@ -597,11 +600,13 @@ test('fluxo completo: o treinador cria o plano, contrata na ficha e dá a baixa;
 
   // 3. Baixa manual da primeira cobrança.
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const cobranca = page.getByRole('dialog');
+  // D18: o modal da cobrança (pelo nome) e o "Registrar pagamento" numa folha por cima dele.
+  const cobranca = page.getByRole('dialog', { name: `Cobrança · ${ALUNO.nome}` });
   await expect(cobranca.getByText('R$ 150,00')).toBeVisible();
   await cobranca.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
-  await cobranca.getByLabel('Observação (opcional)').fill('Pago na academia');
-  await cobranca.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
+  const baixa = page.getByRole('dialog', { name: /^Registrar pagamento/ });
+  await baixa.getByLabel('Observação (opcional)').fill('Pago na academia');
+  await baixa.getByRole('button', { name: 'Registrar pagamento', exact: true }).click();
   await expect(page.getByText('Pagamento registrado.')).toBeVisible();
   expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/baixa-manual'))?.corpo)
     .toEqual({ data: '2026-10-19', forma: 'PIX_DIRETO', observacao: 'Pago na academia', versao: 0 });
@@ -909,17 +914,23 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'CLARO'], [390, 'ESCURO'],
       { versao: 0, saida: { opcao: 'FALTAM', valorCentavos: 45_000, vencimento: '2026-10-19', cobrancasACancelar: [ID_A_VENCER_2] } },
     ]);
 
-    // Na ficha, a cobrança de saída tem o selo; a folha dela chama-se "Cobrança de saída" e não tem link de pagamento.
+    // Na ficha, a cobrança de saída tem o selo; o modal dela diz "Cobrança de saída" na origem e não tem link de pagamento.
     const daSaida = page.getByRole('button', { name: /^Abrir cobrança de saída de/ });
     await expect(daSaida).toBeVisible();
     await expect(daSaida.getByText('Saída', { exact: true })).toBeVisible();
     await daSaida.click();
-    const cobranca = page.getByRole('dialog', { name: 'Cobrança de saída' });
-    // folha da cobrança (23/11): o tipo vai na linha de origem, abaixo do nome (o selo fica só para a situação).
+    const cobranca = page.getByRole('dialog', { name: `Cobrança · ${ALUNO.nome}` });
+    // O tipo vai na linha de origem, abaixo do topo (o selo fica só para a situação).
     await expect(cobranca.getByText(/^Cobrança de saída · /)).toBeVisible();
     await expect(cobranca.getByText('R$ 450,00').first()).toBeVisible();
-    await expect(cobranca.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
     await expect(cobranca.getByRole('button', { name: 'Registrar pagamento' })).toBeVisible();
+    // D18: o link mora no "Cobrar ▾"; com o recebimento online configurado, a saída continua sem ele (só o WhatsApp e a mensagem).
+    await cobranca.getByRole('button', { name: 'Cobrar: escolher como' }).click();
+    const cobrar = page.getByRole('dialog', { name: `Cobrar ${ALUNO.nome}` });
+    await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeVisible();
+    await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento/ })).toHaveCount(0);
+    await cobrar.getByRole('button', { name: 'Fechar' }).click();
+    await expect(cobrar).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath(`folha-saida-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
     await cobranca.getByRole('button', { name: /Fechar/ }).first().click();
     // Fechar a Folha volta a entrada dela no histórico (`history.go(-1)`, assíncrono): um `goto` no meio é cancelado (ERR_ABORTED).
@@ -1247,6 +1258,8 @@ async function servirPaginaDePagamento(context: BrowserContext) {
 }
 
 const ehPedidoDeLink = (p: { metodo: string; caminho: string }) => p.metodo === 'POST' && p.caminho.endsWith('/link');
+/** A aluna das cobranças de `COBRANCA_ATRASADA`: o modal (D18) leva o nome no título. */
+const ALUNA = COBRANCA_ATRASADA.alunoNome ?? '';
 
 /** Sessão do aluno com o financeiro ligado (o `GET /aluno/financeiro` diz se o recebimento online está pronto). */
 async function sessaoDoAlunoComFinanceiro(page: Page): Promise<RespostasApi> {
@@ -1465,7 +1478,7 @@ test('Recebimento online sem permissão de alterar: só leitura, sem campos', as
   expect(errosDaPagina).toEqual([]);
 });
 
-test('cobrança em aberto: "Copiar link de pagamento" pede o link, copia e avisa', async ({ page }) => {
+test('cobrança em aberto: "Gerar link de pagamento", no "Cobrar ▾", pede o link, copia e avisa', async ({ page }) => {
   await fixarHoje(page);
   // O navegador de teste não deixa ler a área de transferência: um substituto guarda o que foi copiado.
   await page.addInitScript(() => {
@@ -1479,8 +1492,8 @@ test('cobrança em aberto: "Copiar link de pagamento" pede o link, copia e avisa
   await page.goto('/treinador/financeiro?aba=cobrancas');
 
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
-  await folha.getByRole('button', { name: 'Copiar link de pagamento' }).click();
+  const folha = modalDaCobranca(page, ALUNA);
+  await (await abrirCobrar(page, folha, ALUNA)).getByRole('button', { name: /^Gerar link de pagamento/ }).click();
 
   await expect(page.getByText('Link copiado.')).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado)).toBe(LINK_DE_PAGAMENTO);
@@ -1497,12 +1510,16 @@ test('cobrança em aberto sem recebimento configurado: sem botão de link, com o
   await page.goto('/treinador/financeiro?aba=cobrancas');
 
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
-  await expect(folha.getByText(/Configure o recebimento online/)).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
+  const folha = modalDaCobranca(page, ALUNA);
+  await expect(folha.getByRole('group', { name: 'Como cobrar' }).getByText(/Configure o recebimento online/)).toBeVisible();
+  // D18: o link mora no "Cobrar ▾"; sem recebimento configurado o item fica apagado, com o mesmo motivo, e nada é pedido.
+  const cobrar = await abrirCobrar(page, folha, ALUNA);
+  await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento, Configure o recebimento online/ })).toBeDisabled();
+  await cobrar.getByRole('button', { name: 'Fechar' }).click();
+  await expect(cobrar).toHaveCount(0);
   expect(pedidos.filter(ehPedidoDeLink)).toEqual([]);
 
-  // folha da cobrança (23/11): o botão grande virou o link "Configurar", ao lado do aviso.
+  // O caminho para configurar é o link "Configurar", ao lado do aviso em "Como cobrar".
   await folha.getByRole('link', { name: 'Configurar o recebimento online' }).click();
   await expect(page).toHaveURL(/aba=recebimento/);
   await expect(page.getByRole('tab', { name: 'Recebimento', selected: true })).toBeVisible();
@@ -1523,9 +1540,10 @@ test('cobrança paga pelo provedor ganha o selo "Online", sem botão de link; a 
 
   await expect(page.getByText('Online', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
+  const folha = modalDaCobranca(page, ALUNA);
   await expect(folha.getByText('Online', { exact: true })).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
+  // D18: paga não tem "Cobrar ▾", onde o link mora.
+  await expect(folha.getByRole('button', { name: 'Cobrar: escolher como' })).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 
   // Paga à mão: sem selo.
@@ -1552,12 +1570,13 @@ test('cobrança paga: marcar contestação, manter como paga e marcar estorno, s
   const abrir = () => page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
   const caminho = (acao: string) => `/cobrancas/${paga.id}/${acao}`;
 
-  // Paga online: não há desfazer baixa, mas contestação e estorno valem.
+  // Paga online: não há desfazer baixa, mas contestação e estorno valem (D18: no ⋯ do modal).
   await abrir();
-  let folha = page.getByRole('dialog');
-  await expect(folha.getByRole('button', { name: 'Desfazer baixa' })).toHaveCount(0);
-  await expect(folha.getByRole('button', { name: 'Manter como paga' })).toHaveCount(0);
-  await folha.getByRole('button', { name: 'Marcar contestação' }).click();
+  let folha = modalDaCobranca(page, ALUNA);
+  let mais = await abrirMaisDaCobranca(page, folha);
+  await expect(mais.getByRole('button', { name: /^Desfazer baixa/ })).toHaveCount(0);
+  await expect(mais.getByRole('button', { name: /^Manter como paga/ })).toHaveCount(0);
+  await mais.getByRole('button', { name: /^Marcar contestação/ }).click();
   let painel = page.getByRole('alertdialog', { name: 'Marcar como contestada?' });
   await expect(painel.getByRole('button', { name: 'Marcar contestação' })).toBeDisabled();
   await painel.getByRole('textbox', { name: 'Motivo' }).fill('Aluno contestou no cartão');
@@ -1568,11 +1587,12 @@ test('cobrança paga: marcar contestação, manter como paga e marcar estorno, s
 
   // Contestada: a baixa continua na ficha; manter como paga volta a "Paga".
   await abrir();
-  folha = page.getByRole('dialog');
-  // folha da cobrança (23/11): a data da baixa fica nas Datas; o grupo Pagamento diz quem deu a baixa.
-  await expect(folha.getByText('Baixa dada por')).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Marcar contestação' })).toHaveCount(0);
-  await folha.getByRole('button', { name: 'Manter como paga' }).click();
+  folha = modalDaCobranca(page, ALUNA);
+  // A data da baixa fica na linha do tempo; o grupo Pagamento diz quem deu a baixa.
+  await expect(folha.getByRole('group', { name: 'Pagamento' }).getByText(/^Baixa dada por/)).toBeVisible();
+  mais = await abrirMaisDaCobranca(page, folha);
+  await expect(mais.getByRole('button', { name: /^Marcar contestação/ })).toHaveCount(0);
+  await mais.getByRole('button', { name: /^Manter como paga/ }).click();
   painel = page.getByRole('alertdialog', { name: 'Manter como paga?' });
   await painel.getByRole('textbox', { name: 'Motivo' }).fill('Banco decidiu a favor');
   await painel.getByRole('button', { name: 'Manter como paga' }).click();
@@ -1583,7 +1603,7 @@ test('cobrança paga: marcar contestação, manter como paga e marcar estorno, s
 
   // Estorno: perigo, sem volta; depois dele nenhuma ação sobra.
   await abrir();
-  await page.getByRole('dialog').getByRole('button', { name: 'Marcar estorno' }).click();
+  await (await abrirMaisDaCobranca(page, modalDaCobranca(page, ALUNA))).getByRole('button', { name: /^Marcar estorno/ }).click();
   painel = page.getByRole('alertdialog', { name: 'Marcar como estornada?' });
   await expect(painel.getByText(/não volta a ficar paga/)).toBeVisible();
   await painel.getByRole('textbox', { name: 'Motivo' }).fill('Devolvido na InfinitePay');
@@ -1592,8 +1612,12 @@ test('cobrança paga: marcar contestação, manter como paga e marcar estorno, s
   expect(pedidos.find((p) => p.caminho === caminho('estornar'))?.corpo).toEqual({ motivo: 'Devolvido na InfinitePay', versao: 5 });
   await expect(page.getByText('Estornada', { exact: true }).first()).toBeVisible();
   await abrir();
-  folha = page.getByRole('dialog');
-  await expect(folha.getByText('Estornada', { exact: true })).toBeVisible();
+  folha = modalDaCobranca(page, ALUNA);
+  // O selo no topo (ao lado do "Abrir ficha") e o marco do pagamento na linha do tempo (D18) dizem "Estornada".
+  await expect(folha.getByRole('link', { name: `Abrir ficha de ${ALUNA}` }).locator('xpath=..').getByText('Estornada', { exact: true })).toBeVisible();
+  await expect(folha.getByRole('listitem', { name: /^Pagamento: .*Estornada/ })).toBeVisible();
+  // Nenhuma ação sobra: nem o ⋯ (onde elas moram) nem um botão solto com o nome delas.
+  await expect(botaoMaisDaCobranca(folha)).toHaveCount(0);
   for (const rotulo of ['Marcar estorno', 'Marcar contestação', 'Manter como paga', 'Desfazer baixa']) {
     await expect(folha.getByRole('button', { name: rotulo })).toHaveCount(0);
   }
@@ -1607,8 +1631,10 @@ test('cobrança paga sem permissão de alterar: nenhuma ação de contestação 
   const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page, ['FINANCEIRO_LER'])), ...rotasDoFinanceiro(estado) });
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
+  const folha = modalDaCobranca(page, ALUNA);
   await expect(folha.getByText('Paga', { exact: true })).toBeVisible();
+  // D18: as ações da paga moram no ⋯, que nem aparece sem `FINANCEIRO_ALTERAR`.
+  await expect(botaoMaisDaCobranca(folha)).toHaveCount(0);
   for (const rotulo of ['Marcar estorno', 'Marcar contestação', 'Desfazer baixa']) {
     await expect(folha.getByRole('button', { name: rotulo })).toHaveCount(0);
   }
@@ -1675,10 +1701,14 @@ test('consultoria sem recebimento online: a aba Recebimento só com as formas, s
 
   await page.getByRole('tab', { name: 'Cobranças' }).click();
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
+  const folha = modalDaCobranca(page, ALUNA);
   await expect(folha.getByRole('button', { name: 'Registrar pagamento', exact: true })).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
   await expect(folha.getByText(/Configure o recebimento online/)).toHaveCount(0);
+  // D18: o "Cobrar ▾" tem o WhatsApp e a mensagem, mas nenhum item de link (nem apagado).
+  const cobrar = await abrirCobrar(page, folha, ALUNA);
+  await expect(cobrar.getByRole('button', { name: /^Copiar mensagem/ })).toBeVisible();
+  await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento/ })).toHaveCount(0);
+  await expect(cobrar.getByText(/Configure o recebimento online/)).toHaveCount(0);
   await expect(page.getByText(/Pagamentos para conferir/)).toHaveCount(0);
   expect(pedidos.filter((p) => p.caminho.startsWith('/financeiro/recebimento-online') || p.caminho.startsWith('/financeiro/conferencias'))).toEqual([]);
   expect(pedidos.filter(ehPedidoDeLink)).toEqual([]);
@@ -1958,13 +1988,16 @@ test('folha da cobrança: lista os lembretes e abre o WhatsApp com a mensagem pr
   await page.goto('/treinador/financeiro?aba=cobrancas');
 
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
-  await expect(folha.getByRole('heading', { name: 'Lembretes por e-mail' })).toBeVisible();
-  await expect(folha.getByText('Enviado em 02/10/2026')).toBeVisible();
-  await expect(folha.getByText('Não enviado: o aluno não tem e-mail')).toBeVisible();
+  const folha = modalDaCobranca(page, ALUNA);
+  const lembretes = folha.getByRole('group', { name: 'Lembretes por e-mail' });
+  await expect(lembretes).toBeVisible();
+  await expect(lembretes.getByText('Enviado em 02/10/2026')).toBeVisible();
+  await expect(lembretes.getByText('Não enviado: o aluno não tem e-mail')).toBeVisible();
 
+  // D18: o WhatsApp mora no "Cobrar ▾" do modal.
+  const cobrar = await abrirCobrar(page, folha, ALUNA);
   const [popup] = await Promise.all([page.waitForEvent('popup'),
-    folha.getByRole('button', { name: 'Abrir WhatsApp com a mensagem' }).click()]);
+    cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ }).click()]);
   await popup.waitForLoadState();
   const url = new URL(popup.url());
   expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
@@ -1982,10 +2015,12 @@ test('folha da cobrança sem telefone do aluno: o botão do WhatsApp fica desabi
   await page.goto('/treinador/financeiro?aba=cobrancas');
 
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
-  await expect(folha.getByRole('button', { name: 'Abrir WhatsApp com a mensagem' })).toBeDisabled();
-  await expect(folha.getByText('O aluno não tem telefone no cadastro.')).toBeVisible();
-  await expect(folha.getByRole('heading', { name: 'Lembretes por e-mail' })).toHaveCount(0);
+  const folha = modalDaCobranca(page, ALUNA);
+  await expect(folha.getByRole('group', { name: 'Como cobrar' }).getByText(MOTIVO_SEM_TELEFONE)).toBeVisible();
+  await expect(folha.getByRole('group', { name: 'Lembretes por e-mail' })).toHaveCount(0);
+  // D18: no "Cobrar ▾" o WhatsApp fica apagado, com o porquê no próprio item.
+  const cobrar = await abrirCobrar(page, folha, ALUNA);
+  await expect(cobrar.getByRole('button', { name: `Enviar pelo WhatsApp, ${MOTIVO_SEM_TELEFONE}`, exact: true })).toBeDisabled();
   expect(errosDaPagina).toEqual([]);
 });
 
@@ -1999,10 +2034,12 @@ test('folha da cobrança: o aluno que desligou os lembretes aparece em texto sua
   await page.goto('/treinador/financeiro?aba=cobrancas');
 
   await page.getByRole('button', { name: /^Abrir cobrança de/ }).click();
-  const folha = page.getByRole('dialog');
-  await expect(folha.getByRole('heading', { name: 'Lembretes por e-mail' })).toBeVisible();
-  await expect(folha.getByText('O aluno desligou os lembretes por e-mail')).toBeVisible();
-  await expect(folha.getByRole('button', { name: 'Abrir WhatsApp com a mensagem' })).toBeEnabled();
+  const folha = modalDaCobranca(page, ALUNA);
+  const lembretes = folha.getByRole('group', { name: 'Lembretes por e-mail' });
+  await expect(lembretes).toBeVisible();
+  await expect(lembretes.getByText('O aluno desligou os lembretes por e-mail')).toBeVisible();
+  const cobrar = await abrirCobrar(page, folha, ALUNA);
+  await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeEnabled();
   expect(errosDaPagina).toEqual([]);
 });
 
