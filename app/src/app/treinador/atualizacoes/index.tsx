@@ -1,7 +1,7 @@
 import { Flag } from 'lucide-react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { contagensAtualizacoes, listarAtualizacoesPagina, responsaveisEquipe, TAMANHO_DA_PAGINA_DE_ATUALIZACOES } from '../../../api/rotas';
 import { ErroApi } from '../../../api/cliente';
 import type { SituacaoAtualizacao } from '../../../api/tipos';
@@ -12,7 +12,8 @@ import {
   CHAVES_DO_ENDERECO, chaveDosFiltros, chipsDosFiltros, lerDoEndereco, MAXIMO_DIAS, opcoesDeResponsavel,
   paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, TEXTO_DO_FILTRO_DE_ATENCAO, type ChaveDoFiltro, type FiltrosDeAtualizacoes,
 } from '../../../dominio/filtrosDeAtualizacoes';
-import { textoDosPontos } from '../../../dominio/pontosDeAtencao';
+import { chipsDosPontos, linhaDaAtualizacao } from '../../../dominio/pontosDeAtencao';
+import { IniciaisDePerfil } from '../../../ui/FotoDePerfil';
 import { CaixaSelecao } from '../../../ui/CaixaSelecao';
 import { CamposDePeriodo } from '../../../treinador/SeletoresDeFiltro';
 import { SelecaoMultiplaSuspensa } from '../../../ui/SelecaoMultiplaSuspensa';
@@ -27,10 +28,11 @@ import { Cartao } from '../../../ui/Cartao';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
-import { LinhaDaLista } from '../../../ui/LinhaDaLista';
+import { comDica, LinhaDaLista } from '../../../ui/LinhaDaLista';
 import { Grade } from '../../../ui/Grade';
 import { colunasDaListaDeAtualizacoes, VAO_DA_LISTA } from '../../../dominio/colunasDaListaDeAtualizacoes';
 import { useTema } from '../../../tema/TemaProvider';
+import { Selo } from '../../../ui/Selo';
 import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
 import { useAtrasado } from '../../../ui/useCarregar';
@@ -52,8 +54,8 @@ const VAZIO_DA_ABA:Record<SituacaoAtualizacao,string>={
  * pelo nome, os responsáveis (vários) e a data (`docs/planos/filtros-nas-listas.md`, D5 e lote 2). Tudo vai à API (a
  * busca 300 ms depois de digitar); as abas contam com os mesmos filtros (`GET /atualizacoes/contagens`). Responsáveis e
  * data moram no endereço (`?meus=true` ou `?responsavel=<id>,nenhum`, `?de=&ate=`) e seguem, com a busca, para a
- * revisão em fila. Com as regras de atenção (`docs/planos/regras-de-atencao.md`, C5): o selo neutro "N pontos de atenção"
- * na linha e o filtro "Só com pontos de atenção" (`?comAtencao=true`), que também segue para a fila; só com a chave e as
+ * revisão em fila. Com as regras de atenção (`docs/planos/regras-de-atencao.md`, C5, e `docs/planos/atualizacoes-pontos-de-atencao.md`):
+ * os pontos descritos em chips de atenção na linha (os 2 primeiros e "+N") e o filtro "Só com pontos de atenção" (`?comAtencao=true`), que também segue para a fila; só com a chave e as
  * permissões (`pontosDeAtencaoVisiveis`).
  */
 export default function ListaAtualizacoes() {
@@ -140,12 +142,26 @@ export default function ListaAtualizacoes() {
       <Grade gap={VAO_DA_LISTA} colunas={(l)=>colunasDaListaDeAtualizacoes(l,fatorTexto)}>{itens.map(a=>{
         const selo=statusAtualizacaoTreinador(a);const data=dataSemAnoCorrente(a.dataAtualizacao);
         // "Para revisar" inclui o envio de pasta anterior (10/12): a linha diz de qual período ele é.
-        const metadados=`Data: ${data}${a.pastaAnterior?' · Plano anterior':''}`;
-        // Selo neutro (plano, App): é informação da regra do treinador; quem pede a ação é o "Para revisar" ao lado.
-        const pontos=atencao?textoDosPontos(a.pontosDeAtencao):null;
-        return <LinhaDaLista key={a.pastaId} titulo={a.nomeAluno??'Aluno'} metadados={metadados}
-          selos={[{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]},...(pontos?[{texto:pontos,tipo:'neutro' as const,Icone:Flag}]:[])]}
-          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={`Abrir atualização de ${a.nomeAluno??'aluno'}, ${data}${a.pastaAnterior?', plano anterior':''}, ${selo.curto}${pontos?`, ${pontos}`:''}`} />;
+        const meta=linhaDaAtualizacao(a);
+        // Os pontos descritos (o mesmo texto do detalhe, `textoDoPonto`), em chips de atenção com a bandeira: os 2 primeiros e "+N".
+        const chips=atencao?chipsDosPontos(a.atencao):{textos:[],mais:0};
+        const responsavel=a.responsavelId?nomeDe(a.responsavelId):null;
+        const pontos=[...chips.textos,...(chips.mais?[`mais ${chips.mais} ${chips.mais===1?'ponto':'pontos'} de atenção`]:[])];
+        return <LinhaDaLista key={a.id??a.pastaId} titulo={a.nomeAluno??'Aluno'} tituloEmUmaLinha
+          inicio={<IniciaisDePerfil nome={a.nomeAluno} tamanho={36} />}
+          valores={<View style={estilosDaLinha.valores}>
+            <View style={estilosDaLinha.meta}>
+              <View ref={meta.dica?comDica(meta.dica):undefined} style={estilosDaLinha.textoDaMeta}><Texto variante="pequeno" style={TABULAR}>{meta.texto}</Texto></View>
+              {responsavel?<View ref={comDica(`Responsável: ${responsavel}`)}><IniciaisDePerfil nome={responsavel} tamanho={22} /></View>:null}
+            </View>
+            {/* Os pontos embaixo do nome (não na coluna dos selos, que apertaria o nome no PC). */}
+            {chips.textos.length?<View style={estilosDaLinha.chips}>
+              {chips.textos.map(t=><Selo key={t} texto={t} tipo="atencao" Icone={Flag} />)}
+              {chips.mais?<Selo texto={`+${chips.mais}`} tipo="neutro" pilula />:null}
+            </View>:null}
+          </View>}
+          selos={[{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]}]}
+          href={caminhoAtualizacaoTreinador(a,fila)} rotulo={[`Abrir atualização de ${a.nomeAluno??'aluno'}`,meta.texto||data,selo.curto,...pontos,...(responsavel?[`responsável ${responsavel}`]:[])].join(', ')} />;
       })}</Grade>
       {total>TAMANHO_DA_PAGINA_DE_ATUALIZACOES?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:espaco(1),flexWrap:'wrap'}}>
         <Botao rotulo="Anterior" tipo="secundario" desabilitado={pagina===0} aoTocar={()=>irParaPagina(pagina-1)} />
@@ -155,3 +171,12 @@ export default function ListaAtualizacoes() {
     </Cartao>:null}
   </Tela>;
 }
+
+/** Números na fonte do app com algarismos tabulares (não a mono). */
+const TABULAR={fontVariant:['tabular-nums' as const]};
+const estilosDaLinha=StyleSheet.create({
+  valores:{gap:espaco(0.75),minWidth:0},
+  meta:{flexDirection:'row',alignItems:'center',gap:espaco(1),minWidth:0},
+  chips:{flexDirection:'row',flexWrap:'wrap',gap:espaco(0.5)},
+  textoDaMeta:{flexShrink:1,minWidth:0},
+});

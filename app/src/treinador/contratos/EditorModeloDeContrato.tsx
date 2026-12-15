@@ -81,12 +81,15 @@ const OPCOES_MODALIDADE: readonly { valor: OpcaoModalidade; rotulo: string }[] =
 export function EditorModeloDeContrato({
   modelo,
   modeloProntoInicial,
+  abrirImportar = false,
   podeAlterar,
   aoSalvar,
   aoFechar,
 }: {
   modelo: ModeloDeContrato | null;
   modeloProntoInicial?: ModeloDeContratoPronto | null;
+  /** Chega com o "Importar" aberto (o ponto de partida "Importar" de Modelos e regras). */
+  abrirImportar?: boolean;
   podeAlterar: boolean;
   aoSalvar: (m: ModeloDeContrato) => void;
   aoFechar: () => void;
@@ -111,7 +114,7 @@ export function EditorModeloDeContrato({
   const editavel = podeAlterar && !atual?.arquivadoEm && !arquivou;
   const [abaEstreita, setAbaEstreita] = useState<AbaEstreita>('editar');
   const [escolhendoPronto, setEscolhendoPronto] = useState(false);
-  const [importar, setImportar] = useState<'opcoes' | 'colar' | null>(null);
+  const [importar, setImportar] = useState<'opcoes' | 'colar' | null>(abrirImportar ? 'opcoes' : null);
   const [importando, setImportando] = useState<Arquivo | null>(null);
   const [erroDoArquivo, setErroDoArquivo] = useState<string | null>(null);
   const [lido, setLido] = useState<(Importado & { tipo: Arquivo }) | null>(null);

@@ -7,7 +7,7 @@ import { CartaoContratos } from './CartaoContratos';
 
 /**
  * Aba Contratos da ficha: o mestre-detalhe decide pela área medida do cartão (na ficha, mais estreita que a janela) e o
- * contrato aberto na lista usa a seleção neutra (`sobre` + `bordaCampo` + ✓, `aria-current`), nunca a cor de ação.
+ * contrato aberto na lista tem a borda na cor de ação (pedido de 14/12), o fundo da seleção, o ✓ e `aria-current`.
  */
 let mockCores = ESCURO;
 jest.mock('lucide-react-native', () => new Proxy({}, {
@@ -85,7 +85,7 @@ describe('CartaoContratos: mestre-detalhe pela área do cartão', () => {
     expect(raiz.root.findAll((n) => n.props.testID === 'lista-simples').length).toBeGreaterThan(0);
   });
 
-  it('área larga: lista à esquerda e o detalhe do mais recente, aberto com a seleção neutra', async () => {
+  it('área larga: lista à esquerda e o detalhe do mais recente, aberto com a borda na cor de ação', async () => {
     for (const cores of [ESCURO, CLARO]) {
       mockCores = cores;
       const raiz = await montar(1232);
@@ -94,8 +94,7 @@ describe('CartaoContratos: mestre-detalhe pela área do cartão', () => {
       expect(aberto.props['aria-current']).toBe('true');
       expect(aberto.props['aria-label']).toMatch(/^Contrato recente, .*, aberto$/);
       expect(outro.props['aria-current']).toBeUndefined();
-      expect(estilo(aberto)).toMatchObject({ backgroundColor: cores.sobre, borderColor: cores.bordaCampo });
-      expect(estilo(aberto).borderColor).not.toBe(cores.acao);
+      expect(estilo(aberto)).toMatchObject({ backgroundColor: cores.sobre, borderColor: cores.acao, borderWidth: 2 });
       expect(estilo(outro)).toMatchObject({ backgroundColor: cores.superficie, borderColor: cores.divisor });
       expect(aberto.findAll((n) => n.props.testID === 'icone:Check').length).toBeGreaterThan(0);
       expect(outro.findAll((n) => n.props.testID === 'icone:Check')).toHaveLength(0);
@@ -109,6 +108,19 @@ describe('CartaoContratos: mestre-detalhe pela área do cartão', () => {
     expect(itens(raiz)[1].props['aria-current']).toBe('true');
     expect(itens(raiz)[0].props['aria-current']).toBeUndefined();
   });
+});
+
+it('o contrato pedido pelo endereço (`?contrato=`) abre no detalhe, não o mais novo', async () => {
+  let raiz!: Raiz;
+  await Renderer.act(async () => {
+    raiz = Renderer.create(<CartaoContratos alunoId="a1" alunoNome="Aluno Exemplo" ativo anonimizado={false} contratoInicialId="c2" />);
+  });
+  const caixa = raiz.root.findAll((n) => typeof n.props.onLayout === 'function')[0];
+  await Renderer.act(async () => {
+    (caixa.props.onLayout as (e: unknown) => void)({ nativeEvent: { layout: { width: 1232, height: 600, x: 0, y: 0 } } });
+  });
+  expect(raiz.root.findAll((n) => n.props.testID === 'detalhe:c2').length).toBeGreaterThan(0);
+  expect(itens(raiz)[1].props['aria-current']).toBe('true');
 });
 
 it('sem contratos o cartão continua medido (o vazio não quebra)', async () => {

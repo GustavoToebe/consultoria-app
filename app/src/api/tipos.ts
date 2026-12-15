@@ -2257,7 +2257,16 @@ export type AtualizacaoDaLista = Pick<Atualizacao, 'id' | 'pastaId' | 'alunoId' 
   pontosDeAtencao?: number | null;
   /** Enviada de uma pasta que não é mais a vigente (só em "Para revisar"); a lista diz "Plano anterior". */
   pastaAnterior?: boolean;
+  /** Responsável do aluno (id de membro); nulo sem responsável. */
+  responsavelId?: string | null;
+  fimDaPasta?: string | null;
+  /** Só nos itens de `/pagina`: o envio, o início da pasta e os pontos descritos (nulo sem envio ou com a chave desligada). */
+  enviadaEm?: string | null;
+  inicioDaPasta?: string | null;
+  atencao?: PontoDaLista[] | null;
 };
+/** Um ponto de atenção na linha da lista: o fato e o rótulo da pergunta na versão respondida (nulo sem pergunta ou fora dela). */
+export type PontoDaLista = Pick<FatoDeAtencao, 'tipo' | 'perguntaId' | 'limiteVigente' | 'valorObservado'> & { rotulo: string | null };
 /** Uma página de `GET /atualizacoes/pagina`; `total` é o da situação com os mesmos filtros. */
 export interface PaginaDeAtualizacoes { itens: AtualizacaoDaLista[]; total: number }
 
