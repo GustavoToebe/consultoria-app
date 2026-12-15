@@ -63,6 +63,25 @@ const editar = async (page: Page, regiao: string) => {
 };
 const enviosDe = (pedidos: { metodo: string; caminho: string; corpo?: unknown }[], metodo: 'POST' | 'PUT') => pedidos.filter((p) => p.metodo === metodo && p.caminho.startsWith(`/alunos/${ID}/lesoes`));
 const caixa = async (l: Locator) => (await l.boundingBox())!;
+/**
+ * O Salvar apagado diz o motivo: no PC (a partir de 768 px) na dica do botão, que abre no foco e não fica escrita na folha;
+ * no celular a peça (`DicaDoBotao`) escreve o motivo sob o botão.
+ */
+async function motivoDoSalvar(page: Page, folha: Locator, texto: string) {
+  const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
+  await expect(salvar).toBeDisabled();
+  if (page.viewportSize()!.width < 768) {
+    await expect(folha.getByText(texto, { exact: true })).toBeVisible();
+    return;
+  }
+  // Nada escrito solto na folha: a dica só aparece no foco (ou com o mouse), acima do botão e inteira à vista.
+  const dica = folha.getByTestId('dica-do-botao');
+  await expect(dica).toHaveCount(0);
+  await salvar.focus();
+  await expect(dica).toHaveText(texto);
+  await expect(dica).toBeInViewport({ ratio: 1 });
+  expect((await caixa(dica)).y + (await caixa(dica)).height).toBeLessThanOrEqual((await caixa(salvar)).y + 1);
+}
 
 for (const largura of [390, 1280]) {
   test.describe(`${largura} px`, () => {
@@ -111,17 +130,7 @@ for (const largura of [390, 1280]) {
       const borda = () => grade.evaluate((el) => getComputedStyle(el).borderTopColor);
       expect(await borda()).not.toBe('rgba(0, 0, 0, 0)');
       // Salvar apagado: no PC o motivo é a dica do botão (no foco), nunca uma frase solta; em 390 a peça escreve sob o botão.
-      const motivo = folha.getByText('Escolha a região do corpo', { exact: true });
-      if (largura >= 1280) {
-        const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
-        await expect(salvar).toHaveAttribute('aria-disabled', 'true');
-        await expect(motivo).toHaveCount(0);
-        await salvar.focus();
-        await expect(page.getByText('Escolha a região do corpo', { exact: true })).toBeVisible();
-      } else {
-        await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-        await expect(motivo).toBeVisible();
-      }
+      await motivoDoSalvar(page, folha, 'Escolha a região do corpo');
       await regioes.first().click();
       expect(await borda()).toBe('rgba(0, 0, 0, 0)');
       expect(errosDaPagina).toEqual([]);
@@ -167,7 +176,8 @@ for (const largura of [390, 1280]) {
       await folha.getByRole('radio', { name: 'Outra', exact: true }).click();
       const qual = folha.getByLabel('Qual região?');
       await expect(qual).toBeFocused();
-      await expect(folha.getByText('Escreva qual é a região', { exact: true })).toBeVisible();
+      await motivoDoSalvar(page, folha, 'Escreva qual é a região');
+      await qual.focus();
       await qual.fill('Antebraço');
       await folha.getByRole('radio', { name: 'Direito', exact: true }).click();
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -241,8 +251,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText('O fim não pode ser antes do início.', { exact: true })).toBeVisible();
       await expect(folha.getByLabel('Fim (opcional)')).toHaveAttribute('aria-invalid', 'true');
       await expect(folha.getByLabel('Início (opcional)')).toHaveAttribute('aria-invalid', 'false');
-      await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
-      await expect(folha.getByText('Corrija a data de fim', { exact: true })).toBeVisible();
+      await motivoDoSalvar(page, folha, 'Corrija a data de fim');
       await folha.getByLabel('Fim (opcional)').fill('10/05/2026');
       await expect(folha.getByText('O fim não pode ser antes do início.')).toHaveCount(0);
       await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeEnabled();

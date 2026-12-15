@@ -13,7 +13,7 @@ Vale sobre as decisões 4, 5, 6 e 7 e sobre a revisão de 26/11 onde divergirem.
 - Região: a grade da folha (`GradeDaLesao`, local por andar pelas setas) com todas as opções na altura da linha mais alta e borda âmbar suave enquanto não há região. Sem ícone por região: o app usa lucide, que não tem ícone de articulação (Bone, Hand e Footprints confundiriam); só texto.
 - "Usar hoje" dentro do campo de data, antes do calendário (prop nova `acaoExtra` do `ui/Campos.CampoData`; o `ui/Campo` passou a reservar a largura medida da ação, não 44 fixos).
 - Fim: só se edita com "Recuperada" e, ao marcar, o foco vai a ele. **Mudança da decisão 5 (pedido de 15/12, "não apague dado"):** um fim gravado aparece sempre (apagado fora de "Recuperada") e o envio o mantém; sair de "Recuperada" volta o Fim ao gravado (vazio na lesão nova), então só o digitado ou sugerido some. Antes, sair de "Recuperada" mandava `dataFim: null`.
-- Salvar apagado: o motivo vai na dica do botão (`ui/DicaDoBotao`, na web a partir de 768 px); abaixo disso a peça continua escrevendo o motivo sob o botão (comportamento da peça) e a borda âmbar marca a região.
+- Salvar apagado: o motivo vai na dica do botão (`ui/DicaDoBotao`, na web a partir de 768 px), que ganhou `acima` (no rodapé da folha a dica abria embaixo e era cortada); abaixo de 768 px a peça continua escrevendo o motivo sob o botão (comportamento da peça) e a borda âmbar marca a região.
 - Folha em tela cheia no celular (`telaCheiaNoCelular`). O mesmo modal edita ("Editar lesão").
 
 ## Revisão de 26/11 (T-309 de [ajustes-de-26-11.md](ajustes-de-26-11.md); a confirmar com o Gustavo: grade 3×3 e o texto de "Outra")

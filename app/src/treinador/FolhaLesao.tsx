@@ -92,7 +92,7 @@ export function FolhaLesao({ alunoId, lesao, aoFechar, aoSalvar }: { alunoId: st
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={fechar} />
-          <DicaDoBotao rotulo="Salvar" motivo={salvando ? undefined : motivo ?? undefined}>
+          <DicaDoBotao rotulo="Salvar" acima motivo={salvando ? undefined : motivo ?? undefined}>
             {(motivoNoBotao) => <Botao rotulo="Salvar" aoTocar={salvar} carregando={salvando} desabilitado={!corpo} motivo={motivoNoBotao} />}
           </DicaDoBotao>
         </>
