@@ -1,10 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import type { ContratoDaConsultoriaResumo, ContratoDetalhe, ContratoResumo, ModeloDeContrato } from '../src/api/contratos';
 import type { ContratacaoResponse } from '../src/api/financeiroTipos';
 import type { AlunoDetalhe } from '../src/api/tipos';
 import { MODELOS_DE_CONTRATO_PRONTOS } from '../src/dominio/modelosDeContratoProntos';
-import { CLARO } from '../src/tema/tokens';
+import { AREIA, CLARO, ESCURO } from '../src/tema/tokens';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { ALUNO_FINANCEIRO_ID, estadoDoResponsavel, estadoFinanceiro, rotasDoFinanceiro, rotasDoResponsavel } from './financeiro-falso';
 
@@ -134,8 +134,9 @@ const enviado = (n: number, p: Partial<ContratoDaConsultoriaResumo>): ContratoDa
 const ENVIADOS = [
   enviado(1, { alunoNome: 'Bruna Exemplo', situacao: 'ASSINADO', assinadoEm: '2026-11-22T15:00:00Z' }),
   enviado(2, { alunoNome: 'Carlos Fictício', prazoAte: '2026-12-01T02:59:59Z' }),
-  enviado(3, { alunoNome: 'Dora Teste', prazoAte: '2099-12-01T02:59:59Z' }),
+  enviado(3, { alunoNome: 'Dora Teste', prazoAte: '2099-12-11T02:59:59Z' }),
   enviado(4, { alunoNome: 'Edu Exemplo', situacao: 'CANCELADO', canceladoEm: '2026-11-25T15:00:00Z' }),
+  enviado(5, { alunoNome: 'Fábio Teste' }),
 ];
 
 async function abrirContratos(page: Page, largura: number, modelos: ModeloDeContrato[] = []) {
@@ -151,6 +152,8 @@ async function abrirContratos(page: Page, largura: number, modelos: ModeloDeCont
       return json(r, ENVIADOS.filter((c) => !situacao || c.situacao === situacao));
     },
   });
+  // Ano corrente fixo (15/12/2026 em Brasília): as datas de 2026 saem "dd/mm" e as de outro ano "dd/mm/aa".
+  await page.clock.setFixedTime(new Date('2026-12-15T15:00:00Z'));
   await page.goto('/treinador/contratos');
   await expect(page.getByRole('heading', { level: 1, name: 'Contratos' })).toBeVisible();
   return api;
@@ -162,29 +165,50 @@ test.describe('Contratos enviados em 1440', () => {
     for (const coluna of ['Aluno', 'Contrato', 'Gerado em', 'Situação', 'Assinado/Cancelado em']) {
       await expect(page.getByRole('columnheader', { name: coluna, exact: true })).toBeVisible();
     }
-    await expect(page.getByRole('radio', { name: 'Todos, 4' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Pendentes, 2' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Todos, 5' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Pendentes, 3' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Assinados, 1' })).toBeVisible();
     await expect(page.getByRole('radio', { name: 'Cancelados, 1' })).toBeVisible();
     // A busca na mesma linha do filtro.
     const [b, f] = [await page.getByLabel('Buscar por aluno ou título').boundingBox(), await page.getByRole('radiogroup', { name: 'Situação' }).boundingBox()];
     expect(Math.abs((b!.y + b!.height) - (f!.y + f!.height))).toBeLessThan(16);
 
-    const vencido = page.getByText('Prazo vencido: 30/11/2026');
+    // 15/12: "Prazo: dd/mm", vermelho (e com o ícone) se vencido; o leitor de tela ouve "Prazo vencido".
+    const vencido = page.getByText('Prazo: 30/11', { exact: true });
     await expect(vencido).toBeVisible();
     expect(await vencido.evaluate((e) => getComputedStyle(e).color)).toBe(rgb(CLARO.perigo));
-    // "Cancelado em" (15/12): a data do cancelamento na mesma coluna.
-    await expect(page.getByText('25/11/2026')).toBeVisible();
-    const emDia = page.getByText('Prazo: 30/11/2099');
+    await expect(page.getByLabel('Prazo vencido: 30/11')).toBeVisible();
+    // "Assinado/Cancelado em" (15/12): "dd/mm" no ano corrente; o prazo de outro ano com "dd/mm/aa".
+    await expect(page.getByText('22/11', { exact: true })).toBeVisible();
+    await expect(page.getByText('25/11', { exact: true })).toBeVisible();
+    const emDia = page.getByText('Prazo: 10/12/99', { exact: true });
     expect(await emDia.evaluate((e) => getComputedStyle(e).color)).not.toBe(rgb(CLARO.perigo));
+    // Pendente sem prazo: "Sem prazo" em tom suave, nunca "—".
+    const semPrazo = page.getByText('Sem prazo', { exact: true });
+    await expect(semPrazo).toBeVisible();
+    expect(await semPrazo.evaluate((e) => getComputedStyle(e).color)).toBe(rgb(CLARO.textoSuave));
 
-    await page.getByRole('radio', { name: 'Pendentes, 2' }).click();
+    await page.getByRole('radio', { name: 'Pendentes, 3' }).click();
     await expect(page.getByText('Bruna Exemplo')).toHaveCount(0);
     expect(api.pedidos.some((p) => p.caminho === '/contratos' && p.busca.get('situacao') === 'PENDENTE')).toBe(true);
     await expect(page.getByRole('radio', { name: 'Assinados, 1' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Abrir Contrato 2 de Carlos Fictício' }).click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ID}\\?aba=contratos&contrato=${ENVIADOS[1].id}`));
+  });
+
+  test('o ⋯ da linha traz os caminhos até o contrato', async ({ page }) => {
+    await abrirContratos(page, 1440);
+    await page.getByRole('button', { name: 'Mais ações de Contrato 2 de Carlos Fictício' }).click();
+    const menu = page.getByRole('dialog', { name: 'Contrato 2 · Carlos Fictício' });
+    await menu.getByRole('button', { name: /^Abrir contrato na ficha/ }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ID}\\?aba=contratos&contrato=${ENVIADOS[1].id}`));
+  });
+
+  test('o botão "Abrir na ficha" abre o contrato da linha, sem passar pelo toque da linha', async ({ page }) => {
+    await abrirContratos(page, 1440);
+    await page.getByRole('button', { name: 'Abrir na ficha: Contrato 3 de Dora Teste' }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ID}\\?aba=contratos&contrato=${ENVIADOS[2].id}`));
   });
 
   test('a ficha aberta pela lista mostra o contrato pedido, não o mais novo', async ({ page }) => {
@@ -254,4 +278,64 @@ test.describe('Modelos e regras', () => {
 function rgb(hex: string) {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
+// ---------------------------------------------------------------- Contratos enviados: linha (15/12)
+
+/** O fundo que se vê sob o elemento: o primeiro ancestral com fundo não transparente. */
+async function fundoVisto(alvo: Locator) {
+  return alvo.evaluate((e) => {
+    for (let n: Element | null = e; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;
+    }
+    return '';
+  });
+}
+
+const PREFERENCIA_DO_TEMA = { claro: 'CLARO', escuro: 'ESCURO', areia: 'AREIA' } as const;
+const CORES_DO_TEMA = { claro: CLARO, escuro: ESCURO, areia: AREIA } as const;
+
+for (const tema of ['claro', 'escuro', 'areia'] as const) {
+  test.describe(`Contratos enviados: a linha em ${tema}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(([id, t]) => {
+        try { localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })); } catch { /* sem armazenamento */ }
+      }, [TREINADOR.id, PREFERENCIA_DO_TEMA[tema]] as const);
+    });
+
+    test('o hover da linha inclui a célula de ação (mesmo fundo); o nome do aluno é o texto principal; datas tabulares', async ({ page }) => {
+      await abrirContratos(page, 1440);
+      const linha = page.getByRole('row').filter({ has: page.getByRole('button', { name: 'Abrir Contrato 1 de Bruna Exemplo' }) });
+      const celulaDoAluno = linha.getByText('Bruna Exemplo', { exact: true });
+      const acao = linha.getByRole('button', { name: 'Abrir na ficha: Contrato 1 de Bruna Exemplo' });
+      const antes = await fundoVisto(acao);
+
+      // Mouse no meio da linha: a célula de ação ganha o mesmo fundo do resto da linha.
+      await celulaDoAluno.hover();
+      const noMeio = await fundoVisto(celulaDoAluno);
+      expect(noMeio).not.toBe(antes);
+      expect(await fundoVisto(acao)).toBe(noMeio);
+      // Mouse na célula de ação: a linha inteira fica realçada do mesmo jeito.
+      await acao.hover();
+      expect(await fundoVisto(celulaDoAluno)).toBe(noMeio);
+      expect(await fundoVisto(acao)).toBe(noMeio);
+      // Foco do teclado no botão de ação: a linha também.
+      await page.mouse.move(0, 0);
+      await acao.focus();
+      expect(await fundoVisto(celulaDoAluno)).toBe(noMeio);
+
+      // O nome do aluno: peso médio e a cor do texto principal; o título do contrato em texto normal.
+      const nome = await celulaDoAluno.evaluate((e) => ({ familia: getComputedStyle(e).fontFamily, cor: getComputedStyle(e).color }));
+      expect(nome.familia).toContain('Geist_500Medium');
+      expect(nome.cor).toBe(rgb(CORES_DO_TEMA[tema].texto));
+      const titulo = await linha.getByText('Contrato 1', { exact: true }).evaluate((e) => getComputedStyle(e).fontFamily);
+      expect(titulo).not.toContain('Geist_500Medium');
+
+      // Datas na fonte do app (não a mono) com algarismos tabulares.
+      const data = await linha.getByText('20/11/2026', { exact: true }).evaluate((e) => ({ familia: getComputedStyle(e).fontFamily, numeros: getComputedStyle(e).fontVariantNumeric }));
+      expect(data.familia.toLowerCase()).not.toContain('mono');
+      expect(data.numeros).toContain('tabular-nums');
+    });
+  });
 }
