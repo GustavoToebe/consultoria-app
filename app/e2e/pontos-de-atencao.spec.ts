@@ -7,8 +7,8 @@ import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 import { ANTERIOR, ATUAL, ID, LISTA, rotasDaRevisao, SO_COM_PONTOS, SO_PONTOS } from './pontos-de-atencao-falsos';
 
 /**
- * Pontos de atenção (`docs/planos/regras-de-atencao.md`, R4, R9, C5 e o plano-front): o selo neutro "N pontos de atenção" na
- * lista de atualizações, o filtro "Só com pontos de atenção" (`?comAtencao=true` na lista, nas contagens e na fila do
+ * Pontos de atenção (`docs/planos/regras-de-atencao.md`, R4, R9, C5, e `docs/planos/atualizacoes-pontos-de-atencao.md`): os pontos
+ * descritos em chips na lista de atualizações, o filtro "Só com pontos de atenção" (`?comAtencao=true` na lista, nas contagens e na fila do
  * "Próxima ›") e o grupo "Pontos de atenção" no topo do "O que mudou" da revisão. Com a chave desligada (ou sem as
  * permissões) nada aparece e nada vai à API, mesmo que a API mande. `E2E_CAPTURAS` grava as capturas. Só dados fictícios.
  */
@@ -57,15 +57,29 @@ for (const largura of [390, 1280, 1920]) {
   for (const escuro of [false, true]) {
     const tema = escuro ? 'escuro' : 'claro';
 
-    test(`lista: selo neutro com a contagem e o filtro "Só com pontos de atenção" no pedido, no chip e na fila (${largura}px, ${tema})`, async ({ page }) => {
+    test(`lista: nome numa linha, "há N dias", os pontos descritos em chips (2 e "+N") e o filtro "Só com pontos de atenção" (${largura}px, ${tema})`, async ({ page }) => {
       const { pedidos, naoTratadas, errosDaPagina } = await preparar(page, largura, { escuro, extra: rotasDaLista() });
+      await page.clock.setFixedTime(new Date('2026-11-24T15:00:00Z'));
       await page.goto('/treinador/atualizacoes?situacao=PARA_REVISAR');
       await expect(page.getByRole('heading', { level: 1, name: 'Atualizações' })).toBeVisible();
-      // O selo diz quantos (singular e plural) e entra no nome do link; zero e nulo não ganham selo.
-      await expect(linha(page, 'Ana Fictícia')).toHaveAccessibleName(/, Para revisar, 2 pontos de atenção$/);
-      await expect(linha(page, 'Ana Fictícia').getByText('2 pontos de atenção', { exact: true })).toBeVisible();
-      await expect(linha(page, 'Carla Teste').getByText('1 ponto de atenção', { exact: true })).toBeVisible();
-      for (const nome of ['Bruno Exemplo', 'Diego Modelo']) await expect(linha(page, nome)).not.toContainText('ponto');
+      const ana = linha(page, 'Ana Fictícia');
+      // A linha suave: envio, "há N dias" e a pasta.
+      await expect(ana.getByText('Enviada em 20/11 · há 4 dias · Pasta 01/11–20/11', { exact: true })).toBeVisible();
+      // Os pontos descritos com o mesmo texto do detalhe: os 2 primeiros e "+N" com o que sobra; o nome acessível diz todos os visíveis.
+      await expect(ana.getByText('Sono: 4', { exact: true })).toBeVisible();
+      await expect(ana.getByText('Sono: caiu 3 pontos', { exact: true })).toBeVisible();
+      await expect(ana.getByText('+4', { exact: true })).toBeVisible();
+      await expect(ana).not.toContainText('Sentiu dores');
+      await expect(ana).toHaveAccessibleName(/, Para revisar, Sono: 4, Sono: caiu 3 pontos, mais 4 pontos de atenção$/);
+      await expect(linha(page, 'Carla Teste').getByText('Dias com treino registrado: 0', { exact: true })).toBeVisible();
+      await expect(linha(page, 'Carla Teste')).not.toContainText('+');
+      await expect(linha(page, 'Elisa Amostra').getByText('+1', { exact: true })).toBeVisible();
+      for (const nome of ['Bruno Exemplo', 'Diego Modelo']) await expect(linha(page, nome)).not.toContainText(':');
+      // O nome numa linha só (reticências), mesmo com chips ao lado.
+      const titulo = ana.getByText('Ana Fictícia', { exact: true });
+      const caixa = await titulo.boundingBox();
+      const altura = await titulo.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+      expect(caixa!.height).toBeLessThanOrEqual(altura + 1);
       expect(comAtencaoEmAlgum(pedidos)).toBe(false);
       await capturar(page, `lista-${largura}-${tema}`);
 
@@ -97,7 +111,7 @@ for (const largura of [390, 1280, 1920]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test(`revisão: pontos de atenção no topo do "O que mudou", antes do histórico e sem repetir linha (${largura}px, ${tema})`, async ({ page }) => {
+    test(`revisão: um ponto por linha, o valor na mesma linha, a regra e "Ajustar regra", com o mesmo texto da lista (${largura}px, ${tema})`, async ({ page }) => {
       let liberar = () => {};
       const historicoChegou = new Promise<void>((r) => { liberar = r; });
       const { naoTratadas, errosDaPagina } = await preparar(page, largura, { escuro, extra: rotasDaRevisao(ATUAL, async (_p, route) => {
@@ -107,35 +121,37 @@ for (const largura of [390, 1280, 1920]) {
       await page.goto(`/treinador/atualizacoes/${ID}`);
       await expect(page.getByRole('heading', { level: 1, name: new RegExp(`${ALUNO.nome} · Atualização`) })).toBeVisible();
       const bloco = page.getByTestId('pontos-de-atencao');
-      // Antes do histórico: os pontos já aparecem (vêm do detalhe), com o valor atual; o "O que mudou" ainda compara.
+      // Antes do histórico: os pontos já aparecem (vêm do detalhe); o "O que mudou" ainda compara.
       await expect(page.getByText('Comparando com a atualização anterior…', { exact: true })).toBeVisible();
       await expect(bloco.getByRole('heading', { name: '6 pontos de atenção' })).toBeVisible();
-      const itens = bloco.getByRole('listitem');
-      await expect(itens).toHaveCount(5);
-      // Ordem: perguntas do questionário, a de fora desta versão, os dias com treino e o peso.
-      await expect(itens.nth(0)).toContainText('Sono');
-      await expect(itens.nth(0)).toContainText('Sua regra: Sono 5 ou menos');
-      await expect(itens.nth(0)).toContainText('Sua regra: nota caiu 2 pontos ou mais');
-      await expect(itens.nth(1)).toContainText('Sentiu dores nos treinos?');
-      await expect(itens.nth(1)).toContainText('Sua regra: resposta Sim em Sentiu dores nos treinos?');
-      await expect(itens.nth(2)).toContainText('Pergunta');
-      await expect(itens.nth(2)).toContainText('3');
-      await expect(itens.nth(2)).toContainText('Sua regra: Pergunta 4 ou menos');
-      await expect(itens.nth(3)).toContainText('Dias com treino registrado');
-      await expect(itens.nth(3)).toContainText('Sua regra: 4 dias com treino ou menos, contados no envio');
-      await expect(itens.nth(4)).toHaveText(/^PesoSua regra: peso mudou 1,5 kg ou mais$/);
+      const itens = bloco.getByTestId('ponto-de-atencao');
+      await expect(itens).toHaveCount(6);
+      // Ordem: perguntas do questionário (um fato por linha), a de fora desta versão, os dias com treino e o peso.
+      const textos = ['Sono: 4', 'Sono: caiu 3 pontos', 'Sentiu dores nos treinos?: Sim', 'Pergunta: 3', 'Dias com treino registrado: 3', 'Peso: mudou −2,0 kg'];
+      const regras = ['Regra: Sono 5 ou menos', 'Regra: nota caiu 2 pontos ou mais', 'Regra: resposta Sim em Sentiu dores nos treinos?',
+        'Regra: Pergunta 4 ou menos', 'Regra: 4 dias com treino ou menos, contados no envio', 'Regra: peso mudou 1,5 kg ou mais'];
+      for (const [i, t] of textos.entries()) {
+        await expect(itens.nth(i).getByText(t, { exact: true })).toBeVisible();
+        await expect(itens.nth(i)).toContainText(`${regras[i]} ·`);
+        await expect(itens.nth(i).getByRole('link', { name: 'Ajustar regra' })).toHaveAttribute('href', /regras-de-atencao/);
+      }
+      // O valor fica na MESMA linha do rótulo (uma linha de texto) e em negrito.
+      const dias = itens.nth(4).getByText('Dias com treino registrado: 3', { exact: true });
+      const caixa = await dias.boundingBox();
+      const altura = await dias.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight));
+      expect(caixa!.height).toBeLessThanOrEqual(altura + 1);
+      expect(await itens.nth(4).getByText('3', { exact: true }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Geist_700Bold/);
+      // O mesmo texto da lista (`PONTOS_DA_ANA`, com os rótulos da API): os dois primeiros chips da Ana.
+      for (const t of ['Sono: 4', 'Sono: caiu 3 pontos']) await expect(bloco.getByText(t, { exact: true })).toBeVisible();
 
-      // O histórico chega: o sono e os dias ganham "anterior → atual"; o "O que mudou" fica só com o que os pontos não mostram.
+      // O histórico chega: a comparação "anterior → atual" fica no "O que mudou", também das linhas que têm ponto.
       liberar();
       await expect(page.getByText('desde a atualização de 23/10', { exact: true })).toBeVisible();
-      await expect(itens.nth(0)).toContainText(/7\s*→\s*para\s*4/);
-      await expect(itens.nth(3)).toContainText(/9\s*→\s*para\s*3/);
       const mudou = page.getByRole('list', { name: 'O que mudou', exact: true });
-      await expect(mudou.getByRole('listitem')).toHaveCount(2);
+      await expect(mudou).toContainText('Sono');
+      await expect(mudou).toContainText(/7\s*→\s*para\s*4/);
+      await expect(mudou).toContainText('Dias com treino');
       await expect(mudou).toContainText('Peso em jejum');
-      await expect(mudou).toContainText('Energia nos treinos');
-      await expect(mudou).not.toContainText('Sono');
-      await expect(mudou).not.toContainText('Dias com treino');
       // O grupo vem antes do título "O que mudou".
       const yBloco = (await bloco.boundingBox())!.y;
       const yMudou = (await page.getByRole('heading', { name: 'O que mudou' }).boundingBox())!.y;
@@ -149,7 +165,7 @@ for (const largura of [390, 1280, 1920]) {
   }
 }
 
-test('revisão: o histórico falhou e os pontos de atenção continuam; todas as mudanças nos pontos não dizem "nada mudou"', async ({ page }) => {
+test('revisão: o histórico falhou e os pontos de atenção continuam; sem pontos, o bloco não aparece', async ({ page }) => {
   const { errosDaPagina } = await preparar(page, 1280, { extra: rotasDaRevisao(ATUAL, erroApi(500, 'Falha simulada.')) });
   await page.goto(`/treinador/atualizacoes/${ID}`);
   await expect(page.getByTestId('pontos-de-atencao').getByRole('heading', { name: '6 pontos de atenção' })).toBeVisible();
@@ -160,10 +176,16 @@ test('revisão: o histórico falhou e os pontos de atenção continuam; todas as
   await preparar(outra, 1280, { extra: rotasDaRevisao(SO_PONTOS, { corpo: [SO_PONTOS, ANTERIOR] }) });
   await outra.goto(`/treinador/atualizacoes/${ID}`);
   await expect(outra.getByTestId('pontos-de-atencao').getByRole('heading', { name: '1 ponto de atenção' })).toBeVisible();
-  await expect(outra.getByTestId('pontos-de-atencao')).toContainText(/7\s*→\s*para\s*4/);
-  await expect(outra.getByText('Nenhuma outra resposta comparável mudou.', { exact: true })).toBeVisible();
-  await expect(outra.getByText('Nenhuma resposta comparável mudou desde a atualização anterior.', { exact: true })).toHaveCount(0);
+  await expect(outra.getByTestId('ponto-de-atencao').getByText('Sono: 4', { exact: true })).toBeVisible();
+  await expect(outra.getByRole('list', { name: 'O que mudou', exact: true })).toContainText(/7\s*→\s*para\s*4/);
   await capturar(outra, 'revisao-so-pontos-1280-claro');
+
+  const sem = await page.context().newPage();
+  await preparar(sem, 1280, { extra: rotasDaRevisao({ ...ATUAL, atencao: [] }, { corpo: [{ ...ATUAL, atencao: [] }, ANTERIOR] }) });
+  await sem.goto(`/treinador/atualizacoes/${ID}`);
+  await expect(sem.getByRole('heading', { name: 'O que mudou' })).toBeVisible();
+  await expect(sem.getByTestId('pontos-de-atencao')).toHaveCount(0);
+  await expect(sem.getByText(/pontos? de atenção/)).toHaveCount(0);
 });
 
 test('lista: só o filtro de atenção e nada encontrado diz o porquê e volta à lista inteira', async ({ page }) => {
@@ -183,6 +205,7 @@ test('chave desligada: nada de pontos de atenção na lista nem na revisão, nem
   await page.goto('/treinador/atualizacoes?situacao=PARA_REVISAR&comAtencao=true');
   await expect(linha(page, 'Ana Fictícia')).toBeVisible();
   await expect(page.getByText(/pontos? de atenção/)).toHaveCount(0);
+  await expect(linha(page, 'Ana Fictícia').getByText('Sono: 4', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Tirar filtro: Só com pontos de atenção' })).toHaveCount(0);
   expect(comAtencaoEmAlgum(pedidos)).toBe(false);
   await page.getByRole('button', { name: /^Filtros, / }).click();

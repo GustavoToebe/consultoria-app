@@ -1,4 +1,4 @@
-import { FileText, PenLine } from 'lucide-react-native';
+import { Ellipsis, FileText, PenLine } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,10 +11,11 @@ import { dataEmBrasilia, horaEmBrasilia } from '../../dominio/agendaPresencial';
 import { linhasDeEvidencia, seloDoContrato } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { erroDeConexao, textoDoErro } from '../../ui/erros';
@@ -25,6 +26,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
 import { useCarregar } from '../../ui/useCarregar';
+import { FolhaDeAcoes, type AcaoDoMenu } from '../FolhaDeAcoes';
 
 const instante = (iso: string) => `${dataParaTela(dataEmBrasilia(iso))} às ${horaEmBrasilia(iso)}`;
 
@@ -54,65 +56,63 @@ export interface ConteudoDoContratoProps {
   aoGerarNovoLink?: () => void;
   aoProrrogar?: () => void;
   aoCancelar?: () => void;
-  aoCarregarTitulo?: (titulo: string) => void;
+  /** Falso dentro da `FolhaDoContrato`, que já tem o título no topo. */
+  comTitulo?: boolean;
 }
 
 /**
- * Detalhe completo de um contrato da equipe: metadados, evidências jurídicas, ações e documento/PDF embutido
- * (`<VisualizadorPdf>` quando `origem === 'PDF'` e `paginasPdf > 0`, ou `<PreviaFolhaDocumento>` quando `origem === 'MODELO'`).
- * Usado tanto na coluna de detalhe do mestre-detalhe (`CartaoContratos` em telas largas) quanto no modal (`FolhaDoContrato`).
+ * Detalhe de um contrato da equipe (14/12, `docs/planos/contratos-telas-14-12.md`), na coluna da direita da ficha (telas
+ * largas) e na `FolhaDoContrato`:
+ * 1. cabeçalho: título, selo e a linha suave (gerado em/por, quem assina, prazo, link do responsável); à direita, o ⋯ com as
+ *    ações que existem (comprovante, novo link, prorrogar e "Cancelar contrato" em vermelho, com a confirmação de sempre);
+ * 2. linha do tempo curta: Gerado → Assinado, Cancelado ou "Aguardando assinatura", só com os eventos que a API guarda;
+ * 3. evidências da assinatura (assinado);
+ * 4. o documento no `VisualizadorPdf` na largura toda, com o único "Baixar PDF" na barra dele: o arquivo (origem PDF) ou o
+ *    comprovante (assinado). Pendente de modelo não tem PDF, então não tem o botão.
  */
 export function ConteudoDoContrato({
-  contratoId, alunoNome, geracao = 0, aoGerarNovoLink, aoProrrogar, aoCancelar,
+  contratoId, alunoNome, geracao = 0, aoGerarNovoLink, aoProrrogar, aoCancelar, comTitulo = true,
 }: ConteudoDoContratoProps) {
   const carga = useCarregar(`contrato-da-equipe:${contratoId}:${geracao}`, () => obterContrato(contratoId));
   const comprovante = useComprovanteDaEquipe(alunoNome);
   const { offline, marca } = useSessao();
   const pdf = useAbrirPdf(() => baixarArquivoDoContrato(contratoId));
+  const [menuAberto, setMenuAberto] = useState(false);
   const d = carga.dados;
   const selo = d ? seloDoContrato(d) : null;
   const a = d?.situacao === 'ASSINADO' ? d.assinatura : null;
-  const temAcoesBarra = !!(aoProrrogar || aoCancelar || (d?.situacao === 'PENDENTE' && aoGerarNovoLink) || a);
+  const pendente = d?.situacao === 'PENDENTE';
+  // No modelo o "Baixar PDF" da barra já é o comprovante: o ⋯ só o repete na origem PDF (lá o botão baixa o arquivo).
+  const acoes: AcaoDoMenu[] = d ? [
+    ...(a && d.origem === 'PDF' ? [{ rotulo: 'Baixar comprovante', aoTocar: () => comprovante.baixar(d) }] : []),
+    ...(pendente && aoGerarNovoLink ? [{ rotulo: 'Gerar novo link do responsável', aoTocar: aoGerarNovoLink }] : []),
+    ...(pendente && aoProrrogar && d.prazoAte ? [{ rotulo: 'Prorrogar prazo', aoTocar: aoProrrogar }] : []),
+    ...(pendente && aoCancelar ? [{ rotulo: 'Cancelar contrato', perigo: true, aoTocar: aoCancelar }] : []),
+  ] : [];
 
   return (
-    <View style={estilos.corpo}>
+    <View testID="detalhe-do-contrato" style={estilos.corpo}>
       {carga.erro && !d ? (
         <MensagemErro texto={erroDeConexao(carga.erro) ? 'Confira a internet e tente de novo.' : textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} />
       ) : null}
       {!d && !carga.erro ? <Esqueleto texto="Carregando o contrato" cartoes={2} /> : null}
       {d && selo ? (
         <>
-          <ListaDeDados>
-            <LinhaDeDado rotulo="Situação" valor={selo.texto} conteudo={<Selo texto={selo.texto} tipo={selo.tipo} />} />
-            <LinhaDeDado rotulo="Quem assina" valor={d.signatario === 'RESPONSAVEL' ? 'Responsável, pelo link' : 'Aluno, no app'}
-              nota={d.grupoId ? 'O aluno e o responsável assinam (de 16 a 17 anos): cada um tem o seu contrato.' : undefined} />
-            {d.situacao === 'PENDENTE' && d.link ? (
-              <LinhaDeDado rotulo="Link do responsável" valor={`Válido até ${dataParaTela(dataEmBrasilia(d.link.expiraEm))}`} numerico
-                acoes={aoGerarNovoLink ? <Botao rotulo="Gerar novo link" rotuloAcessivel="Gerar novo link do responsável" tipo="secundario" tamanho="pequeno" aoTocar={aoGerarNovoLink} /> : undefined} />
-            ) : null}
-            <LinhaDeDado rotulo="Gerado em" valor={instante(d.geradoEm)} numerico nota={d.geradoPorNome ? `por ${d.geradoPorNome}` : undefined} />
-            {d.prazoAte ? <LinhaDeDado rotulo="Prazo para assinar" valor={dataParaTela(dataEmBrasilia(d.prazoAte))} numerico /> : null}
-            {d.canceladoEm ? <LinhaDeDado rotulo="Cancelado em" valor={instante(d.canceladoEm)} numerico /> : null}
-            {d.canceladoEm ? <LinhaDeDado rotulo="Motivo" valor={d.motivoCancelamento} /> : null}
-          </ListaDeDados>
-
-          {temAcoesBarra ? (
-            <View style={estilos.barraAcoes}>
-              {a ? (
-                <Botao rotulo="Baixar comprovante" tipo="secundario" carregando={comprovante.baixando} desabilitado={!comprovante.pronto}
-                  motivo="Aguarde a marca da consultoria carregar." aoTocar={() => comprovante.baixar(d)} />
-              ) : null}
-              {d.situacao === 'PENDENTE' && aoProrrogar ? (
-                <Botao rotulo="Prorrogar prazo" tipo="secundario" aoTocar={aoProrrogar} />
-              ) : null}
-              {d.situacao === 'PENDENTE' && aoGerarNovoLink && !d.link ? (
-                <Botao rotulo="Gerar novo link do responsável" tipo="secundario" aoTocar={aoGerarNovoLink} />
-              ) : null}
-              {d.situacao === 'PENDENTE' && aoCancelar ? (
-                <Botao rotulo="Cancelar contrato" tipo="perigoTexto" aoTocar={aoCancelar} />
-              ) : null}
+          <View style={estilos.cabecalho}>
+            <View style={estilos.identidade}>
+              <View style={estilos.linhaDoTitulo}>
+                {comTitulo ? <Texto variante="bloco" nivel={2} style={estilos.titulo}>{d.titulo}</Texto> : null}
+                <Selo texto={selo.texto} tipo={selo.tipo} />
+              </View>
+              <Texto variante="suave" numerico>{linhaDoContrato(d)}</Texto>
+              {d.grupoId ? <Texto variante="pequeno">O aluno e o responsável assinam (de 16 a 17 anos): cada um tem o seu contrato.</Texto> : null}
             </View>
-          ) : null}
+            {acoes.length ? (
+              <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações do contrato ${d.titulo}`} aoTocar={() => setMenuAberto(true)} />
+            ) : null}
+          </View>
+
+          <LinhaDoTempoDoContrato contrato={d} />
 
           {a ? (
             <View style={estilos.bloco}>
@@ -126,38 +126,88 @@ export function ConteudoDoContrato({
             </View>
           ) : null}
 
-          {d.origem === 'PDF' ? (
+          {d.origem === 'PDF' && !(d.paginasPdf && d.paginasPdf > 0) ? (
             <View style={estilos.bloco}>
               <Texto variante="bloco" nivel={3}>Documento</Texto>
-              {d.paginasPdf && d.paginasPdf > 0 ? (
-                <VisualizadorPdf
-                  key={`${d.id}:${d.sha256}`}
-                  totalPaginas={d.paginasPdf}
-                  carregarPagina={(pagina) => baixarPaginaDoContrato(d.id, pagina)}
-                  aoBaixarPdf={pdf.abrir}
-                  semInternet={offline}
-                  baixandoPdf={pdf.abrindo}
-                  titulo={d.titulo}
-                />
-              ) : (
-                <>
-                  <ListaComIcones itens={[
-                    { icone: FileText, texto: 'O contrato é o PDF enviado pela equipe.' },
-                    { icone: PenLine, texto: 'O aluno abre o mesmo arquivo para assinar.' },
-                  ]} />
-                  <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" carregando={pdf.abrindo} desabilitado={offline}
-                    motivo="Sem internet: conecte-se para abrir o PDF." style={estilos.botao} aoTocar={pdf.abrir} />
-                </>
-              )}
+              <ListaComIcones itens={[
+                { icone: FileText, texto: 'O contrato é o PDF enviado pela equipe.' },
+                { icone: PenLine, texto: 'O aluno abre o mesmo arquivo para assinar.' },
+              ]} />
+              <Botao rotulo={ROTULO_DO_PDF} tipo="secundario" carregando={pdf.abrindo} desabilitado={offline}
+                motivo="Sem internet: conecte-se para abrir o PDF." style={estilos.botao} aoTocar={pdf.abrir} />
             </View>
+          ) : d.origem === 'PDF' ? (
+            <VisualizadorPdf
+              key={`${d.id}:${d.sha256}`}
+              titulo="Documento"
+              totalPaginas={d.paginasPdf ?? 0}
+              carregarPagina={(pagina) => baixarPaginaDoContrato(d.id, pagina)}
+              aoBaixarPdf={pdf.abrir}
+              semInternet={offline}
+              baixandoPdf={pdf.abrindo}
+            />
           ) : (
-            <View style={estilos.bloco}>
-              <Texto variante="bloco" nivel={3}>Texto do contrato</Texto>
-              <PreviaFolhaDocumento conteudo={d.texto ?? ''} formato={d.formato} titulo={d.titulo} consultoriaNome={marca?.nome} selecionavel permitirLinks={false} />
-            </View>
+            <VisualizadorPdf
+              key={`${d.id}:${d.sha256}`}
+              titulo="Documento"
+              texto={{ conteudo: d.texto ?? '', formato: d.formato, consultoriaNome: marca?.nome }}
+              aoBaixarPdf={a && comprovante.pronto ? () => comprovante.baixar(d) : undefined}
+              baixandoPdf={comprovante.baixando}
+            />
           )}
+          {menuAberto ? <FolhaDeAcoes titulo={d.titulo} acoes={acoes} aoFechar={() => setMenuAberto(false)} /> : null}
         </>
       ) : null}
+    </View>
+  );
+}
+
+/** "Gerado em 12/12/2026 às 14:42 por Saraiva · Assina: aluno, no app · Prazo: 19/12/2026 · Link válido até 15/01/2027". */
+function linhaDoContrato(d: ContratoDetalhe): string {
+  return [
+    `Gerado em ${instante(d.geradoEm)}${d.geradoPorNome ? ` por ${d.geradoPorNome}` : ''}`,
+    d.signatario === 'RESPONSAVEL' ? 'Assina: responsável, pelo link' : 'Assina: aluno, no app',
+    ...(d.prazoAte ? [`Prazo: ${dataParaTela(dataEmBrasilia(d.prazoAte))}`] : []),
+    ...(d.situacao === 'PENDENTE' && d.link ? [`Link válido até ${dataParaTela(dataEmBrasilia(d.link.expiraEm))}`] : []),
+  ].join(' · ');
+}
+
+type PassoDoTempo = { titulo: string; quando: string; detalhe?: string | null; cor: string; vazado?: boolean };
+
+/**
+ * Linha do tempo curta do contrato, na horizontal (quebra de linha no estreito): só os eventos que a API guarda. Não existe
+ * "visualizado pelo aluno" nem quem cancelou; o motivo do cancelamento (só a equipe vê) vai embaixo do passo.
+ */
+function LinhaDoTempoDoContrato({ contrato: d }: { contrato: ContratoDetalhe }) {
+  const { cores } = useTema();
+  const passos: PassoDoTempo[] = [
+    { titulo: 'Gerado', quando: instante(d.geradoEm), detalhe: d.geradoPorNome ? `por ${d.geradoPorNome}` : null, cor: cores.textoSuave },
+    d.situacao === 'ASSINADO' && d.assinatura
+      ? { titulo: 'Assinado', quando: instante(d.assinatura.assinadoEm), detalhe: `por ${d.assinatura.nome}`, cor: cores.sucesso }
+      : d.situacao === 'CANCELADO' && d.canceladoEm
+        ? { titulo: 'Cancelado', quando: instante(d.canceladoEm), detalhe: d.motivoCancelamento ? `Motivo: ${d.motivoCancelamento}` : null, cor: cores.textoSuave }
+        : {
+          titulo: 'Aguardando assinatura',
+          quando: d.prazoAte ? `${d.vencido ? 'Prazo vencido em' : 'Prazo:'} ${dataParaTela(dataEmBrasilia(d.prazoAte))}` : 'Sem prazo para assinar',
+          cor: d.vencido ? cores.perigo : cores.atencao,
+          vazado: true,
+        },
+  ];
+  return (
+    <View role="list" accessibilityLabel="Linha do tempo do contrato" testID="linha-do-tempo-do-contrato" style={estilos.linhaDoTempo}>
+      {passos.map((p, i) => (
+        <View key={p.titulo} style={estilos.passoComLigacao}>
+          {i > 0 ? <View aria-hidden style={[estilos.ligacao, { backgroundColor: cores.divisor }]} /> : null}
+          <View role="listitem" style={estilos.passo}>
+            <View aria-hidden style={[estilos.ponto, p.vazado ? { borderColor: p.cor, borderWidth: 2 } : { backgroundColor: p.cor }]} />
+            <View style={estilos.textosDoPasso}>
+              <Texto variante="rotulo">{p.titulo}</Texto>
+              <Texto variante="pequeno" numerico>{p.quando}</Texto>
+              {p.detalhe ? <Texto variante="pequeno">{p.detalhe}</Texto> : null}
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -183,6 +233,7 @@ export function FolhaDoContrato({ contratoId, titulo, alunoNome, aoFechar, aoGer
         aoGerarNovoLink={aoGerarNovoLink}
         aoProrrogar={aoProrrogar}
         aoCancelar={aoCancelar}
+        comTitulo={false}
       />
     </Folha>
   );
@@ -191,7 +242,16 @@ export function FolhaDoContrato({ contratoId, titulo, alunoNome, aoFechar, aoGer
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
   bloco: { gap: espaco(1.5), alignItems: 'stretch' },
-  barraAcoes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  cabecalho: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1.5) },
+  identidade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
+  linhaDoTitulo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+  titulo: { flexShrink: 1 },
+  linhaDoTempo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', rowGap: espaco(1.5) },
+  passoComLigacao: { flexDirection: 'row', alignItems: 'flex-start' },
+  ligacao: { width: espaco(6), height: 2, marginTop: 7, marginHorizontal: espaco(1.5) },
+  passo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  ponto: { width: 16, height: 16, borderRadius: 8 },
+  textosDoPasso: { gap: 2 },
   codigo: { fontSize: 13 },
   botao: { alignSelf: 'flex-start' },
 });

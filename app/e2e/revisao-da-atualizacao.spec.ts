@@ -427,8 +427,8 @@ for (const largura of [390, 1280]) {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, { escuro, atual, historico: [atual, ANTERIOR], extra: {
         'GET /atualizacoes/{id}/fotos/{fotoId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG }),
       } });
-      // O cartão da seção (o Resumo também mostra as fotos): o da pergunta Sim/Não, que só a leitura tem.
-      const secao = page.getByTestId('cartao').filter({ has: page.getByText('Teve algum exercício que substituiu por não ter o maquinário?', { exact: true }) });
+      // O cartão da seção: o da pergunta Sim/Não, que só a leitura tem (as fotos ficam só no Resumo desde o lote 2 de 15/12).
+      const secao = page.getByTestId('cartao').filter({ has: page.getByText('Teve algum exercício que substituiu por não ter o maquinário?', { exact: true }) }).last();
       await expect(secao.getByText('Sim', { exact: true })).toBeVisible();
       // Um item por bloco: o nome e, embaixo, o rótulo do motivo da pergunta com o motivo; só leitura.
       for (const [nome, motivo] of [['Supino reto', 'Supino com halteres.'], ['Agachamento livre', 'Leg press.']]) {
@@ -436,10 +436,14 @@ for (const largura of [390, 1280]) {
         await expect(secao.getByText(`O que usou no lugar? ${motivo}`, { exact: true })).toBeVisible();
       }
       // Sem motivo na pergunta, só o nome (a busca fica na linha da leitura: o item pode aparecer em outro bloco).
-      await expect(page.getByLabel('Quer trocar algum alimento?:').getByText('Batata-doce', { exact: true })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Quer trocar algum alimento?', exact: true }).getByText('Batata-doce', { exact: true })).toBeVisible();
       await expect(secao.getByRole('textbox')).toHaveCount(0);
-      await expect(secao.getByText('Foto do aparelho que você usou', { exact: true })).toBeVisible();
-      await expect(secao.getByRole('img')).toHaveCount(2);
+      // As fotos uma vez só: na seção, o link para o Resumo; lá, as duas fotos no grupo da pergunta.
+      await expect(page.getByRole('group', { name: 'Foto do aparelho que você usou', exact: true }).getByRole('link')).toHaveText('Ver nas fotos ↑');
+      await expect(secao.getByRole('img')).toHaveCount(0);
+      const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) }).first();
+      await expect(resumo.getByText('Foto do aparelho que você usou', { exact: true })).toBeVisible();
+      await expect(resumo.getByRole('img', { name: /Foto/ })).toHaveCount(2);
       await secao.scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       await capturar(page, `revisao-${largura}-${tema}-itens-do-plano`);
@@ -584,7 +588,9 @@ for (const largura of [390, 1280]) {
     await expect(p.getByText('Arroz branco', { exact: true })).toBeVisible();
     await quantidadesAlinhadas(p);
     // A kcal da opção A, já calculada no app, no cabeçalho de cada refeição.
-    const [cafe, kcal] = [await p.getByText(/^Café da manhã/).boundingBox(), await p.getByText(/^\d+ kcal$/).first().boundingBox()];
+    // No cabeçalho da refeição (o chip do atalho também diz "Café da manhã", desde 14/12).
+    const cabecalho = p.getByRole('button', { name: /^Café da manhã, / });
+    const [cafe, kcal] = [await cabecalho.getByText(/^Café da manhã/).boundingBox(), await p.getByText(/^\d+ kcal$/).first().boundingBox()];
     expect(Math.abs(kcal!.y - cafe!.y)).toBeLessThan(8);
     expect(kcal!.x).toBeGreaterThan(cafe!.x + cafe!.width);
     await p.getByRole('tab', { name: 'Suplementos (3)', exact: true }).click();
@@ -811,7 +817,10 @@ for (const largura of [390, 1280]) {
     const p = prescrito(page);
     const grupo = p.getByRole('group', { name: 'Ir para o dia' });
     const atalhos = grupo.getByRole('button');
-    await expect(atalhos).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+    // Os atalhos são o chip das abas de sessão do editor (14/12, `prescricao-chips.spec.ts`): sem dia fixo, o nome da sessão.
+    const nomes = ['Segunda - Inferiores', 'Terça - Superiores', 'Quarta - Posteriores', 'Quinta - Costas', 'Sexta - Peito e ombros', 'Sábado - Off', 'Domingo'];
+    await expect(atalhos).toHaveCount(nomes.length);
+    for (const [i, nome] of nomes.entries()) await expect(atalhos.nth(i)).toContainText(nome);
     const quinta = p.getByRole('button', { name: 'Qui, ir para Quinta - Costas', exact: true });
     await expect(quinta).toHaveAttribute('title', 'Quinta - Costas');
     expect(await corDoTexto(atalhos.nth(5))).not.toBe(await corDoTexto(atalhos.nth(0)));
@@ -826,33 +835,31 @@ for (const largura of [390, 1280]) {
     await expect(faixa.getByRole('button', { name: /todos os dias$/ })).toHaveCount(0);
 
     await faixa.scrollIntoViewIfNeeded();
-    if (largura === 1280) {
-      // Na aba (11/12), a faixa tem a largura da área principal: os sete cabem ao lado do ícone, sem seta (o celular, abaixo,
-      // continua provando o arrasto; até 11/12 o PC também transbordava, no apoio de 360).
-      const r1280 = await rolagemDa(faixa);
-      expect(r1280.total, JSON.stringify(r1280)).toBeLessThanOrEqual(r1280.visivel + 1);
-      await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);
-      for (let i = 0; i < 7; i++) await expect(atalhos.nth(i)).toBeInViewport({ ratio: 1 });
-    } else {
-      // Os sete (44 cada) não cabem no conteúdo do celular ao lado do ícone: arrastar a partir do "Seg" rola a faixa sem ir
-      // até a segunda-feira, e o ícone continua à vista, no mesmo lugar, depois da faixa.
-      await transborda(faixa);
-      const fora = await rolagensDeFora(p);
-      const s = (await atalhos.first().boundingBox())!;
+    // Desde 14/12 os atalhos são o chip das abas de sessão do editor (nome inteiro e contagem, `prescricao-chips.spec.ts`):
+    // os sete não cabem nem em 1280 (medido: 1348 de conteúdo em 517 de faixa), e o PC também prova o arrasto. Arrastar a
+    // partir do primeiro rola a faixa sem ir até a segunda-feira; arrastando de novo, o último chega inteiro à vista; o
+    // ícone continua à vista, no mesmo lugar, depois da faixa.
+    await transborda(faixa);
+    const fora = await rolagensDeFora(p);
+    const arrastar = async (de: Locator) => {
+      const s = (await de.boundingBox())!;
       await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
       await page.mouse.down();
       await page.mouse.move(s.x + s.width / 2 - 200, s.y + s.height / 2, { steps: 10 });
       await page.mouse.up();
       await page.waitForTimeout(300);
-      expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
-      expect(await rolagensDeFora(p)).toEqual(fora);
-      await expect(p.getByRole('button', { name: /^Segunda - Inferiores, / })).not.toBeFocused();
-      await inteiroNaFaixa(atalhos.last(), faixa);
-      await expect(recolher).toBeInViewport({ ratio: 1 });
-      const [rr, f] = [await recolher.boundingBox(), await faixa.boundingBox()];
-      expect(Math.abs(rr!.x - r!.x)).toBeLessThanOrEqual(1);
-      expect(rr!.x).toBeGreaterThanOrEqual(f!.x + f!.width);
-    }
+    };
+    await arrastar(atalhos.first());
+    expect((await rolagemDa(faixa)).x).toBeGreaterThan(0);
+    expect(await rolagensDeFora(p)).toEqual(fora);
+    await expect(p.getByRole('button', { name: /^Segunda - Inferiores, / })).not.toBeFocused();
+    for (let i = 0; i < 10 && (await faixa.getByTestId('seta-direita').count()) > 0; i++) await arrastar(faixa);
+    await inteiroNaFaixa(atalhos.last(), faixa);
+    expect(await rolagensDeFora(p)).toEqual(fora);
+    await expect(recolher).toBeInViewport({ ratio: 1 });
+    const [rr, f] = [await recolher.boundingBox(), await faixa.boundingBox()];
+    expect(Math.abs(rr!.x - r!.x)).toBeLessThanOrEqual(1);
+    expect(rr!.x).toBeGreaterThanOrEqual(f!.x + f!.width);
 
     // Teclado: ← e → andam entre os atalhos e o focado entra inteiro na vista.
     await voltarAoComeco(faixa);
@@ -879,7 +886,10 @@ for (const largura of [390, 1280]) {
     const p = prescrito(page);
     await p.getByRole('tab', { name: 'Dieta (6)', exact: true }).click();
     const grupo = p.getByRole('group', { name: 'Ir para a refeição' });
-    await expect(grupo.getByRole('button')).toHaveText(['R1', 'R2', 'R3', 'R4', 'R5', 'R6']);
+    // O chip mostra o nome no PC e o rótulo curto ("R1") no estreito (14/12, `prescricao-chips.spec.ts`).
+    const rotulos = largura === 390 ? ['R1', 'R2', 'R3', 'R4', 'R5', 'R6'] : REFEICOES;
+    await expect(grupo.getByRole('button')).toHaveCount(rotulos.length);
+    for (const [i, r] of rotulos.entries()) await expect(grupo.getByRole('button').nth(i)).toContainText(r);
     await expect(p.getByRole('button', { name: 'R6, ir para Ceia', exact: true })).toHaveAttribute('title', 'Ceia');
     // Cabeçalho da refeição: nome · horário, a kcal à direita e os macros já somados embaixo dela.
     const cafe = p.getByRole('button', { name: 'Café da manhã, 07:00, 230 kcal', exact: true });
@@ -922,9 +932,11 @@ for (const largura of [390, 1280]) {
 /**
  * Ajuste de 11/12 (fim da tarde): o "Recolher todos / Expandir todos" virou ícone. No apoio de 400 (1920 e 2560, conteúdo de
  * 358) e no de 440 (3440), os sete atalhos de dia e as seis refeições cabem sem rolar ao lado do fio e do ícone.
+ * Desde 14/12 os atalhos são o chip das abas de sessão (`prescricao-chips.spec.ts`), mais largo: em 1920 os sete dias já não
+ * cabem (medido: 1218 de conteúdo em 1117 de faixa) e a faixa rola, como pede o pedido; o "cabem" vale de 2560 em diante.
  */
 for (const largura of [1920, 2560, 3440]) {
-  test(`prescrição: os sete atalhos cabem sem rolar ao lado do ícone, que alterna entre recolher e expandir (${largura}px)`, async ({ page }) => {
+  test(`prescrição: os atalhos cabem sem rolar (de 2560 em diante) ao lado do ícone, que alterna entre recolher e expandir (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrirNaPrescricao(page, largura, 900, {
       extra: { [`GET /atualizacoes/${ID}/prescricao/dieta`]: { corpo: { referencia: ATUALIZACAO.enviadaEm, versao: versao('d1', DIETA_LONGA, 'Dieta de novembro') } } },
     });
@@ -933,6 +945,8 @@ for (const largura of [1920, 2560, 3440]) {
       const faixa = faixaDe(p, page.getByRole('group', { name: nome }));
       const grupo = p.getByRole('group', { name: nome });
       await faixa.scrollIntoViewIfNeeded();
+      await expect(grupo.getByRole('button')).toHaveCount(quantos);
+      if (largura < 2560) return;
       const r = await rolagemDa(faixa);
       expect(r.total, JSON.stringify(r)).toBeLessThanOrEqual(r.visivel + 1);
       await expect(faixa.getByTestId('seta-direita')).toHaveCount(0);
@@ -950,7 +964,8 @@ for (const largura of [1920, 2560, 3440]) {
     };
 
     const dias = p.getByRole('group', { name: 'Ir para o dia' });
-    await expect(dias.getByRole('button')).toHaveText(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']);
+    // O chip leva o dia curto antes do nome (14/12, `prescricao-chips.spec.ts`).
+    for (const [i, d] of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'].entries()) await expect(dias.getByRole('button').nth(i).getByText(d, { exact: true })).toBeVisible();
     await conferirQueCabem('Ir para o dia', 7);
     // Estado misto (um dia fechado, os outros abertos): "Expandir todos".
     const segunda = p.getByRole('button', { name: /^Segunda · Inferiores, / });

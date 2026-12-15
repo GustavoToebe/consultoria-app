@@ -288,6 +288,9 @@ for (const largura of LARGURAS) {
       await codigo.fill('<p>Valor total: </p>');
       await codigo.press('End');
       for (let i = 0; i < 4; i += 1) await codigo.press('ArrowLeft');
+      // No estreito (14/12, pedido B) as tags vêm pelo "Inserir tag" da barra do editor; no largo, pela coluna de tags.
+      const inserirTag = page.getByRole('button', { name: 'Inserir tag', exact: true });
+      if (await inserirTag.count()) await inserirTag.click();
       await page.getByRole('button', { name: 'Inserir tag #CONTRATACAO.VALOR_TOTAL#: Valor total do contrato' }).click();
       await expect(codigo).toHaveValue('<p>Valor total: #CONTRATACAO.VALOR_TOTAL#</p>');
 
@@ -295,7 +298,8 @@ for (const largura of LARGURAS) {
       const abaPrevia = page.getByRole('tab', { name: 'Prévia' });
       if (await abaPrevia.count()) await abaPrevia.click();
       await expect(page.getByText('Prévia com dados de exemplo')).toBeVisible();
-      await expect(page.getByText('#CONTRATACAO.VALOR_TOTAL#')).toHaveCount(0);
+      // A tag não aparece crua na prévia (a coluna de tags, que agora fica à vista, mostra o código de propósito).
+      await expect(page.getByTestId('visualizador-do-contrato').getByText('#CONTRATACAO.VALOR_TOTAL#')).toHaveCount(0);
 
       await page.getByRole('button', { name: 'Salvar modelo' }).click();
       await expect(page.getByText('Modelo salvo.')).toBeVisible();
