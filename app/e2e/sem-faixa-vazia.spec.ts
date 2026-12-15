@@ -8,6 +8,7 @@ import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
+import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
@@ -23,6 +24,7 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  *    aceita desde 10/12: as 55 telas acusadas em 09/12 foram corrigidas, e a medida reprova em qualquer rota (exceto as de `excecao`).
  * 4. nas rotas com `ateABase` (`base-da-janela.ts`, 11/12: os editores com o plano novo), a área de trabalho vai até a base da
  *    janela, nenhuma caixa corta o conteúdo rolando por dentro havendo espaço e toda que rola tem a barra fina do app.
+ * 5. nas abas da ficha do aluno (15/12, texto B): nenhum cartão com mais de 120 px vazios embaixo do último conteúdo.
  *
  * - Toda rota do painel (`src/app/treinador/**`) precisa de entrada em `sem-faixa-vazia/rotas*.ts`; rota nova sem entrada falha.
  * - A regra 4 (telas públicas, modais, folhas, redirecionamentos) fica na própria entrada, em `excecao`, com o motivo; a faixa
@@ -33,6 +35,18 @@ import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
  * Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+/**
+ * Quinta medida, só nas abas da ficha do aluno (texto B, 14/12): nenhum cartão com mais que isto de área vazia embaixo do
+ * último conteúdo (o cartão esticado para acompanhar o vizinho). Só acrescenta: as outras medidas continuam as mesmas.
+ */
+const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
+/**
+ * Fora da quinta medida por enquanto (15/12), com o dono: a edição dos Dados (o formulário de edição põe os cartões de cada
+ * linha com a altura do mais alto: Redes sociais e Contato até 389 px vazios, Plano contratado 130 px em 1366; redesenho do
+ * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
+ */
+const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
 
 const SAIDA = process.env.SEM_FAIXA_SAIDA ?? path.join(os.tmpdir(), 'sem-faixa-vazia.jsonl');
 const FOTOS = process.env.SEM_FAIXA_FOTOS;
@@ -107,6 +121,11 @@ for (const rota of ROTAS_DO_PAINEL) {
         for (const c of colunas) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
+        }
+        if (rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)) {
+          const vazio = await maiorVazioNosCartoes(pagina, '[data-testid="cartao"]');
+          fs.appendFileSync(SAIDA, `${JSON.stringify({ rota: rota.nome, arquivo: rota.arquivo, resolucao: resolucao.nome, menu, medida: 'vazioNosCartoes', vazio })}\n`);
+          if (vazio.vazio > VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA) falhas.push(`menu ${menu}: cartão com ${Math.round(vazio.vazio)} px vazios embaixo do conteúdo (${vazio.cartao})`);
         }
         // Quarta medida (só com `ateABase`), com a página no topo: até a base da janela, sem caixa que corta havendo espaço.
         if (rota.ateABase) {

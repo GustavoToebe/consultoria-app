@@ -8,7 +8,7 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 | ID | O quê | Arquivos de escrita | Aceitação | Situação |
 | --- | --- | --- | --- | --- |
 | A | Evolução › Avaliação física: topo numa linha (Medida + interruptor à esquerda, 2 mini cartões de resumo à direita), legenda no canto do gráfico com o chip "iguais", sem a linha "Escala vertical", tabela lateral da altura do gráfico com rolagem e "Comparar" no cabeçalho, histórico com data + "Mais recente" + ⓘ numa linha, peso vazio com um traço, algarismos tabulares na fonte do app, títulos de bloco, estreito com o histórico rolando e a Data fixa | `treinador/avaliacao/*`, `treinador/CartaoAvaliacaoFisica.tsx`, `ui/GraficoLinha.tsx` (prop opcional), `e2e/avaliacao-fisica.spec.ts`, guarda | e2e do texto (A), guarda verde | ✅ (commit do lote A) |
-| B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | a definir | e2e do texto (B) | pendente |
+| B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `dominio/colunasDaFicha.ts`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | em andamento |
 | C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` | jest + e2e do texto (C) | pendente |
 | D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `ui/useCarregar`, ficha | medições antes/depois, jest + e2e do texto (D) | pendente |
 
@@ -22,6 +22,17 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 - A: o ⓘ do histórico mostra só a observação (a avaliação não guarda quem registrou); sem observação, não aparece.
 - A: no estreito, a coluna Data fixa tem 168 px e o "Mais recente" desce para baixo da data (ao lado, a coluna parada
   ocuparia metade da tela e cobriria o lápis).
+
+- B: a leitura de Ficha › Dados, Evolução e Acompanhamento (duas pilhas) usa a `ColunasMedidas` (alvenaria pela altura
+  medida, a distribuição de menor diferença). O guarda pede as colunas terminando juntas (24 px) e, desde o B, nenhum cartão
+  com mais de 120 px vazios: só a sobra que fica estica o último cartão das colunas mais curtas (`ateABase`), e com sobra
+  maior que `SOBRA_MAXIMA_DA_ALVENARIA` (96 px) a tela usa menos colunas (até uma). A distribuição espera os cartões
+  trazerem os dados (`assentar`) antes de congelar.
+- B: a leitura perdeu as proporções 3:2 e 1:1,2:1 dos Dados (colunas iguais) e a ordem visual pode mudar (a ordem do DOM
+  fica a das colunas do arranjo). A edição continua com as colunas de antes.
+- B: Resumo em três colunas (2560 em diante): Planejamento e Última medição esticam ao lado da Atividade recente; com
+  `preencher`, o conteúdo fica no topo e o atalho ("Abrir pasta", "Ver evolução") no pé. Frequência ao lado da Água: os
+  indicadores ficam no meio da sobra.
 
 ## Evidências
 

@@ -256,3 +256,10 @@ export function lugarDasRedes(arranjo: ArranjoDoFormulario, medidasDaLeitura: bo
   if (!medidasDaLeitura) return 'segunda';
   return comObjetivo ? 'contato' : 'abaixo';
 }
+
+/**
+ * Alvenaria das abas da ficha (texto B, 15/12): a sobra que o último cartão de uma coluna mais curta pode esticar. Acima
+ * disto, menos colunas: o guarda "sem faixa vazia" não aceita cartão com mais de 120 px vazios por dentro (o recuo de baixo
+ * do cartão entra na conta).
+ */
+export const SOBRA_MAXIMA_DA_ALVENARIA = 96;

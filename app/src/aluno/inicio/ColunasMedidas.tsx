@@ -1,12 +1,19 @@
-import { useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Platform, View, type LayoutChangeEvent } from 'react-native';
 
 import { colunasMedidas, numeroDeColunasMedidas, toposMedidos, type RegraDaPeca } from '../../dominio/colunasMedidas';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 
+/** `assentar`: quanto tempo as alturas ficam paradas para valer, e quantas conferências esperam um carregamento por dentro. */
+const ASSENTAR_MS = 300;
+const TENTATIVAS_DE_ASSENTAR = 13;
+/** Carregamento em curso dentro da peça: o `Esqueleto` (`progressbar` sem valor), como na `ui/PilhasEquilibradas`. */
+const CARREGANDO = '[role="progressbar"]:not([aria-valuenow])';
+
 export interface PecaMedida extends RegraDaPeca {
   chave: string;
-  conteudo: ReactNode;
+  /** Com `ateABase`, uma função: recebe `esticar` quando a peça cresce até a base da coluna mais alta. */
+  conteudo: ReactNode | ((esticar: boolean) => ReactNode);
 }
 
 /**
@@ -22,15 +29,24 @@ export interface PecaMedida extends RegraDaPeca {
  * `colunasMinimas` (o Início): com as peças medidas, usa menos colunas quando as de `colunas` não fecham em `limite` px
  * (`numeroDeColunasMedidas`; poucos blocos). A escolha vale para a largura e o conjunto de peças com altura: medir de novo
  * na largura nova não a desfaz (sem pingue-pongue entre três e duas).
+ * `assentar` (com `congelar`; a ficha do aluno, 15/12): só congela depois de as alturas ficarem `ASSENTAR_MS` sem mudar e, na
+ * web, sem carregamento por dentro (o `Esqueleto`); antes disso a distribuição acompanha as medidas (os cartões trazem os
+ * dados depois). Assim a escolha sai das alturas com os dados, e um "Ver mais" aberto depois não troca cartão de coluna.
+ * `ateABase` (a ficha do aluno, 15/12): o último cartão de cada coluna mais curta cresce até a base da mais alta (recebe
+ * `esticar`), para as colunas terminarem juntas; como a distribuição já é a de menor diferença, o que estica é só essa sobra.
+ * Esticada, a peça continua valendo a altura natural na conta (a medida maior que a esticada é conteúdo que cresceu).
+ * shortcut: encolher o conteúdo de uma peça esticada não entra na conta (a altura natural fica a última conhecida); medir o conteúdo por dentro se isso pesar.
  * Variante da `ui/Alvenaria` (sugestão para o design system: juntar as duas numa peça); a Conta do aluno também usa esta.
  */
-export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, vao, vaoEntreColunas = vao, congelar = false, idDasPecas, pecas }: {
+export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, vao, vaoEntreColunas = vao, congelar = false, assentar = false, ateABase = false, idDasPecas, pecas }: {
   colunas: (largura: number) => number;
   colunasMinimas?: number;
   limite?: number;
   vao: number;
   vaoEntreColunas?: number;
   congelar?: boolean;
+  assentar?: boolean;
+  ateABase?: boolean;
   /** Prefixo do testID de cada peça (`<prefixo>-<chave>`), para o e2e medir as colunas. */
   idDasPecas?: string;
   pecas: readonly PecaMedida[];
@@ -55,24 +71,54 @@ export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, va
   const lidas = alturas.map((a) => a ?? 0);
   const assinatura = `${colunas}|${Math.round(celula)}|${pecas.filter((_, i) => lidas[i] > 0).map((p) => p.chave).join(',')}`;
   const calculada = emColunas && completas ? colunasMedidas(lidas, colunas, vao, pecas) : pecas.map((p, i) => Math.min(colunas - 1, p.coluna ?? i % colunas));
+  // `assentar`: as alturas desta rodada só valem para congelar depois de assentarem (efeito com relógio, abaixo).
+  const chaveDasAlturas = `${assinatura}|${lidas.map((a) => Math.round(a)).join(',')}`;
+  const [assentada, setAssentada] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const raiz = useRef<View>(null);
+  useEffect(() => {
+    if (!assentar || !congelar || !emColunas || !completas) return;
+    const relogio = setTimeout(() => {
+      const no = Platform.OS === 'web' ? (raiz.current as unknown as HTMLElement | null) : null;
+      // Ainda carregando por dentro: confere de novo, até `TENTATIVAS_DE_ASSENTAR` vezes; depois vale o que houver.
+      if (no?.querySelector(CARREGANDO) && tentativa < TENTATIVAS_DE_ASSENTAR) setTentativa((t) => t + 1);
+      else setAssentada(chaveDasAlturas);
+    }, ASSENTAR_MS);
+    return () => clearTimeout(relogio);
+  }, [assentar, congelar, emColunas, completas, chaveDasAlturas, tentativa]);
   // Ajuste de estado na renderização (não efeito): escolhe o número de colunas uma vez por largura e conjunto de peças.
-  if (colunasMinimas !== undefined && completas && escolha?.assinatura !== assinaturaDaEscolha) {
+  // Com `assentar`, o número de colunas também espera as alturas com os dados (senão sairia das do `Esqueleto`).
+  if (colunasMinimas !== undefined && completas && escolha?.assinatura !== assinaturaDaEscolha && (!assentar || !emColunas || assentada === chaveDasAlturas)) {
     setEscolha({ assinatura: assinaturaDaEscolha, colunas: emColunas ? numeroDeColunasMedidas(lidas, maxima, colunasMinimas, vao, pecas, limite) : colunas });
   }
-  // Idem: guarda a primeira distribuição completa desta largura e destas peças.
-  if (congelar && emColunas && completas && fixa?.assinatura !== assinatura) setFixa({ assinatura, coluna: calculada });
+  // Idem: guarda a primeira distribuição completa (e assentada, com `assentar`) desta largura e destas peças.
+  if (congelar && emColunas && completas && fixa?.assinatura !== assinatura && (!assentar || assentada === chaveDasAlturas)) setFixa({ assinatura, coluna: calculada });
   const coluna = congelar && fixa?.assinatura === assinatura ? fixa.coluna : calculada;
   const { topos, altura } = toposMedidos(coluna, lidas, colunas, vao);
+  // A última peça (com altura) de cada coluna mais curta: quanto ela cresce para a coluna acabar junto da mais alta.
+  const extras = pecas.map(() => 0);
+  // Com `assentar`, só estica depois de congelar (alturas paradas e sem `Esqueleto`): esticada antes de os dados chegarem, a
+  // peça guardaria a altura do carregamento como natural.
+  if (ateABase && emColunas && completas && (!assentar || fixa?.assinatura === assinatura)) {
+    const ultima = new Map<number, number>();
+    pecas.forEach((_, i) => { if (lidas[i] > 0 && topos[i] >= (topos[ultima.get(coluna[i]) ?? -1] ?? -Infinity)) ultima.set(coluna[i], i); });
+    for (const i of ultima.values()) extras[i] = Math.max(0, altura - topos[i] - lidas[i]);
+  }
+  const esticadas: Record<string, number> = Object.fromEntries(pecas.map((p, i) => [p.chave, extras[i] > 0.5 ? lidas[i] + extras[i] : 0]));
   const medir = (chave: string) => (evento: LayoutChangeEvent) => {
-    const { width, height } = evento.nativeEvent.layout;
+    const { width } = evento.nativeEvent.layout;
+    let { height } = evento.nativeEvent.layout;
+    // Esticada: a medida igual à esticada não diz a altura natural (fica a conhecida); maior, é o conteúdo que cresceu.
+    const esticada = esticadas[chave];
+    if (esticada && height <= esticada + 1) height = medidas[chave]?.altura ?? height;
     setMedidas((atual) => (atual[chave]?.largura === width && atual[chave]?.altura === height ? atual : { ...atual, [chave]: { largura: width, altura: height } }));
   };
   return (
-    <View onLayout={aoMedir} style={emColunas ? { height: altura, opacity: completas ? 1 : 0 } : { gap: vao, opacity: largura > 0 ? 1 : 0 }}>
+    <View ref={raiz} onLayout={aoMedir} style={emColunas ? { height: altura, opacity: completas ? 1 : 0 } : { gap: vao, opacity: largura > 0 ? 1 : 0 }}>
       {pecas.map((p, i) => (
         <View key={p.chave} onLayout={medir(p.chave)} testID={idDasPecas ? `${idDasPecas}-${p.chave}` : undefined}
-          style={emColunas ? { position: 'absolute', width: celula, left: coluna[i] * (celula + vaoEntreColunas), top: topos[i] } : undefined}>
-          {p.conteudo}
+          style={emColunas ? { position: 'absolute', width: celula, left: coluna[i] * (celula + vaoEntreColunas), top: topos[i], minHeight: extras[i] > 0.5 ? lidas[i] + extras[i] : undefined } : undefined}>
+          {typeof p.conteudo === 'function' ? p.conteudo(extras[i] > 0.5) : p.conteudo}
         </View>
       ))}
     </View>

@@ -4,12 +4,12 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ErroApi } from '../api/cliente';
 import { alterarAluno, escolherQuestionarioDoAluno, opcoesDeQuestionario, responsaveisEquipe } from '../api/rotas';
-import type { AlunoDetalhe } from '../api/tipos';
+import type { AlunoDetalhe, MetaDoPeso } from '../api/tipos';
 import { enderecoParaLeitura, NAO_INFORMADO, NOTA_TELEFONE_SEM_ACESSO, SECOES_DO_ALUNO } from '../dominio/cadastroDoAluno';
-import { pecaQueEstica, SECOES_DOS_DADOS, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
+import { pecaQueEstica, SECOES_DOS_DADOS, SOBRA_MAXIMA_DA_ALVENARIA, type MedidaDaColuna, type SecaoDosDados } from '../dominio/colunasDaFicha';
 import { linkParaFalarComOTreinador } from '../dominio/contatoDaConsultoria';
 import { dataParaTela } from '../dominio/formatos';
-import { textoDaMeta } from '../dominio/metaDoPesoNaFicha';
+import { OPCOES_DA_META, textoDaMeta } from '../dominio/metaDoPesoNaFicha';
 import { textoDoCiclo } from '../dominio/periodo';
 import { linhaDosPlanosAtivos } from '../dominio/planosAtivos';
 import { textoDoQuestionarioEscolhido } from '../dominio/seletorQuestionario';
@@ -30,6 +30,7 @@ import { LinkTexto } from '../ui/LinkTexto';
 import { LinhaDeDado, ListaDeDados, SubtituloDeDados } from '../ui/ListaDeDados';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { ColunasMedidas } from '../aluno/inicio/ColunasMedidas';
 import { ColunasDaFicha, type ColunaDaFicha } from './BlocosDaFicha';
 import { LinhaDoCicloNaFicha } from './ciclo/CicloNaFicha';
 import { copiarTexto } from './financeiro/comum';
@@ -57,8 +58,11 @@ const PADRAO = 'Padrão da consultoria';
  * linha do telefone; sem nenhuma, "Nenhuma rede informada". Tags (`docs/planos/tags-de-aluno.md`, D10) na Configuração do acompanhamento,
  * logo depois do questionário e no mesmo padrão dele: na leitura, os chips; na edição, o `CampoDeTags`, que grava na hora.
  */
-export function DadosDoAluno({ aluno, padrao, aoAlterar, editando, aoEditar, colunas }: {
-  aluno: AlunoDetalhe; padrao: number | null; aoAlterar: (a: AlunoDetalhe) => void; editando: boolean; aoEditar: (editando: boolean) => void;
+export function DadosDoAluno({ aluno, padrao, metaPadrao, aoAlterar, editando, aoEditar, colunas }: {
+  aluno: AlunoDetalhe; padrao: number | null;
+  /** A meta do peso padrão da consultoria (a mesma busca do ciclo padrão); nula sem ela: a linha diz só "Padrão da consultoria". */
+  metaPadrao?: MetaDoPeso | null;
+  aoAlterar: (a: AlunoDetalhe) => void; editando: boolean; aoEditar: (editando: boolean) => void;
   /** As colunas da aba: as seções de cada uma e os blocos que as seguem (Ficha › Dados em duas ou três, `BlocosDaFicha`). */
   colunas?: ColunaDaFicha[];
 }) {
@@ -116,7 +120,8 @@ export function DadosDoAluno({ aluno, padrao, aoAlterar, editando, aoEditar, col
         /></View>
       ) : null}
       {!editando || colunas ? (
-        <Leitura aluno={aluno} padrao={padrao} questionario={comQuestionario ? questionarios : null} aoAlterar={aoAlterar} editando={editando} colunas={colunas} />
+        <Leitura aluno={aluno} padrao={padrao} metaPadrao={metaPadrao ?? null} questionario={comQuestionario ? questionarios : null} aoAlterar={aoAlterar}
+          editando={editando} colunas={colunas} aoEditar={podeEditar ? () => aoEditar(true) : undefined} />
       ) : null}
       <AvisoSairSemSalvar
         visivel={descartar}
@@ -137,9 +142,11 @@ function medidasDoFormulario(colunas: ColunaDaFicha[] | undefined): readonly [Me
 
 type Questionarios = ReturnType<typeof useCarregar<Awaited<ReturnType<typeof opcoesDeQuestionario>>>>;
 
-function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: {
-  aluno: AlunoDetalhe; padrao: number | null; questionario: Questionarios | null; aoAlterar: (a: AlunoDetalhe) => void;
+function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando, colunas, aoEditar }: {
+  aluno: AlunoDetalhe; padrao: number | null; metaPadrao: MetaDoPeso | null; questionario: Questionarios | null; aoAlterar: (a: AlunoDetalhe) => void;
   editando: boolean; colunas?: ColunaDaFicha[];
+  /** O "Editar" do cartão Objetivo e observações: abre a mesma edição do "Editar dados" (sem a permissão, não aparece). */
+  aoEditar?: () => void;
 }) {
   const { pode, pagamentosHabilitados } = useSessao();
   const sensivel = pode('ALUNO_SENSIVEL_LER');
@@ -216,11 +223,14 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
         </Cartao>
     ),
     objetivo: sensivel ? (estilo) => (
-          <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={estilo}>
+          <Cartao titulo={SECOES_DO_ALUNO.objetivo} nivel={nivel} style={estilo}
+            acoes={aoEditar ? <Botao rotulo="Editar" rotuloAcessivel="Editar objetivo e observações" tipo="secundario" tamanho="pequeno" Icone={Pencil} aoTocar={aoEditar} /> : undefined}>
             <ListaDeDados>
               <Par rotulo="Objetivo" valor={aluno.objetivo} />
-              <Par rotulo="Meta do peso" valor={textoDaMeta(aluno.metaDoPeso)} />
-              <Par rotulo="Observações" valor={aluno.observacoes} />
+              <Par rotulo="Meta do peso" valor={textoDaMeta(aluno.metaDoPeso)}
+                conteudo={!aluno.metaDoPeso && metaPadrao ? <MetaPadrao meta={metaPadrao} /> : undefined} />
+              <Par rotulo="Observações" valor={aluno.observacoes}
+                conteudo={aluno.observacoes?.trim() ? <TextoComVerMais texto={aluno.observacoes} /> : undefined} />
             </ListaDeDados>
           </Cartao>
     ) : null,
@@ -229,6 +239,19 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
   // logo embaixo, na mesma pilha; editando, o formulário fica em cima e as colunas só com os blocos, que continuam montados
   // (as chaves não mudam). Sem `colunas` (a faixa compacta), uma coluna só: 1, 2, 3 e 4, na ordem do celular.
   if (!colunas) return <View style={estilos.numaColuna}>{SECOES_DOS_DADOS.map((s) => <Fragment key={s}>{secoes[s]?.()}</Fragment>)}</View>;
+  // Leitura em colunas (texto B, 14/12): alvenaria pela altura MEDIDA (`ColunasMedidas`). A distribuição é a que deixa as
+  // colunas terminarem mais perto umas das outras; só a sobra que fica estica o último cartão das mais curtas (`ateABase`), e
+  // com sobra maior que `SOBRA_MAXIMA_DA_ALVENARIA` usa menos colunas (até uma). A ordem
+  // do DOM (Tab e leitor de tela) é a das colunas do arranjo; só a posição na tela muda. Na edição ficam as colunas de antes
+  // (o formulário em cima e os blocos embaixo, que não remontam).
+  if (!editando) {
+    const pecas = colunas.flatMap((c) => [
+      ...c.secoes.filter((s) => secoes[s]).map((s) => ({ chave: s, conteudo: (esticar: boolean) => secoes[s]?.(esticar ? estilos.esticar : undefined) })),
+      ...c.pecas,
+    ]);
+    return <ColunasMedidas colunas={() => colunas.length} colunasMinimas={1} limite={SOBRA_MAXIMA_DA_ALVENARIA} vao={espaco(3)} congelar assentar ateABase
+      idDasPecas="ficha-dados" pecas={pecas} />;
+  }
   return (
     <ColunasDaFicha colunas={colunas.map((c) => {
       const estica = pecaQueEstica(c.arranjo, editando, (s) => secoes[s] !== null);
@@ -240,6 +263,28 @@ function Leitura({ aluno, padrao, questionario, aoAlterar, editando, colunas }: 
         ],
       };
     })} />
+  );
+}
+
+/** "Padrão da consultoria" e, em tom suave, qual é esse padrão (texto B, 14/12). */
+function MetaPadrao({ meta }: { meta: MetaDoPeso }) {
+  return (
+    <Texto>Padrão da consultoria <Texto variante="suave">· {OPCOES_DA_META.find((o) => o.valor === meta)?.rotulo ?? ''}</Texto></Texto>
+  );
+}
+
+/** Observação longa: até 4 linhas e "Ver mais" (texto B, 14/12). */
+const LINHAS_DAS_OBSERVACOES = 4;
+// shortcut: "longo" é contado por caracteres e quebras (a web não dá o número de linhas desenhadas); medir se o corte errar muito.
+const ehLongo = (t: string) => t.length > 220 || t.split('\n').length > LINHAS_DAS_OBSERVACOES;
+function TextoComVerMais({ texto }: { texto: string }) {
+  const [aberto, setAberto] = useState(false);
+  const longo = ehLongo(texto);
+  return (
+    <View style={estilos.comAjuda}>
+      <Texto numberOfLines={longo && !aberto ? LINHAS_DAS_OBSERVACOES : undefined}>{texto}</Texto>
+      {longo ? <View style={estilos.verMais}><Botao rotulo={aberto ? 'Ver menos' : 'Ver mais'} tipo="fantasma" tamanho="pequeno" aoTocar={() => setAberto((v) => !v)} /></View> : null}
+    </View>
   );
 }
 
@@ -294,6 +339,7 @@ const estilos = StyleSheet.create({
   // Faixa compacta: as quatro seções numa coluna, na ordem do celular (24/11; em colunas, `ColunasDaFicha`).
   numaColuna: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
+  verMais: { alignSelf: 'flex-start' },
   comAjuda: { gap: espaco(0.5) },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.75), paddingTop: 2 },
 });

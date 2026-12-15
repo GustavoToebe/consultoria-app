@@ -15,6 +15,8 @@ export interface ColunaDaFicha {
   secoes: SecaoDosDados[]; blocos: ReactNode[]; proporcao: number; teto?: number; noFormulario?: MedidaDaColuna;
   /** A coluna do arranjo (nomes das peças): o `DadosDoAluno` escolhe por ela a seção que estica (`pecaQueEstica`) quando a coluna não tem bloco. */
   arranjo: ColunaDaAbaDados;
+  /** Os mesmos blocos, desenhados sob pedido: a alvenaria da leitura (`DadosDoAluno`) diz qual estica até a base (15/12). */
+  pecas: { chave: string; conteudo: (esticar: boolean) => ReactNode }[];
   /** Como o formulário de edição arruma os cartões (o mesmo valor em todas as colunas): em tela larga, linhas que ocupam a aba. */
   formularioEm?: ArranjoDoFormulario;
 }
@@ -62,12 +64,17 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
   const colunas = arranjo?.map((c, i) => {
-    const estica = pecaQueEstica(c, editando, () => true);
+    // Na leitura com os Dados, a alvenaria do `DadosDoAluno` decide quem estica (texto B, 14/12): aqui, ninguém.
+    const estica = editando || !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true) : null;
     return {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm, arranjo: c,
       blocos: c.blocos.map((b) => (b === 'lesoes'
         ? <CartaoLesoes key={b} alunoId={alunoId} carga={lesoes} parte="tudo" esticar={b === estica} />
         : <Fragment key={b}>{bloco(b, undefined, b === estica)}</Fragment>)),
+      pecas: c.blocos.map((b) => ({
+        chave: b,
+        conteudo: (esticar: boolean) => (b === 'lesoes' ? <CartaoLesoes alunoId={alunoId} carga={lesoes} parte="tudo" esticar={esticar} /> : bloco(b, undefined, esticar)),
+      })),
     };
   });
   if (atrasada) return null;
