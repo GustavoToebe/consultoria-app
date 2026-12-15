@@ -1,6 +1,6 @@
 # Ficha: folha de Registrar e Editar lesão
 
-Situação: Revisão de 15/12 em andamento (branch `front/modal-lesao`) · Atualizado: 15/12/2026
+Situação: Revisão de 15/12 entregue (branch `front/modal-lesao`, commits `ad058765` e `ec203962`) · Atualizado: 15/12/2026
 
 ## Objetivo
 A folha de lesão fica mais rápida de preencher (atalhos de região e de lado, "Hoje" no início) e mais clara (o que é
@@ -15,6 +15,8 @@ Vale sobre as decisões 4, 5, 6 e 7 e sobre a revisão de 26/11 onde divergirem.
 - Fim: só se edita com "Recuperada" e, ao marcar, o foco vai a ele. **Mudança da decisão 5 (pedido de 15/12, "não apague dado"):** um fim gravado aparece sempre (apagado fora de "Recuperada") e o envio o mantém; sair de "Recuperada" volta o Fim ao gravado (vazio na lesão nova), então só o digitado ou sugerido some. Antes, sair de "Recuperada" mandava `dataFim: null`.
 - Salvar apagado: o motivo vai na dica do botão (`ui/DicaDoBotao`, na web a partir de 768 px), que ganhou `acima` (no rodapé da folha a dica abria embaixo e era cortada); abaixo de 768 px a peça continua escrevendo o motivo sob o botão (comportamento da peça) e a borda âmbar marca a região.
 - Folha em tela cheia no celular (`telaCheiaNoCelular`). O mesmo modal edita ("Editar lesão").
+- Evidência (15/12): typecheck, lint, jest de `folhaDeLesao` e de `ui/` verdes; e2e `ficha-folha-de-lesao` (19 casos, 390 e 1280), `ficha-lesoes-tabela`, `datas-validas` e `editor-cabecalho-unico` verdes.
+- Ficou sem conferir: contraste da borda âmbar e da pílula "Usar hoje" no escuro e na areia (nada mede 3:1); texto EXTRA em 1280 com "Usar hoje"; celular nativo. Armadilha conhecida: uma lesão voltada a "Ativa" mostra o período com o fim antigo no histórico, e para tirar um fim gravado é preciso salvar em "Recuperada" com o Fim vazio.
 
 ## Revisão de 26/11 (T-309 de [ajustes-de-26-11.md](ajustes-de-26-11.md); a confirmar com o Gustavo: grade 3×3 e o texto de "Outra")
 Substitui as decisões 1, 2, 6 e o texto da 7 abaixo; as demais valem.
