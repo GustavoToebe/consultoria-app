@@ -1,4 +1,4 @@
-import type { ConteudoDieta, Refeicao, Serie } from '../api/tipos';
+import type { ConteudoDieta, Refeicao, Serie, Sessao } from '../api/tipos';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
 import { totaisSemTrabalho, partesDaSessao } from './abasDasSessoes';
 import { dataEmBrasilia } from './agendaPresencial';
@@ -99,6 +99,12 @@ export interface DiaDoPrescrito {
   titulo: string;
   /** Texto do atalho: "Seg" (o dia fixo ou, sem ele, o dia no começo do nome); sem dia nenhum, o nome. */
   atalho: string;
+  /** O chip do atalho (`docs/planos/chips-prescricao-no-envio.md`): tipo (ícone), dia curto e nome, como a aba do editor. */
+  tipo: Sessao['tipo'];
+  dia: string | null;
+  nome: string;
+  /** Só `DESCANSO`: o chip fica sem contagem, como no editor. */
+  descanso: boolean;
   /** Dia de folga: uma linha só (`linhaDaFolga`), sem bloco. */
   folga: boolean;
   /** "6 exercícios · 18 séries". */
@@ -202,6 +208,10 @@ export function treinoDoPrescrito(conteudo: unknown, curto: boolean): DiaDoPresc
       chave: s.uid || `sessao-${i}`,
       titulo,
       atalho: partes.dia ?? diaNoComecoDoNome(s.nome) ?? partes.nome,
+      tipo: s.tipo,
+      dia: partes.dia,
+      nome: partes.nome,
+      descanso: partes.descanso,
       folga,
       totais: totaisSemTrabalho({ exercicios: s.exercicios.length, series }),
       exercicios,
