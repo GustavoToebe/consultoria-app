@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { RegistroPeso } from '../src/api/tipos';
-import { ALUNO, erroApi, simularApi, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, semInternet, simularApi, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
@@ -107,7 +107,7 @@ for (const largura of [390, 1280]) {
 
   test(`aluno sem internet: o cartão Peso diz "Sem conexão." e não guarda nada em ${largura}px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    const { errosDaPagina } = await abrir(page, (_pedido, route) => route.abort('internetdisconnected'));
+    const { errosDaPagina } = await abrir(page, (_pedido, route) => semInternet(page, route));
     await expect(page.getByText('Sem conexão.', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Nenhum registro de peso.')).toHaveCount(0);
     await expect(page.getByLabel(/^Último registro/)).toHaveCount(0);
