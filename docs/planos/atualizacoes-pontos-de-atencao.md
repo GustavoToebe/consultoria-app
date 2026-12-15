@@ -20,11 +20,15 @@ estado, resposta ou foto (pedidos do Gustavo de 15/12, lotes 1, 2 e 3).
 
 ## Passos
 - [x] 1. Lote 1: pontos de atenção descritos na lista e no detalhe — commit fa0a5660, PR #297
-- [x] 2. Lote 2: aba Respostas da revisão organizada — commit a0e9c2e9
-- [x] 3. Lote 3: feedbacks por dia em gráfico de colunas com a média, escala única com a barrinha e o feedback longo por último — commit: este lote
+- [x] 2. Lote 2: aba Respostas da revisão organizada — commit a0e9c2e9, PR #307
+- [x] 3. Lote 3: feedbacks por dia em gráfico de colunas com a média, escala única com a barrinha e o feedback longo por último — commit eda3a57a, PR #310
+- [x] 4. Sobras: peso com uma casa no Resumo e no cartão da resposta ("80,0 kg", como no "O que mudou"), atalho "Comparar e gerar imagem" nas Fotos do Resumo (leva à aba Evolução, onde já existe o "Gerar imagem") e o tema areia no e2e das respostas — PR das sobras
 
 ## Fora do escopo
 - Abrir a tela das regras já na regra do ponto (precisa de um parâmetro novo na tela das regras).
 
 ## O que ficou para trás
-- (preencher na entrega)
+- "Ajustar regra" abre a tela das regras, não a regra do ponto (falta o parâmetro na tela das regras; ver Fora do escopo).
+- O "Gerar imagem" não foi trazido para dentro do Resumo: ele compara 2 a 4 datas e precisa da autorização de uso de imagem do aluno, então fica no cartão Fotos da aba Evolução, e o Resumo só leva até lá.
+- O ícone verde no cabeçalho das seções pedido no lote 2 não existe no código (nem no `CabecalhoDeGrupo` nem no `Cartao`): não havia o que manter nem explicar.
+- Não conferido: a rolagem do "Ver nas fotos ↑" (o e2e só confere o link), celular de verdade e 1366 px fora da guarda `sem-faixa-vazia`.
