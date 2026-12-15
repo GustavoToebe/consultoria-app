@@ -33,6 +33,8 @@ import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { EditorDoCardio } from './EditorDoCardio';
 import { EditorSeries } from './EditorSeries';
+import { DadosDoExercicioEmLeitura } from './ExercicioEmLeitura';
+import { SeriesEmLeitura } from './SeriesEmLeitura';
 import { estadoDoExercicio } from './estadoDoExercicio';
 
 export interface PropsDoCartaoExercicio {
@@ -81,6 +83,11 @@ export interface PropsDoCartaoExercicio {
    * `BIBLIOTECA_ALTERAR` ou só leitura) o botão não aparece.
    */
   aoAdicionarNaBiblioteca?: () => void;
+  /**
+   * Visualização (o editor em leitura, 14/12): o mesmo cartão sem Trocar, ⋯, Excluir nem o selo da situação; as instruções
+   * em texto e as séries na mesma tabela, abrindo cada linha com os valores (`SeriesEmLeitura`).
+   */
+  leitura?: boolean;
 }
 
 /**
@@ -134,6 +141,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
   // "Trocar exercício" (Gustavo, 27/11): `acao` no painel do exercício (inspetor, sem `aoAbrir`: aparece uma vez na área);
   // `secundario` nos cartões empilhados, onde se repete em cada um (regra complementar da cor de ação).
   const tipoDoTrocar = p.aoAbrir ? 'secundario' : 'acao';
+  const leitura = !!p.leitura;
 
   const dados = <>
     {/* Seção recolhível de verdade (27/11): o título com a seta e, fechada, o resumo do que há dentro. Aberta, em grade:
@@ -239,7 +247,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         // Séries no padrão da dieta (19/11): aberto, o painel em edição ganha a faixa da esquerda na cor de ação, a mesma
         // barra do cartão da refeição na dieta (`CartaoRefeicao`, `BARRA_DA_REFEICAO`). É o único destaque de ação do
         // painel: a série aberta dentro dele usa só o fundo tingido. Com erro, o contorno fica vermelho e a faixa não muda.
-        p.aberto ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null,
+        p.aberto && !p.leitura ? { borderLeftWidth: FAIXA_DO_PAINEL, borderLeftColor: cores.acao } : null,
         p.preencher ? { flexGrow: 1 } : null,
       ]}>
       {/* A faixa do exercício é mais forte que as de dentro dele (`faixaForte`), aberto ou fechado. */}
@@ -252,7 +260,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
         ) : null}
         <Pressable
           accessibilityRole={p.aoAbrir ? 'button' : undefined}
-          accessibilityLabel={p.aoAbrir ? `${p.aberto ? 'Fechar' : 'Editar'} ${e.nome || 'exercício sem nome'}` : undefined}
+          accessibilityLabel={p.aoAbrir ? `${p.aberto ? 'Fechar' : leitura ? 'Ver' : 'Editar'} ${e.nome || 'exercício sem nome'}` : undefined}
           accessibilityState={p.aoAbrir ? { expanded: p.aberto } : undefined}
           disabled={!p.aoAbrir}
           onPress={p.aoAbrir}
@@ -262,7 +270,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           <Texto variante="pequeno" numerico>{[...new Set([`Exercício ${p.posicao + 1} de ${p.total}`, p.grupoMuscular, e.modalidade ? MODALIDADES[e.modalidade] : null])].filter(Boolean).join(' · ')}</Texto>
           <View style={estilos.linhaDoNome}>
             <Texto variante="bloco" style={estilos.nome}>{e.nome || 'sem nome'}</Texto>
-            {estado.tipo !== 'sucesso' ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
+            {estado.tipo !== 'sucesso' && !leitura ? <Selo texto={estado.texto} tipo={estado.tipo} Icone={estado.Icone} /> : null}
           </View>
           {/* Fechado, o resumo e os atributos; aberto, eles estão nos próprios campos logo abaixo. "Fora da biblioteca" não
               tem campo: fica também aberto. */}
@@ -275,7 +283,9 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
             </View>
           ) : null}
         </Pressable>
-        <View style={[estilos.acoes, largo ? estilos.acoesLargas : estilos.acoesEstreitas]}>
+        {leitura ? (p.aoAbrir ? <View style={[estilos.acoes, estilos.acoesEstreitas]}>
+          <IconeBotao moldura Icone={p.aberto ? ChevronUp : ChevronDown} rotulo={p.aberto ? 'Fechar exercício' : 'Ver exercício'} aoTocar={p.aoAbrir} />
+        </View> : null) : <View style={[estilos.acoes, largo ? estilos.acoesLargas : estilos.acoesEstreitas]}>
           {/* Irmão do título (nunca dentro do botão dele), antes do "Trocar exercício": as duas dizem de onde vem o exercício.
               WCAG 2.5.3: o nome acessível começa pelo texto visível e diz de qual exercício é. */}
           {foraDaBiblioteca && e.nome.trim() && p.aoAdicionarNaBiblioteca ? (largo
@@ -289,7 +299,7 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
           {/* 26/11: o mesmo "Excluir" dos três editores (tonal, ao lado do ⋯, rótulo com o objeto). */}
           <Botao tipo="perigo" rotulo="Excluir exercício" rotuloAcessivel={`Excluir exercício: ${nomeDoExercicio}`} Icone={Trash2} aoTocar={p.aoRemover} />
           {p.aoAbrir ? <IconeBotao moldura Icone={p.aberto ? ChevronUp : ChevronDown} rotulo={p.aberto ? 'Fechar exercício' : 'Editar exercício'} aoTocar={p.aoAbrir} /> : null}
-        </View>
+        </View>}
       </View>
       {menu ? <FolhaDeAcoes titulo={e.nome || 'Exercício sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
       {/* Lista própria, não `FolhaDeAcoes`: a chave lá é o rótulo, e duas sessões podem ter o mesmo nome. */}
@@ -303,9 +313,15 @@ export function CartaoExercicio(p: PropsDoCartaoExercicio) {
       ) : null}
       {p.aberto ? (
         <View style={estilos.corpo}>
-          {dados}
+          {leitura ? <DadosDoExercicioEmLeitura exercicio={e} /> : dados}
           <Divisor style={estilos.divisor} />
-          {series}
+          {leitura ? <>
+            <View style={estilos.tituloETotal}>
+              <Texto variante="secao" nivel={3}>{cardio ? 'Prescrição do cardio' : 'Séries'}</Texto>
+              {total ? <Texto variante="pequeno" numerico>{cardio ? `· ${resumoDoCardio}` : `· ${total} no total`}</Texto> : null}
+            </View>
+            {total ? <SeriesEmLeitura series={e.series} config={p.config} semCarga={semCarga} semPendencias /> : <Texto variante="suave">Sem séries.</Texto>}
+          </> : series}
         </View>
       ) : null}
     </AlvoDeRolagem>

@@ -5,10 +5,12 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
 import { ALUNO_ID, BIBLIOTECA, PLANO_ID, planoDetalhe } from './editor-inspetor.dados';
 
 /**
- * Modo somente leitura (Frente 4, `docs/planos/modo-somente-leitura.md`), passo 2: a visualização do treino do aluno em
- * `/treinador/treinos/:id`. Mostra o rascunho atual inteiro (D10: sessões, exercícios, séries, grupo, cardio), com o selo
- * "Somente leitura" para quem vê e para quem edita, e nenhum controle de escrita; "Editar" só com TREINO_ALTERAR, e leva ao
- * `…/editar`; o PDF do rascunho sai sem salvar (R1). Os próximos passos (dieta, mobilidade, modelos) entram neste arquivo.
+ * Visualização do treino do aluno em `/treinador/treinos/:id` = o próprio editor em leitura (14/12,
+ * `docs/planos/leitura-pelo-editor-e-mobilidade-14-12.md`): a mesma estrutura do editor (Configuração do plano recolhida,
+ * Resumo da semana, abas das sessões, cabeçalho da sessão, lista de exercícios à esquerda, exercício no centro com a tabela
+ * de séries e o Resumo da sessão à direita), sem campos nem ações de escrita. A linha da série abre com os valores nas linhas
+ * da série aberta (Tipo, Técnica, Volume…), nunca a linha crua "1x10 a 15 - Aquecimento". O rascunho atual (D10), o selo
+ * "Somente leitura" para quem vê e para quem edita, "Editar" só com TREINO_ALTERAR, e o PDF do rascunho sem salvar (R1).
  * Só dados fictícios (o plano do `editor-inspetor.dados`).
  */
 
@@ -37,43 +39,48 @@ async function abrir(page: Page, permissoes: string[], plano: PlanoDetalhe<Conte
   return api;
 }
 
-const cartaoDoExercicio = (page: Page, nome: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: nome, exact: true }) });
-
 for (const largura of [390, 1280]) {
   test.describe(`visualização do treino em ${largura}px`, () => {
     test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: largura, height: 900 }); });
 
-    test('quem só vê: o rascunho inteiro, com o selo "Somente leitura" e nenhum controle de escrita', async ({ page }) => {
+    test('quem só vê: o rascunho inteiro na estrutura do editor, com o selo "Somente leitura" e nenhum controle de escrita', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, SO_VER);
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await expect(page.getByText('O aluno ainda não vê', { exact: true })).toBeVisible();
-      // O plano: metodologia, período e o que falta como "—".
-      await expect(page.getByText('Metodologia de teste', { exact: true })).toBeVisible();
-      await expect(page.getByText('02/11 a 29/11', { exact: true }).or(page.getByText('02/11/2026 a 29/11/2026', { exact: true }))).toBeVisible();
-
-      // A sessão aberta e os exercícios dela, com as séries, o grupo, o exercício sem carga e o cardio.
+      // A Configuração do plano do editor, recolhida, com o resumo na faixa.
+      await expect(page.getByText(/Metodologia: Metodologia de teste/)).toBeVisible();
+      // O Resumo da semana do editor e as abas das sessões.
       await expect(page.getByRole('tab', { name: /Peito e tríceps/ })).toHaveAttribute('aria-selected', 'true');
-      const supino = cartaoDoExercicio(page, 'Supino reto com barra');
-      await expect(supino.getByText(/^Peito · /)).toBeVisible();
-      const ws = supino.getByRole('button', { name: /^Série 2 · WS/ });
+      // A grade de cartões saiu: nada de cartão por exercício lado a lado.
+      await expect(page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Supino reto com barra', exact: true }) })).toHaveCount(0);
+      if (largura >= 1024) {
+        // Duas colunas: a lista à esquerda e o exercício escolhido no centro, os mesmos testIDs do editor.
+        await expect(page.getByTestId('lista-de-exercicios')).toBeVisible();
+        await expect(page.getByTestId('inspetor-do-exercicio')).toBeVisible();
+      } else {
+        await page.getByRole('button', { name: 'Ver Supino reto com barra' }).click();
+      }
+      const ws = page.getByRole('button', { name: /^Série 2 · WS/ });
       await expect(ws).toBeVisible();
-      // Abrir a linha mostra a prescrição por extenso, com o RIR (a linha fechada não tem).
+      // Abrir a linha mostra os valores nas linhas da série aberta (com o RIR), sem a linha crua.
       await ws.click();
-      await expect(supino.getByRole('region', { name: /^Série 2/ }).getByText(/\b1 RIR\b/)).toBeVisible();
-      await expect(page.getByRole('group', { name: /^Superset, 2 exercícios feitos juntos/ })).toBeVisible();
+      const aberta = page.getByTestId('serie-aberta-leitura');
+      await expect(aberta.getByRole('group', { name: 'Esforço' }).getByText(/\b1 RIR\b/)).toBeVisible();
+      await expect(aberta.getByRole('group', { name: 'Tipo' })).toBeVisible();
+      await expect(page.getByText(/^\d+x[\d ]+(a \d+ )?- /)).toHaveCount(0);
       await expect(page.getByText('2 exercícios · 90 s depois do grupo', { exact: true })).toBeVisible();
-      await expect(cartaoDoExercicio(page, 'Esteira').getByText(/20 min/).first()).toBeVisible();
 
       // Trocar de sessão é leitura também.
       await page.getByRole('tab', { name: /Costas e bíceps/ }).click();
-      await expect(page.getByRole('heading', { name: 'Remada curvada', exact: true })).toBeVisible();
+      await expect(page.getByText('Remada curvada', { exact: true }).first()).toBeVisible();
 
-      // Nada de escrita: nem Editar, nem campo, alça, ⋯, adicionar, excluir, salvar ou publicar.
+      // Nada de escrita: nem Editar, nem campo, alça, ⋯, adicionar, excluir, trocar, salvar ou publicar.
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
       await expect(page.getByRole('textbox')).toHaveCount(0);
-      for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/]) {
+      for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Trocar/, /^Editar sessão/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/, /Sessão$/]) {
         await expect(page.getByRole('button', { name: nome })).toHaveCount(0);
       }
+      await expect(page.getByText('Editando', { exact: true })).toHaveCount(0);
       expect(escritas(pedidos)).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -81,7 +88,7 @@ for (const largura of [390, 1280]) {
     test('quem edita: o mesmo selo, "Editar" leva ao …/editar e a visualização não grava nada', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, EDITA);
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
-      await expect(page.getByRole('heading', { name: 'Supino reto com barra', exact: true })).toBeVisible();
+      await expect(page.getByText('Supino reto com barra', { exact: true }).first()).toBeVisible();
       // Recarregar continua na visualização (link direto, nada de troca automática para o editor).
       await page.reload();
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
@@ -126,19 +133,18 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('1280: recolher o resumo leva o botão de expandir ao cabeçalho da sessão, com o foco junto', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('1920: o Resumo da sessão à direita e a lista recolhem como no editor (trilho)', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1000 });
   const { errosDaPagina } = await abrir(page, SO_VER);
-  const recolher = page.getByRole('button', { name: 'Recolher resumo da sessão' });
-  await recolher.focus();
-  await page.keyboard.press('Enter');
-  const expandir = page.getByRole('region', { name: /^Sessão / }).getByRole('button', { name: 'Expandir resumo da sessão' });
-  await expect(expandir).toBeFocused();
-  await expect(page.getByTestId('coluna-resumo-sessao')).toHaveCount(0);
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Recolher resumo da sessão' })).toBeFocused();
-  // O resumo da sessão volta (a visualização também tem o "Séries por tipo" da semana, 12/12).
   await expect(page.getByTestId('coluna-resumo-sessao').getByText('Séries por tipo', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Recolher resumo da sessão' }).click();
+  await expect(page.getByRole('button', { name: 'Expandir resumo da sessão' })).toBeVisible();
+  await page.getByRole('button', { name: 'Expandir resumo da sessão' }).click();
+  await page.getByRole('button', { name: 'Recolher lista de exercícios' }).click();
+  // O trilho da lista recolhida tem os números, mas não o "+" de adicionar (só leitura).
+  await expect(page.getByRole('button', { name: 'Expandir lista de exercícios' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Adicionar à sessão' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Expandir lista de exercícios' }).click();
   expect(errosDaPagina).toEqual([]);
 });
 
