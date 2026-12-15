@@ -4,6 +4,7 @@ import { ErroApi } from '../api/cliente';
 import type { LoteResponse, PlacasDoExercicio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio, SessoesConcluidasResponse, UltimasNotasResponse } from '../api/tipos';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
+import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { AlunoProvider, useAluno } from './AlunoProvider';
 import { emMemoria } from './armazenamento';
 import { RepositorioChaveValor, type DadosRegistro, type RepositorioLocal } from './repositorioLocal';
@@ -419,6 +420,37 @@ describe('Salvar treino: concluirTreino com nome, esforço, início e mídia (D2
     await agir(() => ultimo.removerMidia(id));
     expect(ultimo.midias).toEqual([]);
     expect(apagarMidiaLocal).toHaveBeenCalledWith('guardado:file:///b.jpg');
+  });
+});
+
+describe('Descartar treino em andamento (15/12)', () => {
+  it('tira só o andamento: séries e notas ficam, o início sai, a marca fica no aparelho e a sincronização não desmarca nada', async () => {
+    await montar();
+    await agir(() => ultimo.iniciarTreino(chave));
+    await agir(() => ultimo.registrar(serie('a')));
+    await agir(() => ultimo.salvarNotaDoExercicio({ ...chave, exercicioUid: 'e1', exercicioId: 'x1', texto: 'nota' }));
+    expect(await agir(() => ultimo.descartarAndamento(chave))).toEqual({ ok: true });
+    const locais = await mockRepositorio.listar();
+    expect(locais.map((s) => [s.serieUid, s.concluida])).toEqual([['a', true]]);
+    expect(ultimo.inicioDoTreino('v1', 's1', HOJE)).toBeNull();
+    expect(ultimo.notaDoExercicio('v1', 'e1', HOJE)).toBe('nota');
+    const marca = ultimo.iniciosDoTreino[chaveDoDescarteDoTreino('v1', 's1', HOJE)];
+    expect(marca! > locais[0]!.alteradoEm).toBe(true);
+    expect(await mockRepositorio.lerIniciosDoTreino()).toMatchObject({ [chaveDoDescarteDoTreino('v1', 's1', HOJE)]: marca });
+    await agir(() => ultimo.sincronizarAgora());
+    expect(mockEnviarRegistros.mock.calls.flatMap(([lote]) => lote).every((s) => s.concluida)).toBe(true);
+  });
+
+  it('treino concluído não descarta e a chave desligada não faz nada', async () => {
+    await montar();
+    await agir(() => ultimo.registrar(serie('a')));
+    await agir(() => ultimo.concluirTreino(dadosDaConclusao));
+    expect(await agir(() => ultimo.descartarAndamento(chave))).toEqual({ ok: false, motivo: expect.stringContaining('concluído') });
+    mockRetorno = false;
+    await Renderer.act(async () => {
+      montado!.update(arvore());
+    });
+    expect(await agir(() => ultimo.descartarAndamento(chave))).toMatchObject({ ok: false });
   });
 });
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
-import { algumValorParcial, divisaoDasCalorias, type DivisaoDasCalorias, itensSemValorPorCampo, novoItem, opcaoNaFrase, percentuaisInteiros, recalcularItem, somar, textoDosItensSemValor, type TotaisComFibra } from '../../dominio/dieta';
+import { algumValorParcial, divisaoDasCalorias, type DivisaoDasCalorias, itemSemValor, itensSemValorPorCampo, novoItem, opcaoNaFrase, percentuaisInteiros, recalcularItem, somar, textoDosItensSemValor, type TotaisComFibra } from '../../dominio/dieta';
 import { SEM_DADO } from '../../dominio/formatos';
 import { gramasSemUnidade } from '../../dominio/opcoesDaRefeicao';
 import { remover, substituir } from '../../dominio/editorTreino';
@@ -43,8 +43,11 @@ export function AlimentosDaOpcao({
   larguras: LargurasDasColunas;
   varias: boolean;
   comProblema: Set<string>;
-  /** A pendência clicada ("Ir ao primeiro"): uids do problema, do item à refeição; cada `vez` nova abre o alimento dela. */
-  irPara?: { uids: string[]; vez: number } | null;
+  /**
+   * A pendência clicada ("Ir ao primeiro"): uids do problema, do item à refeição; cada `vez` nova abre o alimento dela.
+   * `saidas`: veio de um link do item sem valor (chip da refeição, aviso do Total do dia): o foco vai a "Trocar alimento".
+   */
+  irPara?: { uids: string[]; vez: number; saidas?: boolean } | null;
   alimentos: Map<string, Alimento>;
   aoMudarItens: (fn: (itens: ItemDieta[]) => ItemDieta[]) => void;
   aoEscolherAlimento: () => void;
@@ -72,6 +75,9 @@ export function AlimentosDaOpcao({
   // e de a opção ser medida (a refeição que monta pelo clique troca a linha empilhada pela tabela e o campo focado sumiria).
   const raiz = useRef<View>(null);
   const [focar, setFocar] = useState<{ uid: string; pendencia: boolean } | null>(null);
+  // Item sem valor aberto pelo toque ou por um link: o foco vai às saídas dele ("Trocar alimento" / "Informar valores").
+  const [saida, setSaida] = useState<{ uid: string; vez: number } | null>(null);
+  const focarSaidas = (uid: string) => setSaida((s) => ({ uid, vez: (s?.vez ?? 0) + 1 }));
   const medida = larguraDisponivel > 0;
   useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia); }, [focar, medida]);
   // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho; o aberto que saiu fecha tudo (não abre o vizinho).
@@ -92,7 +98,8 @@ export function AlimentosDaOpcao({
   if (irPara && irPara.vez !== vezVista) {
     setVezVista(irPara.vez);
     const alvo = uids.find((u) => irPara.uids.includes(u));
-    if (alvo) { setGuardado(alvo); setFocar({ uid: alvo, pendencia: true }); }
+    if (alvo && irPara.saidas) { setGuardado(alvo); focarSaidas(alvo); }
+    else if (alvo) { setGuardado(alvo); setFocar({ uid: alvo, pendencia: true }); }
   }
   const abertoUid = abertoDe(guardado, uids);
 
@@ -131,7 +138,12 @@ export function AlimentosDaOpcao({
             posicao={ii}
             total={itens.length}
             aberta={item.uid === abertoUid}
-            aoAlternar={() => setGuardado(item.uid === abertoUid ? NENHUM_ABERTO : item.uid)}
+            aoAlternar={() => {
+              const abrindo = item.uid !== abertoUid;
+              setGuardado(abrindo ? item.uid : NENHUM_ABERTO);
+              if (abrindo && itemSemValor(item)) focarSaidas(item.uid);
+            }}
+            focarSaida={saida?.uid === item.uid ? saida.vez : undefined}
             aoFechar={() => { focarDepois.current = ii; setGuardado(NENHUM_ABERTO); }}
             comProblema={comProblema.has(item.uid)}
             alimento={item.alimentoId ? alimentos.get(item.alimentoId) : undefined}
@@ -139,7 +151,8 @@ export function AlimentosDaOpcao({
             aoRenomear={(novo) => aoMudarItens((lista) => substituir(lista, ii, novo))}
             aoRemover={() => (aoRemoverItem ? aoRemoverItem(ii, item.nome || `Item ${ii + 1}`) : aoMudarItens((lista) => remover(lista, ii)))}
             aoMover={(d) => aoMudarItens((lista) => moverPara(lista, ii, ii + d))}
-            aoTrocar={aoTrocarAlimento && !item.manual ? () => aoTrocarAlimento(item.uid) : undefined}
+            // O manual troca pelo campo de nome; sem valor, também pela biblioteca (a saída "Trocar alimento", 14/12).
+            aoTrocar={aoTrocarAlimento && (!item.manual || itemSemValor(item)) ? () => aoTrocarAlimento(item.uid) : undefined}
             biblioteca={biblioteca}
             // Com um item só a alça aparece desativada: o nome começa sempre no mesmo lugar.
             alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : <AlcaDesativada />}

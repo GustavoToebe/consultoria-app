@@ -1,8 +1,6 @@
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
-import { Copy, MessageSquareText } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { ResponsavelEquipe } from '../../api/equipeTipos';
 import type {
@@ -21,49 +19,39 @@ import {
   origemDaInscricao,
   reabrirInscricao,
 } from '../../api/rotas';
-import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
 import { planoDoInteressado, podeGerarCobranca } from '../../dominio/cobrancaDoInteressado';
 import { dataHoraParaTela, SEM_DADO } from '../../dominio/formatos';
-import { planoEscolhidoNaPagina } from '../../dominio/planosDaInscricao';
-import { linkDoPerfilDoAluno } from '../../dominio/redesSociais';
-import { rotuloDoSexo } from '../../dominio/sexo';
 import {
   alunoDoConflito,
   ENCERRAMENTOS,
+  estaAberta,
   estaEncerradaSemAluno,
-  INTERESSES,
   LIMITES_INSCRICAO,
-  linhasDoQueEscreveu,
-  linkDoWhatsApp,
-  MODALIDADES_DESEJADAS,
   OPCOES_MOTIVO,
   OPCOES_ORIGEM,
   OPCOES_PAGAMENTO,
-  ORIGENS_INFORMADAS,
   podeAceitar,
   podeAprovar,
   podeEncerrar,
   podeReabrir,
-  PREVISOES,
   rotuloDaOrigem,
   rotuloDoMotivo,
-  rotuloOpcional,
   seloDaSituacao,
   seloDoPagamento,
+  seloDoPagamentoNoCabecalho,
   situacoesDoAndamento,
 } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, LARGURA_EDITOR, LARGURA_FORMULARIO } from '../../tema/tokens';
-import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
+import { useTema } from '../../tema/TemaProvider';
+import { espaco, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
-import { ICONE_DA_REDE } from '../../ui/IconesDeRedes';
-import { iconeWhatsApp } from '../../ui/IconeWhatsApp';
 import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
+import { DicaDoBotao } from '../../ui/DicaDoBotao';
 import { Escolha } from '../../ui/Escolha';
-import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Folha } from '../../ui/Folha';
@@ -75,14 +63,29 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useAvisoDoPlano } from '../../ui/useAvisoDoPlano';
 import { useCarregar } from '../../ui/useCarregar';
+import { BarraDeEtapas } from './BarraDeEtapas';
+import { ContatoDaInscricao } from './ContatoDaInscricao';
 import type { Executar } from './executar';
 import { FolhaAprovarAluno } from './FolhaAprovarAluno';
 import { GerarCobrancaDoInteressado } from './GerarCobrancaDoInteressado';
 import { HistoricoDaInscricao } from './HistoricoDaInscricao';
 import { PropostaDaInscricao } from './PropostaDaInscricao';
 import { RespostaComModelo } from './RespostaComModelo';
+import { RespostasDaInscricao } from './RespostasDaInscricao';
 import { RetornosDaInscricao } from './RetornosDaInscricao';
 import { SemelhantesDaInscricao } from './SemelhantesDaInscricao';
+
+/** Largura do detalhe do interessado no PC (pedido de 14/12): cabem as duas colunas, Inscrição e Atendimento. */
+export const LARGURA_DO_MODAL_DO_INTERESSADO = 1100;
+/** Corpo a partir do qual as duas colunas ficam lado a lado; abaixo, uma só (Inscrição e depois Atendimento). */
+const DUAS_COLUNAS = 1000;
+
+/** Largura do corpo pela janela (sem medir: nada salta ao abrir), como a do modal da cobrança. */
+export function larguraDoCorpoDoInteressado(larguraDaJanela: number): number {
+  const margem = 2 * espaco(2);
+  const painel = larguraDaJanela >= LARGURA_MENU_LATERAL ? Math.min(LARGURA_DO_MODAL_DO_INTERESSADO, larguraDaJanela - margem) : larguraDaJanela;
+  return Math.max(0, painel - margem);
+}
 
 const SEM_RESPONSAVEL = '';
 const SEM_ORIGEM = '';
@@ -94,10 +97,11 @@ export type PedidoDaFolha =
   | { tipo: 'reabrir' };
 
 /**
- * Uma inscrição aberta na fila: dados que a pessoa mandou, possível duplicidade e "mesma pessoa", contato pelo WhatsApp
- * (com ou sem resposta pronta: o app só prepara, a pessoa envia), proposta negociada, andamento, retornos, histórico com
- * as notas, Aprovar aluno (`FolhaAprovarAluno`: cadastro, acesso, plano e anamnese num passo), Encerrar (recusa ou desistência, com motivo) e
- * Reabrir. A API confere permissão e versão em tudo; aqui só se escolhe o que mostrar.
+ * Uma inscrição aberta na fila, num modal largo (14/12; tela inteira no celular): no cabeçalho o nome como veio, a data
+ * da inscrição, os selos de etapa e pagamento e as decisões (Encerrar, Reabrir, Aprovar aluno); embaixo a barra das
+ * etapas, o aviso de possível duplicidade e duas colunas, Inscrição (contato, respostas, proposta) e Atendimento
+ * (andamento, retornos, histórico com as notas). No celular a faixa do topo não quebra linha, então selos e decisões
+ * descem para a primeira linha do corpo. A API confere permissão e versão em tudo; aqui só se escolhe o que mostrar.
  */
 export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, aoMudar, aoAbrirOutra }: {
   id: string | null;
@@ -111,9 +115,10 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
   aoAbrirOutra: (id: string) => void;
 }) {
   const { pode } = useSessao();
+  const { width } = useWindowDimensions();
   const detalhe = useCarregar(id ? `inscricao:${id}` : null, () => inscricao(id ?? ''));
   const dados = detalhe.dados && detalhe.dados.id === id ? detalhe.dados : null;
-  // A decisão (Aprovar/Encerrar/Reabrir) fica no rodapé fixo da folha, sempre ao alcance; a confirmação, no conteúdo.
+  // A decisão (Aprovar/Encerrar/Reabrir) fica no cabeçalho, sempre ao alcance; a confirmação, no conteúdo.
   const [pedido, setPedido] = useState<PedidoDaFolha | null>(pedidoInicial ?? null);
   const [decidindo, setDecidindo] = useState<PedidoDaFolha['tipo'] | null>(null);
   const [aceitaId, setAceitaId] = useState<string | null>(null);
@@ -132,19 +137,25 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
   const podeAprovarAqui = decide && !!dados && pode('ALUNO_ALTERAR') && podeAprovar(dados.situacao);
   const podeEncerrarAqui = decide && !!dados && podeEncerrar(dados.situacao);
   const podeReabrirAqui = decide && !!dados && podeReabrir(dados.situacao);
-  const rodape = podeAprovarAqui || podeEncerrarAqui || podeReabrirAqui ? (
+  const decisoes = podeAprovarAqui || podeEncerrarAqui || podeReabrirAqui ? (
     <>
-      {podeEncerrarAqui ? <Botao rotulo="Encerrar" tipo="perigoTexto" aoTocar={() => setPedido({ tipo: 'encerrar', situacao: 'RECUSADA' })} carregando={decidindo === 'encerrar'} desabilitado={!!decidindo} /> : null}
-      {podeReabrirAqui ? <Botao rotulo="Reabrir atendimento" aoTocar={() => setPedido({ tipo: 'reabrir' })} carregando={decidindo === 'reabrir'} desabilitado={!!decidindo} /> : null}
+      {podeEncerrarAqui ? <Botao rotulo="Encerrar" tipo="perigo" aoTocar={() => setPedido({ tipo: 'encerrar', situacao: 'RECUSADA' })} carregando={decidindo === 'encerrar'} desabilitado={!!decidindo} /> : null}
+      {podeReabrirAqui ? <Botao rotulo="Reabrir atendimento" tipo="secundario" aoTocar={() => setPedido({ tipo: 'reabrir' })} carregando={decidindo === 'reabrir'} desabilitado={!!decidindo} /> : null}
       {podeAprovarAqui ? <Botao rotulo="Aprovar aluno" aoTocar={() => setPedido({ tipo: 'aprovar' })} desabilitado={!!decidindo} /> : null}
     </>
-  ) : undefined;
+  ) : null;
+  const selos = dados ? <SelosDaInscricao dados={dados} /> : null;
+  // PC: selos e decisões no cabeçalho, ao lado do ✕. Celular: na primeira linha do corpo.
+  const noCabecalho = width >= LARGURA_MENU_LATERAL;
+  const topo = selos || decisoes ? <View style={estilos.topo}>{selos}{decisoes}</View> : null;
   return (
-    <Folha visivel={!!id} titulo={dados?.nome ?? 'Inscrição'} aoFechar={fechar} rodape={rodape} largura={LARGURA_EDITOR}>
+    <Folha visivel={!!id} titulo={dados?.nome ?? 'Inscrição'} subtitulo={dados ? `Inscrição em ${dataHoraParaTela(dados.criadaEm)}` : undefined}
+      aoFechar={fechar} largura={LARGURA_DO_MODAL_DO_INTERESSADO} telaCheiaNoCelular acaoNoTopo={noCabecalho ? topo : undefined}>
       {detalhe.erro ? <MensagemErro texto={textoDoErro(detalhe.erro)} tentarDeNovo={detalhe.recarregar} erro={detalhe.erro} /> : null}
       {!dados && !detalhe.erro ? <Esqueleto /> : null}
       {dados ? (
         <Conteudo key={dados.id} dados={dados} responsaveis={responsaveis} aoFechar={fechar} rascunhos={rascunhos}
+          topo={noCabecalho ? null : topo} larguraDoCorpo={larguraDoCorpoDoInteressado(width)}
           pedido={pedido} aoFecharPedido={() => setPedido(null)} aprovadaAqui={aceitaId === dados.id}
           aoDecidindo={setDecidindo} aoAceitar={() => setAceitaId(dados.id)}
           aoMudarLista={aoMudar} aoAtualizar={(d) => { detalhe.definir(d, `inscricao:${d.id}`); aoMudar(); }}
@@ -154,18 +165,36 @@ export function FolhaDaInscricao({ id, pedidoInicial, responsaveis, aoFechar, ao
   );
 }
 
-function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAtualizar, aoRecarregar, pedido, aoFecharPedido, aprovadaAqui, aoDecidindo, aoAceitar, aoAbrirOutra }: {
+/** Etapa (ou situação final), cortesia, ciclo e pagamento acompanhado; "Não controlado" (o padrão) não tem selo. */
+function SelosDaInscricao({ dados }: { dados: InscricaoDetalhe }) {
+  const situacao = seloDaSituacao(dados.situacao);
+  const pagamento = seloDoPagamentoNoCabecalho(dados.pagamento);
+  return (
+    <View style={estilos.selos}>
+      <Selo texto={situacao.texto} tipo={situacao.tipo} />
+      {dados.situacao === 'ACEITA' && dados.aceitaSemCobranca ? <Selo texto="Aceita sem cobrança (cortesia)" tipo="neutro" /> : null}
+      {dados.ciclo > 1 ? <Selo texto={`${dados.ciclo}º atendimento`} tipo="neutro" /> : null}
+      {pagamento ? <Selo texto={pagamento.texto} tipo={pagamento.tipo} /> : null}
+    </View>
+  );
+}
+
+function Conteudo({ dados, responsaveis, rascunhos, topo, larguraDoCorpo, aoFechar, aoMudarLista, aoAtualizar, aoRecarregar, pedido, aoFecharPedido, aprovadaAqui, aoDecidindo, aoAceitar, aoAbrirOutra }: {
   dados: InscricaoDetalhe;
   /** Notas não enviadas, por inscrição (da folha, em memória). */
   rascunhos: Map<string, string>;
-  /** Botão do rodapé tocado (ou pedido do Kanban): abre a confirmação correspondente. */
+  /** Selos e decisões no topo do corpo (celular); no PC ficam no cabeçalho e isto é `null`. */
+  topo: ReactNode;
+  /** Largura do corpo (pela janela): decide uma ou duas colunas. */
+  larguraDoCorpo: number;
+  /** Botão do cabeçalho tocado (ou pedido do Kanban): abre a confirmação correspondente. */
   pedido: PedidoDaFolha | null;
   aoFecharPedido: () => void;
   /** Aprovada nesta folha: o resultado (com o link da anamnese, que não volta) fica aberto mesmo que o detalhe já diga ACEITA. */
   aprovadaAqui: boolean;
-  /** Mantém o rodapé em "carregando" enquanto a decisão vai à API. */
+  /** Mantém o botão do cabeçalho em "carregando" enquanto a decisão vai à API. */
   aoDecidindo: (d: PedidoDaFolha['tipo'] | null) => void;
-  /** A inscrição virou aluno: as decisões saem do rodapé. */
+  /** A inscrição virou aluno: as decisões saem do cabeçalho. */
   aoAceitar: () => void;
   responsaveis: readonly ResponsavelEquipe[];
   aoFechar: () => void;
@@ -174,14 +203,12 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   aoRecarregar: () => void;
   aoAbrirOutra: (id: string) => void;
 }) {
-  // Plano da lista ou o texto de "Outro" da página completa (V116).
-  const planoDaPagina = planoEscolhidoNaPagina(dados);
-  const linhas = linhasDoQueEscreveu(dados, planoDaPagina);
   const { pode, marca } = useSessao();
   const { avisar } = useAviso();
   const avisoDoPlano = useAvisoDoPlano(aoFechar);
   const podeAlterar = pode('INSCRICAO_ALTERAR');
   const podeVerAluno = pode('ALUNO_LER');
+  const duasColunas = larguraDoCorpo >= DUAS_COLUNAS;
 
   const [situacao, setSituacao] = useState<SituacaoInscricao>(dados.situacao);
   const [pagamento, setPagamento] = useState<PagamentoInscricao>(dados.pagamento);
@@ -228,9 +255,6 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   const mudouOrigem = origem !== (dados.origem ?? SEM_ORIGEM);
   const mudouAndamento = situacao !== dados.situacao || pagamento !== dados.pagamento
     || responsavelId !== (dados.responsavelId ?? SEM_RESPONSAVEL) || mudouOrigem;
-  const whatsapp = linkDoWhatsApp(dados.whatsapp);
-  const situacaoTela = seloDaSituacao(dados.situacao);
-  const pagamentoTela = seloDoPagamento(dados.pagamento);
   const encerrada = estaEncerradaSemAluno(dados.situacao);
 
   /** Erro comum: conflito de versão recarrega; limite do plano vai para o aviso do plano; o resto fica na folha. */
@@ -308,24 +332,6 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
       () => setMotivoReabertura(''));
   };
 
-  const abrirWhatsApp = () => {
-    if (!whatsapp) return;
-    Linking.openURL(whatsapp).catch(() => avisar('Não foi possível abrir o WhatsApp neste aparelho.', 'perigo'));
-  };
-
-  // A API guarda só o usuário; o link é montado aqui e só abre https do Instagram (`abrirLinkExterno`, sem token).
-  const linkDoInstagram = linkDoPerfilDoAluno('instagram', dados.instagram);
-  const abrirInstagram = () => {
-    void abrirLinkExterno(linkDoInstagram).then((ok) => { if (!ok) avisar('Não foi possível abrir o Instagram. Tente de novo.', 'perigo'); });
-  };
-
-  const copiar = (texto: string, oque: string) => {
-    Clipboard.setStringAsync(texto).then(
-      () => avisar(`${oque} copiado.`, 'sucesso'),
-      () => avisar('Não foi possível copiar. Selecione e copie à mão.', 'perigo'),
-    );
-  };
-
   const abrirFicha = (alunoId: string) => {
     aoFechar();
     router.push(`/treinador/alunos/${alunoId}`);
@@ -334,128 +340,19 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   const proposta = dados.proposta;
   const planoDaPessoa = planoDoInteressado(dados);
 
-  return (
-    <View style={estilos.corpo}>
-      <View style={estilos.selos}>
-        <Selo texto={situacaoTela.texto} tipo={situacaoTela.tipo} />
-        {dados.situacao === 'ACEITA' && dados.aceitaSemCobranca ? <Selo texto="Aceita sem cobrança (cortesia)" tipo="neutro" /> : null}
-        {dados.ciclo > 1 ? <Selo texto={`${dados.ciclo}º atendimento`} tipo="neutro" /> : null}
-        {/* "Não controlado" é o padrão: o selo só aparece quando o pagamento está sendo acompanhado. */}
-        {dados.pagamento !== 'NAO_CONTROLADO' ? <Selo texto={`Pagamento: ${pagamentoTela.texto}`} tipo={pagamentoTela.tipo} /> : null}
-      </View>
-
-      <SemelhantesDaInscricao dados={dados} podeAlterar={podeAlterar} podeVerAluno={podeVerAluno} executar={executar} ocupado={ocupado}
-        aoAbrirOutra={aoAbrirOutra} aoAbrirFicha={abrirFicha} />
-
-      <Cartao titulo="Contato" descricao={`Inscrição em ${dataHoraParaTela(dados.criadaEm)}.`}>
-        <CampoLeitura rotulo="WhatsApp" valor={dados.whatsapp} />
-        <CampoLeitura rotulo="E-mail" valor={dados.email} />
-        <CampoLeitura rotulo="Instagram" valor={dados.instagram ? `@${dados.instagram}` : null} />
-        <LinhaDeAcoes>
-          {podeAlterar ? <Botao rotulo="Responder com modelo" Icone={MessageSquareText} tipo="secundario" aoTocar={() => setRespondendo(true)} /> : null}
-          <Botao rotulo="Abrir WhatsApp" Icone={iconeWhatsApp(!!whatsapp)} tipo="secundario" aoTocar={abrirWhatsApp}
-            desabilitado={!whatsapp} motivo="O número não tem DDD válido." />
-          <Botao rotulo="Copiar WhatsApp" Icone={Copy} tipo="secundario" aoTocar={() => copiar(dados.whatsapp, 'WhatsApp')} />
-          {linkDoInstagram ? <Botao rotulo="Abrir Instagram" Icone={ICONE_DA_REDE.instagram} tipo="secundario" aoTocar={abrirInstagram} /> : null}
-        </LinhaDeAcoes>
-        <Texto variante="pequeno">Abrir o WhatsApp não envia nada: registre o contato numa nota ou no andamento.</Texto>
-      </Cartao>
-
-      {/* Só o que o formulário daquela inscrição perguntou (a ficha rápida não pergunta sexo, objetivo, interesse, modalidade,
-          previsão nem origem): campo que ninguém foi chamado a responder não aparece, nem como "—". */}
-      {linhas.algumaLinha ? (
-      <Cartao titulo="O que a pessoa escreveu">
-        {linhas.sexo ? <CampoLeitura rotulo="Sexo" valor={dados.sexo ? rotuloDoSexo(dados.sexo) : null} /> : null}
-        {linhas.objetivo ? <CampoLeitura rotulo="Objetivo" valor={dados.objetivo} /> : null}
-        {planoDaPagina ? <CampoLeitura rotulo="Plano escolhido na página" valor={planoDaPagina} /> : null}
-        {/* A "Observação" deixou de ser campo fixo (virou pergunta do treinador); só as inscrições de antes a têm. */}
-        {dados.observacao ? <CampoLeitura rotulo="Observação" valor={dados.observacao} /> : null}
-        {linhas.interesse ? <CampoLeitura rotulo="O que procura" valor={rotuloOpcional(INTERESSES, dados.interesse)} /> : null}
-        {linhas.modalidade ? <CampoLeitura rotulo="Acompanhamento" valor={rotuloOpcional(MODALIDADES_DESEJADAS, dados.modalidadeDesejada)} /> : null}
-        {linhas.previsao ? <CampoLeitura rotulo="Quando quer começar" valor={rotuloOpcional(PREVISOES, dados.previsaoInicio)} /> : null}
-        {linhas.origem ? <CampoLeitura rotulo="Como conheceu"
-          valor={`${rotuloOpcional(ORIGENS_INFORMADAS, dados.origemInformada)}${dados.origemLink ? ` · Link: ${dados.origemLink}` : ''}`} /> : null}
-        {dados.indicadoPorAluno ? <CampoLeitura rotulo="Indicado por" valor={dados.indicadoPorAluno} /> : null}
-        {dados.indicadoPor ? <CampoLeitura rotulo="Informado pela pessoa, não conferido" valor={dados.indicadoPor} /> : null}
-        {linhas.ciencia ? <CampoLeitura rotulo="Ciência do texto da consultoria"
-          valor={dados.cienciaEm ? `Marcada em ${dataHoraParaTela(dados.cienciaEm)}` : 'Não marcada'} /> : null}
-      </Cartao>
-      ) : null}
-
-      {/* Respostas às perguntas da página (D9), na versão que a pessoa respondeu; só leitura. O aceite não as copia. */}
-      {dados.respostas ? <>
-        <Cartao titulo="Respostas às perguntas da página">
-          <Texto variante="pequeno">{`Versão ${dados.respostas.questionarioVersaoNumero} das perguntas. Não vão para o cadastro do aluno no aceite.`}</Texto>
-        </Cartao>
-        <QuestionarioAtualizacao modelo={dados.respostas.modelo} respostas={dados.respostas.respostas} />
-      </> : null}
-
-      {encerrada ? (
-        <Cartao titulo={dados.situacao === 'RECUSADA' ? 'Inscrição recusada' : 'A pessoa desistiu'}
-          descricao="Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias.">
-          <CampoLeitura rotulo="Motivo" valor={rotuloDoMotivo(dados.motivoEncerramento)} />
-          <CampoLeitura rotulo="Detalhe" valor={dados.motivoDetalhe} />
-          <Texto variante="pequeno">
-            {dados.encerradaEm ? `Encerrada por ${dados.encerradaPorNome ?? SEM_DADO} em ${dataHoraParaTela(dados.encerradaEm)}.` : 'Encerramento sem registro de quem e quando.'}
-          </Texto>
-        </Cartao>
-      ) : null}
-
-      <PropostaDaInscricao dados={dados} podeEditar={podeAlterar && dados.situacao !== 'ACEITA'} executar={executar} ocupado={ocupado} />
-
-      <Cartao titulo="Andamento">
-        {podeAlterar && podeAceitar(dados.situacao) ? (
-          <Escolha rotulo="Etapa" opcoes={situacoesDoAndamento(dados.situacao)} valor={situacao} aoMudar={setSituacao} />
-        ) : (
-          <CampoLeitura rotulo="Situação" valor={situacaoTela.texto} />
-        )}
-        {podeAlterar ? (
-          <>
-            <Escolha rotulo="Pagamento (registro manual)" opcoes={OPCOES_PAGAMENTO} valor={pagamento} aoMudar={setPagamento} />
-            <EscolhaEmFolha rotulo="Responsável" valor={responsavelId} aoMudar={setResponsavelId}
-              opcoes={[{ valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]}
-              rotuloDoValor={dados.responsavelNome ?? 'Membro inativo'} style={estilos.seletor} />
-            {/* Dez opções: lista suspensa de escolha única, sem busca (os chips ocupavam quatro linhas). */}
-            <EscolhaSuspensa<Origem | ''> rotulo="Origem" titulo="Origem da inscrição" semBusca style={estilos.seletor}
-              opcoes={[{ valor: SEM_ORIGEM, rotulo: 'Não informada' }, ...OPCOES_ORIGEM]} valor={origem} aoMudar={setOrigem} />
-          </>
-        ) : (
-          <>
-            <CampoLeitura rotulo="Pagamento (registro manual)" valor={pagamentoTela.texto} />
-            <CampoLeitura rotulo="Responsável" valor={dados.responsavelNome ?? (dados.responsavelId ? 'Membro inativo' : 'Sem responsável')} />
-            <CampoLeitura rotulo="Origem" valor={rotuloDaOrigem(dados.origem)} />
-          </>
-        )}
-        {dados.pagamento === 'CONFIRMADO_MANUAL' ? (
-          <Texto variante="pequeno">
-            Confirmado por {dados.pagamentoConfirmadoPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.pagamentoConfirmadoEm)}. O app não confere pagamento.
-          </Texto>
-        ) : null}
-        {podeAlterar ? (
-          <LinhaDeAcoes>
-            <Botao rotulo="Salvar andamento" tipo="secundario" aoTocar={salvarAndamento} carregando={ocupado === 'andamento'}
-              desabilitado={!mudouAndamento} motivo="Nada mudou no andamento." />
-          </LinhaDeAcoes>
-        ) : null}
-      </Cartao>
-
-      <RetornosDaInscricao dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} executar={executar} ocupado={ocupado} />
-
-      <HistoricoDaInscricao dados={dados} podeAlterar={podeAlterar} nota={nota} aoMudarNota={setNota} aoAcrescentar={acrescentarNota}
-        acrescentando={ocupado === 'nota'} />
-
-      {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
-      {alunoExistente && podeVerAluno ? (
-        <LinhaDeAcoes>
-          <Botao rotulo="Abrir ficha do aluno" tipo="secundario" aoTocar={() => abrirFicha(alunoExistente)} />
-        </LinhaDeAcoes>
-      ) : null}
-
+  const inscricaoColuna = (
+    <>
+      <ContatoDaInscricao dados={dados} podeAlterar={podeAlterar} aoResponder={() => setRespondendo(true)} />
+      <RespostasDaInscricao dados={dados} />
+      <PropostaDaInscricao dados={dados} podeEditar={podeAlterar && dados.situacao !== 'ACEITA'} executar={executar} ocupado={ocupado}
+        preencher={duasColunas} />
+    </>
+  );
+  const atendimentoColuna = (
+    <>
       {dados.situacao === 'ACEITA' ? (
-        <Cartao
-          titulo="Aluno cadastrado"
-          descricao={`Esta inscrição já virou aluno${dados.aceitaEm ? ` em ${dataHoraParaTela(dados.aceitaEm)}` : ''}.${dados.aceitaSemCobranca ? ' Aceita sem cobrança (cortesia).' : ''}`}
-        >
+        <Cartao titulo="Aluno cadastrado" nivel={3}
+          descricao={`Esta inscrição já virou aluno${dados.aceitaEm ? ` em ${dataHoraParaTela(dados.aceitaEm)}` : ''}.${dados.aceitaSemCobranca ? ' Aceita sem cobrança (cortesia).' : ''}`}>
           {dados.alunoId && podeGerarCobranca(dados) ? (
             <GerarCobrancaDoInteressado alunoId={dados.alunoId} nomeDoAluno={dados.nome} plano={planoDaPessoa}
               valorDaProposta={proposta.valorCentavos} pagamentoConfirmado={dados.pagamento === 'CONFIRMADO_MANUAL'} />
@@ -465,6 +362,53 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
           ) : null}
         </Cartao>
       ) : null}
+      {encerrada ? (
+        <Cartao titulo={dados.situacao === 'RECUSADA' ? 'Inscrição recusada' : 'A pessoa desistiu'} nivel={3}
+          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o encerramento" texto="Recusadas e desistentes sem atividade são apagadas sozinhas depois de 180 dias." />}>
+          <CampoLeitura rotulo="Motivo" valor={rotuloDoMotivo(dados.motivoEncerramento)} />
+          <CampoLeitura rotulo="Detalhe" valor={dados.motivoDetalhe} />
+          <Texto variante="pequeno">
+            {dados.encerradaEm ? `Encerrada por ${dados.encerradaPorNome ?? SEM_DADO} em ${dataHoraParaTela(dados.encerradaEm)}.` : 'Encerramento sem registro de quem e quando.'}
+          </Texto>
+        </Cartao>
+      ) : null}
+      <Andamento dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} situacao={situacao} aoMudarSituacao={setSituacao}
+        pagamento={pagamento} aoMudarPagamento={setPagamento} responsavelId={responsavelId} aoMudarResponsavel={setResponsavelId}
+        origem={origem} aoMudarOrigem={setOrigem} mudou={mudouAndamento} salvando={ocupado === 'andamento'} aoSalvar={salvarAndamento} />
+      <RetornosDaInscricao dados={dados} podeAlterar={podeAlterar} responsaveis={responsaveis} executar={executar} ocupado={ocupado} />
+      <HistoricoDaInscricao dados={dados} podeAlterar={podeAlterar} nota={nota} aoMudarNota={setNota} aoAcrescentar={acrescentarNota}
+        acrescentando={ocupado === 'nota'} preencher={duasColunas} />
+    </>
+  );
+
+  return (
+    <View style={estilos.corpo}>
+      {topo}
+      {/* A barra das etapas espelha o Etapa do Andamento: tocar escolhe, só o "Salvar andamento" grava. */}
+      {estaAberta(situacao) ? (
+        <BarraDeEtapas etapa={situacao} aoEscolher={podeAlterar && podeAceitar(dados.situacao) ? setSituacao : undefined} />
+      ) : null}
+
+      <SemelhantesDaInscricao dados={dados} podeAlterar={podeAlterar} podeVerAluno={podeVerAluno} executar={executar} ocupado={ocupado}
+        aoAbrirOutra={aoAbrirOutra} aoAbrirFicha={abrirFicha} />
+
+      {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
+      {alunoExistente && podeVerAluno ? (
+        <LinhaDeAcoes>
+          <Botao rotulo="Abrir ficha do aluno" tipo="secundario" aoTocar={() => abrirFicha(alunoExistente)} />
+        </LinhaDeAcoes>
+      ) : null}
+
+      <View style={duasColunas ? estilos.duasColunas : estilos.umaColuna}>
+        <View role="region" aria-label="Inscrição" style={duasColunas ? estilos.coluna : estilos.colunaEmpilhada}>
+          <Texto variante="secao">Inscrição</Texto>
+          {inscricaoColuna}
+        </View>
+        <View role="region" aria-label="Atendimento" style={duasColunas ? estilos.coluna : estilos.colunaEmpilhada}>
+          <Texto variante="secao">Atendimento</Texto>
+          {atendimentoColuna}
+        </View>
+      </View>
 
       <RespostaComModelo visivel={respondendo} dados={dados} consultoria={marca?.nome ?? null} aoFechar={() => setRespondendo(false)}
         aoRegistrar={aoRecarregar} />
@@ -491,10 +435,102 @@ function Conteudo({ dados, responsaveis, rascunhos, aoFechar, aoMudarLista, aoAt
   );
 }
 
+/**
+ * Andamento: etapa e pagamento (registro manual) em segmentados, Responsável e Origem lado a lado com o rótulo em cima.
+ * Nada grava antes do "Salvar andamento", que fica apagado sem mudança (o motivo vai na dica) e mostra "Alterações não
+ * salvas" quando há. Quem não altera só lê.
+ */
+function Andamento({ dados, podeAlterar, responsaveis, situacao, aoMudarSituacao, pagamento, aoMudarPagamento, responsavelId,
+  aoMudarResponsavel, origem, aoMudarOrigem, mudou, salvando, aoSalvar }: {
+  dados: InscricaoDetalhe;
+  podeAlterar: boolean;
+  responsaveis: readonly ResponsavelEquipe[];
+  situacao: SituacaoInscricao;
+  aoMudarSituacao: (s: SituacaoInscricao) => void;
+  pagamento: PagamentoInscricao;
+  aoMudarPagamento: (p: PagamentoInscricao) => void;
+  responsavelId: string;
+  aoMudarResponsavel: (id: string) => void;
+  origem: Origem | '';
+  aoMudarOrigem: (o: Origem | '') => void;
+  mudou: boolean;
+  salvando: boolean;
+  aoSalvar: () => void;
+}) {
+  const { cores } = useTema();
+  const situacaoTela = seloDaSituacao(dados.situacao);
+  const pagamentoTela = seloDoPagamento(dados.pagamento);
+  // O responsável gravado pode ter saído da equipe: entra como opção para o campo mostrar quem é.
+  const opcoesDeResponsavel = [
+    { valor: SEM_RESPONSAVEL, rotulo: 'Sem responsável' },
+    ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome })),
+    ...(responsavelId && !responsaveis.some((r) => r.id === responsavelId)
+      ? [{ valor: responsavelId, rotulo: dados.responsavelId === responsavelId ? dados.responsavelNome ?? 'Membro inativo' : 'Membro inativo' }] : []),
+  ];
+  const confirmado = dados.pagamento === 'CONFIRMADO_MANUAL' ? (
+    <Texto variante="pequeno">Confirmado por {dados.pagamentoConfirmadoPorNome ?? SEM_DADO} em {dataHoraParaTela(dados.pagamentoConfirmadoEm)}.</Texto>
+  ) : null;
+  return (
+    <Cartao titulo="Andamento" nivel={3}
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o andamento" texto="O app não confere pagamento." />}>
+      {podeAlterar && podeAceitar(dados.situacao) ? (
+        <Escolha rotulo="Etapa" opcoes={situacoesDoAndamento(dados.situacao)} valor={situacao} aoMudar={aoMudarSituacao} />
+      ) : (
+        <CampoLeitura rotulo="Situação" valor={situacaoTela.texto} />
+      )}
+      {podeAlterar ? (
+        <>
+          <View style={estilos.campoComNota}>
+            <Escolha rotulo="Pagamento (registro manual)" opcoes={OPCOES_PAGAMENTO} valor={pagamento} aoMudar={aoMudarPagamento} />
+            {confirmado}
+          </View>
+          <View style={estilos.ladoALado}>
+            <EscolhaSuspensa<string> rotulo="Responsável" titulo="Responsável pela inscrição" style={estilos.metade}
+              opcoes={opcoesDeResponsavel} valor={responsavelId} aoMudar={aoMudarResponsavel} />
+            {/* Dez opções: lista suspensa de escolha única, sem busca (os chips ocupavam quatro linhas). */}
+            <EscolhaSuspensa<Origem | ''> rotulo="Origem" titulo="Origem da inscrição" semBusca style={estilos.metade}
+              opcoes={[{ valor: SEM_ORIGEM, rotulo: 'Não informada' }, ...OPCOES_ORIGEM]} valor={origem} aoMudar={aoMudarOrigem} />
+          </View>
+          <View style={estilos.salvar}>
+            {mudou ? <Texto variante="pequeno" cor={cores.atencao}>● Alterações não salvas</Texto> : null}
+            <DicaDoBotao rotulo="Salvar andamento" motivo={mudou ? undefined : 'Nada mudou no andamento.'}>
+              {(motivoNoBotao) => (
+                <Botao rotulo="Salvar andamento" tipo="secundario" aoTocar={aoSalvar} carregando={salvando}
+                  desabilitado={!mudou} motivo={motivoNoBotao} />
+              )}
+            </DicaDoBotao>
+          </View>
+        </>
+      ) : (
+        <>
+          <View style={estilos.campoComNota}>
+            <CampoLeitura rotulo="Pagamento (registro manual)" valor={pagamentoTela.texto} />
+            {confirmado}
+          </View>
+          <View style={estilos.ladoALado}>
+            <View style={estilos.metade}>
+              <CampoLeitura rotulo="Responsável" valor={dados.responsavelNome ?? (dados.responsavelId ? 'Membro inativo' : 'Sem responsável')} />
+            </View>
+            <View style={estilos.metade}><CampoLeitura rotulo="Origem" valor={rotuloDaOrigem(dados.origem)} /></View>
+          </View>
+        </>
+      )}
+    </Cartao>
+  );
+}
+
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(2) },
-  // A origem é curta: o campo não atravessa a folha inteira (a 390 px ele já cabe na largura toda).
-  // Responsável e Origem um sob o outro com a mesma largura (as duas peças têm alturas próprias: 44 e 52).
-  seletor: { alignSelf: 'stretch', maxWidth: LARGURA_FORMULARIO / 2 },
-  selos: { flexDirection: 'row', gap: espaco(0.75), flexWrap: 'wrap' },
+  topo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
+  selos: { flexDirection: 'row', gap: espaco(0.75), flexWrap: 'wrap', alignItems: 'center' },
+  // As colunas esticam até a mais alta; o último cartão de cada uma cresce até a base (`preencher`), sem faixa vazia.
+  duasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  umaColuna: { gap: espaco(3) },
+  coluna: { flex: 1, minWidth: 0, gap: espaco(2) },
+  // Empilhadas: sem `flex: 1` (base 0 numa coluna encolhia a de cima e ela passava por baixo da de baixo).
+  colunaEmpilhada: { gap: espaco(2) },
+  campoComNota: { gap: espaco(0.75) },
+  ladoALado: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
+  metade: { flexGrow: 1, flexBasis: 200, minWidth: 0 },
+  salvar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1.5) },
 });

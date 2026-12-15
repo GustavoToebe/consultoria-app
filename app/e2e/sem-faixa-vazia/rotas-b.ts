@@ -4,9 +4,9 @@ import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
-import { PLANO_ID, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
+import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
 import { rotasDoFinanceiroB } from './dados-b/financeiro';
-import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
+import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
@@ -42,6 +42,11 @@ async function abrirAlimentoDaDieta(page: Page) {
   await page.getByRole('button', { name: /^Pão fictício, quantidade/ }).first().click();
   await expect(page.getByTestId('alimento-aberto')).toBeVisible();
 }
+/** O 1º item sem valor aberto (14/12): o bloco âmbar com "Trocar alimento" no topo do alimento. */
+async function abrirItemSemValor(page: Page) {
+  await page.getByRole('link', { name: /^Mostrar Frutas fictícias 1/ }).click();
+  await expect(page.getByTestId('saidas-sem-valor')).toBeVisible();
+}
 async function abrirItemDaMobilidade(page: Page) {
   await page.getByRole('button', { name: /^Item 1 de \d+:/ }).first().click();
   await expect(page.getByTestId('item-aberto')).toBeVisible();
@@ -49,10 +54,15 @@ async function abrirItemDaMobilidade(page: Page) {
 // Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
 /** Painel fixo de detalhe da Auditoria (pedido de 27/11): fica à espera de um evento escolhido. */
 export const AUDITORIA_PAINEL = 'painel de detalhe à espera de uma escolha (pedido de 27/11): mostra o evento tocado na lista';
+/** Glossário de métricas aberto (14/12): a preferência do aparelho que lembra o bloco aberto (`ui/GlossarioDeMetricas`). */
+export const comGlossarioAberto = (chave: string) => async (page: Page) => {
+  await fixarHoje(page);
+  await page.addInitScript(([id, k]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: [`glossario-aberto:${k}`] })), [TREINADOR.id, chave] as const);
+};
 const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
-  ({ arquivo: 'treinador/interessados', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
+  ({ arquivo: 'treinador/interessados/index', nome: `Interessados · ${nome}`, caminho: `/treinador/interessados?visao=${visao}`, api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta });
 
 /** Grupo B do teste-guarda: Planejamento, editores, Financeiro, Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts, Documentos e Importação. */
 export const ROTAS_B: RotaDoPainel[] = [
@@ -121,6 +131,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · alimento aberto', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
     api: ROTAS_DA_DIETA_COM_SUBSTITUTOS, pronta: /Lanche da tarde/, depoisDeAbrir: abrirAlimentoDaDieta },
+  // Itens sem kcal e macros (14/12): a linha marcada, o chip, o aviso com os links e o item aberto com "Trocar alimento".
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · itens sem valor', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, pronta: /Lanche da tarde/, depoisDeAbrir: abrirItemSemValor },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
   // O item aberto (11/12): os campos na largura toda do item; com vídeo no 1º item, também a linha Vídeo | miniatura.
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade · item aberto', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`,
@@ -150,6 +163,7 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),
+  { ...financeiro('Visão geral · glossário aberto', 'visao', /Aluno fictício 01/), preparar: comGlossarioAberto('financeiro') },
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
@@ -160,6 +174,17 @@ export const ROTAS_B: RotaDoPainel[] = [
   interessados('Lista', 'lista', 'Interessado fictício 01'),
   interessados('Kanban', 'kanban', 'Interessado fictício 01'),
   interessados('Indicadores', 'indicadores', '7 de 42 já viraram aluno'),
+  { ...interessados('Indicadores · glossário aberto', 'indicadores', '7 de 42 já viraram aluno'), preparar: comGlossarioAberto('interessados') },
+  // 14/12: o detalhe de uma inscrição pelo link direto, no modal largo (~1100 px), medido por dentro: as duas colunas
+  // (Inscrição e Atendimento) acabam juntas, com o último cartão de cada uma esticado até a base.
+  {
+    arquivo: 'treinador/interessados/[id]', nome: 'Interessados · Detalhe aberto', caminho: `/treinador/interessados/${INTERESSADO_ABERTO}`,
+    api: ROTAS_INTERESSADOS, preparar: fixarHoje, pronta: 'Interessado fictício 01',
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => { await page.getByRole('dialog').getByRole('region', { name: 'Atendimento' }).waitFor(); },
+    },
+  },
 
   { arquivo: 'treinador/vitrine', nome: 'Vitrine', caminho: '/treinador/vitrine', api: ROTAS_VITRINE, eu: { lojaHabilitada: true }, pronta: 'Item fictício 01' },
   { arquivo: 'treinador/whatsapp', nome: 'WhatsApp', caminho: '/treinador/whatsapp', api: ROTAS_WHATSAPP, pronta: 'Lembrete antes do vencimento' },
