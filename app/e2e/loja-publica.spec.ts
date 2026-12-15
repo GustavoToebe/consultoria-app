@@ -272,6 +272,12 @@ test('vitrine: o interruptor do item vale só para digital; trocar para físico 
   let folha = page.getByRole('dialog', { name: 'Editar item' });
   await expect(folha.getByRole('switch', { name: 'Aparece na página pública' })).toBeDisabled();
   await expect(folha.getByText('Só item digital pode aparecer na página pública.')).toBeVisible();
+  // Desabilitado é cinza, sem opacidade (regra do design, 15/12): nada acima do interruptor fica transparente.
+  expect(await folha.getByRole('switch', { name: 'Aparece na página pública' }).evaluate((e) => {
+    let o = 1;
+    for (let n: Element | null = e; n; n = n.parentElement) o *= parseFloat(getComputedStyle(n).opacity);
+    return o;
+  })).toBe(1);
   await folha.getByText('Só item digital pode aparecer na página pública.').scrollIntoViewIfNeeded();
   await capturar(page, 'vitrine-item-fisico-1280');
   await page.keyboard.press('Escape');
