@@ -1,6 +1,6 @@
 # Novidades: página e janela de entrada redesenhadas
 
-Situação: Em andamento (PR 283 mesclado; grade larga na branch front/novidades-grade-larga) · Onde: main (PR 283) e branch `front/novidades-grade-larga` · Atualizado: 14/12/2026
+Situação: Concluída em 15/12/2026 · Onde: main (PRs 282, 283 e 317) · Atualizado: 14/12/2026
 
 ## Objetivo
 A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tempo por mês e dia, cartões com "Ler mais") e a janela de entrada mostra uma novidade por vez. Nenhuma regra muda: o que conta como vista, "Lembrar amanhã" (antigo "Ver amanhã"), "Entendi" (antigo "Já vi") e os filtros seguem como eram. Inclui a correção das aspas com barra (`\"`) no leitor das novidades (PR 282, já em produção).
@@ -22,7 +22,7 @@ A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tem
 - [x] 3. Página e janela, e2e escritos (`novidades.spec.ts`, `novidades-janela.spec.ts`) — typecheck, eslint e jest ✅
 - [x] 4. e2e das Novidades (`novidades`, `novidades-janela`) e guarda `sem-faixa-vazia` nas rotas de Novidades (1280 a 3440): 39 passaram; 1 falhou por premissa errada do teste ("Marcar todas" fica desligado quando tudo já foi visto, regra de sempre), corrigido e coberto por teste novo; reexecutados e verdes
 - [x] 5. PR 283, CI verde, merge (`58858009`), deploy 49441000352
-- [ ] 6. Grade larga (15/12): a página usa a largura toda (filtros 260 | grade de 1 a 4 colunas | resumo 280), data no cabeçalho do cartão, áreas só com itens + "Mostrar todas as áreas", lista fixa de áreas validada no teste dos arquivos, "Treinos" → "Treino". Guarda `sem-faixa-vazia` sem exceção nas 5 larguras: verde. Falta o PR e o deploy.
+- [x] 6. Grade larga (15/12): a página usa a largura toda (filtros 260 | grade de 1 a 4 colunas | resumo 280), data no cabeçalho do cartão, áreas só com itens + "Mostrar todas as áreas", lista fixa de áreas validada no teste dos arquivos, "Treinos" → "Treino". Guarda `sem-faixa-vazia` sem exceção nas 5 larguras: verde. PR 317, main `369da3d1`, deploy 49509951271 (`bee00c46`, com sucesso). O spec da janela "Esc e ✕" em 390 estourou 60 s com a máquina a 100% de CPU e passou com timeout maior.
 
 ## Fora do escopo
 - Imagem no corpo: o `markdown.ts` não aceita imagem de propósito; só vídeo.
