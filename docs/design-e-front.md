@@ -1058,9 +1058,13 @@ Regras para o treinador no monitor grande. Valores em `tema/tokens.ts`, `ui/useF
     não fecha), rola até ela logo abaixo da barra (`TelaDoEditor.mostrarAbaixoDaBarra`, que conta com a barra já
     grudada no topo, mesmo com a página no início), põe o foco no título e leva a prévia junto. Os itens formam uma lista
     (`role=list`) e o índice tem a altura da área visível, com rolagem própria. **Embaixo das seções (28/11), sem deixar a
-    coluna vazia** (`dominio/resumoDoQuestionario`): "Resumo" ("26 perguntas · 4 seções · 3 obrigatórias", contado do
-    rascunho), a situação ("Publicado v1 · rascunho com alterações", "Publicado v1 · sem alterações" ou "Ainda não
-    publicado"; o editor não conta as alterações, só sabe se há) e, se houver, "Para publicar" com um link por tipo de
+    coluna vazia** (`dominio/resumoDoQuestionario`): "Resumo" (14/12, plano `docs/planos/resumo-do-questionario.md`:
+    Seções, Perguntas e Obrigatórias em cartões pequenos e neutros, no desenho dos da mobilidade, dois em cima e o terceiro
+    na linha toda quando os três não cabem; a barra fina "N de M obrigatórias" em `acao` sobre `acaoSuave`, só informativa;
+    e o selo da publicação, `seloDaPublicacao`: "Publicado · v1" verde com "sem alterações", "Alterações não publicadas"
+    âmbar com "v1 publicada em dd/mm", "Rascunho" neutro com o ponto; o mesmo selo e texto no cabeçalho do editor com tudo
+    salvo; o âmbar é pedido do Gustavo e vale só neste editor, contra a D12; o editor não conta as alterações, só sabe se
+    há) e, se houver, "Para publicar" com um link por tipo de
     problema ("1 pergunta sem texto"), contado ao vivo pelo validador da publicação (`validarQuestionario`); o link abre a
     pergunta e leva até ela, com o foco. Os selos "Corrigir" seguem só o último publicar. Na Inscrição, "Seu contato · N
     campos fixos" (os do cartão "Seu contato" da prévia, sem os escondidos no link; `camposDoSeuContato`)
