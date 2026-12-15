@@ -7,7 +7,7 @@ import { CATALOGO_DE_EXEMPLO } from '../../../src/dominio/catalogoDePermissoes.e
 import type { ModeloWhatsApp } from '../../../src/servicos/whatsapp';
 import { json, TREINADOR, type RespostasApi } from '../../api-falsa';
 import { pngDeCor } from '../../imagens-falsas';
-import { contagensFalsas, resumoFalso, rotasDaTela } from '../../inscricoes-falsas';
+import { contagensFalsas, detalheCheio, resumoFalso, rotasDaTela } from '../../inscricoes-falsas';
 
 /** Interessados, Vitrine, WhatsApp, Equipe, Auditoria, Contratos, Layouts e Documentos do grupo B. Só dados fictícios. */
 const dois = (n: number) => String(n).padStart(2, '0');
@@ -26,6 +26,8 @@ const INDICADORES: IndicadoresInscricoes = {
   porMotivo: [{ motivo: 'PRECO', quantidade: 4 }, { motivo: 'SEM_RETORNO', quantidade: 3 }],
   porOrigem: [{ origem: 'INSTAGRAM', entradas: 25, aceites: 5 }, { origem: 'INDICACAO', entradas: 17, aceites: 4 }],
 };
+/** A inscrição do link direto (o detalhe cheio, com respostas, histórico e duplicidade). */
+export const INTERESSADO_ABERTO = INSCRICOES[0].id;
 const porSituacao = (s: string) => INSCRICOES.filter((r) => r.situacao === s).length;
 
 export const ROTAS_INTERESSADOS: RespostasApi = rotasDaTela({
@@ -40,6 +42,8 @@ export const ROTAS_INTERESSADOS: RespostasApi = rotasDaTela({
     corpo: contagensFalsas({ NOVA: porSituacao('NOVA'), EM_CONTATO: porSituacao('EM_CONTATO'), EM_NEGOCIACAO: porSituacao('EM_NEGOCIACAO'), ACEITA: porSituacao('ACEITA'), RECUSADA: porSituacao('RECUSADA') }),
   },
   'GET /inscricoes/indicadores': { corpo: INDICADORES },
+  [`GET /inscricoes/${INTERESSADO_ABERTO}`]: { corpo: detalheCheio(1, { id: INTERESSADO_ABERTO, nome: 'Interessado fictício 01' }) },
+  'GET /inscricoes/planos-de-referencia': { corpo: [] },
 });
 
 // ---- Vitrine ----

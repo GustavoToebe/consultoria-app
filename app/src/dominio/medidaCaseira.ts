@@ -1,5 +1,6 @@
 import type { Alimento, ItemDieta, MedidaCaseira } from '../api/tipos';
 import { numeroParaTela, SEM_DADO } from './formatos';
+import { grupoDoTexto, gruposDoCampo } from './gruposDaLista';
 
 /**
  * Medida caseira do item da dieta (D4, lote 3A): "4 colheres de sopa (100 g)". `quantidade` é sempre o peso real em g ou
@@ -101,3 +102,21 @@ export function medidasDoAlimento(alimento: Alimento | undefined): MedidaCaseira
   if (!alimento || (alimento.baseUnidade !== 'g' && alimento.baseUnidade !== 'ml')) return [];
   return alimento.medidasCaseiras ?? [];
 }
+
+/** Nomes sugeridos no campo do nome da medida (só o nome: o peso é sempre do treinador). */
+export const MEDIDAS_CASEIRAS_PADRAO: readonly string[] = [
+  'colher de sopa', 'colher de chá', 'colher de sobremesa', 'xícara', 'copo', 'concha', 'escumadeira', 'fatia', 'unidade',
+  'pedaço', 'porção', 'pegador', 'punhado', 'pote', 'scoop',
+];
+
+/**
+ * Sugestões do nome da medida: os nomes já gravados em qualquer alimento da biblioteca (na forma gravada) e os padrão, sem
+ * repetir (sem acento, caixa e espaços sobrando), em ordem alfabética; o texto atual, se novo, no topo. A mesma regra do
+ * campo Grupo (`gruposDoCampo`): o nome novo fica no banco com o alimento e volta aqui pelos dados.
+ */
+export function sugestoesDeMedida(alimentos: readonly Pick<Alimento, 'medidasCaseiras'>[], atual: string): string[] {
+  return gruposDoCampo(alimentos.flatMap((a) => (a.medidasCaseiras ?? []).map((m) => m.nome)), MEDIDAS_CASEIRAS_PADRAO, atual);
+}
+
+/** O texto digitado na busca: a sugestão com o mesmo nome (sem acento e sem caixa) ou o texto como medida nova. */
+export const medidaDoTexto = grupoDoTexto;

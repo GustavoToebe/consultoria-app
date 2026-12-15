@@ -3,11 +3,47 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-alimento-aberto-em-colunas",
+    "data": "2026-12-14",
+    "titulo": "Alimento aberto na dieta mais organizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de dieta, o alimento aberto ganhou duas colunas: a quantidade com a medida caseira de um lado e os substitutos do outro.",
+    "corpo": "Ao abrir um alimento no editor de dieta, tudo fica num bloco só, sem espaços vazios no meio da tela.\n\n- O botão \"Trocar\" fica ao lado do nome do alimento.\n- A medida caseira aparece na mesma linha da quantidade, como \"1 concha (100 g)\".\n- Cada substituto ocupa uma linha curta, com a quantidade logo depois do nome.\n- A janela \"Medida caseira\" mostra as medidas cadastradas na Biblioteca e o que o aluno vai ver enquanto você digita.",
+    "prs": [
+      284
+    ]
+  },
+  {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
-    "titulo": "Atualizações recorrentes dentro da pasta do aluno",
+    "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
     "tipo": "novidade",
-    "destaque": false,
+    "destaque": true,
     "area": "Alunos",
     "para": [],
     "status": "publicado",
@@ -16,6 +52,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A atualização do período vira uma lista de itens, cada um com sua frequência: a cada N semanas, todo mês, data avulsa ou no fim do período.",
     "corpo": "Em vez de uma caixa única, a pasta tem uma lista de atualizações.\n\n- Cada item tem o questionário e a frequência própria.\n- Em Marca › Acompanhamento você define a lista padrão que novas pastas já recebem.\n- As atualizações antigas continuam na ocorrência principal.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-cobrancas-modal-e-selecao",
+    "data": "2026-12-14",
+    "titulo": "Cobranças mais fáceis: abra uma cobrança em tela cheia e aja nas selecionadas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A cobrança abre num modal com a linha do tempo e as ações agrupadas, e a lista ganha barra de seleção e o menu ⋯ em cada linha.",
+    "corpo": "Em Financeiro › Cobranças:\n\n- **Modal da cobrança:** toque numa cobrança para ver a linha do tempo (emissão, vencimento, lembretes e pagamento) e as ações juntas: registrar pagamento, cobrar pelo WhatsApp, gerar link, mudar vencimento e as demais em \"Mais ações\". Use as setas para passar para a cobrança vizinha.\n- **Barra de seleção:** marque várias cobranças e veja a contagem, a soma e as ações do lote à vista.\n- **Menu ⋯ na linha:** as ações mais usadas ficam no fim de cada linha, sem abrir a cobrança.\n- No celular, a barra e as linhas foram refeitas para caber sem sobra.",
     "prs": []
   },
   {
@@ -46,8 +100,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
-    "resumo": "O item da dieta aceita medida caseira (\\\"4 colheres de sopa (100 g)\\\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
+    "resumo": "O item da dieta aceita medida caseira (\"4 colheres de sopa (100 g)\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
     "corpo": "A dieta ficou mais natural de montar e de ler.\n\n- **Medida caseira:** escolha \"colher de sopa\", \"unidade\", \"fatia\" e o aluno vê também o peso em gramas.\n- **Biblioteca:** cada alimento guarda suas medidas caseiras, para reaproveitar em qualquer dieta.\n- **Substitutos:** ao mudar a quantidade do item, os substitutos acompanham e mostram a quantidade equivalente; sem dados de nutrição, mostram \"—\".\n- Dietas antigas continuam como estavam.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-escolher-alimento-com-filtros",
+    "data": "2026-12-14",
+    "titulo": "Escolher alimento com filtros, origem e a quantidade sugerida na lista",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Adicionar, trocar e escolher substituto na dieta usam a mesma janela do Escolher exercício: busca, filtros com contagem e a origem de cada alimento.",
+    "corpo": "No editor de dieta, **Adicionar alimento**, **Trocar alimento** e **Adicionar substituto** abrem a mesma janela do Escolher exercício.\n\n- Cada alimento mostra o ícone do grupo, a kcal e os macros numa linha e de onde veio (TACO, consultoria...), para separar os quase iguais.\n- Os filtros ficam ao lado da lista, com a contagem: grupo, origem, macro predominante, medida caseira e fibra.\n- Ao trocar ou escolher substituto, a lista já abre filtrada pelo macro que mais pesa no alimento atual; dá para tirar o filtro.\n- No substituto, a quantidade sugerida aparece em cada linha, e dá para ordenar pelo mais parecido com o atual.",
     "prs": []
   },
   {
@@ -67,12 +137,30 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-novidades-pagina-de-leitura",
+    "data": "2026-12-14",
+    "titulo": "Novidades redesenhadas: filtros na lateral e uma novidade por vez ao entrar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A página de novidades ganhou filtros com contagem, linha do tempo por mês e dia e o botão Ler mais. A janela de entrada mostra uma novidade por vez.",
+    "corpo": "Na página de novidades, os filtros de tipo e área ficam numa coluna ao lado, com a contagem de cada um e a opção \"Só não vistas\". As novidades aparecem por mês e por dia, com selo colorido por tipo, e o texto completo abre em \"Ler mais\". Em telas largas, o card \"Neste mês\" resume quantas novidades, melhorias e correções saíram.\n\nNa janela ao entrar, você vê uma novidade por vez e navega pelas setas, pelas bolinhas ou pelo teclado. \"Lembrar amanhã\" e \"Entendi\" funcionam como antes.",
+    "prs": [
+      283
+    ]
+  },
+  {
     "id": "nov-2026-12-satisfacao-passo-a-passo",
     "data": "2026-12-14",
     "titulo": "Pesquisa de satisfação em três passos",
     "tipo": "melhoria",
     "destaque": false,
-    "area": "Satisfação",
+    "area": "Alunos",
     "para": [],
     "status": "publicado",
     "link": "/treinador/satisfacao",
@@ -142,8 +230,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "No editor de treino, \\\"Adicionar à biblioteca\\\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \\\"Observação\\\" passa a contar também o comentário geral.",
+    "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-ver-como-igual-ao-celular",
+    "data": "2026-12-14",
+    "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.",
+    "corpo": "A prévia passou a usar as telas do próprio aluno.\n\n- Treino: a lista das divisões, o dia (com \"Começar treino\", equipamentos e outras datas) e cada exercício, com \"Próximo\" e \"Lista do dia\".\n- Dieta: a água de hoje, as orientações, a lista de compras e as refeições.\n- O que registra alguma coisa (marcar série, copo de água, descanso, concluir o treino) aparece desabilitado e diz por quê. Dá para andar entre as telas à vontade.",
     "prs": []
   },
   {

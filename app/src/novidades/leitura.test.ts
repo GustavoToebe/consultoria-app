@@ -35,6 +35,22 @@ describe('lerFrontmatter', () => {
     });
   });
 
+  it('desfaz o escape de aspas do YAML: \\" vira ", \\\\ vira \\ e \'\' vira \' (sem barra na tela)', () => {
+    const campos = lerFrontmatter([
+      'resumo: "medida caseira (\\"4 colheres de sopa (100 g)\\"), com: dois pontos # e vírgula, ok"   # comentário',
+      'titulo: "Barra \\\\ e aspa \\" juntas"',
+      "area: 'Aspa simples ''dobrada'''",
+      'capitulos:',
+      '  - { tempo: "0:00", titulo: "Diz \\"oi\\", e segue" }',
+    ].join('\n'));
+    expect(campos).toEqual({
+      resumo: 'medida caseira ("4 colheres de sopa (100 g)"), com: dois pontos # e vírgula, ok',
+      titulo: 'Barra \\ e aspa " juntas',
+      area: "Aspa simples 'dobrada'",
+      capitulos: [{ tempo: '0:00', titulo: 'Diz "oi", e segue' }],
+    });
+  });
+
   it('recusa chave repetida e item de lista sem chave', () => {
     expect(() => lerFrontmatter('id: a\nid: b')).toThrow('chave repetida');
     expect(() => lerFrontmatter('  - solto')).toThrow('item de lista sem chave');
@@ -76,6 +92,16 @@ describe('lerNovidade', () => {
     for (const trecho of ['id:', 'difere da data do nome', 'titulo:', 'tipo:', 'status:', 'resumo:', 'para:', 'link:', 'video:', 'sem HTML', 'javascript:alert']) {
       expect(problemas.some((p) => p.includes(trecho))).toBe(true);
     }
+  });
+
+  it('texto com \\" escapado de sobra (aspas simples, corpo) é problema: ele apareceria com a barra na tela', () => {
+    const certo = lerNovidade('2026-12-08-a.md', arquivo(BASE.replace('"Resumo fictício."', '"Diz \\"oi\\"."'), 'Corpo.'));
+    expect(certo.problemas).toEqual([]);
+    expect(certo.novidade?.resumo).toBe('Diz "oi".');
+    const errado = lerNovidade('2026-12-08-a.md', arquivo(BASE.replace('"Agenda nova"', "'Agenda \\\"nova\\\"'"), 'Corpo com \\"aspas\\".'));
+    expect(errado.novidade).toBeNull();
+    expect(errado.problemas.some((p) => p.startsWith('titulo:') && p.includes('escapado'))).toBe(true);
+    expect(errado.problemas.some((p) => p.startsWith('corpo:') && p.includes('escapado'))).toBe(true);
   });
 
   it('capítulo pede vídeo, tempo válido e ordem crescente', () => {

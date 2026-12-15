@@ -179,7 +179,8 @@ function DatasDoItem({ nome, datas, aoAbrir }: { nome: string; datas: readonly O
           <Pressable key={o.id} accessibilityRole="link" accessibilityLabel={`${nome}, ${quando}, ${selo.texto}. Abrir.`} onPress={() => aoAbrir(o.id)}
             style={(estado) => [estilos.data, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
             <Texto numerico style={estilos.quando}>{quando}</Texto>
-            <Selo texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} pilula />
+            {/* O Selo fixa alignSelf: flex-start; a caixa em volta é quem centraliza na linha da data. */}
+            <View><Selo texto={selo.texto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} pilula /></View>
             <ChevronRight size={18} color={cores.textoSuave} />
           </Pressable>
         );

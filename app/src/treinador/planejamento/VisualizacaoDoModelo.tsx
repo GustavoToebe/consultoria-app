@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { listarExercicios, listarReceitas } from '../../api/rotas';
+import { listarReceitas } from '../../api/rotas';
 import type { Configuracao, ConteudoTreino, Receita, TipoReceita } from '../../api/tipos';
 import { subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
 import { blocosESeries, textoDeBlocosESeries } from '../../dominio/editorDeTreino';
@@ -19,7 +19,7 @@ import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { TelaDaVisualizacao } from '../plano/TelaDaVisualizacao';
 import { trilhaDoPlano } from '../plano/trilha';
 import { SeriesEmLeitura } from '../treino/SeriesEmLeitura';
-import { TreinoEmLeitura } from '../treino/TreinoEmLeitura';
+import EditorDeTreino from '../treino/EditorDeTreino';
 
 /** Os tipos de modelo que esta visualização cobre (passo 3); dieta, refeição, mobilidade e pacote têm a sua. */
 export const TIPOS_DA_VISUALIZACAO_DO_MODELO: ReadonlySet<TipoReceita> = new Set<TipoReceita>(['PLANO_TREINO', 'SESSAO_TREINO', 'SERIES', 'METODOLOGIA']);
@@ -35,23 +35,34 @@ export function VisualizacaoDoModelo({ receita: r }: { receita: Receita }) {
   const { pode } = useSessao();
   const treino = r.tipo === 'PLANO_TREINO' || r.tipo === 'SESSAO_TREINO';
   const unica = r.tipo === 'SESSAO_TREINO';
-  // Grupo muscular da biblioteca, só para quem pode lê-la (como na visualização do treino do aluno).
-  const biblioteca = useCarregar(treino && pode('BIBLIOTECA_LER') ? 'biblioteca-exercicios' : null, () => listarExercicios());
   // Receita de séries: a metodologia da consultoria (a primeira), como no editor; sem nenhuma, a padrão.
   const metodologias = useCarregar(r.tipo === 'SERIES' ? 'metodologias' : null, () => listarReceitas('METODOLOGIA'));
   const configDaConsultoria = (metodologias.dados?.[0]?.conteudo as Configuracao | undefined) ?? CONFIGURACAO_PADRAO;
-  const grupos = new Map((biblioteca.dados ?? []).map((x) => [x.id, x.grupoMuscular ?? null]));
   const tipo = tituloDoModelo(r.tipo);
   const nome = r.nome.trim();
   const conteudo = treino ? (normalizarTreino(r.conteudo) as ConteudoTreino) : null;
   const series = r.tipo === 'SERIES' ? seriesDaReceita(r.conteudo) : [];
-  const base = { plano: { id: r.id, versaoPublicada: 0 }, titulo: r.nome, inicio: '', fim: '' };
-  const previa = conteudo ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: unica ? 'dia' : 'semana', estado: { ...base, conteudo } })
-    : r.tipo === 'SERIES' ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: 'exercicio', estado: planoDaReceitaDeSeries({ id: r.id, nome: r.nome }, series, configDaConsultoria) })
+  const previa = r.tipo === 'SERIES' ? (): PreviaDoPlano => ({ tipo: 'treino', abrirEm: 'exercicio', estado: planoDaReceitaDeSeries({ id: r.id, nome: r.nome }, series, configDaConsultoria) })
       : undefined;
+  const sobre = r.descricao?.trim() ? (
+    <Cartao titulo="Sobre o modelo">
+      <View style={estilos.dado}>
+        <Texto variante="rotulo">Descrição</Texto>
+        <Texto style={estilos.leitura}>{r.descricao.trim()}</Texto>
+      </View>
+    </Cartao>
+  ) : null;
+  // Semana e dia de treino: o editor do modelo em leitura (14/12), o mesmo layout de quem edita.
+  if (conteudo) {
+    return <EditorDeTreino modelo unica={unica} leitura={{
+      descricao: 'O modelo como está salvo, só para ler. Aplicar a um aluno cria uma cópia sem ligação com o modelo.',
+      editar: pode('MODELO_ALTERAR') ? rotaDoEditorDoModelo(r.id) : null,
+      antes: sobre,
+    }} />;
+  }
   return (
     <TelaDaVisualizacao
-      colunas={treino}
+      colunas={false}
       cabecalho={{
         titulo: nome || tipo,
         subtitulo: subtituloVisivel(nome || tipo, SUBTITULO_DO_MODELO),
@@ -61,18 +72,13 @@ export function VisualizacaoDoModelo({ receita: r }: { receita: Receita }) {
       }}
       previa={previa}
       editar={pode('MODELO_ALTERAR') ? rotaDoEditorDoModelo(r.id) : null}>
-      {/* A descrição (da folha do modelo): sempre em séries e metodologia, como no editor; na semana e no dia, só se houver. */}
-      {!conteudo || r.descricao?.trim() ? (
-        <Cartao titulo="Sobre o modelo">
+      {/* A descrição (da folha do modelo): sempre em séries e metodologia, como no editor. */}
+      <Cartao titulo="Sobre o modelo">
           <View style={estilos.dado}>
             <Texto variante="rotulo">Descrição</Texto>
             <Texto style={estilos.leitura}>{r.descricao?.trim() || '—'}</Texto>
           </View>
         </Cartao>
-      ) : null}
-      {conteudo ? (
-        <TreinoEmLeitura conteudo={conteudo} unica={unica} grupoMuscular={(e) => (e.exercicioId ? grupos.get(e.exercicioId) ?? null : null)} />
-      ) : null}
       {r.tipo === 'SERIES' ? (
         <Cartao titulo="Séries">
           {series.length ? (

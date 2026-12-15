@@ -156,7 +156,7 @@ test('P09 Regras de atenção', async ({ page }) => {
   });
 
   await linhaCamila.click();
-  await expect(page.getByText('Sua regra: Sono 5 ou menos', { exact: false }).first()).toBeVisible();
+  await expect(page.getByText('Regra: Sono 5 ou menos', { exact: false }).first()).toBeVisible();
   await g.quadro({
     passo: 'atualizacao-com-pontos-de-atencao',
     descricao: 'Revisão da atualização de Camila Rocha: os pontos de atenção no topo do "O que mudou", com a regra que bateu',

@@ -2,7 +2,7 @@ import type { ExercicioPlano, Serie, Sessao, UltimaCarga } from '../api/tipos';
 import {
   ajustarPlacasVezes, placasDaBase,
   cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, melhorWsDeHoje, metaDaLinhaDaSerie, metaDaWsDoExercicio, progressoDosExercicios,
-  quantasSeries, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs, textoDoUltimoRegistro, topoDoExercicio, type RegistroDaWs,
+  quantasSeries, recordeDaWs, repsRapidas, textoDasSeriesFeitas, textoDoRecordeDaWs, textoDoUltimoRegistro, topoDoExercicio, type RegistroDaWs,
 } from './telaDoExercicio';
 
 const ws = (uid: string, repsMin: number | null = 6, repsMax: number | null = 8, extra: Partial<Serie> = {}): Serie =>
@@ -149,5 +149,16 @@ describe('recorde da WS (bater a WS anterior)', () => {
   it('texto do aviso', () => {
     const r = recordeDaWs({ carga: 92.5, repeticoes: 7 }, ultima(90, 7))!;
     expect(textoDoRecordeDaWs(r, 'WS')).toEqual({ titulo: 'Recorde na WS', detalhe: '92,5 kg × 7 (antes: 90 kg × 7 em 18/11)' });
+  });
+});
+
+describe('repsRapidas (botões de repetição com um toque)', () => {
+  it('faixa: o mínimo e o máximo; número fixo: um só; AMRAP, cardio e meta sem número: nenhum', () => {
+    expect(repsRapidas(ws('a', 3, 6))).toEqual([3, 6]);
+    expect(repsRapidas(ws('a', 8, 8))).toEqual([8]);
+    expect(repsRapidas(ws('a', null, null))).toEqual([]); // só "até a falha"
+    expect(repsRapidas(ws('a', null, null, { amrap: true }))).toEqual([]);
+    expect(repsRapidas(ws('a', 6, 8, { cardio: { duracaoMin: 20 } } as Partial<Serie>))).toEqual([]);
+    expect(repsRapidas(ws('a', 10, null))).toEqual([10]);
   });
 });

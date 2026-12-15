@@ -4,17 +4,28 @@ import { DESCANSOS_PRONTOS, rotuloDescanso, segundosDigitados, textoDoTempo } fr
 import { useAluno } from '../offline/AlunoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { Botao } from '../ui/Botao';
+import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { ESTREITO } from './PartesDaSerie';
 import { Campo } from '../ui/Campo';
 import { Folha } from '../ui/Folha';
 import { Texto } from '../ui/Texto';
+import { useEmPrevia } from '../ui/emPrevia';
 const COLUNAS = 3;
 
 /**
  * Descanso iniciado à mão (o automático só começa ao marcar uma série com descanso no plano). Abre pelo botão "Descanso 1:30"
  * (o tempo do plano, 25/11) na linha de ações do exercício; o tempo do plano vem primeiro, como botão principal da folha.
  */
-export function DescansoManual({ sugeridoSegundos }: { sugeridoSegundos?: number | null }) {
+export function DescansoManual(props: { sugeridoSegundos?: number | null }) {
+  // "Ver como o aluno": o mesmo botão, desabilitado (o descanso conta no aparelho do aluno).
+  if (useEmPrevia()) {
+    const rotulo = props.sugeridoSegundos ? `Descanso ${textoDoTempo(props.sugeridoSegundos)}` : 'Descanso';
+    return <BotaoNaPrevia rotulo={rotulo} tipo="secundario" cheio style={ESTREITO} />;
+  }
+  return <DescansoDoAluno {...props} />;
+}
+
+function DescansoDoAluno({ sugeridoSegundos }: { sugeridoSegundos?: number | null }) {
  const [aberto,abrir]=useState(false);
  const [minutos,mudarMinutos]=useState('');
  const [segundos,mudarSegundos]=useState('');

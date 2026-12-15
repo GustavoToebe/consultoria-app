@@ -116,14 +116,14 @@ test('voltar do navegador (como o do Android) devolve a navegação e mostra a b
   await expect(barra(page)).toBeVisible();
 });
 
-for (const tema of ['ESCURO', 'CLARO'] as const) test(`descartar pela barra pede confirmação e apaga o treino (${tema.toLowerCase()})`, async ({ page }) => {
+for (const tema of ['ESCURO', 'CLARO'] as const) test(`descartar pela barra pede confirmação e tira só o andamento (${tema.toLowerCase()})`, async ({ page }) => {
   await abrir(page, tema);
   await comecar(page);
   await fazerSerie(page, 1, '40', '8');
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
   const painel = page.getByRole('alertdialog', { name: 'Descartar o treino em andamento?' });
-  await expect(painel.getByText('As séries marcadas e as notas deste treino serão apagadas. Não dá para desfazer.')).toBeVisible();
+  await expect(painel.getByText('O treino deixa de ficar em andamento. As séries já marcadas continuam registradas.')).toBeVisible();
   await capturar(page, 'descartar', tema.toLowerCase());
   // "Continuar treinando" não descarta.
   await painel.getByText('Continuar treinando', { exact: true }).click();
@@ -131,8 +131,9 @@ for (const tema of ['ESCURO', 'CLARO'] as const) test(`descartar pela barra pede
   await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: /^Descartar treino$/ }).click();
   await expect(barra(page)).toHaveCount(0);
+  // As séries marcadas continuam registradas (15/12): só o andamento saiu.
   await page.goto(LISTA_A);
-  await expect(page.getByRole('button', { name: 'Começar treino', exact: true })).toBeVisible();
+  await expect(page.getByLabel('1 série feita', { exact: true })).toBeVisible();
 });
 
 for (const tema of ['ESCURO', 'CLARO'] as const) test(`começar outro treino com um em andamento: continuar esse ou descartar e começar o novo (${tema.toLowerCase()})`, async ({ page }) => {

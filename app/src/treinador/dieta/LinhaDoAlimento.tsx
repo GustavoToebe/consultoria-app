@@ -1,14 +1,13 @@
 import { ArrowLeftRight, ChevronDown, ChevronUp, Ellipsis, GripVertical, PencilLine, Plus, RotateCcw, Ruler, Trash2, TriangleAlert, X } from 'lucide-react-native';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
-import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
-import { temMedida, textoDaMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
+import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, itemSemValor, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { temMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
 import { type EscalaEmCurso, escalarNaEdicao, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
-import { escalar } from '../../dominio/preferencias';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { type ArrasteDoItem, ItemArrastavel, LARGURA_DA_ALCA } from '../../ui/ArrasteDaLista';
@@ -66,16 +65,25 @@ interface Props {
   registrar: (no: View | null) => void;
   /** `onKeyDown` da linha na web (setas, Home e End). */
   teclado: object;
+  /** Muda a cada pedido de levar o foco às saídas do item sem valor ("Trocar alimento" / "Informar valores"). */
+  focarSaida?: number;
 }
+
+/** A dica do ⚠ do item sem kcal e macros (14/12): na linha (título do mouse) e no bloco do item aberto. */
+export const DICA_SEM_VALOR = 'Sem kcal e macros: não entra no total. Troque por um alimento da biblioteca ou informe os valores.';
+/** A dica da célula "—" da fibra: só a fibra faltando não marca a linha (quase todo alimento vem sem ela). */
+export const DICA_SEM_FIBRA = 'Fibra não informada para este alimento';
+/** Faixa âmbar à esquerda da linha do item sem valor; o recuo diminui o mesmo tanto, para as colunas baterem com o cabeçalho. */
+const FAIXA_SEM_VALOR = 3;
 
 /**
  * Um alimento da opção como linha expansível (30/11, no padrão das séries do treino, `TabelaDeBlocos` e `EditorGrupo`):
  * recolhida, uma faixa (`superficie2`, cantos de 12) com a alça, o botão da linha (o número, o nome com os selos, a
  * quantidade, os números nas colunas do cabeçalho e o chevron) e o ⋯ (no item da biblioteca "Alterar nome de exibição" e, com
  * o nome alterado, "Restaurar nome da biblioteca"; mover e "Excluir alimento"); estreita, o mesmo
- * botão com o texto corrido. Aberta (uma por opção), embaixo da linha: o formulário em linhas (rótulo à esquerda, controle
- * à direita: Alimento com o "Trocar alimento" ou o nome do item manual, Quantidade, no manual os valores, e a Observação);
- * no rodapé, "Excluir alimento" e "Fechar edição" (a prévia do aluno é a da dieta inteira, "Ver como o aluno", D7). O botão da
+ * botão com o texto corrido. Aberta (uma por opção), embaixo da linha: o cabeçalho com o nome e o "Trocar" (no manual, o
+ * campo do nome) e duas colunas, "Quanto" (quantidade e medida caseira na mesma linha, no manual os valores, a Observação)
+ * e "Substitutos" (`EditorDoAlimento`); no rodapé, "Excluir alimento" e "Fechar edição" (a prévia do aluno é a da dieta inteira, "Ver como o aluno", D7). O botão da
  * linha é um disclosure (APG): `aria-expanded` e, na web, `aria-controls` para o editor. Sinais que não se confundem: a
  * aberta tem a borda de ação e o chevron ⌃; a pendência tem o contorno na cor dela (âmbar falta, vermelho erro) e o selo.
  */
@@ -104,6 +112,8 @@ export function LinhaDoAlimento(p: Props) {
   const tom = faltaQuantidade ? 'atencao' : 'perigo';
   const erroDaQuantidade = semQuantidade && !faltaQuantidade ? 'Quantidade precisa ser maior que zero.' : null;
   const totais = somar([item]);
+  // Fora de alguma soma do total (14/12): ⚠ antes do nome, faixa e fundo âmbar, "sem valor" nas células.
+  const semValor = itemSemValor(item);
   const semGramas = semConversao(item, p.alimento);
   const quantidadeNaTela = temMedida(item) ? textoDaQuantidade(item) : item.quantidade === null ? '—' : `${numeroParaTela(item.quantidade, 3)} ${item.unidade}`;
   const substitutos = item.substitutos ?? [];
@@ -127,6 +137,7 @@ export function LinhaDoAlimento(p: Props) {
   // O leitor ouve a linha numa frase só (o que se vê dentro do botão não é lido de novo).
   const rotuloDaLinha = [
     item.nome || 'Item sem nome',
+    semValor ? 'sem kcal e macros, não entra no total' : null,
     alterado ? `na biblioteca: ${original}` : null,
     faltaQuantidade ? 'falta a quantidade' : `quantidade ${quantidadeNaTela}`,
     valoresPorExtenso(totais),
@@ -149,7 +160,9 @@ export function LinhaDoAlimento(p: Props) {
   const Seta = aberta ? ChevronUp : ChevronDown;
   const chevron = <View style={estilos.chevron} aria-hidden><Seta size={18} color={aberta ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>;
   const numero = <NumeroInvertido numero={p.posicao + 1} invertido={false} emEdicao={aberta} />;
-  const nomeVisivel = item.nome ? <NomeNaTabela nome={item.nome} linhas={emTabela ? 1 : 2} /> : <Texto cor="suave" style={estilos.nomeDoItem}>Item sem nome</Texto>;
+  const nomeSemIcone = item.nome ? <NomeNaTabela nome={item.nome} linhas={emTabela ? 1 : 2} /> : <Texto cor="suave" style={estilos.nomeDoItem}>Item sem nome</Texto>;
+  // O ⚠ é decorativo dentro do botão da linha (um botão dentro de outro quebra o leitor): tocar em qualquer lugar abre o item.
+  const nomeVisivel = semValor ? <View style={estilos.nomeComAviso}><ComDica dica={DICA_SEM_VALOR}><TriangleAlert size={14} color={cores.atencao} strokeWidth={2.25} /></ComDica><View style={estilos.flexivel}>{nomeSemIcone}</View></View> : nomeSemIcone;
   // Com o nome de exibição, o original fica logo abaixo, discreto (o leitor já ouve no rótulo da linha).
   const nomeOriginal = alterado ? <Texto variante="pequeno" cor="suave" numberOfLines={1} aria-hidden>{`Na biblioteca: ${original}`}</Texto> : null;
 
@@ -158,6 +171,9 @@ export function LinhaDoAlimento(p: Props) {
     if (c.chave === 'nome') return <>{nomeVisivel}{nomeOriginal}{selos}</>;
     if (c.chave === 'quantidade') return <Texto numerico cor={corDaQuantidade} numberOfLines={1}>{quantidadeNaTela}</Texto>;
     if (!c.valor) return null;
+    const vazio = totais[c.valor] === null;
+    if (vazio && c.valor === 'fibra') return <ComDica dica={DICA_SEM_FIBRA}><Texto numerico cor={cores.texto} style={estilos.textoADireita}>{valorNaTela(c.valor, null)}</Texto></ComDica>;
+    if (vazio) return <Texto variante="pequeno" cor={cores.atencao} style={estilos.textoADireita}>sem valor</Texto>;
     return <Texto numerico cor={cores.texto} style={estilos.textoADireita}>{valorNaTela(c.valor, totais[c.valor])}</Texto>;
   };
   const conteudo = emTabela ? (
@@ -179,6 +195,7 @@ export function LinhaDoAlimento(p: Props) {
         {/* Sem quantidade, o selo "Falta a quantidade" já diz; não se repete em texto. */}
         {faltaQuantidade ? null : <Texto variante="pequeno" numerico cor={corDaQuantidade}>{quantidadeNaTela}</Texto>}
         <ValoresDaDieta totais={totais} inicio />
+        {semValor ? <Texto variante="pequeno" cor={cores.atencao}>Sem kcal e macros: não entra no total</Texto> : null}
       </View>
       {chevron}
     </View>
@@ -189,7 +206,9 @@ export function LinhaDoAlimento(p: Props) {
   const borda = p.comProblema ? cores[tom] : erroDaObservacao ? cores.perigo : aberta ? cores.acao : 'transparent';
 
   return (
-    <View testID={aberta ? 'alimento-aberto' : undefined} style={[estilos.faixa, { backgroundColor: cores.superficie2, borderColor: borda }]}>
+    <View testID={aberta ? 'alimento-aberto' : semValor ? 'alimento-sem-valor' : undefined}
+      style={[estilos.faixa, { backgroundColor: semValor ? cores.atencaoSuave : cores.superficie2, borderColor: borda },
+        semValor ? { borderLeftWidth: FAIXA_SEM_VALOR, borderLeftColor: cores.atencao, paddingLeft: RECUO_DA_FAIXA + CONTORNO_DA_FAIXA - FAIXA_SEM_VALOR } : null]}>
       <ItemArrastavel arraste={p.arraste} indice={p.posicao} style={estilos.linha}>
         <View style={estilos.alca}>{p.alca}</View>
         <Pressable ref={registrar} {...p.teclado} accessibilityRole="button" accessibilityLabel={rotuloDaLinha} aria-expanded={aberta}
@@ -201,18 +220,18 @@ export function LinhaDoAlimento(p: Props) {
       </ItemArrastavel>
       {aberta ? (
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
-          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade}
+          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} semValor={semValor} focarSaida={p.focarSaida}
             aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar}
             aoAbrirMedida={() => setFolhaDaMedida(true)} aoAdicionarSubstituto={p.biblioteca ? () => setFolhaDoSubstituto(true) : undefined} />
         </View>
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
       {folhaDaMedida ? (
-        <FolhaMedidaCaseira item={item} alimento={p.alimento} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
+        <FolhaMedidaCaseira item={item} alimento={p.alimento} biblioteca={p.biblioteca} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
       ) : null}
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
-          explicacao="A quantidade sugerida dá o mesmo do macro que mais pesa no alimento (ou da kcal); você pode mudar. O substituto não soma no total."
+          substitutoDe={item}
           aoEscolher={(a) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a)] }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}
@@ -225,14 +244,51 @@ export function LinhaDoAlimento(p: Props) {
 }
 
 /**
- * O corpo do alimento aberto: o formulário em linhas na largura toda e o rodapé embaixo. O nome não se repete aqui: a
- * linha acima já é o título (o item manual digita o nome na linha "Alimento").
+ * O corpo do alimento aberto (hotfix de 14/12): no topo, o nome com o "Trocar" ao lado (no manual, o campo do nome); embaixo,
+ * duas colunas alinhadas pelo topo, "Quanto" (quantidade com a medida caseira na mesma linha, os valores do manual e a
+ * observação) e "Substitutos" (uma linha compacta por substituto: nome, quantidade logo depois e ✕); estreito, uma embaixo
+ * da outra. Só arrumação: as contas e o que se grava são os de antes.
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto }: {
-  item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null;
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto }: {
+  item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null; semValor: boolean; focarSaida?: number;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
   aoAbrirMedida: () => void; aoAdicionarSubstituto?: () => void;
 }) {
+  const { cores } = useTema();
+  const { largura, aoMedir } = useFaixaDeLargura();
+  const lado = largura >= LARGURA_DAS_DUAS_COLUNAS;
+  // As duas saídas do item sem valor (14/12): "Trocar alimento" (a folha de troca da biblioteca) e, só no manual (o único
+  // com campos), "Informar valores", que leva ao campo Kcal. Aberto pelo toque na linha ou por um link, o foco vai à primeira.
+  const valores = useRef<View>(null);
+  const primeiraSaida = useRef<View>(null);
+  const trocar = aoTrocar && semValor;
+  const informar = item.manual && semValor;
+  useEffect(() => {
+    if (!focarSaida || Platform.OS !== 'web') return;
+    const no = primeiraSaida.current as unknown as HTMLElement | null;
+    no?.focus({ preventScroll: true });
+    no?.scrollIntoView?.({ block: 'center' });
+  }, [focarSaida]);
+  const informarValores = () => {
+    const no = valores.current as unknown as HTMLElement | null;
+    const campo = Platform.OS === 'web' ? no?.querySelector?.<HTMLElement>('input') : null;
+    campo?.focus({ preventScroll: true });
+    campo?.scrollIntoView?.({ block: 'center' });
+  };
+  const saidas = trocar || informar ? (
+    <View testID="saidas-sem-valor" style={[estilos.saidas, { backgroundColor: cores.superficie, borderColor: cores.atencao }]}>
+      <View style={estilos.nomeComAviso}>
+        <TriangleAlert size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden />
+        <Texto variante="pequeno" style={estilos.flexivel}>{DICA_SEM_VALOR}</Texto>
+      </View>
+      <LinhaDeAcoes>
+        {trocar ? <Botao ref={primeiraSaida} tipo="secundario" rotulo="Trocar alimento" rotuloAcessivel={`Trocar alimento: ${nome}`} Icone={ArrowLeftRight} aoTocar={aoTrocar} /> : null}
+        {informar ? (
+          <Botao ref={trocar ? undefined : primeiraSaida} tipo="secundario" rotulo="Informar valores" rotuloAcessivel={`Informar valores de ${nome}`} Icone={PencilLine} aoTocar={informarValores} />
+        ) : null}
+      </LinhaDeAcoes>
+    </View>
+  ) : null;
   const substitutos = item.substitutos ?? [];
   const mudarSubstituto = (i: number, quantidade: number | null) =>
     aoMudar({ substitutos: substitutos.map((s, j) => (j === i ? { ...s, quantidade } : s)) });
@@ -248,87 +304,112 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoT
       <CampoNumerico rotulo={c.rotulo} valor={item[chave] ?? null} aoMudar={(v) => mudarValor(chave, v)} />
     );
   };
-  const formulario = (
-    <View>
-      <LinhaDoEditor nome="Alimento">
-        {item.manual ? (
-          <View style={estilos.campoDoNome}>
-            <Campo rotulo="Item" rotuloOculto valor={item.nome} aoMudar={(n) => aoMudar({ nome: n })} maxLength={160} />
-          </View>
-        ) : aoTrocar ? <BotaoTrocar nome={nome} aoTocar={aoTrocar} /> : <Texto cor="suave">Da biblioteca</Texto>}
-      </LinhaDoEditor>
-      <LinhaDoEditor nome="Quantidade"
-        dica={erroDaQuantidade ? <MensagemDeErro erro={erroDaQuantidade} /> : undefined}>
-        {/* Na tabela, quantidade e unidade num campo só ("50 g ▾"); empilhado, o número e a lista suspensa da unidade lado
-            a lado, alinhados embaixo, como sempre foi no celular. */}
-        {emTabela ? (
-          <View style={estilos.campoDaQuantidade}>
-            <CampoDaQuantidade quantidade={item.quantidade} unidade={item.unidade} erro={erroDaQuantidade}
-              aoMudarQuantidade={(q) => aoMudar({ quantidade: q })} aoMudarUnidade={(u) => aoMudar({ unidade: u })} />
-          </View>
-        ) : (
-          <View style={estilos.quantidadeEUnidade}>
-            <View style={estilos.numeroDaQuantidade}>
-              <CampoNumerico rotulo="Quantidade" rotuloOculto valor={item.quantidade} aoMudar={(q) => aoMudar({ quantidade: q })} erro={erroDaQuantidade} erroSemTexto />
-            </View>
-            <EscolhaSuspensa<UnidadeAlimento> rotulo="Unidade" titulo={`Unidade de ${nome}`} opcoes={UNIDADES} valor={item.unidade}
-              aoMudar={(u) => aoMudar({ unidade: u })} style={estilos.unidade} />
-          </View>
-        )}
-      </LinhaDoEditor>
-      {/* Medida caseira (D4): "4 colheres de sopa"; a quantidade acima continua o peso real, que é o que conta. */}
-      <LinhaDoEditor nome="Medida caseira">
-        <Texto cor={temMedida(item) ? undefined : 'suave'}>{temMedida(item) ? textoDaMedida(item.medidaCaseira!, item.medidaCaseiraQtd!) : 'Nenhuma'}</Texto>
-        <Botao tipo="secundario" rotulo={temMedida(item) ? 'Alterar medida' : 'Usar medida caseira'} rotuloAcessivel={`Medida caseira de ${nome}`} Icone={Ruler} aoTocar={aoAbrirMedida} />
-      </LinhaDoEditor>
-      {/* Substitutos (D3): até 6, com a quantidade equivalente editável; nunca somam no total. */}
-      <LinhaDoEditor nome="Substitutos">
-        <View style={estilos.substitutos}>
-          {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : null}
-          {substitutos.map((s, i) => {
-            // O texto do erro fica embaixo da linha inteira (no campo estreito quebraria em várias linhas), não só a cor.
-            const erro = s.quantidade !== null && s.quantidade <= 0 ? 'Use um número maior que zero.' : null;
-            return (
-              <View key={`${s.alimentoId ?? s.nome}-${i}`}>
-                <View style={estilos.substituto}>
-                  <Texto style={estilos.nomeDoSubstituto} numberOfLines={2}>{s.nome}</Texto>
-                  <View style={estilos.numeroDaQuantidade}>
-                    <CampoNumerico rotulo={`Quantidade de ${s.nome} (${s.unidade})`} rotuloOculto valor={s.quantidade} aoMudar={(q) => mudarSubstituto(i, q)}
-                      erro={erro} erroSemTexto />
-                  </View>
-                  <Texto cor="suave">{s.unidade}</Texto>
-                  <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
-                </View>
-                {erro ? <MensagemDeErro erro={`${s.nome}: ${erro}`} /> : null}
+  // Na tabela, quantidade e unidade num campo só ("50 g ▾"); empilhado, o número e a lista suspensa lado a lado.
+  const quantidade = emTabela ? (
+    <View style={estilos.campoDaQuantidade}>
+      <CampoDaQuantidade quantidade={item.quantidade} unidade={item.unidade} erro={erroDaQuantidade}
+        aoMudarQuantidade={(q) => aoMudar({ quantidade: q })} aoMudarUnidade={(u) => aoMudar({ unidade: u })} />
+    </View>
+  ) : (
+    <View style={estilos.quantidadeEUnidade}>
+      <View style={estilos.numeroDaQuantidade}>
+        <CampoNumerico rotulo="Quantidade" rotuloOculto valor={item.quantidade} aoMudar={(q) => aoMudar({ quantidade: q })} erro={erroDaQuantidade} erroSemTexto />
+      </View>
+      <EscolhaSuspensa<UnidadeAlimento> rotulo="Unidade" titulo={`Unidade de ${nome}`} opcoes={UNIDADES} valor={item.unidade}
+        aoMudar={(u) => aoMudar({ unidade: u })} style={estilos.unidade} />
+    </View>
+  );
+  const quanto = (
+    <View testID="quanto-do-alimento" style={[estilos.coluna, lado ? estilos.colunaQuanto : null]}>
+      <Texto variante="secao" nivel={3}>Quanto</Texto>
+      <Grupo nome="Quantidade">
+        {/* Medida caseira (D4) na mesma linha: "1 concha (100 g)"; a quantidade continua o peso real, que é o que conta. */}
+        <View testID="quantidade-e-medida" style={estilos.quantidadeEMedida}>
+          {quantidade}
+          {temMedida(item) ? (
+            <>
+              <View testID="medida-do-alimento" style={[estilos.medida, { backgroundColor: cores.superficie, borderColor: cores.borda }]}>
+                <Ruler size={14} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+                <Texto variante="pequeno" numerico>{textoDaQuantidade(item)}</Texto>
               </View>
-            );
-          })}
-          {aoAdicionarSubstituto && substitutos.length < SUBSTITUTOS_MAXIMO ? (
-            <View style={estilos.adicionar}>
-              <Botao tipo="secundario" rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} Icone={Plus} aoTocar={aoAdicionarSubstituto} />
-            </View>
-          ) : null}
+              <Botao tipo="secundario" rotulo="Alterar medida" rotuloAcessivel={`Alterar a medida caseira de ${nome}`} aoTocar={aoAbrirMedida} />
+            </>
+          ) : (
+            <Botao tipo="secundario" rotulo="Medida caseira" rotuloAcessivel={`Usar medida caseira em ${nome}`} Icone={Plus} aoTocar={aoAbrirMedida} />
+          )}
         </View>
-      </LinhaDoEditor>
+        {erroDaQuantidade ? <MensagemDeErro erro={erroDaQuantidade} /> : null}
+      </Grupo>
       {/* Os valores do item manual são campos (o da biblioteca vem calculado, nas colunas da linha). */}
       {item.manual ? (
-        <LinhaDoEditor nome="Valores">
+        <Grupo nome="Valores">
+          <View ref={valores} collapsable={false}>
           <GradeDosValores>{COLUNAS_DE_VALOR.map((c) => ({ chave: c.chave, campo: campoDoValor(c) }))}</GradeDosValores>
-        </LinhaDoEditor>
+          </View>
+        </Grupo>
       ) : null}
-      <LinhaDoEditor nome="Observação" ultima>
+      <Grupo nome="Observação">
         <ObservacaoDoAlimento uid={item.uid} nome={nome} valor={item.observacao ?? ''}
           aoMudar={(t) => aoMudar({ observacao: t || null })} aoSair={() => {
             const aparada = normalizarObservacaoDoItem(item.observacao);
             // Só grava quando aparar muda algo: sair do campo sem mexer não marca o rascunho como alterado.
             if (aparada !== (item.observacao ?? null)) aoMudar({ observacao: aparada });
           }} />
-      </LinhaDoEditor>
+      </Grupo>
+    </View>
+  );
+  // Substitutos (D3): até 6, com a quantidade equivalente editável; nunca somam no total. A kcal deles não existe em lugar
+  // nenhum hoje (o substituto guarda só nome, quantidade e unidade), então não aparece.
+  const lista = (
+    <View testID="substitutos-do-editor" style={[estilos.coluna, lado ? [estilos.colunaSubstitutos, { borderLeftColor: cores.divisor }] : null]}>
+      <Texto variante="secao" nivel={3}>{substitutos.length ? `Substitutos · ${substitutos.length}` : 'Substitutos'}</Texto>
+      {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : null}
+      {substitutos.map((s, i) => {
+        // O texto do erro fica embaixo da linha inteira (no campo estreito quebraria em várias linhas), não só a cor.
+        const erro = s.quantidade !== null && s.quantidade <= 0 ? 'Use um número maior que zero.' : null;
+        return (
+          <View key={`${s.alimentoId ?? s.nome}-${i}`}>
+            <View style={estilos.substituto}>
+              <Texto style={estilos.nomeDoSubstituto}>{s.nome}</Texto>
+              <View style={estilos.quantidadeDoSubstituto}>
+                <CampoNumerico rotulo={`Quantidade de ${s.nome} (${s.unidade})`} rotuloOculto valor={s.quantidade} aoMudar={(q) => mudarSubstituto(i, q)}
+                  erro={erro} erroSemTexto />
+              </View>
+              <Texto cor="suave">{s.unidade}</Texto>
+              <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
+            </View>
+            {erro ? <MensagemDeErro erro={`${s.nome}: ${erro}`} /> : null}
+          </View>
+        );
+      })}
+      {aoAdicionarSubstituto && substitutos.length < SUBSTITUTOS_MAXIMO ? (
+        <View style={estilos.adicionar}>
+          <Botao tipo="secundario" rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} Icone={Plus} aoTocar={aoAdicionarSubstituto} />
+        </View>
+      ) : null}
     </View>
   );
   return (
     <View style={[estilos.corpo, emTabela ? estilos.corpoNaTabela : null]}>
-      {formulario}
+      {/* O cabeçalho: o nome e o "Trocar" logo ao lado; o manual digita o nome aqui. */}
+      <View testID="cabecalho-do-alimento" style={estilos.cabecalho}>
+        {item.manual ? (
+          <View style={estilos.campoDoNome}>
+            <Campo rotulo="Item" rotuloOculto valor={item.nome} aoMudar={(n) => aoMudar({ nome: n })} maxLength={160} />
+          </View>
+        ) : (
+          <>
+            <Texto style={[estilos.nomeDoItem, estilos.nomeNoCabecalho]} aria-hidden>{item.nome || 'Item sem nome'}</Texto>
+            {/* Sem valor, o "Trocar alimento" fica no bloco âmbar logo abaixo (um botão só com esse nome). */}
+            {aoTrocar ? (trocar ? null : <BotaoTrocar nome={nome} aoTocar={aoTrocar} />) : <Texto cor="suave">Da biblioteca</Texto>}
+          </>
+        )}
+      </View>
+      {saidas}
+      <View testID="colunas-do-alimento" onLayout={aoMedir} style={[estilos.colunas, lado ? estilos.colunasAoLado : null]}>
+        {quanto}
+        {lista}
+      </View>
       <View style={estilos.rodape}>
         <Divisor />
         <LinhaDeAcoes alinhar="fim">
@@ -342,8 +423,9 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, aoMudar, aoT
 
 /**
  * Observação do alimento (opcional, até 300; lote 30/11, como a do item da mobilidade): campo de 2 a 4 linhas que cresce com
- * o texto, com o contador embaixo à direita, que o campo aponta como descrição. Não é a observação da refeição. Ao sair do
- * campo, apara (vazio vira nulo), como a API grava; enquanto digita, nada é aparado. O aluno a lê abaixo do alimento.
+ * o texto, na largura da coluna, com o contador embaixo à direita da caixa, que o campo aponta como descrição. Não é a
+ * observação da refeição. Ao sair do campo, apara (vazio vira nulo), como a API grava; enquanto digita, nada é aparado. O
+ * aluno a lê abaixo do alimento.
  */
 function ObservacaoDoAlimento({ uid, nome, valor, aoMudar, aoSair }: { uid: string; nome: string; valor: string; aoMudar: (t: string) => void; aoSair: () => void }) {
   const idDoContador = `contador-da-observacao-${uid}`;
@@ -360,30 +442,18 @@ function ObservacaoDoAlimento({ uid, nome, valor, aoMudar, aoSair }: { uid: stri
   );
 }
 
-/** Abaixo disto (largura medida da própria linha), o rótulo sobe para cima do controle, como no formulário das séries. */
-const LARGURA_PARA_EMPILHAR = 520;
-const LARGURA_DO_ROTULO = 124;
+/** A partir desta largura do corpo, "Quanto" e "Substitutos" ficam lado a lado; abaixo, uma embaixo da outra. */
+const LARGURA_DAS_DUAS_COLUNAS = 640;
 
 /**
- * Uma linha do formulário do alimento aberto (cópia da `LinhaDoFormulario` das séries, sem o grupo nomeado): o rótulo à
- * esquerda (texto suave) e o controle à direita, com a dica embaixo; estreita, o rótulo em cima. O rótulo visível fica
- * fora do leitor de tela: cada controle já tem o nome inteiro ("Quantidade", "Trocar alimento: X", "Kcal"…), e um grupo com
- * o mesmo nome o faria ser lido duas vezes. `ultima` tira a divisória de baixo.
+ * Um campo de uma coluna: o rótulo (texto suave) em cima e o controle embaixo. O rótulo fica fora do leitor de tela: cada
+ * controle já tem o nome inteiro ("Quantidade", "Observação de X"…), e um grupo com o mesmo nome o faria ser lido duas vezes.
  */
-function LinhaDoEditor({ nome, dica, ultima, children }: { nome: string; dica?: ReactNode; ultima?: boolean; children: ReactNode }) {
-  const { cores, fatorTexto } = useTema();
-  const { largura, aoMedir } = useFaixaDeLargura();
-  const empilhada = largura > 0 && largura < LARGURA_PARA_EMPILHAR;
+function Grupo({ nome, children }: { nome: string; children: ReactNode }) {
   return (
-    <View onLayout={aoMedir} style={[estilos.linhaDoEditor, empilhada ? estilos.linhaEmpilhadaDoEditor : estilos.linhaAoLado,
-      ultima ? null : { borderBottomWidth: 1, borderBottomColor: cores.divisor }]}>
-      <View aria-hidden style={empilhada ? null : [estilos.rotulo, { width: escalar(LARGURA_DO_ROTULO, fatorTexto) }]}>
-        <Texto cor="suave">{nome}</Texto>
-      </View>
-      <View style={[estilos.coluna, empilhada ? null : estilos.colunaAoLado]}>
-        <View style={estilos.controles}>{children}</View>
-        {dica ?? null}
-      </View>
+    <View style={estilos.grupo}>
+      <Texto variante="rotulo" cor="suave" aria-hidden>{nome}</Texto>
+      {children}
     </View>
   );
 }
@@ -402,7 +472,7 @@ export function AlcaDesativada() {
 }
 
 /**
- * "Trocar alimento" do item da biblioteca: compacto e secundário neutro (`superficie2`, contorno `borda` / `bordaCampo`
+ * "Trocar" do item da biblioteca, no cabeçalho do alimento aberto ao lado do nome (o nome acessível é "Trocar alimento: X"): compacto e secundário neutro (`superficie2`, contorno `borda` / `bordaCampo`
  * ao passar o mouse, rótulo e ícone `texto`), para não multiplicar a cor de ação. O desenho tem 32 px e o alvo, 44.
  */
 function BotaoTrocar({ nome, aoTocar }: { nome: string; aoTocar: () => void }) {
@@ -412,11 +482,22 @@ function BotaoTrocar({ nome, aoTocar }: { nome: string; aoTocar: () => void }) {
       {(estado) => (
         <View style={[estilos.desenhoDoTrocar, { backgroundColor: cores.superficie, borderColor: sobre(estado) ? cores.bordaCampo : cores.borda }]}>
           <ArrowLeftRight size={14} color={cores.texto} strokeWidth={2} />
-          <Texto style={[estilos.textoDoTrocar, { color: cores.texto }]}>Trocar alimento</Texto>
+          <Texto style={[estilos.textoDoTrocar, { color: cores.texto }]}>Trocar</Texto>
         </View>
       )}
     </Pressable>
   );
+}
+
+/**
+ * Dica do mouse (web, `title`) num pedaço da linha que fica dentro do botão dela: o leitor ouve o mesmo texto no rótulo da
+ * linha, então aqui é só o balão nativo do navegador (o react-native-web não repassa `title`; vai direto no elemento).
+ */
+function ComDica({ dica, children }: { dica: string; children: ReactNode }) {
+  const comTitulo = (el: View | null) => {
+    if (Platform.OS === 'web' && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', dica);
+  };
+  return <View ref={comTitulo} aria-hidden>{children}</View>;
 }
 
 /**
@@ -472,6 +553,9 @@ const estilos = StyleSheet.create({
   chevron: { width: CHEVRON, flexShrink: 0, alignItems: 'center', alignSelf: 'center' },
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
   nomeDoItem: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 20 },
+  nomeComAviso: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), minWidth: 0 },
+  flexivel: { flex: 1, minWidth: 0 },
+  saidas: { gap: espaco(1), borderWidth: 1, borderRadius: 12, padding: espaco(1.5) },
   linhaEmpilhada: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   numeroEmpilhado: { paddingTop: 2 },
   textosEmpilhados: { flex: 1, minWidth: 0, gap: espaco(0.5) },
@@ -479,15 +563,18 @@ const estilos = StyleSheet.create({
   corpo: { gap: espaco(2), paddingTop: espaco(1), paddingBottom: espaco(1) },
   corpoNaTabela: { paddingLeft: LARGURA_DA_ALCA + VAO_DA_TABELA },
   rodape: { gap: espaco(1.5) },
-  linhaDoEditor: { paddingVertical: espaco(1.5) },
-  linhaAoLado: { flexDirection: 'row', gap: espaco(2) },
-  linhaEmpilhadaDoEditor: { gap: espaco(1) },
-  rotulo: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  coluna: { gap: espaco(0.75) },
-  colunaAoLado: { flex: 1, minWidth: 0 },
-  controles: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(1) },
-  // Na largura do formulário (01/12): com a tabela na coluna central inteira, o teto de 480 deixava um vão grande à direita.
-  observacao: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, gap: espaco(0.5) },
+  cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5) },
+  nomeNoCabecalho: { flexShrink: 1, minWidth: 0 },
+  // As duas colunas alinhadas pelo topo; lado a lado, a dos substitutos com o fio à esquerda (3/5 + 2/5 da largura).
+  colunas: { gap: espaco(3) },
+  colunasAoLado: { flexDirection: 'row', alignItems: 'stretch' },
+  coluna: { gap: espaco(1.5), minWidth: 0 },
+  colunaQuanto: { flex: 3 },
+  colunaSubstitutos: { flex: 2, borderLeftWidth: 1, paddingLeft: espaco(3) },
+  grupo: { gap: espaco(0.75) },
+  quantidadeEMedida: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(1) },
+  medida: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: espaco(1.25), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  observacao: { gap: espaco(0.5) },
   campoDoNome: { flexGrow: 1, flexShrink: 1, flexBasis: 240, maxWidth: 480, minWidth: 0 },
   // Cabe "1.000" e a sigla com ▾ (44) dentro do campo.
   campoDaQuantidade: { width: 120 },
@@ -499,10 +586,11 @@ const estilos = StyleSheet.create({
   alvoDoTrocar: { minHeight: ALVO_TOQUE, justifyContent: 'center', alignSelf: 'flex-start', borderRadius: RAIO_CONTROLE },
   desenhoDoTrocar: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32, paddingHorizontal: espaco(1.25), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   textoDoTrocar: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
-  valores: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO_DOS_VALORES, flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
+  valores: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO_DOS_VALORES },
   valorAntesDaMedida: { width: VALOR_MINIMO },
-  substitutos: { flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0, gap: espaco(1) },
+  // Linha compacta: o nome do tamanho do texto (quebra se longo, sem empurrar o campo), o campo de largura fixa logo depois.
   substituto: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
-  nomeDoSubstituto: { flex: 1, minWidth: 0 },
+  nomeDoSubstituto: { flexShrink: 1, minWidth: 0, maxWidth: 280 },
+  quantidadeDoSubstituto: { width: 88, flexShrink: 0 },
   adicionar: { alignItems: 'flex-start' },
 });

@@ -1,4 +1,5 @@
 import { Moon } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { contagem } from '../dominio/contagens';
@@ -28,6 +29,8 @@ interface Props {
   concluido?: { texto: string; aoVerResumo: () => void } | null;
   /** Treino de hoje começado e não concluído: "1 de 6 séries feitas" no lugar da contagem e a ação vira "Continuar treino" (o mesmo destino). */
   emAndamento?: string | null;
+  /** Com o treino em andamento: o "Descartar treino em andamento" (`DescartarTreinoEmAndamento`), embaixo do botão. */
+  descarte?: ReactNode;
   /** Web larga (27/11): a lista dos exercícios de hoje (nome e séries, até 5) entre a contagem e o botão. O celular não a tem. */
   comExercicios?: boolean;
 }
@@ -39,7 +42,7 @@ interface Props {
  * todo um toque: a ação é o botão "Ver meu treino →", que abre a lista do dia (cada exercício se abre e se marca por lá).
  * Falha ao carregar nunca é mostrada como "treino não publicado".
  */
-export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, concluido, emAndamento, comExercicios = false }: Props) {
+export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, concluido, emAndamento, descarte, comExercicios = false }: Props) {
   const { cores, marcaTexto, marcaPeca, preferencias } = useTema();
   const reduzido = useMovimentoReduzido();
   // O contorno do `Cartao` (`divisor`; `bordaCampo` no contraste alto), para o Hoje não ficar mais apagado que os vizinhos.
@@ -116,6 +119,7 @@ export function CartaoHoje({ estado, aoVerTreino, aoEscolher, erro, proximo, con
           <Texto style={[estilos.botaoTexto, { color: textoDoBotao }]}>{rotuloDoBotao}</Texto>
         </Pressable>
         {treino && !concluido && !andamento ? <Texto variante="pequeno" style={estilos.nota}>Consulte a lista antes de começar.</Texto> : null}
+        {andamento ? descarte : null}
       </View>
     </View>
   );

@@ -44,8 +44,9 @@ jest.mock('../../ui/Tabela', () => ({
   Tabela: ({ linhas, colunas, chave }: { linhas: unknown[]; colunas: { chave: string; render: (l: unknown) => unknown }[]; chave: (l: unknown) => string }) =>
     h(require('react-native').View, null, ...linhas.map((l) => h(require('react-native').View, { key: chave(l) }, ...colunas.map((c) => h(require('react-native').View, { key: c.chave }, c.render(l)))))),
 }));
-const mockFolhaDaCobranca = jest.fn((_p: { cobranca: CobrancaResponse | null }) => null);
-jest.mock('./FolhaDaCobranca', () => ({ FolhaDaCobranca: (p: { cobranca: CobrancaResponse | null }) => mockFolhaDaCobranca(p) }));
+type PropsDoModal = { cobrancaId: string; idsDaLista: readonly string[]; cobrancas: readonly CobrancaResponse[]; abrirEmBaixa?: boolean };
+const mockModalDaCobranca = jest.fn((_p: PropsDoModal) => null);
+jest.mock('./ModalDaCobranca', () => ({ ModalDaCobranca: (p: PropsDoModal) => mockModalDaCobranca(p) }));
 const mockFolhaRenegociar = jest.fn((_p: unknown) => null);
 jest.mock('./FolhaRenegociar', () => ({ FolhaRenegociar: (p: unknown) => mockFolhaRenegociar(p) }));
 
@@ -137,7 +138,7 @@ it('"Registrar pagamento" com a mais antiga já fora de "em aberto": avisa, reca
   expect(mockAvisar).toHaveBeenCalledWith(TEXTO_COBRANCA_MUDOU, 'neutro');
   expect(aoMudar).toHaveBeenCalledTimes(1);
   expect(mockRotas.listarInadimplentes.mock.calls.length).toBeGreaterThan(antes);
-  expect(mockFolhaDaCobranca.mock.calls.every(([p]) => p.cobranca === null)).toBe(true);
+  expect(mockModalDaCobranca).not.toHaveBeenCalled();
 });
 
 it('"Registrar pagamento" abre a folha da cobrança mais antiga, já em baixa e com a versão buscada', async () => {
@@ -147,9 +148,10 @@ it('"Registrar pagamento" abre a folha da cobrança mais antiga, já em baixa e 
   tocar('Mais ações de cobrança de Aluno Teste 1');
   tocar('Registrar pagamento');
   await Renderer.act(async () => undefined);
-  const ultima = mockFolhaDaCobranca.mock.calls.at(-1)?.[0] as { cobranca: CobrancaResponse; abrirEmBaixa?: boolean };
-  expect(ultima.cobranca.id).toBe('c-1');
-  expect(ultima.cobranca.versao).toBe(7);
+  const ultima = mockModalDaCobranca.mock.calls.at(-1)?.[0] as PropsDoModal;
+  expect(ultima.cobrancaId).toBe('c-1');
+  expect(ultima.idsDaLista).toEqual(['c-1']);
+  expect(ultima.cobrancas.map((c) => [c.id, c.versao])).toEqual([['c-1', 7]]);
   expect(ultima.abrirEmBaixa).toBe(true);
 });
 

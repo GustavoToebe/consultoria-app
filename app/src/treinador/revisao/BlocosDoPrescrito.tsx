@@ -1,15 +1,16 @@
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronUp } from 'lucide-react-native';
-import { type ReactNode, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronUp, type LucideIcon } from 'lucide-react-native';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { deslocamentoParaVer } from '../../dominio/rolagemHorizontal';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { Divisor } from '../../ui/Divisor';
-import { elementoDaWeb, FaixaRolavel } from '../../ui/FaixaRolavel';
+import { elementoDaWeb, FaixaRolavel, FOLGA_DA_FAIXA } from '../../ui/FaixaRolavel';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { sobre } from '../../ui/sobre';
-import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
+import { ChipDaSessao } from '../treino/ChipDaSessao';
 
 /**
  * Os blocos do "Prescrição no envio" (ajustes de 11/12 em `docs/planos/prescricao-no-envio-10-12.md`): cada dia do treino,
@@ -69,12 +70,10 @@ export function useBlocosRecolhiveis(chaves: readonly string[], chaveDaVersao: s
 function rolarAteOBloco(no: unknown, margem: number, suave: boolean) {
   const el = elementoDaWeb(no);
   if (!el) return;
-  let caixa = el.parentElement;
   // A primeira que rola de fato (caixa com `overflow: auto` que cresce com o conteúdo não rola e fica de fora).
-  while (caixa && !(/(auto|scroll)/.test(getComputedStyle(caixa).overflowY) && caixa.scrollHeight > caixa.clientHeight)) caixa = caixa.parentElement;
-  const alvo = caixa ?? document.scrollingElement;
+  const alvo = caixaQueRola(el);
   if (!alvo) return;
-  const topo = caixa ? caixa.getBoundingClientRect().top : 0;
+  const topo = alvo === document.scrollingElement ? 0 : alvo.getBoundingClientRect().top;
   // O do DOM: o `ScrollView` do react-native-web troca o `scrollTo` do nó pelo dele ({ x, y }), que leria `top` como 0.
   const rolarNoDom: (opcoes: ScrollToOptions) => void = Element.prototype.scrollTo;
   rolarNoDom.call(alvo, { top: Math.max(0, alvo.scrollTop + el.getBoundingClientRect().top - topo - margem), behavior: suave ? 'smooth' : 'auto' });
@@ -83,10 +82,15 @@ function rolarAteOBloco(no: unknown, margem: number, suave: boolean) {
 
 export interface AtalhoDoBloco {
   chave: string;
-  /** "Seg", "R1". */
+  /** "Seg", "R1": abre o nome acessível ("Seg, ir para Segunda · Inferiores"). */
   rotulo: string;
   /** O nome inteiro, na dica e no nome acessível ("Segunda · Inferiores"). */
   titulo: string;
+  /** O que o chip mostra (o mesmo das abas de sessão do editor): ícone, apoio (dia, horário), nome e a caixinha. */
+  Icone: LucideIcon;
+  apoio?: string | null;
+  nome: string;
+  contagem?: string | number | null;
   /** Dia de folga: apagado (texto secundário), mas leva até a linha dele. */
   apagado?: boolean;
   /** Bloco que abre e fecha (a folga não abre). */
@@ -97,42 +101,116 @@ export interface AtalhoDoBloco {
 export interface TextosDoRecolher { genero: 'o' | 'a'; oQue: string }
 
 /**
- * Atalhos dos blocos ("Seg Ter … Dom"; "R1 R2 R3") numa `FaixaRolavel` (parada quando cabem) e, encostado à direita na
- * mesma linha, fora da faixa e depois de um fio vertical, o ícone de "Expandir todos" (algum bloco fechado) ou "Recolher
- * todos" (todos abertos), com o texto na dica e no nome acessível (ajuste de 11/12: o botão de texto roubava os atalhos).
+ * O bloco à vista: o último cujo topo passou da `linha` (a base do topo grudado), ou o primeiro. No fim da rolagem
+ * (`noFim`), o último que ainda aparece abaixo da linha: os últimos blocos (Domingo, Ceia) não chegam a ela. O escolhido
+ * pelo clique vale enquanto a rolagem o leva até a vista e enquanto ele está nela (a rolagem suave passa pelos do meio).
+ */
+export function blocoAVista(topos: { chave: string; topo: number; base: number }[], linha: number, alturaDaJanela: number,
+  escolhido: { chave: string; viu: boolean } | null, noFim = false): { ativo: string | null; escolhido: { chave: string; viu: boolean } | null } {
+  const visivel = (t: { topo: number; base: number }) => t.base > linha && t.topo < alturaDaJanela;
+  if (escolhido) {
+    const b = topos.find((t) => t.chave === escolhido.chave);
+    const ve = !!b && visivel(b);
+    if (ve || (b && !escolhido.viu)) return { ativo: escolhido.chave, escolhido: { chave: escolhido.chave, viu: escolhido.viu || ve } };
+  }
+  let ativo = topos[0]?.chave ?? null;
+  for (const t of topos) if (t.topo <= linha + 1 || (noFim && visivel(t))) ativo = t.chave;
+  return { ativo, escolhido: null };
+}
+
+/** A primeira caixa que rola de fato acima do nó (o painel, quando rola por dentro), senão a página. */
+function caixaQueRola(el: HTMLElement): Element | null {
+  let caixa = el.parentElement;
+  while (caixa && !(/(auto|scroll)/.test(getComputedStyle(caixa).overflowY) && caixa.scrollHeight > caixa.clientHeight)) caixa = caixa.parentElement;
+  return caixa ?? document.scrollingElement;
+}
+
+/**
+ * Atalhos dos blocos (`docs/planos/chips-prescricao-no-envio.md`): o mesmo chip das abas de sessão do editor de treino
+ * (`ChipDaSessao`), numa `FaixaRolavel` (parada quando cabem), com o chip do bloco à vista destacado (acompanha a rolagem
+ * e entra na vista da faixa). Encostado à direita na mesma linha, fora da faixa e depois de um fio vertical, o ícone de
+ * "Expandir todos" (algum bloco fechado) ou "Recolher todos" (todos abertos), com o texto na dica e no nome acessível.
  * O atalho abre o bloco fechado e rola até ele.
  */
 export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recolher }: {
-  atalhos: AtalhoDoBloco[]; estado: BlocosRecolhiveis; margem: number; rotuloDoGrupo: string; recolher: TextosDoRecolher;
+  atalhos: AtalhoDoBloco[]; estado: BlocosRecolhiveis; margem: number; rotuloDoGrupo: string; recolher?: TextosDoRecolher;
 }) {
   const { cores } = useTema();
   const reduzido = useMovimentoReduzido();
-  const temBlocos = atalhos.some((a) => a.recolhivel);
+  const [ativo, setAtivo] = useState<string | null>(null);
+  const escolhido = useRef<{ chave: string; viu: boolean } | null>(null);
+  const linhaRef = useRef<View>(null);
+  const rolagem = useRef<ScrollView>(null);
+  const temBlocos = !!recolher && atalhos.some((a) => a.recolhivel);
   const comAtalhos = atalhos.length > 1 && Platform.OS === 'web';
+  const { no } = estado;
+  const chaves = atalhos.map((a) => a.chave).join('\n');
+
+  // O destaque acompanha a rolagem (da página ou do painel: a escuta é no documento, na captura).
+  useEffect(() => {
+    if (!comAtalhos) return;
+    let quadro = 0;
+    const medir = () => {
+      quadro = 0;
+      const linha = Math.max(elementoDaWeb(linhaRef.current)?.getBoundingClientRect().bottom ?? 0, margem) + espaco(1);
+      const nos = chaves.split('\n').map((chave) => [chave, elementoDaWeb(no(chave))] as const);
+      const topos = nos.flatMap(([chave, el]) => {
+        const r = el?.getBoundingClientRect();
+        return r ? [{ chave, topo: r.top, base: r.bottom }] : [];
+      });
+      const primeiro = nos.find(([, el]) => el)?.[1];
+      const caixa = primeiro ? caixaQueRola(primeiro) : null;
+      const noFim = !!caixa && caixa.scrollTop > 0 && caixa.scrollTop + caixa.clientHeight >= caixa.scrollHeight - 2;
+      const r = blocoAVista(topos, linha, window.innerHeight, escolhido.current, noFim);
+      escolhido.current = r.escolhido;
+      setAtivo(r.ativo);
+    };
+    const pedir = () => { if (!quadro) quadro = requestAnimationFrame(medir); };
+    document.addEventListener('scroll', pedir, { capture: true, passive: true });
+    window.addEventListener('resize', pedir);
+    pedir();
+    return () => {
+      cancelAnimationFrame(quadro);
+      document.removeEventListener('scroll', pedir, { capture: true });
+      window.removeEventListener('resize', pedir);
+    };
+  }, [comAtalhos, chaves, margem, no]);
+
+  // O chip destacado entra na vista da faixa (sem mexer no resto da página).
+  useEffect(() => {
+    const faixa = elementoDaWeb(rolagem.current?.getScrollableNode?.());
+    const chip = faixa?.querySelector<HTMLElement>('[aria-current]');
+    if (!faixa || !chip) return;
+    const [c, f] = [chip.getBoundingClientRect(), faixa.getBoundingClientRect()];
+    const destino = deslocamentoParaVer({ x: c.left - f.left + faixa.scrollLeft, largura: c.width }, { x: faixa.scrollLeft, largura: faixa.clientWidth }, FOLGA_DA_FAIXA, faixa.scrollWidth);
+    if (destino !== null) faixa.scrollLeft = destino;
+  }, [ativo]);
+
   if (!comAtalhos && !temBlocos) return null;
   const irPara = (a: AtalhoDoBloco) => {
+    escolhido.current = { chave: a.chave, viu: false };
+    setAtivo(a.chave);
     estado.abrir(a.chave);
     // O bloco fechado abre antes de rolar: espera o desenho do conteúdo para a conta da posição valer.
     requestAnimationFrame(() => rolarAteOBloco(estado.no(a.chave), margem, !reduzido));
   };
-  const acao = `${estado.todosAbertos ? 'Recolher' : 'Expandir'} tod${recolher.genero}s`;
+  const acao = `${estado.todosAbertos ? 'Recolher' : 'Expandir'} tod${recolher?.genero ?? 'o'}s`;
+  const destacado = ativo ?? atalhos[0]?.chave;
   return (
-    <View style={estilos.linha}>
+    <View ref={linhaRef} style={estilos.linha}>
       {comAtalhos ? (
-        <FaixaRolavel setasDoTeclado style={estilos.faixa} estiloDaRolagem={estilos.rolagem} contentContainerStyle={estilos.conteudoDaRolagem}>
+        <FaixaRolavel ref={rolagem} setasDoTeclado style={estilos.faixa} estiloDaRolagem={estilos.rolagem} contentContainerStyle={estilos.conteudoDaRolagem}>
           <View role="group" aria-label={rotuloDoGrupo} style={estilos.atalhos}>
             {atalhos.map((a) => (
-              <Pressable key={a.chave} accessibilityRole="button" accessibilityLabel={a.rotulo === a.titulo ? `Ir para ${a.titulo}` : `${a.rotulo}, ir para ${a.titulo}`}
-                ref={(no) => elementoDaWeb(no)?.setAttribute('title', a.titulo)} onPress={() => irPara(a)}
-                style={(e) => [estilos.atalho, { backgroundColor: sobre(e) ? cores.sobre : 'transparent' }]}>
-                <Texto numberOfLines={1} style={[estilos.textoDoAtalho, { color: a.apagado ? cores.textoSuave : cores.texto }]}>{a.rotulo}</Texto>
-              </Pressable>
+              <ChipDaSessao key={a.chave} papel="button" Icone={a.Icone} apoio={a.apoio} nome={a.nome} contagem={a.contagem} apagado={a.apagado}
+                ativo={a.chave === destacado} dica={a.titulo} aoTocar={() => irPara(a)}
+                rotuloAcessivel={a.rotulo === a.titulo ? `Ir para ${a.titulo}` : `${a.rotulo}, ir para ${a.titulo}`} />
             ))}
           </View>
         </FaixaRolavel>
       ) : <View style={estilos.faixa} />}
-      {temBlocos ? (
-        <View testID="recolher-todos" ref={(no) => elementoDaWeb(no)?.setAttribute('title', acao)} style={estilos.recolher}>
+      {temBlocos && recolher ? (
+        <View testID="recolher-todos" ref={(n) => elementoDaWeb(n)?.setAttribute('title', acao)} style={estilos.recolher}>
           {comAtalhos ? <Divisor style={estilos.fio} /> : null}
           <IconeBotao Icone={estado.todosAbertos ? ChevronsDownUp : ChevronsUpDown} rotulo={`${acao} ${recolher.genero}s ${recolher.oQue}`}
             cor={cores.textoSuave} aoTocar={estado.alternarTodos} />
@@ -198,12 +276,10 @@ const estilos = StyleSheet.create({
   // A rolagem corta o anel de foco (2 px + 2 px de folga, global.css): a folga entra no conteúdo e sai na margem.
   rolagem: { margin: -ANEL },
   conteudoDaRolagem: { padding: ANEL },
-  atalhos: { flexDirection: 'row' },
-  // Alvo de 44 × 44; hover no `sobre`, foco no anel do app.
-  atalho: { minWidth: ALVO_TOQUE, minHeight: ALVO_TOQUE, paddingHorizontal: espaco(0.75), alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  textoDoAtalho: { fontFamily: fontes.semi, fontSize: 13, lineHeight: 18 },
+  // O vão das abas de sessão do editor (`FaixaDeChips`).
+  atalhos: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   // O fio separa o ícone dos atalhos (não é mais um atalho) e encosta no alvo de 44 dele (o desenho tem 12 px de folga
-  // dentro): sete atalhos de 44 + fio + ícone cabem nos 358 do conteúdo do apoio de 400. O ícone fica fora da faixa que rola.
+  // dentro). O ícone fica fora da faixa que rola.
   fio: { width: 1, height: espaco(3) },
   recolher: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   // Sem `overflow: hidden` (cortaria o anel de foco do cabeçalho): a faixa tem os cantos de dentro.

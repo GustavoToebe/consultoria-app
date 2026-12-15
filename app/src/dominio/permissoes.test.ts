@@ -45,6 +45,12 @@ describe('navegação de membros da equipe', () => {
     expect(podeAcessarTela('/treinador/agenda', acesso(['PAINEL_VER','ALUNO_LER']))).toBe(false);
     expect(podeAcessarTela('/treinador/agenda', acesso(['ATUALIZACAO_LER','ALUNO_SENSIVEL_LER']))).toBe(true);
   });
+  it('Interessados e o link direto de uma inscrição pedem INSCRICAO_LER', () => {
+    expect(podeAcessarTela('/treinador/interessados', acesso(['INSCRICAO_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/interessados/um-id', acesso(['INSCRICAO_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/interessados/um-id', acesso(['ALUNO_LER']))).toBe(false);
+  });
+
   it('Números pede só PAINEL_VER (a permissão de quem vê o painel)', () => {
     expect(podeAcessarTela('/treinador/numeros', acesso(['PAINEL_VER']))).toBe(true);
     expect(podeAcessarTela('/treinador/numeros', acesso(['ATUALIZACAO_LER','ALUNO_SENSIVEL_LER','ALUNO_LER','CONTA_LER']))).toBe(false);

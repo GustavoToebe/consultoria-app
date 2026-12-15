@@ -21,7 +21,7 @@ const hora = (iso: string) => {
 /**
  * "Ainda treinando?" (pedido de 30/11): ao abrir o app (ou voltar a ele) com um treino em andamento há mais de 4 h sem série
  * marcada (`dominio/treinoEmAndamento.treinoEsquecido`). Concluir usa a última série marcada como fim (sem ela não há como
- * concluir e a opção não aparece), Continuar fecha e Descartar desmarca tudo. Uma pergunta por abertura: Continuar não a
+ * concluir e a opção não aparece), Continuar fecha e Descartar tira só o andamento (as séries marcadas ficam). Uma pergunta por abertura: Continuar não a
  * repete até o app voltar do segundo plano. Painel na tela, nada de `alert()`.
  */
 export function AindaTreinando() {

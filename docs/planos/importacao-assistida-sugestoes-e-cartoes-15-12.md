@@ -1,0 +1,39 @@
+# Importação assistida: sugestões seguras e cartões (15/12/2026)
+
+Pedido do Gustavo (três textos, nesta ordem), em lotes separados, cada um com commit e merge próprios:
+
+| ID | O quê | Situação | Commit / PR |
+| --- | --- | --- | --- |
+| 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | em andamento | — |
+| 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pendente (o modal genérico é da sessão "Escolher alimento no padrão do Escolher exercício") | — |
+| 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pendente | — |
+| 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pendente | — |
+
+## 1A: como a sugestão era calculada (antes)
+
+Só no servidor, sem IA: a IA lê o documento, mas as dúvidas são sempre recalculadas contra a biblioteca
+(`InterpretadorPorRegras.comDuvidasDaBiblioteca`). Para exercício, `sugerirExercicios` pegava os **5 primeiros da
+biblioteca, na ordem da lista,** cujo nome continha **qualquer** palavra de 3 letras ou mais do termo. "Remada baixa na
+polia…" casava com "Abdução de quadril na polia" só pelo "polia"; "Bíceps … máquina" com "Abdominal na máquina" pelo
+"máquina". Sem nota (a nota ia nula). Alimento: o mesmo "contém alguma palavra", ordenado por palavras em comum. O
+"Aceitar todas" aceitava qualquer dúvida com uma única sugestão.
+
+## 1A: regra nova (`ConfiancaDaSugestao`)
+
+- Palavras pela chave da `CasamentoDeNomes` (sem acento, caixa, pontuação, artigos e preposições; abreviações; singular).
+- **Exercício:** o termo e o candidato ganham as famílias de movimento que o nome diz (remada, supino, bíceps/rosca,
+  tríceps, agachamento, abdução, leg press, puxada…, com as frases específicas antes: "rosca testa" é tríceps, "remada
+  alta" não é remada). Termo com movimento e candidato sem o mesmo movimento = nota 0, nunca sugerido. Mesmo movimento
+  é seguro quando o candidato não traz variante que o termo não diz ("curvada", "inclinado", "unilateral") e o
+  equipamento não briga (polia × barra; máquina, cadeira e mesa contam juntos). Termo sem movimento conhecido: seguro
+  só se o candidato tem todas as palavras principais do termo (sem equipamento nem detalhe).
+- **Alimento:** seguro quando o candidato tem todas as palavras do termo, sem as de preparo (cozido, grelhado, cru…) e
+  sem o que está entre parênteses.
+- Nota de 0 a 1; **segura = a partir de 0,8**. O servidor só devolve sugestão segura (até 5, maior nota primeiro). Sem
+  nenhuma, a tela diz "Sem sugestão segura".
+- "Aceitar N sugestões seguras": dúvida aberta com **uma única** sugestão, ligada à biblioteca e com nota segura
+  (servidor e app com a mesma regra; sessão antiga com nota nula fica de fora).
+
+Testes: `ConfiancaDaSugestaoTest` (os três exemplos reais e mais de 20 variações de exercício e alimento: a sugestão é
+do movimento certo ou não há sugestão), os que já existiam em `AlimentosDaImportacaoTest` e
+`ImportacaoAssistidaServiceTest`, e o jest de `dominio/importacaoAssistida`.
