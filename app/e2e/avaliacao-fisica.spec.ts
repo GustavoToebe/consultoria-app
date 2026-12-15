@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { AvaliacaoFisica } from '../src/api/avaliacaoFisicaTipos';
 import type { AlunoDetalhe, ConsultoriaResponse, RegistroPeso } from '../src/api/tipos';
 import { medidasVazias } from '../src/dominio/avaliacaoFisica';
-import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type Resposta, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, MARCA, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, type Resposta, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
@@ -630,7 +630,7 @@ for (const largura of LARGURAS) {
       ...(await sessaoDeAluno(page)),
       'GET /aluno/pesos': { corpo: [] },
       'GET /aluno/fotos/linha-do-tempo': { corpo: [] },
-      'GET /aluno/avaliacoes-fisicas': (_p, route) => route.abort('internetdisconnected'),
+      'GET /aluno/avaliacoes-fisicas': (_p, route) => semInternet(page, route),
     });
     await page.goto('/aluno/historico?aba=corpo');
     await expect(page.getByRole('heading', { name: 'Avaliação física', exact: true })).toBeVisible();

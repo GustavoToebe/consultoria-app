@@ -46,8 +46,8 @@ h3 { font-size: 19px; line-height: 1.25; letter-spacing: -0.015em; }
 p { margin: 0; }
 .apoio { color: var(--texto-2); font-size: clamp(17px, 1.6vw, 20px); max-width: 60ch; }
 
-/* estados: lista de espera (agora) e criar conta (depois). No site final é uma variável de build. */
-html[data-estado="espera"] [data-quando="conta"], html[data-estado="conta"] [data-quando="espera"] { display: none !important; }
+/* modos: WhatsApp (padrão do HTML) e criar conta. O site.js troca para "conta" só com cadastroAberto: true da API. */
+html[data-estado="whatsapp"] [data-quando="conta"], html[data-estado="conta"] [data-quando="whatsapp"] { display: none !important; }
 
 /* ---------- botões ---------- */
 .botao { display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; cursor: pointer; border: 1px solid transparent; font-family: inherit; text-align: center; }
@@ -175,22 +175,10 @@ section { padding: 104px 0; }
 .duvidas details[open] summary::after { content: "−"; }
 .duvidas details p { padding: 0 44px 24px 0; color: var(--texto-2); max-width: 68ch; }
 
-/* ---------- chamada final e formulário ---------- */
+/* ---------- chamada final ---------- */
 .final { border-top: 1px solid var(--linha); }
-.final .grade { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 56px; align-items: start; }
+.final .grade { display: grid; grid-template-columns: minmax(0, 1fr); }
 .final .texto { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
-.form { padding: 28px; display: grid; gap: 16px; }
-.campo { display: grid; gap: 7px; }
-.campo label { font-size: 15px; font-weight: 500; }
-.campo input { font: inherit; color: var(--texto); background: var(--trilho); border: 1px solid var(--borda-campo); border-radius: 11px; min-height: 48px; padding: 10px 14px; width: 100%; }
-.campo input::placeholder { color: var(--texto-3); }
-.campo input[aria-invalid="true"] { border-color: #FF6B5B; }
-.campo .erro { font-size: 14px; color: #FF6B5B; min-height: 0; }
-.form .lgpd { font-size: 13.5px; color: var(--texto-3); }
-.form .ok { padding: 18px; border-radius: 12px; background: color-mix(in srgb, var(--treino) 12%, transparent); color: var(--texto); }
-.form .ok strong { display: block; margin-bottom: 4px; }
-.form .ok .abrindo { display: block; margin-top: 8px; font-weight: 600; }
-@media (max-width: 900px) { .final .grade { grid-template-columns: minmax(0, 1fr); gap: 32px; } }
 
 /* ---------- rodapé ---------- */
 footer { border-top: 1px solid var(--linha); padding: 44px 0 150px; color: var(--texto-2); font-size: 15px; }
@@ -402,13 +390,6 @@ footer li a, footer .com-ic { display: inline-flex; align-items: center; gap: 10
 .c-treino { --c: var(--treino); } .c-dieta { --c: var(--dieta); } .c-peso { --c: var(--peso); } .c-atualizacao { --c: var(--atualizacao); }
 .pt8 { padding-top: 8px; } .pt24 { padding-top: 24px; } .mt8 { margin-top: 8px; }
 
-/* formulário: campo isca (invisível para pessoas), Turnstile e erro geral */
-.isca { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.ts:empty { display: none; }
-.erro.geral { display: block; min-height: 0; }
-.erro.geral:empty { display: none; }
-.botao[aria-busy="true"] { opacity: 0.75; cursor: progress; }
-.form .ok:focus { outline: none; }
 
 /* topo: "Entrar" sempre visível, também no celular */
 .topo nav a.link.entrar { display: inline-flex; color: var(--texto); }

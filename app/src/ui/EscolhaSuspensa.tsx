@@ -44,6 +44,8 @@ interface Props<T> {
   style?: StyleProp<ViewStyle>;
   /** Botão próprio no lugar do campo (um "Trocar" ao lado do valor já mostrado); a lista e as regras são as mesmas. */
   gatilho?: (g: GatilhoDaEscolha) => ReactNode;
+  /** O rótulo fica fora, em cima (quem chama o desenha): o botão mostra só o valor; o nome acessível não muda. */
+  rotuloFora?: boolean;
   /** Não abre, sai do Tab e fica no cinza único do desabilitado (`ui/desabilitado`); o valor continua à vista. */
   desabilitado?: boolean;
   /** Por que está desabilitado: vai no `accessibilityHint` (o texto visível fica com quem chama, perto do campo). */
@@ -67,7 +69,7 @@ const ALTURA_DA_BUSCA = 92;
  * mesma lista abre numa `Folha`. Regras puras em `dominio/escolhaSuspensa`.
  */
 export function EscolhaSuspensa<T extends string | number | null>({
-  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho,
+  rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho, rotuloFora,
   iconeDaOpcao, focarDepoisDeEscolher,
 }: Props<T>) {
   const { cores } = useTema();
@@ -108,10 +110,10 @@ export function EscolhaSuspensa<T extends string | number | null>({
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
-        style={(estado) => [estilos.botao, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
+        style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
         <View style={estilos.textos}>
-          <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>
+          {rotuloFora ? null : <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>}
           {escolhida?.cor ? (
             <View style={estilos.comBolinha}>
               <Bolinha cor={escolhida.cor} />
@@ -279,6 +281,8 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RAIO_CONTROLE,
   },
+  // Só o valor (o rótulo fora): a altura de um campo, para ficar igual aos outros da linha.
+  botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
   comBolinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },

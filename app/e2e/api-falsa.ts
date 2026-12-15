@@ -193,6 +193,21 @@ export function json(route: Route, corpo: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(corpo) });
 }
 
+/**
+ * O pedido falha porque o aparelho ficou sem internet: antes do abort, a página passa a dizer `navigator.onLine` falso e
+ * recebe o evento `offline`, como o navegador faz quando a rede cai. Só o `route.abort` não basta desde 14/12: falha de
+ * rede com o aparelho online é a API fora do ar na troca de versão e repete por até 2 min (`api/repetirNaTroca`); sem rede
+ * no aparelho, o app falha na hora. Não usa `context().setOffline` para o teste ainda poder navegar (`page.goto`) e os
+ * outros pedidos simulados seguirem; uma página nova volta a dizer online.
+ */
+export async function semInternet(page: Page, route: Route) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
+    window.dispatchEvent(new Event('offline'));
+  });
+  return route.abort('internetdisconnected');
+}
+
 /** O que fica gravado no aparelho antes de a página abrir (ver {@link sessao}). */
 export interface AparelhoFalso {
   /** Marca o passeio do primeiro acesso como visto (padrão). `false`: o passeio abre, como no primeiro acesso. */

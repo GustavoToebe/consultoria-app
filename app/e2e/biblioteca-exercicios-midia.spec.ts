@@ -349,8 +349,10 @@ test('vídeo: link inválido mostra o erro embaixo do campo e a área fica no pl
   const erro = folha.getByText('Use um link https do YouTube.');
   await expect(erro).toBeVisible();
   await expect(folha.getByText(DICA_DO_VIDEO, { exact: true })).toHaveCount(0);
-  const caixaDoCampo = await caixaDe(campo);
-  expect((await caixaDe(erro)).y).toBeGreaterThan(caixaDoCampo.y + caixaDoCampo.height);
+  // Os dois medidos no mesmo quadro: com o erro, o motivo aparece sob o "Salvar" e a folha ainda rola até o campo focado;
+  // medidos um depois do outro, a rolagem entre as duas medidas punha o erro "acima" do campo.
+  const [baseDoCampo, topoDoErro] = await campo.evaluate((c, e) => [c.getBoundingClientRect().bottom, (e as Element).getBoundingClientRect().top], await erro.elementHandle());
+  expect(topoDoErro).toBeGreaterThan(baseDoCampo);
   await expect(folha.getByRole('button', { name: /^Abrir no YouTube/ })).toHaveCount(0);
   expect(await tracejadas(folha)).toHaveLength(1);
   await expect(campo).toHaveAttribute('aria-invalid', 'true');

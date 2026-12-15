@@ -127,6 +127,9 @@ async function abrirFicha(page: Page, o: { largura: number; tema: Tema; aba: str
     })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12): as listas que este spec não confere vêm vazias.
+    [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
+    [`GET /alunos/${ID}/lesoes`]: { corpo: [] },
     [`GET /alunos/${ID}`]: { corpo: FICHA },
     [`GET /alunos/${ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /alunos/${ID}/pastas`]: { corpo: [] },

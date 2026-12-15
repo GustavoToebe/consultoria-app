@@ -441,7 +441,7 @@ const estilos = StyleSheet.create({
 
 /**
  * Cada aba volta onde estava (texto D, 15/12): ao trocar, guarda a rolagem da que sai e leva a que entra à posição dela (a
- * que nunca foi aberta, ao topo). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
+ * que nunca foi aberta fica como está). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
  */
 function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
   const { posicao, rolarPara } = useRolagem();
@@ -452,7 +452,10 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     if (anterior.current === aba) return;
     posicoes.current.set(anterior.current, posicao());
     anterior.current = aba;
-    const y = posicoes.current.get(aba) ?? 0;
+    const y = posicoes.current.get(aba);
+    // Aba ainda não aberta: a rolagem fica como era antes do D (quem a abriu pode estar levando a um bloco, como o "Abrir
+    // acesso ao app" do Resumo; voltar ao topo aqui brigaria com ele).
+    if (y === undefined) return;
     // A aba nova ainda assenta as colunas depois do primeiro desenho (a altura cresce): tenta de novo até chegar à posição,
     // por no máximo 1 s, e para assim que chega (depois disso a rolagem é de quem usa).
     let tentativas = 0;

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import fs from 'node:fs';
 
 import type { AnterioresDoPacote, PainelAluno, ProgressoPonto, RecordesDoPacote, Sessao } from '../src/api/tipos';
-import { ALUNO, sessao, simularApi } from './api-falsa';
+import { ALUNO, semInternet, sessao, simularApi } from './api-falsa';
 import { fazerSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { conferirAlturasDeColunas } from './alturasDeColunas';
 
@@ -161,7 +161,7 @@ test('1920 × 720: rolando até o fim, o resumo e a 3ª coluna continuam à vist
 
 test('1920 × 720 sem internet, com o selo "aguardando envio" na tela: o resumo e a 3ª coluna continuam à vista ao rolar até o fim', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1920, HOJE, { altura: 720 });
-  await page.route(/\/aluno\/execucoes\/lote/, (r) => r.abort('internetdisconnected'));
+  await page.route(/\/aluno\/execucoes\/lote/, (r) => semInternet(page, r));
   // A série fica na fila do aparelho; o selo aparece no topo da execução (30/11) e, na lista do dia, no rodapé.
   await page.goto('/aluno/sessao/sa/sae1?data=2026-10-19');
   await fazerSerie(page, 1, '40', '8');

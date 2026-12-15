@@ -11,11 +11,13 @@ import java.time.Duration;
 /**
  * O que o app precisa saber antes do login: se há verificação humana e qual a chave pública do widget (trocar a chave não
  * exige novo build) e se o cadastro público de treinador está aberto (fechado, o app esconde o link). Só a chave
- * pública sai daqui; o segredo nunca.
+ * pública sai daqui; o segredo nunca. A landing ({@code www}) também lê esta rota, por GET sem credencial ({@code SecurityConfig}).
  */
 @RestController
-@RequestMapping("/publico/configuracao")
+@RequestMapping(ConfiguracaoPublicaController.CAMINHO)
 public class ConfiguracaoPublicaController {
+
+    public static final String CAMINHO = "/publico/configuracao";
 
     public record Configuracao(boolean verificacaoHumana, String siteKey, boolean cadastroAberto, boolean otpEmailDisponivel) {
     }

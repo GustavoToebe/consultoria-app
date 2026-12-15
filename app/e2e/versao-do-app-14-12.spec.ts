@@ -87,4 +87,26 @@ for (const largura of [390, 1280]) {
     expect(avisoDoNavegador).toBe(false);
     expect(errosDaPagina).toEqual([]);
   });
+
+  test(`"Atualizar" que volta na versão antiga não deixa o aviso voltando a cada recarregar (${largura}px)`, async ({ page }) => {
+    // Hotfix de 15/12: o navegador recarregava a página antiga e o aviso voltava em seguida, sem fim.
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await simularApi(page, { ...(await sessao(page, TREINADOR)), ...ROTAS });
+    await publicar(page, OUTRA_VERSAO);
+    await page.goto('/treinador/alunos/novo');
+    await expect(barra(page)).toBeVisible();
+    const recarregou = page.waitForEvent('load');
+    await barra(page).getByRole('button', { name: 'Atualizar para a versão nova' }).click();
+    await recarregou;
+    await expect(page.getByRole('heading', { name: 'Novo aluno', level: 1 })).toBeVisible();
+    // O servidor segue publicando a outra versão e a página voltou com a mesma: o aviso não insiste nesta aba.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(500);
+    await expect(barra(page)).toHaveCount(0);
+    // Um deploy mais novo que esse volta a avisar.
+    await publicar(page, 'eeeeeeeeeeee');
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(barra(page)).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
 }

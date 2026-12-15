@@ -63,6 +63,10 @@ async function abrir(page: Page, permissoes: string[], extras: RespostasApi) {
     'GET /alimentos/fatores': { corpo: [] },
     // O seletor de questionário da Folha da pasta (fora do que este spec confere).
     'GET /questionarios/opcoes': { corpo: [] },
+    // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12): as listas que este spec não confere vêm vazias.
+    [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/avaliacoes-fisicas`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     [`GET /alunos/${ALUNO_ID}/atualizacao`]: erroApi(404, 'Sem atualização.', 'NAO_ENCONTRADO'),
