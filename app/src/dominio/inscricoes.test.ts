@@ -122,6 +122,7 @@ describe('WhatsApp', () => {
     expect(linkDoWhatsApp('(11) 98765-4321')).toBe('https://wa.me/5511987654321');
     expect(linkDoWhatsApp('+55 (11) 98765-4321')).toBe('https://wa.me/5511987654321');
     expect(linkDoWhatsApp('(45) 3222-1111')).toBe('https://wa.me/554532221111');
+    expect(linkDoWhatsApp('+351 912345678')).toBe('https://wa.me/351912345678');
   });
 
   it('sem DDD ou inválido não vira link', () => {

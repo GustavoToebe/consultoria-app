@@ -33,6 +33,8 @@ jest.mock('../ui/Permitido', () => ({
 jest.mock('../ui/Texto', () => ({
   Texto: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').Text, null, children),
 }));
+// O telefone com país (bandeiras em SVG) não entra neste teste.
+jest.mock('../ui/CampoDeTelefone', () => ({ CampoDeTelefone: () => null }));
 jest.mock('../ui/Campo', () => ({
   Campo: ({ rotulo, aoMudar }: { rotulo: string; aoMudar?: (valor: string) => void }) =>
     require('react').createElement(require('react-native').Pressable, {

@@ -48,6 +48,10 @@ interface Props<T> {
   desabilitado?: boolean;
   /** Por que está desabilitado: vai no `accessibilityHint` (o texto visível fica com quem chama, perto do campo). */
   motivo?: string;
+  /** Desenho decorativo antes do rótulo de cada opção da lista (a bandeira do país no `CampoDeTelefone`); o rótulo é que é lido. */
+  iconeDaOpcao?: (opcao: OpcaoSuspensa<T>) => ReactNode;
+  /** Depois de escolher, o foco vai aqui em vez de voltar ao botão (o número, no `CampoDeTelefone`); o Esc continua voltando ao botão. */
+  focarDepoisDeEscolher?: () => void;
 }
 
 const LARGURA_MINIMA = 300;
@@ -64,6 +68,7 @@ const ALTURA_DA_BUSCA = 92;
  */
 export function EscolhaSuspensa<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, semBusca, rotuloDaBusca, textoVazio, digitado, linhasDoValor = 1, rotuloAcessivel, style, desabilitado, motivo, gatilho,
+  iconeDaOpcao, focarDepoisDeEscolher,
 }: Props<T>) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -77,9 +82,14 @@ export function EscolhaSuspensa<T extends string | number | null>({
     if (width < LARGURA_MENU_LATERAL) setAberta('folha');
     else botao.current?.measureInWindow((x, y, w, h) => setAberta({ x, y, w, h }));
   };
-  const fechar = () => {
+  const fechar = (escolheu = false) => {
     setAberta(null);
-    // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam).
+    // O foco volta ao botão que abriu a lista (teclado e leitor de tela continuam de onde estavam), ou vai a quem chama pediu
+    // depois de uma escolha: no mesmo quadro, senão este foco no botão venceria o de lá.
+    if (escolheu && focarDepoisDeEscolher) {
+      requestAnimationFrame(focarDepoisDeEscolher);
+      return;
+    }
     if (Platform.OS === 'web') requestAnimationFrame(() => {
       const no = botao.current as unknown as HTMLElement | null;
       // Com `gatilho`, o `botao` é a caixa em volta do botão de quem chama: o foco volta ao botão de dentro.
@@ -112,9 +122,9 @@ export function EscolhaSuspensa<T extends string | number | null>({
         <ChevronDown size={18} color={cores.textoSuave} strokeWidth={2} />
       </Pressable>}
       {aberta ? (
-        <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={fechar}
+        <Lista ancora={aberta === 'folha' ? null : aberta} rotulo={titulo ?? rotulo} valor={valor} opcoes={opcoes} aoFechar={() => fechar()}
           semBusca={!!semBusca} rotuloDaBusca={rotuloDaBusca ?? 'Buscar campo'} textoVazio={textoVazio ?? 'Nenhum campo encontrado.'} digitado={digitado}
-          aoEscolher={(v) => { aoMudar(v); fechar(); }} />
+          iconeDaOpcao={iconeDaOpcao} aoEscolher={(v) => { aoMudar(v); fechar(true); }} />
       ) : null}
     </>
   );
@@ -125,9 +135,9 @@ function DoGatilho({ gatilho, abrir, aberta }: GatilhoDaEscolha & { gatilho: (g:
   return <>{gatilho({ abrir, aberta })}</>;
 }
 
-function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado }: {
+function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes, aoEscolher, aoFechar, semBusca, rotuloDaBusca, textoVazio, digitado, iconeDaOpcao }: {
   ancora: Ancora | null; rotulo: string; valor: T; opcoes: readonly OpcaoSuspensa<T>[]; aoEscolher: (valor: T) => void; aoFechar: () => void;
-  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado'];
+  semBusca: boolean; rotuloDaBusca: string; textoVazio: string; digitado?: Props<T>['digitado']; iconeDaOpcao?: Props<T>['iconeDaOpcao'];
 }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
@@ -212,6 +222,7 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
             accessibilityLabel={o.detalhe ? `${o.rotulo}, ${o.detalhe}` : o.rotulo}
             onHoverIn={() => setDestaque(i)} onFocus={() => setDestaque(i)} onPress={() => aoEscolher(o.valor)}
             style={[estilos.opcao, { backgroundColor: escolhida ? cores.sobre : i === atual ? cores.sobre : 'transparent', borderColor: escolhida ? cores.bordaCampo : 'transparent' }]}>
+            {iconeDaOpcao ? <View aria-hidden>{iconeDaOpcao(o)}</View> : null}
             {o.cor ? <Bolinha cor={o.cor} /> : null}
             <View style={estilos.textos}>
               <Texto style={[estilos.rotuloOpcao, { color: cores.texto }]}>{o.rotulo}</Texto>

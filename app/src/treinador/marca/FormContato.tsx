@@ -2,16 +2,16 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import type { ConsultoriaResponse } from '../../api/tipos';
-import { mascaraTelefone } from '../../dominio/cadastroDoAluno';
 import { linkParaFalarComOTreinador, NOME_DO_REMETENTE_MAXIMO, problemasDoContato, RESPONDER_PARA_MAXIMO } from '../../dominio/contatoDaConsultoria';
 import { remetenteDosEmails } from '../../dominio/previaDaMarca';
 import { corpoDasRedes, erroDaRede, formDasRedes, REDES_DA_CONSULTORIA, redesAlteradas, valoresDasRedesDaConsultoria, type ValoresDasRedes } from '../../dominio/redesSociais';
 import { useSessao } from '../../sessao/SessaoProvider';
-import { espaco, fontes } from '../../tema/tokens';
+import { espaco } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { MensagemErro } from '../../ui/Estados';
@@ -37,7 +37,8 @@ const ROTULO_DO_WHATSAPP = 'WhatsApp da consultoria';
  * Contato da consultoria (Configurações › Contato, 27/11; saiu da Marca): WhatsApp, remetente e "responder para" dos
  * e-mails e as redes sociais, com a prévia ao vivo da Conta do aluno e do e-mail de lembrete (28/11, o padrão da Marca).
  * Grava no mesmo `PUT /consultoria/marca`, com o resto como está gravado, pelo rodapé fixo (Cancelar volta ao salvo).
- * O WhatsApp é guardado como a API o devolve, `(45) 99999-8888`; o +55 fica fixo ao lado do campo.
+ * O WhatsApp é guardado como a API o devolve, `(45) 99999-8888` ou, de outro país, `+351 912345678` (o país à esquerda do
+ * campo, `CampoDeTelefone`).
  */
 export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
   const { usuario } = useSessao();
@@ -84,12 +85,10 @@ export function FormContato({ consultoria, aoSalvar, aoConflito }: Props) {
             <DicaDeTexto rotulo="Onde o aluno vê o WhatsApp" texto="Aparece para o aluno em Conta › Falar com o treinador." aoMudar={setDicaAberta} />
           </View>
           <View style={estilos.linhaDoWhatsApp}>
-            <Texto style={estilos.pais} aria-hidden>+55</Texto>
             <View style={estilos.whatsapp}>
-              <Campo ref={campoDoWhatsApp} rotulo={ROTULO_DO_WHATSAPP} rotuloOculto rotuloAcessivel={ROTULO_DO_WHATSAPP}
-                valor={contato.whatsapp} aoMudar={(t) => mudarContato('whatsapp')(mascaraTelefone(t))}
-                erro={problemas.whatsapp ?? campos.whatsapp} keyboardType="phone-pad" inputMode="tel" autoComplete="tel" textContentType="telephoneNumber"
-                maxLength={15} placeholder="(45) 99999-9999" />
+              <CampoDeTelefone ref={campoDoWhatsApp} rotulo={ROTULO_DO_WHATSAPP} rotuloOculto rotuloDoPais="País do WhatsApp"
+                valor={contato.whatsapp} aoMudar={mudarContato('whatsapp')}
+                erro={problemas.whatsapp ?? campos.whatsapp} autoComplete="tel" textContentType="telephoneNumber" />
             </View>
             {linkDoWhatsApp ? (
               <Botao rotulo="Testar" rotuloAcessivel="Testar o WhatsApp (abre fora do app)" tipo="fantasma"
@@ -154,9 +153,8 @@ const estilos = StyleSheet.create({
   campoDoWhatsApp: { gap: espaco(0.5) },
   rotuloComDica: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   linhaDoWhatsApp: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), flexWrap: 'wrap' },
-  // A mesma altura da caixa do campo (44), para o +55 ficar na linha do texto digitado.
-  pais: { fontFamily: fontes.semi, fontSize: 16, lineHeight: 44 },
-  whatsapp: { width: 240, maxWidth: '100%', flexShrink: 1 },
+  // O país (bandeira e seta) e o número: a caixa do número fica com os 240 de antes.
+  whatsapp: { width: 312, maxWidth: '100%', flexShrink: 1 },
   campos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(2) },
   // Cada campo com 320 ou mais; divide a linha com o vizinho e para em 480, o teto de antes (campo isolado tem teto; em 1280 nada muda).
   campoMedio: { flexGrow: 1, flexShrink: 1, flexBasis: 320, maxWidth: 480 },

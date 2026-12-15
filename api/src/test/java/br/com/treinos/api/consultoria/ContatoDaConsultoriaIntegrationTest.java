@@ -189,6 +189,10 @@ class ContatoDaConsultoriaIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/eu", semNumero, 200).get("whatsappDaConsultoria").asString()).isEqualTo("45999998888");
         // O treinador não recebe o campo no /eu (ele lê o número formatado em GET /consultoria).
         assertThat(api.get("/eu", treinador, 200).has("whatsappDaConsultoria")).isFalse();
+        // De outro país, vai como gravado, com o "+": o app não põe o 55.
+        gravar(treinador, Map.of("whatsapp", "+351 912 345 678"));
+        assertThat(api.get("/eu", semNumero, 200).get("whatsappDaConsultoria").asString()).isEqualTo("+351 912345678");
+        gravar(treinador, Map.of("whatsapp", "(45) 99999-8888"));
 
         // Nunca na marca que vai sem sessão: login, convite consultado e logo.
         UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");

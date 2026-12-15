@@ -58,10 +58,15 @@ public final class Formatos {
         return uf;
     }
 
-    /** Mesmo formato do Servirea: DDD, número e +55 opcional; sem ecoar o valor no erro. */
+    /**
+     * Brasil (sem "+" ou com +55): o formato do Servirea, {@code (45) 99999-8888}. Outro país, com "+": {@code +DDI nacional}
+     * (ex.: {@code +351 912345678}), ver {@link #telefoneEstrangeiro}. Sem ecoar o valor no erro.
+     */
     public static String telefone(String valor) {
         if (valor == null || valor.isBlank()) return null;
-        String d = valor.replaceAll("\\D", "");
+        String v = valor.strip();
+        if (v.startsWith("+") && !v.replaceAll("\\D", "").startsWith("55")) return telefoneEstrangeiro(v.substring(1).strip());
+        String d = v.replaceAll("\\D", "");
         if ((d.length() == 12 || d.length() == 13) && d.startsWith("55")) d = d.substring(2);
         boolean ddd = d.length() >= 2 && d.charAt(0) != '0' && d.charAt(1) != '0';
         boolean fixo = d.length() == 10 && d.charAt(2) >= '2' && d.charAt(2) <= '8';
@@ -69,6 +74,21 @@ public final class Formatos {
         if (!ddd || !(fixo || celular)) throw new BadRequestException("Telefone inválido. Informe o DDD e o número.");
         int corte = d.length() - 4;
         return "(" + d.substring(0, 2) + ") " + d.substring(2, corte) + "-" + d.substring(corte);
+    }
+
+    /**
+     * Número de outro país, sem o "+": só dígitos, espaço, parênteses, hífen e ponto; de 8 a 15 dígitos com o DDI (E.164), sem
+     * zero na frente. Grava {@code +DDI nacional}: o primeiro bloco é o DDI e só ganha o espaço se o cliente separou com espaço
+     * (a API não tem tabela de DDI); no máximo 17 caracteres.
+     */
+    private static String telefoneEstrangeiro(String semMais) {
+        String d = semMais.replaceAll("\\D", "");
+        if (!semMais.matches("[0-9 ().-]+") || d.length() < 8 || d.length() > 15 || d.charAt(0) == '0') {
+            throw new BadRequestException("Telefone inválido. Informe o código do país e o número.");
+        }
+        int espaco = semMais.indexOf(' ');
+        String ddi = espaco < 0 ? d : semMais.substring(0, espaco).replaceAll("\\D", "");
+        return ddi.isEmpty() || ddi.length() == d.length() ? "+" + d : "+" + ddi + " " + d.substring(ddi.length());
     }
 
     private static String digitos(String valor) {
