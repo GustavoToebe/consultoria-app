@@ -37,6 +37,14 @@ Ordem: o contrato da Central vem antes do app, porque o app só manda campo novo
 - [ ] A2. App, tela "Criar conta de treinador" em 3 passos (Conta, Dados, Endereço), indicador "1 de 3", volta sem perder o digitado (só memória), lista com ícones "Quem recebe e por onde", termos + Turnstile no último passo; campos com máscara e sem `type=password` — PR: —
 - [ ] A3. App, selo da contagem + popover: rodapé (canto inferior direito no web; faixa fina acima da navegação no celular), "Teste grátis · faltam N dias" com barra dos 7 dias, cronômetro no último dia, "Teste grátis terminou" depois; neutro, âmbar nos 2 últimos dias, vermelho com ícone ao acabar; reserva o espaço (padding), recolhe em "⏳ 5d" só em memória; nunca para aluno; para a equipe só com a permissão de dono/financeiro que já existir (reusar a regra do `CartaoAssinar`); popover com o componente de colisão; "Escolher plano" vai à tela de assinatura que já existe; some quando a contratação vira paga — PR: —
 
+## Contrato 6.8 estendido (campos opcionais no corpo, nomes planos; 15/12)
+`whatsapp` (formatado como o telefone do contato), `tipoPessoa` (`PF`|`PJ`), `documento` (CPF ou CNPJ só com letras e dígitos, validado nos dois lados), `nomeCobranca` (razão social em PJ; nome completo em PF), `cep`, `logradouro`, `numero`, `complemento` (opcional), `bairro`, `cidade`, `uf`. Todos opcionais para a Central (cadastro antigo continua valendo); o app novo sempre manda. Nunca em log, em nenhum dos dois lados. A Central grava no Interessado (e no Cliente escondido só o que já existe nele).
+Resposta da Central: `testeJaUsado` (já existe) volta ao app pelo entregador e fecha o teste local (decisão 8).
+
+## Desvio de desenho (15/12) — aviso do teste já usado
+O cadastro responde sempre o mesmo 202 (não revela se o e-mail tem conta) e a Central só diz "teste já usado" depois da confirmação, de forma assíncrona. Por isso o aviso não aparece no formulário (revelaria quem já usou). Fica em dois lugares: linha fixa para todos em "Confira seu e-mail" ("Já usou o teste antes? Fale com a gente" + WhatsApp com a mensagem pronta) e, dentro do app, o estado "Você já usou seu teste grátis. Fale com a gente para continuar." quando a Central confirmar.
+O CEP do cadastro precisa de rota pública com limite por IP (a atual exige login), reaproveitando `CepCliente`.
+
 ## Testes pedidos
 Cadastro com cada campo faltando bloqueado com mensagem clara; CPF/CNPJ inválido bloqueado; nome do contato = "Seu nome"; cadastro cria Interessado "Em teste" e não Cliente; conversão cria o Cliente com os dados; Clientes não mostra quem está em teste; selo em Contratações; selo com 7, 3, 1 dia, últimas horas, depois do fim, some ao virar pago, nunca para aluno, sem cobrir elemento, recolher/expandir; teste-guarda em 1280, 1366, 1920, 2560, 3440 e celular.
 
