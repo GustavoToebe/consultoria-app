@@ -51,6 +51,8 @@ jest.mock('../ui/Campos', () => ({
     require('react').createElement(require('react-native').Pressable, { accessibilityLabel: rotulo, accessibilityHint: erro ?? undefined, onPress: () => aoMudar('') }),
 }));
 jest.mock('../ui/Estados', () => ({ MensagemErro: () => null }));
+// Rótulo com o ⓘ e os selos (lotes E e F): só o texto, como o `Texto` acima.
+jest.mock('../ui/RotuloDoCampo', () => ({ RotuloDoCampo: () => null, SeloDePrivacidade: () => null, SeloDaHora: () => null }));
 jest.mock('../ui/Botao', () => ({
   Botao: ({ rotulo, aoTocar, desabilitado }: { rotulo: string; aoTocar: () => void; desabilitado?: boolean }) =>
     require('react').createElement(require('react-native').Pressable, {
