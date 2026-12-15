@@ -207,11 +207,12 @@ export function RepsRapidas({ numeros, numero, aoEscolher, selecionado = null }:
             accessibilityRole="button"
             accessibilityLabel={`Preencher ${n} repetições na série ${numero}`}
             aria-pressed={ligado}
-            accessibilityState={{ selected: ligado }}
-            hitSlop={6}
             onPress={() => aoEscolher(n)}
-            style={({ pressed }) => [estilos.rapida, { backgroundColor: cores.campo, borderColor: ligado ? cores.acao : cores.bordaCampo, borderWidth: ligado ? 1.5 : 1, opacity: pressed ? 0.85 : 1 }]}>
-            <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{`${n} reps`}</Texto>
+            // O alvo de toque é de 44 px (o desenho tem 32): o hitSlop não vale na web, então o respiro é padding com margem negativa.
+            style={({ pressed }) => [estilos.alvoDaRapida, { opacity: pressed ? 0.85 : 1 }]}>
+            <View style={[estilos.rapida, { backgroundColor: cores.campo, borderColor: ligado ? cores.acao : cores.bordaCampo, borderWidth: ligado ? 1.5 : 1 }]}>
+              <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{`${n} reps`}</Texto>
+            </View>
           </Pressable>
         );
       })}
@@ -234,6 +235,7 @@ const estilos = StyleSheet.create({
   comTexto: { flexDirection: 'row', gap: espaco(0.75), paddingHorizontal: espaco(1.5) },
   textoDoBotao: { fontFamily: fontes.semi },
   rapidas: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  alvoDaRapida: { paddingVertical: 6, marginVertical: -6 },
   rapida: { height: 32, paddingHorizontal: espaco(1.25), borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
   textoDaRapida: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
 });

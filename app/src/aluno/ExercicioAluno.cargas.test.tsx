@@ -774,7 +774,7 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       expect(t.controle.gravacoes).toEqual([]); // não marcou
       expect(t.habilitado(1)).toBe(true);
       expect([ligado(3), ligado(6)]).toEqual([false, true]);
-      expect(porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props.accessibilityState).toMatchObject({ selected: true });
+      expect(porRotulo(t, 'Preencher 6 repetições na série 1')[0]!.props['aria-pressed']).toBe(true);
       await t.digitarReps(1, '3'); // digitar o número de um chip também o marca
       expect([ligado(3), ligado(6)]).toEqual([true, false]);
       await t.digitarReps(1, '6');

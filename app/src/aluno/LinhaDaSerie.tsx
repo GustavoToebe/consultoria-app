@@ -138,7 +138,7 @@ export function LinhaDaSerie({
   const placas = registro ? (valorExibido(placasAcompanhadas, registro.placas) ?? null) : (rascunho?.placas ?? null);
   const sugestaoDePlacas = emPlacasNaLinha ? placasDaSugestao(calculada.sugestao, pesoDaLinha, sobeDaAnterior(calculada.serie) ? 'cima' : 'proximo') : null;
   const erroDasPlacasNaLinha = emPlacasNaLinha && placas != null ? erroDasPlacas(placas, pesoDaLinha) : null;
-  // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada já mostra os campos de novo).
+  // Editar abre os campos; marcar ou desmarcar fecha (a série desmarcada volta a ser a aberta, `marcar` chama `aoAbrir`).
   if (editando && !feita) setEdicao(null);
   const s = calculada.serie;
   const numero = indice + 1;
@@ -193,6 +193,8 @@ export function LinhaDaSerie({
   const marcar = () => {
     const gravar = marcarSerie(entrada);
     if (gravar) aoRegistrar(emPlacasNaLinha ? comPlacas(gravar, pesoDaLinha) : gravar);
+    // Desmarcar devolve os campos: a série desmarcada vira a aberta, mesmo com o foco em outra.
+    if (feita) aoAbrir();
   };
   const editar = () => {
     if (!registro) return;
@@ -225,13 +227,22 @@ export function LinhaDaSerie({
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
   const rapidas = resumida ? [] : repsRapidas(s);
 
+  // Recolher descarta o texto da caixa: o erro de "só números" não pode sobrar para a próxima vez que a série abrir.
+  if (fechada && (cargaInvalida || repsInvalidas)) {
+    setCargaInvalida(false);
+    setRepsInvalidas(false);
+  }
   if (fechada) {
     // A prévia da linha fechada: a sugestão ("~80 kg", "~12 placas") e a meta; sem sugestão, só a meta.
     const sugestaoNaPrevia = semCampoDePeso ? null : emPlacasNaLinha ? (sugestaoDePlacas != null ? textoDasPlacas(sugestaoDePlacas) : null) : calculada.sugestao != null ? textoDaCarga(calculada.sugestao, unidade) : null;
-    const previa = [sugestaoNaPrevia ? `~${sugestaoNaPrevia}` : null, meta || null].filter(Boolean).join(' · ');
+    // O que o aluno já digitou nesta série (rascunho ou registro desmarcado) vale mais que a sugestão: fechar não pode parecer que apagou.
+    const digitado = reps != null || (semCampoDePeso ? false : emPlacasNaLinha ? placas != null : carga != null);
+    const textoDigitado = semCampoDePeso ? `${reps} reps` : `${emPlacasNaLinha ? (placas != null ? textoDasPlacas(placas) : '—') : carga != null ? textoDaCarga(carga, unidade) : '—'} × ${reps ?? '—'}`;
+    const previa = [digitado ? textoDigitado : sugestaoNaPrevia ? `~${sugestaoNaPrevia}` : null, meta || null].filter(Boolean).join(' · ');
     return (
       <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={`Série ${numero}`} tipo={selos.tipo} previa={previa} aoAbrir={aoAbrir} />
+        {registro?.situacao === 'FALHOU' ? <Texto numerico variante="pequeno" cor={cores.perigo}>Não enviado: {registro.motivo}</Texto> : null}
       </CartaoDaSerie>
     );
   }

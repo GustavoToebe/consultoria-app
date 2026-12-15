@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { Serie } from '../api/tipos';
@@ -43,6 +44,8 @@ export function CartaoSerieDeCardio({
   aoAbrir?: () => void;
 }) {
   const { cores, variante, bordas } = useTema();
+  // Timer correndo: o bloco fica aberto mesmo fora de foco (recolher desmontaria o timer e perderia a contagem e o ✓ do fim).
+  const [timerEmCurso, setTimerEmCurso] = useState(false);
   const c = serie.cardio;
   const pintada = feita ? superficiePintada(cores.sucesso, cores.superficie, variante, cores) : null;
   const [protocolo, ...resto] = c?.modo ? partesDaPrevia(c) : [];
@@ -50,7 +53,7 @@ export function CartaoSerieDeCardio({
   const linhas = c?.modo ? [resto.join(' · ')].filter(Boolean) : linhasDoCardio(c);
   const aquecimento = c ? textoDoAquecimento(c) : null;
   const comTimer = !!c && fasesDoBloco(c).length > 0;
-  if (!feita && !ativa && aoAbrir) {
+  if (!feita && !ativa && !timerEmCurso && aoAbrir) {
     return (
       <CartaoDaSerie testID={`serie-${serie.uid}`} corDoTipo={null} feita={false} ativa={false} compacto>
         <LinhaFechadaDaSerie titulo={titulo ? `Bloco ${numero} · ${titulo}` : `Bloco ${numero}`} tipo={null} previa={linhas[0] ?? (metaDaLinhaDaSerie(serie) || '')} aoAbrir={aoAbrir} />
@@ -77,7 +80,7 @@ export function CartaoSerieDeCardio({
           aoTocar={() => aoMarcar(!feita)}
         />
       </View>
-      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} /> : null}
+      {comTimer && c ? <TimerDoIntervalado cardio={c} numero={numero} feita={feita} aoTerminar={() => aoMarcar(true)} aoMudarEmCurso={setTimerEmCurso} /> : null}
     </View>
   );
 }

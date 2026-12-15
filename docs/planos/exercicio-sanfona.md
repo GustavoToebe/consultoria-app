@@ -19,17 +19,21 @@ Deixar a tela de execução do exercício (`app/src/aluno/ExercicioAluno.tsx` e 
 | D9 | Sufixo "kg"/"reps" | mantido colado ao número (`sufixoColado`, pedido de 02/12); o "reps" é o sufixo da caixa, nunca o placeholder | Claude, a confirmar |
 
 ## Passos
-- [x] 1. Raios, ✓ sem tracejado, chips, `CartaoDaSerie` com `compacto`/`rodape` — commit: a preencher
-- [x] 2. `LinhaDaSerie` em sanfona, `LinhaFechadaDaSerie`, `FaixaDeProgressao`, etapas e cardio — commit: a preencher
-- [x] 3. `BlocoDaCargaDeTrabalho`, `EscolhaDePlacas` (hook `useEscolhaDePlacas`) e topo — commit: a preencher
-- [ ] 4. Jest (`ExercicioAluno.cargas`, `cargaDesconhecida`, `previa`, cardio) — evidência: a preencher
+- [x] 1. Raios, ✓ sem tracejado, chips, `CartaoDaSerie` com `compacto`/`rodape` — commit: 8f61885d2 (+ correções da revisão no commit seguinte)
+- [x] 2. `LinhaDaSerie` em sanfona, `LinhaFechadaDaSerie`, `FaixaDeProgressao`, etapas e cardio — commit: 8f61885d2 (+ correções da revisão no commit seguinte)
+- [x] 3. `BlocoDaCargaDeTrabalho`, `EscolhaDePlacas` (hook `useEscolhaDePlacas`) e topo — commit: 8f61885d2 (+ correções da revisão no commit seguinte)
+- [x] 4. Jest (`ExercicioAluno.cargas`, `cargaDesconhecida`, `previa`, cardio) — evidência: `jest src/aluno src/ui src/dominio` 630 suítes / 11018 testes verdes; typecheck e lint sem erro
 - [ ] 5. e2e (`aluno-layout-exercicio`, `exercicio-aluno`, `zz-aluno-exercicio-redesenho` e correlatos) no GitHub Actions — run: —
 - [ ] 6. Conferir 360/390 px, as 9 paletas, alto contraste, prévia e `emColunas` na tela — evidência: —
 
 ## Fora do escopo
 - Mudar valor de token, tipografia ou peça compartilhada além dos raios dos controles do aluno (`CampoNumericoGrande` e `BotaoDePasso` também aparecem em outras telas do aluno).
 - Série feita de etapas e de cardio continua no cartão cheio (só a pendente fecha).
+- Bloco de cardio com timer em curso não recolhe (o timer vive no cartão); fica aberto junto do bloco em foco.
 
 ## O que ficou para trás
 - O texto visível "Como fazer" virou "Guia" por causa das capturas; confirmar com o Gustavo.
 - O sufixo colado (D9) difere das capturas (sufixo à direita da caixa); confirmar.
+- Revisão independente (15/12): corrigidos timer do cardio, prévia da linha fechada com o digitado e "Não enviado", erro de "só números" ao recolher, desmarcar reabre a série e alvo de 44 px dos chips. Ficam abertos: foco do teclado/leitor ao abrir a série (cai no início da página), dois cartões abertos quando uma série está em "Editando" (decisão de produto contra o D3), etapas parcialmente feitas recolhem sem "1 de 2", "~32 kg" no nome acessível (lido "til"), recuo da faixa âmbar no rodapé a conferir em captura.
+- Verificação visual (360/390 px, temas, 9 paletas, alto contraste, prévia, `emColunas`) não feita: máquina com carga alta; fica para a conferência do Gustavo ou captura posterior.
+- `auditoria-aluno.spec.ts` procurava um texto que já não existia desde 14/12 (quebra anterior a esta frente).
