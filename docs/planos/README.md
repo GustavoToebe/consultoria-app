@@ -414,6 +414,9 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 ## Pendências soltas
 
+- **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
+- **Termos no teste grátis (15/12/2026):** `TesteGratisNoCadastro` manda à Central `termosAceitosEm` = instante do cadastro, mas o aceite real só acontece no primeiro login (PENDENTE DE DECISÃO no código). Responsável: Gustavo.
+
 | Pendência | Quem | Origem |
 | --- | --- | --- |
 | Planos comerciais: "N ativos" por plano (contagem de contratações ativas e filtro da lista de alunos por plano comercial), "Desarquivar" e "Duplicar" plano não existem na API; o redesenho de 15/12 ficou sem eles | Gustavo / Executor (API) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) |

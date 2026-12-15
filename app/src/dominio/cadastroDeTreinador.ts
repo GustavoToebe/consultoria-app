@@ -33,6 +33,19 @@ export const TEXTO_NAO_CHEGOU = DICA_DE_SPAM;
 /** Um pedido novo substitui o anterior (D7): o link do e-mail antigo deixa de valer. */
 export const TEXTO_REENVIADO = 'Link reenviado. Use o e-mail mais recente: o anterior deixou de valer.';
 export const TEXTO_CADASTRO_FECHADO = 'O cadastro de novas consultorias está fechado no momento.';
+
+/** Cadastro fechado (`cadastroAberto` falso ou desconhecido no `GET /publico/configuracao`): convite pelo WhatsApp no lugar do formulário. */
+export const TITULO_CADASTRO_AOS_POUCOS = 'Fale com a gente';
+export const TEXTO_CADASTRO_AOS_POUCOS =
+  'Estamos abrindo o cadastro aos poucos. Fale com a gente para marcar uma demonstração ou começar seus 7 dias grátis.';
+/** A mesma mensagem pronta da landing (`site/index.html`). */
+export const MENSAGEM_DA_DEMONSTRACAO = 'Oi! Quero marcar uma demonstração do Overtraining.';
+const linkDaDemonstracao = (numero: string) => `https://wa.me/${numero}?text=${encodeURIComponent(MENSAGEM_DA_DEMONSTRACAO)}`;
+/** Os cofundadores, os mesmos números públicos da landing. */
+export const CONTATOS_DO_CADASTRO = [
+  { rotulo: 'Falar com o Gustavo', link: linkDaDemonstracao('5545998108716') },
+  { rotulo: 'Falar com o Saraiva', link: linkDaDemonstracao('5516994388112') },
+] as const;
 /** Corpo da tela de link inválido (o título já diz "Link inválido ou vencido", o mesmo texto da API). */
 export const TEXTO_LINK_INVALIDO = 'O link vale por 48 horas e só o mais recente funciona. Faça o cadastro de novo para receber outro.';
 export const TEXTO_SEM_INTERNET = 'Sem conexão. Confira a internet e tente de novo.';

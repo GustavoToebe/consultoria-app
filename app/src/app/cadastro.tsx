@@ -1,17 +1,22 @@
 import { Redirect } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, View, type TextInput } from 'react-native';
+import { Linking, StyleSheet, View, type TextInput } from 'react-native';
 
 import { cadastrarTreinador } from '../api/rotas';
-import { errosDoPedido, TEXTO_NAO_CHEGOU, TEXTO_REENVIADO, textoDoEnvio, textoFixoDoPedido } from '../dominio/cadastroDeTreinador';
+import {
+  CONTATOS_DO_CADASTRO, errosDoPedido, TEXTO_CADASTRO_AOS_POUCOS, TEXTO_NAO_CHEGOU, TEXTO_REENVIADO, textoDoEnvio, textoFixoDoPedido,
+  TITULO_CADASTRO_AOS_POUCOS,
+} from '../dominio/cadastroDeTreinador';
 import { mensagemDaVerificacao, MOTIVO_VERIFICACAO_FALHOU } from '../dominio/verificacaoHumana';
 import { useSessao } from '../sessao/SessaoProvider';
 import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Campo } from '../ui/Campo';
 import { Cartao } from '../ui/Cartao';
-import { Alerta, MensagemErro } from '../ui/Estados';
+import { useAviso } from '../ui/Aviso';
+import { Alerta, Carregando, MensagemErro } from '../ui/Estados';
 import { focarPrimeiroComErro, separarErros, textoDoErro } from '../ui/erros';
+import { IconeWhatsApp } from '../ui/IconeWhatsApp';
 import { LinkTexto } from '../ui/LinkTexto';
 import { BotaoPublico, TelaPublica } from '../ui/TelaPublica';
 import { Texto } from '../ui/Texto';
@@ -22,6 +27,7 @@ import { VerificacaoHumana } from '../ui/VerificacaoHumana';
  * Cadastro de treinador, primeiro passo: nome da consultoria, nome e e-mail, sem senha. A API responde igual exista o e-mail
  * ou não e manda o link `/cadastro-confirmar#codigo=...`; a conta (com as receitas padrão) nasce só na confirmação. Depois do
  * envio a tela diz para abrir o e-mail e oferece reenviar (o pedido novo invalida o link anterior) ou corrigir o e-mail.
+ * Com o cadastro fechado (ou a configuração que não chegou), um convite pelo WhatsApp no lugar do formulário.
  */
 export default function Cadastro() {
   const sessao = useSessao();
@@ -39,6 +45,12 @@ export default function Cadastro() {
 
   if (sessao.situacao === 'autenticado') {
     return <Redirect href="/" />;
+  }
+  if (verificacao.carregando) {
+    return <TelaPublica titulo={TITULO_CADASTRO_AOS_POUCOS}><Carregando /></TelaPublica>;
+  }
+  if (!verificacao.cadastroAberto) {
+    return <ConviteDoCadastro />;
   }
 
   const mudar = (campo: keyof typeof dados) => (valor: string) => setDados((d) => ({ ...d, [campo]: valor }));
@@ -139,6 +151,24 @@ export default function Cadastro() {
         {widget}
         <BotaoPublico rotulo="Enviar link de confirmação" aoTocar={() => void enviar()} carregando={enviando || verificacao.esperandoToken}
           desabilitado={verificacao.falhou} motivo={MOTIVO_VERIFICACAO_FALHOU} />
+      </Cartao>
+      <View style={estilos.links}>
+        <LinkTexto href="/treinador/entrar" texto="Já tenho conta" />
+      </View>
+    </TelaPublica>
+  );
+}
+
+/** Cadastro fechado: os WhatsApps dos cofundadores com a mensagem pronta, abertos fora do app, e o "Já tenho conta". */
+function ConviteDoCadastro() {
+  const { avisar } = useAviso();
+  return (
+    <TelaPublica titulo={TITULO_CADASTRO_AOS_POUCOS} subtitulo={TEXTO_CADASTRO_AOS_POUCOS}>
+      <Cartao>
+        {CONTATOS_DO_CADASTRO.map((c) => (
+          <Botao key={c.rotulo} rotulo={c.rotulo} rotuloAcessivel={`${c.rotulo} pelo WhatsApp`} tipo="secundario" Icone={IconeWhatsApp} cheio
+            aoTocar={() => void Linking.openURL(c.link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'))} />
+        ))}
       </Cartao>
       <View style={estilos.links}>
         <LinkTexto href="/treinador/entrar" texto="Já tenho conta" />

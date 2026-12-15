@@ -112,6 +112,43 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
+    test('com o cadastro fechado, /cadastro mostra o convite pelo WhatsApp no lugar do formulário', async ({ page }, testInfo) => {
+      // Captura o que o app abre fora dele (o Linking da web chama window.open), sem sair da página.
+      await page.addInitScript(() => {
+        (window as unknown as { __abertos: string[][] }).__abertos = [];
+        window.open = ((url?: string | URL, alvo?: string) => {
+          (window as unknown as { __abertos: string[][] }).__abertos.push([String(url), String(alvo)]);
+          return null;
+        }) as typeof window.open;
+      });
+      const { pedidos, errosDaPagina, naoTratadas } = await simularApi(page);
+      await page.goto('/cadastro');
+      await expect(page.getByRole('heading', { level: 1, name: 'Fale com a gente' })).toBeVisible();
+      await expect(page.getByText('Estamos abrindo o cadastro aos poucos. Fale com a gente para marcar uma demonstração ou começar seus 7 dias grátis.')).toBeVisible();
+      await expect(page.getByLabel('Nome da consultoria')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Já tenho conta' })).toHaveAttribute('href', '/treinador/entrar');
+      await page.screenshot({ path: testInfo.outputPath(`cadastro-fechado-${largura}.png`), fullPage: true });
+
+      const texto = encodeURIComponent('Oi! Quero marcar uma demonstração do Overtraining.');
+      await page.getByRole('button', { name: 'Falar com o Gustavo pelo WhatsApp' }).click();
+      await page.getByRole('button', { name: 'Falar com o Saraiva pelo WhatsApp' }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __abertos: string[][] }).__abertos)).toEqual([
+        [`https://wa.me/5545998108716?text=${texto}`, '_blank'],
+        [`https://wa.me/5516994388112?text=${texto}`, '_blank'],
+      ]);
+      expect(pedidos.filter((p) => p.caminho === '/auth/cadastro-treinador')).toHaveLength(0);
+      expect(errosDaPagina).toEqual([]);
+      expect(naoTratadas).toEqual([]);
+    });
+
+    test('com o cadastro aberto, /cadastro mostra o formulário e não o convite', async ({ page }) => {
+      await simularApi(page, ABERTO);
+      await page.goto('/cadastro');
+      await expect(page.getByRole('heading', { level: 1, name: 'Criar conta de treinador' })).toBeVisible();
+      await expect(page.getByLabel('Nome da consultoria')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Falar com o Gustavo pelo WhatsApp' })).toHaveCount(0);
+    });
+
     test('sem cadastro aberto, a entrada do treinador não oferece criar conta', async ({ page }) => {
       await simularApi(page);
       await page.goto('/treinador/entrar');
