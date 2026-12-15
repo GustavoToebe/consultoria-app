@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgTexto } from 'react-native-svg';
 
@@ -102,7 +102,7 @@ const LINHA_B_POR_CIMA = 2;
 export function GraficoLinha({
   pontos, unidade, descricao, semUltimo, faixas, escala, cor, larguraInicial = 0,
   segmentos = 'suaves', semArea, serieB, rotuloA, textoDaDica, faladoDaDica, corDoPonto, legendaDaEscala, destacarUltimo, deslocamentoDoPonto,
-  estiloDaSerieB = 'tracejada', legendaNoTopo,
+  estiloDaSerieB = 'tracejada', legendaNoTopo, aoLadoDaLegenda,
 }: {
   pontos: PontoGrafico[]; unidade: string; descricao: string; semUltimo?: boolean; faixas?: FaixaDoGrafico[];
   /** Cor da série (curva, área e pontos), com contraste de 3:1 sobre a superfície do cartão. Sem ela, a cor do texto. */
@@ -140,8 +140,10 @@ export function GraficoLinha({
    * de o trecho parecer uma linha tracejada só (Histórico do aluno, 04/12).
    */
   estiloDaSerieB?: 'tracejada' | 'quadrado';
-  /** A legenda das duas séries acima do gráfico (padrão: abaixo). */
-  legendaNoTopo?: boolean;
+  /** A legenda das duas séries acima do gráfico (padrão: abaixo); `direita`: no canto superior direito, em linha. */
+  legendaNoTopo?: boolean | 'direita';
+  /** Só com `legendaNoTopo="direita"`: peça pequena (um selo) antes da legenda, na mesma linha. */
+  aoLadoDaLegenda?: ReactNode;
 }) {
   const { cores, fatorTexto } = useTema();
   const linha = cor ?? cores.texto;
@@ -303,7 +305,9 @@ export function GraficoLinha({
 
   return (
     <View onLayout={aoMedir} style={{ gap: espaco(0.5) }}>
-      {legendaNoTopo ? legenda : null}
+      {legendaNoTopo === 'direita' ? (
+        legenda || aoLadoDaLegenda ? <View testID="legenda-do-grafico" style={estilos.topoADireita}>{aoLadoDaLegenda}{legenda}</View> : null
+      ) : legendaNoTopo ? legenda : null}
       {largura > 0 ? (
         <View style={{ position: 'relative', width: w, height: ALTURA }}>
           {/* Só o desenho é a imagem: os pontos ficam fora dela para o leitor de tela e o teclado chegarem neles. */}
@@ -460,6 +464,7 @@ const estilos = StyleSheet.create({
   // A parte pintada (seta e número) fica no peso da primeira linha, como na coluna Variação da lista.
   parteColorida: { fontFamily: fontes.semi },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
+  topoADireita: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', columnGap: espaco(2), rowGap: espaco(0.5) },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(0.5) },
   itemDaLegenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
 });

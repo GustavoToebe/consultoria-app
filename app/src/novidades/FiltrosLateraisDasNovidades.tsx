@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { Check, ChevronDown, ChevronUp } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -21,15 +21,18 @@ export const BUSCA_DAS_NOVIDADES = { rotulo: 'Buscar nas novidades', placeholder
  * cartão, as listas Tipo, Área e "Só não vistas" (esta só com o estado do servidor conhecido), cada opção com quantas
  * novidades traria (`contagensDoFiltro`: a busca e os outros filtros valem, a própria faceta não). Tocar liga; tocar de
  * novo desliga (`aria-pressed`, seleção neutra com ✓, como a "Equipe por perfil"). "Limpar filtros" só com filtro ligado.
- * Quem chama a deixa parada ao rolar (`useFixoAoRolar`, pelo `style`).
+ * Área: `areas` já vem de `areasDoFiltro` (só as com novidade, maior contagem primeiro); com área escondida, `alternarAreas`
+ * põe "Mostrar todas as áreas" embaixo da lista. Quem chama a deixa parada ao rolar (`useFixoAoRolar`, pelo `style`).
  */
-export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, contagens, areas, comNaoVistas, style }: {
+export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, contagens, areas, alternarAreas, comNaoVistas, style }: {
   busca: string;
   aoBuscar: (texto: string) => void;
   filtro: FiltroDasNovidades;
   aoMudar: (filtro: FiltroDasNovidades) => void;
   contagens: ReturnType<typeof contagensDoFiltro>;
   areas: readonly string[];
+  /** Só com área escondida (zero nos filtros de agora): o botão que mostra todas ou só as com novidade. */
+  alternarAreas?: AlternarAreas;
   /** Estado "já vi" conhecido: sem ele a opção "Só não vistas" some (não há o que filtrar). */
   comNaoVistas: boolean;
   style?: StyleProp<ViewStyle>;
@@ -48,7 +51,7 @@ export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, 
                 antes={<View aria-hidden style={[estilos.ponto, { backgroundColor: categoriaDoTipo(t, cores, identificacao).cor }]} />} />
             ))}
           </Grupo>
-          <Grupo titulo="Área">
+          <Grupo titulo="Área" depois={alternarAreas ? <BotaoDasAreas {...alternarAreas} /> : null}>
             {areas.map((a) => (
               <ItemDoFiltro key={a} rotulo={a} total={contagens.areas[a] ?? 0} marcado={filtro.area === a}
                 aoTocar={() => aoMudar({ ...filtro, area: filtro.area === a ? null : a })} />
@@ -70,21 +73,40 @@ export function FiltrosLateraisDasNovidades({ busca, aoBuscar, filtro, aoMudar, 
   );
 }
 
-/** Um grupo de opções: o sobretítulo em caixa alta e a lista (o leitor de tela anuncia "Tipo, lista, 3 itens"). */
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+/** Mostrar todas as áreas (também as com zero nos filtros de agora) ou só as com novidade: estado da tela. */
+export interface AlternarAreas { todas: boolean; aoAlternar: () => void }
+
+/** "Mostrar todas as áreas" ⇄ "Mostrar só com novidades", embaixo da lista de áreas (coluna lateral e painel "Filtros"). */
+export function BotaoDasAreas({ todas, aoAlternar }: AlternarAreas) {
+  return (
+    <Botao rotulo={todas ? 'Mostrar só com novidades' : 'Mostrar todas as áreas'} tipo="fantasma" tamanho="pequeno" Icone={todas ? ChevronUp : ChevronDown}
+      aoTocar={aoAlternar} style={estilos.limpar} />
+  );
+}
+
+/** Um grupo de opções: o sobretítulo em caixa alta e a lista (o leitor de tela anuncia "Tipo, lista, 3 itens"); `depois` fica fora da lista. */
+function Grupo({ titulo, depois, children }: { titulo: string; depois?: ReactNode; children: ReactNode }) {
   return (
     <View role="group" aria-label={titulo} style={estilos.grupo}>
       <Texto variante="secao">{titulo}</Texto>
       <View role="list" style={estilos.lista}>{children}</View>
+      {depois}
     </View>
   );
 }
 
-function ItemDoFiltro({ rotulo, total, marcado, aoTocar, antes }: { rotulo: string; total: number; marcado: boolean; aoTocar: () => void; antes?: ReactNode }) {
+/**
+ * Uma opção do filtro: rótulo, contagem e ✓ quando ligada (`aria-pressed`). `rotuloAcessivel` troca o nome lido ("Filtrar por
+ * área Dieta: 2 neste mês" no "Por área"); sem ele, "Dieta: 2".
+ */
+export function ItemDoFiltro({ rotulo, total, marcado, aoTocar, antes, rotuloAcessivel }: {
+  rotulo: string; total: number; marcado: boolean; aoTocar: () => void; antes?: ReactNode; rotuloAcessivel?: string;
+}) {
   const { cores } = useTema();
   return (
-    <View role="listitem">
-      <Pressable accessibilityRole="button" aria-pressed={marcado} accessibilityLabel={`${rotulo}: ${total}`}
+    // O fio embaixo de cada opção atravessa a coluna: sem ele a lista deixa um vão vertical entre o rótulo e a contagem.
+    <View role="listitem" style={[estilos.divisoria, { borderBottomColor: cores.borda }]}>
+      <Pressable accessibilityRole="button" aria-pressed={marcado} accessibilityLabel={rotuloAcessivel ?? `${rotulo}: ${total}`}
         accessibilityHint={marcado ? 'Tira este filtro.' : 'Mostra só estas novidades.'} onPress={aoTocar}
         style={(estado) => [estilos.item, { borderColor: marcado ? cores.bordaCampo : 'transparent' }, (marcado || sobre(estado)) && { backgroundColor: cores.sobre }]}>
         {antes}
@@ -102,6 +124,7 @@ const estilos = StyleSheet.create({
   // 24 entre os grupos, 8 do sobretítulo à lista: o grupo se lê pelo espaço, sem divisória.
   grupo: { gap: espaco(1) },
   lista: { gap: 2 },
+  divisoria: { borderBottomWidth: StyleSheet.hairlineWidth },
   // Margem negativa (a da "Equipe por perfil"): o texto fica na borda do sobretítulo e o realce sai um pouco para os lados.
   item: {
     minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', gap: espaco(1), borderWidth: 1, borderRadius: RAIO,

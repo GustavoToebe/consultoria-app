@@ -14,7 +14,7 @@ describe('seletorDoCampo', () => {
 
   it('a seção: o título; sem item, o "Novo item" dela', () => {
     expect(seletorDoCampo('secoes[2].titulo')).toEqual({ secao: 2, seletor: '[aria-label="Título da seção 3"]' });
-    expect(seletorDoCampo('secoes[0].itens')).toEqual({ secao: 0, seletor: '[data-testid="novo-item"]' });
+    expect(seletorDoCampo('secoes[0].itens')).toEqual({ secao: 0, seletor: '[data-testid="novo-item"] [role="button"], [data-testid="novo-item"] button' });
   });
 
   it('o que não é campo da tela (identificador) só rola; fora das seções (período), nada', () => {

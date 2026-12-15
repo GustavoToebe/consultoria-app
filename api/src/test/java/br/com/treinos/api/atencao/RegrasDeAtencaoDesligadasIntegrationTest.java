@@ -89,6 +89,10 @@ class RegrasDeAtencaoDesligadasIntegrationTest extends AbstractIntegrationTest {
         JsonNode lista = api.get("/atualizacoes?situacao=PARA_REVISAR&comAtencao=true", treinador, 200);
         assertThat(lista).hasSize(1);
         assertThat(lista.get(0).path("pontosDeAtencao").isNull()).isTrue();
+        // A página também: com a chave desligada os pontos descritos vêm nulos (não vazios), sem tipo nem valor observado.
+        JsonNode pagina = api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&comAtencao=true", treinador, 200).path("itens");
+        assertThat(pagina).hasSize(1);
+        assertThat(pagina.get(0).path("atencao").isNull()).isTrue();
         assertThat(api.get("/atualizacoes/contagens?comAtencao=true", treinador, 200).path("PARA_REVISAR").asLong()).isEqualTo(1);
 
         // LGPD com a chave desligada: o fato gravado antes (quando estava ligada) sai na exportação e "Excluir minha conta" o apaga.

@@ -16,6 +16,8 @@ interface Props {
    * `undefined` quando a dica cuida dele.
    */
   children: (motivoNoBotao: string | undefined) => ReactNode;
+  /** A dica abre acima do botão (o rodapé de uma `Folha`, onde abaixo dele ela seria cortada; 15/12, folha de lesão). */
+  acima?: boolean;
 }
 
 /**
@@ -27,7 +29,7 @@ interface Props {
  * Só na web e com o menu lateral (768 px): abaixo disso não há mouse e o motivo continua escrito sob o botão. Sem animação.
  * shortcut: a dica nasce sempre à direita (abaixo, alinhada à borda direita do botão); passar a ancorar se alguém usar à esquerda.
  */
-export function DicaDoBotao({ rotulo, motivo, children }: Props) {
+export function DicaDoBotao({ rotulo, motivo, children, acima }: Props) {
   const { cores } = useTema();
   const id = useId();
   const { width } = useWindowDimensions();
@@ -71,8 +73,8 @@ export function DicaDoBotao({ rotulo, motivo, children }: Props) {
       <View aria-hidden importantForAccessibility="no-hide-descendants">{children(undefined)}</View>
       <View id={id} style={estilos.oculto}><Texto>{motivo}</Texto></View>
       {aberta ? (
-        <View aria-hidden pointerEvents="box-none" style={estilos.lugarDaDica} testID="dica-do-botao">
-          <View style={estilos.vao}>
+        <View aria-hidden pointerEvents="box-none" style={[estilos.lugarDaDica, acima ? estilos.lugarAcima : estilos.lugarAbaixo]} testID="dica-do-botao">
+          <View style={acima ? estilos.vaoAcima : estilos.vao}>
             <View style={[estilos.dica, { backgroundColor: cores.texto }]}>
               <Texto style={[estilos.textoDaDica, { color: cores.fundo }]}>{motivo}</Texto>
             </View>
@@ -89,8 +91,11 @@ const estilos = StyleSheet.create({
   oculto: { display: 'none' },
   // A caixa larga só dá espaço ao texto (não pega o mouse); o vão é padding da dica, dentro do envoltório: o mouse desce
   // do botão até a dica sem ela fechar.
-  lugarDaDica: { position: 'absolute', top: '100%', right: 0, alignItems: 'flex-end', width: 264 },
+  lugarDaDica: { position: 'absolute', right: 0, alignItems: 'flex-end', width: 264 },
   vao: { paddingTop: espaco(0.5) },
+  lugarAbaixo: { top: '100%' },
+  lugarAcima: { bottom: '100%' },
+  vaoAcima: { paddingBottom: espaco(0.5) },
   dica: { paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), borderRadius: RAIO_CONTROLE, maxWidth: 264 },
   textoDaDica: { fontFamily: fontes.medio, fontSize: 13, lineHeight: 18 },
 });

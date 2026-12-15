@@ -7,9 +7,9 @@ import type { Alimento, AlunoDetalhe, Atualizacao, ConteudoDieta, ConteudoMobili
 import { fixarHoje } from './aluno';
 import { ALUNO, erroApi, MARCA, PERMISSOES_TREINADOR, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { LARGURA_MAXIMA_DAS_COLUNAS } from '../src/treinador/treino/colunasDasSeries';
-import { LARGURA_DA_PREVIA_AO_VIVO, LARGURA_DO_INDICE_COM_RESUMO } from '../src/dominio/colunasDaMobilidade';
+import { itemAbertoEmGrade } from '../src/dominio/colunasDaMobilidade';
 import { PROPORCAO_DA_PRINCIPAL } from '../src/dominio/colunasDaVisaoGeral';
-import { LARGURA_DO_INDICE_DO_EDITOR, LARGURA_DO_RESUMO_DO_TREINO, VAO_ENTRE_COLUNAS } from '../src/dominio/colunasDoEditor';
+import { LARGURA_DA_LISTA_DO_TREINO, LARGURA_DO_RESUMO_DO_TREINO } from '../src/dominio/colunasDoEditor';
 import { BIBLIOTECA, PLANO_ID as TREINO_ID, planoDetalhe } from './editor-inspetor.dados';
 import { estadoFinanceiro, INADIMPLENTE, PAINEL_COM_DADOS, PERMISSOES_FINANCEIRO, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
 
@@ -521,67 +521,75 @@ test('capturas visuais em 1920 px (Automática), 3440 px (Automática) e 3440 px
  * `LARGURA_EDITOR_DE_CAMPOS` (1400), alinhado à esquerda junto da lista; a sobra fica vazia à direita. Abaixo disso nada
  * muda (em 1280 e 1920 com o menu aberto o painel já é menor). No treino, da faixa larga em diante (27/11), a 3ª coluna
  * (Resumo da sessão) vem logo depois do inspetor. A dieta saiu da regra em 25/11: da faixa `larga` em diante, lista |
- * refeição (sem teto) | Total do dia (400 na larga, 460 na ultralarga) preenchem a largura do conteúdo. A mobilidade também
- * saiu (01/12, 05628a1f, D4 de `editores-planejamento-01-12`): as linhas dos itens têm a largura do cartão da seção; só o
- * formulário do item aberto para em 760.
+ * refeição (sem teto) | Total do dia (400 na larga, 460 na ultralarga) preenchem a largura do conteúdo. A mobilidade (14/12)
+ * segue o treino: lista de 300 | item aberto (sem teto) | Resumo de 320 da faixa larga em diante.
  */
 const TETO = 1400 + 2;
 const VAO_DAS_COLUNAS = 16;
+/** A folga do anel de foco da coluna da lista da mobilidade (`FOLGA_DO_FOCO` de `EditorDaMobilidade`). */
+const FOLGA_DO_FOCO = 4;
+/** A coluna do rótulo da `LinhaDoFormulario` (`LARGURA_DO_NOME_DA_LINHA`; o arquivo é .tsx e não entra no Node). */
+const LARGURA_DO_NOME_DA_LINHA = 124;
 
 for (const largura of [1280, 1920, 2400, 2800, 3440]) {
   test(`${largura} px (Automática): painel de campos até 1400 px, à esquerda junto da lista`, async ({ page }) => {
     const { errosDaPagina } = await prepararAmbiente(page, largura, { altura: 1600 });
 
-    // Mobilidade (receita do treino, 30/11): índice "Nesta página" de 260 | 24 | seção (o cartão sem teto) e, da faixa larga
-    // (1920 com o menu aberto) em diante, | 24 | Resumo de 320, a última coluna terminando na borda da linha (Automática enche
-    // a área, sem margem). Dentro do cartão, as linhas dos itens têm a largura dele (01/12, D4: antes paravam em 1184) e o
-    // formulário do item aberto continua parando em 760, à esquerda (correção de 30/11: campos de 1400 px para valores curtos).
+    // Mobilidade na estrutura do treino (14/12): lista dos itens de 300 px | item aberto (sem teto) e, da faixa larga (1920
+    // com o menu aberto) em diante, | Resumo de 320 (`coluna-resumo-mobilidade`), com vãos iguais e a última coluna terminando
+    // na borda da linha (Automática enche a área). A coluna da lista tem a folga do anel de foco (4 px de cada lado, com margem
+    // negativa): a lista visível é a caixa menos essa folga.
     await page.goto(`/treinador/mobilidades/${MOB_ID}/editar`);
     await expect(page.getByTestId('titulo-das-secoes').filter({ hasText: /(^|\D)2 seç/ })).toBeVisible();
     const tresNaMobilidade = largura >= 1920;
-    // Ultralarga (linha >= 2300, plano sem-faixa-vazia-por-dentro-08-12, grupo D): índice + Resumo | seção | prévia do aluno ao vivo.
-    const previaAoVivo = largura >= 2800;
     // O Resumo entra depois da primeira medida da largura: medir antes pegaria as duas colunas.
-    if (previaAoVivo) {
-      await expect(page.getByTestId('coluna-previa-mobilidade').getByTestId('previa-ao-vivo-secao-s1')).toBeVisible();
-      await expect(page.getByTestId('coluna-indice-e-resumo').getByText('Resumo', { exact: true })).toBeVisible();
-      await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
-    } else if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
+    if (tresNaMobilidade) await expect(page.getByTestId('coluna-resumo-mobilidade')).toBeVisible();
     else await expect(page.getByTestId('coluna-resumo-mobilidade')).toHaveCount(0);
+    const colunaDosItens = page.getByTestId('lista-de-itens');
     // Medido de novo a cada tentativa: a linha pode ainda estar assentando.
-    const indiceDaMobilidade = page.getByRole('navigation', { name: 'Índice da mobilidade' });
     await expect(async () => {
-      const colunaDaEsquerda = previaAoVivo ? page.getByTestId('coluna-indice-e-resumo') : indiceDaMobilidade;
-      const lista = await caixa(colunaDaEsquerda);
-      const secao = await caixa(page.locator('#secao-s1'));
-      const linha = await caixa(colunaDaEsquerda.locator('xpath=..'));
-      expect(Math.round(lista.width)).toBe(previaAoVivo ? LARGURA_DO_INDICE_COM_RESUMO : LARGURA_DO_INDICE_DO_EDITOR);
-      if (previaAoVivo) expect(Math.round((await caixa(indiceDaMobilidade)).width)).toBe(LARGURA_DO_INDICE_COM_RESUMO);
-      expect(Math.abs(secao.x - (lista.x + lista.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
-      const colunaDaDireita = previaAoVivo ? 'coluna-previa-mobilidade' : 'coluna-resumo-mobilidade';
-      const ultima = tresNaMobilidade ? await caixa(page.getByTestId(colunaDaDireita)) : secao;
+      const caixaDaLista = await caixa(colunaDosItens);
+      const lista = { x: caixaDaLista.x + FOLGA_DO_FOCO, width: caixaDaLista.width - 2 * FOLGA_DO_FOCO };
+      const item = await caixa(page.getByTestId('item-aberto'));
+      // A linha das colunas: o primeiro ancestral da lista em linha (flex-direction: row).
+      const linha = await colunaDosItens.evaluate((e) => {
+        let a = e.parentElement;
+        while (a && getComputedStyle(a).flexDirection !== 'row') a = a.parentElement;
+        const r = a!.getBoundingClientRect();
+        return { x: r.x, width: r.width };
+      });
+      expect(Math.abs(lista.x - linha.x)).toBeLessThanOrEqual(2);
+      if (tresNaMobilidade) expect(Math.round(lista.width)).toBe(LARGURA_DA_LISTA_DO_TREINO);
+      expect(Math.abs(item.x - (lista.x + lista.width) - VAO_DAS_COLUNAS)).toBeLessThanOrEqual(2);
+      const ultima = tresNaMobilidade ? await caixa(page.getByTestId('coluna-resumo-mobilidade')) : item;
       if (tresNaMobilidade) {
-        expect(Math.round(ultima.width)).toBe(previaAoVivo ? LARGURA_DA_PREVIA_AO_VIVO : LARGURA_DO_RESUMO_DO_TREINO);
-        expect(Math.abs(ultima.x - (secao.x + secao.width) - VAO_ENTRE_COLUNAS)).toBeLessThanOrEqual(2);
+        expect(Math.round(ultima.width)).toBe(LARGURA_DO_RESUMO_DO_TREINO);
+        expect(Math.abs(ultima.x - (item.x + item.width) - VAO_DAS_COLUNAS)).toBeLessThanOrEqual(2);
       }
       expect(Math.abs(ultima.x + ultima.width - (linha.x + linha.width))).toBeLessThanOrEqual(2);
-      // O cartão continua sem teto: em 2800 a seção já passa dos 1400 de antes (a conta: 2800 − menu − recuos − 260 − 320 − 2 vãos).
-      if (largura >= 2800) expect(secao.width).toBeGreaterThan(1400);
-      // As linhas dos itens têm a largura do cartão (01/12, 05628a1f, D4: a sobra vai para as colunas Nome | Prescrição | Vídeo,
-      // sem vão vazio à direita), com o mesmo recuo dos dois lados.
-      const linhaDoItem = await caixa(page.locator('#item-i1'));
-      const [esquerda, direita] = [linhaDoItem.x - secao.x, secao.x + secao.width - (linhaDoItem.x + linhaDoItem.width)];
-      expect(Math.abs(esquerda - direita)).toBeLessThanOrEqual(8);
-      expect(esquerda).toBeLessThanOrEqual(40);
+      // O item aberto continua sem teto: em 2800 já passa dos 1400 (2800 − menu − recuos − 300 − 320 − 2 vãos).
+      if (largura >= 2800) expect(item.width).toBeGreaterThan(1400);
     }).toPass({ timeout: 10_000 });
     await semRolagemHorizontal(page);
     await capturar(page, `${largura}-automatica-mobilidade`);
-    // O item aberto: o bloco tem a largura da lista (a do cartão), mas o formulário (rótulo e campo) para em 760 px, à esquerda.
-    await page.getByRole('button', { name: /^Item 1 de 2: Gato-vaca/ }).click();
-    const campoDoNome = await caixa(page.getByRole('textbox', { name: 'Nome do item 1' }));
-    const itemAberto = await caixa(page.getByTestId('item-aberto'));
-    expect(campoDoNome.x + campoDoNome.width - itemAberto.x).toBeLessThanOrEqual(760 + 27);
-    await semRolagemHorizontal(page);
+    // O formulário do item aberto (11/12) na largura toda do item, com a mesma folga dos dois lados (o rótulo da Observação
+    // começa à mesma distância da borda esquerda em que o campo dela termina da direita), em grade de duas metades
+    // (Nome | Prescrição) quando `itemAbertoEmGrade` diz que cabe na largura do item.
+    const aberto = page.getByTestId('item-aberto');
+    const caixaDoItem = await caixa(aberto);
+    const emGrade = itemAbertoEmGrade(caixaDoItem.width, LARGURA_DO_NOME_DA_LINHA);
+    const observacao = await caixa(aberto.getByRole('textbox', { name: 'Observação do item 1 (opcional)' }));
+    const rotuloDaObservacao = await caixa(aberto.getByRole('group', { name: 'Observação', exact: true }).getByText('Observação', { exact: true }));
+    // Por dentro das bordas do item (a esquerda é a faixa de ação de 6 px, a direita a borda do bloco).
+    const bordas = await aberto.evaluate((e) => ({ esquerda: parseFloat(getComputedStyle(e).borderLeftWidth), direita: parseFloat(getComputedStyle(e).borderRightWidth) }));
+    const [esquerda, direita] = [rotuloDaObservacao.x - caixaDoItem.x - bordas.esquerda, caixaDoItem.x + caixaDoItem.width - bordas.direita - (observacao.x + observacao.width)];
+    expect(Math.abs(esquerda - direita), `folga ${esquerda} | ${direita}`).toBeLessThanOrEqual(2);
+    // Soft (falha hoje da faixa larga em diante: `EditorDaMobilidade` passa `larguraDaLista={null}` e a grade nunca monta; ver o
+    // relatório), para a dieta e o treino abaixo ainda serem medidos.
+    await expect.soft(aberto.getByTestId('linha-nome-e-prescricao'), `grade em ${caixaDoItem.width} px de item`).toHaveCount(emGrade ? 1 : 0);
+    const nome = await caixa(aberto.getByRole('textbox', { name: 'Nome do item 1' }));
+    if (emGrade) expect.soft(nome.x + nome.width).toBeLessThan(caixaDoItem.x + caixaDoItem.width / 2);
+    else expect(Math.abs(nome.x + nome.width - (observacao.x + observacao.width))).toBeLessThanOrEqual(2);
 
     // Dieta (25/11): da faixa larga (1920 com o menu aberto) em diante, lista | refeição (sem teto) | Total do dia (400 na
     // larga, 460 na ultralarga), as três até a borda direita do conteúdo; em 1280 nada muda (total em faixa cheia acima).

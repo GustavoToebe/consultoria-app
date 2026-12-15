@@ -1,17 +1,20 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
 import { podeAcessarTela } from '../../dominio/permissoes';
 import { GuardaDePermissao } from '../../ui/Permitido';
+import { useAviso } from '../../ui/Aviso';
+import { TelaTesteEncerrado } from '../../treinador/conta/TelaTesteEncerrado';
 import { GuardaDePapel } from '../../ui/GuardaDePapel';
 import { BotaoDaBusca, ProvedorDaBuscaGlobal } from '../../ui/BuscaGlobal';
 import { CartaoDoUsuario } from '../../ui/CartaoDoUsuario';
@@ -42,6 +45,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: House, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
   { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ContactRound },
   { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ClipboardCheck, soLateral: true },
+  { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: UserX, soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
   { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
@@ -75,8 +79,35 @@ function SemInicio() {
   return destino?<Redirect href={destino as never} />:null;
 }
 
+/**
+ * Teste encerrado (Administrador; `GET /eu` com `bloqueio`): a API só abre o `/eu` e a Minha conta, então nada do menu monta
+ * (painel, interessados, novidades, lembretes, push, busca). Toda tela do treinador vira a de bloqueio, menos a Minha conta,
+ * que abre sem menu para assinar. Quando o `/eu` volta sem o bloqueio, o app inteiro volta e avisa.
+ */
 export default function LayoutTreinador() {
-  const {pode,relerAoTrocarDeTela,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair}=useSessao();const caminho=usePathname();
+  const {relerAoTrocarDeTela,testeEncerrado,usuario}=useSessao();const caminho=usePathname();
+  const {avisar}=useAviso();
+  // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
+  // 10 s e nunca offline. No teste encerrado o menu não monta, então esta é a releitura que tira o bloqueio depois de pagar,
+  // sem recarregar; com o menu montado, a do `LayoutComMenu` basta.
+  useEffect(()=>{if(testeEncerrado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,testeEncerrado]);
+  const estavaBloqueado=useRef(testeEncerrado);
+  useEffect(()=>{
+    if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
+    estavaBloqueado.current=testeEncerrado;
+  },[testeEncerrado,usuario,avisar]);
+  if(testeEncerrado) return <Navigator><GuardaDePapel papel="TREINADOR"><AreaDoTesteEncerrado /></GuardaDePapel></Navigator>;
+  return <LayoutComMenu />;
+}
+
+/** Decide pela rota do navegador, não pelo endereço: no voltar o endereço muda um quadro depois e a tela de trás montaria (e chamaria a API). */
+function AreaDoTesteEncerrado() {
+  const {state}=Navigator.useContext();
+  return state.routes[state.index]?.name==='minha-conta' ? <GuardaDePermissao><Slot /></GuardaDePermissao> : <TelaTesteEncerrado />;
+}
+
+function LayoutComMenu() {
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
@@ -87,8 +118,10 @@ export default function LayoutTreinador() {
   // que mudam os números buscam na hora.
   const verAtualizacoes=pode('PAINEL_VER')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
   const verInscricoes=pode('INSCRICAO_LER');
-  const verContadores=verAtualizacoes||verInscricoes;
-  const contadores=useContadoresDoMenu(verContadores,usuario?.id);
+  const verSemRegistro=pode('PAINEL_VER')&&pode('REGISTRO_LER')&&pode('ALUNO_LER');
+  const verContadores=verAtualizacoes||verInscricoes||verSemRegistro;
+  // O selo do "Sem registro" usa o escopo padrão do perfil e os dias da preferência: o mesmo número que a tela abre.
+  const contadores=useContadoresDoMenu(verContadores,usuario?.id,!perfilEquipe?.acessoTotal,preferencias.diasSemRegistro);
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou. Os contadores
   // revalidam junto, com piso de 15 s.
@@ -96,6 +129,7 @@ export default function LayoutTreinador() {
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado (nulo), nada aparece.
   const paraRevisar=verAtualizacoes?contadores?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?contadores?.inscricoesNovas??0:0;
+  const semRegistro=verSemRegistro?contadores?.semRegistro??0:0;
   const pontoAtualizacoes=paraRevisar>0;
   const pontoInteressados=inscricoesNovas>0;
   // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
@@ -104,6 +138,7 @@ export default function LayoutTreinador() {
   const comPontos=(i:ItemMenu):ItemMenu=>{
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
+    if(i.caminho==='/treinador/sem-registro') return {...i,ponto:semRegistro>0,contagem:{numero:semRegistro,descricao:semRegistro===1?'aluno sem registro':'alunos sem registro'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
     // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
     if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};

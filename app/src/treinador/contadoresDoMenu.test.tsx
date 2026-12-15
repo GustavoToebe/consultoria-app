@@ -56,7 +56,7 @@ async function emSeguida(fazer: () => void) {
 it('guarda na chave da conta e, na volta ao app, só busca de novo depois do piso de 15 s', async () => {
   const raiz = await montar('u1');
   expect(contadoresDoMenu).toHaveBeenCalledTimes(1);
-  expect(lerDaSessao('contadoresDoMenu:u1')).toEqual({ atualizacoesParaRevisar: 2, inscricoesNovas: 1 });
+  expect(lerDaSessao('contadoresDoMenu:u1:todos:7')).toEqual({ atualizacoesParaRevisar: 2, inscricoesNovas: 1 });
 
   agora += 10_000;
   await emSeguida(() => aoMudar?.('active'));

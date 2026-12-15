@@ -38,6 +38,7 @@ const CATALOGO: readonly Omit<TelaDoCatalogo, 'secao'>[] = [
   { id: 'inicio', rotulo: 'Início', href: '/treinador', palavras: ['painel', 'resumo', 'home'], permissao: null },
   { id: 'alunos', rotulo: 'Alunos', href: '/treinador/alunos', palavras: ['clientes', 'lista', 'ficha', 'cadastro'], permissao: null },
   { id: 'atualizacoes', rotulo: 'Atualizações', href: '/treinador/atualizacoes', palavras: ['check-in', 'checkin', 'revisar', 'feedback', 'atraso'], permissao: null },
+  { id: 'sem-registro', rotulo: 'Sem registro', href: '/treinador/sem-registro', palavras: ['parou', 'sumiu', 'sumico', 'parados', 'sem treino', 'faltando', 'lembrete', 'whatsapp', 'voltaram'], permissao: null },
   { id: 'agenda', rotulo: 'Agenda', href: '/treinador/agenda', palavras: ['semana', 'calendario', 'proximas', 'vencem', 'dias', 'prazos', 'compromissos', 'consultas', 'retornos', 'horarios', 'presencial', 'mes', 'ano', 'eventos', 'agendas'], permissao: null },
   { id: 'comunidade', rotulo: 'Comunidade', href: '/treinador/comunidade', palavras: ['mural', 'auloes', 'aulas', 'videos', 'comunidade'], permissao: null },
   { id: 'satisfacao', rotulo: 'Satisfação', href: '/treinador/satisfacao', palavras: ['nps', 'pesquisa', 'avaliacao', 'nota', 'opiniao', 'feedback', 'promotores', 'detratores', 'satisfeito', 'reclamacao'], permissao: null },
@@ -256,6 +257,7 @@ export function atalhosPadrao(permitidas: readonly TelaDoCatalogo[]): TelaDoCata
  */
 const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/atualizacoes', '/treinador'],
+  ['/treinador/sem-registro', '/treinador'],
   ['/treinador/agenda', '/treinador'],
   ['/treinador/numeros', '/treinador'],
   ['/treinador/financeiro', '/treinador/perfil'],

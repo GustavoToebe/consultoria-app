@@ -10,16 +10,16 @@ describe('listaDeTags', () => {
     expect(nomes(ordenarTags([t('Retorno'), t('água'), t('Avançado'), t('Online'), t('Agua')]))).toEqual(['Agua', 'água', 'Avançado', 'Online', 'Retorno']);
   });
 
-  it('a busca só aparece com mais de 12 tags', () => {
-    expect(mostrarBuscaDasTags(12)).toBe(false);
-    expect(mostrarBuscaDasTags(13)).toBe(true);
+  it('a busca só aparece com mais de 10 tags', () => {
+    expect(mostrarBuscaDasTags(10)).toBe(false);
+    expect(mostrarBuscaDasTags(11)).toBe(true);
   });
 
-  it('filtra sem acento nem caixa só com a busca à vista; com 12 ou menos ignora o texto', () => {
+  it('filtra sem acento nem caixa só com a busca à vista; com 10 ou menos ignora o texto', () => {
     const muitas = [t('Avançado'), t('Online'), ...Array.from({ length: 11 }, (_, i) => t(`Grupo ${i + 1}`))];
     expect(nomes(tagsDaLista(muitas, 'AVANC'))).toEqual(['Avançado']);
     expect(nomes(tagsDaLista(muitas, '  '))).toHaveLength(13);
-    expect(nomes(tagsDaLista(muitas.slice(0, 12), 'avanc'))).toHaveLength(12);
+    expect(nomes(tagsDaLista(muitas.slice(0, 10), 'avanc'))).toHaveLength(10);
   });
 
   it('mais usadas: mais alunos primeiro, empate pelo nome, sem as de nenhum aluno, até 5', () => {

@@ -342,6 +342,16 @@ public final class ApiDeTeste {
     }
 
     /** Cria o plano, salva o conteúdo no rascunho e publica. Devolve o detalhe publicado. */
+    /**
+     * Publica um treino e o recua {@code dias} dias no banco ("Sem registro": quem nunca registrou conta os dias desde o primeiro
+     * treino publicado, 14/12). A versão é imutável na JPA; o recuo é só um {@code update} de teste.
+     */
+    public void publicarTreinoHa(JsonNode treinador, UUID alunoId, int dias, org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
+        publicarTreino(treinador, alunoId, treino().conteudo());
+        jdbc.update("update plano_treino_versao set publicado_em = publicado_em - make_interval(days => ?) "
+                + "where plano_id in (select id from plano_treino where aluno_id = ?)", dias, alunoId);
+    }
+
     public JsonNode publicarTreino(JsonNode treinador, UUID alunoId, ConteudoTreino conteudo) throws Exception {
         JsonNode plano = post("/alunos/" + alunoId + "/planos-treino", treinador, Map.of("titulo", "Plano de teste"), 200);
         String id = plano.get("plano").get("id").asString();

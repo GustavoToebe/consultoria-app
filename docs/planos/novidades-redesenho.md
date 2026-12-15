@@ -1,6 +1,6 @@
 # Novidades: página e janela de entrada redesenhadas
 
-Situação: Em andamento (PR 283) · Onde: branch `front/novidades-redesenho` (PR a abrir) · Atualizado: 14/12/2026
+Situação: Em andamento (PR 283 mesclado; grade larga na branch front/novidades-grade-larga) · Onde: main (PR 283) e branch `front/novidades-grade-larga` · Atualizado: 14/12/2026
 
 ## Objetivo
 A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tempo por mês e dia, cartões com "Ler mais") e a janela de entrada mostra uma novidade por vez. Nenhuma regra muda: o que conta como vista, "Lembrar amanhã" (antigo "Ver amanhã"), "Entendi" (antigo "Já vi") e os filtros seguem como eram. Inclui a correção das aspas com barra (`\"`) no leitor das novidades (PR 282, já em produção).
@@ -12,6 +12,8 @@ A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tem
 | 2 | "Neste mês" | mês do calendário de Brasília; tocar num número aplica só o filtro de tipo (o feed segue com todos os meses) | leitura literal do pedido |
 | 3 | "Só não vistas" | usa uma foto dos ids não vistos ao ligar, para a lista não encolher ao rolar | Claude |
 | 4 | Cor dos tipos | Novidade azul, Melhoria violeta (identificação), Correção verde (`sucesso`) | pedido do Gustavo |
+| 6 | Colunas da grade | cartão de no mínimo 500 px, até 4 colunas (3440 dá 4); sem teto de 720, o texto do corpo segue em 72ch | Claude (o pedido dizia 520 a 720 e 3 colunas) |
+| 7 | Áreas | lista fixa `AREAS_DAS_NOVIDADES`; forma única, ex.: "Treino", nunca "Treinos" | pedido do Gustavo |
 | 5 | Selo "N destaques" da janela | em `acaoNoTopo` da Folha, para o nome do diálogo continuar "O que há de novo" | Claude |
 
 ## Passos
@@ -19,7 +21,8 @@ A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tem
 - [x] 2. Regras puras (`regras.ts`, `coresDoTipo.ts`, `regrasDaJanela.ts`) e jest
 - [x] 3. Página e janela, e2e escritos (`novidades.spec.ts`, `novidades-janela.spec.ts`) — typecheck, eslint e jest ✅
 - [x] 4. e2e das Novidades (`novidades`, `novidades-janela`) e guarda `sem-faixa-vazia` nas rotas de Novidades (1280 a 3440): 39 passaram; 1 falhou por premissa errada do teste ("Marcar todas" fica desligado quando tudo já foi visto, regra de sempre), corrigido e coberto por teste novo; reexecutados e verdes
-- [ ] 5. PR, CI verde, merge, deploy
+- [x] 5. PR 283, CI verde, merge (`58858009`), deploy 49441000352
+- [ ] 6. Grade larga (15/12): a página usa a largura toda (filtros 260 | grade de 1 a 4 colunas | resumo 280), data no cabeçalho do cartão, áreas só com itens + "Mostrar todas as áreas", lista fixa de áreas validada no teste dos arquivos, "Treinos" → "Treino". Guarda `sem-faixa-vazia` sem exceção nas 5 larguras: verde. Falta o PR e o deploy.
 
 ## Fora do escopo
 - Imagem no corpo: o `markdown.ts` não aceita imagem de propósito; só vídeo.
