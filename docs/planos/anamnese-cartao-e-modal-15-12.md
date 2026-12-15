@@ -10,8 +10,8 @@ por anamnese com selo, ações e seta) e o modal da anamnese aguardando ganha se
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | "Aguardando o aluno" na equipe | âmbar (antes neutro pela D2 de 4.5); o aluno não muda | Gustavo, 15/12 |
-| D2 | Selos dos outros estados | "Para revisar" âmbar (ENVIADA, ação da equipe, sem mudança); "Respondida em dd/mm" verde (REVISADA); "Dispensada" neutro | sessão, a confirmar |
+| D1 | "Aguardando o aluno" na equipe | neutro (D2 de 4.5 mantida: âmbar é "a equipe precisa agir"); ficou âmbar só no `579f60b6` e voltou | Gustavo, 15/12 |
+| D2 | Selos dos outros estados | "Para revisar" âmbar (ENVIADA); "Respondida em dd/mm" verde (REVISADA); "Dispensada" neutro | Gustavo, 15/12 |
 | D3 | Copiar e WhatsApp | toast "Link novo gerado · o anterior deixou de valer"; a folha do link só abre quando a cópia falha ou no WhatsApp da web (o navegador barra a janela depois da espera) | sessão |
 | D4 | Prazo do link e "aberta pelo aluno" | não entram: não existem no código (o link vale enquanto a anamnese aguarda) | sessão |
 | D5 | Selos do modal | na faixa do título, pelo `acaoNoTopo` da `Folha` (sem mudar peça de `ui/`) | sessão |

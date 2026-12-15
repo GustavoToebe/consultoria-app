@@ -226,7 +226,8 @@ export function CartaoRefeicao(p: Props) {
   const semValorA = itensSemValorNoTotal([r]);
   const subtotal = opcaoA && totalA ? (
     <View style={estilos.subtotalComChip}>
-      <View role="group" aria-label={rotuloDoSubtotal}>
+      {/* Encolhe na linha do chip: estreito (390), os valores quebram dentro dela em vez de vazar do cabeçalho. */}
+      <View role="group" aria-label={rotuloDoSubtotal} style={estilos.encolhe}>
         <TotalParaLeitor rotulo={rotuloDoSubtotal} totais={totalA} />
         <View aria-hidden style={estilos.subtotal}>
           {varias ? <Texto variante="pequeno">{nomeDaOpcao(opcaoA.rotulo)}:</Texto> : null}

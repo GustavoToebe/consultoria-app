@@ -7,7 +7,8 @@ import { Texto } from '../../ui/Texto';
 
 /**
  * O `Interruptor` de `ui/Campos`, com estado desabilitado e o motivo escrito abaixo (e no leitor de tela). Local da
- * vitrine porque a peça compartilhada ainda não tem desabilitado (sugestão para o design system).
+ * vitrine porque a peça compartilhada ainda não tem desabilitado (sugestão para o design system); também na Equipe e nos
+ * Interessados.
  */
 export function InterruptorComMotivo({ rotulo, valor, aoMudar, ajuda, desabilitado, motivo, testID }: {
   rotulo: string;
@@ -28,10 +29,9 @@ export function InterruptorComMotivo({ rotulo, valor, aoMudar, ajuda, desabilita
         {ajuda ? <Texto variante="pequeno">{ajuda}</Texto> : null}
         {explicacao ? <Texto variante="pequeno">{explicacao}</Texto> : null}
       </Pressable>
-      <View style={desabilitado ? estilos.apagado : undefined}>
-        <Switch checked={valor} onCheckedChange={aoMudar} disabled={desabilitado} accessibilityLabel={rotulo}
-          accessibilityHint={explicacao} testID={testID} />
-      </View>
+      {/* Desabilitado: o próprio Switch fica no cinza único (`ui/interruptor`), sem opacidade (regra do design, 15/12). */}
+      <Switch checked={valor} onCheckedChange={aoMudar} disabled={desabilitado} accessibilityLabel={rotulo}
+        accessibilityHint={explicacao} testID={testID} />
     </View>
   );
 }
@@ -39,5 +39,4 @@ export function InterruptorComMotivo({ rotulo, valor, aoMudar, ajuda, desabilita
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 2 },
-  apagado: { opacity: 0.5 },
 });

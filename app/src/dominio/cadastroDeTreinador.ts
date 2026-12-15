@@ -17,7 +17,7 @@ export function errosDoPedido(d: PedidoDeCadastro): Partial<Record<keyof PedidoD
   if (!d.nome.trim()) erros.nome = 'Informe seu nome.';
   const email = d.email.trim();
   if (!email) erros.email = 'Informe o e-mail.';
-  else if (email.length > 254 || !emailValido(email)) erros.email = 'Informe um e-mail válido, como nome@exemplo.com.';
+  else if (email.length > 200 || !emailValido(email)) erros.email = 'Informe um e-mail válido, como nome@exemplo.com.';
   return erros;
 }
 

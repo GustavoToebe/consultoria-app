@@ -9,13 +9,13 @@ import { codigoDoFragmento } from './linkDeConvite';
 import { ROTULO_DO_SEXO, sexoDoCampo } from './sexo';
 
 /**
- * Regras de apresentação da anamnese (a decisão é sempre da API). Cor pela seção 4.5: âmbar para o que está em aberto (o
- * aluno responder, o treinador revisar e, desde 15/12 por pedido do Gustavo, "Aguardando o aluno" na equipe, que antes era
- * cinza pela D2), cinza para "Enviada · aguardando revisão" no aluno e para a dispensada, verde = revisada.
+ * Regras de apresentação da anamnese (a decisão é sempre da API). Cor pela seção 4.5 (D2, reconfirmada pelo Gustavo em
+ * 15/12): âmbar só para quem precisa agir (o aluno responder, o treinador revisar), cinza para quem espera ("Enviada ·
+ * aguardando revisão" no aluno, "Aguardando o aluno" no treinador) e para a dispensada, verde = revisada.
  */
 export function seloDaAnamnese(situacao: SituacaoAnamnese, paraAluno = false): { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' } {
   switch (situacao) {
-    case 'PENDENTE': return paraAluno ? { texto: 'Para responder', tipo: 'atencao' } : { texto: 'Aguardando o aluno', tipo: 'atencao' };
+    case 'PENDENTE': return paraAluno ? { texto: 'Para responder', tipo: 'atencao' } : { texto: 'Aguardando o aluno', tipo: 'neutro' };
     case 'ENVIADA': return paraAluno ? { texto: 'Enviada · aguardando revisão', tipo: 'neutro' } : { texto: 'Para revisar', tipo: 'atencao' };
     case 'REVISADA': return { texto: 'Revisada', tipo: 'sucesso' };
     case 'DISPENSADA': return { texto: 'Dispensada', tipo: 'neutro' };
@@ -41,7 +41,7 @@ export function linhaDeEnvio(a: Pick<AnamneseResumo, 'atribuidaEm' | 'questionar
 }
 
 /**
- * Selo da linha na ficha (15/12): "Aguardando o aluno" âmbar, "Para revisar" âmbar (a equipe precisa revisar), "Respondida
+ * Selo da linha na ficha (15/12): "Aguardando o aluno" cinza, "Para revisar" âmbar (a equipe precisa revisar), "Respondida
  * em dd/mm" verde depois de revisada e "Dispensada" cinza. O detalhe (quem revisou, quando) fica no modal.
  */
 export function seloNaFicha(a: Pick<AnamneseResumo, 'situacao' | 'enviadaEm'>): { texto: string; tipo: 'sucesso' | 'atencao' | 'neutro' } {

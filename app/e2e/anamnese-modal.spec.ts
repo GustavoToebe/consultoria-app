@@ -62,7 +62,7 @@ for (const largura of [390, 1280]) {
   test(`modal da aguardando: selos, lista com ícones, ações com o aviso, o que foi enviado e a linha do tempo (${largura} px)`, async ({ page }) => {
     const { api, modal } = await abrirModal(page, largura, '(11) 98765-4321');
 
-    // Cabeçalho: selos na faixa do título ("Aguardando o aluno" âmbar e "v1" neutro) e quem enviou, embaixo.
+    // Cabeçalho: selos na faixa do título ("Aguardando o aluno" e "v1", os dois neutros) e quem enviou, embaixo.
     const selos = modal.getByTestId('selos-da-anamnese');
     await expect(selos.getByText('Aguardando o aluno', { exact: true })).toBeVisible();
     await expect(selos.getByText('v1', { exact: true })).toBeVisible();
