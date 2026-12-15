@@ -22,10 +22,13 @@ import { GraficoLinha } from '../ui/GraficoLinha';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Tabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Datas mostradas antes de "Ver todas". */
 const DATAS_RECENTES = 6;
+
+/** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
+export const chaveEBuscaDaEvolucaoDasRespostas = (alunoId: string) => [`evolucao-respostas:${alunoId}`, () => evolucaoRespostasDoAluno(alunoId)] as const;
 
 /**
  * Evolução das respostas numéricas (NOTA e NUMERO) das atualizações enviadas: uma pergunta por vez, gráfico com 2
@@ -40,7 +43,7 @@ export function CartaoEvolucaoRespostas({ alunoId, esticar }: {
 }) {
   const { preferencias } = useTema();
   const azul = useDestaques().azul.cor;
-  const { dados, erro, carregando, recarregar } = useCarregar(`evolucao-respostas:${alunoId}`, () => evolucaoRespostasDoAluno(alunoId));
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(...chaveEBuscaDaEvolucaoDasRespostas(alunoId));
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [todas, setTodas] = useState(false);
   const series = dados?.series ?? [];

@@ -13,8 +13,8 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { GraficoDaAgua } from './GraficoDaAgua';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /**
  * Água na ficha (docs/planos/agua-do-aluno.md; 24/11): a linha "● Registrou 5 de 7 dias · média 1,5 L por dia · meta 3,0 L"
@@ -24,20 +24,31 @@ import { GraficoDaAgua } from './GraficoDaAgua';
  * dia que chegou à meta leva o ✓ (27/11, pedido do Gustavo); o resto só mostra, sem frase de "não cumpriu". Quem renderiza
  * já checou `REGISTRO_LER` e `ALUNO_SENSIVEL_LER` (dado de dieta); a meta só vem com `DIETA_LER` (`comDieta`).
  */
+/** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha, `preCarregarDaFicha`). */
+export function consultaDaAgua(alunoId: string, comDieta: boolean) {
+  const hoje = hojeDoCiclo();
+  return {
+    hoje,
+    chave: `agua:${alunoId}:${hoje}:${comDieta}`,
+    buscar: async () => {
+      const [registros, meta] = await Promise.all([
+        aguaDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS_DA_AGUA - 1)), hoje),
+        comDieta ? metaDaDietaEmUso(alunoId) : Promise.resolve(undefined),
+      ]);
+      return { dias: ultimosDiasDeAgua(registros, hoje), meta };
+    },
+  };
+}
+
 export function CartaoAgua({ alunoId, comDieta, esticar = true }: {
   alunoId: string; comDieta: boolean;
   /** Cresce até a base de quem o contém (a linha das contagens, ou o fim de uma pilha da ficha); `false` no meio de uma pilha. */
   esticar?: boolean;
 }) {
-  const hoje = hojeDoCiclo();
   const { identificacao } = useTema();
-  const { dados, erro, recarregar } = useCarregar(`agua:${alunoId}:${hoje}:${comDieta}`, async () => {
-    const [registros, meta] = await Promise.all([
-      aguaDoAlunoParaTreinador(alunoId, somarDias(hoje, -(DIAS_DA_AGUA - 1)), hoje),
-      comDieta ? metaDaDietaEmUso(alunoId) : Promise.resolve(undefined),
-    ]);
-    return { dias: ultimosDiasDeAgua(registros, hoje), meta };
-  });
+  const consulta = consultaDaAgua(alunoId, comDieta);
+  const hoje = consulta.hoje;
+  const { dados, erro, recarregar } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   const meta = dados ? (typeof dados.meta === 'number' ? dados.meta : null) : null;
   const semRegistro = !!dados && dados.dias.every((d) => d.aguaMl === null);
   // Só diz o que a dieta tem; nunca "não cumpriu" (sem marcação não é meta perdida).

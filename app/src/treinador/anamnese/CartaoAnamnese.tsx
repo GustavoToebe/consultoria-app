@@ -31,6 +31,7 @@ import { AcoesDoLink } from './AcoesDoLink';
 import { PainelDispensarAnamnese } from './DispensarAnamnese';
 import { FolhaDaAnamnese } from './FolhaDaAnamnese';
 import { copiarLink, PainelDoLink, type ContatoDoAluno } from './LinkDaAnamnese';
+import { useCarregarDaFicha } from '../cacheDaFicha';
 
 /**
  * Cartão "Anamnese" da ficha do aluno (`ANAMNESE_LER`; a rota também exige `ALUNO_SENSIVEL_LER`). Mostra as anamneses
@@ -50,7 +51,7 @@ export function CartaoAnamnese({ alunoId, anonimizado, aoMudarCadastro, aluno, e
 }) {
   const { pode, marca } = useSessao();
   const { avisar } = useAviso();
-  const lista = useCarregar(`anamneses:${alunoId}`, () => anamnesesDoAluno(alunoId));
+  const lista = useCarregarDaFicha(`anamneses:${alunoId}`, () => anamnesesDoAluno(alunoId));
   const [enviar, setEnviar] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
   // Link renovado de uma anamnese aguardando resposta (só nesta folha; fechou, sumiu).

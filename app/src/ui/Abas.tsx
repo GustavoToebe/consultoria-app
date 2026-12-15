@@ -47,6 +47,8 @@ interface Props<T extends string> {
   children?: ReactNode;
   /** Vão entre a faixa das abas e o painel e entre os filhos do painel (padrão 12; numa `Tela`, o vão dela, 24). */
   vao?: number;
+  /** O mouse ou o foco chegou a uma aba (sem selecioná-la): quem usa pode adiantar o que ela vai mostrar. */
+  aoApontar?: (valor: T) => void;
 }
 
 const WEB = Platform.OS === 'web';
@@ -60,7 +62,7 @@ const TEXTO_DO_PROBLEMA = { perigo: 'com problema a corrigir', atencao: 'com avi
  * link uma aba do fim (`?aba=`), ao voltar, ou ao tocar numa aba meio escondida. Na web a aba seleciona no CLIQUE (a faixa
  * impede o mousedown, para arrastar sem trocar de aba). Alvo de 44 px.
  */
-export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, ativacao = 'automatica', children, vao = espaco(1.5) }: Props<T>) {
+export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, ativacao = 'automatica', children, vao = espaco(1.5), aoApontar }: Props<T>) {
   const { cores } = useTema();
   const daArea = useFundoDaArea();
   const cor = fundo ?? daArea;
@@ -125,6 +127,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
                 accessibilityState={{ selected: sel }}
                 {...semPainel}
                 {...(WEB ? { onPress: (e: GestureResponderEvent) => selecionarNoClique(e, a.valor) } : null)}
+                {...(aoApontar ? { onHoverIn: () => aoApontar(a.valor), onFocus: () => aoApontar(a.valor) } : null)}
                 onLayout={(e: LayoutChangeEvent) => {
                   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
                   caixas.current[a.valor] = { x: e.nativeEvent.layout.x + FOLGA_DO_ANEL, largura: e.nativeEvent.layout.width };

@@ -37,7 +37,7 @@ import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { Texto } from '../ui/Texto';
 import { useDestaques } from '../ui/NumeroDeDestaque';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 const LINHAS_INICIAIS = 12;
 /** Data | Peso | vs. anterior cabem a partir daqui (celular de 360 px com texto ampliado); abaixo, cartões. */
@@ -62,8 +62,8 @@ export function CartaoPeso({ alunoId, style }: { alunoId?: string; style?: Style
   const daEquipe = alunoId !== undefined;
   const ciclo = useCicloNoPeso(alunoId);
   const { pode } = useSessao();
-  const { dados, erro, carregando, recarregar, definir } = useCarregar(daEquipe ? `peso:${alunoId}` : 'pesos-aluno',
-    () => (daEquipe ? pesosDoAluno(alunoId) : pesosAluno()));
+  const { dados, erro, carregando, recarregar, definir } = useCarregarDaFicha(daEquipe ? `peso:${alunoId}` : 'pesos-aluno',
+    () => (daEquipe ? pesosDoAluno(alunoId) : pesosAluno()), daEquipe);
   const podeGravar = daEquipe && pode('ALUNO_SENSIVEL_ALTERAR');
   // No Histórico, sem internet fica a frase curta dos outros cartões (o peso não é guardado no aparelho).
   const semConexao = !daEquipe && erro instanceof ErroApi && erro.semConexao;

@@ -12,14 +12,14 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /**
  * Última medição no Resumo (só monta com `ALUNO_SENSIVEL_LER`; guia de 11/11, pág. 31): o último peso com a data em que
  * foi registrado, nunca "peso atual", e o caminho para a Evolução. Sem gráfico: o gráfico mora na aba Evolução.
  */
 export function UltimaMedicao({ alunoId, aoVerEvolucao }: { alunoId: string; aoVerEvolucao: (() => void) | null }) {
-  const pesos = useCarregar(`resumo-peso:${alunoId}`, () => pesosDoAluno(alunoId));
+  const pesos = useCarregarDaFicha(`peso:${alunoId}`, () => pesosDoAluno(alunoId));
   const ultimo = pesos.dados ? ultimoPeso(pesos.dados) : null;
   return (
     // `preencher`: esticado ao lado da Atividade recente (três colunas), o peso fica no topo e o "Ver evolução" no pé (15/12).
@@ -48,7 +48,7 @@ export function UltimaMedicao({ alunoId, aoVerEvolucao }: { alunoId: string; aoV
  */
 export function AvisoDeLesoesNoResumo({ alunoId, aoVerLesoes }: { alunoId: string; aoVerLesoes: () => void }) {
   const { cores } = useTema();
-  const lesoes = useCarregar(`resumo-lesoes:${alunoId}`, () => listarLesoes(alunoId));
+  const lesoes = useCarregarDaFicha(`lesoes:${alunoId}`, () => listarLesoes(alunoId));
   const aviso = lesoes.dados ? avisoDeLesoes(lesoes.dados, true) : null;
   if (!aviso) return null;
   return (

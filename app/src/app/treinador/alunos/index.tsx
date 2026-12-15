@@ -1,5 +1,6 @@
 import { Permitido } from '../../../ui/Permitido';
 import { useSessao } from '../../../sessao/SessaoProvider';
+import { preCarregarResumoDaFicha } from '../../../treinador/preCarregarDaFicha';
 import { EntradaEmCascata, usePrimeiraLista } from '../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ClipboardPaste, Pencil, Plus } from 'lucide-react-native';
@@ -318,6 +319,7 @@ interface PropsDaLinhaAluno {
  * vira a caixa de marcar (sem link, sem lápis).
  */
 function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFinanceiro, selecionando, marcado, aoMarcar }: PropsDaLinhaAluno) {
+  const { pode } = useSessao();
   const atualizacao = aluno.atualizacao ? statusAtualizacaoTreinador(aluno.atualizacao) : null;
   const ultimo = ultimoRegistroDaLinha(aluno.ultimoRegistro);
   const plano = aluno.planoAtivo?.titulo ?? null;
@@ -376,6 +378,8 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
       colunas={comColunas}
       href={ficha}
       aoAbrir={() => router.push(ficha)}
+      // Parou em cima: o cabeçalho e o Resumo da ficha já vêm para o cache da sessão (texto D, 15/12).
+      aoPararEmCima={() => preCarregarResumoDaFicha(aluno.id, pode)}
       rotulo={rotulo}
       aoLado={podeEditar ? (
         <IconeBotao moldura Icone={Pencil} rotulo={`Editar cadastro de ${aluno.nome}`}

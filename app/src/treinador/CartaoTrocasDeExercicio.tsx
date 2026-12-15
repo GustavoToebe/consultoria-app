@@ -17,7 +17,13 @@ import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
+
+/** A chave e a busca do cartão (as mesmas do pré-carregamento da ficha). */
+export function consultaDasTrocas(alunoId: string) {
+  const hoje = hojeIso();
+  return { hoje, chave: `trocas-de-exercicio:${alunoId}:${hoje}`, buscar: () => trocasDeExercicioDoAluno(alunoId) };
+}
 
 /**
  * Trocas "só hoje" do aluno nos últimos 7 dias (`docs/planos/alertas-de-troca.md`): o exercício do plano, a alternativa que
@@ -32,8 +38,9 @@ export function CartaoTrocasDeExercicio({ alunoId, rolarAte, aoRolar, esticar }:
 }) {
   const { pode } = useSessao();
   const { avisar } = useAviso();
-  const hoje = hojeIso();
-  const { dados, erro, recarregar, definir } = useCarregar(`trocas-de-exercicio:${alunoId}:${hoje}`, () => trocasDeExercicioDoAluno(alunoId));
+  const consulta = consultaDasTrocas(alunoId);
+  const hoje = consulta.hoje;
+  const { dados, erro, recarregar, definir } = useCarregarDaFicha(consulta.chave, consulta.buscar);
   const [salvando, setSalvando] = useState<string | null>(null);
   const reagir = pode('REGISTRO_REAGIR');
   const ref = useRef<View>(null);

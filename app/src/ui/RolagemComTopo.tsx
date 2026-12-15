@@ -19,6 +19,9 @@ export interface Rolagem {
   rolarAte: (chaves: readonly string[]) => void;
   /** Volta ao início sem animação (a moldura dos editores, que não desmonta, ao trocar de plano). */
   rolarAoInicio: () => void;
+  /** Onde a rolagem está agora (px) e ir para uma posição sem animação: cada aba da ficha volta onde estava (15/12). */
+  posicao: () => number;
+  rolarPara: (y: number) => void;
 }
 
 const RolagemContexto = createContext<Rolagem | null>(null);
@@ -27,7 +30,7 @@ const RolagemContexto = createContext<Rolagem | null>(null);
 export function useRolagem(): Rolagem {
   return useContext(RolagemContexto) ?? SEM_ROLAGEM;
 }
-const SEM_ROLAGEM: Rolagem = { registrar: () => undefined, rolarAte: () => undefined, rolarAoInicio: () => undefined };
+const SEM_ROLAGEM: Rolagem = { registrar: () => undefined, rolarAte: () => undefined, rolarAoInicio: () => undefined, posicao: () => 0, rolarPara: () => undefined };
 
 /** Rolagem (px) a partir da qual aparece o botão de voltar ao início. */
 const LIMITE_TOPO = 400;
@@ -125,7 +128,9 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher, res
     }, 80);
   }, [reduzido]);
   const rolarAoInicio = useCallback(() => rolagem.current?.scrollTo({ y: 0, animated: false }), []);
-  const contexto = useMemo(() => ({ registrar, rolarAte, rolarAoInicio }), [registrar, rolarAte, rolarAoInicio]);
+  const posicao = useCallback(() => deslocamento.current, []);
+  const rolarPara = useCallback((y: number) => rolagem.current?.scrollTo({ y: Math.max(0, y), animated: false }), []);
+  const contexto = useMemo(() => ({ registrar, rolarAte, rolarAoInicio, posicao, rolarPara }), [registrar, rolarAte, rolarAoInicio, posicao, rolarPara]);
   // Com o teclado aberto a janela encolhe (KeyboardAvoidingView da `Tela` e da `Folha`): traz o campo focado de volta à vista.
   // Antes media contra `getInnerViewNode()` (um número): no Fabric o `measureLayout` saía calado e nada rolava (01/12, o rodapé
   // da folha cobria o campo). Fora desta rolagem (campo de uma folha por cima da tela) a medida falha ou cai fora do

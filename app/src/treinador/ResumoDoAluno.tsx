@@ -1,6 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { ChevronRight, CircleAlert, TriangleAlert } from 'lucide-react-native';
-import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { atualizacaoDoAluno } from '../api/rotas';
@@ -28,12 +27,12 @@ import { textoDoErro } from '../ui/erros';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { AtividadeRecente } from './AtividadeRecente';
 import type { useAcompanhamentoDoAluno } from './CartaoFrequencia';
 import { ICONE_DO_SELO } from './iconesDosSelos';
 import { AvisoDeLesoesNoResumo, UltimaMedicao } from './PesoELesoesNoResumo';
 import { usePlanosDaPasta, type CargaDosPlanos } from './usePlanosDaPasta';
+import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
 /**
  * Aba Resumo da ficha (guia de 11/11, págs. 30 a 32), na ordem de quem decide: o próximo passo com a ação direta e os
@@ -72,10 +71,10 @@ export function ResumoDoAluno({ aluno, largura, acompanhamento, abas, aoRenovar,
   const hoje = hojeIso();
   const verAtualizacao = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   const sensivel = pode('ALUNO_SENSIVEL_LER');
-  const atual = useCarregar(verAtualizacao ? `resumo-atualizacao:${aluno.id}` : null, () => atualizacaoDoAluno(aluno.id));
+  const atual = useCarregarDaFicha(verAtualizacao ? `resumo-atualizacao:${aluno.id}` : null, () => atualizacaoDoAluno(aluno.id));
   const recarregarAtual = atual.recarregar;
   // Voltando da revisão, o selo e o próximo passo já mudam.
-  useFocusEffect(useCallback(() => { recarregarAtual(); }, [recarregarAtual]));
+  useRevalidarAoVoltar(recarregarAtual);
   const a = atual.dados?.alunoId === aluno.id && atual.dados.dataAtualizacao ? atual.dados : null;
   const dados = acompanhamento.dados;
   const fonteAtualizacao: SituacaoDaFonte = !verAtualizacao ? 'sem-permissao' : atual.dados !== undefined ? 'ok' : atual.erro ? 'erro' : 'carregando';

@@ -41,6 +41,7 @@ import { RegrasDoAlunoNaFicha } from './regras/RegrasDoAlunoNaFicha';
 import { CampoDeTags } from './tags/CampoDeTags';
 import { ChipDeTag } from './tags/ChipDeTag';
 import { nomesDasTags } from './tags/textosDasTags';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 const PADRAO = 'Padrão da consultoria';
 
@@ -152,7 +153,7 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
   const tags = aluno.tags ?? [];
   // Sem tags, a linha só aparece para quem pode pôr uma (com "Não informado"); quem só lê não vê linha vazia.
   const comTags = tags.length > 0 || (!aluno.anonimizado && pode('ALUNO_ALTERAR'));
-  const responsaveis = useCarregar('responsaveis-ficha', () => responsaveisEquipe());
+  const responsaveis = useCarregarDaFicha('responsaveis-ficha', () => responsaveisEquipe());
   const responsavel = !aluno.responsavelId ? 'Sem responsável'
     : responsaveis.dados ? (responsaveis.dados.find((r) => r.id === aluno.responsavelId)?.nome ?? 'Membro inativo')
       : responsaveis.erro ? textoDoErro(responsaveis.erro) : 'Carregando…';

@@ -10,7 +10,7 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 | A | Evolução › Avaliação física: topo numa linha (Medida + interruptor à esquerda, 2 mini cartões de resumo à direita), legenda no canto do gráfico com o chip "iguais", sem a linha "Escala vertical", tabela lateral da altura do gráfico com rolagem e "Comparar" no cabeçalho, histórico com data + "Mais recente" + ⓘ numa linha, peso vazio com um traço, algarismos tabulares na fonte do app, títulos de bloco, estreito com o histórico rolando e a Data fixa | `treinador/avaliacao/*`, `treinador/CartaoAvaliacaoFisica.tsx`, `ui/GraficoLinha.tsx` (prop opcional), `e2e/avaliacao-fisica.spec.ts`, guarda | e2e do texto (A), guarda verde | ✅ (commit do lote A) |
 | B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts`, `e2e/ficha-dados.spec.ts`, `e2e/tela-larga-ficha.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | ✅ (commit do lote B) |
 | C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` (+ teste), `app/treinador/alunos/[id].tsx` (`aoAbrirPlanos`), `e2e/ficha-cabecalho.spec.ts` | jest + e2e do texto (C) | ✅ (commit do lote C) |
-| D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `ui/useCarregar`, ficha | medições antes/depois, jest + e2e do texto (D) | pendente |
+| D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `treinador/cacheDaFicha.ts` e `treinador/preCarregarDaFicha.ts` (novos), `ui/cacheDaSessao.ts` (`recarregar` da rede, `usar`), `ui/LinhaDaLista.tsx` (`aoPararEmCima`), `ui/RolagemComTopo.tsx` (`posicao`, `rolarPara`), os cartões da ficha (`useCarregarDaFicha`), `app/treinador/alunos/[id].tsx` e `index.tsx`, `e2e/ficha-troca-de-abas-medida.spec.ts` | medições antes/depois, jest + e2e do texto (D) | feito (15/12; commit no PR do lote D) |
 
 ## Decisões
 
@@ -41,6 +41,20 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
   quando a ficha ganhar o campo, o chip usa elas.
 - C: hover do chip clicável sem opacidade (o `Selo` é sempre opaco); só o do plano é botão.
 
+- D: o cache é o que já existia (`ui/cacheDaSessao`, só em memória, limpo ao sair da conta); os cartões da ficha passam por
+  `useCarregarDaFicha` (validade de 15 s: a aba que volta aparece na hora com o guardado e, vencido, revalida embaixo).
+  `recarregar` agora vai sempre à rede (antes, dentro da validade, devolvia o guardado: depois de salvar, a tela mostraria o
+  de antes). Cartão que o app do aluno também usa (peso, avaliação, fotos, progresso) só usa o cache na ficha (`usar`).
+  O "Resumo" passou a usar as mesmas chaves do Peso e das Lesões (`peso:<id>`, `lesoes:<id>`): um pedido para os dois.
+- D: pré-carregamento 800 ms depois de a aba abrir: Planos e Acompanhamento primeiro, depois as outras, com as mesmas
+  chaves e buscas dos cartões (`preCarregarDaFicha`); na lista de alunos, parar o mouse ou o foco 250 ms numa linha traz o
+  aluno e o Resumo. Cada aba volta à rolagem onde estava (a nunca aberta, ao topo). O cabeçalho e as abas já não
+  desmontavam (a aba no endereço por `setParams`).
+- D, fora deste lote (peças do app todo, pediriam a suíte inteira): o indicador deslizante nas `Abas` e o esqueleto só
+  depois de 200 ms; também a revalidação ao focar a janela (há a de voltar à tela, `useRevalidarAoVoltar`). Proposta de
+  rota única, não criada: `GET /alunos/{id}/ficha` com o que Resumo e Acompanhamento pedem hoje em 5 e 10 pedidos (a
+  única cascata medida é a do Acompanhamento: as versões dos planos de treino e dieta depois das listas).
+
 ## Evidências
 
 - A (15/12, base `af58bc2e`): ✅ tsc; ✅ eslint dos arquivos; ✅ jest `ui/GraficoLinha` e `treinador/avaliacao` (39);
@@ -64,3 +78,28 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
   no app" e "Nenhum plano publicado", o chip do plano abre a aba Planos, 390 px sem passar da tela); ✅ guarda nas 95 rotas da
   ficha. Os testes do voltar do navegador usam o relógio de verdade (o histórico mede a espera com `Date.now`). Não conferido:
   tema areia e aparelho nativo (a dica só aparece no hover/foco da web).
+
+### Lote D, medida (15/12; API falsa com 150 ms por pedido, 1920 px; `e2e/ficha-troca-de-abas-medida.spec.ts`)
+
+"Visível" = a aba desenhada sem esqueleto; pedidos contados até a aba ficar completa (na 1ª de Planos entram os do
+pré-carregamento, que sai 800 ms depois de a ficha abrir e é contado na aba em que começa).
+
+| Visita | Aba | Antes: visível · pedidos | Depois: visível · pedidos |
+| --- | --- | --- | --- |
+| 1ª | Planos | ~194 ms · 7 | ~181 ms · 18 (5 da aba + o pré-carregamento das outras) |
+| 1ª | Acompanhamento | ~393 ms · 10 (2 ondas, cascata das versões) | ~176 ms · 0 (pré-carregada, a cascata já resolvida) |
+| 1ª | Evolução | ~278 ms · 10 | ~302 ms · 7 |
+| 1ª | Ficha do aluno | ~289 ms · 12 | ~275 ms · 10 |
+| 2ª | Resumo | ~221 ms · 5 | ~103 ms · 0 |
+| 2ª | Planos | ~130 ms · 7 | ~110 ms · 3 (as listas de planos, de propósito: o "Publicar tudo" precisa das versões do servidor) |
+| 2ª | Acompanhamento | ~396 ms · 10 | ~142 ms · 0 |
+| 2ª | Evolução | ~279 ms · 10 | ~272 ms · 4 |
+| 2ª | Ficha do aluno | ~259 ms · 12 | ~249 ms · 8 |
+
+O que ainda vai à rede na Evolução e na Ficha do aluno são buscas que os cartões fazem com chave própria fora do
+pré-carregamento (progresso por exercício, ciclo, exercícios, cobranças); a rota única `GET /alunos/{id}/ficha` só volta a
+ser proposta se o Gustavo ainda vir a troca piscar (decisão de 15/12).
+
+Verificações: tsc, eslint, jest inteiro (18.998), os e2e do D ("a aba que volta aparece sem esqueleto e sem ir à rede, e na
+rolagem onde estava", que falha na build de antes do D, e "chegar de novo à ficha revalida na rede"), as specs da ficha, da
+lista de alunos, das atualizações, das bibliotecas, das folhas e do `layout-estavel`, e a guarda.

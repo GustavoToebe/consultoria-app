@@ -165,6 +165,10 @@ afterEach(() => {
   portais().clear();
 });
 
+// As listas passam pelo cache da ficha (só em memória, 15/12): cada caso começa sem o que o anterior guardou.
+const { limparCacheDaSessao } = require('../ui/cacheDaSessao') as typeof import('../ui/cacheDaSessao');
+beforeEach(() => limparCacheDaSessao());
+
 describe('guarda dentro da Folha no celular', () => {
   it('Criar e abrir pergunta na Folha de baixo; cancelar descarta, inclusive no toque seguinte', async () => {
     (criarPlano as jest.Mock).mockResolvedValue({ plano: { id: 'plano-novo' } });
