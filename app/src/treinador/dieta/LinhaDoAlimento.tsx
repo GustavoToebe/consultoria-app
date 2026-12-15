@@ -231,7 +231,7 @@ export function LinhaDoAlimento(p: Props) {
       ) : null}
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
-          explicacao="A quantidade sugerida dá o mesmo do macro que mais pesa no alimento (ou da kcal); você pode mudar. O substituto não soma no total."
+          substitutoDe={item}
           aoEscolher={(a) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a)] }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}

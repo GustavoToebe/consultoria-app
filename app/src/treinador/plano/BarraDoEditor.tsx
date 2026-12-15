@@ -36,7 +36,7 @@ export function BarraDoEditor({ selo, info, erro, inicio, aoLadoDoSelo, children
       <View style={[estilos.estado, largo && estilos.estadoLargo]}>
         {inicio}
         {/* "Alterações não salvas" é neutro com o lápis no lugar do ponto: não é pendência nem erro (D12). */}
-        <Selo texto={selo.texto} tipo={selo.tipo} Icone={selo.naoSalvo ? PencilLine : undefined} />
+        <Selo texto={selo.texto} tipo={selo.tipo} ponto={selo.ponto} Icone={selo.naoSalvo ? PencilLine : undefined} />
         {aoLadoDoSelo}
         {info ? <Texto variante="pequeno" numerico numberOfLines={largo ? 1 : undefined} style={largo ? estilos.infoLarga : estilos.info}>{info}</Texto> : null}
         {erro ? <Texto variante="pequeno" cor={cores.perigo} style={estilos.info}>{erro}</Texto> : null}
