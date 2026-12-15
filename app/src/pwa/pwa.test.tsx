@@ -275,9 +275,9 @@ describe('PWA no cliente web', () => {
     expect(r.toJSON()).toBeNull();
   });
 
-  it('detecta Service Worker em espera, exibe BarraAtualizacaoPwa, envia SKIP_WAITING e recarrega uma vez no controllerchange', async () => {
+  it('Service Worker novo em espera sozinho não mostra o aviso (só a versão publicada decide, 15/12)', async () => {
     const waiting = { postMessage: jest.fn(), state: 'installed' };
-    const env = montarAmbienteWeb({ waiting });
+    montarAmbienteWeb({ waiting });
     desligarPwa = iniciarPwaWeb();
     await drenarMicrotarefas();
 
@@ -286,26 +286,8 @@ describe('PWA no cliente web', () => {
       r = create(<BarraAtualizacaoPwa />);
     });
 
-    expect(r.toJSON()).not.toBeNull();
-    // Texto e rótulo do aviso de versão nova (D20/D21, 14/12).
-    expect(JSON.stringify(r.toJSON())).toContain('"Nova versão do Overtraining disponível"');
-    const botaoAtualizar = r.root.findAll(
-      (n) => n.props.accessibilityLabel === 'Atualizar para a versão nova' && typeof n.props.onPress === 'function',
-    )[0];
-
-    act(() => {
-      botaoAtualizar.props.onPress();
-    });
-
-    expect(waiting.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     expect(r.toJSON()).toBeNull();
-
-    act(() => {
-      env.swEmissor.disparar('controllerchange');
-      env.swEmissor.disparar('controllerchange');
-    });
-
-    expect(env.reload).toHaveBeenCalledTimes(1);
+    expect(waiting.postMessage).not.toHaveBeenCalled();
   });
 
   it('cria e atualiza a meta theme-color via sincronizarThemeColorWeb', () => {

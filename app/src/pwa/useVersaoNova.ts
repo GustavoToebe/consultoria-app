@@ -5,7 +5,17 @@ import {
   INTERVALO_DA_CONFERENCIA_MS, lerVersaoPublicada, situacaoDaVersao, versaoEmbutidaValida,
   type SituacaoDaVersao, type VersaoPublicada,
 } from '../dominio/versaoDoApp';
-import { aplicarAtualizacaoPwa } from './estadoPwa';
+
+/** Versão para a qual esta aba já recarregou (sessionStorage: some ao fechar a aba). */
+const CHAVE_DA_TENTATIVA = 'overtraining:atualizouPara';
+
+function lerTentativa(): string | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(CHAVE_DA_TENTATIVA);
+  } catch {
+    return null;
+  }
+}
 
 function versaoEmbutida(): string | null {
   if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
@@ -17,8 +27,9 @@ function versaoEmbutida(): string | null {
  * 5 minutos, e compara com a versão embutida no `index.html`. Sem rede, sem meta ou corpo estranho: fica como estava.
  * Uma resposta que chega depois de outra mais nova é descartada.
  */
-export function useVersaoNova(rota: string): SituacaoDaVersao {
+export function useVersaoNova(rota: string): { situacao: SituacaoDaVersao; versao: string | null } {
   const [embutida] = useState(() => (Platform.OS === 'web' ? versaoEmbutida() : null));
+  const [jaAtualizouPara] = useState(() => (Platform.OS === 'web' ? lerTentativa() : null));
   const [publicada, setPublicada] = useState<VersaoPublicada | null>(null);
   const pedido = useRef(0);
   const conferir = useRef<() => void>(() => undefined);
@@ -56,18 +67,21 @@ export function useVersaoNova(rota: string): SituacaoDaVersao {
     };
   }, [embutida]);
 
-  return situacaoDaVersao(embutida, publicada);
+  return { situacao: situacaoDaVersao(embutida, publicada, jaAtualizouPara), versao: publicada?.versao ?? null };
 }
 
 /**
- * Troca para a versão nova. Com Service Worker novo em espera, ativa ele (o `estadoPwa` recarrega no `controllerchange`).
- * Senão, tira o Service Worker antigo e os caches do app (só os `overtraining-*`) e recarrega: a navegação vai à rede e
- * o Service Worker novo se instala de novo na volta. Os dados do aluno no aparelho não estão nesses caches.
+ * Troca para a versão nova (15/12, hotfix): sempre o mesmo caminho, sem depender do Service Worker em espera (o
+ * SKIP_WAITING nem sempre trocava o controlador e a página não recarregava). Tira os Service Workers e os caches do app
+ * (só os `overtraining-*`; os dados do aluno no aparelho não estão neles), busca o HTML desta rota ignorando o cache do
+ * navegador (navegador embutido que não revalida o `no-cache` recarregava a versão antiga) e recarrega. Anota a versão
+ * na aba: se mesmo assim a antiga voltar, o aviso não insiste (`situacaoDaVersao`).
  */
-export async function recarregarNaVersaoNova(swEmEspera: boolean): Promise<void> {
-  if (swEmEspera) {
-    aplicarAtualizacaoPwa();
-    return;
+export async function recarregarNaVersaoNova(versao: string | null): Promise<void> {
+  try {
+    if (versao && typeof sessionStorage !== 'undefined') sessionStorage.setItem(CHAVE_DA_TENTATIVA, versao);
+  } catch {
+    // Aba privada sem armazenamento: só não lembra a tentativa.
   }
   try {
     const registros = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
@@ -77,7 +91,12 @@ export async function recarregarNaVersaoNova(swEmEspera: boolean): Promise<void>
       await Promise.all(nomes.filter((n) => n.startsWith('overtraining-')).map((n) => caches.delete(n)));
     }
   } catch {
-    // Sem Service Worker ou cache (navegador antigo, aba privada): recarregar já traz a versão nova da rede.
+    // Sem Service Worker ou cache (navegador antigo, aba privada): segue para o recarregar.
+  }
+  try {
+    await fetch(window.location.href, { cache: 'reload', credentials: 'same-origin' });
+  } catch {
+    // Sem rede: o recarregar decide.
   }
   window.location.reload();
 }
