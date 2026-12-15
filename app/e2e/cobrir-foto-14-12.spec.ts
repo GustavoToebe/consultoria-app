@@ -476,7 +476,8 @@ test('no PC o "Restaurar" desabilitado diz na dica "Já está no original" (1280
   await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
   await expect(restaurar).toBeDisabled();
   // Gustavo, 15/12: texto curto, só na dica do PC; nunca escrito solto na tela.
-  await expect(folha.getByText('Já está no original', { exact: true })).toHaveCount(0);
+  // A descrição acessível do botão (aria-describedby) existe escondida; na tela não há a frase.
+  await expect(folha.getByText('Já está no original', { exact: true }).filter({ visible: true })).toHaveCount(0);
   await restaurar.hover();
   await expect(folha.getByTestId('dica-do-botao')).toHaveText('Já está no original');
   expect(naoTratadas).toEqual([]);
