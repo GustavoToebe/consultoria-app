@@ -27,6 +27,13 @@ export function ComMargemDaJanela({ children }: { children: ReactNode }) {
   return daJanela ? <SafeAreaInsetsContext.Provider value={daJanela}>{children}</SafeAreaInsetsContext.Provider> : children;
 }
 
+/** A margem da janela para quem abre o `Modal` e lê a margem no mesmo componente (o Provider acima só vale para os filhos). */
+export function useMargemDaJanela(): EdgeInsets {
+  const daJanela = useContext(MargemDaJanela);
+  const margem = useSafeAreaInsets();
+  return daJanela ?? margem;
+}
+
 /**
  * Faixa neutra no topo enquanto a API está na troca de versão (o cliente repete o pedido há 3 s ou mais; `repetirNaTroca`).
  * Fica no fluxo, acima da tela (empurra o conteúdo, nunca cobre botão), e some sozinha quando a API volta. O contêiner, a

@@ -12,7 +12,6 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   passoDoDeslize,
@@ -27,7 +26,7 @@ import {
   LARGURA_MENU_LATERAL,
   LINHA_DA_FAIXA,
 } from "../tema/tokens";
-import { ComMargemDaJanela } from "../ui/FaixaDeAtualizacao";
+import { useMargemDaJanela } from "../ui/FaixaDeAtualizacao";
 import { useFolhaNoHistorico } from "../ui/historicoDasFolhas";
 import { IconeBotao } from "../ui/IconeBotao";
 import { Texto } from "../ui/Texto";
@@ -70,7 +69,8 @@ export function VisualizadorDeImagens({
 }: Props) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
-  const margem = useSafeAreaInsets();
+  // O Modal cobre a faixa "Estamos atualizando": o topo usa a margem segura da janela inteira.
+  const margem = useMargemDaJanela();
   const largo = width >= LARGURA_MENU_LATERAL;
   const total = imagens.length;
   const [indice, setIndice] = useState(() =>
@@ -135,90 +135,88 @@ export function VisualizadorDeImagens({
       animationType="none"
       onRequestClose={aoFechar}
     >
-      <ComMargemDaJanela>
-        <GestureHandlerRootView style={estilos.raiz}>
+      <GestureHandlerRootView style={estilos.raiz}>
+        <View
+          role="dialog"
+          aria-modal
+          aria-label={titulo}
+          accessibilityViewIsModal
+          style={[
+            estilos.raiz,
+            { backgroundColor: ESCURO.fundo, paddingBottom: margem.bottom },
+          ]}
+        >
           <View
-            role="dialog"
-            aria-modal
-            aria-label={titulo}
-            accessibilityViewIsModal
             style={[
-              estilos.raiz,
-              { backgroundColor: ESCURO.fundo, paddingBottom: margem.bottom },
+              estilos.topo,
+              {
+                backgroundColor: cores.superficie3,
+                borderBottomColor: cores.bordaCampo,
+                paddingTop: espaco(1) + margem.top,
+              },
             ]}
           >
-            <View
-              style={[
-                estilos.topo,
-                {
-                  backgroundColor: cores.superficie3,
-                  borderBottomColor: cores.bordaCampo,
-                  paddingTop: espaco(1) + margem.top,
-                },
-              ]}
+            <Texto
+              variante="bloco"
+              nivel={2}
+              numerico={total > 1}
+              style={estilos.titulo}
+              numberOfLines={1}
             >
-              <Texto
-                variante="bloco"
-                nivel={2}
-                numerico={total > 1}
-                style={estilos.titulo}
-                numberOfLines={1}
-              >
-                {total > 1 ? textoDaPosicao(indice, total) : titulo}
-              </Texto>
-              <View {...({ dataSet: { fecharVisualizador: "sim" } } as object)}>
-                <IconeBotao
-                  Icone={X}
-                  rotulo="Fechar"
-                  aoTocar={aoFechar}
-                  moldura
-                />
-              </View>
+              {total > 1 ? textoDaPosicao(indice, total) : titulo}
+            </Texto>
+            <View {...({ dataSet: { fecharVisualizador: "sim" } } as object)}>
+              <IconeBotao
+                Icone={X}
+                rotulo="Fechar"
+                aoTocar={aoFechar}
+                moldura
+              />
             </View>
-            <GestureDetector gesture={deslize}>
-              <View
-                style={estilos.palco}
-                onLayout={(e) =>
-                  setMedida({
-                    largura: Math.floor(e.nativeEvent.layout.width),
-                    altura: Math.floor(e.nativeEvent.layout.height),
-                  })
-                }
-              >
-                {area.largura > 0 && area.altura > 0 ? (
-                  <FotoNoPalco
-                    chave={`visualizador:${atual.chave}`}
-                    carregar={atual.carregar}
-                    descricao={atual.descricao}
-                    largura={area.largura}
-                    altura={area.altura}
-                  />
-                ) : null}
-                {total > 1 ? (
-                  <>
-                    <SetaDoPalco
-                      Icone={ChevronLeft}
-                      rotulo="Foto anterior"
-                      motivo="Esta é a primeira foto."
-                      lado="esquerda"
-                      desabilitada={vizinho(indice, total, -1) === null}
-                      aoTocar={() => ir(-1)}
-                    />
-                    <SetaDoPalco
-                      Icone={ChevronRight}
-                      rotulo="Próxima foto"
-                      motivo="Esta é a última foto."
-                      lado="direita"
-                      desabilitada={vizinho(indice, total, 1) === null}
-                      aoTocar={() => ir(1)}
-                    />
-                  </>
-                ) : null}
-              </View>
-            </GestureDetector>
           </View>
-        </GestureHandlerRootView>
-      </ComMargemDaJanela>
+          <GestureDetector gesture={deslize}>
+            <View
+              style={estilos.palco}
+              onLayout={(e) =>
+                setMedida({
+                  largura: Math.floor(e.nativeEvent.layout.width),
+                  altura: Math.floor(e.nativeEvent.layout.height),
+                })
+              }
+            >
+              {area.largura > 0 && area.altura > 0 ? (
+                <FotoNoPalco
+                  chave={`visualizador:${atual.chave}`}
+                  carregar={atual.carregar}
+                  descricao={atual.descricao}
+                  largura={area.largura}
+                  altura={area.altura}
+                />
+              ) : null}
+              {total > 1 ? (
+                <>
+                  <SetaDoPalco
+                    Icone={ChevronLeft}
+                    rotulo="Foto anterior"
+                    motivo="Esta é a primeira foto."
+                    lado="esquerda"
+                    desabilitada={vizinho(indice, total, -1) === null}
+                    aoTocar={() => ir(-1)}
+                  />
+                  <SetaDoPalco
+                    Icone={ChevronRight}
+                    rotulo="Próxima foto"
+                    motivo="Esta é a última foto."
+                    lado="direita"
+                    desabilitada={vizinho(indice, total, 1) === null}
+                    aoTocar={() => ir(1)}
+                  />
+                </>
+              ) : null}
+            </View>
+          </GestureDetector>
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

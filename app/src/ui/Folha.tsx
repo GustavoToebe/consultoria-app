@@ -322,11 +322,14 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
               <View ref={fechar} collapsable={false}><IconeBotao Icone={X} rotulo="Fechar" aoTocar={aoFechar} moldura /></View>
             </View>
           </View>
-          {emTroca ? (
-            <View testID="atualizacao-na-folha" style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>
-              <Texto variante="pequeno">{TEXTO_NEUTRO_DA_ATUALIZACAO}</Texto>
-            </View>
-          ) : null}
+          {/* Região viva sempre montada (só o conteúdo muda), como a da faixa: o leitor de tela anuncia ao aparecer. */}
+          <View testID="regiao-da-atualizacao-na-folha" role="status" aria-live="polite" accessibilityLiveRegion="polite">
+            {emTroca ? (
+              <View testID="atualizacao-na-folha" style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>
+                <Texto variante="pequeno">{TEXTO_NEUTRO_DA_ATUALIZACAO}</Texto>
+              </View>
+            ) : null}
+          </View>
           {faixa ? <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>{faixa}</View> : null}
           <View ref={conteudo} collapsable={false} style={[estilos.area, alturaFixa && estilos.areaQuePreenche, emLinha && estilos.areaEmLinha]}>
             <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral]} preencher={alturaFixa || emLinha}>{children}</RolagemComTopo>

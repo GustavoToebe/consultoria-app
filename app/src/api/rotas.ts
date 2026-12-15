@@ -1017,6 +1017,9 @@ export const trocarSenha = (senhaAtual: string, senhaNova: string) =>
   requisicao<LoginResponse>("/eu/senha", {
     metodo: "PUT",
     corpo: { senhaAtual, senhaNova },
+    // Troca as credenciais e devolve sessão nova: repetir depois de um 502 já aplicado daria 400 na senha atual.
+    // Sem `semRenovar`: a rota é autenticada e precisa renovar o token vencido no 401.
+    semRepetir: true,
   });
 
 /** Aluno sem senha: envia o código de 6 dígitos ao e-mail para "Criar senha" (202 sempre; 409 `SENHA_JA_DEFINIDA` com senha). */

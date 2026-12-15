@@ -4,7 +4,7 @@ import {
   retornoDoPagamento, definirLembretesDoAluno, lembretesDaCobranca, lembretesDoAluno,
   alterarAgendaPessoal, alterarEvento, apagarAgendaPessoal, contarEventosDaAgenda, criarAgendaPessoal, criarEvento, cruzamentosDoEvento,
   detalheDoEvento, excluirEvento, listarAgendasPessoais, listarAlunos, listarAtualizacoes, listarAtualizacoesPagina, contagensAtualizacoes, listarEventos, resumoDaAgenda,
-  registrarPushToken, removerPushToken, reengajamentoConfiguracao, salvarReengajamento,
+  registrarPushToken, removerPushToken, reengajamentoConfiguracao, salvarReengajamento, trocarSenha,
 } from './rotas';
 
 jest.mock('./cliente', () => ({ requisicao: jest.fn((caminho: string) => Promise.resolve(caminho)) }));
@@ -57,10 +57,17 @@ describe('caminhos da API', () => {
     });
     await removerPushToken('ExponentPushToken[abcdefgh12345678]');
     expect(requisicao).toHaveBeenLastCalledWith('/aluno/push-token', {
-      metodo: 'DELETE', corpo: { token: 'ExponentPushToken[abcdefgh12345678]' },
+      metodo: 'DELETE', corpo: { token: 'ExponentPushToken[abcdefgh12345678]' }, semRepetir: true,
     });
     await removerPushToken();
-    expect(requisicao).toHaveBeenLastCalledWith('/aluno/push-token', { metodo: 'DELETE' });
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/push-token', { metodo: 'DELETE', semRepetir: true });
+  });
+
+  it('trocar a senha devolve sessão nova: não repete na troca de versão (o 502 pode ter trocado as credenciais)', async () => {
+    await trocarSenha('atual-ficticia', 'nova-ficticia');
+    expect(requisicao).toHaveBeenLastCalledWith('/eu/senha', {
+      metodo: 'PUT', corpo: { senhaAtual: 'atual-ficticia', senhaNova: 'nova-ficticia' }, semRepetir: true,
+    });
   });
 
   it('lembretes de uma cobrança: o id vindo da tela é codificado', async () => {

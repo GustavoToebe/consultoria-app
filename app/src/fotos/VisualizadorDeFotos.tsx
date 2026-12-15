@@ -24,7 +24,6 @@ import {
   GestureDetector,
   GestureHandlerRootView,
 } from "react-native-gesture-handler";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { FotoDaLinha } from "../api/tipos";
 import { dataParaTela } from "../dominio/formatos";
@@ -62,7 +61,7 @@ import { LinhaDeDado, ListaDeDados } from "../ui/ListaDeDados";
 import { sobre } from "../ui/sobre";
 import { Texto } from "../ui/Texto";
 import { useMovimentoReduzido } from "../ui/useMovimentoReduzido";
-import { ComMargemDaJanela } from "../ui/FaixaDeAtualizacao";
+import { useMargemDaJanela } from "../ui/FaixaDeAtualizacao";
 import { CompararFotos } from "./CompararFotos";
 import { FotoNoPalco } from "./FotoNoPalco";
 
@@ -99,7 +98,8 @@ export function VisualizadorDeFotos({
 }: Props) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
-  const margem = useSafeAreaInsets();
+  // O Modal cobre a faixa "Estamos atualizando": o topo usa a margem segura da janela inteira.
+  const margem = useMargemDaJanela();
   const largo = width >= LARGURA_MENU_LATERAL;
   const ordenadas = fotosEmOrdem(fotos);
   const [atualId, setAtualId] = useState(fotoInicialId);
@@ -167,118 +167,116 @@ export function VisualizadorDeFotos({
       animationType="none"
       onRequestClose={voltarOuFechar}
     >
-      <ComMargemDaJanela>
-        <GestureHandlerRootView style={estilos.raiz}>
+      <GestureHandlerRootView style={estilos.raiz}>
+        <View
+          role="dialog"
+          aria-modal
+          aria-label={par ? "Comparar fotos" : "Foto"}
+          accessibilityViewIsModal
+          style={[
+            estilos.raiz,
+            { backgroundColor: cores.fundo, paddingBottom: margem.bottom },
+          ]}
+        >
           <View
-            role="dialog"
-            aria-modal
-            aria-label={par ? "Comparar fotos" : "Foto"}
-            accessibilityViewIsModal
             style={[
-              estilos.raiz,
-              { backgroundColor: cores.fundo, paddingBottom: margem.bottom },
+              estilos.topo,
+              {
+                backgroundColor: cores.superficie3,
+                borderBottomColor: cores.bordaCampo,
+                paddingTop: espaco(1) + margem.top,
+              },
             ]}
           >
-            <View
-              style={[
-                estilos.topo,
-                {
-                  backgroundColor: cores.superficie3,
-                  borderBottomColor: cores.bordaCampo,
-                  paddingTop: espaco(1) + margem.top,
-                },
-              ]}
+            <Texto
+              variante="bloco"
+              nivel={2}
+              numerico
+              style={estilos.titulo}
+              numberOfLines={1}
             >
-              <Texto
-                variante="bloco"
-                nivel={2}
-                numerico
-                style={estilos.titulo}
-                numberOfLines={1}
+              {titulo}
+            </Texto>
+            <View style={estilos.acoesDoTopo}>
+              {par ? (
+                <Botao
+                  rotulo="Voltar à foto"
+                  tipo="secundario"
+                  Icone={ArrowLeft}
+                  aoTocar={() => setPar(null)}
+                />
+              ) : (
+                <Botao
+                  rotulo="Comparar"
+                  tipo="secundario"
+                  Icone={Columns2}
+                  desabilitado={!padrao}
+                  motivo={MOTIVO_SEM_PAR}
+                  aoTocar={() => setPar(padrao)}
+                />
+              )}
+              <View
+                {...({ dataSet: { fecharVisualizador: "sim" } } as object)}
               >
-                {titulo}
-              </Texto>
-              <View style={estilos.acoesDoTopo}>
-                {par ? (
-                  <Botao
-                    rotulo="Voltar à foto"
-                    tipo="secundario"
-                    Icone={ArrowLeft}
-                    aoTocar={() => setPar(null)}
-                  />
-                ) : (
-                  <Botao
-                    rotulo="Comparar"
-                    tipo="secundario"
-                    Icone={Columns2}
-                    desabilitado={!padrao}
-                    motivo={MOTIVO_SEM_PAR}
-                    aoTocar={() => setPar(padrao)}
-                  />
-                )}
-                <View
-                  {...({ dataSet: { fecharVisualizador: "sim" } } as object)}
-                >
-                  <IconeBotao
-                    Icone={X}
-                    rotulo="Fechar"
-                    aoTocar={aoFechar}
-                    moldura
-                  />
-                </View>
+                <IconeBotao
+                  Icone={X}
+                  rotulo="Fechar"
+                  aoTocar={aoFechar}
+                  moldura
+                />
               </View>
             </View>
-            {par && grupo ? (
-              <CompararFotos
-                grupo={grupo}
-                par={par}
-                aoMudarPar={setPar}
-                baixar={baixar}
-              />
-            ) : (
-              <>
-                <View style={[estilos.meio, !largo && estilos.meioEmColuna]}>
-                  <Palco largo={largo} indice={indice} total={total} aoIr={ir}>
-                    {(area) => (
-                      <FotoNoPalco
-                        chave={`visualizador:${atual.fotoId}`}
-                        carregar={() => baixar(atual)}
-                        descricao={descricao}
-                        largura={area.largura}
-                        altura={area.altura}
-                      />
-                    )}
-                  </Palco>
-                  {largo ? (
-                    <View
-                      style={[
-                        estilos.painelLateral,
-                        {
-                          backgroundColor: cores.superficie,
-                          borderLeftColor: cores.divisor,
-                        },
-                      ]}
-                    >
-                      <ScrollView
-                        contentContainerStyle={estilos.conteudoDoPainel}
-                      >
-                        <DadosDaFoto foto={atual} />
-                      </ScrollView>
-                    </View>
-                  ) : null}
-                </View>
-                <Miniaturas
-                  fotos={ordenadas}
-                  indice={indice}
-                  baixar={baixar}
-                  aoEscolher={setAtualId}
-                />
-                {largo ? null : <PainelDeBaixo foto={atual} />}
-              </>
-            )}
           </View>
-        </GestureHandlerRootView>
-      </ComMargemDaJanela>
+          {par && grupo ? (
+            <CompararFotos
+              grupo={grupo}
+              par={par}
+              aoMudarPar={setPar}
+              baixar={baixar}
+            />
+          ) : (
+            <>
+              <View style={[estilos.meio, !largo && estilos.meioEmColuna]}>
+                <Palco largo={largo} indice={indice} total={total} aoIr={ir}>
+                  {(area) => (
+                    <FotoNoPalco
+                      chave={`visualizador:${atual.fotoId}`}
+                      carregar={() => baixar(atual)}
+                      descricao={descricao}
+                      largura={area.largura}
+                      altura={area.altura}
+                    />
+                  )}
+                </Palco>
+                {largo ? (
+                  <View
+                    style={[
+                      estilos.painelLateral,
+                      {
+                        backgroundColor: cores.superficie,
+                        borderLeftColor: cores.divisor,
+                      },
+                    ]}
+                  >
+                    <ScrollView
+                      contentContainerStyle={estilos.conteudoDoPainel}
+                    >
+                      <DadosDaFoto foto={atual} />
+                    </ScrollView>
+                  </View>
+                ) : null}
+              </View>
+              <Miniaturas
+                fotos={ordenadas}
+                indice={indice}
+                baixar={baixar}
+                aoEscolher={setAtualId}
+              />
+              {largo ? null : <PainelDeBaixo foto={atual} />}
+            </>
+          )}
+        </View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
