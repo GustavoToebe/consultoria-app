@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View, type TextInput } from 'react-native';
 
 import { espaco } from '../../tema/tokens';
 import { Campo } from '../../ui/Campo';
+import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CampoData } from '../../ui/Campos';
 import { ParDeDatas } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
@@ -36,6 +37,8 @@ interface Props<C> {
    * linha solta de "Período: …". Sem ele, a linha de sempre (dieta e mobilidade).
    */
   periodoNaDica?: boolean;
+  /** Visualização (o editor em leitura, 14/12): o Título e o Período como valores, sem campos; os `children` já vêm em leitura. */
+  leitura?: boolean;
 }
 
 /**
@@ -45,7 +48,7 @@ interface Props<C> {
  * lembrado. O resumo segue à vista na faixa. Abre sozinha só pela pendência de um campo dela (e o foca) ou no plano
  * recém-criado sem o Título.
  */
-export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false, focar, descricao, resumo, children, periodoNaDica }: Props<C>) {
+export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false, focar, descricao, resumo, children, periodoNaDica, leitura = false }: Props<C>) {
   const e = editor.estado;
   // Decidido na montagem (o `Cartao` guarda o aberto/fechado dali em diante): apagar o Título depois não a abre de novo.
   const [comecaAberta] = useState(() => configuracaoComecaAberta({ pendencia: aberta, modelo, titulo: e?.titulo ?? '' }));
@@ -71,7 +74,10 @@ export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false,
     <Cartao faixa titulo="Configuração do plano" descricao={descricao} recolhivel recolhido={!comecaAberta}
       acoes={resumo ? <Texto variante="suave" style={estilos.resumo}>{resumo}</Texto> : undefined}>
       <View style={estilos.medida}>
-        {modelo ? null : (
+        {leitura ? (modelo ? null : <>
+          <CampoLeitura rotulo="Título" valor={e.titulo.trim()} />
+          <CampoLeitura rotulo="Período" numerico valor={e.inicio || e.fim ? `${e.inicio || '—'} a ${e.fim || '—'}` : null} />
+        </>) : modelo ? null : (
           <Campo
             ref={titulo}
             rotulo="Título"
@@ -82,7 +88,7 @@ export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false,
             ajuda={dicaDoTitulo}
           />
         )}
-        {modelo || dicaDoTitulo ? null : e.plano.pastaId ? (
+        {leitura || modelo || dicaDoTitulo ? null : e.plano.pastaId ? (
           <Texto variante="suave">
             Período: {e.inicio || e.fim ? `${e.inicio || '—'} a ${e.fim || '—'}` : '—'}. Vem da pasta; para mudar, edite a pasta na ficha do aluno.
           </Texto>

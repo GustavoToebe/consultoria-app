@@ -45,6 +45,8 @@ interface Props {
   recolhivel?: boolean;
   /** Os números do trilho da lista recolhida: um por exercício, na ordem da sessão. */
   numeros?: readonly ItemDoTrilho[];
+  /** Visualização (o editor em leitura, 14/12): sem o bloco "Adicionar próximo exercício" nem o "+" do trilho. */
+  leitura?: boolean;
 }
 
 /**
@@ -54,7 +56,7 @@ interface Props {
  * Na web a coluna gruda abaixo da barra ao rolar, com a altura do conteúdo, e rola por dentro se passar da janela (09/12,
  * sem faixa vazia: antes ela acabava centenas de px antes do inspetor, que é mais alto; agora acompanha o exercício aberto).
  */
-export function ListaDeExercicios({ children, adicionar, total, recolhivel = false, numeros = [] }: Props) {
+export function ListaDeExercicios({ children, adicionar, total, recolhivel = false, numeros = [], leitura = false }: Props) {
   const lista = usePainelRecolhivel(PAINEL_DA_LISTA, recolhivel);
   const bloco = usePainelRecolhivel(PAINEL_DO_ADICIONAR, recolhivel);
   const [menu, setMenu] = useState(false);
@@ -63,17 +65,17 @@ export function ListaDeExercicios({ children, adicionar, total, recolhivel = fal
     ? <TituloComContagens titulo="Exercícios" nivel={3} variante="rotulo" contagens={[{ texto: String(total), Icone: Dumbbell, cor: 'CIANO' }]} />
     : null;
   return (
-    <FixoAbaixoDaBarra rola style={lista.recolhido ? estilos.colunaRecolhida : estilos.coluna}>
+    <FixoAbaixoDaBarra rola style={lista.recolhido ? estilos.colunaRecolhida : estilos.coluna} testID="lista-de-exercicios">
       <PainelRecolhivel painel={lista} nome="lista de exercícios" lado="esquerda" cabecalho={titulo}
         trilho={(expandir) => (
           <TrilhoDoPainel rotulo="Lista de exercícios recolhida">
             {expandir}
-            <BotaoQuadrado Icone={Plus} rotulo="Adicionar à sessão" aoTocar={abrirMenu} />
+            {leitura ? null : <BotaoQuadrado Icone={Plus} rotulo="Adicionar à sessão" aoTocar={abrirMenu} />}
             <NumerosDoTrilho itens={numeros} />
           </TrilhoDoPainel>
         )}>
         <View style={estilos.itens} role="group" accessibilityLabel="Exercícios da sessão">{children}</View>
-        <PainelRecolhivel painel={bloco} nome="opções de adicionar" lado="vertical"
+        {leitura ? null : <PainelRecolhivel painel={bloco} nome="opções de adicionar" lado="vertical"
           trilho={(expandir) => (
             <View style={estilos.linhaAdicionar}>
               <Botao rotulo="Adicionar" tipo="secundario" Icone={Plus} aoTocar={abrirMenu} style={estilos.adicionar} />
@@ -81,7 +83,7 @@ export function ListaDeExercicios({ children, adicionar, total, recolhivel = fal
             </View>
           )}>
           {(recolher) => <AdicionarProximoExercicio {...adicionar} acao={recolher} />}
-        </PainelRecolhivel>
+        </PainelRecolhivel>}
       </PainelRecolhivel>
       {menu ? <FolhaDeAcoes titulo="Adicionar à sessão" acoes={acoesDeAdicionar(adicionar)} aoFechar={() => setMenu(false)} /> : null}
     </FixoAbaixoDaBarra>
@@ -105,6 +107,8 @@ interface PropsDoItem {
    * mesmo `descansoPorSerie` do cartão. Sem ele, só o exercício solto entra na pendência "Falta o descanso".
    */
   descansoPorSerie?: boolean;
+  /** Visualização (14/12): sem o selo de pendência nem a borda de erro (quem lê não corrige aqui). */
+  semPendencias?: boolean;
 }
 
 /** "Falta o descanso" (SERIE-ABERTA 0.6): a mesma regra de `pontosDaSessao` (cardio e descanso só do grupo ficam fora). */
@@ -122,9 +126,9 @@ export function seloDoItem(estado: EstadoDoExercicio, semDescanso: boolean): Est
 }
 
 /** Item da lista: o `ItemDaListaDoEditor` com o selo de pendência e a linha das séries (`linhaDoExercicio`). */
-export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, escolhido, comProblema, aoEscolher, alca, descansoPorSerie }: PropsDoItem) {
+export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, escolhido, comProblema, aoEscolher, alca, descansoPorSerie, semPendencias = false }: PropsDoItem) {
   const estado = useMemo(() => estadoDoExercicio(e, config), [e, config]);
-  const selo = seloDoItem(estado, faltaODescanso(e, descansoPorSerie ?? !e.grupoUid));
+  const selo = semPendencias ? undefined : seloDoItem(estado, faltaODescanso(e, descansoPorSerie ?? !e.grupoUid));
   // Cardio: o resumo dos blocos ("SIT · 6 × 30 s · ~25 min", "2 blocos · ~30 min"), o mesmo do cabeçalho do inspetor.
   const linha = useMemo(() => (e.modalidade === 'CARDIO' && e.series.length
     ? `Cardio · ${resumoDaLista(e.series.map((s) => s.cardio ?? blocoContinuo()))}`
@@ -133,7 +137,7 @@ export function ItemDaListaDeExercicios({ exercicio: e, posicao, total, config, 
   return (
     <ItemDaListaDoEditor numero={posicao + 1} titulo={nome} selo={selo} linha={linha} escolhido={escolhido}
       Icone={e.modalidade === 'CARDIO' ? HeartPulse : undefined}
-      comProblema={comProblema || estado.tipo === 'perigo'} aoEscolher={aoEscolher} alca={alca}
+      comProblema={!semPendencias && (comProblema || estado.tipo === 'perigo')} aoEscolher={aoEscolher} alca={alca} leitura={semPendencias}
       rotulo={`Exercício ${posicao + 1} de ${total}: ${nome}${selo ? `, ${selo.texto}` : ''}. ${linha}`} />
   );
 }

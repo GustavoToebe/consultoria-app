@@ -231,12 +231,12 @@ export function textoDaRegra(tipo: TipoDeRegraDeAtencao, limite: number | null, 
 }
 
 /**
- * Legenda do fato na revisão: "Sua regra: Sono 5 ou menos", com o rótulo da pergunta na versão do questionário da própria
+ * Legenda do fato na revisão: "Regra: Sono 5 ou menos", com o rótulo da pergunta na versão do questionário da própria
  * atualização e o `limiteVigente` gravado no envio (mudar a regra depois não muda a legenda, R3). Dias com treino dizem que
  * a conta foi no envio (o check-in offline pode chegar depois).
  */
 export function legendaDaRegra(tipo: TipoDeRegraDeAtencao, limiteVigente: number | null, rotulo?: string | null): string {
-  const texto = `Sua regra: ${textoDaRegra(tipo, limiteVigente, rotulo)}`;
+  const texto = `Regra: ${textoDaRegra(tipo, limiteVigente, rotulo)}`;
   return tipo === 'POUCOS_TREINOS' ? `${texto}, contados no envio` : texto;
 }
 
