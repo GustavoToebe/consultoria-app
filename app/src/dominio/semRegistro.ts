@@ -4,6 +4,7 @@ import type { TamanhoDoBloco } from './painelBlocos';
 import { dataCurta } from './formatos';
 import { linkDoWhatsAppComTexto, primeiroNome } from './inscricoes';
 import { fraseDoAvisoEnviado, textoDaPrevia } from './reengajamento';
+import { semAcento } from './telas';
 
 /**
  * "Sem registro" (`docs/planos/sem-registro-cartao-e-tela-14-12.md`): o bloco do Início e a tela própria. A regra de quem entra
@@ -130,45 +131,87 @@ export function linkDoLembrete(a: Pick<AlunoParaLinha, 'nome' | 'telefone'>, men
   return linkDoWhatsAppComTexto(a.telefone, textoDaPrevia(mensagem, { primeiroNome: primeiroNome(a.nome), consultoria: '' }));
 }
 
-// ---- Tela: filtros, ordem e exportação ----
+// ---- Tela: grupos, filtros, ordem e exportação ----
 
-export type OrdemDoSemRegistro = 'dias' | 'nome' | 'ultimo';
+/** O segmentado "Ordenar por" da tela (o mesmo `Escolha` da lista de Alunos). */
+export type OrdemDoSemRegistro = 'dias' | 'nome';
 export const ORDENS_DO_SEM_REGISTRO: readonly { valor: OrdemDoSemRegistro; rotulo: string }[] = [
   { valor: 'dias', rotulo: 'Mais dias sem registro' },
   { valor: 'nome', rotulo: 'Nome' },
-  { valor: 'ultimo', rotulo: 'Último treino' },
 ];
 
 export type AvisoDoFiltro = 'enviado' | 'nao';
+export const AVISOS_DO_FILTRO: readonly { valor: AvisoDoFiltro | 'todos'; rotulo: string }[] = [
+  { valor: 'todos', rotulo: 'Todos' }, { valor: 'enviado', rotulo: 'Já enviado' }, { valor: 'nao', rotulo: 'Não enviado' },
+];
 export const NENHUM_RESPONSAVEL = 'nenhum';
+/** O "Meus alunos" do filtro de responsável (o mesmo `MEUS` de `dominio/filtrosDeAlunos`). */
+const MEUS = 'meus';
 
+/** O painel "Filtros": responsável e tag com os mesmos valores do painel de Alunos (`MEUS`, `nenhum`, ids), mais o aviso. */
 export interface FiltrosDoSemRegistro {
-  faixa: string | null;
-  tag: string | null;
-  /** Id do membro, `nenhum` (sem responsável) ou `null` (todos). */
-  responsavel: string | null;
+  responsaveis: string[];
+  tags: string[];
   aviso: AvisoDoFiltro | null;
-  ordem: OrdemDoSemRegistro;
 }
 
-export const FILTROS_VAZIOS: FiltrosDoSemRegistro = { faixa: null, tag: null, responsavel: null, aviso: null, ordem: 'dias' };
+export const FILTROS_VAZIOS: FiltrosDoSemRegistro = { responsaveis: [], tags: [], aviso: null };
 
-export const filtrando = (f: FiltrosDoSemRegistro): boolean => !!(f.faixa || f.tag || f.responsavel || f.aviso);
+/** Só "Meus alunos" no responsável: a API já filtra (`meus=true`), como o painel do Início e o selo do menu. */
+export const soOsMeus = (f: FiltrosDoSemRegistro): boolean => f.responsaveis.length === 1 && f.responsaveis[0] === MEUS;
 
-/** Filtra e ordena. Empate (e "Nome") pela ordem de nome em português; "Último treino": o mais antigo primeiro, nunca no fim. */
-export function itensDaTela(itens: readonly AlunoSemRegistroCompleto[], f: FiltrosDoSemRegistro, faixas: readonly FaixaDoSemRegistro[]): AlunoSemRegistroCompleto[] {
-  const lista = itens.filter((a) =>
-    (!f.faixa || faixaDosDias(a.dias, faixas)?.id === f.faixa)
-    && (!f.tag || a.tags.some((t) => t.id === f.tag))
-    && (!f.responsavel || (f.responsavel === NENHUM_RESPONSAVEL ? !a.responsavel : a.responsavel?.id === f.responsavel))
+const porNome = (x: { nome: string }, y: { nome: string }) => x.nome.localeCompare(y.nome, 'pt-BR');
+
+/** Busca no nome (sem acento, como a lista de Alunos), filtros (OU dentro de cada um, E entre eles) e a ordem. */
+export function itensDaTela(itens: readonly AlunoSemRegistroCompleto[], f: FiltrosDoSemRegistro, o: { ordem: OrdemDoSemRegistro; busca: string; usuarioId?: string | null }): AlunoSemRegistroCompleto[] {
+  const termo = semAcento(o.busca);
+  const doResponsavel = (a: AlunoSemRegistroCompleto) => f.responsaveis.some((r) => (r === MEUS ? !!o.usuarioId && a.responsavel?.id === o.usuarioId
+    : r === NENHUM_RESPONSAVEL ? !a.responsavel : a.responsavel?.id === r));
+  const lista = itens.filter((a) => (!termo || semAcento(a.nome).includes(termo))
+    && (!f.responsaveis.length || doResponsavel(a))
+    && (!f.tags.length || a.tags.some((t) => f.tags.includes(t.id)))
     && (!f.aviso || (f.aviso === 'enviado') === !!a.avisoEnviadoEm));
-  const porNome = (x: AlunoSemRegistroCompleto, y: AlunoSemRegistroCompleto) => x.nome.localeCompare(y.nome, 'pt-BR');
-  if (f.ordem === 'nome') return lista.sort(porNome);
-  if (f.ordem === 'ultimo') {
-    return lista.sort((x, y) => (x.ultimoRegistro && y.ultimoRegistro ? x.ultimoRegistro.localeCompare(y.ultimoRegistro)
-      : x.ultimoRegistro ? -1 : y.ultimoRegistro ? 1 : 0) || porNome(x, y));
-  }
-  return lista.sort((x, y) => y.dias - x.dias || porNome(x, y));
+  return o.ordem === 'nome' ? lista.sort(porNome) : lista.sort((x, y) => y.dias - x.dias || porNome(x, y));
+}
+
+/** "Voltaram a registrar": a mesma busca e a mesma ordem (dias = quantos ficou sem registro). */
+export function voltaramDaTela<T extends { nome: string; diasParado: number }>(itens: readonly T[], o: { ordem: OrdemDoSemRegistro; busca: string }): T[] {
+  const termo = semAcento(o.busca);
+  const lista = itens.filter((v) => !termo || semAcento(v.nome).includes(termo));
+  return o.ordem === 'nome' ? lista.sort(porNome) : lista.sort((x, y) => y.diasParado - x.diasParado || porNome(x, y));
+}
+
+/** A frase do subtítulo de cada grupo, pela cor da faixa. */
+const SIGNIFICADO_DA_FAIXA: Record<TomDaFaixa, string> = {
+  perigo: 'Sem registrar há duas semanas ou mais.',
+  laranja: 'Sem registrar há uma semana ou mais.',
+  atencao: 'Sem registrar há poucos dias.',
+};
+
+export interface GrupoDoSemRegistro {
+  faixa: FaixaDoSemRegistro;
+  /** "5 alunos · Sem registrar há duas semanas ou mais." (o padrão dos grupos de Alunos). */
+  resumo: string;
+  itens: AlunoSemRegistroCompleto[];
+}
+
+/** Um grupo por faixa, da mais urgente (mais dias) para a menos; grupo vazio não aparece. A ordem de dentro é a da lista. */
+export function gruposDoSemRegistro(itens: readonly AlunoSemRegistroCompleto[], faixas: readonly FaixaDoSemRegistro[]): GrupoDoSemRegistro[] {
+  return [...faixas].reverse()
+    .map((faixa) => ({ faixa, itens: itens.filter((a) => faixaDosDias(a.dias, faixas)?.id === faixa.id) }))
+    .filter((g) => g.itens.length > 0)
+    .map((g) => ({ ...g, resumo: `${g.itens.length} ${g.itens.length === 1 ? 'aluno' : 'alunos'} · ${SIGNIFICADO_DA_FAIXA[g.faixa.tom]}` }));
+}
+
+/** O ⓘ da tela: o que conta como registro, as faixas (com o N da preferência) e o aviso automático. */
+export function ajudaDaTela(faixas: readonly FaixaDoSemRegistro[]): readonly [string, string, string] {
+  const nomes = faixas.map((f) => f.rotulo.replace(' dias', ''));
+  const lista = nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0] ?? '';
+  return [
+    'Registro é qualquer série que o aluno lança no app (carga, repetições ou o ✓). Quem nunca registrou conta desde o primeiro treino publicado.',
+    `Faixas de dias sem registro: ${lista}. Entram alunos ativos, com acesso e treino publicado.`,
+    'O aviso automático ("Aviso para quem sumiu", em Configurações) vai ao celular do aluno uma vez por sumiço.',
+  ];
 }
 
 const celula = (v: string) => (/[";\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);

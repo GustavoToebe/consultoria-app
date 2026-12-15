@@ -46,7 +46,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES, ...API_DO_SEM_REGISTRO }, pronta: '4 cobranças' },
 
   // 14/12: a tela "Sem registro" (tabela a partir de 1024 px, cartões abaixo), com dados e vazia.
-  { arquivo: 'treinador/sem-registro', nome: 'Sem registro', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO, ...comRelogio, pronta: '6 alunos' },
+  { arquivo: 'treinador/sem-registro', nome: 'Sem registro', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO, ...comRelogio, pronta: '5 alunos · Sem registrar há duas semanas ou mais.' },
   { arquivo: 'treinador/sem-registro', nome: 'Sem registro · vazio', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO_VAZIO, ...comRelogio, pronta: 'Todos os alunos registraram treino' },
 
   // Frente 5: a lista do quadro "Concluídos" do Início (tabela a partir de 1024 px, empilhada abaixo).

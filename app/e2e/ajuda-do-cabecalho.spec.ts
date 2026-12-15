@@ -199,6 +199,8 @@ const TELAS: TelaDaVarredura[] = [
   { caminho: '/treinador', titulo: 'Início', secao: 'inicio' },
   { caminho: '/treinador/alunos', titulo: 'Alunos', secao: 'alunos' },
   { caminho: '/treinador/atualizacoes', titulo: 'Atualizações', secao: 'atualizacoes' },
+  // 15/12: o ⓘ com a regra, as faixas e o aviso (sem seção de Ajuda própria).
+  { caminho: '/treinador/sem-registro', titulo: 'Sem registro', secao: null },
   { caminho: '/treinador/agenda', titulo: 'Agenda', secao: 'agenda' },
   { caminho: '/treinador/comunidade', titulo: 'Comunidade', secao: 'comunidade' },
   { caminho: '/treinador/biblioteca', titulo: 'Biblioteca', secao: 'biblioteca' },
