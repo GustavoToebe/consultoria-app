@@ -124,7 +124,7 @@ test('Marca 3440: formulário à esquerda e a prévia ao lado, os dois celulares
 test('Contato: a prévia mostra o WhatsApp e o e-mail ao vivo; Cancelar volta ao salvo; Salvar manda o formato da API', async ({ page }) => {
   const { pedidos, errosDaPagina } = await abrir(page, 1280, 900, '/treinador/configuracoes/contato');
   const whatsapp = page.getByRole('textbox', { name: /^WhatsApp da consultoria/ });
-  const testar = page.getByRole('button', { name: /^Testar o WhatsApp/ });
+  const testar = page.getByRole('button', { name: /^Testar: abrir conversa no WhatsApp/ });
   const conta = page.getByTestId('previa-da-conta');
   const email = page.getByTestId('miniatura-do-email-lembrete');
   await expect(whatsapp).toHaveValue('(45) 99999-8888');
@@ -153,6 +153,43 @@ test('Contato: a prévia mostra o WhatsApp e o e-mail ao vivo; Cancelar volta ao
   });
   expect(errosDaPagina).toEqual([]);
 });
+
+for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440], [390, 844]] as const) {
+  test(`Contato ${largura}: WhatsApp com "Testar" ao lado e a linha embaixo; e-mails nas duas colunas, na largura toda do cartão`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, largura, altura, '/treinador/configuracoes/contato', 'CLARO');
+    const whatsapp = page.getByRole('textbox', { name: /^WhatsApp da consultoria/ });
+    const testar = page.getByRole('button', { name: /^Testar: abrir conversa no WhatsApp/ });
+    await expect(testar).toHaveText('Testar: abrir conversa ↗');
+    // O ⓘ saiu: a explicação é uma linha visível embaixo do campo.
+    await expect(page.getByRole('button', { name: 'Onde o aluno vê o WhatsApp' })).toHaveCount(0);
+    const linha = page.getByText('Opcional. Aparece em Conta › Falar com o treinador; vazio, o botão some para o aluno.', { exact: true });
+    await expect(linha).toBeVisible();
+    const [w, t, l] = [(await whatsapp.boundingBox())!, (await testar.boundingBox())!, (await linha.boundingBox())!];
+    expect(w.width).toBeLessThanOrEqual(241);
+    // "Testar" na mesma linha do campo (o centro dele dentro da altura do campo) e a explicação embaixo dos dois.
+    if (largura > 390) expect(Math.abs((t.y + t.height / 2) - (w.y + w.height / 2))).toBeLessThan(w.height / 2);
+    expect(l.y).toBeGreaterThanOrEqual(Math.max(w.y + w.height, t.y + t.height) - 1);
+
+    const cartao = page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'E-mails do app' }) });
+    const c = (await cartao.boundingBox())!;
+    const titulo = (await cartao.getByRole('heading', { name: 'E-mails do app' }).boundingBox())!;
+    const recuo = titulo.x - c.x;
+    const nome = (await page.getByRole('textbox', { name: 'Nome que aparece nos e-mails' }).boundingBox())!;
+    const responder = (await page.getByRole('textbox', { name: 'Responder para' }).boundingBox())!;
+    expect(Math.abs(nome.x - (c.x + recuo))).toBeLessThan(3);
+    if (largura === 390) {
+      // No celular, um embaixo do outro, cada um na largura do cartão.
+      expect(responder.y).toBeGreaterThan(nome.y + nome.height);
+      expect(Math.abs(responder.x + responder.width - (c.x + c.width - recuo))).toBeLessThan(3);
+    } else {
+      // Duas colunas iguais na mesma linha; a segunda termina na borda de dentro do cartão (sem parar no meio).
+      expect(Math.abs(responder.y - nome.y)).toBeLessThan(2);
+      expect(Math.abs(responder.width - nome.width)).toBeLessThan(3);
+      expect(Math.abs(responder.x + responder.width - (c.x + c.width - recuo))).toBeLessThan(3);
+    }
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 test('Contato vazio em 390: sem WhatsApp a prévia avisa e o remetente é o nome da consultoria, sem rolagem lateral', async ({ page }) => {
   const vazio = { ...CHEIA, whatsapp: null, emailRemetenteNome: null, emailResponderPara: null, redesSociais: null };

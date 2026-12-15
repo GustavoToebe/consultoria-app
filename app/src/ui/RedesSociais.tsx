@@ -202,7 +202,7 @@ const FOLGA = espaco(1);
  * pela esquerda, dentro da janela e para cima se não couber embaixo. Abre com o foco no primeiro item; na web as setas andam
  * entre os itens (dando a volta), Home e End vão às pontas; Esc, tocar fora ou escolher fecham.
  */
-function MenuAdicionarRede<R extends RedeDaConsultoria>({ botao, redes, aoEscolher }: {
+export function MenuAdicionarRede<R extends RedeDaConsultoria>({ botao, redes, aoEscolher }: {
   botao: RefObject<View | null>; redes: R[]; aoEscolher: (rede: R) => void;
 }) {
   const { cores, bordas } = useTema();
