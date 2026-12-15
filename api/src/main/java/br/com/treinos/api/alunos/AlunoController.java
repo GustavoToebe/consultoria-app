@@ -62,9 +62,11 @@ public class AlunoController {
                                @RequestParam(required = false) String registro,
                                @RequestParam(required = false) List<String> tag,
                                @RequestParam(defaultValue = "false") boolean emAtraso,
-                               @RequestParam(required = false) String ordem) {
+                               @RequestParam(required = false) String ordem,
+                               @RequestParam(required = false) List<String> planoComercial) {
         return alunos.listar(busca, situacao, pagina, tamanho, meus,
-                new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag, emAtraso, ordem));
+                new FiltrosDaListaDeAlunos.Pedido(responsavel, acesso, atualizacao, plano, pasta, registro, tag, emAtraso, ordem,
+                        planoComercial));
     }
 
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
