@@ -50,7 +50,11 @@ export function SeloDaHora({ salvo }: { salvo: boolean }) {
   );
 }
 
+/** A altura de uma linha de rótulo com selo (o `Selo` em pílula e o ⓘ). */
+const ALTURA_DO_ROTULO = 24;
+
 const estilos = StyleSheet.create({
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75), rowGap: espaco(0.5) },
+  // Altura mínima de um selo: rótulos com e sem selo ficam na mesma altura, e os campos lado a lado começam juntos.
+  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(0.75), rowGap: espaco(0.5), minHeight: ALTURA_DO_ROTULO },
   selo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.25) },
 });

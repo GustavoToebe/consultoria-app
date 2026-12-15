@@ -279,12 +279,13 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}
             style={[cartao, !comSensivel && (lugar !== 'segunda' || !comTelefone) ? estilos.esticar : null]}>
             {/* Grade de 2 colunas (lote F, 15/12): Responsável · Questionário; Tags; Dias · próxima data. Rótulos todos em cima. */}
-            <View style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
+            <View testID="grade-do-acompanhamento" style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
               {responsaveis || noAcompanhamento?.questionario ? (
                 <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
                   <View style={estilos.celulaDaGrade}>
+                    {responsaveis ? <RotuloDoCampo rotulo="Treinador responsável" /> : null}
                     {responsaveis ? (
-                      <EscolhaEmFolha rotulo="Treinador responsável" rotuloEmCima valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
+                      <EscolhaEmFolha rotulo="Treinador responsável" rotuloFora valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
                         opcoes={[{ valor: '', rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]} />
                     ) : null}
                     {erroResponsaveis ? <MensagemErro texto={textoDoErro(erroResponsaveis)} tentarDeNovo={recarregar} /> : null}

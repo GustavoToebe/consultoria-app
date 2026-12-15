@@ -34,6 +34,8 @@ const caixa = async (page: Page, rotulo: string) => (await page.getByLabel(rotul
 for (const largura of [1280, 1920]) {
   test(`grade de 2 colunas: data de nascimento e sexo na mesma linha, CPF à esquerda em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
+    // A grade decide as colunas pela largura medida dela: espera o primeiro desenho assentar.
+    await expect.poll(async () => (await caixa(page, 'Data de nascimento (opcional)')).width < (await caixa(page, 'Nome')).width * 0.6).toBe(true);
     const nome = await caixa(page, 'Nome');
     const data = await caixa(page, 'Data de nascimento (opcional)');
     const sexo = (await page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first().boundingBox())!;

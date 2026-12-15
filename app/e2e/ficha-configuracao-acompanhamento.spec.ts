@@ -48,21 +48,32 @@ async function abrirEdicao(page: Page, largura: number, { dias = 30 as number | 
 const responsavel = (page: Page) => page.getByRole('button', { name: /^Treinador responsável: / });
 const questionario = (page: Page) => page.getByRole('button', { name: /^Questionário de atualização: / });
 const dias = (page: Page) => page.getByLabel('Dias para nova atualização (opcional)', { exact: true });
+/** O cartão do formulário (a leitura dos Dados continua desenhada ao lado e repete os rótulos). */
+const cartao = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('button', { name: /^Questionário de atualização: / }) }).last();
 
-for (const largura of [1280, 1920]) {
-  test(`grade: responsável e questionário na mesma linha, tags embaixo e dias com a próxima data ao lado em ${largura}px`, async ({ page }) => {
+for (const largura of [1280, 1920, 2560]) {
+  test(`grade: responsável e questionário na mesma linha (com o cartão largo), tags embaixo e dias com a próxima data em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
+    // A grade tem duas colunas a partir de 480 px dela (`LARGURA_DA_GRADE_DUPLA`).
+    const largo = (await page.getByTestId('grade-do-acompanhamento').boundingBox())!.width >= 480;
+    // A grade decide as colunas pela largura medida dela: espera o primeiro desenho assentar.
+    if (largo) await expect.poll(async () => Math.abs((await responsavel(page).boundingBox())!.y - (await questionario(page).boundingBox())!.y)).toBeLessThan(2);
     const r = (await responsavel(page).boundingBox())!;
     const q = (await questionario(page).boundingBox())!;
     const d = (await dias(page).boundingBox())!;
     const proxima = (await page.getByTestId('proxima-atualizacao').boundingBox())!;
-    expect(Math.abs(r.y - q.y)).toBeLessThan(2);
-    expect(q.x).toBeGreaterThan(r.x + r.width - 1);
-    // Os três campos com a mesma altura.
+    // Os três campos com a mesma altura, em qualquer arranjo.
     expect(Math.abs(r.height - q.height)).toBeLessThan(2);
     expect(Math.abs(r.height - d.height)).toBeLessThan(2);
-    expect(d.y).toBeGreaterThan(r.y + r.height);
-    expect(proxima.x).toBeGreaterThan(d.x + d.width - 1);
+    if (largo) {
+      expect(Math.abs(r.y - q.y)).toBeLessThan(2);
+      expect(q.x).toBeGreaterThan(r.x + r.width - 1);
+      expect(proxima.x).toBeGreaterThan(d.x + d.width - 1);
+    } else {
+      // Estreito: uma coluna (o questionário embaixo do responsável).
+      expect(q.y).toBeGreaterThan(r.y + r.height);
+    }
+    expect(d.y).toBeGreaterThan(q.y + q.height);
   });
 }
 
@@ -71,12 +82,12 @@ test('rótulos todos em cima dos campos (nenhum embutido)', async ({ page }) => 
   for (const [rotulo, campo] of [
     ['Treinador responsável', responsavel(page)], ['Questionário de atualização', questionario(page)], ['Dias para nova atualização (opcional)', dias(page)],
   ] as const) {
-    const texto = (await page.getByText(rotulo, { exact: true }).first().boundingBox())!;
+    const texto = (await cartao(page).getByText(rotulo, { exact: true }).first().boundingBox())!;
     const caixa = (await campo.boundingBox())!;
     expect(texto.y + texto.height).toBeLessThanOrEqual(caixa.y + 1);
     await expect(campo).not.toContainText(`${rotulo}:`);
   }
-  const tags = (await page.getByText('Tags', { exact: true }).first().boundingBox())!;
+  const tags = (await cartao(page).getByText('Tags', { exact: true }).first().boundingBox())!;
   const busca = (await page.getByLabel('Adicionar tag ao aluno').boundingBox())!;
   expect(tags.y + tags.height).toBeLessThanOrEqual(busca.y + 1);
 });
@@ -106,7 +117,7 @@ test('a tag nova grava na hora com o "✓ Salvo"', async ({ page }) => {
 test('responsável e dias não têm selo e só gravam no Salvar', async ({ page }) => {
   const { pedidos } = await abrirEdicao(page, 1280);
   await responsavel(page).click();
-  await page.getByRole('button', { name: 'Bia Fictícia' }).or(page.getByRole('option', { name: 'Bia Fictícia' })).first().click();
+  await page.getByRole('radio', { name: 'Bia Fictícia' }).click();
   await dias(page).fill('14');
   expect(pedidos).toHaveLength(0);
   await expect(page.getByTestId('salvo-agora')).toHaveCount(0);

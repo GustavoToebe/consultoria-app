@@ -100,7 +100,7 @@ export function EscolhaSuspensa<T extends string | number | null>({
         aria-haspopup="listbox"
         disabled={desabilitado}
         onPress={abrir}
-        style={(estado) => [estilos.botao, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
+        style={(estado) => [estilos.botao, rotuloFora ? estilos.botaoSoValor : null, desabilitado ? { borderColor: inativo.borda, backgroundColor: inativo.fundo }
           : { borderColor: cores.bordaCampo, backgroundColor: sobre(estado) ? cores.sobre : cores.campo }, style]}>
         <View style={estilos.textos}>
           {rotuloFora ? null : <Texto variante="pequeno" numberOfLines={1}>{rotulo}</Texto>}
@@ -263,6 +263,8 @@ const estilos = StyleSheet.create({
     borderWidth: 1,
     borderRadius: RAIO_CONTROLE,
   },
+  // Só o valor (o rótulo fora): a altura de um campo, para ficar igual aos outros da linha.
+  botaoSoValor: { minHeight: ALVO_TOQUE },
   textos: { flex: 1, gap: 1 },
   valor: { fontFamily: fontes.semi, fontSize: 15 },
   comBolinha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
