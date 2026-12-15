@@ -76,7 +76,20 @@ public class CentralClient {
         return enviar("POST", caminho, corpoJson == null ? new byte[0] : corpoJson);
     }
 
+    /**
+     * POST JSON com {@code Idempotency-Key} (assinatura, contrato 6.7). A chave não entra no HMAC (contrato 2.3); horário e
+     * nonce saem novos a cada envio, também na repetição com a mesma chave. Quem chama valida a chave antes (só ASCII visível).
+     */
+    public Resposta postJson(String caminho, byte[] corpoJson, String idempotencyKey) throws IOException, InterruptedException {
+        return enviar("POST", caminho, corpoJson == null ? new byte[0] : corpoJson, idempotencyKey);
+    }
+
     private Resposta enviar(String metodo, String caminho, byte[] corpoJson) throws IOException, InterruptedException {
+        return enviar(metodo, caminho, corpoJson, null);
+    }
+
+    private Resposta enviar(String metodo, String caminho, byte[] corpoJson, String idempotencyKey)
+            throws IOException, InterruptedException {
         var chave = chaves.saida().orElseThrow(IntegracaoException::naoConfigurada);
         String timestamp = Long.toString(java.time.Instant.now().getEpochSecond());
         String nonce = UUID.randomUUID().toString();
@@ -94,6 +107,9 @@ public class CentralClient {
                 .header("Accept", "application/json");
         if (corpoJson != null) {
             builder.header("Content-Type", "application/json");
+        }
+        if (idempotencyKey != null) {
+            builder.header("Idempotency-Key", idempotencyKey);
         }
         HttpResponse<byte[]> resposta = http.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
         if (resposta.body().length > MAXIMO_BYTES) {
