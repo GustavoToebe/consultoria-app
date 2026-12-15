@@ -254,10 +254,12 @@ for (const largura of [390, 1280]) {
       await expect(page.getByLabel(/^Cortesias: 2/)).toBeVisible();
 
       // Glossário "Como contamos" explica os termos de pagamento e cortesia.
-      await expect(page.getByText('Como contamos', { exact: true })).toBeVisible();
-      await expect(page.getByText('Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.')).toBeVisible();
-      await expect(page.getByText('Inscrições do período com pagamento confirmado manualmente pela equipe.')).toBeVisible();
-      await expect(page.getByText('Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.')).toBeVisible();
+      // (14/12: nasce recolhido; o mesmo texto também está no ⓘ de cada cartão.)
+      await page.getByRole('button', { name: /^Como contamos, / }).click();
+      const glossario = page.getByTestId('glossario-interessados');
+      await expect(glossario.getByText('Inscrições em atendimento cujo pagamento está marcado como aguardando confirmação.')).toBeVisible();
+      await expect(glossario.getByText('Inscrições do período com pagamento confirmado manualmente pela equipe.')).toBeVisible();
+      await expect(glossario.getByText('Inscrições aceitas sem cobrança (cortesia) no período, sem pagamento confirmado.')).toBeVisible();
 
       if (largura === 1280) await capturar(page, 'ficha-rapida-indicadores-1280');
       await semRolagemLateral(page);

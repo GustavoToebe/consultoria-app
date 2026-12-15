@@ -13,6 +13,7 @@ import { espaco } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Texto } from '../ui/Texto';
+import { DescartarTreinoEmAndamento } from './DescartarTreinoEmAndamento';
 import { caminhoDaSessao } from './useSessaoDoDia';
 import { todasAsSessoes } from '../dominio/semanasDoTreino';
 
@@ -30,7 +31,7 @@ export interface TreinoEmAndamento {
  */
 export function useTreinoEmAndamento(versaoId: string | null, conteudo: ConteudoTreino | null, hoje: string): TreinoEmAndamento | null {
   const { retornoHabilitado } = useSessao();
-  const { registros, registroDe, sessaoConcluidaDe } = useAluno();
+  const { registros, registroDe, sessaoConcluidaDe, iniciosDoTreino } = useAluno();
   if (!retornoHabilitado || !versaoId || !conteudo) return null;
   const sessao = treinoEmAndamento({
     versaoId,
@@ -38,6 +39,7 @@ export function useTreinoEmAndamento(versaoId: string | null, conteudo: Conteudo
     registros,
     hoje,
     concluidaHoje: (uid) => !!sessaoConcluidaDe(versaoId, uid, hoje)?.concluida,
+    inicios: iniciosDoTreino,
   });
   if (!sessao) return null;
   const metodologia = conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
@@ -50,7 +52,7 @@ export function useTreinoEmAndamento(versaoId: string | null, conteudo: Conteudo
  * cartão Hoje (outra divisão, treino em dia de descanso, plano sem dia fixo): sendo o mesmo, o próprio Hoje vira
  * "Continuar treino" e a faixa não repete o botão. Neutra e secundária: o primário do Início é o cartão Hoje.
  */
-export function FaixaTreinoEmAndamento({ andamento, hoje }: { andamento: TreinoEmAndamento; hoje: string }) {
+export function FaixaTreinoEmAndamento({ andamento, hoje, versaoId }: { andamento: TreinoEmAndamento; hoje: string; versaoId: string }) {
   const { sessao, texto } = andamento;
   return (
     <Cartao>
@@ -67,6 +69,7 @@ export function FaixaTreinoEmAndamento({ andamento, hoje }: { andamento: TreinoE
           Icone={Play}
           aoTocar={() => router.push(caminhoDaSessao(sessao.uid, hoje))}
         />
+        <DescartarTreinoEmAndamento versaoId={versaoId} sessaoUid={sessao.uid} nome={sessao.nome} data={hoje} />
       </View>
     </Cartao>
   );

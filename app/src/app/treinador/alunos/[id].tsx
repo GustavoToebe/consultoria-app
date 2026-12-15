@@ -62,8 +62,8 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
  * Ações raras (inativar, exportar, anonimizar) ficam no menu ⋯ do cabeçalho, fora das abas.
  */
 export default function FichaAluno() {
-  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId } = useLocalSearchParams<{
-    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string;
+  const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
+    id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
   }>();
   const { pode, pagamentosHabilitados, retornoHabilitado, contratosHabilitados } = useSessao();
   const { confirmar } = useSaidaGuardada();
@@ -224,7 +224,7 @@ export default function FichaAluno() {
       // Contrato digital (aba Contratos): modelos e PDFs gerados para o aluno assinar.
       case 'contratos':
         return <CartaoContratos alunoId={a.id} alunoNome={a.nome} dataNascimento={a.dataNascimento} ativo={a.ativo} anonimizado={a.anonimizado}
-          pedidoDeGeracao={pedidoDeContrato} />;
+          pedidoDeGeracao={pedidoDeContrato} contratoInicialId={contratoPedido ?? null} />;
       case 'anamnese':
         return <CartaoAnamnese alunoId={a.id} aluno={{ nome: a.nome, telefone: a.telefone }} anonimizado={a.anonimizado} aoMudarCadastro={() => { recarregar(); setGeracaoPeso((g) => g + 1); }} esticar={esticar} />;
       // As lesões são do `BlocosDaFicha`: ele as busca uma vez e põe as ativas no topo quando a aba fica numa coluna.

@@ -377,7 +377,7 @@ export interface FontesDoPainel {
   aniversarios?: Fonte<unknown>;
   /** `GET /notas-de-exercicio/avisos?meus=`: só a situação importa aqui; a lista é o corpo do bloco. */
   notas?: Fonte<AvisosDeNotaNoTreino>;
-  /** `GET /satisfacao/painel` dos últimos 30 dias (da consultoria toda, sem "Meus"). */
+  /** `GET /satisfacao/painel` dos últimos 30 dias, sem "Meus": da consultoria toda, ou só dos próprios alunos no perfil com a trava. */
   satisfacao?: Fonte<PainelDaSatisfacao>;
   /** `GET /atualizacoes/pagina?situacao=PARA_REVISAR` (página 0): a lista do bloco Atualizações, só com `linhas` > 0. */
   revisar?: Fonte<PaginaDeAtualizacoes>;
@@ -784,8 +784,8 @@ function blocoNotas(o: Entrada): BlocoDoPainel {
 
 /**
  * Satisfação: os dois números dos últimos 30 dias (os que precisam de atenção e o total de respostas), cada um abrindo a tela
- * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda, então a faixa não
- * tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
+ * da Satisfação já no período e no filtro certos. Sem "Meus": o painel da pesquisa é da consultoria toda (ou só dos
+ * próprios alunos no perfil com a trava, que a API recorta), então a faixa não tem funil. Com poucas respostas só os números, sem conclusão (o NPS fica na tela própria).
  */
 function blocoSatisfacao(o: Entrada): BlocoDoPainel {
   const sit = situacaoDe(o.fontes.satisfacao);

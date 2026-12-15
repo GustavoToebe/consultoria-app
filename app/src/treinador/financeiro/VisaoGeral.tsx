@@ -1,15 +1,14 @@
 import { useFocusEffect } from 'expo-router';
-import { CalendarRange, Filter, Receipt, Scale } from 'lucide-react-native';
+import { CalendarClock, CalendarRange, CalendarX, Filter, HandCoins, Percent, Receipt, Repeat, Scale, TriangleAlert } from 'lucide-react-native';
 import { Children, isValidElement, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { painelFinanceiro, visaoGeralDoFinanceiro } from '../../api/rotas';
 import {
-  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, hojeEmBrasilia, inadimplenciaParaTela, LIMITES_DOS_DADOS,
+  ATALHOS_DE_PERIODO, cartoesDoPainel, DEFINICOES_DO_PAINEL, definicaoDoPainel, hojeEmBrasilia, TERMO_DO_CARTAO, type TermoDoPainel, inadimplenciaParaTela, LIMITES_DOS_DADOS,
   liquidoParaTela, NOTA_VENCEU_NO_PERIODO, periodoDoPainel, rotuloDaForma, serieDoGrafico, valorEQuantidadeParaTela, venceuNoPeriodoParaTela,
   type AtalhoDePeriodo, type CartaoDoPainel, NOTA_CONSIDERA_GERADAS,
 } from '../../dominio/financeiro';
-import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { LARGURA_COLUNA_DE_APOIO, PROPORCAO_DA_PRINCIPAL, quebrasNaColunaDeApoio, visaoGeralComColunaDeApoio } from '../../dominio/colunasDaVisaoGeral';
 import { DESCRICAO_ENCERRARAM, grupoEncerraramSemRenovar, TITULO_ENCERRARAM, type GrupoEncerraram } from '../../dominio/encerraramSemRenovar';
 import { centavosParaTela, dataParaTela } from '../../dominio/formatos';
@@ -21,10 +20,12 @@ import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type TomDoIndicador } from '../../ui/CartaoDeIndicador';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { GraficoBarras } from '../../ui/GraficoBarras';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -32,7 +33,6 @@ import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Texto } from '../../ui/Texto';
-import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EscolhaResponsabilidade, type Responsabilidade } from '../EscolhaResponsabilidade';
@@ -162,7 +162,7 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
           <GradeDeIndicadores>
             {cartoesDoPainel(dados.cartoes).map((c) => (
               <CartaoDeIndicador key={c.chave} rotulo={c.titulo} valor={c.valor} detalhe={c.detalhe} motivo={c.motivo} nivelDoRotulo={2}
-                tom={tomDoIndicador(c)} estado={c.enfase === 'zero' || c.enfase === 'indisponivel' ? c.enfase : 'valor'} />
+                ajuda={TERMO_DO_CARTAO[c.chave] ? definicaoDoPainel(TERMO_DO_CARTAO[c.chave]!) : undefined} tom={tomDoIndicador(c)} estado={c.enfase === 'zero' || c.enfase === 'indisponivel' ? c.enfase : 'valor'} />
             ))}
           </GradeDeIndicadores>
           {/* Tela larga (24/11; por proporção em 08/12): com espaço para a coluna de apoio, o que pede ação e o mês a mês ficam
@@ -186,9 +186,8 @@ export function VisaoGeral({ escopo, aoMudarEscopo }: {
           ) : (
             <>{inadimplencia}{mensal}{previsoes}{resultado}{quebras}</>
           )}
-          <Cartao titulo="Como calculamos estes números" recolhivel recolhido>
-            <ComoCalculamos />
-          </Cartao>
+          <GlossarioDeMetricas titulo="Como calculamos estes números" chave="financeiro" metricas={METRICAS_DO_PAINEL}
+            limites={{ titulo: 'Períodos e limites dos dados', itens: LIMITES_COM_ICONE }} />
         </>
       ) : null}
     </View>
@@ -228,38 +227,6 @@ function LinhaDeBlocos({ nome, minimo, preencher = false, children }: { nome: st
           style={lado ? estilos.celula : preencher && i === itens.length - 1 ? estilos.esticar : null}>{item}</View>
       ))}
     </View>
-  );
-}
-
-/**
- * Corpo de "Como calculamos estes números": um glossário (o nome do indicador em destaque e a explicação embaixo; são
- * definições, não passos, então sem número) em 2 a 4 colunas conforme a largura do cartão e, depois de uma divisória, as
- * regras que valem para vários números ao mesmo tempo.
- */
-function ComoCalculamos() {
-  const { cores, bordas } = useTema();
-  const { largura, aoMedir } = useFaixaDeLargura();
-  // A lista dos limites decide as colunas pela área da `Tela` (já medida no 1º desenho; o cartão ocupa a área toda), não
-  // pela largura medida aqui, que é 0 até o `onLayout` e faria a lista saltar de 1 coluna para várias.
-  const area = useAreaDaTela();
-  const colunas = largura >= 2000 ? 4 : largura >= 1200 ? 3 : largura >= LARGURA_GLOSSARIO_DUAS ? 2 : 1;
-  const celula = colunas > 1 ? (largura - VAO_GLOSSARIO * (colunas - 1)) / colunas : undefined;
-  return (
-    <>
-      <View testID="glossario" onLayout={aoMedir} style={estilos.glossario}>
-        {DEFINICOES_DO_PAINEL.map((d) => (
-          <View key={d.termo} style={[estilos.definicao, celula === undefined ? estilos.inteira : { width: celula }]}>
-            <Texto variante="subtitulo">{d.termo}</Texto>
-            <Texto variante="suave">{d.explicacao}</Texto>
-          </View>
-        ))}
-      </View>
-      <View style={{ height: bordas.bloco, backgroundColor: cores.divisor }} />
-      <View style={estilos.limites}>
-        <Texto variante="subtitulo" nivel={3}>Períodos e limites dos dados</Texto>
-        <ListaComIcones itens={LIMITES_COM_ICONE} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
-      </View>
-    </>
   );
 }
 
@@ -317,10 +284,14 @@ function Inadimplencia({ painel, venceuNoPeriodo }: {
   const i = inadimplenciaParaTela(painel);
   const venceu = venceuNoPeriodoParaTela(painel, venceuNoPeriodo);
   return (
-    <Cartao titulo="Inadimplência no período" descricao={i.detalhe}>
-      <View style={estilos.resumo} accessible accessibilityLabel={`Inadimplência: ${i.percentual}${venceu ? ` · ${venceu}` : ''}`}>
-        <Texto variante="destaque" numerico>{i.percentual}</Texto>
-        {venceu ? <Texto numerico>{venceu}</Texto> : null}
+    <Cartao titulo="Inadimplência no período" descricao={i.detalhe} aoLadoDoTitulo={<Dica termo="Inadimplência" />}>
+      {/* O ⓘ de "Venceu neste período" fica fora do bloco `accessible` (que junta os filhos numa leitura só). */}
+      <View style={estilos.resumoComDica}>
+        <View style={estilos.resumo} accessible accessibilityLabel={`Inadimplência: ${i.percentual}${venceu ? ` · ${venceu}` : ''}`}>
+          <Texto variante="destaque" numerico>{i.percentual}</Texto>
+          {venceu ? <Texto numerico>{venceu}</Texto> : null}
+        </View>
+        {venceu ? <Dica termo="Venceu neste período" /> : null}
       </View>
       {venceu ? <View style={estilos.textoCorrido}><ListaComIcones itens={DO_VENCEU_NO_PERIODO} /></View> : null}
     </Cartao>
@@ -337,9 +308,21 @@ const VAO = espaco(2);
 const MINIMO_MENSAL = 480;
 const MINIMO_TABELA = 372;
 const MINIMO_CARTAO = 360;
-/** O glossário passa a duas colunas quando cada uma tem ao menos ~270 px: a explicação não quebra palavra a palavra. */
-const LARGURA_GLOSSARIO_DUAS = 560;
-const VAO_GLOSSARIO = espaco(3);
+/** Ícone de cada termo do "Como calculamos" (14/12). */
+const ICONES_DO_PAINEL: Record<TermoDoPainel, MetricaDoGlossario['icone']> = {
+  Recebido: HandCoins,
+  'A receber': CalendarClock,
+  Vencidas: TriangleAlert,
+  'Venceu neste período': CalendarX,
+  Inadimplência: Percent,
+  'Receita recorrente mensal': Repeat,
+};
+const METRICAS_DO_PAINEL: readonly MetricaDoGlossario[] = DEFINICOES_DO_PAINEL.map((d) => ({ ...d, icone: ICONES_DO_PAINEL[d.termo] }));
+
+/** ⓘ de um número que não é cartão de indicador, com a definição do "Como calculamos". */
+function Dica({ termo }: { termo: TermoDoPainel }) {
+  return <DicaDeTexto rotulo={`Sobre ${termo}`} texto={definicaoDoPainel(termo)} />;
+}
 /** Os `LIMITES_DOS_DADOS`, na ordem do domínio: geradas, resultado do mês e o filtro "Meus" (14/12, `ui/ListaComIcones`). */
 const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt, Scale, Filter]);
 /** A `NOTA_VENCEU_NO_PERIODO`: o que entra neste número e como ele difere do cartão Vencidas. */
@@ -355,10 +338,7 @@ const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'stretch' },
   celula: { flex: 1, minWidth: 0 },
   resumo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5), rowGap: espaco(0.5) },
-  glossario: { flexDirection: 'row', flexWrap: 'wrap', columnGap: VAO_GLOSSARIO, rowGap: espaco(2) },
-  definicao: { gap: espaco(0.5) },
-  inteira: { width: '100%' },
-  limites: { gap: espaco(1.5) },
+  resumoComDica: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espaco(0.5) },
   textoCorrido: { maxWidth: LARGURA_FORMULARIO },
   filtros: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5), alignItems: 'flex-end' },
   caber: { flexShrink: 1, maxWidth: '100%' },

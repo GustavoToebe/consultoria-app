@@ -2,7 +2,7 @@ import { Fragment, useMemo, type ReactNode } from 'react';
 import { Linking, StyleSheet, Text as Trecho, View } from 'react-native';
 
 import type { FormatoDoContrato } from '../../api/contratos';
-import { useTema } from '../../tema/TemaProvider';
+import { PapelClaro, useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { Texto } from '../Texto';
 import { TextoFormatado } from '../TextoFormatado';
@@ -22,6 +22,11 @@ export interface PreviaFolhaDocumentoProps {
   formato?: FormatoDoContrato | null;
   /** A folha estica até a altura que o pai der (a coluna do Editar layout, 11/12, que rola por fora). */
   preencher?: boolean;
+  /**
+   * Papel branco com a tinta da paleta clara em qualquer tema (o documento como sai impresso: contrato e prévia do modelo,
+   * 14/12). O título, fora da folha, segue o tema da pessoa. Sem isto, a folha acompanha o tema (o que já era).
+   */
+  papel?: boolean;
 }
 
 type BlocoDocumento =
@@ -163,7 +168,20 @@ function parsearBlocos(htmlBruto: string): BlocoDocumento[] {
   return blocos;
 }
 
-export function PreviaFolhaDocumento({
+export function PreviaFolhaDocumento({ papel = false, ...props }: PreviaFolhaDocumentoProps) {
+  if (!papel) return <FolhaDoDocumento {...props} />;
+  const { titulo, ...semTitulo } = props;
+  return (
+    <View style={[estilos.wrapper, props.preencher ? estilos.cresce : null]}>
+      {titulo ? <Texto variante="secao" nivel={3}>{titulo}</Texto> : null}
+      <PapelClaro>
+        <FolhaDoDocumento {...semTitulo} />
+      </PapelClaro>
+    </View>
+  );
+}
+
+function FolhaDoDocumento({
   conteudo,
   titulo,
   consultoriaNome,
@@ -172,7 +190,7 @@ export function PreviaFolhaDocumento({
   permitirLinks = true,
   formato,
   preencher = false,
-}: PreviaFolhaDocumentoProps) {
+}: Omit<PreviaFolhaDocumentoProps, 'papel'>) {
   const { cores, modo } = useTema();
   const escuro = modo === 'ESCURO';
   const conteudoSeguro = conteudo ?? '';

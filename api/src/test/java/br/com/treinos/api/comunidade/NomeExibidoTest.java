@@ -85,16 +85,27 @@ class NomeExibidoTest {
                 .isEqualTo(new NomeExibido.Nome("Ana", null));
         assertThat(NomeExibido.doAluno(true, aluno(true, null, null, NOME_COMPLETO), "Ana Souzalima"))
                 .isEqualTo(new NomeExibido.Nome("Ana Souzalima", null));
-        // Inativo perde o apelido: APELIDO cai no primeiro nome.
+        // Inativo mantém o apelido escolhido (decisão do Gustavo, 14/12), nas quatro escolhas.
         assertThat(NomeExibido.doAluno(true, aluno(false, null, "Aninha", APELIDO), "Ana Souzalima"))
+                .isEqualTo(new NomeExibido.Nome("Aninha", null));
+        assertThat(NomeExibido.doAluno(true, aluno(false, null, "Aninha", NOME_E_APELIDO), "Ana Souzalima"))
+                .isEqualTo(new NomeExibido.Nome("Ana (Aninha)", null));
+        assertThat(NomeExibido.doAluno(true, aluno(false, null, "Aninha", NOME), "Ana Souzalima"))
                 .isEqualTo(new NomeExibido.Nome("Ana", null));
+        assertThat(NomeExibido.doAluno(true, aluno(false, null, "Aninha", NOME_COMPLETO), "Ana Souzalima"))
+                .isEqualTo(new NomeExibido.Nome("Ana Souzalima", null));
     }
 
     @Test
-    void anonimizadoMostraSoOTextoJaAnonimizado() {
+    void anonimizadoViraMembroParaOAlunoEOTextoAnonimizadoParaAEquipe() {
         VotanteDaComunidade anonimizado = new VotanteDaComunidade(UUID.randomUUID(), UUID.randomUUID(), "Aluno anonimizado", null, false,
                 Instant.now(), null, null, null);
-        assertThat(NomeExibido.doAluno(true, anonimizado, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Aluno anonimizado", null));
+        assertThat(NomeExibido.doAluno(true, anonimizado, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Membro", null));
+        assertThat(NomeExibido.doAluno(false, anonimizado, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Aluno anonimizado", null));
+        // Mesmo que algo tenha sobrado de apelido ou escolha, o anonimizado não mostra nada disso.
+        VotanteDaComunidade comSobra = aluno(false, Instant.now(), "Aninha", APELIDO);
+        assertThat(NomeExibido.doAluno(true, comSobra, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Membro", null));
+        assertThat(NomeExibido.doAluno(false, comSobra, "Aluno anonimizado")).isEqualTo(new NomeExibido.Nome("Aluno anonimizado", null));
     }
 
     private static VotanteDaComunidade aluno(boolean ativo, Instant anonimizadoEm, String apelido, ExibicaoDoNome exibicao) {

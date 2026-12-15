@@ -193,19 +193,18 @@ for (const largura of [390, 1280]) {
         await page.goto('/treinador/numeros');
         const tabela = page.getByLabel('Alunos e atualizações de cada membro da equipe');
         await expect(tabela.getByText('Ana Fictícia')).toBeVisible();
-        await expect(tabela.getByText('32 / 30')).toBeVisible();
-        await expect(tabela.getByText('Acima do limite')).toBeVisible();
-        await expect(tabela.getByText('4 / sem limite')).toBeVisible();
+        // 14/12: o número e o chip do limite ("32 de 30", na cor da barra de uso da Assinatura; "4 · sem limite").
+        await expect(tabela.getByLabel('32 de 30', { exact: true })).toBeVisible();
+        await expect(tabela.getByLabel('4, sem limite', { exact: true })).toBeVisible();
         await expect(tabela.getByText('Sem responsável')).toBeVisible();
         // O tema pedido valeu: o texto da linha tem a cor do tema (sem isso, claro e escuro seriam o mesmo teste).
         expect(await tabela.getByText('Sem responsável').evaluate((e) => getComputedStyle(e).color)).toBe(rgb(TEMAS[tema].texto));
-        // Sem a permissão das atualizações, a API manda nulo: "—", nunca zero (números (19/11): mais o "3 / —" de
-        // "Sem responsável", que não tem limite).
+        // Sem a permissão das atualizações, a API manda nulo: "—", nunca zero. "Sem responsável" não tem limite: só o número (14/12).
         await expect(tabela.getByText('—', { exact: true })).toHaveCount(2);
-        await expect(tabela.getByText('3 / —', { exact: true })).toBeVisible();
-        // "Como contamos" nasce fechado (números (19/11)).
+        await expect(tabela.getByLabel('3', { exact: true })).toBeVisible();
+        // "Como contamos" nasce fechado (números (19/11); glossário de métricas, 14/12).
         await page.getByRole('button', { name: /^Como contamos/ }).click();
-        await expect(page.getByText(/Na equipe, atrasadas/)).toBeVisible();
+        await expect(page.getByTestId('glossario-numeros').getByText('Na equipe, atrasadas', { exact: true })).toBeVisible();
         expect(naoTratadas).toEqual([]);
         expect(errosDaPagina).toEqual([]);
       });
@@ -223,7 +222,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Sem responsável')).toHaveCount(0);
       // Com "Como contamos" aberto (nasce fechado, números (19/11)), a regra da equipe também não aparece.
       await page.getByRole('button', { name: /^Como contamos/ }).click();
-      await expect(page.getByText(/^Alunos ativos no fim do mês/)).toBeVisible();
+      const glossario = page.getByTestId('glossario-numeros');
+      await expect(glossario.getByText('Alunos ativos no fim do mês', { exact: true })).toBeVisible();
       await expect(page.getByText(/Na equipe, atrasadas/)).toHaveCount(0);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);

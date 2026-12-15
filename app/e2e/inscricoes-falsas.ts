@@ -113,3 +113,39 @@ export function rotasDaTela(extra: RespostasApi = {}): RespostasApi {
     ...extra,
   };
 }
+
+/**
+ * Detalhe cheio para o modal do interessado (14/12): contato completo, possível duplicidade com aluno, respostas da página
+ * (uma sem resposta), proposta, retorno, eventos (a inscrição recebida sem autor) e uma nota. Só dados fictícios.
+ */
+export function detalheCheio(n: number, extra: Partial<InscricaoDetalhe> = {}): InscricaoDetalhe {
+  return detalheFalso(resumoFalso(n, {
+    situacao: 'EM_NEGOCIACAO', pagamento: 'CONFIRMADO_MANUAL', email: `pessoa${n}@exemplo.invalid`, objetivo: 'Hipertrofia',
+    responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome, origem: 'INSTAGRAM', versao: 3,
+    duplicidade: { alunoExistente: true, alunoId: 'a0000000-0000-4000-8000-000000000001', outrasInscricoesAbertas: 0, outrasInscricoesAnteriores: 0 },
+  }), {
+    instagram: 'pessoa.ficticia',
+    pagamentoConfirmadoPorNome: TREINADOR.nome, pagamentoConfirmadoEm: '2026-10-17T21:00:00Z',
+    proposta: {
+      planoId: null, planoNome: 'Consultoria online', modalidade: 'ONLINE', periodicidade: 'MENSAL', valorReferenciaCentavos: 20000, valorCentavos: 18000,
+      condicoes: 'Primeiro mês com desconto.', atualizadaEm: '2026-10-17T20:00:00Z', atualizadaPorNome: TREINADOR.nome,
+    },
+    retornos: [{ id: 'r1', descricao: 'Ligar para fechar o plano', data: '2030-10-30', responsavelId: TREINADOR.id, responsavelNome: TREINADOR.nome,
+      concluidoEm: null, concluidoPorNome: null, criadoEm: '2026-10-17T20:00:00Z', versao: 1 }],
+    eventos: [
+      { id: 'e1', tipo: 'CRIADA', ciclo: 1, de: null, para: null, motivo: null, detalhe: null, autorNome: null, criadoEm: '2026-10-15T18:24:00Z' },
+      { id: 'e2', tipo: 'ETAPA', ciclo: 1, de: 'NOVA', para: 'EM_CONTATO', motivo: null, detalhe: null, autorNome: TREINADOR.nome, criadoEm: '2026-10-16T12:00:00Z' },
+      { id: 'e3', tipo: 'PAGAMENTO', ciclo: 1, de: 'AGUARDANDO', para: 'CONFIRMADO_MANUAL', motivo: null, detalhe: null, autorNome: TREINADOR.nome, criadoEm: '2026-10-17T21:00:00Z' },
+    ],
+    notas: [{ id: 'n1', texto: 'Prefere conversar à noite.', autorId: TREINADOR.id, autorNome: TREINADOR.nome, criadaEm: '2026-10-16T13:00:00Z' }],
+    respostas: {
+      questionarioVersaoId: 'qv-1', questionarioVersaoNumero: 1,
+      modelo: { instrucoes: [], secoes: [{ titulo: 'Plano combinado', perguntas: [
+        { id: 'pc1', tipo: 'ESCOLHA_UNICA', rotulo: 'Qual plano combinou?', obrigatoria: false, opcoes: [{ id: 'o1', rotulo: 'Plano mensal' }, { id: 'o2', rotulo: 'Plano trimestral' }] },
+        { id: 'pc2', tipo: 'TEXTO', rotulo: 'Alguma condição especial?', obrigatoria: false },
+      ] }] },
+      respostas: { pc1: 'o1' },
+    },
+    ...extra,
+  });
+}

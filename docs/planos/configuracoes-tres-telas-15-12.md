@@ -16,12 +16,13 @@ fundos e colunas sem área vazia; (C) Tags dos alunos em lista com painel Nova/E
 | D4 | App instalado | lista de hoje + "✓ App instalado neste aparelho" no lugar do botão, na altura do botão | Gustavo |
 
 ## Passos
-- [ ] A. Aparência: cartão "Navegador e app", colunas equilibradas, e2e — commit: —
-- [ ] B. Marca: prévia do logo (escuro e claro), arrastar e soltar, colunas — commit: —
-- [ ] C. Tags: lista + painel Nova/Editar tag, aviso âmbar, e2e — commit: —
+- [x] A. Aparência: cartão "Navegador e app", colunas pela menor diferença com a sobra nos vãos, e2e — commit: 2e0d957c (PR #290, merge 90e307d7, publicado)
+- [x] B. Marca: prévia da logo (escuro e claro), arrastar e soltar, colunas com a sobra nos vãos (`CartoesDoFormulario`, também no Contato) — commit: d0d773a5 (PR #302, merge 35aad374, publicado no run 49486920690)
+- [x] C. Tags: lista + painel Nova/Editar tag, aviso âmbar, e2e — commit: 067d8a85 (PR #306, merge 567ce02a, publicado no run 49486920690)
 
 ## Fora do escopo
 - Nenhuma regra de preferência, upload, cor, fonte ou tag muda.
 
 ## O que ficou para trás
-- (preencher ao entregar)
+- Safari (passos de iOS e Mac) dentro do cartão "Navegador e app" e as plataformas nativas: não conferidos.
+- `tela-larga-equipe-ajuda-ajustes` falhou na main em ≥ 1920 com a máquina carregada; aqui passou 8/8 (duas vezes, com 1 worker): contado como intermitência de carga.

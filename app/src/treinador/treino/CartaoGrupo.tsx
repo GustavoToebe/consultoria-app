@@ -46,7 +46,8 @@ export function GrupoNaLista({ grupo: g, config, tamanho, comErro, escolhido, du
   /** É o grupo aberto (no inspetor ou embaixo da linha). */
   escolhido: boolean;
   duas: boolean;
-  aoEscolher: () => void;
+  /** Sem ele (a visualização, 14/12) a linha do grupo é só informação: não é botão e não tem seta. */
+  aoEscolher?: () => void;
   /** A edição do grupo (`EditorDoGrupo`), só no empilhado e com o grupo aberto. */
   edicao?: ReactNode;
   /** Os itens ou cartões dos exercícios do grupo. */
@@ -61,10 +62,11 @@ export function GrupoNaLista({ grupo: g, config, tamanho, comErro, escolhido, du
     <View style={estilos.naLista} role="group" accessibilityLabel={`${nome}, ${tamanho} exercícios feitos juntos`}>
       <AlvoDeRolagem chave={g.uid}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityState={duas ? { selected: escolhido } : { expanded: escolhido }}
+          disabled={!aoEscolher}
+          accessibilityRole={aoEscolher ? 'button' : undefined}
+          accessibilityState={aoEscolher ? (duas ? { selected: escolhido } : { expanded: escolhido }) : undefined}
           aria-current={duas && escolhido ? 'true' : undefined}
-          accessibilityLabel={`Grupo ${nome}: ${linha}${comErro ? ', corrigir' : ''}. ${duas ? 'Editar o grupo' : escolhido ? 'Fechar a edição do grupo' : 'Editar o grupo'}`}
+          accessibilityLabel={`Grupo ${nome}: ${linha}${comErro ? ', corrigir' : ''}${aoEscolher ? `. ${duas ? 'Editar o grupo' : escolhido ? 'Fechar a edição do grupo' : 'Editar o grupo'}` : ''}`}
           onPress={aoEscolher}
           style={(s) => [estilos.linha, {
             borderWidth: bordas.bloco, borderColor: borda,
@@ -76,7 +78,7 @@ export function GrupoNaLista({ grupo: g, config, tamanho, comErro, escolhido, du
             <Texto variante="pequeno" numerico numberOfLines={2}>{linha}</Texto>
           </View>
           {comErro ? <Selo texto="Corrigir" tipo="perigo" /> : null}
-          <Seta size={18} color={escolhido ? cores.texto : cores.textoSuave} strokeWidth={2} />
+          {aoEscolher ? <Seta size={18} color={escolhido ? cores.texto : cores.textoSuave} strokeWidth={2} /> : null}
         </Pressable>
       </AlvoDeRolagem>
       {edicao ?? null}
