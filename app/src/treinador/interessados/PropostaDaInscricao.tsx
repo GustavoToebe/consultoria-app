@@ -19,6 +19,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -34,8 +35,10 @@ const PLANO_LIVRE = '';
  * termos (mudar o plano no Financeiro não muda a proposta) e não cria cobrança. Plano do Financeiro (só com ele ligado)
  * preenche nome, periodicidade e valor de referência, que ficam só leitura.
  */
-export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado }: {
+export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado, preencher }: {
   dados: InscricaoDetalhe;
+  /** Último cartão da coluna: estica até a base dela. */
+  preencher?: boolean;
   podeEditar: boolean;
   executar: Executar;
   ocupado: string | null;
@@ -44,7 +47,8 @@ export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado }: {
   const p = dados.proposta;
   const desconto = descontoDaProposta(p);
   return (
-    <Cartao titulo="Proposta" descricao={AVISO}>
+    <Cartao titulo="Proposta" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre a proposta" texto={AVISO} />}>
       {editando ? (
         <FormularioDaProposta dados={dados} executar={executar} ocupado={ocupado} aoFechar={() => setEditando(false)} />
       ) : (
@@ -163,6 +167,9 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
     </View>
   );
 }
+
+/** O cartão cresce até a base da coluna (o `preencher` estica o corpo dele junto). */
+const ESTICAR = { flexGrow: 1 } as const;
 
 const estilos = StyleSheet.create({
   formulario: { gap: espaco(1.5) },
