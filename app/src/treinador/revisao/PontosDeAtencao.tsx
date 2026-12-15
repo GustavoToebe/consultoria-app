@@ -4,44 +4,48 @@ import { StyleSheet, View } from 'react-native';
 import type { MudancaDaAtualizacao } from '../../dominio/mudancasDaAtualizacao';
 import { textoDosPontos, type PontoDeAtencao } from '../../dominio/pontosDeAtencao';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { CamadaDaSerie } from '../../ui/CamadaDaSerie';
+import { LinkTexto } from '../../ui/LinkTexto';
 import { LARGURA_DA_FAIXA_DA_SERIE } from '../../ui/pinturaDaSerie';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 
+/** Onde o treinador ajusta as regras (a rota leva às Configurações quando a tela tem as duas colunas). */
+export const CAMINHO_DAS_REGRAS = '/treinador/regras-de-atencao';
+
 /**
- * "Pontos de atenção" da revisão (`docs/planos/regras-de-atencao.md`, R4 e o último item do plano-front): o grupo no topo do
- * "O que mudou", com os fatos que bateram nas regras do treinador no envio. Superfície pintada de `atencao` (âmbar: o
- * treinador olha e decide; sem verde nem vermelho, o app não opina), borda neutra, barrinha à esquerda e a bandeira na
- * cor; rótulos e legendas neutros, então texto e ícone dizem o mesmo sem a cor. Cada linha: o rótulo da pergunta, o valor
- * (ou "anterior → atual" quando o histórico já chegou e a linha existe) e uma legenda "Sua regra: …" por fato. A conta da
- * cabeça é de fatos (a mesma do selo da lista), não de linhas: dois fatos da mesma pergunta dividem a linha.
+ * "Pontos de atenção" da revisão (`docs/planos/atualizacoes-pontos-de-atencao.md`): o grupo no topo do "O que mudou", um
+ * fato por linha. A linha é o texto canônico do ponto (`textoDoPonto`, o mesmo do chip da lista): o rótulo e, na mesma linha,
+ * o valor em negrito na cor de atenção (a cor só se passa 4,5:1 sobre o fundo, `superficiePintada`); embaixo, em tom suave,
+ * a regra gravada no envio e o link "Ajustar regra". Superfície pintada de `atencao`, borda neutra, barrinha à esquerda e a
+ * bandeira em cada linha; sem pontos, nada aparece.
  */
 export function PontosDeAtencao({ pontos }: { pontos: readonly PontoDeAtencao[] }) {
   const { cores, variante, bordas } = useTema();
-  const rotulo = useRotuloDaLinha();
-  const titulo = textoDosPontos(pontos.reduce((n, p) => n + p.legendas.length, 0));
+  const titulo = textoDosPontos(pontos.length);
   if (!titulo) return null;
   const pintura = superficiePintada(cores.atencao, cores.superficie, variante, cores);
   return (
     <View testID="pontos-de-atencao" style={[estilos.grupo, fundoPintado(pintura)]}>
-      <View style={estilos.cabeca}>
-        <Flag size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden />
-        <Texto variante="rotulo" nivel={3} cor={cores.texto}>{titulo}</Texto>
-      </View>
+      <Texto variante="rotulo" nivel={3} cor={cores.texto}>{titulo}</Texto>
       <View role="list" aria-label="Pontos de atenção" style={estilos.lista}>
         {pontos.map((p) => (
-          <View key={p.id} role="listitem" style={estilos.item}>
+          <View key={p.id} role="listitem" testID="ponto-de-atencao" style={estilos.item}>
             <View style={estilos.linha}>
-              <Texto variante="pequeno" style={rotulo}>{p.rotulo}</Texto>
-              {p.mudanca ? <AnteriorParaAtual mudanca={p.mudanca} />
-                // Peso sem pergunta (e fato sem pergunta): só a legenda; nas outras, valor ausente é "—".
-                : p.valor !== null ? <Texto cor={cores.texto} numerico>{p.valor}</Texto>
-                  : p.chave !== null ? <Texto cor={cores.texto}>—</Texto> : null}
+              <Flag size={16} color={cores.atencao} strokeWidth={2.25} aria-hidden style={estilos.bandeira} />
+              <Texto cor={cores.texto} style={estilos.texto}>
+                {p.valor === null ? p.rotulo : <>{p.rotulo}: <Texto cor={pintura.texto} style={estilos.valor}>{p.valor}</Texto></>}
+              </Texto>
             </View>
-            {p.legendas.map((l, i) => <Texto key={`${i}:${l}`} variante="pequeno">{l}</Texto>)}
+            <View style={estilos.detalhe}>
+              {p.itens ? <Texto variante="pequeno" cor={cores.texto}>{p.itens}</Texto> : null}
+              <View style={estilos.regra}>
+                <Texto variante="pequeno">{`${p.regra} ·`}</Texto>
+                <LinkTexto href={CAMINHO_DAS_REGRAS} texto="Ajustar regra" />
+              </View>
+            </View>
           </View>
         ))}
       </View>
@@ -50,7 +54,7 @@ export function PontosDeAtencao({ pontos }: { pontos: readonly PontoDeAtencao[] 
   );
 }
 
-/** "82,0 kg → 80,0 kg", com a seta suave; o leitor de tela ouve "para" no lugar da seta. A mesma do "O que mudou". */
+/** "82,0 kg → 80,0 kg", com a seta suave; o leitor de tela ouve "para" no lugar da seta. A do "O que mudou". */
 export function AnteriorParaAtual({ mudanca: m }: { mudanca: MudancaDaAtualizacao }) {
   const { cores } = useTema();
   // Sem anterior (pergunta de itens que a atualização anterior não tinha): só o fato de agora, sem seta.
@@ -68,19 +72,25 @@ export function AnteriorParaAtual({ mudanca: m }: { mudanca: MudancaDaAtualizaca
 /** Recuo do texto: o respiro da caixa mais a barrinha; o "O que mudou" abaixo usa o mesmo, para as bordas se alinharem. */
 export const RECUO_DOS_PONTOS = espaco(1.5) + LARGURA_DA_FAIXA_DA_SERIE;
 /**
- * Coluna do rótulo nas duas listas, pela faixa da área (4.10, não a janela). Da faixa normal para cima, larga o bastante para os valores se alinharem nos rótulos comuns ("Dias com treino
- * registrado"); na compacta (celular, tablet), a de antes (140), para "82,0 kg → 80,0 kg" caber ao lado. O rótulo mais longo quebra a linha.
+ * Coluna do rótulo do "O que mudou", pela faixa da área (4.10, não a janela). Da faixa normal para cima, larga o bastante
+ * para os valores se alinharem nos rótulos comuns; na compacta (celular, tablet), 140, para "82,0 kg → 80,0 kg" caber ao lado.
  */
 export function useRotuloDaLinha() {
   return { minWidth: useFaixaDaTela() === 'compacta' ? 140 : 180, flexShrink: 1 } as const;
 }
 
+const BANDEIRA = 16;
 const estilos = StyleSheet.create({
   grupo: { padding: espaco(1.5), paddingLeft: RECUO_DOS_PONTOS, gap: espaco(1) },
-  cabeca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   lista: { gap: espaco(1.5) },
   item: { gap: espaco(0.25) },
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1.5), rowGap: espaco(0.25) },
+  linha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(0.75) },
+  bandeira: { marginTop: 3 },
+  texto: { flexShrink: 1 },
+  // Os números na fonte do app, com algarismos tabulares (não a mono).
+  valor: { fontFamily: fontes.negrito, fontVariant: ['tabular-nums'] },
+  regra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(0.5) },
+  detalhe: { paddingLeft: BANDEIRA + espaco(0.75), gap: espaco(0.25) },
   // Só o leitor de tela ouve "para" no lugar da seta.
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });

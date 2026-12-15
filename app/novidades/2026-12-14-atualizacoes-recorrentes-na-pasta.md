@@ -1,9 +1,9 @@
 ---
 id: nov-2026-12-atualizacoes-recorrentes-na-pasta
 data: 2026-12-14
-titulo: "Atualizações recorrentes dentro da pasta do aluno"
+titulo: "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência"
 tipo: novidade
-destaque: false
+destaque: true
 area: Alunos
 para: []
 status: publicado

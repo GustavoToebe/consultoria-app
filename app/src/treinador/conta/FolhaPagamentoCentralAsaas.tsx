@@ -30,6 +30,8 @@ const INTERVALO_POLLING_MS = 4000;
 
 interface Props {
   cobranca: CobrancaDaConta | null;
+  /** Texto no lugar da competência (a cobrança recém-criada pela assinatura chega com a descrição da API, sem competência). */
+  descricao?: string;
   documentoPadrao?: string | null;
   aoFechar: () => void;
   aoConfirmarPagamento: () => void;
@@ -40,13 +42,14 @@ interface Props {
  * pelo checkout da Central (`POST /minha-conta/cobrancas/{id}/pagar`), aberto no navegador. O app nunca vê nem guarda dado de
  * cartão. Com o Pix gerado ou o checkout aberto, a situação é conferida a cada 4 s e na volta ao app.
  */
-export function FolhaPagamentoCentralAsaas({ cobranca, documentoPadrao, aoFechar, aoConfirmarPagamento }: Props) {
+export function FolhaPagamentoCentralAsaas({ cobranca, descricao, documentoPadrao, aoFechar, aoConfirmarPagamento }: Props) {
   return (
     <Folha visivel={cobranca !== null} titulo="Pagar fatura da assinatura" largura={LARGURA_FOLHA} aoFechar={aoFechar}>
       {cobranca ? (
         <ConteudoPagamentoCentral
           key={cobranca.id}
           cobranca={cobranca}
+          descricao={descricao}
           documentoPadrao={documentoPadrao}
           aoFechar={aoFechar}
           aoConfirmarPagamento={aoConfirmarPagamento}
@@ -58,12 +61,13 @@ export function FolhaPagamentoCentralAsaas({ cobranca, documentoPadrao, aoFechar
 
 interface ConteudoProps {
   cobranca: CobrancaDaConta;
+  descricao?: string;
   documentoPadrao?: string | null;
   aoFechar: () => void;
   aoConfirmarPagamento: () => void;
 }
 
-function ConteudoPagamentoCentral({ cobranca, documentoPadrao, aoFechar, aoConfirmarPagamento }: ConteudoProps) {
+function ConteudoPagamentoCentral({ cobranca, descricao, documentoPadrao, aoFechar, aoConfirmarPagamento }: ConteudoProps) {
   const { cores } = useTema();
   const { avisar } = useAviso();
 
@@ -130,7 +134,7 @@ function ConteudoPagamentoCentral({ cobranca, documentoPadrao, aoFechar, aoConfi
   }, [aguardando, cobranca.id]);
 
   const situacao = situacaoDaCobrancaParaTela(cobranca);
-  const competencia = competenciaParaTela(cobranca.competenciaInicio, cobranca.competenciaFim);
+  const competencia = descricao || competenciaParaTela(cobranca.competenciaInicio, cobranca.competenciaFim);
   const valorFormatado = moedaParaTela(cobranca.valor);
   const vencimento = dataParaTela(cobranca.vencimento) || SEM_DADO;
 

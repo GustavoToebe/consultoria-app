@@ -1,7 +1,7 @@
 import { router, usePathname, type Href } from 'expo-router';
 import { ArrowLeft, MessageSquare, Save, Tag } from 'lucide-react-native';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
+import { ScrollView, StyleSheet, View, type TextInput } from 'react-native';
 
 import {
   atualizarLayout,
@@ -52,6 +52,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EditorDocumentoRico, PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { EditorWhatsApp, PreviaBalaoWhatsApp, type EditorInserivelHandle } from '../../ui/editor/EditorWhatsApp';
+import { AREA_PARA_TRES_COLUNAS, TresColunasDoDocumento, useAlturaDasColunas } from '../../ui/editor/TresColunasDoDocumento';
 import { PainelDeTags } from '../../ui/editor/PainelDeTags';
 import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
 
@@ -71,12 +72,6 @@ const TIPOS_LAYOUT: readonly TipoLayout[] = [
 
 const TIPOS_ENVIO: readonly TipoEnvio[] = ['EMAIL', 'WHATSAPP', 'WHATSAPP_OFICIAL', 'IMPRESSAO'];
 
-/** Área (medida) a partir da qual Mensagem, Prévia e Tags ficam lado a lado; abaixo, empilham e as tags viram o "Inserir tag". */
-const AREA_PARA_TRES_COLUNAS = 880;
-/** As três colunas não ficam mais baixas que isto (janela baixa: a página rola). */
-const ALTURA_MINIMA_DAS_COLUNAS = 480;
-/** O que a `Tela` e a raiz põem em volta da área das colunas: o recuo de cima, o vão depois do topo e o recuo de baixo. */
-const FOLGA_EM_VOLTA_DAS_COLUNAS = espaco(2) * 3;
 
 function ehTipoRico(tipo: TipoEnvio): boolean {
   return tipo === 'EMAIL' || tipo === 'IMPRESSAO';
@@ -114,10 +109,8 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   const { avisar } = useAviso();
   const { largura, aoMedir } = useFaixaDeLargura();
   const largo = largura >= AREA_PARA_TRES_COLUNAS;
-  const { height: alturaDaJanela } = useWindowDimensions();
   // Altura do topo (cabeçalho, alerta e Identificação): as colunas ficam com o resto da janela, todas com a mesma altura.
-  const [alturaDoTopo, setAlturaDoTopo] = useState(0);
-  const alturaDasColunas = Math.max(ALTURA_MINIMA_DAS_COLUNAS, alturaDaJanela - alturaDoTopo - FOLGA_EM_VOLTA_DAS_COLUNAS);
+  const { altura: alturaDasColunas, aoMedirTopo } = useAlturaDasColunas();
   const [tagsAbertas, setTagsAbertas] = useState(false);
   const caminho = usePathname();
   const podeAlterar = pode('LAYOUT_ALTERAR');
@@ -430,23 +423,14 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
 
   // Mensagem (~40%), Prévia (~35%) e Tags (~25%), lado a lado com a mesma altura; no estreito, empilhadas e sem a coluna das
   // tags (o "Inserir tag" abre a mesma lista).
-  const colunas = (mensagem: ReactNode, previa: ReactNode) =>
-    largo ? (
-      <View style={[estilos.colunas, { height: alturaDasColunas }]} testID="colunas-do-layout">
-        <View style={estilos.colMensagem}>{mensagem}</View>
-        <View style={estilos.colPrevia}>{previa}</View>
-        <View style={estilos.colTags}><PainelDeTags {...dasTags} aoEscolher={inserirTag} variante="coluna" /></View>
-      </View>
-    ) : (
-      <View style={estilos.empilhado}>
-        {mensagem}
-        {previa}
-      </View>
-    );
+  const colunas = (mensagem: ReactNode, previa: ReactNode) => (
+    <TresColunasDoDocumento largo={largo} altura={alturaDasColunas} testID="colunas-do-layout" texto={mensagem} previa={previa}
+      tags={<PainelDeTags {...dasTags} aoEscolher={inserirTag} variante="coluna" />} />
+  );
 
   return (
     <View style={estilos.raiz} onLayout={aoMedir}>
-      <View style={estilos.topo} onLayout={(e) => setAlturaDoTopo(Math.round(e.nativeEvent.layout.height))}>
+      <View style={estilos.topo} onLayout={aoMedirTopo}>
         <Cabecalho
           titulo={inicial ? 'Editar layout' : 'Novo layout'}
           subtitulo={base?.nome}
@@ -760,10 +744,6 @@ const estilos = StyleSheet.create({
   padraoIndisponivel: { gap: 2, minHeight: ALVO_TOQUE, justifyContent: 'center' },
   acaoDoAlerta: { marginTop: espaco(1), alignItems: 'flex-start' },
   empilhado: { gap: espaco(2) },
-  colunas: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
-  colMensagem: { flex: 4, minWidth: 0 },
-  colPrevia: { flex: 3.5, minWidth: 0 },
-  colTags: { flex: 2.5, minWidth: 0 },
   cresce: { flex: 1, minHeight: 0 },
   painel: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1.5) },
   inserirTag: { alignItems: 'flex-start' },

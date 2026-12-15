@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { ItemDieta, OpcaoRefeicao, Refeicao } from '../../api/tipos';
 import { nomeDaOpcao, opcaoNaFrase, somar } from '../../dominio/dieta';
@@ -38,7 +38,12 @@ const quantidadeNaTela = (i: ItemDieta) => (i.quantidade === null ? SEM_DADO : `
  * por extenso e as opções em abas (a mesma faixa do editor e da dieta do aluno, sem "+ Nova opção" nem ⋯), com os alimentos
  * da aberta e o total dela. Nada é campo nem botão de escrita; o que falta aparece como falta ("—").
  */
-export function RefeicaoEmLeitura({ refeicao: r, posicao }: { refeicao: Refeicao; posicao: number }) {
+export function RefeicaoEmLeitura({ refeicao: r, posicao, style }: {
+  refeicao: Refeicao;
+  posicao: number;
+  /** Na coluna do editor (o editor em leitura, 15/12): estica até a base da linha, como o `CartaoRefeicao` com `preencher`. */
+  style?: StyleProp<ViewStyle>;
+}) {
   const { identificacao } = useTema();
   const corDaBarra = identificacao?.[corDaRefeicao(posicao)]?.cor;
   const [abertaUid, setAbertaUid] = useState<string | null>(null);
@@ -59,9 +64,9 @@ export function RefeicaoEmLeitura({ refeicao: r, posicao }: { refeicao: Refeicao
   const alimentos = aberta ? <AlimentosEmLeitura key={aberta.uid} opcao={aberta} varias={varias} /> : <Texto variante="suave">Sem opções.</Texto>;
 
   return (
-    <AlvoDeRolagem chave={r.uid}>
-      <View nativeID={idDaRefeicao(r.uid)}>
-        <Cartao style={corDaBarra ? { borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: corDaBarra } : null}
+    <AlvoDeRolagem chave={r.uid} style={style}>
+      <View nativeID={idDaRefeicao(r.uid)} style={style}>
+        <Cartao style={[style, corDaBarra ? { borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: corDaBarra } : null]}
           cabecalho={<CabecalhoDoItem faixa titulo={titulo} detalhe={subtotal} aberto nomeDoItem={titulo} />}>
           {r.observacao?.trim() ? <Dado rotulo="Observação">{r.observacao.trim()}</Dado> : null}
           {r.modoDePreparo?.trim() ? <Dado rotulo="Modo de preparo">{r.modoDePreparo.trim()}</Dado> : null}

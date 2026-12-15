@@ -28,13 +28,17 @@ class PainelSessoesConcluidasRetornoDesligadoIntegrationTest extends AbstractInt
 
     @Autowired private MockMvc mvc;
     @Autowired private JsonMapper json;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     @Test
     void retornoDesligadoDeixaASessoesConcluidasNulaENaoZero() throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);
         JsonNode treinador = api.novoTreinador();
         // Com acesso ao app: só quem tem acesso entra em "sem registro".
-        api.convidarEEntrar(treinador, api.criarAluno(treinador, "Aluno Fictício do Painel"));
+        java.util.UUID aluno = api.criarAluno(treinador, "Aluno Fictício do Painel");
+        api.convidarEEntrar(treinador, aluno);
+        // E com treino publicado há mais de 7 dias: sem treino publicado não entra (14/12).
+        api.publicarTreinoHa(treinador, aluno, 30, jdbc);
 
         JsonNode painel = api.get("/painel", treinador, 200);
         assertThat(painel.has("sessoesConcluidas7Dias")).isTrue();

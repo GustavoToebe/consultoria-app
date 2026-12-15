@@ -22,7 +22,8 @@ export function UltimaMedicao({ alunoId, aoVerEvolucao }: { alunoId: string; aoV
   const pesos = useCarregar(`resumo-peso:${alunoId}`, () => pesosDoAluno(alunoId));
   const ultimo = pesos.dados ? ultimoPeso(pesos.dados) : null;
   return (
-    <Cartao titulo="Última medição" style={estilos.bloco}>
+    // `preencher`: esticado ao lado da Atividade recente (três colunas), o peso fica no topo e o "Ver evolução" no pé (15/12).
+    <Cartao titulo="Última medição" style={estilos.bloco} preencher>
       {pesos.erro && !pesos.dados ? <MensagemErro texto={textoDoErro(pesos.erro)} erro={pesos.erro} tentarDeNovo={pesos.recarregar} /> : null}
       {!pesos.dados && !pesos.erro ? <Esqueleto cartoes={1} texto="Carregando o peso" /> : null}
       {pesos.dados && !ultimo ? <Texto variante="suave">Nenhum peso registrado.</Texto> : null}

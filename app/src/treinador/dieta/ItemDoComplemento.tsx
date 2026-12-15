@@ -19,7 +19,12 @@ const ICONE: Record<AbaDosComplementos, LucideIcon> = { orientacoes: ListChecks,
  * barra de ação, ícone cheio, "Editando", `aria-current`), selo da pendência e a seta. Cópia e não variante da peça
  * compartilhada porque o número dela é obrigatório; se uma terceira tela pedir ícone, vale levar a opção para lá.
  */
-export function ItemDoComplemento({ item, escolhido, aoEscolher }: { item: ComplementoNoIndice; escolhido: boolean; aoEscolher: () => void }) {
+export function ItemDoComplemento({ item: bruto, escolhido, aoEscolher, leitura = false }: {
+  item: ComplementoNoIndice; escolhido: boolean; aoEscolher: () => void;
+  /** O editor em leitura (15/12): o escolhido sem "Editando" e sem o selo da pendência (o que falta se resolve no editor). */
+  leitura?: boolean;
+}) {
+  const item = leitura ? { ...bruto, pendencia: undefined } : bruto;
   const { cores, bordas } = useTema();
   const edicao = coresDaEdicao(cores);
   const Icone = ICONE[item.aba];
@@ -50,7 +55,7 @@ export function ItemDoComplemento({ item, escolhido, aoEscolher }: { item: Compl
       </View>
       <View style={estilos.meio}>
         <Texto style={estilos.nome} numberOfLines={2}>{item.titulo}</Texto>
-        {escolhido ? <SeloEditando /> : null}
+        {escolhido && !leitura ? <SeloEditando /> : null}
         {item.pendencia ? <View style={estilos.selo}><Selo texto={item.pendencia.texto} tipo={item.pendencia.tipo} /></View> : null}
         <Texto variante="pequeno" numerico numberOfLines={1}>{item.meta}</Texto>
       </View>

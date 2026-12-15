@@ -36,11 +36,11 @@ import { ICONE_DO_SELO } from '../iconesDosSelos';
 import { SituacaoDaCobranca } from './AbaCobrancas';
 import { avisoDeConflito, ehConflito } from './comum';
 import { ContratoNoCartao } from './ContratoNoCartao';
-import { FolhaDaCobranca } from './FolhaDaCobranca';
 import { FolhaDeContratacao } from './FolhaDeContratacao';
 import { FolhaDeEncerrar } from './FolhaDeEncerrar';
 import { FolhaPagamentoDoSaldo } from './FolhaPagamentoDoSaldo';
 import { ListaOuTabela } from './ListaOuTabela';
+import { ModalDaCobranca } from './ModalDaCobranca';
 import { ResponsavelFinanceiro } from './ResponsavelFinanceiro';
 
 function mensagemDeRenovacao(alunoNome: string | undefined, planoNome: string | null | undefined): string {
@@ -88,8 +88,9 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const recarregar = useCallback(() => { recarregarContratacoes(); recarregarCobrancas(); }, [recarregarContratacoes, recarregarCobrancas]);
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
   const [formulario, setFormulario] = useState<'contratar' | 'alterar' | null>(null);
-  const [cobrancaAberta, setCobrancaAberta] = useState<CobrancaResponse | null>(null);
-  // Cobrança criada pelo pagamento do saldo (a API devolve só o id): a folha abre quando a lista recarregada a trouxer.
+  const [cobrancaAberta, setCobrancaAberta] = useState<string | null>(null);
+  const abrirCobranca = (c: CobrancaResponse) => setCobrancaAberta(c.id);
+  // Cobrança criada pelo pagamento do saldo (a API devolve só o id): o modal abre quando a lista recarregada a trouxer.
   const [abrirAoCarregar, setAbrirAoCarregar] = useState<string | null>(null);
   const [confirmando, setConfirmando] = useState<'pausar' | 'encerrar' | null>(null);
   const [mudando, setMudando] = useState<string | null>(null);
@@ -103,6 +104,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
   const avisoDasAbertas = vigente ? textoDeAbertasQueContinuam(abertasDaContratacao(cobrancas.dados, vigente.id)) : null;
   const ultimas = ultimasCobrancas(cobrancas.dados ?? []);
   const temCobranca = (cobrancas.dados?.length ?? 0) > 0;
+  const idAberto = cobrancaAberta ?? (abrirAoCarregar && cobrancas.dados?.some((c) => c.id === abrirAoCarregar) ? abrirAoCarregar : null);
   const podeContratar = !!lista && !vigente && podeAlterar && ativo;
   const situacao = vigente ? seloDaContratacao(vigente.situacao) : null;
   // Contrato fechado (`docs/planos/contrato-fechado.md`): indicadores, barra, atraso e as cobranças do contrato no lugar do valor por período.
@@ -165,7 +167,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
           </View>
           {contrato ? (
             <ContratoNoCartao contratacao={vigente} contrato={contrato} cobrancas={cobrancas.dados} alunoId={alunoId}
-              podeRegistrar={podeAlterar && vigente.situacao === 'ATIVA'} aoAbrirCobranca={setCobrancaAberta} aoRegistrarPagamento={() => setPagandoSaldo(true)} />
+              podeRegistrar={podeAlterar && vigente.situacao === 'ATIVA'} aoAbrirCobranca={abrirCobranca} aoRegistrarPagamento={() => setPagandoSaldo(true)} />
           ) : null}
           {contrato ? null : <>
           <View style={estilos.valor} accessibilityLabel={`Valor: ${centavosParaTela(vigente.valorCentavos)}${porPeriodo ? ` ${porPeriodo}` : ''}`}>
@@ -196,7 +198,7 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         <View style={estilos.bloco}>
           <Texto variante="secao" nivel={3}>Cobranças</Texto>
           {ultimas.length > 0 ? (
-            <ListaOuTabela rotulo="Últimas cobranças" linhas={ultimas} chave={(c) => c.id} aoTocar={setCobrancaAberta} larguraMinima={LARGURA_DA_TABELA}
+            <ListaOuTabela rotulo="Últimas cobranças" linhas={ultimas} chave={(c) => c.id} aoTocar={abrirCobranca} larguraMinima={LARGURA_DA_TABELA}
               vao={espaco(3)} rotuloDaLinha={rotuloDaCobranca}
               item={(c) => {
                 const selo = seloDaCobranca(c);
@@ -225,9 +227,13 @@ export function CartaoPlanoContratado({ alunoId, ativo, anonimizado, alunoNome, 
         <FolhaDeContratacao alunoId={alunoId} contratacao={formulario === 'alterar' ? vigente : null}
           aoFechar={() => setFormulario(null)} aoMudar={recarregar} aoGerarContrato={aoGerarContrato} />
       ) : null}
-      <FolhaDaCobranca cobranca={cobrancaAberta ?? (abrirAoCarregar ? cobrancas.dados?.find((c) => c.id === abrirAoCarregar) ?? null : null)}
-        podeAlterar={podeAlterar} alunoAcessoMotivo={alunoAcessoMotivo} aoAlterarAluno={aoAlterarAluno}
-        aoFechar={() => { setCobrancaAberta(null); setAbrirAoCarregar(null); }} aoMudar={recarregar} />
+      {idAberto ? (
+        // ← → andam pelas "Últimas cobranças" quando a aberta é uma delas; a do contrato (ou a do saldo) fica sozinha.
+        <ModalDaCobranca cobrancaId={idAberto} cobrancas={cobrancas.dados} erro={cobrancas.erro} aoTentarDeNovo={recarregarCobrancas}
+          idsDaLista={!contrato && ultimas.some((c) => c.id === idAberto) ? ultimas.map((c) => c.id) : [idAberto]} aoTrocar={setCobrancaAberta}
+          podeAlterar={podeAlterar} mostrarFicha={false} alunoAcessoMotivo={alunoAcessoMotivo} aoAlterarAluno={aoAlterarAluno}
+          aoFechar={() => { setCobrancaAberta(null); setAbrirAoCarregar(null); }} aoMudou={recarregar} />
+      ) : null}
       <PainelConfirmacao visivel={confirmando === 'pausar'} titulo="Pausar este plano?"
         mensagem="Enquanto estiver pausado, o aluno não recebe novas mensalidades. Você pode retomar quando quiser."
         rotuloConfirmar="Pausar plano" rotuloCancelar="Voltar" carregando={mudando === 'pausar'}

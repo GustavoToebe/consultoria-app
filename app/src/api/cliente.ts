@@ -22,6 +22,7 @@ import { ehLojaDesligada } from '../dominio/lojaDesligada';
 import { ehMarketplaceDesligado } from '../dominio/marketplaceDesligado';
 import { ehVitrineDesligada } from '../dominio/vitrineDesligada';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
+import { CODIGO_ACESSO_BLOQUEADO, ehTesteEncerrado } from '../dominio/testeEncerrado';
 import { apagarRefresh, lerRefresh, salvarRefresh } from '../sessao/armazenamentoSeguro';
 import {
   devoRepetir,
@@ -84,6 +85,9 @@ let aoLojaDesligadaSessao: (() => void) | null = null;
 let aoMarketplaceDesligadoSessao: (() => void) | null = null;
 let aoAcessoPausadoSessao: (() => void) | null = null;
 let aoContratoPendenteSessao: (() => void) | null = null;
+let aoTesteEncerradoSessao: (() => void) | null = null;
+/** O 403 `ACESSO_BLOQUEADO` da última renovação recusada (consultoria bloqueada), para a entrada dizer o porquê; some ao abrir sessão. */
+let bloqueioDaRenovacao: ErroApi | null = null;
 /** Quem está com a sessão aberta nesta aba; a renovação que devolve outra pessoa não é aceita. */
 let usuarioEsperado: string | null = null;
 let recusaPorTroca = false;
@@ -160,7 +164,26 @@ export function aoContratoPendente(callback: (() => void) | null) {
   aoContratoPendenteSessao = callback;
 }
 
+/**
+ * O SessaoProvider é avisado quando uma rota responde 403 `ACESSO_BLOQUEADO` com o motivo `TESTE_ENCERRADO` (o teste acabou com
+ * a sessão do Administrador aberta): o perfil passa a mostrar só a tela de bloqueio e a Minha conta, sem deslogar.
+ */
+export function aoTesteEncerrado(callback: (() => void) | null) {
+  aoTesteEncerradoSessao = callback;
+}
+
+/** O 403 `ACESSO_BLOQUEADO` que encerrou a sessão na última renovação, ou `null` (a entrada mostra a mensagem do servidor). */
+export function bloqueioDaUltimaRenovacao(): ErroApi | null {
+  return bloqueioDaRenovacao;
+}
+
+/** A pessoa leu o aviso e vai tentar outra conta: a entrada volta ao formulário de sempre. */
+export function esquecerBloqueioDaRenovacao(): void {
+  bloqueioDaRenovacao = null;
+}
+
 export async function guardarSessao(resposta: LoginResponse): Promise<void> {
+  bloqueioDaRenovacao = null;
   // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
   if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
   accessToken = resposta.accessToken;
@@ -232,6 +255,8 @@ export interface Opcoes {
   semCache?: boolean;
   /** Tipo aceito na resposta, quando não é JSON (CSV de exportação; com `binario`, troca o padrão de imagem e ZIP). Erros continuam vindo em JSON. */
   aceita?: string;
+  /** Cabeçalhos a mais (ex.: `Idempotency-Key`); os de credencial e de cliente continuam sendo do app. */
+  cabecalhos?: Record<string, string>;
 }
 
 export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promise<T> {
@@ -270,6 +295,9 @@ export async function requisicao<T>(caminho: string, opcoes: Opcoes = {}): Promi
     }
     if (ehContratoPendente(erro)) {
       aoContratoPendenteSessao?.();
+    }
+    if (ehTesteEncerrado(erro)) {
+      aoTesteEncerradoSessao?.();
     }
     throw erro;
   }
@@ -316,6 +344,11 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   }
   const resposta = await enviar('/auth/refresh', { metodo: 'POST', corpo, semRenovar: true });
   if (desfechoDoRefresh(resposta.status) === 'encerrar') {
+    // Consultoria bloqueada (equipe e aluno no teste encerrado): guarda o porquê para a entrada, sem renovar de novo.
+    if (resposta.status === 403) {
+      const recusa = erroApiDaResposta(resposta.status, await lerCorpo(resposta));
+      bloqueioDaRenovacao = recusa.codigo === CODIGO_ACESSO_BLOQUEADO ? recusa : null;
+    }
     await limparSessaoLocal();
     return null;
   }
@@ -417,6 +450,7 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
   const headers: Record<string, string> = {
     // Imagem: o erro continua vindo em JSON, então o servidor precisa aceitar os dois tipos.
     Accept: opcoes.binario ? `${opcoes.aceita ?? 'image/jpeg, application/zip'}, application/json` : opcoes.aceita ? `${opcoes.aceita}, application/json` : 'application/json',
+    ...opcoes.cabecalhos,
     'X-Treinos-Cliente': WEB ? 'web' : 'nativo',
   };
   if (opcoes.corpoBruto !== undefined) {

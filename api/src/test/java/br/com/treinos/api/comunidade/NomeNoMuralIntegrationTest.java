@@ -225,14 +225,39 @@ class NomeNoMuralIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void autorInativoNaoPerdeProtecaoENaoMostraApelido() throws Exception {
+    void autorInativoNaoPerdeProtecaoEMantemOApelido() throws Exception {
         String post = postDeA();
         escolher("NOME_E_APELIDO");
         jdbc.update("update aluno set ativo = false where id = ?", alunoA);
         JsonNode inativo = doMural(loginB, post);
-        assertThat(inativo.get("autorNome").asString()).isEqualTo("Ana");
+        // Inativo mantém o apelido escolhido (decisão do Gustavo, 14/12).
+        assertThat(inativo.get("autorNome").asString()).isEqualTo("Ana (Aninha)");
         assertThat(inativo.get("autorEhAluno").asBoolean()).isFalse();
         semSobrenome(api.get(CAMINHO + "/mural?tamanho=50", loginB, 200));
+        escolher("APELIDO");
+        assertThat(doMural(loginB, post).get("autorNome").asString()).isEqualTo("Aninha");
+    }
+
+    @Test
+    void autorAnonimizadoViraMembroParaOAlunoEAEquipeVeONomeGravado() throws Exception {
+        String post = postDeA();
+        escolher("APELIDO");
+        // Só a marca de anonimizado (o fluxo real também oculta o post e troca o nome gravado): confere a regra do nome.
+        jdbc.update("update aluno set ativo = false, anonimizado_em = now() where id = ?", alunoA);
+        JsonNode doAluno = doMural(loginB, post);
+        assertThat(doAluno.get("autorNome").asString()).isEqualTo("Membro");
+        assertThat(doAluno.get("autorApelido").isNull()).isTrue();
+        assertThat(doAluno.get("autorEhAluno").asBoolean()).isFalse();
+        assertThat(doAluno.toString()).doesNotContain("Aninha");
+        JsonNode daEquipe = null;
+        for (JsonNode p : api.get("/comunidade/mural?tamanho=50", admin, 200).get("content")) {
+            if (p.get("id").asString().equals(post)) {
+                daEquipe = p;
+            }
+        }
+        assertThat(daEquipe).isNotNull();
+        assertThat(daEquipe.get("autorNome").asString()).isEqualTo(NOME_DE_A);
+        assertThat(daEquipe.get("autorApelido").isNull()).isTrue();
     }
 
     // ---- votos da enquete ----
@@ -270,7 +295,7 @@ class NomeNoMuralIntegrationTest extends AbstractIntegrationTest {
         jdbc.update("update aluno set ativo = false where id = ?", alunoA);
         JsonNode inativo = api.get(CAMINHO + "/mural/" + enquete + "/votos", loginB, 200);
         semSobrenome(inativo);
-        assertThat(inativo.get("votantes").get("itens").get(0).get("nome").asString()).isEqualTo("Ana");
+        assertThat(inativo.get("votantes").get("itens").get(0).get("nome").asString()).isEqualTo("Ana (Aninha)");
     }
 
     // ---- Colegas e perfil do colega ----
@@ -462,7 +487,7 @@ class NomeNoMuralIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void autorInativoNosComentariosDoMuralEDoAulaoNaoMostraSobrenomeNemApelido() throws Exception {
+    void autorInativoNosComentariosDoMuralEDoAulaoMantemOApelidoSemSobrenome() throws Exception {
         String post = api.post("/comunidade/mural", admin, Map.of("texto", "Aviso da equipe"), 200).get("id").asString();
         String aula = aula();
         api.post(CAMINHO + "/mural/" + post + "/comentarios", loginA, Map.of("texto", "Oi, time"), 200);
@@ -473,8 +498,8 @@ class NomeNoMuralIntegrationTest extends AbstractIntegrationTest {
             JsonNode lista = api.get(caminho, loginB, 200);
             semSobrenome(lista);
             JsonNode c = lista.get("itens").get(0);
-            // Inativo perde o apelido (D1, decisão em aberto do Gustavo): cai no primeiro nome.
-            assertThat(c.get("autorNome").asString()).isEqualTo("Ana");
+            // Inativo mantém o apelido escolhido (decisão do Gustavo, 14/12); o apelido à parte segue nulo para o aluno.
+            assertThat(c.get("autorNome").asString()).isEqualTo("Ana (Aninha)");
             assertThat(c.get("autorApelido").isNull()).isTrue();
             assertThat(c.get("autorEhAluno").asBoolean()).isFalse();
         }

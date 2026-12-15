@@ -1,3 +1,4 @@
+import { Pill, Utensils } from 'lucide-react-native';
 import { useId } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -7,7 +8,7 @@ import type { GrupoPorMomento, LinhaDoPrescrito, RefeicaoDoPrescrito, SecaoDoPre
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { gramasNaTela, kcalComParcial, MACROS, MarcaDoMacro, macroPorExtenso, ValoresDaDieta } from '../../ui/ValoresDaDieta';
+import { gramasNaTela, kcalComParcial, kcalNaTela, MACROS, MarcaDoMacro, macroPorExtenso, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { Bloco, CabecalhoFixo, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, type BlocosRecolhiveis } from './BlocosDoPrescrito';
 
 /**
@@ -16,9 +17,22 @@ import { Bloco, CabecalhoFixo, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type 
  * momento dos suplementos e da medicação um bloco fixo. Os itens como antes: nome à esquerda, quantidade à direita.
  */
 
-/** Os atalhos das refeições ("R1"; com variações, "V2 R1"), na ordem da tela. */
-export const atalhosDasRefeicoes = (secoes: SecaoDoPrescrito[]): AtalhoDoBloco[] =>
-  secoes.flatMap((s) => s.refeicoes.map((r) => ({ chave: r.chave, rotulo: r.atalho, titulo: r.tituloDoAtalho, recolhivel: true })));
+/**
+ * Os atalhos das refeições, na ordem da tela, no chip das abas de sessão do editor: ícone de refeição, horário, nome
+ * (com variações, "V2 · Almoço") e a kcal da opção A na caixinha (sem itens, sem caixinha). No estreito (`curto`) o nome
+ * vira o rótulo curto ("R1"; com variações, "V2 R1") e o nome inteiro fica na dica.
+ */
+export const atalhosDasRefeicoes = (secoes: SecaoDoPrescrito[], curto: boolean): AtalhoDoBloco[] =>
+  secoes.flatMap((s, i) => s.refeicoes.map((r) => ({
+    chave: r.chave, rotulo: r.atalho, titulo: r.tituloDoAtalho, recolhivel: true, Icone: Utensils,
+    apoio: curto ? null : r.horario,
+    nome: curto ? r.atalho : secoes.length > 1 ? `V${i + 1} · ${r.nome}` : r.nome,
+    contagem: r.totais && r.totais.kcal !== null ? kcalNaTela(r.totais.kcal) : null,
+  })));
+
+/** Os atalhos dos momentos dos suplementos e da medicação: nome do momento e quantos itens. Não recolhem. */
+export const atalhosDosMomentos = (grupos: GrupoPorMomento[]): AtalhoDoBloco[] =>
+  grupos.map((g) => ({ chave: g.chave, rotulo: g.momento, titulo: g.momento, recolhivel: false, Icone: Pill, nome: g.momento, contagem: g.itens.length }));
 
 /**
  * Uma linha por item: o nome à esquerda (quebra sem empurrar) e a quantidade à direita, alinhada, em algarismos
@@ -40,13 +54,13 @@ function Linhas({ linhas, vazio }: { linhas: LinhaDoPrescrito[]; vazio: string }
 }
 
 /** Suplementos e medicação: um bloco por momento ("Primeira refeição"), no mesmo padrão das refeições. */
-export function PorMomento({ grupos, vazio }: { grupos: GrupoPorMomento[]; vazio: string }) {
+export function PorMomento({ grupos, vazio, estado }: { grupos: GrupoPorMomento[]; vazio: string; estado: BlocosRecolhiveis }) {
   const { cores } = useTema();
   if (grupos.length === 0) return <Texto variante="suave">{vazio}</Texto>;
   return (
     <View style={estilos.blocos}>
       {grupos.map((g) => (
-        <Bloco key={g.chave}>
+        <Bloco key={g.chave} registrar={(no) => estado.registrar(g.chave, no)}>
           <CabecalhoFixo><Texto style={[estiloDoTituloDoBloco, { color: cores.texto }]}>{g.momento}</Texto></CabecalhoFixo>
           <View style={estilos.corpo}><Linhas linhas={g.itens} vazio="" /></View>
         </Bloco>

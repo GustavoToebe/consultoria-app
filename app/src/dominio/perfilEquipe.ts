@@ -75,3 +75,12 @@ export const podeDuplicarPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>podeAtribuir(a
 export const podeConvidar=(ator:AtorEquipe,perfis:readonly PerfilEquipe[])=>ator.soAlunosProprios!==true||perfisAtribuiveis(ator,perfis).length>0;
 /** "Excluir" segue o teto de editar para quem tem a trava (a API confere o teto ao apagar). */
 export const podeExcluirPerfil=(ator:AtorEquipe,p:PerfilEquipe)=>!p.sistema&&(ator.soAlunosProprios!==true||podeEditarPerfil(ator,p));
+/**
+ * Resumo do perfil no cartão de escolha do "Editar membro": "Acesso total" no perfil de acesso total (a API manda todos os
+ * códigos nele); senão "N permissões", mais " · vê dados sensíveis" com `ALUNO_SENSIVEL_LER`. Sem o catálogo: conta o que vem.
+ */
+export function resumoDoPerfil(p:Pick<PerfilEquipe,'acessoTotal'|'permissoes'>):string {
+  if(p.acessoTotal)return 'Acesso total';
+  const n=p.permissoes.length;
+  return `${n} ${n===1?'permissão':'permissões'}${p.permissoes.includes('ALUNO_SENSIVEL_LER')?' · vê dados sensíveis':''}`;
+}

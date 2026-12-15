@@ -21,7 +21,7 @@ export function QuemRecebe() {
     { icone: Mail, texto: 'Vai ao e-mail do cadastro do aluno ou, sem ele, ao de login.' },
     { icone: UserCheck, texto: 'Só aluno ativo recebe. Ele pode desligar os lembretes na Conta do app.' },
     { icone: Receipt, texto: <>Enviados e previstos aparecem na folha de cada cobrança, em <LinkDeAba aba="cobrancas" texto="Cobranças" />.</> },
-    { icone: MessageCircle, texto: 'WhatsApp é manual: o botão na folha da cobrança abre a mesma mensagem.' },
+    { icone: MessageCircle, texto: 'WhatsApp é manual: o botão Cobrar, no modal da cobrança, abre a mesma mensagem.' },
     ...(kiwifyHabilitada ? [{ icone: CreditCard, texto: TEXTO_KIWIFY_NOS_LEMBRETES }] : []),
   ];
   const colunas = colunasDeQuemRecebe(area.largura - FOLGA_DO_CARTAO);

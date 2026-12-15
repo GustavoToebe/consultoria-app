@@ -7,6 +7,7 @@ import br.com.treinos.api.consultoria.ConfiguracaoConsultoria.TipoDeSerie;
 import br.com.treinos.api.dieta.ConteudoDieta;
 import br.com.treinos.api.importacao.LeitorDePlanilha.Celula;
 import br.com.treinos.api.importacao.LeitorDePlanilha.Linha;
+import br.com.treinos.api.importacao.ValoresDeCelula;
 import br.com.treinos.api.importacao.completa.CasamentoDeNomes.Nivel;
 import br.com.treinos.api.importacao.completa.CasamentoDeNomes.Resultado;
 import br.com.treinos.api.importacao.completa.LeitorDePrescricao.Prescricao;
@@ -90,13 +91,6 @@ public final class MontagemDaImportacao {
     private static final int CAMPO_SUPLEMENTO = 120;
     private static final int OBS_SUPLEMENTO = 500;
     private static final BigDecimal NUTRIENTE_MAXIMO = new BigDecimal("99999");
-    /**
-     * Situação que deixa o aluno novo inativo (D7), na forma do {@code Normalizacao.chaveDoNome}. Fora desta lista, vazio e
-     * "ativo", a situação entra ativa com o problema {@code STATUS_NAO_RECONHECIDO}: "Sim", "Pago" e "Em dia" não podem
-     * criar o aluno inativo sem aviso.
-     */
-    static final Pattern INATIVO = Pattern.compile(
-            "^(?:inativ|desativad|cancelad|encerrad|suspens|trancad|pausad|bloquead|desligad|nao ativ)[oa]s?$");
     private static final Pattern DIAS = Pattern.compile("^(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?![a-z])");
     private static final Map<String, Integer> NUMERO_DO_DIA = Map.of("segunda", 1, "terca", 2, "quarta", 3, "quinta", 4,
             "sexta", 5, "sabado", 6, "domingo", 7);
@@ -249,6 +243,36 @@ public final class MontagemDaImportacao {
         return t.replaceAll("[^a-z0-9]+", " ").strip();
     }
 
+    /**
+     * Situação do aluno novo pela célula de status, pela regra única de sim/não ({@link ValoresDeCelula#simNao}): vazia,
+     * "sim" ou "ativo" = ativo ({@code true}); "não" ou "inativo" = inativo ({@code false}); qualquer outra palavra
+     * ("Pausado", "Cancelado", "Em dia") = {@code null}, dúvida que só a resposta do treinador decide (15/12, no lugar da D7).
+     */
+    static Boolean situacaoDaCelula(Celula c) {
+        return switch (ValoresDeCelula.simNao(c)) {
+            case SIM, VAZIO -> true;
+            case NAO -> false;
+            case INVALIDO -> null;
+        };
+    }
+
+    /** A palavra da situação comparável (sem acento, caixa nem espaço sobrando): a chave da dúvida e da resposta. */
+    static String chaveDaSituacao(String palavra) {
+        return Normalizacao.chaveDoNome(palavra);
+    }
+
+    /**
+     * A palavra da célula de situação como volta ao treinador: uma linha, até o tamanho que a resposta aceita; célula com
+     * erro de fórmula vira "Célula com erro" (também é dúvida).
+     */
+    static String palavraDaSituacao(Celula c) {
+        if (c == null || c.erro()) {
+            return "Célula com erro";
+        }
+        String t = c.texto() == null ? "" : c.texto().replaceAll("\\s+", " ").strip();
+        return t.length() > RespostasDaPlanilha.TEXTO_MAXIMO ? t.substring(0, RespostasDaPlanilha.TEXTO_MAXIMO).strip() : t;
+    }
+
     /** Dia da semana só quando o nome do treino começa por ele ("Segunda - Costas"); senão nulo (sem dia fixo). */
     static Integer diaDaSemana(String nome) {
         Matcher m = DIAS.matcher(Normalizacao.chaveDoNome(nome));
@@ -272,6 +296,9 @@ public final class MontagemDaImportacao {
         private final Map<String, NomeResolvido> respostasDeExercicio;
         private final Map<String, NomeResolvido> respostasDeAlimento;
         private final Map<String, String> respostasDeSuplemento;
+        private final Map<String, Boolean> respostasDeSituacao;
+        /** Palavras de situação sem resposta que deixaram algum aluno novo de fora. */
+        private final Set<String> situacoesSemResposta = new HashSet<>();
         private final CasamentoDeNomes.Indice bibliotecaDeExercicios;
         private final Map<String, ExercicioDaBiblioteca> exercicioPorNome = new HashMap<>();
         private final Map<UUID, ExercicioDaBiblioteca> exercicioPorId = new HashMap<>();
@@ -315,6 +342,7 @@ public final class MontagemDaImportacao {
             this.respostasDeExercicio = respostas.exerciciosPorChave();
             this.respostasDeAlimento = respostas.alimentosPorChave();
             this.respostasDeSuplemento = respostas.suplementosPorNome();
+            this.respostasDeSituacao = respostas.situacoesPorPalavra();
             this.bibliotecaDeExercicios = new CasamentoDeNomes.Indice(ctx.exercicios().stream().map(ExercicioDaBiblioteca::nome).toList());
             for (ExercicioDaBiblioteca e : ctx.exercicios()) {
                 exercicioPorNome.putIfAbsent(e.nome(), e);
@@ -380,7 +408,7 @@ public final class MontagemDaImportacao {
             }
             int linhas = abas.stream().filter(a -> a.tipo() != TipoDeAba.DESCONHECIDA).mapToInt(a -> a.dados().size()).sum();
             Pendencias pendencias = new Pendencias(exerciciosProvaveis.size(), alimentosProvaveis.size(), ligacoesAmbiguas,
-                    suplementosPendentes.size());
+                    suplementosPendentes.size(), situacoesSemResposta.size());
             Map<String, String> abasComNome = new LinkedHashMap<>();
             // Sempre "Aba N": a heurística de nome de aluno erra ("Treino Ana (2025)"), e o histórico não leva nome de pessoa.
             for (AbaReconhecida a : abas) {
@@ -491,17 +519,25 @@ public final class MontagemDaImportacao {
                 if (existente != null) {
                     dono = donoDoExistente(existente.id(), l.numero(), Normalizacao.chaveDoNome(nome));
                 } else {
-                    String status = Normalizacao.chaveDoNome(AnaliseDaPlanilha.texto(l, r.coluna(Campo.STATUS)));
-                    boolean ativo = !INATIVO.matcher(status).matches();
+                    Celula celulaDaSituacao = LigacaoDeAbas.celula(l, r.coluna(Campo.STATUS));
+                    Boolean situacao = situacaoDaCelula(celulaDaSituacao);
+                    if (situacao == null) {
+                        String palavra = chaveDaSituacao(palavraDaSituacao(celulaDaSituacao));
+                        situacao = respostasDeSituacao.get(palavra);
+                        if (situacao == null) {
+                            // Nada de padrão silencioso: sem resposta o aluno não entra (nem gasta vaga).
+                            problema(aba, l.numero(), Campo.STATUS, "SITUACAO_SEM_RESPOSTA");
+                            situacoesSemResposta.add(palavra);
+                            continue;
+                        }
+                    }
+                    boolean ativo = situacao;
                     if (ativo) {
                         String recusa = reservarVaga();
                         if (recusa != null) {
                             problema(aba, l.numero(), Campo.ALUNO, recusa);
                             continue;
                         }
-                    }
-                    if (ativo && !status.isEmpty() && !AnaliseDaPlanilha.ATIVO.matcher(status).matches()) {
-                        problema(aba, l.numero(), Campo.STATUS, "STATUS_NAO_RECONHECIDO");
                     }
                     dono = new Dono(l.numero(), null, Normalizacao.chaveDoNome(nome));
                     novos.add(new AlunoNovo(dono, nome, email.isEmpty() ? null : email, telefone(aba, l),

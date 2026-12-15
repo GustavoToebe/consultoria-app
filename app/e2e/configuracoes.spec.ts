@@ -4,6 +4,7 @@ import type { ConsultoriaResponse } from '../src/api/tipos';
 import { colunasDaMarca as colunasEsperadasDaMarca, LARGURA_DO_FORMULARIO_DA_MARCA, PREVIA_MINIMA_AO_LADO } from '../src/dominio/arranjoDaMarca';
 import { abreDentro, buscarCartoes, cartoesVisiveis, descricaoDoCartao, destinoNaColuna, gruposDeCartoes } from '../src/dominio/configuracoes';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
+import { botaoDaConta, escolherNoMenuDaConta, menuDaConta } from './menuDaConta';
 
 /**
  * Configurações do treinador (`docs/planos/configuracoes-centralizadas.md`). A partir de 1024 px de janela: duas colunas,
@@ -456,19 +457,24 @@ test('390: busca com vazio e o endereço do item dentro de Configurações vai p
   await expect(h1(page)).toHaveText('Marca');
 });
 
-test('PC (1280): a engrenagem do rodapé do menu abre a coluna com Meus dados; o menu da conta não repete Configurações', async ({ page }) => {
+// 14/12 (pedido do Gustavo): a engrenagem saiu do pé do menu e entrou no menu da conta, uma vez só, acima de Meus dados.
+test('PC (1280): Configurações no menu da conta abre a coluna com Meus dados; o item e o cartão ficam marcados, também nas telas dela', async ({ page }) => {
   await abrir(page, 1280, ADMIN, '/treinador/ajuda');
-  await page.getByRole('menubar').getByRole('button', { name: /^Conta de / }).click();
-  await expect(page.getByRole('menu', { name: 'Conta' }).getByRole('menuitem', { name: /Configurações/ })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  const engrenagem = page.getByRole('menubar').getByRole('link', { name: 'Configurações', exact: true });
-  await engrenagem.click();
+  await expect(page.getByRole('menubar').getByRole('link', { name: 'Configurações', exact: true })).toHaveCount(0);
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: /Configurações/ })).toHaveCount(1);
+  await escolherNoMenuDaConta(page, 'Configurações');
   await expect(page).toHaveURL(/\/treinador\/configuracoes\/meus-dados$/);
   await expect(nav(page)).toBeVisible();
-  await expect(engrenagem).toHaveAttribute('aria-current', 'page');
-  // Uma tela de Configurações aberta pelo endereço inteiro também acende a engrenagem.
+  await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Configurações', exact: true })).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Escape');
+  // Uma tela de Configurações aberta pelo endereço inteiro também acende o item e o cartão.
   await page.goto('/treinador/termos');
-  await expect(engrenagem).toHaveAttribute('aria-current', 'page');
+  await expect(botaoDaConta(page)).toHaveAttribute('aria-current', 'true');
+  await botaoDaConta(page).click();
+  await expect(menuDaConta(page).getByRole('menuitem', { name: 'Configurações', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('celular (390): o Perfil leva às Configurações', async ({ page }) => {

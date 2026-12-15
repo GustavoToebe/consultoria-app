@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import type { ConteudoDieta, PlanoDetalhe } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
@@ -6,7 +6,10 @@ import { ALUNO_ID, detalhe, DIETA, ERGOGENICOS, MODELO_DIETA, MODELO_REFEICAO, M
 
 /**
  * Modo somente leitura (Frente 4, `docs/planos/modo-somente-leitura.md`), passo 4: a visualização da dieta do aluno em
- * `/treinador/dietas/:id` e dos modelos de dieta e de refeição em `/treinador/planejamento/modelo/:id`. Mostra o rascunho
+ * `/treinador/dietas/:id` e dos modelos de dieta e de refeição em `/treinador/planejamento/modelo/:id`. Desde 15/12 é o
+ * próprio editor em leitura: Configuração do plano recolhida, em duas colunas (1024 px em diante) a lista à esquerda com a
+ * refeição ou o complemento escolhido no centro e, da faixa larga, o Total do dia à direita; empilhado, as refeições abertas
+ * e os complementos em cartões. Mostra o rascunho
  * atual inteiro (D10: variações, refeições, opções, alimentos com quantidade, total do dia, complementos), com o selo
  * "Somente leitura" e nenhum controle de escrita; "Editar" só com DIETA_ALTERAR (modelo: MODELO_ALTERAR); o PDF do
  * rascunho sai sem salvar (R1); Outros (medicação e ergogênicos) só com ERGOGENICO_LER, e só o que a API mandou (R2).
@@ -47,6 +50,12 @@ async function abrir(page: Page, permissoes: string[], plano: PlanoDetalhe<Conte
 
 const cartaoDaRefeicao = (page: Page, nome: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: nome, exact: true }) });
 
+/** Em duas colunas só a refeição ou o complemento escolhido aparece: escolhe na lista. Empilhado, tudo já está à vista. */
+async function escolher(page: Page, largura: number, nome: RegExp) {
+  if (largura >= 1024) await page.getByTestId('coluna-lista-dieta').getByRole('button', { name: nome }).click();
+}
+const abrirConfiguracao = (page: Page) => page.getByRole('button', { name: /^Configuração do plano/ }).click();
+
 async function semEscrita(page: Page) {
   await expect(page.getByRole('textbox')).toHaveCount(0);
   for (const nome of [/^Adicionar/, /^Excluir/, /^Mais ações/, /^Arrastar/, /^Salvar/, /^Publicar/, /^Validar/, /^Desfazer/, /^Novo alimento/, /^Item manual/, /^Nova opção/, /^Nova variação/, /^Modelos prontos/]) {
@@ -61,8 +70,14 @@ for (const largura of [390, 1280]) {
     test('quem só vê: o rascunho inteiro, com o selo "Somente leitura", sem Outros (R2) e nenhum controle de escrita', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, SO_VER);
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
+      // A estrutura do editor: lista à esquerda em duas colunas; empilhado, sem ela.
+      await expect(page.getByTestId('coluna-lista-dieta')).toHaveCount(largura >= 1024 ? 1 : 0);
+      // A Configuração do plano do editor, recolhida, com os valores dela como texto.
+      await expect(page.getByText('Objetivo fictício', { exact: true })).toHaveCount(0);
+      await abrirConfiguracao(page);
       await expect(page.getByText('Objetivo fictício', { exact: true })).toBeVisible();
       await expect(page.getByText('3 L por dia', { exact: true })).toBeVisible();
+      await expect(page.getByText('Profissional fictício', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
 
       // A refeição com as opções em abas, a observação, o modo de preparo e o alimento com a quantidade e a observação.
@@ -77,18 +92,24 @@ for (const largura of [390, 1280]) {
       await cafe.getByRole('tab', { name: /^Opção B/ }).click();
       await expect(cafe.getByText('Aveia fictícia', { exact: true })).toBeVisible();
       // Sem quantidade nem valor: "—", nunca zero.
+      await escolher(page, largura, /Almoço/);
       await expect(cartaoDaRefeicao(page, '12:30 · Almoço').getByRole('listitem').filter({ hasText: 'Tempero fictício' }).getByText('—').first()).toBeVisible();
 
-      // Complementos.
+      // Complementos (em duas colunas, cada um escolhido no índice).
+      await escolher(page, largura, /^Orientações/);
       await expect(page.getByText('Hidratação', { exact: true })).toBeVisible();
+      await escolher(page, largura, /^Observações/);
       await expect(page.getByText('Observação geral fictícia.', { exact: true })).toBeVisible();
+      await escolher(page, largura, /^Suplementação/);
       await expect(page.getByText('Creatina fictícia', { exact: true })).toBeVisible();
       await expect(page.getByText('Cupom: FICTICIO10', { exact: true })).toBeVisible();
-      // R2: sem ERGOGENICO_LER a API manda nulo, o cartão não existe e nada é buscado na biblioteca.
+      // R2: sem ERGOGENICO_LER a API manda nulo, o cartão (e o item do índice) não existe e nada é buscado na biblioteca.
       await expect(page.getByRole('heading', { name: 'Outros', exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /^Outros/ })).toHaveCount(0);
       expect(biblioteca(pedidos)).toEqual([]);
 
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
+      await expect(page.getByText('Editando', { exact: true })).toHaveCount(0);
       await semEscrita(page);
       expect(escritas(pedidos)).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -96,6 +117,7 @@ for (const largura of [390, 1280]) {
 
     test('R2: com ERGOGENICO_LER, os Outros que a API mandou aparecem, sem buscar a biblioteca', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, [...SO_VER, 'ERGOGENICO_LER'], detalhe({ ...DIETA, ergogenicos: ERGOGENICOS }));
+      await escolher(page, largura, /^Outros/);
       await expect(page.getByRole('heading', { name: 'Outros', exact: true })).toBeVisible();
       await expect(page.getByText('Medicação fictícia', { exact: true })).toBeVisible();
       await expect(page.getByText('Prescrição fictícia', { exact: true })).toBeVisible();
@@ -106,6 +128,7 @@ for (const largura of [390, 1280]) {
 
     test('dieta por dia: as variações em abas, cada uma com o total e as refeições dela', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, SO_VER, detalhe(POR_DIA));
+      await abrirConfiguracao(page);
       await expect(page.getByText('2 variações por dia', { exact: true })).toBeVisible();
       await expect(page.getByRole('tab', { name: /^Dia de treino/ })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByRole('heading', { name: 'Total do dia · Dia de treino' })).toBeVisible();
@@ -144,11 +167,13 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Esta dieta ainda não tem refeições.', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: /^Total do dia/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /Mostrar o primeiro/ })).toHaveCount(0);
+      await escolher(page, largura, /^Orientações/);
       await expect(page.getByText('Nenhuma orientação.', { exact: true })).toBeVisible();
+      await escolher(page, largura, /^Suplementação/);
       await expect(page.getByText('Nenhum suplemento.', { exact: true })).toBeVisible();
       await semEscrita(page);
-      // Sem o total ao lado, o cartão do plano ocupa a linha inteira.
-      const plano = await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Plano', exact: true }) }).boundingBox();
+      // Sem o total ao lado, a Configuração do plano ocupa a linha inteira.
+      const plano = await page.getByTestId('cartao').filter({ hasText: 'Configuração do plano' }).first().boundingBox();
       const refeicoes = await page.getByRole('heading', { name: 'Refeições', exact: true }).boundingBox();
       expect(plano!.x + plano!.width).toBeGreaterThan(largura - 64);
       expect(refeicoes!.x).toBeLessThan(plano!.x + 1);
@@ -183,40 +208,27 @@ for (const largura of [390, 1280]) {
   });
 }
 
-const cartaoDe = (page: Page, titulo: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) });
-
-/** Da base da última peça desenhada (texto ou faixa com fundo, como a do total) até a base do cartão: o respiro interno. */
-const sobraNoFundo = (cartao: Locator) => cartao.evaluate((c) => {
-  const base = c.getBoundingClientRect().bottom;
-  const desenhadas = [...c.querySelectorAll('*')].filter((e) => (e.childElementCount === 0 && e.textContent?.trim())
-    || !['rgba(0, 0, 0, 0)', 'transparent'].includes(getComputedStyle(e).backgroundColor));
-  return base - Math.max(...desenhadas.map((e) => e.getBoundingClientRect().bottom));
-});
-
 for (const largura of [1920, 3440]) {
-  test(`nenhum cartão sobra vazio no fundo, fora o último de cada pilha dos complementos (${largura}px)`, async ({ page }) => {
+  test(`a estrutura do editor: lista à esquerda, refeição no centro e o Total do dia à direita, sem nenhum campo (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1080 });
-    await abrir(page, [...SO_VER, 'ERGOGENICO_LER'], detalhe({ ...DIETA, ergogenicos: ERGOGENICOS }));
-    await expect(page.getByText('Mesma dieta todos os dias', { exact: true })).toBeVisible();
-    for (const titulo of ['Plano', '07:00 · Café da manhã', '12:30 · Almoço']) {
-      expect(await sobraNoFundo(cartaoDe(page, titulo)), titulo).toBeLessThanOrEqual(24);
-    }
-    // Complementos em duas pilhas: só o último de cada uma estica até a base (o conteúdo fica no topo dele).
-    const complementos = ['Orientações', 'Observações', 'Suplementação', 'Outros'];
-    await expect(cartaoDe(page, 'Outros')).toBeVisible();
-    const caixas = await Promise.all(complementos.map(async (t) => (await cartaoDe(page, t).boundingBox())!));
-    expect(new Set(caixas.map((c) => Math.round(c.x))).size, 'duas pilhas').toBe(2);
-    let conferidos = 0;
-    for (const [i, titulo] of complementos.entries()) {
-      const temOutroEmbaixo = caixas.some((c, j) => j !== i && Math.abs(c.x - caixas[i].x) < 2 && c.y > caixas[i].y);
-      if (!temOutroEmbaixo) continue;
-      conferidos += 1;
-      expect(await sobraNoFundo(cartaoDe(page, titulo)), titulo).toBeLessThanOrEqual(24);
-    }
-    expect(conferidos, 'quatro cartões em duas pilhas: dois não são os últimos').toBe(2);
-    // As duas pilhas terminam juntas.
-    const bases = caixas.map((c) => c.y + c.height);
-    expect(Math.max(...bases) - Math.min(...bases.filter((_, i) => !caixas.some((c, j) => j !== i && Math.abs(c.x - caixas[i].x) < 2 && c.y > caixas[i].y)))).toBeLessThan(2);
+    const { errosDaPagina } = await abrir(page, [...SO_VER, 'ERGOGENICO_LER'], detalhe({ ...DIETA, ergogenicos: ERGOGENICOS }));
+    const lista = page.getByTestId('coluna-lista-dieta');
+    const total = page.getByTestId('coluna-total-dieta');
+    await expect(lista).toBeVisible();
+    await expect(total).toBeVisible();
+    await expect(total.getByRole('heading', { name: 'Total do dia' })).toBeVisible();
+    // A refeição escolhida (a primeira) entre as duas colunas, sem o selo "Editando" nem a alça.
+    const cafe = cartaoDaRefeicao(page, '07:00 · Café da manhã');
+    await expect(cafe).toBeVisible();
+    const [l, r, t] = await Promise.all([lista.boundingBox(), cafe.boundingBox(), total.boundingBox()]);
+    expect(l!.x + l!.width).toBeLessThanOrEqual(r!.x);
+    expect(r!.x + r!.width).toBeLessThanOrEqual(t!.x);
+    await expect(page.getByText('Editando', { exact: true })).toHaveCount(0);
+    // O complemento escolhido abre no mesmo lugar.
+    await lista.getByRole('button', { name: /^Outros/ }).click();
+    await expect(page.getByText('Medicação fictícia', { exact: true })).toBeVisible();
+    await semEscrita(page);
+    expect(errosDaPagina).toEqual([]);
   });
 }
 
@@ -275,6 +287,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await expect(page.getByText('Descrição fictícia do modelo.', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: '07:00 · Café da manhã', exact: true })).toBeVisible();
+      await escolher(page, largura, /^Suplementação/);
       await expect(page.getByText('Creatina fictícia', { exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Outros', exact: true })).toHaveCount(0);
       await expect(page.getByRole('button', { name: /^PDF/ })).toHaveCount(0);
@@ -301,4 +314,26 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
   });
+}
+
+// Capturas (só com `E2E_CAPTURAS=<pasta>`): a visualização no layout do editor, claro e escuro, em 390, 1280 e 1920.
+const CAPTURAS = process.env.E2E_CAPTURAS;
+if (CAPTURAS) {
+  for (const tema of ['CLARO', 'ESCURO'] as const) {
+    for (const [largura, altura] of [[390, 844], [1280, 900], [1920, 1080]] as const) {
+      test(`capturas da visualização da dieta: ${tema.toLowerCase()} em ${largura}px`, async ({ page }) => {
+        await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema] as const);
+        await page.setViewportSize({ width: largura, height: altura });
+        await abrir(page, [...EDITA, 'ERGOGENICO_LER'], detalhe({ ...DIETA, ergogenicos: ERGOGENICOS }));
+        await page.mouse.move(0, 0);
+        await page.screenshot({ path: `${CAPTURAS}/dieta-leitura-${largura}-${tema.toLowerCase()}.png` });
+        // A tela rola por dentro: as partes de baixo, uma captura por parte.
+        for (const [parte, alvo] of [['refeicao', page.getByText('Observação fictícia do café.')], ['complementos', page.getByText('Hidratação', { exact: true })]] as const) {
+          if (!(await alvo.isVisible())) continue;
+          await alvo.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+          await page.screenshot({ path: `${CAPTURAS}/dieta-leitura-${largura}-${tema.toLowerCase()}-${parte}.png` });
+        }
+      });
+    }
+  }
 }

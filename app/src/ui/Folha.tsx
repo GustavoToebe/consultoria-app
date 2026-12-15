@@ -35,6 +35,26 @@ export const LARGURA_PAINEL_LATERAL = 460;
 const DURACAO_DA_ENTRADA = 180;
 
 /**
+ * Esc na web: o `Modal` do react-native-web fecha no `keyup` do Esc, e a camada por cima da Folha que trata a tecla (a
+ * confirmação, o balão do ⓘ ou do gráfico, a lista de um campo, o arraste) fecha já no `keydown` e o marca como tratado
+ * (`preventDefault`). Sem olhar isso, o `keyup` desse mesmo Esc chegava ao Modal da Folha de baixo e a fechava junto. Vale
+ * o primeiro `keydown` do toque: segurar o Esc repete o `keydown`, e a repetição (a camada de cima já fechou) não solta a
+ * Folha. Na captura da `window`, antes de todos; o `defaultPrevented` é lido no `keyup`, com o `keydown` já tratado. Menu
+ * ou escolha que é outro `Modal` por cima não precisa disto: só o `Modal` de cima ouve o `keyup`.
+ */
+let escDoToque: KeyboardEvent | null = null;
+let escTratado = false;
+if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.repeat) escDoToque = e; }, true);
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Escape') return;
+    escTratado = !!escDoToque?.defaultPrevented;
+    escDoToque = null;
+  }, true);
+}
+const escDeOutraCamada = () => escTratado;
+
+/**
  * Destino do diálogo aberto de dentro da folha. O `Modal` fica por cima do `PortalHost` da raiz, então a confirmação
  * precisa ir para dentro do próprio Modal: no nativo pelo `nome` do portal, na web pelo `elemento` (o `hostName` do
  * primitivo é ignorado na web, e sem container o diálogo iria para o fim do body, atrás do Modal). Fora de folha é `undefined`.
@@ -105,7 +125,9 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, chi
   // Folha aberta de dentro do painel de filtros (a lista "Situação"): o painel já escurece a tela, um segundo véu escureceria
   // duas vezes. As outras folhas aninhadas do sistema seguem como antes até haver captura de cada uma.
   const dentroDeOutra = usePortalDaFolha()?.lateral === true;
-  return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={fechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
+  // Na web o `onRequestClose` só vem do Esc (o `keyup` que o Modal ouve); o Esc que outra camada já tratou não fecha esta.
+  const aoPedirParaFechar = Platform.OS === 'web' ? () => { if (!escDeOutraCamada()) fechar(); } : fechar;
+  return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={aoPedirParaFechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
     {/* O Modal cobre a faixa "Estamos atualizando": a folha usa a margem segura da janela inteira. */}
     {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
   </Modal>;

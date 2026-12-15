@@ -79,7 +79,11 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
     await botao.click();
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText(TEXTO_DA_PREVIA)).toBeVisible();
-    await expect(folha.getByText('Esta refeição na dieta do aluno; o total do dia conta só ela.')).toBeVisible();
+    // A explicação mora no ⓘ do título, como no cabeçalho do aluno (14/12, lote 5A), e não solta abaixo dele.
+    const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
+    await sobre.click();
+    await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('Esta refeição na dieta do aluno; o total do dia conta só ela.')).toBeVisible();
+    await sobre.click();
     await expect(folha.getByText('Lanche fictício').first()).toBeVisible();
     await expect(folha.getByText('Iogurte fictício').first()).toBeVisible();
     await expect(folha.getByText('Aveia fictícia').first()).toBeVisible();

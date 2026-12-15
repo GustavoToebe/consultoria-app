@@ -24,6 +24,7 @@ const ANALISE = {
   exercicios: [{ nome: 'Remada inventada', nivel: 'NENHUM', sugestao: null, origem: null, nota: 0, ocorrencias: 1, respostaSalva: null, idSalvo: null }],
   alimentos: [],
   suplementos: [],
+  situacoes: [],
   respostasSalvas: 0,
 };
 const CRIACAO = {
@@ -33,7 +34,7 @@ const CRIACAO = {
 };
 const PREVIA = {
   hash: 'hash-da-previa', criacao: CRIACAO, partesPuladas: [{ parte: 'OBJETIVO_E_OBSERVACOES', permissao: 'ALUNO_SENSIVEL_ALTERAR' }],
-  pendencias: { exerciciosProvaveis: 0, alimentosProvaveis: 0, ligacoesAmbiguas: 0, suplementosSemClassificacao: 0 },
+  pendencias: { exerciciosProvaveis: 0, alimentosProvaveis: 0, ligacoesAmbiguas: 0, suplementosSemClassificacao: 0, situacoesSemResposta: 0 },
   validacaoDosTreinos: { erros: 0, avisos: 0 },
   problemas: [], problemasAlem: 0, problemasPorTipo: {},
 };

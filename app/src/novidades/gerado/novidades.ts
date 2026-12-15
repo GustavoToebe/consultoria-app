@@ -3,11 +3,101 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-cobrir-foto-do-aluno",
+    "data": "2026-12-15",
+    "titulo": "O aluno pode cobrir rosto e partes íntimas da foto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Atualizações",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No \"Ajustar foto\" da atualização, o aluno coloca tarjas sobre o que não quer mostrar; a foto só sai coberta.",
+    "corpo": "Ao enviar as fotos da atualização, o aluno pode cobrir rosto ou partes íntimas antes de enviar.\n\n- No \"Ajustar foto\" ele adiciona tarjas, arrasta e redimensiona.\n- A tarja é pintada na própria imagem, no aparelho dele: a foto sem a tarja não chega ao servidor.\n- Você vê as fotos como o aluno as enviou, já com as tarjas.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-novidades-na-largura-toda",
+    "data": "2026-12-15",
+    "titulo": "Novidades na largura toda, em grade, com um resumo ao lado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em telas largas a página de novidades usa o espaço todo: filtros à esquerda, cartões em colunas e o resumo do mês à direita.",
+    "corpo": "Em telas largas, a página de novidades não deixa mais faixas vazias dos lados. Os filtros ficam à esquerda, os cartões em até quatro colunas no centro, e à direita ficam o \"Neste mês\", o \"Por área\" e o \"Marcar todas como vistas\". A data de cada novidade agora aparece junto dos selos, no topo do cartão.\n\nO filtro de área mostra só as áreas que têm novidades, da que mais tem para a que menos tem; as outras ficam em \"Mostrar todas as áreas\".",
+    "prs": [
+      317
+    ]
+  },
+  {
+    "id": "nov-2026-12-sem-registro",
+    "data": "2026-12-15",
+    "titulo": "Alunos sem registro ganham bloco próprio no Início e uma tela no menu",
+    "tipo": "novidade",
+    "destaque": true,
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Veja quem parou de registrar treino, há quantos dias, e lembre pelo WhatsApp. No Início, o bloco Sem registro; no menu, a tela com filtros e quem voltou.",
+    "corpo": "Quem parou de registrar treino agora tem um lugar só para isso.\n\n- No Início, o bloco **Sem registro** mostra a lista de quem está há mais dias sem registrar, separada em faixas por cor.\n- O ícone do WhatsApp abre a conversa com o texto do Aviso para quem sumiu, já com o primeiro nome do aluno.\n- Quem nunca registrou conta os dias desde o primeiro treino publicado. Aluno sem treino publicado não entra.\n- No menu, em Acompanhamento, a tela **Sem registro** traz o número ao lado: filtre por faixa, tag, responsável e aviso, ordene, lembre vários alunos pelo WhatsApp, um por vez, ou exporte a lista.\n- A aba **Voltaram a registrar** mostra quem voltou nos últimos 7 dias.",
+    "prs": [
+      298
+    ]
+  },
+  {
+    "id": "nov-2026-12-alimento-aberto-em-colunas",
+    "data": "2026-12-14",
+    "titulo": "Alimento aberto na dieta mais organizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de dieta, o alimento aberto ganhou duas colunas: a quantidade com a medida caseira de um lado e os substitutos do outro.",
+    "corpo": "Ao abrir um alimento no editor de dieta, tudo fica num bloco só, sem espaços vazios no meio da tela.\n\n- O botão \"Trocar\" fica ao lado do nome do alimento.\n- A medida caseira aparece na mesma linha da quantidade, como \"1 concha (100 g)\".\n- Cada substituto ocupa uma linha curta, com a quantidade logo depois do nome.\n- A janela \"Medida caseira\" mostra as medidas cadastradas na Biblioteca e o que o aluno vai ver enquanto você digita.",
+    "prs": [
+      284
+    ]
+  },
+  {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
-    "titulo": "Atualizações recorrentes dentro da pasta do aluno",
+    "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
     "tipo": "novidade",
-    "destaque": false,
+    "destaque": true,
     "area": "Alunos",
     "para": [],
     "status": "publicado",
@@ -16,6 +106,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A atualização do período vira uma lista de itens, cada um com sua frequência: a cada N semanas, todo mês, data avulsa ou no fim do período.",
     "corpo": "Em vez de uma caixa única, a pasta tem uma lista de atualizações.\n\n- Cada item tem o questionário e a frequência própria.\n- Em Marca › Acompanhamento você define a lista padrão que novas pastas já recebem.\n- As atualizações antigas continuam na ocorrência principal.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-cobrancas-modal-e-selecao",
+    "data": "2026-12-14",
+    "titulo": "Cobranças mais fáceis: abra uma cobrança em tela cheia e aja nas selecionadas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A cobrança abre num modal com a linha do tempo e as ações agrupadas, e a lista ganha barra de seleção e o menu ⋯ em cada linha.",
+    "corpo": "Em Financeiro › Cobranças:\n\n- **Modal da cobrança:** toque numa cobrança para ver a linha do tempo (emissão, vencimento, lembretes e pagamento) e as ações juntas: registrar pagamento, cobrar pelo WhatsApp, gerar link, mudar vencimento e as demais em \"Mais ações\". Use as setas para passar para a cobrança vizinha.\n- **Barra de seleção:** marque várias cobranças e veja a contagem, a soma e as ações do lote à vista.\n- **Menu ⋯ na linha:** as ações mais usadas ficam no fim de cada linha, sem abrir a cobrança.\n- No celular, a barra e as linhas foram refeitas para caber sem sobra.",
     "prs": []
   },
   {
@@ -46,8 +154,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
-    "resumo": "O item da dieta aceita medida caseira (\\\"4 colheres de sopa (100 g)\\\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
+    "resumo": "O item da dieta aceita medida caseira (\"4 colheres de sopa (100 g)\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
     "corpo": "A dieta ficou mais natural de montar e de ler.\n\n- **Medida caseira:** escolha \"colher de sopa\", \"unidade\", \"fatia\" e o aluno vê também o peso em gramas.\n- **Biblioteca:** cada alimento guarda suas medidas caseiras, para reaproveitar em qualquer dieta.\n- **Substitutos:** ao mudar a quantidade do item, os substitutos acompanham e mostram a quantidade equivalente; sem dados de nutrição, mostram \"—\".\n- Dietas antigas continuam como estavam.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-escolher-alimento-com-filtros",
+    "data": "2026-12-14",
+    "titulo": "Escolher alimento com filtros, origem e a quantidade sugerida na lista",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Adicionar, trocar e escolher substituto na dieta usam a mesma janela do Escolher exercício: busca, filtros com contagem e a origem de cada alimento.",
+    "corpo": "No editor de dieta, **Adicionar alimento**, **Trocar alimento** e **Adicionar substituto** abrem a mesma janela do Escolher exercício.\n\n- Cada alimento mostra o ícone do grupo, a kcal e os macros numa linha e de onde veio (TACO, consultoria...), para separar os quase iguais.\n- Os filtros ficam ao lado da lista, com a contagem: grupo, origem, macro predominante, medida caseira e fibra.\n- Ao trocar ou escolher substituto, a lista já abre filtrada pelo macro que mais pesa no alimento atual; dá para tirar o filtro.\n- No substituto, a quantidade sugerida aparece em cada linha, e dá para ordenar pelo mais parecido com o atual.",
     "prs": []
   },
   {
@@ -64,6 +188,56 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "Um cartão e um item no menu lateral ensinam a instalar o app no celular ou no computador, e uma barra avisa quando existe uma versão nova.",
     "corpo": "Quem usa o app pelo navegador pode instalá-lo como um aplicativo, sem passar pela loja.\n\n- O cartão \"Instalar o app\" e o item no menu lateral mostram o passo a passo do seu aparelho.\n- Quando sai uma versão nova, uma barra avisa e deixa você atualizar quando for conveniente, sem perder o que estava preenchido.\n- Para o aluno, a barra não aparece durante o treino.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-menu-da-conta",
+    "data": "2026-12-14",
+    "titulo": "Configurações, Ajuda e Novidades agora ficam no menu da conta",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No computador, Configurações, Ajuda e Novidades saíram do pé do menu lateral e entraram no menu da conta, com o número de novidades não vistas à vista.",
+    "corpo": "No menu lateral do computador, toque no cartão com o seu nome para abrir o menu da conta.\n\n- Configurações, Ajuda e Novidades ficam no topo, seguidos de Meus dados, Segurança, Assinatura e faturas, Marca, Aparência e preferências e Sair.\n- O número de novidades não vistas aparece no cartão e no item.\n- No celular nada mudou.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-novidades-pagina-de-leitura",
+    "data": "2026-12-14",
+    "titulo": "Novidades redesenhadas: filtros na lateral e uma novidade por vez ao entrar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A página de novidades ganhou filtros com contagem, linha do tempo por mês e dia e o botão Ler mais. A janela de entrada mostra uma novidade por vez.",
+    "corpo": "Na página de novidades, os filtros de tipo e área ficam numa coluna ao lado, com a contagem de cada um e a opção \"Só não vistas\". As novidades aparecem por mês e por dia, com selo colorido por tipo, e o texto completo abre em \"Ler mais\". Em telas largas, o card \"Neste mês\" resume quantas novidades, melhorias e correções saíram.\n\nNa janela ao entrar, você vê uma novidade por vez e navega pelas setas, pelas bolinhas ou pelo teclado. \"Lembrar amanhã\" e \"Entendi\" funcionam como antes.",
+    "prs": [
+      283
+    ]
+  },
+  {
+    "id": "nov-2026-12-satisfacao-passo-a-passo",
+    "data": "2026-12-14",
+    "titulo": "Pesquisa de satisfação em três passos",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/satisfacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na primeira vez, um passo a passo leva da escolha das áreas ao pedido da avaliação, com a prévia de quantos alunos vão receber.",
+    "corpo": "Pedir a primeira avaliação ficou mais simples.\n\n- Um passo a passo escolhe as áreas, liga a pesquisa e pede a avaliação.\n- Antes de enviar, você vê quantos alunos vão receber o convite.\n- Quem tem o perfil \"Só os próprios alunos\" vê apenas as respostas dos seus alunos e não pede nem muda a pesquisa da consultoria; o botão fica desabilitado e explica o motivo.",
     "prs": []
   },
   {
@@ -120,14 +294,30 @@ export const NOVIDADES: readonly Novidade[] = [
     "titulo": "Exercício sem grupo vai para a biblioteca; Observação conta o comentário geral",
     "tipo": "melhoria",
     "destaque": false,
-    "area": "Treinos",
+    "area": "Treino",
     "para": [],
     "status": "publicado",
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "No editor de treino, \\\"Adicionar à biblioteca\\\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \\\"Observação\\\" passa a contar também o comentário geral.",
+    "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-ver-como-igual-ao-celular",
+    "data": "2026-12-14",
+    "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.",
+    "corpo": "A prévia passou a usar as telas do próprio aluno.\n\n- Treino: a lista das divisões, o dia (com \"Começar treino\", equipamentos e outras datas) e cada exercício, com \"Próximo\" e \"Lista do dia\".\n- Dieta: a água de hoje, as orientações, a lista de compras e as refeições.\n- O que registra alguma coisa (marcar série, copo de água, descanso, concluir o treino) aparece desabilitado e diz por quê. Dá para andar entre as telas à vontade.",
     "prs": []
   },
   {

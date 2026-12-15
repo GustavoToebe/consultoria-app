@@ -303,7 +303,25 @@ public class AtualizacaoService {
      */
     public record ItemDaLista(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
             String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior,
-            AtualizacaoItem.Tipo tipo, Integer semanas) { }
+            AtualizacaoItem.Tipo tipo, Integer semanas, UUID responsavelId, LocalDate fimDaPasta,
+            Instant enviadaEm, LocalDate inicioDaPasta, List<PontoDaLista> atencao) {
+        ItemDaLista comDetalhes(Instant enviada, LocalDate inicio, List<PontoDaLista> pontos) {
+            return new ItemDaLista(id, pastaId, alunoId, nomeAluno, dataAtualizacao, fase, diasParaData, diasDeAtraso, atrasoAte,
+                    pontosDeAtencao, pastaAnterior, tipo, semanas, responsavelId, fimDaPasta, enviada, inicio, pontos);
+        }
+    }
+    /**
+     * Um ponto de atenção na linha da lista (só nos itens de {@code /pagina}): o fato gravado no envio e o rótulo da pergunta na
+     * versão que o aluno respondeu (o curto, senão o completo; nulo sem pergunta ou fora da versão). O app monta o texto com a
+     * mesma função do detalhe. Na ordem do detalhe: perguntas na ordem do questionário, as de fora da versão, dias com treino e peso.
+     */
+    public record PontoDaLista(String tipo, String perguntaId, String rotulo, java.math.BigDecimal limiteVigente, java.math.BigDecimal valorObservado) {
+        /** Dado derivado de saúde: nada de valor no texto. */
+        @Override
+        public String toString() {
+            return "PontoDaLista[" + tipo + "]";
+        }
+    }
     private record Classificada(LinhaAtualizacao linha, RegrasAtualizacao.Situacao regras, Long pontos) { }
     /**
      * Lista e contadores do painel saem da mesma consulta e da mesma classificação, para nunca divergirem.
@@ -368,7 +386,8 @@ public class AtualizacaoService {
         return classificar(f).stream().filter(c -> pertence(situacao, c, f.de(), f.ate())).map(c -> new ItemDaLista(
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
             c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior(),
-            c.linha().tipo(),c.linha().semanas() == null ? null : c.linha().semanas().intValue())).toList();
+            c.linha().tipo(),c.linha().semanas() == null ? null : c.linha().semanas().intValue(),
+            c.linha().responsavelId(),c.linha().fimDaPasta(),null,null,null)).toList();
     }
     /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
     public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
@@ -387,7 +406,55 @@ public class AtualizacaoService {
             .thenComparing(i -> Buscas.semAcento(i.nomeAluno())).thenComparing(ItemDaLista::id));
         int tam = tamanho == null ? TAMANHO_DA_PAGINA : Math.max(1, Math.min(tamanho, TAMANHO_MAXIMO));
         long de = Math.min((long) Math.max(0, pagina == null ? 0 : pagina) * tam, todos.size());
-        return new PaginaDeAtualizacoes(todos.subList((int) de, (int) Math.min(de + tam, todos.size())), todos.size());
+        return new PaginaDeAtualizacoes(comDetalhes(todos.subList((int) de, (int) Math.min(de + tam, todos.size()))), todos.size());
+    }
+
+    /**
+     * Só a página ganha o que a linha mostra além da contagem (envio, início da pasta e os pontos descritos): poucas leituras por
+     * lote (as ocorrências, as pastas, os fatos e as versões distintas), nunca a lista inteira. Contagens e abas não mudam.
+     */
+    private List<ItemDaLista> comDetalhes(List<ItemDaLista> itens) {
+        List<UUID> ids = itens.stream().map(ItemDaLista::id).filter(java.util.Objects::nonNull).toList();
+        Map<UUID, Atualizacao> porId = new java.util.HashMap<>();
+        atualizacoes.findAllById(ids).forEach(a -> porId.put(a.getId(), a));
+        Map<UUID, LocalDate> inicios = new java.util.HashMap<>();
+        pastas.findAllById(itens.stream().map(ItemDaLista::pastaId).distinct().toList()).forEach(p -> inicios.put(p.getId(), p.getInicio()));
+        var fatos = atencao.dasAtualizacoes(porId.values().stream().filter(AtualizacaoService::enviada).map(Atualizacao::getId).toList());
+        Map<UUID, Map<String, String>> rotulos = new java.util.HashMap<>();
+        return itens.stream().map(i -> {
+            Atualizacao a = i.id() == null ? null : porId.get(i.id());
+            List<AvaliadorDeAtencao.Fato> doItem = a == null || fatos == null || !enviada(a) ? null : fatos.get(a.getId());
+            List<PontoDaLista> pontos = doItem == null ? null : pontosDaLinha(doItem,
+                    a.getQuestionarioVersaoId() == null ? Map.of() : rotulos.computeIfAbsent(a.getQuestionarioVersaoId(), this::rotulosDaVersao));
+            return i.comDetalhes(a == null ? null : a.getEnviadaEm(), inicios.get(i.pastaId()), pontos);
+        }).toList();
+    }
+
+    /** Rótulo de cada pergunta da versão (o curto, senão o completo), na ordem do questionário. */
+    private Map<String, String> rotulosDaVersao(UUID versaoId) {
+        Map<String, String> rotulos = new LinkedHashMap<>();
+        for (JsonNode secao : json.readTree(questionarios.fixa(versaoId).conteudo()).path("secoes")) {
+            for (JsonNode p : secao.path("perguntas")) {
+                String curto = p.path("rotuloCurto").asString("").strip();
+                String rotulo = curto.isEmpty() ? p.path("rotulo").asString("").strip() : curto;
+                rotulos.put(p.path("id").asString(""), rotulo.isEmpty() ? "Pergunta" : rotulo);
+            }
+        }
+        return rotulos;
+    }
+
+    /** Os fatos na ordem do detalhe ({@code dominio/pontosDeAtencao.ts}): perguntas da versão, de fora dela, dias com treino, peso. */
+    static List<PontoDaLista> pontosDaLinha(List<AvaliadorDeAtencao.Fato> fatos, Map<String, String> rotulos) {
+        List<String> ordem = new java.util.ArrayList<>(rotulos.keySet());
+        java.util.function.ToIntFunction<AvaliadorDeAtencao.Fato> grupo = f -> "POUCOS_TREINOS".equals(f.tipo()) ? 2
+                : "PESO_MUDOU".equals(f.tipo()) ? 3 : f.perguntaId() != null && rotulos.containsKey(f.perguntaId()) ? 0 : 1;
+        List<String> tipos = java.util.Arrays.stream(br.com.treinos.api.atencao.TipoDeRegra.values()).map(Enum::name).toList();
+        java.util.function.ToIntFunction<AvaliadorDeAtencao.Fato> tipo = f -> tipos.contains(f.tipo()) ? tipos.indexOf(f.tipo()) : Integer.MAX_VALUE;
+        return fatos.stream().sorted(java.util.Comparator.comparingInt(grupo)
+                .thenComparingInt(f -> f.perguntaId() == null ? 0 : Math.max(0, ordem.indexOf(f.perguntaId())))
+                .thenComparingInt(tipo))
+            .map(f -> new PontoDaLista(f.tipo(), f.perguntaId(), f.perguntaId() == null ? null : rotulos.get(f.perguntaId()),
+                    f.limiteVigente(), f.valorObservado())).toList();
     }
 
     /** Quantas há em cada situação (as abas) com os mesmos filtros da lista: a mesma consulta e a mesma classificação. */

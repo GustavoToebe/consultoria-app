@@ -306,57 +306,59 @@ async function abrirMobilidade(page: Page, contexto: Contexto, largura: number) 
   return api;
 }
 
-const indice = (page: Page) => page.getByRole('navigation', { name: 'Índice da mobilidade' });
-const secaoNoIndice = (page: Page, titulo: string) => indice(page).getByRole('button', { name: new RegExp(`^${titulo}, `) });
+const secaoNaAba = (page: Page, titulo: string) => page.getByRole('tab', { name: new RegExp(`^${titulo}, `) });
 const linhaDoItem = (page: Page, n: number, total: number, nome: string) => page.getByRole('button', { name: new RegExp(`^Item ${n} de ${total}: ${nome}`) });
+/** Na estrutura do treino (14/12), em duas colunas o item escolhido fica sempre no centro (o "exercício escolhido" do treino): o
+ * que não vem aberto sozinho é o foco num campo, que só o item novo e a pendência clicada recebem. */
+const semFocoNumCampo = (page: Page) => expect(page.locator('input:focus, textarea:focus')).toHaveCount(0);
 
 for (const contexto of CONTEXTOS) {
-  test(`mobilidade do ${contexto} (1280): abre recolhida com uma seção escolhida; trocar de seção recolhe; item novo e pendência abrem com foco; recarregar recolhe`, async ({ page }) => {
+  test(`mobilidade do ${contexto} (1280): abre com a 1ª seção e o 1º item escolhidos, sem foco; trocar de seção escolhe o 1º; item novo e pendência abrem com foco; recarregar volta`, async ({ page }) => {
     const api = await abrirMobilidade(page, contexto, 1280);
-    await expect(indice(page).locator('[aria-current="location"]')).toContainText('Aquecimento');
-    await expect(linhaDoItem(page, 1, 2, 'Gato-vaca')).toBeVisible();
-    await expect(abertas(page)).toHaveCount(0);
-
-    await linhaDoItem(page, 1, 2, 'Gato-vaca').click();
+    await expect(secaoNaAba(page, 'Aquecimento')).toHaveAttribute('aria-selected', 'true');
     await expect(abertas(page)).toHaveCount(1);
-    await secaoNoIndice(page, 'Alongamento').click();
-    await expect(linhaDoItem(page, 1, 1, 'Posterior')).toBeVisible();
-    await expect(abertas(page)).toHaveCount(0);
-    await secaoNoIndice(page, 'Aquecimento').click();
-    await expect(linhaDoItem(page, 1, 2, 'Gato-vaca')).toBeVisible();
-    await expect(abertas(page)).toHaveCount(0);
+    await expect(abertas(page)).toContainText('Item 1 de 2 · Aquecimento');
+    await semFocoNumCampo(page);
+
+    await linhaDoItem(page, 2, 2, 'Lunge').click();
+    await expect(abertas(page)).toContainText('Item 2 de 2 · Aquecimento');
+    await secaoNaAba(page, 'Alongamento').click();
+    await expect(abertas(page)).toHaveCount(1);
+    await expect(abertas(page)).toContainText('Item 1 de 1 · Alongamento');
+    await semFocoNumCampo(page);
+    await secaoNaAba(page, 'Aquecimento').click();
+    await expect(abertas(page)).toContainText('Item 1 de 2 · Aquecimento');
+    await semFocoNumCampo(page);
 
     if (contexto === 'aluno') {
       // O botão de estado (valida e vai à primeira pendência) também abre o item dela com o foco no campo que falta.
       await page.getByRole('button', { name: /· Ir à primeira pendência$/ }).click();
-      await expect(abertas(page)).toHaveCount(1);
+      await expect(abertas(page)).toContainText('Item 2 de 2 · Aquecimento');
       await expect(page.getByRole('textbox', { name: 'Prescrição do item 2' })).toBeFocused();
-      await linhaDoItem(page, 2, 2, 'Lunge').click();
-      await expect(abertas(page)).toHaveCount(0);
+      await linhaDoItem(page, 1, 2, 'Gato-vaca').click();
+      await expect(abertas(page)).toContainText('Item 1 de 2 · Aquecimento');
     }
 
-    // A pendência do Resumo abre o item dela com o foco no campo que falta.
-    await page.getByRole('button', { name: /^Abrir: Aquecimento · Lunge sem prescrição/ }).first().click();
-    await expect(abertas(page)).toHaveCount(1);
-    await expect(page.getByRole('textbox', { name: 'Prescrição do item 2' })).toBeFocused();
-
-    // "Novo item": só ele abre, com o foco no Nome.
-    await page.getByRole('button', { name: 'Novo item em Aquecimento' }).click();
+    // "Novo item": ele fica escolhido, com o foco no Nome.
+    await page.getByRole('button', { name: 'Novo item', exact: true }).first().click();
     await expect(abertas(page)).toHaveCount(1);
     await expect(page.getByRole('textbox', { name: 'Nome do item 3' })).toBeFocused();
 
     await page.reload();
     await expect(page.getByTestId('titulo-das-secoes')).toBeVisible({ timeout: 30_000 });
-    await expect(linhaDoItem(page, 1, 2, 'Gato-vaca')).toBeVisible();
-    await expect(abertas(page)).toHaveCount(0);
+    await expect(abertas(page)).toContainText('Item 1 de 2 · Aquecimento');
+    await semFocoNumCampo(page);
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test(`mobilidade do ${contexto} (390): as seções empilhadas com os itens recolhidos; item novo abre com foco`, async ({ page }) => {
+  test(`mobilidade do ${contexto} (390): uma seção por vez com os itens recolhidos; item novo abre com foco`, async ({ page }) => {
     const api = await abrirMobilidade(page, contexto, 390);
     await expect(linhaDoItem(page, 1, 2, 'Gato-vaca')).toBeVisible();
     await expect(abertas(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Novo item em Alongamento' }).click();
+    await secaoNaAba(page, 'Alongamento').click();
+    await expect(linhaDoItem(page, 1, 1, 'Posterior')).toBeVisible();
+    await expect(abertas(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Novo item', exact: true }).click();
     await expect(abertas(page)).toHaveCount(1);
     await expect(page.getByRole('textbox', { name: 'Nome do item 2' })).toBeFocused();
     expect(api.errosDaPagina).toEqual([]);

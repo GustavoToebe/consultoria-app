@@ -5,7 +5,7 @@ import { ALUNO, PERMISSOES_TREINADOR as BASE, sessao, simularApi, TREINADOR } fr
 
 /**
  * Cabeçalho do aluno (18/11, `docs/planos/ficha-do-aluno-cabecalho.md`): a seta "Voltar para Alunos" e a trilha numa linha;
- * foto, nome e só as datas que existem na seguinte; o selo da situação e o ⋯ à direita (embaixo do nome no celular); as
+ * foto, nome e, embaixo, os chips das datas (texto C, 14/12: tempo relativo, a data completa na dica); o selo da situação e o ⋯ à direita (embaixo do nome no celular); as
  * abas na mesma borda esquerda da foto. Contato nos Dados do aluno (copiar e WhatsApp fora do app) e o voltar da edição
  * (D3). Dados fictícios; capturas em `CAPTURAS_FICHA` quando a variável existe (fora do repositório).
  */
@@ -30,9 +30,12 @@ const SEM_ATUALIZACAO: Atualizacao = {
   respostas: null, enviadaEm: null, feedback: null, versao: null, resumo: null,
 };
 
-async function abrir(page: Page, o: { largura?: number; ficha?: AlunoDetalhe; url?: string; tema?: string } = {}) {
+async function abrir(page: Page, o: { largura?: number; ficha?: AlunoDetalhe; url?: string; tema?: string; relogioReal?: boolean } = {}) {
   if (o.tema) await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, o.tema]);
   await page.setViewportSize({ width: o.largura ?? 1280, height: 900 });
+  // "Hoje" fixo (20/11 ao meio-dia em Brasília) para o tempo relativo dos chips; os temporizadores seguem reais. O histórico
+  // da web mede o tempo com o relógio (a espera da volta): os testes do voltar usam o relógio de verdade.
+  if (!o.relogioReal) await page.clock.setFixedTime(new Date('2026-11-20T12:00:00-03:00'));
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES })),
     ...CEP,
@@ -63,11 +66,14 @@ const editarDados = (page: Page) => page.getByRole('button', { name: 'Editar dad
 const sairSemSalvar = (page: Page) => page.getByText('Sair sem salvar?', { exact: true });
 
 for (const largura of [1280, 390]) {
-  test(`${largura}px: cabeçalho com as três datas, selo, ⋯ e a borda esquerda única`, async ({ page }) => {
+  test(`${largura}px: cabeçalho com os três chips, selo, ⋯ e a borda esquerda única`, async ({ page }) => {
     const { errosDaPagina, naoTratadas } = await abrir(page, { largura });
-    await expect(page.getByText('Cadastro alterado em 18/11/2026 14:32')).toBeVisible();
-    await expect(page.getByText('Último acesso ao app em 18/11/2026 09:05')).toBeVisible();
-    await expect(page.getByText('Último plano publicado em 15/11/2026 por Treinador Fictício', { exact: true })).toBeVisible();
+    // Texto C (14/12): chips com o tempo relativo, na ordem acesso › plano › cadastro (o cadastro por último, apagado).
+    const chips = page.getByTestId('chips-do-cabecalho');
+    await expect(chips.getByText('Acesso ao app há 2 dias', { exact: true })).toBeVisible();
+    await expect(chips.getByText('Plano publicado há 5 dias · por Treinador Fictício', { exact: true })).toBeVisible();
+    await expect(chips.getByText('Cadastro alterado há 2 dias', { exact: true })).toBeVisible();
+    expect(await chips.innerText()).toMatch(/Acesso ao app[\s\S]*Plano publicado[\s\S]*Cadastro alterado/);
     await expect(page.getByText('Ativo', { exact: true })).toBeVisible();
     // A trilha é navegação e a seta tem 44 px de alvo; um h1 só.
     const trilha = page.getByRole('navigation', { name: 'Trilha' });
@@ -100,25 +106,47 @@ for (const largura of [1280, 390]) {
 
   test(`${largura}px: só parte das datas, e login nunca vira acesso`, async ({ page }) => {
     await abrir(page, { largura, ficha: PARCIAL });
-    await expect(page.getByText('Último login em 10/11/2026 19:00')).toBeVisible();
-    await expect(page.getByText('Último plano publicado em 01/11/2026', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Cadastro alterado|Último acesso/)).toHaveCount(0);
+    const chips = page.getByTestId('chips-do-cabecalho');
+    await expect(chips.getByText('Login há 10 dias', { exact: true })).toBeVisible();
+    await expect(chips.getByText('Plano publicado há 19 dias', { exact: true })).toBeVisible();
+    await expect(chips.getByText(/Cadastro alterado|Acesso ao app/)).toHaveCount(0);
     await capturar(page, `datas-parciais-${largura}-escuro`);
   });
 
   test(`${largura}px: só parte das datas no tema claro (captura)`, async ({ page }) => {
     await abrir(page, { largura, ficha: PARCIAL, tema: 'CLARO' });
-    await expect(page.getByText('Último login em 10/11/2026 19:00')).toBeVisible();
+    await expect(page.getByText('Login há 10 dias', { exact: true })).toBeVisible();
     await capturar(page, `datas-parciais-${largura}-claro`);
   });
 }
 
-test('sem nenhuma data e inativo: a linha some e o selo diz Inativo, em texto neutro', async ({ page }) => {
+test('sem nenhuma data e inativo: "Nunca entrou no app" e "Nenhum plano publicado", e o selo diz Inativo', async ({ page }) => {
   await abrir(page, { ficha: { ...FICHA, ativo: false, cadastroAlteradoEm: null, ultimoAcesso: null, ultimoPlanoPublicado: null } });
   await expect(page.getByText('Inativo', { exact: true })).toBeVisible();
-  await expect(page.getByText(/Cadastro alterado|Último /)).toHaveCount(0);
+  const chips = page.getByTestId('chips-do-cabecalho');
+  await expect(chips.getByText('Nunca entrou no app', { exact: true })).toBeVisible();
+  await expect(chips.getByText('Nenhum plano publicado', { exact: true })).toBeVisible();
+  await expect(chips.getByText(/Cadastro alterado|Login|Acesso ao app/)).toHaveCount(0);
   // O Resumo não repete a situação (ela já está no cabeçalho).
   await expect(page.getByText('Inativo', { exact: true })).toHaveCount(1);
+});
+
+test('chips: a data completa na dica ao passar o mouse e o do plano abre a aba Planos', async ({ page }) => {
+  await abrir(page);
+  const chips = page.getByTestId('chips-do-cabecalho');
+  await chips.getByText('Cadastro alterado há 2 dias', { exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toHaveText('18/11/2026 às 14:32');
+  // Só o do plano é botão; os outros são texto.
+  await expect(chips.getByRole('button')).toHaveCount(1);
+  await chips.getByRole('button', { name: /Plano publicado há 5 dias/ }).click();
+  await expect(page.getByRole('tab', { name: 'Planos' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('390px: os chips quebram linha sem passar da tela', async ({ page }) => {
+  await abrir(page, { largura: 390 });
+  const caixa = (await page.getByTestId('chips-do-cabecalho').boundingBox())!;
+  expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 for (const [tema, rotulo] of [['ESCURO', 'escuro'], ['CLARO', 'claro'], ['AREIA', 'areia']] as const) {
@@ -180,7 +208,7 @@ test('sem telefone nem e-mail, os botões de contato não aparecem', async ({ pa
 
 for (const largura of [390, 1280]) {
   test(`${largura}px: editar cria um passo no histórico; o voltar do navegador sai para a leitura, na mesma aba`, async ({ page }) => {
-    const { errosDaPagina } = await abrir(page, { largura, url: `/treinador/alunos/${ALUNO_ID}?aba=ficha` });
+    const { errosDaPagina } = await abrir(page, { largura, url: `/treinador/alunos/${ALUNO_ID}?aba=ficha`, relogioReal: true });
     // Sem alteração: o voltar só fecha a edição.
     await editarDados(page).click();
     await expect(page.getByLabel('Nome', { exact: true })).toHaveValue(ALUNO.nome);

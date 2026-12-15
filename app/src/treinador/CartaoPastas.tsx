@@ -6,8 +6,8 @@ import { rotuloAgendado } from '../dominio/liberacaoDePlano';
 import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, Users } from 'lucide-react-native';
 import { sobre } from '../ui/sobre';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
@@ -227,23 +227,6 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
   // do histórico); tipo que sumiu cai no primeiro. A contagem só aparece com a lista do tipo carregada e sem erro
   // (desconhecida nunca vira 0).
   const [ajudaAberta, setAjudaAberta] = useState(false);
-  // O Esc com o balão do ⓘ aberto fecha só o balão (o ⓘ trata o `keydown`); o `Modal` da `Folha` fecha no `keyup` (no
-  // `document`), então o `keyup` desse mesmo Esc é engolido na captura da `window`, como nas coleções do Planejamento.
-  const ajudaAbertaRef = useRef(false);
-  useEffect(() => { ajudaAbertaRef.current = ajudaAberta; });
-  useEffect(() => {
-    if (Platform.OS !== 'web') return undefined;
-    let engolir = false;
-    const descer = (e: KeyboardEvent) => { if (e.key === 'Escape' && ajudaAbertaRef.current) engolir = true; };
-    const subir = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !engolir) return;
-      engolir = false;
-      e.stopPropagation();
-    };
-    window.addEventListener('keydown', descer, true);
-    window.addEventListener('keyup', subir, true);
-    return () => { window.removeEventListener('keydown', descer, true); window.removeEventListener('keyup', subir, true); };
-  }, []);
   const tiposVisiveis = TIPOS_DOS_PLANOS.filter((t) => pode(PERMISSOES_DO_PLANO[t].ler));
   const [tipoDoPlano, setTipoDoPlano] = useState<TipoPlano>('treino');
   const tipoAberto = tiposVisiveis.includes(tipoDoPlano) ? tipoDoPlano : (tiposVisiveis[0] ?? 'treino');

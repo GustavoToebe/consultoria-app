@@ -8,10 +8,10 @@ import {
 } from './financeiro-falso';
 
 /**
- * Folha da cobrança (23/11, `docs/planos/folha-da-cobranca.md`): nome do aluno como link para a ficha, linha de origem,
- * prazo relativo na cor da situação, as quatro datas (duas por linha no celular), o bloco "Cobrar o aluno" (sem
- * recebimento online e sem telefone; tudo configurado; ausente na paga), o id encurtado com "Copiar ID" e o rodapé da paga.
- * Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
+ * Modal da cobrança (D18, 14/12; antes a folha de 23/11, `docs/planos/folha-da-cobranca.md`): título "Cobrança · <aluno>",
+ * "Abrir ficha" e o selo no topo, a origem e o ID com cópia, o valor e o prazo relativo na cor da situação, a barra de ações
+ * (sem rodapé fixo), "Cobrar ▾" com WhatsApp, link e mensagem, a linha do tempo com a competência e os blocos ("Como cobrar",
+ * "Contrato e acordo", "Pagamento", "Lembretes por e-mail"). Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
  */
 
 const cobranca = (id: string, alunoNome: string, parcial: Partial<CobrancaResponse>): CobrancaResponse => ({
@@ -25,7 +25,16 @@ const PAGA = cobranca('3', 'Dora Teste', {
   situacao: 'PAGA', vencimento: '2026-10-10', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-15', forma: 'PIX_DIRETO', provedor: 'MANUAL',
   baixaPor: 'u1', baixaPorNome: 'Treinador Teste', versao: 1,
 });
-/** Sem telefone e sem lembrete enviado, mas com responsável financeiro: o título "Lembretes por e-mail" aparece só com a linha. */
+/** Parcela de um acordo (sem contratação) e parcela de contrato fechado (a mesma `RENEGOCIACAO`, com a contratação). */
+const PARCELA_DO_ACORDO = cobranca('4', 'Eva Teste', {
+  contratacaoId: null, competencia: null, vencimento: '2026-10-26', vencida: false, diasDeAtraso: null, tipo: 'RENEGOCIACAO',
+  descricao: 'Renegociação (Parcela 1/2)', acordoId: 'f0000000-0000-4000-8000-000000000001',
+});
+const PARCELA_DO_CONTRATO = cobranca('5', 'Fábio Teste', {
+  competencia: null, vencimento: '2026-10-26', vencida: false, diasDeAtraso: null, tipo: 'RENEGOCIACAO', descricao: 'Parcela 1/12',
+  acordoId: 'f0000000-0000-4000-8000-000000000002',
+});
+/** Sem telefone e sem lembrete enviado, mas com responsável financeiro. */
 const SEM_TELEFONE: LembretesDaCobranca = { itens: [], whatsapp: { telefone: null, mensagem: 'Olá.' }, motivoSemWhatsapp: null, alunoDesligou: false, paraResponsavel: true };
 const COM_TUDO: LembretesDaCobranca = {
   itens: [{ id: 'l1', tipo: 'ANTES', situacao: 'ENVIADO', motivo: null, dataPrevista: '2026-10-02', enviadoEm: '2026-10-02T12:07:00Z', atualizadoEm: '2026-10-02T12:07:00Z' }],
@@ -33,7 +42,7 @@ const COM_TUDO: LembretesDaCobranca = {
 };
 const LINHA_DOS_LEMBRETES = 'Os lembretes vão ao responsável.';
 
-async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome: string) {
+async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome: string, rotulo = `Abrir cobrança de ${nome}`) {
   await page.setViewportSize({ width: largura, height: 900 });
   await fixarHoje(page);
   // A cópia vai para uma variável da página (o Chromium sem permissão recusaria a área de transferência).
@@ -45,120 +54,155 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome
   const api = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   // Sem o filtro padrão (A receber): a paga também abre daqui.
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
-  await page.getByRole('button', { name: `Abrir cobrança de ${nome}` }).click();
-  return { ...api, folha: page.getByRole('dialog') };
+  // O rótulo da linha diz o tipo, como o selo: "Abrir parcela do acordo de" só na parcela de acordo de verdade.
+  await page.getByRole('button', { name: rotulo }).click();
+  // O nome do diálogo é o título: com o menu "Cobrar" ou o ⋯ abertos por cima há outro diálogo na página.
+  return { ...api, modal: page.getByRole('dialog', { name: `Cobrança · ${nome}` }) };
 }
 
 const cor = (l: Locator) => l.evaluate((el) => getComputedStyle(el).color);
 const topo = async (l: Locator) => Math.round((await l.boundingBox())!.y);
+const copiado = (page: Page) => page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado);
 
 for (const largura of [390, 1280]) {
   test(`${largura}px: em aberto, sem telefone e sem recebimento online`, async ({ page }) => {
     const estado = estadoFinanceiro({ cobrancas: [EM_ABERTO], lembretesDasCobrancas: { [EM_ABERTO.id]: SEM_TELEFONE } });
-    const { folha, errosDaPagina } = await abrir(page, largura, estado, 'Bruna Teste');
+    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Bruna Teste');
+    await expect(modal).toBeVisible();
+    // Tela inteira no celular; 760 px centralizado no PC.
+    const caixa = (await modal.boundingBox())!;
+    expect(Math.round(caixa.width)).toBe(largura === 390 ? 390 : 760);
 
-    // Cabeçalho: o nome é o link da ficha (o botão "Abrir ficha do aluno" saiu) e a origem fica logo abaixo.
-    const nome = folha.getByRole('link', { name: 'Abrir ficha de Bruna Teste' });
-    await expect(nome).toHaveAttribute('href', `/treinador/alunos/${EM_ABERTO.alunoId}?aba=ficha`);
-    await expect(folha.getByRole('button', { name: /Abrir ficha/ })).toHaveCount(0);
-    await expect(folha.getByText('Mensalidade · Plano Cauã')).toBeVisible();
+    // Topo: "Abrir ficha" leva à ficha (o nome já está no título); a origem logo abaixo.
+    const ficha = modal.getByRole('link', { name: 'Abrir ficha de Bruna Teste' });
+    await expect(ficha).toHaveAttribute('href', `/treinador/alunos/${EM_ABERTO.alunoId}?aba=ficha`);
+    await expect(modal.getByText('Mensalidade · Plano Cauã')).toBeVisible();
     // Prazo relativo a mais de 3 dias: texto secundário (a cor da origem), não a do selo.
-    const prazo = folha.getByText('Vence em 7 dias');
+    const prazo = modal.getByText('Vence em 7 dias');
     await expect(prazo).toBeVisible();
-    expect(await cor(prazo)).toBe(await cor(folha.getByText('Mensalidade · Plano Cauã')));
+    expect(await cor(prazo)).toBe(await cor(modal.getByText('Mensalidade · Plano Cauã')));
 
-    // As quatro datas: numa linha na folha do PC, duas por linha no celular.
-    const datas = ['Competência: 10/2026', 'Vencimento: 26/10/2026', 'Emissão: 28/09/2026', 'Pagamento: —'].map((r) => folha.getByLabel(r));
-    for (const d of datas) await expect(d).toBeVisible();
-    const tops = await Promise.all(datas.map(topo));
-    if (largura === 390) {
-      expect(tops[0]).toBe(tops[1]);
-      expect(tops[2]).toBe(tops[3]);
-      expect(tops[2]).toBeGreaterThan(tops[0]);
-    } else {
-      expect(new Set(tops).size).toBe(1);
-    }
+    // A linha do tempo (no lugar das quatro datas): os quatro marcos numa linha (390 px ainda cabe) e o chip da competência.
+    await expect(modal.getByLabel('Competência: 10/2026')).toBeVisible();
+    const marcos = ['Emissão: 28/09/2026', 'Vencimento: 26/10/2026', 'Lembretes: Nenhum enviado', 'Pagamento: —, Em aberto'].map((r) => modal.getByLabel(r));
+    for (const m of marcos) await expect(m).toBeVisible();
+    expect(new Set(await Promise.all(marcos.map(topo))).size).toBe(1);
 
-    // "Cobrar o aluno": a linha do recebimento com o link "Configurar" e o WhatsApp apagado com o motivo e "Adicionar telefone".
-    await expect(folha.getByRole('heading', { name: 'Cobrar o aluno' })).toBeVisible();
-    await expect(folha.getByText('Configure o recebimento online para mandar o link.')).toBeVisible();
-    await expect(folha.getByRole('link', { name: 'Configurar o recebimento online' })).toBeVisible();
-    await expect(folha.getByRole('button', { name: 'Copiar link de pagamento' })).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Enviar pelo WhatsApp' })).toBeDisabled();
-    await expect(folha.getByText('O aluno não tem telefone no cadastro.')).toHaveCount(1);
-    await expect(folha.getByRole('link', { name: 'Adicionar telefone de Bruna Teste' }))
+    // "Como cobrar": a linha do recebimento com o link "Configurar", o motivo do WhatsApp com "Adicionar telefone" e o responsável.
+    const comoCobrar = modal.getByRole('group', { name: 'Como cobrar' });
+    await expect(comoCobrar.getByText('Configure o recebimento online para mandar o link.')).toBeVisible();
+    await expect(comoCobrar.getByRole('link', { name: 'Configurar o recebimento online' })).toBeVisible();
+    await expect(modal.getByText('O aluno não tem telefone no cadastro.')).toHaveCount(1);
+    await expect(comoCobrar.getByRole('link', { name: 'Adicionar telefone de Bruna Teste' }))
       .toHaveAttribute('href', `/treinador/alunos/${EM_ABERTO.alunoId}?editar=1`);
-    // Com responsável e sem histórico: o título "Lembretes por e-mail" aparece uma vez, com a linha logo embaixo.
-    const lembretes = folha.getByRole('heading', { name: 'Lembretes por e-mail' });
-    await expect(lembretes).toHaveCount(1);
-    expect(await topo(folha.getByText(LINHA_DOS_LEMBRETES))).toBeGreaterThan(await topo(lembretes));
-    expect(await topo(lembretes)).toBeGreaterThan(await topo(folha.getByRole('button', { name: 'Enviar pelo WhatsApp' })));
+    await expect(comoCobrar.getByText(LINHA_DOS_LEMBRETES)).toBeVisible();
 
-    // Rodapé de hoje: Cancelar, Renegociar e Registrar pagamento.
-    for (const b of ['Cancelar cobrança', 'Renegociar', 'Registrar pagamento']) await expect(folha.getByRole('button', { name: b })).toBeVisible();
-    // A folha não mudou com o rodapé em duas linhas do painel: no PC uma fila só; no celular empilhado, a principal em cima.
-    const [cancelar, renegociar, registrar] = await Promise.all(['Cancelar cobrança', 'Renegociar', 'Registrar pagamento'].map((b) => topo(folha.getByRole('button', { name: b }))));
-    if (largura === 1280) expect(new Set([cancelar, renegociar, registrar]).size).toBe(1);
-    else expect(registrar < renegociar && renegociar < cancelar).toBe(true);
+    // A barra abaixo do valor, sem rodapé fixo repetindo as ações.
+    await expect(modal.locator('[data-rodape-da-folha]')).toHaveCount(0);
+    const registrar = modal.getByRole('button', { name: 'Registrar pagamento' });
+    await expect(registrar).toBeVisible();
+    expect(await topo(registrar)).toBeGreaterThan(await topo(prazo));
+    if (largura === 1280) expect(await topo(modal.getByRole('button', { name: 'Cobrar: escolher como' }))).toBe(await topo(registrar));
 
-    // O nome leva à ficha e fecha a folha.
-    await nome.click();
+    // "Cobrar ▾": WhatsApp apagado (o motivo vai no item), link apagado com a frase do recebimento e "Copiar mensagem" copia o texto.
+    await modal.getByRole('button', { name: 'Cobrar: escolher como' }).click();
+    const cobrar = page.getByRole('dialog', { name: 'Cobrar Bruna Teste' });
+    await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeDisabled();
+    await expect(cobrar.getByRole('button', { name: /^Gerar link de pagamento, Configure o recebimento online/ })).toBeDisabled();
+    await cobrar.getByRole('button', { name: /^Copiar mensagem/ }).click();
+    await expect(page.getByText('Mensagem copiada.')).toBeVisible();
+    expect(await copiado(page)).toBe('Olá.');
+    await expect(cobrar).toHaveCount(0);
+
+    // ⋯: Renegociar e, por último, em vermelho, "Cancelar cobrança".
+    await modal.getByRole('button', { name: 'Mais ações da cobrança' }).click();
+    const mais = page.getByRole('dialog', { name: 'Mais ações' });
+    const itens = mais.getByRole('button');
+    await expect(mais.getByRole('button', { name: /^Renegociar/ })).toBeVisible();
+    await expect(itens.last()).toHaveAccessibleName(/^Cancelar cobrança/);
+    await mais.getByRole('button', { name: 'Fechar' }).click();
+    await expect(mais).toHaveCount(0);
+    await expect(modal).toBeVisible();
+
+    // "Abrir ficha" leva à ficha e fecha o modal.
+    await ficha.click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${EM_ABERTO.alunoId}`));
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`${largura}px: vencida, com recebimento online e telefone; o id encurtado e a cópia do inteiro`, async ({ page }) => {
+  test(`${largura}px: vencida, com recebimento online e telefone; o link, o id encurtado e a cópia do inteiro`, async ({ page }) => {
     const estado = estadoFinanceiro({ cobrancas: [VENCIDA], recebimento: { ...RECEBIMENTO_CONFIGURADO }, lembretesDasCobrancas: { [VENCIDA.id]: COM_TUDO } });
-    const { folha, errosDaPagina } = await abrir(page, largura, estado, 'Caio Teste');
+    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Caio Teste');
 
-    // Vencida: os dias de atraso na cor do selo "Vencida".
-    const prazo = folha.getByText('14 dias de atraso');
+    // Vencida: os dias de atraso na cor do selo "Vencida", e o marco do vencimento diz "Em atraso" (além da cor).
+    const prazo = modal.getByText('14 dias de atraso');
     await expect(prazo).toBeVisible();
-    expect(await cor(prazo)).toBe(await cor(folha.getByText('Vencida', { exact: true })));
+    expect(await cor(prazo)).toBe(await cor(modal.getByText('Vencida', { exact: true })));
+    await expect(modal.getByLabel('Vencimento: 05/10/2026, Em atraso')).toBeVisible();
+    await expect(modal.getByLabel('Lembretes: 1 enviado')).toBeVisible();
 
-    await expect(folha.getByRole('heading', { name: 'Cobrar o aluno' })).toBeVisible();
-    await folha.getByRole('button', { name: 'Copiar link de pagamento' }).click();
+    await modal.getByRole('button', { name: 'Cobrar: escolher como' }).click();
+    const cobrar = page.getByRole('dialog', { name: 'Cobrar Caio Teste' });
+    await expect(cobrar.getByRole('button', { name: /^Enviar pelo WhatsApp/ })).toBeEnabled();
+    await cobrar.getByRole('button', { name: /^Gerar link de pagamento/ }).click();
     await expect(page.getByText('Link copiado.')).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado)).toBe(LINK_DE_PAGAMENTO);
-    await expect(folha.getByText(/Configure o recebimento online/)).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Enviar pelo WhatsApp' })).toBeEnabled();
-    await expect(folha.getByRole('link', { name: /Adicionar telefone/ })).toHaveCount(0);
-    // O histórico dos lembretes fica no mesmo bloco: título, a linha do responsável (não mais sob o "Copiar link") e a lista.
-    const lembretes = folha.getByRole('heading', { name: 'Lembretes por e-mail' });
-    await expect(lembretes).toHaveCount(1);
-    const linha = folha.getByText(LINHA_DOS_LEMBRETES);
-    await expect(linha).toHaveCount(1);
-    expect(await topo(lembretes)).toBeGreaterThan(await topo(folha.getByRole('button', { name: 'Enviar pelo WhatsApp' })));
-    expect(await topo(linha)).toBeGreaterThan(await topo(lembretes));
-    expect(await topo(folha.getByText('Enviado em 02/10/2026'))).toBeGreaterThan(await topo(linha));
+    expect(await copiado(page)).toBe(LINK_DE_PAGAMENTO);
+    await expect(modal.getByText(/Configure o recebimento online/)).toHaveCount(0);
+    await expect(modal.getByRole('link', { name: /Adicionar telefone/ })).toHaveCount(0);
 
-    // O id encurtado no fim; "Copiar ID" leva o inteiro.
-    await expect(folha.getByText('ID c0000000…0002', { exact: true })).toBeVisible();
-    await folha.getByRole('button', { name: 'Copiar ID da cobrança' }).click();
+    // O histórico dos lembretes num bloco próprio; a linha do responsável fica em "Como cobrar", uma vez.
+    await expect(modal.getByRole('group', { name: 'Lembretes por e-mail' }).getByText('Enviado em 02/10/2026')).toBeVisible();
+    await expect(modal.getByText(LINHA_DOS_LEMBRETES)).toHaveCount(1);
+
+    // O id encurtado no subtítulo; "Copiar ID" leva o inteiro.
+    await expect(modal.getByText('ID c0000000…0002', { exact: true })).toBeVisible();
+    await modal.getByRole('button', { name: 'Copiar ID da cobrança' }).click();
     await expect(page.getByText('ID copiado.')).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { __copiado?: string }).__copiado)).toBe(VENCIDA.id);
+    expect(await copiado(page)).toBe(VENCIDA.id);
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`${largura}px: paga, sem "Cobrar o aluno" e com o rodapé das ações que valem`, async ({ page }) => {
+  test(`${largura}px: paga, sem "Cobrar" e com as ações que valem no menu`, async ({ page }) => {
     const estado = estadoFinanceiro({ cobrancas: [PAGA], recebimento: { ...RECEBIMENTO_CONFIGURADO }, lembretesDasCobrancas: { [PAGA.id]: COM_TUDO } });
-    const { folha, errosDaPagina } = await abrir(page, largura, estado, 'Dora Teste');
+    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Dora Teste');
 
-    const prazo = folha.getByText('Paga em 15/10/2026 · Pix direto');
+    const prazo = modal.getByText('Paga em 15/10/2026 · Pix direto');
     await expect(prazo).toBeVisible();
-    expect(await cor(prazo)).toBe(await cor(folha.getByText('Paga', { exact: true })));
-    await expect(folha.getByLabel('Pagamento: 15/10/2026')).toBeVisible();
-    await expect(folha.getByRole('heading', { name: 'Cobrar o aluno' })).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: /WhatsApp|Copiar link/ })).toHaveCount(0);
-    // Fora do aberto o histórico dos lembretes continua à vista, no grupo próprio, com a linha do responsável sob o título.
-    const lembretes = folha.getByRole('heading', { name: 'Lembretes por e-mail' });
-    await expect(lembretes).toHaveCount(1);
-    expect(await topo(folha.getByText(LINHA_DOS_LEMBRETES))).toBeGreaterThan(await topo(lembretes));
-    await expect(folha.getByText('Treinador Teste')).toBeVisible();
+    expect(await cor(prazo)).toBe(await cor(modal.getByText('Paga', { exact: true })));
+    await expect(modal.getByLabel('Pagamento: 15/10/2026, Pix direto')).toBeVisible();
+    await expect(modal.getByRole('group', { name: 'Como cobrar' })).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: /Cobrar|Registrar pagamento|Mudar vencimento/ })).toHaveCount(0);
+    // Fora do aberto o histórico dos lembretes continua à vista, com a linha do responsável no próprio bloco.
+    const lembretes = modal.getByRole('group', { name: 'Lembretes por e-mail' });
+    await expect(lembretes.getByText(LINHA_DOS_LEMBRETES)).toBeVisible();
+    await expect(modal.getByRole('group', { name: 'Pagamento' }).getByText('Baixa dada por Treinador Teste')).toBeVisible();
 
-    for (const b of ['Marcar estorno', 'Desfazer baixa', 'Marcar contestação']) await expect(folha.getByRole('button', { name: b })).toBeVisible();
-    for (const b of ['Cancelar cobrança', 'Renegociar', 'Registrar pagamento']) await expect(folha.getByRole('button', { name: b })).toHaveCount(0);
+    // Sem outra ação na barra, o menu vira um botão com texto.
+    await modal.getByRole('button', { name: 'Ações da cobrança' }).click();
+    const mais = page.getByRole('dialog', { name: 'Mais ações' });
+    for (const b of ['Desfazer baixa', 'Marcar contestação', 'Marcar estorno']) await expect(mais.getByRole('button', { name: new RegExp(`^${b}`) })).toBeVisible();
+    for (const b of ['Cancelar cobrança', 'Renegociar']) await expect(mais.getByRole('button', { name: new RegExp(`^${b}`) })).toHaveCount(0);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`${largura}px: "Ver cobranças originais" só na parcela de acordo, nunca na parcela do contrato fechado`, async ({ page }) => {
+    const estado = estadoFinanceiro({ cobrancas: [PARCELA_DO_ACORDO, PARCELA_DO_CONTRATO] });
+    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Eva Teste', 'Abrir parcela do acordo de Eva Teste');
+    const acordo = modal.getByRole('group', { name: 'Contrato e acordo' });
+    await expect(acordo.getByText(/Parcela de um acordo de renegociação/)).toBeVisible();
+    await expect(acordo.getByRole('link', { name: 'Ver cobranças originais' }))
+      .toHaveAttribute('href', new RegExp(`alunoId=${PARCELA_DO_ACORDO.alunoId}.*situacao=RENEGOCIADA`));
+    await modal.getByRole('button', { name: 'Fechar' }).click();
+    await expect(modal).toHaveCount(0);
+
+    // A parcela do contrato anual é `RENEGOCIACAO` com a contratação: sem aviso nem link do acordo (o bug de 14/12).
+    // A parcela do contrato fechado é cobrança do contrato: o rótulo da linha também não fala em acordo.
+    await page.getByRole('button', { name: 'Abrir cobrança de Fábio Teste' }).click();
+    const contrato = page.getByRole('dialog', { name: 'Cobrança · Fábio Teste' });
+    await expect(contrato).toBeVisible();
+    await expect(contrato.getByText(/acordo de renegociação/)).toHaveCount(0);
+    await expect(contrato.getByRole('link', { name: 'Ver cobranças originais' })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }

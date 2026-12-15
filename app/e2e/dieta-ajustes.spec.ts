@@ -380,7 +380,9 @@ for (const largura of [390, 1280]) {
     expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura + 0.5);
     // Nenhum valor é inventado: a linha do item continua com "—" nos valores.
     await expect(page.getByLabel('Total da opção A')).toBeVisible();
-    const linha = page.locator('div', { has: page.getByText(FARINHA.nome, { exact: true }) }).filter({ has: page.getByLabel('Quantidade', { exact: true }) }).last();
+    // O botão da linha (14/12: o nome também aparece no cabeçalho do alimento aberto, então o "div com o nome e a quantidade"
+    // mais de dentro deixou de ser a linha).
+    const linha = page.getByRole('button', { name: /^Farinha fictícia, / });
     await expect(linha.getByText('—').first()).toBeVisible();
     await expect(linha.getByText('360')).toHaveCount(0);
     expect(naoTratadas).toEqual([]);
