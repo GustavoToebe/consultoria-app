@@ -1,15 +1,16 @@
 import { Link, router, usePathname } from 'expo-router';
-import { ArrowLeft, Ellipsis, WifiOff } from 'lucide-react-native';
+import { ArrowLeft, Ellipsis, FileText, LogIn, Pencil, WifiOff, type LucideIcon } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import type { AlunoDetalhe } from '../api/tipos';
 import { artigoDaTela } from '../dominio/ajudaDaTela';
-import { linhaDeDatas, seloDaSituacao } from '../dominio/cabecalhoDaFicha';
+import { hojeEmBrasilia } from '../dominio/agendaPresencial';
+import { chipsDoCabecalho, seloDaSituacao, type ChipDoCabecalho, type IconeDoChip } from '../dominio/cabecalhoDaFicha';
 import { deixarParaONavegador, type CliqueDoNavegador } from '../dominio/cliqueDeLink';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { AjudaDoCabecalho } from '../ui/AjudaDoCabecalho';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { IconeBotao } from '../ui/IconeBotao';
@@ -34,17 +35,19 @@ interface Props {
   aoAbrirMenu?: () => void;
   /** As abas da ficha, 20 px abaixo da linha do nome, na mesma borda esquerda. */
   abas?: ReactNode;
+  /** O toque no chip do plano publicado: abre a aba Planos (sem isto, o chip não é clicável). */
+  aoAbrirPlanos?: () => void;
 }
 
 /**
  * Cabeçalho da ficha do aluno (18/11, `docs/planos/ficha-do-aluno-cabecalho.md`), próprio da ficha (o `ui/Cabecalho` das
  * outras telas não muda). Linha 1: a seta sem moldura e a trilha "Alunos › nome". Linha 2, 16 px abaixo: foto de 56 px, o
- * nome (o único h1) e, em texto suave, só as datas que existem (`linhaDeDatas`); à direita o selo da situação e o ⋯, que
+ * nome (o único h1) e os chips das datas (`chipsDoCabecalho`, 14/12: tempo relativo, data completa na dica); à direita o selo e o ⋯, que
  * descem para baixo do nome quando o cabeçalho tem menos de 600 px. Linha 3, 20 px abaixo: as abas. Foto, nome, abas e
  * cartões partem da mesma borda esquerda.
  */
-export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas }: Props) {
-  const { offline } = useSessao();
+export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas, aoAbrirPlanos }: Props) {
+  const { offline, pode } = useSessao();
   const { cores } = useTema();
   const { confirmar, pendente } = useSaidaGuardada();
   const caminho = usePathname();
@@ -56,7 +59,7 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas }: P
   const [largura, setLargura] = useState<number | null>(null);
   const emLinha = (largura ?? width) >= LARGURA_EM_LINHA;
   const nome = aluno?.nome ?? 'Aluno';
-  const datas = aluno ? linhaDeDatas(aluno) : [];
+  const chips = aluno ? chipsDoCabecalho(aluno, hojeEmBrasilia(), pode('TREINO_LER') || pode('DIETA_LER')) : [];
   const situacao = aluno ? seloDaSituacao(aluno) : null;
   const lateral = situacao || aoAbrirMenu ? (
     <View style={[estilos.lateral, !emLinha && estilos.lateralEmbaixo]}>
@@ -94,11 +97,11 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas }: P
             <Texto variante="titulo" nivel={1} style={estilos.nome}>{nome}</Texto>
             <AjudaDoCabecalho texto={DESCRICAO} artigo={artigoDaTela(caminho)} aoMudar={setBalaoAberto} />
           </View>
-          {datas.length ? (
-            // Cada parte quebra inteira para a linha seguinte; o "·" fica no fim da parte, nunca no começo de uma linha.
-            <View style={estilos.datas}>
-              {datas.map((d, i) => (
-                <Texto key={d} variante="suave" style={estilos.data}>{i < datas.length - 1 ? `${d} ·` : d}</Texto>
+          {chips.length ? (
+            // Chips lado a lado (14/12, texto C), em ordem de importância; cada um quebra inteiro para a linha seguinte.
+            <View style={[estilos.chips, balaoAberto && estilos.porCima]} testID="chips-do-cabecalho">
+              {chips.map((c) => (
+                <ChipDeData key={c.id} chip={c} aoTocar={c.abre === 'planos' ? aoAbrirPlanos : undefined} aoMudarDica={setBalaoAberto} />
               ))}
             </View>
           ) : null}
@@ -107,6 +110,47 @@ export function CabecalhoDaFicha({ aluno, foto, aoVoltar, aoAbrirMenu, abas }: P
         {emLinha ? lateral : null}
       </View>
       {abas ? <View style={estilos.abas}>{abas}</View> : null}
+    </View>
+  );
+}
+
+const ICONES: Record<IconeDoChip, LucideIcon> = { entrada: LogIn, documento: FileText, lapis: Pencil };
+
+/**
+ * Um chip de data: o `Selo` com ícone (neutro em pílula, âmbar no "Nunca entrou no app", apagado sem pílula no cadastro) e a
+ * data completa numa dica que abre com o mouse em cima ou com o foco do teclado (fecha ao sair; o leitor de tela ouve a data
+ * no nome). Só o do plano é botão (abre a aba Planos).
+ */
+function ChipDeData({ chip, aoTocar, aoMudarDica }: { chip: ChipDoCabecalho; aoTocar?: () => void; aoMudarDica: (aberta: boolean) => void }) {
+  const { cores } = useTema();
+  const [aberta, setAberta] = useState(false);
+  const mostrar = (v: boolean) => {
+    if (!chip.dica) return;
+    setAberta(v);
+    aoMudarDica(v);
+  };
+  const rotulo = chip.dica ? `${chip.texto}. ${chip.dica}` : chip.texto;
+  const selo = <Selo texto={chip.texto} Icone={ICONES[chip.icone]} tipo={chip.tom === 'atencao' ? 'atencao' : 'neutro'} pilula={chip.tom === 'neutro'} />;
+  return (
+    <View style={[estilos.chip, aberta && estilos.porCima]}>
+      <Pressable
+        accessibilityRole={aoTocar ? 'button' : 'text'}
+        accessibilityLabel={aoTocar ? `${rotulo}. Abrir a aba Planos` : rotulo}
+        focusable={!!aoTocar || !!chip.dica}
+        onPress={aoTocar}
+        disabled={!aoTocar && !chip.dica}
+        onHoverIn={() => mostrar(true)}
+        onHoverOut={() => mostrar(false)}
+        onFocus={() => mostrar(true)}
+        onBlur={() => mostrar(false)}
+        style={[estilos.alvoDoChip, Platform.OS === 'web' && !aoTocar ? ({ cursor: 'default' } as object) : null]}>
+        {selo}
+      </Pressable>
+      {aberta && chip.dica ? (
+        <View role="tooltip" pointerEvents="none" style={[estilos.dicaDoChip, { backgroundColor: cores.texto }]}>
+          <Texto variante="pequeno" numberOfLines={1} style={{ color: cores.fundo }}>{chip.dica}</Texto>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -128,8 +172,10 @@ const estilos = StyleSheet.create({
   centrada: { alignItems: 'center' },
   noTopo: { alignItems: 'flex-start' },
   identidade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
-  datas: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(0.75) },
-  data: { flexShrink: 1, maxWidth: '100%' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1), rowGap: espaco(0.5) },
+  chip: { position: 'relative', maxWidth: '100%' },
+  alvoDoChip: { borderRadius: RAIO_CONTROLE },
+  dicaDoChip: { position: 'absolute', top: '100%', left: 0, marginTop: espaco(0.5), paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), borderRadius: RAIO_CONTROLE, zIndex: 20 },
   lateral: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   lateralEmbaixo: { marginTop: espaco(0.5) },
   // 16 da linha de cima mais 4: as abas ficam a 20 px do nome.

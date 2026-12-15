@@ -30,19 +30,24 @@ class RespostasDaPlanilhaTest {
                 {"abas":[{"indice":8,"tipo":"IGNORAR"},{"indice":1,"tipo":"PESOS"}],
                  "ligacoes":[{"aba":6,"linha":4,"linhaDaMae":2}],
                  "exercicios":[{"nome":"Remada fictícia","acao":"CRIAR"}],
-                 "suplementos":[{"nome":"Creatina","destino":"SUPLEMENTO"}]}""", JSON);
+                 "suplementos":[{"nome":"Creatina","destino":"SUPLEMENTO"}],
+                 "situacoes":[{"palavra":"Pausado","situacao":"INATIVO"},{"palavra":"Em  dia","situacao":"ATIVO"}]}""", JSON);
         assertThat(r.tiposDasAbas()).containsEntry(8, TipoDeAba.DESCONHECIDA).containsEntry(1, TipoDeAba.PESOS);
         assertThat(r.ligacoesPorLinha()).containsEntry("6:4", 2);
         assertThat(r.exerciciosPorChave()).containsKey(CasamentoDeNomes.chave("remada ficticia"));
         assertThat(r.suplementosPorNome()).containsEntry("creatina", "SUPLEMENTO");
         assertThat(r.alimentos()).isEmpty();
+        assertThat(r.situacoesPorPalavra()).containsEntry("pausado", false).containsEntry("em dia", true);
+        assertThat(r.situacoes().toString()).doesNotContain("Pausado");
     }
 
     @Test
     void respostaInvalidaEhRecusadaSemRepetirOConteudo() {
         for (String ruim : List.of("{", "{\"abas\":[{\"indice\":1,\"tipo\":\"XPTO\"}]}",
                 "{\"exercicios\":[{\"nome\":\"Remada\",\"acao\":\"BIBLIOTECA\"}]}",
-                "{\"suplementos\":[{\"nome\":\"Remédio fictício\",\"destino\":\"OUTRO\"}]}")) {
+                "{\"suplementos\":[{\"nome\":\"Remédio fictício\",\"destino\":\"OUTRO\"}]}",
+                "{\"situacoes\":[{\"palavra\":\"Pausado\",\"situacao\":\"TALVEZ\"}]}",
+                "{\"situacoes\":[{\"palavra\":\" \",\"situacao\":\"ATIVO\"}]}")) {
             assertThatThrownBy(() -> RespostasDaPlanilha.ler(ruim, JSON)).isInstanceOf(BadRequestException.class)
                     .hasMessage("As respostas da importação são inválidas.");
         }
@@ -53,7 +58,7 @@ class RespostasDaPlanilhaTest {
         byte[] a = "arquivo fictício".getBytes(StandardCharsets.UTF_8);
         byte[] b = "outro arquivo fictício".getBytes(StandardCharsets.UTF_8);
         RespostasDaPlanilha r = new RespostasDaPlanilha(List.of(new RespostasDaPlanilha.TipoDaAba(0, "IGNORAR")), null,
-                null, null, null);
+                null, null, null, null);
         String base = RespostasDaPlanilha.hash(a, RespostasDaPlanilha.VAZIAS, JSON);
         assertThat(RespostasDaPlanilha.hash(a, RespostasDaPlanilha.VAZIAS, JSON)).isEqualTo(base).hasSize(64);
         assertThat(RespostasDaPlanilha.hash(b, RespostasDaPlanilha.VAZIAS, JSON)).isNotEqualTo(base);

@@ -4,10 +4,10 @@ Pedido do Gustavo (três textos, nesta ordem), em lotes separados, cada um com c
 
 | ID | O quê | Situação | Commit / PR |
 | --- | --- | --- | --- |
-| 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | em andamento | — |
-| 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pronto, testes da área verdes | branch `front/importacao-termos-alinhados` |
-| 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pronto, testes da área verdes | branch `front/importacao-cartoes-destino` |
-| 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pronto, testes da área verdes | branch `front/importacao-cartoes-arquivo` |
+| 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | concluído (na main) | PR #287, merge 62a59c4a |
+| 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | concluído (na main) | PR #320, merge e262fa43 |
+| 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | concluído (na main) | PR #311, merge e4a0f5b8 |
+| 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | concluído (na main) | PR #314, merge 47d52d84 |
 
 ## 1A: como a sugestão era calculada (antes)
 

@@ -277,6 +277,7 @@ export default function FichaAluno() {
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
+        aoAbrirPlanos={visiveis.includes('planos') ? () => setAba('planos') : undefined}
         foto={aluno ? (
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
             folhaAberta={folhaDaFoto} aoMudarFolha={setFolhaDaFoto} />

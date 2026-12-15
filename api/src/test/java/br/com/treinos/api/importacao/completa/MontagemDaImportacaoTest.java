@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.completa;
 
 import br.com.treinos.api.dieta.ConteudoDieta;
+import br.com.treinos.api.importacao.LeitorDePlanilha.Celula;
 import br.com.treinos.api.importacao.completa.MontagemDaImportacao.AlimentoDaBiblioteca;
 import br.com.treinos.api.importacao.completa.MontagemDaImportacao.AlunoExistente;
 import br.com.treinos.api.importacao.completa.MontagemDaImportacao.Contexto;
@@ -127,7 +128,7 @@ class MontagemDaImportacaoTest {
     @Test
     void respostaDoTreinadorClassificaOSuplemento() {
         RespostasDaPlanilha r = new RespostasDaPlanilha(List.of(), List.of(), List.of(), List.of(),
-                List.of(new SuplementoClassificado("creatina (5g)", "SUPLEMENTO")));
+                List.of(new SuplementoClassificado("creatina (5g)", "SUPLEMENTO")), List.of());
         ConteudoDieta dieta = planosDaLinha(montar(contexto(TODAS, null, List.of(), List.of(), List.of()), r), 2).dieta();
         assertThat(dieta.suplementacao()).extracting(ConteudoDieta.Suplemento::nome).containsExactly("Creatina");
         assertThat(dieta.ergogenicos()).extracting(ConteudoDieta.Ergogenico::nome).containsExactly("Remédio Fictício XYZ");
@@ -182,7 +183,7 @@ class MontagemDaImportacaoTest {
         List<ExercicioDaBiblioteca> biblioteca = List.of(new ExercicioDaBiblioteca(supino, "Supino reto c/ hal.", "LIVRE",
                 "https://youtu.be/sup"));
         RespostasDaPlanilha r = new RespostasDaPlanilha(List.of(), List.of(),
-                List.of(new NomeResolvido("Xyzzy qwerty", "CRIAR", null)), List.of(), List.of());
+                List.of(new NomeResolvido("Xyzzy qwerty", "CRIAR", null)), List.of(), List.of(), List.of());
         Montagem m = montar(contexto(TODAS, null, List.of(), List.of(), biblioteca), r);
         assertThat(m.exerciciosNovos()).extracting(MontagemDaImportacao.ExercicioNovo::nome).contains("Xyzzy qwerty");
         ConteudoTreino.ExercicioPlano ex = planosDaLinha(m, 2).treino().sessoes().get(1).exercicios().stream()
@@ -196,7 +197,7 @@ class MontagemDaImportacaoTest {
     void abaIgnoradaNaoEntra() {
         // Aba 6 = Treinos_Exercicios.
         RespostasDaPlanilha r = new RespostasDaPlanilha(List.of(new RespostasDaPlanilha.TipoDaAba(6, "IGNORAR")), List.of(),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
         Montagem m = montar(contexto(TODAS, null, List.of(), List.of(), List.of()), r);
         assertThat(m.planos()).allMatch(p -> p.treino() == null);
     }
@@ -337,33 +338,106 @@ class MontagemDaImportacaoTest {
         assertThat(semNoCadastro.alunosNovos()).isEmpty();
     }
 
-    @Test
-    void statusDesconhecidoEntraAtivoComProblemaEInativoSoComPalavraConhecida() {
-        Map<String, List<List<Object>>> abas = Map.of("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS,
-                PlanilhaDeTeste.linha("AL1", "Ana Fictícia", null, null, null, null, null, "Inativo", null),
-                PlanilhaDeTeste.linha("AL2", "Bia Fictícia", null, null, null, null, null, "Sim", null),
-                PlanilhaDeTeste.linha("AL3", "Caio Fictício", null, null, null, null, null, "Em dia", null),
-                PlanilhaDeTeste.linha("AL4", "Davi Fictício", null, null, null, null, null, null, null),
-                PlanilhaDeTeste.linha("AL5", "Eva Fictícia", null, null, null, null, null, "Cancelada", null),
-                PlanilhaDeTeste.linha("AL6", "Fábio Fictício", null, null, null, null, null, "ATIVA", null)));
-        Montagem m = montarAbas(abas, List.of());
+    // ------------------------------------------------------------------------- situação em dúvida (15/12)
 
-        assertThat(m.alunosNovos()).extracting(MontagemDaImportacao.AlunoNovo::ativo)
-                .containsExactly(false, true, true, true, false, true);
-        assertThat(m.problemas()).filteredOn(p -> "STATUS_NAO_RECONHECIDO".equals(p.tipo()))
-                .extracting(PlanilhaCompletaDtos.Problema::linha).containsExactly(3, 4);
-        assertThat(m.problemas()).filteredOn(p -> "STATUS_NAO_RECONHECIDO".equals(p.tipo()))
-                .allMatch(p -> "STATUS".equals(p.campo()));
+    private static Montagem montarAbas(Map<String, List<List<Object>>> abas, List<AlunoExistente> alunos,
+                                       RespostasDaPlanilha respostas, Long vagas) {
+        LeituraDasAbas.Leitura leitura = LeituraDasAbas.ler("planilha.xlsx", PlanilhaDeTeste.xlsx(abas));
+        return MontagemDaImportacao.montar(leitura, respostas, contexto(TODAS, vagas, List.of(), alunos, List.of()));
+    }
+
+    private static RespostasDaPlanilha situacoes(RespostasDaPlanilha.SituacaoResolvida... s) {
+        return new RespostasDaPlanilha(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(s));
+    }
+
+    private static List<Object> alunoCom(String id, String nome, String situacao) {
+        return PlanilhaDeTeste.linha(id, nome, null, null, null, null, null, situacao, null);
     }
 
     @Test
-    void inativoSoComPalavraConhecida() {
-        for (String s : List.of("inativo", "inativas", "desativado", "cancelado", "encerrada", "suspenso", "trancada",
-                "pausado", "bloqueado", "desligada", "nao ativo")) {
-            assertThat(MontagemDaImportacao.INATIVO.matcher(s).matches()).as(s).isTrue();
+    void situacaoQueARegraNaoDecideDeixaOAlunoDeForaSemResposta() {
+        Map<String, List<List<Object>>> abas = Map.of("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS,
+                alunoCom("AL1", "Ana Fictícia", "Inativo"),
+                alunoCom("AL2", "Bia Fictícia", "Sim"),
+                alunoCom("AL3", "Caio Fictício", "Pausado"),
+                alunoCom("AL4", "Davi Fictício", null),
+                alunoCom("AL5", "Eva Fictícia", "Cancelada"),
+                alunoCom("AL6", "Fábio Fictício", "ATIVA"),
+                alunoCom("AL7", "Gil Fictício", "pausado ")));
+        // Três vagas: Bia, Davi e Fábio. Se a dúvida gastasse vaga, Fábio ficaria fora pelo limite do plano.
+        Montagem m = montarAbas(abas, List.of(), RespostasDaPlanilha.VAZIAS, 3L);
+
+        assertThat(m.alunosNovos()).extracting(MontagemDaImportacao.AlunoNovo::nome)
+                .containsExactly("Ana Fictícia", "Bia Fictícia", "Davi Fictício", "Fábio Fictício");
+        assertThat(m.alunosNovos()).extracting(MontagemDaImportacao.AlunoNovo::ativo).containsExactly(false, true, true, true);
+        assertThat(m.problemas()).filteredOn(p -> "SITUACAO_SEM_RESPOSTA".equals(p.tipo()))
+                .extracting(PlanilhaCompletaDtos.Problema::linha).containsExactly(4, 6, 8);
+        assertThat(m.problemas()).noneMatch(p -> "STATUS_NAO_RECONHECIDO".equals(p.tipo()));
+        // Duas palavras: "pausado" (duas linhas) e "cancelada".
+        assertThat(m.pendencias().situacoesSemResposta()).isEqualTo(2);
+        assertThat(m.problemas()).noneMatch(p -> p.tipo().startsWith("LIMITE"));
+    }
+
+    @Test
+    void aRespostaPorPalavraDecideAtivoOuInativo() {
+        Map<String, List<List<Object>>> abas = Map.of("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS,
+                alunoCom("AL1", "Caio Fictício", "Pausado"),
+                alunoCom("AL2", "Eva Fictícia", "Cancelada"),
+                alunoCom("AL3", "Gil Fictício", "PAUSADO")));
+        Montagem m = montarAbas(abas, List.of(), situacoes(
+                new RespostasDaPlanilha.SituacaoResolvida("pausado", "INATIVO"),
+                new RespostasDaPlanilha.SituacaoResolvida("Cancelada", "ATIVO")), null);
+
+        assertThat(m.alunosNovos()).extracting(MontagemDaImportacao.AlunoNovo::nome, MontagemDaImportacao.AlunoNovo::ativo)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Caio Fictício", false),
+                        org.assertj.core.groups.Tuple.tuple("Eva Fictícia", true),
+                        org.assertj.core.groups.Tuple.tuple("Gil Fictício", false));
+        assertThat(m.problemas()).noneMatch(p -> "SITUACAO_SEM_RESPOSTA".equals(p.tipo()));
+        assertThat(m.pendencias().situacoesSemResposta()).isZero();
+    }
+
+    @Test
+    void alunoQueJaExisteNaoPedeRespostaDaSituacao() {
+        UUID id = UUID.randomUUID();
+        Map<String, List<List<Object>>> abas = Map.of("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS,
+                PlanilhaDeTeste.linha("AL1", "Ana Fictícia", "ana@example.com", null, null, null, null, "Pausado", null)));
+        Montagem m = montarAbas(abas, List.of(new AlunoExistente(id, "Ana Fictícia", "ana@example.com", false, Set.of())),
+                RespostasDaPlanilha.VAZIAS, null);
+
+        assertThat(m.alunosReaproveitados()).isEqualTo(1);
+        assertThat(m.problemas()).noneMatch(p -> "SITUACAO_SEM_RESPOSTA".equals(p.tipo()));
+        assertThat(m.pendencias().situacoesSemResposta()).isZero();
+    }
+
+    @Test
+    void oQueLigaAoAlunoSemRespostaFicaDeForaENaoViraAlunoPeloNome() {
+        Map<String, List<List<Object>>> abas = new java.util.LinkedHashMap<>();
+        abas.put("Alunos", List.of(PlanilhaDeTeste.CAB_ALUNOS, alunoCom("AL1", "Caio Fictício", "Trancou")));
+        abas.put("Histórico Pesos", List.of(PlanilhaDeTeste.CAB_PESOS,
+                PlanilhaDeTeste.linha("P1", "AL1", "x", PlanilhaDeTeste.data("2026-01-05"), 1, 80.5, null, null)));
+        abas.put("Caio Fictício", List.of(
+                PlanilhaDeTeste.linha("Treino A"),
+                PlanilhaDeTeste.linha("Exercício", "Séries", "Repetições", "Descanso"),
+                PlanilhaDeTeste.linha("Supino fictício", 4, "8-12", "90s")));
+        Montagem m = montarAbas(abas, List.of(), RespostasDaPlanilha.VAZIAS, null);
+
+        assertThat(m.alunosNovos()).isEmpty();
+        assertThat(m.pesos()).isEmpty();
+        assertThat(m.planos()).isEmpty();
+        assertThat(m.problemas()).anyMatch(p -> "SITUACAO_SEM_RESPOSTA".equals(p.tipo()));
+    }
+
+    @Test
+    void regraDaSituacaoPelaCelula() {
+        for (String s : List.of("ativo", "Ativa", "sim", "S", "1")) {
+            assertThat(MontagemDaImportacao.situacaoDaCelula(Celula.deTextoLido(s))).as(s).isTrue();
         }
-        for (String s : List.of("", "ativo", "sim", "pago", "em dia", "nao", "inadimplente")) {
-            assertThat(MontagemDaImportacao.INATIVO.matcher(s).matches()).as(s).isFalse();
+        for (String s : List.of("inativo", "INATIVA", "não", "n", "0")) {
+            assertThat(MontagemDaImportacao.situacaoDaCelula(Celula.deTextoLido(s))).as(s).isFalse();
         }
+        for (String s : List.of("pausado", "trancou", "cancelado", "encerrada", "desligado", "em dia", "pago", "inativos")) {
+            assertThat(MontagemDaImportacao.situacaoDaCelula(Celula.deTextoLido(s))).as(s).isNull();
+        }
+        assertThat(MontagemDaImportacao.situacaoDaCelula(null)).isTrue();
     }
 }

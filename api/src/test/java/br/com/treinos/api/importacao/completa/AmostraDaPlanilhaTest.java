@@ -29,7 +29,7 @@ class AmostraDaPlanilhaTest {
 
     private static Montagem montagem(List<AlunoNovo> novos, List<PesoNovo> pesos, List<PlanosDoAluno> planos) {
         return new Montagem(novos, 0, pesos, 0, 0, List.of(), planos, 0, 0, List.of(), 0, List.of(),
-                new Pendencias(0, 0, 0, 0), Map.of());
+                new Pendencias(0, 0, 0, 0, 0), Map.of());
     }
 
     @Test

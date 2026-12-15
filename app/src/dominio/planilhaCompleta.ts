@@ -11,7 +11,8 @@
 import type {
   AbaDaPlanilha, AcaoDoNome, AnaliseDaPlanilha, BlocoDaAbaDaPlanilha, CriacaoDaPlanilha, DestinoDoSuplemento,
   ImportacaoDesfeita, ParteDesfeita, PartePuladaDaPlanilha, PerguntaDaPlanilha, PerguntaDeSuplementoDaPlanilha,
-  ProblemaDaPlanilha, RespostasDaPlanilha, SituacaoDoAlunoDoBloco, TipoDeAbaDaPlanilha,
+  PerguntaDeSituacaoDaPlanilha, ProblemaDaPlanilha, RespostasDaPlanilha, SituacaoDoAlunoDaPlanilha, SituacaoDoAlunoDoBloco,
+  TipoDeAbaDaPlanilha,
 } from '../api/tipos';
 import { semAcento } from './telas';
 
@@ -136,9 +137,11 @@ export interface EstadoDasRespostas {
   exercicios: Readonly<Record<string, RespostaDoNome>>;
   alimentos: Readonly<Record<string, RespostaDoNome>>;
   suplementos: Readonly<Record<string, DestinoDoSuplemento>>;
+  /** Palavra de situação → a escolhida. Nunca vem preenchida sozinha: sem resposta, os alunos dela não entram. */
+  situacoes: Readonly<Record<string, SituacaoDoAlunoDaPlanilha>>;
 }
 
-export const SEM_RESPOSTAS: EstadoDasRespostas = { tipos: {}, ligacoes: {}, exercicios: {}, alimentos: {}, suplementos: {} };
+export const SEM_RESPOSTAS: EstadoDasRespostas = { tipos: {}, ligacoes: {}, exercicios: {}, alimentos: {}, suplementos: {}, situacoes: {} };
 
 // --------------------------------------------------------------------- respostas salvas (fase 2, por consultoria)
 
@@ -174,7 +177,7 @@ export function respostasSalvasMarcadas(analise: AnaliseDaPlanilha): EstadoDasRe
   };
   const suplementos: Record<string, DestinoDoSuplemento> = {};
   for (const p of analise.suplementos) if (p.destinoSalvo) suplementos[p.nome] = p.destinoSalvo;
-  return { tipos, ligacoes: {}, exercicios: nomes(analise.exercicios), alimentos: nomes(analise.alimentos), suplementos };
+  return { tipos, ligacoes: {}, exercicios: nomes(analise.exercicios), alimentos: nomes(analise.alimentos), suplementos, situacoes: {} };
 }
 
 /** O aviso do topo da etapa Nomes quando as sugestões vieram marcadas sozinhas. */
@@ -379,6 +382,7 @@ export function pendencias(analise: AnaliseDaPlanilha, estado: EstadoDasResposta
     exercicios: analise.exercicios.filter((p) => p.nivel === 'PROVAVEL' && !estado.exercicios[p.nome]).length,
     alimentos: analise.alimentos.filter((p) => p.nivel === 'PROVAVEL' && !estado.alimentos[p.nome]).length,
     suplementos: analise.suplementos.filter((p) => !p.sugestao && !estado.suplementos[p.nome]).length,
+    situacoes: situacoesSemResposta(analise, estado).length,
     ligacoes: linhasAmbiguas(analise).filter((l) => estado.ligacoes[chaveDaLigacao(l.aba, l.linha)] === undefined).length,
   };
 }
@@ -398,6 +402,7 @@ export function respostasParaApi(analise: AnaliseDaPlanilha, estado: EstadoDasRe
     exercicios: nomes(analise.exercicios, estado.exercicios),
     alimentos: nomes(analise.alimentos, estado.alimentos),
     suplementos: analise.suplementos.filter((p) => estado.suplementos[p.nome]).map((p) => ({ nome: p.nome, destino: estado.suplementos[p.nome] })),
+    situacoes: analise.situacoes.filter((p) => estado.situacoes[p.palavra]).map((p) => ({ palavra: p.palavra, situacao: estado.situacoes[p.palavra] })),
   };
 }
 
@@ -542,7 +547,7 @@ export const PROBLEMAS: Readonly<Record<string, string>> = {
   SEM_DATA: 'Sem data.',
   SEM_PESO: 'Sem peso.',
   SEM_REFERENCIA: 'Sem o código da aba de cima.',
-  STATUS_NAO_RECONHECIDO: 'Situação não reconhecida: o aluno entrou como ativo. Confira.',
+  SITUACAO_SEM_RESPOSTA: 'Situação sem resposta: o aluno não entrou. Escolha Ativo ou Inativo na etapa Nomes.',
   SUPLEMENTOS_DEMAIS: 'Mais de 40 suplementos: os demais ficaram de fora.',
   SUPLEMENTO_SEM_NOME: 'Suplemento sem nome.',
   TELEFONE_INVALIDO: 'Telefone inválido: o aluno entra sem telefone.',
@@ -661,4 +666,30 @@ export function textoDaLeitura(analise: AnaliseDaPlanilha): string {
   if (r.suplementos > 0) itens.push(n(r.suplementos, 'suplemento ou medicação', 'suplementos ou medicações'));
   const abas = n(analise.abas.length, 'aba', 'abas');
   return itens.length ? `${abas} lida${analise.abas.length === 1 ? '' : 's'}: ${juntar(itens)}.` : `${abas} lida${analise.abas.length === 1 ? '' : 's'}, sem dados reconhecidos.`;
+}
+
+// ---------------------------------------------------------------------------- situação dos alunos (15/12)
+
+/** As palavras de situação ainda sem resposta (os alunos delas não entram). */
+export function situacoesSemResposta(analise: AnaliseDaPlanilha, estado: EstadoDasRespostas): PerguntaDeSituacaoDaPlanilha[] {
+  return analise.situacoes.filter((p) => !estado.situacoes[p.palavra]);
+}
+
+export function responderSituacao(estado: EstadoDasRespostas, palavra: string, situacao: SituacaoDoAlunoDaPlanilha | null): EstadoDasRespostas {
+  const situacoes = { ...estado.situacoes };
+  if (situacao === null) delete situacoes[palavra];
+  else situacoes[palavra] = situacao;
+  return { ...estado, situacoes };
+}
+
+/** "Pausado · 4 alunos". */
+export const rotuloDaSituacao = (p: PerguntaDeSituacaoDaPlanilha): string => `${p.palavra} · ${n(p.alunos, 'aluno', 'alunos')}`;
+
+/** O aviso da etapa Nomes enquanto falta escolher alguma situação. */
+export function avisoDasSituacoes(analise: AnaliseDaPlanilha, estado: EstadoDasRespostas): string | null {
+  const faltam = situacoesSemResposta(analise, estado);
+  if (faltam.length === 0) return null;
+  // Conta palavras, não alunos: a contagem da análise inclui quem já é aluno, e esse não muda nem fica de fora.
+  const um = faltam.length === 1;
+  return `Falta definir ${n(faltam.length, 'situação', 'situações')}: sem a escolha, os alunos novos com ${um ? 'ela' : 'elas'} não entram na importação. Quem já é aluno não muda.`;
 }
