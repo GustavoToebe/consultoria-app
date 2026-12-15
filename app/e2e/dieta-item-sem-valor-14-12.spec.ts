@@ -152,14 +152,15 @@ test('aviso do Total do dia: um link por item, que rola e abre cada um; os totai
 
   const aviso = page.getByTestId('aviso-sem-valor');
   await expect(aviso.getByText('4 itens da opção A sem kcal, proteína, carboidrato ou gordura', { exact: true })).toBeVisible();
-  const nomes = ['Frutas (fictícias) · Lanche da manhã', 'Legumes (fictícios) · Almoço', 'Legumes do jantar (fictícios) · Jantar', 'Salada manual (fictícia) · Jantar'];
+  // Refeição primeiro (15/12); o Almoço tem duas opções, então diz qual.
+  const nomes = ['Lanche da manhã · Frutas (fictícias)', 'Almoço · opção A · Legumes (fictícios)', 'Jantar · Legumes do jantar (fictícios)', 'Jantar · Salada manual (fictícia)'];
   for (const n of nomes) await expect(aviso.getByRole('link', { name: `Mostrar ${n}`, exact: true })).toBeVisible();
-  // Na largura do conteúdo: o cartão âmbar não estica até a borda do Total do dia.
-  const larguraDoAviso = (await aviso.boundingBox())!.width;
-  const larguraDoTotal = (await page.getByTestId('cartoes-do-total').boundingBox())!.width;
-  expect(larguraDoAviso).toBeLessThan(larguraDoTotal);
+  // Na largura da coluna (15/12), sem estourar o Total do dia.
+  const caixaDoAviso = (await aviso.boundingBox())!;
+  const caixaDoTotal = (await page.getByTestId('cartoes-do-total').boundingBox())!;
+  expect(caixaDoAviso.x + caixaDoAviso.width).toBeLessThanOrEqual(caixaDoTotal.x + caixaDoTotal.width + 1);
 
-  for (const [link, item] of [['Legumes do jantar (fictícios) · Jantar', 'Legumes do jantar (fictícios)'], ['Legumes (fictícios) · Almoço', 'Legumes (fictícios)']] as const) {
+  for (const [link, item] of [['Jantar · Legumes do jantar (fictícios)', 'Legumes do jantar (fictícios)'], ['Almoço · opção A · Legumes (fictícios)', 'Legumes (fictícios)']] as const) {
     await aviso.getByRole('link', { name: `Mostrar ${link}`, exact: true }).click();
     await expect.poll(() => focado(page)).toBe(`Trocar alimento: ${item}`);
     const botao = page.getByRole('button', { name: `Trocar alimento: ${item}` });

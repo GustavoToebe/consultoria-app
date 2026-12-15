@@ -1,4 +1,4 @@
-import { Info, TriangleAlert } from 'lucide-react-native';
+import { ArrowRight, Info, TriangleAlert } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -102,19 +102,30 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, aoIrA
       {links.length ? (
         // Aviso, não erro: o total não soma esses itens (nada é inventado), e publicar não trava por isso. Na largura do
         // conteúdo (regra "sem faixa vazia"); cada link abre o item, com o foco em "Trocar alimento".
-        <View testID="aviso-sem-valor" style={estilos.aviso}>
+        <View testID="aviso-sem-valor">
           <Alerta tom="atencao" titulo={textoItensSemValor(semValor.length)}>
             <View role="list" style={estilos.links}>
-              {links.map((l) => (
-                <View role="listitem" key={l.itemUid}>
-                  {aoIrAoItem ? (
-                    <Pressable accessibilityRole="link" accessibilityLabel={`Mostrar ${l.texto}`} style={estilos.link}
-                      onPress={() => { aoIrAoItem(l.refeicaoUid, l.itemUid); if (Platform.OS !== 'web') rolarAte([l.refeicaoUid]); }}>
-                      {(estado) => <Texto style={[estilos.textoDoLink, { color: cores.texto, textDecorationLine: sobre(estado) ? 'none' : 'underline' }]}>{l.texto}</Texto>}
-                    </Pressable>
-                  ) : <Texto style={estilos.link}>{l.texto}</Texto>}
-                </View>
-              ))}
+              {links.map((l) => {
+                // Uma linha por item, dentro da caixa (15/12): a refeição primeiro, em negrito (é ela que distingue dois
+                // "Legumes…"), o alimento cortado com reticências e a seta; o texto inteiro na dica e no nome acessível.
+                const linha = (sublinhar: boolean) => (
+                  <View style={estilos.linhaDoLink}>
+                    <Texto numberOfLines={1} style={[estilos.ondeDoLink, { color: cores.texto }, sublinhar ? estilos.sublinhado : null]}>{l.onde}</Texto>
+                    <Texto numberOfLines={1} style={[estilos.alimentoDoLink, { color: cores.texto }, sublinhar ? estilos.sublinhado : null]}>{l.alimento}</Texto>
+                    {aoIrAoItem ? <ArrowRight size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden /> : null}
+                  </View>
+                );
+                return (
+                  <View role="listitem" key={l.itemUid} aria-label={aoIrAoItem ? undefined : l.texto} ref={comTitulo(l.texto)}>
+                    {aoIrAoItem ? (
+                      <Pressable accessibilityRole="link" accessibilityLabel={`Mostrar ${l.texto}`} style={estilos.link}
+                        onPress={() => { aoIrAoItem(l.refeicaoUid, l.itemUid); if (Platform.OS !== 'web') rolarAte([l.refeicaoUid]); }}>
+                        {(estado) => linha(sobre(estado) || !!(estado as { focused?: boolean }).focused)}
+                      </Pressable>
+                    ) : <View style={estilos.link}>{linha(false)}</View>}
+                  </View>
+                );
+              })}
               {mais ? <View role="listitem" style={estilos.link}><Texto cor="suave">{`e mais ${mais}`}</Texto></View> : null}
             </View>
           </Alerta>
@@ -123,6 +134,11 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, aoIrA
     </Cartao>
   );
 }
+
+/** A dica do mouse (web, `title`) com o texto inteiro da linha cortada; o react-native-web não repassa `title`. */
+const comTitulo = (texto: string) => (el: View | null) => {
+  if (Platform.OS === 'web' && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', texto);
+};
 
 /** O número do cartão sem a unidade ("30,0", "2010"); "—" sem valor, e aí a unidade não aparece. */
 const numeroDoLadrilho = (v: number | null, unidade: 'g' | 'kcal') => (unidade === 'kcal' ? kcalNaTela(v) : gramasNaTela(v).replace(/ g$/, ''));
@@ -167,11 +183,14 @@ const estilos = StyleSheet.create({
   linhaDoValor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(0.5) },
   numero: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 28 },
   numeroGrande: { fontFamily: fontes.semi, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
-  // O aviso na largura do que tem dentro (nunca a faixa âmbar esticada até a borda); os links em linhas que quebram.
-  aviso: { alignSelf: 'flex-start', maxWidth: '100%' },
-  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2) },
-  link: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  textoDoLink: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
+  // Os itens um por linha, na largura da caixa (a coluna do Total do dia): nada passa da borda, o alimento corta com "…".
+  links: { minWidth: 0 },
+  link: { minHeight: ALVO_TOQUE, justifyContent: 'center', minWidth: 0 },
+  linhaDoLink: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minWidth: 0 },
+  // A refeição não encolhe antes do alimento, mas nunca passa da metade da linha (nome longo também corta).
+  ondeDoLink: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20, flexShrink: 0, maxWidth: '50%' },
+  alimentoDoLink: { fontFamily: fontes.normal, fontSize: 14, lineHeight: 20, flex: 1, minWidth: 0 },
+  sublinhado: { textDecorationLine: 'underline' },
   notas: { gap: espaco(0.75), alignSelf: 'flex-start', maxWidth: '100%' },
   alvoDaDica: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: 8, marginVertical: -espaco(1) },
   desenhoDaDica: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
