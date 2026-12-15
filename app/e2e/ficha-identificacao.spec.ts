@@ -34,17 +34,21 @@ const caixa = async (page: Page, rotulo: string) => (await page.getByLabel(rotul
 for (const largura of [1280, 1920]) {
   test(`grade de 2 colunas: data de nascimento e sexo na mesma linha, CPF à esquerda em ${largura}px`, async ({ page }) => {
     await abrirEdicao(page, largura);
-    const nome = await caixa(page, 'Nome');
-    const data = await caixa(page, 'Data de nascimento (opcional)');
-    const sexo = (await page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first().boundingBox())!;
-    const cpf = await caixa(page, 'CPF (opcional)');
-    // Nome na largura toda; data e sexo lado a lado; CPF embaixo da data, na mesma coluna e sem esticar.
-    expect(nome.width).toBeGreaterThan(data.width * 1.6);
-    expect(Math.abs(sexo.y - data.y)).toBeLessThan(40);
-    expect(sexo.x).toBeGreaterThan(data.x + data.width - 1);
-    expect(cpf.y).toBeGreaterThan(data.y + data.height);
-    expect(Math.abs(cpf.x - data.x)).toBeLessThan(2);
-    expect(Math.abs(cpf.width - data.width)).toBeLessThan(2);
+    // A grade assenta um frame depois do primeiro desenho (o `onLayout` da identificação precisa de mais uma passada, mais lenta
+    // com o endereço em grade ao lado, 15/12): mede de novo até assentar, com as mesmas condições.
+    await expect(async () => {
+      const nome = await caixa(page, 'Nome');
+      const data = await caixa(page, 'Data de nascimento (opcional)');
+      const sexo = (await page.getByRole('radiogroup', { name: 'Sexo' }).or(page.getByLabel('Sexo', { exact: true })).first().boundingBox())!;
+      const cpf = await caixa(page, 'CPF (opcional)');
+      // Nome na largura toda; data e sexo lado a lado; CPF embaixo da data, na mesma coluna e sem esticar.
+      expect(nome.width).toBeGreaterThan(data.width * 1.6);
+      expect(Math.abs(sexo.y - data.y)).toBeLessThan(40);
+      expect(sexo.x).toBeGreaterThan(data.x + data.width - 1);
+      expect(cpf.y).toBeGreaterThan(data.y + data.height);
+      expect(Math.abs(cpf.x - data.x)).toBeLessThan(2);
+      expect(Math.abs(cpf.width - data.width)).toBeLessThan(2);
+    }).toPass();
   });
 }
 
