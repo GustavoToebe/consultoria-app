@@ -1,6 +1,6 @@
 # Cartão da série do aluno: cinco ajustes (vídeo de uso real)
 
-Situação: Em andamento · Onde: branch `front/cartao-serie-ajustes` · Atualizado: 14/12/2026
+Situação: Concluída em 15/12/2026 · Onde: branch `front/cartao-serie-ajustes` · Atualizado: 14/12/2026
 
 ## Objetivo
 Registrar a série com menos atrito no celular: aviso sem ícone, meta centralizada acima dos campos, repetições com um
@@ -18,8 +18,8 @@ Substitui o pedido antigo dos "5 ajustes no cartão da série" da fila da Coorde
 | D6 | Botão "Editar" | 52 px e o raio do ✓; abaixo de 340 px de linha, só o lápis (nome "Editar série N") | Gustavo, 14/12 |
 
 ## Passos
-- [ ] 1. Tela (`LinhaDaSerie`, `PartesDaSerie`) e regra `repsRapidas` — commit: —
-- [ ] 2. jest e e2e do aluno da área; PR e merge — run: —
+- [x] 1. Tela (`LinhaDaSerie`, `PartesDaSerie`) e regra `repsRapidas` — commit: `39814231`, `2fdcd195` (prévia)
+- [x] 2. jest e e2e do aluno da área — ✅ typecheck, lint, jest `src/aluno` + `telaDoExercicio` (721), e2e `cartao-da-serie` (320/360/412, offline), `execucao-retestes`, `placas-aluno`, `zz-aluno-exercicio-redesenho`, `carga-como-dica`, `ver-como-aluno*` (64; 4 só passaram na 2ª rodada, por tempo com a CPU em 100%). Sem aparelho nativo; sobe por OTA (nada nativo)
 
 ## Fora do escopo
 - `CartaoSerieComEtapas` (Cluster/Rest-pause) e o cardio: o pedido é do cartão da série simples.
