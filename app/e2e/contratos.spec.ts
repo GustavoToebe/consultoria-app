@@ -126,7 +126,8 @@ for (const largura of [390, 1280]) {
         nome: 'Prestação de serviço',
         texto: '<p>Contratante: #ALUNO.NOME#.</p>',
       });
-      await page.getByRole('button', { name: 'Voltar' }).click();
+      // A seta do cabeçalho e o botão "Voltar" da barra (como no Editar layout): o da barra, com texto.
+      await page.getByRole('button', { name: 'Voltar', exact: true }).filter({ hasText: 'Voltar' }).click();
       await page.getByRole('tab', { name: 'Modelos e regras' }).click();
       await page.getByRole('button', { name: 'Mais ações do modelo Prestação de serviço' }).click();
       await page.getByRole('button', { name: 'Arquivar modelo' }).click();

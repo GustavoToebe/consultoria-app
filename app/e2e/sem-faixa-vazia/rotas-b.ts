@@ -205,6 +205,14 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras (sem modelos)', caminho: '/treinador/contratos', api: { ...ROTAS_CONTRATOS, 'GET /contratos/modelos': { corpo: [] } }, eu: COM_CONTRATO_ALTERAR,
     pronta: 'Aluno fictício 01',
     depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByRole('group', { name: 'Em branco' }).waitFor(); } },
+  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/ColunasDoEditor`), até a base.
+  { arquivo: 'treinador/contratos', nome: 'Contratos · Editar modelo', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, eu: COM_CONTRATO_ALTERAR,
+    abrir: async (page) => {
+      await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+      await page.getByRole('button', { name: 'Editar modelo Modelo de contrato fictício 01' }).click();
+    },
+    pronta: (page) => page.getByRole('heading', { level: 1, name: 'Editar modelo de contrato' }),
+    faixaAceitaEm: { '3440×1440 · aberto': EDITOR_NA_ALTURA, '3440×1440 · recolhido': EDITOR_NA_ALTURA } },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
   // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa
   // interna aceita é só onde ela aparece (telas altas); a medida das colunas (mesma base) e a da sobra seguem valendo.

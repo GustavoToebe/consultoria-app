@@ -46,16 +46,23 @@ jest.mock('../../ui/editor/EditorDocumentoRico', () => {
   const React = require('react') as typeof import('react');
   const { TextInput, View } = require('react-native') as typeof import('react-native');
   return {
-    EditorDocumentoRico: React.forwardRef(function EditorDocumentoRico({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMudar: (t: string) => void }, ref) {
+    EditorDocumentoRico: React.forwardRef(function EditorDocumentoRico({ rotulo, valor, aoMudar, aoInserirTag }: { rotulo: string; valor: string; aoMudar: (t: string) => void; aoInserirTag?: () => void }, ref) {
       React.useImperativeHandle(ref, () => ({ inserirNoCursor: () => undefined }));
-      return React.createElement(TextInput, { accessibilityLabel: rotulo, value: valor, onChangeText: aoMudar });
+      return React.createElement(TextInput, { accessibilityLabel: rotulo, value: valor, onChangeText: aoMudar, ...({ aoInserirTag } as object) });
     }),
     PreviaFolhaDocumento: () => React.createElement(View, { testID: 'previa' }),
     sanitizarHtmlEditor: (html: string) => html,
   };
 });
 jest.mock('../../ui/editor/PainelDeTags', () => ({ PainelDeTags: () => require('react').createElement(require('react-native').View, { testID: 'tags' }) }));
-jest.mock('../../ui/Abas', () => ({ Abas: () => require('react').createElement(require('react-native').View, { testID: 'abas' }) }));
+jest.mock('../../ui/Cabecalho', () => ({
+  Cabecalho: ({ acoes }: { acoes?: ReactNode }) => require('react').createElement(require('react-native').View, null, acoes),
+}));
+jest.mock('../../ui/Selo', () => ({ Selo: () => null }));
+jest.mock('../../ui/DicaDeTexto', () => ({ DicaDeTexto: () => null }));
+jest.mock('../../ui/ListaComIcones', () => ({ ListaComIcones: () => null }));
+jest.mock('../plano/IndicadorDeSalvamento', () => ({ IndicadorDeSalvamento: () => null }));
+jest.mock('../../contratos/VisualizadorPdf', () => ({ VisualizadorPdf: () => require('react').createElement(require('react-native').View, { testID: 'visualizador' }) }));
 jest.mock('../../ui/Cartao', () => ({
   Cartao: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').View, null, children),
 }));
@@ -287,19 +294,23 @@ describe('EditorModeloDeContrato: trocar o texto inteiro', () => {
 });
 
 describe('EditorModeloDeContrato: colunas pela área do editor', () => {
-  it('área estreita (390 ou dentro de Configurações): abas Editar | Prévia', async () => {
+  const editor = (raiz: Raiz) => raiz.root.findAll((n) => n.props.accessibilityLabel === 'Texto do contrato' && typeof n.props.onChangeText === 'function')[0];
+
+  it('área estreita (abaixo de 880): texto e prévia empilhados, sem a coluna de tags; as tags vêm pelo "Inserir tag"', async () => {
     const raiz = await montar();
-    await Renderer.act(async () => { medir(raiz, 358); });
-    expect(raiz.root.findAll((n) => n.props.testID === 'abas').length).toBeGreaterThan(0);
-    await Renderer.act(async () => { medir(raiz, 1000); });
-    expect(raiz.root.findAll((n) => n.props.testID === 'abas').length).toBeGreaterThan(0);
+    await Renderer.act(async () => { medir(raiz, 600); });
+    expect(raiz.root.findAll((n) => n.props.testID === 'coluna-das-tags')).toHaveLength(0);
+    expect(raiz.root.findAll((n) => n.props.testID === 'tags')).toHaveLength(0);
+    expect(raiz.root.findAll((n) => n.props.testID === 'visualizador').length).toBeGreaterThan(0);
+    await Renderer.act(async () => { (editor(raiz).props.aoInserirTag as () => void)(); });
+    expect(raiz.root.findAll((n) => n.props.testID === 'tags').length).toBeGreaterThan(0);
   });
 
-  it('área larga: três colunas, editor, prévia e tags à vista, sem abas', async () => {
+  it('área larga: três colunas (texto, prévia e tags), sem o "Inserir tag" da barra', async () => {
     const raiz = await montar();
     await Renderer.act(async () => { medir(raiz, 1232); });
-    expect(raiz.root.findAll((n) => n.props.testID === 'abas')).toHaveLength(0);
-    expect(raiz.root.findAll((n) => n.props.testID === 'previa').length).toBeGreaterThan(0);
+    for (const id of ['coluna-do-texto', 'coluna-da-previa', 'coluna-das-tags']) expect(raiz.root.findAll((n) => n.props.testID === id).length).toBeGreaterThan(0);
     expect(raiz.root.findAll((n) => n.props.testID === 'tags').length).toBeGreaterThan(0);
+    expect(editor(raiz).props.aoInserirTag).toBeUndefined();
   });
 });
