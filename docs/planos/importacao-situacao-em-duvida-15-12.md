@@ -9,12 +9,12 @@ Substitui a D7 de 28/11 ("situação desconhecida entra ativa com `STATUS_NAO_RE
 
 | ID | O quê | Situação | Commit / PR |
 | --- | --- | --- | --- |
-| S1 | API: regra única pela `ValoresDeCelula.simNao`; dúvida na análise; resposta em `respostas.situacoes` (no `hash`); aluno novo sem resposta fica de fora (`SITUACAO_SEM_RESPOSTA`, não gasta vaga); pendência na prévia | feito | branch `fix/importacao-situacao-duvida` |
-| S2 | App: seção "Situação dos alunos" na etapa Nomes do `AssistenteDaPlanilha` (Ativo · Inativo por palavra, nada marcado, "Falta: definir situação"); pendência na prévia | feito | branch `fix/importacao-situacao-duvida` |
+| S1 | API: regra única pela `ValoresDeCelula.simNao`; dúvida na análise; resposta em `respostas.situacoes` (no `hash`); aluno novo sem resposta fica de fora (`SITUACAO_SEM_RESPOSTA`, não gasta vaga); pendência na prévia | concluído (na main) | PR #319, merge bee00c46 |
+| S2 | App: seção "Situação dos alunos" na etapa Nomes do `AssistenteDaPlanilha` (Ativo · Inativo por palavra, nada marcado, "Falta: definir situação"); pendência na prévia | concluído (na main) | PR #319, merge bee00c46 |
 
 ## Evidência (15/12, local)
 
-- API: `mvn test` nas classes da planilha completa (Montagem, Análise, Respostas, Diagnóstico, Amostra, FormatoDasAbas): 70 testes verdes. O teste de integração novo (`PlanilhaCompletaGravacaoIntegrationTest.situacaoEmDuvidaSoEntraComAResposta`) roda na CI (Testcontainers).
+- API: `mvn test` nas classes da planilha completa (Montagem, Análise, Respostas, Diagnóstico, Amostra, FormatoDasAbas): 70 testes verdes. O teste de integração novo (`PlanilhaCompletaGravacaoIntegrationTest.situacaoEmDuvidaSoEntraComAResposta`: sem resposta não entra; Inativo e Ativo entram na situação escolhida) passou no `testar-api` da CI do PR #319.
 - App: typecheck e lint verdes; jest `planilhaCompleta` e `resultadoDaPlanilha` (31); e2e `importacao-planilha-completa` e `migracao-assistida-amostra` (33, em 390 e 1280).
 
 ## Regra
@@ -33,6 +33,6 @@ Substitui a D7 de 28/11 ("situação desconhecida entra ativa com `STATUS_NAO_RE
 
 - Importação de uma aba (alunos): já recusa palavra desconhecida (a linha fica de fora com "Situação inválida. Use
   ativo ou inativo."), pela mesma `simNao`. Sem padrão silencioso.
-- Importação assistida: não lê situação (a proposta da IA e as regras não têm o campo); todo aluno novo entra ativo.
+- Importação assistida (pendência para o Gustavo): não lê situação (a proposta da IA e as regras não têm o campo); todo aluno novo entra ativo.
   Documento que diz "Inativo" ou "Pausado" entra ativo sem aviso. Ler a situação mudaria o formato pedido ao provedor:
   fica como pendência para o Gustavo decidir.
