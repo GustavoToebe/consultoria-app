@@ -3,6 +3,7 @@ package br.com.treinos.api.security;
 import br.com.plataforma.comum.auth.CookieDeRefresh;
 import br.com.plataforma.comum.auth.PoliticaCsrf;
 import br.com.plataforma.comum.monitoramento.MonitoramentoFilter;
+import br.com.treinos.api.auth.ConfiguracaoPublicaController;
 import br.com.treinos.api.listadeespera.ListaDeEsperaController;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,7 +93,18 @@ public class SecurityConfig {
         configuration.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
-        return source;
+        // A landing (www) lê só a configuração pública, por GET simples e sem credencial; nenhuma outra rota se abre para ela.
+        CorsConfiguration landing = new CorsConfiguration();
+        landing.setAllowedOrigins(List.of(ListaDeEsperaController.ORIGEM));
+        landing.setAllowedMethods(List.of("GET"));
+        landing.setAllowCredentials(false);
+        UrlBasedCorsConfigurationSource daLanding = new UrlBasedCorsConfigurationSource();
+        daLanding.registerCorsConfiguration(ConfiguracaoPublicaController.CAMINHO, landing);
+        return request -> {
+            CorsConfiguration doWww = ListaDeEsperaController.ORIGEM.equals(request.getHeader(HttpHeaders.ORIGIN))
+                    ? daLanding.getCorsConfiguration(request) : null;
+            return doWww != null ? doWww : source.getCorsConfiguration(request);
+        };
     }
 
     /**
