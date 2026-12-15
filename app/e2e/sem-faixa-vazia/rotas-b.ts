@@ -173,8 +173,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   { ...financeiro('Planos · muitos', 'planos', 'Plano fictício extra 1'), api: rotasDoFinanceiroB(MUITOS_PLANOS) },
   {
     ...financeiro('Planos · modal Novo plano', 'planos', 'Plano fictício 1'),
-    // A coluna da prévia vai até o fim (a caixa é superfície), mas por dentro mostra só o cartão do plano, do tamanho do real.
-    faixaAceita: 'prévia do cartão do plano no tamanho real da página de inscrição, que gruda no topo enquanto o formulário (mais alto) rola',
+    // Sem exceção (Gustavo, 15/12): a prévia e Onde aparece numa coluna com a altura do conteúdo, que gruda no topo; a sobra fica no fim dela.
     modal: {
       seletor: '[role="dialog"]',
       abrir: async (page) => {

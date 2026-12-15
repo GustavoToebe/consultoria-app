@@ -58,8 +58,8 @@ const ITENS_DA_PREVIA = comIcones(SOBRE_A_PREVIA, [Tags, CircleDollarSign, EyeOf
 
 /**
  * Novo/Editar plano comercial (redesenho de 15/12, `docs/planos/planos-comerciais-redesenho-15-12.md`): modal de 900 px no
- * PC (tela cheia no celular) com o formulário em seções (Plano, Cobrança, Onde aparece) à esquerda e, à direita, a prévia
- * do cartão como o interessado vê no link de inscrição. As explicações longas moram no ⓘ de cada campo (lista com ícones);
+ * PC (tela cheia no celular) com o formulário em seções (Plano, Cobrança) à esquerda e, à direita, numa coluna que gruda no topo, a prévia
+ * do cartão como o interessado vê no link de inscrição e a seção Onde aparece (numa coluna só, ela vem depois de Cobrança). As explicações longas moram no ⓘ de cada campo (lista com ícones);
  * embaixo do campo, uma linha curta. Nenhuma regra mudou: o corpo do POST/PUT é o de antes.
  */
 export function ModalDoPlano({ plano, podeAlterar, aoFechar, aoMudar }: {
@@ -218,22 +218,6 @@ export function ModalDoPlano({ plano, podeAlterar, aoFechar, aoMudar }: {
             erroDoProduto={errosDoServidor.kiwifyProdutoId ?? (tentou ? kiwify.erro : null)} erroDaAssinatura={errosDoServidor.kiwifyAssinatura ?? null} />
         ) : null}
       </Secao>
-      <Secao titulo="Onde aparece" chaves={['inscricao', 'link']}>
-        <Camada chaves={['inscricao']} style={estilos.comDica}>
-          <View style={estilos.encolher}>
-            <Interruptor rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={naInscricao} aoMudar={setNaInscricao}
-              ajuda={naInscricao ? 'Aparece nos links de inscrição.' : 'Plano interno: fora dos links de inscrição.'} />
-          </View>
-          <Dica chave="inscricao" rotulo="Quem vê o plano na inscrição" frases={AJUDA_MOSTRAR_NA_INSCRICAO_EM_ITENS} itens={ITENS_DA_INSCRICAO} />
-        </Camada>
-        <Camada chaves={['link']}>
-          <RotuloComDica chave="link" rotulo="Link de pagamento (opcional)" dica="Como funciona o link" itens={ITENS_DO_LINK} frases={AJUDA_DO_LINK_DO_PLANO} />
-          <Campo rotulo="Link de pagamento (opcional)" rotuloOculto valor={link}
-            aoMudar={(t) => { setLink(t); setErrosDoServidor((e) => ({ ...e, link: undefined })); }}
-            erro={erroDoLink} maxLength={LINK_DO_PLANO_MAXIMO} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false}
-            placeholder="https://" ajuda="Para quem cobra por outra plataforma." />
-        </Camada>
-      </Secao>
     </>
   ) : (
     <>
@@ -256,17 +240,38 @@ export function ModalDoPlano({ plano, podeAlterar, aoFechar, aoMudar }: {
         ) : null}
         {kiwifyHabilitada && plano?.kiwifyAssinatura ? <CampoLeitura rotulo={ROTULO_DO_PRODUTO} valor={plano.kiwifyProdutoId} /> : null}
       </Secao>
+    </>
+  );
+
+  // "Onde aparece" fica depois de Cobrança numa coluna só e, em duas, embaixo da prévia (as duas falam da inscrição).
+  const ondeAparece = editavel ? (
+      <Secao titulo="Onde aparece" chaves={['inscricao', 'link']}>
+        <Camada chaves={['inscricao']} style={estilos.comDica}>
+          <View style={estilos.encolher}>
+            <Interruptor rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={naInscricao} aoMudar={setNaInscricao}
+              ajuda={naInscricao ? 'Aparece nos links de inscrição.' : 'Plano interno: fora dos links de inscrição.'} />
+          </View>
+          <Dica chave="inscricao" rotulo="Quem vê o plano na inscrição" frases={AJUDA_MOSTRAR_NA_INSCRICAO_EM_ITENS} itens={ITENS_DA_INSCRICAO} />
+        </Camada>
+        <Camada chaves={['link']}>
+          <RotuloComDica chave="link" rotulo="Link de pagamento (opcional)" dica="Como funciona o link" itens={ITENS_DO_LINK} frases={AJUDA_DO_LINK_DO_PLANO} />
+          <Campo rotulo="Link de pagamento (opcional)" rotuloOculto valor={link}
+            aoMudar={(t) => { setLink(t); setErrosDoServidor((e) => ({ ...e, link: undefined })); }}
+            erro={erroDoLink} maxLength={LINK_DO_PLANO_MAXIMO} keyboardType="url" inputMode="url" autoCapitalize="none" autoCorrect={false} autoComplete="off" spellCheck={false}
+            placeholder="https://" ajuda="Para quem cobra por outra plataforma." />
+        </Camada>
+      </Secao>
+  ) : (
       <Secao titulo="Onde aparece">
         {plano ? <CampoLeitura rotulo={ROTULO_MOSTRAR_NA_INSCRICAO} valor={apareceNaInscricao(plano) ? 'Sim, aparece nos links de inscrição' : 'Não, plano interno'} /> : null}
         {plano?.linkDePagamento ? <CampoLeitura rotulo="Link de pagamento" valor={plano.linkDePagamento} /> : null}
       </Secao>
-    </>
   );
 
   const duasColunas = largura >= CORPO_EM_DUAS_COLUNAS;
   const previa = (
     <PreviaNaInscricao nome={nome.trim() || 'Plano sem nome'} periodicidade={periodicidade} valorCentavos={centavos} naInscricao={naInscricao}
-      cor={marca?.corPrimaria ?? marcaDoTema} grudada={duasColunas} />
+      cor={marca?.corPrimaria ?? marcaDoTema} />
   );
 
   return (
@@ -284,11 +289,18 @@ export function ModalDoPlano({ plano, podeAlterar, aoFechar, aoMudar }: {
         <Camada chaves={CHAVES_DO_FORMULARIO} style={duasColunas ? estilos.formulario : null}>
           <Camada chaves={CHAVES_DO_FORMULARIO} style={estilos.pilha}>
             {formulario}
+            {duasColunas ? null : ondeAparece}
             {tentou && problema && centavos !== null && nome.trim() ? <MensagemErro texto={problema} /> : null}
             {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} /> : null}
           </Camada>
         </Camada>
-        <View style={duasColunas ? estilos.colunaDaPrevia : null}>{previa}</View>
+        {duasColunas ? (
+          // A coluna inteira tem a altura do conteúdo e gruda no topo; a sobra fica no fim dela, fora dos cartões.
+          <Camada chaves={['inscricao', 'link']} style={[estilos.colunaDaPrevia, estilos.pilha]}>
+            {previa}
+            {ondeAparece}
+          </Camada>
+        ) : previa}
       </View>
       {aviso}
     </Folha>
@@ -341,18 +353,17 @@ function RotuloComDica({ chave, rotulo, dica, itens, frases }: { chave: string; 
  * com o plano em edição e o preço, ao vivo. Só olha: fora do toque, do Tab (`inert` na web) e do leitor de tela. Plano
  * interno: a prévia fica atrás de um aviso, "Não aparece na inscrição (plano interno)", com o cartão em segundo plano.
  */
-function PreviaNaInscricao({ nome, periodicidade, valorCentavos, naInscricao, cor, grudada }: {
-  nome: string; periodicidade: PeriodoDoPlano; valorCentavos: number | null; naInscricao: boolean; cor: string; grudada: boolean;
+function PreviaNaInscricao({ nome, periodicidade, valorCentavos, naInscricao, cor }: {
+  nome: string; periodicidade: PeriodoDoPlano; valorCentavos: number | null; naInscricao: boolean; cor: string;
 }) {
   const { cores, bordas } = useTema();
   const caixa = useRef<View>(null);
   useEffect(() => { elementoDaWeb(caixa.current)?.setAttribute('inert', ''); }, []);
   const plano = { id: 'previa', nome, periodicidade, valorCentavos };
   return (
-    // A caixa da prévia vai até o fim da coluna (sem faixa vazia embaixo, 4.19); o conteúdo dela gruda no topo ao rolar.
     <View role="region" aria-label="Como aparece na inscrição"
-      style={[estilos.previa, grudada ? estilos.preencher : null, { backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
-      <View style={[estilos.conteudoDaPrevia, grudada ? estilos.grudada : null]}>
+      style={[estilos.previa, { backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+      <View style={estilos.conteudoDaPrevia}>
       <Camada chaves={['previa']} style={estilos.comDica}>
         <Texto variante="secao" nivel={3}>Como aparece na inscrição</Texto>
         <Dica chave="previa" rotulo="Sobre a prévia" frases={SOBRE_A_PREVIA} itens={ITENS_DA_PREVIA} />
@@ -372,11 +383,9 @@ const estilos = StyleSheet.create({
   pilha: { gap: espaco(3) },
   colunas: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   formulario: { flex: 1.5, minWidth: 0 },
-  // A prévia gruda no topo ao rolar o corpo (a coluna do formulário é mais alta).
-  colunaDaPrevia: { flex: 1, minWidth: 300, alignSelf: 'stretch' },
-  preencher: { flexGrow: 1 },
+  // A coluna da prévia gruda no topo ao rolar o corpo (a do formulário é mais alta).
+  colunaDaPrevia: { flex: 1, minWidth: 300, position: 'sticky' as 'relative', top: 0 },
   conteudoDaPrevia: { gap: espaco(1.5) },
-  grudada: { position: 'sticky' as 'relative', top: 0 },
   secao: { gap: espaco(1.5) },
   grupo: { gap: espaco(0.5) },
   linhaDoValor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
