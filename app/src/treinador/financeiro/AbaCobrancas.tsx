@@ -1,6 +1,6 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { AlertCircle, Plus, UserRound } from 'lucide-react-native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { CobrancaResponse, TotaisDasCobrancas } from '../../api/financeiroTipos';
@@ -47,6 +47,7 @@ import { textoDoErro } from '../../ui/erros';
 import { CaixaDaLinha } from '../../ui/LinhaDaLista';
 import { ChipsDeUmaOpcao, ChipsMultiplos, type TomDoChip } from '../../ui/ChipsDeFiltro';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { NUMERICO } from '../../ui/tipografia';
@@ -233,8 +234,19 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
     recarregar();
   };
   // Abrir, trocar e fechar o modal mexem só no `cobranca` do endereço, sem empilhar histórico (os filtros ficam).
-  const abrir = (id: string) => router.setParams({ cobranca: id });
-  const fechar = () => router.setParams({ cobranca: undefined });
+  // Fechar esconde o modal na hora e só tira o `cobranca` depois de a Folha devolver a entrada dela no histórico: tirado antes,
+  // o voltar dessa entrada cairia no endereço ainda com o `cobranca` e o modal reabriria.
+  // A vez de abrir: o fechar só tira o `cobranca` se nada abriu (nem a tela saiu) enquanto a Folha devolvia a entrada.
+  const [fechando, setFechando] = useState(false);
+  if (fechando && !aberta) setFechando(false);
+  const vezDoModal = useRef(0);
+  useEffect(() => () => { vezDoModal.current += 1; }, []);
+  const abrir = (id: string) => { vezDoModal.current += 1; setFechando(false); router.setParams({ cobranca: id }); };
+  const fechar = () => {
+    const vez = vezDoModal.current;
+    setFechando(true);
+    depoisDeFecharAsFolhas(() => { if (vezDoModal.current === vez) router.setParams({ cobranca: undefined }); });
+  };
   const acoes = useAcoesEmLote({ aoResultado: setResultadoDoLote, aoCancelar: tirarERecarregar });
   const agirNoLote = (acao: ChaveDaAcaoDaBarra) => {
     const lista = [...lote];
@@ -257,7 +269,6 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
   // A barra do topo fora da tela (rolou para baixo) com algo marcado: a compacta flutua no rodapé.
   const barraDoTopo = useRef<View>(null);
   const flutuante = useForaDaVista(barraDoTopo, comLote && lote.length > 0);
-  const [alturaDaFlutuante, setAlturaDaFlutuante] = useState(0);
 
   return (
     <View style={estilos.coluna}>
@@ -318,7 +329,8 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
             onLayout={aoMedirLista}>
             <ListaOuTabela rotulo="Cobranças" linhas={dados.itens} chave={(c) => c.id} aoTocar={(c) => abrir(c.id)} larguraMinima={LARGURA_DA_TABELA}
               vao={medida === FOLGADA ? FOLGADA.vao : vaoDaJusta(larguraDaLista)} alinharLinhas="topo"
-              rotuloDaLinha={(c) => `Abrir ${c.tipo === 'MENSALIDADE' ? 'cobrança' : rotuloDoTipoDaCobranca(c.tipo).toLowerCase()} de ${c.alunoNome ?? 'aluno'}`}
+              // Como o selo do tipo: a entrada e a parcela do contrato fechado são cobranças do contrato, não avulsa nem acordo.
+              rotuloDaLinha={(c) => `Abrir ${seloDoTipoDaCobranca(c.tipo, c.contratacaoId) ? rotuloDoTipoDaCobranca(c.tipo).toLowerCase() : 'cobrança'} de ${c.alunoNome ?? 'aluno'}`}
               // `null` (nunca `undefined`) na que não entra no lote: a coluna fica, vazia, e a tabela não desalinha.
               // Coluna das caixas só quando a página tem alguma cobrança que pode entrar no lote.
               inicio={comLote && dados.itens.some(podeEntrarNoLote) ? (c) => (podeEntrarNoLote(c) ? (
@@ -367,23 +379,18 @@ export function AbaCobrancas({ podeAlterar }: { podeAlterar: boolean }) {
             </View>
           ) : null}
           {flutuante ? (
-            <>
-              {/* Fixa no rodapé da janela, alinhada à lista (posição estática na horizontal e a largura medida dela). */}
-              <View style={[estilos.flutuante, { width: larguraDaLista, backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}
-                onLayout={(e) => setAlturaDaFlutuante(e.nativeEvent.layout.height)}>
-                <BarraDeSelecaoDeCobrancas compacta lote={lote} pagina={dados.itens} comLink={recebimentoOnlineHabilitado} comExportar={comExportar}
-                  ocupado={acoes.ocupado} aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
-                  aoLimpar={() => setSelecao([])} aoAcao={agirNoLote} />
-              </View>
-              {/* O mesmo tanto de espaço no fim: rolando até o fim, a última linha e a paginação ficam acima da barra. */}
-              <View aria-hidden style={{ height: alturaDaFlutuante + espaco(1) }} />
-            </>
+            // Presa ao rodapé da área que rola, no fim da lista: rolando até o fim, ela fica abaixo da última linha e da paginação.
+            <View style={[estilos.flutuante, { backgroundColor: cores.superficie, borderColor: cores.divisor, boxShadow: cores.sombra }]}>
+              <BarraDeSelecaoDeCobrancas compacta lote={lote} pagina={dados.itens} comLink={recebimentoOnlineHabilitado} comExportar={comExportar}
+                ocupado={acoes.ocupado} aoMarcarPagina={(marcar) => setSelecao((s) => marcarPaginaNoLote(s, dados.itens, marcar))}
+                aoLimpar={() => setSelecao([])} aoAcao={agirNoLote} />
+            </View>
           ) : null}
         </Cartao>
       ) : null}
       </>)}
       {/* A lista por aluno dos Inadimplentes tem o próprio detalhe; o modal sai da página carregada (a API não lê uma cobrança pelo id). */}
-      {aberta && !inadimplentes ? (
+      {aberta && !fechando && !inadimplentes ? (
         <ModalDaCobranca cobrancaId={aberta} idsDaLista={dados?.itens.map((c) => c.id) ?? []} cobrancas={dados?.itens}
           erro={dados ? undefined : lista.erro} aoTentarDeNovo={recarregar} aoTrocar={abrir} aoFechar={fechar}
           aoMudou={() => tirarERecarregar([aberta])} />
@@ -604,10 +611,10 @@ const estilos = StyleSheet.create({
   seloDoTipo: { flexDirection: 'row' },
   celula: { gap: 2, minWidth: 0 },
   pagamento: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(1), rowGap: 2, alignItems: 'baseline', minWidth: 0 },
-  // A barra compacta do rodapé: `fixed` só existe na web (o tipo do RN não o conhece); sem `left`/`right`, fica na posição
-  // horizontal da lista. Só aparece na web (`useForaDaVista`).
+  // A barra compacta do rodapé: `sticky` só existe na web (o tipo do RN não o conhece). Não `fixed`: a `ScrollView` do RN Web
+  // tem `transform`, e o `fixed` lá dentro rolaria junto com a lista. Só aparece na web (`useForaDaVista`).
   flutuante: {
-    position: 'fixed', bottom: espaco(2), zIndex: 10, borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1),
+    position: 'sticky', bottom: espaco(2), zIndex: 10, borderWidth: 1, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1),
   } as unknown as ViewStyle,
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
   faixaDoAluno: {

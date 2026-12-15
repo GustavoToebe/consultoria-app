@@ -78,8 +78,9 @@ export function PreviaDaMarca({ marca, tema, remetente, arranjo, colunas }: Prop
       <View style={estilos.topo}>
         <View style={estilos.titulos}>
           <Texto variante="bloco" nivel={2}>Prévia</Texto>
-          {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. */}
-          <ListaComIcones itens={[
+          {/* O desenho dos celulares é inerte e fora do leitor de tela: este texto diz o que ele mostra. Deitada (tela muito
+              larga), as três frases lado a lado ocupam a largura do título: numa pilha de frases curtas sobrava uma faixa vazia. */}
+          <ListaComIcones colunas={deitada ? 3 : 1} itens={[
             { icone: Smartphone, texto: 'O Início do aluno e a tela de entrar, o cabeçalho do PDF e o e-mail de convite.' },
             { icone: RefreshCw, texto: `Muda junto com o que você escolhe ${larga ? 'ao lado' : 'acima'}.` },
             { icone: FlaskConical, texto: 'Dados de exemplo, nada é enviado.' },

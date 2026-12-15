@@ -3,10 +3,10 @@ id: nov-2026-12-layouts-de-comunicacao
 data: 2026-12-10
 titulo: "Modelos de mensagem prontos para cada ocasião"
 tipo: novidade
-destaque: true
+destaque: false
 area: Geral
 para: [LAYOUT_LER]
-status: rascunho
+status: publicado
 resumo: "Agora a consultoria tem uma biblioteca única de modelos de mensagem, com campos que se preenchem sozinhos com o nome do aluno e da consultoria."
 link: /treinador/layouts
 prs: [198, 204]

@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Alunos
 para: []
-status: rascunho
+status: publicado
 resumo: "A revisão da atualização ganhou o botão Marcar como revisada, e o cartão da atualização na pasta mostra o estado de forma mais clara."
 link: /treinador/atualizacoes
 prs: [183, 188, 207]

@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Treino
 para: []
-status: rascunho
+status: publicado
 resumo: "Aquecimento e feeder não entram mais no volume, nas cargas, no histórico nem no PDF, para o número refletir o treino de verdade."
 prs: [166, 185, 190, 192]
 ---

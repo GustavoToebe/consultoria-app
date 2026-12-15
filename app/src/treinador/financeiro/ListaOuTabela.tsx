@@ -5,7 +5,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, LARGURA_MENU_LATERAL, RAIO, espaco } from '../../tema/tokens';
 import { ItemDeLista } from '../../ui/ItemDeLista';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
-import type { TipoSelo } from '../../ui/Selo';
+import { Selo, type TipoSelo } from '../../ui/Selo';
 
 export interface ItemDoCelular {
   titulo: string;
@@ -45,8 +45,15 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
       <View accessibilityRole="list" accessibilityLabel={rotulo} style={{ gap: espaco(1) }}>
         {linhas.map((l) => {
           const i = item(l);
-          const linha = <ItemDeLista key={chave(l)} titulo={i.titulo} detalhe={i.detalhe} numerico selo={i.selo} aoTocar={() => aoTocar(l)} rotulo={rotuloDaLinha(l)}>{i.extra}</ItemDeLista>;
-          if (!inicio && !fim && !selecionada) return linha;
+          const comLados = !!(inicio || fim || selecionada);
+          // Com a caixa e o ⋯ dos lados, o selo desce para baixo do texto: ao lado, ele apertaria o nome e o valor (que quebrava no meio).
+          const linha = (
+            <ItemDeLista key={chave(l)} titulo={i.titulo} detalhe={i.detalhe} numerico selo={comLados ? undefined : i.selo} aoTocar={() => aoTocar(l)} rotulo={rotuloDaLinha(l)}>
+              {i.extra}
+              {comLados && i.selo ? <View style={estilos.seloAbaixo}><Selo texto={i.selo.texto} tipo={i.selo.tipo} /></View> : null}
+            </ItemDeLista>
+          );
+          if (!comLados) return linha;
           const marcada = !!selecionada?.(l);
           return (
             <View key={chave(l)} style={[estilos.comLados, selecionada ? estilos.comMarca : null, marcada ? { backgroundColor: cores.acaoSuave, borderLeftColor: cores.acao } : null]}>
@@ -70,4 +77,5 @@ const estilos = StyleSheet.create({
   // A caixa e o ⋯ de 44 px; sem eles (cobrança que não entra no lote, paga sem ação) o espaço fica, para os cartões não desalinharem.
   lado: { width: ALVO_TOQUE, flexShrink: 0 },
   resto: { flex: 1, minWidth: 0 },
+  seloAbaixo: { flexDirection: 'row', marginTop: 2 },
 });

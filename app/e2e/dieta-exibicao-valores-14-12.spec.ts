@@ -20,17 +20,18 @@ const item = (uid: string, nome: string, valores: [number | null, number, number
   kcal: valores[0], proteina: valores[1], carboidrato: valores[2], gordura: valores[3],
 });
 
-// O pão está sem gordura: o total soma parcial (o aviso de itens sem valor aparece no "Tudo" e no "Sem kcal").
+// Nenhum item da opção A tem gordura: a gordura do total fica "—" e o aviso de itens sem valor aparece no "Tudo" e no
+// "Sem kcal" (o aviso é do total sem valor; a soma de só uma parte dos itens é o "(parcial)" junto do número).
 const conteudo = (exibicaoValores?: ExibicaoValores): ConteudoDieta => ({
   objetivo: null, dataInicio: null, profissional: null, aguaLitros: null, variacoes: [], observacoes: null, orientacoes: [], suplementacao: [], ergogenicos: null,
   ...(exibicaoValores ? { exibicaoValores } : {}),
   refeicoes: [
     { uid: 'cafe', nome: 'Café da manhã', horario: '07:00', observacao: null, modoDePreparo: null, opcoes: [
-      { uid: 'ca', rotulo: 'A', itens: [item('i1', 'Pão fictício', [130, 5, 24, null], 2), item('i2', 'Ovo fictício', [146, 13, 0.6, 9.5])] },
+      { uid: 'ca', rotulo: 'A', itens: [item('i1', 'Pão fictício', [130, 5, 24, null], 2), item('i2', 'Ovo fictício', [146, 13, 0.6, null])] },
       { uid: 'cb', rotulo: 'B', itens: [item('i3', 'Iogurte fictício', [90, 8, 10, 2])] },
     ] },
     { uid: 'almoco', nome: 'Almoço', horario: '12:30', observacao: null, modoDePreparo: null, opcoes: [
-      { uid: 'aa', rotulo: 'A', itens: [item('i4', 'Arroz fictício', [192, 3.8, 42, 0.3], 2.4)] },
+      { uid: 'aa', rotulo: 'A', itens: [item('i4', 'Arroz fictício', [192, 3.8, 42, null], 2.4)] },
     ] },
   ],
 });
@@ -105,7 +106,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText(/g de proteína/).first()).toBeVisible();
       await expect(page.getByText(/Fibra/).first()).toBeVisible();
       expect(await textoEAcessivel(page)).not.toMatch(/kcal|calorias/i);
-      // A gordura do pão falta: o aviso olha os macros.
+      // A gordura falta em todos: o aviso olha os macros (a kcal está em todos e não pesa).
       await expect(page.getByText('Há itens sem valor nutricional informado; o total não os soma.')).toBeVisible();
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);

@@ -4,7 +4,7 @@ import type { CobrancaResponse } from '../src/api/financeiroTipos';
 import { erroApi, simularApi, TREINADOR } from './api-falsa';
 import { fixarHoje } from './aluno';
 import { barraDeSelecao, esperarAcaoApagada, MAIS_DO_LOTE, nomesDasAcoesDoLote } from './barra-de-selecao';
-import { COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { AJUSTE_PERMITIDO, COBRANCA_ATRASADA, estadoFinanceiro, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { modalDaCobranca } from './modal-da-cobranca';
 
 /**
@@ -21,8 +21,10 @@ const cobranca = (n: number, alunoNome: string, parcial: Partial<CobrancaRespons
   ...COBRANCA_ATRASADA, id: `c0000000-0000-4000-8000-${String(n).padStart(12, '0')}`, alunoNome, criadoEm: '2026-09-20T12:00:00Z', ...parcial,
 });
 const BRUNA = cobranca(1, 'Bruna Teste');
-// Outro aluno: renegociar as duas juntas fica apagado, com o motivo.
-const CAIO = cobranca(2, 'Caio Teste', { alunoId: 'a0000000-0000-4000-8000-000000000909', valorCentavos: 20_000, vencimento: '2026-10-10', diasDeAtraso: 9 });
+// Outro aluno: renegociar as duas juntas fica apagado, com o motivo. Com o `ajuste` que a API manda na em aberto ("Mudar vencimento" no ⋯).
+const CAIO = cobranca(2, 'Caio Teste', {
+  alunoId: 'a0000000-0000-4000-8000-000000000909', valorCentavos: 20_000, vencimento: '2026-10-10', diasDeAtraso: 9, ajuste: { ...AJUSTE_PERMITIDO },
+});
 const DORA = cobranca(3, 'Dora Teste', { valorCentavos: 10_000, competencia: '2026-11-05', vencimento: '2026-11-05', vencida: false, diasDeAtraso: null });
 const PAGA = cobranca(4, 'Elis Teste', { situacao: 'PAGA', vencida: false, diasDeAtraso: null, pagoEm: '2026-10-12', forma: 'PIX_DIRETO', provedor: 'MANUAL', versao: 1 });
 
@@ -83,6 +85,10 @@ for (const largura of [1280, 390]) {
     await expect(barra.getByRole('button', { name: 'Limpar seleção' })).toBeVisible();
     await expect(barra.getByRole('button', { name: 'Selecionar todas desta página' })).toBeVisible();
     expect(await nomesDasAcoesDoLote(page)).toEqual(['Registrar pagamento (2)', 'Gerar links', 'Lembrar no WhatsApp', 'Renegociar', 'Exportar', 'Cancelar']);
+    // Empilhada no celular, as ações vêm logo abaixo dos links (antes, um vão de ~200 px entre eles).
+    const ultimoLink = (await barra.getByRole('button', { name: 'Selecionar todas desta página' }).boundingBox())!;
+    const principal = (await barra.getByRole('button', { name: 'Registrar pagamento (2)' }).boundingBox())!;
+    expect(principal.y - (ultimoLink.y + ultimoLink.height)).toBeLessThan(40);
 
     // A linha marcada ganha a borda da cor de ação e o fundo suave; a não marcada fica sem.
     const marcada = await bordaDaLinha(caixaDaBruna);
@@ -160,37 +166,51 @@ for (const largura of [1280, 390]) {
   });
 }
 
-test('a barra compacta flutua no rodapé quando a do topo sai da vista e não cobre a última linha', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 });
-  const muitas = Array.from({ length: 25 }, (_, i) => cobranca(10 + i, `Aluno Ficticio ${String(i + 1).padStart(2, '0')}`));
-  const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: muitas }));
-  await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 01/ }).click();
-  await expect(barraDeSelecao(page)).toContainText('1 cobrança selecionada');
-  const grupos = page.getByRole('group', { name: 'Cobranças selecionadas' });
-  await expect(grupos).toHaveCount(1);
+for (const largura of [1280, 390]) {
+  test(`a barra compacta em ${largura}px: presa ao rodapé no meio da rolagem e, no fim, abaixo da última linha`, async ({ page }) => {
+    const alturaDaJanela = 700;
+    await page.setViewportSize({ width: largura, height: alturaDaJanela });
+    const muitas = Array.from({ length: 25 }, (_, i) => cobranca(10 + i, `Aluno Ficticio ${String(i + 1).padStart(2, '0')}`));
+    const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: muitas }));
+    await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 01/ }).click();
+    await expect(barraDeSelecao(page)).toContainText('1 cobrança selecionada');
+    const grupos = page.getByRole('group', { name: 'Cobranças selecionadas' });
+    await expect(grupos).toHaveCount(1);
+    const caixaDa = (n: string) => page.getByRole('checkbox', { name: new RegExp(`^Selecionar cobrança de Aluno Ficticio ${n}`) });
 
-  await rolarAteOFim(page);
-  await expect(grupos).toHaveCount(2);
-  const flutuante = grupos.nth(1);
-  await expect(flutuante).toContainText('1 selecionada');
-  await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
-  // O espaço no fim entrou depois de a barra aparecer: rola de novo e a última linha fica acima dela.
-  await rolarAteOFim(page);
-  const ultima = await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 25/ }).boundingBox();
-  const barra = await flutuante.boundingBox();
-  expect((ultima?.y ?? 0) + (ultima?.height ?? 0)).toBeLessThanOrEqual(barra?.y ?? 0);
-  await page.screenshot({ path: `${CAPTURAS}/flutuante-1280.png` });
+    // No meio: a do topo saiu da vista e o fim da lista ainda está abaixo da janela; a compacta fica inteira dentro da janela.
+    await caixaDa('13').scrollIntoViewIfNeeded();
+    await expect(grupos).toHaveCount(2);
+    const flutuante = grupos.nth(1);
+    await expect(flutuante).toContainText('1 selecionada');
+    await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
+    const topo = await grupos.first().boundingBox();
+    expect((topo?.y ?? 0) + (topo?.height ?? 0)).toBeLessThanOrEqual(0);
+    expect((await caixaDa('25').boundingBox())?.y ?? 0).toBeGreaterThan(alturaDaJanela);
+    const noMeio = await flutuante.boundingBox();
+    expect(noMeio?.y ?? -1).toBeGreaterThanOrEqual(0);
+    expect((noMeio?.y ?? 0) + (noMeio?.height ?? 0)).toBeLessThanOrEqual(alturaDaJanela);
+    await page.screenshot({ path: `${CAPTURAS}/flutuante-meio-${largura}.png` });
 
-  // A ação da compacta é a mesma da do topo.
-  await flutuante.getByRole('button', { name: 'Registrar pagamento (1)' }).click();
-  await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByText('Aluno Ficticio 01')).toBeVisible();
-  await page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByRole('button', { name: 'Voltar' }).click();
+    // No fim: a compacta ocupa o lugar dela depois da lista (não cobre a última linha nem a paginação).
+    await rolarAteOFim(page);
+    const ultima = await caixaDa('25').boundingBox();
+    const barra = await flutuante.boundingBox();
+    expect((ultima?.y ?? 0) + (ultima?.height ?? 0)).toBeLessThanOrEqual(barra?.y ?? 0);
+    await page.screenshot({ path: `${CAPTURAS}/flutuante-${largura}.png` });
 
-  // De volta ao topo, a compacta some.
-  await rolarAoTopo(page);
-  await expect(grupos).toHaveCount(1);
-  expect(errosDaPagina).toEqual([]);
-});
+    // A ação da compacta é a mesma da do topo.
+    await flutuante.getByRole('button', { name: 'Registrar pagamento (1)' }).click();
+    await expect(page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByText('Aluno Ficticio 01')).toBeVisible();
+    await page.getByRole('dialog', { name: 'Revisar pagamentos' }).getByRole('button', { name: 'Voltar' }).click();
+
+    // De volta à barra do topo (no celular ela fica abaixo dos totais, fora da primeira tela), a compacta some.
+    await rolarAoTopo(page);
+    await grupos.first().scrollIntoViewIfNeeded();
+    await expect(grupos).toHaveCount(1);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
 
 for (const largura of [1280, 390]) {
   test(`link direto em ${largura}px: abre a cobrança no modal, trocar e fechar mexem só no endereço e os filtros ficam`, async ({ page }) => {
@@ -215,6 +235,54 @@ for (const largura of [1280, 390]) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+test('fechar e reabrir a mesma linha antes de o histórico assentar: o modal reaberto fica aberto', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await abrir(page, comCobrancas());
+  const linha = page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' });
+  await linha.click();
+  const modal = modalDaCobranca(page, 'Bruna Teste');
+  await expect(modal).toBeVisible();
+  // O Esc (o Modal da Folha fecha no keyup) e o toque na mesma linha na mesma tarefa: a Folha ainda devolve a entrada dela
+  // no histórico quando a cobrança reabre, e o fechar atrasado não pode tirar a reaberta do endereço.
+  // A cada quadro, anota se o modal sumiu: o fechar atrasado tiraria a cobrança e o voltar da Folha a traria de novo, então
+  // só o "sumiu em algum quadro" mostra o defeito.
+  await page.evaluate(() => {
+    const janela = window as unknown as { __modalSumiu?: boolean };
+    const aberto = () => [...document.querySelectorAll('[role="dialog"]')].some((d) => d.textContent?.includes('Cobrança · Bruna Teste'));
+    const vigiar = () => { if (!aberto()) janela.__modalSumiu = true; requestAnimationFrame(vigiar); };
+    document.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', bubbles: true }));
+    document.querySelector<HTMLElement>('[aria-label="Abrir cobrança de Bruna Teste"]')?.click();
+    requestAnimationFrame(vigiar);
+  });
+  await page.waitForTimeout(2000);
+  expect(await page.evaluate(() => (window as unknown as { __modalSumiu?: boolean }).__modalSumiu ?? false)).toBe(false);
+  await expect(modal).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`cobranca=${BRUNA.id}`));
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('voltar e avançar do navegador depois de fechar o modal: nenhum dos dois reabre a cobrança', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { errosDaPagina } = await abrir(page, comCobrancas());
+  const modal = modalDaCobranca(page, 'Bruna Teste');
+  await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
+  await expect(modal).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await expect(page).not.toHaveURL(/cobranca=/);
+  // Abrir e fechar não deixam entrada no histórico: o voltar sai da lista (aqui, a página em branco de antes do teste),
+  // nunca reabre a cobrança fechada.
+  await page.goBack();
+  await expect(page).not.toHaveURL(/treinador\/financeiro/);
+  // O avançar volta à lista com os filtros, sem a cobrança e sem o modal.
+  await page.goForward();
+  await expect(page).toHaveURL(/aba=cobrancas&filtro=nenhum/);
+  await expect(page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' })).toBeVisible();
+  await expect(page).not.toHaveURL(/cobranca=/);
+  await expect(modal).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
 
 test('erro da lista: a mensagem com "Tentar de novo" e nenhuma barra de seleção; tentar de novo traz a lista', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -282,6 +350,56 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await expect(barraDeSelecao(page).getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/${nome}-selecao-${largura}.png`, fullPage: true });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const { nome, preferencias } of [
+  { nome: 'claro', preferencias: { tema: 'CLARO' } },
+  { nome: 'escuro', preferencias: { tema: 'ESCURO' } },
+  { nome: 'areia', preferencias: { tema: 'AREIA' } },
+] as const) {
+  test(`390px no tema ${nome}: a compacta sem corte (contagem e ações dentro dela e da janela) e o valor do cartão numa linha`, async ({ page }) => {
+    const janela = { width: 390, height: 700 };
+    await page.setViewportSize(janela);
+    await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)), [TREINADOR.id, preferencias] as const);
+    const muitas = Array.from({ length: 25 }, (_, i) => cobranca(10 + i, `Aluno Ficticio ${String(i + 1).padStart(2, '0')}`));
+    const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: muitas }));
+    await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 01/ }).click();
+    await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 13/ }).scrollIntoViewIfNeeded();
+    const flutuante = page.getByRole('group', { name: 'Cobranças selecionadas' }).nth(1);
+    await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
+    const caixa = (await flutuante.boundingBox())!;
+    // A contagem continua à vista (não encolhe até sumir).
+    const contagem = (await flutuante.getByText(/^1 selecionada/).boundingBox())!;
+    expect(contagem.width).toBeGreaterThan(60);
+    // Nenhum botão passa da borda da barra nem da janela.
+    for (const botao of await flutuante.getByRole('button').all()) {
+      const b = (await botao.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(caixa.x - 0.5);
+      expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
+      expect(b.x + b.width).toBeLessThanOrEqual(janela.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 0.5);
+    }
+    // O valor de cada cartão fica numa linha só (antes a caixa e o ⋯ o quebravam em "R$ 150,0 / 0").
+    const linhasDoValor = await page.evaluate(() => {
+      const valor = 'R$\u00a0150,00';
+      const linhas: number[] = [];
+      const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let no = andar.nextNode(); no; no = andar.nextNode()) {
+        const i = no.textContent?.indexOf(valor) ?? -1;
+        if (i < 0 || !(no.parentElement?.closest('[role="list"]'))) continue;
+        const r = document.createRange();
+        r.setStart(no, i);
+        r.setEnd(no, i + valor.length);
+        linhas.push(new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size);
+      }
+      return linhas;
+    });
+    expect(linhasDoValor.length).toBeGreaterThanOrEqual(25);
+    expect(linhasDoValor.every((n) => n === 1)).toBe(true);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${CAPTURAS}/estreita-${nome}-390.png` });
     expect(errosDaPagina).toEqual([]);
   });
 }
