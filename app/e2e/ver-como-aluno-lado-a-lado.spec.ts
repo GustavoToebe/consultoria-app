@@ -115,7 +115,7 @@ type Peca = string | RegExp | { titulo: string };
  */
 const TELAS: Record<'treino' | 'dia' | 'exercicio' | 'dieta', Peca[]> = {
   treino: [{ titulo: 'Treino' }, 'Divisões da semana', 'Peito e tríceps', 'Costas e bíceps', 'Pernas', 'Orientações do treinador', 'Baixar PDF do treino'],
-  dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Hoje · 19/10/2026', /0 de 15 séries feitas/, 'Começar treino', 'Outras datas',
+  dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Hoje · 19/10/2026', '0 de 15 séries · 0 de 5 exercícios', 'Começar treino', 'Outras datas',
     'Registrar em outro dia', /Exercício sae1/, /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
   exercicio: ['Segunda - Peito e tríceps', 'Exercício 1 de 5', { titulo: 'Exercício sae1' }, 'Guia', /^Descanso/, 'Carga de trabalho de hoje', /^Séries/,
     'Lista do dia', /O que você digita também fica guardado no aparelho/],
@@ -311,8 +311,10 @@ for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px:
  * aparecem no aluno; a prévia tem de mostrar os mesmos, na mesma ordem, desabilitados, e continuar só com GET.
  */
 const COM_RETORNO: Record<'dia' | 'ultimo', Peca[]> = {
-  // Com o retorno, o cartão do dia traz o "Concluir treino" no lugar da contagem; o segundo fica depois da lista (contado à parte).
-  dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Duração', 'Volume', 'Hoje · 19/10/2026', 'Concluir treino', 'Começar treino',
+  // Desde 15/12 (`docs/planos/chips-e-cartao-do-dia-15-12.md`, D3 e D4) o cartão do dia traz a contagem na barra, o "Começar treino"
+  // dentro dele e o "Concluir treino" embaixo; o segundo "Concluir treino" fica depois da lista (contado à parte).
+  dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Duração', 'Volume', 'Hoje · 19/10/2026', '0 de 15 séries · 0 de 5 exercícios',
+    'Começar treino', 'Concluir treino',
     'Outras datas', /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
   // A faixa do resumo (Duração, Volume, Séries) fica no topo do exercício, antes do nome.
   ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Guia', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
