@@ -6,13 +6,14 @@ import { ErroApi } from '../../../api/cliente';
 import { consumoDoPlano, minhaConta } from '../../../api/rotas';
 import { secaoDaAbaAntiga, type SecaoDaConta } from '../../../dominio/minhaConta';
 import { espaco } from '../../../tema/tokens';
-import { CartaoAssinatura, CartaoCadastro, CartaoConsumo, CartaoFaturas } from '../../../treinador/conta/PartesDaConta';
+import { CartaoCadastro, CartaoConsumo, CartaoFaturas, SemContaAinda, SuaAssinatura } from '../../../treinador/conta/PartesDaConta';
 import { AlvoDeRolagem } from '../../../ui/AlvoDeRolagem';
 import { Cabecalho } from '../../../ui/Cabecalho';
 import { Esqueleto } from '../../../ui/Esqueleto';
-import { Alerta, MensagemErro, Vazio } from '../../../ui/Estados';
+import { Alerta, MensagemErro } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
 import { useRolagem } from '../../../ui/RolagemComTopo';
+import { useSessao } from '../../../sessao/SessaoProvider';
 import { Tela } from '../../../ui/Tela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
@@ -30,7 +31,9 @@ let secaoAoChegar: SecaoDaConta | null = null;
  * Assinatura e faturas (rota `/treinador/minha-conta`, só com `CONTA_LER`), página única (14/12; plano
  * `docs/planos/assinatura-e-faturas-pagina-unica-14-12.md`): linha 1 com Sua assinatura (2/3) e Consumo do plano (1/3, uma
  * vez só); linha 2 com Faturas (2/3) e Cadastro (1/3). As colunas de uma linha têm a mesma altura; na área estreita tudo
- * empilha, nessa ordem. Só consulta. Enquanto a Central não está ligada, `previa` vem verdadeiro e a tela avisa.
+ * empilha, nessa ordem. A escrita é só o "Pagar" das faturas e, enquanto há teste (ou sem contratação, 404), "Assinar e pagar"
+ * em Sua assinatura; as outras seções dizem por que estão vazias. Enquanto a Central não está ligada, `previa` vem verdadeiro
+ * e a tela avisa. Com o teste encerrado (sem menu), o voltar leva à tela de bloqueio.
  * As abas antigas (`?aba=cadastro|assinatura|faturas`) saem do endereço e a página rola até a seção de mesmo nome.
  */
 export function TelaMinhaConta() {
@@ -45,26 +48,36 @@ export function TelaMinhaConta() {
   });
   // `replace` para o caminho atual (dentro de Configurações continua lá); o `setParams` não tirava o `?aba=` ali.
   useEffect(() => { if (aba !== undefined) router.replace(caminho as Href); }, [aba, caminho]);
+  const { testeEncerrado } = useSessao();
   const conta = useCarregar('minha-conta', () => minhaConta());
   const consumo = useCarregar('consumo-do-plano', () => consumoDoPlano());
+  // 404: a consultoria ainda não tem dados comerciais (em teste, antes de assinar). Não é erro: Sua assinatura oferece os planos.
+  const ultimaSemConta = !conta.dados && conta.erro instanceof ErroApi && conta.erro.status === 404;
+  // Na recarga (depois de assinar) o 404 anterior continua valendo até a resposta: a página não desmonta e não perde a cobrança.
+  const [eraSemConta, setEraSemConta] = useState(false);
+  if (!conta.carregando && eraSemConta !== ultimaSemConta) setEraSemConta(ultimaSemConta);
+  const semConta = ultimaSemConta || (conta.carregando && !conta.dados && eraSemConta);
   const { largura, aoMedir } = useFaixaDeLargura();
-  const pronto = !!conta.dados && largura > 0 && (!!consumo.dados || !!consumo.erro);
+  const pronto = (!!conta.dados || semConta) && largura > 0 && (!!consumo.dados || !!consumo.erro);
+  const larga = largura >= LARGURA_DAS_DUAS_COLUNAS;
   return (
     <Tela bordas={['top']}>
-      <Cabecalho titulo="Assinatura e faturas" descricao="Plano contratado, consumo, faturas e cadastro da consultoria." />
+      {/* Com o teste encerrado (sem menu), o voltar leva à tela de bloqueio. */}
+      <Cabecalho titulo="Assinatura e faturas" descricao="Plano contratado, consumo, faturas e cadastro da consultoria."
+        voltar={testeEncerrado ? '/treinador' : undefined} />
       {conta.dados?.previa ? (
         <Alerta tom="atencao" titulo="Prévia" texto="Dados de demonstração. Os dados reais da sua assinatura aparecem aqui quando estiverem disponíveis." />
       ) : null}
-      {conta.carregando && !conta.dados ? <Esqueleto /> : null}
-      {conta.erro ? <ErroOuVazio erro={conta.erro} recarregar={conta.recarregar} /> : null}
-      {conta.dados ? (
+      {conta.carregando && !conta.dados && !semConta ? <Esqueleto /> : null}
+      {conta.erro && !semConta ? <MensagemErro texto={textoDoErro(conta.erro)} tentarDeNovo={conta.recarregar} erro={conta.erro} /> : null}
+      {conta.dados || semConta ? (
         <View onLayout={aoMedir} style={estilos.pagina}>
-          <LinhaDeColunas larga={largura >= LARGURA_DAS_DUAS_COLUNAS}
-            principal={<Secao id="assinatura"><CartaoAssinatura conta={conta.dados} /></Secao>}
+          <LinhaDeColunas larga={larga}
+            principal={<Secao id="assinatura"><SuaAssinatura conta={conta.dados ?? null} aoAtualizar={conta.recarregar} /></Secao>}
             apoio={<Secao id="consumo"><CartaoConsumo consumo={consumo.dados} erro={consumo.erro} recarregar={consumo.recarregar} /></Secao>} />
-          <LinhaDeColunas larga={largura >= LARGURA_DAS_DUAS_COLUNAS}
-            principal={<Secao id="faturas"><CartaoFaturas conta={conta.dados} aoAtualizar={conta.recarregar} /></Secao>}
-            apoio={<Secao id="cadastro"><CartaoCadastro conta={conta.dados} /></Secao>} />
+          <LinhaDeColunas larga={larga}
+            principal={<Secao id="faturas">{conta.dados ? <CartaoFaturas conta={conta.dados} aoAtualizar={conta.recarregar} /> : <SemContaAinda titulo="Faturas" />}</Secao>}
+            apoio={<Secao id="cadastro">{conta.dados ? <CartaoCadastro conta={conta.dados} /> : <SemContaAinda titulo="Cadastro" />}</Secao>} />
           <RolarAte secao={secaoPedida} pronto={pronto} />
         </View>
       ) : null}
@@ -97,14 +110,6 @@ function RolarAte({ secao, pronto }: { secao: SecaoDaConta | null; pronto: boole
     rolarAte([`conta-${secao}`]);
   }, [secao, pronto, rolarAte]);
   return null;
-}
-
-function ErroOuVazio({ erro, recarregar }: { erro: unknown; recarregar: () => void }) {
-  const naoEncontrada = erro instanceof ErroApi && erro.status === 404;
-  if (naoEncontrada) {
-    return <Vazio titulo="Conta ainda não disponível" texto="Os dados comerciais desta consultoria ainda não foram registrados." />;
-  }
-  return <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} erro={erro} />;
 }
 
 const estilos = StyleSheet.create({

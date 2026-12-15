@@ -20,7 +20,7 @@ import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { abrirPlano } from '../../dominio/permissoes';
 import { AtalhosDosBlocos, useBlocosRecolhiveis } from './BlocosDoPrescrito';
-import { atalhosDasRefeicoes, DietaDoPrescrito, PorMomento } from './DietaDoPrescrito';
+import { atalhosDasRefeicoes, atalhosDosMomentos, DietaDoPrescrito, PorMomento } from './DietaDoPrescrito';
 import { atalhosDosDias, blocosDosDias, DiasDoPrescrito } from './TreinoDoPrescrito';
 import { usePrescricaoDaEpoca } from './usePrescricaoDaEpoca';
 
@@ -68,8 +68,11 @@ export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
   const dieta = aba && aba !== 'treino' && versao ? dietaLida(versao.conteudo) : null;
   const secoes = aba === 'dieta' && dieta ? dietaDoPrescrito(dieta) : [];
   const estadoDosDias = useBlocosRecolhiveis(blocosDosDias(dias), versao?.id ?? '');
-  const refeicoes = atalhosDasRefeicoes(secoes);
+  const refeicoes = atalhosDasRefeicoes(secoes, curto);
   const estadoDasRefeicoes = useBlocosRecolhiveis(refeicoes.map((r) => r.chave), versao?.id ?? '');
+  // Suplementos e medicação: os momentos não recolhem; o estado só guarda o nó de cada um para o atalho.
+  const momentos = dieta && aba === 'suplementos' ? suplementosDoPrescrito(dieta) : dieta && aba === 'medicacao' ? medicacaoDoPrescrito(dieta) : [];
+  const estadoDosMomentos = useBlocosRecolhiveis([], `${versao?.id ?? ''}|${aba ?? ''}`);
   if (!aba) return null;
   const titulo = tituloDoPrescrito(atualizacao.enviadaEm);
   const contagem = (a: AbaDoPrescrito) => {
@@ -105,6 +108,9 @@ export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
           {refeicoes.length > 0 ? (
             <AtalhosDosBlocos atalhos={refeicoes} estado={estadoDasRefeicoes} margem={margem} rotuloDoGrupo="Ir para a refeição" recolher={{ genero: 'a', oQue: 'refeições' }} />
           ) : null}
+          {momentos.length > 1 ? (
+            <AtalhosDosBlocos atalhos={atalhosDosMomentos(momentos)} estado={estadoDosMomentos} margem={margem} rotuloDoGrupo="Ir para o momento" />
+          ) : null}
         </View>
         {!pastaId ? <Texto variante="suave">Esta atualização não tem pasta.</Texto> : null}
         {carga.erro ? <MensagemErro texto={textoDoErro(carga.erro)} erro={carga.erro} tentarDeNovo={carga.recarregar} /> : null}
@@ -113,8 +119,8 @@ export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
           ? `A pasta desta atualização não tinha ${SEM_PLANO[tipo]} no envio.` : `A pasta desta atualização não tem ${SEM_PLANO[tipo]}.`}</Texto> : null}
         {versao && aba === 'treino' ? <DiasDoPrescrito dias={dias} estado={estadoDosDias} margem={margem} /> : null}
         {dieta && aba === 'dieta' ? <DietaDoPrescrito secoes={secoes} aguaLitros={dieta.aguaLitros} estado={estadoDasRefeicoes} margem={margem} /> : null}
-        {dieta && aba === 'suplementos' ? <PorMomento grupos={suplementosDoPrescrito(dieta)} vazio="Nenhum suplemento na dieta publicada." /> : null}
-        {dieta && aba === 'medicacao' ? <PorMomento grupos={medicacaoDoPrescrito(dieta)} vazio="Nenhuma medicação ou ergogênico na dieta publicada." /> : null}
+        {dieta && aba === 'suplementos' ? <PorMomento grupos={momentos} estado={estadoDosMomentos} vazio="Nenhum suplemento na dieta publicada." /> : null}
+        {dieta && aba === 'medicacao' ? <PorMomento grupos={momentos} estado={estadoDosMomentos} vazio="Nenhuma medicação ou ergogênico na dieta publicada." /> : null}
       </View>
     </Cartao>
   );

@@ -1,15 +1,16 @@
-import { CreditCard, QrCode } from 'lucide-react-native';
+import { QrCode } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, StyleSheet, View, type TextStyle } from 'react-native';
 
+import { ErroApi } from '../../api/cliente';
 import { lerDetalhesAsaasMinhaConta } from '../../api/minhaContaAsaas';
-import { linkDePagamento } from '../../api/rotas';
 
 import type { CobrancaDaConta, ConsumoDoPlano, ItemDoConsumo, MinhaConta } from '../../api/tipos';
 import { calcularResumoAbatimentoSplit, type ResumoAbatimentoSplit } from '../../dominio/checkoutTransparente';
+import { oferecerPlanos } from '../../dominio/assinatura';
 import { avisoSemEmail, mailtoDoSuporte } from '../../dominio/emailDeEntrada';
 import { plataformaDoApp } from '../../dominio/financeiro';
-import { centavosParaTela, dataParaTela, dataHoraParaTela, moedaParaTela, SEM_DADO } from '../../dominio/formatos';
+import { centavosParaTela, dataCurta, dataParaTela, dataHoraParaTela, moedaParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
   competenciaParaTela,
   contatosOrdenados,
@@ -32,7 +33,6 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { abrirEmailDoSuporte } from '../../ui/abrirEmailDoSuporte';
-import { abrirPagamentoComAviso } from '../../ui/abrirPagamentoComAviso';
 import { useAviso } from '../../ui/Aviso';
 import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
@@ -45,6 +45,8 @@ import { Selo } from '../../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { BotaoPagarLinkExterno } from './BotaoPagarLinkExterno';
+import { CartaoAssinar } from './CartaoAssinar';
 import { FolhaPagamentoCentralAsaas } from './FolhaPagamentoCentralAsaas';
 
 /** Números na fonte do app com algarismos tabulares (14/12), nunca a mono do `numerico`. */
@@ -60,17 +62,39 @@ function Fato({ rotulo, valor }: { rotulo: string; valor: string | null | undefi
   );
 }
 
-/** Sua assinatura: plano e situação, valor, datas da contratação e os adicionais. */
-export function CartaoAssinatura({ conta }: { conta: MinhaConta }) {
+/** "Teste até 20/12" enquanto dura; "Seu teste terminou em 20/12" depois (o `vigenteAte` é o último dia valendo). */
+function textoDoTeste(c: MinhaConta['contratacao'], testeEncerrado: boolean): string | undefined {
+  if (testeEncerrado) return c.vigenteAte ? `Seu teste terminou em ${dataCurta(c.vigenteAte)}.` : 'Seu teste terminou.';
+  return c.situacaoComercial === 'TRIAL' && c.vigenteAte ? `Teste até ${dataCurta(c.vigenteAte)}.` : undefined;
+}
+
+/**
+ * Sua assinatura: plano e situação, valor, datas da contratação e os adicionais (quando a Minha conta existe) e, enquanto há
+ * teste ou ainda não há contratação (404), a escolha do plano (`CartaoAssinar`, logo abaixo, na mesma coluna).
+ */
+export function SuaAssinatura({ conta, aoAtualizar }: { conta: MinhaConta | null; aoAtualizar: () => void }) {
+  const { testeEncerrado } = useSessao();
+  const oferecer = oferecerPlanos({ situacaoComercial: conta?.contratacao.situacaoComercial, testeEncerrado, contaExiste: conta !== null });
+  return (
+    <View style={[estilos.coluna, estilos.cresce]}>
+      {conta ? <CartaoAssinatura conta={conta} testeEncerrado={testeEncerrado} semAdicionais={oferecer && (conta.contratacao.adicionais ?? []).length === 0} /> : null}
+      {oferecer ? <CartaoAssinar conta={conta} recarregarConta={aoAtualizar} /> : null}
+    </View>
+  );
+}
+
+function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: MinhaConta; testeEncerrado: boolean; semAdicionais: boolean }) {
   const c = conta.contratacao;
   const situacao = situacaoComercialParaTela(c.situacaoComercial);
   const adicionais = c.adicionais ?? [];
+  const teste = textoDoTeste(c, testeEncerrado);
   return (
     <Cartao titulo="Sua assinatura" preencher style={estilos.cresce}>
       <View style={estilos.planoESelo}>
         <Texto variante="titulo">{c.planoNome ?? SEM_DADO}</Texto>
         <Selo texto={situacao.texto} tipo={situacao.tipo} />
       </View>
+      {teste ? <Texto style={TABULAR}>{teste}</Texto> : null}
       {c.nomeInstancia ? <Texto variante="suave">{`Consultoria: ${c.nomeInstancia}`}</Texto> : null}
       <Texto variante="titulo" style={TABULAR}>{valorDaAssinatura(c.valor, c.periodicidade)}</Texto>
       <View style={estilos.fatos}>
@@ -79,16 +103,29 @@ export function CartaoAssinatura({ conta }: { conta: MinhaConta }) {
         <Fato rotulo="Início" valor={dataParaTela(c.inicio)} />
         <Fato rotulo="Vigente até" valor={c.vigenteAte ? dataParaTela(c.vigenteAte) : 'Sem data de término'} />
       </View>
-      <Divisor />
-      <View style={estilos.bloco}>
-        <Texto variante="secao" nivel={3}>Adicionais</Texto>
-        {adicionais.length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : adicionais.map((a) => (
-          <View key={a.nome} style={estilos.linhaEntre}>
-            <Texto>{a.nome}</Texto>
-            <Texto variante="suave" style={TABULAR}>{`Quantidade: ${a.quantidade}`}</Texto>
+      {semAdicionais ? null : (
+        <>
+          <Divisor />
+          <View style={estilos.bloco}>
+            <Texto variante="secao" nivel={3}>Adicionais</Texto>
+            {adicionais.length === 0 ? <Texto variante="suave">Nenhum adicional contratado.</Texto> : adicionais.map((a) => (
+              <View key={a.nome} style={estilos.linhaEntre}>
+                <Texto>{a.nome}</Texto>
+                <Texto variante="suave" style={TABULAR}>{`Quantidade: ${a.quantidade}`}</Texto>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </>
+      )}
+    </Cartao>
+  );
+}
+
+/** Seção sem os dados comerciais ainda (404: consultoria em teste, antes de assinar). */
+export function SemContaAinda({ titulo }: { titulo: string }) {
+  return (
+    <Cartao titulo={titulo} preencher style={estilos.cresce}>
+      <Vazio titulo="Conta ainda não disponível" texto="Os dados comerciais aparecem aqui depois que você assinar um plano, em Sua assinatura." />
     </Cartao>
   );
 }
@@ -124,7 +161,9 @@ export function CartaoConsumo({ consumo, erro, recarregar }: { consumo: ConsumoD
   return (
     <Cartao titulo="Consumo do plano" preencher style={estilos.cresce}
       rodape={consumo ? <Texto variante="suave" style={TABULAR}>{`Atualizado em ${dataHoraParaTela(consumo.consultadoEm)}`}</Texto> : undefined}>
-      {erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} erro={erro} />
+      {/* 404: sem contratação ainda não há consumo a mostrar (não é erro). */}
+      {erro instanceof ErroApi && erro.status === 404 ? <Texto variante="suave">O consumo aparece aqui depois que você assinar um plano.</Texto>
+        : erro ? <MensagemErro texto={textoDoErro(erro)} tentarDeNovo={recarregar} erro={erro} />
         : !consumo ? <Esqueleto />
           : consumo.itens.map((i, n) => (
             <View key={i.codigo} style={estilos.bloco}>
@@ -134,22 +173,6 @@ export function CartaoConsumo({ consumo, erro, recarregar }: { consumo: ConsumoD
           ))}
     </Cartao>
   );
-}
-
-/**
- * "Pagar" (provedor da Central sem checkout no app) pede à API o link do checkout e abre fora do app, só https, sem token nem
- * cookie. A baixa só acontece quando a Central confirma o pagamento: a lista atualiza ao abrir a tela de novo.
- */
-function BotaoPagarLinkExterno({ cobrancaId }: { cobrancaId: string }) {
-  const { avisar } = useAviso();
-  const [abrindo, setAbrindo] = useState(false);
-  const pagar = () => {
-    setAbrindo(true);
-    abrirPagamentoComAviso(() => linkDePagamento(cobrancaId), avisar, 'Pagar')
-      .catch((erro: unknown) => avisar(textoDoErro(erro), 'perigo'))
-      .finally(() => setAbrindo(false));
-  };
-  return <Botao rotulo="Pagar" Icone={CreditCard} tipo="secundario" tamanho="pequeno" carregando={abrindo} aoTocar={pagar} />;
 }
 
 function BlocoDoSplit({ resumo }: { resumo: ResumoAbatimentoSplit }) {
@@ -222,7 +245,7 @@ export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta; aoAtu
   if (faturas.some(pagavel)) {
     colunas.push({
       chave: 'acoes', titulo: 'Ações', acao: true, largura: 150, render: (c) => !pagavel(c) ? null : noApp
-        ? <Botao rotulo="Pagar no app" Icone={QrCode} tipo="secundario" tamanho="pequeno" aoTocar={() => setCobrancaCheckout(c)} />
+        ? <Botao rotulo="Pagar no app" Icone={QrCode} tipo="secundario" aoTocar={() => setCobrancaCheckout(c)} />
         : <BotaoPagarLinkExterno cobrancaId={c.id} />,
     });
   }
@@ -298,6 +321,7 @@ export function CartaoCadastro({ conta }: { conta: MinhaConta }) {
 
 const estilos = StyleSheet.create({
   cresce: { flexGrow: 1 },
+  coluna: { gap: espaco(3) },
   bloco: { gap: espaco(1) },
   fato: { gap: 2, minWidth: 120 },
   fatos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(4), rowGap: espaco(1.5) },

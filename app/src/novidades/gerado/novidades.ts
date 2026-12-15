@@ -3,6 +3,24 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-alimento-aberto-em-colunas",
+    "data": "2026-12-14",
+    "titulo": "Alimento aberto na dieta mais organizado",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de dieta, o alimento aberto ganhou duas colunas: a quantidade com a medida caseira de um lado e os substitutos do outro.",
+    "corpo": "Ao abrir um alimento no editor de dieta, tudo fica num bloco só, sem espaços vazios no meio da tela.\n\n- O botão \"Trocar\" fica ao lado do nome do alimento.\n- A medida caseira aparece na mesma linha da quantidade, como \"1 concha (100 g)\".\n- Cada substituto ocupa uma linha curta, com a quantidade logo depois do nome.\n- A janela \"Medida caseira\" mostra as medidas cadastradas na Biblioteca e o que o aluno vai ver enquanto você digita.",
+    "prs": [
+      284
+    ]
+  },
+  {
     "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
     "data": "2026-12-14",
     "titulo": "Textos das novidades com aspas aparecem sem barras",
@@ -182,6 +200,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-ver-como-igual-ao-celular",
+    "data": "2026-12-14",
+    "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.",
+    "corpo": "A prévia passou a usar as telas do próprio aluno.\n\n- Treino: a lista das divisões, o dia (com \"Começar treino\", equipamentos e outras datas) e cada exercício, com \"Próximo\" e \"Lista do dia\".\n- Dieta: a água de hoje, as orientações, a lista de compras e as refeições.\n- O que registra alguma coisa (marcar série, copo de água, descanso, concluir o treino) aparece desabilitado e diz por quê. Dá para andar entre as telas à vontade.",
     "prs": []
   },
   {
