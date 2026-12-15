@@ -135,6 +135,9 @@ public class ListaDeEspera {
             return null;
         }
         String digitos = bruto.replaceAll("\\D", "");
+        if (bruto.strip().startsWith("+") && !digitos.startsWith("55")) {
+            return null; // só Brasil (CHECK da coluna): o "+" de outro país não ganha o 55
+        }
         if (digitos.length() == 10 || digitos.length() == 11) {
             digitos = "55" + digitos;
         }

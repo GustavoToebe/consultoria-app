@@ -2,7 +2,6 @@ import { Check, FileText, Merge } from 'lucide-react-native';
 import { useState, type ReactNode, type Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { mascaraTelefone } from '../../dominio/cadastroDoAluno';
 import { normalizarDieta } from '../../dominio/dieta';
 import { normalizarTreino } from '../../dominio/editorTreino';
 import { dataParaTela, numeroParaTela, SEM_DADO } from '../../dominio/formatos';
@@ -30,6 +29,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { coresDoDesabilitado } from '../../ui/desabilitado';
 import { Alerta } from '../../ui/Estados';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
@@ -217,8 +217,8 @@ export function AlunoParaConferir({ grupo, grupos, duvidas, numero, pode, confer
                 keyboardType="email-address" autoCapitalize="none" autoComplete="off" spellCheck={false} />
             </View>
             <View style={estilos.campo}>
-              <Campo rotulo="WhatsApp (opcional)" valor={valores.telefone} aoMudar={(t) => mudar('telefone', mascaraTelefone(t))} erro={erros.telefone}
-                rotuloAcessivel={`WhatsApp de ${nome}`} keyboardType="phone-pad" />
+              <CampoDeTelefone rotulo="WhatsApp (opcional)" valor={valores.telefone} aoMudar={(t) => mudar('telefone', t)} erro={erros.telefone}
+                rotuloAcessivel={`WhatsApp de ${nome}`} rotuloDoPais={`País do WhatsApp de ${nome}`} autoComplete="off" />
             </View>
           </View>
           {travado && grupo.origemDoNome === 'NOME_DO_ARQUIVO' && !mudancas ? (

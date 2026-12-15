@@ -46,6 +46,13 @@ describe('linkParaFalarComOTreinador', () => {
     expect(linkParaFalarComOTreinador('4533334444')).toBe('https://wa.me/554533334444');
   });
 
+  it('número de outro país (+DDI nacional) vai com o DDI, sem o 55; o contato o aceita', () => {
+    expect(linkParaFalarComOTreinador('+351 912345678')).toBe('https://wa.me/351912345678');
+    expect(linkParaFalarComOTreinador('+595 981234567', 'Oi')).toBe('https://wa.me/595981234567?text=Oi');
+    expect(problemasDoContato({ ...vazio, whatsapp: '+351 912345678' })).toEqual({});
+    expect(problemasDoContato({ ...vazio, whatsapp: '+351 12' }).whatsapp).toBeDefined();
+  });
+
   it('sem número válido não há link', () => {
     expect(linkParaFalarComOTreinador(null)).toBeNull();
     expect(linkParaFalarComOTreinador(undefined)).toBeNull();

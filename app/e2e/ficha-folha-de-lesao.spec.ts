@@ -115,8 +115,9 @@ for (const largura of [390, 1280]) {
       await expect(dica).toBeVisible();
       expect(await fim.getAttribute('aria-describedby')).toBe(await dica.getAttribute('id'));
       await expect(folha.getByRole('button', { name: 'Usar hoje no Fim' })).toHaveCount(0);
-      // Privacidade da lesão inteira no topo, acima da região; a linha de cadeado dos cuidados saiu.
-      const privacidade = folha.getByText('Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê', { exact: true });
+      // Privacidade da lesão inteira no topo, acima da região, no SeloDePrivacidade (o resto no ⓘ); a linha de cadeado dos cuidados saiu.
+      await expect(folha.getByRole('button', { name: 'Dado de saúde' })).toBeVisible();
+      const privacidade = folha.getByText('Dado de saúde', { exact: true });
       await expect(privacidade).toBeVisible();
       expect((await caixa(privacidade)).y).toBeLessThan((await caixa(regioes.first())).y);
       await expect(folha.getByText('Só a equipe com acesso a dados sensíveis vê. Não aparece para o aluno.')).toHaveCount(0);
@@ -289,7 +290,7 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByLabel('Cuidados no treino (opcional)')).toHaveValue('Evitar desenvolvimento acima da cabeça.');
       await expect(folha.getByLabel('Início (opcional)')).toHaveValue('01/03/2026');
       await expect(folha.getByLabel('Fim (opcional)')).toHaveValue('15/05/2026');
-      await expect(folha.getByText('Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Dado de saúde', { exact: true })).toBeVisible();
       // Mudar o fim e sair de Recuperada: volta ao gravado, apagado mas visível.
       await folha.getByLabel('Fim (opcional)').fill('20/05/2026');
       await folha.getByRole('radio', { name: 'Ativa' }).click();

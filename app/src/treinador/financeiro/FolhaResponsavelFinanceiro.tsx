@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { salvarResponsavelFinanceiro, type ResponsavelFinanceiro } from '../../api/financeiroResponsavel';
-import { mascaraCpf, mascaraTelefone } from '../../dominio/cadastroDoAluno';
+import { mascaraCpf } from '../../dominio/cadastroDoAluno';
 import {
   AJUDA_DO_RESPONSAVEL, corpoDoResponsavel, errosDoResponsavel, formDoResponsavel, houveMudanca, LIMITES_DO_RESPONSAVEL, temResponsavel,
   traduzirErroDoResponsavel, type CampoDoResponsavel, type ErrosDoResponsavel, type FormDoResponsavel,
@@ -10,6 +10,7 @@ import {
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { Alerta } from '../../ui/Estados';
 import { focarPrimeiroComErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
@@ -39,8 +40,9 @@ export function FolhaResponsavelFinanceiro({ alunoId, responsavel, veCpf, aoFech
   const [doServidor, setDoServidor] = useState<ErrosDoResponsavel>({});
   const [geral, setGeral] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const refTelefone = useRef<TextInput>(null);
   const refs = {
-    nome: useRef<TextInput>(null), parentesco: useRef<TextInput>(null), telefone: useRef<TextInput>(null),
+    nome: useRef<TextInput>(null), parentesco: useRef<TextInput>(null), telefone: refTelefone,
     email: useRef<TextInput>(null), cpf: useRef<TextInput>(null),
   };
 
@@ -103,10 +105,10 @@ export function FolhaResponsavelFinanceiro({ alunoId, responsavel, veCpf, aoFech
         {geral ? <View aria-live="assertive"><Alerta tom="perigo" texto={geral} /></View> : null}
         {campo('nome', 'Nome', { maxLength: LIMITES_DO_RESPONSAVEL.nome, autoComplete: 'off', autoCapitalize: 'words' })}
         {campo('parentesco', 'Parentesco (opcional)', { maxLength: LIMITES_DO_RESPONSAVEL.parentesco, autoComplete: 'off', ajuda: 'Por exemplo: mãe, pai, cônjuge.' })}
-        {campo('telefone', 'Telefone (opcional)', {
-          aoMudar: (t) => mudar('telefone', mascaraTelefone(t)), keyboardType: 'phone-pad', inputMode: 'tel', autoComplete: 'off', maxLength: 15, numerico: true,
-          ajuda: 'Com DDD. O WhatsApp do lembrete abre com este número.',
-        })}
+        {/* O país fica à esquerda (o valor gravado leva o DDI de fora); sem `numerico` nem teto de 15, que cortariam o "+". */}
+        <CampoDeTelefone ref={refTelefone} rotulo="Telefone (opcional)" valor={form.telefone} erro={erroDe('telefone')} editable={!enviando}
+          aoMudar={(t) => mudar('telefone', t)} onBlur={() => sair('telefone')} autoComplete="off"
+          ajuda="Brasil com DDD; de outro país, escolha a bandeira. O WhatsApp do lembrete abre com este número." />
         {campo('email', 'E-mail (opcional)', {
           keyboardType: 'email-address', inputMode: 'email', autoCapitalize: 'none', autoCorrect: false, spellCheck: false, autoComplete: 'off', maxLength: LIMITES_DO_RESPONSAVEL.email,
           ajuda: 'Os lembretes por e-mail vão para este endereço.',

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { colunasEstaveis } from './alturasDeColunas';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
-import { conferirVaosEntreCartoes } from './layoutEstavel';
+import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
@@ -11,14 +11,19 @@ import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/
  * Aparência e preferências, "Navegador e app" (15/12, `docs/planos/configuracoes-tres-telas-15-12.md`, lote A): as barras de
  * rolagem e o "Instalar o app" num cartão só (sem a linha própria de largura toda), o estado instalado sem mudar a altura
  * do cartão e as colunas terminando juntas sem cartão com área vazia dentro, nas cinco resoluções do teste-guarda, com o
- * app instalado e não instalado. O Playwright não instala PWA: o `beforeinstallprompt` é disparado à mão e o "instalado"
- * é o `navigator.standalone` do Safari. API simulada, só dados fictícios.
+ * app nos três estados do "Instalar o app" (15/12, depois do #342: a seção sumia quando o navegador não oferecia o clique
+ * único, como o Chrome com o app já instalado e aberto numa aba): `prompt` (clique único), `instalado` e `menu` (sem o
+ * `beforeinstallprompt`: os passos do menu do navegador). O Playwright não instala PWA: o `beforeinstallprompt` é disparado
+ * à mão e o "instalado" é o `navigator.standalone` do Safari. API simulada, só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const cartao = (page: Page) => page.getByTestId('preferencias-navegador');
 
-async function abrir(page: Page, largura: number, altura: number, instalado: boolean) {
+type EstadoDoInstalar = 'prompt' | 'instalado' | 'menu';
+
+async function abrir(page: Page, largura: number, altura: number, estado: EstadoDoInstalar) {
+  const instalado = estado === 'instalado';
   await page.setViewportSize({ width: largura, height: altura });
   if (instalado) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true, configurable: true }));
   const { errosDaPagina } = await simularApi(page, {
@@ -29,7 +34,7 @@ async function abrir(page: Page, largura: number, altura: number, instalado: boo
   });
   await page.goto('/treinador/ajustes');
   await expect(page.getByRole('heading', { name: 'Aparência e preferências', level: 1 })).toBeVisible();
-  if (!instalado) {
+  if (estado === 'prompt') {
     await page.evaluate(() => {
       const evento = new Event('beforeinstallprompt', { cancelable: true });
       Object.assign(evento, { prompt: () => Promise.resolve(), userChoice: Promise.resolve({ outcome: 'accepted' }) });
@@ -41,41 +46,61 @@ async function abrir(page: Page, largura: number, altura: number, instalado: boo
   return errosDaPagina;
 }
 
-for (const r of RESOLUCOES) for (const instalado of [false, true]) {
-  test(`${r.nome}, ${instalado ? 'instalado' : 'não instalado'}: "Navegador e app" nas colunas, vão padrão e sem área vazia nos cartões`, async ({ page }) => {
-    const errosDaPagina = await abrir(page, r.largura, r.altura, instalado);
+/**
+ * Diferença máxima entre o fim da coluna mais alta e o da mais curta (15/12, item 2 do pedido: ordem fixa por faixa,
+ * `ORDEM_POR_COLUNAS`). Até 1920 a ordem fecha em até 24. Em três colunas nenhuma ordem chega lá: o Tema (~934) é um terço
+ * da altura sozinho e a Leitura (~650) só entra com o Navegador ou com o Layout; a sobra (~70 em 2560, ~55 em 3440) fica no
+ * fim da mais curta, sem espalhar nem esticar cartão. O teto aqui segura que não piore.
+ */
+const DIFERENCA_MAXIMA: Record<number, number> = { 1280: 24, 1366: 24, 1920: 24, 2560: 80, 3440: 64 };
+
+for (const r of RESOLUCOES) for (const estado of ['prompt', 'instalado', 'menu'] as const) {
+  test(`${r.nome}, ${estado}: "Navegador e app" com o "Instalar o app", colunas próximas, vão padrão, estável e sem área vazia`, async ({ page }) => {
+    const errosDaPagina = await abrir(page, r.largura, r.altura, estado);
     const navegador = cartao(page);
     await expect(navegador.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
     await expect(navegador.getByRole('switch', { name: 'Barras de rolagem escuras' })).toBeVisible();
-    await expect(navegador.getByText('Abre pelo ícone, em janela própria, sem a barra do navegador.')).toBeVisible();
-    if (instalado) {
+    if (estado === 'menu') {
+      await expect(navegador.getByText('Abra o menu do navegador (⋮ ou ⋯).')).toBeVisible();
+      await expect(navegador.getByRole('button', { name: 'Instalar app' })).toHaveCount(0);
+      await expect(navegador.getByText('App instalado neste aparelho', { exact: true })).toHaveCount(0);
+    } else {
+      await expect(navegador.getByText('Abre pelo ícone, em janela própria, sem a barra do navegador.')).toBeVisible();
+    }
+    if (estado === 'instalado') {
       await expect(navegador.getByText('App instalado neste aparelho', { exact: true })).toBeVisible();
       await expect(navegador.getByRole('button', { name: 'Instalar app' })).toHaveCount(0);
-    } else {
+    } else if (estado === 'prompt') {
       await expect(navegador.getByRole('button', { name: 'Instalar app' })).toBeVisible();
     }
     // Sem a linha própria de largura toda: o cartão de antes não existe e o "Navegador e app" tem a largura de uma coluna.
     await expect(page.getByTestId('cartao-instalar-pwa')).toHaveCount(0);
+    await esperarAssentar(page, 'preferencias-', 6);
     const colunas = await colunasEstaveis(page, 'preferencias');
     const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
     test.info().annotations.push({ type: 'colunas', description: resumo });
     expect(colunas.length, resumo).toBeGreaterThan(1);
-    // Em três colunas, "Navegador e app" na do meio, logo embaixo de Leitura.
-    if (colunas.length === 3) expect(colunas[1].pecas.slice(0, 2), resumo).toEqual(['leitura', 'navegador']);
+    // Três colunas: na larga (2560) o Navegador fica embaixo da Leitura; na ultralarga (3440), no topo da última coluna.
+    if (colunas.length === 3) expect(colunas[r.largura >= 3440 ? 2 : 1].pecas[r.largura >= 3440 ? 0 : 1], resumo).toBe('navegador');
+    const fins = colunas.map((c) => c.fim);
+    expect(Math.max(...fins) - Math.min(...fins), `diferença entre o fim das colunas · ${resumo}`).toBeLessThanOrEqual(DIFERENCA_MAXIMA[r.largura]);
     const larguraDaColuna = (await page.getByTestId('preferencias-tema').boundingBox())!.width;
     expect(Math.abs((await navegador.boundingBox())!.width - larguraDaColuna)).toBeLessThan(2);
     // 15/12 (regra do Gustavo, trocada): o vão padrão entre os cartões; a diferença entre as colunas fica no fim da mais curta ...
     await conferirVaosEntreCartoes(page, 'preferencias-', 16);
     expect(await medirColunasQueAcabamCedo(page), resumo).toEqual([]);
-    // ... e nenhum cartão esticado com área vazia dentro.
+    // ... e nenhum cartão esticado com área vazia dentro, nada se mexe parado e nada rola na horizontal.
     const vazio = await maiorVazioNosCartoes(page, '[data-testid^="preferencias-"] [data-testid="cartao"]');
     expect(vazio.vazio, `vazio dentro de "${vazio.cartao}" · ${resumo}`).toBeLessThan(VAZIO_MAXIMO_NO_CARTAO);
+    await conferirLayoutEstavel(page, 'preferencias-');
+    expect(await page.evaluate(() => [...document.querySelectorAll('div')].some((d) => d.scrollWidth > d.clientWidth + 1
+      && ['auto', 'scroll'].includes(getComputedStyle(d).overflowX)) || document.documentElement.scrollWidth > window.innerWidth), 'rolagem horizontal').toBe(false);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
 test('1280: instalar troca o botão por "✓ App instalado neste aparelho" sem mudar a altura do cartão', async ({ page }) => {
-  const errosDaPagina = await abrir(page, 1280, 720, false);
+  const errosDaPagina = await abrir(page, 1280, 720, 'prompt');
   await colunasEstaveis(page, 'preferencias');
   const antes = (await cartao(page).boundingBox())!.height;
   await cartao(page).getByRole('button', { name: 'Instalar app' }).click();

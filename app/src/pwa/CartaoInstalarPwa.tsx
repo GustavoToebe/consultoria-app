@@ -1,6 +1,6 @@
-import { AppWindow, Check, Download, FolderOpen, RefreshCw, Share, ShieldCheck, Smartphone, SquarePlus } from 'lucide-react-native';
+import { AppWindow, Check, Download, Ellipsis, FolderOpen, Globe, RefreshCw, Share, ShieldCheck, Smartphone, SquarePlus } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { configuracaoPublica } from '../api/rotas';
 import {
@@ -50,6 +50,17 @@ const ITENS: Record<Exclude<ComoInstalar['tipo'], 'nada'>, readonly ItemComIcone
     { icone: ShieldCheck, texto: 'Se o Android pedir, permita instalar apps desta fonte.' },
   ],
 };
+
+/**
+ * Seção de Aparência e preferências quando o navegador não oferece o clique único (15/12): o Chrome sem o
+ * `beforeinstallprompt` (já instalado e aberto numa aba, ou ainda sem os critérios dele), o Firefox e os outros. Os passos do
+ * menu do próprio navegador, sem prometer o que ele talvez não tenha.
+ */
+const ITENS_DO_MENU_DO_NAVEGADOR: readonly ItemComIcone[] = [
+  { icone: Ellipsis, texto: 'Abra o menu do navegador (⋮ ou ⋯).' },
+  { icone: SquarePlus, texto: 'Escolha "Instalar" ou "Adicionar à tela inicial". Já instalado, o menu mostra "Abrir no app".' },
+  { icone: Globe, texto: 'Sem a opção no menu, use o Chrome ou o Edge para instalar.' },
+];
 
 const AVISO_INSTALADO = 'App instalado ✓';
 const FALHA_AO_ABRIR_APK = 'Não foi possível abrir o download. Tente de novo.';
@@ -157,14 +168,14 @@ export function CartaoInstalarPwa({ onde = 'preferencias' }: { onde?: 'preferenc
 
 /**
  * "Instalar o app" dentro do cartão "Navegador e app" de Aparência e preferências (15/12; antes, um cartão próprio na
- * largura toda). Mesma lista e mesmos botões do cartão; já instalado, a lista do clique único e "✓ App instalado neste
- * aparelho" no lugar do botão, na altura dele (o cartão não muda de tamanho ao instalar). Navegador sem instalação (ex.:
- * Firefox) e o app nativo: nada.
+ * largura toda). Sempre aparece na web (15/12, pedido do Gustavo: com o app já instalado e aberto numa aba, o Chrome não
+ * manda o `beforeinstallprompt` e a seção sumia): com o clique único, a lista e "Instalar app"; já instalado, a mesma lista e
+ * "✓ App instalado neste aparelho" no lugar do botão, na altura dele; no Safari, os passos do menu dele; sem nada disso, os
+ * passos do menu do navegador. No app nativo: nada.
  */
 /** Se a `SecaoInstalarApp` mostra algo aqui (quem monta o cartão decide se a linha existe, sem deixar um divisor solto). */
 export function useTemSecaoInstalarApp(): boolean {
-  const { como } = useComoInstalar();
-  return useEstadoPwa().instalado || como.tipo !== 'nada';
+  return Platform.OS === 'web';
 }
 
 export function SecaoInstalarApp() {
@@ -173,12 +184,12 @@ export function SecaoInstalarApp() {
   const { avisar } = useAviso();
   const { cores } = useTema();
   useAvisoDeAppInstalado();
-  if (!instalado && como.tipo === 'nada') return null;
-  const tipo = instalado || como.tipo === 'nada' ? 'prompt' : como.tipo;
+  if (Platform.OS !== 'web') return null;
+  const itens = instalado ? ITENS.prompt : como.tipo === 'nada' ? ITENS_DO_MENU_DO_NAVEGADOR : ITENS[como.tipo];
   return (
     <View testID="secao-instalar-app" style={estilos.secao}>
       <Texto variante="secao" nivel={3}>Instalar o app</Texto>
-      <ListaComIcones itens={ITENS[tipo]} />
+      <ListaComIcones itens={itens} />
       {instalado ? (
         <View style={estilos.instalado}>
           <Check size={18} color={cores.sucesso} strokeWidth={2.5} aria-hidden />
