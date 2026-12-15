@@ -14,9 +14,9 @@ import { textoDoErro } from '../ui/erros';
 import { GradeDeIndicadores } from '../ui/GradeDeIndicadores';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { normalizarTreino } from '../dominio/editorTreino';
 import { daSemana } from '../dominio/semanasDoTreino';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 export interface AcompanhamentoDoAluno {
   alunoId: string;
@@ -36,7 +36,7 @@ export function useAcompanhamentoDoAluno(alunoId: string, geracao = 0) {
   const { pode } = useSessao();
   const lerRegistros = pode('REGISTRO_LER');
   const hoje = hojeIso();
-  const carga = useCarregar(`acompanhamento:${alunoId}:${hoje}:${lerRegistros}:${geracao}`, async (): Promise<AcompanhamentoDoAluno> => {
+  const carga = useCarregarDaFicha(`acompanhamento:${alunoId}:${hoje}:${lerRegistros}:${geracao}`, async (): Promise<AcompanhamentoDoAluno> => {
     const [{ pasta }, pastas] = await Promise.all([pastaVigenteDoAluno(alunoId), listarPastas(alunoId)]);
     if (!lerRegistros) return { alunoId, pasta, pastas, frequencia: null };
     const plano = planejarFrequencia(hoje, pasta);
@@ -68,7 +68,7 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
   const vigente = dados?.pasta ?? null;
   const hoje = hojeIso();
   // Sem permissão, sem o resumo da ficha (o erro dele já aparece aqui) ou sem pasta vigente, nada a buscar.
-  const mob = useCarregar(
+  const mob = useCarregarDaFicha(
     comMobilidade && vigente && !erro ? `mobilidade-feita:${alunoId}:${vigente.id}:${hoje}` : null,
     async () => {
       const planos = await listarPlanos('mobilidade', alunoId);
@@ -78,7 +78,7 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
       return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate) };
     },
   );
-  const prev = useCarregar(
+  const prev = useCarregarDaFicha(
     pode('TREINO_LER') && vigente && !erro ? `treinos-previstos:${alunoId}:${vigente.id}` : null,
     async () => {
       const ativo = (await listarPlanos('treino', alunoId)).find((p) => p.pastaId === vigente?.id && p.ativo && p.versaoPublicada > 0);

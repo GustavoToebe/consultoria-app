@@ -379,7 +379,9 @@ test('PDF: o gráfico (svg em <img>) decodifica, aparece na impressão em tema c
     window.print = () => { (window as unknown as { __impressoes: number }).__impressoes += 1; };
   }, TREINADOR.id);
   const errosNoConsole: string[] = [];
-  const foraDoCartao = /\/api\/alunos\/[^/]+\/(pastas|pesos|foto-perfil)$/;
+  // Fora do cartão: o que a ficha busca para as outras abas (o pré-carregamento do texto D, 15/12, pede também as lesões e
+  // as anamneses da aba Ficha do aluno), que esta API falsa não responde.
+  const foraDoCartao = /\/api\/alunos\/[^/]+\/(pastas|pesos|foto-perfil|lesoes|anamneses)$/;
   page.on('console', (m) => {
     if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && foraDoCartao.test(m.location().url))) {
       errosNoConsole.push(`${m.text()} @ ${m.location().url}`);

@@ -86,4 +86,36 @@ describe('useCarregarDaSessao (voltar à lista)', () => {
     expect(lidos[0]).toEqual({ dados: undefined, carregando: true });
     expect(lidos.at(-1)).toEqual({ dados: ['nova'], carregando: false });
   });
+
+  it('recarregar vai à rede mesmo dentro da validade (depois de salvar) e grava o novo', async () => {
+    gravarNaSessao('dentro', ['guardada']);
+    const buscar = jest.fn().mockResolvedValue(['do servidor']);
+    let recarregar = () => undefined as void;
+    let dados: string[] | undefined;
+    function Cartao() {
+      const c = useCarregarDaSessao<string[]>('dentro', buscar, { validade: 60_000 });
+      recarregar = c.recarregar;
+      dados = c.dados;
+      return null;
+    }
+    await Renderer.act(async () => { montadas.push(Renderer.create(<Cartao />)); await proximaTarefa(); });
+    expect(buscar).not.toHaveBeenCalled();
+    expect(dados).toEqual(['guardada']);
+    await Renderer.act(async () => { recarregar(); await proximaTarefa(); });
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(dados).toEqual(['do servidor']);
+    expect(lerDaSessao('dentro')).toEqual(['do servidor']);
+  });
+
+  it('usar: false é o useCarregar puro (o cartão no app do aluno): nem lê nem grava o cache', async () => {
+    gravarNaSessao('aluno', ['de outra conta']);
+    let dados: string[] | undefined;
+    function Cartao() {
+      dados = useCarregarDaSessao<string[]>('aluno', () => Promise.resolve(['minha']), { usar: false }).dados;
+      return null;
+    }
+    await Renderer.act(async () => { montadas.push(Renderer.create(<Cartao />)); await proximaTarefa(); });
+    expect(dados).toEqual(['minha']);
+    expect(lerDaSessao('aluno')).toEqual(['de outra conta']);
+  });
 });

@@ -1,7 +1,7 @@
 import { useSessao } from '../../../sessao/SessaoProvider';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, UserCheck, UserMinus } from 'lucide-react-native';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, StyleSheet, View } from 'react-native';
 
 import { aluno as buscarAluno, alterarSituacaoAluno, consultoria as buscarConsultoria } from '../../../api/rotas';
@@ -49,7 +49,11 @@ import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
 import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
-import { useCarregar } from '../../../ui/useCarregar';
+import { useRolagem } from '../../../ui/RolagemComTopo';
+import { esquecerDaSessao } from '../../../ui/cacheDaSessao';
+import { useCarregarDaFicha } from '../../../treinador/cacheDaFicha';
+import { ORDEM_DO_PRE_CARREGAMENTO, preCarregarBlocosDaFicha } from '../../../treinador/preCarregarDaFicha';
+import { chaveDoAluno } from '../../../treinador/plano/cacheDosPlanos';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
 
 /**
@@ -61,6 +65,9 @@ import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
  * `?secao=trocas` (as trocas do Início) faz o mesmo com o cartão das trocas, na aba Acompanhamento.
  * Ações raras (inativar, exportar, anonimizar) ficam no menu ⋯ do cabeçalho, fora das abas.
  */
+/** Quanto a aba aberta espera antes de pré-carregar as outras (a dela vai primeiro na rede). */
+const ESPERA_DO_PRE_CARREGAMENTO = 800;
+
 export default function FichaAluno() {
   const { id, pastaId, editar, aba: abaPedida, secao, gerarContrato, contratacaoId, contrato: contratoPedido } = useLocalSearchParams<{
     id: string; pastaId?: string; editar?: string; aba?: string; secao?: string; gerarContrato?: string; contratacaoId?: string; contrato?: string;
@@ -71,16 +78,22 @@ export default function FichaAluno() {
   const visiveis = abasVisiveis(contexto);
   // `?editar=1` e `?pastaId=` mandam na aba até saírem do endereço (quem os consome grava a aba junto, para não voltar ao Resumo).
   const aba: AbaDaFicha = abaParaEditar(editar) ?? abaParaPasta(pastaId) ?? abaDaUrl(abaPedida, visiveis);
-  const { dados: alunoDaApi, erro, carregando, recarregar, definir } = useCarregar(id ?? null, (i) => buscarAluno(i));
+  // O aluno pelo cache da ficha (texto D, 15/12; a mesma chave dos editores do plano): voltar à ficha mostra na hora.
+  const { dados: alunoDaApi, erro, carregando, recarregar, definir } = useCarregarDaFicha(id ? chaveDoAluno(id) : null, () => buscarAluno(id!));
   // Sem `FINANCEIRO_LER` o atraso não aparece: o `ATRASO` vira `MANUAL` aqui, antes de qualquer cartão, selo ou ação.
   const veFinanceiro = pode('FINANCEIRO_LER');
   const aluno = useMemo(() => (alunoDaApi ? comMotivoVisivel(alunoDaApi, veFinanceiro) : alunoDaApi), [alunoDaApi, veFinanceiro]);
   // Ciclo padrão da consultoria (V009). Quem não pode ler a consultoria fica só com o do aluno.
   // A meta do peso padrão vem na mesma resposta: os Dados do aluno dizem qual é o "Padrão da consultoria" (texto B, 14/12).
-  const daConsultoria = useCarregar('consultoria-ciclo', () => buscarConsultoria().then((c) => ({ dias: c.diasAtualizacaoPadrao ?? null, meta: c.metaDoPeso ?? null }), () => null)).dados ?? null;
+  const daConsultoria = useCarregarDaFicha('consultoria-ciclo', () => buscarConsultoria().then((c) => ({ dias: c.diasAtualizacaoPadrao ?? null, meta: c.metaDoPeso ?? null }), () => null)).dados ?? null;
   const padrao = daConsultoria?.dias ?? null;
   // Finalizar uma pasta ou aplicar uma alteração da anamnese pode gravar peso: o cartão de peso é remontado para buscar de novo.
-  const [geracaoPeso, setGeracaoPeso] = useState(0);
+  const [geracaoPeso, setGeracaoPesoNoEstado] = useState(0);
+  // O peso novo vale também para o guardado da ficha: sem esquecer, o cartão remontado leria o de antes (cache, 15/12).
+  const setGeracaoPeso = (mudar: (g: number) => number) => {
+    if (id) esquecerDaSessao(`peso:${id}`);
+    setGeracaoPesoNoEstado(mudar);
+  };
   // Mudou alguma pasta (aqui ou pelo resumo): resumo, frequência e lista de pastas buscam de novo.
   const [geracaoPastas, setGeracaoPastas] = useState(0);
   const mudouPastas = () => setGeracaoPastas((g) => g + 1);
@@ -148,6 +161,19 @@ export default function FichaAluno() {
       depoisDeFecharAsFolhas(() => router.setParams({ aba: valor }));
     });
   };
+  // Texto D (15/12): com a aba aberta assentada, as outras vêm para o cache da ficha (Planos e Acompanhamento primeiro); a
+  // troca mostra na hora. A permissão e as abas de agora ficam numa ref: o efeito só recomeça ao trocar de aluno ou de aba.
+  const paraPreCarregar = useRef({ visiveis, contexto, pode });
+  useEffect(() => { paraPreCarregar.current = { visiveis, contexto, pode }; });
+  const alunoCarregado = aluno?.id ?? null;
+  useEffect(() => {
+    if (!alunoCarregado) return;
+    const relogio = setTimeout(() => {
+      const { visiveis: abas, contexto: ctx, pode: podeAgora } = paraPreCarregar.current;
+      for (const t of ORDEM_DO_PRE_CARREGAMENTO) if (t !== aba && abas.includes(t)) preCarregarBlocosDaFicha(blocosDaAba(t, ctx), alunoCarregado, podeAgora);
+    }, ESPERA_DO_PRE_CARREGAMENTO);
+    return () => clearTimeout(relogio);
+  }, [alunoCarregado, aba]);
   // `?gerarContrato=1` (ex.: vindo de Nova Contratação) abre a geração na aba Contratos e limpa o param do endereço.
   const [pedidoDeContrato, setPedidoDeContrato] = useState<{ vez: number; contratacaoId: string | null }>({ vez: 0, contratacaoId: null });
   useEffect(() => {
@@ -275,6 +301,7 @@ export default function FichaAluno() {
 
   return (
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
+      <RolagemPorAba aba={aba} />
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
@@ -401,3 +428,24 @@ const estilos = StyleSheet.create({
   blocoDoProgresso: { gap: espaco(3) },
   esticar: { flexGrow: 1 },
 });
+
+/**
+ * Cada aba volta onde estava (texto D, 15/12): ao trocar, guarda a rolagem da que sai e leva a que entra à posição dela (a
+ * que nunca foi aberta, ao topo). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
+ */
+function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
+  const { posicao, rolarPara } = useRolagem();
+  const posicoes = useRef(new Map<AbaDaFicha, number>());
+  const anterior = useRef(aba);
+  // Antes de pintar: a rolagem guardada ainda é a da aba que saiu (o evento de rolagem da troca vem depois).
+  useLayoutEffect(() => {
+    if (anterior.current === aba) return;
+    posicoes.current.set(anterior.current, posicao());
+    anterior.current = aba;
+    const y = posicoes.current.get(aba) ?? 0;
+    // Depois do desenho da aba nova (a altura dela já com o que estava no cache).
+    const quadro = requestAnimationFrame(() => rolarPara(y));
+    return () => cancelAnimationFrame(quadro);
+  }, [aba, posicao, rolarPara]);
+  return null;
+}

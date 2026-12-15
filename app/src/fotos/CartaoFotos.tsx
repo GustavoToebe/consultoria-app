@@ -42,10 +42,10 @@ import { ImagemProtegida } from '../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
-import { useCarregar } from '../ui/useCarregar';
 import { FolhaGerar } from './FolhaGerar';
 import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
+import { useCarregarDaFicha } from '../treinador/cacheDaFicha';
 
 /** Teto da largura de cada foto na comparação: em tela larga o par fica junto, em vez de espalhado pelo cartão. */
 const LARGURA_MAXIMA_DA_FOTO = 280;
@@ -65,9 +65,10 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style }: {
   style?: StyleProp<ViewStyle>;
 }) {
   const doAluno = !alunoId;
-  const { dados, erro, carregando, recarregar } = useCarregar(
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(
     doAluno ? 'fotos:aluno' : `fotos:${alunoId}`,
     () => (doAluno ? linhaDoTempoDeFotos() : fotosDoAluno(alunoId)),
+    !doAluno,
   );
   const baixar = (foto: FotoDaLinha) => {
     if (doAluno) return baixarFotoDoAluno(foto.fotoId);

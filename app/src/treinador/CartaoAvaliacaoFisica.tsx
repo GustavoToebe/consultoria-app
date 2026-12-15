@@ -28,6 +28,7 @@ import { FolhaComparar } from './avaliacao/CompararAvaliacoes';
 import { EvolucaoDaMedida } from './avaliacao/EvolucaoDaMedida';
 import { FolhaAvaliacao } from './avaliacao/FolhaAvaliacao';
 import { HistoricoDeAvaliacoes } from './avaliacao/HistoricoDeAvaliacoes';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 type Props =
   /**
@@ -58,7 +59,7 @@ export function CartaoAvaliacaoFisica(p: Props) {
   const { pode, marca: marcaDaSessao, usuario } = useSessao();
   const { avisar } = useAviso();
   const daEquipe = p.alunoId !== undefined;
-  const { dados, erro, carregando, recarregar } = useCarregar(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(daEquipe ? `avaliacoes:${p.alunoId}` : 'avaliacoes-aluno',
     () => (daEquipe ? avaliacoesFisicasDoAluno(p.alunoId) : minhasAvaliacoesFisicas()));
   const [editando, setEditando] = useState<AvaliacaoFisica | 'nova' | null>(null);
   const [excluir, setExcluir] = useState<AvaliacaoFisica | null>(null);

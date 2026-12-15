@@ -33,6 +33,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { seriesDeTrabalhoPorData } from './placasNaFicha';
 import { ProgressoDoExercicio } from './ProgressoDoExercicio';
 import { normalizar } from './treino/FolhaBiblioteca';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Largura do cartão a partir da qual os blocos ficam em duas colunas (abaixo disso o gráfico fica apertado). */
 const LARGURA_DUAS_COLUNAS = 760;
@@ -57,13 +58,13 @@ export function CartaoProgresso({ alunoId, esticar }: { alunoId?: string; estica
   const aoMedir = (e: LayoutChangeEvent) => setLarguraDoCartao(e.nativeEvent.layout.width);
   const hoje = hojeEmBrasilia();
   const de = somarDias(hoje, -DIAS_DA_LISTA);
-  const { dados: dias, erro, recarregar } = useCarregar(`exec-progresso:${alunoId ?? 'eu'}:${de}:${hoje}`, () =>
-    alunoId ? execucoesDoAluno(alunoId, de, hoje) : historicoAluno(de, hoje));
+  const { dados: dias, erro, recarregar } = useCarregarDaFicha(`exec-progresso:${alunoId ?? 'eu'}:${de}:${hoje}`, () =>
+    alunoId ? execucoesDoAluno(alunoId, de, hoje) : historicoAluno(de, hoje), alunoId !== undefined);
   // Marcadores de nota (D5), só para o treinador: uma busca para o cartão inteiro. Falhar não mexe no gráfico nem na tabela.
   // shortcut: notas só do último ano (o limite da rota), como a lista de exercícios; ponto mais antigo fica sem marcador.
-  const notas = useCarregar(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
+  const notas = useCarregarDaFicha(alunoId ? `notas-progresso:${alunoId}:${de}:${hoje}` : null, () => notasDeExercicioDoAlunoParaTreinador(alunoId!, de, hoje));
   // Placas por exercício (D6), só para o treinador: uma busca para o cartão; falhar só esconde a linha do peso da placa.
-  const placas = useCarregar(alunoId ? `placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
+  const placas = useCarregarDaFicha(alunoId ? `placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
   // A modalidade de cada exercício (D20: a escolha de placas só vale em máquina) vem da biblioteca, na mesma busca do editor.
   // Sem `BIBLIOTECA_LER` nem pede: a modalidade fica desconhecida e a ficha mostra como antes.
   const { pode } = useSessao();

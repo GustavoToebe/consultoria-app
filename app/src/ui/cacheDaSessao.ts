@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { useCarregar } from './useCarregar';
 
@@ -140,12 +140,20 @@ export function preCarregar(chave: string, buscar: () => Promise<unknown>, valid
 /**
  * O `useCarregar` com o cache da sessão: com o dado guardado, ele aparece na hora (sem "carregando") e, vencido, é
  * revalidado em segundo plano. `ler: false` só grava (quem precisa sempre do dado fresco, como a Folha da pasta antes do
- * "Publicar tudo", continua buscando a cada abertura, mas alimenta o cache das outras telas).
+ * "Publicar tudo", continua buscando a cada abertura, mas alimenta o cache das outras telas). `usar: false`: o `useCarregar`
+ * puro, sem ler nem gravar (o cartão que o app do aluno também usa: o cache só limpa ao sair do treinador). `recarregar`
+ * vai sempre à rede.
  */
-export function useCarregarDaSessao<T>(chave: string | null, buscar: (chave: string) => Promise<T>, { ler = true, validade = VALIDADE_COMUM } = {}) {
-  const carga = useCarregar(chave, (c) => (ler ? buscarDaSessao(c, () => buscar(c), validade) : buscarNaRede(c, () => buscar(c))));
+export function useCarregarDaSessao<T>(chave: string | null, buscar: (chave: string) => Promise<T>, { ler = true, validade = VALIDADE_COMUM, usar = true } = {}) {
+  const carga = useCarregar(chave, (c) => (!usar ? buscar(c) : ler ? buscarDaSessao(c, () => buscar(c), validade) : buscarNaRede(c, () => buscar(c))));
   const v = useVersaoDaSessao();
-  const guardado = ler && chave !== null ? lerNaVersao<T>(chave, v) : undefined;
+  const guardado = usar && ler && chave !== null ? lerNaVersao<T>(chave, v) : undefined;
+  // Estável como o do `useCarregar` (há quem o ponha nas dependências de um efeito).
+  const recarregarDaCarga = carga.recarregar;
+  const recarregar = useCallback(() => {
+    if (usar && chave !== null) esquecerDaSessao(chave);
+    recarregarDaCarga();
+  }, [usar, chave, recarregarDaCarga]);
   // O guardado vence: toda resposta desta chave passa por ele, e quem salva (`guardarPlanoSalvo`) o troca depois dela; o
   // seletor da moldura, que não desmonta, mostra o selo novo sem buscar de novo. Sem guardado (limpo), a resposta.
   const dados = guardado ?? carga.dados;
@@ -155,9 +163,12 @@ export function useCarregarDaSessao<T>(chave: string | null, buscar: (chave: str
     carregando: carga.carregando && guardado === undefined,
     dadosDeOutraChave: carga.dadosDeOutraChave && guardado === undefined,
     definir: (valor: T, paraChave?: string) => {
-      if (chave !== null && (paraChave === undefined || paraChave === chave)) gravarNaSessao(chave, valor);
+      if (usar && chave !== null && (paraChave === undefined || paraChave === chave)) gravarNaSessao(chave, valor);
       carga.definir(valor, paraChave);
     },
+    // Recarregar é sempre da rede (depois de salvar, o guardado ainda "valeria" e a tela mostraria o de antes, 15/12): o
+    // guardado sai e a busca refeita grava o novo; até a resposta, a tela segue com o que tinha.
+    recarregar,
   };
 }
 
