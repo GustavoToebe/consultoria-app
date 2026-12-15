@@ -107,6 +107,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
   // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
   if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
+  // Sem registro (14/12): a guarda do cartão do Início e da API (`PAINEL_VER` + `REGISTRO_LER` + `ALUNO_LER`).
+  if(caminho==='/treinador/sem-registro') return tem('PAINEL_VER')&&tem('REGISTRO_LER')&&tem('ALUNO_LER');
   // Visualização dos planos do aluno: abre com ler (R1130-C26); o `…/editar` já foi tratado acima.
   if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER');
   if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');

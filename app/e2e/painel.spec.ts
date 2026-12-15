@@ -113,7 +113,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('link', { name: /^Retornos a interessados atrasados ou de hoje: 2/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Interessados em contato ou negociação: 6' })).toBeVisible();
     await expect(page.getByText('Últimos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 34. Abre a lista' })).toBeVisible();
+    // O quadro do Treinos é atalho para a tela "Sem registro" (14/12), no escopo do bloco.
+    await expect(page.getByRole('link', { name: 'Alunos sem registro há 7 dias: 34' })).toHaveAttribute('href', '/treinador/sem-registro?meus=true');
     await expect(itemDaAgenda(page)).toBeVisible();
     await expect(page.getByRole('link', { name: /^Cobranças vencidas: R\$\s1\.240,00, 4 cobranças$/ })).toBeVisible();
     await expect(page.getByText('R$', { exact: true }).first()).toBeVisible();
@@ -130,8 +131,9 @@ for (const largura of [390, 1280]) {
     }
     const filtroMeus = page.getByRole('button', { name: /^Filtro de .*: mostrando só os meus alunos/ }).first();
     expect((await filtroMeus.locator(':scope > div').first().boundingBox())!.width).toBeCloseTo(40, 0);
-    // Só contagens nos blocos: nenhum nome de aluno fora das Folhas.
-    await expect(page.getByText('Aluno Fictício 1', { exact: true })).toHaveCount(0);
+    // Só contagens nos blocos: nome de aluno só nas Folhas e na lista do bloco "Sem registro" (14/12).
+    const nomes = page.getByText('Aluno Fictício 1', { exact: true });
+    await expect(nomes).toHaveCount(await page.getByRole('list', { name: 'Alunos sem registro' }).getByText('Aluno Fictício 1', { exact: true }).count());
     // O membro (sem acesso total) começa em "Meus" em todos os blocos.
     expect(pedidos.some((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'true')).toBe(true);
     expect(pedidos.some((p) => p.caminho === DA_AGENDA && p.busca.get('responsavel') === TREINADOR.id)).toBe(true);
@@ -279,15 +281,13 @@ test('sem permissão: só os blocos do perfil, sem consultas a mais; financeiro 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('as três Folhas: "Mostrando N de M" e a linha abre a ficha', async ({ page }) => {
+test('as Folhas: "Mostrando N de M" e a linha abre a ficha', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page, { retorno: true, extra: { 'GET /alunos/{id}': erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO') } });
 
-  await page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 34. Abre a lista' }).click();
-  const semRegistro = page.getByRole('dialog', { name: 'Sem registro há 7 dias' });
-  await expect(semRegistro.getByText('Mostrando 20 de 34 alunos. · Só os meus alunos')).toBeVisible();
-  await expect(semRegistro.getByRole('link', { name: /^Aluno Fictício 1, nunca registrou/ })).toBeVisible();
-  await semRegistro.getByRole('button', { name: 'Fechar' }).click();
+  // A Folha do Sem registro saiu (14/12): o número do bloco leva à tela própria, no escopo do bloco.
+  await expect(page.getByRole('link', { name: 'Alunos sem treino registrado há mais de 7 dias: 34' }))
+    .toHaveAttribute('href', '/treinador/sem-registro?meus=true');
 
   await page.getByRole('button', { name: 'Pastas a renovar em 7 dias: 23. Abre a lista' }).click();
   const pastas = page.getByRole('dialog', { name: 'A renovar em 7 dias' });

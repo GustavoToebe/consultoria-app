@@ -35,6 +35,25 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "from ExecucaoSerie e where e.alunoId in :alunoIds group by e.alunoId")
     List<UltimoRegistro> ultimoRegistro(Collection<UUID> alunoIds);
 
+    /** O último registro antes de {@code antes} ("Voltaram a registrar": o dia em que o sumiço começou). */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimoRegistro(e.alunoId, max(e.data)) "
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data < :antes group by e.alunoId")
+    List<UltimoRegistro> ultimoRegistroAntes(Collection<UUID> alunoIds, LocalDate antes);
+
+    /** Os dias com registro de cada aluno a partir de {@code desde} (sem repetir o dia). */
+    @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimoRegistro(e.alunoId, e.data) "
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.data >= :desde")
+    List<UltimoRegistro> diasComRegistro(Collection<UUID> alunoIds, LocalDate desde);
+
+    /** A sessão (versão e uid) registrada no último dia com registro de cada aluno; dia com duas sessões traz as duas. */
+    record SessaoDoUltimoDia(UUID alunoId, LocalDate data, UUID planoVersaoId, UUID sessaoUid) {
+    }
+
+    @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$SessaoDoUltimoDia(e.alunoId, e.data, e.planoVersaoId, e.sessaoUid) "
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds "
+            + "and e.data = (select max(e2.data) from ExecucaoSerie e2 where e2.alunoId = e.alunoId)")
+    List<SessaoDoUltimoDia> sessoesDoUltimoDia(Collection<UUID> alunoIds);
+
     /** Progresso: séries que contam como trabalho (papel na metodologia da versão), com carga comum registrada. */
     List<ExecucaoSerie> findByAlunoIdAndExercicioIdAndContaNoProgressoTrueAndCargaNotNullOrderByDataAsc(
             UUID alunoId, UUID exercicioId);

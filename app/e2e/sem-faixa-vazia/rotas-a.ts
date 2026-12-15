@@ -7,6 +7,7 @@ import { API_DA_CONTA, NOME_DO_PLANO } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
+import { API_DO_SEM_REGISTRO, API_DO_SEM_REGISTRO_VAZIO } from './dados-a/sem-registro';
 import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
 
@@ -41,7 +42,11 @@ const ABAS_DA_BIBLIOTECA = [
 ] as const;
 
 export const ROTAS_A: RotaDoPainel[] = [
-  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES }, pronta: '4 cobranças' },
+  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES, ...API_DO_SEM_REGISTRO }, pronta: '4 cobranças' },
+
+  // 14/12: a tela "Sem registro" (tabela a partir de 1024 px, cartões abaixo), com dados e vazia.
+  { arquivo: 'treinador/sem-registro', nome: 'Sem registro', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO, ...comRelogio, pronta: '6 alunos' },
+  { arquivo: 'treinador/sem-registro', nome: 'Sem registro · vazio', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO_VAZIO, ...comRelogio, pronta: 'Todos os alunos registraram treino' },
 
   // Frente 5: a lista do quadro "Concluídos" do Início (tabela a partir de 1024 px, empilhada abaixo).
   { arquivo: 'treinador/treinos-concluidos', nome: 'Treinos concluídos', caminho: '/treinador/treinos-concluidos?meus=false', api: API_DOS_TREINOS_CONCLUIDOS, ...comRelogio, pronta: '40 treinos concluídos' },
