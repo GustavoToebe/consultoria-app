@@ -136,9 +136,8 @@ const TELAS: { nome: string; rota: string; pronta: (page: Page) => Promise<void>
   { nome: 'ajuda', rota: '/treinador/ajuda', pronta: (p) => expect(p.getByRole('heading', { name: 'Começar a usar', level: 2 })).toBeVisible() },
   { nome: 'ajustes', rota: '/treinador/ajustes', pronta: (p) => expect(p.getByRole('radiogroup', { name: 'Largura do conteúdo' })).toBeVisible() },
   { nome: 'marca', rota: '/treinador/marca', pronta: (p) => expect(p.getByRole('heading', { name: 'Tema padrão' })).toBeVisible() },
-  { nome: 'minha-conta-cadastro', rota: '/treinador/minha-conta?aba=cadastro', pronta: (p) => expect(p.getByRole('tab', { name: 'Cadastro' })).toBeVisible() },
-  { nome: 'minha-conta-assinatura', rota: '/treinador/minha-conta?aba=assinatura', pronta: (p) => expect(p.getByRole('tab', { name: 'Assinatura' })).toBeVisible() },
-  { nome: 'minha-conta-faturas', rota: '/treinador/minha-conta?aba=faturas', pronta: (p) => expect(p.getByRole('tab', { name: 'Faturas' })).toBeVisible() },
+  // Página única (14/12): uma rota, com as quatro seções.
+  { nome: 'minha-conta', rota: '/treinador/minha-conta', pronta: (p) => expect(p.getByRole('heading', { level: 2, name: 'Faturas' })).toBeVisible() },
   { nome: 'whatsapp', rota: '/treinador/whatsapp', pronta: (p) => expect(p.getByRole('heading', { name: 'Modelos de mensagem' })).toBeVisible() },
   { nome: 'auditoria', rota: '/treinador/auditoria', pronta: (p) => expect(p.getByRole('table', { name: 'Eventos da auditoria' })).toBeVisible() },
   { nome: 'tags', rota: '/treinador/alunos/tags', pronta: (p) => expect(p.getByRole('heading', { level: 1, name: 'Tags dos alunos' })).toBeVisible() },
@@ -219,7 +218,7 @@ for (const [largura, altura] of LARGURAS) {
 
     // WhatsApp: Conexão com largura de formulário, Modelos ao lado e em grade.
     await page.goto('/treinador/whatsapp');
-    await TELAS[9].pronta(page);
+    await TELAS.find((t) => t.nome === 'whatsapp')!.pronta(page);
     await assentado(async () => {
       const campo = await caixa(page, page.getByRole('textbox', { name: 'Phone Number ID' }));
       const conexao = await caixa(page, page.getByRole('heading', { name: 'Conexão com a Meta' }));

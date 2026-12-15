@@ -44,7 +44,7 @@ export function TelaTesteEncerrado() {
         <View style={estilos.acoes}>
           {podeAssinarAqui ? (
             <Botao rotulo="Escolher um plano e pagar" Icone={CreditCard} tipo="secundario" cheio
-              aoTocar={() => router.push('/treinador/minha-conta?aba=assinatura')} />
+              aoTocar={() => router.push('/treinador/minha-conta')} />
           ) : null}
           <Botao rotulo="Falar com o suporte" Icone={Mail} tipo="secundario" cheio aoTocar={falarComOSuporte} />
         </View>
