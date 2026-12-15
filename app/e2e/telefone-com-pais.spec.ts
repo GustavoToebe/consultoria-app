@@ -243,7 +243,7 @@ test('Configurações › Contato: WhatsApp do Paraguai, o "Testar" abre com +59
   await expect(numero).toHaveValue('(45) 99810-8716');
   await escolherPais(page, botaoDoPais(page, 'País do WhatsApp: Brasil +55. Escolher.'), 'para', 'Paraguai, +595', numero);
   await numero.fill('981123456');
-  await page.getByRole('button', { name: 'Testar o WhatsApp (abre fora do app)' }).click();
+  await page.getByRole('button', { name: /^Testar: abrir conversa no WhatsApp/ }).click();
   await expect.poll(abertas).toEqual([WA_PARAGUAI]);
   await page.getByRole('button', { name: 'Salvar contato' }).click();
   await expect(page.getByText('Contato salvo.')).toBeVisible();
