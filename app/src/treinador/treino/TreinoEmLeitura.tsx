@@ -5,10 +5,9 @@ import type { ConteudoTreino, ExercicioPlano } from '../../api/tipos';
 import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { gruposDaSessao } from '../../dominio/combinacoes';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
-import { daSemana, quantasSemanas, rotuloDaSemana, semanaValida } from '../../dominio/semanasDoTreino';
+import { daSemana, quantasSemanas, semanaValida } from '../../dominio/semanasDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { espaco, LARGURA_TEXTO_CORRIDO } from '../../tema/tokens';
-import { Abas } from '../../ui/Abas';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
 import { Vazio } from '../../ui/Estados';
@@ -19,6 +18,7 @@ import { LinhaDeContagens } from '../plano/SeloContagem';
 import { ColunaDoResumo, PAINEL_DO_RESUMO } from './ColunaDoResumo';
 import { contagensDaSessao } from './ContadoresDoTreino';
 import { ExercicioEmLeitura, GrupoEmLeitura } from './ExercicioEmLeitura';
+import { AbasDeSemanaDoTreino } from './AbasDeSemanaDoTreino';
 import { ResumoDaSemana } from './ResumoDaSemana';
 import { ResumoDaSessao } from './ResumoDaSessao';
 import { SeletorDeSessoes } from './SeletorDeSessoes';
@@ -83,8 +83,9 @@ export function TreinoEmLeitura({ conteudo: completo, periodo, unica = false, gr
       {/* Resumo da semana (12/12): o mesmo cartão e a mesma conta do editor, entre o plano e as sessões. A leitura não tem modo
           Simples, então vai como o Avançado (com "Séries por tipo" e "de trabalho"). Recolher só guarda a preferência do aparelho. */}
       {quantas > 1 ? (
-        <Abas ativa={String(semanaValida(completo, semanaAberta))} aoMudar={(v) => { setSemanaAberta(Number(v)); setSelecionadaUid(null); }}
-          abas={Array.from({ length: quantas }, (_, i) => ({ valor: String(i), rotulo: rotuloDaSemana(i) }))} />
+        <AbasDeSemanaDoTreino leitura quantas={quantas} aberta={semanaValida(completo, semanaAberta)}
+          aoAbrir={(w) => { setSemanaAberta(w); setSelecionadaUid(null); }}
+          series={Array.from({ length: quantas }, (_, w) => resumoDoTreino(daSemana(completo, w).sessoes, config, grupoMuscular, 'volume').series)} />
       ) : null}
       {unica || c.sessoes.length === 0 ? null : <ResumoDaSemana resumo={resumoDoTreino(c.sessoes, config, grupoMuscular, 'volume')} />}
 

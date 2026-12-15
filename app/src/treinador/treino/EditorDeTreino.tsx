@@ -552,9 +552,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita 
         <ConfiguracaoDoTreino key={`configuracao-${aberturaDaConfiguracao.vez}`} aberta={aberturaDaConfiguracao.vez > 0} focar={aberturaDaConfiguracao.caminho} editor={editor} modelo={modelo} simples={simples}
           aoTrocarMetodologia={() => setFolha({ tipo: 'metodologia' })} />
       </View>
-      {/* Semanas (14/12): abas "Semana 1..8" e "+ Adicionar semana"; tudo abaixo é da semana aberta. */}
+      {/* Semanas (14/12): abas "① Semana 1 · 19 séries" e "+ Nova semana", sempre (também com uma); tudo abaixo é da semana aberta. */}
       {unica ? null : (
         <AbasDeSemanaDoTreino quantas={quantasSemanas(cheio)} aberta={semana} comErro={semanasComErro}
+          series={Array.from({ length: quantasSemanas(cheio) }, (_, w) => resumoDoTreino(daSemana(cheio, w).sessoes, config, grupoMuscularDe, 'volume').series)}
           aoAbrir={(w) => { fecharSeries(); setSemanaEscolhida(w); }}
           aoAdicionar={() => {
             if (quantasSemanas(cheio) >= MAXIMO_DE_SEMANAS) return;
