@@ -81,14 +81,27 @@ export const AVISO_LIQUIDO =
  * "Como calculamos estes números", parte 1: o glossário dos indicadores. O termo é o título do cartão do painel, para a
  * pessoa achar a definição pelo nome que acabou de ler; a explicação é a de sempre.
  */
-export const DEFINICOES_DO_PAINEL: readonly { termo: string; explicacao: string }[] = [
+export const DEFINICOES_DO_PAINEL = [
   { termo: 'Recebido', explicacao: 'Soma das cobranças pagas no período, pela data do pagamento.' },
   { termo: 'A receber', explicacao: 'Cobranças em aberto com vencimento de hoje em diante.' },
   { termo: 'Vencidas', explicacao: 'Todas as cobranças em aberto com vencimento anterior a hoje (horário de Brasília), de qualquer data: não muda com o período. É o mesmo número do Início.' },
   { termo: 'Venceu neste período', explicacao: 'Das vencidas, só as que têm o vencimento dentro do período escolhido. É a base da inadimplência.' },
   { termo: 'Inadimplência', explicacao: 'Entre as cobranças que já venceram no período e não foram canceladas, a parte do valor que segue em aberto.' },
   { termo: 'Receita recorrente mensal', explicacao: 'Contratações ativas, sem parcela única, com o valor dividido pelos meses da periodicidade do plano.' },
-];
+] as const satisfies readonly { termo: string; explicacao: string }[];
+
+export type TermoDoPainel = (typeof DEFINICOES_DO_PAINEL)[number]['termo'];
+
+/** A definição de um termo do glossário (o ⓘ do cartão e do bloco; 14/12): o mesmo texto, nunca outro. */
+export const definicaoDoPainel = (termo: TermoDoPainel): string => DEFINICOES_DO_PAINEL.find((d) => d.termo === termo)!.explicacao;
+
+/** O termo do glossário de cada cartão do painel (pela chave, nunca pelo título); pagantes e valor médio não têm definição. */
+export const TERMO_DO_CARTAO: Partial<Record<CartaoDoPainel['chave'], TermoDoPainel>> = {
+  recebido: 'Recebido',
+  aReceber: 'A receber',
+  vencidas: 'Vencidas',
+  recorrente: 'Receita recorrente mensal',
+};
 
 /** Parte 2, "Períodos e limites dos dados": o que vale para vários números ao mesmo tempo (não é definição de um só). */
 export const LIMITES_DOS_DADOS = [

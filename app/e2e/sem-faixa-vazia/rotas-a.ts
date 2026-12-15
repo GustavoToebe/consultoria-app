@@ -9,6 +9,7 @@ import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
 import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
+import { comGlossarioAberto } from './rotas-b';
 
 /**
  * Grupo A do teste-guarda "sem faixa vazia": início, alunos, atualizações, agenda, comunidade, biblioteca, números e conta.
@@ -110,6 +111,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   },
 
   { arquivo: 'treinador/numeros', nome: 'Números', caminho: '/treinador/numeros', ...alunos, pronta: 'Duda Modelo' },
+  { arquivo: 'treinador/numeros', nome: 'Números · glossário aberto', caminho: '/treinador/numeros', ...alunos, preparar: comGlossarioAberto('numeros'), pronta: 'Duda Modelo' },
 
   { arquivo: 'treinador/perfil', nome: 'Perfil', caminho: '/treinador/perfil', ...alunos, pronta: `${TREINADOR.nome} · Administrador` },
   { arquivo: 'treinador/meus-dados', nome: 'Meus dados', eu, caminho: '/treinador/meus-dados', pronta: TREINADOR.email },

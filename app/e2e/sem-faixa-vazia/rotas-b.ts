@@ -54,6 +54,11 @@ async function abrirItemDaMobilidade(page: Page) {
 // Financeiro e Interessados contam dias a partir de "hoje": relógio fixo em 19/10/2026, o dos dados.
 /** Painel fixo de detalhe da Auditoria (pedido de 27/11): fica à espera de um evento escolhido. */
 export const AUDITORIA_PAINEL = 'painel de detalhe à espera de uma escolha (pedido de 27/11): mostra o evento tocado na lista';
+/** Glossário de métricas aberto (14/12): a preferência do aparelho que lembra o bloco aberto (`ui/GlossarioDeMetricas`). */
+export const comGlossarioAberto = (chave: string) => async (page: Page) => {
+  await fixarHoje(page);
+  await page.addInitScript(([id, k]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: [`glossario-aberto:${k}`] })), [TREINADOR.id, chave] as const);
+};
 const financeiro = (nome: string, aba: string, pronta: string | RegExp): RotaDoPainel =>
   ({ arquivo: 'treinador/financeiro', nome: `Financeiro · ${nome}`, caminho: `/treinador/financeiro?aba=${aba}`, api: rotasDoFinanceiroB(), preparar: fixarHoje, pronta });
 const interessados = (nome: string, visao: string, pronta: string | RegExp): RotaDoPainel =>
@@ -158,6 +163,7 @@ export const ROTAS_B: RotaDoPainel[] = [
 
   // ---- Financeiro: uma entrada por aba ----
   financeiro('Visão geral', 'visao', /Aluno fictício 01/),
+  { ...financeiro('Visão geral · glossário aberto', 'visao', /Aluno fictício 01/), preparar: comGlossarioAberto('financeiro') },
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
@@ -168,6 +174,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   interessados('Lista', 'lista', 'Interessado fictício 01'),
   interessados('Kanban', 'kanban', 'Interessado fictício 01'),
   interessados('Indicadores', 'indicadores', '7 de 42 já viraram aluno'),
+  { ...interessados('Indicadores · glossário aberto', 'indicadores', '7 de 42 já viraram aluno'), preparar: comGlossarioAberto('interessados') },
   // 14/12: o detalhe de uma inscrição pelo link direto, no modal largo (~1100 px), medido por dentro: as duas colunas
   // (Inscrição e Atendimento) acabam juntas, com o último cartão de cada uma esticado até a base.
   {
