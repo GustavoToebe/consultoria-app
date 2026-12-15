@@ -73,7 +73,7 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
  * Dieta por dia da semana: abre na variação de hoje (data de Brasília, relida na virada do dia e na volta do app) e o
  * aluno troca à mão; total e refeições são os da variação mostrada. Sem variação, nada muda.
  *
- * `largo` (só a aba Dieta passa, a folha da prévia não muda): mede a própria área e, quando ela comporta
+ * `largo` (a aba Dieta e a folha do "Ver como o aluno", que mede a "tela" de celular dela e por isso fica empilhada): mede a própria área e, quando ela comporta
  * (`arranjoPrincipalComApoio` com o apoio da faixa da `Tela`: 380, 420 na larga, 440 na ultralarga; só na web, no nativo
  * empilha sempre), o desenho do PC (28/11, `aluno/dieta/DietaComApoio`): à direita o apoio, sem rolagem própria e fixo ao
  * rolar só quando cabe inteiro na janela, com "Lista de compras" e "Baixar PDF da dieta" lado a lado no topo, o Total do dia

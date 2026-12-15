@@ -80,25 +80,28 @@ function CorpoDaAgua({ metaLitros, compacto = false, botoesCheios = false, diasN
   const semCopo = naPrevia ? MOTIVO_NA_PREVIA : ml <= 0 ? 'Nenhum copo marcado neste dia.' : undefined;
   const podeTirar = !(naPrevia || ml <= 0 || gravando);
   // Botões cheios: o motivo do "−" desabilitado vai numa linha embaixo dos dois (dentro do botão ele encolhia só o "−").
+  // Na prévia também: o motivo vale para os dois copos, então é uma linha só, depois dos dois (como o `motivo` do `Botao`:
+  // o nome de cada botão é só o rótulo).
+  const motivoEmbaixo = botoesCheios || naPrevia;
   const botoes = (
-    <View style={botoesCheios ? estilos.blocoCheio : undefined}>
+    <View style={motivoEmbaixo ? estilos.blocoCheio : undefined}>
       <View style={[estilos.botoes, botoesCheios && estilos.botoesCheios]}>
         <Botao
           rotulo="1 copo"
           // Com o motivo fora do botão, ele vai no nome acessível (o `Botao` só o põe no hint quando o desenha).
-          rotuloAcessivel={botoesCheios && semCopo ? `Tirar um copo. ${semCopo}` : 'Tirar um copo'}
+          rotuloAcessivel={botoesCheios && !naPrevia && semCopo ? `Tirar um copo. ${semCopo}` : 'Tirar um copo'}
           tipo="secundario"
           Icone={podeTirar ? MenosNaCorDaAgua : Minus}
           desabilitado={!podeTirar}
-          motivo={botoesCheios ? undefined : semCopo}
+          motivo={motivoEmbaixo ? undefined : semCopo}
           aoTocar={() => mudar(menosUmCopo(ml))}
           style={[botoesCheios && estilos.metade, podeTirar && { borderColor: agua }]}
         />
-        <Botao rotulo="1 copo" rotuloAcessivel={naPrevia ? `Mais um copo. ${MOTIVO_NA_PREVIA}` : 'Mais um copo'} tipo="secundario" Icone={gravando || naPrevia ? Plus : MaisNaCorDaAgua}
+        <Botao rotulo="1 copo" rotuloAcessivel="Mais um copo" tipo="secundario" Icone={gravando || naPrevia ? Plus : MaisNaCorDaAgua}
           desabilitado={gravando || naPrevia} aoTocar={() => mudar(maisUmCopo(ml))}
           style={[botoesCheios && estilos.metade, !gravando && !naPrevia && { borderColor: agua }]} />
       </View>
-      {botoesCheios && semCopo ? <Texto variante="pequeno">{semCopo}</Texto> : null}
+      {motivoEmbaixo && semCopo ? <Texto variante="pequeno">{semCopo}</Texto> : null}
     </View>
   );
 

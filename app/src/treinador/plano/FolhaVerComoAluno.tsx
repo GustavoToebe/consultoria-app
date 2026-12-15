@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Eye, FileDown, List, Play } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
@@ -38,7 +38,6 @@ import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, LARGURA_EDITOR, LARGURA_MENU_LATERAL, RAIO } from '../../tema/tokens';
 import { Abas } from '../../ui/Abas';
 import { AjudaDoCabecalho } from '../../ui/AjudaDoCabecalho';
-import { AlvoDeRolagem } from '../../ui/AlvoDeRolagem';
 import { ProvedorDoFundoDaArea } from '../../ui/fundoDaArea';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -68,7 +67,6 @@ const BASE_SEM_PACOTE = { arredondamentoKg: 0.5, tipoTrabalho: 'WS' };
 const SEM_EFEITO = () => undefined;
 const NADA_FEITO = () => false;
 const SEM_REGISTRO = () => undefined;
-const TOPO = 'previa-do-aluno-topo';
 /** As descrições do ⓘ das telas do aluno (`app/aluno/treino.tsx` e `dieta.tsx`). */
 const SOBRE_O_TREINO = 'As divisões da semana, do jeito que o treinador montou.';
 const SOBRE_A_DIETA = 'A dieta que o seu treinador publicou, só para consulta.';
@@ -161,13 +159,17 @@ function TelaDoCelular({ children }: { children: ReactNode }) {
 function TituloDaTela({ titulo, descricao, subtitulo, aoVoltar }: {
   titulo: string; descricao?: string; subtitulo?: string; aoVoltar?: () => void;
 }) {
+  // Na web toda `View` empilha à parte: com o balão do ⓘ aberto, cada caixa até a pilha da tela sobe por cima do que vem
+  // depois (as abas das semanas, "Divisões da semana", o cartão "Água de hoje"), como no `ui/Cabecalho`.
+  const [balaoAberto, setBalaoAberto] = useState(false);
+  const porCima = balaoAberto ? estilos.porCima : null;
   return (
-    <View style={estilos.cabecalho}>
+    <View style={[estilos.cabecalho, porCima]}>
       {aoVoltar ? <View style={estilos.seta}><IconeBotao Icone={ArrowLeft} rotulo="Voltar" moldura aoTocar={aoVoltar} /></View> : null}
-      <View style={estilos.textosDoCabecalho}>
-        <View style={estilos.linhaDoTitulo}>
+      <View style={[estilos.textosDoCabecalho, porCima]}>
+        <View style={[estilos.linhaDoTitulo, porCima]}>
           <Texto variante="titulo" nivel={2} style={estilos.encolhe}>{titulo}</Texto>
-          {descricao ? <AjudaDoCabecalho texto={descricao} artigo={null} /> : null}
+          {descricao ? <AjudaDoCabecalho texto={descricao} artigo={null} aoMudar={setBalaoAberto} /> : null}
         </View>
         {subtitulo ? <Texto variante="suave">{subtitulo}</Texto> : null}
       </View>
@@ -175,9 +177,14 @@ function TituloDaTela({ titulo, descricao, subtitulo, aoVoltar }: {
   );
 }
 
-/** Troca de "tela" sem segurar nada: um fade curto, nenhum com o movimento reduzido. */
+/**
+ * Troca de "tela" sem segurar nada: um fade curto, nenhum com o movimento reduzido. A folha não remonta entre as "telas",
+ * então a rolagem dela (a de dentro, não a do editor) volta ao início a cada troca, como numa rota nova do aluno.
+ */
 function Entrada({ chave, children }: { chave: string; children: ReactNode }) {
   const reduzido = useMovimentoReduzido();
+  const { rolarAoInicio } = useRolagem();
+  useEffect(() => { rolarAoInicio(); }, [chave, rolarAoInicio]);
   return (
     <Animated.View key={chave} style={estilos.pilha} entering={reduzido ? undefined : FadeIn.duration(160).reduceMotion(ReduceMotion.System)}>
       {children}
@@ -191,7 +198,6 @@ function Entrada({ chave, children }: { chave: string; children: ReactNode }) {
  * treino abre na sessão e a Receita de séries no exercício (`abrirEm`), sem "Voltar" acima de onde abriu.
  */
 function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoEditor<ConteudoTreino>; abrirEm: 'semana' | 'dia' | 'exercicio'; agora: Date; aoFechar: () => void }) {
-  const { rolarAte } = useRolagem();
   const { retornoHabilitado } = useSessao();
   const noCelular = useWindowDimensions().width < LARGURA_MENU_LATERAL;
   const hoje = hojeIso();
@@ -216,7 +222,6 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
   const exercicio = sessao && posicao >= 0 ? sessao.exercicios[posicao] : null;
   const ir = (sessaoNova: string | null, exercicioNovo: string | null, dataNova: string | null = sessaoNova === lugar.sessao ? lugar.data : null) => {
     setLugar({ sessao: sessaoNova, exercicio: exercicioNovo, data: dataNova });
-    rolarAte([TOPO]);
   };
 
   if (sessao && exercicio) {
@@ -225,7 +230,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
       return (
         <FolhaDaPrevia aoFechar={aoFechar}>
           <Entrada chave="receita">
-            <AlvoDeRolagem chave={TOPO}><TituloDaTela titulo={exercicio.nome || 'Exercício'} descricao="As séries desta receita num exercício, como o aluno as vê." /></AlvoDeRolagem>
+            <TituloDaTela titulo={exercicio.nome || 'Exercício'} descricao="As séries desta receita num exercício, como o aluno as vê." />
             {exercicio.series.length
               ? <ExercicioDaPrevia sessao={sessao} posicao={posicao} data={data} versaoId={treino.versaoId} config={config} />
               : <Vazio titulo="Sem séries" texto="O aluno ainda não veria nenhuma série: adicione uma no editor." />}
@@ -249,13 +254,11 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
         <Botao rotulo={`Próximo: ${proximo.nome} ›`} rotuloAcessivel={`Próximo: ${proximo.nome}`} tipo="secundario" cheio aoTocar={() => ir(sessao.uid, proximo.uid)} />
       ) : undefined}>
         <Entrada chave={`exercicio-${exercicio.uid}`}>
-          <AlvoDeRolagem chave={TOPO}>
-            {/* Encosta nas bordas da folha (no PC, nas laterais da moldura do celular), como o topo fixo do aluno nas da tela. */}
-            <View style={[estilos.topoNaBorda, noCelular && estilos.topoNoAlto]}>
-              <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} aoVoltar={listaDoDia} progresso={progressoDosExercicios(sessao, NADA_FEITO, metodologia)}
-                atual={posicao} versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
-            </View>
-          </AlvoDeRolagem>
+          {/* Encosta nas bordas da folha (no PC, nas laterais da moldura do celular), como o topo fixo do aluno nas da tela. */}
+          <View style={[estilos.topoNaBorda, noCelular && estilos.topoNoAlto]}>
+            <TopoDoExercicio titulo={topo.titulo} posicao={topo.posicao} aoVoltar={listaDoDia} progresso={progressoDosExercicios(sessao, NADA_FEITO, metodologia)}
+              atual={posicao} versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
+          </View>
           <View style={estilos.nome}>
             <Texto variante="titulo" nivel={2} numberOfLines={2}>{exercicio.nome}</Texto>
             {data !== hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
@@ -303,11 +306,11 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
     return (
       <FolhaDaPrevia aoFechar={aoFechar}>
         <Entrada chave={`sessao-${sessao.uid}`}>
-          <AlvoDeRolagem chave={TOPO} style={estilos.topoDoDia}>
+          <View style={estilos.topoDoDia}>
             <TituloDaTela titulo={nomeComDia(sessao) || 'Treino do dia'} subtitulo={contagem(sessao.exercicios.length, 'exercício programado', 'exercícios programados')}
               aoVoltar={abrirEm === 'semana' ? () => ir(null, null) : undefined} />
             <ResumoAoVivo versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
-          </AlvoDeRolagem>
+          </View>
           <CartaoDoDia data={data} hoje={hoje} feitas={0} total={total} recordesNoDia={0} largo={false} conclusao={conclusao} verResumo={false} />
           {acao.principal && pendente ? <BotaoDoTreinoDoDia rotulo="Começar treino" Icone={Play} aoTocar={() => ir(sessao.uid, pendente.uid, data)} /> : null}
           <EquipamentosDoDia equipamentos={equipamentosDoDia(sessao)} data={data} hoje={hoje} />
@@ -339,7 +342,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
   return (
     <FolhaDaPrevia aoFechar={aoFechar}>
       <Entrada chave="divisoes">
-        <AlvoDeRolagem chave={TOPO}><TituloDaTela titulo="Treino" descricao={SOBRE_O_TREINO} /></AlvoDeRolagem>
+        <TituloDaTela titulo="Treino" descricao={SOBRE_O_TREINO} />
         {quantas > 1 ? (
           <Abas abas={Array.from({ length: quantas }, (_, i) => ({ valor: String(i + 1), rotulo: rotuloDaSemana(i), ...(i === sugerida ? { detalhe: 'Agora' } : {}) }))}
             ativa={String(semana + 1)} aoMudar={(v) => setSemana(Number(v) - 1)} />
@@ -376,7 +379,8 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
   const { retornoHabilitado } = useSessao();
   const e = sessao.exercicios[posicao]!;
   const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
-  // O descanso do plano: o do grupo (depois da volta) ou o da primeira série que tiver, como na tela do aluno.
+  // O descanso do plano: o do grupo (depois da volta) ou o da série a fazer, como na tela do aluno (na prévia nada está
+  // feito, então a série a fazer é a primeira), senão o da primeira série que tiver.
   const descansoDoPlano = noGrupo && !noGrupo.descansoPorSerie
     ? noGrupo.descansoAposSegundos
     : ((e.series[0]?.descansoSegundos || e.series.find((s) => s.descansoSegundos)?.descansoSegundos) ?? null);
@@ -439,6 +443,8 @@ const estilos = StyleSheet.create({
   textosDoCabecalho: { flexShrink: 1, gap: espaco(0.5) },
   linhaDoTitulo: { flexDirection: 'row', alignItems: 'flex-start' },
   encolhe: { flexShrink: 1 },
+  // O mesmo do `ui/Cabecalho`: acima da barra grudada dos editores (z 10) e dos blocos seguintes.
+  porCima: { zIndex: 11 },
   topoDoDia: { gap: espaco(1.5) },
   nome: { gap: espaco(0.5), marginBottom: -espaco(1) },
   textosDoGrupo: { flex: 1, gap: espaco(0.5) },

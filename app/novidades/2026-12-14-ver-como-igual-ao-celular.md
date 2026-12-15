@@ -1,13 +1,13 @@
 ---
 id: nov-2026-12-ver-como-igual-ao-celular
 data: 2026-12-14
-titulo: "\"Ver como o aluno\" mostra a mesma tela do celular do aluno"
+titulo: '"Ver como o aluno" mostra a mesma tela do celular do aluno'
 tipo: melhoria
 destaque: false
 area: Treinos
 para: []
 status: publicado
-resumo: "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia."
+resumo: 'No editor de treino e de dieta, "Ver como o aluno" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.'
 link: /treinador/alunos
 prs: []
 ---

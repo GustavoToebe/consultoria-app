@@ -1,4 +1,4 @@
-import { Trophy } from 'lucide-react-native';
+import { StickyNotePlus, Trophy } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
@@ -39,6 +39,7 @@ import { CartaoSerieDeCardio } from './CartaoSerieDeCardio';
 import { EscolhaDePlacas } from './EscolhaDePlacas';
 import { ESTREITO } from './PartesDaSerie';
 import { LinhaDaSerie } from './LinhaDaSerie';
+import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { BotaoDaNota, PainelDaNota, type DadosDaNotaDoExercicio } from './NotaDoExercicio';
 import { ehExercicioDeCardio, selosDaSerie } from './serieDoAluno';
 
@@ -236,7 +237,11 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   if (temComoFazer) acoes.push({ chave: 'como', peca: <Botao rotulo="Como fazer" rotuloAcessivel={`Como fazer ${e.nome}`} tipo="secundario" cheio style={ESTREITO} aoTocar={() => abrirComoFazer(true)} /> });
   if (p.acaoDescanso) acoes.push({ chave: 'descanso', peca: p.acaoDescanso });
   // Na prévia, a Nota aparece onde o aluno a tem: só com "Concluir treino" ligado (é quando a tela dele recebe `nota`).
-  const botaoDaNota = p.nota || (p.previa && p.notaNaPrevia) ? <BotaoDaNota nome={e.nome} comNota={!!p.nota?.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
+  // Na prévia, o mesmo `BotaoNaPrevia` do Descanso e do Histórico: o motivo não alarga a vaga e as três ações ficam numa
+  // linha, como no celular do aluno (o `motivo` do `Botao` empurrava a "Nota" para a linha de baixo).
+  const botaoDaNota = p.previa && p.notaNaPrevia
+    ? <BotaoNaPrevia rotulo="Nota" rotuloAcessivel={`Adicionar nota de ${e.nome}`} Icone={StickyNotePlus} tipo="secundario" cheio style={ESTREITO} />
+    : p.nota ? <BotaoDaNota nome={e.nome} comNota={!!p.nota.texto} aberto={notaAberta} aoTocar={tocarNaNota} /> : null;
   if (botaoDaNota) acoes.push({ chave: 'nota', peca: botaoDaNota });
   const painelDaNota = p.nota ? <PainelDaNota nota={p.nota} aberto={notaAberta} aoAbrir={() => setNotaAberta(true)} aoFechar={fecharNota} /> : null;
 

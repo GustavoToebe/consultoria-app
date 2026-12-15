@@ -9,12 +9,13 @@ import { Texto } from '../ui/Texto';
 /**
  * Botão de ação do exercício no "Ver como o aluno": o do aluno, desabilitado, com o motivo embaixo. O `motivo` do `Botao`
  * alargaria a vaga dele na fila de ações (a vaga mede pelo conteúdo) e o "Como fazer" ao lado ficaria estreito; aqui o
- * motivo quebra na largura do botão, e as vagas ficam como no celular do aluno.
+ * motivo quebra na largura do botão, e as vagas ficam como no celular do aluno. Como no `Botao` com `motivo`, o nome do
+ * botão é só o rótulo e o motivo é o texto logo depois dele (lido uma vez).
  */
-export function BotaoNaPrevia({ rotuloAcessivel, ...props }: Omit<ComponentProps<typeof Botao>, 'desabilitado' | 'motivo' | 'aoTocar'>) {
+export function BotaoNaPrevia(props: Omit<ComponentProps<typeof Botao>, 'desabilitado' | 'motivo' | 'aoTocar'>) {
   return (
     <View style={estilos.bloco}>
-      <Botao {...props} rotuloAcessivel={`${rotuloAcessivel ?? props.rotulo}. ${MOTIVO_NA_PREVIA}`} desabilitado aoTocar={() => undefined} />
+      <Botao {...props} desabilitado aoTocar={() => undefined} />
       <View style={estilos.motivo}>
         <Texto variante="pequeno" style={estilos.centro}>{MOTIVO_NA_PREVIA}</Texto>
       </View>

@@ -65,24 +65,34 @@ async function tema(page: Page, id: string, t: Tema) {
   await fixarHoje(page);
 }
 
-async function comoAluno(page: Page, t: Tema) {
+/** `retorno`: o "Concluir treino" ligado (`retornoHabilitado` do `/eu`), como no `concluir-treino.spec.ts`. */
+async function comoAluno(page: Page, t: Tema, retorno = false) {
   await page.setViewportSize({ width: LARGURA, height: 1400 });
   await tema(page, ALUNO.id, t);
   const base = await sessaoDeAlunoComTreino(page, SESSOES_COM_DIAS);
   const painel = (base['GET /aluno/painel'] as { corpo: { treino: { conteudo: ConteudoTreino } } }).corpo;
   return simularApi(page, {
     ...base,
+    ...(retorno ? {
+      ...(await sessao(page, ALUNO, { retornoHabilitado: true })),
+      'GET /aluno/sessoes-concluidas': { corpo: { totalConcluidos: 0, sessoes: [] } },
+      'GET /aluno/notas-de-exercicio/ultimas': { corpo: { ultimas: [] } },
+      'GET /aluno/notas-de-exercicio': { corpo: { notas: [] } },
+    } : {}),
     'GET /aluno/painel': { corpo: { ...painel, treino: { ...painel.treino, conteudo: CONTEUDO_TREINO } } },
     'GET /aluno/dieta': { corpo: { dieta: DIETA_DO_ALUNO } },
     'GET /aluno/pesos': { corpo: [] },
   });
 }
 
-async function comoTreinador(page: Page, extra: RespostasApi, largura: number, t: Tema) {
-  await page.setViewportSize({ width: largura, height: largura > LARGURA ? 900 : 1400 });
+async function comoTreinador(page: Page, extra: RespostasApi, largura: number, t: Tema, { altura, retorno = false }: { altura?: number; retorno?: boolean } = {}) {
+  await page.setViewportSize({ width: largura, height: altura ?? (largura > LARGURA ? 900 : 1400) });
   await tema(page, TREINADOR.id, t);
   return simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, {
+      permissoes: [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR'],
+      ...(retorno ? { retornoHabilitado: true } : {}),
+    })),
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     'GET /exercicios': { corpo: [] },
@@ -192,3 +202,164 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+const PLANOS: RespostasApi = {
+  [`GET /planos-treino/${TREINO_ID}`]: { corpo: TREINO },
+  [`GET /planos-dieta/${DIETA_ID}`]: { corpo: DIETA },
+  'GET /alimentos/fatores': { corpo: FATORES },
+};
+
+async function abrirPrevia(page: Page, plano: 'treinos' | 'dietas') {
+  await page.goto(`/treinador/${plano}/${plano === 'treinos' ? TREINO_ID : DIETA_ID}/editar`);
+  await page.getByRole('button', { name: 'Ver como o aluno' }).click();
+  return page.getByRole('dialog', { name: 'Ver como o aluno' });
+}
+
+/**
+ * A prévia é uma folha só que troca de "tela": a cada troca a rolagem DELA volta ao início (lote 5A, achado A1: pedir a
+ * rolagem fora da folha rolava o editor, por baixo). Altura baixa para a tela nunca caber inteira: rolar ao fim tira o
+ * título da vista, e o toque tem de trazê-lo de volta.
+ */
+for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px: trocar de tela volta ao início da folha`, async ({ page }) => {
+  const { errosDaPagina } = await comoTreinador(page, PLANOS, largura, 'CLARO', { altura: 640 });
+  const folha = await abrirPrevia(page, 'treinos');
+  const titulo = (nome: string) => folha.getByRole('heading', { name: nome, exact: true });
+  /** Rola até a nota do fim da tela e confere que o título saiu da vista (senão o teste não provaria nada). */
+  const aoFim = async (nome: string, nota: string | RegExp) => {
+    await folha.getByText(nota).last().scrollIntoViewIfNeeded();
+    await expect(titulo(nome)).not.toBeInViewport();
+  };
+  await folha.getByRole('button', { name: /Peito e tríceps/ }).click();
+  await expect(titulo('Segunda · Peito e tríceps')).toBeInViewport();
+  // O último exercício da lista do dia, tocado lá embaixo.
+  await aoFim('Segunda · Peito e tríceps', /^Cada série marcada fica salva no aparelho/);
+  await folha.getByRole('link', { name: /Exercício sae5/ }).click();
+  await expect(titulo('Exercício sae5')).toBeInViewport();
+  await aoFim('Exercício sae5', /O que você digita também fica guardado no aparelho/);
+  await folha.getByRole('button', { name: 'Anterior: Exercício sae4' }).click();
+  await expect(titulo('Exercício sae4')).toBeInViewport();
+  await aoFim('Exercício sae4', /O que você digita também fica guardado no aparelho/);
+  await folha.getByRole('button', { name: 'Próximo: Exercício sae5' }).click();
+  await expect(titulo('Exercício sae5')).toBeInViewport();
+  expect(errosDaPagina).toEqual([]);
+});
+
+/**
+ * Com o balão do ⓘ aberto, o ponto onde ele cobre o bloco seguinte é do balão (achado A2: na web toda `View` empilha à
+ * parte, e o bloco de depois pintava por cima). `alvo`: caixas do bloco coberto, unidas.
+ */
+async function balaoPorCima(page: Page, folha: Locator, alvo: Locator[], captura: string) {
+  await folha.getByRole('button', { name: 'Sobre esta tela' }).click();
+  const balao = page.getByRole('dialog', { name: 'Sobre esta tela' });
+  await expect(balao).toBeVisible();
+  const b = (await balao.boundingBox())!;
+  const caixas = await Promise.all(alvo.map(async (l) => (await l.boundingBox())!));
+  const a = {
+    x: Math.min(...caixas.map((c) => c.x)), y: Math.min(...caixas.map((c) => c.y)),
+    fimX: Math.max(...caixas.map((c) => c.x + c.width)), fimY: Math.max(...caixas.map((c) => c.y + c.height)),
+  };
+  const x0 = Math.max(b.x, a.x), x1 = Math.min(b.x + b.width, a.fimX), y0 = Math.max(b.y, a.y), y1 = Math.min(b.y + b.height, a.fimY);
+  expect(x1 - x0, 'o balão cobre o bloco na horizontal').toBeGreaterThan(8);
+  expect(y1 - y0, 'o balão cobre o bloco na vertical').toBeGreaterThan(8);
+  const noBalao = await balao.evaluate((el, [x, y]) => el.contains(document.elementFromPoint(x!, y!)), [(x0 + x1) / 2, (y0 + y1) / 2]);
+  await capturar(page, captura);
+  expect(noBalao, 'o ponto em comum é do balão, não do bloco de baixo').toBe(true);
+  // Fecha pelo próprio ⓘ (o Esc tem caso próprio, logo abaixo).
+  await folha.getByRole('button', { name: 'Sobre esta tela' }).click();
+  await expect(balao).toHaveCount(0);
+}
+
+/**
+ * Esc com o balão do ⓘ aberto fecha só o balão: a prévia (um `Modal`) continua aberta e o foco volta ao ⓘ; o segundo Esc
+ * fecha a prévia. Antes, o `keyup` do Esc chegava ao `Modal` e fechava a folha inteira junto.
+ */
+for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px: Esc fecha o balão do ⓘ, não a prévia`, async ({ page }) => {
+  const { errosDaPagina } = await comoTreinador(page, PLANOS, largura, 'CLARO');
+  const folha = await abrirPrevia(page, 'treinos');
+  const faixa = folha.getByText('Prévia: é assim que o aluno vê. Nada é registrado aqui.', { exact: true });
+  await expect(faixa).toBeVisible();
+  const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
+  await sobre.click();
+  const balao = page.getByRole('dialog', { name: 'Sobre esta tela' });
+  await expect(balao).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(balao).toHaveCount(0);
+  await expect(folha).toBeVisible();
+  await expect(faixa).toBeVisible();
+  await expect(folha.getByRole('heading', { name: 'Treino', exact: true })).toBeVisible();
+  await expect(sobre).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(folha).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const largura of [LARGURA, 1280]) test(`"Ver como o aluno" a ${largura} px: o balão do ⓘ fica por cima do que vem depois`, async ({ page }) => {
+  const { errosDaPagina } = await comoTreinador(page, PLANOS, largura, 'CLARO');
+  let folha = await abrirPrevia(page, 'treinos');
+  const divisoes = folha.getByRole('heading', { name: 'Divisões da semana', exact: true });
+  await expect(divisoes).toBeVisible();
+  await balaoPorCima(page, folha, [divisoes, folha.getByRole('button', { name: /Peito e tríceps/ })], `5-treino-sobre-${largura}`);
+  await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
+  folha = await abrirPrevia(page, 'dietas');
+  await expect(folha.getByText('Água de hoje')).toBeVisible();
+  await balaoPorCima(page, folha, [folha.getByText('Água de hoje', { exact: true }), folha.getByRole('button', { name: 'Tirar um copo' })], `5-dieta-sobre-${largura}`);
+  expect(errosDaPagina).toEqual([]);
+});
+
+/**
+ * "Concluir treino" ligado (`retornoHabilitado`): o resumo ao vivo do dia, o "Concluir treino" e a "Nota" do exercício
+ * aparecem no aluno; a prévia tem de mostrar os mesmos, na mesma ordem, desabilitados, e continuar só com GET.
+ */
+const COM_RETORNO: Record<'dia' | 'ultimo', Peca[]> = {
+  // Com o retorno, o cartão do dia traz o "Concluir treino" no lugar da contagem; o segundo fica depois da lista (contado à parte).
+  dia: [{ titulo: 'Segunda · Peito e tríceps' }, '5 exercícios programados', 'Duração', 'Volume', 'Hoje · 19/10/2026', 'Concluir treino', 'Começar treino',
+    'Outras datas', /Exercício sae5/, /^Cada série marcada fica salva no aparelho/],
+  // A faixa do resumo (Duração, Volume, Séries) fica no topo do exercício, antes do nome.
+  ultimo: ['Exercício 5 de 5', 'Duração', { titulo: 'Exercício sae5' }, 'Como fazer', /^Descanso/, 'Nota', /0 de 15 séries feitas neste treino/, 'Concluir treino',
+    'Anterior', 'Lista do dia', /O que você digita também fica guardado no aparelho/],
+};
+
+/** "Como fazer", "Descanso" e "Nota" numa linha só, como no celular do aluno (o motivo da prévia não empurra a "Nota"). */
+async function acoesNumaLinha(raiz: Page | Locator) {
+  const ys = await Promise.all([/^Como fazer/, /^Descanso/, /nota de Exercício sae5/].map(async (n) => (await raiz.getByRole('button', { name: n }).boundingBox())!.y));
+  expect(Math.max(...ys) - Math.min(...ys), 'as três ações na mesma linha').toBeLessThanOrEqual(2);
+}
+
+test('com "Concluir treino" ligado, a 390 px: o aluno de verdade', async ({ page }) => {
+  const { errosDaPagina } = await comoAluno(page, 'CLARO', true);
+  await page.goto('/aluno/sessao/sa?data=2026-10-19');
+  await emOrdem(page, COM_RETORNO.dia);
+  await expect(page.getByRole('button', { name: 'Concluir treino', exact: true })).toHaveCount(2);
+  await capturar(page, '6-dia-retorno-aluno');
+  await page.goto('/aluno/sessao/sa/sae5?data=2026-10-19');
+  await emOrdem(page, COM_RETORNO.ultimo);
+  await acoesNumaLinha(page);
+  await capturar(page, '7-ultimo-retorno-aluno');
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('com "Concluir treino" ligado, a 390 px: a prévia mostra o mesmo, desabilitado, e só GET', async ({ page }) => {
+  const { errosDaPagina, naoTratadas } = await comoTreinador(page, PLANOS, LARGURA, 'CLARO', { retorno: true });
+  await page.goto(`/treinador/treinos/${TREINO_ID}/editar`);
+  const verComo = page.getByRole('button', { name: 'Ver como o aluno' });
+  await expect(verComo).toBeVisible();
+  const escritas: string[] = [];
+  page.on('request', (r) => { if (r.method() !== 'GET' && !(r.method() === 'HEAD' && new URL(r.url()).pathname === '/')) escritas.push(`${r.method()} ${r.url()}`); });
+  await verComo.click();
+  const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
+  await folha.getByRole('button', { name: /Peito e tríceps/ }).click();
+  await emOrdem(folha, COM_RETORNO.dia);
+  const concluir = folha.getByRole('button', { name: 'Concluir treino', exact: true });
+  await expect(concluir).toHaveCount(2);
+  for (const b of await concluir.all()) await expect(b).toBeDisabled();
+  await capturar(page, '6-dia-retorno-previa');
+  await folha.getByRole('link', { name: /Exercício sae5/ }).click();
+  await emOrdem(folha, COM_RETORNO.ultimo);
+  await acoesNumaLinha(folha);
+  await expect(folha.getByRole('button', { name: 'Concluir treino', exact: true })).toBeDisabled();
+  await expect(folha.getByRole('button', { name: /nota de Exercício sae5/ })).toBeDisabled();
+  await capturar(page, '7-ultimo-retorno-previa');
+  expect(escritas).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
