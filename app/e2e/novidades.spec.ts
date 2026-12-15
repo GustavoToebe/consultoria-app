@@ -169,7 +169,7 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     for (const nome of ['Correção: 1', 'Novidade: 0', 'Dieta: 1', 'Agenda: 0']) await expect(filtro(page, nome)).toBeVisible();
   });
 
-  test('"Só não vistas": filtra pela foto de quando foi ligado; a lista não encolhe ao rolar nem ao marcar todas', async ({ page }) => {
+  test('"Só não vistas": filtra pela foto de quando foi ligado; a lista não encolhe ao rolar', async ({ page }) => {
     // Janela baixa e as duas de cima já vistas: Treino e Dieta ficam não vistas até rolar.
     const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
     await abrir(page, 1280, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 480);
@@ -184,7 +184,9 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     await expect(page.getByTestId('nao-vista-nov-teste-correcao-dieta')).toHaveCount(0);
     await expect(cartao(page, 'nov-teste-correcao-dieta')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Marcar todas como vistas' }).click();
+    // Ao rolar, Treino e Dieta apareceram e já contam como vistas: não sobra o que marcar (o botão fica desligado, como sempre)
+    // e a lista não encolhe, porque o filtro segue a foto de quando foi ligado.
+    await expect(page.getByRole('button', { name: 'Marcar todas como vistas' })).toBeDisabled();
     await expect(pontos(page)).toHaveCount(0);
     await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(1);
     await expect(filtro(page, 'Só não vistas: 2')).toBeVisible();
