@@ -19,9 +19,9 @@ pessoal: nada dele vai a log.
 | D6 | Três colunas | Extraídas do `EditorDeLayout` para `ui/editor/ColunasDoEditor` e usadas pelos dois editores | Sessão, pedido B |
 
 ## Passos
-- [ ] 1. (A) Ficha › Contratos: lista em cartões, cabeçalho do detalhe, linha do tempo, visualizador na largura toda — commit: —
-- [ ] 2. (A) Contratos enviados em tabela, filtro com contagens, clique abre o contrato na ficha — commit: —
-- [ ] 3. (A) Modelos e regras: pontos de partida em cartões, "+ Novo modelo" com menu, prazo na altura do cartão — commit: —
+- [x] 1. (A) Ficha › Contratos: lista em cartões, cabeçalho do detalhe, linha do tempo, visualizador na largura toda — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
+- [x] 2. (A) Contratos enviados em tabela, filtro com contagens, clique abre o contrato na ficha — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
+- [x] 3. (A) Modelos e regras: pontos de partida em cartões, "+ Novo modelo" com menu, prazo na altura do cartão — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
 - [ ] 4. (A) e2e da área e guarda "sem faixa vazia"; PR, merge e deploy — PR: —
 - [ ] 5. (B) Editor de modelo em três colunas, cabeçalho padrão, identificação numa linha — commit: —
 - [ ] 6. (B) e2e da área e guarda; PR, merge e deploy — PR: —
@@ -33,4 +33,5 @@ pessoal: nada dele vai a log.
 - Ações no "…" da lista geral: a lista não tem ação própria além de abrir a ficha.
 
 ## O que ficou para trás
-- (preencher na entrega)
+- Itens de "Fora do escopo" (dependem de API nova).
+- Asserções de `contratos.spec.ts` que mediam "sem vazio no fim do cartão" com o prazo ao lado viraram "mesma altura" (`mesmaAltura`): o pedido (A) passou a esticar o cartão do prazo até a altura do cartão dos modelos.

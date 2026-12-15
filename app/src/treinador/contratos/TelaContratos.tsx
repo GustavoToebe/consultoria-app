@@ -7,7 +7,7 @@ import {
   arquivarModeloDeContrato, listarContratosDaConsultoria, listarModelosDeContrato,
   type ContratoDaConsultoriaResumo, type ModeloDeContrato, type SituacaoDoContrato,
 } from '../../api/contratos';
-import { LARGURA_DO_PRAZO, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
+import { LARGURA_DO_PRAZO, minimoDaColunaDosModelos, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
 import { rotuloDoSignatario } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
@@ -41,6 +41,7 @@ import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
+import { ListaEmColunas } from '../ListaEmColunas';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { EditorModeloDeContrato } from './EditorModeloDeContrato';
 import { CartaoPrazoParaAssinar, usePrazoParaAssinar } from './PrazoParaAssinar';
@@ -321,6 +322,7 @@ function CartaoModelos({
   aoTrocarModelo: (m: ModeloDeContrato) => void;
 }) {
   const { avisar } = useAviso();
+  const area = useAreaDaTela().largura;
   const modelos = lista.dados ?? [];
   const ativos = modelos.filter((m) => !m.arquivadoEm).sort(porNome);
   const arquivados = modelos.filter((m) => m.arquivadoEm).sort(porNome);
@@ -408,7 +410,8 @@ function CartaoModelos({
     return (
       <View style={estilos.conteudoModelos}>
         {alerta ? <Alerta tom="perigo" texto={alerta} /> : null}
-        {ativos.length ? <ListaDeLinhas>{ativos.map(linha)}</ListaDeLinhas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
+        {/* Em colunas na tela larga (`minimoDaColunaDosModelos`): a lista fica baixa e o prazo ao lado não sobra vazio. */}
+        {ativos.length ? <ListaEmColunas minimo={minimoDaColunaDosModelos(area)} esticarUltima>{ativos.map(linha)}</ListaEmColunas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
         {arquivados.length ? (
           <View style={estilos.arquivados}>
             <SecaoRecolhivel titulo={`Arquivados (${arquivados.length})`} aberta={secoes.estaAberta('arquivados')} aoMudar={() => secoes.alternar('arquivados')}>

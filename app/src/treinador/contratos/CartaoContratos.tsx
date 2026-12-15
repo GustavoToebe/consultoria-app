@@ -49,6 +49,12 @@ const metadados = (c: ContratoResumo) => [
 /** A data que diz a situação, no cartão da lista (14/12): assinado, cancelado ou, pendente, quando foi gerado. */
 const dataPrincipal = (c: ContratoResumo) => (c.assinadoEm ? `Assinado em ${dia(c.assinadoEm)}`
   : c.canceladoEm ? `Cancelado em ${dia(c.canceladoEm)}` : `Gerado em ${dia(c.geradoEm)}`);
+/** A linha de baixo do cartão da lista: quem assina (no responsável e no par), a data principal e, pendente, a validade do link. */
+const linhaDoCartao = (c: ContratoResumo) => [
+  ...(c.signatario === 'RESPONSAVEL' || c.grupoId ? [rotuloDoSignatario(c.signatario)] : []),
+  dataPrincipal(c),
+  ...(c.situacao === 'PENDENTE' && c.linkExpiraEm ? [`Link válido até ${dia(c.linkExpiraEm)}`] : []),
+].join(' · ');
 /** O que acontece ao gerar, no vazio da aba (sem prometer o prazo: ele é o da consultoria, em Gestão › Contratos). */
 const AO_GERAR = [
   { icone: FileSignature, texto: 'Quem assina: o aluno. Menor de 16 anos, o responsável; de 16 a 17, os dois, cada um com o seu contrato.' },
@@ -251,7 +257,8 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
           <Texto variante="subtitulo" nivel={3} style={estilos.textoCentro}>Nenhum contrato gerado para este aluno.</Texto>
           {podeGerar ? (
             <>
-              <View style={estilos.listaDoVazio}><ListaComIcones itens={AO_GERAR} /></View>
+              {/* Em colunas quando há largura: o vazio fica largo e baixo, sem faixa dos lados. */}
+              <View style={estilos.listaDoVazio}><ListaComIcones itens={AO_GERAR} colunas="auto" larguraDisponivel={Math.max(0, largura - espaco(8))} /></View>
               {botaoGerar}
             </>
           ) : null}
@@ -303,9 +310,7 @@ export function CartaoContratos({ alunoId, alunoNome, ativo, anonimizado, dataNa
                       <Texto variante="rotulo" numberOfLines={2} style={estilos.tituloItem}>{c.titulo}</Texto>
                       <Selo texto={selo.texto} tipo={selo.tipo} />
                     </View>
-                    <Texto variante="pequeno" numerico numberOfLines={2}>
-                      {c.signatario === 'RESPONSAVEL' || c.grupoId ? `${rotuloDoSignatario(c.signatario)} · ${dataPrincipal(c)}` : dataPrincipal(c)}
-                    </Texto>
+                    <Texto variante="pequeno" numerico numberOfLines={2}>{linhaDoCartao(c)}</Texto>
                   </Pressable>
                 );
               })}
@@ -368,7 +373,7 @@ const estilos = StyleSheet.create({
   faixaDaLista: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
   tituloDaLista: { flexShrink: 1 },
   vazio: { alignItems: 'center', gap: espaco(2), paddingVertical: espaco(4), paddingHorizontal: espaco(2) },
-  listaDoVazio: { maxWidth: 560, alignSelf: 'center' },
+  listaDoVazio: { alignSelf: 'stretch' },
   textoCentro: { textAlign: 'center' },
   itemMestre: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(0.75) },
   topoItem: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(1) },
