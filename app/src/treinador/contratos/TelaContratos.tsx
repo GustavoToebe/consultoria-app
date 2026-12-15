@@ -81,9 +81,10 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
     listaModelos.definir([...atuais.filter((x) => x.id !== m.id), m]);
   };
 
+  // `key` própria: o editor abre no topo, não na rolagem em que a lista estava (no celular, o "Usar" fica lá embaixo).
   if (editorAberto) {
     return (
-      <Tela bordas={['top']}>
+      <Tela key="editor" bordas={['top']}>
         <EditorModeloDeContrato
           modelo={editorAberto.modelo}
           modeloProntoInicial={editorAberto.pronto}
@@ -97,7 +98,7 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   }
 
   return (
-    <Tela bordas={['top']}>
+    <Tela key="lista" bordas={['top']}>
       <View testID="bloco-dos-contratos" style={estilos.bloco}>
         <Cabecalho
           titulo="Contratos"

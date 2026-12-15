@@ -682,8 +682,9 @@ for (const largura of [390, 1280]) {
 
       await link.getByRole('button', { name: 'Concluir' }).click();
       await expect(page.getByRole('dialog', { name: 'Link do responsável' })).toHaveCount(0);
-      await expect(page.getByText('Assina: responsável', { exact: false })).toBeVisible();
-      await expect(page.getByText('Link válido até 26/12/2026', { exact: false })).toBeVisible();
+      // A lista e o cabeçalho do detalhe (mestre-detalhe) dizem quem assina: basta um à vista.
+      await expect(page.getByText('Assina: responsável', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText('Link válido até 26/12/2026', { exact: false }).first()).toBeVisible();
       // O código nunca vai a caminho nem busca de pedido algum.
       for (const p of api.pedidos) expect(`${p.caminho}?${p.busca.toString()}`).not.toContain(CODIGO_DO_LINK);
       expect(api.naoTratadas.filter((r) => r.includes('contrat'))).toEqual([]);
@@ -717,8 +718,9 @@ for (const largura of [390, 1280]) {
           },
         },
       });
-      await expect(page.getByText('Assina: aluno', { exact: false })).toBeVisible();
-      await expect(page.getByText('Assina: responsável', { exact: false })).toBeVisible();
+      // A lista e o cabeçalho do detalhe (mestre-detalhe) dizem quem assina: basta um à vista.
+      await expect(page.getByText('Assina: aluno', { exact: false }).first()).toBeVisible();
+      await expect(page.getByText('Assina: responsável', { exact: false }).first()).toBeVisible();
       await capturar(page, `ficha-par-${largura}`);
       if (largura >= 1024) {
         // No mestre-detalhe, o do aluno vem selecionado primeiro (sem link); selecionar o do responsável mostra a validade e o botão.
