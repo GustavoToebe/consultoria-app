@@ -18,22 +18,24 @@ export interface PecaMedida extends RegraDaPeca {
 
 /**
  * Colunas empilhadas do Início e da Dieta do aluno no computador (27/11): a coluna de cada peça sai da altura MEDIDA de
- * todas (`dominio/colunasMedidas`), para as colunas terminarem juntas, sem esticar cartão com vazio por dentro. As peças
+ * todas (`dominio/colunasMedidas`), para as colunas terminarem perto uma da outra, sem esticar cartão com vazio por dentro;
+ * o vão entre as peças é sempre `vao` (a diferença que sobra fica no fim da coluna). As peças
  * ficam no DOM na ordem dada, só posicionadas por cima (`position: absolute`), então o Tab e o leitor de tela seguem a
  * ordem lógica; mudar de coluna não remonta a peça (a chave não muda). Invisível até medir a própria largura e todas as
  * peças na largura da célula. Com 1 coluna, uma pilha comum.
  *
- * `congelar` (a Dieta): a distribuição é escolhida uma vez por largura e conjunto de peças; abrir Orientações ou trocar a
- * opção da refeição só empurra as de baixo, sem trocar cartão de coluna na mão do aluno. Sem ele (o Início), refaz a cada
- * medida: pendências, nível e mapa chegam da API depois.
+ * `congelar` (a ficha e a Conta; 15/12): a distribuição é escolhida uma vez por largura e conjunto de peças com altura; abrir
+ * um "Ver mais" ou trocar o tamanho do texto só empurra as de baixo, sem trocar cartão de coluna. Sem ele (o Início: o número
+ * de colunas, `colunasMinimas`, sai das alturas com os dados, que chegam em vários tempos), refaz a cada medida; mudar de
+ * coluna não remonta a peça (posição absoluta), então não entra em laço. Tela nova usa `congelar`.
  * `colunasMinimas` (o Início): com as peças medidas, usa menos colunas quando as de `colunas` não fecham em `limite` px
  * (`numeroDeColunasMedidas`; poucos blocos). A escolha vale para a largura e o conjunto de peças com altura: medir de novo
  * na largura nova não a desfaz (sem pingue-pongue entre três e duas).
  * `assentar` (com `congelar`; a ficha do aluno, 15/12): só congela depois de as alturas ficarem `ASSENTAR_MS` sem mudar e, na
  * web, sem carregamento por dentro (o `Esqueleto`); antes disso a distribuição acompanha as medidas (os cartões trazem os
  * dados depois). Assim a escolha sai das alturas com os dados, e um "Ver mais" aberto depois não troca cartão de coluna.
- * `ateABase` (a ficha do aluno, 15/12): as colunas mais curtas acabam junto da mais alta; a sobra (a menor possível, pela
- * distribuição) vai para os vãos entre os cartões da coluna, e só o cartão sozinho numa coluna estica (recebe `esticar`).
+ * `ateABase` (a ficha do aluno, 15/12): só o cartão sozinho numa coluna estica até a base da mais alta (recebe `esticar`);
+ * com dois ou mais, o vão entre eles é sempre `vao` e a diferença fica no fim da coluna (nunca espalhada entre os cartões).
  * Esticada, a peça continua valendo a altura natural na conta (a medida maior que a esticada é conteúdo que cresceu).
  * shortcut: encolher o conteúdo de uma peça esticada não entra na conta (a altura natural fica a última conhecida); medir o conteúdo por dentro se isso pesar.
  * Variante da `ui/Alvenaria` (sugestão para o design system: juntar as duas numa peça); a Conta do aluno também usa esta.
@@ -95,20 +97,17 @@ export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, va
   if (congelar && emColunas && completas && fixa?.assinatura !== assinatura && (!assentar || assentada === chaveDasAlturas)) setFixa({ assinatura, coluna: calculada });
   const coluna = congelar && fixa?.assinatura === assinatura ? fixa.coluna : calculada;
   const { topos: toposDaPilha, altura } = toposMedidos(coluna, lidas, colunas, vao);
-  // `ateABase`: cada coluna mais curta acaba junto da mais alta. Com dois cartões ou mais, a sobra vai para os vãos entre eles
-  // (nenhum estica); com um só, ele estica, com o conteúdo no topo (decisão do Gustavo, 15/12).
-  const topos = [...toposDaPilha];
+  // `ateABase`: a coluna mais curta com UM cartão só estica até a base da mais alta, com o conteúdo no topo (decisão do
+  // Gustavo, 15/12). Com dois ou mais, os topos ficam os da pilha, com o vão de sempre: a diferença fica no fim da coluna
+  // (15/12, pedido do Gustavo: nunca espalhar a sobra entre os cartões).
+  const topos = toposDaPilha;
   const extras = pecas.map(() => 0);
   // Com `assentar`, só depois de congelar (alturas paradas e sem `Esqueleto`): esticada antes de os dados chegarem, a peça
   // guardaria a altura do carregamento como natural.
   if (ateABase && emColunas && completas && (!assentar || fixa?.assinatura === assinatura)) {
     for (let c = 0; c < colunas; c++) {
-      const daColuna = pecas.map((_, i) => i).filter((i) => coluna[i] === c && lidas[i] > 0).sort((x, y) => topos[x] - topos[y]);
-      if (!daColuna.length) continue;
-      const ultima = daColuna[daColuna.length - 1];
-      const sobra = Math.max(0, altura - topos[ultima] - lidas[ultima]);
-      if (daColuna.length === 1) extras[ultima] = sobra;
-      else daColuna.forEach((i, k) => { topos[i] += (sobra * k) / (daColuna.length - 1); });
+      const daColuna = pecas.map((_, i) => i).filter((i) => coluna[i] === c && lidas[i] > 0);
+      if (daColuna.length === 1) extras[daColuna[0]] = Math.max(0, altura - topos[daColuna[0]] - lidas[daColuna[0]]);
     }
   }
   const esticadas: Record<string, number> = Object.fromEntries(pecas.map((p, i) => [p.chave, extras[i] > 0.5 ? lidas[i] + extras[i] : 0]));
@@ -121,7 +120,8 @@ export function ColunasMedidas({ colunas: regra, colunasMinimas, limite = 80, va
     setMedidas((atual) => (atual[chave]?.largura === width && atual[chave]?.altura === height ? atual : { ...atual, [chave]: { largura: width, altura: height } }));
   };
   return (
-    <View ref={raiz} onLayout={aoMedir} style={emColunas ? { height: altura, opacity: completas ? 1 : 0 } : { gap: vao, opacity: largura > 0 ? 1 : 0 }}>
+    <View ref={raiz} onLayout={aoMedir} style={emColunas ? { height: altura, opacity: completas ? 1 : 0 } : { gap: vao, opacity: largura > 0 ? 1 : 0 }}
+      {...(ateABase ? ({ dataSet: { colunasLivres: 'sim' } } as object) : {})}>
       {pecas.map((p, i) => (
         <View key={p.chave} onLayout={medir(p.chave)} testID={idDasPecas ? `${idDasPecas}-${p.chave}` : undefined}
           style={emColunas ? { position: 'absolute', width: celula, left: coluna[i] * (celula + vaoEntreColunas), top: topos[i], minHeight: extras[i] > 0.5 ? lidas[i] + extras[i] : undefined } : undefined}>

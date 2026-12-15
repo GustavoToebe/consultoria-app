@@ -29,6 +29,8 @@ const BIA: MembroEquipe = {
 const ATIVO = 'Desativar encerra a sessão dele na hora e bloqueia a entrada; os alunos continuam com ele como responsável.';
 const INATIVO = 'Inativo: não entra no app; os alunos continuam com ele como responsável.';
 
+const COMO_FUNCIONA = ['Conta só alunos ativos com este membro como responsável', 'Em branco: sem limite'];
+
 const BASE: RespostasApi = {
   'GET /inscricoes': { corpo: { itens: [], total: 0 } },
   'GET /perfis': { corpo: PERFIS },
@@ -132,8 +134,18 @@ for (const largura of [390, 1280]) {
       const campo = folha.getByRole('textbox', { name: 'Limite de alunos (opcional)' });
       await expect(campo).toHaveValue('');
       await expect(campo).toHaveAttribute('placeholder', 'Sem limite');
-      for (const frase of ['Conta só alunos ativos com este membro como responsável', 'Em branco: sem limite', '0: não recebe aluno novo',
-        'Baixar o limite não tira aluno de ninguém; só impede receber novos']) await expect(folha.getByText(frase, { exact: true })).toBeVisible();
+      // Sempre à vista o que muda o comportamento; o resto no "Como funciona", recolhido (pedido de 15/12).
+      for (const frase of ['0: não recebe aluno novo', 'Baixar o limite não tira aluno de ninguém; só impede receber novos'])
+        await expect(folha.getByText(frase, { exact: true })).toBeVisible();
+      const comoFunciona = folha.getByRole('button', { name: 'Como funciona' });
+      await expect(comoFunciona).toHaveAttribute('aria-expanded', 'false');
+      for (const frase of COMO_FUNCIONA) await expect(folha.getByText(frase, { exact: true })).toHaveCount(0);
+      await comoFunciona.click();
+      for (const frase of COMO_FUNCIONA) await expect(folha.getByText(frase, { exact: true })).toBeVisible();
+      // O rótulo do limite numa linha só.
+      const rotulo = folha.getByRole('heading', { name: 'Limite de alunos · opcional' });
+      const altura = await rotulo.evaluate((e) => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight)]);
+      expect(altura[0]).toBeLessThan(altura[1] * 1.5);
       const aviso = folha.getByText(/^Ele já tem 12 alunos/);
       await expect(aviso).toHaveCount(0);
 
@@ -183,6 +195,75 @@ for (const largura of [390, 1280]) {
       expect(putsDoMembro(pedidos)).toEqual([]);
       expect(errosDaPagina).toEqual([]);
     });
+  });
+}
+
+for (const largura of [390, 1280]) {
+  test(`Convidar membro usa os mesmos cartões de perfil e envia o escolhido (${largura} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, ADMIN)), ...BASE,
+      'GET /usuarios': { corpo: [BIA] },
+      'POST /usuarios/convites': { corpo: { codigo: 'ABC123', link: 'https://exemplo.test/convite#codigo=x', expiraEm: '2026-12-22T15:00:00Z', emailEnviado: true } },
+    });
+    await page.goto('/treinador/equipe');
+    await page.getByRole('button', { name: 'Convidar membro' }).first().click();
+    const folha = page.getByRole('dialog', { name: 'Convidar membro' });
+    const grupo = folha.getByRole('radiogroup', { name: 'Perfil' });
+    await expect(grupo.getByRole('radio')).toHaveCount(5);
+    // O padrão do convite continua o Assistente.
+    await expect(grupo.getByRole('radio', { name: 'Assistente', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(grupo.getByText('3 permissões · vê dados sensíveis')).toBeVisible();
+    await grupo.getByRole('radio', { name: 'Estagiário', exact: true }).click();
+    await folha.getByRole('textbox', { name: 'Nome do membro' }).fill('Eva Amostra');
+    await folha.getByRole('textbox', { name: 'E-mail do membro' }).fill('eva@exemplo.test');
+    await folha.getByRole('button', { name: 'Enviar convite' }).click();
+    await expect(page.getByRole('dialog', { name: 'Convite criado' })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/usuarios/convites').map((p) => p.corpo))
+      .toEqual([{ nome: 'Eva Amostra', email: 'eva@exemplo.test', perfilId: 'p-est' }]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+// 1366×768 (15/12): o modal cabe sem rolagem interna (rodapé à vista) e os cartões de perfil têm a mesma altura, o
+// Administrador (sem "Ver permissões") inclusive, com o conteúdo centralizado na vertical.
+for (const tema of ['CLARO', 'ESCURO', 'AREIA'] as const) {
+  test(`Editar membro em 1366×768 cabe sem rolar, cartões da mesma altura (tema ${tema})`, async ({ page }) => {
+    await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [TREINADOR.id, tema]);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, ADMIN)), ...BASE,
+      'GET /usuarios': { corpo: [BIA] },
+    });
+    await page.goto('/treinador/equipe');
+    await page.getByRole('button', { name: 'Editar Bia Exemplo' }).click();
+    const folha = page.getByRole('dialog', { name: 'Editar membro' });
+    await expect(folha.getByText('Hoje: 12 alunos ativos como responsável')).toBeVisible();
+    // Aberto como chega (o "Como funciona" fechado): nada rola dentro do modal e o rodapé está à vista.
+    const rolagens = () => folha.evaluate((d) => [...d.querySelectorAll('*')]
+      .filter((e) => getComputedStyle(e).overflowY !== 'visible' && e.scrollHeight > e.clientHeight + 1).length);
+    const rodapeAVista = async () => {
+      const salvar = (await folha.getByRole('button', { name: 'Salvar membro' }).boundingBox())!;
+      expect(salvar.y + salvar.height).toBeLessThanOrEqual(768);
+    };
+    expect(await rolagens()).toBe(0);
+    await rodapeAVista();
+    // Limite abaixo do atual: o aviso âmbar aparece logo abaixo do campo e o rodapé continua à vista (o corpo pode rolar:
+    // com o aviso o conteúdo passa da altura da folha nessa tela, o "sempre que possível" do pedido de 15/12).
+    await folha.getByRole('textbox', { name: 'Limite de alunos (opcional)' }).fill('10');
+    await expect(folha.getByText('Ele já tem 12 alunos; com o limite 10, não recebe novos até baixar para menos de 10.')).toBeVisible();
+    await rodapeAVista();
+    const alturas = await Promise.all((await folha.getByTestId('cartao-do-perfil').all()).map(async (c) => (await c.boundingBox())!.height));
+    expect(alturas).toHaveLength(5);
+    for (const h of alturas) expect(Math.abs(h - alturas[0])).toBeLessThan(1);
+    // Administrador: o nome e "Acesso total" no meio do cartão, sem sobra só embaixo.
+    const admin = folha.getByTestId('cartao-do-perfil').filter({ hasText: 'Administrador' });
+    const [cartao, texto] = [(await admin.boundingBox())!, (await admin.getByText('Acesso total').boundingBox())!];
+    const nome = (await admin.getByText('Administrador', { exact: true }).boundingBox())!;
+    const [cima, baixo] = [nome.y - cartao.y, cartao.y + cartao.height - (texto.y + texto.height)];
+    expect(Math.abs(cima - baixo)).toBeLessThan(3);
+    expect(errosDaPagina).toEqual([]);
   });
 }
 

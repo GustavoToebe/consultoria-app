@@ -13,7 +13,7 @@ const EXERCICIO = '/aluno/sessao/sx/sxe1?data=2026-10-19';
 const DE_TRABALHO: Carga = { modo: 'CARGA_TRABALHO', percentualMin: null, percentualMax: null };
 const ws: Serie = { uid: 'ws1', tipo: 'WORKING', repsMin: 6, repsMax: 8, carga: DE_TRABALHO, esforco: { rir: 0, rpe: null }, descansoSegundos: null };
 
-async function abrir(page: Page) {
+async function abrir(page: Page, ultimasCargas: PainelAluno['ultimasCargas'] = {}) {
   await fixarHoje(page);
   const sessoes = [sessaoFalsa('sx', 'Treino curto', 1, 1)];
   sessoes[0]!.exercicios[0] = { ...sessoes[0]!.exercicios[0]!, exercicioId: 'x1', nome: 'Supino de teste', series: [ws] };
@@ -22,7 +22,7 @@ async function abrir(page: Page) {
   const enviados: RegistroEnvio[] = [];
   const api = await simularApi(page, {
     ...base,
-    'GET /aluno/painel': { corpo: { ...painel, ultimasCargas: {} } },
+    'GET /aluno/painel': { corpo: { ...painel, ultimasCargas } },
     'POST /aluno/execucoes/lote': (p, route) => {
       const lote = (p.corpo as { registros: RegistroEnvio[] }).registros;
       enviados.push(...lote);
@@ -129,5 +129,34 @@ for (const largura of [320, 360, 412]) {
     expect(resumo.height).toBeLessThan(40);
     const rolaDeLado = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(rolaDeLado).toBe(false);
+  });
+}
+
+for (const largura of [320, 360, 412]) {
+  test(`botões rápidos em ${largura} px: colados embaixo do campo de reps, na linha do "sugerido", sem pular ao preencher`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 800 });
+    // Com a última carga a carga vem sugerida: o "sugerido" fica embaixo do peso.
+    await abrir(page, { x1: { carga: 60, repeticoes: 7, data: '2026-10-16' } });
+    await page.goto(EXERCICIO);
+    const linha = page.getByTestId('legendas-da-serie-1');
+    const caixaDoCampo = (await reps(page).locator('xpath=..').boundingBox())!;
+    const sugerido = (await linha.getByText('sugerido', { exact: true }).boundingBox())!;
+    const ultimo = (await rapida(page, 8).boundingBox())!;
+    for (const n of [6, 8]) {
+      const b = (await rapida(page, n).boundingBox())!;
+      expect(b.y).toBeGreaterThanOrEqual(caixaDoCampo.y + caixaDoCampo.height - 1); // embaixo do campo
+      expect(b.y - (caixaDoCampo.y + caixaDoCampo.height)).toBeLessThan(12); // colado nele
+      expect(b.height).toBeGreaterThanOrEqual(44); // área de toque
+      expect(Math.abs(b.y + b.height / 2 - (sugerido.y + sugerido.height / 2))).toBeLessThan(2); // na linha do "sugerido"
+    }
+    expect(Math.abs((await rapida(page, 6).boundingBox())!.x - caixaDoCampo.x)).toBeLessThan(2); // no início do campo
+    expect(ultimo.x + ultimo.width).toBeLessThanOrEqual((await marcar(page).boundingBox())!.x); // não entra embaixo do ✓
+    const antes = (await linha.boundingBox())!.height;
+    await rapida(page, 6).click();
+    await expect(rapida(page, 6)).toHaveCount(0);
+    expect((await linha.boundingBox())!.height).toBe(antes); // a linha guarda a altura
+    // Preenchido, a legenda volta, na mesma linha de base do "sugerido".
+    const legenda = (await linha.getByText(/^(sugerido|reps)$/).nth(1).boundingBox())!;
+    expect(Math.abs(legenda.y + legenda.height - (sugerido.y + sugerido.height))).toBeLessThan(1.5);
   });
 }

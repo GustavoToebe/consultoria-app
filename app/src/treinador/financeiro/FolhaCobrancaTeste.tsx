@@ -1,5 +1,5 @@
 import { CheckCircle2, Circle, Copy } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import {
@@ -45,11 +45,15 @@ export function FolhaCobrancaTeste({ visivel, cobranca, aoFechar, aoHomologar }:
   const cobrancaId = atual?.cobrancaTesteId ?? null;
   const situacao = atual?.situacao ?? null;
   const concluida = situacao === 'PAGA' || situacao === 'HOMOLOGADA';
+  const consultandoRef = useRef(false);
 
   useEffect(() => {
     if (!visivel || !cobrancaId || concluida) return undefined;
     let ativo = true;
     const consultar = () => {
+      // Uma consulta por vez: na troca de versão da API o pedido repete por até 2 min e o intervalo de 4 s empilharia outras.
+      if (consultandoRef.current) return;
+      consultandoRef.current = true;
       consultarCobrancaTesteOvertrainingPay(cobrancaId).then(
         (res) => {
           if (!ativo) return;
@@ -60,7 +64,7 @@ export function FolhaCobrancaTeste({ visivel, cobranca, aoFechar, aoHomologar }:
           }
         },
         () => undefined,
-      );
+      ).finally(() => { consultandoRef.current = false; });
     };
     const timer = setInterval(consultar, INTERVALO_POLLING_MS);
     return () => {

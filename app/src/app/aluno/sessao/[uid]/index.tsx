@@ -91,6 +91,7 @@ export default function SessaoAluno() {
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((e) => dia.diaDe(e)) };
   const equipamentos = equipamentosDoDia(doDia);
   const pendente = doDia.exercicios.find((e) => dia.feitas(e) < e.series.length);
+  const exerciciosFeitos = doDia.exercicios.filter((e) => dia.feitas(e) >= e.series.length).length;
   // Este treino já começou (série marcada, ou "Começar treino" tocado e o aluno voltou do exercício sem marcar): "Continuar",
   // nunca um "Começar treino" de novo, que não zera nada mas contradiz a barra do treino em andamento.
   const continuar = feitas > 0 || (andamento?.sessao.uid === sessao.uid && andamento.data === data);
@@ -114,18 +115,19 @@ export default function SessaoAluno() {
 
   // Logo depois do cartão do dia, antes de "Outras datas": em 390×844 o começar aparece sem rolar (auditoria de 03/11).
   const lateral = (largo: boolean) => (<>
-      <CartaoDoDia data={data} hoje={hoje} feitas={feitas} total={total} recordesNoDia={dia.recordesNoDia} largo={largo} conclusao={conclusao} verResumo={verResumo} />
-      {acao.principal ? (
-        <View style={estilos.acoes}>
-          <BotaoDoTreinoDoDia
-            rotulo={verResumo ? 'Ver resumo' : rotuloDoComecar}
-            rotuloAcessivel={verResumo ? 'Ver o resumo do treino' : rotuloDoComecar}
-            Icone={verResumo ? Trophy : Play}
-            aoTocar={verResumo ? () => router.push(caminhoDaConclusao(sessao.uid, data)) : comecarOuContinuar}
-          />
-          {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" cheio Icone={Play} aoTocar={comecarOuContinuar} /> : null}
-        </View>
-      ) : null}
+      <CartaoDoDia data={data} hoje={hoje} feitas={feitas} total={total} recordesNoDia={dia.recordesNoDia} largo={largo} conclusao={conclusao} verResumo={verResumo}
+        exerciciosFeitos={exerciciosFeitos} exercicios={doDia.exercicios.length}
+        acao={acao.principal ? (
+          <View style={estilos.acoes}>
+            <BotaoDoTreinoDoDia
+              rotulo={verResumo ? 'Ver resumo' : rotuloDoComecar}
+              rotuloAcessivel={verResumo ? 'Ver o resumo do treino' : rotuloDoComecar}
+              Icone={verResumo ? Trophy : Play}
+              aoTocar={verResumo ? () => router.push(caminhoDaConclusao(sessao.uid, data)) : comecarOuContinuar}
+            />
+            {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" cheio Icone={Play} aoTocar={comecarOuContinuar} /> : null}
+          </View>
+        ) : null} />
       <EquipamentosDoDia equipamentos={equipamentos} data={data} hoje={hoje} />
       <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={dia.treinouEm} aoAbrir={(d) => router.replace(caminhoDaSessao(sessao.uid, d))} />
       <CardioEObservacao sessao={sessao} />

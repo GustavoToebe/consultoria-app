@@ -29,7 +29,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   IMPORTACAO_CONCLUIDA:'Importação de planilha confirmada',IMPORTACAO_DESFEITA:'Importação da planilha completa desfeita',IMPORTACAO_RESPOSTAS_ESQUECIDAS:'Respostas salvas da planilha completa esquecidas',IMPORTACAO_ASSISTIDA_CONCLUIDA:'Importação assistida confirmada',
   ATUALIZACAO_FEEDBACK:'Feedback de atualização enviado ou editado',ATUALIZACAO_REVISADA:'Atualização marcada como revisada (sem feedback)',MARCA_ALTERADA:'Marca alterada',ATUALIZACOES_PADRAO_ALTERADAS:'Atualizações padrão das pastas alteradas',CONSULTORIA_META_DO_PESO_ALTERADA:'Meta do peso padrão alterada',CONSULTORIA_MODO_DO_EDITOR_ALTERADO:'Modo padrão do editor de treino alterado',TOTAIS_DO_TREINO_ALTERADOS:'Totais de volume e séries alterados',TEXTO_DA_FASE_DO_CICLO_ALTERADO:'Texto de uma fase do ciclo alterado',
   LOGO_ALTERADA:'Logo alterada',LOGO_REMOVIDA:'Logo removida',
-  PLANO_COMERCIAL_CRIADO:'Plano comercial criado',PLANO_COMERCIAL_ALTERADO:'Plano comercial editado',PLANO_COMERCIAL_ARQUIVADO:'Plano comercial arquivado',
+  PLANO_COMERCIAL_CRIADO:'Plano comercial criado',PLANO_COMERCIAL_ALTERADO:'Plano comercial editado',PLANO_COMERCIAL_ARQUIVADO:'Plano comercial arquivado',PLANO_COMERCIAL_DESARQUIVADO:'Plano comercial desarquivado',
   CONTRATACAO_CRIADA:'Plano comercial contratado por um aluno',CONTRATACAO_ALTERADA:'Contratação alterada',CONTRATACAO_PAUSADA:'Contratação pausada',
   CONTRATACAO_RETOMADA:'Contratação retomada',CONTRATACAO_ENCERRADA:'Contratação encerrada',COBRANCA_DE_SAIDA_CRIADA:'Cobrança de saída criada',
   COBRANCA_CANCELADA:'Cobrança cancelada',COBRANCA_BAIXA_DESFEITA:'Baixa de cobrança desfeita',

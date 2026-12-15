@@ -37,4 +37,14 @@ class PistaDeIdentidadeTest {
         assertThat(PistaDeIdentidade.extrairDoNomeDoArquivo("treino.pdf")).isEmpty();
         assertThat(PistaDeIdentidade.extrairDoNomeDoArquivo("dieta_2026.docx")).isEmpty();
     }
+
+    @Test
+    void situacaoDoCabecalhoComoEstaNoDocumento() {
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho("Aluno: Ana Ficticia\nSituação: Pausado\nObjetivo: x")).isEqualTo("Pausado");
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho("Status do aluno - Inativo")).isEqualTo("Inativo");
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho("SITUACAO: trancou a matrícula ")).isEqualTo("trancou a matrícula");
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho("Aluno: Ana Ficticia\nObjetivo: x")).isNull();
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho("Situação:   ")).isNull();
+        assertThat(PistaDeIdentidade.situacaoDoCabecalho(null)).isNull();
+    }
 }

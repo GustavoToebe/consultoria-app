@@ -97,6 +97,28 @@ public class PlanoComercialService {
     }
 
     /**
+     * Desarquivar: a mesma permissão do arquivar; plano não arquivado volta como está (sem nova auditoria). Volta como plano
+     * interno (fora da inscrição), mesmo que antes aparecesse lá. Nome e produto da Kiwify precisam estar livres entre os não
+     * arquivados (409).
+     */
+    @Transactional
+    public PlanoResponse desarquivar(UUID id, Long versao) {
+        PlanoComercial plano = buscar(id);
+        if (!plano.isArquivado()) {
+            return Respostas.plano(plano);
+        }
+        conferirVersao(plano, versao);
+        exigirNomeLivre(plano.getNome(), id);
+        if (plano.getKiwifyProdutoId() != null && planos.produtoDaKiwifyEmUso(plano.getKiwifyProdutoId(), id)) {
+            throw new ConflictException("O produto da Kiwify deste plano já está em outro plano ativo.", "PLANO_KIWIFY_EM_USO");
+        }
+        plano.desarquivar();
+        PlanoComercial gravado = gravar(plano);
+        auditoria.registrarEvento("PLANO_COMERCIAL_DESARQUIVADO", "PLANO_COMERCIAL", id, "Desarquivou um plano comercial.");
+        return Respostas.plano(gravado);
+    }
+
+    /**
      * O tempo mínimo só existe em plano mensal (1 a 60 meses) e a regra de saída cabe em 500 caracteres: 422 no campo, sem
      * repetir o valor. Vale ao criar e ao alterar, inclusive ao trocar a periodicidade de um plano que já tinha mínimo.
      */

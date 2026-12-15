@@ -73,6 +73,22 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-troca-de-versao-sem-erro",
+    "data": "2026-12-15",
+    "titulo": "Atualizações do Overtraining sem tela de erro",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Quando a gente publica uma versão nova, o app espera alguns segundos e tenta de novo sozinho, com um aviso discreto.",
+    "corpo": "Quando o Overtraining é atualizado, a conexão pode cair por alguns segundos.\n\n- O app mostra a faixa \"Estamos atualizando\" e repete sozinho o que estava fazendo.\n- Registros do aluno e telas que você tinha aberto continuam de onde estavam.\n- Se passar de dois minutos, aí sim aparece o erro de sempre.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-alimento-aberto-em-colunas",
     "data": "2026-12-14",
     "titulo": "Alimento aberto na dieta mais organizado",
