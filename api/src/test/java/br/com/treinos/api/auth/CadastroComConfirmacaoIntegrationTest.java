@@ -192,6 +192,17 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
         assertThat(json.readTree(r.getResponse().getContentAsString()).path("cadastroAberto").asBoolean()).isTrue();
     }
 
+    @Test
+    void emailComMaisDe200CaracteresEhRecusadoComoOsDemaisCampos() throws Exception {
+        // Válido pelo formato (local até 64, rótulos até 63), mas com 217 caracteres: a Central recusaria o registro do teste grátis.
+        String longo = "a".repeat(64) + "@" + "d".repeat(63) + "." + "e".repeat(63) + "." + "f".repeat(20) + ".com";
+        assertThat(longo).hasSizeGreaterThan(200);
+
+        assertThat(pedir(longo).getResponse().getStatus()).isEqualTo(400);
+
+        assertThat(banco.queryForObject("select count(*) from cadastro_pendente where lower(email) = lower(?)", Integer.class, longo)).isZero();
+    }
+
     // ---- ajudantes ----
 
     private MvcResult pedir(String email) throws Exception {

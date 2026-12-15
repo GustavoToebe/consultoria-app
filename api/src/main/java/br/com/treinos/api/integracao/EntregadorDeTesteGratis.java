@@ -28,8 +28,9 @@ import java.util.UUID;
  *   <li><b>201 e 200</b>: adota o {@code contratacaoId} na linha local de direitos (atômico, só se ela ainda não tem vínculo) e, com
  *   {@code testeJaUsado}, grava o {@code vigenteAte} de ontem que a Central informou: o teste local já nasce encerrado e o
  *   administrador cai na tela de assinatura. Se o PUT de direitos ou a sincronização chegaram antes, já está adotado.</li>
- *   <li><b>5xx, 401, 408, 429, timeout e rede</b>: repete com espera crescente (1, 5, 15 e 60 min) até {@link #MAXIMO_DE_TENTATIVAS};
- *   passado disso é falha terminal com alerta.</li>
+ *   <li><b>5xx, 401, 408, 429, timeout e rede</b>: repete com espera crescente (1, 5, 15 e depois 60 min) por pelo menos 7 dias
+ *   ({@link #MAXIMO_DE_TENTATIVAS}; a Central aceita {@code cadastradoEm} antigo); passado disso é falha terminal com alerta.
+ *   Falha nossa (banco, JSON) também conta como tentativa: nunca reenvia para sempre.</li>
  *   <li><b>422 SLUG_EM_USO</b>: repete já com o slug da instância acrescido de {@code -2}, {@code -3} até {@code -5} (decisão da
  *   Coordenação, 14/12/2026; só o slug enviado à Central muda, o endereço local da consultoria não); esgotados, falha terminal.</li>
  *   <li><b>Os demais 4xx</b>: terminais. Falha terminal = linha {@code FALHOU} (sem dado pessoal) e {@link AlertaDeOperacao}: a
@@ -44,10 +45,11 @@ public class EntregadorDeTesteGratis {
 
     private static final Logger LOG = LoggerFactory.getLogger(EntregadorDeTesteGratis.class);
 
-    static final int MAXIMO_DE_TENTATIVAS = 50;
+    /** 3 esperas curtas (1, 5 e 15 min) mais 168 de 1 h: pouco mais de 7 dias até desistir. */
+    static final int MAXIMO_DE_TENTATIVAS = 172;
     private static final int POR_RODADA = 10;
     private static final int ULTIMO_SLUG = 5;
-    /** Espera depois da 1ª, 2ª, 3ª tentativa; da 4ª em diante, 1 h (cerca de dois dias até desistir). */
+    /** Espera depois da 1ª, 2ª e 3ª tentativa; da 4ª em diante, 1 h. */
     private static final long[] ESPERA_EM_SEGUNDOS = {60, 300, 900, 3600};
 
     private final CentralClient central;
@@ -93,8 +95,13 @@ public class EntregadorDeTesteGratis {
                 Thread.currentThread().interrupt();
                 break;
             } catch (RuntimeException e) {
-                // Falha nossa (banco, JSON): a reserva expira e o item volta; só a classe vai ao log.
-                LOG.warn("Entrega do teste grátis falhou ({}); o item volta à fila.", e.getClass().getSimpleName());
+                // Falha nossa (banco, JSON): conta a tentativa e respeita o teto; só a classe vai ao log.
+                LOG.warn("Entrega do teste grátis falhou ({}).", e.getClass().getSimpleName());
+                try {
+                    repetir(item, "ERRO_" + e.getClass().getSimpleName());
+                } catch (RuntimeException ignorada) {
+                    // Nem isso gravou (banco fora): a reserva de 5 min expira e o item volta à fila.
+                }
             }
         }
         return itens.size();
@@ -144,8 +151,8 @@ public class EntregadorDeTesteGratis {
                 // Já tinha vínculo: o PUT de direitos ou a sincronização chegaram antes. Só é problema se for OUTRA contratação.
                 var atual = contas.direitos(item.consultoriaId()).orElse(null);
                 if (atual != null && atual.contratacaoId() != null && !contratacaoId.equals(atual.contratacaoId())) {
-                    repositorio.falharSaida(item.id(), item.consultoriaId(), "CONTRATACAO_DIVERGENTE");
-                    return true;
+                    // Falso se outra instância já encerrou o item: sem alerta duplicado nem FALHOU sobre ENTREGUE.
+                    return repositorio.falharSaida(item.id(), item.consultoriaId(), "CONTRATACAO_DIVERGENTE");
                 }
             }
             repositorio.concluirSaida(item.id(), item.consultoriaId());
@@ -183,8 +190,9 @@ public class EntregadorDeTesteGratis {
 
     private void terminal(IntegracaoRepositorio.SaidaReservada item, String codigo) {
         String curto = codigo.length() > 60 ? codigo.substring(0, 60) : codigo;
-        repositorio.falharSaida(item.id(), item.consultoriaId(), curto);
-        alertas.registrar("TESTE_REGISTRAR", curto, item.consultoriaId());
+        if (repositorio.falharSaida(item.id(), item.consultoriaId(), curto)) {
+            alertas.registrar("TESTE_REGISTRAR", curto, item.consultoriaId());
+        }
     }
 
     /** O {@code codigo} do erro da Central (maiúsculas, dígitos e sublinhado); qualquer outra coisa vira vazio: nada livre vai a log. */

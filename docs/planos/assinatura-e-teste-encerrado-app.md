@@ -47,14 +47,18 @@ O cadastro de treinador abre sozinho o teste de 7 dias e o registra na Central (
 | T7 | Limites da equipe | A v0 também leva `membros_equipe` 10, como o `TESTE` do catálogo da Central, para nada mudar quando a versão 1 chegar | decisão técnica |
 
 ## Passos
-- [x] 1. V157 `central_saida`, `TesteGratisNoCadastro`, `EntregadorDeTesteGratis`, `AlertaDeOperacao`, adoção atômica (`ContaLocalRepositorio.adotarContratacaoDoTeste`) — commit: — (alterações locais, sem commit)
-- [x] 2. `TesteGratisNoCadastroIntegrationTest` e docs — commit: — (alterações locais, sem commit)
+- [x] 1. V157 `central_saida`, `TesteGratisNoCadastro`, `EntregadorDeTesteGratis`, `AlertaDeOperacao`, adoção atômica (`ContaLocalRepositorio.adotarContratacaoDoTeste`) — PR #316 (branch `feat/teste-gratis-app`), commit `f62c2f649` + o lote da revisão independente (V157 reescrita para o classificador dar `compativel`, desfecho só sobre `PENDENTE`, reserva de 5 min, falha nossa contada, teto de 7 dias, e-mail até 200 caracteres)
+- [x] 2. `TesteGratisNoCadastroIntegrationTest` e docs — PR #316, commit `f62c2f649` + o lote da revisão
 - [ ] 3. CI do PR verde — commit/run: —
-- [ ] 4. **Decisões antes de abrir o cadastro:** `termosAceitosEm` e o T5b (ver pendências)
+- [ ] 4. **Pré-condições para abrir o cadastro em produção** (README dos planos, Pendências soltas): aceite real de termos, alerta no `alertas.yml` da Central, reenvio do operador, limpeza, slug local × slug da Central, v0 nunca confirmada × tolerância de 72 h com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=true`, e o T5b
 
 ## Pendências
 - **Termos**: o cadastro não tem passo de aceite; `termosVersao` = `Termos.VERSAO` e `termosAceitosEm` = instante do cadastro (`TesteGratisNoCadastro.termosAceitosEm`, um ponto só). Decidir: aceite no cadastro (checkbox na confirmação) ou avisar a Central de que o campo é o do cadastro.
 - **T5b**: ao fim dos 5 slugs o app não consegue mostrar "Tente com outro nome da consultoria" nem desfazer a conta (o registro é assíncrono e a pessoa já está dentro): só o alerta de operação. Decisão da Coordenação (A, B ou C acima).
 - Sem tela nem rota para o operador reenviar um pedido `FALHOU`: hoje é SQL (`update central_saida ... situacao = 'PENDENTE'` exige também o corpo, que já foi apagado). Se a Central criar a contratação à mão, o PUT de direitos adota a linha sozinho.
-- `central_saida` mantém as linhas `ENTREGUE` e `FALHOU` (sem dado pessoal): sem rotina de limpeza.
+- `central_saida` mantém as linhas `ENTREGUE` e `FALHOU` (sem dado pessoal): sem rotina de limpeza, e também ficam `PENDENTE` as de quem desligar a integração.
+- Alerta `treinos_alerta_operacao_total` ainda não está no `alertas.yml` da Central (repo da Central, Plano-mestre): hoje a falha terminal só vira log, contador e erro no relatório.
+- Slug local sem sufixo × slug da Central com sufixo (`-2` a `-5`): os dois endereços divergem; nenhuma tela mostra o da Central.
+- A v0 que nunca é confirmada pela Central (pedido `FALHOU` ou Central fora por mais de 7 dias) cai na tolerância de 72 h com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=true`: o administrador seria barrado sem ter feito nada.
+- **Todas as pendências acima são pré-condições para abrir o cadastro em produção** (`TREINOS_CADASTRO_ABERTO=true`); também no P5 de `liberacao-01-12.md`.
 

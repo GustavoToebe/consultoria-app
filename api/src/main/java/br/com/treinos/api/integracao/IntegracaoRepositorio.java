@@ -143,12 +143,13 @@ public class IntegracaoRepositorio {
     }
 
     /**
-     * Reserva por 2 minutos até {@code limite} itens pendentes e vencidos, de uma vez e sem disputa entre instâncias
-     * ({@code skip locked}: no blue-green duas APIs rodam o entregador). Quem reservou entrega fora de transação; reserva que
-     * expira (API caiu no meio) volta sozinha à fila.
+     * Reserva por 5 minutos (mais que uma rodada de 10 itens com o timeout da Central) até {@code limite} itens pendentes e
+     * vencidos, de uma vez e sem disputa entre instâncias ({@code skip locked}: no blue-green duas APIs rodam o entregador).
+     * Quem reservou entrega fora de transação; reserva que expira (API caiu no meio) volta sozinha à fila. Todo desfecho abaixo
+     * só vale para item ainda {@code PENDENTE}: resposta tardia de quem perdeu a reserva nunca desfaz um item já encerrado.
      */
     public List<SaidaReservada> reservarSaidas(int limite) {
-        return jdbc.query("update central_saida set reservado_ate = now() + interval '2 minutes', atualizado_em = now() "
+        return jdbc.query("update central_saida set reservado_ate = now() + interval '5 minutes', atualizado_em = now() "
                         + "where id in (select id from central_saida where situacao = 'PENDENTE' and proxima_em <= now() "
                         + "and (reservado_ate is null or reservado_ate <= now()) order by proxima_em limit ? for update skip locked) "
                         + "returning id, consultoria_id, tipo, corpo, tentativas, slug_n, slug_base",
@@ -156,29 +157,31 @@ public class IntegracaoRepositorio {
                         rs.getString(4), rs.getInt(5), rs.getInt(6), rs.getString(7)), limite);
     }
 
-    /** Entregue: apaga o corpo (dado pessoal) e encerra. */
-    public void concluirSaida(UUID id, UUID consultoriaId) {
-        jdbc.update("update central_saida set situacao = 'ENTREGUE', corpo = null, reservado_ate = null, ultimo_codigo = null, "
-                + "entregue_em = now(), atualizado_em = now() where id = ? and consultoria_id = ?", id, consultoriaId);
+    /** Entregue: apaga o corpo (dado pessoal) e encerra. Devolve falso se o item já não estava pendente. */
+    public boolean concluirSaida(UUID id, UUID consultoriaId) {
+        return jdbc.update("update central_saida set situacao = 'ENTREGUE', corpo = null, reservado_ate = null, ultimo_codigo = null, "
+                + "entregue_em = now(), atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
+                id, consultoriaId) == 1;
     }
 
-    /** Falha terminal, com o código curto do motivo (nunca texto da Central): apaga o corpo e não repete mais. */
-    public void falharSaida(UUID id, UUID consultoriaId, String codigo) {
-        jdbc.update("update central_saida set situacao = 'FALHOU', corpo = null, reservado_ate = null, ultimo_codigo = ?, "
-                + "atualizado_em = now() where id = ? and consultoria_id = ?", codigo, id, consultoriaId);
+    /** Falha terminal, com o código curto do motivo (nunca texto da Central): apaga o corpo e não repete mais. Falso se já encerrado. */
+    public boolean falharSaida(UUID id, UUID consultoriaId, String codigo) {
+        return jdbc.update("update central_saida set situacao = 'FALHOU', corpo = null, reservado_ate = null, ultimo_codigo = ?, "
+                + "atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'", codigo, id, consultoriaId) == 1;
     }
 
     /** Repete depois de {@code segundos}, contando a tentativa. */
     public void reagendarSaida(UUID id, UUID consultoriaId, String codigo, long segundos) {
         jdbc.update("update central_saida set tentativas = tentativas + 1, proxima_em = now() + make_interval(secs => ?), "
-                + "reservado_ate = null, ultimo_codigo = ?, atualizado_em = now() where id = ? and consultoria_id = ?",
+                + "reservado_ate = null, ultimo_codigo = ?, atualizado_em = now() "
+                + "where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
                 (double) segundos, codigo, id, consultoriaId);
     }
 
     /** SLUG_EM_USO: troca o slug do corpo (o novo número da tentativa) e repete já. */
     public void trocarSlugDaSaida(UUID id, UUID consultoriaId, String corpo, int slugN) {
         jdbc.update("update central_saida set corpo = ?, slug_n = ?, proxima_em = now(), reservado_ate = null, "
-                + "ultimo_codigo = 'SLUG_EM_USO', atualizado_em = now() where id = ? and consultoria_id = ?",
+                + "ultimo_codigo = 'SLUG_EM_USO', atualizado_em = now() where id = ? and consultoria_id = ? and situacao = 'PENDENTE'",
                 corpo, slugN, id, consultoriaId);
     }
 }

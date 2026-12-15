@@ -18,6 +18,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import tools.jackson.databind.JsonNode;
@@ -129,6 +130,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ContaLocalRepositorio contas;
+    @Autowired private IntegracaoRepositorio saidas;
     @Autowired private EntregadorDeTesteGratis entregador;
     @Autowired private AcessoPorDireitos acesso;
     @Autowired private MeterRegistry medidor;
@@ -217,7 +219,10 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
                 .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria " + email, "nome", "Treinador Teste", "email", email))))
                 .andReturn();
         EnviadorDeEmail.Mensagem mensagem = ApiDeTeste.aguardarMensagemDeCadastro(email, antes);
-        doThrow(new IllegalStateException("falha de teste")).when(registro).registrar(any(), any(), any(), any());
+        // O campo é o proxy transacional (registrar é MANDATORY): chamá-lo sem transação, para armar o stub, estoura e deixa o Mockito
+        // com um stub pela metade que vaza para o teste seguinte da mesma JVM. O stub vai no alvo, o spy de verdade.
+        TesteGratisNoCadastro alvo = AopTestUtils.getUltimateTargetObject(registro);
+        doThrow(new IllegalStateException("falha de teste")).when(alvo).registrar(any(), any(), any(), any());
         try {
             int status;
             try {
@@ -230,7 +235,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
             }
             assertThat(status).isGreaterThanOrEqualTo(500);
         } finally {
-            reset(registro);
+            reset(alvo);
         }
         // Nem usuário, nem consultoria: a conta e o pedido à Central nascem juntos ou não nascem.
         assertThat(jdbc.queryForObject("select count(*) from usuario where lower(email) = ?", Integer.class, email)).isZero();
@@ -462,6 +467,96 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("FALHOU");
         assertThat(saida(conta.consultoria()).get("ultimo_codigo")).isEqualTo("ENTREGA_ESGOTADA");
         assertThat(alertas("ENTREGA_ESGOTADA")).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void tetoDeTentativasCobreAoMenosSeteDiasDeRepeticao() {
+        // 1, 5 e 15 min e depois 1 h por tentativa: 21 min + (N - 4) h passa de 7 dias com N >= 172.
+        assertThat(EntregadorDeTesteGratis.MAXIMO_DE_TENTATIVAS).isGreaterThanOrEqualTo(172);
+    }
+
+    @Test
+    void reservaSemConclusaoVenceEOItemVoltaParaAFila() throws Exception {
+        Conta conta = cadastrar();
+
+        var reservados = saidas.reservarSaidas(10);
+        assertThat(reservados).anyMatch(r -> r.consultoriaId().equals(conta.consultoria()));
+        // Enquanto reservado (outra instância no meio da entrega), nenhuma rodada o pega nem reenvia.
+        assertThat(saidas.reservarSaidas(10)).noneMatch(r -> r.consultoriaId().equals(conta.consultoria()));
+        entregador.entregar();
+        assertThat(CENTRAL.de(conta.consultoria())).isEmpty();
+        // A reserva dura mais que uma rodada: 5 min, não 2.
+        assertThat(jdbc.queryForObject("select reservado_ate > now() + interval '4 minutes' from central_saida where consultoria_id = ?",
+                Boolean.class, conta.consultoria())).isTrue();
+
+        jdbc.update("update central_saida set reservado_ate = now() - interval '1 second' where consultoria_id = ?", conta.consultoria());
+        entregador.entregar();
+
+        assertThat(CENTRAL.de(conta.consultoria())).hasSize(1);
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("ENTREGUE");
+    }
+
+    @Test
+    void respostaTardiaDeQuemPerdeuAReservaNaoRegravaItemJaEncerrado() throws Exception {
+        Conta conta = cadastrar();
+        var item = saidas.reservarSaidas(10).stream().filter(r -> r.consultoriaId().equals(conta.consultoria())).findFirst().orElseThrow();
+        assertThat(saidas.concluirSaida(item.id(), conta.consultoria())).isTrue();
+
+        // O slot que ficou para trás chega depois, com qualquer desfecho: nada muda e ele fica sabendo.
+        assertThat(saidas.falharSaida(item.id(), conta.consultoria(), "HTTP_404")).isFalse();
+        assertThat(saidas.concluirSaida(item.id(), conta.consultoria())).isFalse();
+        saidas.reagendarSaida(item.id(), conta.consultoria(), "HTTP_503", 60);
+        saidas.trocarSlugDaSaida(item.id(), conta.consultoria(), "{}", 2);
+
+        var saida = saida(conta.consultoria());
+        assertThat(saida.get("situacao")).isEqualTo("ENTREGUE");
+        assertThat(saida.get("tentativas")).isEqualTo(0);
+        assertThat(saida.get("slug_n")).isEqualTo((short) 1);
+        assertThat(saida.get("ultimo_codigo")).isNull();
+        assertThat(saida.get("corpo")).isNull();
+    }
+
+    @Test
+    void falhaTerminalTardiaDeOutroSlotNaoViraFalhouNemAlerta() throws Exception {
+        Conta conta = cadastrar();
+        double antes = alertas("PRODUTO_SEM_TESTE");
+        // Enquanto este slot espera a resposta, o outro termina a entrega.
+        CENTRAL.regra.set(p -> {
+            jdbc.update("update central_saida set situacao = 'ENTREGUE', corpo = null, reservado_ate = null where consultoria_id = ?",
+                    conta.consultoria());
+            return new CentralFalsa.Resposta(422, "{\"codigo\":\"PRODUTO_SEM_TESTE\"}");
+        });
+
+        entregador.entregar();
+
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("ENTREGUE");
+        assertThat(saida(conta.consultoria()).get("ultimo_codigo")).isNull();
+        assertThat(alertas("PRODUTO_SEM_TESTE")).isEqualTo(antes);
+    }
+
+    @Test
+    void falhaNossaNaEntregaContaATentativaERespeitaOTeto() throws Exception {
+        Conta conta = cadastrar();
+        // Corpo ilegível + SLUG_EM_USO: o JSON quebra do nosso lado, depois da resposta da Central.
+        jdbc.update("update central_saida set corpo = 'nao-json' where consultoria_id = ?", conta.consultoria());
+        CENTRAL.regra.set(p -> new CentralFalsa.Resposta(422, "{\"codigo\":\"SLUG_EM_USO\"}"));
+
+        entregador.entregar();
+
+        var saida = saida(conta.consultoria());
+        assertThat(saida.get("situacao")).isEqualTo("PENDENTE");
+        assertThat(saida.get("tentativas")).isEqualTo(1);
+        assertThat((String) saida.get("ultimo_codigo")).startsWith("ERRO_");
+        // Com espera: não reenvia em seguida, em vez de repetir para sempre.
+        entregador.entregar();
+        assertThat(CENTRAL.de(conta.consultoria())).hasSize(1);
+
+        jdbc.update("update central_saida set tentativas = ?, proxima_em = now() where consultoria_id = ?",
+                EntregadorDeTesteGratis.MAXIMO_DE_TENTATIVAS - 1, conta.consultoria());
+        entregador.entregar();
+
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("FALHOU");
+        assertThat(saida(conta.consultoria()).get("ultimo_codigo")).isEqualTo("ENTREGA_ESGOTADA");
     }
 
     @Test

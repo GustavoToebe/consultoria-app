@@ -3,9 +3,10 @@
 -- em 5xx, rede e 401. Tabela global (a entrega roda fora de qualquer consultoria; toda consulta filtra consultoria_id explícito).
 -- O corpo congela o pedido (nome e e-mail do administrador, que o contrato exige): a repetição sai idêntica, e ele é apagado
 -- (corpo nulo) ao entregar ou ao falhar de vez, então nenhum dado pessoal fica aqui depois do fim.
+-- A FK sai por último (ALTER) para a migration ser aditiva e o classificador a aceitar como compatível com o blue-green.
 CREATE TABLE central_saida (
     id             uuid PRIMARY KEY,
-    consultoria_id uuid        NOT NULL REFERENCES consultoria (id) ON DELETE CASCADE,
+    consultoria_id uuid        NOT NULL,
     tipo           varchar(30) NOT NULL,
     situacao       varchar(10) NOT NULL DEFAULT 'PENDENTE',
     corpo          text,
@@ -25,3 +26,4 @@ CREATE TABLE central_saida (
 );
 CREATE UNIQUE INDEX ux_central_saida_consultoria_tipo ON central_saida (consultoria_id, tipo);
 CREATE INDEX ix_central_saida_pendente ON central_saida (proxima_em) WHERE situacao = 'PENDENTE';
+ALTER TABLE central_saida ADD CONSTRAINT fk_central_saida_consultoria FOREIGN KEY (consultoria_id) REFERENCES consultoria (id) ON DELETE CASCADE;

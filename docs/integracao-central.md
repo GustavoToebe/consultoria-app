@@ -188,14 +188,14 @@ fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
 - **Limite de 10 alunos**: já é o mecanismo de direitos (`PlanoDaConsultoria`, `TREINOS_PLANO_APLICAR`, padrão ligado): o 11º aluno ativo dá
   `409 LIMITE_DO_PLANO` ("Seu plano permite até 10 alunos ativos."); a versão 1 da Central traz o mesmo limite e o substitui.
 - **Entrega** (`EntregadorDeTesteGratis`, a cada 15 s, só com a integração ligada; `TREINOS_INTEGRACAO_SAIDA_AGENDADA=false` só em teste):
-  reserva até 10 pedidos vencidos de uma vez (`for update skip locked`, reserva de 2 min: no blue-green duas APIs rodam o entregador) e faz o
+  reserva até 10 pedidos vencidos de uma vez (`for update skip locked`, reserva de 5 min, mais que uma rodada: no blue-green duas APIs rodam o entregador; todo desfecho só vale para pedido ainda `PENDENTE`, então a resposta tardia de quem perdeu a reserva não desfaz um pedido já encerrado nem repete o alerta) e faz o
   `POST /integracao/v1/produtos/{produto}/testes` fora de transação, assinado, com `Idempotency-Key` = id da consultoria, igual em toda
   repetição (horário e nonce novos).
 
   | Resposta | O que o app faz |
   |---|---|
   | `201` / `200` | Adota o `contratacaoId` na linha local, atômico e só se ela ainda não tem vínculo (`ContaLocalRepositorio.adotarContratacaoDoTeste`; o PUT e a sincronização que chegaram antes já adotaram: vale a mesma contratação, outra = falha terminal `CONTRATACAO_DIVERGENTE` com alerta). Com `testeJaUsado`, grava junto o `vigenteAte` de ontem que a Central informou: o `TRIAL` do plano `TESTE` já está vencido e o administrador cai na tela de assinatura (seção 4.1). Marca `ENTREGUE` e apaga o corpo. 2xx sem `contratacaoId` válido: não adota e repete (`RESPOSTA_INVALIDA`). |
-  | 5xx, `503 TESTE_INDISPONIVEL`, `401`, 408, 429, timeout, rede | Repete com a mesma chave e o mesmo corpo, esperando 1, 5, 15 e depois 60 min; na 50ª tentativa (cerca de dois dias) é falha terminal `ENTREGA_ESGOTADA`. |
+  | 5xx, `503 TESTE_INDISPONIVEL`, `401`, 408, 429, timeout, rede | Repete com a mesma chave e o mesmo corpo, esperando 1, 5, 15 e depois 60 min; na 172ª tentativa (pouco mais de 7 dias; a Central aceita `cadastradoEm` antigo) é falha terminal `ENTREGA_ESGOTADA`. Falha nossa (banco, JSON) também conta a tentativa e respeita o teto. |
   | `422 SLUG_EM_USO` | Repete já com o `slugInstancia` trocado por `<slug>-2`, `-3`, `-4` e `-5` (sempre a partir do slug original; decisão da Coordenação, 14/12/2026). Só o slug enviado à Central muda: o endereço local da consultoria não. Passado do `-5`, falha terminal. |
   | os demais 4xx (`IDEMPOTENCY_KEY_CONFLITO`, `CONSULTORIA_JA_VINCULADA`, `PRODUTO_SEM_TESTE`, `TERMOS_ACEITOS_EM_INVALIDO`, `CADASTRO_FORA_DA_JANELA`, `DADOS_INVALIDOS`, 403, 404) | Falha terminal na hora, sem repetir. |
 
@@ -212,7 +212,7 @@ fechado por `TREINOS_CADASTRO_ABERTO=false`: nada disto foi ligado.
   abrir o cadastro em produção**: pôr o aceite no cadastro ou informar a Central de que o campo é o do cadastro.
 - Testes: `TesteGratisNoCadastroIntegrationTest` (Central de mentira com HMAC: v0 e pedido, atomicidade, 201, 200 de repetição, 503 e 401
   com a mesma chave e nonce novo, `testeJaUsado`, adoção anterior pelo PUT, `SLUG_EM_USO` com sufixo e esgotado, 4xx terminais, tentativas
-  esgotadas, limite de 10 alunos) e a asserção "sem integração, sem linha" em `CadastroComConfirmacaoIntegrationTest`.
+  esgotadas, reserva vencida que volta à fila, resposta tardia que não regrava pedido encerrado, falha nossa contada, limite de 10 alunos) e a asserção "sem integração, sem linha" em `CadastroComConfirmacaoIntegrationTest`.
 
 ## 5. Como ligar (lado da Central e deste app)
 
