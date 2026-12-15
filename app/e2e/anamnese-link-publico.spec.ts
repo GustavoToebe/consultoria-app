@@ -328,7 +328,8 @@ for (const largura of [390, 1280]) {
     });
     await page.getByRole('button', { name: /^Anamnese inicial/ }).first().click();
     const folha = page.getByRole('dialog');
-    await expect(folha.getByText('O aluno responde no início do app ou pelo link, sem entrar.')).toBeVisible();
+    // A frase solta virou a lista "Como o aluno responde" (15/12).
+    await expect(folha.getByRole('group', { name: 'Como o aluno responde' }).getByText('Ou pelo link, sem precisar entrar')).toBeVisible();
     await expect(folha.getByText('Aguardando o aluno responder.')).toHaveCount(0);
     await expect(folha.getByRole('button', { name: 'Dispensar anamnese' })).toBeVisible();
     await capturar(page, `ficha-folha-pendente-${largura}`);

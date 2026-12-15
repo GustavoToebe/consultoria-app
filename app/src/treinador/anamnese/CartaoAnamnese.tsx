@@ -3,22 +3,16 @@ import { useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ErroApi } from '../../api/cliente';
-import {
-  aluno as alunoDaFicha, anamnesesDoAluno, aplicarAlteracaoDaAnamnese, atribuirAnamnese, baixarFotoDaAnamnese, descartarAlteracaoDaAnamnese,
-  detalheAnamnese, linkDaAnamnese, opcoesDeQuestionario, revisarAnamnese,
-} from '../../api/rotas';
-import type { AlteracaoDoCadastro, AnamneseDetalhe, AnamneseResumo } from '../../api/tipos';
-import { QuestionarioAtualizacao } from '../../aluno/atualizacao/QuestionarioAtualizacao';
+import { aluno as alunoDaFicha, anamnesesDoAluno, atribuirAnamnese, linkDaAnamnese, opcoesDeQuestionario } from '../../api/rotas';
+import type { AnamneseResumo } from '../../api/tipos';
 import {
   AVISO_DO_LINK_NOVO, ehLinkDaAnamnese, linhaDeEnvio, linkDoWhatsAppDaAnamnese, mensagemDaAnamneseNoWhatsApp, MOTIVO_JA_AGUARDANDO,
-  permissaoDeLeituraDoDestino, permissaoDoDestino, podeTerLink, ROTULO_DO_DESTINO, ROTULO_ENVIAR_E_COPIAR_LINK, seloDaAlteracao, seloDaAnamnese,
-  seloNaFicha, temPendente, textoDoValor, textoParaRevisar,
+  podeTerLink, ROTULO_ENVIAR_E_COPIAR_LINK, seloNaFicha, temPendente, textoParaRevisar,
 } from '../../dominio/anamnese';
-import { dataHoraParaTela } from '../../dominio/formatos';
 import { linkDoWhatsAppComTexto } from '../../dominio/inscricoes';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
@@ -28,15 +22,14 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
-import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { LinkTexto } from '../../ui/LinkTexto';
-import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { AcoesDoLink } from './AcoesDoLink';
 import { PainelDispensarAnamnese } from './DispensarAnamnese';
+import { FolhaDaAnamnese } from './FolhaDaAnamnese';
 import { copiarLink, PainelDoLink, type ContatoDoAluno } from './LinkDaAnamnese';
 
 /**
@@ -235,115 +228,6 @@ function FolhaEnviar({ alunoId, contato, consultoria, aoFechar, aoEnviar }: {
   </Folha>;
 }
 
-function FolhaDaAnamnese({ id, podeAlterar, aoFechar, aoMudar, aoMudarCadastro, acoesDoLink }: {
-  id: string; podeAlterar: boolean; aoFechar: () => void; aoMudar: () => void; aoMudarCadastro?: () => void;
-  /** "Copiar link" e "Enviar no WhatsApp" da aguardando (a folha do link, quando precisa abrir, fica por cima desta); sem permissão, nada. */
-  acoesDoLink?: ReactNode;
-}) {
-  const { avisar } = useAviso();
-  const detalhe = useCarregar(`anamnese:${id}`, () => detalheAnamnese(id));
-  const [dispensar, setDispensar] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-  const a = detalhe.dados;
-  const agir = (acao: () => Promise<AnamneseDetalhe>, mensagem: string) => {
-    setOcupado(true);
-    acao().then((novo) => { detalhe.definir(novo); aoMudar(); avisar(mensagem, 'sucesso'); },
-      (e: unknown) => { avisar(textoDoErro(e), 'perigo'); if (e instanceof ErroApi && e.status === 409) detalhe.recarregar(); })
-      .finally(() => setOcupado(false));
-  };
-  // Revisar (ação principal) e Dispensar (destrutiva, discreta) ficam no rodapé, longe do conteúdo.
-  const rodape = a && podeAlterar && a.situacao === 'ENVIADA'
-    ? <Botao rotulo="Marcar como revisada" carregando={ocupado} aoTocar={() => agir(() => revisarAnamnese(a.id, a.versao), 'Anamnese marcada como revisada.')} />
-    : a && podeAlterar && a.situacao === 'PENDENTE' ? <Botao rotulo="Dispensar anamnese" tipo="perigoTexto" aoTocar={() => setDispensar(true)} /> : undefined;
-  return <Folha visivel titulo={a?.questionarioNome ?? 'Anamnese'} largura={LARGURA_EDITOR} aoFechar={aoFechar} rodape={rodape}>
-    {detalhe.erro ? <MensagemErro texto={textoDoErro(detalhe.erro)} tentarDeNovo={detalhe.recarregar} /> : null}
-    {!a && detalhe.carregando ? <Esqueleto /> : null}
-    {a ? <>
-      <View style={estilos.selos}>
-        <Selo {...seloDaAnamnese(a.situacao)} />
-        <Selo texto={`Versão ${a.questionarioVersaoNumero}`} tipo="neutro" />
-      </View>
-      <View style={estilos.bloco}>
-        <Texto variante="suave">{`Enviada ao aluno em ${dataHoraParaTela(a.atribuidaEm)}${a.atribuidaPorNome ? ` por ${a.atribuidaPorNome}` : ''}.`}</Texto>
-        {a.enviadaEm ? <Texto variante="suave">{`Respondida pelo aluno em ${dataHoraParaTela(a.enviadaEm)}.`}</Texto> : null}
-        {a.revisadaEm ? <Texto variante="suave">{`Revisada em ${dataHoraParaTela(a.revisadaEm)}${a.revisadaPorNome ? ` por ${a.revisadaPorNome}` : ''}.`}</Texto> : null}
-        {a.dispensadaEm ? <Texto variante="suave">{`Dispensada em ${dataHoraParaTela(a.dispensadaEm)}${a.dispensadaPorNome ? ` por ${a.dispensadaPorNome}` : ''}. Motivo: ${a.dispensaMotivo ?? '—'}`}</Texto> : null}
-      </View>
-      {a.situacao === 'PENDENTE' ? <View style={estilos.bloco}>
-        <Texto>O aluno responde no início do app ou pelo link, sem entrar.</Texto>
-        {acoesDoLink}
-      </View> : null}
-      {a.alteracoes?.length ? <AlteracoesDoCadastro anamnese={a} podeAlterar={podeAlterar} aoMudar={(novo) => { detalhe.definir(novo); aoMudar(); aoMudarCadastro?.(); }}
-        aoConflito={detalhe.recarregar} /> : null}
-      {a.situacao === 'PENDENTE' || (a.situacao === 'DISPENSADA' && !a.enviadaEm) ? null
-        : <QuestionarioAtualizacao modelo={a.modelo} respostas={a.respostas ?? {}} carregarFotoDaEquipe={(foto) => baixarFotoDaAnamnese(a.id, foto)} />}
-      <PainelDispensarAnamnese anamnese={dispensar ? a : null} aoCancelar={() => setDispensar(false)}
-        aoDispensar={(novo) => { setDispensar(false); detalhe.definir(novo); aoMudar(); }} aoConflito={() => { setDispensar(false); detalhe.recarregar(); }} />
-    </> : null}
-  </Folha>;
-}
-
-/**
- * O que a anamnese fez no cadastro: preenchido no envio (campo vazio), aplicado, descartado ou, quando o cadastro já
- * tinha outro valor, "Para revisar" com o atual ao lado do proposto. Aplicar e descartar pedem confirmação no painel e
- * exigem também a permissão do campo (sem ela, só a leitura). A resposta original continua logo abaixo, nas respostas.
- */
-function AlteracoesDoCadastro({ anamnese: a, podeAlterar, aoMudar, aoConflito }: {
-  anamnese: AnamneseDetalhe; podeAlterar: boolean; aoMudar: (novo: AnamneseDetalhe) => void; aoConflito: () => void;
-}) {
-  const { pode } = useSessao();
-  const { avisar } = useAviso();
-  const [confirmar, setConfirmar] = useState<{ alteracao: AlteracaoDoCadastro; acao: 'aplicar' | 'descartar' } | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-  // CPF e endereço são dado sensível mesmo só para ler (a API já limita a lista a quem lê a anamnese, que depende dessa permissão).
-  const alteracoes = (a.alteracoes ?? []).filter((x) => pode(permissaoDeLeituraDoDestino(x.destino)));
-  const podeAgirEm = (x: AlteracaoDoCadastro) => podeAlterar && pode(permissaoDoDestino(x.destino));
-  const pendentes = alteracoes.filter((x) => x.situacao === 'PENDENTE').length;
-  const agir = () => {
-    if (!confirmar) return;
-    const { alteracao, acao } = confirmar;
-    setOcupado(true);
-    (acao === 'aplicar' ? aplicarAlteracaoDaAnamnese(a.id, alteracao.id) : descartarAlteracaoDaAnamnese(a.id, alteracao.id)).then((novo) => {
-      setConfirmar(null);
-      aoMudar(novo);
-      avisar(acao === 'aplicar' ? 'Cadastro atualizado.' : 'Alteração descartada. O cadastro ficou como estava.', 'sucesso');
-    }, (e: unknown) => {
-      setConfirmar(null);
-      avisar(textoDoErro(e), 'perigo');
-      if (e instanceof ErroApi && e.status === 409) aoConflito();
-    }).finally(() => setOcupado(false));
-  };
-  return <View style={estilos.bloco}>
-    <Texto variante="secao">Cadastro do aluno</Texto>
-    <Texto variante="suave">{pendentes
-      ? 'A anamnese trouxe valores diferentes dos que já estão no cadastro. Nada foi trocado: aplique ou descarte cada um.'
-      : 'Respostas que alimentam o cadastro. Campo vazio é preenchido no envio; nada é trocado sem você aplicar.'}</Texto>
-    {alteracoes.map((x) => <View key={x.id} style={estilos.alteracao}>
-      <View style={estilos.selos}>
-        <Texto variante="rotulo">{ROTULO_DO_DESTINO[x.destino]}</Texto>
-        <Selo {...seloDaAlteracao(x)} />
-      </View>
-      {x.situacao === 'PENDENTE' ? <>
-        <Texto>{`No cadastro: ${textoDoValor(x.destino, x.valorAtual)}`}</Texto>
-        <Texto>{`Na anamnese: ${textoDoValor(x.destino, x.valor)}`}</Texto>
-        {podeAgirEm(x) ? <LinhaDeAcoes>
-          <Botao rotulo="Aplicar ao cadastro" tipo="secundario" aoTocar={() => setConfirmar({ alteracao: x, acao: 'aplicar' })} />
-          <Botao rotulo="Descartar" tipo="perigoTexto" aoTocar={() => setConfirmar({ alteracao: x, acao: 'descartar' })} />
-        </LinhaDeAcoes> : <Texto variante="pequeno">{x.destino === 'TELEFONE' || x.destino === 'SEXO' ? 'Seu perfil não permite alterar os dados do aluno.' : 'Seu perfil não permite alterar dados sensíveis do aluno.'}</Texto>}
-      </> : <>
-        <Texto>{textoDoValor(x.destino, x.valor)}</Texto>
-        {x.resolvidaEm && !x.automatica ? <Texto variante="pequeno">{`${x.situacao === 'APLICADA' ? 'Aplicada' : 'Descartada'} em ${dataHoraParaTela(x.resolvidaEm)}${x.resolvidaPorNome ? ` por ${x.resolvidaPorNome}` : ''}.`}</Texto> : null}
-      </>}
-    </View>)}
-    <PainelConfirmacao visivel={!!confirmar} titulo={confirmar?.acao === 'aplicar' ? 'Aplicar ao cadastro?' : 'Descartar esta alteração?'}
-      mensagem={confirmar ? (confirmar.acao === 'aplicar'
-        ? `${ROTULO_DO_DESTINO[confirmar.alteracao.destino]}: “${textoDoValor(confirmar.alteracao.destino, confirmar.alteracao.valorAtual)}” passa a ser “${textoDoValor(confirmar.alteracao.destino, confirmar.alteracao.valor)}”.`
-        : 'O cadastro fica como está. A resposta continua guardada na anamnese.') : ''}
-      rotuloConfirmar={confirmar?.acao === 'aplicar' ? 'Aplicar' : 'Descartar'} perigo={confirmar?.acao === 'descartar'} carregando={ocupado}
-      aoCancelar={() => setConfirmar(null)} aoConfirmar={agir} />
-  </View>;
-}
-
 const estilos = StyleSheet.create({
   esticar: { flexGrow: 1 },
   vazioEsticado: { flexGrow: 1, justifyContent: 'center' },
@@ -357,6 +241,4 @@ const estilos = StyleSheet.create({
   titulo: { fontFamily: fontes.semi },
   seta: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center' },
   acoesEmbaixo: { paddingLeft: espaco(0.5) },
-  selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(0.75) },
-  alteracao: { gap: espaco(0.5) },
 });
