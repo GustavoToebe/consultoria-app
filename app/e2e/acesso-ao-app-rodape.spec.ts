@@ -132,6 +132,8 @@ test('3440px: numa linha, a dica à esquerda e os dois botões à direita, na me
   await context.grantPermissions(['clipboard-write']);
   const { acesso, whatsapp, copiar, errosDaPagina } = await abrir(page, LIBERADO, 3440);
   const dica = acesso.getByText(DICA, { exact: true });
+  // O arranjo de uma linha vem da largura medida do rodapé (onLayout), um quadro depois do primeiro desenho: espera assentar.
+  await expect.poll(async () => (await caixa(copiar)).x - ((await caixa(dica)).x + (await caixa(dica)).width)).toBeGreaterThanOrEqual(0);
   const [d, c, w, cartao] = await Promise.all([dica, copiar, whatsapp, acesso].map(caixa));
   expect(Math.abs(c.y - w.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(c.height - w.height)).toBeLessThanOrEqual(1);
@@ -156,6 +158,8 @@ test('3440px: numa linha, a dica à esquerda e os dois botões à direita, na me
 
 test('1920px: com telefone, os dois botões numa linha e encostados à direita, sem dica', async ({ page }) => {
   const { acesso, whatsapp, copiar, errosDaPagina } = await abrir(page, { ...LIBERADO, telefone: TELEFONE }, 1920);
+  // O arranjo de uma linha vem da largura medida do rodapé (onLayout), um quadro depois do primeiro desenho: espera assentar.
+  await expect.poll(async () => (await caixa(copiar)).x - (await caixa(acesso)).x).toBeGreaterThan(64);
   const [c, w, cartao] = await Promise.all([copiar, whatsapp, acesso].map(caixa));
   expect(Math.abs(c.y - w.y)).toBeLessThanOrEqual(1);
   expect(Math.abs(c.height - w.height)).toBeLessThanOrEqual(1);
