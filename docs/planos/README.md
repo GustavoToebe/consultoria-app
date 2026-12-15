@@ -395,6 +395,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | PWA do app web: manifesto, ícones maskable, Service Worker que nunca guarda `/api` e atualização segura (sem migration) | [pwa-09-12.md](pwa-09-12.md) | branch `lote-layouts-e-contratos-08-12` | Concluído em 09/12/2026, aguardando CI e revisão: registro do Service Worker com `updateViaCache: none`, textos e iPhone ajustados; vai no mesmo PR do lote | 09/12/2026 |
 | Pesquisa de satisfação (NPS): convite com push único, 3 passos para o aluno, NPS e lista de atenção para o treinador, regra "Avaliação baixa" e bloco no Início (V142) | [pesquisa-de-satisfacao-nps.md](pesquisa-de-satisfacao-nps.md) | branch `feat/pesquisa-satisfacao` (sem push) | Entregue no branch em 07/12/2026, integrada com a `main` (306a0c3f); falta o push da Handoff e a CI | 07/12/2026 |
 | Assinatura pelo app e bloqueio por teste encerrado (contrato 6.7 e 6.7.1; V156 anulável; só `TESTE` expira local; só administrador assina; termos liberados; CORS) | [assinatura-e-teste-encerrado-app.md](assinatura-e-teste-encerrado-app.md) | branch `feat/assinatura-teste-app` (PR [#285](https://github.com/GustavoToebe/consultoria-app/pull/285)) | Em andamento | 14/12/2026 |
+| Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | branch `front/atualizacoes-pontos-de-atencao` | Em andamento | 15/12/2026 |
 
 ## Pendências soltas
 

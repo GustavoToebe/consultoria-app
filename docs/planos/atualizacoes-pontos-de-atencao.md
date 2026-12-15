@@ -1,0 +1,27 @@
+# Atualizações: pontos de atenção claros, aba Respostas e feedbacks por dia
+
+Situação: Em andamento · Onde: branch front/atualizacoes-pontos-de-atencao (um PR por lote) · Atualizado: 15/12/2026
+
+## Objetivo
+O treinador vê QUAL é o ponto de atenção (lista e detalhe) e lê as respostas da revisão organizadas, sem mudar regra, contagem,
+estado, resposta ou foto (pedidos do Gustavo de 15/12, lotes 1, 2 e 3).
+
+## Decisões
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| D1 | Texto do ponto | Uma função só, `dominio/pontosDeAtencao.textoDoPonto`, sai do fato gravado no envio (`valorObservado`, `limiteVigente`) e do rótulo da pergunta na versão respondida. O chip da lista e a linha do detalhe mostram o mesmo texto: "Dias com treino registrado: 0", "Sono: 4", "Sono: caiu 3 pontos", "Sentiu dores: Sim", "Peso: mudou −2,0 kg", "Quer trocar: item marcado". Os dois exemplos do pedido ("0 dias com treino" e "Dias com treino registrado: 0") diferiam; ficou a forma do detalhe nos dois | Sessão (pedido: mesmo texto nos dois) |
+| D2 | Aviso no celular | Não usa a função: o push `ATUALIZACAO_ATENCAO` tem texto fixo, só com o primeiro nome, nunca o ponto | Gustavo, 27/11 |
+| D3 | Lista | A API acrescenta só nos itens de `GET /atualizacoes/pagina` os fatos (`atencao[]` com `rotulo`), `enviadaEm` e `inicioDaPasta`; `responsavelId` e `fimDaPasta` em todos os itens. Contagens, abas e `pontosDeAtencao` não mudam | Sessão |
+| D4 | Detalhe | Um fato por linha (antes, fatos da mesma pergunta dividiam a linha); a comparação "7 → 4" fica no "O que mudou", que não esconde mais as linhas dos pontos. Legenda "Regra: …" (antes "Sua regra: …") e o link "Ajustar regra" para a tela das regras (a tela não abre numa regra escolhida: não há parâmetro para isso) | Sessão |
+| D5 | Sem envio (Atrasadas, Avisaram atraso, Próximas) | A linha suave diz "Data: 15/12 · Pasta 01/12–15/12" | Sessão |
+
+## Passos
+- [ ] 1. Lote 1: pontos de atenção descritos na lista e no detalhe — commit/run: —
+- [ ] 2. Lote 2: aba Respostas da revisão organizada — commit/run: —
+- [ ] 3. Lote 3: feedbacks por dia em gráfico, escala única e feedback longo — commit/run: —
+
+## Fora do escopo
+- Abrir a tela das regras já na regra do ponto (precisa de um parâmetro novo na tela das regras).
+
+## O que ficou para trás
+- (preencher na entrega)
