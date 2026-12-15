@@ -21,13 +21,13 @@ import { Selo } from '../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../ui/Tabela';
 import { ValorEmTexto } from '../ui/ListaDeDados';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { FolhaDeAcoes } from './FolhaDeAcoes';
 import { FolhaLesao } from './FolhaLesao';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** As lesões do aluno, buscadas uma vez pela aba (as ativas do topo, no celular, e o histórico usam a mesma carga). */
 export function useLesoes(alunoId: string | null) {
-  return useCarregar(alunoId ? `lesoes:${alunoId}` : null, (chave) => listarLesoes(chave.slice('lesoes:'.length)));
+  return useCarregarDaFicha(alunoId ? `lesoes:${alunoId}` : null, (chave) => listarLesoes(chave.slice('lesoes:'.length)));
 }
 type CargaDasLesoes = ReturnType<typeof useLesoes>;
 

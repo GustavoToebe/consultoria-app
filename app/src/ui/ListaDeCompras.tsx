@@ -13,11 +13,11 @@ import {
   type PeriodoDaLista,
 } from '../dominio/listaDeCompras';
 import { nomeDaOpcao } from '../dominio/dieta';
+import { corteEmDuasColunas } from '../dominio/alvenaria';
 import { agruparLista, contagemDoGrupo, TITULO_SEM_GRUPO } from '../dominio/gruposDaLista';
 import { textoDosDiasCurtos } from '../dominio/variacoesDaDieta';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
-import { Alvenaria } from './Alvenaria';
 import { Escolha } from './Escolha';
 import { Vazio } from './Estados';
 import { LinhaDeCompra } from './LinhaDeCompra';
@@ -97,19 +97,22 @@ export interface EscolhaDaLista {
   linhas: LinhaDaLista[];
 }
 
-/** Abaixo disto (largura medida da lista, não da janela) os grupos ficam numa coluna só: no celular e na folha estreita. */
+/** A partir disto (largura da lista) os grupos vão em duas colunas; abaixo, as duas empilham (no celular e na folha estreita). */
 const LARGURA_DAS_DUAS_COLUNAS = 640;
+const VAO = espaco(3);
 
 /**
  * Os itens da prévia do treinador (26/11), já calculados por quem chama: um título de seção por grupo do alimento
  * (`agruparLista`: catálogo na ordem do mercado, grupos do treinador depois, "Outros itens" por último), com a contagem
  * em secundário, sem cartão nem faixa; os itens em linhas com divisória (`ui/LinhaDeCompra`, a mesma do aluno, sem a
- * caixa). A partir de 640 px de lista e com **dois grupos ou mais**, os grupos vão em duas colunas equilibradas
- * (`Alvenaria`; o Tab e o leitor seguem a ordem lógica): um grupo só em duas colunas deixava a da direita vazia (12/12).
+ * caixa). Com **dois grupos ou mais**, os grupos vão em duas colunas seguidas (`corteEmDuasColunas`: os primeiros à
+ * esquerda, pelo número de itens), colunas flex que só o CSS põe lado a lado a partir de 640 px de lista e empilha abaixo
+ * disso, com o vão fixo (16/12: a `Alvenaria`, que media a altura de cada grupo, entrava em laço com a barra de rolagem da
+ * folha e a lista piscava; aqui nada é medido em JS). A ordem de leitura e do Tab é a da lista nas duas larguras.
  * Quando todos os itens estão sem grupo, o título é "Itens da lista", não "Outros itens" (outros em relação a nada).
  * À direita de cada linha, o que comprar: a quantidade em negrito com algarismos tabulares na fonte do texto, "cru" e o
  * equivalente em dúzias do ovo em secundário. `mudaram` (chaves) acende as linhas que a troca de opção mexeu e `saidas`
- * mostra, riscadas, as que saíram, pelo instante que quem chama decide.
+ * mostra, riscadas, as que saíram, pelo instante que quem chama decide. Cada grupo leva o testID `grupo-da-lista-<chave>`.
  */
 export function ListaDeCompras({ linhas, mudaram, saidas = [] }: {
   linhas: readonly LinhaDaLista[];
@@ -121,27 +124,27 @@ export function ListaDeCompras({ linhas, mudaram, saidas = [] }: {
   const grupos = agruparLista([...linhas, ...saidas], (l) => l.grupo);
   const soSemGrupo = grupos.length === 1 && grupos[0].titulo === TITULO_SEM_GRUPO;
   const restantes = (itens: readonly LinhaDaLista[]) => itens.filter((l) => !saiu.has(l.chave)).length;
+  const corte = corteEmDuasColunas(grupos.map((g) => g.itens.length + 1));
+  const colunas = corte < grupos.length ? [grupos.slice(0, corte), grupos.slice(corte)] : [grupos];
   return (
-    <Alvenaria
-      colunas={(largura) => (grupos.length > 1 && largura >= LARGURA_DAS_DUAS_COLUNAS ? 2 : 1)}
-      vao={espaco(3)}
-      pecas={grupos.map((g) => ({
-        chave: g.chave,
-        peso: g.itens.length + 1,
-        conteudo: (
-          <View style={estilos.grupo}>
-            <View style={estilos.tituloDoGrupo}>
-              <Texto variante="bloco" nivel={3} style={estilos.encolhe}>{soSemGrupo ? 'Itens da lista' : g.titulo}</Texto>
-              {/* Grupo cujos itens todos acabaram de sair: sem "· 0 itens" no instante em que ainda aparece riscado. */}
-              {restantes(g.itens) ? <Texto variante="suave">{`· ${contagemDoGrupo(restantes(g.itens))}`}</Texto> : null}
+    <View style={estilos.colunas}>
+      {colunas.map((coluna, k) => (
+        <View key={k} style={[estilos.coluna, colunas.length > 1 && estilos.metade]}>
+          {coluna.map((g) => (
+            <View key={g.chave} testID={`grupo-da-lista-${g.chave}`} style={estilos.grupo}>
+              <View style={estilos.tituloDoGrupo}>
+                <Texto variante="bloco" nivel={3} style={estilos.encolhe}>{soSemGrupo ? 'Itens da lista' : g.titulo}</Texto>
+                {/* Grupo cujos itens todos acabaram de sair: sem "· 0 itens" no instante em que ainda aparece riscado. */}
+                {restantes(g.itens) ? <Texto variante="suave">{`· ${contagemDoGrupo(restantes(g.itens))}`}</Texto> : null}
+              </View>
+              <ListaDeLinhas divisorias>
+                {g.itens.map((l) => <LinhaDaPrevia key={l.chave} linha={l} destaque={saiu.has(l.chave) ? 'saiu' : mudaram?.has(l.chave) ? 'mudou' : null} />)}
+              </ListaDeLinhas>
             </View>
-            <ListaDeLinhas divisorias>
-              {g.itens.map((l) => <LinhaDaPrevia key={l.chave} linha={l} destaque={saiu.has(l.chave) ? 'saiu' : mudaram?.has(l.chave) ? 'mudou' : null} />)}
-            </ListaDeLinhas>
-          </View>
-        ),
-      }))}
-    />
+          ))}
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -174,6 +177,10 @@ function LinhaDaPrevia({ linha: l, destaque }: { linha: LinhaDaLista; destaque: 
 }
 
 const estilos = StyleSheet.create({
+  // As duas colunas quebram linha (empilham) quando não cabem 2 × metade + vão: o ponto de troca é só do CSS, sem medida.
+  colunas: { flexDirection: 'row', flexWrap: 'wrap', gap: VAO },
+  coluna: { flexGrow: 1, flexBasis: '100%', minWidth: 0, gap: VAO },
+  metade: { flexBasis: (LARGURA_DAS_DUAS_COLUNAS - VAO) / 2 },
   grupo: { gap: espaco(1) },
   tituloDoGrupo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(1) },
   encolhe: { flexShrink: 1 },

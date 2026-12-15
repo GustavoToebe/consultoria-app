@@ -33,6 +33,13 @@ rascunho), R1 (o PDF nunca salva) e R2 (os "Outros" da dieta só para quem pode 
 - [x] 2. Dieta em leitura pelo `EditorDeDieta` (aluno e modelos de dieta e de refeição); `DietaEmLeitura` apagado — branch `front/dieta-em-leitura-15-12`
 - [x] 3. Frente 2: mobilidade na estrutura do treino (plano do aluno, modelo e visualização) — branch `front/leitura-e-mobilidade-14-12`
 - [x] 4. e2e da área (446 verdes na bateria de 15/12; as falhas de tela larga de Equipe, Atualizações e Interessados são de outras telas), `sem-faixa-vazia` das rotas de treino e mobilidade e AGENTS.md
+- [x] 5. Ajustes de 15/12 (pedido do Gustavo, leitura e edição da mobilidade) — branch `front/mobilidade-leitura-ajustes-15-12`:
+  - Rolagem horizontal e margem perdida: não se repetem na main de 15/12 (1280, 1366, 1536, 1920, 2560 e 3440, larguras intermediárias, menu aberto e recolhido, barra de rolagem real, textos longos; o título no mesmo x do treino). Ficaram travados no guarda: `sem-faixa-vazia/sem-rolagem-horizontal.ts` (nada cortado na borda da área) e `sem-faixa-vazia/margens.ts` (margem padrão nas duas laterais), e o e2e das margens iguais às do treino (2 px).
+  - Item aberto com a altura do conteúdo, em leitura e edição; a linha das colunas é `data-colunas-livres` (a sobra fica no fim da coluna).
+  - Contagens uma vez só: seções e itens só no título "Seções"; o "Resumo do plano" e o painel da direita mostram o que ele não diz (vídeos e itens por seção).
+  - Leitura: vazio em tom suave ("Sem prescrição", "Sem vídeo", "Sem observação") no lugar do "—".
+  - O "…" e o "Excluir item" ficam no cabeçalho do item, como o "…" e o "Excluir exercício" do treino (o treino não tem rodapé de ações).
+  - Asserções que mudaram com o pedido (não para passar): a regra 1 de `medirAteABase` (11/12, a área de trabalho até a base) conta a linha `data-colunas-livres` até a base dela, decisão A da Coordenação de 15/12, porque o item deixou de esticar; `editor-mobilidade` confere os selos "2 seções · 3 itens" no título "Seções" e não mais no Resumo do plano; `editor-vazio-ate-a-base` confere "Com vídeo" e "Itens por seção" no Resumo da direita, sem "Seções" e "Itens".
 
 ## Fora do escopo
 - Push e PR liberados pelo Gustavo em 15/12 ("subir pra main e mergiar"), uma frente por PR.

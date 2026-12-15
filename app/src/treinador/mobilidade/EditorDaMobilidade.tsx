@@ -225,21 +225,22 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   const painelDaDireita = tres && secao
     ? <PainelDaDireita conteudo={mob} situacao={situacao} aba={aba} aoMudarAba={setAba} aoAbrirPendencia={leitura ? undefined : abrirPendencia} />
     : null;
-  const totaisDoPlano = <LinhaDeContagens rotulo="Totais do plano" contagens={[...contagensDaMobilidade(resumo.secoes, resumo.itens),
-    { texto: `${resumo.comVideo} com vídeo`, Icone: ClipboardList, cor: 'VIOLETA' }]} />;
+  // Só o que o título "Seções" não diz (15/12: as contagens de seções e itens ficam uma vez só, no título): quantos têm vídeo.
+  const extraDoPlano = <LinhaDeContagens rotulo="Vídeos do plano" contagens={[{ texto: `${resumo.comVideo} de ${resumo.itens} com vídeo`, Icone: ClipboardList, cor: 'VIOLETA' }]} />;
 
   // Visualização de um plano sem nada: o vazio, nunca a seção em branco que o editor cria para começar (`normalizarMobilidade`).
   if (leitura && mobilidadeSemItens(mob)) return <Vazio titulo="Sem itens" texto="Ainda não há seções nem itens de mobilidade." />;
 
   return (
     <View style={estilos.raiz}>
-      {/* O Resumo do plano (o "Resumo da semana" do treino): seções, itens e com vídeo, à vista também recolhido. */}
-      {tres ? (
-        // Três colunas: o Resumo inteiro está no painel da direita; aqui só os totais, para as colunas começarem na 1ª tela.
-        <Cartao faixa titulo="Resumo do plano" resumo={totaisDoPlano}>{null}</Cartao>
+      {/* O Resumo do plano (o "Resumo da semana" do treino), só com o que o título "Seções" não diz: os vídeos na faixa e, aberto,
+          as pendências e os itens por seção. Sem item, nada a mais: o cartão sai. */}
+      {resumo.itens === 0 ? null : tres ? (
+        // Três colunas: o Resumo inteiro está no painel da direita; aqui só a faixa, para as colunas começarem na 1ª tela.
+        <Cartao faixa titulo="Resumo do plano" resumo={extraDoPlano}>{null}</Cartao>
       ) : (
-        <Cartao faixa titulo="Resumo do plano" recolhivel recolhido={painelDoPlano.recolhido} aoAlternar={painelDoPlano.alternar} resumo={totaisDoPlano}>
-          <ResumoDaMobilidade conteudo={mob} situacao={situacao} aoAbrirPendencia={leitura ? undefined : abrirPendencia} aoVerComoAluno={() => setVerComoAluno(true)} />
+        <Cartao faixa titulo="Resumo do plano" recolhivel recolhido={painelDoPlano.recolhido} aoAlternar={painelDoPlano.alternar} resumo={extraDoPlano}>
+          <ResumoDaMobilidade conteudo={mob} situacao={situacao} semTotais aoAbrirPendencia={leitura ? undefined : abrirPendencia} aoVerComoAluno={() => setVerComoAluno(true)} />
         </Cartao>
       )}
 
@@ -307,7 +308,8 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
                   </View>;
                 }
                 return (
-                  <View style={estilos.colunas}>
+                  // `colunasLivres` (15/12): o item aberto fica com a altura do conteúdo e a diferença fica no fim da coluna.
+                  <View style={estilos.colunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
                     <ListaDosItens leitura={leitura} adicionar={adicionarProximo} aoNovoItem={novoItem} total={secao.itens.length}
                       numeros={secao.itens.map((it, k) => ({
                         chave: it.uid, numero: k + 1, rotulo: `Item ${k + 1} de ${secao.itens.length}: ${nomeDoItem(it, k)}`,
@@ -391,7 +393,7 @@ function PainelDaDireita({ conteudo, situacao, aba, aoMudarAba, aoAbrirPendencia
         {(recolher) => (
           <Cartao faixa titulo="Resumo da mobilidade" acoes={recolher}>
             <Abas ativa={aba} aoMudar={(v) => aoMudarAba(v as 'resumo' | 'aluno')} abas={[{ valor: 'resumo', rotulo: 'Resumo' }, { valor: 'aluno', rotulo: 'Como o aluno vê' }]} />
-            {aba === 'resumo' ? <ResumoDaMobilidade conteudo={conteudo} situacao={situacao} aoAbrirPendencia={aoAbrirPendencia} /> : <PreviaAoVivoDaMobilidade conteudo={conteudo} />}
+            {aba === 'resumo' ? <ResumoDaMobilidade conteudo={conteudo} situacao={situacao} aoAbrirPendencia={aoAbrirPendencia} semTotais naColuna /> : <PreviaAoVivoDaMobilidade conteudo={conteudo} />}
           </Cartao>
         )}
       </PainelRecolhivel>
@@ -418,7 +420,8 @@ const estilos = StyleSheet.create({
   empilhado: { gap: espaco(1) },
   linhaAdicionar: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   adicionar: { flex: 1, justifyContent: 'flex-start' },
-  itemAberto: { borderRadius: RAIO, overflow: 'hidden', flexGrow: 1 },
+  // Altura do conteúdo (15/12): o que sobra da coluna fica embaixo dele, nunca dentro do painel.
+  itemAberto: { borderRadius: RAIO, overflow: 'hidden' },
   topoDoItem: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingVertical: espaco(1.25) },
   tituloDoItem: { flexGrow: 1, flexShrink: 1, flexBasis: 220, gap: 2, minHeight: ALVO_TOQUE, justifyContent: 'center' },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), marginLeft: 'auto' },

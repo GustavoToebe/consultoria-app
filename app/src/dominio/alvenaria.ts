@@ -26,3 +26,22 @@ export function posicoesDaAlvenaria(coluna: readonly number[], alturas: readonly
   });
   return { topos, altura: Math.max(0, ...base) };
 }
+
+/**
+ * Onde cortar uma lista em duas colunas SEGUIDAS (16/12, a lista de compras): as primeiras `k` à esquerda, o resto à direita,
+ * no `k` que deixa os pesos (itens do grupo + 1 do título) mais parecidos; no empate, a esquerda fica com o maior. Decidido
+ * pelos dados, nunca pela altura medida, e a ordem de leitura e do Tab é a da lista (coluna da esquerda, depois a da direita),
+ * a mesma de quando as colunas empilham. Com um peso só (ou nenhum), devolve o tamanho da lista: não corta.
+ */
+export function corteEmDuasColunas(pesos: readonly number[]): number {
+  const total = pesos.reduce((s, p) => s + p, 0);
+  let corte = pesos.length;
+  let menor = Infinity;
+  let esquerda = 0;
+  for (let k = 1; k < pesos.length; k++) {
+    esquerda += pesos[k - 1];
+    const diferenca = Math.abs(2 * esquerda - total);
+    if (diferenca <= menor) { menor = diferenca; corte = k; }
+  }
+  return corte;
+}

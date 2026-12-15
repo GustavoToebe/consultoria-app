@@ -14,9 +14,9 @@ import { textoDoErro } from '../ui/erros';
 import { GradeDeIndicadores } from '../ui/GradeDeIndicadores';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
 import { normalizarTreino } from '../dominio/editorTreino';
 import { daSemana } from '../dominio/semanasDoTreino';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 export interface AcompanhamentoDoAluno {
   alunoId: string;
@@ -28,6 +28,48 @@ export interface AcompanhamentoDoAluno {
   frequencia: Frequencia | null;
 }
 
+/** Chave e busca do acompanhamento (o cartão e o pré-carregamento da ficha usam as mesmas). */
+export function consultaDoAcompanhamento(alunoId: string, hoje: string, lerRegistros: boolean, geracao = 0) {
+  return {
+    chave: `acompanhamento:${alunoId}:${hoje}:${lerRegistros}:${geracao}`,
+    buscar: async (): Promise<AcompanhamentoDoAluno> => {
+      const [{ pasta }, pastas] = await Promise.all([pastaVigenteDoAluno(alunoId), listarPastas(alunoId)]);
+      if (!lerRegistros) return { alunoId, pasta, pastas, frequencia: null };
+      const plano = planejarFrequencia(hoje, pasta);
+      const dias = await execucoesDoAluno(alunoId, plano.consulta.de, plano.consulta.ate);
+      return { alunoId, pasta, pastas, frequencia: frequenciaDe(dias, plano) };
+    },
+  };
+}
+
+/** A mobilidade feita na semana e na passada (nula sem plano de mobilidade publicado na pasta vigente). */
+export function consultaDaMobilidadeFeita(alunoId: string, pastaId: string, hoje: string) {
+  return {
+    chave: `mobilidade-feita:${alunoId}:${pastaId}:${hoje}`,
+    buscar: async () => {
+      const planos = await listarPlanos('mobilidade', alunoId);
+      if (!planos.some((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0)) return null;
+      const { semana, semanaPassada } = planejarFrequencia(hoje, null);
+      const marcas = await mobilidadeFeitaDoAluno(alunoId, semanaPassada.de, hoje);
+      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate) };
+    },
+  };
+}
+
+/** Os treinos previstos por semana do treino ativo da pasta vigente (nulo sem ele). */
+export function consultaDosTreinosPrevistos(alunoId: string, pastaId: string) {
+  return {
+    chave: `treinos-previstos:${alunoId}:${pastaId}`,
+    buscar: async () => {
+      const ativo = (await listarPlanos('treino', alunoId)).find((p) => p.pastaId === pastaId && p.ativo && p.versaoPublicada > 0);
+      if (!ativo) return null;
+      const versao = await versaoPlano<ConteudoTreino>('treino', ativo.id, ativo.versaoPublicada);
+      // Treino por semanas: o previsto é o da Semana 1 (shortcut: semanas com frequências diferentes mostram a da 1; usar a sugerida pela data se pedirem).
+      return treinosPrevistosNaSemana(daSemana(normalizarTreino(versao.conteudo), 0).sessoes);
+    },
+  };
+}
+
 /**
  * Uma busca só para o resumo do topo da ficha e o cartão Frequência e mobilidade: a pasta vigente e, com `REGISTRO_LER`, os
  * treinos da semana, da semana passada e da pasta (e o último registro da semana e da pasta), mais a lista de pastas. `geracao` muda quando a ficha altera as pastas.
@@ -36,13 +78,8 @@ export function useAcompanhamentoDoAluno(alunoId: string, geracao = 0) {
   const { pode } = useSessao();
   const lerRegistros = pode('REGISTRO_LER');
   const hoje = hojeIso();
-  const carga = useCarregar(`acompanhamento:${alunoId}:${hoje}:${lerRegistros}:${geracao}`, async (): Promise<AcompanhamentoDoAluno> => {
-    const [{ pasta }, pastas] = await Promise.all([pastaVigenteDoAluno(alunoId), listarPastas(alunoId)]);
-    if (!lerRegistros) return { alunoId, pasta, pastas, frequencia: null };
-    const plano = planejarFrequencia(hoje, pasta);
-    const dias = await execucoesDoAluno(alunoId, plano.consulta.de, plano.consulta.ate);
-    return { alunoId, pasta, pastas, frequencia: frequenciaDe(dias, plano) };
-  });
+  const c = consultaDoAcompanhamento(alunoId, hoje, lerRegistros, geracao);
+  const carga = useCarregarDaFicha(c.chave, c.buscar);
   // A busca anterior continua na tela até a nova chegar: só vale a do aluno em tela.
   return { ...carga, dados: carga.dados?.alunoId === alunoId ? carga.dados : undefined };
 }
@@ -68,26 +105,10 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
   const vigente = dados?.pasta ?? null;
   const hoje = hojeIso();
   // Sem permissão, sem o resumo da ficha (o erro dele já aparece aqui) ou sem pasta vigente, nada a buscar.
-  const mob = useCarregar(
-    comMobilidade && vigente && !erro ? `mobilidade-feita:${alunoId}:${vigente.id}:${hoje}` : null,
-    async () => {
-      const planos = await listarPlanos('mobilidade', alunoId);
-      if (!planos.some((p) => p.pastaId === vigente?.id && p.ativo && p.versaoPublicada > 0)) return null;
-      const { semana, semanaPassada } = planejarFrequencia(hoje, null);
-      const marcas = await mobilidadeFeitaDoAluno(alunoId, semanaPassada.de, hoje);
-      return { naSemana: diasComAlgoFeito(marcas, semana.de, semana.ate), semanaPassada: diasComAlgoFeito(marcas, semanaPassada.de, semanaPassada.ate) };
-    },
-  );
-  const prev = useCarregar(
-    pode('TREINO_LER') && vigente && !erro ? `treinos-previstos:${alunoId}:${vigente.id}` : null,
-    async () => {
-      const ativo = (await listarPlanos('treino', alunoId)).find((p) => p.pastaId === vigente?.id && p.ativo && p.versaoPublicada > 0);
-      if (!ativo) return null;
-      const versao = await versaoPlano<ConteudoTreino>('treino', ativo.id, ativo.versaoPublicada);
-      // Treino por semanas: o previsto é o da Semana 1 (shortcut: semanas com frequências diferentes mostram a da 1; usar a sugerida pela data se pedirem).
-      return treinosPrevistosNaSemana(daSemana(normalizarTreino(versao.conteudo), 0).sessoes);
-    },
-  );
+  const cMob = vigente ? consultaDaMobilidadeFeita(alunoId, vigente.id, hoje) : null;
+  const mob = useCarregarDaFicha(comMobilidade && cMob && !erro ? cMob.chave : null, () => cMob!.buscar());
+  const cPrev = vigente ? consultaDosTreinosPrevistos(alunoId, vigente.id) : null;
+  const prev = useCarregarDaFicha(pode('TREINO_LER') && cPrev && !erro ? cPrev.chave : null, () => cPrev!.buscar());
   const esperando = (c: { dados?: unknown; erro?: unknown }, ligado: boolean) => ligado && !!vigente && c.dados === undefined && !c.erro;
   // Espera as três buscas para os números não trocarem na frente da pessoa; com o resumo da ficha em erro, só a mensagem dele.
   const resumo = f && !erro && !esperando(mob, comMobilidade) && !esperando(prev, pode('TREINO_LER'))

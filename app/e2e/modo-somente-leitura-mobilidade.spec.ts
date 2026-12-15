@@ -111,10 +111,12 @@ for (const largura of [390, 1280]) {
       await expect(item.getByText('Respire fundo em cada volta.', { exact: true })).toBeVisible();
       await expect(item.getByText('Vídeo adicionado', { exact: true })).toBeVisible();
       await expect(item.getByRole('button', { name: 'Abrir vídeo do item 1 (nova aba)' })).toBeVisible();
-      // Sem prescrição, "—".
+      // Vazio dito em tom suave (15/12, no lugar do "—"): sem prescrição, sem vídeo (sem miniatura) e sem observação.
       await linha(2, 'Rotação torácica').click();
       await expect(item).toContainText('Item 2 de 2 · Aquecimento');
-      await expect(item.getByText('—', { exact: true }).first()).toBeVisible();
+      for (const vazio of ['Sem prescrição', 'Sem vídeo', 'Sem observação']) await expect(item.getByText(vazio, { exact: true })).toBeVisible();
+      await expect(item.getByText('—', { exact: true })).toHaveCount(0);
+      await expect(item.getByTestId('miniatura-do-video')).toHaveCount(0);
       // A aba escolhe a seção, também na leitura.
       await expect(page.getByText('Abertura de quadril', { exact: true })).toHaveCount(0);
       await page.getByRole('tab', { name: /^Quadril, / }).click();

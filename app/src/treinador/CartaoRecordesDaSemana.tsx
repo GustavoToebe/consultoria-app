@@ -14,7 +14,7 @@ import { LinhaDaLista, ListaDeLinhas } from '../ui/LinhaDaLista';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 /** Linhas no Início (o resto fica no total). */
 const NO_INICIO = 5;
@@ -31,7 +31,7 @@ export function CartaoRecordesDaSemana(p: { alunoId: string; meus?: never; style
   const violeta = useDestaques().violeta.cor;
   const unidade = useUnidadeDeCarga();
   const doAluno = !!p.alunoId;
-  const { dados, erro, recarregar } = useCarregar(doAluno ? `recordes-semana:${p.alunoId}` : `recordes-semana:${p.meus ? 'meus' : 'todos'}`,
+  const { dados, erro, recarregar } = useCarregarDaFicha(doAluno ? `recordes-semana:${p.alunoId}` : `recordes-semana:${p.meus ? 'meus' : 'todos'}`,
     () => (doAluno ? recordesDaSemanaDoAluno(p.alunoId!) : recordesDaSemana(!!p.meus)));
   if (!doAluno && (!dados || dados.total === 0) && !erro) return null;
   const series = doAluno ? (dados?.series ?? []) : (dados?.series ?? []).slice(0, NO_INICIO);

@@ -60,7 +60,8 @@ for (const resolucao of [ULTRA, LARGA]) {
     expect(c.rola, 'a coluna do Resumo não rola: o conteúdo cabe').toBe(false);
     // Na estrutura do treino (14/12) as colunas começam abaixo da seção: rolada a página até o Resumo, os números aparecem
     // inteiros, sem corte da coluna (que gruda abaixo da barra e não rola por dentro).
-    for (const nome of ['Seções', 'Itens', 'Com vídeo']) {
+    // Seções e itens ficam só no título "Seções" (15/12): o Resumo mostra o que ele não diz, os vídeos e os itens por seção.
+    for (const nome of ['Com vídeo', 'Itens por seção']) {
       const rotulo = direita.getByText(nome, { exact: true }).last();
       await rotulo.scrollIntoViewIfNeeded();
       await expect(rotulo).toBeInViewport({ ratio: 1 });

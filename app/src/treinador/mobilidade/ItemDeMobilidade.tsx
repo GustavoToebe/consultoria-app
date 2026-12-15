@@ -47,7 +47,7 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
   const nome = (
     <LinhaDoFormulario nome="Nome" lado={grade} ultima={grade}>
       <View style={estilos.campo}>
-        {leitura ? <Valor texto={it.nome} /> : <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
+        {leitura ? <Valor texto={it.nome} vazio="Sem nome" /> : <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
           autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(v) => aoMudar({ nome: v })} />}
       </View>
     </LinhaDoFormulario>
@@ -55,7 +55,7 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
   const prescricao = (
     <LinhaDoFormulario nome="Prescrição" lado={grade} ultima={grade} dica={it.prescricao.trim() || leitura ? undefined : 'Sem prescrição, o aluno vê “—”.'}>
       <View style={estilos.campo}>
-        {leitura ? <Valor texto={it.prescricao} /> : <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
+        {leitura ? <Valor texto={it.prescricao} vazio="Sem prescrição" /> : <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
           placeholder="Ex.: 2 x 20s cada lado" aoMudar={(v) => aoMudar({ prescricao: v })} />}
       </View>
     </LinhaDoFormulario>
@@ -64,7 +64,7 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
   const video = (
     <LinhaDoFormulario nome="Vídeo" lado={grade} ultima={grade}>
       <View style={estilos.campo}>
-        {leitura ? <Valor texto={comMiniatura ? TEXTO_DO_VIDEO_ADICIONADO : it.videoUrl} /> : <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />}
+        {leitura ? <Valor texto={comMiniatura ? TEXTO_DO_VIDEO_ADICIONADO : it.videoUrl} vazio="Sem vídeo" /> : <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />}
       </View>
       {grade ? null : miniatura}
     </LinhaDoFormulario>
@@ -87,7 +87,7 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
         ) : video}
         <LinhaDoFormulario nome="Observação" ultima>
           <View style={estilos.campo}>
-            {leitura ? <Valor texto={it.observacao} /> : <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />}
+            {leitura ? <Valor texto={it.observacao} vazio="Sem observação" /> : <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />}
           </View>
         </LinhaDoFormulario>
       </View>
@@ -95,9 +95,10 @@ export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMud
   );
 }
 
-/** O valor em leitura: o texto, ou "—" quando vazio. */
-function Valor({ texto }: { texto: string }) {
-  return <Texto style={estilos.valor}>{texto.trim() || '—'}</Texto>;
+/** O valor em leitura: o texto ou, vazio, o que falta dito em tom suave ("Sem vídeo", "Sem observação"; 15/12, no lugar do "—"). */
+function Valor({ texto, vazio }: { texto: string; vazio: string }) {
+  const { cores } = useTema();
+  return texto.trim() ? <Texto style={estilos.valor}>{texto}</Texto> : <Texto style={estilos.valor} cor={cores.textoSuave}>{vazio}</Texto>;
 }
 
 /**

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import {
-  buscarDaSessao, buscarNaRede, donoDaSessao, gravarNaSessao, lerDaSessao, limparCacheDaSessao, preCarregar, useCarregarDaSessao,
+  buscarDaSessao, buscarNaRede, donoDaSessao, envelhecerDaSessao, gravarNaSessao, idadeNaSessao, lerDaSessao, limparCacheDaSessao, preCarregar, useCarregarDaSessao,
 } from './cacheDaSessao';
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
@@ -52,6 +52,19 @@ describe('cache da sessão', () => {
   });
 });
 
+describe('envelhecerDaSessao (chegar de novo à ficha)', () => {
+  it('vence só as chaves do filtro guardadas há mais que o limite e mantém o valor', () => {
+    gravarNaSessao('peso:a1', ['velho'], Date.now() - 10_000);
+    gravarNaSessao('peso:a2', ['outro aluno'], Date.now() - 10_000);
+    gravarNaSessao('lesoes:a1', ['de agora']);
+    envelhecerDaSessao((c) => c.includes('a1'), 3_000);
+    expect(idadeNaSessao('peso:a1')).toBeGreaterThan(60_000);
+    expect(lerDaSessao('peso:a1')).toEqual(['velho']);
+    expect(idadeNaSessao('peso:a2')).toBeLessThan(60_000);
+    expect(idadeNaSessao('lesoes:a1')).toBeLessThan(3_000);
+  });
+});
+
 describe('useCarregarDaSessao (voltar à lista)', () => {
   // Desmonta antes da limpeza do próximo caso: o aviso dela (numa tarefa à parte) não chega a uma lista esquecida montada.
   const montadas: import('react-test-renderer').ReactTestRenderer[] = [];
@@ -85,5 +98,37 @@ describe('useCarregarDaSessao (voltar à lista)', () => {
     });
     expect(lidos[0]).toEqual({ dados: undefined, carregando: true });
     expect(lidos.at(-1)).toEqual({ dados: ['nova'], carregando: false });
+  });
+
+  it('recarregar vai à rede mesmo dentro da validade (depois de salvar) e grava o novo', async () => {
+    gravarNaSessao('dentro', ['guardada']);
+    const buscar = jest.fn().mockResolvedValue(['do servidor']);
+    let recarregar = () => undefined as void;
+    let dados: string[] | undefined;
+    function Cartao() {
+      const c = useCarregarDaSessao<string[]>('dentro', buscar, { validade: 60_000 });
+      recarregar = c.recarregar;
+      dados = c.dados;
+      return null;
+    }
+    await Renderer.act(async () => { montadas.push(Renderer.create(<Cartao />)); await proximaTarefa(); });
+    expect(buscar).not.toHaveBeenCalled();
+    expect(dados).toEqual(['guardada']);
+    await Renderer.act(async () => { recarregar(); await proximaTarefa(); });
+    expect(buscar).toHaveBeenCalledTimes(1);
+    expect(dados).toEqual(['do servidor']);
+    expect(lerDaSessao('dentro')).toEqual(['do servidor']);
+  });
+
+  it('usar: false é o useCarregar puro (o cartão no app do aluno): nem lê nem grava o cache', async () => {
+    gravarNaSessao('aluno', ['de outra conta']);
+    let dados: string[] | undefined;
+    function Cartao() {
+      dados = useCarregarDaSessao<string[]>('aluno', () => Promise.resolve(['minha']), { usar: false }).dados;
+      return null;
+    }
+    await Renderer.act(async () => { montadas.push(Renderer.create(<Cartao />)); await proximaTarefa(); });
+    expect(dados).toEqual(['minha']);
+    expect(lerDaSessao('aluno')).toEqual(['de outra conta']);
   });
 });

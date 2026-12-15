@@ -13,7 +13,7 @@ import { MensagemErro, Vazio } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { ItemDeLista } from '../ui/ItemDeLista';
 import { Texto } from '../ui/Texto';
-import { useCarregar } from '../ui/useCarregar';
+import { useCarregarDaFicha } from './cacheDaFicha';
 
 const ICONE: Record<TipoDeAtividade, LucideIcon> = {
   ATUALIZACAO_ENVIADA: ClipboardCheck,
@@ -33,7 +33,7 @@ const ICONE: Record<TipoDeAtividade, LucideIcon> = {
 export function AtividadeRecente({ alunoId, aoAbrirPasta, style, emColuna }: {
   alunoId: string; aoAbrirPasta: (pastaId: string) => void; style?: StyleProp<ViewStyle>; emColuna?: boolean;
 }) {
-  const { dados, erro, carregando, recarregar } = useCarregar(`atividade-recente:${alunoId}`, () => atividadeRecenteDoAluno(alunoId));
+  const { dados, erro, carregando, recarregar } = useCarregarDaFicha(`atividade-recente:${alunoId}`, () => atividadeRecenteDoAluno(alunoId));
   const itens = dados?.itens ?? [];
   if (dados && itens.length === 0 && !erro && emColuna) {
     return (

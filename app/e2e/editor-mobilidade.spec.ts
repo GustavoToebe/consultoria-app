@@ -355,8 +355,9 @@ test('celular: uma seção por vez, item aberto embaixo da linha com os rótulos
   await expect(page.getByText('Seção “Alongamento” removida.')).toBeInViewport();
   await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
   await expect.poll(() => ordemDasSecoes(page)).toEqual(['Alongamento', 'Aquecimento']);
-  // Os totais (selos) no Resumo do plano.
-  await esperarSelos(totaisDaMobilidade(page), ['2 seções', '3 itens']);
+  // Os totais (selos) uma vez só, no título "Seções" (15/12, pedido do Gustavo); o Resumo do plano não os repete.
+  await esperarSelos(page.getByTestId('titulo-das-secoes'), ['2 seções', '3 itens']);
+  await expect(totaisDaMobilidade(page)).toHaveCount(0);
   await semEstouro(page);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
