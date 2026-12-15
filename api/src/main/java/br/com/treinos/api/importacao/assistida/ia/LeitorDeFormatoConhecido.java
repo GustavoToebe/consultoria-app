@@ -94,7 +94,9 @@ public final class LeitorDeFormatoConhecido {
         ResultadoInterpretacao.OrigemDoNome origem = nome != null ? ResultadoInterpretacao.OrigemDoNome.CONTEUDO
                 : ResultadoInterpretacao.OrigemDoNome.semNomeNoConteudo(contexto.nomeArquivo(), contexto.formato());
         ResultadoInterpretacao.PropostaGrupo grupo = new ResultadoInterpretacao.PropostaGrupo(contexto.nomeArquivo(), nome,
-                null, null, null, null, List.of(), treino, dieta, avisos, origem);
+                null, null, null, null, List.of(), treino, dieta, avisos, origem,
+                br.com.treinos.api.importacao.assistida.PistaDeIdentidade.situacaoDoCabecalho(
+                        String.join("\n", linhas.stream().map(Linha::texto).toList())));
         return new ResultadoInterpretacao(List.of(grupo), List.of());
     }
 

@@ -1354,3 +1354,63 @@ test.describe('termos alinhados (15/12): guarda "sem faixa vazia"', () => {
     });
   }
 });
+
+/** Situação do aluno lida do documento (15/12): "Pausado" não é Ativo nem Inativo, então vira dúvida por palavra. */
+const comSituacao: SessaoDetalhe = {
+  ...revisando,
+  grupos: [
+    grupo('g1', 'Aluna Fictícia', 'PRONTO'),
+    grupo('g5', 'Aluno Pausado', 'COM_DUVIDAS', { cadastro: { nome: 'Aluno Pausado', email: 'g5@exemplo.test', ativo: null, situacao: 'Pausado' } }),
+  ],
+  duvidas: [{
+    id: 'situacao-1', tipo: 'SITUACAO_DO_ALUNO', termoOriginal: 'Pausado', trechoOriginal: '', arquivoOrigem: 'Mensagens de teste',
+    ocorrencias: 1, ocorrenciaIds: ['g5'], sugestoes: [], resolvida: false,
+  }],
+};
+
+for (const largura of [390, 1280]) {
+  test.describe(`situação do aluno em dúvida, ${largura} px`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('sem escolha o aluno fica "Falta: definir situação" e fora dos prontos; Inativo destrava e "Desfazer" volta', async ({ page }) => {
+      const api = await abrir(page, { lida: comSituacao });
+      // A escolha também troca o "ativo" do aluno e cria a decisão, como a API.
+      const respostas: unknown[] = [];
+      await page.route(`**${BASE}/s1/respostas`, async (route) => {
+        respostas.push(route.request().postDataJSON());
+        const { respostaEscolhida } = route.request().postDataJSON() as { respostaEscolhida: string };
+        const atual = comSituacao;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+          ...atual, revisao: 5, hashPrevia: 'h5',
+          duvidas: atual.duvidas.map((d) => ({ ...d, resolvida: true, respostaEscolhida })),
+          decisoes: [{ decisaoId: 'x1', duvidaId: 'situacao-1', ocorrenciaIds: ['g5'], tipo: 'SITUACAO_DO_ALUNO', valorExtraido: 'Pausado', valorAplicado: respostaEscolhida, ativa: true }],
+          grupos: atual.grupos.map((g) => (g.id === 'g5' ? { ...g, estado: 'PRONTO', cadastro: { ...g.cadastro!, ativo: respostaEscolhida === 'ATIVO' } } : g)),
+        }) });
+      });
+      await page.route(`**${BASE}/s1/respostas/x1/revogar`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...comSituacao, revisao: 6, hashPrevia: 'h6' }) }));
+      await lerEConferir(page);
+
+      await expect(page.getByText('Falta: definir situação')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Selecionar prontos (1)' })).toBeVisible();
+      const escolha = page.getByRole('radiogroup', { name: 'Situação de “Pausado”' });
+      await expect(escolha.getByRole('radio', { name: 'Ativo', exact: true })).not.toBeChecked();
+      await expect(escolha.getByRole('radio', { name: 'Inativo' })).not.toBeChecked();
+      await expect(page.getByText('1 aluno', { exact: true })).toBeVisible();
+
+      await escolha.getByRole('radio', { name: 'Inativo' }).click();
+      await expect.poll(() => respostas[0])
+        .toMatchObject({ duvidaId: 'situacao-1', respostaEscolhida: 'INATIVO' });
+      // O último termo resolvido recolhe a etapa 3; "Editar" reabre com o resumo e o "Desfazer".
+      await expect(page.getByText('Falta: definir situação')).toHaveCount(0);
+      await page.getByRole('button', { name: `Editar a etapa ${ETAPA3}` }).click();
+      await expect(page.getByText('Entra como Inativo')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Selecionar prontos (2)' })).toBeVisible();
+      await capturar(page, `importacao-situacao-${largura}`);
+
+      await page.getByRole('button', { name: 'Desfazer a situação de Pausado' }).click();
+      await expect(page.getByText('Falta: definir situação')).toBeVisible();
+      await expect(page.getByRole('radiogroup', { name: 'Situação de “Pausado”' })).toBeVisible();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+}

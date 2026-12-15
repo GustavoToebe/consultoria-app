@@ -663,6 +663,68 @@ class ImportacaoAssistidaServiceTest {
         assertThat(SessaoJson.grupos(json, sessao).getFirst().estado()).isEqualTo("PRONTO");
     }
 
+    private static ResultadoInterpretacao.PropostaGrupo comSituacao(String nome, String situacao) {
+        return new ResultadoInterpretacao.PropostaGrupo(null, nome, null, null, null, null, List.of(), null, null, List.of(),
+                null, situacao);
+    }
+
+    @Test
+    void situacaoEmDuvidaViraUmaDuvidaPorPalavraEOAlunoSoFicaProntoComAEscolha() {
+        ImportacaoSessao sessao = sessaoAberta();
+        sessao.atualizarEstado("PROCESSANDO");
+        ImportacaoArquivo a = arquivoComId(sessao, "a.txt");
+        ImportacaoArquivo b = arquivoComId(sessao, "b.txt");
+        ImportacaoArquivo c = arquivoComId(sessao, "c.txt");
+        ImportacaoArquivo d = arquivoComId(sessao, "d.txt");
+        when(arquivos.findBySessaoIdOrderByCriadoEmAsc(sessao.getId())).thenReturn(List.of(a, b, c, d));
+
+        service.concluirProcessamentoEmTransacao(sessao.getId(), new ImportacaoAssistidaService.ResultadoProcessamentoLote(List.of(
+                lido(a, List.of(comSituacao("Ana Ficticia", "Pausado")), List.of()),
+                lido(b, List.of(comSituacao("Bia Ficticia", "PAUSADO ")), List.of()),
+                lido(c, List.of(comSituacao("Caio Ficticio", "Inativo")), List.of()),
+                lido(d, List.of(comSituacao("Davi Ficticio", null)), List.of())), List.of()));
+
+        List<GrupoImportavel> grupos = SessaoJson.grupos(json, sessao);
+        assertThat(grupos).extracting(g -> g.cadastro().ativo()).containsExactly(null, null, false, true);
+        assertThat(grupos).extracting(GrupoImportavel::estado).containsExactly("COM_DUVIDAS", "COM_DUVIDAS", "PRONTO", "PRONTO");
+        var situacoes = SessaoJson.duvidas(json, sessao).stream()
+                .filter(x -> ImportacaoAssistidaService.DUVIDA_DE_SITUACAO.equals(x.tipo())).toList();
+        assertThat(situacoes).hasSize(1);
+        assertThat(situacoes.getFirst().termoOriginal()).isEqualTo("Pausado");
+        assertThat(situacoes.getFirst().ocorrencias()).isEqualTo(2);
+        assertThat(situacoes.getFirst().toString()).doesNotContain("Pausado");
+
+        String id = situacoes.getFirst().id();
+        assertThatThrownBy(() -> service.responderDuvida(sessao.getId(), new RespostaDuvidaRequisicao(id, "Talvez", false,
+                ImportacaoAssistidaService.DUVIDA_DE_SITUACAO, "Pausado", null)))
+                .isInstanceOfSatisfying(BadRequestException.class, e -> assertThat(e.getCodigo()).isEqualTo("RESPOSTA_INVALIDA"));
+
+        service.responderDuvida(sessao.getId(), new RespostaDuvidaRequisicao(id, "INATIVO", true,
+                ImportacaoAssistidaService.DUVIDA_DE_SITUACAO, "Pausado", null));
+        grupos = SessaoJson.grupos(json, sessao);
+        assertThat(grupos).extracting(g -> g.cadastro().ativo()).containsExactly(false, false, false, true);
+        assertThat(grupos).extracting(GrupoImportavel::estado).containsOnly("PRONTO");
+        verify(apelidos, never()).save(any());
+
+        String decisao = SessaoJson.decisoes(json, sessao).getFirst().decisaoId();
+        service.revogarDecisao(sessao.getId(), decisao, sessao.getRevisao());
+        grupos = SessaoJson.grupos(json, sessao);
+        assertThat(grupos).extracting(g -> g.cadastro().ativo()).containsExactly(null, null, false, true);
+        assertThat(grupos.getFirst().estado()).isEqualTo("COM_DUVIDAS");
+    }
+
+    @Test
+    void situacaoLidaPelaRegraDeSimNao() {
+        assertThat(ImportacaoAssistidaService.situacaoLida(null)).isTrue();
+        assertThat(ImportacaoAssistidaService.situacaoLida(" ativa ")).isTrue();
+        assertThat(ImportacaoAssistidaService.situacaoLida("Sim")).isTrue();
+        assertThat(ImportacaoAssistidaService.situacaoLida("INATIVO")).isFalse();
+        assertThat(ImportacaoAssistidaService.situacaoLida("não")).isFalse();
+        for (String duvida : List.of("Pausado", "Trancou", "Cancelado", "Em dia")) {
+            assertThat(ImportacaoAssistidaService.situacaoLida(duvida)).as(duvida).isNull();
+        }
+    }
+
     @Test
     void emailETelefoneDoGrupoSeguemAsRegrasDoAceiteEEmBrancoApagam() {
         ImportacaoSessao sessao = sessaoAberta();
