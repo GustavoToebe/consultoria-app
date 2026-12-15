@@ -130,7 +130,7 @@ export function VariacoesDaDieta({ conteudo: c, aberta, aoAbrir, alterar, comDes
  * "+ Nova variação" no fim), o "Desfazer" das mudanças de variação e o aviso dos dias (variação sem dia trava a publicação;
  * dia sem variação só avisa, o "dia de descanso" é permitido). Sem variação e sem aviso, nada.
  */
-export function VariacoesNoTopo({ conteudo: c, aberta, comProblema, aoAbrir, comDesfazer, aoCriar, aviso }: {
+export function VariacoesNoTopo({ conteudo: c, aberta, comProblema, aoAbrir, comDesfazer, aoCriar, aviso, leitura = false }: {
   conteudo: ConteudoDieta;
   aberta: VariacaoDaDieta | null;
   /** Uids com problema na validação: ícone de erro na aba da variação. */
@@ -141,9 +141,19 @@ export function VariacoesNoTopo({ conteudo: c, aberta, comProblema, aoAbrir, com
   aoCriar: () => void;
   /** A barra do "Desfazer" quando a última mudança desfazível foi nas variações. */
   aviso?: ReactNode;
+  /** O editor em leitura (15/12): as abas só trocam a variação; os dias descobertos numa linha, sem a frase de publicar. */
+  leitura?: boolean;
 }) {
   if (!aberta) return aviso ? <>{aviso}</> : null;
   const semDia = diasSemVariacao(c);
+  if (leitura) {
+    return (
+      <View style={estilos.topo}>
+        <AbasDeVariacao variacoes={c.variacoes} aberta={aberta.uid} comProblema={comProblema} nomeDe={nomeDe} aoAbrir={aoAbrir} motivoDoCriar={null} />
+        {semDia.length ? <Texto variante="pequeno">{`Sem dieta marcada: ${textoDosDiasCurtos(semDia)}.`}</Texto> : null}
+      </View>
+    );
+  }
   const vazias = c.variacoes.filter((v) => v.dias.length === 0);
   const criar = () => {
     const depois = novaVariacao(c);
