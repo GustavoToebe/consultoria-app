@@ -105,6 +105,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-escolher-alimento-com-filtros",
+    "data": "2026-12-14",
+    "titulo": "Escolher alimento com filtros, origem e a quantidade sugerida na lista",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Adicionar, trocar e escolher substituto na dieta usam a mesma janela do Escolher exercício: busca, filtros com contagem e a origem de cada alimento.",
+    "corpo": "No editor de dieta, **Adicionar alimento**, **Trocar alimento** e **Adicionar substituto** abrem a mesma janela do Escolher exercício.\n\n- Cada alimento mostra o ícone do grupo, a kcal e os macros numa linha e de onde veio (TACO, consultoria...), para separar os quase iguais.\n- Os filtros ficam ao lado da lista, com a contagem: grupo, origem, macro predominante, medida caseira e fibra.\n- Ao trocar ou escolher substituto, a lista já abre filtrada pelo macro que mais pesa no alimento atual; dá para tirar o filtro.\n- No substituto, a quantidade sugerida aparece em cada linha, e dá para ordenar pelo mais parecido com o atual.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-instalar-o-app-e-aviso-de-versao",
     "data": "2026-12-14",
     "titulo": "Instale o app pelo navegador e saiba quando há versão nova",

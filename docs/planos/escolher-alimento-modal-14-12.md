@@ -1,6 +1,6 @@
 # Escolher alimento no padrão do "Escolher exercício"
 
-Situação: Em andamento · Onde: branch `front/escolher-alimento-modal` · Atualizado: 14/12/2026
+Situação: Concluída em 15/12/2026 · Onde: branch `front/escolher-alimento-modal` · Atualizado: 15/12/2026
 
 ## Objetivo
 Trocar alimento, Adicionar alimento e Adicionar substituto (editor de dieta) passam a usar o mesmo modal do "Escolher
@@ -19,14 +19,15 @@ do substituto, os macros e o que é salvo continuam os mesmos.
 | D6 | Legenda e explicação no ⓘ | A legenda P, C, G, Fibra e a frase da quantidade sugerida vão para o ⓘ do cabeçalho da lista (`ui/DicaDeTexto`, texto) | Gustavo (pedido de 14/12) |
 
 ## Passos
-- [ ] 1. Casca genérica e o exercício nela (e2e do exercício verdes antes e depois) — commit: —
-- [ ] 2. Regras puras do alimento (`dominio/escolhaDoAlimento`, equivalência com a base em `dominio/substitutos`) com jest — commit: —
-- [ ] 3. `FolhaAlimentos` na casca (linha com ícone, origem, "Atual", quantidade sugerida; filtros; ordenar) — commit: —
-- [ ] 4. e2e (trocar, adicionar, substituto, filtros, celular) e guarda "sem faixa vazia" do modal em 1280 a 3440 — commit: —
+- [x] 1. Casca genérica `treinador/FolhaDeEscolhaDaBiblioteca` e o exercício nela; `ChipsComContagem` e o rótulo do `FiltroDeGrupos` viraram parâmetros — commit: ver o PR
+- [x] 2. Regras puras do alimento (`dominio/escolhaDoAlimento`; `equivalencia` e `macroPredominante` em `dominio/substitutos`, a conta igual) com jest — commit: ver o PR
+- [x] 3. `FolhaAlimentos` na casca (ícone do grupo, origem, "Atual", quantidade sugerida, filtros com contagens, "Mais parecido com o atual") — commit: ver o PR
+- [x] 4. e2e `escolher-alimento-modal` (adicionar, trocar, substituto, filtros e contagens, celular, temas e "sem faixa vazia" do modal de 1280 a 3440) e os e2e de dieta e do exercício — commit: ver o PR
 
 ## Fora do escopo
 - `importacao/BuscaNaBiblioteca` e a escolha da planilha completa: são buscas de termo da importação, não este modal.
 - Suplementos e "Outros" (`FolhaSuplementos`, `FolhaErgogenicos`): outra lista.
 
 ## O que ficou para trás
-- (preencher na entrega)
+- "Criados por você" na Origem: o alimento não guarda quem o criou (só `origem` MANUAL, CATALOGO ou IMPORTACAO e a `fonte`).
+- A medida "sem faixa vazia" do modal foi feita só no "Adicionar substituto" (o pedido); o "Escolher exercício" segue sem guarda de faixa própria.
