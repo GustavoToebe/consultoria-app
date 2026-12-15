@@ -44,7 +44,7 @@ export function LinhaFechadaDaSerie({ titulo, tipo, previa, aoAbrir }: {
 }
 
 const estilos = StyleSheet.create({
-  linha: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.25), borderRadius: RAIO_CONTROLE },
+  linha: { minHeight: ALVO_TOQUE, flexDirection: 'row', alignItems: 'center', alignContent: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.25), borderRadius: RAIO_CONTROLE },
   titulo: { flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   direita: { flexShrink: 1, marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   previa: { flexShrink: 1, fontFamily: fontes.semi, textAlign: 'right' },
