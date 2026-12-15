@@ -44,14 +44,14 @@ const DETALHE: PlanoDetalhe<ConteudoDieta> = {
   versoes: [{ id: 'v0000000-0000-4000-8000-0000000000e8', numero: 1, publicadoEm: '2026-12-01T12:00:00Z' }],
 };
 
-async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO' | 'AREIA') {
+async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO' | 'AREIA', biblioteca: Alimento[] = BIBLIOTECA) {
   await page.setViewportSize({ width: largura, height: altura });
   await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [TREINADOR.id, JSON.stringify(tema ? { tema } : {})]);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
-    'GET /alimentos': { corpo: BIBLIOTECA },
+    'GET /alimentos': { corpo: biblioteca },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -204,16 +204,22 @@ for (const tema of ['ESCURO', 'AREIA'] as const) {
   });
 }
 
-// Teste-guarda "sem faixa vazia" com o modal aberto (a medida de `sem-faixa-vazia/faixas.ts` dentro da folha).
+// Teste-guarda "sem faixa vazia" com o modal aberto (a medida de `sem-faixa-vazia/faixas.ts` dentro da folha), com uma
+// biblioteca longa de nomes curtos, quase toda de carboidrato: a lista enche a altura e uma coluna vazia ao lado dos nomes
+// (entre eles e a quantidade sugerida) apareceria.
+const LONGA = [...BIBLIOTECA, ...Array.from({ length: 30 }, (_, i) =>
+  alimento(`f0000000-0000-4000-8000-0000000001${String(i).padStart(2, '0')}`, `Pão ${i + 1}`, 250 + i, 8, 50, 2, { grupo: 'Cereais e derivados' }))];
 for (const resolucao of RESOLUCOES) {
-  test(`sem faixa vazia com o substituto aberto · ${resolucao.nome}`, async ({ page }) => {
-    await abrir(page, resolucao.largura, resolucao.altura);
-    const aberto = await abrirAlimento(page, ARROZ.nome);
-    await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
-    await expect(opcao(page, BATATA.nome)).toBeVisible();
-    await page.waitForTimeout(400);
-    const medida = await medirFaixasInternas(page, '[role="dialog"]');
-    expect(medida, 'a folha não foi medida').not.toBeNull();
-    expect(medida!.faixas, `faixas vazias em ${resolucao.nome}`).toEqual([]);
-  });
+  for (const estado of ['novo alimento', 'substituto'] as const) {
+    test(`sem faixa vazia com o modal aberto (${estado}) · ${resolucao.nome}`, async ({ page }) => {
+      await abrir(page, resolucao.largura, resolucao.altura, undefined, LONGA);
+      if (estado === 'novo alimento') await page.getByRole('button', { name: 'Novo alimento', exact: true }).click();
+      else await (await abrirAlimento(page, ARROZ.nome)).getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+      await expect(opcao(page, 'Pão 1')).toBeVisible();
+      await page.waitForTimeout(400);
+      const medida = await medirFaixasInternas(page, '[role="dialog"]');
+      expect(medida, 'a folha não foi medida').not.toBeNull();
+      expect(medida!.faixas, `faixas vazias em ${resolucao.nome}`).toEqual([]);
+    });
+  }
 }
