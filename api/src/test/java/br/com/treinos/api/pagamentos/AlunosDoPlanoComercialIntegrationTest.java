@@ -61,7 +61,9 @@ class AlunosDoPlanoComercialIntegrationTest extends AbstractIntegrationTest {
     }
 
     private void situacaoDaContratacao(UUID aluno, String situacao) {
-        banco.update("update contratacao_aluno set situacao = ? where aluno_id = ?", situacao, aluno);
+        // ck_contratacao_encerrada: encerrada_em só na ENCERRADA.
+        banco.update("update contratacao_aluno set situacao = ?, encerrada_em = case when ? = 'ENCERRADA' then current_date end "
+                + "where aluno_id = ?", situacao, situacao, aluno);
     }
 
     private static Map<String, Long> contagens(JsonNode lista) {
