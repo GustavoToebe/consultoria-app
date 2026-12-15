@@ -86,9 +86,9 @@ export default function LayoutTreinador() {
   const {relerAoTrocarDeTela,testeEncerrado,usuario}=useSessao();const caminho=usePathname();
   const {avisar}=useAviso();
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
-  // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou. Também é o que
-  // tira o bloqueio do teste depois de pagar, sem recarregar.
-  useEffect(()=>{if(caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho]);
+  // 10 s e nunca offline. No teste encerrado o menu não monta, então esta é a releitura que tira o bloqueio depois de pagar,
+  // sem recarregar; com o menu montado, a do `LayoutComMenu` basta.
+  useEffect(()=>{if(testeEncerrado&&caminho.startsWith('/treinador')) relerAoTrocarDeTela();},[relerAoTrocarDeTela,caminho,testeEncerrado]);
   const estavaBloqueado=useRef(testeEncerrado);
   useEffect(()=>{
     if(estavaBloqueado.current&&!testeEncerrado&&usuario) avisar('O acesso da consultoria está liberado.','sucesso');
@@ -105,7 +105,7 @@ function AreaDoTesteEncerrado() {
 }
 
 function LayoutComMenu() {
-  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair}=useSessao();const caminho=usePathname();
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela}=useSessao();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
