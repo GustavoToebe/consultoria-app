@@ -26,6 +26,11 @@ aprovar, encerrar, reabrir, duplicidade e o "Salvar andamento" explícito).
 - [x] 2. Modal (`FolhaDaInscricao` e peças), rota `[id]`, permissão do caminho — commit: `2f55f09d` e o ajuste seguinte
 - [x] 3. e2e novos (`interessado-modal.spec.ts`) e specs antigas nos lugares novos; teste-guarda "sem faixa vazia" com o modal aberto (entrada "Interessados · Detalhe aberto") — commit: `2f55f09d` e o ajuste seguinte
 
+## Verificações (15/12, sobre `85adda1f`, export com `--clear`, porta 8317)
+- ✅ typecheck e eslint; ✅ jest `dominio/inscricoes`, `dominio/permissoes`, `treinador/interessados` (103).
+- ✅ e2e em série: `interessado-modal`, `interessados-crm`, `-estabilidade`, `-composicao`, `-cobranca`, `inscricao`, `inscricao-perguntas`, `inscricao-planos`, `aprovar-aluno`, `ficha-rapida-fase3`, `composicao-rodape`, `tela-larga-interessados-financeiro-importacao`: 199 passaram, 6 pulados (capturas, só com `CAPTURAS_DIR`).
+- ✅ teste-guarda "sem faixa vazia": as 3 entradas de Interessados (sobre `2f55f09d`) e "Interessados · Detalhe aberto" nas 5 resoluções, menu aberto e recolhido (sobre `8e1648b6`; o `85adda1f` só mexe no balão do ⓘ, fechado na medida), mais "toda rota tem entrada".
+
 ## Fora do escopo
 - Mudar o mapa `PAGAMENTOS` (alimenta lista, Kanban e segmentados): o selo do cabeçalho é montado à parte.
 - Mudar `ui/Folha` (o `ui/DicaDeTexto` ganhou só a prop opcional `itens`).
