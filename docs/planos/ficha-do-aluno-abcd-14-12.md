@@ -9,7 +9,7 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
 | --- | --- | --- | --- | --- |
 | A | Evolução › Avaliação física: topo numa linha (Medida + interruptor à esquerda, 2 mini cartões de resumo à direita), legenda no canto do gráfico com o chip "iguais", sem a linha "Escala vertical", tabela lateral da altura do gráfico com rolagem e "Comparar" no cabeçalho, histórico com data + "Mais recente" + ⓘ numa linha, peso vazio com um traço, algarismos tabulares na fonte do app, títulos de bloco, estreito com o histórico rolando e a Data fixa | `treinador/avaliacao/*`, `treinador/CartaoAvaliacaoFisica.tsx`, `ui/GraficoLinha.tsx` (prop opcional), `e2e/avaliacao-fisica.spec.ts`, guarda | e2e do texto (A), guarda verde | ✅ (commit do lote A) |
 | B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | `aluno/inicio/ColunasMedidas.tsx` (props `assentar` e `ateABase`), `treinador/DadosDoAluno.tsx`, `treinador/BlocosDaFicha.tsx`, `app/treinador/alunos/[id].tsx`, `treinador/ResumoDoAluno.tsx`, `treinador/PesoELesoesNoResumo.tsx`, `treinador/CartaoFrequencia.tsx`, `e2e/ficha-alvenaria.spec.ts`, `e2e/sem-faixa-vazia.spec.ts`, `e2e/ficha-dados.spec.ts`, `e2e/tela-larga-ficha.spec.ts` | e2e do texto (B), guarda verde nas rotas de leitura | ✅ (commit do lote B) |
-| C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` | jest + e2e do texto (C) | pendente |
+| C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` (+ teste), `app/treinador/alunos/[id].tsx` (`aoAbrirPlanos`), `e2e/ficha-cabecalho.spec.ts` | jest + e2e do texto (C) | ✅ (commit do lote C) |
 | D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `ui/useCarregar`, ficha | medições antes/depois, jest + e2e do texto (D) | pendente |
 
 ## Decisões
@@ -35,6 +35,12 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
   `preencher`, o conteúdo fica no topo e o atalho ("Abrir pasta", "Ver evolução") no pé. Frequência ao lado da Água: os
   indicadores ficam no meio da sobra.
 
+- C: sem o chip "Último treino". A ficha (`GET /alunos/{id}`) não traz o último registro (só a lista `GET /alunos` traz
+  `ultimoRegistro`), e a frequência que a ficha já busca cobre só a semana passada e a atual; o chip pediria consulta nova
+  (o texto C manda não criar). As faixas de severidade do "Sem registro" já existem (`treinador/semRegistro/coresDasFaixas`):
+  quando a ficha ganhar o campo, o chip usa elas.
+- C: hover do chip clicável sem opacidade (o `Selo` é sempre opaco); só o do plano é botão.
+
 ## Evidências
 
 - A (15/12, base `af58bc2e`): ✅ tsc; ✅ eslint dos arquivos; ✅ jest `ui/GraficoLinha` e `treinador/avaliacao` (39);
@@ -53,3 +59,8 @@ por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58b
   (Evolução das respostas 244 px); Resumo em três colunas, Planejamento e Última medição com o atalho no pé; Frequência ao
   lado da Água, indicadores no meio. Não conferido: tema areia e aparelho nativo; a edição dos Dados e a aba Contratos
   (fora da checagem de 120 px, pendência).
+- C (15/12, sobre a main com o B): ✅ tsc; ✅ eslint; ✅ jest `dominio/cabecalhoDaFicha` e `acessoAoApp` (51); ✅ e2e
+  `ficha-cabecalho.spec.ts` 21 (ordem dos chips, tempo relativo com o relógio fixo, dica "18/11/2026 às 14:32", "Nunca entrou
+  no app" e "Nenhum plano publicado", o chip do plano abre a aba Planos, 390 px sem passar da tela); ✅ guarda nas 95 rotas da
+  ficha. Os testes do voltar do navegador usam o relógio de verdade (o histórico mede a espera com `Date.now`). Não conferido:
+  tema areia e aparelho nativo (a dica só aparece no hover/foco da web).
