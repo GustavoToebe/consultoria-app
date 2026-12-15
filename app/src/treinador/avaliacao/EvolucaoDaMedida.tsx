@@ -1,6 +1,6 @@
-import { MessageSquareText } from 'lucide-react-native';
+import { Info, MessageSquareText } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import type { AvaliacaoFisica, CampoDaMedida } from '../../api/avaliacaoFisicaTipos';
 import type { MetaDoPeso } from '../../api/tipos';
@@ -16,6 +16,7 @@ import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_FORMULARIO, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Interruptor } from '../../ui/Campos';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
 import { GraficoLinha } from '../../ui/GraficoLinha';
@@ -51,6 +52,8 @@ interface Props {
   meta?: MetaDoPeso | null;
   /** Ação ao lado do campo da medida (o "Comparar" do Histórico do aluno, 04/12: no topo do cartão empurrava o período para duas linhas). */
   acao?: ReactNode;
+  /** Equipe (14/12): o "Comparar" pequeno no cabeçalho da tabela das datas. */
+  comparar?: { aoTocar: () => void; motivo?: string };
 }
 
 /**
@@ -64,11 +67,13 @@ interface Props {
  * só), o esquerdo é contínuo com marcador quadrado e a legenda fica no topo, a escala fica só no eixo e a observação abre
  * dentro da tabela das datas. A equipe continua como era. Bloco largo: gráfico e tabela lado a lado.
  */
-export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolher, series, verPar, aoVerPar, meta, acao }: Props) {
+export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolher, series, verPar, aoVerPar, meta, acao, comparar }: Props) {
   const { preferencias, identificacao } = useTema();
   const azul = useDestaques().azul.cor;
   const violeta = identificacao.VIOLETA.cor;
   const [largura, setLargura] = useState(0);
+  // Lado a lado, a tabela das datas tem a altura da coluna do gráfico e rola por dentro (14/12: sem área morta embaixo).
+  const [alturaDoGrafico, setAlturaDoGrafico] = useState<number | null>(null);
   const { a, b, par, nome } = series;
   const grafico = graficoDaMedida(Math.max(a.pontos.length, b?.pontos.length ?? 0), preferencias.graficos);
   const escala = escalaDoGrafico([...a.pontos, ...(b?.pontos ?? [])].map((p) => p.valor));
@@ -109,8 +114,10 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
 
   return (
     <View style={estilos.bloco} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-      {/* Campo e interruptor não esticam na tela larga (4.10): param na largura de formulário. */}
-      <View style={estilos.escolha}>
+      {/* Campo e interruptor não esticam na tela larga (4.10): param na largura de formulário. Na equipe (14/12), o resumo
+          em mini cartões fica na mesma linha, à direita; sem largura, tudo empilha. */}
+      <View style={daEquipe ? estilos.topoDaEquipe : null}>
+      <View style={[estilos.escolha, daEquipe ? estilos.escolhaDaEquipe : null]}>
         <View style={acao ? estilos.escolhaComAcao : null}>
           <View style={acao ? estilos.campoDaEscolha : null}>
             {opcoes.length > 1 ? (
@@ -122,13 +129,17 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
           </View>
           {acao ?? null}
         </View>
-        {par ? (
-          <Interruptor rotulo={`${par.direita.rotulo} e ${par.esquerda.rotulo.toLowerCase()} juntos`} valor={verPar} aoMudar={aoVerPar}
-            ajuda={daEquipe ? 'Direito em linha contínua, esquerdo em linha tracejada, na mesma escala.' : undefined} />
+        {par && daEquipe ? (
+          <View style={estilos.parComDica}>
+            <View style={estilos.encolhe}>
+              <Interruptor rotulo="Direito e esquerdo juntos" valor={verPar} aoMudar={aoVerPar} />
+            </View>
+            <DicaDeTexto rotulo="Sobre direito e esquerdo juntos" texto="Direito em linha contínua, esquerdo em linha tracejada, na mesma escala." />
+          </View>
+        ) : par ? (
+          <Interruptor rotulo={`${par.direita.rotulo} e ${par.esquerda.rotulo.toLowerCase()} juntos`} valor={verPar} aoMudar={aoVerPar} />
         ) : null}
       </View>
-      {series.semOutroLado ? <Texto variante="pequeno">{series.semOutroLado}</Texto> : null}
-
       {/* Anuncia a troca de medida sem mover o foco (WCAG 4.1.3). */}
       {daEquipe ? (
         <View accessibilityLiveRegion="polite" style={estilos.resumos}>
@@ -141,7 +152,11 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
             resumo(nome, campo)
           )}
         </View>
-      ) : (
+      ) : null}
+      </View>
+      {series.semOutroLado ? <Texto variante="pequeno">{series.semOutroLado}</Texto> : null}
+
+      {daEquipe ? null : (
         <View accessibilityLiveRegion="polite" style={estilos.resumoDoAluno}>
           {umLadoSo ? <Selo texto="Direito e esquerdo iguais" /> : null}
           <ResumoDoAluno nome={b ? `${a.rotulo} e ${b.rotulo.toLowerCase()}` : nome} linhas={linhasDoResumo()} azul={azul} />
@@ -149,7 +164,7 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
       )}
 
       <View style={lado ? estilos.ladoALado : estilos.bloco}>
-        <View style={lado ? estilos.colunaDoGrafico : estilos.bloco}>
+        <View testID="coluna-do-grafico" style={lado ? estilos.colunaDoGrafico : estilos.bloco} onLayout={(e) => setAlturaDoGrafico(e.nativeEvent.layout.height)}>
           {grafico === 'linha' || grafico === 'ponto' ? (
             <GraficoLinha
               // Medida ou modo par novos montam o gráfico de novo: o balão e o ponto ativo não passam de uma medida para outra.
@@ -164,22 +179,23 @@ export function EvolucaoDaMedida({ avaliacoes, daEquipe, opcoes, campo, aoEscolh
               destacarUltimo
               escala={escala}
               // Aluno: a escala fica só no eixo (as duas pontas rotuladas pela `escala`) e na descrição para o leitor de tela.
-              legendaDaEscala={daEquipe ? legenda : undefined}
               rotuloA={serieDoGrafico ? a.rotulo : undefined}
               serieB={serieDoGrafico ? { pontos: comoPontos(serieDoGrafico.pontos), cor: violeta, rotulo: serieDoGrafico.rotulo } : undefined}
               estiloDaSerieB={daEquipe ? 'tracejada' : 'quadrado'}
-              legendaNoTopo={!daEquipe}
+              // Equipe (14/12): a legenda no canto superior direito, com o selo dos lados iguais (explica a sobreposição).
+              legendaNoTopo={daEquipe ? 'direita' : true}
+              aoLadoDaLegenda={daEquipe && iguais && serieDoGrafico ? <Selo texto={TEXTO_LADOS_IGUAIS} Icone={Info} pilula /> : undefined}
               deslocamentoDoPonto={deslocamento && serieDoGrafico ? (s, i) => (s === 'A' ? deslocamento.a[i] : deslocamento.b[i]) ?? 0 : undefined}
               textoDaDica={(_p, i, s) => dicaDosIguais(i) ?? dicaDoPar(s, i)
                 ?? (s === 'B' && b ? linhasDaDica(b.pontos, i, b.rotulo, formatar) : linhasDaDica(a.pontos, i, b ? a.rotulo : undefined, formatar))}
             />
           ) : null}
-          {daEquipe && iguais && grafico !== 'desligado' ? <Texto variante="pequeno">{TEXTO_LADOS_IGUAIS}.</Texto> : null}
           {daEquipe && grafico === 'ponto' ? <Texto variante="pequeno">Com uma data só, o gráfico mostra o ponto; a linha aparece a partir de duas datas.</Texto> : null}
           {grafico === 'desligado' ? <Texto variante="pequeno">{daEquipe ? TEXTO_GRAFICOS_DESLIGADOS : TEXTO_GRAFICOS_DESLIGADOS_ALUNO}</Texto> : null}
         </View>
-        <View style={lado ? estilos.colunaDaTabela : estilos.bloco}>
-          <DatasDaMedida key={campo} avaliacoes={avaliacoes} series={series} campo={campo} azul={azul} comObservacao={!daEquipe} />
+        <View style={lado ? [estilos.colunaDaTabela, alturaDoGrafico && grafico !== 'desligado' ? { height: alturaDoGrafico } : null] : estilos.bloco}>
+          <DatasDaMedida key={campo} avaliacoes={avaliacoes} series={series} campo={campo} azul={azul} comObservacao={!daEquipe}
+            rolar={lado && grafico !== 'desligado'} comparar={comparar} />
         </View>
       </View>
     </View>
@@ -203,7 +219,7 @@ function Resumo({ titulo, resumo, azul }: { titulo: string; resumo: ResumoDaMedi
   if (!ultima) return null;
   const corDaVariacao = !variacao ? cores.textoSuave : variacao.direcao === 'aumento' || variacao.direcao === 'reducao' ? azul : variacao.direcao === 'igual' ? cores.texto : cores.textoSuave;
   return (
-    <View style={estilos.resumo}>
+    <View testID="resumo-da-medida" style={[estilos.resumo, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <Texto variante="rotulo" cor={cores.texto}>{titulo}</Texto>
       <View style={estilos.numeros}>
         <UltimaMedida ultima={ultima} azul={azul} />
@@ -285,10 +301,14 @@ interface LinhaDeData { id: string; data: string; a: number | null; b: number | 
  * nota ao lado da data, só onde há texto, que abre a observação DENTRO da tabela, numa faixa logo abaixo da linha (04/12:
  * o balão por cima cobria a linha de baixo). Várias podem ficar abertas.
  */
-function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
+function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao, rolar, comparar }: {
   avaliacoes: AvaliacaoFisica[]; series: SeriesDaEvolucao; campo: CampoDaMedida; azul: string; comObservacao: boolean;
+  /** Lado a lado: todas as datas, rolando por dentro na altura do gráfico (sem "Mostrar todas"). */
+  rolar: boolean;
+  comparar?: Props['comparar'];
 }) {
-  const { cores, bordas, fatorTexto } = useTema();
+  const { cores, bordas, fatorTexto, modo, preferencias } = useTema();
+  const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema' } } as object;
   const [todas, setTodas] = useState(false);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
   const alternar = (id: string) => setAbertas((atual) => {
@@ -304,7 +324,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
   const linhas: LinhaDeData[] = linhasA.map((l, i) => ({
     id: l.id, data: l.data, a: l.valor, b: linhasB?.[i]?.valor ?? null, observacao: comObservacao ? (observacoes.get(l.id) ?? null) : null,
   }));
-  const visiveis = todas ? linhas : linhas.slice(0, DATAS_DA_MEDIDA);
+  const visiveis = todas || rolar ? linhas : linhas.slice(0, DATAS_DA_MEDIDA);
   // No par, "Direito"/"Esquerdo" no cabeçalho e o nome inteiro para o leitor de tela.
   const titulos = b ? [{ curto: 'Direito', nome: series.a.rotulo }, { curto: 'Esquerdo', nome: b.rotulo }] : [{ curto: series.nome, nome: series.nome }];
   const valor = { width: escalar(b ? LARGURA_DO_LADO : LARGURA_DO_VALOR, fatorTexto), alignItems: 'flex-end' as const };
@@ -315,8 +335,16 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
   return (
     <>
       <View role="table" accessibilityLabel={`${b ? `${series.a.rotulo} e ${b.rotulo.toLowerCase()}` : series.nome} por data`}
-        style={[estilos.tabela, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
-        <View role="row" style={[estilos.linha, estilos.cabecalho, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo, borderTopLeftRadius: RAIO - bordas.bloco, borderTopRightRadius: RAIO - bordas.bloco }]}>
+        style={[estilos.tabela, rolar ? estilos.tabelaQueRola : null, { borderWidth: bordas.bloco, borderColor: cores.divisor }]}>
+        {comparar ? (
+          // O "Comparar" no topo da tabela, à direita (14/12): fora das linhas e das colunas, que ficam como eram.
+          <View style={[estilos.barraDaTabela, { backgroundColor: cores.superficie3, borderTopLeftRadius: RAIO - bordas.bloco, borderTopRightRadius: RAIO - bordas.bloco }]}>
+            <Botao rotulo="Comparar" tipo="secundario" tamanho="pequeno" aoTocar={comparar.aoTocar}
+              desabilitado={!!comparar.motivo} motivo={comparar.motivo} />
+          </View>
+        ) : null}
+        <View role="row" style={[estilos.linha, estilos.cabecalho, { backgroundColor: cores.superficie3, borderColor: cores.bordaCampo },
+          comparar ? null : { borderTopLeftRadius: RAIO - bordas.bloco, borderTopRightRadius: RAIO - bordas.bloco }]}>
           <View role="columnheader" style={data}><Texto variante="secao">Data</Texto></View>
           {titulos.map((t) => (
             <View key={t.nome} role="columnheader" aria-label={`${t.nome} (cm)`} style={valor}>
@@ -324,6 +352,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
             </View>
           ))}
         </View>
+        <ScrollView style={rolar ? estilos.corpoQueRola : null} scrollEnabled={rolar} {...(rolar ? barraFina : {})}>
         {visiveis.map((l, i) => {
           const aberta = !!l.observacao && abertas.has(l.id);
           const divisoria = i < visiveis.length - 1 ? { borderBottomWidth: 1, borderColor: cores.divisor } : null;
@@ -363,8 +392,9 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
             </View>
           );
         })}
+        </ScrollView>
       </View>
-      {linhas.length > DATAS_DA_MEDIDA ? (
+      {!rolar && linhas.length > DATAS_DA_MEDIDA ? (
         <Botao rotulo={todas ? 'Mostrar só as últimas' : `Mostrar todas as datas (${linhas.length})`} tipo="fantasma" aoTocar={() => setTodas((v) => !v)} />
       ) : null}
     </>
@@ -374,18 +404,28 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao }: {
 const estilos = StyleSheet.create({
   bloco: { gap: espaco(1.5) },
   escolha: { gap: espaco(1.5), maxWidth: LARGURA_FORMULARIO },
-  resumos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
-  resumo: { flexGrow: 1, flexBasis: 260, minWidth: 0, gap: espaco(0.5) },
+  topoDaEquipe: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: espaco(2) },
+  escolhaDaEquipe: { flexGrow: 1, flexShrink: 1, flexBasis: 280, minWidth: 0, maxWidth: 420 },
+  parComDica: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
+  encolhe: { flex: 1, minWidth: 0 },
+  resumos: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espaco(1.5), flexGrow: 1, flexShrink: 1, flexBasis: 320, minWidth: 0 },
+  // Mini cartão de resumo (14/12): o poço do cartão, como os indicadores dentro de um `Cartao`.
+  resumo: { flexGrow: 1, flexShrink: 1, flexBasis: 240, minWidth: 0, maxWidth: 360, gap: espaco(0.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(2) },
   numero: { flexGrow: 1, flexBasis: 120, minWidth: 0, gap: 2 },
   forte: { fontFamily: fontes.semi },
   // Lado a lado, as duas colunas da altura da maior: a tabela das datas cresce até a base do gráfico com a legenda (09/12,
   // regra "sem faixa vazia embaixo das colunas"; antes ela acabava ~40 px antes). Empilhados, o `flexGrow` dela não faz nada.
-  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(3) },
+  // 14/12: a coluna do gráfico com a própria altura (medida) e a tabela com essa altura, rolando por dentro; esticar a linha
+  // faria a coluna do gráfico crescer até a tabela inteira e a medida nunca encolheria.
+  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(3) },
   colunaDoGrafico: { flex: 1, minWidth: 0, gap: espaco(1.5) },
   colunaDaTabela: { flexShrink: 0, gap: espaco(1.5) },
   // Sem `overflow: hidden`: o cabeçalho arredonda sozinho os cantos de cima.
   tabela: { alignSelf: 'flex-start', maxWidth: '100%', borderRadius: RAIO, flexGrow: 1 },
+  tabelaQueRola: { flex: 1, minHeight: 0 },
+  corpoQueRola: { flex: 1, minHeight: 0 },
+  barraDaTabela: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: espaco(1), paddingTop: espaco(0.5) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), paddingHorizontal: espaco(1.5), minHeight: 48 },
   dataComNota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', columnGap: espaco(0.5), minHeight: ALVO_TOQUE, borderRadius: 6, marginHorizontal: -espaco(0.5), paddingHorizontal: espaco(0.5) },
   // A observação aberta ocupa a largura que a tabela já tem (largura 0 + mínimo 100%): um texto longo não alarga a tabela.
