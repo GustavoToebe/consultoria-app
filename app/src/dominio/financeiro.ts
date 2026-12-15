@@ -540,10 +540,9 @@ export const TEXTO_RECEBIMENTO_ONLINE =
 export const TEXTO_SEM_CONFIGURAR_O_RECEBIMENTO = 'Configure o recebimento online para copiar o link de pagamento.';
 /** Um caso por item (`ui/ListaComIcones`, fora do campo); a ajuda do campo da chave é a frase juntada. */
 export const ITENS_DA_CHAVE_DO_RECEBIMENTO = [
-  'Sem a chave o link pode ser pago mais de uma vez e não vence.',
-  'Com a chave o link vale para um pagamento e 30 dias.',
+  'Sem a chave: link reutilizável e sem vencimento',
+  'Com a chave: um pagamento por link, vale 30 dias',
 ] as const;
-export const TEXTO_CHAVE_DO_RECEBIMENTO = ITENS_DA_CHAVE_DO_RECEBIMENTO.join(' ');
 /** Uma regra por item na folha do pagamento; a descrição do cartão "Pagamentos para conferir" é a frase juntada. */
 export const ITENS_NADA_E_BAIXADO = [
   'Nada é baixado nem desfeito sozinho.',

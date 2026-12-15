@@ -6,7 +6,6 @@ import { VAO_DO_RECEBIMENTO } from '../../dominio/recebimento';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco } from '../../tema/tokens';
 import { Texto } from '../../ui/Texto';
-import { PREENCHER_A_COLUNA } from './ColunasDoRecebimento';
 import { useSecaoAlterada } from './SalvarDoRecebimento';
 
 const TITULO = 'Integrações externas';
@@ -20,8 +19,8 @@ const ID_DO_CORPO = 'integracoes-externas';
  * recolhido, regra de 18/11); recolhido, o corpo só se esconde (`display: none`), não desmonta: o que foi digitado e o registro
  * no rodapé único continuam, e com alteração não salva ele não recolhe (fica aberto, sem o botão). O `aviso` (conferir a chave
  * gravada) só vem no celular, fora do que recolhe; a partir de 1024 ele mora no topo do cartão da InfinitePay. A `descricao`
- * cita só as integrações que aparecem (`descricaoDasIntegracoes`). Nas três colunas (mesma altura), a seção e os cartões
- * esticam até o fim da coluna.
+ * cita só as integrações que aparecem (`descricaoDasIntegracoes`). Os cartões têm a altura do conteúdo (15/12, regra 4.10):
+ * nas três colunas, a diferença para as laterais fica no fim da coluna do meio.
  */
 export function IntegracoesExternas({ recolhem, aberta, aoAlternar, ladoALado, descricao, aviso, children }: {
   recolhem: boolean;
@@ -55,7 +54,9 @@ export function IntegracoesExternas({ recolhem, aberta, aoAlternar, ladoALado, d
         {visivel && descricao ? <Texto variante="suave">{descricao}</Texto> : null}
       </View>
       {aviso}
-      <View nativeID={ID_DO_CORPO} style={[estilos.cartoes, ladoALado ? estilos.lado : null, !visivel ? estilos.oculto : null]}>
+      {/* `colunasLivres` (15/12): lado a lado, cada cartão tem a altura do conteúdo e a diferença fica embaixo do mais curto. */}
+      <View nativeID={ID_DO_CORPO} style={[estilos.cartoes, ladoALado ? estilos.lado : null, !visivel ? estilos.oculto : null]}
+        {...(ladoALado ? ({ dataSet: { colunasLivres: 'sim' } } as object) : {})}>
         {children}
       </View>
     </View>
@@ -63,19 +64,19 @@ export function IntegracoesExternas({ recolhem, aberta, aoAlternar, ladoALado, d
 }
 
 /**
- * O estilo de cada cartão de integração (vai no `style` do próprio `Cartao`): lado a lado, divide a linha em partes iguais (e a
- * linha estica os dois até a mesma altura); empilhado, os dois crescem e dividem o que sobra até o fim da coluna (a Kiwify pode
- * sumir com o 503, então nenhum deles é "o último" de certeza). Sem base 0: numa coluna sem altura fixa ela encolheria o cartão.
+ * O estilo de cada cartão de integração (vai no `style` do próprio `Cartao`): lado a lado, divide a largura da linha em partes
+ * iguais; nos dois arranjos, a altura é a do conteúdo (15/12, regra 4.10 e pedido do Gustavo: o cartão da InfinitePay esticado
+ * até a base das colunas laterais deixava uma faixa vazia entre os passos e o "Como funciona"). A diferença para as colunas
+ * laterais fica no fim da coluna.
  */
-export const estiloDoCartaoDaIntegracao = (ladoALado: boolean) => (ladoALado ? estilos.metade : PREENCHER_A_COLUNA);
+export const estiloDoCartaoDaIntegracao = (ladoALado: boolean) => (ladoALado ? estilos.metade : undefined);
 
 const estilos = StyleSheet.create({
-  secao: { gap: espaco(2), flexGrow: 1 },
+  secao: { gap: espaco(2) },
   cabecalho: { gap: 2 },
   alternar: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), alignSelf: 'flex-start', minHeight: ALVO_TOQUE },
-  cartoes: { gap: VAO_DO_RECEBIMENTO, flexGrow: 1 },
-  // `stretch`: lado a lado, os dois cartões com a mesma altura (a do mais alto), sem buraco embaixo do mais curto.
-  lado: { flexDirection: 'row', alignItems: 'stretch' },
+  cartoes: { gap: VAO_DO_RECEBIMENTO },
+  lado: { flexDirection: 'row' },
   oculto: { display: 'none' },
-  metade: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  metade: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignSelf: 'flex-start' },
 });
