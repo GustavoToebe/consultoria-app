@@ -5,8 +5,8 @@ import { chaveDaTag } from './tagsDeAluno';
  * contagem. Puras; a tela só desenha. O nome da tag é do treinador e nunca opina sobre nada.
  */
 
-/** A busca só aparece com mais tags que isto: até 12 a lista inteira cabe na tela e a busca seria um passo a mais. */
-export const TAGS_SEM_BUSCA = 12;
+/** A busca só aparece com mais tags que isto (15/12, pedido do Gustavo: "mais de 10"; antes, 12). */
+export const TAGS_SEM_BUSCA = 10;
 export const mostrarBuscaDasTags = (total: number): boolean => total > TAGS_SEM_BUSCA;
 
 /** Ordem alfabética do português, sem diferença de acento nem de caixa ("Água" junto de "agua"). */
@@ -16,7 +16,7 @@ export function ordenarTags<T extends { nome: string }>(tags: readonly T[]): T[]
 
 /**
  * As tags que a tela mostra: em ordem e, com a busca à vista, só as que têm o texto (sem acento nem caixa). Sem a busca à
- * vista (12 tags ou menos) o texto que sobrou é ignorado: senão linhas sumiriam por um campo que ninguém vê.
+ * vista (10 tags ou menos) o texto que sobrou é ignorado: senão linhas sumiriam por um campo que ninguém vê.
  */
 export function tagsDaLista<T extends { nome: string }>(tags: readonly T[], busca: string): T[] {
   const chave = mostrarBuscaDasTags(tags.length) ? chaveDaTag(busca) : '';
