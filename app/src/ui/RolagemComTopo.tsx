@@ -41,9 +41,13 @@ const DIFERENCA_MINIMA = 4;
  * fixa a largura útil não depende de a barra existir. Barra overlay (celular, macOS) não ocupa espaço e não muda nada.
  * Só nas telas (`preencher`; numa folha a faixa vazia deixaria 32 px à direita contra 16 à esquerda do conteúdo) e a partir de
  * `LARGURA_MENU_LATERAL`: abaixo disso o aparelho é de toque (barra sobreposta) e 15 px a menos quebrariam as barras de 390 px.
- * shortcut: folha com altura que depende da largura e perto da altura máxima ainda pode piscar; nenhuma conhecida, trocar quando aparecer.
+ * Numa folha (16/12, a lista de compras piscava), só com `reservarBarra` e nos dois lados (`both-edges`), para o recuo do
+ * conteúdo ficar igual à esquerda e à direita.
+ * shortcut: folha sem `reservarBarra` não reserva a faixa; uma que decida colunas pela largura medida e esconda o conteúdo
+ * enquanto mede ainda pode piscar perto da altura máxima; ligar `reservarBarra` nela quando aparecer.
  */
 const FAIXA_DA_BARRA: StyleProp<ViewStyle> = Platform.OS === 'web' ? ({ scrollbarGutter: 'stable' } as ViewStyle) : undefined;
+const FAIXA_DOS_DOIS_LADOS: StyleProp<ViewStyle> = Platform.OS === 'web' ? ({ scrollbarGutter: 'stable both-edges' } as ViewStyle) : undefined;
 
 /**
  * Para onde rolar (px) a fim de o campo focado ficar inteiro na janela, com `folga` de ar; `null` se já está visível. Campo mais
@@ -63,6 +67,8 @@ interface Props {
   contentContainerStyle?: StyleProp<ViewStyle>;
   /** Ocupa a altura toda do pai (telas); sem isto encolhe junto com o conteúdo (folhas com altura máxima). */
   preencher?: boolean;
+  /** Reserva a faixa da barra dos dois lados também fora das telas (a `Folha` com `reservarBarra`). */
+  reservarBarra?: boolean;
 }
 
 /**
@@ -70,7 +76,7 @@ interface Props {
  * depois de 400 px e enquanto a pessoa rola para cima (quem rola para baixo está lendo ou marcando séries, e o botão
  * parado no canto cobria o ✓ da série e a seta do último item).
  */
-export function RolagemComTopo({ children, contentContainerStyle, preencher }: Props) {
+export function RolagemComTopo({ children, contentContainerStyle, preencher, reservarBarra }: Props) {
   const { cores } = useTema();
   // Barra de baixo do aluno no celular (`ui/BarraAoRolar`): só a rolagem da tela publica a direção; dentro de outra
   // rolagem (folha aberta pela tela) não. Fora do layout do aluno, nada muda.
@@ -162,7 +168,7 @@ export function RolagemComTopo({ children, contentContainerStyle, preencher }: P
     <View ref={area} style={[estilos.area, preencher && estilos.preencher]}>
       <ScrollView
         ref={rolagem}
-        style={preencher && width >= LARGURA_MENU_LATERAL ? FAIXA_DA_BARRA : undefined}
+        style={reservarBarra ? FAIXA_DOS_DOIS_LADOS : preencher && width >= LARGURA_MENU_LATERAL ? FAIXA_DA_BARRA : undefined}
         contentContainerStyle={[contentContainerStyle, folga && estilos.fim]}
         keyboardShouldPersistTaps="handled"
         onLayout={(e) => {

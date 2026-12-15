@@ -95,3 +95,47 @@ export function vigiarConsole(page: Page) {
   page.on('pageerror', (e) => { if (/ResizeObserver/i.test(e.message)) resizeObserver.push(e.message); erros.push(e.message); });
   return { resizeObserver, erros };
 }
+
+/**
+ * Quantas mudanças de estilo e de filhos acontecem dentro de `seletor` em `ms` parado (16/12, a lista de compras piscava:
+ * medir → mudar a largura → medir de novo). É o guarda de "medições e renders por segundo": o export de produção não expõe
+ * a contagem de renders, mas cada volta do laço de medida regrava o `style` de alguém.
+ */
+export async function contarMutacoes(page: Page, seletor: string, ms = 2000): Promise<number> {
+  return page.evaluate(async ({ seletor, ms }) => {
+    const raiz = document.querySelector(seletor);
+    if (!raiz) throw new Error(`sem ${seletor}`);
+    let n = 0;
+    const obs = new MutationObserver((lista) => { n += lista.length; });
+    obs.observe(raiz, { attributes: true, attributeFilter: ['style', 'class'], childList: true, subtree: true });
+    await new Promise((r) => setTimeout(r, ms));
+    obs.disconnect();
+    return n;
+  }, { seletor, ms });
+}
+
+/**
+ * Liga a amostra de cada quadro (`requestAnimationFrame`) e devolve a função que a para e diz quantos quadros houve e
+ * quantos ficaram sem nenhum elemento visível de `seletor` (corpo vazio). A sondagem de 100 ms perderia um piscar de 1 quadro.
+ */
+export async function vigiarQuadros(page: Page, seletor: string): Promise<() => Promise<{ quadros: number; vazios: number }>> {
+  await page.evaluate((seletor) => {
+    const w = window as unknown as { __quadros?: { quadros: number; vazios: number; parar: boolean } };
+    const q = { quadros: 0, vazios: 0, parar: false };
+    w.__quadros = q;
+    const amostrar = () => {
+      if (q.parar) return;
+      q.quadros++;
+      const visiveis = [...document.querySelectorAll<HTMLElement>(seletor)].filter((el) => el.getBoundingClientRect().height >= 1
+        && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+      if (!visiveis.length) q.vazios++;
+      requestAnimationFrame(amostrar);
+    };
+    requestAnimationFrame(amostrar);
+  }, seletor);
+  return () => page.evaluate(() => {
+    const q = (window as unknown as { __quadros: { quadros: number; vazios: number; parar: boolean } }).__quadros;
+    q.parar = true;
+    return { quadros: q.quadros, vazios: q.vazios };
+  });
+}
