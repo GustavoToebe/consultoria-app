@@ -2,6 +2,7 @@ import { ChevronDown, ChevronsDownUp, ChevronsUpDown, ChevronUp, type LucideIcon
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
+import { compactarChips } from '../../dominio/chipsCompactos';
 import { deslocamentoParaVer } from '../../dominio/rolagemHorizontal';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
@@ -95,6 +96,11 @@ export interface AtalhoDoBloco {
   apagado?: boolean;
   /** Bloco que abre e fecha (a folga não abre). */
   recolhivel: boolean;
+  /**
+   * O nome do chip compacto ("Qui", "A"), quando os completos não cabem na faixa: sem o apoio, com o ícone e a contagem.
+   * Só compacta se todos os atalhos o têm (os dias do treino; refeições e momentos, não).
+   */
+  nomeCompacto?: string;
 }
 
 /** "Recolher todos" (dias) ou "Recolher todas" (refeições), e o nome acessível com o que recolhe. */
@@ -135,7 +141,7 @@ function caixaQueRola(el: HTMLElement): Element | null {
 export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recolher }: {
   atalhos: AtalhoDoBloco[]; estado: BlocosRecolhiveis; margem: number; rotuloDoGrupo: string; recolher?: TextosDoRecolher;
 }) {
-  const { cores } = useTema();
+  const { cores, fatorTexto } = useTema();
   const reduzido = useMovimentoReduzido();
   const [ativo, setAtivo] = useState<string | null>(null);
   const escolhido = useRef<{ chave: string; viu: boolean } | null>(null);
@@ -145,6 +151,13 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
   const comAtalhos = atalhos.length > 1 && Platform.OS === 'web';
   const { no } = estado;
   const chaves = atalhos.map((a) => a.chave).join('\n');
+  // Compacto: a largura dos chips completos (medida só enquanto eles estão na tela, pela assinatura do que mostram e do
+  // tamanho do texto) contra a da faixa. Mudou o conteúdo, mede de novo.
+  const podeCompactar = atalhos.every((a) => a.nomeCompacto);
+  const assinatura = JSON.stringify([fatorTexto, atalhos.map((a) => [a.chave, a.apoio, a.nome, a.contagem])]);
+  const [larguraCompleta, setLarguraCompleta] = useState<{ assinatura: string; largura: number } | null>(null);
+  const [larguraDaFaixa, setLarguraDaFaixa] = useState<number | null>(null);
+  const compacto = podeCompactar && compactarChips(larguraCompleta?.assinatura === assinatura ? larguraCompleta.largura : null, larguraDaFaixa);
 
   // O destaque acompanha a rolagem (da página ou do painel: a escuta é no documento, na captura).
   useEffect(() => {
@@ -184,7 +197,7 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
     const [c, f] = [chip.getBoundingClientRect(), faixa.getBoundingClientRect()];
     const destino = deslocamentoParaVer({ x: c.left - f.left + faixa.scrollLeft, largura: c.width }, { x: faixa.scrollLeft, largura: faixa.clientWidth }, FOLGA_DA_FAIXA, faixa.scrollWidth);
     if (destino !== null) faixa.scrollLeft = destino;
-  }, [ativo]);
+  }, [ativo, compacto]);
 
   if (!comAtalhos && !temBlocos) return null;
   const irPara = (a: AtalhoDoBloco) => {
@@ -199,10 +212,13 @@ export function AtalhosDosBlocos({ atalhos, estado, margem, rotuloDoGrupo, recol
   return (
     <View ref={linhaRef} style={estilos.linha}>
       {comAtalhos ? (
-        <FaixaRolavel ref={rolagem} setasDoTeclado style={estilos.faixa} estiloDaRolagem={estilos.rolagem} contentContainerStyle={estilos.conteudoDaRolagem}>
-          <View role="group" aria-label={rotuloDoGrupo} style={estilos.atalhos}>
+        <FaixaRolavel ref={rolagem} setasDoTeclado style={estilos.faixa} estiloDaRolagem={estilos.rolagem} contentContainerStyle={estilos.conteudoDaRolagem}
+          onLayout={podeCompactar ? (e) => setLarguraDaFaixa(e.nativeEvent.layout.width - 2 * ANEL) : undefined}>
+          <View role="group" aria-label={rotuloDoGrupo} style={estilos.atalhos}
+            onLayout={podeCompactar && !compacto ? (e) => setLarguraCompleta({ assinatura, largura: e.nativeEvent.layout.width }) : undefined}>
             {atalhos.map((a) => (
-              <ChipDaSessao key={a.chave} papel="button" Icone={a.Icone} apoio={a.apoio} nome={a.nome} contagem={a.contagem} apagado={a.apagado}
+              <ChipDaSessao key={a.chave} papel="button" Icone={a.Icone} apoio={compacto ? null : a.apoio} nome={compacto ? a.nomeCompacto ?? a.nome : a.nome}
+                contagem={a.contagem} apagado={a.apagado}
                 ativo={a.chave === destacado} dica={a.titulo} aoTocar={() => irPara(a)}
                 rotuloAcessivel={a.rotulo === a.titulo ? `Ir para ${a.titulo}` : `${a.rotulo}, ir para ${a.titulo}`} />
             ))}
