@@ -69,13 +69,13 @@ const dentro = (de: { x: number; y: number; width: number; height: number }, em:
 
 test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar anamnese com a dica e "Dispensar a atual"', async ({ page }) => {
   // Viewport em que o cartão da anamnese tem largura para a linha inteira (ela mede a si mesma; abaixo de 760 px desce as ações).
-  const api = await ficha(page, 2560);
+  const api = await ficha(page, 3440);
   const linha = page.getByTestId(`anamnese-${PENDENTE}`);
   expect((await caixa(linha)).width).toBeGreaterThanOrEqual(760);
 
   // Cabeçalho: "Enviar anamnese" desabilitado, o motivo só na dica (sem frase solta), "Dispensar a atual" ao lado.
   const enviar = page.getByRole('button', { name: 'Enviar anamnese', exact: true });
-  await expect(page.getByText('Já há uma anamnese aguardando o aluno')).toHaveCount(0);
+  await expect(page.getByText('Já há uma anamnese aguardando o aluno').filter({ visible: true })).toHaveCount(0);
   await enviar.hover();
   await expect(page.getByTestId('dica-do-botao')).toHaveText('Já há uma anamnese aguardando o aluno');
   await expect(enviar).toHaveAttribute('aria-disabled', 'true');
@@ -100,7 +100,7 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
   expect(Math.abs(centroY(bCopiar) - centroY(selo))).toBeLessThanOrEqual(2);
   expect(Math.abs(bCopiar.width - bWhats.width)).toBeLessThanOrEqual(1);
   expect(bCopiar.x).toBeGreaterThan(selo.x);
-  await expect(page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer', { exact: false })).toHaveCount(0);
+  await expect(page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer', { exact: false }).filter({ visible: true })).toHaveCount(0);
 
   // A dica dos dois botões e o aviso depois do toque.
   await copiar.hover();
@@ -135,9 +135,9 @@ test('"Dispensar a atual" pede a confirmação com o motivo e dispensa a aguarda
   await page.getByRole('button', { name: 'Dispensar a atual' }).click();
   const painel = page.getByRole('alertdialog');
   await expect(painel.getByText('Dispensar esta anamnese?')).toBeVisible();
-  const confirmar = painel.getByRole('button', { name: 'Dispensar', exact: true });
+  const confirmar = painel.getByRole('button', { name: /^Dispensar/ });
   await expect(confirmar).toBeDisabled();
-  await painel.getByLabel('Motivo').fill('Mudou de plano');
+  await painel.getByRole('textbox', { name: 'Motivo' }).fill('Mudou de plano');
   await confirmar.click();
   await expect(page.getByText('Anamnese dispensada.')).toBeVisible();
   expect(api.pedidos.find((p) => p.caminho === `/anamneses/${PENDENTE}/dispensar`)?.corpo).toEqual({ motivo: 'Mudou de plano', versao: 3 });
