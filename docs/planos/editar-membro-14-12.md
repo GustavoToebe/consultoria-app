@@ -14,6 +14,9 @@ salvo (`PUT /usuarios/{id}` e `PUT /usuarios/{id}/limite-de-alunos`).
 | D1 | Escopo | Primeiro lote só "Editar membro"; em 15/12 o Gustavo decidiu que o "Convidar membro" usa os mesmos cartões (`EscolhaDoPerfil`, rótulo "Perfil"). O e2e da tela larga passou a conferir a grade (largura dos campos, 2 colunas iguais, o 5º na linha toda, nomes sem corte) | Gustavo, 15/12 |
 | D9 | Texto com limite 0 | "Ele já tem N alunos; com o limite 0, não recebe aluno novo." | Gustavo, 15/12 |
 | D10 | Interruptor desabilitado | `InterruptorComMotivo` (Equipe, Interessados, Vitrine) sem a opacidade de 0,5: o próprio Switch já fica no cinza único (`ui/interruptor`) | Gustavo, 15/12 |
+| D11 | Parte de baixo (lote 3) | "Acesso" e "Limite de alunos · opcional" em duas seções com título de bloco; na folha de 800 px ficam lado a lado com a divisória fina vertical (no celular, uma embaixo da outra, com a divisória horizontal). "0: não recebe aluno novo" e "Baixar o limite…" sempre à vista, com vão de lista (`ListaComIcones compacta`, prop nova e opcional); "Conta só alunos ativos…" e "Em branco: sem limite" em "Como funciona ˅", na linha do título do limite | Gustavo, 15/12 (lado a lado: leitura da sessão) |
+| D12 | Cartões de perfil | Mesma altura (a do mais alto, medida); "Ver permissões" no canto da linha do nome, e o resumo usa a largura toda (uma linha); o Administrador ("Acesso total") fica com a mesma altura e o conteúdo centralizado | Gustavo, 15/12 |
+| D13 | 1366×768 | Folha de 800 px (`LARGURA_FOLHA_LARGA`), identificação e "Nome do membro" lado a lado: o modal aberto cabe sem rolar (660 px de 662). Com o aviso âmbar de limite abaixo do atual, ou com "Como funciona" aberto, o corpo passa da altura e rola (o rodapé segue à vista): o "sempre que possível" do pedido | sessão |
 | D2 | Grade dos perfis | `ui/Grade` com 2 colunas quando cada cartão tem ≥ 240 px, senão 1; `ultimaLinha="esticar"`: com número ímpar o último ocupa a linha toda (2 colunas como pedido e sem buraco, a regra de 11/12; o `GradeDeOpcoes` poria 5 perfis um por linha) | sessão |
 | D3 | Seleção | Borda de 2 px na cor de ação, fundo tingido e ✓ (a exceção tonal da 4.1, mesma do `EscolhaEmCartoes`), não a seleção neutra | pedido do Gustavo |
 | D4 | Resumo do cartão | `acessoTotal` = "Acesso total"; senão "N permissões" + " · vê dados sensíveis" com `ALUNO_SENSIVEL_LER` (`resumoDoPerfil` em `dominio/perfilEquipe.ts`). Sem buscar o catálogo | sessão |
@@ -38,3 +41,4 @@ salvo (`PUT /usuarios/{id}` e `PUT /usuarios/{id}/limite-de-alunos`).
 ## O que ficou para trás
 - Com limite 0 o aviso diz "com o limite 0, não recebe aluno novo" (o texto pedido terminaria em "menos de 0").
 - Lote 2 (15/12): D1 (convite com cartões), D9 e D10.
+- Lote 3 (15/12): D11, D12 e D13. Com o aviso âmbar visível o modal rola um pouco em 1366×768 (não coube junto); o e2e confere "sem rolar" no modal como abre e "rodapé à vista" com o aviso.

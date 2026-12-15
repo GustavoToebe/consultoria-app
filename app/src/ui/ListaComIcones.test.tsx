@@ -113,3 +113,12 @@ describe('comIcones', () => {
     comIcones(['A.'] as const, [Icone, Outro]);
   });
 });
+
+it('compacta: vão de lista (8 px) entre os itens e as linhas; sem a prop, o vão de parágrafo (24 px)', () => {
+  const vaoDa = (r: ReactTestRenderer) => StyleSheet.flatten(comPapel(r, 'list')[0].props.style).gap;
+  expect(vaoDa(montar(2))).toBe(24);
+  expect(vaoDa(montar(2, 1, { compacta: true }))).toBe(8);
+  const linha = (r: ReactTestRenderer) => r.root.find((n) => String(n.type) === 'View' && n.props.role === undefined && StyleSheet.flatten(n.props.style)?.flexDirection === 'row');
+  expect(StyleSheet.flatten(linha(montar(2, 2, { compacta: true })).props.style).gap).toBe(8);
+  expect(StyleSheet.flatten(linha(montar(2, 2)).props.style).gap).toBe(24);
+});
