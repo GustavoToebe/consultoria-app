@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { sessaoDeAluno } from './aluno';
 import { PERMISSOES_TREINADOR, simularApi } from './api-falsa';
+import { escolherNoMenuDaConta } from './menuDaConta';
 import { GUIAS } from '../src/ajuda/conteudo';
 import { abrirAjuda, noPasso, painel, PASSOS } from './tutorialDoPainel';
 
@@ -89,7 +90,7 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
   await expect(page.getByTestId('anel-do-destaque')).toHaveCount(0);
 
   // De volta à Ajuda: o cartão oferece continuar e o painel pergunta "Continuar do passo N" ou "Recomeçar".
-  await page.getByRole('menubar').getByRole('link', { name: 'Ajuda', exact: true }).click();
+  await escolherNoMenuDaConta(page, 'Ajuda');
   await page.getByRole('button', { name: 'Continuar (passo 7 de 17)' }).click();
   await expect(painel(page).getByRole('button', { name: 'Recomeçar' })).toBeVisible();
   await painel(page).getByRole('button', { name: 'Continuar do passo 7' }).click();
@@ -99,7 +100,7 @@ test('PC 1280: abre, avança e volta abrindo a tela certa, destaca o Filtros, Ve
   await painel(page).getByRole('button', { name: 'Fechar o tutorial' }).click();
   await expect(painel(page)).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Atualizações' })).toBeFocused();
-  await page.getByRole('menubar').getByRole('link', { name: 'Ajuda', exact: true }).click();
+  await escolherNoMenuDaConta(page, 'Ajuda');
   await page.getByRole('button', { name: 'Continuar (passo 7 de 17)' }).click();
   await painel(page).getByRole('button', { name: 'Recomeçar' }).click();
   await noPasso(page, 1, 17, 'Boas-vindas');
@@ -126,7 +127,7 @@ test('perfil limitado: os passos das telas que ele não abre ficam de fora e a c
   await painel(page).getByRole('button', { name: 'Próximo' }).click();
   await noPasso(page, 7, 11, 'Números');
   await expect(page).toHaveURL(/\/treinador\/numeros$/);
-  await page.getByRole('menubar').getByRole('link', { name: 'Ajuda', exact: true }).click();
+  await escolherNoMenuDaConta(page, 'Ajuda');
   await painel(page).getByRole('button', { name: 'Fechar o tutorial' }).click();
   await expect(page.getByRole('button', { name: 'Continuar (passo 7 de 11)' })).toBeVisible();
   expect(errosDaPagina).toEqual([]);

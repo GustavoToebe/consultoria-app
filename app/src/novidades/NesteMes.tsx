@@ -14,16 +14,18 @@ import { PLURAL_DO_TIPO, resumoDoMes, rotuloDoMes } from './regras';
 const ICONE_DO_TIPO: Record<TipoDaNovidade, LucideIcon> = { novidade: Sparkles, melhoria: TrendingUp, correcao: Wrench };
 
 /**
- * "Neste mês" (coluna direita do arranjo `completo`): quantas novidades, melhorias e correções o mês de hoje teve, na
- * `ListaComIcones`. Cada número com item é um botão que liga o filtro daquele tipo (tocar de novo desliga; `aria-pressed`);
- * o zero fica só como texto suave (não há o que filtrar no mês). Quem chama a deixa parada ao rolar (`style`).
+ * "Neste mês": quantas novidades, melhorias e correções o mês de hoje teve, na `ListaComIcones`. Na coluna direita do arranjo
+ * `completo`, um embaixo do outro; no topo do feed (arranjo `filtros`), `colunas={3}`, lado a lado. Cada número com item é um
+ * botão que liga o filtro daquele tipo (tocar de novo desliga; `aria-pressed`); o zero fica só como texto suave (não há o
+ * que filtrar no mês).
  */
-export function NesteMes({ lista, mes, tipoFiltrado, aoFiltrar, style }: {
+export function NesteMes({ lista, mes, tipoFiltrado, aoFiltrar, colunas = 1, style }: {
   lista: readonly Novidade[];
   /** `AAAA-MM` (`mesDeHoje()`). */
   mes: string;
   tipoFiltrado: TipoDaNovidade | null;
   aoFiltrar: (tipo: TipoDaNovidade) => void;
+  colunas?: 1 | 3;
   style?: StyleProp<ViewStyle>;
 }) {
   const { cores } = useTema();
@@ -46,7 +48,7 @@ export function NesteMes({ lista, mes, tipoFiltrado, aoFiltrar, style }: {
   return (
     <View testID="neste-mes" role="complementary" aria-label="Neste mês" style={[estilos.coluna, style]}>
       <Cartao titulo="Neste mês" descricao={rotuloDoMes(`${mes}-01`)}>
-        <ListaComIcones itens={itens} />
+        <ListaComIcones itens={itens} colunas={colunas} />
       </Cartao>
     </View>
   );

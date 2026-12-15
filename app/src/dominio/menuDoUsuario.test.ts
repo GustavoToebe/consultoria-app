@@ -7,7 +7,7 @@ describe('menu do usuário', () => {
     expect(itens[itens.length - 1].href).toBeNull();
     expect(itens.slice(0, -1).every((i) => i.href?.startsWith('/treinador/'))).toBe(true);
   });
-  it('Configurações não fica no menu da conta: mora na engrenagem do rodapé do menu (10/12), um lugar só', () => {
+  it('Configurações não entra nesta lista: no PC vem como atalho do menu lateral (14/12) e no celular tem linha própria, um lugar só', () => {
     for (const itens of [itensDoMenuDoUsuario(() => false), itensDoMenuDoUsuario(() => true, true)]) {
       expect(itens.some((i) => i.id === 'configuracoes' || i.href === '/treinador/configuracoes')).toBe(false);
     }

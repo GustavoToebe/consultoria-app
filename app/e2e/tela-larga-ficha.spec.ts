@@ -341,13 +341,18 @@ for (const largura of [2560, 3440]) {
       const titulo = await caixaDe(page.getByText('Dados do aluno', { exact: true }));
       const editar = await caixaDe(page.getByRole('button', { name: 'Editar dados' }));
       for (const [i, coluna] of colunas.entries()) {
-        // Uma pilha: mesma borda esquerda, na ordem, 24 px entre cada par; nenhum cartão passa do editor de campos.
+        // Uma pilha: mesma borda esquerda, na ordem; nenhum cartão passa do editor de campos.
         for (const c of coluna) {
           expect(Math.abs(c.x - coluna[0].x)).toBeLessThanOrEqual(1);
           // Em três colunas o teto por coluna continua (D1 tirou só o das duas, nas faixas normal e larga).
           expect(c.width).toBeLessThanOrEqual(1401);
         }
-        for (let k = 1; k < coluna.length; k++) expect(Math.abs(coluna[k].y - (coluna[k - 1].y + coluna[k - 1].height) - 24)).toBeLessThanOrEqual(1);
+        // O mesmo vão entre cada par: 24 px na pilha mais alta; nas outras a sobra vai para os vãos (texto B, 15/12).
+        const vaosDaColuna = coluna.slice(1).map((c, k) => c.y - (coluna[k].y + coluna[k].height));
+        for (const v of vaosDaColuna) {
+          expect(v).toBeGreaterThanOrEqual(23);
+          expect(Math.abs(v - vaosDaColuna[0])).toBeLessThanOrEqual(1);
+        }
         // As três no mesmo topo, lado a lado, sem se sobrepor.
         expect(Math.abs(coluna[0].y - colunas[0][0].y)).toBeLessThanOrEqual(1);
         if (i) expect(coluna[0].x).toBeGreaterThanOrEqual(colunas[i - 1][0].x + colunas[i - 1][0].width + 23);

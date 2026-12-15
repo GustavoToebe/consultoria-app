@@ -16,7 +16,7 @@ pessoal: nada dele vai a log.
 | D3 | Linha do tempo | Só eventos que já existem: Gerado (data, hora e quem), Assinado (data, hora e o nome digitado) ou Cancelado (data e hora; a API não diz quem cancelou). Pendente mostra "Aguardando assinatura" com o prazo | Sessão |
 | D4 | Contagens do filtro | Segunda leitura sem `situacao` (mesma busca) e contagem no app; a lista filtrada segue indo ao servidor | Sessão |
 | D5 | Tag desconhecida no editor de modelo | Destaque âmbar só como aviso enquanto digita; o salvar continua recebendo o 422 da API (`ContratoModeloService`), porque a regra não muda | Sessão (avisado à Coordenação) |
-| D6 | Três colunas | Extraídas do `EditorDeLayout` para `ui/editor/ColunasDoEditor` e usadas pelos dois editores | Sessão, pedido B |
+| D6 | Três colunas | Extraídas do `EditorDeLayout` para `ui/editor/TresColunasDoDocumento` e usadas pelos dois editores | Sessão, pedido B |
 
 ## Passos
 - [x] 1. (A) Ficha › Contratos: lista em cartões, cabeçalho do detalhe, linha do tempo, visualizador na largura toda — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
@@ -26,10 +26,11 @@ pessoal: nada dele vai a log.
 - [x] 5. (B) Editor de modelo em três colunas, cabeçalho padrão, identificação numa linha — PR: #312 (merge 2bc4202a)
 - [x] 6. (B) e2e da área e guarda; PR, merge e deploy — PR: #312, no ar pelo run 49494001051
 
+## Decisões do Gustavo (15/12), passo 7
+- [ ] 7. (API + app) Tag desconhecida: o modelo salva com o aviso âmbar e volta com `tagsDesconhecidas`; gerar é 422 `CONTRATO_MODELO_COM_TAG_DESCONHECIDA` com as tags em `fieldErrors` e a folha de gerar mostra o modelo desabilitado com a lista. "Cancelado em" na lista geral (`canceladoEm`) e "Usado em N contratos" nos modelos (`usadoEm`). Contrato do responsável segue exigindo `FINANCEIRO_LER`; sem ela, a folha de gerar do aluno menor explica com o texto do Gustavo e não gera. Peça das três colunas renomeada para `ui/editor/TresColunasDoDocumento` (já existe `treinador/plano/ColunasDoEditor`). — PR: —
+
 ## Fora do escopo
-- "Cancelado em" na lista geral: o `ContratoConsultoriaResumo` da API não traz `canceladoEm` (mostra "—").
-- "em N contratos" nos modelos: o `ModeloResponse` não traz o uso.
-- "Lembrar aluno" e o evento "visualizado pelo aluno": não existem.
+- "Lembrar aluno" e o evento "visualizado pelo aluno": não existem; ficam para uma conversa separada (Gustavo, 15/12).
 - Ações no "…" da lista geral: a lista não tem ação própria além de abrir a ficha.
 
 ## O que ficou para trás

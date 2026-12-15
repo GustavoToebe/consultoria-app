@@ -996,3 +996,37 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+// ---------------------------------------------------------------- decisões do Gustavo (15/12)
+
+test.describe('gerar: modelo com tag desconhecida e o menor sem o Financeiro (1280 px)', () => {
+  test('modelo com tag desconhecida aparece desabilitado com o motivo; sendo o único, a folha explica e não gera', async ({ page }) => {
+    const comTag: ModeloDeContrato = { ...MODELO, id: 'm0000000-0000-4000-8000-0000000000aa', nome: 'Com multa', tagsDesconhecidas: ['#CONTRATO.MULTA#'] };
+    await abrirFicha(page, { largura: 1280, modelos: [MODELO, comTag] });
+    await page.getByRole('button', { name: 'Gerar contrato' }).click();
+    const folha = folhaGerar(page);
+    await expect(folha.getByRole('radio', { name: 'Com multa' })).toBeDisabled();
+    await expect(folha.getByText('Com multa: Este modelo tem uma tag desconhecida: #CONTRATO.MULTA#. Corrija o modelo para gerar o contrato.')).toBeVisible();
+  });
+
+  test('o único modelo tem tag desconhecida: aviso com a lista, sem prévia e sem gerar', async ({ page }) => {
+    const api = await abrirFicha(page, { largura: 1280, modelos: [{ ...MODELO, tagsDesconhecidas: ['#CONTRATO.MULTA#', '{multa}'] }] });
+    await page.getByRole('button', { name: 'Gerar contrato' }).click();
+    const folha = folhaGerar(page);
+    await expect(folha.getByText('Este modelo tem tags desconhecidas: #CONTRATO.MULTA#, {multa}. Corrija o modelo para gerar o contrato.')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Gerar contrato' })).toBeDisabled();
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/contratos/previa'))).toHaveLength(0);
+  });
+
+  test('aluno menor e sem FINANCEIRO_LER: a folha explica com o texto do Gustavo, sem só falhar', async ({ page }) => {
+    const api = await abrirFicha(page, {
+      largura: 1280, permissoes: [...PERMISSOES_TREINADOR, 'CONTRATO_LER', 'CONTRATO_ALTERAR'],
+      rotas: { [`GET /alunos/${ID}`]: { corpo: { ...FICHA, dataNascimento: '2012-03-10' } } },
+    });
+    await page.getByRole('button', { name: 'Gerar contrato' }).click();
+    const folha = folhaGerar(page);
+    await expect(folha.getByText('Para aluno menor, o contrato usa dados do responsável no Financeiro. Peça a alguém com esse acesso.').first()).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Gerar contrato' })).toBeDisabled();
+    expect(api.pedidos.filter((p) => p.caminho.endsWith('/contratos/previa'))).toHaveLength(0);
+  });
+});

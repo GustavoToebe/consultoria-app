@@ -151,11 +151,11 @@ export const ROTAS_B: RotaDoPainel[] = [
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
-  // ---- Passo 5 (mobilidade em leitura): o Resumo e a prévia recolhidos (mesmas chaves do editor) não ficam num trilho: o
-  // botão de expandir vai para a linha de "Seções" e a seção fica com a largura ----
+  // ---- Mobilidade em leitura (o editor em leitura, 14/12): o Resumo da 3ª coluna e o "Resumo do plano" recolhidos (as
+  // chaves do editor) ----
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização · resumo recolhido', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
-      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
+      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:resumo-do-plano-mobilidade']] as const) },
   // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
@@ -210,7 +210,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras (sem modelos)', caminho: '/treinador/contratos', api: { ...ROTAS_CONTRATOS, 'GET /contratos/modelos': { corpo: [] } }, eu: COM_CONTRATO_ALTERAR,
     pronta: 'Aluno fictício 01',
     depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByRole('group', { name: 'Em branco' }).waitFor(); } },
-  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/ColunasDoEditor`), até a base.
+  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/TresColunasDoDocumento`), até a base.
   { arquivo: 'treinador/contratos', nome: 'Contratos · Editar modelo', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, eu: COM_CONTRATO_ALTERAR,
     abrir: async (page) => {
       await page.getByRole('tab', { name: 'Modelos e regras' }).click();

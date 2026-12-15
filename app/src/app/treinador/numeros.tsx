@@ -18,12 +18,11 @@ import { Cabecalho } from '../../ui/Cabecalho';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type EstadoDoIndicador } from '../../ui/CartaoDeIndicador';
-import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { corDoNumero } from '../../ui/indicador';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
+import { DicaDaMetrica, GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
@@ -111,7 +110,7 @@ export default function NumerosDoTreinador() {
     {temMeses || equipe ? <View onLayout={aoMedir} style={[estilos.colunas, ladoALado ? estilos.ladoALado : null]}>
       {temMeses ? <View style={[estilos.coluna, esquerda]}>
         <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Mês a mês" descricao={`Do mês atual para o mais antigo. ${LEGENDA}`}
-          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre Mês a mês" texto={`${REGRA_ALUNOS_ATIVOS} ${REGRA_ATUALIZACOES}`} />}>
+          aoLadoDoTitulo={<DicaDaMetrica termo="Mês a mês" texto={`${REGRA_ALUNOS_ATIVOS} ${REGRA_ATUALIZACOES}`} />}>
           <Tabela rotulo="Alunos ativos e atualizações de cada mês" larguraMinima={minimoDosMeses} linhas={linhas} chave={m => m.mes} colunas={[
             // O mês que ainda não terminou leva o selo neutro "até hoje" (com ícone, como os selos do estilo novo); o selo
             // desce para a linha de baixo, então a coluna do mês cede espaço a "Atualizações", a palavra mais longa.
@@ -135,7 +134,7 @@ export default function NumerosDoTreinador() {
       </View> : null}
       <View style={[estilos.coluna, ladoALado ? estilos.direita : null]}>
         {equipe ? <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Equipe hoje" descricao="Situação de hoje, não o histórico mês a mês: alunos ativos de cada membro, com o limite ao lado. Só contagens."
-          aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre Equipe hoje" texto={`${REGRA_DA_EQUIPE} ${REGRA_DA_EQUIPE_ATUALIZACOES}`} />}>
+          aoLadoDoTitulo={<DicaDaMetrica termo="Equipe hoje" texto={`${REGRA_DA_EQUIPE} ${REGRA_DA_EQUIPE_ATUALIZACOES}`} />}>
           {/* As colunas das tabelas do Financeiro: o nome com flex 2 e mínimo, os números com flex 1 à direita, vão de 24. */}
           <View onLayout={(e) => setLarguraDaEquipe(e.nativeEvent.layout.width)}>
           <Tabela rotulo="Alunos e atualizações de cada membro da equipe" larguraMinima={minimoDaEquipe} vao={VAO} alinharLinhas="topo"

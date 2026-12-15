@@ -1,4 +1,4 @@
-import { dataValida, lerFrontmatter, lerNovidade, lerTodas, segundosDoTempo } from './leitura';
+import { AREAS_DAS_NOVIDADES, dataValida, lerFrontmatter, lerNovidade, lerTodas, segundosDoTempo } from './leitura';
 
 const arquivo = (frontmatter: string, corpo = '') => `---\n${frontmatter}\n---\n${corpo}`;
 const BASE = [
@@ -132,3 +132,19 @@ describe('lerTodas', () => {
     expect(problemas.filter((p) => p.mensagem.startsWith('id repetido')).map((p) => p.arquivo)).toEqual(['2026-12-08-a.md', '2026-12-08-b.md']);
   });
 });
+
+describe('área da novidade', () => {
+  it('só vale uma da lista fixa: "Treinos", "Treino " e sem acento quebram, a forma certa passa', () => {
+    const com = (area: string) => lerNovidade('2026-12-08-a.md', arquivo(BASE.replace('area: Agenda', `area: ${area}`), 'Corpo.'));
+    expect(com('Treino').problemas).toEqual([]);
+    for (const errada of ['Treinos', 'Configuracoes', 'Dietas', 'treino']) {
+      expect(com(errada).problemas.some((p) => p.startsWith('area:') && p.includes(errada))).toBe(true);
+    }
+  });
+
+  it('a lista não repete nem varia singular/plural ou acento', () => {
+    const normal = (a: string) => a.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/s$/, '');
+    expect(new Set(AREAS_DAS_NOVIDADES.map(normal)).size).toBe(AREAS_DAS_NOVIDADES.length);
+  });
+});
+

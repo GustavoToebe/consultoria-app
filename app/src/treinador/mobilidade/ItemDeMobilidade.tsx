@@ -1,206 +1,30 @@
 import { Image } from 'expo-image';
-import { ArrowLeftRight, ChevronDown, ChevronUp, CircleAlert, Ellipsis, type LucideIcon, PlayCircle, Plus, Trash2, X } from 'lucide-react-native';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { ArrowLeftRight, CircleAlert, type LucideIcon, PlayCircle } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { idDoYoutube } from '../../dominio/comunidade';
 import { itemAbertoEmGrade, VAO_DA_GRADE_DO_ITEM } from '../../dominio/colunasDaMobilidade';
 import { escalar } from '../../dominio/preferencias';
 import { inteiroComMilhar } from '../../dominio/formatos';
 import {
-  AVISO_DO_LINK_INVALIDO, estadoDoVideo, type ItemMobilidade, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, type SecaoMobilidade, TEXTO_DO_VIDEO_ADICIONADO,
+  AVISO_DO_LINK_INVALIDO, estadoDoVideo, type ItemMobilidade, OBSERVACAO_DO_ITEM_MAXIMO, observacaoDoItemValida, TEXTO_DO_VIDEO_ADICIONADO,
 } from '../../dominio/mobilidade';
-import { nomeDoItem, pendenciasDoItem } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
 import { abrirLinkExterno } from '../../ui/abrirLinkExterno';
-import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoQueCresce } from '../../ui/CampoQueCresce';
-import { Divisor } from '../../ui/Divisor';
-import { IconeBotao } from '../../ui/IconeBotao';
-import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { NumeroInvertido } from '../../ui/NumeroInvertido';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { acoesDeMover } from '../acoesDeMover';
 import { ContadorDeCaracteres } from '../dieta/ContadorDeCaracteres';
 import { miniaturaDoYoutube } from '../biblioteca/VideoDoExercicioEditor';
-import { FolhaDeAcoes } from '../FolhaDeAcoes';
 import { LARGURA_DO_NOME_DA_LINHA, LinhaDoFormulario } from '../treino/LinhaDoFormulario';
 
-/** Abaixo desta largura da lista as colunas viram linha corrida (a mesma régua da tabela das séries do treino, 540). */
-const LARGURA_DA_TABELA = 540;
-const LARGURA_DO_NUMERO = 28;
-const LARGURA_DO_VIDEO = 56;
-const CHEVRON = 20;
-const RAIO_DA_LINHA = 12;
-/** Altura de uma linha fechada (nome e prescrição numa linha, com os vãos): a do "Novo item". */
-const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5);
-/** Recuo horizontal do corpo do item aberto (o do estilo `corpo`; a `FOLGA_DO_ITEM_ABERTO` conta com ele). */
+/** Recuo horizontal do corpo do item aberto. */
 const RECUO_DO_CORPO = espaco(1.5);
-
-interface Props {
-  secao: SecaoMobilidade;
-  /** O item aberto (um por vez na tela); nulo = todos recolhidos. */
-  abertoUid: string | null;
-  aoAbrir: (uid: string | null) => void;
-  /** Item recém-adicionado: o campo Nome dele nasce com o foco. */
-  focarUid: string | null;
-  aoMudar: (indice: number, parcial: Partial<ItemMobilidade>) => void;
-  aoMover: (de: number, para: number) => void;
-  aoRemover: (indice: number) => void;
-  /** "Novo item" (linha tracejada no fim); `motivo` com a seção cheia. */
-  aoNovo: () => void;
-  motivoSemNovo?: string;
-}
-
-/**
- * Itens da seção no padrão das séries do treino (receita do treino, 30/11): linhas recolhidas com as colunas principais
- * (número, Nome, Prescrição e o ▶ quando há vídeo), o cabeçalho das colunas uma vez (fora do leitor de tela) e, no fim, o
- * "Novo item" tracejado na largura toda. Tocar numa linha abre só ela (sanfona da APG, `aria-expanded`): os campos em grade
- * na largura toda do item (rótulo à esquerda, campo à direita; 11/12, sem a prévia embutida: a "Como o aluno vê" já mostra o
- * item) e, no rodapé, "Excluir item" e "Fechar edição" encostados à direita.
- * A alça arrasta e o ⋯ move e exclui (a alternativa sem arrastar). Estreita (390), a linha vira texto corrido.
- */
-export function ItensDaSecao({ secao, abertoUid, aoAbrir, focarUid, aoMudar, aoMover, aoRemover, aoNovo, motivoSemNovo }: Props) {
-  const { cores } = useTema();
-  const itens = secao.itens;
-  const [largura, setLargura] = useState<number | null>(null);
-  const empilhado = largura !== null && largura < LARGURA_DA_TABELA;
-  const arraste = useArrasteDaLista({ total: itens.length, folga: 3, aoSoltar: aoMover });
-  const linhas = useRef<(View | null)[]>([]);
-  // "Fechar edição" some com o detalhe e o foco cairia no corpo da página: ele volta à linha (WCAG 2.4.3), como nas séries.
-  const aberto = useRef(abertoUid);
-  useEffect(() => {
-    const antes = aberto.current;
-    aberto.current = abertoUid;
-    if (Platform.OS !== 'web' || abertoUid !== null || antes === null) return;
-    const foco = typeof document === 'undefined' ? null : document.activeElement;
-    if (foco && foco !== document.body) return;
-    linhas.current[itens.findIndex((i) => i.uid === antes)]?.focus();
-  }, [abertoUid, itens]);
-  return (
-    <View style={estilos.lista} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-      {!empilhado && itens.length ? <CabecalhoDasColunas comAlca={itens.length > 1} /> : null}
-      <View style={estilos.linhas} role="group" aria-label={`Itens de ${secao.titulo.trim() || 'seção'}`}>
-        {itens.map((it, ii) => (
-          <ItemArrastavel key={it.uid} arraste={arraste} indice={ii}>
-            <LinhaDoItem item={it} posicao={ii} total={itens.length} aberto={it.uid === abertoUid} empilhado={empilhado}
-              focar={it.uid === focarUid} larguraDaLista={largura} refDaLinha={(n) => { linhas.current[ii] = n; }}
-              alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : null}
-              aoAlternar={() => aoAbrir(it.uid === abertoUid ? null : it.uid)} aoFechar={() => aoAbrir(null)}
-              aoMudar={(parcial) => aoMudar(ii, parcial)} aoMover={(d) => aoMover(ii, ii + d)} aoRemover={() => aoRemover(ii)} />
-          </ItemArrastavel>
-        ))}
-        {motivoSemNovo ? (
-          <LinhaDeAcoes><Botao rotulo="Novo item" tipo="secundario" Icone={Plus} desabilitado motivo={motivoSemNovo} aoTocar={aoNovo} /></LinhaDeAcoes>
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Novo item em ${secao.titulo.trim() || 'seção'}`} onPress={aoNovo} testID="novo-item"
-            style={(st) => [estilos.nova, { borderColor: cores.bordaCampo, backgroundColor: sobre(st) ? cores.superficie2 : 'transparent' }]}>
-            <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
-            <Texto style={[estilos.forte, { color: cores.textoSuave }]}>Novo item</Texto>
-          </Pressable>
-        )}
-      </View>
-    </View>
-  );
-}
-
-/** "#", "Nome", "Prescrição" e "Vídeo" em cima das colunas, com os mesmos recuos da linha. */
-function CabecalhoDasColunas({ comAlca }: { comAlca: boolean }) {
-  return (
-    <View aria-hidden importantForAccessibility="no-hide-descendants" style={[estilos.colunas, estilos.cabecalho, comAlca ? estilos.cabecalhoComAlca : null]}>
-      <View style={estilos.colunaDoNumero}><Texto variante="rotulo">#</Texto></View>
-      <Texto variante="rotulo" style={estilos.colunaDoNome}>Nome</Texto>
-      <Texto variante="rotulo" style={estilos.colunaDaPrescricao}>Prescrição</Texto>
-      <Texto variante="rotulo" style={estilos.colunaDoVideo}>Vídeo</Texto>
-      <View style={estilos.chevron} />
-    </View>
-  );
-}
-
-/**
- * Um item: a linha recolhida (botão que abre e fecha) e, aberto, o formulário logo abaixo, no mesmo bloco com a
- * borda de ação (o destaque de edição, como a série aberta). Nome vazio e link inválido são erro (vermelho, travam o
- * salvar; D8 de 19/11); prescrição vazia é pendência (âmbar, o aluno vê "—").
- */
-function LinhaDoItem({ item: it, posicao, total, aberto, empilhado, focar, larguraDaLista, refDaLinha, alca, aoAlternar, aoFechar, aoMudar, aoMover, aoRemover }: {
-  item: ItemMobilidade;
-  posicao: number;
-  total: number;
-  aberto: boolean;
-  empilhado: boolean;
-  focar: boolean;
-  larguraDaLista: number | null;
-  refDaLinha: (n: View | null) => void;
-  alca: ReactNode;
-  aoAlternar: () => void;
-  aoFechar: () => void;
-  aoMudar: (parcial: Partial<ItemMobilidade>) => void;
-  aoMover: (delta: -1 | 1) => void;
-  aoRemover: () => void;
-}) {
-  const { cores } = useTema();
-  const [menu, setMenu] = useState(false);
-  const n = posicao + 1;
-  const nome = nomeDoItem(it, posicao);
-  const pendencias = pendenciasDoItem(it);
-  const erro = pendencias.includes('semNome') || pendencias.includes('linkInvalido') || !observacaoDoItemValida(it.observacao);
-  const video = estadoDoVideo(it.videoUrl);
-  const idDoDetalhe = `item-${it.uid}-detalhe`;
-  const acoes = [
-    ...acoesDeMover({ nome, posicao, total, aoMover }),
-    { rotulo: 'Excluir item', detalhe: `Remover ${nome}. Dá para desfazer logo depois.`, Icone: Trash2, perigo: true, aoTocar: aoRemover },
-  ];
-  const borda = aberto ? cores.acao : erro ? cores.perigo : 'transparent';
-  const Seta = aberto ? ChevronUp : ChevronDown;
-  const textoDaPrescricao = it.prescricao.trim()
-    ? <Texto numerico cor="suave" numberOfLines={empilhado ? 2 : 1}>{it.prescricao.trim()}</Texto>
-    : <Texto variante="pequeno" style={[estilos.semi, { color: cores.atencao }]}>Sem prescrição</Texto>;
-  const textoDoNome = <Texto style={[estilos.forte, !it.nome.trim() ? { color: cores.perigo } : null]} numberOfLines={empilhado ? 2 : 1}>{it.nome.trim() || 'Sem nome'}</Texto>;
-  const iconeDoVideo = video === 'valido' ? <PlayCircle size={18} color={cores.textoSuave} strokeWidth={2} />
-    : video === 'invalido' ? <CircleAlert size={18} color={cores.perigo} strokeWidth={2.25} /> : null;
-  const rotulo = [`Item ${n} de ${total}: ${nome}`, it.prescricao.trim() || 'sem prescrição', video === 'valido' ? 'com vídeo' : video === 'invalido' ? 'link de vídeo inválido' : null, it.observacao.trim() ? 'com observação' : null, erro ? 'corrigir' : null]
-    .filter(Boolean).join(', ');
-  return (
-    <View nativeID={`item-${it.uid}`} testID={aberto ? 'item-aberto' : undefined} style={[estilos.bloco, { borderColor: borda, backgroundColor: cores.superficie2 }]}>
-      <View style={estilos.linhaComAlca}>
-        {alca}
-        <Pressable ref={refDaLinha} accessibilityRole="button" accessibilityLabel={rotulo} aria-expanded={aberto} accessibilityState={{ expanded: aberto }}
-          {...(Platform.OS === 'web' && aberto ? ({ 'aria-controls': idDoDetalhe } as object) : {})}
-          onPress={aoAlternar} style={(st) => [estilos.caixa, { backgroundColor: !aberto && sobre(st) ? cores.sobre : 'transparent' }]}>
-          {empilhado ? (
-            <View style={estilos.colunas}>
-              <View style={estilos.colunaDoNumero}><NumeroInvertido numero={n} invertido={false} /></View>
-              <View style={estilos.empilhado}>{textoDoNome}{textoDaPrescricao}</View>
-              {iconeDoVideo ? <View aria-hidden>{iconeDoVideo}</View> : null}
-              <View style={estilos.chevron} aria-hidden><Seta size={18} color={aberto ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>
-            </View>
-          ) : (
-            <View style={estilos.colunas}>
-              <View style={estilos.colunaDoNumero}><NumeroInvertido numero={n} invertido={false} /></View>
-              <View style={estilos.colunaDoNome}>{textoDoNome}</View>
-              <View style={estilos.colunaDaPrescricao}>{textoDaPrescricao}</View>
-              <View style={estilos.colunaDoVideo} aria-hidden>{iconeDoVideo}</View>
-              <View style={estilos.chevron} aria-hidden><Seta size={18} color={aberto ? cores.acao : cores.textoSuave} strokeWidth={2} /></View>
-            </View>
-          )}
-        </Pressable>
-        <View style={estilos.menu}><IconeBotao Icone={Ellipsis} rotulo={`Mais ações de ${nome}`} aoTocar={() => setMenu(true)} /></View>
-      </View>
-      {aberto ? (
-        <View nativeID={idDoDetalhe} role="region" aria-label={`Editando item ${n}: ${nome}`}>
-          <Detalhe item={it} numero={n} focar={focar} larguraDaLista={larguraDaLista} aoMudar={aoMudar} aoRemover={aoRemover} aoFechar={aoFechar} />
-        </View>
-      ) : null}
-      {menu ? <FolhaDeAcoes titulo={it.nome.trim() || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoes} /> : null}
-    </View>
-  );
-}
 
 /**
  * O corpo do item aberto (11/12) na largura toda do item, em grade: Nome | Prescrição; Vídeo | a miniatura (só com link
@@ -209,9 +33,11 @@ function LinhaDoItem({ item: it, posicao, total, aberto, empilhado, focar, largu
  * (`itemAbertoEmGrade`), um campo por linha, e a miniatura vai ao lado do campo ou embaixo dele. O rodapé tem a largura
  * toda, com "Excluir item" e "Fechar edição" encostados à direita.
  */
-function Detalhe({ item: it, numero: n, focar, larguraDaLista, aoMudar, aoRemover, aoFechar }: {
+export function CamposDoItem({ item: it, numero: n, focar, larguraDaLista, aoMudar, leitura = false }: {
   item: ItemMobilidade; numero: number; focar: boolean; larguraDaLista: number | null;
-  aoMudar: (parcial: Partial<ItemMobilidade>) => void; aoRemover: () => void; aoFechar: () => void;
+  aoMudar: (parcial: Partial<ItemMobilidade>) => void;
+  /** Visualização (o editor em leitura, 14/12): os valores no lugar dos campos, no mesmo arranjo. */
+  leitura?: boolean;
 }) {
   const { cores, fatorTexto } = useTema();
   const grade = itemAbertoEmGrade(larguraDaLista, escalar(LARGURA_DO_NOME_DA_LINHA, fatorTexto));
@@ -221,16 +47,16 @@ function Detalhe({ item: it, numero: n, focar, larguraDaLista, aoMudar, aoRemove
   const nome = (
     <LinhaDoFormulario nome="Nome" lado={grade} ultima={grade}>
       <View style={estilos.campo}>
-        <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
-          autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(v) => aoMudar({ nome: v })} />
+        {leitura ? <Valor texto={it.nome} /> : <Campo rotulo="Nome" rotuloOculto rotuloAcessivel={`Nome do item ${n}`} valor={it.nome} maxLength={120} placeholder="Ex.: Gato-vaca"
+          autoFocus={focar} erro={it.nome.trim() ? null : 'Informe o nome.'} aoMudar={(v) => aoMudar({ nome: v })} />}
       </View>
     </LinhaDoFormulario>
   );
   const prescricao = (
-    <LinhaDoFormulario nome="Prescrição" lado={grade} ultima={grade} dica={it.prescricao.trim() ? undefined : 'Sem prescrição, o aluno vê “—”.'}>
+    <LinhaDoFormulario nome="Prescrição" lado={grade} ultima={grade} dica={it.prescricao.trim() || leitura ? undefined : 'Sem prescrição, o aluno vê “—”.'}>
       <View style={estilos.campo}>
-        <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
-          placeholder="Ex.: 2 x 20s cada lado" aoMudar={(v) => aoMudar({ prescricao: v })} />
+        {leitura ? <Valor texto={it.prescricao} /> : <Campo rotulo="Prescrição" rotuloOculto rotuloAcessivel={`Prescrição do item ${n}`} valor={it.prescricao} maxLength={120}
+          placeholder="Ex.: 2 x 20s cada lado" aoMudar={(v) => aoMudar({ prescricao: v })} />}
       </View>
     </LinhaDoFormulario>
   );
@@ -238,7 +64,7 @@ function Detalhe({ item: it, numero: n, focar, larguraDaLista, aoMudar, aoRemove
   const video = (
     <LinhaDoFormulario nome="Vídeo" lado={grade} ultima={grade}>
       <View style={estilos.campo}>
-        <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />
+        {leitura ? <Valor texto={comMiniatura ? TEXTO_DO_VIDEO_ADICIONADO : it.videoUrl} /> : <VideoDoItem uid={it.uid} numero={n} url={it.videoUrl} aoMudar={(videoUrl) => aoMudar({ videoUrl })} />}
       </View>
       {grade ? null : miniatura}
     </LinhaDoFormulario>
@@ -261,19 +87,17 @@ function Detalhe({ item: it, numero: n, focar, larguraDaLista, aoMudar, aoRemove
         ) : video}
         <LinhaDoFormulario nome="Observação" ultima>
           <View style={estilos.campo}>
-            <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />
+            {leitura ? <Valor texto={it.observacao} /> : <ObservacaoDoItem uid={it.uid} numero={n} valor={it.observacao} aoMudar={(observacao) => aoMudar({ observacao })} />}
           </View>
         </LinhaDoFormulario>
       </View>
-      <View style={estilos.rodape} testID="rodape-do-item">
-        <Divisor />
-        <LinhaDeAcoes alinhar="fim">
-          <Botao tipo="perigo" rotulo="Excluir item" rotuloAcessivel={`Excluir item: ${it.nome.trim() || `item ${n}`}`} Icone={Trash2} aoTocar={aoRemover} />
-          <Botao tipo="secundario" rotulo="Fechar edição" rotuloAcessivel={`Fechar edição do item ${n}`} Icone={X} aoTocar={aoFechar} />
-        </LinhaDeAcoes>
-      </View>
     </View>
   );
+}
+
+/** O valor em leitura: o texto, ou "—" quando vazio. */
+function Valor({ texto }: { texto: string }) {
+  return <Texto style={estilos.valor}>{texto.trim() || '—'}</Texto>;
 }
 
 /**
@@ -377,34 +201,8 @@ function BotaoCompacto({ texto, rotulo, Icone, aoTocar }: { texto: string; rotul
 }
 
 const estilos = StyleSheet.create({
-  // A lista (cabeçalho das colunas, linhas e "Novo item") tem a largura do cartão da seção: a sobra vai para as colunas (01/12).
-  lista: { gap: espaco(0.5), width: '100%' },
-  // Cada item é um cartão no fundo `superficie2`, a 6 px um do outro (o mesmo vão das séries).
-  linhas: { gap: 6 },
-  // Borda sempre presente (transparente), para nada pular quando o item abre ou ganha pendência.
-  bloco: { borderRadius: RAIO_DA_LINHA, borderWidth: 1.5 },
-  linhaComAlca: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(0.25), paddingLeft: espaco(0.5) },
-  caixa: { flex: 1, minWidth: 0, minHeight: ALVO_TOQUE, justifyContent: 'center', paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), borderRadius: RAIO_DA_LINHA },
-  menu: { justifyContent: 'center', marginRight: espaco(0.5) },
-  colunas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), width: '100%' },
-  // O cabeçalho anda o recuo da caixa (e a alça, quando há) e deixa o lugar do ⋯ à direita.
-  cabecalho: { paddingLeft: espaco(0.5) + 1.5 + espaco(1), paddingRight: ALVO_TOQUE + espaco(0.5) + 1.5 + espaco(1), width: 'auto' },
-  cabecalhoComAlca: { paddingLeft: espaco(0.5) + 1.5 + LARGURA_DA_ALCA + espaco(0.25) + espaco(1) },
-  colunaDoNumero: { width: LARGURA_DO_NUMERO, alignItems: 'center' },
-  // Nome | Prescrição | Vídeo em 3 | 3 | 2 do que sobra na linha, sem teto (01/12): antes, Nome e Prescrição paravam em 360 e
-  // 420 e a lista em 1184, e a tela larga ficava com um vão vazio à direita. O rótulo "Vídeo" e o ▶ começam na mesma borda.
-  colunaDoNome: { flexGrow: 3, flexShrink: 1, flexBasis: 0, minWidth: 100 },
-  colunaDaPrescricao: { flexGrow: 3, flexShrink: 1, flexBasis: 0, minWidth: 100 },
-  colunaDoVideo: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: LARGURA_DO_VIDEO, alignItems: 'flex-start' },
-  chevron: { width: CHEVRON, alignItems: 'center' },
-  empilhado: { flex: 1, minWidth: 0, gap: 2 },
-  forte: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21, flexShrink: 1 },
-  semi: { fontFamily: fontes.semi },
-  nova: {
-    width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75),
-    borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_DA_LINHA, paddingHorizontal: espaco(1.5),
-  },
   // O item aberto na largura toda da lista (11/12): sem teto, os campos e o rodapé vão de borda a borda do item.
+  valor: { paddingVertical: espaco(1.25) },
   corpo: { gap: espaco(2), paddingHorizontal: RECUO_DO_CORPO, paddingTop: espaco(0.5), paddingBottom: espaco(1.5) },
   // Duas metades iguais (Nome | Prescrição, Vídeo | miniatura), com a divisória da linha inteira embaixo.
   par: { flexDirection: 'row', gap: VAO_DA_GRADE_DO_ITEM },

@@ -57,7 +57,10 @@ export interface ItemMenu {
   rotuloCurto?: string;
   /** Grupo do menu lateral (título no PC, fio no trilho); sem grupo, o item fica no topo. A barra do celular ignora. */
   grupo?: GrupoDoMenu;
-  /** Atalho do rodapé do menu lateral (Configurações, Ajuda), fixo acima da conta, fora da lista que rola. */
+  /**
+   * Atalho do rodapé do menu lateral (Configurações, Ajuda, Novidades), fixo acima da conta, fora da lista que rola. Na web
+   * do treinador eles vão para o menu da conta (14/12) e não chegam aqui; o rodapé fica para o tablet nativo.
+   */
   rodape?: RodapeDoMenu;
   href: Href;
   /** Caminho que marca o item como ativo (o item fica ativo também nas subpáginas). */
@@ -157,7 +160,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
     const comDica = recolhido && !trilho;
     // Grupos (N29): título no menu aberto; no trilho do tablet, um fio. O leitor de tela ouve o nome do grupo nos dois.
     const doMenu = gruposDoMenu(itens.filter((item) => !item.soCelular && !item.rodape));
-    // Configurações e Ajuda (10/12) no rodapé fixo, acima da conta: fora da rolagem e dos grupos, com o mesmo item do menu.
+    // Atalhos no rodapé fixo, acima da conta (só o tablet nativo: na web do treinador eles vão ao menu da conta, 14/12).
     const doRodape = itens.filter((item) => !item.soCelular && item.rodape);
     // Só o menu aberto recolhe grupo (D1) e todo grupo recolhe, o da tela aberta também (D9, 19/11): abrir uma tela não mexe
     // na escolha. Recolhido, o título do grupo da tela leva a barrinha e o `aria-current` do item atual.
