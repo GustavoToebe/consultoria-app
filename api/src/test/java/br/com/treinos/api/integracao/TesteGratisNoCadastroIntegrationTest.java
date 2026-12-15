@@ -511,7 +511,7 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         var saida = saida(conta.consultoria());
         assertThat(saida.get("situacao")).isEqualTo("ENTREGUE");
         assertThat(saida.get("tentativas")).isEqualTo(0);
-        assertThat(saida.get("slug_n")).isEqualTo((short) 1);
+        assertThat(saida.get("slug_n")).isEqualTo(1);
         assertThat(saida.get("ultimo_codigo")).isNull();
         assertThat(saida.get("corpo")).isNull();
     }
