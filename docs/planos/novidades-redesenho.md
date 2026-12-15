@@ -1,6 +1,6 @@
 # Novidades: página e janela de entrada redesenhadas
 
-Situação: Em andamento · Onde: branch `front/novidades-redesenho` (PR a abrir) · Atualizado: 14/12/2026
+Situação: Em andamento (PR 283) · Onde: branch `front/novidades-redesenho` (PR a abrir) · Atualizado: 14/12/2026
 
 ## Objetivo
 A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tempo por mês e dia, cartões com "Ler mais") e a janela de entrada mostra uma novidade por vez. Nenhuma regra muda: o que conta como vista, "Lembrar amanhã" (antigo "Ver amanhã"), "Entendi" (antigo "Já vi") e os filtros seguem como eram. Inclui a correção das aspas com barra (`\"`) no leitor das novidades (PR 282, já em produção).
@@ -18,7 +18,7 @@ A página "Novidades" vira uma tela de leitura (filtros na lateral, linha do tem
 - [x] 1. Aspas sem barra no leitor + título dos feedbacks semanais — PR 282, main `73e85141`, deploy 49430835273
 - [x] 2. Regras puras (`regras.ts`, `coresDoTipo.ts`, `regrasDaJanela.ts`) e jest
 - [x] 3. Página e janela, e2e escritos (`novidades.spec.ts`, `novidades-janela.spec.ts`) — typecheck, eslint e jest ✅
-- [ ] 4. Rodar os e2e das Novidades e o guarda `sem-faixa-vazia` — adiado: máquina a 100% de CPU
+- [x] 4. e2e das Novidades (`novidades`, `novidades-janela`) e guarda `sem-faixa-vazia` nas rotas de Novidades (1280 a 3440): 39 passaram; 1 falhou por premissa errada do teste ("Marcar todas" fica desligado quando tudo já foi visto, regra de sempre), corrigido e coberto por teste novo; reexecutados e verdes
 - [ ] 5. PR, CI verde, merge, deploy
 
 ## Fora do escopo

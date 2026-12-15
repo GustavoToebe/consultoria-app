@@ -169,6 +169,20 @@ test.describe('1280 px: filtros na coluna da esquerda', () => {
     for (const nome of ['Correção: 1', 'Novidade: 0', 'Dieta: 1', 'Agenda: 0']) await expect(filtro(page, nome)).toBeVisible();
   });
 
+  test('"Só não vistas" + "Marcar todas como vistas": a lista não encolhe, porque o filtro segue a foto', async ({ page }) => {
+    const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
+    await abrir(page, 1280, '/treinador/novidades', servidor.api, COM_FINANCEIRO, 480);
+    await filtro(page, 'Só não vistas: 2').click();
+    await expect(filtro(page, 'Só não vistas: 2')).toHaveAttribute('aria-pressed', 'true');
+    // A Dieta está abaixo da dobra: ainda não vista, então o botão está ligado.
+    await expect(page.getByTestId('nao-vista-nov-teste-correcao-dieta')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Marcar todas como vistas' }).click();
+    await expect(pontos(page)).toHaveCount(0);
+    await expect(cartao(page, 'nov-teste-treino-rapido')).toHaveCount(1);
+    await expect(cartao(page, 'nov-teste-correcao-dieta')).toHaveCount(1);
+    await expect(filtro(page, 'Só não vistas: 2')).toBeVisible();
+  });
+
   test('"Só não vistas": filtra pela foto de quando foi ligado; a lista não encolhe ao rolar', async ({ page }) => {
     // Janela baixa e as duas de cima já vistas: Treino e Dieta ficam não vistas até rolar.
     const servidor = servidorDasNovidades({ adiadoHoje: true, vistas: ['nov-teste-agenda-nova', 'nov-teste-financeiro-pix'] });
