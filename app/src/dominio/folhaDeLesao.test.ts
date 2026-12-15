@@ -109,10 +109,16 @@ describe('trocarSituacao', () => {
     expect(trocarSituacao({ ...r, fim: '' }, 'RECUPERADA', '19/10/2026').fim).toBe('');
   });
 
-  it('sair de Recuperada limpa o Fim; entre Ativa e Em recuperação nada muda nele', () => {
+  it('sair de Recuperada volta o Fim ao gravado (vazio na lesão nova); entre Ativa e Em recuperação nada muda nele', () => {
     const recuperada = { ...base, situacao: 'RECUPERADA' as const, fim: '15/10/2026' };
     expect(trocarSituacao(recuperada, 'ATIVA', '19/10/2026')).toMatchObject({ situacao: 'ATIVA', fim: '' });
+    expect(trocarSituacao(recuperada, 'ATIVA', '19/10/2026', '01/09/2026')).toMatchObject({ situacao: 'ATIVA', fim: '01/09/2026' });
     expect(trocarSituacao(base, 'EM_RECUPERACAO', '19/10/2026')).toMatchObject({ situacao: 'EM_RECUPERACAO', fim: '' });
+    expect(trocarSituacao({ ...base, fim: '01/09/2026' }, 'EM_RECUPERACAO', '19/10/2026')).toMatchObject({ fim: '01/09/2026' });
+  });
+
+  it('entrar em Recuperada com um fim gravado mantém o gravado (não troca por hoje)', () => {
+    expect(trocarSituacao({ ...base, fim: '01/09/2026' }, 'RECUPERADA', '19/10/2026').fim).toBe('01/09/2026');
   });
 });
 
@@ -143,11 +149,10 @@ describe('analisarLesao', () => {
     expect(analisarLesao({ ...base, regiao: OUTRA, outra: 'x'.repeat(80), lado: null }).motivo).toBeNull();
   });
 
-  it('o Fim só vale com Recuperada: nas outras situações o corpo leva dataFim nulo', () => {
+  it('o Fim vai como está: fora de Recuperada só pode ser o gravado, e ele não é apagado (15/12)', () => {
     for (const situacao of ['ATIVA', 'EM_RECUPERACAO'] as const) {
-      const r = analisarLesao({ ...base, situacao, inicio: '05/03/2025', fim: '01/01/2025' });
-      expect(r.motivo).toBeNull();
-      expect(r.corpo?.dataFim).toBeNull();
+      expect(analisarLesao({ ...base, situacao, inicio: '05/03/2025' }).corpo?.dataFim).toBeNull();
+      expect(analisarLesao({ ...base, situacao, inicio: '05/03/2025', fim: '15/05/2025' }).corpo?.dataFim).toBe('2025-05-15');
     }
     expect(analisarLesao({ ...base, situacao: 'RECUPERADA', inicio: '05/03/2025', fim: '15/05/2025' }).corpo?.dataFim).toBe('2025-05-15');
     expect(analisarLesao({ ...base, situacao: 'RECUPERADA' }).corpo?.dataFim).toBeNull();
@@ -173,11 +178,11 @@ describe('formularioDaLesao e lesaoAlterada', () => {
     id: 'l1', regiao: 'Ombro direito', descricao: 'Tendinite', dataInicio: '2025-03-05', dataFim: '2025-05-15', situacao: 'RECUPERADA', observacao: null,
   };
 
-  it('a edição abre com a grade marcada e o fim; fora de Recuperada o fim gravado não entra', () => {
+  it('a edição abre com a grade marcada e o fim; fora de Recuperada o fim gravado também aparece', () => {
     expect(formularioDaLesao(lesao)).toEqual({
       regiao: 'Ombro', lado: 'DIREITO', outra: '', descricao: 'Tendinite', inicio: '05/03/2025', fim: '15/05/2025', situacao: 'RECUPERADA', observacao: '',
     });
-    expect(formularioDaLesao({ ...lesao, situacao: 'ATIVA' }).fim).toBe('');
+    expect(formularioDaLesao({ ...lesao, situacao: 'ATIVA' }).fim).toBe('15/05/2025');
     expect(formularioDaLesao({ ...lesao, regiao: 'Costas' })).toMatchObject({ regiao: OUTRA, outra: 'Costas', lado: null });
     expect(temFim('RECUPERADA')).toBe(true);
     expect(temFim('EM_RECUPERACAO')).toBe(false);

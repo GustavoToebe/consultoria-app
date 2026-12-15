@@ -107,7 +107,7 @@ test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem 
   await expect(marcar(page, 1)).toBeDisabled();
   await expect(peso(page, 1)).toHaveValue('');
   await expect(peso(page, 1)).toHaveAttribute('placeholder', '—');
-  await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite as repetições', exact: true })).toBeDisabled();
   await reps(page, 1).fill('12');
   await expect(marcar(page, 1)).toBeEnabled();
   await expect(peso(page, 1)).toHaveValue('');
@@ -133,6 +133,10 @@ test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem 
   await peso(page, 2).fill('');
   await expect.poll(() => api.enviados.filter((r) => r.serieUid === 'ws1').at(-1)).toMatchObject({ carga: null });
   await expect(page.getByText(/(^|\s)0 kg/)).toHaveCount(0);
+  // "Salvar" fecha a edição com a série feita (nunca desmarca; 14/12).
+  await page.getByRole('button', { name: 'Salvar série 2', exact: true }).click();
+  await expect(marcar(page, 2)).toBeChecked();
+  expect(api.enviados.filter((r) => r.serieUid === 'ws1').every((r) => r.concluida)).toBe(true);
 
   // Marcar o aquecimento sem carga grava carga vazia (nunca 0) e a série fica feita.
   await fazerSerie(page, 1);
