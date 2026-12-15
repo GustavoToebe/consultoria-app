@@ -58,7 +58,7 @@ for (const largura of [390, 1280]) {
     // Posição padrão: o primeiro bloco da grade.
     expect((await page.getByRole('heading', { level: 2 }).allTextContents())[0]).toBe('Sem registro');
     const numero = page.getByRole('link', { name: 'Alunos sem treino registrado há mais de 3 dias: 3' });
-    await expect(numero).toHaveAttribute('href', '/treinador/sem-registro?meus=false');
+    await expect(numero).toHaveAttribute('href', '/treinador/sem-registro?meus=true');
     await expect(page.getByRole('radio', { name: 'Todos · 3' })).toBeChecked();
     await expect(page.getByRole('radio', { name: '4 a 6 dias · 1' })).toBeVisible();
     await expect(page.getByRole('radio', { name: '7 a 13 dias · 1' })).toBeVisible();
@@ -79,9 +79,8 @@ for (const largura of [390, 1280]) {
     expect(new Set([vermelho, laranja, ambar]).size).toBe(3);
 
     // WhatsApp: com telefone, o texto do "Aviso para quem sumiu"; sem telefone, desabilitado com o motivo.
-    await expect(page.getByRole('button', { name: /^Lembrar Bia Fictícia no WhatsApp/ })).toBeEnabled();
-    await expect(page.getByRole('button', { name: /^Lembrar Ana Fictícia no WhatsApp/ })).toBeDisabled();
-    await expect(page.getByRole('button', { name: /^Lembrar Ana Fictícia no WhatsApp/ })).toHaveAccessibleDescription(/Sem telefone no cadastro/);
+    await expect(page.getByRole('button', { name: 'Lembrar Bia Fictícia no WhatsApp', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
 
     // Cabe tudo: sem "Ver todos".
     await expect(page.getByRole('button', { name: /^Ver todos os .* alunos sem registro$/ })).toHaveCount(0);
@@ -102,6 +101,8 @@ test('o chip da faixa filtra a lista', async ({ page }) => {
 
 test('o WhatsApp abre com o texto do aviso e o primeiro nome', async ({ page }) => {
   await abrir(page, 1280, tela(ALUNOS));
+  // O wa.me responde vazio: só o endereço importa, sem depender da rede.
+  await page.context().route('https://wa.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   const [popup] = await Promise.all([page.waitForEvent('popup'), page.getByRole('button', { name: /^Lembrar Bia Fictícia no WhatsApp/ }).click()]);
   await popup.waitForLoadState();
   const url = new URL(popup.url());
@@ -115,10 +116,10 @@ test('"Ver todos" e o atalho do Treinos levam à tela "Sem registro"', async ({ 
   await abrir(page, 390, tela(vinte, 20, 7));
   await expect(linksDaLista(page)).toHaveCount(5);
   // O quadro do Treinos fica (com o número) e é atalho para a tela; a lista dele saiu.
-  await expect(page.getByRole('link', { name: 'Alunos sem registro há 7 dias: 20' })).toHaveAttribute('href', '/treinador/sem-registro?meus=false');
+  await expect(page.getByRole('link', { name: 'Alunos sem registro há 7 dias: 20' })).toHaveAttribute('href', '/treinador/sem-registro?meus=true');
   await expect(page.getByRole('list', { name: 'Sem registro há 7 dias' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ver todos os 20 alunos sem registro' }).click();
-  await expect(page).toHaveURL(/\/treinador\/sem-registro\?meus=false$/);
+  await expect(page).toHaveURL(/\/treinador\/sem-registro\?meus=true$/);
   await expect(page.getByRole('heading', { name: 'Sem registro', level: 1 })).toBeVisible();
 });
 

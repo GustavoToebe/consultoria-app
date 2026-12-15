@@ -11,7 +11,7 @@ import { OPCOES_DIAS_SEM_REGISTRO } from '../../dominio/preferencias';
 import { fraseDoAvisoEnviado } from '../../dominio/reengajamento';
 import {
   AJUDA_DO_SEM_REGISTRO, csvDoSemRegistro, faixaDosDias, faixasDoSemRegistro, FILTROS_VAZIOS, filtrando, itensDaTela, linkDoLembrete,
-  linhasDoSemRegistro, MOTIVO_SEM_TELEFONE, NENHUM_RESPONSAVEL, ORDENS_DO_SEM_REGISTRO, regraDoSemRegistro, textoDoUltimo, TITULO_DO_SEM_REGISTRO,
+  linhasDoSemRegistro, MOTIVO_SEM_TELEFONE, rotuloDoLembrete, NENHUM_RESPONSAVEL, ORDENS_DO_SEM_REGISTRO, regraDoSemRegistro, textoDoUltimo, TITULO_DO_SEM_REGISTRO,
   vazioDoSemRegistro, type AvisoDoFiltro, type FiltrosDoSemRegistro, type OrdemDoSemRegistro,
 } from '../../dominio/semRegistro';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -118,8 +118,9 @@ export function TelaSemRegistro() {
 
   const numeros = t ? (
     <GradeDeIndicadores minimo={180}>
-      <Indicador rotulo="Sem registro" valor={t.total} ativo={aba === 'parados' && !f.faixa} tom="atencao"
-        aoTocar={() => { setAba('parados'); mudar({ faixa: null }); }} />
+      {/* O total tira os filtros dos números (faixa e aviso): volta à lista inteira. */}
+      <Indicador rotulo="Sem registro" valor={t.total} ativo={aba === 'parados' && !f.faixa && !f.aviso} tom="atencao"
+        aoTocar={() => { setAba('parados'); mudar({ faixa: null, aviso: null }); }} />
       {faixas.map((fx) => (
         <Indicador key={fx.id} rotulo={fx.rotulo} valor={t.itens.filter((a) => faixaDosDias(a.dias, faixas)?.id === fx.id).length}
           corDeCategoria={corDa(fx.tom).cor} ativo={aba === 'parados' && f.faixa === fx.id}
@@ -252,7 +253,7 @@ function LinhaDaTela({ aluno: a, linha, largo, marcado, aoMarcar, link, hoje }: 
   const seloDoAviso = aviso ? <Selo texto={aviso.replace('Aviso enviado em', 'Enviado')} pilula /> : <Texto variante="suave">Não enviado</Texto>;
   const caixa = <CaixaDaLinha rotulo={`Selecionar ${a.nome}`} marcado={marcado} aoMudar={aoMarcar} />;
   const whatsapp = (
-    <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={`Lembrar ${a.nome} no WhatsApp`} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE}
+    <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={rotuloDoLembrete(a.nome, !!link)} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE}
       aoTocar={() => { if (link) Linking.openURL(link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo')); }} />
   );
   const nome = (

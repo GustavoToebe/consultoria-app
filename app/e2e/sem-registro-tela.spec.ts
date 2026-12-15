@@ -30,7 +30,7 @@ const TELA: TelaSemRegistro = {
   ],
   voltaram: [{ id: idDe(9), nome: 'Duda Fictícia', voltouEm: '2026-10-18', diasParado: 12 }],
 };
-const TODAS = [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'TREINO_LER'];
+const TODAS = [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'TREINO_LER', 'ATUALIZACAO_LER'];
 
 async function abrir(page: Page, largura: number, o: { permissoes?: string[]; tela?: TelaSemRegistro } = {}) {
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [`treinos:${TREINADOR.id}:preferencias`, JSON.stringify({ diasSemRegistro: 3 })] as const);
@@ -108,6 +108,8 @@ test('os números filtram; ordem e filtros mudam a lista', async ({ page }) => {
 
 test('seleção: lembrar no WhatsApp um por vez e exportar', async ({ page }) => {
   await abrir(page, 1280);
+  // O wa.me responde vazio: só o endereço importa, sem depender da rede.
+  await page.context().route('https://wa.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '' }));
   await page.getByRole('checkbox', { name: 'Marcar todos da lista' }).click();
   await expect(page.getByText('3 de 3 selecionados')).toBeVisible();
 
@@ -161,7 +163,7 @@ test('celular (390px): cartões com a caixa, os dados e o WhatsApp', async ({ pa
   await expect(lista(page).getByText('Pasta: Pasta de setembro')).toBeVisible();
   await expect(lista(page).getByText('Responsável: Maria Treinadora').first()).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Selecionar Bia Fictícia' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Lembrar Ana Fictícia no WhatsApp/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
   // Sem a tabela: o cabeçalho das colunas só existe no PC.
   await expect(page.getByText('Ações', { exact: true })).toHaveCount(0);
   const largura = await page.evaluate(() => document.documentElement.scrollWidth);

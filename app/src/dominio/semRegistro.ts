@@ -121,6 +121,10 @@ export const limiteDoSemRegistroNoBloco = (tamanho: TamanhoDoBloco): 3 | 5 | 10 
 
 export const MOTIVO_SEM_TELEFONE = 'Sem telefone no cadastro.';
 
+/** Nome do botão do WhatsApp; sem telefone, o motivo vai no próprio nome (o `accessibilityHint` não chega à web). */
+export const rotuloDoLembrete = (nome: string, comTelefone: boolean): string =>
+  comTelefone ? `Lembrar ${nome} no WhatsApp` : `Lembrar ${nome} no WhatsApp (sem telefone no cadastro)`;
+
 /** `wa.me` com o texto do "Aviso para quem sumiu" (o mesmo do push, editável no WhatsApp); `null` sem telefone válido. */
 export function linkDoLembrete(a: Pick<AlunoParaLinha, 'nome' | 'telefone'>, mensagem: string): string | null {
   return linkDoWhatsAppComTexto(a.telefone, textoDaPrevia(mensagem, { primeiroNome: primeiroNome(a.nome), consultoria: '' }));

@@ -1,7 +1,7 @@
 import type { AlunoSemRegistroCompleto } from '../api/semRegistro';
 import {
   csvDoSemRegistro, faixasDoSemRegistro, FILTROS_VAZIOS, itensDaTela, limiteDoSemRegistroNoBloco, linkDoLembrete, linhasDoSemRegistro,
-  NENHUM_RESPONSAVEL, regraDoSemRegistro, vazioDoSemRegistro,
+  NENHUM_RESPONSAVEL, regraDoSemRegistro, rotuloDoLembrete, vazioDoSemRegistro,
 } from './semRegistro';
 
 const aluno = (o: Partial<AlunoSemRegistroCompleto> & Pick<AlunoSemRegistroCompleto, 'id' | 'nome' | 'dias'>): AlunoSemRegistroCompleto => ({
@@ -76,5 +76,12 @@ describe('semRegistro', () => {
     expect(csv.split('\n')[0]).toBe('aluno;dias_sem_registro;ultimo_treino;sessao;plano_desde;pasta;responsavel;aviso_enviado_em');
     expect(csv.split('\n')[1]).toBe('"Ana; Souza";9;;;;;;2026-12-01');
     expect(csv).not.toContain('99999');
+  });
+});
+
+describe('rotuloDoLembrete', () => {
+  it('sem telefone, o motivo vai no nome do botão', () => {
+    expect(rotuloDoLembrete('Ana', true)).toBe('Lembrar Ana no WhatsApp');
+    expect(rotuloDoLembrete('Ana', false)).toBe('Lembrar Ana no WhatsApp (sem telefone no cadastro)');
   });
 });

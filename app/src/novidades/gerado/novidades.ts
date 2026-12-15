@@ -3,6 +3,24 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-sem-registro",
+    "data": "2026-12-15",
+    "titulo": "Alunos sem registro ganham bloco próprio no Início e uma tela no menu",
+    "tipo": "novidade",
+    "destaque": true,
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Veja quem parou de registrar treino, há quantos dias, e lembre pelo WhatsApp. No Início, o bloco Sem registro; no menu, a tela com filtros e quem voltou.",
+    "corpo": "Quem parou de registrar treino agora tem um lugar só para isso.\n\n- No Início, o bloco **Sem registro** mostra a lista de quem está há mais dias sem registrar, separada em faixas por cor.\n- O ícone do WhatsApp abre a conversa com o texto do Aviso para quem sumiu, já com o primeiro nome do aluno.\n- Quem nunca registrou conta os dias desde o primeiro treino publicado. Aluno sem treino publicado não entra.\n- No menu, em Acompanhamento, a tela **Sem registro** traz o número ao lado: filtre por faixa, tag, responsável e aviso, ordene, lembre vários alunos pelo WhatsApp, um por vez, ou exporte a lista.\n- A aba **Voltaram a registrar** mostra quem voltou nos últimos 7 dias.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-alimento-aberto-em-colunas",
     "data": "2026-12-14",
     "titulo": "Alimento aberto na dieta mais organizado",

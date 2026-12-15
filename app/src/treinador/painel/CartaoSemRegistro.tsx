@@ -7,7 +7,7 @@ import type { TelaSemRegistro } from '../../api/semRegistro';
 import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
 import type { Fonte } from '../../dominio/painelDoInicio';
 import {
-  AJUDA_DO_SEM_REGISTRO, faixasDoSemRegistro, limiteDoSemRegistroNoBloco, linkDoLembrete, linhasDoSemRegistro, MOTIVO_SEM_TELEFONE,
+  AJUDA_DO_SEM_REGISTRO, faixasDoSemRegistro, limiteDoSemRegistroNoBloco, linkDoLembrete, linhasDoSemRegistro, MOTIVO_SEM_TELEFONE, rotuloDoLembrete,
   vazioDoSemRegistro, type LinhaDoSemRegistro,
 } from '../../dominio/semRegistro';
 import { useTema } from '../../tema/TemaProvider';
@@ -119,7 +119,7 @@ export function LinhaSemRegistro({ linha, primeira, link }: { linha: LinhaDoSemR
         </View>
         <ChevronRight size={16} color={cores.textoSuave} aria-hidden />
       </Pressable>
-      <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={`Lembrar ${linha.nome} no WhatsApp`} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE}
+      <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={rotuloDoLembrete(linha.nome, !!link)} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE}
         aoTocar={() => { if (link) Linking.openURL(link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo')); }} />
     </View>
   );
