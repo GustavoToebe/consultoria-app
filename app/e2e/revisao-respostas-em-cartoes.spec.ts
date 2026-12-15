@@ -38,15 +38,24 @@ const MODELO: ConteudoQuestionario = {
       { id: 'obs', tipo: 'TEXTO_LONGO', rotulo: 'Conte como foi a alimentação', obrigatoria: false },
       { id: 'suple', tipo: 'TEXTO', rotulo: 'Usou algum suplemento novo?', obrigatoria: false },
     ] },
+    { uid: 's3', titulo: 'Feedbacks dos treinos durante esse período', perguntas: [
+      { id: 'pos', tipo: 'NOTAS_POR_DIA', rotulo: 'De 0 a 10, como você se sentiu pós-treino nos dias abaixo', obrigatoria: false, dias: [1, 2, 3, 4, 5, 6] },
+      { id: 'feedback', tipo: 'TEXTO_LONGO', rotulo: 'Me diz brevemente um feedback desse mês', obrigatoria: false },
+      { id: 'recuperacao', tipo: 'NOTA', rotulo: 'De 0 a 10, como foi a recuperação de cada dia?', obrigatoria: false },
+      { id: 'cardio', tipo: 'TEXTO', rotulo: 'Fez o cardio?', obrigatoria: false },
+      { id: 'dor', tipo: 'TEXTO', rotulo: 'Sentiu alguma dor?', obrigatoria: false },
+    ] },
   ],
 };
+const FEEDBACK = 'Mês muito bom, consegui manter a dieta quase todos os dias e senti mais força no supino e no agachamento nas últimas semanas.';
 
 const ATUAL: Atualizacao = {
   id: ID, pastaId: PASTA_ID, alunoId: ALUNO_ID, nomeAluno: ALUNO.nome, dataAtualizacao: '2026-11-20', fase: 'ENVIADA',
   diasParaData: -2, diasDeAtraso: 0, atrasoAte: null, atrasoMotivo: null, questionarioVersaoNumero: 1,
   questionarioVersaoId: 'q0000000-0000-4000-8000-0000000000c1', questionarioNome: 'Padrão', modelo: MODELO, versao: 1,
   enviadaEm: '2026-11-20T12:00:00Z', feedback: null,
-  respostas: { data: '2026-11-20', peso: 80, jejum: FOTOS, fome: 3, dieta: 8, agua: true, trocar: false, refeicao: 'Jantar', obs: LONGO },
+  respostas: { data: '2026-11-20', peso: 80, jejum: FOTOS, fome: 3, dieta: 8, agua: true, trocar: false, refeicao: 'Jantar', obs: LONGO,
+    pos: { 1: 10, 2: 10, 3: 10, 4: 10 }, feedback: FEEDBACK, recuperacao: 10, cardio: 'Sim, 3 vezes' },
   resumo: { diasComTreino: 2, mediaDiasPorSemana: 0.5, pesoAnterior: 76 },
   atencao: [{ tipo: 'NOTA_ABAIXO', perguntaId: 'fome', limiteVigente: 4, valorObservado: 3 }, { tipo: 'POUCOS_TREINOS', perguntaId: null, limiteVigente: 3, valorObservado: 2 }],
 };
@@ -141,4 +150,42 @@ for (const largura of [390, 1280, 1920]) {
       expect(errosDaPagina).toEqual([]);
     });
   }
+}
+
+for (const largura of [390, 1280, 1920]) {
+  test(`feedbacks dos treinos: gráfico por dia com a média, escala única com a barrinha e o feedback longo por último (${largura}px)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura);
+    const s = secao(page, 'Feedbacks dos treinos durante esse período');
+    await s.scrollIntoViewIfNeeded();
+    // Notas por dia: uma coluna por dia, o número em cima e "Dia N" embaixo; dia sem resposta com "—"; a média ao lado.
+    const grafico = cartao(page, 'De 0 a 10, como você se sentiu pós-treino nos dias abaixo').getByTestId('grafico-dos-dias');
+    await expect(grafico.getByTestId('coluna-do-dia')).toHaveCount(6);
+    await expect(grafico.getByTestId('coluna-do-dia').nth(0)).toContainText('10');
+    await expect(grafico.getByTestId('coluna-do-dia').nth(0)).toContainText('Dia 1');
+    await expect(grafico.getByTestId('coluna-do-dia').nth(4)).toContainText('—');
+    await expect(grafico.getByText('média 10,0 · 4 de 6 dias', { exact: true })).toBeVisible();
+    await expect(grafico).toHaveAccessibleName(/^Dia 1: 10, .*Dia 5: sem resposta, Dia 6: sem resposta\. média 10,0 · 4 de 6 dias\.$/);
+    // O gráfico ocupa a linha inteira da grade.
+    const g = (await s.getByTestId('grade-de-respostas').boundingBox())!;
+    const c = (await cartao(page, 'De 0 a 10, como você se sentiu pós-treino nos dias abaixo').boundingBox())!;
+    expect(Math.abs(c.width - g.width)).toBeLessThan(2);
+    // Escala de resposta única: o número grande e a barrinha de 10 segmentos.
+    const recuperacao = cartao(page, 'De 0 a 10, como foi a recuperação de cada dia?');
+    await expect(recuperacao.getByText('10/10', { exact: true })).toBeVisible();
+    await expect(recuperacao.getByTestId('barra-da-nota').locator(':scope > div')).toHaveCount(10);
+    // O feedback longo depois das objetivas e antes de "Não respondeu", na linha inteira, em tamanho de leitura.
+    const ordem = await s.getByTestId('cartao-de-resposta').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+    expect(ordem).toEqual(['De 0 a 10, como você se sentiu pós-treino nos dias abaixo', 'De 0 a 10, como foi a recuperação de cada dia?', 'Fez o cardio?',
+      'Me diz brevemente um feedback desse mês', 'Sentiu alguma dor?']);
+    const f = (await cartao(page, 'Me diz brevemente um feedback desse mês').boundingBox())!;
+    expect(Math.abs(f.width - g.width)).toBeLessThan(2);
+    const tamanho = await cartao(page, 'Me diz brevemente um feedback desse mês').getByText(FEEDBACK, { exact: true }).evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(tamanho).toBeGreaterThanOrEqual(16);
+    await expect(cartao(page, 'Sentiu alguma dor?').getByText('Não respondeu', { exact: true })).toBeVisible();
+    await expect(s.getByText('5 perguntas', { exact: true })).toBeVisible();
+    if (largura < 768) expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(largura);
+    await capturar(page, `feedbacks-${largura}`);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
 }

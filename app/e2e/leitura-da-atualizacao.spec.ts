@@ -103,7 +103,8 @@ async function conferirLeitura(page: Page, largura: number, quem: 'aluno' | 'tre
   await expect(page.getByText('Escala de 0 a 10')).toHaveCount(0);
   await expect(page.getByText(/de 0 a 10/)).toHaveCount(0);
   // Notas por dia (6 dias): chips "Dia 1 · 8", sem "Dia 1: 8 de 0 a 10" repetido.
-  for (const dia of [1, 2, 3, 4, 5, 6]) await expect(linha('Cansaço em cada dia de treino').getByText(`Dia ${dia} ·`, { exact: true })).toBeVisible();
+  // No treinador, o gráfico de colunas (lote 3 de 15/12): "Dia N" embaixo de cada coluna.
+  for (const dia of [1, 2, 3, 4, 5, 6]) await expect(linha('Cansaço em cada dia de treino').getByText(quem === 'treinador' ? `Dia ${dia}` : `Dia ${dia} ·`, { exact: true })).toBeVisible();
   // Sim/Não no texto normal da resposta (nunca mais fraco que a pergunta); condição não atendida = "Não se aplica".
   const sim = linha('Sentiu dores nos treinos?').getByText('Sim', { exact: true });
   await expect(sim).toBeVisible();
