@@ -3,6 +3,22 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-cobrir-foto-do-aluno",
+    "data": "2026-12-15",
+    "titulo": "O aluno pode cobrir rosto e partes íntimas da foto",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Atualizações",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/atualizacoes",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No \"Ajustar foto\" da atualização, o aluno coloca tarjas sobre o que não quer mostrar; a foto só sai coberta.",
+    "corpo": "Ao enviar as fotos da atualização, o aluno pode cobrir rosto ou partes íntimas antes de enviar.\n\n- No \"Ajustar foto\" ele adiciona tarjas, arrasta e redimensiona.\n- A tarja é pintada na própria imagem, no aparelho dele: a foto sem a tarja não chega ao servidor.\n- Você vê as fotos como o aluno as enviou, já com as tarjas.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-novidades-na-largura-toda",
     "data": "2026-12-15",
     "titulo": "Novidades na largura toda, em grade, com um resumo ao lado",
