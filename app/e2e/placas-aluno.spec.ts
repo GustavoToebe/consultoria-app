@@ -125,6 +125,8 @@ test('série feita em placas volta para kg: Editar mantém placas; desmarcar, kg
   await expect(page.getByLabel('Série 1 feita: 6 placas × 10', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Editar série 1' }).click();
   await expect(placas(page, 1)).toHaveValue('6');
+  // Na edição não há ✓ para desmarcar (14/12): cancela e desmarca pelo ✓ verde do cartão fechado.
+  await page.getByRole('button', { name: 'Cancelar edição da série 1', exact: true }).click();
   // Desmarcar devolve a série ao modo do exercício (kg): a caixa mostra os 30 kg gravados.
   await marcar(page, 1).click();
   await expect(marcar(page, 1)).not.toBeChecked();
