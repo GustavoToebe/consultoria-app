@@ -85,6 +85,10 @@ for (const largura of [1280, 390]) {
     await expect(barra.getByRole('button', { name: 'Limpar seleção' })).toBeVisible();
     await expect(barra.getByRole('button', { name: 'Selecionar todas desta página' })).toBeVisible();
     expect(await nomesDasAcoesDoLote(page)).toEqual(['Registrar pagamento (2)', 'Gerar links', 'Lembrar no WhatsApp', 'Renegociar', 'Exportar', 'Cancelar']);
+    // Empilhada no celular, as ações vêm logo abaixo dos links (antes, um vão de ~200 px entre eles).
+    const ultimoLink = (await barra.getByRole('button', { name: 'Selecionar todas desta página' }).boundingBox())!;
+    const principal = (await barra.getByRole('button', { name: 'Registrar pagamento (2)' }).boundingBox())!;
+    expect(principal.y - (ultimoLink.y + ultimoLink.height)).toBeLessThan(40);
 
     // A linha marcada ganha a borda da cor de ação e o fundo suave; a não marcada fica sem.
     const marcada = await bordaDaLinha(caixaDaBruna);
@@ -346,6 +350,56 @@ for (const { nome, preferencias } of TEMAS) for (const largura of [1280, 390]) {
     await expect(barraDeSelecao(page).getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
     await semRolagemHorizontal(page);
     await page.screenshot({ path: `${CAPTURAS}/${nome}-selecao-${largura}.png`, fullPage: true });
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+for (const { nome, preferencias } of [
+  { nome: 'claro', preferencias: { tema: 'CLARO' } },
+  { nome: 'escuro', preferencias: { tema: 'ESCURO' } },
+  { nome: 'areia', preferencias: { tema: 'AREIA' } },
+] as const) {
+  test(`390px no tema ${nome}: a compacta sem corte (contagem e ações dentro dela e da janela) e o valor do cartão numa linha`, async ({ page }) => {
+    const janela = { width: 390, height: 700 };
+    await page.setViewportSize(janela);
+    await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify(p)), [TREINADOR.id, preferencias] as const);
+    const muitas = Array.from({ length: 25 }, (_, i) => cobranca(10 + i, `Aluno Ficticio ${String(i + 1).padStart(2, '0')}`));
+    const { errosDaPagina } = await abrir(page, estadoFinanceiro({ cobrancas: muitas }));
+    await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 01/ }).click();
+    await page.getByRole('checkbox', { name: /^Selecionar cobrança de Aluno Ficticio 13/ }).scrollIntoViewIfNeeded();
+    const flutuante = page.getByRole('group', { name: 'Cobranças selecionadas' }).nth(1);
+    await expect(flutuante.getByRole('button', { name: 'Registrar pagamento (1)' })).toBeVisible();
+    const caixa = (await flutuante.boundingBox())!;
+    // A contagem continua à vista (não encolhe até sumir).
+    const contagem = (await flutuante.getByText(/^1 selecionada/).boundingBox())!;
+    expect(contagem.width).toBeGreaterThan(60);
+    // Nenhum botão passa da borda da barra nem da janela.
+    for (const botao of await flutuante.getByRole('button').all()) {
+      const b = (await botao.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(caixa.x - 0.5);
+      expect(b.x + b.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
+      expect(b.x + b.width).toBeLessThanOrEqual(janela.width);
+      expect(b.y + b.height).toBeLessThanOrEqual(caixa.y + caixa.height + 0.5);
+    }
+    // O valor de cada cartão fica numa linha só (antes a caixa e o ⋯ o quebravam em "R$ 150,0 / 0").
+    const linhasDoValor = await page.evaluate(() => {
+      const valor = 'R$\u00a0150,00';
+      const linhas: number[] = [];
+      const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let no = andar.nextNode(); no; no = andar.nextNode()) {
+        const i = no.textContent?.indexOf(valor) ?? -1;
+        if (i < 0 || !(no.parentElement?.closest('[role="list"]'))) continue;
+        const r = document.createRange();
+        r.setStart(no, i);
+        r.setEnd(no, i + valor.length);
+        linhas.push(new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size);
+      }
+      return linhas;
+    });
+    expect(linhasDoValor.length).toBeGreaterThanOrEqual(25);
+    expect(linhasDoValor.every((n) => n === 1)).toBe(true);
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${CAPTURAS}/estreita-${nome}-390.png` });
     expect(errosDaPagina).toEqual([]);
   });
 }
