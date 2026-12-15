@@ -115,18 +115,30 @@ export function InterruptorDaPesquisa({ r, descricao }: { r: RascunhoDaSatisfaca
   );
 }
 
-/** Um interruptor por área (os nomes vêm do servidor), com o fio entre as linhas; `solta`: sem lista em volta, recolhe o respiro. */
-export function AreasDaPesquisa({ r, solta }: { r: RascunhoDaSatisfacao; solta?: boolean }) {
+/**
+ * Um interruptor por área (os nomes vêm do servidor), com o fio entre as linhas; `solta`: sem lista em volta, recolhe o respiro.
+ * `colunas={2}` (passo 1 do passo a passo, 15/12): duas por linha, na ordem do servidor, a última sozinha na metade esquerda.
+ */
+export function AreasDaPesquisa({ r, solta, colunas = 1 }: { r: RascunhoDaSatisfacao; solta?: boolean; colunas?: 1 | 2 }) {
   const { cores } = useTema();
   const { areas } = r.dados;
+  const linhas = Array.from({ length: Math.ceil(areas.length / colunas) }, (_, i) => areas.slice(i * colunas, (i + 1) * colunas));
   return (
     <View style={solta ? estilos.lista : null}>
-      {areas.map((a, i) => (
-        <View key={a.codigo} style={i < areas.length - 1 ? [estilos.linha, { borderBottomColor: cores.divisor }] : null}>
-          <LinhaDeConfiguracao nome={a.nome ?? a.codigo} forma="interruptor">
-            <Switch checked={r.ativas[a.codigo] ?? a.ativa} onCheckedChange={(v) => r.mudarArea(a.codigo, v)} disabled={!r.podeAlterar}
-              accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={r.motivo ?? undefined} />
-          </LinhaDeConfiguracao>
+      {linhas.map((linha, i) => (
+        <View key={linha[0].codigo} style={[colunas > 1 ? estilos.emColunas : null, i < linhas.length - 1 ? [estilos.linha, { borderBottomColor: cores.divisor }] : null]}>
+          {Array.from({ length: colunas }, (_, j) => {
+            const a = linha[j];
+            if (!a) return <View key={`vazio-${j}`} style={estilos.celula} />;
+            return (
+              <View key={a.codigo} style={colunas > 1 ? estilos.celula : null}>
+                <LinhaDeConfiguracao nome={a.nome ?? a.codigo} forma="interruptor">
+                  <Switch checked={r.ativas[a.codigo] ?? a.ativa} onCheckedChange={(v) => r.mudarArea(a.codigo, v)} disabled={!r.podeAlterar}
+                    accessibilityLabel={`Avaliar ${a.nome ?? a.codigo}`} accessibilityHint={r.motivo ?? undefined} />
+                </LinhaDeConfiguracao>
+              </View>
+            );
+          })}
         </View>
       ))}
     </View>
@@ -217,6 +229,8 @@ const estilos = StyleSheet.create({
   // O respiro da primeira e da última linha soma com o do cartão (como a `SecaoDeConfiguracao`).
   lista: { marginVertical: -espaco(1) },
   linha: { borderBottomWidth: 1 },
+  emColunas: { flexDirection: 'row', gap: espaco(3) },
+  celula: { flex: 1, minWidth: 0 },
   titulo: { gap: 2, paddingTop: espaco(2), paddingBottom: espaco(0.5) },
   barra: { paddingTop: espaco(2), gap: espaco(1) },
   status: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },

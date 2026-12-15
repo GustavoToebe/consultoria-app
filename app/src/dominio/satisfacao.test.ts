@@ -5,6 +5,7 @@ import {
   textoDaMedia, textoDaTaxa, textoDoNps, rotuloDaFaixaDoNps, textoDoPedido, lerEnderecoDaSatisfacao, PERIODO_PADRAO,
   estadoDaTelaDeSatisfacao, passosDaSatisfacao, textoDaPesquisaSalva, linhasDaPreviaDoPedido, motivoDeEnviarOPedido,
   motivoDeQuemPede, MOTIVO_DA_TRAVA, MOTIVO_SEM_PERMISSAO, motivoDeAlterarConfiguracao, MOTIVO_DA_TRAVA_NA_CONFIGURACAO, ligarNaoEnvia, LIGAR_NAO_ENVIA,
+  arranjoDoPassoAPasso, COMO_FUNCIONA_A_SATISFACAO, PASSOS_LADO_A_LADO_A_PARTIR_DE, PREVIA_MAXIMA, PREVIA_MINIMA, textoDoSalvoNoPasso,
 } from './satisfacao';
 
 const AREAS: AreaDaPergunta[] = [
@@ -183,6 +184,37 @@ describe('passo a passo da tela do treinador (14/12)', () => {
     expect(textoDaPesquisaSalva({ ligada: false, versao: null })).toMatch(/Ainda não salva/);
     expect(textoDaPesquisaSalva({ ligada: false, versao: 2 })).toBe('Tudo salvo. A pesquisa está desligada.');
     expect(textoDaPesquisaSalva({ ligada: true, versao: 2 })).toBe('Tudo salvo');
+  });
+
+  it('o passo 2 diz "Salvo" só depois de salvar (ligada ou não); nunca salva, o que falta', () => {
+    expect(textoDoSalvoNoPasso({ ligada: false, versao: null })).toMatch(/Ainda não salva/);
+    expect(textoDoSalvoNoPasso({ ligada: false, versao: 2 })).toBe('Salvo');
+    expect(textoDoSalvoNoPasso({ ligada: true, versao: 2 })).toBe('Salvo');
+  });
+
+  it('arranjo do passo a passo: uma coluna no celular, prévia ao lado e passos empilhados até ~1500, lado a lado depois', () => {
+    expect(arranjoDoPassoAPasso(358)).toMatchObject({ emColunas: false, passosLadoALado: false, areasEmDuasColunas: false });
+    // 1280 e 1366 (menu aberto ou recolhido): prévia de 380 ao lado, passos empilhados com as áreas em 2 colunas.
+    for (const area of [992, 1078, 1270]) {
+      const a = arranjoDoPassoAPasso(area);
+      expect(a).toMatchObject({ emColunas: true, larguraDaPrevia: PREVIA_MINIMA, passosLadoALado: false, areasEmDuasColunas: true });
+      expect(a.larguraDosPassos + a.larguraDaPrevia + 24).toBe(area);
+    }
+    // 1920, 2560 e 3440: os três lado a lado, com as áreas em 2 colunas no passo 1; a prévia cresce até 720.
+    for (const area of [1624, 2264, 3088]) {
+      expect(arranjoDoPassoAPasso(area)).toMatchObject({ emColunas: true, passosLadoALado: true, areasEmDuasColunas: true });
+    }
+    expect(arranjoDoPassoAPasso(3088).larguraDaPrevia).toBe(PREVIA_MAXIMA);
+    expect(arranjoDoPassoAPasso(2264).larguraDaPrevia).toBe(560);
+    // Na quebra, o passo 1 ainda cabe as áreas em 2 colunas.
+    const quebra = PASSOS_LADO_A_LADO_A_PARTIR_DE + 24 + PREVIA_MINIMA;
+    expect(arranjoDoPassoAPasso(quebra)).toMatchObject({ passosLadoALado: true, areasEmDuasColunas: true });
+    expect(arranjoDoPassoAPasso(quebra - 1).passosLadoALado).toBe(false);
+  });
+
+  it('"Como funciona" tem a linha de quem vê as respostas como item da lista', () => {
+    expect(COMO_FUNCIONA_A_SATISFACAO).toHaveLength(6);
+    expect(COMO_FUNCIONA_A_SATISFACAO[5]).toMatch(/nome do aluno/);
   });
 
   it('o diálogo do pedido diz quem recebe e quem fica de fora; com ninguém para receber, "Enviar" não vale', () => {

@@ -251,17 +251,68 @@ export const motivoDeAlterarConfiguracao = ({ podeAlterar, soAlunosProprios }: {
 
 export const ROTULO_DO_PASSO: Record<EstadoDoPasso, string> = { feito: 'Feito', atual: 'Agora', pendente: 'Depois' };
 
-/** "Como funciona" do passo a passo, uma ideia por item (ícones na tela, `comIcones`). */
+/**
+ * "Como funciona" do passo a passo, uma ideia por item (ícones na tela, `comIcones`). A última (quem vê o quê) é de
+ * privacidade e a 4.20 a deixaria corrida; entrou na lista com ícone a pedido do Gustavo (15/12), para não ficar solta.
+ */
 export const COMO_FUNCIONA_A_SATISFACAO = [
   'Ligar a pesquisa não envia nada. O aluno só recebe o convite quando você toca em “Pedir avaliação”.',
   'O convite vai a todos os alunos ativos com o app: um cartão no Início e um aviso no celular de quem ligou as notificações. Não vai por e-mail.',
   'O convite vale 14 dias e o aluno pode adiar por 3 dias. Quem foi convidado nos últimos 30 dias não recebe outro.',
   'O aluno dá uma nota de 0 a 10 à consultoria e a cada área ligada, ou marca “Não se aplica”.',
   'Ao ligar, nasce a regra “Avaliação baixa”: nota geral até 6 ou problema relatado entram em “Precisam de atenção”.',
+  'As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.',
 ] as const;
 
-/** Quem vê o quê (privacidade: fica em texto corrido, fora da lista). */
-export const RESPOSTAS_IDENTIFICADAS = 'As respostas chegam com o nome do aluno. O telefone só aparece se ele autorizou o contato.';
+/** O que o passo 2 diz do salvamento sem pendência: "Salvo" (com o ✓) só depois de salvar; nunca salva, o que falta. */
+export const textoDoSalvoNoPasso = ({ ligada, versao }: { ligada: boolean; versao: number | null }): string =>
+  versao === null ? textoDaPesquisaSalva({ ligada, versao }) : 'Salvo';
+
+/** Vão entre as colunas do passo a passo (passos e prévia) e entre os três passos lado a lado. */
+export const VAO_DO_PASSO_A_PASSO = 24;
+export const VAO_DOS_PASSOS = 16;
+/** A prévia é de celular: um quarto da área, entre 380 e 720 (o resto vai aos passos, regra "sem faixa vazia"). */
+export const PREVIA_MINIMA = 380;
+export const PREVIA_MAXIMA = 720;
+/** Abaixo disto de área, uma coluna só (celular e tablet estreito). */
+export const AREA_DO_PASSO_A_PASSO_EM_COLUNAS = 900;
+/** A coluna dos passos põe os três lado a lado a partir disto (~1920 com o menu aberto; em 1366 empilham). */
+export const PASSOS_LADO_A_LADO_A_PARTIR_DE = 1140;
+/** Peso do passo 1 lado a lado (os 5 interruptores em 2 colunas pedem mais largura que o texto dos passos 2 e 3). */
+export const PESO_DO_PASSO_1 = 1.5;
+/** O conteúdo do passo 1 põe as áreas em 2 colunas a partir disto (cada interruptor com o nome numa linha). */
+export const AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE = 420;
+/** Recuo do cartão (os dois lados), o marcador com o vão (empilhado) e o recuo do passo (lado a lado). */
+const FOLGA_DO_CARTAO = 44;
+const MARCADOR_COM_VAO = 48;
+const RECUO_DO_PASSO = 16;
+
+export interface ArranjoDoPassoAPasso {
+  /** Passos (com "Como funciona") e prévia lado a lado; senão, uma coluna só. */
+  emColunas: boolean;
+  larguraDaPrevia: number;
+  larguraDosPassos: number;
+  /** Os três passos lado a lado, ligados pela linha de progresso; senão, um embaixo do outro. */
+  passosLadoALado: boolean;
+  areasEmDuasColunas: boolean;
+}
+
+/**
+ * Arranjo do passo a passo (15/12) pela largura útil da área da `Tela` (nunca a janela). A prévia leva um quarto da área
+ * (380 a 720) e os passos o resto; os passos ficam lado a lado quando a coluna deles cabe três passos com o passo 1 largo o
+ * bastante para as áreas em 2 colunas.
+ */
+export function arranjoDoPassoAPasso(area: number): ArranjoDoPassoAPasso {
+  const emColunas = area >= AREA_DO_PASSO_A_PASSO_EM_COLUNAS;
+  const larguraDaPrevia = emColunas ? Math.min(PREVIA_MAXIMA, Math.max(PREVIA_MINIMA, Math.round((area - VAO_DO_PASSO_A_PASSO) / 4))) : area;
+  const larguraDosPassos = emColunas ? area - VAO_DO_PASSO_A_PASSO - larguraDaPrevia : area;
+  const passosLadoALado = emColunas && larguraDosPassos >= PASSOS_LADO_A_LADO_A_PARTIR_DE;
+  const interno = larguraDosPassos - FOLGA_DO_CARTAO;
+  const conteudoDoPasso1 = passosLadoALado
+    ? ((interno - 2 * VAO_DOS_PASSOS) * PESO_DO_PASSO_1) / (PESO_DO_PASSO_1 + 2) - 2 * RECUO_DO_PASSO
+    : interno - MARCADOR_COM_VAO;
+  return { emColunas, larguraDaPrevia, larguraDosPassos, passosLadoALado, areasEmDuasColunas: conteudoDoPasso1 >= AREAS_EM_DUAS_COLUNAS_A_PARTIR_DE };
+}
 
 /** O passo 2 (pedido do Gustavo, 14/12): ligar não convida ninguém. */
 export const LIGAR_NAO_ENVIA = 'Ligar deixa a pesquisa pronta; ninguém recebe convite até você clicar em “Pedir avaliação”.';
