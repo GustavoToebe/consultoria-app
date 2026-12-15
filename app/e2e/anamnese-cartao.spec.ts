@@ -81,10 +81,13 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
   await expect(enviar).toHaveAttribute('aria-disabled', 'true');
   const dispensarAtual = page.getByRole('button', { name: 'Dispensar a atual' });
   await expect(dispensarAtual).toBeVisible();
+  // CENTRALIZADO: os dois botões no meio do bloco do título com a descrição (2 px). Na ficha de hoje o cartão só tem largura
+  // para isso a 3440; mais estreito (1280 a 2560), as ações do cabeçalho do `Cartao` quebram para baixo do título.
   const titulo = await caixa(page.getByRole('heading', { name: 'Anamnese', exact: true }));
-  const botaoEnviar = await caixa(enviar);
-  expect(Math.abs(centroY(botaoEnviar) - centroY(await caixa(dispensarAtual)))).toBeLessThanOrEqual(2);
-  expect(botaoEnviar.y).toBeLessThan(titulo.y + titulo.height + 40);
+  const descricao = await caixa(page.getByText('Questionário inicial que o aluno responde no app ou por um link, sem entrar.', { exact: false }));
+  const meioDoBloco = (titulo.y + descricao.y + descricao.height) / 2;
+  expect(Math.abs(centroY(await caixa(enviar)) - meioDoBloco)).toBeLessThanOrEqual(2);
+  expect(Math.abs(centroY(await caixa(dispensarAtual)) - meioDoBloco)).toBeLessThanOrEqual(2);
 
   // A linha: selo âmbar "Aguardando o aluno" centralizado com o bloco do nome (2 px), ações e seta na mesma linha, dentro dela.
   await expect(linha.getByRole('button', { name: /^Anamnese Saraiva Team, Enviada em 05\/12\/2026 · há \d+ dias · v1/ })).toBeVisible();
@@ -135,11 +138,6 @@ test('"Dispensar a atual" pede a confirmação com o motivo e dispensa a aguarda
     [`GET /alunos/${ALUNO_ID}/anamneses`]: (_p, r) => json(r, dispensada ? [{ ...LISTA[0], situacao: 'DISPENSADA', dispensadaEm: '2026-12-15T12:00:00Z' }, ...LISTA.slice(1)] : LISTA),
     [`POST /anamneses/${PENDENTE}/dispensar`]: (_p, r) => { dispensada = true; return json(r, DISPENSADO); },
   });
-  // CENTRALIZADO: "Enviar anamnese" no meio do bloco do título com a descrição (2 px), a 1280 px.
-  const titulo = await caixa(page.getByRole('heading', { name: 'Anamnese', exact: true }));
-  const descricao = await caixa(page.getByText('Questionário inicial que o aluno responde no app ou por um link, sem entrar.', { exact: false }));
-  const meioDoBloco = (titulo.y + descricao.y + descricao.height) / 2;
-  expect(Math.abs(centroY(await caixa(page.getByRole('button', { name: 'Enviar anamnese', exact: true }))) - meioDoBloco)).toBeLessThanOrEqual(2);
   await page.getByRole('button', { name: 'Dispensar a atual' }).click();
   const painel = page.getByRole('alertdialog');
   await expect(painel.getByText('Dispensar esta anamnese?')).toBeVisible();
