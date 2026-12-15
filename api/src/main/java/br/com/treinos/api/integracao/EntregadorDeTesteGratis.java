@@ -26,8 +26,8 @@ import java.util.UUID;
  *
  * <ul>
  *   <li><b>201 e 200</b>: adota o {@code contratacaoId} na linha local de direitos (atômico, só se ela ainda não tem vínculo) e, com
- *   {@code testeJaUsado}, grava o {@code vigenteAte} de ontem que a Central informou: o teste local já nasce encerrado e o
- *   administrador cai na tela de assinatura. Se o PUT de direitos ou a sincronização chegaram antes, já está adotado.</li>
+ *   {@code testeJaUsado}, grava o {@code vigenteAte} de ontem que a Central informou e marca {@code teste_ja_usado} (V158): o teste
+ *   local já nasce encerrado e o administrador cai na tela de assinatura, com o aviso de teste já usado ({@code GET /eu}). Se o PUT de direitos ou a sincronização chegaram antes, já está adotado.</li>
  *   <li><b>5xx, 401, 408, 429, timeout e rede</b>: repete com espera crescente (1, 5, 15 e depois 60 min) por pelo menos 7 dias
  *   ({@link #MAXIMO_DE_TENTATIVAS}; a Central aceita {@code cadastradoEm} antigo); passado disso é falha terminal com alerta.
  *   Falha nossa (banco, JSON) também conta como tentativa: nunca reenvia para sempre.</li>
@@ -154,6 +154,10 @@ public class EntregadorDeTesteGratis {
                     // Falso se outra instância já encerrou o item: sem alerta duplicado nem FALHOU sobre ENTREGUE.
                     return repositorio.falharSaida(item.id(), item.consultoriaId(), "CONTRATACAO_DIVERGENTE");
                 }
+            }
+            if (jaUsado) {
+                // Também quando o vínculo chegou antes pelo webhook: o aviso "teste já usado" do app só vem desta resposta.
+                contas.marcarTesteJaUsado(item.consultoriaId(), contratacaoId);
             }
             repositorio.concluirSaida(item.id(), item.consultoriaId());
             return false;

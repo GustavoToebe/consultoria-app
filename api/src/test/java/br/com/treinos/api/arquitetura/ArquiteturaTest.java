@@ -186,7 +186,9 @@ class ArquiteturaTest {
             // com o CPF do responsável conferido; limite por IP e por código nos erros de CPF (LimiteTentativas); 503 com a chave desligada.
             "ContratoPublicoController",
             // Lista de espera da landing (V138): sem login nem cookie, CORS só do www, Turnstile do www, limite por IP e por e-mail.
-            "ListaDeEsperaController");
+            "ListaDeEsperaController",
+            // CEP do passo Endereço do cadastro de treinador (15/12): sem login, CEP no corpo, limite por IP, 404 com o cadastro fechado.
+            "CepDoCadastroController");
 
     @BeforeAll
     static void importar() {

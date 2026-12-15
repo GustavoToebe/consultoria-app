@@ -374,7 +374,8 @@ public class AuthService {
     /** O estado de "entra só para assinar" (teste encerrado do Administrador); nulo para quem está liberado. */
     private EuResponse.BloqueioResumo bloqueio(Usuario usuario) {
         var decisao = acesso.decidir(usuario);
-        return decisao.soAssinatura() ? new EuResponse.BloqueioResumo(decisao.bloqueio()) : null;
+        return decisao.soAssinatura()
+                ? new EuResponse.BloqueioResumo(decisao.bloqueio(), acesso.testeJaUsado(usuario.getConsultoriaId())) : null;
     }
 
     private EuResponse.PerfilResumo perfilResumo(Usuario usuario) {

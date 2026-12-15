@@ -320,7 +320,7 @@ class VariasContasPorEmailIntegrationTest extends AbstractIntegrationTest {
         int antes = ApiDeTeste.mensagensDeCadastro(email).size();
 
         mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("nomeConsultoria", "Outra Consultoria", "nome", "Treinador Teste", "email", email))))
+                        .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Outra Consultoria", "Treinador Teste", email))))
                 .andExpect(status().isAccepted());
 
         // A resposta é o mesmo 202, mas nada é gravado nem enviado: o e-mail já é treinador (a decisão é síncrona, antes do envio).

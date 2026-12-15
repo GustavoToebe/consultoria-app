@@ -193,9 +193,25 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         var saida = saida(conta.consultoria());
         assertThat(saida.get("situacao")).isEqualTo("PENDENTE");
         JsonNode pedido = json.readTree((String) saida.get("corpo"));
-        // O corpo do 6.8 e nada além dele.
+        // O corpo do 6.8 estendido e nada além dele: sem complemento (opcional e vazio no pedido).
         assertThat(pedido.propertyNames()).containsExactlyInAnyOrder("idExterno", "adminNome", "adminEmail", "nomeInstancia",
-                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm");
+                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm", "whatsapp", "tipoPessoa", "documento",
+                "nomeCobranca", "cep", "logradouro", "numero", "bairro", "cidade", "uf");
+        assertThat(pedido.path("whatsapp").asString()).isEqualTo("(45) 99999-8888");
+        assertThat(pedido.path("tipoPessoa").asString()).isEqualTo("PF");
+        // CPF só com os dígitos, como a Central recebe.
+        assertThat(pedido.path("documento").asString()).matches("\\d{11}");
+        // Sem nome de cobrança, vai o "Seu nome" (o do administrador, contato principal).
+        assertThat(pedido.path("nomeCobranca").asString()).isEqualTo("Treinador Teste");
+        assertThat(pedido.path("cep").asString()).isEqualTo("85800-000");
+        assertThat(pedido.path("logradouro").asString()).isEqualTo("Rua Fictícia");
+        assertThat(pedido.path("numero").asString()).isEqualTo("100");
+        assertThat(pedido.path("bairro").asString()).isEqualTo("Centro");
+        assertThat(pedido.path("cidade").asString()).isEqualTo("Cascavel");
+        assertThat(pedido.path("uf").asString()).isEqualTo("PR");
+        // Os dados de cobrança saíram com o pedido confirmado: só ficam no corpo congelado da saída.
+        assertThat(jdbc.queryForObject("select count(*) from cadastro_pendente where lower(email) = ?", Integer.class, conta.email()))
+                .isZero();
         assertThat(pedido.path("idExterno").asString()).isEqualTo(conta.consultoria().toString());
         assertThat(pedido.path("adminEmail").asString()).isEqualTo(conta.email());
         assertThat(pedido.path("adminNome").asString()).isEqualTo("Treinador Teste");
@@ -216,13 +232,13 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         int antes = ApiDeTeste.mensagensDeCadastro(email).size();
         mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria " + email, "nome", "Treinador Teste", "email", email))))
+                .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria " + email, "Treinador Teste", email))))
                 .andReturn();
         EnviadorDeEmail.Mensagem mensagem = ApiDeTeste.aguardarMensagemDeCadastro(email, antes);
         // O campo é o proxy transacional (registrar é MANDATORY): chamá-lo sem transação, para armar o stub, estoura e deixa o Mockito
         // com um stub pela metade que vaza para o teste seguinte da mesma JVM. O stub vai no alvo, o spy de verdade.
         TesteGratisNoCadastro alvo = AopTestUtils.getUltimateTargetObject(registro);
-        doThrow(new IllegalStateException("falha de teste")).when(alvo).registrar(any(), any(), any(), any());
+        doThrow(new IllegalStateException("falha de teste")).when(alvo).registrar(any(), any(), any(), any(), any());
         try {
             int status;
             try {
@@ -350,8 +366,100 @@ class TesteGratisNoCadastroIntegrationTest extends AbstractIntegrationTest {
         assertThat(decisao.liberado()).isFalse();
         assertThat(decisao.bloqueio()).isEqualTo(AcessoPorDireitos.TESTE_ENCERRADO);
         // O administrador (já logado) cai na tela de assinatura: o /eu traz o motivo do bloqueio.
-        assertThat(api.get("/eu", conta.login(), 200).path("bloqueio").path("motivo").asString()).isEqualTo("TESTE_ENCERRADO");
+        JsonNode bloqueio = api.get("/eu", conta.login(), 200).path("bloqueio");
+        assertThat(bloqueio.path("motivo").asString()).isEqualTo("TESTE_ENCERRADO");
+        // E sabe que é o teste já usado (o aviso próprio), não o fim de um teste que ele aproveitou.
+        assertThat(bloqueio.path("testeJaUsado").asBoolean(false)).isTrue();
+        assertThat(contas.testeJaUsado(conta.consultoria())).isTrue();
         assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("ENTREGUE");
+    }
+
+    @Test
+    void testeQueAcabouSemTerSidoUsadoAntesNaoTrazOAvisoDeJaUsado() throws Exception {
+        Conta conta = cadastrar();
+        entregador.entregar();
+        assertThat(contas.testeJaUsado(conta.consultoria())).isFalse();
+        // O fim normal do teste: o mesmo bloqueio, sem o aviso de já usado.
+        jdbc.update("update direitos_locais set vigente_ate = ? where consultoria_id = ?",
+                java.sql.Date.valueOf(LocalDate.now(Fuso.BRASILIA).minusDays(1)), conta.consultoria());
+        JsonNode bloqueio = api.get("/eu", conta.login(), 200).path("bloqueio");
+        assertThat(bloqueio.path("motivo").asString()).isEqualTo("TESTE_ENCERRADO");
+        assertThat(bloqueio.path("testeJaUsado").isBoolean()).isTrue();
+        assertThat(bloqueio.path("testeJaUsado").asBoolean(true)).isFalse();
+    }
+
+    @Test
+    void testeJaUsadoMarcaMesmoComOVinculoJaAdotadoPeloWebhook() throws Exception {
+        Conta conta = cadastrar();
+        UUID contratacao = CENTRAL.contratacoes.computeIfAbsent(conta.consultoria().toString(), k -> UUID.randomUUID());
+        // O PUT de direitos chegou antes da resposta do 6.8 e já gravou o vínculo.
+        jdbc.update("update direitos_locais set contratacao_id = ? where consultoria_id = ?", contratacao, conta.consultoria());
+        CENTRAL.regra.set(p -> new CentralFalsa.Resposta(201, "{\"contratacaoId\":\"" + contratacao
+                + "\",\"versaoDireitos\":1,\"vigenteAte\":\"" + LocalDate.now(Fuso.BRASILIA).minusDays(1) + "\",\"testeJaUsado\":true}"));
+
+        entregador.entregar();
+
+        assertThat(contas.testeJaUsado(conta.consultoria())).isTrue();
+        assertThat(saida(conta.consultoria()).get("situacao")).isEqualTo("ENTREGUE");
+    }
+
+    @Test
+    void pessoaJuridicaLevaCnpjAlfanumericoRazaoSocialEComplemento() throws Exception {
+        String email = ApiDeTeste.emailUnico("teste-gratis-pj");
+        Map<String, Object> corpo = ApiDeTeste.pedidoDeCadastro("Consultoria " + email, "Treinador Teste", email);
+        corpo.put("tipoPessoa", "PJ");
+        corpo.put("documento", "12.abc.345/01de-35");
+        corpo.put("nomeCobranca", "  Consultoria Fictícia Ltda  ");
+        corpo.put("complemento", " Sala 2 ");
+        corpo.put("whatsapp", "45999998888");
+        corpo.put("cep", "85800000");
+        corpo.put("uf", "pr");
+        UUID consultoria = confirmarCadastro(email, corpo);
+
+        JsonNode pedido = json.readTree((String) saida(consultoria).get("corpo"));
+        assertThat(pedido.path("tipoPessoa").asString()).isEqualTo("PJ");
+        assertThat(pedido.path("documento").asString()).isEqualTo("12ABC34501DE35");
+        assertThat(pedido.path("nomeCobranca").asString()).isEqualTo("Consultoria Fictícia Ltda");
+        assertThat(pedido.path("complemento").asString()).isEqualTo("Sala 2");
+        assertThat(pedido.path("whatsapp").asString()).isEqualTo("(45) 99999-8888");
+        assertThat(pedido.path("cep").asString()).isEqualTo("85800-000");
+        assertThat(pedido.path("uf").asString()).isEqualTo("PR");
+        // O nome de cobrança não troca o administrador: o contato continua sendo o "Seu nome".
+        assertThat(pedido.path("adminNome").asString()).isEqualTo("Treinador Teste");
+    }
+
+    @Test
+    void pedidoGravadoSemOsDadosDeCobrancaVaiSemOsOpcionais() throws Exception {
+        // Pedido gravado pela versão anterior (blue-green): a coluna da V158 fica nula.
+        String email = ApiDeTeste.emailUnico("teste-gratis-antigo");
+        String codigo = br.com.treinos.api.security.OpaqueTokenGenerator.gerar();
+        jdbc.update("insert into cadastro_pendente(id, email, nome_consultoria, nome, codigo_hash, expira_em) "
+                        + "values (?, ?, ?, ?, ?, now() + interval '1 hour')", UUID.randomUUID(), email, "Consultoria " + email,
+                "Treinador Teste", br.com.treinos.api.security.OpaqueTokenGenerator.hash(codigo));
+        JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
+                        .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                .andReturn().getResponse().getContentAsString());
+        UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
+
+        JsonNode pedido = json.readTree((String) saida(consultoria).get("corpo"));
+        assertThat(pedido.propertyNames()).containsExactlyInAnyOrder("idExterno", "adminNome", "adminEmail", "nomeInstancia",
+                "slugInstancia", "cadastradoEm", "termosVersao", "termosAceitosEm");
+    }
+
+    /** Pede o cadastro com {@code corpo}, confirma pelo link e devolve a consultoria criada. */
+    private UUID confirmarCadastro(String email, Map<String, Object> corpo) throws Exception {
+        int antes = ApiDeTeste.mensagensDeCadastro(email).size();
+        mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo))).andReturn();
+        String codigo = ApiDeTeste.codigoDoCadastro(ApiDeTeste.aguardarMensagemDeCadastro(email, antes));
+        JsonNode login = json.readTree(mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador/confirmar")
+                        .header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA))))
+                .andReturn().getResponse().getContentAsString());
+        return jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
+                login.path("usuario").path("id").asString());
     }
 
     @Test

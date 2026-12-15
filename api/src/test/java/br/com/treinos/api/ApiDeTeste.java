@@ -76,7 +76,7 @@ public final class ApiDeTeste {
      */
     public JsonNode cadastrarTreinador(String email) throws Exception {
         int antes = mensagensDeCadastro(email).size();
-        String pedido = json.writeValueAsString(new PedidoDeCadastro("Consultoria " + email, "Treinador Teste", email));
+        String pedido = json.writeValueAsString(pedidoDeCadastro("Consultoria " + email, "Treinador Teste", email));
         mvc.perform(MockMvcRequestBuilders.post("/auth/cadastro-treinador")
                         .header("X-Treinos-Cliente", "nativo")
                         .contentType(MediaType.APPLICATION_JSON).content(pedido))
@@ -387,7 +387,25 @@ public final class ApiDeTeste {
         return "Bearer " + login.get("accessToken").asString();
     }
 
-    private record PedidoDeCadastro(String nomeConsultoria, String nome, String email) {
+    /**
+     * Corpo válido de {@code POST /auth/cadastro-treinador} com os dados de cobrança fictícios (pessoa física, sem complemento nem
+     * nome de cobrança, que são opcionais). Mapa mutável: o teste troca ou tira um campo para conferir a validação.
+     */
+    public static Map<String, Object> pedidoDeCadastro(String nomeConsultoria, String nome, String email) {
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("nomeConsultoria", nomeConsultoria);
+        corpo.put("nome", nome);
+        corpo.put("email", email);
+        corpo.put("whatsapp", "(45) 99999-8888");
+        corpo.put("tipoPessoa", "PF");
+        corpo.put("documento", Documentos.cpf());
+        corpo.put("cep", "85800-000");
+        corpo.put("logradouro", "Rua Fictícia");
+        corpo.put("numero", "100");
+        corpo.put("bairro", "Centro");
+        corpo.put("cidade", "Cascavel");
+        corpo.put("uf", "PR");
+        return corpo;
     }
 
     private record ConfirmacaoDeCadastro(String codigo, String senha) {
