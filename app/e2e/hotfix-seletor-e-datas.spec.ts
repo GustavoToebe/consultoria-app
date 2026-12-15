@@ -30,11 +30,9 @@ async function medirSeletor(page: Page) {
   const [trilha, kg, emPlacas, titulo] = await Promise.all([caixa(grupo), caixa(grupo.getByRole('radio', { name: 'kg' })), caixa(grupo.getByRole('radio', { name: 'Placas' })), caixa(tituloDasSeries(page))]);
   expect.soft(Math.abs(kg.y - emPlacas.y), 'as duas opções na mesma linha').toBeLessThanOrEqual(1);
   expect.soft(emPlacas.x, '"Placas" à direita de "kg"').toBeGreaterThan(kg.x + kg.width - 1);
-  // Cabendo, o segmento fica na linha do título, à direita dele; em 360/390 o título + segmento + Histórico passam da largura e o
-  // grupo desce, encostado à direita, logo abaixo do título (a faixa é a mesma, de uma ou duas linhas).
-  const aoLado = trilha.x >= titulo.x + titulo.width - 1 && Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)) <= 12;
-  const embaixo = trilha.y >= titulo.y + titulo.height - 1 && trilha.y - (titulo.y + titulo.height) <= 12;
-  expect.soft(aoLado || embaixo, `na faixa do título das séries (ao lado ${aoLado}, embaixo ${embaixo})`).toBe(true);
+  // 15/12: o segmento fica na linha do título, à direita dele, em 360 e 390 px também (o Histórico vira só o ícone no celular).
+  expect.soft(Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)), 'na faixa do título das séries').toBeLessThanOrEqual(12);
+  expect.soft(trilha.x, 'à direita do título').toBeGreaterThanOrEqual(titulo.x + titulo.width - 1);
   // O grupo é encostado à direita (ao lado do Histórico): o rótulo ativo é semibold, então a trilha muda ~3 px de largura ao trocar
   // e a borda esquerda anda com ela. O que não pode mexer é a linha (y, altura), a borda direita e a opção "kg".
   return { fim: Math.round(trilha.x + trilha.width), y: Math.round(trilha.y), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };

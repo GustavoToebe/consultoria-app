@@ -264,12 +264,12 @@ export function CampoNumericoGrande({
   const caixa = [estilos.caixa, destaque && estilos.caixaDestaque, { backgroundColor: cores.campo, borderColor: corBorda, borderWidth: 1 + destaqueBorda, paddingHorizontal: espaco(1.5) - destaqueBorda }];
   const campo = (
     <TextInput
-      ref={sufixoColado ? (el) => {
-        // O toque na caixa leva o foco ao campo; o ref de quem usa continua recebendo a caixa de texto.
+      ref={(el) => {
+        // O toque na caixa (e na unidade) leva o foco ao campo; o ref de quem usa continua recebendo a caixa de texto.
         interno.current = el;
         if (typeof ref === 'function') ref(el);
         else if (ref) ref.current = el;
-      } : ref}
+      }}
       accessibilityLabel={rotuloAcessivel ?? rotulo}
       aria-invalid={lido === undefined}
       value={texto}
@@ -303,10 +303,11 @@ export function CampoNumericoGrande({
           </View>
         </Pressable>
       ) : (
-        <View style={caixa}>
+        // 15/12: a unidade no canto direito da caixa; tocar nela também abre o teclado.
+        <Pressable accessible={false} tabIndex={-1} onPress={() => interno.current?.focus()} style={caixa}>
           {campo}
           {unidade}
-        </View>
+        </Pressable>
       )}
       {lido === undefined ? (
         <Texto variante="pequeno" cor={cores.perigo}>{inteiro ? 'Só números inteiros.' : 'Número inválido.'}</Texto>

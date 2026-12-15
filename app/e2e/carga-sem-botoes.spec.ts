@@ -11,7 +11,7 @@ import { diaComExercicio, EXERCICIO_LEG, LEG, prepararAluno, semRolagemHorizonta
  * Linha da série sem − e + na carga (D17 de `docs/planos/placas-no-aluno.md`, pedido dos alunos de 01/12): a caixa do peso
  * fica com o espaço todo e mostra a sugestão inteira ("102,5 kg", "12 placas") em 360 e 390 px, nos dois temas; o aluno
  * digita. O bloco "Carga de trabalho de hoje" segue com os botões dele. Desde 02/12 a caixa da carga tem a largura da de
- * reps (±1 px) e a unidade vem logo depois do número; a 360 px as medidas vão às anotações (`medida-360`).
+ * reps (±1 px); desde 15/12 a unidade fica no canto direito da caixa; a 360 px as medidas vão às anotações (`medida-360`).
  * Só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (`E2E_FASE` dá o prefixo, `depois` por padrão).
  */
@@ -46,47 +46,35 @@ const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repet
 const marcar = (page: Page, n: number) => page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
 
 /**
- * Medidas da caixa de carga/placas com a unidade colada (`sufixoColado`, 02/12; 07/12: a unidade fica junto do número,
- * embaixo do campo, que cobre a caixa toda): o número invisível
- * que dá a largura, e a unidade vem logo depois. `texto` é a largura do número (o digitado, senão a sugestão apagada) na
- * fonte do campo; `conjunto`, do começo do número ao fim da unidade; `util`, a largura de dentro da caixa.
+ * Medidas da caixa de carga/placas com a unidade no canto direito (15/12, como nas capturas do Gustavo; de 02 a 14/12 ela
+ * vinha colada ao número). `folga` é a distância da unidade à borda de dentro da caixa (0 = encostada no canto) e `cabe`, o
+ * número sem corte e a unidade inteira, depois do campo, sem quebra.
  */
 const medir = (campo: Locator) => campo.evaluate((el: HTMLInputElement) => {
-  const colado = el.parentElement!;
-  const caixa = colado.parentElement!;
-  const medida = colado.firstElementChild as HTMLElement;
-  const unidade = [...colado.children].find((c) => c !== medida && c !== el) as HTMLElement;
+  const caixa = el.parentElement!;
+  const unidade = [...caixa.children].find((c) => c !== el) as HTMLElement;
   const cc = getComputedStyle(caixa);
   const rc = caixa.getBoundingClientRect();
-  const rn = colado.getBoundingClientRect();
   const ru = unidade.getBoundingClientRect();
-  // A medida tem a mesma fonte do campo (com os algarismos de largura fixa, que o canvas não aplica) e 2 px do cursor.
-  const texto = medida.getBoundingClientRect().width - 2;
+  const rcampo = el.getBoundingClientRect();
   const dentroDir = rc.right - parseFloat(cc.borderRightWidth) - parseFloat(cc.paddingRight);
-  const dentroEsq = rc.left + parseFloat(cc.borderLeftWidth) + parseFloat(cc.paddingLeft);
   return {
     escrito: `${el.value || el.placeholder} ${unidade.textContent}`,
     caixa: Math.round(rc.width * 10) / 10,
-    util: Math.round((dentroDir - dentroEsq) * 10) / 10,
-    texto: Math.round(texto * 10) / 10,
-    conjunto: Math.round((ru.right - rn.left) * 10) / 10,
-    // Do fim do número ao começo da unidade: a unidade vem logo depois (4 px de margem e 2 do cursor).
-    folga: Math.round((ru.left - (rn.left + texto)) * 10) / 10,
-    cabe: medida.textContent === (el.value || el.placeholder) && texto <= el.clientWidth + 0.5 && el.scrollWidth <= el.clientWidth + 1 && medida.scrollWidth <= medida.clientWidth + 1
-      && unidade.scrollWidth <= unidade.clientWidth + 1 && ru.right <= dentroDir + 0.5 && rn.left >= dentroEsq - 0.5 && rc.height <= 56,
+    folga: Math.round((dentroDir - ru.right) * 10) / 10,
+    cabe: el.scrollWidth <= el.clientWidth + 1 && unidade.scrollWidth <= unidade.clientWidth + 1 && ru.right <= dentroDir + 0.5 && ru.left >= rcampo.right - 1 && rc.height <= 56,
   };
 });
-/** Largura da caixa de reps (15/12: o "reps" é colado ao número como o "kg"; a caixa é o avô do campo). */
-const largura = (campo: Locator) => campo.evaluate((el: HTMLElement) => Math.round(el.parentElement!.parentElement!.getBoundingClientRect().width * 10) / 10);
+/** Largura da caixa de reps (o campo é filho direto da caixa). */
+const largura = (campo: Locator) => campo.evaluate((el: HTMLElement) => Math.round(el.parentElement!.getBoundingClientRect().width * 10) / 10);
 
-/** Número e unidade inteiros, sem quebra, a unidade logo depois do número, e a caixa da carga com a largura da de reps (±1 px). */
+/** Número e unidade inteiros, sem quebra, a unidade no canto direito, e a caixa da carga com a largura da de reps (±1 px). */
 async function conferirCaixa(page: Page, campo: Locator, n: number, nome: string) {
   const m = await medir(campo);
   const larguraDasReps = await largura(reps(page, n));
   if (page.viewportSize()!.width === 360) test.info().annotations.push({ type: 'medida-360', description: `série ${n}: ${JSON.stringify({ ...m, reps: larguraDasReps })}` });
   expect(m.cabe, `${nome}: "${m.escrito}" cortado (${JSON.stringify(m)})`).toBe(true);
-  expect(m.folga, `${nome}: unidade longe do número (${JSON.stringify(m)})`).toBeGreaterThanOrEqual(0);
-  expect(m.folga, `${nome}: unidade longe do número (${JSON.stringify(m)})`).toBeLessThanOrEqual(8);
+  expect(Math.abs(m.folga), `${nome}: unidade longe do canto (${JSON.stringify(m)})`).toBeLessThanOrEqual(1);
   expect(Math.abs(m.caixa - (larguraDasReps ?? 0)), `${nome}: carga ${m.caixa} px × reps ${larguraDasReps} px`).toBeLessThanOrEqual(1);
 }
 

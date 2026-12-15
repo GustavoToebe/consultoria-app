@@ -313,7 +313,6 @@ export function LinhaDaSerie({
                   aoMudarKg={(v) => mudar({ carga: v, placas: null })}
                   aoValidade={(v) => setCargaInvalida(!v)}
                   placeholder={valores.cargaEhSugestao ? numeroDaCarga(calculada.sugestao, unidade) : undefined}
-                  sufixoColado
                 />
               </View>
             )}
@@ -325,7 +324,6 @@ export function LinhaDaSerie({
                 rotuloAcessivel={`Repetições da série ${numero}`}
                 inteiro
                 sufixo="reps"
-                sufixoColado
                 valor={reps}
                 aoMudar={(v) => mudar({ repeticoes: v })}
                 aoValidade={(v) => setRepsInvalidas(!v)}
