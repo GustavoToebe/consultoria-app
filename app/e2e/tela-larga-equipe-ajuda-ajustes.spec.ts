@@ -391,31 +391,43 @@ test('capturas de conferência em 1280 e 390 (só com CAPTURAS_TELA_LARGA_GRUPO)
   }
 });
 
-// tamanho das folhas (24/11): no Convidar membro (folha do PC), o seletor "Perfil do membro" tem a largura dos campos de
-// cima e os segmentos medem igual e têm a mesma altura (`Escolha segmentosIguais`); com cinco perfis os rótulos quebram
-// linha sem cortar. Em 390 px fica o segmento de antes (cinco iguais não cabem).
-test('Convidar membro: seletor de perfil na largura dos campos, com segmentos iguais', async ({ page }) => {
+// tamanho das folhas (24/11; cartões de perfil desde 15/12, os mesmos do Editar membro): no Convidar membro (folha do PC), a
+// grade "Perfil" tem a largura dos campos de cima; os cartões ficam em 2 colunas, com a mesma largura e a mesma altura na
+// linha, e com cinco perfis o último ocupa a linha toda (sem buraco); nenhum nome cortado nem fora do cartão.
+test('Convidar membro: cartões de perfil na largura dos campos, em duas colunas iguais', async ({ page }) => {
   const { errosDaPagina } = await preparar(page, 1280, 900);
   await page.goto('/treinador/equipe', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Convidar membro' }).click();
   const folha = page.getByRole('dialog', { name: 'Convidar membro' });
   const email = (await folha.getByRole('textbox', { name: 'E-mail do membro' }).boundingBox())!;
-  const grupo = (await folha.getByRole('radiogroup', { name: 'Perfil do membro' }).boundingBox())!;
+  const grupo = (await folha.getByRole('radiogroup', { name: 'Perfil' }).boundingBox())!;
   expect(Math.abs(grupo.x - email.x)).toBeLessThan(1);
   expect(Math.abs(grupo.width - email.width)).toBeLessThan(1);
-  const radios = await folha.getByRole('radio').all();
-  expect(radios).toHaveLength(5);
-  const caixas = await Promise.all(radios.map(async (r) => (await r.boundingBox())!));
+  await expect(folha.getByRole('radio')).toHaveCount(5);
+  const cartoes = await folha.getByTestId('cartao-do-perfil').all();
+  expect(cartoes).toHaveLength(5);
+  const caixas = await Promise.all(cartoes.map(async (c) => (await c.boundingBox())!));
   for (const c of caixas) {
-    expect(Math.abs(c.width - caixas[0].width)).toBeLessThan(1);
-    expect(Math.abs(c.height - caixas[0].height)).toBeLessThan(1);
+    expect(c.x).toBeGreaterThanOrEqual(grupo.x - 0.5);
     expect(c.x + c.width).toBeLessThanOrEqual(grupo.x + grupo.width + 0.5);
   }
-  // Nenhum rótulo cortado nem saindo do segmento.
-  for (const r of radios) {
-    const [texto, caixa] = [(await r.locator('div[dir="auto"]').first().boundingBox())!, (await r.boundingBox())!];
-    expect(texto.x).toBeGreaterThanOrEqual(caixa.x - 0.5);
-    expect(texto.x + texto.width).toBeLessThanOrEqual(caixa.x + caixa.width + 0.5);
+  // Duas colunas: 0 e 1 lado a lado, 2 e 3 lado a lado, todos da mesma largura e, na linha, da mesma altura.
+  for (const [a, b] of [[0, 1], [2, 3]]) {
+    expect(Math.abs(caixas[a].y - caixas[b].y)).toBeLessThan(1);
+    expect(caixas[b].x).toBeGreaterThan(caixas[a].x + caixas[a].width);
+    expect(Math.abs(caixas[a].height - caixas[b].height)).toBeLessThan(1);
+  }
+  for (const c of caixas.slice(1, 4)) expect(Math.abs(c.width - caixas[0].width)).toBeLessThan(1);
+  // O quinto sozinho na última linha ocupa a largura toda da grade.
+  expect(caixas[4].y).toBeGreaterThan(caixas[2].y + caixas[2].height - 0.5);
+  expect(Math.abs(caixas[4].x - grupo.x)).toBeLessThan(1);
+  // Até 1 px a menos: a `ui/Grade` desconta 1 px da largura medida (o arredondamento do onLayout na web).
+  expect(Math.abs(caixas[4].width - grupo.width)).toBeLessThanOrEqual(1);
+  // Nenhum nome cortado nem saindo do cartão.
+  for (const [i, r] of (await folha.getByRole('radio').all()).entries()) {
+    const texto = (await r.locator('div[dir="auto"]').first().boundingBox())!;
+    expect(texto.x).toBeGreaterThanOrEqual(caixas[i].x - 0.5);
+    expect(texto.x + texto.width).toBeLessThanOrEqual(caixas[i].x + caixas[i].width + 0.5);
     expect(await r.locator('div[dir="auto"]').first().evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
   }
   expect(errosDaPagina).toEqual([]);

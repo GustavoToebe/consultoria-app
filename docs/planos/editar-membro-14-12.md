@@ -11,7 +11,9 @@ salvo (`PUT /usuarios/{id}` e `PUT /usuarios/{id}/limite-de-alunos`).
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| D1 | Escopo | Só "Editar membro". O "Convidar membro" (mesmo componente) fica como está: segmentado e caixa; o e2e da tela larga confere o segmentado lá | sessão (a confirmar) |
+| D1 | Escopo | Primeiro lote só "Editar membro"; em 15/12 o Gustavo decidiu que o "Convidar membro" usa os mesmos cartões (`EscolhaDoPerfil`, rótulo "Perfil"). O e2e da tela larga passou a conferir a grade (largura dos campos, 2 colunas iguais, o 5º na linha toda, nomes sem corte) | Gustavo, 15/12 |
+| D9 | Texto com limite 0 | "Ele já tem N alunos; com o limite 0, não recebe aluno novo." | Gustavo, 15/12 |
+| D10 | Interruptor desabilitado | `InterruptorComMotivo` (Equipe, Interessados, Vitrine) sem a opacidade de 0,5: o próprio Switch já fica no cinza único (`ui/interruptor`) | Gustavo, 15/12 |
 | D2 | Grade dos perfis | `ui/Grade` com 2 colunas quando cada cartão tem ≥ 240 px, senão 1; `ultimaLinha="esticar"`: com número ímpar o último ocupa a linha toda (2 colunas como pedido e sem buraco, a regra de 11/12; o `GradeDeOpcoes` poria 5 perfis um por linha) | sessão |
 | D3 | Seleção | Borda de 2 px na cor de ação, fundo tingido e ✓ (a exceção tonal da 4.1, mesma do `EscolhaEmCartoes`), não a seleção neutra | pedido do Gustavo |
 | D4 | Resumo do cartão | `acessoTotal` = "Acesso total"; senão "N permissões" + " · vê dados sensíveis" com `ALUNO_SENSIVEL_LER` (`resumoDoPerfil` em `dominio/perfilEquipe.ts`). Sem buscar o catálogo | sessão |
@@ -31,9 +33,8 @@ salvo (`PUT /usuarios/{id}` e `PUT /usuarios/{id}/limite-de-alunos`).
 - Não conferido: celular nativo (tela cheia, interruptor) e leitor de tela de verdade.
 
 ## Fora do escopo
-- "Convidar membro" com os cartões (mesma peça; pede rever o e2e da tela larga).
 - Rota para trocar o e-mail de um membro.
 
 ## O que ficou para trás
 - Com limite 0 o aviso diz "com o limite 0, não recebe aluno novo" (o texto pedido terminaria em "menos de 0").
-- "Convidar membro" continua com o segmentado (D1).
+- Lote 2 (15/12): D1 (convite com cartões), D9 e D10.

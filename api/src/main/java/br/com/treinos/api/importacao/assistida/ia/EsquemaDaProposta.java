@@ -56,7 +56,7 @@ final class EsquemaDaProposta {
 
         Map<String, Object> grupo = objeto(campos(
                 "nomeAluno", anulavel("string"), "objetivo", anulavel("string"), "observacoes", anulavel("string"),
-                "pesos", lista(peso), "treino", treino, "dieta", dieta), "nomeAluno");
+                "situacao", anulavel("string"), "pesos", lista(peso), "treino", treino, "dieta", dieta), "nomeAluno");
         return objeto(campos("grupos", lista(grupo)), "grupos");
     }
 

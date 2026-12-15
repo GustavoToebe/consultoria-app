@@ -54,7 +54,7 @@ class DecodificadorDaPropostaTest {
                 .mapToObj(i -> "{\"nome\": \"Ex " + i + "\", \"series\": [{\"quantidade\": 1, \"repsMin\": 8}]}")
                 .collect(java.util.stream.Collectors.joining(","));
         tools.jackson.databind.JsonNode raiz = json.readTree("""
-                {"grupos": [{"nomeAluno": "Fulano Teste",
+                {"grupos": [{"nomeAluno": "Fulano Teste", "situacao": " Pausado ",
                   "treino": {"sessoes": [{"nome": "Treino A", "exercicios": [
                     {"nome": "Supino", "cadencia": "3-0-1-0", "isometriaSegundos": 2, "series": [
                       {"quantidade": 1, "tipo": "WS", "repsMin": 8, "repsMax": 8, "tecnica": "REST_PAUSE", "pausas": 2}]},
@@ -75,6 +75,7 @@ class DecodificadorDaPropostaTest {
         // Cadência fora do formato 0-9/X com hífen é descartada, nunca inventada.
         assertThat(g.treino().sessoes().getFirst().exercicios().get(1).cadencia()).isNull();
         assertThat(g.dieta().aguaLitros()).isEqualByComparingTo("3.2");
+        assertThat(g.situacao()).isEqualTo("Pausado");
         assertThat(g.dieta().refeicoes().getFirst().modoDePreparo()).isEqualTo("Bater tudo.");
         // 47 exercícios lidos, teto de 40: o corte vira aviso por grupo.
         assertThat(g.treino().sessoes().getFirst().exercicios()).hasSize(40);

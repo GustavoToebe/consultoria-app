@@ -89,7 +89,7 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
   expect(Math.abs(centroY(await caixa(enviar)) - meioDoBloco)).toBeLessThanOrEqual(2);
   expect(Math.abs(centroY(await caixa(dispensarAtual)) - meioDoBloco)).toBeLessThanOrEqual(2);
 
-  // A linha: selo âmbar "Aguardando o aluno" centralizado com o bloco do nome (2 px), ações e seta na mesma linha, dentro dela.
+  // A linha: selo cinza "Aguardando o aluno" centralizado com o bloco do nome (2 px), ações e seta na mesma linha, dentro dela.
   await expect(linha.getByRole('button', { name: /^Anamnese Saraiva Team, Enviada em 05\/12\/2026 · há \d+ dias · v1/ })).toBeVisible();
   const selo = await caixa(linha.getByTestId('selo-da-anamnese'));
   const abrir = await caixa(linha.getByRole('button', { name: /^Anamnese Saraiva Team/ }));
@@ -161,11 +161,11 @@ test('estados: Respondida verde com a data, Para revisar e Dispensada, sem açõ
   await expect(selo(ENVIADA)).toHaveText('Para revisar');
   await expect(selo(DISPENSADA)).toHaveText('Dispensada');
   for (const id of [REVISADA, ENVIADA, DISPENSADA]) await expect(page.getByTestId(`anamnese-${id}`).getByRole('button', { name: /^Copiar link/ })).toHaveCount(0);
-  // A cor: âmbar na aguardando e na para revisar, verde na respondida e neutra na dispensada (cada selo com uma cor diferente).
+  // A cor (Gustavo, 15/12: âmbar é "a equipe precisa agir"): cinza na aguardando e na dispensada, âmbar na para revisar e verde na respondida.
   const corDo = (id: string) => selo(id).locator('div').first().evaluate((el) => getComputedStyle(el).backgroundColor);
   const [aguardando, revisar, respondida, dispensada] = await Promise.all([corDo(PENDENTE), corDo(ENVIADA), corDo(REVISADA), corDo(DISPENSADA)]);
-  expect(aguardando).toBe(revisar);
-  expect(new Set([aguardando, respondida, dispensada]).size).toBe(3);
+  expect(aguardando).toBe(dispensada);
+  expect(new Set([aguardando, revisar, respondida]).size).toBe(3);
   // A seta abre a respondida, como hoje.
   await page.getByTestId(`anamnese-${REVISADA}`).getByRole('button', { name: /^Anamnese antiga/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();

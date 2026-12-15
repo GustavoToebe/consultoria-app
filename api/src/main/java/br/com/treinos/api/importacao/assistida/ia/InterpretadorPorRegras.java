@@ -142,7 +142,8 @@ public class InterpretadorPorRegras implements InterpretadorIa {
                 treino,
                 dieta,
                 List.of(),
-                origem
+                origem,
+                PistaDeIdentidade.situacaoDoCabecalho(textoCompleto)
         );
 
         return new ResultadoInterpretacao(List.of(grupo), List.copyOf(duvidas));
@@ -160,7 +161,7 @@ public class InterpretadorPorRegras implements InterpretadorIa {
             ConteudoDieta dieta = ligarAlimentos(g.dieta(), contexto, duvidas);
             grupos.add(java.util.Objects.equals(dieta, g.dieta()) ? g : new ResultadoInterpretacao.PropostaGrupo(g.identificadorOrigem(),
                     g.nomeAluno(), g.email(), g.telefone(), g.objetivo(), g.observacoes(), g.pesos(), g.treino(), dieta,
-                    g.avisos(), g.origemDoNome()));
+                    g.avisos(), g.origemDoNome(), g.situacao()));
         }
         return new ResultadoInterpretacao(List.copyOf(grupos), List.copyOf(duvidas), resultado.uso());
     }

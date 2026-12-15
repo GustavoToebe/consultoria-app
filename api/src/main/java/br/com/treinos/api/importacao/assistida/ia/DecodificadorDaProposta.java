@@ -29,6 +29,8 @@ final class DecodificadorDaProposta {
     static final String FORMATO_DA_RESPOSTA = """
             Formato da resposta (JSON):
             {"grupos": [{"nomeAluno": texto ou null, "objetivo": texto ou null, "observacoes": texto ou null,
+              "situacao": a situação do aluno escrita no documento, como está ("Ativo", "Inativo", "Pausado"), ou null
+                se o documento não diz,
               "pesos": [{"data": "AAAA-MM-DD", "kg": número, "observacao": texto ou null}],
               "treino": {"sessoes": [{"nome": texto, "diaSemana": 1 (segunda) a 7 (domingo) ou null,
                 "exercicios": [{"nome": texto como está no documento,
@@ -214,7 +216,8 @@ final class DecodificadorDaProposta {
                         temTreino ? treino : null, temDieta ? dieta : null, avisos.lista(),
                         nome != null ? ResultadoInterpretacao.OrigemDoNome.CONTEUDO
                                 : ResultadoInterpretacao.OrigemDoNome.semNomeNoConteudo(contexto.nomeArquivo(),
-                                        contexto.formato())));
+                                        contexto.formato()),
+                        texto(g, "situacao")));
             }
         }
         if (grupos.isEmpty()) {

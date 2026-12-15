@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Ban, Clock, Infinity as SemFim, Link2, Lock, Mail, ShieldCheck, Users } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
 import * as api from '../../api/rotas';
 import type { ConviteEquipe, MembroEquipe, PerfilEquipe } from '../../api/equipeTipos';
 import { naOrdem } from '../../dominio/filtrosComuns';
@@ -13,14 +13,13 @@ import { perfisAtribuiveis, podeCancelarConvite, podeConvidar, podeEditarMembro,
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { espaco, fontes } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { BarraDeFiltros, GrupoDoPainel } from '../../ui/BarraDeFiltros';
 import { Botao } from '../../ui/Botao';
 import { Campo, MensagemDeErro } from '../../ui/Campo';
 import { CampoLeitura } from '../../ui/CampoLeitura';
 import { Cartao } from '../../ui/Cartao';
-import { Escolha } from '../../ui/Escolha';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { errosPorCampo, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
@@ -135,8 +134,6 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
   const [ativo,setAtivo]=useState(membro?.ativo??true);const [confirmar,setConfirmar]=useState(false);
   const [convite,setConvite]=useState<ConviteEquipe|null>(null);const [erro,setErro]=useState<unknown>(null);const [ocupado,setOcupado]=useState(false);const {avisar}=useAviso();
   const avisarDoPlano=useAvisoDoPlano();const {temFuncionalidade,usuario,pode}=useSessao();
-  // Segmentos iguais só na folha do PC: em 390 px cinco perfis iguais não cabem e o seletor fica como antes.
-  const folhaCentral=useWindowDimensions().width>=LARGURA_MENU_LATERAL;
   // A própria pessoa não troca o próprio perfil nem se desativa (a API recusa): mostra o perfil só para leitura.
   const euMesmo=!!membro&&!membro.convitePendente&&membro.id===usuario?.id;
   // Reativar membro inativo conta no limite do plano: fora do plano de equipe fica desabilitado.
@@ -195,7 +192,6 @@ function EditorUsuario({membro,perfis,aoFechar,recarregar}:{membro:MembroEquipe|
         <Campo rotulo="Nome do membro" valor={nome} aoMudar={setNome} maxLength={120}/>
         {novo?<Campo rotulo="E-mail do membro" valor={email} aoMudar={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254}/>:null}
         {euMesmo?<><CampoLeitura rotulo="Perfil do membro" valor={membro.perfilNome}/><Texto variante="pequeno">Você não pode trocar o próprio perfil nem se desativar. Peça a outro administrador.</Texto></>
-          :novo?<Escolha rotulo="Perfil do membro" segmentosIguais={folhaCentral} opcoes={opcoes.map(p=>({valor:p.id,rotulo:p.nome}))} valor={perfilId} aoMudar={setPerfilId}/>
           :<EscolhaDoPerfil rotulo="Perfil" perfis={opcoes} valor={perfilId} aoMudar={setPerfilId} comPermissoes={p=>pode('PERFIL_ALTERAR')&&podeEditarPerfil(ator,p)}/>}
         {!novo&&!euMesmo?<InterruptorComMotivo rotulo="Membro ativo" valor={ativo} aoMudar={setAtivo} desabilitado={reativacaoBloqueada} motivo={`${MOTIVO_FORA_DO_PLANO}.`}
           ajuda={ativo?AJUDA_DO_ATIVO:AJUDA_DO_INATIVO}/>:null}
