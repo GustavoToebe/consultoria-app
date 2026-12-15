@@ -304,8 +304,9 @@ function VerNoFinanceiro({ alunoId }: { alunoId: string }) {
 }
 
 /**
- * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`wa.me/55…` fora do app, sem token e sem
- * texto pronto; o número é o de `linkParaFalarComOTreinador`, que só aceita DDD + número). Sem valor nada aparece; telefone
+ * Contato do aluno (18/11): "Copiar e-mail", "Copiar telefone" e "Abrir WhatsApp" (`wa.me/<DDI e número>` fora do app, sem
+ * token e sem texto pronto; o número é o de `linkParaFalarComOTreinador`: Brasil com DDD, 55 na frente, ou o DDI gravado de
+ * outro país, `+595 981123456` abre `wa.me/595981123456`). Sem valor nada aparece; telefone
  * que não vira número de WhatsApp fica só com o copiar. Copiar avisa se o navegador recusou.
  */
 function BotoesDeContato({ tipo, valor, nome, comWhatsapp = true }: {

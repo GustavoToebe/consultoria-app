@@ -85,6 +85,11 @@ describe('WhatsApp', () => {
     expect(numeroDoWhatsApp(null)).toBeNull();
   });
 
+  it('telefone de outro país vai com o DDI, sem o 55', () => {
+    expect(numeroDoWhatsApp('+351 912345678')).toBe('351912345678');
+    expect(linkDoWhatsApp('+595 981234567', 'Oi')).toBe('https://wa.me/595981234567?text=Oi');
+  });
+
   it('codifica a mensagem no link (acentos, quebras e &)', () => {
     const link = linkDoWhatsApp('(45) 99999-8888', 'Olá, Ana.\n\nR$ 150,00 & mais');
     expect(link).toBe('https://wa.me/5545999998888?text=Ol%C3%A1%2C%20Ana.%0A%0AR%24%20150%2C00%20%26%20mais');

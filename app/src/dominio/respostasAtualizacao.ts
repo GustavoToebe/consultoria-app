@@ -1,10 +1,11 @@
 import type { CondicaoPergunta, ConteudoQuestionario, ItemDaLista, ItemEscolhido, ItensDisponiveis, PerguntaAtualizacao, RespostaAtualizacao, RespostasAtualizacao } from '../api/tipos';
-import { cpfValido, telefoneValido as telefoneDoCadastroValido } from '@plataforma/web';
+import { cpfValido } from '@plataforma/web';
 
 import { CAMPOS_DO_ENDERECO, errosDoEndereco } from './cadastroDoAluno';
 import { dataNaFaixa, regraDaPerguntaData } from './datasValidas';
 import { hojeIso } from './formatos';
 import { escalaDaNota, FONTES_DE_ITENS, LIMITES_DE_ITENS, LIMITES_QUESTIONARIO, maximoDeFotos, maximoDeItens, modoDoMotivo, MOTIVOS_DE_ITENS } from './questionario';
+import { erroDoTelefonePais } from './telefone';
 
 const nota = (v: unknown, min: number = LIMITES_QUESTIONARIO.notaMinPadrao, max: number = LIMITES_QUESTIONARIO.notaMaxPadrao) =>
   typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
@@ -160,7 +161,8 @@ export function respostaValida(p: PerguntaAtualizacao, v: unknown, hoje: string 
     case 'SIM_NAO': return typeof v === 'boolean';
     case 'FOTOS': return fotosValidas(p, v);
     case 'DATA': return dataValida(p, v, hoje);
-    case 'TELEFONE': return telefoneValido(v) && (p.destino !== 'TELEFONE' || (typeof v === 'string' && telefoneDoCadastroValido(v)));
+    // Com destino no cadastro, a regra do telefone do aluno (Brasil com DDD ou outro país em E.164, `dominio/telefone`).
+    case 'TELEFONE': return telefoneValido(v) && (p.destino !== 'TELEFONE' || (typeof v === 'string' && !erroDoTelefonePais(v)));
     case 'EMAIL': return emailValido(v);
     case 'GRADE': return gradeValida(p, v);
     case 'ENDERECO': return enderecoValido(v);

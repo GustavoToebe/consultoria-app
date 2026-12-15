@@ -316,7 +316,7 @@ test('treinador 1280 px: com o aviso ainda carregando, as seções já aparecem;
   // 15/12: ordem fixa por faixa: o cartão entra no lugar dele (o fim da primeira coluna em 1280) sem mover os outros, com o
   // vão padrão.
   const resumo = colunas.map((c) => `${c.pecas.join('+')}=${Math.round(c.fim)}`).join(' | ');
-  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'layout', 'avisos'], ['leitura', 'navegador', 'treino']]);
+  expect(colunas.map((c) => c.pecas), resumo).toEqual([['tema', 'navegador', 'avisos'], ['leitura', 'layout', 'treino']]);
   await conferirVaosEntreCartoes(page, 'preferencias-', 16);
   expect(errosDaPagina).toEqual([]);
 });

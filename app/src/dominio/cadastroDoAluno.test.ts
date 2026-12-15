@@ -18,6 +18,10 @@ describe('máscaras', () => {
   it('telefone com DDD', () => {
     expect(mascaraTelefone('45999998888')).toBe('(45) 99999-8888');
   });
+  it('telefone de outro país: "+DDI nacional"; +55 vira o do Brasil', () => {
+    expect(mascaraTelefone('+351912345678')).toBe('+351 912345678');
+    expect(mascaraTelefone('+5545999998888')).toBe('(45) 99999-8888');
+  });
 });
 
 describe('validação do que o formulário mostra (a API decide de verdade)', () => {
@@ -31,6 +35,8 @@ describe('validação do que o formulário mostra (a API decide de verdade)', ()
     expect(erroDoTelefone('')).toBeUndefined();
     expect(erroDoTelefone('(45) 99999-8888')).toBeUndefined();
     expect(erroDoTelefone('9999')).toMatch(/Telefone inválido/);
+    expect(erroDoTelefone('+351 912345678')).toBeUndefined();
+    expect(erroDoTelefone('+351 12')).toMatch(/código do país/);
   });
   it('endereço: vazio vale; preenchido, CEP, rua, número, cidade e UF são obrigatórios (complemento e bairro não)', () => {
     expect(errosDoEndereco(ENDERECO_VAZIO)).toEqual({});

@@ -15,7 +15,7 @@ import { dataDaTela, dataParaTela, mascaraDeNumero } from '../../dominio/formato
 import { textoDaParte } from '../../dominio/paginasDoQuestionario';
 import { escalaDaNota, LIMITES_QUESTIONARIO as L, TIPOS_DE_PERGUNTA } from '../../dominio/questionario';
 import { notaDoCadastro } from '../../dominio/anamnese';
-import { enderecoParaForm, errosDoEndereco, mascaraCpf, mascaraTelefone, respostaDeEndereco } from '../../dominio/cadastroDoAluno';
+import { enderecoParaForm, errosDoEndereco, mascaraCpf, respostaDeEndereco } from '../../dominio/cadastroDoAluno';
 import { avaliarRespostas, tamanhoDoTexto } from '../../dominio/respostasAtualizacao';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
@@ -23,6 +23,7 @@ import { BarraProgresso } from '../../ui/BarraProgresso';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Campo } from '../../ui/Campo';
+import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { CamposDeEndereco } from '../../ui/CamposDeEndereco';
 import { CampoData, CampoNumerico } from '../../ui/Campos';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
@@ -288,9 +289,9 @@ function Controle({ p, valor, dataAtualizacao, resumo, erro, nota, lista, carreg
   </View>;
   if (p.tipo === 'DATA') return <CampoDeData rotulo={rotulo} valor={valor} ajuda={ajuda ?? (p.somentePassado ? 'Hoje ou antes.' : undefined)} erro={erro} somentePassado={p.somentePassado === true} aoMudar={aoMudar} />;
   // Telefone e CPF só aceitam números e se formatam enquanto se digita ("(45) 99999-8888", "123.456.789-09"): o servidor aceita
-  // exatamente essas formas.
-  if (p.tipo === 'TELEFONE') return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? mascaraTelefone(valor) : ''} aoMudar={(t) => aoMudar(mascaraTelefone(t))}
-    keyboardType="phone-pad" inputMode="tel" autoComplete="tel" maxLength={L.telefoneTamanho} erro={erro} ajuda={[ajuda ?? 'Com DDD, ex.: (45) 99999-8888.', nota].filter(Boolean).join(' ')} />;
+  // exatamente essas formas. O telefone tem o país à esquerda (de fora: "+351 912345678").
+  if (p.tipo === 'TELEFONE') return <CampoDeTelefone rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
+    autoComplete="tel" erro={erro} ajuda={[ajuda ?? 'Brasil com DDD, ex.: (45) 99999-8888. De outro país, escolha a bandeira.', nota].filter(Boolean).join(' ')} />;
   if (p.tipo === 'TEXTO' && p.destino === 'CPF') return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? mascaraCpf(valor) : ''} aoMudar={(t) => aoMudar(mascaraCpf(t))}
     keyboardType="number-pad" inputMode="numeric" maxLength={14} erro={erro} ajuda={[ajuda ?? 'Só números, ex.: 123.456.789-09.', nota].filter(Boolean).join(' ')} />;
   if (p.tipo === 'EMAIL') return <Campo rotulo={rotulo} valor={typeof valor === 'string' ? valor : ''} aoMudar={aoMudar}
