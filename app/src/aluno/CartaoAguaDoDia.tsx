@@ -13,6 +13,7 @@ import {
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { dataCurta } from '../dominio/formatos';
 import { useAluno } from '../offline/AlunoProvider';
+import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { BarraProgresso } from '../ui/BarraProgresso';
@@ -31,17 +32,34 @@ import { DatasDaMobilidade } from './DatasDaMobilidade';
  * "Ver meu treino" precisa caber na primeira tela do celular) mostra só hoje, sem a explicação nem os outros dias; a aba
  * Dieta tem o cartão inteiro.
  */
-export function CartaoAguaDoDia({ metaLitros, compacto = false, botoesCheios = false, diasNumaLinha = false }: {
+export function CartaoAguaDoDia(props: PropsDaAgua) {
+  // "Ver como o aluno": o cartão de quem ainda não marcou nada, com os copos desabilitados (nada é lido nem gravado).
+  return useEmPrevia() ? <CorpoDaAgua {...props} aguaPorDia={SEM_AGUA} marcarAgua={null} /> : <AguaDoAluno {...props} />;
+}
+
+interface PropsDaAgua {
   metaLitros: number;
   compacto?: boolean;
   /** Web larga do Início (27/11): "−1 copo" e "+1 copo" dividem a largura do cartão em vez de ficarem do tamanho do rótulo. */
   botoesCheios?: boolean;
   /** Apoio da Dieta no PC (28/11): os dias anteriores numa linha rolável e "Hoje" fixo à direita, em vez de várias linhas. */
   diasNumaLinha?: boolean;
+}
+
+const SEM_AGUA: ReadonlyMap<string, number> = new Map();
+
+function AguaDoAluno(props: PropsDaAgua) {
+  const { aguaPorDia, marcarAgua } = useAluno();
+  return <CorpoDaAgua {...props} aguaPorDia={aguaPorDia} marcarAgua={marcarAgua} />;
+}
+
+function CorpoDaAgua({ metaLitros, compacto = false, botoesCheios = false, diasNumaLinha = false, aguaPorDia, marcarAgua }: PropsDaAgua & {
+  aguaPorDia: ReadonlyMap<string, number>;
+  /** Nulo na prévia: os copos ficam desabilitados com o motivo. */
+  marcarAgua: ((r: { data: string; aguaMl: number }) => Promise<unknown>) | null;
 }) {
   const { identificacao } = useTema();
   const agua = identificacao.AGUA.cor;
-  const { aguaPorDia, marcarAgua } = useAluno();
   const [diaEscolhido, setDiaEscolhido] = useState<string | null>(null);
   const [gravando, setGravando] = useState(false);
   const hoje = hojeDoCiclo();
@@ -53,13 +71,14 @@ export function CartaoAguaDoDia({ metaLitros, compacto = false, botoesCheios = f
   const ehHoje = dia === hoje;
 
   const mudar = (novo: number) => {
-    if (novo === ml && registrado !== undefined) return;
+    if (!marcarAgua || (novo === ml && registrado !== undefined)) return;
     setGravando(true);
     void marcarAgua({ data: dia, aguaMl: novo }).finally(() => setGravando(false));
   };
 
-  const semCopo = ml <= 0 ? 'Nenhum copo marcado neste dia.' : undefined;
-  const podeTirar = !(ml <= 0 || gravando);
+  const naPrevia = !marcarAgua;
+  const semCopo = naPrevia ? MOTIVO_NA_PREVIA : ml <= 0 ? 'Nenhum copo marcado neste dia.' : undefined;
+  const podeTirar = !(naPrevia || ml <= 0 || gravando);
   // Botões cheios: o motivo do "−" desabilitado vai numa linha embaixo dos dois (dentro do botão ele encolhia só o "−").
   const botoes = (
     <View style={botoesCheios ? estilos.blocoCheio : undefined}>
@@ -75,8 +94,9 @@ export function CartaoAguaDoDia({ metaLitros, compacto = false, botoesCheios = f
           aoTocar={() => mudar(menosUmCopo(ml))}
           style={[botoesCheios && estilos.metade, podeTirar && { borderColor: agua }]}
         />
-        <Botao rotulo="1 copo" rotuloAcessivel="Mais um copo" tipo="secundario" Icone={gravando ? Plus : MaisNaCorDaAgua} desabilitado={gravando} aoTocar={() => mudar(maisUmCopo(ml))}
-          style={[botoesCheios && estilos.metade, !gravando && { borderColor: agua }]} />
+        <Botao rotulo="1 copo" rotuloAcessivel={naPrevia ? `Mais um copo. ${MOTIVO_NA_PREVIA}` : 'Mais um copo'} tipo="secundario" Icone={gravando || naPrevia ? Plus : MaisNaCorDaAgua}
+          desabilitado={gravando || naPrevia} aoTocar={() => mudar(maisUmCopo(ml))}
+          style={[botoesCheios && estilos.metade, !gravando && !naPrevia && { borderColor: agua }]} />
       </View>
       {botoesCheios && semCopo ? <Texto variante="pequeno">{semCopo}</Texto> : null}
     </View>

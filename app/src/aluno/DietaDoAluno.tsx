@@ -34,6 +34,7 @@ import { useFaixaDaTela } from '../ui/Tela';
 import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, macrosParciais, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
 import { partesDaQuantidade } from '../dominio/medidaCaseira';
+import { MOTIVO_NA_PREVIA } from '../ui/emPrevia';
 import { DietaComApoio } from './dieta/DietaComApoio';
 import { SubstitutosDoItem } from './dieta/SubstitutosDoItem';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
@@ -57,8 +58,6 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
   return null;
 }
 
-/** Por que a lista de compras e o PDF ficam desabilitados na prévia do treinador. */
-const MOTIVO_NA_PREVIA = 'Só o aluno abre isto no app dele.';
 
 /**
  * A dieta publicada do aluno (só leitura): título, orientações, total do dia, refeições com opções, medicação e
