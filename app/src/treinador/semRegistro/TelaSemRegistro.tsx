@@ -171,8 +171,8 @@ export function TelaSemRegistro() {
 
   const corpoDosParados = () => {
     if (!t) return null;
-    if (t.total === 0) return <Vazio texto={vazioDoSemRegistro(dias)} nivel={3} />;
-    if (lista.length === 0) return <Vazio texto="Nenhum aluno com essa busca ou esses filtros." acao={{ rotulo: 'Limpar filtros', aoTocar: () => { aplicar(FILTROS_VAZIOS); setBusca(''); } }} nivel={3} />;
+    if (t.total === 0) return <Cartao><Vazio texto={vazioDoSemRegistro(dias)} nivel={3} /></Cartao>;
+    if (lista.length === 0) return <Cartao><Vazio texto="Nenhum aluno com essa busca ou esses filtros." acao={{ rotulo: 'Limpar filtros', aoTocar: () => { aplicar(FILTROS_VAZIOS); setBusca(''); } }} nivel={3} /></Cartao>;
     return <GradeDeGrupos linhas={grupos.map((g) => g.itens.length)} cartao={cartaoDoGrupo} />;
   };
 
@@ -183,7 +183,8 @@ export function TelaSemRegistro() {
       <Abas<Aba> ativa={aba} aoMudar={(a) => { sairDaSelecao(); setAba(a); }} ativacao="manual"
         abas={[{ valor: 'parados', rotulo: 'Sem registro', contagem: t.total }, { valor: 'voltaram', rotulo: 'Voltaram a registrar', contagem: t.voltaram.length }]}>
         <View style={estilos.coluna}>
-          {barra}
+          {/* Aba sem ninguém: nada a buscar nem filtrar, fica só o vazio (na largura da lista, como os cartões). */}
+          {(aba === 'parados' ? t.total : t.voltaram.length) > 0 ? barra : null}
           {aba === 'parados' ? corpoDosParados() : <Voltaram itens={voltaramDaTela(t.voltaram, { ordem, busca })} total={t.voltaram.length} />}
         </View>
       </Abas>
@@ -195,8 +196,10 @@ export function TelaSemRegistro() {
       <Tela bordas={['top']} largura={LARGURA_LISTA}>
         <Cabecalho titulo={TITULO_DO_SEM_REGISTRO} voltar="/treinador" trilha={[{ rotulo: 'Início', href: '/treinador' }, { rotulo: TITULO_DO_SEM_REGISTRO }]}
           descricao={`${regraDoSemRegistro(dias)}.`} descricaoEmLista={comIcones(ajudaDaTela(faixas), ICONES_DO_SOBRE)}
-          acoes={aba === 'parados' && t && t.total > 0 ? (
-            <Botao rotulo={selecionando ? 'Sair da seleção' : 'Selecionar'} tipo="secundario" aoTocar={() => (selecionando ? sairDaSelecao() : setSelecionando(true))} />
+          // Como em Alunos, o "Selecionar" fica no topo mesmo com a lista vazia (desabilitado, com o motivo).
+          acoes={aba === 'parados' && t ? (
+            <Botao rotulo={selecionando ? 'Sair da seleção' : 'Selecionar'} tipo="secundario" desabilitado={!selecionando && lista.length === 0}
+              motivo="Nenhum aluno na lista para selecionar." aoTocar={() => (selecionando ? sairDaSelecao() : setSelecionando(true))} />
           ) : undefined} />
         {corpo()}
       </Tela>
@@ -251,8 +254,8 @@ function LinhaParada({ aluno: a, falado, cor, hoje, link, selecionando, marcado,
 /** "Voltaram a registrar": o mesmo cartão e a mesma linha, um grupo só. */
 function Voltaram({ itens, total }: { itens: readonly VoltouARegistrar[]; total: number }) {
   const { cores } = useTema();
-  if (total === 0) return <Vazio texto="Ninguém voltou a registrar nos últimos 7 dias." nivel={3} />;
-  if (itens.length === 0) return <Vazio texto="Nenhum aluno com essa busca." nivel={3} />;
+  if (total === 0) return <Cartao><Vazio texto="Ninguém voltou a registrar nos últimos 7 dias." nivel={3} /></Cartao>;
+  if (itens.length === 0) return <Cartao><Vazio texto="Nenhum aluno com essa busca." nivel={3} /></Cartao>;
   return (
     <Cartao titulo="Voltaram nos últimos 7 dias" descricao={`${itens.length} ${itens.length === 1 ? 'aluno' : 'alunos'} · Registraram treino de novo.`}
       marcador={<BolinhaDoGrupo cor={cores.sucesso} />}>

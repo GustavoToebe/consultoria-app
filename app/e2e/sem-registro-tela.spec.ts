@@ -62,7 +62,6 @@ async function abrir(page: Page, largura: number, o: { permissoes?: string[]; te
 const grupo = (page: Page, titulo: string) => page.locator('[data-testid="cartao"]').filter({ has: page.getByText(titulo, { exact: true }) });
 const nomesDosLinks = (page: Page) => page.locator('[data-testid="cartao"] a[href^="/treinador/alunos/"]')
   .evaluateAll((ls) => ls.map((l) => (l.getAttribute('aria-label') ?? '').split(',')[0]));
-const titulosDosGrupos = (page: Page) => page.locator('[data-testid="cartao"] [data-testid="linha-do-titulo"]').allInnerTexts();
 const painel = (page: Page) => page.getByRole('dialog', { name: 'Filtros de alunos sem registro' });
 
 test('grupos por faixa (do mais urgente), colunas de Alunos, sem números nem "Dias sem registro" (1280px)', async ({ page }) => {
@@ -71,11 +70,11 @@ test('grupos por faixa (do mais urgente), colunas de Alunos, sem números nem "D
   const menu = page.getByRole('menubar');
   await expect(menu.getByRole('link', { name: 'Sem registro, 3 alunos sem registro', exact: true })).toHaveAttribute('href', '/treinador/sem-registro');
   // Ordem de urgência, com o subtítulo "N alunos · frase".
-  expect((await titulosDosGrupos(page)).map((t) => t.trim())).toEqual(['14 dias ou mais', '7 a 13 dias', '4 a 6 dias']);
+  await expect(page.locator('[data-testid="cartao"]').getByRole('heading', { level: 2 })).toHaveText(['14 dias ou mais', '7 a 13 dias', '4 a 6 dias']);
   await expect(page.getByText('1 aluno · Sem registrar há duas semanas ou mais.')).toBeVisible();
   // Cabeçalho das colunas em cada cartão; a linha é o link da ficha.
   for (const coluna of ['Aluno', 'Último treino', 'Pasta', 'Aviso automático', 'Responsável']) await expect(page.getByText(coluna, { exact: true })).toHaveCount(3);
-  expect(await nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
   const bia = grupo(page, '14 dias ou mais');
   await expect(bia.getByRole('link').first()).toHaveAttribute('href', `/treinador/alunos/${idDe(1)}`);
   await expect(bia.getByText('20 dias', { exact: true })).toBeVisible();
@@ -112,7 +111,7 @@ test('ⓘ ao lado do título: a lista com ícones (registro, faixas, aviso), den
 test('busca, Filtros (responsável, tag, aviso) com chips removíveis e "Ordenar por"', async ({ page }) => {
   await abrir(page, 1280);
   await page.getByRole('textbox', { name: 'Buscar nome do aluno' }).fill('caio');
-  expect(await nomesDosLinks(page)).toEqual(['Caio Fictício']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Caio Fictício']);
   await page.getByRole('textbox', { name: 'Buscar nome do aluno' }).fill('');
 
   await page.getByRole('button', { name: /^Filtros/ }).click();
@@ -120,21 +119,21 @@ test('busca, Filtros (responsável, tag, aviso) com chips removíveis e "Ordenar
   await page.getByRole('dialog', { name: 'Responsável' }).getByRole('checkbox', { name: 'Sem responsável' }).click();
   await page.keyboard.press('Escape');
   await painel(page).getByRole('button', { name: /^Mostrar / }).click();
-  expect(await nomesDosLinks(page)).toEqual(['Ana Fictícia']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Ana Fictícia']);
   await page.getByRole('button', { name: 'Tirar filtro: Responsável: Sem responsável' }).click();
-  expect(await nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
 
   await page.getByRole('button', { name: /^Filtros/ }).click();
   await painel(page).getByRole('button', { name: /^Aviso automático/ }).click();
   await painel(page).getByRole('radio', { name: 'Já enviado', exact: true }).click();
   await painel(page).getByRole('button', { name: /^Mostrar / }).click();
-  expect(await nomesDosLinks(page)).toEqual(['Bia Fictícia']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia']);
   await page.getByRole('button', { name: 'Tirar filtro: Aviso automático: Já enviado' }).click();
 
   // Ordenar por nome: cada grupo na ordem do nome (aqui, um por grupo; a ordem dos grupos não muda).
   await page.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Nome', exact: true }).click();
   await expect(page.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Nome', exact: true })).toBeChecked();
-  expect(await nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
 });
 
 test('Selecionar: caixas só no modo, barra de lote, exportar e lembrar no WhatsApp um por vez', async ({ page }) => {
@@ -197,7 +196,7 @@ test('perfil sem REGISTRO_LER: sem acesso e sem o item no menu', async ({ page }
 test('celular (390px): a linha empilhada de Alunos, sem cabeçalho de colunas e sem rolagem lateral', async ({ page }) => {
   await abrir(page, 390);
   await expect(page.getByRole('heading', { name: 'Sem registro', level: 1 })).toBeVisible();
-  expect(await nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
+  await expect.poll(() => nomesDosLinks(page)).toEqual(['Bia Fictícia', 'Ana Fictícia', 'Caio Fictício']);
   await expect(page.getByText('Sem registro há 20 dias · Último treino 29/09 · Maria Treinadora')).toBeVisible();
   await expect(page.getByText('Último treino', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lembrar Ana Fictícia no WhatsApp (sem telefone no cadastro)', exact: true })).toBeDisabled();
@@ -248,7 +247,8 @@ async function assinatura(page: Page) {
     const cabecalho = [...cartao.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].find((e) => e.textContent?.startsWith('Aluno'))!;
     const r = (e: Element) => e.getBoundingClientRect();
     return {
-      faixaDoTitulo: !!cartao.querySelector('[data-testid="linha-do-titulo"]'),
+      // O título do grupo (h2) com a bolinha ao lado, na faixa do cartão.
+      faixaDoTitulo: !!cartao.querySelector('h2, [role="heading"][aria-level="2"]'),
       cabecalhoDasColunas: !!cabecalho,
       seta: !!link.querySelector('[data-testid="seta-da-linha"]'),
       botaoAoLado: !!linha.querySelector(':scope > div button, :scope > div [role="button"]'),
