@@ -1,0 +1,304 @@
+import { expect, test, type Page, type Route } from '@playwright/test';
+
+import type { PlanoAssinavel } from '../src/api/assinatura';
+import type { MinhaConta } from '../src/api/tipos';
+import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+
+/**
+ * Teste de 7 dias encerrado (docs/integracao-central.md 4.1) e assinatura pela Minha conta, com a API simulada e só dados
+ * fictícios: (a) o Administrador bloqueado vê a tela cheia sem menu, só chama `/eu` e `/minha-conta/**`, e chega à aba
+ * Assinatura; (b) equipe e aluno veem a mensagem própria na entrada (login e sessão aberta derrubada, sem laço de renovação);
+ * (c) assinar: caminho feliz com o Pix no app até o acesso voltar, e os erros (validação, documento pedido, Central fora,
+ * sem conexão com a mesma chave, cobrança pendente, planos indisponíveis e lista vazia). Em 390 e 1280, claro e escuro.
+ */
+
+const PASTA = process.env.CAPTURAS_ASSINATURA ?? 'test-results-capturas-assinatura';
+const LARGURAS = [390, 1280] as const;
+const TEMAS = ['CLARO', 'ESCURO'] as const;
+const COBRANCA_ID = 'c0000000-0000-4000-8000-000000000701';
+const MENSAGEM_EQUIPE = 'O período de teste desta consultoria terminou. Fale com o administrador da consultoria.';
+const MENSAGEM_ALUNO = 'O acesso do seu treinador está suspenso. Fale com ele.';
+/** Rotas que a API abre para o Administrador com o teste encerrado (mais as públicas que a web pede sozinha). */
+const LIBERADAS = /^\/(eu|auth\/refresh|auth\/logout|minha-conta(\/.*)?|actuator\/health|publico\/configuracao)$/;
+
+const PLANOS: PlanoAssinavel[] = [
+  { codigo: 'ESSENCIAL', nome: 'Essencial', baseMensal: 79.9, baseAnual: 799, valorPorAluno: 0, limiteAlunos: 30, limiteEquipe: 1, funcionalidades: ['PDF'] },
+  { codigo: 'PROFISSIONAL', nome: 'Profissional', baseMensal: 149.9, baseAnual: null, valorPorAluno: 2, limiteAlunos: null, limiteEquipe: 5,
+    funcionalidades: ['PDF', 'MOBILIDADE', 'EQUIPE'] },
+];
+
+const ADMINISTRADOR = {
+  perfil: { id: 'p-adm', nome: 'Administrador', acessoTotal: true }, permissoes: [...PERMISSOES_TREINADOR, 'CONTA_LER'], pagamentosHabilitados: true, overtrainingPayHabilitado: true,
+};
+
+async function definirTema(page: Page, tema: (typeof TEMAS)[number]) {
+  await page.addInitScript(([id, t]) => {
+    try { localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })); } catch { /* quadro sem armazenamento */ }
+  }, [TREINADOR.id, tema] as const);
+}
+
+async function semRolagemHorizontal(page: Page) {
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sobra).toBeLessThanOrEqual(0);
+}
+
+function contaEmTeste(cobrancas: MinhaConta['cobrancas'] = []): MinhaConta & { provedorAtivo: 'ASAAS' } {
+  return {
+    previa: false,
+    provedorAtivo: 'ASAAS',
+    cliente: { nome: 'Consultoria Fictícia', documento: '11222333000181', endereco: null, contatos: [] },
+    contratacao: {
+      planoNome: 'Teste grátis', valor: 0, periodicidade: 'MENSAL', diaVencimento: null, inicio: '2026-12-14', vigenteAte: '2026-12-20',
+      situacaoComercial: 'TRIAL', nomeInstancia: 'consultoria-ficticia', adicionais: [],
+    },
+    cobrancas,
+  };
+}
+
+/** Administrador com o teste encerrado: `/eu` com `bloqueio` enquanto `estado.bloqueado`; Minha conta 404 por padrão (sem contratação). */
+async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { bloqueado: true }) {
+  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO' } });
+  const euBloqueado = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
+  const euLivre = { ...euBloqueado };
+  delete euLivre.bloqueio;
+  const api = await simularApi(page, {
+    ...base,
+    'GET /eu': (_p, route) => json(route, estado.bloqueado ? euBloqueado : euLivre),
+    'GET /minha-conta': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA'),
+    'GET /minha-conta/consumo': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA'),
+    'GET /minha-conta/planos': { corpo: PLANOS },
+    ...extras,
+  });
+  return api;
+}
+
+for (const tema of TEMAS) {
+  for (const largura of LARGURAS) {
+    test(`(a) ${tema} ${largura}px: Administrador com o teste encerrado vê a tela cheia e chega à assinatura`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 900 });
+      await definirTema(page, tema);
+      const api = await abrirBloqueado(page);
+      await page.goto('/treinador/alunos');
+
+      await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toBeVisible();
+      await expect(page.getByText('Seus alunos e dados continuam guardados.', { exact: false })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Escolher um plano e pagar' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Falar com o suporte' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+      // Sem menu e sem valor nenhum na tela de bloqueio.
+      await expect(page.getByRole('link', { name: 'Alunos' })).toHaveCount(0);
+      await expect(page.getByText(/R\$/)).toHaveCount(0);
+      await semRolagemHorizontal(page);
+      await page.screenshot({ path: `${PASTA}/bloqueio-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
+
+      await page.getByRole('button', { name: 'Escolher um plano e pagar' }).click();
+      await expect(page).toHaveURL(/\/treinador\/minha-conta\?aba=assinatura/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Profissional' })).toBeVisible();
+      await expect(page.getByText('R$ 149,90 por mês + R$ 2,00 por aluno ativo', { exact: false })).toBeVisible();
+      await expect(page.getByText('Alunos sem limite · até 5 na equipe', { exact: false })).toBeVisible();
+      // O anual não é oferecido.
+      await expect(page.getByText(/799/)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toBeVisible();
+      await semRolagemHorizontal(page);
+      await page.screenshot({ path: `${PASTA}/assinatura-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
+
+      // O voltar da Minha conta leva de volta à tela de bloqueio.
+      await page.getByRole('button', { name: 'Voltar' }).first().click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toBeVisible();
+
+      // Só rotas da lista do teste encerrado: nada do menu (painel, interessados, novidades) foi chamado.
+      const fora = api.pedidos.map((p) => p.caminho).filter((c) => !LIBERADAS.test(c));
+      expect(fora).toEqual([]);
+      expect(api.naoTratadas).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+}
+
+for (const largura of LARGURAS) {
+  test(`(c) ${largura}px: assinar, pagar pelo Pix no app e o acesso volta`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const estado = { bloqueado: true, paga: false };
+    let conta = contaEmTeste();
+    const chaves: string[] = [];
+    const corpos: unknown[] = [];
+    const api = await abrirBloqueado(page, {
+      'GET /minha-conta': (_p, route) => json(route, conta),
+      'GET /minha-conta/consumo': erroApi(404, 'Sem consumo.', 'CONTA_NAO_ENCONTRADA'),
+      'POST /minha-conta/assinatura': (pedido, route) => {
+        chaves.push(route.request().headers()['idempotency-key'] ?? '');
+        corpos.push(pedido.corpo);
+        conta = contaEmTeste([{ id: COBRANCA_ID, competenciaInicio: '2026-12-21', competenciaFim: '2027-01-20', vencimento: '2026-12-21', valor: 149.9,
+          situacao: 'ABERTA', vencida: false, pagoEm: null }]);
+        return json(route, { cobrancaId: COBRANCA_ID, valor: 149.9, vencimento: '2026-12-21', descricao: 'Plano Profissional · primeira mensalidade' });
+      },
+      [`POST /minha-conta/cobrancas/${COBRANCA_ID}/asaas/pix`]: (_p, route) => json(route, {
+        cobrancaId: COBRANCA_ID, idExterno: 'pix-ficticio', valorCentavos: 14_990, qrCodeBase64: '', codigoCopiaECola: '00020126pix-ficticio-assinatura', expiraEm: null,
+      }),
+      [`GET /minha-conta/cobrancas/${COBRANCA_ID}/situacao`]: (_p, route) => {
+        // Pago: a Central libera e o `/eu` deixa de trazer o bloqueio.
+        if (estado.paga) estado.bloqueado = false;
+        return json(route, { cobrancaId: COBRANCA_ID, situacao: estado.paga ? 'PAGA' : 'ABERTA', pagoEm: estado.paga ? '2026-12-21T12:00:00Z' : null });
+      },
+      // Depois de liberado, o Início do treinador consulta o painel e o resto do menu.
+      'GET /painel': { corpo: null },
+    }, estado);
+    await page.goto('/treinador/minha-conta?aba=assinatura');
+
+    await expect(page.getByText('Seu teste terminou em 20/12.')).toBeVisible();
+    await page.getByRole('radio', { name: 'Profissional' }).click();
+    await expect(page.getByText('Mobilidade e alongamento', { exact: false })).toBeVisible();
+    await page.getByRole('checkbox', { name: 'Li e aceito os termos de uso do Overtraining' }).click();
+    await page.getByRole('button', { name: 'Assinar e pagar' }).click();
+
+    // A folha do Pix abre sozinha com a descrição da API.
+    const folha = page.getByRole('dialog', { name: 'Pagar fatura da assinatura' });
+    await expect(folha).toBeVisible();
+    await expect(folha.getByText('Plano Profissional · primeira mensalidade')).toBeVisible();
+    expect(corpos).toEqual([{ planoCodigo: 'PROFISSIONAL', periodicidade: 'MENSAL', aceiteTermos: true }]);
+    expect(chaves[0]).toMatch(/^[0-9a-f-]{36}$/);
+    await page.screenshot({ path: `${PASTA}/assinatura-folha-pix-${largura}.png` });
+
+    await folha.getByRole('button', { name: 'Gerar QR Code Pix' }).click();
+    await expect(folha.getByRole('button', { name: 'Copiar código Pix copia e cola' })).toBeVisible();
+    estado.paga = true;
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+    // O `/eu` sem bloqueio devolve o app inteiro e avisa.
+    await expect(page.getByText('O acesso da consultoria está liberado.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`(c) ${largura}px: erros da assinatura e a chave de idempotência`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const chaves: string[] = [];
+    const corpos: unknown[] = [];
+    const respostas: ((route: Route) => Promise<void>)[] = [
+      (route) => json(route, erroApi(422, 'Documento obrigatório.', 'DOCUMENTO_OBRIGATORIO').corpo, 422),
+      (route) => json(route, erroApi(503, 'Central fora.', 'CENTRAL_INDISPONIVEL').corpo, 503),
+      (route) => route.abort('connectionreset'),
+      (route) => json(route, erroApi(409, 'Pendente.', 'ASSINATURA_PENDENTE').corpo, 409),
+    ];
+    const api = await abrirBloqueado(page, {
+      'POST /minha-conta/assinatura': (pedido, route) => {
+        chaves.push(route.request().headers()['idempotency-key'] ?? '');
+        corpos.push(pedido.corpo);
+        const responder = respostas.shift();
+        return responder ? responder(route) : json(route, erroApi(500, 'Inesperado.').corpo, 500);
+      },
+    });
+    await page.goto('/treinador/minha-conta?aba=assinatura');
+    const assinar = page.getByRole('button', { name: 'Assinar e pagar' });
+
+    // Validação local: nada sai sem plano e sem o aceite.
+    await assinar.click();
+    await expect(page.getByText('Escolha um plano para assinar.')).toBeVisible();
+    await expect(page.getByText('Para assinar, aceite os termos de uso.')).toBeVisible();
+    expect(corpos).toHaveLength(0);
+
+    await page.getByRole('radio', { name: 'Essencial' }).click();
+    await page.getByRole('checkbox', { name: 'Li e aceito os termos de uso do Overtraining' }).click();
+    await assinar.click();
+
+    // DOCUMENTO_OBRIGATORIO: o campo aparece com a mensagem.
+    const documento = page.getByLabel('CPF ou CNPJ de quem paga');
+    await expect(documento).toBeVisible();
+    await expect(page.getByText('Informe o CPF ou o CNPJ de quem vai pagar para gerar a cobrança.')).toBeVisible();
+    await documento.fill('52998224724');
+    await assinar.click();
+    await expect(page.getByText('CPF inválido. Confira os números.')).toBeVisible();
+    expect(corpos).toHaveLength(1);
+    await page.screenshot({ path: `${PASTA}/assinatura-documento-${largura}.png`, fullPage: true });
+
+    // CENTRAL_INDISPONIVEL: aviso para tentar de novo; a chave é nova (o corpo mudou e houve resposta antes).
+    await documento.fill('52998224725');
+    await expect(documento).toHaveValue('529.982.247-25');
+    await assinar.click();
+    await expect(page.getByText('O sistema de assinaturas não respondeu agora. Tente de novo em alguns minutos.')).toBeVisible();
+    expect(corpos[1]).toEqual({ planoCodigo: 'ESSENCIAL', periodicidade: 'MENSAL', aceiteTermos: true, documento: '52998224725' });
+    expect(chaves[1]).not.toBe(chaves[0]);
+    await page.screenshot({ path: `${PASTA}/assinatura-central-fora-${largura}.png`, fullPage: true });
+
+    // Sem conexão: a repetição leva a MESMA chave, para não criar outra cobrança.
+    await assinar.click();
+    await expect(page.getByText(/Sem resposta do servidor/)).toBeVisible();
+    await assinar.click();
+    await expect(page.getByRole('button', { name: 'Pagar a cobrança em aberto' })).toBeVisible();
+    expect(chaves[3]).toBe(chaves[2]);
+    expect(chaves[2]).not.toBe(chaves[1]);
+    await page.screenshot({ path: `${PASTA}/assinatura-pendente-${largura}.png`, fullPage: true });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`(c) ${largura}px: planos indisponíveis e lista vazia`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    let vez = 0;
+    const api = await abrirBloqueado(page, {
+      'GET /minha-conta/planos': (_p, route) => (vez++ === 0
+        ? json(route, erroApi(503, 'Central fora.', 'CENTRAL_INDISPONIVEL').corpo, 503)
+        : json(route, [])),
+    });
+    await page.goto('/treinador/minha-conta?aba=assinatura');
+    await expect(page.getByText('O sistema de assinaturas não respondeu agora. Tente de novo em alguns minutos.')).toBeVisible();
+    await page.screenshot({ path: `${PASTA}/assinatura-planos-erro-${largura}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Tentar de novo' }).click();
+    await expect(page.getByText('Nenhum plano disponível agora')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toHaveCount(0);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`(b) ${largura}px: equipe e aluno bloqueados veem a mensagem própria na entrada`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await simularApi(page, {
+      'POST /auth/login': (pedido, route) => {
+        const email = (pedido.corpo as { email?: string }).email ?? '';
+        const mensagem = email.startsWith('aluno') ? MENSAGEM_ALUNO : MENSAGEM_EQUIPE;
+        return json(route, erroApi(403, mensagem, 'ACESSO_BLOQUEADO', [{ field: 'TESTE_ENCERRADO', message: mensagem }]).corpo, 403);
+      },
+    });
+
+    await page.goto('/treinador/entrar');
+    await page.getByLabel('E-mail').fill('equipe@exemplo.test');
+    await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-1');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Acesso suspenso' })).toBeVisible();
+    await expect(page.getByText(MENSAGEM_EQUIPE)).toBeVisible();
+    await semRolagemHorizontal(page);
+    await page.screenshot({ path: `${PASTA}/entrada-equipe-bloqueada-${largura}.png`, fullPage: true });
+    await page.getByRole('button', { name: 'Entrar com outra conta' }).click();
+    await expect(page.getByLabel('E-mail')).toBeVisible();
+
+    await page.goto('/aluno/entrar');
+    await page.getByLabel('E-mail').fill('aluno@exemplo.test');
+    await page.getByLabel('Senha', { exact: true }).fill('senha-ficticia-1');
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByText(MENSAGEM_ALUNO)).toBeVisible();
+    await expect(page.getByText(/cobran|pagamento|assin/i)).toHaveCount(0);
+    await page.screenshot({ path: `${PASTA}/entrada-aluno-bloqueada-${largura}.png`, fullPage: true });
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  test(`(b) ${largura}px: sessão aberta da equipe cai na entrada com a mensagem, sem laço de renovação`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const base = await sessao(page, TREINADOR);
+    let renovacoes = 0;
+    const api = await simularApi(page, {
+      ...base,
+      'POST /auth/refresh': (_p, route) => (renovacoes++ === 0
+        ? json(route, (base['POST /auth/refresh'] as { corpo: unknown }).corpo)
+        : json(route, erroApi(403, MENSAGEM_EQUIPE, 'ACESSO_BLOQUEADO', [{ field: 'TESTE_ENCERRADO', message: MENSAGEM_EQUIPE }]).corpo, 403)),
+      // O teste acabou com a sessão aberta: a próxima requisição leva 401.
+      'GET /painel': erroApi(401, 'Sessão expirada.'),
+    });
+    await page.goto('/treinador');
+    await expect(page.getByRole('heading', { level: 1, name: 'Acesso suspenso' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(MENSAGEM_EQUIPE)).toBeVisible();
+    await expect(page).toHaveURL(/\/treinador\/entrar/);
+    // Uma abertura e uma renovação recusada: nada de renovar em laço.
+    await page.waitForTimeout(1500);
+    expect(renovacoes).toBeLessThanOrEqual(2);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}

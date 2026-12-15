@@ -1,15 +1,21 @@
 package br.com.treinos.api.conta;
 
+import br.com.treinos.api.conta.AssinaturaDto.AssinarRequest;
+import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
+import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -49,6 +55,25 @@ public class ContaController {
     public PixAsaasResposta gerarPixAsaas(@PathVariable UUID id,
                                           @RequestBody(required = false) GerarPixAsaasRequest corpo) {
         return service.gerarPixAsaas(id, corpo);
+    }
+
+    /** Planos assináveis, com o preço que a Central informa (contrato 6.7). */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @GetMapping("/minha-conta/planos")
+    public List<PlanoAssinavel> planos() {
+        return service.planos();
+    }
+
+    /**
+     * Assina um plano no fim do teste. {@code Idempotency-Key} do cliente vai à Central sem mudança (mesma em toda repetição);
+     * o pagamento da cobrança devolvida segue por {@code /minha-conta/cobrancas/{id}/...}. Fica sob {@code /minha-conta} para
+     * valer no teste encerrado e ser barrada na sessão de suporte.
+     */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @PostMapping("/minha-conta/assinatura")
+    public AssinaturaResposta assinar(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+                                      @Valid @RequestBody AssinarRequest corpo) {
+        return service.assinar(idempotencyKey, corpo);
     }
 
     @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
