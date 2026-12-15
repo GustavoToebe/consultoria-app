@@ -50,8 +50,8 @@
     if (window.fbq) window.fbq('consent', 'revoke');
   }
 
-  var NOME_GA = { envio_formulario: 'generate_lead' };
-  var NOME_META = { envio_formulario: ['track', 'Lead'], clique_whatsapp: ['track', 'Contact'], clique_cta: ['trackCustom', 'CliqueCTA'] };
+  var NOME_GA = {};
+  var NOME_META = { clique_whatsapp: ['track', 'Contact'], clique_cta: ['trackCustom', 'CliqueCTA'] };
   function medir(nome, dados) {
     if (consentimento !== 'sim') return;
     dados = dados || {};
@@ -76,19 +76,6 @@
     faixa.hidden = false;
     doc.getElementById('ck-nao').focus();
   });
-
-  /* ---------- origem da visita (UTM), guardada só durante a visita ---------- */
-  var origem = {};
-  try { origem = JSON.parse(ler('ot-origem', true) || '{}') || {}; } catch (e) { origem = {}; }
-  (function () {
-    var q = new URLSearchParams(location.search), achou = false;
-    ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) {
-      var v = q.get(k);
-      if (v) { origem[k] = v.slice(0, 100); achou = true; }
-    });
-    if (!origem.referrer && doc.referrer && doc.referrer.indexOf(location.origin) !== 0) { origem.referrer = doc.referrer.slice(0, 300); achou = true; }
-    if (achou) gravar('ot-origem', JSON.stringify(origem), true);
-  })();
 
   /* ---------- cliques medidos ---------- */
   doc.querySelectorAll('[data-evento]').forEach(function (el) {
@@ -147,145 +134,23 @@
   alunos.addEventListener('change', function () { medir('conta_planos', { alunos: Number(alunos.value) }); });
   conta();
 
-  /* ---------- formulário da lista de espera ---------- */
-  var form = doc.getElementById('form-lista');
-  var botao = form.querySelector('button[type="submit"]');
-  var rotuloBotao = botao.textContent;
-  var geral = doc.getElementById('e-geral');
-  var token = '', widget = null, tsPedido = false;
-  var MSG_FALHA = 'Não foi possível enviar agora. Tente de novo ou fale com a gente pelo WhatsApp.';
-
-  function erro(id, campo, msg) {
-    doc.getElementById(id).textContent = msg;
-    campo.setAttribute('aria-invalid', msg ? 'true' : 'false');
-    return !msg;
+  /* ---------- modo da página: WhatsApp (padrão) ou criar conta ---------- */
+  // Só um cadastroAberto: true explícito troca para "conta"; rede, CORS, tempo acima de 3 s ou JSON torto mantêm o WhatsApp.
+  // GET simples (sem cabeçalho próprio), para não pedir preflight, que a rota não libera para o www.
+  if (cfg.configuracao && window.fetch && window.AbortController) {
+    var parar = new AbortController();
+    var limite = setTimeout(function () { parar.abort(); }, 3000);
+    fetch(cfg.configuracao, { mode: 'cors', credentials: 'omit', signal: parar.signal })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.cadastroAberto === true) doc.documentElement.setAttribute('data-estado', 'conta'); })
+      .catch(function () { /* fica no WhatsApp */ })
+      .then(function () { clearTimeout(limite); });
   }
-
-  // Turnstile: só é carregado quando a pessoa chega ao formulário
-  window.otTurnstile = function () {
-    widget = window.turnstile.render('#ts', {
-      sitekey: cfg.turnstileSiteKey,
-      action: 'lista_espera',
-      theme: 'dark',
-      language: 'pt-br',
-      appearance: 'interaction-only',
-      callback: function (t) { token = t; },
-      'expired-callback': function () { token = ''; },
-      'error-callback': function () { token = ''; }
-    });
-  };
-  function pedirTurnstile() {
-    if (tsPedido || !cfg.turnstileSiteKey) return;
-    tsPedido = true;
-    var s = doc.createElement('script');
-    s.async = true;
-    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=otTurnstile';
-    doc.head.appendChild(s);
-  }
-  form.addEventListener('focusin', pedirTurnstile);
-  if ('IntersectionObserver' in window) {
-    var vigia = new IntersectionObserver(function (itens) {
-      if (itens[0].isIntersecting) { pedirTurnstile(); vigia.disconnect(); }
-    }, { rootMargin: '300px 0px' });
-    vigia.observe(form);
-  }
-  function renovarToken() {
-    token = '';
-    if (window.turnstile && widget !== null) window.turnstile.reset(widget);
-  }
-
-  function ocupado(sim) {
-    botao.disabled = sim;
-    botao.setAttribute('aria-busy', String(sim));
-    botao.textContent = sim ? 'Enviando…' : rotuloBotao;
-  }
-
-  // Sucesso: o link da comunidade vem só da resposta da API; fora do prefixo do WhatsApp é tratado como sem link
-  var ESPERA_REDIRECIONAR = 2500;
-  function sucesso(link) {
-    form.querySelectorAll('.campo, button[type="submit"], .lgpd, .ts, .geral').forEach(function (el) { el.hidden = true; });
-    var pronto = doc.getElementById('form-ok');
-    var temLink = typeof link === 'string' && link.indexOf('https://chat.whatsapp.com/') === 0;
-    var timer = null;
-    if (temLink) {
-      doc.getElementById('ok-texto').textContent = 'Mandamos o link da comunidade no seu e-mail.';
-      var botaoComunidade = doc.getElementById('ok-comunidade');
-      botaoComunidade.href = link;
-      botaoComunidade.hidden = false;
-      botaoComunidade.addEventListener('click', function () {
-        clearTimeout(timer);
-        medir('clique_comunidade', { local: 'botao', transport_type: 'beacon' });
-      });
-      timer = setTimeout(function () {
-        doc.getElementById('ok-abrindo').hidden = false;
-        medir('clique_comunidade', { local: 'redirecionamento', transport_type: 'beacon' });
-        location.assign(link);
-      }, ESPERA_REDIRECIONAR);
-    }
-    pronto.hidden = false;
-    pronto.setAttribute('tabindex', '-1');
-    pronto.focus();
-  }
-
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    geral.textContent = '';
-    var nome = form.nome, whats = form.whatsapp, email = form.email, qtd = form.alunos;
-    var ok = true;
-    ok = erro('e-nome', nome, nome.value.trim().length >= 2 ? '' : 'Escreva o seu nome.') && ok;
-    ok = erro('e-whats', whats, whats.value.replace(/\D/g, '').length >= 10 ? '' : 'Informe o WhatsApp com DDD.') && ok;
-    ok = erro('e-email', email, /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) ? '' : 'Confira o e-mail: falta algo como nome@exemplo.com.') && ok;
-    ok = erro('e-alunos', qtd, qtd.value !== '' && Number(qtd.value) >= 0 && Number(qtd.value) <= 5000 && Number.isInteger(Number(qtd.value)) ? '' : 'Informe um número inteiro, mesmo que seja 0.') && ok;
-    if (!ok) { var primeiro = form.querySelector('[aria-invalid="true"]'); if (primeiro) primeiro.focus(); return; }
-
-    if (!cfg.turnstileSiteKey || !cfg.api) { geral.textContent = MSG_FALHA; return; }
-    if (!token) { pedirTurnstile(); geral.textContent = 'Estamos confirmando que você não é um robô. Tente de novo em alguns segundos.'; return; }
-
-    ocupado(true);
-    fetch(cfg.api, {
-      method: 'POST',
-      mode: 'cors',
-      credentials: 'omit',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        nome: nome.value.trim(),
-        whatsapp: whats.value.trim(),
-        email: email.value.trim().toLowerCase(),
-        alunos: Number(qtd.value),
-        consentimento: true,
-        turnstileToken: token,
-        origem: origem,
-        site: form.site.value
-      })
-    }).then(function (r) {
-      if (r.ok) {
-        medir('envio_formulario', { formulario: 'lista_de_espera' });
-        return r.json().catch(function () { return {}; }).then(function (j) { sucesso(j && j.comunidade); });
-      }
-      ocupado(false);
-      renovarToken();
-      if (r.status === 400) {
-        return r.json().then(function (j) {
-          var e = (j && j.erros) || {}, algum = false;
-          [['nome', 'e-nome', nome], ['whatsapp', 'e-whats', whats], ['email', 'e-email', email], ['alunos', 'e-alunos', qtd]].forEach(function (c) {
-            if (e[c[0]]) { erro(c[1], c[2], String(e[c[0]])); algum = true; }
-          });
-          if (algum) { var p = form.querySelector('[aria-invalid="true"]'); if (p) p.focus(); }
-          else geral.textContent = MSG_FALHA;
-        }).catch(function () { geral.textContent = MSG_FALHA; });
-      }
-      geral.textContent = r.status === 429 ? 'Muitas tentativas em pouco tempo. Tente de novo em alguns minutos.' : MSG_FALHA;
-    }).catch(function () {
-      ocupado(false);
-      renovarToken();
-      geral.textContent = MSG_FALHA;
-    });
-  });
 
   /* ---------- entrada ao rolar e inclinação do print do hero ---------- */
   var semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if ('IntersectionObserver' in window && !semMovimento) {
-    var alvos = doc.querySelectorAll('.dupla figure, .pilha .janela, .cab, .vs .linha > div, .tres .cartao, .recurso .texto, .recurso .janela, .recurso .celular, .fluxo li, .quatro .cartao, .pay, .plano, .conta, .garantia, .duvidas .itens, .final .texto, .form');
+    var alvos = doc.querySelectorAll('.dupla figure, .pilha .janela, .cab, .vs .linha > div, .tres .cartao, .recurso .texto, .recurso .janela, .recurso .celular, .fluxo li, .quatro .cartao, .pay, .plano, .conta, .garantia, .duvidas .itens, .final .texto');
     var olho = new IntersectionObserver(function (itens) {
       itens.forEach(function (i) { if (i.isIntersecting) { i.target.classList.remove('antes'); olho.unobserve(i.target); } });
     }, { rootMargin: '0px 0px -8% 0px' });

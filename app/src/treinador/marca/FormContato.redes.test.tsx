@@ -26,6 +26,8 @@ jest.mock('../../ui/Estados', () => ({ MensagemErro: () => null }));
 // A prévia só aparece depois de medir a largura (nunca neste teste) e o ⓘ do WhatsApp é peça à parte.
 jest.mock('./PreviaDoContato', () => ({ PreviaDoContato: () => null }));
 jest.mock('../../ui/DicaDeTexto', () => ({ DicaDeTexto: () => null }));
+// O telefone com país (bandeiras em SVG) não entra neste teste.
+jest.mock('../../ui/CampoDeTelefone', () => ({ CampoDeTelefone: () => null }));
 jest.mock('../../ui/Campo', () => ({
   MensagemDeErro: () => null,
   Campo: ({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMudar: (t: string) => void }) =>

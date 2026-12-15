@@ -10,24 +10,22 @@ import { espaco, RAIO, VEU } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { guardaAtiva } from '../ui/GuardaDeSaida';
 import { Texto } from '../ui/Texto';
-import { useEstadoPwa } from './estadoPwa';
 import { recarregarNaVersaoNova, useVersaoNova } from './useVersaoNova';
 
 /** Quanto tempo a saída fica liberada depois do "Atualizar": se o recarregar não vier, a guarda volta a perguntar. */
 const LIBERACAO_DO_RECARREGAR_MS = 10_000;
 
 /**
- * Aviso de versão nova (só web, D20/D21): `/version.json` diferente da versão embutida (`useVersaoNova`) ou um Service
- * Worker novo em espera. "Atualizar" passa pela guarda de saída (com alteração não salva, o mesmo "Sair sem salvar?",
+ * Aviso de versão nova (só web, D20/D21): `/version.json` diferente da versão embutida (`useVersaoNova`). "Atualizar" passa pela guarda de saída (com alteração não salva, o mesmo "Sair sem salvar?",
  * com "Salvar e sair" quando a tela sabe salvar); "Depois" esconde por 30 minutos ou até a próxima tela. "Ver o que
  * mudou" só com `aoVerOQueMudou` (hoje ninguém passa: as Novidades da versão nova só existem no código dela, e a janela
  * de Novidades já as mostra depois de atualizar). Versão obrigatória (`versaoMinima`) vira uma janela que não fecha.
  */
 export function BarraAtualizacaoPwa({ aoVerOQueMudou }: { aoVerOQueMudou?: () => void } = {}) {
   const rota = usePathname();
-  const doServidor = useVersaoNova(rota);
-  const { atualizacaoDisponivel } = useEstadoPwa();
-  const situacao = doServidor === 'atual' && atualizacaoDisponivel ? 'nova' : doServidor;
+  // Só a versão publicada decide: Service Worker novo em espera sozinho não avisa (a página já veio da rede, e o aviso
+  // voltava a cada recarregar quando ele não ativava, 15/12).
+  const { situacao, versao } = useVersaoNova(rota);
   const [adiadaEm, setAdiadaEm] = useState<string | null>(null);
 
   // "Depois" vale até a próxima tela (ajuste na renderização, sem efeito) ou até passar o silêncio.
@@ -41,8 +39,8 @@ export function BarraAtualizacaoPwa({ aoVerOQueMudou }: { aoVerOQueMudou?: () =>
   // No treino do aluno, recarregar perderia o cronômetro do descanso (só em memória): nem barra nem janela obrigatória.
   if (rotaDeTreino(rota) || !barraVisivel(situacao, adiadaEm !== null)) return null;
 
-  if (situacao === 'obrigatoria') return <JanelaDeVersaoObrigatoria swEmEspera={atualizacaoDisponivel} />;
-  return <BarraVisivel swEmEspera={atualizacaoDisponivel} aoAdiar={() => setAdiadaEm(rota)} aoVerOQueMudou={aoVerOQueMudou} />;
+  if (situacao === 'obrigatoria') return <JanelaDeVersaoObrigatoria versao={versao} />;
+  return <BarraVisivel versao={versao} aoAdiar={() => setAdiadaEm(rota)} aoVerOQueMudou={aoVerOQueMudou} />;
 }
 
 // shortcut: só pela rota (a barra fica fora do AlunoProvider): descanso ou treino em andamento visto de outra aba ainda
@@ -54,10 +52,10 @@ function rotaDeTreino(rota: string): boolean {
 }
 
 /**
- * "Atualizar", dos dois desenhos: passa pela guarda e recarrega. O estado mora em quem aparece (a barra some sozinha
- * quando o Service Worker novo assume, e o relógio da liberação não mexe em nada desmontado).
+ * "Atualizar", dos dois desenhos: passa pela guarda e recarrega. O estado mora em quem aparece (o relógio da liberação
+ * não mexe em nada desmontado).
  */
-function useAtualizar(swEmEspera: boolean) {
+function useAtualizar(versao: string | null) {
   const [atualizando, setAtualizando] = useState(false);
   const atualizar = () => {
     if (atualizando) return;
@@ -67,7 +65,7 @@ function useAtualizar(swEmEspera: boolean) {
       const soltar = guarda.liberar();
       setTimeout(() => { soltar(); setAtualizando(false); }, LIBERACAO_DO_RECARREGAR_MS);
       setAtualizando(true);
-      void recarregarNaVersaoNova(swEmEspera);
+      void recarregarNaVersaoNova(versao);
     });
   };
   return { atualizando, atualizar };
@@ -101,9 +99,9 @@ function assinarMedida(mudou: () => void): () => void {
   return () => clearInterval(relogio);
 }
 
-function BarraVisivel({ swEmEspera, aoAdiar, aoVerOQueMudou }: { swEmEspera: boolean; aoAdiar: () => void; aoVerOQueMudou?: () => void }) {
+function BarraVisivel({ versao, aoAdiar, aoVerOQueMudou }: { versao: string | null; aoAdiar: () => void; aoVerOQueMudou?: () => void }) {
   const { cores, bordas } = useTema();
-  const { atualizando, atualizar: aoAtualizar } = useAtualizar(swEmEspera);
+  const { atualizando, atualizar: aoAtualizar } = useAtualizar(versao);
   const margem = useSafeAreaInsets();
   const barraDeBaixo = useSyncExternalStore(assinarMedida, alturaDaBarraDeBaixo, () => 0);
 
@@ -143,9 +141,9 @@ function BarraVisivel({ swEmEspera, aoAdiar, aoVerOQueMudou }: { swEmEspera: boo
 /** `versaoMinima` (desligada: o `version.json` sai com ela nula): a versão em uso não vale mais e só há "Atualizar". */
 // shortcut: sem prender o foco (Tab sai da janela para a tela de trás); inerte até o `version.json` trazer `versaoMinima`.
 // Prender o foco na janela quando ligar a versão mínima.
-function JanelaDeVersaoObrigatoria({ swEmEspera }: { swEmEspera: boolean }) {
+function JanelaDeVersaoObrigatoria({ versao }: { versao: string | null }) {
   const { cores, bordas } = useTema();
-  const { atualizando, atualizar: aoAtualizar } = useAtualizar(swEmEspera);
+  const { atualizando, atualizar: aoAtualizar } = useAtualizar(versao);
   return (
     <View style={[estilos.cobertura, { backgroundColor: VEU }]}>
       <View

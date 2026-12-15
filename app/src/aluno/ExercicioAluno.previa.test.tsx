@@ -1,6 +1,7 @@
-import type { ExercicioPlano } from '../api/tipos';
+import type { ExercicioPlano, Serie } from '../api/tipos';
 import { tecnicaVazia } from '../dominio/editorTreino';
 import { carga, exercicio as exercicioDeTeste, serie as serieDeTeste } from '../dominio/exemplosDeTreino.apoioTeste';
+import { padraoDoProtocolo } from '../dominio/cardio';
 import { ExercicioAluno } from './ExercicioAluno';
 
 /**
@@ -150,4 +151,45 @@ describe('Ver como o aluno: o exercício em modo leitura', () => {
     await Renderer.act(async () => marca.props.onPress());
     expect(t.chamadas.registrar).toHaveBeenCalledTimes(1);
   });
+});
+
+/**
+ * Cardio com vários blocos (hotfix 15/12): o contínuo e o intervalado aparecem na tela do exercício, na ordem, com os mesmos
+ * textos na prévia do treinador e no aluno; campo vazio não aparece.
+ */
+describe('Cardio: todos os blocos, na prévia e no aluno', () => {
+  const CONTINUO = { duracaoMin: 30, distanciaKm: 5, ritmo: '5:30', zona: 2, intervalos: null, modo: 'CONTINUO' as const };
+  const SO_DURACAO = { duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null, modo: 'CONTINUO' as const };
+  const corrida = (blocos: Serie['cardio'][]) => exercicioDeTeste('co', {
+    nome: 'Corrida', modalidade: 'CARDIO', unidade: 'nenhuma', observacao: 'Respire pelo nariz',
+    series: blocos.map((c, n) => serieDeTeste('b' + n, { tipo: null, repsMin: null, repsMax: null, carga: null, cardio: c })),
+  });
+  const juntar = (n: { children: unknown[] } | string): string => (typeof n === 'string' ? n : (n.children as ({ children: unknown[] } | string)[]).map(juntar).join(''));
+  const textos = async (e: ExercicioPlano, previa: boolean) => {
+    const t = await montar(e, previa);
+    return t.arvore.root.findAll((n) => String(n.type) === 'Text' && String(n.parent?.type) !== 'Text', { deep: true }).map(juntar);
+  };
+
+  for (const previa of [true, false]) {
+    const quem = previa ? 'prévia do treinador' : 'aluno';
+    it(`contínuo + intervalado + só duração, na ordem (${quem})`, async () => {
+      const t = await textos(corrida([CONTINUO, padraoDoProtocolo('SIT'), SO_DURACAO]), previa);
+      const tudo = t.join(' | ');
+      expect(t).toContain('30 min · 5 km · 5:30 · Zona 2');
+      expect(t).toContain('6 × 30 s all-out / 3 min · ~25 min');
+      expect(t).toContain('Aquecimento 4 min · Desaquecimento 3 min');
+      expect(t).toContain('20 min');
+      expect(t).toContain('Respire pelo nariz');
+      expect(tudo.indexOf('30 min · 5 km')).toBeLessThan(tudo.indexOf('all-out'));
+      expect(tudo.indexOf('all-out')).toBeLessThan(tudo.indexOf('Bloco 3'));
+      // Campo vazio não aparece: nada de "—" nem de zona/ritmo/distância no bloco que só tem duração.
+      expect(t.some((x) => x.includes('Zona —') || x === '—')).toBe(false);
+    });
+
+    it(`vários blocos de cada modo (${quem})`, async () => {
+      const t = await textos(corrida([CONTINUO, padraoDoProtocolo('SIT'), SO_DURACAO, padraoDoProtocolo('SIT')]), previa);
+      expect(t.filter((x) => x === '6 × 30 s all-out / 3 min · ~25 min')).toHaveLength(2);
+      expect(t).toEqual(expect.arrayContaining(['Bloco 1 · Contínuo', 'Bloco 2 · SIT', 'Bloco 3 · Contínuo', 'Bloco 4 · SIT']));
+    });
+  }
 });

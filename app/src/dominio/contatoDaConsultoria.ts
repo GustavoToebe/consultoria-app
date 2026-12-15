@@ -1,5 +1,5 @@
-import { emailValido, telefoneValido } from '@plataforma/web';
-import { numeroDoWhatsApp } from './lembretesDeCobranca';
+import { emailValido } from '@plataforma/web';
+import { erroDoTelefonePais, linkDoWhatsApp } from './telefone';
 
 /**
  * Contato da consultoria (N1 de `docs/planos/contato-da-consultoria.md`): os três campos do bloco "Contato" da Marca e o
@@ -26,7 +26,7 @@ const PROIBIDO_NO_NOME = /[\u0000-\u001f\u007f-\u009f<>"\\\u2028\u2029\p{Cf}]/u;
 export function problemasDoContato(c: ContatoDaConsultoria): Record<string, string> {
   const erros: Record<string, string> = {};
   const whatsapp = c.whatsapp.trim();
-  if (whatsapp && !telefoneValido(whatsapp)) erros.whatsapp = 'Informe o WhatsApp com DDD, por exemplo (45) 99999-8888.';
+  if (erroDoTelefonePais(whatsapp)) erros.whatsapp = 'Informe o WhatsApp com DDD, por exemplo (45) 99999-8888.';
   const nome = c.emailRemetenteNome.trim();
   if (nome && ([...nome].length > NOME_DO_REMETENTE_MAXIMO || PROIBIDO_NO_NOME.test(nome)))
     erros.emailRemetenteNome = `O nome do remetente pode ter até ${NOME_DO_REMETENTE_MAXIMO} caracteres, sem aspas, barra invertida, < nem >.`;
@@ -37,15 +37,13 @@ export function problemasDoContato(c: ContatoDaConsultoria): Record<string, stri
 }
 
 /**
- * "Falar com o treinador" (C3): `https://wa.me/55<número>`, aberto fora do app, sem token. O número vem do `GET /eu` do aluno
- * (`whatsappDaConsultoria`, só dígitos). `null` = a consultoria não tem número: o botão não aparece. Sem `mensagem` (o caso
- * da Conta) não há texto pronto; com ela, vai no `?text=` (a tela de acesso pausado).
+ * "Falar com o treinador" (C3): `https://wa.me/<número>`, aberto fora do app, sem token. O número vem do `GET /eu` do aluno
+ * (`whatsappDaConsultoria`): DDD e número sem o 55 (Brasil) ou `+351 912345678` (outro país). `null` = a consultoria não tem
+ * número: o botão não aparece. Sem `mensagem` (o caso da Conta) não há texto pronto; com ela, vai no `?text=` (a tela de
+ * acesso pausado).
  */
 export function linkParaFalarComOTreinador(whatsappDaConsultoria: string | null | undefined, mensagem?: string): string | null {
-  const numero = numeroDoWhatsApp(whatsappDaConsultoria);
-  if (!numero) return null;
-  const texto = mensagem?.trim();
-  return texto ? `https://wa.me/${numero}?text=${encodeURIComponent(texto)}` : `https://wa.me/${numero}`;
+  return linkDoWhatsApp(whatsappDaConsultoria, mensagem?.trim());
 }
 
 /** Texto pronto do "Falar com meu treinador" da tela de acesso pausado (exato, pedido do Gustavo em 30/11). */

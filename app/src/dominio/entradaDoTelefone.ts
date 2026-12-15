@@ -6,7 +6,7 @@ export { NAO_E_TELEFONE };
 
 /**
  * Entrada do campo Telefone: com letra ou "@" (um e-mail colado ou preenchido pelo navegador) a digitação é recusada, o
- * valor anterior fica e o campo mostra o erro; senão vale a máscara de sempre (`mascaraTelefone`, a do `@plataforma/web`).
+ * valor anterior fica e o campo mostra o erro; senão vale a máscara de sempre (`mascaraTelefone`: a do Brasil ou, com "+", a de outro país).
  * A conferência é no texto cru, antes da máscara: a máscara tira tudo que não é dígito e transformaria o e-mail em vazio,
  * e salvar depois apagaria o telefone.
  */

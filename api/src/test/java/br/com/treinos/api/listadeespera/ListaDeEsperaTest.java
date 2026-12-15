@@ -54,6 +54,8 @@ class ListaDeEsperaTest {
             "'(01) 99999-9999', nulo",
             "123, nulo",
             "'+1 202 555 0100 99', nulo",
+            "'+595 21 123456', nulo",
+            "'+351 912345678', nulo",
             "'', nulo"})
     void whatsappViraSoDigitosCom55(String bruto, String esperado) {
         assertThat(ListaDeEspera.whatsapp(bruto)).isEqualTo(esperado);

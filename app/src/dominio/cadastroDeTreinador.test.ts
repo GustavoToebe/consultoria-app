@@ -1,7 +1,7 @@
 import { ErroApi } from '@plataforma/web';
 
 import {
-  errosDoPedido, falhaDaConfirmacao, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio, textoFixoDoPedido,
+  CONTATOS_DO_CADASTRO, errosDoPedido, falhaDaConfirmacao, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio, textoFixoDoPedido,
 } from './cadastroDeTreinador';
 import { codigoDoFragmento } from './linkDeConvite';
 
@@ -47,5 +47,13 @@ describe('cadastro de treinador com confirmação de e-mail', () => {
     expect(falhaDaConfirmacao(new ErroApi(400, null, 'A senha é curta.'))).toBe('formulario');
     expect(falhaDaConfirmacao(new ErroApi(429, 'LOGIN_LIMITADO', 'x'))).toBe('formulario');
     expect(falhaDaConfirmacao(new ErroApi(0, null, 'x'))).toBe('formulario');
+  });
+
+  it('com o cadastro fechado, os dois WhatsApps levam a mensagem pronta da demonstração', () => {
+    const texto = encodeURIComponent('Oi! Quero marcar uma demonstração do Overtraining.');
+    expect(CONTATOS_DO_CADASTRO).toEqual([
+      { rotulo: 'Falar com o Gustavo', link: `https://wa.me/5545998108716?text=${texto}` },
+      { rotulo: 'Falar com o Saraiva', link: `https://wa.me/5516994388112?text=${texto}` },
+    ]);
   });
 });
