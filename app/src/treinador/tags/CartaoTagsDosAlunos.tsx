@@ -1,6 +1,6 @@
 import { EyeOff, Funnel, Lock, Palette, Pencil, Tags, Trash2, Eye } from 'lucide-react-native';
-import { useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, View, type TextInput } from 'react-native';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Platform, ScrollView, StyleSheet, View, type LayoutChangeEvent, type TextInput } from 'react-native';
 
 import { apagarTagDeAluno, criarTagDeAluno, listarTagsDeAlunos, renomearTagDeAluno } from '../../api/tagsDeAlunos';
 import type { CorDaTag } from '../../api/tipos';
@@ -10,6 +10,7 @@ import { erroDoNomeDaTag, MENSAGEM_TAG_NOME_EM_USO, nomeDaTagParaEnviar, primeir
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO, tingido } from '../../tema/tokens';
+import { useAteABaseDaJanela } from '../../ui/ateABaseDaJanela';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
@@ -51,18 +52,22 @@ function focarAcoes(id: string) {
  * O aviso de saúde numa faixa âmbar no topo. Duas colunas da mesma altura: a lista (flexível) com uma linha por tag (o chip,
  * "N alunos" que abre Alunos filtrado e o ⋯ com Editar e Excluir), a busca no topo com mais de 10 tags e, embaixo, como as
  * tags funcionam; e o painel de ~420 px, que é "Nova tag" ou, depois de "Editar" (ou de tocar na linha), "Editar tag" com
- * Salvar e Cancelar (a linha editada fica destacada). A altura é a do painel: muitas tags rolam por dentro da lista. Na
+ * Salvar e Cancelar (a linha editada fica destacada). A lista cresce com as tags (15/12): a linha tem a altura da lista
+ * inteira, até a base da janela, ou a do painel, se ele for mais alto; só passando da base a lista rola por dentro, com a
+ * barra fina do app. O painel acompanha a altura da linha, com o botão no pé. Na
  * faixa compacta o painel vai para cima da lista. Só com `ALUNO_LER`, só a lista, sem painel nem ⋯. Nada é otimista: cada
  * mudança espera a resposta, com a `versao` lida da lista (409 recarrega).
  */
 export function CartaoTagsDosAlunos() {
   const { pode } = useSessao();
   const { avisar } = useAviso();
-  const { cores } = useTema();
+  const { cores, modo, preferencias } = useTema();
   const { faixa } = useAreaDaTela();
   const podeGerir = pode('ALUNO_ALTERAR');
   const lista = useCarregar('tags-dos-alunos-configuracoes', () => listarTagsDeAlunos());
   const todas = lista.dados ?? [];
+  const linhaDasColunas = useRef<View>(null);
+  const altura = useAlturaDaLista(linhaDasColunas, todas.length > 0);
   const [busca, setBusca] = useState('');
   const tags = tagsDaLista(todas, busca);
   const aoLado = painelDaTagAoLado(faixa);
@@ -179,8 +184,8 @@ export function CartaoTagsDosAlunos() {
 
   const painel = podeGerir ? (
     <View nativeID={ID_DO_PAINEL_DA_TAG} role="region" aria-label={tituloDoPainel} testID="painel-da-tag"
-      style={aoLado ? [estilos.painel, { width: LARGURA_DO_PAINEL_DA_TAG }] : null}>
-      <Cartao titulo={tituloDoPainel} nivel={2}
+      style={aoLado ? [estilos.painel, { width: LARGURA_DO_PAINEL_DA_TAG, minHeight: altura.daLinha }] : null}>
+      <Cartao titulo={tituloDoPainel} nivel={2} preencher={aoLado} style={aoLado ? estilos.cheio : undefined}
         rodape={editada ? (
           <LinhaDeAcoes>
             <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar edição da tag ${editada.nome}`} tipo="secundario" desabilitado={envio?.tipo === 'salvar'} motivo="Salvando a tag." aoTocar={cancelar} />
@@ -193,7 +198,7 @@ export function CartaoTagsDosAlunos() {
         {alerta ? <Alerta tom="atencao" texto={alerta} /> : null}
         <CorpoDoFormularioDaTag key={rascunho.id ?? 'nova'} campo={campo} nome={rascunho.nome} cor={cor} erro={erro} tag={editada}
           aoMudarNome={(n) => { setRascunho((r) => ({ ...r, nome: n })); setErro(null); }}
-          aoMudarCor={(c) => { setRascunho((r) => ({ ...r, cor: c })); setErro(null); }} aoEnviar={salvar} />
+          aoMudarCor={(c) => { setRascunho((r) => ({ ...r, cor: c })); setErro(null); }} aoEnviar={salvar} espalhar={aoLado} />
       </Cartao>
     </View>
   ) : null;
@@ -217,8 +222,9 @@ export function CartaoTagsDosAlunos() {
           <Campo rotulo="Buscar tag" valor={busca} aoMudar={setBusca} autoCorrect={false} autoComplete="off" returnKeyType="search" />
         </View>
       ) : null}
-      {/* Ao lado do painel a lista tem a altura dele: o que vem aqui rola por dentro e "Como funcionam" fica no pé. */}
-      <Rolagem rola={aoLado && podeGerir}>
+      {/* Ao lado do painel a lista tem a altura da linha: só o que passa da base da janela rola por dentro. */}
+      <Rolagem rola={aoLado && podeGerir} altura={altura} barra={modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema'}
+        pe={todas.length > 0 ? <View style={[estilos.pe, { borderTopColor: cores.divisor }]}><ListaComIcones titulo="Como funcionam" itens={COMO_USAR} /></View> : null}>
         {lista.erro && !lista.dados ? <MensagemErro texto={textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} /> : null}
         {!lista.dados && lista.carregando ? <Esqueleto texto="Carregando as tags" cartoes={3} /> : null}
         {lista.dados && todas.length === 0 ? (
@@ -231,7 +237,6 @@ export function CartaoTagsDosAlunos() {
         {todas.length > 0 && tags.length === 0 ? <Vazio titulo="Nenhuma tag encontrada" nivel={3} texto="Confira a busca ou apague o texto para ver todas." /> : null}
         {linhas}
       </Rolagem>
-      {todas.length > 0 ? <View style={[estilos.pe, { borderTopColor: cores.divisor }]}><ListaComIcones titulo="Como funcionam" itens={COMO_USAR} /></View> : null}
     </Cartao>
   );
 
@@ -241,10 +246,10 @@ export function CartaoTagsDosAlunos() {
         <ListaComIcones tom="aviso" itens={[{ icone: Lock, texto: AVISO_DE_SAUDE_DAS_TAGS }, { icone: Eye, texto: AVISO_DE_ONDE_APARECEM }]} />
       </View>
       {aoLado ? (
-        <View style={estilos.colunas}>
-          {/* A lista não dá altura à linha (fica por cima, presa às bordas da coluna): quem decide é o painel. */}
+        <View ref={linhaDasColunas} onLayout={altura.aoMedirLinha} style={estilos.colunas}>
+          {/* A lista fica presa às bordas da coluna; a altura da linha é a do painel, que recebe a da lista (`useAlturaDaLista`). */}
           <View style={podeGerir ? estilos.colunaDaLista : estilos.listaSozinha}>
-            {podeGerir ? <View style={StyleSheet.absoluteFill}>{listaDasTags}</View> : listaDasTags}
+            {podeGerir ? <View style={StyleSheet.absoluteFill} onLayout={altura.aoMedirCartao}>{listaDasTags}</View> : listaDasTags}
           </View>
           {painel}
         </View>
@@ -274,17 +279,49 @@ export function CartaoTagsDosAlunos() {
   );
 }
 
-/** Rolagem por dentro (a lista ao lado do painel) ou só uma pilha (a lista sozinha ou embaixo do painel). */
-function Rolagem({ rola, children }: { rola: boolean; children: ReactNode }) {
-  if (!rola) return <View style={estilos.pilha}>{children}</View>;
-  return <ScrollView style={estilos.rolagem} contentContainerStyle={[estilos.pilha, estilos.dentroDaRolagem]}>{children}</ScrollView>;
+/**
+ * A altura da linha lista + painel: a da lista inteira (o cartão menos a rolagem mais o conteúdo dela), no máximo até a base
+ * da janela (`useAteABaseDaJanela`). No nativo não há teto: a página rola. Até as medidas chegarem, `undefined` (vale a
+ * altura do painel).
+ */
+function useAlturaDaLista(linha: RefObject<View | null>, comPe: boolean) {
+  const base = useAteABaseDaJanela(linha);
+  const [m, setM] = useState({ cartao: 0, rolagem: 0, conteudo: 0, pe: 0 });
+  // O conteúdo natural da rolagem (as linhas, o vão e o pé, que no cartão esticado desce ao fim): não a altura esticada.
+  const lista = m.cartao - m.rolagem + m.conteudo + (comPe && m.pe ? espaco(2) + m.pe : 0) + 2;
+  // Rola por dentro só se as linhas das tags passarem da base; senão a linha tem a lista inteira (e a página rola, se for o caso).
+  const teto = base.disponivel !== undefined && m.cartao - m.rolagem + m.conteudo > base.disponivel ? base.disponivel : Number.POSITIVE_INFINITY;
+  const daLinha = m.cartao && m.conteudo ? Math.min(lista, teto) : undefined;
+  return {
+    daLinha, aoMedirLinha: base.aoMedir,
+    aoMedirCartao: (e: LayoutChangeEvent) => { const cartao = e.nativeEvent.layout.height; setM((a) => (a.cartao === cartao ? a : { ...a, cartao })); },
+    aoMedirRolagem: (e: LayoutChangeEvent) => { const rolagem = e.nativeEvent.layout.height; setM((a) => (a.rolagem === rolagem ? a : { ...a, rolagem })); },
+    aoMedirConteudo: (e: LayoutChangeEvent) => { const conteudo = e.nativeEvent.layout.height; setM((a) => (a.conteudo === conteudo ? a : { ...a, conteudo })); },
+    aoMedirPe: (e: LayoutChangeEvent) => { const pe = e.nativeEvent.layout.height; setM((a) => (a.pe === pe ? a : { ...a, pe })); },
+  };
+}
+
+/**
+ * Rolagem por dentro (a lista ao lado do painel) ou só uma pilha (a lista sozinha ou embaixo do painel). `pe` ("Como
+ * funcionam") vem no fim, dentro da rolagem: com muitas tags a lista vai até a base da janela e ele fica no fim dela.
+ */
+function Rolagem({ rola, altura, barra, pe, children }: { rola: boolean; altura: ReturnType<typeof useAlturaDaLista>; barra: 'clara' | 'tema'; pe: ReactNode; children: ReactNode }) {
+  if (!rola) return <View style={estilos.pilha}>{children}{pe}</View>;
+  // `data-rolagem-fina` (global.css): a barra fina nas cores do tema, clara no escuro sem "Barras de rolagem escuras".
+  const fina = { dataSet: { rolagemFina: barra } } as object;
+  return (
+    <ScrollView {...fina} style={estilos.rolagem} contentContainerStyle={[estilos.pilha, estilos.dentroDaRolagem]} onLayout={altura.aoMedirRolagem}>
+      <View style={estilos.pilha} onLayout={altura.aoMedirConteudo}>{children}</View>
+      {pe ? <View style={estilos.peNoFim} onLayout={altura.aoMedirPe}>{pe}</View> : null}
+    </ScrollView>
+  );
 }
 
 const estilos = StyleSheet.create({
   pilha: { gap: espaco(2) },
   raiz: { gap: espaco(2) },
   aviso: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
-  // `stretch`: as duas colunas com a altura do painel; a lista, presa às bordas da dela, rola por dentro.
+  // `stretch`: as duas colunas com a altura da linha (a do painel, que recebe a da lista); a lista, presa às bordas da dela.
   colunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DAS_TAGS },
   colunaDaLista: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, position: 'relative' },
   listaSozinha: { flexGrow: 1, minWidth: 0 },
@@ -292,8 +329,10 @@ const estilos = StyleSheet.create({
   cheio: { flexGrow: 1, minHeight: 0 },
   busca: { maxWidth: 360 },
   rolagem: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minHeight: 0 },
-  dentroDaRolagem: { paddingBottom: 2 },
+  // `flexGrow` + `marginTop: auto` no pé: com o painel mais alto que a lista, "Como funcionam" desce ao fim do cartão.
+  dentroDaRolagem: { paddingBottom: 2, flexGrow: 1 },
   linhas: { gap: espaco(1) },
   vazio: { gap: espaco(2) },
   pe: { borderTopWidth: 1, paddingTop: espaco(2) },
+  peNoFim: { marginTop: 'auto' },
 });

@@ -47,18 +47,21 @@ function ComoAparece({ tag }: { tag: TagDeAluno }) {
  * O formulário do painel (15/12: o mesmo para "Nova tag" e "Editar tag"): Nome (0/30; Enter envia), "Cor da tag" (os atalhos
  * e "Personalizada"; nada grava antes de "Criar tag" ou "Salvar") e "Como aparece", que acompanha o nome, a cor e a cor em
  * edição no seletor livre. Na edição, a ajuda do nome diz em quantos alunos a mudança vale. Os botões vão no rodapé.
+ * `espalhar`: o painel esticado à altura da lista (ao lado dela) reparte a sobra entre as três seções, para não deixar um
+ * vão só entre a cor e o botão (15/12, "sem área vazia interna").
  */
-export function CorpoDoFormularioDaTag({ campo, nome, cor, erro, tag, aoMudarNome, aoMudarCor, aoEnviar }: {
+export function CorpoDoFormularioDaTag({ campo, nome, cor, erro, tag, aoMudarNome, aoMudarCor, aoEnviar, espalhar = false }: {
   campo: RefObject<TextInput | null>; nome: string; cor: CorDaTag; erro: ErroDoCampoDaTag | null;
   /** A tag em edição; sem ela, é a tag nova. */
   tag?: TagDaConsultoria;
   aoMudarNome: (n: string) => void; aoMudarCor: (c: CorDaTag) => void; aoEnviar: () => void;
+  espalhar?: boolean;
 }) {
   const { cores } = useTema();
   const [previa, setPrevia] = useState<CorDaTag | null>(null);
   const nomeDaPrevia = nome.trim() || 'Nome da tag';
   return (
-    <View style={estilos.uma}>
+    <View style={[estilos.uma, espalhar && estilos.espalhada]}>
       <Campo ref={campo} rotulo="Nome" rotuloAcessivel={tag ? `Nome da tag ${tag.nome}` : 'Nome da nova tag'} valor={nome} maxLength={MAXIMO_DO_NOME_DA_TAG}
         autoCorrect={false} autoComplete="off" sufixo={contadorDoNome(nome, MAXIMO_DO_NOME_DA_TAG)} erro={erro?.noCampo === 'nome' ? erro.mensagem : null}
         ajuda={tag ? textoDeRenomear(tag) : undefined} submitBehavior="submit" returnKeyType="done" onSubmitEditing={aoEnviar} aoMudar={aoMudarNome} />
@@ -74,6 +77,7 @@ export function CorpoDoFormularioDaTag({ campo, nome, cor, erro, tag, aoMudarNom
 const estilos = StyleSheet.create({
   // O mesmo vão do corpo do `Cartao` entre as seções.
   uma: { gap: espaco(2) },
+  espalhada: { flexGrow: 1, justifyContent: 'space-between' },
   secao: { gap: espaco(1) },
   exemplo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(1.5), borderWidth: 1, borderRadius: RAIO_CONTROLE },
   exemploTextos: { flexShrink: 1, minWidth: 0, gap: espaco(0.5) },
