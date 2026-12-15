@@ -12,7 +12,7 @@ import { fixarHoje, sessaoDeAluno } from './aluno';
 import { abrirCobrar, abrirMaisDaCobranca, botaoMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 import {
   ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, CONFERENCIA_ESTORNO_INFORMADO, CONFERENCIA_SEM_COBRANCA, CONFERENCIA_VALOR_DIFERENTE, estadoFinanceiro, INADIMPLENTE,
-  LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
+  escolherPeriodicidade, LEMBRETES_PADRAO, LINK_DE_PAGAMENTO, PAINEL_COM_DADOS, PAINEL_VAZIO, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, sessaoComFinanceiro,
 } from './financeiro-falso';
 import { esperarValorInteiro } from './valor-inteiro';
 
@@ -756,14 +756,15 @@ for (const largura of [390, 1280]) {
     expect(pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')?.corpo).toEqual({
       nome: 'Consultoria mensal', valorCentavos: 15_000, periodicidade: 'MENSAL', tempoMinimoMeses: 6, regraDeSaida: REGRA, linkDePagamento: null, incluiTreino: true, incluiDieta: true, mostrarNaInscricao: true, kiwifyAssinatura: false, kiwifyProdutoId: null, versao: null,
     });
-    await expect(page.getByText(/Mínimo de 6 meses/)).toBeVisible();
+    // Coluna "Tempo mínimo" (15/12): "6 meses" (no celular, no detalhe da linha).
+    await expect(page.getByText(/(^|· )6\s+meses/).first()).toBeVisible();
 
     // Outra periodicidade: os dois campos nem aparecem, e o corpo os manda nulos.
     await page.getByRole('button', { name: 'Novo plano' }).click();
     const outro = page.getByRole('dialog');
     await outro.getByLabel('Nome do plano').fill('Consultoria trimestral');
     await outro.getByLabel('Valor', { exact: true }).fill('400,00');
-    await opcao(page, 'Periodicidade', 'Trimestral').click();
+    await escolherPeriodicidade(page, 'Trimestral');
     await expect(outro.getByLabel('Tempo mínimo (meses)')).toHaveCount(0);
     await expect(outro.getByLabel('Regra de saída')).toHaveCount(0);
     await outro.getByRole('button', { name: 'Criar plano' }).click();
@@ -776,7 +777,7 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: /Consultoria mensal/ }).first().click();
     const editar = page.getByRole('dialog');
     await expect(editar.getByLabel('Tempo mínimo (meses)')).toHaveValue('6');
-    await opcao(page, 'Periodicidade', 'Trimestral').click();
+    await escolherPeriodicidade(page, 'Trimestral');
     await expect(editar.getByText(/ao salvar com outra periodicidade, eles são apagados/)).toBeVisible();
     expect(errosDaPagina).toEqual([]);
   });
@@ -801,7 +802,7 @@ for (const largura of [390, 1280]) {
     expect(errosDaPagina).toEqual([]);
   });
 
-  test(`Planos em ${largura}px: "Mostrar na inscrição" nasce ligado e vai no corpo; o plano interno leva o selo "Só interno"`, async ({ page }) => {
+  test(`Planos em ${largura}px: "Mostrar na inscrição" nasce ligado e vai no corpo; o plano interno leva o selo "Interno"`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     await fixarHoje(page);
     const interno: PlanoResponse = {
@@ -812,14 +813,18 @@ for (const largura of [390, 1280]) {
     const estado = estadoFinanceiro({ planos: [interno] });
     const { pedidos, errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
     await page.goto('/treinador/financeiro?aba=planos');
-    // Selo neutro só no plano interno.
-    await expect(page.getByText('Só interno', { exact: true })).toHaveCount(1);
+    // Selo neutro "Interno" no plano interno (o que aparece na inscrição leva "Na inscrição").
+    await expect(page.getByText('Interno', { exact: true })).toHaveCount(1);
 
     await page.getByRole('button', { name: 'Novo plano' }).click();
     const folha = page.getByRole('dialog', { name: 'Novo plano' });
     const naInscricao = folha.getByRole('switch', { name: 'Mostrar na inscrição' });
     await expect(naInscricao).toBeChecked();
-    await expect(folha.getByText('Desmarque para planos internos', { exact: false })).toBeVisible();
+    // A explicação longa mora no ⓘ do campo (15/12), em lista.
+    const dica = folha.getByRole('button', { name: 'Quem vê o plano na inscrição' });
+    await dica.click();
+    await expect(folha.getByText(/^Desmarque para planos internos/)).toBeVisible();
+    await dica.click();
     await naInscricao.click();
     await folha.getByLabel('Nome do plano').fill('Aluno antigo');
     await folha.getByLabel('Valor', { exact: true }).fill('90,00');

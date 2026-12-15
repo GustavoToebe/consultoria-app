@@ -8,7 +8,7 @@ import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanc
 /**
  * Financeiro em tela larga (23/11, `docs/planos/financeiro-em-tela-larga.md`): Cobranças e Lançamentos sem teto de largura
  * (o espaço vira colunas), a cobrança no modal único de 760 px (D18, 14/12; o painel fixo à direita da faixa `ultralarga`
- * foi aposentado), com o teclado (foco no título, ← → e Esc), e a grade de Planos de 1 a 6 colunas. Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
+ * foi aposentado), com o teclado (foco no título, ← → e Esc), e os Planos em tabela (15/12). Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
  */
 
 const cobranca = (n: number, alunoNome: string, parcial: Partial<CobrancaResponse> = {}): CobrancaResponse => ({
@@ -170,41 +170,39 @@ test('3440 x 1440 com zoom do navegador: os quatro Totais numa linha, nunca 3 + 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Planos: grade de 1 a 6 colunas pela largura, linhas equilibradas até a borda; arquivados com o selo', async ({ page }) => {
-  // Cartões na primeira linha (09/12: com mais de uma linha, as linhas equilibram e cada uma enche a largura).
-  const colunas = async () => page.getByRole('button', { name: /^Abrir plano / }).evaluateAll((els) => {
-    const topo = els[0].getBoundingClientRect().top;
-    return els.filter((el) => Math.abs(el.getBoundingClientRect().top - topo) < 2).length;
-  });
+test('Planos: tabela na largura toda em 2560 e 1280, cartões no celular; arquivados com o selo', async ({ page }) => {
+  // Redesenho de 15/12 (`docs/planos/planos-comerciais-redesenho-15-12.md`): a grade de cartões virou tabela.
   const estado = estadoFinanceiro({
     planos: [...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => plano(n, n === 2 ? { tempoMinimoMeses: 5, linkDePagamento: 'https://pagamento.exemplo.invalid/p' } : {})),
       plano(9, { arquivado: true, nome: 'Plano antigo' })],
   });
   const { errosDaPagina } = await abrir(page, 2560, estado, 'planos');
-  await expect(page.getByRole('button', { name: 'Abrir plano Plano 1' })).toBeVisible();
-  // tela larga: revisão (24/11): 2560 com o menu aberto (~2256 px de grade) tem teto 5; 8 planos ficam em 5 + 3, porque 4 + 4
-  // esticaria o cartão para ~550 px, acima de `LARGURA_MAXIMA_DO_CARTAO` (#205; jest `colunasDosPlanos(2256, 8)` = 5).
-  await expect.poll(colunas).toBe(5);
+  const tabela = page.getByRole('table', { name: 'Planos comerciais' });
+  await expect(tabela).toBeVisible();
+  // A tabela vai até a borda do conteúdo (a do "Novo plano", encostado à direita), sem sobra.
+  await expect.poll(async () => {
+    const caixa = (await tabela.boundingBox())!;
+    const novo = (await page.getByRole('button', { name: 'Novo plano' }).boundingBox())!;
+    return Math.round(Math.abs(caixa.x + caixa.width - (novo.x + novo.width)));
+  }).toBeLessThanOrEqual(2);
   const segundo = page.getByRole('button', { name: 'Abrir plano Plano 2' });
-  await expect(segundo.getByText('Mínimo de 5 meses · Treino e dieta')).toBeVisible();
-  await expect(segundo.getByText('Com link de pagamento')).toBeVisible();
-  await expect(segundo.getByText('R$ 152,00')).toBeVisible();
+  await expect(segundo.getByText('5 meses', { exact: true })).toBeVisible();
+  await expect(segundo.getByText('Com link', { exact: true })).toBeVisible();
+  await expect(segundo.getByText('R$ 152,00 / mês')).toBeVisible();
 
-  // Com os arquivados (9 planos, teto 5): 5 + 4 (o corte do teto está no jest de `colunasDosPlanos`).
   await page.getByRole('switch', { name: 'Mostrar arquivados' }).click();
   const antigo = page.getByRole('button', { name: 'Abrir plano Plano antigo' });
   await expect(antigo.getByText('Arquivado', { exact: true })).toBeVisible();
-  await expect.poll(colunas).toBe(5);
 
-  // O cartão abre o plano, como a linha da tabela de antes.
+  // A linha abre o plano (o arquivado, só para ler).
   await antigo.click();
   await expect(page.getByRole('dialog', { name: 'Plano' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
 
-  // 1280 com o menu aberto: ~970 px de grade (abaixo da faixa normal), teto 2; 9 planos ficam em 2 + 2 + 2 + 2 + 1.
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect.poll(colunas).toBe(2);
+  await expect(tabela).toBeVisible();
   await page.setViewportSize({ width: 390, height: 900 });
-  await expect.poll(colunas).toBe(1);
+  await expect(page.getByRole('list', { name: 'Planos comerciais' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errosDaPagina).toEqual([]);
 });

@@ -59,34 +59,40 @@ async function abrirPlanos(page: Page, o: { largura: number; tema?: string; extr
 
 for (const [tema, rotulo] of [['CLARO', 'claro'], ['ESCURO', 'escuro']] as const) {
   for (const largura of [1280, 390]) {
-    test(`${largura}px ${rotulo}: plano novo nasce com treino e dieta; só treino vai no corpo e a lista diz "Só treino"`, async ({ page }) => {
+    test(`${largura}px ${rotulo}: plano novo nasce com treino e dieta; só treino vai no corpo e a lista mostra só "Treino"`, async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrirPlanos(page, { largura, tema });
       await page.getByRole('button', { name: 'Novo plano' }).click();
       const folha = page.getByRole('dialog');
+      // Chips de alternar (15/12): o estado em `aria-pressed`; a ajuda e o erro logo abaixo do grupo.
       const grupo = folha.getByRole('group', { name: 'O que inclui' });
-      await expect(grupo.getByRole('switch', { name: 'Treino' })).toBeChecked();
-      await expect(grupo.getByRole('switch', { name: 'Dieta' })).toBeChecked();
-      await expect(grupo.getByText('Marque o que este plano inclui. Pelo menos um.')).toBeVisible();
+      await expect(grupo.getByRole('button', { name: 'Treino' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(grupo.getByRole('button', { name: 'Dieta' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(folha.getByText('Marque o que este plano inclui. Pelo menos um.')).toBeVisible();
       await folha.getByLabel('Nome do plano').fill('Só o treino mensal');
       await folha.getByLabel('Valor', { exact: true }).fill('120,00');
       await capturar(page, `formulario-${largura}-${rotulo}`);
 
       // Os dois desligados: o erro aparece no grupo, no lugar da ajuda, e nada é enviado.
-      await grupo.getByRole('switch', { name: 'Dieta' }).click();
-      await grupo.getByRole('switch', { name: 'Treino' }).click();
-      await expect(grupo.getByText('Marque pelo menos um: treino ou dieta.')).toBeVisible();
-      await expect(grupo.getByText('Marque o que este plano inclui. Pelo menos um.')).toHaveCount(0);
+      await grupo.getByRole('button', { name: 'Dieta' }).click();
+      await grupo.getByRole('button', { name: 'Treino' }).click();
+      await expect(folha.getByText('Marque pelo menos um: treino ou dieta.')).toBeVisible();
+      await expect(folha.getByText('Marque o que este plano inclui. Pelo menos um.')).toHaveCount(0);
       await capturar(page, `formulario-erro-${largura}-${rotulo}`);
       await folha.getByRole('button', { name: 'Criar plano' }).click();
       expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')).toHaveLength(0);
 
-      await grupo.getByRole('switch', { name: 'Treino' }).click();
-      await expect(grupo.getByText('Marque pelo menos um: treino ou dieta.')).toHaveCount(0);
+      await grupo.getByRole('button', { name: 'Treino' }).click();
+      await expect(folha.getByText('Marque pelo menos um: treino ou dieta.')).toHaveCount(0);
       await folha.getByRole('button', { name: 'Criar plano' }).click();
       await expect(page.getByText('Plano criado.')).toBeVisible();
       const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/financeiro/planos')?.corpo as { incluiTreino: boolean; incluiDieta: boolean };
       expect([corpo.incluiTreino, corpo.incluiDieta]).toEqual([true, false]);
-      await expect(page.getByText('Só treino').first()).toBeVisible();
+      // Na tabela, o chip "Treino" sem o "Dieta"; no celular, o detalhe da linha diz "Só treino".
+      const linha = page.getByRole('button', { name: 'Abrir plano Só o treino mensal' });
+      if (largura >= 768) {
+        await expect(linha.getByText('Treino', { exact: true })).toBeVisible();
+        await expect(linha.getByText('Dieta', { exact: true })).toHaveCount(0);
+      } else await expect(linha.getByText(/Só treino/)).toBeVisible();
       await capturar(page, `lista-${largura}-${rotulo}`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errosDaPagina).toEqual([]);
@@ -111,28 +117,30 @@ for (const largura of [1280, 390]) {
     await folha.getByLabel('Valor', { exact: true }).fill('99,00');
     await folha.getByRole('button', { name: 'Criar plano' }).click();
     const grupo = folha.getByRole('group', { name: 'O que inclui' });
-    await expect(grupo.getByText('Mensagem do campo vinda da API (fictícia).')).toBeVisible();
+    await expect(folha.getByText('Mensagem do campo vinda da API (fictícia).')).toBeVisible();
     await expect(page.getByRole('dialog')).toBeVisible();
     await capturar(page, `formulario-422-${largura}`);
-    await grupo.getByRole('switch', { name: 'Dieta' }).click();
-    await expect(grupo.getByText('Mensagem do campo vinda da API (fictícia).')).toHaveCount(0);
+    await grupo.getByRole('button', { name: 'Dieta' }).click();
+    await expect(folha.getByText('Mensagem do campo vinda da API (fictícia).')).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
 test('plano existente abre com o que está gravado e o PUT reenvia os dois campos', async ({ page }) => {
   const { pedidos } = await abrirPlanos(page, { largura: 1280, planos: [{ ...PLANO_SO_TREINO }] });
-  await expect(page.getByText('Só treino')).toBeVisible();
-  await page.getByRole('button', { name: `Abrir plano ${PLANO_SO_TREINO.nome}` }).first().click();
+  const linha = page.getByRole('button', { name: `Abrir plano ${PLANO_SO_TREINO.nome}` }).first();
+  await expect(linha.getByText('Treino', { exact: true })).toBeVisible();
+  await expect(linha.getByText('Dieta', { exact: true })).toHaveCount(0);
+  await linha.click();
   const grupo = page.getByRole('dialog').getByRole('group', { name: 'O que inclui' });
-  await expect(grupo.getByRole('switch', { name: 'Treino' })).toBeChecked();
-  await expect(grupo.getByRole('switch', { name: 'Dieta' })).not.toBeChecked();
-  await grupo.getByRole('switch', { name: 'Dieta' }).click();
+  await expect(grupo.getByRole('button', { name: 'Treino' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(grupo.getByRole('button', { name: 'Dieta' })).toHaveAttribute('aria-pressed', 'false');
+  await grupo.getByRole('button', { name: 'Dieta' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Salvar plano' }).click();
   await expect(page.getByText('Plano salvo.')).toBeVisible();
   const corpo = pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/financeiro/planos/${PLANO_SO_TREINO.id}`)?.corpo as { incluiTreino: boolean; incluiDieta: boolean };
   expect([corpo.incluiTreino, corpo.incluiDieta]).toEqual([true, true]);
-  await expect(page.getByText('Treino e dieta')).toBeVisible();
+  await expect(page.getByRole('button', { name: `Abrir plano ${PLANO_SO_TREINO.nome}` }).first().getByText('Dieta', { exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

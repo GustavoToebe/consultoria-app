@@ -44,6 +44,12 @@ async function adicionarRede(page: Page, rede: string) {
   await expect(campo(page, rede)).toBeFocused();
 }
 
+/** Contato: "Editar <Rede>" troca a linha de leitura pelo campo, com o foco nele. */
+async function editarRede(page: Page, rede: string) {
+  await page.getByRole('button', { name: `Editar ${rede}`, exact: true }).click();
+  await expect(campo(page, rede)).toBeFocused();
+}
+
 /** O desenho mínimo de um botão de rede: alvo de 44 px. */
 async function alvoDe44(botao: Locator) {
   const caixa = (await botao.boundingBox())!;
@@ -59,6 +65,10 @@ const NORMALIZADA: Record<RedeDaConsultoria, string> = {
 };
 
 // ---- Configurações › Contato (as oito redes da consultoria) ----
+
+/** A linha de uma rede adicionada no Contato: a que tem o "Remover <rede>" (a lista de ícones do topo também é `listitem`). */
+const linhaDaRede = (page: Page, rede: string) =>
+  page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Remover ${rede}`, exact: true }) });
 
 async function abrirMarca(page: Page, largura: number, put: RespostasApi[string], consultoria: ConsultoriaResponse = BASE) {
   await page.setViewportSize({ width: largura, height: 900 });
@@ -112,8 +122,12 @@ for (const largura of [390, 1280]) {
     await salvarMarca(page).click();
     await expect(page.getByText('Contato salvo.', { exact: true })).toBeVisible();
     expect(putDaMarca(pedidos)?.corpo).toMatchObject({ redesSociais: Object.fromEntries(Object.entries(DIGITADO).map(([r, v]) => [CHAVE_DA_REDE[r], v])) });
-    // Cada campo passa a mostrar o link gravado, e nada fica por salvar.
-    for (const rede of Object.keys(DIGITADO)) await expect(campo(page, rede)).toHaveValue(NORMALIZADA[CHAVE_DA_REDE[rede]!]);
+    // Salvo, cada rede volta à linha de leitura; "Editar" abre o campo com o link gravado, e nada fica por salvar.
+    await expect(page.getByRole('textbox', { name: /: (@usuário ou )?link$/ })).toHaveCount(0);
+    for (const rede of Object.keys(DIGITADO)) {
+      await editarRede(page, rede);
+      await expect(campo(page, rede)).toHaveValue(NORMALIZADA[CHAVE_DA_REDE[rede]!]);
+    }
     await expect(salvarMarca(page)).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
@@ -122,18 +136,56 @@ for (const largura of [390, 1280]) {
     const gravadas = { ...SEM_REDES, instagram: NORMALIZADA.instagram, site: NORMALIZADA.site, telegram: NORMALIZADA.telegram };
     const { pedidos, errosDaPagina } = await abrirMarca(page, largura,
       (_p, route) => json(route, { ...BASE, versao: 4, redesSociais: { ...gravadas, instagram: null } }), { ...BASE, redesSociais: gravadas });
-    await expect(campo(page, 'Instagram')).toHaveValue(NORMALIZADA.instagram);
-    await expect(campo(page, 'Telegram')).toHaveValue(NORMALIZADA.telegram);
-    await expect(campo(page, 'Site')).toHaveValue(NORMALIZADA.site);
+    // As gravadas chegam como linhas de leitura (rede, quadrado e valor curto), com "Editar" e "Remover".
+    await expect(linhaDaRede(page, 'Instagram')).toContainText('consultoria.ficticia');
+    await expect(linhaDaRede(page, 'Telegram')).toContainText('ficticia');
+    await expect(linhaDaRede(page, 'Site')).toContainText('consultoria-ficticia.test');
+    await expect(page.getByRole('button', { name: 'Editar Instagram', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Remover Instagram', exact: true }).click();
-    await expect(campo(page, 'Instagram')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar Instagram', exact: true })).toHaveCount(0);
     await salvarMarca(page).click();
     await expect(page.getByText('Contato salvo.', { exact: true })).toBeVisible();
     expect((putDaMarca(pedidos)?.corpo as { redesSociais: unknown }).redesSociais).toEqual({
       instagram: '', tiktok: '', youtube: '', facebook: '', linkedin: '', telegram: NORMALIZADA.telegram, x: '', site: NORMALIZADA.site,
     });
-    await expect(campo(page, 'Instagram')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar Instagram', exact: true })).toHaveCount(0);
+    await editarRede(page, 'Site');
     await expect(campo(page, 'Site')).toHaveValue(NORMALIZADA.site);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`Configurações › Contato (${largura}): a linha de contato abre em edição no lugar, a prévia acompanha, "Pronto" e Cancelar voltam à leitura`, async ({ page }) => {
+    const gravadas = { ...SEM_REDES, instagram: NORMALIZADA.instagram, site: NORMALIZADA.site };
+    const { errosDaPagina } = await abrirMarca(page, largura, (_p, route) => json(route, { ...BASE, versao: 4 }), { ...BASE, redesSociais: gravadas });
+    // O celular da prévia é inerte (fora da árvore de acessibilidade); o resumo ao lado dele diz quantas redes ele mostra.
+    const previa = page.getByText(/^A Conta do aluno /);
+    const linhas = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Remover / }) });
+    await expect(linhas).toHaveCount(2);
+    await expect(linhas.nth(0)).toContainText('Instagram');
+    await expect(previa).toContainText('e 2 redes');
+    await expect(page.getByRole('textbox', { name: /: (@usuário ou )?link$/ })).toHaveCount(0);
+
+    // Editar: o campo aparece na mesma linha (a primeira), com o valor gravado; a prévia segue a digitação.
+    await editarRede(page, 'Instagram');
+    await expect(linhas.nth(0)).toContainText('Instagram');
+    await expect(linhas.nth(0).getByRole('textbox')).toHaveCount(1);
+    await campo(page, 'Instagram').fill('');
+    await expect(previa).toContainText('e 1 rede,');
+    // Vazia, a linha não tem "Pronto" (não haveria o que mostrar na leitura).
+    await expect(page.getByRole('button', { name: 'Pronto: Instagram', exact: true })).toHaveCount(0);
+    await campo(page, 'Instagram').fill('@outra.ficticia');
+    await expect(previa).toContainText('e 2 redes');
+    await page.getByRole('button', { name: 'Pronto: Instagram', exact: true }).click();
+    await expect(campo(page, 'Instagram')).toHaveCount(0);
+    await expect(linhas.nth(0)).toContainText('@outra.ficticia');
+    await expect(page.getByText('Alterações não salvas', { exact: true })).toBeVisible();
+
+    // Cancelar volta ao gravado e à leitura.
+    await editarRede(page, 'Site');
+    await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await expect(page.getByRole('textbox', { name: /: (@usuário ou )?link$/ })).toHaveCount(0);
+    await expect(linhas.nth(0)).toContainText('consultoria.ficticia');
+    await expect(linhas.nth(0)).not.toContainText('@outra.ficticia');
     expect(errosDaPagina).toEqual([]);
   });
 

@@ -5,7 +5,7 @@ import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
 import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
-import { rotasDoFinanceiroB } from './dados-b/financeiro';
+import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
 import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
@@ -168,6 +168,20 @@ export const ROTAS_B: RotaDoPainel[] = [
   { ...financeiro('Visão geral · glossário aberto', 'visao', /Aluno fictício 01/), preparar: comGlossarioAberto('financeiro') },
   financeiro('Cobranças', 'cobrancas', /Aluno fictício 01/),
   financeiro('Planos', 'planos', 'Plano fictício 1'),
+  // Planos comerciais (redesenho de 15/12): a tabela sem planos, com muitos e o modal Novo plano aberto, medido por dentro.
+  { ...financeiro('Planos · nenhum', 'planos', 'Nenhum plano comercial ainda'), api: rotasDoFinanceiroB([]) },
+  { ...financeiro('Planos · muitos', 'planos', 'Plano fictício extra 1'), api: rotasDoFinanceiroB(MUITOS_PLANOS) },
+  {
+    ...financeiro('Planos · modal Novo plano', 'planos', 'Plano fictício 1'),
+    // Sem exceção (Gustavo, 15/12): a prévia e Onde aparece numa coluna com a altura do conteúdo, que gruda no topo; a sobra fica no fim dela.
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        await page.getByRole('button', { name: 'Novo plano' }).first().click();
+        await page.getByRole('dialog', { name: 'Novo plano' }).getByText('Como aparece na inscrição').waitFor();
+      },
+    },
+  },
   financeiro('Lançamentos', 'lancamentos', 'Lançamento fictício 01'),
   financeiro('Lembretes', 'lembretes', 'Lembretes 3 dias antes, no dia e 3 dias depois do vencimento.'),
   financeiro('Recebimento', 'recebimento', 't***@exemplo.invalid'),

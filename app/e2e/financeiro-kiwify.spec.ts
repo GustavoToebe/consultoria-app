@@ -5,7 +5,7 @@ import { MENSAGEM_REMOVER_KIWIFY, MOTIVOS_DA_KIWIFY, TEXTO_KIWIFY_NOS_LEMBRETES 
 import { LARGURA_DO_CARTAO_DA_INTEGRACAO, VAO_DO_RECEBIMENTO } from '../src/dominio/recebimento';
 import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAluno } from './aluno';
-import { COBRANCA_ATRASADA, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
+import { COBRANCA_ATRASADA, escolherPeriodicidade, estadoFinanceiro, FORMAS_COM_PIX, RECEBIMENTO_CONFIGURADO, rotasDoFinanceiro, type EstadoFinanceiro } from './financeiro-falso';
 import { CREDENCIAIS_FALSAS, estadoKiwify, KIWIFY_CONFIGURADA, rotasDaKiwify, URL_DO_WEBHOOK, type EstadoKiwify } from './kiwify-falso';
 import { abrirCobrar, abrirMaisDaCobranca, modalDaCobranca } from './modal-da-cobranca';
 
@@ -404,9 +404,9 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     await page.screenshot({ path: `${CAPTURAS}/plano-erro-${largura}-${t}.png` });
 
     // Trimestral: a opção some (o servidor também recusa, D17); voltar ao mensal a traz de volta, com o que estava.
-    await folha.getByRole('radio', { name: 'Trimestral' }).click();
+    await escolherPeriodicidade(page, 'Trimestral');
     await expect(folha.getByRole('switch', { name: 'Assinatura cobrada pela Kiwify' })).toHaveCount(0);
-    await folha.getByRole('radio', { name: 'Mensal' }).click();
+    await escolherPeriodicidade(page, 'Mensal');
     await folha.getByLabel('ID do produto na Kiwify').fill('produto-ficticio-9');
     await folha.getByRole('button', { name: 'Criar plano' }).click();
     await expect(page.getByText('Plano criado.')).toBeVisible();
@@ -419,7 +419,7 @@ for (const largura of LARGURAS) for (const t of TEMAS) {
     await page.getByRole('button', { name: 'Abrir plano Assinatura Kiwify' }).click();
     const edicao = page.getByRole('dialog', { name: 'Editar plano' });
     await expect(edicao.getByRole('switch', { name: 'Assinatura cobrada pela Kiwify' })).toBeChecked();
-    await edicao.getByRole('radio', { name: 'Anual' }).click();
+    await escolherPeriodicidade(page, 'Anual');
     await expect(edicao.getByText(/A assinatura pela Kiwify vale só no plano mensal/)).toBeVisible();
     await edicao.getByRole('button', { name: 'Salvar plano' }).click();
     await expect(page.getByText('Plano salvo.')).toBeVisible();
