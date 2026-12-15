@@ -84,6 +84,7 @@ function ConteudoPagamentoCentral({ cobranca, descricao, documentoPadrao, aoFech
   const [checkoutAberto, setCheckoutAberto] = useState(false);
 
   const ocupadoRef = useRef(false);
+  const consultandoRef = useRef(false);
   const aoConfirmarRef = useRef(aoConfirmarPagamento);
   useEffect(() => {
     aoConfirmarRef.current = aoConfirmarPagamento;
@@ -95,6 +96,9 @@ function ConteudoPagamentoCentral({ cobranca, descricao, documentoPadrao, aoFech
     if (!aguardando) return;
     let ativo = true;
     const verificar = () => {
+      // Uma consulta por vez: na troca de versão da API o pedido repete por até 2 min e o intervalo de 4 s empilharia outras.
+      if (consultandoRef.current) return;
+      consultandoRef.current = true;
       consultarSituacaoMinhaConta(cobranca.id)
         .then((res) => {
           if (!ativo) return;
@@ -105,7 +109,8 @@ function ConteudoPagamentoCentral({ cobranca, descricao, documentoPadrao, aoFech
         })
         .catch(() => {
           // Tenta novamente no próximo ciclo.
-        });
+        })
+        .finally(() => { consultandoRef.current = false; });
     };
     const id = setInterval(verificar, INTERVALO_POLLING_MS);
     let removerRetorno: () => void;

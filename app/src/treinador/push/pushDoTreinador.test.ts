@@ -72,7 +72,7 @@ describe('token do aparelho', () => {
 
   it('o "Sair" apaga só o token deste aparelho (nunca o DELETE sem corpo) e falha não escapa', async () => {
     await removerPushDoTreinadorAoSair();
-    expect(requisicao).toHaveBeenCalledWith('/eu/push-token', { metodo: 'DELETE', corpo: { token: TOKEN } });
+    expect(requisicao).toHaveBeenCalledWith('/eu/push-token', { metodo: 'DELETE', corpo: { token: TOKEN }, semRepetir: true });
     jest.clearAllMocks();
     jest.mocked(pushPermitido).mockResolvedValue(false);
     await removerPushDoTreinadorAoSair();

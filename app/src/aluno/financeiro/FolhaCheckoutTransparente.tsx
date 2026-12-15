@@ -82,6 +82,7 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
   const [faturaAberta, setFaturaAberta] = useState(false);
 
   const ocupadoRef = useRef(false);
+  const consultandoRef = useRef(false);
   const aoConfirmarRef = useRef(aoConfirmarPagamento);
   useEffect(() => {
     aoConfirmarRef.current = aoConfirmarPagamento;
@@ -93,6 +94,9 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
     if (!aguardando) return;
     let ativo = true;
     const verificar = () => {
+      // Uma consulta por vez: na troca de versão da API o pedido repete por até 2 min e o intervalo de 4 s empilharia outras.
+      if (consultandoRef.current) return;
+      consultandoRef.current = true;
       consultarSituacaoCobrancaAluno(cobranca.id)
         .then((res) => {
           if (!ativo) return;
@@ -103,7 +107,8 @@ function ConteudoCheckoutTransparente({ cobranca, cpfPagadorCadastrado, aoFechar
         })
         .catch(() => {
           // Falha pontual de rede: tenta de novo no próximo ciclo.
-        });
+        })
+        .finally(() => { consultandoRef.current = false; });
     };
     const id = setInterval(verificar, INTERVALO_POLLING_MS);
     let removerRetorno: () => void;
