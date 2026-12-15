@@ -47,7 +47,7 @@ import { codigoApi, textoDoErro } from '../../../ui/erros';
 import { depoisDeFecharAsFolhas, usePassoNoHistorico } from '../../../ui/historicoDasFolhas';
 import { useAvisoDoPlano } from '../../../ui/useAvisoDoPlano';
 import { PainelConfirmacao } from '../../../ui/PainelConfirmacao';
-import { PilhasEquilibradas } from '../../../ui/PilhasEquilibradas';
+import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
 import { useCarregar } from '../../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
@@ -76,7 +76,9 @@ export default function FichaAluno() {
   const veFinanceiro = pode('FINANCEIRO_LER');
   const aluno = useMemo(() => (alunoDaApi ? comMotivoVisivel(alunoDaApi, veFinanceiro) : alunoDaApi), [alunoDaApi, veFinanceiro]);
   // Ciclo padrão da consultoria (V009). Quem não pode ler a consultoria fica só com o do aluno.
-  const padrao = useCarregar('consultoria-ciclo', () => buscarConsultoria().then((c) => c.diasAtualizacaoPadrao ?? null, () => null)).dados ?? null;
+  // A meta do peso padrão vem na mesma resposta: os Dados do aluno dizem qual é o "Padrão da consultoria" (texto B, 14/12).
+  const daConsultoria = useCarregar('consultoria-ciclo', () => buscarConsultoria().then((c) => ({ dias: c.diasAtualizacaoPadrao ?? null, meta: c.metaDoPeso ?? null }), () => null)).dados ?? null;
+  const padrao = daConsultoria?.dias ?? null;
   // Finalizar uma pasta ou aplicar uma alteração da anamnese pode gravar peso: o cartão de peso é remontado para buscar de novo.
   const [geracaoPeso, setGeracaoPeso] = useState(0);
   // Mudou alguma pasta (aqui ou pelo resumo): resumo, frequência e lista de pastas buscam de novo.
@@ -211,7 +213,7 @@ export default function FichaAluno() {
       case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).
-      case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
+      case 'dadosDoAluno': return <DadosDoAluno aluno={a} padrao={padrao} metaPadrao={daConsultoria?.meta ?? null} aoAlterar={definir} editando={editando} aoEditar={setEditando} colunas={colunas} />;
       // Bloco próprio (guia de 11/11, pág. 34; compacto desde 23/11): situação, conta vinculada e as formas de dar o acesso.
       case 'acessoAoApp':
         return <View ref={acessoRef} nativeID="acesso-ao-app" onLayout={() => setAcessoMedido((n) => n + 1)} style={esticar ? estilos.esticar : undefined}><CartaoAcesso aluno={a} aoAlterar={definir} esticar={esticar} /></View>;
@@ -242,11 +244,16 @@ export default function FichaAluno() {
     // Ficha › Dados (24/11): as colunas independentes (duas, ou três pela largura medida) e a ordem no celular moram no `BlocosDaFicha`.
     if (aba === 'ficha') return <BlocosDaFicha alunoId={a.id} blocos={lista} largura={largura} editando={editando} bloco={(b, colunas, esticar) => bloco(b, a, colunas, esticar)} />;
     // Tela larga (24/11): Acompanhamento e Evolução em duas pilhas quando cada uma tem 1000 px (2560 em diante), equilibradas
-    // pela altura medida (Evolução 28/11; Acompanhamento 11/12): o 1º e o 2º abrem as pilhas, os outros vão à mais baixa e o
-    // último de cada uma estica; cada cartão monta uma vez, já na pilha dele (`PilhasEquilibradas`).
+    // pela altura medida (Evolução 28/11; Acompanhamento 11/12).
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
       : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
-    if (pilhas) return <PilhasEquilibradas key={`${aba}:${a.id}`} blocos={pilhas} vao={espaco(3)} bloco={(b, esticar) => bloco(b, a, undefined, esticar)} />;
+    // Texto B (14/12): alvenaria pela altura medida (`ColunasMedidas`): a distribuição é a que deixa as duas colunas terminarem
+    // mais perto, e só essa sobra estica o último cartão da mais curta (`ateABase`). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
+    // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
+    if (pilhas) {
+      return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
+        pecas={pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
+    }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
       <>
