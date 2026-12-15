@@ -4,7 +4,7 @@ data: 2026-12-14
 titulo: "Pesquisa de satisfação em três passos"
 tipo: melhoria
 destaque: false
-area: Satisfação
+area: Alunos
 para: []
 status: publicado
 resumo: "Na primeira vez, um passo a passo leva da escolha das áreas ao pedido da avaliação, com a prévia de quantos alunos vão receber."
