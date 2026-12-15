@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
+import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useCliqueFora } from './usoWeb';
@@ -27,8 +28,10 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
  * dentro da janela; quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
  * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
+ * Com `itens` (15/12, 4.20 do documento de design), o balão mostra a explicação na `ListaComIcones`; o `texto` continua
+ * sendo o que o leitor de tela lê (a junção das frases, pela fonte única do domínio).
  */
-export function DicaDeTexto({ rotulo, texto, aoMudar }: { rotulo: string; texto: string; aoMudar?: (aberto: boolean) => void }) {
+export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: { rotulo: string; texto: string; itens?: readonly ItemComIcone[]; aoMudar?: (aberto: boolean) => void }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';
@@ -99,7 +102,7 @@ export function DicaDeTexto({ rotulo, texto, aoMudar }: { rotulo: string; texto:
       {aberto ? (
         <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
           style={[estilos.balao, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
-          <Texto>{texto}</Texto>
+          {itens ? <ListaComIcones itens={itens} /> : <Texto>{texto}</Texto>}
         </View>
       ) : null}
     </View>
