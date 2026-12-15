@@ -259,6 +259,27 @@ class ItensDoPlanoIntegrationTest extends AbstractIntegrationTest {
         assertThat(enviada.path("respostas").path("dia").get(0).path("nome").asString()).isEqualTo(abreviado(dia));
     }
 
+    @Test void aListaTrazOsDiasComTreinoDoPeriodoDoEnvioIgualAoDoDetalheEOutraConsultoriaNaoVe() throws Exception {
+        LocalDate treinou = hoje.minusDays(2);
+        // Dois dias distintos (a mesma série duas vezes no mesmo dia conta uma vez só).
+        registrarSerieConcluida(treinou);
+        registrarSerieConcluida(treinou);
+        registrarSerieConcluida(hoje.minusDays(3));
+        String id = enviar(respostas("dia", List.of(escolha(treinou.toString(), "Cansaço"))), 200).path("id").asString();
+
+        JsonNode item = null;
+        for (JsonNode i : api.get("/atualizacoes/pagina?situacao=PARA_REVISAR", treinador, 200).path("itens")) {
+            if (i.path("alunoId").asString().equals(aluno.toString())) item = i;
+        }
+        assertThat(item).isNotNull();
+        assertThat(item.path("diasComTreino").asLong()).isEqualTo(2);
+        assertThat(item.path("diasComTreino").asLong()).isEqualTo(api.get("/atualizacoes/" + id, treinador, 200).path("resumo").path("diasComTreino").asLong());
+        // A lista de outra consultoria não traz este aluno (nem os dias dele).
+        for (JsonNode i : api.get("/atualizacoes/pagina?situacao=PARA_REVISAR", api.novoTreinador(), 200).path("itens")) {
+            assertThat(i.path("alunoId").asString()).isNotEqualTo(aluno.toString());
+        }
+    }
+
     @Test void comRegistroDiasTreinadosSoAceitamOsDiasComSerieConcluida() throws Exception {
         LocalDate treinou = hoje.minusDays(2);
         registrarSerieConcluida(treinou);
