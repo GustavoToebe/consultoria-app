@@ -1,6 +1,7 @@
 import type { ConteudoQuestionario, PerguntaAtualizacao } from '../api/tipos';
 import {
-  camposDoSeuContato, camposFixosDaPrevia, chaveDaPergunta, problemasDoIndice, quantosCamposFixos, resumoDoQuestionario, situacaoDoRascunho,
+  camposDoSeuContato, camposFixosDaPrevia, chaveDaPergunta, contagensDoQuestionario, problemasDoIndice, quantosCamposFixos, resumoDoQuestionario,
+  seloDaPublicacao, situacaoDoRascunho, textoDasObrigatorias,
 } from './resumoDoQuestionario';
 
 const p = (id: string, rotulo: string, extra: Partial<PerguntaAtualizacao> = {}): PerguntaAtualizacao =>
@@ -28,6 +29,28 @@ describe('resumo do questionário', () => {
     expect(situacaoDoRascunho(1, true)).toBe('Publicado v1 · rascunho com alterações');
     expect(situacaoDoRascunho(3, false)).toBe('Publicado v3 · sem alterações');
     expect(situacaoDoRascunho(0, true)).toBe('Ainda não publicado');
+  });
+});
+
+describe('Resumo em cartões (14/12)', () => {
+  it('contagens iguais às da frase', () => {
+    const c = conteudo([
+      { titulo: 'A', perguntas: [p('a', 'Um', { obrigatoria: true }), p('b', 'Leia', { tipo: 'INFORMATIVO', obrigatoria: true }), p('c', 'Três')] },
+      { titulo: 'B', perguntas: [] },
+    ]);
+    expect(contagensDoQuestionario(c)).toEqual({ secoes: 2, perguntas: 3, obrigatorias: 1 });
+    expect(resumoDoQuestionario(c)).toBe('3 perguntas · 2 seções · 1 obrigatória');
+    expect(textoDasObrigatorias(35, 57)).toBe('35 de 57 obrigatórias');
+    expect(textoDasObrigatorias(0, 1)).toBe('0 de 1 obrigatória');
+  });
+
+  it('selo da publicação: publicado, com alterações (com e sem data) e rascunho', () => {
+    const agora = new Date(2026, 11, 14, 12);
+    expect(seloDaPublicacao(1, false, '2026-11-10T15:00:00Z', agora)).toEqual({ texto: 'Publicado · v1', tipo: 'sucesso', detalhe: 'sem alterações' });
+    expect(seloDaPublicacao(2, true, '2026-11-10T15:00:00Z', agora)).toEqual({ texto: 'Alterações não publicadas', tipo: 'atencao', detalhe: 'v2 publicada em 10/11' });
+    expect(seloDaPublicacao(2, true, '2025-11-10T15:00:00Z', agora).detalhe).toBe('v2 publicada em 10/11/2025');
+    expect(seloDaPublicacao(2, true, null, agora)).toEqual({ texto: 'Alterações não publicadas', tipo: 'atencao', detalhe: null });
+    expect(seloDaPublicacao(0, true, null, agora)).toEqual({ texto: 'Rascunho', tipo: 'neutro', ponto: true, detalhe: null });
   });
 });
 
