@@ -58,7 +58,8 @@ async function linhasDosCartoes(page: Page, rotulos: string[]) {
 
 for (const [largura, indicadores, parcelas] of [
   [1920, [6], [4]],
-  [1280, [3, 3], [4]],
+  // 15/12: o Resultado do mês passa a 2 + 2 em 1280 (R$ 1.000.000,00 inteiro na parcela).
+  [1280, [3, 3], [2, 2]],
   [1024, [2, 2, 2], [2, 2]],
   [390, [1, 1, 1, 1, 1, 1], [1, 1, 1, 1]],
 ] as const) {

@@ -3,7 +3,7 @@ import { CheckCircle2, ChevronRight } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ExercicioPlano, UltimaCarga } from '../api/tipos';
-import { resumoTecnicasEDescanso, textoCardio } from '../dominio/agrupamento';
+import { linhasDoCardio, resumoTecnicasEDescanso } from '../dominio/agrupamento';
 import { usaCargaDeTrabalho } from '../dominio/cargas';
 import { MODALIDADES } from '../dominio/modalidades';
 import { contaEmBlocos, placasDaBase, quantasSeries } from '../dominio/telaDoExercicio';
@@ -64,8 +64,8 @@ export function CartaoExercicioDoDia({
   const resumo = cardio
     ? null
     : resumoTecnicasEDescanso(descansoNaSerie ? e.series : e.series.map((s) => ({ ...s, descansoSegundos: null })), metodologia);
-  // Cardio: a prescrição da primeira série no lugar da carga (o aluno só marca "feito").
-  const prescricaoDeCardio = cardio && e.series[0]?.cardio ? textoCardio(e.series[0].cardio) : null;
+  // Cardio: a prescrição de cada bloco, na ordem, no lugar da carga (o aluno só marca "feito"). Antes só o primeiro aparecia.
+  const blocosDeCardio = cardio ? linhasDoCardio(e.series) : [];
   const carga = usaCargaDeTrabalho(e)
     ? cargaDoDia !== null
       ? { rotulo: `Carga de trabalho (${tipoTrabalho}) hoje`, valor: placas ? textoDasPlacas(placasDaBase(cargaDoDia, placas.pesoKg) ?? 0) : textoDaCarga(cargaDoDia, unidade) }
@@ -95,7 +95,7 @@ export function CartaoExercicioDoDia({
             </View>
           ) : null}
           {resumo ? <Texto numerico variante="pequeno">{resumo}</Texto> : null}
-          {prescricaoDeCardio ? <Texto numerico variante="pequeno">{prescricaoDeCardio}</Texto> : null}
+          {blocosDeCardio.map((linha, i) => <Texto key={i} numerico variante="pequeno">{linha}</Texto>)}
         </View>
         {feito ? <CheckCircle2 size={22} color={feito.sinal} aria-hidden /> : <ChevronRight size={22} color={cores.textoSuave} />}
       </View>

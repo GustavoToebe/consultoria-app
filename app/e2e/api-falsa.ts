@@ -100,6 +100,13 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     'GET /alunos/{id}/ciclo': { corpo: { ativo: false, registros: [], dias: [] } },
     // "Atividade recente" do Resumo da ficha: vazia nos testes que não conferem isso.
     'GET /alunos/{id}/atividade-recente': { corpo: { itens: [] } },
+    // A ficha pré-carrega as outras abas 800 ms depois de abrir (texto D, 15/12, `treinador/preCarregarDaFicha`): listas vazias
+    // nos testes que abrem uma aba só e não conferem as outras.
+    'GET /alunos/{id}/anamneses': { corpo: [] },
+    'GET /alunos/{id}/lesoes': { corpo: [] },
+    'GET /alunos/{id}/avaliacoes-fisicas': { corpo: [] },
+    'GET /alunos/{id}/pesos': { corpo: [] },
+    'GET /alunos/{id}/fotos': { corpo: [] },
     // "O que mudou" da revisão da atualização compara com o histórico do aluno: nenhuma anterior nos testes que não conferem isso.
     'GET /alunos/{id}/atualizacoes': { corpo: [] },
     'GET /pastas/{id}/atualizacoes': { corpo: [] },
@@ -206,6 +213,15 @@ export async function semInternet(page: Page, route: Route) {
     window.dispatchEvent(new Event('offline'));
   });
   return route.abort('internetdisconnected');
+}
+
+/** A rede voltou depois de {@link semInternet}: `navigator.onLine` verdadeiro e os avisos que o navegador dá (o NetInfo ouve `connection`). */
+export async function voltaAInternet(page: Page) {
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true });
+    (navigator as Navigator & { connection?: EventTarget }).connection?.dispatchEvent(new Event('change'));
+    window.dispatchEvent(new Event('online'));
+  });
 }
 
 /** O que fica gravado no aparelho antes de a página abrir (ver {@link sessao}). */

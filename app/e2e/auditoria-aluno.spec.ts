@@ -50,7 +50,8 @@ for (const largura of [390, 1280]) {
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
     const marcar = page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ });
     await expect(marcar).toBeDisabled();
-    await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toBeVisible();
+    // 14/12 (`docs/planos/cartao-da-serie-ajustes-14-12.md`): o que falta saiu da tela e fica no nome acessível do ✓.
+    await expect(marcar).toHaveAccessibleName('Marcar série 1 como feita: digite a carga');
     await peso.fill('80');
     await marcar.click();
     await expect(page.getByText('Feita', { exact: true })).toHaveCount(1);

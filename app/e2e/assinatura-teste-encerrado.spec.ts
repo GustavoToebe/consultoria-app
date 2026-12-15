@@ -235,15 +235,18 @@ for (const largura of LARGURAS) {
 
   test(`(c) ${largura}px: planos indisponíveis e lista vazia`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
-    let vez = 0;
+    // A Central fica fora até o "Tentar de novo" (e não só no 1º pedido): no runner mais lento o cartão monta de novo ao
+    // assentar as colunas e pede outra vez, e a 2ª resposta escondia o erro.
+    let fora = true;
     const api = await abrirBloqueado(page, {
-      'GET /minha-conta/planos': (_p, route) => (vez++ === 0
+      'GET /minha-conta/planos': (_p, route) => (fora
         ? json(route, erroApi(503, 'Central fora.', 'CENTRAL_INDISPONIVEL').corpo, 503)
         : json(route, [])),
     });
     await page.goto('/treinador/minha-conta?aba=assinatura');
     await expect(page.getByText('O sistema de assinaturas não respondeu agora. Tente de novo em alguns minutos.')).toBeVisible();
     await page.screenshot({ path: `${PASTA}/assinatura-planos-erro-${largura}.png`, fullPage: true });
+    fora = false;
     await page.getByRole('button', { name: 'Tentar de novo' }).click();
     await expect(page.getByText('Nenhum plano disponível agora')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toHaveCount(0);
