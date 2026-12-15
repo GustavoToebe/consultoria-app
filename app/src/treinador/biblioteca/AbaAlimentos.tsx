@@ -52,6 +52,7 @@ import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { normalizar } from '../treino/FolhaBiblioteca';
 import { colunasDaGrade, larguraDaCelula, VAO_DA_GRADE, type ColunasDaGrade } from './gradeDoAlimento';
+import { CampoDoNomeDaMedida } from './CampoDoNomeDaMedida';
 import { BarraDaSelecaoDaBiblioteca, BotaoSelecionar, CaixaDoItem } from './SelecaoDaBiblioteca';
 import { useSelecaoDaBiblioteca } from './useSelecaoDaBiblioteca';
 
@@ -295,6 +296,7 @@ export function AbaAlimentos() {
         <FolhaAlimento
           inicial={editando === 'novo' ? null : editando}
           gruposDaConsultoria={(dados ?? []).map((a) => a.grupo)}
+          biblioteca={dados ?? []}
           aoTirar={editando === 'novo' ? undefined : () => { const alvo = editando; setEditando(null); setInativar(alvo); }}
           aoFechar={() => setEditando(null)}
           aoSalvar={() => {
@@ -327,11 +329,13 @@ function Celula({ grade, ocupa, style, children }: { grade: Grade; ocupa: number
   return <View style={[{ width: larguraDaCelula(grade.largura, grade.colunas, ocupa) }, style]}>{children}</View>;
 }
 
-function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTirar }: {
+function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoSalvar, aoTirar }: {
   aoTirar?: () => void;
   inicial: Alimento | null;
   /** Grupos já usados na biblioteca, para as opções do campo Grupo. */
   gruposDaConsultoria: (string | null)[];
+  /** Alimentos da biblioteca: os nomes de medida já gravados viram sugestões. */
+  biblioteca: Alimento[];
   aoFechar: () => void;
   aoSalvar: () => void;
 }) {
@@ -548,8 +552,8 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, aoFechar, aoSalvar, aoTir
             {medidas.map((m, i) => (
               <View key={i} style={estilos.linhaDaGrade}>
                 <Celula grade={grade} ocupa={g5 ? 3 : 2}>
-                  <Campo rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })} maxLength={40}
-                    placeholder="ex.: colher de sopa" erro={campos[`medidasCaseiras[${i}].nome`]} />
+                  <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
+                    alimentos={biblioteca} erro={campos[`medidasCaseiras[${i}].nome`]} />
                 </Celula>
                 <Celula grade={grade} ocupa={1}>
                   <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
