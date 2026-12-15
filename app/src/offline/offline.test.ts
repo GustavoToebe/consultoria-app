@@ -9,6 +9,7 @@ import { emMemoria } from './armazenamento';
 import { fabricaNode, type FabricaDeTeste } from './bancoNode.apoioTeste';
 import { CHAVE_FILAS_RETIDAS, registrarFilaRetida, varrerFilasRetidas } from './filasRetidas';
 import { VERSAO_ESQUEMA } from './banco';
+import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
 import { MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
@@ -1744,6 +1745,23 @@ describe.each(implementacoes)('treino concluído na fila de envio – %s', (_nom
         [chave]: '2026-10-07T12:00:00.000Z',
         [outra]: '2026-10-07T13:00:00.000Z',
       });
+    });
+
+    it('marca do "Descartar treino em andamento" (15/12): grava, troca apagando antes, sobrevive a reabrir e não mexe nas séries', async () => {
+      const repo = aparelho('u1');
+      await repo.registrar(serie('s1'));
+      await repo.marcarInicioDoTreino(chave, '2026-10-07T12:00:00.000Z');
+      const marca = chaveDoDescarteDoTreino('v1', 's1', '2026-10-07');
+      // O que o `descartarAndamento` faz: apaga o início e regrava a marca.
+      await repo.apagarInicioDoTreino(chave);
+      await repo.apagarInicioDoTreino(marca);
+      await repo.marcarInicioDoTreino(marca, '2026-10-07T12:30:00.000Z');
+      await repo.apagarInicioDoTreino(marca);
+      await repo.marcarInicioDoTreino(marca, '2026-10-07T13:00:00.000Z');
+      await repo.fechar();
+      const volta = aparelho('u1');
+      expect(await volta.lerIniciosDoTreino()).toEqual({ [marca]: '2026-10-07T13:00:00.000Z' });
+      expect((await volta.listar()).map((r) => [r.serieUid, r.concluida, r.situacao])).toEqual([['s1', true, 'LOCAL']]);
     });
 
     it('início com mais de 60 dias sai do aparelho na próxima marcação', async () => {

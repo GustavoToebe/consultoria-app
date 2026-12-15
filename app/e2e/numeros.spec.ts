@@ -5,8 +5,9 @@ import { erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './
 
 /**
  * Números (plano larguras-das-telas, decisão 2; números (19/11)): indicadores no topo (4 por linha, 2 + 2 ou 1), mês em
- * MM/AAAA e duas colunas no PC largo, "Mês a mês" à esquerda e "Equipe hoje" com "Como contamos" (recolhido) logo
- * abaixo à direita; mais estreito empilham nessa ordem e no celular as tabelas viram cartões. Nada rola na horizontal.
+ * MM/AAAA e duas colunas no PC largo, "Mês a mês" à esquerda e "Equipe hoje" à direita, com a mesma altura, e o glossário
+ * "Como contamos" (recolhido, 14/12) numa linha própria embaixo, na largura toda; mais estreito empilham nessa ordem e no
+ * celular as tabelas viram cartões. Nada rola na horizontal.
  * Contagens e nomes de membros fictícios.
  */
 const NUMEROS: NumerosDaConsultoria = {
@@ -24,7 +25,7 @@ const SEM_EQUIPE: NumerosDaConsultoria = { ...NUMEROS, equipe: null, semResponsa
 
 const MESES = 'Alunos ativos e atualizações de cada mês';
 const EQUIPE = 'Alunos e atualizações de cada membro da equipe';
-const REGRAS = /^Como contamos/;
+const REGRAS = /^Como contamos, /;
 
 async function abrir(page: Page, largura: number, altura: number, opcoes: { numeros?: NumerosDaConsultoria; tamanhoTexto?: string; tema?: 'CLARO' | 'ESCURO'; veAtualizacoes?: boolean } = {}) {
   const { numeros = NUMEROS, tamanhoTexto, tema, veAtualizacoes = true } = opcoes;
@@ -100,7 +101,10 @@ test('indicadores, mês em MM/AAAA, "Sem responsável" alinhado e "Como contamos
   await expect(tabela.getByText('06/2026', { exact: true })).toBeVisible();
   await expect(tabela.getByText('até hoje')).toHaveCount(1);
   await expect(tabela.getByText(/nov\/2026/)).toHaveCount(0);
-  await expect(page.getByLabel(EQUIPE).getByText('3 / —', { exact: true })).toBeVisible();
+  // "Sem responsável" não tem limite: só o número (14/12); "Bia" sem limite e "Ana" com 32 de 30.
+  await expect(page.getByLabel(EQUIPE).getByLabel('3', { exact: true })).toBeVisible();
+  await expect(page.getByLabel(EQUIPE).getByLabel('4, sem limite', { exact: true })).toBeVisible();
+  await expect(page.getByLabel(EQUIPE).getByLabel('32 de 30', { exact: true })).toBeVisible();
   // O nome longo fica numa linha só, com o nome inteiro na dica.
   const nome = page.getByLabel(EQUIPE).getByText(/^Carolina Nome Muito/);
   expect(await nome.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(30);
@@ -108,11 +112,12 @@ test('indicadores, mês em MM/AAAA, "Sem responsável" alinhado e "Como contamos
   // "Como contamos" é texto de consulta: nasce fechado e abre pelo botão (aria-expanded).
   const regras = page.getByRole('button', { name: REGRAS });
   await expect(regras).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByText(/^Alunos ativos no fim do mês/)).toHaveCount(0);
+  await expect(page.getByTestId('glossario-numeros')).toHaveCount(0);
   await regras.click();
   await expect(regras).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByText(/^Alunos ativos no fim do mês/)).toBeVisible();
-  await expect(page.getByText(/^Na equipe, atrasadas/)).toBeVisible();
+  const glossario = page.getByTestId('glossario-numeros');
+  await expect(glossario.getByText('Alunos ativos no fim do mês', { exact: true })).toBeVisible();
+  await expect(glossario.getByText('Na equipe, atrasadas', { exact: true })).toBeVisible();
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
@@ -219,21 +224,20 @@ for (const [largura, altura, tema] of [[1920, 1080, 'ESCURO'], [1920, 1080, 'CLA
     const equipe = await caixa(page, EQUIPE);
     expect(Math.abs(meses.y - equipe.y)).toBeLessThan(80);
     expect(equipe.x).toBeGreaterThan(meses.x + meses.width);
-    const selo = await page.getByLabel(EQUIPE).getByText('Acima do limite').boundingBox();
+    const selo = await page.getByLabel(EQUIPE).getByText('de 30').first().boundingBox();
     expect(selo!.x + selo!.width).toBeLessThanOrEqual(equipe.x + equipe.width);
-    // "Como contamos" logo abaixo da equipe, na mesma coluna: só o recuo do cartão e o vão da página entre os dois.
+    // "Como contamos" (14/12) numa linha própria embaixo das duas colunas, começando na borda de "Mês a mês".
     const regras = await caixaDasRegras(page);
-    expect(regras.y).toBeGreaterThan(equipe.y + equipe.height);
-    expect(regras.y - (equipe.y + equipe.height)).toBeLessThan(80);
-    expect(regras.x).toBeGreaterThan(meses.x + meses.width);
+    expect(regras.y).toBeGreaterThan(Math.max(meses.y + meses.height, equipe.y + equipe.height));
+    expect(Math.abs(regras.x - meses.x)).toBeLessThan(40);
     // Os 4 indicadores numa linha.
     const y = await topos(page, INDICADORES);
     expect(Math.max(...y) - Math.min(...y)).toBeLessThan(2);
     await semRolagemHorizontal(page);
     await page.screenshot({ path: test.info().outputPath(`numeros-${largura}-${tema.toLowerCase()}.png`), fullPage: true });
-    // Aberto, o texto fica na coluna da direita, sem empurrar "Mês a mês".
+    // Aberto, o glossário fica embaixo, sem mexer nas colunas.
     await page.getByRole('button', { name: REGRAS }).click();
-    await expect(page.getByText(/^Na equipe, atrasadas/)).toBeVisible();
+    await expect(page.getByTestId('glossario-numeros').getByText('Na equipe, atrasadas', { exact: true })).toBeVisible();
     expect((await caixa(page, MESES)).x).toBe(meses.x);
     await page.screenshot({ path: test.info().outputPath(`numeros-${largura}-${tema.toLowerCase()}-regras-abertas.png`), fullPage: true });
     expect(naoTratadas).toEqual([]);
@@ -241,12 +245,12 @@ for (const [largura, altura, tema] of [[1920, 1080, 'ESCURO'], [1920, 1080, 'CLA
   });
 }
 
-test('1920 px sem a equipe: "Como contamos" à direita de "Mês a mês", e 3 indicadores', async ({ page }) => {
+test('1920 px sem a equipe: "Como contamos" embaixo de "Mês a mês", e 3 indicadores', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920, 1080, { numeros: SEM_EQUIPE });
   const meses = await caixa(page, MESES);
   const regras = await caixaDasRegras(page);
-  expect(regras.x).toBeGreaterThan(meses.x + meses.width);
-  expect(Math.abs(regras.y - meses.y)).toBeLessThan(120);
+  expect(regras.y).toBeGreaterThan(meses.y + meses.height);
+  expect(Math.abs(regras.x - meses.x)).toBeLessThan(40);
   await expect(page.getByLabel(/^Para revisar: /)).toHaveCount(0);
   const y = await topos(page, INDICADORES.slice(0, 3));
   expect(Math.max(...y) - Math.min(...y)).toBeLessThan(2);
@@ -293,3 +297,89 @@ for (const [largura, altura, modo, tema] of [[1440, 900, 'table', 'CLARO'], [128
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+// ---- 14/12 (`docs/planos/glossario-de-metricas-15-12.md`): glossário em linha própria, ⓘ, meses sem dado recolhidos ----
+
+/** O texto que o ⓘ descreve (`aria-describedby`): o mesmo do balão. */
+async function textoDaDica(page: Page, rotulo: string) {
+  const id = await page.getByRole('button', { name: `Sobre ${rotulo}`, exact: true }).first().getAttribute('aria-describedby');
+  return page.evaluate((i) => document.getElementById(i!)?.textContent, id);
+}
+/** As frases de antes do pedido (copiadas da `main` de 14/12), palavra por palavra. */
+const ATIVOS = 'Alunos ativos no fim do mês: quem já estava cadastrado e não tinha sido inativado até o último dia do mês.';
+const ATUALIZACOES = 'Atualização no prazo: enviada até a data limite. Atrasada: enviada depois dela ou ainda não enviada com a data já vencida.';
+const DA_EQUIPE = 'Equipe: situação de hoje. Alunos ativos de cada membro como responsável, com o limite ao lado; "Sem responsável" junta quem não tem responsável ou tem um que não é mais membro ativo.';
+const DA_EQUIPE_ATUALIZACOES = 'Na equipe, atrasadas: ainda não enviadas, com a data limite vencida, nos últimos 6 meses. Para revisar: enviadas e ainda não revisadas, de qualquer data.';
+
+test('o ⓘ dos cartões e das tabelas tem a definição de sempre', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1920, 1080);
+  expect(await textoDaDica(page, 'Alunos ativos hoje')).toBe(ATIVOS);
+  expect(await textoDaDica(page, 'No prazo em novembro')).toBe(ATUALIZACOES);
+  expect(await textoDaDica(page, 'Atrasadas em novembro')).toBe(ATUALIZACOES);
+  expect(await textoDaDica(page, 'Para revisar')).toBe('Para revisar: enviadas e ainda não revisadas, de qualquer data.');
+  expect(await textoDaDica(page, 'Mês a mês')).toBe(`${ATIVOS} ${ATUALIZACOES}`);
+  expect(await textoDaDica(page, 'Equipe hoje')).toBe(`${DA_EQUIPE} ${DA_EQUIPE_ATUALIZACOES}`);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+for (const largura of [1920, 2560, 3440]) {
+  test(`${largura} px: glossário na linha própria, recolhido; aberto ou fechado, "Mês a mês" e "Equipe hoje" com a mesma altura`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 1080);
+    const alturas = async () => {
+      const cartaoMeses = (await page.getByLabel(MESES).locator('xpath=ancestor::*[@data-testid="cartao"][1]').boundingBox())!;
+      const cartaoEquipe = (await page.getByLabel(EQUIPE).locator('xpath=ancestor::*[@data-testid="cartao"][1]').boundingBox())!;
+      return { cartaoMeses, cartaoEquipe };
+    };
+    const regras = page.getByRole('button', { name: REGRAS });
+    await expect(regras).toHaveAttribute('aria-expanded', 'false');
+    for (const aberto of [false, true]) {
+      if (aberto) await regras.click();
+      const { cartaoMeses, cartaoEquipe } = await alturas();
+      expect(Math.abs(cartaoMeses.height - cartaoEquipe.height), aberto ? 'aberto' : 'fechado').toBeLessThan(2);
+      expect(Math.abs(cartaoMeses.y - cartaoEquipe.y)).toBeLessThan(2);
+      const g = (await regras.boundingBox())!;
+      expect(g.y).toBeGreaterThan(cartaoMeses.y + cartaoMeses.height);
+    }
+    await expect(page.getByTestId('glossario-numeros')).toBeVisible();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('meses sem dado no início: recolhidos em "Mostrar meses sem dados (3)"; no meio, o "—" fica', async ({ page }) => {
+  const meses = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'].map((mes, i) => ({
+    mes, parcial: i === 5,
+    alunosAtivos: i < 3 ? null : i === 4 ? null : 30 + i,
+    atualizacoesNoPrazo: i < 3 || i === 4 ? null : 20 + i,
+    atualizacoesAtrasadas: i < 3 || i === 4 ? null : i,
+  }));
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1920, 1080, { numeros: { ...NUMEROS, meses } });
+  const tabela = page.getByLabel(MESES);
+  await expect(tabela.getByText('11/2026', { exact: true })).toBeVisible();
+  // 10/2026 está no meio do histórico: fica, com "—".
+  await expect(tabela.getByText('10/2026', { exact: true })).toBeVisible();
+  for (const m of ['08/2026', '07/2026', '06/2026']) await expect(tabela.getByText(m, { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Mostrar meses sem dados (3)' }).click();
+  for (const m of ['08/2026', '07/2026', '06/2026']) await expect(tabela.getByText(m, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Esconder meses sem dados (3)' })).toBeVisible();
+  // Os números de antes, iguais: o mês atual.
+  await expect(page.getByLabel('Alunos ativos hoje: 35')).toBeVisible();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('o título "Como contamos" recebe o anel de foco padrão do app (2 px, não uma caixa)', async ({ page }) => {
+  await abrir(page, 1920, 1080);
+  const regras = page.getByRole('button', { name: REGRAS });
+  await regras.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(regras).toBeFocused();
+  const estilo = await regras.evaluate((el) => { const c = getComputedStyle(el); return { estilo: c.outlineStyle, largura: c.outlineWidth, sombra: c.boxShadow }; });
+  expect(estilo.estilo).toBe('solid');
+  expect(estilo.largura).toBe('2px');
+  expect(estilo.sombra).toBe('none');
+  await page.keyboard.press('Enter');
+  await expect(regras).toHaveAttribute('aria-expanded', 'true');
+});
