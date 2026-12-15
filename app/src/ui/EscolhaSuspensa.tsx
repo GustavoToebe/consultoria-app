@@ -156,8 +156,15 @@ function Lista<T extends string | number | null>({ ancora, rotulo, valor, opcoes
   const [primeiroFoco] = useState(() => Math.max(destaqueInicial(visiveis, valor), 0));
   useEffect(() => {
     if (Platform.OS !== 'web') return undefined;
-    const t = setTimeout(() => (semBusca ? (itens.current[primeiroFoco] as unknown as HTMLElement | null)?.focus?.() : busca.current?.focus()), 30);
-    return () => clearTimeout(t);
+    // Tenta de novo (30, 120 e 300 ms) enquanto o foco não pousou: uma lista que monta devagar (os países com bandeira) ou o `Modal`
+    // de uma folha podem ficar com o foco depois do primeiro quadro. Janela curta, para não roubar o foco de quem já navega.
+    const alvo = () => (semBusca ? itens.current[primeiroFoco] : busca.current) as unknown as HTMLElement | null;
+    const ativo = () => (globalThis as { document?: { activeElement: unknown } }).document?.activeElement;
+    const tentativas = [30, 120, 300].map((ms) => setTimeout(() => {
+      const el = alvo();
+      if (el && ativo() !== el) el.focus?.();
+    }, ms));
+    return () => tentativas.forEach(clearTimeout);
   }, [semBusca, primeiroFoco]);
 
   const mostrar = (i: number) => {
