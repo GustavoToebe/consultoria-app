@@ -218,7 +218,7 @@ for (const [largura, altura] of LARGURAS) {
 
     // WhatsApp: Conexão com largura de formulário, Modelos ao lado e em grade.
     await page.goto('/treinador/whatsapp');
-    await TELAS[9].pronta(page);
+    await TELAS.find((t) => t.nome === 'whatsapp')!.pronta(page);
     await assentado(async () => {
       const campo = await caixa(page, page.getByRole('textbox', { name: 'Phone Number ID' }));
       const conexao = await caixa(page, page.getByRole('heading', { name: 'Conexão com a Meta' }));

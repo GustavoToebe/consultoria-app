@@ -12,6 +12,8 @@ import {
   situacaoDaCobrancaParaTela,
   usoParaTela,
   tomDoUso,
+  tomDoUsoPorContagem,
+  estadoPorContagem,
   faturasDaMaisRecente,
   secaoDaAbaAntiga,
   valorDaAssinatura,
@@ -126,6 +128,20 @@ describe('página única (14/12)', () => {
     expect(tomDoUso('ATINGIDO')).toBe('perigo');
     expect(tomDoUso('EXCEDIDO')).toBe('perigo');
     expect(tomDoUso('SEM_LIMITE_CONFIGURADO')).toBeNull();
+  });
+  it('pela contagem, a mesma regra da API: 80% arredondado para cima, igual = atingido, acima = excedido', () => {
+    expect(estadoPorContagem(119, 150)).toBe('DISPONIVEL');
+    expect(estadoPorContagem(120, 150)).toBe('ATENCAO');
+    expect(estadoPorContagem(5, 7)).toBe('DISPONIVEL');
+    expect(estadoPorContagem(6, 7)).toBe('ATENCAO');
+    expect(estadoPorContagem(5, 5)).toBe('ATINGIDO');
+    expect(estadoPorContagem(6, 5)).toBe('EXCEDIDO');
+    expect(estadoPorContagem(0, 0)).toBe('ATINGIDO');
+    expect(estadoPorContagem(3, null)).toBe('SEM_LIMITE_CONFIGURADO');
+    expect(tomDoUsoPorContagem(160, 200)).toBe('atencao');
+    expect(tomDoUsoPorContagem(200, 200)).toBe('perigo');
+    expect(tomDoUsoPorContagem(10, 200)).toBe('sucesso');
+    expect(tomDoUsoPorContagem(3, null)).toBeNull();
   });
   it('faturas da mais recente para a mais antiga, sem mexer na lista recebida', () => {
     const antiga = { ...cobranca('PAGA'), id: 'a', vencimento: '2026-08-10' };

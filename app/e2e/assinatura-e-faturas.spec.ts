@@ -138,6 +138,11 @@ test('1280: "Principal" aparece uma vez e "Falar com o suporte" abre o e-mail do
   await expect(page.getByText('Principal', { exact: true })).toHaveCount(1);
   await expect(cadastro.getByText('principal@exemplo.invalid')).toBeVisible();
   await expect(cadastro.getByText('11.222.333/0001-81')).toBeVisible();
+  // Linhas compactas na coluna de 1/3: rótulo à esquerda, valor à direita, na mesma linha.
+  const rotulo = await caixa(cadastro.getByText('Documento', { exact: true }));
+  const valor = await caixa(cadastro.getByText('11.222.333/0001-81'));
+  expect(valor.x).toBeGreaterThan(rotulo.x + rotulo.width);
+  expect(Math.abs(valor.y - rotulo.y)).toBeLessThanOrEqual(4);
   await expect(cadastro.getByText(/fale com o suporte/i)).toHaveCount(0);
   await cadastro.getByRole('button', { name: /^Falar com o suporte/ }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { mailtos: string[] }).mailtos.length)).toBe(1);

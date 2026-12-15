@@ -140,6 +140,19 @@ export function tomDoUso(estado: EstadoDoConsumo): 'sucesso' | 'atencao' | 'peri
   }
 }
 
+/** Espelho de `EstadoDoConsumo.de` da API (mudou lá, mude aqui): para quem só tem a contagem, como a equipe nos Números. */
+export function estadoPorContagem(usado: number, limite: number | null): EstadoDoConsumo {
+  if (limite === null) return 'SEM_LIMITE_CONFIGURADO';
+  if (usado > limite) return 'EXCEDIDO';
+  if (usado === limite) return 'ATINGIDO';
+  return limite > 0 && usado >= Math.floor((4 * limite + 4) / 5) ? 'ATENCAO' : 'DISPONIVEL';
+}
+
+/** A cor da barra de uso a partir da contagem (mesma regra de `tomDoUso`). */
+export function tomDoUsoPorContagem(usado: number, limite: number | null): 'sucesso' | 'atencao' | 'perigo' | null {
+  return tomDoUso(estadoPorContagem(usado, limite));
+}
+
 /** Faturas da mais recente para a mais antiga (vencimento; no empate, a competência). Não muda a lista recebida. */
 export function faturasDaMaisRecente(cobrancas: CobrancaDaConta[]): CobrancaDaConta[] {
   return [...cobrancas].sort((a, b) => b.vencimento.localeCompare(a.vencimento) || b.competenciaInicio.localeCompare(a.competenciaInicio));

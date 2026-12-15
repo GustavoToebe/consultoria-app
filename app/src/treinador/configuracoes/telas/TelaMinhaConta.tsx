@@ -38,8 +38,9 @@ export function TelaMinhaConta() {
   const caminho = usePathname();
   // Guardada antes de o `?aba=` sair do endereço: os dados chegam depois, e o `replace` pode remontar a tela.
   const [secaoPedida] = useState(() => {
+    // Só a remontagem logo depois do `replace` (ainda sem `?aba=`) herda a seção; a chegada com `?aba=` a renova.
     const pedida = secaoDaAbaAntiga(aba) ?? secaoAoChegar;
-    secaoAoChegar = pedida;
+    secaoAoChegar = aba !== undefined ? pedida : null;
     return pedida;
   });
   // `replace` para o caminho atual (dentro de Configurações continua lá); o `setParams` não tirava o `?aba=` ali.

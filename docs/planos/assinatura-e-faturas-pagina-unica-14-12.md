@@ -21,9 +21,9 @@ ou permissão muda (continua só com `CONTA_LER`).
 | D9 | Faturas | Mais recente em cima (vencimento decrescente), ordenadas no app | Gustavo |
 
 ## Passos
-- [x] 1. Regras puras (`dominio/minhaConta.ts`): tom da barra de uso, valor com a periodicidade, nome do contato, ordem das faturas, aba antiga → seção — commit: —
-- [x] 2. Tela (`TelaMinhaConta`, `PartesDaConta`) em página única — commit: —
-- [x] 3. e2e novo `assinatura-e-faturas.spec.ts` e ajuste das specs que abriam as abas (guarda "sem faixa vazia" com uma entrada só) — commit: —
+- [x] 1. Regras puras (`dominio/minhaConta.ts`): tom da barra de uso, valor com a periodicidade, nome do contato, ordem das faturas, aba antiga → seção — commit: `34429184`
+- [x] 2. Tela (`TelaMinhaConta`, `PartesDaConta`) em página única — commit: `34429184`
+- [x] 3. e2e novo `assinatura-e-faturas.spec.ts` e ajuste das specs que abriam as abas (guarda "sem faixa vazia" com uma entrada só) — commit: `34429184`
 
 ## Fora do escopo
 - Baixar fatura (PDF): não existe na API.
