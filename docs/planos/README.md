@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Planilha completa (15/12): situação não reconhecida vira dúvida por palavra (Ativo · Inativo), sem padrão silencioso | [importacao-situacao-em-duvida-15-12.md](importacao-situacao-em-duvida-15-12.md) | branch `fix/importacao-situacao-duvida` | Em andamento | 15/12/2026 |
 | Importação assistida (15/12): sugestões só do mesmo movimento/alimento com nota de confiança (1A), tabela dos termos alinhada (1B), cartões de destino (2) e de arquivo (3) | [importacao-assistida-sugestoes-e-cartoes-15-12.md](importacao-assistida-sugestoes-e-cartoes-15-12.md) | branch `front/importacao-sugestoes-seguras` | Em andamento | 15/12/2026 |
 | Anamnese na ficha (pedido do Gustavo, 15/12): cartão com selo, ações e seta na mesma linha, e modal da aguardando com selos, "Como o aluno responde", "O que foi enviado" e linha do tempo | [anamnese-cartao-e-modal-15-12.md](anamnese-cartao-e-modal-15-12.md) | branch `front/anamnese-cartao-e-modal` | Concluída em 15/12/2026 (`78937bb7`, `0ed8eb0d`), subindo para a `main` | 15/12/2026 |
 | Contratos: telas organizadas (ficha, enviados, modelos e regras) e editor de modelo em três colunas como o Editar layout | [contratos-telas-14-12.md](contratos-telas-14-12.md) | branch `front/contratos-organizar` | Em andamento em 14/12/2026 | 14/12/2026 |

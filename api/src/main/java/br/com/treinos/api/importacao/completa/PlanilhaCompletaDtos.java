@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /**
  * Resposta da análise da planilha completa. Só contagens, tipos, números de coluna e de linha, nomes das abas e, nas
- * perguntas, nomes de exercício e de alimento (que não são dado pessoal). Nunca nome, telefone, e-mail, peso, dieta nem
+ * perguntas, nomes de exercício e de alimento (que não são dado pessoal) e as palavras de situação. Nunca nome, telefone, e-mail, peso, dieta nem
  * observação de aluno. Nada disso é guardado.
  */
 public final class PlanilhaCompletaDtos {
@@ -23,7 +23,20 @@ public final class PlanilhaCompletaDtos {
      */
     public record Analise(List<Aba> abas, List<Ligacao> ligacoes, Resumo resumo, List<Problema> problemas,
                           int problemasAlem, Map<String, Integer> problemasPorTipo, List<Pergunta> exercicios,
-                          List<Pergunta> alimentos, List<PerguntaDeSuplemento> suplementos, int respostasSalvas) {
+                          List<Pergunta> alimentos, List<PerguntaDeSuplemento> suplementos,
+                          List<PerguntaDeSituacao> situacoes, int respostasSalvas) {
+    }
+
+    /**
+     * Palavra de situação que a regra não decide ("Pausado"), com quantos alunos da aba de alunos a usam: o treinador
+     * escolhe Ativo ou Inativo; sem resposta, os alunos novos com ela não entram. A palavra é texto de célula: só volta ao
+     * próprio treinador, nunca é guardada e fica fora do {@code toString}.
+     */
+    public record PerguntaDeSituacao(String palavra, int alunos) {
+        @Override
+        public String toString() {
+            return "PerguntaDeSituacao[alunos=" + alunos + "]";
+        }
     }
 
     /**
@@ -73,7 +86,8 @@ public final class PlanilhaCompletaDtos {
     }
 
     /**
-     * {@code alunosInativos} = alunos com status diferente de ativo (só contados); {@code pesos} = linhas do histórico
+     * {@code alunosInativos} = alunos com status "não" ou "inativo" (só contados; a palavra que a regra não decide vai
+     * para {@code situacoes} da análise); {@code pesos} = linhas do histórico
      * aproveitáveis; {@code pesosIniciais} = pesos iniciais do cadastro que o histórico não tem (contam como peso) e
      * {@code pesosIniciaisNoHistorico} = os que ele já tem.
      */
@@ -130,8 +144,9 @@ public final class PlanilhaCompletaDtos {
     public record PartePulada(String parte, String permissao) {
     }
 
+    /** {@code situacoesSemResposta} = palavras de situação sem resposta que deixam alunos novos de fora. */
     public record Pendencias(int exerciciosProvaveis, int alimentosProvaveis, int ligacoesAmbiguas,
-                             int suplementosSemClassificacao) {
+                             int suplementosSemClassificacao, int situacoesSemResposta) {
     }
 
     public record Validacao(int erros, int avisos) {
