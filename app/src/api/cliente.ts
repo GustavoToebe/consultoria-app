@@ -89,6 +89,11 @@ let usuarioEsperado: string | null = null;
 let recusaPorTroca = false;
 /** Sessão de suporte da Central: sem refresh; o 401 encerra direto, sem tocar no cookie de renovação de quem usa o navegador. */
 let semRenovacao = false;
+/**
+ * Sobe ao limpar a sessão local e ao trocar de usuário: o pedido que está repetindo na troca de versão confere antes de
+ * cada tentativa e desiste se mudou, para nunca mandar o pedido de A com o token de B (nem o de A depois do "Sair").
+ */
+let geracaoDaSessao = 0;
 
 export function definirSessaoSemRenovacao(valor: boolean) {
   semRenovacao = valor;
@@ -156,6 +161,8 @@ export function aoContratoPendente(callback: (() => void) | null) {
 }
 
 export async function guardarSessao(resposta: LoginResponse): Promise<void> {
+  // Outra pessoa (ou o login depois de anônimo): o que estava repetindo não sai com este token. A renovação do mesmo usuário não mexe.
+  if (resposta.usuario?.id && resposta.usuario.id !== usuarioEsperado) geracaoDaSessao += 1;
   accessToken = resposta.accessToken;
   if (!WEB && resposta.refreshToken) {
     await salvarRefresh(resposta.refreshToken);
@@ -168,6 +175,7 @@ export async function guardarSessao(resposta: LoginResponse): Promise<void> {
  * ação"). O SessaoProvider diz quem abriu a sessão; a renovação de outra pessoa vira recusa.
  */
 export function definirUsuarioDaSessao(id: string | null) {
+  if (id !== usuarioEsperado) geracaoDaSessao += 1;
   usuarioEsperado = id;
 }
 
@@ -179,6 +187,7 @@ export function recusadaPorTrocaDeUsuario(): boolean {
 }
 
 export async function limparSessaoLocal(): Promise<void> {
+  geracaoDaSessao += 1;
   accessToken = null;
   semRenovacao = false;
   await apagarRefresh();
@@ -211,8 +220,10 @@ export interface Opcoes {
   /** Corpo já pronto (texto CSV, FormData). */
   corpoBruto?: BodyInit;
   tipoConteudo?: string;
-  /** Rotas de sessão (login, refresh...) não tentam renovar no 401. */
+  /** Rotas de sessão (login, refresh...) não tentam renovar no 401 e, fora das públicas (`/publico/`), não repetem na troca de versão. */
   semRenovar?: boolean;
+  /** Não repete na troca de versão da API (`repetirNaTroca`): falha na hora, como o "Sair" precisa. */
+  semRepetir?: boolean;
   /** A resposta é uma imagem: devolve o `Blob` em vez de JSON (erros continuam vindo em JSON). */
   binario?: boolean;
   /** Prazo da chamada; o padrão é de 15 s (envio de foto em rede lenta pede mais). */
@@ -318,6 +329,7 @@ async function fazerRefresh(): Promise<LoginResponse | null> {
   const sessao = await tratar<LoginResponse>(resposta);
   if (usuarioEsperado && sessao.usuario?.id && sessao.usuario.id !== usuarioEsperado) {
     recusaPorTroca = true;
+    geracaoDaSessao += 1;
     accessToken = null;
     return null;
   }
@@ -336,22 +348,31 @@ async function garantirXsrf(): Promise<void> {
  * Envia e, na troca de versão da API (deploy), repete o MESMO pedido com espera crescente por até 2 min
  * (`repetirNaTroca`): quem chamou só vê o erro depois disso, e a faixa "Estamos atualizando" aparece depois de 3 s.
  * Devolve a última resposta (o erro normal sai do `tratar`) ou lança "sem conexão" se a última tentativa não teve resposta.
+ * Rotas de sessão (refresh, login, health, sair: `semRenovar` fora de `/publico/`) e `semRepetir` não repetem: o
+ * refresh repetido pode contar como reuso, e a abertura do app sem a API segue offline na hora, como antes.
  */
 async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
   const metodo = opcoes.metodo ?? 'GET';
   const chave = temChaveDeIdempotencia(opcoes.corpo);
   // O corpo é montado uma vez: toda tentativa leva exatamente o mesmo.
   const corpo = opcoes.corpoBruto ?? (opcoes.corpo !== undefined ? JSON.stringify(opcoes.corpo) : undefined);
+  if (opcoes.semRepetir || (opcoes.semRenovar && !caminho.startsWith('/publico/'))) return enviarUmaVez(caminho, opcoes, corpo);
+  const geracao = geracaoDaSessao;
   const inicio = Date.now();
   let relogioDaFaixa: ReturnType<typeof setTimeout> | null = null;
   let sairDaTroca: (() => void) | null = null;
   try {
     for (let tentativas = 1; ; tentativas++) {
+      // A sessão mudou durante a espera ("Sair", outro usuário): desiste sem enviar.
+      if (geracao !== geracaoDaSessao) throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
       let resposta: Response;
       try {
         resposta = await enviarUmaVez(caminho, opcoes, corpo);
       } catch (erro) {
-        const falha = { metodo, status: 0, temCorpoJson: false, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio };
+        const falha = {
+          metodo, status: 0, prazoEsgotado: porPrazoEsgotado.has(erro as object), temCorpoJson: false, temChaveDeIdempotencia: chave,
+          tentativas, decorridoMs: Date.now() - inicio,
+        };
         // Sem rede no aparelho não é troca de versão: falha na hora e o app segue offline como sempre.
         if (!devoRepetir(falha) || (await semRede())) throw erro;
         relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
@@ -359,7 +380,7 @@ async function enviar(caminho: string, opcoes: Opcoes): Promise<Response> {
         continue;
       }
       const temCorpoJson = (resposta.headers.get('Content-Type') ?? '').includes('json');
-      if (!devoRepetir({ metodo, status: resposta.status, temCorpoJson, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio })) {
+      if (!devoRepetir({ metodo, status: resposta.status, prazoEsgotado: false, temCorpoJson, temChaveDeIdempotencia: chave, tentativas, decorridoMs: Date.now() - inicio })) {
         return resposta;
       }
       relogioDaFaixa ??= setTimeout(() => { sairDaTroca = entrarNaTroca(); }, FAIXA_DEPOIS_MS);
@@ -420,11 +441,16 @@ async function enviarUmaVez(caminho: string, opcoes: Opcoes, body: BodyInit | un
       signal: controle.signal,
     });
   } catch {
-    throw new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+    const erro = new ErroApi(0, 'SEM_CONEXAO', MENSAGEM_SEM_CONEXAO);
+    if (controle.signal.aborted) porPrazoEsgotado.add(erro);
+    throw erro;
   } finally {
     clearTimeout(limite);
   }
 }
+
+/** "Sem conexão" que veio do prazo do próprio cliente (o pedido pode estar sendo processado): não repete. */
+const porPrazoEsgotado = new WeakSet<object>();
 
 async function tratar<T>(resposta: Response, opcoes: Opcoes = {}): Promise<T> {
   if (resposta.ok) {

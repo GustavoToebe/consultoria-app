@@ -12,6 +12,7 @@ import { useTema } from '../tema/TemaProvider';
 import { espaco, LARGURA_FOLHA_LARGA, LARGURA_MENU_LATERAL, LINHA_DA_FAIXA, RAIO, VEU } from '../tema/tokens';
 import { marcarFolhaDoTopoFechando, useFolhaNoHistorico } from './historicoDasFolhas';
 import { ajusteDoRodape } from './ancoraDoRodape';
+import { ComMargemDaJanela, TEXTO_NEUTRO_DA_ATUALIZACAO, useEmTroca } from './FaixaDeAtualizacao';
 import { capturaDoGatilho, useDevolverFocoNoNativo } from './focoDaFolha';
 import { IconeBotao } from './IconeBotao';
 import { RodapeDeAcoes } from './LinhaDeAcoes';
@@ -105,7 +106,8 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, chi
   // duas vezes. As outras folhas aninhadas do sistema seguem como antes até haver captura de cada uma.
   const dentroDeOutra = usePortalDaFolha()?.lateral === true;
   return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={fechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
-    {visivel ? <Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel> : null}
+    {/* O Modal cobre a faixa "Estamos atualizando": a folha usa a margem segura da janela inteira. */}
+    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
   </Modal>;
 }
 
@@ -147,6 +149,8 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
   // A margem de baixo vale em todas as plataformas: no Android com edge-to-edge (SDK 57) o `Modal` desenha por baixo dos
   // botões de navegação, e é esta folga que mantém o painel e o rodapé (botões) acima deles.
   const margem = useSafeAreaInsets();
+  // A faixa da troca de versão fica atrás do Modal: a linha no topo da folha explica o salvar que está demorando.
+  const emTroca = useEmTroca();
   const centralizado = width >= LARGURA_MENU_LATERAL;
   // Detalhe no centro (só no PC): janela de `LARGURA_FOLHA_LARGA`, no lugar da lateral ou da de 600.
   const centroDoDetalhe = centralizado && noCentro;
@@ -318,6 +322,11 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
               <View ref={fechar} collapsable={false}><IconeBotao Icone={X} rotulo="Fechar" aoTocar={aoFechar} moldura /></View>
             </View>
           </View>
+          {emTroca ? (
+            <View testID="atualizacao-na-folha" style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>
+              <Texto variante="pequeno">{TEXTO_NEUTRO_DA_ATUALIZACAO}</Texto>
+            </View>
+          ) : null}
           {faixa ? <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>{faixa}</View> : null}
           <View ref={conteudo} collapsable={false} style={[estilos.area, alturaFixa && estilos.areaQuePreenche, emLinha && estilos.areaEmLinha]}>
             <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral]} preencher={alturaFixa || emLinha}>{children}</RolagemComTopo>
