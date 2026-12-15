@@ -98,6 +98,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Descartar treino em andamento no Início do aluno (pedido do Gustavo, 15/12): confirmação, só o andamento sai, as séries continuam, sem voltar com a internet | [descartar-treino-em-andamento-15-12.md](descartar-treino-em-andamento-15-12.md) | branch `front/descartar-treino-em-andamento` | Em andamento | 15/12/2026 |
 | Cartão da série do aluno: aviso sem ícone, meta centralizada, repetições com um toque, Editar com Salvar/Cancelar que nunca desmarca, Editar de 52 px (vídeo de uso real, 14/12) | [cartao-da-serie-ajustes-14-12.md](cartao-da-serie-ajustes-14-12.md) | branch `front/cartao-serie-ajustes` | Concluída em 15/12/2026 (PR para a `main`) | 15/12/2026 |
 | Migration compatível sobe em blue-green sem queda (expand/contract; `classificar-migrations.sh` e rótulos `migration-compat` da imagem; lado da Central no repositório central) | [migration-compativel-blue-green.md](migration-compativel-blue-green.md) | branch `lote/migration-compativel` (632beb82 mais correções da revisão, sem commit) | Em andamento em 14/12/2026 | 14/12/2026 |
 | Editor de dieta: item sem kcal e macros marcado na linha (ícone, borda e "sem valor"), chip "parcial · N itens sem valor" na refeição, links para cada item no aviso do Total do dia | [dieta-item-sem-valor-14-12.md](dieta-item-sem-valor-14-12.md) | `main` (PR da branch `dieta-item-sem-valor`) | Concluída em 15/12/2026 | 15/12/2026 |
