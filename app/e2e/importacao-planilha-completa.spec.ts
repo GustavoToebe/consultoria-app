@@ -325,7 +325,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Pausado · 4 alunos', { exact: true })).toBeVisible();
     await expect(page.getByText('Trancou · 1 aluno', { exact: true })).toBeVisible();
     await expect(page.getByText('Falta: definir situação')).toHaveCount(2);
-    await expect(page.getByText('Falta definir a situação de 5 alunos: sem a escolha, eles não entram na importação.')).toBeVisible();
+    await expect(page.getByText('Falta definir 2 situações: sem a escolha, os alunos novos com elas não entram na importação. Quem já é aluno não muda.')).toBeVisible();
     // Nada vem marcado: nem Ativo nem Inativo.
     const pausado = page.getByRole('radiogroup', { name: 'Situação de “Pausado”' });
     await expect(pausado.getByRole('radio', { checked: true })).toHaveCount(0);
@@ -333,7 +333,7 @@ for (const largura of [390, 1280]) {
     await pausado.getByRole('radio', { name: 'Inativo' }).click();
     await expect(pausado.getByRole('radio', { name: 'Inativo' })).toBeChecked();
     await expect(page.getByText('Falta: definir situação')).toHaveCount(1);
-    await expect(page.getByText('Falta definir a situação de 1 aluno: sem a escolha, ele não entra na importação.')).toBeVisible();
+    await expect(page.getByText('Falta definir 1 situação: sem a escolha, os alunos novos com ela não entram na importação. Quem já é aluno não muda.')).toBeVisible();
     await page.getByRole('button', { name: 'Gerar prévia' }).click();
     await expect(page.getByText('Vai criar 3 alunos, sem convite.')).toBeVisible();
     expect((pedidos.respostas as { situacoes: unknown }).situacoes).toEqual([{ palavra: 'Pausado', situacao: 'INATIVO' }]);

@@ -133,11 +133,11 @@ test('situação dos alunos (15/12): nada vem marcado, a resposta vai por palavr
   expect(preencherSugestoes(comSituacoes, SEM_RESPOSTAS).estado.situacoes).toEqual({});
   expect(respostasSalvasMarcadas(comSituacoes).situacoes).toEqual({});
   expect(pendencias(comSituacoes, SEM_RESPOSTAS).situacoes).toBe(2);
-  expect(avisoDasSituacoes(comSituacoes, SEM_RESPOSTAS)).toBe('Falta definir a situação de 5 alunos: sem a escolha, eles não entram na importação.');
+  expect(avisoDasSituacoes(comSituacoes, SEM_RESPOSTAS)).toBe('Falta definir 2 situações: sem a escolha, os alunos novos com elas não entram na importação. Quem já é aluno não muda.');
 
   let e = responderSituacao(SEM_RESPOSTAS, 'Pausado', 'INATIVO');
   expect(situacoesSemResposta(comSituacoes, e).map((p) => p.palavra)).toEqual(['Trancou']);
-  expect(avisoDasSituacoes(comSituacoes, e)).toBe('Falta definir a situação de 1 aluno: sem a escolha, ele não entra na importação.');
+  expect(avisoDasSituacoes(comSituacoes, e)).toBe('Falta definir 1 situação: sem a escolha, os alunos novos com ela não entram na importação. Quem já é aluno não muda.');
   e = responderSituacao(e, 'Trancou', 'ATIVO');
   expect(avisoDasSituacoes(comSituacoes, e)).toBeNull();
   expect(respostasParaApi(comSituacoes, e).situacoes).toEqual([

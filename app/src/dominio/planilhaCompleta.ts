@@ -689,6 +689,7 @@ export const rotuloDaSituacao = (p: PerguntaDeSituacaoDaPlanilha): string => `${
 export function avisoDasSituacoes(analise: AnaliseDaPlanilha, estado: EstadoDasRespostas): string | null {
   const faltam = situacoesSemResposta(analise, estado);
   if (faltam.length === 0) return null;
-  const alunos = faltam.reduce((t, p) => t + p.alunos, 0);
-  return `Falta definir a situação de ${n(alunos, 'aluno', 'alunos')}: sem a escolha, ${alunos === 1 ? 'ele não entra' : 'eles não entram'} na importação.`;
+  // Conta palavras, não alunos: a contagem da análise inclui quem já é aluno, e esse não muda nem fica de fora.
+  const um = faltam.length === 1;
+  return `Falta definir ${n(faltam.length, 'situação', 'situações')}: sem a escolha, os alunos novos com ${um ? 'ela' : 'elas'} não entram na importação. Quem já é aluno não muda.`;
 }
