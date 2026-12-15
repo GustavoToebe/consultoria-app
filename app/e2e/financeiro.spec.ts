@@ -2132,3 +2132,26 @@ for (const extra of [false, true]) test(`valores grandes cabem inteiros nos cart
   }
   expect(errosDaPagina).toEqual([]);
 });
+
+// Gustavo, 15/12: R$ 1.000.000,00 e o negativo -R$ 100.000,00 no Resultado do mês nunca cortam nem saem do cartão, do PC
+// ao ultralargo (em 1280 a grade vira 2 + 2; o recuo do cartão é o padrão).
+test('resultado do mês com R$ 1.000.000,00 e -R$ 100.000,00 inteiros em 1280, 1366, 1920, 2560 e 3440', async ({ page }) => {
+  await fixarHoje(page);
+  const painel = {
+    ...PAINEL_COM_DADOS,
+    resultadoDoMes: { ...PAINEL_COM_DADOS.resultadoDoMes, recebidoCentavos: 100_000_000, entradasAvulsasCentavos: 100_000_000, saidasAvulsasCentavos: 210_000_000, resultadoCentavos: -10_000_000 },
+  };
+  const { errosDaPagina } = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estadoFinanceiro({ painel })) });
+  await page.goto('/treinador/financeiro');
+  await expect(page.getByText('Resultado do mês (entradas − saídas registradas)')).toBeVisible();
+  const pecas: [string, string][] = [
+    ['Recebido das cobranças', 'R$ 1.000.000,00'], ['Entradas avulsas', 'R$ 1.000.000,00'], ['Saídas avulsas', 'R$ 2.100.000,00'], ['Resultado', '-R$ 100.000,00'],
+  ];
+  for (const largura of [1280, 1366, 1920, 2560, 3440]) {
+    await page.setViewportSize({ width: largura, height: 1000 });
+    for (const [rotulo, valor] of pecas) {
+      await esperarValorInteiro(page.getByLabel(`${rotulo}: ${valor}`), [valor]);
+    }
+  }
+  expect(errosDaPagina).toEqual([]);
+});
