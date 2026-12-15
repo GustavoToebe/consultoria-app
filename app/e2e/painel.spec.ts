@@ -113,7 +113,8 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('link', { name: /^Retornos a interessados atrasados ou de hoje: 2/ })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Interessados em contato ou negociação: 6' })).toBeVisible();
     await expect(page.getByText('Últimos 7 dias · Só os meus alunos', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 34. Abre a lista' })).toBeVisible();
+    // O quadro do Treinos é atalho para a tela "Sem registro" (14/12), no escopo do bloco.
+    await expect(page.getByRole('link', { name: 'Alunos sem registro há 7 dias: 34' })).toHaveAttribute('href', '/treinador/sem-registro?meus=true');
     await expect(itemDaAgenda(page)).toBeVisible();
     await expect(page.getByRole('link', { name: /^Cobranças vencidas: R\$\s1\.240,00, 4 cobranças$/ })).toBeVisible();
     await expect(page.getByText('R$', { exact: true }).first()).toBeVisible();
@@ -130,8 +131,9 @@ for (const largura of [390, 1280]) {
     }
     const filtroMeus = page.getByRole('button', { name: /^Filtro de .*: mostrando só os meus alunos/ }).first();
     expect((await filtroMeus.locator(':scope > div').first().boundingBox())!.width).toBeCloseTo(40, 0);
-    // Só contagens nos blocos: nenhum nome de aluno fora das Folhas.
-    await expect(page.getByText('Aluno Fictício 1', { exact: true })).toHaveCount(0);
+    // Só contagens nos blocos: nome de aluno só nas Folhas e na lista do bloco "Sem registro" (14/12).
+    const nomes = page.getByText('Aluno Fictício 1', { exact: true });
+    await expect(nomes).toHaveCount(await page.getByRole('list', { name: 'Alunos sem registro' }).getByText('Aluno Fictício 1', { exact: true }).count());
     // O membro (sem acesso total) começa em "Meus" em todos os blocos.
     expect(pedidos.some((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'true')).toBe(true);
     expect(pedidos.some((p) => p.caminho === DA_AGENDA && p.busca.get('responsavel') === TREINADOR.id)).toBe(true);
@@ -172,8 +174,9 @@ async function medirOPainel(page: Page) {
 }
 
 // F01 de 12/11: a grade perde coluna antes de espremer o cabeçalho, contando o menu aberto ou recolhido.
-for (const [largura, recolhido, colunas] of [[390, false, 1], [1280, false, 3], [1280, true, 3], [1440, false, 3], [1440, true, 4], [1920, false, 4]] as const) {
-  // Linhas como na edição (08/12): em 1920 a grade tem 5 colunas, mas a Agenda ocupa 2, então a primeira linha tem 4 blocos.
+// `blocos` = os que cabem na primeira linha: o Sem registro (14/12) vem primeiro e ocupa 2 colunas (Médio).
+for (const [largura, recolhido, colunas, blocos] of [[390, false, 1, 1], [1280, false, 3, 2], [1280, true, 3, 2], [1440, false, 3, 2], [1440, true, 4, 3], [1920, false, 5, 4]] as const) {
+  // Linhas como na edição (08/12): em 1920 a grade tem 5 colunas, o Sem registro ocupa 2, então a primeira linha tem 4 blocos.
   test(`grade do Início em ${largura}px, menu ${recolhido ? 'recolhido' : 'aberto'}: ${colunas} por linha, sem rolagem lateral, título e ícones na mesma linha`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 1000 });
     if (recolhido) await page.addInitScript(() => localStorage.setItem('menu-lateral-recolhido', '1'));
@@ -183,7 +186,7 @@ for (const [largura, recolhido, colunas] of [[390, false, 1], [1280, false, 3], 
     const m = await medirOPainel(page);
     expect(m.total).toBeGreaterThanOrEqual(8);
     expect(m.rolagem).toBeLessThanOrEqual(0);
-    expect(m.naPrimeiraLinha).toBe(colunas);
+    expect(m.naPrimeiraLinha).toBe(blocos);
     expect(m.foraDaTela).toEqual([]);
     expect(m.iconesSeparados).toEqual([]);
     expect(m.tituloCobreIcone).toEqual([]);
@@ -205,7 +208,8 @@ test('grade do Início com o texto extra grande em 1280px: menos colunas, cabeç
   await expect(page.getByRole('link', { name: 'Atualizações para revisar: 3' })).toBeVisible();
   const m = await medirOPainel(page);
   expect(m.rolagem).toBeLessThanOrEqual(0);
-  expect(m.naPrimeiraLinha).toBe(2);
+  // Duas colunas: o Sem registro (Médio, 2 colunas, 14/12) ocupa a primeira linha sozinho.
+  expect(m.naPrimeiraLinha).toBe(1);
   expect(m.foraDaTela).toEqual([]);
   expect(m.iconesSeparados).toEqual([]);
   expect(m.iconesAbaixoDoTitulo).toEqual([]);
@@ -218,10 +222,11 @@ test('Todos/Meus é de cada bloco, fica gravado e o Restaurar padrão limpa; atu
   const { pedidos } = await abrir(page);
   const filtro = page.getByRole('button', { name: /^Filtro de Interessados: mostrando só os meus alunos/ });
   await expect(filtro).toBeVisible();
-  await expect(page.getByText('Só os meus alunos')).toHaveCount(9);
+  // Um por bloco em Meus (10 com o bloco Sem registro, 14/12).
+  await expect(page.getByText('Só os meus alunos')).toHaveCount(10);
   await filtro.click();
   await expect(page.getByRole('button', { name: /^Filtro de Interessados: mostrando todos os alunos/ })).toBeVisible();
-  await expect(page.getByText('Só os meus alunos')).toHaveCount(8);
+  await expect(page.getByText('Só os meus alunos')).toHaveCount(9);
   await expect.poll(() => pedidos.filter((p) => p.caminho === '/inscricoes/contagens' && p.busca.get('meus') === 'false').length).toBe(1);
   const agendaAntes = pedidos.filter((p) => p.caminho === DA_AGENDA).length;
   const painelAntes = pedidos.filter((p) => p.caminho === '/painel').length;
@@ -232,7 +237,7 @@ test('Todos/Meus é de cada bloco, fica gravado e o Restaurar padrão limpa; atu
   // A escolha de cada bloco fica gravada: depois de recarregar, Interessados continua em Todos e os outros em Meus.
   await page.reload();
   await expect(page.getByRole('button', { name: /^Filtro de Interessados: mostrando todos os alunos/ })).toBeVisible();
-  await expect(page.getByText('Só os meus alunos')).toHaveCount(8);
+  await expect(page.getByText('Só os meus alunos')).toHaveCount(9);
   // Restaurar padrão, no Editar, devolve todos os blocos ao padrão do perfil (Meus, para quem não tem acesso total).
   await page.getByRole('button', { name: 'Editar os blocos do Início' }).click();
   await page.getByRole('button', { name: 'Restaurar padrão do Início' }).click();
@@ -241,7 +246,7 @@ test('Todos/Meus é de cada bloco, fica gravado e o Restaurar padrão limpa; atu
   await expect(page.getByText('1 alteração', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Salvar o Início' }).click();
   await expect(page.getByRole('button', { name: /^Filtro de Interessados: mostrando só os meus alunos/ })).toBeVisible();
-  await expect(page.getByText('Só os meus alunos')).toHaveCount(9);
+  await expect(page.getByText('Só os meus alunos')).toHaveCount(10);
 });
 
 test('consulta que falhou e campo nulo mostram "Não carregou", nunca zero; Atualizar tenta de novo', async ({ page }) => {
@@ -279,15 +284,13 @@ test('sem permissão: só os blocos do perfil, sem consultas a mais; financeiro 
   expect(errosDaPagina).toEqual([]);
 });
 
-test('as três Folhas: "Mostrando N de M" e a linha abre a ficha', async ({ page }) => {
+test('as Folhas: "Mostrando N de M" e a linha abre a ficha', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await abrir(page, { retorno: true, extra: { 'GET /alunos/{id}': erroApi(404, 'Não encontrado.', 'NAO_ENCONTRADO') } });
 
-  await page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 34. Abre a lista' }).click();
-  const semRegistro = page.getByRole('dialog', { name: 'Sem registro há 7 dias' });
-  await expect(semRegistro.getByText('Mostrando 20 de 34 alunos. · Só os meus alunos')).toBeVisible();
-  await expect(semRegistro.getByRole('link', { name: /^Aluno Fictício 1, nunca registrou/ })).toBeVisible();
-  await semRegistro.getByRole('button', { name: 'Fechar' }).click();
+  // A Folha do Sem registro saiu (14/12): o número do bloco leva à tela própria, no escopo do bloco.
+  await expect(page.getByRole('link', { name: 'Alunos sem treino registrado há mais de 7 dias: 34' }))
+    .toHaveAttribute('href', '/treinador/sem-registro?meus=true');
 
   await page.getByRole('button', { name: 'Pastas a renovar em 7 dias: 23. Abre a lista' }).click();
   const pastas = page.getByRole('dialog', { name: 'A renovar em 7 dias' });
@@ -321,9 +324,10 @@ async function noMenu(page: Page, titulo: string, item: string) {
 }
 /** Os blocos da grade em edição, na ordem. */
 const blocosEmEdicao = async (page: Page) => (await page.locator('[role="group"][aria-label]').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label') ?? '')))
-  .filter((n) => NOVE.includes(n));
+  .filter((n) => DEZ.includes(n));
 const CHAVE_PREFERENCIAS = `treinos:${TREINADOR.id}:preferencias`;
-const NOVE = ['Atualizações', 'Interessados', 'Treinos', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Alunos', 'Aniversários'];
+// Os blocos do padrão (10 com o Sem registro, 14/12, o primeiro da grade).
+const DEZ = ['Sem registro', 'Atualizações', 'Interessados', 'Treinos', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Alunos', 'Aniversários'];
 
 /** Preferência inicial do aparelho; só grava se ainda não há nenhuma, para o recarregar não apagar o que a tela salvou. */
 async function preferir(page: Page, pref: object) {
@@ -347,9 +351,9 @@ for (const largura of [390, 1280]) {
     await botaoEditar(page).click();
     await expect(page.getByText('Arraste, mude o tamanho ou oculte os blocos. Nada muda até você salvar.', { exact: true })).toBeVisible();
     await expect(page.getByText('Nenhuma alteração ainda', { exact: true })).toBeVisible();
-    expect(await blocosEmEdicao(page)).toEqual(NOVE);
+    expect(await blocosEmEdicao(page)).toEqual(DEZ);
     // O conteúdo é o de verdade, esmaecido, fora do toque e do Tab; o formulário de antes não existe mais.
-    const conteudo = page.getByTestId('conteudo-do-bloco').first();
+    const conteudo = page.getByRole('group', { name: 'Atualizações', exact: true }).getByTestId('conteudo-do-bloco');
     await expect(conteudo).toHaveCSS('opacity', '0.6');
     await expect(conteudo).toHaveAttribute('inert', '');
     await expect(conteudo.getByText('Para revisar', { exact: true })).toBeVisible();
@@ -361,11 +365,11 @@ for (const largura of [390, 1280]) {
     await expect(adicionar(page, 'Agenda')).toBeVisible();
     await expect(page.getByText('1 alteração', { exact: true })).toBeVisible();
     await noMenu(page, 'Alunos', 'Subir');
-    await expect(anuncio(page, 'Alunos, posição 6 de 8')).toBeAttached();
+    await expect(anuncio(page, 'Alunos, posição 7 de 9')).toBeAttached();
     await expect(page.getByText('2 alterações', { exact: true })).toBeVisible();
     await botaoSalvar(page).click();
     await expect(botaoSalvar(page)).toHaveCount(0);
-    const ordem = ['Atualizações', 'Interessados', 'Treinos', 'Pastas', 'Financeiro', 'Alunos', 'Recebido e lançamentos', 'Aniversários'];
+    const ordem = ['Sem registro', 'Atualizações', 'Interessados', 'Treinos', 'Pastas', 'Financeiro', 'Alunos', 'Recebido e lançamentos', 'Aniversários'];
     expect(await titulosDosBlocos(page)).toEqual(ordem);
     expect((await preferenciaGravada(page)).escondidos).toEqual(['agenda']);
     await page.reload();
@@ -386,7 +390,7 @@ for (const largura of [390, 1280]) {
     await expect(adicionar(page, 'Interessados')).toBeVisible();
     // A Agenda guardava o lugar antigo (5º): ao voltar, entra no fim, já visível, e busca o dado dela na edição.
     await adicionar(page, 'Agenda').click();
-    await expect(anuncio(page, 'Agenda, posição 8 de 8')).toBeAttached();
+    await expect(anuncio(page, 'Agenda, posição 9 de 9')).toBeAttached();
     expect((await blocosEmEdicao(page)).at(-1)).toBe('Agenda');
     await expect.poll(daAgenda).toBeGreaterThan(0);
     await expect(page.getByRole('group', { name: 'Agenda', exact: true }).getByText('Ana Fictícia', { exact: true })).toBeVisible();
@@ -479,8 +483,8 @@ test('Editar: arrastar um bloco pela alça muda a ordem (1280)', async ({ page }
     await page.mouse.move(de.x + ((alvo.x + alvo.width / 2 - de.x) * k) / 12, de.y + ((alvo.y + 60 - de.y) * k) / 12);
   }
   await page.mouse.up();
-  await expect(anuncio(page, 'Atualizações, posição 3 de 9')).toBeAttached();
-  expect((await blocosEmEdicao(page)).slice(0, 3)).toEqual(['Interessados', 'Treinos', 'Atualizações']);
+  await expect(anuncio(page, 'Atualizações, posição 4 de 10')).toBeAttached();
+  expect((await blocosEmEdicao(page)).slice(0, 4)).toEqual(['Sem registro', 'Interessados', 'Treinos', 'Atualizações']);
   await expect(page.getByText('1 alteração', { exact: true })).toBeVisible();
 });
 
@@ -489,7 +493,8 @@ test('preferência gravada antes dos tamanhos e do bloco Aniversários: ordem e 
   await preferir(page, { painelDoInicio: { ordem: ['alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'financeiro', 'recebido'], escondidos: ['treinos'], meus: {} } });
   const { errosDaPagina } = await abrir(page);
   await expect(page.getByRole('heading', { name: 'Alunos', level: 2 })).toBeVisible();
-  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários']);
+  // Os blocos que faltam na ordem gravada entram depois dela, na ordem de fábrica (Sem registro antes de Aniversários).
+  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Sem registro', 'Aniversários']);
   await botaoEditar(page).click();
   await expect(tamanho(page, 'Agenda', 'Médio')).toHaveAttribute('aria-checked', 'true');
   await expect(tamanho(page, 'Recebido e lançamentos', 'Grande')).toHaveAttribute('aria-checked', 'true');
@@ -510,7 +515,8 @@ test('preferência gravada antes do bloco Notas para ver: o bloco entra por últ
     },
   });
   await expect(page.getByRole('heading', { name: 'Notas para ver', level: 2 })).toBeVisible();
-  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários', 'Notas para ver']);
+  // Os que faltam na ordem gravada entram depois dela, na ordem de fábrica: Sem registro e, por último, Notas para ver.
+  expect(await titulosDosBlocos(page)).toEqual(['Alunos', 'Atualizações', 'Interessados', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Aniversários', 'Sem registro', 'Notas para ver']);
   await expect(page.getByText('Nenhuma nota para ver nos últimos 14 dias.', { exact: true })).toBeVisible();
   await botaoEditar(page).click();
   await expect(tamanho(page, 'Notas para ver', 'Médio')).toHaveAttribute('aria-checked', 'true');
@@ -525,18 +531,18 @@ test('Editar só pelo teclado, sem arrastar: cada ação devolve o foco a um lug
   await expect(page.getByRole('heading', { name: 'Atualizações', level: 2 })).toBeVisible();
   await botaoEditar(page).focus();
   await page.keyboard.press('Enter');
-  // O foco cai na barra do primeiro bloco (o tamanho escolhido dele).
-  await expect(tamanho(page, 'Atualizações', 'Pequeno')).toBeFocused();
+  // O foco cai na barra do primeiro bloco (o tamanho escolhido dele; o Sem registro, Médio, desde 14/12).
+  await expect(tamanho(page, 'Sem registro', 'Médio')).toBeFocused();
 
-  const mais = page.getByRole('button', { name: 'Mais ações de Atualizações' });
+  const mais = page.getByRole('button', { name: 'Mais ações de Sem registro' });
   await mais.focus();
   await page.keyboard.press('Enter');
-  const menu = page.getByRole('menu', { name: 'Mais ações de Atualizações' });
+  const menu = page.getByRole('menu', { name: 'Mais ações de Sem registro' });
   // Subir está desligado (já é o primeiro): o foco vai ao Descer.
   await expect(menu.getByRole('menuitem', { name: 'Subir' })).toHaveAttribute('aria-disabled', 'true');
   await expect(menu.getByRole('menuitem', { name: 'Descer' })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(anuncio(page, 'Atualizações, posição 2 de 9')).toBeAttached();
+  await expect(anuncio(page, 'Sem registro, posição 2 de 10')).toBeAttached();
   await expect(mais).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menu.getByRole('menuitem', { name: 'Subir' })).toBeFocused();
@@ -549,7 +555,7 @@ test('Editar só pelo teclado, sem arrastar: cada ação devolve o foco a um lug
   await expect(anuncio(page, 'Interessados saiu do Início. Está em Adicionar blocos.')).toBeAttached();
   await expect(adicionar(page, 'Interessados')).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(anuncio(page, 'Interessados, posição 9 de 9')).toBeAttached();
+  await expect(anuncio(page, 'Interessados, posição 10 de 10')).toBeAttached();
   await expect(tamanho(page, 'Interessados', 'Pequeno')).toBeFocused();
 
   await tamanho(page, 'Treinos', 'Médio').focus();
@@ -560,7 +566,7 @@ test('Editar só pelo teclado, sem arrastar: cada ação devolve o foco a um lug
   await botaoSalvar(page).focus();
   await page.keyboard.press('Enter');
   await expect(botaoEditar(page)).toBeFocused();
-  expect(await titulosDosBlocos(page)).toEqual(['Atualizações', 'Treinos', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Alunos', 'Aniversários', 'Interessados']);
+  expect(await titulosDosBlocos(page)).toEqual(['Atualizações', 'Sem registro', 'Treinos', 'Pastas', 'Agenda', 'Financeiro', 'Recebido e lançamentos', 'Alunos', 'Aniversários', 'Interessados']);
   expect(await preferenciaGravada(page)).toMatchObject({ tamanhos: { treinos: 2 } });
 });
 
@@ -581,9 +587,9 @@ test('Editar com tudo oculto: a grade diz onde adicionar e o Início salvo vazio
   await abrir(page);
   await expect(page.getByRole('heading', { name: 'Atualizações', level: 2 })).toBeVisible();
   await botaoEditar(page).click();
-  for (const t of NOVE) await ocultarBloco(page, t).click();
+  for (const t of DEZ) await ocultarBloco(page, t).click();
   await expect(page.getByText('Nenhum bloco no Início. Adicione um abaixo.', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Adicionar .* ao Início$/ })).toHaveCount(9);
+  await expect(page.getByRole('button', { name: /^Adicionar .* ao Início$/ })).toHaveCount(10);
   await botaoSalvar(page).click();
   await expect(page.getByText('Nenhum bloco ligado. Use "Editar" para escolher o que aparece aqui.')).toBeVisible();
   await expect(botaoEditar(page)).toBeEnabled();
@@ -622,7 +628,8 @@ test('no celular (390px): uma coluna, sem arrastar nem P·M·G, ⋯ com Subir/De
   await expect(page.getByTestId('alca-de-arraste')).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: /^Tamanho de / })).toHaveCount(0);
   await noMenu(page, 'Interessados', 'Subir');
-  await expect(anuncio(page, 'Interessados, posição 1 de 9')).toBeAttached();
+  // Interessados é o 3º (depois do Sem registro e das Atualizações): Subir o leva ao 2º.
+  await expect(anuncio(page, 'Interessados, posição 2 de 10')).toBeAttached();
   // Cancelar e Salvar lado a lado, Salvar à direita, com alvo de 44; o estado e o Restaurar na linha de cima.
   const s = (await botaoSalvar(page).boundingBox())!;
   const c = (await botaoCancelar(page).boundingBox())!;

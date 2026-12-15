@@ -71,7 +71,7 @@ export const telaForaDaTrava=(caminho:string)=>TELAS_FORA_DA_TRAVA.some((t)=>cam
  * Espelho de `TravaDosAlunosProprios.NEGADAS` (API): rotas que respondem 403 ao perfil com a trava, subrotas juntas. Com a
  * trava, o app esconde o que as chama (cartão de Conferências, "Exportar CSV", "Exportar selecionadas") em vez de pedir e falhar.
  */
-const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/importacoes','/auditoria'];
+const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/importacoes','/auditoria','/satisfacao/pedir'];
 export const podeChamarApi=(caminho:string,soAlunosProprios:boolean)=>!soAlunosProprios||!API_FORA_DA_TRAVA.some((r)=>caminho===r||caminho.startsWith(`${r}/`));
 
 /**
@@ -108,6 +108,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');
   // Treinos concluídos do Início (Frente 5): a guarda do bloco Treinos e da API (`REGISTRO_LER` + `ALUNO_LER`); antes do prefixo dos planos.
   if(caminho==='/treinador/treinos-concluidos') return tem('REGISTRO_LER')&&tem('ALUNO_LER');
+  // Sem registro (14/12): a guarda do cartão do Início e da API (`PAINEL_VER` + `REGISTRO_LER` + `ALUNO_LER`).
+  if(caminho==='/treinador/sem-registro') return tem('PAINEL_VER')&&tem('REGISTRO_LER')&&tem('ALUNO_LER');
   // Visualização dos planos do aluno: abre com ler (R1130-C26); o `…/editar` já foi tratado acima.
   if(caminho.startsWith('/treinador/treinos')) return tem('TREINO_LER');
   if(caminho.startsWith('/treinador/dietas')) return tem('DIETA_LER');

@@ -24,6 +24,7 @@ ganha a barra de seleção com as ações à vista e o ⋯ por linha. Substitui 
 - [x] 3. Texto da Ajuda (`ajuda/conteudo.ts`: modal, barra de seleção, ⋯ da linha, lote, renegociar; título "Folha da cobrança" virou "Modal da cobrança", sem âncora que dependa dele), aviso do pagamento do saldo (`FolhaPagamentoDoSaldo`), `AGENTS.md` e `docs/design-e-front.md` atualizados — commit/run: —
 - [x] 4. Guias em PDF regenerados (`node scripts/guias/gerar.mjs`, 14/12): só o `guia-treinador.pdf` mudou de conteúdo (o do aluno saiu igual em tamanho, só metadado, e foi devolvido ao da base) — commit/run: —
 - [ ] 5. E2e: as 13+ specs do Financeiro mexidas e a nova `financeiro-barra-de-selecao.spec.ts` **ainda não rodaram**; como `ui/Tabela` é peça compartilhada, a suíte e2e inteira é obrigatória antes do push — commit/run: —
+- [x] 6. Esc do modal (15/12): depois de trocar de cobrança (← →) o fechar voltava a uma entrada do histórico com a primeira cobrança e o modal reabria (`AbaCobrancas.fechar` devolve o endereço); `ui/Folha` ignora o Esc que outra camada (confirmação, balão, menu) já tratou; spec `esc-fecha-a-folha.spec.ts` (390 e 1280). Limites: Voltar do navegador após trocar ainda pode reabrir a primeira; `setParams` com Folha aberta tem o mesmo risco — commit/run: —
 
 ## Fora do escopo
 - Leitura de uma cobrança pelo id na API (o link direto depende da página carregada).

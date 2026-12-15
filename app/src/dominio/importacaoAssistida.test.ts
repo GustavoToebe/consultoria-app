@@ -9,7 +9,9 @@ import {
   faltaDoAluno,
   resumoDaBarraDeGravacao,
   resumoDaLeitura,
-  resumoDosArquivos,
+  chipsDoArquivo,
+  resumoDosArquivosEmChips,
+  textoDosChips,
   seloDoAluno,
   situacaoDasEtapas,
   prazoDaSessao,
@@ -30,7 +32,7 @@ import {
   recarregarDepoisDoErro,
   resumoDaCoberturaDoArquivo,
   resumoDoModoProcessamento,
-  duvidasComSugestaoUnica,
+  duvidasComSugestaoSegura,
   textoDaLeitura,
   resumoDoResultado,
   rotuloDaDuvida,
@@ -49,7 +51,9 @@ import {
   FORMATOS_E_LIMITES,
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
+  gravadoNoDestino,
   melhorSugestao,
+  rotuloDoAceitarSeguras,
   termosDeVariosArquivos,
   motivosAntesDeEnviar,
   mudancasDoCadastro,
@@ -154,7 +158,7 @@ test('candidatos e "Criar aluno novo" numa escolha só; sem permissão, a opçã
   const opcoes = opcoesDoDestino(g, com(TUDO));
   expect(opcoes.map((o) => o.rotulo)).toEqual(['É o aluno Aluna Cadastrada (já cadastrado)', 'Criar aluno novo', 'Salvar como modelo', 'Ignorar']);
   // Cada cartão explica o que faz; o candidato diz o porquê da semelhança e quem é (o link da ficha).
-  expect(opcoes[0]).toMatchObject({ alunoId: 'a1', descricao: 'Parecido pelo mesmo nome. Os dados entram na ficha dele.' });
+  expect(opcoes[0]).toMatchObject({ alunoId: 'a1', descricao: 'Parecido pelo mesmo nome' });
   expect(opcoes.every((o) => o.descricao.length > 0)).toBe(true);
   expect(opcoes.every((o) => !o.desabilitada)).toBe(true);
   const porEmail = opcoesDoDestino(grupo({ candidatos: [{ alunoId: 'a2', nome: 'Outra', motivo: 'EMAIL' }] }), com(TUDO));
@@ -164,6 +168,27 @@ test('candidatos e "Criar aluno novo" numa escolha só; sem permissão, a opçã
   expect(restritas.find((o) => o.valor === 'NOVO')).toMatchObject({ desabilitada: true, motivo: 'Seu perfil não permite gravar treino e pasta.' });
   expect(restritas.find((o) => o.valor === 'MODELO_BIBLIOTECA')?.desabilitada).toBe(true);
   expect(restritas.find((o) => o.valor === 'IGNORAR')?.desabilitada).toBeUndefined();
+});
+
+test('"O que vai ser gravado" em cada destino, pela mesma regra da barra da gravação; o vazio não aparece', () => {
+  const soTreino = grupo({ treino: { sessoes: [{}, {}, {}, {}] }, candidatos: [{ alunoId: 'a1', nome: 'Aluna', motivo: 'NOME' }] });
+  const tudo = grupo({ id: 'g2', treino: { sessoes: [{}, {}] }, dieta: { refeicoes: [{}] }, pesos: [{ data: '2026-12-01', kg: 70 }, { data: '2026-12-08', kg: 69 }, { data: '', kg: 68 }] });
+  const pode = com(TUDO);
+  const gravado = (g: GrupoImportavel) => Object.fromEntries(opcoesDoDestino(g, pode).map((o) => [o.valor, o.gravado]));
+  expect(gravado(soTreino)).toEqual({
+    'aluno:a1': 'A ficha dele recebe: treino (4 divisões)',
+    NOVO: 'Aluno novo com: treino (4 divisões)',
+    MODELO_BIBLIOTECA: 'Vai para o Planejamento: 1 semana de treino',
+    IGNORAR: 'Nada será gravado deste aluno.',
+  });
+  expect(gravado(tudo)).toMatchObject({
+    // O peso sem data não é gravado: 2 pesagens, não 3.
+    NOVO: 'Aluno novo com: treino (2 divisões), dieta e peso (2 pesagens)',
+    MODELO_BIBLIOTECA: 'Vai para o Planejamento: 1 semana de treino e 1 modelo de dieta',
+  });
+  expect(gravadoNoDestino(grupo(), 'NOVO', pode)).toBe('Aluno novo, só com o cadastro.');
+  // A barra da gravação conta pela mesma regra: 2 treinos, 1 dieta.
+  expect(resumoDaBarraDeGravacao([soTreino, tudo], new Set(['g1', 'g2']), pode)).toBe('2 alunos selecionados · 2 treinos · 1 dieta');
 });
 
 test('com candidato e destino "criar", nada vem marcado até o treinador responder', () => {
@@ -389,13 +414,23 @@ describe('termos para conferir e resumo da sessão', () => {
     });
   });
 
-  it('linha da etapa 1: um arquivo com o nome, páginas e modo; vários, a contagem e os primeiros nomes', () => {
-    const lido = { ...arquivo('plano.pdf'), modo: 'IA' as const, cobertura: { status: 'COMPLETA' as const, paginasTotal: 4, paginasLidas: 4 } };
-    expect(resumoDosArquivos([lido])).toBe('1 arquivo lido: plano.pdf · 4 de 4 páginas lidas · Lido com IA');
-    expect(resumoDosArquivos([arquivo('mensagens')])).toBe('1 arquivo enviado: mensagens');
-    expect(resumoDosArquivos([arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL')])).toBe('1 arquivo não lido: ruim.pdf');
-    expect(resumoDosArquivos([lido, arquivo('b.pdf', 'ARQUIVO_ILEGIVEL'), arquivo('c.pdf')])).toBe('3 arquivos lidos: plano.pdf, b.pdf e mais 1 · 1 não lido');
-    expect(resumoDosArquivos([arquivo('a'), arquivo('b')])).toBe('2 arquivos enviados: a, b');
+  it('etapa 1 em chips (15/12): o resumo sem nome de arquivo; o cartão com páginas e modo', () => {
+    const lido = { ...arquivo('plano.pdf'), modo: 'IA' as const, cobertura: { status: 'COMPLETA' as const, paginasTotal: 6, paginasLidas: 6 } };
+    const parcial = { ...arquivo('scan.pdf'), modo: 'REGRAS' as const, motivoFallback: 'ENVIO_DESLIGADO', cobertura: { status: 'PARCIAL' as const, paginasTotal: 6, paginasLidas: 4, paginasSemTexto: 2 } };
+    expect(textoDosChips(resumoDosArquivosEmChips([lido]))).toBe('1 arquivo · 6/6 páginas · Lido com IA');
+    expect(textoDosChips(resumoDosArquivosEmChips([lido]))).not.toMatch(/plano/);
+    expect(textoDosChips(resumoDosArquivosEmChips([arquivo('mensagens')]))).toBe('1 arquivo · Enviado');
+    expect(textoDosChips(resumoDosArquivosEmChips([arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL')]))).toBe('1 arquivo · 1 não lido');
+    const varios = resumoDosArquivosEmChips([lido, parcial, arquivo('b.pdf', 'ARQUIVO_ILEGIVEL')]);
+    expect(textoDosChips(varios)).toBe('3 arquivos · 10/12 páginas · Lido com e sem IA · 1 não lido');
+    expect(varios[1].tipo).toBe('atencao');
+
+    expect(chipsDoArquivo(lido)).toEqual([{ texto: '6/6 páginas', tipo: 'sucesso' }, { texto: 'Lido com IA', tipo: 'neutro' }]);
+    // Leu menos páginas: âmbar, com o porquê na dica.
+    expect(chipsDoArquivo(parcial)[0]).toEqual({ texto: '4/6 páginas', tipo: 'atencao', dica: '4 de 6 páginas lidas · 2 sem texto' });
+    expect(chipsDoArquivo(parcial)[1].texto).toBe('Lido sem IA');
+    expect(chipsDoArquivo(arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL'))).toEqual([{ texto: 'Não lido', tipo: 'perigo' }]);
+    expect(chipsDoArquivo(arquivo('mensagens'))).toEqual([{ texto: 'Enviado', tipo: 'neutro' }]);
   });
 
   it('linha da etapa 2 e barra da gravação: treino e dieta só com a permissão de ler, nunca zero falso', () => {
@@ -549,10 +584,10 @@ test('motivo da contingência dito com clareza e contagem da leitura em andament
   expect(textoDaLeitura({ lidos: 0, total: 3, aguardando: false })).toBe('Lendo 0 de 3 arquivos');
 });
 
-test('só a sugestão única da biblioteca entra no "Aceitar todas as sugestões"', () => {
-  const duvida = (id: string, tipo: string, sugestoes: { termo: string; referenciaId?: string | null }[], resolvida = false) => ({
+test('só a sugestão única e segura da biblioteca entra no "Aceitar N sugestões seguras"', () => {
+  const duvida = (id: string, tipo: string, sugestoes: { termo: string; referenciaId?: string | null; nota?: number | null }[], resolvida = false) => ({
     id, tipo, termoOriginal: id, trechoOriginal: '', arquivoOrigem: 'a.txt', ocorrencias: 1, resolvida,
-    sugestoes: sugestoes.map((s) => ({ ...s, origem: s.referenciaId ? 'BIBLIOTECA' : 'IA', nota: null })),
+    sugestoes: sugestoes.map((s) => ({ nota: 0.9, ...s, origem: s.referenciaId ? 'BIBLIOTECA' : 'IA' })),
   }) as DuvidaImportacao;
   const lista = [
     duvida('a', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Supino', referenciaId: 'r1' }]),
@@ -561,11 +596,16 @@ test('só a sugestão única da biblioteca entra no "Aceitar todas as sugestões
     duvida('d', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Só IA', referenciaId: null }]),
     duvida('e', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Feita', referenciaId: 'r5' }], true),
     duvida('f', 'OUTRO_TERMO', [{ termo: 'Z', referenciaId: 'r6' }]),
+    // Abaixo da nota segura (ou sessão antiga, sem nota): não entra.
+    duvida('g', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Remada curvada', referenciaId: 'r7', nota: 0.7 }]),
+    duvida('h', 'ALIMENTO_NAO_RECONHECIDO', [{ termo: 'Iogurte', referenciaId: 'r8', nota: null }]),
   ];
-  expect(duvidasComSugestaoUnica(lista, () => true).map((d) => d.id)).toEqual(['a', 'b']);
+  expect(duvidasComSugestaoSegura(lista, () => true).map((d) => d.id)).toEqual(['a', 'b']);
   // Como o servidor: quem não lê treino não aceita exercício; quem não lê dieta não aceita alimento.
-  expect(duvidasComSugestaoUnica(lista, (p) => p === 'DIETA_LER').map((d) => d.id)).toEqual(['b']);
-  expect(duvidasComSugestaoUnica(lista, (p) => p === 'TREINO_LER').map((d) => d.id)).toEqual(['a']);
+  expect(duvidasComSugestaoSegura(lista, (p) => p === 'DIETA_LER').map((d) => d.id)).toEqual(['b']);
+  expect(duvidasComSugestaoSegura(lista, (p) => p === 'TREINO_LER').map((d) => d.id)).toEqual(['a']);
+  expect(rotuloDoAceitarSeguras(1)).toBe('Aceitar 1 sugestão segura');
+  expect(rotuloDoAceitarSeguras(3)).toBe('Aceitar 3 sugestões seguras');
 });
 
 test('planilha .xls antiga pede para salvar como .xlsx', () => {
@@ -668,10 +708,12 @@ describe('revisão de 28/11', () => {
     expect(mudancasDoCadastro(antes, { ...antes, email: '', telefone: '(11) 98765-4321' })).toEqual({ email: '', telefone: '(11) 98765-4321' });
   });
 
-  it('2.4: a melhor sugestão é a da biblioteca de maior nota', () => {
+  it('2.4: a melhor sugestão é a segura da biblioteca de maior nota; sem segura, nenhuma', () => {
     const sug = (termo: string, referenciaId: string | null, nota: number | null) => ({ termo, referenciaId, origem: 'X', nota });
-    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.99), sug('Supino reto', 'r1', 0.6), sug('Supino', 'r2', 0.9)] })?.termo).toBe('Supino');
-    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.5)] })?.termo).toBe('Só IA');
+    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.99), sug('Supino reto', 'r1', 0.85), sug('Supino', 'r2', 0.9)] })?.termo).toBe('Supino');
+    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.5)] })).toBeNull();
+    expect(melhorSugestao({ sugestoes: [sug('Do catálogo', null, 0.9)] })?.termo).toBe('Do catálogo');
+    expect(melhorSugestao({ sugestoes: [sug('Remada curvada', 'r1', 0.7), sug('Antiga', 'r2', null)] })).toBeNull();
     expect(melhorSugestao({ sugestoes: [] })).toBeNull();
   });
 

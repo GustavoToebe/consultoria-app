@@ -30,6 +30,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.RespostaD
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoDetalhe;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SessaoListaItem;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.SugestaoDuvida;
+import br.com.treinos.api.importacao.assistida.ia.ConfiancaDaSugestao;
 import br.com.treinos.api.importacao.assistida.ia.ContextoIa;
 import br.com.treinos.api.importacao.assistida.ia.ResultadoInterpretacao;
 import br.com.treinos.api.importacao.assistida.ia.RoteadorInterpretadorIa;
@@ -848,8 +849,9 @@ public class ImportacaoAssistidaService {
     static final int SUGESTOES_POR_CHAMADA = 200;
 
     /**
-     * Aceita de uma vez as sugestões da biblioteca que são únicas: dúvida de exercício ou alimento ainda aberta, com
-     * exatamente uma sugestão e ela ligada a um item da biblioteca. As com várias sugestões, só da IA ou sem sugestão
+     * Aceita de uma vez as sugestões seguras e únicas: dúvida de exercício ou alimento ainda aberta, com exatamente uma
+     * sugestão, ligada a um item da biblioteca e com nota a partir de {@link ConfiancaDaSugestao#SEGURA} (sessão antiga,
+     * de nota nula, fica de fora). As com várias sugestões, só da IA ou sem sugestão
      * ficam para a pessoa; quem não lê treino ou dieta não aceita o que não vê. Não grava no dicionário da consultoria
      * (isso é escolha item a item) e repetir a chamada não faz nada, pois só olha o que ainda está aberto.
      */
@@ -871,7 +873,8 @@ public class ImportacaoAssistidaService {
             boolean exercicio = d.tipo() != null && d.tipo().startsWith("EXERCICIO") && treinoLer;
             boolean alimento = d.tipo() != null && d.tipo().startsWith("ALIMENTO") && dietaLer;
             if (d.resolvida() || !(exercicio || alimento) || d.sugestoes() == null || d.sugestoes().size() != 1
-                    || d.sugestoes().getFirst().referenciaId() == null) {
+                    || d.sugestoes().getFirst().referenciaId() == null || d.sugestoes().getFirst().nota() == null
+                    || d.sugestoes().getFirst().nota() < ConfiancaDaSugestao.SEGURA) {
                 continue;
             }
             SugestaoDuvida unica = d.sugestoes().getFirst();

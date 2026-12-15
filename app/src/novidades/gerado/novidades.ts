@@ -3,6 +3,26 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-sem-registro",
+    "data": "2026-12-15",
+    "titulo": "Alunos sem registro ganham bloco próprio no Início e uma tela no menu",
+    "tipo": "novidade",
+    "destaque": true,
+    "area": "Alunos",
+    "para": [
+      "REGISTRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/sem-registro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Veja quem parou de registrar treino, há quantos dias, e lembre pelo WhatsApp. No Início, o bloco Sem registro; no menu, a tela com filtros e quem voltou.",
+    "corpo": "Quem parou de registrar treino agora tem um lugar só para isso.\n\n- No Início, o bloco **Sem registro** mostra a lista de quem está há mais dias sem registrar, separada em faixas por cor.\n- O ícone do WhatsApp abre a conversa com o texto do Aviso para quem sumiu, já com o primeiro nome do aluno.\n- Quem nunca registrou conta os dias desde o primeiro treino publicado. Aluno sem treino publicado não entra.\n- No menu, em Acompanhamento, a tela **Sem registro** traz o número ao lado: filtre por faixa, tag, responsável e aviso, ordene, lembre vários alunos pelo WhatsApp, um por vez, ou exporte a lista.\n- A aba **Voltaram a registrar** mostra quem voltou nos últimos 7 dias.",
+    "prs": [
+      298
+    ]
+  },
+  {
     "id": "nov-2026-12-alimento-aberto-em-colunas",
     "data": "2026-12-14",
     "titulo": "Alimento aberto na dieta mais organizado",
@@ -153,6 +173,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": [
       283
     ]
+  },
+  {
+    "id": "nov-2026-12-satisfacao-passo-a-passo",
+    "data": "2026-12-14",
+    "titulo": "Pesquisa de satisfação em três passos",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Alunos",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/satisfacao",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Na primeira vez, um passo a passo leva da escolha das áreas ao pedido da avaliação, com a prévia de quantos alunos vão receber.",
+    "corpo": "Pedir a primeira avaliação ficou mais simples.\n\n- Um passo a passo escolhe as áreas, liga a pesquisa e pede a avaliação.\n- Antes de enviar, você vê quantos alunos vão receber o convite.\n- Quem tem o perfil \"Só os próprios alunos\" vê apenas as respostas dos seus alunos e não pede nem muda a pesquisa da consultoria; o botão fica desabilitado e explica o motivo.",
+    "prs": []
   },
   {
     "id": "nov-2026-12-telas-mais-rapidas",

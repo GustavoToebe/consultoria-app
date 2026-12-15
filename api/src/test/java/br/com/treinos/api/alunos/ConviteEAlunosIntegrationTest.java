@@ -158,6 +158,8 @@ class ConviteEAlunosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void painelMostraAlunosSemRegistroEPlanosTerminando() throws Exception {
         api.convidarEEntrar(treinador, aluno); // sem acesso ao app a aluna não conta em "sem registro"
+        assertThat(api.get("/painel", treinador, 200).get("alunosSemRegistro")).isEmpty(); // sem treino publicado também não (14/12)
+        api.publicarTreinoHa(treinador, aluno, 100, jdbc);
         JsonNode painel = api.get("/painel", treinador, 200);
         assertThat(painel.get("alunosAtivos").asLong()).isEqualTo(1);
         assertThat(painel.get("alunosSemRegistro").get(0).get("nome").asString()).isEqualTo("Maria Fictícia Souza");
@@ -167,6 +169,7 @@ class ConviteEAlunosIntegrationTest extends AbstractIntegrationTest {
     @Test
     void painelAceitaDiasSemRegistroDeUmANoventaESoIsso() throws Exception {
         api.convidarEEntrar(treinador, aluno);
+        api.publicarTreinoHa(treinador, aluno, 100, jdbc);
         assertThat(api.get("/painel?dias=30", treinador, 200).get("alunosSemRegistro")).hasSize(1);
         assertThat(api.get("/painel?dias=1", treinador, 200).get("alunosSemRegistro")).hasSize(1);
         assertThat(api.get("/painel?dias=90", treinador, 200).get("alunosSemRegistro")).hasSize(1);

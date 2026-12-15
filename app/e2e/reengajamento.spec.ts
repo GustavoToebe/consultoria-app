@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import type { TelaSemRegistro } from '../src/api/semRegistro';
 import type { PainelTreinador, ReengajamentoConfiguracao } from '../src/api/tipos';
 import { fixarHoje } from './aluno';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -193,30 +194,34 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('button', { name: 'Tentar de novo' })).toHaveCount(0);
     });
 
-    test('folha "Sem registro" do Início: "Aviso enviado em dd/mm" só em quem foi avisado', async ({ page }) => {
+    test('bloco "Sem registro" do Início: "Aviso enviado em dd/mm" só em quem foi avisado', async ({ page }) => {
       await page.setViewportSize({ width: largura, height: 900 });
       await fixarHoje(page);
+      const aluno = (n: number, nome: string, ultimoRegistro: string, dias: number, avisoEnviadoEm: string | null) => ({
+        id: `a0000000-0000-4000-8000-00000000010${n}`, nome, ultimoRegistro, ultimaSessao: null, planoDesde: null, dias, avisoEnviadoEm,
+        telefone: null, pasta: null, responsavel: null, tags: [],
+      });
+      const tela: TelaSemRegistro = {
+        dias: 7, total: 2, voltaram: [], avisosEnviados7Dias: 1, mensagem: 'Oi, {primeiro_nome}!',
+        itens: [aluno(1, 'Aluna Fictícia Um', '2026-10-05', 14, '2026-10-12T13:00:00Z'), aluno(2, 'Aluno Fictício Dois', '2026-10-08', 11, null)],
+      };
       const painel: PainelTreinador = {
         atualizacoesParaRevisar: 0, atualizacoesAtrasadas: 0, atualizacoesAvisaramAtraso: 0, atualizacoesProximas: 0, alunosAtivos: 3,
-        alunosSemRegistro: [
-          { id: 'a0000000-0000-4000-8000-000000000101', nome: 'Aluna Fictícia Um', ultimoRegistro: '2026-10-05', avisoEnviadoEm: '2026-10-12T13:00:00Z' },
-          { id: 'a0000000-0000-4000-8000-000000000102', nome: 'Aluno Fictício Dois', ultimoRegistro: '2026-10-08', avisoEnviadoEm: null },
-        ],
-        ultimasExecucoes: [], planosTerminando: [], pastasARenovar: 0, pastasParaRenovar: [], alunosSemPastaComPeriodo: 0,
+        alunosSemRegistro: [], ultimasExecucoes: [], planosTerminando: [], pastasARenovar: 0, pastasParaRenovar: [], alunosSemPastaComPeriodo: 0,
         alunosSemRegistroTotal: 2, alunosSemAcesso: 0, alunosInativos: 0, sessoesConcluidas7Dias: 0,
       };
       const api = await simularApi(page, {
         ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER'], perfil: { id: 'p1', nome: 'Administrador', acessoTotal: true } })),
         'GET /painel': { corpo: painel },
+        'GET /painel/sem-registro': { corpo: tela },
       });
       await page.goto('/treinador');
-      await page.getByRole('button', { name: 'Alunos sem registro há 7 dias: 2. Abre a lista' }).click();
-      const folha = page.getByRole('dialog', { name: 'Sem registro há 7 dias' });
-      await expect(folha.getByText('Aviso enviado em 12/10', { exact: true })).toBeVisible();
-      await expect(folha.getByRole('link', { name: 'Aluna Fictícia Um, sem registro há 14 dias, aviso enviado em 12/10. Abrir a ficha' })).toBeVisible();
-      await expect(folha.getByRole('link', { name: 'Aluno Fictício Dois, sem registro há 11 dias. Abrir a ficha' })).toBeVisible();
-      await expect(folha.getByText(/^Aviso enviado em/)).toHaveCount(1);
-      await capturar(page, `reengajamento-${largura}-folha-sem-registro`);
+      const lista = page.getByRole('list', { name: 'Alunos sem registro' });
+      await expect(lista.getByText('Aviso enviado em 12/10', { exact: true })).toBeVisible();
+      await expect(lista.getByRole('link', { name: 'Aluna Fictícia Um, sem registro há 14 dias, último treino: 05/10, aviso enviado em 12/10. Abrir a ficha' })).toBeVisible();
+      await expect(lista.getByRole('link', { name: 'Aluno Fictício Dois, sem registro há 11 dias, último treino: 08/10. Abrir a ficha' })).toBeVisible();
+      await expect(lista.getByText(/^Aviso enviado em/)).toHaveCount(1);
+      await capturar(page, `reengajamento-${largura}-bloco-sem-registro`);
       expect(api.errosDaPagina).toEqual([]);
     });
   });
