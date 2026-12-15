@@ -200,7 +200,13 @@ for (const largura of [390, 1280]) {
     await page.goto('/treinador/interessados');
     await page.getByRole('button', { name: `Abrir inscrição de ${resumo.nome}` }).click();
     await expect(page.getByText('Respostas às perguntas da página')).toBeVisible();
-    await expect(page.getByText('Versão 3 das perguntas. Não vão para o cadastro do aluno no aceite.')).toBeVisible();
+    // 14/12: a nota da versão saiu do corpo e foi para o ⓘ do título (pedido do modal largo do interessado).
+    const versao = 'Versão 3 das perguntas. Não vão para o cadastro do aluno no aceite.';
+    await expect(page.getByText(versao).filter({ visible: true })).toHaveCount(0);
+    const sobre = page.getByRole('button', { name: 'Sobre as respostas' });
+    await expect(sobre).toHaveAccessibleDescription(versao);
+    await sobre.click();
+    await expect(page.getByText(versao).filter({ visible: true })).toBeVisible();
     await expect(page.getByText('Já treina?')).toBeVisible();
     await expect(page.getByText('Noite', { exact: true })).toBeVisible();
     // A pergunta escondida pela condição aparece como "Não se aplica" na leitura.
