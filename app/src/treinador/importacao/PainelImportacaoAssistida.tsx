@@ -36,7 +36,7 @@ import {
   resumoDaLeitura,
   resumoDoModoProcessamento,
   resumoDoResultado,
-  resumoDosArquivos,
+  resumoDosArquivosEmChips,
   rotuloDoLer,
   sessaoAceitaArquivos,
   sessaoPodeCancelar,
@@ -90,7 +90,7 @@ import { useRolagem } from '../../ui/RolagemComTopo';
 import { useFaixaDaTela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { AlunoParaConferir, LinhaResumida } from './AlunoParaConferir';
-import { ArquivosDaImportacao } from './ArquivosDaImportacao';
+import { ArquivosDaImportacao, ChipsDosArquivos } from './ArquivosDaImportacao';
 import { EnvioDeArquivos, ResultadosDoEnvio } from './EnvioDeArquivos';
 import { LinhaDasEtapas } from './EtapasDaImportacao';
 import { formulario, type ArquivoEscolhido } from './formularioDaImportacao';
@@ -620,7 +620,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     <SecaoDaEtapa
       numero={1}
       situacao={situacoes[0]}
-      resumo={resumoDosArquivos(sessao.arquivos)}
+      resumo={<ChipsDosArquivos chips={resumoDosArquivosEmChips(sessao.arquivos)} rotulo="Resumo dos arquivos" />}
       forcarAberta={adicionando && aceitaArquivos}
       acoes={aceitaArquivos ? (
         <View style={estilos.emLinha}>

@@ -342,7 +342,7 @@ describe('voltar e item aceso fora da barra inferior', () => {
   });
   it('lista as telas que acendem cada origem', () => {
     expect(telasDaOrigem('/aluno/conta')).toEqual(['/aluno/ciclo', '/aluno/ajuda', '/aluno/termos']);
-    expect(telasDaOrigem('/treinador')).toEqual(['/treinador/atualizacoes', '/treinador/agenda', '/treinador/numeros']);
+    expect(telasDaOrigem('/treinador')).toEqual(['/treinador/atualizacoes', '/treinador/sem-registro', '/treinador/agenda', '/treinador/numeros']);
     expect(voltarAutomatico('/treinador/numeros', true)).toBe('/treinador');
     expect(voltarAutomatico('/treinador/agenda', true)).toBe('/treinador');
     expect(voltarAutomatico('/treinador/agenda', false)).toBeUndefined();

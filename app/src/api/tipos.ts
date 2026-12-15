@@ -1460,8 +1460,11 @@ export interface PainelTreinador {
   atualizacoesAvisaramAtraso: number | null;
   atualizacoesProximas: number | null;
   alunosAtivos: number;
-  /** `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). */
-  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null }[];
+  /**
+   * `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). `dias`: há quantos dias
+   * (do último registro ou, sem nenhum, do primeiro treino publicado, `planoDesde`, 14/12). Mais dias primeiro.
+   */
+  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null; planoDesde?: string | null; dias?: number }[];
   ultimasExecucoes: { aluno: { id: string; nome: string }; data: string; sessao: string; series: number }[];
   planosTerminando: { plano: { id: string; titulo: string }; aluno: { id: string; nome: string }; fim: string }[];
   /** Pastas a renovar (termina em até 7 dias ou já terminou, sem a seguinte; `precisaRenovar`): total sem teto. `null` sem `TREINO_LER`. */
