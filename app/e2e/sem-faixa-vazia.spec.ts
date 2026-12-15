@@ -45,11 +45,10 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
  */
 const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
 /**
- * Fora da quinta medida por enquanto (15/12), com o dono: a edição dos Dados (o formulário de edição põe os cartões de cada
- * linha com a altura do mais alto: Redes sociais e Contato até 389 px vazios, Plano contratado 130 px em 1366; redesenho do
- * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
+ * Fora da quinta medida por enquanto (15/12), com o dono: a aba Contratos (a lista ao lado do texto do contrato, 246 px; da
+ * sessão Contratos). A edição dos Dados entrou em 15/12 (cada cartão do formulário na altura do conteúdo).
  */
-const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
+const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('Contratos');
 /**
  * A quinta medida também em Assinatura e faturas (15/12, pedido do Gustavo: "sem área vazia interna"), com o limite geral do
  * cartão (`VAZIO_MAXIMO_NO_CARTAO`): lá nenhum cartão estica (colunas independentes).

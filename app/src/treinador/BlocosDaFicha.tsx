@@ -62,8 +62,10 @@ export function BlocosDaFicha({ alunoId, blocos, largura, editando, bloco }: {
   const teto = arranjo?.length === 3 ? (editando ? undefined : LARGURA_EDITOR_DE_CAMPOS) : colunaUnica(arranjo, editando) ? tetoDaColunaUnica(Math.min(largura, maximo ?? largura), VAO) : undefined;
   // Sem embrulho em volta do bloco: um que não desenha nada (as lesões fora do `CartaoLesoes`) não ocupa um vão da pilha.
   const colunas = arranjo?.map((c, i) => {
-    // Na leitura com os Dados (texto B, 15/12) a sobra vai para os vãos da coluna; só o bloco sozinho nela estica.
-    const estica = editando || !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true) : c.secoes.length === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
+    // Com os Dados (texto B, 15/12; na edição também, 15/12) a sobra fica no fim da coluna; só o bloco sozinho nela estica
+    // (na edição as seções não estão na coluna: o formulário fica em cima).
+    const estica = !tem('dadosDoAluno') ? pecaQueEstica(c, editando, () => true)
+      : (editando ? 0 : c.secoes.length) === 0 && c.blocos.length === 1 ? c.blocos[0] : null;
     return {
       secoes: c.secoes, proporcao: c.proporcao, teto, noFormulario: formulario?.[i], formularioEm, arranjo: c,
       blocos: c.blocos.map((b) => (b === 'lesoes'
