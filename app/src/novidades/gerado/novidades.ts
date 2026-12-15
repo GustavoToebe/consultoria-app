@@ -3,6 +3,24 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
     "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
