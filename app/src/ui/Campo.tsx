@@ -76,6 +76,8 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
   const destaque = foco || !!erro ? 1 : 0;
   useAnunciarErro(erro, rotulo);
   const entrada = useRef<TextInput | null>(null);
+  // O texto não passa por baixo da ação: a reserva é a largura medida dela (o calendário sozinho tem 44; com o "Usar hoje", mais).
+  const [larguraDaAcao, setLarguraDaAcao] = useState(ALVO_TOQUE);
   return (
     <View style={[estilos.campo, preencher ? estilos.preencher : null]}>
       {rotuloOculto ? null : <Label onPress={() => entrada.current?.focus()} style={[ESTILOS_TEXTO.rotulo, rotuloDiscreto ? { fontFamily: fontes.normal } : null, { color: rotuloDiscreto ? cores.textoSuave : cores.texto }]}>{rotulo}</Label>}
@@ -108,7 +110,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           // Com uma linha a conta dá 42: nunca abaixo do alvo de toque (a mesma altura do campo de uma linha).
           linhas ? { minHeight: Math.max(ALVO_TOQUE, linhas * escalar(22, fatorTexto) + 20), textAlignVertical: 'top' } : null,
           altura ? { height: altura } : null,
-          acao ? { paddingRight: ALVO_TOQUE } : sufixo ? { paddingRight: espaco(1.5) + escalar(16, fatorTexto) * sufixo.length } : null,
+          acao ? { paddingRight: Math.max(ALVO_TOQUE, larguraDaAcao) } : sufixo ? { paddingRight: espaco(1.5) + escalar(16, fatorTexto) * sufixo.length } : null,
           { color: corDoTexto ?? cores.texto, backgroundColor: cores.campo, borderColor: corBorda, fontSize: escalar(16, fatorTexto) },
           grande ? { fontSize: escalar(22, fatorTexto), fontFamily: fontes.semi, minHeight: ALVO_TOQUE + 8 } : null,
           mono ? { fontFamily: fontes.monoSemi } : null,
@@ -117,7 +119,7 @@ export function Campo({ rotulo, valor, aoMudar, erro, ajuda, ajudaForaDoCampo, l
           preencher ? estilos.preencher : null,
         ]}
       />
-      {acao ? <View style={estilos.acao}>{acao}</View> : null}
+      {acao ? <View style={estilos.acao} onLayout={(e) => setLarguraDaAcao(Math.ceil(e.nativeEvent.layout.width))}>{acao}</View> : null}
       {!acao && sufixo ? (
         <View pointerEvents="none" style={estilos.sufixo}>
           <Texto variante="suave" style={{ fontFamily: fontes.semi }} aria-hidden>{sufixo}</Texto>

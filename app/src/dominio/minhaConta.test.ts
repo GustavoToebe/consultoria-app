@@ -11,6 +11,13 @@ import {
   situacaoComercialParaTela,
   situacaoDaCobrancaParaTela,
   usoParaTela,
+  tomDoUso,
+  tomDoUsoPorContagem,
+  estadoPorContagem,
+  faturasDaMaisRecente,
+  secaoDaAbaAntiga,
+  valorDaAssinatura,
+  nomeDoContato,
 } from './minhaConta';
 import type { CobrancaDaConta } from '../api/tipos';
 
@@ -111,5 +118,55 @@ describe('pagar cobrança', () => {
     expect(mostrarPagarNaConta(aberta, false, 'android', { pagarNoAndroid: true })).toBe(true);
     expect(mostrarPagarNaConta(cobranca('PAGA'), false, 'web', {})).toBe(false);
     expect(mostrarPagarNaConta(aberta, true, 'android', { pagarNoAndroid: true })).toBe(false);
+  });
+});
+
+describe('página única (14/12)', () => {
+  it('cor da barra de uso segue o estado da API: verde, âmbar a partir de 80%, vermelho no limite; sem limite, sem barra', () => {
+    expect(tomDoUso('DISPONIVEL')).toBe('sucesso');
+    expect(tomDoUso('ATENCAO')).toBe('atencao');
+    expect(tomDoUso('ATINGIDO')).toBe('perigo');
+    expect(tomDoUso('EXCEDIDO')).toBe('perigo');
+    expect(tomDoUso('SEM_LIMITE_CONFIGURADO')).toBeNull();
+  });
+  it('pela contagem, a mesma regra da API: 80% arredondado para cima, igual = atingido, acima = excedido', () => {
+    expect(estadoPorContagem(119, 150)).toBe('DISPONIVEL');
+    expect(estadoPorContagem(120, 150)).toBe('ATENCAO');
+    expect(estadoPorContagem(5, 7)).toBe('DISPONIVEL');
+    expect(estadoPorContagem(6, 7)).toBe('ATENCAO');
+    expect(estadoPorContagem(5, 5)).toBe('ATINGIDO');
+    expect(estadoPorContagem(6, 5)).toBe('EXCEDIDO');
+    expect(estadoPorContagem(0, 0)).toBe('ATINGIDO');
+    expect(estadoPorContagem(3, null)).toBe('SEM_LIMITE_CONFIGURADO');
+    expect(tomDoUsoPorContagem(160, 200)).toBe('atencao');
+    expect(tomDoUsoPorContagem(200, 200)).toBe('perigo');
+    expect(tomDoUsoPorContagem(10, 200)).toBe('sucesso');
+    expect(tomDoUsoPorContagem(3, null)).toBeNull();
+  });
+  it('faturas da mais recente para a mais antiga, sem mexer na lista recebida', () => {
+    const antiga = { ...cobranca('PAGA'), id: 'a', vencimento: '2026-08-10' };
+    const nova = { ...cobranca('ABERTA'), id: 'n', vencimento: '2026-10-10' };
+    const lista = [antiga, nova];
+    expect(faturasDaMaisRecente(lista).map((c) => c.id)).toEqual(['n', 'a']);
+    expect(lista.map((c) => c.id)).toEqual(['a', 'n']);
+  });
+  it('aba antiga leva à seção de mesmo nome; outra coisa, a nenhuma', () => {
+    expect(secaoDaAbaAntiga('faturas')).toBe('faturas');
+    expect(secaoDaAbaAntiga('cadastro')).toBe('cadastro');
+    expect(secaoDaAbaAntiga('assinatura')).toBe('assinatura');
+    expect(secaoDaAbaAntiga('outra')).toBeNull();
+    expect(secaoDaAbaAntiga(undefined)).toBeNull();
+  });
+  it('valor da assinatura com a periodicidade; sem valor, "—"', () => {
+    expect(valorDaAssinatura(0, 'MENSAL')).toBe('R$ 0,00 / mês');
+    expect(valorDaAssinatura(1200, 'ANUAL')).toBe('R$ 1.200,00 / ano');
+    expect(valorDaAssinatura(199, null)).toBe('R$ 199,00');
+    expect(valorDaAssinatura(null, 'MENSAL')).toBe('—');
+  });
+  it('contato principal chamado "Principal" fica sem nome (só o selo)', () => {
+    expect(nomeDoContato({ nome: 'Principal', principal: true })).toBeNull();
+    expect(nomeDoContato({ nome: 'Ana', principal: true })).toBe('Ana');
+    expect(nomeDoContato({ nome: 'Principal', principal: false })).toBe('Principal');
+    expect(nomeDoContato({ nome: '  ', principal: false })).toBeNull();
   });
 });

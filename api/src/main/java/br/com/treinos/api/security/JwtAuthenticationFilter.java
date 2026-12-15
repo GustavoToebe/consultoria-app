@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import br.com.treinos.api.equipe.PermissoesDoUsuario;
+import br.com.treinos.api.auth.Papel;
 
 /**
  * Valida o Bearer, carrega o usuário ativo com a mesma versão de credenciais ({@link CacheDeAutenticacao}: banco, guardado até
@@ -98,14 +99,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (usuario == null) {
             return;
         }
-        // Consultoria suspensa pela Central (ou sem confirmação além da tolerância): a sessão deixa de valer na hora.
-        if (!direitos.liberada(usuario.consultoriaId())) {
+        // Consultoria suspensa pela Central, sem confirmação além da tolerância ou com o teste encerrado: a sessão deixa de valer na
+        // hora (401), menos a do Administrador no teste encerrado, que segue só nas rotas da assinatura (AcessoSoAssinaturaInterceptor).
+        var decisao = direitos.decidir(usuario.consultoriaId(), usuario.usuarioId(), Papel.valueOf(usuario.papel()), usuario.tecnico());
+        if (!decisao.entra()) {
             return;
         }
         TenantContext.set(usuario.consultoriaId());
         var autenticado = new UsuarioAutenticado(usuario.usuarioId(), usuario.consultoriaId(), usuario.papel(), usuario.alunoId());
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(autenticado, null, usuario.autoridades()));
+        List<GrantedAuthority> autoridades = new ArrayList<>(usuario.autoridades());
+        if (decisao.soAssinatura()) {
+            autoridades.add(new SimpleGrantedAuthority(AcessoSoAssinaturaInterceptor.AUTORIDADE));
+        }
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(autenticado, null, autoridades));
     }
 
     private void autenticarSuporte(String bruto) {

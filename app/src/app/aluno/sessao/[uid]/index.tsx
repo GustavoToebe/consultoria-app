@@ -2,14 +2,13 @@ import Animated, { FadeInUp, ReduceMotion } from 'react-native-reanimated';
 import { useMovimentoReduzido } from '../../../../ui/useMovimentoReduzido';
 import { usePrimeiraLista } from '../../../../ui/EntradaEmCascata';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Medal, Play, Trophy } from 'lucide-react-native';
+import { Play, Trophy } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, Pressable, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
 import { ConcluirTreino } from '../../../../aluno/ConcluirTreino';
-import { DatasDaDivisao } from '../../../../aluno/DatasDaDivisao';
 import { ExerciciosDoDia } from '../../../../aluno/ExerciciosDoDia';
 import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM, TOPO_DA_COLUNA_DO_EXERCICIO } from '../../../../aluno/exercicio/colunasDoExercicio';
 import { ResumoAoVivo } from '../../../../aluno/ResumoAoVivo';
@@ -17,6 +16,7 @@ import { useComecarTreino } from '../../../../aluno/barra/useComecarTreino';
 import { useTreinoEmAndamentoAtual } from '../../../../aluno/barra/TreinoEmAndamento';
 import { PorDataDoHistorico, RecentesDoHistorico, temHistorico } from '../../../../aluno/HistoricoDoExercicio';
 import { ehExercicioDeCardio } from '../../../../aluno/serieDoAluno';
+import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, OutrasDatas } from '../../../../aluno/treino/PecasDoDia';
 import { ColunaDoProximo, type ProximoDoTreinoDoDia } from '../../../../aluno/treino/ColunaDoProximo';
 import { useTelaAcesa } from '../../../../aluno/useTelaAcesa';
 import { caminhoDaConclusao, caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
@@ -24,31 +24,25 @@ import { acaoPrincipalDaDivisao } from '../../../../dominio/acaoDaDivisao';
 import { useAluno } from '../../../../offline/AlunoProvider';
 import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
 import { contagem } from '../../../../dominio/contagens';
-import { dataParaTela } from '../../../../dominio/formatos';
-import { textoDaContagem } from '../../../../dominio/recordesPessoais';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
-import { equipamentosDoDia, tituloDosEquipamentos } from '../../../../dominio/equipamentosDoDia';
+import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
 import { contagemDoExercicio, datasDaSessao, nomeComDia } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
-import { ALVO_TOQUE, coresDoBotaoPrincipal, espaco, fontes, LARGURA_MAXIMA, RAIO_CONTROLE } from '../../../../tema/tokens';
+import { espaco, LARGURA_MAXIMA } from '../../../../tema/tokens';
 import { larguraMaximaDoConteudo, respiroLateralDaTela } from '../../../../dominio/larguraDoConteudo';
 import { useFundoDaArea } from '../../../../ui/fundoDaArea';
 import { useFaixaDeLargura } from '../../../../ui/useFaixaDeLargura';
-import { BarraProgresso } from '../../../../ui/BarraProgresso';
 import { Botao } from '../../../../ui/Botao';
 import { Cabecalho } from '../../../../ui/Cabecalho';
-import { useDestaques } from '../../../../ui/NumeroDeDestaque';
-import { Cartao } from '../../../../ui/Cartao';
 import { Esqueleto } from '../../../../ui/Esqueleto';
 import { Vazio } from '../../../../ui/Estados';
-import { Selo } from '../../../../ui/Selo';
 import { PrincipalComApoio } from '../../../../ui/PrincipalComApoio';
 import { Tela } from '../../../../ui/Tela';
 import { useAreaDaTela } from '../../../../ui/useAreaDaTela';
 import { Texto } from '../../../../ui/Texto';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
-import { fraseDaDataDoTreino, temColunasDoAluno } from '../../../../aluno/treino/arranjoDoTreino';
+import { temColunasDoAluno } from '../../../../aluno/treino/arranjoDoTreino';
 
 /** Dia de treino: os exercícios da sessão em cartões, com o progresso da data escolhida. */
 export default function SessaoAluno() {
@@ -58,12 +52,9 @@ export default function SessaoAluno() {
   const { sessao, data, hoje } = dia;
   const animar = usePrimeiraLista(dia.carregado);
   const reduzido = useMovimentoReduzido();
-  const { cores, marcaPeca, preferencias } = useTema();
+  const { cores, preferencias } = useTema();
   const fundo = useFundoDaArea();
   const medida = useFaixaDeLargura();
-  // Botão principal neutro (D7, 17/11), o mesmo par do `Botao primario`.
-  const principal = coresDoBotaoPrincipal(cores);
-  const { violeta } = useDestaques();
   const { retornoHabilitado } = useSessao();
   // Outro treino em andamento: pergunta antes de começar este (continuar aquele ou descartá-lo).
   const { comecar, painel } = useComecarTreino();
@@ -121,82 +112,23 @@ export default function SessaoAluno() {
   // "Concluir treino" no topo e no rodapé (some com a chave desligada): os dois leem a mesma conclusão.
   const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
 
-  const frase = fraseDaDataDoTreino(data, hoje, retornoHabilitado);
-  const resumo = (largo: boolean) => (
-      <Cartao>
-        <View style={estilos.linhaResumo}>
-          <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : dataParaTela(data)} tipo="neutro" />
-          {/* Com o resumo ao vivo (fixo no topo) as séries feitas já estão nele. */}
-          {retornoHabilitado ? null : (
-            <Texto variante="suave" numerico>
-              {feitas} de {contagem(total, 'série feita', 'séries feitas')}
-            </Texto>
-          )}
-        </View>
-        <BarraProgresso feitas={feitas} total={total} cor={marcaPeca} trilho={cores.superficie3} />
-        {dia.recordesNoDia ? (
-          <View style={estilos.recordes}>
-            <Medal size={18} color={violeta.cor} aria-hidden />
-            <Texto numerico cor={violeta.cor}>{textoDaContagem(dia.recordesNoDia)} neste treino</Texto>
-          </View>
-        ) : null}
-        {/* Web: as duas frases da data numa só (`fraseDaDataDoTreino`) e a nota do salvamento aqui dentro. */}
-        {largo
-          ? frase ? <Texto variante="suave">{frase}</Texto> : null
-          : data !== hoje ? <Texto variante="suave">Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
-        <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} comFilaDeMidia semVerResumo={verResumo} />
-        {largo ? <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto> : null}
-      </Cartao>
-  );
   // Logo depois do cartão do dia, antes de "Outras datas": em 390×844 o começar aparece sem rolar (auditoria de 03/11).
   const lateral = (largo: boolean) => (<>
-      {resumo(largo)}
+      <CartaoDoDia data={data} hoje={hoje} feitas={feitas} total={total} recordesNoDia={dia.recordesNoDia} largo={largo} conclusao={conclusao} verResumo={verResumo} />
       {acao.principal ? (
         <View style={estilos.acoes}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={verResumo ? 'Ver o resumo do treino' : rotuloDoComecar}
-            onPress={verResumo ? () => router.push(caminhoDaConclusao(sessao.uid, data)) : comecarOuContinuar}
-            style={({ pressed }) => [
-              estilos.ctaTreino,
-              { backgroundColor: pressed ? principal.fundoAoPassar : principal.fundo },
-            ]}>
-            {verResumo ? <Trophy size={18} color={principal.texto} /> : <Play size={18} color={principal.texto} />}
-            <Texto style={[estilos.ctaTreinoTexto, { color: principal.texto }]}>
-              {verResumo ? 'Ver resumo' : rotuloDoComecar}
-            </Texto>
-          </Pressable>
+          <BotaoDoTreinoDoDia
+            rotulo={verResumo ? 'Ver resumo' : rotuloDoComecar}
+            rotuloAcessivel={verResumo ? 'Ver o resumo do treino' : rotuloDoComecar}
+            Icone={verResumo ? Trophy : Play}
+            aoTocar={verResumo ? () => router.push(caminhoDaConclusao(sessao.uid, data)) : comecarOuContinuar}
+          />
           {acao.treinarDeNovo ? <Botao rotulo="Treinar de novo" tipo="secundario" cheio Icone={Play} aoTocar={comecarOuContinuar} /> : null}
         </View>
       ) : null}
-      {equipamentos.length ? (
-        <Cartao titulo={tituloDosEquipamentos(data, hoje)}>
-          <Texto numerico>{equipamentos.join(' · ')}</Texto>
-        </Cartao>
-      ) : null}
-      {datas.length > 1 ? (
-        // Rótulo de seção leve, sem a faixa do título do cartão: é apoio, não compete com o começar (limpeza de 04/12).
-        <Cartao>
-          <View style={estilos.rotuloDasDatas}>
-            <Texto variante="secao" nivel={2}>Outras datas</Texto>
-            <Texto variante="suave">Registrar em outro dia</Texto>
-          </View>
-          <DatasDaDivisao
-            sessao={sessao}
-            datas={datas}
-            hoje={hoje}
-            atual={data}
-            treinouEm={dia.treinouEm}
-            aoAbrir={(d) => router.replace(caminhoDaSessao(sessao.uid, d))}
-          />
-        </Cartao>
-      ) : null}
-      {sessao.cardio || sessao.observacao ? (
-        <Cartao>
-          {sessao.cardio ? <Texto>Cardio: {sessao.cardio}</Texto> : null}
-          {sessao.observacao ? <Texto variante="suave">{sessao.observacao}</Texto> : null}
-        </Cartao>
-      ) : null}
+      <EquipamentosDoDia equipamentos={equipamentos} data={data} hoje={hoje} />
+      <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={dia.treinouEm} aoAbrir={(d) => router.replace(caminhoDaSessao(sessao.uid, d))} />
+      <CardioEObservacao sessao={sessao} />
   </>);
   // Web larga: o exercício a fazer (o mesmo do "Começar/Continuar") e o histórico dele numa 3ª coluna. Sem nada por fazer
   // (treino todo marcado, ou dia sem exercício) não há próximo e a coluna não abre: a lista volta a ocupar a largura.
@@ -264,8 +196,6 @@ export default function SessaoAluno() {
   );
 }
 
-const NOTA_DO_SALVAMENTO = 'Cada série marcada fica salva no aparelho na hora e é enviada quando houver internet.';
-
 /**
  * Web, da faixa `normal` em diante (`docs/planos/orientacoes-de-design-26-11.md`, 1.3): o resumo, o começar e as datas no apoio
  * à esquerda, fixo ao rolar (empilhado, antes dos exercícios), e os exercícios na ordem. Na `larga` e na `ultralarga` (item 7
@@ -303,17 +233,4 @@ const estilos = StyleSheet.create({
   pilha: { gap: espaco(3) },
   // O principal e o "Treinar de novo" são um grupo: vão menor que o da pilha.
   acoes: { gap: espaco(1) },
-  recordes: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
-  rotuloDasDatas: { gap: 2 },
-  linhaResumo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
-  ctaTreino: {
-    minHeight: ALVO_TOQUE + 4,
-    borderRadius: RAIO_CONTROLE,
-    paddingHorizontal: espaco(2),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espaco(1),
-  },
-  ctaTreinoTexto: { fontFamily: fontes.negrito, fontSize: 16, lineHeight: 22 },
 });

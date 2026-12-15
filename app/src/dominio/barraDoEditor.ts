@@ -20,7 +20,7 @@ export interface Publicacao {
  * `naoSalvo`: a barra põe o marcador de edição (lápis) no selo. "Alterações não salvas" é neutro (cores-de-destaque D12):
  * âmbar é o que falta preencher ("Falta a carga") e vermelho o erro; o que só espera o Salvar fica no texto e no marcador.
  */
-export interface SeloDoEditor { texto: string; tipo: TipoDoSeloDoEditor; naoSalvo?: true }
+export interface SeloDoEditor { texto: string; tipo: TipoDoSeloDoEditor; naoSalvo?: true; ponto?: true }
 
 const FORA_DO_SALVO: Record<Exclude<SituacaoDoEditor, 'salvo'>, SeloDoEditor> = {
   pendente: { texto: 'Alterações não salvas', tipo: 'neutro', naoSalvo: true },

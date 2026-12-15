@@ -4,7 +4,7 @@ import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import type { RotaDoPainel } from './tipos';
-import { PLANO_ID, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
+import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
 import { rotasDoFinanceiroB } from './dados-b/financeiro';
 import { ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
@@ -43,6 +43,11 @@ const questionario = (nome: string, id: string, pronta: string | RegExp): RotaDo
 async function abrirAlimentoDaDieta(page: Page) {
   await page.getByRole('button', { name: /^Pão fictício, quantidade/ }).first().click();
   await expect(page.getByTestId('alimento-aberto')).toBeVisible();
+}
+/** O 1º item sem valor aberto (14/12): o bloco âmbar com "Trocar alimento" no topo do alimento. */
+async function abrirItemSemValor(page: Page) {
+  await page.getByRole('link', { name: /^Mostrar Frutas fictícias 1/ }).click();
+  await expect(page.getByTestId('saidas-sem-valor')).toBeVisible();
 }
 async function abrirItemDaMobilidade(page: Page) {
   await page.getByRole('button', { name: /^Item 1 de \d+:/ }).first().click();
@@ -123,6 +128,9 @@ export const ROTAS_B: RotaDoPainel[] = [
   },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · alimento aberto', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
     api: ROTAS_DA_DIETA_COM_SUBSTITUTOS, pronta: /Lanche da tarde/, depoisDeAbrir: abrirAlimentoDaDieta },
+  // Itens sem kcal e macros (14/12): a linha marcada, o chip, o aviso com os links e o item aberto com "Trocar alimento".
+  { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · itens sem valor', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, pronta: /Lanche da tarde/, depoisDeAbrir: abrirItemSemValor },
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
   // O item aberto (11/12): os campos na largura toda do item; com vídeo no 1º item, também a linha Vídeo | miniatura.
   { arquivo: 'treinador/mobilidades/[id]/editar', nome: 'Plano · Mobilidade · item aberto', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}/editar`,

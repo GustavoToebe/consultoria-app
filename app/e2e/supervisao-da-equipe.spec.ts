@@ -39,6 +39,8 @@ const BASE: RespostasApi = {
   'GET /inscricoes': { corpo: { itens: [], total: 0 } },
   'GET /perfis': { corpo: PERFIS },
   'GET /permissoes/catalogo': { corpo: [] },
+  // "Hoje: N alunos" do editar membro (só o Administrador busca); a contagem é conferida em `editar-membro.spec.ts`.
+  'GET /alunos': { corpo: { itens: [], total: 2 } },
 };
 
 async function preparar(page: Page, largura: number, tema: 'CLARO' | 'ESCURO' = 'CLARO') {
@@ -124,7 +126,7 @@ for (const largura of [390, 1280]) {
       await page.goto('/treinador/equipe');
       await page.getByRole('button', { name: 'Editar Bia Exemplo' }).click();
       const folha = page.getByRole('dialog', { name: 'Editar membro' });
-      await folha.getByRole('checkbox', { name: 'Membro ativo' }).click();
+      await folha.getByRole('switch', { name: 'Membro ativo' }).click();
       await folha.getByRole('textbox', { name: 'Limite de alunos (opcional)' }).fill('7');
       await folha.getByRole('button', { name: 'Salvar membro' }).click();
       await page.getByRole('button', { name: 'Desativar membro', exact: true }).click();

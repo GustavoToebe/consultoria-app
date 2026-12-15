@@ -11,7 +11,7 @@ import { numeroParaTela, SEM_DADO } from './formatos';
 export const SUBSTITUTOS_MAXIMO = 6;
 
 const KCAL_POR_GRAMA = { proteina: 4, carboidrato: 4, gordura: 9 } as const;
-type MacroDaKcal = keyof typeof KCAL_POR_GRAMA;
+export type MacroDaKcal = keyof typeof KCAL_POR_GRAMA;
 const MACROS: MacroDaKcal[] = ['proteina', 'carboidrato', 'gordura'];
 
 /** Passo do arredondamento: 5 em g e ml, meia unidade em "un". */
@@ -24,21 +24,37 @@ function arredondar(valor: number, unidade: string): number {
 }
 
 /**
+ * O macro que mais pesa nas kcal (P e C × 4, G × 9) entre os que os valores têm; empate fica com o primeiro de P, C, G.
+ * Nulo sem nenhum macro. A proporção não depende da base: vale para o item da dieta e para os valores por 100 g.
+ */
+export function macroPredominante(v: Partial<Pick<Alimento, MacroDaKcal>>): MacroDaKcal | null {
+  return MACROS
+    .filter((m) => (v[m] ?? 0) > 0)
+    .sort((a, b) => (v[b]! * KCAL_POR_GRAMA[b]) - (v[a]! * KCAL_POR_GRAMA[a]))[0] ?? null;
+}
+
+/** Pelo que a quantidade equivalente foi calculada: o macro predominante do item ou, sem ele no substituto, a kcal. */
+export type BaseDaEquivalencia = MacroDaKcal | 'kcal';
+
+/**
  * Quantidade do `alimento` que dá o mesmo que o item: pelo macro dominante do item (o que mais pesa nas kcal, P e C × 4, G
  * × 9) quando o substituto tem esse macro; senão pela kcal. Arredonda a 5 g (ou meia unidade). `null` quando falta dado em
- * qualquer lado: não se inventa equivalência (o treinador digita).
+ * qualquer lado: não se inventa equivalência (o treinador digita). Devolve também a `base` da conta.
  */
-export function calcularQuantidadeEquivalente(item: ItemDieta, alimento: Alimento): number | null {
+export function equivalencia(item: ItemDieta, alimento: Alimento): { quantidade: number; base: BaseDaEquivalencia } | null {
   const unidade = alimento.baseUnidade ?? 'g';
   const base = alimento.baseQuantidade;
   if (!base || base <= 0) return null;
-  const dominante = MACROS
-    .filter((m) => (item[m] ?? 0) > 0)
-    .sort((a, b) => (item[b]! * KCAL_POR_GRAMA[b]) - (item[a]! * KCAL_POR_GRAMA[a]))[0];
-  const alvo = dominante && (alimento[dominante] ?? 0) > 0 ? { doItem: item[dominante]!, porBase: alimento[dominante]! }
-    : (item.kcal ?? 0) > 0 && (alimento.kcal ?? 0) > 0 ? { doItem: item.kcal!, porBase: alimento.kcal! }
+  const dominante = macroPredominante(item);
+  const alvo = dominante && (alimento[dominante] ?? 0) > 0 ? { doItem: item[dominante]!, porBase: alimento[dominante]!, base: dominante as BaseDaEquivalencia }
+    : (item.kcal ?? 0) > 0 && (alimento.kcal ?? 0) > 0 ? { doItem: item.kcal!, porBase: alimento.kcal!, base: 'kcal' as const }
       : null;
-  return alvo ? arredondar((alvo.doItem / alvo.porBase) * base, unidade) : null;
+  return alvo ? { quantidade: arredondar((alvo.doItem / alvo.porBase) * base, unidade), base: alvo.base } : null;
+}
+
+/** A quantidade de `equivalencia` (a que o substituto novo grava). */
+export function calcularQuantidadeEquivalente(item: ItemDieta, alimento: Alimento): number | null {
+  return equivalencia(item, alimento)?.quantidade ?? null;
 }
 
 /** Substituto novo pelo alimento: a quantidade equivalente; sem dado para calcular, fica `null` ("—", o treinador digita). */
