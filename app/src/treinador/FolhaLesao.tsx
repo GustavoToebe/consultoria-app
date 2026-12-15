@@ -1,4 +1,4 @@
-import { Check, Lock } from 'lucide-react-native';
+import { Check } from 'lucide-react-native';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Pressable, StyleSheet, type TextInput, useWindowDimensions, View } from 'react-native';
 
@@ -23,7 +23,7 @@ import { Escolha } from '../ui/Escolha';
 import { MensagemErro } from '../ui/Estados';
 import { textoDoErro } from '../ui/erros';
 import { Folha, LARGURA_FOLHA } from '../ui/Folha';
-import { Selo } from '../ui/Selo';
+import { SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { Texto } from '../ui/Texto';
 import { ContadorDeCaracteres } from './dieta/ContadorDeCaracteres';
 
@@ -39,7 +39,9 @@ const DICA_DO_FIM = 'Preencha quando a lesão estiver recuperada';
  * Quem vê: a lesão INTEIRA, não só os cuidados (15/12, conferido no código): toda rota de lesão exige `ALUNO_SENSIVEL_LER`,
  * o aluno não tem rota nem tela de lesão e a exportação só leva a seção com a mesma permissão.
  */
-export const PRIVACIDADE_DA_LESAO = 'Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê';
+export const PRIVACIDADE_DA_LESAO = 'Dado de saúde';
+/** O que o selo quer dizer, no ⓘ dele (o mesmo `SeloDePrivacidade` do CPF e das tags). */
+export const DICA_DA_PRIVACIDADE_DA_LESAO = 'Só quem tem acesso a dados sensíveis vê. O aluno não vê.';
 
 /**
  * Registrar e Editar lesão (ficha: folha de lesão, 24/11; grade, lado e datas, 26/11; revisão de 15/12,
@@ -97,7 +99,7 @@ export function FolhaLesao({ alunoId, lesao, aoFechar, aoSalvar }: { alunoId: st
           </DicaDoBotao>
         </>
       }>
-      <View style={estilos.privacidade}><Selo texto={PRIVACIDADE_DA_LESAO} Icone={Lock} pilula /></View>
+      <View style={estilos.privacidade}><SeloDePrivacidade texto={PRIVACIDADE_DA_LESAO} dica={DICA_DA_PRIVACIDADE_DA_LESAO} /></View>
       <View style={estilos.regiao}>
         <GradeDaLesao<RegiaoEscolhida> rotulo="Região do corpo (obrigatória)" opcoes={REGIOES_DA_GRADE} valor={form.regiao} reserva={2}
           pendente={form.regiao === null}
