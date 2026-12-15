@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingCart, Sigma } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { listarAlimentos, listarErgogenicos, suplementoDaResposta } from '../../api/rotas';
@@ -109,7 +109,9 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
   const [escolha, setEscolha] = useState<EscolhaDaDieta | null>(null);
   // A pendência clicada abre o alimento dela; escolher outra refeição a esquece (voltar não reabre a linha, 11/12).
-  const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number } | null>(null);
+  const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number; saidas?: boolean } | null>(null);
+  // Vez dos links do item sem valor: contagem própria, longe da das pendências (que recomeça em 1), para nunca repetir uma já vista.
+  const vezDoLink = useRef(1_000_000);
   const escolherRefeicao = (uid: string) => { setLinhaDaPendencia(null); setEscolha({ tipo: 'refeicao', uid }); };
   // Variação aberta (dieta por dia); a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
   const [abertaUid, setAbertaUid] = useState<string | null>(null);
@@ -207,6 +209,13 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
   const escolhida = escolhaAtual.tipo === 'refeicao' ? refs.find((r) => r.uid === escolhaAtual.uid) : undefined;
   /** Abre (empilhado) e escolhe (duas colunas) a refeição; a rolagem, quando há, é de quem chama. */
   const abrirRefeicao = (uid: string) => { escolherRefeicao(uid); refeicoesAbertas.abrir(uid); };
+  // Link para um item sem valor (o chip da refeição, o aviso do Total do dia; 14/12): abre a refeição, a aba da opção dele
+  // e o próprio item, com o foco em "Trocar alimento".
+  const irAoItemSemValor = (refeicaoUid: string, itemUid: string) => {
+    abrirRefeicao(refeicaoUid);
+    vezDoLink.current += 1;
+    setLinhaDaPendencia({ uids: [itemUid, refeicaoUid], vez: vezDoLink.current, saidas: true });
+  };
   // Os complementos (o cartão com abas empilhado e o da coluna do editor) recebem o mesmo.
   const dosComplementos = {
     conteudo: c, aoMudar: mudar, comDesfazer, porcoes, veBiblioteca, veErgogenicos, editaErgogenicos,
@@ -280,7 +289,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
       )}
       <ComColunas>{(duas, tres) => {
         const totalDoDiaEl = (acoes?: ReactNode) => (
-          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} acoes={acoes} />
+          <TotalDoDia refeicoes={refs} rotulo={aberta?.rotulo} semValor={semValor} aoAbrirRefeicao={abrirRefeicao} aoIrAoItem={irAoItemSemValor} acoes={acoes} />
         );
         // Da faixa `larga` em diante (medida na própria linha), o total vira a 3ª coluna e as três preenchem a largura;
         // antes da primeira medida vale o palpite da `TelaDoEditor` (ultralarga em Automática), para não pular no 1º quadro.
@@ -340,6 +349,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita }
             aoSalvarModelo={unica ? undefined : () => setFolha({ tipo: 'salvarRefeicao', indice: ri })}
             aoEscolherAlimento={(opcao) => setFolha({ tipo: 'alimento', refeicao: ri, opcao })}
             aoTrocarAlimento={(uid) => setFolha({ tipo: 'trocar', refeicao: ri, uid })}
+            aoIrAoItemSemValor={(itemUid) => irAoItemSemValor(r.uid, itemUid)}
           />
         );
         return <>

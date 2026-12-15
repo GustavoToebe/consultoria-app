@@ -1,5 +1,5 @@
 import { Permitido } from '../../ui/Permitido';
-import { Ellipsis, Merge, Pencil, Plus } from 'lucide-react-native';
+import { Archive, CirclePlay, Ellipsis, ListFilter, Merge, Pencil, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -14,6 +14,9 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
+import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado } from '../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
@@ -42,8 +45,20 @@ const estilos = StyleSheet.create({
   partes: { gap: espaco(3) },
 });
 
+/**
+ * O que a biblioteca de exercícios faz, uma ideia por item (15/12, o bloco de "Outros"). Conferido no código: o vídeo vai
+ * para o plano ao escolher o exercício (`EditorDeTreino`) e a imagem chega pelo `/aluno/exercicios/demonstracoes`; o grupo
+ * filtra a `FolhaBiblioteca` e soma no `ResumoDaSemana`; inativar não toca no plano, que guarda a cópia (`ExercicioPlano`).
+ */
+const SOBRE_OS_EXERCICIOS: readonly ItemComIcone[] = [
+  { icone: CirclePlay, texto: 'A imagem aparece no treino do aluno; o vídeo vai junto quando você escolhe o exercício.' },
+  { icone: ListFilter, texto: 'Grupo muscular e modalidade filtram a escolha; o grupo soma as séries no Resumo da semana.' },
+  { icone: Archive, texto: 'Tirar da biblioteca não muda os planos que já usam o exercício.' },
+];
+
 /** Exercícios da consultoria: lista, novo/editar (com vídeo) e inativar (planos já montados guardam a cópia). */
 export function AbaExercicios() {
+  const area = useAreaDaTela();
   const { avisar } = useAviso();
   const { pode, usuario } = useSessao();
   const [busca, setBusca] = useState('');
@@ -144,6 +159,7 @@ export function AbaExercicios() {
           </>
         )}
       </Permitido>}>
+      <ListaComIcones itens={SOBRE_OS_EXERCICIOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <BarraDeFiltros busca={{ rotulo: 'Buscar exercício', placeholder: 'Nome ou grupo', valor: busca, aoMudar: mudarBusca }}
         valor={aplicados} aoAplicar={mudarFiltros} limpo={SEM_FILTROS_DE_EXERCICIOS} chips={chips}
         aoTirar={(chave) => mudarFiltros(semOFiltro(aplicados, chave))} painelLateral={{ titulo: 'Filtros de exercícios', largura: LARGURA_FOLHA_LARGA }}
