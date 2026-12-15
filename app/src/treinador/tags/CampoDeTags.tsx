@@ -34,7 +34,11 @@ type Envio = 'parado' | 'enviando';
  * Enter escolhe a destacada, a de nome igual ou cria; Esc fecha a lista; Backspace no campo vazio não apaga nada. Até 10.
  * Quem monta já conferiu `ALUNO_ALTERAR` e aluno não anonimizado. A lista da consultoria só é buscada aqui (na edição).
  */
-export function CampoDeTags({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlterar: (a: AlunoDetalhe) => void }) {
+export function CampoDeTags({ aluno, aoAlterar, semTopo }: {
+  aluno: AlunoDetalhe; aoAlterar: (a: AlunoDetalhe) => void;
+  /** O rótulo, o aviso de privacidade e o "salva na hora" ficam com quem chama (a ficha, lote F): aqui só os chips e o campo. */
+  semTopo?: boolean;
+}) {
   const { cores } = useTema();
   const { avisar } = useAviso();
   const consultoria = useCarregar('tags-de-alunos', () => listarTagsDeAlunos());
@@ -162,10 +166,12 @@ export function CampoDeTags({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlter
 
   return (
     <View style={estilos.raiz}>
-      <View style={estilos.topo}>
-        <Texto variante="rotulo">Tags</Texto>
-        <Texto variante="pequeno">{AVISO_DAS_TAGS}</Texto>
-      </View>
+      {semTopo ? null : (
+        <View style={estilos.topo}>
+          <Texto variante="rotulo">Tags</Texto>
+          <Texto variante="pequeno">{AVISO_DAS_TAGS}</Texto>
+        </View>
+      )}
       {doAluno.length ? (
         <View style={estilos.chips} role="list" aria-label="Tags do aluno">
           {doAluno.map((t) => (
@@ -228,7 +234,7 @@ export function CampoDeTags({ aluno, aoAlterar }: { aluno: AlunoDetalhe; aoAlter
           {jaTem ? <Texto variante="suave" style={estilos.vazio} accessibilityLiveRegion="polite">O aluno já tem esta tag.</Texto> : null}
         </View>
       ) : null}
-      {noLimite ? null : <Texto variante="pequeno">Grava na hora, sem esperar o Salvar.</Texto>}
+      {noLimite || semTopo ? null : <Texto variante="pequeno">Grava na hora, sem esperar o Salvar.</Texto>}
       {consultoria.erro ? (
         <MensagemErro texto={`Não foi possível carregar as tags da consultoria. ${textoDoErro(consultoria.erro)}`} erro={consultoria.erro} tentarDeNovo={consultoria.recarregar} />
       ) : null}

@@ -54,6 +54,8 @@ interface Props<T> {
    * o valor. O nome acessível continua "Rótulo: valor. Escolher.". Sem isto, o rótulo vai dentro do botão (filtros).
    */
   rotuloEmCima?: boolean;
+  /** O rótulo fica fora e quem chama o desenha (a ficha, lote F, com o `RotuloDoCampo`): o botão mostra só o valor. */
+  rotuloFora?: boolean;
 }
 
 /** A partir de quantas opções a lista ganha busca própria. */
@@ -67,8 +69,10 @@ export const OPCOES_PARA_BUSCAR = 8;
  */
 export function EscolhaEmFolha<T extends string | number | null>({
   rotulo, valor, opcoes, aoMudar, titulo, rotuloDoValor, busca, rodape, textoVazio = 'Nenhuma opção encontrada.', carregando, desabilitado, style,
-  digitado, rotuloEmCima,
+  digitado, rotuloEmCima: emCima, rotuloFora,
 }: Props<T>) {
+  // Com o rótulo fora, o botão é o mesmo do rótulo em cima (só o valor); o rótulo some daqui.
+  const rotuloEmCima = emCima || rotuloFora;
   const { cores } = useTema();
   const [aberta, setAberta] = useState(false);
   const [filtro, setFiltro] = useState('');
@@ -107,7 +111,7 @@ export function EscolhaEmFolha<T extends string | number | null>({
   );
   return (
     <>
-      {rotuloEmCima ? (
+      {rotuloEmCima && !rotuloFora ? (
         <View style={estilos.comRotulo}>
           {/* O rótulo visível fica fora da leitura: o nome do botão já começa por ele (WCAG 2.5.3). */}
           <Texto variante="rotulo" cor={cores.texto} accessible={false} aria-hidden>{rotulo}</Texto>

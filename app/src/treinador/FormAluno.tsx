@@ -13,6 +13,7 @@ import { lugarDasRedes, type ArranjoDoFormulario, type MedidaDaColuna } from '..
 import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
+import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
 import { entradaDoTelefone } from '../dominio/entradaDoTelefone';
 import { CamposDeEndereco } from '../ui/CamposDeEndereco';
 import { Escolha } from '../ui/Escolha';
@@ -30,7 +31,8 @@ import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
 import { RodapeDeAcoes } from '../ui/LinhaDeAcoes';
 import { Campo } from '../ui/Campo';
 import { CampoData } from '../ui/Campos';
-import { RotuloDoCampo, SeloDePrivacidade } from '../ui/RotuloDoCampo';
+import { RotuloDoCampo, SeloDaHora, SeloDePrivacidade } from '../ui/RotuloDoCampo';
+import { DICA_DAS_TAGS } from './tags/textosDasTags';
 import { MensagemErro } from '../ui/Estados';
 import { codigoApi, errosPorCampo, textoDoErro } from '../ui/erros';
 import { RedesSociais } from '../ui/RedesSociais';
@@ -45,8 +47,12 @@ interface Props {
   aoCancelar?: () => void;
   /** Ciclo padrão da consultoria: aparece na ajuda do campo ("Padrão: 30 dias."), para o vazio não parecer "sem prazo". */
   diasPadrao?: number | null;
-  /** Controle extra na seção "Configuração do acompanhamento", depois do responsável (na ficha, o questionário, que grava na hora). */
-  noAcompanhamento?: ReactNode;
+  /**
+   * Na ficha, o que grava na hora na "Configuração do acompanhamento" (lote F, 15/12): o questionário (ao lado do responsável)
+   * e as tags (na largura toda), já sem rótulo próprio; o rótulo, o selo "Salva na hora" e o "✓ Salvo" (`salvoAgora`, o
+   * campo que acabou de gravar) ficam aqui.
+   */
+  noAcompanhamento?: { questionario?: ReactNode; tags?: ReactNode; salvoAgora?: 'questionario' | 'tags' | null };
   /** Nível dos títulos das seções: 2 no Novo aluno (logo abaixo do h1), 3 na ficha (abaixo de "Dados do aluno"). */
   nivel?: 2 | 3;
   /**
@@ -98,6 +104,8 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   // A idade ao lado da data, no "hoje" de Brasília: só exibição, da data que está no campo (completa e válida).
   const idade = idadeEmAnos(dataDaTela(nascimento) ?? null, hojeEmBrasilia());
   const [larguraDaIdentificacao, setLarguraDaIdentificacao] = useState(0);
+  const [larguraDoAcompanhamento, setLarguraDoAcompanhamento] = useState(0);
+  const duasNoAcompanhamento = larguraDoAcompanhamento >= LARGURA_DA_GRADE_DUPLA;
   const duasNaIdentificacao = larguraDaIdentificacao >= LARGURA_DA_GRADE_DUPLA;
   const [email, setEmail] = useState(inicial?.email ?? '');
   const [telefone, setTelefone] = useState(inicial?.telefone ?? '');
@@ -126,6 +134,9 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const avisarDoPlano = useAvisoDoPlano();
   const campos = errosPorCampo(erro);
   const diasInvalidos = dias.trim() !== '' && diasDoCampo(dias) === null;
+  // A próxima atualização sugerida (só exibição, a regra de sempre: o fim de uma pasta que começasse hoje, `periodoInicial`).
+  const cicloAgora = diasInvalidos ? null : cicloDoAluno(dias.trim() ? diasDoCampo(dias) : null, diasPadrao);
+  const proximaAtualizacao = cicloAgora ? periodoInicial(hojeEmBrasilia(), cicloAgora).fim.slice(0, 5) : null;
   // Sem acesso, o telefone fica no cadastro e passa ao usuário quando o aluno entrar; CPF e endereço seguem a permissão de dados sensíveis.
   const comTelefone = !inicial?.anonimizado;
   const comSensivel = pode('ALUNO_SENSIVEL_ALTERAR');
@@ -267,26 +278,59 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
         <View style={coluna(1)}>
           <Cartao titulo={SECOES_DO_ALUNO.acompanhamento} nivel={nivel}
             style={[cartao, !comSensivel && (lugar !== 'segunda' || !comTelefone) ? estilos.esticar : null]}>
-            {responsaveis ? (
-              <EscolhaEmFolha rotulo="Treinador responsável" valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
-                opcoes={[{ valor: '', rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]} />
-            ) : null}
-            {erroResponsaveis ? <MensagemErro texto={textoDoErro(erroResponsaveis)} tentarDeNovo={recarregar} /> : null}
-            {noAcompanhamento}
-            <View style={estilos.linha}><View style={estilos.curto}>
-              <Campo
-                numerico
-                rotulo="Dias para nova atualização (opcional)"
-                valor={dias}
-                aoMudar={(t) => setDias(t.replace(/\D/g, '').slice(0, 3))}
-                erro={diasInvalidos ? 'Use de 1 a 365 dias.' : campos.diasAtualizacao}
-                // O padrão vai na ajuda, embaixo do campo, e não como placeholder: o texto some ao digitar e parece valor preenchido.
-                ajuda={`Vazio usa o padrão da consultoria${diasPadrao ? ` (${diasPadrao} dias)` : ''}. Sugere o fim da próxima pasta de plano.`}
-                keyboardType="number-pad"
-                inputMode="numeric"
-                maxLength={3}
-              />
-            </View></View>
+            {/* Grade de 2 colunas (lote F, 15/12): Responsável · Questionário; Tags; Dias · próxima data. Rótulos todos em cima. */}
+            <View testID="grade-do-acompanhamento" style={[estilos.gradeDaIdentificacao, largo]} onLayout={(e) => setLarguraDoAcompanhamento(e.nativeEvent.layout.width)}>
+              {responsaveis || noAcompanhamento?.questionario ? (
+                <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
+                  <View style={estilos.celulaDaGrade}>
+                    {responsaveis ? <RotuloDoCampo rotulo="Treinador responsável" /> : null}
+                    {responsaveis ? (
+                      <EscolhaEmFolha rotulo="Treinador responsável" rotuloFora valor={responsavelId} aoMudar={setResponsavelId} rotuloDoValor="Membro inativo"
+                        opcoes={[{ valor: '', rotulo: 'Sem responsável' }, ...responsaveis.map((r) => ({ valor: r.id, rotulo: r.nome }))]} />
+                    ) : null}
+                    {erroResponsaveis ? <MensagemErro texto={textoDoErro(erroResponsaveis)} tentarDeNovo={recarregar} /> : null}
+                  </View>
+                  {noAcompanhamento?.questionario ? (
+                    <View style={estilos.celulaDaGrade}>
+                      <RotuloDoCampo rotulo="Questionário de atualização" extras={<SeloDaHora salvo={noAcompanhamento.salvoAgora === 'questionario'} />} />
+                      {noAcompanhamento.questionario}
+                    </View>
+                  ) : duasNoAcompanhamento ? <View style={estilos.celulaDaGrade} /> : null}
+                </View>
+              ) : null}
+              {noAcompanhamento?.tags ? (
+                <View>
+                  <RotuloDoCampo rotulo="Tags" extras={(
+                    <>
+                      <SeloDaHora salvo={noAcompanhamento.salvoAgora === 'tags'} />
+                      <SeloDePrivacidade texto="Só a equipe vê" dica={DICA_DAS_TAGS} />
+                    </>
+                  )} />
+                  {noAcompanhamento.tags}
+                </View>
+              ) : null}
+              <View style={duasNoAcompanhamento ? estilos.linhaDaGrade : estilos.pilhaDaGrade}>
+                <View style={estilos.celulaDaGrade}>
+                  <RotuloDoCampo rotulo="Dias para nova atualização (opcional)"
+                    dica={`Vazio usa o padrão da consultoria${diasPadrao ? ` (${diasPadrao} dias)` : ''}. Sugere o fim da próxima pasta de plano.`} />
+                  <Campo
+                    numerico
+                    rotulo="Dias para nova atualização (opcional)"
+                    rotuloOculto
+                    valor={dias}
+                    aoMudar={(t) => setDias(t.replace(/\D/g, '').slice(0, 3))}
+                    erro={diasInvalidos ? 'Use de 1 a 365 dias.' : campos.diasAtualizacao}
+                    placeholder={diasPadrao ? `Padrão: ${diasPadrao} dias` : undefined}
+                    keyboardType="number-pad"
+                    inputMode="numeric"
+                    maxLength={3}
+                  />
+                </View>
+                <View style={[estilos.celulaDaGrade, duasNoAcompanhamento ? estilos.proximaAoLado : null]}>
+                  {proximaAtualizacao ? <Texto variante="suave" testID="proxima-atualizacao">Próxima atualização sugerida: {proximaAtualizacao}</Texto> : null}
+                </View>
+              </View>
+            </View>
           </Cartao>
           {lugar === 'segunda' ? cartaoDasRedes : null}
           {comSensivel ? (
@@ -327,6 +371,8 @@ const estilos = StyleSheet.create({
   linhaDaGrade: { flexDirection: 'row', gap: espaco(2), alignItems: 'flex-start' },
   pilhaDaGrade: { gap: espaco(2) },
   celulaDaGrade: { flex: 1, minWidth: 0, gap: espaco(0.5) },
+  // Alinha a frase da próxima data com a caixa do campo ao lado (abaixo da altura do rótulo).
+  proximaAoLado: { alignSelf: 'stretch', justifyContent: 'flex-end', paddingBottom: espaco(1.25) },
   form: { gap: espaco(3) },
   // 24 px entre as seções, como as do "Editar alimento"; 420 é o mínimo de uma coluna (cabe o endereço com número e
   // complemento lado a lado): abaixo de ~864 px úteis as colunas descem.

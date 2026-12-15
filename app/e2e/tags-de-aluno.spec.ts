@@ -125,7 +125,9 @@ for (const largura of [1280, 390]) {
       expect(pedidos.filter((p) => p.caminho === '/tags-de-alunos')).toHaveLength(0);
 
       await editar(page);
-      await expect(page.getByText('Rótulos só da equipe: o aluno não vê. Não use para saúde.')).toBeVisible();
+      // Lote F (15/12): o aviso virou o selo de privacidade no rótulo, com o texto inteiro no ⓘ.
+      await expect(page.getByText('Só a equipe vê', { exact: true }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Só a equipe vê' }).first()).toBeVisible();
       await campo(page).click();
       // Sugestões: as da consultoria que o aluno ainda não tem.
       await expect(sugestoes(page).getByRole('option')).toHaveText(['Retorno', 'Presencial', 'Avançado']);
