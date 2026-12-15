@@ -88,9 +88,12 @@ describe('pedido e idempotência', () => {
     expect(tentativaPara(primeira, pedidoDeAssinatura('BASICO', null), gerar).chave).toBe('chave-2');
     expect(tentativaPara(primeira, pedidoDeAssinatura('PRO', '52998224725'), gerar).chave).toBe('chave-3');
   });
-  it('guarda a tentativa só quando o servidor não respondeu', () => {
+  it('guarda a tentativa quando o resultado é incerto (sem resposta ou 5xx), não nas respostas definitivas', () => {
     expect(manterTentativa(erro(0, 'SEM_CONEXAO'))).toBe(true);
-    expect(manterTentativa(erro(503, 'CENTRAL_INDISPONIVEL'))).toBe(false);
+    expect(manterTentativa(erro(502, 'CENTRAL_INDISPONIVEL'))).toBe(true);
+    expect(manterTentativa(erro(503, 'CENTRAL_INDISPONIVEL'))).toBe(true);
+    expect(manterTentativa(erro(500, null))).toBe(true);
+    expect(manterTentativa(erro(409, 'ASSINATURA_PENDENTE'))).toBe(false);
     expect(manterTentativa(erro(422, 'DOCUMENTO_OBRIGATORIO'))).toBe(false);
     expect(manterTentativa(new Error('x'))).toBe(false);
   });

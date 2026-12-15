@@ -59,7 +59,7 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
 
     /** Linha local de teste: sem contratação da Central e confirmada há 10 dias (o corte não depende do confirmadoEm). */
     private void direitos(String situacao, boolean liberado, String motivo, LocalDate vigenteAte) {
-        contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, situacao, liberado, motivo, vigenteAte, "teste", "Teste",
+        contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, situacao, liberado, motivo, vigenteAte, "TESTE", "Teste",
                 Map.of(), List.of("MOBILIDADE", "PDF", "EQUIPE"), Instant.now().minus(10, ChronoUnit.DAYS)));
     }
 
@@ -126,6 +126,18 @@ class TesteEncerradoIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.get("/eu", admin, 200).has("bloqueio")).isFalse();
         api.get("/alunos", admin, 200);
         login(emailMembro, 200);
+    }
+
+    @Test
+    void trialVencidoDeOutroPlanoNaoBloqueiaEOAdministradorAceitaOsTermosComOTesteEncerrado() throws Exception {
+        contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, "TRIAL", true, null, hoje().minusDays(3), "PRO", "Pro",
+                Map.of(), List.of(), Instant.now()));
+        api.get("/alunos", admin, 200);
+
+        direitos("TRIAL", true, null, hoje().minusDays(1));
+        api.get("/alunos", admin, 403);
+        JsonNode termos = api.get("/termos", admin, 200);
+        api.post("/termos/aceite", admin, Map.of("versao", termos.path("versao").asString()), 200);
     }
 
     @Test

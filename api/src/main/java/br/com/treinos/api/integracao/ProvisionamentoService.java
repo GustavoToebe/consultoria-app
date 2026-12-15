@@ -117,8 +117,13 @@ public class ProvisionamentoService {
 
         Instant agora = Instant.now();
         contas.aplicarSeMaisNova(r.direitos().paraLocal(consultoriaId, agora));
+        // Reler depois do upsert: outra contratação pode ter adotado a linha entre a conferência acima e a gravação (a adoção é atômica).
+        DireitosLocais gravada = contas.direitos(consultoriaId).orElse(null);
+        if (gravada != null && gravada.contratacaoId() != null && !gravada.contratacaoId().equals(r.contratacaoId())) {
+            throw new ConflictException("Esta consultoria já está vinculada a outra contratação.", "CONSULTORIA_JA_VINCULADA");
+        }
         contas.confirmar(consultoriaId, agora);
-        long versaoAplicada = contas.direitos(consultoriaId).map(DireitosLocais::versao).orElse(r.direitos().versao());
+        long versaoAplicada = gravada == null ? r.direitos().versao() : gravada.versao();
 
         Map<String, Object> administrador = new LinkedHashMap<>();
         administrador.put("usuarioId", usuarioId);

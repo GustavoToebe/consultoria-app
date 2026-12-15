@@ -97,9 +97,13 @@ export function tentativaPara(anterior: Tentativa | null, pedido: PedidoDeAssina
   return anterior && anterior.corpo === corpo ? anterior : { chave: gerar(), corpo };
 }
 
-/** Guarda a tentativa só quando o servidor não respondeu (sem conexão ou prazo esgotado): repetir não cria outra cobrança. */
+/**
+ * Guarda a tentativa quando o resultado é incerto: o servidor não respondeu (sem conexão ou prazo esgotado, status 0) ou deu erro
+ * 5xx (502/503 da Central, por exemplo, que pode ter criado a cobrança antes de falhar). Repetir com a mesma chave não cria outra
+ * cobrança. Erro 4xx é resposta definitiva: a próxima tentativa já é outro pedido.
+ */
 export function manterTentativa(erro: unknown): boolean {
-  return erro instanceof ErroApi && erro.status === 0;
+  return erro instanceof ErroApi && (erro.status === 0 || erro.status >= 500);
 }
 
 /**

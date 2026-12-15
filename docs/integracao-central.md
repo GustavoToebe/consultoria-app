@@ -88,8 +88,10 @@ Teste de 7 dias dos treinadores: termina no dia 8 (para os três clientes em tes
 publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, ao bloquear, `situacao = BLOQUEADA` com
 `motivoBloqueio = TESTE_ENCERRADO`. O app bloqueia **sozinho**, sem depender de a Central responder:
 
-- **Regra** (`AcessoPorDireitos.avaliar`, antes da chave global): `TRIAL` com `vigenteAte` anterior a hoje **em Brasília**
-  (`America/Sao_Paulo`), ou `BLOQUEADA` com `motivoBloqueio = TESTE_ENCERRADO`. Vale com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=false`
+- **Regra** (`AcessoPorDireitos.avaliar`, antes da chave global): `TRIAL` **do plano `TESTE`** com `vigenteAte` anterior a hoje
+  **em Brasília** (`America/Sao_Paulo`), ou `BLOQUEADA` com `motivoBloqueio = TESTE_ENCERRADO`. `TRIAL` de outro plano (criado pelo
+  operador) não expira sozinho, mesmo vencido (contrato 6.7.1): fica liberado até a Central bloqueá-lo. Quem pediu a assinatura e não
+  pagou já está num plano pago em `TRIAL`: o corte dele vem da Central (`BLOQUEADA` + `TESTE_ENCERRADO`, por webhook ou sincronização). Vale com `TREINOS_INTEGRACAO_BLOQUEIO_ATIVO=false`
   (a chave não muda nem precisa ser ligada), sem a tolerância de 72 h e sem olhar o `confirmadoEm`. `TRIAL` sem `vigenteAte` ou no
   último dia libera. O resto da seção 4 continua só com a chave. Com isso a linha de `direitos_locais` é lida a cada requisição
   autenticada (uma consulta pela chave primária), mesmo com a chave desligada; `acessoEfetivo` também enxerga o corte.
@@ -101,7 +103,8 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
 - **Exceção do Administrador:** treinador ativo, não técnico, com perfil ativo que tem `CONTA_LER` (acesso total ou a permissão; nos
   perfis padrão, só o Administrador; `IntegracaoRepositorio.podeVerConta`, JDBC porque o login roda sem consultoria no contexto),
   bloqueado **só** por `TESTE_ENCERRADO`, entra (login, refresh, logout) e usa uma lista fechada: `GET /eu`, `POST /auth/refresh`,
-  `POST /auth/logout` e tudo sob `/minha-conta` e `/minha-conta/**` (as rotas de assinatura que vierem também ficam ali). Qualquer
+  `POST /auth/logout`, `GET /termos` e `POST /termos/aceite` (o administrador aceita os termos pendentes) e tudo sob `/minha-conta`
+  e `/minha-conta/**` (as rotas de assinatura que vierem também ficam ali). Qualquer
   outra rota dá `403 ACESSO_BLOQUEADO` (`security/AcessoSoAssinaturaInterceptor`, primeiro da fila de interceptores; o filtro marca a
   sessão com a autoridade interna `SO_ASSINATURA`, nunca vinda do token). As permissões do perfil continuam valendo dentro da lista.
   A sessão de suporte da Central não muda (contrato 5.4: instância bloqueada aceita suporte).
@@ -115,9 +118,14 @@ publica `situacao = TRIAL` com `vigenteAte` (último dia válido, inclusive) e, 
   `TRIAL` aqui antes de a Central contratar. O provisionamento (adoção do fundador) e o `PUT .../direitos` (e a sincronização)
   **assumem** a linha: sem `409 CONSULTORIA_JA_VINCULADA`/`IDEMPOTENCY_KEY_CONFLITO` e gravando a da Central qualquer que seja a
   versão local (`ContaLocalRepositorio.aplicarSeMaisNova`). Depois de assumida, vale a regra de sempre (outra contratação = 409).
-- Testes: `AcessoPorDireitosTest` (corte em 21/12/2026, último dia pelo dia de Brasília, chave desligada sem efeito fora do teste),
-  `TesteEncerradoIntegrationTest` (chave desligada: Administrador só na lista, equipe e aluno recusados, coluna anulável) e
-  `IntegracaoCentralIntegrationTest.linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao`.
+  A adoção é **atômica**: o próprio `UPDATE` do upsert só grava se a linha está sem contratação ou é a mesma contratação, então duas
+  contratações disputando a linha (ou uma versão maior de outra contratação) não se sobrepõem. Depois do upsert o provisionamento relê a
+  linha e responde `409 CONSULTORIA_JA_VINCULADA` se o vínculo não for o da contratação recebida; o webhook e a sincronização só renovam o
+  `confirmado_em` se a linha ficou vinculada à contratação do pedido.
+- Testes: `AcessoPorDireitosTest` (corte em 21/12/2026, último dia pelo dia de Brasília, chave desligada sem efeito fora do teste, TRIAL de
+  outro plano liberado), `TesteEncerradoIntegrationTest` (chave desligada: Administrador só na lista e nos termos, equipe e aluno recusados,
+  coluna anulável) e `IntegracaoCentralIntegrationTest` (`linhaLocalDeTesteSemContratacaoEAssumidaPeloPutEPelaAdocao`,
+  `sincronizacaoAdotaALinhaSemContratacaoEDepoisSoAMesmaContratacaoGrava`).
 
 ## 4.2. Assinatura pelo app (contrato 6.7, 14/12/2026)
 
@@ -157,7 +165,12 @@ como o `GET /minha-conta`). Sem a integração (fonte local) as duas respondem `
 
 `GET /minha-conta` já traz o que a tela precisa: `contratacao.situacaoComercial` (`TRIAL`, `BLOQUEADA`...), `vigenteAte` (último
 dia do teste) e `planoNome`, preenchidos pela Central; o motivo do bloqueio está em `GET /eu` (`bloqueio.motivo`). Nada mudou no DTO.
-Testes: `AssinaturaPeloAppIntegrationTest` (Central de mentira com HMAC) e `SuporteDaCentralIntegrationTest` (escrita barrada).
+**Quem assina:** só o administrador (perfil de acesso total, `PermissoesDoUsuario.administrador`). `GET /minha-conta/planos` e o resto de
+`/minha-conta/**` seguem por `CONTA_LER`, mas `POST /minha-conta/assinatura` responde `403 PERMISSAO_NEGADA` com texto próprio do app (nunca
+o da Central) a quem tem só `CONTA_LER`; o app já só oferece o botão a quem tem `acessoTotal` (`dominio/assinatura.acessoAoAssinar`). A
+`Idempotency-Key` entra no CORS (`SecurityConfig`, `allowedHeaders`) para o app web enviá-la. No app, a chave da tentativa é mantida quando
+o resultado é incerto (sem resposta, 502/503 ou outro 5xx) e trocada nas respostas 4xx.
+Testes: `AssinaturaPeloAppIntegrationTest` (Central de mentira com HMAC; inclui o perfil só com `CONTA_LER`) e `SuporteDaCentralIntegrationTest` (escrita barrada).
 
 ## 5. Como ligar (lado da Central e deste app)
 

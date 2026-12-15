@@ -4,6 +4,7 @@ import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.equipe.CatalogoPermissoes;
 import br.com.treinos.api.termos.Termos;
 import br.com.treinos.api.web.Fuso;
 import com.sun.net.httpserver.HttpServer;
@@ -32,6 +33,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
@@ -325,6 +327,28 @@ class AssinaturaPeloAppIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void soOAdministradorAssinaQuemTemSoContaLerVeOsPlanosMasNaoContrata() throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Conta " + UUID.randomUUID(),
+                "permissoes", CatalogoPermissoes.comDependencias(Set.of("CONTA_LER"))), 200).path("id").asString();
+        JsonNode convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro Fictício",
+                "email", ApiDeTeste.emailUnico("so-conta"), "perfilId", perfil), 200);
+        JsonNode membro = api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+
+        CENTRAL.planos.set("[]");
+        api.get("/minha-conta/planos", membro, 200);
+        Resposta recusada = assinar(membro, chave(), pedido(DOCUMENTO));
+        assertThat(recusada.status()).isEqualTo(403);
+        assertThat(recusada.corpo().path("codigo").asString()).isEqualTo("PERMISSAO_NEGADA");
+        assertThat(recusada.texto()).doesNotContain(DOCUMENTO);
+        assertThat(CENTRAL.assinaturas(consultoria)).isEmpty();
+
+        CENTRAL.assinatura.set(COBRANCA);
+        assertThat(assinar(admin, chave(), pedido(DOCUMENTO)).status()).isEqualTo(200);
+        assertThat(CENTRAL.assinaturas(consultoria)).hasSize(1);
+    }
+
+    @Test
     void semContaLerDa403EOTesteEncerradoSoDeixaOAdministrador() throws Exception {
         UUID alunoId = api.criarAluno(admin, "Aluno Fictício Assinatura");
         JsonNode aluno = api.convidarEEntrar(admin, alunoId);
@@ -348,7 +372,7 @@ class AssinaturaPeloAppIntegrationTest extends AbstractIntegrationTest {
 
         // Teste encerrado (TRIAL vencido ontem, chave global desligada): o Administrador assina; equipe e aluno ficam fora.
         contas.gravarDireitos(new DireitosLocais(consultoria, null, 1, "TRIAL", true, null, LocalDate.now(Fuso.BRASILIA).minusDays(1),
-                "teste", "Teste", Map.of(), List.of("MOBILIDADE", "PDF", "EQUIPE"), Instant.now()));
+                "TESTE", "Teste", Map.of(), List.of("MOBILIDADE", "PDF", "EQUIPE"), Instant.now()));
         api.get("/alunos", admin, 403);
         CENTRAL.planos.set("[]");
         api.get("/minha-conta/planos", admin, 200);

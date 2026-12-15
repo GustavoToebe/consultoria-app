@@ -32,7 +32,9 @@ public class AcessoSoAssinaturaInterceptor implements HandlerInterceptor, WebMvc
     private static final PathPatternRequestMatcher.Builder CAMINHO = PathPatternRequestMatcher.withDefaults();
     /** Assinatura e faturas ficam todas sob {@code /minha-conta}; as rotas novas de assinatura entram ali. */
     static final List<RequestMatcher> PERMITIDAS = List.of(CAMINHO.matcher(HttpMethod.GET, "/eu"),
-            CAMINHO.matcher("/minha-conta"), CAMINHO.matcher("/minha-conta/**"));
+            CAMINHO.matcher("/minha-conta"), CAMINHO.matcher("/minha-conta/**"),
+            // Termos pendentes: o administrador precisa aceitá-los para seguir (o aceite é de qualquer usuário logado).
+            CAMINHO.matcher(HttpMethod.GET, "/termos"), CAMINHO.matcher(HttpMethod.POST, "/termos/aceite"));
 
     private static final AcessoPorDireitos.Decisao RECUSA = new AcessoPorDireitos.Decisao(false,
             AcessoPorDireitos.MENSAGEM_TESTE_ADMINISTRADOR, AcessoPorDireitos.TESTE_ENCERRADO, false);

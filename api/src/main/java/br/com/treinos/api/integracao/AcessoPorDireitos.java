@@ -123,9 +123,13 @@ public class AcessoPorDireitos {
         return Decisao.LIBERADO;
     }
 
-    /** TRIAL vencido (o {@code vigenteAte} é o último dia válido) ou BLOQUEADA pela Central com o motivo do teste. */
+    /**
+     * TRIAL do plano {@code TESTE} vencido (o {@code vigenteAte} é o último dia válido) ou BLOQUEADA pela Central com o motivo do
+     * teste. TRIAL de outro plano (criado pelo operador) não expira sozinho (contrato 6.7.1): o bloqueio dele vem da Central.
+     */
     static boolean testeEncerrado(DireitosLocais direitos, LocalDate hoje) {
-        return ("TRIAL".equals(direitos.situacao()) && direitos.vigenteAte() != null && direitos.vigenteAte().isBefore(hoje))
+        return ("TRIAL".equals(direitos.situacao()) && "TESTE".equals(direitos.planoCodigo()) && direitos.vigenteAte() != null
+                && direitos.vigenteAte().isBefore(hoje))
                 || ("BLOQUEADA".equals(direitos.situacao()) && TESTE_ENCERRADO.equals(direitos.motivoBloqueio()));
     }
 }

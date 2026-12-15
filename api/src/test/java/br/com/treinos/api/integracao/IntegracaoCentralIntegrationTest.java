@@ -379,6 +379,8 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         UUID outra = UUID.randomUUID();
         assertCodigo(central("POST", "/integracao/v1/instancias", pedido(outra, email, slugUnico()), outra),
                 409, "CONSULTORIA_JA_VINCULADA");
+        assertThat(jdbc.queryForObject("select contratacao_id from direitos_locais where consultoria_id = ?", UUID.class, consultoria))
+                .isEqualTo(contratacao);
         api.get("/eu", login, 200);
     }
 
@@ -728,6 +730,31 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         assertThat(adocao.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
         assertThat(jdbc.queryForObject("select contratacao_id from direitos_locais where consultoria_id = ?", UUID.class, consultoria))
                 .isEqualTo(outra);
+    }
+
+    @Test
+    void sincronizacaoAdotaALinhaSemContratacaoEDepoisSoAMesmaContratacaoGrava() throws Exception {
+        UUID contratacao = UUID.randomUUID();
+        UUID tenant = UUID.fromString(provisionar(contratacao, ApiDeTeste.emailUnico("admin")).path("tenantId").asString());
+        jdbc.update("update direitos_locais set contratacao_id = null, versao = 50, situacao = 'TRIAL', "
+                + "vigente_ate = current_date + 6 where consultoria_id = ?", tenant);
+        CENTRAL.direitos.set(json.writeValueAsString(Map.of("total", 1, "itens", List.of(
+                direitos(contratacao, tenant, 2, "ATIVA", true)))));
+
+        // A linha local sem contratação é adotada pela sincronização, qualquer que seja a versão local.
+        assertThat(sincronizacao.executar().aplicados()).isEqualTo(1);
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L).containsEntry("situacao", "ATIVA");
+
+        // Já vinculada: a gravação atômica recusa outra contratação mesmo com versão maior (corrida entre a conferência e o upsert).
+        boolean gravou = contas.aplicarSeMaisNova(new DireitosLocais(tenant, UUID.randomUUID(), 99L, "BLOQUEADA", false, "x", null,
+                "P", "Plano fictício", Map.of(), List.of(), Instant.now()));
+        assertThat(gravou).isFalse();
+        assertThat(jdbc.queryForMap("select contratacao_id, versao from direitos_locais where consultoria_id = ?", tenant))
+                .containsEntry("contratacao_id", contratacao).containsEntry("versao", 2L);
+        // A mesma contratação com versão maior continua gravando.
+        assertThat(contas.aplicarSeMaisNova(new DireitosLocais(tenant, contratacao, 3L, "ATIVA", true, null, null,
+                "P", "Plano fictício", Map.of(), List.of(), Instant.now()))).isTrue();
     }
 
     // ---- bloqueio de acesso ----

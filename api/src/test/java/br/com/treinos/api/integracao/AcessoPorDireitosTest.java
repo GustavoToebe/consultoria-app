@@ -54,8 +54,22 @@ class AcessoPorDireitosTest {
     private static final Instant CONFIRMADO_HA_MUITO = Instant.parse("2026-12-01T00:00:00Z");
 
     private static DireitosLocais teste(String situacao, boolean liberado, String motivo, LocalDate vigenteAte) {
-        return new DireitosLocais(UUID.randomUUID(), null, 1, situacao, liberado, motivo, vigenteAte, "teste", "Teste",
+        return doPlano("TESTE", situacao, liberado, motivo, vigenteAte);
+    }
+
+    private static DireitosLocais doPlano(String plano, String situacao, boolean liberado, String motivo, LocalDate vigenteAte) {
+        return new DireitosLocais(UUID.randomUUID(), null, 1, situacao, liberado, motivo, vigenteAte, plano, "Plano",
                 Map.of(), List.of(), CONFIRMADO_HA_MUITO);
+    }
+
+    @Test
+    void trialVencidoDeOutroPlanoNaoExpiraSozinho() {
+        // Contrato 6.7.1: TRIAL criado pelo operador (outro plano) só bloqueia pela Central; o corte local é só do plano TESTE.
+        var outro = doPlano("PRO", "TRIAL", true, null, LocalDate.of(2026, 12, 1));
+        assertThat(AcessoPorDireitos.avaliar(outro, DIA_DO_CORTE, 72, false).liberado()).isTrue();
+        assertThat(AcessoPorDireitos.avaliar(outro, DIA_DO_CORTE, 72, false).bloqueio()).isNull();
+        assertThat(AcessoPorDireitos.avaliar(doPlano("TESTE", "TRIAL", true, null, LocalDate.of(2026, 12, 1)), DIA_DO_CORTE, 72, false)
+                .bloqueio()).isEqualTo(AcessoPorDireitos.TESTE_ENCERRADO);
     }
 
     @Test

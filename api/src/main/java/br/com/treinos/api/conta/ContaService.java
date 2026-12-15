@@ -1,6 +1,7 @@
 package br.com.treinos.api.conta;
 
 import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.conta.AssinaturaDto.AssinarRequest;
 import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
 import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
@@ -9,10 +10,13 @@ import br.com.treinos.api.conta.ConsumoPlanoDto.Item;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import br.com.treinos.api.equipe.PermissoesDoUsuario;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,14 +39,18 @@ public class ContaService {
     private final ContaLocalRepositorio contas;
     private final PlanoDaConsultoria plano;
     private final Auditoria auditoria;
+    private final UsuarioRepository usuarios;
+    private final PermissoesDoUsuario permissoes;
     private final TransactionTemplate transacao;
 
     public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano, Auditoria auditoria,
-                        PlatformTransactionManager transacoes) {
+                        UsuarioRepository usuarios, PermissoesDoUsuario permissoes, PlatformTransactionManager transacoes) {
         this.fonte = fonte;
         this.contas = contas;
         this.plano = plano;
         this.auditoria = auditoria;
+        this.usuarios = usuarios;
+        this.permissoes = permissoes;
         this.transacao = new TransactionTemplate(transacoes);
     }
 
@@ -82,9 +90,11 @@ public class ContaService {
 
     /**
      * Assina um plano para a consultoria da sessão (nunca a do corpo), com a versão vigente dos termos. Sem transação: HTTP
-     * à Central; a auditoria grava depois da resposta, com resumo fixo (sem plano, valor nem documento).
+     * à Central; a auditoria grava depois da resposta, com resumo fixo (sem plano, valor nem documento). Só o administrador
+     * (perfil de acesso total) assina: quem tem só {@code CONTA_LER} vê a conta e paga, mas não contrata.
      */
     public AssinaturaResposta assinar(String idempotencyKey, AssinarRequest corpo) {
+        exigirAdministrador();
         if (idempotencyKey == null || !CHAVE_DE_IDEMPOTENCIA.matcher(idempotencyKey).matches()) {
             throw new BadRequestException("Envie o cabeçalho Idempotency-Key (até 100 caracteres).", "IDEMPOTENCY_KEY_INVALIDA");
         }
@@ -96,6 +106,17 @@ public class ContaService {
         transacao.executeWithoutResult(s -> auditoria.registrarEvento("ASSINATURA_SOLICITADA", "CONTA", consultoria,
                 "Pediu a assinatura de um plano pelo app."));
         return resposta;
+    }
+
+    private void exigirAdministrador() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        UUID consultoria = consultoria();
+        boolean administrador = auth != null && auth.getPrincipal() instanceof UsuarioAutenticado eu && !eu.suporte()
+                && usuarios.findById(eu.usuarioId()).filter(u -> consultoria.equals(u.getConsultoriaId()))
+                        .map(permissoes::administrador).orElse(false);
+        if (!administrador) {
+            throw new ForbiddenException("Só o administrador da consultoria pode assinar um plano.", "PERMISSAO_NEGADA");
+        }
     }
 
     /** ASCII visível, como o contrato 6.7 aceita: caractere de controle derrubaria o envio com 500. */
