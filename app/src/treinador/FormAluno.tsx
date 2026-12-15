@@ -14,8 +14,7 @@ import { hojeEmBrasilia } from '../dominio/agendaPresencial';
 import { dataDaTela, dataParaTela } from '../dominio/formatos';
 import { idadeEmAnos, textoDaIdade } from '../dominio/idade';
 import { cicloDoAluno, periodoInicial } from '../dominio/periodo';
-import { entradaDoTelefone } from '../dominio/entradaDoTelefone';
-import { CamposDeEndereco } from '../ui/CamposDeEndereco';
+import { CamposDeEndereco, GRADE_A_PARTIR_DE } from '../ui/CamposDeEndereco';
 import { Escolha } from '../ui/Escolha';
 import { useCarregar } from '../ui/useCarregar';
 import {
@@ -30,6 +29,7 @@ import { Cartao } from '../ui/Cartao';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
 import { RodapeDeAcoes } from '../ui/LinhaDeAcoes';
 import { Campo } from '../ui/Campo';
+import { CampoDeTelefone } from '../ui/CampoDeTelefone';
 import { CampoData } from '../ui/Campos';
 import { RotuloDoCampo, SeloDaHora, SeloDePrivacidade } from '../ui/RotuloDoCampo';
 import { DICA_DAS_TAGS } from './tags/textosDasTags';
@@ -109,8 +109,6 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
   const duasNaIdentificacao = larguraDaIdentificacao >= LARGURA_DA_GRADE_DUPLA;
   const [email, setEmail] = useState(inicial?.email ?? '');
   const [telefone, setTelefone] = useState(inicial?.telefone ?? '');
-  // Texto que não é telefone (um e-mail colado ou preenchido pelo navegador) é recusado: fica o valor anterior e este erro.
-  const [recusaDoTelefone, setRecusaDoTelefone] = useState<string | null>(null);
   // `?campo=telefone` ("cadastrar telefone" do cartão Acesso ao app, 11/12): foco no telefone, aberto agora ou já aberto; sai do endereço.
   const { campo } = useLocalSearchParams<{ campo?: string }>();
   const refTelefone = useRef<TextInput>(null);
@@ -251,25 +249,24 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
           </Cartao>
           {/* O último da primeira coluna (o Contato, ou as Redes logo abaixo dele) também cresce, quando a segunda é a mais alta. */}
           <Cartao titulo={SECOES_DO_ALUNO.contato} nivel={nivel} style={[cartao, lugar !== 'contato' || !comTelefone ? estilos.esticar : null]}>
-            <View style={estilos.linha}>
-              <View style={estilos.medio}>
+            {/* E-mail e Telefone dividem a largura do cartão (as duas metades da grade de 4 colunas do endereço, 14/12): o
+                Telefone vai até a borda direita; sem espaço para os dois, um por linha. */}
+            <View style={estilos.linhaDoContato}>
+              <View style={estilos.metade}>
                 <Campo rotulo="E-mail (opcional)" valor={email} aoMudar={setEmail} erro={campos.email} keyboardType="email-address" autoCapitalize="none"
                   autoComplete="off" maxLength={254} />
               </View>
               {comTelefone ? (
-                <View style={estilos.curto}>
-                  {/* `off` como o Nome e o E-mail: é o dado do aluno, não o de quem digita. 30: o "+55 …" colado chega inteiro à máscara. */}
-                  <Campo ref={refTelefone} rotulo="Telefone (opcional)" valor={telefone} erro={recusaDoTelefone ?? erroTelefone ?? campos.telefone}
-                    aoMudar={(t) => { const entrada = entradaDoTelefone(t, telefone); setRecusaDoTelefone(entrada.erro); setTelefone(entrada.valor); }}
-                    keyboardType="phone-pad" inputMode="tel" autoComplete="off" maxLength={30} />
+                <View style={estilos.metade}>
+                  {/* `off` como o Nome e o E-mail: é o dado do aluno, não o de quem digita. */}
+                  <CampoDeTelefone ref={refTelefone} rotulo="Telefone (opcional)" valor={telefone} aoMudar={setTelefone}
+                    erro={erroTelefone ?? campos.telefone} autoComplete="off" />
                 </View>
               ) : null}
             </View>
             {comSensivel ? (
-              <View style={[estilos.endereco, largo]}>
-                <CamposDeEndereco valor={endereco} aoMudar={setEndereco}
-                  erros={Object.fromEntries(CAMPOS_DO_ENDERECO.map((c) => [c, errosEndereco[c] ?? campos[`endereco.${c}`]]))} />
-              </View>
+              <CamposDeEndereco valor={endereco} aoMudar={setEndereco}
+                erros={Object.fromEntries(CAMPOS_DO_ENDERECO.map((c) => [c, errosEndereco[c] ?? campos[`endereco.${c}`]]))} />
             ) : null}
           </Cartao>
           {/* Logo abaixo do Contato, na mesma coluna, como na leitura: uma linha por rede adicionada e o "Adicionar rede". */}
@@ -397,7 +394,11 @@ const estilos = StyleSheet.create({
   curto: { flexGrow: 1, flexShrink: 1, flexBasis: 180, minWidth: 0, maxWidth: 240 },
   conteudo: { flexShrink: 1, maxWidth: '100%' },
   comAjuda: { gap: espaco(0.5) },
-  endereco: { maxWidth: 560 },
+  // O vão da grade do endereço (`CamposDeEndereco`, 12): o meio da linha E-mail · Telefone cai no meio da grade de 4 colunas.
+  linhaDoContato: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: espaco(1.5) },
+  // Metade da linha (E-mail · Telefone), sem teto: as duas juntas ocupam o cartão e quebram na mesma largura do endereço
+  // (`GRADE_A_PARTIR_DE`): lado a lado quando ele está em grade, um por linha quando ele está empilhado.
+  metade: { flexGrow: 1, flexShrink: 1, flexBasis: (GRADE_A_PARTIR_DE - espaco(1.5)) / 2, minWidth: 0 },
   // A largura do endereço: o campo do @ não estica pela coluna larga.
   redes: { maxWidth: 560 },
   leitura: { maxWidth: 640 },

@@ -1,4 +1,4 @@
-import { codigoApi, emailValido, errosPorCampo, formatarTelefone, somenteDigitos, telefoneValido } from '@plataforma/web';
+import { codigoApi, emailValido, errosPorCampo } from '@plataforma/web';
 
 import type {
   AprovacaoResponse,
@@ -32,6 +32,7 @@ import { LINK_DE_ENTRADA_DO_ALUNO, TAMANHO_DO_CODIGO } from './otpAluno';
 import { erroDoUsuarioDaRede } from './redesSociais';
 import { NAO_SE_APLICA, textoDaResposta } from './atualizacaoQuestionario';
 import { avaliarRespostas, respondida, respostasParaEnviar } from './respostasAtualizacao';
+import { erroDoTelefonePais, formatarTelefoneComPais, linkDoWhatsApp as linkDoWhatsAppDoTelefone } from './telefone';
 
 /**
  * Regras puras da inscrição por link e da fila de interessados. As validações espelham a API (`InscricaoPublicaRequest`
@@ -201,14 +202,11 @@ export function origemDoLink(param: string | string[] | null | undefined): strin
 }
 
 /**
- * Link do WhatsApp sem texto pré-preenchido (nada de dado da pessoa na URL): `https://wa.me/55<DDD+número>`. Telefone
- * fora do padrão (sem DDD, curto) não vira link.
+ * Link do WhatsApp sem texto pré-preenchido (nada de dado da pessoa na URL): `https://wa.me/55<DDD+número>` ou, de outro
+ * país, `https://wa.me/<DDI+número>`. Telefone fora do padrão (sem DDD, curto) não vira link.
  */
 export function linkDoWhatsApp(whatsapp: string | null | undefined): string | null {
-  if (!whatsapp || !telefoneValido(whatsapp)) return null;
-  let d = somenteDigitos(whatsapp);
-  if ((d.length === 12 || d.length === 13) && d.startsWith('55')) d = d.slice(2);
-  return `https://wa.me/55${d}`;
+  return !whatsapp || erroDoTelefonePais(whatsapp) ? null : linkDoWhatsAppDoTelefone(whatsapp);
 }
 
 /** Objetivo curto para a linha da lista; ausente é "—". */
@@ -403,7 +401,7 @@ export function errosDoContato(d: DadosDaInscricao, campos: readonly CampoDaInsc
 }
 
 /** Máscara do WhatsApp enquanto digita: `(11) 98765-4321`. */
-export const mascaraWhatsapp = (texto: string) => formatarTelefone(texto);
+export const mascaraWhatsapp = (texto: string) => formatarTelefoneComPais(texto);
 
 /**
  * Erros por campo antes de enviar (vazio = pode enviar). `exigeCiencia` quando a consultoria tem texto; `campos` são os
@@ -417,7 +415,7 @@ export function errosDaInscricao(d: DadosDaInscricao, exigeCiencia: boolean, cie
   if (!nome) erros.nome = 'Informe seu nome.';
   else if (nome.length > LIMITES_INSCRICAO.nome) erros.nome = `Use até ${LIMITES_INSCRICAO.nome} caracteres.`;
   if (!d.whatsapp.trim()) erros.whatsapp = 'Informe o WhatsApp com DDD.';
-  else if (!telefoneValido(d.whatsapp)) erros.whatsapp = 'WhatsApp inválido. Informe o DDD e o número.';
+  else if (erroDoTelefonePais(d.whatsapp)) erros.whatsapp = 'WhatsApp inválido. Informe o DDD e o número.';
   const email = d.email.trim();
   // `emailObrigatorio` (Ficha rápida, `InscricaoPublica.emailObrigatorio`): o aluno já nasce com o acesso por e-mail.
   if (mostra('EMAIL') && emailObrigatorio && !email) erros.email = 'Informe o seu e-mail.';
@@ -569,7 +567,7 @@ export function primeiroNome(nome: string | null | undefined): string {
 }
 
 /**
- * Link do WhatsApp com o texto preparado (`wa.me/55...?text=`). Só abre o aplicativo com o texto: quem envia é a pessoa,
+ * Link do WhatsApp com o texto preparado (`wa.me/<número>?text=`). Só abre o aplicativo com o texto: quem envia é a pessoa,
  * e abrir não quer dizer que a mensagem foi enviada. Sem número válido ou sem texto, `null`.
  */
 export function linkDoWhatsAppComTexto(whatsapp: string | null | undefined, texto: string | null | undefined): string | null {

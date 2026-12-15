@@ -1,6 +1,7 @@
 import type { LembreteDaCobranca, Lembretes, LembretesDaCobranca, TipoDeLembrete } from '../api/financeiroTipos';
 import { hojeEmBrasilia } from './financeiro';
 import { dataParaTela } from './formatos';
+import { linkDoWhatsApp as linkDoWhatsAppDoTelefone, numeroDoWhatsApp as numeroDoWhatsAppDoTelefone } from './telefone';
 
 /**
  * Lembretes de cobrança: a configuração do Financeiro (dias antes, no dia, dias depois e o cartão Atraso; mesmos limites da API), os textos
@@ -164,23 +165,12 @@ export function situacaoDoLembrete(l: LembreteDaCobranca): { selo: string; tom: 
   }
 }
 
-/**
- * O número no formato do `wa.me` (só dígitos, com o 55 do Brasil). Aceita o telefone como a API grava, `(45) 99999-8888`,
- * ou já com +55. Fora de 10 ou 11 dígitos (sem o 55) = `null`: não há o que abrir.
- */
-export function numeroDoWhatsApp(telefone: string | null | undefined): string | null {
-  if (!telefone) return null;
-  let digitos = telefone.replace(/\D/g, '');
-  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith('55')) digitos = digitos.slice(2);
-  if (digitos.length !== 10 && digitos.length !== 11) return null;
-  return `55${digitos}`;
-}
+/** O número no formato do `wa.me` (só dígitos): a regra única de `dominio/telefone` (Brasil com o 55, outro país com o DDI). */
+export const numeroDoWhatsApp = (telefone: string | null | undefined): string | null => numeroDoWhatsAppDoTelefone(telefone);
 
-/** `https://wa.me/55...?text=...`, aberto fora do app (sem token). `null` sem número válido ou sem mensagem. */
+/** `https://wa.me/<número>?text=...`, aberto fora do app (sem token). `null` sem número válido ou sem mensagem. */
 export function linkDoWhatsApp(telefone: string | null | undefined, mensagem: string | null | undefined): string | null {
-  const numero = numeroDoWhatsApp(telefone);
-  if (!numero || !mensagem || !mensagem.trim()) return null;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`;
+  return mensagem?.trim() ? linkDoWhatsAppDoTelefone(telefone, mensagem) : null;
 }
 
 export const MOTIVO_SEM_TELEFONE = 'O aluno não tem telefone no cadastro.';

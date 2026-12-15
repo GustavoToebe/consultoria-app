@@ -138,6 +138,16 @@ describe('tagsDeLayout', () => {
     expect(montarLinkWaMe('41999998888', '🎉')).toBeNull();
   });
 
+  it('montarLinkWaMe não põe 55 na frente de número de outro país (revisão de 15/12)', () => {
+    const link = (t: string) => montarLinkWaMe(t, 'Oi!');
+    const com = (n: string) => `https://wa.me/${n}?text=${encodeURIComponent('Oi!')}`;
+    expect(link('+598 91234567')).toBe(com('59891234567'));
+    expect(link('+56 9 1234 5678')).toBe(com('56912345678'));
+    expect(link('+1 202 555 0100')).toBe(com('12025550100'));
+    expect(link('+7 916 123 4567')).toBe(com('79161234567'));
+    expect(link('+55 41 99999-8888')).toBe(com('5541999998888'));
+  });
+
   it('montarLinkWaMe tira a vírgula que sobra quando a tag do nome vem vazia', () => {
     const texto = (link: string | null) => decodeURIComponent(link!.split('?text=')[1]);
     expect(texto(montarLinkWaMe('41999998888', renderizarTags('Feliz aniversário, #PESSOA.PRIMEIRO_NOME#! Tudo de bom.', { '#PESSOA.PRIMEIRO_NOME#': '' }))))

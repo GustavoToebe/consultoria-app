@@ -90,7 +90,10 @@ public final class ChavePix {
             return null;
         }
         try {
-            Formatos.telefone(v);
+            String formatado = Formatos.telefone(v);
+            if (formatado == null || formatado.startsWith("+")) {
+                return null; // chave Pix de telefone é só do Brasil
+            }
         } catch (BadRequestException e) {
             return null;
         }

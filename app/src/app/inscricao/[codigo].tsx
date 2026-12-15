@@ -60,6 +60,7 @@ import { Botao } from '../../ui/Botao';
 import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { OPCOES_DE_SEXO } from '../../dominio/sexo';
 import { Campo } from '../../ui/Campo';
+import { CampoDeTelefone } from '../../ui/CampoDeTelefone';
 import { Escolha } from '../../ui/Escolha';
 import { Carregando, MensagemErro } from '../../ui/Estados';
 import { codigoApi, errosPorCampo, focarPrimeiroComErro, textoDoErro } from '../../ui/erros';
@@ -379,9 +380,8 @@ export default function Inscricao() {
       chave: 'contato', titulo: duasPartes ? undefined : PARTES[0], conteudo: <>
         <Campo ref={refNome} rotulo="Nome" valor={dados.nome} aoMudar={mudar('nome')} erro={campos.nome} maxLength={LIMITES_INSCRICAO.nome}
           autoComplete="name" textContentType="name" />
-        <Campo ref={refWhatsapp} rotulo="WhatsApp com DDD" valor={dados.whatsapp} aoMudar={mudar('whatsapp')} erro={campos.whatsapp}
-          keyboardType="phone-pad" inputMode="tel" autoComplete="tel-national" textContentType="telephoneNumber" maxLength={20}
-          placeholder="DDD + número" />
+        <CampoDeTelefone ref={refWhatsapp} rotulo="WhatsApp com DDD" rotuloDoPais="País do WhatsApp" valor={dados.whatsapp} aoMudar={mudar('whatsapp')}
+          erro={campos.whatsapp} autoComplete="tel-national" textContentType="telephoneNumber" placeholder="DDD + número" />
         {/* A Ficha rápida pede o e-mail (`emailObrigatorio`, D2 de 04/12): o aluno já nasce com o acesso ao app por código. */}
         {mostra('EMAIL') ? <Campo ref={refEmail} rotulo={emailObrigatorio ? 'E-mail' : 'E-mail (opcional)'} valor={dados.email} aoMudar={mudar('email')} erro={campos.email}
           autoCapitalize="none" autoCorrect={false} spellCheck={false} keyboardType="email-address" inputMode="email" autoComplete="email"
