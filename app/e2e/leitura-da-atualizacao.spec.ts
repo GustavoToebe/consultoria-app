@@ -92,8 +92,10 @@ async function tema(page: Page, usuarioId: string, escuro: boolean) {
 }
 
 /** O que as duas leituras (aluno e treinador) precisam mostrar, nas duas larguras. */
-async function conferirLeitura(page: Page, largura: number) {
-  const linha = (rotulo: string) => page.getByRole('listitem').filter({ has: page.getByText(rotulo, { exact: true }) });
+async function conferirLeitura(page: Page, largura: number, quem: 'aluno' | 'treinador' = 'aluno') {
+  // O treinador lê em cartões (`treinador/revisao/RespostasDaRevisao`, lote 2 de 15/12): um grupo com o nome da pergunta.
+  const linha = (rotulo: string) => quem === 'treinador' ? page.getByRole('group', { name: rotulo, exact: true })
+    : page.getByRole('listitem').filter({ has: page.getByText(rotulo, { exact: true }) });
   await expect(page.getByText('Não respondeu', { exact: true })).toBeVisible();
   // Nota: "4/10" sem escala (0 a 10); a de 1 a 5 diz a escala embaixo.
   await expect(linha('Como está sua energia?').getByText('4/10', { exact: true })).toBeVisible();
@@ -125,10 +127,11 @@ async function conferirLeitura(page: Page, largura: number) {
   await expect(page.getByText('Aceito: “Li e concordo.”', { exact: true })).toBeVisible();
   await expect(linha('Pergunta de uma versão nova').getByText('Atualize o app para ver esta resposta.', { exact: true })).toBeVisible();
   // Cartão a partir de 760 px: pergunta à esquerda (até 320) e resposta à direita, pelo topo; abaixo, resposta embaixo.
+  // No treinador a pergunta fica sempre em cima da resposta, no cartão dela.
   const cartao = await page.getByTestId('cartao').filter({ has: page.getByText('Como está sua energia?', { exact: true }) }).boundingBox();
   const rotulo = await linha('Como está sua energia?').getByText('Como está sua energia?', { exact: true }).boundingBox();
   const valor = await linha('Como está sua energia?').getByText('4/10', { exact: true }).boundingBox();
-  if ((cartao?.width ?? 0) >= 760) {
+  if (quem === 'aluno' && (cartao?.width ?? 0) >= 760) {
     expect(Math.abs((valor?.y ?? 0) - (rotulo?.y ?? 0))).toBeLessThan(12);
     expect((valor?.x ?? 0) - (rotulo?.x ?? 0)).toBeLessThanOrEqual(320 + 16 + 1);
   } else expect(valor?.y ?? 0).toBeGreaterThan((rotulo?.y ?? 0) + (rotulo?.height ?? 0) - 1);
@@ -151,8 +154,8 @@ for (const largura of [390, 1280, 1920]) {
       await expect(page.getByText('Como está sua energia?', { exact: true })).toBeVisible();
       await page.waitForTimeout(400);
       await capturar(page, `treinador-${largura}-${nomeDoTema}`);
-      const cartao = await conferirLeitura(page, largura);
-      // Em 1920 a coluna das respostas do treinador passa de 760: o arranjo lado a lado é conferido de fato.
+      const cartao = await conferirLeitura(page, largura, 'treinador');
+      // Em 1920 a coluna das respostas do treinador passa de 760: os cartões das respostas ficam lado a lado.
       if (largura === 1920) expect(cartao).toBeGreaterThanOrEqual(760);
       expect(errosDaPagina).toEqual([]);
     });

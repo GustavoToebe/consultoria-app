@@ -427,8 +427,8 @@ for (const largura of [390, 1280]) {
       const { naoTratadas, errosDaPagina } = await abrir(page, largura, 900, { escuro, atual, historico: [atual, ANTERIOR], extra: {
         'GET /atualizacoes/{id}/fotos/{fotoId}': (_p, route) => route.fulfill({ status: 200, contentType: 'image/jpeg', body: JPEG }),
       } });
-      // O cartão da seção (o Resumo também mostra as fotos): o da pergunta Sim/Não, que só a leitura tem.
-      const secao = page.getByTestId('cartao').filter({ has: page.getByText('Teve algum exercício que substituiu por não ter o maquinário?', { exact: true }) });
+      // O cartão da seção: o da pergunta Sim/Não, que só a leitura tem (as fotos ficam só no Resumo desde o lote 2 de 15/12).
+      const secao = page.getByTestId('cartao').filter({ has: page.getByText('Teve algum exercício que substituiu por não ter o maquinário?', { exact: true }) }).last();
       await expect(secao.getByText('Sim', { exact: true })).toBeVisible();
       // Um item por bloco: o nome e, embaixo, o rótulo do motivo da pergunta com o motivo; só leitura.
       for (const [nome, motivo] of [['Supino reto', 'Supino com halteres.'], ['Agachamento livre', 'Leg press.']]) {
@@ -436,10 +436,14 @@ for (const largura of [390, 1280]) {
         await expect(secao.getByText(`O que usou no lugar? ${motivo}`, { exact: true })).toBeVisible();
       }
       // Sem motivo na pergunta, só o nome (a busca fica na linha da leitura: o item pode aparecer em outro bloco).
-      await expect(page.getByLabel('Quer trocar algum alimento?:').getByText('Batata-doce', { exact: true })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Quer trocar algum alimento?', exact: true }).getByText('Batata-doce', { exact: true })).toBeVisible();
       await expect(secao.getByRole('textbox')).toHaveCount(0);
-      await expect(secao.getByText('Foto do aparelho que você usou', { exact: true })).toBeVisible();
-      await expect(secao.getByRole('img')).toHaveCount(2);
+      // As fotos uma vez só: na seção, o link para o Resumo; lá, as duas fotos no grupo da pergunta.
+      await expect(page.getByRole('group', { name: 'Foto do aparelho que você usou', exact: true }).getByRole('link')).toHaveText('Ver nas fotos ↑');
+      await expect(secao.getByRole('img')).toHaveCount(0);
+      const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) }).first();
+      await expect(resumo.getByText('Foto do aparelho que você usou', { exact: true })).toBeVisible();
+      await expect(resumo.getByRole('img', { name: /Foto/ })).toHaveCount(2);
       await secao.scrollIntoViewIfNeeded();
       await page.waitForTimeout(300);
       await capturar(page, `revisao-${largura}-${tema}-itens-do-plano`);
