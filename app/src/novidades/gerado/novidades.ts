@@ -123,6 +123,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-escolher-alimento-com-filtros",
+    "data": "2026-12-14",
+    "titulo": "Escolher alimento com filtros, origem e a quantidade sugerida na lista",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Dieta",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Adicionar, trocar e escolher substituto na dieta usam a mesma janela do Escolher exercício: busca, filtros com contagem e a origem de cada alimento.",
+    "corpo": "No editor de dieta, **Adicionar alimento**, **Trocar alimento** e **Adicionar substituto** abrem a mesma janela do Escolher exercício.\n\n- Cada alimento mostra o ícone do grupo, a kcal e os macros numa linha e de onde veio (TACO, consultoria...), para separar os quase iguais.\n- Os filtros ficam ao lado da lista, com a contagem: grupo, origem, macro predominante, medida caseira e fibra.\n- Ao trocar ou escolher substituto, a lista já abre filtrada pelo macro que mais pesa no alimento atual; dá para tirar o filtro.\n- No substituto, a quantidade sugerida aparece em cada linha, e dá para ordenar pelo mais parecido com o atual.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-instalar-o-app-e-aviso-de-versao",
     "data": "2026-12-14",
     "titulo": "Instale o app pelo navegador e saiba quando há versão nova",
@@ -218,6 +234,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-ver-como-igual-ao-celular",
+    "data": "2026-12-14",
+    "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.",
+    "corpo": "A prévia passou a usar as telas do próprio aluno.\n\n- Treino: a lista das divisões, o dia (com \"Começar treino\", equipamentos e outras datas) e cada exercício, com \"Próximo\" e \"Lista do dia\".\n- Dieta: a água de hoje, as orientações, a lista de compras e as refeições.\n- O que registra alguma coisa (marcar série, copo de água, descanso, concluir o treino) aparece desabilitado e diz por quê. Dá para andar entre as telas à vontade.",
     "prs": []
   },
   {

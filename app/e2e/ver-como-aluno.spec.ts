@@ -119,10 +119,10 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await folha.getByRole('button', { name: /^Aumentar/ }).first().click();
       await page.screenshot({ path: testInfo.outputPath(`treino-exercicio-${largura}-${tema}.png`) });
 
-      // Voltar percorre o mesmo caminho, sem sair da folha.
-      await folha.getByRole('button', { name: 'Voltar para lista do dia' }).click();
+      // Voltar (a seta do topo, como no celular do aluno) percorre o mesmo caminho, sem sair da folha.
+      await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
       await expect(folha.getByText('1 exercício programado')).toBeVisible();
-      await folha.getByRole('button', { name: 'Voltar para divisões da semana' }).click();
+      await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
       await expect(folha.getByText('Divisões da semana', { exact: true })).toBeVisible();
 
       await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
@@ -266,9 +266,9 @@ for (const largura of [390, 1280]) {
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await expect(folha.getByText('1 exercício programado')).toBeVisible();
     await expect(folha.getByText('Divisões da semana', { exact: true })).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Voltar para divisões da semana' })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
     await folha.getByRole('link', { name: /Remada fictícia/ }).click();
-    await folha.getByRole('button', { name: 'Voltar para lista do dia' }).click();
+    await folha.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(folha.getByText('1 exercício programado')).toBeVisible();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     expect(escritas).toEqual([]);
@@ -282,8 +282,12 @@ for (const largura of [390, 1280]) {
     const { escritas } = gravarEscritas(page);
     await page.getByRole('button', { name: 'Ver como o aluno', exact: true }).click();
     const folha = page.getByRole('dialog', { name: 'Ver como o aluno' });
-    await expect(folha.getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
-    await expect(folha.getByRole('button', { name: /^Voltar para/ })).toHaveCount(0);
+    // A explicação mora no ⓘ do título (14/12, lote 5A), como nas outras telas da prévia.
+    const sobre = folha.getByRole('button', { name: 'Sobre esta tela' });
+    await sobre.click();
+    await expect(folha.getByRole('dialog', { name: 'Sobre esta tela' }).getByText('As séries desta receita num exercício, como o aluno as vê.')).toBeVisible();
+    await sobre.click();
+    await expect(folha.getByRole('button', { name: 'Voltar', exact: true })).toHaveCount(0);
     const marcas = folha.getByRole('checkbox');
     await expect(marcas).toHaveCount(2);
     await expect(marcas.first()).toBeDisabled();
