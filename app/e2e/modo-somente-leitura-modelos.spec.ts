@@ -37,7 +37,12 @@ async function semEscrita(page: Page) {
   await expect(page.getByRole('button', { name: /^PDF/ })).toHaveCount(0);
 }
 
-const cartaoDoExercicio = (page: Page, nome: string) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: nome, exact: true }) });
+/** O exercício na estrutura do editor (14/12): na lista empilhada abre pelo "Ver <nome>"; em duas colunas, o 1º já está no centro. */
+async function abrirExercicio(page: Page, nome: string) {
+  const ver = page.getByRole('button', { name: `Ver ${nome}`, exact: true });
+  if (await ver.count()) await ver.click();
+  await expect(page.getByText(nome, { exact: true }).first()).toBeVisible();
+}
 
 for (const largura of [390, 1280]) {
   test.describe(`visualização do modelo em ${largura}px`, () => {
@@ -48,16 +53,16 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('link', { name: 'Planejamento' }).first()).toBeVisible();
       // A descrição da folha do modelo e o cartão do plano sem a linha do período (modelo não tem).
       await expect(page.getByText('Modelo fictício do teste-guarda.', { exact: true })).toBeVisible();
-      await expect(page.getByText('Metodologia de teste', { exact: true })).toBeVisible();
+      // A Configuração do plano abre recolhida, com a metodologia no resumo.
+      await expect(page.getByText(/Metodologia: Metodologia de teste/)).toBeVisible();
       await expect(page.getByText('Período', { exact: true })).toHaveCount(0);
       await expect(page.getByRole('tab', { name: /Peito e tríceps/ })).toHaveAttribute('aria-selected', 'true');
-      const supino = cartaoDoExercicio(page, 'Supino reto com barra');
-      await expect(supino.getByText(/^Peito · /)).toBeVisible();
-      const ws = supino.getByRole('button', { name: /^Série 2 · WS/ });
-      await ws.click();
-      await expect(supino.getByRole('region', { name: /^Série 2/ }).getByText(/\b1 RIR\b/)).toBeVisible();
+      await abrirExercicio(page, 'Supino reto com barra');
+      await expect(page.getByText(/· Peito · /).first()).toBeVisible();
+      await page.getByRole('button', { name: /^Série 2 · WS/ }).click();
+      await expect(page.getByTestId('serie-aberta-leitura').getByRole('group', { name: 'Esforço' }).getByText(/\b1 RIR\b/)).toBeVisible();
       await page.getByRole('tab', { name: /Costas e bíceps/ }).click();
-      await expect(page.getByRole('heading', { name: 'Remada curvada', exact: true })).toBeVisible();
+      await expect(page.getByText('Remada curvada', { exact: true }).first()).toBeVisible();
 
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0);
       await semEscrita(page);
@@ -73,7 +78,7 @@ for (const largura of [390, 1280]) {
 
     test('semana de treino, quem edita: o mesmo selo; recarregar fica na visualização e "Editar" leva ao …/editar', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, EDITA, MODELO.PLANO_TREINO);
-      await expect(page.getByRole('heading', { name: 'Supino reto com barra', exact: true })).toBeVisible();
+      await expect(page.getByText('Supino reto com barra', { exact: true }).first()).toBeVisible();
       await page.reload();
       await expect(page.getByText('Somente leitura', { exact: true })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`/treinador/planejamento/modelo/${MODELO.PLANO_TREINO.id}$`));
@@ -87,7 +92,7 @@ for (const largura of [390, 1280]) {
     test('dia de treino: a sessão sem as abas, e "Editar" para quem edita', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, EDITA, MODELO.SESSAO_TREINO);
       await expect(page.getByRole('tab')).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Supino reto com barra', exact: true })).toBeVisible();
+      await expect(page.getByText('Supino reto com barra', { exact: true }).first()).toBeVisible();
       await expect(page.getByRole('button', { name: 'Editar', exact: true })).toBeVisible();
       await semEscrita(page);
       expect(escritas(pedidos)).toEqual([]);

@@ -16,8 +16,9 @@ interface Props {
   /** Semanas com problema da validação (índices). */
   comErro: ReadonlySet<number>;
   aoAbrir: (semana: number) => void;
-  aoAdicionar: () => void;
-  aoRemover: (semana: number) => void;
+  /** Sem os dois (a visualização, 14/12): só as abas para trocar de semana, sem adicionar nem remover. */
+  aoAdicionar?: () => void;
+  aoRemover?: (semana: number) => void;
 }
 
 /**
@@ -28,25 +29,25 @@ interface Props {
 export function AbasDeSemanaDoTreino({ quantas, aberta, comErro, aoAbrir, aoAdicionar, aoRemover }: Props) {
   const [removendo, setRemovendo] = useState(false);
   const noLimite = quantas >= MAXIMO_DE_SEMANAS;
-  const adicionar = (
+  const adicionar = !aoAdicionar ? null : (
     <Botao rotulo="Adicionar semana" tipo="secundario" Icone={Plus} tamanho="pequeno" aoTocar={aoAdicionar}
       desabilitado={noLimite} motivo={noLimite ? `No máximo ${MAXIMO_DE_SEMANAS} semanas.` : undefined} />
   );
-  if (quantas <= 1) return <View style={estilos.sozinho}>{adicionar}</View>;
+  if (quantas <= 1) return adicionar ? <View style={estilos.sozinho}>{adicionar}</View> : null;
   return (
     <View style={estilos.grupo}>
-      <Abas ativa={String(aberta)} aoMudar={(v) => aoAbrir(Number(v))} depois={adicionar}
+      <Abas ativa={String(aberta)} aoMudar={(v) => aoAbrir(Number(v))} depois={adicionar ?? undefined}
         abas={Array.from({ length: quantas }, (_, i) => ({
           valor: String(i), rotulo: rotuloDaSemana(i), problema: comErro.has(i) ? ('perigo' as const) : undefined,
         }))} />
-      <View style={estilos.sozinho}>
+      {aoRemover ? <View style={estilos.sozinho}>
         <Botao rotulo={`Remover ${rotuloDaSemana(aberta).toLowerCase()}`} tipo="perigo" Icone={Trash2} tamanho="pequeno"
           aoTocar={() => setRemovendo(true)} />
-      </View>
+      </View> : null}
       <PainelConfirmacao visivel={removendo} titulo={`Remover a ${rotuloDaSemana(aberta)}?`}
         mensagem="As sessões desta semana saem do rascunho; o aluno só vê a mudança quando você publicar. Dá para desfazer logo depois."
         rotuloConfirmar="Remover semana" perigo
-        aoConfirmar={() => { setRemovendo(false); aoRemover(aberta); }} aoCancelar={() => setRemovendo(false)} />
+        aoConfirmar={() => { setRemovendo(false); aoRemover?.(aberta); }} aoCancelar={() => setRemovendo(false)} />
     </View>
   );
 }

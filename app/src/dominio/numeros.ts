@@ -11,9 +11,47 @@ const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 's
 /** Marca do mês corrente, que ainda não terminou. */
 export const MARCA_PARCIAL = 'até hoje';
 
-/** Explicações da tela, em linguagem simples. */
-export const REGRA_ALUNOS_ATIVOS = 'Alunos ativos no fim do mês: quem já estava cadastrado e não tinha sido inativado até o último dia do mês.';
-export const REGRA_ATUALIZACOES = 'Atualização no prazo: enviada até a data limite. Atrasada: enviada depois dela ou ainda não enviada com a data já vencida.';
+/**
+ * Explicações da tela, em linguagem simples: cada uma é um termo e o que ele conta. O glossário "Como contamos" mostra os
+ * itens (termo em negrito); as frases `REGRA_*` (o ⓘ dos cartões e das tabelas) são os mesmos itens juntos, palavra por
+ * palavra (14/12).
+ */
+export const DEFINICOES_DOS_NUMEROS = [
+  { termo: 'Alunos ativos no fim do mês', explicacao: 'quem já estava cadastrado e não tinha sido inativado até o último dia do mês.' },
+  { termo: 'Atualização no prazo', explicacao: 'enviada até a data limite.' },
+  { termo: 'Atrasada', explicacao: 'enviada depois dela ou ainda não enviada com a data já vencida.' },
+  {
+    termo: 'Equipe',
+    explicacao: 'situação de hoje. Alunos ativos de cada membro como responsável, com o limite ao lado; "Sem responsável" junta quem não tem responsável ou tem um que não é mais membro ativo.',
+  },
+  { termo: 'Na equipe, atrasadas', explicacao: 'ainda não enviadas, com a data limite vencida, nos últimos 6 meses.' },
+  { termo: 'Para revisar', explicacao: 'enviadas e ainda não revisadas, de qualquer data.' },
+] as const;
+
+export type TermoDosNumeros = (typeof DEFINICOES_DOS_NUMEROS)[number]['termo'];
+
+/** "Termo: explicação", o texto de um item como ele sempre foi escrito. */
+export function fraseDoTermo(termo: TermoDosNumeros): string {
+  const d = DEFINICOES_DOS_NUMEROS.find((x) => x.termo === termo)!;
+  return `${d.termo}: ${d.explicacao}`;
+}
+
+/** Os termos da parte dos meses e os da equipe (o glossário mostra só os da parte que a tela tem). */
+export const TERMOS_DOS_MESES: readonly TermoDosNumeros[] = ['Alunos ativos no fim do mês', 'Atualização no prazo', 'Atrasada'];
+export const TERMOS_DA_EQUIPE: readonly TermoDosNumeros[] = ['Equipe', 'Na equipe, atrasadas', 'Para revisar'];
+
+export const REGRA_ALUNOS_ATIVOS = fraseDoTermo('Alunos ativos no fim do mês');
+export const REGRA_ATUALIZACOES = `${fraseDoTermo('Atualização no prazo')} ${fraseDoTermo('Atrasada')}`;
+
+/**
+ * Meses sem dado no começo da série (14/12): os anteriores ao primeiro mês com algum número (nenhum dos três campos). A tela
+ * os recolhe em "Mostrar meses sem dados (N)"; no meio do histórico o "—" continua (sem dado no mês, não é zero). Sem nenhum
+ * mês com dado, 0 (a tabela fica inteira). `meses` do mais antigo ao mais recente, como a API manda.
+ */
+export function mesesSemDadoNoInicio(meses: readonly MesDeNumeros[]): number {
+  const primeiro = meses.findIndex((m) => valor(m.alunosAtivos) !== null || valor(m.atualizacoesNoPrazo) !== null || valor(m.atualizacoesAtrasadas) !== null);
+  return primeiro < 0 ? 0 : primeiro;
+}
 
 /** Só número finito conta como dado; qualquer outra coisa (nulo, ausente, texto) é "sem dado". */
 function valor(v: number | null | undefined): number | null {
@@ -78,10 +116,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
 /* ---------- Tabela da equipe (supervisão, D1, D16 e D17) ---------- */
 
 /** Explicações da tabela da equipe: é a situação de hoje, não a dos 6 meses. */
-export const REGRA_DA_EQUIPE = 'Equipe: situação de hoje. Alunos ativos de cada membro como responsável, com o limite ao lado; '
-  + '"Sem responsável" junta quem não tem responsável ou tem um que não é mais membro ativo.';
-export const REGRA_DA_EQUIPE_ATUALIZACOES = 'Na equipe, atrasadas: ainda não enviadas, com a data limite vencida, nos últimos 6 meses. '
-  + 'Para revisar: enviadas e ainda não revisadas, de qualquer data.';
+export const REGRA_DA_EQUIPE = fraseDoTermo('Equipe');
+export const REGRA_DA_EQUIPE_ATUALIZACOES = `${fraseDoTermo('Na equipe, atrasadas')} ${fraseDoTermo('Para revisar')}`;
 
 /** Rótulo da linha que junta os alunos sem responsável. */
 export const SEM_RESPONSAVEL = 'Sem responsável';

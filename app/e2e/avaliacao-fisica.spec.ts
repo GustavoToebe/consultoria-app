@@ -156,7 +156,8 @@ for (const largura of LARGURAS) {
     await expect(page.getByText('−3,0 cm', { exact: true })).toBeVisible();
     await expect(page.getByText('desde 01/07', { exact: true })).toBeVisible();
     expect(await desenhoDoGrafico(page, /^Gráfico de Cintura com 2 datas\. Escala vertical: \d+ a \d+ cm/)).toMatchObject({ pontos: 2, comLinha: true, series: 1 });
-    await expect(page.getByText(/^Escala vertical: \d+ a \d+ cm, não começa em zero\.$/)).toBeVisible();
+    // 14/12 (texto A): a linha "Escala vertical" saiu da tela (o eixo já mostra); fica só no nome do gráfico.
+    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
 
     // Quadril: só a data medida vira ponto; a outra aparece com "—" na lista.
     await escolherMedida(page, 'Quadril');
@@ -175,7 +176,7 @@ for (const largura of LARGURAS) {
     await page.setViewportSize({ width: largura, height: 900 });
     const { errosDaPagina } = await fichaDoTreinador(page, TRES);
     await expect(page.getByRole('button', { name: 'Medida: Braço direito. Escolher.' })).toBeVisible();
-    const par = page.getByRole('switch', { name: 'Braço direito e braço esquerdo juntos' });
+    const par = page.getByRole('switch', { name: 'Direito e esquerdo juntos' });
     await expect(par).toBeChecked();
     // Duas séries (contínua e tracejada), a legenda em texto e a lista com os dois lados.
     const desenho = await desenhoDoGrafico(page, /^Gráfico de Braço direito \(3 datas\) e braço esquerdo \(3 datas\)\./);
@@ -249,9 +250,9 @@ for (const largura of LARGURAS) {
       await expect(tabela.getByText('Tronco (cm)', { exact: true })).toBeVisible();
       await expect(tabela.getByText(/\d cm$/)).toHaveCount(0);
     } else {
-      // Celular: um cartão por avaliação, medidas em grade, sem rolagem lateral.
-      await expect(page.getByRole('list', { name: 'Histórico de avaliações' })).toBeVisible();
-      await expect(page.getByRole('table', { name: 'Histórico de avaliações' })).toHaveCount(0);
+      // Celular (14/12, texto A): a mesma tabela, rolando na horizontal por dentro (a página não rola de lado).
+      await expect(page.getByRole('table', { name: 'Histórico de avaliações' })).toBeVisible();
+      await expect(page.getByTestId('historico-rolagem')).toBeVisible();
     }
     expect(await semRolagemLateral(page)).toBe(true);
     await expect(page.getByText(/gordura|melhorou|piorou|progresso|assimetria/i)).toHaveCount(0);
@@ -813,3 +814,116 @@ for (const largura of LARGURAS) {
     expect(errosDaPagina).toEqual([]);
   });
 }
+
+/** 14/12 (texto A): alinhamento e espaços do cartão na ficha. Só visual: os mesmos dados de sempre. */
+test.describe('avaliação física na ficha: topo, gráfico, tabela das datas e histórico (14/12)', () => {
+  /** Direito = esquerdo nas duas datas; observação na mais recente. */
+  const IGUAIS = [
+    comMedidas('i2', '2026-11-01', { bracoDireito: 35, bracoEsquerdo: 35, cintura: 88 }, 80, 'Medida em jejum.'),
+    comMedidas('i1', '2026-09-01', { bracoDireito: 34, bracoEsquerdo: 34, cintura: 90 }, null, 'Primeira.'),
+  ];
+  const MUITAS = Array.from({ length: 14 }, (_, i) => comMedidas(`m${i}`, `2026-${String(11 - Math.floor(i / 2)).padStart(2, '0')}-${i % 2 ? '01' : '15'}`,
+    { bracoDireito: 34 + i * 0.1, bracoEsquerdo: 34.2 + i * 0.1 }, 80));
+  const caixa = async (l: import('@playwright/test').Locator) => {
+    const b = await l.boundingBox();
+    if (!b) throw new Error('sem caixa');
+    return b;
+  };
+  const meio = (b: { y: number; height: number }) => b.y + b.height / 2;
+
+  test('topo numa linha: Medida e interruptor à esquerda, os dois mini cartões à direita', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    const { errosDaPagina } = await fichaDoTreinador(page, TRES);
+    const medida = await caixa(page.getByRole('button', { name: /^Medida: / }));
+    const cartoes = page.getByTestId('resumo-da-medida');
+    await expect(cartoes).toHaveCount(2);
+    for (const i of [0, 1]) {
+      const c = await caixa(cartoes.nth(i));
+      expect(c.y).toBeLessThan(medida.y + medida.height);
+      expect(c.x).toBeGreaterThan(medida.x + medida.width);
+    }
+    await expect(cartoes.first().getByText('Última medida', { exact: true })).toBeVisible();
+    await expect(page.getByRole('switch', { name: 'Direito e esquerdo juntos' })).toBeChecked();
+    await expect(page.getByRole('button', { name: 'Sobre direito e esquerdo juntos' })).toBeVisible();
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test('legenda no canto superior direito do gráfico, sem a linha da escala, e o selo "iguais" só quando direito = esquerdo', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await fichaDoTreinador(page, TRES);
+    const grafico = await caixa(page.getByRole('img', { name: /^Gráfico de Braço direito/ }));
+    const legenda = page.getByTestId('legenda-do-grafico');
+    const l = await caixa(legenda);
+    expect(l.y + l.height).toBeLessThanOrEqual(grafico.y + 2);
+    expect(Math.abs(l.x + l.width - (grafico.x + grafico.width))).toBeLessThanOrEqual(2);
+    await expect(legenda.getByText('Braço esquerdo', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Escala vertical: /)).toHaveCount(0);
+    await expect(page.getByText('Direito e esquerdo iguais em todas as avaliações')).toHaveCount(0);
+
+    await page.goto('about:blank');
+    await fichaDoTreinador(page, IGUAIS);
+    await expect(page.getByTestId('legenda-do-grafico').getByText('Direito e esquerdo iguais em todas as avaliações')).toBeVisible();
+  });
+
+  test('tabela das datas na altura do gráfico, rolando por dentro, com "Comparar" no cabeçalho', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await fichaDoTreinador(page, MUITAS);
+    const coluna = await caixa(page.getByTestId('coluna-do-grafico'));
+    const tabela = page.getByRole('table', { name: 'Braço direito e braço esquerdo por data' });
+    const t = await caixa(tabela);
+    expect(Math.abs(t.y - coluna.y)).toBeLessThanOrEqual(2);
+    expect(Math.abs(t.y + t.height - (coluna.y + coluna.height))).toBeLessThanOrEqual(2);
+    // Todas as 14 datas estão na tabela e ela rola por dentro, com a barra fina do app.
+    await expect(tabela.getByRole('row')).toHaveCount(15);
+    const rola = await tabela.locator('[data-rolagem-fina]').evaluate((el) => el.scrollHeight > el.clientHeight + 1);
+    expect(rola).toBe(true);
+    await expect(page.getByRole('button', { name: /^Mostrar todas as datas/ })).toHaveCount(0);
+    const comparar = await caixa(botaoComparar(page));
+    expect(comparar.y - t.y).toBeLessThan(48);
+    expect(comparar.x + comparar.width).toBeLessThanOrEqual(t.x + t.width + 1);
+    expect(comparar.x).toBeGreaterThan(t.x + t.width / 2);
+    await expect(botaoComparar(page)).toHaveCount(1);
+  });
+
+  test('histórico: data, "Mais recente" e ⓘ na mesma linha, ⓘ na mesma posição em todas, e peso vazio com um traço só', async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1000 });
+    await fichaDoTreinador(page, IGUAIS);
+    const historico = page.getByRole('table', { name: 'Histórico de avaliações' });
+    const data = await caixa(historico.getByText('01/11/2026', { exact: true }));
+    const selo = await caixa(historico.getByText('Mais recente', { exact: true }));
+    const dica1 = await caixa(page.getByRole('button', { name: 'Observação de 01/11/2026' }));
+    const dica2 = await caixa(page.getByRole('button', { name: 'Observação de 01/09/2026' }));
+    expect(Math.abs(meio(data) - meio(selo))).toBeLessThanOrEqual(2);
+    expect(Math.abs(meio(data) - meio(dica1))).toBeLessThanOrEqual(2);
+    expect(Math.abs(dica1.x - dica2.x)).toBeLessThanOrEqual(2);
+    // Sem observação, sem ⓘ.
+    await page.goto('about:blank');
+    await fichaDoTreinador(page, TRES);
+    await expect(page.getByRole('button', { name: 'Observação de 01/11/2026' })).toHaveCount(0);
+    const pesoVazio = page.getByRole('table', { name: 'Histórico de avaliações' }).getByLabel(/^Peso: não medido/);
+    await expect(pesoVazio).toHaveText('—');
+    // Ações (lápis e ⋯) centradas na vertical da linha.
+    const linha = await caixa(page.getByRole('table', { name: 'Histórico de avaliações' }).getByRole('row').nth(1));
+    const lapis = await caixa(page.getByRole('button', { name: 'Editar avaliação de 01/11/2026' }));
+    expect(Math.abs(meio(lapis) - meio(linha))).toBeLessThanOrEqual(2);
+  });
+
+  test('estreito: o topo empilha e o histórico rola na horizontal com a coluna Data fixa', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    const { errosDaPagina } = await fichaDoTreinador(page, TRES);
+    const medida = await caixa(page.getByRole('button', { name: /^Medida: / }));
+    const cartao = await caixa(page.getByTestId('resumo-da-medida').first());
+    expect(cartao.y).toBeGreaterThan(medida.y + medida.height);
+    const rolagem = page.getByTestId('historico-rolagem');
+    await rolagem.scrollIntoViewIfNeeded();
+    const historico = page.getByRole('table', { name: 'Histórico de avaliações' });
+    const antesData = await caixa(historico.getByText('01/11/2026', { exact: true }));
+    const antesValor = await caixa(historico.getByLabel(/^Panturrilha esquerda: /).first());
+    await rolagem.evaluate((el) => { el.scrollLeft = 300; });
+    await expect.poll(async () => (await caixa(historico.getByLabel(/^Panturrilha esquerda: /).first())).x).toBeLessThan(antesValor.x - 100);
+    const depoisData = await caixa(historico.getByText('01/11/2026', { exact: true }));
+    expect(Math.abs(depoisData.x - antesData.x)).toBeLessThanOrEqual(1);
+    expect(await semRolagemLateral(page)).toBe(true);
+    expect(errosDaPagina).toEqual([]);
+  });
+});

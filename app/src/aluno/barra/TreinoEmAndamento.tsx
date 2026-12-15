@@ -28,7 +28,7 @@ export interface ValorDoTreinoEmAndamento {
   publicarSerieEmFoco: (serie: SerieEmFoco | null) => void;
   /** Volta para a execução, no exercício em que o aluno estava (ou no primeiro por fazer). */
   voltarAoTreino: (exercicioUid: string | null) => void;
-  /** "Descartar treino": desmarca as séries do dia, apaga o início e as notas (ponte `descartarTreino`); devolve se descartou. */
+  /** "Descartar treino em andamento": tira só o andamento, as séries e as notas ficam (ponte `descartarAndamento`); devolve se descartou. */
   descartar: () => Promise<boolean>;
 }
 
@@ -45,7 +45,7 @@ export const useTreinoEmAndamentoAtual = () => useContext(Contexto);
  */
 export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode }) {
   const { retornoHabilitado } = useSessao();
-  const { pacote, registros, iniciosDoTreino, sessaoConcluidaDe, descartarTreino } = useAluno();
+  const { pacote, registros, iniciosDoTreino, sessaoConcluidaDe, descartarAndamento } = useAluno();
   const { avisar } = useAviso();
   const [atuais, setAtuais] = useState<Record<string, string>>({});
   const [publicada, setPublicada] = useState<SerieEmFoco | null>(null);
@@ -107,7 +107,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
     },
     descartar: async () => {
       if (!andamento) return false;
-      const r = await descartarTreino({ planoVersaoId: andamento.versaoId, sessaoUid: andamento.sessao.uid, data: andamento.data })
+      const r = await descartarAndamento({ planoVersaoId: andamento.versaoId, sessaoUid: andamento.sessao.uid, data: andamento.data })
         .catch(() => ({ ok: false as const, motivo: 'Não foi possível descartar o treino. Tente de novo.' }));
       if (!r.ok) {
         avisar(r.motivo, 'perigo');
@@ -116,7 +116,7 @@ export function ProvedorDoTreinoEmAndamento({ children }: { children: ReactNode 
       avisar('Treino descartado.');
       return true;
     },
-  }), [andamento, serieEmFoco, publicarSerieEmFoco, atuais, registros, marcarExercicio, descartarTreino, avisar]);
+  }), [andamento, serieEmFoco, publicarSerieEmFoco, atuais, registros, marcarExercicio, descartarAndamento, avisar]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 
