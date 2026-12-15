@@ -5,11 +5,14 @@ import { LARGURA_FOLHA_LARGA } from '../src/tema/tokens';
 import { fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, sessao, simularApi, TREINADOR } from './api-falsa';
 import { COBRANCA_ATRASADA, estadoFinanceiro, rotasDoFinanceiro, sessaoComFinanceiro } from './financeiro-falso';
+import { modalDaCobranca } from './modal-da-cobranca';
 
 /**
  * Preferência "Detalhes abrem" (Ajustes › Aparência): Na lateral (padrão, como antes) ou No centro, só no PC. No centro a
- * folha de detalhe é uma janela de `LARGURA_FOLHA_LARGA` centrada, com o véu; no celular nada muda. A cobrança, que já abria
- * no centro (600 px), passa a 800 px; os detalhes da Conta do aluno, que abriam na lateral (460 px), vão ao centro.
+ * folha de detalhe é uma janela de `LARGURA_FOLHA_LARGA` centrada, com o véu; no celular nada muda. Os detalhes da Conta do
+ * aluno, que abriam na lateral (460 px), vão ao centro. A cobrança virou o modal único (D18, 14/12): largura própria
+ * (`LARGURA_DO_MODAL_DA_COBRANCA`) centrada no PC e tela inteira no celular, com qualquer escolha, e sem o painel fixo da
+ * tela ultralarga.
  * Relógio fixo em 19/10/2026; só dados fictícios, API simulada.
  */
 
@@ -18,6 +21,8 @@ const COBRANCA: CobrancaResponse = {
   vencimento: '2026-10-26', vencida: false, diasDeAtraso: null,
 };
 const TRANSPARENTE = 'rgba(0, 0, 0, 0)';
+/** `LARGURA_DO_MODAL_DA_COBRANCA` (`ModalDaCobranca.tsx`); escrita aqui porque o componente puxa o React Native para o Playwright. */
+const LARGURA_DO_MODAL_DA_COBRANCA = 760;
 
 type Modo = 'LATERAL' | 'CENTRO' | null;
 
@@ -40,7 +45,7 @@ async function abrirCobranca(page: Page, largura: number, modo: Modo) {
   await page.goto('/treinador/financeiro?aba=cobrancas');
   const gatilho = page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' });
   await gatilho.click();
-  const folha = page.getByRole('dialog');
+  const folha = modalDaCobranca(page, 'Bruna Teste');
   await expect(folha.getByRole('link', { name: 'Abrir ficha de Bruna Teste' })).toBeVisible();
   return { ...api, folha, gatilho };
 }
@@ -89,23 +94,24 @@ test('Ajustes: "Detalhes abrem" nasce Na lateral, grava No centro no aparelho e 
   await expect(page.getByRole('radiogroup', { name: 'Detalhes abrem' }).getByRole('radio', { name: 'No centro' })).toHaveAttribute('aria-checked', 'true');
 });
 
-test('1280 px, cobrança: Na lateral (padrão) segue a folha central de 600 px, com véu', async ({ page }) => {
+test('1280 px, cobrança Na lateral (padrão): o modal central da cobrança, com véu', async ({ page }) => {
   const { folha } = await abrirCobranca(page, 1280, null);
   const antes = await caixa(folha);
-  expect(antes.largura).toBe(600);
-  expect(antes.x).toBe(340);
+  expect(antes.largura).toBe(LARGURA_DO_MODAL_DA_COBRANCA);
+  expect(antes.x).toBe((1280 - LARGURA_DO_MODAL_DA_COBRANCA) / 2);
   expect(await fundoDaCamada(folha)).not.toBe(TRANSPARENTE);
 });
 
-test('1280 px, cobrança No centro: 800 px, centrada, véu, rodapé à vista; Esc fecha e devolve o foco; o voltar também fecha', async ({ page }) => {
+test('1280 px, cobrança No centro: o mesmo modal (não segue a escolha), véu, ações à vista; Esc fecha e devolve o foco; o voltar também fecha', async ({ page }) => {
   const { folha, gatilho } = await abrirCobranca(page, 1280, 'CENTRO');
   const c = await caixa(folha);
-  expect(c.largura).toBe(LARGURA_FOLHA_LARGA);
-  expect(c.x).toBe((1280 - LARGURA_FOLHA_LARGA) / 2);
+  expect(c.largura).toBe(LARGURA_DO_MODAL_DA_COBRANCA);
+  expect(c.x).toBe((1280 - LARGURA_DO_MODAL_DA_COBRANCA) / 2);
   expect(c.altura).toBeLessThanOrEqual(Math.round(900 * 0.9) + 1);
   expect(await fundoDaCamada(folha)).not.toBe(TRANSPARENTE);
-  // As ações do rodapé numa linha só, dentro da janela.
-  const acoes = folha.getByRole('button', { name: /^(Cancelar cobrança|Renegociar|Registrar pagamento)$/ });
+  // D18: a barra de ações (sem rodapé fixo) numa linha só, dentro da janela.
+  const acoes = folha.getByRole('button', { name: /^(Registrar pagamento|Cobrar: escolher como|Mais ações da cobrança)$/ });
+  await expect(acoes).toHaveCount(3);
   const topos = new Set(await Promise.all((await acoes.all()).map(async (b) => Math.round((await b.boundingBox())!.y))));
   expect(topos.size).toBe(1);
   await expect(acoes.last()).toBeInViewport();
@@ -117,9 +123,9 @@ test('1280 px, cobrança No centro: 800 px, centrada, véu, rodapé à vista; Es
   await expect(gatilho).toBeFocused();
 
   await gatilho.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(folha).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(folha).toBeHidden();
   await expect(page).toHaveURL(/\/treinador\/financeiro\?aba=cobrancas/);
 });
 
@@ -142,7 +148,7 @@ test('1280 px, Meus dados: Na lateral encosta à direita com 460 px; No centro, 
   await expect(centro.gatilho).toBeFocused();
 });
 
-test('390 px com No centro gravado: nada muda, a cobrança e Meus dados são a folha de baixo na largura toda', async ({ page, context }) => {
+test('390 px com No centro gravado: nada muda, a cobrança (tela inteira) e Meus dados ocupam a largura toda', async ({ page, context }) => {
   const { folha } = await abrirCobranca(page, 390, 'CENTRO');
   const c = await caixa(folha);
   expect(c.x).toBe(0);
@@ -161,7 +167,7 @@ const capturar = (page: Page, nome: string) => process.env.CAPTURAS_DETALHES
   : Promise.resolve();
 
 for (const modo of [null, 'CENTRO'] as const) {
-  test(`3440 × 1440, menu aberto (ultralarga), ${modo ?? 'padrão'}: ${modo ? 'folha central de 800 px com véu, sem painel, e a tabela não encolhe' : 'painel fixo de 480 px, sem véu nem diálogo'}`, async ({ page }) => {
+  test(`3440 × 1440, menu aberto (ultralarga), ${modo ?? 'padrão'}: o modal central da cobrança com véu, sem painel fixo, e a tabela não encolhe`, async ({ page }) => {
     await page.setViewportSize({ width: 3440, height: 1440 });
     await fixarHoje(page);
     await page.addInitScript(() => { try { localStorage.removeItem('menu-lateral-recolhido'); } catch { /* */ } });
@@ -172,24 +178,16 @@ for (const modo of [null, 'CENTRO'] as const) {
     await expect(tabela).toBeVisible();
     const antes = Math.round((await tabela.boundingBox())!.width);
     await page.getByRole('button', { name: 'Abrir cobrança de Bruna Teste' }).click();
-    const painel = page.getByRole('region', { name: /^Cobrança de / });
-    if (modo === null) {
-      await expect(painel.getByRole('link', { name: 'Abrir ficha de Bruna Teste' })).toBeVisible();
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      expect(Math.round((await painel.boundingBox())!.width)).toBe(480);
-      expect(Math.round((await tabela.boundingBox())!.width)).toBeLessThan(antes - 400);
-      await capturar(page, 'cobranca-ultralarga-painel-padrao-escuro-3440');
-    } else {
-      const folha = page.getByRole('dialog');
-      await expect(folha.getByRole('link', { name: 'Abrir ficha de Bruna Teste' })).toBeVisible();
-      await expect(painel).toHaveCount(0);
-      const c = await caixa(folha);
-      expect(c.largura).toBe(LARGURA_FOLHA_LARGA);
-      expect(c.x).toBe((3440 - LARGURA_FOLHA_LARGA) / 2);
-      expect(await fundoDaCamada(folha)).not.toBe(TRANSPARENTE);
-      expect(Math.round((await tabela.boundingBox())!.width)).toBe(antes);
-      await capturar(page, 'cobranca-ultralarga-no-centro-escuro-3440');
-    }
+    // D18: o painel fixo de 480 px saiu; nas duas escolhas é o modal, por cima da tabela, que não encolhe.
+    const folha = modalDaCobranca(page, 'Bruna Teste');
+    await expect(folha.getByRole('link', { name: 'Abrir ficha de Bruna Teste' })).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Cobrança de / })).toHaveCount(0);
+    const c = await caixa(folha);
+    expect(c.largura).toBe(LARGURA_DO_MODAL_DA_COBRANCA);
+    expect(c.x).toBe((3440 - LARGURA_DO_MODAL_DA_COBRANCA) / 2);
+    expect(await fundoDaCamada(folha)).not.toBe(TRANSPARENTE);
+    expect(Math.round((await tabela.boundingBox())!.width)).toBe(antes);
+    await capturar(page, `cobranca-ultralarga-${modo ? 'no-centro' : 'padrao'}-escuro-3440`);
     expect(errosDaPagina).toEqual([]);
   });
 }

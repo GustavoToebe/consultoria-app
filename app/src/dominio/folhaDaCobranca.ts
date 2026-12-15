@@ -1,6 +1,6 @@
-import type { CobrancaResponse } from '../api/financeiroTipos';
+import type { CobrancaResponse, LembretesDaCobranca } from '../api/financeiroTipos';
 import { ehDoContratoFechado } from './contratoFechado';
-import { atrasoParaTela, rotuloDaForma } from './financeiro';
+import { atrasoParaTela, emissaoDaCobranca, rotuloDaForma } from './financeiro';
 import { dataParaTela, SEM_DADO } from './formatos';
 
 /**
@@ -80,5 +80,87 @@ export function idEncurtado(id: string): string {
   return id.length <= 13 ? id : `${id.slice(0, 8)}…${id.slice(-4)}`;
 }
 
-/** A linha que substitui o "Copiar link de pagamento" quando o recebimento online ainda não está configurado. */
+/** A linha que substitui o "Gerar link de pagamento" (Cobrar, no modal da cobrança) quando o recebimento online ainda não está configurado. */
 export const TEXTO_CONFIGURE_PARA_O_LINK = 'Configure o recebimento online para mandar o link.';
+
+/**
+ * O aviso do acordo de renegociação (D18, 14/12): a original que entrou num acordo (`RENEGOCIADA`) e a parcela de um acordo.
+ * A parcela do contrato fechado também é `RENEGOCIACAO`, mas com a contratação: não é acordo e não ganha o aviso (o bug era
+ * mostrar "Ver cobranças originais" na parcela do contrato anual).
+ */
+export function mostraAvisoDoAcordo(c: Pick<CobrancaResponse, 'situacao' | 'tipo' | 'contratacaoId'>): boolean {
+  return c.situacao === 'RENEGOCIADA' || (c.tipo === 'RENEGOCIACAO' && !ehDoContratoFechado(c));
+}
+
+/** Tom de um marco da linha do tempo: `feito` (já passou, sem juízo), `pendente` (ainda não chegou) e as cores de situação. */
+export type TomDoMarco = 'feito' | 'pendente' | 'sucesso' | 'atencao' | 'perigo';
+
+export interface MarcoDaCobranca {
+  chave: 'emissao' | 'vencimento' | 'lembretes' | 'pagamento';
+  rotulo: string;
+  /** A data ou o resumo; "—" sem dado. */
+  valor: string;
+  /** Uma palavra além da cor ("Em atraso", "Próximo em 02/10/2026"): o tom nunca é o único sinal. */
+  nota: string | null;
+  tom: TomDoMarco;
+}
+
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
+/**
+ * Emissão → Vencimento → Lembretes → Pagamento, só com o que a cobrança e os lembretes já trazem (nada é calculado de valor).
+ * `lembretes` indefinido (carregando ou a busca falhou) = "—" no marco dos lembretes.
+ */
+export function marcosDaCobranca(
+  c: Pick<CobrancaResponse, 'situacao' | 'vencida' | 'vencimento' | 'diasDeAtraso' | 'pagoEm' | 'forma' | 'criadoEm'>,
+  lembretes: Pick<LembretesDaCobranca, 'itens' | 'alunoDesligou'> | undefined,
+  hoje: string,
+): MarcoDaCobranca[] {
+  const emissao = dataParaTela(emissaoDaCobranca(c));
+  const emAberto = c.situacao === 'ABERTA';
+  const prazo = emAberto ? prazoDaCobranca(c, hoje) : null;
+  const vencimento: MarcoDaCobranca = {
+    chave: 'vencimento', rotulo: 'Vencimento', valor: dataParaTela(c.vencimento) || SEM_DADO,
+    nota: !emAberto ? null : c.vencida ? 'Em atraso' : prazo?.tom === 'atencao' ? prazo.texto : null,
+    tom: !emAberto ? 'feito' : c.vencida ? 'perigo' : prazo?.tom === 'atencao' ? 'atencao' : 'pendente',
+  };
+  return [
+    { chave: 'emissao', rotulo: 'Emissão', valor: emissao || SEM_DADO, nota: null, tom: emissao ? 'feito' : 'pendente' },
+    vencimento,
+    marcoDosLembretes(lembretes),
+    marcoDoPagamento(c),
+  ];
+}
+
+function marcoDosLembretes(lembretes: Pick<LembretesDaCobranca, 'itens' | 'alunoDesligou'> | undefined): MarcoDaCobranca {
+  const base = { chave: 'lembretes' as const, rotulo: 'Lembretes' };
+  if (!lembretes) return { ...base, valor: SEM_DADO, nota: null, tom: 'pendente' };
+  const enviados = lembretes.itens.filter((l) => l.situacao === 'ENVIADO').length;
+  const falharam = lembretes.itens.filter((l) => l.situacao === 'FALHOU').length;
+  const proximo = lembretes.itens.filter((l) => l.situacao === 'PENDENTE').map((l) => l.dataPrevista).sort()[0];
+  const nota = proximo ? `Próximo em ${dataParaTela(proximo)}` : lembretes.alunoDesligou ? 'Desligados pelo aluno' : null;
+  if (enviados > 0) return { ...base, valor: plural(enviados, 'enviado', 'enviados'), nota, tom: 'feito' };
+  if (falharam > 0) return { ...base, valor: plural(falharam, 'falhou', 'falharam'), nota, tom: 'perigo' };
+  return { ...base, valor: 'Nenhum enviado', nota, tom: 'pendente' };
+}
+
+function marcoDoPagamento(c: Pick<CobrancaResponse, 'situacao' | 'pagoEm' | 'forma'>): MarcoDaCobranca {
+  const base = { chave: 'pagamento' as const, rotulo: 'Pagamento' };
+  const data = dataParaTela(c.pagoEm) || SEM_DADO;
+  switch (c.situacao) {
+    case 'PAGA': {
+      const forma = rotuloDaForma(c.forma);
+      return { ...base, valor: data, nota: forma === SEM_DADO ? null : forma, tom: 'sucesso' };
+    }
+    case 'CONTESTADA':
+      return { ...base, valor: data, nota: 'Contestada', tom: 'atencao' };
+    case 'ESTORNADA':
+      return { ...base, valor: data, nota: 'Estornada', tom: 'feito' };
+    case 'CANCELADA':
+      return { ...base, valor: SEM_DADO, nota: 'Cancelada', tom: 'pendente' };
+    case 'RENEGOCIADA':
+      return { ...base, valor: SEM_DADO, nota: 'Renegociada', tom: 'pendente' };
+    default:
+      return { ...base, valor: SEM_DADO, nota: 'Em aberto', tom: 'pendente' };
+  }
+}

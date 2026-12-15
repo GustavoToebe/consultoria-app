@@ -3,11 +3,29 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-aspas-sem-barras-nas-novidades",
+    "data": "2026-12-14",
+    "titulo": "Textos das novidades com aspas aparecem sem barras",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Algumas novidades mostravam barras antes das aspas (\"assim\"); agora o texto aparece como foi escrito.",
+    "corpo": "Corrigido na leitura dos textos das novidades: aspas dentro do resumo ou do título não mostram mais a barra.",
+    "prs": [
+      282
+    ]
+  },
+  {
     "id": "nov-2026-12-atualizacoes-recorrentes-na-pasta",
     "data": "2026-12-14",
-    "titulo": "Atualizações recorrentes dentro da pasta do aluno",
+    "titulo": "Feedbacks semanais: várias atualizações na pasta, cada uma com sua frequência",
     "tipo": "novidade",
-    "destaque": false,
+    "destaque": true,
     "area": "Alunos",
     "para": [],
     "status": "publicado",
@@ -16,6 +34,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "capitulos": [],
     "resumo": "A atualização do período vira uma lista de itens, cada um com sua frequência: a cada N semanas, todo mês, data avulsa ou no fim do período.",
     "corpo": "Em vez de uma caixa única, a pasta tem uma lista de atualizações.\n\n- Cada item tem o questionário e a frequência própria.\n- Em Marca › Acompanhamento você define a lista padrão que novas pastas já recebem.\n- As atualizações antigas continuam na ocorrência principal.",
+    "prs": []
+  },
+  {
+    "id": "nov-2026-12-cobrancas-modal-e-selecao",
+    "data": "2026-12-14",
+    "titulo": "Cobranças mais fáceis: abra uma cobrança em tela cheia e aja nas selecionadas",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Financeiro",
+    "para": [
+      "FINANCEIRO_LER"
+    ],
+    "status": "publicado",
+    "link": "/treinador/financeiro",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A cobrança abre num modal com a linha do tempo e as ações agrupadas, e a lista ganha barra de seleção e o menu ⋯ em cada linha.",
+    "corpo": "Em Financeiro › Cobranças:\n\n- **Modal da cobrança:** toque numa cobrança para ver a linha do tempo (emissão, vencimento, lembretes e pagamento) e as ações juntas: registrar pagamento, cobrar pelo WhatsApp, gerar link, mudar vencimento e as demais em \"Mais ações\". Use as setas para passar para a cobrança vizinha.\n- **Barra de seleção:** marque várias cobranças e veja a contagem, a soma e as ações do lote à vista.\n- **Menu ⋯ na linha:** as ações mais usadas ficam no fim de cada linha, sem abrir a cobrança.\n- No celular, a barra e as linhas foram refeitas para caber sem sobra.",
     "prs": []
   },
   {
@@ -46,7 +82,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador/alunos",
     "video": null,
     "capitulos": [],
-    "resumo": "O item da dieta aceita medida caseira (\\\"4 colheres de sopa (100 g)\\\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
+    "resumo": "O item da dieta aceita medida caseira (\"4 colheres de sopa (100 g)\"), a biblioteca guarda as medidas de cada alimento e os substitutos se ajustam à quantidade escolhida.",
     "corpo": "A dieta ficou mais natural de montar e de ler.\n\n- **Medida caseira:** escolha \"colher de sopa\", \"unidade\", \"fatia\" e o aluno vê também o peso em gramas.\n- **Biblioteca:** cada alimento guarda suas medidas caseiras, para reaproveitar em qualquer dieta.\n- **Substitutos:** ao mudar a quantidade do item, os substitutos acompanham e mostram a quantidade equivalente; sem dados de nutrição, mostram \"—\".\n- Dietas antigas continuam como estavam.",
     "prs": []
   },
@@ -65,6 +101,24 @@ export const NOVIDADES: readonly Novidade[] = [
     "resumo": "Um cartão e um item no menu lateral ensinam a instalar o app no celular ou no computador, e uma barra avisa quando existe uma versão nova.",
     "corpo": "Quem usa o app pelo navegador pode instalá-lo como um aplicativo, sem passar pela loja.\n\n- O cartão \"Instalar o app\" e o item no menu lateral mostram o passo a passo do seu aparelho.\n- Quando sai uma versão nova, uma barra avisa e deixa você atualizar quando for conveniente, sem perder o que estava preenchido.\n- Para o aluno, a barra não aparece durante o treino.",
     "prs": []
+  },
+  {
+    "id": "nov-2026-12-novidades-pagina-de-leitura",
+    "data": "2026-12-14",
+    "titulo": "Novidades redesenhadas: filtros na lateral e uma novidade por vez ao entrar",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/novidades",
+    "video": null,
+    "capitulos": [],
+    "resumo": "A página de novidades ganhou filtros com contagem, linha do tempo por mês e dia e o botão Ler mais. A janela de entrada mostra uma novidade por vez.",
+    "corpo": "Na página de novidades, os filtros de tipo e área ficam numa coluna ao lado, com a contagem de cada um e a opção \"Só não vistas\". As novidades aparecem por mês e por dia, com selo colorido por tipo, e o texto completo abre em \"Ler mais\". Em telas largas, o card \"Neste mês\" resume quantas novidades, melhorias e correções saíram.\n\nNa janela ao entrar, você vê uma novidade por vez e navega pelas setas, pelas bolinhas ou pelo teclado. \"Lembrar amanhã\" e \"Entendi\" funcionam como antes.",
+    "prs": [
+      283
+    ]
   },
   {
     "id": "nov-2026-12-telas-mais-rapidas",
@@ -126,7 +180,7 @@ export const NOVIDADES: readonly Novidade[] = [
     "link": "/treinador",
     "video": null,
     "capitulos": [],
-    "resumo": "No editor de treino, \\\"Adicionar à biblioteca\\\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \\\"Observação\\\" passa a contar também o comentário geral.",
+    "resumo": "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral.",
     "corpo": "Dois ajustes no treino.\n\n- Exercício digitado à mão aparece como \"Sem grupo\". Agora você escolhe vincular a um da biblioteca ou criar um novo.\n- O selo e o filtro \"Observação\" em Treinos concluídos contam a nota do exercício e o comentário geral do aluno.",
     "prs": []
   },
