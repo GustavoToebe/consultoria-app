@@ -1,11 +1,14 @@
+import { Plus } from 'lucide-react-native';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ViewStyle } from 'react-native';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { deslocamentoParaVer, type Faixa } from '../dominio/rolagemHorizontal';
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../tema/tokens';
+import { DicaDoBotao } from './DicaDoBotao';
 import { Esmaecido, LARGURA_ESMAECIDO, useEsmaecimento } from './FaixaDeChips';
+import { sobre } from './sobre';
 import { Texto } from './Texto';
 import { useMovimentoReduzido } from './useMovimentoReduzido';
 
@@ -72,6 +75,8 @@ interface PropsDasAbas {
    * a aberta cede à alça o recuo da esquerda.
    */
   envolver?: (aba: ReactNode, valor: string, indice: number) => ReactNode;
+  /** Cor que o esmaecido das pontas pinta: a do que está atrás da faixa (padrão `superficie`, dentro de cartão). */
+  fundo?: string;
 }
 
 /** Largura do anel de foco (2 px) mais o afastamento (2 px) do `:focus-visible` do `global.css` (o mesmo do `ui/Abas`). */
@@ -90,9 +95,9 @@ const INDICADOR = 2;
  * Sempre dentro de um cartão: o esmaecido pinta com a `superficie` (não o fundo da página, que deixava um retângulo
  * mais escuro ao lado da aba no tema escuro).
  */
-export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAberta, apoio, registrar, children, envolver }: PropsDasAbas) {
+export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAberta, apoio, registrar, children, envolver, fundo: fundoPedido }: PropsDasAbas) {
   const { cores } = useTema();
-  const fundo = cores.superficie;
+  const fundo = fundoPedido ?? cores.superficie;
   const { direita, esquerda, medidas } = useEsmaecimento();
   const reduzido = useMovimentoReduzido();
   const rolagem = useRef<ScrollView>(null);
@@ -168,6 +173,50 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
   );
 }
 
+/**
+ * A próxima aba ainda por criar ("+ Nova opção" da dieta, "+ Nova semana" do treino; 25/11, peça comum desde 14/12): contorno
+ * tracejado (o mesmo tom do contorno do `Botao acao`) com o texto na cor de ação e sem fundo, para ser achada sem pesar mais
+ * que as abas. Alvo de 44 px; desabilitada fica cinza. `dica`: o que acontece ao criar (dica do navegador na web e
+ * `accessibilityHint`). `motivo`: desabilitada, a dica do `DicaDoBotao` (no PC; abaixo disso quem usa escreve o motivo
+ * perto da faixa). O `Botao` não tem desenho tracejado.
+ */
+export function NovaAba({ rotulo, rotuloAcessivel, dica, motivo, aoTocar, desabilitado = false }: {
+  /** O texto depois do "+" ("Nova opção", "Nova"). */
+  rotulo: string;
+  rotuloAcessivel: string;
+  dica?: string;
+  motivo?: string;
+  aoTocar: () => void;
+  desabilitado?: boolean;
+}) {
+  const { cores } = useTema();
+  const reduzido = useMovimentoReduzido();
+  const corDoTexto = desabilitado ? cores.textoSuave : cores.acao;
+  const contorno = desabilitado ? cores.borda : misturar(cores.acaoSuave, cores.acao, 0.35);
+  const comTitulo = Platform.OS === 'web' && !desabilitado && !!dica;
+  // O react-native-web não repassa `title`: vai direto no nó, como o `aria-disabled` do `DicaDoBotao`.
+  const titulo = (no: unknown) => {
+    if (comTitulo && no && typeof (no as HTMLElement).setAttribute === 'function') (no as HTMLElement).setAttribute('title', dica);
+  };
+  const botao = (
+    <Pressable ref={comTitulo ? titulo : undefined} accessibilityRole="button" accessibilityLabel={rotuloAcessivel}
+      accessibilityHint={desabilitado ? (motivo ?? dica) : dica}
+      accessibilityState={{ disabled: desabilitado }} disabled={desabilitado} onPress={aoTocar} style={estilos.novaAlvo}>
+      {(estado) => {
+        const ativo = sobre(estado) && !desabilitado;
+        return (
+          <View style={[estilos.novaDesenho, !reduzido && Platform.OS === 'web' ? estilos.novaTransicao : null,
+            { borderColor: ativo ? cores.acao : contorno, backgroundColor: ativo ? cores.acaoSuave : 'transparent' }]}>
+            <Plus size={16} color={corDoTexto} strokeWidth={2.25} />
+            <Texto style={[estilos.novaTexto, { color: corDoTexto }]}>{rotulo}</Texto>
+          </View>
+        );
+      }}
+    </Pressable>
+  );
+  return desabilitado && motivo ? <DicaDoBotao rotulo={rotuloAcessivel} motivo={motivo}>{() => botao}</DicaDoBotao> : botao;
+}
+
 const estilos = StyleSheet.create({
   circulo: { width: DIAMETRO, height: DIAMETRO, borderRadius: DIAMETRO / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   letra: { fontFamily: fontes.negrito, fontSize: 13, lineHeight: 16 },
@@ -206,4 +255,12 @@ const estilos = StyleSheet.create({
   acaoDaAberta: { position: 'absolute', width: ALVO_TOQUE, justifyContent: 'center', alignItems: 'center' },
   conteudo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   titulo: { fontSize: 15 },
+  novaAlvo: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE },
+  novaDesenho: {
+    flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: 36, paddingHorizontal: espaco(1.5),
+    borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE,
+  },
+  novaTexto: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
+  // Só na web (o RN não anima estilo), como o `Botao`.
+  novaTransicao: { transitionProperty: 'background-color, border-color', transitionDuration: '120ms' } as ViewStyle,
 });
