@@ -250,7 +250,7 @@ function LinhaDaTela({ aluno: a, linha, largo, marcado, aoMarcar, link, hoje }: 
   const cor = linha.faixa ? corDa(linha.faixa.tom) : null;
   const dias = cor ? <Selo texto={linha.diasTexto} categoria={cor} forte /> : <Texto numerico>{linha.diasTexto}</Texto>;
   const aviso = fraseDoAvisoEnviado(a.avisoEnviadoEm, hoje);
-  const seloDoAviso = aviso ? <Selo texto={aviso.replace('Aviso enviado em', 'Enviado')} pilula /> : <Texto variante="suave">Não enviado</Texto>;
+  const seloDoAviso = aviso ? <Selo texto={aviso.replace('Aviso enviado', 'Enviado')} pilula /> : <Texto variante="suave">Não enviado</Texto>;
   const caixa = <CaixaDaLinha rotulo={`Selecionar ${a.nome}`} marcado={marcado} aoMudar={aoMarcar} />;
   const whatsapp = (
     <IconeBotao Icone={iconeWhatsApp(!!link)} rotulo={rotuloDoLembrete(a.nome, !!link)} desabilitado={!link} motivo={MOTIVO_SEM_TELEFONE}
