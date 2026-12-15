@@ -255,7 +255,7 @@ for (const w of [390, 1280]) {
   ok(n1 === 1 && vazio && n2 === 1, '7.4 busca sem acento e filtro por assunto ' + JSON.stringify({ n1, vazio, n2 }));
   await p.context().close();
 }
-// 8. Planos: base mais valor por aluno ativo, com a troca de plano em 30 e 150 alunos
+// 8. Planos: base mais valor por aluno ativo, com a troca de plano em 30 e 50 alunos
 {
   const p = await nova({ config: CFG });
   await p.goto(BASE + '/'); await p.waitForLoadState('networkidle');
@@ -264,7 +264,7 @@ for (const w of [390, 1280]) {
     await p.evaluate((v) => { const e = document.getElementById('alunos'); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, n);
     return p.evaluate(() => ({ nome: document.getElementById('fx-nome').textContent, total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), atual: document.querySelector('.faixas tbody tr.atual th').textContent }));
   };
-  const casos = [[30, 'Starter', 'R$ 124,90'], [31, 'Premium', 'R$ 130,90'], [150, 'Premium', 'R$ 249,90'], [151, 'Pro', 'R$ 265,40'], [1000, 'Pro', 'R$ 689,90']];
+  const casos = [[30, 'Starter', 'R$ 89,90'], [31, 'Premium', 'R$ 101,60'], [50, 'Premium', 'R$ 114,90'], [51, 'Pro', 'R$ 215,40'], [1000, 'Pro', 'R$ 689,90']];
   const vistos = [];
   for (const [n, plano, total] of casos) { const r = await com(n); vistos.push(r); ok(r.nome.startsWith(plano) && r.total === total && r.atual === plano, '8.1 ' + n + ' alunos: ' + plano + ', ' + total + ' ' + JSON.stringify(r)); }
   const linhas = await p.locator('.faixas tbody tr').count();
@@ -273,10 +273,10 @@ for (const w of [390, 1280]) {
   await com(30);
   await p.click('.periodo button[data-per="a"]');
   const an = await p.evaluate(() => ({ total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), base: document.querySelector('.faixas tbody tr').cells[3].textContent.replace(/\s/g, ' '), cab: document.querySelector('.faixas thead th:nth-child(4)').textContent, anual: document.querySelector('.periodo button[data-per="a"]').getAttribute('aria-pressed'), mensal: document.querySelector('.periodo button[data-per="m"]').getAttribute('aria-pressed'), rodape: getComputedStyle(document.querySelector('.faixas tfoot')).display, econ: document.getElementById('fx-equiv').textContent.replace(/\s/g, ' ') }));
-  ok(an.total === 'R$ 111,42' && an.base === 'R$ 797' && an.cab === 'Base no ano' && an.anual === 'true' && an.mensal === 'false' && an.rodape === 'none' && an.econ === 'Economia de R$ 161,80 no ano', '8.4 anual com 30 alunos: base no ano e total por mês ' + JSON.stringify(an));
+  ok(an.total === 'R$ 79,75' && an.base === 'R$ 597' && an.cab === 'Base no ano' && an.anual === 'true' && an.mensal === 'false' && an.rodape === 'none' && an.econ === 'Economia de R$ 121,80 no ano', '8.4 anual com 30 alunos: base no ano e total por mês ' + JSON.stringify(an));
   await p.click('.periodo button[data-per="m"]');
   const me = await p.evaluate(() => ({ total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), base: document.querySelector('.faixas tbody tr').cells[3].textContent.replace(/\s/g, ' '), selo: document.querySelector('.selo-plano').textContent }));
-  ok(me.total === 'R$ 124,90' && me.base === 'R$ 79,90' && me.selo === 'Plano indicado', '8.5 de volta ao mensal ' + JSON.stringify(me));
+  ok(me.total === 'R$ 89,90' && me.base === 'R$ 59,90' && me.selo === 'Plano indicado', '8.5 de volta ao mensal ' + JSON.stringify(me));
   await p.context().close();
   const m = await nova({ config: CFG, viewport: { width: 390, height: 844 } });
   await m.goto(BASE + '/'); await m.waitForLoadState('networkidle');
