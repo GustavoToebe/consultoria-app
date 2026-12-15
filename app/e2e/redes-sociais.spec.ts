@@ -66,6 +66,10 @@ const NORMALIZADA: Record<RedeDaConsultoria, string> = {
 
 // ---- Configurações › Contato (as oito redes da consultoria) ----
 
+/** A linha de uma rede adicionada no Contato: a que tem o "Remover <rede>" (a lista de ícones do topo também é `listitem`). */
+const linhaDaRede = (page: Page, rede: string) =>
+  page.getByRole('listitem').filter({ has: page.getByRole('button', { name: `Remover ${rede}`, exact: true }) });
+
 async function abrirMarca(page: Page, largura: number, put: RespostasApi[string], consultoria: ConsultoriaResponse = BASE) {
   await page.setViewportSize({ width: largura, height: 900 });
   const api = await simularApi(page, {
@@ -133,9 +137,9 @@ for (const largura of [390, 1280]) {
     const { pedidos, errosDaPagina } = await abrirMarca(page, largura,
       (_p, route) => json(route, { ...BASE, versao: 4, redesSociais: { ...gravadas, instagram: null } }), { ...BASE, redesSociais: gravadas });
     // As gravadas chegam como linhas de leitura (rede, quadrado e valor curto), com "Editar" e "Remover".
-    await expect(page.getByRole('listitem').filter({ hasText: 'Instagram' })).toContainText('consultoria.ficticia');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Telegram' })).toContainText('ficticia');
-    await expect(page.getByRole('listitem').filter({ hasText: 'Site' })).toContainText('consultoria-ficticia.test');
+    await expect(linhaDaRede(page, 'Instagram')).toContainText('consultoria.ficticia');
+    await expect(linhaDaRede(page, 'Telegram')).toContainText('ficticia');
+    await expect(linhaDaRede(page, 'Site')).toContainText('consultoria-ficticia.test');
     await expect(page.getByRole('button', { name: 'Editar Instagram', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Remover Instagram', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Editar Instagram', exact: true })).toHaveCount(0);
@@ -153,11 +157,12 @@ for (const largura of [390, 1280]) {
   test(`Configurações › Contato (${largura}): a linha de contato abre em edição no lugar, a prévia acompanha, "Pronto" e Cancelar voltam à leitura`, async ({ page }) => {
     const gravadas = { ...SEM_REDES, instagram: NORMALIZADA.instagram, site: NORMALIZADA.site };
     const { errosDaPagina } = await abrirMarca(page, largura, (_p, route) => json(route, { ...BASE, versao: 4 }), { ...BASE, redesSociais: gravadas });
-    const conta = page.getByTestId('previa-da-conta');
+    // O celular da prévia é inerte (fora da árvore de acessibilidade); o resumo ao lado dele diz quantas redes ele mostra.
+    const previa = page.getByText(/^A Conta do aluno /);
     const linhas = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Remover / }) });
     await expect(linhas).toHaveCount(2);
     await expect(linhas.nth(0)).toContainText('Instagram');
-    await expect(conta.getByRole('button', { name: 'Abrir Instagram', exact: true })).toHaveCount(1);
+    await expect(previa).toContainText('e 2 redes');
     await expect(page.getByRole('textbox', { name: /: (@usuário ou )?link$/ })).toHaveCount(0);
 
     // Editar: o campo aparece na mesma linha (a primeira), com o valor gravado; a prévia segue a digitação.
@@ -165,11 +170,11 @@ for (const largura of [390, 1280]) {
     await expect(linhas.nth(0)).toContainText('Instagram');
     await expect(linhas.nth(0).getByRole('textbox')).toHaveCount(1);
     await campo(page, 'Instagram').fill('');
-    await expect(conta.getByRole('button', { name: 'Abrir Instagram', exact: true })).toHaveCount(0);
+    await expect(previa).toContainText('e 1 rede,');
     // Vazia, a linha não tem "Pronto" (não haveria o que mostrar na leitura).
     await expect(page.getByRole('button', { name: 'Pronto: Instagram', exact: true })).toHaveCount(0);
     await campo(page, 'Instagram').fill('@outra.ficticia');
-    await expect(conta.getByRole('button', { name: 'Abrir Instagram', exact: true })).toHaveCount(1);
+    await expect(previa).toContainText('e 2 redes');
     await page.getByRole('button', { name: 'Pronto: Instagram', exact: true }).click();
     await expect(campo(page, 'Instagram')).toHaveCount(0);
     await expect(linhas.nth(0)).toContainText('@outra.ficticia');
