@@ -507,7 +507,11 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   do Andamento, só o "Salvar andamento" grava), faixa âmbar de duplicidade com as ações na mesma linha e duas colunas
   (Inscrição | Atendimento) a partir de 1000 px de corpo, o último cartão de cada uma esticado até a base. As frases
   explicativas ficam no ⓘ do título de cada cartão (`DicaDeTexto`; com duas ideias, a prop `itens` desenha a `ListaComIcones`
-  no balão); o motivo do botão apagado vai na `DicaDoBotao`.
+  no balão); o motivo do botão apagado vai na `DicaDoBotao`. Contato (15/12): uma `LinhaDeDado` por contato no molde das
+  Redes sociais da ficha (glifo, valor numa linha só cortado com reticências e inteiro no `title`, "Abrir" e "Copiar" em
+  `IconeBotao` à direita) e "Responder com modelo" sozinho
+  embaixo; a "Nova nota" é um `CampoQueCresce` de 3 linhas na largura toda, com o "Acrescentar nota" embaixo à direita e
+  Ctrl+Enter (web).
 - **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
   painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
   centralizada no PC em toda faixa, sem seguir "Detalhes abrem", e `telaCheiaNoCelular`; ← → e os botões do topo andam pela
