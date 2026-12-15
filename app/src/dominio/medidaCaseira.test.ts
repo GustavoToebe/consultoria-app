@@ -1,6 +1,6 @@
 import type { Alimento, ItemDieta } from '../api/tipos';
 import { comQuantidadeDigitada, normalizarDieta, trocarAlimento } from './dieta';
-import { comMedidaCaseira, medidasDoAlimento, pesoDaMedidaDoItem, pluralDaMedida, textoDaQuantidade } from './medidaCaseira';
+import { comMedidaCaseira, MEDIDAS_CASEIRAS_PADRAO, medidaDoTexto, medidasDoAlimento, pesoDaMedidaDoItem, pluralDaMedida, sugestoesDeMedida, textoDaQuantidade } from './medidaCaseira';
 
 jest.mock('./uid', () => ({ novoUid: () => 'uid' }));
 
@@ -64,5 +64,32 @@ describe('medida caseira', () => {
     });
     expect(normalizarDieta({ refeicoes: [{ uid: 'r', nome: 'A', opcoes: [{ uid: 'o', rotulo: 'A', itens: [item()] }] }] })
       .refeicoes[0].opcoes[0].itens[0]).toMatchObject({ medidaCaseira: null, substitutos: [], nomeBiblioteca: null });
+  });
+});
+
+describe('sugestões do nome da medida', () => {
+  const com = (...nomes: string[]) => ({ medidasCaseiras: nomes.map((nome) => ({ nome, quantidade: 10 })) });
+
+  it('sem nada gravado, só as padrão, em ordem alfabética', () => {
+    expect(sugestoesDeMedida([], '')).toEqual([...MEDIDAS_CASEIRAS_PADRAO].sort((a, b) => a.localeCompare(b, 'pt-BR')));
+  });
+
+  it('o nome gravado entra uma vez só e vence a forma padrão (sem acento, caixa e espaços sobrando)', () => {
+    const lista = sugestoesDeMedida([com('Colher de cha ', 'Marmita'), com('marmita'), { medidasCaseiras: undefined }], '');
+    expect(lista).toContain('Colher de cha');
+    expect(lista).not.toContain('colher de chá');
+    expect(lista.filter((n) => n.toLowerCase() === 'marmita')).toEqual(['Marmita']);
+  });
+
+  it('o texto atual, se novo, vai no topo; nome vazio não entra', () => {
+    expect(sugestoesDeMedida([com('  ')], 'Tigela  média')[0]).toBe('Tigela média');
+    expect(sugestoesDeMedida([], 'xícara').filter((n) => n === 'xícara')).toHaveLength(1);
+  });
+
+  it('o digitado reaproveita a sugestão parecida ou vira medida nova', () => {
+    const lista = sugestoesDeMedida([], '');
+    expect(medidaDoTexto('XICARA', lista)).toBe('xícara');
+    expect(medidaDoTexto(' tigela ', lista)).toBe('tigela');
+    expect(medidaDoTexto('   ', lista)).toBeNull();
   });
 });

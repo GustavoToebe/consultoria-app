@@ -6,7 +6,7 @@ tipo: correcao
 destaque: false
 area: Dieta
 para: []
-status: rascunho
+status: publicado
 resumo: "No item manual da dieta, a kcal vazia passa a ser calculada pelos macros, e apagar o campo para digitar outro valor não o preenche de novo no meio da digitação."
 prs: [143]
 ---

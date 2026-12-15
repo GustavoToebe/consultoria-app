@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Alunos
 para: [ANAMNESE_ALTERAR]
-status: rascunho
+status: publicado
 resumo: "Mande a anamnese por um link que o aluno responde no navegador, com fotos, e comece de um modelo pronto."
 prs: [154, 159]
 ---

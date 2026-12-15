@@ -321,7 +321,10 @@ test('pela folha de uma cobrança: renegociar, ver o "Acordo" na original e desf
   // A original: selo "Renegociada", o grupo "Contrato e acordo", o motivo e "Desfazer acordo" (no ⋯).
   await page.getByRole('button', { name: 'Abrir cobrança de Dora Teste' }).click();
   const original = modalDaCobranca(page, 'Dora Teste');
-  await expect(original.getByText('Renegociada', { exact: true })).toBeVisible();
+  // O selo no topo (ao lado do "Abrir ficha") e o marco do pagamento na linha do tempo (D18) dizem "Renegociada".
+  const topoDaOriginal = original.getByRole('link', { name: 'Abrir ficha de Dora Teste' }).locator('xpath=..');
+  await expect(topoDaOriginal.getByText('Renegociada', { exact: true })).toBeVisible();
+  await expect(original.getByRole('listitem', { name: /^Pagamento: .*Renegociada$/ })).toBeVisible();
   await expect(original.getByRole('group', { name: 'Contrato e acordo' }).getByText(/Entrou num acordo de renegociação e não é mais cobrada/)).toBeVisible();
   await expect(original.getByText('Novo vencimento combinado')).toBeVisible();
   await expect(original.getByRole('button', { name: 'Registrar pagamento' })).toHaveCount(0);

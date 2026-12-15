@@ -145,6 +145,12 @@ for (const largura of [390, 1280]) {
     const naUltimaLinha = caixas.filter((c) => Math.abs(c.y - caixas.at(-1)!.y) <= 1).length;
     expect(naUltimaLinha).toBe(naPrimeiraLinha);
     await expect(grupo.getByRole('radio', { name: 'Equipe Fictícia, fonte Padrão' })).toHaveAttribute('aria-checked', 'true');
+    // Sem tocar em nada, cada cartão troca da Geist para a própria fonte quando ela chega (regressão do 1C, 14/12: o
+    // `useFamiliaCarregada` não reavaliava e os cartões ficavam na Geist para sempre).
+    for (const { rotulo, familia } of NOVAS.filter((f) => ['Bloco', 'Gótica', 'Pincel'].includes(f.rotulo))) {
+      expect(familia).not.toBe(fontes.negrito);
+      await expect(grupo.getByRole('radio', { name: `Equipe Fictícia, fonte ${rotulo}` }).getByText('Equipe Fictícia', { exact: true })).toHaveCSS('font-family', familia);
+    }
 
     for (const { valor, rotulo, familia } of NOVAS) {
       const opcao = grupo.getByRole('radio', { name: `Equipe Fictícia, fonte ${rotulo}` });

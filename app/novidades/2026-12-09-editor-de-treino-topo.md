@@ -6,7 +6,7 @@ tipo: melhoria
 destaque: false
 area: Treino
 para: []
-status: rascunho
+status: publicado
 resumo: "O topo do editor de treino do aluno virou um bloco só, e um botão ao lado do Publicar diz se está pronto ou quantos problemas faltam resolver."
 prs: [144, 184, 196]
 ---

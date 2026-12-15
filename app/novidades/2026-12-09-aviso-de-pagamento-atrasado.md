@@ -6,7 +6,7 @@ tipo: novidade
 destaque: false
 area: Financeiro
 para: [FINANCEIRO_LER]
-status: rascunho
+status: publicado
 resumo: "A nova regra Pagamento atrasado avisa no seu celular quando uma cobrança passa do número de dias que você escolher."
 prs: [172, 193]
 ---

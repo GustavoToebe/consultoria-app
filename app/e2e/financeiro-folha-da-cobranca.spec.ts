@@ -42,7 +42,7 @@ const COM_TUDO: LembretesDaCobranca = {
 };
 const LINHA_DOS_LEMBRETES = 'Os lembretes vão ao responsável.';
 
-async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome: string) {
+async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome: string, rotulo = `Abrir cobrança de ${nome}`) {
   await page.setViewportSize({ width: largura, height: 900 });
   await fixarHoje(page);
   // A cópia vai para uma variável da página (o Chromium sem permissão recusaria a área de transferência).
@@ -54,7 +54,8 @@ async function abrir(page: Page, largura: number, estado: EstadoFinanceiro, nome
   const api = await simularApi(page, { ...(await sessaoComFinanceiro(page)), ...rotasDoFinanceiro(estado) });
   // Sem o filtro padrão (A receber): a paga também abre daqui.
   await page.goto('/treinador/financeiro?aba=cobrancas&filtro=nenhum');
-  await page.getByRole('button', { name: `Abrir cobrança de ${nome}` }).click();
+  // O rótulo da linha diz o tipo, como o selo: "Abrir parcela do acordo de" só na parcela de acordo de verdade.
+  await page.getByRole('button', { name: rotulo }).click();
   // O nome do diálogo é o título: com o menu "Cobrar" ou o ⋯ abertos por cima há outro diálogo na página.
   return { ...api, modal: page.getByRole('dialog', { name: `Cobrança · ${nome}` }) };
 }
@@ -187,7 +188,7 @@ for (const largura of [390, 1280]) {
 
   test(`${largura}px: "Ver cobranças originais" só na parcela de acordo, nunca na parcela do contrato fechado`, async ({ page }) => {
     const estado = estadoFinanceiro({ cobrancas: [PARCELA_DO_ACORDO, PARCELA_DO_CONTRATO] });
-    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Eva Teste');
+    const { modal, errosDaPagina } = await abrir(page, largura, estado, 'Eva Teste', 'Abrir parcela do acordo de Eva Teste');
     const acordo = modal.getByRole('group', { name: 'Contrato e acordo' });
     await expect(acordo.getByText(/Parcela de um acordo de renegociação/)).toBeVisible();
     await expect(acordo.getByRole('link', { name: 'Ver cobranças originais' }))
@@ -196,6 +197,7 @@ for (const largura of [390, 1280]) {
     await expect(modal).toHaveCount(0);
 
     // A parcela do contrato anual é `RENEGOCIACAO` com a contratação: sem aviso nem link do acordo (o bug de 14/12).
+    // A parcela do contrato fechado é cobrança do contrato: o rótulo da linha também não fala em acordo.
     await page.getByRole('button', { name: 'Abrir cobrança de Fábio Teste' }).click();
     const contrato = page.getByRole('dialog', { name: 'Cobrança · Fábio Teste' });
     await expect(contrato).toBeVisible();
