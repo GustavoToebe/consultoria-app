@@ -18,9 +18,18 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
     record UltimaVez(UUID exercicioId, LocalDate data) {
     }
 
+    /** Um dia em que o aluno concluiu alguma série. */
+    record DiaComTreino(UUID alunoId, LocalDate data) {
+    }
+
     /** Maior repetição feita com uma carga, numa série do plano de uma versão (recordes da semana: base de antes do período). */
     record MelhorRepeticao(UUID alunoId, UUID exercicioId, UUID planoVersaoId, UUID serieUid, BigDecimal carga, Integer repeticoes) {
     }
+
+    /** Os dias com série concluída de vários alunos num período, numa leitura só (a lista de atualizações conta por janela em memória). */
+    @Query("select distinct new br.com.treinos.api.execucao.ExecucaoSerieRepository$DiaComTreino(e.alunoId, e.data) "
+            + "from ExecucaoSerie e where e.alunoId in :alunoIds and e.concluida = true and e.data between :de and :ate")
+    List<DiaComTreino> diasComTreino(Collection<UUID> alunoIds, LocalDate de, LocalDate ate);
 
     List<ExecucaoSerie> findByAlunoIdAndDataBetweenOrderByDataDesc(UUID alunoId, LocalDate de, LocalDate ate);
 
