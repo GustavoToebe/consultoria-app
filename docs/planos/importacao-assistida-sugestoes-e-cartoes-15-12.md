@@ -5,7 +5,7 @@ Pedido do Gustavo (três textos, nesta ordem), em lotes separados, cada um com c
 | ID | O quê | Situação | Commit / PR |
 | --- | --- | --- | --- |
 | 1A | Etapa 3: sugestão só do mesmo movimento (ou do mesmo alimento), com nota de confiança; "Sem sugestão segura" abaixo do limite; "Aceitar N sugestões seguras" | em andamento | — |
-| 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pendente (o modal genérico é da sessão "Escolher alimento no padrão do Escolher exercício") | — |
+| 1B | Etapa 3: tabela alinhada, coluna Ação de largura fixa, resumo do resolvido com "Desfazer" na linha, "Corrigir" abrindo o modal de escolha da biblioteca, pendentes primeiro | pronto, testes da área verdes | branch `front/importacao-termos-alinhados` |
 | 2 | Etapa 4: cartões de destino com três linhas iguais ("O que vai ser gravado") | pronto, testes da área verdes | branch `front/importacao-cartoes-destino` |
 | 3 | Etapa 1: cartões de arquivo em grade, ícone do tipo, chips | pronto, testes da área verdes | branch `front/importacao-cartoes-arquivo` |
 
@@ -69,3 +69,28 @@ Testes: jest de `dominio/importacaoAssistida` e e2e "cartões de destino (15/12)
 Testes: jest de `dominio/importacaoAssistida` e e2e "cartões de arquivo (15/12)": ícones, chips, nome longo com
 reticências e dica, chip âmbar, resumo sem nome e a guarda "sem faixa vazia" com 1, 3 e 7 arquivos em 1280, 1366, 1920,
 2560 e 3440. O e2e da leitura por imagem passou a conferir os chips.
+
+## 1B: tabela dos termos alinhada
+
+- Coluna Ação com largura fixa (380 px) e altura mínima (alvo de 44 px + moldura) em toda linha, com as linhas centradas
+  na vertical.
+- Pendente: o segmentado com moldura e nada escolhido. "Usar sugestão" desabilitado sem sugestão segura, com o motivo
+  (`MOTIVO_SEM_SUGESTAO_SEGURA`).
+- Resolvida: "✓ Usou a sugestão" / "✓ Corrigiu" / "✓ Manteve como está" (`escolhaDoTermo`) e o "Desfazer" na mesma
+  linha, à direita.
+- Pendentes primeiro, resolvidas depois, cada grupo na ordem do documento (`termosNaOrdemDaTabela`).
+- "Corrigir" com `BIBLIOTECA_LER`:
+  - exercício: abre o `FolhaBiblioteca` (a casca `FolhaDeEscolhaDaBiblioteca`, PR #288) com a busca = o termo e o grupo
+    muscular inferido (`grupoMuscularInferido`: o movimento diz o grupo, e só filtra se o grupo existe na biblioteca;
+    prop nova `grupoInicial`);
+  - alimento: abre o `FolhaAlimentos` com a busca preenchida;
+  - escolher responde como o "Usar sugestão", e vai ao dicionário só com o vínculo.
+- Sem `BIBLIOTECA_LER`, ou para outro tipo de termo, fica o campo embaixo da linha, como antes.
+- Três testes antigos mudaram junto com o comportamento:
+  - o resolvido mostra o resumo, não o seletor marcado;
+  - "Usar sugestão" aparece desabilitado, em vez de sumir.
+
+Testes: jest de `dominio/importacaoAssistida` (ordem, resumo, grupo inferido) e e2e "termos alinhados" em 1920 e 2560
+(abaixo de 960 px de seção a lista vira cartões): mesma altura, moldura, desabilitado, resumo e "Desfazer" na linha,
+desfazer volta a pendente, ordem e "Corrigir" com a busca e o grupo. Guarda "sem faixa vazia" da etapa 3 em 1280, 1366,
+1920, 2560 e 3440.

@@ -721,12 +721,12 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     // Tabela na largura toda, lista de cartões no estreito: o rótulo é o mesmo.
     const termos = page.getByLabel('Termos para conferir', { exact: true });
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(2);
-    // whey iso não tem sugestão: o aceitar conta 1, e a linha dele diz "Sem sugestão segura", sem "Usar sugestão".
+    // whey iso não tem sugestão: o aceitar conta 1, e a linha dele diz "Sem sugestão segura", com "Usar sugestão" desabilitado (15/12).
     const aceitar = page.getByRole('button', { name: 'Aceitar 1 sugestão segura' });
     await expect(aceitar).toBeVisible();
     await expect(page.getByRole('button', { name: 'O que o Aceitar sugestões seguras conta' })).toHaveAccessibleDescription(/única sugestão segura/);
     await expect(termos.getByText('Sem sugestão segura').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Usar .* para whey iso$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Usar sugestão para whey iso' })).toBeDisabled();
     // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
     const caixaDosTermos = (await termos.boundingBox())!;
     const manter = (await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).boundingBox())!;
@@ -736,8 +736,9 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
     await expect(termos.getByText('Resolvido', { exact: true })).toHaveCount(1);
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(1);
-    // Resolvido pela sugestão: a parte "Usar sugestão" fica marcada.
-    await expect(page.getByRole('button', { name: 'Usar Supino inclinado para sup inc' })).toHaveAttribute('aria-pressed', 'true');
+    // Resolvido pela sugestão: o resumo "Usou a sugestão" no lugar do seletor (15/12).
+    await expect(termos.getByText('Usou a sugestão', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Ação para sup inc' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Aceitar 1 sugestão segura' })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -964,11 +965,11 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Ficou como: Supino inclinado')).toBeVisible();
       await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).click();
-      // O último resolvido recolhe a etapa; "Editar" mostra o que ficou, com a parte escolhida marcada.
+      // O último resolvido recolhe a etapa; "Editar" mostra o que ficou, com o resumo da escolha (15/12).
       await expect(page.getByText('2 termos conferidos')).toBeVisible();
       await page.getByRole('button', { name: `Editar a etapa ${ETAPA3}` }).click();
       await expect(page.getByText('Ficou como: whey iso')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Manter whey iso como está no documento' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByText('Manteve como está', { exact: true })).toBeVisible();
       const respostas = api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo);
       // Sugestão sem vínculo com a biblioteca não vai ao dicionário; a que tem vínculo vai (09/12).
       expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado', salvarNoDicionario: false });
@@ -1246,5 +1247,110 @@ test.describe('cartões de arquivo (15/12)', () => {
         expect(api.errosDaPagina).toEqual([]);
       });
     }
+  }
+});
+
+/**
+ * Termos alinhados (15/12, 1B): todas as linhas com a mesma estrutura e altura mínima; o seletor com moldura nas pendentes,
+ * "Usar sugestão" desabilitado sem sugestão segura; o resolvido com o resumo e o "Desfazer" na mesma linha; pendentes
+ * antes dos resolvidos; "Corrigir" abre a escolha da biblioteca com a busca preenchida e o grupo inferido.
+ */
+const TERMOS: SessaoDetalhe = {
+  ...revisando,
+  duvidas: [
+    { id: 'd6', tipo: 'EXERCICIO_NAO_RECONHECIDO', termoOriginal: 'leg prss', trechoOriginal: 'leg prss 3x12', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 1, sugestoes: [], resolvida: true, respostaEscolhida: 'Leg press 45' },
+    { id: 'd1', tipo: 'EXERCICIO_NAO_RECONHECIDO', termoOriginal: 'remada baixa na polia', trechoOriginal: 'remada baixa na polia 4x10', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 2, sugestoes: [{ termo: 'Remada baixa', origem: 'BIBLIOTECA', referenciaId: 'e2', nota: 0.9 }], resolvida: false },
+    { id: 'd5', tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'whey iso', trechoOriginal: '30g whey iso', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 1, sugestoes: [], resolvida: false },
+  ],
+  decisoes: [{ decisaoId: 'x6', duvidaId: 'd6', ocorrenciaIds: [], tipo: 'EXERCICIO_NAO_RECONHECIDO', valorExtraido: 'leg prss', valorAplicado: 'Leg press 45', ativa: true }],
+};
+const BIBLIOTECA_DE_EXERCICIOS = [
+  { id: 'e1', nome: 'Supino inclinado', grupoMuscular: 'Peito', modalidade: 'PESO_LIVRE', videoUrl: null, ativo: true },
+  { id: 'e2', nome: 'Remada baixa', grupoMuscular: 'Costas', modalidade: 'MAQUINA', videoUrl: null, ativo: true },
+  { id: 'e3', nome: 'Remada curvada', grupoMuscular: 'Costas', modalidade: 'PESO_LIVRE', videoUrl: null, ativo: true },
+];
+
+// A tabela (colunas) a partir de 960 px de largura da seção; abaixo, cartões.
+for (const largura of [1920, 2560]) {
+  test.describe(`termos alinhados (15/12), ${largura} px`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('mesma altura mínima, moldura nas pendentes, resolvido com "Desfazer" na linha, pendentes primeiro', async ({ page }) => {
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await page.route(`**${BASE}/s1/respostas/x6/revogar`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        ...TERMOS, revisao: 5, decisoes: [], duvidas: TERMOS.duvidas.map((d) => (d.id === 'd6' ? { ...d, resolvida: false, respostaEscolhida: null } : d)),
+      }) }));
+      await lerEConferir(page);
+      const tabela = page.getByRole('table', { name: 'Termos para conferir' });
+      const linhas = tabela.getByRole('row').filter({ has: page.getByRole('cell') });
+      await expect(linhas).toHaveCount(3);
+      // Ordem: pendentes (na ordem do documento), depois o resolvido.
+      await expect(linhas.nth(0)).toContainText('remada baixa na polia');
+      await expect(linhas.nth(1)).toContainText('whey iso');
+      await expect(linhas.nth(2)).toContainText('leg prss');
+      // Mesma altura mínima (a da coluna Ação), centradas.
+      const alturas = await linhas.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height)));
+      expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(2);
+      // Pendente: o seletor com moldura, nada escolhido; sem sugestão segura, "Usar sugestão" desabilitado com o motivo.
+      const grupo = page.getByRole('group', { name: 'Ação para whey iso' });
+      expect(await grupo.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThanOrEqual(1);
+      await expect(grupo.getByRole('button', { pressed: true })).toHaveCount(0);
+      const usar = grupo.getByRole('button', { name: 'Usar sugestão para whey iso' });
+      await expect(usar).toBeDisabled();
+      await expect(linhas.nth(1)).toContainText('Sem sugestão segura');
+      // Resolvido: o resumo e o "Desfazer" na mesma linha; nada de seletor inteiro.
+      await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toHaveCount(0);
+      const resumo = linhas.nth(2).getByText('Corrigiu', { exact: true });
+      const desfazer = linhas.nth(2).getByRole('button', { name: 'Desfazer a resposta de leg prss' });
+      const a = (await resumo.boundingBox())!;
+      const b = (await desfazer.boundingBox())!;
+      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(6);
+      expect(b.x).toBeGreaterThan(a.x + a.width);
+      await expect(linhas.nth(2)).toContainText('Ficou como: Leg press 45');
+      // Desfazer volta o termo para pendente (agora com o seletor).
+      await desfazer.click();
+      await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toBeVisible();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('"Corrigir" abre a escolha da biblioteca com a busca preenchida e o grupo inferido; escolher responde', async ({ page }) => {
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await page.route(/\/exercicios(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BIBLIOTECA_DE_EXERCICIOS) }));
+      await lerEConferir(page);
+      await page.getByRole('button', { name: 'Corrigir o termo remada baixa na polia' }).click();
+      const folha = page.getByRole('dialog');
+      const busca = folha.getByRole('combobox').or(folha.getByRole('searchbox')).or(folha.getByRole('textbox')).first();
+      await expect(busca).toHaveValue('remada baixa na polia');
+      // O grupo inferido ("remada" → Costas) vem como filtro.
+      await expect(folha.getByText('Costas').first()).toBeVisible();
+      await busca.fill('remada');
+      await folha.getByRole('option', { name: /Remada curvada/ }).click();
+      await expect.poll(() => api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo))
+        .toEqual([expect.objectContaining({ duvidaId: 'd1', respostaEscolhida: 'Remada curvada' })]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+test.describe('termos alinhados (15/12): guarda "sem faixa vazia"', () => {
+  for (const r of RESOLUCOES) {
+    test(`etapa 3 sem faixa vazia · ${r.nome}`, async ({ page }) => {
+      await page.setViewportSize({ width: r.largura, height: r.altura });
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await lerEConferir(page);
+      await page.getByLabel('Termos para conferir', { exact: true }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const sobra = await medirSobra(page);
+      expect(sobra).not.toBeNull();
+      const limite = limiteDeSobra(sobra!.area);
+      expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+      expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+      expect(await vazaParaOLado(page)).toBeFalsy();
+      expect((await medirFaixasInternas(page))?.faixas ?? []).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
   }
 });
