@@ -2,6 +2,10 @@ package br.com.treinos.api.integracao;
 
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ConflictException;
+import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
+import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
+import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
+import br.com.treinos.api.conta.ContaNaoEncontradaException;
 import br.com.treinos.api.conta.FonteDaConta;
 import br.com.treinos.api.conta.MinhaContaDto;
 import br.com.treinos.api.conta.PagamentoIndisponivelException;
@@ -19,6 +23,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -151,6 +157,90 @@ public class FonteDaContaCentral implements FonteDaConta {
             }
         }
         return desserializar("Situação da cobrança", resposta.corpo(), SituacaoCobrancaResposta.class);
+    }
+
+    /** Contrato 6.7: só o produto da chave; a lista vem como está (preço nunca no código do app). */
+    @Override
+    public List<PlanoAssinavel> planos() {
+        String caminho = "/integracao/v1/produtos/" + propriedades.produto() + "/planos";
+        CentralClient.Resposta resposta;
+        try {
+            resposta = central.get(caminho);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw IntegracaoException.centralIndisponivel();
+        } catch (IOException e) {
+            LOG.warn("Planos: a central não respondeu ({}).", e.getClass().getSimpleName());
+            throw IntegracaoException.centralIndisponivel();
+        }
+        if (!resposta.sucesso()) {
+            LOG.warn("Planos: a central respondeu {}.", resposta.status());
+            throw IntegracaoException.centralIndisponivel();
+        }
+        return List.of(desserializar("Planos", resposta.corpo(), PlanoAssinavel[].class));
+    }
+
+    /**
+     * Contrato 6.7: assinatura da própria instância, com a {@code Idempotency-Key} do cliente sem alteração (201 nova, 200
+     * repetida, mesma resposta). Os erros de regra voltam com o mesmo status e código e uma mensagem fixa daqui: a da Central
+     * não é repassada, e nenhum log leva o corpo (o documento).
+     */
+    @Override
+    public AssinaturaResposta assinar(UUID consultoriaId, String idempotencyKey, PedidoDeAssinatura pedido) {
+        String caminho = "/integracao/v1/produtos/" + propriedades.produto() + "/instancias/" + consultoriaId + "/assinatura";
+        CentralClient.Resposta resposta;
+        try {
+            resposta = central.postJson(caminho, json.writeValueAsBytes(pedido), idempotencyKey);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw IntegracaoException.centralIndisponivel();
+        } catch (IOException e) {
+            LOG.warn("Assinatura: a central não respondeu ({}).", e.getClass().getSimpleName());
+            throw IntegracaoException.centralIndisponivel();
+        }
+        if (resposta.sucesso()) {
+            return desserializar("Assinatura", resposta.corpo(), AssinaturaResposta.class);
+        }
+        String codigo = codigoDoErro(resposta.corpo());
+        String mensagem = MENSAGENS_DA_ASSINATURA.get(codigo);
+        if (mensagem != null && (resposta.status() == 409 || resposta.status() == 422)) {
+            throw new IntegracaoException(HttpStatus.valueOf(resposta.status()), mensagem, codigo);
+        }
+        switch (resposta.status()) {
+            case 400 -> throw new BadRequestException("Dados inválidos para a assinatura.", "DADOS_INVALIDOS");
+            case 404 -> throw new ContaNaoEncontradaException();
+            case 503 -> throw new PagamentoIndisponivelException();
+            default -> {
+                LOG.warn("Assinatura: a central respondeu {} ({}).", resposta.status(), codigo.isEmpty() ? "sem código" : codigo);
+                throw IntegracaoException.centralIndisponivel();
+            }
+        }
+    }
+
+    /** Erros de regra da assinatura (contrato 6.7), com o texto para quem assina; nenhum repete o documento. */
+    static final Map<String, String> MENSAGENS_DA_ASSINATURA = Map.ofEntries(
+            Map.entry("PLANO_NAO_ASSINAVEL", "Este plano não está disponível para assinatura."),
+            Map.entry("ANUAL_INDISPONIVEL", "A assinatura anual ainda não está disponível pelo app. Escolha a mensal."),
+            Map.entry("PERIODICIDADE_INDISPONIVEL", "Escolha a assinatura mensal."),
+            Map.entry("DOCUMENTO_OBRIGATORIO", "Informe o CPF ou CNPJ."),
+            Map.entry("DOCUMENTO_INVALIDO", "CPF ou CNPJ inválido. Confira os números."),
+            Map.entry("DOCUMENTO_DIVERGENTE", "O CPF ou CNPJ é diferente do que está no seu cadastro. Fale com o suporte."),
+            Map.entry("DOCUMENTO_EM_USO", "Este CPF ou CNPJ já está em outra conta. Fale com o suporte."),
+            Map.entry("IDEMPOTENCY_KEY_CONFLITO", "Este pedido já foi enviado com outros dados. Recarregue e tente de novo."),
+            Map.entry("ASSINATURA_PENDENTE", "Você já tem uma assinatura aguardando pagamento."),
+            Map.entry("CONTRATACAO_NAO_EM_TESTE", "Sua conta não está em período de teste. Para trocar de plano, fale com o suporte."),
+            Map.entry("TROCA_IMEDIATA_PENDENTE", "Há uma troca de plano aguardando pagamento."),
+            Map.entry("PERIODO_JA_COBRADO", "Este período já foi cobrado. Para assinar, fale com o suporte."));
+
+    private String codigoDoErro(byte[] corpo) {
+        if (corpo == null || corpo.length == 0) {
+            return "";
+        }
+        try {
+            return json.readTree(corpo).path("codigo").asString("");
+        } catch (JacksonException e) {
+            return "";
+        }
     }
 
     private CentralClient.Resposta enviarPostJson(String operacao, String caminho, byte[] corpo) {

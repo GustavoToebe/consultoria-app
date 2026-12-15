@@ -1,3 +1,4 @@
+import { Dumbbell } from 'lucide-react-native';
 import { useId } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 
@@ -8,6 +9,7 @@ import { useCorDaSerie } from '../../ui/CamadaDaSerie';
 import { elementoDaWeb } from '../../ui/FaixaRolavel';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { ICONE_DA_SESSAO } from '../treino/ChipDaSessao';
 import { Bloco, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, type BlocosRecolhiveis } from './BlocosDoPrescrito';
 
 /**
@@ -18,9 +20,15 @@ import { Bloco, CabecalhoQueRecolhe, estiloDoTituloDoBloco, type AtalhoDoBloco, 
  * grudado e a lista embaixo.
  */
 
-/** Os atalhos dos dias: "Seg" com o nome inteiro na dica; a folga apagada e sem abrir. */
+/**
+ * Os atalhos dos dias, no chip das abas de sessão do editor: ícone do tipo, dia curto, nome e quantos exercícios (o
+ * `DESCANSO` sem contagem); o nome inteiro na dica; a folga apagada e sem abrir.
+ */
 export const atalhosDosDias = (dias: DiaDoPrescrito[]): AtalhoDoBloco[] =>
-  dias.map((d) => ({ chave: d.chave, rotulo: d.atalho, titulo: d.titulo, apagado: d.folga, recolhivel: !d.folga }));
+  dias.map((d) => ({
+    chave: d.chave, rotulo: d.atalho, titulo: d.titulo, apagado: d.folga, recolhivel: !d.folga,
+    Icone: ICONE_DA_SESSAO[d.tipo] ?? Dumbbell, apoio: d.dia, nome: d.nome, contagem: d.descanso ? null : d.exercicios.length,
+  }));
 
 /** As chaves dos dias que abrem e fecham (a folga é uma linha). */
 export const blocosDosDias = (dias: DiaDoPrescrito[]) => dias.filter((d) => !d.folga).map((d) => d.chave);
