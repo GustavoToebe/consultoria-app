@@ -32,8 +32,12 @@ public final class ContratoDtos {
 
     public record ArquivarModeloRequest(Long versao) { }
 
+    /**
+     * {@code tagsDesconhecidas}: tags do texto fora da lista (o modelo salva com elas, mas não gera contrato até corrigir);
+     * {@code usadoEm}: quantos contratos já foram gerados deste modelo.
+     */
     public record ModeloResponse(UUID id, String nome, String texto, String modalidadeSugerida,
-                                 Instant arquivadoEm, Long versao, Instant atualizadoEm) {
+                                 Instant arquivadoEm, Long versao, Instant atualizadoEm, List<String> tagsDesconhecidas, long usadoEm) {
         @Override
         public String toString() {
             return "ModeloResponse[" + id + "]";
@@ -113,7 +117,7 @@ public final class ContratoDtos {
 
     public record ContratoConsultoriaResumo(UUID id, UUID alunoId, String alunoNome, String titulo, Origem origem,
                                             Signatario signatario, Situacao situacao, Instant geradoEm, Instant prazoAte,
-                                            Instant assinadoEm) {
+                                            Instant assinadoEm, Instant canceladoEm) {
         @Override
         public String toString() {
             return "ContratoConsultoriaResumo[" + id + "]";

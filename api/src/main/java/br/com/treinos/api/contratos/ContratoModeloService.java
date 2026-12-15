@@ -18,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -37,16 +39,22 @@ public class ContratoModeloService {
     private static final UUID NINGUEM = new UUID(0L, 0L);
 
     private final ContratoModeloRepository modelos;
+    private final ContratoAlunoRepository contratos;
     private final Auditoria auditoria;
 
-    public ContratoModeloService(ContratoModeloRepository modelos, Auditoria auditoria) {
+    public ContratoModeloService(ContratoModeloRepository modelos, ContratoAlunoRepository contratos, Auditoria auditoria) {
         this.modelos = modelos;
+        this.contratos = contratos;
         this.auditoria = auditoria;
     }
 
     @Transactional(readOnly = true)
     public List<ModeloResponse> listar() {
-        return modelos.todosEmOrdem().stream().map(ContratoModeloService::resposta).toList();
+        Map<UUID, Long> uso = new HashMap<>();
+        for (ContratoAlunoRepository.UsoDoModelo u : contratos.usoPorModelo()) {
+            uso.put(u.getModeloId(), u.getTotal());
+        }
+        return modelos.todosEmOrdem().stream().map(m -> resposta(m, uso.getOrDefault(m.getId(), 0L))).toList();
     }
 
     @Transactional
@@ -184,13 +192,8 @@ public class ContratoModeloService {
             problemas.add(new ApiError.FieldError("texto", "Escreva o texto do contrato."));
         } else if (texto.length() > TEXTO_MAXIMO) {
             problemas.add(new ApiError.FieldError("texto", "O texto pode ter até 100.000 caracteres."));
-        } else {
-            int desconhecidos = CamposDoContrato.desconhecidos(texto);
-            if (desconhecidos > 0) {
-                problemas.add(new ApiError.FieldError("texto", "O texto tem " + desconhecidos
-                        + (desconhecidos == 1 ? " campo desconhecido" : " campos desconhecidos") + ". Use só os campos da lista."));
-            }
         }
+        // Tag fora da lista não impede salvar (decisão do Gustavo, 15/12): o modelo volta com `tagsDesconhecidas` e o gerar recusa.
         String modalidade = r.modalidadeSugerida() == null || r.modalidadeSugerida().isBlank()
                 ? null : r.modalidadeSugerida().strip();
         if (modalidade != null && !MODALIDADES_ACEITAS.contains(modalidade)) {
@@ -202,9 +205,13 @@ public class ContratoModeloService {
         return new Dados(nome, texto, modalidade);
     }
 
-    private static ModeloResponse resposta(ContratoModelo m) {
+    private ModeloResponse resposta(ContratoModelo m) {
+        return resposta(m, m.getId() == null ? 0L : contratos.countByModeloId(m.getId()));
+    }
+
+    private static ModeloResponse resposta(ContratoModelo m, long usadoEm) {
         return new ModeloResponse(m.getId(), m.getNome(), m.getTexto(), m.getModalidadeSugerida(),
-                m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm());
+                m.getArquivadoEm(), m.getVersao(), m.getAtualizadoEm(), CamposDoContrato.tagsDesconhecidas(m.getTexto()), usadoEm);
     }
 
     private static Instant agora() {

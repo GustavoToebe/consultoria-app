@@ -154,11 +154,11 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         assertThat(api.post("/contratos/modelos", admin, Map.of("nome", "CONTRATO DE TREINO", "texto", TEXTO), 409).get("codigo").asString())
                 .isEqualTo("CONTRATO_MODELO_NOME_EM_USO");
 
-        // Campo que não existe: 422 no texto, dizendo só quantos, nunca o nome do campo nem o texto.
-        JsonNode invalido = api.post("/contratos/modelos", admin, Map.of("nome", "Com campo ruim", "texto", "Oi {campo_secreto_xyz}"), 422);
-        assertThat(invalido.get("codigo").asString()).isEqualTo("CONTRATO_MODELO_INVALIDO");
-        assertThat(campos(invalido)).contains("texto");
-        assertThat(invalido.toString()).doesNotContain("campo_secreto_xyz");
+        // Campo que não existe (decisão do Gustavo, 15/12): o modelo salva e volta com a tag na lista; quem recusa é o gerar
+        // (`tagDesconhecidaSalvaMasNaoGera`).
+        JsonNode comTag = api.post("/contratos/modelos", admin, Map.of("nome", "Com campo ruim", "texto", "Oi {campo_secreto_xyz}"), 201);
+        assertThat(comTag.get("tagsDesconhecidas")).extracting(JsonNode::asString).containsExactly("{campo_secreto_xyz}");
+        assertThat(criado.get("tagsDesconhecidas")).isEmpty();
 
         // Editar com a versão atual; versão velha é 409.
         Map<String, Object> novo = new LinkedHashMap<>();
@@ -348,6 +348,54 @@ class ContratosIntegrationTest extends AbstractIntegrationTest {
         assertThat(daEquipe.get("assinatura").get("nome").asString()).isEqualTo(nomeDoAluno.toUpperCase(Locale.ROOT));
         assertThat(api.post("/contratos/" + id + "/cancelar", admin, Map.of("motivo", "Teste", "versao", daEquipe.get("versao").asLong()), 409)
                 .get("codigo").asString()).isEqualTo("CONTRATO_ASSINADO");
+    }
+
+    @Test
+    void tagDesconhecidaSalvaMasNaoGeraEoModeloDizEmQuantosContratosFoiUsado() throws Exception {
+        // Salvar com tag fora da lista passa (200/201) e o modelo diz quais; gerar recusa com 422 e as tags, sem dado do aluno.
+        JsonNode comTag = modelo(admin, "Modelo " + UUID.randomUUID(), "Contrato de {aluno_nome}. Multa: #CONTRATO.MULTA# e #CONTRATO.MULTA#.");
+        assertThat(comTag.get("tagsDesconhecidas")).extracting(JsonNode::asString).containsExactly("#CONTRATO.MULTA#");
+        JsonNode recusa = gerar(comTag, 422);
+        assertThat(recusa.get("codigo").asString()).isEqualTo("CONTRATO_MODELO_COM_TAG_DESCONHECIDA");
+        assertThat(campos(recusa)).containsExactly("tagsDesconhecidas");
+        assertThat(recusa.get("fieldErrors")).extracting(f -> f.get("message").asString()).containsExactly("#CONTRATO.MULTA#");
+        assertThat(recusa.toString()).doesNotContain(nomeDoAluno).doesNotContain(cpfDoAluno);
+        assertThat(api.get("/alunos/" + aluno + "/contratos", admin, 200)).isEmpty();
+
+        // Corrigido, gera; o uso conta os contratos gerados do modelo (na lista e na resposta do salvar).
+        Map<String, Object> corrigido = new LinkedHashMap<>();
+        corrigido.put("nome", comTag.get("nome").asString());
+        corrigido.put("texto", TEXTO);
+        corrigido.put("versao", comTag.get("versao").asLong());
+        JsonNode salvo = api.put("/contratos/modelos/" + comTag.get("id").asString(), admin, corrigido, 200);
+        assertThat(salvo.get("tagsDesconhecidas")).isEmpty();
+        assertThat(salvo.get("usadoEm").asLong()).isZero();
+        gerar(salvo, 201);
+        JsonNode listado = null;
+        for (JsonNode m : api.get("/contratos/modelos", admin, 200)) {
+            if (m.get("id").asString().equals(salvo.get("id").asString())) {
+                listado = m;
+            }
+        }
+        assertThat(listado).isNotNull();
+        assertThat(listado.get("usadoEm").asLong()).isEqualTo(1);
+    }
+
+    @Test
+    void listaGeralTrazQuandoOContratoFoiCancelado() throws Exception {
+        JsonNode cancelado = gerar(modelo(), 201);
+        api.post("/contratos/" + cancelado.get("id").asString() + "/cancelar", admin,
+                Map.of("motivo", "Gerado por engano", "versao", cancelado.get("versao").asLong()), 200);
+        JsonNode linha = null;
+        for (JsonNode c : api.get("/contratos", admin, 200)) {
+            if (c.get("id").asString().equals(cancelado.get("id").asString())) {
+                linha = c;
+            }
+        }
+        assertThat(linha).isNotNull();
+        assertThat(linha.get("situacao").asString()).isEqualTo("CANCELADO");
+        assertThat(linha.get("canceladoEm").isNull()).isFalse();
+        assertThat(linha.get("assinadoEm").isNull()).isTrue();
     }
 
     @Test
