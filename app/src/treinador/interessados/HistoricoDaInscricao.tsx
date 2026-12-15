@@ -1,6 +1,6 @@
 import { Archive, ArrowRightLeft, CircleX, Clock, Inbox, Lock, StickyNote, UserCheck, UserRound, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { InscricaoDetalhe } from '../../api/inscricoesTipos';
 import { dataHoraParaTela } from '../../dominio/formatos';
@@ -15,7 +15,7 @@ import {
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { Campo } from '../../ui/Campo';
+import { CampoQueCresce } from '../../ui/CampoQueCresce';
 import { Cartao } from '../../ui/Cartao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { DicaDoBotao } from '../../ui/DicaDoBotao';
@@ -64,15 +64,22 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o histórico" texto={SOBRE_O_HISTORICO.join(' ')} itens={comIcones(SOBRE_O_HISTORICO, [Lock, Archive])} />}>
       {podeAlterar ? (
         <View style={estilos.novaNota}>
-          <View style={estilos.campoDaNota}>
-            <Campo rotulo="Nova nota" valor={nota} aoMudar={aoMudarNota} linhas={2} maxLength={LIMITES_INSCRICAO.nota} />
-          </View>
+          <CampoQueCresce rotulo="Nova nota" valor={nota} aoMudar={aoMudarNota} linhas={3} maximoDeLinhas={12} maxLength={LIMITES_INSCRICAO.nota}
+            ajuda={Platform.OS === 'web' ? 'Ctrl+Enter acrescenta.' : undefined} onKeyPress={(e) => {
+              // Só a web tem Ctrl/Cmd: o evento do teclado nativo não traz modificador.
+              const tecla = e.nativeEvent as { key: string; ctrlKey?: boolean; metaKey?: boolean };
+              if (tecla.key !== 'Enter' || !(tecla.ctrlKey || tecla.metaKey)) return;
+              e.preventDefault();
+              if (!semTexto && !acrescentando) aoAcrescentar();
+            }} />
+          <View style={estilos.botaoDaNota}>
           <DicaDoBotao rotulo="Acrescentar nota" motivo={semTexto ? 'Escreva a nota antes.' : undefined}>
             {(motivo) => (
               <Botao rotulo="Acrescentar nota" tipo="acao" aoTocar={aoAcrescentar} carregando={acrescentando}
                 desabilitado={semTexto} motivo={motivo} />
             )}
           </DicaDoBotao>
+          </View>
         </View>
       ) : null}
       {itens.length === 0 ? <Texto variante="suave">Nada registrado ainda.</Texto> : null}
@@ -113,9 +120,10 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
 const ESTICAR = { flexGrow: 1 } as const;
 
 const estilos = StyleSheet.create({
-  // A caixa e o botão lado a lado; em largura curta o botão desce.
-  novaNota: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
-  campoDaNota: { flexGrow: 1, flexBasis: 260, minWidth: 0 },
+  // A caixa na largura toda do cartão e o botão embaixo, à direita.
+  novaNota: { alignItems: 'stretch', gap: espaco(1) },
+  // O envoltório da `DicaDoBotao` se alinha ao início: quem vai à direita é esta caixa, do tamanho do botão.
+  botaoDaNota: { alignSelf: 'flex-end' },
   item: { flexDirection: 'row', gap: espaco(1.5) },
   trilho: { width: MARCA, alignItems: 'center' },
   marca: { width: MARCA, height: MARCA, borderRadius: MARCA / 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

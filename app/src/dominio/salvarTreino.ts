@@ -116,16 +116,14 @@ export function problemaDaMidia(m: Pick<MidiaEscolhida, 'tipo' | 'tamanho' | 'du
 }
 
 /**
- * Texto da confirmação do "Descartar treino": o descarte apaga as séries marcadas e também as notas dos exercícios daquele
- * treino (`descartarTreino` do aparelho); a frase diz as notas só quando há, no singular ou no plural, e a mídia escolhida
- * na tela (sai com o rascunho), quando há.
+ * Texto da confirmação do "Descartar treino" do Salvar treino: o descarte apaga TODAS as séries marcadas e as notas dos
+ * exercícios daquele treino (`descartarTreino` do aparelho). A frase diz quantas séries (decisão do Gustavo, 15/12), as
+ * notas só quando há e a mídia escolhida na tela (sai com o rascunho), quando há, e que não dá para desfazer.
  */
-export function mensagemDoDescarte(notas: number, comMidia = false): string {
-  const midia = comMidia ? ' As fotos e o vídeo escolhidos também saem.' : '';
-  if (notas <= 0) return `As séries marcadas deste treino serão apagadas.${midia}`;
-  return (notas === 1
-    ? 'As séries marcadas e a nota do exercício deste treino serão apagadas.'
-    : 'As séries marcadas e as notas dos exercícios deste treino serão apagadas.') + midia;
+export function mensagemDoDescarte(series: number, notas: number, comMidia = false): string {
+  const marcadas = series === 1 ? 'A série marcada neste treino será apagada.' : series > 1 ? `Todas as ${series} séries marcadas neste treino serão apagadas.` : 'Nenhuma série foi marcada neste treino.';
+  const dasNotas = notas === 1 ? ' A nota do exercício também sai.' : notas > 1 ? ` As ${notas} notas dos exercícios também saem.` : '';
+  return `${marcadas}${dasNotas}${comMidia ? ' As fotos e o vídeo escolhidos também saem.' : ''} Não dá para desfazer.`;
 }
 
 /** "1 foto", "2 fotos", "1 vídeo", "2 fotos e 1 vídeo". */

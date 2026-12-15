@@ -64,6 +64,8 @@ treinos:
     produto: ${TREINOS_INTEGRACAO_PRODUTO:TREINOS}
     tolerancia-horas: ${TREINOS_INTEGRACAO_TOLERANCIA_HORAS:72}
     bloqueio-ativo: ${TREINOS_INTEGRACAO_BLOQUEIO_ATIVO:false}
+    # Entrega do registro do teste grátis à Central (EntregadorDeTesteGratis, a cada 15 s); desligar só em teste.
+    saida-agendada: ${TREINOS_INTEGRACAO_SAIDA_AGENDADA:true}
   # Cadastro público de treinador (POST /auth/cadastro-treinador). Fechado por padrão (404): decisão de 29/11, aberto SÓ com o
   # Turnstile ligado e testado, então se liga pelo ambiente (TREINOS_CADASTRO_ABERTO=true) depois do TREINOS_TURNSTILE_HABILITADO;
   # variável esquecida não abre o cadastro sem a proteção. O cadastro é pedido + confirmação pelo link no e-mail (28/11): nada entra

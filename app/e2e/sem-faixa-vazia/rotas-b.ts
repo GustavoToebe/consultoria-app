@@ -46,7 +46,7 @@ async function abrirAlimentoDaDieta(page: Page) {
 }
 /** O 1º item sem valor aberto (14/12): o bloco âmbar com "Trocar alimento" no topo do alimento. */
 async function abrirItemSemValor(page: Page) {
-  await page.getByRole('link', { name: /^Mostrar Frutas fictícias 1/ }).click();
+  await page.getByRole('link', { name: /^Mostrar .* · Frutas fictícias 1$/ }).click();
   await expect(page.getByTestId('saidas-sem-valor')).toBeVisible();
 }
 async function abrirItemDaMobilidade(page: Page) {

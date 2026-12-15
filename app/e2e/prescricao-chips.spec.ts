@@ -156,30 +156,70 @@ for (const { nome, tema } of TEMAS) {
   });
 }
 
+/**
+ * Passo 4 (15/12): quando os chips completos não cabem todos na faixa (medidos, sem largura fixa), todos viram compactos
+ * juntos: ícone, dia curto e a contagem na caixinha ("Qui" e o 5), o nome da sessão na dica e no nome acessível.
+ */
+const nomesDosDias = ['Upper: A1', 'Lower: B1', 'Upper: A2', 'Lower: B2'];
+
+test('treino: completo em 2560 (ícone, dia, nome e a contagem); estreitar compacta todos e alargar volta', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 2560);
+  const dias = chips(page, 'Ir para o dia');
+  await expect(dias).toHaveCount(5);
+  // Dia curto, nome e quantos exercícios, cada um no seu lugar (o dia em texto de apoio, o número na caixinha).
+  const segunda = dias.nth(0);
+  for (const t of ['Seg', 'Upper: A1', '6']) await expect(segunda.getByText(t, { exact: true })).toBeVisible();
+  await expect(dias.nth(1).getByText('Lower: B1', { exact: true })).toBeVisible();
+  await expect(dias.nth(1).getByText('5', { exact: true })).toBeVisible();
+  await expect(segunda).toHaveAttribute('title', 'Segunda · Upper: A1');
+  await expect(segunda).toHaveAccessibleName('Seg, ir para Segunda · Upper: A1');
+  // Cabem: sem seta na faixa.
+  await expect(page.locator('[data-testid="faixa-rolavel"]', { has: grupo(page, 'Ir para o dia') }).getByTestId('seta-direita')).toHaveCount(0);
+  // O descanso: o dia, o nome do tipo, sem contagem e em texto apagado.
+  const domingo = dias.nth(4);
+  await expect(domingo.getByText('Dom', { exact: true })).toBeVisible();
+  await expect(domingo).not.toContainText(/\d/);
+  const corDoNome = (chip: Locator, nome: string) => chip.getByText(nome, { exact: true }).evaluate((e) => getComputedStyle(e).color);
+  expect(await corDoNome(domingo, 'Dom')).not.toBe(await corDoNome(dias.nth(1), 'Lower: B1'));
+  await expect(segunda.locator('svg')).toHaveCount(1);
+  await expect(domingo.locator('svg')).toHaveCount(1);
+
+  // A troca é pela medida, nas duas direções: estreitar compacta todos de uma vez, alargar volta ao completo.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i)).not.toContainText(nome);
+  await expect(dias.nth(3).getByText('Qui', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 2560, height: 800 });
+  for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i).getByText(nome, { exact: true })).toBeVisible();
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 for (const largura of [390, 1280]) {
-  test(`treino: chip com ícone, dia, nome e a contagem; descanso apagado e sem contagem (${largura}px)`, async ({ page }) => {
+  test(`treino: compacto quando os completos não cabem: ícone, dia e a contagem; o nome na dica e no nome acessível (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     const dias = chips(page, 'Ir para o dia');
     await expect(dias).toHaveCount(5);
-    // Dia curto, nome e quantos exercícios, cada um no seu lugar (o dia em texto de apoio, o número na caixinha).
-    const segunda = dias.nth(0);
-    for (const t of ['Seg', 'Upper: A1', '6']) await expect(segunda.getByText(t, { exact: true })).toBeVisible();
-    await expect(dias.nth(1).getByText('Lower: B1', { exact: true })).toBeVisible();
-    await expect(dias.nth(1).getByText('5', { exact: true })).toBeVisible();
-    await expect(segunda).toHaveAttribute('title', 'Segunda · Upper: A1');
-    await expect(segunda).toHaveAccessibleName('Seg, ir para Segunda · Upper: A1');
-    // O descanso: o dia, o nome do tipo, sem contagem e em texto apagado.
+    // Todos compactos juntos: nenhum chip mostra o nome da sessão.
+    for (const [i, nome] of nomesDosDias.entries()) await expect(dias.nth(i)).not.toContainText(nome);
+    // "Qua · 6" e "Qui · 5": o dia e o número na caixinha, o nome inteiro na dica e no nome acessível.
+    const quarta = dias.nth(2);
+    for (const t of ['Qua', '6']) await expect(quarta.getByText(t, { exact: true })).toBeVisible();
+    const quinta = dias.nth(3);
+    for (const t of ['Qui', '5']) await expect(quinta.getByText(t, { exact: true })).toBeVisible();
+    await expect(quinta).toHaveText('Qui5');
+    await expect(quinta).toHaveAttribute('title', 'Quinta · Lower: B2');
+    await expect(quinta).toHaveAccessibleName('Qui, ir para Quinta · Lower: B2');
+    await expect(quinta.locator('svg')).toHaveCount(1);
+    // O descanso continua sem número, só o dia e o ícone.
     const domingo = dias.nth(4);
-    await expect(domingo.getByText('Dom', { exact: true })).toBeVisible();
-    await expect(domingo).not.toContainText(/\d/);
-    const corDoNome = (chip: Locator, nome: string) => chip.getByText(nome, { exact: true }).evaluate((e) => getComputedStyle(e).color);
-    expect(await corDoNome(domingo, 'Dom')).not.toBe(await corDoNome(dias.nth(1), 'Lower: B1'));
-    await expect(segunda.locator('svg')).toHaveCount(1);
+    await expect(domingo).toHaveText('Dom');
     await expect(domingo.locator('svg')).toHaveCount(1);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
+}
 
+for (const largura of [390, 1280]) {
   test(`treino: o destaque acompanha a rolagem e o clique rola até o bloco (${largura}px)`, async ({ page }) => {
     const { naoTratadas, errosDaPagina } = await abrir(page, largura);
     const dias = chips(page, 'Ir para o dia');

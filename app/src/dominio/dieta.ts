@@ -621,6 +621,8 @@ export interface ItemSemValor {
   nome: string;
   /** "Lanche da manhã"; sem nome, "Refeição N" (o mesmo texto do cartão). */
   refeicao: string;
+  /** "opção A" quando a refeição tem mais de uma opção (o aviso distingue "Almoço · opção A"); senão `null`. */
+  opcao: string | null;
 }
 
 /**
@@ -631,15 +633,23 @@ export function itensSemValorNoTotal(fonte: Refeicao[] | ConteudoDieta): ItemSem
   const refeicoes = Array.isArray(fonte) ? fonte : fonte.refeicoes;
   return refeicoes.flatMap((r, ri) => (r.opcoes[0]?.itens ?? [])
     .filter(itemSemValor)
-    .map((i) => ({ refeicaoUid: r.uid, itemUid: i.uid, nome: i.nome, refeicao: r.nome.trim() || `Refeição ${ri + 1}` })));
+    .map((i) => ({ refeicaoUid: r.uid, itemUid: i.uid, nome: i.nome, refeicao: r.nome.trim() || `Refeição ${ri + 1}`,
+      opcao: r.opcoes.length > 1 ? opcaoNaFrase(r.opcoes[0].rotulo) : null })));
 }
 
 /** Quantos links o aviso do Total do dia mostra; o resto vira "e mais N". */
 export const LINKS_DO_AVISO = 5;
 
-/** Os links do aviso ("Frutas · Lanche da manhã", sem nome "Item sem nome") e quantos ficaram de fora. */
-export function linksDoAviso(itens: ItemSemValor[], maximo = LINKS_DO_AVISO): { links: (ItemSemValor & { texto: string })[]; mais: number } {
-  const links = itens.slice(0, maximo).map((i) => ({ ...i, texto: `${i.nome.trim() || 'Item sem nome'} · ${i.refeicao}` }));
+/**
+ * Os links do aviso, refeição primeiro (15/12: é ela que distingue dois "Legumes…"): `onde` = "Almoço" ou "Almoço · opção A",
+ * `alimento` (sem nome, "Item sem nome") e `texto` = "Almoço · Legumes" para a dica e o leitor; e quantos ficaram de fora.
+ */
+export function linksDoAviso(itens: ItemSemValor[], maximo = LINKS_DO_AVISO): { links: (ItemSemValor & { onde: string; alimento: string; texto: string })[]; mais: number } {
+  const links = itens.slice(0, maximo).map((i) => {
+    const onde = i.opcao ? `${i.refeicao} · ${i.opcao}` : i.refeicao;
+    const alimento = i.nome.trim() || 'Item sem nome';
+    return { ...i, onde, alimento, texto: `${onde} · ${alimento}` };
+  });
   return { links, mais: Math.max(0, itens.length - maximo) };
 }
 

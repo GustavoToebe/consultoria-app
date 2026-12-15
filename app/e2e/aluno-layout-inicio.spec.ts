@@ -6,6 +6,7 @@ import type { ItemDaVitrineDoAluno } from '../src/api/vitrineTipos';
 import { ALUNO, erroApi, sessao, simularApi, type RespostasApi } from './api-falsa';
 import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { colunasEstaveis, conferirAlturasDeColunas, maiorVazioDentroDosCartoes } from './alturasDeColunas';
+import { conferirLayoutEstavel, conferirVaosEntreCartoes, esperarAssentar } from './layoutEstavel';
 
 /** Fim das colunas vizinhas (px) e vazio embaixo do conteúdo de um cartão (px, com o recuo do cartão). */
 const LIMITE_DAS_COLUNAS = 80;
@@ -348,5 +349,19 @@ for (const c of MATRIZ) {
     await page.getByRole('heading', { name: /Vitrine|Seu ano de treinos|dias? de treino/ }).last().scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${PASTA}/${nome}-fim.png` });
+  });
+}
+
+// Layout estável (15/12, pedido do Gustavo): depois de assentar, nenhuma peça se mexe por 2 s e o vão entre as peças da mesma
+// coluna é o de sempre (24); a coluna mais curta termina antes, sem sobra espalhada. Em 1280 e 1366 o Início é a
+// `PrincipalComApoio` (duas colunas fixas, sem medida): as peças medidas começam em 1920.
+for (const largura of [1920, 2560, 3440]) {
+  test(`Início ${largura}: layout estável por 2 s e vão padrão entre as peças`, async ({ page }) => {
+    const { errosDaPagina } = await abrir(page, { largura });
+    await assentar(page);
+    await esperarAssentar(page, 'inicio-coluna-', 3);
+    await conferirLayoutEstavel(page, 'inicio-coluna-');
+    await conferirVaosEntreCartoes(page, 'inicio-coluna-', 24);
+    expect(errosDaPagina).toEqual([]);
   });
 }

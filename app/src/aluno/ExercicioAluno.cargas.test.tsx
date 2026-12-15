@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { ReactTestInstance } from 'react-test-renderer';
 
 import type { Configuracao, ExercicioPlano, Serie, UltimaCarga } from '../api/tipos';
 import { AVISO_SEM_CARGA } from '../dominio/avisoDaSerie';
@@ -716,6 +717,25 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
       expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
       await t.marcar(1);
       expect(t.controle.registros.get('w')).toMatchObject({ carga: 40, repeticoes: 6, concluida: true });
+    });
+
+    it('botões colados ao campo de reps: na linha das legendas, no lugar de "reps" (que vira o placeholder), e a linha guarda a altura ao preencher', async () => {
+      const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')), null);
+      const linha = (n: number) => t.arvore.root.findAll((x) => x.props.testID === `legendas-da-serie-${n}`)[0]!;
+      const altura = (n: number) => (Object.assign({}, ...[linha(n).props.style].flat(Infinity).filter(Boolean)) as { minHeight?: number }).minHeight;
+      // O mesmo texto aparece no componente e no nó de baixo dele: uma vez cada, na ordem da tela.
+      const textosNo = (no: ReactTestInstance) => [...new Set(no.findAll((x) => typeof x.props.children === 'string').map((x) => x.props.children as string))];
+      expect(textosNo(linha(1))).toEqual(['3', '6']);
+      expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Repetições da série 1' && typeof x.props.onChangeText === 'function')[0]!.props.placeholder).toBe('reps');
+      expect(altura(1)).toBe(44);
+      expect(porRotulo(t, 'Preencher 8 repetições na série 2')).toHaveLength(1);
+      expect(altura(2)).toBe(44);
+      expect(altura(3)).toBeUndefined(); // só "até a falha": sem botões, a linha é só a legenda
+      expect(textosNo(linha(3))).toEqual(['reps']);
+      await t.digitarReps(1, '5');
+      expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(0);
+      expect(altura(1)).toBe(44); // os botões saem, a altura fica: a tela não pula
+      expect(textosNo(linha(1))).toEqual(['reps']);
     });
 
     it('o campo de reps não vem preenchido sozinho', async () => {

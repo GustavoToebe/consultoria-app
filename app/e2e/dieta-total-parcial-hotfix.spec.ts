@@ -128,9 +128,9 @@ for (const largura of [1366, 390]) {
         await expect(page.getByText('271 kcal (parcial)', { exact: true }).first()).toBeVisible();
         for (const trilho of await page.getByTestId('barra-da-refeicao').all()) expect(await trilho.evaluate((e) => e.children.length)).toBe(0);
 
-        // O aviso âmbar continua; desde 14/12 com um link para cada item ("Item · Refeição") no lugar do "Mostrar o primeiro".
+        // O aviso âmbar continua; desde 14/12 com um link para cada item ("Refeição · Item", 15/12) no lugar do "Mostrar o primeiro".
         await expect(page.getByText('3 itens da opção A sem kcal, proteína, carboidrato ou gordura', { exact: true })).toBeVisible();
-        await expect(page.getByRole('link', { name: 'Mostrar Frutas (fictícias) · Café da manhã' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Mostrar Café da manhã · Frutas (fictícias)' })).toBeVisible();
 
         // Lista da esquerda (só em duas colunas): o resumo da refeição com "(parcial)" e o "—" da só sem valor.
         const lista = page.getByRole('group', { name: 'Refeições do plano' });

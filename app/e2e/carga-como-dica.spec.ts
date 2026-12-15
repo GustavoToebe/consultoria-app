@@ -111,7 +111,7 @@ for (const largura of [390, 1280]) {
 
     // Lista do dia: a mesma contagem, 1 de 4 (o aquecimento marcado não conta).
     await page.goto(LISTA);
-    await expect(page.getByText('1 de 4 séries feitas', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 de 4 séries · 0 de 1 exercício', { exact: true })).toBeVisible();
     await page.goto('/aluno/historico');
     await page.getByText('Por dia', { exact: true }).click();
     await expect(page.getByText('WS 1 × 8 · 60 kg', { exact: true })).toBeVisible();

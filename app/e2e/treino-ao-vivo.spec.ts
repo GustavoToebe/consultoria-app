@@ -130,7 +130,7 @@ test('chave desligada: sem faixa e sem coluna "Anterior"', async ({ page }) => {
   await expect(page.getByText('Último registro', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel(/^Duração do treino/)).toHaveCount(0);
   await page.goto(LISTA);
-  await expect(page.getByText('0 de 3 séries feitas', { exact: true })).toBeVisible();
+  await expect(page.getByText('0 de 3 séries · 0 de 1 exercício', { exact: true })).toBeVisible();
   await expect(page.getByText('Duração', { exact: true })).toHaveCount(0);
   expect(api.errosDaPagina).toEqual([]);
 });

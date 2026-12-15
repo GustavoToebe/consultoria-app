@@ -18,7 +18,7 @@ import { numeroDaCarga, textoDaCarga } from '../dominio/unidadeDeCarga';
 import { acompanharPendente, digitarPendente, valorExibido, type ValorPendente } from '../dominio/valorPendente';
 import type { RegistroLocal } from '../offline/repositorioLocal';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes, RAIO } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
 import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { CampoNumericoGrande } from '../ui/Campos';
@@ -35,7 +35,7 @@ import { selosDaSerie, textosDaSerie } from './serieDoAluno';
 /**
  * Uma série na tela do exercício (redesenho de 25/11): cabeçalho com "Série N" e o selo do tipo na cor dele; a meta fica
  * centralizada logo acima de `[kg] [reps] [✓]`, todos com 52 px (14/12), e, com as reps vazias, os botões de repetição com um
- * toque ("3" e "6", `repsRapidas`), que só preenchem. Sem − e + na carga (D17, 01/12): o aluno digita. Carga e reps têm a
+ * toque ("3" e "6", `repsRapidas`), que só preenchem: colados logo abaixo do campo de reps, depois da legenda (15/12). Sem − e + na carga (D17, 01/12): o aluno digita. Carga e reps têm a
  * mesma largura e a unidade fica logo depois do número ("102,5 kg", "12 placas"; 02/12). A carga sugerida fica apagada dentro do campo, com a
  * legenda "sugerido", e só vira valor com o ✓ (`dominio/marcarSerie`). Antes do ✓ o digitado vai para o rascunho do
  * aparelho (`salvarRascunho`); com registro (feita ou desmarcada), cada mudança regrava o registro, como sempre.
@@ -218,7 +218,8 @@ export function LinhaDaSerie({
   const resumo = semCampoDePeso ? `${reps ?? '—'} reps` : `${textoDaCargaFeita} × ${reps ?? '—'}`;
   const textoDoErro = cargaInvalida || repsInvalidas ? textoDoNumeroInvalido(cargaInvalida, repsInvalidas) : erroDasPlacasNaLinha;
 
-  const rapidas = !resumida && reps == null ? repsRapidas(s) : [];
+  const rapidasDaMeta = resumida ? [] : repsRapidas(s);
+  const rapidas = reps == null ? rapidasDaMeta : [];
 
   return (
     <CartaoDaSerie testID={`serie-${s.uid}`} corDoTipo={selos.tipo?.cor ?? null} feita={feita} ativa={ativa}>
@@ -255,7 +256,6 @@ export function LinhaDaSerie({
                   sugestao={sugestaoDePlacas}
                   aoMudar={mudarPlacas}
                   aoValidade={(v) => setCargaInvalida(!v)}
-                  ajuda={valores.cargaEhSugestao ? 'sugerido' : undefined}
                 />
               </View>
             ) : (
@@ -268,7 +268,6 @@ export function LinhaDaSerie({
                   aoMudarKg={(v) => mudar({ carga: v, placas: null })}
                   aoValidade={(v) => setCargaInvalida(!v)}
                   placeholder={valores.cargaEhSugestao ? numeroDaCarga(calculada.sugestao, unidade) : undefined}
-                  ajuda={valores.cargaEhSugestao ? 'sugerido' : undefined}
                   sufixoColado
                 />
               </View>
@@ -282,8 +281,7 @@ export function LinhaDaSerie({
                 valor={reps}
                 aoMudar={(v) => mudar({ repeticoes: v })}
                 aoValidade={(v) => setRepsInvalidas(!v)}
-                placeholder={valores.repeticoesEhSugestao ? String(calculada.sugestaoReps) : '—'}
-                ajuda={valores.repeticoesEhSugestao ? 'sugerido' : 'reps'}
+                placeholder={valores.repeticoesEhSugestao ? String(calculada.sugestaoReps) : rapidas.length ? 'reps' : '—'}
               />
             </View>
             {editando ? (
@@ -292,11 +290,21 @@ export function LinhaDaSerie({
               <MarcarSerie estado={feita ? 'FEITA' : pronta ? 'PRONTA' : 'INCOMPLETA'} numero={numero} ultimaDoExercicio={ultimaDoExercicio} motivo={motivo} aoTocar={marcar} />
             )}
           </View>
-          {rapidas.length ? (
-            <View style={estilos.linhaDasRapidas}>
-              <RepsRapidas numeros={rapidas} numero={numero} aoEscolher={(n) => mudar({ repeticoes: n })} />
+          {/* As legendas embaixo das caixas numa linha só (mesma linha de base): "sugerido" sob o peso e, sob as reps, os
+              botões rápidos colados ao início do campo, no lugar da legenda (que vira o placeholder; com a legenda ao lado
+              eles passavam para baixo do ✓ em 320 a 412 px). A linha guarda a altura dos botões: preencher as reps tira os
+              botões sem a tela pular. */}
+          <View testID={`legendas-da-serie-${numero}`} style={[estilos.linhaDasLegendas, rapidasDaMeta.length ? estilos.comRapidas : null]}>
+            <View style={estilos.peso}>
+              {valores.cargaEhSugestao && !semCampoDePeso ? <Texto variante="pequeno">sugerido</Texto> : null}
             </View>
-          ) : null}
+            <View style={[estilos.reps, estilos.legendaDasReps]}>
+              {rapidas.length
+                ? <RepsRapidas numeros={rapidas} numero={numero} aoEscolher={(n) => mudar({ repeticoes: n })} />
+                : <Texto variante="pequeno">{valores.repeticoesEhSugestao ? 'sugerido' : 'reps'}</Texto>}
+            </View>
+            <View style={estilos.vagaDoCheck} />
+          </View>
           {editando ? (
             <View style={estilos.linhaDaEdicao}>
               <Botao rotulo="Cancelar" rotuloAcessivel={`Cancelar edição da série ${numero}`} tipo="secundario" Icone={X} aoTocar={cancelarEdicao} />
@@ -339,8 +347,11 @@ const estilos = StyleSheet.create({
   semPeso: { flex: 1, minWidth: 0, minHeight: 52, justifyContent: 'center' },
   // Carga e reps dividem o espaço por igual (pedido de 02/12); o ✓ fica com os 52 px dele.
   reps: { flex: 1, minWidth: 0 },
-  // Os botões rápidos terminam embaixo do campo de reps (o ✓ tem 52 px).
-  linhaDasRapidas: { alignItems: 'flex-end', paddingRight: 52 + espaco(1) },
+  // Legendas sob as caixas, centradas na altura dos botões rápidos (a mesma linha de base nas duas colunas).
+  linhaDasLegendas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginTop: -espaco(0.5) },
+  comRapidas: { minHeight: ALVO_TOQUE },
+  legendaDasReps: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  vagaDoCheck: { width: 52 },
   linhaDaEdicao: { alignItems: 'flex-end' },
   aviso: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   textoDoAviso: { fontFamily: fontes.semi },

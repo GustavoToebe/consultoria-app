@@ -234,9 +234,15 @@ public final class ImportacaoAssistidaDtos {
             CadastroImportavel cad = cadastro == null
                     ? new CadastroImportavel(novoNome, novoEmail, novoTelefone, null, null, true)
                     : new CadastroImportavel(novoNome, novoEmail, novoTelefone, cadastro.objetivo(),
-                            cadastro.observacoes(), cadastro.ativo());
+                            cadastro.observacoes(), cadastro.ativo(), cadastro.situacao());
             return new GrupoImportavel(id, identificadorOrigem, novoNome, novoDestino, novoAluno, arquivosOrigem, cad,
                     pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos, origemDoNome);
+        }
+
+        public GrupoImportavel comCadastro(CadastroImportavel novo) {
+            return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
+                    novo, pesos, treino, dieta, pendenciasIds, estado, erroCodigo, candidatos, ocorrencias, avisos,
+                    origemDoNome);
         }
 
         public GrupoImportavel comEstado(String novoEstado) {
@@ -284,7 +290,7 @@ public final class ImportacaoAssistidaDtos {
          */
         public GrupoImportavel paraLeitura(boolean sensivel, boolean treinoLer, boolean dietaLer, boolean ergogenicoLer) {
             CadastroImportavel cad = cadastro == null || sensivel ? cadastro : new CadastroImportavel(cadastro.nome(),
-                    cadastro.email(), cadastro.telefone(), null, null, cadastro.ativo());
+                    cadastro.email(), cadastro.telefone(), null, null, cadastro.ativo(), cadastro.situacao());
             ConteudoDieta dietaVisivel = !dietaLer ? null : (ergogenicoLer || dieta == null ? dieta : dieta.semErgogenicos());
             return new GrupoImportavel(id, identificadorOrigem, nomeDetectado, destino, alunoExistenteId, arquivosOrigem,
                     cad, sensivel ? pesos : List.of(), treinoLer ? treino : null, dietaVisivel,
@@ -313,8 +319,21 @@ public final class ImportacaoAssistidaDtos {
         }
     }
 
+    /**
+     * {@code situacao} = a palavra da situação lida do documento ("Pausado"), nula se não diz; {@code ativo} = a decidida
+     * (pela regra de sim/não ou pela resposta do treinador), <b>nula = falta definir</b>: o aluno novo não entra.
+     */
     public record CadastroImportavel(String nome, String email, String telefone, String objetivo,
-                                    String observacoes, Boolean ativo) {
+                                    String observacoes, Boolean ativo, String situacao) {
+        public CadastroImportavel(String nome, String email, String telefone, String objetivo, String observacoes,
+                                  Boolean ativo) {
+            this(nome, email, telefone, objetivo, observacoes, ativo, null);
+        }
+
+        public CadastroImportavel comAtivo(Boolean novo) {
+            return new CadastroImportavel(nome, email, telefone, objetivo, observacoes, novo, situacao);
+        }
+
         @Override
         public String toString() {
             return "CadastroImportavel";

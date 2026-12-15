@@ -27,7 +27,7 @@ pessoal: nada dele vai a log.
 - [x] 6. (B) e2e da área e guarda; PR, merge e deploy — PR: #312, no ar pelo run 49494001051
 
 ## Decisões do Gustavo (15/12), passo 7
-- [ ] 7. (API + app) Tag desconhecida: o modelo salva com o aviso âmbar e volta com `tagsDesconhecidas`; gerar é 422 `CONTRATO_MODELO_COM_TAG_DESCONHECIDA` com as tags em `fieldErrors` e a folha de gerar mostra o modelo desabilitado com a lista. "Cancelado em" na lista geral (`canceladoEm`) e "Usado em N contratos" nos modelos (`usadoEm`). Contrato do responsável segue exigindo `FINANCEIRO_LER`; sem ela, a folha de gerar do aluno menor explica com o texto do Gustavo e não gera. Peça das três colunas renomeada para `ui/editor/TresColunasDoDocumento` (já existe `treinador/plano/ColunasDoEditor`). — PR: —
+- [x] 7. (API + app) Tag desconhecida: o modelo salva com o aviso âmbar e volta com `tagsDesconhecidas`; gerar é 422 `CONTRATO_MODELO_COM_TAG_DESCONHECIDA` com as tags em `fieldErrors` e a folha de gerar mostra o modelo desabilitado com a lista. "Cancelado em" na lista geral (`canceladoEm`) e "Usado em N contratos" nos modelos (`usadoEm`). Contrato do responsável segue exigindo `FINANCEIRO_LER`; sem ela, a folha de gerar do aluno menor explica com o texto do Gustavo e não gera. Peça das três colunas renomeada para `ui/editor/TresColunasDoDocumento` (já existe `treinador/plano/ColunasDoEditor`). — PR: #325 (merge bc49a4e1), no ar pelo run 49509951271. O mvn local não rodou os testes de integração (Postgres do Testcontainers não subiu a tempo); o `testar-api` da CI (verify completo) passou.
 
 ## Fora do escopo
 - "Lembrar aluno" e o evento "visualizado pelo aluno": não existem; ficam para uma conversa separada (Gustavo, 15/12).
