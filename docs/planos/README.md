@@ -413,6 +413,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | branch `front/atualizacoes-pontos-de-atencao` | Em andamento | 15/12/2026 |
 | Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | PRs #297, #307, #310 e o das sobras | Concluída | 15/12/2026 |
 | Telefone com país (`+DDI nacional`, bandeira e lista com busca em todos os formulários) e endereço em grade no cartão "Contato e endereço" | [telefone-com-pais.md](telefone-com-pais.md) | branch `lote/contato-telefone` | Em andamento: código pronto e conferido no jest; falta e2e no Actions, testes Java, revisão e PR | 15/12/2026 |
+| Cadastro de treinador em teste vira Interessado "Em teste" na Central (3 passos, CPF/CNPJ, endereço; Cliente escondido) e selo da contagem do teste grátis no app | [cadastro-em-teste.md](cadastro-em-teste.md) | branch `lote/cadastro-em-teste` (app) e `central` | Planejando: decisões 1 e 2 fechadas; nada implementado; sem push até "PUSH AUTORIZADO" | 15/12/2026 |
 
 ## Pendências soltas
 
