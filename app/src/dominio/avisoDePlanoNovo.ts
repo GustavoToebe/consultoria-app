@@ -56,13 +56,6 @@ export function versoesParaGravar(atuais: VersoesAtuais, vistas: VersoesVistas |
 
 export const TITULO_DO_PLANO_NOVO = 'Seu novo plano está disponível';
 
-export function textoDoPlanoNovo(novos: readonly TipoDoPlanoNovo[]): string {
-  const treino = novos.includes('treino');
-  const dieta = novos.includes('dieta');
-  if (treino && dieta) return 'Seu treinador publicou um treino e uma dieta novos.';
-  return treino ? 'Seu treinador publicou um treino novo.' : 'Seu treinador publicou uma dieta nova.';
-}
-
 /** "Ver o plano": o treino, se ele mudou; senão a dieta. */
 export const destinoDoPlanoNovo = (novos: readonly TipoDoPlanoNovo[]): '/aluno/treino' | '/aluno/dieta' =>
   (novos.includes('treino') ? '/aluno/treino' : '/aluno/dieta');

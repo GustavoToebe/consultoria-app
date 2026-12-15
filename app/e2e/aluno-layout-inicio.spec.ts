@@ -278,7 +278,7 @@ test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async
 test('aviso de plano novo: treino publicado depois do último visto; "Ver o plano" abre o Treino e o aviso some', async ({ page }) => {
   await abrir(page, { largura: 1280, altura: 720, vistos: { treino: 't-antiga', dieta: VERSAO_DA_DIETA } });
   const aviso = page.getByRole('region', { name: 'Seu novo plano está disponível' });
-  await expect(aviso).toContainText('Seu treinador publicou um treino novo.');
+  await expect(aviso).toContainText('Publicado pelo seu treinador · 05/10');
   // No topo: antes do Hoje.
   expect((await caixa(aviso)).y).toBeLessThan((await caixa(titulo(page, 'Hoje'))).y);
   await aviso.getByRole('button', { name: 'Ver o plano' }).click();
@@ -292,7 +292,7 @@ test('aviso de plano novo: treino publicado depois do último visto; "Ver o plan
 test('aviso de plano novo: o X fecha e grava; na primeira abertura do aparelho nada aparece e a base é gravada', async ({ page }) => {
   await abrir(page, { largura: 390, altura: 844, vistos: { treino: VERSAO_DO_TREINO, dieta: 'd-antiga' } });
   const aviso = page.getByRole('region', { name: 'Seu novo plano está disponível' });
-  await expect(aviso).toContainText('Seu treinador publicou uma dieta nova.');
+  await expect(aviso).toContainText('Publicado pelo seu treinador · 05/10');
   await aviso.getByRole('button', { name: 'Fechar o aviso do plano novo' }).click();
   await expect(aviso).toHaveCount(0);
   await expect.poll(() => page.evaluate((c) => localStorage.getItem(c), CHAVE_DOS_VISTOS)).toBe(JSON.stringify({ treino: VERSAO_DO_TREINO, dieta: VERSAO_DA_DIETA }));
