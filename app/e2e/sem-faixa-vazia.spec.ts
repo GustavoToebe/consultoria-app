@@ -7,6 +7,8 @@ import { abrirRota, RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
 import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
+import { invadeAMargem } from './sem-faixa-vazia/margens';
+import { cortaNaBorda } from './sem-faixa-vazia/sem-rolagem-horizontal';
 import { medirAteABase } from './sem-faixa-vazia/base-da-janela';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
@@ -134,6 +136,11 @@ for (const rota of ROTAS_DO_PAINEL) {
         // Em qualquer resolução, com ou sem exceção da sobra (que não reprova; o motivo está na entrada da rota): nada vaza para o lado.
         const vaza = await vazaParaOLado(pagina);
         if (vaza) falhas.push(`menu ${menu}: ${vaza}`);
+        // Sexta e sétima medidas (15/12): nada cortado na borda da área, e o conteúdo com a margem padrão nas duas laterais.
+        const corta = await cortaNaBorda(pagina);
+        if (corta) falhas.push(`menu ${menu}: ${corta}`);
+        const margem = rota.excecao === undefined ? await invadeAMargem(pagina) : null;
+        if (margem) falhas.push(`menu ${menu}: ${margem}`);
         // Segunda medida: faixa vazia por dentro da área (coluna larga com conteúdo estreito, colunas que acabam cedo).
         const aceitaAqui = rota.faixaAceitaEm?.[`${resolucao.nome} · ${menu}`];
         const internas = rota.excecao === undefined && rota.faixaAceita === undefined && aceitaAqui === undefined ? await medirFaixasInternas(pagina, rota.modal?.seletor) : null;
