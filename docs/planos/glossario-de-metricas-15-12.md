@@ -25,8 +25,19 @@ Base: `origin/main` `af58bc2e`, branch `front/glossario-de-metricas`.
 
 | # | Parte | Situação | Commit |
 | --- | --- | --- | --- |
-| 1 | B1: componente `GlossarioDeMetricas` + jest | em andamento | |
-| 2 | A: Interessados › Indicadores | pendente | |
-| 3 | B2: Financeiro › Visão geral | pendente | |
-| 4 | C: Números | pendente | |
-| 5 | B3: outros blocos de definição | pendente | |
+| 1 | B1: componente `GlossarioDeMetricas` (+ `nome`/`mais` na `ListaComIcones`, `ajuda` no `CartaoDeIndicador`) e jest | feito | `390d236b` |
+| 2 | A: Interessados › Indicadores (grupos, ⓘ, glossário no fim) | feito | `be17f975` |
+| 3 | B2: Financeiro › Visão geral (ⓘ, glossário) e guarda sem faixa com o glossário aberto | feito | `11f3717e` |
+| 4 | C: Números (glossário em linha própria, ⓘ, meses sem dado recolhidos, limite com a cor da barra de uso) | feito | `7fd811a9` (+ ajuste do `supervisao-da-equipe` e do AGENTS.md) |
+| 5 | B3: outros blocos de definição | procurado: só havia esses três (Satisfação, Início e Avaliação física não têm bloco de definições de métricas) | — |
+
+## Verificações (15/12)
+
+- ✅ typecheck e eslint dos arquivos tocados; ✅ jest do componente, `definicoes`, `colunasDeInteressados`, `numeros`, `financeiro` e `ListaComIcones`.
+- ✅ e2e: `interessados-glossario`, `interessados-indicadores`, `financeiro-glossario`, `financeiro` (visão geral), `ficha-rapida-fase3`, `interessados-crm` (indicadores), `numeros`, `supervisao-da-equipe` e `sem-faixa-vazia` de Interessados · Indicadores, Financeiro · Visão geral e Números, com o glossário fechado e aberto, nas 5 resoluções.
+- Não conferido: celular nativo (Android/iOS), leitor de tela de verdade e o tema areia/alto contraste por captura (os tokens são os do tema; sem cor fixa nova).
+
+## Pendências soltas
+
+- O "Acima do limite"/"No limite" da Equipe hoje deu lugar ao chip "de N" na cor da barra de uso; o número continua dizendo se passou.
+- A Ajuda (`ajuda/conteudo.ts`) não mudou: o texto dela continua certo ("Como contamos explica cada número"); não fala do ⓘ nem de que o bloco nasce recolhido.
