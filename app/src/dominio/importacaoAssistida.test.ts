@@ -49,6 +49,7 @@ import {
   FORMATOS_E_LIMITES,
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
+  gravadoNoDestino,
   melhorSugestao,
   rotuloDoAceitarSeguras,
   termosDeVariosArquivos,
@@ -155,7 +156,7 @@ test('candidatos e "Criar aluno novo" numa escolha só; sem permissão, a opçã
   const opcoes = opcoesDoDestino(g, com(TUDO));
   expect(opcoes.map((o) => o.rotulo)).toEqual(['É o aluno Aluna Cadastrada (já cadastrado)', 'Criar aluno novo', 'Salvar como modelo', 'Ignorar']);
   // Cada cartão explica o que faz; o candidato diz o porquê da semelhança e quem é (o link da ficha).
-  expect(opcoes[0]).toMatchObject({ alunoId: 'a1', descricao: 'Parecido pelo mesmo nome. Os dados entram na ficha dele.' });
+  expect(opcoes[0]).toMatchObject({ alunoId: 'a1', descricao: 'Parecido pelo mesmo nome' });
   expect(opcoes.every((o) => o.descricao.length > 0)).toBe(true);
   expect(opcoes.every((o) => !o.desabilitada)).toBe(true);
   const porEmail = opcoesDoDestino(grupo({ candidatos: [{ alunoId: 'a2', nome: 'Outra', motivo: 'EMAIL' }] }), com(TUDO));
@@ -165,6 +166,27 @@ test('candidatos e "Criar aluno novo" numa escolha só; sem permissão, a opçã
   expect(restritas.find((o) => o.valor === 'NOVO')).toMatchObject({ desabilitada: true, motivo: 'Seu perfil não permite gravar treino e pasta.' });
   expect(restritas.find((o) => o.valor === 'MODELO_BIBLIOTECA')?.desabilitada).toBe(true);
   expect(restritas.find((o) => o.valor === 'IGNORAR')?.desabilitada).toBeUndefined();
+});
+
+test('"O que vai ser gravado" em cada destino, pela mesma regra da barra da gravação; o vazio não aparece', () => {
+  const soTreino = grupo({ treino: { sessoes: [{}, {}, {}, {}] }, candidatos: [{ alunoId: 'a1', nome: 'Aluna', motivo: 'NOME' }] });
+  const tudo = grupo({ id: 'g2', treino: { sessoes: [{}, {}] }, dieta: { refeicoes: [{}] }, pesos: [{ data: '2026-12-01', kg: 70 }, { data: '2026-12-08', kg: 69 }, { data: '', kg: 68 }] });
+  const pode = com(TUDO);
+  const gravado = (g: GrupoImportavel) => Object.fromEntries(opcoesDoDestino(g, pode).map((o) => [o.valor, o.gravado]));
+  expect(gravado(soTreino)).toEqual({
+    'aluno:a1': 'A ficha dele recebe: treino (4 divisões)',
+    NOVO: 'Aluno novo com: treino (4 divisões)',
+    MODELO_BIBLIOTECA: 'Vai para o Planejamento: 1 semana de treino',
+    IGNORAR: 'Nada será gravado deste aluno.',
+  });
+  expect(gravado(tudo)).toMatchObject({
+    // O peso sem data não é gravado: 2 pesagens, não 3.
+    NOVO: 'Aluno novo com: treino (2 divisões), dieta e peso (2 pesagens)',
+    MODELO_BIBLIOTECA: 'Vai para o Planejamento: 1 semana de treino e 1 modelo de dieta',
+  });
+  expect(gravadoNoDestino(grupo(), 'NOVO', pode)).toBe('Aluno novo, só com o cadastro.');
+  // A barra da gravação conta pela mesma regra: 2 treinos, 1 dieta.
+  expect(resumoDaBarraDeGravacao([soTreino, tudo], new Set(['g1', 'g2']), pode)).toBe('2 alunos selecionados · 2 treinos · 1 dieta');
 });
 
 test('com candidato e destino "criar", nada vem marcado até o treinador responder', () => {

@@ -29,6 +29,18 @@ export interface PedirAvaliacaoResposta {
   ignorados: number;
 }
 
+/**
+ * `GET /satisfacao/pedir/previa` (14/12): quantos receberiam o convite se o pedido saísse agora, só contagens (409
+ * `SATISFACAO_DESLIGADA` com a pesquisa desligada). Leitura pura: não convida ninguém.
+ */
+export interface PreviaDoPedido {
+  receberao: number;
+  /** Já convidados nos últimos 30 dias (a mesma trava anti-spam do pedido). */
+  foraPorConviteRecente: number;
+  /** Alunos ativos que ficam de fora por não ter o app (o pedido só vai a quem tem conta e acesso ativo). */
+  foraSemApp: number;
+}
+
 export interface AreaDaPergunta {
   codigo: CodigoDaArea;
   nome: string;
@@ -135,6 +147,9 @@ export const configuracaoDaSatisfacao = () => requisicao<ConfiguracaoDaSatisfaca
 export const salvarSatisfacao = (corpo: ConfiguracaoDaSatisfacao) =>
   requisicao<ConfiguracaoDaSatisfacao>('/satisfacao/configuracao', { metodo: 'PUT', corpo });
 export const pedirAvaliacao = () => requisicao<PedirAvaliacaoResposta>('/satisfacao/pedir', { metodo: 'POST' });
+export const previaDoPedido = () => requisicao<PreviaDoPedido>('/satisfacao/pedir/previa');
+/** Chave do `useCarregar` da prévia do pedido; a tela soma a abertura do diálogo, para contar de novo a cada vez. */
+export const CHAVE_DA_PREVIA_DO_PEDIDO = 'satisfacao-pedir-previa';
 export const painelDaSatisfacao = (periodo: PeriodoDaSatisfacao) =>
   requisicao<PainelDaSatisfacao>(`/satisfacao/painel${consulta(periodo)}`);
 export const respostasDaSatisfacao = (periodo: PeriodoDaSatisfacao, filtro: FiltroDasRespostas, pagina = 0, tamanho = 20) =>
