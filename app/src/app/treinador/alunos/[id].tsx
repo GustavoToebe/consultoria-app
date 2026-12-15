@@ -310,7 +310,7 @@ export default function FichaAluno() {
 
   return (
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
-      <RolagemPorAba aba={aba} />
+      <RolagemPorAba aba={aba} paraUmaSecao={!!secao} />
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
@@ -441,9 +441,11 @@ const estilos = StyleSheet.create({
 
 /**
  * Cada aba volta onde estava (texto D, 15/12): ao trocar, guarda a rolagem da que sai e leva a que entra à posição dela (a
- * que nunca foi aberta fica como está). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
+ * que nunca foi aberta fica como está). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada. `paraUmaSecao` (o
+ * `?secao=` do "Abrir acesso ao app" e das trocas): quem abriu a aba rola até o bloco, e voltar à posição guardada
+ * desfaria essa rolagem.
  */
-function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
+function RolagemPorAba({ aba, paraUmaSecao }: { aba: AbaDaFicha; paraUmaSecao: boolean }) {
   const { posicao, rolarPara } = useRolagem();
   const posicoes = useRef(new Map<AbaDaFicha, number>());
   const anterior = useRef(aba);
@@ -452,6 +454,7 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     if (anterior.current === aba) return;
     posicoes.current.set(anterior.current, posicao());
     anterior.current = aba;
+    if (paraUmaSecao) return;
     const y = posicoes.current.get(aba);
     // Aba ainda não aberta: a rolagem fica como era antes do D (quem a abriu pode estar levando a um bloco, como o "Abrir
     // acesso ao app" do Resumo; voltar ao topo aqui brigaria com ele).
@@ -467,6 +470,6 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     };
     const quadro = requestAnimationFrame(tentar);
     return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
-  }, [aba, posicao, rolarPara]);
+  }, [aba, paraUmaSecao, posicao, rolarPara]);
   return null;
 }

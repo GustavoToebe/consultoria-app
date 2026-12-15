@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import type { AulaDaComunidade, PlaylistDaComunidade } from '../src/api/comunidadeTipos';
-import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { erroApi, json, PERMISSOES_TREINADOR, semInternet, sessao, simularApi, TREINADOR, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
  * Aba Vídeos do treinador em grade (D2 e D3 de 19/11, `docs/planos/comunidade-19-11.md`): uma seção por coleção com o
@@ -348,7 +348,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
       const { rotas } = comEstado([TECNICA], AULAS);
       await abrir(page, {
         ...rotas,
-        'GET /comunidade/aulas': (p, route) => (semRede ? route.abort('internetdisconnected')
+        'GET /comunidade/aulas': (p, route) => (semRede ? semInternet(page, route)
           : (rotas['GET /comunidade/aulas'] as (p: PedidoFalso, r: Route) => Promise<void>)(p, route)),
       });
       const tentar = page.getByRole('button', { name: 'Tentar de novo' });
@@ -356,6 +356,7 @@ for (const [largura, altura, colunas] of [[390, 900, 1], [1280, 900, 3], [1920, 
       await expect(page.getByText(/conex/i).first()).toBeVisible();
       await capturar(page, `videos-sem-conexao-${largura}`);
       semRede = false;
+      await voltaAInternet(page);
       await tentar.click();
       await expect(page.getByRole('heading', { level: 2, name: 'Técnica' })).toBeVisible();
     });
