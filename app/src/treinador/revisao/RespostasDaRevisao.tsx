@@ -14,6 +14,7 @@ import {
 } from '../../dominio/respostasDaRevisao';
 import { useTema } from '../../tema/TemaProvider';
 import { numeroParaTela } from '../../dominio/formatos';
+import { pesoComCasas } from '../../dominio/variacaoDoPeso';
 import { espaco, fontes, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Cartao } from '../../ui/Cartao';
@@ -88,7 +89,8 @@ function Resposta({ c, valor }: { c: CartaoDeResposta; valor: RespostasAtualizac
     case 'desconhecida': return <Texto variante="suave">Atualize o app para ver esta resposta.</Texto>;
     case 'texto': return c.longo
       ? <Texto cor={cores.texto} style={[estilos.textoCorrido, estilos.leitura]}>{lida.texto}</Texto>
-      : <Texto cor={cores.texto} style={[estilos.destaque, lida.numerico ? estilos.tabular : null]}>{lida.texto}</Texto>;
+      // O peso com uma casa, como no Resumo e no "O que mudou" ("80,0 kg"); a leitura do aluno fica como era.
+      : <Texto cor={cores.texto} style={[estilos.destaque, lida.numerico ? estilos.tabular : null]}>{c.p.tipo === 'PESO' && typeof valor === 'number' ? `${pesoComCasas(valor)} kg` : lida.texto}</Texto>;
     case 'nota': return <EscalaDaNota valor={typeof valor === 'number' ? valor : null} texto={lida.nota} escala={escalaDaNota(c.p)} legenda={lida.escala} />;
     case 'simNao': return <Texto cor={cores.texto} style={estilos.destaque}>{lida.texto}</Texto>;
     case 'notasPorDia': return <GraficoDosDias dias={c.p.dias ?? []} valor={valor} />;

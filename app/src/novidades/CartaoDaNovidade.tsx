@@ -8,6 +8,7 @@ import { Texto } from '../ui/Texto';
 import { CorpoDaNovidade, LEITURA_DA_NOVIDADE } from './CorpoDaNovidade';
 import type { Novidade } from './leitura';
 import { AbrirNoApp, ChipDaArea, PontoNaoVista, SeloDoTipo } from './PartesDaNovidade';
+import { dataComSemana } from './regras';
 import { useVistoAoAparecer } from './useVistoAoAparecer';
 import { VideoDaNovidade } from './VideoDaNovidade';
 
@@ -15,28 +16,31 @@ import { VideoDaNovidade } from './VideoDaNovidade';
 const ALINHAR_O_BOTAO_PEQUENO = -(espaco(1.25) + 1);
 
 /**
- * Uma novidade na linha do tempo da página: ponto "Não vista" (só com o estado do servidor conhecido e o id fora das
- * vistas: quem decide é a tela, por `naoVista`), selo do tipo e chip da área, título, resumo em até duas linhas e "Ler
- * mais" logo abaixo dele. Aberto, o mesmo cartão traz o resumo inteiro, o corpo em tipografia de leitura, o vídeo na
- * largura do cartão e "Abrir no app" no fim; o botão vira "Mostrar menos" no mesmo lugar (o foco não pula). Conta como
- * vista ao aparecer na tela (`useVistoAoAparecer`, só enquanto `naoVista`); abrir também marca (a tela, no `aoAlternar`).
+ * Uma novidade na grade da página. Cabeçalho: ponto "Não vista" (só com o estado do servidor conhecido e o id fora das
+ * vistas: quem decide é a tela, por `naoVista`), selo do tipo, chip da área e a data ("14/12, seg"); depois título, resumo
+ * em até duas linhas e "Ler mais" logo abaixo dele. Aberto, o mesmo cartão traz o resumo inteiro, o corpo em tipografia de
+ * leitura, o vídeo na largura do cartão e "Abrir no app" no fim; o botão vira "Mostrar menos" no mesmo lugar (o foco não
+ * pula). O texto fica na medida de leitura (~72 caracteres) mesmo no cartão largo. `esticar`: o último cartão de cada
+ * coluna da grade vai até a base da linha (as colunas terminam juntas). Conta como vista ao aparecer na tela
+ * (`useVistoAoAparecer`, só enquanto `naoVista`); abrir também marca (a tela, no `aoAlternar`).
  */
-export function CartaoDaNovidade({ novidade: n, aberta, naoVista, aoAlternar, aoVer }: {
-  novidade: Novidade; aberta: boolean; naoVista: boolean; aoAlternar: () => void; aoVer: (id: string) => void;
+export function CartaoDaNovidade({ novidade: n, aberta, naoVista, esticar = false, aoAlternar, aoVer }: {
+  novidade: Novidade; aberta: boolean; naoVista: boolean; esticar?: boolean; aoAlternar: () => void; aoVer: (id: string) => void;
 }) {
   const visto = useVistoAoAparecer(n.id, naoVista, aoVer);
   const acao = aberta ? 'Mostrar menos' : 'Ler mais';
   return (
-    <View ref={visto} testID={`novidade-${n.id}`}>
-      <Cartao>
+    <View ref={visto} testID={`novidade-${n.id}`} style={esticar ? estilos.esticar : undefined}>
+      <Cartao style={esticar ? estilos.esticar : undefined}>
         <View style={estilos.selos}>
           {naoVista ? <PontoNaoVista id={n.id} /> : null}
           <SeloDoTipo tipo={n.tipo} />
           <ChipDaArea area={n.area} />
+          <Texto variante="pequeno" numerico>{dataComSemana(n.data)}</Texto>
         </View>
         <View style={estilos.textos}>
           <Texto variante="bloco" nivel={3} style={estilos.titulo}>{n.titulo}</Texto>
-          <Texto style={aberta ? estilos.resumoAberto : undefined} numberOfLines={aberta ? undefined : 2}>{n.resumo}</Texto>
+          <Texto style={[estilos.resumo, aberta && LEITURA_DA_NOVIDADE]} numberOfLines={aberta ? undefined : 2}>{n.resumo}</Texto>
           <Botao rotulo={acao} rotuloAcessivel={`${acao}: ${n.titulo}`} tipo="fantasma" tamanho="pequeno" Icone={aberta ? ChevronUp : ChevronDown}
             aoTocar={aoAlternar} style={estilos.alternar} />
         </View>
@@ -53,11 +57,13 @@ export function CartaoDaNovidade({ novidade: n, aberta, naoVista, aoAlternar, ao
 }
 
 const estilos = StyleSheet.create({
+  esticar: { flexGrow: 1 },
   selos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   textos: { gap: espaco(0.75) },
   // Título de cartão de leitura (20/26, como os títulos da Ajuda): maior que o corpo, menor que o mês (h2) e o h1.
   titulo: { fontSize: 20, lineHeight: 26 },
-  resumoAberto: { ...LEITURA_DA_NOVIDADE, maxWidth: LARGURA_TEXTO_CORRIDO },
+  // Fechado ou aberto, o resumo não passa da medida de leitura: no cartão largo (transição de colunas) a sobra fica à direita.
+  resumo: { maxWidth: LARGURA_TEXTO_CORRIDO },
   // O alvo de 44 do botão pequeno tem 6 px transparentes em cima: puxado, o rótulo fica a ~8 px do resumo.
   alternar: { marginLeft: ALINHAR_O_BOTAO_PEQUENO, marginTop: -espaco(0.75) },
   detalhe: { gap: espaco(3) },

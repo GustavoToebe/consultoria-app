@@ -7,6 +7,7 @@ import { alternarPainel } from '../dominio/preferencias';
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
 import { Cartao } from './Cartao';
+import { DicaDeTexto } from './DicaDeTexto';
 import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
 import { Texto } from './Texto';
 import { useAreaDaTela } from './useAreaDaTela';
@@ -69,6 +70,15 @@ export function GlossarioDeMetricas({ titulo, chave, metricas, limites, larguraD
   );
 }
 
+/**
+ * O ⓘ de uma métrica no título de um cartão ou ao lado de um número (14/12): o `DicaDeTexto` com a definição do glossário,
+ * sem deixar a linha mais alta (o alvo de 44 px avança sobre a margem), para a faixa do cartão ficar na altura das vizinhas.
+ */
+export function DicaDaMetrica({ termo, texto }: { termo: string; texto: string }) {
+  return <View style={estilos.dica}><DicaDeTexto rotulo={`Sobre ${termo}`} texto={texto} /></View>;
+}
+
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
+  dica: { marginVertical: -13 },
 });

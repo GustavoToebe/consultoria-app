@@ -22,9 +22,9 @@ pessoal: nada dele vai a log.
 - [x] 1. (A) Ficha › Contratos: lista em cartões, cabeçalho do detalhe, linha do tempo, visualizador na largura toda — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
 - [x] 2. (A) Contratos enviados em tabela, filtro com contagens, clique abre o contrato na ficha — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
 - [x] 3. (A) Modelos e regras: pontos de partida em cartões, "+ Novo modelo" com menu, prazo na altura do cartão — commit: 875a277c, 7b6f4e34 e o ajuste da guarda
-- [x] 4. (A) e2e da área e guarda "sem faixa vazia"; PR, merge e deploy — PR: #304 (merge 36e61a3f; publica no run da main que a inclui)
-- [x] 5. (B) Editor de modelo em três colunas, cabeçalho padrão, identificação numa linha — commit: este lote (branch `front/contratos-editor-modelo`)
-- [ ] 6. (B) e2e da área e guarda; PR, merge e deploy — PR: —
+- [x] 4. (A) e2e da área e guarda "sem faixa vazia"; PR, merge e deploy — PR: #304 (merge 36e61a3f), no ar pelo run 49486920690
+- [x] 5. (B) Editor de modelo em três colunas, cabeçalho padrão, identificação numa linha — PR: #312 (merge 2bc4202a)
+- [x] 6. (B) e2e da área e guarda; PR, merge e deploy — PR: #312, no ar pelo run 49494001051
 
 ## Fora do escopo
 - "Cancelado em" na lista geral: o `ContratoConsultoriaResumo` da API não traz `canceladoEm` (mostra "—").

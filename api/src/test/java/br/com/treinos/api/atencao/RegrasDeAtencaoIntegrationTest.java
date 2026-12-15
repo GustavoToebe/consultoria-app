@@ -274,6 +274,8 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         AlunoDeTeste a = aluno("Aluno Fictício Permissão");
         api.get("/regras-de-atencao", a.login(), 403);
         api.put("/regras-de-atencao", a.login(), Map.of("versao", 0, "regras", List.of()), 403);
+        // Os pontos descritos da lista (com o valor observado) são dado sensível: a página só abre com ATUALIZACAO_LER + ALUNO_SENSIVEL_LER.
+        api.get("/atualizacoes/pagina", a.login(), 403);
         UUID usuario = UUID.fromString(treinador.path("usuario").path("id").asString());
         // Lê com ATUALIZACAO_LER + ALUNO_SENSIVEL_LER, mas sem REGRA_ATENCAO_ALTERAR não salva.
         banco.update("update usuario set perfil_id = ? where id = ?", criarPerfil(List.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ATUALIZACAO_LER")), usuario);
@@ -286,6 +288,10 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         // Sem ATUALIZACAO_LER nem lê.
         banco.update("update usuario set perfil_id = ? where id = ?", criarPerfil(List.of("ALUNO_LER", "ALUNO_SENSIVEL_LER")), usuario);
         api.get("/regras-de-atencao", treinador, 403);
+        api.get("/atualizacoes/pagina", treinador, 403);
+        // ATUALIZACAO_LER sem ALUNO_SENSIVEL_LER (só por perfil gravado à mão: o catálogo exige as duas) também não abre a página.
+        banco.update("update usuario set perfil_id = ? where id = ?", criarPerfil(List.of("ALUNO_LER", "ATUALIZACAO_LER")), usuario);
+        api.get("/atualizacoes/pagina", treinador, 403);
     }
 
     @Test
