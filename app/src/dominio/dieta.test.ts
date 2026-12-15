@@ -301,9 +301,13 @@ describe('total do dia incompleto', () => {
     });
   });
 
-  it('links do aviso: "Item · Refeição", até 5 e "e mais N"; refeição sem nome vira "Refeição N"', () => {
-    const sv = (n: number) => Array.from({ length: n }, (_, i) => ({ refeicaoUid: 'r', itemUid: `i${i}`, nome: i === 0 ? '' : `Frutas ${i}`, refeicao: 'Almoço' }));
-    expect(linksDoAviso(sv(3))).toMatchObject({ links: [{ texto: 'Item sem nome · Almoço' }, { texto: 'Frutas 1 · Almoço' }, { texto: 'Frutas 2 · Almoço' }], mais: 0 });
+  it('links do aviso: refeição primeiro ("Almoço · Frutas"), a opção quando há várias, até 5 e "e mais N"; refeição sem nome vira "Refeição N"', () => {
+    const sv = (n: number) => Array.from({ length: n }, (_, i) => ({ refeicaoUid: 'r', itemUid: `i${i}`, nome: i === 0 ? '' : `Frutas ${i}`, refeicao: 'Almoço', opcao: i === 2 ? 'opção A' : null }));
+    expect(linksDoAviso(sv(3))).toMatchObject({ links: [
+      { onde: 'Almoço', alimento: 'Item sem nome', texto: 'Almoço · Item sem nome' },
+      { onde: 'Almoço', alimento: 'Frutas 1', texto: 'Almoço · Frutas 1' },
+      { onde: 'Almoço · opção A', alimento: 'Frutas 2', texto: 'Almoço · opção A · Frutas 2' },
+    ], mais: 0 });
     const sete = linksDoAviso(sv(7));
     expect(sete.links).toHaveLength(5);
     expect(sete.mais).toBe(2);
@@ -323,7 +327,7 @@ describe('total do dia incompleto', () => {
     const c: ConteudoDieta = normalizarDieta({ refeicoes: [
       { uid: 'r1', nome: 'Café', opcoes: [{ uid: 'a', rotulo: 'A', itens: [comValor, manual] }, { uid: 'b', rotulo: 'B', itens: [{ ...manual, uid: 'x' }] }] },
     ] });
-    expect(itensSemValorNoTotal(c)).toEqual([{ refeicaoUid: 'r1', itemUid: 'm', nome: 'Item manual', refeicao: 'Café' }]);
+    expect(itensSemValorNoTotal(c)).toEqual([{ refeicaoUid: 'r1', itemUid: 'm', nome: 'Item manual', refeicao: 'Café', opcao: 'opção A' }]);
     expect(textoItensSemValor(1)).toBe('1 item da opção A sem kcal, proteína, carboidrato ou gordura');
     expect(textoItensSemValor(2)).toMatch(/^2 itens/);
   });
@@ -652,7 +656,7 @@ describe('variações por dia da semana: normalizarDieta e receita', () => {
   it('total e itens sem valor aceitam a lista de refeições de uma variação', () => {
     const c = normalizarDieta({ variacoes: [{ uid: 'v', rotulo: 'A', dias: [1], refeicoes: [refeicao('r')] }] });
     expect(totalDoDia(c.variacoes[0].refeicoes)).toMatchObject({ kcal: 10, proteina: null }); // só o macro que falta fica "—"
-    expect(itensSemValorNoTotal(c.variacoes[0].refeicoes)).toEqual([{ refeicaoUid: 'r', itemUid: 'ir', nome: 'Arroz (fictício)', refeicao: 'Almoço' }]);
+    expect(itensSemValorNoTotal(c.variacoes[0].refeicoes)).toEqual([{ refeicaoUid: 'r', itemUid: 'ir', nome: 'Arroz (fictício)', refeicao: 'Almoço', opcao: null }]);
   });
 
   it('comNomesPadrao também preenche o nome das refeições das variações', () => {
