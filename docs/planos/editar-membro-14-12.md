@@ -1,6 +1,6 @@
 # Modal "Editar membro" (Configurações › Equipe › Membros)
 
-Situação: Concluída em 14/12/2026 · Onde: branch `front/editar-membro` · Atualizado: 14/12/2026
+Situação: Concluída em 14/12/2026 · Onde: main (branch `front/editar-membro`) · Atualizado: 14/12/2026
 
 ## Objetivo
 Deixar o modal "Editar membro" mais claro sem mudar regra nenhuma: quem é o membro no topo, perfis em cartões (cabem os
@@ -14,7 +14,7 @@ salvo (`PUT /usuarios/{id}` e `PUT /usuarios/{id}/limite-de-alunos`).
 | D1 | Escopo | Só "Editar membro". O "Convidar membro" (mesmo componente) fica como está: segmentado e caixa; o e2e da tela larga confere o segmentado lá | sessão (a confirmar) |
 | D2 | Grade dos perfis | `ui/Grade` com 2 colunas quando cada cartão tem ≥ 240 px, senão 1; `ultimaLinha="esticar"`: com número ímpar o último ocupa a linha toda (2 colunas como pedido e sem buraco, a regra de 11/12; o `GradeDeOpcoes` poria 5 perfis um por linha) | sessão |
 | D3 | Seleção | Borda de 2 px na cor de ação, fundo tingido e ✓ (a exceção tonal da 4.1, mesma do `EscolhaEmCartoes`), não a seleção neutra | pedido do Gustavo |
-| D4 | Resumo do cartão | `acessoTotal` = "Acesso total"; senão "N permissões" + " · vê dados sensíveis" com `ALUNO_SENSIVEL_LER` (`dominio/resumoDoPerfil.ts`). Sem buscar o catálogo | sessão |
+| D4 | Resumo do cartão | `acessoTotal` = "Acesso total"; senão "N permissões" + " · vê dados sensíveis" com `ALUNO_SENSIVEL_LER` (`resumoDoPerfil` em `dominio/perfilEquipe.ts`). Sem buscar o catálogo | sessão |
 | D5 | "Ver permissões" | Link fora do rádio, só na web (`<a target="_blank">`) e só quando a página do perfil mostraria as permissões: `PERFIL_ALTERAR` e `podeEditarPerfil` (perfil do sistema e perfil acima do teto dão a tela "Não dá para editar") | sessão (a confirmar) |
 | D6 | "Hoje: N alunos" | `GET /alunos?situacao=ATIVO&responsavel=<id>&tamanho=1` → `total` (a mesma conta do limite: ativos com ele como responsável; vale também para membro inativo, que os Números não listam). Só para o Administrador (quem vê o limite). Falhou: a linha e o aviso somem, nunca "0" | sessão |
 | D7 | Efeito de desativar | Texto do código: encerra a sessão na hora, não entra até ser reativado; os alunos continuam com ele como responsável (a ficha mostra "Membro inativo") | conferido no código |

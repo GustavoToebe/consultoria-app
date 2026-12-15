@@ -501,7 +501,7 @@ A seção "Observado no código" de cada padrão são **hipóteses de causa** ac
   `Folha`, no PC, tem sempre a altura do conteúdo até 90% da janela (25/11), com ou sem `largura`, inclusive a de detalhe "No centro"; só o corpo rola, com cabeçalho e rodapé fixos; o painel lateral e a `telaCheiaNoCelular` mantêm a altura da janela. A prop `alturaDoConteudo` ficou sem efeito (a Nova importação e o resultado da planilha completa ainda a passam; sai numa próxima limpeza). Na folha centralizada no PC, quando o status ou o erro do rodapé aparece, some ou cresce, a folha cresce ou encolhe só para cima (`ui/ancoraDoRodape.ts`, medido antes da pintura): a ação do rodapé não sai do lugar (P4); o que o corpo muda continua centralizado e, no teto de 90%, quem cede é o corpo. O formulário da Vitrine (Novo/Editar item) usa cartões de seção com título (Item, Preço, Onde comprar, Visibilidade), como Editar alimento e Editar exercício. Campos de formulário na
   folha ocupam a largura toda dela, alinhados com os demais (nada de `maxWidth` que deixe uma área vazia reservada à
   direita: foi o "bloco vazio" do Editar perfil). Mais 900 px para a matriz de
-  permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional, só o editor de perfil usa) ocupa
+  permissões (`EditorDePerfil`, constante da tela). `Folha telaCheiaNoCelular` (opcional; o editor de perfil e o "Editar membro" usam) ocupa
   a tela inteira no celular; as outras folhas continuam na largura com o rodapé embaixo.
 - **Modal da cobrança** (D18 das Cobranças, 14/12, `treinador/financeiro/ModalDaCobranca`; substituiu a `FolhaDaCobranca` e o
   painel fixo de 480 px da ultralarga, apagados): uma `Folha` "Cobrança · <aluno>" de `LARGURA_DO_MODAL_DA_COBRANCA` (760 px)
