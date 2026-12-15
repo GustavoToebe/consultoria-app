@@ -30,7 +30,7 @@ import {
   recarregarDepoisDoErro,
   resumoDaCoberturaDoArquivo,
   resumoDoModoProcessamento,
-  duvidasComSugestaoUnica,
+  duvidasComSugestaoSegura,
   textoDaLeitura,
   resumoDoResultado,
   rotuloDaDuvida,
@@ -50,6 +50,7 @@ import {
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
   melhorSugestao,
+  rotuloDoAceitarSeguras,
   termosDeVariosArquivos,
   motivosAntesDeEnviar,
   mudancasDoCadastro,
@@ -549,10 +550,10 @@ test('motivo da contingência dito com clareza e contagem da leitura em andament
   expect(textoDaLeitura({ lidos: 0, total: 3, aguardando: false })).toBe('Lendo 0 de 3 arquivos');
 });
 
-test('só a sugestão única da biblioteca entra no "Aceitar todas as sugestões"', () => {
-  const duvida = (id: string, tipo: string, sugestoes: { termo: string; referenciaId?: string | null }[], resolvida = false) => ({
+test('só a sugestão única e segura da biblioteca entra no "Aceitar N sugestões seguras"', () => {
+  const duvida = (id: string, tipo: string, sugestoes: { termo: string; referenciaId?: string | null; nota?: number | null }[], resolvida = false) => ({
     id, tipo, termoOriginal: id, trechoOriginal: '', arquivoOrigem: 'a.txt', ocorrencias: 1, resolvida,
-    sugestoes: sugestoes.map((s) => ({ ...s, origem: s.referenciaId ? 'BIBLIOTECA' : 'IA', nota: null })),
+    sugestoes: sugestoes.map((s) => ({ nota: 0.9, ...s, origem: s.referenciaId ? 'BIBLIOTECA' : 'IA' })),
   }) as DuvidaImportacao;
   const lista = [
     duvida('a', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Supino', referenciaId: 'r1' }]),
@@ -561,11 +562,16 @@ test('só a sugestão única da biblioteca entra no "Aceitar todas as sugestões
     duvida('d', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Só IA', referenciaId: null }]),
     duvida('e', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Feita', referenciaId: 'r5' }], true),
     duvida('f', 'OUTRO_TERMO', [{ termo: 'Z', referenciaId: 'r6' }]),
+    // Abaixo da nota segura (ou sessão antiga, sem nota): não entra.
+    duvida('g', 'EXERCICIO_NAO_RECONHECIDO', [{ termo: 'Remada curvada', referenciaId: 'r7', nota: 0.7 }]),
+    duvida('h', 'ALIMENTO_NAO_RECONHECIDO', [{ termo: 'Iogurte', referenciaId: 'r8', nota: null }]),
   ];
-  expect(duvidasComSugestaoUnica(lista, () => true).map((d) => d.id)).toEqual(['a', 'b']);
+  expect(duvidasComSugestaoSegura(lista, () => true).map((d) => d.id)).toEqual(['a', 'b']);
   // Como o servidor: quem não lê treino não aceita exercício; quem não lê dieta não aceita alimento.
-  expect(duvidasComSugestaoUnica(lista, (p) => p === 'DIETA_LER').map((d) => d.id)).toEqual(['b']);
-  expect(duvidasComSugestaoUnica(lista, (p) => p === 'TREINO_LER').map((d) => d.id)).toEqual(['a']);
+  expect(duvidasComSugestaoSegura(lista, (p) => p === 'DIETA_LER').map((d) => d.id)).toEqual(['b']);
+  expect(duvidasComSugestaoSegura(lista, (p) => p === 'TREINO_LER').map((d) => d.id)).toEqual(['a']);
+  expect(rotuloDoAceitarSeguras(1)).toBe('Aceitar 1 sugestão segura');
+  expect(rotuloDoAceitarSeguras(3)).toBe('Aceitar 3 sugestões seguras');
 });
 
 test('planilha .xls antiga pede para salvar como .xlsx', () => {
@@ -668,10 +674,12 @@ describe('revisão de 28/11', () => {
     expect(mudancasDoCadastro(antes, { ...antes, email: '', telefone: '(11) 98765-4321' })).toEqual({ email: '', telefone: '(11) 98765-4321' });
   });
 
-  it('2.4: a melhor sugestão é a da biblioteca de maior nota', () => {
+  it('2.4: a melhor sugestão é a segura da biblioteca de maior nota; sem segura, nenhuma', () => {
     const sug = (termo: string, referenciaId: string | null, nota: number | null) => ({ termo, referenciaId, origem: 'X', nota });
-    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.99), sug('Supino reto', 'r1', 0.6), sug('Supino', 'r2', 0.9)] })?.termo).toBe('Supino');
-    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.5)] })?.termo).toBe('Só IA');
+    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.99), sug('Supino reto', 'r1', 0.85), sug('Supino', 'r2', 0.9)] })?.termo).toBe('Supino');
+    expect(melhorSugestao({ sugestoes: [sug('Só IA', null, 0.5)] })).toBeNull();
+    expect(melhorSugestao({ sugestoes: [sug('Do catálogo', null, 0.9)] })?.termo).toBe('Do catálogo');
+    expect(melhorSugestao({ sugestoes: [sug('Remada curvada', 'r1', 0.7), sug('Antiga', 'r2', null)] })).toBeNull();
     expect(melhorSugestao({ sugestoes: [] })).toBeNull();
   });
 
