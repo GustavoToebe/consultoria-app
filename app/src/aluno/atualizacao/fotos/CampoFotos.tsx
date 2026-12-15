@@ -13,6 +13,7 @@ import { maximoDeFotos } from '../../../dominio/questionario';
 import { useTema } from '../../../tema/TemaProvider';
 import { espaco, RAIO } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
+import { Alerta } from '../../../ui/Estados';
 import { Folha } from '../../../ui/Folha';
 import { IconeBotao } from '../../../ui/IconeBotao';
 import { ImagemProtegida } from '../../../ui/ImagemProtegida';
@@ -148,6 +149,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
   );
   const ajuste = controle.ajuste;
   const emAjusteAqui = ajuste?.emAndamento?.perguntaId === p.id ? ajuste.emAndamento : null;
+  const erroAqui = controle.erroDaFoto?.perguntaId === p.id ? controle.erroDaFoto.texto : null;
   // Reabrir o ajuste antes de enviar (a enviada precisa de internet: é baixada e sobe de novo no mesmo lugar).
   const ajustar = (item: ItemDeFoto, nome: string) => (ajuste ? (
     <Botao rotulo="Ajustar" rotuloAcessivel={`Ajustar a foto: ${nome}`} tipo="fantasma" tamanho="pequeno" Icone={Crop}
@@ -184,6 +186,8 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
           ))}
         </View>
       ) : null}
+      {/* A recusa fica junto das fotos; com o ajuste aberto, ela aparece embaixo da foto da folha. */}
+      {erroAqui && !emAjusteAqui ? <Alerta tom="perigo" texto={erroAqui} /> : null}
       {limite > 1 ? <Texto variante="pequeno" numerico>{contagemDeFotos(itens.length, limite)}</Texto> : null}
       {mostrarBotoes && proximo ? <Texto variante="pequeno" cor={cores.texto}>{`Próxima foto: ${proximo.nome}`}</Texto> : null}
       {mostrarBotoes ? <LinhaDeAcoes>
@@ -200,6 +204,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
           emAndamento={emAjusteAqui}
           rotulo={(emAjusteAqui && !emAjusteAqui.podeTrocar ? nomeReaberto : proximo?.nome) ?? (p.rotulo.trim() || 'Foto')}
           ocupado={controle.ocupado}
+          erro={emAjusteAqui ? erroAqui : null}
           aoUsar={(tamanho, enquadramento, cobertura) => void ajuste.usar(tamanho, enquadramento, cobertura)}
           aoTrocar={() => void ajuste.trocar()}
           aoFechar={ajuste.fechar}

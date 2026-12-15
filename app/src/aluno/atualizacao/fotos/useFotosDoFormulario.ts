@@ -14,7 +14,7 @@ import { textoDoErro } from '../../../ui/erros';
 import { useCarregar } from '../../../ui/useCarregar';
 import { aplicarAjuste, type Cobertura } from './aplicarAjuste';
 import { buscarConfiguracaoDeFotos } from './configuracaoSalva';
-import type { ControleDeFotos, ItemDeFoto } from './ControleDeFotos';
+import type { ControleDeFotos, ErroDaFoto, ItemDeFoto } from './ControleDeFotos';
 import { enviarFotoDoAparelho } from './enviarFotoDoAparelho';
 import {
   abrirParaAjustar, apagarFotoLocal, apagarTemporaria, fotoLocalExiste, fotosLocaisDisponiveis, guardarFotoLocal, uriDaFotoLocal,
@@ -59,6 +59,10 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   const { avisar } = useAviso();
   const [ocupado, setOcupado] = useState(false);
   const [emAjuste, setEmAjuste] = useState<EmAjuste | null>(null);
+  // Recusa da foto (formato, tamanho, leitura, falha ao cobrir ou subir): fica perto da foto, não num aviso solto.
+  const [erroDaFoto, setErroDaFoto] = useState<ErroDaFoto | null>(null);
+  const mostrarErro = (perguntaId: string, erro: unknown) =>
+    setErroDaFoto({ perguntaId, texto: erro instanceof FotoRecusada ? erro.message : textoDoErro(erro) });
   const configuracao = useCarregar(`${usuarioId}:${online}`, () => buscarConfiguracaoDeFotos(usuarioId, online));
   const habilitado = configuracao.carregando ? null : configuracao.dados ? configuracao.dados.habilitado : null;
   const maximo = configuracao.dados?.maximoPorPergunta ?? 6;
@@ -104,13 +108,14 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
       return;
     }
     setOcupado(true);
+    setErroDaFoto(null);
     try {
       const { fotos, recusa } = await escolherFotos(origem, origem === 'galeria' ? vagas : 1);
       // Nada entra ainda: a primeira abre o "Ajustar foto" e as outras esperam a vez.
       if (fotos.length) setEmAjuste({ tipo: 'nova', chave: novoUid(), perguntaId, foto: fotos[0], origem, teto, depois: fotos.slice(1) });
-      if (recusa) avisar(recusa, 'perigo');
+      if (recusa) setErroDaFoto({ perguntaId, texto: recusa });
     } catch (erro) {
-      avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
+      mostrarErro(perguntaId, erro);
     } finally {
       setOcupado(false);
     }
@@ -202,10 +207,11 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     if (!atual || ocupado) return;
     // Com tarja, a foto só sai pintada: sem o tamanho lido não dá para pintar, então nada sobe.
     if (cobertura?.tarjas.length && !tamanho) {
-      avisar('A foto precisa carregar para a tarja ser aplicada.', 'perigo');
+      setErroDaFoto({ perguntaId: atual.perguntaId, texto: 'A foto precisa carregar para a tarja ser aplicada.' });
       return;
     }
     setOcupado(true);
+    setErroDaFoto(null);
     let ajustada: FotoPronta | null = null;
     try {
       ajustada = tamanho ? await aplicarAjuste(atual.foto.uri, tamanho, enquadramento, cobertura ?? undefined) : null;
@@ -223,7 +229,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
       proxima(atual);
     } catch (erro) {
       if (ajustada) await apagarTemporaria(ajustada.uri);
-      avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
+      mostrarErro(atual.perguntaId, erro);
     } finally {
       setOcupado(false);
     }
@@ -234,15 +240,16 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     const atual = emAjuste;
     if (!atual || atual.tipo !== 'nova' || ocupado) return;
     setOcupado(true);
+    setErroDaFoto(null);
     try {
       const { fotos, recusa } = await escolherFotos(atual.origem, 1);
       if (fotos[0]) {
         await apagarTemporaria(atual.foto.uri);
         setEmAjuste({ ...atual, chave: novoUid(), foto: fotos[0] });
       }
-      if (recusa) avisar(recusa, 'perigo');
+      if (recusa) setErroDaFoto({ perguntaId: atual.perguntaId, texto: recusa });
     } catch (erro) {
-      avisar(erro instanceof FotoRecusada ? erro.message : textoDoErro(erro), 'perigo');
+      mostrarErro(atual.perguntaId, erro);
     } finally {
       setOcupado(false);
     }
@@ -251,6 +258,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
   const fecharAjuste = () => {
     const atual = emAjuste;
     if (!atual || ocupado) return;
+    setErroDaFoto(null);
     void (atual.tipo === 'nova' ? apagarTemporaria(atual.foto.uri) : atual.descartar());
     proxima(atual);
   };
@@ -268,12 +276,13 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
       return;
     }
     setOcupado(true);
+    setErroDaFoto(null);
     try {
       const blob = await baixarFotoDoAluno(item.id);
       const { uri, descartar } = await abrirParaAjustar(usuarioId, blob);
       setEmAjuste({ tipo: 'lista', chave: novoUid(), perguntaId, foto: { uri, bytes: blob.size, arquivo: blob }, item, descartar });
     } catch (erro) {
-      avisar(textoDoErro(erro), 'perigo');
+      mostrarErro(perguntaId, erro);
     } finally {
       setOcupado(false);
     }
@@ -324,6 +333,7 @@ export function useFotosDoFormulario({ usuarioId, destino, online, editavel, loc
     locais: locaisNaTela,
     anexar,
     remover,
+    erroDaFoto,
     ajuste: {
       emAndamento: emAjuste ? { chave: emAjuste.chave, perguntaId: emAjuste.perguntaId, uri: emAjuste.foto.uri, podeTrocar: emAjuste.tipo === 'nova' } : null,
       abrir: abrirAjuste,
