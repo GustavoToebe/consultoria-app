@@ -24,7 +24,7 @@ import {
   semTarja, tarjaNoCentro, trocarTarja, type Tarja,
 } from '../../../dominio/tarjasDaFoto';
 import { novoUid } from '../../../dominio/uid';
-import { LinhaDoZoom, MOTIVO_JA_ORIGINAL } from '../../../fotos/ControlesDoEnquadramento';
+import { LinhaDoZoom } from '../../../fotos/ControlesDoEnquadramento';
 import { GuiasDoEnquadramento, QuadroAjustavel, useGuiasDoGesto } from '../../../fotos/QuadroAjustavel';
 import { useTema } from '../../../tema/TemaProvider';
 import { ALVO_TOQUE, ESCURO, espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../../tema/tokens';
@@ -86,6 +86,9 @@ interface Props {
  * "Usar foto" aplica o recorte e pinta as tarjas nos pixels no aparelho (`aplicarAjuste` + `usePintorDeTarjas`).
  * Monta de novo a cada foto (`chave`), no enquadramento original e sem tarja.
  */
+/** Motivo do "Restaurar" desabilitado (Gustavo, 15/12): curto, só na dica do PC e no leitor; no celular nada escrito. */
+const MOTIVO_JA_ORIGINAL = 'Já está no original';
+
 export function FolhaAjustarFoto(props: Props) {
   const { emAndamento } = props;
   if (!emAndamento) return null;

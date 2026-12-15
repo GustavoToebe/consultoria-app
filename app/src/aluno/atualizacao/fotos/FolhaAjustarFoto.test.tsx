@@ -89,7 +89,7 @@ describe('FolhaAjustarFoto', () => {
     const { estado, arvore } = await montar();
     const restaurar = estado('Restaurar enquadramento');
     expect(restaurar.accessibilityState.disabled).toBe(true);
-    expect(restaurar.accessibilityHint).toBe('Já está no enquadramento original.');
+    expect(restaurar.accessibilityHint).toBe('Já está no original');
     // Texto escrito na tela (filhos de texto), fora as props de acessibilidade.
     const escrito: string[] = [];
     const juntar = (no: unknown) => {

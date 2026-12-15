@@ -281,7 +281,7 @@ for (const largura of [320, 360, 412]) {
     await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
     // A dica do gesto aparece na primeira vez e some depois do primeiro gesto.
     await expect(folha.getByText('Arraste para enquadrar · pinça para aproximar')).toBeVisible();
-    await expect(folha.getByText(/Já está no enquadramento original/)).toHaveCount(0);
+    await expect(folha.getByText(/Já está no (enquadramento )?original/)).toHaveCount(0);
     await expect(folha.getByRole('button', { name: 'Restaurar enquadramento' })).toBeDisabled();
 
     const conferir = async () => {
@@ -464,6 +464,21 @@ test('com zoom, a tarja sai na foto onde estava na prévia (frações do quadro 
   expect(cores).toMatchObject({
     centro: 'tarja', dentroEsq: 'tarja', dentroDir: 'tarja', foraEsq: 'laranja', foraDir: 'laranja', foraBaixo: 'laranja', pe: 'azul',
   });
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('no PC o "Restaurar" desabilitado diz na dica "Já está no original" (1280)', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrirAnamnese(page, 1280, 900);
+  await escolher(page, await jpegEmDuasCores(page));
+  const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+  const restaurar = folha.getByRole('button', { name: 'Restaurar enquadramento' });
+  await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
+  await expect(restaurar).toBeDisabled();
+  // Gustavo, 15/12: texto curto, só na dica do PC; nunca escrito solto na tela.
+  await expect(folha.getByText('Já está no original', { exact: true })).toHaveCount(0);
+  await restaurar.hover();
+  await expect(folha.getByTestId('dica-do-botao')).toHaveText('Já está no original');
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });
