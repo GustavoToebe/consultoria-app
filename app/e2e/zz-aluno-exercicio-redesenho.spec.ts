@@ -130,14 +130,15 @@ test('sem −/+ na série: digita o kg, e o digitado sem ✓ sobrevive a recarre
   // Sem histórico não há sugestão: o ✓ espera o kg e as reps, e a série ativa diz o que falta.
   await expect(page.getByText('Sem registro anterior', { exact: true })).toBeVisible();
   await expect(marcar(page, 1)).toBeDisabled();
-  await expect(page.getByText('Digite a carga para marcar a série.', { exact: true })).toBeVisible();
+  // O que falta vai no nome do ✓ (a frase visível saiu em 14/12).
+  await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite a carga', exact: true })).toBeDisabled();
   // (D) Sem sugestão: ✓ tracejado e desabilitado, campos vazios com "—".
   await capturar(page, 'D-sem-historico-390-escuro');
   // D17 (01/12): a linha da série não tem −/+; o aluno digita a carga.
   await expect(page.getByRole('button', { name: / em carga da série \d/ })).toHaveCount(0);
   await carga(page, 1).fill('0,5');
   await expect(carga(page, 1)).toHaveValue('0,5');
-  await expect(page.getByText('Digite as repetições para marcar a série.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Marcar série 1 como feita: digite as repetições', exact: true })).toBeDisabled();
   await expect(marcar(page, 1)).toBeDisabled();
   // Rascunho: o digitado sem ✓ volta depois de recarregar a página, e nada foi enviado.
   await carga(page, 2).fill('85');
