@@ -311,8 +311,9 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
               aoVoltar={abrirEm === 'semana' ? () => ir(null, null) : undefined} />
             <ResumoAoVivo versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
           </View>
-          <CartaoDoDia data={data} hoje={hoje} feitas={0} total={total} recordesNoDia={0} largo={false} conclusao={conclusao} verResumo={false} />
-          {acao.principal && pendente ? <BotaoDoTreinoDoDia rotulo="Começar treino" Icone={Play} aoTocar={() => ir(sessao.uid, pendente.uid, data)} /> : null}
+          <CartaoDoDia data={data} hoje={hoje} feitas={0} total={total} recordesNoDia={0} largo={false} conclusao={conclusao} verResumo={false}
+            exerciciosFeitos={0} exercicios={sessao.exercicios.length}
+            acao={acao.principal && pendente ? <BotaoDoTreinoDoDia rotulo="Começar treino" Icone={Play} aoTocar={() => ir(sessao.uid, pendente.uid, data)} /> : null} />
           <EquipamentosDoDia equipamentos={equipamentosDoDia(sessao)} data={data} hoje={hoje} />
           <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={NADA_FEITO} aoAbrir={(d) => ir(sessao.uid, null, d)} />
           <CardioEObservacao sessao={sessao} />

@@ -36,9 +36,10 @@ interface Props {
   feita: (serieUid: string) => boolean;
   /**
    * Um primário por área: o rodapé do último exercício (e o da lista quando não há o que começar) é primário; com todas
-   * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5).
+   * as séries marcadas, também o rodapé de qualquer exercício (`concluirEmDestaque`, B5). `fantasma`: no cartão do dia,
+   * enquanto nenhuma série foi feita (15/12), abaixo do "Começar/Continuar".
    */
-  tipo: 'primario' | 'secundario';
+  tipo: 'primario' | 'secundario' | 'fantasma';
   cheio?: boolean;
   /** Em data futura, mostra aqui a linha "Você poderá concluir..." (só num dos pontos da tela, para não repetir). */
   avisarDataFutura?: boolean;

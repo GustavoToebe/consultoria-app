@@ -79,7 +79,7 @@ export function useEsmaecimento() {
 export function Esmaecido({ cor, lado }: { cor: string; lado: 'esquerda' | 'direita' }) {
   const faixas = lado === 'direita' ? [0.25, 0.5, 0.75, 1] : [1, 0.75, 0.5, 0.25];
   return (
-    <View pointerEvents="none" style={[estilos.esmaecido, lado === 'direita' ? estilos.direita : estilos.esquerda]}>
+    <View pointerEvents="none" testID={`esmaecido-${lado}`} style={[estilos.esmaecido, lado === 'direita' ? estilos.direita : estilos.esquerda]}>
       {faixas.map((opacidade, i) => (
         <View key={i} style={[estilos.faixa, { backgroundColor: cor, opacity: opacidade }]} />
       ))}

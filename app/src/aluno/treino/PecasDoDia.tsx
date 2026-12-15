@@ -1,5 +1,5 @@
 import { Medal, type LucideIcon } from 'lucide-react-native';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Sessao } from '../../api/tipos';
@@ -29,14 +29,20 @@ export const NOTA_DO_SALVAMENTO = 'Cada série marcada fica salva no aparelho na
 export const NOTA_DO_SALVAMENTO_NO_EXERCICIO = `${NOTA_DO_SALVAMENTO} O que você digita também fica guardado no aparelho.`;
 
 /**
- * Cartão do dia: a data, "x de y séries feitas" (sem o resumo ao vivo), a barra, os recordes e o "Concluir treino". `largo`
- * (web, coluna de apoio): as duas frases da data numa só e a nota do salvamento aqui dentro.
+ * Cartão do dia: a data, a barra com "x de y séries · a de b exercícios", os recordes, a ação principal ("Começar/Continuar"
+ * ou "Ver resumo", dentro do cartão desde 15/12) e, embaixo, o "Concluir treino" como secundário (fantasma enquanto nenhuma
+ * série foi feita). `largo` (web, coluna de apoio): as duas frases da data numa só e a nota do salvamento aqui dentro.
  */
-export function CartaoDoDia({ data, hoje, feitas, total, recordesNoDia, largo, conclusao, verResumo }: {
+export function CartaoDoDia({ data, hoje, feitas, total, exerciciosFeitos, exercicios, acao, recordesNoDia, largo, conclusao, verResumo }: {
   data: string;
   hoje: string;
   feitas: number;
   total: number;
+  /** Exercícios com todas as séries marcadas, e quantos o dia tem. */
+  exerciciosFeitos: number;
+  exercicios: number;
+  /** O principal da tela do dia (e o "Treinar de novo"), entre a barra e o "Concluir treino". */
+  acao?: ReactNode;
   recordesNoDia: number;
   largo: boolean;
   conclusao: Omit<ComponentProps<typeof ConcluirTreino>, 'tipo'>;
@@ -50,14 +56,13 @@ export function CartaoDoDia({ data, hoje, feitas, total, recordesNoDia, largo, c
     <Cartao>
       <View style={estilos.linhaResumo}>
         <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : dataParaTela(data)} tipo="neutro" />
-        {/* Com o resumo ao vivo (fixo no topo) as séries feitas já estão nele. */}
-        {retornoHabilitado ? null : (
-          <Texto variante="suave" numerico>
-            {feitas} de {contagem(total, 'série feita', 'séries feitas')}
-          </Texto>
-        )}
       </View>
-      <BarraProgresso feitas={feitas} total={total} cor={marcaPeca} trilho={cores.superficie3} />
+      <View style={estilos.progresso}>
+        <Texto variante="suave" numerico>
+          {feitas} de {contagem(total, 'série', 'séries')} · {exerciciosFeitos} de {contagem(exercicios, 'exercício', 'exercícios')}
+        </Texto>
+        <BarraProgresso feitas={feitas} total={total} cor={marcaPeca} trilho={cores.superficie3} />
+      </View>
       {recordesNoDia ? (
         <View style={estilos.recordes}>
           <Medal size={18} color={violeta.cor} aria-hidden />
@@ -68,7 +73,8 @@ export function CartaoDoDia({ data, hoje, feitas, total, recordesNoDia, largo, c
       {largo
         ? frase ? <Texto variante="suave">{frase}</Texto> : null
         : data !== hoje ? <Texto variante="suave">Você está registrando o treino de {dataParaTela(data)}.</Texto> : null}
-      <ConcluirTreino {...conclusao} tipo="secundario" avisarDataFutura={!largo} comFilaDeMidia semVerResumo={verResumo} />
+      {acao}
+      <ConcluirTreino {...conclusao} tipo={feitas > 0 ? 'secundario' : 'fantasma'} avisarDataFutura={!largo} comFilaDeMidia semVerResumo={verResumo} />
       {largo ? <Texto variante="suave">{NOTA_DO_SALVAMENTO}</Texto> : null}
     </Cartao>
   );
@@ -88,7 +94,8 @@ export function BotaoDoTreinoDoDia({ rotulo, rotuloAcessivel, Icone, aoTocar }: 
       onPress={aoTocar}
       style={({ pressed }) => [estilos.cta, { backgroundColor: pressed ? principal.fundoAoPassar : principal.fundo }]}>
       <Icone size={18} color={principal.texto} />
-      <Texto style={[estilos.ctaTexto, { color: principal.texto }]}>{rotulo}</Texto>
+      {/* Nome do exercício longo: uma linha com reticências (o nome inteiro vai no `accessibilityLabel`). */}
+      <Texto numberOfLines={1} style={[estilos.ctaTexto, { color: principal.texto }]}>{rotulo}</Texto>
     </Pressable>
   );
 }
@@ -139,5 +146,6 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
     gap: espaco(1),
   },
-  ctaTexto: { fontFamily: fontes.negrito, fontSize: 16, lineHeight: 22 },
+  ctaTexto: { flexShrink: 1, fontFamily: fontes.negrito, fontSize: 16, lineHeight: 22 },
+  progresso: { gap: espaco(0.75) },
 });
