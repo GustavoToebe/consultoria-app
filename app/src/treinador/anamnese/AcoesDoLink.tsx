@@ -18,7 +18,7 @@ const LARGURA_DO_BOTAO = 184;
 /**
  * "Copiar link" e "Enviar no WhatsApp" da anamnese aguardando (15/12): do mesmo tamanho, lado a lado. Cada toque gera um
  * link novo na API, e isso fica na dica dos dois (não numa frase solta embaixo); o toque confirma com um aviso. Sem
- * telefone, o WhatsApp fica desabilitado com o motivo na dica. `encher`: dividem a largura (segunda linha no estreito, modal).
+ * telefone, o WhatsApp fica desabilitado com o motivo na dica. A dica é só visual: o aviso entra no nome acessível dos dois. `encher`: dividem a largura (segunda linha no estreito, modal).
  */
 export function AcoesDoLink({ renovando, semTelefone, aoCopiar, aoEnviar, encher }: {
   renovando: 'copiar' | 'whatsapp' | null; semTelefone: boolean; aoCopiar: () => void; aoEnviar: () => void; encher?: boolean;
@@ -31,7 +31,7 @@ export function AcoesDoLink({ renovando, semTelefone, aoCopiar, aoEnviar, encher
     <View style={estilos.acoes} testID="acoes-do-link">
       <View style={largura}>
         <DicaDaAcao>
-          <Botao rotulo={ROTULO_COPIAR_LINK} tipo="secundario" tamanho="pequeno" Icone={Copy} cheio carregando={renovando === 'copiar'}
+          <Botao rotulo={ROTULO_COPIAR_LINK} rotuloAcessivel={`${ROTULO_COPIAR_LINK}: ${DICA_DO_LINK_NOVO.toLowerCase()}`} tipo="secundario" tamanho="pequeno" Icone={Copy} cheio carregando={renovando === 'copiar'}
             desabilitado={renovando !== null} motivo="Aguarde." aoTocar={aoCopiar} />
         </DicaDaAcao>
       </View>
@@ -43,7 +43,8 @@ export function AcoesDoLink({ renovando, semTelefone, aoCopiar, aoEnviar, encher
           </DicaDoBotao>
         ) : (
           <DicaDaAcao>
-            <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} tipo="secundario" tamanho="pequeno" Icone={iconeWhatsApp(true)} cheio aoTocar={aoEnviar} />
+            <Botao rotulo={ROTULO_ENVIAR_NO_WHATSAPP} rotuloAcessivel={`${ROTULO_ENVIAR_NO_WHATSAPP}: ${DICA_DO_LINK_NOVO.toLowerCase()}`} tipo="secundario" tamanho="pequeno"
+              Icone={iconeWhatsApp(true)} cheio aoTocar={aoEnviar} />
           </DicaDaAcao>
         )}
       </View>

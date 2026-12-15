@@ -91,8 +91,8 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
   const selo = await caixa(linha.getByTestId('selo-da-anamnese'));
   const abrir = await caixa(linha.getByRole('button', { name: /^Anamnese Saraiva Team/ }));
   expect(Math.abs(centroY(selo) - centroY(abrir))).toBeLessThanOrEqual(2);
-  const copiar = linha.getByRole('button', { name: 'Copiar link', exact: true });
-  const whatsapp = linha.getByRole('button', { name: 'Enviar no WhatsApp', exact: true });
+  const copiar = linha.getByRole('button', { name: /^Copiar link/ });
+  const whatsapp = linha.getByRole('button', { name: /^Enviar no WhatsApp/ });
   const bCopiar = await caixa(copiar);
   const bWhats = await caixa(whatsapp);
   const bLinha = await caixa(linha);
@@ -103,6 +103,9 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
   await expect(page.getByText('Copiar ou enviar gera um link novo e o anterior deixa de valer', { exact: false }).filter({ visible: true })).toHaveCount(0);
 
   // A dica dos dois botões e o aviso depois do toque.
+  // A dica é só visual: o aviso do link novo está no nome acessível dos dois botões.
+  await expect(copiar).toHaveAccessibleName('Copiar link: copiar ou enviar gera um link novo e o anterior deixa de valer');
+  await expect(whatsapp).toHaveAccessibleName('Enviar no WhatsApp: copiar ou enviar gera um link novo e o anterior deixa de valer');
   await copiar.hover();
   await expect(linha.getByTestId('dica-do-link')).toHaveText('Copiar ou enviar gera um link novo e o anterior deixa de valer');
   await copiar.click();
@@ -117,7 +120,7 @@ test('cartão largo: selo, ações e seta na mesma linha, centralizados; Enviar 
 
 test('Enviar no WhatsApp gera o link novo com o aviso; na web abre a folha com o botão do WhatsApp', async ({ page }) => {
   const api = await ficha(page, 1280);
-  await page.getByTestId(`anamnese-${PENDENTE}`).getByRole('button', { name: 'Enviar no WhatsApp', exact: true }).click();
+  await page.getByTestId(`anamnese-${PENDENTE}`).getByRole('button', { name: /^Enviar no WhatsApp/ }).click();
   await expect(page.getByText(AVISO)).toBeVisible();
   const folha = page.getByRole('dialog');
   await expect(folha.getByRole('heading', { name: 'Link da anamnese' })).toBeVisible();
@@ -132,6 +135,11 @@ test('"Dispensar a atual" pede a confirmação com o motivo e dispensa a aguarda
     [`GET /alunos/${ALUNO_ID}/anamneses`]: (_p, r) => json(r, dispensada ? [{ ...LISTA[0], situacao: 'DISPENSADA', dispensadaEm: '2026-12-15T12:00:00Z' }, ...LISTA.slice(1)] : LISTA),
     [`POST /anamneses/${PENDENTE}/dispensar`]: (_p, r) => { dispensada = true; return json(r, DISPENSADO); },
   });
+  // CENTRALIZADO: "Enviar anamnese" no meio do bloco do título com a descrição (2 px), a 1280 px.
+  const titulo = await caixa(page.getByRole('heading', { name: 'Anamnese', exact: true }));
+  const descricao = await caixa(page.getByText('Questionário inicial que o aluno responde no app ou por um link, sem entrar.', { exact: false }));
+  const meioDoBloco = (titulo.y + descricao.y + descricao.height) / 2;
+  expect(Math.abs(centroY(await caixa(page.getByRole('button', { name: 'Enviar anamnese', exact: true }))) - meioDoBloco)).toBeLessThanOrEqual(2);
   await page.getByRole('button', { name: 'Dispensar a atual' }).click();
   const painel = page.getByRole('alertdialog');
   await expect(painel.getByText('Dispensar esta anamnese?')).toBeVisible();
@@ -154,7 +162,7 @@ test('estados: Respondida verde com a data, Para revisar e Dispensada, sem açõ
   await expect(selo(REVISADA)).toHaveText('Respondida em 03/10');
   await expect(selo(ENVIADA)).toHaveText('Para revisar');
   await expect(selo(DISPENSADA)).toHaveText('Dispensada');
-  for (const id of [REVISADA, ENVIADA, DISPENSADA]) await expect(page.getByTestId(`anamnese-${id}`).getByRole('button', { name: 'Copiar link', exact: true })).toHaveCount(0);
+  for (const id of [REVISADA, ENVIADA, DISPENSADA]) await expect(page.getByTestId(`anamnese-${id}`).getByRole('button', { name: /^Copiar link/ })).toHaveCount(0);
   // A cor: âmbar na aguardando e na para revisar, verde na respondida e neutra na dispensada (cada selo com uma cor diferente).
   const corDo = (id: string) => selo(id).locator('div').first().evaluate((el) => getComputedStyle(el).backgroundColor);
   const [aguardando, revisar, respondida, dispensada] = await Promise.all([corDo(PENDENTE), corDo(ENVIADA), corDo(REVISADA), corDo(DISPENSADA)]);
@@ -171,8 +179,8 @@ test('estreito (390): as ações descem para uma segunda linha dentro do cartão
   const linha = page.getByTestId(`anamnese-${PENDENTE}`);
   const selo = await caixa(linha.getByTestId('selo-da-anamnese'));
   const bLinha = await caixa(linha);
-  const bCopiar = await caixa(linha.getByRole('button', { name: 'Copiar link', exact: true }));
-  const bWhats = await caixa(linha.getByRole('button', { name: 'Enviar no WhatsApp', exact: true }));
+  const bCopiar = await caixa(linha.getByRole('button', { name: /^Copiar link/ }));
+  const bWhats = await caixa(linha.getByRole('button', { name: /^Enviar no WhatsApp/ }));
   expect(bCopiar.y).toBeGreaterThanOrEqual(selo.y + selo.height);
   expect(dentro(bCopiar, bLinha) && dentro(bWhats, bLinha)).toBe(true);
   expect(Math.abs(bCopiar.width - bWhats.width)).toBeLessThanOrEqual(1);

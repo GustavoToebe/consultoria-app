@@ -79,8 +79,8 @@ for (const largura of [390, 1280]) {
     await expect(modal.getByText('O aluno responde no início do app ou pelo link, sem entrar.')).toHaveCount(0);
 
     // Ações lado a lado, do mesmo tamanho.
-    const copiar = modal.getByRole('button', { name: 'Copiar link', exact: true });
-    const whatsapp = modal.getByRole('button', { name: 'Enviar no WhatsApp', exact: true });
+    const copiar = modal.getByRole('button', { name: /^Copiar link/ });
+    const whatsapp = modal.getByRole('button', { name: /^Enviar no WhatsApp/ });
     const bCopiar = (await copiar.boundingBox())!;
     const bWhats = (await whatsapp.boundingBox())!;
     expect(Math.abs(bCopiar.y - bWhats.y)).toBeLessThanOrEqual(1);
@@ -116,7 +116,7 @@ for (const largura of [390, 1280]) {
 
 test('modal: Enviar no WhatsApp gera o link novo com o aviso e abre a folha do link na web', async ({ page }) => {
   const { api, modal } = await abrirModal(page, 1280, '(11) 98765-4321');
-  await modal.getByRole('button', { name: 'Enviar no WhatsApp', exact: true }).click();
+  await modal.getByRole('button', { name: /^Enviar no WhatsApp/ }).click();
   await expect(page.getByText(AVISO)).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'Link da anamnese' })).toBeVisible();
   expect(api.pedidos.filter((p) => p.caminho === `/anamneses/${ID}/link`)).toHaveLength(1);

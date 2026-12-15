@@ -289,7 +289,7 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     // A lista recarregou: a aguardando aparece com os botões do link na linha dela (o aviso do link novo fica na dica, sem frase solta).
-    await expect(page.getByTestId(`anamnese-${ANAMNESE_ID}`).getByRole('button', { name: 'Copiar link', exact: true })).toBeVisible();
+    await expect(page.getByTestId(`anamnese-${ANAMNESE_ID}`).getByRole('button', { name: /^Copiar link/ })).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });
 
@@ -311,7 +311,7 @@ for (const largura of [390, 1280]) {
     }
     await capturar(page, `ficha-pendente-${largura}`);
 
-    await pendente.getByRole('button', { name: 'Copiar link', exact: true }).click();
+    await pendente.getByRole('button', { name: /^Copiar link/ }).click();
     await expect(page.getByText('Link novo gerado · o anterior deixou de valer')).toBeVisible();
     expect(api.pedidos.filter((p) => p.caminho === `/anamneses/${ANAMNESE_ID}/link`)).toHaveLength(1);
     // Copiou: nenhuma folha; se o navegador recusou, a folha do link abre para copiar à mão.
@@ -335,7 +335,7 @@ for (const largura of [390, 1280]) {
     await capturar(page, `ficha-folha-pendente-${largura}`);
 
     // Copiar no modal: o aviso confirma e o modal continua aberto (a folha do link só abre se a cópia falhar).
-    await folha.getByRole('button', { name: 'Copiar link', exact: true }).click();
+    await folha.getByRole('button', { name: /^Copiar link/ }).click();
     await expect(page.getByText('Link novo gerado · o anterior deixou de valer')).toBeVisible();
     await expect(page.getByRole('dialog').first()).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
