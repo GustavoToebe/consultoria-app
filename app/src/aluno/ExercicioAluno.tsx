@@ -484,7 +484,8 @@ const estilos = StyleSheet.create({
   secoesDoHistorico: { gap: espaco(3) },
   carga: { maxWidth: LARGURA_FORMULARIO },
   tituloSeries: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: espaco(1) },
-  acoesDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  // marginLeft auto: se o grupo desce para a linha de baixo (celular estreito), continua encostado à direita.
+  acoesDoTitulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), marginLeft: 'auto' },
   recorde: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   recordeTextos: { flex: 1, minWidth: 0, gap: 2 },
   recordeTitulo: { fontFamily: fontes.semi, fontSize: 16 },

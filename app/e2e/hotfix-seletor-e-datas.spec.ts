@@ -30,8 +30,11 @@ async function medirSeletor(page: Page) {
   const [trilha, kg, emPlacas, titulo] = await Promise.all([caixa(grupo), caixa(grupo.getByRole('radio', { name: 'kg' })), caixa(grupo.getByRole('radio', { name: 'Placas' })), caixa(tituloDasSeries(page))]);
   expect.soft(Math.abs(kg.y - emPlacas.y), 'as duas opções na mesma linha').toBeLessThanOrEqual(1);
   expect.soft(emPlacas.x, '"Placas" à direita de "kg"').toBeGreaterThan(kg.x + kg.width - 1);
-  expect.soft(Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)), 'na faixa do título das séries').toBeLessThanOrEqual(12);
-  expect.soft(trilha.x, 'à direita do título').toBeGreaterThanOrEqual(titulo.x + titulo.width - 1);
+  // Cabendo, o segmento fica na linha do título, à direita dele; em 360/390 o título + segmento + Histórico passam da largura e o
+  // grupo desce, encostado à direita, logo abaixo do título (a faixa é a mesma, de uma ou duas linhas).
+  const aoLado = trilha.x >= titulo.x + titulo.width - 1 && Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)) <= 12;
+  const embaixo = trilha.y >= titulo.y + titulo.height - 1 && trilha.y - (titulo.y + titulo.height) <= 12;
+  expect.soft(aoLado || embaixo, `na faixa do título das séries (ao lado ${aoLado}, embaixo ${embaixo})`).toBe(true);
   return { x: Math.round(trilha.x), y: Math.round(trilha.y), largura: Math.round(trilha.width), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
 }
 
