@@ -186,6 +186,34 @@ for (const largura of [390, 1280]) {
   });
 }
 
+for (const largura of [390, 1280]) {
+  test(`Convidar membro usa os mesmos cartões de perfil e envia o escolhido (${largura} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { pedidos, naoTratadas, errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, ADMIN)), ...BASE,
+      'GET /usuarios': { corpo: [BIA] },
+      'POST /usuarios/convites': { corpo: { codigo: 'ABC123', link: 'https://exemplo.test/convite#codigo=x', expiraEm: '2026-12-22T15:00:00Z', emailEnviado: true } },
+    });
+    await page.goto('/treinador/equipe');
+    await page.getByRole('button', { name: 'Convidar membro' }).first().click();
+    const folha = page.getByRole('dialog', { name: 'Convidar membro' });
+    const grupo = folha.getByRole('radiogroup', { name: 'Perfil' });
+    await expect(grupo.getByRole('radio')).toHaveCount(5);
+    // O padrão do convite continua o Assistente.
+    await expect(grupo.getByRole('radio', { name: 'Assistente', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(grupo.getByText('3 permissões · vê dados sensíveis')).toBeVisible();
+    await grupo.getByRole('radio', { name: 'Estagiário', exact: true }).click();
+    await folha.getByRole('textbox', { name: 'Nome do membro' }).fill('Eva Amostra');
+    await folha.getByRole('textbox', { name: 'E-mail do membro' }).fill('eva@exemplo.test');
+    await folha.getByRole('button', { name: 'Enviar convite' }).click();
+    await expect(page.getByRole('dialog', { name: 'Convite criado' })).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/usuarios/convites').map((p) => p.corpo))
+      .toEqual([{ nome: 'Eva Amostra', email: 'eva@exemplo.test', perfilId: 'p-est' }]);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
 test('"Ver permissões" abre a página do perfil em outra aba; perfil do sistema não tem o link', async ({ page }) => {
   const { folha, errosDaPagina } = await abrir(page, 1280);
   await expect(folha.getByRole('link', { name: /Ver permissões de Administrador/ })).toHaveCount(0);
