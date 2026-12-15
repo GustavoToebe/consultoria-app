@@ -32,7 +32,7 @@ async function caixa(alvo: Locator) {
 const TITULOS_DAS_COLUNAS = ['Formas de recebimento', 'Recebimento online pela InfinitePay', 'O que o aluno vê'];
 
 for (const [largura, altura] of [[1366, 768], [2560, 1080]] as const) for (const comPix of [false, true]) {
-  test(`${largura} px${comPix ? ', com o Pix gravado' : ''}: as três colunas terminam juntas; formas e prévia com o rodapé na base`, async ({ page }) => {
+  test(`${largura} px${comPix ? ', com o Pix gravado' : ''}: formas e prévia terminam juntas, com o rodapé na base; a InfinitePay não passa delas`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: altura });
     const { errosDaPagina } = await abrir(page, comPix ? estadoFinanceiro({ formas: structuredClone(FORMAS_COM_PIX), chavePixGuardada: CHAVE_PIX_FALSA }) : estadoFinanceiro());
     const cartoes = await Promise.all(TITULOS_DAS_COLUNAS.map((t) => caixa(cartaoCom(page, t))));
@@ -41,10 +41,12 @@ for (const [largura, altura] of [[1366, 768], [2560, 1080]] as const) for (const
       expect(Math.max(...cartoes.map((c) => c.x)) - Math.min(...cartoes.map((c) => c.x))).toBeLessThan(2);
       expect(Math.max(...cartoes.map((c) => c.width)) - Math.min(...cartoes.map((c) => c.width))).toBeLessThan(2);
     } else {
+      // 15/12 (regra 4.10, substitui o "as três terminam juntas" de 11/12): formas e prévia esticam e terminam juntas; o cartão
+      // da InfinitePay tem a altura do conteúdo e acaba até a base delas (a diferença fica no fim da coluna do meio).
       await expect.poll(async () => {
-        const fins = await Promise.all(TITULOS_DAS_COLUNAS.map(async (t) => { const c = await caixa(cartaoCom(page, t)); return c.y + c.height; }));
-        return Math.max(...fins) - Math.min(...fins);
-      }).toBeLessThanOrEqual(24);
+        const [formas, infinite, previa] = await Promise.all(TITULOS_DAS_COLUNAS.map(async (t) => { const c = await caixa(cartaoCom(page, t)); return c.y + c.height; }));
+        return Math.abs(formas - previa) <= 2 && infinite <= Math.max(formas, previa) + 1;
+      }).toBe(true);
       // Lado a lado, da esquerda para a direita.
       expect(cartoes[0].x + cartoes[0].width).toBeLessThan(cartoes[1].x);
       expect(cartoes[1].x + cartoes[1].width).toBeLessThan(cartoes[2].x);

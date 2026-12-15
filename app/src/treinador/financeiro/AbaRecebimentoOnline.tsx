@@ -22,8 +22,8 @@ import { ProvedorDoSalvar, RodapeDoRecebimento } from './SalvarDoRecebimento';
 
 /**
  * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11; sem faixa vazia em 08/12): da faixa larga em diante, três
- * colunas da mesma altura, formas de recebimento (480) | o meio, com a homologação do Overtraining Pay em cima e as integrações
- * externas embaixo (as que estão na instalação, lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400); abaixo,
+ * colunas, formas de recebimento (480) | o meio, com a homologação do Overtraining Pay em cima e as integrações
+ * externas embaixo (as que estão na instalação, lado a lado quando cabem dois cartões de 480) | "O que o aluno vê" (400), as integrações na altura do conteúdo (15/12); abaixo,
  * uma coluna na ordem formas, homologação, integrações, prévia (`arranjoDoRecebimento`; dentro de Configurações,
  * `lugar="configuracoes"`, as três colunas entram sempre que a largura útil as comporta). As integrações só recolhem no celular.
  * Aqui moram as buscas das integrações (cada uma com o próprio endpoint) e o rodapé único: qualquer alteração faz aparecer

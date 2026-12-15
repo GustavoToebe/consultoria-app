@@ -1,4 +1,4 @@
-import { CreditCard, KeyRound, LockOpen, PencilLine, ShieldCheck, UserRound, Wallet } from 'lucide-react-native';
+import { CreditCard, KeyRound, Lock, LockOpen, PencilLine, ShieldCheck, UserRound, Wallet } from 'lucide-react-native';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { StyleSheet, View, type StyleProp, type TextInput, type ViewStyle } from 'react-native';
 
@@ -6,8 +6,8 @@ import type { JurosDoParcelamento, RecebimentoOnline, RecebimentoOnlineRequest }
 import { removerRecebimentoOnline, salvarRecebimentoOnline } from '../../api/rotas';
 import { chaveParaEnviar } from '../../dominio/campoDeChave';
 import {
-  jurosQueValem, MOTIVO_JUROS_SEM_CHAVE, normalizarInfiniteTag, OPCOES_DE_JUROS, rotuloDosJurosParaLeitura, temChaveParaJuros,
-  ITENS_DA_CHAVE_DO_RECEBIMENTO, TEXTO_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TITULO_JUROS_DO_PARCELAMENTO,
+  jurosQueValem, normalizarInfiniteTag, OPCOES_DE_JUROS, rotuloDosJurosParaLeitura, temChaveParaJuros,
+  ITENS_DA_CHAVE_DO_RECEBIMENTO, TEXTO_JUROS_DO_PARCELAMENTO, TITULO_JUROS_DO_PARCELAMENTO,
   validarJurosDoParcelamento, validarRecebimentoOnline,
 } from '../../dominio/financeiro';
 import { colunasDeQuemRecebe } from '../../dominio/colunasDosLembretes';
@@ -48,9 +48,9 @@ const COMO_FUNCIONA: readonly ItemComIcone[] = [
   { icone: PencilLine, texto: 'Enquanto não configurar, você segue registrando os pagamentos à mão.' },
 ];
 
-/** A chave fora do campo (chave gravada e leitura), um caso por item; a ajuda do campo é a frase juntada (`TEXTO_CHAVE_DO_RECEBIMENTO`). */
+/** Com e sem a chave, um caso por item: embaixo do campo, da chave gravada e na leitura (15/12: antes, uma frase só como ajuda do campo). */
 const DA_CHAVE = comIcones(ITENS_DA_CHAVE_DO_RECEBIMENTO, [LockOpen, KeyRound]);
-/** Uma opção do "Parcelamento no cartão" por item. */
+/** A explicação de cada opção do "Parcelamento no cartão"; só a da escolhida fica à vista (15/12). */
 const DOS_JUROS = comIcones(TEXTO_JUROS_DO_PARCELAMENTO, [UserRound, Wallet]);
 
 type Pergunta = 'chave' | 'tudo' | null;
@@ -101,14 +101,14 @@ export function InfinitePayConfiguracao({ dados, erro, carregando, recarregar, d
   }
   return (
     // O estado num selo à direita do título (11/12: antes era texto pequeno solto): âmbar enquanto falta configurar.
-    <Cartao titulo={TITULO} nivel={3} style={style} preencher
+    <Cartao titulo={TITULO} nivel={3} style={style}
       acoes={dados ? <Selo texto={dados.configurado ? 'Configurado' : 'Ainda não configurado'} tipo={dados.configurado ? 'sucesso' : 'atencao'} /> : undefined}>
       {/* Em uma coluna, na largura de formulário (30/11), com o aviso da chave no topo. Nas três colunas da aba, com o cartão
           largo (08/12: o teto de 640 deixava o resto do cartão vazio em 2560 e 3440), o formulário ocupa o cartão em colunas
           (`colunasDaInfinitePay`), sem campo de 1600 px, e o aviso (só aparece a quem altera) vai para a coluna da API Key. */}
-      {/* "Como funciona" fecha o cartão, encostado na base do cartão esticado (11/12: a coluna do meio deixava uma faixa vazia
-          embaixo do formulário enquanto as laterais iam até o fim). */}
-      <View onLayout={aoMedir} style={[estilos.leitura, estilos.crescer]}>
+      {/* "Como funciona" logo depois dos passos (15/12): o cartão tem a altura do conteúdo, e a diferença para as colunas
+          laterais fica no fim da coluna, nunca numa faixa vazia dentro do cartão (regra 4.10). */}
+      <View onLayout={aoMedir} style={estilos.leitura}>
         {aviso || corpo ? (
           <View style={[estilos.leitura, colunas === 1 ? estilos.teto : null]}>
             {colunas === 1 ? aviso : null}
@@ -265,8 +265,8 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
     () => avisar('Recebimento online removido.', 'sucesso'),
   );
 
-  // Os três passos (11/12): empilhados no cartão estreito; lado a lado, cada grupo numa raia com contorno até a base da mais alta
-  // (09/12, como as raias do Kanban), campos no topo. Em 2 colunas a conta (passos 1 e 2) numa raia e o parcelamento na outra;
+  // Os três passos (11/12): empilhados no cartão estreito; lado a lado, cada grupo numa raia com contorno (09/12, como as raias
+  // do Kanban), campos no topo; em 3 colunas as raias têm a altura da mais alta, em 2 cada uma a do seu conteúdo (15/12). Em 2 colunas a conta (passos 1 e 2) numa raia e o parcelamento na outra;
   // em 3, uma raia por passo, as três com a mesma largura.
   const raia = colunas > 1 ? [estilos.raia, { borderColor: cores.borda }] : null;
   const rotuloDaChave = !campoDaChave ? 'API Key' : trocando ? 'Nova API Key' : 'API Key (opcional)';
@@ -282,7 +282,10 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
     <View style={estilos.corpo}>
       {!dados.configurado ? <Texto variante="suave">Informe a sua InfiniteTag para o aluno poder pagar pelo link.</Texto> : null}
       {/* A mesma árvore nos três arranjos: só o estilo muda, os campos não remontam. */}
-      <View style={[estilos.secoes, colunas > 1 ? estilos.secoesLado : null]}>
+      {/* Em 2 colunas (15/12) cada raia tem a altura do conteúdo (`colunasLivres`): o passo 3, enxuto, ao lado dos passos 1 e 2
+          empilhados, esticado ficaria com um bloco vazio. Em 3, uma raia por passo, todas da mesma altura. */}
+      <View style={[estilos.secoes, colunas > 1 ? estilos.secoesLado : null, colunas === 2 ? estilos.secoesNoTopo : null]}
+        {...(colunas === 2 ? ({ dataSet: { colunasLivres: 'sim' } } as object) : {})}>
         <View style={[estilos.conta, colunas === 2 ? [estilos.parte, raia] : null, colunas === 3 ? estilos.contaLado : null]}>
           <Passo numero={1} titulo="InfiniteTag" style={colunas === 3 ? [estilos.parte, raia] : null}>
             {/* Sem a InfiniteTag o aluno não vê o botão: o campo que falta fica em destaque. */}
@@ -293,7 +296,8 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
             {campoDaChave ? (
               <View style={estilos.chave}>
                 <CampoDeChave ref={refChave} id="chave-infinitepay" rotulo={rotuloDaChave} rotuloOculto valor={chave}
-                  aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} ajuda={TEXTO_CHAVE_DO_RECEBIMENTO} />
+                  aoMudar={(t) => { mudarChave(t); setErro(null); }} erro={erroDaChave} maxLength={300} />
+                <ListaComIcones itens={DA_CHAVE} compacta />
                 {trocando ? <LinhaDeAcoes><Botao rotulo="Cancelar a troca" tipo="fantasma" aoTocar={() => { setTrocando(false); setChave(''); }} /></LinhaDeAcoes> : null}
               </View>
             ) : (
@@ -308,13 +312,15 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
             )}
           </Passo>
         </View>
-        <Passo numero={3} titulo="Parcelamento no cartão" style={colunas > 1 ? [estilos.parte, raia] : null}>
-          {/* "Você" fica desabilitado sem a chave, com o motivo ("Precisa da chave de API para valer.") logo embaixo. */}
+        {/* Passo 3 enxuto (15/12), para os três passos terem a mesma altura sem sobra embaixo do 1 e do 2: o motivo do "Você"
+            desabilitado é o chip ao lado do título (só sem a chave), e embaixo do seletor só a explicação da opção escolhida. */}
+        <Passo numero={3} titulo="Parcelamento no cartão" style={colunas > 1 ? [estilos.parte, raia] : null}
+          aoLadoDoTitulo={temChave ? null : <Selo texto="precisa da API Key" Icone={Lock} pilula />}>
           <Escolha rotulo={TITULO_JUROS_DO_PARCELAMENTO} valor={jurosEscolhidos} aoMudar={setJuros}
-            opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR'
-              ? { ...o, desabilitada: !temChave, motivo: MOTIVO_JUROS_SEM_CHAVE }
-              : { ...o }))} />
-          <ListaComIcones itens={DOS_JUROS} />
+            opcoes={OPCOES_DE_JUROS.map((o) => (o.valor === 'TREINADOR' ? { ...o, desabilitada: !temChave } : { ...o }))} />
+          <View accessibilityLiveRegion="polite">
+            <ListaComIcones itens={[DOS_JUROS[jurosEscolhidos === 'TREINADOR' ? 1 : 0]]} />
+          </View>
           {erroDosJuros ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erroDosJuros}</Texto> : null}
         </Passo>
       </View>
@@ -349,15 +355,18 @@ function Formulario({ dados, aoMudar, aoRecarregar, refDaTag, aoSalvarChaveNova,
  * há passo "atual") e o título, que é também o nome do campo (o rótulo do campo fica só para o leitor de tela). O título é h4,
  * abaixo do h3 do cartão.
  */
-function Passo({ numero, titulo, style, children }: { numero: 1 | 2 | 3; titulo: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+function Passo({ numero, titulo, aoLadoDoTitulo, style, children }: {
+  numero: 1 | 2 | 3; titulo: string; aoLadoDoTitulo?: ReactNode; style?: StyleProp<ViewStyle>; children: ReactNode;
+}) {
   const { cores } = useTema();
   return (
-    <View style={[estilos.passo, style]}>
+    <View testID={`passo-infinitepay-${numero}`} style={[estilos.passo, style]}>
       <View style={estilos.cabecaDoPasso}>
         <View aria-hidden style={[estilos.numero, { borderColor: cores.bordaCampo }]}>
           <Texto variante="rotulo" numerico cor={cores.texto}>{String(numero)}</Texto>
         </View>
         <Texto variante="rotulo" cor={cores.texto} role="heading" aria-level={4} style={estilos.tituloDoPasso}>{titulo}</Texto>
+        {aoLadoDoTitulo}
       </View>
       {children}
     </View>
@@ -373,25 +382,24 @@ function entregarRef(destino: Ref<TextInput> | undefined, no: TextInput | null) 
 const estilos = StyleSheet.create({
   // O mesmo vão que o corpo do `Cartao` dava ao aviso e ao formulário.
   leitura: { gap: espaco(2), width: '100%' },
-  // O formulário e o "Como funciona" ocupam o corpo do cartão esticado: o "Como funciona" encosta na base.
-  crescer: { flexGrow: 1 },
   // Em uma coluna, na largura de formulário, alinhado à esquerda (30/11: em 2560 e 3440 os campos esticavam até ~1600 px).
   teto: { maxWidth: LARGURA_FORMULARIO },
   corpo: { gap: espaco(3) },
   secoes: { gap: espaco(3) },
   secoesLado: { flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
+  secoesNoTopo: { alignItems: 'flex-start' },
   parte: { flex: 1, minWidth: 0 },
   raia: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2) },
   // Passos 1 e 2: um embaixo do outro (1 e 2 colunas) ou lado a lado, cada um na sua raia (3 colunas, com o dobro da largura).
   conta: { gap: espaco(3) },
   contaLado: { flex: 2, minWidth: 0, flexDirection: 'row', alignItems: 'stretch', gap: espaco(2) },
   passo: { gap: espaco(1.5) },
-  cabecaDoPasso: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  cabecaDoPasso: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   numero: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   tituloDoPasso: { flexShrink: 1, fontSize: 15, lineHeight: 20 },
   // Rótulo, valor e botões da chave gravada são um grupo (8); o grupo seguinte fica no `passo` (12) mais a margem: o dobro.
   chave: { gap: espaco(1) },
   grupoDaChave: { marginBottom: espaco(0.5) },
-  // Fecha o cartão: o fio `divisor` em cima e a base do cartão esticado embaixo.
-  comoFunciona: { marginTop: 'auto', gap: espaco(1.5), paddingTop: espaco(2) },
+  // Fecha o cartão: o fio `divisor` em cima, logo depois dos passos.
+  comoFunciona: { gap: espaco(1.5), paddingTop: espaco(2) },
 });
