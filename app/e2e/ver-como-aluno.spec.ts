@@ -402,7 +402,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
     const fechada = page.getByRole('button', { name: /Almoço, fechado$/ });
     if (await fechada.count()) await fechada.click();
-    const arroz = page.getByRole('button', { name: /^Arroz fictício, quantidade/ });
+    const arroz = page.getByRole('button', { name: /^Arroz fictício, (sem kcal e macros, não entra no total, )?quantidade/ });
     if ((await arroz.getAttribute('aria-expanded')) !== 'true') await arroz.click();
     await expect(page.getByRole('region', { name: 'Editando Arroz fictício' })).toBeVisible();
     await semPreviaPorItem(page);
