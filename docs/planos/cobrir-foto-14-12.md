@@ -1,6 +1,6 @@
 # Cobrir rosto e partes íntimas no "Ajustar foto"
 
-Situação: Em andamento · Onde: branch `lote/cobrir-foto` (de `integra/fase3`) · Atualizado: 14/12/2026
+Situação: Em andamento · Onde: branch `front/ajustar-foto` (15/12) · Atualizado: 15/12/2026
 
 ## Objetivo
 No "Ajustar foto" do envio da atualização (e da anamnese do aluno, que usa a mesma folha), o aluno cobre o rosto e as
@@ -16,6 +16,10 @@ envio: a foto original nunca sai do aparelho.
 | 4 | Sai por OTA: sem módulo nativo novo, sem mudar `package.json`/`app.json` | Web: `canvas`; celular: `canvas` dentro do `react-native-webview` já instalado (o `expo-image-manipulator` 57 não desenha) | Gustavo (restrição) / executor-front (meio) |
 | 5 | Coordenadas da tarja | Frações (0..1) do quadro de saída: o que fica sob a tarja na prévia é o que sai coberto (mover ou girar a foto depois não move a tarja) | executor-front |
 | 6 | Sem a prévia carregada não há tarja; com tarja, nunca sobe a foto sem cobrir (falha = erro e a folha fica aberta) | — | executor-front |
+| 7 | (15/12, pedido 18, substitui a 1 e a 3) Um botão só, "Cobrir área": a pessoa desenha a tarja com o dedo (várias), move, redimensiona pelos cantos e tira pelo "×"; saem "Cobrir rosto", "Cobrir partes íntimas" e o lugar sugerido | Não havia biblioteca nem modelo de detecção: o pacote não muda | Gustavo |
+| 8 | (15/12) Tela: foto em cima ocupando o que sobra (tela cheia no celular, nada rola em 320 a 412 × 740), zoom na linha 1, girar · Restaurar · Cobrir área · Desfazer na linha 2, "Trocar foto" e "Usar foto" lado a lado no rodapé; sem borda em volta da foto, contorno tracejado só na tarja selecionada; "Restaurar" desabilitado sem frase; dica do gesto só até o primeiro gesto (por abertura do app) | No modo "Cobrir área" a linha 1 vira "Adicionar tarja" (sem gesto) ou, com uma selecionada, ← ↑ ↓ → − + | Gustavo / executor-front |
+| 9 | (15/12) Recusa da foto (formato, tamanho, leitura, cobrir, subir) perto da foto: na folha, embaixo da foto; antes dela, junto das fotos da pergunta | Antes ia num aviso solto | Coordenação |
+| 10 | (15/12) Cantos arredondados só na tela; nos pixels o retângulo é inteiro (cobre um pouco mais, nunca menos) | — | executor-front |
 
 ## Passos
 - [x] 1. Regra pura `app/src/dominio/tarjasDaFoto.ts` + jest (`tarjasDaFoto.test.ts`) — sem commit (14/12, árvore local)
@@ -29,6 +33,8 @@ envio: a foto original nunca sai do aparelho.
   botões de um toque e as setas anunciam "movida/maior/menor"; WebView morto recarrega e recusa os pedidos; arquivo parcial
   apagado se a escrita falhar. e2e: +2 casos (reabrir a enviada, cobrir e reenviar com a remoção tentada de novo no envio;
   zoom de 150% com a tarja medida na prévia e conferida no JPEG). 12 verdes com `ajustar-foto` e `fotos-guiadas` (porta 8896).
+
+- [ ] 6. "Cobrir área" e a tela reorganizada (decisões 7 a 10; 15/12, `front/ajustar-foto`, sem commit): jest `FolhaAjustarFoto.test.tsx` e `tarjasDaFoto.test.ts`; e2e `cobrir-foto-14-12.spec.ts` reescrito (desenhar, mover, cantos, "×", desfazer, pixels sem contorno, sem EXIF, 320/360/412 × 740 sem rolar e sem borda) — resultado no relatório da unidade
 
 ## Evidência visual (14/12, sem commit)
 Capturas locais (fora do git, `app/e2e-capturas/cobrir-foto/`): claro, escuro e areia em 390 e 1280, sem tarja, com as duas

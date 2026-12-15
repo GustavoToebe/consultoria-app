@@ -99,6 +99,11 @@ interface Props {
   /** No celular ocupa a tela inteira (editor longo, como o do perfil de acesso), com o rodapé no pé; no PC não muda nada. */
   telaCheiaNoCelular?: boolean;
   /**
+   * Com `telaCheiaNoCelular`: o corpo estica até o rodapé (o filho pode ter `flex: 1` e medir a altura que sobra), como o
+   * "Ajustar foto" do aluno, em que a foto ocupa o que sobra e nada rola. Sem ela, nada muda.
+   */
+  corpoQuePreenche?: boolean;
+  /**
    * Coluna à direita do corpo, fora da rolagem dele (com a própria rolagem e largura, de quem passa): o painel "Filtros" da
    * folha "Escolher exercício" com espaço (`dominio/painelDeFiltrosDaEscolha`). Com ela, o corpo vira a coluna flexível
    * de uma linha; sem ela, a folha é a de sempre. A coluna existe só na folha centralizada.
@@ -118,7 +123,7 @@ interface Props {
  * de tela é um diálogo modal com o nome do título; na web o foco entra no primeiro controle do conteúdo e, ao fechar,
  * volta a quem abriu a folha; no celular, com leitor de tela, também volta (`ui/focoDaFolha.ts`).
  */
-export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, aoLado, reservarBarra }: Props) {
+export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, children, rodape, statusDoRodape, largura, acaoNoTopo, faixa, lateral, detalhe, telaCheiaNoCelular, corpoQuePreenche, aoLado, reservarBarra }: Props) {
   // Quem estava com o foco ao abrir (web). Ao fechar, o foco volta para ele (C3): na hora em que o painel sai (a folha
   // inteira deixou a tela) e de novo no `onDismiss`, quando a camada do Modal some. Antes disso a trava de foco do Modal,
   // que fica um render a mais depois do `visible={false}`, puxaria o foco de volta para dentro.
@@ -135,7 +140,7 @@ export function Folha({ visivel, titulo, subtitulo, iconeDoTitulo, aoFechar, chi
   const aoPedirParaFechar = Platform.OS === 'web' ? () => { if (!escDeOutraCamada()) fechar(); } : fechar;
   return <Modal ref={semPapelNoModal} transparent visible={visivel} animationType="none" onRequestClose={aoPedirParaFechar} onDismiss={() => devolverFoco(quemAbriuRef)}>
     {/* O Modal cobre a faixa "Estamos atualizando": a folha usa a margem segura da janela inteira. */}
-    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} aoLado={aoLado} reservarBarra={reservarBarra} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
+    {visivel ? <ComMargemDaJanela><Painel titulo={titulo} subtitulo={subtitulo} iconeDoTitulo={iconeDoTitulo} aoFechar={fechar} rodape={rodape} statusDoRodape={statusDoRodape} largura={largura} acaoNoTopo={acaoNoTopo} faixa={faixa} lateral={lateral} detalhe={detalhe} telaCheiaNoCelular={telaCheiaNoCelular} corpoQuePreenche={corpoQuePreenche} aoLado={aoLado} reservarBarra={reservarBarra} semVeu={dentroDeOutra} quemAbriuRef={quemAbriuRef}>{children}</Painel></ComMargemDaJanela> : null}
   </Modal>;
 }
 
@@ -168,7 +173,7 @@ function devolverFoco(quemAbriuRef: RefObject<HTMLElement | null>) {
 }
 
 /** Arraste no cabeçalho para preservar a rolagem e os campos dentro do conteúdo: no PC move a folha, no celular fecha. */
-function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,aoLado,reservarBarra,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
+function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusDoRodape,largura:larguraPedida,acaoNoTopo,faixa,lateral:lateralPedida,detalhe,telaCheiaNoCelular,corpoQuePreenche,aoLado,reservarBarra,semVeu,quemAbriuRef}:Omit<Props,'visivel'> &{ semVeu: boolean; quemAbriuRef: RefObject<HTMLElement | null> }) {
   const { cores, bordas, preferencias } = useTema();
   const { width, height } = useWindowDimensions();
   // "Detalhes abrem" lido ao abrir (a folha "Aparência e preferências" é ela mesma um detalhe: não pula de lugar ao escolher).
@@ -360,7 +365,7 @@ function Painel({titulo,subtitulo,iconeDoTitulo,aoFechar,children,rodape,statusD
           </View>
           {faixa ? <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>{faixa}</View> : null}
           <View ref={conteudo} collapsable={false} style={[estilos.area, alturaFixa && estilos.areaQuePreenche, emLinha && estilos.areaEmLinha]}>
-            <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral]} preencher={alturaFixa || emLinha} reservarBarra={reservarBarra}>{children}</RolagemComTopo>
+            <RolagemComTopo contentContainerStyle={[estilos.conteudo, aDireita && estilos.conteudoLateral, telaCheia && corpoQuePreenche && estilos.conteudoQuePreenche]} preencher={alturaFixa || emLinha} reservarBarra={reservarBarra}>{children}</RolagemComTopo>
             {emLinha ? aoLado : null}
           </View>
           {rodape || statusDoRodape ? (
@@ -417,6 +422,7 @@ const estilos = StyleSheet.create({
   areaEmLinha: { flexDirection: 'row' },
   // A folga do topo (16 px) também deixa o anel de foco (2 px + recuo de 2 px) do primeiro controle inteiro.
   conteudo: { padding: espaco(2), gap: espaco(1.5) },
+  conteudoQuePreenche: { flexGrow: 1 },
   // Painel lateral no PC: margem de 24 px (D3), também no rodapé, para as bordas fecharem.
   conteudoLateral: { padding: espaco(3) },
   rodape: { padding: espaco(2), borderTopWidth: 1 },

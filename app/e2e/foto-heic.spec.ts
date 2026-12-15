@@ -132,16 +132,18 @@ test('HEIC 3000×4000 girada com GPS: abre no ajuste já reduzida e em pé, acei
   expect(pedacosDoLibheif).toHaveLength(1);
 
   await folha.getByRole('button', { name: 'Aproximar' }).click();
-  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
+  await folha.getByRole('button', { name: 'Cobrir área' }).click();
+  await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
   await folha.getByRole('button', { name: 'Usar foto' }).click();
   await expect(folha).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(() => subidas.length).toBe(1);
 
   const enviado = jpegDoCorpo(subidas[0]);
   semMetadados(enviado);
-  const cores = await coresDoJpeg(page, enviado, { rosto: [0.5, 0.2], cima: [0.1, 0.1], baixo: [0.1, 0.9] });
+  // "Adicionar tarja" põe a tarja no centro do quadro.
+  const cores = await coresDoJpeg(page, enviado, { tarja: [0.5, 0.5], cima: [0.1, 0.1], baixo: [0.1, 0.9] });
   // Em pé (a orientação da foto vale), laranja em cima e azul embaixo, e a tarja pintada nos pixels.
-  expect(cores).toMatchObject({ rosto: 'tarja', cima: 'laranja', baixo: 'azul' });
+  expect(cores).toMatchObject({ tarja: 'tarja', cima: 'laranja', baixo: 'azul' });
   const [largura, altura] = [Number(cores.largura), Number(cores.altura)];
   expect(altura).toBeGreaterThan(largura);
   expect(Math.max(largura, altura)).toBeLessThanOrEqual(1600);

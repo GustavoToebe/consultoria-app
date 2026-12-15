@@ -5,9 +5,10 @@ import { json, simularApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
 /**
- * "Cobrir rosto" e "Cobrir partes íntimas" no "Ajustar foto" (docs/planos/cobrir-foto-14-12.md): a tarja nasce no lugar
- * sugerido, arrasta, sai e volta pelo desfazer, e é pintada nos pixels no aparelho antes do envio. O JPEG que sobe tem a
- * área coberta (conferida decodificando no canvas do navegador), não leva EXIF, e nenhum pedido leva a foto sem tarja.
+ * "Cobrir área" no "Ajustar foto" (docs/planos/cobrir-foto-14-12.md; pedido 18 de 15/12): a pessoa desenha a tarja com o
+ * dedo (várias), move, muda o tamanho pelo canto, tira pelo "×" e o desfazer traz de volta; a tarja é pintada nos pixels no
+ * aparelho antes do envio. O JPEG que sobe tem a área coberta (conferida decodificando no canvas do navegador), sem o
+ * contorno da seleção, sem EXIF, e nenhum pedido leva a foto sem tarja. A foto fica à vista e nada rola em 320, 360 e 412.
  * Só imagens fictícias (blocos de cor gerados no navegador). Mesma anamnese do `ajustar-foto.spec.ts`: a atualização usa
  * a mesma folha (`CampoFotos` + `useFotosDoFormulario`).
  */
@@ -79,8 +80,8 @@ async function coresDoJpeg(page: Page, jpeg: Buffer, pontos: Record<string, [num
   }, { b64: jpeg.toString('base64'), pontos });
 }
 
-async function abrirAnamnese(page: Page, largura: number) {
-  await page.setViewportSize({ width: largura, height: 900 });
+async function abrirAnamnese(page: Page, largura: number, altura = 900) {
+  await page.setViewportSize({ width: largura, height: altura });
   const subidas: Buffer[] = [];
   // Todo pedido que sai da página com uma imagem no corpo (API ou não): só o JPEG coberto pode aparecer aqui.
   const corposComImagem: Buffer[] = [];
@@ -109,89 +110,135 @@ async function escolher(page: Page, jpeg: Buffer) {
   await seletor.setFiles({ name: 'foto-ficticia.jpg', mimeType: 'image/jpeg', buffer: jpeg });
 }
 
-async function caixa(page: Page, testId: string) {
-  const c = await page.getByTestId(testId).boundingBox();
+const TARJAS = '[data-testid^="tarja-"]';
+
+/** Arrasta o mouse de um ponto a outro (frações da caixa `c`). */
+async function arrastar(page: Page, c: { x: number; y: number; width: number; height: number }, de: [number, number], ate: [number, number]) {
+  await page.mouse.move(c.x + c.width * de[0], c.y + c.height * de[1]);
+  await page.mouse.down();
+  await page.mouse.move(c.x + c.width * ate[0], c.y + c.height * ate[1], { steps: 8 });
+  await page.mouse.up();
+}
+
+async function caixaDe(locator: import('@playwright/test').Locator) {
+  const c = await locator.boundingBox();
   expect(c).not.toBeNull();
   return c!;
 }
 
-for (const largura of [390, 1280]) {
-  test(`cobre rosto e partes íntimas: arrasta, remove, desfaz e sobe só a foto pintada, sem EXIF (${largura}px)`, async ({ page }) => {
-    const { subidas, corposComImagem, naoTratadas, errosDaPagina } = await abrirAnamnese(page, largura);
+/** Bordas e contorno computados de um elemento (a foto e a tarja não podem ter borda branca em volta). */
+async function bordas(locator: import('@playwright/test').Locator) {
+  return locator.evaluate((no) => {
+    const e = getComputedStyle(no);
+    return { borda: [e.borderTopWidth, e.borderRightWidth, e.borderBottomWidth, e.borderLeftWidth].join(' '), contorno: e.outlineStyle === 'none' ? '0' : e.outlineWidth };
+  });
+}
+
+/** Na linha do meio da tarja (frações da imagem), as cores logo antes e logo depois da faixa escura. */
+async function vizinhancaDaTarja(page: Page, jpeg: Buffer, linhaY: number) {
+  return page.evaluate(async ({ b64, fy }) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const imagem = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }));
+    const canvas = document.createElement('canvas');
+    canvas.width = imagem.width;
+    canvas.height = imagem.height;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(imagem, 0, 0);
+    const y = Math.floor(imagem.height * fy);
+    const linha = ctx.getImageData(0, y, imagem.width, 1).data;
+    const escuro = (x: number) => linha[x * 4] < 40 && linha[x * 4 + 1] < 40 && linha[x * 4 + 2] < 40;
+    let inicio = -1;
+    let fim = -1;
+    for (let x = 0; x < imagem.width; x += 1) if (escuro(x)) { if (inicio < 0) inicio = x; fim = x; }
+    // A faixa logo fora do escuro (onde o contorno tracejado da seleção fica na tela): só a cor da foto, nunca branco nem
+    // a cor de ação, do 1º ao 6º pixel (o contorno da tela, a 1,5–3 px, cairia aqui; o borrão do JPEG só escurece o laranja).
+    const anel: number[][] = [];
+    for (const x of [inicio - 6, inicio - 5, inicio - 4, inicio - 3, inicio - 2, inicio - 1, fim + 1, fim + 2, fim + 3, fim + 4, fim + 5, fim + 6]) {
+      if (x >= 0 && x < imagem.width) anel.push([linha[x * 4], linha[x * 4 + 1], linha[x * 4 + 2]]);
+    }
+    return { inicio, fim, largura: imagem.width, anel };
+  }, { b64: jpeg.toString('base64'), fy: linhaY });
+}
+
+for (const largura of [360, 1280]) {
+  test(`"Cobrir área": desenha duas, move, muda o tamanho, tira pelo "×", desfaz e sobe só a foto pintada, sem contorno nem EXIF (${largura}px)`, async ({ page }) => {
+    const { subidas, corposComImagem, naoTratadas, errosDaPagina } = await abrirAnamnese(page, largura, largura < 768 ? 740 : 900);
     const original = comExif(await jpegEmDuasCores(page));
     await escolher(page, original);
 
     const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
     await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
-    // Sem tarja ainda: nem "Remover" nem "Desfazer".
-    await expect(folha.getByRole('button', { name: /Remover/ })).toHaveCount(0);
+    // Saíram os botões de cobrir por tipo e a detecção: um botão só.
+    await expect(folha.getByRole('button', { name: 'Cobrir rosto' })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Cobrir partes íntimas' })).toHaveCount(0);
+    await expect(folha.getByText('A tarja é pintada na foto aqui no aparelho. O que fica embaixo não é enviado.')).toBeVisible();
+    const desfazerBotao = folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' });
+    await expect(desfazerBotao).toBeDisabled();
 
-    await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
-    await folha.getByRole('button', { name: 'Cobrir partes íntimas' }).click();
-    const rosto = folha.getByRole('application', { name: 'Tarja do rosto' });
-    const intimas = folha.getByRole('application', { name: 'Tarja das partes íntimas' });
-    await expect(rosto).toBeVisible();
-    await expect(intimas).toBeVisible();
+    const cobrir = folha.getByRole('button', { name: 'Cobrir área' });
+    await cobrir.click();
+    await expect(cobrir).toHaveAttribute('aria-pressed', 'true');
+    // No modo de cobertura a linha do zoom vira a da tarja.
+    await expect(folha.getByRole('slider', { name: 'Zoom' })).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Adicionar tarja' })).toBeVisible();
 
-    // Nasce no lugar sugerido: o rosto em cima ao centro, as partes íntimas no meio. No celular o corpo da folha rola
-    // (os botões ficam embaixo da prévia): a prévia volta para a vista antes de medir e arrastar.
-    const previa = folha.getByRole('img', { name: 'Foto: Frente' });
-    await previa.scrollIntoViewIfNeeded();
-    const quadro = (await previa.boundingBox())!;
-    const r0 = await caixa(page, 'tarja-rosto');
-    const i0 = await caixa(page, 'tarja-intimas');
-    expect(Math.abs(r0.x + r0.width / 2 - (quadro.x + quadro.width / 2))).toBeLessThanOrEqual(2);
-    expect(r0.y - quadro.y).toBeLessThan(quadro.height * 0.1);
-    expect(Math.abs(i0.y + i0.height / 2 - (quadro.y + quadro.height / 2))).toBeLessThanOrEqual(2);
+    const quadro = await caixaDe(folha.getByRole('img', { name: 'Foto: Frente' }));
+    // Duas tarjas: uma na metade de cima (laranja), outra na de baixo (azul).
+    await arrastar(page, quadro, [0.3, 0.1], [0.7, 0.3]);
+    await expect(page.locator(TARJAS)).toHaveCount(1);
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(1);
+    await arrastar(page, quadro, [0.2, 0.6], [0.5, 0.8]);
+    await expect(page.locator(TARJAS)).toHaveCount(2);
+    const t1 = page.locator(TARJAS).nth(0);
+    const t2 = page.locator(TARJAS).nth(1);
+    const a0 = await caixaDe(t1);
+    const b0 = await caixaDe(t2);
+    expect(Math.abs(a0.x - (quadro.x + quadro.width * 0.3))).toBeLessThanOrEqual(3);
+    expect(Math.abs(a0.width - quadro.width * 0.4)).toBeLessThanOrEqual(3);
+    // Com seleção, os controles da tarja (sem gesto) aparecem; só a selecionada tem contorno.
+    await expect(folha.getByRole('button', { name: 'Mover a tarja para a direita' })).toBeVisible();
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(1);
 
-    // Arrastar move a tarja; Ctrl+Z desfaz o arrasto.
-    await page.mouse.move(r0.x + r0.width / 2, r0.y + r0.height / 2);
+    // Move a segunda arrastando por dentro dela.
+    await arrastar(page, b0, [0.5, 0.5], [0.5 + 20 / b0.width, 0.5]);
+    await expect.poll(async () => (await caixaDe(t2)).x).toBeGreaterThan(b0.x + 10);
+    // Muda o tamanho pelo canto de baixo à direita.
+    const b1 = await caixaDe(t2);
+    await page.mouse.move(b1.x + b1.width - 1, b1.y + b1.height - 1);
     await page.mouse.down();
-    await page.mouse.move(r0.x + r0.width / 2 + 30, r0.y + r0.height / 2 + 40, { steps: 8 });
+    await page.mouse.move(b1.x + b1.width + 15, b1.y + b1.height + 10, { steps: 6 });
     await page.mouse.up();
-    await expect.poll(async () => (await caixa(page, 'tarja-rosto')).y).toBeGreaterThan(r0.y + 20);
-    await page.keyboard.press('Control+z');
-    await expect.poll(async () => Math.round((await caixa(page, 'tarja-rosto')).y)).toBe(Math.round(r0.y));
+    await expect.poll(async () => (await caixaDe(t2)).width).toBeGreaterThan(b1.width + 8);
 
-    // Alça do canto: aumenta a tarja; Ctrl+Z volta ao tamanho sugerido.
-    await page.mouse.move(r0.x + r0.width, r0.y + r0.height);
-    await page.mouse.down();
-    await page.mouse.move(r0.x + r0.width + 20, r0.y + r0.height + 20, { steps: 6 });
-    await page.mouse.up();
-    await expect.poll(async () => (await caixa(page, 'tarja-rosto')).width).toBeGreaterThan(r0.width + 10);
-    await page.keyboard.press('Control+z');
-    await expect.poll(async () => Math.round((await caixa(page, 'tarja-rosto')).width)).toBe(Math.round(r0.width));
+    // Tira a primeira pelo "×" e o desfazer a traz de volta.
+    await t1.click();
+    await folha.getByRole('button', { name: 'Remover tarja 1' }).click();
+    await expect(page.locator(TARJAS)).toHaveCount(1);
+    await desfazerBotao.click();
+    await expect(page.locator(TARJAS)).toHaveCount(2);
+    expect(Math.round((await caixaDe(t1)).x)).toBe(Math.round(a0.x));
 
-    // Teclado: foco na tarja, seta move, Delete remove, Ctrl+Z traz de volta (duas vezes: volta também a seta).
-    await intimas.focus();
-    await page.keyboard.press('ArrowRight');
-    await expect.poll(async () => (await caixa(page, 'tarja-intimas')).x).toBeGreaterThan(i0.x + 2);
-    await page.keyboard.press('Delete');
-    await expect(intimas).toHaveCount(0);
-    await expect(folha.getByText('Tarja removida')).toBeAttached();
-    // O foco não se perde: vai para a tarja que sobrou.
-    await expect(rosto).toBeFocused();
-    await page.keyboard.press('Control+z');
-    await expect(intimas).toBeVisible();
-    await page.keyboard.press('Control+z');
-    await expect.poll(async () => Math.round((await caixa(page, 'tarja-intimas')).x)).toBe(Math.round(i0.x));
+    // Tocar fora tira a seleção (e o contorno); ao sair do modo, a tarja é só o preenchimento.
+    await page.mouse.click(quadro.x + quadro.width * 0.9, quadro.y + quadro.height * 0.45);
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Mover a tarja para a direita' })).toHaveCount(0);
+    await t1.click();
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(1);
+    await cobrir.click();
+    await expect(cobrir).toHaveAttribute('aria-pressed', 'false');
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(0);
+    expect((await bordas(t1)).borda).toBe('0px 0px 0px 0px');
+    await expect(folha.getByRole('slider', { name: 'Zoom' })).toBeVisible();
 
-    // "Remover tarja" pelo botão (tarja escolhida = a última tocada) e "Desfazer" pelo botão.
-    await rosto.click();
-    await folha.getByRole('button', { name: 'Remover tarja do rosto' }).click();
-    await expect(rosto).toHaveCount(0);
-    await expect(intimas).toBeFocused();
-    await folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' }).click();
-    await expect(rosto).toBeVisible();
+    // Liga de novo e deixa a primeira selecionada: o contorno está na tela na hora de usar, e não pode ir para os pixels.
+    await cobrir.click();
+    await t1.click();
+    await expect(folha.getByTestId('contorno-da-tarja')).toHaveCount(1);
+    const naTela = await caixaDe(t1);
+    const fx = { x0: (naTela.x - quadro.x) / quadro.width, x1: (naTela.x + naTela.width - quadro.x) / quadro.width, cy: (naTela.y + naTela.height / 2 - quadro.y) / quadro.height };
+    const tela2 = await caixaDe(t2);
+    const centro2: [number, number] = [(tela2.x + tela2.width / 2 - quadro.x) / quadro.width, (tela2.y + tela2.height / 2 - quadro.y) / quadro.height];
 
-    // Sem arrastar: os botões de um toque movem e mudam o tamanho da tarja escolhida; o desfazer volta.
-    await rosto.click();
-    await folha.getByRole('button', { name: 'Aumentar a tarja' }).click();
-    await expect.poll(async () => (await caixa(page, 'tarja-rosto')).width).toBeGreaterThan(r0.width + 2);
-    await folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' }).click();
-    await expect.poll(async () => Math.round((await caixa(page, 'tarja-rosto')).width)).toBe(Math.round(r0.width));
-
-    // Nada sobe antes do "Usar foto".
     expect(subidas).toHaveLength(0);
     expect(corposComImagem).toHaveLength(0);
     await folha.getByRole('button', { name: 'Usar foto' }).click();
@@ -200,14 +247,19 @@ for (const largura of [390, 1280]) {
 
     const enviado = jpegDoCorpo(subidas[0]);
     const cores = await coresDoJpeg(page, enviado, {
-      rosto: [0.5, 0.2], intimas: [0.5, 0.5], esquerdaDoRosto: [0.1, 0.1], direitaDoRosto: [0.9, 0.1],
-      cimaDoMeio: [0.1, 0.45], baixoDoMeio: [0.1, 0.55], pe: [0.5, 0.9],
+      tarja1: [(fx.x0 + fx.x1) / 2, fx.cy], tarja2: centro2, cantoCima: [0.05, 0.05], cantoBaixo: [0.95, 0.95], direitaDoMeio: [0.9, 0.45],
     });
-    expect(cores).toMatchObject({
-      largura: '300', altura: '400',
-      rosto: 'tarja', intimas: 'tarja',
-      esquerdaDoRosto: 'laranja', direitaDoRosto: 'laranja', cimaDoMeio: 'laranja', baixoDoMeio: 'azul', pe: 'azul',
-    });
+    expect(cores).toMatchObject({ largura: '300', altura: '400', tarja1: 'tarja', tarja2: 'tarja', cantoCima: 'laranja', cantoBaixo: 'azul', direitaDoMeio: 'laranja' });
+    // A faixa escura bate com a tarja da tela (±3 px) e, logo fora dela, só o laranja da foto: o contorno não foi pintado.
+    const v = await vizinhancaDaTarja(page, enviado, fx.cy);
+    expect(Math.abs(v.inicio - fx.x0 * v.largura)).toBeLessThanOrEqual(3);
+    expect(Math.abs(v.fim + 1 - fx.x1 * v.largura)).toBeLessThanOrEqual(3);
+    expect(v.anel.length).toBeGreaterThan(0);
+    for (const [r, g, b] of v.anel) {
+      expect(b).toBeLessThan(100);
+      expect(r).toBeGreaterThan(g);
+      expect(g).toBeLessThan(200);
+    }
     expect(enviado.includes(Buffer.from('Exif', 'latin1'))).toBe(false);
     expect(enviado.includes(Buffer.from('GPS', 'latin1'))).toBe(false);
     expect(enviado.equals(original)).toBe(false);
@@ -221,8 +273,63 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('falha ao subir a foto coberta: avisa, a folha continua aberta com as tarjas e a foto sem tarja não sobe', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 900 });
+for (const largura of [320, 360, 412]) {
+  test(`a foto fica à vista, sem borda em volta, e nada rola (${largura}×740)`, async ({ page }) => {
+    const { naoTratadas, errosDaPagina } = await abrirAnamnese(page, largura, 740);
+    await escolher(page, await jpegEmDuasCores(page));
+    const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+    await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
+    // A dica do gesto aparece na primeira vez e some depois do primeiro gesto.
+    await expect(folha.getByText('Arraste para enquadrar · pinça para aproximar')).toBeVisible();
+    await expect(folha.getByText(/Já está no enquadramento original/)).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Restaurar enquadramento' })).toBeDisabled();
+
+    const conferir = async () => {
+      const foto = await caixaDe(folha.getByRole('img', { name: 'Foto: Frente' }));
+      const usar = await caixaDe(folha.getByRole('button', { name: 'Usar foto' }));
+      const trocar = await caixaDe(folha.getByRole('button', { name: 'Trocar foto' }));
+      // Tudo dentro da tela; as duas ações lado a lado no rodapé, abaixo das ferramentas.
+      expect(foto.y).toBeGreaterThanOrEqual(0);
+      expect(foto.height).toBeGreaterThan(250);
+      for (const c of [usar, trocar]) {
+        expect(c.y + c.height).toBeLessThanOrEqual(740);
+        expect(c.x + c.width).toBeLessThanOrEqual(largura);
+      }
+      expect(Math.abs(usar.y - trocar.y)).toBeLessThanOrEqual(1);
+      expect(trocar.x + trocar.width).toBeLessThanOrEqual(usar.x);
+      const desfazer = await caixaDe(folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' }));
+      expect(desfazer.y + desfazer.height).toBeLessThanOrEqual(usar.y);
+      expect(foto.y + foto.height).toBeLessThanOrEqual(desfazer.y);
+      // Nenhuma rolagem: nem no corpo da folha nem na página, nem de lado.
+      const rolagens = await folha.evaluate((no) => {
+        const fora: string[] = [];
+        for (const e of [no, ...Array.from(no.querySelectorAll<HTMLElement>('*'))]) {
+          const s = getComputedStyle(e);
+          if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 1) fora.push(`y:${e.scrollHeight}>${e.clientHeight}`);
+          if (/(auto|scroll)/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1) fora.push(`x:${e.scrollWidth}>${e.clientWidth}`);
+        }
+        return fora;
+      });
+      expect(rolagens).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      // Sem borda branca em volta da foto: nem na moldura nem no quadro, em repouso.
+      expect(await bordas(folha.getByTestId('moldura-da-foto'))).toEqual({ borda: '0px 0px 0px 0px', contorno: '0' });
+      expect((await bordas(folha.getByRole('application', { name: /^Enquadrar a foto: Frente/ }))).borda).toBe('0px 0px 0px 0px');
+    };
+    await conferir();
+    // Modo de cobertura, com uma tarja selecionada (a linha das setas no lugar do zoom): continua cabendo.
+    await folha.getByRole('button', { name: 'Cobrir área' }).click();
+    await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
+    await expect(folha.getByRole('button', { name: 'Aumentar a tarja' })).toBeVisible();
+    await expect(folha.getByText('Arraste para enquadrar · pinça para aproximar')).toHaveCount(0);
+    await conferir();
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('falha ao subir a foto coberta: o erro fica embaixo da foto, a folha continua aberta com as tarjas e a foto sem tarja não sobe', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
   const tentativas: Buffer[] = [];
   const api = await simularApi(page, {
     ...(await sessaoDeAluno(page)),
@@ -238,15 +345,24 @@ test('falha ao subir a foto coberta: avisa, a folha continua aberta com as tarja
   await escolher(page, comExif(await jpegEmDuasCores(page)));
   const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
   await expect(folha.getByRole('button', { name: 'Aproximar' })).toBeEnabled();
-  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
+  await folha.getByRole('button', { name: 'Cobrir área' }).click();
+  await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
   await folha.getByRole('button', { name: 'Usar foto' }).click();
   await expect.poll(() => tentativas.length).toBeGreaterThanOrEqual(1);
+  // O erro aparece na folha, entre a foto e as ferramentas (o 500 vira o texto padrão do app).
+  const erro = folha.getByRole('alert').filter({ hasText: 'O servidor teve um problema. Tente de novo.' });
+  await expect(erro).toBeVisible();
+  const foto = await caixaDe(folha.getByRole('img', { name: 'Foto: Frente' }));
+  const caixaDoErro = await caixaDe(erro);
+  const ferramenta = await caixaDe(folha.getByRole('button', { name: 'Cobrir área' }));
+  expect(caixaDoErro.y).toBeGreaterThanOrEqual(foto.y + foto.height - 1);
+  expect(caixaDoErro.y + caixaDoErro.height).toBeLessThanOrEqual(ferramenta.y);
   // Continua no ajuste, com a tarja, para tentar de novo.
-  await expect(folha.getByRole('application', { name: 'Tarja do rosto' })).toBeVisible();
+  await expect(page.locator(TARJAS)).toHaveCount(1);
   await expect(folha.getByRole('button', { name: 'Usar foto' })).toBeEnabled();
-  // O que tentou subir já estava coberto.
-  const cores = await coresDoJpeg(page, jpegDoCorpo(tentativas[0]), { rosto: [0.5, 0.2], canto: [0.1, 0.1] });
-  expect(cores).toMatchObject({ rosto: 'tarja', canto: 'laranja' });
+  // O que tentou subir já estava coberto (a tarja de "Adicionar" fica no centro).
+  const cores = await coresDoJpeg(page, jpegDoCorpo(tentativas[0]), { centro: [0.5, 0.5], canto: [0.1, 0.1] });
+  expect(cores).toMatchObject({ centro: 'tarja', canto: 'laranja' });
   expect(api.errosDaPagina).toEqual([]);
 });
 
@@ -285,17 +401,18 @@ test('reabrir a foto já enviada, cobrir e reenviar: sobe a coberta no lugar e a
   await folha.getByRole('button', { name: 'Usar foto' }).click();
   await expect(folha).toHaveCount(0);
   await expect.poll(() => subidas.length).toBe(1);
-  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[0]), { rosto: [0.5, 0.2] })).toMatchObject({ rosto: 'laranja' });
+  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[0]), { centro: [0.5, 0.4] })).toMatchObject({ centro: 'laranja' });
 
-  // Reabre a enviada, cobre o rosto e usa: a coberta sobe e a antiga é removida (a remoção falha desta vez).
+  // Reabre a enviada, cobre o centro e usa: a coberta sobe e a antiga é removida (a remoção falha desta vez).
   await page.getByRole('button', { name: 'Ajustar a foto: Frente' }).click();
-  await expect(folha.getByRole('button', { name: 'Cobrir rosto' })).toBeEnabled();
-  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
+  await expect(folha.getByRole('button', { name: 'Cobrir área' })).toBeEnabled();
+  await folha.getByRole('button', { name: 'Cobrir área' }).click();
+  await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
   await folha.getByRole('button', { name: 'Usar foto' }).click();
   await expect(folha).toHaveCount(0);
   await expect.poll(() => subidas.length).toBe(2);
-  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[1]), { rosto: [0.5, 0.2], canto: [0.1, 0.1], pe: [0.5, 0.9] }))
-    .toMatchObject({ rosto: 'tarja', canto: 'laranja', pe: 'azul' });
+  expect(await coresDoJpeg(page, jpegDoCorpo(subidas[1]), { centro: [0.5, 0.45], canto: [0.1, 0.1], pe: [0.5, 0.9] }))
+    .toMatchObject({ centro: 'tarja', canto: 'laranja', pe: 'azul' });
   await expect.poll(() => remocoes).toBe(1);
 
   // No envio, a antiga é tentada de novo antes de enviar; a resposta leva só a coberta.
@@ -307,7 +424,6 @@ test('reabrir a foto já enviada, cobrir e reenviar: sobe a coberta no lugar e a
   expect(JSON.stringify(envio?.corpo)).not.toContain(FOTO_1);
   const ordem = api.pedidos.map((p) => `${p.metodo} ${p.caminho}`);
   expect(ordem.lastIndexOf(`DELETE /aluno/fotos/${FOTO_1}`)).toBeLessThan(ordem.indexOf(`POST /aluno/anamnese/${ANAMNESE_ID}/enviar`));
-  // A remoção deu certo na segunda: nenhum aviso de foto pendente.
   await expect(page.getByText(/ainda não foi apagada/)).toHaveCount(0);
   expect(api.naoTratadas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);
@@ -322,17 +438,14 @@ test('com zoom, a tarja sai na foto onde estava na prévia (frações do quadro 
   await aproximar.click();
   await aproximar.click();
   await expect(folha.getByRole('slider', { name: 'Zoom' })).toHaveAttribute('aria-valuetext', '150%');
-  await folha.getByRole('button', { name: 'Cobrir rosto' }).click();
-  // Leva a tarja para a direita (botão de um toque), para não depender da posição sugerida.
-  for (let i = 0; i < 5; i += 1) await folha.getByRole('button', { name: 'Mover a tarja para a direita' }).click();
-  await expect(folha.getByText('Tarja do rosto movida')).toBeAttached();
-
+  await folha.getByRole('button', { name: 'Cobrir área' }).click();
   const previa = folha.getByRole('img', { name: 'Foto: Frente' });
-  await previa.scrollIntoViewIfNeeded();
-  const q = (await previa.boundingBox())!;
-  const t = await caixa(page, 'tarja-rosto');
+  const q = await caixaDe(previa);
+  // Desenha à direita, na metade de cima (laranja) da janela do zoom.
+  await arrastar(page, q, [0.55, 0.1], [0.85, 0.3]);
+  await expect(page.locator(TARJAS)).toHaveCount(1);
+  const t = await caixaDe(page.locator(TARJAS).first());
   const f = { x: (t.x - q.x) / q.width, y: (t.y - q.y) / q.height, l: t.width / q.width, a: t.height / q.height };
-  // A tarja cabe na metade de cima (laranja) da janela do zoom, para os pontos de fora terem cor conhecida.
   expect(f.y + f.a).toBeLessThan(0.44);
 
   await folha.getByRole('button', { name: 'Usar foto' }).click();
@@ -349,10 +462,8 @@ test('com zoom, a tarja sai na foto onde estava na prévia (frações do quadro 
   expect(Number(cores.largura)).toBe(200);
   expect(Math.abs(Number(cores.altura) - 267)).toBeLessThanOrEqual(1);
   expect(cores).toMatchObject({
-    centro: 'tarja', dentroEsq: 'tarja', dentroDir: 'tarja', foraEsq: 'laranja', foraBaixo: 'laranja', pe: 'azul',
+    centro: 'tarja', dentroEsq: 'tarja', dentroDir: 'tarja', foraEsq: 'laranja', foraDir: 'laranja', foraBaixo: 'laranja', pe: 'azul',
   });
-  // À direita a tarja pode encostar na borda: só confere quando sobra espaço.
-  if (f.x + f.l + m < 0.99) expect(cores.foraDir).toBe('laranja');
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

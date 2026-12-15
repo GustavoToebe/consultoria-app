@@ -1,6 +1,9 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Minus, Plus, ScanFace, Trash2, Undo2, type LucideIcon } from 'lucide-react-native';
+import {
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, Minus, Plus, RefreshCcw, RotateCcw, RotateCw, ShieldCheck, SquarePlus, Undo2,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useId, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import {
   ajustePadrao,
@@ -17,18 +20,21 @@ import {
   type Tamanho,
 } from '../../../dominio/enquadramento';
 import {
-  desfazer, escalarTarja, FATOR_DO_TAMANHO, historicoVazio, moverTarjaPorTeclado, MAXIMO_DE_TARJAS, novaTarja, podeDesfazer, registrar, rotuloDaTarja, semTarja, trocarTarja,
-  type Tarja, type TipoDeTarja,
+  desfazer, escalarTarja, FATOR_DO_TAMANHO, historicoVazio, moverTarjaPorTeclado, MAXIMO_DE_TARJAS, podeDesfazer, registrar, rotuloDaTarja,
+  semTarja, tarjaNoCentro, trocarTarja, type Tarja,
 } from '../../../dominio/tarjasDaFoto';
 import { novoUid } from '../../../dominio/uid';
-import { ControlesDoEnquadramento } from '../../../fotos/ControlesDoEnquadramento';
+import { LinhaDoZoom, MOTIVO_JA_ORIGINAL } from '../../../fotos/ControlesDoEnquadramento';
 import { GuiasDoEnquadramento, QuadroAjustavel, useGuiasDoGesto } from '../../../fotos/QuadroAjustavel';
 import { useTema } from '../../../tema/TemaProvider';
-import { ESCURO, espaco, LARGURA_MENU_LATERAL } from '../../../tema/tokens';
+import { ALVO_TOQUE, ESCURO, espaco, fontes, LARGURA_MENU_LATERAL, RAIO_CONTROLE } from '../../../tema/tokens';
 import { Botao } from '../../../ui/Botao';
+import { coresDoDesabilitado } from '../../../ui/desabilitado';
+import { DicaDoBotao } from '../../../ui/DicaDoBotao';
+import { Alerta } from '../../../ui/Estados';
 import { Folha } from '../../../ui/Folha';
 import { IconeBotao } from '../../../ui/IconeBotao';
-import { LinhaDeAcoes } from '../../../ui/LinhaDeAcoes';
+import { sobre } from '../../../ui/sobre';
 import { Texto } from '../../../ui/Texto';
 import { useTeclado } from '../../../ui/usoWeb';
 import type { Cobertura } from './aplicarAjuste';
@@ -38,11 +44,11 @@ import { TarjasNaPrevia } from './TarjasNaPrevia';
 
 /** Proporção do quadro antes de a foto dizer o tamanho dela (retrato, o comum das fotos de corpo). */
 const PROPORCAO_INICIAL = 3 / 4;
-/** O que a folha centralizada gasta além da prévia: cabeçalho, rodapé, respiros, dica e controles. */
+/** PC (folha centralizada, altura pelo conteúdo): o que a folha gasta além da prévia (cabeçalho, rodapé, ferramentas). */
 const FOLGA_DA_FOLHA = 330;
-const ALTURA_MINIMA = 200;
+const ALTURA_MINIMA = 160;
 const INSTRUCOES = 'Setas movem, mais e menos aproximam, colchetes giram, zero restaura.';
-/** Botões de um toque para a tarja escolhida (a alternativa ao arrasto). */
+/** Botões de um toque para a tarja escolhida (a alternativa ao arrasto, WCAG 2.5.7). */
 const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; efeito: string; passo: (t: Tarja) => Tarja }[] = [
   { Icone: ArrowLeft, nome: 'Mover a tarja para a esquerda', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, -1, 0, false) },
   { Icone: ArrowUp, nome: 'Mover a tarja para cima', efeito: 'movida', passo: (t) => moverTarjaPorTeclado(t, 0, -1, false) },
@@ -52,12 +58,19 @@ const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; efeito: strin
   { Icone: Plus, nome: 'Aumentar a tarja', efeito: 'maior', passo: (t) => escalarTarja(t, FATOR_DO_TAMANHO) },
 ];
 const INSTRUCOES_DA_TARJA = 'Setas movem a tarja, com Shift andam mais; mais e menos mudam o tamanho; Delete remove; Ctrl+Z desfaz.';
+export const TEXTO_DA_TARJA = 'A tarja é pintada na foto aqui no aparelho. O que fica embaixo não é enviado.';
+
+// shortcut: a dica do gesto vale uma vez por abertura do app (flag do módulo), não fica guardada no aparelho; guardar nas
+// preferências se o Gustavo quiser que ela não volte depois de reabrir o app.
+let dicaDoGestoVista = false;
 
 interface Props {
   emAndamento: FotoEmAjuste | null;
   /** Nome da foto para o leitor ("Frente", ou o rótulo da pergunta). */
   rotulo: string;
   ocupado: boolean;
+  /** Por que a foto não entrou (formato, tamanho, cobrir, subir): aparece logo embaixo da foto. */
+  erro?: string | null;
   /** `cobertura` = as tarjas a pintar (só com a foto carregada); sem tarja, nula. */
   aoUsar: (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura: Cobertura | null) => void;
   aoTrocar: () => void;
@@ -65,12 +78,13 @@ interface Props {
 }
 
 /**
- * "Ajustar foto" (envio da atualização, P1 + P4): a prévia no formato em que a foto vai sair (o da própria foto, girada),
- * arrastar para enquadrar, pinça ou roda para aproximar, e os mesmos controles da comparação (zoom − +, girar ↺ ↻,
- * restaurar), que bastam sem gesto. A grade de terços aparece só enquanto mexe. "Cobrir rosto" e "Cobrir partes íntimas"
- * põem uma tarja sólida no lugar sugerido, que se arrasta e redimensiona (várias, remover e desfazer; `dominio/tarjasDaFoto`).
- * "Usar foto" aplica o recorte e pinta as tarjas no aparelho (`aplicarAjuste` + `usePintorDeTarjas`); "Trocar foto" abre
- * o seletor de novo. Monta de novo a cada foto (`chave`), no enquadramento original e sem tarja.
+ * "Ajustar foto" (envio da atualização; pedido 18 de 15/12): a foto em cima, no formato em que vai sair, ocupando o que
+ * sobra (no celular a folha é tela cheia e nada rola), e as ferramentas embaixo, numa área de altura fixa. Linha 1: o zoom
+ * (− deslizante + e a porcentagem). Linha 2: girar ↺ ↻, Restaurar, Cobrir área e Desfazer. "Cobrir área" liga o modo de
+ * cobertura: arrastar na foto desenha uma tarja sólida (várias), que se move, muda de tamanho pelos cantos e sai pelo "×";
+ * nesse modo a linha 1 vira os controles da tarja (sem gesto). Sem detecção automática: a pessoa decide o que cobrir.
+ * "Usar foto" aplica o recorte e pinta as tarjas nos pixels no aparelho (`aplicarAjuste` + `usePintorDeTarjas`).
+ * Monta de novo a cada foto (`chave`), no enquadramento original e sem tarja.
  */
 export function FolhaAjustarFoto(props: Props) {
   const { emAndamento } = props;
@@ -78,61 +92,77 @@ export function FolhaAjustarFoto(props: Props) {
   return <Conteudo key={emAndamento.chave} {...props} foto={emAndamento} />;
 }
 
-function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props & { foto: FotoEmAjuste }) {
+function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: Props & { foto: FotoEmAjuste }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
+  const celular = width < LARGURA_MENU_LATERAL;
   const instrucoesId = useId();
   const instrucoesDaTarjaId = useId();
   const guias = useGuiasDoGesto();
   const pintor = usePintorDeTarjas();
   const [historico, setHistorico] = useState(historicoVazio);
   const [selecionada, setSelecionada] = useState<string | null>(null);
+  const [cobrindo, setCobrindo] = useState(false);
   const tarjas = historico.atual;
   const [ajuste, setAjuste] = useState<Enquadramento>(ajustePadrao());
   const [tamanho, setTamanho] = useState<Tamanho | null>(null);
   const [falhou, setFalhou] = useState(false);
-  const [largura, setLargura] = useState(0);
+  const [palco, setPalco] = useState({ largura: 0, altura: 0 });
   const [anuncio, setAnuncio] = useState('');
+  const [comDica, setComDica] = useState(!dicaDoGestoVista);
 
   const g = tamanho ? geometriaNoFormato(tamanho, ajuste.rotacao) : null;
   const efetivo = g ? limitarAjuste(ajuste, g) : ajustePadrao();
   const quadro = g?.quadro ?? { largura: PROPORCAO_INICIAL, altura: 1 };
-  const alturaMaxima = Math.max(ALTURA_MINIMA, width >= LARGURA_MENU_LATERAL ? Math.round(height * 0.9) - FOLGA_DA_FOLHA : Math.round(height * 0.5));
-  const escala = largura > 2 ? Math.min((largura - 2) / quadro.largura, alturaMaxima / quadro.altura) : 0;
+  // Celular: o palco estica (`flex: 1`) e a foto cabe no que ele mede. PC: altura pela janela, como antes.
+  const alturaDoPalco = celular ? palco.altura : Math.max(ALTURA_MINIMA, Math.round(height * 0.9) - FOLGA_DA_FOLHA);
+  const escala = palco.largura > 0 && alturaDoPalco > 0 ? Math.min(palco.largura / quadro.largura, alturaDoPalco / quadro.altura) : 0;
   const caixa = { width: Math.max(1, Math.floor(quadro.largura * escala)), height: Math.max(1, Math.floor(quadro.altura * escala)) };
   const motivo = falhou ? 'A foto não carregou.' : !tamanho ? 'A foto ainda está carregando.' : undefined;
   const motivoDaTarja = motivo ?? (tarjas.length >= MAXIMO_DE_TARJAS ? `Chegou ao limite de ${MAXIMO_DE_TARJAS} tarjas.` : undefined);
-  const escolhida = tarjas.find((t) => t.id === selecionada) ?? null;
+  const escolhida = cobrindo ? tarjas.find((t) => t.id === selecionada) ?? null : null;
 
-  const mudar = (novo: Enquadramento, texto?: string) => {
-    setAjuste(novo);
-    if (!ehPadrao(novo)) guias.pulsar();
-    if (texto) {
-      setAnuncio((a) => (a === texto ? `${texto} ` : texto));
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
-    }
+  const primeiroGesto = () => {
+    dicaDoGestoVista = true;
+    setComDica(false);
   };
   const avisarTexto = (texto: string) => {
     setAnuncio((a) => (a === texto ? `${texto} ` : texto));
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(texto);
   };
-  const mudarTarjas = (novas: readonly Tarja[], texto?: string) => {
-    setHistorico((h) => registrar(h, novas));
+  const mudar = (novo: Enquadramento, texto?: string) => {
+    setAjuste(novo);
+    primeiroGesto();
+    if (!ehPadrao(novo)) guias.pulsar();
     if (texto) avisarTexto(texto);
   };
-  const cobrir = (tipo: TipoDeTarja) => {
-    if (motivoDaTarja) return;
-    const nova = novaTarja(tipo, novoUid(), quadro.largura / quadro.altura);
-    mudarTarjas([...tarjas, nova], `${rotuloDaTarja([...tarjas, nova], nova)} adicionada. Arraste para cobrir.`);
+  const mudarTarjas = (novas: readonly Tarja[], texto?: string) => {
+    setHistorico((h) => registrar(h, novas));
+    primeiroGesto();
+    if (texto) avisarTexto(texto);
+  };
+  const criar = (nova: Tarja) => {
+    if (motivoDaTarja) {
+      avisarTexto(motivoDaTarja);
+      return;
+    }
+    const lista = [...tarjas, nova];
+    mudarTarjas(lista, `${rotuloDaTarja(lista, nova)} adicionada`);
     setSelecionada(nova.id);
   };
-  // Depois de remover, o foco vai para a próxima tarja (ou a anterior) e, sem nenhuma, para "Cobrir rosto" (web).
+  const alternarCobrir = () => {
+    const ligar = !cobrindo;
+    setCobrindo(ligar);
+    if (!ligar) setSelecionada(null);
+    avisarTexto(ligar ? 'Cobrir área ligado. Arraste na foto para desenhar uma tarja.' : 'Cobrir área desligado.');
+  };
+  // Depois de remover, o foco vai para a próxima tarja (ou a anterior) e, sem nenhuma, para "Cobrir área" (web).
   const focoDepoisDeRemover = useRef<string | null>(null);
   useEffect(() => {
     const alvo = focoDepoisDeRemover.current;
     if (!alvo || Platform.OS !== 'web') return;
     focoDepoisDeRemover.current = null;
-    const no = alvo === 'cobrir' ? document.querySelector<HTMLElement>('[data-testid="cobrir-rosto"]') : document.getElementById(`tarja-${alvo}`);
+    const no = alvo === 'cobrir' ? document.querySelector<HTMLElement>('[data-testid="cobrir-area"]') : document.getElementById(`tarja-${alvo}`);
     no?.focus();
   });
   const remover = (id: string) => {
@@ -164,23 +194,31 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
     mudar(novo, texto);
   };
 
-  const dica = Platform.OS === 'web' && width >= LARGURA_MENU_LATERAL
-    ? 'Arraste para enquadrar; a roda do mouse aproxima.'
-    : 'Arraste para enquadrar e faça pinça para aproximar, ou use os botões.';
+  const dicaDoGesto = cobrindo
+    ? 'Arraste na foto para desenhar uma tarja'
+    : Platform.OS === 'web' && !celular ? 'Arraste para enquadrar · roda do mouse aproxima' : 'Arraste para enquadrar · pinça para aproximar';
+  const aguarde = 'Aguarde a foto ficar pronta.';
+  const usar = (
+    <Botao rotulo="Usar foto" carregando={ocupado} cheio={celular || undefined}
+      desabilitado={tarjas.length > 0 && !tamanho} motivo="A foto precisa carregar para a tarja ser aplicada."
+      aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length ? { tarjas, pintar: pintor.pintar } : null)} />
+  );
+  const trocar = foto.podeTrocar
+    ? <Botao rotulo="Trocar foto" tipo="secundario" cheio={celular || undefined} desabilitado={ocupado} motivo={aguarde} aoTocar={aoTrocar} />
+    : null;
 
   return (
-    <Folha visivel titulo="Ajustar foto" aoFechar={() => { if (!ocupado) aoFechar(); }}
-      rodape={<>
-        {foto.podeTrocar ? <Botao rotulo="Trocar foto" tipo="secundario" desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={aoTrocar} /> : null}
-        <Botao rotulo="Usar foto" carregando={ocupado}
-          desabilitado={tarjas.length > 0 && !tamanho} motivo="A foto precisa carregar para a tarja ser aplicada."
-          aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length ? { tarjas, pintar: pintor.pintar } : null)} />
-      </>}>
-      <View style={estilos.corpo} aria-busy={ocupado || undefined}>
-        <View style={estilos.palco} onLayout={(e) => setLargura(Math.floor(e.nativeEvent.layout.width))}>
+    <Folha visivel titulo="Ajustar foto" telaCheiaNoCelular corpoQuePreenche aoFechar={() => { if (!ocupado) aoFechar(); }}
+      rodape={celular
+        // As duas ações lado a lado também no celular (o rodapé empilharia).
+        ? <View style={estilos.rodape}>{trocar ? <View style={estilos.metade}>{trocar}</View> : null}<View style={estilos.metade}>{usar}</View></View>
+        : <>{trocar}{usar}</>}>
+      <View style={[estilos.corpo, celular && estilos.preenche]} aria-busy={ocupado || undefined}>
+        <View testID="palco-da-foto" style={[estilos.palco, celular ? estilos.preenche : { height: alturaDoPalco }]}
+          onLayout={(e) => setPalco({ largura: Math.floor(e.nativeEvent.layout.width), altura: Math.floor(e.nativeEvent.layout.height) })}>
           {escala > 0 ? (
-            // Fundo escuro fixo (como a prévia do vídeo): a foto nunca deixa faixa, mas carrega em cima dele.
-            <View style={[estilos.moldura, { width: caixa.width + 2, height: caixa.height + 2, backgroundColor: ESCURO.fundo, borderColor: cores.divisor }]}>
+            // Fundo escuro fixo, sem borda em volta da foto (só a tarja selecionada tem contorno).
+            <View testID="moldura-da-foto" style={[estilos.moldura, { ...caixa, backgroundColor: ESCURO.fundo }]}>
               <QuadroAjustavel
                 chave={foto.chave}
                 endereco={foto.uri}
@@ -201,59 +239,67 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
                   else setTamanho(estado);
                 }}
                 aoEscolher={() => undefined}
-                aoAtivar={guias.aoAtivar}
+                aoAtivar={(ativo) => {
+                  if (ativo) primeiroGesto();
+                  guias.aoAtivar(ativo);
+                }}
               />
               {guias.visiveis ? <GuiasDoEnquadramento tipo="tercos" /> : null}
-              <TarjasNaPrevia tarjas={tarjas} caixa={caixa} selecionada={selecionada} instrucoesId={instrucoesDaTarjaId}
+              <TarjasNaPrevia tarjas={tarjas} caixa={caixa} editavel={cobrindo && !ocupado && !motivo} selecionada={selecionada}
+                instrucoesId={instrucoesDaTarjaId}
                 aoSelecionar={setSelecionada}
                 aoMudar={(t, texto) => mudarTarjas(trocarTarja(tarjas, t), texto)}
-                aoRemover={remover} />
+                aoRemover={remover}
+                aoCriar={criar} />
+              {comDica || (cobrindo && !tarjas.length) ? (
+                <View pointerEvents="none" style={estilos.lugarDaDica}>
+                  <View style={estilos.dica}>
+                    <Texto variante="pequeno" style={estilos.textoDaDica} numberOfLines={2}>{dicaDoGesto}</Texto>
+                  </View>
+                </View>
+              ) : null}
             </View>
           ) : null}
         </View>
-        <Texto variante="pequeno" style={estilos.centro}>{dica}</Texto>
+        {erro ? <Alerta tom="perigo" texto={erro} /> : null}
         {Platform.OS === 'web' ? <View nativeID={instrucoesId} style={estilos.soParaLeitor}><Texto>{INSTRUCOES}</Texto></View> : null}
         {Platform.OS === 'web' ? <View nativeID={instrucoesDaTarjaId} style={estilos.soParaLeitor}><Texto>{INSTRUCOES_DA_TARJA}</Texto></View> : null}
-        <ControlesDoEnquadramento
-          zoom={efetivo.zoom}
-          minimo={1}
-          maximo={ZOOM_MAXIMO}
-          padrao={ehPadrao(efetivo)}
-          motivo={motivo}
-          aoZoom={(z) => { if (g) mudar(zoomEm(efetivo, g, z)); }}
-          aoPasso={(d) => { if (g) { const novo = zoomPorPasso(efetivo, g, d); mudar(novo, `Zoom ${textoDoZoom(novo.zoom)}`); } }}
-          aoGirar={girar}
-          aoRestaurar={() => mudar(ajustePadrao(), 'Enquadramento restaurado')}
-          aoMexer={guias.aoAtivar}
-        />
-        <View style={estilos.cobrir}>
-          <LinhaDeAcoes>
-            <Botao rotulo="Cobrir rosto" testID="cobrir-rosto" tipo="secundario" Icone={ScanFace} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
-              aoTocar={() => cobrir('rosto')} />
-            <Botao rotulo="Cobrir partes íntimas" tipo="secundario" Icone={EyeOff} desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
-              aoTocar={() => cobrir('intimas')} />
-          </LinhaDeAcoes>
-          {escolhida || podeDesfazer(historico) ? (
-            // Sem arrastar (WCAG 2.5.7): mover e mudar o tamanho da tarja escolhida com um toque.
-            <View style={estilos.linha}>
-              {escolhida ? PASSOS_DA_TARJA.map(({ Icone, nome, efeito, passo }) => (
-                <IconeBotao key={nome} Icone={Icone} rotulo={nome} moldura desabilitado={ocupado} motivo="Aguarde a foto ficar pronta."
+        <View style={estilos.ferramentas}>
+          {!cobrindo ? (
+            <LinhaDoZoom zoom={efetivo.zoom} minimo={1} maximo={ZOOM_MAXIMO} motivo={motivo}
+              aoZoom={(z) => { if (g) mudar(zoomEm(efetivo, g, z)); }}
+              aoPasso={(d) => { if (g) { const novo = zoomPorPasso(efetivo, g, d); mudar(novo, `Zoom ${textoDoZoom(novo.zoom)}`); } }}
+              aoMexer={guias.aoAtivar} />
+          ) : escolhida ? (
+            // Sem arrastar (WCAG 2.5.7): mover e mudar o tamanho da tarja escolhida com um toque. Só com uma escolhida.
+            <View style={estilos.linha} testID="controles-da-tarja">
+              {PASSOS_DA_TARJA.map(({ Icone, nome, efeito, passo }) => (
+                <IconeBotao key={nome} Icone={Icone} rotulo={nome} moldura desabilitado={ocupado} motivo={aguarde}
                   aoTocar={() => mudarTarjas(trocarTarja(tarjas, passo(escolhida)), `${rotuloDaTarja(tarjas, escolhida)} ${efeito}`)} />
-              )) : null}
-              {escolhida ? (
-                <Botao rotulo="Remover" rotuloAcessivel={`Remover ${rotuloDaTarja(tarjas, escolhida).toLowerCase()}`} tipo="fantasma" tamanho="pequeno"
-                  Icone={Trash2} desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={() => remover(escolhida.id)} />
-              ) : null}
-              {podeDesfazer(historico) ? (
-                <Botao rotulo="Desfazer" rotuloAcessivel="Desfazer a última mudança da tarja" tipo="fantasma" tamanho="pequeno" Icone={Undo2}
-                  desabilitado={ocupado} motivo="Aguarde a foto ficar pronta." aoTocar={voltar} />
-              ) : null}
+              ))}
             </View>
-          ) : null}
-          {tarjas.length > 0 && !escolhida ? (
-            <Texto variante="pequeno" cor="suave">Toque numa tarja para mover, mudar o tamanho ou remover.</Texto>
-          ) : null}
-          <Texto variante="pequeno" cor="suave">A tarja é pintada na foto neste aparelho, antes do envio: o que fica embaixo dela não é enviado.</Texto>
+          ) : (
+            <View style={estilos.linha}>
+              <Botao rotulo="Adicionar tarja" tipo="secundario" tamanho="pequeno" Icone={SquarePlus}
+                desabilitado={!!motivoDaTarja || ocupado} motivo={motivoDaTarja}
+                aoTocar={() => criar(tarjaNoCentro(novoUid(), quadro.largura / quadro.altura))} />
+              <Texto variante="pequeno" cor="suave" style={estilos.flexivel}>Ou arraste na foto.</Texto>
+            </View>
+          )}
+          <View style={estilos.linha}>
+            <Ferramenta Icone={RotateCcw} rotulo="Girar" nome="Girar à esquerda" motivo={motivo} aoTocar={() => girar('esquerda')} />
+            <Ferramenta Icone={RotateCw} rotulo="Girar" nome="Girar à direita" motivo={motivo} aoTocar={() => girar('direita')} />
+            <Ferramenta Icone={RefreshCcw} rotulo="Restaurar" nome="Restaurar enquadramento" comDica
+              motivo={motivo ?? (ehPadrao(efetivo) ? MOTIVO_JA_ORIGINAL : undefined)} aoTocar={() => mudar(ajustePadrao(), 'Enquadramento restaurado')} />
+            <Ferramenta Icone={EyeOff} rotulo="Cobrir área" nome="Cobrir área" testID="cobrir-area" ligada={cobrindo}
+              motivo={motivo ?? (ocupado ? aguarde : undefined)} aoTocar={alternarCobrir} />
+            <Ferramenta Icone={Undo2} rotulo="Desfazer" nome="Desfazer a última mudança da tarja"
+              motivo={ocupado ? aguarde : podeDesfazer(historico) ? undefined : 'Nenhuma tarja para desfazer.'} aoTocar={voltar} />
+          </View>
+          <View style={estilos.linhaDaTarja}>
+            <ShieldCheck size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
+            <Texto variante="pequeno" cor="suave" style={estilos.flexivel}>{TEXTO_DA_TARJA}</Texto>
+          </View>
         </View>
         {pintor.elemento}
         <Texto style={estilos.soParaLeitor} accessibilityLiveRegion="polite" aria-live="polite">{anuncio}</Texto>
@@ -262,12 +308,51 @@ function Conteudo({ foto, rotulo, ocupado, aoUsar, aoTrocar, aoFechar }: Props &
   );
 }
 
+/**
+ * Botão de ferramenta: ícone com rótulo curto embaixo, as cinco na mesma linha. Desabilitado com `motivo` (cinza; o motivo
+ * vai só para o leitor e, no PC, para a dica de "Restaurar", nunca escrito na tela). `ligada` = o modo "Cobrir área",
+ * com a seleção invertida do sistema e `aria-pressed`.
+ */
+function Ferramenta({ Icone, rotulo, nome, motivo, ligada, comDica, testID, aoTocar }: {
+  Icone: LucideIcon; rotulo: string; nome: string; motivo?: string; ligada?: boolean; comDica?: boolean; testID?: string; aoTocar: () => void;
+}) {
+  const { cores } = useTema();
+  const desabilitado = !!motivo;
+  const cinza = coresDoDesabilitado(cores);
+  const cor = desabilitado ? cinza.texto : ligada ? cores.fundo : cores.texto;
+  const botao = (
+    <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={nome} accessibilityHint={motivo}
+      accessibilityState={{ disabled: desabilitado, selected: ligada }}
+      {...(ligada === undefined ? {} : ({ 'aria-pressed': ligada } as object))}
+      disabled={desabilitado} onPress={aoTocar}
+      style={(estado) => [estilos.ferramenta, {
+        backgroundColor: ligada ? cores.texto : sobre(estado) && !desabilitado ? cores.superficie3 : 'transparent',
+      }]}>
+      <Icone size={20} color={cor} strokeWidth={2} aria-hidden />
+      <Texto style={[estilos.rotuloDaFerramenta, { color: cor }]} numberOfLines={2}>{rotulo}</Texto>
+    </Pressable>
+  );
+  if (!comDica) return <View style={estilos.flexivel}>{botao}</View>;
+  return <View style={[estilos.flexivel, estilos.centro]}><DicaDoBotao rotulo={nome} motivo={motivo}>{() => botao}</DicaDoBotao></View>;
+}
+
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(2) },
-  palco: { alignItems: 'center' },
-  moldura: { position: 'relative', overflow: 'hidden', borderWidth: 1 },
-  centro: { textAlign: 'center' },
-  cobrir: { gap: espaco(1) },
-  linha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+  corpo: { gap: espaco(1.5) },
+  preenche: { flex: 1 },
+  palco: { alignItems: 'center', justifyContent: 'center', minHeight: ALTURA_MINIMA },
+  moldura: { position: 'relative', overflow: 'hidden' },
+  lugarDaDica: { position: 'absolute', left: 0, right: 0, bottom: espaco(1), alignItems: 'center', paddingHorizontal: espaco(1) },
+  // Pílula escura fixa sobre a foto (como a prévia do vídeo): legível em foto clara e escura, em qualquer tema.
+  dica: { backgroundColor: ESCURO.fundo, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), maxWidth: '100%' },
+  textoDaDica: { color: ESCURO.texto, textAlign: 'center' },
+  ferramentas: { gap: espaco(1) },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE },
+  linhaDaTarja: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  flexivel: { flex: 1, minWidth: 0 },
+  centro: { alignItems: 'center' },
+  ferramenta: { minHeight: 52, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: espaco(0.5) },
+  rotuloDaFerramenta: { fontFamily: fontes.medio, fontSize: 12, lineHeight: 15, textAlign: 'center' },
+  rodape: { flexDirection: 'row', gap: espaco(1), alignSelf: 'stretch' },
+  metade: { flex: 1 },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
 });
