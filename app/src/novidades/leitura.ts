@@ -47,6 +47,15 @@ const FORMATO_DA_PERMISSAO = /^[A-Z][A-Z0-9_]*$/;
 const TEMPO = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/;
 export const TIPOS: readonly TipoDaNovidade[] = ['novidade', 'melhoria', 'correcao'];
 const SITUACOES: readonly SituacaoDaNovidade[] = ['rascunho', 'publicado'];
+/**
+ * As áreas válidas (o filtro "Área" da página): uma forma só por área, sem variar singular, plural nem acento ("Treino", não
+ * "Treinos"). Área nova entra aqui, no mesmo commit da primeira novidade que a usa.
+ */
+export const AREAS_DAS_NOVIDADES: readonly string[] = [
+  'Agenda', 'Alunos', 'Atualizações', 'Biblioteca', 'Configurações', 'Contratos', 'Dieta', 'Equipe', 'Financeiro', 'Geral',
+  'Importação', 'Interessados', 'Marca', 'Planejamento', 'Planos', 'Treino',
+];
+
 const CHAVES = ['id', 'data', 'titulo', 'tipo', 'destaque', 'area', 'para', 'status', 'link', 'video', 'capitulos', 'resumo', 'prs'];
 export const TITULO_MAXIMO = 120;
 export const RESUMO_MAXIMO = 400;
@@ -218,7 +227,8 @@ export function lerNovidade(nomeDoArquivo: string, conteudo: string): Leitura {
   const destaque = campos.destaque ?? false;
   if (typeof destaque !== 'boolean') problemas.push('destaque: true ou false');
   const area = texto(campos.area) ?? '';
-  if (!area) problemas.push('area: obrigatória (Treino, Dieta, Alunos, Financeiro, Geral…)');
+  if (!area) problemas.push(`area: obrigatória (${AREAS_DAS_NOVIDADES.join(', ')})`);
+  else if (!AREAS_DAS_NOVIDADES.includes(area)) problemas.push(`area: "${area}" não é uma área válida; use uma de ${AREAS_DAS_NOVIDADES.join(', ')} (ou inclua a nova em AREAS_DAS_NOVIDADES)`);
   const status = texto(campos.status) as SituacaoDaNovidade;
   if (!SITUACOES.includes(status)) problemas.push('status: rascunho ou publicado');
   const resumo = texto(campos.resumo) ?? '';

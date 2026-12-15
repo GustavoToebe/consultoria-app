@@ -4,7 +4,7 @@ data: 2026-12-14
 titulo: "Exercício sem grupo vai para a biblioteca; Observação conta o comentário geral"
 tipo: melhoria
 destaque: false
-area: Treinos
+area: Treino
 para: []
 status: publicado
 resumo: "No editor de treino, \"Adicionar à biblioteca\" vincula o exercício a um que já existe ou cria um novo; em Treinos concluídos, \"Observação\" passa a contar também o comentário geral."
