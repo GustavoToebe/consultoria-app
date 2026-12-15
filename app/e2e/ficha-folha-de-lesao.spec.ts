@@ -10,6 +10,10 @@ import { ALUNO, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from
  * lado só para região com lado; o texto salvo é o de sempre. Início e Fim lado a lado (empilhados em 390) com "Usar hoje"
  * (relógio em 19/10/2026, Brasília); o Fim só se edita com "Recuperada" e a folha não muda de altura ao trocar a situação.
  * Salvar apagado com o motivo embaixo; fim antes do início no campo; "Sair sem salvar?". API simulada, só dados fictícios.
+ * Revisão de 15/12: selo de privacidade da lesão inteira no topo (a linha de cadeado dos cuidados saiu), "Usar hoje" dentro
+ * do campo de data, borda âmbar na grade sem região, motivo do Salvar na dica do botão (só no PC; em 390 a peça escreve sob o
+ * botão), foco no Fim ao marcar "Recuperada", contadores, e o fim gravado nunca é apagado (mudança da decisão 5: antes, sair
+ * de "Recuperada" mandava `dataFim: null`).
  */
 const ID = 'a0000000-0000-4000-8000-000000000002';
 
@@ -91,18 +95,35 @@ for (const largura of [390, 1280]) {
       await expect(dica).toBeVisible();
       expect(await fim.getAttribute('aria-describedby')).toBe(await dica.getAttribute('id'));
       await expect(folha.getByRole('button', { name: 'Usar hoje no Fim' })).toHaveCount(0);
-      // A linha do cadeado logo abaixo do rótulo dos cuidados, ligada ao campo.
-      const privacidade = folha.getByText('Só a equipe com acesso a dados sensíveis vê. Não aparece para o aluno.', { exact: true });
+      // Privacidade da lesão inteira no topo, acima da região; a linha de cadeado dos cuidados saiu.
+      const privacidade = folha.getByText('Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê', { exact: true });
       await expect(privacidade).toBeVisible();
+      expect((await caixa(privacidade)).y).toBeLessThan((await caixa(regioes.first())).y);
+      await expect(folha.getByText('Só a equipe com acesso a dados sensíveis vê. Não aparece para o aluno.')).toHaveCount(0);
       const cuidados = folha.getByLabel('Cuidados no treino (opcional)');
-      expect(await cuidados.getAttribute('aria-describedby')).toBe(await privacidade.getAttribute('id'));
-      expect((await caixa(privacidade)).y).toBeLessThan((await caixa(cuidados)).y);
-      const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
-      await expect(salvar).toBeDisabled();
+      expect(await cuidados.getAttribute('aria-describedby')).toBeNull();
+      // Contadores dos dois textos.
+      await expect(folha.getByLabel('0 de 500 caracteres')).toHaveCount(2);
+      await cuidados.fill('Evitar');
+      await expect(folha.getByLabel('6 de 500 caracteres')).toBeVisible();
+      await cuidados.fill('');
+      // Sem região: a grade com a borda âmbar; escolher tira a borda.
+      const borda = () => grade.evaluate((el) => getComputedStyle(el).borderTopColor);
+      expect(await borda()).not.toBe('rgba(0, 0, 0, 0)');
+      // Salvar apagado: no PC o motivo é a dica do botão (no foco), nunca uma frase solta; em 390 a peça escreve sob o botão.
       const motivo = folha.getByText('Escolha a região do corpo', { exact: true });
-      await expect(motivo).toBeVisible();
-      const [s, m] = [await caixa(salvar), await caixa(motivo)];
-      expect(m.y).toBeGreaterThanOrEqual(s.y + s.height - 1);
+      if (largura >= 1280) {
+        const salvar = folha.getByRole('button', { name: 'Salvar', exact: true });
+        await expect(salvar).toHaveAttribute('aria-disabled', 'true');
+        await expect(motivo).toHaveCount(0);
+        await salvar.focus();
+        await expect(page.getByText('Escolha a região do corpo', { exact: true })).toBeVisible();
+      } else {
+        await expect(folha.getByRole('button', { name: 'Salvar', exact: true })).toBeDisabled();
+        await expect(motivo).toBeVisible();
+      }
+      await regioes.first().click();
+      expect(await borda()).toBe('rgba(0, 0, 0, 0)');
       expect(errosDaPagina).toEqual([]);
     });
 
@@ -168,9 +189,15 @@ for (const largura of [390, 1280]) {
       } else {
         expect(f.y).toBeGreaterThan(i.y + i.height);
       }
-      // "Usar hoje" embaixo do Início.
+      // "Usar hoje" dentro do campo do Início, à direita do texto e antes do calendário.
       const hojeNoInicio = folha.getByRole('button', { name: 'Usar hoje no Início' });
-      expect((await caixa(hojeNoInicio)).y).toBeGreaterThanOrEqual(i.y + i.height - 1);
+      const h = await caixa(hojeNoInicio);
+      expect(h.y).toBeGreaterThanOrEqual(i.y - 1);
+      expect(h.y + h.height).toBeLessThanOrEqual(i.y + i.height + 1);
+      expect(h.x).toBeGreaterThan(i.x + i.width / 3);
+      expect(h.x + h.width).toBeLessThanOrEqual(i.x + i.width);
+      const calendario = folha.getByRole('button', { name: 'Abrir calendário' }).first();
+      expect((await caixa(calendario)).x).toBeGreaterThan(h.x);
       await hojeNoInicio.click();
       await expect(inicio).toHaveValue('19/10/2026');
       await inicio.fill('01/03/2026');
@@ -183,6 +210,7 @@ for (const largura of [390, 1280]) {
       const antes = await altura();
       await folha.getByRole('radio', { name: 'Recuperada' }).click();
       await expect(fim).toBeEditable();
+      await expect(fim).toBeFocused();
       await expect(fim).toHaveValue('19/10/2026');
       await expect(folha.getByText('Preencha quando a lesão estiver recuperada', { exact: true })).toHaveAttribute('aria-hidden', 'true');
       expect(Math.abs((await altura()) - antes)).toBeLessThan(1);
@@ -242,7 +270,7 @@ for (const largura of [390, 1280]) {
       expect(errosDaPagina).toEqual([]);
     });
 
-    test('editar: abre com a região, o lado e o fim; trocar para Ativa grava dataFim nulo', async ({ page }) => {
+    test('editar: abre com a região, o lado e o fim; trocar para Ativa mantém o fim gravado, apagado (não se apaga dado)', async ({ page }) => {
       const { pedidos, errosDaPagina } = await abrir(page, [RECUPERADA]);
       const folha = await editar(page, 'Ombro direito');
       await expect(folha.getByRole('radio', { name: 'Ombro', exact: true })).toHaveAttribute('aria-checked', 'true');
@@ -251,16 +279,19 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByLabel('Cuidados no treino (opcional)')).toHaveValue('Evitar desenvolvimento acima da cabeça.');
       await expect(folha.getByLabel('Início (opcional)')).toHaveValue('01/03/2026');
       await expect(folha.getByLabel('Fim (opcional)')).toHaveValue('15/05/2026');
+      await expect(folha.getByText('Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê', { exact: true })).toBeVisible();
+      // Mudar o fim e sair de Recuperada: volta ao gravado, apagado mas visível.
+      await folha.getByLabel('Fim (opcional)').fill('20/05/2026');
       await folha.getByRole('radio', { name: 'Ativa' }).click();
-      await expect(folha.getByLabel('Fim (opcional)')).toHaveValue('');
-      // Voltar a Recuperada devolve o fim com que a lesão abriu.
+      await expect(folha.getByLabel('Fim (opcional)')).not.toBeEditable();
+      await expect(folha.getByLabel('Fim (opcional)')).toHaveValue('15/05/2026');
       await folha.getByRole('radio', { name: 'Recuperada' }).click();
       await expect(folha.getByLabel('Fim (opcional)')).toHaveValue('15/05/2026');
       await folha.getByRole('radio', { name: 'Ativa' }).click();
       await folha.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(folha).toHaveCount(0);
       expect(enviosDe(pedidos, 'PUT').map((p) => p.corpo)).toEqual([
-        { regiao: 'Ombro direito', descricao: 'Tendinite', dataInicio: '2026-03-01', dataFim: null, situacao: 'ATIVA', observacao: 'Evitar desenvolvimento acima da cabeça.' },
+        { regiao: 'Ombro direito', descricao: 'Tendinite', dataInicio: '2026-03-01', dataFim: '2026-05-15', situacao: 'ATIVA', observacao: 'Evitar desenvolvimento acima da cabeça.' },
       ]);
       expect(errosDaPagina).toEqual([]);
     });
@@ -297,5 +328,27 @@ test('390 px com o texto EXTRA: grade de 3 colunas sem cortar e a folha sem muda
   await folha.getByRole('radio', { name: 'Recuperada' }).click();
   await expect(folha.getByLabel('Fim (opcional)')).toBeEditable();
   expect(Math.abs((await altura()) - antes)).toBeLessThan(1);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('perfil sem acesso a dados sensíveis: sem histórico de lesões, sem "Registrar lesão" e sem pedir as lesões', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await fixarHoje(page);
+  const permissoes = PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_SENSIVEL_LER' && p !== 'ALUNO_SENSIVEL_ALTERAR');
+  const { pedidos, errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    [`GET /alunos/${ID}`]: { corpo: FICHA },
+    [`GET /alunos/${ID}/anamneses`]: { corpo: [] },
+    [`GET /alunos/${ID}/lesoes`]: { corpo: [RECUPERADA] },
+  });
+  await page.goto(`/treinador/alunos/${ID}?aba=ficha`);
+  await expect(page.getByRole('heading', { name: ALUNO.nome, level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Acesso ao app', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Registrar lesão' })).toHaveCount(0);
+  await expect(page.getByText('Histórico de lesões')).toHaveCount(0);
+  await expect(page.getByText('Ombro direito')).toHaveCount(0);
+  expect(pedidos.filter((p) => p.caminho.startsWith(`/alunos/${ID}/lesoes`))).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

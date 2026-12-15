@@ -1,10 +1,20 @@
 # Ficha: folha de Registrar e Editar lesão
 
-Situação: Em andamento (sem commit); em 26/11 a folha ganhou a grade 3×3 (ver "Revisão de 26/11") · Onde: branch `ficha-24-11`; a revisão de 26/11 está em `lote-26-11`, sem commit · Atualizado: 26/11/2026
+Situação: Revisão de 15/12 em andamento (branch `front/modal-lesao`) · Atualizado: 15/12/2026
 
 ## Objetivo
 A folha de lesão fica mais rápida de preencher (atalhos de região e de lado, "Hoje" no início) e mais clara (o que é
 obrigatório, o que cada campo guarda e quem vê a observação), sem mudar a API: continua gravando o mesmo texto de região.
+
+## Revisão de 15/12 (pedido do Gustavo: organizar o modal e deixar clara a privacidade; nenhuma regra de campo muda)
+Vale sobre as decisões 4, 5, 6 e 7 e sobre a revisão de 26/11 onde divergirem.
+- Privacidade no topo: selo neutro com cadeado (`Selo pilula Icone={Lock}`) "Dado de saúde · só quem tem acesso a dados sensíveis vê · o aluno não vê". Vale para a lesão INTEIRA (conferido: as quatro rotas de `LesaoController` exigem `ALUNO_SENSIVEL_LER`; o aluno não tem rota nem tela; a exportação só leva `lesoes` com a mesma permissão), então a linha de cadeado dos "Cuidados no treino" saiu.
+- Ordem: selo, região (e "Qual região?"/lado), Situação, Início e Fim lado a lado (empilhados abaixo de ~480 px de folha), "O que é", "Cuidados no treino". Os dois textos com o contador (`ContadorDeCaracteres`, 500 cada).
+- Região: a grade da folha (`GradeDaLesao`, local por andar pelas setas) com todas as opções na altura da linha mais alta e borda âmbar suave enquanto não há região. Sem ícone por região: o app usa lucide, que não tem ícone de articulação (Bone, Hand e Footprints confundiriam); só texto.
+- "Usar hoje" dentro do campo de data, antes do calendário (prop nova `acaoExtra` do `ui/Campos.CampoData`; o `ui/Campo` passou a reservar a largura medida da ação, não 44 fixos).
+- Fim: só se edita com "Recuperada" e, ao marcar, o foco vai a ele. **Mudança da decisão 5 (pedido de 15/12, "não apague dado"):** um fim gravado aparece sempre (apagado fora de "Recuperada") e o envio o mantém; sair de "Recuperada" volta o Fim ao gravado (vazio na lesão nova), então só o digitado ou sugerido some. Antes, sair de "Recuperada" mandava `dataFim: null`.
+- Salvar apagado: o motivo vai na dica do botão (`ui/DicaDoBotao`, na web a partir de 768 px); abaixo disso a peça continua escrevendo o motivo sob o botão (comportamento da peça) e a borda âmbar marca a região.
+- Folha em tela cheia no celular (`telaCheiaNoCelular`). O mesmo modal edita ("Editar lesão").
 
 ## Revisão de 26/11 (T-309 de [ajustes-de-26-11.md](ajustes-de-26-11.md); a confirmar com o Gustavo: grade 3×3 e o texto de "Outra")
 Substitui as decisões 1, 2, 6 e o texto da 7 abaixo; as demais valem.
