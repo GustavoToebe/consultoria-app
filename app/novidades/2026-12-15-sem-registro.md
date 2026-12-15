@@ -9,7 +9,7 @@ para: [REGISTRO_LER]
 status: publicado
 resumo: "Veja quem parou de registrar treino, há quantos dias, e lembre pelo WhatsApp. No Início, o bloco Sem registro; no menu, a tela com filtros e quem voltou."
 link: /treinador/sem-registro
-prs: []
+prs: [298]
 ---
 Quem parou de registrar treino agora tem um lugar só para isso.
 
