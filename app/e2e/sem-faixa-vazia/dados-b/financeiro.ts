@@ -42,9 +42,15 @@ const RENOVACOES = {
   encerraramSemRenovar: [1, 2].map((n) => ({ contratacaoId: id('e', n), ...aluno(n), terminoVigencia: '2026-10-16', valorCentavos: 70_000 })),
 };
 
-export function rotasDoFinanceiroB(): RespostasApi {
+/** Planos comerciais com volume (redesenho de 15/12): 30 planos, internos, com link e mínimo, para a tabela longa. */
+export const MUITOS_PLANOS: PlanoResponse[] = Array.from({ length: 30 }, (_, i) => ({
+  ...PLANOS[i % 8], id: id('f', 100 + i), nome: `Plano fictício extra ${i + 1}`, valorCentavos: 9_000 + i * 1_700,
+  tempoMinimoMeses: i % 4 === 0 ? 12 : null, linkDePagamento: i % 3 === 0 ? 'https://pagamento.exemplo.invalid/p' : null, mostrarNaInscricao: i % 5 !== 0,
+}));
+
+export function rotasDoFinanceiroB(planos: PlanoResponse[] = PLANOS): RespostasApi {
   return rotasDoFinanceiro(estadoFinanceiro({
-    planos: PLANOS, cobrancas: COBRANCAS, lancamentos: LANCAMENTOS, inadimplentes: INADIMPLENTES, renovacoes: RENOVACOES,
+    planos, cobrancas: COBRANCAS, lancamentos: LANCAMENTOS, inadimplentes: INADIMPLENTES, renovacoes: RENOVACOES,
     recebimento: { ...RECEBIMENTO_CONFIGURADO }, lembretes: { ...LEMBRETES_PADRAO, ligado: true, versao: 1 }, formas: { ...FORMAS_COM_PIX }, pagamentoOnline: true,
   }));
 }
