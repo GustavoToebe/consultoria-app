@@ -340,8 +340,10 @@ for (const largura of [1600, 1920, 2560, 3440]) {
 
 test('1920 px: o índice traz o resumo, a situação e os problemas, e o link do problema leva até a pergunta', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrirEditor(page, { qual: 'anamnese', largura: 1920 });
-  await expect(indice(page).getByTestId('resumo-do-questionario')).toHaveText(/^\d+ perguntas · \d+ seções · (\d+ obrigatórias?|nenhuma obrigatória)$/);
-  await expect(indice(page).getByTestId('situacao-do-questionario')).toHaveText(/^(Publicado v\d+ · (rascunho com alterações|sem alterações)|Ainda não publicado)$/);
+  // 14/12: o resumo virou cartões (Seções, Perguntas, Obrigatórias) e a situação, o selo da publicação (os três estados em
+  // `editor-questionario-resumo.spec.ts`).
+  for (const n of ['Seções: 6', 'Perguntas: 57', 'Obrigatórias: 21']) await expect(indice(page).getByTestId('resumo-do-questionario').getByLabel(n, { exact: true })).toBeVisible();
+  await expect(indice(page).getByTestId('situacao-do-questionario').getByText('Publicado · v1', { exact: true })).toBeVisible();
   await expect(indice(page).getByRole('link', { name: /pergunta sem texto/ })).toHaveCount(0);
   // Apagar o texto de uma pergunta vira problema ao vivo, com o link.
   await indice(page).getByRole('button', { name: 'Treino, 10 perguntas' }).click();
