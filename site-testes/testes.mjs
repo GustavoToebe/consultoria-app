@@ -273,7 +273,7 @@ for (const w of [390, 1280]) {
   await com(30);
   await p.click('.periodo button[data-per="a"]');
   const an = await p.evaluate(() => ({ total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), base: document.querySelector('.faixas tbody tr').cells[3].textContent.replace(/\s/g, ' '), cab: document.querySelector('.faixas thead th:nth-child(4)').textContent, anual: document.querySelector('.periodo button[data-per="a"]').getAttribute('aria-pressed'), mensal: document.querySelector('.periodo button[data-per="m"]').getAttribute('aria-pressed'), rodape: getComputedStyle(document.querySelector('.faixas tfoot')).display, econ: document.getElementById('fx-equiv').textContent.replace(/\s/g, ' ') }));
-  ok(an.total === 'R$ 79,75' && an.base === 'R$ 597' && an.cab === 'Base no ano' && an.anual === 'true' && an.mensal === 'false' && an.rodape === 'none' && an.econ === 'Economia de R$ 121,80 no ano', '8.4 anual com 30 alunos: base no ano e total por mês ' + JSON.stringify(an));
+  ok(an.total === 'R$ 79,92' && an.base === 'R$ 599' && an.cab === 'Base no ano' && an.anual === 'true' && an.mensal === 'false' && an.rodape === 'none' && an.econ === 'Economia de R$ 119,80 no ano', '8.4 anual com 30 alunos: base no ano e total por mês ' + JSON.stringify(an));
   await p.click('.periodo button[data-per="m"]');
   const me = await p.evaluate(() => ({ total: document.getElementById('fx-mensal').textContent.replace(/\s/g, ' '), base: document.querySelector('.faixas tbody tr').cells[3].textContent.replace(/\s/g, ' '), selo: document.querySelector('.selo-plano').textContent }));
   ok(me.total === 'R$ 89,90' && me.base === 'R$ 59,90' && me.selo === 'Plano indicado', '8.5 de volta ao mensal ' + JSON.stringify(me));
