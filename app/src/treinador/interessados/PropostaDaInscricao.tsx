@@ -47,7 +47,7 @@ export function PropostaDaInscricao({ dados, podeEditar, executar, ocupado, pree
   const p = dados.proposta;
   const desconto = descontoDaProposta(p);
   return (
-    <Cartao titulo="Proposta" nivel={3} preencher={preencher}
+    <Cartao titulo="Proposta" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre a proposta" texto={AVISO} />}>
       {editando ? (
         <FormularioDaProposta dados={dados} executar={executar} ocupado={ocupado} aoFechar={() => setEditando(false)} />
@@ -167,6 +167,9 @@ function FormularioDaProposta({ dados, executar, ocupado, aoFechar }: {
     </View>
   );
 }
+
+/** O cartão cresce até a base da coluna (o `preencher` estica o corpo dele junto). */
+const ESTICAR = { flexGrow: 1 } as const;
 
 const estilos = StyleSheet.create({
   formulario: { gap: espaco(1.5) },

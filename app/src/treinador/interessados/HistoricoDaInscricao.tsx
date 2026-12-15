@@ -58,7 +58,7 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
   };
   const semTexto = !nota.trim();
   return (
-    <Cartao titulo="Histórico e notas" nivel={3} preencher={preencher}
+    <Cartao titulo="Histórico e notas" nivel={3} preencher={preencher} style={preencher ? ESTICAR : undefined}
       aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre o histórico" texto="Só a equipe vê; fica guardado junto com a inscrição." />}>
       {podeAlterar ? (
         <View style={estilos.novaNota}>
@@ -106,6 +106,9 @@ export function HistoricoDaInscricao({ dados, podeAlterar, nota, aoMudarNota, ao
     </Cartao>
   );
 }
+
+/** O cartão cresce até a base da coluna (o `preencher` estica o corpo dele junto). */
+const ESTICAR = { flexGrow: 1 } as const;
 
 const estilos = StyleSheet.create({
   // A caixa e o botão lado a lado; em largura curta o botão desce.

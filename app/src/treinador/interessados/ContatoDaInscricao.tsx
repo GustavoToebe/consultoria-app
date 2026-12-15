@@ -65,15 +65,15 @@ export function ContatoDaInscricao({ dados, podeAlterar, aoResponder }: {
   );
 }
 
-/** Rótulo em cima; o valor e o "copiar" na mesma linha. Sem valor, "—" e sem botão. */
+/** Rótulo em cima e o valor embaixo (lidos juntos, "WhatsApp: …"), com o "copiar" ao lado do valor. Sem valor, "—" e sem botão. */
 function CampoDeContato({ rotulo, valor, aoCopiar }: { rotulo: string; valor: string | null; aoCopiar: () => void }) {
   return (
     <View style={estilos.campo}>
-      <Texto variante="rotulo">{rotulo}</Texto>
-      <View style={estilos.valor}>
-        <Texto selectable numerico={rotulo === 'WhatsApp'} style={estilos.texto}>{valor ?? SEM_DADO}</Texto>
-        {valor ? <IconeBotao Icone={Copy} rotulo={`Copiar ${rotulo === 'E-mail' ? 'e-mail' : rotulo}`} aoTocar={aoCopiar} compacto /> : null}
+      <View style={estilos.texto} accessibilityLabel={`${rotulo}: ${valor ?? SEM_DADO}`}>
+        <Texto variante="rotulo">{rotulo}</Texto>
+        <Texto selectable numerico={rotulo === 'WhatsApp'}>{valor ?? SEM_DADO}</Texto>
       </View>
+      {valor ? <IconeBotao Icone={Copy} rotulo={`Copiar ${rotulo === 'E-mail' ? 'e-mail' : rotulo}`} aoTocar={aoCopiar} compacto /> : null}
     </View>
   );
 }
@@ -81,8 +81,7 @@ function CampoDeContato({ rotulo, valor, aoCopiar }: { rotulo: string; valor: st
 const estilos = StyleSheet.create({
   // Três colunas quando cabem (~200 px cada); abaixo, quebram e empilham.
   grade: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(3), rowGap: espaco(1.5) },
-  campo: { flexGrow: 1, flexBasis: 200, minWidth: 0, gap: 2 },
-  valor: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
-  texto: { flexShrink: 1, minWidth: 0 },
+  campo: { flexGrow: 1, flexBasis: 200, minWidth: 0, flexDirection: 'row', alignItems: 'flex-end', gap: espaco(0.5) },
+  texto: { flexShrink: 1, minWidth: 0, gap: 2 },
   comDica: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });
