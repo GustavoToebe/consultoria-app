@@ -6,7 +6,6 @@ import { textoDoRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
-import { useEmPrevia } from '../ui/emPrevia';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
@@ -177,11 +176,10 @@ export function BotaoDaSerie({ rotuloAcessivel, aoTocar, Icone, texto, forte = f
 
 /**
  * Repetições com um toque (14/12): um botão por número de `repsRapidas` ("3" e "6"). O toque só preenche o campo; quem
- * marca é o ✓. Na prévia do treinador ficam desabilitados, como o ✓.
+ * marca é o ✓. Na prévia do treinador preenchem como o digitar (só na memória da prévia); o ✓ continua desabilitado.
  */
 export function RepsRapidas({ numeros, numero, aoEscolher }: { numeros: number[]; numero: number; aoEscolher: (n: number) => void }) {
   const { cores } = useTema();
-  const emPrevia = useEmPrevia();
   return (
     <View style={estilos.rapidas}>
       {numeros.map((n) => (
@@ -189,8 +187,6 @@ export function RepsRapidas({ numeros, numero, aoEscolher }: { numeros: number[]
           key={n}
           accessibilityRole="button"
           accessibilityLabel={`Preencher ${n} repetições na série ${numero}`}
-          accessibilityState={{ disabled: emPrevia }}
-          disabled={emPrevia}
           onPress={() => aoEscolher(n)}
           style={({ pressed }) => [estilos.rapida, { backgroundColor: cores.campo, borderColor: cores.bordaCampo, opacity: pressed ? 0.85 : 1 }]}>
           <Texto numerico style={estilos.textoDaRapida} cor={cores.texto}>{String(n)}</Texto>
