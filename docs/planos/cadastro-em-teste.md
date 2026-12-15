@@ -22,6 +22,8 @@ O cadastro de treinador (teste grátis) passa a coletar os dados de cobrança em
 | 4 | CEP | Reaproveita o `CepCliente` do servidor; digitar à mão se falhar | Claude (sem serviço novo) |
 | 5 | Nome do contato | Preenchido com "Seu nome" e marcado como contato principal; em PF, o nome completo também vem de "Seu nome", editável | Gustavo (pedido) |
 | 6 | Origem | Gravada sozinha: "Cadastro pelo site" | Gustavo (pedido) |
+| 8 | Quem já usou o teste (15/12) | Também vira Interessado "Em teste" encerrado; chip âmbar "Teste já usado · tentou de novo hoje" com dica da data do primeiro teste; **não libera teste novo**. Na tela do cadastro: "Você já usou seu teste grátis. Fale com a gente para continuar." + botão do WhatsApp com "Oi! Já usei o teste do Overtraining e quero continuar." (sem erro seco) | Gustavo (15/12) |
+| 3b | Complemento | Confirmado opcional | Gustavo (15/12) |
 | 7 | Conversão | Ao ativar plano pago (ou na primeira cobrança paga, pela regra que já existir): Interessado → Convertidos e Cliente ativado com os dados do cadastro | Gustavo (pedido) |
 
 ## Passos (cada um com os arquivos de escrita exclusivos definidos na hora de disparar)
@@ -46,5 +48,4 @@ Cadastro com cada campo faltando bloqueado com mensagem clara; CPF/CNPJ inválid
 ## O que ficou para trás / pontos a confirmar na execução
 - Rota pública do CEP para o cadastro (existe ou precisa abrir, com limite de uso).
 - Qual permissão libera o selo para a equipe: confirmar que a do `CartaoAssinar` cobre "dono ou financeiro".
-- Quem já usou o teste (e-mail normalizado): a Central hoje cria Cliente e Contratação já encerrados; definir se esse caso também vira Interessado (a confirmar com o Gustavo antes do C2).
 - A Central tem outras sessões abertas (`central-crm`, `central-telefone`); conferir conflito de migration antes de numerar a do C1.
