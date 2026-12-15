@@ -407,9 +407,10 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
             <LinhaDeAcoes>
               {/* Como o "Colar treino (Docs / PDF)" na linha "Sessões" do treino: neutro, à vista também com o plano vazio. */}
               {podeColar && !unica && !leitura ? <Botao rotulo="Colar dieta (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha({ tipo: 'colar' })} /> : null}
-              {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". */}
-              <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
-                motivo="Adicione uma refeição primeiro." aoTocar={() => setFolha({ tipo: 'compras' })} />
+              {/* Secundário (30/11): só consulta, não cria nada; a cor de ação fica no "Adicionar refeição". Só no modelo
+                  (15/12): na dieta do aluno a lista é a dele, vista pelo "Ver como o aluno". */}
+              {modelo ? <Botao rotulo="Lista de compras" tipo="secundario" Icone={ShoppingCart} desabilitado={!temRefeicao}
+                motivo="Adicione uma refeição primeiro." aoTocar={() => setFolha({ tipo: 'compras' })} /> : null}
               {/* Em duas colunas a escolhida já está aberta: não há o que abrir todas. */}
               {/* Em leitura (empilhado) todas já estão abertas. */}
               {!duas && !unica && !leitura && refs.length > 1 ? (
@@ -459,7 +460,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
           </>}
         </>;
       }}</ComColunas>
-      {/* Em leitura só a lista de compras (consulta) abre. */}
+      {/* Em leitura só a lista de compras (consulta, só no modelo) abre. */}
       {leitura && folha?.tipo !== 'compras' ? null : <FolhasDaDieta
         folha={folha}
         abrir={setFolha}

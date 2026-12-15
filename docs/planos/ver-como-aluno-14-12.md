@@ -1,6 +1,6 @@
 # Ver como o aluno igual ao celular (lote 5A, Plano-Mestre 14/12)
 
-Situação: Pronto para revisão · Onde: branch `lote/ver-como-aluno` (de `integra/subida`) · Atualizado: 14/12/2026
+Situação: Pronto para revisão · Onde: branch `lote/ver-como-aluno` (de `integra/subida`) · Atualizado: 15/12/2026
 
 ## Objetivo
 O "Ver como o aluno" do treinador deve mostrar literalmente o que o aluno vê no celular (mesmos componentes, mesma ordem,
@@ -69,13 +69,14 @@ capturas em `VER_COMO_CAPTURAS`, fora do repositório). Aluno = rotas `/aluno/tr
 | E1 a E5 | Corrigidas: `TopoDoExercicio` (encostado nas bordas, com o fundo do aluno), "Descanso" e "Histórico" desabilitados com o motivo (`aluno/BotaoNaPrevia`: o motivo não alarga a vaga, e as duas ações ficam com a mesma largura do celular), "Anterior"/"Lista do dia", nota, "Próximo" no rodapé da folha, "Depois:"/"Ir" no grupo; "Nota" só com o "Concluir treino" ligado, como no aluno |
 | E6 | Estado neutro: sem imagem própria (a prévia não baixa a imagem do aluno) e sem "Trocar só hoje" (é escrita no aparelho) |
 | DI1, DI2 | Corrigidas: `CartaoAguaDoDia` no topo, copos desabilitados com o motivo |
-| DI3 | Mantida (decisão do C34) |
+| DI3 | Mantida (decisão do C34) até 15/12; desde então a Lista de compras abre dentro da prévia (nota de 15/12) e o PDF continua desabilitado |
 
 ## Decisões
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
 | 1 | O que depende do histórico do aluno (última carga, "Anterior", recordes, histórico, imagem, "Trocar só hoje") | Fica no mesmo lugar com o estado neutro de quem ainda não treinou ("—", 0, "Sem registro anterior") ou some, como no aluno sem histórico | Executor-front (regra do lote: estado neutro no mesmo lugar) |
-| 2 | O que registra ou sai da prévia (Concluir, Descanso, copos de água, PDF, Lista de compras, Histórico) | Aparece no mesmo lugar, desabilitado com o motivo "Só o aluno abre isto no app dele." (`ui/emPrevia.MOTIVO_NA_PREVIA`) | Executor-front (C34: nada é registrado) |
+| 2 | O que registra ou sai da prévia (Concluir, Descanso, copos de água, PDF, Histórico; a Lista de compras até 15/12) | Aparece no mesmo lugar, desabilitado com o motivo "Só o aluno abre isto no app dele." (`ui/emPrevia.MOTIVO_NA_PREVIA`) | Executor-front (C34: nada é registrado) |
+| 5 | Lista de compras na prévia (15/12) | Habilitada: abre a tela da lista do aluno dentro da folha, com o estado só na memória; o botão sai do editor da dieta do aluno e fica no do modelo | Gustavo (15/12) |
 | 3 | Navegação entre as telas (Começar treino, Próximo, Anterior, Lista do dia, Outras datas, Voltar) | Funciona dentro da folha, sem gravar o início do treino nem mudar de rota | Executor-front (advisor) |
 | 4 | Guarda contra nova divergência | `e2e/ver-como-aluno-lado-a-lado.spec.ts` confere as mesmas peças, na mesma ordem, no aluno de verdade e na prévia (390 e 1280), e que só sai GET | Executor-front |
 
@@ -84,6 +85,18 @@ capturas em `VER_COMO_CAPTURAS`, fora do repositório). Aluno = rotas `/aluno/tr
 - [x] 2. Corrigir as diferenças reaproveitando os componentes do aluno — sem commit
 - [x] 3. Verificação (14/12, local, sem commit): tsc e eslint limpos; jest 13 suítes / 2094 testes; e2e (CI=1) das specs do aluno, `ver-como-aluno*` e `sem-faixa-vazia` (5 resoluções): 962 passaram na primeira rodada e as 7 falhas (guarda nova e o ⓘ da refeição) foram corrigidas; rodada final de `ver-como-aluno*` (guarda nos temas claro, areia e escuro a 390 px e claro a 1280 px): 33 de 33; `exercicio-aluno`, `aluno-layout-exercicio`, `aluno-layout-treino-do-dia` e `concluir-treino` passaram de novo depois do `BotaoNaPrevia`
 - [x] 4. Achados da revisão independente (14/12, local, sem commit): A1 a prévia volta ao topo da própria folha a cada troca de "tela" (`Entrada` chama `rolarAoInicio` da rolagem da folha; o `useRolagem` de fora rolava o editor; os `AlvoDeRolagem` ficaram sem uso e saíram); A2 o cabeçalho da prévia sobe de camada com o balão do ⓘ aberto (padrão do `ui/Cabecalho`); A3 novidade com aspas simples no YAML; A5 motivo lido uma vez (`BotaoNaPrevia` e copos da água); R1 a guarda roda também com "Concluir treino" ligado, e isso achou a "Nota" da prévia numa linha à parte (o `motivo` do `Botao` alargava a vaga): agora é `BotaoNaPrevia`, como no aluno. Guarda nova: volta ao topo depois de "Exercício …", "Anterior" e "Próximo" (390 e 1280), balão por cima de "Divisões da semana" e de "Água de hoje" (390 e 1280), e o retorno ligado (aluno × prévia, 390). As duas primeiras falham com as correções desfeitas (conferido). Verificação: tsc e eslint limpos; jest das áreas (aluno e plano) verde; e2e `ver-como-aluno*`, `exercicio-aluno`, `concluir-treino` e `agua-do-aluno` verdes (3 da água falharam uma vez com 4 specs em paralelo e passaram sozinhas: intermitência); `sem-faixa-vazia` dos editores de treino e dieta nas 5 resoluções: 55 de 55; capturas também no contraste alto (claro e escuro, 390)
+
+## Nota de 15/12: lista de compras dentro da prévia (pedido do Gustavo)
+Pedido: "colar a lista de compras dentro do Ver como o aluno". A DI3 muda (decisão 5):
+- Na aba Dieta da prévia, "Lista de compras" fica habilitada e abre outra "tela" da prévia (sem rota, como Começar treino e Próximo): a `aluno/ListaDeComprasDoAluno` (corpo extraído em `CorpoDaListaDeCompras`) com o conteúdo da prévia (salvo ou não) e os fatores já buscados. Título "Lista de compras" com a seta, que volta à dieta sem fechar a folha; a faixa da D4 continua no topo (é o selo da prévia).
+- Nada no aparelho: o estado vem de `useListaNaMemoria` (o mesmo `useLista` do `useListaDoAparelho`, sem o `RepositorioLocal`), guardado no `PreviaDaDieta`: período, opções, marcações, ajustes e itens adicionados valem enquanto a folha está aberta (sobrevivem à volta para a dieta) e somem ao fechar. Não lê a lista guardada de ninguém nem grava uma.
+- "Baixar PDF da lista" desabilitado com o motivo padrão (`useEmPrevia`; o PDF leva o nome e a marca do pacote do aluno).
+- Marcar comprado, "Ajustar lista" e "Adicionar item" funcionam na memória (nada é registrado; a folha do item abre por cima da prévia e o Esc fecha só ela).
+- O botão "Lista de compras" saiu da linha "Refeições" do editor da dieta do aluno (edição e visualização); fica no modelo de dieta (inclusive o de uma refeição). A `FolhaListaDeCompras` continua, só para o modelo. Era o único outro ponto de entrada (`tipo: 'compras'` do `FolhasDaDieta`).
+- Ajuda atualizada (`ajuda/conteudo.ts`, "Ver como o aluno" e "Conferir a lista antes de publicar"): falta gerar os guias em PDF. Novidade `app/novidades/2026-12-15-lista-de-compras-no-ver-como-aluno.md`.
+- Asserções de e2e alteradas por esta decisão (nenhuma afrouxada): `ver-como-aluno.spec.ts` (o motivo aparece 1 vez, só o PDF; a lista habilitada), `ver-como-aluno-refeicao-01-12.spec.ts` (lista habilitada), `lista-de-compras.spec.ts` (a folha da prévia do treinador passa a ser aberta no modelo de dieta, com as mesmas conferências), `editor-inspetor-sobras.spec.ts` e `tela-larga.spec.ts` (a borda direita da linha "Refeições" passa a ser medida pelo "Colar dieta (Docs / PDF)", agora a última ação da linha). Caso novo: `ver-como-aluno-lista.spec.ts` (abrir na prévia, faixa, período e opção, PDF desabilitado, voltar, nada no `localStorage`/IndexedDB, 3 temas, 390 e 1280; variações por dia; abas das semanas do treino com "Agora").
+- Fica para a sessão principal: `e2e/sem-faixa-vazia/rotas-b.ts` ("Plano · Dieta · Lista de compras") abre a folha pelo editor da dieta do aluno e precisa apontar para o modelo; o item C34 do `AGENTS.md` raiz ainda diz "lista de compras e PDF desabilitados"; os vídeos de `e2e/marketing/` (`fatia-01-treino-dieta.ts`, `videos/dieta-mobilidade.marketing.ts`, `videos/p06b.marketing.ts`) clicam o botão no editor do aluno.
+- Limite: ao voltar da lista, a dieta da prévia remonta e a variação escolhida à mão volta à de hoje.
 
 ## Fora do escopo
 - Sessão do aluno de verdade ou `AlunoProvider` na prévia (gravaria pacote e fila no aparelho do treinador).

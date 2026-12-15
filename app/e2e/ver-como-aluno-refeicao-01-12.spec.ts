@@ -92,7 +92,8 @@ for (const largura of [1366, 390] as const) for (const tema of ['claro', 'escuro
       await expect(folha.getByText(texto, { exact: true })).toHaveCount(0);
     }
     await expect(folha.getByText(/Objetivo:|Água:/)).toHaveCount(0);
-    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeDisabled();
+    // 15/12: a lista abre dentro da prévia (`ver-como-aluno-lista.spec.ts`).
+    await expect(folha.getByRole('button', { name: 'Lista de compras' })).toBeEnabled();
     expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
     await page.waitForTimeout(300);
     await page.screenshot({ path: destino('aberta') });

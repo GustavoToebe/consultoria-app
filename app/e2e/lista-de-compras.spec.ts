@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import type { ConteudoDieta, ItemDieta, PlanoDetalhe, VersaoDetalhe } from '../src/api/tipos';
+import type { ConteudoDieta, ItemDieta, PlanoDetalhe, Receita, VersaoDetalhe } from '../src/api/tipos';
 import { erroApi, MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 import { sessaoDeAluno } from './aluno';
 
@@ -392,7 +392,7 @@ for (const largura of [390, 1280]) {
 }
 
 /**
- * Prévia do treinador no editor da dieta (26/11; duas colunas em 12/12): folha média com o selo "Prévia", o ⓘ das notas,
+ * Prévia do treinador no editor do modelo de dieta (26/11; duas colunas em 12/12; só no modelo desde 15/12): folha média com o selo "Prévia", o ⓘ das notas,
  * a contagem e o período numa linha; embaixo, "Opções das refeições" (~35%) ao lado da lista (~65%) no PC e empilhadas no
  * celular; grupos como títulos, "Outros itens" por último; linhas com o "Na dieta" embaixo e a quantidade à direita,
  * ovo com as dúzias; PDF e Fechar no rodapé.
@@ -421,21 +421,27 @@ const FATORES_DA_PREVIA = [
   { alimentoId: 'whey', fatorCorrecao: 1, fatorCoccao: 1, grupo: 'Suplementos' },
 ];
 
-async function abrirPrevia(page: Page, rascunho: ConteudoDieta, extra: RespostasApi = {}) {
+const MODELO_ID = 'r0000000-0000-4000-8000-000000000001';
+
+/**
+ * Desde 15/12 a folha só abre no modelo de dieta do Planejamento: na dieta do aluno a lista é vista pelo "Ver como o
+ * aluno" (`ver-como-aluno-lista.spec.ts`). As conferências da folha são as mesmas.
+ */
+async function abrirPrevia(page: Page, conteudo: ConteudoDieta, extra: RespostasApi = {}) {
+  const modelo: Receita = { id: MODELO_ID, tipo: 'PLANO_DIETA', origem: 'CONSULTORIA', nome: 'Modelo fictício', descricao: null, pastaId: null, ordem: 1, versao: 1, conteudo };
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: [] },
     'GET /alimentos/fatores': { corpo: FATORES_DA_PREVIA },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
-    [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluno Teste' } },
-    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
-    [`GET /alunos/${ALUNO_ID}/pesos`]: { corpo: [] },
-    [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DETALHE, rascunho } },
+    'GET /pastas-modelos': { corpo: [] },
+    'GET /receitas': { corpo: [] },
+    [`GET /receitas/${MODELO_ID}`]: { corpo: modelo },
     ...extra,
   });
-  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
+  await page.goto(`/treinador/planejamento/modelo/${MODELO_ID}/editar`);
   await page.getByRole('button', { name: 'Lista de compras', exact: true }).click();
   const folha = page.getByRole('dialog', { name: 'Lista de compras' });
   await expect(folha).toBeVisible();
