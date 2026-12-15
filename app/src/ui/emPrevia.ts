@@ -9,3 +9,6 @@ const EmPrevia = createContext(false);
 
 export const ProvedorDaPrevia = EmPrevia.Provider;
 export const useEmPrevia = () => useContext(EmPrevia);
+
+/** Por que o que registra ou abre outra tela do aluno fica desabilitado na prévia (PDF, lista de compras, água, descanso). */
+export const MOTIVO_NA_PREVIA = 'Só o aluno abre isto no app dele.';

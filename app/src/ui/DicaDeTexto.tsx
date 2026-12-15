@@ -6,6 +6,7 @@ import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAlu
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
 import { sobre } from './sobre';
+import { type ItemComIcone, ListaComIcones } from './ListaComIcones';
 import { Texto } from './Texto';
 import { useCliqueFora } from './usoWeb';
 
@@ -27,8 +28,16 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
  * dentro da janela; quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
  * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
+ *
+ * Com `itens` (duas ou mais ideias, 14/12: modal do interessado), o balão desenha a `ListaComIcones`; `texto` continua sendo
+ * a descrição acessível (as frases juntas, `frases.join(' ')`).
  */
-export function DicaDeTexto({ rotulo, texto, aoMudar }: { rotulo: string; texto: string; aoMudar?: (aberto: boolean) => void }) {
+export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
+  rotulo: string;
+  texto: string;
+  itens?: readonly ItemComIcone[];
+  aoMudar?: (aberto: boolean) => void;
+}) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';
@@ -99,7 +108,7 @@ export function DicaDeTexto({ rotulo, texto, aoMudar }: { rotulo: string; texto:
       {aberto ? (
         <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
           style={[estilos.balao, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
-          <Texto>{texto}</Texto>
+          {itens ? <ListaComIcones itens={itens} /> : <Texto>{texto}</Texto>}
         </View>
       ) : null}
     </View>

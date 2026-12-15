@@ -6,6 +6,7 @@ import br.com.treinos.api.satisfacao.SatisfacaoDtos.ConfiguracaoResponse;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.PaginaDeRespostas;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.Painel;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.PedirResponse;
+import br.com.treinos.api.satisfacao.SatisfacaoDtos.PreviaDoPedido;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -64,6 +65,13 @@ public class SatisfacaoController {
         // Depois do commit dos convites e fora de transação: o push abre transação própria só para apagar token inválido.
         push.enviar(eu.consultoriaId(), pedido.usuarioIds());
         return pedido.resposta();
+    }
+
+    /** Só contagens, com a regra do envio: quantos receberiam agora e quantos ficam de fora (e por quê). */
+    @PreAuthorize(ALTERAR)
+    @GetMapping("/satisfacao/pedir/previa")
+    public PreviaDoPedido previa() {
+        return pedidos.previa();
     }
 
     @PreAuthorize(LER)

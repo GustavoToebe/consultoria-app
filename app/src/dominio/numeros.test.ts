@@ -1,5 +1,5 @@
 import type { MesDeNumeros } from '../api/tipos';
-import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, resumoDasAtualizacoes, rotuloDoMes, rotuloDoMesCompleto, SEM_RESPONSAVEL, textoDoResumo, totalDoMes } from './numeros';
+import { alunosELimite, DEFINICOES_DOS_NUMEROS, mesesSemDadoNoInicio, REGRA_ALUNOS_ATIVOS, REGRA_ATUALIZACOES, REGRA_DA_EQUIPE, REGRA_DA_EQUIPE_ATUALIZACOES, TERMOS_DA_EQUIPE, TERMOS_DOS_MESES, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, resumoDasAtualizacoes, rotuloDoMes, rotuloDoMesCompleto, SEM_RESPONSAVEL, textoDoResumo, totalDoMes } from './numeros';
 
 const mes = (m: string, extra: Partial<MesDeNumeros> = {}): MesDeNumeros => ({
   mes: m, parcial: false, alunosAtivos: 10, atualizacoesNoPrazo: 4, atualizacoesAtrasadas: 1, ...extra,
@@ -154,5 +154,32 @@ describe('motivoSemAtualizacoes', () => {
   it('zero e zero (se vier) continua "Nenhuma atualização no mês"; com número, sem motivo', () => {
     expect(motivoSemAtualizacoes(mes('2026-12', { parcial: true, atualizacoesNoPrazo: 0, atualizacoesAtrasadas: 0 }), true)).toBe('Nenhuma atualização no mês');
     expect(motivoSemAtualizacoes(mes('2026-11', { atualizacoesNoPrazo: 0, atualizacoesAtrasadas: 5 }), true)).toBeUndefined();
+  });
+});
+
+describe('definições do "Como contamos" (14/12)', () => {
+  it('as frases de sempre, palavra por palavra, montadas dos itens do glossário', () => {
+    expect(REGRA_ALUNOS_ATIVOS).toBe('Alunos ativos no fim do mês: quem já estava cadastrado e não tinha sido inativado até o último dia do mês.');
+    expect(REGRA_ATUALIZACOES).toBe('Atualização no prazo: enviada até a data limite. Atrasada: enviada depois dela ou ainda não enviada com a data já vencida.');
+    expect(REGRA_DA_EQUIPE).toBe('Equipe: situação de hoje. Alunos ativos de cada membro como responsável, com o limite ao lado; '
+      + '"Sem responsável" junta quem não tem responsável ou tem um que não é mais membro ativo.');
+    expect(REGRA_DA_EQUIPE_ATUALIZACOES).toBe('Na equipe, atrasadas: ainda não enviadas, com a data limite vencida, nos últimos 6 meses. '
+      + 'Para revisar: enviadas e ainda não revisadas, de qualquer data.');
+  });
+  it('todo termo está nos meses ou na equipe, uma vez só', () => {
+    expect([...TERMOS_DOS_MESES, ...TERMOS_DA_EQUIPE].sort()).toEqual(DEFINICOES_DOS_NUMEROS.map((d) => d.termo).sort());
+  });
+});
+
+describe('mesesSemDadoNoInicio', () => {
+  const so = (m: string, a: number | null, p: number | null = null, t: number | null = null) => mes(m, { alunosAtivos: a, atualizacoesNoPrazo: p, atualizacoesAtrasadas: t });
+  it('conta só os meses antes do primeiro com algum número', () => {
+    expect(mesesSemDadoNoInicio([so('2026-07', null), so('2026-08', null), so('2026-09', null), so('2026-10', 3), so('2026-11', null), so('2026-12', 4)])).toBe(3);
+  });
+  it('um número qualquer (zero também) já é dado; sem nenhum dado, nada se recolhe', () => {
+    expect(mesesSemDadoNoInicio([so('2026-11', null, 0), so('2026-12', 1)])).toBe(0);
+    expect(mesesSemDadoNoInicio([so('2026-11', null, null, null), so('2026-12', null, null, 2)])).toBe(1);
+    expect(mesesSemDadoNoInicio([so('2026-11', null), so('2026-12', null)])).toBe(0);
+    expect(mesesSemDadoNoInicio([])).toBe(0);
   });
 });

@@ -71,7 +71,7 @@ export const telaForaDaTrava=(caminho:string)=>TELAS_FORA_DA_TRAVA.some((t)=>cam
  * Espelho de `TravaDosAlunosProprios.NEGADAS` (API): rotas que respondem 403 ao perfil com a trava, subrotas juntas. Com a
  * trava, o app esconde o que as chama (cartão de Conferências, "Exportar CSV", "Exportar selecionadas") em vez de pedir e falhar.
  */
-const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/importacoes','/auditoria'];
+const API_FORA_DA_TRAVA=['/numeros','/financeiro/numeros','/financeiro/alunos-em-atraso','/financeiro/conferencias','/financeiro/exportacao','/importacoes','/auditoria','/satisfacao/pedir'];
 export const podeChamarApi=(caminho:string,soAlunosProprios:boolean)=>!soAlunosProprios||!API_FORA_DA_TRAVA.some((r)=>caminho===r||caminho.startsWith(`${r}/`));
 
 /**
@@ -101,7 +101,8 @@ export function podeAcessarTela(caminho:string,tem:(codigo:string)=>boolean,paga
   // Vitrine: itens que o treinador mostra aos alunos. Precisa da permissão E da chave ligada.
   if(caminho.startsWith('/treinador/vitrine')) return vitrineHabilitada&&tem('VITRINE_LER');
   if(caminho==='/treinador/alunos/novo') return tem('ALUNO_ALTERAR');
-  if(caminho==='/treinador/interessados') return tem('INSCRICAO_LER');
+  // A lista e o link direto de uma inscrição (`/treinador/interessados/:id`, 14/12).
+  if(caminho==='/treinador/interessados'||caminho.startsWith('/treinador/interessados/')) return tem('INSCRICAO_LER');
   // Satisfação (NPS): a tela abre com SATISFACAO_LER; ligar, áreas e pedir avaliação pedem SATISFACAO_ALTERAR (a tela e a API conferem).
   if(caminho==='/treinador/satisfacao') return tem('SATISFACAO_LER');
   if(caminho.startsWith('/treinador/alunos')) return tem('ALUNO_LER');

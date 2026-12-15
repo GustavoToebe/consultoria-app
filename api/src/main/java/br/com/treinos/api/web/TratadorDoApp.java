@@ -4,6 +4,7 @@ import br.com.plataforma.comum.web.ApiError;
 import br.com.plataforma.comum.web.ApiException;
 import br.com.plataforma.comum.web.RequestIdFilter;
 import br.com.treinos.api.conta.PlanoException;
+import br.com.treinos.api.integracao.AcessoBloqueadoException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,6 +37,12 @@ public class TratadorDoApp {
 
     @ExceptionHandler(PlanoException.class)
     public ResponseEntity<ApiError> plano(PlanoException ex, HttpServletRequest request) {
+        log.warn("Erro de negócio tratado: status={} codigo={}", ex.getStatus().value(), ex.getCodigo());
+        return ResponseEntity.status(ex.getStatus()).body(corpo(ex, request, ex.getProblemas()));
+    }
+
+    @ExceptionHandler(AcessoBloqueadoException.class)
+    public ResponseEntity<ApiError> acessoBloqueado(AcessoBloqueadoException ex, HttpServletRequest request) {
         log.warn("Erro de negócio tratado: status={} codigo={}", ex.getStatus().value(), ex.getCodigo());
         return ResponseEntity.status(ex.getStatus()).body(corpo(ex, request, ex.getProblemas()));
     }

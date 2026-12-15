@@ -1,5 +1,5 @@
 import { Download, RotateCw, ZoomIn, ZoomOut } from 'lucide-react-native';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
@@ -10,16 +10,38 @@ import { MensagemErro } from '../ui/Estados';
 import { erroDeConexao } from '../ui/erros';
 import { IconeBotao } from '../ui/IconeBotao';
 import { Texto } from '../ui/Texto';
+import { PreviaFolhaDocumento } from '../ui/editor/PreviaFolhaDocumento';
+import type { FormatoDoContrato } from '../api/contratos';
 
-export interface VisualizadorPdfProps {
-  totalPaginas: number;
-  carregarPagina: (pagina: number) => Promise<Blob>;
+interface ComumDoVisualizador {
   aoBaixarPdf?: () => void;
   baixandoPdf?: boolean;
   /** Sem internet: o "Baixar PDF" continua à vista, desabilitado e com o motivo (quem chama sabe da rede pelo provedor dela). */
   semInternet?: boolean;
+  /** Na barra, antes da contagem de páginas ("Documento · 5 páginas"). */
   titulo?: string;
+  /** Peça pequena na barra, depois do título (o selo "Dados fictícios" da prévia do modelo). */
+  aoLadoDoTitulo?: ReactNode;
+  /** Ocupa a altura que o pai der e rola por dentro (a coluna da prévia do editor de modelo); sem isto, rola com a página. */
+  preencher?: boolean;
 }
+
+/** O texto do contrato (origem MODELO) ou a prévia do modelo: a folha branca, sem número de páginas (o texto não é paginado). */
+export interface TextoDoDocumento {
+  conteudo: string;
+  formato?: FormatoDoContrato | null;
+  consultoriaNome?: string | null;
+}
+
+/**
+ * O visualizador do documento do contrato (14/12, uma peça só para a ficha e a prévia do editor de modelo, testID
+ * `visualizador-do-contrato`): as páginas PNG do PDF próprio (`totalPaginas` + `carregarPagina`) ou o texto numa folha branca
+ * (`texto`), os dois com a mesma barra (título, zoom e "Baixar PDF").
+ */
+export type VisualizadorPdfProps = ComumDoVisualizador & (
+  | { totalPaginas: number; carregarPagina: (pagina: number) => Promise<Blob>; texto?: undefined }
+  | { texto: TextoDoDocumento; totalPaginas?: undefined; carregarPagina?: undefined }
+);
 
 export const MOTIVO_SEM_INTERNET = 'Sem internet: conecte-se para baixar o PDF.';
 
@@ -274,16 +296,21 @@ function PaginaPdf({ pagina, totalPaginas, zoom, largura, carregarPaginaRef, fil
 }
 
 export function VisualizadorPdf({
-  totalPaginas,
+  totalPaginas = 0,
   carregarPagina,
+  texto,
   aoBaixarPdf,
   baixandoPdf = false,
   semInternet = false,
   titulo,
+  aoLadoDoTitulo,
+  preencher = false,
 }: VisualizadorPdfProps) {
   const { cores } = useTema();
   const [zoom, setZoom] = useState(100);
   const [larguraArea, setLarguraArea] = useState(0);
+  // Altura da folha do texto sem o zoom (o `transform` não muda a medida): a caixa de fora é ela vezes a escala.
+  const [alturaDoTexto, setAlturaDoTexto] = useState(0);
   // "Tentar de novo" geral: a rodada nova remonta as páginas (key) e zera as situações.
   const [rodada, setRodada] = useState(0);
   const [situacoes, setSituacoes] = useState<Record<number, { situacao: Situacao; erro?: unknown }>>({});
@@ -297,13 +324,14 @@ export function VisualizadorPdf({
   // A fila é deste visualizador; a função mais recente fica numa ref para o re-render do pai (digitação, estado) não
   // refazer as buscas. Trocar de documento é com `key` no chamador (o visualizador remonta).
   const [fila] = useState(() => criarFila(PAGINAS_EM_ANDAMENTO));
-  const carregarPaginaRef = useRef(carregarPagina);
+  const semPaginas = useCallback(() => Promise.reject(new Error('sem páginas')), []);
+  const carregarPaginaRef = useRef<(pagina: number) => Promise<Blob>>(carregarPagina ?? semPaginas);
   useEffect(() => {
-    carregarPaginaRef.current = carregarPagina;
-  }, [carregarPagina]);
+    carregarPaginaRef.current = carregarPagina ?? semPaginas;
+  }, [carregarPagina, semPaginas]);
 
-  const paginas = Array.from({ length: Math.max(0, totalPaginas) }, (_, idx) => idx + 1);
-  const rotuloContagem = totalPaginas === 1 ? '1 página' : `${totalPaginas} páginas`;
+  const paginas = texto ? [] : Array.from({ length: Math.max(0, totalPaginas) }, (_, idx) => idx + 1);
+  const rotuloContagem = texto ? null : totalPaginas === 1 ? '1 página' : `${totalPaginas} páginas`;
 
   // Nenhuma página carregou: nenhuma pronta, nenhuma carregando e ao menos uma com erro (as que não chegaram perto da tela
   // não foram pedidas e não contam). Aí vai um erro só, em vez de um por página.
@@ -314,11 +342,36 @@ export function VisualizadorPdf({
   const larguraUtil = larguraArea - 2 * PADDING_AREA;
   const larguraPagina = larguraUtil > 0 ? Math.round((Math.min(LARGURA_BASE_PAGINA, larguraUtil) * zoom) / 100) : null;
   const passaDaColuna = larguraPagina !== null && larguraPagina > larguraUtil;
+  const larguraDoTexto = larguraUtil > 0 ? Math.min(LARGURA_BASE_PAGINA, larguraUtil) : null;
+  const escala = zoom / 100;
+
+  const areaDoTexto = texto ? (
+    <ScrollView
+      horizontal
+      onLayout={(e) => setLarguraArea(e.nativeEvent.layout.width)}
+      accessibilityLabel="Documento"
+      tabIndex={passaDaColuna && Platform.OS === 'web' ? 0 : undefined}
+      style={{ backgroundColor: cores.fundo }}
+      contentContainerStyle={estilos.areaPaginas}>
+      {larguraDoTexto !== null ? (
+        <View style={{ width: Math.round(larguraDoTexto * escala), height: alturaDoTexto ? Math.round(alturaDoTexto * escala) : undefined }}>
+          <View
+            onLayout={(e) => setAlturaDoTexto(Math.round(e.nativeEvent.layout.height))}
+            style={{ width: larguraDoTexto, transform: [{ scale: escala }], transformOrigin: 'top left' }}>
+            <PreviaFolhaDocumento papel conteudo={texto.conteudo} formato={texto.formato} consultoriaNome={texto.consultoriaNome}
+              selecionavel permitirLinks={false} />
+          </View>
+        </View>
+      ) : null}
+    </ScrollView>
+  ) : null;
 
   return (
     <View
+      testID="visualizador-do-contrato"
       style={[
         estilos.container,
+        preencher ? estilos.preencher : null,
         { backgroundColor: cores.superficie, borderColor: cores.divisor },
       ]}>
       <View
@@ -326,15 +379,20 @@ export function VisualizadorPdf({
           estilos.barraTopo,
           { backgroundColor: cores.superficie2, borderBottomColor: cores.divisor },
         ]}>
+        {/* "Documento · 5 páginas" numa linha; a contagem é um texto à parte (o leitor e os testes a acham sozinha). */}
         <View style={estilos.ladoEsquerdo}>
           {titulo ? (
             <Texto variante="secao" nivel={3} style={{ color: cores.texto }}>
               {titulo}
             </Texto>
           ) : null}
-          <Texto variante="pequeno" numerico style={{ color: cores.textoSuave }}>
-            {rotuloContagem}
-          </Texto>
+          {titulo && rotuloContagem ? <Texto variante="pequeno" aria-hidden style={{ color: cores.textoSuave }}>·</Texto> : null}
+          {rotuloContagem ? (
+            <Texto variante="pequeno" numerico style={{ color: cores.textoSuave }}>
+              {rotuloContagem}
+            </Texto>
+          ) : null}
+          {aoLadoDoTitulo ?? null}
         </View>
 
         <View style={estilos.controles}>
@@ -382,7 +440,9 @@ export function VisualizadorPdf({
         </View>
       </View>
 
-      {paginas.length === 0 ? (
+      {texto ? (
+        preencher ? <ScrollView style={estilos.preencher}>{areaDoTexto}</ScrollView> : areaDoTexto
+      ) : paginas.length === 0 ? (
         <View style={[estilos.areaMensagem, { backgroundColor: cores.fundo }]}>
           <Texto variante="pequeno">Nenhuma página disponível para exibição.</Texto>
         </View>
@@ -444,7 +504,16 @@ const estilos = StyleSheet.create({
     borderBottomWidth: 1,
   },
   ladoEsquerdo: {
-    gap: 2,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: espaco(0.75),
+    rowGap: 2,
+    flexShrink: 1,
+  },
+  preencher: {
+    flex: 1,
+    minHeight: 0,
   },
   controles: {
     flexDirection: 'row',

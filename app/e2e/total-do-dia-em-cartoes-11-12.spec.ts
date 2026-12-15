@@ -115,7 +115,8 @@ test('total do dia sem nenhum valor: "—" em cada cartão, sem unidade, e o avi
   const { errosDaPagina } = await abrir(page, SEM_VALOR);
   for (const n of NOMES) await expect(page.getByRole('listitem', { name: `${n}: —`, exact: true })).toBeVisible();
   await expect(page.getByText('Por refeição', { exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Mostrar o primeiro item sem valor/ })).toBeVisible();
+  // 14/12: os itens sem valor listados ("Item · Refeição") no lugar do "Mostrar o primeiro"; na leitura, sem link (não há o que abrir).
+  await expect(page.getByText('Tempero fictício · Almoço', { exact: true })).toBeVisible();
   expect(errosDaPagina).toEqual([]);
 });
 

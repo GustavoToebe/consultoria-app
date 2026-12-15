@@ -81,6 +81,7 @@ async function abrir(page: Page, o: { largura: number; permissoes?: string[]; te
     'GET /satisfacao/configuracao': { corpo: o.config ?? LIGADA },
     'GET /satisfacao/painel': { corpo: o.painel ?? PAINEL },
     'GET /satisfacao/respostas': (p, r) => json(r, respostas(p)),
+    'GET /satisfacao/pedir/previa': { corpo: { receberao: 12, foraPorConviteRecente: 3, foraSemApp: 2 } },
     ...o.rotas,
   });
   await page.goto(CAMINHO);
@@ -90,6 +91,7 @@ async function abrir(page: Page, o: { largura: number; permissoes?: string[]; te
 
 const interruptor = (page: Page) => page.getByRole('switch', { name: 'Pesquisa de satisfação' });
 const pedirNoTopo = (page: Page) => page.getByRole('button', { name: 'Pedir avaliação' }).first();
+const configurar = (page: Page) => page.getByRole('button', { name: 'Configurar pesquisa' });
 const dialogo = (page: Page) => page.getByRole('alertdialog', { name: 'Pedir avaliação aos alunos?' });
 const doCaminho = (pedidos: PedidoFalso[], metodo: string, caminho: string) => pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho);
 const semRolagemHorizontal = async (page: Page) =>
@@ -107,12 +109,14 @@ for (const largura of [390, 1280]) {
           'POST /satisfacao/pedir': { corpo: { convidados: 12, ignorados: 3 } },
         },
       });
-      // Desligada: o cartão diz que o aluno não vê convite e o pedir espera a pesquisa ligada.
-      await expect(page.getByText('Desligada: o aluno não vê convite. As respostas já recebidas continuam aqui.')).toBeVisible();
+      // Desligada com respostas (14/12): a faixa âmbar diz que o aluno não vê convite e o pedir espera a pesquisa ligada.
+      await expect(page.getByText('Pesquisa desligada: o aluno não vê convite. As respostas já recebidas continuam aqui.')).toBeVisible();
       await expect(pedirNoTopo(page)).toBeDisabled();
       await expect(page.getByText('Ligue a pesquisa e salve para pedir avaliações.')).toBeVisible();
       await capturar(page, `satisfacao-${largura}-claro-desligada`);
 
+      // A configuração abre no painel "Configurar pesquisa" (fechado por padrão).
+      await configurar(page).click();
       await interruptor(page).click();
       await expect(interruptor(page)).toBeChecked();
       await page.getByRole('switch', { name: 'Avaliar Dieta e alimentação' }).click();
@@ -131,10 +135,13 @@ for (const largura of [390, 1280]) {
       await expect(pedirNoTopo(page)).toBeEnabled();
       await pedirNoTopo(page).click();
       await expect(dialogo(page)).toBeVisible();
-      await expect(dialogo(page)).toContainText('cartão no Início');
-      await expect(dialogo(page)).toContainText('O convite vale 14 dias. Quem foi convidado nos últimos 30 dias não recebe outro.');
+      // 14/12: os números da prévia antes de enviar (`GET /satisfacao/pedir/previa`) e por onde vai.
+      await expect(dialogo(page)).toContainText('12 alunos vão receber');
+      await expect(dialogo(page)).toContainText('3 ficam de fora: já convidados nos últimos 30 dias');
+      await expect(dialogo(page)).toContainText('Cartão no Início do app + aviso no celular (sem e-mail)');
+      await expect(dialogo(page)).toContainText('O convite vale 14 dias');
       await capturar(page, `satisfacao-${largura}-claro-confirmar`);
-      await dialogo(page).getByRole('button', { name: 'Pedir avaliação' }).dblclick();
+      await dialogo(page).getByRole('button', { name: 'Enviar' }).dblclick();
       await expect(page.getByText('12 alunos convidados · 3 já tinham convite recente.')).toBeVisible();
       await expect(dialogo(page)).toHaveCount(0);
       expect(doCaminho(api.pedidos, 'POST', '/satisfacao/pedir')).toHaveLength(1);
@@ -150,6 +157,7 @@ for (const largura of [390, 1280]) {
           'PUT /satisfacao/configuracao': erroApi(409, 'Conflito de edição.', 'CONFLITO_EDICAO'),
         },
       });
+      await configurar(page).click();
       await expect(interruptor(page)).toBeChecked();
       await expect(pedirNoTopo(page)).toBeEnabled();
       await page.getByRole('switch', { name: 'Avaliar Uso do aplicativo' }).click();
@@ -230,6 +238,7 @@ for (const largura of [390, 1280]) {
 
     test('perfil só de leitura: controles à vista, desabilitados e com o motivo', async ({ page }) => {
       const api = await abrir(page, { largura, permissoes: LER, config: LIGADA });
+      await configurar(page).click();
       await expect(interruptor(page)).toBeDisabled();
       await expect(page.getByRole('switch', { name: 'Avaliar Dieta e alimentação' })).toBeDisabled();
       await expect(pedirNoTopo(page)).toBeDisabled();
