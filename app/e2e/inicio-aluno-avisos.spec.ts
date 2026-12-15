@@ -43,7 +43,7 @@ for (const largura of [360, 390, 430, 1280, 1920]) {
 
     // Nome genérico: "Enviado por <consultoria> · há 2 dias"; o selo âmbar só no contrato.
     await expect(contratoAviso).toContainText('Enviado por Equipe Teste · há 2 dias');
-    await expect(contratoAviso.getByText('Para assinar')).toBeVisible();
+    await expect(contratoAviso.getByText('Para assinar', { exact: true })).toBeVisible();
     await expect(plano).toContainText('Publicado pelo seu treinador · 05/10');
     await expect(plano.getByText('Para assinar')).toHaveCount(0);
 
