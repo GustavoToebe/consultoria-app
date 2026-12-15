@@ -17,8 +17,8 @@ import { useSessaoDoDia } from '../useSessaoDoDia';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
 export const PERGUNTA_DO_DESCARTE = 'Descartar o treino em andamento?';
-// O descarte também apaga as notas dos exercícios desse treino (`descartarTreino`): o aviso diz, para nada sumir sem aviso.
-export const AVISO_DO_DESCARTE = 'As séries marcadas e as notas deste treino serão apagadas. Não dá para desfazer.';
+// O descarte tira só o andamento (`descartarAndamento`, 15/12): o aviso diz que o feito fica.
+export const AVISO_DO_DESCARTE = 'O treino deixa de ficar em andamento. As séries já marcadas continuam registradas.';
 
 /**
  * Barra do treino em andamento (pedido de 30/11, referência Hevy), logo acima da navegação de baixo em todas as telas do

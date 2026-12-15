@@ -43,6 +43,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { depoisDeFecharAsFolhas } from '../../ui/historicoDasFolhas';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
 import { Tela } from '../../ui/Tela';
@@ -87,7 +88,10 @@ function rotuloDasEtapas(etapas: readonly EtapaAberta[]): string {
  * (`?situacao=&meus=&responsavel=&origem=&de=&ate=&atividadeDe=&atividadeAte=`). Tocar abre a folha com contato, proposta, retornos, histórico e as decisões.
  * Ninguém vira aluno sem um aceite explícito, e o app nunca envia mensagem sozinho.
  */
-export function TelaInteressados() {
+export function TelaInteressados({ inscricaoInicial }: {
+  /** Link direto `/treinador/interessados/:id`: a lista abre com o detalhe desta inscrição; fechar volta a `/treinador/interessados`. */
+  inscricaoInicial?: string;
+} = {}) {
   const { pode, usuario } = useSessao();
   // `?situacao=NOVA` vem do contador "Interessados novos" do Início; `?meus=true`, do filtro "Meus" de lá. Os mini-cartões
   // do painel trazem `?retornos=ATE_HOJE` (na Lista) e `?visao=kanban&etapas=EM_CONTATO,EM_NEGOCIACAO`; trocar de visão
@@ -112,7 +116,7 @@ export function TelaInteressados() {
     setPagina(0);
     trocarEndereco({ visao: valor, ...paraEnderecoSemSituacao(filtrosDaTela) });
   };
-  const [aberta, setAberta] = useState<{ id: string; pedido?: PedidoDaFolha } | null>(null);
+  const [aberta, setAberta] = useState<{ id: string; pedido?: PedidoDaFolha } | null>(() => (inscricaoInicial ? { id: inscricaoInicial } : null));
   // Toda alteração (folha, Kanban) muda a rodada: lista, contagens, retornos e colunas recarregam juntos.
   const [rodada, setRodada] = useState(0);
   const meus = ehSoMeus(filtrosDaTela);
@@ -232,7 +236,11 @@ export function TelaInteressados() {
         </>
       )}
       <FolhaDaInscricao id={aberta?.id ?? null} pedidoInicial={aberta?.pedido ?? null} responsaveis={responsaveis.dados ?? []}
-        aoFechar={() => setAberta(null)} aoMudar={recarregar} aoAbrirOutra={(id) => setAberta({ id })} />
+        aoFechar={() => {
+          setAberta(null);
+          // Veio do link direto: o endereço volta para a lista quando a folha já devolveu a entrada dela no histórico.
+          if (inscricaoInicial) depoisDeFecharAsFolhas(() => router.replace('/treinador/interessados'));
+        }} aoMudar={recarregar} aoAbrirOutra={(id) => setAberta({ id })} />
     </Tela>
   );
 }

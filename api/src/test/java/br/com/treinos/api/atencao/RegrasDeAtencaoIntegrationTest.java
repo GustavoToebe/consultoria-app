@@ -330,7 +330,19 @@ class RegrasDeAtencaoIntegrationTest extends AbstractIntegrationTest {
         JsonNode filtrada = api.get("/atualizacoes?situacao=PARA_REVISAR&comAtencao=true", treinador, 200);
         assertThat(filtrada).hasSize(1);
         assertThat(itemDaLista(filtrada, comPontos.id())).isNotNull();
-        assertThat(api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&comAtencao=true", treinador, 200).path("total").asLong()).isEqualTo(1);
+        JsonNode pagina = api.get("/atualizacoes/pagina?situacao=PARA_REVISAR&comAtencao=true", treinador, 200);
+        assertThat(pagina.path("total").asLong()).isEqualTo(1);
+        // Só a página descreve os pontos (o fato e o rótulo da pergunta na versão respondida), na ordem do detalhe, e traz o envio e a pasta.
+        JsonNode linha = itemDaLista(pagina.path("itens"), comPontos.id());
+        assertThat(linha.path("atencao")).hasSize(2);
+        assertThat(linha.path("atencao").get(0).path("tipo").asString()).isEqualTo("NOTA_ABAIXO");
+        assertThat(linha.path("atencao").get(0).path("perguntaId").asString()).isEqualTo("humor");
+        assertThat(linha.path("atencao").get(0).path("rotulo").asString()).isNotBlank();
+        assertThat(linha.path("atencao").get(0).path("valorObservado").decimalValue()).isEqualByComparingTo("4");
+        assertThat(linha.path("atencao").get(1).path("tipo").asString()).isEqualTo("SIM");
+        assertThat(linha.path("enviadaEm").isNull()).isFalse();
+        assertThat(linha.path("inicioDaPasta").isNull()).isFalse();
+        assertThat(linha.path("fimDaPasta").isNull()).isFalse();
         assertThat(api.get("/atualizacoes/contagens?comAtencao=true", treinador, 200).path("PARA_REVISAR").asLong()).isEqualTo(1);
         assertThat(api.get("/atualizacoes/contagens?comAtencao=true", treinador, 200).path("PROXIMAS").asLong()).isZero();
         assertThat(api.get("/atualizacoes/contagens", treinador, 200).path("PARA_REVISAR").asLong()).isEqualTo(2);

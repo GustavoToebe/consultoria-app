@@ -6,7 +6,7 @@ import type { Sessao } from '../../api/tipos';
 import { diaETipoDaSessao } from '../../dominio/abasDasSessoes';
 import { DIAS_CURTOS, TIPOS_SESSAO } from '../../dominio/editorTreino';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL, LARGURA_TEXTO_CORRIDO, RAIO, RAIO_CONTROLE } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
 import { Campo } from '../../ui/Campo';
@@ -61,6 +61,11 @@ interface Props {
   comErroNosDados?: boolean;
   /** Os exercícios (cartões) já montados pela tela do editor, ou o convite da sessão vazia. */
   children: ReactNode;
+  /**
+   * Visualização (o editor em leitura, 14/12): sem "Editar sessão", ⋯, "Excluir" nem adicionar; a observação e o texto de
+   * cardio da sessão aparecem como texto embaixo da faixa.
+   */
+  leitura?: boolean;
 }
 
 /**
@@ -98,10 +103,10 @@ export function CartaoSessao(p: Props) {
           resumo={diaETipoDaSessao(s)}
           // 11/12: os totais em selos depois de "Segunda · Treino" (o mesmo desenho das Sessões e do Resumo da sessão).
           contagens={p.totais ? <LinhaDeContagens rotulo="Totais da sessão" contagens={contagensDaSessao(p.totais, p.semTrabalho)} /> : undefined}
-          selo={p.comProblema ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
+          selo={p.comProblema && !p.leitura ? { texto: 'Corrigir', tipo: 'perigo' } : undefined}
           // Com os botões de texto, no celular as ações descem para a linha de baixo em vez de apertar o título.
           acoesJuntas={largo}
-          acoes={
+          acoes={p.leitura ? undefined :
             <>
               <BotaoEditarSessao sessao={s} aberto={dadosAbertos} aoAlternar={() => setEscolhaDosDados(!dadosAbertos)} />
               {/* ⋯ e "Excluir sessão" andam juntos: no celular quem desce de linha é o "Editar sessão", não o "Excluir". */}
@@ -115,7 +120,11 @@ export function CartaoSessao(p: Props) {
   );
   const corpo = <>
       {p.resumo}
-      {dadosAbertos ? (
+      {p.leitura ? (
+        [s.cardio?.trim() ? `Cardio: ${s.cardio.trim()}` : null, s.observacao?.trim() || null].filter(Boolean).map((t) => (
+          <Texto key={t} style={estilos.leitura}>{t}</Texto>
+        ))
+      ) : dadosAbertos ? (
           <View style={[estilos.areaDosDados, { borderColor: cores.borda }]} nativeID={idDosDados(s.uid)}>
             <View style={[estilos.linhaSessao, largo ? null : estilos.coluna]}>
               <View style={largo ? estilos.nome : null}>
@@ -150,7 +159,7 @@ export function CartaoSessao(p: Props) {
           </View>
       ) : null}
       <View style={estilos.exercicios}>{p.children}</View>
-      {p.adicionarNoFim !== false && s.exercicios.length > 0 ? (
+      {!p.leitura && p.adicionarNoFim !== false && s.exercicios.length > 0 ? (
         <AdicionarProximoExercicio aoNovoExercicio={p.aoNovoExercicio} aoNovoCardio={p.aoNovoCardio} aoAbrirModelos={p.aoAbrirModelos} aoCriarGrupo={p.aoCriarGrupo} motivoSemGrupo={p.motivoSemGrupo} />
       ) : null}
       {menu ? <FolhaDeAcoes titulo={titulo} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
@@ -247,4 +256,5 @@ const estilos = StyleSheet.create({
   // A sessão fica com a sobra até a base da janela (11/12, editor vazio até a base): a "Monte esta sessão" cresce nela.
   cresce: { flexGrow: 1 },
   faixaSolta: { borderRadius: RAIO, overflow: 'hidden' },
+  leitura: { maxWidth: LARGURA_TEXTO_CORRIDO },
 });

@@ -4,6 +4,18 @@ import type { RegistroLocal } from '../offline/repositorioLocal';
 type Registro = Pick<RegistroLocal, 'planoVersaoId' | 'sessaoUid' | 'data' | 'concluida' | 'alteradoEm'>;
 
 /**
+ * Marca do "Descartar treino em andamento" (15/12, `docs/planos/descartar-treino-em-andamento-15-12.md`): guardada no mesmo
+ * depósito dos inícios (`lerIniciosDoTreino`), com o instante do descarte. O treino só volta a estar em andamento com
+ * atividade depois dela (série marcada ou "Começar treino"); as séries do servidor chegam com `alteradoEm` no começo do
+ * dia, então a volta da internet não o recria. As séries marcadas continuam registradas.
+ */
+export const chaveDoDescarteDoTreino = (planoVersaoId: string, sessaoUid: string, data: string) =>
+  `descartado|${planoVersaoId}|${sessaoUid}|${data}`;
+
+const descartadoAte = (inicios: Readonly<Record<string, string>> | undefined, versaoId: string, sessaoUid: string, data: string): string | null =>
+  inicios?.[chaveDoDescarteDoTreino(versaoId, sessaoUid, data)] ?? null;
+
+/**
  * Faixa "Treino em andamento" do Início do aluno (item 4 do `docs/planos/treino-do-aluno-lacunas-cbum.md`): a sessão do
  * plano em uso com ao menos uma série marcada hoje e ainda não concluída hoje. Desmarcar é o mesmo registro com
  * `concluida = false`, então não conta. Com duas sessões nessas condições vale a da série marcada por último.
@@ -15,6 +27,7 @@ export function treinoEmAndamento({
   registros,
   hoje,
   concluidaHoje,
+  inicios,
 }: {
   versaoId: string | null;
   sessoes: readonly Sessao[];
@@ -22,11 +35,15 @@ export function treinoEmAndamento({
   hoje: string;
   /** A sessão (pelo `uid`) já foi concluída hoje nesta versão? */
   concluidaHoje: (sessaoUid: string) => boolean;
+  /** Os inícios do aparelho, onde mora a marca do descarte (`chaveDoDescarteDoTreino`). */
+  inicios?: Readonly<Record<string, string>>;
 }): Sessao | null {
   if (!versaoId) return null;
   let escolhida: { sessao: Sessao; alteradoEm: string } | null = null;
   for (const r of registros) {
     if (!r.concluida || r.data !== hoje || r.planoVersaoId !== versaoId) continue;
+    const descarte = descartadoAte(inicios, versaoId, r.sessaoUid, r.data);
+    if (descarte && r.alteradoEm <= descarte) continue;
     if (escolhida && r.alteradoEm <= escolhida.alteradoEm) continue;
     const sessao = sessoes.find((s) => s.uid === r.sessaoUid);
     if (!sessao || concluidaHoje(sessao.uid)) continue;
@@ -91,6 +108,8 @@ export function treinoIniciado({ versaoId, sessoes, registros, inicios, hoje, co
     const sessao = sessoes.find((s) => s.uid === c.sessaoUid);
     if (!sessao || concluida(c.sessaoUid, c.data)) continue;
     const atividade = [c.inicio, c.ultimaSerieEm].filter((x): x is string => !!x).sort().at(-1) ?? '';
+    const descarte = descartadoAte(inicios, versaoId, c.sessaoUid, c.data);
+    if (descarte && atividade <= descarte) continue;
     if (escolhido && atividade <= escolhido.atividade) continue;
     escolhido = { sessao, data: c.data, inicio: c.inicio, ultimaSerieEm: c.ultimaSerieEm, atividade };
   }
