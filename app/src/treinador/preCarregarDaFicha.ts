@@ -3,9 +3,11 @@ import {
   fotosDoAluno, listarLesoes, pesosDoAluno, recordesDaSemanaDoAluno,
 } from '../api/rotas';
 import type { AbaDaFicha, BlocoDaFicha } from '../dominio/fichaDoAluno';
-import { preCarregar } from '../ui/cacheDaSessao';
+import { hojeIso } from '../dominio/formatos';
+import { buscarDaSessao, preCarregar } from '../ui/cacheDaSessao';
 import { VALIDADE_DA_FICHA } from './cacheDaFicha';
 import { consultaDaAgua } from './CartaoAgua';
+import { consultaDaMobilidadeFeita, consultaDoAcompanhamento, consultaDosTreinosPrevistos } from './CartaoFrequencia';
 import { chaveEBuscaDaEvolucaoDasRespostas } from './CartaoEvolucaoRespostas';
 import { consultaDosTreinosConcluidos } from './CartaoTreinosConcluidos';
 import { consultaDasTrocas } from './CartaoTrocasDeExercicio';
@@ -32,6 +34,21 @@ function porBloco(b: BlocoDaFicha, alunoId: string, pode: Pode): void {
     case 'fotos': preCarregar(`fotos:${alunoId}`, () => fotosDoAluno(alunoId), v); return;
     case 'anamnese': preCarregar(`anamneses:${alunoId}`, () => anamnesesDoAluno(alunoId), v); return;
     case 'lesoes': preCarregar(`lesoes:${alunoId}`, () => listarLesoes(alunoId), v); return;
+    case 'frequencia': {
+      // O acompanhamento (o Resumo já o tem) diz a pasta vigente; dela saem a mobilidade e os previstos, a cascata da aba.
+      const hoje = hojeIso();
+      const a = consultaDoAcompanhamento(alunoId, hoje, pode('REGISTRO_LER'));
+      buscarDaSessao(a.chave, a.buscar, v).then(({ pasta }) => {
+        if (!pasta) return;
+        if (pode('TREINO_LER')) {
+          const m = consultaDaMobilidadeFeita(alunoId, pasta.id, hoje);
+          preCarregar(m.chave, m.buscar, v);
+          const p = consultaDosTreinosPrevistos(alunoId, pasta.id);
+          preCarregar(p.chave, p.buscar, v);
+        }
+      }).catch(() => undefined);
+      return;
+    }
     case 'pastas':
       if (pode('ATUALIZACAO_LER')) {
         preCarregar(`atualizacoes-pastas:${alunoId}`, async () => {

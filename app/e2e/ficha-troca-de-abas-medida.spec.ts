@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { fixarHoje } from './aluno';
 import { abrirRota, ACESSO_TOTAL } from './sem-faixa-vazia/base';
-import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
+import { apiDaFicha, ID_DA_FICHA, NOME_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 
 /**
  * Medida da troca de abas da ficha do aluno (texto D, 14/12): por aba, o tempo do clique até a aba ficar completa (sem
@@ -75,6 +75,8 @@ test('medida da troca de abas da ficha', async ({ page }) => {
   for (const visita of [1, 2]) {
     for (const [rotulo] of ABAS) {
       if (visita === 1 && rotulo === 'Resumo') continue;
+      // `MEDIR_PAUSA=1`: quem lê a aba por 1,2 s antes de trocar (o pré-carregamento já teve tempo de terminar).
+      if (process.env.MEDIR_PAUSA) await page.waitForTimeout(1200);
       const t0 = Date.now();
       await page.getByRole('tab', { name: rotulo, exact: true }).click();
       // Visível: a aba já desenhada e sem esqueleto (o que a pessoa vê), mesmo com a revalidação ainda na rede.
@@ -111,6 +113,8 @@ test('a aba que volta aparece sem esqueleto e sem ir à rede, e na rolagem onde 
   await abrirRota(page, {
     arquivo: 'treinador/alunos/[id]', nome: 'volta', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=resumo`, preparar: fixarHoje, eu, pronta: /./, api: apiDaFicha(),
   }, { largura: 1280, altura: 700, nome: '1280' }, false);
+  // O pré-carregamento das outras abas (800 ms depois de abrir) termina antes de contar.
+  await page.waitForTimeout(1500);
   const aba = (nome: string) => page.getByRole('tab', { name: nome, exact: true });
   const semEsqueleto = () => expect.poll(() => page.evaluate(() => document.querySelectorAll('[role="progressbar"]:not([aria-valuenow])').length)).toBe(0);
   await aba('Acompanhamento').click();
@@ -131,4 +135,27 @@ test('a aba que volta aparece sem esqueleto e sem ir à rede, e na rolagem onde 
   await expect.poll(() => rolagemDaTela(page)).toBe(300);
   await page.waitForTimeout(500);
   expect(pedidos).toEqual([]);
+});
+
+test('chegar de novo à ficha (vindo de outra tela) mostra o guardado na hora e revalida na rede (texto D, 15/12)', async ({ page }) => {
+  const api = apiDaFicha();
+  await abrirRota(page, {
+    arquivo: 'treinador/alunos/[id]', nome: 'chegada', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=resumo`, preparar: fixarHoje, eu, pronta: /./,
+    api: { ...api, 'GET /alunos': { corpo: { itens: [{ id: ID_DA_FICHA, nome: NOME_DA_FICHA, ativo: true, temAcesso: true, planoAtivo: null, ultimoRegistro: null, atualizacao: null }], total: 1 } } },
+  }, { largura: 1280, altura: 700, nome: '1280' }, false);
+  await expect.poll(() => page.evaluate(() => document.querySelectorAll('[role="progressbar"]:not([aria-valuenow])').length)).toBe(0);
+  // Outra tela (o editor que publicou, a lista) e a volta depois de uns segundos: o cache ainda "valeria" pelos 15 s.
+  await page.getByRole('button', { name: 'Voltar para Alunos' }).first().click();
+  await expect(page).not.toHaveURL(new RegExp(ID_DA_FICHA));
+  // O relógio da página está parado (`fixarHoje`): 5 s depois, mais que o "recente" da chegada (3 s) e menos que a
+  // validade da ficha (15 s). Só a chegada faz o guardado ir à rede.
+  await page.clock.setFixedTime(new Date('2026-10-19T12:00:05-03:00'));
+  const pedidos: string[] = [];
+  page.on('request', (r) => { if (r.url().includes(`/api/alunos/${ID_DA_FICHA}`)) pedidos.push(new URL(r.url()).pathname); });
+  await page.getByRole('link', { name: new RegExp(NOME_DA_FICHA) }).first().click();
+  await expect(page).toHaveURL(new RegExp(ID_DA_FICHA));
+  await expect(page.getByRole('tab', { name: 'Resumo', exact: true })).toBeVisible();
+  // O que estava guardado aparece sem esqueleto; a ficha vai à rede de novo pelo aluno.
+  expect(await page.evaluate(() => document.querySelectorAll('[role="progressbar"]:not([aria-valuenow])').length)).toBe(0);
+  await expect.poll(() => pedidos.some((p) => p.endsWith(`/alunos/${ID_DA_FICHA}`))).toBe(true);
 });

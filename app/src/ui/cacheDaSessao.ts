@@ -103,6 +103,14 @@ export function esquecerDaSessao(chaveOuPrefixo: string): void {
   mudou();
 }
 
+/**
+ * Marca como vencidas (sem apagar) as chaves de `filtro` guardadas há mais de `maisVelhasQue` ms: quem lê ainda mostra o
+ * guardado na hora, mas a próxima leitura revalida na rede (chegar de novo a uma tela que outra mudou, 15/12).
+ */
+export function envelhecerDaSessao(filtro: (chave: string) => boolean, maisVelhasQue: number, agora = Date.now()): void {
+  for (const [c, g] of guardados) if (filtro(c) && agora - g.em > maisVelhasQue) g.em = 0;
+}
+
 /** Todas as chaves guardadas que começam com `prefixo` (as listas da pasta de qualquer geração). */
 export function chavesDaSessao(prefixo: string): string[] {
   return [...guardados.keys()].filter((c) => c.startsWith(prefixo));

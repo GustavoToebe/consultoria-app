@@ -51,7 +51,7 @@ import { ColunasMedidas } from '../../../aluno/inicio/ColunasMedidas';
 import { Tela } from '../../../ui/Tela';
 import { useRolagem } from '../../../ui/RolagemComTopo';
 import { esquecerDaSessao } from '../../../ui/cacheDaSessao';
-import { useCarregarDaFicha } from '../../../treinador/cacheDaFicha';
+import { envelhecerFichaAoChegar, useCarregarDaFicha } from '../../../treinador/cacheDaFicha';
 import { ORDEM_DO_PRE_CARREGAMENTO, preCarregarBlocosDaFicha } from '../../../treinador/preCarregarDaFicha';
 import { chaveDoAluno } from '../../../treinador/plano/cacheDosPlanos';
 import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
@@ -161,19 +161,22 @@ export default function FichaAluno() {
       depoisDeFecharAsFolhas(() => router.setParams({ aba: valor }));
     });
   };
-  // Texto D (15/12): com a aba aberta assentada, as outras vêm para o cache da ficha (Planos e Acompanhamento primeiro); a
-  // troca mostra na hora. A permissão e as abas de agora ficam numa ref: o efeito só recomeça ao trocar de aluno ou de aba.
-  const paraPreCarregar = useRef({ visiveis, contexto, pode });
-  useEffect(() => { paraPreCarregar.current = { visiveis, contexto, pode }; });
+  // Texto D (15/12): 800 ms depois de o aluno chegar, as outras abas vêm para o cache da ficha (Planos e Acompanhamento
+  // primeiro); a troca mostra na hora. Uma vez por aluno (trocar de aba rápido não adia); a aba e a permissão de agora ficam
+  // numa ref.
+  // Antes de os cartões lerem o cache (o inicializador roda no primeiro desenho, antes dos filhos): chegar à ficha revalida.
+  useState(() => { if (id) envelhecerFichaAoChegar(id); return null; });
+  const paraPreCarregar = useRef({ visiveis, contexto, pode, aba });
+  useEffect(() => { paraPreCarregar.current = { visiveis, contexto, pode, aba }; });
   const alunoCarregado = aluno?.id ?? null;
   useEffect(() => {
     if (!alunoCarregado) return;
     const relogio = setTimeout(() => {
-      const { visiveis: abas, contexto: ctx, pode: podeAgora } = paraPreCarregar.current;
-      for (const t of ORDEM_DO_PRE_CARREGAMENTO) if (t !== aba && abas.includes(t)) preCarregarBlocosDaFicha(blocosDaAba(t, ctx), alunoCarregado, podeAgora);
+      const { visiveis: abas, contexto: ctx, pode: podeAgora, aba: aberta } = paraPreCarregar.current;
+      for (const t of ORDEM_DO_PRE_CARREGAMENTO) if (t !== aberta && abas.includes(t)) preCarregarBlocosDaFicha(blocosDaAba(t, ctx), alunoCarregado, podeAgora);
     }, ESPERA_DO_PRE_CARREGAMENTO);
     return () => clearTimeout(relogio);
-  }, [alunoCarregado, aba]);
+  }, [alunoCarregado]);
   // `?gerarContrato=1` (ex.: vindo de Nova Contratação) abre a geração na aba Contratos e limpa o param do endereço.
   const [pedidoDeContrato, setPedidoDeContrato] = useState<{ vez: number; contratacaoId: string | null }>({ vez: 0, contratacaoId: null });
   useEffect(() => {
@@ -310,7 +313,8 @@ export default function FichaAluno() {
           <FotoDePerfilEditavel alunoId={aluno.id} alunoNome={aluno.nome} anonimizado={aluno.anonimizado} aoAnonimizado={recarregar}
             folhaAberta={folhaDaFoto} aoMudarFolha={setFolhaDaFoto} />
         ) : undefined}
-        abas={aluno ? <Abas abas={ABAS_DA_FICHA.filter((a) => visiveis.includes(a.valor))} ativa={aba} aoMudar={setAba} ativacao="manual" /> : undefined} />
+        abas={aluno ? <Abas abas={ABAS_DA_FICHA.filter((a) => visiveis.includes(a.valor))} ativa={aba} aoMudar={setAba} ativacao="manual"
+          aoApontar={(t) => { if (t !== aba) preCarregarBlocosDaFicha(blocosDaAba(t, contexto), aluno.id, pode); }} /> : undefined} />
       </View>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar}
         acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : null}
@@ -443,9 +447,17 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     posicoes.current.set(anterior.current, posicao());
     anterior.current = aba;
     const y = posicoes.current.get(aba) ?? 0;
-    // Depois do desenho da aba nova (a altura dela já com o que estava no cache).
-    const quadro = requestAnimationFrame(() => rolarPara(y));
-    return () => cancelAnimationFrame(quadro);
+    // A aba nova ainda assenta as colunas depois do primeiro desenho (a altura cresce): tenta de novo até chegar à posição,
+    // por no máximo 1 s, e para assim que chega (depois disso a rolagem é de quem usa).
+    let tentativas = 0;
+    let relogio: ReturnType<typeof setTimeout> | undefined;
+    const tentar = () => {
+      rolarPara(y);
+      tentativas += 1;
+      if (Math.abs(posicao() - y) > 2 && tentativas < 20) relogio = setTimeout(tentar, 50);
+    };
+    const quadro = requestAnimationFrame(tentar);
+    return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
   }, [aba, posicao, rolarPara]);
   return null;
 }
