@@ -239,10 +239,10 @@ function Leitura({ aluno, padrao, metaPadrao, questionario, aoAlterar, editando,
   // (as chaves não mudam). Sem `colunas` (a faixa compacta), uma coluna só: 1, 2, 3 e 4, na ordem do celular.
   if (!colunas) return <View style={estilos.numaColuna}>{SECOES_DOS_DADOS.map((s) => <Fragment key={s}>{secoes[s]?.()}</Fragment>)}</View>;
   return (
-    // Leitura (texto B, 14/12; decisão de 15/12): as colunas acabam juntas sem esticar cartão com área vazia por dentro: com
-    // dois cartões ou mais, a sobra vai para os vãos entre eles (`espalhar`); só o cartão sozinho na coluna estica. Na edição,
+    // Leitura (15/12, pedido do Gustavo): o vão entre os cartões é sempre o mesmo e, com dois cartões ou mais, a diferença
+    // de altura fica no fim da coluna mais curta (nada espalhado nos vãos); só o cartão sozinho na coluna estica. Na edição,
     // o de antes (o último estica).
-    <ColunasDaFicha espalhar={!editando} colunas={colunas.map((c) => {
+    <ColunasDaFicha colunas={colunas.map((c) => {
       const visiveis = c.secoes.filter((s) => secoes[s]);
       const estica = editando ? pecaQueEstica(c.arranjo, editando, (s) => secoes[s] !== null)
         : visiveis.length === 1 && c.blocos.length === 0 ? visiveis[0] : null;

@@ -1,12 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { CELULA_DO_TAMANHO, colunasDasSecoes } from '../dominio/arranjoDasPreferencias';
+import { CELULA_DO_TAMANHO, colunasDasSecoes, pecasPorColuna } from '../dominio/arranjoDasPreferencias';
 import { mesmaCor } from '../dominio/corDaTag';
-import { colunasMedidas } from '../dominio/colunasMedidas';
 import { colunasSemBuraco } from '../dominio/colunasSemBuraco';
 import { avisoDeMarcaPertoDeStatus } from '../dominio/paletas';
-import { pesosMedidos, type MedidaDaPeca } from '../dominio/pesosMedidos';
 import type { ModoDoEditor, Preferencias, TamanhoTexto } from '../dominio/preferencias';
 import { fatorDoTexto } from '../dominio/preferencias';
 import { SecaoInstalarApp, useTemSecaoInstalarApp } from '../pwa/CartaoInstalarPwa';
@@ -41,9 +39,6 @@ const TAMANHOS: { valor: TamanhoTexto; rotulo: string }[] = [
 const VAO = espaco(2);
 /** Teto de colunas pela faixa da `Tela` (4.10): 1 no celular, 2 na normal, 3 na larga e na ultralarga. */
 const TETO_DE_COLUNAS: Record<FaixaDeLargura, number> = { compacta: 1, normal: 2, larga: 3, ultralarga: 3 };
-/** Tempo sem mudar de altura para a medida decidir as colunas (a seção e as grades se medem e se rearranjam por dentro). */
-const ESTAVEL_MS = 150;
-
 /** As variações em Escuras e Claras, na ordem e com os nomes dos grupos da Marca; Escuro e Claro já estão na grade de cima. */
 const VARIACOES_DE_TOM = (['ESCURO', 'CLARO'] as const).map((modo) => ({
   grupo: modo === 'ESCURO' ? 'Escuras' : 'Claras',
@@ -78,16 +73,16 @@ interface Secao {
  * plataforma some, e a seção vazia também. `duasColunas` (Ajustes do treinador): as seções em colunas flex, 1 a 3
  * (`dominio/arranjoDasPreferencias`: cada coluna com até ~800, teto pela faixa da `Tela`), que crescem até encher a área (sem
  * teto próprio; só a "Largura do conteúdo" Limitada segura em 1800); sem ela (a folha do aluno), uma coluna. As peças vão
- * para as colunas pela altura MEDIDA (`dominio/pesosMedidos`), na divisão de menor diferença entre as colunas
- * (`dominio/colunasMedidas`, a do Início do aluno; 15/12), decidida ao abrir, ao mudar a largura e quando uma peça vazia ganha conteúdo. A
- * diferença que sobra vai para os vãos entre os cartões da coluna mais curta (`space-between`), e não para dentro de um
- * cartão esticado (15/12: o cartão esticado ficava com área vazia dentro); as colunas terminam juntas. O controle de cada linha encosta na borda direita do cartão
+ * para as colunas pela ordem FIXA da faixa (`ORDEM_POR_COLUNAS`, 15/12: 3, 2 ou 1 coluna), nunca pela altura medida: nada
+ * muda de coluna sem a largura mudar de faixa, o vão entre os cartões é sempre o `VAO` e a coluna mais curta termina antes
+ * (a diferença fica no fim dela, nunca espalhada entre os cartões nem num cartão esticado). O controle de cada linha encosta na borda direita do cartão
  * (09/12: saiu o teto de 760 da linha). "Restaurar padrão" é a
  * `RestaurarPreferencias`, que cada tela põe no próprio cabeçalho. `comTitulo` mostra o título "Preferências".
- * `cartoes` (Ajustes do treinador, 28/11): cartões de quem usa a tela que entram nas colunas depois das seções, cada um na
- * mais baixa (nenhum cartão na largura toda); só entra o que vai aparecer, porque uma peça vazia deixa um vão.
+ * `cartoes` (Ajustes do treinador, 28/11): cartões de quem usa a tela que entram nas colunas depois das seções, no lugar da
+ * ordem fixa (nenhum cartão na largura toda); os que carregam depois (o
+ * "Avisos no celular") ficam no fim da coluna e chegam sem mover nada.
  * `extras` (a folha do aluno): cartões depois das colunas, que podem sumir sozinhos (os do aparelho somem na web).
- * Cada peça leva o testID `preferencias-<chave>` (o e2e mede o fim das colunas, `e2e/alturasDeColunas`).
+ * Cada peça leva o testID `preferencias-<chave>` (o e2e mede as colunas e os vãos, `e2e/layoutEstavel`).
  */
 export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duasColunas = false }: {
   comTitulo?: boolean;
@@ -116,9 +111,7 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   const celulaDaVariacao = Math.ceil(CELULA_DA_VARIACAO * fatorTexto);
   // Escuras e Claras com a mesma cara (11/12): em coluna só quando todos os grupos ficam com mais de uma opção na linha.
   const variacoesEmColuna = VARIACOES_DE_TOM.every(({ codigos }) => colunasSemBuraco(codigos.length, larguraDasVariacoes, celulaDaVariacao, espaco(1)) > 1);
-  const [medidas, setMedidas] = useState<Readonly<Record<string, MedidaDaPeca>>>({});
   const temInstalar = useTemSecaoInstalarApp();
-  const [pesosFixos, setPesosFixos] = useState<{ assinatura: string; pesos: Record<string, number> } | null>(null);
 
   const secoes: Secao[] = [
     {
@@ -314,34 +307,11 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
   ];
   const visiveis = secoes.map((s) => ({ ...s, linhas: s.linhas.filter(Boolean) })).filter((s) => s.conteudo || s.linhas.length > 0);
   const todas = [
-    ...visiveis.map((s) => ({ chave: s.chave, conteudo: s.conteudo ?? <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} estica /> })),
+    ...visiveis.map((s) => ({ chave: s.chave, conteudo: s.conteudo ?? <SecaoDeConfiguracao titulo={s.titulo} linhas={s.linhas} /> })),
     ...cartoes,
   ];
-  const chaves = todas.map((p) => p.chave).join(',');
-  const assinaturaFixa = pesosFixos?.assinatura;
-  // A distribuição vale para a largura e as peças com conteúdo; altura nova de peça já posta não a refaz. Só decide com as
-  // medidas paradas por `ESTAVEL_MS`, para não congelar a altura de um quadro intermediário.
-  // O "Instalar o app" chega depois (o `beforeinstallprompt` do navegador): o cartão do Navegador cresce sem ser uma peça
-  // nova, então ele também entra na assinatura e refaz a divisão.
-  useEffect(() => {
-    const lidos = lerPesos(chaves, medidas, temInstalar);
-    if (!lidos || lidos.assinatura === assinaturaFixa) return;
-    const relogio = setTimeout(() => setPesosFixos(lidos), ESTAVEL_MS);
-    return () => clearTimeout(relogio);
-  }, [chaves, medidas, assinaturaFixa, temInstalar]);
-  const medir = (chave: string) => (evento: LayoutChangeEvent) => {
-    const { width, height } = evento.nativeEvent.layout;
-    setMedidas((atual) => (atual[chave]?.largura === width && atual[chave]?.altura === height ? atual : { ...atual, [chave]: { largura: width, altura: height } }));
-  };
   const colunas = duasColunas && largura > 0 ? colunasDasSecoes(largura, VAO, TETO_DE_COLUNAS[faixa], todas.length) : 1;
-  // Antes da primeira medida qualquer peso serve (a linha está invisível); peça nova sem medida pesa 0.
-  const pesos = todas.map((p) => (pesosFixos ? (pesosFixos.pesos[p.chave] ?? 0) : 1));
-  // A divisão de menor diferença entre as colunas (15/12; antes, cada peça na coluna mais baixa, que deixava colunas bem
-  // desiguais e o último cartão esticado com área vazia dentro). O peso já leva o vão, por isso o vão aqui é 0.
-  // Em três colunas, "Navegador e app" fica na do meio, embaixo de Leitura (pedido de 15/12); o resto se divide em volta.
-  const noMeio = (chave: string) => (colunas === 3 && (chave === 'leitura' || chave === 'navegador') ? { coluna: 1 } : undefined);
-  const coluna = colunasMedidas(pesos, colunas, 0, todas.map((p) => noMeio(p.chave)));
-  const grupos = Array.from({ length: colunas }, (_, k) => todas.map((p, i) => ({ ...p, i })).filter(({ i }) => coluna[i] === k));
+  const grupos = pecasPorColuna(todas.map((p) => p.chave), colunas).map((col) => col.map((c) => todas.find((p) => p.chave === c)!));
 
   return (
     <View style={estilos.coluna}>
@@ -352,15 +322,14 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
         </View>
       ) : null}
       {/*
-        Colunas flex (09/12; antes, alvenaria posicionada): as peças na divisão de menor diferença pela altura medida e as
-        colunas terminam juntas (a sobra nos vãos). Invisível só até a primeira decisão (ao abrir, em colunas); ao mudar a largura, as colunas de
-        antes ficam até a nova. A ordem do Tab é a das colunas, a mesma da leitura.
+        Colunas flex com a ordem fixa da faixa (15/12): o vão entre os cartões é sempre o `VAO` e a coluna mais curta termina
+        antes (nenhum cartão esticado, nenhuma sobra espalhada). A ordem do Tab é a das colunas, a mesma da leitura.
       */}
-      <View onLayout={aoMedir} style={[estilos.linhaDasColunas, duasColunas && TETO_DE_COLUNAS[faixa] > 1 && !pesosFixos ? estilos.invisivel : null]}>
+      <View onLayout={aoMedir} style={estilos.linhaDasColunas} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
         {grupos.map((grupo, k) => (
-          <View key={k} style={[estilos.colunaDasPecas, colunas > 1 ? estilos.repartirSobra : null]}>
+          <View key={k} style={estilos.colunaDasPecas}>
             {grupo.map((p) => (
-              <View key={p.chave} testID={`preferencias-${p.chave}`} onLayout={medir(p.chave)}>
+              <View key={p.chave} testID={`preferencias-${p.chave}`}>
                 {p.conteudo}
               </View>
             ))}
@@ -371,12 +340,6 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
       {extras}
     </View>
   );
-}
-
-/** `pesosMedidos` com o "Instalar o app" na assinatura (ele chega depois e faz o cartão do Navegador crescer). */
-function lerPesos(chaves: string, medidas: Readonly<Record<string, MedidaDaPeca>>, temInstalar: boolean) {
-  const lidos = pesosMedidos(chaves.split(','), medidas, VAO);
-  return lidos ? { ...lidos, assinatura: `${lidos.assinatura}|${temInstalar ? 'instalar' : ''}` } : null;
 }
 
 /**
@@ -520,12 +483,10 @@ function AmostraDaAcao({ cor }: { cor: string }) {
 
 const estilos = StyleSheet.create({
   coluna: { gap: espaco(3) },
-  linhaDasColunas: { flexDirection: 'row', alignItems: 'stretch', gap: VAO },
+  // `flex-start`: cada coluna tem a altura dos seus cartões (a diferença fica no fim da mais curta).
+  linhaDasColunas: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO },
   colunaDasPecas: { flex: 1, minWidth: 0, gap: VAO },
-  // A sobra da coluna mais curta nos vãos entre os cartões (o `gap` é o mínimo), nunca dentro de um cartão.
-  repartirSobra: { justifyContent: 'space-between' },
   previaNoSeletor: { gap: espaco(1) },
-  invisivel: { opacity: 0 },
   cabecaPreferencias: { gap: 2, marginTop: espaco(1) },
   tema: { gap: espaco(2) },
   // Entre os grupos o dobro do vão entre as opções (8): Escuras e Claras se leem como dois blocos.

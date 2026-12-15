@@ -16,6 +16,10 @@ import type { Page } from '@playwright/test';
  * - Coluna que gruda ao rolar (`position: sticky` nela ou num invólucro até 3 níveis abaixo, mais baixa que a janela: índice
  *   "Nesta página", prévia fixa dos editores) fica de fora: ela acompanha a rolagem até a base do contêiner, então nunca
  *   deixa faixa vazia na tela; medida com a página no topo, pareceria acabar cedo.
+ * - Contêiner marcado `data-colunas-livres` (15/12, regra do Gustavo: "a diferença de altura entre as colunas fica no fim da
+ *   coluna, nunca espalhada entre os cartões") fica de fora: colunas de cartões com o vão fixo (Aparência e preferências,
+ *   Marca, Contato, ficha do aluno) podem acabar em alturas diferentes. O que se cobra delas é o vão padrão entre os cartões
+ *   e a estabilidade (`e2e/layoutEstavel.ts`, `layout-estavel.spec.ts`), não que terminem juntas.
  */
 export const SOBRA_MAXIMA_NA_BASE = 24;
 /** Contêiner que conta: pelo menos esta largura e esta altura (abaixo disso é linha de controles, não colunas). */
@@ -99,7 +103,7 @@ export async function medirColunasQueAcabamCedo(page: Page, raiz?: string): Prom
       const estilo = getComputedStyle(el);
       if (escondido(estilo)) return;
       const r = el.getBoundingClientRect();
-      if (r.width >= conteinerMinimo.largura && r.height >= conteinerMinimo.altura) {
+      if (r.width >= conteinerMinimo.largura && r.height >= conteinerMinimo.altura && !el.hasAttribute('data-colunas-livres')) {
         const filhos = (Array.from(el.children) as HTMLElement[]).filter((f) => {
           const ef = getComputedStyle(f);
           const rf = f.getBoundingClientRect();

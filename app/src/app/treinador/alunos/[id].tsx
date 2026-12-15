@@ -248,7 +248,8 @@ export default function FichaAluno() {
     const pilhas = aba === 'evolucao' ? (evolucaoEmDuasPilhas(lista, largura, espaco(3)) ? lista : null)
       : aba === 'acompanhamento' ? acompanhamentoEmDuasPilhas(lista, largura, espaco(3)) : null;
     // Texto B (14/12): alvenaria pela altura medida (`ColunasMedidas`): a distribuição é a que deixa as duas colunas terminarem
-    // mais perto, e só essa sobra estica o último cartão da mais curta (`ateABase`). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
+    // mais perto, congelada por largura; só o cartão sozinho numa coluna estica (`ateABase`) e, com dois ou mais, a diferença fica
+    // no fim da coluna (15/12). O 1º bloco abre a pilha da esquerda (Frequência no topo, 11/12). Mudar de coluna
     // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
     if (pilhas) {
       return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}

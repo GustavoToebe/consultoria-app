@@ -1,4 +1,4 @@
-import { CELULA_IDEAL, CELULA_MINIMA, colunasDasSecoes } from './arranjoDasPreferencias';
+import { CELULA_IDEAL, CELULA_MINIMA, colunasDasSecoes, pecasPorColuna } from './arranjoDasPreferencias';
 
 const VAO = 24;
 
@@ -23,5 +23,19 @@ describe('colunasDasSecoes (Aparência e preferências)', () => {
       if (n > 1) expect(celula).toBeGreaterThanOrEqual(CELULA_MINIMA);
       if (n < 3) expect(celula).toBeLessThanOrEqual(CELULA_IDEAL + 1);
     }
+  });
+});
+
+describe('pecasPorColuna (ordem fixa por faixa, 15/12)', () => {
+  const TODAS = ['tema', 'leitura', 'navegador', 'layout', 'treino', 'avisos'];
+  it('três, duas e uma coluna na ordem fixa', () => {
+    expect(pecasPorColuna(TODAS, 3)).toEqual([['tema'], ['leitura', 'navegador'], ['layout', 'treino', 'avisos']]);
+    expect(pecasPorColuna(TODAS, 2)).toEqual([['tema', 'layout', 'avisos'], ['leitura', 'navegador', 'treino']]);
+    expect(pecasPorColuna(TODAS, 1)).toEqual([TODAS]);
+  });
+  it('peça ausente sai do lugar sem mover as outras; peça desconhecida vai para o fim da última coluna', () => {
+    const semAvisos = TODAS.filter((c) => c !== 'avisos');
+    expect(pecasPorColuna(semAvisos, 2)).toEqual([['tema', 'layout'], ['leitura', 'navegador', 'treino']]);
+    expect(pecasPorColuna([...TODAS, 'novo'], 3)[2]).toEqual(['layout', 'treino', 'avisos', 'novo']);
   });
 });
