@@ -126,10 +126,12 @@ export const ROTAS_A: RotaDoPainel[] = [
     // Gustavo, 11/12: as margens dos dois lados do grupo de leitura centrado (artigo + "Nesta página") ficam por decisão.
     excecao: 'texto corrido de leitura (teto de ~760 px do docs/design-e-front.md): o artigo e o "Nesta página" ficam centrados entre o índice e as perguntas, com a sobra em margens iguais dos dois lados', soASobra: true },
   // Novidades (fixtures fictícias do build do e2e): a lista com uma já vista, um item aberto (vídeo ao lado) e a janela de entrada.
-  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta',
+    excecao: 'texto corrido de leitura: página de leitura como os Termos, filtros (240) | linha do tempo (até 760) | "Neste mês" (240) num bloco centralizado de no máximo 1300 px; a sobra fica dos dois lados', soASobra: true },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios',
+    excecao: 'texto corrido de leitura: página de leitura como os Termos, filtros (240) | linha do tempo (até 760) | "Neste mês" (240) num bloco centralizado de no máximo 1300 px; a sobra fica dos dois lados', soASobra: true },
   { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
-    pronta: (page) => page.getByRole('dialog', { name: 'Novidades' }).getByText('Agenda fictícia com lembretes') },
+    pronta: (page) => page.getByRole('dialog', { name: 'O que há de novo' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,
     excecao: 'texto corrido de leitura: um documento por vez (abas) numa coluna de até 720 px, com índice e notas ao lado, num bloco centralizado de no máximo 1400 px; a sobra fica dos dois lados', soASobra: true },
 ];
