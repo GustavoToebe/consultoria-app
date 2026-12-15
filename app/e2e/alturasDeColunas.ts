@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
+import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
+
 /**
  * Colunas empilhadas sem buraco (auditoria de 27/11, Início e Dieta do aluno no computador): mede as peças posicionadas
  * pelas `ColunasMedidas` (testID `<prefixo>-<chave>`), agrupa pela borda esquerda (cada grupo é uma coluna) e devolve o fim
@@ -54,27 +56,5 @@ export async function conferirAlturasDeColunas(page: Page, o: { prefixo: string;
   return colunas;
 }
 
-/**
- * Maior vazio embaixo do conteúdo dentro de um cartão (`ui/Cartao`, testID "cartao") da região: borda de baixo do cartão
- * menos o fim do último texto, ícone ou controle dele. O recuo do cartão (~16 a 24) entra na conta; um cartão esticado
- * para acompanhar o vizinho (o "Lanche da tarde" de 27/11, ~110 px) passa muito disso.
- */
-export async function maiorVazioDentroDosCartoes(page: Page, prefixo: string): Promise<{ vazio: number; cartao: string }> {
-  return page.evaluate((p) => {
-    const cartoes = [...document.querySelectorAll<HTMLElement>(`[data-testid^="${p}-"] [data-testid="cartao"]`)];
-    let pior = { vazio: 0, cartao: '' };
-    for (const cartao of cartoes) {
-      const caixa = cartao.getBoundingClientRect();
-      if (caixa.height < 1) continue;
-      let fim = caixa.top;
-      const folhas = [...cartao.querySelectorAll<Element>('*')].filter((el) => el.tagName.toLowerCase() === 'svg' || (el.children.length === 0 && !el.closest('svg')));
-      for (const el of folhas) {
-        const r = el.getBoundingClientRect();
-        if (r.height > 0 && r.width > 0) fim = Math.max(fim, r.bottom);
-      }
-      const vazio = caixa.bottom - fim;
-      if (vazio > pior.vazio) pior = { vazio, cartao: (cartao.textContent ?? '').slice(0, 40) };
-    }
-    return pior;
-  }, prefixo);
-}
+/** Maior vazio dentro dos cartões das peças `<prefixo>-*` (a medida e o limite moram em `sem-faixa-vazia/vazio-nos-cartoes.ts`). */
+export const maiorVazioDentroDosCartoes = (page: Page, prefixo: string) => maiorVazioNosCartoes(page, `[data-testid^="${prefixo}-"] [data-testid="cartao"]`);

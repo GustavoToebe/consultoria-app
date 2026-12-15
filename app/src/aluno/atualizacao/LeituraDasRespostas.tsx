@@ -137,7 +137,7 @@ function LinhaLida({ p, valor, lida }: { p: PerguntaAtualizacao; valor: Resposta
 }
 
 /** Até 6 dias, chips neutros "Dia 1 · 8" que quebram linha; com 7 ou mais, uma tabelinha de uma linha que rola dentro do cartão. */
-function NotasPorDia({ dias }: { dias: { dia: number; nota: string }[] }) {
+export function NotasPorDia({ dias }: { dias: { dia: number; nota: string }[] }) {
   const { cores } = useTema();
   const nota = (n: string) => <Texto style={estilos.notaDoDia} cor={n === '—' ? cores.textoSuave : undefined}>{n}</Texto>;
   if (notasPorDiaEmTabela(dias.length)) {
@@ -156,7 +156,7 @@ function NotasPorDia({ dias }: { dias: { dia: number; nota: string }[] }) {
 }
 
 /** GRADE: uma linha por item, com a coluna escolhida à direita (ou "—"). */
-function GradeLida({ linhas }: { linhas: { id: string; linha: string; resposta: string }[] }) {
+export function GradeLida({ linhas }: { linhas: { id: string; linha: string; resposta: string }[] }) {
   const { cores } = useTema();
   return <View style={[estilos.grade, { borderColor: cores.divisor }]}>
     {linhas.map((l, i) => <View key={l.id} style={[estilos.itemDaGrade, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>

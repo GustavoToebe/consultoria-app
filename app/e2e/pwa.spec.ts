@@ -149,9 +149,9 @@ test('Instalação em 1 clique e theme-color em Aparência e preferências', asy
     window.dispatchEvent(ev);
   });
 
-  const cartao = page.getByTestId('cartao-instalar-pwa');
+  // 15/12: em Aparência e preferências o "Instalar o app" é uma seção do cartão "Navegador e app" (`SecaoInstalarApp`).
+  const cartao = page.getByTestId('secao-instalar-app');
   await expect(cartao).toBeVisible();
-  // Lote 1B (14/12): o cartão virou "Instalar o app" com o botão "Instalar app" (`pwa/CartaoInstalarPwa`).
   await expect(cartao.getByText('Instalar o app', { exact: true })).toBeVisible();
   const botaoInstalar = cartao.getByRole('button', { name: 'Instalar app' });
   await expect(botaoInstalar).toBeVisible();
@@ -164,7 +164,9 @@ test('Instalação em 1 clique e theme-color em Aparência e preferências', asy
 
   await botaoInstalar.click();
   await expect.poll(() => page.evaluate(() => (window as Window & { __pwaPromptChamado?: boolean }).__pwaPromptChamado)).toBe(true);
-  await expect(cartao).toHaveCount(0);
+  // Aceito: a seção fica, com "App instalado neste aparelho" no lugar do botão.
+  await expect(cartao.getByText('App instalado neste aparelho', { exact: true })).toBeVisible();
+  await expect(botaoInstalar).toHaveCount(0);
 
   expect(errosDaPagina).toEqual([]);
 });

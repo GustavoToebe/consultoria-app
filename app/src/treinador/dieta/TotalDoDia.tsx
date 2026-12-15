@@ -1,16 +1,17 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Info, TriangleAlert } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Refeicao } from '../../api/tipos';
-import { algumValorParcial, descricaoDoTotalDoDia, type ItemSemValor, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
+import { algumValorParcial, descricaoDoTotalDoDia, type ItemSemValor, linksDoAviso, textoItensSemValor, totalDoDia } from '../../dominio/dieta';
 import { colunasDaGradeDeIndicadores, VAO_DA_GRADE } from '../../dominio/gradeDeIndicadores';
 import { useTema } from '../../tema/TemaProvider';
-import { espaco, fontes, PALETA_DA_FIBRA } from '../../tema/tokens';
-import { Botao } from '../../ui/Botao';
+import { ALVO_TOQUE, espaco, fontes, PALETA_DA_FIBRA } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { Alerta } from '../../ui/Estados';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { useRolagem } from '../../ui/RolagemComTopo';
+import { sobre } from '../../ui/sobre';
 import { fundoPintado, superficiePintada } from '../../ui/superficiePintada';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
@@ -29,15 +30,18 @@ const MINIMO_DO_CARTAO = 150;
  * todos com a mesma altura); sem espaço (celular, a coluna fixa de 400 px do editor), 2 + 2 + 1, a Fibra sozinha na linha
  * de baixo, e o número menor. Kcal neutra; P, C, G e Fibra pintados na cor do macro (`ui/superficiePintada`; o número segue
  * neutro). "—" sem unidade quando nenhum item tem o valor (nunca zero). Embaixo, o "Por refeição" e o aviso âmbar dos
- * itens sem valor com "Mostrar o primeiro". Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título).
+ * itens sem valor, com um link para cada ("Frutas · Lanche da manhã", até 5 e "e mais N"; 14/12), na largura do conteúdo.
+ * As notas de parcial ficam no ⓘ ao lado do título. Com variações, soma as `refeicoes` da variação aberta (`rotulo` no título).
  */
-export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, acoes }: {
+export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, aoIrAoItem, acoes }: {
   refeicoes: Refeicao[]; rotulo?: string | null; semValor: ItemSemValor[]; aoAbrirRefeicao: (uid: string) => void;
+  /** Link do aviso: abre o item sem valor (sem ele, leitura, os itens ficam só listados). */
+  aoIrAoItem?: (refeicaoUid: string, itemUid: string) => void;
   /** À direita do título: o botão de recolher a 3ª coluna (10/12). */
   acoes?: ReactNode;
 }) {
   const { rolarAte } = useRolagem();
-  const { fatorTexto } = useTema();
+  const { fatorTexto, cores } = useTema();
   // A mesma conta da grade (mesma largura, mesmo mínimo): só para o número ficar menor quando os cinco não cabem numa linha.
   const { largura, aoMedir } = useFaixaDeLargura();
   const umaLinha = largura > 0 && colunasDaGradeDeIndicadores(largura, CARTOES, { minimo: MINIMO_DO_CARTAO, vao: VAO_DA_GRADE, fatorTexto }) === CARTOES;
@@ -45,10 +49,38 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, acoes
   const parcial = fibraParcial(t);
   const nota = (m: keyof typeof t.parcial) => (t.parcial[m] ? 'parcial' : undefined);
   const lido = (m: keyof typeof t.parcial) => (t.parcial[m] ? ', parcial' : '');
-  const primeiro = semValor[0];
+  const { links, mais } = linksDoAviso(semValor);
+  // As notas de parcial (antes duas linhas soltas embaixo dos cartões) viram a lista do ⓘ do título (14/12). O ⓘ abre a
+  // lista logo abaixo do título, no fluxo: um balão por cima ficaria embaixo da descrição e dos cartões (cada `View` da web
+  // é um contexto de empilhamento, e a linha do título do `Cartao` não sobe de camada).
+  const [notasAbertas, setNotasAbertas] = useState(false);
+  const notas = [
+    algumValorParcial(t) ? { texto: `Valores parciais: ${AJUDA_DO_TOTAL_PARCIAL.toLowerCase()}`, fibra: false } : null,
+    parcial ? { texto: `Fibra parcial: ${AJUDA_DA_FIBRA_PARCIAL.toLowerCase()}`, fibra: true } : null,
+  ].filter((n): n is { texto: string; fibra: boolean } => n !== null);
+  const dica = notas.length ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Sobre o total parcial" aria-expanded={notasAbertas}
+      accessibilityState={{ expanded: notasAbertas }} onPress={() => setNotasAbertas((a) => !a)} style={estilos.alvoDaDica}>
+      {(estado) => (
+        <View style={[estilos.desenhoDaDica, { backgroundColor: sobre(estado) || notasAbertas ? cores.sobre : 'transparent' }]}>
+          <Info size={18} color={notasAbertas ? cores.texto : cores.textoSuave} strokeWidth={2} />
+        </View>
+      )}
+    </Pressable>
+  ) : undefined;
   return (
-    <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)} acoes={acoes}>
+    <Cartao faixa titulo={rotulo ? `Total do dia · ${rotulo.trim() || 'Variação sem nome'}` : 'Total do dia'} descricao={descricaoDoTotalDoDia(refeicoes)} acoes={acoes} aoLadoDoTitulo={dica}>
       <View style={estilos.corpo}>
+        {notasAbertas && notas.length ? (
+          <View role="list" testID="notas-do-total" style={estilos.notas}>
+            {notas.map((n) => (
+              <View role="listitem" key={n.texto} style={estilos.nota}>
+                <View style={estilos.iconeDaNota} aria-hidden>{n.fibra ? <MarcaDoMacro cor="FIBRA" /> : <TriangleAlert size={14} color={cores.atencao} strokeWidth={2.25} />}</View>
+                <Texto variante="pequeno" style={estilos.flexivel}>{n.texto}</Texto>
+              </View>
+            ))}
+          </View>
+        ) : null}
         <View style={estilos.totais}>
           <View role="list" onLayout={aoMedir} testID="cartoes-do-total">
             <GradeDeIndicadores minimo={MINIMO_DO_CARTAO}>
@@ -63,20 +95,30 @@ export function TotalDoDia({ refeicoes, rotulo, semValor, aoAbrirRefeicao, acoes
                 acessivel={`Fibra: ${gramasNaTela(t.fibra)}${parcial ? ', parcial' : ''}`} />
             </GradeDeIndicadores>
           </View>
-          {algumValorParcial(t) ? <Texto variante="pequeno" cor="suave">{`Valores parciais: ${AJUDA_DO_TOTAL_PARCIAL.toLowerCase()}`}</Texto> : null}
-          {parcial ? <Texto variante="pequeno" cor="suave">{`Fibra parcial: ${AJUDA_DA_FIBRA_PARCIAL.toLowerCase()}`}</Texto> : null}
         </View>
         {/* Com uma refeição só o "Por refeição" não aparece (uma barra cheia não diz nada). */}
         <PorRefeicao refeicoes={refeicoes} aoEscolher={(uid) => { aoAbrirRefeicao(uid); rolarAte([uid]); }} />
       </View>
-      {primeiro ? (
-        // Aviso, não erro: o total não soma esses itens (nada é inventado), e publicar não trava por isso.
-        <Alerta tom="atencao" titulo={textoItensSemValor(semValor.length)}>
-          <View style={estilos.acaoDoAviso}>
-            <Botao rotulo="Mostrar o primeiro" rotuloAcessivel={`Mostrar o primeiro item sem valor: ${primeiro.nome || 'sem nome'}`} tipo="fantasma"
-              aoTocar={() => { aoAbrirRefeicao(primeiro.refeicaoUid); rolarAte([primeiro.refeicaoUid]); }} />
-          </View>
-        </Alerta>
+      {links.length ? (
+        // Aviso, não erro: o total não soma esses itens (nada é inventado), e publicar não trava por isso. Na largura do
+        // conteúdo (regra "sem faixa vazia"); cada link abre o item, com o foco em "Trocar alimento".
+        <View testID="aviso-sem-valor" style={estilos.aviso}>
+          <Alerta tom="atencao" titulo={textoItensSemValor(semValor.length)}>
+            <View role="list" style={estilos.links}>
+              {links.map((l) => (
+                <View role="listitem" key={l.itemUid}>
+                  {aoIrAoItem ? (
+                    <Pressable accessibilityRole="link" accessibilityLabel={`Mostrar ${l.texto}`} style={estilos.link}
+                      onPress={() => { aoIrAoItem(l.refeicaoUid, l.itemUid); if (Platform.OS !== 'web') rolarAte([l.refeicaoUid]); }}>
+                      {(estado) => <Texto style={[estilos.textoDoLink, { color: cores.texto, textDecorationLine: sobre(estado) ? 'none' : 'underline' }]}>{l.texto}</Texto>}
+                    </Pressable>
+                  ) : <Texto style={estilos.link}>{l.texto}</Texto>}
+                </View>
+              ))}
+              {mais ? <View role="listitem" style={estilos.link}><Texto cor="suave">{`e mais ${mais}`}</Texto></View> : null}
+            </View>
+          </Alerta>
+        </View>
       ) : null}
     </Cartao>
   );
@@ -125,5 +167,14 @@ const estilos = StyleSheet.create({
   linhaDoValor: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: espaco(0.5) },
   numero: { fontFamily: fontes.semi, fontSize: 22, lineHeight: 28 },
   numeroGrande: { fontFamily: fontes.semi, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
-  acaoDoAviso: { alignItems: 'flex-start', marginLeft: -espaco(1) },
+  // O aviso na largura do que tem dentro (nunca a faixa âmbar esticada até a borda); os links em linhas que quebram.
+  aviso: { alignSelf: 'flex-start', maxWidth: '100%' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2) },
+  link: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
+  textoDoLink: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
+  notas: { gap: espaco(0.75), alignSelf: 'flex-start', maxWidth: '100%' },
+  alvoDaDica: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: 8, marginVertical: -espaco(1) },
+  desenhoDaDica: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 8 },
+  nota: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
+  iconeDaNota: { width: 16, height: 20, alignItems: 'center', justifyContent: 'center' },
 });

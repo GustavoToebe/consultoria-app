@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Ellipsis, ExternalLink, FileSignature, Plus, Sparkles } from 'lucide-react-native';
+import { Banknote, Ellipsis, ExternalLink, FilePlus2, FileSignature, FileUp, Layers, Plus, Repeat, type LucideIcon } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type TextInput } from 'react-native';
 
@@ -7,9 +7,9 @@ import {
   arquivarModeloDeContrato, listarContratosDaConsultoria, listarModelosDeContrato,
   type ContratoDaConsultoriaResumo, type ModeloDeContrato, type SituacaoDoContrato,
 } from '../../api/contratos';
-import { LARGURA_DO_PRAZO, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
+import { LARGURA_DO_PRAZO, minimoDaColunaDosModelos, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
-import { rotuloDoSignatario, seloDoContrato } from '../../dominio/contratos';
+import { rotuloDoSignatario } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
 import {
   MODELOS_DE_CONTRATO_PRONTOS, ROTULO_MODALIDADE_CONTRATO, type ModeloDeContratoPronto,
@@ -23,20 +23,25 @@ import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
-import { Escolha } from '../../ui/Escolha';
+import { ChipsDeUmaOpcao } from '../../ui/ChipsDeFiltro';
 import { Esqueleto } from '../../ui/Esqueleto';
+import { Grade } from '../../ui/Grade';
 import { Alerta, MensagemErro, Vazio } from '../../ui/Estados';
 import { codigoApi, erroDeConexao, textoDoErro } from '../../ui/erros';
 import { IconeBotao } from '../../ui/IconeBotao';
+import { IniciaisDePerfil } from '../../ui/FotoDePerfil';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { SecaoRecolhivel } from '../../ui/SecaoRecolhivel';
+import { Selo } from '../../ui/Selo';
+import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
+import { ListaEmColunas } from '../ListaEmColunas';
 import { RodapeDeSalvar } from '../marca/RodapeDeSalvar';
 import { EditorModeloDeContrato } from './EditorModeloDeContrato';
 import { CartaoPrazoParaAssinar, usePrazoParaAssinar } from './PrazoParaAssinar';
@@ -47,25 +52,18 @@ const DESCRICAO = 'Acompanhe os contratos enviados aos alunos e personalize os m
 
 type AbaTelaContratos = 'enviados' | 'modelos';
 type FiltroSituacao = 'TODOS' | SituacaoDoContrato;
-type EditorAberto = { modelo: ModeloDeContrato | null; pronto?: ModeloDeContratoPronto | null };
+type EditorAberto = { modelo: ModeloDeContrato | null; pronto?: ModeloDeContratoPronto | null; importar?: boolean };
 
 const atualizadoEm = (m: ModeloDeContrato) => `Atualizado em ${dataParaTela(dataEmBrasilia(m.atualizadoEm))}`;
 const porNome = (a: ModeloDeContrato, b: ModeloDeContrato) => a.nome.localeCompare(b.nome, 'pt-BR');
 const dia = (iso: string) => dataParaTela(dataEmBrasilia(iso));
 
-const metadadosDoEnviado = (c: ContratoDaConsultoriaResumo) => [
-  c.titulo,
-  ...(c.signatario === 'RESPONSAVEL' ? [rotuloDoSignatario(c.signatario)] : []),
-  `Gerado em ${dia(c.geradoEm)}`,
-  ...(c.situacao === 'PENDENTE' && c.prazoAte ? [`Prazo até ${dia(c.prazoAte)}`] : []),
-  ...(c.assinadoEm ? [`Assinado em ${dia(c.assinadoEm)}`] : []),
-].join(' · ');
-
 /**
  * Gestão › Contratos (`/treinador/contratos`).
  * Duas abas:
  * - "Contratos enviados": visão geral da consultoria com busca, filtro de situação e atalho direto para a aba Contratos do aluno.
- * - "Modelos e regras": modelos da consultoria (com atalhos de 1 clique para os 3 modelos prontos) + Prazo para assinar.
+ * - "Modelos e regras": modelos da consultoria (sem nenhum, os pontos de partida em cartões; com modelos, no menu do
+ *   "+ Novo modelo") + Prazo para assinar, os dois com a mesma altura lado a lado.
  * Ao criar/editar um modelo, abre o `EditorModeloDeContrato` em tela ampla (3 colunas no desktop).
  */
 export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
@@ -84,12 +82,14 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
     listaModelos.definir([...atuais.filter((x) => x.id !== m.id), m]);
   };
 
+  // `key` própria: o editor abre no topo, não na rolagem em que a lista estava (no celular, o "Usar" fica lá embaixo).
   if (editorAberto) {
     return (
-      <Tela bordas={['top']}>
+      <Tela key="editor" bordas={['top']}>
         <EditorModeloDeContrato
           modelo={editorAberto.modelo}
           modeloProntoInicial={editorAberto.pronto}
+          abrirImportar={editorAberto.importar}
           podeAlterar={podeAlterar}
           aoSalvar={trocarModelo}
           aoFechar={() => setEditorAberto(null)}
@@ -99,7 +99,7 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   }
 
   return (
-    <Tela bordas={['top']}>
+    <Tela key="lista" bordas={['top']}>
       <View testID="bloco-dos-contratos" style={estilos.bloco}>
         <Cabecalho
           titulo="Contratos"
@@ -155,14 +155,69 @@ export function TelaContratos({ embutida = false }: { embutida?: boolean }) {
   );
 }
 
+const ROTULO_DA_SITUACAO: Record<SituacaoDoContrato, string> = { PENDENTE: 'Pendente', ASSINADO: 'Assinado', CANCELADO: 'Cancelado' };
+const TOM_DA_SITUACAO = { PENDENTE: 'atencao', ASSINADO: 'sucesso', CANCELADO: 'neutro' } as const;
+const caminhoDoContrato = (c: ContratoDaConsultoriaResumo) =>
+  `/treinador/alunos/${encodeURIComponent(c.alunoId)}?aba=contratos&contrato=${encodeURIComponent(c.id)}`;
+/** Pendente com o prazo já passado (a lista da API não traz `vencido`: o prazo é o fim do dia em Brasília, gravado como instante). */
+const vencido = (c: ContratoDaConsultoriaResumo, agora: number) =>
+  c.situacao === 'PENDENTE' && (c.vencido ?? (!!c.prazoAte && Date.parse(c.prazoAte) < agora));
+
+/**
+ * "Contratos enviados" (14/12): tabela no padrão das listas do Financeiro (Aluno com as iniciais, Contrato, Gerado em,
+ * Situação, a data que fecha (assinado; pendente: o prazo, em vermelho se venceu; cancelado: "—", a lista da API não traz
+ * a data do cancelamento) e "Abrir na ficha"); a linha inteira abre a ficha na aba Contratos, com este contrato aberto.
+ * Filtro de situação com a contagem de cada uma (uma leitura sem `situacao`, a mesma busca) e a busca na mesma linha.
+ * A lista filtrada continua indo ao servidor.
+ */
 function AbaContratosEnviados() {
+  const { cores } = useTema();
   const [situacao, setSituacao] = useState<FiltroSituacao>('TODOS');
   const [busca, setBusca] = useState('');
   const buscaAtrasada = useAtrasado(busca.trim(), 300);
-  const situacaoFiltro: SituacaoDoContrato | null = situacao === 'TODOS' ? null : situacao;
-  const chave = `contratos-consultoria:${situacao}:${buscaAtrasada}`;
-  const carga = useCarregar(chave, () => listarContratosDaConsultoria({ situacao: situacaoFiltro, busca: buscaAtrasada || undefined }));
+  const todas = useCarregar(`contratos-consultoria:TODOS:${buscaAtrasada}`,
+    () => listarContratosDaConsultoria({ busca: buscaAtrasada || undefined }));
+  const filtrada = useCarregar(situacao === 'TODOS' ? null : `contratos-consultoria:${situacao}:${buscaAtrasada}`,
+    () => listarContratosDaConsultoria({ situacao: situacao === 'TODOS' ? null : situacao, busca: buscaAtrasada || undefined }));
+  const carga = situacao === 'TODOS' ? todas : filtrada;
   const contratos = carga.dados ?? [];
+  const conta = (s: SituacaoDoContrato) => todas.dados?.filter((c) => c.situacao === s).length;
+  // O "agora" da tela aberta basta para dizer o vencido (a lista recarrega a cada busca e a cada filtro).
+  const [agora] = useState(() => Date.now());
+  const abrir = (c: ContratoDaConsultoriaResumo) => router.push(caminhoDoContrato(c) as never);
+
+  const colunas: ColunaDaTabela<ContratoDaConsultoriaResumo>[] = [
+    {
+      chave: 'aluno', titulo: 'Aluno', principal: true, flex: 1.4, minimo: 200,
+      render: (c) => (
+        <View style={estilos.aluno}>
+          <IniciaisDePerfil nome={c.alunoNome} tamanho={32} />
+          <Texto variante="rotulo" numberOfLines={1} style={estilos.nomeDoAluno}>{c.alunoNome}</Texto>
+        </View>
+      ),
+    },
+    {
+      chave: 'contrato', titulo: 'Contrato', flex: 1.6, minimo: 180,
+      render: (c) => (
+        <View>
+          <Texto numberOfLines={2}>{c.titulo}</Texto>
+          {c.signatario === 'RESPONSAVEL' ? <Texto variante="pequeno">{rotuloDoSignatario(c.signatario)}</Texto> : null}
+        </View>
+      ),
+    },
+    { chave: 'gerado', titulo: 'Gerado em', flex: 0.8, minimo: 110, render: (c) => <Texto numerico>{dia(c.geradoEm)}</Texto> },
+    {
+      chave: 'situacao', titulo: 'Situação', flex: 0.8, minimo: 120,
+      render: (c) => <Selo texto={ROTULO_DA_SITUACAO[c.situacao]} tipo={TOM_DA_SITUACAO[c.situacao]} />,
+    },
+    {
+      chave: 'fechamento', titulo: 'Assinado/Cancelado em', flex: 1, minimo: 150,
+      render: (c) => c.assinadoEm ? <Texto numerico>{dia(c.assinadoEm)}</Texto>
+        : c.situacao === 'PENDENTE' && c.prazoAte
+          ? <Texto numerico cor={vencido(c, agora) ? cores.perigo : undefined}>{`${vencido(c, agora) ? 'Prazo vencido: ' : 'Prazo: '}${dia(c.prazoAte)}`}</Texto>
+          : <Texto variante="suave">—</Texto>,
+    },
+  ];
 
   return (
     <Cartao titulo="Contratos enviados">
@@ -175,15 +230,15 @@ function AbaContratosEnviados() {
             placeholder="Digite o nome do aluno ou título do contrato"
           />
         </View>
-        <Escolha
+        <ChipsDeUmaOpcao<FiltroSituacao>
           rotulo="Situação"
           valor={situacao}
           aoMudar={setSituacao}
           opcoes={[
-            { valor: 'TODOS' as const, rotulo: 'Todos' },
-            { valor: 'PENDENTE' as const, rotulo: 'Pendentes' },
-            { valor: 'ASSINADO' as const, rotulo: 'Assinados' },
-            { valor: 'CANCELADO' as const, rotulo: 'Cancelados' },
+            { valor: 'TODOS', rotulo: 'Todos', contagem: todas.dados?.length },
+            { valor: 'PENDENTE', rotulo: 'Pendentes', contagem: conta('PENDENTE') },
+            { valor: 'ASSINADO', rotulo: 'Assinados', contagem: conta('ASSINADO') },
+            { valor: 'CANCELADO', rotulo: 'Cancelados', contagem: conta('CANCELADO') },
           ]}
         />
       </View>
@@ -200,30 +255,48 @@ function AbaContratosEnviados() {
             : 'Nenhum contrato enviado ainda. Gere um contrato pela ficha do aluno.'}
         />
       ) : (
-        <ListaDeLinhas>
-          {contratos.map((c) => {
-            const selo = seloDoContrato(c);
-            return (
-              <LinhaDaLista
-                key={c.id}
-                titulo={c.alunoNome}
-                metadados={metadadosDoEnviado(c)}
-                selos={[selo]}
-                acoes={(
-                  <Botao
-                    rotulo="Abrir na ficha"
-                    rotuloAcessivel={`Abrir contratos de ${c.alunoNome}`}
-                    tipo="secundario"
-                    Icone={ExternalLink}
-                    aoTocar={() => router.push(`/treinador/alunos/${encodeURIComponent(c.alunoId)}?aba=contratos` as never)}
-                  />
-                )}
-              />
-            );
-          })}
-        </ListaDeLinhas>
+        <Tabela
+          rotulo="Contratos enviados"
+          colunas={colunas}
+          linhas={contratos}
+          chave={(c) => c.id}
+          vao={24}
+          larguraMinima={760}
+          aoTocarLinha={abrir}
+          rotuloDaLinha={(c) => `Abrir ${c.titulo} de ${c.alunoNome}`}
+          rotuloDoFim="Abrir na ficha"
+          fim={(c) => (
+            <IconeBotao Icone={ExternalLink} rotulo={`Abrir contratos de ${c.alunoNome}`} aoTocar={() => abrir(c)} />
+          )}
+        />
       )}
     </Cartao>
+  );
+}
+
+interface PontoDePartida {
+  chave: string;
+  titulo: string;
+  descricao: string;
+  Icone: LucideIcon;
+  rotuloAcessivel: string;
+  aoUsar: () => void;
+}
+
+const ICONE_DO_PRONTO: Record<ModeloDeContratoPronto['chave'], LucideIcon> = { RECORRENTE: Repeat, ENTRADA_PARCELADO: Layers, AVISTA: Banknote };
+/** Cartões de ~180 px: os cinco numa linha quando cabem (1920), senão a última linha estica (`Grade`). */
+const colunasDosPontos = (largura: number) => Math.max(1, Math.min(5, Math.floor((largura + espaco(2)) / (180 + espaco(2)))));
+
+/** Um ponto de partida no vazio dos modelos: ícone, para que serve numa linha e "Usar" (a mesma ação de antes). */
+function CartaoDePartida({ ponto: p }: { ponto: PontoDePartida }) {
+  const { cores } = useTema();
+  return (
+    <View role="group" aria-label={p.titulo} style={[estilos.ponto, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
+      <p.Icone size={24} color={cores.textoSuave} aria-hidden />
+      <Texto variante="rotulo">{p.titulo}</Texto>
+      <Texto variante="pequeno" style={estilos.descricaoDoPonto}>{p.descricao}</Texto>
+      <Botao rotulo="Usar" rotuloAcessivel={p.rotuloAcessivel} tipo="secundario" tamanho="pequeno" style={estilos.inicio} aoTocar={p.aoUsar} />
+    </View>
   );
 }
 
@@ -231,8 +304,8 @@ function Colunas({ principal, apoio }: { principal: ReactNode; apoio: ReactNode 
   const lado = prazoAoLado(useAreaDaTela().largura);
   return (
     <View style={lado ? estilos.ladoALado : estilos.empilhado}>
-      <View style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
-      <View style={[lado ? estilos.apoio : estilos.empilhado, estilos.porCima]}>{apoio}</View>
+      <View testID="coluna-dos-modelos" style={lado ? estilos.principal : estilos.empilhado}>{principal}</View>
+      <View testID="coluna-do-prazo" style={[lado ? estilos.apoio : estilos.empilhado, estilos.porCima]}>{apoio}</View>
     </View>
   );
 }
@@ -249,7 +322,7 @@ function CartaoModelos({
   aoTrocarModelo: (m: ModeloDeContrato) => void;
 }) {
   const { avisar } = useAviso();
-  const { cores } = useTema();
+  const area = useAreaDaTela().largura;
   const modelos = lista.dados ?? [];
   const ativos = modelos.filter((m) => !m.arquivadoEm).sort(porNome);
   const arquivados = modelos.filter((m) => m.arquivadoEm).sort(porNome);
@@ -259,6 +332,7 @@ function CartaoModelos({
   const [arquivar, setArquivar] = useState<ModeloDeContrato | null>(null);
   const [arquivando, setArquivando] = useState(false);
   const [alerta, setAlerta] = useState<string | null>(null);
+  const [novoMenu, setNovoMenu] = useState(false);
 
   const novo = () => aoAbrirEditor({ modelo: null });
   const novoPronto = (pronto: ModeloDeContratoPronto) => aoAbrirEditor({ modelo: null, pronto });
@@ -306,38 +380,28 @@ function CartaoModelos({
     );
   };
 
-  const atalhosProntos = podeAlterar ? (
-    <View style={[estilos.caixaProntos, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]}>
-      <View style={estilos.topoProntos}>
-        <Sparkles size={16} color={cores.acao} />
-        <Texto variante="rotulo">Começar de um modelo pronto</Texto>
-      </View>
-      <View style={estilos.botoesProntos}>
-        {MODELOS_DE_CONTRATO_PRONTOS.map((p) => (
-          <Botao
-            key={p.chave}
-            rotulo={ROTULO_MODALIDADE_CONTRATO[p.modalidadeSugerida]}
-            rotuloAcessivel={`Começar do modelo pronto ${p.nome}`}
-            tipo="secundario"
-            tamanho="pequeno"
-            aoTocar={() => novoPronto(p)}
-          />
-        ))}
-      </View>
-    </View>
-  ) : null;
+  // Os pontos de partida (14/12): os três modelos prontos, em branco e importar. Os mesmos no vazio (cartões) e no menu.
+  const pontos: PontoDePartida[] = [
+    ...MODELOS_DE_CONTRATO_PRONTOS.map((p): PontoDePartida => ({
+      chave: p.chave, titulo: ROTULO_MODALIDADE_CONTRATO[p.modalidadeSugerida], descricao: p.descricao,
+      Icone: ICONE_DO_PRONTO[p.chave], rotuloAcessivel: `Começar do modelo pronto ${p.nome}`, aoUsar: () => novoPronto(p),
+    })),
+    { chave: 'BRANCO', titulo: 'Em branco', descricao: 'Escreva o seu do zero, com as tags do app.', Icone: FilePlus2,
+      rotuloAcessivel: 'Novo modelo em branco', aoUsar: novo },
+    { chave: 'IMPORTAR', titulo: 'Importar', descricao: 'Traga o texto de um Word, de um PDF ou cole o texto.', Icone: FileUp,
+      rotuloAcessivel: 'Importar modelo de Word, PDF ou texto colado', aoUsar: () => aoAbrirEditor({ modelo: null, importar: true }) },
+  ];
 
   const corpo = () => {
     if (lista.erro && !lista.dados) return <MensagemErro texto={erroDeConexao(lista.erro) ? TEXTO_SEM_INTERNET : textoDoErro(lista.erro)} erro={lista.erro} tentarDeNovo={lista.recarregar} />;
     if (!lista.dados) return <Esqueleto texto="Carregando os modelos de contrato" cartoes={2} />;
     if (!temModelos) {
       return podeAlterar ? (
-        <View style={estilos.vazio}>
-          <FileSignature size={32} color={cores.textoSuave} aria-hidden />
-          <Texto variante="subtitulo" nivel={3}>Nenhum modelo de contrato</Texto>
-          <Texto variante="suave">Comece em 1 clique a partir de um modelo pronto ou crie o seu do zero (ou importando de Word, PDF ou texto colado).</Texto>
-          {atalhosProntos}
-          <Botao rotulo="Novo modelo em branco" tipo="acao" Icone={Plus} aoTocar={novo} style={estilos.inicio} />
+        <View style={estilos.conteudoModelos}>
+          <Texto variante="suave">Nenhum modelo de contrato ainda. Escolha por onde começar:</Texto>
+          <Grade gap={espaco(2)} colunas={colunasDosPontos} ultimaLinha="esticar">
+            {pontos.map((p) => <CartaoDePartida key={p.chave} ponto={p} />)}
+          </Grade>
         </View>
       ) : (
         <Vazio Icone={FileSignature} texto="Ainda não há modelo de contrato. Peça a quem administra a consultoria." />
@@ -346,8 +410,8 @@ function CartaoModelos({
     return (
       <View style={estilos.conteudoModelos}>
         {alerta ? <Alerta tom="perigo" texto={alerta} /> : null}
-        {atalhosProntos}
-        {ativos.length ? <ListaDeLinhas>{ativos.map(linha)}</ListaDeLinhas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
+        {/* Em colunas na tela larga (`minimoDaColunaDosModelos`): a lista fica baixa e o prazo ao lado não sobra vazio. */}
+        {ativos.length ? <ListaEmColunas minimo={minimoDaColunaDosModelos(area)} esticarUltima>{ativos.map(linha)}</ListaEmColunas> : <Vazio texto="Nenhum modelo ativo. Os arquivados estão abaixo." />}
         {arquivados.length ? (
           <View style={estilos.arquivados}>
             <SecaoRecolhivel titulo={`Arquivados (${arquivados.length})`} aberta={secoes.estaAberta('arquivados')} aoMudar={() => secoes.alternar('arquivados')}>
@@ -362,9 +426,17 @@ function CartaoModelos({
   return (
     <Cartao
       titulo={ativos.length ? `Modelos de contrato (${ativos.length})` : 'Modelos de contrato'}
-      acoes={podeAlterar && temModelos ? <Botao rotulo="Novo modelo" tipo="acao" Icone={Plus} aoTocar={novo} /> : undefined}
+      acoes={podeAlterar && temModelos ? <Botao rotulo="Novo modelo" tipo="acao" Icone={Plus} aoTocar={() => setNovoMenu(true)} /> : undefined}
+      style={estilos.esticar}
     >
       {corpo()}
+      {novoMenu ? (
+        <FolhaDeAcoes
+          titulo="Novo modelo"
+          aoFechar={() => setNovoMenu(false)}
+          acoes={pontos.map((p) => ({ rotulo: p.titulo, detalhe: p.descricao, Icone: p.Icone, aoTocar: p.aoUsar }))}
+        />
+      ) : null}
       {menu ? (
         <FolhaDeAcoes
           titulo={menu.nome}
@@ -392,18 +464,21 @@ function CartaoModelos({
 const estilos = StyleSheet.create({
   bloco: { width: '100%', gap: espaco(3) },
   porCima: { zIndex: 1 },
-  ladoALado: { flexDirection: 'row', alignItems: 'flex-start', gap: VAO_DOS_CONTRATOS },
+  // As duas colunas com a mesma altura (14/12): o prazo estica até a base dos modelos e o contrário.
+  ladoALado: { flexDirection: 'row', alignItems: 'stretch', gap: VAO_DOS_CONTRATOS },
+  esticar: { flexGrow: 1 },
+  ponto: { flexGrow: 1, borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1) },
+  descricaoDoPonto: { flexGrow: 1 },
   principal: { flex: 1, minWidth: 0, gap: espaco(3) },
   apoio: { width: LARGURA_DO_PRAZO, flexShrink: 0, gap: espaco(3) },
   empilhado: { gap: espaco(3) },
-  filtros: { gap: espaco(1.5), marginBottom: espaco(2) },
-  campoBusca: { maxWidth: 480 },
+  // Busca e situação na mesma linha; no estreito, a situação desce.
+  filtros: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: espaco(3), rowGap: espaco(1.5), marginBottom: espaco(2) },
+  campoBusca: { flexGrow: 1, flexBasis: 280, maxWidth: 480 },
+  aluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minWidth: 0 },
+  nomeDoAluno: { flexShrink: 1 },
   acoes: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   arquivados: { marginTop: espaco(1) },
   conteudoModelos: { gap: espaco(2) },
-  caixaProntos: { borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
-  topoProntos: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
-  botoesProntos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  vazio: { gap: espaco(2), alignItems: 'flex-start', paddingVertical: espaco(1) },
   inicio: { alignSelf: 'flex-start' },
 });

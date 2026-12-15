@@ -1,7 +1,7 @@
 import { router, usePathname, type Href } from 'expo-router';
 import { Check, ChevronRight } from 'lucide-react-native';
 import { Children, createContext, useContext, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View, type PointerEvent } from 'react-native';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View, type PointerEvent } from 'react-native';
 
 import { mesmaTela } from '../dominio/mesmaTela';
 import { useTema } from '../tema/TemaProvider';
@@ -24,6 +24,8 @@ export type CelulasDaLinha = Readonly<Record<string, ReactNode>>;
 
 interface Base {
   titulo: string;
+  /** O título numa linha só, com reticências e o nome inteiro na dica (web). */
+  tituloEmUmaLinha?: boolean;
   /** Linha pequena com números ("6 sessões · 32 exercícios", "Data: 12/10"). */
   metadados?: string;
   /** Linha de valores com marca própria, logo abaixo dos metadados (os macros da Biblioteca, `ui/ValoresDaDieta`). */
@@ -96,6 +98,11 @@ export const LARGURA_DAS_COLUNAS = LARGURA_MENU_EXPANDIDO;
 /** A `ListaDeLinhas divisorias` avisa as linhas de dentro (padrão desligado: a linha continua na caixa). */
 const DivisoriasDaLista = createContext(false);
 
+/** A dica nativa do navegador (`title`) com o texto inteiro, para o que corta com reticências; no celular não há hover. */
+export const comDica = (texto: string) => (el: View | null) => {
+  if (Platform.OS === 'web' && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', texto);
+};
+
 export function LinhaDaLista(p: PropsDaLinha) {
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -127,7 +134,9 @@ export function LinhaDaLista(p: PropsDaLinha) {
     <View style={estilos.textos}>
       {colunas && colunas.definicao.length ? colunas.celulas[colunas.definicao[0].chave] ?? null
         // O nome que abre outra tela (`rotuloDosTextos`) tem a marca de link do app: sublinhado, na cor do texto.
-        : <Texto variante="bloco" style={p.aoTocarTextos && p.rotuloDosTextos ? estilos.tituloDoLink : undefined}>{p.titulo}</Texto>}
+        : p.tituloEmUmaLinha
+          ? <View ref={comDica(p.titulo)}><Texto variante="bloco" numberOfLines={1}>{p.titulo}</Texto></View>
+          : <Texto variante="bloco" style={p.aoTocarTextos && p.rotuloDosTextos ? estilos.tituloDoLink : undefined}>{p.titulo}</Texto>}
       {p.metadados ? <Texto variante="pequeno" numerico>{p.metadados}</Texto> : null}
       {p.valores ?? null}
       {p.descricao ? <Texto variante="suave" numberOfLines={2}>{p.descricao}</Texto> : null}

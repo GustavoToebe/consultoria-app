@@ -95,6 +95,15 @@ export function metaDaLinhaDaSerie(s: Pick<Serie, 'repsMin' | 'repsMax' | 'amrap
   return [repsDaMeta(s), textoEsforco(s.esforco)].filter(Boolean).join(' · ');
 }
 
+/**
+ * Os botões de repetição com um toque da série (vídeo de uso real, 14/12): faixa = o mínimo e o máximo da meta; número
+ * fixo = um só; AMRAP, cardio ou meta sem número ("até a falha" sozinho) = nenhum. O toque só preenche o campo, não marca.
+ */
+export function repsRapidas(s: Pick<Serie, 'repsMin' | 'repsMax' | 'amrap' | 'cardio'>): number[] {
+  if (s.amrap || s.cardio) return [];
+  return [...new Set([s.repsMin, s.repsMax].filter((n): n is number => n != null && n > 0))].sort((a, b) => a - b);
+}
+
 /** A série ativa é a primeira não feita; -1 com todas feitas. */
 export function indiceDaSerieAtiva(series: readonly Pick<Serie, 'uid'>[], feita: (serieUid: string) => boolean): number {
   return series.findIndex((s) => !feita(s.uid));

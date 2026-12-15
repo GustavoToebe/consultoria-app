@@ -3,12 +3,13 @@ import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
 import { API_DA_AGENDA, API_DA_COMUNIDADE, NOMES_DA_AGENDA } from './dados-a/agenda-e-comunidade';
 import { API_DA_BIBLIOTECA, prepararBiblioteca } from './dados-a/biblioteca';
-import { API_DA_CONTA, NOME_DO_PLANO } from './dados-a/conta';
+import { API_DA_CONTA } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
 import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
+import { comGlossarioAberto } from './rotas-b';
 
 /**
  * Grupo A do teste-guarda "sem faixa vazia": início, alunos, atualizações, agenda, comunidade, biblioteca, números e conta.
@@ -110,13 +111,12 @@ export const ROTAS_A: RotaDoPainel[] = [
   },
 
   { arquivo: 'treinador/numeros', nome: 'Números', caminho: '/treinador/numeros', ...alunos, pronta: 'Duda Modelo' },
+  { arquivo: 'treinador/numeros', nome: 'Números · glossário aberto', caminho: '/treinador/numeros', ...alunos, preparar: comGlossarioAberto('numeros'), pronta: 'Duda Modelo' },
 
   { arquivo: 'treinador/perfil', nome: 'Perfil', caminho: '/treinador/perfil', ...alunos, pronta: `${TREINADOR.nome} · Administrador` },
   { arquivo: 'treinador/meus-dados', nome: 'Meus dados', eu, caminho: '/treinador/meus-dados', pronta: TREINADOR.email },
-  ...(['cadastro', 'assinatura', 'faturas'] as const).map((aba, i): RotaDoPainel => ({
-    arquivo: 'treinador/minha-conta', nome: `Assinatura · ${['Cadastro', 'Plano', 'Faturas'][i]}`, caminho: `/treinador/minha-conta?aba=${aba}`, api: API_DA_CONTA, ...comRelogio,
-    pronta: [/Consultoria Fictícia LTDA/, NOME_DO_PLANO, /R\$\s?199,00/][i],
-  })),
+  // Página única (14/12): as quatro seções numa entrada só; os `?aba=` antigos só redirecionam para ela.
+  { arquivo: 'treinador/minha-conta', nome: 'Assinatura e faturas', caminho: '/treinador/minha-conta', api: API_DA_CONTA, ...comRelogio, pronta: /Consultoria Fictícia LTDA/ },
   { arquivo: 'treinador/seguranca', nome: 'Segurança', eu, caminho: '/treinador/seguranca', api: API_DA_CONTA, pronta: /8 códigos/ },
   { arquivo: 'treinador/ajustes', nome: 'Aparência e preferências', eu, caminho: '/treinador/ajustes', api: { 'GET /eu/preferencias-de-push': { corpo: { atencao: true } } }, pronta: 'Tema e cores' },
   { arquivo: 'treinador/ajuda', nome: 'Ajuda', eu, caminho: '/treinador/ajuda', pronta: 'Primeiros passos' },

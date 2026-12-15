@@ -34,6 +34,8 @@ interface Props {
   rotulo: string;
   /** Formulário sendo respondido sem as fotos do aluno (a prévia do treinador): mostra o guia dos lugares vazio. */
   respondendo?: boolean;
+  /** Lado da miniatura na leitura (a seção Fotos da revisão usa maior); o padrão é 96. */
+  miniatura?: number;
 }
 
 /**
@@ -41,7 +43,7 @@ interface Props {
  * enviadas, pela rota dele. As imagens só existem atrás da API; "—" quando não há nenhuma. Com `lugares`, um espaço por
  * lugar com o nome, na ordem (a foto i é o lugar i): o aluno preenche em ordem e só a última foto sai.
  */
-export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respondendo }: Props) {
+export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respondendo, miniatura: ladoDaLeitura = MINIATURA }: Props) {
   const controle = useControleDeFotos();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -76,14 +78,14 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
    * Um espaço do guia: o nome do lugar em cima e a foto (ou o espaço vazio) embaixo, com `acao` por último. `proximo`
    * destaca o espaço que recebe a próxima foto (contorno de campo e "Próxima"); `semFoto` é o texto dos outros vazios.
    */
-  const espacoDoGuia = (e: EspacoDeFoto<ItemDeFoto>, i: number, { proximo, semFoto }: { proximo: boolean; semFoto: string }, acao?: ReactNode) => {
+  const espacoDoGuia = (e: EspacoDeFoto<ItemDeFoto>, i: number, tamanho: number, { proximo, semFoto }: { proximo: boolean; semFoto: string }, acao?: ReactNode) => {
     const item = e.item;
     return (
-      <View key={item ? chaveDe(item) : `v:${i}`} style={estilos.espaco}>
+      <View key={item ? chaveDe(item) : `v:${i}`} style={[estilos.espaco, { width: tamanho }]}>
         <Texto variante="pequeno" cor={cores.texto} numberOfLines={2}>{e.nome}</Texto>
-        {item ? miniatura(item, MINIATURA, () => setAmpliada({ item, titulo: e.nome }), e.nome) : (
+        {item ? miniatura(item, tamanho, () => setAmpliada({ item, titulo: e.nome }), e.nome) : (
           <View accessible accessibilityRole="image" accessibilityLabel={`${e.nome}: ${proximo ? 'próxima foto' : 'sem foto'}`}
-            style={[estilos.vazio, { borderColor: proximo ? cores.bordaCampo : cores.divisor, backgroundColor: cores.superficie2 }]}>
+            style={[estilos.vazio, { width: tamanho, height: tamanho,  borderColor: proximo ? cores.bordaCampo : cores.divisor, backgroundColor: cores.superficie2 }]}>
             {proximo || semFoto ? <Texto variante="pequeno">{proximo ? 'Próxima' : semFoto}</Texto> : null}
           </View>
         )}
@@ -108,9 +110,9 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
         {ajuda}
         {guiaVazio ? <Texto variante="pequeno">{TEXTO_DO_GUIA}</Texto> : null}
         {comLugares && (itens.length || guiaVazio) ? (
-          <View style={estilos.grade}>{espacos.map((e, i) => espacoDoGuia(e, i, { proximo: !!guiaVazio && e.proximo, semFoto: guiaVazio ? '' : '—' }))}</View>
+          <View style={estilos.grade}>{espacos.map((e, i) => espacoDoGuia(e, i, ladoDaLeitura, { proximo: !!guiaVazio && e.proximo, semFoto: guiaVazio ? '' : '—' }))}</View>
         ) : itens.length ? (
-          <View style={estilos.grade}>{itens.map((item) => <View key={chaveDe(item)}>{miniatura(item, MINIATURA, () => setAmpliada({ item, titulo: 'Foto' }))}</View>)}</View>
+          <View style={estilos.grade}>{itens.map((item) => <View key={chaveDe(item)}>{miniatura(item, ladoDaLeitura, () => setAmpliada({ item, titulo: 'Foto' }))}</View>)}</View>
         ) : (
           <Texto>{desligado ? TEXTO_FOTOS_INDISPONIVEIS : '—'}</Texto>
         )}
@@ -163,7 +165,7 @@ export function CampoFotos({ pergunta: p, valor, carregarDaEquipe, rotulo, respo
       {comLugares ? <>
         <Texto variante="pequeno">{TEXTO_DO_GUIA}</Texto>
         <View style={estilos.grade}>
-          {espacos.map((e, i) => espacoDoGuia(e, i, { proximo: e.proximo, semFoto: '' }, e.item ? (
+          {espacos.map((e, i) => espacoDoGuia(e, i, MINIATURA, { proximo: e.proximo, semFoto: '' }, e.item ? (
             <View style={estilos.acoesDaFoto}>{ajustar(e.item, e.nome)}{e.removivel ? remover(e.item, e.nome) : null}</View>
           ) : undefined))}
         </View>

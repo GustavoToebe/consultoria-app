@@ -20,7 +20,7 @@ interface Props {
   /** Semanas com problema da validação (índices). */
   comErro?: ReadonlySet<number>;
   aoAbrir: (semana: number) => void;
-  /** Leitura (visualização): sem o "+ Nova semana" e sem o "…". */
+  /** Leitura (visualização): sem o "+ Nova semana" e sem o "…" (e sem a faixa com uma semana só). Sem `aoAdicionar`/`aoRemover`, o mesmo. */
   leitura?: boolean;
   aoAdicionar?: () => void;
   aoRemover?: (semana: number) => void;
@@ -35,7 +35,7 @@ export function textoDasSeries(n: number): string {
  * Semanas do treino (14/12, `docs/planos/abas-de-semana-14-12.md`): a faixa das opções da refeição (`ui/AbasDasOpcoes`),
  * sempre visível, também com uma semana: círculo com o número, "Semana N" e as séries dela; logo depois, o "+ Nova semana"
  * tracejado (começa como cópia da semana aberta; no limite, desabilitado com o motivo). Com duas ou mais, o "…" da aba
- * aberta traz "Remover semana N", confirmado num painel (sai só do rascunho e dá para desfazer). Na leitura, só as abas.
+ * aberta traz "Remover semana N", confirmado num painel (sai só do rascunho e dá para desfazer). Na leitura, só as abas (com 2 semanas ou mais).
  * Fica no fundo da página (não num cartão): o esmaecido das pontas pinta com o `fundo`.
  */
 export function AbasDeSemanaDoTreino({ quantas, aberta, series, comErro, aoAbrir, leitura = false, aoAdicionar, aoRemover }: Props) {
@@ -46,6 +46,8 @@ export function AbasDeSemanaDoTreino({ quantas, aberta, series, comErro, aoAbrir
   const motivo = `Máximo de ${MAXIMO_DE_SEMANAS} semanas`;
   const semana = rotuloDaSemana(aberta);
   const comMenu = !leitura && quantas > 1 && !!aoRemover;
+  // Na leitura, com uma semana só não há o que trocar: sem a faixa (como antes da faixa nova).
+  if (leitura && quantas <= 1) return null;
   return (
     <View>
       <AbasDasOpcoes rotulo="Semanas do treino" aberta={String(aberta)} aoAbrir={(v) => aoAbrir(Number(v))} fundo={cores.fundo}

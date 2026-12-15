@@ -1,53 +1,114 @@
 package br.com.treinos.api.integracao;
 
+import br.com.treinos.api.auth.Papel;
+import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.conta.ContaLocalRepositorio;
 import br.com.treinos.api.conta.DireitosLocais;
+import br.com.treinos.api.web.Fuso;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Regra de acesso do contrato: {@code liberado = acessoLiberado E (agora − confirmadoEm) ≤ tolerância}.
- * Consultoria sem linha em {@code direitos_locais} (não governada pela Central) fica liberada. Só vale quando
- * {@code treinos.integracao.bloqueio-ativo=true}; desligado, {@link #liberada} nem consulta o banco. A Central fora do ar
- * não derruba o app: o acesso só cai quando a tolerância (padrão 72 h) estoura.
+ * Regra de acesso da consultoria, lida de {@code direitos_locais} a cada chamada (login, renovação e toda requisição
+ * autenticada). Duas camadas, nesta ordem:
+ * <ol>
+ * <li><b>Teste encerrado</b> (14/12/2026), sempre ligado, sem a chave global, sem tolerância e sem olhar o {@code confirmadoEm}:
+ * situação {@code TRIAL} com {@code vigenteAte} (último dia válido, inclusive) anterior a hoje em Brasília, ou {@code BLOQUEADA} com
+ * {@code motivoBloqueio = TESTE_ENCERRADO}. O app bloqueia sozinho no dia seguinte ao último, mesmo sem a Central responder.</li>
+ * <li><b>Chave global</b> ({@code treinos.integracao.bloqueio-ativo}, desligada por padrão): {@code liberado = acessoLiberado E
+ * (agora − confirmadoEm) ≤ tolerância}. A Central fora do ar não derruba o app: só cai quando a tolerância (72 h) estoura.</li>
+ * </ol>
+ * Consultoria sem linha (não governada pela Central) fica liberada. No teste encerrado, quem tem {@code CONTA_LER} (o Administrador)
+ * continua entrando, só para assinar ({@link Decisao#soAssinatura()}: {@code GET /eu} e {@code /minha-conta/**}).
  */
 @Service
 public class AcessoPorDireitos {
 
-    public record Decisao(boolean liberado, String motivo) {
-        static final Decisao LIBERADO = new Decisao(true, null);
+    /** Código que a Central publica em {@code motivoBloqueio} e que o app devolve em {@code fieldErrors[0].field} e no {@code /eu}. */
+    public static final String TESTE_ENCERRADO = "TESTE_ENCERRADO";
+
+    static final String MENSAGEM_TESTE_EQUIPE = "O período de teste desta consultoria terminou. Fale com o administrador da consultoria.";
+    public static final String MENSAGEM_TESTE_ADMINISTRADOR = "O período de teste terminou. Assine um plano em Minha conta para continuar.";
+    static final String MENSAGEM_ALUNO = "O acesso do seu treinador está suspenso. Fale com ele.";
+
+    /**
+     * {@code bloqueio}: o código estruturado do bloqueio (só {@link #TESTE_ENCERRADO} por enquanto; nulo nos demais).
+     * {@code soAssinatura}: bloqueada, mas este usuário entra e usa só as rotas da assinatura.
+     */
+    public record Decisao(boolean liberado, String motivo, String bloqueio, boolean soAssinatura) {
+        static final Decisao LIBERADO = new Decisao(true, null, null, false);
+
+        Decisao(boolean liberado, String motivo) {
+            this(liberado, motivo, null, false);
+        }
+
+        /** Abre sessão (login, renovação) e autentica a requisição. */
+        public boolean entra() {
+            return liberado || soAssinatura;
+        }
     }
 
     private final ContaLocalRepositorio contas;
     private final IntegracaoProperties propriedades;
+    private final IntegracaoRepositorio repositorio;
 
-    public AcessoPorDireitos(ContaLocalRepositorio contas, IntegracaoProperties propriedades) {
+    public AcessoPorDireitos(ContaLocalRepositorio contas, IntegracaoProperties propriedades, IntegracaoRepositorio repositorio) {
         this.contas = contas;
         this.propriedades = propriedades;
+        this.repositorio = repositorio;
     }
 
-    /** Usada no login, na renovação e a cada requisição autenticada. */
-    public boolean liberada(UUID consultoriaId) {
-        return decidir(consultoriaId).liberado();
-    }
-
+    /** A decisão da consultoria, sem olhar quem pede. */
     public Decisao decidir(UUID consultoriaId) {
-        if (!propriedades.bloqueioAtivo()) {
-            return Decisao.LIBERADO;
+        return avaliar(contas.direitos(consultoriaId).orElse(null), Instant.now(), propriedades.toleranciaHoras(),
+                propriedades.bloqueioAtivo());
+    }
+
+    /**
+     * A decisão para este usuário: a regra única do login, da renovação e do filtro JWT. O aluno recebe texto próprio, sem falar
+     * de cobrança; no teste encerrado, quem tem {@code CONTA_LER} entra só para assinar.
+     */
+    public Decisao decidir(Usuario usuario) {
+        return decidir(usuario.getConsultoriaId(), usuario.getId(), usuario.getPapel(), usuario.isTecnico());
+    }
+
+    /** O mesmo para quem o filtro JWT já tem em cache (sem carregar a entidade). */
+    public Decisao decidir(UUID consultoriaId, UUID usuarioId, Papel papel, boolean tecnico) {
+        Decisao decisao = decidir(consultoriaId);
+        if (decisao.liberado()) {
+            return decisao;
         }
-        return avaliar(contas.direitos(consultoriaId).orElse(null), Instant.now(), propriedades.toleranciaHoras());
+        if (papel == Papel.ALUNO) {
+            return new Decisao(false, MENSAGEM_ALUNO, decisao.bloqueio(), false);
+        }
+        if (TESTE_ENCERRADO.equals(decisao.bloqueio()) && papel == Papel.TREINADOR && !tecnico
+                && repositorio.podeVerConta(consultoriaId, usuarioId)) {
+            return new Decisao(false, MENSAGEM_TESTE_ADMINISTRADOR, TESTE_ENCERRADO, true);
+        }
+        return decisao;
     }
 
     /** Estado efetivo segundo o contrato, mesmo com o bloqueio desligado (a Central consulta para conciliar). */
     public boolean acessoEfetivo(UUID consultoriaId) {
-        return avaliar(contas.direitos(consultoriaId).orElse(null), Instant.now(), propriedades.toleranciaHoras()).liberado();
+        return avaliar(contas.direitos(consultoriaId).orElse(null), Instant.now(), propriedades.toleranciaHoras(), true).liberado();
     }
 
     static Decisao avaliar(DireitosLocais direitos, Instant agora, int toleranciaHoras) {
+        return avaliar(direitos, agora, toleranciaHoras, true);
+    }
+
+    static Decisao avaliar(DireitosLocais direitos, Instant agora, int toleranciaHoras, boolean bloqueioAtivo) {
         if (direitos == null) {
+            return Decisao.LIBERADO;
+        }
+        if (testeEncerrado(direitos, LocalDate.ofInstant(agora, Fuso.BRASILIA))) {
+            return new Decisao(false, MENSAGEM_TESTE_EQUIPE, TESTE_ENCERRADO, false);
+        }
+        if (!bloqueioAtivo) {
             return Decisao.LIBERADO;
         }
         if (!direitos.acessoLiberado()) {
@@ -60,5 +121,15 @@ public class AcessoPorDireitos {
             return new Decisao(false, "Não foi possível confirmar o plano desta consultoria. Fale com o suporte.");
         }
         return Decisao.LIBERADO;
+    }
+
+    /**
+     * TRIAL do plano {@code TESTE} vencido (o {@code vigenteAte} é o último dia válido) ou BLOQUEADA pela Central com o motivo do
+     * teste. TRIAL de outro plano (criado pelo operador) não expira sozinho (contrato 6.7.1): o bloqueio dele vem da Central.
+     */
+    static boolean testeEncerrado(DireitosLocais direitos, LocalDate hoje) {
+        return ("TRIAL".equals(direitos.situacao()) && "TESTE".equals(direitos.planoCodigo()) && direitos.vigenteAte() != null
+                && direitos.vigenteAte().isBefore(hoje))
+                || ("BLOQUEADA".equals(direitos.situacao()) && TESTE_ENCERRADO.equals(direitos.motivoBloqueio()));
     }
 }
