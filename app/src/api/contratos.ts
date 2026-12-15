@@ -47,6 +47,10 @@ export interface ModeloDeContrato {
   arquivadoEm: string | null;
   versao: number;
   atualizadoEm: string;
+  /** Tags do texto fora da lista: o modelo salva com elas, mas não gera contrato até corrigir (422 no gerar). Ausente = nenhuma. */
+  tagsDesconhecidas?: string[];
+  /** Quantos contratos já foram gerados deste modelo. */
+  usadoEm?: number;
 }
 
 /** `versao` ausente = criar; presente = alterar (409 `CONFLITO_EDICAO` se for outra). */
@@ -137,6 +141,7 @@ export interface ContratoDaConsultoriaResumo {
   prazoAte: string | null;
   vencido?: boolean;
   assinadoEm: string | null;
+  canceladoEm?: string | null;
 }
 
 export interface ContratoDetalhe {

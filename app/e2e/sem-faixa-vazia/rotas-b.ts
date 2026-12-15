@@ -210,7 +210,7 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras (sem modelos)', caminho: '/treinador/contratos', api: { ...ROTAS_CONTRATOS, 'GET /contratos/modelos': { corpo: [] } }, eu: COM_CONTRATO_ALTERAR,
     pronta: 'Aluno fictício 01',
     depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByRole('group', { name: 'Em branco' }).waitFor(); } },
-  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/ColunasDoEditor`), até a base.
+  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/TresColunasDoDocumento`), até a base.
   { arquivo: 'treinador/contratos', nome: 'Contratos · Editar modelo', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, eu: COM_CONTRATO_ALTERAR,
     abrir: async (page) => {
       await page.getByRole('tab', { name: 'Modelos e regras' }).click();
