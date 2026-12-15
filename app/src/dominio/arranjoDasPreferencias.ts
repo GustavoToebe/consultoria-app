@@ -25,3 +25,26 @@ export const CELULA_DO_TAMANHO = 132;
 export function colunasDasSecoes(largura: number, vao: number, teto: number, pecas: number): number {
   return Math.min(teto, pecas, colunasPorCelula(largura, CELULA_MINIMA, vao), Math.max(1, Math.ceil((largura + vao) / (CELULA_IDEAL + vao))));
 }
+
+/**
+ * Ordem FIXA das peças por número de colunas (15/12, pedido do Gustavo: a tela piscava e os buracos entre os cartões mudavam
+ * de tamanho com a distribuição pela altura medida). Decidida pela faixa de largura, nunca pela altura: trocar o tamanho do
+ * texto ou um cartão que chega depois (o "Avisos no celular", o "Instalar o app") não muda ninguém de coluna. A peça que não
+ * aparece sai do seu lugar sem mover as outras; peça fora da lista (cartão novo de quem usa) vai para o fim da última coluna.
+ * A diferença de altura entre as colunas fica no fim da mais curta, nunca espalhada entre os cartões.
+ */
+export const ORDEM_POR_COLUNAS: Record<2 | 3, readonly (readonly string[])[]> = {
+  // Medido em 1280 (colunas de ~476): Tema 1164 + Layout 240 + Avisos 163 ≈ Leitura 707 + Navegador 141 + Treino 662.
+  2: [['tema', 'layout', 'avisos'], ['leitura', 'navegador', 'treino', 'treino-em-andamento', 'lembretes']],
+  // Em 2560 (~740): Tema 966 | Leitura 652 + Navegador 141 | Layout 222 + Treino 513 + Avisos 133.
+  3: [['tema'], ['leitura', 'navegador'], ['layout', 'treino', 'treino-em-andamento', 'avisos', 'lembretes']],
+};
+
+/** As chaves de cada coluna (só as presentes, na ordem fixa); com 1 coluna, a ordem dada. */
+export function pecasPorColuna(chaves: readonly string[], colunas: number): string[][] {
+  if (colunas !== 2 && colunas !== 3) return [[...chaves]];
+  const ordem = ORDEM_POR_COLUNAS[colunas];
+  const grupos = ordem.map((col) => col.filter((c) => chaves.includes(c)));
+  grupos[grupos.length - 1].push(...chaves.filter((c) => !ordem.some((col) => col.includes(c))));
+  return grupos;
+}

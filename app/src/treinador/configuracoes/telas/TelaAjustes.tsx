@@ -15,8 +15,8 @@ import { InterruptorDoPushDeAtencao, useVePushDeAtencao } from '../../regras/Int
  * regras de atenção (com a chave ligada) ganha "Avisos no celular", também na web: a preferência é da conta (C7).
  * Tela larga (26/11): sem teto próprio, como as outras telas de Configurações: em Automática as colunas da
  * `PreferenciasDoApp` (até 3 na ultralarga) preenchem a área ao lado do menu; em Limitada o bloco para em 1800, centrado.
- * Sem vazios (28/11): os dois cartões entram nas colunas, cada um na mais baixa pela altura medida (30/11), e só entram
- * para quem os vê, porque uma peça vazia deixaria um vão.
+ * Os dois cartões entram nas colunas no lugar fixo deles (o fim da última coluna, 15/12: ordem fixa por faixa, sem medir
+ * altura), e só entram para quem os vê.
  */
 export function TelaAjustes() {
   const { width } = useWindowDimensions();
@@ -24,7 +24,7 @@ export function TelaAjustes() {
   const vePush = useVePushDeAtencao();
   const cartoes = [
     ...(Platform.OS !== 'web' && pode('AGENDA_LER') ? [{ chave: 'lembretes', conteudo: <InterruptorDeLembretesDeCompromisso /> }] : []),
-    ...(vePush ? [{ chave: 'avisos', conteudo: <InterruptorDoPushDeAtencao estica /> }] : []),
+    ...(vePush ? [{ chave: 'avisos', conteudo: <InterruptorDoPushDeAtencao /> }] : []),
   ];
   return (
     <Tela bordas={['top']} folga={width >= LARGURA_MENU_LATERAL ? espaco(3.5) : undefined}>

@@ -8,11 +8,12 @@ import { apiDaFicha, ID_DA_FICHA } from './sem-faixa-vazia/dados-a/ficha';
 import type { RotaDoPainel } from './sem-faixa-vazia/tipos';
 import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes } from './sem-faixa-vazia/vazio-nos-cartoes';
+import { conferirVaosEntreCartoes } from './layoutEstavel';
 
 /**
- * Texto B (14/12, decisão de 15/12): na ficha do aluno as colunas acabam juntas sem esticar cartão com área vazia por dentro
- * (a sobra vai para os vãos entre os cartões; só o cartão sozinho numa coluna estica; Evolução e Acompanhamento em
- * alvenaria pela altura medida); "Objetivo e observações" mostra qual é o padrão
+ * Texto B (14/12, decisões de 15/12): na ficha do aluno nenhum cartão fica com área vazia grande por dentro; o vão entre os
+ * cartões da mesma coluna é sempre o padrão e a diferença de altura fica no fim da coluna mais curta (nunca espalhada entre os
+ * cartões); só o cartão sozinho numa coluna estica (Evolução e Acompanhamento em alvenaria pela altura medida); "Objetivo e observações" mostra qual é o padrão
  * da meta do peso e corta a observação longa em 4 linhas com "Ver mais". Dados fictícios.
  */
 const LONGA = 'Prefere treinar de manhã, antes do trabalho. '.repeat(12).trim();
@@ -45,11 +46,12 @@ async function basesDasColunas(page: Page, prefixo: string): Promise<number[]> {
 const cartaoObjetivo = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Objetivo e observações', exact: true }) });
 
 for (const largura of [1280, 1920, 2560, 3440]) {
-  test(`Ficha do aluno em ${largura}: colunas terminando juntas e nenhum cartão com área vazia grande por dentro`, async ({ page }) => {
+  test(`Ficha do aluno em ${largura}: nenhuma coluna fora de lugar e nenhum cartão com área vazia grande por dentro`, async ({ page }) => {
     await abrir(page, 'ficha', largura);
     await expect(cartaoObjetivo(page)).toBeVisible();
     await page.waitForLoadState('networkidle');
-    // A medida do guarda: nenhuma coluna acaba mais de 24 px antes da base, e nenhum cartão com mais de 120 px vazios.
+    // A medida do guarda (as colunas de cartões da ficha são `data-colunas-livres`: podem acabar em alturas diferentes), e
+    // nenhum cartão com mais de 120 px vazios.
     await expect(async () => expect(await medirColunasQueAcabamCedo(page)).toEqual([])).toPass({ timeout: 10_000 });
     const vazio = await maiorVazioNosCartoes(page, '[data-testid="cartao"]');
     expect(vazio.vazio, `vazio interno em ${vazio.cartao}`).toBeLessThanOrEqual(120);
@@ -77,12 +79,13 @@ test('observação curta: sem "Ver mais"', async ({ page }) => {
 });
 
 for (const [aba, prefixo] of [['evolucao', 'ficha-evolucao'], ['acompanhamento', 'ficha-acompanhamento']] as const) {
-  test(`${aba} em 2560: alvenaria sem cartão esticado com área vazia por dentro`, async ({ page }) => {
+  test(`${aba} em 2560: alvenaria sem cartão esticado com área vazia por dentro e com o vão padrão entre os cartões`, async ({ page }) => {
     await abrir(page, aba, 2560);
     await expect.poll(async () => (await basesDasColunas(page, prefixo)).length).toBeGreaterThanOrEqual(2);
     await page.waitForLoadState('networkidle');
     const vazio = await maiorVazioNosCartoes(page, `[data-testid^="${prefixo}-"] [data-testid="cartao"]`);
     expect(vazio.vazio, `vazio interno em ${vazio.cartao}`).toBeLessThanOrEqual(120);
-    await expect.poll(async () => { const b = await basesDasColunas(page, prefixo); return Math.max(...b) - Math.min(...b); }).toBeLessThanOrEqual(2);
+    // 15/12 (regra do Gustavo, trocada): a diferença fica no fim da coluna, nunca espalhada entre os cartões.
+    await conferirVaosEntreCartoes(page, `${prefixo}-`, 24);
   });
 }

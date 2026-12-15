@@ -212,7 +212,7 @@ export function TelaDaConta() {
  */
 function SecoesEmColunas({ pecas }: { pecas: readonly PecaMedida[] }) {
   const faixa = useFaixaDaTela();
-  return <ColunasMedidas vao={VAO} idDasPecas="conta-coluna" colunas={(largura) => colunasDaConta(largura, faixa, VAO, pecas.length)} pecas={pecas} />;
+  return <ColunasMedidas vao={VAO} congelar assentar idDasPecas="conta-coluna" colunas={(largura) => colunasDaConta(largura, faixa, VAO, pecas.length)} pecas={pecas} />;
 }
 
 const estilos = StyleSheet.create({

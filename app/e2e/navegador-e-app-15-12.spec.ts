@@ -3,7 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR } from './api-falsa';
 import { colunasEstaveis } from './alturasDeColunas';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
-import { medirColunasQueAcabamCedo, SOBRA_MAXIMA_NA_BASE } from './sem-faixa-vazia/colunas';
+import { conferirVaosEntreCartoes } from './layoutEstavel';
+import { medirColunasQueAcabamCedo } from './sem-faixa-vazia/colunas';
 import { maiorVazioNosCartoes, VAZIO_MAXIMO_NO_CARTAO } from './sem-faixa-vazia/vazio-nos-cartoes';
 
 /**
@@ -41,7 +42,7 @@ async function abrir(page: Page, largura: number, altura: number, instalado: boo
 }
 
 for (const r of RESOLUCOES) for (const instalado of [false, true]) {
-  test(`${r.nome}, ${instalado ? 'instalado' : 'não instalado'}: "Navegador e app" nas colunas, colunas juntas e sem área vazia nos cartões`, async ({ page }) => {
+  test(`${r.nome}, ${instalado ? 'instalado' : 'não instalado'}: "Navegador e app" nas colunas, vão padrão e sem área vazia nos cartões`, async ({ page }) => {
     const errosDaPagina = await abrir(page, r.largura, r.altura, instalado);
     const navegador = cartao(page);
     await expect(navegador.getByRole('heading', { name: 'Navegador e app', level: 2 })).toBeVisible();
@@ -63,9 +64,8 @@ for (const r of RESOLUCOES) for (const instalado of [false, true]) {
     if (colunas.length === 3) expect(colunas[1].pecas.slice(0, 2), resumo).toEqual(['leitura', 'navegador']);
     const larguraDaColuna = (await page.getByTestId('preferencias-tema').boundingBox())!.width;
     expect(Math.abs((await navegador.boundingBox())!.width - larguraDaColuna)).toBeLessThan(2);
-    // Colunas juntas pela regra das colunas (o teste-guarda: a base de cada uma a até 24 px da mais baixa) ...
-    const fins = colunas.map((c) => c.fim);
-    expect(Math.max(...fins) - Math.min(...fins), resumo).toBeLessThanOrEqual(SOBRA_MAXIMA_NA_BASE);
+    // 15/12 (regra do Gustavo, trocada): o vão padrão entre os cartões; a diferença entre as colunas fica no fim da mais curta ...
+    await conferirVaosEntreCartoes(page, 'preferencias-', 16);
     expect(await medirColunasQueAcabamCedo(page), resumo).toEqual([]);
     // ... e nenhum cartão esticado com área vazia dentro.
     const vazio = await maiorVazioNosCartoes(page, '[data-testid^="preferencias-"] [data-testid="cartao"]');
