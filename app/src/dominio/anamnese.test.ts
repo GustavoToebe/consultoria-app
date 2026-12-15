@@ -1,10 +1,10 @@
 import {
-  linhaDaAnamnese, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, temPendente, textoDoValor, textoParaRevisar,
+  haQuantoTempo, linhaDeEnvio, mostrarCartaoAnamnese, notaDoCadastro, permissaoDeLeituraDoDestino, permissaoDoDestino, respostasIniciais, seloDaAlteracao, seloDaAnamnese, seloNaFicha, temPendente, textoDoValor, textoParaRevisar,
 } from './anamnese';
 
 describe('anamnese', () => {
   it('selo com cor de significado, diferente para o aluno e para a equipe', () => {
-    expect(seloDaAnamnese('PENDENTE')).toEqual({ texto: 'Aguardando o aluno', tipo: 'neutro' });
+    expect(seloDaAnamnese('PENDENTE')).toEqual({ texto: 'Aguardando o aluno', tipo: 'atencao' });
     expect(seloDaAnamnese('PENDENTE', true)).toEqual({ texto: 'Para responder', tipo: 'atencao' });
     expect(seloDaAnamnese('ENVIADA')).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
     expect(seloDaAnamnese('ENVIADA', true)).toEqual({ texto: 'Enviada · aguardando revisão', tipo: 'neutro' });
@@ -15,11 +15,16 @@ describe('anamnese', () => {
     expect(temPendente([{ situacao: 'ENVIADA' }, { situacao: 'DISPENSADA' }])).toBe(false);
     expect(temPendente([{ situacao: 'PENDENTE' }])).toBe(true);
   });
-  it('linha de datas mostra o último marco', () => {
-    const base = { atribuidaEm: '2026-10-01T12:00:00Z', enviadaEm: '2026-10-03T12:00:00Z', revisadaEm: '2026-10-04T12:00:00Z', dispensadaEm: null };
-    expect(linhaDaAnamnese({ ...base, situacao: 'PENDENTE' })).toBe('Enviada ao aluno em 01/10/2026');
-    expect(linhaDaAnamnese({ ...base, situacao: 'REVISADA' })).toBe('Respondida em 03/10/2026 · revisada em 04/10/2026');
-    expect(linhaDaAnamnese({ ...base, situacao: 'DISPENSADA' })).toBe('Dispensada em —');
+  it('linha da ficha: a mesma estrutura em todo estado, com quanto tempo faz', () => {
+    expect(linhaDeEnvio({ atribuidaEm: '2026-12-05T19:55:00Z', questionarioVersaoNumero: 1 }, '2026-12-15')).toBe('Enviada em 05/12/2026 · há 10 dias · v1');
+    expect(haQuantoTempo('2026-12-15', '2026-12-15')).toBe('hoje');
+    expect(haQuantoTempo('2026-12-14', '2026-12-15')).toBe('ontem');
+  });
+  it('selo da ficha: aguardando e para revisar em âmbar, respondida em verde com a data, dispensada cinza', () => {
+    expect(seloNaFicha({ situacao: 'PENDENTE', enviadaEm: null })).toEqual({ texto: 'Aguardando o aluno', tipo: 'atencao' });
+    expect(seloNaFicha({ situacao: 'ENVIADA', enviadaEm: '2026-12-10T12:00:00Z' })).toEqual({ texto: 'Para revisar', tipo: 'atencao' });
+    expect(seloNaFicha({ situacao: 'REVISADA', enviadaEm: '2026-12-10T12:00:00Z' })).toEqual({ texto: 'Respondida em 10/12', tipo: 'sucesso' });
+    expect(seloNaFicha({ situacao: 'DISPENSADA', enviadaEm: null })).toEqual({ texto: 'Dispensada', tipo: 'neutro' });
   });
   it('cartão do início só com pendente', () => {
     expect(mostrarCartaoAnamnese({ situacao: 'PENDENTE' })).toBe(true);

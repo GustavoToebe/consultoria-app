@@ -35,11 +35,11 @@ describe('uma cor por situação, no aluno e no treinador', () => {
     expect(statusAtualizacaoTreinador(a, hoje).tipo).toBe('atencao');
   });
 
-  it('anamnese enviada: aluno neutro, treinador âmbar; pendente: aluno âmbar, treinador neutro', () => {
+  it('anamnese enviada: aluno neutro, treinador âmbar; pendente: âmbar nos dois (aguardando o aluno, pedido do Gustavo de 15/12)', () => {
     expect(seloDaAnamnese('ENVIADA', true)).toEqual({ texto: 'Enviada · aguardando revisão', tipo: 'neutro' });
     expect(seloDaAnamnese('ENVIADA').tipo).toBe('atencao');
     expect(seloDaAnamnese('PENDENTE', true).tipo).toBe('atencao');
-    expect(seloDaAnamnese('PENDENTE').tipo).toBe('neutro');
+    expect(seloDaAnamnese('PENDENTE').tipo).toBe('atencao');
   });
 
   it('atualização aberta: o aluno age (âmbar, nos dois pontos), o treinador espera (neutro)', () => {
