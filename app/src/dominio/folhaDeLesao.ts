@@ -92,7 +92,8 @@ export function formularioDaLesao(lesao: Lesao | null): FormularioDeLesao {
     ...lerRegiao(lesao.regiao),
     descricao: lesao.descricao ?? '',
     inicio: dataParaTela(lesao.dataInicio),
-    fim: temFim(lesao.situacao) ? dataParaTela(lesao.dataFim) : '',
+    // Um fim gravado aparece sempre, também fora de "Recuperada" (apagado no campo, nunca apagado do registro; 15/12).
+    fim: dataParaTela(lesao.dataFim),
     situacao: lesao.situacao,
     observacao: lesao.observacao ?? '',
   };
@@ -104,12 +105,14 @@ export function escolherRegiao(f: FormularioDeLesao, regiao: RegiaoEscolhida): F
 }
 
 /**
- * Trocar a situação: sair de "Recuperada" limpa o Fim (o envio leva `dataFim: null`); entrar com o Fim vazio sugere
- * `sugestao` (a folha passa o fim com que a lesão abriu, senão hoje em Brasília), que a pessoa pode apagar.
+ * Trocar a situação: sair de "Recuperada" volta o Fim ao que estava gravado (`fimGravado`, vazio na lesão nova): o digitado
+ * ou sugerido some, o gravado nunca é apagado (15/12). Entrar com o Fim vazio sugere `sugestao` (a folha passa o fim com que
+ * a lesão abriu, senão hoje em Brasília), que a pessoa pode apagar.
  */
-export function trocarSituacao(f: FormularioDeLesao, situacao: SituacaoLesao, sugestao: string): FormularioDeLesao {
+export function trocarSituacao(f: FormularioDeLesao, situacao: SituacaoLesao, sugestao: string, fimGravado = ''): FormularioDeLesao {
   if (temFim(f.situacao) === temFim(situacao)) return { ...f, situacao };
-  return { ...f, situacao, fim: temFim(situacao) ? sugestao : '' };
+  if (!temFim(situacao)) return { ...f, situacao, fim: fimGravado };
+  return { ...f, situacao, fim: f.fim || sugestao };
 }
 
 export const AVISO_FIM_ANTES_DO_INICIO = 'O fim não pode ser antes do início.';
@@ -124,14 +127,14 @@ export interface AnaliseDaLesao {
 }
 
 /**
- * Confere o formulário. Fora da situação "Recuperada" o Fim não vale: não trava o Salvar e o corpo leva `dataFim: null`
- * (o PUT substitui o registro inteiro, então `null` é o que apaga um fim que existia). Datas: faixa de REGISTRO, a mesma
- * que o `CampoData` mostra no campo.
+ * Confere o formulário. O Fim vai como está no formulário: fora de "Recuperada" ele só pode ser o gravado (o campo fica
+ * apagado e `trocarSituacao` o devolve), então o PUT, que substitui o registro inteiro, nunca apaga um fim gravado (15/12;
+ * antes ia `null`). Datas: faixa de REGISTRO, a mesma que o `CampoData` mostra no campo.
  */
 export function analisarLesao(f: FormularioDeLesao): AnaliseDaLesao {
   const regiao = textoDaRegiao(f);
   const inicio = dataDaTelaNaFaixa(f.inicio, 'REGISTRO');
-  const fim = temFim(f.situacao) ? dataDaTelaNaFaixa(f.fim, 'REGISTRO') : null;
+  const fim = dataDaTelaNaFaixa(f.fim, 'REGISTRO');
   const fimAntes = typeof inicio === 'string' && typeof fim === 'string' && fim < inicio;
   const erroDoFim = fimAntes ? AVISO_FIM_ANTES_DO_INICIO : null;
   const motivo = f.regiao === null ? 'Escolha a região do corpo'

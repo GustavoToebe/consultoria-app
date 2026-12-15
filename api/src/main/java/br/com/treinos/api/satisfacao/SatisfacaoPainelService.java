@@ -3,6 +3,7 @@ package br.com.treinos.api.satisfacao;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.treinos.api.alunos.Aluno;
 import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.auth.Usuario;
 import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.satisfacao.SatisfacaoDtos.MediaDaArea;
@@ -33,7 +34,8 @@ import java.util.stream.Collectors;
 /**
  * O resultado para o treinador (D6): NPS, faixas, taxa de resposta, média por área e a lista. O período são dias de Brasília
  * (os dois nulos = todo o período; no máximo 366 dias). Sem base, número é {@code null} (o app mostra "—"), nunca 0. O telefone só
- * sai na resposta em que o aluno autorizou contato e que ainda é de um aluno ativo e não anonimizado.
+ * sai na resposta em que o aluno autorizou contato e que ainda é de um aluno ativo e não anonimizado. Com a trava "só os próprios
+ * alunos" ({@link AlunosDoEscopo#responsavelTravado}) a lista e todo número saem só dos alunos de quem pede.
  */
 @Service
 public class SatisfacaoPainelService {
@@ -62,22 +64,23 @@ public class SatisfacaoPainelService {
     @Transactional(readOnly = true)
     public Painel painel(LocalDate de, LocalDate ate) {
         Instant[] janela = janela(de, ate);
-        List<Integer> notas = respostas.notasNoPeriodo(janela[0], janela[1]);
+        UUID responsavel = AlunosDoEscopo.responsavelTravado();
+        List<Integer> notas = respostas.notasNoPeriodo(janela[0], janela[1], responsavel);
         int promotores = (int) notas.stream().filter(n -> n >= 9).count();
         int detratores = (int) notas.stream().filter(n -> n <= 6).count();
         int neutros = notas.size() - promotores - detratores;
         Integer nps = notas.isEmpty() ? null : (int) Math.round((promotores - detratores) * 100.0 / notas.size());
-        long convidados = convites.convidadosNoPeriodo(janela[0], janela[1]);
-        long respondidos = convites.respondidosNoPeriodo(janela[0], janela[1]);
+        long convidados = convites.convidadosNoPeriodo(janela[0], janela[1], responsavel);
+        long respondidos = convites.respondidosNoPeriodo(janela[0], janela[1], responsavel);
         Double taxa = convidados == 0 ? null : respondidos * 1.0 / convidados;
         return new Painel(notas.size(), nps, promotores, neutros, detratores, convidados, respondidos, taxa,
-                respostas.comAtencaoNoPeriodo(janela[0], janela[1]), notas.size() < POUCAS_RESPOSTAS, medias(janela));
+                respostas.comAtencaoNoPeriodo(janela[0], janela[1], responsavel), notas.size() < POUCAS_RESPOSTAS, medias(janela, responsavel));
     }
 
     /** Média por área do período, da menor para a maior (sem avaliação por último); N/A fora da média. */
-    private List<MediaDaArea> medias(Instant[] janela) {
+    private List<MediaDaArea> medias(Instant[] janela, UUID responsavel) {
         Map<AreaDeSatisfacao, List<SatisfacaoRespostaArea>> porArea = new EnumMap<>(AreaDeSatisfacao.class);
-        for (SatisfacaoRespostaArea a : areasDaResposta.doPeriodo(janela[0], janela[1])) {
+        for (SatisfacaoRespostaArea a : areasDaResposta.doPeriodo(janela[0], janela[1], responsavel)) {
             AreaDeSatisfacao.ler(a.getAreaCodigo()).ifPresent(area -> porArea.computeIfAbsent(area, k -> new ArrayList<>()).add(a));
         }
         List<MediaDaArea> saida = new ArrayList<>();
@@ -100,7 +103,7 @@ public class SatisfacaoPainelService {
         }
         Instant[] janela = janela(de, ate);
         Page<SatisfacaoResposta> p = respostas.listar(janela[0], janela[1], f.equals("ATENCAO"), f.equals("CONTATO"), f.equals("PROBLEMA"),
-                PageRequest.of(Math.max(0, pagina), Math.min(Math.max(1, tamanho), TAMANHO_MAXIMO)));
+                AlunosDoEscopo.responsavelTravado(), PageRequest.of(Math.max(0, pagina), Math.min(Math.max(1, tamanho), TAMANHO_MAXIMO)));
         List<UUID> alunoIds = p.getContent().stream().map(SatisfacaoResposta::getAlunoId).distinct().toList();
         Map<UUID, Aluno> alunosPorId = alunos.findAllById(alunoIds).stream().collect(Collectors.toMap(Aluno::getId, a -> a));
         Map<UUID, Usuario> usuariosPorId = usuarios.findAllById(alunosPorId.values().stream().map(Aluno::getUsuarioId)

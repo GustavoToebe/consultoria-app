@@ -45,6 +45,12 @@ describe('navegação de membros da equipe', () => {
     expect(podeAcessarTela('/treinador/agenda', acesso(['PAINEL_VER','ALUNO_LER']))).toBe(false);
     expect(podeAcessarTela('/treinador/agenda', acesso(['ATUALIZACAO_LER','ALUNO_SENSIVEL_LER']))).toBe(true);
   });
+  it('Interessados e o link direto de uma inscrição pedem INSCRICAO_LER', () => {
+    expect(podeAcessarTela('/treinador/interessados', acesso(['INSCRICAO_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/interessados/um-id', acesso(['INSCRICAO_LER']))).toBe(true);
+    expect(podeAcessarTela('/treinador/interessados/um-id', acesso(['ALUNO_LER']))).toBe(false);
+  });
+
   it('Números pede só PAINEL_VER (a permissão de quem vê o painel)', () => {
     expect(podeAcessarTela('/treinador/numeros', acesso(['PAINEL_VER']))).toBe(true);
     expect(podeAcessarTela('/treinador/numeros', acesso(['ATUALIZACAO_LER','ALUNO_SENSIVEL_LER','ALUNO_LER','CONTA_LER']))).toBe(false);
@@ -172,7 +178,7 @@ describe('trava "Só os próprios alunos" (D7 da API, decisão de 01/12)', () =>
   });
 
   it('não chama as rotas da API que a trava fecha (conferências e exportação do Financeiro inclusive)', () => {
-    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes']) {
+    for (const r of ['/financeiro/conferencias', '/financeiro/conferencias/c1/conferido', '/financeiro/exportacao', '/financeiro/exportacao/selecionadas', '/financeiro/numeros', '/financeiro/alunos-em-atraso', '/numeros', '/auditoria', '/importacoes', '/satisfacao/pedir', '/satisfacao/pedir/previa']) {
       expect(podeChamarApi(r, true)).toBe(false);
       expect(podeChamarApi(r, false)).toBe(true);
     }

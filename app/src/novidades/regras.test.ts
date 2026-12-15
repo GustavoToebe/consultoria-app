@@ -1,8 +1,8 @@
 import { NOVIDADES_FICTICIAS } from './ficticias';
 import type { Novidade } from './leitura';
 import {
-  arranjoDasNovidades, chipsDoFiltro, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
-  mostraRascunhos, naoVistas, partesDoDia, porMes, porMesEDia, resumoDoMes, rotuloDoMes, SEM_FILTRO, textoDasOutras, visiveisPara,
+  arranjoDasNovidades, areasDoFiltro, areasDoMes, CARTAO_MINIMO, chipsDoFiltro, dataComSemana, VAO_DA_GRADE, conteudoDaJanela, contagensDoFiltro, emLotes, filtrar, filtroAtivo, irPara, janelaDeveAbrir, linkNoTempo, mesDeHoje,
+  mostraRascunhos, naoVistas, porMes, resumoDoMes, rotuloDoMes, SEM_FILTRO, textoDasOutras, visiveisPara,
 } from './regras';
 
 const todos = () => true;
@@ -34,7 +34,7 @@ describe('para quem', () => {
 });
 
 describe('janela de entrada', () => {
-  const lista = visiveisPara(NOVIDADES_FICTICIAS, todos, false);
+  const lista = visiveisPara(NOVIDADES_FICTICIAS.filter((n) => !n.id.startsWith('nov-teste-volume-')), todos, false);
 
   it('estado desconhecido não conta nada como não visto e não abre', () => {
     expect(naoVistas(lista, null)).toEqual([]);
@@ -64,7 +64,7 @@ describe('janela de entrada', () => {
 });
 
 describe('página', () => {
-  const lista = visiveisPara(NOVIDADES_FICTICIAS, todos, false);
+  const lista = visiveisPara(NOVIDADES_FICTICIAS.filter((n) => !n.id.startsWith('nov-teste-volume-')), todos, false);
 
   it('agrupa por mês na ordem da lista', () => {
     expect(rotuloDoMes('2026-03-01')).toBe('Março de 2026');
@@ -82,20 +82,30 @@ describe('página', () => {
 });
 
 describe('linha do tempo e filtros laterais', () => {
-  const lista = visiveisPara(NOVIDADES_FICTICIAS, todos, false);
+  const lista = visiveisPara(NOVIDADES_FICTICIAS.filter((n) => !n.id.startsWith('nov-teste-volume-')), todos, false);
 
-  it('agrupa por mês e, dentro dele, por dia', () => {
-    expect(porMesEDia(lista).map((g) => [g.rotulo, g.dias.map((d) => [d.data, d.itens.length])])).toEqual([
-      ['Dezembro de 2026', [['2026-12-08', 1], ['2026-12-05', 1], ['2026-12-03', 1]]],
-      ['Novembro de 2026', [['2026-11-20', 1]]],
-    ]);
-    const doisNoDia = [lista[0], { ...lista[1], data: lista[0].data }];
-    expect(porMesEDia(doisNoDia)[0].dias).toEqual([{ data: lista[0].data, itens: doisNoDia }]);
+  it('agrupa por mês, do mais novo para o mais antigo', () => {
+    expect(porMes(lista).map((g) => [g.rotulo, g.itens.length])).toEqual([['Dezembro de 2026', 3], ['Novembro de 2026', 1]]);
   });
 
-  it('data pequena do dia: dia, mês curto e dia da semana (sem depender do fuso)', () => {
-    expect(partesDoDia('2026-12-08')).toEqual({ dia: '8', mes: 'dez', semana: 'ter' });
-    expect(partesDoDia('2026-11-01')).toEqual({ dia: '1', mes: 'nov', semana: 'dom' });
+  it('data do cabeçalho do cartão: dia/mês e dia da semana (sem depender do fuso)', () => {
+    expect(dataComSemana('2026-12-14')).toBe('14/12, seg');
+    expect(dataComSemana('2026-11-01')).toBe('01/11, dom');
+  });
+
+  it('o filtro de área mostra só as com itens, da maior contagem para a menor; "todas" traz as de zero; a escolhida fica', () => {
+    const areas = ['Agenda', 'Alunos', 'Dieta', 'Treino'];
+    const contagens = { Agenda: 1, Alunos: 0, Dieta: 3, Treino: 3 };
+    expect(areasDoFiltro(areas, contagens, null, false)).toEqual(['Dieta', 'Treino', 'Agenda']);
+    expect(areasDoFiltro(areas, contagens, 'Alunos', false)).toEqual(['Dieta', 'Treino', 'Agenda', 'Alunos']);
+    expect(areasDoFiltro(areas, contagens, null, true)).toEqual(['Dieta', 'Treino', 'Agenda', 'Alunos']);
+  });
+
+  it('"Por área" do mês: só as áreas com itens nele, da maior contagem para a menor', () => {
+    const dez = lista.map((n) => ({ ...n, data: '2026-12-10' }));
+    const duas = [dez[0], dez[1], { ...dez[2], area: dez[0].area }, { ...dez[3], data: '2026-11-02' }];
+    expect(areasDoMes(duas, '2026-12')).toEqual([{ area: dez[0].area, total: 2 }, { area: dez[1].area, total: 1 }]);
+    expect(areasDoMes(duas, '2026-01')).toEqual([]);
   });
 
   it('"Só não vistas" filtra pela foto dos ids e não faz nada sem a foto', () => {
@@ -127,14 +137,24 @@ describe('linha do tempo e filtros laterais', () => {
     expect(mesDeHoje(new Date('2026-12-01T03:00:00Z'))).toBe('2026-12');
   });
 
-  it('o arranjo pela largura: estreito, filtros + feed e os três, centralizado e até 1300', () => {
-    expect(arranjoDasNovidades(390)).toEqual({ arranjo: 'estreito', feed: 390, conjunto: 390 });
-    expect(arranjoDasNovidades(800).arranjo).toBe('estreito');
-    expect(arranjoDasNovidades(1000)).toEqual({ arranjo: 'filtros', feed: 728, conjunto: 1000 });
-    expect(arranjoDasNovidades(1100)).toEqual({ arranjo: 'filtros', feed: 760, conjunto: 1032 });
-    expect(arranjoDasNovidades(1366)).toEqual({ arranjo: 'completo', feed: 760, conjunto: 1300 });
-    for (const l of [1280, 1366, 1920, 2560, 3440]) expect(arranjoDasNovidades(l).conjunto).toBeLessThanOrEqual(1300);
-    expect(arranjoDasNovidades(3440)).toEqual({ arranjo: 'completo', feed: 760, conjunto: 1300 });
+  it('o arranjo pela largura: estreito, filtros + feed e os três; colunas da grade com cartão de no mínimo 500', () => {
+    expect(arranjoDasNovidades(390)).toEqual({ arranjo: 'estreito', feed: 390, colunas: 1 });
+    expect(arranjoDasNovidades(700).arranjo).toBe('estreito');
+    expect(arranjoDasNovidades(1000)).toEqual({ arranjo: 'filtros', feed: 708, colunas: 1 });
+    expect(arranjoDasNovidades(1103).arranjo).toBe('filtros');
+    expect(arranjoDasNovidades(1104)).toEqual({ arranjo: 'completo', feed: 500, colunas: 1 });
+    // Menu aberto (240) + respiro (32): 1366 → 1094 (filtros, 1 coluna), 1920 → 1648, 2560 → 2288, 3440 → 3168.
+    expect(arranjoDasNovidades(1094)).toEqual({ arranjo: 'filtros', feed: 802, colunas: 1 });
+    expect(arranjoDasNovidades(1648)).toEqual({ arranjo: 'completo', feed: 1044, colunas: 2 });
+    expect(arranjoDasNovidades(2288)).toEqual({ arranjo: 'completo', feed: 1684, colunas: 3 });
+    expect(arranjoDasNovidades(3168)).toEqual({ arranjo: 'completo', feed: 2564, colunas: 4 });
+  });
+
+  it('o cartão da grade nunca fica abaixo de 500, nas larguras em que a grade existe', () => {
+    for (let largura = 1104; largura <= 3600; largura += 4) {
+      const { feed, colunas } = arranjoDasNovidades(largura);
+      expect((feed - (colunas - 1) * VAO_DA_GRADE) / colunas).toBeGreaterThanOrEqual(CARTAO_MINIMO);
+    }
   });
 });
 

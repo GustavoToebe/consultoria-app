@@ -3,6 +3,7 @@ package br.com.treinos.api.contratos;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -105,6 +106,24 @@ public final class CamposDoContrato {
             }
         }
         return total;
+    }
+
+    /** Teto da lista de tags desconhecidas devolvida (na resposta do modelo e no 422 do gerar). */
+    static final int TAGS_DESCONHECIDAS_MAXIMO = 20;
+
+    /**
+     * As tags do texto que não são campos da lista, cada uma uma vez e na ordem em que aparecem (até 20). É o que o treinador
+     * escreveu no modelo, nunca dado de aluno: vai à resposta do modelo e ao 422 do gerar (decisão do Gustavo, 15/12).
+     */
+    public static List<String> tagsDesconhecidas(String texto) {
+        Set<String> vistas = new LinkedHashSet<>();
+        Matcher m = TOKEN.matcher(texto);
+        while (m.find() && vistas.size() < TAGS_DESCONHECIDAS_MAXIMO) {
+            if (resolver(m).isEmpty()) {
+                vistas.add(m.group());
+            }
+        }
+        return List.copyOf(vistas);
     }
 
     /**

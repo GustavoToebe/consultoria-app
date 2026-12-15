@@ -1,6 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { Enquadramento, Tamanho } from '../../../dominio/enquadramento';
+import type { Cobertura } from './aplicarAjuste';
 import type { OrigemDaFoto } from './prepararFoto';
 
 /** Uma foto na tela: já enviada ao servidor (id) ou ainda no aparelho (nome do arquivo na pasta privada do app). */
@@ -24,8 +25,11 @@ export interface AjusteDasFotos {
   emAndamento: FotoEmAjuste | null;
   /** Reabre uma foto da lista (a enviada é baixada; precisa de internet). */
   abrir: (perguntaId: string, item: ItemDeFoto) => Promise<void>;
-  /** `tamanho` = o da foto lida na prévia; `null` (não carregou) usa a foto como está. */
-  usar: (tamanho: Tamanho | null, enquadramento: Enquadramento) => Promise<void>;
+  /**
+   * `tamanho` = o da foto lida na prévia; `null` (não carregou) usa a foto como está. `cobertura` = tarjas a pintar no
+   * aparelho (com elas, nunca sobe a foto sem pintar).
+   */
+  usar: (tamanho: Tamanho | null, enquadramento: Enquadramento, cobertura?: Cobertura | null) => Promise<void>;
   trocar: () => Promise<void>;
   /** Descarta a foto em ajuste (recém-escolhida não entra; reaberta fica como estava). */
   fechar: () => void;

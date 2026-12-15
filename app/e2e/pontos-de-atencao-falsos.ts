@@ -1,4 +1,4 @@
-import type { Atualizacao, AtualizacaoDaLista, ConteudoQuestionario, FatoDeAtencao } from '../src/api/tipos';
+import type { Atualizacao, AtualizacaoDaLista, ConteudoQuestionario, FatoDeAtencao, PontoDaLista } from '../src/api/tipos';
 import { ALUNO, type RespostasApi } from './api-falsa';
 
 /**
@@ -33,9 +33,8 @@ const fato = (tipo: FatoDeAtencao['tipo'], perguntaId: string | null, limiteVige
   ({ tipo, perguntaId, limiteVigente, valorObservado });
 
 /**
- * Seis fatos: dois na mesma pergunta (sono 5 ou menos e caiu 2 ou mais: uma linha, duas legendas), o Sim das dores, uma
- * pergunta que não está nesta versão do questionário ("humor"), os dias com treino e o peso que veio sem pergunta (só a
- * legenda). O peso da pergunta continua no "O que mudou" (o fato do peso não tem pergunta, não ocupa a linha dela).
+ * Seis fatos: dois na mesma pergunta (sono 5 ou menos e caiu 2 ou mais: duas linhas), o Sim das dores, uma
+ * pergunta que não está nesta versão do questionário ("humor"), os dias com treino e o peso que veio sem pergunta.
  */
 export const FATOS: FatoDeAtencao[] = [
   fato('NOTA_ABAIXO', 'sono', 5, 4),
@@ -76,8 +75,23 @@ export function itemDaLista(n: number, nome: string, pontosDeAtencao: number | n
 
 const NOMES = ['Ana Fictícia', 'Bruno Exemplo', 'Carla Teste', 'Diego Modelo', 'Elisa Amostra', 'Fábio Simulado', 'Gabi Fictícia', 'Heitor Exemplo'];
 
+const ponto = (f: FatoDeAtencao, rotulo: string | null): PontoDaLista => ({ ...f, rotulo });
+/**
+ * Os pontos descritos de cada linha (só a `/pagina` os traz), na ordem do detalhe. A primeira linha tem os mesmos fatos da
+ * revisão (`ATUAL`), na ordem e com os rótulos que a API manda: a lista e o detalhe dizem o mesmo texto.
+ */
+export const PONTOS_DA_ANA: PontoDaLista[] = [
+  ponto(FATOS[0], 'Sono'), ponto(FATOS[1], 'Sono'), ponto(FATOS[2], 'Sentiu dores nos treinos?'),
+  ponto(FATOS[3], null), ponto(FATOS[4], null), ponto(FATOS[5], null),
+];
+const PONTOS: (PontoDaLista[] | null)[] = [
+  PONTOS_DA_ANA, null, [ponto(fato('POUCOS_TREINOS', null, 3, 0), null)], [], PONTOS_DA_ANA.slice(0, 3), null, PONTOS_DA_ANA, [],
+];
+
 /** A lista inteira (1 ponto, vários, nenhum e nulo) e a filtrada (só as com pontos). */
-export const LISTA: AtualizacaoDaLista[] = NOMES.map((nome, i) => itemDaLista(i + 1, nome, [2, null, 1, 0, 3, null, 6, 0][i]));
+export const LISTA: AtualizacaoDaLista[] = NOMES.map((nome, i) => itemDaLista(i + 1, nome, [6, null, 1, 0, 3, null, 6, 0][i], {
+  enviadaEm: '2026-11-20T12:00:00Z', inicioDaPasta: '2026-11-01', fimDaPasta: '2026-11-20', atencao: PONTOS[i],
+}));
 export const SO_COM_PONTOS = LISTA.filter((a) => (a.pontosDeAtencao ?? 0) > 0);
 
 /** As rotas que a revisão sempre consulta, sem prescrito (o aluno não tem plano), e o menu. */

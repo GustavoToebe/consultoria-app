@@ -1,27 +1,28 @@
 import { useFocusEffect } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import { ClipboardCheck, Clock, Hourglass, Inbox, UserCheck, Users } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { numerosDaConsultoria } from '../../api/rotas';
 import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { nomeDoMes } from '../../dominio/agendaCalendario';
 import { percentualParaTela } from '../../dominio/financeiro';
 import { SEM_DADO } from '../../dominio/formatos';
-import { situacaoDoLimite } from '../../dominio/limiteDeAlunos';
+import { tomDoUsoPorContagem } from '../../dominio/minhaConta';
 import { rotuloDoMesNumerico } from '../../dominio/mesDaCompetencia';
 import { escalar } from '../../dominio/preferencias';
-import { alunosELimite, baseDoPercentualNoPrazo, contagemParaTela, linhasDaEquipe, MARCA_PARCIAL, mesAtual, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, REGRA_ALUNOS_ATIVOS, REGRA_ATUALIZACOES, REGRA_DA_EQUIPE, REGRA_DA_EQUIPE_ATUALIZACOES, resumoDasAtualizacoes, textoDoResumo, totalDoMes, type LinhaDaTabelaDaEquipe } from '../../dominio/numeros';
-import { espaco, LARGURA_FORMULARIO, LARGURA_MENU_LATERAL } from '../../tema/tokens';
+import { baseDoPercentualNoPrazo, contagemParaTela, DEFINICOES_DOS_NUMEROS, fraseDoTermo, linhasDaEquipe, MARCA_PARCIAL, mesAtual, mesesSemDadoNoInicio, motivoSemAtualizacoes, paraRevisarDaEquipe, percentualNoPrazo, REGRA_ALUNOS_ATIVOS, REGRA_ATUALIZACOES, REGRA_DA_EQUIPE, REGRA_DA_EQUIPE_ATUALIZACOES, resumoDasAtualizacoes, TERMOS_DA_EQUIPE, TERMOS_DOS_MESES, textoDoResumo, totalDoMes, type LinhaDaTabelaDaEquipe, type TermoDosNumeros } from '../../dominio/numeros';
+import { espaco, fontes, LARGURA_MENU_LATERAL } from '../../tema/tokens';
 import { ICONE_DO_SELO } from '../../treinador/iconesDosSelos';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
+import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type EstadoDoIndicador } from '../../ui/CartaoDeIndicador';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { corDoNumero } from '../../ui/indicador';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { DicaDaMetrica, GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { Selo } from '../../ui/Selo';
 import { Tabela } from '../../ui/Tabela';
@@ -35,20 +36,24 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
  * Sem nome nem id de aluno. Valor que a API manda nulo aparece como "—" (nunca zero inventado); o mês corrente vem marcado
  * "até hoje" porque ainda não terminou. A tabela da equipe (supervisão, D1 e D16) só aparece quando a API a manda (com
  * `EQUIPE_LER`, D17): uma linha por membro ativo e "Sem responsável", só contagens, nunca nome nem id de aluno.
- * Números (19/11): indicadores no topo (só números que a tabela já mostra), duas colunas (à esquerda "Mês a mês", à
- * direita "Equipe hoje" e "Como contamos", recolhido) e mês em MM/AAAA.
+ * Números (19/11): indicadores no topo (só números que a tabela já mostra), duas colunas ("Mês a mês" e "Equipe hoje", com a
+ * mesma altura) e mês em MM/AAAA. "Como contamos" (14/12) é o glossário de métricas numa linha própria embaixo, na largura
+ * toda, recolhido (abrir não estica uma coluna só); cada cartão e tabela tem o ⓘ com a mesma definição.
  */
 export default function NumerosDoTreinador() {
   const numeros = useCarregar('numeros', () => numerosDaConsultoria());
   const { recarregar } = numeros;
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
-  const [regrasAbertas, setRegrasAbertas] = useState(false);
+  const [mesesVazios, setMesesVazios] = useState(false);
 
   const meses = numeros.dados?.meses;
   const temMeses = !!meses && meses.length > 0;
   const resumo = meses ? resumoDasAtualizacoes(meses) : null;
   // Uma tabela só, um mês por linha e o mais recente em cima (antes eram duas tabelas com a coluna do mês repetida).
-  const linhas = meses ? [...meses].reverse() : [];
+  const linhasTodas = meses ? [...meses].reverse() : [];
+  // Os meses sem dado do começo (os mais antigos, embaixo) ficam recolhidos até "Mostrar meses sem dados (N)".
+  const semDado = meses ? mesesSemDadoNoInicio(meses) : 0;
+  const linhas = mesesVazios ? linhasTodas : linhasTodas.slice(0, linhasTodas.length - semDado);
   const equipe = linhasDaEquipe(numeros.dados);
   const atual = meses ? mesAtual(meses) : null;
   const { width } = useWindowDimensions();
@@ -65,9 +70,9 @@ export default function NumerosDoTreinador() {
   // Lado a lado só se as duas colunas, tirados o recuo e a borda de cada cartão (os do `Cartao` no PC), ainda forem
   // tabela; a esquerda leva a parte da largura proporcional ao mínimo dela, e a direita fica com o resto.
   const folga = 2 * (RECUO_DO_CARTAO + bordas.bloco);
-  const minimoDaDireita = equipe ? minimoDaEquipe : escalar(LARGURA_DO_TEXTO, fatorTexto);
+  const minimoDaDireita = minimoDaEquipe;
   const livre = larguraDasColunas - ESPACO_ENTRE;
-  const ladoALado = temMeses && livre >= minimoDosMeses + minimoDaDireita + 2 * folga;
+  const ladoALado = temMeses && !!equipe && livre >= minimoDosMeses + minimoDaDireita + 2 * folga;
   const esquerda = ladoALado ? { width: Math.floor(livre * (minimoDosMeses + folga) / (minimoDosMeses + minimoDaDireita + 2 * folga)) } : null;
 
   const percentual = atual ? percentualNoPrazo(atual) : null;
@@ -89,22 +94,23 @@ export default function NumerosDoTreinador() {
     {/* Largura (07/12, regra "sem faixa vazia", design 4.19): sem o teto de 1440, a tela ocupa a área toda ao lado do menu;
         indicadores e colunas vão até a borda, e as bordas direitas coincidem porque os dois blocos têm a largura toda. */}
     {temMeses ? <GradeDeIndicadores minimo={211}>
-      <CartaoDeIndicador rotulo="Alunos ativos hoje" valor={contagemParaTela(atual?.alunosAtivos)} estado={estadoDe(atual?.alunosAtivos)} />
+      <CartaoDeIndicador rotulo="Alunos ativos hoje" valor={contagemParaTela(atual?.alunosAtivos)} estado={estadoDe(atual?.alunosAtivos)} ajuda={REGRA_ALUNOS_ATIVOS} />
       <CartaoDeIndicador rotulo={`No prazo ${noMes}`} valor={percentualParaTela(percentual)} tom="sucesso"
         estado={percentual === null ? 'indisponivel' : percentual === 0 ? 'zero' : 'valor'}
-        motivo={motivoDoMes}
+        motivo={motivoDoMes} ajuda={REGRA_ATUALIZACOES}
         detalhe={atual ? baseDoPercentualNoPrazo(atual) : null} />
       <CartaoDeIndicador rotulo={`Atrasadas ${noMes}`} valor={contagemParaTela(atual?.atualizacoesAtrasadas)} tom="perigo"
-        estado={estadoDe(atual?.atualizacoesAtrasadas)} motivo={motivoDoMes}
+        estado={estadoDe(atual?.atualizacoesAtrasadas)} motivo={motivoDoMes} ajuda={REGRA_ATUALIZACOES}
         detalhe={nomeDoMesAtual ? `Só as com prazo em ${nomeDoMesAtual}` : 'Só as com prazo neste mês'} />
       {equipe ? <CartaoDeIndicador rotulo="Para revisar" valor={contagemParaTela(paraRevisar)} tom="atencao"
-        estado={estadoDe(paraRevisar)} detalhe="Hoje, somando a equipe" /> : null}
+        estado={estadoDe(paraRevisar)} detalhe="Hoje, somando a equipe" ajuda={fraseDoTermo('Para revisar')} /> : null}
     </GradeDeIndicadores> : null}
     {/* A mesma árvore empilhada e lado a lado (só o estilo muda): as tabelas não remontam ao trocar de modo. Empilhado, a
-        ordem é Mês a mês, Equipe hoje, Como contamos. */}
+        ordem é Mês a mês, Equipe hoje; o glossário vem depois, numa linha própria. */}
     {temMeses || equipe ? <View onLayout={aoMedir} style={[estilos.colunas, ladoALado ? estilos.ladoALado : null]}>
       {temMeses ? <View style={[estilos.coluna, esquerda]}>
-        <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Mês a mês" descricao={`Do mês atual para o mais antigo. ${LEGENDA}`}>
+        <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Mês a mês" descricao={`Do mês atual para o mais antigo. ${LEGENDA}`}
+          aoLadoDoTitulo={<DicaDaMetrica termo="Mês a mês" texto={`${REGRA_ALUNOS_ATIVOS} ${REGRA_ATUALIZACOES}`} />}>
           <Tabela rotulo="Alunos ativos e atualizações de cada mês" larguraMinima={minimoDosMeses} linhas={linhas} chave={m => m.mes} colunas={[
             // O mês que ainda não terminou leva o selo neutro "até hoje" (com ícone, como os selos do estilo novo); o selo
             // desce para a linha de baixo, então a coluna do mês cede espaço a "Atualizações", a palavra mais longa.
@@ -117,11 +123,18 @@ export default function NumerosDoTreinador() {
             { chave: 'atrasadas', titulo: 'Atrasadas', alinhar: 'direita', render: m => <Contagem valor={m.atualizacoesAtrasadas} /> },
             { chave: 'total', titulo: 'Atualizações', flex: 1.2, alinhar: 'direita', render: m => <Contagem valor={totalDoMes(m)} /> },
           ]} />
+          {semDado > 0 ? (
+            <View style={estilos.mostrarMeses}>
+              <Botao tipo="fantasma" tamanho="pequeno" aoTocar={() => setMesesVazios((v) => !v)}
+                rotulo={mesesVazios ? `Esconder meses sem dados (${semDado})` : `Mostrar meses sem dados (${semDado})`} />
+            </View>
+          ) : null}
           {resumo ? <Texto variante="suave">{textoDoResumo(resumo)}</Texto> : null}
         </Cartao>
       </View> : null}
       <View style={[estilos.coluna, ladoALado ? estilos.direita : null]}>
-        {equipe ? <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Equipe hoje" descricao="Situação de hoje, não o histórico mês a mês: alunos ativos de cada membro, com o limite ao lado. Só contagens.">
+        {equipe ? <Cartao style={ladoALado ? estilos.esticado : undefined} titulo="Equipe hoje" descricao="Situação de hoje, não o histórico mês a mês: alunos ativos de cada membro, com o limite ao lado. Só contagens."
+          aoLadoDoTitulo={<DicaDaMetrica termo="Equipe hoje" texto={`${REGRA_DA_EQUIPE} ${REGRA_DA_EQUIPE_ATUALIZACOES}`} />}>
           {/* As colunas das tabelas do Financeiro: o nome com flex 2 e mínimo, os números com flex 1 à direita, vão de 24. */}
           <View onLayout={(e) => setLarguraDaEquipe(e.nativeEvent.layout.width)}>
           <Tabela rotulo="Alunos e atualizações de cada membro da equipe" larguraMinima={minimoDaEquipe} vao={VAO} alinharLinhas="topo"
@@ -129,22 +142,15 @@ export default function NumerosDoTreinador() {
               { chave: 'nome', titulo: 'Membro', principal: true, flex: 2, minimo: MINIMO_DO_NOME, render: l => <NomeDoMembro nome={l.nome} umaLinha={!equipeEmCartoes} /> },
               // O selo "Acima do limite" desce para baixo do número quando a coluna aperta.
               { chave: 'alunos', titulo: 'Alunos ativos / limite', alinhar: 'direita', minimo: MINIMO_DO_LIMITE, render: l => <AlunosELimite linha={l} /> },
-              { chave: 'atrasadas', titulo: 'Atrasadas', alinhar: 'direita', render: l => <Contagem valor={l.atrasadas} atraso /> },
-              { chave: 'revisar', titulo: 'Para revisar', alinhar: 'direita', render: l => <Contagem valor={l.paraRevisar} /> },
+              { chave: 'atrasadas', titulo: 'Atrasadas', alinhar: 'direita', render: l => <Contagem valor={l.atrasadas} atraso tabular /> },
+              { chave: 'revisar', titulo: 'Para revisar', alinhar: 'direita', render: l => <Contagem valor={l.paraRevisar} tabular /> },
             ]} />
           </View>
         </Cartao> : null}
-        {/* Texto de consulta: nasce fechado (seção recolhível do app, a mesma faixa da Ajuda, com `aria-expanded`). */}
-        <Cartao cabecalho={<CabecalhoDeGrupo titulo="Como contamos" aberto={regrasAbertas} aoAlternar={() => setRegrasAbertas(v => !v)} acoesJuntas />}>
-          {regrasAbertas ? <View style={estilos.regras}>
-            {temMeses ? <Texto variante="suave">{REGRA_ALUNOS_ATIVOS}</Texto> : null}
-            {temMeses ? <Texto variante="suave">{REGRA_ATUALIZACOES}</Texto> : null}
-            {equipe ? <Texto variante="suave">{REGRA_DA_EQUIPE}</Texto> : null}
-            {equipe ? <Texto variante="suave">{REGRA_DA_EQUIPE_ATUALIZACOES}</Texto> : null}
-          </View> : null}
-        </Cartao>
       </View>
     </View> : null}
+    {temMeses || equipe ? <GlossarioDeMetricas titulo="Como contamos" chave="numeros"
+      metricas={[...(temMeses ? TERMOS_DOS_MESES : []), ...(equipe ? TERMOS_DA_EQUIPE : [])].map(metricaDo)} /> : null}
   </Tela>;
 }
 
@@ -166,8 +172,18 @@ const VAO = 24;
  * duas colunas, 1440 e 1280 empilham.
  */
 const LARGURA_DA_EQUIPE = MINIMO_DO_NOME + MINIMO_DO_LIMITE + 2 * 100 + 3 * VAO + 24;
-/** Sem a equipe, a coluna da direita só tem "Como contamos": o mínimo de uma coluna de texto legível. */
-const LARGURA_DO_TEXTO = 360;
+/** Ícone de cada termo do "Como contamos" (14/12): o mesmo assunto do cartão ou da coluna. */
+const ICONES_DOS_NUMEROS: Record<TermoDosNumeros, MetricaDoGlossario['icone']> = {
+  'Alunos ativos no fim do mês': Users,
+  'Atualização no prazo': UserCheck,
+  Atrasada: Clock,
+  Equipe: Inbox,
+  'Na equipe, atrasadas': Hourglass,
+  'Para revisar': ClipboardCheck,
+};
+function metricaDo(termo: TermoDosNumeros): MetricaDoGlossario {
+  return { ...DEFINICOES_DOS_NUMEROS.find((d) => d.termo === termo)!, icone: ICONES_DOS_NUMEROS[termo] };
+}
 /** O mesmo espaço entre blocos da `Tela`. */
 const ESPACO_ENTRE = espaco(3);
 /** Recuo interno do `Cartao` a partir de 768 px de janela (lado a lado só acontece no PC). */
@@ -185,11 +201,12 @@ function estadoDe(v: number | null | undefined): EstadoDoIndicador {
  * Contagem tabular: "—" (sem dado) e zero em tom secundário, o resto em `texto`; com `atraso`, o número acima de zero vai
  * em `perigo` (`corDoNumero`), só na tabela de hoje: o histórico mensal é número geral e fica neutro.
  */
-function Contagem({ valor, atraso = false }: { valor: number | null | undefined; atraso?: boolean }) {
+function Contagem({ valor, atraso = false, tabular = false }: { valor: number | null | undefined; atraso?: boolean; tabular?: boolean }) {
   const { cores } = useTema();
   const texto = contagemParaTela(valor);
   const situacao = texto === SEM_DADO || texto === '0' ? 'zero' : atraso ? 'atraso' : 'geral';
-  return <Texto numerico cor={corDoNumero(cores, situacao)}>{texto}</Texto>;
+  // `tabular` (Equipe hoje, 14/12): a fonte do app com algarismos de largura igual, não a mono.
+  return <Texto numerico={!tabular} style={tabular ? estilos.tabular : undefined} cor={corDoNumero(cores, situacao)}>{texto}</Texto>;
 }
 
 /**
@@ -203,13 +220,19 @@ function NomeDoMembro({ nome, umaLinha }: { nome: string; umaLinha: boolean }) {
   return <View ref={comDica}><Texto numberOfLines={umaLinha ? 1 : undefined}>{nome}</Texto></View>;
 }
 
-/** "12 / 30" e, quando passa ou bate no limite, o selo com texto (D4: quem passou não perde aluno; status nunca na cor da marca). */
+/**
+ * Alunos ativos do membro e o limite (14/12): o número na fonte do app com algarismos tabulares e, ao lado, o chip "sem
+ * limite" (neutro) ou "de 200" na cor da barra de uso da Assinatura (a mesma regra, importada). "Sem responsável" não tem
+ * limite: só o número.
+ */
 function AlunosELimite({ linha }: { linha: LinhaDaTabelaDaEquipe }) {
-  const situacao = linha.limite === undefined ? 'sem-limite' : situacaoDoLimite(linha.alunosAtivos, linha.limite);
-  return <View style={estilos.alunos}>
-    <Texto numerico>{alunosELimite(linha)}</Texto>
-    {situacao === 'acima' ? <Selo texto="Acima do limite" tipo="atencao" Icone={ICONE_DO_SELO.atencao} /> : null}
-    {situacao === 'cheio' ? <Selo texto="No limite" tipo="neutro" Icone={Lock} /> : null}
+  const alunos = contagemParaTela(linha.alunosAtivos);
+  const tom = typeof linha.limite === 'number' ? tomDoUsoPorContagem(linha.alunosAtivos, linha.limite) : null;
+  return <View style={estilos.alunos} accessible accessibilityLabel={linha.limite === undefined ? alunos
+    : linha.limite === null ? `${alunos}, sem limite` : `${alunos} de ${contagemParaTela(linha.limite)}`}>
+    <Texto style={estilos.tabular}>{alunos}</Texto>
+    {linha.limite === null ? <Selo texto="sem limite" tipo="neutro" pilula /> : null}
+    {typeof linha.limite === 'number' ? <Selo texto={`de ${contagemParaTela(linha.limite)}`} tipo={tom ?? 'neutro'} pilula /> : null}
   </View>;
 }
 
@@ -221,7 +244,8 @@ const estilos = StyleSheet.create({
   coluna: { gap: ESPACO_ENTRE },
   esticado: { flexGrow: 1 },
   direita: { flex: 1, minWidth: 0 },
-  regras: { gap: espaco(1), maxWidth: LARGURA_FORMULARIO },
+  mostrarMeses: { alignItems: 'flex-start' },
+  tabular: { fontFamily: fontes.medio, fontVariant: ['tabular-nums'] },
   mes: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
   // O número e o selo à direita da célula; na coluna apertada o selo quebra para baixo, também à direita.
   alunos: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: espaco(1) },

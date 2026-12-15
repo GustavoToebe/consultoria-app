@@ -80,6 +80,18 @@ public class IntegracaoRepositorio {
                         rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5)), email).stream().findFirst();
     }
 
+    /**
+     * Treinador ativo (não técnico) cujo perfil ativo tem {@code CONTA_LER} (acesso total ou a permissão): quem assina no teste
+     * encerrado ({@link AcessoPorDireitos}). JDBC e não JPA: o login e a renovação rodam sem consultoria no contexto.
+     */
+    public boolean podeVerConta(UUID consultoriaId, UUID usuarioId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from usuario u join perfil p "
+                + "on p.consultoria_id = u.consultoria_id and p.id = u.perfil_id where u.id = ? and u.consultoria_id = ? "
+                + "and u.papel = 'TREINADOR' and u.ativo and not u.tecnico and p.ativo and (p.acesso_total or exists "
+                + "(select 1 from perfil_permissao pp where pp.perfil_id = p.id and pp.codigo = 'CONTA_LER')))",
+                Boolean.class, usuarioId, consultoriaId));
+    }
+
     public long alunosAtivos(UUID consultoriaId) {
         Long total = jdbc.queryForObject("select count(*) from aluno where consultoria_id = ? and ativo", Long.class, consultoriaId);
         return total == null ? 0 : total;

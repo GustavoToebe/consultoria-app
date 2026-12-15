@@ -28,3 +28,19 @@ export const ROTAS_SATISFACAO: RespostasApi = {
   'GET /satisfacao/painel': { corpo: PAINEL },
   'GET /satisfacao/respostas': (_p, r) => json(r, { itens: RESPOSTAS, total: 24 }),
 };
+
+/** Os outros dois estados da tela (14/12): o passo a passo (nunca salva, sem resposta) e a configurada sem respostas no período. */
+const SEM_RESPOSTAS: PainelDaSatisfacao = {
+  totalRespostas: 0, nps: null, promotores: 0, neutros: 0, detratores: 0, convidados: 12, respondidos: 0, taxaDeResposta: 0, comAtencao: 0,
+  poucasRespostas: true, areas: [],
+};
+export const ROTAS_SATISFACAO_NAO_CONFIGURADA: RespostasApi = {
+  'GET /satisfacao/configuracao': { corpo: { ...CONFIGURACAO, ligada: false, versao: null } },
+  'GET /satisfacao/painel': { corpo: { ...SEM_RESPOSTAS, convidados: 0, taxaDeResposta: null } },
+  'GET /satisfacao/respostas': (_p, r) => json(r, { itens: [], total: 0 }),
+};
+export const ROTAS_SATISFACAO_SEM_RESPOSTAS: RespostasApi = {
+  'GET /satisfacao/configuracao': { corpo: CONFIGURACAO },
+  'GET /satisfacao/painel': { corpo: SEM_RESPOSTAS },
+  'GET /satisfacao/respostas': (_p, r) => json(r, { itens: [], total: 0 }),
+};

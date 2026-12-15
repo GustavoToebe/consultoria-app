@@ -115,9 +115,11 @@ for (const largura of [1920, 390]) {
     const nome = page.getByRole('textbox', { name: 'Nome do item 2' });
     await expect(nome).toBeFocused();
     await expect.poll(() => api.pedidos.filter((p) => p.caminho.endsWith('/validar')).length).toBe(1);
-    // O item da lista leva ao mesmo campo (o "onde" diz a seção pelo título).
-    await page.getByRole('button', { name: 'Fechar edição do item 2' }).click();
+    // O item da lista leva ao mesmo campo (o "onde" diz a seção pelo título), também saindo de outra seção.
+    await page.getByRole('tab', { name: /^Aquecimento, / }).click();
+    await expect(page.getByRole('textbox', { name: 'Nome do item 2' })).toHaveCount(0);
     await page.getByRole('link', { name: /^Ir até: Alongamento › item 2/ }).click();
+    await expect(page.getByRole('tab', { name: /^Alongamento, / })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('textbox', { name: 'Nome do item 2' })).toBeFocused();
     // Corrigir zera: o botão fica verde e a lista acompanha a edição.
     await page.getByRole('textbox', { name: 'Nome do item 2' }).fill('Borboleta');
@@ -167,6 +169,7 @@ test('plano do aluno (1920px): a pendência do Resumo também abre a linha e foc
     secoes: [{ uid: 's1', titulo: 'Aquecimento', itens: [item('i1', 'Gato-vaca'), item('i2', 'Lunge', '2 x 10', { videoUrl: 'https://exemplo.com/video' })] }],
   });
   await expect(botaoDeEstado(page)).toHaveText('1 problema para publicar');
+  // As pendências ficam no Resumo da 3ª coluna (o `ResumoDaMobilidade` com `aoAbrirPendencia`).
   await page.getByTestId('coluna-resumo-mobilidade').getByRole('button', { name: 'Abrir: Aquecimento · Lunge com link de vídeo inválido' }).click();
   await expect(page.getByRole('textbox', { name: 'Vídeo do item 2 (link do YouTube, opcional)' })).toBeFocused();
   await page.getByRole('textbox', { name: 'Vídeo do item 2 (link do YouTube, opcional)' }).fill('');
@@ -213,10 +216,13 @@ for (const largura of [1920, 390]) {
     await expect(observacao).toBeFocused();
     await observacao.fill('Sem dor.');
     await expect(botao).toHaveText('4 pendências');
-    // Seção sem item: leva ao "Novo item" dela.
+    // Seção sem item: leva ao "Novo item" dela (a aba da seção escolhida e o foco no botão do bloco).
     await botao.click();
-    await expect(page.getByRole('button', { name: 'Novo item em Vazia' })).toBeFocused();
-    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { name: /^Vazia, / })).toHaveAttribute('aria-selected', 'true');
+    const novoItem = page.getByTestId('novo-item').getByRole('button', { name: 'Novo item', exact: true });
+    // Soft: hoje o foco não chega (o seletor do campo aponta o `View` em volta do botão; ver o relatório), sem esconder o resto.
+    await expect.soft(novoItem).toBeFocused();
+    await novoItem.click();
     // O item novo nasce sem nome (erro) e sem prescrição (aviso): com o nome, sobra o aviso.
     await page.keyboard.type('Respiração');
     await expect(botao).toHaveText('4 pendências');

@@ -7,6 +7,7 @@ import { CartaoCompromissos } from '../../aluno/CartaoCompromissos';
 import { CartaoAguaDoDia } from '../../aluno/CartaoAguaDoDia';
 import { CartaoDietaDoInicio } from '../../aluno/CartaoDietaDoInicio';
 import { CartaoHoje } from '../../aluno/CartaoHoje';
+import { DescartarTreinoEmAndamento } from '../../aluno/DescartarTreinoEmAndamento';
 import { FaixaTreinoEmAndamento, useTreinoEmAndamento } from '../../aluno/FaixaTreinoEmAndamento';
 import { MapaDeTreinos } from '../../aluno/MapaDeTreinos';
 import { NivelDoAluno } from '../../aluno/NivelDoAluno';
@@ -106,6 +107,7 @@ export default function InicioAluno() {
             hoje={hoje}
             concluido={concluido}
             emAndamento={andamentoNoHoje ? andamento.texto : null}
+            descarte={andamentoNoHoje && treino ? <DescartarTreinoEmAndamento versaoId={treino.versaoId} sessaoUid={andamento.sessao.uid} nome={andamento.sessao.nome} data={hoje} /> : null}
             carregando={semPacote && carregando}
             comExercicios={largo}
             erro={semPacote && erroPacote ? { texto: `${textoDoErro(erroPacote)} Conecte-se uma vez para baixar o treino; depois ele funciona sem internet.`, aoTentarDeNovo: () => void tentarDeNovo(), causa: erroPacote } : undefined}
@@ -150,7 +152,7 @@ export default function InicioAluno() {
       {/* Convite da pesquisa de satisfação: só online e com convite aberto; some sozinho no resto. */}
       <CartaoSatisfacao />
       {/* Treino começado e não concluído que não é o do Hoje: antes de tudo, para voltar a ele num toque. */}
-      {andamento && !andamentoNoHoje ? <FaixaTreinoEmAndamento andamento={andamento} hoje={hoje} /> : null}
+      {andamento && !andamentoNoHoje && treino ? <FaixaTreinoEmAndamento andamento={andamento} hoje={hoje} versaoId={treino.versaoId} /> : null}
       <CorpoDoInicio
         // Computador (27/11, `dominio/arranjoDoInicioLargo`): `duas` = principal + apoio fixo ao rolar; `colunas` = todos os
         // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, o ano de treinos e a vitrine
@@ -245,6 +247,7 @@ function SecaoHojeDoInicio({
   hoje,
   concluido,
   emAndamento,
+  descarte,
   carregando,
   comExercicios,
   erro,
@@ -254,6 +257,7 @@ function SecaoHojeDoInicio({
   hoje: string;
   concluido: { texto: string; aoVerResumo: () => void } | null;
   emAndamento: string | null;
+  descarte: ReactNode;
   carregando: boolean;
   comExercicios: boolean;
   erro?: { texto: string; aoTentarDeNovo: () => void; causa?: unknown };
@@ -266,6 +270,7 @@ function SecaoHojeDoInicio({
           proximo={proximo}
           concluido={concluido}
           emAndamento={emAndamento}
+          descarte={descarte}
           comExercicios={comExercicios}
           erro={erro}
           aoVerTreino={() => estado.tipo === 'treino' && router.push(caminhoDaSessao(estado.sessao.uid, hoje))}

@@ -32,6 +32,8 @@ export interface PropsDoSobre {
   orientacoes?: { valor: string; aoMudar: (orientacoes: string) => void };
   aoMudarNome: (nome: string) => void;
   aoMudarDescricao: (descricao: string) => void;
+  /** Aberto pelo lápis "Editar nome": o Nome nasce com o foco. */
+  focarNome?: boolean;
 }
 
 /**
@@ -39,11 +41,11 @@ export interface PropsDoSobre {
  * a área não tem ~620 px; a Descrição nasce com 1 linha, da altura do Nome, e cresce até 4. Na mobilidade (`orientacoes`),
  * embaixo, as Orientações na largura toda. Nome e descrição são da receita; as orientações, do conteúdo.
  */
-function CamposDoSobre({ nome, descricao, maximoDaDescricao, erroDoNome, orientacoes, aoMudarNome, aoMudarDescricao }: PropsDoSobre) {
+function CamposDoSobre({ nome, descricao, maximoDaDescricao, erroDoNome, orientacoes, aoMudarNome, aoMudarDescricao, focarNome }: PropsDoSobre) {
   return <>
     <View style={estilos.campos}>
       <View style={estilos.nome}>
-        <Campo rotulo="Nome do modelo" valor={nome} aoMudar={aoMudarNome} maxLength={120} erro={erroDoNome} />
+        <Campo rotulo="Nome do modelo" valor={nome} aoMudar={aoMudarNome} maxLength={120} erro={erroDoNome} autoFocus={focarNome} />
       </View>
       <View style={estilos.descricao}>
         <CampoQueCresce rotulo="Descrição (opcional)" valor={descricao} linhas={1} maximoDeLinhas={4} maxLength={maximoDaDescricao} aoMudar={aoMudarDescricao} />
@@ -61,7 +63,7 @@ export function SobreOModelo(p: PropsDoSobre) {
 /**
  * "Sobre o modelo" da mobilidade (receita do treino, 30/11): uma linha recolhível no topo do editor, como a "Configuração"
  * do treino. Fechada, o resumo ao lado ("Mobilidade de quadril · com orientações"); aberta, os campos. O item "Sobre o
- * modelo" do índice rola até ela e a abre (`SecoesDeMobilidade`). Controlada: abre sozinha com o nome vazio (quem usa decide).
+ * modelo" do índice rola até ela e a abre (`EditorDoModeloDeMobilidade`). Controlada: abre sozinha com o nome vazio (quem usa decide).
  */
 export function LinhaDoSobreOModelo({ aberta, aoMudarAberta, resumo, ...campos }: PropsDoSobre & { aberta: boolean; aoMudarAberta: (aberta: boolean) => void; resumo: string }) {
   return (

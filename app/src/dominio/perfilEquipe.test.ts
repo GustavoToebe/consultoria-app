@@ -1,5 +1,5 @@
 import type { PerfilEquipe } from '../api/equipeTipos';
-import { completarPermissoes,desmarcarPermissoes,perfisAtribuiveis,permissaoMarcavel,podeCancelarConvite,podeConvidar,podeDuplicarPerfil,podeEditarMembro,podeEditarPerfil,podeExcluirPerfil,motivoSemEditarPerfil,type AtorEquipe } from './perfilEquipe';
+import { completarPermissoes,desmarcarPermissoes,perfisAtribuiveis,permissaoMarcavel,podeCancelarConvite,podeConvidar,podeDuplicarPerfil,podeEditarMembro,podeEditarPerfil,podeExcluirPerfil,motivoSemEditarPerfil,resumoDoPerfil,type AtorEquipe } from './perfilEquipe';
 describe('seleção de permissões de perfil',()=>{
   it('feedback marca a cadeia de leitura sensível e cadastro',()=>{
     expect(completarPermissoes(['ATUALIZACAO_RESPONDER'])).toEqual(expect.arrayContaining(['ATUALIZACAO_RESPONDER','ATUALIZACAO_LER','ALUNO_SENSIVEL_LER','ALUNO_LER']));
@@ -113,4 +113,13 @@ test('alterar interessados leva junto o ler, e desmarcar o ler tira o alterar', 
 test('VITRINE_ALTERAR puxa VITRINE_LER e tirar a leitura tira a escrita',()=>{
   expect(completarPermissoes(['VITRINE_ALTERAR'])).toEqual(expect.arrayContaining(['VITRINE_ALTERAR','VITRINE_LER']));
   expect(desmarcarPermissoes(completarPermissoes(['VITRINE_ALTERAR']),['VITRINE_LER'])).toEqual([]);
+});
+
+describe('resumoDoPerfil', () => {
+  it('acesso total, contagem, singular e dado sensível', () => {
+    expect(resumoDoPerfil({ acessoTotal: true, permissoes: ['ALUNO_LER'] })).toBe('Acesso total');
+    expect(resumoDoPerfil({ acessoTotal: false, permissoes: ['ALUNO_LER'] })).toBe('1 permissão');
+    expect(resumoDoPerfil({ acessoTotal: false, permissoes: ['ALUNO_LER', 'ALUNO_SENSIVEL_LER'] })).toBe('2 permissões · vê dados sensíveis');
+    expect(resumoDoPerfil({ acessoTotal: false, permissoes: [] })).toBe('0 permissões');
+  });
 });

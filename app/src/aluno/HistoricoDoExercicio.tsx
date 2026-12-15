@@ -10,6 +10,8 @@ import { linhasDosRecordes } from '../dominio/historicoDoExercicio';
 import { avisoDoGrafico, linhasDaTabela, pontosDoGrafico, resumoDoProgresso, textoDoResumo } from '../dominio/progresso';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
 import { kgParaTela, textoDaCarga } from '../dominio/unidadeDeCarga';
+import { useEmPrevia } from '../ui/emPrevia';
+import { BotaoNaPrevia } from './BotaoNaPrevia';
 import { useAluno } from '../offline/AlunoProvider';
 import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
@@ -41,7 +43,10 @@ export function HistoricoDoExercicio(p: {
   cardio: boolean;
 }) {
   const [aberta, setAberta] = useState(false);
+  const naPrevia = useEmPrevia();
   if (!temHistorico(p.exercicio, p.cardio)) return null;
+  // "Ver como o aluno": o histórico é do aparelho e da conta do aluno; o botão fica no lugar, desabilitado.
+  if (naPrevia) return <BotaoNaPrevia rotulo="Histórico" rotuloAcessivel={`Histórico de ${p.exercicio.nome}`} tipo="fantasma" Icone={History} />;
   return (
     <>
       <Botao rotulo="Histórico" rotuloAcessivel={`Histórico de ${p.exercicio.nome}`} tipo="fantasma" Icone={History} aoTocar={() => setAberta(true)} />

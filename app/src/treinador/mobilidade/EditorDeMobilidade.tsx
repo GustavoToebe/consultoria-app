@@ -1,5 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
-import { FileText, NotebookTabs } from 'lucide-react-native';
+import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { salvarPlanoComoReceita } from '../../api/rotas';
@@ -12,7 +11,6 @@ import { juntarValidacoes, problemasDaMobilidade, validarMobilidade } from '../.
 import { situacaoDoRascunho } from '../../dominio/resumoDoQuestionario';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useAviso } from '../../ui/Aviso';
-import { Botao } from '../../ui/Botao';
 import { Folha } from '../../ui/Folha';
 import { FolhaReceitas } from '../FolhaReceitas';
 import { FolhaSalvarReceita } from '../FolhaSalvarReceita';
@@ -29,18 +27,37 @@ import { useNomeDoAluno } from '../plano/FaixaDoPlano';
 import { usePlanoEditor } from '../plano/usePlanoEditor';
 import { FolhaColarMobilidade } from './FolhaColarMobilidade';
 import { focarCampoDaMobilidade } from './irAoCampoDaMobilidade';
-import { SecoesDeMobilidade } from './SecoesDeMobilidade';
+import { EditorDaMobilidade } from './EditorDaMobilidade';
+import { useAtalhosDeDesfazer } from '../../ui/useAtalhosDeDesfazer';
+import { LARGURA_EDITOR } from '../../tema/tokens';
+import { Cabecalho } from '../../ui/Cabecalho';
+import { CampoLeitura } from '../../ui/CampoLeitura';
+import { Esqueleto } from '../../ui/Esqueleto';
+import { MensagemErro } from '../../ui/Estados';
+import { textoDoErro } from '../../ui/erros';
+import { Tela } from '../../ui/Tela';
+import { gerarPdfDoPlano } from '../gerarPdf';
+import { TelaDaVisualizacao, visibilidadeDoEstado } from '../plano/TelaDaVisualizacao';
 import { OrientacoesDaMobilidade } from './SobreAMobilidade';
 
+
+const semEfeito = () => undefined;
 /**
  * Editor do plano de mobilidade do aluno: mesmo ciclo do treino e da dieta (salvar rascunho, validar, publicar
  * versão imutável, PDF do rascunho ou da versão publicada pelo `TopoDoPlano`, o arranjo do treino do aluno desde 10/12), com as seções e itens do modelo de
  * mobilidade. "Modelos" (como no treino e na dieta) usa um modelo de mobilidade no rascunho, com "Desfazer", ou guarda o
- * rascunho como modelo no Planejamento. "Ver como o aluno vê" fica no Resumo das seções (`SecoesDeMobilidade`), não na barra.
+ * rascunho como modelo no Planejamento. "Ver como o aluno vê" fica no Resumo das seções (`EditorDaMobilidade`), não na barra.
  */
-export default function EditorDeMobilidade() {
+export default function EditorDeMobilidade({ leitura }: {
+  /** Visualização = o editor em leitura (14/12): a casca da visualização e o corpo sem campos nem ações de escrita. */
+  leitura?: { descricao: string; editar: Href | null };
+} = {}) {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const editor = usePlanoEditor<ConteudoMobilidade>('mobilidade', id, normalizarMobilidade);
+  const editorBruto = usePlanoEditor<ConteudoMobilidade>('mobilidade', id, normalizarMobilidade);
+  // Em leitura a escrita para na raiz: nenhuma alteração chega ao rascunho.
+  const editor: typeof editorBruto = leitura ? { ...editorBruto, alterarConteudo: () => undefined, alterar: () => undefined } : editorBruto;
+  // Ctrl+Z / Ctrl+Y, como no editor de treino (o "Desfazer"/"Refazer" do topo já existe).
+  useAtalhosDeDesfazer(leitura ? semEfeito : editorBruto.desfazer, leitura ? semEfeito : editorBruto.refazer);
   // O plano na tela ou, enquanto ele chega, o resumo já conhecido (listas da pasta): o topo da moldura troca na hora.
   const resumoGuardado = useResumoNaSessao('mobilidade', id);
   const planoNaTela = editor.estado?.plano ?? resumoGuardado;
@@ -62,6 +79,15 @@ export default function EditorDeMobilidade() {
   const doAluno = cabecalhoDoPlanoDoAluno('mobilidade', planoNaTela, nomeDoAluno, pasta);
 
   const estado = editor.estado;
+  if (!estado && leitura) {
+    return (
+      <Tela bordas={['top']} largura={LARGURA_EDITOR}>
+        <Cabecalho {...doAluno} />
+        {editor.erroCarga ? <MensagemErro texto={textoDoErro(editor.erroCarga)} erro={editor.erroCarga} tentarDeNovo={editor.recarregar}
+          acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : <Esqueleto />}
+      </Tela>
+    );
+  }
   if (!estado) {
     return <EditorCarregando tipo="mobilidade" plano={planoNaTela} cabecalho={doAluno} erro={editor.erroCarga} tentarDeNovo={editor.recarregar} tresDesde="larga" />;
   }
@@ -106,6 +132,18 @@ export default function EditorDeMobilidade() {
       )} />
   );
 
+  if (leitura) {
+    const p = estado.plano;
+    return (
+      <TelaDaVisualizacao colunas cabecalho={{ ...doAluno, descricao: leitura.descricao }} visibilidade={visibilidadeDoEstado(estado)}
+        pdf={{ versao: p.versaoPublicada, gerar: () => gerarPdfDoPlano('mobilidade', p, estado.conteudo) }} editar={leitura.editar}>
+        <ConfiguracaoDoPlano editor={editor} leitura descricao="Título, período e orientações da mobilidade." resumo={estado.conteudo.orientacoes.trim() ? 'Com orientações' : 'Sem orientações'}>
+          <CampoLeitura rotulo="Orientações" valor={estado.conteudo.orientacoes.trim()} />
+        </ConfiguracaoDoPlano>
+        <EditorDaMobilidade conteudo={estado.conteudo} leitura situacao={situacaoDoRascunho(p.versaoPublicada, p.rascunhoAlteradoDepoisDePublicar)} />
+      </TelaDaVisualizacao>
+    );
+  }
   return (
     // A receita do treino (30/11): índice | seção | Resumo enchem a área (sem teto nem margem dos lados), com a 3ª coluna
     // da faixa larga em diante, como o editor de treino do aluno. O cabeçalho (com as ações, que rola com a página), o
@@ -131,13 +169,10 @@ export default function EditorDeMobilidade() {
           aoFechar={() => setDesfazer(null)}
         />
       ) : null}
-      <SecoesDeMobilidade conteudo={estado.conteudo} aoMudar={(c) => editor.alterarConteudo(() => c)} irPara={irPara}
+      <EditorDaMobilidade conteudo={estado.conteudo} aoMudar={(c) => editor.alterarConteudo(() => c)} irPara={irPara} 
         situacao={situacaoDoRascunho(estado.plano.versaoPublicada, estado.plano.rascunhoAlteradoDepoisDePublicar || (estado.plano.versaoPublicada > 0 && editor.pendente))}
-        acoes={escritaLiberada ? <>
-          <Botao rotulo="Modelos" tipo="secundario" Icone={NotebookTabs} aoTocar={() => setModelos(true)} />
-          {/* O "Colar treino (Docs / PDF)" da mobilidade (11/12): a Folha só mexe no rascunho, com Desfazer. */}
-          <Botao rotulo="Colar mobilidade (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setFolha('colar')} />
-        </> : null} />
+        aoAbrirModelos={escritaLiberada ? () => setModelos(true) : undefined}
+        aoColar={escritaLiberada ? () => setFolha('colar') : undefined} />
 
       {modelos ? (
         <Folha visivel titulo="Modelos" aoFechar={() => setModelos(false)}>

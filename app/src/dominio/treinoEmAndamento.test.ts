@@ -1,5 +1,5 @@
 import { novaSessao } from './editorTreino';
-import { duracaoAteUltimaSerie, exercicioParaVoltar, treinoEmAndamento, treinoEsquecido, treinoIniciado } from './treinoEmAndamento';
+import { chaveDoDescarteDoTreino, duracaoAteUltimaSerie, exercicioParaVoltar, treinoEmAndamento, treinoEsquecido, treinoIniciado } from './treinoEmAndamento';
 
 const HOJE = '2026-10-19';
 const a = { ...novaSessao(1), uid: 'a', nome: 'Treino A' };
@@ -79,6 +79,36 @@ describe('barra do treino em andamento (treinoIniciado, 30/11)', () => {
     expect(duracaoAteUltimaSerie(t)).toBe(3900);
     expect(duracaoAteUltimaSerie({ inicio: t.inicio, ultimaSerieEm: null })).toBeNull();
     expect(duracaoAteUltimaSerie({ inicio: null, ultimaSerieEm: t.ultimaSerieEm })).toBeNull();
+  });
+});
+
+describe('Descartar treino em andamento (15/12): a marca tira o andamento e as séries ficam', () => {
+  const descarte = { [chaveDoDescarteDoTreino('v', 'a', HOJE)]: '2026-10-19T15:30:00.000Z' };
+  const base = { versaoId: 'v', sessoes: [a, b], hoje: HOJE, concluida: () => false };
+
+  it('com a marca depois da última série, nem a barra nem o Início veem o treino', () => {
+    expect(treinoIniciado({ ...base, registros: [marcada], inicios: descarte })).toBeNull();
+    expect(caso([marcada], { inicios: descarte })).toBeNull();
+  });
+
+  it('a série do servidor (alteradoEm no começo do dia) que chega com a internet não recria o andamento', () => {
+    const doServidor = { ...marcada, alteradoEm: `${HOJE}T00:00:00.000Z` };
+    expect(treinoIniciado({ ...base, registros: [doServidor, marcada], inicios: descarte })).toBeNull();
+    expect(caso([doServidor, marcada], { inicios: descarte })).toBeNull();
+  });
+
+  it('atividade nova depois do descarte (série marcada ou "Começar treino") reabre o andamento', () => {
+    const nova = { ...marcada, alteradoEm: '2026-10-19T16:00:00.000Z' };
+    expect(treinoIniciado({ ...base, registros: [marcada, nova], inicios: descarte })?.sessao).toBe(a);
+    expect(caso([marcada, nova], { inicios: descarte })).toBe(a);
+    const comecou = { ...descarte, [`v|a|${HOJE}`]: '2026-10-19T16:30:00.000Z' };
+    expect(treinoIniciado({ ...base, registros: [marcada], inicios: comecou })?.sessao).toBe(a);
+  });
+
+  it('a marca de uma sessão não tira o andamento da outra', () => {
+    const outra = { ...marcada, sessaoUid: 'b' };
+    expect(caso([outra], { inicios: descarte })).toBe(b);
+    expect(treinoIniciado({ ...base, registros: [outra], inicios: descarte })?.sessao).toBe(b);
   });
 });
 

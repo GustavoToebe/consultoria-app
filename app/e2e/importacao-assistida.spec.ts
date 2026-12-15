@@ -2,6 +2,9 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { ConfirmacaoResultado, GrupoImportavel, SessaoDetalhe, SessaoListaItem } from '../src/servicos/importacaoAssistida';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
+import { RESOLUCOES } from './sem-faixa-vazia/base';
+import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
+import { limiteDeSobra, medirSobra, vazaParaOLado } from './sem-faixa-vazia/medida';
 
 /**
  * Importação assistida (texto colado → ler → conferir → escolher → gravar rascunhos), com a API simulada e só dados fictícios.
@@ -11,6 +14,8 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
  * o "—" sem permissão de ler, a opção desabilitada com motivo sem permissão de alterar, e os 409/403 do gravar.
  */
 const BASE = '/importacoes/assistidas/sessoes';
+/** O rádio do destino é a camada do cartão inteiro e o "Abrir a ficha" fica por cima dela: o clique vai no círculo. */
+const NO_CIRCULO = { x: 20, y: 20 };
 const TODAS = [...PERMISSOES_TREINADOR, 'TREINO_LER', 'TREINO_ALTERAR', 'DIETA_LER', 'DIETA_ALTERAR', 'PASTA_ALTERAR', 'MODELO_ALTERAR'];
 
 const grupo = (id: string, nome: string, estado: GrupoImportavel['estado'], extra: Partial<GrupoImportavel> = {}): GrupoImportavel => ({
@@ -163,7 +168,8 @@ const ETAPA1 = '1 · Arquivos';
 const ETAPA3 = '3 · Conferir termos e dúvidas';
 const ETAPA4 = '4 · Escolher o que gravar';
 const ETAPA5 = '5 · Confirmar';
-const ENVIADO = '1 arquivo enviado: Mensagens de teste';
+/** O resumo da etapa 1 em chips (15/12): sem o nome do arquivo, que fica no cartão. */
+const ENVIADO = 'Resumo dos arquivos: 1 arquivo · Enviado';
 /** Linha da etapa 2 recolhida: lida sem IA (o modo vem dos arquivos de teste). */
 const LIDO = /^Lido sem IA · \d+ alunos?/;
 
@@ -179,7 +185,7 @@ async function colarELer(page: Page) {
   await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste\nTreino A\nsup inc 4x10');
   await adicionar.click();
   // Enviou: a etapa 1 recolhe numa linha, com "Ver"; a área de soltar some.
-  await expect(page.getByText(ENVIADO)).toBeVisible();
+  await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: `Ver a etapa ${ETAPA1}` })).toBeVisible();
   await expect(page.getByTestId('area-de-soltar')).toHaveCount(0);
   // 2.6: a sessão fica no endereço.
@@ -245,7 +251,7 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Escolha o destino de Aluno Fictício.')).toBeVisible();
       await capturar(page, `importacao-revisando-${largura}`);
 
-      await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+      await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
       await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
       // Respondido: "Pronto", e o termo aberto do arquivo aparece ao lado (não segura a gravação).
       await expect(page.getByText('Falta: escolher destino', { exact: true })).toHaveCount(0);
@@ -439,7 +445,7 @@ for (const largura of [390, 1280]) {
         await lerEConferir(page);
         await expect(page.getByText('Falta: escolher destino')).toBeVisible();
         await capturar(page, `importacao-tema-${nome}-revisando-${largura}`);
-        await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+        await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
         await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
         await incluirNaGravacao(page, 2);
         await gravar(page).click();
@@ -456,7 +462,7 @@ const trilha = (page: Page) => page.getByRole('list', { name: 'Etapas da importa
 const naTrilha = (page: Page, nome: string | RegExp) => trilha(page).getByRole('button', { name: nome });
 const SESSAO_COM_REFERENCIA: SessaoDetalhe = {
   ...comTermosVazios,
-  // sup inc: uma sugestão ligada à biblioteca (entra no "Aceitar todas"); whey iso: sem sugestão (fica para a linha).
+  // sup inc: uma sugestão ligada à biblioteca (entra no "Aceitar sugestões seguras"); whey iso: sem sugestão (fica para a linha).
   duvidas: comTermosVazios.duvidas.map((d) => (d.id === 'd1' ? { ...d, sugestoes: [{ termo: 'Supino inclinado', origem: 'BIBLIOTECA', referenciaId: 'e1', nota: 0.9 }] } : d)),
 };
 
@@ -492,7 +498,7 @@ test.describe('1920 px', () => {
     // O arquivo só aparece com termos de mais de um arquivo (28/11): com um só, o nome já está na etapa 1.
     await expect(tabela.getByText(/^Arquivo: /)).toHaveCount(0);
     await capturar(page, 'importacao-1920-revisando');
-    await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click();
+    await page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' }).click({ position: NO_CIRCULO });
     await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toBeChecked();
     await incluirNaGravacao(page, 2);
     await gravar(page).click();
@@ -582,7 +588,7 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Colar texto' }).click();
       await page.getByRole('textbox', { name: /^Texto colado/ }).fill('Aluno de teste');
       await page.getByRole('button', { name: 'Adicionar o texto' }).click();
-      await expect(page.getByText(ENVIADO)).toBeVisible();
+      await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
       expect(api.pedidos.find((p) => p.metodo === 'POST' && p.caminho === BASE)?.corpo).toBeNull();
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -616,7 +622,7 @@ for (const largura of [390, 1280]) {
       expect(api.pedidos.some((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/cancelar`)).toBe(true);
 
       await page.getByRole('button', { name: 'Retomar a importação de 25/11/2026 09:05' }).click();
-      await expect(page.getByText(ENVIADO)).toBeVisible();
+      await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
       expect(api.pedidos.some((p) => p.metodo === 'GET' && p.caminho === `${BASE}/s2`)).toBe(true);
       expect(api.errosDaPagina).toEqual([]);
     });
@@ -667,7 +673,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     expect(await area.evaluate((e) => getComputedStyle(e).borderTopColor)).not.toBe(repouso);
     await capturar(page, 'importacao-arrastando-1280');
     await area.dispatchEvent('drop', { dataTransfer: await arquivosArrastados(page, ['treino.pdf', 'dieta.pdf']) });
-    await expect(page.getByText(ENVIADO)).toBeVisible();
+    await expect(page.getByLabel(ENVIADO, { exact: true })).toBeVisible();
     expect(api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `${BASE}/s1/arquivos`)).toHaveLength(2);
     expect(api.errosDaPagina).toEqual([]);
   });
@@ -700,7 +706,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     expect(api.errosDaPagina).toEqual([]);
   });
 
-  test('termos: estado e contagem; "Aceitar todas (N)" conta só as de sugestão única da biblioteca e diz isso no ⓘ', async ({ page }) => {
+  test('termos: estado e contagem; "Aceitar N sugestões seguras" conta só as de sugestão única e segura e diz isso no ⓘ', async ({ page }) => {
     let aceitou = false;
     const api = await abrir(page, { lida: SESSAO_COM_REFERENCIA });
     await page.route(`**${BASE}/s1/respostas/sugestoes`, (route) => {
@@ -715,11 +721,12 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     // Tabela na largura toda, lista de cartões no estreito: o rótulo é o mesmo.
     const termos = page.getByLabel('Termos para conferir', { exact: true });
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(2);
-    // whey iso não tem sugestão: o "Aceitar todas" conta 1, e a linha dele não tem "Usar sugestão".
-    const aceitar = page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' });
+    // whey iso não tem sugestão: o aceitar conta 1, e a linha dele diz "Sem sugestão segura", com "Usar sugestão" desabilitado (15/12).
+    const aceitar = page.getByRole('button', { name: 'Aceitar 1 sugestão segura' });
     await expect(aceitar).toBeVisible();
-    await expect(page.getByRole('button', { name: 'O que o Aceitar todas conta' })).toHaveAccessibleDescription(/única sugestão ligada à biblioteca/);
-    await expect(page.getByRole('button', { name: /^Usar .* para whey iso$/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'O que o Aceitar sugestões seguras conta' })).toHaveAccessibleDescription(/única sugestão segura/);
+    await expect(termos.getByText('Sem sugestão segura').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Usar sugestão para whey iso' })).toBeDisabled();
     // A ação segmentada cabe na tabela (ou nos cartões): nada passa da borda direita.
     const caixaDosTermos = (await termos.boundingBox())!;
     const manter = (await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).boundingBox())!;
@@ -729,9 +736,10 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
     await expect(termos.getByText('Resolvido', { exact: true })).toHaveCount(1);
     await expect(termos.getByText('Pendente', { exact: true })).toHaveCount(1);
-    // Resolvido pela sugestão: a parte "Usar sugestão" fica marcada.
-    await expect(page.getByRole('button', { name: 'Usar Supino inclinado para sup inc' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Aceitar todas as sugestões (1)' })).toHaveCount(0);
+    // Resolvido pela sugestão: o resumo "Usou a sugestão" no lugar do seletor (15/12).
+    await expect(termos.getByText('Usou a sugestão', { exact: true })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Ação para sup inc' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Aceitar 1 sugestão segura' })).toHaveCount(0);
     expect(api.errosDaPagina).toEqual([]);
   });
 
@@ -741,7 +749,7 @@ test.describe('área de soltar, etapas, termos, destino e seleção, 1280 px', (
     const ficha = page.getByRole('link', { name: 'Abrir a ficha' });
     await expect(ficha).toHaveCount(1);
     await expect(ficha).toHaveAttribute('href', '/treinador/alunos/a1');
-    await expect(page.getByText('Parecido pelo mesmo nome. Os dados entram na ficha dele.')).toBeVisible();
+    await expect(page.getByText('Parecido pelo mesmo nome', { exact: true })).toBeVisible();
     // O porquê é a descrição do rádio (o leitor de tela o ouve junto do nome).
     await expect(page.getByRole('radio', { name: 'É o aluno Aluno Fictício (já cadastrado)' })).toHaveAccessibleDescription(/mesmo nome/);
     const corpoDoG1 = () => api.pedidos.filter((p) => p.metodo === 'PUT' && p.caminho === `${BASE}/s1/grupos/g1`).map((p) => p.corpo);
@@ -833,7 +841,7 @@ const semNome: SessaoDetalhe = {
 async function lerDoisArquivos(page: Page) {
   await colarELer(page);
   await page.getByRole('button', { name: 'Ler os arquivos' }).click();
-  await expect(page.getByText(/^2 arquivos lidos: plano\.pdf, Joana Ficticia\.pdf/)).toBeVisible();
+  await expect(page.getByLabel(/^Resumo dos arquivos: 2 arquivos · Lido/)).toBeVisible();
 }
 
 for (const largura of [390, 1280]) {
@@ -957,11 +965,11 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Ficou como: Supino inclinado')).toBeVisible();
       await expect(page.getByText('1 pendente', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Manter whey iso como está no documento' }).click();
-      // O último resolvido recolhe a etapa; "Editar" mostra o que ficou, com a parte escolhida marcada.
+      // O último resolvido recolhe a etapa; "Editar" mostra o que ficou, com o resumo da escolha (15/12).
       await expect(page.getByText('2 termos conferidos')).toBeVisible();
       await page.getByRole('button', { name: `Editar a etapa ${ETAPA3}` }).click();
       await expect(page.getByText('Ficou como: whey iso')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Manter whey iso como está no documento' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByText('Manteve como está', { exact: true })).toBeVisible();
       const respostas = api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo);
       // Sugestão sem vínculo com a biblioteca não vai ao dicionário; a que tem vínculo vai (09/12).
       expect(respostas[0]).toMatchObject({ duvidaId: 'd1', respostaEscolhida: 'Supino inclinado', salvarNoDicionario: false });
@@ -1073,3 +1081,276 @@ for (const largura of [390, 1280]) {
     });
   });
 }
+
+/**
+ * Cartões de destino em três linhas iguais (15/12): um aluno só com treino e outro com treino, dieta e peso. A linha "O
+ * que vai ser gravado" de cada destino sai da mesma regra da barra da gravação; os cartões de uma linha têm a mesma
+ * altura, com a última linha no pé (sem área vazia embaixo), e a tela passa pela guarda "sem faixa vazia".
+ */
+const DESTINOS: SessaoDetalhe = {
+  ...revisando,
+  grupos: [
+    grupo('g1', 'Aluna Só Treino', 'PRONTO', { treino: { sessoes: [{}, {}, {}, {}] } }),
+    grupo('g2', 'Aluno Completo', 'PRONTO', {
+      destino: 'VINCULAR_EXISTENTE', alunoExistenteId: 'a1', candidatos: [{ alunoId: 'a1', nome: 'Aluno Completo', motivo: 'NOME' }],
+      treino: { sessoes: [{}, {}] }, dieta: { refeicoes: [{}] }, pesos: [{ data: '2026-10-01', kg: 70 }, { data: '', kg: 71 }],
+    }),
+  ],
+  duvidas: [],
+};
+
+test.describe('cartões de destino (15/12)', () => {
+  test('a linha "O que vai ser gravado" de cada destino; "Abrir a ficha" na descrição; contagem da etapa 5 igual', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const api = await abrir(page, { lida: DESTINOS });
+    await lerEConferir(page);
+    const soTreino = page.getByTestId('destino-NOVO').first();
+    await expect(soTreino).toContainText('Aluno novo com: treino (4 divisões)');
+    await expect(page.getByTestId('destino-MODELO_BIBLIOTECA').first()).toContainText('Vai para o Planejamento: 1 semana de treino');
+    await expect(page.getByTestId('destino-IGNORAR').first()).toContainText('Nada será gravado deste aluno.');
+    const ficha = page.getByTestId('destino-aluno:a1');
+    // O peso sem data não é gravado: só 1 pesagem.
+    await expect(ficha).toContainText('A ficha dele recebe: treino (2 divisões), dieta e peso (1 pesagem)');
+    await expect(page.getByTestId('destino-NOVO').nth(1)).toContainText('Aluno novo com: treino (2 divisões), dieta e peso (1 pesagem)');
+    await expect(page.getByTestId('destino-MODELO_BIBLIOTECA').nth(1)).toContainText('Vai para o Planejamento: 1 semana de treino e 1 modelo de dieta');
+    // "Abrir a ficha" na linha da descrição, em outra aba.
+    const link = ficha.getByRole('link', { name: /Abrir a ficha/ });
+    await expect(link).toHaveAttribute('target', '_blank');
+    const caixaDaDescricao = (await ficha.getByText('Parecido pelo mesmo nome', { exact: true }).boundingBox())!;
+    const caixaDoLink = (await link.boundingBox())!;
+    expect(Math.abs((caixaDoLink.y + caixaDoLink.height / 2) - (caixaDaDescricao.y + caixaDaDescricao.height / 2))).toBeLessThan(6);
+    // A descrição do rádio leva o que vai ser gravado.
+    await expect(page.getByRole('radio', { name: 'Criar aluno novo' }).first()).toHaveAccessibleDescription(/Aluno novo com: treino \(4 divisões\)/);
+    // Etapa 5: a barra conta pela mesma regra (2 treinos, 1 dieta).
+    await expect(page.getByText('2 alunos selecionados · 2 treinos · 1 dieta')).toBeVisible();
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  for (const r of RESOLUCOES) {
+    test(`mesma altura, sem área vazia embaixo e sem faixa vazia · ${r.nome}`, async ({ page }) => {
+      await page.setViewportSize({ width: r.largura, height: r.altura });
+      const api = await abrir(page, { lida: DESTINOS });
+      await lerEConferir(page);
+      await page.getByTestId('destino-IGNORAR').first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const medidas = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="destino-"]')).map((c) => {
+        const cartao = c.getBoundingClientRect();
+        const pe = c.querySelectorAll('[id]');
+        const ultimo = pe[pe.length - 1]?.getBoundingClientRect();
+        return { topo: Math.round(cartao.top), altura: Math.round(cartao.height), sobraEmbaixo: ultimo ? Math.round(cartao.bottom - ultimo.bottom) : -1 };
+      }));
+      // g1: criar, modelo, ignorar; g2: o aluno parecido, criar, modelo, ignorar.
+      expect(medidas.length).toBe(7);
+      // Cartões na mesma linha (mesmo topo) com a mesma altura; a última linha do texto no pé do cartão.
+      const porLinha = new Map<number, number[]>();
+      for (const m of medidas) porLinha.set(m.topo, [...(porLinha.get(m.topo) ?? []), m.altura]);
+      for (const alturas of porLinha.values()) expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(1);
+      for (const m of medidas) expect(m.sobraEmbaixo).toBeLessThanOrEqual(16);
+      const sobra = await medirSobra(page);
+      expect(sobra).not.toBeNull();
+      const limite = limiteDeSobra(sobra!.area);
+      expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+      expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+      expect(await vazaParaOLado(page)).toBeFalsy();
+      const internas = await medirFaixasInternas(page);
+      expect(internas?.faixas ?? []).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+});
+
+/**
+ * Cartões de arquivo da etapa 1 (15/12): ícone colorido do tipo no lugar do "PDF" solto, nome numa linha com reticências
+ * e o nome inteiro na dica, chips das páginas (âmbar na leitura parcial) e de como foi lido, grade sem buraco e o resumo
+ * do cabeçalho sem nome de arquivo. Guarda "sem faixa vazia" com 1, 3 e 7 arquivos nas cinco resoluções.
+ */
+const NOME_LONGO = 'Plano de treino e dieta completo da aluna fictícia com nome de arquivo bem comprido demais.pdf';
+const ARQUIVOS: SessaoDetalhe['arquivos'] = [
+  { ...revisando.arquivos[0], id: 'a1', nomeOriginal: NOME_LONGO, formato: 'PDF', modo: 'IA', motivoFallback: null, cobertura: { status: 'COMPLETA', paginasTotal: 6, paginasLidas: 6 } },
+  { ...revisando.arquivos[0], id: 'a2', nomeOriginal: 'escaneado.pdf', formato: 'PDF', modo: 'REGRAS', cobertura: { status: 'PARCIAL', paginasTotal: 6, paginasLidas: 4, paginasSemTexto: 2 } },
+  { ...revisando.arquivos[0], id: 'a3', nomeOriginal: 'dieta.docx', formato: 'DOCX', modo: 'IA', motivoFallback: null, cobertura: { status: 'COMPLETA', blocos: 12 } },
+  { ...revisando.arquivos[0], id: 'a4', nomeOriginal: 'cargas.xlsx', formato: 'XLSX', modo: 'REGRAS' },
+  { ...revisando.arquivos[0], id: 'a5', nomeOriginal: 'pesos.csv', formato: 'CSV', modo: 'REGRAS' },
+  { ...revisando.arquivos[0], id: 'a6', nomeOriginal: 'print.png', formato: 'PNG', modo: 'IA', motivoFallback: null, enviadoComoArquivo: true },
+  { ...revisando.arquivos[0], id: 'a7', nomeOriginal: 'quebrado.pdf', formato: 'PDF', erroCodigo: 'ARQUIVO_ILEGIVEL' },
+];
+const comArquivos = (n: number): SessaoDetalhe => ({ ...revisando, arquivos: ARQUIVOS.slice(0, n) });
+
+async function abrirArquivos(page: Page, n: number) {
+  const api = await abrir(page, { inicial: comArquivos(n), lida: comArquivos(n) });
+  await page.goto('/treinador/importacao/assistida?sessaoId=s1');
+  await page.getByRole('button', { name: 'Ver a etapa 1 · Arquivos' }).click();
+  const lista = page.getByRole('list', { name: 'Arquivos da importação' });
+  await expect(lista.getByRole('listitem')).toHaveCount(n);
+  return { api, lista };
+}
+
+test.describe('cartões de arquivo (15/12)', () => {
+  test('ícone do tipo, chips, nome longo com reticências e dica; parcial em âmbar; resumo sem o nome', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const { api, lista } = await abrirArquivos(page, 7);
+    const item = (id: string) => page.getByTestId(`arquivo-${id}`);
+    await expect(item('a1').getByRole('img', { name: 'PDF (PDF)' })).toBeVisible();
+    await expect(item('a3').getByRole('img', { name: 'Documento do Word (DOCX)' })).toBeVisible();
+    await expect(item('a4').getByRole('img', { name: 'Planilha do Excel (XLSX)' })).toBeVisible();
+    await expect(item('a5').getByRole('img', { name: 'Planilha CSV (CSV)' })).toBeVisible();
+    await expect(item('a6').getByRole('img', { name: 'Imagem (PNG)' })).toBeVisible();
+    // O "PDF" solto saiu.
+    await expect(lista.getByText('PDF', { exact: true })).toHaveCount(0);
+    await expect(item('a1').getByText('6/6 páginas', { exact: true })).toBeVisible();
+    await expect(item('a1').getByText('Lido com IA', { exact: true })).toBeVisible();
+    await expect(item('a2').getByText('Lido sem IA', { exact: true })).toBeVisible();
+    await expect(item('a2').getByRole('button', { name: 'Por que "4/6 páginas"' })).toHaveAccessibleDescription('4 de 6 páginas lidas · 2 sem texto');
+    await expect(item('a7').getByText('Não lido', { exact: true })).toBeVisible();
+    // Nome longo: uma linha, com reticências, e o nome inteiro na dica.
+    const nome = item('a1').getByText(NOME_LONGO);
+    await expect(item('a1').locator(`[title="${NOME_LONGO}"]`)).toHaveCount(1);
+    const corte = await nome.evaluate((el) => ({ cabe: el.scrollWidth <= el.clientWidth, linhas: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)) }));
+    expect(corte.cabe).toBe(false);
+    expect(corte.linhas).toBe(1);
+    // Chip âmbar na leitura parcial: mesma cor do "Pendente" (atenção), diferente do verde do "6/6 páginas".
+    const cor = (t: string, id: string) => item(id).getByText(t, { exact: true }).evaluate((el) => getComputedStyle(el).color);
+    expect(await cor('4/6 páginas', 'a2')).not.toBe(await cor('6/6 páginas', 'a1'));
+    // Resumo do cabeçalho em chips, sem o nome de nenhum arquivo.
+    const resumo = page.getByLabel(/^Resumo dos arquivos: /);
+    await expect(resumo).toHaveAccessibleName('Resumo dos arquivos: 7 arquivos · 10/12 páginas · Lido com e sem IA · 1 não lido');
+    await expect(resumo).not.toContainText('escaneado');
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
+  for (const r of RESOLUCOES) {
+    for (const n of [1, 3, 7]) {
+      test(`grade sem buraco e sem faixa vazia · ${n} ${n === 1 ? 'arquivo' : 'arquivos'} · ${r.nome}`, async ({ page }) => {
+        await page.setViewportSize({ width: r.largura, height: r.altura });
+        const { api } = await abrirArquivos(page, n);
+        await page.waitForTimeout(300);
+        const caixas = await page.evaluate(() => Array.from(document.querySelectorAll('[data-testid^="arquivo-"]')).map((c) => {
+          const b = c.getBoundingClientRect();
+          const lista = c.closest('[role="list"]')!.getBoundingClientRect();
+          return { topo: Math.round(b.top), esquerda: Math.round(b.left), direita: Math.round(b.right), fimDaLista: Math.round(lista.right), inicioDaLista: Math.round(lista.left) };
+        }));
+        // Cada linha começa na borda esquerda da lista e termina na direita: nenhum buraco, nem na última linha.
+        const porLinha = new Map<number, typeof caixas>();
+        for (const c of caixas) porLinha.set(c.topo, [...(porLinha.get(c.topo) ?? []), c]);
+        for (const linha of porLinha.values()) {
+          expect(Math.min(...linha.map((c) => c.esquerda)) - linha[0].inicioDaLista).toBeLessThanOrEqual(1);
+          expect(linha[0].fimDaLista - Math.max(...linha.map((c) => c.direita))).toBeLessThanOrEqual(1);
+          expect(linha.length).toBeLessThanOrEqual(4);
+        }
+        const sobra = await medirSobra(page);
+        expect(sobra).not.toBeNull();
+        const limite = limiteDeSobra(sobra!.area);
+        expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+        expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+        expect(await vazaParaOLado(page)).toBeFalsy();
+        expect((await medirFaixasInternas(page))?.faixas ?? []).toEqual([]);
+        expect(api.errosDaPagina).toEqual([]);
+      });
+    }
+  }
+});
+
+/**
+ * Termos alinhados (15/12, 1B): todas as linhas com a mesma estrutura e altura mínima; o seletor com moldura nas pendentes,
+ * "Usar sugestão" desabilitado sem sugestão segura; o resolvido com o resumo e o "Desfazer" na mesma linha; pendentes
+ * antes dos resolvidos; "Corrigir" abre a escolha da biblioteca com a busca preenchida e o grupo inferido.
+ */
+const TERMOS: SessaoDetalhe = {
+  ...revisando,
+  duvidas: [
+    { id: 'd6', tipo: 'EXERCICIO_NAO_RECONHECIDO', termoOriginal: 'leg prss', trechoOriginal: 'leg prss 3x12', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 1, sugestoes: [], resolvida: true, respostaEscolhida: 'Leg press 45' },
+    { id: 'd1', tipo: 'EXERCICIO_NAO_RECONHECIDO', termoOriginal: 'remada baixa na polia', trechoOriginal: 'remada baixa na polia 4x10', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 2, sugestoes: [{ termo: 'Remada baixa', origem: 'BIBLIOTECA', referenciaId: 'e2', nota: 0.9 }], resolvida: false },
+    { id: 'd5', tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'whey iso', trechoOriginal: '30g whey iso', arquivoOrigem: 'Mensagens de teste',
+      ocorrencias: 1, sugestoes: [], resolvida: false },
+  ],
+  decisoes: [{ decisaoId: 'x6', duvidaId: 'd6', ocorrenciaIds: [], tipo: 'EXERCICIO_NAO_RECONHECIDO', valorExtraido: 'leg prss', valorAplicado: 'Leg press 45', ativa: true }],
+};
+const BIBLIOTECA_DE_EXERCICIOS = [
+  { id: 'e1', nome: 'Supino inclinado', grupoMuscular: 'Peito', modalidade: 'PESO_LIVRE', videoUrl: null, ativo: true },
+  { id: 'e2', nome: 'Remada baixa', grupoMuscular: 'Costas', modalidade: 'MAQUINA', videoUrl: null, ativo: true },
+  { id: 'e3', nome: 'Remada curvada', grupoMuscular: 'Costas', modalidade: 'PESO_LIVRE', videoUrl: null, ativo: true },
+];
+
+// A tabela (colunas) a partir de 960 px de largura da seção; abaixo, cartões.
+for (const largura of [1920, 2560]) {
+  test.describe(`termos alinhados (15/12), ${largura} px`, () => {
+    test.use({ viewport: { width: largura, height: 900 } });
+
+    test('mesma altura mínima, moldura nas pendentes, resolvido com "Desfazer" na linha, pendentes primeiro', async ({ page }) => {
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await page.route(`**${BASE}/s1/respostas/x6/revogar`, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        ...TERMOS, revisao: 5, decisoes: [], duvidas: TERMOS.duvidas.map((d) => (d.id === 'd6' ? { ...d, resolvida: false, respostaEscolhida: null } : d)),
+      }) }));
+      await lerEConferir(page);
+      const tabela = page.getByRole('table', { name: 'Termos para conferir' });
+      const linhas = tabela.getByRole('row').filter({ has: page.getByRole('cell') });
+      await expect(linhas).toHaveCount(3);
+      // Ordem: pendentes (na ordem do documento), depois o resolvido.
+      await expect(linhas.nth(0)).toContainText('remada baixa na polia');
+      await expect(linhas.nth(1)).toContainText('whey iso');
+      await expect(linhas.nth(2)).toContainText('leg prss');
+      // Mesma altura mínima (a da coluna Ação), centradas.
+      const alturas = await linhas.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height)));
+      expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(2);
+      // Pendente: o seletor com moldura, nada escolhido; sem sugestão segura, "Usar sugestão" desabilitado com o motivo.
+      const grupo = page.getByRole('group', { name: 'Ação para whey iso' });
+      expect(await grupo.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThanOrEqual(1);
+      await expect(grupo.getByRole('button', { pressed: true })).toHaveCount(0);
+      const usar = grupo.getByRole('button', { name: 'Usar sugestão para whey iso' });
+      await expect(usar).toBeDisabled();
+      await expect(linhas.nth(1)).toContainText('Sem sugestão segura');
+      // Resolvido: o resumo e o "Desfazer" na mesma linha; nada de seletor inteiro.
+      await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toHaveCount(0);
+      const resumo = linhas.nth(2).getByText('Corrigiu', { exact: true });
+      const desfazer = linhas.nth(2).getByRole('button', { name: 'Desfazer a resposta de leg prss' });
+      const a = (await resumo.boundingBox())!;
+      const b = (await desfazer.boundingBox())!;
+      expect(Math.abs((a.y + a.height / 2) - (b.y + b.height / 2))).toBeLessThan(6);
+      expect(b.x).toBeGreaterThan(a.x + a.width);
+      await expect(linhas.nth(2)).toContainText('Ficou como: Leg press 45');
+      // Desfazer volta o termo para pendente (agora com o seletor).
+      await desfazer.click();
+      await expect(page.getByRole('group', { name: 'Ação para leg prss' })).toBeVisible();
+      expect(api.errosDaPagina).toEqual([]);
+    });
+
+    test('"Corrigir" abre a escolha da biblioteca com a busca preenchida e o grupo inferido; escolher responde', async ({ page }) => {
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await page.route(/\/exercicios(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(BIBLIOTECA_DE_EXERCICIOS) }));
+      await lerEConferir(page);
+      await page.getByRole('button', { name: 'Corrigir o termo remada baixa na polia' }).click();
+      const folha = page.getByRole('dialog');
+      const busca = folha.getByRole('combobox').or(folha.getByRole('searchbox')).or(folha.getByRole('textbox')).first();
+      await expect(busca).toHaveValue('remada baixa na polia');
+      // O grupo inferido ("remada" → Costas) vem como filtro.
+      await expect(folha.getByText('Costas').first()).toBeVisible();
+      await busca.fill('remada');
+      await folha.getByRole('option', { name: /Remada curvada/ }).click();
+      await expect.poll(() => api.pedidos.filter((p) => p.caminho === `${BASE}/s1/respostas`).map((p) => p.corpo))
+        .toEqual([expect.objectContaining({ duvidaId: 'd1', respostaEscolhida: 'Remada curvada' })]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+test.describe('termos alinhados (15/12): guarda "sem faixa vazia"', () => {
+  for (const r of RESOLUCOES) {
+    test(`etapa 3 sem faixa vazia · ${r.nome}`, async ({ page }) => {
+      await page.setViewportSize({ width: r.largura, height: r.altura });
+      const api = await abrir(page, { lida: TERMOS, permissoes: [...TODAS, 'BIBLIOTECA_LER'] });
+      await lerEConferir(page);
+      await page.getByLabel('Termos para conferir', { exact: true }).scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const sobra = await medirSobra(page);
+      expect(sobra).not.toBeNull();
+      const limite = limiteDeSobra(sobra!.area);
+      expect(sobra!.esquerda, `esquerda ${r.nome}`).toBeLessThanOrEqual(limite);
+      expect(sobra!.direita, `direita ${r.nome} (${sobra!.maisADireita})`).toBeLessThanOrEqual(limite);
+      expect(await vazaParaOLado(page)).toBeFalsy();
+      expect((await medirFaixasInternas(page))?.faixas ?? []).toEqual([]);
+      expect(api.errosDaPagina).toEqual([]);
+    });
+  }
+});

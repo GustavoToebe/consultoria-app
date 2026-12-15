@@ -13,6 +13,8 @@ let mockCores = ESCURO;
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: mockCores, fatorTexto: 1, preferencias: { animacoes: false } }) }));
 jest.mock('@rn-primitives/slot', () => jest.requireActual('../aluno/primitivosFalsos.apoioTeste').primitivosFalsos());
 jest.mock('./useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
+// O "+" do `NovaAba` (o Jest não transforma o lucide).
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../components/ui/tabs', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const React = require('react');
