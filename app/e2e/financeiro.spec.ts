@@ -199,7 +199,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     // Glossário: recolhido no início; aberto, duas colunas (termo em cima, explicação embaixo) e as regras gerais separadas.
     await expect(page.getByText('Períodos e limites dos dados')).toHaveCount(0);
     await page.getByRole('button', { name: 'Como calculamos estes números, recolhido' }).click();
-    const glossario = page.getByTestId('glossario');
+    const glossario = page.getByTestId('glossario-financeiro');
     const termo1 = await glossario.getByText('Recebido', { exact: true }).boundingBox();
     const termo2 = await glossario.getByText('A receber', { exact: true }).boundingBox();
     expect(termo1 && termo2 && Math.abs(termo1.y - termo2.y)).toBeLessThan(1);
@@ -245,7 +245,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await page.screenshot({ path: testInfo.outputPath(`visao-geral-390-${tema.toLowerCase()}-topo.png`) });
 
     await page.getByRole('button', { name: 'Como calculamos estes números, recolhido' }).click();
-    const glossario = page.getByTestId('glossario');
+    const glossario = page.getByTestId('glossario-financeiro');
     const termo1 = await glossario.getByText('Recebido', { exact: true }).boundingBox();
     const termo2 = await glossario.getByText('A receber', { exact: true }).boundingBox();
     expect(Math.abs(termo1!.x - termo2!.x)).toBeLessThan(1);

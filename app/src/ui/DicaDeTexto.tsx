@@ -5,8 +5,8 @@ import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'reac
 import { lugarDaListaDeTags, type Retangulo } from '../dominio/selosDaLinhaDeAluno';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO, RAIO_CONTROLE } from '../tema/tokens';
-import { ListaComIcones, type ItemComIcone } from './ListaComIcones';
 import { sobre } from './sobre';
+import { type ItemComIcone, ListaComIcones } from './ListaComIcones';
 import { Texto } from './Texto';
 import { useCliqueFora } from './usoWeb';
 
@@ -28,10 +28,16 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
  * dentro da janela; quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
  * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
- * Com `itens` (15/12, 4.20 do documento de design), o balão mostra a explicação na `ListaComIcones`; o `texto` continua
- * sendo o que o leitor de tela lê (a junção das frases, pela fonte única do domínio).
+ *
+ * Com `itens` (duas ou mais ideias, 14/12: modal do interessado), o balão desenha a `ListaComIcones`; `texto` continua sendo
+ * a descrição acessível (as frases juntas, `frases.join(' ')`).
  */
-export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: { rotulo: string; texto: string; itens?: readonly ItemComIcone[]; aoMudar?: (aberto: boolean) => void }) {
+export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
+  rotulo: string;
+  texto: string;
+  itens?: readonly ItemComIcone[];
+  aoMudar?: (aberto: boolean) => void;
+}) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
   const web = Platform.OS === 'web';

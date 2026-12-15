@@ -14,6 +14,7 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { CampoData } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { EscolhaEmFolha } from '../../ui/EscolhaEmFolha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Selo } from '../../ui/Selo';
@@ -40,7 +41,8 @@ export function RetornosDaInscricao({ dados, podeAlterar, responsaveis, executar
   const concluidos = dados.retornos.filter((r) => r.concluidoEm);
   const pode = podeAlterar && estaAberta(dados.situacao);
   return (
-    <Cartao titulo="Retornos" descricao="Próximas ações combinadas. Ficam só aqui: o app não manda lembrete.">
+    <Cartao titulo="Retornos" nivel={3}
+      aoLadoDoTitulo={<DicaDeTexto rotulo="Sobre os retornos" texto="Ficam só aqui: o app não manda lembrete." />}>
       {pendentes.length === 0 && !editando ? <Texto variante="suave">Nenhum retorno marcado.</Texto> : null}
       {pendentes.map((r) => (editando !== 'novo' && editando?.id === r.id ? (
         <FormularioDoRetorno key={r.id} inicial={r} responsaveis={responsaveis} ocupado={ocupado === 'retorno'}

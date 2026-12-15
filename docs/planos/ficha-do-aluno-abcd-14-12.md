@@ -1,0 +1,32 @@
+# Ficha do aluno: avaliação física, alvenaria, chips do cabeçalho e troca de abas (14/12)
+
+Pedido do Gustavo em quatro textos, (A) a (D), feitos em lotes separados nesta ordem (o D mexe na estrutura das abas e entra
+por último). Cada lote tem commit e merge próprios. Base: `origin/main` `af58bc2e`. Worktree `.claude/worktrees/ficha-abcd`.
+
+## Passos
+
+| ID | O quê | Arquivos de escrita | Aceitação | Situação |
+| --- | --- | --- | --- | --- |
+| A | Evolução › Avaliação física: topo numa linha (Medida + interruptor à esquerda, 2 mini cartões de resumo à direita), legenda no canto do gráfico com o chip "iguais", sem a linha "Escala vertical", tabela lateral da altura do gráfico com rolagem e "Comparar" no cabeçalho, histórico com data + "Mais recente" + ⓘ numa linha, peso vazio com um traço, algarismos tabulares na fonte do app, títulos de bloco, estreito com o histórico rolando e a Data fixa | `treinador/avaliacao/*`, `treinador/CartaoAvaliacaoFisica.tsx`, `ui/GraficoLinha.tsx` (prop opcional), `e2e/avaliacao-fisica.spec.ts`, guarda | e2e do texto (A), guarda verde | ✅ (commit do lote A) |
+| B | "Objetivo e observações": alvenaria em vez de esticar o último cartão, meta do peso com o padrão, observações com "Ver mais", guarda de área vazia interna | a definir | e2e do texto (B) | pendente |
+| C | Cabeçalho da ficha: chips com tempo relativo e dica com a data completa | `treinador/CabecalhoDaFicha`, `dominio/cabecalhoDaFicha` | jest + e2e do texto (C) | pendente |
+| D | Troca de abas sem piscar, cache só em memória e pré-carregamento | `ui/useCarregar`, ficha | medições antes/depois, jest + e2e do texto (D) | pendente |
+
+## Decisões
+
+- A: os mini cartões são o resumo de hoje (`Resumo`) numa caixa no poço do cartão, para manter a cor da variação (azul na
+  equipe); `CartaoDeIndicador` deixaria a variação neutra.
+- A: no estreito o histórico deixa de ser "um cartão por avaliação" e vira a tabela com a coluna Data fixa e o resto rolando
+  na horizontal (pedido do texto A, item 5).
+
+- A: o ⓘ do histórico mostra só a observação (a avaliação não guarda quem registrou); sem observação, não aparece.
+- A: no estreito, a coluna Data fixa tem 168 px e o "Mais recente" desce para baixo da data (ao lado, a coluna parada
+  ocuparia metade da tela e cobriria o lápis).
+
+## Evidências
+
+- A (15/12, base `af58bc2e`): ✅ tsc; ✅ eslint dos arquivos; ✅ jest `ui/GraficoLinha` e `treinador/avaliacao` (39);
+  ✅ e2e `avaliacao-fisica.spec.ts` 47 passaram, 4 pulados (5 casos novos do texto A); ✅ `sem-faixa-vazia.spec.ts -g
+  "Evolução"` (1, 3, 4 e 14 avaliações e a Revisão, 1280 a 3440, menu aberto e recolhido): 31 + 1 que estourou o tempo ao
+  abrir a página com a máquina carregada e passou sozinho. Não conferido: tema areia (só claro e escuro nas capturas) e
+  aparelho nativo (a coluna Data só fica parada na web).
