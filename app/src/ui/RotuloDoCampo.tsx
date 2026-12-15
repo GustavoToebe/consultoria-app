@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Lock } from 'lucide-react-native';
+import { Check, Lock } from 'lucide-react-native';
 
 import { useTema } from '../tema/TemaProvider';
 import { espaco } from '../tema/tokens';
@@ -34,6 +34,18 @@ export function SeloDePrivacidade({ texto, dica }: { texto: string; dica: string
     <View style={estilos.selo}>
       <Selo texto={texto} Icone={Lock} pilula />
       <DicaDeTexto rotulo={texto} texto={dica} />
+    </View>
+  );
+}
+
+/**
+ * "Salva na hora" ao lado do rótulo do campo que grava sem esperar o Salvar (o mesmo selo da troca livre na metodologia); logo
+ * depois de gravar, "Salvo" com o ✓ em verde por um instante (`salvo`). O anúncio vai ao leitor de tela.
+ */
+export function SeloDaHora({ salvo }: { salvo: boolean }) {
+  return (
+    <View accessibilityLiveRegion="polite" testID={salvo ? 'salvo-agora' : 'salva-na-hora'}>
+      {salvo ? <Selo texto="Salvo" tipo="sucesso" Icone={Check} pilula /> : <Selo texto="Salva na hora" pilula />}
     </View>
   );
 }

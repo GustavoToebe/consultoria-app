@@ -25,6 +25,10 @@ interface Props {
    * gravada. Sem permissão de alterar, enquanto carrega e sem acesso às opções não aparece nada: o valor é de quem chama.
    */
   gatilho?: (g: GatilhoDaEscolha & { ocupado: boolean }) => ReactNode;
+  /** Rótulo desenhado por quem chama, em cima (a ficha, com o selo "Salva na hora"): o campo mostra só o valor. */
+  rotuloFora?: boolean;
+  /** Depois de gravar (a ficha mostra o "✓ Salvo" no rótulo). */
+  aoSalvar?: () => void;
 }
 
 /** Largura do select, a mesma do "Tipo da série" (até 320 px; encolhe no celular). */
@@ -36,7 +40,7 @@ const LARGURA = 320;
  * As opções são só os publicados e ativos. Sem permissão para alterar é só leitura; sem acesso nem às opções (403) a linha
  * some, porque não há o que mostrar.
  */
-export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar, aoEscolher, gatilho }: Props) {
+export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar, aoEscolher, gatilho, rotuloFora, aoSalvar }: Props) {
   const { avisar } = useAviso();
   const { pode } = useSessao();
   // As mesmas permissões da rota: sem nenhuma delas nem se pergunta (a API ainda responderia 403, tratado abaixo).
@@ -59,7 +63,7 @@ export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar
     if (ocupado || id === (valor ?? null)) return;
     setSalvando({ id });
     aoEscolher(id).then(
-      () => avisar('Questionário atualizado.', 'sucesso'),
+      () => { avisar('Questionário atualizado.', 'sucesso'); aoSalvar?.(); },
       (e: unknown) => {
         // Arquivado ou despublicado depois de a lista abrir: busca as opções de novo para não oferecer o mesmo erro.
         if (e instanceof ErroApi && e.codigo === 'QUESTIONARIO_INDISPONIVEL') opcoes.recarregar();
@@ -73,7 +77,7 @@ export function SeletorDeQuestionario({ rotulo, valor, rotuloDoNulo, podeAlterar
   const lista = salvando ? comEscolhido.map((o) => (o.valor === salvando.id ? { ...o, rotulo: 'Salvando…' } : o)) : comEscolhido;
   const campo = (
     <EscolhaSuspensa<string | null> rotulo={rotulo} valor={salvando ? salvando.id : valor ?? null} opcoes={lista} aoMudar={escolher}
-      semBusca={lista.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar questionário" textoVazio="Nenhum questionário encontrado."
+      semBusca={lista.length <= OPCOES_PARA_BUSCAR} rotuloDaBusca="Buscar questionário" textoVazio="Nenhum questionário encontrado." rotuloFora={rotuloFora}
       gatilho={gatilho ? (g) => gatilho({ ...g, ocupado }) : undefined} />
   );
   return gatilho ? campo : <View style={estilos.caixa}>{campo}</View>;
