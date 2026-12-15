@@ -39,8 +39,8 @@ if [ -z "$mudancas" ]; then echo nenhuma; echo "migrations: nenhuma nova desde $
 novas=()
 while IFS=$'\t' read -r st arq; do
   [ "$st" = A ] || quebra "$arq mudou ($st): migration que já existe não se altera"
-  # Nome só com letras, números, _ . e -: o nome vai para o marcador da análise e para o git show.
-  [[ "$arq" =~ ^$SQL/V[0-9]+__[A-Za-z0-9_.-]*\.sql$ ]] || quebra "$arq: só migration SQL versionada, com nome simples, é conferida (Java, .conf, callback e outros não)"
+  # Nome só com letras, números, _ . e - (sem "--", que abriria comentário): o nome vai para o marcador da análise e para o git show.
+  [[ "$arq" =~ ^$SQL/V[0-9]+__[A-Za-z0-9_.-]*\.sql$ && "$arq" != *--* ]] || quebra "$arq: só migration SQL versionada, com nome simples, é conferida (Java, .conf, callback e outros não)"
   novas+=("$arq")
 done <<< "$mudancas"
 
@@ -48,46 +48,50 @@ done <<< "$mudancas"
 read -r -d '' ANALISE <<'PERL'
 my $s = do { local $/; <STDIN> };
 # Comentários, literais e corpos $tag$...$tag$ saem numa passada só, na ordem em que aparecem: o que está dentro de um não abre o
-# outro. Identificador entre aspas vira palavra própria, colada ao que vem em volta ("public"."x" = qid_public.qid_x), para "drop"
-# não se passar por comando. Comentário /* */ aninhado (o Postgres aceita) é recusado: aqui ele terminaria cedo demais.
+# outro. Identificador entre aspas vira palavra própria em hexadecimal, colada ao que vem em volta ("Aluno" não vira a tabela aluno
+# e "drop" não se passa por comando). Comentário /* */ aninhado (o Postgres aceita) é recusado: aqui ele terminaria cedo demais.
 my $aninhado = 0;
 $s =~ s{(\b[eE]'(?:[^'\\]|\\.|'')*')|('(?:[^']|'')*')|(--[^\n]*)|(/\*.*?\*/)|(\$(\w*)\$.*?\$\6\$)|"((?:[^"]|"")*)"}{
-  defined $1 || defined $2 ? "''" : defined $5 ? ' $$ ' : defined $7 ? do { my $q = lc $7; $q =~ s/\W/_/g; "qid_$q" }
+  defined $1 || defined $2 ? "''" : defined $5 ? ' $$ ' : defined $7 ? 'qid_' . unpack('H*', $7)
   : defined $4 ? do { $aninhado = 1 if substr($4, 2) =~ m{/\*}; ' ' } : ' '
 }gse;
 my %nova; my $arquivo = '?'; my $travou = 0; # $travou: o arquivo já pegou trava em tabela que existe (fica até o commit)
 sub recusa { my ($t, $m) = @_; print "$arquivo: $m: " . substr($t, 0, 90) . "\n"; exit 1 }
 sub nome { my ($n, $t) = @_; recusa($t, 'nome de tabela ilegível') if $n eq '' || $n =~ /\.$/; $n =~ s/^public\.//; $n }
 recusa('', 'comentário /* */ aninhado') if $aninhado;
-# DEFAULT que não reescreve a tabela: literal (com ou sem cast), NULL, booleano ou o instante/data da transação. Função própria,
-# uuidv4/uuidv7, gen_random_uuid, nextval e afins são voláteis e reescrevem a tabela inteira sob trava.
+# DEFAULT que não reescreve a tabela: literal (com ou sem cast), booleano ou o instante/data da transação. Função própria,
+# uuidv4/uuidv7, gen_random_uuid, nextval e afins são voláteis e reescrevem a tabela inteira sob trava. DEFAULT NULL fica fora
+# (com NOT NULL junto falharia sob trava; coluna nula basta não ter DEFAULT).
 my $cast = qr/(?:::[a-z_][a-z0-9_ ]*(?:\(\d+(?:,\d+)?\))?(?:\[\])?)?/;
-my $default_ok = qr/^(?:''|-?\d+(?:\.\d+)?|true|false|null|now\(\)|current_timestamp|current_date|current_time|localtimestamp|localtime)$cast$/;
+my $default_ok = qr/^(?:''|-?\d+(?:\.\d+)?|true|false|now\(\)|current_timestamp|current_date|current_time|localtimestamp|localtime)$cast$/;
+my $fim = qr/(?=[ (]|$)/; # o nome da tabela termina em espaço, parêntese ou no fim; colado a outra coisa cai na recusa final
 for my $st (split /;/, $s) {
   my $t = lc $st; $t =~ s/\s+/ /g; $t =~ s/^ | $//g;
   next if $t eq '';
-  if ($st =~ /^\s*\@\@arquivo (\S+)/) { $arquivo = $1; $travou = 0; next }
+  # Marcador inteiro na própria instrução: o que vier colado (um "--" no nome comendo o ";") cai na recusa final.
+  if ($st =~ /^\s*\@\@arquivo (\S+)\s*$/) { $arquivo = $1; $travou = 0; next }
   recusa($t, 'nome com espaço em volta do ponto') if $t =~ /\w \.\s?\w|\w\. \w/; # "public . x" enganaria a captura do nome
   next if $t =~ /^(comment on|grant) /;
   # Com uma trava presa em tabela que existe, o resto do arquivo roda com ela: só mais ALTER, COMMENT e GRANT (rápidos).
   recusa($t, 'instrução depois de pegar trava em tabela que já existe (ponha em outra migration)') if $travou && $t !~ /^alter table /;
-  if ($t =~ /^create table (if not exists )?([\w.]*)/) {
+  if ($t =~ /^create table (if not exists )?([\w.]*)$fim/) {
     my ($se_nao_existe, $n) = ($1, nome($2, $t));
-    recusa($t, 'tabela ligada a uma que já existe') if $t =~ / partition of /;
+    recusa($t, 'tabela ligada a uma que já existe') if $t =~ / (?:partition of|inherits) /;
     $travou = 1 if $t =~ / references /; # a FK trava a tabela referida até o commit
     $nova{$n} = 1 unless $se_nao_existe; # IF NOT EXISTS pode não ter criado nada: a tabela não conta como nova
     next;
   }
-  if ($t =~ /^create (?:unique )?index (concurrently )?(?:if not exists )?(?:[\w.]+ )?on (?:only )?([\w.]*)/) {
+  if ($t =~ /^create (?:unique )?index (concurrently )?(?:if not exists )?(?:[\w.]+ )?on (?:only )?([\w.]*)$fim/) {
     # shortcut: CONCURRENTLY é sempre quebra até a primeira migration assim ser ensaiada (trava consultiva do Flyway, índice INVALID).
     recusa($t, 'índice CONCURRENTLY (ainda sem ensaio no Flyway)') if $1;
     next if $nova{nome($2, $t)};
     recusa($t, 'índice em tabela que já existe');
   }
-  if ($t =~ /^insert into ([\w.]*)/) { next if $nova{nome($1, $t)}; recusa($t, 'INSERT em tabela que já existe (o código antigo lê as linhas novas)') }
+  if ($t =~ /^insert into ([\w.]*)$fim/) { next if $nova{nome($1, $t)}; recusa($t, 'INSERT em tabela que já existe (o código antigo lê as linhas novas)') }
   if ($t =~ /^alter table (?:if exists )?(?:only )?([\w.]*) (.*)$/) {
     my ($n, $resto) = (nome($1, $t), $2);
-    if ($nova{$n}) { $travou = 1 if $t =~ / references /; next }
+    # Tabela nova pula as conferências só antes da trava: com ela presa, o ALTER na nova também a segura (índice da FK, VALIDATE).
+    if ($nova{$n} && !$travou) { $travou = 1 if $t =~ / references /; next }
     my ($nivel, $acao, @acoes) = (0, '');
     for my $c (split //, $resto) {
       $nivel++ if $c eq '('; $nivel-- if $c eq ')';
@@ -106,7 +110,7 @@ for my $st (split /;/, $s) {
       recusa($t, 'constraint em tabela que já existe (o código antigo passa a ser conferido por ela)') if $ac =~ /^add (?:constraint|check|foreign|primary|unique|exclude)\b/;
       if ($ac =~ /^add (?:column )?(?:if not exists )?\w+ (.*)$/) {
         my $c = $1;
-        recusa($t, 'coluna com chave, UNIQUE, CHECK ou GENERATED (constrói ou valida sob trava)') if $c =~ /\b(?:primary key|unique|check|generated)\b/;
+        recusa($t, 'coluna com chave, FK, UNIQUE, CHECK ou GENERATED (constrói ou valida sob trava)') if $c =~ /\b(?:primary key|references|unique|check|generated)\b/;
         recusa($t, 'coluna serial (reescreve a tabela sob trava)') if $c =~ /\b(?:small|big)?serial\d?\b/;
         if ($c =~ /\bdefault\b/) {
           my ($d) = $c =~ /\bdefault (\S+(?: \S+)*?)(?= not null\b| null\b| references\b| constraint\b| collate\b|$)/;

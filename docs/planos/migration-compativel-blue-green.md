@@ -17,13 +17,15 @@ só aditiva sobe pelo blue-green da VPS: o Flyway do slot novo migra com o antig
 | 6 | Sempre `quebra` | Migration Java, `.sql.conf`, migration existente alterada, callback do Flyway, nome com espaço ou caractere fora de `[A-Za-z0-9_.-]`, versão nova da `plataforma`, base vazia ou fora do histórico, leitura que falha | Executor, revisão de 14/12 |
 | 7 | Revisão independente de 14/12 | `quebra` também para: constraint em tabela que já existe, mesmo `NOT VALID` (B1); índice em tabela que já existe, inclusive `UNIQUE` (B2); `CONCURRENTLY` em qualquer caso, até ser ensaiado (B6); `CREATE TABLE IF NOT EXISTS` não conta como tabela nova (B3); DEFAULT fora de literal, `now()` e `current_*` (A1); qualquer `SET` (A2); depois de pegar trava em tabela que já existe (ALTER ou FK para ela), só mais ALTER, COMMENT e GRANT no arquivo (A3); comentário `/* */` aninhado | Revisão independente |
 | 8 | `lock_timeout` das migrations | `TREINOS_MIGRACAO_LOCK_TIMEOUT` em `application-docker.yml` (init-sqls e URL do módulo auth), padrão 60 s; o deploy sobreposto da Central passa 2 s | Revisão independente de 14/12 |
+| 9 | Segunda revisão de 14/12 | `quebra` também para: `--` no nome (o marcador da análise virava comentário; e o marcador agora tem de ocupar a instrução inteira) (B-1); `DEFAULT NULL` (1); `INHERITS` (4); `ADD COLUMN ... REFERENCES` em tabela que já existe; ALTER em tabela nova depois da trava passa pelas conferências (6); nome de tabela colado a caractere fora de `[a-z0-9_.]` (3). Identificador entre aspas vira `qid_<hex>` (`"Aluno"` não se confunde com `aluno`) (2). Tabela nova com FK e índice nela sai `quebra`; contorno no AGENTS.md | Revisão independente |
+| 10 | Rótulo de migration igual (item 5 da segunda revisão) | Fica como está: o `atualizar.sh` só consulta a classificação quando o rótulo muda, então callback `afterMigrate` alterado, `R__` novo ou `V` em subpasta sobem sobrepostos. Mudar faria uma `V` editada (checksum diferente) parar a API antiga antes e deixar o serviço fora do ar, em vez de o Flyway do slot novo falhar sem estrago com a antiga atendendo | Coordenação, segunda revisão de 14/12 |
 
 ## Passos
-- [x] 1. `classificar-migrations.sh` e `classificar-migrations.test.sh` (no passo de testes dos scripts do `escopo`) — commit/run: 632beb82; correções da revisão (49 casos) sem commit
+- [x] 1. `classificar-migrations.sh` e `classificar-migrations.test.sh` (no passo de testes dos scripts do `escopo`) — commit/run: 632beb82; correções da revisão em b089ba07; segunda revisão (mais 9 casos) sem commit
 - [x] 2. `deploy.yml`: `escopo` calcula e expõe `migracao-compat` e `migracao-base`; `imagem-api` grava os dois rótulos — commit/run: 632beb82
-- [x] 3. AGENTS.md, item "Migration nova" — commit/run: 632beb82; texto da revisão sem commit
-- [x] 4. `lock_timeout` lido de `TREINOS_MIGRACAO_LOCK_TIMEOUT` (`application-docker.yml`, `ConfiguracaoProducaoTest`) — commit/run: — (sem commit)
-- [ ] 5. Lado da Central (`atualizar.sh`/`comum.sh`/compose, branch `lote/migration-blue-green` do repositório central) — commit/run: 83bd5bd lá; correções sem commit
+- [x] 3. AGENTS.md, item "Migration nova" — commit/run: 632beb82; texto da revisão em b089ba07; segunda revisão (FK + índice, rótulo igual) sem commit
+- [x] 4. `lock_timeout` lido de `TREINOS_MIGRACAO_LOCK_TIMEOUT` (`application-docker.yml`, `ConfiguracaoProducaoTest`) — commit/run: b089ba07
+- [ ] 5. Lado da Central (`atualizar.sh`/`comum.sh`/compose, branch `lote/migration-blue-green` do repositório central) — commit/run: 83bd5bd e 08d43a8 lá; segunda revisão sem commit
 - [ ] 6. Primeiro deploy com migration aditiva acompanhado na VPS (conferir o rótulo com `docker image inspect` e o log do `atualizar.sh`) — commit/run: —
 
 ## Flyway e índice CONCURRENTLY

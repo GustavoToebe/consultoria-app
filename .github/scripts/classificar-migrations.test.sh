@@ -62,6 +62,20 @@ caso "A3: INSERT ... SELECT depois de ALTER em tabela que já existe: quebra" qu
   "nova V121__t.sql 'CREATE TABLE t (id int); ALTER TABLE aluno ADD COLUMN a int; INSERT INTO t SELECT 1 FROM aluno;'"
 caso "A3: ALTER em tabela nova com FK para tabela existente, depois INSERT: quebra" quebra \
   "nova V121__t.sql 'CREATE TABLE t (id uuid); ALTER TABLE t ADD CONSTRAINT fk FOREIGN KEY (id) REFERENCES aluno (id); INSERT INTO t SELECT id FROM aluno;'"
+# Achados da segunda revisão de 14/12.
+caso "B-1: \"--\" no nome não come a primeira instrução: quebra" quebra "nova V121__a--b.sql 'DROP TABLE aluno;'"
+caso "1: ADD COLUMN NOT NULL DEFAULT NULL: quebra" quebra "nova V121__n.sql 'ALTER TABLE aluno ADD COLUMN a int NOT NULL DEFAULT NULL;'"
+caso "2: \"Aluno\" nova não se confunde com \"aluno\" (a tabela que existe): quebra" quebra \
+  "nova V121__q.sql 'CREATE TABLE \"Aluno\" (id int); CREATE INDEX ix_a ON \"aluno\" (id);'"
+caso "3: nome de tabela colado a caractere fora de [a-z0-9_.]: quebra" quebra "nova V121__t.sql 'CREATE TABLE t (id int); CREATE INDEX ix ON tá (id);'"
+caso "4: CREATE TABLE ... INHERITS de tabela que existe: quebra" quebra "nova V121__h.sql 'CREATE TABLE filho (x int) INHERITS (aluno);'"
+caso "6: ALTER em tabela nova depois da trava passa pelas conferências: quebra" quebra \
+  "nova V121__t.sql 'CREATE TABLE t (id uuid REFERENCES aluno (id)); ALTER TABLE t ADD CONSTRAINT ck CHECK (id IS NOT NULL);'"
+caso "ADD COLUMN ... REFERENCES em tabela que já existe: quebra" quebra "nova V121__r.sql 'ALTER TABLE aluno ADD COLUMN outro_id uuid REFERENCES aluno (id);'"
+caso "tabela nova com FK e índice nela: quebra" quebra \
+  "nova V121__f.sql 'CREATE TABLE n (id uuid, aluno_id uuid REFERENCES aluno (id)); CREATE INDEX ix_n ON n (aluno_id);'"
+caso "contorno: tabela sem FK, índice e a FK no fim: compativel" compativel \
+  "nova V121__f.sql 'CREATE TABLE n (id uuid, aluno_id uuid); CREATE INDEX ix_n ON n (aluno_id); ALTER TABLE n ADD CONSTRAINT fk_n FOREIGN KEY (aluno_id) REFERENCES aluno (id);'"
 caso "comentário /* */ aninhado: quebra" quebra "nova V121__c.sql \"/* /* */ ' */ DROP TABLE aluno; -- '\""
 caso "comentários e strings não enganam" compativel "nova V121__c.sql \"-- DROP TABLE aluno;
 /* TRUNCATE aluno; ALTER TABLE aluno RENAME TO x; */
