@@ -173,7 +173,7 @@ public class InstanciaService {
      */
     public RespostaDeConsumo consumo(UUID consultoriaId) {
         return TenantContext.executarComo(consultoriaId, () -> leitura.execute(tx -> {
-            // Sem linha de direitos = não veio da Central (a linha só existe com a consultoria: FK).
+            // Sem linha de direitos = não veio da Central nem do teste grátis do cadastro (que grava a v0 e a Central conhece).
             DireitosLocais d = contas.direitos(consultoriaId).orElseThrow(IntegracaoException::instanciaNaoEncontrada);
             Long bytes = em.createQuery("select coalesce(sum(f.tamanho), 0) from AtualizacaoFoto f where f.consultoriaId = :c "
                     + "and f.perguntaId is not null and f.removidaEm is null", Long.class)

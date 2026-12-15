@@ -639,10 +639,13 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
     void consumoDeInstanciaDesconhecidaDa404ESemAssinaturaDa401() throws Exception {
         assertCodigo(central("GET", "/integracao/v1/instancias/" + UUID.randomUUID() + "/consumo", null, null),
                 404, "INSTANCIA_NAO_ENCONTRADA");
-        // Consultoria que existe, mas sem linha de direitos (não veio da Central): também 404.
+        // Com a integração ligada o cadastro já grava a v0 do teste grátis, que a Central conhece e consome (idExterno = id da consultoria).
         JsonNode login = api.novoTreinador();
         UUID semDireitos = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
+        central("GET", "/integracao/v1/instancias/" + semDireitos + "/consumo", null, null, 200);
+        // Consultoria que existe, mas sem linha de direitos (não veio da Central nem do teste grátis): 404. Tira-se a v0 do cadastro.
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", semDireitos);
         assertCodigo(central("GET", "/integracao/v1/instancias/" + semDireitos + "/consumo", null, null),
                 404, "INSTANCIA_NAO_ENCONTRADA");
 
@@ -722,9 +725,9 @@ class IntegracaoCentralIntegrationTest extends AbstractIntegrationTest {
         var login = api.cadastrarTreinador(email);
         UUID consultoria = jdbc.queryForObject("select consultoria_id from usuario where id = ?::uuid", UUID.class,
                 login.path("usuario").path("id").asString());
-        jdbc.update("insert into direitos_locais(consultoria_id, contratacao_id, versao, situacao, acesso_liberado, vigente_ate, "
-                + "plano_codigo, plano_nome, confirmado_em) values (?, null, 1, 'TRIAL', true, current_date + 6, 'teste', 'Teste', now())",
-                consultoria);
+        // O cadastro com a integração ligada já gravou a v0 (sem contratação); só se confere que ela é a linha de teste.
+        assertThat(jdbc.queryForMap("select contratacao_id, versao, situacao from direitos_locais where consultoria_id = ?", consultoria))
+                .containsEntry("contratacao_id", null).containsEntry("versao", 0L).containsEntry("situacao", "TRIAL");
         UUID outra = UUID.randomUUID();
         JsonNode adocao = central("POST", "/integracao/v1/instancias", pedido(outra, email, slugUnico()), outra, 201);
         assertThat(adocao.path("administrador").path("situacao").asString()).isEqualTo("VINCULADO");
