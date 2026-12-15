@@ -122,7 +122,8 @@ const ESTICAR = { flexGrow: 1 } as const;
 const estilos = StyleSheet.create({
   // A caixa na largura toda do cartão e o botão embaixo, à direita.
   novaNota: { alignItems: 'stretch', gap: espaco(1) },
-  botaoDaNota: { alignItems: 'flex-end' },
+  // O envoltório da `DicaDoBotao` se alinha ao início: quem vai à direita é esta caixa, do tamanho do botão.
+  botaoDaNota: { alignSelf: 'flex-end' },
   item: { flexDirection: 'row', gap: espaco(1.5) },
   trilho: { width: MARCA, alignItems: 'center' },
   marca: { width: MARCA, height: MARCA, borderRadius: MARCA / 2, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

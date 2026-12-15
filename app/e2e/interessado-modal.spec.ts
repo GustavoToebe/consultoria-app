@@ -230,9 +230,10 @@ test('nova nota: caixa na largura toda (3 linhas no mínimo), botão embaixo à 
   expect((await campo.boundingBox())!.height).toBeGreaterThan(caixa!.height);
   await campo.fill('');
   const acrescentar = cartao.getByRole('button', { name: 'Acrescentar nota' }).last();
-  const botao = await acrescentar.boundingBox();
-  expect(botao!.y).toBeGreaterThanOrEqual(caixa!.y + caixa!.height - 1);
-  expect(Math.abs((botao!.x + botao!.width) - (caixa!.x + caixa!.width))).toBeLessThan(2);
+  // Medidos juntos: o "fill" pode ter rolado o modal desde a primeira medida.
+  const [botao, caixaVazia] = [await acrescentar.boundingBox(), await campo.boundingBox()];
+  expect(botao!.y).toBeGreaterThanOrEqual(caixaVazia!.y + caixaVazia!.height - 1);
+  expect(Math.abs((botao!.x + botao!.width) - (caixaVazia!.x + caixaVazia!.width))).toBeLessThan(2);
   // Vazia, o Ctrl+Enter não acrescenta nada.
   await campo.focus();
   await page.keyboard.press('Control+Enter');
