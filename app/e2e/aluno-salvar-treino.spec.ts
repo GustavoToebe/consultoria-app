@@ -258,7 +258,8 @@ for (const [largura, tema] of [[390, 'ESCURO'], [1280, 'CLARO']] as const) {
 
     await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
     const painel = page.getByRole('alertdialog', { name: 'Descartar treino?' });
-    await expect(painel.getByText('As séries marcadas deste treino serão apagadas.')).toBeVisible();
+    // Diz que TODAS as séries marcadas saem, com o número (15/12); o confirmar é de perigo.
+    await expect(painel.getByText('A série marcada neste treino será apagada. Não dá para desfazer.', { exact: true })).toBeVisible();
     await capturar(page, 'descartar', largura, tema);
     await painel.getByRole('button', { name: 'Cancelar' }).click();
     await expect(painel).toHaveCount(0);
@@ -355,7 +356,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
 
     await page.getByRole('button', { name: 'Descartar treino', exact: true }).click();
     const painel = page.getByRole('alertdialog', { name: 'Descartar treino?' });
-    await expect(painel.getByText('As séries marcadas e a nota do exercício deste treino serão apagadas. As fotos e o vídeo escolhidos também saem.')).toBeVisible();
+    await expect(painel.getByText('Todas as 2 séries marcadas neste treino serão apagadas. A nota do exercício também sai. As fotos e o vídeo escolhidos também saem. Não dá para desfazer.', { exact: true })).toBeVisible();
     if (BASE) await page.screenshot({ path: `${BASE}/salvar-treino-celular-descartar-${tema.toLowerCase()}.png` });
     await painel.getByRole('button', { name: 'Cancelar' }).click();
 
