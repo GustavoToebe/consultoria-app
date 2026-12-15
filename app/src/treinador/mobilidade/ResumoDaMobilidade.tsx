@@ -29,6 +29,10 @@ interface Props {
    * "Ver como o aluno vê" à vista e os números e as barras recolhidos (o desenho compacto do Resumo da sessão do treino).
    */
   compacto?: boolean;
+  /** Sem seções e itens (15/12), que o título "Seções" já mostra: ficam os vídeos ("X de N") e as barras. */
+  semTotais?: boolean;
+  /** Na coluna estreita da direita: os números um embaixo do outro, as barras embaixo deles. */
+  naColuna?: boolean;
 }
 
 /** "3 seções" e "10 itens" em dois selos (10/12): o texto e a ordem do `textoDosTotais`. O título "Seções" e o Resumo usam. */
@@ -46,7 +50,7 @@ export function contagensDaMobilidade(secoes: number, itens: number): Contagem[]
  * identificação, a mesma das barras do treino) e as pendências em âmbar (aviso; o que trava o salvar fica vermelho no
  * próprio item). "Ver como o aluno vê" abre o modelo inteiro no painel lateral.
  */
-export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVerComoAluno, compacto }: Props) {
+export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVerComoAluno, compacto, semTotais = false, naColuna = !semTotais }: Props) {
   const r = resumoDaMobilidade(conteudo);
   // 11/12: os totais em selos, os mesmos do título "Seções" (como o Resumo da sessão do treino).
   const totais = <LinhaDeContagens rotulo="Totais da mobilidade" contagens={contagensDaMobilidade(r.secoes, r.itens)} />;
@@ -68,9 +72,9 @@ export function ResumoDaMobilidade({ conteudo, situacao, aoAbrirPendencia, aoVer
   }
   return (
     <View style={estilos.resumo}>
-      <View style={estilos.textos}>{totais}{situacao ? <Texto variante="pequeno" numerico>{situacao}</Texto> : null}</View>
+      {semTotais && !situacao ? null : <View style={estilos.textos}>{semTotais ? null : totais}{situacao ? <Texto variante="pequeno" numerico>{situacao}</Texto> : null}</View>}
       {pendencias}
-      <Detalhe resumo={r} coluna />
+      <Detalhe resumo={r} coluna={naColuna} semTotais={semTotais} />
       {ver}
     </View>
   );
@@ -107,12 +111,13 @@ function Pendencias({ pendencias, aoAbrir, emGrade }: { pendencias: PendenciaDaM
   );
 }
 
-function Detalhe({ resumo: r, coluna = false }: { resumo: ReturnType<typeof resumoDaMobilidade>; coluna?: boolean }) {
+function Detalhe({ resumo: r, coluna = false, semTotais = false }: { resumo: ReturnType<typeof resumoDaMobilidade>; coluna?: boolean; semTotais?: boolean }) {
   const { cores, identificacao } = useTema();
   const maior = Math.max(1, ...r.porSecao.map((s) => s.itens));
-  const numeros = [['Seções', r.secoes], ['Itens', r.itens], ['Com vídeo', r.comVideo]] as const;
+  const numeros: readonly (readonly [string, number | string])[] = semTotais ? [['Com vídeo', `${r.comVideo} de ${r.itens}`]] : [['Seções', r.secoes], ['Itens', r.itens], ['Com vídeo', r.comVideo]];
   return (
-    <View style={[estilos.detalhe, coluna ? estilos.detalheEmColuna : null, { borderTopColor: cores.divisor }]}>
+    // `colunasLivres` (15/12): o "Com vídeo" ao lado das barras acaba antes delas; a diferença fica no fim da coluna.
+    <View style={[estilos.detalhe, coluna ? estilos.detalheEmColuna : null, { borderTopColor: cores.divisor }]} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
       <View style={[estilos.numeros, coluna ? null : estilos.parte]}>
         {numeros.map(([nome, n]) => (
           <View key={nome} accessible accessibilityLabel={`${nome}: ${n}`}

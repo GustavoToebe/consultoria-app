@@ -3,6 +3,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ConteudoMobilidadeApi, PlanoDetalhe, Receita } from '../src/api/tipos';
 import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type PedidoFalso } from './api-falsa';
 import { pngDeCor } from './imagens-falsas';
+import { abrirRota } from './sem-faixa-vazia/base';
+import { ROTAS_DO_PAINEL } from './sem-faixa-vazia/rotas';
 
 /**
  * A mobilidade na estrutura do editor de treino (14/12, `docs/planos/leitura-pelo-editor-e-mobilidade-14-12.md`): seções em
@@ -239,4 +241,52 @@ test.describe('modelo do Planejamento em 1920', () => {
     expect(escritas(pedidos)).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
+});
+
+/** Quanto sobra no item aberto embaixo do último texto ou campo (15/12: o painel fica com a altura do conteúdo). */
+async function sobraNoItemAberto(page: Page) {
+  return page.getByTestId('item-aberto').evaluate((painel) => {
+    let base = painel.getBoundingClientRect().top;
+    for (const el of Array.from(painel.querySelectorAll('*')) as HTMLElement[]) {
+      const midia = ['INPUT', 'TEXTAREA', 'IMG'].includes(el.tagName);
+      const comTexto = Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+      if (midia || comTexto) base = Math.max(base, el.getBoundingClientRect().bottom);
+    }
+    return Math.round(painel.getBoundingClientRect().bottom - base);
+  });
+}
+
+for (const largura of [1280, 1920]) {
+  test(`item aberto com a altura do conteúdo, sem rolagem horizontal e as contagens uma vez só (${largura}, leitura e edição)`, async ({ page }) => {
+    for (const leitura of [true, false]) {
+      await abrirDoAluno(page, largura, { leitura });
+      await itemDaLista(page, 2, 'Lunge').click();
+      await expect(page.getByTestId('item-aberto')).toContainText('Item 2 de 2');
+      // Recuo do painel (16) com folga: antes ele esticava até a base da janela, centenas de px embaixo do conteúdo.
+      expect(await sobraNoItemAberto(page), leitura ? 'leitura' : 'edição').toBeLessThan(48);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      // As contagens de seções e itens só no título "Seções".
+      await expect(page.getByTestId('titulo-das-secoes').getByText('2 seções', { exact: true })).toBeVisible();
+      await expect(page.getByText('2 seções', { exact: true })).toHaveCount(1);
+    }
+  });
+}
+
+// A moldura da mobilidade com as mesmas margens do editor de treino (15/12): o título começa no mesmo x, com 2 px de tolerância.
+test('margens da mobilidade iguais às do treino (plano e modelo, 1280, 1920 e 3440)', async ({ page }) => {
+  const pares = [['Plano · Treino', 'Plano · Mobilidade'], ['Modelo · Semana de treino', 'Modelo · Mobilidade']] as const;
+  for (const largura of [1280, 1920, 3440]) {
+    for (const nomes of pares) {
+      const xs: number[] = [];
+      for (const nome of nomes) {
+        const rota = ROTAS_DO_PAINEL.find((r) => r.nome === nome)!;
+        const pagina = await page.context().newPage();
+        await abrirRota(pagina, rota, { nome: `${largura}`, largura, altura: 1000 }, false);
+        await expect((typeof rota.pronta === 'function' ? rota.pronta(pagina) : pagina.getByText(rota.pronta)).first()).toBeVisible();
+        xs.push(await pagina.evaluate(() => document.querySelector('h1')!.getBoundingClientRect().left));
+        await pagina.close();
+      }
+      expect(Math.abs(xs[0] - xs[1]), `${nomes.join(' × ')} em ${largura}`).toBeLessThanOrEqual(2);
+    }
+  }
 });
