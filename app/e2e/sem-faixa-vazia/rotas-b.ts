@@ -8,7 +8,7 @@ import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTI
 import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
 import { INTERESSADO_ABERTO, ROTAS_AUDITORIA, ROTAS_CONTRATOS, ROTAS_EQUIPE, ROTAS_INTERESSADOS, ROTAS_LAYOUTS, ROTAS_VITRINE, ROTAS_WHATSAPP } from './dados-b/gestao';
 import { ROTAS_IMPORTACAO } from './dados-b/importacao';
-import { ROTAS_SATISFACAO } from './dados-b/satisfacao';
+import { ROTAS_SATISFACAO, ROTAS_SATISFACAO_NAO_CONFIGURADA, ROTAS_SATISFACAO_SEM_RESPOSTAS } from './dados-b/satisfacao';
 import { MODELO, ROTAS_DO_PLANEJAMENTO } from './dados-b/planejamento';
 import { QUESTIONARIO_ID, ROTAS_DOS_QUESTIONARIOS } from './dados-b/questionarios';
 
@@ -151,11 +151,11 @@ export const ROTAS_B: RotaDoPainel[] = [
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
       [TREINADOR.id, ['editor:resumo-da-sessao']] as const) },
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: /Quadril/ },
-  // ---- Passo 5 (mobilidade em leitura): o Resumo e a prévia recolhidos (mesmas chaves do editor) não ficam num trilho: o
-  // botão de expandir vai para a linha de "Seções" e a seção fica com a largura ----
+  // ---- Mobilidade em leitura (o editor em leitura, 14/12): o Resumo da 3ª coluna e o "Resumo do plano" recolhidos (as
+  // chaves do editor) ----
   { arquivo: 'treinador/mobilidades/[id]/index', nome: 'Plano · Mobilidade · visualização · resumo recolhido', caminho: `/treinador/mobilidades/${PLANO_ID.mobilidade}`, api: ROTAS_DOS_EDITORES, pronta: 'Somente leitura',
     preparar: (page) => page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ paineisRecolhidos: p })),
-      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:previa-da-mobilidade']] as const) },
+      [TREINADOR.id, ['editor:resumo-da-mobilidade', 'editor:resumo-do-plano-mobilidade']] as const) },
   // ---- Visualização da dieta (Frente 4, passo 4): a do aluno e as dos modelos de dieta e de refeição ----
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/ },
   { arquivo: 'treinador/dietas/[id]/index', nome: 'Plano · Dieta · visualização · resumo da semana recolhido', caminho: `/treinador/dietas/${PLANO_ID.dieta}`, api: ROTAS_DOS_EDITORES, pronta: /Lanche da tarde/,
@@ -213,6 +213,11 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: PERFIL, nome: 'Perfil · Editar (seções abertas)', caminho: '/treinador/equipe/perfis/p-est?secao=Alunos,Planos,Conte%C3%BAdo,Consultoria', api: ROTAS_EQUIPE, pronta: 'Criar e editar perfis' },
   { arquivo: 'treinador/auditoria', nome: 'Auditoria', caminho: '/treinador/auditoria', api: ROTAS_AUDITORIA, preparar: fixarHoje, pronta: /Pessoa fictícia 01/, faixaAceita: AUDITORIA_PAINEL },
   { arquivo: 'treinador/satisfacao', nome: 'Satisfação', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01' },
+  // 14/12: os outros dois estados da tela (o passo a passo com a prévia do aluno e a configurada sem respostas no período).
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Não configurada', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_NAO_CONFIGURADA, preparar: fixarHoje, pronta: 'Peça a primeira avaliação' },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Configurar aberto', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO, preparar: fixarHoje, pronta: 'Aluno Fictício 01',
+    depoisDeAbrir: (page) => page.getByRole('button', { name: 'Configurar pesquisa' }).click() },
+  { arquivo: 'treinador/satisfacao', nome: 'Satisfação · Sem respostas', caminho: '/treinador/satisfacao', api: ROTAS_SATISFACAO_SEM_RESPOSTAS, preparar: fixarHoje, pronta: 'Sem respostas no período' },
   { arquivo: 'treinador/contratos', nome: 'Contratos', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01' },
   // Modelos e regras (14/12): com modelos (lista e prazo lado a lado, mesma altura) e sem nenhum (os pontos de partida em cartões).
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, pronta: 'Aluno fictício 01', eu: COM_CONTRATO_ALTERAR,
@@ -220,6 +225,14 @@ export const ROTAS_B: RotaDoPainel[] = [
   { arquivo: 'treinador/contratos', nome: 'Contratos · Modelos e regras (sem modelos)', caminho: '/treinador/contratos', api: { ...ROTAS_CONTRATOS, 'GET /contratos/modelos': { corpo: [] } }, eu: COM_CONTRATO_ALTERAR,
     pronta: 'Aluno fictício 01',
     depoisDeAbrir: async (page) => { await page.getByRole('tab', { name: 'Modelos e regras' }).click(); await page.getByRole('group', { name: 'Em branco' }).waitFor(); } },
+  // Editor de modelo de contrato (14/12, pedido B): as três colunas do Editar layout (`ui/editor/TresColunasDoDocumento`), até a base.
+  { arquivo: 'treinador/contratos', nome: 'Contratos · Editar modelo', caminho: '/treinador/contratos', api: ROTAS_CONTRATOS, eu: COM_CONTRATO_ALTERAR,
+    abrir: async (page) => {
+      await page.getByRole('tab', { name: 'Modelos e regras' }).click();
+      await page.getByRole('button', { name: 'Editar modelo Modelo de contrato fictício 01' }).click();
+    },
+    pronta: (page) => page.getByRole('heading', { level: 1, name: 'Editar modelo de contrato' }),
+    faixaAceitaEm: { '3440×1440 · aberto': EDITOR_NA_ALTURA, '3440×1440 · recolhido': EDITOR_NA_ALTURA } },
   { arquivo: 'treinador/layouts', nome: 'Layouts', caminho: '/treinador/layouts', api: ROTAS_LAYOUTS, eu: { permissoes: [...ACESSO_TOTAL, 'LAYOUT_LER', 'LAYOUT_ALTERAR'] }, pronta: 'Layout fictício 01' },
   // Editar layout (11/12): estado da lista, aberto pela linha. Um por tipo de envio (as três colunas de cada um). A faixa
   // interna aceita é só onde ela aparece (telas altas); a medida das colunas (mesma base) e a da sobra seguem valendo.

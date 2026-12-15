@@ -20,12 +20,11 @@ import { CampoLeitura } from '../../ui/CampoLeitura';
 import { CamposEmLinha } from '../../ui/CamposEmLinha';
 import { Cartao } from '../../ui/Cartao';
 import { CartaoDeIndicador, type TomDoIndicador } from '../../ui/CartaoDeIndicador';
-import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
-import { GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
+import { DicaDaMetrica, GlossarioDeMetricas, type MetricaDoGlossario } from '../../ui/GlossarioDeMetricas';
 import { GradeDeIndicadores } from '../../ui/GradeDeIndicadores';
 import { GraficoBarras } from '../../ui/GraficoBarras';
 import { ItemDeLista } from '../../ui/ItemDeLista';
@@ -321,7 +320,7 @@ const METRICAS_DO_PAINEL: readonly MetricaDoGlossario[] = DEFINICOES_DO_PAINEL.m
 
 /** ⓘ de um número que não é cartão de indicador, com a definição do "Como calculamos". */
 function Dica({ termo }: { termo: TermoDoPainel }) {
-  return <DicaDeTexto rotulo={`Sobre ${termo}`} texto={definicaoDoPainel(termo)} />;
+  return <DicaDaMetrica termo={termo} texto={definicaoDoPainel(termo)} />;
 }
 /** Os `LIMITES_DOS_DADOS`, na ordem do domínio: geradas, resultado do mês e o filtro "Meus" (14/12, `ui/ListaComIcones`). */
 const LIMITES_COM_ICONE = comIcones(LIMITES_DOS_DADOS, [Receipt, Scale, Filter]);

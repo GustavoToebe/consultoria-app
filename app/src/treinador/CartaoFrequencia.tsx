@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { execucoesDoAluno, listarPastas, listarPlanos, mobilidadeFeitaDoAluno, pastaVigenteDoAluno, versaoPlano } from '../api/rotas';
 import type { ConteudoTreino, PastaResumo } from '../api/tipos';
@@ -95,16 +95,19 @@ export function CartaoFrequencia({ alunoId, acompanhamento, comMobilidade, estic
     : null;
   return (
     <Cartao titulo="Frequência e mobilidade" descricao="Treinos com registro e dias de mobilidade do aluno. Só contagem."
-      periodo={resumo?.comPasta ? resumo.pasta : undefined} style={esticar ? estilos.esticar : undefined}>
+      periodo={resumo?.comPasta ? resumo.pasta : undefined} style={esticar ? estilos.esticar : undefined} preencher={esticar}>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!resumo && !erro ? <Esqueleto cartoes={1} /> : null}
       {resumo ? (
-        <GradeDeIndicadores minimo={MINIMO_DO_INDICADOR}>
-          {resumo.indicadores.map((i) => (
-            <CartaoDeIndicador key={i.rotulo} rotulo={i.rotulo} valor={i.valor} estado={i.estado} detalhe={i.detalhe} motivo={i.motivo}
-              corDoMarcador={i.marcador ? destaques[i.marcador].cor : null} tamanho="medio" lugar="cartao" nivelDoRotulo={3} textual />
-          ))}
-        </GradeDeIndicadores>
+        // Esticado ao lado da Água (mesma altura), os indicadores ficam no meio da sobra, sem vão só embaixo (15/12).
+        <View style={esticar ? estilos.noMeio : undefined}>
+          <GradeDeIndicadores minimo={MINIMO_DO_INDICADOR}>
+            {resumo.indicadores.map((i) => (
+              <CartaoDeIndicador key={i.rotulo} rotulo={i.rotulo} valor={i.valor} estado={i.estado} detalhe={i.detalhe} motivo={i.motivo}
+                corDoMarcador={i.marcador ? destaques[i.marcador].cor : null} tamanho="medio" lugar="cartao" nivelDoRotulo={3} textual />
+            ))}
+          </GradeDeIndicadores>
+        </View>
       ) : null}
       {resumo && !resumo.comPasta ? <Texto variante="suave">{resumo.pasta}</Texto> : null}
       {mob.erro && !erro ? <MensagemErro texto={textoDoErro(mob.erro)} erro={mob.erro} tentarDeNovo={mob.recarregar} /> : null}
@@ -118,4 +121,5 @@ const MINIMO_DO_INDICADOR = 180;
 const estilos = StyleSheet.create({
   // Na linha das contagens os dois cartões têm a mesma altura (a ficha estica a linha).
   esticar: { flexGrow: 1 },
+  noMeio: { flexGrow: 1, justifyContent: 'center' },
 });

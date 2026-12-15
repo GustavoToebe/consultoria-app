@@ -68,7 +68,7 @@ async function abrirIndicadores(page: Page, largura: number) {
 const cartoesDosIndicadores = (page: Page) =>
   Promise.all(ROTULOS.map((r) => caixa(page.getByLabel(new RegExp(`^${r.replace(/[()]/g, '\\$&')}: `)).first())));
 
-test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
+test('Interessados › Indicadores em 3440 px: os números numa linha, as tabelas e os limites lado a lado e o glossário embaixo, sem texto corrido longo', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 3440);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
@@ -91,11 +91,13 @@ test('Interessados › Indicadores em 3440 px: oito números numa linha, as tabe
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Interessados › Indicadores em 1920 px: continua em duas linhas de quatro e o glossário em faixa inteira', async ({ page }) => {
+// 14/12 (`docs/planos/glossario-de-metricas-15-12.md`): os números em grupos; em 1920 e 2560 o Funil (5) numa linha e
+// Saídas + Pagamento na de baixo; em 3440 os doze numa linha.
+test('Interessados › Indicadores em 1920 px: o Funil numa linha, Saídas embaixo, e o glossário em faixa inteira', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 1920);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
-    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(4);
+    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(5);
     const [perdas, origem, glossario] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos'].map((n) => caixa(titulo(page, n))));
     expect(Math.abs(origem.y - perdas.y)).toBeLessThan(2);
     expect(glossario.y).toBeGreaterThan(perdas.y + 40);
@@ -104,11 +106,12 @@ test('Interessados › Indicadores em 1920 px: continua em duas linhas de quatro
   expect(errosDaPagina).toEqual([]);
 });
 
-test('Interessados › Indicadores em 2560 px: oito números numa linha; as tabelas lado a lado e o glossário em faixa inteira', async ({ page }) => {
+test('Interessados › Indicadores em 2560 px: o Funil numa linha, Saídas embaixo; as tabelas lado a lado e o glossário em faixa inteira', async ({ page }) => {
   const { errosDaPagina } = await abrirIndicadores(page, 2560);
   await expect(async () => {
     const cartoes = await cartoesDosIndicadores(page);
-    for (const c of cartoes) expect(Math.abs(c.y - cartoes[0].y)).toBeLessThan(2);
+    expect(cartoes.filter((c) => Math.abs(c.y - cartoes[0].y) < 2)).toHaveLength(5);
+    for (const c of cartoes.slice(5)) expect(Math.abs(c.y - cartoes[5].y)).toBeLessThan(2);
     const [perdas, origem, glossario] = await Promise.all(['Perdas por motivo', 'Entradas por origem', 'Como contamos'].map((n) => caixa(titulo(page, n))));
     expect(Math.abs(origem.y - perdas.y)).toBeLessThan(2);
     expect(glossario.y).toBeGreaterThan(perdas.y + 40);
@@ -220,7 +223,7 @@ const ANALISE = {
   },
   problemas: [], problemasAlem: 0, problemasPorTipo: {},
   exercicios: [{ nome: 'Supino reto c/ hal.', nivel: 'PROVAVEL', sugestao: 'Supino reto com halteres', origem: 'BIBLIOTECA', nota: 0.7, ocorrencias: 3, respostaSalva: null, idSalvo: null }],
-  alimentos: [], suplementos: [], respostasSalvas: 0,
+  alimentos: [], suplementos: [], situacoes: [], respostasSalvas: 0,
 };
 
 async function abrirImportacao(page: Page, largura: number) {

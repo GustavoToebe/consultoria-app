@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, Wallet } from 'lucide-react-native';
+import { BookOpen, CalendarDays, ChartColumn, CircleHelp, CircleUserRound, ClipboardCheck, ContactRound, FileSignature, House, Inbox, NotebookTabs, Settings, UsersRound, Smile, Sparkles, Store, UserX, Wallet } from 'lucide-react-native';
 
 import { Navigator, Redirect, Slot, usePathname } from 'expo-router';
 import { Platform, View } from 'react-native';
@@ -7,6 +7,7 @@ import { naOrdemDoMenu } from '../../dominio/gruposDoMenu';
 import { primeiraTelaPermitida } from '../../dominio/primeiraTela';
 import { telasDaOrigem, telasPermitidas } from '../../dominio/telas';
 import { useSessao } from '../../sessao/SessaoProvider';
+import { useTema } from '../../tema/TemaProvider';
 import { LembretesDoTreinador } from '../../treinador/agenda/lembretes/LembretesDoTreinador';
 import { SincronizarPushDoTreinador } from '../../treinador/push/SincronizarPushDoTreinador';
 import { revalidarContadoresDoMenu, useContadoresDoMenu } from '../../treinador/contadoresDoMenu';
@@ -35,7 +36,7 @@ import { ItemInstalarNoMenu } from '../../pwa/CartaoInstalarPwa';
 /**
  * Só aparecem no menu as telas que já existem (nada de recurso fingido). Menu = trabalho do dia a dia, cada coisa num lugar só
  * (10/12): os modelos moram no Planejamento e os ajustes (Equipe, Auditoria, Importação, Layouts...) em Configurações, que
- * fica no rodapé do menu com a Ajuda e as Novidades. No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
+ * fica com a Ajuda e as Novidades no menu da conta (web, 14/12; no tablet nativo, no rodapé do menu). No menu lateral os itens vêm em grupos com título (no trilho do tablet, separados por um
  * fio). A barra do celular leva Início, Alunos, Planejamento, Biblioteca e Perfil; o resto abre pelo Início (Atualizações) ou
  * pelo Perfil, que tem os atalhos, Configurações, Ajuda e Novidades.
  */
@@ -44,6 +45,7 @@ const ITENS: ItemMenu[] = naOrdemDoMenu<ItemMenu>([
   { rotulo: 'Início', href: '/treinador', caminho: '/treinador', Icone: House, exato: true, tambemNoCelular: telasDaOrigem('/treinador') },
   { rotulo: 'Alunos', href: '/treinador/alunos', caminho: '/treinador/alunos', Icone: ContactRound },
   { rotulo: 'Atualizações', href: '/treinador/atualizacoes', caminho: '/treinador/atualizacoes', Icone: ClipboardCheck, soLateral: true },
+  { rotulo: 'Sem registro', href: '/treinador/sem-registro', caminho: '/treinador/sem-registro', Icone: UserX, soLateral: true },
   { rotulo: 'Agenda', href: '/treinador/agenda', caminho: '/treinador/agenda', Icone: CalendarDays, soLateral: true },
   { rotulo: 'Comunidade', href: '/treinador/comunidade', caminho: '/treinador/comunidade', Icone: UsersRound, soLateral: true },
   { rotulo: 'Satisfação', href: '/treinador/satisfacao', caminho: '/treinador/satisfacao', Icone: Smile, soLateral: true },
@@ -105,7 +107,7 @@ function AreaDoTesteEncerrado() {
 }
 
 function LayoutComMenu() {
-  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela}=useSessao();const caminho=usePathname();
+  const {pode,usuario,pagamentosHabilitados,vitrineHabilitada,contratosHabilitados,soAlunosProprios,suporte,aoSair,relerAoTrocarDeTela,perfilEquipe}=useSessao();const {preferencias}=useTema();const caminho=usePathname();
   useLimparFavoritosAoSair();
   // O cache dos editores (só em memória: aluno, listas da pasta, bibliotecas, planos) some ao sair da conta.
   useLimparCacheAoSair(usuario?.id, aoSair);
@@ -116,8 +118,10 @@ function LayoutComMenu() {
   // que mudam os números buscam na hora.
   const verAtualizacoes=pode('PAINEL_VER')&&pode('ATUALIZACAO_LER')&&pode('ALUNO_SENSIVEL_LER');
   const verInscricoes=pode('INSCRICAO_LER');
-  const verContadores=verAtualizacoes||verInscricoes;
-  const contadores=useContadoresDoMenu(verContadores,usuario?.id);
+  const verSemRegistro=pode('PAINEL_VER')&&pode('REGISTRO_LER')&&pode('ALUNO_LER');
+  const verContadores=verAtualizacoes||verInscricoes||verSemRegistro;
+  // O selo do "Sem registro" usa o escopo padrão do perfil e os dias da preferência: o mesmo número que a tela abre.
+  const contadores=useContadoresDoMenu(verContadores,usuario?.id,!perfilEquipe?.acessoTotal,preferencias.diasSemRegistro);
   // Permissão nova do perfil vale na próxima tela, sem F5 (R1130-C27/C28): relê o `/eu` a cada troca de caminho, com piso de
   // 10 s e nunca offline. A guarda e o menu leem o perfil em memória, então redesenham sozinhos se ele mudou. Os contadores
   // revalidam junto, com piso de 15 s.
@@ -125,6 +129,7 @@ function LayoutComMenu() {
   // No menu aberto do PC o número toma o lugar do ponto (prévia de 11/11), com os mesmos dados; sem dado (nulo), nada aparece.
   const paraRevisar=verAtualizacoes?contadores?.atualizacoesParaRevisar??0:0;
   const inscricoesNovas=verInscricoes?contadores?.inscricoesNovas??0:0;
+  const semRegistro=verSemRegistro?contadores?.semRegistro??0:0;
   const pontoAtualizacoes=paraRevisar>0;
   const pontoInteressados=inscricoesNovas>0;
   // Novidades: o mesmo número de não vistas da página; com o estado ainda desconhecido, nada (ausente nunca vira zero).
@@ -133,12 +138,18 @@ function LayoutComMenu() {
   const comPontos=(i:ItemMenu):ItemMenu=>{
     if(i.caminho==='/treinador') return {...i,ponto:pontoAtualizacoes?'inferior':false};
     if(i.caminho==='/treinador/atualizacoes') return {...i,ponto:pontoAtualizacoes,contagem:{numero:paraRevisar,descricao:'para revisar'}};
+    if(i.caminho==='/treinador/sem-registro') return {...i,ponto:semRegistro>0,contagem:{numero:semRegistro,descricao:semRegistro===1?'aluno sem registro':'alunos sem registro'}};
     if(i.caminho==='/treinador/interessados') return {...i,ponto:pontoInteressados,contagem:{numero:inscricoesNovas,descricao:inscricoesNovas===1?'inscrição nova':'inscrições novas'}};
     // No celular o Perfil leva os atalhos de Interessados e de Novidades: o ponto avisa que há algo novo num deles.
     if(i.caminho==='/treinador/perfil') return {...i,ponto:pontoInteressados||naoVistas>0?'inferior':false};
     if(i.caminho==='/treinador/novidades') return {...i,ponto:naoVistas>0,contagem:{numero:naoVistas,descricao:naoVistas===1?'não vista':'não vistas'}};
     return i;
   };
+  const itensDoMenu=ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos);
+  // Na web, Configurações, Ajuda e Novidades moram no menu da conta (14/12), com o número das novidades também no cartão. O
+  // tablet nativo, sem o cartão, os mantém no rodapé do menu lateral; a busca e o celular não mudam.
+  const atalhosDaConta=web?itensDoMenu.filter(i=>i.rodape&&!i.soCelular):[];
+  const sinalDaConta={numero:naoVistas,descricao:naoVistas===1?'novidade':'novidades'};
   return (
     <Navigator><GuardaDePapel papel="TREINADOR"><GuardaDeSaida>
       {/* Passeio pelo menu no primeiro acesso (depois dos termos, que a GuardaDePapel cobra); revisto pela Ajuda. */}
@@ -156,8 +167,8 @@ function LayoutComMenu() {
         <FaixaDoSuporte />
         <View style={{ flex: 1 }}>
         {/* "Instalar o app" fixo no rodapé, acima da conta (só aparece com como instalar neste navegador). */}
-        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario /></> : undefined}
-          itens={ITENS.filter(i=>(i.caminho!=='/treinador/contratos'||contratosHabilitados)&&podeAcessarTela(i.caminho,pode,pagamentosHabilitados,false,vitrineHabilitada,soAlunosProprios)).map(comPontos)} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
+        <Navegacao busca={web ? <BotaoDaBusca /> : undefined} conta={web ? <><ItemInstalarNoMenu /><CartaoDoUsuario atalhos={atalhosDaConta} sinal={sinalDaConta} /></> : undefined}
+          itens={itensDoMenu.filter(i=>!atalhosDaConta.includes(i))} conteudo={<ProvedorDoTutorial publico="treinador"><GuardaDePermissao><PainelDoTreinador><MolduraDosEditores><Slot /></MolduraDosEditores></PainelDoTreinador></GuardaDePermissao></ProvedorDoTutorial>} />
         </View>
         </View>
         </ProvedorDaBuscaGlobal>

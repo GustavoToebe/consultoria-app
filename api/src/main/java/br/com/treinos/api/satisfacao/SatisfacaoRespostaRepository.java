@@ -11,7 +11,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** JPQL com {@code @TenantId}: sempre recortada pela consultoria da sessão. */
+/**
+ * JPQL com {@code @TenantId}: sempre recortada pela consultoria da sessão. As consultas da equipe recebem {@code responsavelId}
+ * (a trava "só os próprios alunos"; nulo = todos).
+ */
 public interface SatisfacaoRespostaRepository extends JpaRepository<SatisfacaoResposta, UUID> {
 
     Optional<SatisfacaoResposta> findByConviteId(UUID conviteId);
@@ -23,14 +26,17 @@ public interface SatisfacaoRespostaRepository extends JpaRepository<SatisfacaoRe
 
     List<SatisfacaoResposta> findByAlunoIdOrderByCriadoEmDesc(UUID alunoId);
 
-    @Query("select r.notaGeral from SatisfacaoResposta r where r.criadoEm >= :de and r.criadoEm < :ate")
-    List<Integer> notasNoPeriodo(Instant de, Instant ate);
+    @Query("select r.notaGeral from SatisfacaoResposta r where r.criadoEm >= :de and r.criadoEm < :ate"
+            + " and (:responsavelId is null or exists (select 1 from Aluno a where a.id = r.alunoId and a.responsavelId = :responsavelId))")
+    List<Integer> notasNoPeriodo(Instant de, Instant ate, UUID responsavelId);
 
-    @Query("select count(r) from SatisfacaoResposta r where r.criadoEm >= :de and r.criadoEm < :ate and r.atencao = true")
-    long comAtencaoNoPeriodo(Instant de, Instant ate);
+    @Query("select count(r) from SatisfacaoResposta r where r.criadoEm >= :de and r.criadoEm < :ate and r.atencao = true"
+            + " and (:responsavelId is null or exists (select 1 from Aluno a where a.id = r.alunoId and a.responsavelId = :responsavelId))")
+    long comAtencaoNoPeriodo(Instant de, Instant ate, UUID responsavelId);
 
     @Query("select r from SatisfacaoResposta r where r.criadoEm >= :de and r.criadoEm < :ate "
             + "and (:soAtencao = false or r.atencao = true) and (:soContato = false or r.autorizaContato = true) "
-            + "and (:soProblema = false or r.teveProblema = true) order by r.criadoEm desc, r.id desc")
-    Page<SatisfacaoResposta> listar(Instant de, Instant ate, boolean soAtencao, boolean soContato, boolean soProblema, Pageable pagina);
+            + "and (:soProblema = false or r.teveProblema = true) and (:responsavelId is null or exists (select 1 from Aluno a where a.id = r.alunoId and a.responsavelId = :responsavelId)) order by r.criadoEm desc, r.id desc")
+    Page<SatisfacaoResposta> listar(Instant de, Instant ate, boolean soAtencao, boolean soContato, boolean soProblema, UUID responsavelId,
+                                    Pageable pagina);
 }

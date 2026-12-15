@@ -79,6 +79,17 @@ public class ContaLocalRepositorio {
                 d) == 1;
     }
 
+    /**
+     * Resposta da rota de teste da Central (contrato 6.8): grava o {@code contratacaoId} só se a linha local ainda não tem
+     * vínculo (o {@code UPDATE} é a conferência, atômico com o upsert do webhook e da sincronização: quem chega primeiro leva) e,
+     * quando o e-mail já usou o teste, o {@code vigenteAte} de ontem que a Central informou. {@code true} = adotou.
+     */
+    public boolean adotarContratacaoDoTeste(UUID consultoriaId, UUID contratacaoId, LocalDate vigenteAte) {
+        return jdbc.update("update direitos_locais set contratacao_id = ?, vigente_ate = coalesce(?, vigente_ate), "
+                        + "confirmado_em = now(), atualizado_em = now() where consultoria_id = ? and contratacao_id is null",
+                contratacaoId, vigenteAte == null ? null : Date.valueOf(vigenteAte), consultoriaId) == 1;
+    }
+
     /** A Central confirmou o estado desta consultoria agora (webhook ou presença na sincronização), mesmo com versão igual. */
     public void confirmar(UUID consultoriaId, java.time.Instant em) {
         jdbc.update("update direitos_locais set confirmado_em = ?, atualizado_em = now() where consultoria_id = ?",

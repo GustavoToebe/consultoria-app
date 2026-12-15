@@ -17,8 +17,8 @@ fundos e colunas sem área vazia; (C) Tags dos alunos em lista com painel Nova/E
 
 ## Passos
 - [x] A. Aparência: cartão "Navegador e app", colunas pela menor diferença com a sobra nos vãos, e2e — commit: 2e0d957c (PR #290, merge 90e307d7, publicado)
-- [x] B. Marca: prévia da logo (escuro e claro), arrastar e soltar, colunas com a sobra nos vãos (`CartoesDoFormulario`, também no Contato) — commit: d0d773a5 (PR #302, merge 35aad374)
-- [x] C. Tags: lista + painel Nova/Editar tag, aviso âmbar, e2e — commit: (este lote)
+- [x] B. Marca: prévia da logo (escuro e claro), arrastar e soltar, colunas com a sobra nos vãos (`CartoesDoFormulario`, também no Contato) — commit: d0d773a5 (PR #302, merge 35aad374, publicado no run 49486920690)
+- [x] C. Tags: lista + painel Nova/Editar tag, aviso âmbar, e2e — commit: 067d8a85 (PR #306, merge 567ce02a, publicado no run 49486920690)
 
 ## Fora do escopo
 - Nenhuma regra de preferência, upload, cor, fonte ou tag muda.

@@ -84,7 +84,8 @@ async function abrir(page: Page, largura: number, { escuro = false, previa }: { 
 const opcoes = (page: Page) => page.getByTestId('opcoes-da-refeicao');
 const cabecalho = (page: Page) => page.getByTestId('cabecalho-dos-alimentos');
 /** A linha recolhida do alimento (botão disclosure): o nome acessível começa pelo nome dele. */
-const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
+// O item sem kcal e macros (14/12) diz isso logo depois do nome.
+const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (sem kcal e macros, não entra no total, )?(quantidade|falta a quantidade)`) });
 const linhas = (page: Page) => page.getByRole('button', { name: /, (quantidade|falta a quantidade)/ });
 /** O editor do alimento aberto (região nomeada, embaixo da linha). */
 const editor = (page: Page, nome: string) => page.getByRole('region', { name: `Editando ${nome}` });

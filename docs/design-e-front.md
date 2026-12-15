@@ -332,10 +332,7 @@ do aluno. O `Botao primario` já saiu (neutro, D7); os demais itens abaixo ainda
 (`EscolhaDoPlano`) e o passo atual (`PassosDaInscricao`) usam a cor da marca na peça (`marcaParaPeca`, 3:1) sobre fundo
 neutro, com ✓ ou círculo dizendo a escolha sem depender da cor. Os passos anteriores ficam com ✓.
 
-**Exceção à seleção neutra nas Cobranças (14/12, D18 das Cobranças):** a linha marcada para o lote na tabela de
-Financeiro › Cobranças fica na cor de ação (borda esquerda de 3 px `cores.acao` e fundo `acaoSuave`; `ui/Tabela`, prop
-`selecionada`). É o que liga a lista à barra de seleção (`BarraDeSelecaoDeCobrancas`), que conta e age sobre as marcadas;
-a caixa marcada continua dizendo o estado sem depender da cor.
+**Seleção nas Cobranças (14/12, D18.3, decidido pelo Gustavo):** a linha marcada para o lote na tabela de Financeiro › Cobranças usa a seleção neutra do app, a mesma da lista de alunos (fundo `sobre`, sem borda nem cor de ação; `ui/Tabela`, prop `selecionada`). A caixa marcada diz o estado sem depender da cor e a `BarraDeSelecaoDeCobrancas` conta e age sobre as marcadas.
 
 Qualquer outro lugar precisa de decisão nova.
 

@@ -7,6 +7,7 @@ import { API_DA_CONTA } from './dados-a/conta';
 import { apiDaFicha, ID_DA_FICHA } from './dados-a/ficha';
 import { API_INICIO_E_ALUNOS, NOMES, TAGS } from './dados-a/inicio-e-alunos';
 import { API_DA_REVISAO, ID_DA_REVISAO } from './dados-a/revisao';
+import { API_DO_SEM_REGISTRO, API_DO_SEM_REGISTRO_VAZIO } from './dados-a/sem-registro';
 import { API_DO_REGISTRO, API_DOS_TREINOS_CONCLUIDOS } from './dados-a/treinos-concluidos';
 import type { RotaDoPainel } from './tipos';
 import { comGlossarioAberto } from './rotas-b';
@@ -42,7 +43,11 @@ const ABAS_DA_BIBLIOTECA = [
 ] as const;
 
 export const ROTAS_A: RotaDoPainel[] = [
-  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES }, pronta: '4 cobranças' },
+  { arquivo: 'treinador/index', nome: 'Início', caminho: '/treinador', ...comRelogio, api: { ...API_INICIO_E_ALUNOS, ...API_DA_AGENDA, 'GET /alunos': API_INICIO_E_ALUNOS['GET /alunos'], ...INSCRICOES, ...API_DO_SEM_REGISTRO }, pronta: '4 cobranças' },
+
+  // 14/12: a tela "Sem registro" (tabela a partir de 1024 px, cartões abaixo), com dados e vazia.
+  { arquivo: 'treinador/sem-registro', nome: 'Sem registro', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO, ...comRelogio, pronta: '6 alunos' },
+  { arquivo: 'treinador/sem-registro', nome: 'Sem registro · vazio', caminho: '/treinador/sem-registro?meus=false', api: API_DO_SEM_REGISTRO_VAZIO, ...comRelogio, pronta: 'Todos os alunos registraram treino' },
 
   // Frente 5: a lista do quadro "Concluídos" do Início (tabela a partir de 1024 px, empilhada abaixo).
   { arquivo: 'treinador/treinos-concluidos', nome: 'Treinos concluídos', caminho: '/treinador/treinos-concluidos?meus=false', api: API_DOS_TREINOS_CONCLUIDOS, ...comRelogio, pronta: '40 treinos concluídos' },
@@ -125,11 +130,10 @@ export const ROTAS_A: RotaDoPainel[] = [
     pronta: (page) => page.getByRole('heading', { name: 'Financeiro (cobrar seus alunos)', level: 2, exact: true }),
     // Gustavo, 11/12: as margens dos dois lados do grupo de leitura centrado (artigo + "Nesta página") ficam por decisão.
     excecao: 'texto corrido de leitura (teto de ~760 px do docs/design-e-front.md): o artigo e o "Nesta página" ficam centrados entre o índice e as perguntas, com a sobra em margens iguais dos dois lados', soASobra: true },
-  // Novidades (fixtures fictícias do build do e2e): a lista com uma já vista, um item aberto (vídeo ao lado) e a janela de entrada.
-  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta',
-    excecao: 'texto corrido de leitura: página de leitura como os Termos, filtros (240) | linha do tempo (até 760) | "Neste mês" (240) num bloco centralizado de no máximo 1300 px; a sobra fica dos dois lados', soASobra: true },
-  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios',
-    excecao: 'texto corrido de leitura: página de leitura como os Termos, filtros (240) | linha do tempo (até 760) | "Neste mês" (240) num bloco centralizado de no máximo 1300 px; a sobra fica dos dois lados', soASobra: true },
+  // Novidades (fixtures fictícias do build do e2e; o acesso total vê também as 12 de volume de dezembro): na largura toda,
+  // filtros | feed em grade | resumo, desde 14/12 sem exceção. A lista com uma já vista, um item aberto (vídeo) e a janela de entrada.
+  { arquivo: 'treinador/novidades', nome: 'Novidades', eu, caminho: '/treinador/novidades', api: NOVIDADES_ADIADAS, pronta: 'Correção fictícia na dieta' },
+  { arquivo: 'treinador/novidades', nome: 'Novidades · Item aberto', eu, caminho: '/treinador/novidades?aberta=nov-teste-agenda-nova', api: NOVIDADES_ADIADAS, pronta: 'Lembretes fictícios' },
   { arquivo: 'treinador/ajuda', nome: 'Novidades · Janela de entrada', eu, caminho: '/treinador/ajuda', api: { 'GET /novidades/estado': { corpo: { vistas: [], adiadoHoje: false } } },
     pronta: (page) => page.getByRole('dialog', { name: 'O que há de novo' }).getByText('Agenda fictícia com lembretes') },
   { arquivo: 'treinador/termos', nome: 'Termos', eu, caminho: '/treinador/termos', api: API_DA_CONTA, pronta: /Versão de 26\/10\/2026/,

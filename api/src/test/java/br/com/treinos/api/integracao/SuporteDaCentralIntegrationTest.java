@@ -325,9 +325,11 @@ class SuporteDaCentralIntegrationTest extends AbstractIntegrationTest {
         MvcResult r = central("POST", "/integracao/v1/instancias/" + UUID.randomUUID() + "/suporte", pedidoDeSuporte("x"), null, BYTES_ENTRADA);
         assertThat(r.getResponse().getStatus()).isEqualTo(404);
         assertThat(json.readTree(r.getResponse().getContentAsString()).path("codigo").asString()).isEqualTo("INSTANCIA_NAO_ENCONTRADA");
-        // Consultoria do cadastro próprio (sem direitos_locais) não é instância da Central.
+        // Consultoria sem direitos_locais não é instância da Central. O cadastro com a integração ligada grava a v0 do teste grátis
+        // (a Central conhece essa instância), então ela é tirada aqui.
         JsonNode treinador = api.novoTreinador();
         UUID propria = UUID.fromString(api.get("/eu", treinador, 200).path("marca").path("id").asString());
+        jdbc.update("delete from direitos_locais where consultoria_id = ?", propria);
         assertThat(central("POST", "/integracao/v1/instancias/" + propria + "/suporte", pedidoDeSuporte("x"), null, BYTES_ENTRADA)
                 .getResponse().getStatus()).isEqualTo(404);
         Instancia i = provisionar();

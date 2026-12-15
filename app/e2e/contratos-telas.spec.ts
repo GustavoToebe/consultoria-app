@@ -135,7 +135,7 @@ const ENVIADOS = [
   enviado(1, { alunoNome: 'Bruna Exemplo', situacao: 'ASSINADO', assinadoEm: '2026-11-22T15:00:00Z' }),
   enviado(2, { alunoNome: 'Carlos Fictício', prazoAte: '2026-12-01T02:59:59Z' }),
   enviado(3, { alunoNome: 'Dora Teste', prazoAte: '2099-12-01T02:59:59Z' }),
-  enviado(4, { alunoNome: 'Edu Exemplo', situacao: 'CANCELADO' }),
+  enviado(4, { alunoNome: 'Edu Exemplo', situacao: 'CANCELADO', canceladoEm: '2026-11-25T15:00:00Z' }),
 ];
 
 async function abrirContratos(page: Page, largura: number, modelos: ModeloDeContrato[] = []) {
@@ -173,6 +173,8 @@ test.describe('Contratos enviados em 1440', () => {
     const vencido = page.getByText('Prazo vencido: 30/11/2026');
     await expect(vencido).toBeVisible();
     expect(await vencido.evaluate((e) => getComputedStyle(e).color)).toBe(rgb(CLARO.perigo));
+    // "Cancelado em" (15/12): a data do cancelamento na mesma coluna.
+    await expect(page.getByText('25/11/2026')).toBeVisible();
     const emDia = page.getByText('Prazo: 30/11/2099');
     expect(await emDia.evaluate((e) => getComputedStyle(e).color)).not.toBe(rgb(CLARO.perigo));
 
@@ -219,10 +221,15 @@ test.describe('Modelos e regras', () => {
   });
 
   test('com modelos: "+ Novo modelo" com os mesmos pontos de partida; colunas da mesma altura; prazo logo abaixo da opção', async ({ page }) => {
-    const modelo: ModeloDeContrato = { id: 'm0000000-0000-4000-8000-000000000001', nome: 'Prestação de serviço', texto: '<p>x</p>', arquivadoEm: null, modalidadeSugerida: null, versao: 0, atualizadoEm: '2026-11-20T15:00:00Z' };
-    await abrirContratos(page, 1920, [modelo]);
+    const modelo: ModeloDeContrato = { id: 'm0000000-0000-4000-8000-000000000001', nome: 'Prestação de serviço', texto: '<p>x</p>', arquivadoEm: null, modalidadeSugerida: null, versao: 0, atualizadoEm: '2026-11-20T15:00:00Z', usadoEm: 3 };
+    const comTag: ModeloDeContrato = { ...modelo, id: 'm0000000-0000-4000-8000-000000000002', nome: 'Com multa', usadoEm: 0, tagsDesconhecidas: ['#CONTRATO.MULTA#'] };
+    await abrirContratos(page, 1920, [modelo, comTag]);
     await page.getByRole('tab', { name: 'Modelos e regras' }).click();
     await expect(page.getByText('Prestação de serviço')).toBeVisible();
+    // 15/12: em quantos contratos o modelo foi usado, e o selo do que tem tag desconhecida (não gera até corrigir).
+    await expect(page.getByText('Usado em 3 contratos · Atualizado em 20/11/2026')).toBeVisible();
+    await expect(page.getByText('Ainda não usado · Atualizado em 20/11/2026')).toBeVisible();
+    await expect(page.getByText('Com tag desconhecida')).toBeVisible();
     const [m, p] = [await page.getByTestId('coluna-dos-modelos').boundingBox(), await page.getByTestId('coluna-do-prazo').boundingBox()];
     expect(Math.abs(m!.height - p!.height)).toBeLessThanOrEqual(4);
 

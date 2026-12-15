@@ -9,6 +9,7 @@ import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
+import { useEmPrevia } from '../../ui/emPrevia';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
@@ -24,7 +25,6 @@ const NADA: PesquisaPendente = { disponivel: false, conviteId: null, expiraEm: n
 export function CartaoSatisfacao() {
   const { usuario } = useSessao();
   const { online } = useAluno();
-  const { cores, bordas, preferencias } = useTema();
   const chave = online && usuario ? `satisfacao-pendente:${usuario.id}` : null;
   const pendente = useCarregar(chave, () => pesquisaPendente());
   if (!chave || pendente.carregando || pendente.erro || !pendente.dados?.disponivel) return null;
@@ -33,6 +33,18 @@ export function CartaoSatisfacao() {
     pendente.definir(NADA, chave);
     adiarPesquisa().catch(() => undefined);
   };
+  return <ConviteDaSatisfacao aoAdiar={adiar} aoAvaliar={() => router.push(DESTINO_DA_PESQUISA)} />;
+}
+
+const MOTIVO_DA_PREVIA = 'Prévia: nada é enviado.';
+
+/**
+ * O desenho do convite, sem dado nem efeito: o `CartaoSatisfacao` do Início e a prévia do treinador ("Como o aluno vê", com
+ * `ProvedorDaPrevia`: os dois botões ficam inertes; o motivo vai uma vez só, no "Avaliar", e a moldura da prévia já diz que nada é enviado).
+ */
+export function ConviteDaSatisfacao({ aoAdiar, aoAvaliar }: { aoAdiar: () => void; aoAvaliar: () => void }) {
+  const { cores, bordas, preferencias } = useTema();
+  const emPrevia = useEmPrevia();
   return (
     <View testID="cartao-satisfacao" role="region" aria-label={TITULO}
       style={[estilos.cartao, { backgroundColor: cores.superficie, borderWidth: bordas.bloco, borderColor: contornoDoCartao(cores, preferencias.contraste), boxShadow: cores.sombra }]}>
@@ -41,8 +53,8 @@ export function CartaoSatisfacao() {
         <Texto variante="suave">Avalie a sua consultoria. Leva menos de 1 minuto.</Texto>
       </View>
       <View style={estilos.acoes}>
-        <Botao rotulo="Agora não" rotuloAcessivel="Agora não: lembrar depois" tipo="fantasma" aoTocar={adiar} />
-        <Botao rotulo="Avaliar" rotuloAcessivel="Avaliar a consultoria" tipo="secundario" aoTocar={() => router.push(DESTINO_DA_PESQUISA)} />
+        <Botao rotulo="Agora não" rotuloAcessivel="Agora não: lembrar depois" tipo="fantasma" aoTocar={aoAdiar} desabilitado={emPrevia} />
+        <Botao rotulo="Avaliar" rotuloAcessivel="Avaliar a consultoria" tipo="secundario" aoTocar={aoAvaliar} desabilitado={emPrevia} motivo={MOTIVO_DA_PREVIA} />
       </View>
     </View>
   );

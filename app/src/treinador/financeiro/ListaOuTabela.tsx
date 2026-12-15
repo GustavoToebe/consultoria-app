@@ -18,8 +18,8 @@ export interface ItemDoCelular {
 /**
  * Lista do financeiro: tabela no PC (cabeçalho e colunas) e, no celular, uma fila de `ItemDeLista` (o cartão inteiro é
  * o toque). Toda linha abre o registro. `inicio` (a caixa de marcar do lote) e `fim` (o ⋯ das ações da linha) ficam ao
- * lado do toque da linha, nunca dentro dele (botão dentro de botão some para o leitor de tela). `selecionada` (D18, as
- * Cobranças marcadas): fundo suave na cor de ação e a borda esquerda cheia; a caixa marcada continua dizendo o estado.
+ * lado do toque da linha, nunca dentro dele (botão dentro de botão some para o leitor de tela). `selecionada` (as
+ * Cobranças marcadas): seleção neutra do app (fundo `sobre`, sem borda nem cor de ação, D18.3); a caixa marcada continua dizendo o estado.
  */
 export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar, rotuloDaLinha, larguraMinima = 760, inicio, fim, selecionada, vao, alinharLinhas }: {
   rotulo: string;
@@ -56,7 +56,7 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
           if (!comLados) return linha;
           const marcada = !!selecionada?.(l);
           return (
-            <View key={chave(l)} style={[estilos.comLados, selecionada ? estilos.comMarca : null, marcada ? { backgroundColor: cores.acaoSuave, borderLeftColor: cores.acao } : null]}>
+            <View key={chave(l)} style={[estilos.comLados, selecionada ? estilos.comMarca : null, marcada ? { backgroundColor: cores.sobre } : null]}>
               {inicio ? <View style={estilos.lado}>{inicio(l)}</View> : null}
               <View style={estilos.resto}>{linha}</View>
               {fim ? <View style={estilos.lado}>{fim(l)}</View> : null}
@@ -72,8 +72,8 @@ export function ListaOuTabela<T>({ rotulo, linhas, chave, colunas, item, aoTocar
 
 const estilos = StyleSheet.create({
   comLados: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
-  // Toda linha leva a borda esquerda (transparente na não marcada), para os cartões não andarem 3 px ao marcar.
-  comMarca: { borderLeftWidth: 3, borderLeftColor: 'transparent', borderRadius: RAIO, padding: espaco(0.5) },
+  // Mesmo recuo e raio marcada ou não, para o cartão não andar ao marcar.
+  comMarca: { borderRadius: RAIO, padding: espaco(0.5) },
   // A caixa e o ⋯ de 44 px; sem eles (cobrança que não entra no lote, paga sem ação) o espaço fica, para os cartões não desalinharem.
   lado: { width: ALVO_TOQUE, flexShrink: 0 },
   resto: { flex: 1, minWidth: 0 },

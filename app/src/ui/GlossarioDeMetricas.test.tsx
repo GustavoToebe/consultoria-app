@@ -10,6 +10,7 @@ jest.mock('./Texto', () => {
   const { Text } = require('react-native') as typeof import('react-native');
   return { Texto: ({ children }: { children?: ReactNode }) => <Text>{children}</Text> };
 });
+jest.mock('./DicaDeTexto', () => ({ DicaDeTexto: () => null }));
 /** O cartão só no que importa aqui: o estado vem de quem chama (`recolhido`) e o título alterna (`aoAlternar`). */
 jest.mock('./Cartao', () => {
   const { Pressable, Text, View } = require('react-native') as typeof import('react-native');

@@ -818,6 +818,9 @@ export interface PerguntaDeSuplementoDaPlanilha {
   /** O destino dado a este nome numa importação anterior; nulo sem resposta salva. */
   destinoSalvo: 'SUPLEMENTO' | 'SENSIVEL' | null;
 }
+/** Palavra de situação que a regra não decide ("Pausado"), com quantos alunos a usam; sem resposta, os alunos novos com ela não entram. */
+export interface PerguntaDeSituacaoDaPlanilha { palavra: string; alunos: number }
+export type SituacaoDoAlunoDaPlanilha = 'ATIVO' | 'INATIVO';
 export interface ContagemDeNomes { certo: number; provavel: number; nenhum: number }
 export interface ResumoDaPlanilha {
   alunos: number; alunosInativos: number; pesos: number; pesosIniciais: number; pesosIniciaisNoHistorico: number;
@@ -829,7 +832,7 @@ export interface ResumoDaPlanilha {
 export interface AnaliseDaPlanilha {
   abas: AbaDaPlanilha[]; ligacoes: LigacaoDaPlanilha[]; resumo: ResumoDaPlanilha; problemas: ProblemaDaPlanilha[];
   problemasAlem: number; problemasPorTipo: Record<string, number>; exercicios: PerguntaDaPlanilha[];
-  alimentos: PerguntaDaPlanilha[]; suplementos: PerguntaDeSuplementoDaPlanilha[];
+  alimentos: PerguntaDaPlanilha[]; suplementos: PerguntaDeSuplementoDaPlanilha[]; situacoes: PerguntaDeSituacaoDaPlanilha[];
   /** Quantas respostas de importações anteriores a consultoria tem guardadas. */
   respostasSalvas: number;
 }
@@ -856,6 +859,7 @@ export interface RespostasDaPlanilha {
   exercicios: { nome: string; acao: AcaoDoNome; id?: string }[];
   alimentos: { nome: string; acao: AcaoDoNome; id?: string }[];
   suplementos: { nome: string; destino: DestinoDoSuplemento }[];
+  situacoes: { palavra: string; situacao: SituacaoDoAlunoDaPlanilha }[];
 }
 export interface CriacaoDaPlanilha {
   alunosNovos: number; alunosNovosInativos: number; alunosReaproveitados: number; pesos: number; pesosIniciais: number;
@@ -864,7 +868,7 @@ export interface CriacaoDaPlanilha {
   suplementos: number; ergogenicos: number; ergogenicosPulados: number; faixasRecuperadasDeData: number;
 }
 export interface PartePuladaDaPlanilha { parte: string; permissao: string }
-export interface PendenciasDaPlanilha { exerciciosProvaveis: number; alimentosProvaveis: number; ligacoesAmbiguas: number; suplementosSemClassificacao: number }
+export interface PendenciasDaPlanilha { exerciciosProvaveis: number; alimentosProvaveis: number; ligacoesAmbiguas: number; suplementosSemClassificacao: number; situacoesSemResposta: number }
 export interface ValidacaoDosTreinos { erros: number; avisos: number }
 export interface PreviaDaPlanilha {
   hash: string; criacao: CriacaoDaPlanilha; partesPuladas: PartePuladaDaPlanilha[]; pendencias: PendenciasDaPlanilha;
@@ -1456,8 +1460,11 @@ export interface PainelTreinador {
   atualizacoesAvisaramAtraso: number | null;
   atualizacoesProximas: number | null;
   alunosAtivos: number;
-  /** `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). */
-  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null }[];
+  /**
+   * `avisoEnviadoEm`: instante do push de reengajamento deste sumiço (nulo ou ausente = não foi avisado). `dias`: há quantos dias
+   * (do último registro ou, sem nenhum, do primeiro treino publicado, `planoDesde`, 14/12). Mais dias primeiro.
+   */
+  alunosSemRegistro: { id: string; nome: string; ultimoRegistro: string | null; avisoEnviadoEm?: string | null; planoDesde?: string | null; dias?: number }[];
   ultimasExecucoes: { aluno: { id: string; nome: string }; data: string; sessao: string; series: number }[];
   planosTerminando: { plano: { id: string; titulo: string }; aluno: { id: string; nome: string }; fim: string }[];
   /** Pastas a renovar (termina em até 7 dias ou já terminou, sem a seguinte; `precisaRenovar`): total sem teto. `null` sem `TREINO_LER`. */

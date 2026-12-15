@@ -24,7 +24,7 @@ import { useCarregar } from '../../ui/useCarregar';
  * Perfil: porta de entrada da conta no celular (no PC isso é o menu da conta, no rodapé do menu lateral). Os mesmos itens do
  * menu da conta, em dois grupos (guia de 11/11, pág. 17): "Minha conta" (o que é da pessoa) e "Consultoria" (o que é do
  * negócio, só o que o perfil pode abrir; Marca só para o Administrador). Depois "Buscar telas" (a busca global, com os
- * favoritos; no celular não há menu lateral), os atalhos, Configurações, Ajuda e Novidades (o rodapé do menu lateral, 10/12:
+ * favoritos; no celular não há menu lateral), os atalhos, Configurações, Ajuda e Novidades (os do menu da conta no PC, 14/12:
  * Equipe, Importação, Auditoria e Termos moram em Configurações) e, separado da navegação, o "Sair". As telas abertas daqui
  * voltam para cá pela seta.
  */
@@ -72,7 +72,7 @@ export default function PerfilTreinador() {
           ) : null}
         </View>
       </Cartao> : null}
-      {/* O rodapé do menu lateral (10/12): os ajustes moram em Configurações; a Ajuda e as Novidades, ao lado. */}
+      {/* Os atalhos do menu da conta no PC (14/12): os ajustes moram em Configurações; a Ajuda e as Novidades, ao lado. */}
       <View style={estilos.lista}>
         <ItemDeLista href="/treinador/configuracoes" Icone={Settings} titulo="Configurações" />
         <ItemDeLista href="/treinador/ajuda" Icone={CircleHelp} titulo="Ajuda" detalhe="Primeiros passos, tutorial e perguntas" />

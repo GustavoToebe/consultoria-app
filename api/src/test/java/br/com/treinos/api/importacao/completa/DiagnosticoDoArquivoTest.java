@@ -117,8 +117,8 @@ class DiagnosticoDoArquivoTest {
     }
 
     @Test
-    void situacaoDesconhecidaGastaVagaComoNaMontagem() {
-        // D7: "Sim", "Pago" e "Em dia" entram ativos e gastam vaga; só a palavra de inativo conhecida não gasta.
+    void situacaoEmDuvidaContaNoTetoDeVagas() {
+        // 15/12: só "não"/"inativo" certos não gastam vaga; "Pago", "Em dia" e "Cancelada" são dúvida e podem virar ativo.
         Leitura alunos = umaAba("Alunos", List.of(linha("Nome", "Status"),
                 linha("Aluno Teste 1", "Sim"), linha("Aluno Teste 2", "Pago"), linha("Aluno Teste 3", "Em dia"),
                 linha("Aluno Teste 4", "Ativa"), linha("Aluno Teste 5", null), linha("Aluno Teste 6", "Inativo"),
@@ -126,7 +126,7 @@ class DiagnosticoDoArquivoTest {
 
         Diagnostico d = DiagnosticoDoArquivo.diagnosticar(alunos, new Vagas(0L, null));
 
-        assertThat(quantidade(d.problemas(), "ACIMA_DO_LIMITE_DO_PLANO")).isEqualTo(5);
+        assertThat(quantidade(d.problemas(), "ACIMA_DO_LIMITE_DO_PLANO")).isEqualTo(6);
     }
 
     @Test

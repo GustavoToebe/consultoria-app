@@ -29,7 +29,6 @@ import {
   fonteDaConsulta,
   folhaPastasARenovar,
   folhaRecordes,
-  folhaSemRegistro,
   folhaTrocas,
   FONTE_CARREGANDO,
   FRASE_INICIO_SEM_ALUNOS,
@@ -54,7 +53,6 @@ import {
   type TamanhoDoBloco,
 } from '../../dominio/painelDoInicio';
 import { tamanhoDoBloco } from '../../dominio/painelBlocos';
-import { OPCOES_DIAS_SEM_REGISTRO } from '../../dominio/preferencias';
 import {
   AVISO_DISPENSADO,
   CONFIRMACAO_DE_DISPENSAR,
@@ -78,6 +76,9 @@ import { ancoraDoToque, type ItemDaAgenda } from '../../treinador/agenda/itemDaA
 import { ItemDaAgendaAberto } from '../../treinador/agenda/ItemDaAgendaAberto';
 import { BlocoAniversarios } from '../../treinador/painel/BlocoAniversarios';
 import { CartaoNotasNoTreino } from '../../treinador/painel/CartaoNotasNoTreino';
+import { CartaoSemRegistro } from '../../treinador/painel/CartaoSemRegistro';
+import { telaSemRegistro } from '../../api/semRegistro';
+import { enderecoDoSemRegistro } from '../../dominio/semRegistro';
 import { BlocoDoPainel, CorpoDoBloco } from '../../treinador/painel/BlocoDoPainel';
 import { BotaoCriarNaAgenda, CartaoAgendaDoInicio, FolhaFiltroDaAgenda } from '../../treinador/painel/CartaoAgendaDoInicio';
 import { LinhaDeBlocos } from '../../treinador/painel/FaixaDoPainel';
@@ -93,7 +94,6 @@ import { useFontesDoPainel } from '../../treinador/painel/useFontesDoPainel';
 import { usePrimeirosPassosGuardados } from '../../treinador/painel/usePrimeirosPassosGuardados';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
-import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { Alerta, Vazio } from '../../ui/Estados';
 import { useAviso } from '../../ui/Aviso';
@@ -197,6 +197,14 @@ export default function InicioTreinador() {
     [carregarAniversarios.dados, hoje, diasDoAniversario],
   );
 
+  // ---- Sem registro: a lista inteira (`GET /painel/sem-registro`, a mesma regra do número do `/painel`), só com o bloco na grade.
+  const meusDoSemRegistro = meusDe('semRegistro');
+  const chaveDoSemRegistro = visiveis.includes('semRegistro') && preferenciasLidas && !semAlunosSabido
+    ? `inicio:sem-registro:${meusDoSemRegistro}:${dias}` : null;
+  const carregarSemRegistro = useCarregar(chaveDoSemRegistro, () => telaSemRegistro(meusDoSemRegistro, dias));
+  const recarregarSemRegistro = carregarSemRegistro.recarregar;
+  const fonteDoSemRegistro = chaveDoSemRegistro ? fonteDaConsulta(carregarSemRegistro) : FONTE_CARREGANDO;
+
   // ---- Agenda em lista: consulta própria (compromissos, eventos e aniversariantes de hoje ao fim do mês), só com o bloco na
   // grade e depois de ler o aparelho (o Todos/Meus e as agendas escondidas moram lá).
   const meusDaAgenda = meusDe('agenda');
@@ -255,8 +263,9 @@ export default function InicioTreinador() {
     recarregarAniversarios();
     recarregarAgenda();
     recarregarCobrancas();
+    recarregarSemRegistro();
     releer();
-  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, releer]);
+  }, [recarregar, recarregarConfig, recarregarAniversarios, recarregarAgenda, recarregarCobrancas, recarregarSemRegistro, releer]);
   useFocusEffect(useCallback(() => {
     if (primeiroFoco.current) {
       primeiroFoco.current = false;
@@ -301,7 +310,7 @@ export default function InicioTreinador() {
     else if (destino === 'INTERESSADOS') router.push((padraoMeus ? '/treinador/interessados?situacao=NOVA&meus=true' : '/treinador/interessados?situacao=NOVA') as Href);
     else if (destino === 'RETORNOS') router.push((padraoMeus ? '/treinador/interessados?retornos=ATE_HOJE&meus=true' : '/treinador/interessados?retornos=ATE_HOJE') as Href);
     else if (destino === 'PLANOS_TERMINANDO' && padrao.planosTerminando[0]) router.push(`/treinador/alunos/${padrao.planosTerminando[0].aluno.id}`);
-    else if (destino === 'SEM_REGISTRO') setFolhaAberta({ id: 'semRegistro', meus: padraoMeus });
+    else if (destino === 'SEM_REGISTRO') router.push(enderecoDoSemRegistro(padraoMeus) as Href);
   };
   const verAtualizacoes = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   let proximo: ProximoPassoDaTela | null = null;
@@ -387,8 +396,10 @@ export default function InicioTreinador() {
   const linhasDoInicio = linhasDaGrade(blocos.map((b) => b.id), colunas, painel.tamanhos);
   const esperandoTodos = verPainel && fonteTodos.situacao === 'carregando';
 
-  const aoAtualizarBloco = (id: BlocoDoPainelId) => (id === 'aniversarios' ? recarregarAniversarios()
-    : id === 'agenda' ? recarregarAgenda() : recarregar(porBloco.get(id) ?? []));
+  const aoAtualizarBloco = (id: BlocoDoPainelId) => {
+    if (id === 'semRegistro') recarregarSemRegistro();
+    return id === 'aniversarios' ? recarregarAniversarios() : id === 'agenda' ? recarregarAgenda() : recarregar(porBloco.get(id) ?? []);
+  };
   /** Corpo próprio do bloco sem cartões (Aniversários, Agenda e Notas para ver), no tamanho que vale (na edição, o da prévia). */
   const corpoProprio = (id: BlocoDoPainelId, tamanho: TamanhoDoBloco) => {
     if (id === 'aniversarios') {
@@ -402,6 +413,12 @@ export default function InicioTreinador() {
         <CartaoAgendaDoInicio situacao={agendaDoInicio.situacao} agenda={agendaDoInicio.agenda} aviso={agendaDoInicio.aviso}
           escondidas={agendaDoInicio.escondidas} podeCriar={podeCriarNaAgenda} hoje={hoje} enderecoCompleto={enderecoDoBloco('agenda', meusDaAgenda)}
           aoCriar={() => setEditor({})} aoAbrirItem={abrirItemDaAgenda} aoTentarDeNovo={recarregarAgenda} />
+      );
+    }
+    if (id === 'semRegistro') {
+      return (
+        <CartaoSemRegistro fonte={fonteDoSemRegistro} tamanho={tamanho} dias={dias} hoje={hoje} linhas={linhas}
+          aoVerTodos={() => router.push(enderecoDoSemRegistro(meusDoSemRegistro) as Href)} aoTentarDeNovo={recarregarSemRegistro} />
       );
     }
     if (id === 'notas') {
@@ -445,12 +462,6 @@ export default function InicioTreinador() {
     }
     const consultaPainel = { fonte: 'painel', meus, dias } as const;
     const fontePainel = paraAFolha<PainelTreinador>(consultaPainel);
-    if (id === 'semRegistro') {
-      return {
-        titulo: `Sem registro há ${dias} dias`,
-        ...listaDaFolha(fontePainel, (p) => (Array.isArray(p.alunosSemRegistro) ? folhaSemRegistro(p, { dias, meus, hoje }) : null)),
-      };
-    }
     return {
       titulo: 'A renovar em 7 dias',
       ...listaDaFolha(fontePainel, (p) => (Array.isArray(p.pastasParaRenovar) ? folhaPastasARenovar(p, { meus, hoje }) : null)),
@@ -559,10 +570,7 @@ export default function InicioTreinador() {
 
         {folhaAberta && folha ? (
           <FolhaDoPainel titulo={folha.titulo} situacao={folha.situacao} folha={folha.dados} aoFechar={() => setFolhaAberta(null)}
-            topo={folhaAberta.id === 'semRegistro' ? (
-              <Escolha descricao="Dias sem registro" opcoes={OPCOES_DIAS_SEM_REGISTRO.map((n) => ({ valor: n, rotulo: `${n} dias` }))} valor={dias}
-                aoMudar={(n) => escolherPreferencia({ diasSemRegistro: n })} />
-            ) : null} />
+ />
         ) : null}
         <FolhaFiltroDaAgenda visivel={filtroDaAgenda} meus={meusDaAgenda} agendas={agendaDoInicio.filtro} pessoais={agendaDoInicio.pessoais}
           carregando={agendaDoInicio.agendasCarregando} aoFechar={() => setFiltroDaAgenda(false)}

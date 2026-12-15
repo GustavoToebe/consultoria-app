@@ -10,7 +10,7 @@ import { modalDaCobranca } from './modal-da-cobranca';
 /**
  * Financeiro › Cobranças, redesenho D18 (parte 1): a barra de seleção no topo (contagem, total exato, "Limpar seleção",
  * "Selecionar todas desta página" e as ações à vista, com o excedente no "Mais" e "Cancelar" nunca primeiro nele), a
- * compacta que flutua no rodapé quando a do topo sai da vista, a linha marcada com fundo e borda da cor de ação, o ⋯ de cada
+ * compacta que flutua no rodapé quando a do topo sai da vista, a linha marcada na seleção neutra, o ⋯ de cada
  * linha, o link direto (`?cobranca=<id>`) que abre o modal e, ao fechar, devolve à lista com os filtros, e os estados de
  * erro e vazio. Relógio em 19/10/2026; só dados fictícios, API simulada.
  */
@@ -44,11 +44,11 @@ async function semRolagemHorizontal(page: Page) {
   expect(sobra).toBeLessThanOrEqual(0);
 }
 
-/** A cor da borda esquerda de 3 px da linha (tabela) ou do cartão (celular) em que está a caixa. */
+/** O fundo e a borda esquerda da linha (tabela) ou do cartão (celular) em que está a caixa: o primeiro ancestral com fundo pintado. */
 const bordaDaLinha = (caixa: Locator) => caixa.evaluate((el) => {
   let no: HTMLElement | null = el as HTMLElement;
-  while (no && getComputedStyle(no).borderLeftWidth !== '3px') no = no.parentElement;
-  return no ? { borda: getComputedStyle(no).borderLeftColor, fundo: getComputedStyle(no).backgroundColor } : null;
+  while (no && getComputedStyle(no).backgroundColor === 'rgba(0, 0, 0, 0)') no = no.parentElement;
+  return no ? { borda: getComputedStyle(no).borderLeftColor, esquerda: getComputedStyle(no).borderLeftWidth, fundo: getComputedStyle(no).backgroundColor } : null;
 });
 
 /** Rola até o fim a caixa de rolagem da tela (a `Tela` rola por dentro, não o documento). */
@@ -90,13 +90,13 @@ for (const largura of [1280, 390]) {
     const principal = (await barra.getByRole('button', { name: 'Registrar pagamento (2)' }).boundingBox())!;
     expect(principal.y - (ultimoLink.y + ultimoLink.height)).toBeLessThan(40);
 
-    // A linha marcada ganha a borda da cor de ação e o fundo suave; a não marcada fica sem.
+    // A linha marcada usa a seleção neutra do app (D18.3, decidido pelo Gustavo): só o fundo muda, sem borda de 3 px na cor de ação.
     const marcada = await bordaDaLinha(caixaDaBruna);
     const solta = await bordaDaLinha(caixaDaDora);
     expect(marcada).not.toBeNull();
-    expect(marcada?.borda).not.toBe(solta?.borda);
     expect(marcada?.fundo).not.toBe(solta?.fundo);
-    expect(antes?.borda).toBe(solta?.borda);
+    expect(marcada?.esquerda).not.toBe('3px');
+    expect(antes?.fundo).toBe(solta?.fundo);
 
     // Alunos diferentes: "Renegociar" apagado, com o motivo (dica na web larga, escrito abaixo no celular, detalhe no "Mais").
     await esperarAcaoApagada(page, /^Renegociar/, 'As cobranças são de alunos diferentes. Renegocie um aluno por vez: filtre pelo aluno e marque só as dele.');
@@ -126,7 +126,7 @@ for (const largura of [1280, 390]) {
     // Limpar esvazia a barra e tira o destaque da linha.
     await barra.getByRole('button', { name: 'Limpar seleção' }).click();
     await expect(page.getByRole('group', { name: 'Cobranças selecionadas' })).toHaveCount(0);
-    expect((await bordaDaLinha(caixaDaBruna))?.borda).toBe(solta?.borda);
+    expect((await bordaDaLinha(caixaDaBruna))?.fundo).toBe(solta?.fundo);
     expect(errosDaPagina).toEqual([]);
   });
 
