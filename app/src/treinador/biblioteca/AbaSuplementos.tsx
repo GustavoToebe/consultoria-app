@@ -1,4 +1,4 @@
-import { Calculator, ExternalLink, Pencil, Pill, Plus, Trash2 } from 'lucide-react-native';
+import { ExternalLink, PenLine, Pencil, Pill, Plus, TicketPercent, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { alterarSuplemento, criarSuplemento, inativarSuplemento, listarSuplementos } from '../../api/rotas';
@@ -27,6 +27,8 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
+import { useAreaDaTela } from '../../ui/useAreaDaTela';
+import { FOLGA_DO_CARTAO } from '../../dominio/colunasDosLembretes';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Permitido } from '../../ui/Permitido';
@@ -37,11 +39,15 @@ import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 /** O que são os suplementos da biblioteca, uma ideia por item (14/12, lista com ícones; antes, a descrição do cartão). */
 const SOBRE_OS_SUPLEMENTOS: readonly ItemComIcone[] = [
   { icone: Pill, texto: 'Os produtos que você escolhe na sugestão de suplementação da dieta.' },
-  { icone: Calculator, texto: 'Só nome, porção e link: nada é somado.' },
+  // Link e cupom vão para a dieta ao escolher (`SuplementacaoDaDieta`) e o aluno os usa (`CupomDoProduto`, `VerProduto`);
+  // dose e horário são campos do `Suplemento` da dieta, não da biblioteca.
+  { icone: TicketPercent, texto: 'Na dieta, vêm junto o link e o cupom: o aluno abre o produto e copia o cupom.' },
+  { icone: PenLine, texto: 'Nada é somado: dose e horário quem escreve é você, na dieta do aluno.' },
 ];
 
 /** Suplementos da consultoria: nome, marca, categoria, porção, sabores e link do produto. Não somam nada na dieta. */
 export function AbaSuplementos() {
+  const area = useAreaDaTela();
   const { avisar } = useAviso();
   const { pode } = useSessao();
   const { dados, erro, carregando, recarregar } = useCarregarDaSessao('biblioteca-suplementos', () => listarSuplementos(), { validade: 0 });
@@ -75,7 +81,7 @@ export function AbaSuplementos() {
     <Cartao
       titulo="Suplementos da biblioteca"
       acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><Botao rotulo="Novo suplemento" Icone={Plus} aoTocar={() => setEditando('novo')} /></Permitido>}>
-      <ListaComIcones itens={SOBRE_OS_SUPLEMENTOS} />
+      <ListaComIcones itens={SOBRE_OS_SUPLEMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <BarraDaBiblioteca rotulo="Buscar suplemento" placeholder="Nome, marca ou categoria" valor={busca} aoMudar={setBusca} painelLateral={{ titulo: 'Filtros de suplementos' }}
         filtro={categorias.length ? { tipo: 'uma', rotulo: 'Categoria', valor: categoria, todos: '', aoMudar: setCategoria,
           opcoes: [{ valor: '', rotulo: 'Todas' }, ...categorias.map((c) => ({ valor: c, rotulo: c }))] } : null} />
