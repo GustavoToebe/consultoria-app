@@ -1,17 +1,14 @@
-import { CircleAlert, Plus } from 'lucide-react-native';
+import { CircleAlert } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { OpcaoRefeicao } from '../../api/tipos';
 import { CONTA_NO_TOTAL, kcalDaAba, letraDoMarcador, MAXIMO_DE_OPCOES, MOTIVO_NO_LIMITE_DE_OPCOES, nomeDaAba, tituloDaOpcao } from '../../dominio/opcoesDaRefeicao';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, misturar, RAIO_CONTROLE } from '../../tema/tokens';
 import { AlcaDeArraste, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
-import { AbasDasOpcoes } from '../../ui/MarcadorDeOpcao';
+import { AbasDasOpcoes, NovaAba } from '../../ui/MarcadorDeOpcao';
 import { Selo } from '../../ui/Selo';
-import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
-import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 
 interface Props {
   /** Nome da lista de abas para o leitor de tela ("Opções de 12:00 · Almoço"). */
@@ -71,7 +68,8 @@ export function AbasDeOpcao({ rotulo, refeicao, opcoes, aberta, comProblema, aoA
       envolver={arraste.ativo && largura >= FAIXA_ESTREITA ? (aba, uid, i) => (
         <ItemArrastavel arraste={arraste} indice={i} style={estilos.comAlca}>{uid === aberta ? <AlcaDeArraste arraste={arraste} indice={i} /> : null}{aba}</ItemArrastavel>
       ) : undefined}
-      depois={<NovaOpcao refeicao={refeicao} aoTocar={aoAdicionar} desabilitado={noLimite} curto={curto} />}
+      depois={<NovaAba rotulo={curto ? 'Nova' : 'Nova opção'} rotuloAcessivel={`Adicionar opção em ${refeicao}`} aoTocar={aoAdicionar}
+        desabilitado={noLimite} dica={noLimite ? MOTIVO_NO_LIMITE_DE_OPCOES : undefined} />}
       apoio={noLimite || apoio ? <>
         {noLimite ? <Texto variante="pequeno">{MOTIVO_NO_LIMITE_DE_OPCOES}</Texto> : null}
         {apoio}
@@ -100,42 +98,6 @@ export function AbasDeOpcao({ rotulo, refeicao, opcoes, aberta, comProblema, aoA
 /** Abaixo desta largura de faixa, o "+ Nova opção" vira "+ Nova". */
 const FAIXA_ESTREITA = 480;
 
-/**
- * "+ Nova opção" (25/11): a próxima aba ainda por criar, de contorno tracejado (o mesmo tom do contorno do `Botao acao`)
- * com o texto na cor de ação e sem fundo, para ser achada sem pesar mais que as abas. Alvo de 44 px; no limite de opções
- * fica cinza e o motivo aparece embaixo da faixa (e no `accessibilityHint`). O `Botao` não tem desenho tracejado.
- */
-function NovaOpcao({ refeicao, aoTocar, desabilitado, curto }: { refeicao: string; aoTocar: () => void; desabilitado: boolean; curto: boolean }) {
-  const { cores } = useTema();
-  const reduzido = useMovimentoReduzido();
-  const corDoTexto = desabilitado ? cores.textoSuave : cores.acao;
-  const contorno = desabilitado ? cores.borda : misturar(cores.acaoSuave, cores.acao, 0.35);
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar opção em ${refeicao}`}
-      accessibilityHint={desabilitado ? MOTIVO_NO_LIMITE_DE_OPCOES : undefined} accessibilityState={{ disabled: desabilitado }}
-      disabled={desabilitado} onPress={aoTocar} style={estilos.alvo}>
-      {(estado) => {
-        const ativo = sobre(estado) && !desabilitado;
-        return (
-          <View style={[estilos.desenho, !reduzido && Platform.OS === 'web' ? estilos.transicao : null,
-            { borderColor: ativo ? cores.acao : contorno, backgroundColor: ativo ? cores.acaoSuave : 'transparent' }]}>
-            <Plus size={16} color={corDoTexto} strokeWidth={2.25} />
-            <Texto style={[estilos.texto, { color: corDoTexto }]}>{curto ? 'Nova' : 'Nova opção'}</Texto>
-          </View>
-        );
-      }}
-    </Pressable>
-  );
-}
-
 const estilos = StyleSheet.create({
   comAlca: { flexDirection: 'row', alignItems: 'stretch' },
-  alvo: { minHeight: ALVO_TOQUE, justifyContent: 'center', borderRadius: RAIO_CONTROLE },
-  desenho: {
-    flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: 36, paddingHorizontal: espaco(1.5),
-    borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE,
-  },
-  texto: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
-  // Só na web (o RN não anima estilo), como o `Botao`.
-  transicao: { transitionProperty: 'background-color, border-color', transitionDuration: '120ms' } as ViewStyle,
 });

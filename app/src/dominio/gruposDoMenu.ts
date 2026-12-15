@@ -182,6 +182,7 @@ export const MENU_DO_TREINADOR: readonly LugarNoMenu[] = [
   { caminho: '/treinador' },
   { caminho: '/treinador/alunos', grupo: 'Acompanhamento' },
   { caminho: '/treinador/atualizacoes', grupo: 'Acompanhamento' },
+  { caminho: '/treinador/sem-registro', grupo: 'Acompanhamento' },
   { caminho: '/treinador/agenda', grupo: 'Acompanhamento' },
   { caminho: '/treinador/comunidade', grupo: 'Acompanhamento' },
   { caminho: '/treinador/satisfacao', grupo: 'Acompanhamento' },

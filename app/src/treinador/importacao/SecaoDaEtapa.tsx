@@ -38,7 +38,7 @@ export function SecaoDaEtapa({ numero, situacao, apagada, resumo, rotuloDoVer = 
   /** Sem conteúdo ainda (etapa futura): só a linha do que ela libera. */
   apagada?: boolean;
   /** Linha da etapa concluída e recolhida ("1 arquivo lido: plano.pdf · …"). Sem ela a concluída fica aberta. */
-  resumo?: string;
+  resumo?: ReactNode;
   rotuloDoVer?: 'Ver' | 'Editar';
   /** Abre o conteúdo mesmo concluída (o "Adicionar arquivos" da etapa 1). */
   forcarAberta?: boolean;

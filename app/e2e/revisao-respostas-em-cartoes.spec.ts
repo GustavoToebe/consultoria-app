@@ -65,9 +65,9 @@ const JPEG = Buffer.from(
   'base64',
 );
 
-async function abrir(page: Page, largura: number, escuro = false) {
+async function abrir(page: Page, largura: number, tema: 'claro' | 'escuro' | 'areia' = 'claro') {
   await page.setViewportSize({ width: largura, height: 1000 });
-  if (escuro) await page.addInitScript((id) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), TREINADOR.id);
+  if (tema !== 'claro') await page.addInitScript(([id, valor]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: valor })), [TREINADOR.id, tema.toUpperCase()]);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'ATUALIZACAO_LER', 'ATUALIZACAO_RESPONDER'], regrasAtencaoHabilitada: true })),
     ...rotasDaRevisao(ATUAL, { corpo: [ATUAL, ANTERIOR] }),
@@ -92,13 +92,13 @@ const secao = (page: Page, titulo: string) => page.getByTestId('cartao').filter(
 const cartao = (page: Page, rotulo: string) => page.getByRole('group', { name: rotulo, exact: true });
 
 for (const largura of [390, 1280, 1920]) {
-  for (const escuro of [false, true]) {
-    const tema = escuro ? 'escuro' : 'claro';
+  for (const tema of ['claro', 'escuro', 'areia'] as const) {
     test(`respostas em cartões: resumo, fotos uma vez, grade sem buraco, nota com barrinha e atenção (${largura}px, ${tema})`, async ({ page }) => {
-      const { naoTratadas, errosDaPagina } = await abrir(page, largura, escuro);
+      const { naoTratadas, errosDaPagina } = await abrir(page, largura, tema);
       const resumo = page.getByTestId('cartao').filter({ has: page.getByText('Resumo do período', { exact: true }) }).first();
       // Peso anterior dentro do cartão do peso; a meta no cartão da variação (a frase inteira na dica, na web).
       await expect(page.getByTestId('numero-do-resumo:Peso (kg)')).toContainText('antes: 76,0 kg');
+      await expect(page.getByTestId('numero-do-resumo:Peso (kg)').getByText('80,0', { exact: true })).toBeVisible();
       await expect(page.getByTestId('numero-do-resumo:Variação (kg)').getByText('meta: reduzir', { exact: true })).toBeVisible();
       await expect(page.getByTestId('numero-do-resumo:Variação (kg)').locator('[title="Cores pela meta: reduzir o peso"]')).toHaveCount(1);
       await expect(resumo.getByText('Peso anterior', { exact: false })).toHaveCount(0);
@@ -114,12 +114,14 @@ for (const largura of [390, 1280, 1920]) {
       const envio = secao(page, 'Seu envio');
       await expect(envio.getByRole('img')).toHaveCount(0);
       await expect(cartao(page, 'Em jejum').getByRole('link', { name: /Ver as fotos de Em jejum/ })).toHaveText('Ver nas fotos ↑');
+      // O "Gerar imagem" mora no cartão Fotos da aba Evolução: o Resumo leva até lá.
+      await expect(resumo.getByRole('button', { name: 'Comparar as fotos e gerar imagem na aba Evolução' })).toBeVisible();
       // Contagem num selo AO LADO do título, não na ponta direita.
       const titulo = await secao(page, 'Alimentar').getByText('Alimentar', { exact: true }).boundingBox();
       const contagem = await secao(page, 'Alimentar').getByText('8 perguntas', { exact: true }).boundingBox();
       expect(contagem!.x - (titulo!.x + titulo!.width)).toBeLessThan(40);
       // Data e peso com algarismos tabulares, na fonte do app (não a mono).
-      const fonte = await cartao(page, 'Peso (em jejum)').getByText('80 kg', { exact: true }).evaluate((e) => getComputedStyle(e).fontFamily);
+      const fonte = await cartao(page, 'Peso (em jejum)').getByText('80,0 kg', { exact: true }).evaluate((e) => getComputedStyle(e).fontFamily);
       expect(fonte).not.toMatch(/Mono/);
       // Nota: o número grande e a barrinha de 10 segmentos; a que disparou ponto de atenção tem a bandeira e a borda âmbar.
       await expect(cartao(page, 'Quanto você seguiu a dieta?').getByText('8/10', { exact: true })).toBeVisible();

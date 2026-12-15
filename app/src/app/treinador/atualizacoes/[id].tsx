@@ -144,7 +144,9 @@ function Corpo({atualizacao:a,definir,recarregar,largura,faixa,abaDaUrl}: {
       :<Cartao titulo="Feedback para o aluno"><Texto variante="suave">Ainda sem feedback. Seu perfil não tem permissão para responder atualizações.</Texto></Cartao>):null;
   const resumo=<>
     {a.enviadaEm?<ResumoDaAtualizacao atualizacao={a} modelo={modelo} selo={selo?{texto:selo.curto,tipo:selo.tipo,Icone:ICONE_DO_SELO[selo.tipo]}:null} descricao={questionario}
-      antes={<MudancasDaAtualizacao atualizacao={a} />} />
+      antes={<MudancasDaAtualizacao atualizacao={a} />}
+      // As fotos de outras datas, o Comparar e o "Gerar imagem" moram no cartão Fotos da aba Evolução (o da ficha).
+      acaoDasFotos={blocosDaEvolucaoDaRevisao(pode).includes('fotos')?<Botao rotulo="Comparar e gerar imagem" rotuloAcessivel="Comparar as fotos e gerar imagem na aba Evolução" tipo="secundario" tamanho="pequeno" aoTocar={()=>router.setParams({aba:'evolucao'})} />:undefined} />
       :<Cartao titulo="Aguardando envio" descricao={questionario} acoes={selo?<Selo texto={selo.curto} tipo={selo.tipo} Icone={ICONE_DO_SELO[selo.tipo]} />:undefined}><Texto>O aluno ainda não enviou suas respostas.</Texto></Cartao>}
     {a.atrasoAte?<Cartao titulo="Atraso avisado">
       <Texto>Nova data: {dataParaTela(a.atrasoAte)}</Texto>

@@ -35,7 +35,8 @@ import { Texto } from '../ui/Texto';
  * dentro do cartão do peso ("antes: 76,0 kg"), a meta num selo no da variação (a frase inteira na dica), os treinos do período
  * viram um número (âmbar quando foram ponto de atenção) e as fotos ficam só aqui, na seção "Fotos", um grupo por pergunta.
  */
-export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes}: {atualizacao:Atualizacao;modelo:ConteudoQuestionario;selo?:{texto:string;tipo:TipoSelo;Icone?:LucideIcon}|null;descricao?:string;antes?:ReactNode}) {
+export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes,acaoDasFotos}: {atualizacao:Atualizacao;modelo:ConteudoQuestionario;selo?:{texto:string;tipo:TipoSelo;Icone?:LucideIcon}|null;descricao?:string;antes?:ReactNode;
+  /** Na revisão, o atalho para comparar e "Gerar imagem" (o cartão Fotos da aba Evolução). */ acaoDasFotos?:ReactNode}) {
   const {cores,variante}=useTema();
   const {pode,regrasAtencaoHabilitada}=useSessao();
   const faixa=useFaixaDaTela();
@@ -57,7 +58,7 @@ export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes}:
   const poucosTreinos=pontosDeAtencaoVisiveis(regrasAtencaoHabilitada,pode)&&(a.atencao??[]).some(f=>f.tipo==='POUCOS_TREINOS');
   const numeros:Numero[]=[
     ...(resumo.peso?[
-      {rotulo:'Peso (kg)',valor:numeroParaTela(resumo.peso.valor,1),
+      {rotulo:'Peso (kg)',valor:resumo.peso.valor==null?'—':pesoComCasas(resumo.peso.valor),
         extra:<Texto variante="pequeno" style={TABULAR}>{`antes: ${resumo.pesoAnterior==null?'—':`${pesoComCasas(resumo.pesoAnterior)} kg`}`}</Texto>},
       {rotulo:'Variação (kg)',valor:variacao==null?'—':sinal(variacao),cor:corDaVariacao,
         extra:linha&&metaCurta?<View ref={comDica(linha)} style={estilos.chip}><Selo texto={metaCurta} tipo="neutro" /></View>:undefined},
@@ -86,7 +87,7 @@ export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes}:
     </View>
     <LinhaDoCicloNaAtualizacao alunoId={a.alunoId} pastaId={a.pastaId} data={a.dataAtualizacao} />
     {grupos.length?<AlvoDeRolagem chave={ALVO_DAS_FOTOS} style={estilos.fotos}>
-      <Texto variante="secao" nivel={3}>Fotos</Texto>
+      <View style={estilos.cabecaDasFotos}><Texto variante="secao" nivel={3}>Fotos</Texto>{acaoDasFotos??null}</View>
       {/* No estreito, os grupos num carrossel horizontal; com espaço, lado a lado quebrando a linha. */}
       {faixa==='compacta'?<ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={estilos.carrossel}>{grupos}</ScrollView>
         :<View style={estilos.gruposDeFotos}>{grupos}</View>}
@@ -96,4 +97,4 @@ export function ResumoDaAtualizacao({atualizacao:a,modelo,selo,descricao,antes}:
 interface Numero {rotulo:string;valor:string;cor?:string;extra?:ReactNode}
 const TABULAR={fontVariant:['tabular-nums' as const]};
 const estilos=StyleSheet.create({numeros:{flexDirection:'row',flexWrap:'wrap',gap:espaco(1.5)},numero:{flexGrow:1,flexBasis:130,minWidth:0,gap:espaco(0.5),borderWidth:1,borderRadius:RAIO,padding:espaco(1.5)},
-  chip:{alignSelf:'flex-start'},fotos:{gap:espaco(1)},gruposDeFotos:{flexDirection:'row',flexWrap:'wrap',gap:espaco(3)},carrossel:{gap:espaco(3)},grupoDeFotos:{gap:espaco(0.5)}});
+  chip:{alignSelf:'flex-start'},cabecaDasFotos:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:espaco(1)},fotos:{gap:espaco(1)},gruposDeFotos:{flexDirection:'row',flexWrap:'wrap',gap:espaco(3)},carrossel:{gap:espaco(3)},grupoDeFotos:{gap:espaco(0.5)}});

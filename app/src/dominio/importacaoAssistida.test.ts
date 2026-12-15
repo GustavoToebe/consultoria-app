@@ -9,7 +9,9 @@ import {
   faltaDoAluno,
   resumoDaBarraDeGravacao,
   resumoDaLeitura,
-  resumoDosArquivos,
+  chipsDoArquivo,
+  resumoDosArquivosEmChips,
+  textoDosChips,
   seloDoAluno,
   situacaoDasEtapas,
   prazoDaSessao,
@@ -412,13 +414,23 @@ describe('termos para conferir e resumo da sessão', () => {
     });
   });
 
-  it('linha da etapa 1: um arquivo com o nome, páginas e modo; vários, a contagem e os primeiros nomes', () => {
-    const lido = { ...arquivo('plano.pdf'), modo: 'IA' as const, cobertura: { status: 'COMPLETA' as const, paginasTotal: 4, paginasLidas: 4 } };
-    expect(resumoDosArquivos([lido])).toBe('1 arquivo lido: plano.pdf · 4 de 4 páginas lidas · Lido com IA');
-    expect(resumoDosArquivos([arquivo('mensagens')])).toBe('1 arquivo enviado: mensagens');
-    expect(resumoDosArquivos([arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL')])).toBe('1 arquivo não lido: ruim.pdf');
-    expect(resumoDosArquivos([lido, arquivo('b.pdf', 'ARQUIVO_ILEGIVEL'), arquivo('c.pdf')])).toBe('3 arquivos lidos: plano.pdf, b.pdf e mais 1 · 1 não lido');
-    expect(resumoDosArquivos([arquivo('a'), arquivo('b')])).toBe('2 arquivos enviados: a, b');
+  it('etapa 1 em chips (15/12): o resumo sem nome de arquivo; o cartão com páginas e modo', () => {
+    const lido = { ...arquivo('plano.pdf'), modo: 'IA' as const, cobertura: { status: 'COMPLETA' as const, paginasTotal: 6, paginasLidas: 6 } };
+    const parcial = { ...arquivo('scan.pdf'), modo: 'REGRAS' as const, motivoFallback: 'ENVIO_DESLIGADO', cobertura: { status: 'PARCIAL' as const, paginasTotal: 6, paginasLidas: 4, paginasSemTexto: 2 } };
+    expect(textoDosChips(resumoDosArquivosEmChips([lido]))).toBe('1 arquivo · 6/6 páginas · Lido com IA');
+    expect(textoDosChips(resumoDosArquivosEmChips([lido]))).not.toMatch(/plano/);
+    expect(textoDosChips(resumoDosArquivosEmChips([arquivo('mensagens')]))).toBe('1 arquivo · Enviado');
+    expect(textoDosChips(resumoDosArquivosEmChips([arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL')]))).toBe('1 arquivo · 1 não lido');
+    const varios = resumoDosArquivosEmChips([lido, parcial, arquivo('b.pdf', 'ARQUIVO_ILEGIVEL')]);
+    expect(textoDosChips(varios)).toBe('3 arquivos · 10/12 páginas · Lido com e sem IA · 1 não lido');
+    expect(varios[1].tipo).toBe('atencao');
+
+    expect(chipsDoArquivo(lido)).toEqual([{ texto: '6/6 páginas', tipo: 'sucesso' }, { texto: 'Lido com IA', tipo: 'neutro' }]);
+    // Leu menos páginas: âmbar, com o porquê na dica.
+    expect(chipsDoArquivo(parcial)[0]).toEqual({ texto: '4/6 páginas', tipo: 'atencao', dica: '4 de 6 páginas lidas · 2 sem texto' });
+    expect(chipsDoArquivo(parcial)[1].texto).toBe('Lido sem IA');
+    expect(chipsDoArquivo(arquivo('ruim.pdf', 'ARQUIVO_ILEGIVEL'))).toEqual([{ texto: 'Não lido', tipo: 'perigo' }]);
+    expect(chipsDoArquivo(arquivo('mensagens'))).toEqual([{ texto: 'Enviado', tipo: 'neutro' }]);
   });
 
   it('linha da etapa 2 e barra da gravação: treino e dieta só com a permissão de ler, nunca zero falso', () => {
