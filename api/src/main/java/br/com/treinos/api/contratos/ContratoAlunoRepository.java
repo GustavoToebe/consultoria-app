@@ -27,10 +27,23 @@ public interface ContratoAlunoRepository extends JpaRepository<ContratoAluno, UU
         Instant getGeradoEm();
         Instant getPrazoAte();
         Instant getAssinadoEm();
+        Instant getCanceladoEm();
     }
 
+    /** Quantos contratos cada modelo gerou (todos os da consultoria, pelo {@code @TenantId}). */
+    interface UsoDoModelo {
+        UUID getModeloId();
+        long getTotal();
+    }
+
+    @Query("select c.modeloId as modeloId, count(c) as total from ContratoAluno c where c.modeloId is not null group by c.modeloId")
+    List<UsoDoModelo> usoPorModelo();
+
+    long countByModeloId(UUID modeloId);
+
     String LISTADO = "select c.id as id, c.alunoId as alunoId, c.titulo as titulo, c.origem as origem, c.signatario as signatario,"
-            + " c.situacao as situacao, c.geradoEm as geradoEm, c.prazoAte as prazoAte, c.assinadoEm as assinadoEm from ContratoAluno c";
+            + " c.situacao as situacao, c.geradoEm as geradoEm, c.prazoAte as prazoAte, c.assinadoEm as assinadoEm,"
+            + " c.canceladoEm as canceladoEm from ContratoAluno c";
 
     @Query(LISTADO)
     List<Listado> listarSemTexto();

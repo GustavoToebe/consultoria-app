@@ -56,6 +56,10 @@ const chaveDosFiltros = (f: FiltrosDeExercicios) => JSON.stringify([[...f.grupos
  * `alternativaDe` ("Adicionar alternativa" do exercício): escolha única, só o que pode ser alternativa dele
  * (`podeSerAlternativa`: mesmo tipo, sem o principal nem as que já estão) e sem nome digitado (a alternativa é da biblioteca).
  */
+/** O pré-filtro da troca ou, sem ele, o grupo que quem abre escolheu entre os da biblioteca. */
+const preFiltroInicial = (pre: ReturnType<typeof preFiltroDaTroca>, grupos: readonly { valor: string }[], grupoInicial?: (grupos: readonly string[]) => string | null) =>
+  pre.grupo || pre.tipoDeCardio || !grupoInicial ? pre : { ...pre, grupo: grupoInicial(grupos.map((g) => g.valor)) };
+
 export function FolhaBiblioteca({
   visivel,
   multiplo = false,
@@ -63,6 +67,7 @@ export function FolhaBiblioteca({
   alternativaDe,
   atual,
   buscaInicial,
+  grupoInicial,
   aoEscolher,
   aoFechar,
 }: {
@@ -73,6 +78,8 @@ export function FolhaBiblioteca({
   atual?: ExercicioPlano;
   /** A busca já preenchida ao abrir (Enter na busca da sessão vazia do modo Simples); sem ela, abre sem busca. */
   buscaInicial?: string;
+  /** Sem `atual`: o grupo que a folha abre filtrado, escolhido entre os grupos da biblioteca (o "Corrigir" da importação). */
+  grupoInicial?: (grupos: readonly string[]) => string | null;
   aoEscolher: (escolhidos: (Exercicio | { nome: string })[]) => void;
   aoFechar: () => void;
 }) {
@@ -129,7 +136,7 @@ export function FolhaBiblioteca({
       assunto={assunto}
       itens={dados ? daFolha : null} erro={erro} carregando={carregando} recarregar={recarregar}
       idDe={(e) => e.id}
-      filtrosAoAbrir={filtrosAoAbrir(preFiltroDaTroca(atual, daFolha, cardio))}
+      filtrosAoAbrir={filtrosAoAbrir(preFiltroInicial(preFiltroDaTroca(atual, daFolha, cardio), grupos, grupoInicial))}
       limpo={SEM_FILTROS_DE_EXERCICIOS}
       chaveDosFiltros={chaveDosFiltros}
       chips={(f) => chipsDosExercicios(f, grupos)}

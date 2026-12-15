@@ -116,9 +116,13 @@ for (const largura of [1280, 1920]) {
       expect(Math.abs(esquerda[0].y - direita[0].y)).toBeLessThanOrEqual(1);
       expect(direita[0].x).toBeGreaterThan(esquerda[0].x + esquerda[0].width);
       for (const coluna of [esquerda, direita]) {
-        // Uma pilha: mesma borda esquerda, na ordem, e o mesmo vão (24 px) entre cada par, sem alinhar com a outra coluna.
+        // Uma pilha: mesma borda esquerda, na ordem, e o mesmo vão entre cada par, sem alinhar com a outra coluna: 24 px na
+        // mais alta e, na mais curta, a sobra repartida entre os vãos para as duas acabarem juntas (texto B, 15/12).
         for (const c of coluna) expect(Math.abs(c.x - coluna[0].x)).toBeLessThanOrEqual(1);
-        for (const v of vaos(coluna)) expect(Math.abs(v - 24)).toBeLessThanOrEqual(1);
+        for (const v of vaos(coluna)) {
+          expect(v).toBeGreaterThanOrEqual(23);
+          expect(Math.abs(v - vaos(coluna)[0])).toBeLessThanOrEqual(1);
+        }
       }
       // Uma proporção para a página toda: 3 para 2.
       expect(esquerda[0].width / direita[0].width).toBeGreaterThan(1.45);
@@ -194,7 +198,7 @@ for (const semSensivel of [false, true]) {
 
 // 2560 e 3440 (três pilhas, inalterado): o Histórico segue na pilha do meio, logo abaixo do Plano, e nada fica embaixo.
 for (const largura of [2560, 3440]) {
-  test(`${largura}px: três pilhas, o Histórico de lesões na do meio, 24 px abaixo do Plano`, async ({ page }) => {
+  test(`${largura}px: três pilhas, o Histórico de lesões na do meio, abaixo do Plano`, async ({ page }) => {
     const { errosDaPagina } = await abrir(page, { largura, contratacoes: [CONTRATACAO], lesoes: [ATIVA, RECUPERADA] });
     await expect(page.getByRole('heading', { name: 'Histórico de lesões' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Anamnese', exact: true })).toBeVisible();
@@ -202,7 +206,8 @@ for (const largura of [2560, 3440]) {
       const [ident, plano, historico, config] = await Promise.all(['Identificação', 'Plano contratado', 'Histórico de lesões', 'Configuração do acompanhamento'].map((t) => caixaDoCartao(page, t)));
       expect(Math.abs(historico.x - plano.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(historico.width - plano.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(historico.y - (plano.y + plano.height) - 24)).toBeLessThanOrEqual(1);
+      // 24 px ou mais: na pilha mais curta a sobra vai para os vãos (texto B, 15/12).
+      expect(historico.y - (plano.y + plano.height)).toBeGreaterThanOrEqual(23);
       expect(plano.x).toBeGreaterThan(ident.x + ident.width);
       expect(config.x).toBeGreaterThan(historico.x + historico.width);
     }).toPass({ timeout: 10_000 });

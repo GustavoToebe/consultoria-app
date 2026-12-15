@@ -9,7 +9,7 @@ import {
 } from '../../api/contratos';
 import { LARGURA_DO_PRAZO, minimoDaColunaDosModelos, prazoAoLado, VAO_DOS_CONTRATOS } from '../../dominio/arranjoDosContratos';
 import { dataEmBrasilia } from '../../dominio/agendaPresencial';
-import { rotuloDoSignatario } from '../../dominio/contratos';
+import { rotuloDoSignatario, temTagDesconhecida, textoDoUso } from '../../dominio/contratos';
 import { dataParaTela } from '../../dominio/formatos';
 import {
   MODELOS_DE_CONTRATO_PRONTOS, ROTULO_MODALIDADE_CONTRATO, type ModeloDeContratoPronto,
@@ -213,6 +213,7 @@ function AbaContratosEnviados() {
     {
       chave: 'fechamento', titulo: 'Assinado/Cancelado em', flex: 1, minimo: 150,
       render: (c) => c.assinadoEm ? <Texto numerico>{dia(c.assinadoEm)}</Texto>
+        : c.canceladoEm ? <Texto numerico>{dia(c.canceladoEm)}</Texto>
         : c.situacao === 'PENDENTE' && c.prazoAte
           ? <Texto numerico cor={vencido(c, agora) ? cores.perigo : undefined}>{`${vencido(c, agora) ? 'Prazo vencido: ' : 'Prazo: '}${dia(c.prazoAte)}`}</Texto>
           : <Texto variante="suave">—</Texto>,
@@ -358,12 +359,13 @@ function CartaoModelos({
     const selos = [
       ...(m.modalidadeSugerida ? [{ texto: ROTULO_MODALIDADE_CONTRATO[m.modalidadeSugerida], tipo: 'neutro' as const }] : []),
       ...(m.arquivadoEm ? [{ texto: 'Arquivado', tipo: 'neutro' as const }] : []),
+      ...(temTagDesconhecida(m) ? [{ texto: 'Com tag desconhecida', tipo: 'atencao' as const }] : []),
     ];
     return (
       <LinhaDaLista
         key={m.id}
         titulo={m.nome}
-        metadados={atualizadoEm(m)}
+        metadados={[textoDoUso(m.usadoEm), atualizadoEm(m)].filter(Boolean).join(' · ')}
         selos={selos.length ? selos : undefined}
         acoes={(
           <View style={estilos.acoes}>

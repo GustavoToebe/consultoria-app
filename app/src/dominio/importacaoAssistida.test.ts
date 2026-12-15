@@ -51,7 +51,10 @@ import {
   FORMATOS_E_LIMITES,
   errosDoCadastro,
   FALHAS_ATE_AVISAR,
+  escolhaDoTermo,
   gravadoNoDestino,
+  grupoMuscularInferido,
+  termosNaOrdemDaTabela,
   melhorSugestao,
   rotuloDoAceitarSeguras,
   termosDeVariosArquivos,
@@ -772,4 +775,22 @@ describe('coluna Arquivo dos termos', () => {
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: 'b.pdf' }])).toBe(true);
     expect(termosDeVariosArquivos([{ arquivoOrigem: 'a.pdf' }, { arquivoOrigem: '' }])).toBe(true);
   });
+});
+
+test('termos (15/12): pendentes primeiro na ordem do documento; resumo da escolha; grupo inferido só se existe', () => {
+  const t = (id: string, resolvida: boolean) => ({ id, resolvida });
+  expect(termosNaOrdemDaTabela([t('a', true), t('b', false), t('c', true), t('d', false)]).map((d) => d.id)).toEqual(['b', 'd', 'a', 'c']);
+  const base = { termoOriginal: 'sup inc', sugestoes: [{ termo: 'Supino inclinado', referenciaId: 'r1', origem: 'BIBLIOTECA', nota: 0.9 }] };
+  expect(escolhaDoTermo({ ...base, resolvida: false, respostaEscolhida: null })).toBeNull();
+  expect(escolhaDoTermo({ ...base, resolvida: true, respostaEscolhida: 'Supino inclinado' })).toBe('usar');
+  expect(escolhaDoTermo({ ...base, resolvida: true, respostaEscolhida: 'sup inc' })).toBe('manter');
+  expect(escolhaDoTermo({ ...base, resolvida: true, respostaEscolhida: 'Supino reto' })).toBe('corrigir');
+  const grupos = ['Costas', 'Peito', 'Bíceps', 'Tríceps', 'Glúteos'];
+  expect(grupoMuscularInferido('Remada baixa na polia', grupos)).toBe('Costas');
+  expect(grupoMuscularInferido('Bíceps no banco scott', grupos)).toBe('Bíceps');
+  expect(grupoMuscularInferido('Rosca testa', grupos)).toBe('Tríceps');
+  expect(grupoMuscularInferido('Abdução de quadril', grupos)).toBe('Glúteos');
+  // Sem o grupo na biblioteca, ou sem movimento conhecido: sem filtro.
+  expect(grupoMuscularInferido('Agachamento livre', grupos)).toBeNull();
+  expect(grupoMuscularInferido('Exercício X', grupos)).toBeNull();
 });

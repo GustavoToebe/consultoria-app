@@ -12,8 +12,8 @@ import { tamanhoParaTela } from '../../dominio/assistenteDaImportacao';
 import { listarContratacoesDoAluno } from '../../api/rotas';
 import { hojeEmBrasilia } from '../../dominio/agendaPresencial';
 import {
-  contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas, podeCompletarOCadastro, podeCompletarOResponsavel,
-  rotuloDaContratacao, type FaixaDoMenor,
+  contratacoesParaEscolher, faixaDoMenor, modalidadeDaContratacao, motivoDaTagDesconhecida, NOTA_DO_MENOR, NOTA_DOS_MENORES, notaDasFaltas,
+  podeCompletarOCadastro, podeCompletarOResponsavel, rotuloDaContratacao, temTagDesconhecida, TEXTO_DO_MENOR_SEM_FINANCEIRO, type FaixaDoMenor,
 } from '../../dominio/contratos';
 import { novoUid } from '../../dominio/uid';
 import { useSessao } from '../../sessao/SessaoProvider';
@@ -74,6 +74,8 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   // Vai o que a pessoa escolheu; para o menor o servidor decide (vai sem).
   const signatario = comContratacao && !faixa ? quemAssina : undefined;
   const comLink = faixa !== null || signatario === 'RESPONSAVEL';
+  // O responsável do menor mora no Financeiro: sem `FINANCEIRO_LER` o servidor recusa (403); a folha explica antes (Gustavo, 15/12).
+  const menorSemFinanceiro = faixa !== null && !pode('FINANCEIRO_LER');
   const modelos = useCarregar('gerar-contrato-modelos', () => listarModelosDeContrato());
   const contratacoes = useCarregar(comContratacao ? `gerar-contrato-contratacoes:${alunoId}` : null, () => listarContratacoesDoAluno(alunoId));
   const ativos = (modelos.dados ?? []).filter((m) => !m.arquivadoEm).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -84,19 +86,24 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   const contratacaoId = !comContratacao || contratacoes.erro ? null : contratacaoEscolhida === undefined ? (inicialValida ?? padraoId) : contratacaoEscolhida;
   const contratacaoSelecionada = opcoesDeContratacao.find((c) => c.id === contratacaoId) ?? null;
   const modalidadeAlvo = contratacaoSelecionada ? modalidadeDaContratacao(contratacaoSelecionada) : null;
-  const modeloSugerido = modalidadeAlvo ? ativos.find((m) => m.modalidadeSugerida === modalidadeAlvo) ?? null : null;
+  // Modelo com tag desconhecida não gera (o servidor recusa com 422): nunca é escolhido sozinho.
+  const usaveis = ativos.filter((m) => !temTagDesconhecida(m));
+  const modeloSugerido = modalidadeAlvo ? usaveis.find((m) => m.modalidadeSugerida === modalidadeAlvo) ?? null : null;
   const [modeloEscolhido, setModeloEscolhido] = useState<string | null>(null);
   // Modelo escolhido manualmente > modelo sugerido pela modalidade da contratação > único modelo ativo.
   const modeloId = ativos.some((m) => m.id === modeloEscolhido)
     ? modeloEscolhido
     : modeloSugerido
       ? modeloSugerido.id
-      : ativos.length === 1
-        ? ativos[0].id
+      : usaveis.length === 1 && ativos.length === 1
+        ? usaveis[0].id
         : null;
+  // O modelo da vez com tag desconhecida (escolhido na folha de busca, ou o único ativo): aviso com a lista e nada de gerar.
+  const comTag = ativos.find((m) => m.id === modeloId && temTagDesconhecida(m))
+    ?? (ativos.length === 1 && temTagDesconhecida(ativos[0]) ? ativos[0] : null);
   // A prévia espera a lista das contratações (senão buscaria duas vezes, sem e com o padrão).
   const esperandoContratacoes = comContratacao && !contratacoes.dados && !contratacoes.erro;
-  const previa = useCarregar(!comPdf && modeloId && !esperandoContratacoes ? `${modeloId}:${contratacaoId ?? ''}:${signatario ?? ''}` : null,
+  const previa = useCarregar(!comPdf && modeloId && !comTag && !menorSemFinanceiro && !esperandoContratacoes ? `${modeloId}:${contratacaoId ?? ''}:${signatario ?? ''}` : null,
     () => previaDoContratoDoAluno(alunoId, { pedidoId, modeloId: modeloId!, contratacaoId, signatario }));
   const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -162,6 +169,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
           return;
         }
         if (codigo === 'CONTRATO_INVALIDO') { setErro(Object.values(campos)[0] ?? textoDoErro(e)); return; }
+        if (codigo === 'CONTRATO_MODELO_COM_TAG_DESCONHECIDA') { modelos.recarregar(); setErro(textoDoErro(e)); return; }
         if (codigo === 'CONTRATO_MODELO_ARQUIVADO') { modelos.recarregar(); setErro('Este modelo foi arquivado. Escolha outro.'); return; }
         if (codigo === 'PEDIDO_JA_USADO') { setErro('Não foi possível gerar. Feche e abra de novo.'); return; }
         if (COM_A_MENSAGEM_DA_API.has(codigo ?? '') || status === 403) { setErro(textoDoErro(e)); return; }
@@ -172,7 +180,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
   };
 
   const p = previa.dados && !previa.dadosDeOutraChave ? previa.dados : undefined;
-  const motivo = comPdf
+  const motivo = menorSemFinanceiro ? TEXTO_DO_MENOR_SEM_FINANCEIRO : comTag ? 'Corrija as tags do modelo para gerar.' : comPdf
     ? !pdf ? 'Escolha o PDF.' : erros.arquivo ? 'Troque o arquivo: veja o aviso acima.' : !titulo.trim() ? 'Escreva o título.' : undefined
     : !modeloId ? 'Escolha o modelo.' : !p ? 'Aguarde a prévia.' : !p.podeGerar ? 'Faltam dados: veja a lista acima.' : undefined;
   const semModelo = !comPdf && modelos.dados && ativos.length === 0;
@@ -222,9 +230,14 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
             <EscolhaEmFolha style={estilos.cheio} rotulo="Modelo" titulo="Escolher modelo" valor={modeloId} rotuloDoValor="Escolha o modelo"
               opcoes={ativos.map((m) => ({ valor: m.id, rotulo: m.nome }))} aoMudar={setModeloEscolhido} />
           ) : (
-            <Escolha rotulo="Modelo" valor={modeloId} opcoes={ativos.map((m) => ({ valor: m.id, rotulo: m.nome }))} aoMudar={setModeloEscolhido} />
+            <Escolha rotulo="Modelo" valor={modeloId} aoMudar={setModeloEscolhido}
+              opcoes={ativos.map((m) => (temTagDesconhecida(m)
+                ? { valor: m.id, rotulo: m.nome, desabilitada: true, motivo: `${m.nome}: ${motivoDaTagDesconhecida(m.tagsDesconhecidas!)}` }
+                : { valor: m.id, rotulo: m.nome }))} />
           )
         ) : null}
+        {!comPdf && comTag ? <Alerta tom="atencao" texto={motivoDaTagDesconhecida(comTag.tagsDesconhecidas!)} /> : null}
+        {menorSemFinanceiro && !semModelo ? <Alerta tom="atencao" texto={TEXTO_DO_MENOR_SEM_FINANCEIRO} /> : null}
         {comContratacao && (comPdf || ativos.length > 0) ? (
           contratacoes.erro ? (
             <View style={estilos.erroPequeno}>
@@ -254,7 +267,7 @@ export function FolhaGerarContrato({ alunoId, dataNascimento, contratacaoInicial
           </View>
         ) : null}
         {comPdf ? <Texto variante="pequeno">{textoDeQuemAssina(comLink, faixa, 'PDF')}</Texto> : null}
-        {!comPdf && modeloId ? (
+        {!comPdf && modeloId && !comTag && !menorSemFinanceiro ? (
           <View style={estilos.previa}>
             <Texto variante="bloco" nivel={3}>Prévia</Texto>
             {previa.erro && !p ? <MensagemErro texto={erroDeConexao(previa.erro) ? SEM_INTERNET : textoDoErro(previa.erro)} erro={previa.erro} tentarDeNovo={previa.recarregar} /> : null}

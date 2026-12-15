@@ -23,7 +23,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
 import { VisualizadorPdf } from '../../contratos/VisualizadorPdf';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
-import { AREA_PARA_TRES_COLUNAS, ColunasDoEditor, useAlturaDasColunas } from '../../ui/editor/ColunasDoEditor';
+import { AREA_PARA_TRES_COLUNAS, TresColunasDoDocumento, useAlturaDasColunas } from '../../ui/editor/TresColunasDoDocumento';
 import { EditorDocumentoRico, PreviaFolhaDocumento, type EditorInserivelHandle } from '../../ui/editor/EditorDocumentoRico';
 import { PainelDeTags } from '../../ui/editor/PainelDeTags';
 import { Alerta, MensagemErro } from '../../ui/Estados';
@@ -42,10 +42,10 @@ import { FolhaColarTextoDoContrato } from './FolhaColarTextoDoContrato';
 
 const SEM_INTERNET = 'Confira a internet e tente de novo.';
 const ARQUIVO_GRANDE = 'O arquivo passa de 1 MB, o limite para importar. Use um arquivo menor ou cole o texto.';
-/** Texto (~40%), prévia (~40%) e tags (~20%), na área de trabalho do Editar layout (`ColunasDoEditor`). */
+/** Texto (~40%), prévia (~40%) e tags (~20%), na área de trabalho do Editar layout (`TresColunasDoDocumento`). */
 const PROPORCOES = [4, 4, 2] as const;
 const DICA_DO_SUGERIR = 'Ao gerar o contrato de um aluno com essa forma de cobrança, o app já escolhe este modelo; você pode trocar na hora.';
-const AVISO_DA_TAG = (lista: string) => `Tag desconhecida: ${lista}. Troque por uma da lista: o modelo só é salvo com tags da lista.`;
+const AVISO_DA_TAG = (lista: string) => `Tag desconhecida: ${lista}. O modelo salva assim, mas só gera contrato depois de trocar por uma da lista.`;
 
 type OpcaoModalidade = ModalidadeSugeridaContrato | 'NENHUMA';
 interface AlertaDoEditor { tom: 'perigo' | 'atencao'; texto: string; recarregar?: boolean }
@@ -76,7 +76,7 @@ const OPCOES_MODALIDADE: readonly { valor: OpcaoModalidade; rotulo: string }[] =
  * - Cabeçalho dos editores (trilha, título, "● Salvo / Alterações não salvas" e "Importar", "Começar de um modelo pronto" e
  *   "Salvar modelo"), sem grudar ao rolar.
  * - Identificação numa linha: "Nome do modelo" (~1/3) e "Sugerir automaticamente para" (o ⓘ explica).
- * - `ColunasDoEditor` (a mesma peça do Editar layout): texto, prévia no visualizador do contrato da ficha (folha branca,
+ * - `TresColunasDoDocumento` (a mesma peça do Editar layout): texto, prévia no visualizador do contrato da ficha (folha branca,
  *   zoom, dados de exemplo) e as tags, com a mesma altura até a base da janela; no estreito, texto e prévia empilham e as
  *   tags vêm pelo "Inserir tag" da barra do texto. A tag desconhecida é só aviso (quem recusa ao salvar é a API, 422).
  * - Com alteração não salva, sair (Voltar, menu, trilha, voltar do navegador) pergunta antes, com "Salvar e sair"
@@ -414,7 +414,7 @@ export function EditorModeloDeContrato({
       {!editavel ? (
         visualizador(atual?.texto ?? '', false)
       ) : (
-        <ColunasDoEditor
+        <TresColunasDoDocumento
           largo={largo}
           altura={alturaDasColunas}
           proporcoes={PROPORCOES}

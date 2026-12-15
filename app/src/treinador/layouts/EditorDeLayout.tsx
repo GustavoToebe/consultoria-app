@@ -52,7 +52,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { EditorDocumentoRico, PreviaFolhaDocumento } from '../../ui/editor/EditorDocumentoRico';
 import { EditorWhatsApp, PreviaBalaoWhatsApp, type EditorInserivelHandle } from '../../ui/editor/EditorWhatsApp';
-import { AREA_PARA_TRES_COLUNAS, ColunasDoEditor, useAlturaDasColunas } from '../../ui/editor/ColunasDoEditor';
+import { AREA_PARA_TRES_COLUNAS, TresColunasDoDocumento, useAlturaDasColunas } from '../../ui/editor/TresColunasDoDocumento';
 import { PainelDeTags } from '../../ui/editor/PainelDeTags';
 import { IndicadorDeSalvamento } from '../plano/IndicadorDeSalvamento';
 
@@ -424,7 +424,7 @@ export function EditorDeLayout({ inicial, aoVoltar, aoSalvo }: EditorDeLayoutPro
   // Mensagem (~40%), Prévia (~35%) e Tags (~25%), lado a lado com a mesma altura; no estreito, empilhadas e sem a coluna das
   // tags (o "Inserir tag" abre a mesma lista).
   const colunas = (mensagem: ReactNode, previa: ReactNode) => (
-    <ColunasDoEditor largo={largo} altura={alturaDasColunas} testID="colunas-do-layout" texto={mensagem} previa={previa}
+    <TresColunasDoDocumento largo={largo} altura={alturaDasColunas} testID="colunas-do-layout" texto={mensagem} previa={previa}
       tags={<PainelDeTags {...dasTags} aoEscolher={inserirTag} variante="coluna" />} />
   );
 
