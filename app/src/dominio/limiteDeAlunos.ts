@@ -9,10 +9,29 @@ export const LIMITE_MAXIMO_DE_ALUNOS = 999;
 /** Mesmo texto do 422 da API (campo `limite`), sem repetir o valor digitado. */
 export const ERRO_DO_LIMITE = `Informe um número inteiro de 0 a ${LIMITE_MAXIMO_DE_ALUNOS}, ou deixe em branco para não ter limite.`;
 
-/** Ajuda do campo: o que conta, o que o 0 faz e o que nunca é barrado (D4, D6, D8). */
-export const AJUDA_DO_LIMITE =
-  'Conta só alunos ativos com este membro como responsável. Em branco: sem limite. 0: não recebe aluno novo. '
-  + 'Baixar o limite não tira aluno de ninguém: só impede receber novos.';
+/** Explicação do campo, uma ideia por item (lista com ícones, 4.20): o que conta, o branco, o 0 e o que nunca é barrado (D4, D6, D8). */
+export const FRASES_DO_LIMITE = [
+  'Conta só alunos ativos com este membro como responsável',
+  'Em branco: sem limite',
+  '0: não recebe aluno novo',
+  'Baixar o limite não tira aluno de ninguém; só impede receber novos',
+] as const;
+
+const alunos = (n: number) => `${n} ${n === 1 ? 'aluno' : 'alunos'}`;
+
+/** "Hoje: 12 alunos ativos como responsável" (a mesma conta do limite: ativos com ele como responsável). */
+export const textoDosAlunosDeHoje = (n: number) => `Hoje: ${alunos(n)} ${n === 1 ? 'ativo' : 'ativos'} como responsável`;
+
+/**
+ * Aviso âmbar quando o limite digitado fica abaixo de quantos ele já tem (só aviso: ninguém perde aluno, D4); `null` sem
+ * limite, sem a contagem ou com vaga. Com 0, "até baixar para menos de 0" não faria sentido: diz só que não recebe.
+ */
+export function avisoDoLimiteAbaixo(alunosAtivos: number | null, limite: number | null): string | null {
+  if (alunosAtivos === null || limite === null || situacaoDoLimite(alunosAtivos, limite) !== 'acima') return null;
+  return limite === 0
+    ? `Ele já tem ${alunos(alunosAtivos)}; com o limite 0, não recebe aluno novo.`
+    : `Ele já tem ${alunos(alunosAtivos)}; com o limite ${limite}, não recebe novos até baixar para menos de ${limite}.`;
+}
 
 export type LeituraDoLimite = { ok: true; limite: number | null } | { ok: false; erro: string };
 

@@ -11,6 +11,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes } from '../tema/tokens';
 import { DicaDeTexto } from '../ui/DicaDeTexto';
+import { useEmPrevia } from '../ui/emPrevia';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 
@@ -32,16 +33,25 @@ interface Props {
  * volume e as séries (todas as marcadas, D9) saem de `dominio/treinoAoVivo` e mudam a cada ✓ e a cada carga editada numa
  * série feita (o registro é regravado). Concluído (ou outro dia), a duração declarada. Só com "Concluir treino" ligado.
  */
-export function ResumoAoVivo({ versaoId, sessao, data, hoje, registroDe }: Props) {
-  const { retornoHabilitado } = useSessao();
-  const unidade = useUnidadeDeCarga();
-  const { cores } = useTema();
+export function ResumoAoVivo(props: Props) {
+  // "Ver como o aluno": sem o aparelho do aluno, o resumo de quem ainda não começou (nada é lido nem gravado).
+  return useEmPrevia() ? <FaixaDoResumo {...props} duracao={null} metodologia={null} /> : <ResumoDoAluno {...props} />;
+}
+
+function ResumoDoAluno(props: Props) {
   const { pacote } = useAluno();
-  const duracao = useDuracaoAoVivo(versaoId, sessao.uid, data, hoje);
-  if (!retornoHabilitado) return null;
+  const duracao = useDuracaoAoVivo(props.versaoId, props.sessao.uid, props.data, props.hoje);
   // A metodologia da versão do treino diz quais tipos são aquecimento e preparação, que ficam fora do volume (como `useSessaoDoDia`).
   const treino = pacote?.pacote.treino;
   const metodologia = treino ? configDoTreino(treino.conteudo, pacote.pacote.configuracao ?? { arredondamentoKg: 0.5, tipoTrabalho: 'WS' }).metodologia : null;
+  return <FaixaDoResumo {...props} duracao={duracao} metodologia={metodologia} />;
+}
+
+function FaixaDoResumo({ sessao, registroDe, duracao, metodologia }: Props & { duracao: number | null; metodologia: Parameters<typeof volumeDaSessao>[2] }) {
+  const { retornoHabilitado } = useSessao();
+  const unidade = useUnidadeDeCarga();
+  const { cores } = useTema();
+  if (!retornoHabilitado) return null;
   const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const series = seriesMarcadas(sessao, registroDe, metodologia);
   const itens = [

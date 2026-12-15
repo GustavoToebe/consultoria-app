@@ -219,6 +219,22 @@ export const NOVIDADES: readonly Novidade[] = [
     "prs": []
   },
   {
+    "id": "nov-2026-12-ver-como-igual-ao-celular",
+    "data": "2026-12-14",
+    "titulo": "\"Ver como o aluno\" mostra a mesma tela do celular do aluno",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/alunos",
+    "video": null,
+    "capitulos": [],
+    "resumo": "No editor de treino e de dieta, \"Ver como o aluno\" agora monta as mesmas telas que o aluno vê no celular, na mesma ordem e com os mesmos textos. Nada é registrado na prévia.",
+    "corpo": "A prévia passou a usar as telas do próprio aluno.\n\n- Treino: a lista das divisões, o dia (com \"Começar treino\", equipamentos e outras datas) e cada exercício, com \"Próximo\" e \"Lista do dia\".\n- Dieta: a água de hoje, as orientações, a lista de compras e as refeições.\n- O que registra alguma coisa (marcar série, copo de água, descanso, concluir o treino) aparece desabilitado e diz por quê. Dá para andar entre as telas à vontade.",
+    "prs": []
+  },
+  {
     "id": "nov-2026-12-ajuda-e-termos",
     "data": "2026-12-11",
     "titulo": "Tutorial ao lado da tela e termos mais fáceis de ler",
