@@ -40,3 +40,7 @@ Deixar a tela de execução do exercício (`app/src/aluno/ExercicioAluno.tsx` e 
 - Verificação visual feita na Fase 2 (passos 7 e 8); o `emColunas` foi visto na Fase 1.
 - Recolher e reabrir uma série com etapas remonta o cartão: o que estava digitado e não gravado some ao desfazer uma etapa (a spec `exercicio-aluno` digita de novo). Limite aceito; se incomodar, subir o rascunho das etapas para a tela.
 - `auditoria-aluno.spec.ts` procurava um texto que já não existia desde 14/12 (quebra anterior a esta frente).
+
+### Títulos na execução (16/12/2026)
+
+O título da execução e da prévia mostra o nome inteiro. Se exceder duas linhas no tamanho normal, usa a variante de subtítulo, com quebra de palavras longas sem hifenizar. A troca é o ícone «Trocar exercício». As linhas compactas com corte têm uma ajuda para ver o nome inteiro. Duração e volume usam algarismos tabulares da fonte da interface.

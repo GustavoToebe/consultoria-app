@@ -406,6 +406,11 @@ public class AuthService {
                                 java.util.Optional<br.com.treinos.api.consultoria.Consultoria> contato, String modoDoEditor,
                                 boolean temSenha, EuResponse.SuporteResumo suporteResumo, EuResponse.BloqueioResumo bloqueio,
                                 boolean dadosCobrancaPendentes) {
+        var prazoTeste = Papel.TREINADOR.name().equals(usuario.papel()) && suporteResumo == null && codigos != null && codigos.contains("CONTA_LER")
+                ? plano.ultimoDiaDoTeste(consultoriaId).map(ultimoDia -> new EuResponse.PrazoTesteResumo(
+                        ultimoDia.plusDays(1).atStartOfDay(br.com.treinos.api.web.Fuso.BRASILIA).toInstant(),
+                        java.time.Instant.now())).orElse(null)
+                : null;
         return new EuResponse(usuario, marca, aluno, perfil, codigos, termosPendentes, Termos.VERSAO,
                 plano.funcionalidadesLiberadas(consultoriaId), pagamentos.habilitado(),
                 pagamentos.habilitado() && infinitePay.habilitado(), pagamentos.habilitado() && kiwify.habilitado(),
@@ -419,7 +424,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes);
+                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes, prazoTeste);
     }
 
     /**

@@ -87,7 +87,7 @@ describe('quando a ação aparece', () => {
 
   it('sem alternativas e com a opção ligada: o ícone e, na folha, só o do plano e "Trocar por outro exercício"', async () => {
     const t = await montar(SEM_ALTERNATIVA);
-    await t.tocar('Trocar Agachamento só hoje');
+    await t.tocar('Trocar exercício');
     expect(t.texto()).toContain('Do plano');
     expect(t.texto()).not.toContain('Alternativa');
     expect(t.comRotulo('Trocar por outro exercício').length).toBeGreaterThan(0);
@@ -95,12 +95,12 @@ describe('quando a ação aparece', () => {
 
   it('com alternativas: elas e, com a opção ligada, também "Trocar por outro exercício"; desligada, só elas', async () => {
     const ligada = await montar(COM_ALTERNATIVA);
-    await ligada.tocar('Trocar Agachamento só hoje');
+    await ligada.tocar('Trocar exercício');
     expect(ligada.texto()).toContain('Leg press');
     expect(ligada.comRotulo('Trocar por outro exercício').length).toBeGreaterThan(0);
     mockSessao.alunoTrocaLivre = false;
     const desligada = await montar(COM_ALTERNATIVA);
-    await desligada.tocar('Trocar Agachamento só hoje');
+    await desligada.tocar('Trocar exercício');
     expect(desligada.texto()).toContain('Leg press');
     expect(desligada.comRotulo('Trocar por outro exercício')).toHaveLength(0);
   });
@@ -112,7 +112,7 @@ describe('quando a ação aparece', () => {
 
   it('série marcada trava: a folha diz como destravar, sem opções nem busca', async () => {
     const t = await montar(SEM_ALTERNATIVA, { podeTrocar: false });
-    await t.tocar('Trocar Agachamento só hoje');
+    await t.tocar('Trocar exercício');
     expect(t.texto()).toContain('desmarque as séries feitas');
     expect(t.comRotulo('Trocar por outro exercício')).toHaveLength(0);
   });
@@ -120,7 +120,7 @@ describe('quando a ação aparece', () => {
   it('sem internet: "Trocar por outro exercício" fica desabilitado com o motivo; as alternativas seguem valendo', async () => {
     mockOnline = false;
     const t = await montar(COM_ALTERNATIVA);
-    await t.tocar('Trocar Agachamento só hoje');
+    await t.tocar('Trocar exercício');
     const botao = t.comRotulo('Trocar por outro exercício')[0]!;
     expect(botao.props.accessibilityState.disabled).toBe(true);
     expect(botao.props.accessibilityHint).toBe(TEXTO_BUSCA_SEM_CONEXAO);
@@ -132,7 +132,7 @@ describe('quando a ação aparece', () => {
     mockSessao.alunoTrocaLivre = false;
     const doDia = { ...SEM_ALTERNATIVA, exercicioId: 'remada', nome: 'Remada fictícia', videoUrl: null };
     const t = await montar(SEM_ALTERNATIVA, { doDia });
-    await t.tocar('Trocar Remada fictícia só hoje');
+    await t.tocar('Trocar exercício');
     expect(t.texto()).toContain('Remada fictícia');
     await t.tocar('Agachamento. Do plano');
     expect(t.aoEscolher).toHaveBeenCalledWith(null);
@@ -143,7 +143,7 @@ describe('quando a ação aparece', () => {
 describe('busca', () => {
   async function abrirBusca(principal = SEM_ALTERNATIVA) {
     const t = await montar(principal);
-    await t.tocar('Trocar Agachamento só hoje');
+    await t.tocar('Trocar exercício');
     await t.tocar('Trocar por outro exercício');
     return t;
   }
@@ -197,7 +197,7 @@ describe('busca', () => {
     expect(mockSessao.recarregarPerfil).toHaveBeenCalled();
     // Fechada e aberta de novo: as alternativas continuam, a troca livre não.
     await Renderer.act(async () => t.arvore.root.findByType(FolhaDeBuscaDeExercicio).props.aoFechar());
-    await t.tocar('Trocar Agachamento só hoje');
+    await t.tocar('Trocar exercício');
     expect(t.texto()).toContain('Leg press');
     expect(t.comRotulo('Trocar por outro exercício')).toHaveLength(0);
   });

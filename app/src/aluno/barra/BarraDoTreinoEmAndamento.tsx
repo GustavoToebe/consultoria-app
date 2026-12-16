@@ -1,3 +1,4 @@
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { ChevronUp, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -58,8 +59,9 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
           <Texto style={estilos.rotulo}>Treino</Texto>
           <Duracao versaoId={andamento.versaoId} sessaoUid={andamento.sessao.uid} data={andamento.data} hoje={dia.hoje} />
         </View>
-        <Texto variante="pequeno" numerico numberOfLines={1}>{detalhe}</Texto>
+        <Texto variante="pequeno" numerico numberOfLines={2}>{detalhe}</Texto>
       </Pressable>
+      {doDia && doDia.nome.length > 36 ? <DicaDeTexto rotulo="Ver nome completo do exercício em andamento" texto={doDia.nome} /> : null}
       <IconeBotao Icone={Trash2} rotulo="Descartar treino" cor={cores.perigo} aoTocar={() => setConfirmando(true)} />
       <PainelConfirmacao visivel={confirmando} titulo={PERGUNTA_DO_DESCARTE} mensagem={AVISO_DO_DESCARTE}
         rotuloConfirmar="Descartar treino" rotuloCancelar="Continuar treinando" perigo carregando={descartando}
@@ -83,7 +85,7 @@ function Duracao({ versaoId, sessaoUid, data, hoje }: { versaoId: string; sessao
   const segundos = useDuracaoAoVivo(versaoId, sessaoUid, data, hoje);
   if (segundos === null) return null;
   return (
-    <Texto numerico style={[estilos.duracao, { color: cores.texto }]} accessibilityLabel={`há ${duracaoFalada(segundos)}`}>
+    <Texto style={[estilos.duracao, { color: cores.texto }]} accessibilityLabel={`há ${duracaoFalada(segundos)}`}>
       {textoDaDuracaoAoVivo(segundos)}
     </Texto>
   );
@@ -109,6 +111,6 @@ const estilos = StyleSheet.create({
   miolo: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(1), gap: 2 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   rotulo: { fontFamily: fontes.semi, fontSize: 15 },
-  duracao: { fontFamily: fontes.monoSemi, fontSize: 15, fontVariant: ['tabular-nums'] },
+  duracao: { fontFamily: fontes.semi, fontSize: 15, fontVariant: ['tabular-nums'] },
   pulso: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -61,7 +61,10 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Teste grátis em curso (situação {@code TRIAL} em {@code direitos_locais}): o app mostra "Disponível depois de assinar um plano." na logo, na importação assistida e na IA, que a API recusa com 403 {@code RECURSO_FORA_DO_TESTE}. */
                          boolean emTeste,
                          /* Só para o treinador com {@code CONTA_LER} quando a consultoria entrou em teste antes dos dados de cobrança obrigatórios (V159): o app abre o modal bloqueante até o envio em {@code PUT /minha-conta/dados-cobranca}. */
-                         boolean dadosCobrancaPendentes) {
+                         boolean dadosCobrancaPendentes,
+                         PrazoTesteResumo prazoTeste) {
+
+    public record PrazoTesteResumo(java.time.Instant terminaEm, java.time.Instant servidorEm) { }
 
     public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
 

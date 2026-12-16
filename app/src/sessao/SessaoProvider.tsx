@@ -25,6 +25,7 @@ import * as rotas from '../api/rotas';
 import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, RespostaDeEntrada, Marca, UsuarioResumo, PerfilDaEquipe } from '../api/tipos';
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
+import { ancorarPrazoTeste, type RelogioDoTeste } from '../dominio/prazoTeste';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
 import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
 import { temFuncionalidade as conferirFuncionalidade } from '../dominio/funcionalidadesDoPlano';
@@ -107,6 +108,7 @@ interface ValorSessao {
   importacaoPorImagemHabilitada: boolean;
   /** Teste grátis em curso: logo, importação assistida e IA mostram "Disponível depois de assinar um plano." e ficam desabilitadas. */
   emTeste: boolean;
+  prazoTeste: RelogioDoTeste | null;
   /** Só para o treinador com CONTA_LER em teste sem dados de cobrança/contato (V159): abre o modal bloqueante. */
   dadosCobrancaPendentes: boolean;
   /** Envia os dados de cobrança/contato faltantes (`PUT /minha-conta/dados-cobranca`) e recarrega o perfil. */
@@ -248,6 +250,7 @@ function recarregarSeTrocouDeConta() {
 export function SessaoProvider({ children }: { children: ReactNode }) {
   const [situacao, setSituacao] = useState<Situacao>('carregando');
   const [perfil, setPerfil] = useState<Perfil | null>(null);
+  const [prazoTeste, setPrazoTeste] = useState<ValorSessao['prazoTeste']>(null);
   const [offline, setOffline] = useState(false);
   const limpezas = useRef(new Set<(usuarioId: string, motivo: MotivoDoEncerramento) => Promise<void>>());
   const perfilAtual = useRef<Perfil | null>(null);
@@ -263,7 +266,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     const atual=perfilAtual.current;if(!atual) return;
     const eu=await rotas.eu();
     const agora=perfilAtual.current;
-    if(!agora || agora.usuario.id!==eu.usuario.id) return;
+    if(agora !== atual || agora.usuario.id!==eu.usuario.id) return;
+    setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     const novo=perfilAtualizado(agora,perfilDoEu(eu));
     if(!novo) return;
     perfilAtual.current=novo;setPerfil(novo);
@@ -278,6 +282,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     await guardarSessao(resposta);
     const eu = await rotas.eu();
     const novo: Perfil = perfilDoEu(eu);
+    setPrazoTeste(ancorarPrazoTeste(eu.prazoTeste));
     perfilAtual.current=novo;
     recarga().marcar();
     definirUsuarioDaSessao(eu.usuario.id);
@@ -318,7 +323,9 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         // Mesmo se apagar falhar, a pessoa sai: manter a tela aberta com a sessão morta é pior.
         limparLogosEmMemoria();
         definirUsuarioDaSessao(null);
+        perfilAtual.current = null;
         setPerfil(null);
+        setPrazoTeste(null);
         setOffline(false);
         setSituacao('anonimo');
       }
@@ -612,6 +619,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       cardioIntervaladoHabilitado:perfil?.cardioIntervaladoHabilitado===true,
       importacaoPorImagemHabilitada:perfil?.importacaoPorImagemHabilitada===true,
       emTeste:perfil?.emTeste===true,
+      prazoTeste,
       dadosCobrancaPendentes:perfil?.dadosCobrancaPendentes===true,
       concluirDadosCobranca,
       whatsappDaConsultoria:perfil?.whatsappDaConsultoria??null,
@@ -687,7 +695,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca],
+    [situacao, perfil, prazoTeste, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

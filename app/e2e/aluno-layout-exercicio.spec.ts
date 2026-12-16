@@ -17,10 +17,11 @@ import { fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa } from './
 const CARGA = { modo: 'CARGA_TRABALHO' as const, percentualMin: null, percentualMax: null };
 
 /** Três exercícios; o do meio tem vídeo, explicação, exercício da biblioteca (Histórico) e seis séries com descanso. */
-function sessoes(comVideo: boolean): Sessao[] {
+function sessoes(comVideo: boolean, titulo = 'Remada curvada de teste'): Sessao[] {
   const s = sessaoFalsa('lay', 'Treino de layout', 1, 3);
   s.exercicios[1] = {
-    ...s.exercicios[1], uid: 'meio', exercicioId: 'ex-meio', nome: 'Remada curvada de teste',
+    ...s.exercicios[1], uid: 'meio', exercicioId: 'ex-meio', nome: titulo,
+    alternativas: [{ exercicioId: 'alternativa-ficticia', nome: 'Remada com halteres', videoUrl: null }],
     videoUrl: comVideo ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' : null, observacao: 'Tronco firme e cotovelos junto ao corpo.',
     series: Array.from({ length: 6 }, (_, i) => ({ uid: `meio-s${i + 1}`, tipo: 'WORKING', repsMin: 8, repsMax: 10, carga: CARGA, esforco: null, descansoSegundos: 90 })),
   };
@@ -62,7 +63,7 @@ async function abrir(page: Page, largura: number, opcoes: Opcoes = {}) {
     } catch { /* sem armazenamento */ }
   }, [ALUNO.id, tema, menuMinimizado] as const);
   await fixarHoje(page);
-  const base = await sessaoDeAlunoComTreino(page, sessoes(comVideo));
+  const base = await sessaoDeAlunoComTreino(page, sessoes(comVideo, exercicio === 'meio' ? titulo : undefined));
   const painel = (base['GET /aluno/painel'] as { corpo: PainelAluno }).corpo;
   const api = await simularApi(page, {
     ...base,
@@ -383,3 +384,35 @@ test.describe('sanfona das séries', () => {
     await expect(linhaFechada(page, 1)).toBeVisible();
   });
 });
+
+
+const NOMES_LONGOS = [
+  'Remada baixa sentada',
+  'Remada baixa sentada com pegada neutra e apoio no peito'.slice(0, 50),
+  'Remada baixa sentada com pegada neutra e apoio no peito na máquina articulada unilateral com pausa'.slice(0, 90),
+];
+
+for (const largura of [360, 390, 430]) {
+  for (const nome of NOMES_LONGOS) {
+    test(`exibe o título integral (${nome.length} caracteres) e ação de troca em ${largura}px`, async ({ page }) => {
+      await abrir(page, largura, { comVideo: false, titulo: nome, altura: 844 });
+      const titulo = page.getByRole('heading', { name: nome, exact: true });
+      await expect(titulo).toHaveText(nome);
+      const forma = await titulo.evaluate((elemento) => {
+        const css = getComputedStyle(elemento);
+        return { linhas: Math.round(elemento.getBoundingClientRect().height / Number.parseFloat(css.lineHeight)),
+          corte: css.textOverflow, sobra: elemento.scrollWidth - elemento.clientWidth };
+      });
+      expect(forma.linhas).toBeLessThanOrEqual(4);
+      expect(forma.corte).not.toBe('ellipsis');
+      expect(forma.sobra).toBeLessThanOrEqual(1);
+      expect(await semRolagemDeLado(page)).toBe(true);
+      const trocar = page.getByRole('button', { name: 'Trocar exercício', exact: true });
+      const alvo = await caixa(trocar);
+      expect(alvo.width).toBeGreaterThanOrEqual(44);
+      expect(alvo.height).toBeGreaterThanOrEqual(44);
+      await trocar.click();
+      await expect(page.getByRole('dialog', { name: 'Trocar só hoje' })).toBeVisible();
+    });
+  }
+}
