@@ -171,7 +171,7 @@ for (const largura of [360, 1280]) {
     // Saíram os botões de cobrir por tipo e a detecção: um botão só.
     await expect(folha.getByRole('button', { name: 'Cobrir rosto' })).toHaveCount(0);
     await expect(folha.getByRole('button', { name: 'Cobrir partes íntimas' })).toHaveCount(0);
-    await expect(folha.getByText('A tarja é pintada na foto aqui no aparelho. O que fica embaixo não é enviado.')).toBeVisible();
+    await expect(folha.getByText('A tarja é pintada aqui no aparelho e não é enviada.')).toBeVisible();
     const desfazerBotao = folha.getByRole('button', { name: 'Desfazer a última mudança da tarja' });
     await expect(desfazerBotao).toBeDisabled();
 

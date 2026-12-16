@@ -1,3 +1,4 @@
+import { BotaoProximoDoExercicio, TituloDoExercicio } from '../../aluno/TituloDoExercicio';
 import { ArrowLeft, ArrowRight, Eye, FileDown, List, Play } from 'lucide-react-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -254,7 +255,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
     const conclusao = { versaoId: treino.versaoId, sessao, data, hoje, metodologia, feita: NADA_FEITO };
     return (
       <FolhaDaPrevia aoFechar={aoFechar} rodape={proximo ? (
-        <Botao rotulo={`Próximo: ${proximo.nome} ›`} rotuloAcessivel={`Próximo: ${proximo.nome}`} tipo="secundario" cheio aoTocar={() => ir(sessao.uid, proximo.uid)} />
+        <BotaoProximoDoExercicio nome={proximo.nome} rotulo="Próximo" aoTocar={() => ir(sessao.uid, proximo.uid)} />
       ) : undefined}>
         <Entrada chave={`exercicio-${exercicio.uid}`}>
           {/* Encosta nas bordas da folha (no PC, nas laterais da moldura do celular), como o topo fixo do aluno nas da tela. */}
@@ -263,7 +264,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
               atual={posicao} versaoId={treino.versaoId} sessao={sessao} data={data} hoje={hoje} registroDe={SEM_REGISTRO} />
           </View>
           <View style={estilos.nome}>
-            <Texto variante="titulo" nivel={2} numberOfLines={2}>{exercicio.nome}</Texto>
+            <TituloDoExercicio nome={exercicio.nome} nivel={2} />
             {data !== hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
           </View>
           {noGrupo ? (

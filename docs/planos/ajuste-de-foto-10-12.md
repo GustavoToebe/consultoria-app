@@ -41,3 +41,7 @@ Conclusão: nenhum módulo nativo novo, nenhum pacote novo; vai por OTA (o finge
 ## O que ficou para trás
 - Pinça e arrasto no aparelho (Android/iOS) não conferidos: o e2e roda na web (botões, roda e teclado).
 - Sem capturas (dispensadas no pedido): quebra de linha e rolagem do "Ajustar foto" em 390 px e o contraste nos temas só foram vistos pelo e2e, não a olho.
+
+### Palco no celular (16/12/2026)
+
+O palco ocupa o espaço entre cabeçalho, ferramentas e ações. A foto cabe inteira e fica centralizada. A edição também ocupa a janela em paisagem baixa, usa a última medição válida enquanto a janela gira e recalcula a posição da foto e das tarjas quando o novo espaço é medido. A nota da tarja diz «A tarja é pintada aqui no aparelho e não é enviada.».

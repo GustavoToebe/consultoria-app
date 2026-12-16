@@ -1,3 +1,4 @@
+import { NomeCompactoDoExercicio } from '../TituloDoExercicio';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -106,7 +107,7 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodolo
             const series = seriesDoRegistro(e.series.map((s) => ({ ...s, tipo: nomeDaSerieNoHistorico(s, metodologia) })), unidade);
             return (
               <View key={e.exercicioUid} style={estilos.exercicio}>
-                <Texto numerico numberOfLines={2} style={estilos.forte}>{e.nome}</Texto>
+                <NomeCompactoDoExercicio nome={e.nome} forte />
                 {series.length ? series.map((s, i) => <Texto key={i} numerico variante="suave">{s}</Texto>) : <Texto variante="suave">—</Texto>}
               </View>
             );

@@ -118,6 +118,7 @@ export interface EuResponse {
   importacaoPorImagemHabilitada?: boolean;
   /** Teste grátis em curso (situação TRIAL da consultoria): logo, importação assistida e IA ficam para depois da assinatura (403 `RECURSO_FORA_DO_TESTE`). Ausente = não está em teste. */
   emTeste?: boolean;
+  prazoTeste?: { terminaEm: string; servidorEm: string };
   /** Só para o treinador com CONTA_LER quando a consultoria entrou em teste antes do cadastro com dados de cobrança obrigatórios (V159). */
   dadosCobrancaPendentes?: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos (DDD + número, sem 55); ausente = sem número, sem "Falar com o treinador". */

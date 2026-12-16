@@ -58,7 +58,7 @@ const PASSOS_DA_TARJA: readonly { Icone: LucideIcon; nome: string; efeito: strin
   { Icone: Plus, nome: 'Aumentar a tarja', efeito: 'maior', passo: (t) => escalarTarja(t, FATOR_DO_TAMANHO) },
 ];
 const INSTRUCOES_DA_TARJA = 'Setas movem a tarja, com Shift andam mais; mais e menos mudam o tamanho; Delete remove; Ctrl+Z desfaz.';
-export const TEXTO_DA_TARJA = 'A tarja é pintada na foto aqui no aparelho. O que fica embaixo não é enviado.';
+export const TEXTO_DA_TARJA = 'A tarja é pintada aqui no aparelho e não é enviada.';
 
 // shortcut: a dica do gesto vale uma vez por abertura do app (flag do módulo), não fica guardada no aparelho; guardar nas
 // preferências se o Gustavo quiser que ela não volte depois de reabrir o app.
@@ -98,7 +98,8 @@ export function FolhaAjustarFoto(props: Props) {
 function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: Props & { foto: FotoEmAjuste }) {
   const { cores } = useTema();
   const { width, height } = useWindowDimensions();
-  const celular = width < LARGURA_MENU_LATERAL;
+  const janelaBaixa = height < 500;
+  const preencheJanela = width < LARGURA_MENU_LATERAL || janelaBaixa;
   const instrucoesId = useId();
   const instrucoesDaTarjaId = useId();
   const guias = useGuiasDoGesto();
@@ -118,7 +119,7 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
   const efetivo = g ? limitarAjuste(ajuste, g) : ajustePadrao();
   const quadro = g?.quadro ?? { largura: PROPORCAO_INICIAL, altura: 1 };
   // Celular: o palco estica (`flex: 1`) e a foto cabe no que ele mede. PC: altura pela janela, como antes.
-  const alturaDoPalco = celular ? palco.altura : Math.max(ALTURA_MINIMA, Math.round(height * 0.9) - FOLGA_DA_FOLHA);
+  const alturaDoPalco = preencheJanela ? palco.altura : Math.max(ALTURA_MINIMA, Math.round(height * 0.9) - FOLGA_DA_FOLHA);
   const escala = palco.largura > 0 && alturaDoPalco > 0 ? Math.min(palco.largura / quadro.largura, alturaDoPalco / quadro.altura) : 0;
   const caixa = { width: Math.max(1, Math.floor(quadro.largura * escala)), height: Math.max(1, Math.floor(quadro.altura * escala)) };
   const motivo = falhou ? 'A foto não carregou.' : !tamanho ? 'A foto ainda está carregando.' : undefined;
@@ -199,26 +200,31 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
 
   const dicaDoGesto = cobrindo
     ? 'Arraste na foto para desenhar uma tarja'
-    : Platform.OS === 'web' && !celular ? 'Arraste para enquadrar · roda do mouse aproxima' : 'Arraste para enquadrar · pinça para aproximar';
+    : Platform.OS === 'web' && !preencheJanela ? 'Arraste para enquadrar · roda do mouse aproxima' : 'Arraste para enquadrar · pinça para aproximar';
   const aguarde = 'Aguarde a foto ficar pronta.';
   const usar = (
-    <Botao rotulo="Usar foto" carregando={ocupado} cheio={celular || undefined}
+    <Botao rotulo="Usar foto" carregando={ocupado} cheio={preencheJanela || undefined}
       desabilitado={tarjas.length > 0 && !tamanho} motivo="A foto precisa carregar para a tarja ser aplicada."
       aoTocar={() => aoUsar(tamanho, efetivo, tarjas.length ? { tarjas, pintar: pintor.pintar } : null)} />
   );
   const trocar = foto.podeTrocar
-    ? <Botao rotulo="Trocar foto" tipo="secundario" cheio={celular || undefined} desabilitado={ocupado} motivo={aguarde} aoTocar={aoTrocar} />
+    ? <Botao rotulo="Trocar foto" tipo="secundario" cheio={preencheJanela || undefined} desabilitado={ocupado} motivo={aguarde} aoTocar={aoTrocar} />
     : null;
 
   return (
-    <Folha visivel titulo="Ajustar foto" telaCheiaNoCelular corpoQuePreenche aoFechar={() => { if (!ocupado) aoFechar(); }}
-      rodape={celular
+    <Folha visivel titulo="Ajustar foto" telaCheiaNoCelular telaCheiaNaJanela={janelaBaixa} corpoQuePreenche aoFechar={() => { if (!ocupado) aoFechar(); }}
+      rodape={preencheJanela
         // As duas ações lado a lado também no celular (o rodapé empilharia).
         ? <View style={estilos.rodape}>{trocar ? <View style={estilos.metade}>{trocar}</View> : null}<View style={estilos.metade}>{usar}</View></View>
         : <>{trocar}{usar}</>}>
-      <View style={[estilos.corpo, celular && estilos.preenche]} aria-busy={ocupado || undefined}>
-        <View testID="palco-da-foto" style={[estilos.palco, celular ? estilos.preenche : { height: alturaDoPalco }]}
-          onLayout={(e) => setPalco({ largura: Math.floor(e.nativeEvent.layout.width), altura: Math.floor(e.nativeEvent.layout.height) })}>
+      <View style={[estilos.corpo, preencheJanela && estilos.preenche]} aria-busy={ocupado || undefined}>
+        <View testID="palco-da-foto" style={[estilos.palco, preencheJanela ? estilos.preenche : { height: alturaDoPalco }]}
+          onLayout={({ nativeEvent: { layout } }) => {
+            const largura = Math.floor(layout.width);
+            const altura = Math.floor(layout.height);
+            if (largura > 0 && altura > 0) setPalco((anterior) =>
+              anterior.largura === largura && anterior.altura === altura ? anterior : { largura, altura });
+          }}>
           {escala > 0 ? (
             // Fundo escuro fixo, sem borda em volta da foto (só a tarja selecionada tem contorno).
             <View testID="moldura-da-foto" style={[estilos.moldura, { ...caixa, backgroundColor: ESCURO.fundo }]}>
@@ -290,8 +296,8 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
             </View>
           )}
           <View style={estilos.linha}>
-            <Ferramenta Icone={RotateCcw} rotulo="Girar" nome="Girar à esquerda" motivo={motivo} aoTocar={() => girar('esquerda')} />
-            <Ferramenta Icone={RotateCw} rotulo="Girar" nome="Girar à direita" motivo={motivo} aoTocar={() => girar('direita')} />
+            <Ferramenta Icone={RotateCcw} rotulo="Esquerda" nome="Girar à esquerda" motivo={motivo} aoTocar={() => girar('esquerda')} />
+            <Ferramenta Icone={RotateCw} rotulo="Direita" nome="Girar à direita" motivo={motivo} aoTocar={() => girar('direita')} />
             <Ferramenta Icone={RefreshCcw} rotulo="Restaurar" nome="Restaurar enquadramento" comDica
               motivo={motivo ?? (ehPadrao(efetivo) ? MOTIVO_JA_ORIGINAL : undefined)} aoTocar={() => mudar(ajustePadrao(), 'Enquadramento restaurado')} />
             <Ferramenta Icone={EyeOff} rotulo="Cobrir área" nome="Cobrir área" testID="cobrir-area" ligada={cobrindo}
@@ -301,7 +307,7 @@ function Conteudo({ foto, rotulo, ocupado, erro, aoUsar, aoTrocar, aoFechar }: P
           </View>
           <View style={estilos.linhaDaTarja}>
             <ShieldCheck size={16} color={cores.textoSuave} strokeWidth={2} aria-hidden />
-            <Texto variante="pequeno" cor="suave" style={estilos.flexivel}>{TEXTO_DA_TARJA}</Texto>
+            <Texto variante="pequeno" cor="suave" style={estilos.flexivel} numberOfLines={2}>{TEXTO_DA_TARJA}</Texto>
           </View>
         </View>
         {pintor.elemento}
@@ -340,20 +346,20 @@ function Ferramenta({ Icone, rotulo, nome, motivo, ligada, comDica, testID, aoTo
 }
 
 const estilos = StyleSheet.create({
-  corpo: { gap: espaco(1.5) },
-  preenche: { flex: 1 },
-  palco: { alignItems: 'center', justifyContent: 'center', minHeight: ALTURA_MINIMA },
-  moldura: { position: 'relative', overflow: 'hidden' },
+  corpo: { gap: espaco(1) },
+  preenche: { flex: 1, minHeight: 0 },
+  palco: { alignItems: 'center', justifyContent: 'center' },
+  moldura: { position: 'relative', overflow: 'hidden', maxWidth: '100%', maxHeight: '100%' },
   lugarDaDica: { position: 'absolute', left: 0, right: 0, bottom: espaco(1), alignItems: 'center', paddingHorizontal: espaco(1) },
   // Pílula escura fixa sobre a foto (como a prévia do vídeo): legível em foto clara e escura, em qualquer tema.
   dica: { backgroundColor: ESCURO.fundo, borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), maxWidth: '100%' },
   textoDaDica: { color: ESCURO.texto, textAlign: 'center' },
-  ferramentas: { gap: espaco(1) },
+  ferramentas: { gap: espaco(0.5) },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: ALVO_TOQUE },
   linhaDaTarja: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1) },
   flexivel: { flex: 1, minWidth: 0 },
   centro: { alignItems: 'center' },
-  ferramenta: { minHeight: 52, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: espaco(0.5) },
+  ferramenta: { minHeight: ALVO_TOQUE, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: espaco(0.5) },
   rotuloDaFerramenta: { fontFamily: fontes.medio, fontSize: 12, lineHeight: 15, textAlign: 'center' },
   rodape: { flexDirection: 'row', gap: espaco(1), alignSelf: 'stretch' },
   metade: { flex: 1 },

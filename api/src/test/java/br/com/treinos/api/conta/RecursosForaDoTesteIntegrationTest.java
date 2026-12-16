@@ -131,9 +131,41 @@ class RecursosForaDoTesteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void prazoDoTesteUsaMeiaNoiteDeBrasiliaEOEscopoDeConta() throws Exception {
+        direitos("TRIAL");
+        Instant antes = Instant.now();
+        var prazo = api.get("/eu", admin, 200).path("prazoTeste");
+        var fim = LocalDate.now(Fuso.BRASILIA).plusDays(4).atStartOfDay(Fuso.BRASILIA).toInstant();
+        assertThat(Instant.parse(prazo.path("terminaEm").asString())).isEqualTo(fim);
+        assertThat(Instant.parse(prazo.path("servidorEm").asString())).isBetween(antes, Instant.now());
+
+        var aluno = api.convidarEEntrar(admin, api.criarAluno(admin, "Aluno fictício"));
+        assertThat(api.get("/eu", aluno, 200).has("prazoTeste")).isFalse();
+        assertThat(api.get("/eu", membroComPermissao("ALUNO_LER"), 200).has("prazoTeste")).isFalse();
+        assertThat(api.get("/eu", membroComPermissao("CONTA_LER"), 200).has("prazoTeste")).isTrue();
+
+        var fora = LocalDate.now(Fuso.BRASILIA).minusDays(1);
+        contas.gravarDireitos(new DireitosLocais(consultoria, null, 2, "BLOQUEADA", false, "TESTE_ENCERRADO",
+                fora, "TESTE", "Teste", Map.of(), List.of(), Instant.now()));
+        var encerrado = api.get("/eu", admin, 200).path("prazoTeste");
+        assertThat(Instant.parse(encerrado.path("terminaEm").asString()))
+                .isEqualTo(fora.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant());
+    }
+
+    private JsonNode membroComPermissao(String permissao) throws Exception {
+        var perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + permissao, "permissoes", List.of(permissao)), 200);
+        var convite = api.post("/usuarios/convites", admin, Map.of("nome", "Membro fictício",
+                "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil.path("id").asString()), 200);
+        return api.post("/publico/convites-equipe/aceitar", null,
+                Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    @Test
     void ativaLiberaTudo() throws Exception {
         direitos("ATIVA");
-        assertThat(api.get("/eu", admin, 200).path("emTeste").asBoolean()).isFalse();
+        var eu = api.get("/eu", admin, 200);
+        assertThat(eu.path("emTeste").asBoolean()).isFalse();
+        assertThat(eu.has("prazoTeste")).isFalse();
         enviarLogo(200);
         String sessao = api.post(SESSOES, admin, null, 200).path("id").asString();
         api.post(SESSOES + "/" + sessao + "/textos", admin, Map.of("titulo", "Texto", "conteudo", "Treino A\n1. Supino reto - 4x10"), 200);

@@ -92,7 +92,7 @@ export interface ItemMenu {
  * grupos no trilho do tablet. Com `sempreInferior` (aluno) a
  * barra inferior vale em qualquer largura e, no PC, fica na mesma coluna do conteúdo (`larguraInferior`).
  */
-export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, conteudo, busca, conta, semInferior = false }: {
+export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, rodapeLateral, conteudo, busca, conta, semInferior = false }: {
   itens: ItemMenu[];
   /**
    * Esconde a barra inferior (o aluno na execução do treino, 30/11): ela desliza para baixo e a tela fica com a altura
@@ -104,6 +104,8 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
   /** Largura máxima da barra inferior no PC (a coluna do aluno, 720); sem isto ocupa a janela toda. */
   larguraInferior?: number;
   rodape?: ReactNode;
+  /** Rodapé em fluxo abaixo do conteúdo quando há menu lateral. */
+  rodapeLateral?: ReactNode;
   conteudo?: ReactNode;
   /** Abre a busca global, logo abaixo da identidade; só no menu lateral. */
   busca?: ReactNode;
@@ -268,6 +270,7 @@ export function Navegacao({ itens, sempreInferior, larguraInferior, rodape, cont
             {conteudo??<Slot />}
           </View>
         </ProvedorDoFundoDaArea>
+        {lateral ? rodapeLateral : null}
       </View>
       {lateral ? null : (
         // Só o aluno (com o provedor de `ui/BarraAoRolar`) põe o bloco por cima do conteúdo e o esconde ao rolar; sem ele, em fluxo.

@@ -162,6 +162,14 @@ public class PlanoDaConsultoria {
         return consultoria != null && contas.direitos(consultoria).filter(d -> "TRIAL".equals(d.situacao())).isPresent();
     }
 
+    public Optional<java.time.LocalDate> ultimoDiaDoTeste(UUID consultoria) {
+        return contas.direitos(consultoria)
+                .filter(d -> "TESTE".equals(d.planoCodigo())
+                        && ("TRIAL".equals(d.situacao()) || ("BLOQUEADA".equals(d.situacao())
+                        && "TESTE_ENCERRADO".equals(d.motivoBloqueio()))))
+                .map(DireitosLocais::vigenteAte);
+    }
+
     /** 403 {@code RECURSO_FORA_DO_TESTE} no teste grátis ({@link IndisponivelNoTeste}), antes de qualquer efeito. */
     public void exigirForaDoTeste() {
         if (emTeste(TenantContext.get())) {

@@ -40,7 +40,7 @@ async function abrir(page: Page, comAlternativa = true, trocaLivre = true) {
   });
 }
 
-const botaoTrocar = (page: Page) => page.getByRole('button', { name: /^Trocar .* só hoje$/ });
+const botaoTrocar = (page: Page) => page.getByRole('button', { name: "Trocar exercício", exact: true });
 const folha = (page: Page) => page.getByRole('dialog', { name: 'Trocar só hoje' });
 const peso = (page: Page, n: number) => page.getByRole('textbox', { name: `Carga da série ${n}, em quilos`, exact: true });
 const reps = (page: Page, n: number) => page.getByRole('textbox', { name: `Repetições da série ${n}`, exact: true });

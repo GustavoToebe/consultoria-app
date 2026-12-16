@@ -1,3 +1,4 @@
+import { BotaoProximoDoExercicio, TituloDoExercicio } from '../../../../aluno/TituloDoExercicio';
 import { AvisoDeRecorde, type RecordeParaAvisar } from '../../../../aluno/AvisoDeRecorde';
 import { CabecalhoDoGrupo } from '../../../../aluno/CabecalhoDoGrupo';
 import { DescansoManual } from '../../../../aluno/DescansoManual';
@@ -188,13 +189,8 @@ export default function ExercicioDaSessao() {
   // "Próximo: <exercício>" enquanto faltam séries; com todas feitas vira o principal, "Próximo exercício: <nome>". Com o
   // treino inteiro marcado (B5) o principal é o "Revisar e concluir" do fim da tela e o "Próximo" continua secundário.
   const botaoDoProximo = proximo ? (
-    <Botao
-      rotulo={`${completo ? 'Próximo exercício' : 'Próximo'}: ${nomeDe(proximo)} ›`}
-      rotuloAcessivel={`${completo ? 'Próximo exercício' : 'Próximo'}: ${nomeDe(proximo)}`}
-      tipo={completo && !emDestaque ? 'primario' : 'secundario'}
-      cheio
-      aoTocar={() => ir(proximo.uid)}
-    />
+    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'}
+      primeiro={completo && !emDestaque} aoTocar={() => ir(proximo.uid)} />
   ) : null;
   const botaoDoAnterior = anterior ? (
     <Botao rotulo="Anterior" rotuloAcessivel={`Anterior: ${nomeDe(anterior)}`} Icone={ArrowLeft} tipo="secundario" aoTocar={() => ir(anterior.uid)} />
@@ -222,7 +218,7 @@ export default function ExercicioDaSessao() {
     <>
       <View style={estilos.nome}>
         <View style={estilos.nomeTexto}>
-          <Texto variante="titulo" nivel={1} numberOfLines={2}>{e.nome}</Texto>
+          <TituloDoExercicio nome={e.nome} />
           {trocado ? <Texto numerico variante="suave">{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
           {data !== dia.hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
         </View>
