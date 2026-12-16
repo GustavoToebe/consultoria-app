@@ -90,6 +90,8 @@ public class AlunoAppService {
         TreinoAtual treino = treinos.versaoAtiva(alunoId).map(AlunoAppService::treinoDe).orElse(null);
         Map<UUID, UltimaCarga> ultimas = treino == null ? Map.of()
                 : historico.ultimasCargas(alunoId, exerciciosDaBiblioteca(treino.conteudo()));
+        Map<UUID, UltimaCarga> ultimasLivres = treino == null ? Map.of()
+                : historico.ultimasCargasPorUid(alunoId, exerciciosLivres(treino.conteudo()));
         ConfiguracaoConsultoria config = treino != null && treino.conteudo().metodologia() != null
                 ? treino.conteudo().metodologia().configuracao() : ConfiguracaoConsultoria.padrao();
         // Recordes pessoais (Engajamento 0.2): só com a chave ligada e um treino publicado; desligada, o pacote não os traz.
@@ -102,7 +104,9 @@ public class AlunoAppService {
         SeriesAnterioresService.AnterioresDoPacote ultimaVez = comRetorno
                 ? anteriores.doPacote(alunoId, exerciciosDaBiblioteca(treino.conteudo()), indicesLidos) : null;
         return new PainelAluno(marcas.marca(eu.consultoriaId()), new AlunoNome(aluno.getNome()), treino, ultimas,
-                new ConfiguracaoAluno(config.arredondamentoKg(), config.tipoTrabalho(), config.instrucoesTreino()), Instant.now(),
+                ultimasLivres,
+                new ConfiguracaoAluno(config.arredondamentoKg(), config.tipoTrabalho(), config.instrucoesTreino(),
+                        config.regraDeProgressaoEfetiva()), Instant.now(),
                 semNome(atualizacoes.atualDoAluno(alunoId)), melhores, ultimaVez);
     }
 
@@ -208,6 +212,15 @@ public class AlunoAppService {
      * Ids da biblioteca do plano: os exercícios e as alternativas deles (troca "só hoje"). Alimenta as últimas cargas, os
      * recordes, o "Anterior" e as demonstrações do aluno, que contam no exercício que ele de fato fez.
      */
+    /** Uids dos exercícios livres (sem exercício da biblioteca) do treino. */
+    static Set<UUID> exerciciosLivres(ConteudoTreino conteudo) {
+        return conteudo.todasAsSessoes().stream()
+                .flatMap(s -> s.exerciciosOuVazio().stream())
+                .filter(e -> e.exercicioId() == null && e.uid() != null)
+                .map(ConteudoTreino.ExercicioPlano::uid)
+                .collect(Collectors.toSet());
+    }
+
     public static Set<UUID> exerciciosDaBiblioteca(ConteudoTreino conteudo) {
         return conteudo.todasAsSessoes().stream()
                 .flatMap(s -> s.exerciciosOuVazio().stream())

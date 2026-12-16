@@ -73,6 +73,15 @@ public interface ExecucaoSerieRepository extends JpaRepository<ExecucaoSerie, UU
             + "and e.serieTrabalho = true and e.carga is not null group by e.exercicioId")
     List<UltimaVez> ultimaDataDeTrabalho(UUID alunoId, Collection<UUID> exercicioIds);
 
+    /** Mesma regra, para exercício livre (fora da biblioteca): a chave é o {@code exercicioUid} do plano (vai em {@code UltimaVez.exercicioId}). */
+    @Query("select new br.com.treinos.api.execucao.ExecucaoSerieRepository$UltimaVez(e.exercicioUid, max(e.data)) "
+            + "from ExecucaoSerie e where e.alunoId = :alunoId and e.exercicioUid in :exercicioUids "
+            + "and e.serieTrabalho = true and e.carga is not null group by e.exercicioUid")
+    List<UltimaVez> ultimaDataDeTrabalhoPorUid(UUID alunoId, Collection<UUID> exercicioUids);
+
+    List<ExecucaoSerie> findByAlunoIdAndExercicioUidInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
+            UUID alunoId, Collection<UUID> exercicioUids, Collection<LocalDate> datas);
+
     /** As séries de trabalho com carga desses exercícios nessas datas (quem chama casa exercício e data). */
     List<ExecucaoSerie> findByAlunoIdAndExercicioIdInAndSerieTrabalhoTrueAndCargaNotNullAndDataIn(
             UUID alunoId, Collection<UUID> exercicioIds, Collection<LocalDate> datas);

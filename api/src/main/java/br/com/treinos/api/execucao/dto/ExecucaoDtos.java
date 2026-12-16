@@ -189,7 +189,12 @@ public final class ExecucaoDtos {
                               Instant publicadoEm, ConteudoTreino conteudo) {
     }
 
-    public record ConfiguracaoAluno(BigDecimal arredondamentoKg, String tipoTrabalho, String instrucoesTreino) {
+    public record ConfiguracaoAluno(BigDecimal arredondamentoKg, String tipoTrabalho, String instrucoesTreino,
+                                    br.com.treinos.api.consultoria.ConfiguracaoConsultoria.RegraDeProgressao regraDeProgressao) {
+        public ConfiguracaoAluno(BigDecimal arredondamentoKg, String tipoTrabalho, String instrucoesTreino) {
+            this(arredondamentoKg, tipoTrabalho, instrucoesTreino,
+                    br.com.treinos.api.consultoria.ConfiguracaoConsultoria.RegraDeProgressao.ATINGIR_TOPO);
+        }
     }
 
     public record AlunoNome(String nome) {
@@ -201,7 +206,8 @@ public final class ExecucaoDtos {
      * desligada, os campos nem vão no JSON.
      */
     public record PainelAluno(MarcaPublica marca, AlunoNome aluno, TreinoAtual treino,
-                              Map<UUID, UltimaCarga> ultimasCargas, ConfiguracaoAluno configuracao, Instant geradoEm,
+                              Map<UUID, UltimaCarga> ultimasCargas, Map<UUID, UltimaCarga> ultimasCargasLivres,
+                              ConfiguracaoAluno configuracao, Instant geradoEm,
                               br.com.treinos.api.atualizacoes.AtualizacaoService.Detalhe atualizacao,
                               @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
                               br.com.treinos.api.recordes.RecordesService.RecordesDoPacote recordes,
