@@ -33,6 +33,7 @@ public record ConfiguracaoConsultoria(
         BigDecimal arredondamentoKg,
         String instrucoesTreino,
         String rodapePdf,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
         RegraDeProgressao regraDeProgressao
 ) {
 
@@ -66,7 +67,9 @@ public record ConfiguracaoConsultoria(
      */
     public record TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                               Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais,
-                              String explicacao, Boolean somenteGuia) {
+                              String explicacao,
+                              @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                              Boolean somenteGuia) {
 
         public TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                            Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais, String explicacao) {
