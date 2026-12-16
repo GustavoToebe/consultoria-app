@@ -29,6 +29,8 @@ export interface PerfilDaSessao {
   regrasAtencaoHabilitada?: boolean;
   cardioIntervaladoHabilitado?: boolean;
   importacaoPorImagemHabilitada?: boolean;
+  /** Teste grátis em curso (`GET /eu` `emTeste`): logo, importação assistida e IA mostram o aviso e ficam desabilitadas. */
+  emTeste?: boolean;
   /** Só do aluno (dígitos, sem 55); ausente = a consultoria não tem número. */
   whatsappDaConsultoria?: string;
   emailDaConsultoria?: string | null;
@@ -81,6 +83,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     regrasAtencaoHabilitada: eu.regrasAtencaoHabilitada,
     cardioIntervaladoHabilitado: eu.cardioIntervaladoHabilitado,
     importacaoPorImagemHabilitada: eu.importacaoPorImagemHabilitada,
+    emTeste: eu.emTeste === true,
     whatsappDaConsultoria: eu.whatsappDaConsultoria,
     emailDaConsultoria: eu.emailDaConsultoria,
     redesSociaisDaConsultoria: eu.redesSociaisDaConsultoria,

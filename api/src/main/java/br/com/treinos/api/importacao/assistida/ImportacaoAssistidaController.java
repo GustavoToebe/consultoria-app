@@ -1,6 +1,7 @@
 package br.com.treinos.api.importacao.assistida;
 
 import br.com.treinos.api.auth.LimiteTentativas;
+import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AdicionarTextoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ApelidoDto;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ArquivoResumo;
@@ -41,6 +42,8 @@ import java.util.UUID;
  * Controller REST para a importação assistida por IA (lote misto PDF, DOCX, planilhas e texto). Atrás da chave da
  * migração assistida ({@link ExigeMigracaoAssistida}); toda rota que grava ou processa passa pelo limite de tentativas
  * (fora da transação, a recusa também conta). As permissões finas (sensível, treino, dieta, pasta, modelo) são do serviço.
+ * No teste grátis ({@link IndisponivelNoTeste}) fecham as rotas que criam, enviam, leem (IA ou regras, inclusive o "Trazer dieta
+ * de PDF" do editor, {@code /ler-dieta}) e gravam; listar, abrir, baixar o arquivo, cancelar e o dicionário seguem livres.
  */
 @ExigeMigracaoAssistida
 @RestController
@@ -69,6 +72,7 @@ public class ImportacaoAssistidaController {
     }
 
     /** Sem corpo: um corpo enviado (o antigo {@code objetivo}) é ignorado. */
+    @IndisponivelNoTeste
     @PostMapping("/sessoes")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe criarSessao(@AuthenticationPrincipal UsuarioAutenticado eu) {
@@ -76,6 +80,7 @@ public class ImportacaoAssistidaController {
         return service.criarSessao(eu.usuarioId());
     }
 
+    @IndisponivelNoTeste
     @PostMapping(value = "/sessoes/{id}/arquivos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public ArquivoResumo adicionarArquivo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -85,6 +90,7 @@ public class ImportacaoAssistidaController {
     }
 
     /** Dieta de um PDF de formato conhecido direto para o editor do aluno: sem sessão, sem guardar o arquivo, sem IA. */
+    @IndisponivelNoTeste
     @PostMapping(value = "/ler-dieta", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('PERM_DIETA_ALTERAR')")
     public ResponseEntity<DietaLidaDoPdf> lerDieta(@AuthenticationPrincipal UsuarioAutenticado eu,
@@ -93,6 +99,7 @@ public class ImportacaoAssistidaController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.lerDietaDePdf(arquivo));
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/textos")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public ArquivoResumo adicionarTexto(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -101,6 +108,7 @@ public class ImportacaoAssistidaController {
         return service.adicionarTexto(id, req.titulo(), req.conteudo());
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/processar")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public ResponseEntity<SessaoDetalhe> processar(@AuthenticationPrincipal UsuarioAutenticado eu,
@@ -143,6 +151,7 @@ public class ImportacaoAssistidaController {
         return service.cancelarSessao(id);
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/respostas")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe responderDuvida(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -151,6 +160,7 @@ public class ImportacaoAssistidaController {
         return service.responderDuvida(id, req);
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/respostas/sugestoes")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe aceitarSugestoes(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -159,6 +169,7 @@ public class ImportacaoAssistidaController {
         return service.aceitarSugestoes(id, req.revisaoEsperada());
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/respostas/{decisaoId}/revogar")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe revogarDecisao(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -167,6 +178,7 @@ public class ImportacaoAssistidaController {
         return service.revogarDecisao(id, decisaoId, req.revisaoEsperada());
     }
 
+    @IndisponivelNoTeste
     @PutMapping("/sessoes/{id}/grupos/{grupoId}")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe atualizarGrupo(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -176,6 +188,7 @@ public class ImportacaoAssistidaController {
         return service.atualizarGrupo(id, grupoId, req);
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/grupos/{grupoId}/juntar")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public SessaoDetalhe juntarGrupos(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID id,
@@ -184,6 +197,7 @@ public class ImportacaoAssistidaController {
         return service.juntarGrupos(id, grupoId, req.outros());
     }
 
+    @IndisponivelNoTeste
     @PostMapping("/sessoes/{id}/confirmar")
     @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
     public ConfirmacaoResultado confirmar(@AuthenticationPrincipal UsuarioAutenticado eu,

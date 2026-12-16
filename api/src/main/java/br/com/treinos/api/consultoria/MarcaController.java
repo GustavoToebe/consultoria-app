@@ -3,6 +3,7 @@ package br.com.treinos.api.consultoria;
 import br.com.treinos.api.consultoria.MarcaService.ConsultoriaResponse;
 import br.com.treinos.api.consultoria.MarcaService.MarcaRequest;
 import br.com.treinos.api.conta.ExigeFuncionalidade;
+import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.conta.RecursosDoApp;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.plataforma.comum.web.BadRequestException;
@@ -56,6 +57,8 @@ public class MarcaController {
         return marcas.alterarDocumentosPdf(eu.consultoriaId(), request);
     }
 
+    // Enviar ou trocar a logo fica para depois da assinatura; remover (DELETE) segue livre no teste.
+    @IndisponivelNoTeste
     @PreAuthorize("hasAuthority('PERM_MARCA_ALTERAR')")
     @PutMapping(value = "/marca/logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MarcaPublica enviarLogo(@AuthenticationPrincipal UsuarioAutenticado eu,
