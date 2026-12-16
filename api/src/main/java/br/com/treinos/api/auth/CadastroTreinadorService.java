@@ -9,6 +9,7 @@ import br.com.treinos.api.receitas.ReceitaService;
 import br.com.treinos.api.security.OpaqueTokenGenerator;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Emails;
+import br.com.treinos.api.web.Formatos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -45,6 +47,7 @@ public class CadastroTreinadorService {
     private final LimiteTentativas limite;
     private final ObjectProvider<EnviadorDeEmail> emails;
     private final TesteGratisNoCadastro testeGratis;
+    private final JsonMapper json;
     private final TransactionTemplate transacao;
     private final boolean aberto;
     private final boolean emailDeVerdade;
@@ -54,7 +57,7 @@ public class CadastroTreinadorService {
 
     public CadastroTreinadorService(CriacaoDeConta criacaoDeConta, ReceitaService receitas, AuthService authService,
                                     UsuarioRepository usuarios, CadastroPendenteRepositorio pendentes, LimiteTentativas limite,
-                                    ObjectProvider<EnviadorDeEmail> emails, TesteGratisNoCadastro testeGratis,
+                                    ObjectProvider<EnviadorDeEmail> emails, TesteGratisNoCadastro testeGratis, JsonMapper json,
                                     PlatformTransactionManager transacoes,
                                     @Value("${treinos.cadastro.aberto:false}") boolean aberto,
                                     @Value("${plataforma.auth.email.habilitado:false}") boolean emailHabilitado,
@@ -74,6 +77,7 @@ public class CadastroTreinadorService {
         this.limite = limite;
         this.emails = emails;
         this.testeGratis = testeGratis;
+        this.json = json;
         this.transacao = new TransactionTemplate(transacoes);
         this.aberto = aberto;
         // O provedor "log" finge o envio: com ele ninguém receberia o link (só os testes o aceitam).
@@ -114,8 +118,8 @@ public class CadastroTreinadorService {
         }
         String codigo = OpaqueTokenGenerator.gerar();
         // Uma instrução em autocommit: quando volta, o pedido já está gravado e o envio pode sair.
-        pendentes.substituir(email, request.nomeConsultoria().trim(), request.nome().trim(), OpaqueTokenGenerator.hash(codigo),
-                Instant.now().plus(validade));
+        pendentes.substituir(email, request.nomeConsultoria().trim(), request.nome().trim(),
+                json.writeValueAsString(dadosDeCobranca(request)), OpaqueTokenGenerator.hash(codigo), Instant.now().plus(validade));
         EnviadorDeEmail.Mensagem mensagem = mensagem(email, appUrl + "/cadastro-confirmar#codigo=" + codigo);
         // Fora da requisição, como o "esqueci a senha": o tempo de resposta não depende do provedor.
         Thread.ofVirtual().name("cadastro-confirmacao-email").start(() -> {
@@ -151,7 +155,9 @@ public class CadastroTreinadorService {
                 }
                 Usuario criado = criacaoDeConta.criarTreinador(pedido.nomeConsultoria(), pedido.nome(), pedido.email(), senha);
                 // Na mesma transação: sem o teste local e o pedido à Central a conta não nasce (só com a integração ligada).
-                testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), Instant.now());
+                var cobranca = pedido.dadosCobranca() == null ? null
+                        : json.readValue(pedido.dadosCobranca(), TesteGratisNoCadastro.DadosDeCobranca.class);
+                testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), Instant.now(), cobranca);
                 pendentes.apagar(pedido.id());
                 return new Desfecho(criado, false);
             });
@@ -173,6 +179,17 @@ public class CadastroTreinadorService {
             return null;
         });
         return authService.sessaoNova(usuario);
+    }
+
+    /**
+     * Os dados de cobrança na forma do contrato 6.8, depois do {@code @Valid} (o formato já foi conferido, então nada aqui lança):
+     * complemento vazio vira nulo.
+     */
+    static TesteGratisNoCadastro.DadosDeCobranca dadosDeCobranca(CadastroTreinadorRequest r) {
+        String complemento = r.complemento() == null || r.complemento().isBlank() ? null : r.complemento().strip();
+        return new TesteGratisNoCadastro.DadosDeCobranca(Formatos.telefone(r.whatsapp()), r.tipoPessoa(),
+                Formatos.documento(r.tipoPessoa(), r.documento()), r.nomeCobranca().strip(), Formatos.cep(r.cep()), r.logradouro().strip(),
+                r.numero().strip(), complemento, r.bairro().strip(), r.cidade().strip(), Formatos.uf(r.uf()));
     }
 
     private record Desfecho(Usuario usuario, boolean conviteDaCentral) {

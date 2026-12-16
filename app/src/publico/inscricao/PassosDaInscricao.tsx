@@ -15,8 +15,9 @@ export function PassosDaInscricao({ partes, atual, cor }: { partes: readonly str
   const { cores } = useTema();
   const peca = marcaParaPeca(cor, [cores.superficie]);
   const total = partes.length;
+  const compacto = total > 2;
   return (
-    <View role="list" aria-label={`Parte ${atual} de ${total}`} style={estilos.linha}>
+    <View role="list" aria-label={`Parte ${atual} de ${total}`} style={[estilos.linha, compacto && estilos.linhaCompacta]}>
       {partes.map((nome, i) => {
         const numero = i + 1;
         const feita = numero < atual;
@@ -24,9 +25,9 @@ export function PassosDaInscricao({ partes, atual, cor }: { partes: readonly str
         const situacao = feita ? ', concluída' : agora ? ', atual' : '';
         return (
           <Fragment key={nome}>
-            {i > 0 ? <View aria-hidden style={[estilos.ligacao, { backgroundColor: feita || agora ? cores.bordaCampo : cores.divisor }]} /> : null}
+            {i > 0 ? <View aria-hidden style={[estilos.ligacao, compacto && estilos.ligacaoCompacta, { backgroundColor: feita || agora ? cores.bordaCampo : cores.divisor }]} /> : null}
             <View role="listitem" aria-current={agora ? 'step' : undefined} aria-label={`Parte ${numero} de ${total}: ${nome}${situacao}`}
-              style={estilos.passo}>
+              style={[estilos.passo, compacto && estilos.passoCompacto]}>
               <View aria-hidden style={[estilos.circulo, agora
                 ? { backgroundColor: peca, borderColor: peca }
                 : { backgroundColor: feita ? cores.superficie2 : 'transparent', borderColor: cores.bordaCampo }]}>
@@ -46,8 +47,11 @@ export function PassosDaInscricao({ partes, atual, cor }: { partes: readonly str
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
+  linhaCompacta: { gap: espaco(0.75) },
   passo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), flexShrink: 1, minWidth: 0 },
+  passoCompacto: { gap: espaco(0.75) },
   circulo: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   nome: { flexShrink: 1 },
   ligacao: { flexGrow: 1, flexBasis: espaco(2), height: 1, maxWidth: espaco(8) },
+  ligacaoCompacta: { flexBasis: espaco(1), minWidth: espaco(1) },
 });

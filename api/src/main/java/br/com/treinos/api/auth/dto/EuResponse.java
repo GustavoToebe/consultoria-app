@@ -61,7 +61,11 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
 
     public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
 
-    public record BloqueioResumo(String motivo) { }
+    /**
+     * {@code testeJaUsado}: a Central respondeu, no registro do teste do cadastro, que o e-mail já tinha usado o teste grátis (o teste
+     * nasceu encerrado); o app mostra "Você já usou seu teste grátis" em vez do fim do teste.
+     */
+    public record BloqueioResumo(String motivo, boolean testeJaUsado) { }
 
     /** {@code soAlunosProprios}: trava "só os próprios alunos" (V126); o app esconde o "Todos" com ela (a API já recorta). */
     public record PerfilResumo(UUID id,String nome,boolean acessoTotal,boolean soAlunosProprios) { }

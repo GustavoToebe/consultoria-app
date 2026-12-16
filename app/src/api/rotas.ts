@@ -2,6 +2,7 @@ import { requisicao } from "./cliente";
 import type { CorpoDaLiberacao } from "./liberacaoDePlano";
 import type { AniversarianteDoAluno } from "./aniversariosTipos";
 import type { PedidoDeComparacao } from "../dominio/comparacaoDeFotos";
+import type { CorpoDoCadastro } from "../dominio/cadastroDeTreinador";
 import type {
   AlterarContratacaoRequest,
   BaixaEmLoteRequest,
@@ -259,6 +260,14 @@ export const buscarCep = (cep: string) =>
   requisicao<EnderecoDoCep>("/enderecos/cep/consultar", {
     metodo: "POST",
     corpo: { cep },
+  });
+
+/** A mesma busca, sem login, para o cadastro de treinador: 404 também com o cadastro fechado; 429 com `Retry-After`. */
+export const buscarCepDoCadastro = (cep: string) =>
+  requisicao<EnderecoDoCep>("/publico/cadastro-treinador/cep", {
+    metodo: "POST",
+    corpo: { cep },
+    semRenovar: true,
   });
 
 export const perfisEquipe = () => requisicao<PerfilEquipe[]>("/perfis");
@@ -953,15 +962,11 @@ export const sairDaApi = (refreshToken: string | null) =>
   });
 
 /**
- * Pede o cadastro de treinador (sem senha): 202 `{aceito:true}` sempre, exista o e-mail ou não; a API manda o link
- * `/cadastro-confirmar#codigo=...` ao e-mail. 404 = cadastro fechado, 503 `CADASTRO_INDISPONIVEL`, 429 com `Retry-After`.
+ * Pede o cadastro de treinador (sem senha) com os dados de cobrança: 202 `{aceito:true}` sempre, exista o e-mail ou não; a API
+ * manda o link `/cadastro-confirmar#codigo=...` ao e-mail. 400 `DADOS_INVALIDOS` com `fieldErrors` por campo, 404 = cadastro
+ * fechado, 503 `CADASTRO_INDISPONIVEL`, 429 com `Retry-After`.
  */
-export const cadastrarTreinador = (dados: {
-  nomeConsultoria: string;
-  nome: string;
-  email: string;
-  turnstileToken?: string;
-}) =>
+export const cadastrarTreinador = (dados: CorpoDoCadastro) =>
   requisicao<{ aceito: boolean }>("/auth/cadastro-treinador", {
     metodo: "POST",
     corpo: dados,

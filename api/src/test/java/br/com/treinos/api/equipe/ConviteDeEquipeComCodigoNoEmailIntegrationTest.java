@@ -108,7 +108,7 @@ class ConviteDeEquipeComCodigoNoEmailIntegrationTest extends AbstractIntegration
                 .doesNotContain(nomeDaB).doesNotContain("Treinador em");
         int cadastrosAntes = ApiDeTeste.mensagensDeCadastro(email).size();
         mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria Própria", "nome", "Aluno Fictício", "email", email))))
+                        .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria Própria", "Aluno Fictício", email))))
                 .andExpect(status().isAccepted());
         ApiDeTeste.aguardarMensagemDeCadastro(email, cadastrosAntes);
 
