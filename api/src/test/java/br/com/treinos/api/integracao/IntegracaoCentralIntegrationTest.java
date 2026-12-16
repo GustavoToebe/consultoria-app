@@ -56,6 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
+        "treinos.conta.contratar-e-pagar-no-app=true",
         "treinos.integracao.ativa=true",
         "treinos.integracao.bloqueio-ativo=true",
         "treinos.integracao.chaves-entrada=entrada-a:" + IntegracaoCentralIntegrationTest.SEGREDO_ENTRADA_A

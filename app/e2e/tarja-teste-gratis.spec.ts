@@ -30,9 +30,8 @@ for (const width of [390, 1280, 1366, 1920, 2560, 3440]) {
       const menu = (await page.getByRole('menubar').boundingBox())!;
       expect(areaDaTarja.y + areaDaTarja.height).toBeLessThanOrEqual(menu.y + 1);
     }
-    await tarja.getByRole('button', { name: 'Recolher teste grátis' }).click();
-    await expect(tarja.getByText('7d')).toBeVisible();
-    await tarja.getByRole('button', { name: 'Expandir teste grátis' }).click();
+    await expect(tarja.getByRole('progressbar')).toBeVisible();
+    await expect(tarja.getByRole('button', { name: 'Recolher teste grátis' })).toHaveCount(0);
     await ativa.click();
     const detalhes = page.getByRole('dialog', { name: 'Detalhes do teste grátis' });
     await expect(detalhes.getByText('Seu teste vai até 21/12.')).toBeVisible();

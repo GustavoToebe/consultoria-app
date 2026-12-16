@@ -32,3 +32,8 @@ regra, valor ou permissão muda; documento e contatos nunca vão a log.
 
 ## O que ficou para trás
 - Nativo não conferido; guia PDF não regenerado (texto da Ajuda não mudou)
+
+### Atendimento comercial pelo WhatsApp
+
+Durante o teste, a assinatura aparece como Free, com valor zero e sem vencimento de cobrança. Faturas mostra apenas histórico quitado. A escolha apresenta o preço mensal dos três planos e abre o WhatsApp sem enviar mensagem. Os POSTs da própria conta que criam assinatura ou pagamento ficam atrás de `TREINOS_CONTA_CONTRATAR_E_PAGAR_NO_APP`, desligada por padrão. O pagamento dos alunos continua no fluxo existente.
+Para retomar a contratação e o pagamento online, ligue a chave do servidor e gere outro app com `EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP=true`. A chave do app também é desligada por padrão. Ao alternar em uma máquina de desenvolvimento, limpe o cache do Metro (por exemplo, `npx expo export --clear --platform web`).

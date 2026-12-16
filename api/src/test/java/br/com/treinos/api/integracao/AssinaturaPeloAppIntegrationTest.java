@@ -47,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
+        "treinos.conta.contratar-e-pagar-no-app=true",
         "treinos.integracao.ativa=true",
         "treinos.integracao.chaves-entrada=entrada-p:" + AssinaturaPeloAppIntegrationTest.SEGREDO_ENTRADA,
         "treinos.integracao.chave-saida-id=saida-p",
