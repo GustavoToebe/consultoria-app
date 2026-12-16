@@ -164,9 +164,8 @@ public class PlanoDaConsultoria {
 
     public Optional<java.time.LocalDate> ultimoDiaDoTeste(UUID consultoria) {
         return contas.direitos(consultoria)
-                .filter(d -> "TESTE".equals(d.planoCodigo())
-                        && ("TRIAL".equals(d.situacao()) || ("BLOQUEADA".equals(d.situacao())
-                        && "TESTE_ENCERRADO".equals(d.motivoBloqueio()))))
+                .filter(d -> "TRIAL".equals(d.situacao()) || ("BLOQUEADA".equals(d.situacao())
+                        && "TESTE_ENCERRADO".equals(d.motivoBloqueio())))
                 .map(DireitosLocais::vigenteAte);
     }
 

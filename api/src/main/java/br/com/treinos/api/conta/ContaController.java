@@ -8,7 +8,9 @@ import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
 import br.com.treinos.api.security.UsuarioAutenticado;
+import br.com.plataforma.comum.web.ForbiddenException;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,8 +35,19 @@ public class ContaController {
 
     private final ContaService service;
 
-    public ContaController(ContaService service) {
+    private final boolean contratarEPagarNoApp;
+
+    public ContaController(ContaService service,
+                           @Value("${treinos.conta.contratar-e-pagar-no-app:false}") boolean contratarEPagarNoApp) {
         this.service = service;
+        this.contratarEPagarNoApp = contratarEPagarNoApp;
+    }
+
+    private void exigirContratacaoEPagamentoNoApp() {
+        if (!contratarEPagarNoApp) {
+            throw new ForbiddenException("Fale com nossa equipe pelo WhatsApp para contratar ou pagar.",
+                    "CONTA_PAGAMENTO_PELO_WHATSAPP");
+        }
     }
 
     @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
@@ -52,6 +65,7 @@ public class ContaController {
     @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
     @PostMapping("/minha-conta/cobrancas/{id}/pagar")
     public ContaService.LinkDePagamento pagar(@PathVariable UUID id) {
+        exigirContratacaoEPagamentoNoApp();
         return service.linkDePagamento(id);
     }
 
@@ -59,6 +73,7 @@ public class ContaController {
     @PostMapping("/minha-conta/cobrancas/{id}/asaas/pix")
     public PixAsaasResposta gerarPixAsaas(@PathVariable UUID id,
                                           @RequestBody(required = false) GerarPixAsaasRequest corpo) {
+        exigirContratacaoEPagamentoNoApp();
         return service.gerarPixAsaas(id, corpo);
     }
 
@@ -78,6 +93,7 @@ public class ContaController {
     @PostMapping("/minha-conta/assinatura")
     public AssinaturaResposta assinar(@RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
                                       @Valid @RequestBody AssinarRequest corpo) {
+        exigirContratacaoEPagamentoNoApp();
         return service.assinar(idempotencyKey, corpo);
     }
 

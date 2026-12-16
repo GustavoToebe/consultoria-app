@@ -11,6 +11,7 @@ import { fixarHoje } from './aluno';
  * os `?aba=` antigos levam à seção. Só dados fictícios.
  */
 
+const ONLINE = process.env.EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP === 'true';
 const CONTA: MinhaConta = {
   previa: false,
   cliente: {
@@ -46,7 +47,7 @@ const CONSUMO: ConsumoDoPlano = {
   ],
 };
 
-async function abrir(page: Page, caminho: string, largura: number, altura = 900) {
+async function abrir(page: Page, caminho: string, largura: number, altura = 900, conta = CONTA) {
   await page.setViewportSize({ width: largura, height: altura });
   await fixarHoje(page);
   // O clique no `mailto:` fica registrado e não sai da página (o navegador sem interface não tem programa de e-mail).
@@ -62,7 +63,7 @@ async function abrir(page: Page, caminho: string, largura: number, altura = 900)
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'CONTA_LER'] })),
     'GET /inscricoes': { corpo: [] },
-    'GET /minha-conta': { corpo: CONTA },
+    'GET /minha-conta': { corpo: conta },
     'GET /minha-conta/consumo': { corpo: CONSUMO },
   });
   await page.goto(caminho);
@@ -126,8 +127,8 @@ test('1280: faturas em tabela, da mais recente para a mais antiga, com a situaç
   await expect(linhas.nth(3)).toContainText('10/07/2026');
   await expect(linhas.nth(3)).toContainText('Paga');
   // As ações que já existiam continuam por fatura: "Pagar" só nas abertas.
-  await expect(linhas.nth(0).getByRole('button', { name: 'Pagar' })).toBeVisible();
-  await expect(linhas.nth(1).getByRole('button', { name: 'Pagar' })).toBeVisible();
+  await expect(linhas.nth(0).getByRole('button', { name: ONLINE ? 'Pagar' : 'Pagar pelo WhatsApp' })).toBeVisible();
+  await expect(linhas.nth(1).getByRole('button', { name: ONLINE ? 'Pagar' : 'Pagar pelo WhatsApp' })).toBeVisible();
   await expect(linhas.nth(2).getByRole('button')).toHaveCount(0);
   await expect(linhas.nth(3).getByRole('button')).toHaveCount(0);
   await expect(faturas.getByText('1 em aberto', { exact: true })).toBeVisible();
@@ -240,3 +241,21 @@ for (const [caminho, rota] of [['/treinador/minha-conta', 'rota inteira'], ['/tr
     }
   });
 }
+
+
+test('Starter em teste aparece como Free e preserva somente a fatura quitada', async ({ page }) => {
+  test.skip(ONLINE);
+  await abrir(page, '/treinador/minha-conta', 1280, 900, {
+    ...CONTA,
+    contratacao: { ...CONTA.contratacao, planoNome: 'Starter', valor: 59.90, situacaoComercial: 'TRIAL', vigenteAte: '2026-10-25' },
+  });
+  const assinatura = secao(page, 'assinatura');
+  const faturas = secao(page, 'faturas');
+  await expect(assinatura.getByText('Free', { exact: true })).toBeVisible();
+  await expect(assinatura.getByText('R$ 0,00', { exact: true })).toBeVisible();
+  await expect(assinatura.getByText('Teste até 25/10.', { exact: true })).toBeVisible();
+  await expect(assinatura.getByText('Vencimento', { exact: true })).toHaveCount(0);
+  await expect(faturas.getByText('Paga', { exact: true })).toBeVisible();
+  await expect(faturas.getByText(/em aberto|vencida/i)).toHaveCount(0);
+  await expect(faturas.getByRole('button', { name: /Pagar/ })).toHaveCount(0);
+});

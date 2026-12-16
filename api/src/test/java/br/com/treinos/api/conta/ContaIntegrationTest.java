@@ -80,14 +80,17 @@ class ContaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void naPreviaNaoHaPagamentoOnline() throws Exception {
+    void aContaEncaminhaNovosPagamentosEAssinaturasAoWhatsApp() throws Exception {
         var api = new ApiDeTeste(mvc, json);
         var login = api.novoTreinador();
         seed.semear(consultoria(login), "Consultoria Fictícia");
-        assertThat(api.post("/minha-conta/cobrancas/" + java.util.UUID.randomUUID() + "/pagar", login, null, 503)
-                .path("codigo").asString()).isEqualTo("PAGAMENTO_INDISPONIVEL");
-        assertThat(api.post("/minha-conta/cobrancas/" + java.util.UUID.randomUUID() + "/asaas/pix", login, null, 503)
-                .path("codigo").asString()).isEqualTo("PAGAMENTO_INDISPONIVEL");
+        assertThat(api.post("/minha-conta/cobrancas/" + java.util.UUID.randomUUID() + "/pagar", login, null, 403)
+                .path("codigo").asString()).isEqualTo("CONTA_PAGAMENTO_PELO_WHATSAPP");
+        assertThat(api.post("/minha-conta/cobrancas/" + java.util.UUID.randomUUID() + "/asaas/pix", login, null, 403)
+                .path("codigo").asString()).isEqualTo("CONTA_PAGAMENTO_PELO_WHATSAPP");
+        assertThat(api.post("/minha-conta/assinatura", login,
+                java.util.Map.of("planoCodigo", "STARTER", "periodicidade", "MENSAL", "aceiteTermos", true), 403)
+                .path("codigo").asString()).isEqualTo("CONTA_PAGAMENTO_PELO_WHATSAPP");
         assertThat(api.get("/minha-conta/cobrancas/" + java.util.UUID.randomUUID() + "/situacao", login, 503)
                 .path("codigo").asString()).isEqualTo("PAGAMENTO_INDISPONIVEL");
     }

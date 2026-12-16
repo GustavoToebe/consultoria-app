@@ -1,12 +1,11 @@
 import { router } from 'expo-router';
 import { CreditCard, LogOut, Mail } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { LINK_TESTE_JA_USADO, TEXTO_TESTE_JA_USADO, TITULO_TESTE_JA_USADO } from '../../dominio/cadastroDeTreinador';
 
 import { avisoSemEmail } from '../../dominio/emailDeEntrada';
-import { pagarPermitidoNaPlataforma, plataformaDoApp } from '../../dominio/financeiro';
 import { CONTATO_DO_SUPORTE } from '../../dominio/produto';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -27,10 +26,9 @@ import { Texto } from '../../ui/Texto';
  * equipe com a mensagem pronta.
  */
 export function TelaTesteEncerrado() {
-  const { marca, sair, pagarNoIos, pagarNoAndroid, testeJaUsado } = useSessao();
+  const { marca, sair, testeJaUsado } = useSessao();
   const { avisar } = useAviso();
   const [saindo, setSaindo] = useState(false);
-  const podeAssinarAqui = pagarPermitidoNaPlataforma(plataformaDoApp(Platform.OS), { pagarNoIos, pagarNoAndroid });
 
   const falarComOSuporte = () => {
     void abrirEmailDoSuporte().then((abriu) => {
@@ -50,8 +48,8 @@ export function TelaTesteEncerrado() {
       subtitulo={testeJaUsado ? TEXTO_TESTE_JA_USADO : 'Assine um plano para continuar usando o Overtraining. Seus alunos e dados continuam guardados.'}>
       <Cartao>
         <View style={estilos.acoes}>
-          {podeAssinarAqui ? (
-            <Botao rotulo="Escolher um plano e pagar" Icone={CreditCard} tipo="secundario" cheio
+          {!testeJaUsado ? (
+            <Botao rotulo="Escolher um plano" Icone={CreditCard} tipo="secundario" cheio
               aoTocar={() => router.push('/treinador/minha-conta')} />
           ) : null}
           {testeJaUsado ? (
