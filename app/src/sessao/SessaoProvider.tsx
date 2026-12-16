@@ -104,6 +104,8 @@ interface ValorSessao {
   cardioIntervaladoHabilitado: boolean;
   /** Importação assistida aceita JPG/PNG (4.2)? Desligado ou desconhecido, o envio só aceita PDF, DOCX, XLSX, CSV e texto. */
   importacaoPorImagemHabilitada: boolean;
+  /** Teste grátis em curso: logo, importação assistida e IA mostram "Disponível depois de assinar um plano." e ficam desabilitadas. */
+  emTeste: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos; nulo = sem "Falar com o treinador". */
   whatsappDaConsultoria: string | null;
   emailDaConsultoria: string | null;
@@ -587,6 +589,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       regrasAtencaoHabilitada:perfil?.regrasAtencaoHabilitada===true,
       cardioIntervaladoHabilitado:perfil?.cardioIntervaladoHabilitado===true,
       importacaoPorImagemHabilitada:perfil?.importacaoPorImagemHabilitada===true,
+      emTeste:perfil?.emTeste===true,
       whatsappDaConsultoria:perfil?.whatsappDaConsultoria??null,
       emailDaConsultoria: perfil?.emailDaConsultoria ?? null,
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,

@@ -57,7 +57,9 @@ public record EuResponse(UsuarioResumo usuario, MarcaPublica marca, AlunoResumo 
                          /* Só na sessão de suporte da Central (acesso do Administrador, toda ação auditada com o operador): quem é o operador e até quando a sessão vale; some fora dela. */
                          SuporteResumo suporte,
                          /* Só quando a consultoria está bloqueada e quem pede entra apenas para assinar (hoje: {@code motivo = TESTE_ENCERRADO}, o Administrador); some fora disso. O app mostra a tela de bloqueio e só usa {@code /eu} e {@code /minha-conta/**}. */
-                         BloqueioResumo bloqueio) {
+                         BloqueioResumo bloqueio,
+                         /* Teste grátis em curso (situação {@code TRIAL} em {@code direitos_locais}): o app mostra "Disponível depois de assinar um plano." na logo, na importação assistida e na IA, que a API recusa com 403 {@code RECURSO_FORA_DO_TESTE}. */
+                         boolean emTeste) {
 
     public record SuporteResumo(String operadorNome, java.time.Instant expiraEm) { }
 

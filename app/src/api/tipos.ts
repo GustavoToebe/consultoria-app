@@ -113,6 +113,8 @@ export interface EuResponse {
   cardioIntervaladoHabilitado?: boolean;
   /** Importação assistida aceita JPG/PNG e manda o PDF sem texto inteiro ao provedor de IA (4.2); falso ou ausente = só PDF, DOCX, XLSX, CSV e texto. */
   importacaoPorImagemHabilitada?: boolean;
+  /** Teste grátis em curso (situação TRIAL da consultoria): logo, importação assistida e IA ficam para depois da assinatura (403 `RECURSO_FORA_DO_TESTE`). Ausente = não está em teste. */
+  emTeste?: boolean;
   /** Só do aluno: WhatsApp da consultoria em dígitos (DDD + número, sem 55); ausente = sem número, sem "Falar com o treinador". */
   whatsappDaConsultoria?: string;
   /** Só do aluno: e-mail de contato da consultoria, para quando não há WhatsApp (ex.: tela de acesso pausado). Nulo ou ausente = sem e-mail. */

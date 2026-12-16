@@ -411,7 +411,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                modoDoEditor, temSenha, suporteResumo, bloqueio);
+                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId));
     }
 
     /**

@@ -6,6 +6,7 @@ import br.com.treinos.api.auth.UsuarioRepository;
 import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.equipe.UsuarioConviteRepository;
 import br.com.treinos.api.tenant.TenantContext;
+import br.com.plataforma.comum.web.ForbiddenException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,6 +34,9 @@ import java.util.stream.Collectors;
  */
 @Service
 public class PlanoDaConsultoria {
+
+    public static final String RECURSO_FORA_DO_TESTE = "RECURSO_FORA_DO_TESTE";
+    public static final String MENSAGEM_FORA_DO_TESTE = "Disponível depois de assinar um plano.";
 
     private final boolean aplicar;
     private final ContaLocalRepositorio contas;
@@ -147,6 +151,22 @@ public class PlanoDaConsultoria {
             Set<String> ligadas = ligadas(d);
             return RecursosDoApp.FUNCIONALIDADES.stream().filter(ligadas::contains).toList();
         }).orElse(RecursosDoApp.FUNCIONALIDADES);
+    }
+
+    /**
+     * Teste grátis em curso: situação {@code TRIAL} em {@code direitos_locais}, lida do banco a cada chamada (nunca do token). Regra
+     * de produto, não de cobrança: vale com {@code TREINOS_PLANO_APLICAR} e o bloqueio da integração desligados. Sem linha = não é
+     * teste. A consultoria do {@code /eu} é a do usuário; a do {@link #exigirForaDoTeste()}, a da sessão.
+     */
+    public boolean emTeste(UUID consultoria) {
+        return consultoria != null && contas.direitos(consultoria).filter(d -> "TRIAL".equals(d.situacao())).isPresent();
+    }
+
+    /** 403 {@code RECURSO_FORA_DO_TESTE} no teste grátis ({@link IndisponivelNoTeste}), antes de qualquer efeito. */
+    public void exigirForaDoTeste() {
+        if (emTeste(TenantContext.get())) {
+            throw new ForbiddenException(MENSAGEM_FORA_DO_TESTE, RECURSO_FORA_DO_TESTE);
+        }
     }
 
     private static Set<String> ligadas(DireitosLocais d) {

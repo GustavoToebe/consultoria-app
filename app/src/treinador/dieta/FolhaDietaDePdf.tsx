@@ -5,8 +5,11 @@ import { Platform, View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
 import { AJUDA_DA_DIETA_DE_PDF, resumoDaDietaLida, textoDoResumoDaDietaLida } from '../../dominio/dietaDePdf';
+import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
 import { lerDietaDePdf, type DietaLidaDoPdf } from '../../servicos/importacaoAssistida';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
+import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
@@ -33,6 +36,9 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [lida, setLida] = useState<DietaLidaDoPdf | null>(null);
+  // Teste grátis: a leitura do PDF fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também).
+  const { emTeste } = useSessao();
+  const foraDoTeste = emTeste || erroForaDoTeste(erro);
 
   const escolher = async () => {
     setErro(null);
@@ -63,6 +69,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
         </>
       }>
       <ListaComIcones itens={COMO_FUNCIONA} />
+      {foraDoTeste ? <AvisoForaDoTeste /> : null}
       <View>
         <Botao
           rotulo={lida ? 'Escolher outro PDF' : 'Escolher o PDF'}
@@ -70,9 +77,11 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
           Icone={FileUp}
           aoTocar={() => void escolher()}
           carregando={lendo}
+          desabilitado={foraDoTeste}
+          motivo={foraDoTeste ? MENSAGEM_FORA_DO_TESTE : undefined}
         />
       </View>
-      {erro ? <MensagemErro texto={textoDoErro(erro)} /> : null}
+      {erro && !foraDoTeste ? <MensagemErro texto={textoDoErro(erro)} /> : null}
       {lida ? (
         <View accessibilityRole="summary" accessibilityLabel="O que foi lido do PDF" style={{ gap: espaco(1) }}>
           {textoDoResumoDaDietaLida(resumoDaDietaLida(lida.dieta)).map((linha) => <Texto key={linha} variante="bloco">{linha}</Texto>)}

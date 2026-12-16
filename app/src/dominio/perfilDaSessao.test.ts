@@ -27,6 +27,11 @@ describe('perfilDoEu', () => {
     expect(perfilDoEu({ ...EU, importacaoPorImagemHabilitada: true }).importacaoPorImagemHabilitada).toBe(true);
   });
 
+  it('guarda o teste grátis em curso; ausente é fora do teste', () => {
+    expect(perfilDoEu({ ...EU, emTeste: true }).emTeste).toBe(true);
+    expect(perfilDoEu(EU).emTeste).toBe(false);
+  });
+
   it('guarda o WhatsApp da consultoria do aluno; ausente fica ausente', () => {
     expect(perfilDoEu({ ...EU, whatsappDaConsultoria: '45999998888' }).whatsappDaConsultoria).toBe('45999998888');
     expect(perfilDoEu(EU).whatsappDaConsultoria).toBeUndefined();

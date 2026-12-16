@@ -123,6 +123,24 @@ export const NOVIDADES: readonly Novidade[] = [
     ]
   },
   {
+    "id": "nov-2026-12-teste-gratis-sem-logo-e-importacao",
+    "data": "2026-12-15",
+    "titulo": "Durante o teste grátis, logo e importação assistida ficam para depois da assinatura",
+    "tipo": "melhoria",
+    "destaque": false,
+    "area": "Geral",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "Durante o teste grátis, logo e importação assistida ficam para depois da assinatura. As telas mostram o aviso e, para quem cuida da conta, o atalho Ver planos.",
+    "corpo": "No teste grátis de 7 dias, enviar a logo da marca, a importação assistida e a leitura de dieta por PDF ficam disponíveis depois de assinar um plano.\n\n- Remover uma logo que já estava lá continua valendo.",
+    "prs": [
+      386
+    ]
+  },
+  {
     "id": "nov-2026-12-troca-de-versao-sem-erro",
     "data": "2026-12-15",
     "titulo": "Atualizações do Overtraining sem tela de erro",
