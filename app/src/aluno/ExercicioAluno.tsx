@@ -4,8 +4,11 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
-import { pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
+import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
+import { textoDaCarga } from '../dominio/unidadeDeCarga';
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
+import { ehSerieSomenteGuia } from '../dominio/metodologia';
+import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { contagemDoExercicio } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
@@ -13,7 +16,7 @@ import { aplicarRascunho, type MudancaDoRascunho, type RascunhoDaSerie, type Ras
 import type { Recorde } from '../dominio/recordesPessoais';
 import { repeticaoDaAnterior } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
-import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, melhorWsDeHoje, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
+import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
 import { videoValido } from '../dominio/video';
 import { usePlacasDoExercicio } from '../offline/AlunoProvider';
@@ -205,7 +208,9 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   // `feitas` (todas as séries) só decide a vibração do último ✓; o contador na tela é `contagem` (D6).
   const feitas = e.series.filter((s) => feita(s.uid)).length;
   const contagem = contagemDoExercicio(e, feita, p.config.metodologia);
-  const ativa = indiceDaSerieAtiva(e.series, feita);
+  const guia = (s: Serie) => ehSerieSomenteGuia(s, e, p.config.metodologia);
+  const ativa = indiceDaSerieAtiva(e.series, feita, guia);
+  const registraveis = e.series.filter((s) => !guia(s)).length;
   // O foco só vale enquanto a série tocada segue pendente: ao marcá-la, a sanfona volta para a primeira não feita.
   const focada = focoUid ? e.series.findIndex((s) => s.uid === focoUid && !feita(s.uid)) : -1;
   const editada = editandoUid ? e.series.findIndex((s) => s.uid === editandoUid && feita(s.uid)) : -1;
@@ -289,8 +294,17 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       </View>
     </View>
   );
+  const previaDoGuia = (c: (typeof calculadas)[number]): string => {
+    const kg = semCarga || cargaIlegivel(c.serie) ? null : c.sugestao;
+    const peso = kg == null ? null : emPlacas ? (placasDaSugestao(kg, pesoEfetivoDaPlaca(pesoDaPlacaKg), 'proximo') ?? null) : null;
+    const pesoTexto = kg == null ? null : emPlacas && peso != null ? textoDasPlacas(peso) : textoDaCarga(kg, unidade);
+    const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
+    return [pesoTexto ? `~${pesoTexto}` : null, repsTexto || null].filter(Boolean).join(' × ');
+  };
   const cartoes = calculadas.map((c, i) =>
-    cardio ? (
+    guia(c.serie) ? (
+      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia).tipo} previa={previaDoGuia(c)} />
+    ) : cardio ? (
       <CartaoSerieDeCardio
         key={c.serie.uid}
         serie={c.serie}
@@ -298,7 +312,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         feita={feita(c.serie.uid)}
         ativa={i === aberta}
         aoAbrir={() => abrirSerie(c.serie.uid)}
-        ultimaDoExercicio={feitas === e.series.length - 1}
+        ultimaDoExercicio={feitas === registraveis - 1}
         emBlocos={emBlocos}
         aoMarcar={(concluida) => p.aoRegistrar(c.serie.uid, { carga: null, repeticoes: null, concluida })}
       />
@@ -342,12 +356,13 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
         rascunho={p.rascunhoDe?.(c.serie.uid) ?? null}
         salvarRascunho={(m) => p.salvarRascunho?.(c.serie.uid, m)}
         repetir={i > 0 ? repeticaoDaAnterior(e.series[i - 1], c.serie, p.registroDe(e.series[i - 1]!.uid), semCarga || cargaIlegivel(c.serie), unidade, emPlacas) : null}
-        ultimaDoExercicio={feitas === e.series.length - 1}
+        ultimaDoExercicio={feitas === registraveis - 1}
         recordes={p.recordes?.[c.serie.uid] ?? null}
         anterior={anterior(i)}
         arredondamentoKg={p.config.arredondamentoKg}
         emPlacas={emPlacas}
         pesoDaPlacaKg={pesoDaPlacaKg}
+        ultimaDoExercicioAnterior={p.ultima}
         aoRegistrar={(d) => p.aoRegistrar(c.serie.uid, d)}
         aoIniciarPausa={p.aoIniciarPausa}
       />

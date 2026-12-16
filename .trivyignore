@@ -18,6 +18,16 @@ CVE-2026-78661 exp:2027-01-11
 # e só recebe tráfego do proxy da VPS. Exceção decidida pelo Gustavo em 10/12 ("Sim, abrir exceção"), renovada em 11/12. Na
 # próxima conferência, junto da CVE-2026-78661: se houver Caddy com a compress >= 1.20.2, refazer a imagem e tirar a linha.
 CVE-2026-116591 exp:2027-01-11
+# CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049 e CVE-2026-97053 (Go stdlib v1.27.3 e golang.org/x/net v0.60.0,
+# corrigidas no Go 1.27.5 / x/net 0.64.0): vêm dentro do binário do Caddy oficial (caddy:2-alpine, v2.11.9 em 16/12/2026, ainda
+# sem release nova do Caddy publicada). Este contêiner só serve arquivos estáticos (/srv), não atua como proxy reverso para
+# backends externos, não publica porta e só recebe tráfego do proxy da VPS. Exceção aprovada pelo Gustavo em 16/12/2026,
+# alinhada à revisão das demais exceções do Caddy em 08/01/2027 (antes do exp de 11/01/2027).
+CVE-2026-97044 exp:2027-01-11
+CVE-2026-97047 exp:2027-01-11
+CVE-2026-97048 exp:2027-01-11
+CVE-2026-97049 exp:2027-01-11
+CVE-2026-97053 exp:2027-01-11
 # CVE-2026-118664 (decode-uri-component 0.2.2, corrigida na 0.5.1): negação de serviço por tempo quadrático ao decodificar
 # sequências longas de %XX. Vem do query-string 7, que o expo-router usa para ler a query do endereço do próprio app, no
 # aparelho de quem abre a tela; não roda no servidor. O pior caso é um link forjado travar a aba de quem o abriu. A 0.5.1 é só

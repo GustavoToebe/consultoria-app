@@ -32,8 +32,22 @@ public record ConfiguracaoConsultoria(
         List<Combinacao> combinacoes,
         BigDecimal arredondamentoKg,
         String instrucoesTreino,
-        String rodapePdf
+        String rodapePdf,
+        RegraDeProgressao regraDeProgressao
 ) {
+
+    /** Quando o app sugere subir a carga. Ausente (metodologia antiga) = {@link #ATINGIR_TOPO}. */
+    public enum RegraDeProgressao { ATINGIR_TOPO, ULTRAPASSAR_FAIXA, SUPERAR_VOLUME }
+
+    public ConfiguracaoConsultoria(List<TipoDeSerie> tipos, List<TecnicaDaMetodologia> tecnicas,
+                                   List<Combinacao> combinacoes, BigDecimal arredondamentoKg, String instrucoesTreino,
+                                   String rodapePdf) {
+        this(tipos, tecnicas, combinacoes, arredondamentoKg, instrucoesTreino, rodapePdf, null);
+    }
+
+    public RegraDeProgressao regraDeProgressaoEfetiva() {
+        return regraDeProgressao == null ? RegraDeProgressao.ATINGIR_TOPO : regraDeProgressao;
+    }
 
     /** Para que a série serve. Decide a carga/esforço sugeridos no editor e qual tipo dá nome ao "% da WS". */
     public enum Papel { AQUECIMENTO, PREPARACAO, TRABALHO, POS_TRABALHO, OUTRO }
@@ -52,7 +66,18 @@ public record ConfiguracaoConsultoria(
      */
     public record TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
                               Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais,
-                              String explicacao) { }
+                              String explicacao, Boolean somenteGuia) {
+
+        public TipoDeSerie(String codigo, String nome, Papel papel, Repeticoes repeticoes, Carga cargaPadrao,
+                           Esforco esforcoPadrao, Map<String, List<Faixa>> regraPercentuais, String explicacao) {
+            this(codigo, nome, papel, repeticoes, cargaPadrao, esforcoPadrao, regraPercentuais, explicacao, null);
+        }
+
+        /** Aquecimento e preparação são só guia por padrão (sem registro de carga); {@code false} pede o registro. */
+        public boolean somenteGuiaEfetivo() {
+            return (papel == Papel.AQUECIMENTO || papel == Papel.PREPARACAO) && !Boolean.FALSE.equals(somenteGuia);
+        }
+    }
 
     /** O que a metodologia diz de uma técnica fixa: nome exibido ("Muscle Round"), explicação e padrão parcial. */
     public record TecnicaDaMetodologia(String tipo, String nome, String explicacao, Tecnica padrao) { }
@@ -130,7 +155,8 @@ public record ConfiguracaoConsultoria(
 
     /** A mesma metodologia com outras instruções do treino. */
     public ConfiguracaoConsultoria comInstrucoes(String instrucoes) {
-        return new ConfiguracaoConsultoria(tipos, tecnicas, combinacoes, arredondamentoKg, instrucoes, rodapePdf);
+        return new ConfiguracaoConsultoria(tipos, tecnicas, combinacoes, arredondamentoKg, instrucoes, rodapePdf,
+                regraDeProgressao);
     }
 
     /** Chave de comparação de um nome de tipo: sem acento, minúsculas, hífen/travessão/NBSP viram espaço, espaços colapsados. */
@@ -286,6 +312,9 @@ public record ConfiguracaoConsultoria(
             }
             carga(nome, t.cargaPadrao());
             esforco(nome, t.esforcoPadrao());
+            if (Boolean.TRUE.equals(t.somenteGuia()) && t.papel() != Papel.AQUECIMENTO && t.papel() != Papel.PREPARACAO) {
+                throw new BadRequestException("Só guia vale apenas para aquecimento e preparação (" + nome + ").");
+            }
             regra(t, nome);
             if (t.explicacao() != null && t.explicacao().length() > 500) {
                 throw new BadRequestException("Explicação de " + nome + " com no máximo 500 caracteres.");

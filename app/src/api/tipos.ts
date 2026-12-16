@@ -237,6 +237,8 @@ export interface FaixaPercentual {
  * o tipo (repetições, carga, esforço e, só em preparação, a regra de % por quantidade de
  * séries). A explicação é o que o aluno lê ao tocar no tipo. Espelho de `ConfiguracaoConsultoria.TipoDeSerie`.
  */
+export type RegraDeProgressao = 'ATINGIR_TOPO' | 'ULTRAPASSAR_FAIXA' | 'SUPERAR_VOLUME';
+
 export interface TipoDeSerie {
   codigo: string;
   nome: string;
@@ -247,6 +249,8 @@ export interface TipoDeSerie {
   /** Só `PREPARACAO`: chave = quantas séries ("1" a "10"); valor = a faixa de cada uma. */
   regraPercentuais: Record<string, FaixaPercentual[]> | null;
   explicacao: string | null;
+  /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
+  somenteGuia?: boolean | null;
 }
 
 /** Nome exibido, explicação e padrão (parcial) de uma técnica do catálogo. Descritiva leva `padrao` nulo. */
@@ -273,6 +277,8 @@ export interface Configuracao {
   /** De zero a sete combinações do catálogo, sem repetir o tipo. */
   combinacoes: CombinacaoDaMetodologia[];
   arredondamentoKg: number;
+  /** Ausente/nulo = ATINGIR_TOPO. */
+  regraDeProgressao?: RegraDeProgressao | null;
   instrucoesTreino: string | null;
   rodapePdf: string | null;
 }
@@ -1665,6 +1671,7 @@ export interface PlanosDaPasta {
  */
 export interface ConfiguracaoAluno {
   arredondamentoKg: number;
+  regraDeProgressao?: RegraDeProgressao | null;
   tipoTrabalho: string;
   /** Falta em pacote salvo antes desta versão. */
   instrucoesTreino?: string | null;
@@ -1733,6 +1740,8 @@ export interface PainelAluno {
   treino: TreinoAtual | null;
   /** Por `exercicioId` da biblioteca: última carga em série de trabalho. */
   ultimasCargas: Record<string, UltimaCarga>;
+  /** Por uid do exercicio livre (sem exercicioId). */
+  ultimasCargasLivres?: Record<string, UltimaCarga>;
   /** `instrucoesTreino` falta em pacote salvo antes desta versão. */
   configuracao: ConfiguracaoAluno;
   geradoEm: string;

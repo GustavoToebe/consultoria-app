@@ -57,6 +57,18 @@ export function contagemDoExercicio(
   return { total: contadas.length, feitas: contadas.filter((s) => feita(s.uid)).length };
 }
 
+/** O exercício está concluído pela contagem da D6 (a mesma do título e da faixa). */
+export function exercicioConcluido(
+  e: Pick<ExercicioPlano, 'series'>,
+  feita: (serieUid: string) => boolean,
+  metodologia?: Configuracao | null,
+): boolean {
+  const { total, feitas } = contagemDoExercicio(e, feita, metodologia);
+  if (total > 0) return feitas >= total;
+  // So aquecimento (nada entra na contagem): concluido quando todas as series foram marcadas.
+  return e.series.filter((s) => feita(s.uid)).length >= e.series.length;
+}
+
 /**
  * Total de séries da sessão para "3 de 18 séries feitas": só as de trabalho e pós-trabalho quando a metodologia é
  * informada (D6); sem ela, todas.

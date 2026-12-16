@@ -26,7 +26,7 @@ import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
 import { contagem } from '../../../../dominio/contagens';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
 import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
-import { contagemDoExercicio, datasDaSessao, nomeComDia } from '../../../../dominio/semana';
+import { contagemDoExercicio, datasDaSessao, exercicioConcluido, nomeComDia } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
 import { espaco, LARGURA_MAXIMA } from '../../../../tema/tokens';
@@ -90,8 +90,8 @@ export default function SessaoAluno() {
   // Cada exercício como vale hoje (a alternativa, quando a troca já tem série marcada): nomes, cargas e equipamentos seguem ele.
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((e) => dia.diaDe(e)) };
   const equipamentos = equipamentosDoDia(doDia);
-  const pendente = doDia.exercicios.find((e) => dia.feitas(e) < e.series.length);
-  const exerciciosFeitos = doDia.exercicios.filter((e) => dia.feitas(e) >= e.series.length).length;
+  const pendente = doDia.exercicios.find((e) => !exercicioConcluido(e, dia.estaFeita, dia.config.metodologia));
+  const exerciciosFeitos = doDia.exercicios.filter((e) => exercicioConcluido(e, dia.estaFeita, dia.config.metodologia)).length;
   // Este treino já começou (série marcada, ou "Começar treino" tocado e o aluno voltou do exercício sem marcar): "Continuar",
   // nunca um "Começar treino" de novo, que não zera nada mas contradiz a barra do treino em andamento.
   const continuar = feitas > 0 || (andamento?.sessao.uid === sessao.uid && andamento.data === data);
@@ -141,14 +141,14 @@ export default function SessaoAluno() {
     cartao: (
       <CartaoExercicioDoDia exercicio={pendente} posicao={posicaoDoPendente}
         contagem={contagemDoExercicio(pendente, dia.estaFeita, dia.config.metodologia)}
-        cargaDoDia={dia.cargaDoDia(pendente)} placas={dia.placasDoCartao(pendente)} ultima={dia.ultimaCarga(pendente.exercicioId)}
+        cargaDoDia={dia.cargaDoDia(pendente)} placas={dia.placasDoCartao(pendente)} ultima={dia.ultimaCarga(pendente)}
         tipoTrabalho={dia.config.tipoTrabalho} metodologia={dia.config.metodologia}
         descansoNaSerie={!grupoDoPendente || grupoDoPendente.descansoPorSerie}
         href={caminhoDaSessao(sessao.uid, data, pendente.uid)} aoAbrir={() => abrir(pendente.uid)} />
     ),
     historico: temHistorico(pendente, ehExercicioDeCardio(pendente)) ? {
       titulo: `Histórico de ${pendente.nome}`,
-      recentes: <RecentesDoHistorico exercicio={pendente} ultimaVez={dia.ultimaVezDe(pendente)} ultima={dia.ultimaCarga(pendente.exercicioId)} />,
+      recentes: <RecentesDoHistorico exercicio={pendente} ultimaVez={dia.ultimaVezDe(pendente)} ultima={dia.ultimaCarga(pendente)} />,
       porData: (comRotulo: boolean) => <PorDataDoHistorico exercicio={pendente} rotulo={comRotulo} />,
     } : null,
   } : null;
@@ -160,7 +160,8 @@ export default function SessaoAluno() {
         contagemDe={(e) => contagemDoExercicio(e, dia.estaFeita, dia.config.metodologia)}
         cargaDoDia={dia.cargaDoDia}
         placasDe={dia.placasDoCartao}
-        ultimaCarga={(e) => dia.ultimaCarga(e.exercicioId)}
+        ultimaCarga={(e) => dia.ultimaCarga(e)}
+        feitaHoje={(e) => dia.cargaFeitaHoje(e)}
         href={(e) => caminhoDaSessao(sessao.uid, data, e.uid)}
         aoAbrir={(e) => abrir(e.uid)}
         animar={animar}
