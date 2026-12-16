@@ -48,6 +48,8 @@ for (const largura of [390, 1280]) {
         },
         'GET /painel/atualizacoes-pendentes': { corpo: { itens: [], total: 0 } },
         'GET /alunos': { corpo: { itens: [], total: 0, pagina: 0, tamanho: 20 } },
+        'GET /agenda/agendas': { corpo: [] },
+        'GET /agenda/compromissos': { corpo: [] },
         'POST /enderecos/cep/consultar': (_p, route) =>
           json(route, { cep: '85800-000', logradouro: 'Rua Fictícia', bairro: 'Centro', cidade: 'Cascavel', uf: 'PR' }),
         'PUT /minha-conta/dados-cobranca': (_p, route) => {
