@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, StyleSheet, View, type TextInput, type TextInputProps } from 'react-native';
 
 import {
-  LIMITES_DO_CADASTRO, PASSOS_DO_CADASTRO, QUEM_RECEBE_NO_CADASTRO, type CampoDoCadastro, type PassoDoCadastro, type PedidoDeCadastro,
+  LIMITES_DO_CADASTRO, PASSOS_DO_CADASTRO, QUEM_RECEBE_NO_CADASTRO, type PassoDoCadastro, type PedidoDeCadastro,
 } from '../../dominio/cadastroDeTreinador';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -66,6 +66,9 @@ const AUTOCOMPLETE = Platform.select<Partial<Record<'logradouro' | 'complemento'
   default: { logradouro: 'street-address', cidade: 'off' },
 }) as Record<string, TextInputProps['autoComplete']>;
 
+/** Os campos do endereço (compartilhado entre o cadastro de treinador e o modal de dados faltantes). */
+export type CampoDeEnderecoDoCadastro = 'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade' | 'uf';
+
 /** Os refs dos campos do endereço que recebem foco no erro (a UF é uma folha, sem ref). */
 type RefsDoEndereco = Record<'cep' | 'logradouro' | 'numero' | 'complemento' | 'bairro' | 'cidade', RefObject<TextInput | null>>;
 
@@ -75,10 +78,10 @@ type RefsDoEndereco = Record<'cep' | 'logradouro' | 'numero' | 'complemento' | '
  * o `ui/CamposDeEndereco`: aquele é o endereço opcional da ficha do aluno (bairro opcional, busca com login).
  */
 export function EnderecoDoCadastro({ dados, mudar, mudarCep, erros, refs: { cep: refCep, logradouro: refLogradouro, numero: refNumero, complemento: refComplemento, bairro: refBairro, cidade: refCidade }, buscando, avisoDoCep }: {
-  dados: PedidoDeCadastro;
-  mudar: (campo: CampoDoCadastro) => (valor: string) => void;
+  dados: Pick<PedidoDeCadastro, CampoDeEnderecoDoCadastro>;
+  mudar: (campo: CampoDeEnderecoDoCadastro) => (valor: string) => void;
   mudarCep: (texto: string) => void;
-  erros: Partial<Record<CampoDoCadastro, string>>;
+  erros: Partial<Record<CampoDeEnderecoDoCadastro, string>>;
   refs: RefsDoEndereco;
   buscando: boolean;
   avisoDoCep: string | null;

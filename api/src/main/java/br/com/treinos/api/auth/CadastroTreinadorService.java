@@ -153,10 +153,11 @@ public class CadastroTreinadorService {
                     pendentes.apagar(pedido.id());
                     return new Desfecho(null, true);
                 }
-                Usuario criado = criacaoDeConta.criarTreinador(pedido.nomeConsultoria(), pedido.nome(), pedido.email(), senha);
                 // Na mesma transação: sem o teste local e o pedido à Central a conta não nasce (só com a integração ligada).
                 var cobranca = pedido.dadosCobranca() == null ? null
                         : json.readValue(pedido.dadosCobranca(), TesteGratisNoCadastro.DadosDeCobranca.class);
+                String telefone = cobranca != null ? cobranca.whatsapp() : null;
+                Usuario criado = criacaoDeConta.criarTreinador(pedido.nomeConsultoria(), pedido.nome(), pedido.email(), senha, telefone);
                 testeGratis.registrar(criado.getConsultoriaId(), pedido.nome(), pedido.email(), Instant.now(), cobranca);
                 pendentes.apagar(pedido.id());
                 return new Desfecho(criado, false);

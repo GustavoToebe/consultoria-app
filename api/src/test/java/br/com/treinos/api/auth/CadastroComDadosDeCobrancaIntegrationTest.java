@@ -134,6 +134,12 @@ class CadastroComDadosDeCobrancaIntegrationTest extends AbstractIntegrationTest 
                 .content(json.writeValueAsString(Map.of("codigo", codigo, "senha", ApiDeTeste.SENHA)))).andReturn();
         assertThat(confirmado.getResponse().getStatus()).isEqualTo(200);
         assertThat(pendentes(email)).as("o pedido, com os dados de cobrança, sai na confirmação").isZero();
+        // Cadastro novo já grava usuario.telefone formatado e nasce sem dados_cobranca_pendentes.
+        assertThat(banco.queryForObject("select telefone from usuario where lower(email) = ?", String.class, email))
+                .isEqualTo("(45) 99999-8888");
+        assertThat(banco.queryForObject(
+                "select c.dados_cobranca_pendentes from consultoria c join usuario u on u.consultoria_id = c.id where lower(u.email) = ?",
+                Boolean.class, email)).isFalse();
     }
 
     @Test

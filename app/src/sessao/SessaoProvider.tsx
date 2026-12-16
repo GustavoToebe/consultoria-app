@@ -26,6 +26,7 @@ import type { CredencialDaExclusao, EscolhaDeConta, EuResponse, LoginResponse, R
 import { apagarDadosDaSessaoLocal, type MotivoDoEncerramento } from '../dominio/encerrarSessaoLocal';
 import { mesmaMarca } from '../dominio/marcaDaSessao';
 import { criarRecargaDoPerfil, perfilAtualizado, perfilDoEu, type PerfilDaSessao } from '../dominio/perfilDaSessao';
+import type { CorpoDadosCobranca } from '../dominio/dadosCobrancaPendentes';
 import { temFuncionalidade as conferirFuncionalidade } from '../dominio/funcionalidadesDoPlano';
 import { pode as conferirPermissao } from '../dominio/permissoes';
 import { varrerFilasRetidas } from '../offline/filasRetidas';
@@ -106,6 +107,10 @@ interface ValorSessao {
   importacaoPorImagemHabilitada: boolean;
   /** Teste grátis em curso: logo, importação assistida e IA mostram "Disponível depois de assinar um plano." e ficam desabilitadas. */
   emTeste: boolean;
+  /** Só para o treinador com CONTA_LER em teste sem dados de cobrança/contato (V159): abre o modal bloqueante. */
+  dadosCobrancaPendentes: boolean;
+  /** Envia os dados de cobrança/contato faltantes (`PUT /minha-conta/dados-cobranca`) e recarrega o perfil. */
+  concluirDadosCobranca: (dados: CorpoDadosCobranca) => Promise<void>;
   /** Só do aluno: WhatsApp da consultoria em dígitos; nulo = sem "Falar com o treinador". */
   whatsappDaConsultoria: string | null;
   emailDaConsultoria: string | null;
@@ -440,6 +445,21 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       return novo;
     });
   }, []);
+  const concluirDadosCobranca = useCallback(async (dados: CorpoDadosCobranca) => {
+    await rotas.atualizarDadosCobranca(dados);
+    try {
+      await recarregarPerfil();
+    } catch {
+      // Se o /eu falhar por rede logo após o 204, libera a tela localmente; o próximo /eu confirma.
+      setPerfil((atual) => {
+        if (!atual || atual.dadosCobrancaPendentes !== true) return atual;
+        const novo = { ...atual, dadosCobrancaPendentes: false };
+        perfilAtual.current = novo;
+        salvarPerfil(novo);
+        return novo;
+      });
+    }
+  }, [recarregarPerfil]);
   // Estável e sem efeito com a marca igual: o AlunoProvider chama a cada painel baixado e depende dela na abertura.
   const atualizarMarca = useCallback((marca: Marca) => {
     setPerfil((atual) => {
@@ -592,6 +612,8 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
       cardioIntervaladoHabilitado:perfil?.cardioIntervaladoHabilitado===true,
       importacaoPorImagemHabilitada:perfil?.importacaoPorImagemHabilitada===true,
       emTeste:perfil?.emTeste===true,
+      dadosCobrancaPendentes:perfil?.dadosCobrancaPendentes===true,
+      concluirDadosCobranca,
       whatsappDaConsultoria:perfil?.whatsappDaConsultoria??null,
       emailDaConsultoria: perfil?.emailDaConsultoria ?? null,
       redesSociaisDaConsultoria:perfil?.redesSociaisDaConsultoria??null,
@@ -665,7 +687,7 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
         };
       },
     }),
-    [situacao, perfil, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,atualizarMarca],
+    [situacao, perfil, offline, abrir, abrirOuEscolher, encerrarLocal,recarregarPerfil,relerAoTrocarDeTela,aceitarTermos,concluirDadosCobranca,atualizarMarca],
   );
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

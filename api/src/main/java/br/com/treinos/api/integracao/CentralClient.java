@@ -76,6 +76,11 @@ public class CentralClient {
         return enviar("POST", caminho, corpoJson == null ? new byte[0] : corpoJson);
     }
 
+    /** PUT com corpo JSON assinado por HMAC-SHA256 sobre os bytes reais do corpo. */
+    public Resposta putJson(String caminho, byte[] corpoJson) throws IOException, InterruptedException {
+        return enviar("PUT", caminho, corpoJson == null ? new byte[0] : corpoJson);
+    }
+
     /**
      * POST JSON com {@code Idempotency-Key} (assinatura, contrato 6.7). A chave não entra no HMAC (contrato 2.3); horário e
      * nonce saem novos a cada envio, também na repetição com a mesma chave. Quem chama valida a chave antes (só ASCII visível).

@@ -2,11 +2,14 @@ package br.com.treinos.api.conta;
 
 import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.auth.UsuarioRepository;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
 import br.com.treinos.api.conta.AssinaturaDto.AssinarRequest;
 import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
 import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
 import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
 import br.com.treinos.api.conta.ConsumoPlanoDto.Item;
+import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaEnvio;
+import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
@@ -14,6 +17,7 @@ import br.com.treinos.api.equipe.PermissoesDoUsuario;
 import br.com.treinos.api.security.UsuarioAutenticado;
 import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.termos.Termos;
+import br.com.treinos.api.web.Formatos;
 import br.com.plataforma.comum.web.BadRequestException;
 import br.com.plataforma.comum.web.ForbiddenException;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -40,16 +44,19 @@ public class ContaService {
     private final PlanoDaConsultoria plano;
     private final Auditoria auditoria;
     private final UsuarioRepository usuarios;
+    private final ConsultoriaRepository consultorias;
     private final PermissoesDoUsuario permissoes;
     private final TransactionTemplate transacao;
 
     public ContaService(FonteDaConta fonte, ContaLocalRepositorio contas, PlanoDaConsultoria plano, Auditoria auditoria,
-                        UsuarioRepository usuarios, PermissoesDoUsuario permissoes, PlatformTransactionManager transacoes) {
+                        UsuarioRepository usuarios, ConsultoriaRepository consultorias, PermissoesDoUsuario permissoes,
+                        PlatformTransactionManager transacoes) {
         this.fonte = fonte;
         this.contas = contas;
         this.plano = plano;
         this.auditoria = auditoria;
         this.usuarios = usuarios;
+        this.consultorias = consultorias;
         this.permissoes = permissoes;
         this.transacao = new TransactionTemplate(transacoes);
     }
@@ -121,6 +128,50 @@ public class ContaService {
 
     /** ASCII visível, como o contrato 6.7 aceita: caractere de controle derrubaria o envio com 500. */
     private static final Pattern CHAVE_DE_IDEMPOTENCIA = Pattern.compile("[\\x21-\\x7E]{1,100}");
+
+    /**
+     * Completa os dados de cobrança/contato de uma consultoria em teste ({@code PUT /minha-conta/dados-cobranca}).
+     * Sem transação no topo: envia à Central primeiro e, após sucesso, grava localmente em transação curta o telefone do usuário
+     * (se vazio), o WhatsApp da consultoria (se vazio), zera {@code dados_cobranca_pendentes} e registra auditoria sem dados pessoais.
+     */
+    public void atualizarDadosCobranca(UsuarioAutenticado autenticado, DadosCobrancaRequest corpo) {
+        if (autenticado == null || autenticado.suporte()) {
+            throw new ForbiddenException("A sessão de suporte não pode alterar os dados de cobrança.", "PERMISSAO_NEGADA");
+        }
+        UUID consultoriaId = consultoria();
+        String whatsappFormatado = Formatos.telefone(corpo.whatsapp());
+        String complemento = corpo.complemento() == null || corpo.complemento().isBlank() ? null : corpo.complemento().strip();
+        DadosCobrancaEnvio envio = new DadosCobrancaEnvio(
+                corpo.tipoPessoa(),
+                Formatos.documento(corpo.tipoPessoa(), corpo.documento()),
+                corpo.nomeCobranca().strip(),
+                whatsappFormatado,
+                Formatos.cep(corpo.cep()),
+                corpo.logradouro().strip(),
+                corpo.numero().strip(),
+                complemento,
+                corpo.bairro().strip(),
+                corpo.cidade().strip(),
+                Formatos.uf(corpo.uf()));
+        fonte.atualizarDadosCobranca(consultoriaId, envio);
+        transacao.executeWithoutResult(s -> {
+            usuarios.buscarParaAlterar(autenticado.usuarioId())
+                    .filter(u -> consultoriaId.equals(u.getConsultoriaId()))
+                    .ifPresent(u -> {
+                        if (u.getTelefone() == null || u.getTelefone().isBlank()) {
+                            u.alterarTelefone(whatsappFormatado);
+                            usuarios.save(u);
+                        }
+                    });
+            consultorias.findById(consultoriaId).ifPresent(c -> {
+                c.preencherWhatsappSeVazio(whatsappFormatado);
+                c.definirDadosCobrancaPendentes(false);
+                consultorias.save(c);
+            });
+            auditoria.registrarEvento("DADOS_COBRANCA_ATUALIZADOS", "CONTA", consultoriaId,
+                    "Completou os dados de cobrança da consultoria.");
+        });
+    }
 
     /** Uso real contado agora, na consultoria da sessão, contra os limites de {@code direitos_locais}. */
     @Transactional(readOnly = true)

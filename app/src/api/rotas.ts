@@ -2656,6 +2656,24 @@ export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 
 export const minhaConta = () => requisicao<MinhaConta>("/minha-conta");
+/** Completa os dados de cobrança/contato de uma consultoria em teste (modal bloqueante, V159). */
+export const atualizarDadosCobranca = (corpo: {
+  tipoPessoa: "PF" | "PJ";
+  documento: string;
+  nomeCobranca: string;
+  whatsapp: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento?: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+}) =>
+  requisicao<void>("/minha-conta/dados-cobranca", {
+    metodo: "PUT",
+    corpo,
+  });
 export const consumoDoPlano = () =>
   requisicao<ConsumoDoPlano>("/minha-conta/consumo");
 /** Link do checkout (Mercado Pago) de uma cobrança aberta; o app abre fora dele, sem token. */

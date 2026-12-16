@@ -31,9 +31,18 @@ public @interface CobrancaDoCadastroValida {
 
     Class<? extends Payload>[] payload() default { };
 
-    class Validador implements ConstraintValidator<CobrancaDoCadastroValida, CadastroTreinadorRequest> {
+    /** Campos mínimos conferidos pelo validador (usado tanto no cadastro quanto na regularização em Minha conta). */
+    interface Campos {
+        String whatsapp();
+        String tipoPessoa();
+        String documento();
+        String cep();
+        String uf();
+    }
+
+    class Validador implements ConstraintValidator<CobrancaDoCadastroValida, Campos> {
         @Override
-        public boolean isValid(CadastroTreinadorRequest r, ConstraintValidatorContext contexto) {
+        public boolean isValid(Campos r, ConstraintValidatorContext contexto) {
             if (r == null) {
                 return true;
             }

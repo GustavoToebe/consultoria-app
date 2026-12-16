@@ -361,14 +361,20 @@ public class AuthService {
                     .orElse(null);
         }
         var perfil = perfilResumo(usuario);
+        var consultoria = consultorias.findById(usuario.getConsultoriaId())
+                .orElseThrow(() -> new NaoEncontradoException("Consultoria não encontrada."));
         // Contato da consultoria só vai ao aluno; o treinador o lê em GET /consultoria.
-        var contato = usuario.getPapel() == Papel.ALUNO ? consultorias.findById(usuario.getConsultoriaId())
+        var contato = usuario.getPapel() == Papel.ALUNO ? java.util.Optional.of(consultoria)
                 : java.util.Optional.<br.com.treinos.api.consultoria.Consultoria>empty();
-        return montarEu(UsuarioResumo.de(usuario), marca(usuario), aluno, perfil,
-                usuario.getPapel() == Papel.TREINADOR ? permissoes.codigos(usuario) : null,
+        var codigos = usuario.getPapel() == Papel.TREINADOR ? permissoes.codigos(usuario) : null;
+        boolean dadosCobrancaPendentes = usuario.getPapel() == Papel.TREINADOR
+                && codigos != null && codigos.contains("CONTA_LER")
+                && consultoria.isDadosCobrancaPendentes();
+        return montarEu(UsuarioResumo.de(usuario), MarcaPublica.de(consultoria), aluno, perfil,
+                codigos,
                 termos.pendente(usuario.getId()), usuario.getConsultoriaId(), contato,
                 usuario.getPapel() == Papel.TREINADOR && usuario.getModoDoEditor() != null ? usuario.getModoDoEditor().name() : null,
-                usuario.temSenha(), null, bloqueio(usuario));
+                usuario.temSenha(), null, bloqueio(usuario), dadosCobrancaPendentes);
     }
 
     /** O estado de "entra só para assinar" (teste encerrado do Administrador); nulo para quem está liberado. */
@@ -392,13 +398,14 @@ public class AuthService {
         var sessao = suporte.sessao(autenticado).orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado."));
         return montarEu(br.com.treinos.api.integracao.SuporteService.usuario(sessao, tecnico.getId()), marca(tecnico), null,
                 perfilResumo(tecnico), permissoes.codigos(tecnico), false, tecnico.getConsultoriaId(),
-                java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()), null);
+                java.util.Optional.empty(), null, false, new EuResponse.SuporteResumo(sessao.operadorNome(), sessao.expiraEm()), null, false);
     }
 
     private EuResponse montarEu(UsuarioResumo usuario, MarcaPublica marca, EuResponse.AlunoResumo aluno, EuResponse.PerfilResumo perfil,
                                 java.util.Set<String> codigos, boolean termosPendentes, UUID consultoriaId,
                                 java.util.Optional<br.com.treinos.api.consultoria.Consultoria> contato, String modoDoEditor,
-                                boolean temSenha, EuResponse.SuporteResumo suporteResumo, EuResponse.BloqueioResumo bloqueio) {
+                                boolean temSenha, EuResponse.SuporteResumo suporteResumo, EuResponse.BloqueioResumo bloqueio,
+                                boolean dadosCobrancaPendentes) {
         return new EuResponse(usuario, marca, aluno, perfil, codigos, termosPendentes, Termos.VERSAO,
                 plano.funcionalidadesLiberadas(consultoriaId), pagamentos.habilitado(),
                 pagamentos.habilitado() && infinitePay.habilitado(), pagamentos.habilitado() && kiwify.habilitado(),
@@ -412,7 +419,7 @@ public class AuthService {
                 contato.map(br.com.treinos.api.consultoria.Consultoria::redesPreenchidas).orElse(null),
                 contato.map(c -> c.getTotaisContam().name()).orElse(null),
                 contato.map(br.com.treinos.api.consultoria.Consultoria::isAlunoTrocaLivre).orElse(null),
-                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId));
+                modoDoEditor, temSenha, suporteResumo, bloqueio, plano.emTeste(consultoriaId), dadosCobrancaPendentes);
     }
 
     /**

@@ -31,6 +31,11 @@ public class CriacaoDeConta {
 
     @Transactional
     public Usuario criarTreinador(String nomeConsultoria, String nome, String emailInformado, String senha) {
+        return criarTreinador(nomeConsultoria, nome, emailInformado, senha, null);
+    }
+
+    @Transactional
+    public Usuario criarTreinador(String nomeConsultoria, String nome, String emailInformado, String senha, String telefone) {
         String email = Emails.normalizar(emailInformado);
         RegrasSenha.validar(senha, email);
         if (usuarios.existeTreinadorComEmail(email)) {
@@ -38,8 +43,11 @@ public class CriacaoDeConta {
         }
         Consultoria consultoria = consultorias.save(nova(nomeConsultoria.trim(), slugUnico(nomeConsultoria)));
         try {
-            return usuarios.saveAndFlush(Usuario.treinador(consultoria.getId(), email, nome.trim(),
-                    passwordEncoder.encode(senha)));
+            Usuario novo = Usuario.treinador(consultoria.getId(), email, nome.trim(), passwordEncoder.encode(senha));
+            if (telefone != null && !telefone.isBlank()) {
+                novo.alterarTelefone(telefone.strip());
+            }
+            return usuarios.saveAndFlush(novo);
         } catch (DataIntegrityViolationException corrida) {
             // Desde a V146 o índice do e-mail é por consultoria e a consultoria aqui é nova: o que sobra é corrida no slug ou noutra
             // restrição, respondida como antes.
