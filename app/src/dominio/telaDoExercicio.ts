@@ -105,8 +105,8 @@ export function repsRapidas(s: Pick<Serie, 'repsMin' | 'repsMax' | 'amrap' | 'ca
 }
 
 /** A série ativa é a primeira não feita; -1 com todas feitas. */
-export function indiceDaSerieAtiva(series: readonly Pick<Serie, 'uid'>[], feita: (serieUid: string) => boolean): number {
-  return series.findIndex((s) => !feita(s.uid));
+export function indiceDaSerieAtiva<S extends Pick<Serie, 'uid'>>(series: readonly S[], feita: (serieUid: string) => boolean, pular?: (serie: S) => boolean): number {
+  return series.findIndex((s) => !feita(s.uid) && !pular?.(s));
 }
 
 /**

@@ -40,6 +40,7 @@ import { concluirEmDestaque } from '../../../../dominio/destaqueDaConclusao';
 import { dataCurta } from '../../../../dominio/formatos';
 import { textoDaContagem } from '../../../../dominio/recordesPessoais';
 import { contagemDoExercicio } from '../../../../dominio/semana';
+import { ehSerieSomenteGuia } from '../../../../dominio/metodologia';
 import { indiceDaSerieAtiva, progressoDosExercicios, topoDoExercicio } from '../../../../dominio/telaDoExercicio';
 import { vezNoGrupo } from '../../../../dominio/vezNoGrupo';
 import { espaco, faixaDeLargura, fontes } from '../../../../tema/tokens';
@@ -174,7 +175,7 @@ export default function ExercicioDaSessao() {
   const comHistorico = temHistorico(e, cardio);
   const colunas = colunasDoExercicio(area, faixaDeLargura(larguraDaRota), { proximo: !!proximo, historico: comHistorico });
   const emColunas = colunas !== null;
-  const completo = indiceDaSerieAtiva(e.series, dia.estaFeita) === -1;
+  const completo = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia)) === -1;
   const topo = topoDoExercicio(sessao, posicao);
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((x) => dia.diaDe(x)) };
   const progresso = progressoDosExercicios(doDia, dia.estaFeita, dia.config.metodologia);
@@ -273,13 +274,13 @@ export default function ExercicioDaSessao() {
   const cartaoDoProximo = proximo && doProximo ? (
     <CartaoExercicioDoDia exercicio={doProximo} posicao={posicaoDoProximo}
       contagem={contagemDoExercicio(doProximo, dia.estaFeita, dia.config.metodologia)}
-      cargaDoDia={dia.cargaDoDia(doProximo)} placas={dia.placasDoCartao(doProximo)} ultima={dia.ultimaCarga(doProximo.exercicioId)}
+      cargaDoDia={dia.cargaDoDia(doProximo)} placas={dia.placasDoCartao(doProximo)} ultima={dia.ultimaCarga(doProximo)}
       tipoTrabalho={dia.config.tipoTrabalho} metodologia={dia.config.metodologia}
       descansoNaSerie={!grupoDoProximo || grupoDoProximo.descansoPorSerie}
       href={caminhoDaSessao(sessao.uid, data, proximo.uid)} aoAbrir={() => ir(proximo.uid)} />
   ) : null;
   const historicoAberto = comHistorico ? {
-    recentes: <RecentesDoHistorico exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e.exercicioId)} />,
+    recentes: <RecentesDoHistorico exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} />,
     porData: (comRotulo: boolean) => <PorDataDoHistorico exercicio={e} rotulo={comRotulo} />,
   } : null;
 
@@ -296,12 +297,12 @@ export default function ExercicioDaSessao() {
         {emColunas ? null : cabecalho}
         <ExercicioAluno
           acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
-          acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e.exercicioId)} cardio={cardio} />}
+          acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} cardio={cardio} />}
           key={`${e.uid}|${data}|${e.exercicioId ?? ''}`}
           exercicio={e}
           data={data}
           cargaDoDia={dia.cargaDoDia(e)}
-          ultima={dia.ultimaCarga(e.exercicioId)}
+          ultima={dia.ultimaCarga(e)}
           registroDe={dia.registroDe}
           rascunhoDe={(serieUid) => dia.rascunhoDe(e, serieUid)}
           salvarRascunho={(serieUid, mudanca) => dia.salvarRascunho(e, serieUid, mudanca)}
@@ -355,7 +356,7 @@ function PublicaSerieEmFoco({ exercicio, sessaoUid, data, dia }: { exercicio: Ex
 function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg }: {
   exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia>; unidade: UnidadeDeCarga; emPlacas: boolean; pesoDaPlacaKg: number | null;
 }): SerieEmFoco | null {
-  const indice = indiceDaSerieAtiva(e.series, dia.estaFeita);
+  const indice = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia));
   if (indice === -1) return null;
   const serie = e.series[indice]!;
   const base = { sessaoUid, data, exercicioUid: e.uid, exercicioNome: e.nome, serieNumero: indice + 1, totalDeSeries: e.series.length };
@@ -363,7 +364,7 @@ function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlac
   if (ehExercicioDeCardio(e) || etapasDaSerie(serie)) return { ...base, carga: null, repeticoes: null };
   // A mesma conta da tela do exercício (`ExercicioAluno`): base do dia ou última carga, e as cargas das séries já feitas.
   const cargaDoDia = dia.cargaDoDia(e);
-  const ultima = dia.ultimaCarga(e.exercicioId);
+  const ultima = dia.ultimaCarga(e);
   const cargasDoDia: Record<string, number | null> = {};
   for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(dia.registroDe(s.uid));
   const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, { ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade })[indice]!;

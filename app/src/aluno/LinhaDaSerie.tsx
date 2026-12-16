@@ -77,6 +77,7 @@ export function LinhaDaSerie({
   arredondamentoKg,
   emPlacas,
   pesoDaPlacaKg,
+  ultimaDoExercicioAnterior,
 }: {
   calculada: SerieCalculada;
   indice: number;
@@ -109,6 +110,8 @@ export function LinhaDaSerie({
   emPlacas: boolean;
   /** Peso da placa de agora (nulo = nunca informado, conta 5 kg). */
   pesoDaPlacaKg: number | null;
+  /** Ultima carga de trabalho do exercicio antes desta data (a regra de progressao compara com ela). */
+  ultimaDoExercicioAnterior?: { carga: number | null; repeticoes: number | null } | null;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -228,7 +231,7 @@ export function LinhaDaSerie({
   };
   const podeSalvar = !invalido && reps != null;
 
-  const avisoDasReps = avisoDeRepeticoes(s, reps, metodologia, arredondamentoKg, unidade);
+  const avisoDasReps = avisoDeRepeticoes(s, reps, metodologia, arredondamentoKg, unidade, { carga: cargaKg, ultima: ultimaDoExercicioAnterior ?? null, placasPesoKg: emPlacasNaLinha ? pesoDaLinha : null });
   const semCargaNaSerie = avisoDeSerieSemCarga({ feita, carga: cargaKg, semCampoDePeso, ehTrabalho: ehSerieDeTrabalho(s) || papelDe(metodologia, s.tipo) === 'TRABALHO' });
   // N15: a carga digitada só conta para as seguintes com o ✓; o aviso só aparece enquanto há carga digitada e sem registro.
   const avisoDoMarcar = !semCampoDePeso && !registro && rascunho?.carga != null && seriesSeguintesDependemDesta(seriesDoExercicio, indice);

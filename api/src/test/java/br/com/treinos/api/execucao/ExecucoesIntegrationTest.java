@@ -207,6 +207,39 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
         assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("100");
     }
 
+    /** Exercício livre (sem biblioteca): a última carga vem em {@code ultimasCargasLivres}, por uid, só do próprio aluno. */
+    @Test
+    void ultimasCargasLivresPorUidSoDoProprioAluno() throws Exception {
+        UUID sessaoUid = UUID.randomUUID();
+        UUID exercicioUid = UUID.randomUUID();
+        UUID ws = UUID.randomUUID();
+        ConteudoTreino.ExercicioPlano livre = new ConteudoTreino.ExercicioPlano(exercicioUid, null, "Remada livre fictícia",
+                "LIVRE", null, null, true, "kg", List.of(
+                ConteudoTreino.Serie.de(ws, "WORKING", 6, 8, ConteudoTreino.Carga.de(ConteudoTreino.CARGA_TRABALHO))));
+        ConteudoTreino conteudo = new ConteudoTreino("Objetivo fictício", null, List.of(
+                new ConteudoTreino.Sessao(sessaoUid, "Segunda - Costas", 1, "TREINO", null, null, null, List.of(livre)),
+                new ConteudoTreino.Sessao(UUID.randomUUID(), "Domingo - Off", 7, "DESCANSO", null, null, null, List.of())));
+        UUID idA = api.criarAluno(treinador, "Aluno Livre A Fictício");
+        UUID idB = api.criarAluno(treinador, "Aluno Livre B Fictício");
+        api.publicarTreino(treinador, idA, conteudo);
+        api.publicarTreino(treinador, idB, conteudo);
+        JsonNode a = api.convidarEEntrar(treinador, idA);
+        JsonNode b = api.convidarEEntrar(treinador, idB);
+        assertThat(api.get("/aluno/painel", a, 200).get("ultimasCargasLivres").size()).isZero();
+
+        Map<String, Object> r = new LinkedHashMap<>(registro(UUID.randomUUID(), ws, "42.5", 7, Instant.now()));
+        r.put("planoVersaoId", api.get("/aluno/painel", a, 200).get("treino").get("versaoId").asString());
+        r.put("sessaoUid", sessaoUid.toString());
+        r.put("exercicioUid", exercicioUid.toString());
+        assertThat(situacoes(api.post("/aluno/execucoes/lote", a, Map.of("registros", List.of(r)), 200)))
+                .containsExactly("ACEITO");
+
+        JsonNode ultima = api.get("/aluno/painel", a, 200).get("ultimasCargasLivres").get(exercicioUid.toString());
+        assertThat(ultima.get("carga").decimalValue()).isEqualByComparingTo("42.5");
+        assertThat(api.get("/aluno/painel", a, 200).get("ultimasCargas").size()).isZero();
+        assertThat(api.get("/aluno/painel", b, 200).get("ultimasCargasLivres").size()).isZero();
+    }
+
     /** No mesmo dia, a última carga é a maior; no empate de carga, a de mais repetições (N16). */
     @Test
     void ultimaCargaNoMesmoDiaDesempataPelaCargaEDepoisPelasRepeticoes() throws Exception {

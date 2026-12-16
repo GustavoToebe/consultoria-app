@@ -1,7 +1,7 @@
 import { Dumbbell, Eye, Info, Library, Link2, ListPlus, Plus, Target, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import type { CombinacaoDaMetodologia, Configuracao, PapelDaSerie, TecnicaDaMetodologia } from '../../api/tipos';
+import type { CombinacaoDaMetodologia, Configuracao, PapelDaSerie, RegraDeProgressao, TecnicaDaMetodologia } from '../../api/tipos';
 import { CATALOGO_DE_COMBINACOES, CATALOGO_DE_TECNICAS, CATALOGO_DE_TIPOS, papelDoTipo, primeiraLinha } from '../../dominio/catalogoMetodologia';
 import { novoTipoDeSerie, problemasDaMetodologia, type MetodologiaEmEdicao, type TipoEmEdicao } from '../../dominio/edicaoMetodologia';
 import { mover, tecnicaVazia } from '../../dominio/editorTreino';
@@ -35,6 +35,16 @@ import { ItemDaMetodologia } from './ItemDaMetodologia';
 import { LINHAS_VISIVEIS, listaDeProblemas, problemasDoItem, type LinhaDeProblema } from './problemasDaTela';
 import { TrocaLivreDoAluno } from './TrocaLivreDoAluno';
 
+const REGRAS_DE_PROGRESSAO: { valor: RegraDeProgressao; rotulo: string }[] = [
+  { valor: 'ATINGIR_TOPO', rotulo: 'Atingir o topo da faixa' },
+  { valor: 'ULTRAPASSAR_FAIXA', rotulo: 'Ultrapassar a faixa' },
+  { valor: 'SUPERAR_VOLUME', rotulo: 'Superar o volume anterior' },
+];
+const EXEMPLO_DA_REGRA: Record<RegraDeProgressao, string> = {
+  ATINGIR_TOPO: 'Ex.: numa série de 6 a 8 reps com 40 kg, a carga sobe quando o aluno faz 8 reps.',
+  ULTRAPASSAR_FAIXA: 'Ex.: numa série de 6 a 8 reps com 40 kg, a carga sobe quando o aluno faz 9 reps ou mais.',
+  SUPERAR_VOLUME: 'Ex.: numa série de 6 a 8 reps com 40 kg, a carga sobe quando carga × repetições passa do último treino (acima de 40 kg × 8).',
+};
 const ARREDONDAMENTOS = [0.25, 0.5, 1, 2.5].map((valor) => ({ valor, rotulo: `${String(valor).replace('.', ',')} kg` }));
 const LIMITE_EXPLICACAO = 500;
 const MAXIMO_DE_TIPOS = 20;
@@ -221,6 +231,10 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
             <View>
               <Escolha rotulo="Arredondar a sugestão de carga do aluno para" opcoes={ARREDONDAMENTOS} valor={c.arredondamentoKg} aoMudar={(arredondamentoKg) => aoMudar({ ...c, arredondamentoKg })} />
               <ErroDoCampo mensagem={problemas.arredondamentoKg} />
+            </View>
+            <View>
+              <Escolha rotulo="Progressão automática na série de trabalho" opcoes={REGRAS_DE_PROGRESSAO} valor={c.regraDeProgressao ?? 'ATINGIR_TOPO'} aoMudar={(regraDeProgressao) => aoMudar({ ...c, regraDeProgressao })} />
+              <Texto variante="pequeno">{EXEMPLO_DA_REGRA[c.regraDeProgressao ?? 'ATINGIR_TOPO']}</Texto>
             </View>
             <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
             {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". Por último na coluna, para o

@@ -71,11 +71,11 @@ describe('barra do treino em andamento (treinoIniciado, 30/11)', () => {
     expect(t?.sessao).toBe(a);
   });
 
-  it('esquecido: mais de 4 h sem série marcada (ou desde o início, sem série); concluir usa a última série como fim', () => {
+  it('esquecido: mais de 1h30 sem série marcada (ou desde o início, sem série); concluir usa a última série como fim', () => {
     const t = { inicio: '2026-10-19T10:00:00.000Z', ultimaSerieEm: '2026-10-19T11:05:00.000Z' };
-    expect(treinoEsquecido(t, new Date('2026-10-19T15:05:00.000Z'))).toBe(false);
-    expect(treinoEsquecido(t, new Date('2026-10-19T15:05:01.000Z'))).toBe(true);
-    expect(treinoEsquecido({ inicio: '2026-10-19T10:00:00.000Z', ultimaSerieEm: null }, new Date('2026-10-19T14:30:00.000Z'))).toBe(true);
+    expect(treinoEsquecido(t, new Date('2026-10-19T12:35:00.000Z'))).toBe(false);
+    expect(treinoEsquecido(t, new Date('2026-10-19T12:35:01.000Z'))).toBe(true);
+    expect(treinoEsquecido({ inicio: '2026-10-19T10:00:00.000Z', ultimaSerieEm: null }, new Date('2026-10-19T11:31:00.000Z'))).toBe(true);
     expect(duracaoAteUltimaSerie(t)).toBe(3900);
     expect(duracaoAteUltimaSerie({ inicio: t.inicio, ultimaSerieEm: null })).toBeNull();
     expect(duracaoAteUltimaSerie({ inicio: null, ultimaSerieEm: t.ultimaSerieEm })).toBeNull();
