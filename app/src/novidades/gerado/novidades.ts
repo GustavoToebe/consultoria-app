@@ -3,6 +3,60 @@ import type { Novidade } from '../leitura';
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    "id": "nov-2026-12-ajustes-no-treino-do-aluno",
+    "data": "2026-12-16",
+    "titulo": "Treino do aluno: última carga, carga de hoje e contagem de exercícios acertadas",
+    "tipo": "correcao",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": null,
+    "video": null,
+    "capitulos": [],
+    "resumo": "A última carga volta a aparecer em exercício criado livre, o cartão mostra a carga de hoje e o contador de exercícios concluídos bate com os cartões verdes.",
+    "corpo": "Três acertos no treino que o aluno executa no app.\n\n- **Última carga em exercício livre:** o exercício criado direto no treino, sem vínculo com a biblioteca, agora guarda a carga e mostra a última carga no treino seguinte, em vez de ficar vazio.\n- **Carga de hoje no cartão:** ao registrar a carga da série de trabalho e marcar o ✓, o cartão do exercício já mostra **Carga hoje**, na frente da carga do treino anterior.\n- **Contagem no topo da sessão:** o \"X de Y exercícios\" passa a contar o exercício assim que as séries de trabalho estão concluídas, sem depender das séries de aquecimento ou preparação.\n\nTambém ficou mais firme o **ⓘ** das técnicas como Rest-pause e Cluster: se você deixar a explicação em branco em Marca → Metodologia, o aluno e o seu editor mostram a explicação padrão em vez de esconder o ⓘ.",
+    "prs": [
+      389
+    ]
+  },
+  {
+    "id": "nov-2026-12-aquecimento-e-feeder-so-guia",
+    "data": "2026-12-16",
+    "titulo": "Aquecimento e feeder viram guia no treino do aluno, e o treino esquecido é recuperado",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Treino",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/marca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "O aluno só registra a série de trabalho: aquecimento e feeder aparecem como guia com a carga sugerida. Treino esquecido aberto gera lembrete e pode ser salvo no dia seguinte.",
+    "corpo": "O aluno perde menos tempo digitando e o treino fecha certo.\n\n- **Aquecimento e feeder só como guia:** nos treinos já publicados, essas séries aparecem como uma linha compacta, com a carga e as repetições sugeridas, sem campo para digitar. A carga sugerida acompanha a carga de trabalho do dia, e a sessão já abre na primeira série de trabalho.\n- **Treino fecha como concluído:** quando o aluno termina as séries de trabalho, o treino conta como feito por inteiro, em vez de cair em \"Fiz em parte\" por causa do aquecimento.\n- **Quer o registro de volta?** Em Marca → Metodologia, nos tipos de série de aquecimento ou preparação, ligue **Pedir registro de carga e repetições nestas séries**. Depois de salvar e publicar o treino, o aluno volta a preencher peso, repetições e ✓.\n- **Treino esquecido aberto:** no Android, se o aluno marcou séries e deixou o treino aberto por 90 minutos, chega um lembrete genérico para salvar, sem mostrar cargas. Ao abrir o app, aparece também o aviso \"Ainda treinando?\".\n- **Treino de ontem:** quem não concluiu o treino de ontem vê \"Treino de ontem não concluído\" e salva com um toque na data certa.",
+    "prs": [
+      389
+    ]
+  },
+  {
+    "id": "nov-2026-12-regra-de-progressao-e-carga-evoluida",
+    "data": "2026-12-16",
+    "titulo": "Escolha a regra de progressão de carga e veja o aviso de carga evoluída",
+    "tipo": "novidade",
+    "destaque": false,
+    "area": "Marca",
+    "para": [],
+    "status": "publicado",
+    "link": "/treinador/marca",
+    "video": null,
+    "capitulos": [],
+    "resumo": "Em Marca → Metodologia, escolha quando o app sugere subir a carga. O aluno também recebe um aviso quando evolui a carga por conta própria.",
+    "corpo": "Agora é você quem decide quando a carga deve subir.\n\nEm **Marca → Metodologia**, abaixo de Arredondamento da carga, escolha a **Progressão automática na série de trabalho**. Cada opção traz um exemplo que muda conforme a seleção:\n\n- **Atingir o topo da faixa** (padrão): sugere subir quando o aluno chega ao máximo da faixa, por exemplo 8 repetições numa faixa de 6 a 8.\n- **Ultrapassar a faixa:** sugere subir só quando passa do máximo, por exemplo 9 repetições numa faixa de 6 a 8.\n- **Superar o volume anterior:** sugere subir quando carga × repetições passa o treino anterior no máximo da faixa. Com 40 kg numa faixa de 6 a 8, o alvo é 320 kg, e 42 kg × 8 (336 kg) já dispara o aumento.\n\nQuando o aluno sobe a carga por conta própria, o app deixa de ficar mudo e mostra o aviso **Carga evoluída**, com quanto subiu sobre o último treino, por exemplo \"+2 kg\".",
+    "prs": [
+      389
+    ]
+  },
+  {
     "id": "nov-2026-12-cadastro-em-tres-passos",
     "data": "2026-12-15",
     "titulo": "Cadastro de novos treinadores em 3 passos",
