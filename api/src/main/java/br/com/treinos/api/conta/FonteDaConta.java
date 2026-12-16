@@ -3,6 +3,7 @@ package br.com.treinos.api.conta;
 import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
 import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
 import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
+import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaEnvio;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
@@ -48,6 +49,10 @@ public interface FonteDaConta {
     /** Pede a assinatura da instância na Central com a chave de idempotência do cliente; devolve a primeira cobrança. */
     default AssinaturaResposta assinar(UUID consultoriaId, String idempotencyKey, PedidoDeAssinatura pedido) {
         throw new PagamentoIndisponivelException();
+    }
+
+    /** Atualiza os dados de cobrança e contato da instância na Central. Sem Central (fonte local), não faz chamada de rede. */
+    default void atualizarDadosCobranca(UUID consultoriaId, DadosCobrancaEnvio dados) {
     }
 
     /** {@code true} enquanto os dados são de demonstração e não da Central. */

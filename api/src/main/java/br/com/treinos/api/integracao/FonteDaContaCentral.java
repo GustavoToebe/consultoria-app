@@ -6,6 +6,7 @@ import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
 import br.com.treinos.api.conta.AssinaturaDto.PedidoDeAssinatura;
 import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
 import br.com.treinos.api.conta.ContaNaoEncontradaException;
+import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaEnvio;
 import br.com.treinos.api.conta.FonteDaConta;
 import br.com.treinos.api.conta.MinhaContaDto;
 import br.com.treinos.api.conta.PagamentoIndisponivelException;
@@ -212,6 +213,48 @@ public class FonteDaContaCentral implements FonteDaConta {
             case 503 -> throw new PagamentoIndisponivelException();
             default -> {
                 LOG.warn("Assinatura: a central respondeu {} ({}).", resposta.status(), codigo.isEmpty() ? "sem código" : codigo);
+                throw IntegracaoException.centralIndisponivel();
+            }
+        }
+    }
+
+    /**
+     * Atualiza os dados de cobrança/contato da instância na Central ({@code PUT /integracao/v1/produtos/{produto}/instancias/{idExterno}/dados-cobranca}).
+     * Erros de regra ({@code 409 DOCUMENTO_EM_USO}, {@code 400}/{@code 422}) voltam com mensagem amigável fixa e sem repetir o valor em log nem resposta.
+     */
+    @Override
+    public void atualizarDadosCobranca(UUID consultoriaId, DadosCobrancaEnvio dados) {
+        String caminho = "/integracao/v1/produtos/" + propriedades.produto() + "/instancias/" + consultoriaId + "/dados-cobranca";
+        CentralClient.Resposta resposta;
+        try {
+            resposta = central.putJson(caminho, json.writeValueAsBytes(dados));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw IntegracaoException.centralIndisponivel();
+        } catch (IOException e) {
+            LOG.warn("Dados de cobrança: a central não respondeu ({}).", e.getClass().getSimpleName());
+            throw IntegracaoException.centralIndisponivel();
+        }
+        if (resposta.sucesso()) {
+            return;
+        }
+        String codigo = codigoDoErro(resposta.corpo());
+        switch (resposta.status()) {
+            case 409 -> {
+                if ("DOCUMENTO_EM_USO".equals(codigo)) {
+                    throw new ConflictException("Este CPF ou CNPJ já está vinculado a outra conta.", "DOCUMENTO_EM_USO");
+                }
+                throw new ConflictException(mensagemErro(resposta.corpo(), "Não foi possível salvar os dados de cobrança."),
+                        codigo.isEmpty() ? "CONFLITO" : codigo);
+            }
+            case 400 -> throw new BadRequestException(mensagemErro(resposta.corpo(), "Confira os dados informados."),
+                    codigo.isEmpty() ? "DADOS_INVALIDOS" : codigo);
+            case 422 -> throw new IntegracaoException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    mensagemErro(resposta.corpo(), "Confira os dados informados."),
+                    codigo.isEmpty() ? "DADOS_INVALIDOS" : codigo);
+            case 404 -> throw new ContaNaoEncontradaException();
+            default -> {
+                LOG.warn("Dados de cobrança: a central respondeu {} ({}).", resposta.status(), codigo.isEmpty() ? "sem código" : codigo);
                 throw IntegracaoException.centralIndisponivel();
             }
         }

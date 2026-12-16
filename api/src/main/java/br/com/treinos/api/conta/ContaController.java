@@ -3,14 +3,19 @@ package br.com.treinos.api.conta;
 import br.com.treinos.api.conta.AssinaturaDto.AssinarRequest;
 import br.com.treinos.api.conta.AssinaturaDto.AssinaturaResposta;
 import br.com.treinos.api.conta.AssinaturaDto.PlanoAssinavel;
+import br.com.treinos.api.conta.DadosCobrancaDto.DadosCobrancaRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.GerarPixAsaasRequest;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.PixAsaasResposta;
 import br.com.treinos.api.conta.PagamentoTransparenteDto.SituacaoCobrancaResposta;
+import br.com.treinos.api.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
@@ -80,5 +85,14 @@ public class ContaController {
     @GetMapping("/minha-conta/cobrancas/{id}/situacao")
     public SituacaoCobrancaResposta consultarSituacao(@PathVariable UUID id) {
         return service.consultarSituacaoCobranca(id);
+    }
+
+    /** Regulariza os dados de cobrança/contato de uma consultoria em teste que entrou antes do cadastro completo (V159). */
+    @PreAuthorize("hasAuthority('PERM_CONTA_LER')")
+    @PutMapping("/minha-conta/dados-cobranca")
+    public ResponseEntity<Void> atualizarDadosCobranca(@AuthenticationPrincipal UsuarioAutenticado eu,
+                                                       @Valid @RequestBody DadosCobrancaRequest corpo) {
+        service.atualizarDadosCobranca(eu, corpo);
+        return ResponseEntity.noContent().build();
     }
 }

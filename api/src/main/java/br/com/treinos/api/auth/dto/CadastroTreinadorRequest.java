@@ -29,7 +29,8 @@ public record CadastroTreinadorRequest(
         @Size(max = 100, message = "Use no máximo 100 caracteres.") String complemento,
         @NotBlank(message = "Informe o bairro.") @Size(max = 100, message = "Use no máximo 100 caracteres.") String bairro,
         @NotBlank(message = "Informe a cidade.") @Size(max = 100, message = "Use no máximo 100 caracteres.") String cidade,
-        @NotBlank(message = "Informe a UF.") @Size(max = 2, message = "Use a sigla do estado.") String uf) {
+        @NotBlank(message = "Informe a UF.") @Size(max = 2, message = "Use a sigla do estado.") String uf)
+        implements CobrancaDoCadastroValida.Campos {
 
     /** Sem dado pessoal: o record mostraria e-mail, CPF/CNPJ, WhatsApp e endereço. */
     @Override
