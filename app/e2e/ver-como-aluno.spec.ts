@@ -120,6 +120,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       // Os controles da carga parecem ativos, mas na prévia não gravam nada (o "só GET" no fim cobre também eles).
       await folha.getByRole('button', { name: /^Aumentar/ }).first().click();
       await page.screenshot({ path: testInfo.outputPath(`treino-exercicio-${largura}-${tema}.png`) });
+      if (process.env.E2E_CAPTURAS) await page.screenshot({ path: `${process.env.E2E_CAPTURAS}/previa-exercicio-${largura}-${tema}.png` });
 
       // Voltar (a seta do topo, como no celular do aluno) percorre o mesmo caminho, sem sair da folha.
       await folha.getByRole('button', { name: 'Voltar', exact: true }).click();

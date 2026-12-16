@@ -26,7 +26,7 @@ export function LinhaFechadaDaSerie({ titulo, tipo, previa, aoAbrir }: {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${titulo}${tipo ? `, ${tipo.nome}` : ''}${previa ? `, ${previa}` : ''}, abrir para registrar`}
+      accessibilityLabel={`${titulo}${tipo ? `, ${tipo.nome}` : ''}${previa ? `, ${previa.replace(/~/g, 'cerca de ')}` : ''}, abrir para registrar`}
       aria-expanded={false}
       accessibilityState={{ expanded: false }}
       onPress={aoAbrir}

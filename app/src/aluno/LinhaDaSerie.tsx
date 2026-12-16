@@ -24,6 +24,7 @@ import { CampoDeCarga } from '../ui/CampoDeCarga';
 import { CampoNumericoGrande } from '../ui/Campos';
 import { Texto } from '../ui/Texto';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
+import { AlvoDoFoco, useFocoAoAbrir } from './AlvoDoFoco';
 import { CampoDePlacas } from './CampoDePlacas';
 import { CartaoDaSerie } from './CartaoDaSerie';
 import type { DadosSerie } from './ExercicioAluno';
@@ -63,6 +64,7 @@ export function LinhaDaSerie({
   descansoNaSerie,
   aberta,
   aoAbrir,
+  aoEditar,
   registro,
   rascunho,
   salvarRascunho,
@@ -89,6 +91,8 @@ export function LinhaDaSerie({
   aberta: boolean;
   /** Toque na linha fechada de uma série pendente: passa o foco da sanfona para ela. */
   aoAbrir: () => void;
+  /** Avisa a tela que esta série entrou (ou saiu) da edição: o cartão em edição é o único aberto, como qualquer outro. */
+  aoEditar: (editando: boolean) => void;
   registro: RegistroLocal | undefined;
   /** O digitado antes do ✓ (só vale sem registro). */
   rascunho: Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
@@ -114,6 +118,7 @@ export function LinhaDaSerie({
   // o registro tinha, para o "Cancelar" regravar (a edição grava a cada tecla, como sempre).
   const [edicao, setEdicao] = useState<{ emPlacas: boolean; pesoKg: number; antes: DadosSerie; mudou: boolean } | null>(null);
   const [linhaEstreita, setLinhaEstreita] = useState(false);
+  const alvoDoFoco = useFocoAoAbrir(aberta);
   const editando = edicao !== null;
   // Série com registro: o número digitado só volta gravado depois (B1, 30/10); até lá a caixa mostra o digitado.
   const [pendenteDaCarga, setPendenteDaCarga] = useState<ValorPendente<number | null | undefined> | undefined>(undefined);
@@ -200,8 +205,9 @@ export function LinhaDaSerie({
     if (!registro) return;
     const antes: DadosSerie = { carga: registro.carga, repeticoes: registro.repeticoes, placas: registro.placas ?? null, pesoDaPlacaKg: registro.pesoDaPlacaKg ?? null, concluida: true };
     setEdicao({ emPlacas: registroEmPlacas, pesoKg: pesoDoRegistro, antes, mudou: false });
+    aoEditar(true);
   };
-  const fecharEdicao = () => {
+  const limparEdicao = () => {
     setEdicao(null);
     setCargaInvalida(false);
     setRepsInvalidas(false);
@@ -209,6 +215,12 @@ export function LinhaDaSerie({
     setPendenteDasReps(undefined);
     setPendenteDasPlacas(undefined);
   };
+  const fecharEdicao = () => {
+    limparEdicao();
+    aoEditar(false);
+  };
+  // Outra série tomou o lugar de aberta (a tela já limpou a edição dela): o que foi digitado já está gravado, a edição só fecha.
+  if (editando && !aberta) limparEdicao();
   // As gravações saem em ordem: a do "Cancelar" chega depois das teclas da edição.
   const cancelarEdicao = () => {
     if (edicao?.mudou) aoRegistrar(edicao.antes);
@@ -272,6 +284,7 @@ export function LinhaDaSerie({
         </View>
       ) : (
         <>
+          <AlvoDoFoco ref={alvoDoFoco} rotulo={editando ? `Editando a série ${numero}` : `Série ${numero} aberta`} />
           <View style={estilos.cabecalho}>
             <View style={estilos.cabecalhoEsq}>
               <CabecalhoDaSerie numero={numero} tipo={selos.tipo} tecnica={selos.tecnica} recordes={recordes} registro={null} editando={editando} />

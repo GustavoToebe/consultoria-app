@@ -154,7 +154,7 @@ describe('série com forma de carga que o app não conhece', () => {
     expect(t.linhaFechada(2)).toBeDefined();
     expect(t.linhaFechada(2)).not.toMatch(/~|kg/);
     await t.abrir(2);
-    expect(t.linhaFechada(1)).toMatch(/~40 kg/); // a legível, agora fechada, segue com a sugestão
+    expect(t.linhaFechada(1)).toMatch(/cerca de 40 kg/); // a legível, agora fechada, segue com a sugestão
     expect(t.temCampo('Repetições da série 2')).toBe(true);
     expect(t.temCampo('Carga da série 2, em quilos')).toBe(false);
     expect(t.vezesDoTexto()).toBe(1);

@@ -94,7 +94,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByRole('textbox', { name: 'Repetições da série 3', exact: true })).toHaveAttribute('placeholder', '8');
     // A meta de repetições fica no cabeçalho da série aberta e na prévia das fechadas; D6: a contagem não conta os aquecimentos.
     await expect(page.getByText('6 a 8 reps', { exact: true })).toHaveCount(1);
-    for (const n of [4, 5, 6]) await expect(linhaFechada(page, n)).toHaveAccessibleName(/~60 kg · 6 a 8 reps/);
+    for (const n of [4, 5, 6]) await expect(linhaFechada(page, n)).toHaveAccessibleName(/cerca de 60 kg · 6 a 8 reps/);
     await expect(page.getByText('Séries 0 de 4 feitas', { exact: true })).toBeVisible();
     await semEstourar(page);
     await page.screenshot({ path: testInfo.outputPath(`sugestao-${largura}.png`), fullPage: true });
