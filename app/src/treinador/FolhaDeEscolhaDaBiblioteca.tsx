@@ -64,6 +64,7 @@ export interface PropsDaEscolhaDaBiblioteca<T, F> {
   marcado?: (item: T) => boolean;
   rotuloDaOpcao: (item: T, atual: boolean) => string;
   linha: (item: T, estado: { ativa: boolean; atual: boolean; marcado: boolean }) => ReactNode;
+  sobreposta?: ReactNode;
   linhaExtra?: (filtrados: number, busca: string) => LinhaExtraDaEscolha | null;
   /** Escolher (ou, com `multiplo`, marcar) um item. */
   aoAcionar: (item: T) => void;
@@ -262,6 +263,7 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
       ) : null}
       <MostrarMais limite={limite} total={filtrados.length} aoMostrarMais={mostrarMais} />
       </>)}
+      {p.sobreposta}
     </Folha>
   );
 }

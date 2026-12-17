@@ -3,6 +3,8 @@
 Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de código**. Aqui fica o que está aberto, o que
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
+- [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
+
 ## Noite de 16/11
 
 Trabalho feito pelo Claude sozinho, na madrugada de 16/11/2026, a pedido do Gustavo. **Nada foi enviado: só commits locais na `main`.** Base: `61dc3a5a` (o push do lote anterior, feito às 01:02 com ordem do Gustavo; run 43801657938).

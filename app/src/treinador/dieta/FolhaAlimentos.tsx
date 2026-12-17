@@ -22,6 +22,8 @@ import { Texto } from '../../ui/Texto';
 import { kcalNaTela, MACROS, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { ValoresDoAlimento } from '../biblioteca/AbaAlimentos';
 import { ChipsComContagem, FiltroDeGrupos, LADO_DA_MINIATURA } from '../biblioteca/ModalidadeDoExercicio';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { FolhaCriarAlimento } from './FolhaCriarAlimento';
 import { FolhaDeEscolhaDaBiblioteca } from '../FolhaDeEscolhaDaBiblioteca';
 
 const ICONE: Record<CategoriaDoAlimento, LucideIcon> = {
@@ -54,6 +56,7 @@ export function FolhaAlimentos({
   atual,
   substitutoDe,
   buscaInicial,
+  criarNaMontagem = false,
 }: {
   alimentos: Alimento[];
   aoEscolher: (a: Alimento) => void;
@@ -68,8 +71,11 @@ export function FolhaAlimentos({
   substitutoDe?: ItemDieta;
   /** A busca já preenchida ao abrir. */
   buscaInicial?: string;
+  criarNaMontagem?: boolean;
 }) {
   const { cores } = useTema();
+  const { pode } = useSessao();
+  const [criar, setCriar] = useState<string | null>(null);
   const [ordem, setOrdem] = useState<OrdemDosAlimentos>('nome');
   const doItem = atual ?? substitutoDe;
   const grupos = contagemDosGruposDeAlimento(alimentos);
@@ -118,7 +124,7 @@ export function FolhaAlimentos({
         const Icone = categoria ? ICONE[categoria] : Utensils;
         return (
           <LinhaDaLista titulo={a.nome} marcado={ativa} valores={<ValoresNaEscolha alimento={a} />}
-            selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]}
+            selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []), ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]}
             inicio={(
               <View style={[estilos.icone, { borderColor: cores.divisor, backgroundColor: cores.superficie3 }]}>
                 <Icone size={24} color={cores.texto} strokeWidth={2} aria-hidden />
@@ -127,6 +133,12 @@ export function FolhaAlimentos({
             acoesAoLado acoes={sugerida ? <Texto numerico style={estilos.sugerida}>{sugerida}</Texto> : undefined} />
         );
       }}
+      linhaExtra={(resultados, busca) => !criarNaMontagem || (substitutoDe && !pode('BIBLIOTECA_ALTERAR')) ? null : ({
+        chave: 'criar', rotulo: busca.trim() ? `Criar “${busca.trim()}”` : 'Criar alimento',
+        acionar: () => setCriar(busca.trim()),
+        desenho: (ativa) => <LinhaDaLista titulo={busca.trim() ? `Criar “${busca.trim()}”` : 'Criar alimento'} marcado={ativa}
+          valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um alimento novo</Texto>} />,
+      })}
       aoAcionar={aoEscolher}
       vazio={({ comFiltros, busca }) => (
         alimentos.length === 0 ? vazio
@@ -144,6 +156,7 @@ export function FolhaAlimentos({
           {substitutoDe ? <Escolha compacta rotulo="Ordenar por" opcoes={OPCOES_DE_ORDEM} valor={ordem} aoMudar={setOrdem} /> : null}
         </View>
       ) : null)}
+      sobreposta={criar !== null ? <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')} elegivel={substitutoDe ? (a) => alimentos.some((e) => e.id === a.id) : undefined} aoUsar={aoEscolher} aoFechar={() => setCriar(null)} /> : null}
       aoFechar={aoFechar} />
   );
 }

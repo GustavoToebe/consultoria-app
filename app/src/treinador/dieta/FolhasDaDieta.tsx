@@ -108,7 +108,7 @@ export function FolhasDaDieta(p: Props) {
       }} />;
     case 'alimento':
       return (
-        <FolhaAlimentos
+        <FolhaAlimentos criarNaMontagem
           alimentos={p.alimentos}
           aoFechar={fechar}
           aoEscolher={(alimento) => {
@@ -128,7 +128,7 @@ export function FolhasDaDieta(p: Props) {
       const atual = r?.opcoes.flatMap((o) => o.itens).find((i) => i.uid === folha.uid);
       if (!r || !atual) return null;
       return (
-        <FolhaAlimentos
+        <FolhaAlimentos criarNaMontagem
           titulo="Trocar alimento"
           explicacao={`No lugar de “${atual.nome}”. A posição, a quantidade e a unidade ficam; os valores são recalculados.`}
           alimentos={p.alimentos}

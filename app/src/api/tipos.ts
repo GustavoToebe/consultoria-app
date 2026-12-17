@@ -616,6 +616,8 @@ export type TipoDeCardio = 'ESTEIRA' | 'BIKE' | 'ELIPTICO' | 'ESCADA' | 'REMO' |
 export type MedidaDeCardio = 'DISTANCIA' | 'RITMO';
 
 export interface Exercicio {
+  criadoNaMontagem?: boolean;
+  finalidade?: 'MUSCULACAO' | 'CARDIO' | 'MOBILIDADE' | null;
   id: string;
   nome: string;
   grupoMuscular: string | null;
@@ -657,6 +659,8 @@ export interface ExercicioRequest {
 export type UnidadeAlimento = 'g' | 'ml' | 'un';
 
 export interface Alimento {
+  criadoNaMontagem?: boolean;
+  estadoPreparo?: 'CRU' | 'COZIDO' | null;
   id: string;
   nome: string;
   baseQuantidade: number | null;

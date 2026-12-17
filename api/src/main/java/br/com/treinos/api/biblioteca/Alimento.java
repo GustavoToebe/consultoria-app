@@ -34,6 +34,31 @@ import java.util.UUID;
 @Entity
 @Table(name = "alimento")
 public class Alimento {
+    public enum EstadoPreparo { CRU, COZIDO }
+
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    @Column(name = "estado_preparo")
+    private EstadoPreparo estadoPreparo;
+
+    public EstadoPreparo getEstadoPreparo() {
+        return estadoPreparo;
+    }
+
+    void definirEstadoPreparo(EstadoPreparo valor) {
+        estadoPreparo = valor;
+    }
+
+    @Column(name = "criado_na_montagem", nullable = false)
+    private boolean criadoNaMontagem;
+
+    public boolean isCriadoNaMontagem() {
+        return criadoNaMontagem;
+    }
+
+    void marcarCriadoNaMontagem(boolean criadoNaMontagem) {
+        this.criadoNaMontagem = criadoNaMontagem;
+    }
+
 
     /** {@code ALIMENTO} soma na dieta como hoje. {@code SUPLEMENTO} pode ficar sem kcal (creatina, vitamina). */
     public enum Tipo { ALIMENTO, SUPLEMENTO }

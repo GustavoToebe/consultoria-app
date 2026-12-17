@@ -1,3 +1,5 @@
+import { CONFIGURACAO_PADRAO } from '../dominio/metodologiaPadrao';
+import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { useEffect, useState } from 'react';
 import type { ReactTestInstance } from 'react-test-renderer';
 
@@ -1207,5 +1209,29 @@ describe('troca do dia (D9): o exercício feito manda', () => {
     await montar(doDia, null);
     expect(mockIdsDasPlacas.at(-1)).toBe('hack');
     expect(mockIdsDasPlacas).not.toContain('x');
+  });
+});
+
+
+describe('Carga sugerida nos cartões somente guia', () => {
+  const plano = () => treino(emPercentual('f', 70), serieDeTeste('a', { tipo: 'WARM_UP', carga: carga('PERCENTUAL_WS', 50) }), ws('w'));
+  it('recalcula imediatamente feeder e aquecimento ao alterar a referência de 100 para 110', async () => {
+    const t = await montar(plano(), 100, null, CONFIGURACAO_PADRAO);
+    const guias = () => t.arvore.root.findAllByType(LinhaSomenteGuia);
+    expect(guias().map((g) => g.props.peso)).toEqual(['70 kg', '50 kg']);
+    expect(guias()[0].props.origem).toContain('70%');
+    await t.digitarBase('110');
+    expect(guias().map((g) => g.props.peso)).toEqual(['77 kg', '55 kg']);
+    expect(t.controle.gravacoes).toHaveLength(0);
+  });
+  it('sem referência mostra traço e pede a carga de trabalho sem inventar peso', async () => {
+    const t = await montar(plano(), null, null, CONFIGURACAO_PADRAO);
+    const guias = t.arvore.root.findAllByType(LinhaSomenteGuia);
+    expect(guias.map((g) => g.props.peso)).toEqual([null, null]);
+    for (const guia of guias) {
+      expect(guia.props.esperaCarga).toBe(true);
+      const tela = guia.findAll((n) => n.props.children === 'Preencha a carga de trabalho');
+      expect(tela.length).toBeGreaterThan(0);
+    }
   });
 });

@@ -6,10 +6,10 @@ import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegis
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
 import { textoDaCarga } from '../dominio/unidadeDeCarga';
-import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
-import { ehSerieSomenteGuia } from '../dominio/metodologia';
+import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
+import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
-import { contagemDoExercicio } from '../dominio/semana';
+import { contagemDoExercicio, seriesDaContagem } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
 import { aplicarRascunho, type MudancaDoRascunho, type RascunhoDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
@@ -284,9 +284,21 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) } : null}
     />
   ) : null;
+  const contadas = seriesDaContagem(e, p.config.metodologia);
+  const soTrabalhoNaContagem = contadas.every((serie) => {
+    const papel = papelDe(p.config.metodologia, serie.tipo);
+    return papel === 'TRABALHO' || papel === 'POS_TRABALHO';
+  });
+  let textoDoContador = emBlocos ? 'Blocos' : 'Séries';
+  if (contagem.total > 0) {
+    const explicitarTrabalho = !emBlocos && contagem.total < e.series.length && soTrabalhoNaContagem;
+    textoDoContador = explicitarTrabalho
+      ? `${contagem.feitas} de ${contagem.total} ${contagem.total === 1 ? 'série de trabalho feita' : 'séries de trabalho feitas'}`
+      : textoDasSeriesFeitas(contagem, emBlocos);
+  }
   const tituloDasSeries = (historico: ReactNode) => (
     <View style={estilos.tituloSeries}>
-      <Texto variante="bloco" nivel={2} numerico>{contagem.total > 0 ? textoDasSeriesFeitas(contagem, emBlocos) : emBlocos ? 'Blocos' : 'Séries'}</Texto>
+      <Texto variante="bloco" nivel={2} numerico>{textoDoContador}</Texto>
       {/* O "kg | Placas" compacto na mesma faixa, junto do Histórico; a linha do peso da placa desce logo abaixo (`linha`). */}
       <View style={estilos.acoesDoTitulo}>
         {escolhaDePlacas.seletor}
@@ -294,16 +306,16 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       </View>
     </View>
   );
-  const previaDoGuia = (c: (typeof calculadas)[number]): string => {
+  const previaDoGuia = (c: (typeof calculadas)[number]) => {
     const kg = semCarga || cargaIlegivel(c.serie) ? null : c.sugestao;
     const peso = kg == null ? null : emPlacas ? (placasDaSugestao(kg, pesoEfetivoDaPlaca(pesoDaPlacaKg), 'proximo') ?? null) : null;
     const pesoTexto = kg == null ? null : emPlacas && peso != null ? textoDasPlacas(peso) : textoDaCarga(kg, unidade);
     const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
-    return [pesoTexto ? `~${pesoTexto}` : null, repsTexto || null].filter(Boolean).join(' × ');
+    return { peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }), esperaCarga: !semCarga && !cargaIlegivel(c.serie) && c.serie.carga?.modo === 'PERCENTUAL_WS' };
   };
   const cartoes = calculadas.map((c, i) =>
     guia(c.serie) ? (
-      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia).tipo} previa={previaDoGuia(c)} />
+      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia).tipo} {...previaDoGuia(c)} />
     ) : cardio ? (
       <CartaoSerieDeCardio
         key={c.serie.uid}

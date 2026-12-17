@@ -55,12 +55,12 @@ public final class BibliotecaDtos {
     public record ExercicioResponse(UUID id, String nome, String grupoMuscular, String equipamento,
                                     String modalidade, String videoUrl, String observacoes, String origem,
                                     List<String> imagens, Instant imagemPropriaEm, String tipoDeCardio,
-                                    List<String> medidasDeCardio) {
+                                    List<String> medidasDeCardio, boolean criadoNaMontagem, Exercicio.Finalidade finalidade) {
         public static ExercicioResponse de(Exercicio e, List<String> imagens, Instant imagemPropriaEm) {
             return new ExercicioResponse(e.getId(), e.getNome(), e.getGrupoMuscular(), e.getEquipamento(),
                     e.getModalidade().name(), e.getVideoUrl(), e.getObservacoes(), e.getOrigem().name(),
                     imagens, imagemPropriaEm, e.getTipoDeCardio() == null ? null : e.getTipoDeCardio().name(),
-                    e.getMedidasDeCardio().stream().map(Enum::name).toList());
+                    e.getMedidasDeCardio().stream().map(Enum::name).toList(), e.isCriadoNaMontagem(), e.getFinalidade());
         }
     }
 
@@ -121,13 +121,13 @@ public final class BibliotecaDtos {
                                    BigDecimal fibra, BigDecimal gramasPorUnidade, String fonte, String origem,
                                    BigDecimal fatorCorrecao, BigDecimal fatorCoccao, String grupo,
                                    String tipo, String marca, String link, String cupom, List<String> sabores,
-                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras) {
+                                   String porcoesPorEmbalagem, String porcao, List<MedidaCaseira> medidasCaseiras, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo) {
         public static AlimentoResponse de(Alimento a, List<String> sabores, List<MedidaCaseira> medidasCaseiras) {
             return new AlimentoResponse(a.getId(), a.getNome(), a.getBaseQuantidade(), a.getBaseUnidade(),
                     a.getKcal(), a.getProteina(), a.getCarboidrato(), a.getGordura(), a.getFibra(), a.getGramasPorUnidade(),
                     a.getFonte(), a.getOrigem().name(), a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(),
                     a.getTipo().name(), a.getMarca(), a.getLink(), a.getCupom(), sabores,
-                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras);
+                    a.getPorcoesPorEmbalagem(), a.getPorcao(), medidasCaseiras, a.isCriadoNaMontagem(), a.getEstadoPreparo());
         }
     }
 

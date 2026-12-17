@@ -29,6 +29,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import br.com.treinos.api.importacao.assistida.ia.ConfiancaDaSugestao;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.Collator;
@@ -93,6 +95,42 @@ public class BibliotecaService {
         this.videoUrls = videoUrls;
         this.imagensProprias = imagensProprias;
         this.json = json;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExercicioResponse> exerciciosSimilares(String termo, Boolean cardio, String grupo) {
+        if (termo.length() < 2 || termo.length() > 160) return List.of();
+        var ids = principais(exercicios.nomesParaSugerir(cardio), ExercicioRepository.NomeAtivo::getId,
+                nome -> ConfiancaDaSugestao.exercicio(termo, nome.getNome()), ExercicioRepository.NomeAtivo::getGrupo, grupo);
+        var encontrados = porId(exercicios.findAllById(ids), Exercicio::getId);
+        return responder(ids.stream().map(encontrados::get).filter(Objects::nonNull).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<AlimentoResponse> alimentosSimilares(String termo, String grupo) {
+        if (termo.length() < 2 || termo.length() > 160) return List.of();
+        var ids = principais(alimentos.nomesParaSugerir(Alimento.Tipo.ALIMENTO), AlimentoRepository.NomeAtivo::getId,
+                nome -> ConfiancaDaSugestao.alimento(termo, nome.getNome()), AlimentoRepository.NomeAtivo::getGrupo, grupo);
+        var encontrados = porId(alimentos.findAllById(ids), Alimento::getId);
+        return ids.stream().map(encontrados::get).filter(Objects::nonNull).map(this::resposta).toList();
+    }
+
+    private static <T> List<UUID> principais(List<T> nomes, java.util.function.Function<T, UUID> id,
+                                             java.util.function.ToDoubleFunction<T> confianca,
+                                             java.util.function.Function<T, String> grupo, String preferencia) {
+        String preferido = Buscas.semAcento(preferencia);
+        record Candidato(UUID id, double nota, boolean mesmoGrupo) {}
+        return nomes.stream().map(nome -> new Candidato(id.apply(nome), confianca.applyAsDouble(nome),
+                        !preferido.isEmpty() && preferido.equals(Buscas.semAcento(grupo.apply(nome)))))
+                .filter(candidato -> candidato.nota() >= ConfiancaDaSugestao.SEGURA)
+                .sorted(java.util.Comparator.comparingDouble(Candidato::nota).thenComparing(Candidato::mesmoGrupo).reversed())
+                .limit(3).map(Candidato::id).toList();
+    }
+
+    private static <T> Map<UUID, T> porId(List<T> itens, java.util.function.Function<T, UUID> id) {
+        Map<UUID, T> encontrados = new HashMap<>();
+        itens.forEach(item -> encontrados.put(id.apply(item), item));
+        return encontrados;
     }
 
     // ---- Exercícios ----
@@ -195,12 +233,23 @@ public class BibliotecaService {
 
     @Transactional
     public ExercicioResponse criarExercicio(ExercicioRequest r) {
+        return criarExercicio(r, false, null);
+    }
+
+    @Transactional
+    public ExercicioResponse criarExercicio(ExercicioRequest r, boolean criadoNaMontagem, Exercicio.Finalidade finalidade) {
         String nome = r.nome().trim();
         exigirNomeLivreExercicio(nome, NENHUM);
         boolean cardio = r.modalidade() == Exercicio.Modalidade.CARDIO;
         Exercicio e = new Exercicio(nome, cardio ? null : Buscas.opcional(r.grupoMuscular()),
                 cardio ? null : Buscas.opcional(r.equipamento()), r.modalidade(), videoUrls.normalizar(r.videoUrl()),
                 Buscas.opcional(r.observacoes()), Exercicio.Origem.MANUAL);
+        e.marcarCriadoNaMontagem(criadoNaMontagem);
+        if (finalidade != null && cardio != (finalidade == Exercicio.Finalidade.CARDIO)) {
+            throw new ValidacaoException("Confira o tipo do exercício.", "EXERCICIO_INVALIDO",
+                    List.of(new ApiError.FieldError("finalidade", "O tipo precisa corresponder à modalidade.")));
+        }
+        e.definirFinalidade(finalidade);
         e.definirCardio(r.tipoDeCardio(), r.medidasDeCardio());
         return responder(exercicios.saveAndFlush(e));
     }
@@ -218,6 +267,10 @@ public class BibliotecaService {
         e.alterar(nome, cardio ? null : Buscas.opcional(r.grupoMuscular()),
                 cardio ? null : Buscas.opcional(r.equipamento()), r.modalidade(), videoUrls.normalizar(r.videoUrl()),
                 Buscas.opcional(r.observacoes()));
+        if (e.getFinalidade() != null && cardio != (e.getFinalidade() == Exercicio.Finalidade.CARDIO)) {
+            e.definirFinalidade(null);
+        }
+        e.marcarCriadoNaMontagem(false);
         e.definirCardio(r.tipoDeCardio(), r.medidasDeCardio());
         return responder(exercicios.saveAndFlush(e));
     }
@@ -353,10 +406,17 @@ public class BibliotecaService {
 
     @Transactional
     public AlimentoResponse criarAlimento(AlimentoRequest r) {
+        return criarAlimento(r, false, null);
+    }
+
+    @Transactional
+    public AlimentoResponse criarAlimento(AlimentoRequest r, boolean criadoNaMontagem, Alimento.EstadoPreparo estadoPreparo) {
         Alimento.Tipo tipo = tipoDoCorpo(r.tipo());
-        Alimento.Valores valores = valores(r, tipo, null, false);
+        Alimento.Valores valores = valores(r, tipo, null, criadoNaMontagem && r.kcal() != null);
         exigirNomeLivre(valores, tipo, NENHUM);
         Alimento novo = new Alimento(valores, Exercicio.Origem.MANUAL, tipo);
+        novo.marcarCriadoNaMontagem(criadoNaMontagem);
+        novo.definirEstadoPreparo(estadoPreparo);
         novo.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
         return resposta(alimentos.saveAndFlush(novo));
     }
@@ -382,6 +442,7 @@ public class BibliotecaService {
         Alimento.Valores valores = valores(r, a.getTipo(), a, false);
         exigirNomeLivre(valores, a.getTipo(), id);
         a.alterar(valores);
+        a.marcarCriadoNaMontagem(false);
         // Nulo mantém as gravadas (cliente que não conhece o campo); lista vazia apaga.
         if (r.medidasCaseiras() != null) {
             a.definirMedidasCaseiras(medidasCaseiras(r.medidasCaseiras()));
@@ -557,7 +618,7 @@ public class BibliotecaService {
             return valoresDeSuplemento(r, grupo, atual);
         }
         exigirBaseDeAlimento(r);
-        // C48/D15: o kcal do corpo é ignorado; é uma conta sobre os macros que o treinador escreveu (só o seed usa o do corpo).
+        // C48/D15: o kcal do corpo é ignorado; é uma conta sobre os macros que o treinador escreveu (seed e criação na montagem usam o do corpo quando fornecido).
         // Macros não são obrigatórios: sem os três, a kcal fica a gravada (a da fonte) e nunca vira zero.
         // Seed sem kcal: recusa clara em vez de NPE/500 e sem inventar valor nem virar zero.
         if (kcalDoCorpo && r.kcal() == null) {

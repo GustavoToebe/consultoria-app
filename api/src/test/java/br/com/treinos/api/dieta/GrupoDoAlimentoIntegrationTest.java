@@ -64,7 +64,7 @@ class GrupoDoAlimentoIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void publicarCopiaOGrupoDoAlimentoAtualEOClienteNaoInjeta() throws Exception {
+    void publicarCopiaOGrupoDaBibliotecaEConservaOGrupoDoItemManual() throws Exception {
         ApiDeTeste api = new ApiDeTeste(mvc, json);
         JsonNode treinador = api.novoTreinador();
         JsonNode outro = api.novoTreinador();
@@ -75,13 +75,13 @@ class GrupoDoAlimentoIntegrationTest extends AbstractIntegrationTest {
         UUID semGrupo = id(api.post("/alimentos", treinador, alimento("Fruta fictícia", null), 200));
         UUID deOutraConsultoria = id(api.post("/alimentos", outro, alimento("Alimento de outra", "Grupo de outra"), 200));
 
-        // O cliente manda grupo no item: não vale (a publicação regrava com o do alimento, ou nulo).
+        // Item vinculado segue o grupo da biblioteca; o grupo explícito do item manual é normalizado.
         ConteudoDieta conteudo = new ConteudoDieta(null, null, null, List.of(new Refeicao(UUID.randomUUID(), "Almoço",
                 "12:00", null, List.of(new Opcao(UUID.randomUUID(), "A", List.of(
                         item(comGrupo, "Cereal fictício", "Inventado"),
                         item(semGrupo, "Fruta fictícia", "Inventado"),
                         item(deOutraConsultoria, "Alimento de outra", null),
-                        item(null, "Item manual fictício", "Inventado")))))),
+                        item(null, "Item manual fictício", " Frutas   frescas ")))))),
                 List.of(), null, List.of());
 
         JsonNode plano = api.post("/alunos/" + aluno + "/planos-dieta", treinador, Map.of("titulo", "Dieta"), 200);
@@ -94,9 +94,11 @@ class GrupoDoAlimentoIntegrationTest extends AbstractIntegrationTest {
         JsonNode itens = api.get("/aluno/dieta", alunoLogado, 200).get("dieta").get("conteudo").get("refeicoes").get(0)
                 .get("opcoes").get(0).get("itens");
         assertThat(itens.get(0).get("grupo").asString()).isEqualTo("Cereais e derivados");
-        for (int i = 1; i < 4; i++) {
+        for (int i = 1; i < 3; i++) {
             assertThat(itens.get(i).get("grupo").isNull()).as("item %d", i).isTrue();
         }
+
+        assertThat(itens.get(3).get("grupo").asString()).isEqualTo("Frutas frescas");
 
         // O rascunho fica como o treinador gravou; mudar o grupo depois não mexe na versão publicada.
         JsonNode rascunho = api.get("/planos-dieta/" + id, treinador, 200).get("rascunho").get("refeicoes").get(0)

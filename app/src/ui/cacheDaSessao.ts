@@ -93,6 +93,12 @@ export function gravarNaSessao(chave: string, valor: unknown, agora = Date.now()
   mudou();
 }
 
+/** Guarda o resultado de uma escrita apenas se a sessão ainda for a que iniciou o pedido. */
+export function aoConfirmarNaSessao<T>(aplicar: (valor: T) => void): (valor: T) => void {
+  const daGeracao = geracao;
+  return (valor) => { if (daGeracao === geracao) aplicar(valor); };
+}
+
 /** Derruba a chave, ou todas que começam com `prefixo` quando ele termina em `:`. */
 export function esquecerDaSessao(chaveOuPrefixo: string): void {
   if (!chaveOuPrefixo.endsWith(':')) {

@@ -301,9 +301,11 @@ export function AbaAlimentos() {
       {lista.length ? <LegendaDosAlimentos /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (s.selecionando ? (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+          selos={a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined}
           inicio={<CaixaDoItem s={s} id={a.id} nome={a.nome} />} marcado={s.marcados.has(a.id)} aoTocarTextos={() => s.alternar(a.id)} />
       ) : (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+          selos={a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined}
           acoesAoLado
           acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${a.nome}`} aoTocar={() => setEditando(a)} /></Permitido>} />
       )))}</ListaEmColunas> : null}
@@ -476,6 +478,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
           <View style={estilos.linhaDaGrade} onLayout={(e) => setLarguraMedida(e.nativeEvent.layout.width)}>
             <Celula grade={grade} ocupa={g5 ? 3 : 2}>
               <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={160} />
+              {inicial?.estadoPreparo ? <Texto variante="suave">{inicial.estadoPreparo === 'CRU' ? 'Estado do alimento: Cru' : 'Estado do alimento: Cozido'}</Texto> : null}
             </Celula>
             <Celula grade={grade} ocupa={2}>
               <Campo rotulo="Fonte dos valores (opcional)" valor={fonte} aoMudar={setFonte} maxLength={200} placeholder="ex.: TACO, rótulo" />

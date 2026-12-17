@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
-import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, itemSemValor, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar } from '../../dominio/dieta';
+import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, itemSemValor, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar, trocarAlimento } from '../../dominio/dieta';
 import { temMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
 import { type EscalaEmCurso, escalarNaEdicao, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
@@ -30,12 +30,15 @@ import { acoesDeMover } from '../acoesDeMover';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CampoDaQuantidade } from './CampoDaQuantidade';
 import { ContadorDeCaracteres } from './ContadorDeCaracteres';
+import { FolhaCriarAlimento } from './FolhaCriarAlimento';
 import { FolhaAlimentos } from './FolhaAlimentos';
 import { FolhaMedidaCaseira } from './FolhaMedidaCaseira';
 import { FolhaNomeDoAlimento } from './FolhaNomeDoAlimento';
 import { CHEVRON, COLUNAS, COLUNAS_DE_VALOR, type ColunaDoItem, CONTORNO_DA_FAIXA, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA, valorNaTela } from './colunasDoAlimento';
 
 interface Props {
+  podeSalvarNaBiblioteca?: boolean;
+  focarQuantidade?: boolean;
   modo: ModoDoItem;
   /** Larguras das colunas na largura da opção (`largurasDasColunas`), as mesmas do cabeçalho e do total. */
   larguras: LargurasDasColunas;
@@ -90,6 +93,7 @@ const FAIXA_SEM_VALOR = 3;
 export function LinhaDoAlimento(p: Props) {
   const { cores } = useTema();
   const { item, modo, aberta, registrar } = p;
+  const [salvarNaBiblioteca, setSalvarNaBiblioteca] = useState(false);
   const emTabela = modo === 'tabela';
   const nome = item.nome || 'item';
   // No item manual, kcal vazia (ou ainda a calculada) acompanha a conta de P, C e G; a digitada fica.
@@ -220,8 +224,12 @@ export function LinhaDoAlimento(p: Props) {
       </ItemArrastavel>
       {aberta ? (
         <View nativeID={idDoEditor} role="region" aria-label={`Editando ${item.nome || 'item sem nome'}`}>
-          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} semValor={semValor} focarSaida={p.focarSaida}
+          <EditorDoAlimento item={item} nome={nome} emTabela={emTabela} erroDaQuantidade={erroDaQuantidade} semValor={semValor} focarSaida={p.focarSaida} focarQuantidade={p.focarQuantidade}
             aoMudar={mudar} aoTrocar={p.aoTrocar} aoRemover={p.aoRemover} aoFechar={p.aoFechar}
+            salvarNaBiblioteca={item.manual && p.podeSalvarNaBiblioteca ? (
+              <Botao tipo="secundario" rotulo="Salvar na biblioteca" desabilitado={semQuantidade || !item.nome.trim()}
+                aoTocar={() => setSalvarNaBiblioteca(true)} />
+            ) : null}
             aoAbrirMedida={() => setFolhaDaMedida(true)} aoAdicionarSubstituto={p.biblioteca ? () => setFolhaDoSubstituto(true) : undefined} />
         </View>
       ) : null}
@@ -230,10 +238,14 @@ export function LinhaDoAlimento(p: Props) {
         <FolhaMedidaCaseira item={item} alimento={p.alimento} biblioteca={p.biblioteca} aoSalvar={(i) => p.aoMudar(comEscala(i))} aoFechar={() => setFolhaDaMedida(false)} />
       ) : null}
       {folhaDoSubstituto && p.biblioteca ? (
-        <FolhaAlimentos titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
+        <FolhaAlimentos criarNaMontagem titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
           substitutoDe={item}
           aoEscolher={(a) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a)] }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
+      ) : null}
+      {salvarNaBiblioteca && item.manual && p.podeSalvarNaBiblioteca ? (
+        <FolhaCriarAlimento inicial={item.nome} itemManual={item} aoFechar={() => setSalvarNaBiblioteca(false)}
+          aoUsar={(alimento) => { p.aoMudar(trocarAlimento(item, alimento)); setSalvarNaBiblioteca(false); }} />
       ) : null}
       {folhaDoNome ? (
         <FolhaNomeDoAlimento nomeAtual={item.nome} nomeDaBiblioteca={original}
@@ -249,9 +261,11 @@ export function LinhaDoAlimento(p: Props) {
  * observação) e "Substitutos" (uma linha compacta por substituto: nome, quantidade logo depois e ✕); estreito, uma embaixo
  * da outra. Só arrumação: as contas e o que se grava são os de antes.
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto }: {
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto, salvarNaBiblioteca, focarQuantidade }: {
   item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null; semValor: boolean; focarSaida?: number;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
+  salvarNaBiblioteca?: ReactNode;
+  focarQuantidade?: boolean;
   aoAbrirMedida: () => void; aoAdicionarSubstituto?: () => void;
 }) {
   const { cores } = useTema();
@@ -307,13 +321,13 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
   // Na tabela, quantidade e unidade num campo só ("50 g ▾"); empilhado, o número e a lista suspensa lado a lado.
   const quantidade = emTabela ? (
     <View style={estilos.campoDaQuantidade}>
-      <CampoDaQuantidade quantidade={item.quantidade} unidade={item.unidade} erro={erroDaQuantidade}
+      <CampoDaQuantidade autoFocus={focarQuantidade} quantidade={item.quantidade} unidade={item.unidade} erro={erroDaQuantidade}
         aoMudarQuantidade={(q) => aoMudar({ quantidade: q })} aoMudarUnidade={(u) => aoMudar({ unidade: u })} />
     </View>
   ) : (
     <View style={estilos.quantidadeEUnidade}>
       <View style={estilos.numeroDaQuantidade}>
-        <CampoNumerico rotulo="Quantidade" rotuloOculto valor={item.quantidade} aoMudar={(q) => aoMudar({ quantidade: q })} erro={erroDaQuantidade} erroSemTexto />
+        <CampoNumerico autoFocus={focarQuantidade} rotulo="Quantidade" rotuloOculto valor={item.quantidade} aoMudar={(q) => aoMudar({ quantidade: q })} erro={erroDaQuantidade} erroSemTexto />
       </View>
       <EscolhaSuspensa<UnidadeAlimento> rotulo="Unidade" titulo={`Unidade de ${nome}`} opcoes={UNIDADES} valor={item.unidade}
         aoMudar={(u) => aoMudar({ unidade: u })} style={estilos.unidade} />
@@ -406,6 +420,7 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
         )}
       </View>
       {saidas}
+      {salvarNaBiblioteca}
       <View testID="colunas-do-alimento" onLayout={aoMedir} style={[estilos.colunas, lado ? estilos.colunasAoLado : null]}>
         {quanto}
         {lista}

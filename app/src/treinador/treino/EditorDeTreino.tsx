@@ -828,7 +828,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           }}
         />
       ) : null}
-      <FolhaBiblioteca
+      <FolhaBiblioteca criarNaMontagem
         visivel={folha?.tipo === 'biblioteca'}
         multiplo={folha?.tipo === 'biblioteca' && folha.alvo.exercicio === null && !folha.alvo.cardio}
         cardio={folha?.tipo === 'biblioteca' && !!folha.alvo.cardio}
@@ -843,12 +843,15 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           const daBiblioteca = (escolhido: (typeof escolhidos)[number]) =>
             'id' in escolhido
               ? { campos: { exercicioId: escolhido.id, nome: escolhido.nome, videoUrl: escolhido.videoUrl }, modalidade: cardio ? 'CARDIO' : escolhido.modalidade as string | null }
-              : { campos: { exercicioId: null, nome: escolhido.nome }, modalidade: cardio ? 'CARDIO' : null };
+              : { campos: { exercicioId: null, nome: escolhido.nome, ...(escolhido.videoUrl !== undefined ? { videoUrl: escolhido.videoUrl } : {}) }, modalidade: cardio ? 'CARDIO' : escolhido.modalidade ?? null };
+          const observacaoDaMontagem = (escolhido: (typeof escolhidos)[number]) =>
+            ('id' in escolhido && !escolhido.criadoNaMontagem ? null : escolhido.observacoes) ?? null;
           if (ei === null) {
             // Exercícios novos no fim da sessão, na ordem marcada; o primeiro fica escolhido (aberto) para continuar dali.
             const novos = escolhidos.map((e) => {
               const d = daBiblioteca(e);
-              return comModalidade({ ...novoExercicio(), ...d.campos }, d.modalidade);
+              const observacao = observacaoDaMontagem(e);
+              return comModalidade({ ...novoExercicio(), ...d.campos, observacao }, d.modalidade);
             });
             // Com um grupo escolhido, o inspetor ficaria no grupo: escolher o exercício tira o grupo da seleção.
             escolherExercicio(novos[0].uid);
@@ -865,7 +868,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           const atual = sessao?.exercicios[ei];
           if (!sessao || !atual) return;
           const d = daBiblioteca(escolhidos[0]);
-          const base = { ...atual, ...d.campos };
+          const base = { ...atual, ...d.campos, observacao: atual.observacao || observacaoDaMontagem(escolhidos[0]) };
           // A alternativa igual ao novo principal sai; de ou para cardio saem todas (outro tipo; a API recusaria).
           const novo = alternativasDepoisDaTroca(d.modalidade === atual.modalidade ? base : comModalidade(base, d.modalidade), atual.modalidade);
           // De ou para cardio as séries não servem mais: pergunta antes de apagar.
@@ -892,7 +895,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
         />
       ) : null}
       {alvoDaAlternativa && principalDaAlternativa ? (
-        <FolhaBiblioteca
+        <FolhaBiblioteca criarNaMontagem
           visivel
           alternativaDe={principalDaAlternativa}
           cardio={principalDaAlternativa.modalidade === 'CARDIO'}

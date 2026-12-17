@@ -43,6 +43,10 @@ async function abrir(page: Page, largura: number, { tema = 'CLARO' as Tema, exer
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR', 'MODELO_LER', 'MODELO_ALTERAR'] })),
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /exercicios': exercicios,
+    'GET /exercicios/similares': { corpo: [] },
+    'POST /exercicios': (pedido, route) => json(route, {
+      ...SUBIDA, ...(pedido.corpo as object), id: 'a0000000-0000-4000-8000-000000000099', criadoNaMontagem: true,
+    }),
     [`GET /receitas/${ID}`]: { corpo: modelo },
     [`PUT /receitas/${ID}`]: (pedido, route) => json(route, { ...modelo, conteudo: pedido.corpo, versao: 2 }),
   });
@@ -55,7 +59,7 @@ const folhaDe = (page: Page) => page.getByRole('dialog', { name: 'Escolher cardi
 /** "Filtros de cardio": a etapa da folha abaixo de 1024; de 1024 em diante, a região dentro da folha "Escolher cardio" (item 10 de 28/11). */
 const etapaDe = (page: Page) => page.getByRole('dialog', { name: 'Filtros de cardio' })
   .or(page.getByRole('dialog').filter({ has: page.getByRole('region', { name: 'Filtros de cardio' }) }));
-const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option');
+const opcoes = (page: Page) => folhaDe(page).getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ });
 async function capturar(page: Page, nome: string) {
   if (!PASTA) return;
   mkdirSync(PASTA, { recursive: true });
@@ -109,8 +113,9 @@ for (const largura of [1280, 390]) {
       await expect(opcoes(page).first()).toHaveAccessibleName(`${SUBIDA.nome}, Cardio · Escada`);
       await busca.fill('Remo livre');
       await expect(folha.getByText('Nenhum cardio com “Remo livre” na biblioteca.', { exact: true })).toBeVisible();
-      await expect(folha.getByText('Usar “Remo livre” como cardio manual', { exact: true })).toBeVisible();
+      await expect(folha.getByText('Criar “Remo livre”', { exact: true })).toBeVisible();
       await page.keyboard.press('Enter');
+      await page.getByRole('dialog', { name: 'Criar exercício' }).getByRole('button', { name: 'Salvar na biblioteca' }).click();
       await expect(folha).toHaveCount(0);
       await expect(page.getByText('Remo livre').first()).toBeVisible();
       expect(naoTratadas).toEqual([]);
@@ -161,7 +166,7 @@ for (const largura of [1280, 390]) {
     await expect(folha.getByText('A biblioteca não tem cardio. Digite o nome (ex.: Esteira) para usar um cardio manual.', { exact: true })).toBeVisible();
     await capturar(page, `sem-cardio-${largura}-claro`);
     await folha.getByRole('textbox', { name: 'Buscar na biblioteca' }).fill('Esteira');
-    await expect(folha.getByText('Usar “Esteira” como cardio manual', { exact: true })).toBeVisible();
+    await expect(folha.getByText('Criar “Esteira”', { exact: true })).toBeVisible();
     // Escolha única (27.5): sem rodapé de "Cancelar"; fecha pelo ✕.
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(folha).toHaveCount(0);

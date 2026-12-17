@@ -1,3 +1,4 @@
+import { tipografiaDaCarga } from './tipografia';
 import { Switch } from '../components/ui/switch';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -361,11 +362,11 @@ const estilos = StyleSheet.create({
     minHeight: 52,
   },
   caixaDestaque: { minHeight: 64, alignSelf: 'stretch', minWidth: 0, maxWidth: 320 },
-  numero: { flex: 1, width: 0, minWidth: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1) },
+  numero: { flex: 1, width: 0, minWidth: 0, ...tipografiaDaCarga, paddingVertical: espaco(1) },
   numeroDestaque: { fontSize: 28 },
   colado: { flex: 1, minWidth: 0, alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center' },
   // A medida tem a fonte do número e 2 px a mais para o cursor; fica invisível embaixo da caixa de texto.
-  medida: { fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: espaco(1), paddingRight: 2, opacity: 0, flexShrink: 1 },
-  numeroColado: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, padding: 0, fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'] },
+  medida: { ...tipografiaDaCarga, paddingVertical: espaco(1), paddingRight: 2, opacity: 0, flexShrink: 1 },
+  numeroColado: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, padding: 0, ...tipografiaDaCarga },
   sufixo: { fontFamily: fontes.semi, marginLeft: espaco(0.5) },
 });

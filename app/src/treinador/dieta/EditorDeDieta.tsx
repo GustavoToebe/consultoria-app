@@ -352,7 +352,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
         const cartao = (r: ConteudoDieta['refeicoes'][number], ri: number, noInspetor: boolean) => leitura ? (
           <RefeicaoEmLeitura key={r.uid} refeicao={r} posicao={ri} style={noInspetor ? estilos.cresce : undefined} />
         ) : (
-          <CartaoRefeicao
+          <CartaoRefeicao podeSalvarNaBiblioteca={pode('BIBLIOTECA_ALTERAR')}
             key={r.uid}
             refeicao={r}
             posicao={ri}
