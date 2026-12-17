@@ -17,6 +17,7 @@ import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/
 import { podeRegistrarEm } from '../dominio/semana';
 import { ultimaVez } from '../dominio/seriesAnteriores';
 import { useAluno } from '../offline/AlunoProvider';
+import type { SituacaoDaData } from '../dominio/datasDaDivisao';
 import { useSessao } from '../sessao/SessaoProvider';
 import { descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
@@ -91,6 +92,17 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   /** A divisão tem alguma série feita nesta data (o ✓ do chip em "Outras datas"). */
   const treinouEm = (d: string) =>
     !!sessao && !!treino && aluno.registros.some((r) => r.data === d && r.sessaoUid === sessao.uid && r.planoVersaoId === treino.versaoId && r.concluida);
+  /** Datas desta divisão (neste plano) com série marcada: o "Outras datas" abre qualquer uma para continuar ou editar. */
+  const datasComRegistro = [...new Set(
+    !sessao || !treino ? [] : aluno.registros.filter((r) => r.sessaoUid === sessao.uid && r.planoVersaoId === treino.versaoId && r.concluida).map((r) => r.data),
+  )];
+  /** Concluída por inteiro = `TUDO`; "Fiz em parte" ou só com série marcada = `PARTE` (mesmo critério do selo da lista). */
+  const situacaoEm = (d: string): SituacaoDaData => {
+    if (!sessao || !treino) return null;
+    const c = aluno.sessaoConcluidaDe(treino.versaoId, sessao.uid, d);
+    if (c?.concluida) return c.resultado === 'PARCIAL' ? 'PARTE' : 'TUDO';
+    return treinouEm(d) ? 'PARTE' : null;
+  };
 
   /** Última carga de trabalho antes desta data: a mais recente entre o servidor e o que ficou no aparelho. */
   const ultimaCarga = (alvo: string | null | { uid: string; exercicioId: string | null }): UltimaCarga | null => {
@@ -208,6 +220,8 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     cargaDoDia,
     placasDoCartao,
     treinouEm,
+    datasComRegistro,
+    situacaoEm,
     ultimaCarga,
     cargaFeitaHoje,
     registrar,

@@ -54,3 +54,31 @@ describe('RegistrosPorSemana: o código da série não aparece', () => {
     Renderer.act(() => r.unmount());
   });
 });
+
+describe('RegistrosPorSemana: "Continuar ou editar"', () => {
+  const montar = async (extra: object) => {
+    let r!: import('react-test-renderer').ReactTestRenderer;
+    await Renderer.act(async () => {
+      r = Renderer.create(
+        <RegistrosPorSemana dias={dias} nomeDaSessao={(s) => s.sessao} letras={new Map()} periodo={{ de: '2026-11-30', ate: '2026-12-06' }} hoje="2026-12-04" metodologia={CONFIGURACAO_PADRAO} {...extra} />,
+      );
+    });
+    return r;
+  };
+  const botoes = (r: import('react-test-renderer').ReactTestRenderer) => textos(r).filter((t) => t === 'Continuar ou editar');
+
+  it('abre a divisão na data do registro quando ela está no plano em uso', async () => {
+    const aoContinuar = jest.fn();
+    const r = await montar({ aoContinuar, noPlanoEmUso: () => true });
+    expect(botoes(r).length).toBeGreaterThan(0);
+    const botao = r.root.find((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'button' && /Continuar ou editar/.test(String(n.props.accessibilityLabel ?? n.props.rotulo ?? '')));
+    Renderer.act(() => botao.props.onPress());
+    expect(aoContinuar).toHaveBeenCalledWith('a', '2026-12-04');
+    Renderer.act(() => r.unmount());
+  });
+
+  it('sem a divisão no plano em uso, ou com o treino fora dos 60 dias, não há botão', async () => {
+    expect(botoes(await montar({ aoContinuar: jest.fn(), noPlanoEmUso: () => false }))).toHaveLength(0);
+    expect(botoes(await montar({ aoContinuar: jest.fn(), noPlanoEmUso: () => true, hoje: '2027-03-01' }))).toHaveLength(0);
+  });
+});
