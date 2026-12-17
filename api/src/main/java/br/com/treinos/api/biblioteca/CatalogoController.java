@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Catálogo público, só leitura: o treinador escolhe o que importar para a biblioteca dele. A busca ignora acento e
@@ -57,6 +58,16 @@ public class CatalogoController {
                                                               @RequestParam(required = false) Integer limite,
                                                               HttpServletRequest http) {
         return biblioteca.catalogoAlimentos(busca, gruposDe(http), unidades, naBiblioteca, limite);
+    }
+
+    /**
+     * Itens do catálogo pelos ids ({@code ?ids=a,b,...}, até 100 distintos), para o editor da dieta mostrar o item que
+     * aponta direto para a TACO (V161). Mesma autorização de {@code /alimentos/fatores}: o catálogo não é dado do aluno.
+     */
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_LER') or hasAuthority('PERM_DIETA_LER') or hasAuthority('PERM_MODELO_LER')")
+    @GetMapping("/alimentos/por-ids")
+    public List<CatalogoAlimentoResponse> alimentosPorIds(@RequestParam(required = false) List<UUID> ids) {
+        return biblioteca.catalogoAlimentosPorIds(ids);
     }
 
     @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_LER')")

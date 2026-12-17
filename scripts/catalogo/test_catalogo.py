@@ -13,10 +13,11 @@ import gerar_batel  # noqa: E402
 import imagens_exercicios  # noqa: E402
 
 
-def alimento(codigo, nome, kcal=100.0, proteina=1.0, gordura=1.0, carboidrato=1.0, grupo="Grupo", fibra=2.7):
+def alimento(codigo, nome, kcal=100.0, proteina=1.0, gordura=1.0, carboidrato=1.0, grupo="Grupo", fibra=2.7,
+             sodio=12.345):
     return {"linha": codigo, "codigo": codigo, "nome": nome, "grupo": grupo,
             "brutos": {"kcal": kcal, "proteina": proteina, "gordura": gordura, "carboidrato": carboidrato},
-            "fibra_bruta": fibra}
+            "fibra_bruta": fibra, "sodio_bruto": sodio}
 
 
 class ComumTest(unittest.TestCase):
@@ -226,6 +227,30 @@ class PlanilhaTest(unittest.TestCase):
         self.assertEqual(alimentos[0]["grupo"], "Cereais e derivados")
         self.assertEqual(len({a["codigo"] for a in alimentos}), 597)
 
+    def test_leitura_direta_da_planilha_real_tem_593_itens(self):
+        if not gerar_taco.PLANILHA.exists():
+            self.skipTest("planilha não está no repositório")
+        alimentos = gerar_taco.ler_alimentos(comum.ler_planilha(gerar_taco.PLANILHA, 0))
+        aceitos, _, _ = gerar_taco.montar(alimentos)
+        d = gerar_taco.montar_leitura_direta(alimentos, aceitos)
+        self.assertEqual(len(aceitos) + len(d["novos"]), 593)
+        self.assertEqual([a["codigo"] for a in d["novos"]], [472, 540])
+        self.assertEqual([a["codigo"] for a in d["fora"]], [450, 457, 458, 591])  # os quatro `*`
+        self.assertEqual({n: len(l) for n, l in d["nulos"].items()},
+                         {"kcal": 2, "proteina": 10, "gordura": 2, "carboidrato": 10, "fibra": 218})
+        self.assertEqual(set(gerar_taco.FATORES_DOS_NOVOS), {a["codigo"] for a in d["novos"]})
+        # `tracos` novo = o da V002/V089 (+ ",sodio"): o coalesce da V161 não muda a ordem nem perde marca.
+        por_codigo = {a["codigo"]: a for a in aceitos}
+        for codigo, direto in d["diretos"].items():
+            marcas = (direto["tracos"] or "").split(",")
+            antes = gerar_taco.tracos_com_fibra(por_codigo[codigo]) or ",".join(por_codigo[codigo]["tracos"]) or None
+            sem_sodio = ",".join(m for m in marcas if m and m != "sodio") or None
+            self.assertEqual(sem_sodio, antes, codigo)
+            self.assertLessEqual(len(direto["tracos"] or ""), 60)
+        sal = d["diretos"][516]["valores"]
+        self.assertIsNone(sal["kcal"])
+        self.assertEqual(sal["sodio"], Decimal("23431.52"))
+
     def test_rodar_duas_vezes_gera_o_mesmo_sql(self):
         if not gerar_taco.PLANILHA.exists():
             self.skipTest("planilha não está no repositório")
@@ -234,10 +259,79 @@ class PlanilhaTest(unittest.TestCase):
         sha = comum.sha256(gerar_taco.PLANILHA)
         self.assertEqual(gerar_taco.gerar_sql(aceitos, sha), gerar_taco.SQL.read_text(encoding="utf-8"))
         self.assertEqual(gerar_taco.gerar_sql_fibra(aceitos, sha), gerar_taco.SQL_FIBRA.read_text(encoding="utf-8"))
+        direta = gerar_taco.montar_leitura_direta(alimentos, aceitos)
+        self.assertEqual(gerar_taco.gerar_sql_leitura_direta(aceitos, direta, sha),
+                         gerar_taco.SQL_LEITURA_DIRETA.read_text(encoding="utf-8"))
         with tempfile.TemporaryDirectory() as tmp:
             destino = Path(tmp) / "x.sql"
             comum.escrever(destino, "a\nb\n")
             self.assertEqual(destino.read_bytes(), b"a\nb\n")
+
+
+class LeituraDiretaTest(unittest.TestCase):
+    """V161: `Tr` = 0 marcado; `NA` e vazio = nulo, nunca 0; `*` nunca entra."""
+
+    def direta(self, *alimentos):
+        aceitos, _, _ = gerar_taco.montar(list(alimentos))
+        return aceitos, gerar_taco.montar_leitura_direta(list(alimentos), aceitos)
+
+    def test_classifica_tr_na_vazio_e_asterisco(self):
+        limite = gerar_taco.LIMITE_MACRO
+        self.assertEqual(gerar_taco.classificar("Tr", limite), ("traco", Decimal("0.00")))
+        self.assertEqual(gerar_taco.classificar("NA", limite), ("nulo", None))
+        self.assertEqual(gerar_taco.classificar(None, limite), ("nulo", None))
+        self.assertEqual(gerar_taco.classificar(2.585, limite), ("numero", Decimal("2.59")))
+        self.assertEqual(gerar_taco.classificar(-0.02, limite), ("numero", Decimal("0.00")))  # resíduo do carboidrato
+        for ruim in ("*", "ND", -0.2, 100.5):
+            self.assertEqual(gerar_taco.classificar(ruim, limite)[0], "fora", ruim)
+
+    def test_na_gravado_como_zero_vira_nulo_e_tr_continua_zero_marcado(self):
+        _, d = self.direta(alimento(1, "Óleo fictício", proteina="NA", carboidrato="NA", gordura=100.0, fibra="NA",
+                                    sodio="Tr"),
+                           alimento(2, "Alimento B", gordura="Tr", fibra="Tr", sodio=None))
+        self.assertEqual([a["codigo"] for a in d["nulos"]["proteina"]], [1])
+        self.assertEqual([a["codigo"] for a in d["nulos"]["carboidrato"]], [1])
+        self.assertEqual([a["codigo"] for a in d["nulos"]["fibra"]], [1])
+        self.assertEqual(d["nulos"]["gordura"], [])
+        self.assertEqual(d["diretos"][1]["valores"]["sodio"], Decimal("0.00"))
+        self.assertEqual(d["diretos"][1]["tracos"], "sodio")
+        self.assertEqual(d["diretos"][2]["tracos"], "gordura,fibra")  # a mesma ordem da V002 e da V089
+        self.assertIsNone(d["diretos"][2]["valores"]["sodio"])  # vazio: sem dado, nunca 0
+
+    def test_nome_corrigido_e_item_so_com_kcal_entram_e_asterisco_fica_fora(self):
+        aceitos, d = self.direta(alimento(540, "L"), alimento(472, "Cana, aguardente", proteina=None, gordura=None,
+                                                              carboidrato=None, fibra="NA"),
+                                 alimento(458, "Leite fictício", kcal="*", proteina="*", gordura="*", carboidrato="*"))
+        self.assertEqual(aceitos, [])
+        novos = {a["codigo"]: a for a in d["novos"]}
+        self.assertEqual(novos[540]["nome"], "Feijoada")
+        self.assertEqual(novos[540]["nome_planilha"], "L")
+        self.assertEqual(novos[472]["valores"]["kcal"], Decimal("100.00"))
+        self.assertEqual([novos[472]["valores"][n] for n in ("proteina", "gordura", "carboidrato", "fibra")],
+                         [None] * 4)
+        self.assertEqual([a["codigo"] for a in d["fora"]], [458])
+
+    def test_nome_que_ja_existe_nao_entra_de_novo(self):
+        _, d = self.direta(alimento(1, "Feijoada"), alimento(540, "L"))
+        self.assertEqual(d["novos"], [])
+        self.assertIn("duplicado", d["fora"][0]["motivo"])
+
+    def test_sql_tem_ddl_nulos_so_na_taco_sodio_e_insert_idempotente(self):
+        aceitos, d = self.direta(alimento(1, "Sal fictício", kcal="NA", sodio=39943.203),
+                                 alimento(2, "Alimento B", sodio="Tr"), alimento(540, "L", sodio=None))
+        sql = gerar_taco.gerar_sql_leitura_direta(aceitos, d, "abc")
+        self.assertIn("ALTER TABLE catalogo_alimento ALTER COLUMN kcal DROP NOT NULL;", sql)
+        self.assertIn("ALTER TABLE catalogo_alimento ADD COLUMN sodio numeric(10,2);", sql)
+        self.assertLess(sql.index("DROP NOT NULL"), sql.index("set kcal = null"))
+        self.assertIn("set kcal = null where fonte = 'TACO 4ª ed. (2011), NEPA/UNICAMP' and codigo_fonte in ('1') "
+                      "and kcal = 0;", sql)
+        self.assertNotIn("set proteina = null", sql)
+        self.assertIn("(md5('catalogo-alimento:taco:1')::uuid, 39943.20, null)", sql)
+        self.assertIn("(md5('catalogo-alimento:taco:2')::uuid, 0.00, 'sodio')", sql)
+        self.assertIn("'Feijoada', 100, 'g', 100.00, 1.00, 1.00, 1.00, 2.70, null, null", sql)
+        self.assertTrue(sql.rstrip().endswith("on conflict (id) do nothing;"))
+        self.assertNotIn("delete from", sql)
+        self.assertEqual(sql, gerar_taco.gerar_sql_leitura_direta(aceitos, d, "abc"))
 
 
 def exercicio(id_, nome, categoria="strength", equipamento="barbell", musculo="chest", instrucoes=("Passo 1.", "Passo 2.")):

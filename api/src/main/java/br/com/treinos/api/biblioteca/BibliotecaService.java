@@ -56,6 +56,7 @@ public class BibliotecaService {
     private static final int LIMITE_PADRAO = 50;
     private static final int TAMANHO_DA_PAGINA = 30;
     private static final int LIMITE_MAXIMO = 200;
+    private static final int LIMITE_POR_IDS = 100;
     /** Quantos grupos o filtro do catálogo aceita de uma vez (o catálogo tem bem menos). */
     private static final int LIMITE_GRUPOS = 50;
     /** Valor de enchimento quando não há filtro de grupo: o {@code in} da consulta não aceita lista vazia. */
@@ -392,16 +393,44 @@ public class BibliotecaService {
      * Fatores de correção e de cocção e o grupo atuais dos alimentos pedidos, para a prévia da lista de compras no editor da dieta
      * (plano do aluno ou modelo). Mesma busca da publicação ({@code PlanoDietaService.paraPublicar}): inativos entram,
      * porque a publicação também os copia, e alimento de outra consultoria some pelo {@code @TenantId} (como se não
-     * existisse). Id que não existe fica fora da resposta. No máximo {@value #LIMITE_MAXIMO} ids distintos por chamada.
+     * existisse). O id que não é da biblioteca é procurado no catálogo público (item usado direto na dieta, V161), pela
+     * regra de {@link #fatoresDoCatalogo}; o que não existe em lugar nenhum fica fora da resposta. No máximo
+     * {@value #LIMITE_MAXIMO} ids distintos por chamada.
      */
     @Transactional(readOnly = true)
     public List<FatoresDoAlimento> fatoresDosAlimentos(List<UUID> ids) {
-        Set<UUID> distintos = ids == null ? Set.of() : new LinkedHashSet<>(ids);
-        if (distintos.size() > LIMITE_MAXIMO) {
-            throw new BadRequestException("Peça no máximo " + LIMITE_MAXIMO + " alimentos por vez.");
-        }
+        Set<UUID> distintos = distintos(ids, LIMITE_MAXIMO);
         if (distintos.isEmpty()) return List.of();
-        return alimentos.findAllById(distintos).stream().map(FatoresDoAlimento::de).toList();
+        List<FatoresDoAlimento> fatores = new ArrayList<>(
+                alimentos.findAllById(distintos).stream().map(FatoresDoAlimento::de).toList());
+        Set<UUID> faltam = new LinkedHashSet<>(distintos);
+        fatores.forEach(f -> faltam.remove(f.alimentoId()));
+        fatores.addAll(fatoresDoCatalogo(faltam).values());
+        return fatores;
+    }
+
+    /**
+     * Fatores, grupo e nome dos itens do catálogo público pedidos, como a cópia do "Importar do catálogo" os gravaria
+     * ({@link FatoresDoAlimento#doCatalogo}). Regra única da leitura direta (V161): serve a {@code /alimentos/fatores} e a
+     * publicação da dieta. Id que não é do catálogo fica fora. Quem chama dá precedência ao alimento da consultoria.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, FatoresDoAlimento> fatoresDoCatalogo(Collection<UUID> ids) {
+        if (ids.isEmpty()) return Map.of();
+        Map<UUID, FatoresDoAlimento> porId = new HashMap<>();
+        for (CatalogoAlimento c : catalogoAlimentos.findAllById(ids)) {
+            porId.put(c.getId(), FatoresDoAlimento.doCatalogo(c));
+        }
+        return porId;
+    }
+
+    /** Ids distintos do pedido, na ordem em que vieram; acima do teto, 400. */
+    private static Set<UUID> distintos(List<UUID> ids, int teto) {
+        Set<UUID> distintos = ids == null ? Set.of() : new LinkedHashSet<>(ids);
+        if (distintos.size() > teto) {
+            throw new BadRequestException("Peça no máximo " + teto + " alimentos por vez.");
+        }
+        return distintos;
     }
 
     @Transactional
@@ -523,6 +552,22 @@ public class BibliotecaService {
                 pagina.getTotalElements());
     }
 
+    /**
+     * Itens do catálogo pelos ids (leitura direta da TACO, V161: o item da dieta aponta para o id do catálogo), na ordem
+     * pedida; id que não é do catálogo fica fora. No máximo {@value #LIMITE_POR_IDS} ids distintos, senão 400.
+     * {@code naBiblioteca} como na busca.
+     */
+    @Transactional(readOnly = true)
+    public List<CatalogoAlimentoResponse> catalogoAlimentosPorIds(List<UUID> ids) {
+        Set<UUID> distintos = distintos(ids, LIMITE_POR_IDS);
+        if (distintos.isEmpty()) return List.of();
+        Map<UUID, CatalogoAlimento> porId = porId(catalogoAlimentos.findAllById(distintos), CatalogoAlimento::getId);
+        Set<String> nomes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        return distintos.stream().map(porId::get).filter(Objects::nonNull)
+                .map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras())))
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<String> gruposDoCatalogoDeAlimentos() {
         return catalogoAlimentos.grupos();
@@ -559,12 +604,12 @@ public class BibliotecaService {
                 .orElseGet(() -> alimentos.save(copia(c)));
     }
 
+    /** Kcal nula (o sal da TACO) fica nula na cópia: {@code alimento.kcal} aceita nulo desde a V086. */
     private static Alimento copia(CatalogoAlimento c) {
-        var fatores = FatoresDeRendimento.completar(c.getFatorCorrecao(), c.getFatorCoccao(), c.getNome(),
-                c.getGrupo(), c.getKcal(), c.getBaseQuantidade(), c.getBaseUnidade());
+        FatoresDoAlimento fatores = FatoresDoAlimento.doCatalogo(c);
         Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
-                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), GrupoDoAlimento.doCatalogo(c.getGrupo())),
+                c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo()),
                 Exercicio.Origem.CATALOGO);
         // A curadoria da V155 já está no formato da biblioteca: vai como está.
         a.definirMedidasCaseiras(c.getMedidasCaseiras());

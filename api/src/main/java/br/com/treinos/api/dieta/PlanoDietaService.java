@@ -3,7 +3,9 @@ package br.com.treinos.api.dieta;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
+import br.com.treinos.api.biblioteca.BibliotecaService;
 import br.com.treinos.api.biblioteca.GrupoDoAlimento;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
@@ -14,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -27,12 +30,14 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
     private final ReceitaService receitas;
     private final ValidadorDieta validador;
     private final AlimentoRepository alimentos;
+    private final BibliotecaService biblioteca;
 
-    public PlanoDietaService(PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas, ValidadorDieta validador, AlimentoRepository alimentos) {
+    public PlanoDietaService(PlanoDietaRepository planos, PlanoDietaVersaoRepository versoes, AlunoRepository alunos, PastaRepository pastas, JsonMapper json, ReceitaService receitas, ValidadorDieta validador, AlimentoRepository alimentos, BibliotecaService biblioteca) {
         super(planos, versoes, alunos, pastas, json, ConteudoDieta.class, "Plano de dieta");
         this.receitas = receitas;
         this.validador = validador;
         this.alimentos = alimentos;
+        this.biblioteca = biblioteca;
     }
 
     @Override
@@ -103,6 +108,11 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
      * mantendo o {@code alimentoId}) e a versão o guarda como veio. O nome do alimento na biblioteca vai à parte, em
      * {@code nomeBiblioteca} (mesma regra do grupo; a lista de compras estima por ele o fator que falta, pendência P4 do
      * lote 2C). O {@code exibicaoValores}, a medida caseira e os substitutos passam intactos.
+     *
+     * <p>Leitura direta da TACO (V161): o {@code alimentoId} que não é de alimento da consultoria e é de um item do
+     * catálogo público recebe os fatores, o grupo e o nome dele pela regra única de {@code BibliotecaService.fatoresDoCatalogo}
+     * (a mesma da cópia do "Importar do catálogo"). O alimento da consultoria tem precedência; o id que não existe em lugar
+     * nenhum segue sem fatores.
      */
     @Override
     protected ConteudoDieta paraPublicar(ConteudoDieta conteudo) {
@@ -112,12 +122,21 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
                 .collect(Collectors.toSet());
         Map<UUID, Alimento> porId = ids.isEmpty() ? Map.of()
                 : alimentos.findAllById(ids).stream().collect(Collectors.toMap(Alimento::getId, Function.identity()));
+        Set<UUID> faltam = new HashSet<>(ids);
+        faltam.removeAll(porId.keySet());
+        Map<UUID, FatoresDoAlimento> doCatalogo = biblioteca.fatoresDoCatalogo(faltam);
         return conteudo.comItens(i -> {
             Alimento a = i.alimentoId() == null ? null : porId.get(i.alimentoId());
+            if (a != null) {
+                return i.comDadosDaBiblioteca(a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
+            }
+            FatoresDoAlimento c = i.alimentoId() == null ? null : doCatalogo.get(i.alimentoId());
+            if (c != null) {
+                return i.comDadosDaBiblioteca(c.fatorCorrecao(), c.fatorCoccao(), c.grupo(), c.nome());
+            }
             // Itens manuais podem trazer o grupo escolhido na montagem, sem copiar fatores de outro alimento.
             String grupoManual = i.alimentoId() == null && Boolean.TRUE.equals(i.manual()) ? GrupoDoAlimento.normalizar(i.grupo()) : null;
-            return a == null ? i.comDadosDaBiblioteca(null, null, grupoManual, null)
-                    : i.comDadosDaBiblioteca(a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
+            return i.comDadosDaBiblioteca(null, null, grupoManual, null);
         });
     }
 
