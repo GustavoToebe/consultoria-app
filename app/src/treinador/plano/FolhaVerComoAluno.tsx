@@ -32,7 +32,8 @@ import { dataParaAbrir, ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoA
 import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
 import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
-import { contagemDoExercicio, datasDaSessao, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
+import { datasDoCartao } from '../../dominio/datasDaDivisao';
+import { contagemDoExercicio, nomeComDia, sessoesDaSemana } from '../../dominio/semana';
 import { daSemana, quantasSemanas, rotuloDaSemana, semanaSugerida } from '../../dominio/semanasDoTreino';
 import { progressoDosExercicios, topoDoExercicio } from '../../dominio/telaDoExercicio';
 import { tituloDoPlano } from '../../dominio/tituloDoPlano';
@@ -70,6 +71,7 @@ const LARGURA_DO_CELULAR = 420;
 const BASE_SEM_PACOTE = { arredondamentoKg: 0.5, tipoTrabalho: 'WS' };
 const SEM_EFEITO = () => undefined;
 const NADA_FEITO = () => false;
+const NADA_REGISTRADO = () => null;
 const SEM_REGISTRO = () => undefined;
 /** As descrições do ⓘ das telas do aluno (`app/aluno/treino.tsx` e `dieta.tsx`). */
 const SOBRE_O_TREINO = 'As divisões da semana, do jeito que o treinador montou.';
@@ -305,7 +307,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
     const { total } = contagemDeSeries(sessao, NADA_FEITO, metodologia);
     const pendente = sessao.exercicios.find((e) => e.series.length > 0);
     const acao = acaoPrincipalDaDivisao({ data, hoje, concluida: false, comecado: false, temPendente: !!pendente });
-    const datas = sessao.exercicios.length ? datasDaSessao(sessao, treino.inicio, treino.fim, hoje) : [];
+    const datas = datasDoCartao(sessao, treino.inicio, treino.fim, hoje, []);
     const conclusao = { versaoId: treino.versaoId, sessao, data, hoje, metodologia, feita: NADA_FEITO };
     return (
       <FolhaDaPrevia aoFechar={aoFechar}>
@@ -319,7 +321,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
             exerciciosFeitos={0} exercicios={sessao.exercicios.length}
             acao={acao.principal && pendente ? <BotaoDoTreinoDoDia rotulo="Começar treino" Icone={Play} aoTocar={() => ir(sessao.uid, pendente.uid, data)} /> : null} />
           <EquipamentosDoDia equipamentos={equipamentosDoDia(sessao)} data={data} hoje={hoje} />
-          <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={NADA_FEITO} aoAbrir={(d) => ir(sessao.uid, null, d)} />
+          {sessao.exercicios.length ? <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} situacaoEm={NADA_REGISTRADO} aoAbrir={(d) => ir(sessao.uid, null, d)} /> : null}
           <CardioEObservacao sessao={sessao} />
           {sessao.exercicios.length ? (
             <>

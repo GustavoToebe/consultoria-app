@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { Sessao } from '../../api/tipos';
 import { contagem } from '../../dominio/contagens';
+import { dataComDia } from '../../dominio/datasDaDivisao';
 import { tituloDosEquipamentos } from '../../dominio/equipamentosDoDia';
 import { dataParaTela } from '../../dominio/formatos';
 import { textoDaContagem } from '../../dominio/recordesPessoais';
@@ -55,7 +56,10 @@ export function CartaoDoDia({ data, hoje, feitas, total, exerciciosFeitos, exerc
   return (
     <Cartao>
       <View style={estilos.linhaResumo}>
-        <Selo texto={data === hoje ? `Hoje · ${dataParaTela(data)}` : dataParaTela(data)} tipo="neutro" />
+        {data === hoje
+          ? <Selo texto={`Hoje · ${dataParaTela(data)}`} tipo="neutro" />
+          // Âmbar discreto: o aluno não pode achar que o registro é de hoje.
+          : <Selo texto={`Registrando em ${dataComDia(data)}`} tipo="atencao" />}
       </View>
       <View style={estilos.progresso}>
         <Texto variante="suave" numerico>
@@ -109,9 +113,9 @@ export function EquipamentosDoDia({ equipamentos, data, hoje }: { equipamentos: 
   ) : null;
 }
 
-/** "Outras datas": registrar a divisão em outro dia do período (só com mais de uma data). */
+/** "Outras datas": registrar ou retomar a divisão em outro dia; sempre na tela da divisão (com ou sem dia fixo). */
 export function OutrasDatas(props: ComponentProps<typeof DatasDaDivisao>) {
-  return props.datas.length > 1 ? (
+  return (
     // Rótulo de seção leve, sem a faixa do título do cartão: é apoio, não compete com o começar (limpeza de 04/12).
     <Cartao>
       <View style={estilos.rotuloDasDatas}>
@@ -120,7 +124,7 @@ export function OutrasDatas(props: ComponentProps<typeof DatasDaDivisao>) {
       </View>
       <DatasDaDivisao {...props} />
     </Cartao>
-  ) : null;
+  );
 }
 
 /** Cardio e observação da divisão, quando o treinador escreveu. */

@@ -26,7 +26,8 @@ import { posicaoNoGrupo } from '../../../../dominio/combinacoes';
 import { contagem } from '../../../../dominio/contagens';
 import { contagemDeSeries } from '../../../../dominio/conclusaoDoTreino';
 import { equipamentosDoDia } from '../../../../dominio/equipamentosDoDia';
-import { contagemDoExercicio, datasDaSessao, exercicioConcluido, nomeComDia } from '../../../../dominio/semana';
+import { datasDoCartao } from '../../../../dominio/datasDaDivisao';
+import { contagemDoExercicio, exercicioConcluido, nomeComDia } from '../../../../dominio/semana';
 import { useSessao } from '../../../../sessao/SessaoProvider';
 import { useTema } from '../../../../tema/TemaProvider';
 import { espaco, LARGURA_MAXIMA } from '../../../../tema/tokens';
@@ -108,7 +109,7 @@ export default function SessaoAluno() {
     else comecar({ sessaoUid: sessao.uid, data }, () => { dia.comecar(); abrir(pendente.uid); });
   };
   const rotuloDoComecar = pendente ? (continuar ? `Continuar: ${pendente.nome}` : 'Começar treino') : '';
-  const datas = sessao.exercicios.length ? datasDaSessao(sessao, dia.treino.inicio, dia.treino.fim, hoje) : [];
+  const datas = datasDoCartao(sessao, dia.treino.inicio, dia.treino.fim, hoje, dia.datasComRegistro);
   const abrir = (exercicioUid: string) => router.push(caminhoDaSessao(sessao.uid, data, exercicioUid));
   // "Concluir treino" no topo e no rodapé (some com a chave desligada): os dois leem a mesma conclusão.
   const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
@@ -129,7 +130,7 @@ export default function SessaoAluno() {
           </View>
         ) : null} />
       <EquipamentosDoDia equipamentos={equipamentos} data={data} hoje={hoje} />
-      <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} treinouEm={dia.treinouEm} aoAbrir={(d) => router.replace(caminhoDaSessao(sessao.uid, d))} />
+      {sessao.exercicios.length ? <OutrasDatas sessao={sessao} datas={datas} hoje={hoje} atual={data} situacaoEm={dia.situacaoEm} aoAbrir={(d) => router.replace(caminhoDaSessao(sessao.uid, d))} /> : null}
       <CardioEObservacao sessao={sessao} />
   </>);
   // Web larga: o exercício a fazer (o mesmo do "Começar/Continuar") e o histórico dele numa 3ª coluna. Sem nada por fazer

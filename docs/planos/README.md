@@ -4,6 +4,8 @@ Toda frente nova ganha um arquivo nesta pasta **antes do primeiro commit de cód
 foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 - [Criar na montagem](criar-na-montagem.md) — formulários rápidos nos seletores de treino e dieta.
+- [Outras datas sem dia fixo](outras-datas-sem-dia-fixo.md) — aluno registra/retoma treino em outra data também em divisão sem dia fixo.
+- [TACO como biblioteca base](taco-biblioteca-base.md) — Fase 0 entregue; fases 1 a 3 aguardam decisões do Gustavo.
 
 ## Noite de 16/11
 
