@@ -36,6 +36,15 @@ export function macroPredominante(v: Partial<Pick<Alimento, MacroDaKcal>>): Macr
 /** Pelo que a quantidade equivalente foi calculada: o macro predominante do item ou, sem ele no substituto, a kcal. */
 export type BaseDaEquivalencia = MacroDaKcal | 'kcal';
 
+/** Quantidade exata pela base escolhida; sem valores positivos nos dois lados, não há equivalência. */
+export function quantidadePelaBase(item: ItemDieta, alimento: Alimento, base: BaseDaEquivalencia): number | null {
+  const antes = item[base];
+  const depois = alimento[base];
+  const porcao = alimento.baseQuantidade;
+  return antes != null && antes > 0 && depois != null && depois > 0 && porcao != null && porcao > 0
+    ? (antes / depois) * porcao : null;
+}
+
 /**
  * Quantidade do `alimento` que dá o mesmo que o item: pelo macro dominante do item (o que mais pesa nas kcal, P e C × 4, G
  * × 9) quando o substituto tem esse macro; senão pela kcal. Arredonda a 5 g (ou meia unidade). `null` quando falta dado em
@@ -49,7 +58,8 @@ export function equivalencia(item: ItemDieta, alimento: Alimento): { quantidade:
   const alvo = dominante && (alimento[dominante] ?? 0) > 0 ? { doItem: item[dominante]!, porBase: alimento[dominante]!, base: dominante as BaseDaEquivalencia }
     : (item.kcal ?? 0) > 0 && (alimento.kcal ?? 0) > 0 ? { doItem: item.kcal!, porBase: alimento.kcal!, base: 'kcal' as const }
       : null;
-  return alvo ? { quantidade: arredondar((alvo.doItem / alvo.porBase) * base, unidade), base: alvo.base } : null;
+  const quantidade = alvo ? quantidadePelaBase(item, alimento, alvo.base) : null;
+  return alvo && quantidade != null ? { quantidade: arredondar(quantidade, unidade), base: alvo.base } : null;
 }
 
 /** A quantidade de `equivalencia` (a que o substituto novo grava). */

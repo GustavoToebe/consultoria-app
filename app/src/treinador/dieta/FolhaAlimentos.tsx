@@ -9,7 +9,12 @@ import type { Alimento, CatalogoAlimento, ItemDieta } from '../../api/tipos';
 import { LEGENDA_DO_TRACO, textoMostrando } from '../../dominio/catalogo';
 import { macroPredominante } from '../../dominio/substitutos';
 import {
-  alimentoDaTaco, BUSCA_MINIMA_DA_TACO, chaveDoItemDaTaco, CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, tacoDaBusca, temTracoNaLinhaComSodio,
+  bloqueioDoCandidato, bloqueioDoItem, calcularTroca, manterAoAbrir, OPCOES_DE_MANTER, textoDaTroca, textoDoResto,
+  type Manter, type Troca,
+} from '../../dominio/trocaPorEquivalencia';
+import {
+  alimentoDaTaco, BUSCA_MINIMA_DA_TACO, chaveDoItemDaTaco, CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, tacoDaBusca,
+  temTracoNaLinhaComSodio,
 } from '../../dominio/taco';
 import {
   alimentoCoincideComABusca, categoriaDoAlimento, chaveDosFiltrosDoAlimento, chipsDosAlimentos, contagemDasOrigens, contagemDosGruposDeAlimento,
@@ -21,7 +26,7 @@ import { OPCOES_CURTAS_DE_MIDIA } from '../../dominio/exerciciosDaBiblioteca';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
-import { gravarNaSessao } from '../../ui/cacheDaSessao';
+import { gravarNaSessao, lerDaSessao } from '../../ui/cacheDaSessao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
@@ -42,6 +47,15 @@ const ICONE: Record<CategoriaDoAlimento, LucideIcon> = {
 const ALIMENTOS = ['alimento', 'alimentos'] as const;
 const LEGENDA = 'P = proteína, C = carboidrato, G = gordura e Fibra, em gramas, na quantidade de cada linha ("Por 100 g").';
 const SOBRE_O_SUBSTITUTO = 'A quantidade sugerida dá o mesmo do macro que mais pesa no alimento (ou da kcal); você pode mudar. O substituto não soma no total.';
+const SOBRE_A_TROCA = 'Cada alimento mostra a quantidade que mantém o escolhido em “Manter” (arredondada: de 5 em 5 g, abaixo de 50 g de 1 em 1, unidade e medida caseira em ½) e quanto P, C e G mudam; “diferença de” é o que sobra do nutriente mantido.';
+/** O "Manter" lembrado na sessão (a folha remonta a cada abertura). */
+const CHAVE_DO_MANTER = 'dieta:trocar:manter';
+
+/** O alimento de hoje do item: o da biblioteca ou o da TACO que a dieta já usa (no cache da sessão); senão, nenhum. */
+export function alimentoDoItem(item: ItemDieta, alimentos: readonly Alimento[]): Alimento | undefined {
+  if (!item.alimentoId) return undefined;
+  return alimentos.find((a) => a.id === item.alimentoId) ?? lerDaSessao<Alimento>(chaveDoItemDaTaco(item.alimentoId)) ?? undefined;
+}
 
 /**
  * Escolher um alimento da biblioteca (14/12, `docs/planos/escolher-alimento-modal-14-12.md`): a casca do "Escolher exercício"
@@ -67,7 +81,7 @@ export function FolhaAlimentos({
   criarNaMontagem = false,
 }: {
   alimentos: Alimento[];
-  aoEscolher: (a: Alimento) => void;
+  aoEscolher: (a: Alimento, manter?: Manter) => void;
   aoFechar: () => void;
   titulo?: string;
   explicacao?: string;
@@ -86,6 +100,14 @@ export function FolhaAlimentos({
   const [criar, setCriar] = useState<string | null>(null);
   const [ordem, setOrdem] = useState<OrdemDosAlimentos>('nome');
   const doItem = atual ?? substitutoDe;
+  const [manter, setManter] = useState<Manter>(() => atual ? manterAoAbrir(atual, lerDaSessao<Manter>(CHAVE_DO_MANTER) ?? undefined) : 'quantidade');
+  const alimentoAtual = atual ? alimentoDoItem(atual, alimentos) : undefined;
+  const troca = (a: Alimento) => atual && a.id !== atual.alimentoId ? calcularTroca(atual, a, manter, alimentoAtual) : null;
+  const escolher = (a: Alimento) => {
+    if (a.id === atual?.alimentoId) { aoFechar(); return; }
+    if (troca(a)?.bloqueio) return;
+    aoEscolher(a, atual ? manter : undefined);
+  };
   const grupos = contagemDosGruposDeAlimento(alimentos);
   const origens = contagemDasOrigens(alimentos);
   const macros = contagemDosMacros(alimentos);
@@ -124,14 +146,16 @@ export function FolhaAlimentos({
       rotuloDaLista="Alimentos da biblioteca"
       rotuloDaOpcao={(a, doAtual) => {
         const sugerida = substitutoDe ? textoDaQuantidadeSugerida(substitutoDe, a) : null;
-        return [a.nome, origemDoAlimento(a), sugerida, doAtual ? 'atual' : ''].filter(Boolean).join(', ');
+        const previa = troca(a);
+        return [a.nome, origemDoAlimento(a), sugerida, previa && (previa.bloqueio ?? textoDaTroca(previa)), doAtual ? 'atual' : ''].filter(Boolean).join(', ');
       }}
       linha={(a, { ativa, atual: doAtual }) => {
         const sugerida = substitutoDe ? textoDaQuantidadeSugerida(substitutoDe, a) : null;
+        const previa = troca(a);
         const categoria = categoriaDoAlimento(a.grupo);
         const Icone = categoria ? ICONE[categoria] : Utensils;
         return (
-          <LinhaDaLista titulo={a.nome} marcado={ativa} valores={<ValoresNaEscolha alimento={a} />}
+          <LinhaDaLista titulo={a.nome} marcado={ativa} valores={previa ? <ValoresDaTroca troca={previa} /> : <ValoresNaEscolha alimento={a} />}
             selos={[{ texto: origemDoAlimento(a), tipo: 'neutro' }, ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []), ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]}
             inicio={(
               <View style={[estilos.icone, { borderColor: cores.divisor, backgroundColor: cores.superficie3 }]}>
@@ -147,25 +171,38 @@ export function FolhaAlimentos({
         desenho: (ativa) => <LinhaDaLista titulo={busca.trim() ? `Criar “${busca.trim()}”` : 'Criar alimento'} marcado={ativa}
           valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um alimento novo</Texto>} />,
       })}
-      aoAcionar={aoEscolher}
-      depoisDaLista={({ busca, filtros }) => <SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={aoEscolher} idAtual={atual?.alimentoId} aoFechar={aoFechar} />}
+      aoAcionar={escolher}
+      depoisDaLista={({ busca, filtros }) => (
+        <SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={escolher} aoFechar={aoFechar}
+          idAtual={atual?.alimentoId} itemAtual={atual} alimentoAtual={alimentoAtual} manter={manter} />
+      )}
       vazio={({ comFiltros, busca }) => (
         alimentos.length === 0 ? vazio
           : comFiltros && busca ? `Nenhum alimento com “${busca}” nesses filtros.`
             : comFiltros ? 'Nenhum alimento com esses filtros.'
               : `Nenhum alimento com “${busca}” na biblioteca.`
       )}
-      aviso={explicacao ? <Texto variante="suave">{explicacao}</Texto> : undefined}
+      aviso={explicacao || atual ? <View style={estilos.painel}>
+        {explicacao ? <Texto variante="suave">{explicacao}</Texto> : null}
+        {atual ? <Escolha compacta chips rotulo="Manter" valor={manter}
+          opcoes={OPCOES_DE_MANTER.map((o) => ({ ...o, desabilitada: !!bloqueioDoItem(atual, o.valor), motivo: bloqueioDoItem(atual, o.valor) ?? undefined }))}
+          aoMudar={(m) => { setManter(m); gravarNaSessao(CHAVE_DO_MANTER, m); }} /> : null}
+      </View> : undefined}
       antesDaLista={({ visiveis, total }) => (visiveis.length ? (
         <View style={estilos.cabecalho}>
           <View style={estilos.titulo}>
             <Texto variante="pequeno" cor={cores.textoSuave}>{total === 1 ? '1 alimento' : `${inteiroComMilhar(total)} alimentos`}</Texto>
-            <DicaDeTexto rotulo="Como ler a lista" texto={substitutoDe ? `${LEGENDA} ${SOBRE_O_SUBSTITUTO}` : LEGENDA} />
+            <DicaDeTexto rotulo="Como ler a lista" texto={substitutoDe ? `${LEGENDA} ${SOBRE_O_SUBSTITUTO}` : atual ? SOBRE_A_TROCA : LEGENDA} />
           </View>
           {substitutoDe ? <Escolha compacta rotulo="Ordenar por" opcoes={OPCOES_DE_ORDEM} valor={ordem} aoMudar={setOrdem} /> : null}
         </View>
       ) : null)}
-      sobreposta={criar !== null ? <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')} elegivel={substitutoDe ? (a) => alimentos.some((e) => e.id === a.id) : undefined} aoUsar={aoEscolher} aoFechar={() => setCriar(null)} /> : null}
+      sobreposta={criar !== null ? (
+        <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')}
+          elegivel={(a) => (!substitutoDe || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio}
+          impedimentoDeUso={atual ? (valores) => bloqueioDoCandidato(valores, manter) : undefined}
+          aoUsar={escolher} aoFechar={() => setCriar(null)} />
+      ) : null}
       aoFechar={aoFechar} />
   );
 }
@@ -178,7 +215,10 @@ export function FolhaAlimentos({
  * linha tem o selo "TACO", os valores com "Tr" e "—" e o sódio; a fonte e a nota do carboidrato ficam no rodapé. Escolher
  * guarda o item no cache da sessão (o editor o acha para recalcular) e entrega o `alimentoDaTaco`.
  */
-export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar }: {
+export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar, itemAtual, alimentoAtual, manter = 'quantidade' }: {
+  itemAtual?: ItemDieta;
+  alimentoAtual?: Alimento;
+  manter?: Manter;
   busca: string;
   filtros: FiltrosDeAlimentos;
   aoEscolher: (a: Alimento) => void;
@@ -200,6 +240,7 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar }: {
   const escolher = (c: CatalogoAlimento) => {
     if (c.id === idAtual) { aoFechar?.(); return; }
     const a = alimentoDaTaco(c);
+    if (itemAtual && calcularTroca(itemAtual, a, manter, alimentoAtual).bloqueio) return;
     gravarNaSessao(chaveDoItemDaTaco(c.id), a);
     aoEscolher(a);
   };
@@ -212,9 +253,10 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar }: {
           const categoria = categoriaDoAlimento(c.grupo);
           const Icone = categoria ? ICONE[categoria] : Utensils;
           const atual = c.id === idAtual;
+          const previa = itemAtual && !atual ? calcularTroca(itemAtual, alimentoDaTaco(c), manter, alimentoAtual) : null;
           return (
-            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={[c.nome, SELO_DA_TACO, atual ? 'atual' : ''].filter(Boolean).join(', ')} onPress={() => escolher(c)}>
-              <LinhaDaLista titulo={c.nome} valores={<ValoresDoAlimento alimento={c} tracos={c.tracos} sodio={sodioNaTela(c)} />}
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={[c.nome, SELO_DA_TACO, previa && (previa.bloqueio ?? textoDaTroca(previa)), atual ? 'atual' : ''].filter(Boolean).join(', ')} disabled={!!previa?.bloqueio} onPress={() => escolher(c)}>
+              <LinhaDaLista titulo={c.nome} valores={previa ? <ValoresDaTroca troca={previa} /> : <ValoresDoAlimento alimento={c} tracos={c.tracos} sodio={sodioNaTela(c)} />}
                 selos={[{ texto: SELO_DA_TACO, tipo: 'neutro' }, ...(atual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]}
                 inicio={(
                   <View style={[estilos.icone, { borderColor: cores.divisor, backgroundColor: cores.superficie3 }]}>
@@ -229,6 +271,15 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar }: {
       <Texto variante="pequeno">{[CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, itens.some(temTracoNaLinhaComSodio) ? `${LEGENDA_DO_TRACO}.` : null].filter(Boolean).join(' · ')}</Texto>
     </View>
   );
+}
+
+function ValoresDaTroca({ troca }: { troca: Troca }) {
+  const resto = textoDoResto(troca);
+  return <View style={estilos.painel}>
+    <Texto variante="pequeno">{troca.bloqueio ?? textoDaTroca(troca)}</Texto>
+    {resto ? <Texto variante="pequeno">{resto}</Texto> : null}
+    {troca.avisos.map((aviso) => <Texto key={aviso} variante="pequeno">{aviso}</Texto>)}
+  </View>;
 }
 
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */

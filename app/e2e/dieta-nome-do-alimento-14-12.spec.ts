@@ -129,6 +129,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await renomear(page, 'Arroz fictício', 'Arroz da casa');
       await linha(page, /^Arroz da casa, na biblioteca/).click();
       await page.getByRole('button', { name: 'Trocar alimento: Arroz da casa' }).click();
+      await page.getByRole('dialog', { name: 'Trocar alimento' }).getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Quantidade', exact: true }).click();
       await page.getByRole('textbox', { name: 'Buscar alimento' }).fill('pão');
       await page.getByRole('option', { name: /^Pão fictício,/ }).click();
       await expect(linha(page, /^Pão fictício, quantidade 150 g/)).toBeVisible();

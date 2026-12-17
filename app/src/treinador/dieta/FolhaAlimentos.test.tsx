@@ -1,10 +1,11 @@
 import type { ReactTestInstance } from 'react-test-renderer';
 
 import type { Alimento, CatalogoAlimento, PaginaCatalogo } from '../../api/tipos';
+import { alimentoDaTaco } from '../../dominio/taco';
 import { novoItem, recalcularItem } from '../../dominio/dieta';
 import { SEM_FILTROS_DE_ALIMENTOS, type FiltrosDeAlimentos } from '../../dominio/escolhaDoAlimento';
 import { lerDaSessao, limparCacheDaSessao } from '../../ui/cacheDaSessao';
-import { SecaoDaTaco } from './FolhaAlimentos';
+import { FolhaAlimentos, SecaoDaTaco } from './FolhaAlimentos';
 
 /**
  * A seção "TACO" do "Escolher alimento" (17/12): busca a partir de 2 letras, só com `BIBLIOTECA_LER`, só o que a consultoria
@@ -22,7 +23,8 @@ const mockPermissoes = new Set<string>();
 jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: (p: string) => mockPermissoes.has(p) }) }));
 const mockBuscarNaTaco = jest.fn<Promise<PaginaCatalogo<CatalogoAlimento>>, [string]>();
 jest.mock('../../api/rotas', () => ({ buscarNaTaco: (t: string) => mockBuscarNaTaco(t) }));
-jest.mock('../FolhaDeEscolhaDaBiblioteca', () => ({ FolhaDeEscolhaDaBiblioteca: () => null }));
+const mockFolha = jest.fn<null, [unknown]>(() => null);
+jest.mock('../FolhaDeEscolhaDaBiblioteca', () => ({ FolhaDeEscolhaDaBiblioteca: (p: unknown) => mockFolha(p) }));
 jest.mock('./FolhaCriarAlimento', () => ({ FolhaCriarAlimento: () => null }));
 jest.mock('../../ui/Escolha', () => ({ Escolha: () => null }));
 jest.mock('../../ui/PainelConfirmacao', () => ({ PainelConfirmacao: () => null }));
@@ -138,5 +140,24 @@ describe('SecaoDaTaco', () => {
     const a = await montar('fic');
     expect(botoes(a)).toHaveLength(30);
     expect(textos(a)).toContain('Mostrando 30 de 35. Refine a busca ou escolha um grupo para ver mais.');
+  });
+});
+
+
+describe('troca com equivalência na folha', () => {
+  it('entrega o modo padrão e bloqueia candidato sem o nutriente, inclusive ao acionar pelo teclado', async () => {
+    const arroz = alimentoDaTaco(ARROZ);
+    const semCalorias = alimentoDaTaco(ACUCAR);
+    const atual = recalcularItem({ ...novoItem(arroz), quantidade: 150 }, arroz);
+    const escolher = jest.fn();
+    const fechar = jest.fn();
+    await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz, semCalorias]} atual={atual} aoEscolher={escolher} aoFechar={fechar} />); });
+    const props = mockFolha.mock.calls.at(-1)![0] as { aoAcionar: (a: Alimento) => void };
+    props.aoAcionar(semCalorias);
+    expect(escolher).not.toHaveBeenCalled();
+    props.aoAcionar(alimentoDaTaco(FRANGO));
+    expect(escolher).toHaveBeenCalledWith(expect.objectContaining({ id: FRANGO.id }), 'kcal');
+    props.aoAcionar(arroz);
+    expect(fechar).toHaveBeenCalled();
   });
 });
