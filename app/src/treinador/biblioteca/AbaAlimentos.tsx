@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { alterarAlimento, criarAlimento, gruposDoCatalogo, inativarAlimento, inativarAlimentosEmLote, listarAlimentos } from '../../api/rotas';
-import type { Alimento, AlimentoRequest, UnidadeAlimento } from '../../api/tipos';
+import type { Alimento, AlimentoRequest, MedidaCaseira, UnidadeAlimento } from '../../api/tipos';
 import {
   AJUDA_FC,
   AJUDA_FCC,
@@ -392,8 +392,10 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
   // Medidas caseiras (V155): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
-  const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null; padrao?: boolean; descricao?: string | null }[]>(inicial?.medidasCaseiras ?? []);
-  const mudarMedida = (i: number, parcial: Partial<{ nome: string; quantidade: number | null }>) =>
+  const [medidas, setMedidas] = useState<(Omit<MedidaCaseira, 'quantidade'> & { chave: number; quantidade: number | null; pesoInvalido?: boolean })[]>(
+    () => (inicial?.medidasCaseiras ?? []).map((m, chave) => ({ ...m, chave })),
+  );
+  const mudarMedida = (i: number, parcial: Partial<Pick<(typeof medidas)[number], 'nome' | 'quantidade' | 'pesoInvalido'>>) =>
     setMedidas((atual) => atual.map((m, j) => (j === i ? { ...m, ...parcial } : m)));
   // No alimento novo a sugestão acompanha o nome. Na edição, só depois de "Sugerir pelo nome", até a pessoa escolher um perfil ou digitar o número.
   const [tocouFatores, setTocouFatores] = useState(inicial !== null);
@@ -429,7 +431,8 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const macroForaDaFaixa = [proteina, carboidrato, gordura].some((m) => m !== null && (m < 0 || m > MACRO_MAXIMO));
   const erroFibra = erroDaFibra(fibra);
   const comMedidas = unidade !== 'un';
-  const medidaIncompleta = comMedidas && medidas.some((m) => !m.nome.trim() || !m.quantidade || m.quantidade <= 0);
+  const medidasPreenchidas = comMedidas ? medidas.filter((m) => m.nome.trim() || m.quantidade !== null || m.pesoInvalido) : [];
+  const medidaIncompleta = medidasPreenchidas.some((m) => !m.nome.trim() || m.pesoInvalido || !m.quantidade || m.quantidade <= 0);
   const pendencia = !nome.trim() ? 'Informe o nome do alimento.'
     : !base ? 'Informe a quantidade-base.'
       : macroForaDaFaixa ? 'Confira os macros: de 0 a 99.999 g.'
@@ -466,7 +469,9 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
       fatorCoccao: fccMostrado,
       grupo: grupo.replace(/\s+/g, ' ').trim() || null,
       // sempre no corpo (vazia apaga); em unidade não há medida caseira
-      medidasCaseiras: comMedidas ? medidas.map((m) => ({ ...m, nome: m.nome.trim(), quantidade: m.quantidade ?? 0 })) : [],
+      medidasCaseiras: medidasPreenchidas.map(({ nome, quantidade, padrao, descricao }) => ({
+        nome: nome.trim(), quantidade: quantidade ?? 0, padrao, descricao,
+      })),
     };
     setSalvando(true);
     setErro(null);
@@ -586,23 +591,28 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
 
         {comMedidas ? (
           <Cartao titulo="Medidas caseiras (opcional)" descricao={`Quanto pesa 1 medida, em ${unidade}. Aparecem ao montar a dieta.`} nivel={3}
-            acoes={medidas.length < 12 ? <Botao rotulo="Adicionar medida" tipo="secundario" Icone={Plus} aoTocar={() => setMedidas((a) => [...a, { nome: '', quantidade: null }])} /> : null}>
+            acoes={medidas.length < 12 ? <Botao rotulo="Adicionar medida" tipo="secundario" Icone={Plus}
+              aoTocar={() => setMedidas((a) => [...a, { chave: (a.at(-1)?.chave ?? -1) + 1, nome: '', quantidade: null }])} /> : null}>
             {medidas.length === 0 ? <Texto variante="pequeno">Nenhuma medida. Ex.: colher de sopa, 25 {unidade}.</Texto> : null}
-            {medidas.map((m, i) => (
-              <View key={i} style={estilos.linhaDaGrade}>
-                <Celula grade={grade} ocupa={g5 ? 3 : 2}>
-                  <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
-                    alimentos={biblioteca} erro={campos[`medidasCaseiras[${i}].nome`]} />
-                </Celula>
-                <Celula grade={grade} ocupa={1}>
-                  <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
-                    erro={campos[`medidasCaseiras[${i}].quantidade`]} />
-                </Celula>
-                <View style={estilos.tirarMedida}>
-                  <IconeBotao Icone={X} rotulo={`Tirar a medida ${m.nome.trim() || i + 1}`} aoTocar={() => setMedidas((a) => a.filter((_, j) => j !== i))} />
+            {medidas.map((m, i) => {
+              const indiceEnviado = medidasPreenchidas.indexOf(m);
+              return (
+                <View key={m.chave} style={estilos.linhaDaMedida}>
+                  <View style={estilos.nomeDaMedida}>
+                    <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} rotuloEmCima valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
+                      alimentos={biblioteca} erro={campos[`medidasCaseiras[${indiceEnviado}].nome`]} />
+                  </View>
+                  <View style={estilos.pesoDaMedida}>
+                    <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
+                      aoValidade={(valido) => mudarMedida(i, { pesoInvalido: !valido })}
+                      erro={campos[`medidasCaseiras[${indiceEnviado}].quantidade`]} />
+                  </View>
+                  <View style={estilos.tirarMedida}>
+                    <IconeBotao Icone={X} rotulo={`Tirar a medida ${m.nome.trim() || i + 1}`} aoTocar={() => setMedidas((a) => a.filter((_, j) => j !== i))} />
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </Cartao>
         ) : null}
 
@@ -686,6 +696,9 @@ const estilos = StyleSheet.create({
   exemplo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   iconeDoExemplo: { flexShrink: 0, paddingTop: 2 },
   textoDoExemplo: { flexShrink: 1 },
+  linhaDaMedida: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
+  nomeDaMedida: { flex: 3, minWidth: 0 },
+  pesoDaMedida: { flex: 1, minWidth: 72, maxWidth: 160 },
   // O X na altura da caixa do campo (abaixo do rótulo).
   tirarMedida: { alignSelf: 'flex-end' },
   tirar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
