@@ -1,4 +1,4 @@
-import { BookCheck, ChevronDown, ChevronUp, Copy, Download, Lock, PackageOpen, Pencil, Utensils, Wheat } from 'lucide-react-native';
+import { BookCheck, ChevronDown, ChevronUp, Copy, Download, Lock, PackageOpen, Pencil, Ruler, Utensils, Wheat } from 'lucide-react-native';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -25,6 +25,7 @@ import { Escolha } from '../../ui/Escolha';
 import { Esqueleto } from '../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { IconeBotao } from '../../ui/IconeBotao';
 import { CaixaDaLinha, LinhaDaLista } from '../../ui/LinhaDaLista';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
@@ -204,7 +205,8 @@ export function AbaCatalogo() {
       <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} sodio={daTaco ? sodioNaTela(a) : undefined} />}
         descricao={[descricaoDoAlimento(a), citacao].filter(Boolean).join(' · ') || undefined}
         {...marcacao(a.id, a.nome, !!a.naBiblioteca, null, daTaco)}
-        acoes={daTaco ? <Permitido codigo="BIBLIOTECA_ALTERAR"><Botao rotulo={`Medidas de ${a.nome}`} tipo="fantasma" aoTocar={() => setMedidasDoCatalogo(a)} /></Permitido> : undefined} />
+        acoesAoLado={daTaco}
+        acoes={daTaco ? <Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Ruler} moldura rotulo={`Medidas de ${a.nome}`} aoTocar={() => setMedidasDoCatalogo(a)} /></Permitido> : undefined} />
     );
   };
 
