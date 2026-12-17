@@ -8,7 +8,7 @@ import { transbordos } from './transbordo';
 
 /**
  * Editor de dieta, passos 9 a 11 do plano `dieta-pronta-para-comecar` (C56, C66+C60, C63+C95): "Trocar" no item da
- * biblioteca mantém o lugar, a quantidade e a unidade e recalcula pelo novo alimento (com "Desfazer"); o subtotal da
+ * biblioteca mantém o lugar e, no modo Quantidade, a quantidade e a unidade, recalculando pelo novo alimento (com "Desfazer"); o subtotal da
  * refeição (kcal e P/C/G) aparece também com ela aberta; a barra lateral de 6 px na cor da refeição, pela posição na
  * seção aberta (na dieta por dia, dentro da variação). Em 390 e 1280 px, nos temas claro, Areia e escuro. Dados fictícios.
  */
@@ -130,7 +130,8 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await expect(cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' })).toHaveCount(0);
       await cafeAberto.getByRole('button', { name: /^Leite fictício, (sem kcal e macros, não entra no total, )?(quantidade|falta a quantidade)/ }).click();
       await cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' }).click();
-      await expect(page.getByText('No lugar de “Leite fictício”. A posição, a quantidade e a unidade ficam; os valores são recalculados.')).toBeVisible();
+      await page.getByRole('dialog', { name: 'Trocar alimento' }).getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Quantidade', exact: true }).click();
+      await expect(page.getByText('No lugar de “Leite fictício”. Escolha o que manter; os valores são recalculados pela nova quantidade.')).toBeVisible();
       // Como o "Trocar exercício" (14/12): o alimento atual aparece marcado "Atual" e a folha abre filtrada pelo macro
       // predominante dele (o leite, carboidrato: um chip que se tira); a busca sem resultado diz o que buscou.
       await expect(page.getByRole('option', { name: /^Leite fictício,.*atual$/ })).toBeVisible();
@@ -188,6 +189,7 @@ for (const largura of [390, 1280]) {
     // A banana é o 3º item, recolhido (30/11): o "Trocar alimento" só existe na linha aberta.
     await cafe2.getByRole('button', { name: /^Banana fictícia, (sem kcal e macros, não entra no total, )?(quantidade|falta a quantidade)/ }).click();
     await cafe2.getByRole('button', { name: 'Trocar alimento: Banana fictícia' }).click();
+    await page.getByRole('dialog', { name: 'Trocar alimento' }).getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Quantidade', exact: true }).click();
     await page.getByRole('option', { name: /^Arroz fictício,/ }).click();
     await expect(cafe2.getByText('Informe gramas por unidade no alimento')).toBeVisible();
     // Desde 14/12 o "(parcial)" do subtotal é o chip âmbar ao lado dele, que diz quantos itens estão sem valor.
