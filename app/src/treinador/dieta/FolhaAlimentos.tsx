@@ -1,5 +1,5 @@
 import {
-  Apple, Bean, Beef, Candy, Carrot, CookingPot, CupSoda, Droplet, Egg, Fish, Milk, Nut, Utensils, Wheat, type LucideIcon,
+  Apple, ArrowDown, ArrowUp, Bean, Beef, Candy, Carrot, CookingPot, CupSoda, Droplet, Egg, Fish, Milk, Nut, Utensils, Wheat, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -9,7 +9,7 @@ import type { Alimento, CatalogoAlimento, ItemDieta } from '../../api/tipos';
 import { LEGENDA_DO_TRACO, textoMostrando } from '../../dominio/catalogo';
 import { macroPredominante } from '../../dominio/substitutos';
 import {
-  bloqueioDoCandidato, bloqueioDoItem, calcularTroca, manterAoAbrir, OPCOES_DE_MANTER, textoDaTroca, textoDoResto,
+  bloqueioDoCandidato, bloqueioDoItem, calcularTroca, diferencaNaTela, manterAoAbrir, OPCOES_DE_MANTER, quantidadeDaTroca, textoDaTroca, textoDoResto,
   type Manter, type Troca,
 } from '../../dominio/trocaPorEquivalencia';
 import {
@@ -30,6 +30,7 @@ import { gravarNaSessao, lerDaSessao } from '../../ui/cacheDaSessao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
 import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
+import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
 import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { kcalNaTela, MACROS, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
@@ -273,13 +274,38 @@ export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar, ite
   );
 }
 
+function destaqueDaDiferenca(valor: number | null | undefined) {
+  return (valor ?? 0) > 10 ? 'perigo' : (valor ?? 0) < -10 ? 'sucesso' : 'neutro';
+}
+
 function ValoresDaTroca({ troca }: { troca: Troca }) {
+  const { cores } = useTema();
+  if (troca.bloqueio) return <Texto variante="pequeno">{troca.bloqueio}</Texto>;
   const resto = textoDoResto(troca);
-  return <View style={estilos.painel}>
-    <Texto variante="pequeno">{troca.bloqueio ?? textoDaTroca(troca)}</Texto>
-    {resto ? <Texto variante="pequeno">{resto}</Texto> : null}
-    {troca.avisos.map((aviso) => <Texto key={aviso} variante="pequeno">{aviso}</Texto>)}
-  </View>;
+  const destaque = destaqueDaDiferenca(troca.resto?.valor);
+
+  return (
+    <View style={estilos.previaDaTroca}>
+      <Texto variante="pequeno" numerico>{`${quantidadeDaTroca(troca)} · ${kcalNaTela(troca.valores.kcal)} kcal`}</Texto>
+      <View style={estilos.valores}>
+        {MACROS.map(({ chave, curto, cor }) => {
+          const valor = troca.diferenca[chave];
+          const tom = destaqueDaDiferenca(valor);
+          return (
+            <View key={chave} style={estilos.macroDaTroca}>
+              <MarcaDoMacro cor={cor} />
+              <Texto variante="pequeno" numerico cor={tom === 'neutro' ? cores.texto : cores[tom]}>
+                {`${curto} ${diferencaNaTela(valor)}`}
+              </Texto>
+            </View>
+          );
+        })}
+        {resto ? <Selo texto={resto} tipo={destaque}
+          Icone={destaque === 'perigo' ? ArrowUp : destaque === 'sucesso' ? ArrowDown : undefined} /> : null}
+      </View>
+      {troca.avisos.map((aviso) => <Texto key={aviso} variante="pequeno">{aviso}</Texto>)}
+    </View>
+  );
 }
 
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */
@@ -298,6 +324,8 @@ const estilos = StyleSheet.create({
   segmentos: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(2) },
   icone: { width: LADO_DA_MINIATURA, height: LADO_DA_MINIATURA, borderWidth: 1, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   valores: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5) },
+  previaDaTroca: { gap: espaco(0.5) },
+  macroDaTroca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   sugerida: { fontSize: 14 },
   secaoDaTaco: { gap: espaco(1.5), marginTop: espaco(2) },
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
