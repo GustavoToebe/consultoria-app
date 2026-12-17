@@ -70,7 +70,18 @@ async function abrir(page: Page) {
 test('trocar mantendo calorias mostra quantidade equivalente e salva o rascunho', async ({ page }) => {
   const api = await abrir(page);
   const folha = page.getByRole('dialog', { name: 'Trocar alimento' });
-  await expect(folha.getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Calorias', exact: true })).toBeChecked();
+  const manter = folha.getByRole('radiogroup', { name: 'Manter' });
+  const calorias = manter.getByRole('radio', { name: 'Calorias', exact: true });
+  await expect(calorias).toBeChecked();
+  await manter.getByRole('radio', { name: 'Quantidade', exact: true }).click();
+  await folha.getByRole('button', { name: 'Limpar filtros aplicados' }).click();
+  const frango = folha.getByRole('option', { name: new RegExp(`^${FRANGO.nome},`) });
+  const canais = (elemento: Element) => getComputedStyle(elemento).color.match(/\d+/g)!.map(Number);
+  const [vermelhoSubida, verdeSubida] = await frango.getByText('P +44 g', { exact: true }).evaluate(canais);
+  const [vermelhoQueda, verdeQueda] = await frango.getByText('C −42 g', { exact: true }).evaluate(canais);
+  expect(vermelhoSubida).toBeGreaterThan(verdeSubida);
+  expect(verdeQueda).toBeGreaterThan(vermelhoQueda);
+  await calorias.click();
   // 150 g de arroz = 192 kcal. Batata a 52 kcal/100 g: 369,23 g → 370 g.
   const batata = folha.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) });
   await expect(batata).toContainText('370 g · 192 kcal');
