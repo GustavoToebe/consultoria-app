@@ -52,7 +52,13 @@ for (const largura of [390, 1280]) {
     await page.getByLabel('Buscar ou digitar uma medida').fill('Marmita  média');
     await page.getByRole('option', { name: 'Usar “Marmita média”, Medida nova' }).click();
     await expect(botaoDa(folha, 'Medida 2', 'Marmita média')).toBeVisible();
+    await expect(folha.getByRole('button', { name: 'Salvar' })).toBeDisabled();
     await folha.getByLabel('Peso (g)').nth(1).fill('300');
+    const medida = await botaoDa(folha, 'Medida 2', 'Marmita média').boundingBox();
+    const peso = await folha.getByLabel('Peso (g)').nth(1).boundingBox();
+    expect(Math.abs(medida!.y - peso!.y)).toBeLessThanOrEqual(2);
+    await folha.getByRole('button', { name: 'Adicionar medida' }).click();
+    await expect(botaoDa(folha, 'Medida 3', '—')).toBeVisible();
     await folha.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Alimento salvo.')).toBeVisible();
     const corpo = pedidos.find((p) => p.metodo === 'PUT')?.corpo;
