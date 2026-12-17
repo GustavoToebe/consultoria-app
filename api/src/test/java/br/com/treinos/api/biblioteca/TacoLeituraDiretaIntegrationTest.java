@@ -89,9 +89,9 @@ class TacoLeituraDiretaIntegrationTest extends AbstractIntegrationTest {
         var api = new ApiDeTeste(mvc, json);
         JsonNode dono = api.novoTreinador();
         JsonNode outro = api.novoTreinador();
-        String arroz = taco(3);
-        String rota = "/catalogo/alimentos/" + arroz + "/medidas";
-        String porIds = "/catalogo/alimentos/por-ids?ids=" + arroz;
+        String feijoada = taco(540);
+        String rota = "/catalogo/alimentos/" + feijoada + "/medidas";
+        String porIds = "/catalogo/alimentos/por-ids?ids=" + feijoada;
         JsonNode base = api.get(porIds, dono, 200).get(0).path("medidasCaseiras");
         assertThat(base.valueStream().filter(m -> m.path("padrao").asBoolean())).hasSize(1);
 
@@ -108,12 +108,13 @@ class TacoLeituraDiretaIntegrationTest extends AbstractIntegrationTest {
         api.delete(rota + "?versao=" + versao, outro, 409);
         api.delete(rota, dono, 409);
 
-        api.post("/alimentos/importar-catalogo", dono, Map.of("ids", List.of(arroz)), 200);
+        assertThat(api.post("/alimentos/importar-catalogo", dono, Map.of("ids", List.of(feijoada)), 200)
+                .path("importados").asInt()).isEqualTo(1);
         JsonNode restaurado = api.delete(rota + "?versao=" + versao, dono, 200);
         assertThat(restaurado.path("medidasCaseiras")).isEqualTo(base);
         assertThat(restaurado.path("medidasAjustadas").asBoolean()).isFalse();
         assertThat(api.get("/alimentos", dono, 200).valueStream()
-                .filter(a -> a.path("nome").asString().equals("Arroz, tipo 1, cozido"))
+                .filter(a -> a.path("nome").asString().equals("Feijoada"))
                 .findFirst().orElseThrow().path("medidasCaseiras")).isEqualTo(ajuste.path("medidasCaseiras"));
 
         JsonNode recriado = api.put(rota, dono, pedido, 200);
