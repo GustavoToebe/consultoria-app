@@ -76,6 +76,13 @@ export interface PropsDaEscolhaDaBiblioteca<T, F> {
   antesDaLista?: (c: { visiveis: T[]; cortada: boolean; total: number }) => ReactNode;
   /** Resultados complementares depois da biblioteca, com a busca e os filtros aplicados. */
   depoisDaLista?: (c: { busca: string; filtros: F }) => ReactNode;
+  /** Fixo no topo da folha, fora da rolagem (o cartão e o "Manter" do "Trocar alimento"); some com o painel por cima ou na etapa. */
+  faixaFixa?: ReactNode;
+  /** Busca, botão e chips numa linha só, com `fimDaBarra` (a contagem) encostado à direita; sem isso, a barra de sempre. */
+  barraEmUmaLinha?: boolean;
+  fimDaBarra?: (c: { total: number }) => ReactNode;
+  /** Falso: o "Limpar filtros" fica só na barra de chips (o painel ao lado não o repete no cabeçalho). */
+  limparNoPainel?: boolean;
   /** Abaixo dos seletores, por cima e na etapa ("2 exercícios marcados…"). */
   extraNaEtapa?: ReactNode;
   statusDoRodape?: ReactNode;
@@ -196,7 +203,7 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
   // Por cima e na etapa a lista sai de vista (o rascunho e o rodapé "Mostrar N" mandam); ao lado ela fica e filtra na hora.
   const semLista = porCima || naEtapa;
   const corpoDaEtapa = semLista ? <>{etapa.corpo(p.seletores(etapa.rascunho, etapa.mudar))}{p.extraNaEtapa}</> : null;
-  const limparDoLado = p.chips(filtrosDoPainel).length > 0
+  const limparDoLado = p.limparNoPainel !== false && p.chips(filtrosDoPainel).length > 0
     ? () => { aplicarJa(p.limpo); setVersaoDoPainel((v) => v + 1); }
     : undefined;
 
@@ -208,7 +215,7 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
       // Com o painel aberto, o X, o Esc, o fundo e o voltar fecham só o painel (o segundo Esc fecha a folha).
       aoFechar={etapa.aberta && !aoLado ? etapa.fechar : p.aoFechar}
       largura={aoLado ? larguraDaFolhaComPainel(janela) : LARGURA_FOLHA_LARGA}
-      faixa={porCima ? <CabecalhoPorCima aoFechar={etapa.fechar} /> : undefined}
+      faixa={porCima ? <CabecalhoPorCima aoFechar={etapa.fechar} /> : semLista ? undefined : p.faixaFixa}
       aoLado={aoLado ? (
         <PainelAoLado id={idDoPainel} rotulo={rotuloDoPainel} aoLimpar={limparDoLado}>
           {etapa.corpo(<View key={versaoDoPainel}>{p.seletores(filtrosDoPainel, setPendente)}</View>)}
@@ -222,6 +229,8 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
         <BarraDeFiltros valor={filtros} limpo={p.limpo} aoAplicar={aplicarJa} chips={chips}
           aoTirar={(chave) => aplicarJa(p.semOFiltro(filtrosDoPainel, chave))} seletores={() => null}
           painelLateral={{ titulo: rotuloDoPainel }}
+          arranjo={p.barraEmUmaLinha ? 'linhaUnica' : undefined}
+          fim={p.fimDaBarra ? <View style={{ marginLeft: 'auto' }}>{p.fimDaBarra({ total: filtrados.length })}</View> : undefined}
           naFolha={{ abrir: etapa.aberta ? etapa.fechar : etapa.abrir, aberto: etapa.aberta, controla: idDoPainel, fixo: aoLado }}
           busca={{
             rotulo: p.busca.rotulo, valor: busca, aoMudar: setBusca, placeholder: p.busca.placeholder,

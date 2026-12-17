@@ -131,7 +131,6 @@ export function FolhasDaDieta(p: Props) {
       return (
         <FolhaAlimentos criarNaMontagem
           titulo="Trocar alimento"
-          explicacao={`No lugar de “${atual.nome}”. Escolha o que manter; os valores são recalculados pela nova quantidade.`}
           alimentos={p.alimentos}
           atual={atual}
           vazio="Não há alimento na biblioteca para trocar. Cadastre-o na Biblioteca."

@@ -36,8 +36,8 @@ const DETALHE: PlanoDetalhe<ConteudoDieta> = {
   versoes: [{ id: 'v0000000-0000-4000-8000-0000000000e8', numero: 1, publicadoEm: '2026-12-01T12:00:00Z' }],
 };
 
-async function abrir(page: Page) {
-  await page.setViewportSize({ width: 1280, height: 1000 });
+async function abrir(page: Page, largura = 1280, altura = 1000) {
+  await page.setViewportSize({ width: largura, height: altura });
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, {
       permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR'],
@@ -84,7 +84,8 @@ test('trocar mantendo calorias mostra quantidade equivalente e salva o rascunho'
   await calorias.click();
   // 150 g de arroz = 192 kcal. Batata a 52 kcal/100 g: 369,23 g → 370 g.
   const batata = folha.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) });
-  await expect(batata).toContainText('370 g · 192 kcal');
+  await expect(batata).toContainText('370 g');
+  await expect(batata).toContainText('192 kcal');
   await batata.click();
   await expect(folha).toHaveCount(0);
   await page.getByRole('button', { name: /^Salvar/ }).first().click();
@@ -130,3 +131,49 @@ test('ao criar um alimento para a troca, avisa antes de salvar quando a equival�
   await expect(salvar).toBeEnabled();
   expect(api.pedidos.filter((pedido) => pedido.metodo === 'POST' && pedido.caminho === '/alimentos')).toEqual([]);
 });
+
+// 17/12: topo fixo (cartão de referência e "Manter"), chips com "Limpar filtros" uma vez só, painel em uma coluna e dicas na janela.
+for (const [largura, altura] of [[1280, 800], [1366, 768], [1920, 1080], [2560, 1440], [3440, 1440], [390, 844]] as const) {
+  test(`topo, filtros e painel da troca cabem em ${largura} px`, async ({ page }) => {
+    await abrir(page, largura, altura);
+    const folha = page.getByRole('dialog', { name: 'Trocar alimento' });
+    await expect(folha.getByText('No lugar de:')).toBeVisible();
+    await expect(folha.getByText(/^Arroz fictício, tipo 1, cozido$/).first()).toBeVisible();
+    await expect(folha.getByText('150 g · 192 kcal · P 4 · C 42 · G 0')).toBeVisible();
+    await expect(folha.getByRole('radiogroup', { name: 'Manter' })).toBeVisible();
+    // A abertura já filtra pelo macro predominante do item: "Limpar filtros" é um só, na barra dos chips (não no cabeçalho do painel).
+    await expect(folha.getByText('Filtrando:')).toBeVisible();
+    await expect(folha.getByRole('button', { name: /^Limpar filtros/ })).toHaveCount(1);
+    // Sem rolagem horizontal na janela nem na folha.
+    const estouro = await page.evaluate(() => {
+      const d = document.querySelector('[role="dialog"]') as HTMLElement;
+      return [document.documentElement.scrollWidth - document.documentElement.clientWidth, d.scrollWidth - d.clientWidth];
+    });
+    expect(estouro.every((x) => x <= 1)).toBe(true);
+    // A dica do "Manter" abre dentro da janela, com as três regras.
+    await folha.getByRole('button', { name: 'Como funciona o Manter' }).click();
+    const dica = page.getByText('A quantidade é recalculada para manter o que você escolheu.').last();
+    await expect(dica).toBeVisible();
+    await expect(page.getByText('Mais de 10 g de diferença: vermelho se sobe, verde se desce.').last()).toBeVisible();
+    await expect(page.getByText('Cru e cozido têm pesos diferentes.').last()).toBeVisible();
+    const caixa = (await dica.boundingBox())!;
+    expect(caixa.x).toBeGreaterThanOrEqual(0);
+    expect(caixa.x + caixa.width).toBeLessThanOrEqual(largura);
+    expect(caixa.y + caixa.height).toBeLessThanOrEqual(altura);
+    await page.keyboard.press('Escape');
+    // Painel ao lado (a partir de 1440): grupo em uma coluna e nome sem quebra.
+    if (largura >= 1440) {
+      const painel = page.getByRole('region', { name: 'Filtros de alimentos' });
+      await expect(painel).toBeVisible();
+      const grupo = painel.getByRole('group', { name: 'Grupo do alimento' });
+      for (const nome of ['Verduras, hortaliças e derivados', 'Cereais e derivados']) {
+        const caixaDoNome = (await grupo.getByText(nome, { exact: true }).boundingBox())!;
+        // Uma linha tem ~29 px (14 px de fonte + 4 de folga em cima e embaixo); duas passariam de 48.
+        expect(caixaDoNome.height).toBeLessThan(40);
+      }
+      const colunas = new Set(await grupo.getByRole('checkbox').evaluateAll((nos) => nos.map((n) => Math.round(n.getBoundingClientRect().left))));
+      expect(colunas.size).toBe(1);
+    }
+    expect(await folha.getByText(/^\d+ alimentos?$/).count()).toBe(1);
+  });
+}

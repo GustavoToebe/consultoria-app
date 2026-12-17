@@ -160,4 +160,18 @@ describe('troca com equivalência na folha', () => {
     props.aoAcionar(arroz);
     expect(fechar).toHaveBeenCalled();
   });
+
+  it('na troca: topo fixo, busca e chips numa linha, contagem no fim e "Limpar filtros" só na barra; fora dela, a folha de sempre', async () => {
+    const arroz = alimentoDaTaco(ARROZ);
+    const atual = recalcularItem({ ...novoItem(arroz), quantidade: 150 }, arroz);
+    await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz]} atual={atual} aoEscolher={jest.fn()} aoFechar={jest.fn()} />); });
+    const troca = mockFolha.mock.calls.at(-1)![0] as { faixaFixa?: unknown; barraEmUmaLinha?: boolean; limparNoPainel?: boolean; fimDaBarra?: unknown; aviso?: unknown };
+    expect(troca).toMatchObject({ barraEmUmaLinha: true, limparNoPainel: false });
+    expect(troca.faixaFixa).toBeTruthy();
+    expect(troca.fimDaBarra).toBeInstanceOf(Function);
+    expect(troca.aviso).toBeUndefined();
+    await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz]} aoEscolher={jest.fn()} aoFechar={jest.fn()} />); });
+    const comum = mockFolha.mock.calls.at(-1)![0] as { faixaFixa?: unknown; barraEmUmaLinha?: boolean; limparNoPainel?: boolean; fimDaBarra?: unknown };
+    expect(comum).toMatchObject({ barraEmUmaLinha: false, limparNoPainel: true, faixaFixa: undefined, fimDaBarra: undefined });
+  });
 });
