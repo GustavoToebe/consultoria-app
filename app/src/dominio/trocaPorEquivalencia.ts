@@ -159,12 +159,45 @@ export function trocarAlimentoNasRefeicoesMantendo(refeicoes: Refeicao[], uid: s
 
 // ---- Texto da linha ----
 
+/** Arredonda ao inteiro mais próximo com o mesmo critério para + e − (o −10,5 e o +10,5 saem 11): a tela e a cor leem o mesmo número. */
+const inteiroDaDiferenca = (v: number): number => Math.sign(v) * Math.round(Math.abs(v)) || 0;
+
 /** "+1 g", "−3 g" (o sinal tipográfico), "0 g" (sem sinal, também o −0), "—" sem dado. Gramas inteiros. */
 export function diferencaNaTela(v: number | null): string {
   if (v == null) return SEM_DADO;
-  const n = Math.round(v);
+  const n = inteiroDaDiferenca(v);
   return n === 0 ? '0 g' : `${n > 0 ? '+' : '−'}${Math.abs(n)} g`;
 }
+
+/** Até quantos gramas a diferença de P, C ou G é "neutra" (Gustavo, 17/12): passou disso, vermelho se sobe e verde se desce. */
+export const LIMITE_DA_DIFERENCA_DE_MACRO_G = 10;
+/** Abaixo disso (em kcal, em módulo) a diferença de calorias é "≈ mesmas calorias". */
+export const LIMITE_DAS_MESMAS_CALORIAS = 5;
+
+export type TomDaDiferenca = 'perigo' | 'sucesso' | 'neutro';
+
+/** O tom da diferença de um macro, pelo número que a tela mostra: acima de +10 g `perigo`, abaixo de −10 g `sucesso`, o resto `neutro`. */
+export function tomDaDiferenca(v: number | null | undefined): TomDaDiferenca {
+  const n = inteiroDaDiferenca(v ?? 0);
+  return n > LIMITE_DA_DIFERENCA_DE_MACRO_G ? 'perigo' : n < -LIMITE_DA_DIFERENCA_DE_MACRO_G ? 'sucesso' : 'neutro';
+}
+
+/** "+12 kcal", "−7 kcal" (inteiro, nunca decimal) ou "≈ mesmas calorias" quando |diferença| < 5; sem dado, nulo. */
+export function textoDaDiferencaDeKcal(v: number | null | undefined): string | null {
+  if (v == null) return null;
+  if (Math.abs(v) < LIMITE_DAS_MESMAS_CALORIAS) return '≈ mesmas calorias';
+  const n = inteiroDaDiferenca(v);
+  return `${n > 0 ? '+' : '−'}${Math.abs(n)} kcal`;
+}
+
+export const AVISO_CRU_E_COZIDO = 'Cru e cozido têm pesos diferentes. Confira a quantidade.';
+
+/** As três regras do ⓘ do "Manter" (a ordem é a dos ícones na tela). */
+export const DICAS_DO_MANTER = [
+  'A quantidade é recalculada para manter o que você escolheu.',
+  `Mais de ${LIMITE_DA_DIFERENCA_DE_MACRO_G} g de diferença: vermelho se sobe, verde se desce.`,
+  'Cru e cozido têm pesos diferentes.',
+] as const;
 
 /** "175 g", "3,5 colheres de sopa (87,5 g)"; sem quantidade, "—". */
 export const quantidadeDaTroca = (t: Pick<Troca, 'quantidade' | 'unidade' | 'medida'>): string =>
@@ -179,13 +212,16 @@ export function textoDaTroca(t: Troca): string | null {
     `C ${diferencaNaTela(t.diferenca.carboidrato)}`, `G ${diferencaNaTela(t.diferenca.gordura)}`].join(' · ');
 }
 
-/** O resto do nutriente mantido: "diferença de +2 kcal", "diferença de −0,4 g", "exato"; nulo sem resto. */
+/** O resto do nutriente mantido: "diferença de +12 kcal", "≈ mesmas calorias" (< 5 kcal), "diferença de −0,4 g", "exato"; nulo sem resto. */
 export function textoDoResto(t: Pick<Troca, 'resto'>): string | null {
   if (!t.resto) return null;
-  const kcal = t.resto.nutriente === 'kcal';
   const n = t.resto.valor;
+  if (t.resto.nutriente === 'kcal') {
+    const kcal = textoDaDiferencaDeKcal(n)!;
+    return kcal.startsWith('≈') ? kcal : `diferença de ${kcal}`;
+  }
   if (n === 0) return 'exato';
-  return `diferença de ${n > 0 ? '+' : '−'}${numeroParaTela(Math.abs(n), 3)} ${kcal ? 'kcal' : 'g'}`;
+  return `diferença de ${n > 0 ? '+' : '−'}${numeroParaTela(Math.abs(n), 3)} g`;
 }
 
 /** O "Manter" que a folha abre: o lembrado, salvo se o item não tem esse nutriente (aí, a quantidade). */

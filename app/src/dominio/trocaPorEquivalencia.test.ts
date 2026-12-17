@@ -2,7 +2,7 @@ import type { Alimento, ItemDieta, Refeicao } from '../api/tipos';
 import { novoItem, recalcularItem } from './dieta';
 import {
   arredondarNoPasso, AVISO_COZIDO_POR_CRU, AVISO_CRU_POR_COZIDO, AVISO_TRES_VEZES, calcularTroca, diferencaNaTela, estadoDoPreparo,
-  manterAoAbrir, textoDaTroca, textoDoResto, trocarAlimentoMantendo, trocarAlimentoNasRefeicoesMantendo, type Manter,
+  manterAoAbrir, textoDaDiferencaDeKcal, textoDaTroca, textoDoResto, tomDaDiferenca, trocarAlimentoMantendo, trocarAlimentoNasRefeicoesMantendo, type Manter,
 } from './trocaPorEquivalencia';
 
 /** Valores por 100 g no formato da TACO (dados de teste; nomes fictícios no padrão "Nome, estado"). */
@@ -26,7 +26,7 @@ const ARROZ_150 = doAlimento(ARROZ, 150); // 192 kcal, P 3,75, C 42,15, G 0,3
 
 describe('calcularTroca', () => {
   it.each<[string, ItemDieta, Alimento, Manter, string | null, string | null]>([
-    ['arroz → batata mantendo calorias', ARROZ_150, BATATA, 'kcal', '370 g · 192 kcal · P +1 g · C +2 g · G 0 g', 'diferença de +0,4 kcal'],
+    ['arroz → batata mantendo calorias', ARROZ_150, BATATA, 'kcal', '370 g · 192 kcal · P +1 g · C +2 g · G 0 g', '≈ mesmas calorias'],
     ['arroz → frango mantendo proteína (abaixo de 50 g, de 1 em 1)', ARROZ_150, FRANGO, 'proteina', '12 g · 19 kcal · P 0 g · C −42 g · G 0 g', 'diferença de +0,09 g'],
     ['arroz → batata mantendo carboidrato', ARROZ_150, BATATA, 'carboidrato', '355 g · 185 kcal · P +1 g · C 0 g · G 0 g', 'diferença de +0,095 g'],
     ['arroz → batata mantendo a quantidade', ARROZ_150, BATATA, 'quantidade', '150 g · 78 kcal · P −2 g · C −24 g · G 0 g', null],
@@ -64,7 +64,7 @@ describe('calcularTroca', () => {
     // 192 kcal ÷ 135 kcal por unidade = 1,42 → 1,5 un.
     const t = calcularTroca(ARROZ_150, PAO, 'kcal');
     expect(t).toMatchObject({ quantidade: 1.5, unidade: 'un', valores: { kcal: 202.5 } });
-    expect(textoDoResto(t)).toBe('diferença de +10,5 kcal');
+    expect(textoDoResto(t)).toBe('diferença de +11 kcal');
   });
 
   it('medida caseira: ½ medida quando o candidato tem a mesma medida; senão, gramas', () => {
@@ -138,13 +138,21 @@ describe('textos', () => {
     expect([diferencaNaTela(1.2), diferencaNaTela(-3.4), diferencaNaTela(-0.3), diferencaNaTela(0), diferencaNaTela(null)]).toEqual(['+1 g', '−3 g', '0 g', '0 g', '—']);
   });
   it('mostra a diferença com a precisão gravada e diz "exato" quando é zero', () => {
-    expect(textoDoResto({ resto: { nutriente: 'kcal', valor: 2.3 } })).toBe('diferença de +2,3 kcal');
-    expect(textoDoResto({ resto: { nutriente: 'kcal', valor: -2.6 } })).toBe('diferença de −2,6 kcal');
+    expect(textoDoResto({ resto: { nutriente: 'kcal', valor: 12.4 } })).toBe('diferença de +12 kcal');
+    expect(textoDoResto({ resto: { nutriente: 'kcal', valor: -7.6 } })).toBe('diferença de −8 kcal');
     expect(textoDoResto({ resto: { nutriente: 'proteina', valor: -0.44 } })).toBe('diferença de −0,44 g');
     expect(textoDoResto({ resto: { nutriente: 'gordura', valor: 0.02 } })).toBe('diferença de +0,02 g');
     expect(textoDoResto({ resto: { nutriente: 'gordura', valor: 0 } })).toBe('exato');
     expect(textoDoResto({ resto: null })).toBeNull();
   });
+  it('calorias: abaixo de 5 kcal (em módulo) são "≈ mesmas calorias", nunca com casa decimal', () => {
+    expect(textoDoResto({ resto: { nutriente: 'kcal', valor: 0.291 } })).toBe('≈ mesmas calorias');
+    expect([textoDaDiferencaDeKcal(0), textoDaDiferencaDeKcal(-4.9), textoDaDiferencaDeKcal(4.9)]).toEqual(['≈ mesmas calorias', '≈ mesmas calorias', '≈ mesmas calorias']);
+    expect([textoDaDiferencaDeKcal(5), textoDaDiferencaDeKcal(-5), textoDaDiferencaDeKcal(12.4), textoDaDiferencaDeKcal(null)]).toEqual(['+5 kcal', '−5 kcal', '+12 kcal', null]);
+  });
+  it.each<[number, string]>([[-11, 'sucesso'], [-10, 'neutro'], [0, 'neutro'], [10, 'neutro'], [11, 'perigo'], [10.4, 'neutro'], [10.6, 'perigo'], [-10.6, 'sucesso']])(
+    'diferença de %s g de macro: tom %s', (g, tom) => { expect(tomDaDiferenca(g)).toBe(tom); });
+  it('sem dado a diferença é neutra', () => { expect([tomDaDiferenca(null), tomDaDiferenca(undefined)]).toEqual(['neutro', 'neutro']); });
 });
 
 describe('manterAoAbrir e a troca nas refeições', () => {

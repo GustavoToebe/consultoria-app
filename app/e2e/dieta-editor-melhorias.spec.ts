@@ -131,7 +131,10 @@ for (const tema of ['CLARO', 'AREIA', 'ESCURO'] as const) {
       await cafeAberto.getByRole('button', { name: /^Leite fictício, (sem kcal e macros, não entra no total, )?(quantidade|falta a quantidade)/ }).click();
       await cafeAberto.getByRole('button', { name: 'Trocar alimento: Leite fictício' }).click();
       await page.getByRole('dialog', { name: 'Trocar alimento' }).getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Quantidade', exact: true }).click();
-      await expect(page.getByText('No lugar de “Leite fictício”. Escolha o que manter; os valores são recalculados pela nova quantidade.')).toBeVisible();
+      // O cartão fixo do topo (17/12) diz o item de hoje; a frase antiga saiu para o ⓘ do "Manter".
+      const troca = page.getByRole('dialog', { name: 'Trocar alimento' });
+      await expect(troca.getByText('No lugar de:')).toBeVisible();
+      await expect(troca.getByRole('group', { name: 'Item que será trocado' }).getByText('Leite fictício', { exact: true })).toBeVisible();
       // Como o "Trocar exercício" (14/12): o alimento atual aparece marcado "Atual" e a folha abre filtrada pelo macro
       // predominante dele (o leite, carboidrato: um chip que se tira); a busca sem resultado diz o que buscou.
       await expect(page.getByRole('option', { name: /^Leite fictício,.*atual$/ })).toBeVisible();
