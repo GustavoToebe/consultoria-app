@@ -18,18 +18,26 @@ Tabela TACO 4ª ed. como base única somente leitura para todas as consultorias,
 - Vazios: fibra 227 (sem dado), carboidrato 11, proteína 11, sódio 8, lipídeos 3. `Tr`: sódio 64, lipídeos 30, fibra 7, proteína 6.
 - Medida padrão e peso da porção por alimento: aba `Conversao_Porcoes` (colunas D e E).
 
-## Pontos que mudam o desenho (decisões do Gustavo)
-1. **Reaproveitar o catálogo existente ou criar base nova?** Já há ~591 itens importáveis; a V002 converte `Tr`/`NA` em 0 (a fase 1 pede null/traço). Proposta: migration nova aditiva que acrescenta ao `catalogo_alimento` o que falta (traço, sem dado = null, 4 itens `*` fora) e uma leitura direta da TACO na busca ("Duplicar para editar" cria cópia em `alimento` com selo "Baseado na TACO"), em vez de uma segunda tabela.
-2. **Casar com os existentes**: listar correspondências por nome normalizado e diferenças antes de qualquer alteração (nenhum item nem dieta existente é tocado sem a lista aprovada).
-3. **Carboidrato × fibra** e **kcal da TACO** (não passa pelo aviso âmbar de macros).
-4. **Medidas**: a V155 guarda lista de medidas por alimento; a fase 2 pede medida padrão da `Conversao_Porcoes`, ajuste por consultoria e alternância g|medida no editor. Decidir se evolui o jsonb atual (recomendado) ou cria tabela.
-5. **Trocar alimento mantendo equivalência**: reaproveitar a regra de `substitutos.ts` (macro dominante) e estender para escolher o nutriente (Calorias/C/P/G/Quantidade).
+## Decisões do Gustavo (17/12/2026) e execução
+
+1. **Evoluir o catálogo (V002)** com migration aditiva e **leitura direta** (base única, só leitura, todas as consultorias). Quem já importou mantém as cópias ("Baseado na TACO"); na busca a cópia da consultoria esconde o original (a API filtra por nome, `naBiblioteca=false`); "Duplicar para editar" = a importação, que cria a cópia; consultoria nova lê direto, sem importar. O item da dieta guarda `alimentoId` = id do item do catálogo; a publicação e `/alimentos/fatores` resolvem o id nos dois lugares (alimento da consultoria primeiro).
+2. **Carboidrato e kcal como na tabela.** Conferido: a V002 gravou o carboidrato **da tabela oficial (por diferença, com a fibra incluída)**, sem subtrair nada, e a kcal da TACO como está (a importação copia a kcal do catálogo, não recalcula). Mesmo critério, então nenhum total muda. Fibra continua à parte. Nota na lista "Como funciona o catálogo": "Alimentos da TACO: carboidrato e calorias como na tabela oficial (o carboidrato inclui a fibra)". Sem aviso de "calorias não batem" em item da TACO.
+3. **Tr/NA.** `Tr` = 0 com a marca em `tracos` (a V002/V089 já faziam); `NA`/vazio = `NULL` (a V002/V089 gravavam 0 sem marca: a V161 corrige só no catálogo; as cópias já importadas e as dietas não são tocadas). Nas dietas só muda a exibição ("Sem dado de fibra em N itens").
+4. **Medidas (PR 2):** evoluir o jsonb da V155; medida padrão da `Conversao_Porcoes` como padrão, mantendo as existentes; ajuste/acréscimo guardado por consultoria.
+5. **Troca (PR 3):** estender a regra de `substitutos.ts` ao seletor "Manter: Calorias | Carboidrato | Proteína | Gordura | Quantidade".
+
+Um PR por fase: **PR 1 = catálogo + marcadores (1+3)** → PR 2 = medidas → PR 3 = troca. Cada um espera o "PUSH AUTORIZADO".
+
+### PR 1: catálogo e marcadores
+- Reconciliação: a V002 tem 591; a planilha tem 597, 4 com `*` (450, 457, 458, 591) = 593 importáveis. Faltavam o **472 (Cana, aguardente: só a kcal tem valor)** e o **540, cujo nome na planilha é "L" e corrigimos para "Feijoada"** (CSV do brolesi). A V161 os insere.
+- V161 (gerada por `scripts/catalogo/gerar_taco.py`; V002 e V089 não mudam): `kcal` passa a aceitar nulo, coluna `sodio` (mg), NA/vazio → NULL, inserção dos dois itens.
+- Fonte: planilha `dados/fontes/taco/Taco-4a-Edicao.xlsx` (a `zz-dados/TACO_4a_Edicao_Porcoes_Convertidas.xlsx` **não está nesta máquina/pasta**; é preciso para o PR 2).
 
 ## Passos
 - [x] 0. Levantamento e conferência da planilha — evidência: este arquivo
-- [ ] 1. TACO como base de leitura + Duplicar para editar — aguardando decisão 1 a 3
-- [ ] 2. Medidas caseiras — aguardando decisão 4
-- [ ] 3. Trocar alimento mantendo equivalência — aguardando decisão 5
+- [ ] 1+3. Catálogo de leitura direta e marcadores Tr/NA (PR 1) — em andamento
+- [ ] 4. Medidas caseiras (PR 2) — depende da planilha de porções
+- [ ] 5. Trocar alimento mantendo equivalência (PR 3)
 
-## Fora do escopo (até aprovar)
-- Qualquer migration, importação ou alteração em itens e dietas existentes.
+## Fora do escopo
+- Qualquer alteração em itens da biblioteca, cópias já importadas e dietas existentes.
