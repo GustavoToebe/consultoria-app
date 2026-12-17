@@ -16,6 +16,14 @@ const arroz: Alimento = {
 };
 
 describe('medida caseira', () => {
+  it('preserva a descrição e o peso da porção composta no snapshot sem mudar itens antigos', () => {
+    const medida = { nome: 'porção', quantidade: 37.25, padrao: true, descricao: '3 unidades (6 metades)' };
+    const resultado = comMedidaCaseira(item(), medida, 2, arroz);
+    expect(comMedidaCaseira(item(), medida, 1, arroz).quantidade).toBe(37.25);
+    expect(resultado).toMatchObject({ medidaCaseira: 'porção (3 unidades (6 metades))', medidaCaseiraQtd: 2, quantidade: 74.5 });
+    expect(textoDaQuantidade(resultado)).toBe('2 porções (3 unidades (6 metades)) (74,5 g)');
+    expect(textoDaQuantidade(item({ medidaCaseira: 'colher de sopa', medidaCaseiraQtd: 0.5 }))).toBe('0,5 colher de sopa (100 g)');
+  });
   it('plural do núcleo e do que concorda com ele, até a preposição', () => {
     expect(pluralDaMedida('colher de sopa')).toBe('colheres de sopa');
     expect(pluralDaMedida('fatia')).toBe('fatias');

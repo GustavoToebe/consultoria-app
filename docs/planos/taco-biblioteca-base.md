@@ -1,6 +1,6 @@
 # TACO como biblioteca base, medidas caseiras e trocar alimento
 
-Situação: PR 1 implementado localmente · Atualizado: 17/12/2026
+Situação: PRs 1 e 2 implementados localmente · Atualizado: 17/12/2026
 
 ## Objetivo
 Tabela TACO 4ª ed. como base única somente leitura para todas as consultorias, medida caseira por alimento (aluno que não pesa) e "Trocar alimento" mantendo calorias/macros (pedido do Saraiva).
@@ -36,8 +36,15 @@ Um PR por fase: **PR 1 = catálogo + marcadores (1+3)** → PR 2 = medidas → P
 ## Passos
 - [x] 0. Levantamento e conferência da planilha — evidência: este arquivo
 - [x] 1+3. Catálogo de leitura direta e marcadores Tr/NA (PR 1) — implementado em `ac9e33bef` e `2afb8d9a0`, com a seção TACO ligada ao seletor na revisão local.
-- [ ] 4. Medidas caseiras (PR 2) — depende da planilha de porções
+- [x] 4. Medidas caseiras (PR 2) — V162 e editor de medidas no catálogo.
 - [ ] 5. Trocar alimento mantendo equivalência (PR 3)
 
 ## Fora do escopo
 - Qualquer alteração em itens da biblioteca, cópias já importadas e dietas existentes.
+
+### PR 2 · Medidas caseiras
+
+- A V162 usa as colunas D e E da aba `Conversao_Porcoes` da planilha `TACO_4a_Edicao_Porcoes_Convertidas.xlsx`. O gerador confere o código e o nome publicado de cada um dos 593 itens. A migration registra o SHA-256 da fonte.
+- A medida padrão preserva o peso da porção fornecida. Para rótulos compostos, o seletor conserva a descrição original. A curadoria da V155 segue disponível.
+- Com `BIBLIOTECA_ALTERAR`, a folha de medidas pode ajustar, acrescentar, remover e restaurar as medidas da base. A lista ajustada fica isolada por consultoria em `catalogo_alimento_medidas`. O UUID da versão evita sobrescrever ajustes feitos em outra sessão.
+- A dieta usa a medida quando o treinador a confirma. As novas duplicações recebem as medidas vigentes e o plano guarda a medida escolhida no próprio conteúdo.

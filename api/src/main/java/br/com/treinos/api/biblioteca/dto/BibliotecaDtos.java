@@ -115,7 +115,13 @@ public final class BibliotecaDtos {
      * serviço confere (até 12, nome de 1 a 40 sem repetir, quantidade de 0,01 a 9.999,99) e responde 422
      * {@code ALIMENTO_INVALIDO} no campo {@code medidasCaseiras[i].nome}/{@code .quantidade}.
      */
-    public record MedidaCaseira(String nome, BigDecimal quantidade) {
+    public record MedidaCaseira(String nome, BigDecimal quantidade, Boolean padrao, String descricao) {
+        public MedidaCaseira(String nome, BigDecimal quantidade) {
+            this(nome, quantidade, null, null);
+        }
+    }
+
+    public record MedidasDoCatalogoRequest(@NotNull List<MedidaCaseira> medidas, UUID versao) {
     }
 
     public record AlimentoResponse(UUID id, String nome, BigDecimal baseQuantidade, String baseUnidade,
@@ -174,14 +180,18 @@ public final class BibliotecaDtos {
                                            BigDecimal kcal, BigDecimal proteina, BigDecimal carboidrato,
                                            BigDecimal gordura, BigDecimal fibra, String fonte, String grupo,
                                            String codigoFonte, List<String> tracos, BigDecimal fatorCorrecao, BigDecimal fatorCoccao,
-                                           boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras, BigDecimal sodio) {
-        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras) {
+                                           boolean naBiblioteca, List<MedidaCaseira> medidasCaseiras, BigDecimal sodio,
+                                           List<MedidaCaseira> medidasDaBase, boolean medidasAjustadas, UUID versaoDasMedidas) {
+        public static CatalogoAlimentoResponse de(CatalogoAlimento c, boolean naBiblioteca,
+                                                  List<MedidaCaseira> medidasDaBase, List<MedidaCaseira> medidasAjustadas,
+                                                  UUID versaoDasMedidas) {
             List<String> tracos = c.getTracos() == null || c.getTracos().isBlank()
                     ? List.of() : List.of(c.getTracos().split(","));
             return new CatalogoAlimentoResponse(c.getId(), c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                     c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getFonte(), c.getGrupo(),
-                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca, medidasCaseiras,
-                    c.getSodio());
+                    c.getCodigoFonte(), tracos, c.getFatorCorrecao(), c.getFatorCoccao(), naBiblioteca,
+                    medidasAjustadas == null ? medidasDaBase : medidasAjustadas, c.getSodio(),
+                    medidasDaBase, medidasAjustadas != null, versaoDasMedidas);
         }
     }
 

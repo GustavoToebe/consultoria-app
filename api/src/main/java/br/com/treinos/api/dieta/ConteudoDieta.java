@@ -101,7 +101,7 @@ public record ConteudoDieta(
 
     /** Substitutos por item (D3) e tamanho do nome da medida caseira (o mesmo do app e da biblioteca). */
     public static final int SUBSTITUTOS_MAXIMO = 6;
-    public static final int MEDIDA_CASEIRA_MAXIMO = 40;
+    public static final int MEDIDA_CASEIRA_MAXIMO = 160;
 
     /**
      * Conteúdo novo (importação e seed), que nasce {@code COMPLETO}.

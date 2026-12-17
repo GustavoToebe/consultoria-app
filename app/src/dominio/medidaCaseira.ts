@@ -9,7 +9,7 @@ import { grupoDoTexto, gruposDoCampo } from './gruposDaLista';
  */
 
 /** Mesmo teto do servidor (`ConteudoDieta.MEDIDA_CASEIRA_MAXIMO`). */
-export const MEDIDA_CASEIRA_MAXIMO = 40;
+export const MEDIDA_CASEIRA_MAXIMO = 160;
 
 /** Plurais de "-ão" que não fazem "-ões". */
 const PLURAL_IRREGULAR: Record<string, string> = { pão: 'pães', mão: 'mãos', cão: 'cães', alemão: 'alemães' };
@@ -92,8 +92,13 @@ export const unidadeDaMedida = (item: Pick<ItemDieta, 'unidade'>, alimento?: Ali
  */
 export function comMedidaCaseira(item: ItemDieta, medida: MedidaCaseira, qtd: number, alimento?: Alimento): ItemDieta {
   const unidade = unidadeDaMedida(item, alimento);
-  return { ...item, medidaCaseira: medida.nome.trim(), medidaCaseiraQtd: qtd, quantidade: Math.round(qtd * medida.quantidade * 10) / 10, unidade };
+  const precisao = medida.descricao ? 100 : 10;
+  return { ...item, medidaCaseira: nomeDaMedidaNoItem(medida), medidaCaseiraQtd: qtd, quantidade: Math.round(qtd * medida.quantidade * precisao) / precisao, unidade };
 }
+
+/** Descrição da porção composta acompanha o snapshot; os itens existentes mantêm o nome gravado. */
+export const nomeDaMedidaNoItem = (medida: MedidaCaseira): string =>
+  medida.nome === 'porção' && medida.descricao ? `porção (${medida.descricao})` : medida.nome.trim();
 
 export const semMedidaCaseira = (item: ItemDieta): ItemDieta => ({ ...item, medidaCaseira: null, medidaCaseiraQtd: null });
 

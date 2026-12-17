@@ -182,6 +182,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
         JsonNode arroz = lista.valueStream().filter(a -> a.get("nome").asString().equals("Arroz, tipo 1, cozido"))
                 .findFirst().orElseThrow();
         assertThat(arroz.get("medidasCaseiras").valueStream().map(m -> m.get("nome").asString()))
-                .containsExactly("colher de sopa", "escumadeira");
+                .containsExactly("colher de servir cheia", "colher de sopa", "escumadeira");
+        assertThat(arroz.get("medidasCaseiras").get(0).path("padrao").asBoolean()).isTrue();
     }
 }

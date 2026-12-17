@@ -149,6 +149,7 @@ import type {
   MeusDadosRequest,
   MeusDadosResponse,
   CatalogoAlimento,
+  MedidasDoCatalogoRequest,
   CatalogoExercicio,
   PaginaCatalogo,
   PaginaDeExercicios,
@@ -2102,6 +2103,12 @@ export const catalogoAlimentosPorIds = (ids: readonly string[]) =>
   requisicao<CatalogoAlimento[]>(
     `/catalogo/alimentos/por-ids?ids=${ids.map(seg).join(",")}`,
   );
+/** Ajusta as medidas caseiras de um alimento do catálogo só para esta consultoria (Fase 2 da TACO; `BIBLIOTECA_ALTERAR`). */
+export const salvarMedidasDoCatalogo = (id: string, corpo: MedidasDoCatalogoRequest) =>
+  requisicao<CatalogoAlimento>(`/catalogo/alimentos/${seg(id)}/medidas`, { metodo: "PUT", corpo });
+/** Apaga o ajuste da consultoria: as medidas voltam a ser as da base. */
+export const restaurarMedidasDoCatalogo = (id: string, versao?: string | null) =>
+  requisicao<CatalogoAlimento>(`/catalogo/alimentos/${seg(id)}/medidas${versao ? `?versao=${seg(versao)}` : ''}`, { metodo: "DELETE" });
 export const gruposDoCatalogo = (tipo: TipoBiblioteca) =>
   requisicao<string[]>(`/catalogo/${seg(tipo)}/grupos`);
 
