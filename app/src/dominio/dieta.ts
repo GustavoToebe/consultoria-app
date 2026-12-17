@@ -26,6 +26,8 @@ export interface TotaisComFibra extends Totais {
   fibraCompleta: boolean;
   /** Kcal e macros: `true` quando só uma parte dos itens tem o valor (a soma é "a partir de"); `null` continua "—". */
   parcial: Record<Macro, boolean>;
+  /** Quantos itens da soma não têm fibra ("Sem dado de fibra em N itens"); só conta, não muda nenhum total. */
+  semFibra?: number;
 }
 
 /** Faixa da fibra aceita pelo servidor (`BibliotecaService.exigirFibraNaFaixa`): 0 a 99999, até 2 casas. */
@@ -133,18 +135,18 @@ export function somar(itens: ItemDieta[]): TotaisComFibra {
   const totais: Totais = itens.length ? { kcal: null, proteina: null, carboidrato: null, gordura: null } : { kcal: 0, proteina: 0, carboidrato: 0, gordura: 0 };
   const faltou: Record<Macro, boolean> = { kcal: false, proteina: false, carboidrato: false, gordura: false };
   let fibra: number | null = null;
-  let semFibra = false;
+  let semFibra = 0;
   for (const item of itens) {
     for (const m of MACROS) {
       const valor = item[m];
       if (valor === null || valor === undefined) faltou[m] = true;
       else totais[m] = (totais[m] ?? 0) + valor;
     }
-    if (item.fibra === null || item.fibra === undefined) semFibra = true;
+    if (item.fibra === null || item.fibra === undefined) semFibra += 1;
     else fibra = (fibra ?? 0) + item.fibra;
   }
   const parcial = { kcal: faltou.kcal && totais.kcal !== null, proteina: faltou.proteina && totais.proteina !== null, carboidrato: faltou.carboidrato && totais.carboidrato !== null, gordura: faltou.gordura && totais.gordura !== null };
-  return { ...totais, fibra, fibraCompleta: fibra !== null && !semFibra, parcial };
+  return { ...totais, fibra, fibraCompleta: fibra !== null && semFibra === 0, parcial, semFibra };
 }
 
 /** Algum dos quatro valores (kcal, P, C, G) é soma de só uma parte dos itens. */

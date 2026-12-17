@@ -21,6 +21,7 @@ import {
 import { erroDaFibra, type Totais } from '../../dominio/dieta';
 import { LEGENDA_DO_TRACO } from '../../dominio/catalogo';
 import { mascaraDeNumero, numeroParaTela, SEM_DADO } from '../../dominio/formatos';
+import { baseadoNaTaco, SELO_BASEADO_NA_TACO } from '../../dominio/taco';
 import { kcalDoAlimento, kcalDosMacros } from '../../dominio/kcalDosMacros';
 import { chipDeVarias } from '../../dominio/filtrosDaBiblioteca';
 import { grupoDoTexto, gruposDoCampo } from '../../dominio/gruposDaLista';
@@ -50,7 +51,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_ALIMENTOS } from '../plano/cacheDosPlanos';
-import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { LinhaDaLista, type SeloDaLinha } from '../../ui/LinhaDaLista';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { normalizar } from '../treino/FolhaBiblioteca';
@@ -105,15 +106,18 @@ interface ValoresDaLinha {
  * "Por 100 g" e os valores dessa quantidade pela peça do aluno (`ValoresDaDieta`: kcal e P, C e G com a marca da cor, guia
  * de 13/11 pág. 10). Sem kcal (suplemento sem tabela), a porção ou "—", como antes: nunca "— kcal" inventado. A fibra vem
  * depois dos macros, "Fibra —" quando o alimento não a tem (V089). A mesma linha na aba Alimentos, na folha de alimentos
- * da dieta e no catálogo; `tracos` (só o catálogo, da TACO) troca o número desses nutrientes por "Tr", nunca 0.
+ * da dieta e no catálogo; `tracos` (só o catálogo, da TACO) troca o número desses nutrientes por "Tr", nunca 0. Item da
+ * TACO (17/12) passa `sodio` (já com a marca, `sodioNaTela`): a linha mostra o sódio e, sem kcal, "— kcal" com os macros (a
+ * TACO tem item sem caloria e com os outros valores).
  */
-export function ValoresDoAlimento({ alimento: a, tracos = [] }: { alimento: ValoresDaLinha; tracos?: readonly string[] }) {
-  if (a.kcal == null) return <Texto variante="pequeno">{a.porcao?.trim() || '—'}</Texto>;
+export function ValoresDoAlimento({ alimento: a, tracos = [], sodio }: { alimento: ValoresDaLinha; tracos?: readonly string[]; sodio?: string }) {
+  const comMarca = tracos.length > 0 || sodio !== undefined;
+  if (a.kcal == null && !comMarca) return <Texto variante="pequeno">{a.porcao?.trim() || '—'}</Texto>;
   const totais = { kcal: a.kcal, proteina: a.proteina, carboidrato: a.carboidrato, gordura: a.gordura, fibra: a.fibra ?? null };
   return (
     <View style={estilos.valoresDoAlimento}>
       <Texto variante="pequeno" numerico>{`Por ${numeroParaTela(a.baseQuantidade)} ${a.baseUnidade}`}</Texto>
-      {tracos.length ? <ValoresComTraco totais={totais} tracos={tracos} /> : <ValoresDaDieta totais={totais} inicio />}
+      {comMarca ? <ValoresComTraco totais={totais} tracos={tracos} sodio={sodio} /> : <ValoresDaDieta totais={totais} inicio />}
     </View>
   );
 }
@@ -123,7 +127,7 @@ export function ValoresDoAlimento({ alimento: a, tracos = [] }: { alimento: Valo
  * shortcut: espelha o desenho da peça de `ui/` só para o traço; trocar por uma prop `tracos` na `ValoresDaDieta` quando o
  * design system a aceitar (sugestão registrada na entrega de 24/11).
  */
-function ValoresComTraco({ totais: t, tracos }: { totais: Totais & { fibra: number | null }; tracos: readonly string[] }) {
+export function ValoresComTraco({ totais: t, tracos, sodio }: { totais: Totais & { fibra: number | null }; tracos: readonly string[]; sodio?: string }) {
   const tela = (chave: string, v: number | null) => (tracos.includes(chave) ? 'Tr' : gramasNaTela(v));
   const porExtenso = (nome: string, chave: string, v: number | null) => (tracos.includes(chave) ? `${nome} traço` : macroPorExtenso(nome, v));
   return (
@@ -143,6 +147,12 @@ function ValoresComTraco({ totais: t, tracos }: { totais: Totais & { fibra: numb
         <Texto variante="pequeno" numerico numberOfLines={1} aria-hidden>{`Fibra ${tela(FIBRA.chave, t.fibra)}`}</Texto>
         <Texto style={estilos.soParaLeitor}>{porExtenso('fibra', FIBRA.chave, t.fibra)}</Texto>
       </View>
+      {sodio === undefined ? null : (
+        <View style={estilos.macro}>
+          <Texto variante="pequeno" numerico numberOfLines={1} aria-hidden>{`Sódio ${sodio}`}</Texto>
+          <Texto style={estilos.soParaLeitor}>{`sódio ${sodio === 'Tr' ? 'traço' : sodio === SEM_DADO ? 'sem dado' : sodio}`}</Texto>
+        </View>
+      )}
     </View>
   );
 }
@@ -155,6 +165,15 @@ export function LegendaDosAlimentos({ comTraco = false }: { comTraco?: boolean }
       {comTraco ? <Texto variante="pequeno">{LEGENDA_DO_TRACO}</Texto> : null}
     </View>
   );
+}
+
+/** "Baseado na TACO" na cópia importada da TACO (17/12) e "Criado na montagem"; nenhum = sem selo. */
+function selosDoAlimento(a: Alimento): SeloDaLinha[] | undefined {
+  const selos: SeloDaLinha[] = [
+    ...(baseadoNaTaco(a) ? [{ texto: SELO_BASEADO_NA_TACO, tipo: 'neutro' as const }] : []),
+    ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []),
+  ];
+  return selos.length ? selos : undefined;
 }
 
 /** Tamanho do grupo do alimento (`GrupoDoAlimento.MAXIMO` na API). */
@@ -301,11 +320,11 @@ export function AbaAlimentos() {
       {lista.length ? <LegendaDosAlimentos /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (s.selecionando ? (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
-          selos={a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined}
+          selos={selosDoAlimento(a)}
           inicio={<CaixaDoItem s={s} id={a.id} nome={a.nome} />} marcado={s.marcados.has(a.id)} aoTocarTextos={() => s.alternar(a.id)} />
       ) : (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
-          selos={a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined}
+          selos={selosDoAlimento(a)}
           acoesAoLado
           acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${a.nome}`} aoTocar={() => setEditando(a)} /></Permitido>} />
       )))}</ListaEmColunas> : null}

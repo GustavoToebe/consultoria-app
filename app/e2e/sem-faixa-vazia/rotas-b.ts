@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { fixarHoje } from '../aluno';
 import { TREINADOR } from '../api-falsa';
 import { ACESSO_TOTAL } from './base';
+import { DO_BATEL, FEIJAO_DA_TACO, SEM_KCAL_DA_TACO } from '../taco-falsa';
 import type { RotaDoPainel } from './tipos';
 import { PLANO_ID, ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, ROTAS_DA_DIETA_COM_SUBSTITUTOS, ROTAS_DA_MOBILIDADE_COM_VIDEO, ROTAS_DOS_EDITORES } from './dados-b/editores';
 import { MUITOS_PLANOS, rotasDoFinanceiroB } from './dados-b/financeiro';
@@ -134,6 +135,21 @@ export const ROTAS_B: RotaDoPainel[] = [
   },
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · alimento aberto', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
     api: ROTAS_DA_DIETA_COM_SUBSTITUTOS, pronta: /Lanche da tarde/, depoisDeAbrir: abrirAlimentoDaDieta },
+  // 17/12: "Escolher alimento" com a busca feita, os da consultoria e a seção "TACO" depois deles.
+  {
+    arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · Escolher alimento com TACO', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
+    api: { ...ROTAS_DOS_EDITORES, 'GET /catalogo/alimentos': { corpo: { itens: [FEIJAO_DA_TACO, SEM_KCAL_DA_TACO, DO_BATEL], total: 3 } } }, pronta: /Lanche da tarde/,
+    modal: {
+      seletor: '[role="dialog"]',
+      abrir: async (page) => {
+        // Com várias opções o rótulo leva "na opção A": o testID pega o primeiro "Novo alimento".
+        await page.getByTestId('novo-alimento').first().click();
+        const folha = page.getByRole('dialog', { name: 'Escolher alimento' });
+        await folha.getByRole('textbox', { name: 'Buscar alimento' }).fill('fe');
+        await folha.getByRole('group', { name: 'Alimentos da TACO' }).waitFor();
+      },
+    },
+  },
   // Itens sem kcal e macros (14/12): a linha marcada, o chip, o aviso com os links e o item aberto com "Trocar alimento".
   { arquivo: 'treinador/dietas/[id]/editar', nome: 'Plano · Dieta · itens sem valor', caminho: `/treinador/dietas/${PLANO_ID.dieta}/editar`,
     api: ROTAS_DA_DIETA_COM_ITENS_SEM_VALOR, pronta: /Lanche da tarde/, depoisDeAbrir: abrirItemSemValor },

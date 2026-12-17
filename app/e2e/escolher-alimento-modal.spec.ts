@@ -56,6 +56,7 @@ async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO'
     'POST /alimentos': { corpo: alimento('f0000000-0000-4000-8000-0000000000ff', 'Pera fictícia', 85, 1, 10, 0,
       { grupo: 'Frutas', criadoNaMontagem: true }) },
     'GET /alimentos/fatores': { corpo: [] },
+    'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),

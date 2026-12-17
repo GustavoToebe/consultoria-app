@@ -2054,6 +2054,8 @@ export interface FiltroDoCatalogo {
   unidades?: readonly string[];
   imagem?: boolean;
   naBiblioteca?: boolean;
+  /** Itens por página (a API usa 50 sem ele, no máximo 200). */
+  limite?: number;
 }
 const consultaDoCatalogo = ({
   texto,
@@ -2062,6 +2064,7 @@ const consultaDoCatalogo = ({
   unidades = [],
   imagem,
   naBiblioteca,
+  limite,
 }: FiltroDoCatalogo) => {
   const q = new URLSearchParams();
   if (texto) q.append("busca", texto);
@@ -2071,6 +2074,7 @@ const consultaDoCatalogo = ({
   if (imagem !== undefined) q.append("imagem", String(imagem));
   if (naBiblioteca !== undefined)
     q.append("naBiblioteca", String(naBiblioteca));
+  if (limite !== undefined) q.append("limite", String(limite));
   const montada = q.toString();
   return montada ? `?${montada}` : "";
 };
@@ -2086,6 +2090,17 @@ export const catalogoAlimentos = (
 ) =>
   requisicao<PaginaCatalogo<CatalogoAlimento>>(
     `/catalogo/alimentos${consultaDoCatalogo(filtro)}`,
+  );
+/**
+ * A TACO como base de leitura direta (17/12): o catálogo sem o que a consultoria já tem (a cópia esconde o original, pelo
+ * nome, `naBiblioteca=false`). Pede o teto da página (200) porque o catálogo também tem o Batel Grill, que quem chama tira.
+ */
+export const buscarNaTaco = (texto: string) =>
+  catalogoAlimentos({ texto, naBiblioteca: false, limite: 200 });
+/** Itens do catálogo pelo id (até 100 por chamada): os alimentos da TACO que uma dieta usa sem cópia na biblioteca. */
+export const catalogoAlimentosPorIds = (ids: readonly string[]) =>
+  requisicao<CatalogoAlimento[]>(
+    `/catalogo/alimentos/por-ids?ids=${ids.map(seg).join(",")}`,
   );
 export const gruposDoCatalogo = (tipo: TipoBiblioteca) =>
   requisicao<string[]>(`/catalogo/${seg(tipo)}/grupos`);

@@ -722,13 +722,16 @@ export interface CatalogoAlimento {
   nome: string;
   baseQuantidade: number;
   baseUnidade: string;
-  kcal: number;
+  /** Nula quando a fonte não publicou a caloria (V161: um item da TACO só tem outros valores): "—", nunca zero. */
+  kcal: number | null;
   /** Nulo quando a fonte só publicou a caloria. Ausente não vira zero. */
   proteina: number | null;
   carboidrato: number | null;
   gordura: number | null;
   /** Fibra da fonte (g por base); nulo ou ausente = "—" (sem análise), nunca zero. */
   fibra?: number | null;
+  /** Sódio da fonte (mg por base, V161); nulo ou ausente = "—", nunca zero; `Tr` vem 0 com `sodio` em `tracos`. */
+  sodio?: number | null;
   fonte: string | null;
   grupo: string | null;
   codigoFonte: string | null;

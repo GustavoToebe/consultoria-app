@@ -2,9 +2,15 @@ import {
   Apple, Bean, Beef, Candy, Carrot, CookingPot, CupSoda, Droplet, Egg, Fish, Milk, Nut, Utensils, Wheat, type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import type { Alimento, ItemDieta } from '../../api/tipos';
+import { buscarNaTaco } from '../../api/rotas';
+import type { Alimento, CatalogoAlimento, ItemDieta } from '../../api/tipos';
+import { LEGENDA_DO_TRACO, textoMostrando } from '../../dominio/catalogo';
+import { macroPredominante } from '../../dominio/substitutos';
+import {
+  alimentoDaTaco, BUSCA_MINIMA_DA_TACO, chaveDoItemDaTaco, CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, SELO_DA_TACO, sodioNaTela, tacoDaBusca, temTracoNaLinhaComSodio,
+} from '../../dominio/taco';
 import {
   alimentoCoincideComABusca, categoriaDoAlimento, chaveDosFiltrosDoAlimento, chipsDosAlimentos, contagemDasOrigens, contagemDosGruposDeAlimento,
   contagemDosMacros, filtrosDoAlimentoAoAbrir, OPCOES_DE_ORDEM, origemDoAlimento, passaNosFiltrosDoAlimento, porNome, porParecido,
@@ -15,10 +21,12 @@ import { OPCOES_CURTAS_DE_MIDIA } from '../../dominio/exerciciosDaBiblioteca';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
+import { gravarNaSessao } from '../../ui/cacheDaSessao';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Escolha } from '../../ui/Escolha';
-import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { LinhaDaLista, ListaDeLinhas } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
+import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 import { kcalNaTela, MACROS, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { ValoresDoAlimento } from '../biblioteca/AbaAlimentos';
 import { ChipsComContagem, FiltroDeGrupos, LADO_DA_MINIATURA } from '../biblioteca/ModalidadeDoExercicio';
@@ -140,6 +148,7 @@ export function FolhaAlimentos({
           valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um alimento novo</Texto>} />,
       })}
       aoAcionar={aoEscolher}
+      depoisDaLista={({ busca, filtros }) => <SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={aoEscolher} idAtual={atual?.alimentoId} aoFechar={aoFechar} />}
       vazio={({ comFiltros, busca }) => (
         alimentos.length === 0 ? vazio
           : comFiltros && busca ? `Nenhum alimento com “${busca}” nesses filtros.`
@@ -161,6 +170,67 @@ export function FolhaAlimentos({
   );
 }
 
+/**
+ * A seção "TACO" (17/12, `docs/planos/taco-biblioteca-base.md`), depois dos alimentos da consultoria no "Escolher alimento" e
+ * no "Trocar alimento": a TACO é base de leitura direta, e a dieta usa o item sem copiá-lo para a biblioteca. Busca a partir
+ * de 2 letras (com a pausa da digitação), só o que a consultoria ainda não tem (a cópia esconde o original, pelo nome),
+ * até 30 com o "Mostrando X de Y", só com `BIBLIOTECA_LER`. Na troca, o mesmo filtro de macro predominante da lista. A
+ * linha tem o selo "TACO", os valores com "Tr" e "—" e o sódio; a fonte e a nota do carboidrato ficam no rodapé. Escolher
+ * guarda o item no cache da sessão (o editor o acha para recalcular) e entrega o `alimentoDaTaco`.
+ */
+export function SecaoDaTaco({ busca, filtros, aoEscolher, idAtual, aoFechar }: {
+  busca: string;
+  filtros: FiltrosDeAlimentos;
+  aoEscolher: (a: Alimento) => void;
+  /** O alimento do item trocado: a linha dele diz "Atual" e escolhê-la só fecha. */
+  idAtual?: string | null;
+  aoFechar?: () => void;
+}) {
+  const { cores } = useTema();
+  const { pode } = useSessao();
+  const termo = useAtrasado(busca.trim(), 300);
+  const chave = pode('BIBLIOTECA_LER') && termo.length >= BUSCA_MINIMA_DA_TACO ? `taco:busca:${termo}` : null;
+  const carga = useCarregar(chave, () => buscarNaTaco(termo));
+  if (chave === null || carga.dadosDeOutraChave) return null;
+  if (carga.erro) return <Texto variante="suave">Não foi possível buscar na TACO agora.</Texto>;
+  if (!carga.dados) return null;
+  const { itens: todos, total } = tacoDaBusca(carga.dados);
+  const itens = todos.filter((c) => filtros.macros.size === 0 || filtros.macros.has(macroPredominante(c) ?? ''));
+  if (itens.length === 0) return null;
+  const escolher = (c: CatalogoAlimento) => {
+    if (c.id === idAtual) { aoFechar?.(); return; }
+    const a = alimentoDaTaco(c);
+    gravarNaSessao(chaveDoItemDaTaco(c.id), a);
+    aoEscolher(a);
+  };
+  const mostrando = textoMostrando(itens.length, itens.length === todos.length ? total : itens.length);
+  return (
+    <View style={estilos.secaoDaTaco} role="group" aria-label="Alimentos da TACO">
+      <Texto variante="secao" nivel={3}>TACO</Texto>
+      <ListaDeLinhas divisorias>
+        {itens.map((c) => {
+          const categoria = categoriaDoAlimento(c.grupo);
+          const Icone = categoria ? ICONE[categoria] : Utensils;
+          const atual = c.id === idAtual;
+          return (
+            <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={[c.nome, SELO_DA_TACO, atual ? 'atual' : ''].filter(Boolean).join(', ')} onPress={() => escolher(c)}>
+              <LinhaDaLista titulo={c.nome} valores={<ValoresDoAlimento alimento={c} tracos={c.tracos} sodio={sodioNaTela(c)} />}
+                selos={[{ texto: SELO_DA_TACO, tipo: 'neutro' }, ...(atual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]}
+                inicio={(
+                  <View style={[estilos.icone, { borderColor: cores.divisor, backgroundColor: cores.superficie3 }]}>
+                    <Icone size={24} color={cores.texto} strokeWidth={2} aria-hidden />
+                  </View>
+                )} />
+            </Pressable>
+          );
+        })}
+      </ListaDeLinhas>
+      {mostrando ? <Texto variante="pequeno" accessibilityLiveRegion="polite">{mostrando}</Texto> : null}
+      <Texto variante="pequeno">{[CITACAO_DA_TACO, NOTA_DO_CARBOIDRATO_DA_TACO, itens.some(temTracoNaLinhaComSodio) ? `${LEGENDA_DO_TRACO}.` : null].filter(Boolean).join(' · ')}</Texto>
+    </View>
+  );
+}
+
 /** "Por 100 g · 128 kcal" e P, C, G e Fibra com as marcas, numa linha; sem kcal, a porção (ou "—"), como na Biblioteca. */
 function ValoresNaEscolha({ alimento: a }: { alimento: Alimento }) {
   if (a.kcal == null) return <ValoresDoAlimento alimento={a} />;
@@ -178,6 +248,7 @@ const estilos = StyleSheet.create({
   icone: { width: LADO_DA_MINIATURA, height: LADO_DA_MINIATURA, borderWidth: 1, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
   valores: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: espaco(0.5) },
   sugerida: { fontSize: 14 },
+  secaoDaTaco: { gap: espaco(1.5), marginTop: espaco(2) },
   cabecalho: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });
