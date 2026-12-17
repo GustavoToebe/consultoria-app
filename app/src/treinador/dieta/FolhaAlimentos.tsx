@@ -148,6 +148,7 @@ export function FolhaAlimentos({
           valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um alimento novo</Texto>} />,
       })}
       aoAcionar={aoEscolher}
+      depoisDaLista={({ busca, filtros }) => <SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={aoEscolher} idAtual={atual?.alimentoId} aoFechar={aoFechar} />}
       vazio={({ comFiltros, busca }) => (
         alimentos.length === 0 ? vazio
           : comFiltros && busca ? `Nenhum alimento com “${busca}” nesses filtros.`

@@ -1,6 +1,6 @@
 # TACO como biblioteca base, medidas caseiras e trocar alimento
 
-Situação: Planejando (Fase 0 entregue, aguardando decisões do Gustavo) · Onde: nada alterado no código · Atualizado: 17/12/2026
+Situação: PR 1 implementado localmente · Atualizado: 17/12/2026
 
 ## Objetivo
 Tabela TACO 4ª ed. como base única somente leitura para todas as consultorias, medida caseira por alimento (aluno que não pesa) e "Trocar alimento" mantendo calorias/macros (pedido do Saraiva).
@@ -31,11 +31,11 @@ Um PR por fase: **PR 1 = catálogo + marcadores (1+3)** → PR 2 = medidas → P
 ### PR 1: catálogo e marcadores
 - Reconciliação: a V002 tem 591; a planilha tem 597, 4 com `*` (450, 457, 458, 591) = 593 importáveis. Faltavam o **472 (Cana, aguardente: só a kcal tem valor)** e o **540, cujo nome na planilha é "L" e corrigimos para "Feijoada"** (CSV do brolesi). A V161 os insere.
 - V161 (gerada por `scripts/catalogo/gerar_taco.py`; V002 e V089 não mudam): `kcal` passa a aceitar nulo, coluna `sodio` (mg), NA/vazio → NULL, inserção dos dois itens.
-- Fonte: planilha `dados/fontes/taco/Taco-4a-Edicao.xlsx` (a `zz-dados/TACO_4a_Edicao_Porcoes_Convertidas.xlsx` **não está nesta máquina/pasta**; é preciso para o PR 2).
+- Fonte da V161: planilha `dados/fontes/taco/Taco-4a-Edicao.xlsx`. As medidas do PR 2 usam a planilha de porções fornecida à parte.
 
 ## Passos
 - [x] 0. Levantamento e conferência da planilha — evidência: este arquivo
-- [ ] 1+3. Catálogo de leitura direta e marcadores Tr/NA (PR 1) — em andamento
+- [x] 1+3. Catálogo de leitura direta e marcadores Tr/NA (PR 1) — implementado em `ac9e33bef` e `2afb8d9a0`, com a seção TACO ligada ao seletor na revisão local.
 - [ ] 4. Medidas caseiras (PR 2) — depende da planilha de porções
 - [ ] 5. Trocar alimento mantendo equivalência (PR 3)
 

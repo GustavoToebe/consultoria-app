@@ -74,6 +74,8 @@ export interface PropsDaEscolhaDaBiblioteca<T, F> {
   aviso?: ReactNode;
   /** Logo antes da lista (o "Marcar todos", a legenda, o ⓘ e o "Ordenar"), com o que está à vista. */
   antesDaLista?: (c: { visiveis: T[]; cortada: boolean; total: number }) => ReactNode;
+  /** Resultados complementares depois da biblioteca, com a busca e os filtros aplicados. */
+  depoisDaLista?: (c: { busca: string; filtros: F }) => ReactNode;
   /** Abaixo dos seletores, por cima e na etapa ("2 exercícios marcados…"). */
   extraNaEtapa?: ReactNode;
   statusDoRodape?: ReactNode;
@@ -262,6 +264,7 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
         </View>
       ) : null}
       <MostrarMais limite={limite} total={filtrados.length} aoMostrarMais={mostrarMais} />
+      {p.depoisDaLista?.({ busca, filtros })}
       </>)}
       {p.sobreposta}
     </Folha>
