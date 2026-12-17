@@ -85,6 +85,51 @@ class TacoLeituraDiretaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void medidasDaTacoSaoAjustadasPorConsultoriaSemMudarAFonte() throws Exception {
+        var api = new ApiDeTeste(mvc, json);
+        JsonNode dono = api.novoTreinador();
+        JsonNode outro = api.novoTreinador();
+        String arroz = taco(3);
+        String rota = "/catalogo/alimentos/" + arroz + "/medidas";
+        String porIds = "/catalogo/alimentos/por-ids?ids=" + arroz;
+        JsonNode base = api.get(porIds, dono, 200).get(0).path("medidasCaseiras");
+        assertThat(base.valueStream().filter(m -> m.path("padrao").asBoolean())).hasSize(1);
+
+        var lista = List.of(Map.of("nome", "medida fictícia", "quantidade", 32, "padrao", true, "descricao", "Rótulo fictício"));
+        var pedido = Map.of("medidas", lista);
+        JsonNode ajuste = api.put(rota, dono, pedido, 200);
+        String versao = ajuste.path("versaoDasMedidas").asString();
+        assertThat(ajuste.path("medidasAjustadas").asBoolean()).isTrue();
+        assertThat(ajuste.path("medidasDaBase")).isEqualTo(base);
+        assertThat(ajuste.path("medidasCaseiras").get(0).path("descricao").asString()).isEqualTo("Rótulo fictício");
+        assertThat(api.get(porIds, dono, 200).get(0).path("medidasCaseiras")).isEqualTo(ajuste.path("medidasCaseiras"));
+        assertThat(api.get(porIds, outro, 200).get(0).path("medidasCaseiras")).isEqualTo(base);
+        api.put(rota, dono, pedido, 409);
+        api.delete(rota + "?versao=" + versao, outro, 409);
+        api.delete(rota, dono, 409);
+
+        api.post("/alimentos/importar-catalogo", dono, Map.of("ids", List.of(arroz)), 200);
+        JsonNode restaurado = api.delete(rota + "?versao=" + versao, dono, 200);
+        assertThat(restaurado.path("medidasCaseiras")).isEqualTo(base);
+        assertThat(restaurado.path("medidasAjustadas").asBoolean()).isFalse();
+        assertThat(api.get("/alimentos", dono, 200).valueStream()
+                .filter(a -> a.path("nome").asString().equals("Arroz, tipo 1, cozido"))
+                .findFirst().orElseThrow().path("medidasCaseiras")).isEqualTo(ajuste.path("medidasCaseiras"));
+
+        JsonNode recriado = api.put(rota, dono, pedido, 200);
+        assertThat(recriado.path("versaoDasMedidas").asString()).isNotEqualTo(versao);
+        api.delete(rota + "?versao=" + versao, dono, 409);
+
+        String usuario = outro.path("usuario").path("id").asString();
+        jdbc.update("update usuario u set perfil_id = p.id from perfil p where u.id = ?::uuid "
+                + "and p.consultoria_id = u.consultoria_id and p.nome = 'Assistente'", usuario);
+        jdbc.update("delete from perfil_permissao pp using usuario u where u.id = ?::uuid and pp.perfil_id = u.perfil_id "
+                + "and pp.codigo = 'BIBLIOTECA_ALTERAR'", usuario);
+        api.put(rota, outro, pedido, 403);
+        api.delete(rota, outro, 403);
+    }
+
+    @Test
     void fatoresEPublicacaoDoIdDoCatalogoSeguemARegraDaCopiaEOAlimentoDaConsultoriaVale() throws Exception {
         var api = new ApiDeTeste(mvc, json);
         JsonNode treinador = api.novoTreinador();

@@ -38,6 +38,7 @@ import { ListaEmColunas } from '../ListaEmColunas';
 import { UmaOpcao } from '../SeletoresDeFiltro';
 import { descricaoDoAlimento, LegendaDosAlimentos, ValoresDoAlimento } from './AbaAlimentos';
 import { DetalheDoExercicio, LegendaDasModalidades, SeletoresDeExercicios } from './ModalidadeDoExercicio';
+import { FolhaMedidasDoCatalogo } from './FolhaMedidasDoCatalogo';
 
 type PaginaDoCatalogo =
   | { tipo: 'exercicios'; itens: CatalogoExercicio[]; total: number }
@@ -78,6 +79,7 @@ export function AbaCatalogo() {
   const [filtrosEx, setFiltrosEx] = useState<FiltrosDoCatalogoDeExercicios>(SEM_FILTROS_DO_CATALOGO_DE_EXERCICIOS);
   const [filtrosAl, setFiltrosAl] = useState<FiltrosDoCatalogoDeAlimentos>(SEM_FILTROS_DO_CATALOGO_DE_ALIMENTOS);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [medidasDoCatalogo, setMedidasDoCatalogo] = useState<CatalogoAlimento | null>(null);
   // Id marcado → é da TACO (a seleção só de alimentos da TACO vira "Duplicar para editar").
   const [marcados, setMarcados] = useState<Map<string, boolean>>(new Map());
   const [importando, setImportando] = useState(false);
@@ -201,7 +203,8 @@ export function AbaCatalogo() {
     return (
       <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} tracos={a.tracos} sodio={daTaco ? sodioNaTela(a) : undefined} />}
         descricao={[descricaoDoAlimento(a), citacao].filter(Boolean).join(' · ') || undefined}
-        {...marcacao(a.id, a.nome, !!a.naBiblioteca, null, daTaco)} />
+        {...marcacao(a.id, a.nome, !!a.naBiblioteca, null, daTaco)}
+        acoes={daTaco ? <Permitido codigo="BIBLIOTECA_ALTERAR"><Botao rotulo={`Medidas de ${a.nome}`} tipo="fantasma" aoTocar={() => setMedidasDoCatalogo(a)} /></Permitido> : undefined} />
     );
   };
 
@@ -223,6 +226,7 @@ export function AbaCatalogo() {
           </Texto>
         </View>
       </Permitido>}>
+      {medidasDoCatalogo ? <FolhaMedidasDoCatalogo alimento={medidasDoCatalogo} aoFechar={() => setMedidasDoCatalogo(null)} aoSalvar={recarregar} /> : null}
       <ListaComIcones itens={exercicios ? COMO_FUNCIONA_O_CATALOGO : COMO_FUNCIONA_O_CATALOGO_DE_ALIMENTOS} colunas="auto" larguraDisponivel={Math.max(0, area.largura - FOLGA_DO_CARTAO)} />
       <Escolha
         descricao="Catálogo"

@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Alimento } from '../../api/tipos';
-import { MEDIDA_CASEIRA_MAXIMO, medidaDoTexto, sugestoesDeMedida } from '../../dominio/medidaCaseira';
+import { medidaDoTexto, sugestoesDeMedida } from '../../dominio/medidaCaseira';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
@@ -27,7 +27,7 @@ export function CampoDoNomeDaMedida({ rotulo, valor, aoMudar, alimentos, erro }:
         rotuloDaBusca="Buscar ou digitar uma medida" textoVazio="Nenhuma medida encontrada."
         opcoes={nomes.map((n) => ({ valor: n, rotulo: n }))}
         digitado={{
-          maxLength: MEDIDA_CASEIRA_MAXIMO,
+          maxLength: 40,
           opcao: (t) => { const m = medidaDoTexto(t, nomes); return m === null ? null : { valor: m, rotulo: `Usar “${m}”`, detalhe: 'Medida nova' }; },
         }} />
       {erro ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{erro}</Texto> : null}

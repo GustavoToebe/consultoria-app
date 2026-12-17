@@ -4,7 +4,7 @@ import { Platform, Pressable, type PressableProps, StyleSheet, View } from 'reac
 
 import type { Alimento, ItemDieta } from '../../api/tipos';
 import { numeroParaTela, SEM_DADO } from '../../dominio/formatos';
-import { comMedidaCaseira, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
+import { comMedidaCaseira, medidasDoAlimento, nomeDaMedidaNoItem, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
@@ -42,8 +42,8 @@ export function FolhaMedidaCaseira({ item, alimento, biblioteca = [], aoSalvar, 
   const { cores } = useTema();
   const daBiblioteca = medidasDoAlimento(alimento);
   const atual = item.medidaCaseira ?? null;
-  const naLista = daBiblioteca.find((m) => m.nome === atual);
-  const [escolhida, setEscolhida] = useState<string>(naLista?.nome ?? (atual ? OUTRA : daBiblioteca[0]?.nome ?? OUTRA));
+  const naLista = daBiblioteca.find((m) => nomeDaMedidaNoItem(m) === atual);
+  const [escolhida, setEscolhida] = useState<string>(naLista?.nome ?? (atual ? OUTRA : daBiblioteca.find((m) => m.padrao)?.nome ?? daBiblioteca[0]?.nome ?? OUTRA));
   const [nome, setNome] = useState(naLista ? '' : atual ?? '');
   const [peso, setPeso] = useState<number | null>(naLista ? null : pesoDaMedidaDoItem(item));
   const [quantas, setQuantas] = useState<number | null>(item.medidaCaseiraQtd ?? 1);
@@ -70,7 +70,7 @@ export function FolhaMedidaCaseira({ item, alimento, biblioteca = [], aoSalvar, 
         <ListaComIcones itens={EXPLICACAO} />
         <View style={estilos.medidas}>
           <Escolha chips rotulo="Medida" valor={escolhida} aoMudar={setEscolhida}
-            opcoes={[...daBiblioteca.map((m) => ({ valor: m.nome, rotulo: `${m.nome} (${numeroParaTela(m.quantidade)} ${unidade})` })), { valor: OUTRA, rotulo: 'Outra medida' }]} />
+            opcoes={[...daBiblioteca.map((m) => ({ valor: m.nome, rotulo: `${m.descricao ?? m.nome} (${numeroParaTela(m.quantidade)} ${unidade})${m.padrao ? ' · padrão' : ''}` })), { valor: OUTRA, rotulo: 'Outra medida' }]} />
           {daBiblioteca.length === 0 && alimento ? (
             <View style={estilos.dica}>
               <Texto variante="pequeno" cor="suave">Este alimento não tem medidas na Biblioteca.</Texto>

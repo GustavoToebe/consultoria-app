@@ -392,7 +392,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
   // Medidas caseiras (V155): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
-  const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null }[]>(inicial?.medidasCaseiras ?? []);
+  const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null; padrao?: boolean; descricao?: string | null }[]>(inicial?.medidasCaseiras ?? []);
   const mudarMedida = (i: number, parcial: Partial<{ nome: string; quantidade: number | null }>) =>
     setMedidas((atual) => atual.map((m, j) => (j === i ? { ...m, ...parcial } : m)));
   // No alimento novo a sugestão acompanha o nome. Na edição, só depois de "Sugerir pelo nome", até a pessoa escolher um perfil ou digitar o número.
@@ -466,7 +466,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
       fatorCoccao: fccMostrado,
       grupo: grupo.replace(/\s+/g, ' ').trim() || null,
       // sempre no corpo (vazia apaga); em unidade não há medida caseira
-      medidasCaseiras: comMedidas ? medidas.map((m) => ({ nome: m.nome.trim(), quantidade: m.quantidade ?? 0 })) : [],
+      medidasCaseiras: comMedidas ? medidas.map((m) => ({ ...m, nome: m.nome.trim(), quantidade: m.quantidade ?? 0 })) : [],
     };
     setSalvando(true);
     setErro(null);

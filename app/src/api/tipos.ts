@@ -698,6 +698,10 @@ export interface Alimento {
 export interface MedidaCaseira {
   nome: string;
   quantidade: number;
+  /** A medida padrão da TACO (a da planilha de porções); no máximo uma por lista. Ausente = não. */
+  padrao?: boolean;
+  /** Rótulo original da porção; o peso continua sendo o da porção inteira. */
+  descricao?: string | null;
 }
 
 /** No envio, `medidasCaseiras` ausente (ou nula) mantém as gravadas; a lista vazia apaga. */
@@ -743,8 +747,22 @@ export interface CatalogoAlimento {
   fatorCoccao: number | null;
   /** A consultoria já tem um alimento ativo com este nome (a importação o ignoraria); ausente = não. */
   naBiblioteca?: boolean;
-  /** Medidas caseiras da curadoria (V155), copiadas na importação; ausente ou vazia = nenhuma. */
+  /**
+   * Medidas caseiras EFETIVAS (Fase 2 da TACO): as que a consultoria ajustou, quando há ajuste, senão as da base; copiadas na
+   * importação. Ausente ou vazia = nenhuma.
+   */
   medidasCaseiras?: MedidaCaseira[];
+  /** A consultoria ajustou as medidas deste alimento (`PUT /catalogo/alimentos/{id}/medidas`); ausente = não. */
+  medidasAjustadas?: boolean;
+  /** As medidas da base (TACO), para "Restaurar padrão da base"; ausente = as mesmas de `medidasCaseiras`. */
+  medidasDaBase?: MedidaCaseira[];
+  versaoDasMedidas?: string | null;
+}
+
+/** Corpo do `PUT /catalogo/alimentos/{id}/medidas`: a lista inteira (vazia = sem medidas para esta consultoria). */
+export interface MedidasDoCatalogoRequest {
+  medidas: MedidaCaseira[];
+  versao?: string | null;
 }
 
 /** Página de exercícios da consultoria; `grupos` e `modalidades` são todos os dela, sem filtro nenhum. */

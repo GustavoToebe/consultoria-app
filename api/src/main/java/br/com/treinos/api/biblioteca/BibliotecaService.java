@@ -11,6 +11,9 @@ import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExercicioResponse;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ExerciciosPagina;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.FatoresDoAlimento;
 import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.ImportacaoResultado;
+import br.com.treinos.api.biblioteca.dto.BibliotecaDtos.MedidasDoCatalogoRequest;
+import br.com.treinos.api.consultoria.ConsultoriaRepository;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.web.Buscas;
 import br.com.treinos.api.web.CupomDeSuplemento;
 import br.com.treinos.api.web.FiltrosDeLista;
@@ -75,12 +78,15 @@ public class BibliotecaService {
     private static final TypeReference<List<MedidaCaseira>> MEDIDAS = new TypeReference<>() { };
     private static final int MEDIDAS_MAXIMAS = 12;
     private static final int NOME_DA_MEDIDA_MAXIMO = 40;
+    private static final int DESCRICAO_DA_MEDIDA_MAXIMA = 120;
     private static final BigDecimal PESO_DA_MEDIDA_MAXIMO = new BigDecimal("9999.99");
 
     private final ExercicioRepository exercicios;
     private final AlimentoRepository alimentos;
     private final CatalogoExercicioRepository catalogoExercicios;
     private final CatalogoAlimentoRepository catalogoAlimentos;
+    private final MedidasDoCatalogoRepository medidasDoCatalogo;
+    private final ConsultoriaRepository consultorias;
     private final VideoUrls videoUrls;
     private final ExercicioImagemRepository imagensProprias;
     private final JsonMapper json;
@@ -88,11 +94,14 @@ public class BibliotecaService {
     public BibliotecaService(ExercicioRepository exercicios, AlimentoRepository alimentos,
                              CatalogoExercicioRepository catalogoExercicios,
                              CatalogoAlimentoRepository catalogoAlimentos, VideoUrls videoUrls,
-                             ExercicioImagemRepository imagensProprias, JsonMapper json) {
+                             ExercicioImagemRepository imagensProprias, JsonMapper json,
+                             MedidasDoCatalogoRepository medidasDoCatalogo, ConsultoriaRepository consultorias) {
         this.exercicios = exercicios;
         this.alimentos = alimentos;
         this.catalogoExercicios = catalogoExercicios;
         this.catalogoAlimentos = catalogoAlimentos;
+        this.medidasDoCatalogo = medidasDoCatalogo;
+        this.consultorias = consultorias;
         this.videoUrls = videoUrls;
         this.imagensProprias = imagensProprias;
         this.json = json;
@@ -543,12 +552,13 @@ public class BibliotecaService {
         List<String> filtro = gruposDoFiltro(grupos);
         List<String> unidades = FiltrosDeLista.valores(unidade, "unidade");
         // Os alimentos comuns, como na importação (suplemento com o mesmo nome não conta).
-        Set<String> nomes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        Set<String> nomes = nomesDeAlimentosAtivos();
         int modo = modoDaBiblioteca(naBiblioteca);
         Page<CatalogoAlimento> pagina = catalogoAlimentos.buscar(Buscas.padraoSemAcento(busca),
                 filtro.isEmpty(), filtro.isEmpty() ? SEM_GRUPO : filtro, unidades.isEmpty(), unidades.isEmpty() ? SEM_GRUPO : unidades,
                 modo, nomesDaConsulta(modo, nomes), primeiraPagina(limite));
-        return new CatalogoPagina<>(pagina.map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras()))).getContent(),
+        var ajustes = ajustesDasMedidas(pagina.getContent().stream().map(CatalogoAlimento::getId).toList());
+        return new CatalogoPagina<>(pagina.map(c -> responderCatalogo(c, nomes, ajustes.get(c.getId()))).getContent(),
                 pagina.getTotalElements());
     }
 
@@ -562,10 +572,62 @@ public class BibliotecaService {
         Set<UUID> distintos = distintos(ids, LIMITE_POR_IDS);
         if (distintos.isEmpty()) return List.of();
         Map<UUID, CatalogoAlimento> porId = porId(catalogoAlimentos.findAllById(distintos), CatalogoAlimento::getId);
-        Set<String> nomes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        Set<String> nomes = nomesDeAlimentosAtivos();
+        var ajustes = ajustesDasMedidas(porId.keySet());
         return distintos.stream().map(porId::get).filter(Objects::nonNull)
-                .map(c -> CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras())))
+                .map(c -> responderCatalogo(c, nomes, ajustes.get(c.getId())))
                 .toList();
+    }
+
+    @Transactional
+    public CatalogoAlimentoResponse ajustarMedidasDoCatalogo(UUID id, MedidasDoCatalogoRequest pedido) {
+        CatalogoAlimento item = itemDaTaco(id);
+        MedidasDoCatalogo ajuste = travarAjuste(id, pedido.versao());
+        String medidas = medidasCaseiras(pedido.medidas());
+        if (ajuste == null) ajuste = new MedidasDoCatalogo(id);
+        ajuste.substituir(medidas == null ? "[]" : medidas);
+        medidasDoCatalogo.save(ajuste);
+        return responderCatalogo(item, nomesDeAlimentosAtivos(), ajuste);
+    }
+
+    @Transactional
+    public CatalogoAlimentoResponse restaurarMedidasDoCatalogo(UUID id, UUID versao) {
+        CatalogoAlimento item = itemDaTaco(id);
+        MedidasDoCatalogo ajuste = travarAjuste(id, versao);
+        if (ajuste != null) medidasDoCatalogo.delete(ajuste);
+        return responderCatalogo(item, nomesDeAlimentosAtivos(), null);
+    }
+
+    private CatalogoAlimento itemDaTaco(UUID id) {
+        return catalogoAlimentos.findById(id)
+                .filter(c -> c.getFonte() != null && c.getFonte().startsWith("TACO"))
+                .orElseThrow(() -> new NaoEncontradoException("Alimento da TACO não encontrado."));
+    }
+
+    /** Serializa a primeira gravação, quando ainda não existe linha de ajuste para travar. */
+    private MedidasDoCatalogo travarAjuste(UUID id, UUID versao) {
+        if (consultorias.travar(TenantContext.get()).isEmpty()) {
+            throw new NaoEncontradoException("Consultoria não encontrada.");
+        }
+        MedidasDoCatalogo ajuste = medidasDoCatalogo.findByCatalogoAlimentoId(id).orElse(null);
+        if (!Objects.equals(versao, ajuste == null ? null : ajuste.getVersao())) {
+            throw new ConflictException("As medidas mudaram. Reabra o alimento para editar.", "MEDIDAS_DESATUALIZADAS");
+        }
+        return ajuste;
+    }
+
+    private Map<UUID, MedidasDoCatalogo> ajustesDasMedidas(Collection<UUID> ids) {
+        return ids.isEmpty() ? Map.of() : porId(medidasDoCatalogo.findAllByCatalogoAlimentoIdIn(ids),
+                MedidasDoCatalogo::getCatalogoAlimentoId);
+    }
+
+    private Set<String> nomesDeAlimentosAtivos() {
+        return new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+    }
+
+    private CatalogoAlimentoResponse responderCatalogo(CatalogoAlimento c, Set<String> nomes, MedidasDoCatalogo ajuste) {
+        return CatalogoAlimentoResponse.de(c, nomeNaBiblioteca(nomes, c.getNome()), medidasDe(c.getMedidasCaseiras()),
+                ajuste == null ? null : medidasDe(ajuste.getMedidasCaseiras()), ajuste == null ? null : ajuste.getVersao());
     }
 
     @Transactional(readOnly = true)
@@ -575,14 +637,15 @@ public class BibliotecaService {
 
     @Transactional
     public ImportacaoResultado importarCatalogoAlimentos(List<UUID> ids) {
-        Set<String> existentes = new HashSet<>(alimentos.nomesAtivos(Alimento.Tipo.ALIMENTO));
+        Set<String> existentes = nomesDeAlimentosAtivos();
         Set<UUID> pedidos = new HashSet<>(ids);
+        var ajustes = ajustesDasMedidas(pedidos);
         int importados = 0;
         for (CatalogoAlimento c : catalogoAlimentos.findAllById(pedidos)) {
             if (!existentes.add(chaveDoNome(c.getNome()))) {
                 continue;
             }
-            alimentos.save(copia(c));
+            alimentos.save(copia(c, ajustes.get(c.getId())));
             importados++;
         }
         return new ImportacaoResultado(importados, pedidos.size() - importados);
@@ -601,18 +664,17 @@ public class BibliotecaService {
         String chave = chaveDoNome(c.getNome());
         return alimentos.buscarAtivos(Buscas.padrao(c.getNome())).stream()
                 .filter(a -> chaveDoNome(a.getNome()).equals(chave)).findFirst()
-                .orElseGet(() -> alimentos.save(copia(c)));
+                .orElseGet(() -> alimentos.save(copia(c, medidasDoCatalogo.findByCatalogoAlimentoId(catalogoId).orElse(null))));
     }
 
     /** Kcal nula (o sal da TACO) fica nula na cópia: {@code alimento.kcal} aceita nulo desde a V086. */
-    private static Alimento copia(CatalogoAlimento c) {
+    private static Alimento copia(CatalogoAlimento c, MedidasDoCatalogo ajuste) {
         FatoresDoAlimento fatores = FatoresDoAlimento.doCatalogo(c);
         Alimento a = new Alimento(Alimento.Valores.deAlimento(c.getNome(), c.getBaseQuantidade(), c.getBaseUnidade(),
                 c.getKcal(), c.getProteina(), c.getCarboidrato(), c.getGordura(), c.getFibra(), c.getGramasPorUnidade(),
                 c.getFonte(), fatores.fatorCorrecao(), fatores.fatorCoccao(), fatores.grupo()),
                 Exercicio.Origem.CATALOGO);
-        // A curadoria da V155 já está no formato da biblioteca: vai como está.
-        a.definirMedidasCaseiras(c.getMedidasCaseiras());
+        a.definirMedidasCaseiras(ajuste == null ? c.getMedidasCaseiras() : ajuste.getMedidasCaseiras());
         return a;
     }
 
@@ -627,15 +689,19 @@ public class BibliotecaService {
         }
         List<ApiError.FieldError> erros = new ArrayList<>();
         if (pedidas.size() > MEDIDAS_MAXIMAS) {
-            erros.add(new ApiError.FieldError("medidasCaseiras", "Use até " + MEDIDAS_MAXIMAS + " medidas caseiras."));
+            throw new ValidacaoException("Confira os dados do alimento.", "ALIMENTO_INVALIDO", List.of(
+                    new ApiError.FieldError("medidasCaseiras", "Use até " + MEDIDAS_MAXIMAS + " medidas caseiras.")));
         }
         Set<String> nomes = new HashSet<>();
         List<MedidaCaseira> limpas = new ArrayList<>();
+        boolean temPadrao = false;
         for (int i = 0; i < pedidas.size(); i++) {
             MedidaCaseira m = pedidas.get(i);
             String campo = "medidasCaseiras[" + i + "]";
             String nome = m == null ? null : Buscas.opcional(m.nome());
             BigDecimal peso = m == null ? null : m.quantidade();
+            String descricao = m == null ? null : Buscas.opcional(m.descricao());
+            boolean padrao = m != null && Boolean.TRUE.equals(m.padrao());
             if (nome == null || nome.length() > NOME_DA_MEDIDA_MAXIMO) {
                 erros.add(new ApiError.FieldError(campo + ".nome", "Nome da medida de 1 a " + NOME_DA_MEDIDA_MAXIMO + " caracteres."));
             } else if (!nomes.add(Buscas.semAcento(nome))) {
@@ -645,7 +711,14 @@ public class BibliotecaService {
                     || peso.stripTrailingZeros().scale() > 2) {
                 erros.add(new ApiError.FieldError(campo + ".quantidade", "Peso da medida de 0,01 a 9.999,99, com até 2 casas."));
             }
-            limpas.add(new MedidaCaseira(nome, peso));
+            if (descricao != null && descricao.length() > DESCRICAO_DA_MEDIDA_MAXIMA) {
+                erros.add(new ApiError.FieldError(campo + ".descricao", "Use até " + DESCRICAO_DA_MEDIDA_MAXIMA + " caracteres."));
+            }
+            if (padrao && temPadrao) {
+                erros.add(new ApiError.FieldError(campo + ".padrao", "Escolha uma única medida padrão."));
+            }
+            temPadrao |= padrao;
+            limpas.add(new MedidaCaseira(nome, peso, padrao ? true : null, descricao));
         }
         if (!erros.isEmpty()) {
             throw new ValidacaoException("Confira os dados do alimento.", "ALIMENTO_INVALIDO", erros);
