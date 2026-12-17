@@ -54,10 +54,19 @@ public class ExercicioController {
         return biblioteca.paginaDeExercicios(busca, grupos, video, imagem, modalidades, pagina, tamanho);
     }
 
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_LER')")
+    @GetMapping("/similares")
+    public List<ExercicioResponse> similares(@RequestParam String nome, @RequestParam(required = false) Boolean cardio,
+                                                @RequestParam(required = false) String grupo) {
+        return biblioteca.exerciciosSimilares(nome.strip(), cardio, grupo);
+    }
+
     @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")
     @PostMapping
-    public ExercicioResponse criar(@RequestBody @Valid ExercicioRequest request) {
-        return biblioteca.criarExercicio(request);
+    public ExercicioResponse criar(@RequestBody @Valid ExercicioRequest request,
+                             @RequestParam(defaultValue = "false") boolean criadoNaMontagem,
+                             @RequestParam(required = false) Exercicio.Finalidade finalidade) {
+        return biblioteca.criarExercicio(request, criadoNaMontagem, finalidade);
     }
 
     @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")

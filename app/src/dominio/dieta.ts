@@ -103,7 +103,9 @@ export function comKcalDosMacros(antes: ItemDieta | null, depois: ItemDieta): It
 export function trocarAlimento(item: ItemDieta, alimento: Alimento): ItemDieta {
   // A medida caseira era do alimento anterior (o peso dela não vale para o novo); o substituto igual ao novo sai.
   const substitutos = item.substitutos?.filter((s) => s.alimentoId !== alimento.id);
-  return recalcularItem({ ...semMedidaCaseira(item), substitutos, alimentoId: alimento.id, nome: alimento.nome, manual: false, fatorCorrecao: null, fatorCoccao: null }, alimento);
+  const convertido = recalcularItem({ ...semMedidaCaseira(item), substitutos, alimentoId: alimento.id || null, nome: alimento.nome,
+    manual: false, fatorCorrecao: null, fatorCoccao: null, grupo: alimento.id ? null : alimento.grupo, kcal: null, proteina: null, carboidrato: null, gordura: null, fibra: null }, alimento);
+  return { ...convertido, manual: !alimento.id };
 }
 
 /**
@@ -420,13 +422,14 @@ export function novoItem(alimento?: Alimento): ItemDieta {
       manual: true,
     };
   }
-  return recalcularItem(
+  const convertido = recalcularItem(
     {
       uid: novoUid(),
-      alimentoId: alimento.id,
+      alimentoId: alimento.id || null,
       nome: alimento.nome,
       quantidade: alimento.baseQuantidade,
       unidade: alimento.baseUnidade ?? 'g',
+      ...(!alimento.id && alimento.grupo ? { grupo: alimento.grupo } : {}),
       kcal: null,
       proteina: null,
       carboidrato: null,
@@ -436,6 +439,10 @@ export function novoItem(alimento?: Alimento): ItemDieta {
     },
     alimento,
   );
+  if (!alimento.id && alimento.baseUnidade === 'un' && alimento.gramasPorUnidade) {
+    return { ...convertido, manual: true, quantidade: alimento.gramasPorUnidade, unidade: 'g', medidaCaseira: 'unidade', medidaCaseiraQtd: 1 };
+  }
+  return { ...convertido, manual: !alimento.id };
 }
 
 /** Lista de objetos do JSON de fora: ausente, nulo ou não-lista vira `[]`; elemento que não é objeto some (offline não quebra). */

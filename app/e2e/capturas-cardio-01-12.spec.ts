@@ -31,7 +31,7 @@ for (const largura of [1920, 390]) {
 
       await page.getByRole('button', { name: 'Adicionar cardio' }).first().click();
       const folha = page.getByRole('dialog', { name: 'Escolher cardio' });
-      await expect(folha.getByRole('listbox').getByRole('option')).toHaveCount(3);
+      await expect(folha.getByRole('listbox').getByRole('option', { name: /^(?!Criar )/ })).toHaveCount(3);
       await page.screenshot({ path: destino('cards') });
     });
   }

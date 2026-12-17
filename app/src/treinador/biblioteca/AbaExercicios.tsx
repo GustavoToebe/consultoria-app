@@ -177,10 +177,10 @@ export function AbaExercicios() {
       {lista.length ? <LegendaDasModalidades modalidades={modalidadesExistentes(lista)} /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((e) => (
         s.selecionando ? (
-          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel antes={<CaixaDoItem s={s} id={e.id} nome={e.nome} />}
+          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel selos={e.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined} antes={<CaixaDoItem s={s} id={e.id} nome={e.nome} />}
             marcado={s.marcados.has(e.id)} aoTocarTextos={() => s.alternar(e.id)} />
         ) : (
-          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel
+          <LinhaDoExercicio key={e.id} exercicio={e} ampliavel selos={e.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' }] : undefined}
             acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${e.nome}`} aoTocar={() => editar(e)} /></Permitido>} />
         )
       ))}</ListaEmColunas> : null}

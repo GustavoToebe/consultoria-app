@@ -44,14 +44,17 @@ const DETALHE: PlanoDetalhe<ConteudoDieta> = {
   versoes: [{ id: 'v0000000-0000-4000-8000-0000000000e8', numero: 1, publicadoEm: '2026-12-01T12:00:00Z' }],
 };
 
-async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO' | 'AREIA', biblioteca: Alimento[] = BIBLIOTECA) {
+async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO' | 'AREIA', biblioteca: Alimento[] = BIBLIOTECA, salvar = false) {
   await page.setViewportSize({ width: largura, height: altura });
   await page.addInitScript(([id, p]) => localStorage.setItem(`treinos:${id}:preferencias`, p), [TREINADOR.id, JSON.stringify(tema ? { tema } : {})]);
   const api = await simularApi(page, {
-    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'] })),
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR', ...(salvar ? ['BIBLIOTECA_LER', 'BIBLIOTECA_ALTERAR'] : [])] })),
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: biblioteca },
+    'GET /alimentos/similares': { corpo: [] },
+    'POST /alimentos': { corpo: alimento('f0000000-0000-4000-8000-0000000000ff', 'Pera fictícia', 85, 1, 10, 0,
+      { grupo: 'Frutas', criadoNaMontagem: true }) },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -67,13 +70,51 @@ async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO'
 
 const linha = (page: Page, nome: string) => page.getByRole('button', { name: new RegExp(`^${nome}, (quantidade|falta a quantidade)`) });
 const opcao = (page: Page, nome: string) => page.getByRole('option', { name: new RegExp(`^${nome},`) });
-const nomesDasOpcoes = async (page: Page) => (await page.getByRole('option').allTextContents()).map((t) => BIBLIOTECA.find((a) => t.startsWith(a.nome))?.nome);
+const nomesDasOpcoes = async (page: Page) => (await page.getByRole('option', { name: /, / }).allTextContents()).map((t) => BIBLIOTECA.find((a) => t.startsWith(a.nome))?.nome);
 async function abrirAlimento(page: Page, nome: string) {
   await linha(page, nome).click();
   await expect(linha(page, nome)).toHaveAttribute('aria-expanded', 'true');
   return page.getByRole('region', { name: `Editando ${nome}` });
 }
 const painel = (page: Page) => page.getByRole('region', { name: 'Filtros de alimentos' });
+
+test('alimento salvo na montagem reaparece na seleção sem recarregar a página', async ({ page }) => {
+  await abrir(page, 1280, 1000, undefined, BIBLIOTECA, true);
+  const novo = page.getByRole('button', { name: 'Novo alimento', exact: true });
+  await novo.click();
+  const folha = page.getByRole('dialog', { name: 'Escolher alimento' });
+  await folha.getByRole('textbox', { name: 'Buscar alimento' }).fill('Pera fictícia');
+  await folha.getByRole('option', { name: 'Criar “Pera fictícia”' }).click();
+  const criar = page.getByRole('dialog', { name: 'Criar alimento' });
+  await criar.getByRole('textbox', { name: 'Calorias (kcal)' }).fill('85');
+  await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
+  await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
+  await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
+  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await criar.getByRole('button', { name: 'Salvar na biblioteca' }).click();
+  await expect(linha(page, 'Pera fictícia')).toBeVisible();
+  await novo.click();
+  await expect(opcao(page, 'Pera fictícia').getByText('Criado na montagem')).toBeVisible();
+});
+
+test('montagem local de alimento mantém as calorias informadas e abre na quantidade', async ({ page }) => {
+  await abrir(page, 1280);
+  await page.getByRole('button', { name: 'Novo alimento', exact: true }).click();
+  const folha = page.getByRole('dialog', { name: 'Escolher alimento' });
+  await folha.getByRole('textbox', { name: 'Buscar alimento' }).fill('Pera fictícia');
+  await folha.getByRole('option', { name: 'Criar “Pera fictícia”' }).click();
+  const criar = page.getByRole('dialog', { name: 'Criar alimento' });
+  await criar.getByRole('textbox', { name: 'Calorias (kcal)' }).fill('85');
+  await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
+  await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
+  await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
+  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await expect(criar.getByText('As calorias não batem com os macros. Confira.')).toBeVisible();
+  await criar.getByRole('button', { name: 'Usar só nesta dieta' }).click();
+  const editor = page.getByRole('region', { name: 'Editando Pera fictícia' });
+  await expect(editor.getByRole('textbox', { name: 'Quantidade' })).toBeFocused();
+  await expect(editor.getByRole('textbox', { name: /kcal/i })).toHaveValue('85');
+});
 
 test('adicionar alimento: lista com ícone, origem e macros; painel com contagens; filtrar e escolher', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);

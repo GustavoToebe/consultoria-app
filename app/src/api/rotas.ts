@@ -1923,6 +1923,11 @@ export const listarExerciciosPagina = (filtro: {
   if (filtro.imagem !== undefined) q.append("imagem", String(filtro.imagem));
   return requisicao<PaginaDeExercicios>(`/exercicios/pagina?${q.toString()}`);
 };
+export const similaresDeExercicio = (nome: string, cardio: boolean, grupo = '') =>
+  requisicao<Exercicio[]>(`/exercicios/similares?nome=${seg(nome)}&cardio=${cardio}&grupo=${seg(grupo)}`);
+export const criarExercicioNaMontagem = (dados: ExercicioRequest, finalidade?: Exercicio["finalidade"]) =>
+  requisicao<Exercicio>(`/exercicios?criadoNaMontagem=true${finalidade ? `&finalidade=${seg(finalidade)}` : ""}`,
+    { metodo: "POST", corpo: dados });
 export const criarExercicio = (dados: ExercicioRequest) =>
   requisicao<Exercicio>("/exercicios", { metodo: "POST", corpo: dados });
 export const alterarExercicio = (id: string, dados: ExercicioRequest) =>
@@ -2017,6 +2022,11 @@ export const fatoresDosAlimentos = (ids: string[]) =>
   requisicao<FatoresDoAlimento[]>(
     `/alimentos/fatores?ids=${ids.map(seg).join(",")}`,
   );
+export const similaresDeAlimento = (nome: string, grupo = '') =>
+  requisicao<Alimento[]>(`/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
+export const criarAlimentoNaMontagem = (dados: AlimentoRequest, estadoPreparo?: Alimento["estadoPreparo"]) =>
+  requisicao<Alimento>(`/alimentos?criadoNaMontagem=true${estadoPreparo ? `&estadoPreparo=${seg(estadoPreparo)}` : ""}`,
+    { metodo: "POST", corpo: dados });
 export const criarAlimento = (dados: AlimentoRequest) =>
   requisicao<Alimento>("/alimentos", { metodo: "POST", corpo: dados });
 export const alterarAlimento = (id: string, dados: AlimentoRequest) =>

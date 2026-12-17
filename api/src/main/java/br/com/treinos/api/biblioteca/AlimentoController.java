@@ -50,10 +50,18 @@ public class AlimentoController {
         return biblioteca.fatoresDosAlimentos(ids);
     }
 
+    @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_LER')")
+    @GetMapping("/similares")
+    public List<AlimentoResponse> similares(@RequestParam String nome, @RequestParam(required = false) String grupo) {
+        return biblioteca.alimentosSimilares(nome.strip(), grupo);
+    }
+
     @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")
     @PostMapping
-    public AlimentoResponse criar(@RequestBody @Valid AlimentoRequest request) {
-        return biblioteca.criarAlimento(request);
+    public AlimentoResponse criar(@RequestBody @Valid AlimentoRequest request,
+                             @RequestParam(defaultValue = "false") boolean criadoNaMontagem,
+                             @RequestParam(required = false) Alimento.EstadoPreparo estadoPreparo) {
+        return biblioteca.criarAlimento(request, criadoNaMontagem, estadoPreparo);
     }
 
     @PreAuthorize("hasAuthority('PERM_BIBLIOTECA_ALTERAR')")

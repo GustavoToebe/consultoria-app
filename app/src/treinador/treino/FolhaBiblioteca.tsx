@@ -5,6 +5,8 @@ import { StyleSheet, View } from 'react-native';
 import { listarExercicios } from '../../api/rotas';
 import type { Exercicio, ExercicioPlano } from '../../api/tipos';
 import { podeSerAlternativa } from '../../dominio/alternativasDoExercicio';
+import { useSessao } from '../../sessao/SessaoProvider';
+import { FolhaCriarExercicio, type ExercicioManualDaMontagem } from './FolhaCriarExercicio';
 import { filtrosAoAbrir, linhaDoManual, preFiltroDaTroca } from '../../dominio/escolhaDoExercicio';
 import {
   chipsDosExercicios, coincideComABusca, contagemDosGrupos, contagemDosTipos, detalheDoExercicio, modalidadesExistentes, nomeDaModalidade, opcoesDeModalidade,
@@ -17,7 +19,8 @@ import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { DesenhoDaCaixa, LinhaDaLista } from '../../ui/LinhaDaLista';
 import { Texto } from '../../ui/Texto';
-import { useCarregar } from '../../ui/useCarregar';
+import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { CHAVE_DOS_EXERCICIOS } from '../plano/cacheDosPlanos';
 import { LADO_DA_MINIATURA, LegendaDasModalidades, LinhaDoExercicio, PainelDeExercicios } from '../biblioteca/ModalidadeDoExercicio';
 import { FolhaDeEscolhaDaBiblioteca } from '../FolhaDeEscolhaDaBiblioteca';
 import { FiltroDoTipoDeCardio } from './FiltroDoTipoDeCardio';
@@ -68,6 +71,7 @@ export function FolhaBiblioteca({
   atual,
   buscaInicial,
   grupoInicial,
+  criarNaMontagem = false,
   aoEscolher,
   aoFechar,
 }: {
@@ -80,15 +84,19 @@ export function FolhaBiblioteca({
   buscaInicial?: string;
   /** Sem `atual`: o grupo que a folha abre filtrado, escolhido entre os grupos da biblioteca (o "Corrigir" da importação). */
   grupoInicial?: (grupos: readonly string[]) => string | null;
-  aoEscolher: (escolhidos: (Exercicio | { nome: string })[]) => void;
+  criarNaMontagem?: boolean;
+  aoEscolher: (escolhidos: (Exercicio | ExercicioManualDaMontagem)[]) => void;
   aoFechar: () => void;
 }) {
   const { cores } = useTema();
+  const { pode } = useSessao();
+  const [criar, setCriar] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   // Quantos saíram da seleção no último Aplicar (fica até a próxima mudança de filtro ou o fechar).
   const [avisoDoGrupo, setAvisoDoGrupo] = useState<string | null>(null);
-  const { dados, erro, carregando, recarregar } = useCarregar(visivel ? 'biblioteca-exercicios' : null, () => listarExercicios());
-  const daFolha = (dados ?? []).filter((e) => (alternativaDe ? podeSerAlternativa(alternativaDe, e) : !cardio || e.modalidade === 'CARDIO'));
+  const consulta = !criarNaMontagem || pode('BIBLIOTECA_LER');
+  const { dados, erro, carregando, recarregar } = useCarregarDaSessao(visivel && consulta ? CHAVE_DOS_EXERCICIOS : null, () => listarExercicios());
+  const daFolha = (consulta ? dados ?? [] : []).filter((e) => (alternativaDe ? podeSerAlternativa(alternativaDe, e) : !cardio || e.modalidade === 'CARDIO'));
   // O cardio não tem grupo muscular: o painel troca os grupos pelos tipos de cardio.
   const grupos = cardio ? [] : contagemDosGrupos(daFolha);
   const tipos = cardio ? contagemDosTipos(daFolha) : [];
@@ -104,6 +112,7 @@ export function FolhaBiblioteca({
   const [estavaVisivel, setEstavaVisivel] = useState(visivel);
   if (visivel !== estavaVisivel) {
     setEstavaVisivel(visivel);
+    if (!visivel) setCriar(null);
     if (!visivel) { setMarcados(new Set()); setAvisoDoGrupo(null); }
   }
   const assunto = cardio ? 'cardio' : 'exercícios';
@@ -134,7 +143,7 @@ export function FolhaBiblioteca({
       visivel={visivel}
       titulo={alternativaDe ? 'Escolher alternativa' : cardio ? 'Escolher cardio' : 'Escolher exercício'}
       assunto={assunto}
-      itens={dados ? daFolha : null} erro={erro} carregando={carregando} recarregar={recarregar}
+      itens={!consulta || dados ? daFolha : null} erro={erro} carregando={carregando} recarregar={recarregar}
       idDe={(e) => e.id}
       filtrosAoAbrir={filtrosAoAbrir(preFiltroInicial(preFiltroDaTroca(atual, daFolha, cardio), grupos, grupoInicial))}
       limpo={SEM_FILTROS_DE_EXERCICIOS}
@@ -153,9 +162,14 @@ export function FolhaBiblioteca({
       rotuloDaOpcao={(e, doAtual) => [e.nome, `${nomeDaModalidade(e.modalidade)}${detalheDoExercicio(e) ? ` · ${detalheDoExercicio(e)}` : ''}`, doAtual ? 'atual' : ''].filter(Boolean).join(', ')}
       linha={(e, { ativa, atual: doAtual, marcado }) => (
         <LinhaDoExercicio exercicio={e} marcado={ativa} antes={multiplo ? <DesenhoDaCaixa marcado={marcado} /> : undefined}
-          selos={doAtual ? [{ texto: 'Atual', tipo: 'neutro' }] : undefined} />
+          selos={[...(e.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []), ...(doAtual ? [{ texto: 'Atual', tipo: 'neutro' as const }] : [])]} />
       )}
       linhaExtra={(resultados, busca) => {
+        if (criarNaMontagem && (!alternativaDe || pode('BIBLIOTECA_ALTERAR'))) return {
+          chave: 'criar', rotulo: busca.trim() ? `Criar “${busca.trim()}”` : 'Criar exercício', acionar: () => setCriar(busca.trim()),
+          desenho: (ativa) => <LinhaDaLista titulo={busca.trim() ? `Criar “${busca.trim()}”` : 'Criar exercício'} marcado={ativa}
+            valores={<Texto variante={resultados ? 'pequeno' : 'subtitulo'}>+ Adicionar um exercício novo</Texto>} />,
+        };
         const manual = linhaDoManual(busca, { alternativa: !!alternativaDe, cardio, resultados });
         return manual ? {
           chave: 'manual', rotulo: manual.rotulo, acionar: () => aoEscolher([...marcadosEmOrdem(), { nome: manual.nome }]),
@@ -216,6 +230,9 @@ export function FolhaBiblioteca({
             aoTocar={adicionar} desabilitado={marcados.size === 0} motivo="Marque ao menos um exercício." />
         </>
       ) : undefined}
+      sobreposta={visivel && criar !== null ? <FolhaCriarExercicio inicial={criar} cardio={cardio || alternativaDe?.modalidade === 'CARDIO'}
+      permitirLocal={!alternativaDe} aceita={(e) => alternativaDe ? podeSerAlternativa(alternativaDe, e) : !cardio || e.modalidade === 'CARDIO'}
+      aoFechar={() => setCriar(null)} aoUsar={(e) => aoEscolher([...marcadosEmOrdem(), e])} /> : null}
       aoFechar={aoFechar} />
   );
 }

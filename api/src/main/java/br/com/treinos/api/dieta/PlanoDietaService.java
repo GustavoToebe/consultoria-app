@@ -3,6 +3,7 @@ package br.com.treinos.api.dieta;
 import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.biblioteca.Alimento;
 import br.com.treinos.api.biblioteca.AlimentoRepository;
+import br.com.treinos.api.biblioteca.GrupoDoAlimento;
 import br.com.treinos.api.equipe.AcessoAtual;
 import br.com.treinos.api.pastas.PastaRepository;
 import br.com.treinos.api.planos.PlanoServiceBase;
@@ -113,7 +114,9 @@ public class PlanoDietaService extends PlanoServiceBase<PlanoDieta, PlanoDietaVe
                 : alimentos.findAllById(ids).stream().collect(Collectors.toMap(Alimento::getId, Function.identity()));
         return conteudo.comItens(i -> {
             Alimento a = i.alimentoId() == null ? null : porId.get(i.alimentoId());
-            return a == null ? i.comDadosDaBiblioteca(null, null, null, null)
+            // Itens manuais podem trazer o grupo escolhido na montagem, sem copiar fatores de outro alimento.
+            String grupoManual = i.alimentoId() == null && Boolean.TRUE.equals(i.manual()) ? GrupoDoAlimento.normalizar(i.grupo()) : null;
+            return a == null ? i.comDadosDaBiblioteca(null, null, grupoManual, null)
                     : i.comDadosDaBiblioteca(a.getFatorCorrecao(), a.getFatorCoccao(), a.getGrupo(), a.getNome());
         });
     }
