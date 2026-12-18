@@ -244,7 +244,7 @@ export function LinhaDoAlimento(p: Props) {
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}
       {salvarNaBiblioteca && item.manual && p.podeSalvarNaBiblioteca ? (
-        <FolhaCriarAlimento inicial={item.nome} itemManual={item} aoFechar={() => setSalvarNaBiblioteca(false)}
+        <FolhaCriarAlimento inicial={item.nome} itemManual={item} gruposDaConsultoria={p.biblioteca?.map((a) => a.grupo)} aoFechar={() => setSalvarNaBiblioteca(false)}
           aoUsar={(alimento) => { p.aoMudar(trocarAlimento(item, alimento)); setSalvarNaBiblioteca(false); }} />
       ) : null}
       {folhaDoNome ? (

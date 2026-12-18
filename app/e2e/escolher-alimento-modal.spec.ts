@@ -56,6 +56,7 @@ async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO'
       { grupo: 'Frutas', criadoNaMontagem: true }) },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
+    'GET /catalogo/alimentos/grupos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -90,7 +91,9 @@ test('alimento salvo na montagem reaparece na seleção sem recarregar a página
   await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
   await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
   await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
-  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await criar.getByRole('button', { name: /^Grupo na lista de compras: / }).click();
+  await page.getByLabel('Buscar ou digitar um grupo').fill('Frutas');
+  await page.getByRole('option', { name: 'Usar “Frutas”, Novo grupo' }).click();
   await criar.getByRole('button', { name: 'Salvar na biblioteca' }).click();
   await expect(linha(page, 'Pera fictícia')).toBeVisible();
   await novo.click();
@@ -108,7 +111,9 @@ test('montagem local de alimento mantém as calorias informadas e abre na quanti
   await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
   await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
   await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
-  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await criar.getByRole('button', { name: /^Grupo na lista de compras: / }).click();
+  await page.getByLabel('Buscar ou digitar um grupo').fill('Frutas');
+  await page.getByRole('option', { name: 'Usar “Frutas”, Novo grupo' }).click();
   await expect(criar.getByText('As calorias não batem com os macros. Confira.')).toBeVisible();
   await criar.getByRole('button', { name: 'Usar só nesta dieta' }).click();
   const editor = page.getByRole('region', { name: 'Editando Pera fictícia' });
