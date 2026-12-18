@@ -151,6 +151,7 @@ async function abrir(page: Page, largura: number, aba: string, opcoes: { tamanho
     [`GET /alunos/${ID}/execucoes`]: { corpo: DIAS },
     [`GET /alunos/${ID}/mobilidade/registros`]: { corpo: [] },
     [`GET /alunos/${ID}/agua`]: { corpo: ['2026-10-13', '2026-10-14', '2026-10-15', '2026-10-17', '2026-10-18'].map((data, i) => ({ data, aguaMl: 1500 + i * 400 })) },
+    [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ID}/sessoes-concluidas`]: {
       corpo: {
         totalConcluidos: 4,
@@ -545,7 +546,8 @@ for (const largura of LARGURAS) {
   // Acompanhamento (11/12, pilhas equilibradas como a Evolução): Evolução das respostas abre a direita; abaixo de 2560,
   // Frequência e Água continuam dividindo a linha das contagens.
   for (const [aba, esquerda, direita, aoLado] of [
-    ['acompanhamento', 'Frequência e mobilidade', 'Evolução das respostas', 'Água'],
+    // Desde 18/12 o cartão "Adesão da dieta" entra no fim da lista e a alvenaria equilibra de novo: a Água abre a direita.
+    ['acompanhamento', 'Frequência e mobilidade', 'Água', 'Água'],
     ['evolucao', 'Peso', 'Avaliação física', 'Avaliação física'],
   ] as const) {
     test(`${largura} px: ${aba} em duas pilhas só a partir de 2560`, async ({ page }) => {

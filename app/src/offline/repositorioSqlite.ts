@@ -12,6 +12,7 @@ import {
   proximoInstante,
   registroComPlacas,
   type DadosAgua,
+  type DadosMarcacaoDoDia,
   type DadosMidia,
   type DadosNota,
   type DadosRegistro,
@@ -21,6 +22,8 @@ import {
   type DadosMobilidade,
   type DadosSessaoConcluida,
   type PacoteSalvo,
+  type MarcacaoDoDiaLocal,
+  type PreferenciaDeMarcacaoLocal,
   type RegistroAguaLocal,
   type RegistroLocal,
   type RegistroMobilidadeLocal,
@@ -231,6 +234,28 @@ const paraAgua = (l: LinhaAgua): RegistroAguaLocal => ({
   id: l.id,
   data: l.data,
   aguaMl: l.agua_ml,
+  alteradoEm: l.alterado_em,
+  situacao: l.situacao,
+  motivo: l.motivo,
+});
+
+interface LinhaMarcacao {
+  id: string;
+  data: string;
+  marcados: string;
+  refeicoes: string;
+  alterado_em: string;
+  situacao: MarcacaoDoDiaLocal['situacao'];
+  motivo: string | null;
+}
+
+const COLUNAS_MARCACAO = 'id, data, marcados, refeicoes, alterado_em, situacao, motivo';
+
+const paraMarcacao = (l: LinhaMarcacao): MarcacaoDoDiaLocal => ({
+  id: l.id,
+  data: l.data,
+  marcados: JSON.parse(l.marcados) as MarcacaoDoDiaLocal['marcados'],
+  refeicoes: JSON.parse(l.refeicoes) as MarcacaoDoDiaLocal['refeicoes'],
   alteradoEm: l.alterado_em,
   situacao: l.situacao,
   motivo: l.motivo,
@@ -732,6 +757,113 @@ export class RepositorioSqlite implements RepositorioLocal {
     );
   }
 
+  // ---- Marcação da dieta (tabela própria, mesma fila de envio) ----
+
+  listarMarcacoesDaDieta(): Promise<MarcacaoDoDiaLocal[]> {
+    return this.emFila([], async (b) =>
+      (await b.todos<LinhaMarcacao>(`select ${COLUNAS_MARCACAO} from marcacao_da_dieta order by rowid`)).map(paraMarcacao),
+    );
+  }
+
+  registrarMarcacaoDoDia(dados: DadosMarcacaoDoDia): Promise<MarcacaoDoDiaLocal> {
+    const semBanco: MarcacaoDoDiaLocal = { ...dados, id: '', alteradoEm: '', situacao: 'LOCAL', motivo: null };
+    return this.emFila(semBanco, (b) =>
+      b.transacao(async (t) => {
+        const anterior = await t.primeiro<{ id: string; alterado_em: string }>(
+          'select id, alterado_em from marcacao_da_dieta where data = ?',
+          [dados.data],
+        );
+        const registro: MarcacaoDoDiaLocal = {
+          data: dados.data,
+          marcados: dados.marcados,
+          refeicoes: dados.refeicoes,
+          id: anterior?.id ?? this.novoId(),
+          alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
+          situacao: 'LOCAL',
+          motivo: null,
+        };
+        const marcados = JSON.stringify(registro.marcados);
+        const refeicoes = JSON.stringify(registro.refeicoes);
+        if (anterior) {
+          await t.rodar(
+            "update marcacao_da_dieta set marcados = ?, refeicoes = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+            [marcados, refeicoes, registro.alteradoEm, registro.id],
+          );
+        } else {
+          await t.rodar(`insert into marcacao_da_dieta (${COLUNAS_MARCACAO}) values (?, ?, ?, ?, ?, ?, ?)`, [
+            registro.id,
+            registro.data,
+            marcados,
+            refeicoes,
+            registro.alteradoEm,
+            registro.situacao,
+            registro.motivo,
+          ]);
+        }
+        return registro;
+      }),
+    );
+  }
+
+  pendentesMarcacoesDaDieta(limite = 100): Promise<MarcacaoDoDiaLocal[]> {
+    return this.emFila([], async (b) =>
+      (
+        await b.todos<LinhaMarcacao>(
+          `select ${COLUNAS_MARCACAO} from marcacao_da_dieta where situacao = 'LOCAL' order by alterado_em, rowid limit ?`,
+          [limite],
+        )
+      ).map(paraMarcacao),
+    );
+  }
+
+  aplicarResultadosMarcacoesDaDieta(enviados: Pick<MarcacaoDoDiaLocal, 'id' | 'alteradoEm'>[], resultados: ResultadoEnvio[]): Promise<void> {
+    return this.emFila(undefined, (b) =>
+      b.transacao(async (t) => {
+        const enviadoEm = new Map(enviados.map((e) => [e.id, e.alteradoEm]));
+        for (const r of resultados) {
+          const alteradoEm = enviadoEm.get(r.id);
+          if (alteradoEm === undefined) continue;
+          const [situacao, motivo] =
+            r.situacao === 'RECUSADO' ? ['FALHOU', r.motivo ?? 'Recusado pelo servidor.'] : ['ENVIADO', null];
+          await t.rodar(
+            "update marcacao_da_dieta set situacao = ?, motivo = ? where id = ? and situacao = 'LOCAL' and alterado_em = ?",
+            [situacao, motivo, r.id, alteradoEm],
+          );
+        }
+        await t.rodar("delete from marcacao_da_dieta where situacao = 'ENVIADO' and data < ?", [limiteGuardados(this.agora())]);
+      }),
+    );
+  }
+
+  recusarPendentesDasMarcacoes(motivo: string): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      await b.rodar("update marcacao_da_dieta set situacao = 'FALHOU', motivo = ? where situacao = 'LOCAL'", [motivo]);
+    });
+  }
+
+  lerPreferenciaDeMarcacao(): Promise<PreferenciaDeMarcacaoLocal | null> {
+    return this.emFila(null, (b) => this.lerDocumento<PreferenciaDeMarcacaoLocal>(b, 'preferenciaDeMarcacao'));
+  }
+
+  gravarPreferenciaDeMarcacao(ativa: boolean): Promise<PreferenciaDeMarcacaoLocal> {
+    const semBanco: PreferenciaDeMarcacaoLocal = { ativa, alteradoEm: '', situacao: 'LOCAL' };
+    return this.emFila(semBanco, async (b) => {
+      const anterior = await this.lerDocumento<PreferenciaDeMarcacaoLocal>(b, 'preferenciaDeMarcacao');
+      const preferencia: PreferenciaDeMarcacaoLocal = { ativa, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
+      await this.gravarDocumento(b, 'preferenciaDeMarcacao', preferencia);
+      return preferencia;
+    });
+  }
+
+  marcarPreferenciaDeMarcacaoEnviada(alteradoEm: string): Promise<void> {
+    return this.emFila(undefined, async (b) => {
+      const atual = await this.lerDocumento<PreferenciaDeMarcacaoLocal>(b, 'preferenciaDeMarcacao');
+      if (atual && atual.situacao === 'LOCAL' && atual.alteradoEm === alteradoEm) {
+        await this.gravarDocumento(b, 'preferenciaDeMarcacao', { ...atual, situacao: 'ENVIADO' });
+      }
+    });
+  }
+
   // ---- Conclusões do treino (tabela própria, mesma fila de envio) ----
 
   listarSessoesConcluidas(): Promise<RegistroSessaoConcluidaLocal[]> {
@@ -1094,8 +1226,9 @@ export class RepositorioSqlite implements RepositorioLocal {
           "update sessao_concluida set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'",
         );
         const agua = await t.rodar("update agua_do_dia set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
+        const marcacoes = await t.rodar("update marcacao_da_dieta set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
         const notas = await t.rodar("update nota_de_exercicio set situacao = 'LOCAL', motivo = null where situacao = 'FALHOU'");
-        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + notas.alteradas;
+        return series.alteradas + mobilidade.alteradas + conclusoes.alteradas + agua.alteradas + marcacoes.alteradas + notas.alteradas;
       }),
     );
   }
@@ -1131,17 +1264,22 @@ export class RepositorioSqlite implements RepositorioLocal {
       if (this.encerrado) return 0;
       const { banco } = await this.abrir();
       const retidos = await banco.transacao(async (t) => {
+        // A preferência ainda não enviada mora em `kv` e é a única linha dali que fica (o resto da fila é por tabela).
+        const preferencia = await this.lerDocumento<PreferenciaDeMarcacaoLocal>(t, 'preferenciaDeMarcacao');
         await this.apagarDadosDaPessoa(t);
+        if (preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'preferenciaDeMarcacao', preferencia);
         await t.rodar("delete from registro where situacao <> 'LOCAL'");
         await t.rodar("delete from registro_mobilidade where situacao <> 'LOCAL'");
         await t.rodar("delete from sessao_concluida where situacao <> 'LOCAL'");
         await t.rodar("delete from agua_do_dia where situacao <> 'LOCAL'");
+        await t.rodar("delete from marcacao_da_dieta where situacao <> 'LOCAL'");
         const { n } = (await t.primeiro<{ n: number }>(
           'select (select count(*) from registro) + (select count(*) from registro_mobilidade) + ' +
-            '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) as n',
+            '(select count(*) from sessao_concluida) + (select count(*) from agua_do_dia) + ' +
+            '(select count(*) from marcacao_da_dieta) as n',
         )) ?? { n: 0 };
-        if (n > 0) await this.gravarDocumento(t, 'filaRetida', { desde: this.agora().toISOString() });
-        return n;
+        if (n > 0 || preferencia?.situacao === 'LOCAL') await this.gravarDocumento(t, 'filaRetida', { desde: this.agora().toISOString() });
+        return n + (preferencia?.situacao === 'LOCAL' ? 1 : 0);
       });
       this.encerrado = true;
       // Os dados já saíram na transação; apagar o arquivo (sem fila) é só arrumação, e o `vacuum` encolhe o que sobrou.
@@ -1174,6 +1312,7 @@ export class RepositorioSqlite implements RepositorioLocal {
         await t.rodar('delete from registro_mobilidade');
         await t.rodar('delete from sessao_concluida');
         await t.rodar('delete from agua_do_dia');
+        await t.rodar('delete from marcacao_da_dieta');
       });
       await banco.executar('vacuum').catch(() => undefined);
       return 'vencida';

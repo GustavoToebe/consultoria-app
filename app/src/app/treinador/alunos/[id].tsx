@@ -18,6 +18,7 @@ import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
+import { CartaoAdesaoDaDieta } from '../../../treinador/CartaoAdesaoDaDieta';
 import { CartaoRecordesDaSemana } from '../../../treinador/CartaoRecordesDaSemana';
 import { AvisoDoInativar, useResumoDoInativar } from '../../../treinador/financeiro/AvisoDoInativar';
 import { FolhaDeEncerrar } from '../../../treinador/financeiro/FolhaDeEncerrar';
@@ -288,7 +289,13 @@ export default function FichaAluno() {
     // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
     if (pilhas) {
       return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
-        pecas={pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
+        pecas={[
+          ...pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) })),
+          // Adesão da dieta (18/12): peça própria no fim, para não mudar a ordem nem o equilíbrio dos cartões que já estavam.
+          ...(aba === 'acompanhamento' && pilhas.includes('agua') && pode('DIETA_LER')
+            ? [{ chave: 'adesaoDaDieta', coluna: undefined, conteudo: (esticar: boolean) => <CartaoAdesaoDaDieta alunoId={a.id} esticar={esticar} /> }]
+            : []),
+        ]} />;
     }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
@@ -303,6 +310,7 @@ export default function FichaAluno() {
             })}
           </View>
         ) : null}
+        {contagens.includes('agua') && pode('DIETA_LER') ? <CartaoAdesaoDaDieta alunoId={a.id} esticar={false} /> : null}
         {lista.filter((b) => !CONTAGENS.includes(b)).map((b) => <Fragment key={b}>{bloco(b, a)}</Fragment>)}
       </>
     );

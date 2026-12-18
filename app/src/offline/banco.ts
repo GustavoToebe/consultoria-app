@@ -37,14 +37,15 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 6: colunas `nome`, `inicio_em` e `esforco` em `sessao_concluida`; tabelas `nota_de_exercicio` (nota por exercício e dia, na
  *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
  * 7: colunas `placas` e `peso_da_placa_kg` em `registro` (série feita em placas, docs/planos/placas-no-aluno.md).
+ * 8: tabela `marcacao_da_dieta` (alimentos marcados no dia, na mesma fila de envio; um registro por dia).
  */
-export const VERSAO_ESQUEMA = 7;
+export const VERSAO_ESQUEMA = 8;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
  * `registro` é a fila de envio, com a mesma chave única do servidor (versão, série, dia);
  * `registro_mobilidade` é a mesma fila para a mobilidade (versão, item, dia), em tabela própria;
- * `sessao_concluida` é a mesma fila para o treino concluído (versão, sessão, dia); `agua_do_dia`, para a água (dia);
+ * `sessao_concluida` é a mesma fila para o treino concluído (versão, sessão, dia); `agua_do_dia`, para a água (dia); `marcacao_da_dieta`, para a marcação da dieta (dia);
  * `inicio_do_treino` não é fila.
  * Tudo é `create ... if not exists`: subir a versão do esquema é só acrescentar o que falta (banco antigo ganha a
  * tabela nova na próxima abertura, sem perder o que já tinha).
@@ -146,6 +147,16 @@ const ESQUEMA = `
     motivo text
   );
   create index if not exists ix_agua_do_dia_situacao on agua_do_dia (situacao, alterado_em);
+  create table if not exists marcacao_da_dieta (
+    id text primary key,
+    data text not null unique,
+    marcados text not null,
+    refeicoes text not null,
+    alterado_em text not null,
+    situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
+    motivo text
+  );
+  create index if not exists ix_marcacao_da_dieta_situacao on marcacao_da_dieta (situacao, alterado_em);
   create table if not exists inicio_do_treino (
     chave text primary key,
     data text not null,

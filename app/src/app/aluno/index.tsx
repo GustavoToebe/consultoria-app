@@ -19,6 +19,7 @@ import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
 import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
+import { LembreteDaDietaNoInicio } from '../../aluno/inicio/LembreteDaDietaNoInicio';
 import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
 import { CartaoVitrineDoInicio } from '../../aluno/vitrine/CartaoVitrineDoInicio';
 import { useVitrineDoAluno } from '../../aluno/vitrine/useVitrineDoAluno';
@@ -114,9 +115,14 @@ export default function InicioAluno() {
           />
         );
       case 'dieta':
-        return largo
-          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
-          : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />;
+        return (
+          <>
+            {largo
+              ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
+              : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />}
+            <LembreteDaDietaNoInicio conteudo={dietaDoPlano?.conteudo} dia={diaDaDieta} />
+          </>
+        );
       case 'agua': return dietaDoPlano?.conteudo.aguaLitros ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano.conteudo.aguaLitros} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
       case 'compromissos': return <CartaoCompromissos />;

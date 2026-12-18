@@ -1,6 +1,6 @@
 # Substitutos da dieta por calorias
 
-Situação: Entregue na branch, aguardando a CI (18/12/2026) · Onde: branch `feat/substitutos-por-calorias` · Atualizado: 18/12/2026
+Situação: Entregue (PR #401, merge `9e3d31032` em 18/12/2026, 7 checks verdes) · Onde: main · Atualizado: 18/12/2026
 
 ## Objetivo
 O substituto de um alimento da dieta passa a entregar as mesmas calorias do original (pedido do Saraiva), pela mesma conta e pelo mesmo seletor "Manter" do "Trocar alimento", e o aluno vê a quantidade e a kcal de cada opção.
@@ -28,4 +28,4 @@ O substituto de um alimento da dieta passa a entregar as mesmas calorias do orig
 ## O que ficou para trás
 - Abaixo de 50 g o "Trocar alimento" arredonda de 1 em 1 g; o substituto mantém 5 g (pedido). Se quiserem uma regra só também no passo, é uma linha em `arredondarNoPasso`.
 - Substituto digitado à mão sem kcal gravada continua sem kcal para o aluno até o "Recalcular pelas calorias".
-- Substituto com macros (para a barra de proteína da marcação de alimentos) é da frente de marcação.
+- Substituto com macros (para a barra de proteína da marcação): feito na frente de marcação (`marcar-alimentos-da-dieta-18-12.md`).

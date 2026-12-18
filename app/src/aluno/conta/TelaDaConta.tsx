@@ -45,6 +45,7 @@ import { DetalheMeuPerfil } from './DetalheMeuPerfil';
 import { DetalheMeusDados } from './DetalheMeusDados';
 import { FolhaCriarSenha } from './FolhaCriarSenha';
 import { FolhaTrocarSenha } from './FolhaTrocarSenha';
+import { InterruptorDeMarcarAlimentos } from './InterruptorDeMarcarAlimentos';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
@@ -199,7 +200,7 @@ export function TelaDaConta() {
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
       {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
       <Folha visivel={detalhe === 'aparencia'} lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
-        <PreferenciasDoApp comTitulo={false} extras={<><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
+        <PreferenciasDoApp comTitulo={false} extras={<><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>
     </View>
   );

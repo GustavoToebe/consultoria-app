@@ -402,7 +402,7 @@ class ValidadorDietaTest {
     }
 
     private static ConteudoDieta.Substituto substituto(String nome) {
-        return new ConteudoDieta.Substituto(UUID.randomUUID(), nome, new BigDecimal("120"), "g", null);
+        return new ConteudoDieta.Substituto(UUID.randomUUID(), nome, new BigDecimal("120"), "g", null, null, null, null);
     }
 
     @Test
@@ -425,7 +425,7 @@ class ValidadorDietaTest {
         assertThat(validador.validar(ok, null, null).erros()).isEmpty();
 
         List<ConteudoDieta.Substituto> sete = new java.util.ArrayList<>(seis);
-        sete.add(new ConteudoDieta.Substituto(null, " ", BigDecimal.ZERO, "kg", null));
+        sete.add(new ConteudoDieta.Substituto(null, " ", BigDecimal.ZERO, "kg", null, null, null, null));
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, sete)), null, null)))
                 .containsExactlyInAnyOrder("refeicoes[0].opcoes[0].itens[0].substitutos",
                         "refeicoes[0].opcoes[0].itens[0].substitutos[6].nome",
@@ -443,7 +443,7 @@ class ValidadorDietaTest {
 
     private static ConteudoDieta.Substituto substitutoComKcal(String kcal) {
         return new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("110"), "g",
-                new BigDecimal(kcal));
+                new BigDecimal(kcal), null, null, null);
     }
 
     @Test
@@ -457,6 +457,19 @@ class ValidadorDietaTest {
                     List.of(substitutoComKcal(invalida)))), null, null)))
                     .as(invalida).containsExactly("refeicoes[0].opcoes[0].itens[0].substitutos[0].kcal");
         }
+    }
+
+    @Test
+    void macrosDoSubstitutoSaoOpcionaisEPrecisamFicarEntreZeroEOTeto() {
+        BigDecimal ok = new BigDecimal("12.5");
+        ConteudoDieta.Substituto valido = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício",
+                new BigDecimal("110"), "g", new BigDecimal("154"), ok, BigDecimal.ZERO, new BigDecimal("99999"));
+        assertThat(validador.validar(dietaCom(comAvancados("g", null, null, List.of(valido))), null, null).erros()).isEmpty();
+        ConteudoDieta.Substituto invalido = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício",
+                new BigDecimal("110"), "g", new BigDecimal("154"), new BigDecimal("-1"), null, new BigDecimal("99999.01"));
+        assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, List.of(invalido))), null, null)))
+                .containsExactlyInAnyOrder("refeicoes[0].opcoes[0].itens[0].substitutos[0].proteina",
+                        "refeicoes[0].opcoes[0].itens[0].substitutos[0].gordura");
     }
 
     @Test
@@ -474,7 +487,7 @@ class ValidadorDietaTest {
 
     @Test
     void unidadeNulaNoSubstitutoOuNoItemComMedidaEhErroDeValidacaoNaoExcecao() {
-        ConteudoDieta.Substituto semUnidade = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("120"), null, null);
+        ConteudoDieta.Substituto semUnidade = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("120"), null, null, null, null, null);
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, List.of(semUnidade))), null, null)))
                 .containsExactly("refeicoes[0].opcoes[0].itens[0].substitutos[0].unidade");
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados(null, "colher de sopa", new BigDecimal("4"), null)), null, null)))

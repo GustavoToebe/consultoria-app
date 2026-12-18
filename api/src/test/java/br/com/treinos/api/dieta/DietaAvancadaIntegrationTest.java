@@ -56,7 +56,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
     private static Item item(UUID alimentoId, UUID substitutoId) {
         return new Item(UUID.randomUUID(), alimentoId, "Cereal fictício", new BigDecimal("100"), "g", new BigDecimal("50"),
                 BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, false, null, null, null, null, null, "colher de sopa",
-                new BigDecimal("4"), List.of(new Substituto(substitutoId, "Massa fictícia", new BigDecimal("120"), "g", new BigDecimal("168"))),
+                new BigDecimal("4"), List.of(new Substituto(substitutoId, "Massa fictícia", new BigDecimal("120"), "g", new BigDecimal("168"), null, null, null)),
                 "Nome que o cliente inventou");
     }
 
@@ -125,7 +125,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
         Item base = item(cereal, null);
         Item ruim = new Item(base.uid(), cereal, base.nome(), base.quantidade(), "un", base.kcal(), base.proteina(),
                 base.carboidrato(), base.gordura(), false, null, null, null, null, null, "colher de sopa", null,
-                List.of(new Substituto(cereal, "O próprio", BigDecimal.TEN, "g", null)), null);
+                List.of(new Substituto(cereal, "O próprio", BigDecimal.TEN, "g", null, null, null, null)), null);
 
         JsonNode erro = publicar(api, treinador, aluno, dieta(ruim), 422);
         assertThat(erro.get("codigo").asString()).isEqualTo("PLANO_INVALIDO");

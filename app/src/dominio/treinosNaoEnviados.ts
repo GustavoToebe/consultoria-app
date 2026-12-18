@@ -1,4 +1,4 @@
-import type { RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
+import type { MarcacaoDoDiaLocal, RegistroAguaLocal, RegistroLocal, RegistroMobilidadeLocal, RegistroNotaLocal, RegistroSessaoConcluidaLocal } from '../offline/repositorioLocal';
 import type { MidiaPendente } from './midiaDoTreino';
 
 /**
@@ -28,6 +28,11 @@ export function diasDeAguaNaoEnviados(agua: readonly Pick<RegistroAguaLocal, 'si
   return new Set(agua.filter((a) => a.situacao !== 'ENVIADO').map((a) => a.data)).size;
 }
 
+/** Dias de marcação da dieta ainda não enviados (LOCAL ou FALHOU): "Sair" também os apagaria. */
+export function diasDeMarcacaoNaoEnviados(marcacoes: readonly Pick<MarcacaoDoDiaLocal, 'situacao' | 'data'>[]): number {
+  return new Set(marcacoes.filter((x) => x.situacao !== 'ENVIADO').map((x) => x.data)).size;
+}
+
 /** Notas de exercício ainda não enviadas (LOCAL ou FALHOU; a nota apagada ainda não enviada também): "Sair" as apagaria. */
 export function notasNaoEnviadas(notas: readonly Pick<RegistroNotaLocal, 'situacao'>[]): number {
   return notas.filter((n) => n.situacao !== 'ENVIADO').length;
@@ -42,6 +47,8 @@ export function midiasNaoEnviadas(midias: readonly Pick<MidiaPendente, 'tipo' | 
 
 /** O que mais "Sair" apagaria, além de treinos, mobilidade e água. */
 export interface OutrosNaoEnviados {
+  /** Dias de marcação da dieta. */
+  marcacao?: number;
   notas?: number;
   fotos?: number;
   videos?: number;
@@ -53,9 +60,13 @@ export interface FilaDoAparelho {
   sessoesConcluidasNoAparelho: readonly Pick<RegistroSessaoConcluidaLocal, 'situacao' | 'data' | 'sessaoUid'>[];
   mobilidadeNoAparelho: readonly Pick<RegistroMobilidadeLocal, 'situacao' | 'data'>[];
   aguaNoAparelho: readonly Pick<RegistroAguaLocal, 'situacao' | 'data'>[];
+  /** Opcional: quem monta a fila sem a marcação da dieta (testes antigos) não a conta. */
+  marcacoesNoAparelho?: readonly Pick<MarcacaoDoDiaLocal, 'situacao' | 'data'>[];
   notasNoAparelho: readonly Pick<RegistroNotaLocal, 'situacao'>[];
   midias: readonly Pick<MidiaPendente, 'tipo' | 'estado'>[];
 }
+
+const marcacaoSeHouver = (n: number) => (n > 0 ? { marcacao: n } : {});
 
 /** As contagens na ordem de `descreverNaoEnviados` e dos avisos: um lugar só para o "Sair" e o "Excluir minha conta". */
 export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, number, OutrosNaoEnviados] {
@@ -63,7 +74,7 @@ export function naoEnviadosDoAparelho(f: FilaDoAparelho): [number, number, numbe
     treinosNaoEnviados(f.registros, f.sessoesConcluidasNoAparelho),
     diasDeMobilidadeNaoEnviados(f.mobilidadeNoAparelho),
     diasDeAguaNaoEnviados(f.aguaNoAparelho),
-    { notas: notasNaoEnviadas(f.notasNoAparelho), ...midiasNaoEnviadas(f.midias) },
+    { ...marcacaoSeHouver(diasDeMarcacaoNaoEnviados(f.marcacoesNoAparelho ?? [])), notas: notasNaoEnviadas(f.notasNoAparelho), ...midiasNaoEnviadas(f.midias) },
   ];
 }
 
@@ -86,12 +97,13 @@ export function descreverNaoEnviados(
   treinos: number,
   diasDeMobilidade = 0,
   diasDeAgua = 0,
-  { notas = 0, fotos = 0, videos = 0 }: OutrosNaoEnviados = {},
+  { marcacao = 0, notas = 0, fotos = 0, videos = 0 }: OutrosNaoEnviados = {},
 ): { texto: string; enviado: string; esse: string; ele: string; sera: string } | null {
   const partes = [
     treinos > 0 ? { texto: contado(treinos, 'treino', 'treinos'), feminino: false, plural: treinos > 1 } : null,
     diasDeMobilidade > 0 ? { texto: `mobilidade de ${dias(diasDeMobilidade)}`, feminino: true, plural: false } : null,
     diasDeAgua > 0 ? { texto: `água de ${dias(diasDeAgua)}`, feminino: true, plural: false } : null,
+    marcacao > 0 ? { texto: `marcação da dieta de ${dias(marcacao)}`, feminino: true, plural: false } : null,
     notas > 0 ? { texto: contado(notas, 'nota de exercício', 'notas de exercício'), feminino: true, plural: notas > 1 } : null,
     fotos > 0 ? { texto: contado(fotos, 'foto', 'fotos'), feminino: true, plural: fotos > 1 } : null,
     videos > 0 ? { texto: contado(videos, 'vídeo', 'vídeos'), feminino: false, plural: videos > 1 } : null,
@@ -99,7 +111,7 @@ export function descreverNaoEnviados(
   if (!partes.length) return null;
   const plural = partes.length > 1 || partes[0].plural;
   const feminino = partes.every((p) => p.feminino);
-  const registros = treinos + diasDeMobilidade + diasDeAgua + notas + fotos + videos;
+  const registros = treinos + diasDeMobilidade + diasDeAgua + marcacao + notas + fotos + videos;
   const textos = partes.map((p) => p.texto);
   return {
     texto: textos.length > 2 ? `${textos.slice(0, -1).join(', ')} e ${textos[textos.length - 1]}` : textos.join(' e '),
