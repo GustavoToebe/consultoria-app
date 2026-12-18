@@ -208,6 +208,9 @@ import type {
   ProgressoPonto,
   Receita,
   AguaRegistrada,
+  MarcacaoDoDiaEnvio,
+  MarcacoesDaDieta,
+  PreferenciaDeMarcacaoEnvio,
   RegistroAguaEnvio,
   RegistroEnvio,
   RegistroMobilidadeEnvio,
@@ -2478,6 +2481,24 @@ export const enviarAgua = (registros: RegistroAguaEnvio[]) =>
 
 export const aguaDoAluno = (de: string, ate: string) =>
   requisicao<AguaRegistrada[]>(`/aluno/agua?de=${de}&ate=${ate}`);
+
+export const enviarMarcacoesDaDieta = (registros: MarcacaoDoDiaEnvio[]) =>
+  requisicao<LoteResponse>("/aluno/marcacoes-da-dieta", {
+    metodo: "POST",
+    corpo: { registros },
+  });
+
+export const marcacoesDaDietaDoAluno = (de: string, ate: string) =>
+  requisicao<MarcacoesDaDieta>(`/aluno/marcacoes-da-dieta?de=${de}&ate=${ate}`);
+
+export const enviarPreferenciaDeMarcacao = (preferencia: PreferenciaDeMarcacaoEnvio) =>
+  requisicao<void>("/aluno/marcacoes-da-dieta/preferencia", {
+    metodo: "PUT",
+    corpo: preferencia,
+  });
+
+export const marcacoesDaDietaParaTreinador = (id: string, de: string, ate: string) =>
+  requisicao<MarcacoesDaDieta>(`/alunos/${seg(id)}/marcacoes-da-dieta?de=${de}&ate=${ate}`);
 
 export const enviarSessoesConcluidas = (
   registros: RegistroSessaoConcluidaEnvio[],

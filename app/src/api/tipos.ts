@@ -1862,6 +1862,64 @@ export interface AguaRegistrada {
   aguaMl: number;
 }
 
+/** O substituto que o aluno comeu no lugar do item marcado ("Comi o substituto"): o que foi comido e a kcal dessa quantidade. */
+export interface SubstitutoComido {
+  alimentoId: string | null;
+  nome: string;
+  quantidade: number | null;
+  unidade: UnidadeAlimento;
+  kcal: number | null;
+}
+
+/**
+ * Um alimento da dieta que o aluno marcou como comido (marcação de alimentos, 18/12). Os valores são os do momento da
+ * marcação (os do item ou, com `substituto`, os do substituto): republicar a dieta não muda o que já foi marcado. Nunca vai a log.
+ */
+export interface AlimentoMarcado {
+  refeicaoUid: string;
+  opcaoUid: string;
+  itemUid: string;
+  kcal: number | null;
+  proteina: number | null;
+  carboidrato: number | null;
+  gordura: number | null;
+  substituto: SubstitutoComido | null;
+}
+
+/** Uma refeição planejada no dia da marcação (o que a dieta pedia), para a adesão sair sem reabrir a dieta de então. */
+export interface RefeicaoDoDiaMarcado {
+  uid: string;
+  nome: string;
+  itens: number;
+}
+
+/** Os alimentos marcados de um dia, como estão no aparelho; `id` nasce no aparelho e torna o reenvio idempotente. O dia inteiro é um registro (o último a chegar vence). */
+export interface MarcacaoDoDiaEnvio {
+  id: string;
+  data: string;
+  marcados: AlimentoMarcado[];
+  refeicoes: RefeicaoDoDiaMarcado[];
+  alteradoNoAparelhoEm: string;
+}
+
+/** O que o servidor devolve de um dia (dia sem linha = não marcou, nunca zero). */
+export interface MarcacaoDoDia {
+  data: string;
+  marcados: AlimentoMarcado[];
+  refeicoes: RefeicaoDoDiaMarcado[];
+}
+
+/** `ativa` falsa = o aluno desligou "Marcar alimentos da dieta" (a ficha diz "não usa marcação", nunca 0%); sem linha, ligada. */
+export interface MarcacoesDaDieta {
+  ativa: boolean;
+  dias: MarcacaoDoDia[];
+}
+
+export interface PreferenciaDeMarcacaoEnvio {
+  ativa: boolean;
+  alteradoNoAparelhoEm: string;
+}
+
 /** Treino concluído (ou reaberto) no aparelho; `id` nasce no aparelho e torna o reenvio idempotente. Reabrir é o mesmo registro com `concluida` falso. */
 export interface RegistroSessaoConcluidaEnvio {
   id: string;
