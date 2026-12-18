@@ -111,16 +111,13 @@ const COBRANCA: CobrancaResponse = {
   pagoEm: null, forma: null,
 };
 
-/** Marcação de alimentos em 4 dos 7 dias (o café da manhã e o jantar ficam em parte em alguns), para o cartão "Adesão da dieta". */
+/** Marcação por refeição em 4 dos 7 dias (o café da manhã e o jantar ficam sem marcar em alguns), para o cartão "Adesão da dieta". */
 const REFEICOES_MARCADAS = [{ uid: 'r1', nome: 'Café da manhã', itens: 3 }, { uid: 'r2', nome: 'Almoço', itens: 4 }, { uid: 'r3', nome: 'Jantar', itens: 3 }];
-const marcados = (porRefeicao: [string, number][]) => porRefeicao.flatMap(([refeicaoUid, n]) => Array.from({ length: n }, (_, i) => ({
-  refeicaoUid, opcaoUid: `${refeicaoUid}-o1`, itemUid: `${refeicaoUid}-i${i}`, kcal: 150, proteina: 10, carboidrato: 15, gordura: 5, substituto: null,
-})));
+const marcadas = (uids: string[]) => uids.map((refeicaoUid) => ({ refeicaoUid, kcal: 450, proteina: 30, carboidrato: 45, gordura: 15 }));
 export const MARCACOES_DA_DIETA: MarcacoesDaDieta = {
   ativa: true,
-  dias: ([['2026-10-14', [['r1', 2], ['r2', 4], ['r3', 3]]], ['2026-10-16', [['r1', 3], ['r2', 4], ['r3', 1]]],
-    ['2026-10-17', [['r1', 1], ['r2', 4], ['r3', 3]]], ['2026-10-19', [['r1', 3], ['r2', 4]]]] as [string, [string, number][]][])
-    .map(([data, m]) => ({ data, marcados: marcados(m), refeicoes: REFEICOES_MARCADAS })),
+  dias: ([['2026-10-14', ['r2', 'r3']], ['2026-10-16', ['r1', 'r2']], ['2026-10-17', ['r1', 'r2', 'r3']], ['2026-10-19', ['r1', 'r2']]] as [string, string[]][])
+    .map(([data, uids]) => ({ data, refeicoesMarcadas: marcadas(uids), refeicoes: REFEICOES_MARCADAS })),
 };
 
 /** Monta as rotas na hora (o estado do financeiro falso é mutável: cada página recebe o seu). */

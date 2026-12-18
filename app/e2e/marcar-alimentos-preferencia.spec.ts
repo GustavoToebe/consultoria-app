@@ -4,17 +4,17 @@ import { MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno';
 import { ALUNO, erroApi, json, sessao, simularApi } from './api-falsa';
 
 /**
- * "Marcar alimentos da dieta" (18/12, `docs/planos/marcar-alimentos-da-dieta-18-12.md`) na folha Aparência e preferências da
+ * "Marcar refeições feitas" (18/12, `docs/planos/marcar-alimentos-da-dieta-18-12.md`) na folha Aparência e preferências da
  * Conta do aluno: nasce ligado, com a ajuda e a lista curta; desligar manda a preferência ao servidor pela fila e não cria
  * rolagem lateral, em 390 e 1280. Capturas só com `E2E_CAPTURAS` (pasta fora do git). Só dados fictícios.
  */
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const CAPTURAS = process.env.E2E_CAPTURAS;
-const ROTULO = 'Marcar alimentos da dieta';
+const ROTULO = 'Marcar refeições feitas';
 
 for (const largura of [390, 1280]) {
-  test(`aluno ${largura} px: "Marcar alimentos da dieta" nasce ligado e desligar vai ao servidor`, async ({ page }) => {
+  test(`aluno ${largura} px: "Marcar refeições feitas" nasce ligado e desligar vai ao servidor`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     let ativaNoServidor = true;
     const { errosDaPagina, pedidos } = await simularApi(page, {
@@ -37,7 +37,7 @@ for (const largura of [390, 1280]) {
     await interruptor.scrollIntoViewIfNeeded();
     await expect(interruptor).toBeChecked();
     await expect(folha.getByText('O que você já marcou continua guardado.')).toBeVisible();
-    for (const texto of ['Marque o que já comeu.', 'O app lembra o que faltou.', 'É opcional: só para te ajudar.']) {
+    for (const texto of ['Marque as refeições que já fez.', 'O app lembra a refeição que faltou.', 'É opcional: só para te ajudar.']) {
       await expect(folha.getByRole('listitem').filter({ hasText: texto })).toBeVisible();
     }
     if (CAPTURAS) await page.screenshot({ path: `${CAPTURAS}/marcar-alimentos-${largura}.png` });

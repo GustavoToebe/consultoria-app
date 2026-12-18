@@ -242,19 +242,19 @@ const paraAgua = (l: LinhaAgua): RegistroAguaLocal => ({
 interface LinhaMarcacao {
   id: string;
   data: string;
-  marcados: string;
+  refeicoes_marcadas: string;
   refeicoes: string;
   alterado_em: string;
   situacao: MarcacaoDoDiaLocal['situacao'];
   motivo: string | null;
 }
 
-const COLUNAS_MARCACAO = 'id, data, marcados, refeicoes, alterado_em, situacao, motivo';
+const COLUNAS_MARCACAO = 'id, data, refeicoes_marcadas, refeicoes, alterado_em, situacao, motivo';
 
 const paraMarcacao = (l: LinhaMarcacao): MarcacaoDoDiaLocal => ({
   id: l.id,
   data: l.data,
-  marcados: JSON.parse(l.marcados) as MarcacaoDoDiaLocal['marcados'],
+  refeicoesMarcadas: JSON.parse(l.refeicoes_marcadas) as MarcacaoDoDiaLocal['refeicoesMarcadas'],
   refeicoes: JSON.parse(l.refeicoes) as MarcacaoDoDiaLocal['refeicoes'],
   alteradoEm: l.alterado_em,
   situacao: l.situacao,
@@ -775,25 +775,25 @@ export class RepositorioSqlite implements RepositorioLocal {
         );
         const registro: MarcacaoDoDiaLocal = {
           data: dados.data,
-          marcados: dados.marcados,
+          refeicoesMarcadas: dados.refeicoesMarcadas,
           refeicoes: dados.refeicoes,
           id: anterior?.id ?? this.novoId(),
           alteradoEm: proximoInstante(this.agora(), anterior?.alterado_em),
           situacao: 'LOCAL',
           motivo: null,
         };
-        const marcados = JSON.stringify(registro.marcados);
+        const marcadas = JSON.stringify(registro.refeicoesMarcadas);
         const refeicoes = JSON.stringify(registro.refeicoes);
         if (anterior) {
           await t.rodar(
-            "update marcacao_da_dieta set marcados = ?, refeicoes = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
-            [marcados, refeicoes, registro.alteradoEm, registro.id],
+            "update marcacao_da_dieta set refeicoes_marcadas = ?, refeicoes = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null where id = ?",
+            [marcadas, refeicoes, registro.alteradoEm, registro.id],
           );
         } else {
           await t.rodar(`insert into marcacao_da_dieta (${COLUNAS_MARCACAO}) values (?, ?, ?, ?, ?, ?, ?)`, [
             registro.id,
             registro.data,
-            marcados,
+            marcadas,
             refeicoes,
             registro.alteradoEm,
             registro.situacao,

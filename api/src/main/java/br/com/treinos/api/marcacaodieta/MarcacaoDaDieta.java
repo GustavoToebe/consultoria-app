@@ -13,8 +13,8 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Os alimentos que o aluno marcou num dia (dado de dieta). Só leitura pelo JPA: a gravação é o upsert idempotente do
- * {@link MarcacaoDaDietaUpsert} (SQL nativo, com a consultoria e o aluno sempre explícitos). Os jsonb ficam como texto e o
+ * As refeições que o aluno marcou num dia (dado de dieta). Só leitura pelo JPA: a gravação é o upsert idempotente do
+ * {@link MarcacaoDaDietaUpsert} (SQL nativo, com a consultoria e o aluno sempre explícitos). A coluna legada `marcados` (por item, V163) não é mapeada. Os jsonb ficam como texto e o
  * serviço os lê; nada disso vai a log.
  */
 @Entity
@@ -36,8 +36,8 @@ public class MarcacaoDaDieta {
     private LocalDate data;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(columnDefinition = "jsonb", nullable = false)
-    private String marcados;
+    @Column(name = "refeicoes_marcadas", columnDefinition = "jsonb", nullable = false)
+    private String refeicoesMarcadas;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb", nullable = false)
@@ -50,7 +50,7 @@ public class MarcacaoDaDieta {
     public UUID getConsultoriaId() { return consultoriaId; }
     public UUID getAlunoId() { return alunoId; }
     public LocalDate getData() { return data; }
-    public String getMarcados() { return marcados; }
+    public String getRefeicoesMarcadas() { return refeicoesMarcadas; }
     public String getRefeicoes() { return refeicoes; }
 
     @Override

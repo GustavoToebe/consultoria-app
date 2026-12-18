@@ -37,7 +37,7 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 6: colunas `nome`, `inicio_em` e `esforco` em `sessao_concluida`; tabelas `nota_de_exercicio` (nota por exercício e dia, na
  *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
  * 7: colunas `placas` e `peso_da_placa_kg` em `registro` (série feita em placas, docs/planos/placas-no-aluno.md).
- * 8: tabela `marcacao_da_dieta` (alimentos marcados no dia, na mesma fila de envio; um registro por dia).
+ * 8: tabela `marcacao_da_dieta` (refeições marcadas no dia, na mesma fila de envio; um registro por dia).
  */
 export const VERSAO_ESQUEMA = 8;
 
@@ -150,7 +150,7 @@ const ESQUEMA = `
   create table if not exists marcacao_da_dieta (
     id text primary key,
     data text not null unique,
-    marcados text not null,
+    refeicoes_marcadas text not null,
     refeicoes text not null,
     alterado_em text not null,
     situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),

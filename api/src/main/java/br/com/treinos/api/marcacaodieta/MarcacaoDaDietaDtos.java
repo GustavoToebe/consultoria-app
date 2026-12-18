@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Marcação de alimentos da dieta. A resposta do lote reaproveita {@code ExecucaoDtos.LoteResponse}. O que o aluno comeu é
+ * Marcação da dieta por refeição. A resposta do lote reaproveita {@code ExecucaoDtos.LoteResponse}. O que o aluno comeu é
  * dado de dieta: o {@code toString} dos registros nunca mostra o conteúdo (nada disso vai a log).
  */
 public final class MarcacaoDaDietaDtos {
@@ -18,20 +18,12 @@ public final class MarcacaoDaDietaDtos {
     private MarcacaoDaDietaDtos() {
     }
 
-    /** O que foi comido no lugar do item ("Comi o substituto"): a kcal é a dessa quantidade. */
-    public record SubstitutoComido(UUID alimentoId, String nome, BigDecimal quantidade, String unidade, BigDecimal kcal) {
+    /** Refeição marcada como feita: os valores são os do momento da marcação (a tela soma; o servidor só guarda). */
+    public record RefeicaoMarcada(String refeicaoUid, BigDecimal kcal, BigDecimal proteina, BigDecimal carboidrato,
+                                  BigDecimal gordura) {
         @Override
         public String toString() {
-            return "SubstitutoComido[***]";
-        }
-    }
-
-    /** Valores do momento da marcação (os do item ou, com {@code substituto}, os do substituto). */
-    public record AlimentoMarcado(String refeicaoUid, String opcaoUid, String itemUid, BigDecimal kcal, BigDecimal proteina,
-                                  BigDecimal carboidrato, BigDecimal gordura, SubstitutoComido substituto) {
-        @Override
-        public String toString() {
-            return "AlimentoMarcado[***]";
+            return "RefeicaoMarcada[***]";
         }
     }
 
@@ -47,8 +39,8 @@ public final class MarcacaoDaDietaDtos {
      * O dia marcado como está no aparelho. Sem Bean Validation por campo de propósito: registro ruim vira {@code RECUSADO}
      * com motivo, sem derrubar o lote inteiro.
      */
-    public record RegistroMarcacao(UUID id, LocalDate data, List<AlimentoMarcado> marcados, List<RefeicaoDoDia> refeicoes,
-                                   Instant alteradoNoAparelhoEm) {
+    public record RegistroMarcacao(UUID id, LocalDate data, List<RefeicaoMarcada> refeicoesMarcadas,
+                                   List<RefeicaoDoDia> refeicoes, Instant alteradoNoAparelhoEm) {
         @Override
         public String toString() {
             return "RegistroMarcacao[***]";
@@ -66,7 +58,7 @@ public final class MarcacaoDaDietaDtos {
     }
 
     /** O que o aluno e a equipe leem de um dia, sem id. */
-    public record MarcacaoDoDia(LocalDate data, List<AlimentoMarcado> marcados, List<RefeicaoDoDia> refeicoes) {
+    public record MarcacaoDoDia(LocalDate data, List<RefeicaoMarcada> refeicoesMarcadas, List<RefeicaoDoDia> refeicoes) {
         @Override
         public String toString() {
             return "MarcacaoDoDia[***]";
