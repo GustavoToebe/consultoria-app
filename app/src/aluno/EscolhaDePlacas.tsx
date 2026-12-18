@@ -28,11 +28,13 @@ export function useEscolhaDePlacas(dados: {
   emPlacas: boolean;
   pesoDaPlacaKg: number | null;
   definir: (mudanca: MudancaDePlacas) => Promise<ResultadoDasPlacas>;
-} | null): { seletor: ReactNode; linha: ReactNode } {
+  /** O aviso do peso nunca informado mora no cartão da carga de trabalho (hotfix de 18/12): aqui só a folha. */
+  avisoNoCartao?: boolean;
+} | null): { seletor: ReactNode; linha: ReactNode; abrirPeso: () => void } {
   const { avisar } = useAviso();
   const unidade = useUnidadeDeCarga();
   const [folhaAberta, setFolhaAberta] = useState(false);
-  if (!dados) return { seletor: null, linha: null };
+  if (!dados) return { seletor: null, linha: null, abrirPeso: () => undefined };
   const { nome, emPlacas, pesoDaPlacaKg, definir } = dados;
   const semPeso = pesoDaPlacaNaoInformado(pesoDaPlacaKg);
   const mudarModo = (modo: Modo) => {
@@ -58,7 +60,7 @@ export function useEscolhaDePlacas(dados: {
           <Botao rotulo="Ajustar" rotuloAcessivel={`Ajustar o peso da placa de ${nome}`} tipo="fantasma" tamanho="pequeno" aoTocar={() => setFolhaAberta(true)} />
         </View>
       ) : null}
-      {emPlacas && semPeso ? (
+      {emPlacas && semPeso && !dados.avisoNoCartao ? (
         // Pendência do aluno (âmbar, P5 `Alerta`): some quando o peso é informado; nunca bloqueia o registro.
         <View accessibilityLiveRegion="polite">
           <Alerta tom="atencao" texto={AVISO_PRIMEIRA_VEZ_EM_PLACAS}>
@@ -71,7 +73,7 @@ export function useEscolhaDePlacas(dados: {
       {folhaAberta ? <FolhaPesoDaPlaca nome={nome} salvo={pesoDaPlacaKg} definir={definir} aoFechar={() => setFolhaAberta(false)} /> : null}
     </View>
   ) : null;
-  return { seletor, linha };
+  return { seletor, linha, abrirPeso: () => setFolhaAberta(true) };
 }
 
 const estilos = StyleSheet.create({

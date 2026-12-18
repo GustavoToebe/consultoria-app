@@ -136,15 +136,16 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page).toHaveURL(EXERCICIO_URL);
 
-    // Todas marcadas e 52 minutos depois da primeira: "Fiz tudo" e a duração já preenchida.
+    // Todas marcadas, a última 52 minutos depois da primeira: "Fiz tudo" e a duração já preenchida.
     await fazerSerie(page, 2);
+    // Sem cronômetro, a duração vem dos horários da primeira (12:00) e da última série marcada (12:52).
+    await page.clock.setFixedTime(new Date('2026-10-19T12:52:00-03:00'));
     await fazerSerie(page, 3);
     await expect(serie(page, 3)).toBeChecked();
     // B5: tudo marcado, o botão vira "Revisar e concluir treino" (o do rodapé continua o primário) e nada conclui sozinho.
     await expect(botoesRevisar(page)).toHaveCount(1);
     await expect(botoesConcluir(page)).toHaveCount(0);
     await expect(page.getByText('Treino concluído')).toHaveCount(0);
-    await page.clock.setFixedTime(new Date('2026-10-19T12:52:00-03:00'));
     await page.getByRole('button', { name: 'Lista do dia' }).click();
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
     await expect(botoesRevisar(page)).toHaveCount(2);
@@ -193,10 +194,11 @@ test('duração abaixo de 10 min: menos de 1 min não salva, pergunta, "Ajustar 
   await page.goto(EXERCICIO);
   await fazerSerie(page, 1);
   await expect(serie(page, 1)).toBeChecked();
-  // O relógio está parado: desde a primeira série passaram 0 min.
+  // Uma série só: não há como estimar, o campo vem vazio e o aluno digita (0 min).
   await botoesConcluir(page).last().click();
   await expect(page).toHaveURL(SALVAR);
-  await expect(minutos(page)).toHaveValue('0');
+  await expect(minutos(page)).toHaveValue('');
+  await minutos(page).fill('0');
 
   // Abaixo de 1 minuto nem pergunta: o servidor recusaria, então o erro fica no campo e nada é enviado.
   await confirmar(page).click();

@@ -37,8 +37,9 @@ for (const largura of [360, 390]) {
       await page.goto(EXERCICIO_LEG);
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
       await modo(page).getByRole('radio', { name: 'Placas' }).click();
-      // O aviso fica na tela (nunca alert) e não trava nada.
-      await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toBeVisible();
+      // O aviso agora mora dentro do cartão da carga de trabalho (menor, com o botão), nunca em alert, e não trava nada.
+      await expect(page.getByText(/placa sem peso informado: conta como 5 kg/)).toBeVisible();
+      await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toHaveCount(0);
       await expect(placas(page, 1)).toBeVisible();
       await semRolagemHorizontal(page);
       await capturar(page, `depois-aluno-placas-aviso-${sufixo}`);

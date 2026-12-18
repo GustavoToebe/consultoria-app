@@ -108,6 +108,8 @@ interface Props {
    * aparelho (as ações viram nada, não há registro, rascunho no aparelho, pausa nem demonstração).
    */
   previa?: boolean;
+  /** Na prévia do treinador: a escolha kg ⇄ placas que o aluno fez neste exercício (o mesmo que ele vê); sem ela, kg. Só leitura. */
+  placasDaPrevia?: { emPlacas: boolean; pesoDaPlacaKg: number | null } | null;
   /** Na prévia: o botão Nota no lugar (desabilitado), quando a tela do aluno o teria ("Concluir treino" ligado). */
   notaNaPrevia?: boolean;
   /**
@@ -146,7 +148,7 @@ export function ExercicioAluno(props: Props) {
     : props.rascunhoDe && props.salvarRascunho ? props : { ...props, ...memoria };
   return (
     <ProvedorDaPrevia value={!!props.previa}>
-      {props.previa ? <CorpoDoExercicio {...p} placas={null} /> : <CorpoComPlacas {...p} />}
+      {props.previa ? <CorpoDoExercicio {...p} placas={props.placasDaPrevia ? { ...props.placasDaPrevia, definir: async () => ({ ok: true as const }) } : null} /> : <CorpoComPlacas {...p} />}
     </ProvedorDaPrevia>
   );
 }
@@ -226,7 +228,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   const placasDisponiveis = !!p.placas && exercicioPodeEmPlacas(e);
   const emPlacas = placasDisponiveis && !!p.placas?.emPlacas;
   const pesoDaPlacaKg = p.placas?.pesoDaPlacaKg ?? null;
-  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir } : null);
+  const escolhaDePlacas = useEscolhaDePlacas(placasDisponiveis && p.placas && !p.previa ? { nome: e.nome, emPlacas, pesoDaPlacaKg, definir: p.placas.definir, avisoNoCartao: usaCargaDeTrabalho(e) } : null);
   const video = videoValido(e.videoUrl);
   const comoFazer = [...(!e.progressao ? ['Foco em controle, não em carga.'] : []), ...textosDeExecucao(e)];
   // No cardio as instruções do treinador ficam à vista, junto dos blocos (não atrás do "Como fazer").
@@ -282,6 +284,8 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       progressaoKg={progressaoDeHoje ? p.config.arredondamentoKg : null}
       aoMudarKg={mudarBase}
       placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg), informado: pesoDaPlacaKg != null } : null}
+      aoInformarPeso={p.previa ? undefined : escolhaDePlacas.abrirPeso}
+      nomeDoExercicio={e.nome}
     />
   ) : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
