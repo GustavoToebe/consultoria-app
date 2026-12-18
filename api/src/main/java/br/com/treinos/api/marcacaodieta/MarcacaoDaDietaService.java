@@ -5,12 +5,11 @@ import br.com.treinos.api.alunos.AlunoRepository;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.LoteResponse;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.ResultadoRegistro;
 import br.com.treinos.api.execucao.dto.ExecucaoDtos.Situacao;
-import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.AlimentoMarcado;
 import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.MarcacaoDoDia;
 import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.MarcacoesDaDieta;
 import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.RefeicaoDoDia;
+import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.RefeicaoMarcada;
 import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.RegistroMarcacao;
-import br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.SubstitutoComido;
 import br.com.treinos.api.web.Exigir;
 import br.com.treinos.api.web.Fuso;
 import br.com.treinos.api.web.NaoEncontradoException;
@@ -38,20 +37,19 @@ import java.util.UUID;
  * {@code RECUSADO} com motivo curto, sem derrubar o lote e sem repetir o conteúdo (dado de dieta, nunca vai a log nem a
  * mensagem). A consultoria e o aluno vêm sempre da sessão; do cliente, só o id, o dia e o que foi marcado.
  *
- * <p>Não há conta aqui: kcal e macros são os do momento da marcação e a tela soma. O servidor só guarda e devolve.</p>
+ * <p>Não há conta aqui: kcal e macros da refeição são os do momento da marcação e a tela soma. O servidor só guarda e devolve.</p>
  */
 @Service
 public class MarcacaoDaDietaService {
 
     /** Fila offline atrasada: até 60 dias. A tela só oferece hoje e 6 dias para trás. */
     static final int DIAS_PARA_TRAS = 60;
-    static final int MARCADOS_MAXIMO = 300;
     static final int REFEICOES_MAXIMO = 12;
     static final int ITENS_MAXIMO = 60;
     private static final int UID_MAXIMO = 64;
     private static final int PERIODO_MAXIMO_DIAS = 366;
     private static final BigDecimal VALOR_MAXIMO = BigDecimal.valueOf(99_999);
-    private static final TypeReference<List<AlimentoMarcado>> MARCADOS = new TypeReference<>() { };
+    private static final TypeReference<List<RefeicaoMarcada>> MARCADAS = new TypeReference<>() { };
     private static final TypeReference<List<RefeicaoDoDia>> REFEICOES = new TypeReference<>() { };
 
     private final MarcacaoDaDietaUpsert upsert;
@@ -82,7 +80,7 @@ public class MarcacaoDaDietaService {
                 resultados.add(new ResultadoRegistro(r.id(), Situacao.RECUSADO, motivo));
                 continue;
             }
-            boolean gravou = upsert.gravar(r.id(), consultoriaId, alunoId, r.data(), json.writeValueAsString(r.marcados()),
+            boolean gravou = upsert.gravar(r.id(), consultoriaId, alunoId, r.data(), json.writeValueAsString(r.refeicoesMarcadas()),
                     json.writeValueAsString(r.refeicoes()), r.alteradoNoAparelhoEm());
             existentes.putIfAbsent(r.id(), new MarcacaoDaDietaUpsert.Chave(alunoId, r.data()));
             resultados.add(new ResultadoRegistro(r.id(), gravou ? Situacao.ACEITO : Situacao.IGNORADO_ANTIGO, null));
@@ -137,7 +135,7 @@ public class MarcacaoDaDietaService {
 
     private List<MarcacaoDoDia> carregar(UUID alunoId, LocalDate inicio, LocalDate fim) {
         return registros.findByAlunoIdAndDataBetweenOrderByDataDesc(alunoId, inicio, fim).stream()
-                .map(r -> new MarcacaoDoDia(r.getData(), json.readValue(r.getMarcados(), MARCADOS),
+                .map(r -> new MarcacaoDoDia(r.getData(), json.readValue(r.getRefeicoesMarcadas(), MARCADAS),
                         json.readValue(r.getRefeicoes(), REFEICOES)))
                 .toList();
     }
@@ -149,16 +147,13 @@ public class MarcacaoDaDietaService {
     /** Motivos fixos: nunca repetem o que o aluno comeu. */
     private static String motivoParaRecusar(RegistroMarcacao r, UUID alunoId, Map<UUID, MarcacaoDaDietaUpsert.Chave> existentes,
                                             LocalDate hoje, Instant limiteFuturo) {
-        if (r.id() == null || r.data() == null || r.marcados() == null || r.refeicoes() == null
+        if (r.id() == null || r.data() == null || r.refeicoesMarcadas() == null || r.refeicoes() == null
                 || r.alteradoNoAparelhoEm() == null) {
             return "Registro incompleto.";
         }
-        if (r.marcados().size() > MARCADOS_MAXIMO) {
-            return "Alimentos marcados demais (até " + MARCADOS_MAXIMO + " por dia).";
-        }
-        String motivoDosMarcados = motivoDosMarcados(r.marcados());
-        if (motivoDosMarcados != null) {
-            return motivoDosMarcados;
+        String motivoDasMarcadas = motivoDasMarcadas(r.refeicoesMarcadas());
+        if (motivoDasMarcadas != null) {
+            return motivoDasMarcadas;
         }
         if (!refeicoesValidas(r.refeicoes())) {
             return "Refeições fora do aceito (até " + REFEICOES_MAXIMO + ", com 0 a " + ITENS_MAXIMO + " itens).";
@@ -179,18 +174,21 @@ public class MarcacaoDaDietaService {
         return null;
     }
 
-    private static String motivoDosMarcados(List<AlimentoMarcado> marcados) {
-        Set<List<String>> vistos = new HashSet<>();
-        for (AlimentoMarcado m : marcados) {
-            if (m == null || !uidValido(m.refeicaoUid()) || !uidValido(m.opcaoUid()) || !uidValido(m.itemUid())) {
+    private static String motivoDasMarcadas(List<RefeicaoMarcada> marcadas) {
+        if (marcadas.size() > REFEICOES_MAXIMO) {
+            return "Refeições marcadas demais (até " + REFEICOES_MAXIMO + " por dia).";
+        }
+        Set<String> vistas = new HashSet<>();
+        for (RefeicaoMarcada m : marcadas) {
+            if (m == null || !uidValido(m.refeicaoUid())) {
                 return "Registro incompleto.";
             }
             if (!valorValido(m.kcal()) || !valorValido(m.proteina()) || !valorValido(m.carboidrato())
-                    || !valorValido(m.gordura()) || !substitutoValido(m.substituto())) {
-                return "Valor de alimento marcado fora do aceito.";
+                    || !valorValido(m.gordura())) {
+                return "Valor de refeição marcada fora do aceito.";
             }
-            if (!vistos.add(List.of(m.refeicaoUid(), m.opcaoUid(), m.itemUid()))) {
-                return "Alimento marcado repetido no dia.";
+            if (!vistas.add(m.refeicaoUid())) {
+                return "Refeição marcada repetida no dia.";
             }
         }
         return null;
@@ -207,12 +205,6 @@ public class MarcacaoDaDietaService {
             }
         }
         return true;
-    }
-
-    private static boolean substitutoValido(SubstitutoComido s) {
-        return s == null || (s.nome() != null && !s.nome().isBlank() && s.nome().length() <= 120
-                && s.unidade() != null && s.unidade().length() <= 5
-                && (s.quantidade() == null || s.quantidade().signum() >= 0) && valorValido(s.kcal()));
     }
 
     private static boolean uidValido(String uid) {

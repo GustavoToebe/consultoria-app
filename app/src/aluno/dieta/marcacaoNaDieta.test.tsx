@@ -1,16 +1,20 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
-import type { AlimentoMarcado, ConteudoDieta, ExibicaoValores, ItemDieta, MarcacaoDoDia, Refeicao, RefeicaoDoDiaMarcado, SubstitutoDieta, VersaoDetalhe } from '../../api/tipos';
+import type { ConteudoDieta, ExibicaoValores, ItemDieta, MarcacaoDoDia, Refeicao, RefeicaoDoDiaMarcado, RefeicaoMarcada, SubstitutoDieta, VersaoDetalhe } from '../../api/tipos';
 import { msAteAProximaVirada } from './useAgoraDaMarcacao';
 
 /**
- * Marcação de alimentos na Dieta do aluno (18/12): monta o `DietaDoAluno` de verdade com o `AlunoProvider` falso (uma loja
+ * Marcação por refeição na Dieta do aluno (18/12; o item a item saiu, decisão do Gustavo): monta o `DietaDoAluno` de verdade com o `AlunoProvider` falso (uma loja
  * em memória com `useSyncExternalStore`) e confere o que se vê e o que se grava. Só dados fictícios. Mesmo harness de mocks
  * do `ExercicioAluno.previa.test.tsx` (primitivos, `Botao`, `Folha`, tema escuro).
  */
 jest.mock('lucide-react-native', () => new Proxy({}, { get: (_a, nome) => (nome === '__esModule' ? true : () => null) }));
-jest.mock('expo-router', () => ({ router: { push: () => undefined }, usePathname: () => '/aluno/dieta' }));
+const mockPush = jest.fn();
+let mockParams: Record<string, string> = {};
+jest.mock('expo-router', () => ({ router: { push: (...a: unknown[]) => mockPush(...a) }, usePathname: () => '/aluno/dieta', useLocalSearchParams: () => mockParams }));
+const mockRolarAte = jest.fn();
+jest.mock('../../ui/RolagemComTopo', () => ({ useRolagem: () => ({ registrar: () => undefined, rolarAte: mockRolarAte, rolarAoInicio: () => undefined, posicao: () => 0, rolarPara: () => undefined }) }));
 jest.mock('../../ui/useMovimentoReduzido', () => ({ useMovimentoReduzido: () => true }));
 jest.mock('../../ui/vibrar', () => ({ vibrar: { leve: () => undefined, sucesso: () => undefined } }));
 jest.mock('../../ui/Tela', () => ({ useFaixaDaTela: () => 'compacta' }));
@@ -58,7 +62,7 @@ const mockLoja = {
   ativa: true,
   escolhida: null as unknown,
   dias: new Map<string, MarcacaoDoDia>(),
-  gravacoes: [] as { data: string; marcados: AlimentoMarcado[]; refeicoes: RefeicaoDoDiaMarcado[] }[],
+  gravacoes: [] as { data: string; refeicoesMarcadas: RefeicaoMarcada[]; refeicoes: RefeicaoDoDiaMarcado[] }[],
   ouvintes: new Set<() => void>(),
   valor: null as unknown,
   avisar() { this.valor = null; this.ouvintes.forEach((o) => o()); },
@@ -68,10 +72,10 @@ const mockLoja = {
         escolhida: mockLoja.escolhida,
         marcacaoDaDieta: {
           ativa: mockLoja.ativa, definirAtiva: () => undefined,
-          diaDaMarcacao: (data: string) => mockLoja.dias.get(data) ?? { data, marcados: [], refeicoes: [] },
-          gravarDia: (data: string, marcados: AlimentoMarcado[], refeicoes: RefeicaoDoDiaMarcado[]) => {
-            mockLoja.gravacoes.push({ data, marcados, refeicoes });
-            mockLoja.dias.set(data, { data, marcados, refeicoes });
+          diaDaMarcacao: (data: string) => mockLoja.dias.get(data) ?? { data, refeicoesMarcadas: [], refeicoes: [] },
+          gravarDia: (data: string, refeicoesMarcadas: RefeicaoMarcada[], refeicoes: RefeicaoDoDiaMarcado[]) => {
+            mockLoja.gravacoes.push({ data, refeicoesMarcadas, refeicoes });
+            mockLoja.dias.set(data, { data, refeicoesMarcadas, refeicoes });
             mockLoja.avisar();
           },
         },
@@ -87,6 +91,7 @@ jest.mock('../../offline/AlunoProvider', () => ({
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 const { act } = Renderer;
 const { DietaDoAluno } = require('../DietaDoAluno') as typeof import('../DietaDoAluno');
+const { LembreteDaDietaNoInicio } = require('../inicio/LembreteDaDietaNoInicio') as typeof import('../inicio/LembreteDaDietaNoInicio');
 const { ProvedorDaPrevia } = require('../../ui/emPrevia') as typeof import('../../ui/emPrevia');
 const React = require('react') as typeof import('react');
 
@@ -96,8 +101,12 @@ beforeEach(() => {
   // Segunda, 19/10/2026, 12:00 em Brasília: o café (07:00) já passou; o almoço (12:30) e o jantar (20:00) ainda não.
   jest.setSystemTime(new Date('2026-10-19T12:00:00-03:00'));
   mockLoja.ativa = true; mockLoja.escolhida = null; mockLoja.dias.clear(); mockLoja.gravacoes.length = 0; mockLoja.valor = null; mockAvisos.length = 0;
+  mockParams = {}; mockPush.mockReset(); mockRolarAte.mockReset();
 });
-afterEach(() => { jest.useRealTimers(); });
+// Cada teste desmonta o que montou: a loja falsa é uma só e uma tela esquecida reagiria às gravações do teste seguinte.
+const montadas: ReactTestRenderer[] = [];
+afterEach(() => { act(() => { montadas.splice(0).forEach((m) => m.unmount()); }); jest.useRealTimers(); });
+
 
 const item = (uid: string, nome: string, kcal: number, proteina: number, extra: Pick<ItemDieta, 'substitutos'> = {}): ItemDieta => ({
   uid, alimentoId: null, nome, quantidade: 100, unidade: 'g', kcal, proteina, carboidrato: 10, gordura: 2, fibra: null, manual: true, ...extra,
@@ -107,8 +116,9 @@ const refeicao = (uid: string, nome: string, horario: string, itens: ItemDieta[]
   uid, nome, horario, observacao: null,
   opcoes: [{ uid: `${uid}-a`, rotulo: 'A', itens }, ...outras.map((its, i) => ({ uid: `${uid}-${i + 1}`, rotulo: String.fromCharCode(66 + i), itens: its }))],
 });
+const IOGURTE = 'Iogurte natural desnatado fictício com granola e mel';
 const REFEICOES: Refeicao[] = [
-  refeicao('cafe', 'Café fictício', '07:00', [item('banana', 'Banana fictícia', 100, 1), item('aveia', 'Aveia fictícia', 120, 4)]),
+  refeicao('cafe', 'Café fictício', '07:00', [item('banana', 'Banana fictícia', 100, 1), item('aveia', IOGURTE, 120, 4)]),
   refeicao('almoco', 'Almoço fictício', '12:30', [item('arroz', 'Arroz fictício', 200, 4), item('frango', 'Frango fictício', 250, 40, { substitutos: [PEIXE] })], [[item('macarrao', 'Macarrão fictício', 300, 10)]]),
   refeicao('jantar', 'Jantar fictício', '20:00', [item('ovo', 'Ovo fictício', 150, 12)]),
 ];
@@ -124,6 +134,7 @@ function montar(v = versao(), previa = false): ReactTestRenderer {
   let r!: ReactTestRenderer;
   const el = React.createElement(DietaDoAluno, { versao: v, salva: false, previa });
   act(() => { r = Renderer.create(previa ? React.createElement(ProvedorDaPrevia, { value: true }, el) : el); });
+  montadas.push(r);
   return r;
 }
 
@@ -145,176 +156,247 @@ const tudo = (r: ReactTestRenderer) => textos(r).join(' | ');
 const juntar = (n: ReactTestInstance): string => n.children.map((c) => (typeof c === 'string' ? c : juntar(c))).join('');
 const temTexto = (r: ReactTestRenderer, alvo: string | RegExp) =>
   r.root.findAll((n) => (n.type as unknown) === 'Text').some((n) => (typeof alvo === 'string' ? juntar(n) === alvo : alvo.test(juntar(n))));
-const porRotulo = (r: ReactTestRenderer, rotulo: string, papel = 'button') =>
-  r.root.find((n) => typeof n.type !== 'string' && n.props.accessibilityLabel === rotulo && n.props.accessibilityRole === papel && typeof n.props.onPress === 'function');
-const tocar = (r: ReactTestRenderer, rotulo: string, papel = 'button') => act(() => { porRotulo(r, rotulo, papel).props.onPress(); });
-const checar = (r: ReactTestRenderer, nome: string) => tocar(r, `Marcar ${nome}`, 'checkbox');
-const marcadoNaTela = (r: ReactTestRenderer, nome: string) => porRotulo(r, `Marcar ${nome}`, 'checkbox').props.accessibilityState.checked as boolean;
+const dentroDoLembrete = (n: ReactTestInstance | null): boolean => !!n && (n.props.testID === 'lembrete-do-que-faltou' || dentroDoLembrete(n.parent));
+/** Os controles com o rótulo e o papel; `onde` separa o check do cabeçalho da refeição do check do lembrete. */
+const controles = (r: ReactTestRenderer, rotulo: string, papel: string, onde: 'cartao' | 'lembrete' | 'todos' = 'todos') =>
+  r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityLabel === rotulo && n.props.accessibilityRole === papel && typeof n.props.onPress === 'function')
+    .filter((n) => onde === 'todos' || dentroDoLembrete(n) === (onde === 'lembrete'));
+const um = (lista: ReactTestInstance[], o: string) => { expect(lista.map(() => o)).toEqual([o]); return lista[0]; };
+const checkDaRefeicao = (r: ReactTestRenderer, nome: string, onde: 'cartao' | 'lembrete' = 'cartao') => um(controles(r, `Refeição feita: ${nome}`, 'checkbox', onde), `${onde}: ${nome}`);
+const marcar = (r: ReactTestRenderer, nome: string, onde: 'cartao' | 'lembrete' = 'cartao') => act(() => { checkDaRefeicao(r, nome, onde).props.onPress(); });
+const marcadaNaTela = (r: ReactTestRenderer, nome: string) => checkDaRefeicao(r, nome).props.accessibilityState.checked as boolean;
+const tocar = (r: ReactTestRenderer, rotulo: string, papel = 'button') => act(() => { um(controles(r, rotulo, papel), rotulo).props.onPress(); });
+const lembretes = (r: ReactTestRenderer) => r.root.findAll((n) => n.props.testID === 'lembrete-do-que-faltou' && typeof n.type !== 'string');
 const hoje = '2026-10-19';
 const ultima = () => mockLoja.gravacoes[mockLoja.gravacoes.length - 1];
 
-it('marcar um item grava o dia de hoje (Brasília), mostra o aviso com Desfazer e desmarcar tira a marca', () => {
+it('o check no cabeçalho marca a refeição (os valores da opção A) e o mesmo toque desmarca, sem aviso nem desfazer', () => {
   const r = montar();
-  checar(r, 'Banana fictícia');
+  expect(marcadaNaTela(r, 'Almoço fictício')).toBe(false);
+  marcar(r, 'Almoço fictício');
   expect(ultima().data).toBe(hoje);
-  expect(ultima().marcados).toEqual([expect.objectContaining({ refeicaoUid: 'cafe', opcaoUid: 'cafe-a', itemUid: 'banana', kcal: 100, substituto: null })]);
+  expect(ultima().refeicoesMarcadas).toEqual([{ refeicaoUid: 'almoco', kcal: 450, proteina: 44, carboidrato: 20, gordura: 4 }]);
   // As refeições como a dieta pedia (para a adesão da semana).
   expect(ultima().refeicoes).toEqual([{ uid: 'cafe', nome: 'Café fictício', itens: 2 }, { uid: 'almoco', nome: 'Almoço fictício', itens: 2 }, { uid: 'jantar', nome: 'Jantar fictício', itens: 1 }]);
-  expect(marcadoNaTela(r, 'Banana fictícia')).toBe(true);
-  expect(mockAvisos.at(-1)).toMatchObject({ mensagem: 'Marcado: Banana fictícia', acao: { rotulo: 'Desfazer' } });
-
-  checar(r, 'Banana fictícia');
-  expect(ultima().marcados).toEqual([]);
-  expect(marcadoNaTela(r, 'Banana fictícia')).toBe(false);
-  expect(mockAvisos.at(-1)?.mensagem).toBe('Desmarcado: Banana fictícia');
-});
-
-it('Desfazer regrava o dia como estava antes do toque', () => {
-  const r = montar();
-  checar(r, 'Banana fictícia');
-  checar(r, 'Aveia fictícia');
-  act(() => { mockAvisos.at(-1)!.acao!.aoTocar(); });
-  expect(ultima().marcados.map((m) => m.itemUid)).toEqual(['banana']);
-  expect(marcadoNaTela(r, 'Aveia fictícia')).toBe(false);
-  expect(marcadoNaTela(r, 'Banana fictícia')).toBe(true);
-});
-
-it('em parte mostra "em parte · 1 de 2" (âmbar) e a refeição inteira vira "feita"; o mesmo botão desmarca', () => {
-  const r = montar();
-  checar(r, 'Arroz fictício');
-  expect(temTexto(r, 'em parte · 1 de 2 · 200 kcal')).toBe(true);
-  tocar(r, 'Marcar refeição inteira: Almoço fictício');
-  expect(ultima().marcados.map((m) => m.itemUid).sort()).toEqual(['arroz', 'frango']);
+  expect(marcadaNaTela(r, 'Almoço fictício')).toBe(true);
   expect(temTexto(r, 'feita · 450 kcal')).toBe(true);
-  tocar(r, 'Desmarcar refeição: Almoço fictício');
-  expect(ultima().marcados).toEqual([]);
-  expect(temTexto(r, /em parte|feita/)).toBe(false);
+
+  marcar(r, 'Almoço fictício');
+  expect(ultima().refeicoesMarcadas).toEqual([]);
+  expect(marcadaNaTela(r, 'Almoço fictício')).toBe(false);
+  expect(temTexto(r, /feita/)).toBe(false);
+  expect(mockAvisos).toEqual([]);
+  expect(tudo(r)).not.toMatch(/Desfazer|Desmarcar refeição|Marcar refeição inteira/);
 });
 
-it('"Comi o substituto" marca o item com o substituto e os valores dele; o item mostra "com <substituto>"', () => {
+it('nenhum check em alimento, nada de "em parte" nem "Comi o substituto"; os substitutos ficam como informação', () => {
   const r = montar();
-  tocar(r, 'Comi o substituto de Frango fictício');
-  tocar(r, 'Peixe fictício · 120 g · 180 kcal');
-  expect(ultima().marcados).toEqual([expect.objectContaining({ itemUid: 'frango', kcal: 180, proteina: 35, substituto: expect.objectContaining({ nome: 'Peixe fictício' }) })]);
-  expect(marcadoNaTela(r, 'Frango fictício')).toBe(true);
-  expect(temTexto(r, 'com Peixe fictício · 120 g · 180 kcal')).toBe(true);
-  // Desmarcar volta ao normal.
-  checar(r, 'Frango fictício');
-  expect(ultima().marcados).toEqual([]);
-  expect(temTexto(r, /^com Peixe/)).toBe(false);
+  const checks = r.root.findAll((n) => typeof n.type !== 'string' && n.props.accessibilityRole === 'checkbox' && typeof n.props.onPress === 'function' && !dentroDoLembrete(n));
+  expect(checks.map((n) => n.props.accessibilityLabel)).toEqual(['Refeição feita: Café fictício', 'Refeição feita: Almoço fictício', 'Refeição feita: Jantar fictício']);
+  expect(tudo(r)).not.toMatch(/Marcar Banana|Comi o substituto|em parte/);
+  expect(controles(r, 'Pode trocar Frango fictício por 1 alimento', 'button')).toHaveLength(1);
 });
 
-it('a barra do dia: um bloco por refeição marcada, "faltam" e, passando da meta, o excedente em âmbar', () => {
+it('o nome do alimento vem inteiro, sem limite de linhas', () => {
   const r = montar();
-  // Meta = a opção A de cada refeição: 100 + 120 + 200 + 250 + 150 = 820 kcal; proteína 61 g.
+  const nomes = r.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.testID === 'nome-do-alimento');
+  expect(nomes.map(juntar)).toContain(IOGURTE);
+  for (const n of nomes) expect(n.props.numberOfLines).toBeUndefined();
+});
+
+it('a barra soma as refeições marcadas: um bloco por refeição, "faltam" e, passando da meta, o excedente em âmbar', () => {
+  const r = montar();
+  // Meta = a opção A de cada refeição: 220 + 450 + 150 = 820 kcal; proteína 5 + 44 + 12 = 61 g.
   expect(temTexto(r, '0 / 820 kcal')).toBe(true);
   expect(temTexto(r, 'faltam 820 kcal')).toBe(true);
-  checar(r, 'Banana fictícia');
-  tocar(r, 'Marcar refeição inteira: Almoço fictício');
-  expect(temTexto(r, '550 / 820 kcal')).toBe(true);
-  expect(temTexto(r, 'faltam 270 kcal')).toBe(true);
+  marcar(r, 'Café fictício');
+  marcar(r, 'Almoço fictício');
+  expect(temTexto(r, '670 / 820 kcal')).toBe(true);
+  expect(temTexto(r, 'faltam 150 kcal')).toBe(true);
   expect(r.root.findAll((n) => (n.type as unknown) === 'View' && typeof n.props.testID === 'string' && n.props.testID.startsWith('bloco-')).map((n) => n.props.testID)).toEqual(['bloco-cafe', 'bloco-almoco']);
-  expect(temTexto(r, 'Proteína 45 / 61 g · faltam 16 g')).toBe(true);
+  tocar(r, 'Ver macros');
+  expect(temTexto(r, 'Proteína 49 / 61 g · faltam 12 g')).toBe(true);
+  expect(textos(r)).toContain('Café fictício: 220 kcal');
 
-  // Almoço pela opção B (300) junto com a A e tudo o mais: 1.120 kcal, 300 além.
-  tocar(r, 'Marcar refeição inteira: Café fictício');
-  tocar(r, 'Marcar refeição inteira: Jantar fictício');
+  // A kcal é a gravada na marcação (aqui, o almoço gravado com 750 kcal e 56,4 g de proteína): 1.120 kcal, 300 além.
   const { ESCURO } = require('../../tema/tokens') as typeof import('../../tema/tokens');
-  const dia = mockLoja.dias.get(hoje)!;
-  const { marcacaoDaDieta } = mockLoja.ler() as { marcacaoDaDieta: { gravarDia: (d: string, m: AlimentoMarcado[], r: RefeicaoDoDiaMarcado[]) => void } };
-  act(() => { marcacaoDaDieta.gravarDia(hoje, [...dia.marcados, { refeicaoUid: 'almoco', opcaoUid: 'almoco-1', itemUid: 'macarrao', kcal: 300, proteina: 10, carboidrato: 10, gordura: 2, substituto: null }], dia.refeicoes); });
+  const { marcacaoDaDieta } = mockLoja.ler() as { marcacaoDaDieta: { gravarDia: (d: string, m: RefeicaoMarcada[], r: RefeicaoDoDiaMarcado[]) => void } };
+  act(() => {
+    marcacaoDaDieta.gravarDia(hoje, [
+      { refeicaoUid: 'cafe', kcal: 220, proteina: 5, carboidrato: 20, gordura: 4 }, { refeicaoUid: 'almoco', kcal: 750, proteina: 56.4, carboidrato: 20, gordura: 4 },
+      { refeicaoUid: 'jantar', kcal: 150, proteina: 12, carboidrato: 10, gordura: 2 },
+    ], ultima().refeicoes);
+  });
   expect(temTexto(r, '1.120 / 820 kcal')).toBe(true);
   expect(temTexto(r, '+300 kcal além do planejado')).toBe(true);
+  expect(temTexto(r, 'feita · 750 kcal')).toBe(true);
   const excedente = r.root.find((n) => (n.type as unknown) === 'View' && n.props.testID === 'bloco-excedente');
   const estilo = require('react-native').StyleSheet.flatten(excedente.props.style);
   expect(estilo.backgroundColor).toBe(ESCURO.atencaoSuave);
   expect(estilo.backgroundColor).not.toBe(ESCURO.perigo);
   expect(r.root.findAll((n) => (n.type as unknown) === 'View' && n.props.testID === 'restante-da-barra')).toHaveLength(0);
+  // Passou da meta no macro (73,4 g de 61, em inteiros): "passou 12 g" numa pílula âmbar suave, nunca vermelha.
+  expect(temTexto(r, 'Proteína 73 / 61 g')).toBe(true);
+  const passou = r.root.find((n) => (n.type as unknown) === 'View' && n.props.testID === 'passou-Proteína');
+  expect(passou.findAll((n) => (n.type as unknown) === 'Text').map(juntar)).toEqual(['passou 12 g']);
+  const pilula = require('react-native').StyleSheet.flatten(passou.props.style);
+  expect(pilula.backgroundColor).toBe(ESCURO.atencaoSuave);
+  const textoDoPassou = require('react-native').StyleSheet.flatten(passou.findAll((n) => (n.type as unknown) === 'Text')[0].props.style);
+  expect(textoDoPassou.color).toBe(ESCURO.atencao);
+  expect([pilula.backgroundColor, textoDoPassou.color]).not.toContain(ESCURO.perigo);
+  expect(r.root.findAll((n) => (n.type as unknown) === 'View' && n.props.testID === 'passou-Carboidrato')).toHaveLength(0);
 });
 
-it('carboidrato e gordura ficam recolhidos em "Ver carboidrato e gordura"', () => {
+it('"Ver macros" fica recolhido; aberto, mostra Proteína, Carboidrato e Gordura, nessa ordem, em inteiros', () => {
   const r = montar();
-  expect(temTexto(r, /^Carboidrato [\d,]+ \/ /)).toBe(false);
-  tocar(r, 'Ver carboidrato e gordura');
-  expect(temTexto(r, 'Carboidrato 0 / 50 g · faltam 50 g')).toBe(true);
-  expect(temTexto(r, 'Gordura 0 / 10 g · faltam 10 g')).toBe(true);
+  // Sem a linha solta da proteína fora do "Ver macros".
+  const LINHA_DA_PROTEINA = /^Proteína \d+ \/ \d+ g/;
+  expect(temTexto(r, LINHA_DA_PROTEINA)).toBe(false);
+  expect(tudo(r)).not.toMatch(/Ver carboidrato e gordura/);
+  tocar(r, 'Ver macros');
+  const linhas = r.root.findAll((n) => (n.type as unknown) === 'Text').map(juntar).filter((t) => /^(Proteína|Carboidrato|Gordura) \d+ \/ /.test(t));
+  expect(linhas).toEqual(['Proteína 0 / 61 g · faltam 61 g', 'Carboidrato 0 / 50 g · faltam 50 g', 'Gordura 0 / 10 g · faltam 10 g']);
+  tocar(r, 'Ver macros');
+  expect(temTexto(r, LINHA_DA_PROTEINA)).toBe(false);
 });
 
-it('"Sem kcal": nada de kcal em lugar nenhum, só a proteína em gramas', () => {
+it('os números do "Marcado hoje" ficam na fonte do app com algarismos tabulares (não mono)', () => {
+  const { fontes } = require('../../tema/tokens') as typeof import('../../tema/tokens');
+  const r = montar();
+  tocar(r, 'Ver macros');
+  for (const alvo of ['0 / 820 kcal', 'faltam 820 kcal', 'Proteína 0 / 61 g · faltam 61 g']) {
+    const n = r.root.find((x) => (x.type as unknown) === 'Text' && juntar(x) === alvo);
+    const estilo = require('react-native').StyleSheet.flatten(n.props.style);
+    expect(estilo.fontVariant).toContain('tabular-nums');
+    expect([fontes.mono, fontes.monoSemi]).not.toContain(estilo.fontFamily);
+    // Um `Text` só, sem os pedaços em mono que o `Texto numerico` cria.
+    expect(n.findAll((x) => (x.type as unknown) === 'Text' && x !== n)).toHaveLength(0);
+  }
+});
+
+it('"Sem kcal": nada de kcal em lugar nenhum (nem no lembrete), só a proteína em gramas e "feita"', () => {
   const r = montar(versao('SEM_KCAL'));
-  tocar(r, 'Marcar refeição inteira: Almoço fictício');
-  tocar(r, 'Comi o substituto de Frango fictício');
-  tocar(r, 'Peixe fictício · 120 g');
+  marcar(r, 'Almoço fictício');
   expect(tudo(r)).not.toMatch(/kcal/i);
-  expect(temTexto(r, '39 / 61 g de proteína')).toBe(true);
+  expect(temTexto(r, '44 / 61 g de proteína')).toBe(true);
   expect(temTexto(r, 'feita')).toBe(true);
+  expect(temTexto(r, '07:00')).toBe(true);
 });
 
 it('"Só quantidades": sem barra, sem kcal e sem macros; diz "3 de 5 refeições"', () => {
   const cinco = ['r1', 'r2', 'r3', 'r4', 'r5'].map((u, i) => refeicao(u, `Refeição fictícia ${i + 1}`, `2${i}:00`, [item(`${u}i`, `Alimento fictício ${i + 1}`, 100, 5)]));
   const r = montar(versao('SO_QUANTIDADES', cinco));
-  for (const n of [1, 2, 3]) checar(r, `Alimento fictício ${n}`);
+  for (const n of [1, 2, 3]) marcar(r, `Refeição fictícia ${n}`);
   expect(temTexto(r, '3 de 5 refeições')).toBe(true);
   expect(tudo(r)).not.toMatch(/kcal|Proteína|proteína/);
   expect(r.root.findAll((n) => n.props.testID === 'barra-de-calorias')).toHaveLength(0);
 });
 
-it('na prévia do treinador tudo aparece desabilitado, nada grava e não há lembrete', () => {
+it('na prévia do treinador o check aparece desabilitado, nada grava e não há lembrete', () => {
   const r = montar(versao(), true);
-  expect(porRotulo(r, 'Marcar Banana fictícia', 'checkbox').props.disabled).toBe(true);
-  expect(porRotulo(r, 'Marcar refeição inteira: Almoço fictício').props.disabled).toBe(true);
-  act(() => { porRotulo(r, 'Marcar Banana fictícia', 'checkbox').props.onPress(); porRotulo(r, 'Marcar refeição inteira: Almoço fictício').props.onPress(); });
+  const check = checkDaRefeicao(r, 'Almoço fictício');
+  expect(check.props.disabled).toBe(true);
+  act(() => { check.props.onPress(); });
   expect(mockLoja.gravacoes).toEqual([]);
   expect(temTexto(r, '0 / 820 kcal')).toBe(true);
-  expect(r.root.findAll((n) => n.props.testID === 'lembrete-do-que-faltou')).toHaveLength(0);
-  // O motivo aparece uma vez só, no resumo, e não embaixo de cada botão.
+  expect(lembretes(r)).toHaveLength(0);
+  // O motivo aparece uma vez só, no resumo, e não embaixo de cada check.
   expect(textos(r).filter((t) => t.startsWith('Na prévia nada é marcado'))).toHaveLength(1);
 });
 
-it('marcação desligada: a tela de hoje, sem ✓, sem resumo e sem lembrete', () => {
+it('marcação desligada: a tela de hoje, sem check, sem resumo e sem lembrete', () => {
   mockLoja.ativa = false;
   const r = montar();
   expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox')).toHaveLength(0);
-  expect(tudo(r)).not.toMatch(/Marcado hoje|Marcar refeição|Comi o substituto|Faltou/);
+  expect(tudo(r)).not.toMatch(/Marcado hoje|Faltou/);
   expect(temTexto(r, 'Banana fictícia')).toBe(true);
 });
 
-it('o lembrete diz o que faltou da refeição que já passou; "Marcar agora" marca e ele some', () => {
+it('uma falta: "Faltou: <refeição>" com horário e kcal; marcar pelo check do cartão marca a refeição, atualiza a barra e o cartão some', () => {
   const r = montar();
-  expect(temTexto(r, 'Faltou da refeição 1: Banana fictícia · 100 g; Aveia fictícia · 100 g')).toBe(true);
-  tocar(r, 'Marcar agora: Banana fictícia, Aveia fictícia');
-  expect(ultima().marcados.map((m) => m.itemUid)).toEqual(['banana', 'aveia']);
-  expect(r.root.findAll((n) => n.props.testID === 'lembrete-do-que-faltou')).toHaveLength(0);
+  expect(lembretes(r)).toHaveLength(1);
+  expect(temTexto(r, 'Faltou: Café fictício')).toBe(true);
+  expect(temTexto(r, '07:00 · 220 kcal')).toBe(true);
+  // Sem a lista de alimentos no lembrete.
+  expect(tudo(r)).not.toMatch(/Faltou da refeição|Marcar agora/);
+  marcar(r, 'Café fictício', 'lembrete');
+  expect(ultima().refeicoesMarcadas.map((m) => m.refeicaoUid)).toEqual(['cafe']);
+  expect(lembretes(r)).toHaveLength(0);
+  expect(temTexto(r, '220 / 820 kcal')).toBe(true);
+  expect(marcadaNaTela(r, 'Café fictício')).toBe(true);
+});
+
+it('sem falta (antes da primeira refeição), não há lembrete', () => {
+  jest.setSystemTime(new Date('2026-10-19T06:00:00-03:00'));
+  const r = montar();
+  expect(lembretes(r)).toHaveLength(0);
+});
+
+it('quatro faltas: um cartão só, três linhas (cada uma com o seu check) e "e mais 1"; sem nome, "Refeição N"', () => {
+  const longo = 'Lanche fictício da manhã antes do treino de pernas com um nome bem comprido';
+  const quatro = [
+    refeicao('r1', 'Desjejum fictício', '06:00', [item('a', 'A fictício', 100, 1)]), refeicao('r2', longo, '08:00', [item('b', 'B fictício', 100, 1)]),
+    refeicao('r3', '', '09:00', [item('c', 'C fictício', 100, 1)]), refeicao('r4', 'Pré-treino fictício', '10:00', [item('d', 'D fictício', 466, 1)]),
+  ];
+  const r = montar(versao('COMPLETO', quatro));
+  expect(lembretes(r)).toHaveLength(1);
+  const linhas = r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.testID === 'string' && n.props.testID.startsWith('falta-'));
+  expect(linhas.map((n) => n.props.testID)).toEqual(['falta-r1', 'falta-r2', 'falta-r3']);
+  expect(controles(r, 'Refeição feita: Refeição 3', 'checkbox', 'lembrete')).toHaveLength(1);
+  expect(temTexto(r, 'Faltou: Refeição 3')).toBe(true);
+  expect(temTexto(r, 'e mais 1')).toBe(true);
+  // O nome longo quebra em no máximo duas linhas, sem empurrar o check.
+  const titulo = r.root.findAll((n) => (n.type as unknown) === 'Text' && juntar(n) === `Faltou: ${longo}`);
+  expect(titulo.map((n) => n.props.numberOfLines)).toEqual([2]);
+
+  marcar(r, 'Desjejum fictício', 'lembrete');
+  expect(r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.testID === 'string' && n.props.testID.startsWith('falta-')).map((n) => n.props.testID)).toEqual(['falta-r2', 'falta-r3', 'falta-r4']);
+  expect(temTexto(r, 'e mais 1')).toBe(false);
+  expect(temTexto(r, '10:00 · 466 kcal')).toBe(true);
+});
+
+it('tocar no nome no lembrete rola até a refeição na lista', () => {
+  const r = montar();
+  tocar(r, 'Faltou: Café fictício, 07:00 · 220 kcal');
+  expect(mockRolarAte).toHaveBeenCalledWith(['refeicao-cafe']);
+});
+
+it('vindo do Início (?refeicao=), a Dieta rola até a refeição pedida uma vez', () => {
+  mockParams = { refeicao: 'jantar' };
+  const r = montar();
+  expect(mockRolarAte).toHaveBeenCalledWith(['refeicao-jantar']);
+  marcar(r, 'Almoço fictício');
+  expect(mockRolarAte).toHaveBeenCalledTimes(1);
 });
 
 it('o lembrete chega sozinho quando passa o horário da refeição', () => {
   const r = montar();
-  tocar(r, 'Marcar refeição inteira: Café fictício');
-  expect(r.root.findAll((n) => n.props.testID === 'lembrete-do-que-faltou')).toHaveLength(0);
+  marcar(r, 'Café fictício');
+  expect(lembretes(r)).toHaveLength(0);
   act(() => { jest.advanceTimersByTime(32 * 60_000); });
-  expect(temTexto(r, /^Faltou da refeição 2: Arroz fictício/)).toBe(true);
+  expect(temTexto(r, 'Faltou: Almoço fictício')).toBe(true);
 });
 
 it('na virada da meia-noite de Brasília a barra zera e a marca nova vai para o dia novo', () => {
   jest.setSystemTime(new Date('2026-10-19T23:59:30-03:00'));
   const r = montar();
-  checar(r, 'Ovo fictício');
+  marcar(r, 'Jantar fictício');
   expect(temTexto(r, '150 / 820 kcal')).toBe(true);
   act(() => { jest.advanceTimersByTime(60_000); });
   expect(temTexto(r, '0 / 820 kcal')).toBe(true);
-  expect(marcadoNaTela(r, 'Ovo fictício')).toBe(false);
-  checar(r, 'Ovo fictício');
+  expect(marcadaNaTela(r, 'Jantar fictício')).toBe(false);
+  marcar(r, 'Jantar fictício');
   expect(ultima().data).toBe('2026-10-20');
 });
 
-it('o ✓ verde é só do que se marcou com a tela aberta; o que chega do aparelho ou do servidor fica neutro', () => {
+it('o ✓ verde é só da refeição marcada com a tela aberta; a que chega do aparelho ou do servidor fica neutra', () => {
   const r = montar();
-  act(() => { mockLoja.dias.set(hoje, { data: hoje, marcados: [{ refeicaoUid: 'cafe', opcaoUid: 'cafe-a', itemUid: 'banana', kcal: 100, proteina: 1, carboidrato: 10, gordura: 2, substituto: null }], refeicoes: [] }); mockLoja.avisar(); });
-  expect(marcadoNaTela(r, 'Banana fictícia')).toBe(true);
-  expect(porRotulo(r, 'Marcar Banana fictícia', 'checkbox').props.agora).toBe(false);
-  checar(r, 'Aveia fictícia');
-  expect(porRotulo(r, 'Marcar Aveia fictícia', 'checkbox').props.agora).toBe(true);
-  expect(porRotulo(r, 'Marcar Banana fictícia', 'checkbox').props.agora).toBe(false);
+  act(() => { mockLoja.dias.set(hoje, { data: hoje, refeicoesMarcadas: [{ refeicaoUid: 'cafe', kcal: 220, proteina: 5, carboidrato: 20, gordura: 4 }], refeicoes: [] }); mockLoja.avisar(); });
+  expect(marcadaNaTela(r, 'Café fictício')).toBe(true);
+  expect(checkDaRefeicao(r, 'Café fictício').props.agora).toBe(false);
+  marcar(r, 'Almoço fictício');
+  expect(checkDaRefeicao(r, 'Almoço fictício').props.agora).toBe(true);
+  expect(checkDaRefeicao(r, 'Café fictício').props.agora).toBe(false);
 });
 
 it('numa pasta escolhida só para consulta não há marcação', () => {
@@ -336,6 +418,29 @@ it('vendo a variação de outro dia, sem marcação (gravaria as refeições del
   tocar(r, 'Dia de descanso', 'radio');
   expect(r.root.findAll((n) => n.props.accessibilityRole === 'checkbox')).toHaveLength(0);
   expect(tudo(r)).not.toMatch(/Marcado hoje/);
+});
+
+describe('lembrete no Início', () => {
+  const montarNoInicio = (refeicoes = REFEICOES) => {
+    let r!: ReactTestRenderer;
+    act(() => { r = Renderer.create(React.createElement(LembreteDaDietaNoInicio, { conteudo: versao('COMPLETO', refeicoes).conteudo, dia: 1 })); });
+    montadas.push(r);
+    return r;
+  };
+  it('mostra a mesma regra da Dieta; tocar no nome abre a Dieta na refeição e o check marca', () => {
+    jest.setSystemTime(new Date('2026-10-19T21:00:00-03:00'));
+    const r = montarNoInicio();
+    expect(r.root.findAll((n) => typeof n.type !== 'string' && typeof n.props.testID === 'string' && n.props.testID.startsWith('falta-')).map((n) => n.props.testID)).toEqual(['falta-cafe', 'falta-almoco', 'falta-jantar']);
+    tocar(r, 'Faltou: Almoço fictício, 12:30 · 450 kcal');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/aluno/dieta', params: { refeicao: 'almoco' } });
+    marcar(r, 'Almoço fictício', 'lembrete');
+    expect(ultima().refeicoesMarcadas.map((m) => m.refeicaoUid)).toEqual(['almoco']);
+    expect(temTexto(r, 'Faltou: Almoço fictício')).toBe(false);
+  });
+  it('sem falta não aparece nada', () => {
+    jest.setSystemTime(new Date('2026-10-19T06:00:00-03:00'));
+    expect(montarNoInicio().toJSON()).toBeNull();
+  });
 });
 
 describe('msAteAProximaVirada', () => {

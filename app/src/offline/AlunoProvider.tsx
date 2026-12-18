@@ -28,7 +28,7 @@ import {
   guardarPlacasDoAluno,
   placasDoAluno,
 } from '../api/rotas';
-import type { AguaRegistrada, AlimentoMarcado, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
+import type { AguaRegistrada, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
 import { fundirAgua } from '../dominio/aguaDoDia';
 import { diaDaMarcacao as hojeDaMarcacao, type MarcacaoDaDietaDoAluno } from '../dominio/marcacaoDaDieta';
 import { diaFundido, fundirMarcacoes } from '../dominio/marcacaoFundida';
@@ -958,16 +958,16 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   );
 
   const gravarDia = useCallback(
-    (data: string, marcados: AlimentoMarcado[], refeicoes: RefeicaoDoDiaMarcado[]) => {
+    (data: string, refeicoesMarcadas: RefeicaoMarcada[], refeicoes: RefeicaoDoDiaMarcado[]) => {
       // A tela reflete na hora; o aparelho grava em seguida (as gravações do mesmo repositório saem na ordem).
       setMarcacoesLocais((lista) => {
         const anterior = lista.find((r) => r.data === data);
-        const novo: MarcacaoDoDiaLocal = { id: anterior?.id ?? '', data, marcados, refeicoes, alteradoEm: anterior?.alteradoEm ?? '', situacao: 'LOCAL', motivo: null };
+        const novo: MarcacaoDoDiaLocal = { id: anterior?.id ?? '', data, refeicoesMarcadas, refeicoes, alteradoEm: anterior?.alteradoEm ?? '', situacao: 'LOCAL', motivo: null };
         return anterior ? lista.map((r) => (r.data === data ? novo : r)) : [...lista, novo];
       });
       gravandoMarcacao.current++;
       void repositorio
-        .registrarMarcacaoDoDia({ data, marcados, refeicoes })
+        .registrarMarcacaoDoDia({ data, refeicoesMarcadas, refeicoes })
         .catch(() => undefined)
         .then(() => {
           gravandoMarcacao.current--;
