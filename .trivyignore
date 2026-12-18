@@ -48,3 +48,13 @@ CVE-2026-118664 exp:2027-01-11
 # porque o aviso do GitHub (alerta 6 do Dependabot, zod < 4.6.6) segue aberto. O eslint-plugin-react-hooks aceita zod ^4, então
 # um override para 4.6.6 fecharia o aviso. Próxima conferência em 08/01/2027; se o lock não tiver mais zod < 4.6.6, tirar.
 CVE-2023-54404 exp:2027-01-11
+
+# TEMPORÁRIO, decisão do Gustavo em 18/12/2026, rever em 19/12/2026. Destrava o "publicar" de hoje.
+# busybox 1.37.0-r32 na imagem da API (eclipse-temurin:25-jre-alpine, Alpine 3.24.4): 2 CVEs HIGH com correção publicada
+# (1.37.0-r33 e 1.37.0-r35), acusadas em 3 pacotes do mesmo fonte (busybox, busybox-binsh e ssl_client) = os 6 achados do Trivy.
+# O contêiner da API não expõe wget nem shell a quem vem de fora. A correção é o Dockerfile (issue aberta: fixar busybox >= r35
+# no `apk add`). Só estas duas CVEs; qualquer outra, de qualquer pacote, continua bloqueando. A validade faz o Trivy voltar sozinho.
+# CVE-2026-124747: estouro de heap no wget (retomada de FTP). Corrigida na 1.37.0-r35.
+CVE-2026-124747 exp:2026-12-19
+# CVE-2026-38754: negação de serviço por estouro de heap em ifsbreakup(). Corrigida na 1.37.0-r33.
+CVE-2026-38754 exp:2026-12-19
