@@ -303,6 +303,13 @@ public class ValidadorDieta {
             if (sub.kcal() != null && (sub.kcal().signum() < 0 || sub.kcal().compareTo(MAXIMO) > 0)) {
                 c.erro(cs + ".kcal", "Kcal do substituto precisa ficar entre 0 e 99999.");
             }
+            String[] nomes = {"proteina", "carboidrato", "gordura"};
+            BigDecimal[] macros = {sub.proteina(), sub.carboidrato(), sub.gordura()};
+            for (int m = 0; m < macros.length; m++) {
+                if (macros[m] != null && (macros[m].signum() < 0 || macros[m].compareTo(MAXIMO) > 0)) {
+                    c.erro(cs + "." + nomes[m], "Macro do substituto precisa ficar entre 0 e 99999.");
+                }
+            }
             if (sub.alimentoId() != null && !alimentos.add(sub.alimentoId())) {
                 c.erro(cs + ".alimentoId", "Substituto repetido ou igual ao próprio alimento.");
             }

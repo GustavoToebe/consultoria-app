@@ -21,13 +21,11 @@ export const horaEmBrasilia = (agora: Date = new Date()): string =>
 export const chaveDoMarcado = (m: Pick<AlimentoMarcado, 'refeicaoUid' | 'opcaoUid' | 'itemUid'>): string =>
   `${m.refeicaoUid}|${m.opcaoUid}|${m.itemUid}`;
 
-type SubstitutoComMacros = SubstitutoDieta & { proteina?: number | null; carboidrato?: number | null; gordura?: number | null };
-
 /** O marcado de `item`, com os valores do item ou, havendo `substituto`, os do substituto (só o que ele tem; o resto fica nulo). */
 export function marcadoDoItem(refeicaoUid: string, opcaoUid: string, item: ItemDieta, substituto: SubstitutoDieta | null = null): AlimentoMarcado {
   const base = { refeicaoUid, opcaoUid, itemUid: item.uid };
   if (!substituto) return { ...base, kcal: item.kcal, proteina: item.proteina, carboidrato: item.carboidrato, gordura: item.gordura, substituto: null };
-  const s = substituto as SubstitutoComMacros;
+  const s = substituto;
   return {
     ...base, kcal: s.kcal ?? null, proteina: s.proteina ?? null, carboidrato: s.carboidrato ?? null, gordura: s.gordura ?? null,
     substituto: { alimentoId: s.alimentoId, nome: s.nome, quantidade: s.quantidade, unidade: s.unidade, kcal: s.kcal ?? null },

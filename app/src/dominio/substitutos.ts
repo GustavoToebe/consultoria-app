@@ -54,8 +54,13 @@ export function novoSubstituto(item: ItemDieta, alimento: Alimento, manter: Mant
     quantidade: t?.quantidade ?? null,
     unidade: t?.unidade ?? alimento.baseUnidade ?? 'g',
     kcal: t?.valores.kcal != null ? arredondar2(t.valores.kcal) : null,
+    proteina: t?.valores.proteina != null ? arredondar2(t.valores.proteina) : null,
+    carboidrato: t?.valores.carboidrato != null ? arredondar2(t.valores.carboidrato) : null,
+    gordura: t?.valores.gordura != null ? arredondar2(t.valores.gordura) : null,
   };
 }
+
+const MEDIDAS = ['kcal', 'proteina', 'carboidrato', 'gordura'] as const;
 
 /**
  * O treinador digitou outra quantidade: a kcal acompanha na mesma proporção (a quantidade e a kcal de antes). Sem as duas
@@ -64,7 +69,11 @@ export function novoSubstituto(item: ItemDieta, alimento: Alimento, manter: Mant
  */
 export function comQuantidadeDoSubstituto(s: SubstitutoDieta, quantidade: number | null): SubstitutoDieta {
   if (s.kcal == null) return { ...s, quantidade };
-  return { ...s, quantidade, kcal: s.quantidade && quantidade ? arredondar2((s.kcal * quantidade) / s.quantidade) : null };
+  const escalado: SubstitutoDieta = { ...s, quantidade };
+  for (const m of MEDIDAS) {
+    if (s[m] != null) escalado[m] = s.quantidade && quantidade ? arredondar2((s[m]! * quantidade) / s.quantidade) : null;
+  }
+  return escalado;
 }
 
 /** A quantidade salva não é a que as calorias dariam hoje (substituto antigo ou digitado). Sem alimento na biblioteca ou sem dado, não dá para saber: falso. */

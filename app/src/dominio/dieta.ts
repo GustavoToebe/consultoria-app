@@ -485,6 +485,7 @@ function normalizarRefeicoes(refeicoes: unknown): Refeicao[] {
         medidaCaseiraQtd: i.medidaCaseiraQtd ?? null,
         substitutos: objetosDe<Partial<SubstitutoDieta>>(i.substitutos).map((s) => ({
           alimentoId: s.alimentoId ?? null, nome: s.nome ?? '', quantidade: s.quantidade ?? null, unidade: s.unidade ?? 'g', kcal: s.kcal ?? null,
+          proteina: s.proteina ?? null, carboidrato: s.carboidrato ?? null, gordura: s.gordura ?? null,
         })),
         nomeBiblioteca: i.nomeBiblioteca ?? null,
       })),

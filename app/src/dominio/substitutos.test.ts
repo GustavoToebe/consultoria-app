@@ -1,7 +1,7 @@
 import type { Alimento, ItemDieta } from '../api/tipos';
 import { comQuantidadeDigitada, somar } from './dieta';
 import { comMedidaCaseira } from './medidaCaseira';
-import { calcularQuantidadeEquivalente, equivalencia, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
+import { calcularQuantidadeEquivalente, comQuantidadeDoSubstituto, equivalencia, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
 
 /** Alimentos e números fictícios (por 100 g). */
 const alimento = (id: string, extra: Partial<Alimento> = {}): Alimento => ({
@@ -48,7 +48,10 @@ describe('substitutos', () => {
 
   it('novo substituto: a equivalência; sem dado, "—" (não inventa a base do alimento como equivalente)', () => {
     // Mantendo o carboidrato: 110 g de um alimento de 150 kcal por 100 g = 165 kcal gravadas para o aluno ver.
-    expect(novoSubstituto(arroz, alimento('macarrao', { carboidrato: 25 }), 'carboidrato')).toEqual({ alimentoId: 'macarrao', nome: 'macarrao', quantidade: 110, unidade: 'g', kcal: 165 });
+    expect(novoSubstituto(arroz, alimento('macarrao', { carboidrato: 25 }), 'carboidrato')).toEqual({ alimentoId: 'macarrao', nome: 'macarrao', quantidade: 110, unidade: 'g', kcal: 165, proteina: 5.5, carboidrato: 27.5, gordura: 1.1 });
+    // Os macros acompanham a quantidade digitada na mesma proporção da kcal.
+    expect(comQuantidadeDoSubstituto({ alimentoId: 'm', nome: 'm', quantidade: 110, unidade: 'g', kcal: 165, proteina: 5.5, carboidrato: 27.5, gordura: 1.1 }, 220))
+      .toEqual({ alimentoId: 'm', nome: 'm', quantidade: 220, unidade: 'g', kcal: 330, proteina: 11, carboidrato: 55, gordura: 2.2 });
     expect(novoSubstituto(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null })).quantidade).toBeNull();
   });
 

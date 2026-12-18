@@ -1213,6 +1213,10 @@ export interface SubstitutoDieta {
   quantidade: number | null;
   unidade: UnidadeAlimento;
   kcal?: number | null;
+  /** Macros da quantidade do substituto (para o aluno que marca "comi o substituto"); ausentes nos antigos. */
+  proteina?: number | null;
+  carboidrato?: number | null;
+  gordura?: number | null;
 }
 
 export interface ItemDieta {
