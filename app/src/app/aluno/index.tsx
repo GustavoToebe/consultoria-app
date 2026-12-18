@@ -58,7 +58,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
  * Início do aluno: o resumo do dia. Marca (só no celular; com o menu lateral ela fica no menu) e "Olá", a faixa "Treino em andamento" (só com o retorno ligado e só quando o
  * treino começado não é o do Hoje) e, em qualquer largura, o cartão Hoje primeiro (o único primário); depois a dieta compacta
  * com a água, a água do dia (só com meta na dieta), as pendências, os próximos compromissos presenciais (só leitura), a
- * semana, o nível e o mapa de treinos do ano (os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões, o PDF e
+ * semana, o nível e os dias de treino (calendário do mês; os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões, o PDF e
  * a mobilidade ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
@@ -162,7 +162,7 @@ export default function InicioAluno() {
       {andamento && !andamentoNoHoje && treino ? <FaixaTreinoEmAndamento andamento={andamento} hoje={hoje} versaoId={treino.versaoId} /> : null}
       <CorpoDoInicio
         // Computador (27/11, `dominio/arranjoDoInicioLargo`): `duas` = principal + apoio fixo ao rolar; `colunas` = todos os
-        // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, o ano de treinos e a vitrine
+        // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, os dias de treino e a vitrine
         // (lado a lado quando cabem os dois).
         largo={(arranjo, largura) => {
           const lado = mapaAoLadoDaVitrine(largura, !!vitrine?.length, retornoHabilitado, VAO_DA_PRINCIPAL);

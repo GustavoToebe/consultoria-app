@@ -1,177 +1,215 @@
-import { useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Check, ChevronLeft, ChevronRight, Contrast } from 'lucide-react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
-import { textoDaConstancia } from '../dominio/constanciaDeTreinos';
-import { semanasParaCelular, textoDaCelula, type CelulaDoMapa, type MapaDeTreinos as Mapa } from '../dominio/mapaDeTreinos';
+import { LARGURA_DA_GRADE, LARGURA_MINIMA_DO_LADO } from '../dominio/arranjoDoInicioLargo';
+import { somarDias } from '../dominio/formatos';
+import { LETRAS_DA_SEMANA } from '../dominio/historicoDoAluno';
+import {
+  detalheDoDia, montarMes, outroMes, resumoDoMes, rotuloDoDia, tituloDoMes, type DiaDoMes, type DiasPrevistos, type TreinoDoDia,
+} from '../dominio/mapaDeTreinos';
 import { useTema } from '../tema/TemaProvider';
-import { espaco } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, RAIO_CONTROLE, type Cores } from '../tema/tokens';
 import { Cartao } from '../ui/Cartao';
 import { Esqueleto } from '../ui/Esqueleto';
+import { IconeBotao } from '../ui/IconeBotao';
+import { LinkTexto } from '../ui/LinkTexto';
+import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { coresDoMapa } from './coresDoMapa';
 import { useMapaDeTreinos } from './useMapaDeTreinos';
 
-/** Celular: as últimas 26 semanas (seis meses), célula de 22 px com 4 de folga (alvo de 24 px pelo espaçamento, WCAG 2.5.8). */
-const SEMANAS_NO_CELULAR = 26;
-const CELULA_NO_CELULAR = 22;
-const FOLGA_NO_CELULAR = 4;
-/** O ano inteiro (53 colunas) só quando cabe com pelo menos 11 px por coluna; abaixo disso, o modo do celular. */
-const PASSO_MINIMO_DO_ANO = 11;
-/** Teto do passo no ano inteiro: célula de 22 px, a mesma do celular. Com 18 (célula de 16) a grade parava em ~950 px e o
- * cartão de 1688 da tela larga sobrava vazio à direita (tela larga: revisão, 24/11). */
-const PASSO_MAXIMO_DO_ANO = 24;
-const FOLGA_NO_ANO = 2;
-const COLUNA_DOS_DIAS = 30;
-const ALTURA_DOS_MESES = 18;
-const DIAS_COM_ROTULO: Record<number, string> = { 0: 'seg', 2: 'qua', 4: 'sex' };
-const DICA = 'Toque num dia para ver a data, o treino e o resultado.';
+const VAO = espaco(3);
+/** Deslize que troca de mês: o gesto só começa com 24 px de lado e desiste com 12 de altura (a rolagem da tela continua). */
+const DESLIZE = 48;
+const DICA = 'Toque num dia para ver o treino e o resultado.';
 
 /**
- * Mapa de treinos do aluno (M1 a M4, plano `comunidade-organizada-e-mapa`): uma coluna por semana (segunda a domingo,
- * como o "Sua semana"), o mês em cima. Escala de intensidade no verde de treino feito (`sucesso`, Gustavo, 25/11; antes
- * era a cor da marca), em `coresDoMapa`: sem treino = célula vazia (`superficie3`); "Fiz em parte" = verde a 35% com
- * contorno no verde cheio; "Fiz tudo" = verde cheio. Um tom médio sozinho não passaria 3:1 contra os dois vizinhos nas
- * paletas claras, então o contorno separa o parcial do vazio e o miolo claro o separa do cheio (`coresDoMapa.test.ts`),
- * com a legenda escrita.
- *
- * Tocar num dia (ou andar pelas setas com a grade em foco, na web) mostra data, treino e resultado na linha fixa abaixo:
- * nada depende de hover. A grade é uma parada só do Tab; cada dia tem o rótulo `textoDaCelula` para o leitor de tela.
- * Abaixo do título, a constância ("3 semanas seguidas com treino", `dominio/constanciaDeTreinos`), dos mesmos dados da grade.
- * Sem props: usa o hook por dentro e some com o retorno desligado (também no topo do perfil do aluno).
+ * Dias de treino do aluno (plano `calendario-do-mes-18-12`; trocou o mapa anual, que confundia): o calendário de um mês,
+ * segunda a domingo como o "Sua semana", com "‹ Dezembro 2026 ›" para andar entre os meses (também deslizando), do primeiro
+ * mês com treino até o de hoje. Cada dia diz o estado pelo desenho e pelo sinal, não só pela cor (`coresDoMapa`): "Fiz tudo"
+ * = fundo verde com ✓; "Fiz em parte" = contorno verde com ◐; sem treino = só o número; hoje = anel; futuro = número
+ * suave e sem toque; dia previsto no plano (dia fixo) = ponto embaixo do número. Tocar num dia (ou andar pelas setas com a
+ * grade em foco, na web) mostra o treino abaixo, com "Ver no Histórico". A grade não passa de `LARGURA_DA_GRADE`; com o
+ * cartão largo, legenda e dia tocado vão para a coluna ao lado. Sem props: usa o hook por dentro e some com o retorno
+ * desligado (também no topo do perfil do aluno na Comunidade).
  */
 export function MapaDeTreinos() {
-  const { visivel, carregando, mapa, constancia } = useMapaDeTreinos();
-  if (!visivel) return null;
-  if (carregando) return <Esqueleto texto="Carregando seu mapa de treinos" cartoes={1} />;
-  return <GradeDoMapa mapa={mapa} constancia={textoDaConstancia(constancia, mapa.diasTreinados)} />;
+  const dados = useMapaDeTreinos();
+  if (!dados.visivel) return null;
+  if (dados.carregando) return <Esqueleto texto="Carregando seus dias de treino" cartoes={1} />;
+  return <CalendarioDoMes {...dados} />;
 }
 
-function GradeDoMapa({ mapa, constancia }: { mapa: Mapa; constancia: string | null }) {
+function CalendarioDoMes({ porDia, limites, previstos, semanasSeguidas, hoje }: {
+  porDia: ReadonlyMap<string, TreinoDoDia[]>; limites: { primeiro: string; ultimo: string }; previstos: DiasPrevistos | null;
+  semanasSeguidas: number; hoje: string;
+}) {
   const { cores } = useTema();
-  const escala = coresDoMapa(cores);
-  const [largura, setLargura] = useState(0);
+  const [mes, setMes] = useState(limites.ultimo);
   const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [largura, setLargura] = useState(0);
   const [focada, setFocada] = useState(false);
-  const rolagem = useRef<ScrollView>(null);
 
-  const espacoDaGrade = Math.max(0, largura - COLUNA_DOS_DIAS);
-  const passoDoAno = Math.floor(espacoDaGrade / mapa.semanas.length);
-  const anoInteiro = passoDoAno >= PASSO_MINIMO_DO_ANO;
-  const semanas = anoInteiro ? mapa.semanas : semanasParaCelular(mapa, SEMANAS_NO_CELULAR);
-  const folga = anoInteiro ? FOLGA_NO_ANO : FOLGA_NO_CELULAR;
-  const celula = anoInteiro ? Math.min(passoDoAno, PASSO_MAXIMO_DO_ANO) - folga : CELULA_NO_CELULAR;
-  const passo = celula + folga;
+  const calendario = montarMes(mes, porDia, hoje, previstos);
+  const dias = calendario.semanas.flat().filter((d): d is DiaDoMes => !!d);
+  const selecionado = dias.find((d) => d.data === escolhida && !d.futuro) ?? null;
+  const anterior = outroMes(mes, -1, limites);
+  const proximo = outroMes(mes, 1, limites);
+  const titulo = tituloDoMes(mes);
+  const lado = largura >= LARGURA_DA_GRADE + VAO + LARGURA_MINIMA_DO_LADO;
+  const vazio = porDia.size === 0;
 
-  const dias = semanas.flatMap((s) => s.dias);
-  const passados = dias.filter((d) => !d.futuro);
-  const selecionada = dias.find((d) => d.data === escolhida && !d.futuro) ?? null;
-  const n = mapa.diasTreinados;
-  const titulo = n === 0 ? 'Seu ano de treinos' : `${n} ${n === 1 ? 'dia' : 'dias'} de treino no último ano`;
+  const irPara = (alvo: string | null) => { if (alvo) { setMes(alvo); setEscolhida(null); } };
+  const deslize = Gesture.Pan().runOnJS(true).activeOffsetX([-24, 24]).failOffsetY([-12, 12]).onEnd((e) => {
+    if (e.translationX <= -DESLIZE) irPara(proximo);
+    else if (e.translationX >= DESLIZE) irPara(anterior);
+  });
 
-  // Setas na web: ↑ ↓ andam um dia, ← → uma semana, Home e End vão ao primeiro e ao último dia. Não passa de hoje.
+  // Setas na web: ← → andam um dia, ↑ ↓ uma semana; passar da borda do mês troca de mês, sem sair dos limites nem passar de hoje.
   const andar = (evento: { key: string; preventDefault?: () => void }) => {
-    const atual = selecionada ? passados.indexOf(selecionada) : passados.length - 1;
-    const salto = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 7, ArrowLeft: -7 }[evento.key];
-    const proximo = salto !== undefined ? atual + salto : evento.key === 'Home' ? 0 : evento.key === 'End' ? passados.length - 1 : null;
-    if (proximo === null) return;
+    const salto = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[evento.key];
+    if (salto === undefined) return;
     evento.preventDefault?.();
-    const alvo = passados[Math.min(passados.length - 1, Math.max(0, proximo))];
-    if (alvo) setEscolhida(alvo.data);
+    const alvo = somarDias(selecionado?.data ?? (mes === hoje.slice(0, 7) ? hoje : `${mes}-01`), salto);
+    if (alvo > hoje || alvo.slice(0, 7) < limites.primeiro) return;
+    setMes(alvo.slice(0, 7));
+    setEscolhida(alvo);
   };
   const teclado = Platform.OS === 'web'
     ? {
         tabIndex: 0 as const,
         onKeyDown: andar,
-        onFocus: () => { setFocada(true); if (!selecionada && passados.length) setEscolhida(passados[passados.length - 1].data); },
+        onFocus: () => { setFocada(true); if (!selecionado) setEscolhida(dias.filter((d) => !d.futuro).at(-1)?.data ?? null); },
         onBlur: () => setFocada(false),
       }
     : {};
 
+  const detalhe = selecionado ? detalheDoDia(selecionado) : null;
+
   return (
-    <Cartao titulo={titulo}>
-      {constancia ? <Texto numerico cor="suave">{constancia}</Texto> : null}
-      <View style={estilos.area} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
-        <View style={[estilos.dias, { paddingTop: ALTURA_DOS_MESES, gap: folga }]} aria-hidden>
-          {Array.from({ length: 7 }, (_, i) => (
-            <View key={i} style={{ height: celula, justifyContent: 'center' }}>
-              {DIAS_COM_ROTULO[i] ? <Texto variante="pequeno" style={estilos.rotuloPequeno}>{DIAS_COM_ROTULO[i]}</Texto> : null}
-            </View>
-          ))}
-        </View>
-        <ScrollView horizontal ref={rolagem} style={estilos.rolagem} showsHorizontalScrollIndicator={!anoInteiro}
-          onContentSizeChange={() => rolagem.current?.scrollToEnd({ animated: false })}>
-          <View
-            {...teclado}
-            accessibilityLabel={`Mapa de treinos: ${titulo}`}
-            accessibilityHint={Platform.OS === 'web' ? 'Use as setas para andar pelos dias.' : undefined}
-            style={[estilos.grade, { outlineColor: cores.anelFoco, outlineStyle: 'solid', outlineWidth: focada ? 2 : 0, outlineOffset: 2 }]}>
-            <View style={{ height: ALTURA_DOS_MESES, width: semanas.length * passo - folga }} aria-hidden>
-              {semanas.map((s, i) => (s.mes ? (
-                <Texto key={s.dias[0].data} variante="pequeno" numberOfLines={1} style={[estilos.mes, { left: i * passo }]}>{s.mes}</Texto>
-              ) : null))}
-            </View>
-            <View style={[estilos.linha, { gap: folga }]}>
-              {semanas.map((s) => (
-                <View key={s.dias[0].data} style={{ gap: folga }}>
-                  {s.dias.map((d) => (
-                    <Dia key={d.data} dia={d} tamanho={celula} selecionado={selecionada?.data === d.data}
-                      cores={{ ...escala, anel: cores.anelFoco }}
-                      aoTocar={() => setEscolhida(d.data)} />
+    <Cartao titulo="Dias de treino">
+      <View style={[estilos.corpo, lado ? estilos.lado : null]} onLayout={(e) => setLargura(e.nativeEvent.layout.width)}>
+        <View style={[estilos.calendario, lado ? { width: LARGURA_DA_GRADE } : null]}>
+          <View style={estilos.navegacao}>
+            <IconeBotao Icone={ChevronLeft} rotulo="Mês anterior" aoTocar={() => irPara(anterior)}
+              desabilitado={!anterior} motivo={vazio ? 'Ainda não há treino em outro mês.' : 'Sem treinos antes deste mês.'} />
+            <Texto variante="subtitulo" numerico style={estilos.mes} accessibilityLiveRegion="polite">{titulo}</Texto>
+            <IconeBotao Icone={ChevronRight} rotulo="Próximo mês" aoTocar={() => irPara(proximo)}
+              desabilitado={!proximo} motivo="Este é o mês atual." />
+          </View>
+          <Texto numerico cor="suave">{resumoDoMes(calendario, mes === limites.ultimo ? semanasSeguidas : null)}</Texto>
+          <GestureDetector gesture={deslize}>
+            <View
+              {...teclado}
+              accessibilityLabel={`Calendário de treinos: ${titulo}`}
+              accessibilityHint={Platform.OS === 'web' ? 'Use as setas para andar pelos dias.' : undefined}
+              style={[estilos.grade, { outlineColor: cores.anelFoco, outlineStyle: 'solid', outlineWidth: focada ? 2 : 0, outlineOffset: 2 }]}>
+              <View style={estilos.semana} aria-hidden>
+                {LETRAS_DA_SEMANA.map((letra, i) => (
+                  <Texto key={i} variante="pequeno" cor="suave" style={estilos.letra}>{letra}</Texto>
+                ))}
+              </View>
+              {calendario.semanas.map((semana, i) => (
+                <View key={i} style={estilos.semana}>
+                  {semana.map((d, j) => (
+                    <Dia key={d?.data ?? `vazio-${j}`} dia={d} cores={cores} selecionado={!!d && d.data === selecionado?.data}
+                      aoTocar={() => d && setEscolhida(d.data)} />
                   ))}
                 </View>
               ))}
             </View>
+          </GestureDetector>
+        </View>
+        <View style={[estilos.apoio, lado ? estilos.apoioAoLado : null]}>
+          <Legenda cores={cores} />
+          <View style={estilos.detalhe} accessibilityLiveRegion="polite">
+            {detalhe ? (
+              <>
+                <Texto numerico>{detalhe.titulo}</Texto>
+                {detalhe.linhas.map((linha, i) => <Texto key={i} numerico>{linha}</Texto>)}
+                {selecionado?.treinos.length ? <LinkTexto href="/aluno/historico" texto="Ver no Histórico" /> : null}
+              </>
+            ) : (
+              <Texto cor="suave">{vazio ? 'Seus treinos concluídos aparecem marcados aqui.' : DICA}</Texto>
+            )}
           </View>
-        </ScrollView>
-      </View>
-      <Texto numerico style={estilos.leitura} cor={selecionada ? cores.texto : cores.textoSuave} accessibilityLiveRegion="polite">
-        {selecionada ? textoDaCelula(selecionada) : n === 0 ? 'Seus treinos concluídos aparecem aqui, um quadrado por dia.' : DICA}
-      </Texto>
-      <View style={estilos.legenda}>
-        {([[0, 'Sem treino'], [1, 'Fiz em parte'], [2, 'Fiz tudo']] as const).map(([nivel, texto]) => (
-          <View key={nivel} style={estilos.itemDaLegenda}>
-            <View aria-hidden style={[estilos.amostra, estiloDoNivel(nivel, escala, 14)]} />
-            <Texto variante="pequeno">{texto}</Texto>
-          </View>
-        ))}
+        </View>
       </View>
     </Cartao>
   );
 }
 
-function Dia({ dia, tamanho, selecionado, cores, aoTocar }: {
-  dia: CelulaDoMapa; tamanho: number; selecionado: boolean;
-  cores: Escala & { anel: string }; aoTocar: () => void;
-}) {
-  const forma = { width: tamanho, height: tamanho, borderRadius: tamanho >= 16 ? 4 : 2 };
-  // Dia que ainda não chegou: só o lugar na grade, sem toque.
-  if (dia.futuro) return <View style={forma} accessibilityLabel={textoDaCelula(dia)} />;
-  const marcado = selecionado ? { outlineColor: cores.anel, outlineStyle: 'solid' as const, outlineWidth: 2, outlineOffset: 1 } : null;
+function Dia({ dia, selecionado, cores, aoTocar }: { dia: DiaDoMes | null; selecionado: boolean; cores: Cores; aoTocar: () => void }) {
+  if (!dia) return <View style={estilos.celula} />;
+  const { tudo, sobreTudo } = coresDoMapa(cores);
+  const cheio = dia.estado === 'TUDO';
+  const parte = dia.estado === 'PARTE';
+  const corDoNumero = dia.futuro ? cores.textoSuave : cheio ? sobreTudo : cores.texto;
+  const marca = (
+    <View style={[estilos.anel, dia.hoje ? { borderColor: cores.texto } : null]}>
+      <View style={[estilos.marca, cheio ? { backgroundColor: tudo } : null, parte ? { borderColor: tudo } : null]}>
+        <Texto numerico style={[estilos.numero, { color: corDoNumero }]}>{dia.dia}</Texto>
+        {cheio ? <Check size={10} strokeWidth={3} color={sobreTudo} />
+          : parte ? <Contrast size={10} strokeWidth={2.5} color={tudo} />
+          : dia.previsto ? <View style={[estilos.ponto, { backgroundColor: cores.textoSuave }]} />
+          : <View style={estilos.semSinal} />}
+      </View>
+    </View>
+  );
+  // Dia que ainda não chegou: só o número (e o ponto do previsto), sem toque.
+  if (dia.futuro) return <View style={estilos.celula} accessible accessibilityLabel={rotuloDoDia(dia)}>{marca}</View>;
   return (
-    <Pressable focusable={false} accessibilityRole="button" accessibilityLabel={textoDaCelula(dia)} accessibilityState={{ selected: selecionado }}
-      onPress={aoTocar} style={[forma, estiloDoNivel(dia.nivel, cores, tamanho), marcado]} />
+    <Pressable focusable={false} accessibilityRole="button" accessibilityLabel={rotuloDoDia(dia)} accessibilityState={{ selected: selecionado }}
+      onPress={aoTocar}
+      style={(estado) => [estilos.celula, selecionado ? { backgroundColor: cores.sobre, borderColor: cores.bordaCampo } : sobre(estado) ? { backgroundColor: cores.sobre } : null]}>
+      {marca}
+    </Pressable>
   );
 }
 
-type Escala = ReturnType<typeof coresDoMapa>;
-
-/** Vazio = superfície de seleção; parcial = verde claro com contorno no verde cheio; tudo = verde cheio. */
-function estiloDoNivel(nivel: 0 | 1 | 2, cores: Escala, tamanho: number) {
-  if (nivel === 2) return { backgroundColor: cores.tudo };
-  if (nivel === 1) return { backgroundColor: cores.parcial, borderWidth: tamanho >= 16 ? 2 : 1, borderColor: cores.tudo };
-  return { backgroundColor: cores.vazio };
+function Legenda({ cores }: { cores: Cores }) {
+  const { tudo, sobreTudo } = coresDoMapa(cores);
+  return (
+    <View style={estilos.legenda}>
+      <View style={estilos.itemDaLegenda}>
+        <View aria-hidden style={[estilos.amostra, { backgroundColor: tudo, borderColor: tudo }]}><Check size={10} strokeWidth={3} color={sobreTudo} /></View>
+        <Texto variante="pequeno">Fiz tudo</Texto>
+      </View>
+      <View style={estilos.itemDaLegenda}>
+        <View aria-hidden style={[estilos.amostra, { borderColor: tudo }]}><Contrast size={10} strokeWidth={2.5} color={tudo} /></View>
+        <Texto variante="pequeno">Em parte</Texto>
+      </View>
+      <View style={estilos.itemDaLegenda}>
+        <View aria-hidden style={estilos.amostra}><Texto variante="pequeno" numerico style={estilos.numeroDaAmostra}>7</Texto></View>
+        <Texto variante="pequeno">Sem treino</Texto>
+      </View>
+    </View>
+  );
 }
 
 const estilos = StyleSheet.create({
-  area: { flexDirection: 'row' },
-  dias: { width: COLUNA_DOS_DIAS },
-  rotuloPequeno: { fontSize: 11, lineHeight: 14 },
-  rolagem: { flex: 1 },
-  grade: { paddingBottom: espaco(0.5), borderRadius: 4 },
-  mes: { position: 'absolute', top: 0, fontSize: 11, lineHeight: 14, width: 40 },
-  linha: { flexDirection: 'row' },
-  leitura: { minHeight: 42 },
+  corpo: { gap: VAO },
+  lado: { flexDirection: 'row', alignItems: 'flex-start' },
+  calendario: { gap: espaco(1), maxWidth: LARGURA_DA_GRADE, width: '100%' },
+  navegacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  mes: { flex: 1, textAlign: 'center' },
+  grade: { borderRadius: RAIO_CONTROLE },
+  semana: { flexDirection: 'row' },
+  letra: { flex: 1, textAlign: 'center' },
+  // Sem vão entre os dias: em 360 px cada coluna fica com ~41 px, e o toque ocupa a coluna inteira.
+  celula: { flex: 1, minWidth: 0, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE, borderWidth: 1, borderColor: 'transparent' },
+  anel: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  marca: { width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  numero: { fontSize: 13, lineHeight: 15 },
+  ponto: { width: 4, height: 4, borderRadius: 2, marginTop: 3, marginBottom: 3 },
+  semSinal: { height: 10 },
+  apoio: { gap: espaco(1.5) },
+  apoioAoLado: { flex: 1, minWidth: 0, paddingTop: espaco(1) },
   legenda: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2), rowGap: espaco(0.5) },
   itemDaLegenda: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
-  amostra: { width: 14, height: 14, borderRadius: 3 },
+  amostra: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  numeroDaAmostra: { fontSize: 12, lineHeight: 14 },
+  detalhe: { gap: espaco(0.5), minHeight: 42 },
 });

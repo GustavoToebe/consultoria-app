@@ -118,7 +118,7 @@ const caixa = async (l: Locator): Promise<Caixa> => {
   return b!;
 };
 const cartaoCom = (page: Page, dentro: Locator) => page.getByTestId('cartao').filter({ has: dentro });
-const grade = (page: Page) => page.getByLabel(/^Mapa de treinos:/);
+const grade = (page: Page) => page.getByLabel(/^Calendário de treinos:/);
 const titulo = (page: Page, nome: string) => page.getByRole('heading', { name: nome, exact: true });
 const semRolagemDeLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 const ranking = (pedidos: { metodo: string; caminho: string }[]) => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/aluno/comunidade/ranking');
@@ -217,7 +217,7 @@ for (const [largura, altura, colunas] of [[1920, 1080, 3], [2560, 1440, 3], [344
     for (const c of [d, pend]) expect(Math.abs(c.y - h.y)).toBeLessThan(4);
     expect(h.x).toBeLessThan(d.x);
     expect(d.x).toBeLessThan(pend.x);
-    // Embaixo das colunas: o ano de treinos e a vitrine (lado a lado quando cabem o mapa cheio e dois produtos).
+    // Embaixo das colunas: os dias de treino e a vitrine (lado a lado quando cabem o calendário cheio e dois produtos).
     const fimDasColunas = Math.max(...lidas.map((c) => c.fim));
     expect(m.y).toBeGreaterThan(fimDasColunas - 1);
     expect(Math.abs(m.x - h.x)).toBeLessThan(2);
@@ -346,7 +346,7 @@ for (const c of MATRIZ) {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${PASTA}/${nome}.png` });
     // A `Tela` rola por dentro (a página não): rola o último bloco até a vista para a captura do fim.
-    await page.getByRole('heading', { name: /Vitrine|Seu ano de treinos|dias? de treino/ }).last().scrollIntoViewIfNeeded();
+    await page.getByRole('heading', { name: /Vitrine|Dias de treino/ }).last().scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${PASTA}/${nome}-fim.png` });
   });
