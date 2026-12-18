@@ -91,6 +91,7 @@ export async function sessaoDeAlunoComTreino(page: Page, sessoes: Sessao[] | nul
     'GET /aluno/avisos-de-compromisso': { corpo: [] },
     // Água marcada (só aparece com "Água por dia" na dieta): nenhuma, salvo no teste da água.
     'GET /aluno/agua': { corpo: [] },
+    'GET /aluno/marcacoes-da-dieta': { corpo: { ativa: true, dias: [] } },
     // "Seu nível" no Início (só com o retorno ligado): nível 1 sem nada ainda, salvo no teste do nível.
     'GET /aluno/comunidade/ranking': { corpo: RANKING_SEM_TREINO },
   };
