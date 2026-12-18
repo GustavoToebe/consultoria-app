@@ -1230,8 +1230,51 @@ describe('Carga sugerida nos cartões somente guia', () => {
     expect(guias.map((g) => g.props.peso)).toEqual([null, null]);
     for (const guia of guias) {
       expect(guia.props.esperaCarga).toBe(true);
-      const tela = guia.findAll((n) => n.props.children === 'Preencha a carga de trabalho');
+      const tela = guia.findAll((n) => n.props.children === 'Informe a carga de trabalho');
       expect(tela.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('Placas: carga de trabalho e feeders ajustáveis (hotfix de 17/12)', () => {
+  beforeEach(() => { mockPlacas = { emPlacas: true, pesoDaPlacaKg: 5 }; });
+  afterEach(() => { mockPlacas = { emPlacas: false, pesoDaPlacaKg: null }; });
+  const plano = () => treino(emPercentual('f1', 70), emPercentual('f2', 85), ws('w'));
+  const guias = (t: { arvore: Arvore }) => t.arvore.root.findAllByType(LinhaSomenteGuia);
+  // Só os textos da tela, em ordem (o número fica num Text próprio e o app usa espaço não separável antes da unidade).
+  const texto = (t: { arvore: Arvore }) => {
+    const folhas: string[] = [];
+    const visita = (n: unknown): void => { if (typeof n === 'string') folhas.push(n); else if (n && typeof n === 'object') ((n as { children?: unknown[] }).children ?? []).forEach(visita); };
+    visita(t.arvore.toJSON());
+    return folhas.join('').replace(/\u00a0/g, ' ');
+  };
+
+  it('10 placas (50 kg): os feeders de 70% e 85% dão 7 e 9 placas; a linha diz quanto pesa', async () => {
+    const t = await montar(plano(), 50, null, CONFIGURACAO_PADRAO);
+    expect(guias(t).map((g) => g.props.peso)).toEqual(['7 placas', '9 placas']);
+    expect(texto(t)).toContain('≈ 50 kg (placa de 5 kg)');
+  });
+
+  it('sem o peso da placa informado a linha avisa que conta 5 kg', async () => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: null };
+    const t = await montar(plano(), 50, null, CONFIGURACAO_PADRAO);
+    expect(texto(t)).toContain('placa sem peso informado: conta como 5 kg');
+  });
+
+  it('sem carga de trabalho o feeder mostra traço e a dica, nunca 1 placa', async () => {
+    const t = await montar(plano(), null, null, CONFIGURACAO_PADRAO);
+    expect(guias(t).map((g) => g.props.peso)).toEqual([null, null]);
+    expect(texto(t)).toContain('Informe a carga de trabalho');
+  });
+
+  it('ajustar um feeder guarda o valor no rascunho, mostra Ajustado e a carga de trabalho não o sobrescreve', async () => {
+    const t = await montar(plano(), 50, null, CONFIGURACAO_PADRAO);
+    await Renderer.act(async () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Ajustar as placas da série 1' && typeof x.props.onPress === 'function')[0]!.props.onPress());
+    await Renderer.act(async () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Aumentar 1 placa em placas da série 1' && typeof x.props.onPress === 'function')[0]!.props.onPress());
+    expect(t.controle.rascunhos.get('f1')).toMatchObject({ placas: 8, carga: 40 });
+    expect(guias(t)[0]!.props).toMatchObject({ peso: '8 placas', ajustado: true });
+    await Renderer.act(async () => t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em placas' && typeof x.props.onChangeText === 'function')[0]!.props.onChangeText('20'));
+    expect(guias(t).map((g) => g.props.peso)).toEqual(['8 placas', '17 placas']);
+    expect(t.controle.gravacoes).toHaveLength(0);
   });
 });

@@ -189,9 +189,11 @@ export default function ExercicioDaSessao() {
   } : undefined;
   // "Próximo: <exercício>" enquanto faltam séries; com todas feitas vira o principal, "Próximo exercício: <nome>". Com o
   // treino inteiro marcado (B5) o principal é o "Revisar e concluir" do fim da tela e o "Próximo" continua secundário.
+  // No último exercício a barra fixa vira o Concluir treino, com o mesmo estilo (pedido de 17/12).
   const botaoDoProximo = proximo ? (
-    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'}
-      primeiro={completo && !emDestaque} aoTocar={() => ir(proximo.uid)} />
+    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'} aoTocar={() => ir(proximo.uid)} />
+  ) : retornoHabilitado ? (
+    <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura comFilaDeMidia />
   ) : null;
   const botaoDoAnterior = anterior ? (
     <Botao rotulo="Anterior" rotuloAcessivel={`Anterior: ${nomeDe(anterior)}`} Icone={ArrowLeft} tipo="secundario" aoTocar={() => ir(anterior.uid)} />
@@ -251,7 +253,8 @@ export default function ExercicioDaSessao() {
           <>
             <Texto numerico variante="suave">{resumoDoDia}</Texto>
             {retornoHabilitado ? (
-              <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura={!proximo} comFilaDeMidia />
+              // No último exercício o Concluir treino já está na barra fixa; aqui só com próximo e o treino marcado.
+              proximo ? <ConcluirTreino {...conclusao} tipo="primario" cheio comFilaDeMidia /> : null
             ) : (
               // Chave desligada: nada é concluído, então o botão não promete isso e não é primário (auditoria de 03/11).
               <Botao rotulo="Voltar à lista do dia" Icone={List} tipo="secundario" cheio aoTocar={sair} />
@@ -389,7 +392,8 @@ const estilos = StyleSheet.create({
   fim: { marginTop: espaco(1), gap: espaco(1) },
   nome: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), marginBottom: -espaco(1) },
   nomeTexto: { flex: 1, minWidth: 0, gap: espaco(0.5) },
-  conteudo: { gap: espaco(3) },
+  // Folga no fim: a última série aparece inteira acima da barra fixa.
+  conteudo: { gap: espaco(3), paddingBottom: espaco(2) },
   barra: { width: '100%' },
   barraEmColunas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   proximoEmColunas: { flex: 1, minWidth: 0 },

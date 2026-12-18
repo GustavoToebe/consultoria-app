@@ -8,8 +8,9 @@ export type SituacaoDaData = 'TUDO' | 'PARTE' | null;
 
 /**
  * Datas do cartão "Outras datas" (pedido do Saraiva, 17/12): as previstas do dia da semana fixo dentro do período (como
- * antes), as que já têm registro e "hoje". Com dia fixo, em ordem de calendário; sem dia fixo não há datas previstas, então
- * vem "hoje" e depois os registros, os mais recentes primeiro.
+ * antes), as que já têm registro e "hoje". Nunca data futura (hotfix de 17/12: o registro em data futura não se conclui).
+ * Com dia fixo, em ordem de calendário; sem dia fixo não há datas previstas, então vem "hoje" e depois os registros, os mais
+ * recentes primeiro.
  */
 export function datasDoCartao(
   s: Pick<Sessao, 'diaSemana'>,
@@ -18,8 +19,8 @@ export function datasDoCartao(
   hoje: string,
   comRegistro: readonly string[],
 ): string[] {
-  const previstas = datasDaSessao(s as Sessao, inicio, fim, hoje);
-  const extras = [...new Set([...comRegistro, hoje])].filter((d) => !previstas.includes(d));
+  const previstas = datasDaSessao(s as Sessao, inicio, fim, hoje).filter((d) => d <= hoje);
+  const extras = [...new Set([...comRegistro, hoje])].filter((d) => d <= hoje && !previstas.includes(d));
   if (s.diaSemana) return [...previstas, ...extras].sort();
   const registros = extras.filter((d) => d !== hoje).sort().reverse();
   return [hoje, ...registros];

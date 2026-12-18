@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { UltimaCarga } from '../api/tipos';
 import { nomeDoMes } from '../dominio/agendaCalendario';
 import { dataCurta } from '../dominio/formatos';
-import { textoDasPlacas } from '../dominio/cargaEmPlacas';
+import { textoDasPlacas, textoDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { placasDaBase, textoDoUltimoRegistro } from '../dominio/telaDoExercicio';
 import { nomeDaUnidade, numeroDaCarga, textoDaCarga, textoDoPasso } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
@@ -55,7 +55,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
   progressaoKg: number | null;
   aoMudarKg: (kg: number | null) => void;
   /** O exercício está em placas: o peso de cada placa (o da escolha do exercício, `pesoEfetivoDaPlaca`). */
-  placas?: { pesoKg: number } | null;
+  placas?: { pesoKg: number; informado?: boolean } | null;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -127,6 +127,12 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
       </View>
       {/* Em `texto`, não no suave (C15, 08/12: a última carga "apagada" não se lia no celular). */}
       <Texto numerico variante="pequeno" cor={cores.texto}>{textoDoUltimoRegistro(ultima, unidade)}</Texto>
+      {/* Em placas, quanto isso pesa (a conta que vai para a carga em kg); o botão "Informar peso da placa" fica no aviso das séries. */}
+      {placas && (valorKg ?? base) != null ? (
+        <Texto numerico variante="pequeno" cor={cores.textoSuave}>
+          {placas.informado === false ? 'placa sem peso informado: conta como 5 kg' : `≈ ${textoDaCarga((valorKg ?? base) as number, unidade)} (${textoDoPesoDaPlaca(placas.pesoKg, unidade)})`}
+        </Texto>
+      ) : null}
       <Folha visivel={ajuda} titulo="Carga de trabalho de hoje" aoFechar={() => abrirAjuda(false)}>
         {/* Uma ideia por item (regra da lista com ícones, 14/12); as frases são as de antes, inteiras. */}
         <ListaComIcones itens={[

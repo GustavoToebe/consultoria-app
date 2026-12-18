@@ -30,6 +30,7 @@ import { fundirAgua } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { inicioDaJanelaDeConclusao, inicioDoTreinoValido, validarConclusao, type ProblemasDaConclusao } from '../dominio/conclusaoDoTreino';
 import { seriesParaDesmarcar } from '../dominio/descartarTreino';
+import { registrosParaMoverParaHoje } from '../dominio/moverTreinoParaHoje';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { validarMidia, type MidiaPendente, type TipoDeMidia } from '../dominio/midiaDoTreino';
 import { chaveDaNota, ultimaNotaDoExercicio as ultimaNotaDe, validarNota, vistoDaNota as vistoDaNotaDe, type UltimaNota } from '../dominio/notaDoExercicio';
@@ -231,6 +232,8 @@ interface ValorAluno {
    * offline), apaga o início, o texto das notas e a mídia pendente. Treino concluído não descarta (`ok: false`: reabra antes).
    */
   descartarTreino: (treino: ChaveDoTreino) => Promise<ResultadoDoDescarte>;
+  /** Treino marcado em data futura (registro antigo): leva as séries feitas e a carga do dia para hoje; nada é perdido. */
+  moverTreinoParaHoje: (treino: ChaveDoTreino) => Promise<{ ok: true; movidas: number } | { ok: false; motivo: string }>;
   /**
    * "Descartar treino em andamento" (15/12, `docs/planos/descartar-treino-em-andamento-15-12.md`): tira só o andamento.
    * Apaga o início e grava a marca do descarte no aparelho (`chaveDoDescarteDoTreino`); as séries marcadas, as notas e o
@@ -869,6 +872,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const envioAgendado = useRef<ReturnType<typeof setTimeout> | null>(null);
   const registrar = useCallback(
     async (dados: DadosRegistro) => {
+      // Marcar em data futura nunca vale (a conclusão a recusa); desmarcar vale, para mover o treino de volta a hoje.
+      if (dados.concluida && dados.data > hojeIso()) throw new Error('Não dá para marcar série em data futura.');
       const registro = await repositorio.registrar(dados);
       // O repositório já apagou o rascunho da série; aqui só o estado da tela o acompanha.
       setRascunhos((antes) => aplicarRascunho(antes, chaveDoRascunhoDaSerie(dados), null, hojeIso()));
@@ -1027,6 +1032,30 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio],
   );
 
+  const moverTreinoParaHoje = useCallback(
+    async (treino: ChaveDoTreino): Promise<{ ok: true; movidas: number } | { ok: false; motivo: string }> => {
+      const hoje = hojeIso();
+      if (treino.data <= hoje) return { ok: false, motivo: 'Este treino já está em hoje ou em uma data passada.' };
+      const { desmarcar, novos, inicioEm } = registrosParaMoverParaHoje(fundirComServidor(await repositorio.listar(), doServidor), treino, hoje);
+      // Primeiro marca hoje, depois desmarca a data futura: se algo falhar no meio, nenhuma série se perde.
+      for (const n of novos) await repositorio.registrar(n);
+      for (const s of desmarcar) await repositorio.registrar(s);
+      for (const uid of new Set(desmarcar.map((s) => s.exercicioUid))) {
+        const velha = cargas[`${uid}|${treino.data}`];
+        if (velha != null && cargas[`${uid}|${hoje}`] == null) setCargas(await repositorio.salvarCargaDeTrabalho(uid, hoje, velha));
+        if (velha != null) setCargas(await repositorio.salvarCargaDeTrabalho(uid, treino.data, null));
+      }
+      if (retornoRef.current && inicioEm && inicioDoTreinoValido(inicioEm, hoje, new Date())) {
+        const chave = chaveDoInicioDoTreino(treino.planoVersaoId, treino.sessaoUid, hoje);
+        await repositorio.marcarInicioDoTreino(chave, inicioEm).then((i) => setInicios((antes) => (antes[chave] ? antes : { ...antes, [chave]: i }))).catch(() => undefined);
+      }
+      await recarregarRegistros();
+      agendarEnvio();
+      return { ok: true, movidas: desmarcar.length };
+    },
+    [repositorio, doServidor, cargas, recarregarRegistros, agendarEnvio],
+  );
+
   const descartarTreino = useCallback(
     async (treino: ChaveDoTreino): Promise<ResultadoDoDescarte> => {
       if (!retornoRef.current) return { ok: false, motivo: RETORNO_DESLIGADO };
@@ -1167,6 +1196,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       concluirTreino,
       reabrirTreino,
       iniciarTreino,
+      moverTreinoParaHoje,
       descartarTreino,
       descartarAndamento,
       notaDoExercicio: (v, e, d) => (retornoHabilitado ? notasLocais.find((n) => chaveDaNota(n) === chaveDaNota({ planoVersaoId: v, exercicioUid: e, data: d }))?.texto ?? null : null),
@@ -1206,7 +1236,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

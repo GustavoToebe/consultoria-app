@@ -19,7 +19,7 @@ const VAO = espaco(1);
 
 /**
  * Fileira de chips com as datas da divisão (as do período com dia fixo, as que já têm registro e hoje), na tela do dia: é por
- * aqui que o aluno registra ou retoma um treino de outro dia (até 60 dias para trás ou para frente) e o "Escolher data" abre o
+ * aqui que o aluno registra ou retoma um treino de outro dia (até 60 dias para trás) e o "Escolher data" abre o
  * calendário até hoje. Limpeza de 04/12: uma linha só, chips da mesma altura, rolagem lateral
  * quando não cabe (com o esmaecido da `FaixaDeChips`), sem ícone de calendário; "Hoje · dd/mm" é um chip igual aos outros.
  * A data aberta tem o destaque da cor de ação dos chips de sessão do editor de treino (`SeletorDeSessoes`: `acaoSuave` com

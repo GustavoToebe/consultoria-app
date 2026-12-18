@@ -25,3 +25,8 @@ it('dataComDia: "qua. 16/12"', () => {
 it('o calendário de "Escolher data" vai de 60 dias atrás até hoje (a regra da API)', () => {
   expect(primeiroDiaEscolhivel(HOJE)).toBe('2026-10-18');
 });
+
+it('datasDoCartao nunca oferece data futura (hotfix de 17/12), nem a prevista nem a que tem registro', () => {
+  expect(datasDoCartao({ diaSemana: 2 }, '2026-12-10', '2026-12-31', HOJE, ['2026-12-22'])).toEqual(['2026-12-15', HOJE]);
+  expect(datasDoCartao({ diaSemana: null }, null, null, HOJE, ['2026-12-22'])).toEqual([HOJE]);
+});
