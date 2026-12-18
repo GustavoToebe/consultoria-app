@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
-import { Droplet, FileDown, ShoppingCart } from 'lucide-react-native';
+import { Check, Contrast, Droplet, FileDown, ListChecks, ShoppingCart } from 'lucide-react-native';
 import { useLayoutEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import type { ConteudoDieta, Refeicao, VariacaoDaDieta, VersaoDetalhe } from '../api/tipos';
 import { arranjoPrincipalComApoio, larguraDoApoioDaFaixa } from '../dominio/arranjoPrincipalComApoio';
 import { corDaRefeicao } from '../dominio/corDaSerie';
-import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, normalizarObservacaoDoItem, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
+import { algumItemComFibra, algumValorParcial, ehRotuloPadrao, MACROS as CHAVES_DOS_MACROS, normalizarDieta, opcaoDoTotalDoDia, somar, textoDaAgua, textoEscolhaDasOpcoes, totalDaOpcao, totalDoDia, type TotaisComFibra } from '../dominio/dieta';
 import { ergogenicosPreenchidos } from '../dominio/ergogenicos';
 import { valoresVisiveis, type ValoresVisiveis } from '../dominio/exibicaoDosValores';
-import { dataParaTela } from '../dominio/formatos';
+import { dataParaTela, inteiroComMilhar } from '../dominio/formatos';
+import { estadoDaRefeicao, itemMarcado, valoresMarcados } from '../dominio/marcacaoDaDieta';
 import { telaLargaDoAluno } from '../dominio/telaLargaDoAluno';
 import { duasColunasCom } from '../dominio/grade';
 import { kcalDaAba, letraDoMarcador, tituloDaOpcao } from '../dominio/opcoesDaRefeicao';
@@ -32,15 +33,17 @@ import { Texto } from '../ui/Texto';
 import { NumeroAnimado } from '../ui/NumeroAnimado';
 import { useFaixaDaTela } from '../ui/Tela';
 import { AJUDA_DA_FIBRA_PARCIAL, AJUDA_DO_TOTAL_PARCIAL, FIBRA, fibraParcial, LegendaDosMacros, MACROS, macrosParciais, MarcaDoMacro, TotalParaLeitor, ValoresDaDieta, type ValoresComFibra } from '../ui/ValoresDaDieta';
+import { useAluno } from '../offline/AlunoProvider';
+import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { CartoesDosComplementos } from './CartoesDosComplementos';
-import { partesDaQuantidade } from '../dominio/medidaCaseira';
-import { MOTIVO_NA_PREVIA } from '../ui/emPrevia';
 import { DietaComApoio } from './dieta/DietaComApoio';
-import { SubstitutosDoItem } from './dieta/SubstitutosDoItem';
+import { ItemDaRefeicao } from './dieta/ItemDaRefeicao';
+import { LembreteDoQueFaltou } from './dieta/LembreteDoQueFaltou';
+import { ResumoDoDiaMarcado } from './dieta/ResumoDoDiaMarcado';
+import { useMarcacaoNaTela, type FonteDaMarcacao, type MarcacaoNaTela } from './dieta/useMarcacaoNaTela';
 import { TotalDaRefeicaoComRespiro } from './dieta/TotalDaRefeicaoComRespiro';
 import { ModoDePreparo } from './ModoDePreparo';
 import { ObservacoesDaDieta, OrientacaoDaDieta } from './OrientacoesEObservacoesDaDieta';
-import { PilulaDaQuantidade } from './PilulaDaQuantidade';
 import { useDiaDeHojeEmBrasilia } from './useDiaDeHoje';
 
 type Abertos = Record<'orientacoes' | 'observacoes', boolean>;
@@ -95,17 +98,24 @@ function AvisaAberto({ chave, definir }: { chave: keyof Abertos; definir: Dispat
  * O título do plano não aparece (25/11): é o nome de trabalho do treinador ("Dieta de <aluno>", o da importação) e a tela
  * já se chama Dieta; o plano em uso e o período ficam no `SeletorPlano`, acima. Sem objetivo, água, início nem
  * profissional, o cartão do plano não aparece.
+ *
+ * Marcação de alimentos (18/12, `aluno/dieta/useMarcacaoNaTela`): com "Marcar alimentos da dieta" ligado, o ✓ em cada item,
+ * "Marcar refeição inteira" e o estado da refeição no título, o resumo "Marcado hoje" no topo (no PC, no apoio) e o lembrete
+ * do que faltou. Só na dieta em uso e no dia de hoje: dieta de outra pasta, variação de outro dia ou dia sem dieta ficam como
+ * eram. Na prévia aparece tudo, desabilitado e zerado, sem lembrete (só a prévia não tem o `AlunoProvider`).
  */
-export function DietaDoAluno({
-  versao,
-  salva,
-  aguaNoCartao = false,
-  previa = false,
-  aoAbrirLista,
-  aoBaixarPdf,
-  largo = false,
-  lado,
-}: {
+export function DietaDoAluno(props: PropsDaDieta) {
+  const emPrevia = useEmPrevia() || !!props.previa;
+  return emPrevia ? <CorpoDaDieta {...props} previa fonte="previa" /> : <DietaComMarcacao {...props} />;
+}
+
+/** A aba Dieta do aluno: a marcação vem do `AlunoProvider`; numa pasta escolhida para consulta, sem marcação (como a mobilidade). */
+function DietaComMarcacao(props: PropsDaDieta) {
+  const { marcacaoDaDieta, escolhida } = useAluno();
+  return <CorpoDaDieta {...props} fonte={escolhida ? null : marcacaoDaDieta} />;
+}
+
+interface PropsDaDieta {
   versao: VersaoDetalhe<ConteudoDieta>;
   salva: boolean;
   aguaNoCartao?: boolean;
@@ -117,7 +127,19 @@ export function DietaDoAluno({
   largo?: boolean;
   /** Com `largo`, a água do dia: logo depois do Total do dia no apoio (`noApoio`: botões na largura do cartão), ou no topo no desenho do celular. */
   lado?: (noApoio: boolean) => ReactNode;
-}) {
+}
+
+function CorpoDaDieta({
+  versao,
+  salva,
+  aguaNoCartao = false,
+  previa = false,
+  aoAbrirLista,
+  aoBaixarPdf,
+  largo = false,
+  lado,
+  fonte,
+}: PropsDaDieta & { fonte: FonteDaMarcacao }) {
   const { cores } = useTema();
   const [folhaPdf, setFolhaPdf] = useState(false);
   const [area, setArea] = useState<number | null>(null);
@@ -137,6 +159,13 @@ export function DietaDoAluno({
   // Lido da versão como veio: o modo é da dieta inteira e vale também na prévia (`dietaDaPrevia` o leva).
   const visiveis = valoresVisiveis(versao.conteudo.exibicaoValores);
   const comFibra = visiveis.fibra && algumItemComFibra(c);
+  // Marca só a dieta de hoje: a variação de outro dia, escolhida à mão, gravaria as refeições dela no dia de hoje.
+  const deHojeNaTela = !semDietaHoje && (c.variacoes.length === 0 || (!!mostrada && mostrada.uid === deHoje?.uid));
+  const marcacao = useMarcacaoNaTela(fonte, refeicoes, deHojeNaTela && refeicoes.length > 0);
+  const resumoDaMarcacao = marcacao ? <ResumoDoDiaMarcado refeicoes={refeicoes} marcados={marcacao.marcados} visiveis={visiveis} previa={marcacao.previa} /> : null;
+  // Um lembrete por vez, o da refeição mais recente (marcou, aparece o anterior, se houver): uma lista inteira à noite pesaria.
+  const ultimaFalta = marcacao?.faltas.at(-1);
+  const lembrete = marcacao && ultimaFalta ? <LembreteDoQueFaltou faltas={[ultimaFalta]} aoMarcarAgora={marcacao.marcarFaltas} /> : null;
   const ergogenicos = ergogenicosPreenchidos(c.ergogenicos);
   const inicioEProfissional = [c.dataInicio ? `Início: ${dataParaTela(c.dataInicio)}` : null, c.profissional].filter(Boolean).join(' · ');
 
@@ -187,7 +216,7 @@ export function DietaDoAluno({
     </Cartao>
   );
   const cartoesDasRefeicoes = (respiro: boolean) =>
-    refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro={respiro} comFibra={comFibra} visiveis={visiveis} />);
+    refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro={respiro} comFibra={comFibra} visiveis={visiveis} marcacao={marcacao} />);
   // Aba Dieta: uma coluna na ordem do dia. A prévia do treinador mantém a grade de sempre.
   const listaDeRefeicoes = () => (!refeicoes.length ? null : largo ? (
     <View style={estilos.refeicoes}>{cartoesDasRefeicoes(false)}</View>
@@ -238,7 +267,7 @@ export function DietaDoAluno({
       <>
         {selo}
         {variacao}
-        {emLinhas(refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro comFibra={comFibra} visiveis={visiveis} />))}
+        {emLinhas(refeicoes.map((r, i) => <CartaoRefeicaoAluno key={r.uid} refeicao={r} indice={i} respiro comFibra={comFibra} visiveis={visiveis} marcacao={marcacao} />))}
         {textos || suplementosEMedicacao ? <View style={estilos.refeicoes}>{textos}{suplementosEMedicacao}</View> : null}
         {plano}
       </>
@@ -250,6 +279,8 @@ export function DietaDoAluno({
           <Botao rotulo="Lista de compras" tipo="acao" Icone={ShoppingCart} style={estilos.metade} desabilitado={listaSemSaida} motivo={listaSemSaida ? MOTIVO_NA_PREVIA : undefined} aoTocar={irParaALista} />
           {botaoPdf(true)}
         </LinhaDeAcoes>
+        {resumoDaMarcacao}
+        {lembrete}
         {total}
         {lado?.(true)}
       </>
@@ -257,12 +288,12 @@ export function DietaDoAluno({
     return (
       // O vão é o da `Tela` (24), o mesmo de quando os blocos ficam soltos nela; a folha do PDF fica fora dos dois ramos.
       <View onLayout={(e) => setArea(e.nativeEvent.layout.width)} style={estilos.pilha}>
-        {ladoALado ? <DietaComApoio largura={largura} principal={principal} apoio={apoio} /> : <>{lado?.(false)}{pilhaDoCelular}</>}
+        {ladoALado ? <DietaComApoio largura={largura} principal={principal} apoio={apoio} /> : <>{resumoDaMarcacao}{lembrete}{lado?.(false)}{pilhaDoCelular}</>}
         {folha}
       </View>
     );
   }
-  return <>{pilhaDoCelular}{folha}</>;
+  return <>{resumoDaMarcacao}{lembrete}{pilhaDoCelular}{folha}</>;
 }
 
 /**
@@ -270,12 +301,16 @@ export function DietaDoAluno({
  * quantidade e a unidade numa etiqueta grande à direita, na mesma cor. Só apresentação: a cor identifica a refeição, não
  * diz status, e a quantidade é a que o treinador escreveu (sem quantidade, "—").
  */
-function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: {
-  refeicao: Refeicao; indice: number; respiro: boolean; comFibra: boolean; visiveis: ValoresVisiveis;
+function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis, marcacao }: {
+  refeicao: Refeicao; indice: number; respiro: boolean; comFibra: boolean; visiveis: ValoresVisiveis; marcacao: MarcacaoNaTela | null;
 }) {
   const { cores, identificacao } = useTema();
   const cor = identificacao[corDaRefeicao(indice)];
-  const [ativa, setAtiva] = useState(0);
+  const estado = marcacao ? estadoDaRefeicao(refeicao, marcacao.marcados) : null;
+  // Nula = a aba que o aluno não tocou: abre na opção que ele vem marcando, senão na primeira.
+  const [escolhida, setEscolhida] = useState<number | null>(null);
+  const daMarcacao = estado?.opcaoUid ? refeicao.opcoes.findIndex((o) => o.uid === estado.opcaoUid) : -1;
+  const ativa = escolhida ?? Math.max(0, daMarcacao);
   const opcao = refeicao.opcoes[Math.min(ativa, refeicao.opcoes.length - 1)];
   const valores = (itens: Refeicao['opcoes'][number]['itens']) => semFibraSeNaoHa(somar(itens), comFibra);
   const escolha = textoEscolhaDasOpcoes(refeicao.opcoes.map((o) => o.rotulo));
@@ -287,13 +322,25 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: 
   const comTotal = visiveis.macros ? opcao : undefined;
   const detalheDaAba = (o: Refeicao['opcoes'][number]) => (visiveis.kcal ? kcalDaAba(o) : o.itens.length ? null : kcalDaAba(o));
   const totalComRespiro = comTotal && respiro ? <TotalDaRefeicaoComRespiro rotulo={rotuloDoTotal} totais={valores(comTotal.itens)} semKcal={semKcal} /> : undefined;
+  const marcados = marcacao?.marcados ?? [];
+  const toda = !!opcao?.itens.length && opcao.itens.every((i) => itemMarcado(marcados, refeicao.uid, opcao.uid, i.uid));
+  // "✓ feita · 673 kcal" / "◐ em parte · 2 de 4": a kcal marcada da refeição só quando o modo mostra kcal.
+  const kcalMarcada = visiveis.kcal ? ` · ${inteiroComMilhar(Math.round(valoresMarcados(marcados.filter((m) => m.refeicaoUid === refeicao.uid)).kcal))} kcal` : '';
+  const selo = estado?.situacao === 'feita' ? { texto: `feita${kcalMarcada}`, tipo: 'sucesso' as const, Icone: Check }
+    : estado?.situacao === 'parte' ? { texto: `em parte · ${estado.marcados} de ${estado.total}${kcalMarcada}`, tipo: 'atencao' as const, Icone: Contrast }
+    : undefined;
+  const marcarInteira = marcacao && opcao?.itens.length ? (
+    <Botao rotulo={toda ? 'Desmarcar refeição' : 'Marcar refeição inteira'} rotuloAcessivel={`${toda ? 'Desmarcar refeição' : 'Marcar refeição inteira'}: ${refeicao.nome || 'Refeição'}`}
+      tipo={toda ? 'secundario' : 'acao'} tamanho="pequeno" Icone={ListChecks} style={estilos.marcarInteira}
+      desabilitado={marcacao.previa} aoTocar={() => marcacao.alternarRefeicao(refeicao, opcao)} />
+  ) : null;
   return (
     <Cartao
       style={[{ borderLeftWidth: BARRA_DA_REFEICAO, borderLeftColor: cor.cor }, respiro && estilos.esticado]}
       rodape={totalComRespiro}
       cabecalho={
         // A12 (também na web larga, Gustavo 26/11): o nome da refeição é o título; o horário vem embaixo, com o nome dele.
-        <CabecalhoDeGrupo titulo={refeicao.nome || 'Refeição'} resumo={refeicao.horario ? `Horário: ${refeicao.horario}` : undefined} />
+        <CabecalhoDeGrupo titulo={refeicao.nome || 'Refeição'} resumo={refeicao.horario ? `Horário: ${refeicao.horario}` : undefined} selo={selo} />
       }>
       {refeicao.observacao ? <Texto numerico variante="suave">{refeicao.observacao}</Texto> : null}
       {/* Opções são alternativas: o aluno escolhe uma, e os itens de opções diferentes não se somam. */}
@@ -316,26 +363,17 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: 
             };
           })}
           aberta={String(Math.min(ativa, refeicao.opcoes.length - 1))}
-          aoAbrir={(v) => setAtiva(Number(v))}
+          aoAbrir={(v) => setEscolhida(Number(v))}
         />
       ) : null}
-      {opcao?.itens.map((i) => {
-        // Com medida caseira (D4): o número de medidas grande e "colheres de sopa (100 g)" ao lado; o peso real sempre aparece.
-        const { numero: quantidade, resto: unidade } = partesDaQuantidade(i);
-        return (
-          <View key={i.uid} style={[estilos.itemComQuantidade, { borderColor: cores.divisor }]}>
-            <View style={estilos.nomeDoItem}>
-              <Texto numerico style={estilos.forte}>{i.nome}</Texto>
-              {visiveis.macros ? <ValoresDaDieta totais={valores([i])} inicio semKcal={semKcal} /> : null}
-              {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
-              {normalizarObservacaoDoItem(i.observacao) ? <Texto variante="pequeno" testID="observacao-do-alimento">{normalizarObservacaoDoItem(i.observacao)}</Texto> : null}
-              <SubstitutosDoItem substitutos={i.substitutos} nome={i.nome} comKcal={visiveis.kcal} />
-            </View>
-            <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={cor.cor} fundo={cor.fundo}
-              rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />
-          </View>
-        );
-      })}
+      {opcao?.itens.map((i) => (
+        <ItemDaRefeicao key={i.uid} item={i} cor={cor} visiveis={visiveis} valores={valores([i])}
+          marcacao={marcacao ? {
+            marcado: itemMarcado(marcados, refeicao.uid, opcao.uid, i.uid), agora: marcacao.marcadoAgora(refeicao, opcao, i), previa: marcacao.previa,
+            aoAlternar: () => marcacao.alternar(refeicao, opcao, i), aoComerSubstituto: (sub) => marcacao.comerSubstituto(refeicao, opcao, i, sub),
+          } : undefined} />
+      ))}
+      {marcarInteira}
       {respiro ? <ModoDePreparo texto={refeicao.modoDePreparo} /> : null}
       {respiro ? null : comTotal ? (
         <View style={[estilos.totalDaRefeicao, { borderColor: cores.bordaCampo }]} role="group" aria-label={rotuloDoTotal}>
@@ -428,8 +466,7 @@ const estilos = StyleSheet.create({
   metade: { flexGrow: 1, flexBasis: 0, minWidth: 0, alignSelf: 'stretch' },
   // Cartão da grade do PC: cresce até a altura da linha (a célula já estica com ela).
   esticado: { flexGrow: 1 },
-  itemComQuantidade: { borderTopWidth: 1, paddingTop: espaco(1), flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
-  nomeDoItem: { flex: 1, minWidth: 0, gap: 2 },
+  marcarInteira: { alignSelf: 'flex-start' },
   agua: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   total: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(0.5) },
   textoTotal: { fontFamily: fontes.semi, fontSize: 16 },
