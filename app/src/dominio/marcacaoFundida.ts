@@ -7,15 +7,15 @@ import type { MarcacaoDoDiaLocal } from '../offline/repositorioLocal';
  * Dia sem registro não entra no mapa (quem lê devolve vazio).
  */
 export function fundirMarcacoes(
-  locais: readonly Pick<MarcacaoDoDiaLocal, 'data' | 'marcados' | 'refeicoes'>[],
+  locais: readonly Pick<MarcacaoDoDiaLocal, 'data' | 'refeicoesMarcadas' | 'refeicoes'>[],
   doServidor: readonly MarcacaoDoDia[],
 ): Map<string, MarcacaoDoDia> {
   const porDia = new Map<string, MarcacaoDoDia>();
-  for (const d of doServidor) porDia.set(d.data, { data: d.data, marcados: d.marcados, refeicoes: d.refeicoes });
-  for (const d of locais) porDia.set(d.data, { data: d.data, marcados: d.marcados, refeicoes: d.refeicoes });
+  for (const d of doServidor) porDia.set(d.data, { data: d.data, refeicoesMarcadas: d.refeicoesMarcadas, refeicoes: d.refeicoes });
+  for (const d of locais) porDia.set(d.data, { data: d.data, refeicoesMarcadas: d.refeicoesMarcadas, refeicoes: d.refeicoes });
   return porDia;
 }
 
 /** O dia pedido, ou o dia vazio (nada marcado) quando não há registro. */
 export const diaFundido = (mapa: ReadonlyMap<string, MarcacaoDoDia>, data: string): MarcacaoDoDia =>
-  mapa.get(data) ?? { data, marcados: [], refeicoes: [] };
+  mapa.get(data) ?? { data, refeicoesMarcadas: [], refeicoes: [] };
