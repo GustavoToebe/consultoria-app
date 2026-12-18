@@ -3,6 +3,7 @@ import type { FiltroDeMidia, OpcaoDeGrupo } from './exerciciosDaBiblioteca';
 import { chipDeUmaOpcao, chipDeVarias } from './filtrosDaBiblioteca';
 import { inteiroComMilhar, numeroParaTela } from './formatos';
 import { equivalencia, macroPredominante, type MacroDaKcal } from './substitutos';
+import { MANTER_PADRAO, textoDoResto, type Manter } from './trocaPorEquivalencia';
 import { semAcento } from './telas';
 
 /**
@@ -136,8 +137,8 @@ export const porNome = (lista: Alimento[]): Alimento[] => [...lista].sort((a, b)
 export function porParecido(item: ItemDieta, lista: Alimento[]): Alimento[] {
   const macro = macroPredominante(item);
   const chave = (a: Alimento): [number, number] => {
-    const q = equivalencia(item, a)?.quantidade;
-    const kcal = q != null && a.kcal != null && a.baseQuantidade ? (a.kcal * q) / a.baseQuantidade : null;
+    // Pelo macro do item e, sem ele no alimento, pelas calorias (não só por elas, que igualariam todos): o "parecido" é o que se afasta menos em kcal.
+    const kcal = ((macro && equivalencia(item, a, macro)) || equivalencia(item, a, 'kcal'))?.valores.kcal ?? null;
     const distancia = kcal != null && item.kcal != null ? Math.abs(kcal - item.kcal) : Number.POSITIVE_INFINITY;
     return [macro && macroPredominante(a) === macro ? 0 : 1, distancia];
   };
@@ -151,12 +152,12 @@ export function porParecido(item: ItemDieta, lista: Alimento[]): Alimento[] {
   });
 }
 
-const MESMO: Record<string, string> = { proteina: 'mesma proteína', carboidrato: 'mesmo carboidrato', gordura: 'mesma gordura', kcal: 'mesma kcal' };
-
-/** "≈ 70 g · mesmo carboidrato": a quantidade que o substituto novo grava (`novoSubstituto`); nulo sem dado para calcular. */
-export function textoDaQuantidadeSugerida(item: ItemDieta, a: Alimento): string | null {
-  const e = equivalencia(item, a);
-  return e ? `≈ ${numeroParaTela(e.quantidade)} ${a.baseUnidade ?? 'g'} · ${MESMO[e.base]}` : null;
+/** "110 g · ≈ mesmas calorias" ou "110 g · diferença de +8 kcal": a quantidade que o substituto novo grava (`novoSubstituto`) e o que sobra; nulo sem dado para calcular. */
+export function textoDaQuantidadeSugerida(item: ItemDieta, a: Alimento, manter: Manter = MANTER_PADRAO): string | null {
+  const t = equivalencia(item, a, manter);
+  if (!t) return null;
+  const resto = textoDoResto(t);
+  return `${numeroParaTela(t.quantidade!)} ${t.unidade}${resto ? ` · ${resto}` : ''}`;
 }
 
 /** A categoria do ícone pelo grupo do catálogo (sem acento e sem caixa); outro grupo ou sem grupo = nula (ícone genérico). */

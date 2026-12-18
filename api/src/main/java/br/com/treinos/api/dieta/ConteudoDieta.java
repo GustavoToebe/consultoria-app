@@ -222,15 +222,17 @@ public record ConteudoDieta(
     }
 
     /**
-     * Alimento que o aluno pode usar no lugar do item (D3, um nível só): nome, quantidade equivalente e unidade. Sem kcal nem
-     * macros de propósito: não soma em nada e não há número a esconder nos modos de exibição. {@code alimentoId} é o da
-     * biblioteca de onde veio (nulo se não há).
+     * Alimento que o aluno pode usar no lugar do item (D3, um nível só): nome, quantidade equivalente e unidade, mais a
+     * {@code kcal} dessa quantidade (calculada pelo editor; nula em dieta antiga ou sem dado), que o aluno vê quando o modo
+     * de exibição mostra kcal. Sem macros de propósito e nunca soma em total, refeição nem lista de compras.
+     * {@code alimentoId} é o da biblioteca de onde veio (nulo se não há).
      */
     public record Substituto(
             UUID alimentoId,
             @Size(max = NOME_DO_ITEM_MAXIMO) String nome,
             BigDecimal quantidade,
-            @Size(max = 5) String unidade) {
+            @Size(max = 5) String unidade,
+            BigDecimal kcal) {
     }
 
     /** Variação da dieta por dias da semana; {@code dias} de 1 (segunda) a 7 (domingo), sem repetir entre variações. */

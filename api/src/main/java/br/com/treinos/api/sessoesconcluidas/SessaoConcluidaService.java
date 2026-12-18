@@ -298,7 +298,7 @@ public class SessaoConcluidaService {
             return "Esforço fora do intervalo aceito (0 a " + ESFORCO_MAXIMO + ").";
         }
         if (r.data().isAfter(hoje)) {
-            return "Data no futuro.";
+            return "Data no futuro: o treino só pode ser concluído até hoje. Atualize o app e abra o treino de hoje.";
         }
         if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS))) {
             return "Data fora do período aceito (até " + DIAS_PARA_TRAS + " dias para trás).";

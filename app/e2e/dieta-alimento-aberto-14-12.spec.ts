@@ -144,6 +144,24 @@ test('trocar alimento pelo botão do cabeçalho', async ({ page }) => {
   expect(errosDaPagina).toEqual([]);
 });
 
+test('substituto antigo fica como está até o "Recalcular pelas calorias"; depois sai pelas calorias, com a kcal e o que sobra', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
+  const aberto = await abrirAlimento(page, ARROZ.nome);
+  const feijao = aberto.getByRole('textbox', { name: `Quantidade de ${FEIJAO.nome} (g)` });
+  await expect(feijao).toHaveValue('200');
+  // Sem a kcal gravada (substituto de antes), a linha não mostra kcal.
+  await expect(aberto.getByText(/ kcal · /)).toHaveCount(0);
+  // 150 g de arroz = 192 kcal; o feijão (76 kcal por 100 g) pede 252,6 g → 255 g.
+  const esperado = 255;
+  const recalcular = aberto.getByRole('button', { name: `Recalcular os substitutos de ${ARROZ.nome} pelas calorias` });
+  await recalcular.click();
+  await expect(feijao).toHaveValue(String(esperado).replace('.', ','));
+  await expect(aberto.getByText(/^\d+ kcal · (≈ mesmas calorias|diferença de [+−]\d+ kcal)$/)).toBeVisible();
+  await expect(recalcular).toHaveCount(0);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula como antes', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);

@@ -77,12 +77,16 @@ describe('filtros', () => {
 });
 
 describe('quantidade sugerida do substituto', () => {
-  it('é a mesma que o substituto novo grava, com a base da conta', () => {
+  it('é a mesma que o substituto novo grava: por calorias (padrão) mostra o que sobra; pelo macro, o macro', () => {
     const doItem = item({});
-    expect(textoDaQuantidadeSugerida(doItem, BATATA)).toBe(`≈ ${novoSubstituto(doItem, BATATA).quantidade} g · mesmo carboidrato`);
-    expect(textoDaQuantidadeSugerida(doItem, BATATA)).toBe('≈ 235 g · mesmo carboidrato');
-    // O frango não tem carboidrato: a conta vai pela kcal.
-    expect(textoDaQuantidadeSugerida(doItem, FRANGO)).toBe(`≈ ${novoSubstituto(doItem, FRANGO).quantidade} g · mesma kcal`);
+    expect(textoDaQuantidadeSugerida(doItem, BATATA)).toMatch(new RegExp(`^${novoSubstituto(doItem, BATATA).quantidade} g · (≈ mesmas calorias|diferença de [+−]\\d+ kcal)$`));
+    expect(textoDaQuantidadeSugerida(doItem, BATATA, 'carboidrato')).toMatch(/^235 g · (exato|diferença de [+−][\d,]+ g)$/);
+    expect(textoDaQuantidadeSugerida(doItem, BATATA, 'quantidade')).toBe(`${doItem.quantidade} ${doItem.unidade}`);
+    // O frango não tem carboidrato: mantendo o carboidrato não há conta (não cai em outra base).
+    expect(textoDaQuantidadeSugerida(doItem, FRANGO, 'carboidrato')).toBeNull();
+    // Por calorias o frango entra (128 kcal ÷ 159 por 100 g = 80 g) e sobra menos de 5 kcal.
+    expect(textoDaQuantidadeSugerida(doItem, FRANGO)).toBe('80 g · ≈ mesmas calorias');
+    expect(textoDaQuantidadeSugerida(doItem, BATATA)).toBe('245 g · ≈ mesmas calorias');
     expect(textoDaQuantidadeSugerida(doItem, SEM_MACRO)).toBeNull();
     expect(novoSubstituto(doItem, SEM_MACRO).quantidade).toBeNull();
   });

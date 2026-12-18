@@ -110,24 +110,27 @@ for (const [largura, tema] of [[390, 'CLARO'], [1280, 'ESCURO']] as const) {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrir(page, { tema });
     await page.goto(EXERCICIO);
-    await fazerSerie(page, 1, '40', '8');
+    await fazerSerie(page, 1, '20', '8');
     // Série 2 preenchida e sem o ✓ (fica no rascunho do aparelho).
     await page.getByRole('textbox', { name: /^Carga da série 2, em / }).fill('42');
     await campo(page, 'Repetições da série 2').fill('7');
+    // Sem cronômetro, a duração vem dos horários da primeira e da última série marcadas (12:00 e 12:40).
     await page.clock.setFixedTime(new Date('2026-10-19T12:40:00-03:00'));
+    await fazerSerie(page, 3, '20', '8');
     await page.getByRole('button', { name: 'Concluir treino', exact: true }).last().click();
 
     await expect(page).toHaveURL(SALVAR);
     await expect(titulo(page)).toBeVisible();
     await expect(salvar(page)).toBeVisible();
-    // Resumo: duração desde a primeira série, volume e séries marcadas.
+    // Resumo: duração estimada pelas séries, volume e séries marcadas.
     await expect(page.getByLabel('Duração: 40 minutos', { exact: true })).toBeVisible();
     await expect(page.getByLabel('Volume: 320 kg', { exact: true })).toBeVisible();
-    await expect(page.getByLabel(/^1 série · \d+ de trabalho$/)).toBeVisible();
+    await expect(page.getByLabel(/^2 séries · \d+ de trabalho$/)).toBeVisible();
     await expect(page.getByLabel('Fiz em parte', { exact: true })).toHaveAttribute('aria-checked', 'true');
     // Início e duração do aparelho, com o fim estimado.
     await expect(campo(page, 'Hora do início')).toHaveValue('12:00');
     await expect(campo(page, 'Duração')).toHaveValue('40');
+    await expect(page.getByText('estimada pelos horários das séries')).toBeVisible();
     await expect(page.getByText('Fim estimado: 12:40', { exact: true })).toBeVisible();
     await expect(campo(page, 'Nome do treino')).toHaveValue('Treino curto');
     await capturar(page, 'aberta', largura, tema);

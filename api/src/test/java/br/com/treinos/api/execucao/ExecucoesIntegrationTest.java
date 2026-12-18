@@ -361,6 +361,28 @@ class ExecucoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void dataFuturaERecusadaComMensagemClaraMasODesmarqueDoQueJaExistiaPassa() throws Exception {
+        Map<String, Object> amanha = registro(UUID.randomUUID(), treino.wsUid(), "30", 5, Instant.now());
+        amanha.put("data", hoje.plusDays(1).toString());
+        JsonNode recusado = enviar(List.of(amanha));
+        assertThat(situacoes(recusado)).containsExactly("RECUSADO");
+        assertThat(recusado.get("resultados").get(0).get("motivo").asString()).contains("futuro").contains("Atualize o app");
+        assertThat(contar()).isZero();
+
+        // Registro que um app antigo gravou no futuro: marcar de novo é recusado, desmarcar (Mover para hoje) passa.
+        UUID id = UUID.randomUUID();
+        enviar(List.of(registro(id, treino.wsUid(), "30", 5, Instant.now())));
+        jdbc.update("update execucao_serie set data = ? where id = ?", hoje.plusDays(1), id);
+        Map<String, Object> remarcar = registro(id, treino.wsUid(), "30", 5, Instant.now().plusSeconds(5));
+        remarcar.put("data", hoje.plusDays(1).toString());
+        assertThat(situacoes(enviar(List.of(remarcar)))).containsExactly("RECUSADO");
+        Map<String, Object> desmarcar = registro(id, treino.wsUid(), "30", 5, Instant.now().plusSeconds(10));
+        desmarcar.put("data", hoje.plusDays(1).toString());
+        desmarcar.put("concluida", false);
+        assertThat(situacoes(enviar(List.of(desmarcar)))).containsExactly("ACEITO");
+    }
+
+    @Test
     void idDeRegistroDeOutroAlunoERecusado() throws Exception {
         UUID id = UUID.randomUUID();
         enviar(List.of(registro(id, treino.wsUid(), "30", 5, Instant.now())));

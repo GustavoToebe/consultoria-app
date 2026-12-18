@@ -1204,13 +1204,15 @@ export interface FatoresDoAlimento {
 
 /**
  * Alimento que o aluno pode usar no lugar do item (D3, lote 3A): nome, quantidade equivalente (sugerida pelo editor,
- * editável) e unidade. Sem kcal nem macros: nunca soma no dia, na refeição nem na lista de compras.
+ * editável), unidade e a kcal dessa quantidade (o aluno vê quando o modo de exibição mostra kcal; ausente nos antigos). Sem
+ * macros: nunca soma no dia, na refeição nem na lista de compras.
  */
 export interface SubstitutoDieta {
   alimentoId: string | null;
   nome: string;
   quantidade: number | null;
   unidade: UnidadeAlimento;
+  kcal?: number | null;
 }
 
 export interface ItemDieta {

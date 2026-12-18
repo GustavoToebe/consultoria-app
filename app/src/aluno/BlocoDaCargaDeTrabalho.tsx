@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, CircleHelp, Layers, Percent, Target, TrendingUp } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, CircleHelp, Layers, Pencil, Percent, Target, TrendingUp } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -11,6 +11,7 @@ import { nomeDaUnidade, numeroDaCarga, textoDaCarga, textoDoPasso } from '../dom
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE, type ChaveDeIdentificacao } from '../tema/tokens';
 import { StepperDeCarga } from '../ui/AjusteDeCarga';
+import { Botao } from '../ui/Botao';
 import { useCorDaSerie } from '../ui/CamadaDaSerie';
 import { Folha } from '../ui/Folha';
 import { IconeBotao } from '../ui/IconeBotao';
@@ -44,7 +45,7 @@ function diaEMes(data: string): string {
  * Com a progressão já nas sugestões de hoje, a frase dela é a faixa âmbar na base do próprio bloco, aberto ou minimizado
  * (C04, 08/12: só dentro do "?" o aluno não via por que as séries sugerem mais que a última carga), sem cartão solto.
  */
-export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas }: {
+export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo, ultima, progressaoKg, aoMudarKg, placas, aoInformarPeso, nomeDoExercicio }: {
   tipoTrabalho: string;
   corDoTipo: ChaveDeIdentificacao | null;
   /** O que a pessoa digitou (ou `null`). */
@@ -56,15 +57,25 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
   aoMudarKg: (kg: number | null) => void;
   /** O exercício está em placas: o peso de cada placa (o da escolha do exercício, `pesoEfetivoDaPlaca`). */
   placas?: { pesoKg: number; informado?: boolean } | null;
+  /** Abre a folha do peso da placa; com ele, o peso nunca informado vira a linha neutra + botão aqui no cartão (e sai da lista de séries). */
+  aoInformarPeso?: () => void;
+  nomeDoExercicio?: string;
 }) {
   const { cores } = useTema();
   const unidade = useUnidadeDeCarga();
   const [ajuda, abrirAjuda] = useState(false);
+  const semPeso = !!placas && placas.informado === false && !!aoInformarPeso;
   const textoDaProgressao = progressaoKg != null ? `As sugestões de hoje já incluem a progressão da metodologia (+${textoDoPasso(progressaoKg, unidade)}).` : null;
   // O cartão é um só: o miolo (aberto ou minimizado) e, embaixo, a faixa da progressão, recortada pelo canto do cartão.
   const comAviso = (miolo: ReactNode) => (
     <View style={[estilos.moldura, { backgroundColor: cores.superficie, borderColor: cores.divisor }]}>
       {miolo}
+      {semPeso ? (
+        <View style={estilos.semPeso}>
+          <Texto numerico variante="pequeno" cor={cores.textoSuave} style={estilos.textoDoTitulo}>placa sem peso informado: conta como 5 kg</Texto>
+          <Botao rotulo="Informar peso da placa" rotuloAcessivel={`Informar o peso da placa de ${nomeDoExercicio ?? 'este exercício'}`} tipo="secundario" tamanho="pequeno" aoTocar={aoInformarPeso!} />
+        </View>
+      ) : null}
       {textoDaProgressao ? <FaixaDeProgressao texto={textoDaProgressao} forma="rodape" semFaixa /> : null}
     </View>
   );
@@ -93,6 +104,11 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
             {selo}
             <Texto variante="pequeno" numerico>{comparacao}</Texto>
           </View>
+        </View>
+        {/* Botão visível (pedido de 18/12: ninguém percebia que dava para mexer): é a mesma linha tocável, o rótulo só mostra o caminho. */}
+        <View style={[estilos.alterar, { borderColor: cores.divisor }]} aria-hidden>
+          <Pencil size={14} color={cores.texto} />
+          <Texto variante="pequeno" style={estilos.textoDoTitulo}>Alterar</Texto>
         </View>
         <ChevronDown size={20} color={cores.textoSuave} />
       </Pressable>,
@@ -128,7 +144,7 @@ export function BlocoDaCargaDeTrabalho({ tipoTrabalho, corDoTipo, valorKg, passo
       {/* Em `texto`, não no suave (C15, 08/12: a última carga "apagada" não se lia no celular). */}
       <Texto numerico variante="pequeno" cor={cores.texto}>{textoDoUltimoRegistro(ultima, unidade)}</Texto>
       {/* Em placas, quanto isso pesa (a conta que vai para a carga em kg); o botão "Informar peso da placa" fica no aviso das séries. */}
-      {placas && (valorKg ?? base) != null ? (
+      {placas && !semPeso && (valorKg ?? base) != null ? (
         <Texto numerico variante="pequeno" cor={cores.textoSuave}>
           {placas.informado === false ? 'placa sem peso informado: conta como 5 kg' : `≈ ${textoDaCarga((valorKg ?? base) as number, unidade)} (${textoDoPesoDaPlaca(placas.pesoKg, unidade)})`}
         </Texto>
@@ -160,4 +176,6 @@ const estilos = StyleSheet.create({
   valor: { fontFamily: fontes.monoSemi },
   minimizar: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   stepper: { maxWidth: 360 },
+  alterar: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), minHeight: 36, paddingHorizontal: espaco(1), borderWidth: 1, borderRadius: RAIO_CONTROLE },
+  semPeso: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: espaco(1), paddingHorizontal: espaco(1.5), paddingBottom: espaco(1.5) },
 });

@@ -2,7 +2,6 @@ import type { Alimento, ItemDieta, Refeicao, UnidadeAlimento } from '../api/tipo
 import { trocarAlimento, trocarAlimentoNasRefeicoes } from './dieta';
 import { numeroParaTela, SEM_DADO } from './formatos';
 import { comMedidaCaseira, medidasDoAlimento, nomeDaMedidaNoItem, temMedida, textoDaQuantidade } from './medidaCaseira';
-import { quantidadePelaBase } from './substitutos';
 import { semAcento } from './telas';
 
 /**
@@ -61,13 +60,26 @@ export function estadoDoPreparo(a: { nome: string; estadoPreparo?: 'CRU' | 'COZI
   return cru === cozido ? null : cru ? 'CRU' : 'COZIDO';
 }
 
-/** Arredonda no passo: "un" em ½ (mínimo ½); g e ml de 5 em 5, abaixo de 50 de 1 em 1 (mínimo 1). Nunca zero. */
-export function arredondarNoPasso(ideal: number, unidade: UnidadeAlimento): number {
+/**
+ * Arredonda no passo: "un" em ½ (mínimo ½); g e ml de 5 em 5, abaixo de 50 de 1 em 1 (mínimo 1). Nunca zero. `grosso` (o
+ * substituto, que mantém o passo de antes): g e ml sempre de 5 em 5 (mínimo 5).
+ */
+export function arredondarNoPasso(ideal: number, unidade: UnidadeAlimento, grosso = false): number {
   if (unidade === 'un') return Math.max(0.5, Math.round(ideal * 2) / 2);
+  if (grosso) return Math.max(5, Math.round(ideal / 5) * 5);
   return ideal < 50 ? Math.max(1, Math.round(ideal)) : Math.round(ideal / 5) * 5;
 }
 
 const mesmaMedida = (a: string, b: string) => semAcento(a) === semAcento(b);
+
+/** Quantidade exata (na base do candidato) que dá o mesmo `base` do item; sem valor positivo nos dois lados, não há equivalência. */
+export function quantidadePelaBase(item: ItemDieta, alimento: Alimento, base: Nutriente): number | null {
+  const antes = item[base];
+  const depois = alimento[base];
+  const porcao = alimento.baseQuantidade;
+  return antes != null && antes > 0 && depois != null && depois > 0 && porcao != null && porcao > 0
+    ? (antes / depois) * porcao : null;
+}
 
 /** O motivo de o item não poder manter `manter` (sem o valor, ou com zero); nulo quando pode. */
 export function bloqueioDoItem(item: ItemDieta, manter: Manter): string | null {
@@ -85,9 +97,10 @@ export function bloqueioDoCandidato(candidato: ValoresDaTroca, manter: Manter): 
 
 /**
  * A troca do `item` pelo `candidato` mantendo `manter`. `atual` (opcional) é o alimento de hoje, para o cru/cozido sair do
- * `estadoPreparo` dele; sem ele, vale o nome do item.
+ * `estadoPreparo` dele; sem ele, vale o nome do item. `paraSubstituto` (que só guarda g/ml/un) pula a medida
+ * caseira e mantém o passo de 5 g (ou ½ unidade): a quantidade sai direto da conta.
  */
-export function calcularTroca(item: ItemDieta, candidato: Alimento, manter: Manter, atual?: Alimento): Troca {
+export function calcularTroca(item: ItemDieta, candidato: Alimento, manter: Manter, atual?: Alimento, paraSubstituto = false): Troca {
   const bloqueada = (bloqueio: string): Troca => ({
     quantidade: null, unidade: candidato.baseUnidade ?? 'g', medida: null, valores: SEM_VALORES, diferenca: SEM_VALORES, resto: null, bloqueio, avisos: [],
   });
@@ -102,7 +115,7 @@ export function calcularTroca(item: ItemDieta, candidato: Alimento, manter: Mant
     const ideal = quantidadePelaBase(item, candidato, manter);
     if (ideal === null || !Number.isFinite(ideal)) return bloqueada('Não foi possível calcular a quantidade para este alimento.');
     unidade = candidato.baseUnidade ?? 'g';
-    const daMedida = temMedida(item)
+    const daMedida = !paraSubstituto && temMedida(item)
       ? medidasDoAlimento(candidato).find((m) => mesmaMedida(nomeDaMedidaNoItem(m), item.medidaCaseira!))
       : undefined;
     if (daMedida) {
@@ -111,7 +124,7 @@ export function calcularTroca(item: ItemDieta, candidato: Alimento, manter: Mant
       medida = { nome: nomeDaMedidaNoItem(daMedida), qtd };
       quantidade = pesado.quantidade;
     } else {
-      quantidade = arredondarNoPasso(ideal, unidade);
+      quantidade = arredondarNoPasso(ideal, unidade, paraSubstituto);
     }
   }
   const novo = trocarAlimento({ ...item, quantidade, unidade }, candidato);

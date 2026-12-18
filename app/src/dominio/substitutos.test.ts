@@ -1,7 +1,7 @@
 import type { Alimento, ItemDieta } from '../api/tipos';
 import { comQuantidadeDigitada, somar } from './dieta';
 import { comMedidaCaseira } from './medidaCaseira';
-import { calcularQuantidadeEquivalente, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
+import { calcularQuantidadeEquivalente, equivalencia, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
 
 /** Alimentos e números fictícios (por 100 g). */
 const alimento = (id: string, extra: Partial<Alimento> = {}): Alimento => ({
@@ -14,12 +14,28 @@ const arroz: ItemDieta = {
 };
 
 describe('substitutos', () => {
-  it('equivalência pelo macro dominante (carboidrato), arredondada a 5 g', () => {
+  it('equivalência pelo carboidrato (o macro escolhido no seletor), arredondada a 5 g', () => {
     // 28 g de carboidrato ÷ (25 g por 100 g) = 112 g → 110 g.
-    expect(calcularQuantidadeEquivalente(arroz, alimento('macarrao', { carboidrato: 25 }))).toBe(110);
+    expect(calcularQuantidadeEquivalente(arroz, alimento('macarrao', { carboidrato: 25 }), 'carboidrato')).toBe(110);
   });
 
-  it('sem o macro dominante no substituto, vai pela kcal; sem dado nenhum, não inventa', () => {
+  it('o padrão é a caloria (Saraiva, 18/12): arroz → macarrão, batata e pão dão as mesmas calorias', () => {
+    // 128 kcal do arroz ÷ kcal por 100 g de cada um, no passo de 5 g: macarrão 85 g, batata 245 g, pão 50 g.
+    const macarrao = alimento('macarrao', { kcal: 150, carboidrato: 31 });
+    const batata = alimento('batata', { kcal: 52, carboidrato: 12 });
+    const pao = alimento('pao', { kcal: 265, carboidrato: 49 });
+    expect(calcularQuantidadeEquivalente(arroz, macarrao)).toBe(85);
+    expect(calcularQuantidadeEquivalente(arroz, batata)).toBe(245);
+    expect(calcularQuantidadeEquivalente(arroz, pao)).toBe(50); // 48,3 g → 50 g (passo de 5 g)
+    for (const a of [macarrao, batata, pao]) {
+      const t = equivalencia(arroz, a)!;
+      expect(Math.abs(t.valores.kcal! - 128)).toBeLessThan(0.1 * 128);
+      expect(t.resto?.nutriente).toBe('kcal');
+    }
+  });
+
+  it('sem o macro escolhido no substituto não há equivalência (nada de cair em outra base); sem dado nenhum, não inventa', () => {
+    expect(calcularQuantidadeEquivalente(arroz, alimento('pao', { carboidrato: null, kcal: 200 }), 'carboidrato')).toBeNull();
     // 128 kcal ÷ (200 kcal por 100 g) = 64 g → 65 g.
     expect(calcularQuantidadeEquivalente(arroz, alimento('pao', { carboidrato: null, kcal: 200 }))).toBe(65);
     expect(calcularQuantidadeEquivalente(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null }))).toBeNull();
@@ -27,11 +43,12 @@ describe('substitutos', () => {
   });
 
   it('em unidade arredonda a meia unidade e nunca dá zero', () => {
-    expect(calcularQuantidadeEquivalente(arroz, alimento('ovo', { baseQuantidade: 1, baseUnidade: 'un', carboidrato: 300 }))).toBe(0.5);
+    expect(calcularQuantidadeEquivalente(arroz, alimento('ovo', { baseQuantidade: 1, baseUnidade: 'un', carboidrato: 300 }), 'carboidrato')).toBe(0.5);
   });
 
   it('novo substituto: a equivalência; sem dado, "—" (não inventa a base do alimento como equivalente)', () => {
-    expect(novoSubstituto(arroz, alimento('macarrao', { carboidrato: 25 }))).toEqual({ alimentoId: 'macarrao', nome: 'macarrao', quantidade: 110, unidade: 'g' });
+    // Mantendo o carboidrato: 110 g de um alimento de 150 kcal por 100 g = 165 kcal gravadas para o aluno ver.
+    expect(novoSubstituto(arroz, alimento('macarrao', { carboidrato: 25 }), 'carboidrato')).toEqual({ alimentoId: 'macarrao', nome: 'macarrao', quantidade: 110, unidade: 'g', kcal: 165 });
     expect(novoSubstituto(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null })).quantidade).toBeNull();
   });
 
