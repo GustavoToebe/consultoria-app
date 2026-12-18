@@ -188,14 +188,14 @@ test('N3: treino de hoje concluído: o cartão diz "Treino concluído · …" e 
   await expect(page.getByRole('heading', { name: 'Mandou bem!' })).toBeVisible();
 });
 
-test('a divisão de outro dia abre a próxima vez dela e a tela do dia deixa escolher outra data', async ({ page }) => {
+test('a divisão de outro dia abre hoje e a tela do dia deixa escolher uma data passada', async ({ page }) => {
   // No celular a linha da divisão é o link do dia; no computador ela só escolhe a divisão (e "Começar treino" abre o
   // exercício), coberto em `aluno-layout-treino.spec.ts`.
   await page.setViewportSize({ width: 390, height: 844 });
   await abrirInicio(page);
   await page.getByRole('link', { name: 'Treino', exact: true }).click();
   await page.getByRole('link', { name: /^Divisão B,/ }).click();
-  await expect(page).toHaveURL(/\/aluno\/sessao\/sb\?data=2026-10-21$/);
+  await expect(page).toHaveURL(/\/aluno\/sessao\/sb\?data=2026-10-19$/);
   await expect(page.getByRole('heading', { name: 'Outras datas' })).toBeVisible();
   await page.getByRole('button', { name: /Quarta · Costas e bíceps, 14\/10/ }).click();
   await expect(page).toHaveURL(/\/aluno\/sessao\/sb\?data=2026-10-14$/);

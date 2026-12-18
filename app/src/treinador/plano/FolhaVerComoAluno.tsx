@@ -28,7 +28,7 @@ import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
 import { contagem } from '../../dominio/contagens';
 import { equipamentosDoDia } from '../../dominio/equipamentosDoDia';
 import { dataCurta, diaDaSemana, hojeIso } from '../../dominio/formatos';
-import { dataParaAbrir, ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoAluno';
+import { ehDeHoje, letraDaDivisao } from '../../dominio/inicioDoAluno';
 import { alimentosDaDieta } from '../../dominio/listaDeCompras';
 import { configDoTreino } from '../../dominio/metodologia';
 import { dietaDaPrevia, planoDaRefeicao, treinoDaPrevia, type PlanoNoEditor } from '../../dominio/previaDoAluno';
@@ -223,7 +223,7 @@ function PreviaDoTreino({ estado, abrirEm, agora, aoFechar }: { estado: PlanoNoE
   const config = configDoTreino(conteudo, BASE_SEM_PACOTE);
   const metodologia = config.metodologia;
   const sessao = divisoes.find((s) => s.uid === lugar.sessao) ?? null;
-  const data = sessao ? lugar.data ?? dataParaAbrir(sessao, treino.inicio, treino.fim, hoje) : hoje;
+  const data = sessao ? lugar.data ?? hoje : hoje;
   const posicao = sessao && lugar.exercicio ? sessao.exercicios.findIndex((e) => e.uid === lugar.exercicio) : -1;
   const exercicio = sessao && posicao >= 0 ? sessao.exercicios[posicao] : null;
   const ir = (sessaoNova: string | null, exercicioNovo: string | null, dataNova: string | null = sessaoNova === lugar.sessao ? lugar.data : null) => {

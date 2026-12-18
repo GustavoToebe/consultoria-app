@@ -15,6 +15,7 @@ import { hojeIso } from '../dominio/formatos';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
 import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { podeRegistrarEm } from '../dominio/semana';
+import { datasFuturasComRegistro } from '../dominio/moverTreinoParaHoje';
 import { ultimaVez } from '../dominio/seriesAnteriores';
 import { useAluno } from '../offline/AlunoProvider';
 import type { SituacaoDaData } from '../dominio/datasDaDivisao';
@@ -221,6 +222,9 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     placasDoCartao,
     treinouEm,
     datasComRegistro,
+    /** Datas futuras desta divisão com série marcada (registro antigo, não conclui): o aviso "Mover para hoje". */
+    datasFuturas: !sessao || !treino ? [] : datasFuturasComRegistro(aluno.registros, treino.versaoId, sessao.uid, hoje),
+    moverParaHoje: (dataFutura: string) => (treino && sessao ? aluno.moverTreinoParaHoje({ planoVersaoId: treino.versaoId, sessaoUid: sessao.uid, data: dataFutura }) : Promise.resolve({ ok: false as const, motivo: 'Treino não carregado.' })),
     situacaoEm,
     ultimaCarga,
     cargaFeitaHoje,

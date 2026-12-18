@@ -8,6 +8,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CartaoExercicioDoDia } from '../../../../aluno/CartaoExercicioDoDia';
+import { AvisoDeTreinoEmDataFutura } from '../../../../aluno/AvisoDeTreinoEmDataFutura';
 import { ConcluirTreino } from '../../../../aluno/ConcluirTreino';
 import { ExerciciosDoDia } from '../../../../aluno/ExerciciosDoDia';
 import { colunasDoExercicio, FOLGA_NO_FIM_DA_ROLAGEM, TOPO_DA_COLUNA_DO_EXERCICIO } from '../../../../aluno/exercicio/colunasDoExercicio';
@@ -115,7 +116,9 @@ export default function SessaoAluno() {
   const conclusao = { versaoId: dia.treino.versaoId, sessao, data, hoje, metodologia: dia.config.metodologia, feita: (serieUid: string) => !!dia.registroDe(serieUid)?.concluida };
 
   // Logo depois do cartão do dia, antes de "Outras datas": em 390×844 o começar aparece sem rolar (auditoria de 03/11).
+  const dataFutura = data === hoje ? dia.datasFuturas[0] : undefined;
   const lateral = (largo: boolean) => (<>
+      {dataFutura ? <AvisoDeTreinoEmDataFutura data={dataFutura} mover={() => dia.moverParaHoje(dataFutura)} /> : null}
       <CartaoDoDia data={data} hoje={hoje} feitas={feitas} total={total} recordesNoDia={dia.recordesNoDia} largo={largo} conclusao={conclusao} verResumo={verResumo}
         exerciciosFeitos={exerciciosFeitos} exercicios={doDia.exercicios.length}
         acao={acao.principal ? (

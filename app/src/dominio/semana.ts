@@ -80,9 +80,12 @@ export function totalDeSeries(s: Sessao, metodologia?: Configuracao | null): num
 /** Quantos dias para trás e para frente a API aceita registro (igual a `SincronizacaoService.DIAS_PARA_TRAS`). */
 export const DIAS_PARA_TRAS = 60;
 
-/** O aluno pode registrar nesta data? Até 60 dias para trás ou para frente de hoje. */
+/**
+ * O aluno pode registrar nesta data? De hoje até 60 dias para trás. Data futura não (hotfix de 17/12): a conclusão a recusa,
+ * então o registro também. A API ainda aceita até +60 dias (cliente antigo); este é o limite do app.
+ */
 export function podeRegistrarEm(data: string, hoje: string): boolean {
-  return data <= somarDias(hoje, DIAS_PARA_TRAS) && data >= somarDias(hoje, -DIAS_PARA_TRAS);
+  return data <= hoje && data >= somarDias(hoje, -DIAS_PARA_TRAS);
 }
 
 /**

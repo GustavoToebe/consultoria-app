@@ -16,7 +16,7 @@ import { aplicarRascunho, type MudancaDoRascunho, type RascunhoDaSerie, type Ras
 import type { Recorde } from '../dominio/recordesPessoais';
 import { repeticaoDaAnterior } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
-import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
+import { cabecalhoDoExercicio, contaEmBlocos, indiceDaSerieAtiva, placasDaBase, melhorWsDeHoje, metaDaLinhaDaSerie, recordeDaWs, textoDasSeriesFeitas, textoDoRecordeDaWs } from '../dominio/telaDoExercicio';
 import { acompanharPendente, digitarPendente, type ValorPendente } from '../dominio/valorPendente';
 import { videoValido } from '../dominio/video';
 import { usePlacasDoExercicio } from '../offline/AlunoProvider';
@@ -281,7 +281,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       ultima={p.ultima}
       progressaoKg={progressaoDeHoje ? p.config.arredondamentoKg : null}
       aoMudarKg={mudarBase}
-      placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg) } : null}
+      placas={emPlacas ? { pesoKg: pesoEfetivoDaPlaca(pesoDaPlacaKg), informado: pesoDaPlacaKg != null } : null}
     />
   ) : null;
   const contadas = seriesDaContagem(e, p.config.metodologia);
@@ -307,11 +307,20 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
     </View>
   );
   const previaDoGuia = (c: (typeof calculadas)[number]) => {
-    const kg = semCarga || cargaIlegivel(c.serie) ? null : c.sugestao;
+    const semPeso = semCarga || cargaIlegivel(c.serie);
+    // Ajustado pelo aluno (só em placas): vale o do rascunho, e a carga de trabalho não o sobrescreve (hotfix de 17/12).
+    const ajustadoKg = semPeso ? null : p.rascunhoDe?.(c.serie.uid)?.carga ?? null;
+    const kg = semPeso ? null : c.sugestao;
+    const pesoDaPlaca = pesoEfetivoDaPlaca(pesoDaPlacaKg);
     const peso = kg == null ? null : emPlacas ? (placasDaSugestao(kg, pesoEfetivoDaPlaca(pesoDaPlacaKg), 'proximo') ?? null) : null;
-    const pesoTexto = kg == null ? null : emPlacas && peso != null ? textoDasPlacas(peso) : textoDaCarga(kg, unidade);
+    const pesoTexto = ajustadoKg != null
+      ? (emPlacas ? textoDasPlacas(placasDaBase(ajustadoKg, pesoDaPlaca) ?? 0) : textoDaCarga(ajustadoKg, unidade))
+      : kg == null ? null : emPlacas && peso != null ? textoDasPlacas(peso) : textoDaCarga(kg, unidade);
+    const ajuste = emPlacas && !p.previa && passo != null && (kg != null || ajustadoKg != null)
+      ? { valorKg: ajustadoKg, sugestaoKg: kg, pesoKg: pesoDaPlaca, passo, aoMudarKg: (v: number | null) => p.salvarRascunho?.(c.serie.uid, { carga: v, placas: v == null ? null : placasDaBase(v, pesoDaPlaca) }) }
+      : undefined;
     const repsTexto = c.sugestaoReps != null ? `${c.sugestaoReps} reps` : metaDaLinhaDaSerie(c.serie);
-    return { peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }), esperaCarga: !semCarga && !cargaIlegivel(c.serie) && c.serie.carga?.modo === 'PERCENTUAL_WS' };
+    return { ajustado: ajustadoKg != null, ajuste, peso: pesoTexto, reps: repsTexto, origem: textoDaOrigem(c, { metodologia: p.config.metodologia, tipoTrabalho: p.config.tipoTrabalho }), esperaCarga: !semCarga && !cargaIlegivel(c.serie) && c.serie.carga?.modo === 'PERCENTUAL_WS' };
   };
   const cartoes = calculadas.map((c, i) =>
     guia(c.serie) ? (

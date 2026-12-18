@@ -250,16 +250,15 @@ test('comentário passa de 1.000 caracteres só até o limite e nunca aparece no
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('data futura não mostra o botão', async ({ page }) => {
+test('link antigo com data futura abre hoje e permite começar o treino', async ({ page }) => {
   const api = await abrir(page);
   await page.goto('/aluno/sessao/sx?data=2026-10-21');
-  // Na web larga (viewport padrão, 1280) o resumo do dia junta as duas frases numa só (`fraseDaDataDoTreino`).
-  await expect(page.getByText('Você está registrando o treino de 21/10/2026 e poderá concluí-lo a partir desse dia.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /19\/10, hoje, aberta agora/ })).toBeVisible();
   await expect(page.getByText(/Você poderá concluir este treino/)).toHaveCount(0);
-  await expect(botoesConcluir(page)).toHaveCount(0);
+  // Abriu em hoje: o treino pode ser concluído (a data futura nunca é oferecida).
+  await expect(botoesConcluir(page).first()).toBeVisible();
   await page.goto('/aluno/sessao/sx/sxe1?data=2026-10-21');
-  await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.')).toHaveCount(1);
-  await expect(botoesConcluir(page)).toHaveCount(0);
+  await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lista do dia' })).toBeVisible();
   expect(api.naoTratadas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);
