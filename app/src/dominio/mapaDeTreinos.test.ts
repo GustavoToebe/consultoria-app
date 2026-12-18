@@ -1,5 +1,8 @@
 import { somarDias } from './formatos';
-import { juntarConclusoes, montarMapa, periodoDasConclusoes, periodoDoMapa, semanasParaCelular, textoDaCelula } from './mapaDeTreinos';
+import {
+  detalheDoDia, diasPrevistos, juntarConclusoes, limitesDoCalendario, montarMes, outroMes, periodoDasConclusoes, periodoDoMapa, resumoDoMes,
+  rotuloDoDia, tituloDoMes, treinosPorDia, type MesDeTreinos,
+} from './mapaDeTreinos';
 import type { ConclusaoDoTreino, ConclusaoLocal } from './sessoesConcluidas';
 
 // 11/11/2026 é quarta-feira.
@@ -9,8 +12,7 @@ const conclusao = (data: string, resultado: 'COMPLETA' | 'PARCIAL' | null, extra
   planoVersaoId: 'v1', sessaoUid: 's1', sessaoNome: 'Treino A', data, concluida: resultado !== null, resultado,
   duracaoSegundos: null, comentario: null, ...extra,
 });
-const celula = (data: string, conclusoes: ConclusaoDoTreino[]) =>
-  montarMapa(conclusoes, HOJE).semanas.flatMap((s) => s.dias).find((d) => d.data === data)!;
+const dia = (mes: MesDeTreinos, data: string) => mes.semanas.flat().find((d) => d?.data === data)!;
 
 describe('periodoDoMapa', () => {
   it('vai do início da semana (segunda) de hoje − 364 até hoje, e pede à API só o que ela aceita', () => {
@@ -39,85 +41,114 @@ describe('periodoDasConclusoes', () => {
   });
 });
 
-describe('montarMapa', () => {
-  it('monta 53 semanas de 7 dias, segunda a domingo, com os dias depois de hoje marcados como futuro', () => {
-    const { semanas } = montarMapa([], HOJE);
-    expect(semanas).toHaveLength(53);
-    expect(semanas.every((s) => s.dias.length === 7)).toBe(true);
-    expect(semanas[0].dias[0].data).toBe('2025-11-10');
-    const ultima = semanas[52].dias;
-    expect(ultima[0].data).toBe('2026-11-09');
-    expect(ultima.map((d) => d.futuro)).toEqual([false, false, false, true, true, true, true]);
-  });
-
-  it('nível: 0 sem treino, 1 só parcial, 2 com ao menos um completo; reaberta não conta', () => {
-    const conclusoes = [
+describe('treinosPorDia', () => {
+  it('estado: TUDO com ao menos um completo, PARTE só parcial, SEM sem treino; reaberta não conta', () => {
+    const porDia = treinosPorDia([
       conclusao('2026-11-02', 'COMPLETA'),
       conclusao('2026-11-03', 'PARCIAL'),
       conclusao('2026-11-04', 'PARCIAL', { sessaoUid: 's1' }),
       conclusao('2026-11-04', 'COMPLETA', { sessaoUid: 's2', sessaoNome: 'Treino B' }),
       conclusao('2026-11-05', null),
-    ];
-    expect(celula('2026-11-02', conclusoes).nivel).toBe(2);
-    expect(celula('2026-11-03', conclusoes).nivel).toBe(1);
-    expect(celula('2026-11-04', conclusoes).nivel).toBe(2);
-    expect(celula('2026-11-05', conclusoes)).toMatchObject({ nivel: 0, treinos: [] });
-    expect(celula('2026-11-06', conclusoes).nivel).toBe(0);
+      conclusao('2026-11-06', 'COMPLETA', { sessaoNome: null }),
+    ], HOJE);
+    const mes = montarMes('2026-11', porDia, HOJE);
+    expect(['02', '03', '04', '05', '07'].map((d) => dia(mes, `2026-11-${d}`).estado)).toEqual(['TUDO', 'PARTE', 'TUDO', 'SEM', 'SEM']);
+    expect(dia(mes, '2026-11-04').treinos).toEqual([{ nome: 'Treino A', resultado: 'PARCIAL' }, { nome: 'Treino B', resultado: 'COMPLETA' }]);
+    expect(dia(mes, '2026-11-06').treinos).toEqual([{ nome: 'Treino', resultado: 'COMPLETA' }]);
+    // O dia com dois treinos conta uma vez.
+    expect(mes.diasTreinados).toBe(4);
   });
 
-  it('mais de um treino no dia aparece na lista do dia e o dia conta uma vez', () => {
-    const conclusoes = [
-      conclusao('2026-11-04', 'PARCIAL'),
-      conclusao('2026-11-04', 'COMPLETA', { sessaoUid: 's2', sessaoNome: 'Treino B' }),
-      conclusao('2026-11-05', 'COMPLETA', { sessaoNome: null }),
-    ];
-    const mapa = montarMapa(conclusoes, HOJE);
-    expect(celula('2026-11-04', conclusoes).treinos).toEqual([
-      { nome: 'Treino A', resultado: 'PARCIAL' }, { nome: 'Treino B', resultado: 'COMPLETA' },
-    ]);
-    expect(celula('2026-11-05', conclusoes).treinos).toEqual([{ nome: 'Treino', resultado: 'COMPLETA' }]);
-    expect(mapa.diasTreinados).toBe(2);
-  });
-
-  it('ignora conclusão fora do período ou depois de hoje', () => {
-    const mapa = montarMapa([conclusao('2025-11-09', 'COMPLETA'), conclusao('2026-11-12', 'COMPLETA')], HOJE);
-    expect(mapa.diasTreinados).toBe(0);
-  });
-
-  it('rótulo de mês só na semana que traz o dia 1', () => {
-    const { semanas } = montarMapa([], HOJE);
-    expect(semanas[0].mes).toBeNull();
-    const rotulos = semanas.filter((s) => s.mes).map((s) => s.mes);
-    expect(rotulos).toHaveLength(12);
-    expect(rotulos[0]).toBe('dez');
-    expect(rotulos[rotulos.length - 1]).toBe('nov');
-    // 01/03/2026 é domingo: o dia 1 fecha a semana de 23/02.
-    expect(semanas.find((s) => s.dias.some((d) => d.data === '2026-03-01'))!.mes).toBe('mar');
+  it('ignora conclusão antes do mapa ou depois de hoje', () => {
+    expect(treinosPorDia([conclusao('2025-11-09', 'COMPLETA'), conclusao('2026-11-12', 'COMPLETA')], HOJE).size).toBe(0);
   });
 });
 
-describe('semanasParaCelular', () => {
-  it('devolve as últimas n semanas, a mais recente por último', () => {
-    const mapa = montarMapa([], HOJE);
-    const ultimas = semanasParaCelular(mapa, 4);
-    expect(ultimas).toHaveLength(4);
-    expect(ultimas[3]).toBe(mapa.semanas[52]);
-    expect(semanasParaCelular(mapa, 0)).toEqual([]);
-    expect(semanasParaCelular(mapa, 999)).toHaveLength(53);
+describe('montarMes', () => {
+  it('novembro de 2026: começa na segunda 26/10 (vizinhos vazios) e tem 6 linhas; hoje e futuro marcados', () => {
+    const mes = montarMes('2026-11', new Map(), HOJE);
+    // 01/11/2026 é domingo: a primeira linha tem só o dia 1, no fim; 30/11 é segunda e abre a sexta linha.
+    expect(mes.semanas).toHaveLength(6);
+    expect(mes.semanas.every((s) => s.length === 7)).toBe(true);
+    expect(mes.semanas[0].map((d) => d?.dia ?? null)).toEqual([null, null, null, null, null, null, 1]);
+    expect(mes.semanas[5].map((d) => d?.dia ?? null)).toEqual([30, null, null, null, null, null, null]);
+    expect(dia(mes, HOJE)).toMatchObject({ hoje: true, futuro: false });
+    expect(dia(mes, '2026-11-12')).toMatchObject({ hoje: false, futuro: true });
+    expect(dia(mes, '2026-11-10')).toMatchObject({ hoje: false, futuro: false });
+  });
+
+  it('fevereiro de 2021 começa na segunda e cabe em 4 linhas; dezembro de 2026, em 5', () => {
+    expect(montarMes('2021-02', new Map(), HOJE).semanas).toHaveLength(4);
+    expect(montarMes('2026-12', new Map(), HOJE).semanas).toHaveLength(5);
+  });
+
+  it('previsto: o dia da semana fixo do plano, só dentro do período do plano', () => {
+    // Segunda (1) e quinta (4); o plano vai de 05/11 a 26/11.
+    const previstos = diasPrevistos([
+      { tipo: 'TREINO', diaSemana: 1 }, { tipo: 'TREINO', diaSemana: 4 }, { tipo: 'DESCANSO', diaSemana: 3 }, { tipo: 'TREINO', diaSemana: null },
+    ], { inicio: '2026-11-05', fim: '2026-11-26' });
+    const mes = montarMes('2026-11', new Map(), HOJE, previstos);
+    const marcados = mes.semanas.flat().filter((d) => d?.previsto).map((d) => d!.dia);
+    expect(marcados).toEqual([5, 9, 12, 16, 19, 23, 26]);
+    expect(diasPrevistos([{ tipo: 'TREINO', diaSemana: null }], {})).toBeNull();
+    // Sem período: todo dia da semana fixo do mês.
+    expect(montarMes('2026-11', new Map(), HOJE, diasPrevistos([{ tipo: 'TREINO', diaSemana: 7 }], {})).semanas.flat().filter((d) => d?.previsto)).toHaveLength(5);
   });
 });
 
-describe('textoDaCelula', () => {
-  it('diz o dia, o treino e o resultado', () => {
-    const conclusoes = [
-      conclusao('2026-03-12', 'COMPLETA'),
-      conclusao('2026-03-13', 'PARCIAL'),
-      conclusao('2026-03-13', 'COMPLETA', { sessaoUid: 's2', sessaoNome: 'Treino B' }),
-    ];
-    expect(textoDaCelula(celula('2026-03-12', conclusoes))).toBe('12 de março: Treino A, fiz tudo');
-    expect(textoDaCelula(celula('2026-03-13', conclusoes))).toBe('13 de março: Treino A, fiz em parte; Treino B, fiz tudo');
-    expect(textoDaCelula(celula('2026-03-14', conclusoes))).toBe('14 de março: sem treino');
-    expect(textoDaCelula(celula('2026-11-13', conclusoes))).toBe('13 de novembro: ainda não chegou');
+describe('limites e navegação', () => {
+  it('do primeiro mês com treino até o mês de hoje; sem treino, só o mês de hoje', () => {
+    const porDia = treinosPorDia([conclusao('2026-08-15', 'PARCIAL'), conclusao('2026-10-01', 'COMPLETA')], HOJE);
+    const limites = limitesDoCalendario(porDia, HOJE);
+    expect(limites).toEqual({ primeiro: '2026-08', ultimo: '2026-11' });
+    expect(outroMes('2026-11', 1, limites)).toBeNull();
+    expect(outroMes('2026-11', -1, limites)).toBe('2026-10');
+    expect(outroMes('2026-09', -1, limites)).toBe('2026-08');
+    expect(outroMes('2026-08', -1, limites)).toBeNull();
+    expect(limitesDoCalendario(new Map(), HOJE)).toEqual({ primeiro: '2026-11', ultimo: '2026-11' });
+  });
+
+  it('vira o ano nos dois sentidos', () => {
+    const limites = { primeiro: '2025-01', ultimo: '2027-12' };
+    expect(outroMes('2026-12', 1, limites)).toBe('2027-01');
+    expect(outroMes('2026-01', -1, limites)).toBe('2025-12');
+  });
+});
+
+describe('textos', () => {
+  const porDia = treinosPorDia([
+    conclusao('2026-11-03', 'PARCIAL', { sessaoNome: 'Treino A | Lower 1' }),
+    conclusao('2026-11-04', 'PARCIAL'),
+    conclusao('2026-11-04', 'COMPLETA', { sessaoUid: 's2', sessaoNome: 'Treino B' }),
+    conclusao('2026-11-11', 'COMPLETA'),
+  ], HOJE);
+  const previstos = diasPrevistos([{ tipo: 'TREINO', diaSemana: 1 }, { tipo: 'TREINO', diaSemana: 4 }], {});
+  const mes = montarMes('2026-11', porDia, HOJE, previstos);
+
+  it('título e resumo: a sequência só no mês de hoje', () => {
+    expect(tituloDoMes('2026-12')).toBe('Dezembro 2026');
+    expect(tituloDoMes('2026-03')).toBe('Março 2026');
+    expect(resumoDoMes(mes, 2)).toBe('3 dias de treino em novembro · 2 semanas seguidas');
+    expect(resumoDoMes(mes, 1)).toBe('3 dias de treino em novembro · 1 semana seguida');
+    expect(resumoDoMes(mes, 0)).toBe('3 dias de treino em novembro');
+    expect(resumoDoMes(montarMes('2026-10', porDia, HOJE), null)).toBe('Nenhum treino em outubro');
+    expect(resumoDoMes(montarMes('2026-11', treinosPorDia([conclusao('2026-11-02', 'COMPLETA')], HOJE), HOJE), null)).toBe('1 dia de treino em novembro');
+  });
+
+  it('rótulo do dia para o leitor de tela: estado, hoje, previsto e futuro', () => {
+    expect(rotuloDoDia(dia(mes, '2026-11-11'))).toBe('11 de novembro, treino concluído, hoje');
+    expect(rotuloDoDia(dia(mes, '2026-11-03'))).toBe('3 de novembro, treino feito em parte');
+    expect(rotuloDoDia(dia(mes, '2026-11-04'))).toBe('4 de novembro, treino concluído');
+    expect(rotuloDoDia(dia(mes, '2026-11-02'))).toBe('2 de novembro, sem treino, treino previsto');
+    expect(rotuloDoDia(dia(mes, '2026-11-07'))).toBe('7 de novembro, sem treino');
+    expect(rotuloDoDia(dia(mes, '2026-11-12'))).toBe('12 de novembro, ainda não chegou, treino previsto');
+  });
+
+  it('detalhe do dia: um treino na mesma linha; dois, um por linha', () => {
+    expect(detalheDoDia(dia(mes, '2026-11-03'))).toEqual({ titulo: '3 de novembro · Treino A | Lower 1 · fiz em parte', linhas: [] });
+    expect(detalheDoDia(dia(mes, '2026-11-04'))).toEqual({ titulo: '4 de novembro · 2 treinos', linhas: ['Treino A · fiz em parte', 'Treino B · fiz tudo'] });
+    expect(detalheDoDia(dia(mes, '2026-11-07'))).toEqual({ titulo: '7 de novembro · sem treino', linhas: [] });
+    expect(detalheDoDia(dia(mes, '2026-11-09'))).toEqual({ titulo: '9 de novembro · sem treino · previsto no plano', linhas: [] });
   });
 });
 
@@ -129,16 +160,14 @@ describe('juntarConclusoes', () => {
   it('a do aparelho ganha da API, mantém o nome da API e soma o que ainda não foi enviado', () => {
     const api = [conclusao('2026-11-02', 'PARCIAL'), conclusao('2026-11-03', 'COMPLETA')];
     const locais = [local('2026-11-02'), local('2026-11-04', { sessaoUid: 's9' }), local('2026-11-05', { situacao: 'FALHOU' })];
-    const mapa = montarMapa(juntarConclusoes(api, locais), HOJE);
-    const dia = (d: string) => mapa.semanas.flatMap((s) => s.dias).find((x) => x.data === d)!;
-    expect(dia('2026-11-02').treinos).toEqual([{ nome: 'Treino A', resultado: 'COMPLETA' }]);
-    expect(dia('2026-11-03').nivel).toBe(2);
-    expect(dia('2026-11-04').treinos).toEqual([{ nome: 'Treino', resultado: 'COMPLETA' }]);
-    expect(dia('2026-11-05').nivel).toBe(0);
+    const porDia = treinosPorDia(juntarConclusoes(api, locais), HOJE);
+    expect(porDia.get('2026-11-02')).toEqual([{ nome: 'Treino A', resultado: 'COMPLETA' }]);
+    expect(porDia.get('2026-11-03')).toEqual([{ nome: 'Treino A', resultado: 'COMPLETA' }]);
+    expect(porDia.get('2026-11-04')).toEqual([{ nome: 'Treino', resultado: 'COMPLETA' }]);
+    expect(porDia.has('2026-11-05')).toBe(false);
   });
 
   it('reaberta no aparelho tira o dia mesmo que a API ainda o tenha', () => {
-    const mapa = montarMapa(juntarConclusoes([conclusao('2026-11-02', 'COMPLETA')], [local('2026-11-02', { concluida: false, resultado: null })]), HOJE);
-    expect(mapa.diasTreinados).toBe(0);
+    expect(treinosPorDia(juntarConclusoes([conclusao('2026-11-02', 'COMPLETA')], [local('2026-11-02', { concluida: false, resultado: null })]), HOJE).size).toBe(0);
   });
 });
