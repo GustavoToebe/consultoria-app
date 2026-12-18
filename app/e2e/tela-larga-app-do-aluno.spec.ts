@@ -125,12 +125,13 @@ test('1280: a sessão do dia tem o apoio de 380 à esquerda, com o começar ante
 
 /** O cartão (`ui/Cartao`, testID "cartao") que contém o localizador. */
 const cartaoCom = (page: Page, dentro: Locator) => page.getByTestId('cartao').filter({ has: dentro });
-const grade = (page: Page) => page.getByLabel(/^Mapa de treinos:/);
+const grade = (page: Page) => page.getByLabel(/^Calendário de treinos:/);
 
-// Com a vitrine ao lado (`mapaAoLadoDaVitrine`: área de pelo menos ~1940), o cartão do mapa tem a largura do ano cheio e a
-// grade o ocupa (antes, sozinho na linha, ~1/3 do cartão ficava vazio). Em 1920 a área não cabe os dois e a vitrine desce.
+// Com a vitrine ao lado (`mapaAoLadoDaVitrine`: área de pelo menos ~1444), o cartão dos dias de treino tem a largura cheia
+// (876) e não estica a grade: ela para em 448 (64 por dia) e a legenda e o dia tocado vão para a coluna ao lado (18/12; antes,
+// o ano inteiro ocupava o cartão de 1352).
 for (const largura of [2560, 3440]) {
-  test(`${largura} com a vitrine: o mapa e a vitrine na mesma linha, e a grade ocupa o cartão do mapa`, async ({ page }) => {
+  test(`${largura} com a vitrine: o calendário e a vitrine na mesma linha, e a legenda ao lado da grade`, async ({ page }) => {
     await abrir(page, largura, '/aluno', { ...(await sessao(page, ALUNO, { retornoHabilitado: true, vitrineHabilitada: true })), 'GET /aluno/vitrine': { corpo: VITRINE } });
     const mapa = cartaoCom(page, grade(page));
     const vitrine = cartaoCom(page, page.getByRole('heading', { name: 'Vitrine', exact: true }));
@@ -138,11 +139,11 @@ for (const largura of [2560, 3440]) {
       const [m, v] = [await caixa(mapa), await caixa(vitrine)];
       return Math.abs(v.y - m.y) < 2 && v.x > m.x + m.width;
     }).toBe(true);
-    const ocupa = async () => {
-      const [cartao, g] = [await caixa(mapa), await caixa(grade(page))];
-      return (g.x + g.width - cartao.x) / cartao.width;
-    };
-    await expect.poll(ocupa).toBeGreaterThan(0.9);
+    const [cartao, g, legenda] = [await caixa(mapa), await caixa(grade(page)), await caixa(mapa.getByText('Fiz tudo', { exact: true }))];
+    expect(Math.abs(cartao.width - 876)).toBeLessThan(2);
+    expect(g.width).toBeLessThanOrEqual(448 + 1);
+    expect(legenda.x).toBeGreaterThan(g.x + g.width);
+    expect(legenda.x + legenda.width).toBeLessThanOrEqual(cartao.x + cartao.width);
   });
 }
 

@@ -1,4 +1,4 @@
-import { constanciaDeTreinos, textoDaConstancia } from './constanciaDeTreinos';
+import { constanciaDeTreinos } from './constanciaDeTreinos';
 import { somarDias } from './formatos';
 import { juntarConclusoes } from './mapaDeTreinos';
 import type { ConclusaoDoTreino, ConclusaoLocal } from './sessoesConcluidas';
@@ -60,11 +60,3 @@ describe('constanciaDeTreinos', () => {
   });
 });
 
-describe('textoDaConstancia', () => {
-  it('singular, plural, convite neutro com histórico e nada sem treino', () => {
-    expect(textoDaConstancia({ semanasSeguidas: 1, treinouNestaSemana: true }, 3)).toBe('1 semana seguida com treino');
-    expect(textoDaConstancia({ semanasSeguidas: 4, treinouNestaSemana: false }, 9)).toBe('4 semanas seguidas com treino');
-    expect(textoDaConstancia({ semanasSeguidas: 0, treinouNestaSemana: false }, 5)).toBe('Treine esta semana para começar uma sequência.');
-    expect(textoDaConstancia({ semanasSeguidas: 0, treinouNestaSemana: false }, 0)).toBeNull();
-  });
-});

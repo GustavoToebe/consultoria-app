@@ -17,7 +17,7 @@ import type { RegraDaPeca } from './colunasMedidas';
  *   Dieta e da Água). Sempre três (`COLUNAS_DO_INICIO_LARGO`): em 3440, quatro de ~760 deixavam ~90 px sob o Hoje (o bloco
  *   mais alto e indivisível, sozinho na coluna dele); três de ~1030 terminam juntas (capturas de 27/11).
  *   Com poucos blocos (sem pendências nem compromissos) três não fecham (~100 px): a peça cai para duas, que fecham.
- * Embaixo, nas duas: o ano de treinos e a vitrine. Nenhum bloco remonta quando a API responde (pendências, nível e mapa leem
+ * Embaixo, nas duas: os dias de treino (calendário do mês) e a vitrine. Nenhum bloco remonta quando a API responde (pendências, nível e mapa leem
  * a API ao montar): nas colunas eles só mudam de posição.
  */
 
@@ -45,11 +45,15 @@ export const REGRAS_DAS_COLUNAS: Partial<Record<BlocoDoInicioLargo, RegraDaPeca>
 export const COLUNAS_DO_INICIO_LARGO = 3;
 
 /**
- * O ano de treinos não passa de ~1352 px de cartão (célula de 22 com 2 de folga, a regra do `MapaDeTreinos`). Com a vitrine
- * e espaço para ao menos dois produtos ao lado, ela entra na mesma linha, à direita, em vez de deixar o cartão do mapa com
- * a metade vazia; senão, uma linha cada, o mapa primeiro.
+ * Dias de treino (calendário do mês, 18/12; antes, o ano inteiro em 1352 px): a grade não passa de `LARGURA_DA_GRADE` (64 por
+ * dia; mais largo só espalhava os dias) e, com o cartão largo, a legenda e o dia tocado vão para uma coluna ao lado, de pelo
+ * menos `LARGURA_MINIMA_DO_LADO`. O cartão "cheio" é a grade, o vão e uma coluna de 360, mais o recuo (2 × 20) e a borda
+ * (2 × 2). Com a vitrine e espaço para ao menos dois produtos ao lado, ela entra na mesma linha, à direita; senão, uma linha
+ * cada, o calendário primeiro.
  */
-export const LARGURA_DO_MAPA_CHEIO = 1352;
+export const LARGURA_DA_GRADE = 448;
+export const LARGURA_MINIMA_DO_LADO = 280;
+export const LARGURA_DO_MAPA_CHEIO = LARGURA_DA_GRADE + 24 + 360 + 44;
 export const CELULA_DA_VITRINE = 240;
 export const CELULA_MAXIMA_DA_VITRINE = 320;
 
