@@ -56,7 +56,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
     private static Item item(UUID alimentoId, UUID substitutoId) {
         return new Item(UUID.randomUUID(), alimentoId, "Cereal fictício", new BigDecimal("100"), "g", new BigDecimal("50"),
                 BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, false, null, null, null, null, null, "colher de sopa",
-                new BigDecimal("4"), List.of(new Substituto(substitutoId, "Massa fictícia", new BigDecimal("120"), "g")),
+                new BigDecimal("4"), List.of(new Substituto(substitutoId, "Massa fictícia", new BigDecimal("120"), "g", new BigDecimal("168"))),
                 "Nome que o cliente inventou");
     }
 
@@ -91,6 +91,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
         assertThat(i.get("substitutos")).hasSize(1);
         assertThat(i.get("substitutos").get(0).get("quantidade").decimalValue()).isEqualByComparingTo("120");
         assertThat(i.get("substitutos").get(0).get("alimentoId").asString()).isEqualTo(massa.toString());
+        assertThat(i.get("substitutos").get(0).get("kcal").decimalValue()).isEqualByComparingTo("168");
         // O nome da biblioteca é o do alimento no momento, nunca o que o cliente mandou; o nome mostrado fica.
         assertThat(i.get("nomeBiblioteca").asString()).isEqualTo("Cereal fictício da biblioteca");
         assertThat(i.get("nome").asString()).isEqualTo("Cereal fictício");
@@ -124,7 +125,7 @@ class DietaAvancadaIntegrationTest extends AbstractIntegrationTest {
         Item base = item(cereal, null);
         Item ruim = new Item(base.uid(), cereal, base.nome(), base.quantidade(), "un", base.kcal(), base.proteina(),
                 base.carboidrato(), base.gordura(), false, null, null, null, null, null, "colher de sopa", null,
-                List.of(new Substituto(cereal, "O próprio", BigDecimal.TEN, "g")), null);
+                List.of(new Substituto(cereal, "O próprio", BigDecimal.TEN, "g", null)), null);
 
         JsonNode erro = publicar(api, treinador, aluno, dieta(ruim), 422);
         assertThat(erro.get("codigo").asString()).isEqualTo("PLANO_INVALIDO");

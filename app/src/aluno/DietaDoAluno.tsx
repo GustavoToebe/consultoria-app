@@ -329,7 +329,7 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis }: 
               {visiveis.macros ? <ValoresDaDieta totais={valores([i])} inicio semKcal={semKcal} /> : null}
               {/* A observação do treinador sobre o alimento (lote 30/11): só se mostra, nada é calculado; vazia não aparece. */}
               {normalizarObservacaoDoItem(i.observacao) ? <Texto variante="pequeno" testID="observacao-do-alimento">{normalizarObservacaoDoItem(i.observacao)}</Texto> : null}
-              <SubstitutosDoItem substitutos={i.substitutos} nome={i.nome} />
+              <SubstitutosDoItem substitutos={i.substitutos} nome={i.nome} comKcal={visiveis.kcal} />
             </View>
             <PilulaDaQuantidade numero={quantidade} resto={unidade || null} cor={cor.cor} fundo={cor.fundo}
               rotuloAcessivel={`Quantidade: ${unidade ? `${quantidade} ${unidade}` : quantidade}`} />

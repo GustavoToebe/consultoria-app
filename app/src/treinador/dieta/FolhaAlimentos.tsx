@@ -37,7 +37,7 @@ import { ChipsComContagem, FiltroDeGrupos, LADO_DA_MINIATURA } from '../bibliote
 import { useSessao } from '../../sessao/SessaoProvider';
 import { FolhaCriarAlimento } from './FolhaCriarAlimento';
 import { FolhaDeEscolhaDaBiblioteca } from '../FolhaDeEscolhaDaBiblioteca';
-import { CartaoDoCandidato, TopoDaTroca } from './TrocaDeAlimento';
+import { CartaoDoCandidato, SeletorDoManter, TopoDaTroca } from './TrocaDeAlimento';
 
 const ICONE: Record<CategoriaDoAlimento, LucideIcon> = {
   cereais: Wheat, verduras: Carrot, frutas: Apple, carnes: Beef, ovos: Egg, pescados: Fish, leite: Milk, leguminosas: Bean,
@@ -46,7 +46,7 @@ const ICONE: Record<CategoriaDoAlimento, LucideIcon> = {
 
 const ALIMENTOS = ['alimento', 'alimentos'] as const;
 const LEGENDA = 'P = proteína, C = carboidrato, G = gordura e Fibra, em gramas, na quantidade de cada linha ("Por 100 g").';
-const SOBRE_O_SUBSTITUTO = 'A quantidade sugerida dá o mesmo do macro que mais pesa no alimento (ou da kcal); você pode mudar. O substituto não soma no total.';
+const SOBRE_O_SUBSTITUTO = 'A quantidade sugerida mantém o que você escolhe em Manter (Calorias, por padrão) e mostra o que sobra; você pode mudar. O substituto não soma no total.';
 /** O "Manter" lembrado na sessão (a folha remonta a cada abertura). */
 const CHAVE_DO_MANTER = 'dieta:trocar:manter';
 
@@ -99,13 +99,16 @@ export function FolhaAlimentos({
   const [criar, setCriar] = useState<string | null>(null);
   const [ordem, setOrdem] = useState<OrdemDosAlimentos>('nome');
   const doItem = atual ?? substitutoDe;
-  const [manter, setManter] = useState<Manter>(() => atual ? manterAoAbrir(atual, lerDaSessao<Manter>(CHAVE_DO_MANTER) ?? undefined) : 'quantidade');
+  // A troca lembra o "Manter" da sessão; o substituto abre sempre em Calorias (Saraiva, 18/12), ou em Quantidade se o item não tem kcal.
+  const [manter, setManter] = useState<Manter>(() => atual ? manterAoAbrir(atual, lerDaSessao<Manter>(CHAVE_DO_MANTER) ?? undefined) : substitutoDe ? manterAoAbrir(substitutoDe, undefined) : 'quantidade');
   const alimentoAtual = atual ? alimentoDoItem(atual, alimentos) : undefined;
   const troca = (a: Alimento) => atual && a.id !== atual.alimentoId ? calcularTroca(atual, a, manter, alimentoAtual) : null;
+  // O substituto usa a mesma conta (`calcularTroca`, sem medida caseira); sem ela no `manter` escolhido, não entra.
+  const contaDoSubstituto = (a: Alimento) => substitutoDe ? calcularTroca(substitutoDe, a, manter, undefined, true) : null;
   const escolher = (a: Alimento) => {
     if (a.id === atual?.alimentoId) { aoFechar(); return; }
     if (troca(a)?.bloqueio) return;
-    aoEscolher(a, atual ? manter : undefined);
+    aoEscolher(a, doItem ? manter : undefined);
   };
   // A troca tem o topo fixo, a busca com os chips numa linha e o "Limpar filtros" só ali (17/12).
   const naTroca = !!atual;
@@ -146,12 +149,12 @@ export function FolhaAlimentos({
       idAtual={atual?.alimentoId}
       rotuloDaLista="Alimentos da biblioteca"
       rotuloDaOpcao={(a, doAtual) => {
-        const sugerida = substitutoDe ? textoDaQuantidadeSugerida(substitutoDe, a) : null;
+        const sugerida = substitutoDe ? (textoDaQuantidadeSugerida(substitutoDe, a, manter) ?? contaDoSubstituto(a)?.bloqueio ?? null) : null;
         const previa = troca(a);
         return [a.nome, origemDoAlimento(a), sugerida, previa && (previa.bloqueio ?? textoDaTroca(previa)), doAtual ? 'atual' : ''].filter(Boolean).join(', ');
       }}
       linha={(a, { ativa, atual: doAtual }) => {
-        const sugerida = substitutoDe ? textoDaQuantidadeSugerida(substitutoDe, a) : null;
+        const sugerida = substitutoDe ? (textoDaQuantidadeSugerida(substitutoDe, a, manter) ?? contaDoSubstituto(a)?.bloqueio ?? null) : null;
         const previa = troca(a);
         const categoria = categoriaDoAlimento(a.grupo);
         const Icone = categoria ? ICONE[categoria] : Utensils;
@@ -193,7 +196,10 @@ export function FolhaAlimentos({
       barraEmUmaLinha={naTroca}
       limparNoPainel={!naTroca}
       fimDaBarra={naTroca ? ({ total }) => <Texto variante="pequeno" numerico cor={cores.textoSuave}>{total === 1 ? '1 alimento' : `${inteiroComMilhar(total)} alimentos`}</Texto> : undefined}
-      antesDaLista={({ visiveis, total }) => (visiveis.length && !naTroca ? (
+      antesDaLista={({ visiveis, total }) => (!naTroca ? (
+        <>
+        {substitutoDe ? <SeletorDoManter item={substitutoDe} manter={manter} aoMudar={setManter} /> : null}
+        {visiveis.length ? (
         <View style={estilos.cabecalho}>
           <View style={estilos.titulo}>
             <Texto variante="pequeno" cor={cores.textoSuave}>{total === 1 ? '1 alimento' : `${inteiroComMilhar(total)} alimentos`}</Texto>
@@ -201,11 +207,13 @@ export function FolhaAlimentos({
           </View>
           {substitutoDe ? <Escolha compacta rotulo="Ordenar por" opcoes={OPCOES_DE_ORDEM} valor={ordem} aoMudar={setOrdem} /> : null}
         </View>
+        ) : null}
+        </>
       ) : null)}
       sobreposta={criar !== null ? (
         <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')}
-          elegivel={(a) => (!substitutoDe || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio}
-          impedimentoDeUso={atual ? (valores) => bloqueioDoCandidato(valores, manter) : undefined}
+          elegivel={(a) => (!substitutoDe || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio && !contaDoSubstituto(a)?.bloqueio}
+          impedimentoDeUso={doItem ? (valores) => bloqueioDoCandidato(valores, manter) : undefined}
           aoUsar={escolher} aoFechar={() => setCriar(null)} />
       ) : null}
       aoFechar={aoFechar} />

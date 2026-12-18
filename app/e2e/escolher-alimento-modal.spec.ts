@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe } from '../src/api/tipos';
-import { novoSubstituto } from '../src/dominio/substitutos';
 import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
 import { RESOLUCOES } from './sem-faixa-vazia/base';
 import { medirFaixasInternas } from './sem-faixa-vazia/faixas';
@@ -188,7 +187,7 @@ test('trocar alimento: abre filtrado pelo macro do atual, com o atual marcado "A
   expect(errosDaPagina).toEqual([]);
 });
 
-test('adicionar substituto: filtrado pelo macro, a quantidade sugerida igual à que é salva e "Mais parecido com o atual"', async ({ page }) => {
+test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidade sugerida igual à que é salva e "Mais parecido com o atual"', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
@@ -197,13 +196,20 @@ test('adicionar substituto: filtrado pelo macro, a quantidade sugerida igual à 
   // O próprio item não é substituto dele.
   expect(await nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome]);
   // A frase da quantidade sugerida fica no ⓘ, com a legenda.
-  await expect(folha.getByText(/A quantidade sugerida dá o mesmo/)).toBeHidden();
-  await expect(folha.getByRole('button', { name: 'Como ler a lista' })).toHaveAccessibleDescription(/A quantidade sugerida dá o mesmo do macro que mais pesa/);
+  await expect(folha.getByText(/A quantidade sugerida mantém o que você escolhe/)).toBeHidden();
+  await expect(folha.getByRole('button', { name: 'Como ler a lista' })).toHaveAccessibleDescription(/A quantidade sugerida mantém o que você escolhe em Manter \(Calorias, por padrão\)/);
 
-  const daBatata = novoSubstituto(ITEM_ARROZ, BATATA).quantidade;
-  expect(daBatata).toBe(355);
-  await expect(opcao(page, BATATA.nome).getByText(`≈ ${daBatata} g · mesmo carboidrato`, { exact: true })).toBeVisible();
-  await expect(opcao(page, ARROZ_CASA.nome).getByText(`≈ ${novoSubstituto(ITEM_ARROZ, ARROZ_CASA).quantidade} g · mesmo carboidrato`, { exact: true })).toBeVisible();
+  // O mesmo "Manter" da troca, em Calorias (padrão do substituto): a quantidade e o que sobra de kcal.
+  const manter = folha.getByRole('radiogroup', { name: 'Manter' });
+  await expect(manter.getByRole('radio', { name: 'Calorias', exact: true })).toBeChecked();
+  // 150 g de arroz = 192 kcal; a batata (52 kcal por 100 g) pede 369,2 g → 370 g (192,4 kcal: sobra menos de 5).
+  await expect(opcao(page, BATATA.nome).getByText('370 g · ≈ mesmas calorias', { exact: true })).toBeVisible();
+
+  // Pelo carboidrato, a conta de antes.
+  await manter.getByRole('radio', { name: 'Carboidrato', exact: true }).click();
+  const daBatata = 355; // 42,2 g de carboidrato ÷ 11,9 por 100 g, no passo de 5 g
+  await expect(opcao(page, BATATA.nome).getByText(new RegExp(`^${daBatata} g · (exato|diferença de [+−][\\d,]+ g)$`))).toBeVisible();
+  await expect(opcao(page, ARROZ_CASA.nome).getByText(/^150 g · /)).toBeVisible();
 
   // "Mais parecido com o atual": sem o filtro, o mesmo macro primeiro e a kcal mais perto.
   await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
@@ -216,6 +222,20 @@ test('adicionar substituto: filtrado pelo macro, a quantidade sugerida igual à 
   await expect(aberto.getByRole('textbox', { name: `Quantidade de ${BATATA.nome} (g)` })).toHaveValue(String(daBatata));
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
+});
+
+test('celular: o substituto com o "Manter" cabe na largura, sem rolagem horizontal', async ({ page }) => {
+  for (const largura of [360, 390, 430]) {
+    const { naoTratadas, errosDaPagina } = await abrir(page, largura, 844);
+    const aberto = await abrirAlimento(page, ARROZ.nome);
+    await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+    const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
+    await expect(folha.getByRole('radiogroup', { name: 'Manter' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `página em ${largura}`).toBeLessThanOrEqual(0);
+    expect(await folha.evaluate((el) => el.scrollWidth - el.clientWidth), `folha em ${largura}`).toBeLessThanOrEqual(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  }
 });
 
 test('celular: filtros pelo botão "Filtros" com a contagem, na etapa da folha', async ({ page }) => {

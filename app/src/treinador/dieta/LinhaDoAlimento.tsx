@@ -5,7 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { Alimento, ItemDieta, UnidadeAlimento } from '../../api/tipos';
 import { comKcalDosMacros, comQuantidadeDigitada, erroDaFibra, erroDaObservacaoDoItem, itemSemValor, normalizarObservacaoDoItem, OBSERVACAO_DO_ITEM_MAXIMO, semConversao, somar, trocarAlimento } from '../../dominio/dieta';
 import { temMedida, textoDaQuantidade } from '../../dominio/medidaCaseira';
-import { type EscalaEmCurso, escalarNaEdicao, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO } from '../../dominio/substitutos';
+import { algumForaDoPadrao, comQuantidadeDoSubstituto, type EscalaEmCurso, escalarNaEdicao, novoSubstituto, podeSubstituir, recalcularPelasCalorias, SUBSTITUTOS_MAXIMO, textoDaDiferencaDoSubstituto } from '../../dominio/substitutos';
 import { inteiroComMilhar, numeroParaTela } from '../../dominio/formatos';
 import { comNomeDeExibicao, nomeDaBiblioteca, nomeFoiAlterado } from '../../dominio/nomeDoAlimento';
 import { useTema } from '../../tema/TemaProvider';
@@ -230,7 +230,7 @@ export function LinhaDoAlimento(p: Props) {
               <Botao tipo="secundario" rotulo="Salvar na biblioteca" desabilitado={semQuantidade || !item.nome.trim()}
                 aoTocar={() => setSalvarNaBiblioteca(true)} />
             ) : null}
-            aoAbrirMedida={() => setFolhaDaMedida(true)} aoAdicionarSubstituto={p.biblioteca ? () => setFolhaDoSubstituto(true) : undefined} />
+            aoAbrirMedida={() => setFolhaDaMedida(true)} aoAdicionarSubstituto={p.biblioteca ? () => setFolhaDoSubstituto(true) : undefined} biblioteca={p.biblioteca} />
         </View>
       ) : null}
       {menu ? <FolhaDeAcoes titulo={item.nome || 'Item sem nome'} aoFechar={() => setMenu(false)} acoes={acoesDoMenu} /> : null}
@@ -240,7 +240,7 @@ export function LinhaDoAlimento(p: Props) {
       {folhaDoSubstituto && p.biblioteca ? (
         <FolhaAlimentos criarNaMontagem titulo="Adicionar substituto" alimentos={p.biblioteca.filter((a) => podeSubstituir(item, a))}
           substitutoDe={item}
-          aoEscolher={(a) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a)] }); setFolhaDoSubstituto(false); }}
+          aoEscolher={(a, manter) => { p.aoMudar({ ...item, substitutos: [...substitutos, novoSubstituto(item, a, manter)] }); setFolhaDoSubstituto(false); }}
           aoFechar={() => setFolhaDoSubstituto(false)} />
       ) : null}
       {salvarNaBiblioteca && item.manual && p.podeSalvarNaBiblioteca ? (
@@ -261,12 +261,14 @@ export function LinhaDoAlimento(p: Props) {
  * observação) e "Substitutos" (uma linha compacta por substituto: nome, quantidade logo depois e ✕); estreito, uma embaixo
  * da outra. Só arrumação: as contas e o que se grava são os de antes.
  */
-function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto, salvarNaBiblioteca, focarQuantidade }: {
+function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, focarSaida, aoMudar, aoTrocar, aoRemover, aoFechar, aoAbrirMedida, aoAdicionarSubstituto, biblioteca, salvarNaBiblioteca, focarQuantidade }: {
   item: ItemDieta; nome: string; emTabela: boolean; erroDaQuantidade: string | null; semValor: boolean; focarSaida?: number;
   aoMudar: (parcial: Partial<ItemDieta>) => void; aoTrocar?: () => void; aoRemover: () => void; aoFechar: () => void;
   salvarNaBiblioteca?: ReactNode;
   focarQuantidade?: boolean;
   aoAbrirMedida: () => void; aoAdicionarSubstituto?: () => void;
+  /** Para o "Recalcular pelas calorias" achar o alimento de cada substituto. */
+  biblioteca?: Alimento[];
 }) {
   const { cores } = useTema();
   const { largura, aoMedir } = useFaixaDeLargura();
@@ -305,7 +307,7 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
   ) : null;
   const substitutos = item.substitutos ?? [];
   const mudarSubstituto = (i: number, quantidade: number | null) =>
-    aoMudar({ substitutos: substitutos.map((s, j) => (j === i ? { ...s, quantidade } : s)) });
+    aoMudar({ substitutos: substitutos.map((s, j) => (j === i ? comQuantidadeDoSubstituto(s, quantidade) : s)) });
   const mudarValor = (chave: NonNullable<ColunaDoItem['valor']>, v: number | null) => aoMudar({ ...item, [chave]: v });
   const campoDoValor = (c: ColunaDoItem) => {
     const macro = macroDa(c.valor);
@@ -372,8 +374,10 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
       </Grupo>
     </View>
   );
-  // Substitutos (D3): até 6, com a quantidade equivalente editável; nunca somam no total. A kcal deles não existe em lugar
-  // nenhum hoje (o substituto guarda só nome, quantidade e unidade), então não aparece.
+  // Substitutos (D3): até 6, com a quantidade equivalente editável; nunca somam no total. Guardam a kcal da quantidade (o
+  // aluno vê); aqui ela vem com o que sobra contra o item. Os antigos não mudam sozinhos: fora do padrão de calorias, o
+  // "Recalcular pelas calorias" deixa o treinador decidir.
+  const recalcular = biblioteca && algumForaDoPadrao(item, biblioteca);
   const lista = (
     <View testID="substitutos-do-editor" style={[estilos.coluna, lado ? [estilos.colunaSubstitutos, { borderLeftColor: cores.divisor }] : null]}>
       <Texto variante="secao" nivel={3}>{substitutos.length ? `Substitutos · ${substitutos.length}` : 'Substitutos'}</Texto>
@@ -393,9 +397,18 @@ function EditorDoAlimento({ item, nome, emTabela, erroDaQuantidade, semValor, fo
               <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={() => aoMudar({ substitutos: substitutos.filter((_, j) => j !== i) })} />
             </View>
             {erro ? <MensagemDeErro erro={`${s.nome}: ${erro}`} /> : null}
+            {s.kcal != null ? (
+              <Texto variante="pequeno" numerico cor="suave">{[`${numeroParaTela(s.kcal, 0)} kcal`, textoDaDiferencaDoSubstituto(item, s)].filter(Boolean).join(' · ')}</Texto>
+            ) : null}
           </View>
         );
       })}
+      {recalcular ? (
+        <View style={estilos.adicionar}>
+          <Botao tipo="secundario" rotulo="Recalcular pelas calorias" rotuloAcessivel={`Recalcular os substitutos de ${nome} pelas calorias`}
+            aoTocar={() => aoMudar({ substitutos: recalcularPelasCalorias(item, biblioteca!) })} />
+        </View>
+      ) : null}
       {aoAdicionarSubstituto && substitutos.length < SUBSTITUTOS_MAXIMO ? (
         <View style={estilos.adicionar}>
           <Botao tipo="secundario" rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} Icone={Plus} aoTocar={aoAdicionarSubstituto} />

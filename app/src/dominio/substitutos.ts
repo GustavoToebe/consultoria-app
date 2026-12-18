@@ -1,5 +1,6 @@
-import type { Alimento, ItemDieta, SubstitutoDieta } from '../api/tipos';
+import type { Alimento, ItemDieta, SubstitutoDieta, UnidadeAlimento } from '../api/tipos';
 import { numeroParaTela, SEM_DADO } from './formatos';
+import { arredondarNoPasso, calcularTroca, MANTER_PADRAO, textoDoResto, type Manter, type Troca } from './trocaPorEquivalencia';
 
 /**
  * Substitutos do alimento (D3, lote 3A): até 6 por item, um nível só. O editor sugere a quantidade equivalente e o treinador
@@ -14,14 +15,8 @@ const KCAL_POR_GRAMA = { proteina: 4, carboidrato: 4, gordura: 9 } as const;
 export type MacroDaKcal = keyof typeof KCAL_POR_GRAMA;
 const MACROS: MacroDaKcal[] = ['proteina', 'carboidrato', 'gordura'];
 
-/** Passo do arredondamento: 5 em g e ml, meia unidade em "un". */
-const passo = (unidade: string) => (unidade === 'un' ? 0.5 : 5);
-
-/** Arredonda ao passo, nunca abaixo de um passo (a equivalência nunca vira zero). */
-function arredondar(valor: number, unidade: string): number {
-  const p = passo(unidade);
-  return Math.max(p, Math.round(valor / p) * p);
-}
+/** Arredonda no passo do substituto (5 g e ml, meia unidade em "un"), nunca abaixo de um passo: a mesma `arredondarNoPasso` da troca. */
+const arredondar = (valor: number, unidade: string): number => arredondarNoPasso(valor, unidade as UnidadeAlimento, true);
 
 /**
  * O macro que mais pesa nas kcal (P e C × 4, G × 9) entre os que os valores têm; empate fica com o primeiro de P, C, G.
@@ -33,48 +28,67 @@ export function macroPredominante(v: Partial<Pick<Alimento, MacroDaKcal>>): Macr
     .sort((a, b) => (v[b]! * KCAL_POR_GRAMA[b]) - (v[a]! * KCAL_POR_GRAMA[a]))[0] ?? null;
 }
 
-/** Pelo que a quantidade equivalente foi calculada: o macro predominante do item ou, sem ele no substituto, a kcal. */
-export type BaseDaEquivalencia = MacroDaKcal | 'kcal';
-
-/** Quantidade exata pela base escolhida; sem valores positivos nos dois lados, não há equivalência. */
-export function quantidadePelaBase(item: ItemDieta, alimento: Alimento, base: BaseDaEquivalencia): number | null {
-  const antes = item[base];
-  const depois = alimento[base];
-  const porcao = alimento.baseQuantidade;
-  return antes != null && antes > 0 && depois != null && depois > 0 && porcao != null && porcao > 0
-    ? (antes / depois) * porcao : null;
-}
-
 /**
- * Quantidade do `alimento` que dá o mesmo que o item: pelo macro dominante do item (o que mais pesa nas kcal, P e C × 4, G
- * × 9) quando o substituto tem esse macro; senão pela kcal. Arredonda a 5 g (ou meia unidade). `null` quando falta dado em
- * qualquer lado: não se inventa equivalência (o treinador digita). Devolve também a `base` da conta.
+ * A equivalência do substituto: a MESMA conta do "Trocar alimento" (`calcularTroca`, sem medida caseira e no passo de 5 g, que o substituto
+ * mantém), mantendo `manter` (Calorias por padrão, pedido do Saraiva 18/12). `null` quando bloqueada (falta dado de um lado):
+ * não se inventa equivalência (o treinador digita). Devolve a `Troca` inteira: quantidade, kcal e o que sobra do nutriente.
  */
-export function equivalencia(item: ItemDieta, alimento: Alimento): { quantidade: number; base: BaseDaEquivalencia } | null {
-  const unidade = alimento.baseUnidade ?? 'g';
-  const base = alimento.baseQuantidade;
-  if (!base || base <= 0) return null;
-  const dominante = macroPredominante(item);
-  const alvo = dominante && (alimento[dominante] ?? 0) > 0 ? { doItem: item[dominante]!, porBase: alimento[dominante]!, base: dominante as BaseDaEquivalencia }
-    : (item.kcal ?? 0) > 0 && (alimento.kcal ?? 0) > 0 ? { doItem: item.kcal!, porBase: alimento.kcal!, base: 'kcal' as const }
-      : null;
-  const quantidade = alvo ? quantidadePelaBase(item, alimento, alvo.base) : null;
-  return alvo && quantidade != null ? { quantidade: arredondar(quantidade, unidade), base: alvo.base } : null;
+export function equivalencia(item: ItemDieta, alimento: Alimento, manter: Manter = MANTER_PADRAO): Troca | null {
+  const t = calcularTroca(item, alimento, manter, undefined, true);
+  return t.bloqueio || t.quantidade == null ? null : t;
 }
 
 /** A quantidade de `equivalencia` (a que o substituto novo grava). */
-export function calcularQuantidadeEquivalente(item: ItemDieta, alimento: Alimento): number | null {
-  return equivalencia(item, alimento)?.quantidade ?? null;
+export function calcularQuantidadeEquivalente(item: ItemDieta, alimento: Alimento, manter: Manter = MANTER_PADRAO): number | null {
+  return equivalencia(item, alimento, manter)?.quantidade ?? null;
 }
 
-/** Substituto novo pelo alimento: a quantidade equivalente; sem dado para calcular, fica `null` ("—", o treinador digita). */
-export function novoSubstituto(item: ItemDieta, alimento: Alimento): SubstitutoDieta {
+const arredondar2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** Substituto novo pelo alimento: a quantidade equivalente e a kcal dela; sem dado para calcular, ficam `null` ("—", o treinador digita). */
+export function novoSubstituto(item: ItemDieta, alimento: Alimento, manter: Manter = MANTER_PADRAO): SubstitutoDieta {
+  const t = equivalencia(item, alimento, manter);
   return {
     alimentoId: alimento.id,
     nome: alimento.nome,
-    quantidade: calcularQuantidadeEquivalente(item, alimento),
-    unidade: alimento.baseUnidade ?? 'g',
+    quantidade: t?.quantidade ?? null,
+    unidade: t?.unidade ?? alimento.baseUnidade ?? 'g',
+    kcal: t?.valores.kcal != null ? arredondar2(t.valores.kcal) : null,
   };
+}
+
+/**
+ * O treinador digitou outra quantidade: a kcal acompanha na mesma proporção (a quantidade e a kcal de antes). Sem as duas
+ * de antes não há como saber, e a kcal some (o aluno vê só a quantidade).
+ * shortcut: sem a kcal gravada não consulta a biblioteca, o "Recalcular pelas calorias" refaz; trocar se pedirem a kcal em todo substituto digitado.
+ */
+export function comQuantidadeDoSubstituto(s: SubstitutoDieta, quantidade: number | null): SubstitutoDieta {
+  if (s.kcal == null) return { ...s, quantidade };
+  return { ...s, quantidade, kcal: s.quantidade && quantidade ? arredondar2((s.kcal * quantidade) / s.quantidade) : null };
+}
+
+/** A quantidade salva não é a que as calorias dariam hoje (substituto antigo ou digitado). Sem alimento na biblioteca ou sem dado, não dá para saber: falso. */
+export function foraDoPadraoDeCalorias(item: ItemDieta, s: SubstitutoDieta, alimento: Alimento | undefined): boolean {
+  const e = alimento ? equivalencia(item, alimento) : null;
+  return e !== null && (e.quantidade !== s.quantidade || e.unidade !== s.unidade);
+}
+
+/** Algum substituto do item está fora do padrão de calorias: mostra o "Recalcular pelas calorias". */
+export function algumForaDoPadrao(item: ItemDieta, biblioteca: Alimento[]): boolean {
+  return (item.substitutos ?? []).some((s) => foraDoPadraoDeCalorias(item, s, biblioteca.find((a) => a.id === s.alimentoId)));
+}
+
+/** "Recalcular pelas calorias" (decisão do treinador): cada substituto com alimento na biblioteca e dado sai refeito; o resto fica como está. */
+export function recalcularPelasCalorias(item: ItemDieta, biblioteca: Alimento[]): SubstitutoDieta[] {
+  return (item.substitutos ?? []).map((s) => {
+    const alimento = biblioteca.find((a) => a.id === s.alimentoId);
+    return alimento && equivalencia(item, alimento) ? novoSubstituto(item, alimento) : s;
+  });
+}
+
+/** "≈ mesmas calorias" (< 5 kcal) ou "diferença de +8 kcal" do substituto contra o item; nulo sem a kcal de um dos dois. */
+export function textoDaDiferencaDoSubstituto(item: ItemDieta, s: SubstitutoDieta): string | null {
+  return item.kcal == null || s.kcal == null ? null : textoDoResto({ resto: { nutriente: 'kcal', valor: s.kcal - item.kcal } });
 }
 
 /** O alimento pode entrar como substituto do item: ainda cabe e não é o próprio nem um que já está. */
@@ -89,7 +103,7 @@ export function podeSubstituir(item: ItemDieta, alimento: Alimento): boolean {
  */
 export function escalarSubstitutos(substitutos: SubstitutoDieta[] | undefined, antes: number | null, depois: number | null): SubstitutoDieta[] | undefined {
   if (!substitutos?.length || !antes || !depois || antes === depois) return substitutos;
-  return substitutos.map((s) => (s.quantidade ? { ...s, quantidade: arredondar((s.quantidade * depois) / antes, s.unidade) } : s));
+  return substitutos.map((s) => (s.quantidade ? comQuantidadeDoSubstituto(s, arredondar((s.quantidade * depois) / antes, s.unidade)) : s));
 }
 
 type QuantidadeESubstitutos = Pick<ItemDieta, 'quantidade' | 'unidade' | 'substitutos'>;
@@ -100,7 +114,7 @@ export interface EscalaEmCurso { base: QuantidadeESubstitutos; gravado: Quantida
 
 const mesmosSubstitutos = (a: SubstitutoDieta[] | undefined, b: SubstitutoDieta[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0)
-  && (a ?? []).every((s, i) => s.alimentoId === b![i].alimentoId && s.nome === b![i].nome && s.quantidade === b![i].quantidade && s.unidade === b![i].unidade);
+  && (a ?? []).every((s, i) => s.alimentoId === b![i].alimentoId && s.nome === b![i].nome && s.quantidade === b![i].quantidade && s.unidade === b![i].unidade && (s.kcal ?? null) === (b![i].kcal ?? null));
 
 /**
  * A quantidade do item mudou (tecla a tecla ou pela medida caseira): os substitutos de `novo` saem da base de quando a edição
@@ -119,7 +133,7 @@ export function escalarNaEdicao(emCurso: EscalaEmCurso | null, atual: ItemDieta,
   return [item, { base, gravado: retrato(item) }];
 }
 
-/** "Macarrão cozido · 120 g"; sem quantidade, "Macarrão cozido · —". */
-export const textoDoSubstituto = (s: SubstitutoDieta): string =>
-  `${s.nome.trim() || 'Alimento'} · ${s.quantidade ? `${numeroParaTela(s.quantidade)} ${s.unidade}` : SEM_DADO}`;
+/** "Macarrão cozido · 120 g"; sem quantidade, "Macarrão cozido · —". Com `comKcal` (aluno, modo que mostra kcal) e a kcal gravada: "· 154 kcal". */
+export const textoDoSubstituto = (s: SubstitutoDieta, comKcal = false): string =>
+  `${s.nome.trim() || 'Alimento'} · ${s.quantidade ? `${numeroParaTela(s.quantidade)} ${s.unidade}` : SEM_DADO}${comKcal && s.kcal != null ? ` · ${numeroParaTela(s.kcal, 0)} kcal` : ''}`;
 
