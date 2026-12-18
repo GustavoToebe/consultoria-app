@@ -1,7 +1,11 @@
 import type { Alimento, ItemDieta } from '../api/tipos';
 import { comQuantidadeDigitada, somar } from './dieta';
 import { comMedidaCaseira } from './medidaCaseira';
-import { calcularQuantidadeEquivalente, comQuantidadeDoSubstituto, equivalencia, type EscalaEmCurso, escalarNaEdicao, escalarSubstitutos, novoSubstituto, podeSubstituir, SUBSTITUTOS_MAXIMO, textoDoSubstituto } from './substitutos';
+import {
+  avisoDeParecido, calcularQuantidadeEquivalente, comNovosSubstitutos, comQuantidadeDoSubstituto, devolverSubstituto, equivalencia, type EscalaEmCurso, escalarNaEdicao,
+  escalarSubstitutos, impedimentoDoCandidato, novoSubstituto, rotuloDoAdicionarSubstitutos, SUBSTITUTOS_MAXIMO, textoDaSelecaoDeSubstitutos, textoDoSubstituto,
+  tituloDosSubstitutos, vagasDeSubstituto,
+} from './substitutos';
 
 /** Alimentos e números fictícios (por 100 g). */
 const alimento = (id: string, extra: Partial<Alimento> = {}): Alimento => ({
@@ -55,12 +59,63 @@ describe('substitutos', () => {
     expect(novoSubstituto(arroz, alimento('nada', { kcal: null, proteina: null, carboidrato: null, gordura: null })).quantidade).toBeNull();
   });
 
-  it('até 6, sem o próprio alimento nem repetido', () => {
+  it('até 6, sem o próprio alimento nem repetido: o impedimento de cada candidato da folha', () => {
     const cheio = { ...arroz, substitutos: Array.from({ length: SUBSTITUTOS_MAXIMO }, (_, n) => ({ alimentoId: `s${n}`, nome: 's', quantidade: 1, unidade: 'g' as const })) };
-    expect(podeSubstituir(arroz, alimento('arroz'))).toBe(false);
-    expect(podeSubstituir(cheio, alimento('novo'))).toBe(false);
-    expect(podeSubstituir({ ...arroz, substitutos: [{ alimentoId: 'm', nome: 'm', quantidade: 1, unidade: 'g' }] }, alimento('m'))).toBe(false);
-    expect(podeSubstituir(arroz, alimento('m'))).toBe(true);
+    expect(impedimentoDoCandidato(arroz, alimento('arroz'), false, 0)).toBe('atual');
+    expect(impedimentoDoCandidato(cheio, alimento('novo'), false, 0)).toBe('limite');
+    expect(impedimentoDoCandidato({ ...arroz, substitutos: [{ alimentoId: 'm', nome: 'm', quantidade: 1, unidade: 'g' }] }, alimento('m'), false, 0)).toBe('adicionado');
+    expect(impedimentoDoCandidato(arroz, alimento('m'), false, 0)).toBeNull();
+    // Com 4 já no item cabem 2: marcados 2, o terceiro fica no limite; o marcado sempre pode ser desmarcado.
+    const quatro = { ...arroz, substitutos: cheio.substitutos.slice(0, 4) };
+    expect(vagasDeSubstituto(quatro)).toBe(2);
+    expect(impedimentoDoCandidato(quatro, alimento('x'), false, 2)).toBe('limite');
+    expect(impedimentoDoCandidato(quatro, alimento('y'), true, 2)).toBeNull();
+    expect(vagasDeSubstituto(cheio)).toBe(0);
+    expect(vagasDeSubstituto(arroz)).toBe(6);
+  });
+
+  it('textos do bloco e da folha: título, contador e botão', () => {
+    expect(tituloDosSubstitutos(4)).toBe('Substitutos · 4 de 6');
+    expect(tituloDosSubstitutos(0)).toBe('Substitutos · 0 de 6');
+    expect(textoDaSelecaoDeSubstitutos(3, 5)).toBe('3 selecionados · cabem mais 2');
+    expect(textoDaSelecaoDeSubstitutos(1, 2)).toBe('1 selecionado · cabe mais 1');
+    expect(textoDaSelecaoDeSubstitutos(0, 6)).toBe('Nenhum selecionado · cabem mais 6');
+    expect(textoDaSelecaoDeSubstitutos(2, 2)).toBe('2 selecionados · Limite de 6 substitutos');
+    expect(rotuloDoAdicionarSubstitutos(3)).toBe('Adicionar 3 substitutos');
+    expect(rotuloDoAdicionarSubstitutos(1)).toBe('Adicionar 1 substituto');
+    expect(rotuloDoAdicionarSubstitutos(0)).toBe('Adicionar substitutos');
+  });
+
+  it('adicionar vários: na ordem da escolha, pelo Manter, sem o próprio nem repetido, até o limite', () => {
+    const ja = { alimentoId: 'm', nome: 'm', quantidade: 1, unidade: 'g' as const };
+    const item = { ...arroz, substitutos: [ja, ...Array.from({ length: 3 }, (_, n) => ({ ...ja, alimentoId: `s${n}` }))] };
+    const batata = alimento('batata', { kcal: 52, carboidrato: 12 });
+    const lista = comNovosSubstitutos(item, [batata, alimento('arroz'), alimento('m'), alimento('pao'), alimento('sobra')], 'carboidrato');
+    expect(lista.map((s) => s.alimentoId)).toEqual(['m', 's0', 's1', 's2', 'batata', 'pao']);
+    // A quantidade é a do Manter escolhido (28 g de carboidrato ÷ 12 por 100 g = 233 g → 235 g).
+    expect(lista[4]).toEqual(novoSubstituto(item, batata, 'carboidrato'));
+    expect(lista[4].quantidade).toBe(235);
+    // Sem Manter, Calorias.
+    expect(comNovosSubstitutos(arroz, [batata])[0]).toEqual(novoSubstituto(arroz, batata));
+  });
+
+  it('o Desfazer do remover devolve o substituto na posição de antes', () => {
+    const s = (id: string) => ({ alimentoId: id, nome: id, quantidade: 100, unidade: 'g' as const });
+    expect(devolverSubstituto([s('a'), s('c')], 1, s('b')).map((x) => x.alimentoId)).toEqual(['a', 'b', 'c']);
+    expect(devolverSubstituto([s('a')], 4, s('b')).map((x) => x.alimentoId)).toEqual(['a', 'b']);
+    expect(devolverSubstituto(Array.from({ length: SUBSTITUTOS_MAXIMO }, (_, n) => s(`x${n}`)), 0, s('b'))).toHaveLength(SUBSTITUTOS_MAXIMO);
+  });
+
+  it('parecido: o mesmo alimento ou o mesmo nome (sem acento, caixa nem pontuação) do item ou de outro substituto', () => {
+    const s = (id: string | null, nome: string) => ({ alimentoId: id, nome, quantidade: 100, unidade: 'g' as const });
+    const subs = [s('arroz', 'Outro nome'), s(null, 'ARROZ'), s('feijao', 'Feijão, cozido'), s(null, 'feijao  cozido'), s('batata', 'Batata')];
+    expect(avisoDeParecido(arroz, subs, 0)).toBe('Parecido com o alimento original');
+    expect(avisoDeParecido(arroz, subs, 1)).toBe('Parecido com o alimento original');
+    expect(avisoDeParecido(arroz, subs, 2)).toBe('Parecido com outro substituto');
+    expect(avisoDeParecido(arroz, subs, 3)).toBe('Parecido com outro substituto');
+    expect(avisoDeParecido(arroz, subs, 4)).toBeNull();
+    // O nome da biblioteca do item também conta (o item pode ter nome de exibição).
+    expect(avisoDeParecido({ ...arroz, nome: 'Arroz da casa', nomeBiblioteca: 'Batata' }, subs, 4)).toBe('Parecido com o alimento original');
   });
 
   it('mudar a quantidade do item leva os substitutos na mesma proporção', () => {

@@ -1,5 +1,6 @@
 import type { Alimento, ItemDieta, SubstitutoDieta, UnidadeAlimento } from '../api/tipos';
 import { numeroParaTela, SEM_DADO } from './formatos';
+import { semAcento } from './telas';
 import { arredondarNoPasso, calcularTroca, MANTER_PADRAO, textoDoResto, type Manter, type Troca } from './trocaPorEquivalencia';
 
 /**
@@ -100,10 +101,74 @@ export function textoDaDiferencaDoSubstituto(item: ItemDieta, s: SubstitutoDieta
   return item.kcal == null || s.kcal == null ? null : textoDoResto({ resto: { nutriente: 'kcal', valor: s.kcal - item.kcal } });
 }
 
-/** O alimento pode entrar como substituto do item: ainda cabe e não é o próprio nem um que já está. */
-export function podeSubstituir(item: ItemDieta, alimento: Alimento): boolean {
-  const lista = item.substitutos ?? [];
-  return lista.length < SUBSTITUTOS_MAXIMO && alimento.id !== item.alimentoId && !lista.some((s) => s.alimentoId === alimento.id);
+/** "Limite de 6 substitutos": no lugar do "Adicionar substituto" e na folha, quando não cabe mais. */
+export const LIMITE_DE_SUBSTITUTOS = `Limite de ${SUBSTITUTOS_MAXIMO} substitutos`;
+
+/** "Substitutos · 4 de 6". */
+export const tituloDosSubstitutos = (quantos: number): string => `Substitutos · ${quantos} de ${SUBSTITUTOS_MAXIMO}`;
+
+/** Quantos substitutos ainda cabem no item. */
+export const vagasDeSubstituto = (item: Pick<ItemDieta, 'substitutos'>): number => Math.max(0, SUBSTITUTOS_MAXIMO - (item.substitutos?.length ?? 0));
+
+/** Por que um candidato da folha "Adicionar substituto" não pode ser marcado: é o próprio alimento, já está, ou não cabe mais. */
+export type ImpedimentoDoCandidato = 'atual' | 'adicionado' | 'limite';
+export const TEXTO_DO_IMPEDIMENTO: Record<ImpedimentoDoCandidato, string> = {
+  atual: 'Alimento atual', adicionado: 'Já adicionado', limite: LIMITE_DE_SUBSTITUTOS,
+};
+
+/** `marcado`: o candidato já está na seleção (desmarcar sempre pode); `marcados`: quantos a seleção tem. */
+export function impedimentoDoCandidato(item: ItemDieta, alimento: Pick<Alimento, 'id'>, marcado: boolean, marcados: number): ImpedimentoDoCandidato | null {
+  if (alimento.id === item.alimentoId) return 'atual';
+  if ((item.substitutos ?? []).some((s) => s.alimentoId === alimento.id)) return 'adicionado';
+  return !marcado && marcados >= vagasDeSubstituto(item) ? 'limite' : null;
+}
+
+/** O contador do rodapé: "3 selecionados · cabem mais 2", "1 selecionado · cabe mais 1", "4 selecionados · Limite de 6 substitutos". */
+export function textoDaSelecaoDeSubstitutos(marcados: number, vagas: number): string {
+  const selecao = marcados === 0 ? 'Nenhum selecionado' : marcados === 1 ? '1 selecionado' : `${marcados} selecionados`;
+  const resto = vagas - marcados;
+  return `${selecao} · ${resto <= 0 ? LIMITE_DE_SUBSTITUTOS : resto === 1 ? 'cabe mais 1' : `cabem mais ${resto}`}`;
+}
+
+/** O botão principal da folha: "Adicionar 3 substitutos", "Adicionar 1 substituto"; sem seleção, "Adicionar substitutos". */
+export const rotuloDoAdicionarSubstitutos = (n: number): string =>
+  (n === 1 ? 'Adicionar 1 substituto' : n > 1 ? `Adicionar ${n} substitutos` : 'Adicionar substitutos');
+
+/**
+ * Os substitutos do item com os escolhidos no fim, na ordem da escolha, cada um com a quantidade do `manter` (`novoSubstituto`).
+ * Pula o próprio alimento e o que já está, e para no limite.
+ */
+export function comNovosSubstitutos(item: ItemDieta, alimentos: readonly Alimento[], manter: Manter = MANTER_PADRAO): SubstitutoDieta[] {
+  const lista = [...(item.substitutos ?? [])];
+  for (const a of alimentos) {
+    if (lista.length >= SUBSTITUTOS_MAXIMO) break;
+    if (a.id !== item.alimentoId && !lista.some((s) => s.alimentoId === a.id)) lista.push(novoSubstituto(item, a, manter));
+  }
+  return lista;
+}
+
+/** O "Desfazer" do remover: o substituto volta na posição de antes (ou no fim, se a lista encurtou); cheia, nada muda. */
+export function devolverSubstituto(lista: readonly SubstitutoDieta[], indice: number, s: SubstitutoDieta): SubstitutoDieta[] {
+  if (lista.length >= SUBSTITUTOS_MAXIMO) return [...lista];
+  const nova = [...lista];
+  nova.splice(Math.min(Math.max(0, indice), nova.length), 0, s);
+  return nova;
+}
+
+/** Sem acento, caixa, pontuação nem espaço repetido: "Arroz, branco  cozido" e "arroz branco cozido" são o mesmo nome. */
+const chaveDoNome = (nome: string | null | undefined): string => semAcento(nome ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Aviso âmbar da linha do substituto: o mesmo alimento (ou o mesmo nome) do item, "Parecido com o alimento original"; senão o
+ * mesmo de outro substituto, "Parecido com outro substituto". Nulo quando não se parece com nenhum.
+ */
+export function avisoDeParecido(item: ItemDieta, substitutos: readonly SubstitutoDieta[], indice: number): string | null {
+  const s = substitutos[indice];
+  if (!s) return null;
+  const chave = chaveDoNome(s.nome);
+  const mesmo = (id: string | null | undefined, nome: string | null | undefined) => (!!s.alimentoId && s.alimentoId === id) || (!!chave && chave === chaveDoNome(nome));
+  if (mesmo(item.alimentoId, item.nome) || (!!item.nomeBiblioteca && chave === chaveDoNome(item.nomeBiblioteca))) return 'Parecido com o alimento original';
+  return substitutos.some((o, j) => j !== indice && mesmo(o.alimentoId, o.nome)) ? 'Parecido com outro substituto' : null;
 }
 
 /**

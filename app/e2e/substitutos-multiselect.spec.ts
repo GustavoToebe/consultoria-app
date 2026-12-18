@@ -1,0 +1,267 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+
+import type { Alimento, ConteudoDieta, ItemDieta, PlanoDetalhe, SubstitutoDieta } from '../src/api/tipos';
+import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } from './api-falsa';
+import { RESOLUCOES } from './sem-faixa-vazia/base';
+
+/**
+ * Substitutos do item da dieta (pedido do Gustavo, 18/12; `docs/planos/substitutos-multiselect-18-12.md`): o bloco
+ * "Substitutos · N de 6" em colunas alinhadas (nome com o selo, quantidade com o "g", kcal com o que sobra, P/C/G e ✕), o
+ * aviso âmbar de parecido, arrastar para reordenar, remover com Desfazer, "Adicionar substituto" na largura das linhas ou
+ * "Limite de 6 substitutos"; e a folha "Adicionar substituto" com seleção múltipla. Só dados fictícios.
+ */
+const PLANO_ID = 'p0000000-0000-4000-8000-0000000000d1';
+const ALUNO_ID = 'a0000000-0000-4000-8000-0000000000d2';
+const TACO = 'TACO 4ª ed. (2011), NEPA/UNICAMP';
+
+const alimento = (n: number, nome: string, kcal: number, p: number, c: number, g: number, extra: Partial<Alimento> = {}): Alimento =>
+  ({ id: `f0000000-0000-4000-8000-0000000003${String(n).padStart(2, '0')}`, nome, baseQuantidade: 100, baseUnidade: 'g', kcal, proteina: p, carboidrato: c, gordura: g, gramasPorUnidade: null, fonte: null, origem: 'MANUAL', fatorCorrecao: null, fatorCoccao: null, grupo: 'Cereais e derivados', ...extra });
+const ARROZ = alimento(1, 'Arroz fictício cozido', 128, 2.5, 28, 0.2, { fonte: TACO, origem: 'CATALOGO' });
+const FEIJAO = alimento(2, 'Feijão fictício', 76, 4.8, 13.6, 0.5);
+const NOME_LONGO = 'Macarrão fictício integral cozido sem sal com azeite e ervas finas da casa';
+const MACARRAO = alimento(3, NOME_LONGO, 124, 4.5, 26, 0.6, { fonte: TACO, origem: 'CATALOGO' });
+const CANDIDATOS = ['Batata fictícia', 'Mandioca fictícia', 'Cuscuz fictício', 'Inhame fictício', 'Aipim fictício', 'Polenta fictícia']
+  .map((nome, i) => alimento(10 + i, nome, 80 + i * 10, 2, 18 + i, 0.3));
+const BIBLIOTECA = [ARROZ, FEIJAO, MACARRAO, ...CANDIDATOS];
+
+const sub = (a: Alimento, quantidade: number, kcal: number): SubstitutoDieta =>
+  ({ alimentoId: a.id, nome: a.nome, quantidade, unidade: 'g', kcal, proteina: 7.2, carboidrato: 20.4, gordura: 0.8 });
+const item = (substitutos: SubstitutoDieta[]): ItemDieta =>
+  ({ uid: 'arroz', alimentoId: ARROZ.id, nome: ARROZ.nome, quantidade: 150, unidade: 'g', kcal: 192, proteina: 3.8, carboidrato: 42, gordura: 0.3, manual: false, substitutos });
+const DOIS = [sub(FEIJAO, 255, 194), sub(MACARRAO, 155, 192)];
+
+const detalhe = (substitutos: SubstitutoDieta[]): PlanoDetalhe<ConteudoDieta> => ({
+  plano: {
+    id: PLANO_ID, alunoId: ALUNO_ID, pastaId: null, titulo: 'Dieta fictícia', inicio: '2026-12-01', fim: '2026-12-31', ativo: true,
+    versaoPublicada: 1, publicadoEm: '2026-12-01T12:00:00Z', rascunhoAlteradoDepoisDePublicar: false, versao: 1,
+  },
+  rascunho: {
+    objetivo: null, dataInicio: null, profissional: null, orientacoes: [], observacoes: null, aguaLitros: null, variacoes: [], suplementacao: [], ergogenicos: null,
+    refeicoes: [{ uid: 'almoco', nome: 'Almoço', horario: '12:00', observacao: null, modoDePreparo: null, opcoes: [{ uid: 'aa', rotulo: 'A', itens: [item(substitutos)] }] }],
+  },
+  versoes: [{ id: 'v0000000-0000-4000-8000-0000000000d6', numero: 1, publicadoEm: '2026-12-01T12:00:00Z' }],
+});
+
+async function abrir(page: Page, largura: number, substitutos: SubstitutoDieta[] = DOIS, altura = 1000) {
+  await page.setViewportSize({ width: largura, height: altura });
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR', 'DIETA_PUBLICAR'] })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /alimentos': { corpo: BIBLIOTECA },
+    'GET /alimentos/fatores': { corpo: [] },
+    'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
+    [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
+    [`GET /planos-dieta/${PLANO_ID}`]: { corpo: detalhe(substitutos) },
+  });
+  await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
+  const linha = page.getByRole('button', { name: new RegExp(`^${ARROZ.nome}, quantidade`) });
+  await expect(linha).toBeVisible();
+  const fechada = page.getByRole('button', { name: '12:00 · Almoço, fechado' });
+  if (await fechada.count()) await fechada.click();
+  await linha.click();
+  await expect(linha).toHaveAttribute('aria-expanded', 'true');
+  return { ...api, aberto: page.getByRole('region', { name: `Editando ${ARROZ.nome}` }) };
+}
+
+const caixa = async (l: Locator) => (await l.boundingBox())!;
+const nomesNaOrdem = async (aberto: Locator) => aberto.getByTestId('linha-do-substituto').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
+const semRolagemHorizontal = async (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+for (const largura of [1920, 1280, 390, 360]) {
+  test(`${largura}: colunas alinhadas com nome curto e longo, mesma altura, selo, título e "Adicionar" na largura das linhas`, async ({ page }) => {
+    const { aberto, naoTratadas, errosDaPagina } = await abrir(page, largura);
+    await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
+    const linhas = aberto.getByTestId('linha-do-substituto');
+    await expect(linhas).toHaveCount(2);
+    const [curta, longa] = [linhas.nth(0), linhas.nth(1)];
+    for (const coluna of ['quantidade-do-substituto', 'kcal-do-substituto']) {
+      const [a, b] = [await caixa(curta.getByTestId(coluna)), await caixa(longa.getByTestId(coluna))];
+      expect(Math.abs(a.x - b.x), `${coluna} na mesma borda`).toBeLessThan(1);
+      expect(Math.abs(a.width - b.width), `${coluna} com a mesma largura`).toBeLessThan(1);
+    }
+    expect(Math.abs((await caixa(curta)).height - (await caixa(longa)).height), 'mesma altura').toBeLessThan(1);
+    // O nome longo quebra (até 2 linhas) sem empurrar a quantidade: o nome termina antes do campo.
+    const nomeLongo = await caixa(longa.getByTestId('nome-do-substituto'));
+    expect(nomeLongo.height).toBeGreaterThan(30);
+    expect(nomeLongo.height).toBeLessThanOrEqual(44);
+    // A quantidade com o "g" dentro, e o selo da origem ao lado do nome.
+    await expect(curta.getByRole('textbox', { name: `Quantidade de ${FEIJAO.nome} (g)` })).toHaveValue('255');
+    await expect(curta.getByText('Consultoria', { exact: true })).toBeVisible();
+    await expect(longa.getByText('TACO', { exact: true })).toBeVisible();
+    await expect(curta.getByText(/^194 kcal/)).toBeVisible();
+    await expect(longa.getByText('≈ mesmas calorias').first()).toBeVisible();
+    const adicionar = await caixa(aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }));
+    const lista = await caixa(aberto.getByTestId('linhas-dos-substitutos'));
+    expect(Math.abs(adicionar.x - lista.x)).toBeLessThan(1);
+    expect(Math.abs(adicionar.width - lista.width)).toBeLessThan(1);
+    expect(await semRolagemHorizontal(page)).toBeLessThanOrEqual(0);
+    // No PC (a partir de 1280) cada substituto é uma linha só: nome, quantidade, kcal, P/C/G e ✕ no mesmo centro vertical.
+    if (largura >= 1280) {
+      const centro = async (l: Locator) => { const c = await caixa(l); return c.y + c.height / 2; };
+      const meio = await centro(curta.getByTestId('quantidade-do-substituto'));
+      for (const l of [curta.getByTestId('nome-do-substituto'), curta.getByTestId('kcal-do-substituto'), curta.getByTestId('macros-do-substituto'), curta.getByRole('button', { name: `Tirar o substituto ${FEIJAO.nome}` })]) {
+        expect(Math.abs((await centro(l)) - meio)).toBeLessThan(4);
+      }
+    }
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('selecionar 3 e adicionar: caixas, contador, já adicionado e atual desabilitados, ordem "Mais parecido", Manter', async ({ page }) => {
+  const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920);
+  await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+  const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
+  await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
+  await expect(folha.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Mais parecido com o atual' })).toBeChecked();
+  await expect(folha.getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Calorias', exact: true })).toBeChecked();
+  await expect(folha.getByText('Substitutos de:')).toBeVisible();
+  // O próprio alimento e os já adicionados aparecem, desabilitados e com o motivo.
+  const opcao = (nome: string) => folha.getByRole('option', { name: new RegExp(`^${nome},`) });
+  await expect(opcao(ARROZ.nome)).toHaveAttribute('aria-disabled', 'true');
+  await expect(opcao(ARROZ.nome).getByText('Alimento atual')).toBeVisible();
+  await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-disabled', 'true');
+  await expect(opcao(FEIJAO.nome).getByText('Já adicionado')).toBeVisible();
+  await opcao(FEIJAO.nome).click({ force: true });
+  await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-selected', 'false');
+
+  const status = folha.getByRole('status').filter({ hasText: 'selecionado' });
+  await expect(status).toHaveText('Nenhum selecionado · cabem mais 4');
+  const botao = folha.getByRole('button', { name: /^Adicionar (substitutos|\d+ substitutos?)$/ });
+  await expect(botao).toBeDisabled();
+  const [b, m, c] = CANDIDATOS;
+  for (const a of [m, b, c]) await opcao(a.nome).click();
+  await expect(opcao(b.nome)).toHaveAttribute('aria-selected', 'true');
+  await expect(status).toHaveText('3 selecionados · cabe mais 1');
+  await expect(folha.getByRole('button', { name: 'Adicionar 3 substitutos' })).toBeEnabled();
+  // Tocar de novo desmarca.
+  await opcao(c.nome).click();
+  await expect(status).toHaveText('2 selecionados · cabem mais 2');
+  await opcao(c.nome).click();
+  // O rodapé fica à vista sem rolar.
+  const rodape = await caixa(folha.getByRole('button', { name: 'Adicionar 3 substitutos' }));
+  expect(rodape.y + rodape.height).toBeLessThanOrEqual(1000);
+  await folha.getByRole('button', { name: 'Adicionar 3 substitutos' }).click();
+  await expect(folha).toHaveCount(0);
+  await expect(aberto.getByText('Substitutos · 5 de 6', { exact: true })).toBeVisible();
+  // Na ordem da escolha, depois dos que já estavam, cada um com a quantidade pelas calorias (192 kcal ÷ kcal por 100 g, passo de 5 g).
+  expect(await nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, NOME_LONGO, m.nome, b.nome, c.nome]);
+  await expect(aberto.getByRole('textbox', { name: `Quantidade de ${b.nome} (g)` })).toHaveValue('240');
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('limite de 6: na folha as caixas restantes ficam desabilitadas; no bloco, "Limite de 6 substitutos" no lugar do botão', async ({ page }) => {
+  const quatro = [...DOIS, sub(CANDIDATOS[4], 200, 190), sub(CANDIDATOS[5], 180, 189)];
+  const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920, quatro);
+  await expect(aberto.getByText('Substitutos · 4 de 6', { exact: true })).toBeVisible();
+  await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+  const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
+  await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
+  const opcao = (nome: string) => folha.getByRole('option', { name: new RegExp(`^${nome},`) });
+  await opcao(CANDIDATOS[0].nome).click();
+  await opcao(CANDIDATOS[1].nome).click();
+  await expect(folha.getByRole('status').filter({ hasText: 'selecionado' })).toHaveText('2 selecionados · Limite de 6 substitutos');
+  await expect(opcao(CANDIDATOS[2].nome)).toHaveAttribute('aria-disabled', 'true');
+  await expect(opcao(CANDIDATOS[2].nome)).toHaveAccessibleName(/limite de 6 substitutos$/);
+  await expect(opcao(CANDIDATOS[2].nome).getByTestId('caixa-desabilitada')).toBeVisible();
+  // Desmarcar continua podendo.
+  await expect(opcao(CANDIDATOS[1].nome)).not.toHaveAttribute('aria-disabled', 'true');
+  await folha.getByRole('button', { name: 'Adicionar 2 substitutos' }).click();
+  await expect(aberto.getByText('Substitutos · 6 de 6', { exact: true })).toBeVisible();
+  await expect(aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` })).toHaveCount(0);
+  const limite = aberto.getByTestId('limite-de-substitutos');
+  await expect(limite).toHaveText('Limite de 6 substitutos');
+  const [l, lista] = [await caixa(limite), await caixa(aberto.getByTestId('linhas-dos-substitutos'))];
+  expect(Math.abs(l.width - lista.width)).toBeLessThan(1);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('aviso âmbar de parecido: com o alimento original e com outro substituto', async ({ page }) => {
+  const parecidos = [...DOIS, { alimentoId: null, nome: 'arroz FICTICIO, cozido', quantidade: 150, unidade: 'g' as const }, { alimentoId: null, nome: 'Feijao  ficticio', quantidade: 100, unidade: 'g' as const }];
+  const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920, parecidos);
+  const linhas = aberto.getByTestId('linha-do-substituto');
+  await expect(linhas.nth(2).getByRole('note')).toHaveText('Parecido com o alimento original');
+  await expect(linhas.nth(3).getByRole('note')).toHaveText('Parecido com outro substituto');
+  await expect(linhas.nth(0).getByRole('note')).toHaveText('Parecido com outro substituto');
+  await expect(linhas.nth(1).getByRole('note')).toHaveCount(0);
+  // Com o aviso a linha continua com a mesma altura (o nome fica em 1 linha).
+  expect(Math.abs((await caixa(linhas.nth(1))).height - (await caixa(linhas.nth(2))).height)).toBeLessThan(1);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('reordenar: arrastando pela alça (com Desfazer) e pelo "Mover para baixo" da alça', async ({ page }) => {
+  const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920, [...DOIS, sub(CANDIDATOS[0], 240, 192)]);
+  expect(await nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, NOME_LONGO, CANDIDATOS[0].nome]);
+  const alcas = aberto.getByTestId('alca-do-substituto');
+  await aberto.getByTestId('linha-do-substituto').nth(2).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  const de = await caixa(alcas.nth(0));
+  const alvo = await caixa(aberto.getByTestId('linha-do-substituto').nth(2));
+  await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2);
+  await page.mouse.down();
+  for (let k = 1; k <= 10; k += 1) await page.mouse.move(de.x + de.width / 2, de.y + de.height / 2 + ((alvo.y + alvo.height - 4 - de.y - de.height / 2) * k) / 10);
+  await page.mouse.up();
+  await expect.poll(() => nomesNaOrdem(aberto)).toEqual([NOME_LONGO, CANDIDATOS[0].nome, FEIJAO.nome]);
+  // Soltar não abre o "Mover".
+  await expect(page.getByRole('dialog', { name: FEIJAO.nome })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, NOME_LONGO, CANDIDATOS[0].nome]);
+  // Sem arrastar: tocar na alça abre "Mover para cima/baixo".
+  await aberto.getByRole('button', { name: `Mover ${FEIJAO.nome}` }).click();
+  const menu = page.getByRole('dialog', { name: FEIJAO.nome });
+  await expect(menu.getByRole('button', { name: /Mover para cima/ })).toHaveCount(0);
+  await menu.getByRole('button', { name: /Mover para baixo/ }).click();
+  await expect.poll(() => nomesNaOrdem(aberto)).toEqual([NOME_LONGO, FEIJAO.nome, CANDIDATOS[0].nome]);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('remover sem confirmação, com Desfazer no aviso (volta na mesma posição, com o que mudou depois)', async ({ page }) => {
+  const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920, [...DOIS, sub(CANDIDATOS[0], 240, 192)]);
+  await aberto.getByRole('button', { name: `Tirar o substituto ${NOME_LONGO}` }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByText(`“${NOME_LONGO}” removido dos substitutos.`)).toBeVisible();
+  expect(await nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, CANDIDATOS[0].nome]);
+  await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
+  // Uma mudança no meio não se perde com o Desfazer.
+  const feijao = aberto.getByRole('textbox', { name: `Quantidade de ${FEIJAO.nome} (g)` });
+  await feijao.fill('300');
+  await feijao.blur();
+  await page.getByRole('button', { name: 'Desfazer', exact: true }).click();
+  await expect.poll(() => nomesNaOrdem(aberto)).toEqual([FEIJAO.nome, NOME_LONGO, CANDIDATOS[0].nome]);
+  await expect(feijao).toHaveValue('300');
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
+// Teste-guarda: sem rolagem horizontal na página nem na folha, e o rodapé da folha à vista, nas larguras do PC e do celular.
+const LARGURAS = [...RESOLUCOES.map((r) => ({ largura: r.largura, altura: r.altura })), { largura: 360, altura: 780 }, { largura: 390, altura: 844 }, { largura: 430, altura: 932 }];
+for (const { largura, altura } of LARGURAS) {
+  test(`guarda ${largura}×${altura}: bloco e folha sem rolagem horizontal, rodapé à vista`, async ({ page }) => {
+    const { aberto, naoTratadas, errosDaPagina } = await abrir(page, largura, DOIS, altura);
+    await expect(aberto.getByTestId('linha-do-substituto')).toHaveCount(2);
+    expect(await semRolagemHorizontal(page), `página em ${largura}`).toBeLessThanOrEqual(0);
+    const lista = await caixa(aberto.getByTestId('linhas-dos-substitutos'));
+    console.log(`largura-da-lista ${largura}: ${Math.round(lista.width)} px, ${await aberto.getByTestId('macros-do-substituto').count() ? 'uma linha' : 'duas linhas'}`);
+    for (const l of await aberto.getByTestId('linha-do-substituto').all()) {
+      const c = await caixa(l);
+      expect(c.x + c.width, 'a linha cabe na lista').toBeLessThanOrEqual(lista.x + lista.width + 1);
+    }
+    await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+    const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
+    await folha.getByRole('option', { name: new RegExp(`^${CANDIDATOS[0].nome},`) }).click();
+    const adicionar = folha.getByRole('button', { name: 'Adicionar 1 substituto' });
+    await expect(adicionar).toBeVisible();
+    const b = await caixa(adicionar);
+    expect(b.y + b.height, `rodapé à vista em ${largura}`).toBeLessThanOrEqual(altura);
+    expect(await folha.evaluate((el) => el.scrollWidth - el.clientWidth), `folha em ${largura}`).toBeLessThanOrEqual(0);
+    expect(await semRolagemHorizontal(page), `página com a folha em ${largura}`).toBeLessThanOrEqual(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
