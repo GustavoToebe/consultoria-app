@@ -46,5 +46,7 @@ export const ROTAS_DA_FICHA: RotaDoPainel[] = [
   aba('Ficha · Evolução (14 avaliações físicas)', 'evolucao', comAvaliacoes(14), 'Evolução por medida'),
   aba('Ficha · Contratos', 'contratos', apiDaFichaComContratos(), 'Contrato trimestral'),
   aba('Ficha · Acompanhamento (sem treino na semana)', 'acompanhamento', apiDaFichaSemTreinoNaSemana(), 'Nenhum recorde nos últimos 7 dias.'),
+  // Aluno com a marcação de alimentos desligada (18/12): o cartão "Adesão da dieta" diz "Não usa marcação", nunca 0%.
+  aba('Ficha · Acompanhamento (não usa marcação)', 'acompanhamento', { ...apiDaFicha(), [`GET /alunos/${ID_DA_FICHA}/marcacoes-da-dieta`]: { corpo: { ativa: false, dias: [] } } }, 'Não usa marcação'),
   ...ABAS_SEM_DADOS.map(([rotulo, valor, pronta]) => aba(`Ficha sem dados · ${rotulo}`, valor, apiDaFichaSemDados(), pronta)),
 ];

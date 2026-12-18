@@ -18,6 +18,7 @@ import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
+import { CartaoAdesaoDaDieta } from '../../../treinador/CartaoAdesaoDaDieta';
 import { CartaoRecordesDaSemana } from '../../../treinador/CartaoRecordesDaSemana';
 import { AvisoDoInativar, useResumoDoInativar } from '../../../treinador/financeiro/AvisoDoInativar';
 import { FolhaDeEncerrar } from '../../../treinador/financeiro/FolhaDeEncerrar';
@@ -226,7 +227,12 @@ export default function FichaAluno() {
         return <CartaoPastas key={`${a.id}:${pedidoDePasta.vez}`} pastaInicialId={pedidoDePasta.id} alunoId={a.id} alunoNome={a.nome} diasAtualizacao={cicloDoAluno(a.diasAtualizacao, padrao)}
           geracao={geracaoPastas} aoMudar={mudouPastas} aoGravarPeso={() => setGeracaoPeso((g) => g + 1)} acompanhamento={acompanhamento} />;
       case 'frequencia': return <CartaoFrequencia alunoId={a.id} acompanhamento={acompanhamento} comMobilidade={mostraMobilidade(contexto)} esticar={esticar ?? true} />;
-      case 'agua': return <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
+      // Adesão da dieta (18/12) logo abaixo da Água: nas pilhas, junto dela (como o progresso); na linha das contagens (`esticar`
+      // indefinido) ela vem depois da linha, para a Frequência não esticar até a altura das duas.
+      case 'agua':
+        return esticar !== undefined && pode('DIETA_LER') ? (
+          <View style={[estilos.blocoDoProgresso, esticar ? estilos.esticar : null]}><CartaoAgua alunoId={a.id} comDieta esticar={false} /><CartaoAdesaoDaDieta alunoId={a.id} esticar={esticar} /></View>
+        ) : <CartaoAgua alunoId={a.id} comDieta={pode('DIETA_LER')} esticar={esticar ?? true} />;
       // Retorno ao aluno (Engajamento 0.5): treinos concluídos com o "Visto" e os recordes da semana.
       case 'treinosConcluidos': return <CartaoTreinosConcluidos alunoId={a.id} esticar={esticar} />;
       case 'recordesDaSemana': return <CartaoRecordesDaSemana alunoId={a.id} esticar={esticar} />;
@@ -303,6 +309,7 @@ export default function FichaAluno() {
             })}
           </View>
         ) : null}
+        {contagens.includes('agua') && pode('DIETA_LER') ? <CartaoAdesaoDaDieta alunoId={a.id} esticar={false} /> : null}
         {lista.filter((b) => !CONTAGENS.includes(b)).map((b) => <Fragment key={b}>{bloco(b, a)}</Fragment>)}
       </>
     );
