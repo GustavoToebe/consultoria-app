@@ -1,6 +1,6 @@
 import { BotaoProximoDoExercicio, TituloDoExercicio } from '../../aluno/TituloDoExercicio';
 import { ArrowLeft, ArrowRight, Eye, FileDown, List, Play } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
@@ -62,6 +62,8 @@ import { AreaDaTelaContexto } from '../../ui/useAreaDaTela';
 import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
+import { placasDoAlunoParaTreinador } from '../../api/rotas';
+import type { PlacasDoExercicio } from '../../api/tipos';
 
 /** Texto exato da D4 do plano `ver-como-aluno`. */
 export const TEXTO_DA_PREVIA = 'Prévia: é assim que o aluno vê. Nada é registrado aqui.';
@@ -120,8 +122,21 @@ export function FolhaVerComoAluno({ previa, aoFechar }: { previa: PreviaDoPlano;
   // "Agora" da versão simulada: fixo enquanto a folha está aberta.
   const [agora] = useState(() => new Date());
   return previa.tipo === 'treino'
-    ? <PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} />
+    ? <ComPlacasDoAluno alunoId={previa.estado.plano.alunoId ?? null}><PreviaDoTreino estado={previa.estado} abrirEm={previa.abrirEm ?? 'semana'} agora={agora} aoFechar={aoFechar} /></ComPlacasDoAluno>
     : <PreviaDaDieta estado={previa.refeicao ? planoDaRefeicao(previa.estado) : previa.estado} refeicao={previa.refeicao ?? false} agora={agora} aoFechar={aoFechar} />;
+}
+
+/** Exercício → escolha kg ⇄ placas do aluno dono do plano (vazio no modelo ou sem permissão: tudo em kg). */
+const PlacasDaPrevia = createContext<ReadonlyMap<string, PlacasDoExercicio>>(new Map());
+
+/**
+ * Lê (só GET, `REGISTRO_LER`) o que o aluno escolheu, para a prévia mostrar o exercício em placas como ele o vê. Falha ou sem
+ * permissão: segue em kg, sem aviso (a prévia nunca grava nada).
+ */
+function ComPlacasDoAluno({ alunoId, children }: { alunoId: string | null; children: ReactNode }) {
+  const { dados } = useCarregar(alunoId ? `previa-placas:${alunoId}` : null, () => placasDoAlunoParaTreinador(alunoId!));
+  const mapa = useMemo(() => new Map((dados ?? []).map((p) => [p.exercicioId, p])), [dados]);
+  return <PlacasDaPrevia.Provider value={mapa}>{children}</PlacasDaPrevia.Provider>;
 }
 
 /** A folha com a faixa da D4, a unidade em kg (D17), o modo prévia e a área de celular. `rodape`: a barra fixa da tela. */
@@ -385,6 +400,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
   const [cargasDoDia, setCargasDoDia] = useState<Record<string, number | null>>({});
   const { retornoHabilitado } = useSessao();
   const e = sessao.exercicios[posicao]!;
+  const escolhaDePlacas = useContext(PlacasDaPrevia).get(e.exercicioId ?? '') ?? null;
   const noGrupo = posicaoNoGrupo(sessao, posicao, config.metodologia);
   // O descanso do plano: o do grupo (depois da volta) ou o da série a fazer, como na tela do aluno (na prévia nada está
   // feito, então a série a fazer é a primeira), senão o da primeira série que tiver.
@@ -395,6 +411,7 @@ function ExercicioDaPrevia({ sessao, posicao, data, versaoId, config }: {
     <ExercicioAluno
       key={e.uid}
       previa
+      placasDaPrevia={escolhaDePlacas}
       notaNaPrevia={retornoHabilitado}
       acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
       acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={null} ultima={null} cardio={ehExercicioDeCardio(e)} />}

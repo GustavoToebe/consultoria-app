@@ -991,6 +991,13 @@ describe('carga de trabalho de hoje minimizada com registro anterior (pedido de 
     return juntar(t.arvore.toJSON());
   };
 
+  it('a linha minimizada tem o botão visível "Alterar" e tocar nela abre o stepper direto', async () => {
+    const t = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true });
+    expect(textosDe(t)).toContain('Alterar');
+    await Renderer.act(async () => t.linhaMinimizada()!.props.onPress());
+    expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em quilos' && typeof x.props.onChangeText === 'function').length).toBeGreaterThan(0);
+  });
+
   it('com registro anterior abre numa linha só, com o valor da última vez, e o botão diz o valor e expande', async () => {
     const t = await montar(treino(ws('w'), backOff('b1')), null, ULTIMA, undefined, { minimizada: true });
     const linha = t.linhaMinimizada()!;
@@ -1085,14 +1092,50 @@ describe('Placas (máquina sem o peso escrito): o ✓ grava placas × peso em kg
     expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 35, placas: 7, pesoDaPlacaKg: 5, concluida: true });
   });
 
+  /** Só os textos da tela numa string (o número vai num Text aninhado, em mono). */
+  const plano = (t: { arvore: { toJSON: () => unknown } }): string => {
+    const folhas: string[] = [];
+    const visita = (n: unknown): void => { if (typeof n === 'string') folhas.push(n); else if (n && typeof n === 'object') ((n as { children?: unknown[] }).children ?? []).forEach(visita); };
+    visita(t.arvore.toJSON());
+    return folhas.join('');
+  };
+
   it('sem peso informado: aviso da primeira vez com "Informar peso da placa"; a conta usa 5 kg', async () => {
     mockPlacas = { emPlacas: true, pesoDaPlacaKg: null };
     const t = await montar(treino(ws('w')));
-    expect(texto(t)).toContain('O progresso compara a mesma máquina.');
+    // Hotfix de 18/12: o aviso mora no cartão da carga de trabalho (linha neutra + botão), não mais na lista de séries.
+    expect(plano(t)).toContain('placa sem peso informado: conta como 5 kg');
+    expect(plano(t)).not.toContain('O progresso compara a mesma máquina.');
     expect(t.arvore.root.findAll((x) => x.props.accessibilityLabel === 'Informar o peso da placa de Remada').length).toBeGreaterThan(0);
     await t.digitarReps(1, '6');
     await t.marcar(1);
     expect(t.controle.gravacoes.at(-1)?.dados).toMatchObject({ carga: 40, placas: 8, pesoDaPlacaKg: 5 });
+  });
+
+  it('sem cartão da carga de trabalho (carga fixa), o aviso do peso segue na lista de séries', async () => {
+    mockPlacas = { emPlacas: true, pesoDaPlacaKg: null };
+    const fixa = serieDeTeste('f', { tipo: 'WORKING', repsMin: 3, repsMax: 6, carga: { modo: 'CARGA_FIXA', valorKg: 40 } });
+    const t = await montar(treino(fixa));
+    expect(plano(t)).toContain('O progresso compara a mesma máquina.');
+    expect(plano(t)).not.toContain('placa sem peso informado: conta como 5 kg');
+  });
+
+  it('"Ver como o aluno": com a escolha do aluno em placas a prévia mostra placas, sem o seletor kg | Placas', async () => {
+    const ex = treino(ws('s1'), backOff('s2', 80));
+    let arvore!: Arvore;
+    await Renderer.act(async () => {
+      arvore = Renderer.create(
+        <ExercicioAluno previa placasDaPrevia={{ emPlacas: true, pesoDaPlacaKg: 5 }} exercicio={ex} data={DATA} cargaDoDia={50} ultima={null}
+          registroDe={() => undefined} config={CONFIG} aoMudarCargaDoDia={() => undefined} aoRegistrar={() => undefined}
+          chaveDaExecucao={(uid) => `v1|${uid}|${DATA}`} />,
+      );
+    });
+    const folhas: string[] = [];
+    const visita = (n: unknown): void => { if (typeof n === 'string') folhas.push(n); else if (n && typeof n === 'object') ((n as { children?: unknown[] }).children ?? []).forEach(visita); };
+    visita(arvore.toJSON());
+    expect(folhas.join('')).toContain('10');
+    expect(arvore.root.findAll((x) => x.props.accessibilityLabel === 'Carga de trabalho de hoje, em placas').length).toBeGreaterThan(0);
+    expect(arvore.root.findAll((x) => x.props.accessibilityLabel === 'Modo Placas').length).toBe(0);
   });
 
   it('trocar para kg pede a mudança; a série já feita em placas continua mostrando as placas', async () => {

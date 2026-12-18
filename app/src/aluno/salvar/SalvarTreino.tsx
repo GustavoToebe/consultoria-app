@@ -16,7 +16,7 @@ import { papelDe } from '../../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
 import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
 import {
-  camposDoInicio, inicioDosCampos, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
+  camposDoInicio, horasDasSeries, inicioDosCampos, inicioEDuracaoIniciais, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
 } from '../../dominio/salvarTreino';
 import { perguntaDasPreenchidas, preenchidasSemMarcar, type SeriePreenchida } from '../../dominio/salvarTreinoPreenchidasSemMarcar';
 import { nomeComDia } from '../../dominio/semana';
@@ -104,9 +104,9 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   // Estado montado uma vez: o rascunho em memória, senão o que já estava no registro (treino reaberto) e o início deste aparelho.
   const { form, mudar: mudarForm } = useRascunhoDoSalvar(chave, () => {
     const anterior = aluno.sessaoConcluidaDe(versaoId, sessao.uid, data);
-    const inicio = anterior?.inicioEm ?? aluno.inicioDoTreino(versaoId, sessao.uid, data);
-    const campos = camposDoInicio(inicio, data);
-    const conhecido = campos.hora !== '' ? inicio : null;
+    // Sem cronômetro a duração é a estimada pelas horas das séries (18/12); com ele, ou reaberto, agora menos o início.
+    const ini = inicioEDuracaoIniciais({ reaberto: !!anterior, inicioGuardado: anterior?.inicioEm ?? aluno.inicioDoTreino(versaoId, sessao.uid, data), horasIso: horasDasSeries(sessao, registroDe), agora: new Date() });
+    const campos = camposDoInicio(ini.inicio, data);
     return {
       nome: anterior?.nome ?? sessao.nome,
       comentario: anterior?.comentario ?? '',
@@ -114,12 +114,19 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
       resultado: sugestaoDoResultado(contagem.total, contagem.feitas),
       diaDoInicio: campos.dia,
       horaDoInicio: campos.hora,
-      minutos: campoDaDuracao(duracaoDoTreino(conhecido, new Date())),
+      minutos: campos.hora !== '' ? campoDaDuracao(ini.segundos) : '',
       midias: [],
       manteveDuracao: false,
     };
   });
   const [inicioConhecido] = useState(form.horaDoInicio !== '');
+  // "≈ 52 min": a duração veio dos horários das séries e o aluno não a mexeu (mexeu = vale o que digitou).
+  const [minutosEstimados] = useState(() => {
+    if (aluno.sessaoConcluidaDe(versaoId, sessao.uid, data)) return null;
+    const e = inicioEDuracaoIniciais({ reaberto: false, inicioGuardado: aluno.inicioDoTreino(versaoId, sessao.uid, data), horasIso: horasDasSeries(sessao, registroDe), agora: new Date() });
+    return e.estimada ? campoDaDuracao(e.segundos) : null;
+  });
+  const duracaoEstimada = minutosEstimados !== null && form.minutos === minutosEstimados;
   const [erros, setErros] = useState<ProblemasDaConclusao>({});
   const [erroDaMidia, setErroDaMidia] = useState<string | null>(null);
   const [pergunta, setPergunta] = useState<Pergunta>(null);
@@ -163,7 +170,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
   const volume = textoDoVolumeAoVivo(volumeDaSessao(sessao, registroDe, metodologia), unidade);
   const numeros = [
     // Sem duração válida (vazia ou 0) o resumo diz "—": o `textoDaDuracao` arredondaria para "1 min", um valor inventado.
-    { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? textoDaDuracao(segundos) : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
+    { rotulo: 'Duração', valor: segundos != null && segundos > 0 ? `${duracaoEstimada ? '≈ ' : ''}${textoDaDuracao(segundos)}` : '—', falado: `Duração: ${segundos != null && segundos > 0 ? duracaoFalada(segundos) : 'sem duração'}` },
     { rotulo: 'Volume', valor: volume, falado: `Volume: ${volume === '—' ? 'sem carga registrada' : volume}` },
     // D9: "N séries · M de trabalho": N sem aquecimento nem feeder (08/12) e M a contagem "x de y" da metodologia (sem o papel "outro").
     // O número grande como os outros dois; "M de trabalho" na linha de baixo (em 390 px a frase inteira quebrava em três linhas).
@@ -388,7 +395,7 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
         ) : null}
         <Cartao titulo="Início e duração" descricao="Corrija se esqueceu de começar ou de concluir o treino.">
           <InicioEDuracao
-            data={data} dia={form.diaDoInicio} hora={form.horaDoInicio} minutos={form.minutos} inicioConhecido={inicioConhecido}
+            data={data} dia={form.diaDoInicio} hora={form.horaDoInicio} minutos={form.minutos} inicioConhecido={inicioConhecido} duracaoEstimada={duracaoEstimada}
             fimEstimado={fimEstimado} erros={erros} refHora={refHora} refMinutos={refMinutos} aoEnviar={salvar}
             aoMudarDia={(diaDoInicio) => mudar({ diaDoInicio }, ['inicio', 'duracao'])}
             aoMudarHora={(horaDoInicio) => mudar({ horaDoInicio }, ['inicio', 'duracao'])}
