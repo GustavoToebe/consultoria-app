@@ -211,7 +211,7 @@ export function FolhaAlimentos({
         </>
       ) : null)}
       sobreposta={criar !== null ? (
-        <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')}
+        <FolhaCriarAlimento inicial={criar} mostrarEstado={pode('BIBLIOTECA_ALTERAR')} gruposDaConsultoria={alimentos.map((a) => a.grupo)}
           elegivel={(a) => (!substitutoDe || alimentos.some((e) => e.id === a.id)) && !troca(a)?.bloqueio && !contaDoSubstituto(a)?.bloqueio}
           impedimentoDeUso={doItem ? (valores) => bloqueioDoCandidato(valores, manter) : undefined}
           aoUsar={escolher} aoFechar={() => setCriar(null)} />

@@ -424,11 +424,13 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Atualizações: pontos de atenção descritos (lista e detalhe), aba Respostas organizada e feedbacks por dia (pedidos de 15/12, três lotes) | [atualizacoes-pontos-de-atencao.md](atualizacoes-pontos-de-atencao.md) | PRs #297, #307, #310 e o das sobras | Concluída | 15/12/2026 |
 | Telefone com país (`+DDI nacional`, bandeira e lista com busca em todos os formulários) e endereço em grade no cartão "Contato e endereço" | [telefone-com-pais.md](telefone-com-pais.md) | branch `lote/contato-telefone` | Em andamento: código pronto e conferido no jest; falta e2e no Actions, testes Java, revisão e PR | 15/12/2026 |
 | Cadastro de treinador em teste vira Interessado "Em teste" na Central (3 passos, CPF/CNPJ, endereço; Cliente escondido) e selo da contagem do teste grátis no app | [cadastro-em-teste.md](cadastro-em-teste.md) | branch `lote/cadastro-em-teste` (app) e `central` | Planejando: decisões 1 e 2 fechadas; nada implementado; sem push até "PUSH AUTORIZADO" | 15/12/2026 |
+| Modal "Criar alimento" reorganizado (pedido do Gustavo, 18/12): base por 100 g, porção da embalagem ou unidade, calorias em destaque com "Calcular pelos macros", grupo e medida caseira, parecido com "Usar este", rodapé fixo com "Falta: …"; Marca fica de fora (API não grava) | [criar-alimento-18-12.md](criar-alimento-18-12.md) | branch `feat/criar-alimento` | Em andamento em 18/12/2026 | 18/12/2026 |
 
 ## Pendências soltas
 
 - **Lista de espera sem uso (15/12/2026):** a landing não usa mais `POST /publico/lista-de-espera` (o formulário saiu com o cadastro aberto). A rota, a tabela e a limpeza diária continuam no ar. Decidir se apaga. Origem: abertura do cadastro. Responsável: Gustavo.
 - **Termos no teste grátis (15/12/2026):** `TesteGratisNoCadastro` manda à Central `termosAceitosEm` = instante do cadastro, mas o aceite real só acontece no primeiro login (PENDENTE DE DECISÃO no código). Responsável: Gustavo.
+- **Marca e parecido da TACO no "Criar alimento" (18/12/2026):** a API ignora `marca` no alimento comum (`Alimento.Valores.deAlimento` não a recebe; só o suplemento a grava), por isso o campo "Marca" pedido não foi desenhado; e o "Já existe parecido" usa `/alimentos/similares`, que só busca a biblioteca da consultoria (um alimento só na TACO de leitura direta não aparece). Origem: [criar-alimento-18-12.md](criar-alimento-18-12.md). Responsável: executor da API, com o aval do Gustavo.
 
 | Pendência | Quem | Origem |
 | --- | --- | --- |
