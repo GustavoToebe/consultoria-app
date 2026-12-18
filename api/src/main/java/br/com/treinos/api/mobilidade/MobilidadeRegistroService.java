@@ -212,8 +212,13 @@ public class MobilidadeRegistroService {
     private static String motivoDeDataOuId(RegistroMobilidade r, UUID alunoId,
                                            Map<UUID, MobilidadeRegistroUpsert.Chave> existentes, LocalDate hoje,
                                            Instant limiteFuturo) {
-        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS)) || r.data().isAfter(hoje.plusDays(DIAS_PARA_TRAS))) {
-            return "Data fora do período aceito (60 dias para trás ou para frente).";
+        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS))) {
+            return "Data fora do período aceito (até 60 dias para trás).";
+        }
+        // Mobilidade não se marca no futuro (hoje em Brasília é o limite). Só passa o desmarque de um registro que já
+        // existia (app antigo que gravou no futuro): nunca uma marcação nova.
+        if (r.data().isAfter(hoje) && (!existentes.containsKey(r.id()) || Boolean.TRUE.equals(r.feito()))) {
+            return "Data no futuro: a mobilidade só pode ser marcada até hoje. Atualize o app e abra o dia de hoje.";
         }
         if (r.alteradoNoAparelhoEm().isAfter(limiteFuturo)) {
             return "Horário do aparelho inválido.";

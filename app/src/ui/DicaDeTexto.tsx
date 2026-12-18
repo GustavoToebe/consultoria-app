@@ -12,10 +12,29 @@ import { useCliqueFora } from './usoWeb';
 
 const LARGURA_DO_BALAO = 320;
 const FOLGA = 16;
+/** Um ancestral que recorta mais estreito que isto não manda no balão (é invólucro do próprio ⓘ, não a caixa onde ele mora). */
+const LARGURA_MINIMA_DA_CAIXA = 240;
 
 /** Na web o `ref` de uma `View` é o elemento do DOM; aqui sem conversão às cegas. */
 function elementoDaWeb(no: unknown): HTMLElement | null {
   return typeof HTMLElement !== 'undefined' && no instanceof HTMLElement ? no : null;
+}
+
+/**
+ * Faixa horizontal em que o balão cabe na web: a da janela cortada por cada ancestral que recorta (`overflow` que não é
+ * `visible`: a `Folha`, a prévia do aluno). O balão é absoluto dentro do ⓘ, então a borda da folha o corta antes da janela.
+ */
+function caixaQueRecorta(el: HTMLElement, larguraDaJanela: number) {
+  let esquerda = 0;
+  let direita = larguraDaJanela;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (getComputedStyle(p).overflowX === 'visible') continue;
+    const r = p.getBoundingClientRect();
+    if (r.width < LARGURA_MINIMA_DA_CAIXA) continue;
+    esquerda = Math.max(esquerda, r.left);
+    direita = Math.min(direita, r.right);
+  }
+  return { esquerda, largura: direita - esquerda };
 }
 
 /**
@@ -45,16 +64,26 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
   const envolve = useRef<View>(null);
   const botao = useRef<View>(null);
   const [ancora, setAncora] = useState<Retangulo | null>(null);
+  const [caixa, setCaixa] = useState<{ esquerda: number; largura: number } | null>(null);
   const [pelo, setPelo] = useState<'mouse' | 'outro' | null>(null);
   const aberto = pelo !== null;
 
   const abrir = (quem: 'mouse' | 'outro') => {
-    botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
+    const el = elementoDaWeb(botao.current);
+    if (el) {
+      // Web: medida na hora (o `measureInWindow` do react-native-web responde num `setTimeout` e o balão nascia embaixo, um quadro).
+      const r = el.getBoundingClientRect();
+      setAncora({ x: r.left, y: r.top, w: r.width, h: r.height });
+      setCaixa(caixaQueRecorta(el, width));
+    } else botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
     setPelo(quem);
     aoMudar?.(true);
   };
   const fechar = () => {
     setPelo(null);
+    // A medida velha não vale depois de a tela rolar: a próxima abertura mede de novo.
+    setAncora(null);
+    setCaixa(null);
     aoMudar?.(false);
   };
 
@@ -78,8 +107,10 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
 
   // shortcut: o lado vem da metade da janela, não da altura medida do balão; medir o balão se o texto ficar alto demais.
   const paraCima = !!ancora && ancora.y > height / 2;
-  const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
-  const esquerda = ancora ? lugarDaListaDeTags(ancora, { largura, altura: 0 }, { largura: width, altura: height }, FOLGA).esquerda - ancora.x : 0;
+  const area = caixa ?? { esquerda: 0, largura: width };
+  const largura = Math.min(LARGURA_DO_BALAO, area.largura - 2 * FOLGA);
+  const relativa = ancora ? { ...ancora, x: ancora.x - area.esquerda } : null;
+  const esquerda = relativa ? lugarDaListaDeTags(relativa, { largura, altura: 0 }, { largura: area.largura, altura: height }, FOLGA).esquerda - relativa.x : 0;
   const doMouse = web ? {
     onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && !aberto) abrir('mouse'); },
     onPointerLeave: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && pelo === 'mouse') fechar(); },
