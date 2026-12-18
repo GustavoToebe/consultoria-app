@@ -300,6 +300,9 @@ public class ValidadorDieta {
             if (sub.unidade() == null || !List.of("g", "ml", "un").contains(sub.unidade())) {
                 c.erro(cs + ".unidade", "Unidade precisa ser g, ml ou un.");
             }
+            if (sub.kcal() != null && (sub.kcal().signum() < 0 || sub.kcal().compareTo(MAXIMO) > 0)) {
+                c.erro(cs + ".kcal", "Kcal do substituto precisa ficar entre 0 e 99999.");
+            }
             if (sub.alimentoId() != null && !alimentos.add(sub.alimentoId())) {
                 c.erro(cs + ".alimentoId", "Substituto repetido ou igual ao próprio alimento.");
             }

@@ -402,7 +402,7 @@ class ValidadorDietaTest {
     }
 
     private static ConteudoDieta.Substituto substituto(String nome) {
-        return new ConteudoDieta.Substituto(UUID.randomUUID(), nome, new BigDecimal("120"), "g");
+        return new ConteudoDieta.Substituto(UUID.randomUUID(), nome, new BigDecimal("120"), "g", null);
     }
 
     @Test
@@ -425,7 +425,7 @@ class ValidadorDietaTest {
         assertThat(validador.validar(ok, null, null).erros()).isEmpty();
 
         List<ConteudoDieta.Substituto> sete = new java.util.ArrayList<>(seis);
-        sete.add(new ConteudoDieta.Substituto(null, " ", BigDecimal.ZERO, "kg"));
+        sete.add(new ConteudoDieta.Substituto(null, " ", BigDecimal.ZERO, "kg", null));
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, sete)), null, null)))
                 .containsExactlyInAnyOrder("refeicoes[0].opcoes[0].itens[0].substitutos",
                         "refeicoes[0].opcoes[0].itens[0].substitutos[6].nome",
@@ -441,9 +441,40 @@ class ValidadorDietaTest {
         assertThat(publicado.nomeBiblioteca()).isEqualTo("Da biblioteca");
     }
 
+    private static ConteudoDieta.Substituto substitutoComKcal(String kcal) {
+        return new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("110"), "g",
+                new BigDecimal(kcal));
+    }
+
+    @Test
+    void kcalDoSubstitutoEhOpcionalEPrecisaFicarEntreZeroEOTeto() {
+        for (String valida : List.of("0", "154", "99999")) {
+            assertThat(validador.validar(dietaCom(comAvancados("g", null, null, List.of(substitutoComKcal(valida)))), null, null)
+                    .erros()).as(valida).isEmpty();
+        }
+        for (String invalida : List.of("-1", "99999.01")) {
+            assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null,
+                    List.of(substitutoComKcal(invalida)))), null, null)))
+                    .as(invalida).containsExactly("refeicoes[0].opcoes[0].itens[0].substitutos[0].kcal");
+        }
+    }
+
+    @Test
+    void substitutoGravadoSemKcalLeNuloEContinuaValido() throws Exception {
+        JsonMapper json = JsonMapper.builder().build();
+        ConteudoDieta.Substituto antigo = json.readValue(
+                "{\"nome\":\"Macarrão fictício\",\"quantidade\":120,\"unidade\":\"g\"}", ConteudoDieta.Substituto.class);
+        assertThat(antigo.kcal()).isNull();
+        assertThat(validador.validar(dietaCom(comAvancados("g", null, null, List.of(antigo))), null, null).erros()).isEmpty();
+
+        ConteudoDieta.Substituto novo = json.readValue(json.writeValueAsString(substitutoComKcal("154")),
+                ConteudoDieta.Substituto.class);
+        assertThat(novo.kcal()).isEqualByComparingTo("154");
+    }
+
     @Test
     void unidadeNulaNoSubstitutoOuNoItemComMedidaEhErroDeValidacaoNaoExcecao() {
-        ConteudoDieta.Substituto semUnidade = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("120"), null);
+        ConteudoDieta.Substituto semUnidade = new ConteudoDieta.Substituto(UUID.randomUUID(), "Macarrão fictício", new BigDecimal("120"), null, null);
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados("g", null, null, List.of(semUnidade))), null, null)))
                 .containsExactly("refeicoes[0].opcoes[0].itens[0].substitutos[0].unidade");
         assertThat(caminhosDosErros(validador.validar(dietaCom(comAvancados(null, "colher de sopa", new BigDecimal("4"), null)), null, null)))

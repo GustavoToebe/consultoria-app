@@ -22,6 +22,21 @@ const ITENS_DO_MANTER = comIcones(DICAS_DO_MANTER, [Scale, Palette, Soup] as con
 
 const numero = (v: number | null | undefined) => (v == null ? SEM_DADO : numeroParaTela(v, 0));
 
+/** O "Manter: Calorias | Carboidrato | Proteína | Gordura | Quantidade", o mesmo na troca e no substituto. */
+export function SeletorDoManter({ item, manter, aoMudar }: { item: ItemDieta; manter: Manter; aoMudar: (m: Manter) => void }) {
+  const { cores } = useTema();
+  return (
+    <View style={estilos.manter}>
+      <View style={estilos.rotuloDoManter}>
+        <Texto variante="rotulo" cor={cores.texto}>Manter</Texto>
+        <DicaDeTexto rotulo="Como funciona o Manter" texto={DICAS_DO_MANTER.join(' ')} itens={ITENS_DO_MANTER} />
+      </View>
+      <Escolha compacta descricao="Manter" valor={manter} aoMudar={aoMudar}
+        opcoes={OPCOES_DE_MANTER.map((o) => ({ ...o, desabilitada: !!bloqueioDoItem(item, o.valor), motivo: bloqueioDoItem(item, o.valor) ?? undefined }))} />
+    </View>
+  );
+}
+
 /**
  * O topo do "Trocar alimento" (17/12): o cartão do item de hoje ("No lugar de: …") e o "Manter" (segmentado, com o ⓘ das três
  * regras) lado a lado e, na tela estreita, um embaixo do outro. Vai na `faixa` da folha: fica fixo enquanto a lista rola.
@@ -37,14 +52,7 @@ export function TopoDaTroca({ item, manter, aoMudar }: { item: ItemDieta; manter
         <Texto style={estilos.nomeDaReferencia} numberOfLines={2}>{item.nome}</Texto>
         <Texto variante="pequeno" numerico>{valores}</Texto>
       </View>
-      <View style={estilos.manter}>
-        <View style={estilos.rotuloDoManter}>
-          <Texto variante="rotulo" cor={cores.texto}>Manter</Texto>
-          <DicaDeTexto rotulo="Como funciona o Manter" texto={DICAS_DO_MANTER.join(' ')} itens={ITENS_DO_MANTER} />
-        </View>
-        <Escolha compacta descricao="Manter" valor={manter} aoMudar={aoMudar}
-          opcoes={OPCOES_DE_MANTER.map((o) => ({ ...o, desabilitada: !!bloqueioDoItem(item, o.valor), motivo: bloqueioDoItem(item, o.valor) ?? undefined }))} />
-      </View>
+      <SeletorDoManter item={item} manter={manter} aoMudar={aoMudar} />
     </View>
   );
 }
