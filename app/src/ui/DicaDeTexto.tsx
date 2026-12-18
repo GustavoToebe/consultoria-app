@@ -26,7 +26,7 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * sair, tocar fora e o Esc. O Esc é tratado aqui antes da `Folha` (o `Modal` da web fecha no `keyup` do Esc): o primeiro
  * fecha só o balão, o segundo a folha. O texto é a descrição acessível do ⓘ (`aria-describedby` na web,
  * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
- * dentro da janela; quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
+ * ou acima dele quando o ⓘ está na metade de baixo da janela (a barra fixa do "Próximo" não tem espaço embaixo); quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
  * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
  *
  * Com `itens` (duas ou mais ideias, 14/12: modal do interessado), o balão desenha a `ListaComIcones`; `texto` continua sendo
@@ -76,6 +76,8 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
   });
   useCliqueFora(envolve, web && aberto, fechar);
 
+  // shortcut: o lado vem da metade da janela, não da altura medida do balão; medir o balão se o texto ficar alto demais.
+  const paraCima = !!ancora && ancora.y > height / 2;
   const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
   const esquerda = ancora ? lugarDaListaDeTags(ancora, { largura, altura: 0 }, { largura: width, altura: height }, FOLGA).esquerda - ancora.x : 0;
   const doMouse = web ? {
@@ -107,7 +109,7 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
       {web ? <View id={id} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
       {aberto ? (
         <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
-          style={[estilos.balao, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+          style={[estilos.balao, paraCima ? estilos.balaoEmCima : estilos.balaoEmbaixo, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           {itens ? <ListaComIcones itens={itens} /> : <Texto>{texto}</Texto>}
         </View>
       ) : null}
@@ -123,5 +125,7 @@ const estilos = StyleSheet.create({
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   oculto: { display: 'none' },
   // Logo abaixo do alvo, sem vão: o mouse passa do ⓘ ao balão sem sair do envoltório (WCAG 1.4.13).
-  balao: { position: 'absolute', top: ALVO_TOQUE, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
+  balao: { position: 'absolute', borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
+  balaoEmbaixo: { top: ALVO_TOQUE },
+  balaoEmCima: { bottom: ALVO_TOQUE },
 });
