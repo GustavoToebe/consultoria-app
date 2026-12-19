@@ -21,7 +21,7 @@ import { SecaoDoInicio } from '../../aluno/SecaoDoInicio';
 import { ehExercicioDeCardio } from '../../aluno/serieDoAluno';
 import { TopoDoExercicio } from '../../aluno/TopoDoExercicio';
 import { BotaoDoTreinoDoDia, CardioEObservacao, CartaoDoDia, EquipamentosDoDia, NOTA_DO_SALVAMENTO, NOTA_DO_SALVAMENTO_NO_EXERCICIO, OutrasDatas } from '../../aluno/treino/PecasDoDia';
-import type { ConteudoDieta, ConteudoTreino, Sessao } from '../../api/tipos';
+import type { ConteudoDieta, ConteudoTreino, Sessao , PlacasDoExercicio } from '../../api/tipos';
 import { acaoPrincipalDaDivisao } from '../../dominio/acaoDaDivisao';
 import { posicaoNoGrupo } from '../../dominio/combinacoes';
 import { contagemDeSeries } from '../../dominio/conclusaoDoTreino';
@@ -63,7 +63,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { buscarFatores } from '../dieta/buscarFatores';
 import { placasDoAlunoParaTreinador } from '../../api/rotas';
-import type { PlacasDoExercicio } from '../../api/tipos';
+
 
 /** Texto exato da D4 do plano `ver-como-aluno`. */
 export const TEXTO_DA_PREVIA = 'Prévia: é assim que o aluno vê. Nada é registrado aqui.';
@@ -444,7 +444,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   const [naLista, setNaLista] = useState(false);
   const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
-  const agua = (noApoio: boolean) => (meta ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} diasNumaLinha={noApoio} /> : null);
+  // Como no app do aluno (18/12): o cartão aparece sempre; sem "Água por dia", sem barra.
+  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} diasNumaLinha={noApoio} />;
   const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
   if (versao && naLista) {
     return (

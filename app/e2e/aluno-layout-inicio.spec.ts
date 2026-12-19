@@ -148,9 +148,9 @@ async function conferirCartoes(page: Page) {
   await expect(refeicoes.getByRole('listitem').filter({ hasText: 'Almoço' })).toContainText('650 kcal');
   await expect(page.getByLabel('Total do dia: 2010 kcal')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver dieta' })).toBeVisible();
-  // Água: "−1 copo" e "+1 copo" dividem a largura do cartão.
+  // Água: os botões dos recipientes ("Copo 250 ml" e "Garrafa 500 ml", 18/12; antes "−1 copo" e "+1 copo") dividem a largura do cartão.
   const ag = await caixa(cartaoCom(page, titulo(page, 'Água de hoje')));
-  const [menos, mais] = await Promise.all([page.getByRole('button', { name: 'Tirar um copo' }), page.getByRole('button', { name: 'Mais um copo' })].map(caixa));
+  const [menos, mais] = await Promise.all([page.getByRole('button', { name: 'Somar Copo, 250 ml' }), page.getByRole('button', { name: 'Somar Garrafa, 500 ml' })].map(caixa));
   expect(Math.abs(menos.width - mais.width)).toBeLessThan(2);
   expect((mais.x + mais.width - menos.x) / ag.width).toBeGreaterThan(0.85);
   // Pendências na coluna estreita: o selo desce e o título fica numa linha (~22 px), sem quebrar em 3 ou 4.

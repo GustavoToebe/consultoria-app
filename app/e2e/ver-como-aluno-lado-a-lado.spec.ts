@@ -195,7 +195,7 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     await verComo.click();
     const daDieta = page.getByRole('dialog', { name: 'Ver como o aluno' });
     await emOrdem(daDieta, TELAS.dieta);
-    await expect(daDieta.getByRole('button', { name: /^Mais um copo/ })).toBeDisabled();
+    await expect(daDieta.getByRole('button', { name: /^Somar Copo, 250 ml/ })).toBeDisabled();
     await capturar(page, `4-dieta-${sufixo}`);
     expect(escritas).toEqual([]);
     expect(naoTratadas).toEqual([]);

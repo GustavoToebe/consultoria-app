@@ -40,8 +40,9 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  * 8: tabela `marcacao_da_dieta` (refeições marcadas no dia, na mesma fila de envio; um registro por dia).
  * 9: `marcacao_da_dieta` refeita sem a coluna `marcados` (marcação por alimento, que a versão 8 chegou a criar antes de virar
  *    por refeição): aparelho que já tinha a tabela antiga a perdia a coluna `refeicoes_marcadas` e a área do aluno quebrava.
+ * 10: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
  */
-export const VERSAO_ESQUEMA = 9;
+export const VERSAO_ESQUEMA = 10;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -144,6 +145,7 @@ const ESQUEMA = `
     id text primary key,
     data text not null unique,
     agua_ml integer not null,
+    registros text,
     alterado_em text not null,
     situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')),
     motivo text
@@ -182,6 +184,7 @@ const COLUNAS_NOVAS: readonly { tabela: string; coluna: string; tipo: string }[]
   { tabela: 'sessao_concluida', coluna: 'nome', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'inicio_em', tipo: 'text' },
   { tabela: 'sessao_concluida', coluna: 'esforco', tipo: 'integer' },
+  { tabela: 'agua_do_dia', coluna: 'registros', tipo: 'text' },
 ];
 
 /**

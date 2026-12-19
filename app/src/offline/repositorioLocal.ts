@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, MarcacaoDeAgua, PreferenciaDeAgua, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
@@ -145,20 +145,28 @@ export type DadosMidia = Pick<MidiaPendente, 'sessaoConcluidaId' | 'tipo' | 'uri
 export type MudancaDaMidia = Partial<Pick<MidiaPendente, 'estado' | 'tentativas' | 'proximaTentativaEm' | 'motivo'>>;
 
 /**
- * Água marcada no dia (copos de 250 ml, guardados em mililitros). Mesma fila de envio, depósito próprio (como a
- * mobilidade). Um registro por dia: tirar um copo é o MESMO registro com menos mililitros, e zero é zero.
+ * Água marcada no dia (em mililitros). Mesma fila de envio, depósito próprio (como a mobilidade). Um registro por dia:
+ * somar ou remover uma marcação é o MESMO registro com a lista nova, e zero é zero. `registros` nulo = dia gravado antes
+ * das marcações (18/12): vai ao servidor só com o total, sem mexer nas marcações dele.
  */
 export interface RegistroAguaLocal {
   id: string;
   data: string;
   aguaMl: number;
+  registros: MarcacaoDeAgua[] | null;
   /** Instante da última mudança no aparelho (ISO); decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;
   motivo: string | null;
 }
 
-export type DadosAgua = Pick<RegistroAguaLocal, 'data' | 'aguaMl'>;
+export type DadosAgua = Pick<RegistroAguaLocal, 'data' | 'aguaMl'> & { registros?: MarcacaoDeAgua[] | null };
+
+/** Recipientes e meta da água no aparelho (uma por aluno, sem id), como a preferência de marcação. ENVIADO = igual ao servidor. */
+export interface PreferenciaDeAguaLocal extends PreferenciaDeAgua {
+  alteradoEm: string;
+  situacao: 'LOCAL' | 'ENVIADO';
+}
 
 /**
  * Refeições marcadas no dia (marcação da dieta): o dia inteiro é UM registro, na mesma fila de envio, depósito próprio
@@ -326,6 +334,14 @@ export interface RepositorioLocal {
   gravarPreferenciaDeMarcacao(ativa: boolean): Promise<PreferenciaDeMarcacaoLocal>;
   /** O servidor aceitou: vira ENVIADO, a menos que o aluno tenha mudado de novo durante o envio (`alteradoEm` diferente). */
   marcarPreferenciaDeMarcacaoEnviada(alteradoEm: string): Promise<void>;
+  /** Recipientes e meta da água no aparelho; `null` = nunca veio do servidor nem foi mexida (vale o padrão de fábrica). */
+  lerPreferenciaDeAgua(): Promise<PreferenciaDeAguaLocal | null>;
+  /** Grava a escolha do aluno na hora, como LOCAL (a fila a envia quando houver internet). */
+  gravarPreferenciaDeAgua(preferencia: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal>;
+  /** Guarda a do servidor (para o próximo uso sem internet), a menos que haja uma LOCAL ainda não enviada. */
+  guardarPreferenciaDeAguaDoServidor(preferencia: PreferenciaDeAgua): Promise<void>;
+  /** O servidor aceitou: vira ENVIADO, a menos que o aluno tenha mudado de novo durante o envio. */
+  marcarPreferenciaDeAguaEnviada(alteradoEm: string): Promise<void>;
   /** Treinos concluídos (ou reabertos), na ordem em que foram criados. */
   listarSessoesConcluidas(): Promise<RegistroSessaoConcluidaLocal[]>;
   /**
@@ -786,7 +802,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
   // ---- Água do dia (depósito próprio, mesma fila de envio) ----
 
   listarAgua(): Promise<RegistroAguaLocal[]> {
-    return this.emFila(() => this.lerJson<RegistroAguaLocal[]>('registrosAgua', []));
+    return this.emFila(async () => (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).map((r) => ({ ...r, registros: r.registros ?? null })));
   }
 
   registrarAgua(dados: DadosAgua): Promise<RegistroAguaLocal> {
@@ -797,6 +813,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const registro: RegistroAguaLocal = {
         data: dados.data,
         aguaMl: dados.aguaMl,
+        registros: dados.registros ?? null,
         id: anterior?.id ?? this.novoId(),
         alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
         situacao: 'LOCAL',
@@ -815,7 +832,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
       return lista
         .filter((r) => r.situacao === 'LOCAL')
         .sort((a, b) => a.alteradoEm.localeCompare(b.alteradoEm))
-        .slice(0, limite);
+        .slice(0, limite)
+        .map((r) => ({ ...r, registros: r.registros ?? null }));
     });
   }
 
@@ -929,6 +947,36 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const atual = await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null);
       if (atual && atual.situacao === 'LOCAL' && atual.alteradoEm === alteradoEm) {
         await this.gravarJson('preferenciaDeMarcacao', { ...atual, situacao: 'ENVIADO' });
+      }
+    });
+  }
+
+  lerPreferenciaDeAgua(): Promise<PreferenciaDeAguaLocal | null> {
+    return this.emFila(() => this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null));
+  }
+
+  gravarPreferenciaDeAgua(p: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal> {
+    return this.emFila(async () => {
+      const anterior = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
+      const preferencia: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
+      await this.gravarJson('preferenciaDeAgua', preferencia);
+      return preferencia;
+    });
+  }
+
+  guardarPreferenciaDeAguaDoServidor(p: PreferenciaDeAgua): Promise<void> {
+    return this.emFila(async () => {
+      const atual = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
+      if (atual?.situacao === 'LOCAL') return;
+      await this.gravarJson('preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
+    });
+  }
+
+  marcarPreferenciaDeAguaEnviada(alteradoEm: string): Promise<void> {
+    return this.emFila(async () => {
+      const atual = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
+      if (atual && atual.situacao === 'LOCAL' && atual.alteradoEm === alteradoEm) {
+        await this.gravarJson('preferenciaDeAgua', { ...atual, situacao: 'ENVIADO' });
       }
     });
   }
@@ -1250,7 +1298,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const agua = (await this.lerJson<RegistroAguaLocal[]>('registrosAgua', [])).filter((r) => r.situacao === 'LOCAL');
       const marcacoes = (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter((r) => r.situacao === 'LOCAL');
       const preferenciaPendente = (await this.lerJson<PreferenciaDeMarcacaoLocal | null>('preferenciaDeMarcacao', null))?.situacao === 'LOCAL';
-      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + (preferenciaPendente ? 1 : 0);
+      const aguaPendente = (await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null))?.situacao === 'LOCAL';
+      const total = series.length + mobilidade.length + conclusoes.length + agua.length + marcacoes.length + (preferenciaPendente ? 1 : 0) + (aguaPendente ? 1 : 0);
       // Grava a fila e a marca antes de apagar o resto: uma falha no meio não perde registro. Os depósitos ficam
       // só com o que está LOCAL (um vazio sai de vez: a chave entra na lista do que fica e levaria os enviados junto).
       // O início do treino (`iniciosDeTreino`) não é fila: sai junto com o resto.
@@ -1264,6 +1313,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
         }
         // A preferência só fica se ainda não foi enviada; a enviada sai com o resto (o servidor a tem).
         if (!preferenciaPendente) await this.kv.apagar([this.chave('preferenciaDeMarcacao')]);
+        if (!aguaPendente) await this.kv.apagar([this.chave('preferenciaDeAgua')]);
         await this.kv.gravar(this.chave('filaRetida'), JSON.stringify({ desde: this.agora().toISOString() }));
       }
       this.encerrado = true;
@@ -1319,11 +1369,11 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
  */
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
-/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta e a preferência de marcar) e a marca com a data. */
+/** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar e a da água) e a marca com a data. */
 /** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
 const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
 
-export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'filaRetida'];
+export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'filaRetida'];
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */
 export async function apagarChavesDoUsuario(
@@ -1403,8 +1453,10 @@ export function paraEnvioNota(r: RegistroNotaLocal): RegistroNotaEnvio {
   };
 }
 
+/** Sem `registros` (dia gravado antes das marcações) o campo nem vai: `[]` zeraria o dia no servidor. */
 export function paraEnvioAgua(r: RegistroAguaLocal): RegistroAguaEnvio {
-  return { id: r.id, data: r.data, aguaMl: r.aguaMl, alteradoNoAparelhoEm: r.alteradoEm };
+  const envio: RegistroAguaEnvio = { id: r.id, data: r.data, aguaMl: r.aguaMl, alteradoNoAparelhoEm: r.alteradoEm };
+  return r.registros ? { ...envio, registros: r.registros } : envio;
 }
 
 export function paraEnvioMarcacaoDoDia(r: MarcacaoDoDiaLocal): MarcacaoDoDiaEnvio {

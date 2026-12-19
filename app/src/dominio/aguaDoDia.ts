@@ -1,3 +1,5 @@
+import type { AguaRegistrada, MarcacaoDeAgua } from '../api/tipos';
+import { instanteDeBrasilia } from './agendaPresencial';
 import { dataCurta, somarDias } from './formatos';
 
 /**
@@ -18,31 +20,103 @@ export interface AguaDeUmDia {
   aguaMl: number;
 }
 
-/** Registro do aparelho: o que falhou (recusado pelo servidor) não vale e deixa valer o do servidor, se houver. */
+/**
+ * Registro do aparelho: o que falhou (recusado pelo servidor) não vale e deixa valer o do servidor, se houver. `registros`
+ * nulo = dia gravado antes das marcações (só o total).
+ */
 export interface AguaLocal extends AguaDeUmDia {
+  registros?: readonly MarcacaoDeAgua[] | null;
   situacao: 'LOCAL' | 'ENVIADO' | 'FALHOU';
 }
 
-/** Um copo a mais, sem passar do teto. */
-export function maisUmCopo(ml: number): number {
-  return Math.min(ml + COPO_ML, AGUA_MAXIMA_ML);
+/** O dia como a tela do aluno usa: o total e as marcações (a lista pode somar menos que o total, o que um aparelho antigo marcou sem detalhar). */
+export interface DiaDeAguaDoAluno {
+  aguaMl: number;
+  registros: readonly MarcacaoDeAgua[];
 }
 
-/** Um copo a menos, sem ficar negativo. */
-export function menosUmCopo(ml: number): number {
-  return Math.max(ml - COPO_ML, 0);
+/** Até quantas marcações num dia e o tamanho de cada uma (limites do servidor, 18/12). */
+export const MARCACOES_MAXIMAS = 100;
+export const MARCACAO_MAXIMA_ML = 5000;
+
+/** Volume da água do aluno (18/12): abaixo de 1.000 ml em ml ("750 ml"); a partir disso em litros com 2 casas ("1,75 L"). */
+export function volumeDeAgua(ml: number): string {
+  return ml < 1000 ? `${Math.round(ml)} ml` : `${(ml / 1000).toFixed(2).replace('.', ',')} L`;
 }
 
-/** Copos inteiros (um valor livre no futuro que não feche em 250 ml conta os copos cheios). */
+/** "750 ml de 2,00 L"; sem meta, só o que tomou. */
+export function textoDoVolume(ml: number, metaMl: number | null): string {
+  return metaMl === null ? volumeDeAgua(ml) : `${volumeDeAgua(ml)} de ${volumeDeAgua(metaMl)}`;
+}
+
+export const somaDeAgua = (registros: readonly MarcacaoDeAgua[]) => registros.reduce((t, r) => t + r.ml, 0);
+
+/** O que vai ao servidor ao mexer num dia: a lista inteira e o total, que é a soma dela. */
+export interface MudancaDaAgua {
+  aguaMl: number;
+  registros: MarcacaoDeAgua[];
+}
+
+/**
+ * As marcações do dia; o que ele tinha sem detalhar (aparelho antigo, ainda em uso enquanto o APK novo não chega) entra
+ * como marcação(ões) à 00:00 de Brasília, até 5 L cada, para não sumir quando a lista inteira for regravada. `id` é o da
+ * marcação mexida: os ids das que nascem daqui derivam dele, únicos no dia.
+ */
+function comOQueFaltava(dia: DiaDeAguaDoAluno | undefined, data: string, id: string): MarcacaoDeAgua[] {
+  if (!dia) return [];
+  const faltava: MarcacaoDeAgua[] = [];
+  for (let resto = dia.aguaMl - somaDeAgua(dia.registros), k = 0; resto > 0; resto -= MARCACAO_MAXIMA_ML, k++) {
+    faltava.push({ id: `${id}-anterior-${k}`, hora: instanteDeBrasilia(data, '00:00'), ml: Math.min(resto, MARCACAO_MAXIMA_ML) });
+  }
+  return [...faltava, ...dia.registros];
+}
+
+/** Soma uma marcação ao dia. Quem chama confere antes `motivoParaNaoSomar`. */
+export function somarAgua(dia: DiaDeAguaDoAluno | undefined, data: string, marcacao: MarcacaoDeAgua): MudancaDaAgua {
+  const registros = [...comOQueFaltava(dia, data, marcacao.id), marcacao];
+  return { aguaMl: somaDeAgua(registros), registros };
+}
+
+/** Tira uma marcação do dia (o dia vazio fica com zero, não some). */
+export function removerAgua(dia: DiaDeAguaDoAluno | undefined, data: string, id: string): MudancaDaAgua {
+  const registros = comOQueFaltava(dia, data, id).filter((r) => r.id !== id);
+  return { aguaMl: somaDeAgua(registros), registros };
+}
+
+/** Por que não dá para somar `ml` ao dia (teto de 20 L e de 100 marcações do servidor); `null` = pode. */
+export function motivoParaNaoSomar(dia: DiaDeAguaDoAluno | undefined, ml: number): string | null {
+  const total = dia?.aguaMl ?? 0;
+  if (total + ml > AGUA_MAXIMA_ML) return 'Com isso o dia passaria de 20 L, o máximo.';
+  if ((dia?.registros.length ?? 0) + (total > somaDeAgua(dia?.registros ?? []) ? 1 : 0) >= MARCACOES_MAXIMAS) return 'O dia chegou a 100 registros, o máximo.';
+  return null;
+}
+
+/**
+ * Um volume digitado, em mililitros inteiros: "300", "300 ml", "0,5", "1.5 L", "1.500 ml". Sem unidade, vale `unidade`.
+ * `null` = não é um número.
+ */
+export function lerVolume(texto: string, unidade: 'ml' | 'L'): number | null {
+  const m = texto.trim().toLowerCase().replace(/\s+/g, '').match(/^(\d+(?:[.,]\d+)?)(ml|l)?$/);
+  if (!m) return null;
+  const emL = m[2] === 'l' || (m[2] === undefined && unidade === 'L');
+  // Em ml, "1.500" é milhar; em litros, ponto e vírgula são a casa decimal.
+  const numero = Number((emL ? m[1] : m[1].replace(/\.(\d{3})$/, '$1')).replace(',', '.'));
+  return Math.round(emL ? numero * 1000 : numero);
+}
+
+/** "Outro valor" (18/12): o volume de uma marcação, 1 ml a 5 L, ou o erro para o campo. */
+export function validarOutroValor(texto: string, unidade: 'ml' | 'L'): { ml: number } | { erro: string } {
+  if (!texto.trim()) return { erro: 'Digite quanto você tomou.' };
+  const ml = lerVolume(texto, unidade);
+  if (ml === null) return { erro: unidade === 'L' ? 'Use só números, como 0,5 ou 1,5.' : 'Use só números, como 300 ou 750.' };
+  if (ml < 1) return { erro: 'Digite um valor maior que zero.' };
+  if (ml > MARCACAO_MAXIMA_ML) return { erro: 'Cada registro vai até 5 L. Para mais, registre em partes.' };
+  return { ml };
+}
+
+/** Copos inteiros (a ficha do treinador conta os copos cheios). */
 export function coposDe(ml: number): number {
   return Math.floor(ml / COPO_ML);
-}
-
-/** "1 copo", "6 copos", "Nenhum copo". */
-export function textoDosCopos(ml: number): string {
-  const n = coposDe(ml);
-  if (n === 0) return 'Nenhum copo';
-  return n === 1 ? '1 copo' : `${n} copos`;
 }
 
 /** Litros com vírgula: uma casa quando basta ("1,5 L", "3,0 L"), duas quando o copo pede ("0,25 L", "1,75 L"). */
@@ -68,10 +142,10 @@ export function metaEmMl(metaLitros: number | null | undefined): number | null {
  * A água que a tela usa: a do servidor e a do aparelho; no mesmo dia, a do aparelho ganha (é a mais recente e ainda
  * pode estar na fila), menos a que falhou.
  */
-export function fundirAgua(locais: readonly AguaLocal[], doServidor: readonly AguaDeUmDia[]): Map<string, number> {
-  const porDia = new Map<string, number>();
-  for (const a of doServidor) porDia.set(a.data, a.aguaMl);
-  for (const a of locais) if (a.situacao !== 'FALHOU') porDia.set(a.data, a.aguaMl);
+export function fundirAgua(locais: readonly AguaLocal[], doServidor: readonly AguaRegistrada[]): Map<string, DiaDeAguaDoAluno> {
+  const porDia = new Map<string, DiaDeAguaDoAluno>();
+  for (const a of doServidor) porDia.set(a.data, { aguaMl: a.aguaMl, registros: a.registros ?? [] });
+  for (const a of locais) if (a.situacao !== 'FALHOU') porDia.set(a.data, { aguaMl: a.aguaMl, registros: a.registros ?? [] });
   return porDia;
 }
 

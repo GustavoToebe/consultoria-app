@@ -123,7 +123,9 @@ export default function InicioAluno() {
             <LembreteDaDietaNoInicio conteudo={dietaDoPlano?.conteudo} dia={diaDaDieta} />
           </>
         );
-      case 'agua': return dietaDoPlano?.conteudo.aguaLitros ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano.conteudo.aguaLitros} /> : null;
+      // Aparece sem a meta do treinador (18/12: a do aluno vale), mas só com a dieta lida (do servidor ou a salva): sem saber
+      // se o treinador pôs meta, o cartão não mostra uma que pode trocar na tela.
+      case 'agua': return dietaDoPlano !== undefined ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano?.conteudo.aguaLitros ?? null} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
       case 'compromissos': return <CartaoCompromissos />;
       case 'semana': return pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} /> : null;
