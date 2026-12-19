@@ -11,6 +11,7 @@ import {
   lerVolume,
   motivoParaNaoSomar,
   removerAgua,
+  resumoDosRegistros,
   somarAgua,
   textoDoVolume,
   ultimosDiasDeAgua,
@@ -58,6 +59,17 @@ describe('água do dia', () => {
     // Remover uma marcação detalhada também guarda o resto.
     const d = { aguaMl: 1000, registros: [{ id: 'a', hora: '2026-12-18T12:00:00.000Z', ml: 250 }] };
     expect(removerAgua(d, '2026-12-18', 'a')).toEqual({ aguaMl: 750, registros: [{ id: 'a-anterior-0', hora: '2026-12-18T03:00:00.000Z', ml: 750 }] });
+  });
+
+  it('resumo dos registros recolhidos: singular, plural, último (hora de Brasília), vazio e sem horário', () => {
+    const r = (id: string, hora: string) => ({ id, hora, ml: 250 });
+    const cinco = ['10:00', '12:30', '18:54', '15:54', '09:00'].map((h, i) => r(`m${i}`, `2026-12-18T${h}:00.000Z`));
+    // 18:54Z = 15:54 em Brasília.
+    expect(resumoDosRegistros(cinco)).toBe('5 registros · último às 15:54');
+    expect(resumoDosRegistros([cinco[0]])).toBe('1 registro · último às 07:00');
+    expect(resumoDosRegistros([])).toBe('Nenhum registro');
+    expect(resumoDosRegistros([], true)).toBe('1 registro · sem horário');
+    expect(resumoDosRegistros([cinco[1]], true)).toBe('2 registros · último às 09:30');
   });
 
   it('não deixa passar de 20 L nem de 100 marcações no dia', () => {

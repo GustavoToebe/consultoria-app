@@ -1,8 +1,6 @@
-import { useState } from 'react';
-
 import type { Refeicao, RefeicaoMarcada } from '../../api/tipos';
 import {
-  alternarRefeicao, diaDaMarcacao, queFaltou, refeicaoMarcada, refeicoesDoDiaMarcado, type MarcacaoDaDietaDoAluno, type QueFaltou,
+  alternarRefeicao, diaDaMarcacao, queFaltou, refeicoesDoDiaMarcado, type MarcacaoDaDietaDoAluno, type QueFaltou,
 } from '../../dominio/marcacaoDaDieta';
 import { useAgoraDaMarcacao } from './useAgoraDaMarcacao';
 
@@ -13,8 +11,6 @@ export interface MarcacaoNaTela {
   /** "Ver como o aluno": os checks aparecem desabilitados e nada é gravado. */
   previa: boolean;
   marcadas: RefeicaoMarcada[];
-  /** Marcada com a tela aberta (o único ✓ verde); a que já estava marcada ao abrir, ou chegou do servidor, fica neutra. */
-  acabouDeMarcar: (refeicaoUid: string) => boolean;
   /** As refeições que já passaram sem marcar (vazio na prévia). */
   faltas: QueFaltou[];
   /** O toque no check: marca a refeição (com os valores de agora) ou, já marcada, desmarca. Sem aviso nem desfazer. */
@@ -30,10 +26,8 @@ const nada = () => undefined;
  */
 export function useMarcacaoNaTela(fonte: FonteDaMarcacao, refeicoes: Refeicao[], permitida: boolean): MarcacaoNaTela | null {
   const agora = useAgoraDaMarcacao(refeicoes.map((r) => r.horario ?? '').filter(Boolean));
-  // Só o toque acende o verde: as marcas que chegam depois (leitura do aparelho, baixa do servidor) não passam por aqui.
-  const [deAgora, setDeAgora] = useState<{ data: string; uids: ReadonlySet<string> }>({ data: '', uids: new Set() });
   if (!fonte || !permitida) return null;
-  if (fonte === 'previa') return { previa: true, marcadas: [], acabouDeMarcar: () => false, faltas: [], alternar: nada };
+  if (fonte === 'previa') return { previa: true, marcadas: [], faltas: [], alternar: nada };
   if (!fonte.ativa) return null;
 
   const data = diaDaMarcacao(agora);
@@ -41,16 +35,7 @@ export function useMarcacaoNaTela(fonte: FonteDaMarcacao, refeicoes: Refeicao[],
   return {
     previa: false,
     marcadas,
-    acabouDeMarcar: (uid) => deAgora.data === data && deAgora.uids.has(uid),
     faltas: queFaltou(refeicoes, marcadas, agora),
-    alternar: (r) => {
-      const marcava = !refeicaoMarcada(marcadas, r.uid);
-      fonte.gravarDia(data, alternarRefeicao(marcadas, r), refeicoesDoDiaMarcado(refeicoes));
-      setDeAgora((d) => {
-        const uids = new Set(d.data === data ? d.uids : []);
-        if (marcava) uids.add(r.uid); else uids.delete(r.uid);
-        return { data, uids };
-      });
-    },
+    alternar: (r) => fonte.gravarDia(data, alternarRefeicao(marcadas, r), refeicoesDoDiaMarcado(refeicoes)),
   };
 }

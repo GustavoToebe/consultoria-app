@@ -840,8 +840,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         if (!vivo) return;
         setPacoteRecusado(recusado);
         setAguaLocal(ag);
-        setMarcacoesLocais(mc);
-        setPreferenciaLocal(pf);
+        // O toque do aluno durante a leitura inicial vence: a leitura do aparelho não o sobrescreve.
+        if (!gravandoMarcacao.current) { setMarcacoesLocais(mc); setPreferenciaLocal(pf); }
         setConclusoesLocais(cl);
         setInicios(ini);
         void repositorio.listarNotas().then(setNotasLocais, () => undefined);

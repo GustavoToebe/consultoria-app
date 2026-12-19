@@ -1,7 +1,6 @@
 import type { Alimento, ItemDieta, SubstitutoDieta, UnidadeAlimento } from '../api/tipos';
 import { numeroParaTela, SEM_DADO } from './formatos';
-import { semAcento } from './telas';
-import { arredondarNoPasso, calcularTroca, MANTER_PADRAO, textoDoResto, type Manter, type Troca } from './trocaPorEquivalencia';
+import { arredondarNoPasso, calcularTroca, MANTER_PADRAO, nomesParecidos, textoDoResto, type Manter, type Troca } from './trocaPorEquivalencia';
 
 /**
  * Substitutos do alimento (D3, lote 3A): até 6 por item, um nível só. O editor sugere a quantidade equivalente e o treinador
@@ -110,6 +109,13 @@ export const tituloDosSubstitutos = (quantos: number): string => `Substitutos ·
 /** Quantos substitutos ainda cabem no item. */
 export const vagasDeSubstituto = (item: Pick<ItemDieta, 'substitutos'>): number => Math.max(0, SUBSTITUTOS_MAXIMO - (item.substitutos?.length ?? 0));
 
+/**
+ * Os candidatos das folhas "Adicionar substituto" e "Trocar alimento" sem o próprio alimento do item (pelo id, 19/12): ele não
+ * aparece nem entra na contagem. Outro alimento com o mesmo nome fica, com o aviso de `calcularTroca`.
+ */
+export const semOAlimentoAtual = <T extends { id: string }>(item: Pick<ItemDieta, 'alimentoId'> | undefined, lista: readonly T[]): T[] =>
+  lista.filter((a) => !item?.alimentoId || a.id !== item.alimentoId);
+
 /** Por que um candidato da folha "Adicionar substituto" não pode ser marcado: é o próprio alimento, já está, ou não cabe mais. */
 export type ImpedimentoDoCandidato = 'atual' | 'adicionado' | 'limite';
 export const TEXTO_DO_IMPEDIMENTO: Record<ImpedimentoDoCandidato, string> = {
@@ -155,19 +161,15 @@ export function devolverSubstituto(lista: readonly SubstitutoDieta[], indice: nu
   return nova;
 }
 
-/** Sem acento, caixa, pontuação nem espaço repetido: "Arroz, branco  cozido" e "arroz branco cozido" são o mesmo nome. */
-const chaveDoNome = (nome: string | null | undefined): string => semAcento(nome ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
-
 /**
- * Aviso âmbar da linha do substituto: o mesmo alimento (ou o mesmo nome) do item, "Parecido com o alimento original"; senão o
- * mesmo de outro substituto, "Parecido com outro substituto". Nulo quando não se parece com nenhum.
+ * Aviso âmbar da linha do substituto: o mesmo alimento (ou o mesmo nome, pela `nomesParecidos` da folha) do item, "Parecido
+ * com o alimento original"; senão o mesmo de outro substituto, "Parecido com outro substituto". Nulo quando não se parece com nenhum.
  */
 export function avisoDeParecido(item: ItemDieta, substitutos: readonly SubstitutoDieta[], indice: number): string | null {
   const s = substitutos[indice];
   if (!s) return null;
-  const chave = chaveDoNome(s.nome);
-  const mesmo = (id: string | null | undefined, nome: string | null | undefined) => (!!s.alimentoId && s.alimentoId === id) || (!!chave && chave === chaveDoNome(nome));
-  if (mesmo(item.alimentoId, item.nome) || (!!item.nomeBiblioteca && chave === chaveDoNome(item.nomeBiblioteca))) return 'Parecido com o alimento original';
+  const mesmo = (id: string | null | undefined, nome: string | null | undefined) => (!!s.alimentoId && s.alimentoId === id) || nomesParecidos(s.nome, nome);
+  if (mesmo(item.alimentoId, item.nome) || nomesParecidos(s.nome, item.nomeBiblioteca)) return 'Parecido com o alimento original';
   return substitutos.some((o, j) => j !== indice && mesmo(o.alimentoId, o.nome)) ? 'Parecido com outro substituto' : null;
 }
 

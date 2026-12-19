@@ -1,5 +1,5 @@
 import type { AguaRegistrada, MarcacaoDeAgua } from '../api/tipos';
-import { instanteDeBrasilia } from './agendaPresencial';
+import { horaEmBrasilia, instanteDeBrasilia } from './agendaPresencial';
 import { dataCurta, somarDias } from './formatos';
 
 /**
@@ -81,6 +81,19 @@ export function somarAgua(dia: DiaDeAguaDoAluno | undefined, data: string, marca
 export function removerAgua(dia: DiaDeAguaDoAluno | undefined, data: string, id: string): MudancaDaAgua {
   const registros = comOQueFaltava(dia, data, id).filter((r) => r.id !== id);
   return { aguaMl: somaDeAgua(registros), registros };
+}
+
+/**
+ * Linha do "Registros de hoje" recolhido (19/12): "5 registros · último às 15:54"; `semDetalhe` = o que um aparelho antigo
+ * marcou sem horário (conta como um registro, sem entrar no "último"). Vazio: "Nenhum registro".
+ */
+export function resumoDosRegistros(registros: readonly MarcacaoDeAgua[], semDetalhe = false): string {
+  const total = registros.length + (semDetalhe ? 1 : 0);
+  if (total === 0) return 'Nenhum registro';
+  const contagem = `${total} ${total === 1 ? 'registro' : 'registros'}`;
+  if (registros.length === 0) return `${contagem} · sem horário`;
+  const ultimo = registros.reduce((a, r) => (r.hora > a.hora ? r : a));
+  return `${contagem} · último às ${horaEmBrasilia(ultimo.hora)}`;
 }
 
 /** Por que não dá para somar `ml` ao dia (teto de 20 L e de 100 marcações do servidor); `null` = pode. */

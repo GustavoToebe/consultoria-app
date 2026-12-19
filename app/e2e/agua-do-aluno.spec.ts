@@ -32,7 +32,6 @@ async function abrirComoAluno(page: Page, largura: number, extra: RespostasApi, 
 }
 
 const COPO = 'Somar Copo, 250 ml';
-const GARRAFA = 'Somar Garrafa, 500 ml';
 
 /** "Água de hoje" sempre empilhada (25/11): título, números, barra e botões em coluna, os botões embaixo dos números. */
 async function esperarEmpilhada(page: Page) {
@@ -40,10 +39,8 @@ async function esperarEmpilhada(page: Page) {
   const titulo = await caixa(page.getByRole('heading', { name: 'Água de hoje' }));
   const numeros = await caixa(page.getByText(/ de 3,00 L$/));
   const copo = await caixa(page.getByRole('button', { name: COPO }));
-  const garrafa = await caixa(page.getByRole('button', { name: GARRAFA }));
   expect(titulo.y + titulo.height).toBeLessThanOrEqual(numeros.y);
   expect(copo.y).toBeGreaterThanOrEqual(numeros.y + numeros.height);
-  expect(garrafa.y).toBeGreaterThanOrEqual(numeros.y + numeros.height);
 }
 
 for (const largura of [390, 1280]) {
@@ -57,19 +54,19 @@ for (const largura of [390, 1280]) {
 
     await page.getByRole('button', { name: COPO }).click();
     await expect(page.getByText('250 ml de 3,00 L')).toBeVisible();
-    await page.getByRole('button', { name: GARRAFA }).click();
-    await expect(page.getByText('750 ml de 3,00 L')).toBeVisible();
+    // Os registros vêm recolhidos: abre para remover.
+    await page.getByRole('button', { name: /1 registro/ }).click();
     // Errou: tocar no registro pergunta na própria linha e remove (sem "desfazer").
     await page.getByRole('button', { name: '12:00, 250 ml. Remover' }).click();
     await expect(page.getByText('Remover 250 ml das 12:00?')).toBeVisible();
     await page.getByRole('button', { name: 'Remover', exact: true }).click();
-    await expect(page.getByText('500 ml de 3,00 L')).toBeVisible();
+    await expect(page.getByText('0 ml de 3,00 L')).toBeVisible();
     await expect(page.getByRole('button', { name: '12:00, 250 ml. Remover' })).toHaveCount(0);
 
     // Vai na fila 2 s depois da última marcação, com o dia inteiro (um registro só, um id; o total é a soma da lista).
     await expect.poll(() => enviados.length, { timeout: 15_000 }).toBeGreaterThan(0);
-    await expect.poll(() => enviados[enviados.length - 1].aguaMl, { timeout: 15_000 }).toBe(500);
-    expect(enviados[enviados.length - 1].registros?.map((r) => r.ml)).toEqual([500]);
+    await expect.poll(() => enviados[enviados.length - 1].aguaMl, { timeout: 15_000 }).toBe(0);
+    expect(enviados[enviados.length - 1].registros?.map((r) => r.ml)).toEqual([]);
     expect(new Set(enviados.map((r) => r.id)).size).toBe(1);
     expect(enviados[enviados.length - 1].data).toBe('2026-10-19');
 

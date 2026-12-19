@@ -389,14 +389,17 @@ it('na virada da meia-noite de Brasília a barra zera e a marca nova vai para o 
   expect(ultima().data).toBe('2026-10-20');
 });
 
-it('o ✓ verde é só da refeição marcada com a tela aberta; a que chega do aparelho ou do servidor fica neutra', () => {
+it('toda refeição marcada (do aparelho, do servidor ou do toque) tem a caixa verde, igual ao cabeçalho; desmarcar apaga as duas', () => {
   const r = montar();
   act(() => { mockLoja.dias.set(hoje, { data: hoje, refeicoesMarcadas: [{ refeicaoUid: 'cafe', kcal: 220, proteina: 5, carboidrato: 20, gordura: 4 }], refeicoes: [] }); mockLoja.avisar(); });
   expect(marcadaNaTela(r, 'Café fictício')).toBe(true);
-  expect(checkDaRefeicao(r, 'Café fictício').props.agora).toBe(false);
+  expect(checkDaRefeicao(r, 'Café fictício').props.agora).toBe(true);
   marcar(r, 'Almoço fictício');
   expect(checkDaRefeicao(r, 'Almoço fictício').props.agora).toBe(true);
-  expect(checkDaRefeicao(r, 'Café fictício').props.agora).toBe(false);
+  expect(marcadaNaTela(r, 'Almoço fictício')).toBe(true);
+  marcar(r, 'Almoço fictício');
+  expect(checkDaRefeicao(r, 'Almoço fictício').props.agora).toBe(false);
+  expect(marcadaNaTela(r, 'Almoço fictício')).toBe(false);
 });
 
 it('numa pasta escolhida só para consulta não há marcação', () => {

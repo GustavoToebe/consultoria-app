@@ -345,7 +345,7 @@ function CartaoRefeicaoAluno({ refeicao, indice, respiro, comFibra, visiveis, ma
   const selo = marcada ? { texto: `feita${kcalMarcada}`, tipo: 'sucesso' as const, Icone: Check } : undefined;
   // O check da refeição, à direita do título (também no celular, `acoesJuntas`); refeição sem alimento não marca.
   const check = marcacao && refeicaoComItens(refeicao) ? (
-    <BotaoMarcar feito={!!marcada} agora={!!marcada && marcacao.acabouDeMarcar(refeicao.uid)} rotulo={rotuloDoCheckDaRefeicao(nome)}
+    <BotaoMarcar compacto feito={!!marcada} agora={!!marcada} rotulo={rotuloDoCheckDaRefeicao(nome)}
       desabilitado={marcacao.previa} aoTocar={() => marcacao.alternar(refeicao)} />
   ) : undefined;
   return (

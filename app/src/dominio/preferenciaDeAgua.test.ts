@@ -1,13 +1,16 @@
-import { metaQueVale, motivoParaNaoAdicionar, moverRecipiente, PREFERENCIA_DE_FABRICA, rotuloDoRecipiente, validarMeta, validarRecipiente } from './preferenciaDeAgua';
+import { metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua, RECIPIENTE_PADRAO, rotuloDoRecipiente, validarMeta, validarRecipiente } from './preferenciaDeAgua';
 
 describe('preferência da água (18/12)', () => {
-  it('padrão de fábrica igual ao do servidor: Copo 250 e Garrafa 500, sem meta', () => {
-    expect(PREFERENCIA_DE_FABRICA).toEqual({
-      recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }, { id: 'padrao-garrafa', nome: 'Garrafa', ml: 500 }],
-      metaMl: null,
-    });
-    expect(PREFERENCIA_DE_FABRICA.recipientes.map(rotuloDoRecipiente)).toEqual(['Copo · 250 ml', 'Garrafa · 500 ml']);
+  it('padrão de fábrica: um só recipiente, Copo 250 ml, sem meta', () => {
+    expect(PREFERENCIA_DE_FABRICA).toEqual({ recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }], metaMl: null });
+    expect(PREFERENCIA_DE_FABRICA.recipientes.map(rotuloDoRecipiente)).toEqual(['Copo · 250 ml']);
     expect(rotuloDoRecipiente({ id: 'x', nome: 'Squeeze', ml: 1500 })).toBe('Squeeze · 1,50 L');
+  });
+
+  it('a água usa o primeiro recipiente; dado antigo com vários vale pelo primeiro; lista vazia, o de fábrica', () => {
+    const r = (id: string) => ({ id, nome: id, ml: 100 });
+    expect(recipienteDaAgua({ recipientes: [r('a'), r('b')], metaMl: null })).toEqual(r('a'));
+    expect(recipienteDaAgua({ recipientes: [], metaMl: null })).toEqual(RECIPIENTE_PADRAO);
   });
 
   it('valida o recipiente: nome de 1 a 30 aparado e tamanho de 1 a 5000 ml', () => {
@@ -21,19 +24,6 @@ describe('preferência da água (18/12)', () => {
     expect(validarRecipiente({ nome: 'Copo', tamanho: '5000' }).valor?.ml).toBe(5000);
     expect(validarRecipiente({ nome: 'Copo', tamanho: 'muito' }).erros.tamanho).toBe('Use só números, como 250 ou 0,5 L.');
     expect(validarRecipiente({ nome: 'Co\u0007po', tamanho: '250' }).valor?.nome).toBe('Copo');
-  });
-
-  it('até 3 recipientes', () => {
-    const r = (id: string) => ({ id, nome: id, ml: 100 });
-    expect(motivoParaNaoAdicionar([r('a'), r('b')])).toBeNull();
-    expect(motivoParaNaoAdicionar([r('a'), r('b'), r('c')])).toBe('Limite de 3 recipientes.');
-  });
-
-  it('reordena para cima e para baixo; fora da lista não muda nada', () => {
-    expect(moverRecipiente(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'c', 'b']);
-    expect(moverRecipiente(['a', 'b', 'c'], 0, 1)).toEqual(['b', 'a', 'c']);
-    expect(moverRecipiente(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
-    expect(moverRecipiente(['a', 'b'], 1, 2)).toEqual(['a', 'b']);
   });
 
   it('a meta do treinador ganha da do aluno; sem nenhuma, nula', () => {

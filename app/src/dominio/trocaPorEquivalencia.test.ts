@@ -1,8 +1,8 @@
 import type { Alimento, ItemDieta, Refeicao } from '../api/tipos';
 import { novoItem, recalcularItem } from './dieta';
 import {
-  arredondarNoPasso, AVISO_COZIDO_POR_CRU, AVISO_CRU_POR_COZIDO, AVISO_TRES_VEZES, calcularTroca, diferencaNaTela, estadoDoPreparo,
-  manterAoAbrir, textoDaDiferencaDeKcal, textoDaTroca, textoDoResto, tomDaDiferenca, trocarAlimentoMantendo, trocarAlimentoNasRefeicoesMantendo, type Manter,
+  arredondarNoPasso, AVISO_COZIDO_POR_CRU, AVISO_PARECIDO_COM_O_ATUAL, AVISO_CRU_POR_COZIDO, AVISO_TRES_VEZES, calcularTroca, diferencaNaTela, estadoDoPreparo,
+  manterAoAbrir, nomesParecidos, textoDaDiferencaDeKcal, textoDaTroca, textoDoResto, tomDaDiferenca, trocarAlimentoMantendo, trocarAlimentoNasRefeicoesMantendo, type Manter,
 } from './trocaPorEquivalencia';
 
 /** Valores por 100 g no formato da TACO (dados de teste; nomes fictícios no padrão "Nome, estado"). */
@@ -25,6 +25,28 @@ const doAlimento = (a: Alimento, quantidade: number, extra: Partial<ItemDieta> =
 const ARROZ_150 = doAlimento(ARROZ, 150); // 192 kcal, P 3,75, C 42,15, G 0,3
 
 describe('calcularTroca', () => {
+  it('aviso âmbar "Parecido com o alimento atual": outro id com o mesmo nome (normalizado); o próprio alimento e nomes diferentes, não', () => {
+    const paoDeForma = alimento('pao-forma', 'Pão, trigo, forma, branco', 253, 7.6, 49.9, 2.7);
+    const item = doAlimento(paoDeForma, 50);
+    const parecido = alimento('pao-consultoria', 'Pão de forma branco', 250, 8, 49, 3, { origem: 'MANUAL' });
+    expect(calcularTroca(item, parecido, 'kcal').avisos).toEqual([AVISO_PARECIDO_COM_O_ATUAL]);
+    expect(calcularTroca(item, parecido, 'kcal', undefined, true).avisos).toEqual([AVISO_PARECIDO_COM_O_ATUAL]);
+    expect(calcularTroca(item, paoDeForma, 'kcal').avisos).not.toContain(AVISO_PARECIDO_COM_O_ATUAL);
+    expect(calcularTroca(item, PAO, 'kcal').avisos).not.toContain(AVISO_PARECIDO_COM_O_ATUAL);
+    // Item renomeado: vale também o nome da biblioteca.
+    expect(calcularTroca({ ...item, nome: 'Pão do café', nomeBiblioteca: 'Pão, trigo, forma, branco' }, parecido, 'kcal').avisos).toEqual([AVISO_PARECIDO_COM_O_ATUAL]);
+  });
+
+  it('nomesParecidos: sem acento, pontuação, ordem nem "de"; uma palavra só não basta contra um nome maior', () => {
+    expect(nomesParecidos('Pão, trigo, forma, branco', 'Pão de forma branco')).toBe(true);
+    expect(nomesParecidos('arroz FICTICIO, cozido', 'Arroz fictício cozido')).toBe(true);
+    expect(nomesParecidos('Arroz', 'arroz')).toBe(true);
+    expect(nomesParecidos('Arroz', 'Arroz integral cozido')).toBe(false);
+    expect(nomesParecidos('Feijão preto cozido', 'Feijão carioca cozido')).toBe(false);
+    expect(nomesParecidos('', 'Arroz')).toBe(false);
+    expect(nomesParecidos(null, null)).toBe(false);
+  });
+
   it.each<[string, ItemDieta, Alimento, Manter, string | null, string | null]>([
     ['arroz → batata mantendo calorias', ARROZ_150, BATATA, 'kcal', '370 g · 192 kcal · P +1 g · C +2 g · G 0 g', '≈ mesmas calorias'],
     ['arroz → frango mantendo proteína (abaixo de 50 g, de 1 em 1)', ARROZ_150, FRANGO, 'proteina', '12 g · 19 kcal · P 0 g · C −42 g · G 0 g', 'diferença de +0,09 g'],
