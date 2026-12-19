@@ -1,4 +1,4 @@
-// GERADO por scripts/icones-lucide.cjs (rode `npm run icones` ao importar um ícone novo): só os ícones usados, para o bundle
+// GERADO por scripts/icones-lucide.cjs (rode `node scripts/icones-lucide.cjs` ao importar um ícone novo): só os ícones usados, para o bundle
 // da web não levar o pacote inteiro. Não editar à mão.
 export { default as Activity } from 'lucide-react-native/icons/activity';
 export { default as AlertCircle } from 'lucide-react-native/icons/circle-alert';

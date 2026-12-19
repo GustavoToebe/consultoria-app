@@ -42,7 +42,7 @@ function gerar() {
     }
   }
   const linhas = [...usados].sort().map((n) => `export { default as ${n} } from 'lucide-react-native/icons/${arquivoDe.get(n)}';`);
-  const texto = `// GERADO por scripts/icones-lucide.cjs (rode \`npm run icones\` ao importar um ícone novo): só os ícones usados, para o bundle\n// da web não levar o pacote inteiro. Não editar à mão.\n${linhas.join('\n')}\n`;
+  const texto = `// GERADO por scripts/icones-lucide.cjs (rode \`node scripts/icones-lucide.cjs\` ao importar um ícone novo): só os ícones usados, para o bundle\n// da web não levar o pacote inteiro. Não editar à mão.\n${linhas.join('\n')}\n`;
   return { texto, desconhecidos: [...desconhecidos].sort() };
 }
 

@@ -3,7 +3,7 @@ const { getDefaultConfig } = require('expo/metro-config');
 const { withUniwindConfig } = require('uniwind/metro');
 
 const config = getDefaultConfig(__dirname);
-// O Metro não faz tree-shaking: o pacote do lucide inteiro (~1,7 MB) entrava no bundle. O barrel gerado (`npm run icones`) só leva os usados.
+// O Metro não faz tree-shaking: o pacote do lucide inteiro (~1,7 MB) entrava no bundle. O barrel gerado (`node scripts/icones-lucide.cjs`) só leva os usados.
 const LUCIDE_USADOS = path.join(__dirname, 'src/ui/lucideUsados.ts');
 const resolverDoExpo = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (contexto, nome, plataforma) =>
