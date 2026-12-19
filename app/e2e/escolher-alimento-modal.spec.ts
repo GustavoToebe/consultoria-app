@@ -169,23 +169,20 @@ test('adicionar alimento: lista com ícone, origem e macros; painel com contagen
   expect(errosDaPagina).toEqual([]);
 });
 
-test('trocar alimento: abre filtrado pelo macro do atual, com o atual marcado "Atual"; escolher o atual só fecha', async ({ page }) => {
+test('trocar alimento: abre filtrado pelo macro do atual, sem o próprio alimento (nem na contagem); escolher troca', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Trocar alimento' });
   await expect(folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' })).toBeVisible();
-  expect(await nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, ARROZ.nome, BATATA.nome]);
-  await expect(opcao(page, ARROZ.nome)).toHaveAccessibleName(`${ARROZ.nome}, TACO, atual`);
-  await expect(opcao(page, ARROZ.nome).getByText('Atual', { exact: true })).toBeVisible();
-  await opcao(page, ARROZ.nome).click();
-  await expect(folha).toHaveCount(0);
-  await expect(linha(page, ARROZ.nome)).toBeVisible();
+  // O próprio alimento do item não aparece (19/12): nem na lista nem na contagem.
+  expect(await nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome]);
+  await expect(folha.getByText('2 alimentos', { exact: true })).toBeVisible();
 
-  // Tirar o chip mostra os outros macros; escolher troca.
-  await aberto.getByRole('button', { name: `Trocar alimento: ${ARROZ.nome}` }).click();
+  // Tirar o chip mostra os outros macros (ainda sem o atual); escolher troca.
   await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
-  await expect.poll(() => nomesDasOpcoes(page)).toHaveLength(5);
+  await expect.poll(() => nomesDasOpcoes(page)).toHaveLength(4);
+  expect(await nomesDasOpcoes(page)).not.toContain(ARROZ.nome);
   await opcao(page, FRANGO.nome).click();
   await expect(page.getByText(`“${ARROZ.nome}” trocado por “${FRANGO.nome}”.`)).toBeVisible();
   expect(naoTratadas).toEqual([]);
@@ -198,9 +195,8 @@ test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidad
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
   await expect(folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' })).toBeVisible();
-  // O próprio item aparece desabilitado, "Alimento atual" (18/12), e a ordem abre em "Mais parecido com o atual".
-  expect(await nomesDasOpcoes(page)).toEqual([ARROZ.nome, ARROZ_CASA.nome, BATATA.nome]);
-  await expect(opcao(page, ARROZ.nome)).toHaveAttribute('aria-disabled', 'true');
+  // O próprio item não aparece (19/12), e a ordem abre em "Mais parecido com o atual".
+  expect(await nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome]);
   // A frase da quantidade sugerida fica no ⓘ, com a legenda.
   await expect(folha.getByText(/A quantidade sugerida mantém o que você escolhe/)).toBeHidden();
   await expect(folha.getByRole('button', { name: 'Como ler a lista' })).toHaveAccessibleDescription(/A quantidade sugerida mantém o que você escolhe em Manter \(Calorias, por padrão\)/);
@@ -221,9 +217,9 @@ test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidad
 
   // "Mais parecido com o atual" (o padrão do substituto): sem o filtro, o mesmo macro primeiro e a kcal mais perto; "Nome" volta à ordem alfabética.
   await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
-  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ.nome, ARROZ_CASA.nome, BATATA.nome, FRANGO.nome, AZEITE.nome]);
+  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome, FRANGO.nome, AZEITE.nome]);
   await folha.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Nome' }).click();
-  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, ARROZ.nome, AZEITE.nome, BATATA.nome, FRANGO.nome]);
+  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, AZEITE.nome, BATATA.nome, FRANGO.nome]);
 
   // Marcar e adicionar (seleção múltipla, 18/12).
   await opcao(page, BATATA.nome).click();
@@ -255,12 +251,13 @@ test('celular: filtros pelo botão "Filtros" com a contagem, na etapa da folha',
   await expect(painel(page)).toHaveCount(0);
   await page.getByRole('button', { name: 'Filtros, 1 ligado' }).click();
   const etapa = page.getByRole('dialog', { name: 'Filtros de alimentos' });
-  await expect(etapa.getByRole('checkbox', { name: 'Carboidrato, 3 alimentos' })).toBeChecked();
+  // As contagens do painel também sem o próprio alimento do item (19/12).
+  await expect(etapa.getByRole('checkbox', { name: 'Carboidrato, 2 alimentos' })).toBeChecked();
   await etapa.getByRole('checkbox', { name: 'Proteína, 1 alimento' }).click();
-  await etapa.getByRole('button', { name: 'Mostrar 4 alimentos' }).click();
+  await etapa.getByRole('button', { name: 'Mostrar 3 alimentos' }).click();
   await expect(page.getByRole('dialog', { name: 'Trocar alimento' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Filtros, 1 ligado' })).toBeVisible();
-  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, ARROZ.nome, BATATA.nome, FRANGO.nome]);
+  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome, FRANGO.nome]);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
 });

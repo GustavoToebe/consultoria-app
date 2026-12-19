@@ -63,7 +63,7 @@ const BATEL = cat('c4', 'Prato fictício do Batel', { fonte: 'Batel Grill. Tabel
 
 async function montar(busca: string, { filtros = SEM_FILTROS_DE_ALIMENTOS, aoEscolher = jest.fn(), idAtual }: { filtros?: FiltrosDeAlimentos; aoEscolher?: (a: Alimento) => void; idAtual?: string } = {}) {
   let a: Arvore | undefined;
-  await Renderer.act(async () => { a = Renderer.create(<SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={aoEscolher} idAtual={idAtual} aoFechar={jest.fn()} />); });
+  await Renderer.act(async () => { a = Renderer.create(<SecaoDaTaco busca={busca} filtros={filtros} aoEscolher={aoEscolher} idAtual={idAtual} />); });
   // A pausa da digitação (300 ms) e a resposta.
   await Renderer.act(async () => { jest.advanceTimersByTime(350); });
   await Renderer.act(async () => { await Promise.resolve(); });
@@ -130,9 +130,11 @@ describe('SecaoDaTaco', () => {
     expect(recalcularItem({ ...novoItem(semKcal), quantidade: 10 }, semKcal).kcal).toBeNull();
   });
 
-  it('na troca, o filtro de macro predominante da lista e "Atual" no próprio item', async () => {
-    const a = await montar('fic', { filtros: { ...SEM_FILTROS_DE_ALIMENTOS, macros: new Set(['proteina']) }, idAtual: 'c3' });
-    expect(botoes(a).map((b) => b.props.accessibilityLabel)).toEqual(['Frango fictício, TACO, atual']);
+  it('na troca, o filtro de macro predominante da lista; o próprio alimento do item não aparece (19/12)', async () => {
+    const a = await montar('fic', { filtros: { ...SEM_FILTROS_DE_ALIMENTOS, macros: new Set(['proteina']) } });
+    expect(botoes(a).map((b) => b.props.accessibilityLabel)).toEqual(['Frango fictício, TACO']);
+    const semOAtual = await montar('fic', { idAtual: 'c1' });
+    expect(botoes(semOAtual).map((b) => b.props.accessibilityLabel)).toEqual(['Açúcar fictício, TACO', 'Frango fictício, TACO']);
   });
 
   it('"Mostrando X de Y" quando a busca casa mais do que mostra', async () => {
@@ -152,13 +154,14 @@ describe('troca com equivalência na folha', () => {
     const escolher = jest.fn();
     const fechar = jest.fn();
     await Renderer.act(async () => { Renderer.create(<FolhaAlimentos alimentos={[arroz, semCalorias]} atual={atual} aoEscolher={escolher} aoFechar={fechar} />); });
-    const props = mockFolha.mock.calls.at(-1)![0] as { aoAcionar: (a: Alimento) => void };
+    const props = mockFolha.mock.calls.at(-1)![0] as { aoAcionar: (a: Alimento) => void; itens: Alimento[] };
+    // O próprio alimento do item não é oferecido (19/12).
+    expect(props.itens.map((a) => a.id)).toEqual([semCalorias.id]);
     props.aoAcionar(semCalorias);
     expect(escolher).not.toHaveBeenCalled();
     props.aoAcionar(alimentoDaTaco(FRANGO));
     expect(escolher).toHaveBeenCalledWith(expect.objectContaining({ id: FRANGO.id }), 'kcal');
-    props.aoAcionar(arroz);
-    expect(fechar).toHaveBeenCalled();
+    expect(fechar).not.toHaveBeenCalled();
   });
 
   it('na troca: topo fixo, busca e chips numa linha, contagem no fim e "Limpar filtros" só na barra; fora dela, a folha de sempre', async () => {

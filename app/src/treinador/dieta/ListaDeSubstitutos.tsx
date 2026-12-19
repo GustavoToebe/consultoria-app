@@ -24,25 +24,35 @@ import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
-import { macroPorExtenso } from '../../ui/ValoresDaDieta';
+import { ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { acoesDeMover } from '../acoesDeMover';
 import { FolhaDeAcoes } from '../FolhaDeAcoes';
 
-/** Larguras fixas das colunas: a quantidade (cabe "1.000" e o "g" dentro), a kcal com a diferença e o P/C/G. */
+/** Larguras fixas das colunas da direita: a quantidade (cabe "1.000" e o "g" dentro) e a kcal com a diferença embaixo. */
 const QUANTIDADE = 96;
-const KCAL = 136;
-const MACROS = 120;
+const KCAL = 152;
 const VAO = espaco(1);
-/** Nome com ao menos ~160 px: abaixo disso a linha vira duas (nome e ✕ em cima; quantidade, kcal e P/C/G embaixo). */
-export const LARGURA_EM_UMA_LINHA = LARGURA_DA_ALCA + 160 + QUANTIDADE + KCAL + MACROS + ALVO_TOQUE + 5 * VAO;
+/** O bloco do nome (nome, selo e os chips P, C e G embaixo): ao menos o que os três chips pedem numa linha, e um teto. */
+const NOME_MINIMO = 240;
+const NOME_MAXIMO = 290;
+const DIREITA = QUANTIDADE + KCAL + ALVO_TOQUE + 3 * VAO;
+/** Abaixo disso a linha vira duas: alça, nome com os chips e ✕ em cima; quantidade e kcal embaixo. */
+export const LARGURA_EM_UMA_LINHA = LARGURA_DA_ALCA + VAO + NOME_MINIMO + DIREITA;
+/**
+ * Teto do bloco (título, linhas e "Adicionar"): numa coluna larga, o bloco do nome esticado deixava o meio da linha vazio
+ * (19/12); com o teto, o que sobra fica depois do bloco, não entre o nome e a quantidade.
+ */
+export const LARGURA_MAXIMA_DOS_SUBSTITUTOS = LARGURA_DA_ALCA + VAO + NOME_MAXIMO + DIREITA;
 
 const WEB = Platform.OS === 'web';
 
 /**
- * Os substitutos do alimento aberto (D3; 18/12, `docs/planos/substitutos-multiselect-18-12.md`): "Substitutos · N de 6" e uma
- * linha por substituto em colunas de largura fixa (nome com o selo da origem, quantidade com o "g" dentro, kcal com o que
- * sobra contra o item, P/C/G e ✕), com divisória fina e a mesma altura; o nome quebra em até 2 linhas (1 com o aviso âmbar de
- * parecido). Medida a lista, abaixo de `LARGURA_EM_UMA_LINHA` cada substituto ocupa duas linhas nas mesmas colunas. Arrastar
+ * Os substitutos do alimento aberto (D3; 18/12, `docs/planos/substitutos-multiselect-18-12.md`; 19/12): "Substitutos · N de 6"
+ * e uma linha por substituto: à esquerda (cresce até `NOME_MAXIMO`) a alça, o nome com o selo da origem e, logo embaixo, os
+ * chips P, C e G com as cores dos macros (`ValoresDaDieta`, a mesma peça da lista de alimentos; o chip inteiro desce, nunca
+ * corta); à direita, em colunas fixas, a quantidade com o "g" dentro, a kcal com o que sobra contra o item e o ✕, com
+ * divisória fina e a mesma altura; o nome quebra em até 2 linhas (1 com o aviso âmbar de parecido). Medida a lista, abaixo de
+ * `LARGURA_EM_UMA_LINHA` a quantidade e a kcal descem para uma segunda linha, embaixo dos chips. Arrastar
  * pela alça reordena (a ordem que o aluno vê, com o "Ordem alterada." e Desfazer); tocar na alça abre "Mover para cima/baixo"
  * (o caminho sem arrastar, WCAG 2.5.7). O ✕ remove sem perguntar (quem chama avisa com Desfazer). No fim, "Adicionar
  * substituto" na largura das linhas ou, cheio, "Limite de 6 substitutos". Os substitutos nunca somam no total.
@@ -70,7 +80,7 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
   const recalcular = biblioteca && algumForaDoPadrao(item, biblioteca);
   const emMovimento = mover !== null ? substitutos[mover] : undefined;
   return (
-    <View style={estilos.lista}>
+    <View style={[estilos.lista, { maxWidth: LARGURA_MAXIMA_DOS_SUBSTITUTOS }]}>
       <Texto variante="secao" nivel={3}>{tituloDosSubstitutos(substitutos.length)}</Texto>
       {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : (
         <View testID="linhas-dos-substitutos" onLayout={aoMedir} style={[estilos.linhas, { borderTopColor: cores.divisor }]}>
@@ -106,13 +116,6 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
   );
 }
 
-/** "P 5 · C 28 · G 0,2" (os macros da quantidade, gravados com ela); o substituto antigo, sem eles, "—". */
-const textoDosMacros = (s: SubstitutoDieta) =>
-  (s.proteina == null && s.carboidrato == null && s.gordura == null ? SEM_DADO
-    : [`P ${numeroParaTela(s.proteina, 1)}`, `C ${numeroParaTela(s.carboidrato, 1)}`, `G ${numeroParaTela(s.gordura, 1)}`].join(' · '));
-const macrosPorExtenso = (s: SubstitutoDieta) =>
-  [macroPorExtenso('proteína', s.proteina ?? null), macroPorExtenso('carboidrato', s.carboidrato ?? null), macroPorExtenso('gordura', s.gordura ?? null)].join(', ');
-
 function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, aviso, aoMudarQuantidade, aoMover, aoRemover }: {
   s: SubstitutoDieta; indice: number; emUmaLinha: boolean; arraste: ArrasteDaLista;
   origem: string | null; diferenca: string | null; aviso: string | null;
@@ -124,9 +127,11 @@ function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, 
   const comNome = (el: View | null) => {
     if (WEB && el && 'setAttribute' in el && typeof el.setAttribute === 'function') el.setAttribute('title', s.nome);
   };
+  // Os macros da quantidade, gravados com ela (o substituto antigo, sem eles, mostra "—" em cada um); sem fibra, que o substituto não grava.
+  const totais = { kcal: null, proteina: s.proteina ?? null, carboidrato: s.carboidrato ?? null, gordura: s.gordura ?? null };
   const nome = (
-    <View testID="nome-do-substituto" style={estilos.celulaDoNome}>
-      <View style={estilos.nomeESelo}>
+    <View testID="bloco-do-nome" style={estilos.celulaDoNome}>
+      <View testID="nome-do-substituto" style={estilos.nomeESelo}>
         <View ref={comNome} style={estilos.nome}>
           <Texto numberOfLines={aviso ? 1 : 2} style={estilos.textoDoNome}>{s.nome}</Texto>
         </View>
@@ -138,6 +143,7 @@ function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, 
           <Texto variante="pequeno" cor={cores.atencao} numberOfLines={1} style={estilos.textoDoAviso}>{aviso}</Texto>
         </View>
       ) : null}
+      <View testID="macros-do-substituto"><ValoresDaDieta totais={totais} inicio semKcal /></View>
     </View>
   );
   const quantidade = (
@@ -146,12 +152,10 @@ function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, 
         aoMudar={aoMudarQuantidade} erro={erro} erroSemTexto />
     </View>
   );
-  const kcal = s.kcal != null ? `${numeroParaTela(s.kcal, 0)} kcal` : SEM_DADO;
-  // A letra é só visual: o leitor ouve o nome inteiro num texto que não aparece (como em `ValoresDaDieta`).
-  const macros = (
-    <View>
-      <Texto variante="pequeno" numerico numberOfLines={1} aria-hidden>{textoDosMacros(s)}</Texto>
-      <Texto style={estilos.soParaLeitor}>{macrosPorExtenso(s)}</Texto>
+  const kcal = (
+    <View testID="kcal-do-substituto" style={emUmaLinha ? estilos.kcal : estilos.kcalEmbaixo}>
+      <Texto numerico numberOfLines={1}>{s.kcal != null ? `${numeroParaTela(s.kcal, 0)} kcal` : SEM_DADO}</Texto>
+      {diferenca ? <Texto variante="pequeno" numerico cor="suave">{diferenca}</Texto> : null}
     </View>
   );
   const remover = <IconeBotao Icone={X} rotulo={`Tirar o substituto ${s.nome}`} aoTocar={aoRemover} />;
@@ -163,11 +167,7 @@ function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, 
             <AlcaDoSubstituto arraste={arraste} indice={indice} nome={s.nome} aoTocar={aoMover} />
             {nome}
             {quantidade}
-            <View testID="kcal-do-substituto" style={estilos.kcal}>
-              <Texto numerico numberOfLines={1}>{kcal}</Texto>
-              {diferenca ? <Texto variante="pequeno" numerico cor="suave" numberOfLines={1}>{diferenca}</Texto> : null}
-            </View>
-            <View testID="macros-do-substituto" style={estilos.macros}>{macros}</View>
+            {kcal}
             {remover}
           </>
         ) : (
@@ -179,10 +179,7 @@ function LinhaDoSubstituto({ s, indice, emUmaLinha, arraste, origem, diferenca, 
             </View>
             <View style={estilos.linhaDeBaixo}>
               {quantidade}
-              <View testID="kcal-do-substituto" style={estilos.valoresEmpilhados}>
-                <Texto variante="pequeno" numerico numberOfLines={2}>{[kcal, diferenca].filter(Boolean).join(' · ')}</Texto>
-                {macros}
-              </View>
+              {kcal}
             </View>
           </>
         )}
@@ -217,12 +214,12 @@ const estilos = StyleSheet.create({
   lista: { gap: espaco(1.5) },
   linhas: { borderTopWidth: 1 },
   substituto: { borderBottomWidth: 1 },
-  // Mesma altura em todas: o nome em até 2 linhas (40) e o campo (44) cabem.
-  umaLinha: { flexDirection: 'row', alignItems: 'center', gap: VAO, minHeight: 56, paddingVertical: espaco(0.75) },
+  // Mesma altura em todas: o nome em até 2 linhas (40, ou 1 com o aviso) e os chips embaixo (~20) cabem.
+  umaLinha: { flexDirection: 'row', alignItems: 'center', gap: VAO, minHeight: 76, paddingVertical: espaco(0.75) },
   duasLinhas: { gap: espaco(0.5), paddingVertical: espaco(0.75) },
   linhaDeCima: { flexDirection: 'row', alignItems: 'center', gap: VAO, minHeight: ALVO_TOQUE },
   linhaDeBaixo: { flexDirection: 'row', alignItems: 'center', gap: VAO, minHeight: 48, paddingLeft: LARGURA_DA_ALCA + VAO },
-  celulaDoNome: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center' },
+  celulaDoNome: { flex: 1, minWidth: 0, gap: espaco(0.5), justifyContent: 'center' },
   nomeESelo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minWidth: 0 },
   nome: { flexShrink: 1, minWidth: 0 },
   textoDoNome: { fontSize: 15, lineHeight: 20 },
@@ -230,12 +227,10 @@ const estilos = StyleSheet.create({
   textoDoAviso: { flexShrink: 1, minWidth: 0 },
   quantidade: { width: QUANTIDADE, flexShrink: 0 },
   kcal: { width: KCAL, flexShrink: 0, justifyContent: 'center' },
-  macros: { width: MACROS, flexShrink: 0, justifyContent: 'center' },
-  valoresEmpilhados: { flex: 1, minWidth: 0, gap: 2, justifyContent: 'center' },
+  kcalEmbaixo: { flex: 1, minWidth: 0, justifyContent: 'center' },
   alca: { width: LARGURA_DA_ALCA, minHeight: ALVO_TOQUE, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', flexShrink: 0, borderRadius: RAIO_CONTROLE },
   alvoDaAlca: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   agarrar: { cursor: 'grab', userSelect: 'none', touchAction: 'none' } as never,
-  soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
   recalcular: { alignItems: 'flex-start' },
   limite: { minHeight: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE },
 });

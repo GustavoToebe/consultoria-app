@@ -32,6 +32,23 @@ const NOME: Record<Nutriente, { nome: string; artigo: string; informado: string 
 export const AVISO_COZIDO_POR_CRU = 'Trocar cozido por cru muda o peso: confira a quantidade.';
 export const AVISO_CRU_POR_COZIDO = 'Trocar cru por cozido muda o peso: confira a quantidade.';
 export const AVISO_TRES_VEZES = 'Mais de 3 vezes a quantidade atual: confira.';
+/** O candidato é outro alimento (outro id) com o nome do item: o treinador confere se não é o mesmo (19/12). */
+export const AVISO_PARECIDO_COM_O_ATUAL = 'Parecido com o alimento atual';
+
+/** Palavras que não distinguem um alimento ("Pão de forma" e "Pão, forma" dizem o mesmo). */
+const PALAVRAS_VAZIAS = new Set(['de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'e', 'em', 'ao', 'na', 'no']);
+const palavrasDoNome = (nome: string | null | undefined): Set<string> =>
+  new Set(semAcento(nome ?? '').split(/[^a-z0-9]+/).filter((p) => p.length > 1 && !PALAVRAS_VAZIAS.has(p)));
+
+/**
+ * Dois nomes do mesmo alimento, sem acento, caixa, pontuação, ordem nem "de/com…": as mesmas palavras, ou as 2 ou mais
+ * palavras de um todas no outro ("Pão de forma branco" e "Pão, trigo, forma, branco"). Uma palavra só ("Arroz") não basta
+ * contra um nome maior, senão todo arroz seria parecido.
+ */
+export function nomesParecidos(a: string | null | undefined, b: string | null | undefined): boolean {
+  const [menor, maior] = [palavrasDoNome(a), palavrasDoNome(b)].sort((x, y) => x.size - y.size);
+  return menor.size > 0 && (menor.size >= 2 || menor.size === maior.size) && [...menor].every((p) => maior.has(p));
+}
 const avisoDoTeto = (u: UnidadeAlimento) => (u === 'ml' ? 'Passa de 1 litro: confira a quantidade.' : 'Passa de 1 kg: confira a quantidade.');
 
 export interface Troca {
@@ -135,6 +152,9 @@ export function calcularTroca(item: ItemDieta, candidato: Alimento, manter: Mant
     return [n, antes == null || depois == null ? null : Math.round((depois - antes) * 1000) / 1000];
   })) as ValoresDaTroca;
   const avisos: string[] = [];
+  if (candidato.id !== item.alimentoId && (nomesParecidos(candidato.nome, item.nome) || nomesParecidos(candidato.nome, item.nomeBiblioteca))) {
+    avisos.push(AVISO_PARECIDO_COM_O_ATUAL);
+  }
   if (manter !== 'quantidade' && quantidade) {
     if (item.quantidade && item.unidade === unidade && quantidade > 3 * item.quantidade) avisos.push(AVISO_TRES_VEZES);
     if (unidade !== 'un' && quantidade > 1000) avisos.push(avisoDoTeto(unidade));

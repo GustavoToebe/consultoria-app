@@ -20,9 +20,11 @@ const ARROZ = alimento(1, 'Arroz fictício cozido', 128, 2.5, 28, 0.2, { fonte: 
 const FEIJAO = alimento(2, 'Feijão fictício', 76, 4.8, 13.6, 0.5);
 const NOME_LONGO = 'Macarrão fictício integral cozido sem sal com azeite e ervas finas da casa';
 const MACARRAO = alimento(3, NOME_LONGO, 124, 4.5, 26, 0.6, { fonte: TACO, origem: 'CATALOGO' });
+// Outro alimento (outro id) com o nome do atual: fica nas folhas, com o aviso âmbar (19/12).
+const ARROZ_PARECIDO = alimento(4, 'Arroz cozido fictício', 130, 2.6, 28.4, 0.3);
 const CANDIDATOS = ['Batata fictícia', 'Mandioca fictícia', 'Cuscuz fictício', 'Inhame fictício', 'Aipim fictício', 'Polenta fictícia']
   .map((nome, i) => alimento(10 + i, nome, 80 + i * 10, 2, 18 + i, 0.3));
-const BIBLIOTECA = [ARROZ, FEIJAO, MACARRAO, ...CANDIDATOS];
+const BIBLIOTECA = [ARROZ, FEIJAO, MACARRAO, ARROZ_PARECIDO, ...CANDIDATOS];
 
 const sub = (a: Alimento, quantidade: number, kcal: number): SubstitutoDieta =>
   ({ alimentoId: a.id, nome: a.nome, quantidade, unidade: 'g', kcal, proteina: 7.2, carboidrato: 20.4, gordura: 0.8 });
@@ -68,6 +70,44 @@ async function abrir(page: Page, largura: number, substitutos: SubstitutoDieta[]
 const caixa = async (l: Locator) => (await l.boundingBox())!;
 const nomesNaOrdem = async (aberto: Locator) => aberto.getByTestId('linha-do-substituto').evaluateAll((ls) => ls.map((l) => l.getAttribute('aria-label')));
 const semRolagemHorizontal = async (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+/** Uma linha só (PC): a quantidade no mesmo centro vertical do bloco do nome. */
+const emUmaLinha = async (linha: Locator) => {
+  const [q, n] = [await caixa(linha.getByTestId('quantidade-do-substituto')), await caixa(linha.getByTestId('bloco-do-nome'))];
+  return Math.abs((q.y + q.height / 2) - (n.y + n.height / 2)) < 4;
+};
+/**
+ * Os chips P, C e G da linha: o texto de cada um inteiro (sem "…": nada mais largo que a caixa) e dentro do bloco do nome;
+ * a cor da marca de cada um (o quadradinho de 8 px).
+ */
+const chipsDosMacros = (linha: Locator) => linha.getByTestId('macros-do-substituto').evaluate((el) => {
+  const bloco = el.closest('[data-testid="bloco-do-nome"]')!.getBoundingClientRect();
+  const textos = [...el.querySelectorAll<HTMLElement>('[aria-hidden="true"]')].filter((t) => /^[PCG] /.test(t.textContent ?? ''));
+  const marcas = [...el.querySelectorAll<HTMLElement>('div')].filter((m) => { const r = m.getBoundingClientRect(); return r.width === 8 && r.height === 8; });
+  return {
+    textos: textos.map((t) => t.textContent),
+    cortados: textos.filter((t) => t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > bloco.right + 1).length,
+    cores: marcas.map((m) => getComputedStyle(m).backgroundColor),
+  };
+});
+/** As cores P, C e G da linha do item na dieta (a mesma `ValoresDaDieta` da lista de alimentos), fora do bloco dos substitutos. */
+const coresDosMacrosDoItem = (page: Page) => page.evaluate(() => ['P', 'C', 'G'].map((letra) => {
+  const marca = [...document.querySelectorAll<HTMLElement>('div')].find((m) => {
+    const r = m.getBoundingClientRect();
+    return r.width === 8 && r.height === 8 && !m.closest('[data-testid="linhas-dos-substitutos"]') && (m.nextElementSibling?.textContent ?? '').startsWith(`${letra} `);
+  });
+  return marca ? getComputedStyle(marca).backgroundColor : null;
+}));
+/**
+ * A maior área vazia DENTRO da linha, numa linha só: do fim do conteúdo do bloco do nome (texto, selo, chips) até a borda da
+ * quantidade. O que sobra depois do ✕ (o bloco tem teto) não conta.
+ */
+const vaoAntesDaQuantidade = (linha: Locator) => linha.evaluate((l) => {
+  const bloco = l.querySelector('[data-testid="bloco-do-nome"]')!;
+  const fim = Math.max(...[...bloco.querySelectorAll('*')].filter((e) => e.children.length === 0 || e.tagName.toLowerCase() === 'svg')
+    .map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.right));
+  return l.querySelector('[data-testid="quantidade-do-substituto"]')!.getBoundingClientRect().left - fim;
+});
+const VAO_MAXIMO_NA_LINHA = 120;
 
 for (const largura of [1920, 1280, 390, 360]) {
   test(`${largura}: colunas alinhadas com nome curto e longo, mesma altura, selo, título e "Adicionar" na largura das linhas`, async ({ page }) => {
@@ -81,7 +121,8 @@ for (const largura of [1920, 1280, 390, 360]) {
       expect(Math.abs(a.x - b.x), `${coluna} na mesma borda`).toBeLessThan(1);
       expect(Math.abs(a.width - b.width), `${coluna} com a mesma largura`).toBeLessThan(1);
     }
-    expect(Math.abs((await caixa(curta)).height - (await caixa(longa)).height), 'mesma altura').toBeLessThan(1);
+    // Numa linha só, a mesma altura (nome curto e longo); em duas, o nome longo pode empurrar os chips para baixo.
+    if (largura >= 1280) expect(Math.abs((await caixa(curta)).height - (await caixa(longa)).height), 'mesma altura').toBeLessThan(1);
     // O nome longo quebra (até 2 linhas) sem empurrar a quantidade: o nome termina antes do campo.
     const nomeLongo = await caixa(longa.getByTestId('nome-do-substituto'));
     expect(nomeLongo.height).toBeGreaterThan(30);
@@ -97,20 +138,30 @@ for (const largura of [1920, 1280, 390, 360]) {
     expect(Math.abs(adicionar.x - lista.x)).toBeLessThan(1);
     expect(Math.abs(adicionar.width - lista.width)).toBeLessThan(1);
     expect(await semRolagemHorizontal(page)).toBeLessThanOrEqual(0);
-    // No PC (a partir de 1280) cada substituto é uma linha só: nome, quantidade, kcal, P/C/G e ✕ no mesmo centro vertical.
+    // No PC (a partir de 1280) cada substituto é uma linha só: o bloco do nome (com os chips embaixo), quantidade, kcal e ✕ no
+    // mesmo centro vertical. No celular a quantidade e a kcal descem, embaixo dos chips.
     if (largura >= 1280) {
       const centro = async (l: Locator) => { const c = await caixa(l); return c.y + c.height / 2; };
       const meio = await centro(curta.getByTestId('quantidade-do-substituto'));
-      for (const l of [curta.getByTestId('nome-do-substituto'), curta.getByTestId('kcal-do-substituto'), curta.getByTestId('macros-do-substituto'), curta.getByRole('button', { name: `Tirar o substituto ${FEIJAO.nome}` })]) {
+      for (const l of [curta.getByTestId('bloco-do-nome'), curta.getByTestId('kcal-do-substituto'), curta.getByRole('button', { name: `Tirar o substituto ${FEIJAO.nome}` })]) {
         expect(Math.abs((await centro(l)) - meio)).toBeLessThan(4);
       }
+    } else {
+      const [macros, quantidade] = [await caixa(curta.getByTestId('macros-do-substituto')), await caixa(curta.getByTestId('quantidade-do-substituto'))];
+      expect(quantidade.y, 'quantidade embaixo dos chips').toBeGreaterThanOrEqual(macros.y + macros.height - 1);
     }
+    // Os chips P, C e G logo abaixo do nome, inteiros e com as cores dos macros da linha do item (a mesma peça).
+    const chips = await chipsDosMacros(curta);
+    expect(chips.textos).toEqual(['P 7,2 g', 'C 20,4 g', 'G 0,8 g']);
+    expect(chips.cortados, 'nenhum macro cortado').toBe(0);
+    expect(chips.cores).toEqual(await coresDosMacrosDoItem(page));
+    expect(new Set(chips.cores).size, 'três cores diferentes').toBe(3);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
 }
 
-test('selecionar 3 e adicionar: caixas, contador, já adicionado e atual desabilitados, ordem "Mais parecido", Manter', async ({ page }) => {
+test('selecionar 3 e adicionar: caixas, contador, já adicionado marcado e desabilitado, sem o atual, ordem "Mais parecido", Manter', async ({ page }) => {
   const { aberto, naoTratadas, errosDaPagina } = await abrir(page, 1920);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
@@ -118,14 +169,18 @@ test('selecionar 3 e adicionar: caixas, contador, já adicionado e atual desabil
   await expect(folha.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Mais parecido com o atual' })).toBeChecked();
   await expect(folha.getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Calorias', exact: true })).toBeChecked();
   await expect(folha.getByText('Substitutos de:')).toBeVisible();
-  // O próprio alimento e os já adicionados aparecem, desabilitados e com o motivo.
+  // O próprio alimento não aparece nem conta (19/12); o parecido (outro id) fica, com o aviso âmbar; o já adicionado aparece
+  // marcado e desabilitado, com o motivo.
   const opcao = (nome: string) => folha.getByRole('option', { name: new RegExp(`^${nome},`) });
-  await expect(opcao(ARROZ.nome)).toHaveAttribute('aria-disabled', 'true');
-  await expect(opcao(ARROZ.nome).getByText('Alimento atual')).toBeVisible();
+  await expect(opcao(ARROZ.nome)).toHaveCount(0);
+  await expect(folha.getByText(`${BIBLIOTECA.length - 1} alimentos`, { exact: true })).toBeVisible();
+  await expect(opcao(ARROZ_PARECIDO.nome).getByRole('note')).toHaveText('Parecido com o alimento atual');
+  await expect(opcao(ARROZ_PARECIDO.nome)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-disabled', 'true');
+  await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-selected', 'true');
   await expect(opcao(FEIJAO.nome).getByText('Já adicionado')).toBeVisible();
   await opcao(FEIJAO.nome).click({ force: true });
-  await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-selected', 'false');
+  await expect(opcao(FEIJAO.nome)).toHaveAttribute('aria-selected', 'true');
 
   const status = folha.getByRole('status').filter({ hasText: 'selecionado' });
   await expect(status).toHaveText('Nenhum selecionado · cabem mais 4');
@@ -239,7 +294,8 @@ test('remover sem confirmação, com Desfazer no aviso (volta na mesma posição
   expect(errosDaPagina).toEqual([]);
 });
 
-// Teste-guarda: sem rolagem horizontal na página nem na folha, e o rodapé da folha à vista, nas larguras do PC e do celular.
+// Teste-guarda: sem rolagem horizontal na página nem na folha, e o rodapé da folha à vista, nas larguras do PC e do celular;
+// nenhum macro cortado e, numa linha só, sem área vazia (> 120 px) entre o nome e a quantidade (19/12).
 const LARGURAS = [...RESOLUCOES.map((r) => ({ largura: r.largura, altura: r.altura })), { largura: 360, altura: 780 }, { largura: 390, altura: 844 }, { largura: 430, altura: 932 }];
 for (const { largura, altura } of LARGURAS) {
   test(`guarda ${largura}×${altura}: bloco e folha sem rolagem horizontal, rodapé à vista`, async ({ page }) => {
@@ -247,10 +303,13 @@ for (const { largura, altura } of LARGURAS) {
     await expect(aberto.getByTestId('linha-do-substituto')).toHaveCount(2);
     expect(await semRolagemHorizontal(page), `página em ${largura}`).toBeLessThanOrEqual(0);
     const lista = await caixa(aberto.getByTestId('linhas-dos-substitutos'));
-    console.log(`largura-da-lista ${largura}: ${Math.round(lista.width)} px, ${await aberto.getByTestId('macros-do-substituto').count() ? 'uma linha' : 'duas linhas'}`);
     for (const l of await aberto.getByTestId('linha-do-substituto').all()) {
       const c = await caixa(l);
       expect(c.x + c.width, 'a linha cabe na lista').toBeLessThanOrEqual(lista.x + lista.width + 1);
+      expect((await chipsDosMacros(l)).cortados, `macro cortado em ${largura}`).toBe(0);
+      const umaLinha = await emUmaLinha(l);
+      if (largura >= 1280) expect(umaLinha, `uma linha em ${largura}`).toBe(true);
+      if (umaLinha) expect(await vaoAntesDaQuantidade(l), `vão entre o nome e a quantidade em ${largura}`).toBeLessThanOrEqual(VAO_MAXIMO_NA_LINHA);
     }
     await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
     const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });

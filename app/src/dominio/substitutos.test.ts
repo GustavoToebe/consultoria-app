@@ -3,7 +3,7 @@ import { comQuantidadeDigitada, somar } from './dieta';
 import { comMedidaCaseira } from './medidaCaseira';
 import {
   avisoDeParecido, calcularQuantidadeEquivalente, comNovosSubstitutos, comQuantidadeDoSubstituto, devolverSubstituto, equivalencia, type EscalaEmCurso, escalarNaEdicao,
-  escalarSubstitutos, impedimentoDoCandidato, novoSubstituto, rotuloDoAdicionarSubstitutos, SUBSTITUTOS_MAXIMO, textoDaSelecaoDeSubstitutos, textoDoSubstituto,
+  escalarSubstitutos, impedimentoDoCandidato, novoSubstituto, rotuloDoAdicionarSubstitutos, semOAlimentoAtual, SUBSTITUTOS_MAXIMO, textoDaSelecaoDeSubstitutos, textoDoSubstituto,
   tituloDosSubstitutos, vagasDeSubstituto,
 } from './substitutos';
 
@@ -18,6 +18,16 @@ const arroz: ItemDieta = {
 };
 
 describe('substitutos', () => {
+  it('o próprio alimento do item sai dos candidatos (e da contagem); parecido de outro id e já adicionado ficam', () => {
+    const comUm = { ...arroz, substitutos: [{ alimentoId: 'feijao', nome: 'Feijão', quantidade: 100, unidade: 'g' as const }] };
+    const lista = [alimento('arroz'), alimento('arroz-da-casa', { nome: 'Arroz' }), alimento('feijao'), alimento('batata')];
+    expect(semOAlimentoAtual(comUm, lista).map((a) => a.id)).toEqual(['arroz-da-casa', 'feijao', 'batata']);
+    expect(semOAlimentoAtual(comUm, lista)).toHaveLength(3);
+    // Item manual (sem alimento) ou sem item: nada sai.
+    expect(semOAlimentoAtual({ alimentoId: null }, lista)).toHaveLength(4);
+    expect(semOAlimentoAtual(undefined, lista)).toHaveLength(4);
+  });
+
   it('equivalência pelo carboidrato (o macro escolhido no seletor), arredondada a 5 g', () => {
     // 28 g de carboidrato ÷ (25 g por 100 g) = 112 g → 110 g.
     expect(calcularQuantidadeEquivalente(arroz, alimento('macarrao', { carboidrato: 25 }), 'carboidrato')).toBe(110);
@@ -116,6 +126,9 @@ describe('substitutos', () => {
     expect(avisoDeParecido(arroz, subs, 4)).toBeNull();
     // O nome da biblioteca do item também conta (o item pode ter nome de exibição).
     expect(avisoDeParecido({ ...arroz, nome: 'Arroz da casa', nomeBiblioteca: 'Batata' }, subs, 4)).toBe('Parecido com o alimento original');
+    // O mesmo critério da folha (19/12): "Pão de forma branco" é parecido com "Pão, trigo, forma, branco".
+    const pao = { ...arroz, alimentoId: 'pao', nome: 'Pão, trigo, forma, branco' };
+    expect(avisoDeParecido(pao, [s('pao-casa', 'Pão de forma branco')], 0)).toBe('Parecido com o alimento original');
   });
 
   it('mudar a quantidade do item leva os substitutos na mesma proporção', () => {
