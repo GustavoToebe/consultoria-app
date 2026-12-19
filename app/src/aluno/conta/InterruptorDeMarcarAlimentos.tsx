@@ -5,17 +5,17 @@ import { Interruptor } from '../../ui/Campos';
 import { Cartao } from '../../ui/Cartao';
 import { ListaComIcones, type ItemComIcone } from '../../ui/ListaComIcones';
 
-export const ROTULO_MARCAR_ALIMENTOS = 'Marcar alimentos da dieta';
+export const ROTULO_MARCAR_ALIMENTOS = 'Marcar refeições feitas';
 export const AJUDA_MARCAR_ALIMENTOS = 'O que você já marcou continua guardado.';
 
 const COMO_FUNCIONA: readonly ItemComIcone[] = [
-  { icone: CircleCheck, texto: 'Marque o que já comeu.' },
-  { icone: Bell, texto: 'O app lembra o que faltou.' },
+  { icone: CircleCheck, texto: 'Marque as refeições que já fez.' },
+  { icone: Bell, texto: 'O app lembra a refeição que faltou.' },
   { icone: Smile, texto: 'É opcional: só para te ajudar.' },
 ];
 
 /**
- * "Marcar alimentos da dieta" (18/12, `docs/planos/marcar-alimentos-da-dieta-18-12.md`) em Aparência e preferências: ligada
+ * "Marcar refeições feitas" (18/12, `docs/planos/marcar-alimentos-da-dieta-18-12.md`; por refeição desde a mesma data) em Aparência e preferências: ligada
  * por padrão; quem guarda e envia ao servidor (pela fila) é o `AlunoProvider`. Desligar só esconde a marcação: o que já foi
  * marcado fica guardado.
  */

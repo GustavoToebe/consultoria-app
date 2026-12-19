@@ -29,10 +29,10 @@ class MarcacaoDaDietaUpsert {
     }
 
     private static final String SQL_DIA = """
-            insert into marcacao_da_dieta (id, consultoria_id, aluno_id, data, marcados, refeicoes, alterado_no_aparelho_em)
+            insert into marcacao_da_dieta (id, consultoria_id, aluno_id, data, refeicoes_marcadas, refeicoes, alterado_no_aparelho_em)
             values (?, ?, ?, ?, cast(? as jsonb), cast(? as jsonb), ?)
             on conflict (aluno_id, data) do update set
-              marcados = excluded.marcados,
+              refeicoes_marcadas = excluded.refeicoes_marcadas,
               refeicoes = excluded.refeicoes,
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
               atualizado_em = now()
@@ -59,10 +59,10 @@ class MarcacaoDaDietaUpsert {
     }
 
     /** {@code true} se gravou ou atualizou (o registro recebido era o mais recente); {@code false} se era antigo. */
-    boolean gravar(UUID id, UUID consultoriaId, UUID alunoId, LocalDate data, String marcadosJson, String refeicoesJson,
+    boolean gravar(UUID id, UUID consultoriaId, UUID alunoId, LocalDate data, String refeicoesMarcadasJson, String refeicoesJson,
                    Instant alteradoNoAparelhoEm) {
         List<UUID> gravados = jdbc.query(SQL_DIA, (rs, n) -> rs.getObject(1, UUID.class),
-                id, consultoriaId, alunoId, data, marcadosJson, refeicoesJson, Timestamp.from(alteradoNoAparelhoEm));
+                id, consultoriaId, alunoId, data, refeicoesMarcadasJson, refeicoesJson, Timestamp.from(alteradoNoAparelhoEm));
         return !gravados.isEmpty();
     }
 

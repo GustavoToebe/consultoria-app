@@ -56,6 +56,7 @@ async function abrir(page: Page, largura: number, altura = 1000, tema?: 'ESCURO'
       { grupo: 'Frutas', criadoNaMontagem: true }) },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
+    'GET /catalogo/alimentos/grupos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -90,7 +91,9 @@ test('alimento salvo na montagem reaparece na seleção sem recarregar a página
   await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
   await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
   await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
-  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await criar.getByRole('button', { name: /^Grupo na lista de compras: / }).click();
+  await page.getByLabel('Buscar ou digitar um grupo').fill('Frutas');
+  await page.getByRole('option', { name: 'Usar “Frutas”, Novo grupo' }).click();
   await criar.getByRole('button', { name: 'Salvar na biblioteca' }).click();
   await expect(linha(page, 'Pera fictícia')).toBeVisible();
   await novo.click();
@@ -108,7 +111,9 @@ test('montagem local de alimento mantém as calorias informadas e abre na quanti
   await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('1');
   await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('10');
   await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('0');
-  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Frutas');
+  await criar.getByRole('button', { name: /^Grupo na lista de compras: / }).click();
+  await page.getByLabel('Buscar ou digitar um grupo').fill('Frutas');
+  await page.getByRole('option', { name: 'Usar “Frutas”, Novo grupo' }).click();
   await expect(criar.getByText('As calorias não batem com os macros. Confira.')).toBeVisible();
   await criar.getByRole('button', { name: 'Usar só nesta dieta' }).click();
   const editor = page.getByRole('region', { name: 'Editando Pera fictícia' });
@@ -187,14 +192,15 @@ test('trocar alimento: abre filtrado pelo macro do atual, com o atual marcado "A
   expect(errosDaPagina).toEqual([]);
 });
 
-test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidade sugerida igual à que é salva e "Mais parecido com o atual"', async ({ page }) => {
+test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidade sugerida igual à que é salva e "Mais parecido com o atual" por padrão', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
   const folha = page.getByRole('dialog', { name: 'Adicionar substituto' });
   await expect(folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' })).toBeVisible();
-  // O próprio item não é substituto dele.
-  expect(await nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome]);
+  // O próprio item aparece desabilitado, "Alimento atual" (18/12), e a ordem abre em "Mais parecido com o atual".
+  expect(await nomesDasOpcoes(page)).toEqual([ARROZ.nome, ARROZ_CASA.nome, BATATA.nome]);
+  await expect(opcao(page, ARROZ.nome)).toHaveAttribute('aria-disabled', 'true');
   // A frase da quantidade sugerida fica no ⓘ, com a legenda.
   await expect(folha.getByText(/A quantidade sugerida mantém o que você escolhe/)).toBeHidden();
   await expect(folha.getByRole('button', { name: 'Como ler a lista' })).toHaveAccessibleDescription(/A quantidade sugerida mantém o que você escolhe em Manter \(Calorias, por padrão\)/);
@@ -202,22 +208,26 @@ test('adicionar substituto: Calorias por padrão, o Manter da troca, a quantidad
   // O mesmo "Manter" da troca, em Calorias (padrão do substituto): a quantidade e o que sobra de kcal.
   const manter = folha.getByRole('radiogroup', { name: 'Manter' });
   await expect(manter.getByRole('radio', { name: 'Calorias', exact: true })).toBeChecked();
-  // 150 g de arroz = 192 kcal; a batata (52 kcal por 100 g) pede 369,2 g → 370 g (192,4 kcal: sobra menos de 5).
-  await expect(opcao(page, BATATA.nome).getByText('370 g · ≈ mesmas calorias', { exact: true })).toBeVisible();
+  // 150 g de arroz = 192 kcal; a batata (52 kcal por 100 g) pede 369,2 g → 370 g (192,4 kcal: sobra menos de 5). No cartão do
+  // candidato, o mesmo do Trocar alimento (18/12): a quantidade em destaque e a diferença de calorias.
+  await expect(opcao(page, BATATA.nome).getByText('370 g', { exact: true })).toBeVisible();
+  await expect(opcao(page, BATATA.nome).getByText('≈ mesmas calorias', { exact: true })).toBeVisible();
 
   // Pelo carboidrato, a conta de antes.
   await manter.getByRole('radio', { name: 'Carboidrato', exact: true }).click();
   const daBatata = 355; // 42,2 g de carboidrato ÷ 11,9 por 100 g, no passo de 5 g
-  await expect(opcao(page, BATATA.nome).getByText(new RegExp(`^${daBatata} g · (exato|diferença de [+−][\\d,]+ g)$`))).toBeVisible();
-  await expect(opcao(page, ARROZ_CASA.nome).getByText(/^150 g · /)).toBeVisible();
+  await expect(opcao(page, BATATA.nome).getByText(`${daBatata} g`, { exact: true })).toBeVisible();
+  await expect(opcao(page, ARROZ_CASA.nome).getByText('150 g', { exact: true })).toBeVisible();
 
-  // "Mais parecido com o atual": sem o filtro, o mesmo macro primeiro e a kcal mais perto.
+  // "Mais parecido com o atual" (o padrão do substituto): sem o filtro, o mesmo macro primeiro e a kcal mais perto; "Nome" volta à ordem alfabética.
   await folha.getByRole('button', { name: 'Tirar filtro: Macro predominante: Carboidrato' }).click();
-  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, AZEITE.nome, BATATA.nome, FRANGO.nome]);
-  await folha.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Mais parecido com o atual' }).click();
-  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, BATATA.nome, FRANGO.nome, AZEITE.nome]);
+  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ.nome, ARROZ_CASA.nome, BATATA.nome, FRANGO.nome, AZEITE.nome]);
+  await folha.getByRole('radiogroup', { name: 'Ordenar por' }).getByRole('radio', { name: 'Nome' }).click();
+  await expect.poll(() => nomesDasOpcoes(page)).toEqual([ARROZ_CASA.nome, ARROZ.nome, AZEITE.nome, BATATA.nome, FRANGO.nome]);
 
+  // Marcar e adicionar (seleção múltipla, 18/12).
   await opcao(page, BATATA.nome).click();
+  await folha.getByRole('button', { name: 'Adicionar 1 substituto' }).click();
   await expect(folha).toHaveCount(0);
   await expect(aberto.getByRole('textbox', { name: `Quantidade de ${BATATA.nome} (g)` })).toHaveValue(String(daBatata));
   expect(naoTratadas).toEqual([]);

@@ -1,4 +1,4 @@
-import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, AlimentoMarcado, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { AnamneseDetalhe, EtapaRegistrada, OrigemDaReferencia, Atualizacao, RespostasAtualizacao, DemonstracaoDoAluno, DiaDeTreino, DietaDoAluno, MobilidadeDoAluno, PainelAluno, RefeicaoMarcada, RefeicaoDoDiaMarcado, MarcacaoDoDiaEnvio, RegistroEnvio, RegistroAguaEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
@@ -161,13 +161,13 @@ export interface RegistroAguaLocal {
 export type DadosAgua = Pick<RegistroAguaLocal, 'data' | 'aguaMl'>;
 
 /**
- * Alimentos marcados no dia (marcação da dieta): o dia inteiro é UM registro, na mesma fila de envio, depósito próprio
- * (como a água). Regravar o dia é o MESMO registro (mesmo id) com os marcados novos. O conteúdo nunca vai a log.
+ * Refeições marcadas no dia (marcação da dieta): o dia inteiro é UM registro, na mesma fila de envio, depósito próprio
+ * (como a água). Regravar o dia é o MESMO registro (mesmo id) com as refeições marcadas novas. O conteúdo nunca vai a log.
  */
 export interface MarcacaoDoDiaLocal {
   id: string;
   data: string;
-  marcados: AlimentoMarcado[];
+  refeicoesMarcadas: RefeicaoMarcada[];
   refeicoes: RefeicaoDoDiaMarcado[];
   /** Instante da última mudança no aparelho (ISO); decide o mais novo no servidor. */
   alteradoEm: string;
@@ -175,7 +175,7 @@ export interface MarcacaoDoDiaLocal {
   motivo: string | null;
 }
 
-export type DadosMarcacaoDoDia = Pick<MarcacaoDoDiaLocal, 'data' | 'marcados' | 'refeicoes'>;
+export type DadosMarcacaoDoDia = Pick<MarcacaoDoDiaLocal, 'data' | 'refeicoesMarcadas' | 'refeicoes'>;
 
 /** "Marcar alimentos da dieta" no aparelho (uma por aluno, sem id). Não tem FALHOU: o envio só repete. */
 export interface PreferenciaDeMarcacaoLocal {
@@ -843,7 +843,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
   // ---- Marcação da dieta (depósito próprio, mesma fila de envio) ----
 
   listarMarcacoesDaDieta(): Promise<MarcacaoDoDiaLocal[]> {
-    return this.emFila(() => this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', []));
+    return this.emFila(async () => (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter(noFormatoAtual));
   }
 
   registrarMarcacaoDoDia(dados: DadosMarcacaoDoDia): Promise<MarcacaoDoDiaLocal> {
@@ -853,7 +853,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
       const anterior = i >= 0 ? lista[i] : null;
       const registro: MarcacaoDoDiaLocal = {
         data: dados.data,
-        marcados: dados.marcados,
+        refeicoesMarcadas: dados.refeicoesMarcadas,
         refeicoes: dados.refeicoes,
         id: anterior?.id ?? this.novoId(),
         alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm),
@@ -1320,6 +1320,9 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
 /** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta e a preferência de marcar) e a marca com a data. */
+/** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
+const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
+
 export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'filaRetida'];
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */
@@ -1405,5 +1408,5 @@ export function paraEnvioAgua(r: RegistroAguaLocal): RegistroAguaEnvio {
 }
 
 export function paraEnvioMarcacaoDoDia(r: MarcacaoDoDiaLocal): MarcacaoDoDiaEnvio {
-  return { id: r.id, data: r.data, marcados: r.marcados, refeicoes: r.refeicoes, alteradoNoAparelhoEm: r.alteradoEm };
+  return { id: r.id, data: r.data, refeicoesMarcadas: r.refeicoesMarcadas, refeicoes: r.refeicoes, alteradoNoAparelhoEm: r.alteradoEm };
 }

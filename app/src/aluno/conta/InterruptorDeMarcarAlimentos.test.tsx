@@ -1,7 +1,7 @@
 import { AJUDA_MARCAR_ALIMENTOS, InterruptorDeMarcarAlimentos, ROTULO_MARCAR_ALIMENTOS } from './InterruptorDeMarcarAlimentos';
 
 /**
- * "Marcar alimentos da dieta" (Conta › Aparência e preferências): o valor vem do `AlunoProvider` (ligado por padrão), mudar
+ * "Marcar refeições feitas" (Conta › Aparência e preferências): o valor vem do `AlunoProvider` (ligado por padrão), mudar
  * chama `definirAtiva`, a ajuda diz que o marcado continua guardado e a lista curta explica para que serve.
  */
 let mockAtiva = true;
@@ -38,6 +38,7 @@ const interruptor = (raiz: import('react-test-renderer').ReactTestRenderer) => r
 it('nasce ligado, com o rótulo e a ajuda de que o marcado continua guardado', () => {
   const i = interruptor(montar());
   expect(i.rotulo).toBe(ROTULO_MARCAR_ALIMENTOS);
+  expect(i.rotulo).toBe('Marcar refeições feitas');
   expect(i.ajuda).toBe(AJUDA_MARCAR_ALIMENTOS);
   expect(i.ajuda).toBe('O que você já marcou continua guardado.');
   expect(i.valor).toBe(true);
@@ -57,6 +58,6 @@ it('desligar chama definirAtiva(false); desligado, ligar chama definirAtiva(true
 
 it('explica em três itens curtos, cada um com ícone', () => {
   const { itens } = montar().root.findByProps({ testID: 'lista' }).props as { itens: { icone: unknown; texto: string }[] };
-  expect(itens.map((i) => i.texto)).toEqual(['Marque o que já comeu.', 'O app lembra o que faltou.', 'É opcional: só para te ajudar.']);
+  expect(itens.map((i) => i.texto)).toEqual(['Marque as refeições que já fez.', 'O app lembra a refeição que faltou.', 'É opcional: só para te ajudar.']);
   for (const i of itens) expect(i.icone).toBeTruthy();
 });

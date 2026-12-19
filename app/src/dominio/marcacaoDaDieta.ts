@@ -1,14 +1,11 @@
-import type {
-  AlimentoMarcado, ItemDieta, MarcacaoDoDia, OpcaoRefeicao, Refeicao, RefeicaoDoDiaMarcado, SubstitutoDieta,
-} from '../api/tipos';
+import type { MarcacaoDoDia, Refeicao, RefeicaoDoDiaMarcado, RefeicaoMarcada } from '../api/tipos';
 import { somar } from './dieta';
 import { hojeEmBrasilia } from './financeiro';
-import { textoDaQuantidade } from './medidaCaseira';
 
 /**
- * Marcação de alimentos da dieta (18/12): o aluno marca o que comeu, item por item. Regras puras: quem marca, o que cada
- * refeição mostra, a barra do dia, o que faltou e a adesão da semana. Os valores de cada marcação são os do momento (do item
- * ou, com substituto, os do substituto), então republicar a dieta não muda o que já foi marcado. Nada aqui vai a log.
+ * Marcação da dieta (18/12): o aluno marca a REFEIÇÃO como feita (um toque no check do cabeçalho; o item a item saiu). Regras
+ * puras: marcar e desmarcar, a barra do dia, o que faltou e a adesão da semana. Os valores de cada refeição marcada são os do
+ * momento (a primeira opção), então republicar a dieta não muda o que já foi marcado. Nada aqui vai a log.
  */
 
 /** O dia da marcação é o de Brasília (meia-noite de America/Sao_Paulo), nunca o do aparelho. */
@@ -18,64 +15,30 @@ export const diaDaMarcacao = (agora: Date = new Date()): string => hojeEmBrasili
 export const horaEmBrasilia = (agora: Date = new Date()): string =>
   new Date(agora.getTime() - 3 * 3600 * 1000).toISOString().slice(11, 16);
 
-export const chaveDoMarcado = (m: Pick<AlimentoMarcado, 'refeicaoUid' | 'opcaoUid' | 'itemUid'>): string =>
-  `${m.refeicaoUid}|${m.opcaoUid}|${m.itemUid}`;
+export const refeicaoComItens = (r: Refeicao): boolean => (r.opcoes[0]?.itens.length ?? 0) > 0;
 
-/** O marcado de `item`, com os valores do item ou, havendo `substituto`, os do substituto (só o que ele tem; o resto fica nulo). */
-export function marcadoDoItem(refeicaoUid: string, opcaoUid: string, item: ItemDieta, substituto: SubstitutoDieta | null = null): AlimentoMarcado {
-  const base = { refeicaoUid, opcaoUid, itemUid: item.uid };
-  if (!substituto) return { ...base, kcal: item.kcal, proteina: item.proteina, carboidrato: item.carboidrato, gordura: item.gordura, substituto: null };
-  const s = substituto;
-  return {
-    ...base, kcal: s.kcal ?? null, proteina: s.proteina ?? null, carboidrato: s.carboidrato ?? null, gordura: s.gordura ?? null,
-    substituto: { alimentoId: s.alimentoId, nome: s.nome, quantidade: s.quantidade, unidade: s.unidade, kcal: s.kcal ?? null },
-  };
+/** "Almoço", ou "Refeição 4" quando a refeição não tem nome (`numero` conta a partir de 1, na ordem do dia). */
+export const nomeDaRefeicao = (r: Pick<Refeicao, 'nome'>, numero: number): string => r.nome.trim() || `Refeição ${numero}`;
+
+/** A refeição marcada, com os valores de agora (a primeira opção, a mesma que o "Total do dia" soma). */
+export function marcadaDaRefeicao(refeicao: Refeicao): RefeicaoMarcada {
+  const t = somar(refeicao.opcoes[0]?.itens ?? []);
+  return { refeicaoUid: refeicao.uid, kcal: t.kcal, proteina: t.proteina, carboidrato: t.carboidrato, gordura: t.gordura };
 }
 
-/** Toque no check do item: marca (com os valores do item ou do substituto escolhido) ou, se já estava marcado, desmarca. */
-export function alternarItem(marcados: AlimentoMarcado[], refeicaoUid: string, opcaoUid: string, item: ItemDieta, substituto: SubstitutoDieta | null = null): AlimentoMarcado[] {
-  const novo = marcadoDoItem(refeicaoUid, opcaoUid, item, substituto);
-  const chave = chaveDoMarcado(novo);
-  return marcados.some((m) => chaveDoMarcado(m) === chave) ? marcados.filter((m) => chaveDoMarcado(m) !== chave) : [...marcados, novo];
-}
+export const refeicaoMarcada = (marcadas: RefeicaoMarcada[], refeicaoUid: string): RefeicaoMarcada | undefined =>
+  marcadas.find((m) => m.refeicaoUid === refeicaoUid);
 
-/** O item já foi marcado (de qualquer jeito, com ou sem substituto)? */
-export const itemMarcado = (marcados: AlimentoMarcado[], refeicaoUid: string, opcaoUid: string, itemUid: string): AlimentoMarcado | undefined =>
-  marcados.find((m) => m.refeicaoUid === refeicaoUid && m.opcaoUid === opcaoUid && m.itemUid === itemUid);
-
-/** "Marcar refeição inteira" na opção: marca os que faltam; com todos marcados, o mesmo botão desmarca a opção. */
-export function alternarRefeicaoInteira(marcados: AlimentoMarcado[], refeicaoUid: string, opcao: OpcaoRefeicao): AlimentoMarcado[] {
-  const faltam = opcao.itens.filter((i) => !itemMarcado(marcados, refeicaoUid, opcao.uid, i.uid));
-  if (faltam.length === 0) return marcados.filter((m) => !(m.refeicaoUid === refeicaoUid && m.opcaoUid === opcao.uid));
-  return [...marcados, ...faltam.map((i) => marcadoDoItem(refeicaoUid, opcao.uid, i))];
-}
-
-export type SituacaoDaRefeicao = 'nenhuma' | 'parte' | 'feita';
-
-export interface EstadoDaRefeicao {
-  situacao: SituacaoDaRefeicao;
-  marcados: number;
-  total: number;
-  /** A opção a que os marcados pertencem (a de mais marcados; empate fica com a primeira); nula sem marcação. */
-  opcaoUid: string | null;
-}
-
-/** "◐ em parte · 2 de 4" / "✓ feita": conta na opção que o aluno está comendo (a com mais marcados). Refeição sem itens não conta. */
-export function estadoDaRefeicao(refeicao: Refeicao, marcados: AlimentoMarcado[]): EstadoDaRefeicao {
-  let melhor: { opcao: OpcaoRefeicao; n: number } | null = null;
-  for (const o of refeicao.opcoes) {
-    const n = o.itens.filter((i) => itemMarcado(marcados, refeicao.uid, o.uid, i.uid)).length;
-    if (n > 0 && (!melhor || n > melhor.n)) melhor = { opcao: o, n };
-  }
-  if (!melhor) return { situacao: 'nenhuma', marcados: 0, total: refeicao.opcoes[0]?.itens.length ?? 0, opcaoUid: null };
-  const total = melhor.opcao.itens.length;
-  return { situacao: melhor.n >= total ? 'feita' : 'parte', marcados: melhor.n, total, opcaoUid: melhor.opcao.uid };
+/** Toque no check da refeição: marca (com os valores de agora) ou, se já estava marcada, desmarca. Refeição sem itens não marca. */
+export function alternarRefeicao(marcadas: RefeicaoMarcada[], refeicao: Refeicao): RefeicaoMarcada[] {
+  if (refeicaoMarcada(marcadas, refeicao.uid)) return marcadas.filter((m) => m.refeicaoUid !== refeicao.uid);
+  return refeicaoComItens(refeicao) ? [...marcadas, marcadaDaRefeicao(refeicao)] : marcadas;
 }
 
 /** "3 de 5 refeições" (as feitas, entre as que têm item). */
-export function refeicoesFeitas(refeicoes: Refeicao[], marcados: AlimentoMarcado[]): { feitas: number; total: number } {
-  const com = refeicoes.filter((r) => r.opcoes.some((o) => o.itens.length > 0));
-  return { feitas: com.filter((r) => estadoDaRefeicao(r, marcados).situacao === 'feita').length, total: com.length };
+export function refeicoesFeitas(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[]): { feitas: number; total: number } {
+  const com = refeicoes.filter(refeicaoComItens);
+  return { feitas: com.filter((r) => refeicaoMarcada(marcadas, r.uid)).length, total: com.length };
 }
 
 export interface ValoresMarcados {
@@ -87,10 +50,14 @@ export interface ValoresMarcados {
 
 const soma = (xs: (number | null)[]): number => xs.reduce<number>((a, x) => a + (x ?? 0), 0);
 
+/** As marcadas que ainda existem na dieta de hoje (uma refeição que saiu da dieta não entra na barra nem na proteína). */
+const dasRefeicoes = (refeicoes: Refeicao[], marcadas: RefeicaoMarcada[]): RefeicaoMarcada[] =>
+  marcadas.filter((m) => refeicoes.some((r) => r.uid === m.refeicaoUid));
+
 /** A soma do que foi marcado (valor ausente não soma; o aluno nunca vê "—" na barra). */
-export const valoresMarcados = (marcados: AlimentoMarcado[]): ValoresMarcados => ({
-  kcal: soma(marcados.map((m) => m.kcal)), proteina: soma(marcados.map((m) => m.proteina)),
-  carboidrato: soma(marcados.map((m) => m.carboidrato)), gordura: soma(marcados.map((m) => m.gordura)),
+export const valoresMarcados = (marcadas: RefeicaoMarcada[]): ValoresMarcados => ({
+  kcal: soma(marcadas.map((m) => m.kcal)), proteina: soma(marcadas.map((m) => m.proteina)),
+  carboidrato: soma(marcadas.map((m) => m.carboidrato)), gordura: soma(marcadas.map((m) => m.gordura)),
 });
 
 /** O planejado do dia: a primeira opção de cada refeição, a mesma soma do "Total do dia" da dieta (sem campo novo de meta). */
@@ -102,7 +69,7 @@ export function planejadoDoDia(refeicoes: Refeicao[]): ValoresMarcados {
 export interface BlocoDaBarra {
   refeicaoUid: string;
   nome: string;
-  /** Kcal só dos itens marcados da refeição (a em parte entra com o que foi marcado). */
+  /** Kcal da refeição marcada (os valores do momento da marcação). */
   kcal: number;
 }
 
@@ -113,90 +80,85 @@ export interface BarraDoDia {
   faltam: number;
   /** Kcal acima da meta (0 antes dela): bloco âmbar, nunca vermelho. */
   excedente: number;
-  /** Um bloco por refeição com marcação, na ordem do dia. */
+  /** Um bloco por refeição marcada, na ordem do dia. */
   blocos: BlocoDaBarra[];
 }
 
 /** A barra de calorias do dia: um bloco por refeição marcada, o que falta e o excedente (sem meta, nada falta nem sobra). */
-export function barraDoDia(refeicoes: Refeicao[], marcados: AlimentoMarcado[]): BarraDoDia {
-  const blocos = refeicoes
-    .map((r) => ({ refeicaoUid: r.uid, nome: r.nome, kcal: soma(marcados.filter((m) => m.refeicaoUid === r.uid).map((m) => m.kcal)), temMarca: marcados.some((m) => m.refeicaoUid === r.uid) }))
-    .filter((b) => b.temMarca)
-    .map(({ temMarca: _, ...b }) => b);
+export function barraDoDia(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[]): BarraDoDia {
+  const blocos = refeicoes.flatMap((r, i) => {
+    const m = refeicaoMarcada(marcadas, r.uid);
+    return m ? [{ refeicaoUid: r.uid, nome: nomeDaRefeicao(r, i + 1), kcal: m.kcal ?? 0 }] : [];
+  });
   const kcal = blocos.reduce((a, b) => a + b.kcal, 0);
   const meta = planejadoDoDia(refeicoes).kcal;
   return { kcal, meta, faltam: Math.max(0, meta - kcal), excedente: meta > 0 ? Math.max(0, kcal - meta) : 0, blocos };
 }
 
 /** "Proteína 156,8 / 200 g · faltam 43 g": o marcado, a meta (o planejado) e o que falta. */
-export function proteinaDoDia(refeicoes: Refeicao[], marcados: AlimentoMarcado[]): { marcada: number; meta: number; faltam: number } {
-  const marcada = valoresMarcados(marcados).proteina;
+export function proteinaDoDia(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[]): { marcada: number; meta: number; faltam: number } {
+  const marcada = valoresMarcados(dasRefeicoes(refeicoes, marcadas)).proteina;
   const meta = planejadoDoDia(refeicoes).proteina;
   return { marcada, meta, faltam: Math.max(0, meta - marcada) };
 }
 
-/** As refeições do dia como a dieta as pedia, para a adesão da semana sair sem reabrir a dieta daquele dia. */
+/** As refeições do dia como a dieta as pedia, para a adesão sair sem reabrir a dieta daquele dia. */
 export const refeicoesDoDiaMarcado = (refeicoes: Refeicao[]): RefeicaoDoDiaMarcado[] =>
-  refeicoes.filter((r) => (r.opcoes[0]?.itens.length ?? 0) > 0).map((r) => ({ uid: r.uid, nome: r.nome, itens: r.opcoes[0].itens.length }));
+  refeicoes.filter(refeicaoComItens).map((r) => ({ uid: r.uid, nome: r.nome, itens: r.opcoes[0].itens.length }));
 
 export interface QueFaltou {
   refeicaoUid: string;
-  /** Posição da refeição no dia, de 1 ("refeição 2"). */
+  /** Posição da refeição no dia, de 1. */
   numero: number;
-  itens: ItemDieta[];
+  /** O nome da refeição ("Refeição 4" quando não tem nome). */
+  nome: string;
+  horario: string | null;
+  /** Kcal planejadas da refeição (a primeira opção); nulo quando os itens não têm kcal. */
+  kcal: number | null;
 }
 
 /**
- * O que ficou sem marcar nas refeições anteriores (as de horário já passado; sem horário, as antes da última com marcação),
- * da opção que o aluno vinha comendo ou, sem marcação, da primeira. Refeição feita não entra.
+ * As refeições anteriores que ficaram sem marcar (as de horário já passado; sem horário, as antes da última marcada). Só
+ * refeição com item entra; a marcada, não.
  */
-export function queFaltou(refeicoes: Refeicao[], marcados: AlimentoMarcado[], agora: Date = new Date()): QueFaltou[] {
+export function queFaltou(refeicoes: Refeicao[], marcadas: RefeicaoMarcada[], agora: Date = new Date()): QueFaltou[] {
   const hhmm = horaEmBrasilia(agora);
-  const ultimaComMarca = refeicoes.reduce((u, r, i) => (marcados.some((m) => m.refeicaoUid === r.uid) ? i : u), -1);
-  const saida: QueFaltou[] = [];
-  refeicoes.forEach((r, i) => {
-    const anterior = r.horario ? r.horario < hhmm : i < ultimaComMarca;
-    if (!anterior) return;
-    const estado = estadoDaRefeicao(r, marcados);
-    if (estado.situacao === 'feita') return;
-    const opcao = r.opcoes.find((o) => o.uid === estado.opcaoUid) ?? r.opcoes[0];
-    const itens = (opcao?.itens ?? []).filter((it) => !itemMarcado(marcados, r.uid, opcao.uid, it.uid));
-    if (itens.length > 0) saida.push({ refeicaoUid: r.uid, numero: i + 1, itens });
+  const ultimaMarcada = refeicoes.reduce((u, r, i) => (refeicaoMarcada(marcadas, r.uid) ? i : u), -1);
+  return refeicoes.flatMap((r, i) => {
+    const anterior = r.horario ? r.horario < hhmm : i < ultimaMarcada;
+    if (!anterior || !refeicaoComItens(r) || refeicaoMarcada(marcadas, r.uid)) return [];
+    return [{ refeicaoUid: r.uid, numero: i + 1, nome: nomeDaRefeicao(r, i + 1), horario: r.horario ?? null, kcal: marcadaDaRefeicao(r).kcal }];
   });
-  return saida;
 }
 
-/** "Faltou da refeição 2: Banana · 120 g" (sem tom de bronca). */
-export const textoDoQueFaltou = (f: QueFaltou): string =>
-  `Faltou da refeição ${f.numero}: ${f.itens.map((i) => `${i.nome || 'Alimento'} · ${textoDaQuantidade(i)}`).join('; ')}`;
+/** "Faltou: Pré-treino" (sem tom de bronca). */
+export const textoDoQueFaltou = (f: QueFaltou): string => `Faltou: ${f.nome}`;
+
+/** A linha de baixo do lembrete: "10:00 · 466 kcal" (a kcal só quando a dieta mostra kcal ao aluno; sem nada, vazia). */
+export const detalheDoQueFaltou = (f: QueFaltou, comKcal: boolean): string =>
+  [f.horario, comKcal && f.kcal != null ? `${Math.round(f.kcal)} kcal` : null].filter(Boolean).join(' · ');
+
+/** As linhas do cartão de lembrete: até `maximo` refeições e quantas ficaram de fora ("e mais 1"). */
+export const linhasDoLembrete = (faltas: QueFaltou[], maximo = 3): { linhas: QueFaltou[]; restantes: number } =>
+  ({ linhas: faltas.slice(0, maximo), restantes: Math.max(0, faltas.length - maximo) });
 
 export type AdesaoDaDieta =
   | { usa: false }
   | { usa: true; semDados: true }
-  | { usa: true; semDados: false; percentual: number; diasComMarcacao: number; emParte: { nome: string; dias: number }[] };
+  | { usa: true; semDados: false; feitas: number; planejadas: number; diasComMarcacao: number };
 
 /**
- * A adesão da semana na ficha do treinador: alimentos marcados ÷ alimentos planejados, só nos dias com registro (dia sem
- * linha é "não marcou", nunca zero). Aluno com a marcação desligada é "não usa" (nunca 0%). `emParte`: as refeições que mais
- * ficaram pela metade (a lista, em ordem, até 3).
+ * A adesão da semana na ficha do treinador, por refeição ("18 de 21 refeições"): refeições marcadas ÷ refeições planejadas,
+ * só nos dias com registro (dia sem linha é "não marcou", nunca zero). Aluno com a marcação desligada é "não usa" (nunca 0%).
  */
 export function adesaoDaDieta(ativa: boolean, dias: MarcacaoDoDia[]): AdesaoDaDieta {
   if (!ativa) return { usa: false };
-  const comRegistro = dias.filter((d) => d.marcados.length > 0 && d.refeicoes.length > 0);
+  const comRegistro = dias.filter((d) => d.refeicoesMarcadas.length > 0 && d.refeicoes.length > 0);
   if (comRegistro.length === 0) return { usa: true, semDados: true };
-  let planejados = 0;
-  let marcadosNoPlano = 0;
-  const parte = new Map<string, number>();
-  for (const d of comRegistro) {
-    for (const r of d.refeicoes) {
-      const n = Math.min(d.marcados.filter((m) => m.refeicaoUid === r.uid).length, r.itens);
-      planejados += r.itens;
-      marcadosNoPlano += n;
-      if (n > 0 && n < r.itens) parte.set(r.nome, (parte.get(r.nome) ?? 0) + 1);
-    }
-  }
-  const emParte = [...parte].map(([nome, dias]) => ({ nome, dias })).sort((a, b) => b.dias - a.dias || a.nome.localeCompare(b.nome, 'pt-BR')).slice(0, 3);
-  return { usa: true, semDados: false, percentual: planejados ? Math.round((marcadosNoPlano / planejados) * 100) : 0, diasComMarcacao: comRegistro.length, emParte };
+  const planejadas = comRegistro.reduce((a, d) => a + d.refeicoes.length, 0);
+  // Só conta a marcada que a dieta daquele dia pedia (uma refeição que saiu da dieta depois não passa de 100%).
+  const feitas = comRegistro.reduce((a, d) => a + d.refeicoes.filter((r) => refeicaoMarcada(d.refeicoesMarcadas, r.uid)).length, 0);
+  return { usa: true, semDados: false, feitas, planejadas, diasComMarcacao: comRegistro.length };
 }
 
 /**
@@ -208,7 +170,7 @@ export interface MarcacaoDaDietaDoAluno {
   /** Preferência "Marcar alimentos da dieta" (ligada por padrão). */
   ativa: boolean;
   definirAtiva: (ativa: boolean) => void;
-  /** Os marcados do dia (`data` = `diaDaMarcacao()`); dia sem registro devolve `marcados` e `refeicoes` vazios. */
+  /** As refeições marcadas do dia (`data` = `diaDaMarcacao()`); dia sem registro devolve `refeicoesMarcadas` e `refeicoes` vazios. */
   diaDaMarcacao: (data: string) => MarcacaoDoDia;
-  gravarDia: (data: string, marcados: AlimentoMarcado[], refeicoes: RefeicaoDoDiaMarcado[]) => void;
+  gravarDia: (data: string, refeicoesMarcadas: RefeicaoMarcada[], refeicoes: RefeicaoDoDiaMarcado[]) => void;
 }

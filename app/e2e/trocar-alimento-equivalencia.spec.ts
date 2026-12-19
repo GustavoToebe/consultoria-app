@@ -48,6 +48,7 @@ async function abrir(page: Page, largura = 1280, altura = 1000) {
     'GET /alimentos/fatores': { corpo: [] },
     'GET /alimentos/similares': { corpo: [] },
     'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
+    'GET /catalogo/alimentos/grupos': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -122,7 +123,8 @@ test('ao criar um alimento para a troca, avisa antes de salvar quando a equival�
   await criar.getByRole('textbox', { name: 'Proteína (g)' }).fill('0');
   await criar.getByRole('textbox', { name: 'Carboidrato (g)' }).fill('0');
   await criar.getByRole('textbox', { name: 'Gordura (g)' }).fill('100');
-  await criar.getByRole('textbox', { name: 'Grupo na lista de compras' }).fill('Gorduras e óleos');
+  await criar.getByRole('button', { name: /^Grupo na lista de compras: / }).click();
+  await page.getByRole('option', { name: 'Gorduras e óleos', exact: true }).click();
 
   await expect(criar.getByText('Não dá para igualar a proteína com este alimento.')).toBeVisible();
   const salvar = criar.getByRole('button', { name: 'Salvar na biblioteca' });

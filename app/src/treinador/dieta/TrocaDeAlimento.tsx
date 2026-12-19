@@ -40,15 +40,16 @@ export function SeletorDoManter({ item, manter, aoMudar }: { item: ItemDieta; ma
 /**
  * O topo do "Trocar alimento" (17/12): o cartão do item de hoje ("No lugar de: …") e o "Manter" (segmentado, com o ⓘ das três
  * regras) lado a lado e, na tela estreita, um embaixo do outro. Vai na `faixa` da folha: fica fixo enquanto a lista rola.
+ * `substituto` (18/12, "Adicionar substituto"): o mesmo topo, com "Substitutos de:".
  */
-export function TopoDaTroca({ item, manter, aoMudar }: { item: ItemDieta; manter: Manter; aoMudar: (m: Manter) => void }) {
+export function TopoDaTroca({ item, manter, aoMudar, substituto = false }: { item: ItemDieta; manter: Manter; aoMudar: (m: Manter) => void; substituto?: boolean }) {
   const { cores } = useTema();
   const quantidade = textoDaQuantidade(item);
   const valores = [quantidade, `${numero(item.kcal)} kcal`, ...MACROS.map((m) => `${m.curto} ${numero(item[m.chave])}`)].join(' · ');
   return (
     <View style={estilos.topo}>
-      <View style={[estilos.referencia, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} role="group" aria-label="Item que será trocado">
-        <Texto variante="pequeno" cor={cores.textoSuave}>No lugar de:</Texto>
+      <View style={[estilos.referencia, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} role="group" aria-label={substituto ? 'Item que ganha os substitutos' : 'Item que será trocado'}>
+        <Texto variante="pequeno" cor={cores.textoSuave}>{substituto ? 'Substitutos de:' : 'No lugar de:'}</Texto>
         <Texto style={estilos.nomeDaReferencia} numberOfLines={2}>{item.nome}</Texto>
         <Texto variante="pequeno" numerico>{valores}</Texto>
       </View>

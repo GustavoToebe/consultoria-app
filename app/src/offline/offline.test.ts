@@ -1,5 +1,5 @@
 import { ErroApi } from '../api/cliente';
-import type { AlimentoMarcado, Atualizacao, EtapaRegistrada, LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { Atualizacao, EtapaRegistrada, LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeMarcacaoEnvio, RefeicaoMarcada, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import { inicioDaJanelaDeConclusao } from '../dominio/conclusaoDoTreino';
 import { chavePasseio } from '../dominio/passeio';
 import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
@@ -1289,7 +1289,22 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(8);
+    expect(VERSAO_ESQUEMA).toBe(9);
+  });
+
+  it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
+    const antigo = fabrica.banco('treinos-u8.db');
+    await antigo.executar(`
+      create table marcacao_da_dieta (
+        id text primary key, data text not null unique, marcados text not null, refeicoes text not null, alterado_em text not null,
+        situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')), motivo text
+      );
+      insert into marcacao_da_dieta values ('m1', '2026-12-18', '[]', '[]', '2026-12-18T12:00:00.000Z', 'LOCAL', null);
+      pragma user_version = 8;
+    `);
+    const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
+    expect(await repo.listarMarcacoesDaDieta()).toEqual([]);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 
   it('esquema 2 → 3: o banco antigo ganha as colunas das etapas e a série da fila continua, sem detalhe', async () => {
@@ -2111,9 +2126,7 @@ const aceitaTudoMarcacao = async (registros: MarcacaoDoDiaEnvio[]): Promise<Lote
   resultados: registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })),
 });
 
-const alimento = (itemUid: string): AlimentoMarcado => ({
-  refeicaoUid: 'r1', opcaoUid: 'o1', itemUid, kcal: 120, proteina: 10, carboidrato: 8, gordura: 3, substituto: null,
-});
+const alimento = (refeicaoUid: string): RefeicaoMarcada => ({ refeicaoUid, kcal: 120, proteina: 10, carboidrato: 8, gordura: 3 });
 const refeicoesDoDia = [{ uid: 'r1', nome: 'Café da manhã', itens: 2 }];
 
 /**
@@ -2128,26 +2141,26 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
 
   it('o mesmo dia é o mesmo registro (mesmo id, o último vale); volta igual depois de reabrir; outro aluno não vê', async () => {
     const repo = aparelho('u1');
-    const a = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('i1')], refeicoes: refeicoesDoDia });
-    const b = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
+    const a = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
+    const b = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
     expect(b.id).toBe(a.id);
     expect(b.alteradoEm > a.alteradoEm).toBe(true);
     expect(b).toMatchObject({ situacao: 'LOCAL', motivo: null });
-    const vazio = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [], refeicoes: refeicoesDoDia });
+    const vazio = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [], refeicoes: refeicoesDoDia });
     expect(vazio.id).toBe(a.id);
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
-    const outroDia = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', marcados: [alimento('i9')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
+    const outroDia = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('i9')], refeicoes: refeicoesDoDia });
     expect(outroDia.id).not.toBe(a.id);
     await repo.fechar();
     const lidos = await aparelho('u1').listarMarcacoesDaDieta();
-    expect(lidos.map((r) => [r.data, r.marcados.map((m) => m.itemUid)])).toEqual([['2026-12-18', ['i1', 'i2']], ['2026-12-17', ['i9']]]);
+    expect(lidos.map((r) => [r.data, r.refeicoesMarcadas.map((m) => m.refeicaoUid)])).toEqual([['2026-12-18', ['i1', 'i2']], ['2026-12-17', ['i9']]]);
     expect(lidos[0].refeicoes).toEqual(refeicoesDoDia);
     expect(await aparelho('u2').listarMarcacoesDaDieta()).toEqual([]);
   });
 
   it('vai no mesmo ciclo das séries, pelo envio de marcação; reenviar não manda o aceito de novo', async () => {
     const repo = aparelho('u1');
-    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('i1')], refeicoes: refeicoesDoDia });
+    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
     await repo.registrar(serie('s1'));
     const enviados: MarcacaoDoDiaEnvio[] = [];
     const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
@@ -2155,31 +2168,31 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
       return aceitaTudoMarcacao(r);
     });
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 2 });
-    expect(enviados).toEqual([{ id: dia.id, data: '2026-12-18', marcados: [alimento('i1')], refeicoes: refeicoesDoDia, alteradoNoAparelhoEm: dia.alteradoEm }]);
+    expect(enviados).toEqual([{ id: dia.id, data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia, alteradoNoAparelhoEm: dia.alteradoEm }]);
     expect((await repo.listarMarcacoesDaDieta()).map((r) => r.situacao)).toEqual(['ENVIADO']);
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [], refeicoes: refeicoesDoDia });
     expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 1 });
-    expect(enviados.map((r) => [r.id, r.marcados.length])).toEqual([[dia.id, 1], [dia.id, 0]]);
+    expect(enviados.map((r) => [r.id, r.refeicoesMarcadas.length])).toEqual([[dia.id, 1], [dia.id, 0]]);
   });
 
   it('pendentes: só LOCAL, do mais antigo ao mais novo; alterado durante o envio continua pendente', async () => {
     const repo = aparelho('u1');
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', marcados: [alimento('a')], refeicoes: refeicoesDoDia });
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('b')], refeicoes: refeicoesDoDia });
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', marcados: [alimento('c')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('b')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('c')], refeicoes: refeicoesDoDia });
     expect((await repo.pendentesMarcacoesDaDieta()).map((r) => r.data)).toEqual(['2026-12-18', '2026-12-17']);
     const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
-      await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('d')], refeicoes: refeicoesDoDia });
+      await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('d')], refeicoes: refeicoesDoDia });
       return aceitaTudoMarcacao(r);
     });
     await sync.sincronizar();
-    expect((await repo.pendentesMarcacoesDaDieta()).map((r) => [r.data, r.marcados[0].itemUid])).toEqual([['2026-12-18', 'd']]);
+    expect((await repo.pendentesMarcacoesDaDieta()).map((r) => [r.data, r.refeicoesMarcadas[0].refeicaoUid])).toEqual([['2026-12-18', 'd']]);
   });
 
   it('RECUSADO vira FALHOU com o motivo, não volta sozinho e "tentar de novo" a devolve à fila', async () => {
     const repo = aparelho('u1');
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('a')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
     const recusa = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => ({
       resultados: r.map((x) => ({ id: x.id, situacao: 'RECUSADO' as const, motivo: 'Dia que ainda não chegou.' })),
     }));
@@ -2192,7 +2205,7 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
 
   it('403 marca FALHOU com texto neutro, sem erro e sem repetir; falha de rede mantém LOCAL; rota nova ausente não trava', async () => {
     const repo = aparelho('u1');
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('a')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
     let chamadas = 0;
     const proibido = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async () => {
       chamadas++;
@@ -2204,7 +2217,7 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
     expect((await repo.listarMarcacoesDaDieta())[0]).toMatchObject({ situacao: 'FALHOU', motivo: MOTIVO_MARCACAO_RECUSADA });
 
     const rede = aparelho('u2');
-    await rede.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('a')], refeicoes: refeicoesDoDia });
+    await rede.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
     const semRede = new Sincronizador(rede, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async () => {
       throw new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão');
     });
@@ -2221,7 +2234,7 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
   it('manda no máximo 100 dias por envio', async () => {
     const repo = aparelho('u1');
     for (let i = 0; i < 101; i++) {
-      await repo.registrarMarcacaoDoDia({ data: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, marcados: [], refeicoes: [] });
+      await repo.registrarMarcacaoDoDia({ data: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, refeicoesMarcadas: [], refeicoes: [] });
     }
     const tamanhos: number[] = [];
     const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
@@ -2234,9 +2247,9 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
 
   it('sessão recusada: fica só o dia LOCAL; o enviado e a dieta saem; o mesmo aluno envia ao voltar; "Sair" apaga tudo', async () => {
     const repo = aparelho('u1');
-    const enviado = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', marcados: [alimento('a')], refeicoes: refeicoesDoDia });
+    const enviado = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
     await repo.aplicarResultadosMarcacoesDaDieta([enviado], [{ id: enviado.id, situacao: 'ACEITO', motivo: null }]);
-    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('b')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('b')], refeicoes: refeicoesDoDia });
     await repo.salvarDieta({ id: 'd1' } as never);
     expect(await repo.reterSoAFila()).toBe(1);
     const depois = aparelho('u1');
@@ -2256,8 +2269,8 @@ describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_n
   it('enviado há mais de 60 dias sai do aparelho; pendente antigo fica', async () => {
     const t0 = Date.parse('2026-12-18T12:00:00Z');
     const repo = aparelho('u1', () => new Date(t0));
-    const antigo = await repo.registrarMarcacaoDoDia({ data: '2026-10-01', marcados: [], refeicoes: [] });
-    await repo.registrarMarcacaoDoDia({ data: '2026-10-02', marcados: [], refeicoes: [] });
+    const antigo = await repo.registrarMarcacaoDoDia({ data: '2026-10-01', refeicoesMarcadas: [], refeicoes: [] });
+    await repo.registrarMarcacaoDoDia({ data: '2026-10-02', refeicoesMarcadas: [], refeicoes: [] });
     await repo.aplicarResultadosMarcacoesDaDieta([antigo], [{ id: antigo.id, situacao: 'ACEITO', motivo: null }]);
     expect((await repo.listarMarcacoesDaDieta()).map((r) => r.data)).toEqual(['2026-10-02']);
   });
@@ -2348,7 +2361,7 @@ describe('marcação da dieta no SQLite', () => {
     const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
     expect((await repo.pendentes()).map((r) => r.id)).toEqual(['r-v7']);
     expect(await repo.listarMarcacoesDaDieta()).toEqual([]);
-    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', marcados: [alimento('i1')], refeicoes: refeicoesDoDia });
+    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
     expect((await repo.listarMarcacoesDaDieta()).map((r) => r.id)).toEqual([dia.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });

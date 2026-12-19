@@ -81,18 +81,11 @@ for (const largura of [1920, 390]) {
     const quanto = await caixa(aberto.getByTestId('quanto-do-alimento'));
     const lista = await caixa(aberto.getByTestId('substitutos-do-editor'));
     const largo = largura >= 1920;
-    if (largo) {
-      // Lado a lado, alinhadas pelo topo, e juntas na largura do item (sem vão maior que o espaço entre elas).
-      expect(Math.abs(quanto.y - lista.y)).toBeLessThan(2);
-      expect(lista.x).toBeGreaterThan(quanto.x + quanto.width);
-      expect(lista.x - (quanto.x + quanto.width)).toBeLessThanOrEqual(32);
-      const colunas = await caixa(aberto.getByTestId('colunas-do-alimento'));
-      expect(Math.abs(lista.x + lista.width - (colunas.x + colunas.width))).toBeLessThan(2);
-    } else {
-      expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
-      expect(Math.abs(lista.x - quanto.x)).toBeLessThan(2);
-    }
-    await expect(aberto.getByText('Substitutos · 2', { exact: true })).toBeVisible();
+    // 18/12: lado a lado só quando os substitutos cabem numa linha por substituto (`substitutos-multiselect.spec.ts`); em 1920
+    // o item mede ~900 px e "Substitutos" fica embaixo de "Quanto", com a largura toda.
+    expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
+    expect(Math.abs(lista.x - quanto.x)).toBeLessThan(2);
+    await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
     // Some a linha "Alimento": o "Trocar" fica logo ao lado do nome, no cabeçalho.
     await expect(aberto.getByText('Alimento', { exact: true })).toHaveCount(0);
     const cabecalho = aberto.getByTestId('cabecalho-do-alimento');
@@ -109,13 +102,12 @@ for (const largura of [1920, 390]) {
       expect(Math.abs(medida.y + medida.height / 2 - (campo.y + campo.height / 2))).toBeLessThan(8);
     }
 
-    // Substitutos compactos: o campo logo depois do nome (sem vão), também com o nome longo, que quebra linha.
+    // Substitutos em colunas (18/12, `substitutos-multiselect.spec.ts`): o campo numa coluna fixa, nunca por cima do nome
+    // (ao lado, ou na linha de baixo no estreito), também com o nome longo, que quebra linha.
     for (const s of [FEIJAO.nome, NOME_LONGO]) {
       const nomeDoSubstituto = await caixa(aberto.getByText(s, { exact: true }));
       const quantidade = await caixa(aberto.getByRole('textbox', { name: `Quantidade de ${s} (g)` }));
-      const distancia = quantidade.x - (nomeDoSubstituto.x + nomeDoSubstituto.width);
-      expect(distancia).toBeGreaterThanOrEqual(0);
-      expect(distancia).toBeLessThanOrEqual(12);
+      expect(quantidade.x >= nomeDoSubstituto.x + nomeDoSubstituto.width || quantidade.y >= nomeDoSubstituto.y + nomeDoSubstituto.height).toBe(true);
       expect(quantidade.x + quantidade.width).toBeLessThanOrEqual(lista.x + lista.width);
     }
     const longo = await caixa(aberto.getByText(NOME_LONGO, { exact: true }));
@@ -156,7 +148,9 @@ test('substituto antigo fica como está até o "Recalcular pelas calorias"; depo
   const recalcular = aberto.getByRole('button', { name: `Recalcular os substitutos de ${ARROZ.nome} pelas calorias` });
   await recalcular.click();
   await expect(feijao).toHaveValue(String(esperado).replace('.', ','));
-  await expect(aberto.getByText(/^\d+ kcal · (≈ mesmas calorias|diferença de [+−]\d+ kcal)$/)).toBeVisible();
+  // A kcal e o que sobra na coluna da kcal, uma embaixo da outra (18/12).
+  await expect(aberto.getByTestId('kcal-do-substituto').first().getByText(/^\d+ kcal$/)).toBeVisible();
+  await expect(aberto.getByTestId('kcal-do-substituto').first().getByText(/^(≈ mesmas calorias|diferença de [+−]\d+ kcal)$/)).toBeVisible();
   await expect(recalcular).toHaveCount(0);
   expect(naoTratadas).toEqual([]);
   expect(errosDaPagina).toEqual([]);
@@ -166,15 +160,17 @@ test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula com
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+  // A folha marca vários (18/12): marcar e "Adicionar 1 substituto".
   await page.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) }).click();
-  await expect(aberto.getByText('Substitutos · 3', { exact: true })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Adicionar substituto' }).getByRole('button', { name: 'Adicionar 1 substituto' }).click();
+  await expect(aberto.getByText('Substitutos · 3 de 6', { exact: true })).toBeVisible();
   const batata = aberto.getByRole('textbox', { name: `Quantidade de ${BATATA.nome} (g)` });
   await batata.fill('300');
   await batata.blur();
   await expect(batata).toHaveValue('300');
   await aberto.getByRole('button', { name: `Tirar o substituto ${NOME_LONGO}` }).click();
   await expect(aberto.getByText(NOME_LONGO, { exact: true })).toHaveCount(0);
-  await expect(aberto.getByText('Substitutos · 2', { exact: true })).toBeVisible();
+  await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
 
   // Quantidade 150 → 300: kcal e proteína da linha dobram (128 × 3 = 384; 2,5 × 3 = 7,5) e os substitutos acompanham.
   await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).fill('300');
@@ -273,7 +269,8 @@ for (const tema of ['ESCURO', 'AREIA'] as const) {
     const cores = await chip.evaluate((el) => ({ fundo: getComputedStyle(el).backgroundColor, borda: getComputedStyle(el).borderTopColor }));
     expect(cores.fundo).not.toBe(cores.borda);
     const [quanto, lista] = [await caixa(aberto.getByTestId('quanto-do-alimento')), await caixa(aberto.getByTestId('substitutos-do-editor'))];
-    expect(Math.abs(quanto.y - lista.y)).toBeLessThan(2);
+    // Em 1920, uma embaixo da outra (18/12: os substitutos numa linha só pedem a largura toda).
+    expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });
