@@ -6,8 +6,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } f
 /**
  * Hotfix de 14/12 (pedido do Gustavo): o alimento aberto no editor de dieta e a janela "Medida caseira". Só arrumação: no
  * cabeçalho, o nome com o "Trocar" ao lado; duas colunas no largo ("Quanto": quantidade com a medida na mesma linha e a
- * observação; "Substitutos": uma linha compacta por substituto), uma embaixo da outra no estreito; a janela com a lista de
- * regras, as medidas da Biblioteca, a grade dos campos e o resultado ao vivo. Contas e gravação, as de antes.
+ * observação; "Substitutos": uma linha compacta por substituto), uma embaixo da outra no estreito. A janela "Medida caseira"
+ * mudou em 19/12 e está em `medida-caseira-modal.spec.ts`. Contas e gravação, as de antes.
  * Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000c1';
@@ -182,81 +182,8 @@ test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula com
   expect(errosDaPagina).toEqual([]);
 });
 
-test('janela da medida: cadastrada da Biblioteca, resultado ao vivo, usar e tirar', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
-  const aberto = await abrirAlimento(page, ARROZ.nome);
-  await aberto.getByRole('button', { name: `Usar medida caseira em ${ARROZ.nome}` }).click();
-  const janela = page.getByRole('dialog', { name: 'Medida caseira' });
-  await expect(janela.getByRole('listitem')).toHaveCount(3);
-  await expect(janela.getByRole('radio', { name: 'concha (100 g)' })).toHaveAttribute('aria-checked', 'true');
-  await expect(janela.getByRole('radio', { name: 'Outra medida' })).toBeVisible();
-  await expect(janela.getByText('Este alimento não tem medidas na Biblioteca.')).toHaveCount(0);
-  const resultado = janela.getByTestId('resultado-da-medida');
-  await expect(resultado).toHaveText('O aluno vê: 1 concha (100 g)');
-  await janela.getByRole('textbox', { name: 'Quantas medidas' }).fill('2');
-  await expect(resultado).toHaveText('O aluno vê: 2 conchas (200 g)');
-  await expect(janela.getByRole('button', { name: 'Tirar medida' })).toHaveCount(0);
-  await janela.getByRole('button', { name: 'Usar medida', exact: true }).click();
-  await expect(janela).toHaveCount(0);
-  // A medida vira o chip na linha da quantidade; a linha recalcula pelo peso (200 g: 256 kcal).
-  const chip = aberto.getByTestId('medida-do-alimento');
-  await expect(chip).toHaveText('2 conchas (200 g)');
-  const campo = await caixa(aberto.getByRole('textbox', { name: 'Quantidade', exact: true }));
-  const caixaDoChip = await caixa(chip);
-  expect(caixaDoChip.x).toBeGreaterThan(campo.x + campo.width);
-  expect(Math.abs(caixaDoChip.y + caixaDoChip.height / 2 - (campo.y + campo.height / 2))).toBeLessThan(8);
-  await expect(linha(page, ARROZ.nome).getByText('256', { exact: true })).toBeVisible();
-
-  // Tirar: some o chip e volta o "+ Medida caseira"; o peso fica.
-  await aberto.getByRole('button', { name: `Alterar a medida caseira de ${ARROZ.nome}` }).click();
-  const tirar = janela.getByRole('button', { name: 'Tirar medida' });
-  const usar = janela.getByRole('button', { name: 'Usar medida', exact: true });
-  expect((await caixa(tirar)).x).toBeLessThan((await caixa(janela.getByRole('button', { name: 'Cancelar' }))).x);
-  expect((await caixa(usar)).x).toBeGreaterThan((await caixa(janela.getByRole('button', { name: 'Cancelar' }))).x);
-  await tirar.click();
-  await expect(chip).toHaveCount(0);
-  await expect(aberto.getByRole('button', { name: `Usar medida caseira em ${ARROZ.nome}` })).toBeVisible();
-  await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveValue('200');
-  expect(naoTratadas).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
-});
-
-test('janela da medida: sem medidas na Biblioteca, "Outra medida" com o link e a grade; cancelar não grava', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
-  const aberto = await abrirAlimento(page, FEIJAO.nome);
-  await aberto.getByRole('button', { name: `Usar medida caseira em ${FEIJAO.nome}` }).click();
-  const janela = page.getByRole('dialog', { name: 'Medida caseira' });
-  await expect(janela.getByRole('radio')).toHaveCount(1);
-  await expect(janela.getByRole('radio', { name: 'Outra medida' })).toHaveAttribute('aria-checked', 'true');
-  await expect(janela.getByText('Este alimento não tem medidas na Biblioteca.')).toBeVisible();
-  const link = janela.getByRole('link', { name: `Cadastrar medidas de ${FEIJAO.nome} na Biblioteca (abre em outra aba)` });
-  await expect(link).toHaveAttribute('href', '/treinador/biblioteca?aba=alimentos');
-  await expect(link).toHaveAttribute('target', '_blank');
-  // A grade: nome (metade), peso (1/4) e quantas (1/4) na mesma linha.
-  const botaoDoNome = janela.getByRole('button', { name: 'Nome da medida: —. Escolher.', exact: true });
-  const nome = await caixa(botaoDoNome);
-  const peso = await caixa(janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }));
-  const quantas = await caixa(janela.getByRole('textbox', { name: 'Quantas medidas' }));
-  expect(Math.abs(nome.y + nome.height - (peso.y + peso.height))).toBeLessThan(2);
-  expect(Math.abs(peso.y - quantas.y)).toBeLessThan(2);
-  expect(nome.width).toBeGreaterThan(peso.width * 1.6);
-  expect(Math.abs(peso.width - quantas.width)).toBeLessThan(2);
-  const resultado = janela.getByTestId('resultado-da-medida');
-  await expect(resultado).toHaveText('O aluno vê: —');
-  // O nome com as sugestões da Biblioteca (a mesma peça da Biblioteca › Alimentos): "concha" vem da medida do arroz.
-  await botaoDoNome.click();
-  await page.getByRole('listbox', { name: 'Nome da medida' }).getByRole('option', { name: 'concha', exact: true }).click();
-  await expect(janela.getByRole('button', { name: 'Nome da medida: concha. Escolher.', exact: true })).toBeVisible();
-  await janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }).fill('80');
-  await janela.getByRole('textbox', { name: 'Quantas medidas' }).fill('2');
-  await expect(resultado).toHaveText('O aluno vê: 2 conchas (160 g)');
-  await janela.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(janela).toHaveCount(0);
-  await expect(aberto.getByTestId('medida-do-alimento')).toHaveCount(0);
-  await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveValue('100');
-  expect(naoTratadas).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
-});
+// A janela "Medida caseira" (chips das medidas, campos, prévia, salvar no alimento, usar e tirar) mudou em 19/12 e é
+// coberta por `medida-caseira-modal.spec.ts`.
 
 for (const tema of ['ESCURO', 'AREIA'] as const) {
   test(`tema ${tema}: o alimento aberto em duas colunas com o chip da medida legível`, async ({ page }) => {
