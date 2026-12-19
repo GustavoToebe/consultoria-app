@@ -44,6 +44,7 @@ const T1 = RASCUNHO('p1000000-0000-4000-8000-0000000000a1', 'Treino da pasta');
 const D1 = PUBLICADO('p1000000-0000-4000-8000-0000000000a2', 'Dieta da pasta');
 const M1 = RASCUNHO('p1000000-0000-4000-8000-0000000000a3', 'Mobilidade da pasta');
 const COMPLETA: Pasta = { treino: [T1], dieta: [D1], mobilidade: [M1] };
+const T2 = PUBLICADO('p1000000-0000-4000-8000-0000000000b9', 'Treino extra');
 
 async function abrir(page: Page, tipo: TipoPlano, id: string, { largura = 1280, altura = 900, extra = {} as RespostasApi } = {}) {
   await page.setViewportSize({ width: largura, height: altura });
@@ -107,7 +108,6 @@ test('selos de estado iguais aos da Folha: Rascunho, Publicado e Não criado (12
 });
 
 test('pasta com 2 treinos: a opção abre o menu com os dois (título + selo), o atual marcado, e troca para o outro (1280px)', async ({ page }) => {
-  const T2 = PUBLICADO('p1000000-0000-4000-8000-0000000000b9', 'Treino extra');
   const api = await abrir(page, 'treino', T1.id, { extra: rotasDaPasta({ treino: [T1, T2], dieta: [D1], mobilidade: [M1] }) });
   await expect(aba(page, /^Treino/)).toHaveAccessibleName('Treino, Rascunho, 2 planos');
   await aba(page, /^Treino/).click();
@@ -153,15 +153,23 @@ async function alterarTitulo(page: Page) {
   await expect(page.getByText('Alterações não salvas').first()).toBeVisible();
 }
 
-test('alteração não salva: trocar pergunta "Salvar e trocar / Descartar / Cancelar"; cancelar fica, salvar salva e troca (1280px)', async ({ page }) => {
+// 18/12 (editor da pasta): trocar para OUTRO TIPO não pergunta mais (`editor-da-pasta-abas.spec.ts`); a pergunta "Trocar de
+// plano sem salvar?" ficou só para outro plano do MESMO tipo (o menu de uma pasta com dois treinos).
+const DOIS_TREINOS: Pasta = { treino: [T1, T2], dieta: [D1], mobilidade: [M1] };
+async function trocarParaOOutroTreino(page: Page) {
+  await aba(page, /^Treino/).click();
+  await page.getByRole('listbox', { name: 'Treinos desta pasta' }).getByRole('option', { name: /^Treino extra/ }).click();
+}
+
+test('alteração não salva: outro plano do mesmo tipo pergunta "Salvar e trocar / Descartar / Cancelar"; cancelar fica, salvar salva e troca (1280px)', async ({ page }) => {
   const api = await abrir(page, 'treino', T1.id, {
     extra: {
-      ...rotasDaPasta(COMPLETA),
+      ...rotasDaPasta(DOIS_TREINOS),
       [`PUT /planos-treino/${T1.id}/rascunho`]: (p, route) => json(route, detalhe('treino', { ...T1, titulo: (p.corpo as { titulo: string }).titulo, versao: 2 })),
     },
   });
   await alterarTitulo(page);
-  await aba(page, /^Dieta/).click();
+  await trocarParaOOutroTreino(page);
   const painel = page.getByRole('alertdialog', { name: 'Trocar de plano sem salvar?' });
   await expect(painel).toBeVisible();
   await expect(painel.getByRole('button', { name: 'Salvar e trocar' })).toBeVisible();
@@ -171,23 +179,23 @@ test('alteração não salva: trocar pergunta "Salvar e trocar / Descartar / Can
   await expect(page).toHaveURL(new RegExp(`${CAMINHO.treino}/${T1.id}/editar$`));
   await expect(page.getByRole('textbox', { name: 'Título', exact: true })).toHaveValue('Treino da pasta (editado)');
 
-  await aba(page, /^Dieta/).click();
+  await trocarParaOOutroTreino(page);
   await painel.getByRole('button', { name: 'Salvar e trocar' }).click();
-  await noEditor(page, 'dieta', D1.id);
+  await noEditor(page, 'treino', T2.id);
   const salvo = api.pedidos.find((p) => p.metodo === 'PUT' && p.caminho.endsWith(`/planos-treino/${T1.id}/rascunho`));
   expect(salvo?.corpo).toMatchObject({ titulo: 'Treino da pasta (editado)' });
   expect(api.errosDaPagina).toEqual([]);
   expect(api.naoTratadas).toEqual([]);
 });
 
-test('alteração não salva: "Descartar" troca sem salvar, e sair depois não pergunta de novo (1280px)', async ({ page }) => {
-  const api = await abrir(page, 'treino', T1.id, { extra: rotasDaPasta(COMPLETA) });
+test('alteração não salva: "Descartar" troca para o outro plano do mesmo tipo sem salvar, e sair depois não pergunta de novo (1280px)', async ({ page }) => {
+  const api = await abrir(page, 'treino', T1.id, { extra: rotasDaPasta(DOIS_TREINOS) });
   await alterarTitulo(page);
-  await aba(page, /^Mobilidade/).click();
+  await trocarParaOOutroTreino(page);
   await page.getByRole('alertdialog', { name: 'Trocar de plano sem salvar?' }).getByRole('button', { name: 'Descartar' }).click();
-  await noEditor(page, 'mobilidade', M1.id);
+  await noEditor(page, 'treino', T2.id);
   expect(api.pedidos.some((p) => p.metodo === 'PUT')).toBe(false);
-  // O editor descartado não fica na pilha com a guarda: a trilha sai direto, sem "Sair sem salvar?".
+  // O editor descartado não fica pendente na sessão da pasta: a trilha sai direto, sem "Sair sem salvar?".
   await page.getByRole('navigation', { name: 'Trilha' }).getByRole('link', { name: 'Ficha do aluno' }).click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}`));
   await expect(page.getByRole('alertdialog', { name: 'Sair sem salvar?' })).toHaveCount(0);

@@ -4,20 +4,24 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import type { PlanoResumo, TipoPlano } from '../../api/tipos';
 import { rotuloDaPasta, subtituloVisivel } from '../../dominio/cabecalhoDoEditor';
+import { ROTULO_DO_TIPO } from '../../dominio/editorDaPasta';
 import { avisoDoPlanoDoAluno, tituloDoPlanoDoAluno } from '../../dominio/planoDoAluno';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, RAIO } from '../../tema/tokens';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { MensagemErro } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
+import { useSaidaGuardada } from '../../ui/GuardaDeSaida';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { AtualizacaoDoPlano } from './AtualizacaoDoPlano';
 import { useResumoNaSessao } from './cacheDosPlanos';
 import { useDuasColunas } from './ColunasDoEditor';
 import { SeletorDePlanosDaPasta } from './SeletorDePlanosDaPasta';
+import { chaveDoItem, lerItem, limparSessaoDaPasta, planoDoCaminho, rolagemDe, useItensDaSessao } from './sessaoDaPasta';
 import { TelaDoEditor, useCabecalhoUnico } from './TelaDoEditor';
 import { trilhaDoPlano } from './trilha';
+import { descartarItemDaPasta, falhaDoItemDaPasta, salvarItemDaPasta } from './usePlanoEditor';
 
 /**
  * Moldura dos editores do plano do aluno (pedido de 11/12, "troca sem piscar"): o layout do treinador a põe em volta da rota
@@ -77,13 +81,7 @@ type Quadro = ReturnType<typeof criarQuadro>;
 
 const ContextoDaMoldura = createContext<Quadro | null>(null);
 
-const TIPO_DA_ROTA: Record<string, TipoPlano> = { treinos: 'treino', dietas: 'dieta', mobilidades: 'mobilidade' };
-
-/** `/treinador/dietas/<id>/editar` → dieta e o id (a rota manda no seletor desde o primeiro quadro da troca). */
-export function planoDoCaminho(caminho: string): { tipo: TipoPlano; id: string } | null {
-  const m = /^\/treinador\/(treinos|dietas|mobilidades)\/([^/]+)\/editar\/?$/.exec(caminho);
-  return m ? { tipo: TIPO_DA_ROTA[m[1]], id: m[2] } : null;
-}
+export { planoDoCaminho, useEstadoDaAba } from './sessaoDaPasta';
 
 /** Web: tira as ações velhas do Tab e do leitor de tela enquanto o destino carrega (`inert`). */
 function inerteNaWeb(no: unknown) {
@@ -99,6 +97,7 @@ export function MolduraDosEditores({ children }: { children: ReactNode }) {
 export function MolduraDoEditor({ children }: { children: ReactNode }) {
   const [quadro] = useState(criarQuadro);
   const q = useSyncExternalStore(quadro.inscrever, quadro.ler, quadro.ler);
+  usePendentesDaPastaNaGuarda();
   const unico = useCabecalhoUnico();
   const rota = planoDoCaminho(usePathname());
   const tipoDaRota = rota?.tipo ?? q.tipo;
@@ -141,6 +140,30 @@ export function MolduraDoEditor({ children }: { children: ReactNode }) {
 }
 
 /**
+ * Sessão da pasta (18/12): cada plano com alteração não salva, montado ou não, é uma entrada na guarda de saída, com o
+ * rótulo do tipo para a pergunta mostrar uma linha por item ("Salvar rascunho" rejeita com o motivo). Sair dos editores
+ * (a moldura desmonta) apaga a sessão.
+ */
+function usePendentesDaPastaNaGuarda() {
+  const { registrar } = useSaidaGuardada();
+  const pendentes = useItensDaSessao().filter((i) => i.pendente).map((i) => chaveDoItem(i.tipo, i.id)).join(',');
+  useEffect(() => {
+    if (!pendentes) return;
+    const soltar = pendentes.split(',').map((chave) => {
+      const item = lerItem(chave);
+      const rotulo = item ? ROTULO_DO_TIPO[item.tipo] : 'Plano';
+      const salvar = () => salvarItemDaPasta(chave).then((ok) => {
+        if (!ok) throw new Error(falhaDoItemDaPasta(chave) ?? 'Não deu para salvar. Confira o título e as datas.');
+        return true;
+      });
+      return registrar(`pasta:${chave}`, salvar, () => ({ nome: lerItem(chave)?.plano.titulo ?? null, item: rotulo }), () => descartarItemDaPasta(chave));
+    });
+    return () => { for (const f of soltar) f(); };
+  }, [pendentes, registrar]);
+  useEffect(() => () => limparSessaoDaPasta(), []);
+}
+
+/**
  * Publica no topo da moldura a cada desenho (antes da pintura: o topo nunca aparece com o editor anterior). Ao sair, o
  * editor deixa de existir para o topo (`editor: null`), e o próximo publica no mesmo quadro.
  */
@@ -167,18 +190,36 @@ interface PropsDoConteudo {
 }
 
 /**
- * A área de conteúdo de um editor do aluno dentro da moldura (o layout das rotas `editar` sempre a monta). Ao montar (outro
- * plano), a rolagem volta ao início: a rolagem é da moldura e não desmonta.
+ * A área de conteúdo de um editor do aluno dentro da moldura (o layout das rotas `editar` sempre a monta). A rolagem é da
+ * moldura e não desmonta: ao sair, guarda onde o plano estava (sessão da pasta, 18/12); ao montar, volta lá, ou ao início
+ * num plano ainda não aberto nesta pasta.
  */
 export function ConteudoDaMoldura({ colunas = true, tresDesde = 'ultralarga', children }: PropsDoConteudo) {
   const quadro = useContext(ContextoDaMoldura);
-  const { rolarAoInicio } = useRolagem();
+  const { rolarAoInicio, rolarPara, posicao } = useRolagem();
+  // O plano desta área, lido ao montar: ao desmontar, o endereço já é o do destino.
+  const rota = planoDoCaminho(usePathname());
+  const [chave] = useState(() => (rota ? chaveDoItem(rota.tipo, rota.id) : null));
   useLayoutEffect(() => {
     quadro?.publicar({ colunas, tresDesde });
   }, [quadro, colunas, tresDesde]);
   useEffect(() => {
-    rolarAoInicio();
-  }, [rolarAoInicio]);
+    const y = chave ? rolagemDe(chave) : undefined;
+    if (!y) {
+      rolarAoInicio();
+      return;
+    }
+    // O conteúdo de baixo (colunas medidas, editor que termina de montar) chega aos poucos: tenta a cada quadro até
+    // chegar ao ponto ou passar 3 s (por tempo, não por quadros: com a máquina ocupada os quadros passam antes do conteúdo chegar); antes disso a página ainda é curta e a rolagem para no fim dela.
+    const inicio = Date.now();
+    let seguinte = 0;
+    const tentar = () => {
+      rolarPara(y);
+      if (Math.abs(posicao() - y) > 2 && Date.now() - inicio < 3000) seguinte = requestAnimationFrame(tentar);
+    };
+    tentar();
+    return () => cancelAnimationFrame(seguinte);
+  }, [chave, rolarAoInicio, rolarPara, posicao]);
   return <View style={estilos.conteudo}>{children}</View>;
 }
 

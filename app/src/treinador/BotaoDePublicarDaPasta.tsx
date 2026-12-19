@@ -1,5 +1,5 @@
 import { CalendarClock, ChevronDown, Send, X, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useRef, useState, type Ref, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View, type TextInput } from 'react-native';
 
 import { proximoItemDoMenu } from '../dominio/agendaCalendario';
@@ -33,6 +33,7 @@ export const focarDepois = (no: RefObject<View | TextInput | null>, ms = 0) => {
  */
 export function BotaoDividido({
   refPrincipal, refSeta, rotulo, rotuloAcessivel, agendado, primario, carregando, desabilitado, motivo, esticar, aoPublicar, aoPublicarAgora, aoAgendar,
+  menu, larguraDoMenu = LARGURA_DO_MENU, rotuloDaSeta = 'Mais opções de publicação',
 }: {
   refPrincipal: Ref<View>;
   refSeta: RefObject<View | null>;
@@ -48,8 +49,15 @@ export function BotaoDividido({
   /** Barra estreita: o botão ocupa a linha de baixo (a parte principal estica, o ▾ fica com 44). */
   esticar: boolean;
   aoPublicar: () => void;
-  aoPublicarAgora: () => void;
-  aoAgendar: () => void;
+  aoPublicarAgora?: () => void;
+  aoAgendar?: () => void;
+  /**
+   * Conteúdo próprio do ▾ no lugar de "Publicar agora"/"Agendar…" (o editor da pasta, 18/12: caixas por plano e "Salvar
+   * rascunho de todos"); vira um diálogo, não um menu. Recebe `fechar` (com o que fazer depois).
+   */
+  menu?: (fechar: (depois?: () => void) => void) => ReactNode;
+  larguraDoMenu?: number;
+  rotuloDaSeta?: string;
 }) {
   const { cores, bordas } = useTema();
   const { width, height } = useWindowDimensions();
@@ -65,6 +73,16 @@ export function BotaoDividido({
     setAncora(null);
     if (depois) depois();
     else focarDepois(refSeta);
+  };
+  // O do conteúdo próprio (`menu`): sem ler a ref no desenho; o foco volta ao ▾ pelo efeito.
+  const [devolverFoco, setDevolverFoco] = useState(0);
+  useEffect(() => {
+    if (devolverFoco) focarDepois(refSeta);
+  }, [devolverFoco, refSeta]);
+  const fecharMenu = (depois?: () => void) => {
+    setAncora(null);
+    if (depois) depois();
+    else setDevolverFoco((v) => v + 1);
   };
 
   useEffect(() => {
@@ -85,7 +103,7 @@ export function BotaoDividido({
     };
   }, [aberto]);
 
-  const esquerda = ancora ? Math.max(FOLGA, Math.min(ancora.x + ancora.w - LARGURA_DO_MENU, width - LARGURA_DO_MENU - FOLGA)) : 0;
+  const esquerda = ancora ? Math.max(FOLGA, Math.min(ancora.x + ancora.w - larguraDoMenu, width - larguraDoMenu - FOLGA)) : 0;
   const embaixo = ancora ? ancora.y + ancora.h + espaco(0.5) : 0;
   const topo = ancora && alturaDoMenu && embaixo + alturaDoMenu > height - FOLGA ? Math.max(FOLGA, ancora.y - espaco(0.5) - alturaDoMenu) : embaixo;
   // Primário: o ▾ é o mesmo botão (fio de 1 px na cor do rótulo a 35% entre os dois); secundário: o poço com contorno.
@@ -99,8 +117,8 @@ export function BotaoDividido({
         carregando={carregando} desabilitado={desabilitado} motivo={motivo} cheio={esticar} aoTocar={aoPublicar}
         style={[esticar && estilos.esticar, comSeta && estilos.principalColado]} />
       {comSeta ? (
-        <Pressable ref={refSeta} collapsable={false} onPress={abrir} disabled={carregando} accessibilityRole="button" accessibilityLabel="Mais opções de publicação"
-          aria-haspopup="menu" aria-expanded={aberto} accessibilityState={{ expanded: aberto, disabled: carregando }}
+        <Pressable ref={refSeta} collapsable={false} onPress={abrir} disabled={carregando} accessibilityRole="button" accessibilityLabel={rotuloDaSeta}
+          aria-haspopup={menu ? 'dialog' : 'menu'} aria-expanded={aberto} accessibilityState={{ expanded: aberto, disabled: carregando }}
           style={(e) => [estilos.seta, {
             opacity: carregando ? 0.5 : 1,
             ...(primario
@@ -113,11 +131,15 @@ export function BotaoDividido({
       {ancora ? (
         <Modal transparent visible animationType="none" statusBarTranslucent onRequestClose={() => fechar()}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => fechar()} accessibilityLabel="Fechar as opções de publicação" />
-          <View role="menu" aria-label="Opções de publicação" accessibilityViewIsModal onLayout={(e) => setAlturaDoMenu(Math.round(e.nativeEvent.layout.height))}
-            style={[estilos.menu, { top: topo, left: esquerda, backgroundColor: cores.superficie, borderColor: cores.borda, borderWidth: bordas.bloco }]}>
-            <ItemDoMenu refDoItem={(no) => { itens.current[0] = no; }} Icone={Send} rotulo="Publicar agora" descricao="O aluno já vê as alterações." aoTocar={() => fechar(aoPublicarAgora)} />
-            <View role="separator" style={[estilos.divisor, { backgroundColor: cores.divisor }]} />
-            <ItemDoMenu refDoItem={(no) => { itens.current[1] = no; }} Icone={CalendarClock} rotulo="Agendar…" descricao="Escolha o dia em que o aluno passa a ver." aoTocar={() => fechar(aoAgendar)} />
+          <View role={menu ? 'dialog' : 'menu'} aria-label={menu ? rotuloDaSeta : 'Opções de publicação'} accessibilityViewIsModal onLayout={(e) => setAlturaDoMenu(Math.round(e.nativeEvent.layout.height))}
+            style={[estilos.menu, { width: larguraDoMenu, maxWidth: width - 2 * FOLGA, top: topo, left: esquerda, backgroundColor: cores.superficie, borderColor: cores.borda, borderWidth: bordas.bloco }]}>
+            {menu ? menu(fecharMenu) : (
+              <>
+                <ItemDoMenu refDoItem={(no) => { itens.current[0] = no; }} Icone={Send} rotulo="Publicar agora" descricao="O aluno já vê as alterações." aoTocar={() => fechar(aoPublicarAgora)} />
+                <View role="separator" style={[estilos.divisor, { backgroundColor: cores.divisor }]} />
+                <ItemDoMenu refDoItem={(no) => { itens.current[1] = no; }} Icone={CalendarClock} rotulo="Agendar…" descricao="Escolha o dia em que o aluno passa a ver." aoTocar={() => fechar(aoAgendar)} />
+              </>
+            )}
           </View>
         </Modal>
       ) : null}
