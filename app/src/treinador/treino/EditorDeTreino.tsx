@@ -100,7 +100,7 @@ import { Esqueleto } from '../../ui/Esqueleto';
 import { BlocoAdicionar } from '../plano/BlocoAdicionar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_EXERCICIOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
-import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
+import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando, useEstadoDaAba } from '../plano/MolduraDoEditor';
 import { MensagemErro, Vazio } from '../../ui/Estados';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
@@ -183,7 +183,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // Treino por semanas (docs/planos/treino-semanas-14-12.md): a tela edita uma semana por vez. `editor` é a vista dela (o
   // conteúdo de uma semana só, que o resto da tela já sabe ler, gravado de volta por `comSemana`); `editorDoPlano` é o plano
   // inteiro (salvar, publicar, validar, PDF, pendências e as ações "em todas as sessões"). Sem semanas, os dois são o mesmo.
-  const [semanaEscolhida, setSemanaEscolhida] = useState(0);
+  const [semanaEscolhida, setSemanaEscolhida] = useEstadoDaAba('semana', 0);
   const conteudoDoPlano = editorBruto.estado?.conteudo ?? null;
   const semana = conteudoDoPlano && !unica ? semanaValida(conteudoDoPlano, semanaEscolhida) : 0;
   const vistaDaSemana = useMemo(() => (conteudoDoPlano ? daSemana(conteudoDoPlano, semana) : null), [conteudoDoPlano, semana]);
@@ -195,7 +195,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const config = editor.estado?.conteudo.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   // Exercício escolhido na sessão aberta (`selecionadaUid` é o da sessão). Duas colunas: o do inspetor, nunca vazio com
   // exercício na sessão. Uma coluna: o único aberto; nulo = todos fechados. Uid que saiu da sessão vale como o primeiro.
-  const [exercicioSelecionadoUid, setExercicioSelecionadoUid] = useState<string | null>(null);
+  const [exercicioSelecionadoUid, setExercicioSelecionadoUid] = useEstadoDaAba<string | null>('exercicio', null);
   // Aba de séries aberta por exercício (D8): uid de uma série do grupo. Fica aqui para o "ir ao primeiro" e a receita abrirem a certa.
   // Nada abre por padrão (11/12): trocar de exercício ou de sessão esquece (`fecharSeries`); a pendência abre depois de escolher.
   const [grupoAbertoPorExercicio, setGrupoAbertoPorExercicio] = useState<Record<string, string | null>>({});
@@ -203,7 +203,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const abrirGrupo = (exercicioUid: string, serieUid: string | null) => setGrupoAbertoPorExercicio((a) => ({ ...a, [exercicioUid]: serieUid }));
   // Grupo de exercícios escolhido (superset, circuito...): a edição dele vai ao inspetor (duas colunas) ou abre embaixo da
   // linha do grupo (empilhado). Escolher um exercício limpa; uid que saiu da sessão vale como nenhum.
-  const [grupoEscolhidoUid, setGrupoEscolhidoUid] = useState<string | null>(null);
+  const [grupoEscolhidoUid, setGrupoEscolhidoUid] = useEstadoDaAba<string | null>('grupo', null);
   // Resultado do servidor (Validar, Publicar) com o conteúdo a que se refere: ao editar, as marcas dele saem e ficam só as da validação local.
   const [servidor, setServidor] = useState<{ resultado: ResultadoValidacao; para: ConteudoTreino } | null>(null);
   // Depois da primeira tentativa de salvar, validar ou publicar, `validarTreino` roda a cada edição: erros por campo e avisos, sem bloquear.
@@ -212,7 +212,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   const [trocaEmTodas, setTrocaEmTodas] = useState<TrocaEmTodas | null>(null);
   const [folha, setFolha] = useState<FolhaAberta | null>(null);
   // Uma sessão aparece por vez. Se o uid sumiu (desfazer, recarregar), vale a primeira.
-  const [selecionadaUid, setSelecionadaUid] = useState<string | null>(null);
+  const [selecionadaUid, setSelecionadaUid] = useEstadoDaAba<string | null>('sessao', null);
   // Miniatura da demonstração: vem da biblioteca, pelo vínculo `exercicioId`. Sem permissão ou sem internet, fica sem miniatura.
   // No cache da sessão: a troca entre os editores não busca a biblioteca de novo (o seletor a pré-carrega).
   // Na visualização, só para quem pode ler a biblioteca (sem ela, sem grupo muscular nem miniatura).

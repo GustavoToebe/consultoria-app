@@ -38,7 +38,7 @@ import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { gerarPdfDoPlano } from '../gerarPdf';
 import { CHAVE_DOS_ALIMENTOS, CHAVE_DOS_ERGOGENICOS, CHAVE_DOS_SUPLEMENTOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
-import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
+import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando, useEstadoDaAba } from '../plano/MolduraDoEditor';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
@@ -165,14 +165,14 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   ]);
   // O que a coluna do editor mostra em duas colunas: uma refeição (a que sumiu da lista cai na primeira) ou um complemento
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
-  const [escolha, setEscolha] = useState<EscolhaDaDieta | null>(null);
+  const [escolha, setEscolha] = useEstadoDaAba<EscolhaDaDieta | null>('escolha', null);
   // A pendência clicada abre o alimento dela; escolher outra refeição a esquece (voltar não reabre a linha, 11/12).
   const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number; saidas?: boolean } | null>(null);
   // Vez dos links do item sem valor: contagem própria, longe da das pendências (que recomeça em 1), para nunca repetir uma já vista.
   const vezDoLink = useRef(1_000_000);
   const escolherRefeicao = (uid: string) => { setLinhaDaPendencia(null); setEscolha({ tipo: 'refeicao', uid }); };
   // Variação aberta (dieta por dia); a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
-  const [abertaUid, setAbertaUid] = useState<string | null>(null);
+  const [abertaUid, setAbertaUid] = useEstadoDaAba<string | null>('variacao', null);
   const [problemas, setProblemas] = useState<ResultadoValidacao | null>(null);
   // "Ir ao primeiro" que atinge Suplementação ou Outros: o cartão deles é sem estado de fora, então reabre remontando.
   const [irAoComplemento, setIrAoComplemento] = useState<{ uids: string[]; vez: number } | null>(null);
