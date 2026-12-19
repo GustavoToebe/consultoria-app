@@ -39,11 +39,68 @@
         app-region: drag;
         -webkit-app-region: drag;
       }
+
+      /* Tela de abertura (antes do bundle JS baixar): o mesmo fundo da entrada, o símbolo e o nome. O React a troca sozinho ao montar
+         (`#root` é esvaziado na primeira renderização). Só HTML e CSS: não depende do bundle. */
+      #abertura {
+        --fundo: #0a0a0a; --tinta: #ffffff; --brilho: rgba(242, 5, 11, 0.16);
+        --grade: 0.06; --cruz: 0.3; --fantasma: 0.035; --borda-fantasma: 0.08;
+        position: fixed; inset: 0; overflow: hidden; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 28px;
+        background: radial-gradient(ellipse 60% 38% at 50% 0%, var(--brilho), transparent 70%), var(--fundo);
+        color: var(--tinta); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      @media (prefers-color-scheme: light) {
+        #abertura { --fundo: #f7f7f8; --tinta: #0a0a0a; --brilho: rgba(242, 5, 11, 0.1); --grade: 0.05; --cruz: 0.3; --fantasma: 0.025; --borda-fantasma: 0.1; }
+      }
+      #abertura svg { display: block; }
+      #abertura .grade { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--tinta); pointer-events: none; }
+      #abertura .grade .linha { stroke: currentColor; stroke-opacity: var(--grade); stroke-width: 1; }
+      #abertura .grade .cruz { stroke: currentColor; stroke-opacity: var(--cruz); stroke-width: 1; }
+      #abertura .canto { position: absolute; width: 26px; height: 26px; border: 0 solid var(--tinta); opacity: 0.35; }
+      #abertura .canto.a { top: 28px; left: 28px; border-top-width: 1px; border-left-width: 1px; }
+      #abertura .canto.b { top: 28px; right: 28px; border-top-width: 1px; border-right-width: 1px; }
+      #abertura .canto.c { bottom: 28px; left: 28px; border-bottom-width: 1px; border-left-width: 1px; }
+      #abertura .canto.d { bottom: 28px; right: 28px; border-bottom-width: 1px; border-right-width: 1px; }
+      #abertura .fantasma {
+        position: absolute; width: 205px; height: 54px; border-radius: 12px;
+        background: color-mix(in srgb, var(--tinta) calc(var(--fantasma) * 100%), transparent);
+        border: 1px solid color-mix(in srgb, var(--tinta) calc(var(--borda-fantasma) * 100%), transparent);
+      }
+      #abertura .fantasma.vermelho { background: rgba(242, 5, 11, 0.12); border-color: rgba(242, 5, 11, 0.3); }
+      #abertura .fantasma.e1 { left: 13%; top: 44%; } #abertura .fantasma.e2 { left: 13%; top: 55%; } #abertura .fantasma.e3 { left: 13%; top: 66%; }
+      #abertura .fantasma.d1 { right: 13%; top: 30%; } #abertura .fantasma.d2 { right: 13%; top: 41%; } #abertura .fantasma.d3 { right: 13%; top: 52%; }
+      @media (max-width: 900px) { #abertura .fantasma, #abertura .canto { display: none; } }
+      #abertura .marca { position: relative; display: flex; align-items: center; gap: 14px; }
+      #abertura .logo rect { fill: #f2050b; transform-box: fill-box; animation: abertura-pulso 1.5s ease-in-out infinite; }
+      #abertura .logo rect:nth-of-type(2) { animation-delay: 0.18s; }
+      #abertura .logo rect:nth-of-type(3) { animation-delay: 0.36s; }
+      #abertura .nome { fill: currentColor; }
+      #abertura .estado { position: relative; font-size: 13px; letter-spacing: 0.02em; opacity: 0.6; }
+      @keyframes abertura-pulso { 0%, 100% { opacity: 0.35; } 40% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { #abertura .logo rect { animation: none; } }
     </style>
   </head>
 
   <body>
     <noscript>Ative o JavaScript para abrir o Overtraining.</noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div id="abertura" role="status" aria-live="polite" aria-label="Carregando o Overtraining">
+        <svg class="grade" aria-hidden="true" focusable="false">
+          <defs>
+            <pattern id="abertura-grade" width="225" height="225" patternUnits="userSpaceOnUse" x="50%" y="30%">
+              <path class="linha" d="M0.5 0V225M0 0.5H225" fill="none" />
+              <path class="cruz" d="M-5 0.5H5M0.5 -5V5M220 0.5H230M225.5 -5V5M-5 225.5H5M0.5 220V230" fill="none" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#abertura-grade)" />
+        </svg>
+        <i class="canto a"></i><i class="canto b"></i><i class="canto c"></i><i class="canto d"></i>
+        <i class="fantasma e1"></i><i class="fantasma vermelho e2"></i><i class="fantasma e3"></i>
+        <i class="fantasma d1"></i><i class="fantasma vermelho d2"></i><i class="fantasma d3"></i>
+        <div class="marca"><svg class="logo" width="300" height="21" viewBox="0 -12 10325 724" aria-hidden="true" focusable="false"><path class="nome" d="M378.92 710.27Q297.27 710.27 227.87 683.27Q158.46 656.27 107.50 607.59Q56.54 558.91 28.27 493.34Q0.0 427.77 0.0 349.91Q0.0 272.05 28.27 206.60Q56.54 141.16 107.60 92.32Q158.66 43.48 227.78 16.60Q296.89 -10.27 378.65 -10.27Q460.56 -10.27 529.36 16.45Q598.17 43.19 649.05 91.77Q699.94 140.34 728.21 206.07Q756.49 271.79 756.49 349.99Q756.49 428.19 728.21 493.96Q699.94 559.73 649.05 608.26Q598.17 656.80 529.36 683.54Q460.56 710.27 378.92 710.27ZM378.64 592.01Q430.45 592.01 474.13 574.17Q517.81 556.32 550.28 523.73Q582.75 491.14 600.88 446.95Q619.01 402.76 619.01 349.75Q619.01 296.74 600.97 252.86Q582.93 208.99 550.42 176.35Q517.91 143.71 474.19 125.85Q430.46 107.98 378.66 107.98Q326.85 107.98 282.93 125.87Q239.01 143.77 206.36 176.46Q173.70 209.14 155.59 253.08Q137.47 297.01 137.47 349.73Q137.47 402.44 155.55 446.62Q173.63 490.81 206.21 523.69Q238.80 556.57 282.82 574.29Q326.84 592.01 378.64 592.01Z M1347.84 700.0 1042.85 0.0H1190.61L1461.85 630.22H1376.23L1651.20 0.0H1786.76L1482.59 700.0Z M2947.67 700.0V0.0H3236.26Q3377.64 0.0 3457.56 66.50Q3537.47 133.01 3537.47 250.10Q3537.47 327.02 3501.33 382.65Q3465.19 438.29 3398.19 468.07Q3331.18 497.84 3238.09 497.84H3023.10L3083.96 436.80V700.0ZM3402.63 700.0 3225.72 445.81H3371.93L3550.02 700.0ZM3083.96 451.36 3023.10 386.04H3232.08Q3315.40 386.04 3357.70 350.15Q3399.99 314.25 3399.99 250.10Q3399.99 185.13 3357.70 149.65Q3315.40 114.16 3232.08 114.16H3023.10L3083.96 48.03Z M4018.99 700.0V114.35H3788.66V0H4385.62V114.35H4155.29V700.0Z M4687.89 700.0V0.0H4976.48Q5117.87 0.0 5197.78 66.50Q5277.70 133.01 5277.70 250.10Q5277.70 327.02 5241.56 382.65Q5205.42 438.29 5138.41 468.07Q5071.41 497.84 4978.31 497.84H4763.32L4824.19 436.80V700.0ZM5142.85 700.0 4965.95 445.81H5112.16L5290.24 700.0ZM4824.19 451.36 4763.32 386.04H4972.30Q5055.62 386.04 5097.92 350.15Q5140.22 314.25 5140.22 250.10Q5140.22 185.13 5097.92 149.65Q5055.62 114.16 4972.30 114.16H4763.32L4824.19 48.03Z M5560.70 700.0 5874.87 0.0H6009.62L6324.61 700.0H6181.95L5914.27 71.95H5968.67L5700.99 700.0ZM5708.37 540.40 5744.67 434.15H6118.98L6156.09 540.40Z M6642.79 700.0V0.0H6779.08V700.0Z M7144.99 700.0V0.0H7257.27L7690.91 532.24H7635.23V0.0H7770.43V700.0H7658.16L7224.52 167.75H7280.19V700.0Z M8168.16 700.0V0.0H8304.45V700.0Z M8718.09 700.0V0.0H8830.36L9264.00 532.24H9208.33V0.0H9343.53V700.0H9231.25L8797.61 167.75H8853.29V700.0Z M10039.63 710.27Q9957.90 710.27 9888.85 683.77Q9819.80 657.27 9768.94 608.68Q9718.07 560.09 9689.89 494.32Q9661.71 428.54 9661.71 350.0Q9661.71 271.45 9689.89 205.67Q9718.07 139.90 9769.44 91.31Q9820.80 42.72 9890.03 16.22Q9959.27 -10.27 10042.18 -10.27Q10131.47 -10.27 10203.57 19.0Q10275.67 48.27 10325.40 105.10L10238.97 188.25Q10198.61 146.98 10151.53 127.48Q10104.45 107.98 10048.46 107.98Q9993.93 107.98 9948.13 125.70Q9902.33 143.42 9868.89 175.82Q9835.44 208.22 9817.31 252.48Q9799.18 296.74 9799.18 350.0Q9799.18 402.07 9817.31 446.42Q9835.44 490.77 9868.89 523.58Q9902.33 556.39 9947.54 574.20Q9992.75 592.01 10047.09 592.01Q10098.53 592.01 10146.34 575.65Q10194.15 559.29 10237.97 520.57L10315.21 621.27Q10260.20 665.09 10187.19 687.68Q10114.18 710.27 10039.63 710.27ZM10315.21 621.27 10187.85 603.53V341.62H10315.21Z" /><rect x="2009.5" y="0" width="620" height="160" rx="42" /><rect x="2009.5" y="270" width="620" height="160" rx="42" /><rect x="2009.5" y="540" width="620" height="160" rx="42" /></svg></div>
+        <div class="estado">Carregando…</div>
+      </div>
+    </div>
   </body>
 </html>
