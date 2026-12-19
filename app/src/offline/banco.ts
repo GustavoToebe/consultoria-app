@@ -38,9 +38,11 @@ export const nomeDoBanco = (usuarioId: string) => `treinos-${usuarioId}.db`;
  *    mesma fila de envio) e `midia_pendente` (fotos e vídeo do treino, fila própria que espera a sessão concluída ser aceita).
  * 7: colunas `placas` e `peso_da_placa_kg` em `registro` (série feita em placas, docs/planos/placas-no-aluno.md).
  * 8: tabela `marcacao_da_dieta` (refeições marcadas no dia, na mesma fila de envio; um registro por dia).
- * 9: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
+ * 9: `marcacao_da_dieta` refeita sem a coluna `marcados` (marcação por alimento, que a versão 8 chegou a criar antes de virar
+ *    por refeição): aparelho que já tinha a tabela antiga a perdia a coluna `refeicoes_marcadas` e a área do aluno quebrava.
+ * 10: coluna `registros` em `agua_do_dia` (as marcações do dia em JSON; nula = dia gravado antes delas, docs/planos/agua-recipientes-18-12.md).
  */
-export const VERSAO_ESQUEMA = 9;
+export const VERSAO_ESQUEMA = 10;
 
 /**
  * Esquema local. `kv` guarda documentos que só são lidos inteiros (pacote do plano, dieta);
@@ -193,6 +195,9 @@ export async function prepararEsquema(banco: BancoSql): Promise<void> {
   const linha = await banco.primeiro<{ user_version: number }>('pragma user_version');
   if ((linha?.user_version ?? 0) >= VERSAO_ESQUEMA) return;
   await banco.transacao(async (t) => {
+    // A marcação por alimento nunca foi usada em produção e não tem como virar por refeição: a tabela antiga sai e nasce a nova.
+    const marcacao = await t.todos<{ name: string }>('pragma table_info(marcacao_da_dieta)');
+    if (marcacao.length > 0 && !marcacao.some((c) => c.name === 'refeicoes_marcadas')) await t.executar('drop table marcacao_da_dieta');
     await t.executar(ESQUEMA);
     for (const { tabela, coluna, tipo } of COLUNAS_NOVAS) {
       const existentes = await t.todos<{ name: string }>(`pragma table_info(${tabela})`);

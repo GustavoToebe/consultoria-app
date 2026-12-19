@@ -1289,7 +1289,22 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(9);
+    expect(VERSAO_ESQUEMA).toBe(10);
+  });
+
+  it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
+    const antigo = fabrica.banco('treinos-u8.db');
+    await antigo.executar(`
+      create table marcacao_da_dieta (
+        id text primary key, data text not null unique, marcados text not null, refeicoes text not null, alterado_em text not null,
+        situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')), motivo text
+      );
+      insert into marcacao_da_dieta values ('m1', '2026-12-18', '[]', '[]', '2026-12-18T12:00:00.000Z', 'LOCAL', null);
+      pragma user_version = 8;
+    `);
+    const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
+    expect(await repo.listarMarcacoesDaDieta()).toEqual([]);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 
   it('esquema 2 → 3: o banco antigo ganha as colunas das etapas e a série da fila continua, sem detalhe', async () => {

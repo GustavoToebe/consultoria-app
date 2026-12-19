@@ -861,7 +861,7 @@ export class RepositorioChaveValor implements RepositorioLocal {
   // ---- Marcação da dieta (depósito próprio, mesma fila de envio) ----
 
   listarMarcacoesDaDieta(): Promise<MarcacaoDoDiaLocal[]> {
-    return this.emFila(() => this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', []));
+    return this.emFila(async () => (await this.lerJson<MarcacaoDoDiaLocal[]>('marcacoesDaDieta', [])).filter(noFormatoAtual));
   }
 
   registrarMarcacaoDoDia(dados: DadosMarcacaoDoDia): Promise<MarcacaoDoDiaLocal> {
@@ -1370,6 +1370,9 @@ export const prefixoDoUsuario = (usuarioId: string) => `treinos:${usuarioId}:`;
 export const SOBREVIVEM_AO_SAIR: readonly string[] = ['preferencias', 'passeioVisto', 'primeirosPassos'];
 
 /** O que fica no aparelho quando o servidor recusa a sessão: os registros não enviados (séries, mobilidade, conclusões, água, marcação da dieta, a preferência de marcar e a da água) e a marca com a data. */
+/** Linha guardada antes de a marcação virar por refeição (sem `refeicoesMarcadas`): é descartada, nunca lida. */
+const noFormatoAtual = (r: MarcacaoDoDiaLocal) => Array.isArray(r.refeicoesMarcadas);
+
 export const CHAVES_DA_FILA_RETIDA: readonly string[] = ['registros', 'registrosMobilidade', 'sessoesConcluidas', 'registrosAgua', 'marcacoesDaDieta', 'preferenciaDeMarcacao', 'preferenciaDeAgua', 'filaRetida'];
 
 /** `tambemFicam` = nomes (sem o prefixo do usuário) que `SOBREVIVEM_AO_SAIR` não cobre e que não devem sair. */
