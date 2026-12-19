@@ -1,6 +1,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { CircleAlert, TriangleAlert } from 'lucide-react-native';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Platform, ScrollView, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { deslocamentoParaVer, type Faixa } from '../dominio/rolagemHorizontal';
@@ -87,6 +88,24 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
     el.focus({ preventScroll: true });
     if ((ativacao === 'manual' || jaTinhaOFoco) && valor !== ativa) aoMudar(valor);
   };
+  // O sublinhado da aba ativa desliza até a nova (texto D2, 15/12): um traço só, posto pela posição medida de cada aba; com
+  // movimento reduzido, pula. Até a primeira medida, a aba ativa desenha o próprio sublinhado (nada some na abertura).
+  const posicoes = useRef<Partial<Record<string, { x: number; largura: number }>>>({});
+  const [indicadorPronto, setIndicadorPronto] = useState(false);
+  const xDoIndicador = useSharedValue(0);
+  const larguraDoIndicador = useSharedValue(0);
+  const colocarIndicador = (valor: string, animado: boolean) => {
+    const p = posicoes.current[valor];
+    if (!p) return;
+    const desliza = animado && indicadorPronto && !reduzido;
+    xDoIndicador.set(desliza ? withTiming(p.x, { duration: DURACAO_DO_INDICADOR }) : p.x);
+    larguraDoIndicador.set(desliza ? withTiming(p.largura, { duration: DURACAO_DO_INDICADOR }) : p.largura);
+    if (!indicadorPronto) setIndicadorPronto(true);
+  };
+  const estiloDoIndicador = useAnimatedStyle(() => ({ width: larguraDoIndicador.get(), transform: [{ translateX: xDoIndicador.get() }] }));
+  const colocarAtual = useRef(colocarIndicador);
+  useEffect(() => { colocarAtual.current = colocarIndicador; });
+  useEffect(() => { colocarAtual.current(ativa, true); }, [ativa]);
   const mostrarAtual = useRef(mostrar);
   useEffect(() => { mostrarAtual.current = mostrar; });
   // Trocou a aba (toque, voltar do navegador, link): a nova vem para a vista. Na montagem as medidas ainda não chegaram.
@@ -131,9 +150,10 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
                 onLayout={(e: LayoutChangeEvent) => {
                   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
                   caixas.current[a.valor] = { x: e.nativeEvent.layout.x + FOLGA_DO_ANEL, largura: e.nativeEvent.layout.width };
-                  if (sel) mostrar(a.valor, false);
+                  posicoes.current[a.valor] = { x: e.nativeEvent.layout.x, largura: e.nativeEvent.layout.width };
+                  if (sel) { mostrar(a.valor, false); colocarIndicador(a.valor, false); }
                 }}
-                style={[estilos.aba, { borderColor: sel ? cores.acao : 'transparent' }]}>
+                style={[estilos.aba, { borderColor: sel && !indicadorPronto ? cores.acao : 'transparent' }]}>
                 <View style={estilos.conteudo}>
                   {corDoProblema ? <IconeDoProblema size={16} color={corDoProblema} strokeWidth={2.5} /> : null}
                   {a.corIndicador ? <View style={[estilos.ponto, { backgroundColor: a.corIndicador }]} /> : null}
@@ -148,6 +168,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
               </TabsTrigger>
             );
           })}
+          {indicadorPronto ? <Animated.View testID="indicador-das-abas" pointerEvents="none" style={[estilos.indicador, { backgroundColor: cores.acao }, estiloDoIndicador]} /> : null}
         </TabsList>
       </FaixaRolavel>
       {depois ? <View style={estilos.depois}>{depois}</View> : null}
@@ -163,13 +184,17 @@ const FOLGA_DO_ANEL = 4;
 const PIXEL_DO_GATILHO = 1;
 /** Altura do indicador da aba ativa (o sublinhado na `marcaPeca`). */
 const INDICADOR = 2;
+/** Quanto o sublinhado leva para deslizar até a aba nova. */
+const DURACAO_DO_INDICADOR = 200;
 
 const estilos = StyleSheet.create({
   borda: { borderBottomWidth: 1 },
   comDepois: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   areaQueCede: { flex: 1, minWidth: 0 },
   depois: { flexShrink: 0 },
-  linha: { flexDirection: 'row' },
+  linha: { flexDirection: 'row', position: 'relative' },
+  // No lugar do sublinhado da aba (a aba desce 1 px sobre a borda da faixa, `marginBottom: -1`).
+  indicador: { position: 'absolute', left: 0, bottom: -1, height: INDICADOR },
   // A rolagem corta tudo que passa da sua caixa, e o anel de foco (2 px + 2 px de folga, global.css) passa da aba:
   // a folga dentro do conteúdo é devolvida com margem negativa, então o layout não muda.
   rolagem: { marginHorizontal: -FOLGA_DO_ANEL, marginTop: -FOLGA_DO_ANEL, marginBottom: -(FOLGA_DO_ANEL + PIXEL_DO_GATILHO) },
