@@ -94,6 +94,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "lint": "expo lint",
+    "icones": "node scripts/icones-lucide.cjs",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "export:web": "expo export --platform web",
