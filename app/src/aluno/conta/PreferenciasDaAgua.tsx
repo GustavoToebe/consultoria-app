@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CupSoda, Pencil, Plus, Trash2, Undo2 } from 'lucide-react-native';
+import { CupSoda, Pencil, Plus, Undo2 } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput, type TextStyle } from 'react-native';
 
@@ -6,15 +6,13 @@ import type { RecipienteDeAgua } from '../../api/tipos';
 import { metaEmMl, volumeDeAgua } from '../../dominio/aguaDoDia';
 import {
   COMO_FUNCIONA_A_AGUA,
-  motivoParaNaoAdicionar,
-  moverRecipiente,
   NOME_MAXIMO,
+  recipienteDaAgua,
   rotuloDoRecipiente,
   validarMeta,
   validarRecipiente,
   type ErrosDoRecipiente,
 } from '../../dominio/preferenciaDeAgua';
-import { novoUid } from '../../dominio/uid';
 import { useAluno } from '../../offline/AlunoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes } from '../../tema/tokens';
@@ -23,16 +21,14 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
-import { PainelConfirmacao } from '../../ui/PainelConfirmacao';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 
 const COMO_FUNCIONA = comIcones(COMO_FUNCIONA_A_AGUA, [CupSoda, Plus, Undo2]);
 const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
 
-/** O recipiente em edição: um existente (pelo id) ou o novo, com o que foi digitado e os erros por campo. */
+/** O recipiente em edição: o que foi digitado e os erros por campo. */
 interface Edicao {
-  id: string | null;
   nome: string;
   tamanho: string;
   erros: ErrosDoRecipiente;
@@ -42,91 +38,48 @@ interface Edicao {
 const litrosNoCampo = (ml: number) => String(ml / 1000).replace('.', ',');
 
 /**
- * Bloco "Água" em Aparência e preferências da Conta do aluno (18/12, `docs/planos/agua-recipientes-18-12.md`): até 3
- * recipientes (nome e tamanho), com editar, remover (com `PainelConfirmacao`) e ↑/↓ para a ordem dos botões na água; e a
- * meta do aluno, que só vale quando o treinador não pôs "Água por dia" na dieta (aí o bloco diz que a do treinador vale).
- * Cada mudança grava na hora e vai pela fila (`definirPreferenciaDeAgua`), também sem internet. A meta do treinador vem da
- * dieta guardada no aparelho (sem buscar a API daqui): quem nunca abriu a dieta vê o campo, e o cartão da água continua
- * usando a do treinador.
+ * Bloco "Água" em Aparência e preferências da Conta do aluno (18/12, `docs/planos/agua-recipientes-18-12.md`; um recipiente
+ * só desde 19/12): o recipiente que o botão da água soma (nome e tamanho; padrão "Copo · 250 ml"), com "Editar"; e a meta
+ * do aluno, que só vale quando o treinador não pôs "Água por dia" na dieta (aí o bloco diz que a do treinador vale). Dado
+ * antigo com vários recipientes vale pelo primeiro, e salvar grava só ele. Cada mudança grava na hora e vai pela fila
+ * (`definirPreferenciaDeAgua`), também sem internet. A meta do treinador vem da dieta guardada no aparelho (sem buscar a
+ * API daqui): quem nunca abriu a dieta vê o campo, e o cartão da água continua usando a do treinador.
  */
 export function PreferenciasDaAgua() {
   const { preferenciaDeAgua: p, definirPreferenciaDeAgua, repositorio } = useAluno();
   const dietaSalva = useCarregar('dieta-salva-para-agua', () => repositorio.lerDieta());
   const metaDoTreinador = metaEmMl(dietaSalva.dados?.conteudo.aguaLitros);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
-  const [removendo, setRemovendo] = useState<RecipienteDeAgua | null>(null);
-  const motivoDoNovo = motivoParaNaoAdicionar(p.recipientes);
+  const recipiente = recipienteDaAgua(p);
   const gravar = (recipientes: RecipienteDeAgua[], metaMl = p.metaMl) => definirPreferenciaDeAgua({ recipientes, metaMl });
 
   return (
     <Cartao titulo="Água">
       <ListaComIcones itens={COMO_FUNCIONA} compacta />
       <View style={estilos.grupo}>
-        <Texto variante="secao" nivel={3}>Recipientes</Texto>
-        {p.recipientes.length === 0 ? <Texto variante="suave">Nenhum recipiente. Na água fica só o “Outro valor”.</Texto> : null}
-        <View role="list" style={estilos.lista}>
-          {p.recipientes.map((r, i) =>
-            edicao?.id === r.id ? (
-              <FormularioDoRecipiente key={r.id} edicao={edicao} aoMudar={setEdicao} aoCancelar={() => setEdicao(null)}
-                aoSalvar={(valor) => { gravar(p.recipientes.map((x) => (x.id === r.id ? { ...x, ...valor } : x))); setEdicao(null); }} />
-            ) : (
-              <LinhaDoRecipiente key={r.id} recipiente={r} primeiro={i === 0} ultimo={i === p.recipientes.length - 1}
-                aoSubir={() => gravar(moverRecipiente(p.recipientes, i, i - 1))}
-                aoDescer={() => gravar(moverRecipiente(p.recipientes, i, i + 1))}
-                aoEditar={() => setEdicao({ id: r.id, nome: r.nome, tamanho: String(r.ml), erros: {} })}
-                aoRemover={() => setRemovendo(r)} />
-            ),
-          )}
-          {edicao && edicao.id === null ? (
-            <FormularioDoRecipiente edicao={edicao} aoMudar={setEdicao} aoCancelar={() => setEdicao(null)}
-              aoSalvar={(valor) => { gravar([...p.recipientes, { id: novoUid(), ...valor }]); setEdicao(null); }} />
-          ) : null}
-        </View>
-        {edicao?.id === null ? null : (
-          <View style={estilos.inicio}>
-            <Botao rotulo="Adicionar recipiente" tipo="acao" Icone={Plus} desabilitado={!!motivoDoNovo} motivo={motivoDoNovo ?? undefined}
-              aoTocar={() => setEdicao({ id: null, nome: '', tamanho: '', erros: {} })} />
-          </View>
+        <Texto variante="secao" nivel={3}>Recipiente</Texto>
+        {edicao ? (
+          <FormularioDoRecipiente edicao={edicao} aoMudar={setEdicao} aoCancelar={() => setEdicao(null)}
+            aoSalvar={(valor) => { gravar([{ id: recipiente.id, ...valor }]); setEdicao(null); }} />
+        ) : (
+          <LinhaDoRecipiente recipiente={recipiente} aoEditar={() => setEdicao({ nome: recipiente.nome, tamanho: String(recipiente.ml), erros: {} })} />
         )}
       </View>
       {dietaSalva.dados === undefined && !dietaSalva.erro ? null : (
-        <MetaDoAluno key={String(p.metaMl)} metaMl={p.metaMl} metaDoTreinador={metaDoTreinador} aoMudar={(metaMl) => gravar(p.recipientes, metaMl)} />
+        <MetaDoAluno key={String(p.metaMl)} metaMl={p.metaMl} metaDoTreinador={metaDoTreinador} aoMudar={(metaMl) => gravar([recipiente], metaMl)} />
       )}
-      <PainelConfirmacao
-        visivel={removendo !== null}
-        titulo={removendo ? `Remover ${rotuloDoRecipiente(removendo)}?` : ''}
-        mensagem="O botão some da água. O que você já registrou continua."
-        rotuloConfirmar="Remover"
-        perigo
-        aoCancelar={() => setRemovendo(null)}
-        aoConfirmar={() => {
-          if (removendo) gravar(p.recipientes.filter((x) => x.id !== removendo.id));
-          setRemovendo(null);
-        }}
-      />
     </Cartao>
   );
 }
 
-function LinhaDoRecipiente({ recipiente: r, primeiro, ultimo, aoSubir, aoDescer, aoEditar, aoRemover }: {
-  recipiente: RecipienteDeAgua;
-  primeiro: boolean;
-  ultimo: boolean;
-  aoSubir: () => void;
-  aoDescer: () => void;
-  aoEditar: () => void;
-  aoRemover: () => void;
-}) {
+function LinhaDoRecipiente({ recipiente: r, aoEditar }: { recipiente: RecipienteDeAgua; aoEditar: () => void }) {
   const { cores } = useTema();
   const rotulo = rotuloDoRecipiente(r);
   return (
-    <View role="listitem" style={[estilos.linha, { borderColor: cores.borda }]}>
+    <View style={[estilos.linha, { borderColor: cores.borda }]}>
       <Texto style={[estilos.nome, TABULAR]}>{rotulo}</Texto>
       <View style={estilos.acoes}>
-        <IconeBotao Icone={ArrowUp} compacto rotulo={`Subir ${rotulo}`} desabilitado={primeiro} motivo={primeiro ? 'Já é o primeiro.' : undefined} aoTocar={aoSubir} />
-        <IconeBotao Icone={ArrowDown} compacto rotulo={`Descer ${rotulo}`} desabilitado={ultimo} motivo={ultimo ? 'Já é o último.' : undefined} aoTocar={aoDescer} />
         <IconeBotao Icone={Pencil} compacto rotulo={`Editar ${rotulo}`} aoTocar={aoEditar} />
-        <IconeBotao Icone={Trash2} compacto rotulo={`Remover ${rotulo}`} aoTocar={aoRemover} />
       </View>
     </View>
   );
@@ -153,7 +106,7 @@ function FormularioDoRecipiente({ edicao, aoMudar, aoSalvar, aoCancelar }: {
     (erros.nome ? nome : tamanho).current?.focus();
   };
   return (
-    <View role="listitem" style={[estilos.formulario, { borderColor: cores.bordaCampo }]}>
+    <View style={[estilos.formulario, { borderColor: cores.bordaCampo }]}>
       <View style={estilos.campos}>
         <View style={estilos.campoNome}>
           <Campo ref={nome} rotulo="Nome" valor={edicao.nome} erro={edicao.erros.nome} autoFocus maxLength={NOME_MAXIMO + 10}
@@ -168,7 +121,7 @@ function FormularioDoRecipiente({ edicao, aoMudar, aoSalvar, aoCancelar }: {
         </View>
       </View>
       <View style={estilos.acoesDoFormulario}>
-        <Botao rotulo={edicao.id === null ? 'Adicionar' : 'Salvar'} tipo="primario" aoTocar={salvar} />
+        <Botao rotulo="Salvar" tipo="primario" aoTocar={salvar} />
         <Botao rotulo="Cancelar" tipo="fantasma" aoTocar={aoCancelar} />
       </View>
     </View>
@@ -235,5 +188,4 @@ const estilos = StyleSheet.create({
   campoNome: { flexGrow: 2, flexBasis: 180, minWidth: 0 },
   campoTamanho: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
   acoesDoFormulario: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  inicio: { alignItems: 'flex-start' },
 });

@@ -2,28 +2,27 @@ import type { PreferenciaDeAgua, RecipienteDeAgua } from '../api/tipos';
 import { lerVolume, metaEmMl, volumeDeAgua } from './aguaDoDia';
 
 /**
- * Recipientes e meta da água do aluno (18/12, `docs/planos/agua-recipientes-18-12.md`). O servidor guarda por aluno
- * (`/aluno/agua/preferencia`); sem nada gravado vale o padrão de fábrica, o MESMO do servidor (ids fixos), para o app
- * funcionar sem internet antes da primeira busca. Os limites são os do servidor.
+ * Recipiente e meta da água do aluno (18/12, `docs/planos/agua-recipientes-18-12.md`; um recipiente só desde 19/12). O
+ * servidor guarda por aluno (`/aluno/agua/preferencia`) uma lista (contrato inalterado), mas o app usa e grava UM: o
+ * primeiro; dado antigo com vários vale pelo primeiro. Os limites são os do servidor.
  */
 
-export const RECIPIENTES_MAXIMOS = 3;
 export const NOME_MAXIMO = 30;
 export const RECIPIENTE_MAXIMO_ML = 5000;
 export const META_MINIMA_ML = 500;
 export const META_MAXIMA_ML = 10_000;
 
-export const PREFERENCIA_DE_FABRICA: PreferenciaDeAgua = {
-  recipientes: [
-    { id: 'padrao-copo', nome: 'Copo', ml: 250 },
-    { id: 'padrao-garrafa', nome: 'Garrafa', ml: 500 },
-  ],
-  metaMl: null,
-};
+/** O recipiente de fábrica (mesmo id do servidor): vale também quando a lista vem vazia. */
+export const RECIPIENTE_PADRAO: RecipienteDeAgua = { id: 'padrao-copo', nome: 'Copo', ml: 250 };
+
+export const PREFERENCIA_DE_FABRICA: PreferenciaDeAgua = { recipientes: [RECIPIENTE_PADRAO], metaMl: null };
+
+/** O recipiente que a água usa: o primeiro da lista; sem nenhum, o de fábrica. */
+export const recipienteDaAgua = (p: PreferenciaDeAgua): RecipienteDeAgua => p.recipientes[0] ?? RECIPIENTE_PADRAO;
 
 /** A explicação da água (lista com ícones, 4.20), a mesma no cartão e nas preferências. */
 export const COMO_FUNCIONA_A_AGUA = [
-  'Cadastre o copo ou a garrafa que você usa.',
+  'Escolha o copo ou a garrafa que você usa.',
   'Cada toque soma esse tanto.',
   'Errou? Toque no registro para remover.',
 ] as const;
@@ -57,19 +56,6 @@ export function validarRecipiente(r: RascunhoDoRecipiente): { erros: ErrosDoReci
   else if (ml < 1) erros.tamanho = 'Digite um tamanho maior que zero.';
   else if (ml > RECIPIENTE_MAXIMO_ML) erros.tamanho = 'Vai até 5.000 ml (5 L).';
   return { erros, valor: erros.nome || erros.tamanho || ml === null ? null : { nome, ml } };
-}
-
-/** Por que não dá para cadastrar outro recipiente; `null` = pode. */
-export const motivoParaNaoAdicionar = (lista: readonly RecipienteDeAgua[]) =>
-  lista.length >= RECIPIENTES_MAXIMOS ? `Limite de ${RECIPIENTES_MAXIMOS} recipientes.` : null;
-
-/** A lista com o recipiente `de` na posição `para` (fora da lista, a mesma lista). */
-export function moverRecipiente<T>(lista: readonly T[], de: number, para: number): T[] {
-  if (de < 0 || de >= lista.length || para < 0 || para >= lista.length || de === para) return [...lista];
-  const nova = [...lista];
-  const [item] = nova.splice(de, 1);
-  nova.splice(para, 0, item);
-  return nova;
 }
 
 /** A meta que vale no dia e de quem é: a do treinador (a "Água por dia" da dieta) ganha da do aluno. */

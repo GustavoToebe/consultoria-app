@@ -148,11 +148,10 @@ async function conferirCartoes(page: Page) {
   await expect(refeicoes.getByRole('listitem').filter({ hasText: 'Almoço' })).toContainText('650 kcal');
   await expect(page.getByLabel('Total do dia: 2010 kcal')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ver dieta' })).toBeVisible();
-  // Água: os botões dos recipientes ("Copo 250 ml" e "Garrafa 500 ml", 18/12; antes "−1 copo" e "+1 copo") dividem a largura do cartão.
+  // Água (19/12): um botão só, na largura inteira do cartão.
   const ag = await caixa(cartaoCom(page, titulo(page, 'Água de hoje')));
-  const [menos, mais] = await Promise.all([page.getByRole('button', { name: 'Somar Copo, 250 ml' }), page.getByRole('button', { name: 'Somar Garrafa, 500 ml' })].map(caixa));
-  expect(Math.abs(menos.width - mais.width)).toBeLessThan(2);
-  expect((mais.x + mais.width - menos.x) / ag.width).toBeGreaterThan(0.85);
+  const copo = await caixa(page.getByRole('button', { name: 'Somar Copo, 250 ml' }));
+  expect(copo.width / ag.width).toBeGreaterThan(0.85);
   // Pendências na coluna estreita: o selo desce e o título fica numa linha (~22 px), sem quebrar em 3 ou 4.
   const anamnese = page.getByRole('link', { name: /^Anamnese inicial/ });
   await expect(anamnese).toContainText('Pendente');
@@ -271,8 +270,11 @@ test('1920 sem o retorno: sem mapa nem nível; a vitrine na largura toda', async
   await assentar(page, { retorno: false });
   await expect(titulo(page, 'Seu nível')).toHaveCount(0);
   await expect(grade(page)).toHaveCount(0);
-  const [v, ultima] = await Promise.all([cartaoCom(page, titulo(page, 'Vitrine')), page.getByTestId('inicio-coluna-pendencias')].map(caixa));
-  expect(Math.abs(v.x + v.width - (ultima.x + ultima.width))).toBeLessThan(3);
+  // A peça da última coluna depende das alturas medidas (com a Água menor, em 19/12, as Pendências ficam na coluna da esquerda): vale a borda direita mais à direita.
+  const v = await caixa(cartaoCom(page, titulo(page, 'Vitrine')));
+  const pecas = (await Promise.all((await page.getByTestId(/^inicio-coluna-/).all()).map((l) => l.boundingBox()))).filter((c) => !!c && c.width > 0) as Caixa[];
+  const direita = Math.max(...pecas.map((c) => c.x + c.width));
+  expect(Math.abs(v.x + v.width - direita)).toBeLessThan(3);
 });
 
 test('aviso de plano novo: treino publicado depois do último visto; "Ver o plano" abre o Treino e o aviso some', async ({ page }) => {
