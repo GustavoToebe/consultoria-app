@@ -2225,7 +2225,7 @@ describe('água do dia no SQLite', () => {
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 
-  it('esquema 8 → 9: a água do dia ganha a coluna das marcações; o dia que já estava na fila continua sem elas', async () => {
+  it('esquema 8 → 10: a água do dia ganha a coluna das marcações; o dia que já estava na fila continua sem elas', async () => {
     const fabrica = fabricaNode();
     const antigo = fabrica.banco('treinos-u8.db');
     await antigo.executar(`
@@ -2242,7 +2242,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(9);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(10);
   });
 });
 
