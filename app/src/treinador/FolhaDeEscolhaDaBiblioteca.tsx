@@ -62,6 +62,8 @@ export interface PropsDaEscolhaDaBiblioteca<T, F> {
   rotuloDaLista: string;
   multiplo?: boolean;
   marcado?: (item: T) => boolean;
+  /** Item à vista que não pode ser escolhido nem marcado (o "Alimento atual" e o "Já adicionado" do substituto). */
+  desabilitado?: (item: T) => boolean;
   rotuloDaOpcao: (item: T, atual: boolean) => string;
   linha: (item: T, estado: { ativa: boolean; atual: boolean; marcado: boolean }) => ReactNode;
   sobreposta?: ReactNode;
@@ -175,6 +177,7 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
     if (i < 0 || i >= total) return;
     if (i === visiveis.length) { extra?.acionar(); return; }
     const t = visiveis[i];
+    if (p.desabilitado?.(t)) return;
     if (p.multiplo) { apontar(i); p.aoAcionar(t); return; }
     // Escolher o próprio item da troca não muda nada: só fecha.
     if (p.idAtual && p.idDe(t) === p.idAtual) { p.aoFechar(); return; }
@@ -253,8 +256,9 @@ export function FolhaDeEscolhaDaBiblioteca<T, F>(p: PropsDaEscolhaDaBiblioteca<T
               const ehAtiva = i === ativa;
               const atual = !!p.idAtual && p.idDe(t) === p.idAtual;
               const marcado = !!p.marcado?.(t);
+              const desabilitado = !!p.desabilitado?.(t);
               return (
-                <Pressable key={p.idDe(t)} nativeID={idDaOpcao(i)} role="option" focusable={false}
+                <Pressable key={p.idDe(t)} nativeID={idDaOpcao(i)} role="option" focusable={false} disabled={desabilitado} aria-disabled={desabilitado || undefined}
                   aria-selected={p.multiplo ? marcado : ehAtiva} accessibilityLabel={p.rotuloDaOpcao(t, atual)}
                   onPointerMove={(ev) => { if (i !== ativa && ponteiroAndou(ev.nativeEvent)) apontar(i); }} onPress={() => acionar(i)}>
                   {p.linha(t, { ativa: ehAtiva, atual, marcado })}

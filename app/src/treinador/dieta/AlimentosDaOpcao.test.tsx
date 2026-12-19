@@ -49,6 +49,8 @@ jest.mock('../FolhaDeAcoes', () => ({
     }))),
     /* eslint-enable @typescript-eslint/no-require-imports */
 }));
+// O ✕ do substituto avisa com Desfazer (18/12); aqui o aviso não aparece.
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
 jest.mock('../../ui/ArrasteDaLista', () => ({
   LARGURA_DA_ALCA: 24,
   useArrasteDaLista: () => ({}),
