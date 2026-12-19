@@ -89,8 +89,9 @@ export async function sessaoDeAlunoComTreino(page: Page, sessoes: Sessao[] | nul
     'GET /aluno/compromissos': { corpo: [] },
     // Avisos de compromisso não vistos (ponto na aba e item nas pendências): nenhum, salvo no teste dos avisos.
     'GET /aluno/avisos-de-compromisso': { corpo: [] },
-    // Água marcada (só aparece com "Água por dia" na dieta): nenhuma, salvo no teste da água.
+    // Água marcada: nenhuma, salvo no teste da água; recipientes e meta: os de fábrica (o mesmo padrão do servidor).
     'GET /aluno/agua': { corpo: [] },
+    'GET /aluno/agua/preferencia': { corpo: { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }, { id: 'padrao-garrafa', nome: 'Garrafa', ml: 500 }], metaMl: null } },
     'GET /aluno/marcacoes-da-dieta': { corpo: { ativa: true, dias: [] } },
     // "Seu nível" no Início (só com o retorno ligado): nível 1 sem nada ainda, salvo no teste do nível.
     'GET /aluno/comunidade/ranking': { corpo: RANKING_SEM_TREINO },

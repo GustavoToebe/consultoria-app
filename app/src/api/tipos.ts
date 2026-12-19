@@ -1854,18 +1854,52 @@ export interface RegistroMobilidadeFeito {
   feito: boolean;
 }
 
-/** Água de um dia, como está no aparelho (copos de 250 ml em mililitros); `id` nasce no aparelho e torna o reenvio idempotente. */
+/** Uma marcação de água do dia (18/12, `docs/planos/agua-recipientes-18-12.md`): `hora` é instante ISO em UTC, `ml` 1 a 5000. */
+export interface MarcacaoDeAgua {
+  id: string;
+  hora: string;
+  ml: number;
+}
+
+/**
+ * Água de um dia, como está no aparelho (em mililitros); `id` nasce no aparelho e torna o reenvio idempotente. Com
+ * `registros`, o servidor grava a soma deles e troca a lista do dia inteira (`[]` zera o dia); sem o campo (dia gravado
+ * antes das marcações), vale o `aguaMl` e as marcações guardadas ficam como estão.
+ */
 export interface RegistroAguaEnvio {
   id: string;
   data: string;
   aguaMl: number;
+  registros?: MarcacaoDeAgua[];
   alteradoNoAparelhoEm: string;
 }
 
-/** O que o servidor devolve da água: o dia e os mililitros (dia sem linha = não registrou, nunca zero). */
+/**
+ * O que o servidor devolve da água: o dia, os mililitros (dia sem linha = não registrou, nunca zero) e as marcações. Se a
+ * soma delas for menor que `aguaMl` (dia mexido por aparelho antigo), `aguaMl` é o total. Servidor antigo não manda `registros`.
+ */
 export interface AguaRegistrada {
   data: string;
   aguaMl: number;
+  registros?: MarcacaoDeAgua[];
+}
+
+/** Um recipiente do aluno ("Copo · 250 ml"): `id` 1 a 64, `nome` 1 a 30 depois de aparar, `ml` 1 a 5000. */
+export interface RecipienteDeAgua {
+  id: string;
+  nome: string;
+  ml: number;
+}
+
+/** `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula). */
+export interface PreferenciaDeAgua {
+  recipientes: RecipienteDeAgua[];
+  metaMl: number | null;
+}
+
+/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. */
+export interface PreferenciaDeAguaEnvio extends PreferenciaDeAgua {
+  alteradoNoAparelhoEm: string;
 }
 
 /**

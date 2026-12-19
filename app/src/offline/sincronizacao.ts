@@ -2,7 +2,7 @@ import { ErroApi } from '../api/cliente';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
-import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import { paraEnvio, paraEnvioAgua, paraEnvioMarcacaoDoDia, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 
 export type ResultadoSincronizacao =
@@ -71,6 +71,8 @@ export class Sincronizador {
     private readonly enviarMarcacoes?: (registros: MarcacaoDoDiaEnvio[]) => Promise<LoteResponse>,
     /** Sem ela a preferência "Marcar alimentos da dieta" fica LOCAL. */
     private readonly enviarPreferencia?: (preferencia: PreferenciaDeMarcacaoEnvio) => Promise<void>,
+    /** Sem ela os recipientes e a meta da água ficam LOCAL. */
+    private readonly enviarPreferenciaDeAgua?: (preferencia: PreferenciaDeAguaEnvio) => Promise<void>,
   ) {}
 
   sincronizar(): Promise<ResultadoSincronizacao> {
@@ -125,8 +127,20 @@ export class Sincronizador {
       );
       if (marcacoes.tipo !== 'ok') return marcacoes;
     }
-    const preferencia = await this.enviarPreferenciaPendente();
+    const preferencia = await this.enviarPreferenciaPendente(
+      this.enviarPreferencia,
+      () => this.repositorio.lerPreferenciaDeMarcacao(),
+      (p) => ({ ativa: p.ativa, alteradoNoAparelhoEm: p.alteradoEm }),
+      (alteradoEm) => this.repositorio.marcarPreferenciaDeMarcacaoEnviada(alteradoEm),
+    );
     if (preferencia) return preferencia;
+    const daAgua = await this.enviarPreferenciaPendente(
+      this.enviarPreferenciaDeAgua,
+      () => this.repositorio.lerPreferenciaDeAgua(),
+      (p) => ({ recipientes: p.recipientes, metaMl: p.metaMl, alteradoNoAparelhoEm: p.alteradoEm }),
+      (alteradoEm) => this.repositorio.marcarPreferenciaDeAguaEnviada(alteradoEm),
+    );
+    if (daAgua) return daAgua;
     const envioDeConclusoes = this.conclusoes;
     let conclusoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
     // A chave é lida aqui, a cada ciclo: desligada, as conclusões ficam LOCAL e a rota nem é chamada.
@@ -166,18 +180,22 @@ export class Sincronizador {
   }
 
   /**
-   * Envia a preferência de marcar alimentos, se ainda LOCAL. Só falta de rede, 5xx, 401 e a trava do contrato interrompem o
-   * ciclo (continua LOCAL); qualquer outra recusa (403, rota nova ausente) deixa LOCAL e segue, sem repetir em laço (nada
-   * a conta como pendência). Devolve o resultado só quando o ciclo deve parar.
+   * Envia uma preferência (marcar alimentos, recipientes da água), se ainda LOCAL. Só falta de rede, 5xx, 401 e a trava do
+   * contrato interrompem o ciclo (continua LOCAL); qualquer outra recusa (403, 400, rota nova ausente) deixa LOCAL e segue,
+   * sem repetir em laço (só a próxima mudança ou o próximo ciclo a reenviam). Devolve o resultado só quando o ciclo deve parar.
    */
-  private async enviarPreferenciaPendente(): Promise<ResultadoSincronizacao | null> {
-    const enviar = this.enviarPreferencia;
+  private async enviarPreferenciaPendente<P extends { alteradoEm: string; situacao: string }, E>(
+    enviar: ((envio: E) => Promise<void>) | undefined,
+    ler: () => Promise<P | null>,
+    paraEnvio: (p: P) => E,
+    marcarEnviada: (alteradoEm: string) => Promise<void>,
+  ): Promise<ResultadoSincronizacao | null> {
     if (!enviar) return null;
-    const p = await this.repositorio.lerPreferenciaDeMarcacao();
+    const p = await ler();
     if (!p || p.situacao !== 'LOCAL') return null;
     try {
-      await enviar({ ativa: p.ativa, alteradoNoAparelhoEm: p.alteradoEm });
-      await this.repositorio.marcarPreferenciaDeMarcacaoEnviada(p.alteradoEm);
+      await enviar(paraEnvio(p));
+      await marcarEnviada(p.alteradoEm);
     } catch (erro) {
       if (erro instanceof ErroApi && (erro.semConexao || erro.status >= 500 || erro.status === 401 || ehContratoPendente(erro)) && !ehRotaNovaIndisponivel(erro)) {
         return { tipo: 'semConexao' };

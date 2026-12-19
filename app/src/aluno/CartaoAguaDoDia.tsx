@@ -1,62 +1,84 @@
-import { Droplet, Minus, Plus, type LucideIcon } from 'lucide-react-native';
+import { CupSoda, Droplet, Plus, Undo2, X, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, type TextStyle } from 'react-native';
 
+import type { MarcacaoDeAgua, PreferenciaDeAgua } from '../api/tipos';
+import { horaEmBrasilia } from '../dominio/agendaPresencial';
 import {
   diasDaAgua,
-  maisUmCopo,
-  menosUmCopo,
-  metaEmMl,
-  textoDaAguaDoDia,
-  textoDosCopos,
+  motivoParaNaoSomar,
+  removerAgua,
+  somaDeAgua,
+  somarAgua,
+  textoDoVolume,
+  validarOutroValor,
+  volumeDeAgua,
+  type DiaDeAguaDoAluno,
+  type MudancaDaAgua,
 } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { dataCurta } from '../dominio/formatos';
+import { COMO_FUNCIONA_A_AGUA, metaQueVale, PREFERENCIA_DE_FABRICA } from '../dominio/preferenciaDeAgua';
+import { novoUid } from '../dominio/uid';
 import { useAluno } from '../offline/AlunoProvider';
 import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../tema/tokens';
 import { BarraProgresso } from '../ui/BarraProgresso';
 import { Botao } from '../ui/Botao';
+import { Campo } from '../ui/Campo';
 import { Cartao } from '../ui/Cartao';
+import { Escolha } from '../ui/Escolha';
+import { LinkTexto } from '../ui/LinkTexto';
+import { comIcones, ListaComIcones } from '../ui/ListaComIcones';
+import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
 import { DatasDaMobilidade } from './DatasDaMobilidade';
 
 /**
- * Água do dia (docs/planos/agua-do-aluno.md): o aluno marca copos de 250 ml (−/+) e vê "1,5 L de 3,0 L" contra a "Água
- * por dia" da dieta. Grava no aparelho na hora e vai na mesma fila de envio das séries, inclusive sem internet. Só aparece
- * com meta na dieta (quem chama confere). Hoje e os 6 dias anteriores, no "hoje" de Brasília (o do servidor). A gota, a barra e o contorno e ícone dos −/+ usam
- * a cor da água (`identificacao.AGUA`, 27/11, a mesma do gráfico da ficha): categoria, sem cor de alerta nem comemoração, o
- * app não julga quanto o aluno tomou. Em todas as larguras o cartão é
- * uma pilha só (título, números, barra e botões embaixo, que quebram se não couberem). `compacto` (o Início, onde o
- * "Ver meu treino" precisa caber na primeira tela do celular) mostra só hoje, sem a explicação nem os outros dias; a aba
- * Dieta tem o cartão inteiro.
+ * Água do dia (docs/planos/agua-do-aluno.md; recipientes, lista e meta em docs/planos/agua-recipientes-18-12.md): um botão
+ * por recipiente do aluno ("Copo 250 ml", até 3, em Aparência e preferências) soma esse tanto; "Outro valor" (só na aba
+ * Dieta) soma o que ele digitar em ml ou L; tocar num registro do dia o remove depois de uma confirmação curta na própria
+ * linha. Grava no aparelho na hora e vai na mesma fila de envio das séries, inclusive sem internet. Aparece sempre: a meta
+ * é a do treinador ("Água por dia" da dieta, com "Meta definida pelo seu treinador"), senão a do aluno; sem nenhuma, só o
+ * que tomou, sem barra, e o convite para definir a meta. Hoje e os 6 dias anteriores, no "hoje" de Brasília (o do
+ * servidor). A gota, a barra e o contorno e ícone dos botões de somar usam a cor da água (`identificacao.AGUA`): categoria,
+ * sem cor de alerta nem comemoração, o app não julga quanto o aluno tomou. `compacto` (o Início, onde o "Ver meu treino"
+ * precisa caber na primeira tela do celular) mostra só hoje e os botões dos recipientes; a aba Dieta tem o cartão inteiro.
  */
 export function CartaoAguaDoDia(props: PropsDaAgua) {
-  // "Ver como o aluno": o cartão de quem ainda não marcou nada, com os copos desabilitados (nada é lido nem gravado).
-  return useEmPrevia() ? <CorpoDaAgua {...props} aguaPorDia={SEM_AGUA} marcarAgua={null} /> : <AguaDoAluno {...props} />;
+  // "Ver como o aluno": o cartão de quem ainda não marcou nada, com os recipientes de fábrica e os botões desabilitados.
+  return useEmPrevia()
+    ? <CorpoDaAgua {...props} aguaPorDia={SEM_AGUA} marcarAgua={null} preferencia={PREFERENCIA_DE_FABRICA} />
+    : <AguaDoAluno {...props} />;
 }
 
 interface PropsDaAgua {
-  metaLitros: number;
+  /** A "Água por dia" da dieta em uso (a meta do treinador); sem ela, vale a meta do aluno, se houver. */
+  metaLitros?: number | null;
   compacto?: boolean;
-  /** Web larga do Início (27/11): "−1 copo" e "+1 copo" dividem a largura do cartão em vez de ficarem do tamanho do rótulo. */
+  /** Web larga do Início (27/11): os botões dividem a largura do cartão em vez de ficarem do tamanho do rótulo. */
   botoesCheios?: boolean;
   /** Apoio da Dieta no PC (28/11): os dias anteriores numa linha rolável e "Hoje" fixo à direita, em vez de várias linhas. */
   diasNumaLinha?: boolean;
 }
 
-const SEM_AGUA: ReadonlyMap<string, number> = new Map();
+const SEM_AGUA: ReadonlyMap<string, DiaDeAguaDoAluno> = new Map();
+const COMO_FUNCIONA = comIcones(COMO_FUNCIONA_A_AGUA, [CupSoda, Plus, Undo2]);
+const PREFERENCIAS = '/aluno/conta?secao=aparencia' as const;
+/** Algarismos de largura igual na fonte do app (sem a mono do `Texto numerico`): o total não "dança" ao somar. */
+const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
 
 function AguaDoAluno(props: PropsDaAgua) {
-  const { aguaPorDia, marcarAgua } = useAluno();
-  return <CorpoDaAgua {...props} aguaPorDia={aguaPorDia} marcarAgua={marcarAgua} />;
+  const { aguaPorDia, marcarAgua, preferenciaDeAgua } = useAluno();
+  return <CorpoDaAgua {...props} aguaPorDia={aguaPorDia} marcarAgua={marcarAgua} preferencia={preferenciaDeAgua} />;
 }
 
-function CorpoDaAgua({ metaLitros, compacto = false, botoesCheios = false, diasNumaLinha = false, aguaPorDia, marcarAgua }: PropsDaAgua & {
-  aguaPorDia: ReadonlyMap<string, number>;
-  /** Nulo na prévia: os copos ficam desabilitados com o motivo. */
-  marcarAgua: ((r: { data: string; aguaMl: number }) => Promise<unknown>) | null;
+function CorpoDaAgua({ metaLitros, compacto = false, botoesCheios = false, diasNumaLinha = false, aguaPorDia, marcarAgua, preferencia }: PropsDaAgua & {
+  aguaPorDia: ReadonlyMap<string, DiaDeAguaDoAluno>;
+  /** Nulo na prévia: os botões ficam desabilitados com o motivo. */
+  marcarAgua: ((r: { data: string } & MudancaDaAgua) => Promise<unknown>) | null;
+  preferencia: PreferenciaDeAgua;
 }) {
   const { identificacao } = useTema();
   const agua = identificacao.AGUA.cor;
@@ -65,79 +87,195 @@ function CorpoDaAgua({ metaLitros, compacto = false, botoesCheios = false, diasN
   const hoje = hojeDoCiclo();
   const dias = diasDaAgua(hoje);
   const dia = !compacto && diaEscolhido && dias.includes(diaEscolhido) ? diaEscolhido : hoje;
-  const registrado = aguaPorDia.get(dia);
-  const ml = registrado ?? 0;
-  const meta = metaEmMl(metaLitros) ?? 0;
+  const doDia = aguaPorDia.get(dia);
+  const ml = doDia?.aguaMl ?? 0;
+  const meta = metaQueVale(metaLitros, preferencia.metaMl);
   const ehHoje = dia === hoje;
-
-  const mudar = (novo: number) => {
-    if (!marcarAgua || (novo === ml && registrado !== undefined)) return;
-    setGravando(true);
-    void marcarAgua({ data: dia, aguaMl: novo }).finally(() => setGravando(false));
-  };
-
   const naPrevia = !marcarAgua;
-  const semCopo = naPrevia ? MOTIVO_NA_PREVIA : ml <= 0 ? 'Nenhum copo marcado neste dia.' : undefined;
-  const podeTirar = !(naPrevia || ml <= 0 || gravando);
-  // Botões cheios: o motivo do "−" desabilitado vai numa linha embaixo dos dois (dentro do botão ele encolhia só o "−").
-  // Na prévia também: o motivo vale para os dois copos, então é uma linha só, depois dos dois (como o `motivo` do `Botao`:
-  // o nome de cada botão é só o rótulo).
-  const motivoEmbaixo = botoesCheios || naPrevia;
-  const botoes = (
-    <View style={motivoEmbaixo ? estilos.blocoCheio : undefined}>
-      <View style={[estilos.botoes, botoesCheios && estilos.botoesCheios]}>
-        <Botao
-          rotulo="1 copo"
-          // Com o motivo fora do botão, ele vai no nome acessível (o `Botao` só o põe no hint quando o desenha).
-          rotuloAcessivel={botoesCheios && !naPrevia && semCopo ? `Tirar um copo. ${semCopo}` : 'Tirar um copo'}
-          tipo="secundario"
-          Icone={podeTirar ? MenosNaCorDaAgua : Minus}
-          desabilitado={!podeTirar}
-          motivo={motivoEmbaixo ? undefined : semCopo}
-          aoTocar={() => mudar(menosUmCopo(ml))}
-          style={[botoesCheios && estilos.metade, podeTirar && { borderColor: agua }]}
-        />
-        <Botao rotulo="1 copo" rotuloAcessivel="Mais um copo" tipo="secundario" Icone={gravando || naPrevia ? Plus : MaisNaCorDaAgua}
-          desabilitado={gravando || naPrevia} aoTocar={() => mudar(maisUmCopo(ml))}
-          style={[botoesCheios && estilos.metade, !gravando && !naPrevia && { borderColor: agua }]} />
-      </View>
-      {motivoEmbaixo && semCopo ? <Texto variante="pequeno">{semCopo}</Texto> : null}
-    </View>
-  );
+
+  const gravar = (mudanca: MudancaDaAgua) => {
+    if (!marcarAgua) return;
+    setGravando(true);
+    void marcarAgua({ data: dia, ...mudanca }).finally(() => setGravando(false));
+  };
+  const somar = (quanto: number) => gravar(somarAgua(doDia, dia, { id: novoUid(), hora: new Date().toISOString(), ml: quanto }));
+  // Enquanto grava, nada de outro toque: cada um parte da lista do dia, que só muda quando a gravação termina.
+  const motivoDe = (quanto: number) => (naPrevia ? MOTIVO_NA_PREVIA : motivoParaNaoSomar(doDia, quanto));
+
+  const botoes = preferencia.recipientes.map((r) => {
+    const motivo = motivoDe(r.ml);
+    const ativo = !motivo && !gravando;
+    return (
+      <Botao key={r.id} rotulo={`${r.nome} ${volumeDeAgua(r.ml)}`} rotuloAcessivel={`Somar ${r.nome}, ${volumeDeAgua(r.ml)}`}
+        tipo="secundario" Icone={ativo ? MaisNaCorDaAgua : Plus} desabilitado={!ativo} aoTocar={() => somar(r.ml)}
+        style={[botoesCheios && estilos.metade, ativo && { borderColor: agua }]} />
+    );
+  });
+  // O motivo de algum botão apagado: uma linha só, depois deles (o nome de cada botão é só o rótulo).
+  const motivoGeral = preferencia.recipientes.map((r) => motivoDe(r.ml)).find(Boolean) ?? motivoDe(1);
 
   return (
-    <Cartao
-      titulo={ehHoje ? 'Água de hoje' : `Água em ${dataCurta(dia)}`}
-      descricao={compacto ? undefined : 'Toque em + a cada copo de 250 ml que tomar.'}>
+    <Cartao titulo={ehHoje ? 'Água de hoje' : `Água em ${dataCurta(dia)}`}>
       <View style={estilos.topo}>
         <Droplet size={22} color={agua} aria-hidden />
         <View style={estilos.numeros} accessibilityLiveRegion="polite">
-          <Texto numerico style={estilos.litros}>{textoDaAguaDoDia(ml, metaLitros)}</Texto>
-          <Texto variante="suave" numerico>{registrado === undefined ? 'Nada marcado neste dia' : textoDosCopos(ml)}</Texto>
+          <Texto style={[estilos.litros, TABULAR]}>{textoDoVolume(ml, meta?.ml ?? null)}</Texto>
+          <Texto variante="suave">
+            {meta?.origem === 'TREINADOR' ? 'Meta definida pelo seu treinador' : meta ? 'Sua meta' : 'Sem meta de água'}
+          </Texto>
         </View>
       </View>
-      <BarraProgresso feitas={ml} total={meta} cor={agua} />
-      {botoes}
+      {meta ? <BarraProgresso feitas={ml} total={meta.ml} cor={agua} /> : null}
+      <View style={estilos.bloco}>
+        <View style={[estilos.botoes, botoesCheios && estilos.botoesCheios]}>
+          {botoes}
+        </View>
+        {/* Numa linha própria: aberto, o campo usa a largura do cartão sem apertar os botões (que no apoio do PC não quebram). */}
+        {compacto ? null : <OutroValor desabilitado={naPrevia || gravando} motivoDe={motivoDe} aoSomar={somar} />}
+        {motivoGeral ? <Texto variante="pequeno">{motivoGeral}</Texto> : null}
+        {naPrevia || compacto || (meta && preferencia.recipientes.length) ? null : (
+          // O que falta configurar leva às preferências da Conta (a folha abre pelo endereço).
+          <View style={estilos.convites}>
+            {preferencia.recipientes.length ? null : <LinkTexto href={PREFERENCIAS} texto="Cadastrar meus recipientes" />}
+            {meta ? null : <LinkTexto href={PREFERENCIAS} texto="Definir minha meta" />}
+          </View>
+        )}
+      </View>
       {compacto ? null : (
-        <DatasDaMobilidade
-          datas={dias}
-          hoje={hoje}
-          atual={dia}
-          comAlgoFeito={(d) => aguaPorDia.has(d)}
-          aoAbrir={setDiaEscolhido}
-          assunto="Água"
-          textoDoMarcado="com registro"
-          arranjo={diasNumaLinha ? 'linha' : 'quebrar'}
-        />
+        <>
+          <RegistrosDoDia dia={doDia} ehHoje={ehHoje} desabilitado={naPrevia || gravando} aoRemover={(id) => gravar(removerAgua(doDia, dia, id))} />
+          <ListaComIcones itens={COMO_FUNCIONA} compacta />
+          <DatasDaMobilidade
+            datas={dias}
+            hoje={hoje}
+            atual={dia}
+            comAlgoFeito={(d) => aguaPorDia.has(d)}
+            aoAbrir={setDiaEscolhido}
+            assunto="Água"
+            textoDoMarcado="com registro"
+            arranjo={diasNumaLinha ? 'linha' : 'quebrar'}
+          />
+        </>
       )}
     </Cartao>
+  );
+}
+
+/** "Outro valor": abre um campo (ml ou L) embaixo dos botões; Enter ou "Somar" confere e soma. */
+function OutroValor({ desabilitado, motivoDe, aoSomar }: { desabilitado: boolean; motivoDe: (ml: number) => string | null; aoSomar: (ml: number) => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [unidade, setUnidade] = useState<'ml' | 'L'>('ml');
+  const [erro, setErro] = useState<string | null>(null);
+  const conferir = () => {
+    const r = validarOutroValor(texto, unidade);
+    const motivo = 'ml' in r ? motivoDe(r.ml) : r.erro;
+    setErro(motivo);
+    return motivo ? null : 'ml' in r ? r.ml : null;
+  };
+  const enviar = () => {
+    const quanto = conferir();
+    if (quanto === null) return;
+    aoSomar(quanto);
+    setTexto('');
+    setErro(null);
+    setAberto(false);
+  };
+  if (!aberto) {
+    return (
+      <View style={estilos.inicio}>
+        <Botao rotulo="Outro valor" tipo="secundario" desabilitado={desabilitado} aoTocar={() => setAberto(true)} />
+      </View>
+    );
+  }
+  return (
+    <View style={estilos.outro}>
+      <View style={estilos.campoOutro}>
+        <Campo rotulo="Quanto você tomou" valor={texto} aoMudar={(t) => { setTexto(t); if (erro) setErro(null); }} erro={erro} numerico
+          keyboardType="decimal-pad" autoFocus returnKeyType="done" onSubmitEditing={enviar} onBlur={() => { if (texto.trim()) conferir(); }} />
+      </View>
+      <View style={estilos.unidade}>
+        <Escolha descricao="Unidade" opcoes={[{ valor: 'ml', rotulo: 'ml' }, { valor: 'L', rotulo: 'L' }]} valor={unidade}
+          aoMudar={(u) => { setUnidade(u); setErro(null); }} />
+      </View>
+      <View style={estilos.acoesOutro}>
+        <Botao rotulo="Somar" tipo="primario" desabilitado={desabilitado} aoTocar={enviar} />
+        <Botao rotulo="Cancelar" tipo="fantasma" aoTocar={() => { setAberto(false); setTexto(''); setErro(null); }} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A lista do dia (hora de Brasília e quantidade), a mais recente primeiro. Tocar numa linha troca a linha pela pergunta
+ * curta "Remover 250 ml das 14:03?", sem janela nem "desfazer" (pedido de 18/12). O que um aparelho antigo marcou sem
+ * detalhar fica numa linha à parte, sem hora e sem toque.
+ */
+function RegistrosDoDia({ dia, ehHoje, desabilitado, aoRemover }: {
+  dia: DiaDeAguaDoAluno | undefined;
+  ehHoje: boolean;
+  desabilitado: boolean;
+  aoRemover: (id: string) => void;
+}) {
+  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const lista = [...(dia?.registros ?? [])].sort((a, b) => b.hora.localeCompare(a.hora));
+  const semDetalhe = dia ? dia.aguaMl - somaDeAgua(dia.registros) : 0;
+  return (
+    <View style={estilos.registros}>
+      <Texto variante="secao" nivel={3}>{ehHoje ? 'Registros de hoje' : 'Registros do dia'}</Texto>
+      {lista.length === 0 && semDetalhe <= 0 ? <Texto variante="suave">Nenhum registro neste dia.</Texto> : null}
+      <View role="list">
+        {lista.map((r) =>
+          confirmando === r.id ? (
+            <ConfirmarRemocao key={r.id} marcacao={r} aoRemover={() => { setConfirmando(null); aoRemover(r.id); }} aoCancelar={() => setConfirmando(null)} />
+          ) : (
+            <LinhaDoRegistro key={r.id} marcacao={r} desabilitado={desabilitado} aoTocar={() => setConfirmando(r.id)} />
+          ),
+        )}
+        {semDetalhe > 0 ? (
+          <View role="listitem" style={estilos.linha}>
+            <Texto variante="suave" style={TABULAR}>Sem horário</Texto>
+            <Texto style={[estilos.quanto, TABULAR]}>{volumeDeAgua(semDetalhe)}</Texto>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+function LinhaDoRegistro({ marcacao, desabilitado, aoTocar }: { marcacao: MarcacaoDeAgua; desabilitado: boolean; aoTocar: () => void }) {
+  const { cores } = useTema();
+  const hora = horaEmBrasilia(marcacao.hora);
+  const quanto = volumeDeAgua(marcacao.ml);
+  return (
+    <View role="listitem">
+      <Pressable accessibilityRole="button" accessibilityLabel={`${hora}, ${quanto}. Remover`} accessibilityHint="Pede confirmação antes de remover."
+        disabled={desabilitado} onPress={aoTocar} style={(e) => [estilos.linha, { borderColor: cores.borda }, sobre(e) && { backgroundColor: cores.superficie3 }]}>
+        <Texto variante="suave" style={TABULAR}>{hora}</Texto>
+        <Texto style={[estilos.quanto, TABULAR]}>{quanto}</Texto>
+        <X size={16} color={cores.textoSuave} aria-hidden />
+      </Pressable>
+    </View>
+  );
+}
+
+function ConfirmarRemocao({ marcacao, aoRemover, aoCancelar }: { marcacao: MarcacaoDeAgua; aoRemover: () => void; aoCancelar: () => void }) {
+  const { cores } = useTema();
+  return (
+    <View role="listitem" style={[estilos.linha, estilos.confirmando, { borderColor: cores.bordaCampo }]}>
+      <Texto style={[estilos.pergunta, TABULAR]}>Remover {volumeDeAgua(marcacao.ml)} das {horaEmBrasilia(marcacao.hora)}?</Texto>
+      <View style={estilos.acoesDaLinha}>
+        <Botao rotulo="Cancelar" tipo="fantasma" tamanho="pequeno" autoFocus aoTocar={aoCancelar} />
+        <Botao rotulo="Remover" tipo="perigo" tamanho="pequeno" aoTocar={aoRemover} />
+      </View>
+    </View>
   );
 }
 
 interface PropsDoIcone { size?: number; strokeWidth?: number }
 
 /**
- * Ícone do −/+ na cor da água (27/11): o `Botao` pinta o ícone com a cor do rótulo, então a cor vem por aqui. Desabilitado
+ * Ícone do "+" na cor da água (27/11): o `Botao` pinta o ícone com a cor do rótulo, então a cor vem por aqui. Desabilitado
  * fica o ícone comum (o cinza do botão). Sobre o poço do secundário (`superficie2`, também ao passar o mouse) a água passa
  * 4,5:1 em todas as paletas (`tokens.test.ts`, "cor da água").
  */
@@ -145,15 +283,29 @@ function IconeNaCorDaAgua({ Icone, size, strokeWidth }: PropsDoIcone & { Icone: 
   const { identificacao } = useTema();
   return <Icone size={size} strokeWidth={strokeWidth} color={identificacao.AGUA.cor} />;
 }
-const MenosNaCorDaAgua = ((p: PropsDoIcone) => <IconeNaCorDaAgua Icone={Minus} {...p} />) as unknown as LucideIcon;
 const MaisNaCorDaAgua = ((p: PropsDoIcone) => <IconeNaCorDaAgua Icone={Plus} {...p} />) as unknown as LucideIcon;
 
 const estilos = StyleSheet.create({
   topo: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5) },
   numeros: { flex: 1, gap: espaco(0.25) },
   litros: { fontFamily: fontes.semi, fontSize: 20 },
+  bloco: { gap: espaco(0.5) },
   botoes: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  blocoCheio: { gap: espaco(0.5) },
   botoesCheios: { flexWrap: 'nowrap' },
   metade: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
+  inicio: { alignItems: 'flex-start' },
+  outro: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1) },
+  campoOutro: { flexGrow: 1, flexBasis: 140, minWidth: 0 },
+  unidade: { minWidth: 104 },
+  acoesOutro: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
+  convites: { flexDirection: 'row', flexWrap: 'wrap', columnGap: espaco(2) },
+  registros: { gap: espaco(1) },
+  linha: {
+    flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1),
+    borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: RAIO_CONTROLE,
+  },
+  quanto: { flex: 1, fontFamily: fontes.semi },
+  confirmando: { flexWrap: 'wrap', borderWidth: 1, paddingVertical: espaco(0.5) },
+  pergunta: { flexGrow: 1, flexShrink: 1 },
+  acoesDaLinha: { flexDirection: 'row', gap: espaco(1), marginLeft: 'auto' },
 });

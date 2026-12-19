@@ -10,7 +10,9 @@ import {
   aguaDoAluno,
   enviarAgua,
   enviarMarcacoesDaDieta,
+  enviarPreferenciaDeAgua,
   enviarPreferenciaDeMarcacao,
+  preferenciaDeAguaDoAluno,
   marcacoesDaDietaDoAluno,
   enviarNotasDeExercicio,
   notasDeExercicioDoAluno,
@@ -28,8 +30,9 @@ import {
   guardarPlacasDoAluno,
   placasDoAluno,
 } from '../api/rotas';
-import type { AguaRegistrada, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
-import { fundirAgua } from '../dominio/aguaDoDia';
+import type { AguaRegistrada, PreferenciaDeAgua, RefeicaoMarcada, Atualizacao, DemonstracaoDoAluno, MarcacaoDoDia, MobilidadeDoAluno, NotasDoAlunoResponse, PastaDoAluno, PlacasDoExercicio, PlanosDaPasta, RefeicaoDoDiaMarcado, RegistroMobilidadeFeito, SessaoConcluidaDoServidor } from '../api/tipos';
+import { fundirAgua, type DiaDeAguaDoAluno } from '../dominio/aguaDoDia';
+import { PREFERENCIA_DE_FABRICA } from '../dominio/preferenciaDeAgua';
 import { diaDaMarcacao as hojeDaMarcacao, type MarcacaoDaDietaDoAluno } from '../dominio/marcacaoDaDieta';
 import { diaFundido, fundirMarcacoes } from '../dominio/marcacaoFundida';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
@@ -55,7 +58,7 @@ import { aplicarRascunho, chaveDoRascunhoDaSerie, type MudancaDoRascunho, type R
 import { apagarMidiaLocal, guardarMidiaLocal } from './arquivoDeMidia';
 import { EnviadorDeMidias } from './enviadorDeMidias';
 import { enviarMidiaDoAparelho } from './enviarMidia';
-import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
+import { chaveDaSessaoConcluida, chaveDoInicioDoTreino, proximoInstante, type DadosAgua, type DadosMobilidade, type DadosRegistro, type MarcacaoDoDiaLocal, type PacoteSalvo, type PreferenciaDeAguaLocal, type PreferenciaDeMarcacaoLocal, type RegistroAguaLocal, type RegistroLocal, type RegistroMobilidadeLocal, type RegistroNotaLocal, type RegistroSessaoConcluidaLocal, type RepositorioLocal } from './repositorioLocal';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { erroDoPesoDaPlaca } from '../dominio/cargaEmPlacas';
 import { aposEnvio, corpoDoPendente, definirNoAparelho, fundirDoServidor, lerPlacasSalvas, placasDoExercicio as placasDe, RECUSAS_DEFINITIVAS, SEM_PLACAS, type MudancaDePlacas, type PlacasSalvas } from './placasDoAluno';
@@ -211,15 +214,19 @@ interface ValorAluno {
   /** Grava na hora e entra na mesma fila de envio das séries. Desmarcar é marcar com `feito: false`. */
   marcarMobilidade: (dados: DadosMobilidade) => Promise<void>;
   /**
-   * Água marcada por dia (mililitros): a do servidor (60 dias) e a do aparelho; no mesmo dia, a do aparelho ganha (a que
-   * falhou não vale). Dia ausente = não registrou.
+   * Água marcada por dia (total em mililitros e as marcações): a do servidor (60 dias) e a do aparelho; no mesmo dia, a do
+   * aparelho ganha (a que falhou não vale). Dia ausente = não registrou.
    */
-  aguaPorDia: ReadonlyMap<string, number>;
+  aguaPorDia: ReadonlyMap<string, DiaDeAguaDoAluno>;
+  /** Recipientes e meta do aluno (a escolha ainda não enviada ganha; sem nada, o padrão de fábrica). */
+  preferenciaDeAgua: PreferenciaDeAgua;
+  /** Grava recipientes e meta na hora (lista inteira, na ordem da tela) e põe na fila. */
+  definirPreferenciaDeAgua: (preferencia: PreferenciaDeAgua) => void;
   /** A água no aparelho (inclui o que ainda não foi enviado). */
   aguaNoAparelho: RegistroAguaLocal[];
   /** Água recusada pelo servidor, esperando "tentar de novo". */
   falhasDeAgua: RegistroAguaLocal[];
-  /** Grava a água do dia na hora (mililitros) e entra na mesma fila de envio. Tirar um copo é gravar menos. */
+  /** Grava a água do dia na hora (o total e a lista inteira das marcações) e entra na mesma fila de envio. */
   marcarAgua: (dados: DadosAgua) => Promise<void>;
   /**
    * Marcação de alimentos da dieta (preferência "Marcar alimentos da dieta" e os dias marcados): grava no aparelho na hora,
@@ -405,6 +412,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const [ativaDoServidor, setAtivaDoServidor] = useState<boolean | null>(null);
   // Gravações em andamento: enquanto houver, uma releitura do aparelho não pisa no que a tela já mostra.
   const gravandoMarcacao = useRef(0);
+  const [preferenciaDeAguaLocal, setPreferenciaDeAguaLocal] = useState<PreferenciaDeAguaLocal | null>(null);
+  // Cada mudança do aluno nos recipientes conta aqui: a resposta do GET que começou antes dela é descartada (a dele ganha).
+  const mudancasNaAgua = useRef(0);
   const [conclusoesDoServidor, setConclusoesDoServidor] = useState<SessaoConcluidaDoServidor[]>([]);
   const [totalDoServidor, setTotalDoServidor] = useState<number | null>(null);
   const [conclusoesLidas, setConclusoesLidas] = useState(false);
@@ -437,6 +447,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         enviarNotasDeExercicio,
         enviarMarcacoesDaDieta,
         enviarPreferenciaDeMarcacao,
+        enviarPreferenciaDeAgua,
       ),
     [repositorio],
   );
@@ -613,7 +624,18 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     } catch {
       // Fica como está.
     }
-  }, []);
+    // Recipientes e meta: guardados no aparelho para a próxima vez sem internet; a escolha ainda LOCAL não é pisada.
+    const antes = mudancasNaAgua.current;
+    try {
+      const doServidor = await preferenciaDeAguaDoAluno();
+      if (mudancasNaAgua.current !== antes) return;
+      await repositorio.guardarPreferenciaDeAguaDoServidor({ recipientes: doServidor.recipientes, metaMl: doServidor.metaMl });
+      const guardada = await repositorio.lerPreferenciaDeAgua();
+      if (mudancasNaAgua.current === antes && guardada) setPreferenciaDeAguaLocal(guardada);
+    } catch {
+      // Fica com a do aparelho (ou a de fábrica).
+    }
+  }, [repositorio]);
 
   // Marcação da dieta que o servidor já tem (60 dias, até hoje de Brasília) e a preferência dele: só leitura, em memória. Sem
   // conexão ou erro, a tela segue com o aparelho. Nada do conteúdo vai a log.
@@ -759,7 +781,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       if (r.tipo === 'ok') void enviarMidias();
     } else if (r.tipo === 'semConexao') {
       setEnvio('semConexao');
-      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia] = await Promise.all([
+      const [series, mobilidade, conclusoes, agua, notas, marcacoes, preferencia, preferenciaDeAgua] = await Promise.all([
         repositorio.pendentes(1),
         repositorio.pendentesMobilidade(1),
         // Chave desligada: a conclusão (e a nota) na fila não é pendência (não é enviada) e não pede nova tentativa.
@@ -768,8 +790,9 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         retornoRef.current ? repositorio.pendentesNotas(1) : Promise.resolve([]),
         repositorio.pendentesMarcacoesDaDieta(1),
         repositorio.lerPreferenciaDeMarcacao(),
+        repositorio.lerPreferenciaDeAgua(),
       ]);
-      if (series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL') {
+      if (series.length || mobilidade.length || conclusoes.length || agua.length || notas.length || marcacoes.length || preferencia?.situacao === 'LOCAL' || preferenciaDeAgua?.situacao === 'LOCAL') {
         const ms = ESPERAS_MS[Math.min(falhasSeguidas.current, ESPERAS_MS.length - 1)];
         falhasSeguidas.current++;
         espera.current = setTimeout(() => void sincronizar(), ms);
@@ -822,6 +845,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
         setConclusoesLocais(cl);
         setInicios(ini);
         void repositorio.listarNotas().then(setNotasLocais, () => undefined);
+        void repositorio.lerPreferenciaDeAgua().then((pa) => vivo && pa && !mudancasNaAgua.current && setPreferenciaDeAguaLocal(pa), () => undefined);
         void repositorio.listarMidias().then(setMidiasLocais, () => undefined);
         void repositorio.lerUltimasNotas().then((u) => vivo && setUltimasNotas((agora) => (agora.length ? agora : u)), () => undefined);
         setPacote(p);
@@ -1005,6 +1029,26 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
   const marcacaoDaDieta = useMemo<MarcacaoDaDietaDoAluno>(
     () => ({ ativa: ativaDaMarcacao, definirAtiva, diaDaMarcacao: (data) => diaFundido(diasDaMarcacao, data), gravarDia }),
     [ativaDaMarcacao, definirAtiva, diasDaMarcacao, gravarDia],
+  );
+
+  const definirPreferenciaDeAgua = useCallback(
+    (p: PreferenciaDeAgua) => {
+      mudancasNaAgua.current++;
+      const minha = mudancasNaAgua.current;
+      // A tela reflete na hora; o aparelho grava em seguida e põe na fila.
+      setPreferenciaDeAguaLocal({ recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: '', situacao: 'LOCAL' });
+      void repositorio
+        .gravarPreferenciaDeAgua(p)
+        .then((gravada) => { if (mudancasNaAgua.current === minha) setPreferenciaDeAguaLocal(gravada); })
+        .catch(() => undefined);
+      if (envioAgendado.current) clearTimeout(envioAgendado.current);
+      envioAgendado.current = setTimeout(() => void sincronizar(), ESPERA_APOS_GRAVAR_MS);
+    },
+    [repositorio, sincronizar],
+  );
+  const preferenciaDeAgua = useMemo<PreferenciaDeAgua>(
+    () => (preferenciaDeAguaLocal ? { recipientes: preferenciaDeAguaLocal.recipientes, metaMl: preferenciaDeAguaLocal.metaMl } : PREFERENCIA_DE_FABRICA),
+    [preferenciaDeAguaLocal],
   );
 
   const agendarEnvio = useCallback(() => {
@@ -1287,6 +1331,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       aguaNoAparelho: aguaLocal,
       falhasDeAgua: aguaLocal.filter((r) => r.situacao === 'FALHOU'),
       marcarAgua,
+      preferenciaDeAgua,
+      definirPreferenciaDeAgua,
       marcacaoDaDieta,
       marcacoesNoAparelho: marcacoesLocais,
       concluirTreino,
@@ -1332,7 +1378,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       sincronizarAgora: sincronizar,
       tentarDeNovo,
     };
-  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
+  }, [placas, definirPlacas, atualizacao,atualizarAtualizacao,descanso, iniciarDescanso, reservarDescanso, cancelarDescansoDe, ajustarDescanso, pularDescanso, repositorio, escolhida, escolherPasta, pacote, mobilidade, demonstracoes, carregando, erroPacote, pacoteRecusado, registros, doServidor, mobilidadeLocal, marcasDoServidor, marcarMobilidade, aguaLocal, aguaDoServidor, marcarAgua, preferenciaDeAgua, definirPreferenciaDeAgua, marcacaoDaDieta, marcacoesLocais, conclusoesLocais, conclusoesDoServidor, conclusoesLidas, totalDoServidor, inicios, retornoHabilitado, sessoesConcluidasNoAparelho, falhasDeConclusao, concluirTreino, reabrirTreino, iniciarTreino, moverTreinoParaHoje, descartarTreino, descartarAndamento, notasLocais, ultimasNotas, notasDoServidor, midiasLocais, salvarNotaDoExercicio, adicionarMidia, reenviarMidia, removerMidia, carregarSemanaDoServidor, semanaDoAparelho, cargas, pendentes, envio, mensagemEnvio, online, registrar, salvarCargaDeTrabalho, rascunhos, salvarRascunhoDaSerie, sincronizar, tentarDeNovo]);
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }

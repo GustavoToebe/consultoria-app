@@ -63,7 +63,7 @@ class ArquiteturaTest {
      * concluída; guarda o texto do aluno, dado sensível, que a anonimização apaga);
      * {@code ConquistaGravacao} (conquista do aluno, idempotente pela chave (aluno, tipo) com {@code ON CONFLICT DO NOTHING}: duas
      * requisições simultâneas não dão 500; consultoria e aluno vêm da sessão, a consultoria pelo {@code TenantContext} da requisição);
-     * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia, idempotente pelo id do aparelho e pela chave (aluno, dia),
+     * {@code AguaDoDiaUpsert} (água que o aluno marcou no dia e a preferência de recipientes e meta, idempotentes pelo id do aparelho e pela chave (aluno, dia),
      * {@code ON CONFLICT ... WHERE} mais novo; consultoria e aluno vêm da sessão, como na mobilidade; apaga as linhas do
      * aluno na anonimização, filtrando consultoria e aluno);
      * {@code MarcacaoDaDietaUpsert} (alimentos que o aluno marcou da dieta no dia e a preferência de marcar, idempotentes pela chave

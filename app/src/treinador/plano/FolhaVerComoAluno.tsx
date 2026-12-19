@@ -444,7 +444,8 @@ function PreviaDaDieta({ estado, refeicao, agora, aoFechar }: { estado: PlanoNoE
   const [naLista, setNaLista] = useState(false);
   const lista = useListaNaMemoria();
   const meta = estado.conteudo.aguaLitros;
-  const agua = (noApoio: boolean) => (meta ? <CartaoAguaDoDia metaLitros={meta} botoesCheios={noApoio} diasNumaLinha={noApoio} /> : null);
+  // Como no app do aluno (18/12): o cartão aparece sempre; sem "Água por dia", sem barra.
+  const agua = (noApoio: boolean) => <CartaoAguaDoDia metaLitros={meta ?? null} botoesCheios={noApoio} diasNumaLinha={noApoio} />;
   const versao = !fatores.erro && prontos ? dietaDaPrevia(estado, prontos, agora) : null;
   if (versao && naLista) {
     return (

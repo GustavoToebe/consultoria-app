@@ -210,6 +210,8 @@ import type {
   AguaRegistrada,
   MarcacaoDoDiaEnvio,
   MarcacoesDaDieta,
+  PreferenciaDeAgua,
+  PreferenciaDeAguaEnvio,
   PreferenciaDeMarcacaoEnvio,
   RegistroAguaEnvio,
   RegistroEnvio,
@@ -2481,6 +2483,14 @@ export const enviarAgua = (registros: RegistroAguaEnvio[]) =>
 
 export const aguaDoAluno = (de: string, ate: string) =>
   requisicao<AguaRegistrada[]>(`/aluno/agua?de=${de}&ate=${ate}`);
+
+export const preferenciaDeAguaDoAluno = () => requisicao<PreferenciaDeAgua>("/aluno/agua/preferencia");
+
+export const enviarPreferenciaDeAgua = (preferencia: PreferenciaDeAguaEnvio) =>
+  requisicao<void>("/aluno/agua/preferencia", {
+    metodo: "PUT",
+    corpo: preferencia,
+  });
 
 export const enviarMarcacoesDaDieta = (registros: MarcacaoDoDiaEnvio[]) =>
   requisicao<LoteResponse>("/aluno/marcacoes-da-dieta", {
