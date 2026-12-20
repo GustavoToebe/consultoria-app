@@ -38,6 +38,14 @@ export function proximoPeriodo(p: { inicio: string | null; fim: string | null })
   return { inicio: dataParaTela(inicio), fim: dataParaTela(somarDias(inicio, dias)) };
 }
 
+const SUFIXO_RENOVADA = ' (renovada)';
+
+/** O título da pasta renovada: o sufixo entra uma vez só (renovar de novo não acumula) e nunca é cortado pelo limite de 120. */
+export function tituloRenovado(titulo: string): string {
+  const base = titulo.replace(/(\s*\(renovada\))+\s*$/i, '').trim();
+  return `${base.slice(0, 120 - SUFIXO_RENOVADA.length)}${SUFIXO_RENOVADA}`;
+}
+
 /**
  * "Renovar para o próximo ciclo": o que o app manda a `POST /pastas/{id}/replicar` sem abrir formulário. O período segue o de
  * `proximoPeriodo`; pasta sem fim usa o ciclo do aluno a partir de hoje (como a pasta nova). O título leva "(renovada)"
@@ -54,7 +62,7 @@ export function dadosDaRenovacao(
   const inicio = erro ? null : dataDaTela(sugestao.inicio) ?? null;
   const fim = erro ? null : dataDaTela(sugestao.fim) ?? null;
   const texto = inicio && fim ? `${sugestao.inicio} a ${sugestao.fim}` : inicio ? `a partir de ${sugestao.inicio}` : 'sem período definido';
-  return { titulo: `${pasta.titulo} (renovada)`.slice(0, 120), inicio, fim, texto, erro };
+  return { titulo: tituloRenovado(pasta.titulo), inicio, fim, texto, erro };
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { PlanoResumo } from '../api/tipos';
 import {
-  contagemPublicavel, itensParaPublicar, motivoDoPublicarAlteracoes, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, juntarComE, resumoDosResultados, rotuloDoPublicarAlteracoes, textoDaSaidaDaPasta,
+  contagemPublicavel, itensParaPublicar, motivoDoPublicarAlteracoes, MOTIVO_NADA_A_PUBLICAR_NA_PASTA, juntarComE, resumoDosResultados, resumoDasAlteracoes, rotuloDoPublicarAlteracoes, textoDaSaidaDaPasta,
   textoDoResultado, TEXTO_DO_CONFLITO_DO_PLANO, type ResultadoDoItem,
 } from './editorDaPasta';
 
@@ -69,6 +69,11 @@ describe('textos', () => {
     expect(rotuloDoPublicarAlteracoes(2)).toBe('Publicar alterações (2)');
     expect(rotuloDoPublicarAlteracoes(0)).toBe('Publicar alterações');
     expect(textoDaSaidaDaPasta(['Treino', 'Dieta'])).toBe('Você tem alterações não salvas em Treino e Dieta.');
+    expect(textoDaSaidaDaPasta(['Treino', 'Dieta'], 'Plano 16')).toBe('Você tem alterações não salvas na pasta Plano 16.');
+    expect(resumoDasAlteracoes(1)).toBe('1 alteração');
+    expect(resumoDasAlteracoes(3)).toBe('3 alterações');
+    expect(resumoDasAlteracoes(0)).toBe('Alterações não salvas');
+    expect(resumoDasAlteracoes(undefined)).toBe('Alterações não salvas');
   });
 
   it('resultado de cada item', () => {

@@ -80,8 +80,14 @@ export function motivoDoPublicarAlteracoes(itens: readonly ItemDaPasta[]): strin
 
 export const rotuloDoPublicarAlteracoes = (n: number) => (n > 0 ? `Publicar alterações (${n})` : 'Publicar alterações');
 
-/** "Você tem alterações não salvas em Treino e Dieta." */
-export function textoDaSaidaDaPasta(rotulos: readonly string[]): string {
+/** "3 alterações" / "1 alteração": o resumo de cada linha da pergunta de sair (sem o número, só "Alterações"). */
+export function resumoDasAlteracoes(n: number | undefined): string {
+  return n && n > 0 ? `${n} ${n === 1 ? 'alteração' : 'alterações'}` : 'Alterações não salvas';
+}
+
+/** "Você tem alterações não salvas na pasta Plano 16." (o nome uma vez só); sem nome, "...em Treino e Dieta." */
+export function textoDaSaidaDaPasta(rotulos: readonly string[], pasta?: string | null): string {
+  if (pasta) return `Você tem alterações não salvas na pasta ${pasta}.`;
   return rotulos.length ? `Você tem alterações não salvas em ${juntarComE(rotulos)}.` : 'Você tem alterações não salvas.';
 }
 

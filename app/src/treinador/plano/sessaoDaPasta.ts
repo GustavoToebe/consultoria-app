@@ -20,6 +20,8 @@ export interface ItemDaSessao {
   versao: number;
   /** Há alteração que o servidor ainda não tem. */
   pendente: boolean;
+  /** Quantas alterações o servidor ainda não tem (para o resumo da pergunta de sair). */
+  alteracoes?: number;
   salvoAs: Date | null;
   /** Motivo da última falha ao salvar (nulo = não falhou) e se foi conflito de versão (409). */
   falha: string | null;
