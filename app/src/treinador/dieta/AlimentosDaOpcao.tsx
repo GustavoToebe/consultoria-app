@@ -1,6 +1,6 @@
-import { PencilLine, Plus } from 'lucide-react-native';
+import { PencilLine } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
 import { algumValorParcial, divisaoDasCalorias, type DivisaoDasCalorias, itemSemValor, itensSemValorPorCampo, novoItem, opcaoNaFrase, percentuaisInteiros, recalcularItem, somar, textoDosItensSemValor, type TotaisComFibra } from '../../dominio/dieta';
@@ -14,17 +14,15 @@ import { AlcaDeArraste, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { SeloComDica } from '../../ui/SeloComDica';
 import { fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro, TotalParaLeitor } from '../../ui/ValoresDaDieta';
+import { BarraTracejada } from './BarraTracejada';
 import { type ChaveDoValor, COLUNAS, COLUNAS_DE_VALOR, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA } from './colunasDoAlimento';
 import { AlcaDesativada, estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
 const NENHUM_ABERTO = 'nenhum-alimento-aberto';
-/** Altura da linha recolhida (o alvo de 44, o respiro de cima e de baixo e o contorno): a do "Novo alimento". */
-const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5) + 2 * CONTORNO_DA_FAIXA;
 
 /**
  * A opção aberta (30/11, alimentos como linhas expansíveis, no padrão das séries do treino): "Alimentos (N)", o cabeçalho
@@ -55,7 +53,6 @@ export function AlimentosDaOpcao({
   aoTrocarAlimento?: (uid: string) => void;
   aoRemoverItem?: (itemIndice: number, nomeItem: string) => void;
 }) {
-  const { cores } = useTema();
   // Com várias opções, o nome acessível diz a qual delas o botão serve (o texto visível é o mesmo em cada aba).
   const naOpcao = varias ? ` na ${opcaoNaFrase(opcao.rotulo)}` : '';
   const modo: ModoDoItem = larguraDisponivel >= larguraDaTabela() ? 'tabela' : 'empilhado';
@@ -166,11 +163,7 @@ export function AlimentosDaOpcao({
         ))}
         {/* "Novo alimento" (30/11) como a última linha da lista, como o "+ Nova série" do treino: tracejado, na largura toda,
             com a altura de uma linha recolhida, texto e ícone neutros. Abre a busca na biblioteca; o item entra aberto. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Novo alimento${naOpcao}`} onPress={aoEscolherAlimento} testID="novo-alimento"
-          style={(st) => [estilos.novo, { borderColor: cores.bordaCampo, backgroundColor: sobre(st) ? cores.superficie2 : 'transparent' }]}>
-          <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
-          <Texto style={[estilos.forte, { color: cores.textoSuave }]}>Novo alimento</Texto>
-        </Pressable>
+        <BarraTracejada rotulo="Novo alimento" rotuloAcessivel={`Novo alimento${naOpcao}`} aoTocar={aoEscolherAlimento} testID="novo-alimento" />
       </View>
       <LinhaDeAcoes>
         <Botao rotulo="Item manual" rotuloAcessivel={`Item manual${naOpcao}`} tipo="secundario" Icone={PencilLine} aoTocar={() => aoMudarItens((lista) => [...lista, novoItem()])} />
@@ -327,5 +320,4 @@ const estilos = StyleSheet.create({
   valorNaGrade: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingRight: espaco(1) },
   divisao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: 2 },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-  novo: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingHorizontal: espaco(1.5) },
 });

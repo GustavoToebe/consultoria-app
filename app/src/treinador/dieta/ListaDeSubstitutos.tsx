@@ -1,4 +1,4 @@
-import { GripVertical, Plus, TriangleAlert, X } from 'lucide-react-native';
+import { GripVertical, TriangleAlert, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -16,7 +16,7 @@ import {
 } from '../../dominio/substitutos';
 import { chaveDoItemDaTaco } from '../../dominio/taco';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO_CONTROLE } from '../../tema/tokens';
+import { ALVO_TOQUE, espaco, RAIO_CONTROLE } from '../../tema/tokens';
 import { type ArrasteDaLista, ItemArrastavel, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Botao } from '../../ui/Botao';
 import { Grade } from '../../ui/Grade';
@@ -27,6 +27,7 @@ import { IconeBotao } from '../../ui/IconeBotao';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { BarraTracejada } from './BarraTracejada';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { acoesDeMover } from '../acoesDeMover';
@@ -46,8 +47,8 @@ const WEB = Platform.OS === 'web';
  * e os chips P, C e G com as cores dos macros (`ValoresDaDieta`, a mesma peça da lista de alimentos; o chip inteiro desce,
  * nunca corta); à direita a quantidade com o "g" dentro, a kcal com o que sobra contra o item e o ✕. O nome quebra em até 2
  * linhas (1 com o aviso). Pela largura da célula, o cartão é uma linha só, tem a quantidade e a kcal empilhadas ao lado do
- * nome ou, estreito, as desce para uma segunda linha (sem vão de mais de ~120 px entre as peças). A próxima célula é "Adicionar
- * substituto" (tracejada, da altura dos cartões); cheio, ela sai e fica "Limite de 6 substitutos" embaixo. Arrastar pela
+ * nome ou, estreito, as desce para uma segunda linha (sem vão de mais de ~120 px entre as peças). Abaixo da grade, a barra tracejada "Adicionar
+ * substituto" (a peça do "Novo alimento", largura toda); cheio, ela sai e fica "Limite de 6 substitutos" no lugar. Arrastar pela
  * alça reordena na ordem de leitura (esquerda para a direita, de cima para baixo; "Ordem alterada." com Desfazer); tocar na
  * alça abre "Mover para cima/baixo" (o caminho sem arrastar, WCAG 2.5.7). O ✕ remove sem perguntar (quem chama avisa com
  * Desfazer). Os substitutos nunca somam no total.
@@ -62,7 +63,6 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
   /** Sem ela (sem biblioteca), não há "Adicionar substituto". */
   aoAdicionar?: () => void;
 }) {
-  const { cores } = useTema();
   const substitutos = item.substitutos ?? [];
   const { largura, aoMedir } = useFaixaDeLargura();
   const { colunas, cartao, altura } = arranjoDosSubstitutos(largura);
@@ -79,8 +79,7 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
   return (
     <View style={estilos.lista}>
       <Texto variante="secao" nivel={3}>{tituloDosSubstitutos(substitutos.length)}</Texto>
-      {substitutos.length === 0 ? <Texto cor="suave">Nenhum</Texto> : null}
-      {substitutos.length > 0 || podeAdicionar ? (
+      {substitutos.length > 0 ? (
         <View testID="linhas-dos-substitutos" onLayout={aoMedir}>
           <Grade gap={VAO_DA_GRADE} colunas={colunasDaGrade}>
             {substitutos.map((s, i) => {
@@ -92,15 +91,11 @@ export function ListaDeSubstitutos({ item, nome, biblioteca, aoMudar, aoRemover,
                   aoMover={() => setMover(i)} aoRemover={() => aoRemover(i)} />
               );
             })}
-            {podeAdicionar ? (
-              <Pressable key="adicionar" testID="adicionar-substituto" accessibilityRole="button" accessibilityLabel={`Adicionar substituto de ${nome}`} onPress={aoAdicionar}
-                style={(st) => [estilos.adicionar, { minHeight: altura, borderColor: cores.bordaCampo, backgroundColor: sobre(st) ? cores.superficie2 : 'transparent' }]}>
-                <Plus size={18} color={cores.textoSuave} strokeWidth={2} aria-hidden />
-                <Texto style={[estilos.textoDoAdicionar, { color: cores.textoSuave }]}>Adicionar substituto</Texto>
-              </Pressable>
-            ) : null}
           </Grade>
         </View>
+      ) : null}
+      {podeAdicionar && aoAdicionar ? (
+        <BarraTracejada rotulo="Adicionar substituto" rotuloAcessivel={`Adicionar substituto de ${nome}`} aoTocar={aoAdicionar} testID="adicionar-substituto" />
       ) : null}
       {recalcular ? (
         <View style={estilos.recalcular}>
@@ -247,9 +242,4 @@ const estilos = StyleSheet.create({
   alvoDaAlca: { flex: 1, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   agarrar: { cursor: 'grab', userSelect: 'none', touchAction: 'none' } as never,
   recalcular: { alignItems: 'flex-start' },
-  adicionar: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75),
-    borderWidth: 1.5, borderStyle: 'dashed', borderRadius: RAIO_CONTROLE, paddingHorizontal: espaco(1.5),
-  },
-  textoDoAdicionar: { fontFamily: fontes.semi, fontSize: 15, lineHeight: 21 },
 });
