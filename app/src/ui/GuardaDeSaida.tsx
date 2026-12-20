@@ -1,10 +1,11 @@
 import { useNavigation } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Dumbbell, PersonStanding, Utensils } from 'lucide-react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { textoDaSaidaDaPasta } from '../dominio/editorDaPasta';
+import { resumoDasAlteracoes, textoDaSaidaDaPasta } from '../dominio/editorDaPasta';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, fontes } from '../tema/tokens';
+import { ALVO_TOQUE, espaco, fontes } from '../tema/tokens';
 import { Botao } from './Botao';
 import { criarGuarda, SEM_GUARDA, type Guarda, type SobreDaSaida } from './guarda';
 import { devolverGuardaDoHistorico, portalDaFolhaDoTopo, useGuardaNoHistorico } from './historicoDasFolhas';
@@ -247,6 +248,7 @@ interface ItemDaSaida {
   id: string;
   rotulo: string;
   nome?: string | null;
+  alteracoes?: number;
   salvar: () => Promise<boolean>;
   descartar: () => void;
 }
@@ -258,18 +260,22 @@ function itensDaSaida(guarda: Guarda): ItemDaSaida[] | null {
   const itens: ItemDaSaida[] = [];
   for (const p of pendentes) {
     if (!p.sobre.item || !p.salvar || !p.descartar) return null;
-    itens.push({ id: p.id, rotulo: p.sobre.item, nome: p.sobre.nome, salvar: p.salvar, descartar: p.descartar });
+    itens.push({ id: p.id, rotulo: p.sobre.item, nome: p.sobre.nome, alteracoes: p.sobre.alteracoes, salvar: p.salvar, descartar: p.descartar });
   }
   return itens;
 }
 
-type SituacaoDaLinha = { tipo: 'salvando' } | { tipo: 'resolvida' } | { tipo: 'erro'; mensagem: string };
+type SituacaoDaLinha = { tipo: 'salvando' } | { tipo: 'resolvida'; como: 'salvo' | 'descartado' } | { tipo: 'erro'; mensagem: string };
 
 const FALHA_DO_ITEM = 'Não deu para salvar. Confira o título e as datas.';
 
+/** O ícone de cada tipo de plano, na cor do ponto "não salvo" do seletor da pasta (`atencao`). */
+const ICONE_DO_ITEM = { Treino: Dumbbell, Dieta: Utensils, Mobilidade: PersonStanding } as const;
+
 /**
- * "Sair sem salvar?" dos editores da pasta (18/12): uma linha por pendente com [Salvar rascunho] [Descartar] e o rodapé
- * [Descartar tudo] · [Cancelar] · [Salvar tudo]. A linha resolvida sai; resolvidas todas, sai da tela. O que falha fica
+ * "Sair sem salvar?" dos editores da pasta (18/12; 20/12 o nome da pasta uma vez só no topo e o resumo "N alterações" na linha):
+ * uma linha por pendente com [Salvar rascunho] [Descartar] e o rodapé [Descartar tudo] · [Cancelar] · [Salvar tudo]. A linha
+ * resolvida fica com "✓ Rascunho salvo" ou "Descartado", sem botões; resolvidas todas, sai da tela. O que falha fica
  * com o motivo na linha e ninguém sai. Salvando, nada fecha a janela.
  */
 function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
@@ -279,21 +285,22 @@ function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
   const [situacao, setSituacao] = useState<Record<string, SituacaoDaLinha>>({});
   const resolvidas = useRef(new Set<string>());
   const abertas = itens.filter((i) => situacao[i.id]?.tipo !== 'resolvida');
+  const pasta = itens.find((i) => i.nome)?.nome;
   const salvando = Object.values(situacao).some((s) => s.tipo === 'salvando');
   const marcar = (id: string, s: SituacaoDaLinha) => setSituacao((a) => ({ ...a, [id]: s }));
-  const resolver = (id: string) => {
+  const resolver = (id: string, como: 'salvo' | 'descartado') => {
     resolvidas.current.add(id);
-    marcar(id, { tipo: 'resolvida' });
+    marcar(id, { tipo: 'resolvida', como });
     if (itens.every((i) => resolvidas.current.has(i.id))) aoSair();
   };
   const salvar = (i: ItemDaSaida) => {
     marcar(i.id, { tipo: 'salvando' });
     return i.salvar().then(
-      (ok) => { if (ok) resolver(i.id); else marcar(i.id, { tipo: 'erro', mensagem: FALHA_DO_ITEM }); return ok; },
+      (ok) => { if (ok) resolver(i.id, 'salvo'); else marcar(i.id, { tipo: 'erro', mensagem: FALHA_DO_ITEM }); return ok; },
       (e: unknown) => { marcar(i.id, { tipo: 'erro', mensagem: e instanceof Error && e.message ? e.message : FALHA_DO_ITEM }); return false; },
     );
   };
-  const descartar = (i: ItemDaSaida) => { i.descartar(); resolver(i.id); };
+  const descartar = (i: ItemDaSaida) => { i.descartar(); resolver(i.id, 'descartado'); };
   const salvarTudo = async () => { for (const i of abertas) await salvar(i); };
   const descartarTudo = () => {
     for (const i of abertas) i.descartar();
@@ -304,7 +311,7 @@ function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
       variante="saida"
       visivel
       titulo="Sair sem salvar?"
-      mensagem={textoDaSaidaDaPasta(abertas.map((i) => i.rotulo))}
+      mensagem={textoDaSaidaDaPasta(itens.map((i) => i.rotulo), pasta)}
       rotuloConfirmar="Descartar tudo"
       rotuloCancelar="Cancelar"
       portal={portal}
@@ -312,22 +319,32 @@ function AvisoSairPorItem({ itens, portal, aoSair, aoContinuar }: {
       aoConfirmar={() => { if (!salvando) descartarTudo(); }}
       aoCancelar={() => { if (!salvando) aoContinuar(); }}>
       <View style={estilos.itens} accessibilityRole="list">
-        {abertas.map((i) => {
+        {itens.map((i) => {
           const s = situacao[i.id];
+          const Icone = ICONE_DO_ITEM[i.rotulo as keyof typeof ICONE_DO_ITEM];
           return (
             <View key={i.id} accessibilityRole="none" role="listitem" testID="linha-da-saida" style={[estilos.item, { borderColor: cores.divisor }]}>
               <View style={estilos.nomeDoItem}>
-                <Texto style={estilos.rotuloDoItem}>{i.rotulo}</Texto>
-                {i.nome ? <Texto variante="pequeno" numberOfLines={1}>{i.nome}</Texto> : null}
+                <View style={estilos.cabecaDoItem}>
+                  {Icone ? <Icone size={18} color={cores.atencao} strokeWidth={2} aria-hidden /> : null}
+                  <Texto style={estilos.rotuloDoItem}>{i.rotulo}</Texto>
+                </View>
+                {s?.tipo === 'resolvida'
+                  ? <Texto variante="pequeno" cor={s.como === 'salvo' ? cores.sucesso : cores.textoSuave} accessibilityLiveRegion="polite">{s.como === 'salvo' ? '✓ Rascunho salvo' : 'Descartado'}</Texto>
+                  : <Texto variante="pequeno" testID="resumo-da-saida">{resumoDasAlteracoes(i.alteracoes)}</Texto>}
                 {s?.tipo === 'erro' ? <Texto variante="pequeno" cor={cores.perigo} accessibilityLiveRegion="polite">{s.mensagem}</Texto> : null}
               </View>
-              <View style={estilos.acoesDoItem}>
-                <Botao rotulo="Salvar rascunho" rotuloAcessivel={`Salvar rascunho: ${i.rotulo}`} tipo="secundario" carregando={s?.tipo === 'salvando'}
-                  desabilitado={salvando && s?.tipo !== 'salvando'} motivo={salvando ? 'Aguarde o salvamento em curso.' : undefined}
-                  aoTocar={() => void salvar(i)} />
-                <Botao rotulo="Descartar" rotuloAcessivel={`Descartar: ${i.rotulo}`} tipo="fantasma" desabilitado={salvando}
-                  motivo={salvando ? 'Aguarde o salvamento em curso.' : undefined} aoTocar={() => descartar(i)} />
-              </View>
+              {s?.tipo === 'resolvida' ? null : (
+                <View style={estilos.acoesDoItem}>
+                  <Botao rotulo="Salvar rascunho" rotuloAcessivel={`Salvar rascunho: ${i.rotulo}`} tipo="secundario" carregando={s?.tipo === 'salvando'}
+                    desabilitado={salvando && s?.tipo !== 'salvando'} motivo={salvando ? 'Aguarde o salvamento em curso.' : undefined}
+                    aoTocar={() => void salvar(i)} />
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Descartar: ${i.rotulo}`} disabled={salvando} onPress={() => descartar(i)}
+                    style={[estilos.descartar, salvando ? { opacity: 0.5 } : null]}>
+                    <Texto style={[estilos.textoDoDescartar, { color: cores.perigo }]}>Descartar</Texto>
+                  </Pressable>
+                </View>
+              )}
             </View>
           );
         })}
@@ -340,6 +357,9 @@ const estilos = StyleSheet.create({
   itens: { gap: 0 },
   item: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), paddingVertical: espaco(1), borderTopWidth: 1 },
   nomeDoItem: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0, gap: 2 },
+  cabecaDoItem: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75) },
   rotuloDoItem: { fontFamily: fontes.semi },
+  descartar: { minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, paddingHorizontal: espaco(1), alignItems: 'center', justifyContent: 'center' },
+  textoDoDescartar: { fontFamily: fontes.semi, fontSize: 14, lineHeight: 20 },
   acoesDoItem: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1), justifyContent: 'flex-end' },
 });

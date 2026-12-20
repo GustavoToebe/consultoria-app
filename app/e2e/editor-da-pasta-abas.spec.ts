@@ -148,8 +148,11 @@ test('sair pela trilha: janela única com uma linha por pendente; Cancelar fica,
   await sair();
   const janela = janelaDeSaida(page);
   await expect(janela).toBeVisible();
-  await expect(janela.getByText('Você tem alterações não salvas em Treino e Dieta.')).toBeVisible();
+  // O nome da pasta uma vez só no topo; as linhas trazem o tipo e o resumo, sem repetir o nome do plano.
+  await expect(janela.getByText(`Você tem alterações não salvas na pasta ${PLANOS.treino.titulo}.`)).toBeVisible();
   await expect(janela.getByTestId('linha-da-saida')).toHaveCount(2);
+  await expect(janela.getByTestId('resumo-da-saida')).toHaveText(['1 alteração', '1 alteração']);
+  await expect(janela.getByText(PLANOS.treino.titulo)).toHaveCount(1);
   await expect(janela.getByRole('button', { name: 'Descartar tudo' })).toBeVisible();
   await expect(janela.getByRole('button', { name: 'Salvar tudo' })).toBeVisible();
   await janela.getByRole('button', { name: 'Cancelar' }).click();
@@ -158,7 +161,11 @@ test('sair pela trilha: janela única com uma linha por pendente; Cancelar fica,
 
   await sair();
   await janela.getByRole('button', { name: 'Salvar rascunho: Treino' }).click();
-  await expect(janela.getByTestId('linha-da-saida')).toHaveCount(1);
+  // A linha salva fica, sem botões, com "✓ Rascunho salvo"; a outra segue com os dela.
+  await expect(janela.getByTestId('linha-da-saida')).toHaveCount(2);
+  await expect(janela.getByTestId('linha-da-saida').first().getByText('✓ Rascunho salvo')).toBeVisible();
+  await expect(janela.getByRole('button', { name: 'Salvar rascunho: Treino' })).toHaveCount(0);
+  await expect(janela.getByRole('button', { name: 'Descartar: Treino' })).toHaveCount(0);
   expect(pedidos(api, 'PUT', `/planos-treino/${PLANOS.treino.id}/rascunho`)[0]?.corpo).toMatchObject({ titulo: 'Treino editado' });
   await janela.getByRole('button', { name: 'Descartar: Dieta' }).click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}`));
@@ -174,7 +181,7 @@ test('o pendente de outra aba segura a saída: a seta Voltar pergunta e "Salvar 
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   const janela = janelaDeSaida(page);
   await expect(janela.getByTestId('linha-da-saida')).toHaveCount(1);
-  await expect(janela.getByText('Você tem alterações não salvas em Treino.')).toBeVisible();
+  await expect(janela.getByText(`Você tem alterações não salvas na pasta ${PLANOS.treino.titulo}.`)).toBeVisible();
   await janela.getByRole('button', { name: 'Salvar tudo' }).click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${ALUNO_ID}`));
   expect(pedidos(api, 'PUT', `/planos-treino/${PLANOS.treino.id}/rascunho`)).toHaveLength(1);

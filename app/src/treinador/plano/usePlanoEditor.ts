@@ -242,7 +242,7 @@ export function usePlanoEditor<C>(
   useEffect(() => {
     if (!chave || !id || !estado?.plano.pastaId) return;
     gravarItem(chave, {
-      tipo, id, plano: estado.plano, estado, versao: versao.current, pendente, salvoAs, falha: mensagemDeErro, conflito: erroSalvar === 'conflito',
+      tipo, id, plano: estado.plano, estado, versao: versao.current, pendente, alteracoes: pendente ? Math.max(1, estado.revisao - estado.salvoEm) : 0, salvoAs, falha: mensagemDeErro, conflito: erroSalvar === 'conflito',
     });
   }, [chave, tipo, id, estado, pendente, salvoAs, mensagemDeErro, erroSalvar]);
   useEffect(() => (chave ? registrarVivo(chave, { salvar, descartar, falhaAoSalvar: () => falhaAoSalvar.current }) : undefined), [chave, salvar, descartar]);

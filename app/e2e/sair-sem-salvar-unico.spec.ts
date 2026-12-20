@@ -89,7 +89,7 @@ test.describe('treino do aluno (1280)', () => {
     await sairPeloMenu(page);
     const dialogo = janela(page);
     await expect(dialogo).toBeVisible();
-    await expect(dialogo.getByText('Você tem alterações não salvas em Treino.', { exact: true })).toBeVisible();
+    await expect(dialogo.getByText(/^Você tem alterações não salvas na pasta .+\.$/)).toBeVisible();
     const linha = dialogo.getByTestId('linha-da-saida');
     await expect(linha).toHaveCount(1);
     await expect(botao(dialogo, 'Salvar tudo')).toBeFocused();

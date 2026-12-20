@@ -156,7 +156,7 @@ function usePendentesDaPastaNaGuarda() {
         if (!ok) throw new Error(falhaDoItemDaPasta(chave) ?? 'Não deu para salvar. Confira o título e as datas.');
         return true;
       });
-      return registrar(`pasta:${chave}`, salvar, () => ({ nome: lerItem(chave)?.plano.titulo ?? null, item: rotulo }), () => descartarItemDaPasta(chave));
+      return registrar(`pasta:${chave}`, salvar, () => ({ nome: lerItem(chave)?.plano.titulo ?? null, item: rotulo, alteracoes: lerItem(chave)?.alteracoes }), () => descartarItemDaPasta(chave));
     });
     return () => { for (const f of soltar) f(); };
   }, [pendentes, registrar]);
