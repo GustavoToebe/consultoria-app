@@ -20,7 +20,7 @@ Conclusão: **dá para fazer**, é frente nova pequena a média, com migration.
 
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| 1 | Modelo | Foto "histórica" em **tabela nova `foto_historica`** (V196 provisória; `data_da_foto`, `posicao` FRENTE, LADO_ESQUERDO, LADO_DIREITO, LADO, COSTAS, LIVRE, `enviada_por_usuario_id`), não em colunas de `atualizacao_foto`: o CHECK `ck_foto_destino` da V013 exige pasta ou anamnese e refazê-lo é `quebra`, e a linha sem pergunta cairia na limpeza de pendentes de 24 h e no limite diário do aluno. Data entre 1900 e hoje (`FaixaDeData.REGISTRO`) | Executor, 21/12 (revisar) |
+| 1 | Modelo | Foto "histórica" em **tabela nova `foto_historica`** (V171; `data_da_foto`, `posicao` FRENTE, LADO_ESQUERDO, LADO_DIREITO, LADO, COSTAS, LIVRE, `enviada_por_usuario_id`), não em colunas de `atualizacao_foto`: o CHECK `ck_foto_destino` da V013 exige pasta ou anamnese e refazê-lo é `quebra`, e a linha sem pergunta cairia na limpeza de pendentes de 24 h e no limite diário do aluno. Data entre 1900 e hoje (`FaixaDeData.REGISTRO`) | Executor, 21/12 (revisar) |
 | 2 | Linha do tempo | A foto histórica entra em `ComparacaoDeFotosService.montar` com origem `HISTORICO`, na data informada, com o peso do dia pelo registro de peso que já existe | Proposta |
 | 3 | Quem envia | Equipe, com permissão própria de foto histórica (dado sensível; depende de `ATUALIZACAO_LER`); espelho no app e teste de paridade do catálogo | Proposta |
 | 4 | Aluno | Vê as próprias fotos históricas na linha do tempo dele; não as remove | Proposta |

@@ -251,6 +251,8 @@ export interface TipoDeSerie {
   explicacao: string | null;
   /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
   somenteGuia?: boolean | null;
+  /** Cor do tipo escolhida pelo treinador (`#RRGGBB`, um HEX só para todos os temas); nulo/ausente = a cor padrão do papel. */
+  cor?: string | null;
 }
 
 /** Nome exibido, explicação e padrão (parcial) de uma técnica do catálogo. Descritiva leva `padrao` nulo. */
@@ -559,7 +561,7 @@ export interface AlunoDetalhe {
 /** Foto já enviada na linha do tempo (`GET /alunos/{id}/fotos` e `GET /aluno/fotos/linha-do-tempo`). */
 export interface FotoDaLinha {
   fotoId: string;
-  /** `HISTORICO` = foto antiga que a equipe adicionou (V196): `origemId` é a própria foto e `perguntaId` o grupo da posição. */
+  /** `HISTORICO` = foto antiga que a equipe adicionou (V171): `origemId` é a própria foto e `perguntaId` o grupo da posição. */
   origem: 'ATUALIZACAO' | 'ANAMNESE' | 'HISTORICO';
   origemId: string;
   data: string;

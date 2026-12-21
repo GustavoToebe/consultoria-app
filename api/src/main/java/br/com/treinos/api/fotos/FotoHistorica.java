@@ -15,7 +15,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Foto antiga do aluno, enviada pela equipe com a data original (dado sensível, LGPD; V196). Não pertence a atualização nem
+ * Foto antiga do aluno, enviada pela equipe com a data original (dado sensível, LGPD; V171). Não pertence a atualização nem
  * a anamnese. O arquivo fica no mesmo bucket privado ({@link ChaveDeFoto}); aqui só data, posição e quem enviou.
  * Nunca em log nem em {@code toString}.
  */

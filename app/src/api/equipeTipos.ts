@@ -22,9 +22,11 @@ export interface ResponsavelEquipe { id:string; nome:string }
  * sem o tipo (nulo sem objeto, objeto apagado ou tipo não resolvido) e `origem` é "Web", "App Android", "App iOS" ou nulo.
  * `usuarioPerfil` é o nome do perfil de acesso de quem fez (o atual; nulo para o Sistema, autor sem perfil, como o aluno, ou não encontrado).
  * Os três são opcionais no tipo só para os eventos montados à mão nos testes antigos; a API sempre os manda.
+ * `camposAlterados` (21/12): os NOMES dos campos que a ação mudou, prontos para a tela em pt-BR ("Telefone"), nunca o valor;
+ * ausente, nulo ou vazio = o detalhe não mostra o bloco.
  */
 export interface EventoAuditoria {
   id:string; usuarioId:string|null; nomeUsuario:string; acao:string; entidade:string; entidadeId:string|null; resumo:string; criadoEm:string;
-  objetoNome?:string|null; origem?:string|null; usuarioPerfil?:string|null;
+  objetoNome?:string|null; origem?:string|null; usuarioPerfil?:string|null; camposAlterados?:string[]|null;
 }
 export interface PaginaAuditoria { itens:EventoAuditoria[]; total:number; pagina:number }

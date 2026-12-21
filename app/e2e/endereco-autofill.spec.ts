@@ -96,7 +96,7 @@ for (const [nome, chaves] of Object.entries(ORDENS)) {
     await page.getByRole('button', { name: /^UF/ }).click();
     await page.getByRole('radio', { name: 'PR', exact: true }).click();
     await expect(page.getByText('Escolha a UF.')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Salvar aluno', exact: true }).first().click();
     await expect.poll(() => pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/alunos').length).toBe(1);
     const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/alunos')!.corpo as { endereco: unknown };
     expect(corpo.endereco).toEqual({
@@ -115,7 +115,7 @@ for (const [nome, chaves] of Object.entries(ORDENS)) {
     expect(await valores(page)).toEqual({
       cep: '01310-100', rua: 'Rua Exemplo', numero: '3420', complemento: 'Casa ponto de referência', bairro: 'Bairro Exemplo', cidade: 'Cidade Exemplo',
     });
-    await expect(page.getByRole('button', { name: 'Cadastrar', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Salvar aluno', exact: true }).first()).toBeEnabled();
     expect(pedidos.filter((p) => p.caminho === '/enderecos/cep/consultar')).toHaveLength(1);
     expect(errosDaPagina).toEqual([]);
   });

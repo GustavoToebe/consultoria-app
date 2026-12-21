@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
+import type { Configuracao } from '../../api/tipos';
 import { COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
 import { contagensDaSessao } from '../treino/ContadoresDoTreino';
 import { LinhaDeContagens, partesDaContagem, SeloContagem } from './SeloContagem';
@@ -67,6 +68,16 @@ describe('contagensDaSessao: os totais da sessão em selos (Resumo e cabeçalho 
     ]);
     // A mesma chave do ladrilho "WS" do Resumo e do selo da série (`corDoTipoDeSerie('WORKING')`).
     expect(COR_DO_WORKING_SET).toBe(require('../../dominio/corDaSerie').corDoTipoDeSerie('WORKING', null));
+  });
+
+  it('"de trabalho" na cor do Working set do treinador e, no modo daltônico, na da paleta distinguível (a do ladrilho "WS")', () => {
+    const { CONFIGURACAO_PADRAO } = require('../../dominio/metodologiaPadrao');
+    const { PALETA_DALTONICA } = require('../../dominio/coresDeSerie');
+    const config: Configuracao = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t: Configuracao['tipos'][number]) => (t.codigo === 'WORKING' ? { ...t, cor: '#c2410c' } : t)) };
+    const doTrabalho = (cfg: Configuracao | null, prefs?: { modoDaltonico: boolean }) => contagensDaSessao(RESUMO, false, cfg, prefs)[2].cor;
+    expect(doTrabalho(config)).toBe('#C2410C');
+    expect(doTrabalho(config, { modoDaltonico: true })).toBe(PALETA_DALTONICA.INDIGO);
+    expect(doTrabalho(null, { modoDaltonico: false })).toBe(COR_DO_WORKING_SET);
   });
 
   it('os números e o singular são os do texto de antes (`textoDosTotaisDaSessao`)', () => {

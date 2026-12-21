@@ -615,7 +615,7 @@ test('cadastro: o cartão nasce só com o "Adicionar rede"; o Instagram digitado
   await adicionarRede(page, 'Instagram');
   await campo(page, 'Instagram').fill('https://www.instagram.com/aluno.novo/');
   await adicionarRede(page, 'TikTok');
-  await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+  await page.getByRole('button', { name: 'Salvar aluno', exact: true }).first().click();
   await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
   const corpo = pedidos.find((p) => p.metodo === 'POST' && p.caminho === '/alunos')?.corpo as Record<string, unknown>;
   expect(corpo.instagram).toBe('https://www.instagram.com/aluno.novo/');

@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Fotos antigas do aluno, enviadas pela equipe com a data original (V196; dado sensível, LGPD). Mesmo cuidado do
+ * Fotos antigas do aluno, enviadas pela equipe com a data original (V171; dado sensível, LGPD). Mesmo cuidado do
  * {@link FotoService}: tira todo metadado, o HTTP do bucket fica FORA das transações do banco (a transação só reserva a
  * linha ou enfileira a remoção) e nada daqui vai a log: nem id de foto, nem de aluno, nem a data, nem o arquivo.
  */

@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Fotos antigas do aluno (V196) contra um MinIO de teste: envio com data e posição, linha do tempo com o peso do dia,
+ * Fotos antigas do aluno (V171) contra um MinIO de teste: envio com data e posição, linha do tempo com o peso do dia,
  * comparação, permissão própria, isolamento, remoção, anonimização e exportação. Só quadrados coloridos gerados na hora.
  */
 @AutoConfigureMockMvc

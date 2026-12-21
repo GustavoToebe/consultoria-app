@@ -16,7 +16,8 @@ import { Campo } from '../../ui/Campo';
 import { Escolha as EscolhaSegmentada } from '../../ui/Escolha';
 import { Interruptor } from '../../ui/Campos';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { coresDoSegmento } from '../../ui/selecao';
+import { coresDoDesabilitado } from '../../ui/desabilitado';
+import { coresDaSelecao } from '../../ui/selecao';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
@@ -35,7 +36,7 @@ export interface EdicaoDoTermo {
 
 /** Trecho com mais que isto ganha "Ver trecho inteiro" (fechado, duas linhas). */
 const TRECHO_CURTO = 80;
-/** "Usar sugestão | Corrigir | Manter como está" numa linha (~360 px no texto padrão; ampliado, as partes quebram). */
+/** "Usar sugestão · Corrigir · Manter como está" numa linha (~370 px no texto padrão, com os vãos; ampliado, quebram linha). */
 const LARGURA_DA_ACAO = 380;
 /** Abaixo disto viram cartões: a soma dos mínimos das colunas (160 + 160 + 140 + 380), os vãos e o recuo da tabela. */
 const LARGURA_DA_TABELA = 960;
@@ -48,8 +49,8 @@ type Escolha = EscolhaDoTermo;
 const escolhaDaLinha = (d: DuvidaImportacao, emEdicao: boolean): Escolha | null => (emEdicao ? 'corrigir' : escolhaDoTermo(d));
 
 /**
- * Ação do termo como controle segmentado (10/12): "Usar sugestão | Corrigir | Manter como está", na trilha do `Escolha`
- * (`coresDoSegmento`: a escolhida sobe com o contorno forte). Cada parte é um botão com `aria-pressed` e não um rádio:
+ * Ação do termo (10/12; botões soltos desde 21/12): "Usar sugestão · Corrigir · Manter como está" numa `LinhaDeAcoes`, que
+ * quebra linha, com a seleção neutra (`coresDaSelecao`: a escolhida ganha a superfície de seleção e o ✓). Cada parte é um botão com `aria-pressed` e não um rádio:
  * cada toque grava na API, então mover o foco pelas setas não pode responder. O nome acessível diz o termo ("Usar Supino
  * inclinado para sup inc"). Sem sugestão, a parte "Usar sugestão" não aparece (a coluna Sugestão diz "Sem sugestão segura").
  */
@@ -73,25 +74,29 @@ function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoC
     { chave: 'manter', rotulo: 'Manter como está', nome: `Manter ${d.termoOriginal} como está no documento`, aoTocar: aoManter },
   ];
   return (
-    <View role="group" aria-label={`Ação para ${d.termoOriginal}`} style={[estilos.trilha, { backgroundColor: cores.superficie2, borderColor: cores.bordaCampo }]}>
-      {partes.map((p) => {
-        const escolhida = escolha === p.chave;
-        const visual = coresDoSegmento(cores, escolhida);
-        const desabilitada = ocupado || !!p.sem;
-        return (
-          <Pressable key={p.chave} ref={p.chave === 'corrigir' ? refCorrigir : undefined} accessibilityRole="button" accessibilityLabel={p.nome}
-            aria-pressed={escolhida} accessibilityState={{ disabled: desabilitada }} disabled={desabilitada}
-            accessibilityHint={p.sem ?? (ocupado ? 'Aguarde a resposta em andamento.' : undefined)}
-            {...(p.sem ? ({ title: p.sem } as object) : {})}
-            // Tocar de novo na parte já escolhida não manda nada (o "Corrigir" reabre a edição).
-            onPress={escolhida && p.chave !== 'corrigir' ? undefined : p.aoTocar}
-            style={(estado) => [estilos.parte, { backgroundColor: !escolhida && sobre(estado) && !ocupado ? cores.superficie : visual.fundo, borderColor: visual.borda }]}>
-            {escolhida ? <Check size={14} color={visual.texto} strokeWidth={2.5} aria-hidden /> : null}
-            <Texto style={[estilos.textoDaParte, { color: desabilitada && !escolhida ? cores.textoSuave : visual.texto, fontFamily: escolhida ? fontes.semi : fontes.medio }]}>{p.rotulo}</Texto>
-          </Pressable>
-        );
-      })}
-      {carregando ? <View style={estilos.girando}><ActivityIndicator size="small" color={cores.texto} accessibilityLabel="Enviando a resposta" /></View> : null}
+    <View role="group" aria-label={`Ação para ${d.termoOriginal}`} style={estilos.grupoDaAcao}>
+      {/* Três botões soltos na fila que quebra linha (A4 de 21/12): na trilha colada as partes liam como uma frase só. */}
+      <LinhaDeAcoes alinhar="fim">
+        {partes.map((p) => {
+          const escolhida = escolha === p.chave;
+          const desabilitada = ocupado || !!p.sem;
+          // A seleção neutra das opções soltas (`coresDaSelecao`: superfície de seleção e ✓); sem sugestão, o cinza do desabilitado.
+          const visual = p.sem ? coresDoDesabilitado(cores) : coresDaSelecao(cores, escolhida);
+          return (
+            <Pressable key={p.chave} ref={p.chave === 'corrigir' ? refCorrigir : undefined} accessibilityRole="button" accessibilityLabel={p.nome}
+              aria-pressed={escolhida} accessibilityState={{ disabled: desabilitada }} disabled={desabilitada}
+              accessibilityHint={p.sem ?? (ocupado ? 'Aguarde a resposta em andamento.' : undefined)}
+              {...(p.sem ? ({ title: p.sem } as object) : {})}
+              // Tocar de novo na parte já escolhida não manda nada (o "Corrigir" reabre a edição).
+              onPress={escolhida && p.chave !== 'corrigir' ? undefined : p.aoTocar}
+              style={(estado) => [estilos.parte, { backgroundColor: !escolhida && !desabilitada && sobre(estado) ? cores.sobre : visual.fundo, borderColor: visual.borda }]}>
+              {escolhida ? <Check size={14} color={visual.texto} strokeWidth={2.5} aria-hidden /> : null}
+              <Texto style={[estilos.textoDaParte, { color: desabilitada && !escolhida ? cores.textoSuave : visual.texto, fontFamily: escolhida ? fontes.semi : fontes.medio }]}>{p.rotulo}</Texto>
+            </Pressable>
+          );
+        })}
+        {carregando ? <View style={estilos.girando}><ActivityIndicator size="small" color={cores.texto} accessibilityLabel="Enviando a resposta" /></View> : null}
+      </LinhaDeAcoes>
     </View>
   );
 }
@@ -99,8 +104,8 @@ function AcaoDoTermo({ d, escolha, ocupado, carregando, refCorrigir, aoUsar, aoC
 /**
  * "Termos para conferir" (10/12, etapa 3): uma linha por termo na `Tabela` (cartões abaixo de 960 px), em colunas
  * proporcionais, sem vão: Termo (com "×N" ocorrências ao lado, o estado e o tipo embaixo) · Onde aparece (o trecho e,
- * com termos de mais de um arquivo, o arquivo) · Sugestão (a melhor da biblioteca; resolvido, o que ficou) · Ação (o
- * segmentado `AcaoDoTermo`). Pendente leva o selo âmbar; resolvido, o ✓ verde e o texto apagado (`textoSuave`, que
+ * com termos de mais de um arquivo, o arquivo) · Sugestão (a melhor da biblioteca; resolvido, o que ficou) · Ação (os
+ * botões do `AcaoDoTermo`). Pendente leva o selo âmbar; resolvido, o ✓ verde e o texto apagado (`textoSuave`, que
  * mantém 4,5:1). "Corrigir" abre, embaixo da linha, as sugestões, o campo com busca na biblioteca e o "Lembrar nas
  * próximas importações"; resolvido com decisão também tem "Desfazer".
  */
@@ -329,8 +334,7 @@ const estilos = StyleSheet.create({
   acoes: { alignItems: 'flex-end', justifyContent: 'center', minHeight: ALTURA_DA_ACAO, maxWidth: '100%' },
   resolvido: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), minHeight: ALTURA_DA_ACAO, width: '100%' },
   resumoDaEscolha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.75), flexShrink: 1 },
-  // A trilha do segmentado (a mesma do `Escolha`): no cartão estreito as partes quebram em vez de sair da borda.
-  trilha: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 2, padding: 3, borderWidth: 1, borderRadius: RAIO_CONTROLE + 3, maxWidth: '100%' },
+  grupoDaAcao: { maxWidth: '100%' },
   parte: {
     minHeight: ALVO_TOQUE, minWidth: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO_CONTROLE, borderWidth: 1,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,

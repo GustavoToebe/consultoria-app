@@ -5,7 +5,7 @@ import { ALUNO, json, erroApi, PERMISSOES_TREINADOR, sessao, simularApi, TREINAD
 import { pngDeCor } from './imagens-falsas';
 
 /**
- * Fotos antigas do aluno (docs/planos/fotos-antigas-do-aluno-21-12.md, V196): na ficha, aba Evolução, "Adicionar fotos
+ * Fotos antigas do aluno (docs/planos/fotos-antigas-do-aluno-21-12.md, V171): na ficha, aba Evolução, "Adicionar fotos
  * antigas" escolhe várias da galeria, pede data e posição de cada uma, sobe uma por vez (a que falha fica na lista com o
  * motivo e as enviadas não se perdem) e "Remover" tira a foto antiga. Sem a permissão o botão não existe. API falsa, só
  * quadrados coloridos, sem pessoa.

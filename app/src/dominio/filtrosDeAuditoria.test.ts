@@ -1,4 +1,4 @@
-import { chipsDosFiltros, lerDoEndereco, opcoesDePessoa, paraEndereco, pedidoDaApi, SEM_FILTROS, semOFiltro, SISTEMA } from './filtrosDeAuditoria';
+import { chipsDosFiltros, lerDoEndereco, opcoesDePessoa, paraEndereco, pedidoDaApi, SEM_FILTROS, semEventos, semOFiltro, SISTEMA } from './filtrosDeAuditoria';
 
 const ACOES = { ALUNO_CRIADO: 'Aluno cadastrado', PERFIL_CRIADO: 'Perfil criado' };
 const ID = 'u0000000-0000-4000-8000-000000000007';
@@ -27,5 +27,15 @@ describe('filtros da auditoria', () => {
 
   test('opções de pessoa: por nome e Sistema por último', () => {
     expect(opcoesDePessoa([{ id: 'b', nome: 'Bia' }, { id: 'a', nome: 'Ana' }]).map((o) => o.rotulo)).toEqual(['Ana', 'Bia', 'Sistema']);
+  });
+
+  test('sem eventos: a busca vem antes dos filtros e do atalho; sem nada, o vazio inicial sem ação', () => {
+    expect(semEventos({ termo: 'pix', comFiltros: true, atalho: 'Financeiro' }))
+      .toEqual({ titulo: 'Nenhum evento encontrado', texto: 'Nada com “pix” nestes filtros. Confira a escrita ou limpe a busca.', acao: 'LIMPAR_BUSCA' });
+    expect(semEventos({ termo: 'pix', comFiltros: false, atalho: null }).texto).toBe('Nada com “pix”. Confira a escrita ou limpe a busca.');
+    expect(semEventos({ termo: '', comFiltros: true, atalho: null })).toEqual({ titulo: 'Sem eventos neste filtro', texto: 'Tente outro período, pessoa ou ação.', acao: 'LIMPAR_FILTROS' });
+    expect(semEventos({ termo: '', comFiltros: true, atalho: 'Equipe' }).texto).toContain('“Equipe” com estes filtros');
+    expect(semEventos({ termo: '', comFiltros: false, atalho: 'Equipe' }).acao).toBe('VER_TUDO');
+    expect(semEventos({ termo: '', comFiltros: false, atalho: null })).toEqual({ titulo: 'Nenhum evento ainda', texto: 'As ações feitas na consultoria aparecem aqui e ficam guardadas por um ano.', acao: null });
   });
 });
