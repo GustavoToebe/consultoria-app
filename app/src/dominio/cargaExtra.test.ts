@@ -1,4 +1,4 @@
-import { erroDaCargaExtra, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
+import { erroDaCargaExtra, montagensDaCargaExtra, somaDaCargaExtra, textoDaCargaExtra, type CargaExtra } from './unidadeDeCarga';
 
 const c = (bv: number, bu: 'kg' | 'lb', av: number, au: 'kg' | 'lb'): CargaExtra => ({ base: { valor: bv, unidade: bu }, adicional: { valor: av, unidade: au } });
 
@@ -47,5 +47,13 @@ describe('carga extra: texto e erro', () => {
     expect(erroDaCargaExtra(c(0, 'kg', 2.5, 'kg'))).toMatch(/base/);
     expect(erroDaCargaExtra(c(100, 'kg', 100.123, 'kg'))).toMatch(/adicional/);
     expect(erroDaCargaExtra(c(1999.5, 'kg', 1, 'kg'))).toMatch(/2000/);
+  });
+});
+
+describe('montagens para o histórico', () => {
+  it('junta as montagens sem repetir e ignora as séries simples', () => {
+    expect(montagensDaCargaExtra([{ cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: null }, { cargaExtra: c(100, 'kg', 1.25, 'kg') }, { cargaExtra: c(230, 'lb', 2.5, 'kg') }]))
+      .toBe('100 kg + 1,25 kg, 230 lb + 2,5 kg');
+    expect(montagensDaCargaExtra([{ cargaExtra: null }, {}])).toBeNull();
   });
 });

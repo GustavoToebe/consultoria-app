@@ -249,3 +249,41 @@ export function normalizarTiposDosExercicios(valor: unknown): Record<string, Tip
   }
   return saida;
 }
+
+/**
+ * Halteres de uma faixa ("do de 2 kg ao de 40 kg, de 2 em 2"): a lista que a academia tem, para o cadastro não pedir peso por
+ * peso. `null` quando a faixa não vale (peso fora da regra, menor acima do maior) ou passa de `HALTERES_MAXIMO` pesos.
+ */
+export function halteresDaFaixa(menorKg: number | null, maiorKg: number | null, passoKg: number | null): number[] | null {
+  if (!pesoDoInventarioValido(menorKg) || !pesoDoInventarioValido(maiorKg) || !pesoDoInventarioValido(passoKg) || menorKg > maiorKg) return null;
+  const [menor, maior, passo] = [menorKg, maiorKg, passoKg].map(emCentesimos) as [number, number, number];
+  if (Math.floor((maior - menor) / passo) + 1 > HALTERES_MAXIMO) return null;
+  const pesos: number[] = [];
+  for (let c = menor; c <= maior; c += passo) pesos.push(deCentesimos(c));
+  return pesos;
+}
+
+/** A faixa que gera a lista (para o cadastro mostrar de volta); `null` sem halteres ou com uma lista que não é faixa regular. */
+export function faixaDosHalteres(halteresKg: readonly number[]): { menorKg: number; maiorKg: number; passoKg: number } | null {
+  if (halteresKg.length === 0) return null;
+  const menorKg = halteresKg[0] as number;
+  const maiorKg = halteresKg[halteresKg.length - 1] as number;
+  const passoKg = halteresKg.length > 1 ? deCentesimos(emCentesimos(halteresKg[1] as number) - emCentesimos(menorKg)) : menorKg;
+  const refeita = halteresDaFaixa(menorKg, maiorKg, passoKg);
+  return refeita && refeita.length === halteresKg.length && refeita.every((p, i) => p === halteresKg[i]) ? { menorKg, maiorKg, passoKg } : null;
+}
+
+/**
+ * As cargas possíveis de um exercício na tela do aluno: o tipo escolhido (ou sugerido) e a academia do aparelho. `null` (o
+ * arredondamento de sempre) sem academia, sem tipo, sem o inventário do tipo, em exercício sem carga e em placas (as placas já
+ * são o que a máquina tem).
+ */
+export function cargasPossiveisDoExercicio(
+  preferencias: { academia: Academia | null; tipoDeEquipamentoPorExercicio: Readonly<Record<string, TipoDeEquipamento>> },
+  exercicio: { exercicioId?: string | null; equipamento?: string | null; modalidade?: string | null; unidade?: string | null },
+  emPlacas = false,
+): CargasPossiveis | null {
+  if (emPlacas || exercicio.unidade === 'nenhuma' || !preferencias.academia) return null;
+  const tipo = tipoDoExercicio(preferencias.tipoDeEquipamentoPorExercicio, exercicio);
+  return tipo ? cargasPossiveis(tipo, preferencias.academia) : null;
+}

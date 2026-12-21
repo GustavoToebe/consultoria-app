@@ -5,14 +5,15 @@ import { Linking, StyleSheet, View } from 'react-native';
 import type { AnteriorDoExercicio, Configuracao, DemonstracaoDoAluno, EtapaRegistrada, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
 import { cargaIlegivel as cargaDeFormaDesconhecida } from '../dominio/modoDeCarga';
 import { pesoEfetivoDaPlaca, placasDaSugestao, textoDasPlacas } from '../dominio/cargaEmPlacas';
-import { textoDaCarga } from '../dominio/unidadeDeCarga';
+import { textoDaCarga, type CargaExtra } from '../dominio/unidadeDeCarga';
+
 import { calcularCargasDoExercicio, cargaQueContaComoReferencia, ehSerieDeTrabalho, textoDaOrigem, passoDaCarga, usaCargaDeTrabalho } from '../dominio/cargas';
 import { ehSerieSomenteGuia, papelDe } from '../dominio/metodologia';
 import { LinhaSomenteGuia } from './LinhaSomenteGuia';
 import { contagemDoExercicio, seriesDaContagem } from '../dominio/semana';
 import { etapasDaSerie } from '../dominio/etapas';
 import { textosDeExecucao } from '../dominio/execucaoDoExercicio';
-import { aplicarRascunho, type MudancaDoRascunho, type RascunhoDaSerie, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
+import { aplicarRascunho, type MudancaDoRascunho, type RascunhosDeSerie, type ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
 import { repeticaoDaAnterior } from '../dominio/repetirSerie';
 import { anteriorDaSerie, textoDoAnterior } from '../dominio/seriesAnteriores';
@@ -57,6 +58,8 @@ export interface DadosSerie {
   /** Em placas (`dominio/cargaEmPlacas`): as placas e o peso da placa deste registro; `carga` segue em kg. Ausentes = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional como digitados); `carga` é a soma em kg. Ausente/nulo = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 interface Props {
@@ -75,7 +78,7 @@ interface Props {
    * O digitado antes do ✓, guardado no aparelho a cada mudança (`useSessaoDoDia.rascunhoDe`/`salvarRascunho`). Sem eles
    * (prévia do treinador, testes) fica só na memória da tela.
    */
-  rascunhoDe?: (serieUid: string) => Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
+  rascunhoDe?: (serieUid: string) => ValoresDoRascunho | null;
   salvarRascunho?: (serieUid: string, mudanca: MudancaDoRascunho | null) => void;
   /** Botão "Descanso 1:30" da linha de ações (`DescansoManual`); some na prévia. */
   acaoDescanso?: ReactNode;

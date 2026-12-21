@@ -1,6 +1,9 @@
 import {
   ANILHAS_SUGERIDAS,
   cargasPossiveis,
+  cargasPossiveisDoExercicio,
+  faixaDosHalteres,
+  halteresDaFaixa,
   faltaNaAcademia,
   normalizarAcademia,
   normalizarTiposDosExercicios,
@@ -163,5 +166,41 @@ describe('tipo de equipamento por exercício', () => {
   it('as escolhas salvas só guardam tipo conhecido', () => {
     expect(normalizarTiposDosExercicios({ a: 'HALTER', b: 'XYZ', c: 3 })).toEqual({ a: 'HALTER' });
     expect(normalizarTiposDosExercicios([1])).toEqual({});
+  });
+});
+
+describe('halteres por faixa', () => {
+  it('gera a lista do menor ao maior pelo passo e volta à faixa', () => {
+    expect(halteresDaFaixa(2, 10, 2)).toEqual([2, 4, 6, 8, 10]);
+    expect(halteresDaFaixa(1, 2.5, 0.5)).toEqual([1, 1.5, 2, 2.5]);
+    expect(faixaDosHalteres([2, 4, 6, 8, 10])).toEqual({ menorKg: 2, maiorKg: 10, passoKg: 2 });
+    expect(faixaDosHalteres([8])).toEqual({ menorKg: 8, maiorKg: 8, passoKg: 8 });
+  });
+
+  it('recusa faixa invertida, peso inválido, lista longa demais e lista irregular', () => {
+    expect(halteresDaFaixa(10, 2, 2)).toBeNull();
+    expect(halteresDaFaixa(2, 10, 0)).toBeNull();
+    expect(halteresDaFaixa(null, 10, 2)).toBeNull();
+    expect(halteresDaFaixa(1, 100, 1)).toBeNull(); // 100 pesos > 60
+    expect(faixaDosHalteres([2, 4, 10])).toBeNull();
+    expect(faixaDosHalteres([])).toBeNull();
+  });
+});
+
+describe('cargas possíveis do exercício na tela', () => {
+  const prefs = { academia: academia(), tipoDeEquipamentoPorExercicio: { x1: 'BARRA' as const } };
+
+  it('vale com academia e tipo; a escolha do aluno vence a sugestão', () => {
+    expect(cargasPossiveisDoExercicio(prefs, { exercicioId: 'x1', equipamento: 'Halteres', modalidade: 'PESO_LIVRE' })?.maisProxima(53.9)).toBe(55);
+    expect(cargasPossiveisDoExercicio(prefs, { exercicioId: 'x2', equipamento: 'Barra', modalidade: 'PESO_LIVRE' })?.contem(55)).toBe(true);
+  });
+
+  it('sem academia, sem tipo, sem carga ou em placas: nada muda', () => {
+    expect(cargasPossiveisDoExercicio({ ...prefs, academia: null }, { exercicioId: 'x1' })).toBeNull();
+    expect(cargasPossiveisDoExercicio(prefs, { exercicioId: 'x9', equipamento: 'Máquina', modalidade: 'MAQUINA' })).toBeNull();
+    expect(cargasPossiveisDoExercicio(prefs, { exercicioId: 'x1', unidade: 'nenhuma' })).toBeNull();
+    expect(cargasPossiveisDoExercicio(prefs, { exercicioId: 'x1' }, true)).toBeNull();
+    // Halteres sem halteres cadastrados: falta o inventário do tipo.
+    expect(cargasPossiveisDoExercicio({ ...prefs, tipoDeEquipamentoPorExercicio: { x1: 'HALTER' } }, { exercicioId: 'x1' })).toBeNull();
   });
 });

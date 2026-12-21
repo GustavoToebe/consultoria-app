@@ -10,7 +10,7 @@ import { ehSerieDeTrabalho, seriesSeguintesDependemDesta, sobeDaAnterior, type S
 import { checkHabilitado, comPlacas, marcarSerie, valoresDaSerie, type EntradaDaMarcacao } from '../dominio/marcarSerie';
 import { papelDe } from '../dominio/metodologia';
 import { serieDePreparacao } from '../dominio/totaisDoTreino';
-import type { MudancaDoRascunho, RascunhoDaSerie } from '../dominio/rascunhoDaSerie';
+import type { MudancaDoRascunho, ValoresDoRascunho } from '../dominio/rascunhoDaSerie';
 import type { Recorde } from '../dominio/recordesPessoais';
 import type { repeticaoDaAnterior } from '../dominio/repetirSerie';
 import { metaDaLinhaDaSerie, repsRapidas } from '../dominio/telaDoExercicio';
@@ -96,7 +96,7 @@ export function LinhaDaSerie({
   aoEditar: (editando: boolean) => void;
   registro: RegistroLocal | undefined;
   /** O digitado antes do ✓ (só vale sem registro). */
-  rascunho: Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
+  rascunho: ValoresDoRascunho | null;
   salvarRascunho: (mudanca: MudancaDoRascunho | null) => void;
   repetir: ReturnType<typeof repeticaoDaAnterior>;
   aoRegistrar: (d: DadosSerie) => void;
