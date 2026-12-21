@@ -110,7 +110,9 @@ public class Auditoria {
         if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
             ip=limitar(attrs.getRequest().getRemoteAddr(),45);agente=limitar(attrs.getRequest().getHeader("User-Agent"),200);
         }
-        gravacao.gravarComCampos(u.getConsultoriaId(),u.getId(),acao,entidade,id,resumo,ip,agente,campos);
+        // Sem campos, o ponto único de gravação continua sendo o gravar de 8 argumentos (os testes simulam a falha da auditoria nele).
+        if(campos==null||campos.isEmpty()) gravacao.gravar(u.getConsultoriaId(),u.getId(),acao,entidade,id,resumo,ip,agente);
+        else gravacao.gravarComCampos(u.getConsultoriaId(),u.getId(),acao,entidade,id,resumo,ip,agente,campos);
     }
     static final int MAXIMO_CAMPOS=50;
     static final int TAMANHO_CAMPO=60;
