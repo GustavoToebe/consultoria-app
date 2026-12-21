@@ -28,7 +28,7 @@ jest.mock('../tema/TemaProvider', () => {
 });
 type Registro = { id: string; hora: string; ml: number };
 let mockAgua = new Map<string, { aguaMl: number; registros: Registro[] }>();
-let mockPreferencia = { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }], metaMl: null as number | null };
+let mockPreferencia = { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }], metaMl: null as number | null, metaDoTreinadorMl: null as number | null };
 const mockMarcar = jest.fn(() => Promise.resolve());
 jest.mock('../offline/AlunoProvider', () => ({ useAluno: () => ({ aguaPorDia: mockAgua, marcarAgua: mockMarcar, preferenciaDeAgua: mockPreferencia }) }));
 
@@ -81,6 +81,19 @@ it('meta do treinador × meta do aluno × sem meta', () => {
   expect(textos(sem)).toEqual(expect.arrayContaining(['1,75 L', 'Sem meta de água']));
   // Sem meta, sem barra.
   expect(sem.root.findAll((n) => (n.type as unknown) === 'Barra')).toHaveLength(0);
+});
+
+// 21/12 (docs/planos/agua-meta-do-treinador-21-12.md): dieta > meta do treinador no cadastro > meta do aluno.
+it('a meta do treinador no cadastro vale sem dieta, perde para a da dieta e ganha da do aluno', () => {
+  mockPreferencia = { ...mockPreferencia, metaMl: 2000, metaDoTreinadorMl: 2500 };
+  expect(textos(montar(750, 3))).toEqual(expect.arrayContaining(['750 ml de 3,00 L', 'Meta definida pelo seu treinador']));
+  const sem = montar(750, null);
+  expect(textos(sem)).toEqual(expect.arrayContaining(['750 ml de 2,50 L', 'Meta definida pelo seu treinador']));
+  expect(sem.root.findAll((n) => (n.type as unknown) === 'Barra')).toHaveLength(1);
+  // O treinador tirou a dele: volta a do aluno.
+  mockPreferencia = { ...mockPreferencia, metaDoTreinadorMl: null };
+  expect(textos(montar(750, null))).toEqual(expect.arrayContaining(['750 ml de 2,00 L', 'Sua meta']));
+  mockPreferencia = { ...mockPreferencia, metaMl: null };
 });
 
 const botoesDeSomar = (r: ReactTestRenderer) =>

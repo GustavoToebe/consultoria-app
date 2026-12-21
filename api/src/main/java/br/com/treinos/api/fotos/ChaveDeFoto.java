@@ -34,4 +34,14 @@ final class ChaveDeFoto {
     static List<String> deTreinoTodas(UUID consultoriaId, UUID midiaId) {
         return List.of(deTreino(consultoriaId, midiaId, "jpg"), deTreino(consultoriaId, midiaId, "mp4"));
     }
+
+    /** Original do exame de sangue: {@code consultorias/<consultoriaId>/exames/<exameId>.pdf|jpg} (um por exame; só UUIDs). */
+    static String deExame(UUID consultoriaId, UUID exameId, String extensao) {
+        return prefixoDaConsultoria(consultoriaId) + "exames/" + exameId + "." + extensao;
+    }
+
+    /** As duas chaves possíveis do exame: a fila de remoção só guarda o id, então quem apaga tenta as duas. */
+    static List<String> deExameTodas(UUID consultoriaId, UUID exameId) {
+        return List.of(deExame(consultoriaId, exameId, "pdf"), deExame(consultoriaId, exameId, "jpg"));
+    }
 }

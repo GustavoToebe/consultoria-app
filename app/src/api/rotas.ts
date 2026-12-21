@@ -208,6 +208,7 @@ import type {
   ProgressoPonto,
   Receita,
   AguaRegistrada,
+  MetaDeAguaDoTreinador,
   MarcacaoDoDiaEnvio,
   MarcacoesDaDieta,
   PreferenciaDeAgua,
@@ -1798,6 +1799,18 @@ export const mobilidadeFeitaDoAluno = (id: string, de: string, ate: string) =>
 /** Água que o aluno marcou (dado de dieta: `REGISTRO_LER` + `ALUNO_SENSIVEL_LER`). */
 export const aguaDoAlunoParaTreinador = (id: string, de: string, ate: string) =>
   requisicao<AguaRegistrada[]>(`/alunos/${seg(id)}/agua?de=${de}&ate=${ate}`);
+
+/** Treinador (`DIETA_LER`): a meta de água que ele definiu para o aluno no cadastro, sem precisar de dieta. */
+export const metaDeAguaDoAluno = (alunoId: string) =>
+  requisicao<MetaDeAguaDoTreinador>(`/alunos/${seg(alunoId)}/agua/meta`);
+
+/** Treinador (`DIETA_ALTERAR`): define ou troca a meta (100 a 20000 ml; fora disso 422 em `metaMl`); repetir o valor não muda nada. */
+export const definirMetaDeAgua = (alunoId: string, metaMl: number) =>
+  requisicao<MetaDeAguaDoTreinador>(`/alunos/${seg(alunoId)}/agua/meta`, { metodo: "PUT", corpo: { metaMl } });
+
+/** Treinador (`DIETA_ALTERAR`): remove a meta (204; sem meta também é 204). */
+export const removerMetaDeAgua = (alunoId: string) =>
+  requisicao<void>(`/alunos/${seg(alunoId)}/agua/meta`, { metodo: "DELETE" });
 
 export const sessoesConcluidasDoAlunoParaTreinador = (
   id: string,

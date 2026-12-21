@@ -1289,7 +1289,7 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(10);
+    expect(VERSAO_ESQUEMA).toBe(11);
   });
 
   it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
@@ -2136,6 +2136,23 @@ describe.each(implementacoes)('água do dia na fila de envio – %s', (_nome, cr
     const sincronizadorDaAgua = (repo: RepositorioLocal, envio: (p: PreferenciaDeAguaEnvio) => Promise<void>) =>
       new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, envio);
 
+    it('a meta do treinador é só leitura: acompanha o servidor, sobrevive à gravação do aluno e nunca vai no envio', async () => {
+      const repo = aparelho('u1');
+      await repo.guardarPreferenciaDeAguaDoServidor({ recipientes, metaMl: null, metaDoTreinadorMl: 2500 });
+      expect(await repo.lerPreferenciaDeAgua()).toMatchObject({ metaMl: null, metaDoTreinadorMl: 2500, situacao: 'ENVIADO' });
+      // O aluno grava a própria escolha (a tela até devolve o campo, mas a cópia local mantém a do servidor).
+      const p = await repo.gravarPreferenciaDeAgua({ recipientes, metaMl: 3000, metaDoTreinadorMl: 9999 });
+      expect(p).toMatchObject({ metaMl: 3000, metaDoTreinadorMl: 2500, situacao: 'LOCAL' });
+      // O treinador removeu a meta: a cópia acompanha mesmo com a escolha do aluno ainda LOCAL, sem pisar nela.
+      await repo.guardarPreferenciaDeAguaDoServidor({ recipientes: [], metaMl: null, metaDoTreinadorMl: null });
+      expect(await repo.lerPreferenciaDeAgua()).toMatchObject({ recipientes, metaMl: 3000, metaDoTreinadorMl: null, situacao: 'LOCAL' });
+      const enviados: PreferenciaDeAguaEnvio[] = [];
+      await sincronizadorDaAgua(repo, async (e) => { enviados.push(e); }).sincronizar();
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0]).toEqual({ recipientes, metaMl: 3000, alteradoNoAparelhoEm: p.alteradoEm });
+      expect('metaDoTreinadorMl' in enviados[0]).toBe(false);
+    });
+
     it('gravar é LOCAL na hora; a do servidor não pisa na LOCAL; enviada vira ENVIADO e a do servidor passa a valer', async () => {
       const repo = aparelho('u1');
       expect(await repo.lerPreferenciaDeAgua()).toBeNull();
@@ -2242,7 +2259,7 @@ describe('água do dia no SQLite', () => {
     const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
     await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
     expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
-    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(10);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(11);
   });
 });
 
