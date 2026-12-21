@@ -1,6 +1,6 @@
 import { Dumbbell, Info, Ruler, Smartphone } from 'lucide-react-native';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View, type TextInput } from 'react-native';
 
 import { useFecharComAviso } from '../../comunidade/useFecharComAviso';
 import { ANILHAS_COMUNS, ANILHAS_MAXIMO, AUXILIARES_COMUNS, AUXILIARES_MAXIMO, COMO_FUNCIONA_A_ACADEMIA, pesoDoInventarioValido } from '../../dominio/cargasPossiveis';
@@ -15,6 +15,8 @@ import { ChipsMultiplos } from '../../ui/ChipsDeFiltro';
 import { Folha } from '../../ui/Folha';
 import { comIcones, ListaComIcones } from '../../ui/ListaComIcones';
 import { MensagemDeErro } from '../../ui/Campo';
+import { focarPrimeiroComErro } from '../../ui/erros';
+
 import { Texto } from '../../ui/Texto';
 
 const chave = (kg: number) => String(Math.round(kg * 100));
@@ -64,6 +66,11 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
   const [inicial] = useState(() => formularioDaAcademia(preferencias.academia));
   const [f, setF] = useState(inicial);
   const [tentou, setTentou] = useState(false);
+  const passoRef = useRef<TextInput>(null);
+  const maximoRef = useRef<TextInput>(null);
+  const menorRef = useRef<TextInput>(null);
+  const maiorRef = useRef<TextInput>(null);
+  const passoDoHalterRef = useRef<TextInput>(null);
   const mudou = JSON.stringify(f) !== JSON.stringify(inicial) || !preferencias.academia;
   const { fechar, aviso } = useFecharComAviso(true, JSON.stringify(f) !== JSON.stringify(inicial), aoFechar);
   const erros = errosDaAcademia(f);
@@ -72,7 +79,12 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
 
   const salvar = () => {
     setTentou(true);
-    if (temErro) return;
+    if (temErro) {
+      // O erro dos halteres fica no fim da folha: o foco leva a tela até o primeiro campo que precisa de ajuste.
+      const halter = [[f.halterMenor, menorRef], [f.halterMaior, maiorRef], [f.halterPasso, passoDoHalterRef]] as const;
+      focarPrimeiroComErro(erros, [['passo', passoRef], ['maximo', maximoRef], ['halteres', (halter.find(([v]) => v == null) ?? halter[0])[1]]]);
+      return;
+    }
     const academia = academiaDoFormulario(f);
     escolherPreferencia({ academia });
     avisar(academia ? 'Academia salva.' : 'Academia removida. A sugestão de carga volta a ser a de sempre.', 'sucesso');
@@ -101,11 +113,11 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
         <Texto variante="pequeno">Máquina de pino: um passo só para a academia toda.</Texto>
         <View style={estilos.dois}>
           <View style={estilos.campo}>
-            <CampoNumerico rotulo="Passo da pilha" sufixo="kg" sufixoNaCaixa valor={f.passo} aoMudar={(v) => mudar({ passo: v })} mascara={mascara}
+            <CampoNumerico ref={passoRef} rotulo="Passo da pilha" sufixo="kg" sufixoNaCaixa valor={f.passo} aoMudar={(v) => mudar({ passo: v })} mascara={mascara}
               ajuda="O peso de cada furo." erro={erroVisivel('passo')} />
           </View>
           <View style={estilos.campo}>
-            <CampoNumerico rotulo="Máximo (opcional)" sufixo="kg" sufixoNaCaixa valor={f.maximo} aoMudar={(v) => mudar({ maximo: v })} mascara={mascara}
+            <CampoNumerico ref={maximoRef} rotulo="Máximo (opcional)" sufixo="kg" sufixoNaCaixa valor={f.maximo} aoMudar={(v) => mudar({ maximo: v })} mascara={mascara}
               ajuda="O último furo." erro={erroVisivel('maximo')} />
           </View>
         </View>
@@ -119,13 +131,14 @@ export function FolhaMinhaAcademia({ aoFechar }: { aoFechar: () => void }) {
         <Texto variante="pequeno">Do mais leve ao mais pesado, de quanto em quanto.</Texto>
         <View style={estilos.tres}>
           <View style={estilos.campo}>
-            <CampoNumerico rotulo="Menor" sufixo="kg" sufixoNaCaixa valor={f.halterMenor} aoMudar={(v) => mudar({ halterMenor: v })} mascara={mascara} />
+            <CampoNumerico ref={menorRef} rotulo="Menor" sufixo="kg" sufixoNaCaixa valor={f.halterMenor} aoMudar={(v) => mudar({ halterMenor: v })} mascara={mascara} />
           </View>
           <View style={estilos.campo}>
-            <CampoNumerico rotulo="Maior" sufixo="kg" sufixoNaCaixa valor={f.halterMaior} aoMudar={(v) => mudar({ halterMaior: v })} mascara={mascara} />
+            <CampoNumerico ref={maiorRef} rotulo="Maior" sufixo="kg" sufixoNaCaixa valor={f.halterMaior} aoMudar={(v) => mudar({ halterMaior: v })} mascara={mascara} />
           </View>
           <View style={estilos.campo}>
-            <CampoNumerico rotulo="De quanto em quanto" sufixo="kg" sufixoNaCaixa valor={f.halterPasso} aoMudar={(v) => mudar({ halterPasso: v })} mascara={mascara} />
+            <CampoNumerico ref={passoDoHalterRef} rotulo="De quanto em quanto" sufixo="kg"
+ sufixoNaCaixa valor={f.halterPasso} aoMudar={(v) => mudar({ halterPasso: v })} mascara={mascara} />
           </View>
         </View>
         {erroVisivel('halteres') ? <MensagemDeErro erro={erros.halteres as string} /> : null}

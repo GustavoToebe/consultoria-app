@@ -78,7 +78,8 @@ for (const largura of [390, 1280]) {
   });
 
   test(`academia: carga fixa de 53,9 kg fica e ganha a mais próxima; toque nas vizinhas só preenche (${largura})`, async ({ page }) => {
-    await comPreferencias(page, { academia: ACADEMIA });
+    // Em 1280 no tema escuro, para a captura conferir o contraste das peças novas nos dois temas.
+    await comPreferencias(page, { academia: ACADEMIA, ...(largura === 1280 ? { tema: 'ESCURO' } : {}) });
     const api = await prepararAluno(page, { largura, sessoes: plano([ws('f1', { modo: 'CARGA_FIXA', percentualMin: null, percentualMax: null, valorKg: 53.9 })]) });
     await page.goto(SUPINO_DO_DIA);
     await expect(page.getByRole('button', { name: 'Equipamento: Barra com anilhas. Escolher.' })).toBeVisible();
@@ -104,6 +105,7 @@ for (const largura of [390, 1280]) {
 
   test(`Conta › Minha academia: anilhas sugeridas, pilha, halteres por faixa e erro do formulário (${largura})`, async ({ page }) => {
     const api = await prepararAluno(page, { largura });
+    if (largura === 390) await comPreferencias(page, { tema: 'ESCURO' });
     await page.goto('/aluno/conta');
     await page.getByRole('button', { name: /^Minha academia/ }).click();
     await expect(page.getByRole('heading', { name: 'Minha academia' })).toBeVisible();
@@ -117,6 +119,10 @@ for (const largura of [390, 1280]) {
     await page.getByRole('textbox', { name: 'Menor' }).fill('2');
     await page.getByRole('button', { name: 'Salvar academia' }).click();
     await expect(page.getByText(/Preencha o menor, o maior e de quanto em quanto/)).toBeVisible();
+    // O erro fica no fim da folha: o foco vai ao primeiro campo vazio dos halteres, que entra na tela.
+    await expect(page.getByRole('textbox', { name: 'Maior' })).toBeFocused();
+    await expect(page.getByRole('textbox', { name: 'Maior' })).toBeInViewport();
+
     await capturar(page, `minha-academia-erro-${largura}`);
     await page.getByRole('textbox', { name: 'Maior' }).fill('10');
     await page.getByRole('textbox', { name: 'De quanto em quanto' }).fill('2');
