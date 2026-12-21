@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, FileSignature, FileText, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
+import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -44,6 +44,8 @@ import { CabecalhoDoPerfil } from './CabecalhoDoPerfil';
 import { DetalheMeuPerfil } from './DetalheMeuPerfil';
 import { DetalheMeusDados } from './DetalheMeusDados';
 import { FolhaCriarSenha } from './FolhaCriarSenha';
+import { FolhaMinhaAcademia } from './FolhaMinhaAcademia';
+import { useTema } from '../../tema/TemaProvider';
 import { FolhaTrocarSenha } from './FolhaTrocarSenha';
 import { InterruptorDeMarcarAlimentos } from './InterruptorDeMarcarAlimentos';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
@@ -51,7 +53,7 @@ import { LinhaExcluirConta } from './LinhaExcluirConta';
 import { PreferenciasDaAgua } from './PreferenciasDaAgua';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
-type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia';
+type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia' | 'academia';
 
 /** 24 px entre as peças, nas colunas e na pilha do celular. */
 const VAO = espaco(3);
@@ -97,11 +99,14 @@ export function TelaDaConta() {
   const pedidoDoAtalho = secao === CHAVE_DO_MEU_PERFIL;
   // O cartão da água abre as preferências pelo endereço (`?secao=aparencia`, 18/12), sem precisar de internet.
   const pedidoDaAparencia = secao === 'aparencia';
-  const detalhe: Detalhe | null = aberto ?? (pedidoDoAtalho && online ? 'perfil' : pedidoDaAparencia ? 'aparencia' : null);
+  // O "Minha academia" do exercício abre a folha pelo endereço (`?secao=academia`), também sem internet.
+  const pedidoDaAcademia = secao === 'academia';
+  const detalhe: Detalhe | null = aberto ?? (pedidoDoAtalho && online ? 'perfil' : pedidoDaAparencia ? 'aparencia' : pedidoDaAcademia ? 'academia' : null);
   const fechar = () => {
     setAberto(null);
-    if (pedidoDoAtalho || pedidoDaAparencia) router.setParams({ secao: undefined });
+    if (pedidoDoAtalho || pedidoDaAparencia || pedidoDaAcademia) router.setParams({ secao: undefined });
   };
+  const { preferencias } = useTema();
 
   const convite = situacaoDoConvite(online, indicacao.dados, indicacao.erro);
   const contato = contatoDaConsultoriaNaConta(sessao.whatsappDaConsultoria, sessao.redesSociaisDaConsultoria);
@@ -155,7 +160,10 @@ export function TelaDaConta() {
       <SecaoDaConta chave="app" titulo={titulo('app')}>
         <LinhaDaConta titulo="Aparência e preferências" resumo="Tema, contraste, tamanho do texto, animações e gráficos" Icone={SlidersHorizontal}
           aoTocar={() => setAberto('aparencia')} />
+        <LinhaDaConta titulo="Minha academia" resumo={preferencias.academia ? 'O app sugere só cargas que dá para montar' : 'Anilhas, pilha das máquinas e halteres'} Icone={Dumbbell}
+          aoTocar={() => setAberto('academia')} />
         <LinhaDaSincronizacao />
+        <LinhaDaConta titulo="Meus exames" resumo="Envie e veja seus exames de sangue" Icone={FlaskConical} href="/aluno/exames" />
         <LinhaDaConta titulo="Ajuda" resumo="Primeiros passos e tutorial" Icone={BookOpen} href="/aluno/ajuda" />
       </SecaoDaConta>
     ),
@@ -202,7 +210,9 @@ export function TelaDaConta() {
       {detalhe === 'dados' ? <DetalheMeusDados dados={dados} aoFechar={fechar} /> : null}
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
       {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
-      <Folha visivel={detalhe === 'aparencia'} lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
+      {detalhe === 'academia' ? <FolhaMinhaAcademia aoFechar={fechar} /> : null}
+      <Folha visivel={detalhe === 'aparencia'}
+ lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
         <PreferenciasDoApp comTitulo={false} extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>
     </View>

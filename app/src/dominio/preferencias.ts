@@ -6,6 +6,7 @@ import {
 import { BORDA_BLOCO, BORDA_ITEM, CODIGOS_DA_COR_DE_ACAO, contraste, misturar, type CorDeAcao, type Cores } from '../tema/tokens';
 import { normalizarPassoDoTutorial } from './tutorial';
 import { UNIDADES_DE_CARGA, type UnidadeDeCarga } from './unidadeDeCarga';
+import { normalizarAcademia, normalizarTiposDosExercicios, type Academia, type TipoDeEquipamento } from './cargasPossiveis';
 import {
   AVISOS_DO_DESCANSO, INTENSIDADES_DA_VIBRACAO, PREFERENCIAS_DO_TREINO_FORA_PADRAO as TREINO_FORA, type AvisoDoDescanso, type IntensidadeDaVibracao,
 } from './treinoForaDoApp';
@@ -72,6 +73,11 @@ export interface Preferencias {
    * na cor de ação. Nos dois modos o nome do tipo continua no selo; no de ação o selo fica neutro.
    */
   corDasSeries: CorDasSeries;
+  /**
+   * Modo daltônico (21/12, `docs/planos/cores-e-acessibilidade-21-12.md`): os tipos de série passam a usar a paleta distinguível
+   * (`dominio/coresDeSerie.PALETA_DALTONICA`) e ganham o marcador que não é cor (`marcadorDoTipoDeSerie`). Só neste aparelho; padrão desligado.
+   */
+  modoDaltonico: boolean;
   /**
    * Só treinador: a prévia do aluno na série aberta do editor de séries (`dominio/lugarDaPrevia`). Automática abre ao lado
    * na série larga e minimiza na estreita; o Minimizar e o Prévia do editor gravam as duas fixas.
@@ -144,6 +150,13 @@ export interface Preferencias {
    * completa; `null` = sem progresso (nunca abriu, concluiu ou pulou). Fechar no ✕ ou no Esc guarda; a Ajuda oferece continuar.
    */
   passoDoTutorial: number | null;
+  /**
+   * Só aluno, só neste aparelho (`dominio/cargasPossiveis`): o que a academia dele tem (anilhas, pilha, halteres), tudo em kg. `null`
+   * = sem inventário: a sugestão de carga é a de sempre. Uma academia só, sem limite de quantidade de anilhas.
+   */
+  academia: Academia | null;
+  /** Só aluno: o tipo de equipamento escolhido por exercício da biblioteca (vale mais que a sugestão do campo Equipamento). */
+  tipoDeEquipamentoPorExercicio: Record<string, TipoDeEquipamento>;
 }
 
 /** Teto de itens e de tamanho de cada um em `agendasOcultas` (20 agendas pessoais + 2 fixas cabem com folga). */
@@ -165,6 +178,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   larguraConteudo: 'AUTOMATICA',
   detalhesAbrem: 'LATERAL',
   corDasSeries: 'TIPO',
+  modoDaltonico: false,
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
   movimento: 'SISTEMA',
@@ -190,6 +204,8 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   painelDoInicio: PAINEL_DO_INICIO_PADRAO,
   unidadeDeCarga: 'kg',
   passoDoTutorial: null,
+  academia: null,
+  tipoDeEquipamentoPorExercicio: {},
 };
 
 const TEMAS: readonly TemaEscolhido[] = [
@@ -255,6 +271,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     larguraConteudo: entre(o.larguraConteudo, LARGURAS_CONTEUDO, PREFERENCIAS_PADRAO.larguraConteudo),
     detalhesAbrem: entre(o.detalhesAbrem, DETALHES_ABREM, PREFERENCIAS_PADRAO.detalhesAbrem),
     corDasSeries: entre(o.corDasSeries, CORES_DAS_SERIES, PREFERENCIAS_PADRAO.corDasSeries),
+    modoDaltonico: typeof o.modoDaltonico === 'boolean' ? o.modoDaltonico : PREFERENCIAS_PADRAO.modoDaltonico,
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
@@ -281,6 +298,8 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     painelDoInicio: painelDoInicioDe(o.painelDoInicio, o.diasAniversario),
     unidadeDeCarga: entre(o.unidadeDeCarga, UNIDADES_DE_CARGA, PREFERENCIAS_PADRAO.unidadeDeCarga),
     passoDoTutorial: normalizarPassoDoTutorial(o.passoDoTutorial),
+    academia: normalizarAcademia(o.academia),
+    tipoDeEquipamentoPorExercicio: normalizarTiposDosExercicios(o.tipoDeEquipamentoPorExercicio),
   };
 }
 

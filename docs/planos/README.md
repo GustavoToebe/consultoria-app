@@ -10,6 +10,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 
 ## Planejamento de 21/12/2026
 
+- [Cartão do treino com a foto do aluno](cartao-do-treino-com-foto-21-12.md) · Em andamento (falta conferir em aparelho e a OTA). Escolher a foto na tela "Mandou bem!", modelo novo com foto e exercícios, ajuste de posição e topo livre para o cabeçalho do Instagram.
 - [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
 - [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Planejando. Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
@@ -19,10 +20,14 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
-- [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
+- [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
+- [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
+- [Exames de sangue](exames-de-sangue-21-12.md) · Em execução (passos 1 a 5 na branch `exames-21-12`, CI pendente; 6 bloqueado pela Central de notificações, 7 após o lançamento). Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
-- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Feito no código (21/12), CI e commit pendentes. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+- [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Em execução (Bloco 14). Ordem real pela data da nota, nota inteira no modal, cartões em grade, selo "Dor" no topo, agrupar por aluno e "marcar como vista" para a equipe toda.
+- [Metodologia: leitura e editor reorganizados](metodologia-leitura-21-12.md) · Planejando. Itens na largura toda, chips dos parâmetros, ícones, colunas pelo conteúdo e cartão Geral em grade.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11
@@ -120,6 +125,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |
 | Planilha completa (15/12): situação não reconhecida vira dúvida por palavra (Ativo · Inativo), sem padrão silencioso | [importacao-situacao-em-duvida-15-12.md](importacao-situacao-em-duvida-15-12.md) | PR #319 | Concluída | 15/12/2026 |
@@ -155,6 +161,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 | Marcar alimentos da dieta (aluno) e barra de calorias do dia: check por item/refeição/substituto, preferência, lembrete, adesão no cartão do treinador | [marcar-alimentos-da-dieta-18-12.md](marcar-alimentos-da-dieta-18-12.md) | main (PR da branch `feat/marcar-alimentos-da-dieta`) | Entregue | 18/12/2026 |
 | Marcar a dieta por refeição (substitui a marcação por alimento): check no cabeçalho, barra e lembrete por refeição, adesão "18 de 21 refeições" | [marcar-por-refeicao-18-12.md](marcar-por-refeicao-18-12.md) | branch `feat/marcar-por-refeicao` | Em PR | 18/12/2026 |
 | Água do dia configurável (recipientes, lista do dia, meta do aluno): V165, preferência por aluno e marcações do dia | [agua-recipientes-18-12.md](agua-recipientes-18-12.md) | branch `feat/agua-recipientes` | Em andamento | 18/12/2026 |
+| Água: meta definida pelo treinador no cadastro do aluno, sem precisar de dieta (V167; dieta > treinador > aluno) | [agua-meta-do-treinador-21-12.md](agua-meta-do-treinador-21-12.md) | branch `agua-21-12` | Em andamento | 21/12/2026 |
 | Dias de treino do aluno (18/12, pedido de aluno): o mapa anual vira calendário do mês (segunda a domingo, "‹ Dezembro 2026 ›", estados com ✓/◐, hoje, futuro, dia previsto, dia tocado com "Ver no Histórico") | [calendario-do-mes-18-12.md](calendario-do-mes-18-12.md) | branch `feat/calendario-do-mes` | Em andamento | 18/12/2026 |
 | Editor da pasta (18/12): Treino/Dieta/Mobilidade trocam sem perguntar e voltam como estavam (rascunhos só em memória), bolinha "Alterações não salvas", "Publicar alterações (N)" com seleção e resultado item a item, janela única "Sair sem salvar?" ao sair da pasta | [editor-da-pasta-18-12.md](editor-da-pasta-18-12.md) | branch `feat/editor-da-pasta` | Em PR | 18/12/2026 |
 | Substitutos do item da dieta (18/12): bloco em colunas alinhadas "Substitutos · N de 6", arrastar para reordenar, remover com Desfazer, aviso de parecido; "Adicionar substituto" com seleção múltipla na mesma folha do Trocar | [substitutos-multiselect-18-12.md](substitutos-multiselect-18-12.md) | branch `feat/substitutos-multiselect` | Em andamento | 18/12/2026 |

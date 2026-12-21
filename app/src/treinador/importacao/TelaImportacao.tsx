@@ -55,6 +55,7 @@ import { useCarregar } from '../../ui/useCarregar';
 import { baixarCsv } from '../financeiro/baixarCsv';
 import { TelaDoEditor } from '../plano/TelaDoEditor';
 import { deixarArquivoEmEspera, formulario, type ArquivoEscolhido } from './formularioDaImportacao';
+import { resumoDoResultado } from './resumoDoResultado';
 import { DetalheDaPlanilha } from './planilhaCompleta/NoHistorico';
 
 const SITUACAO: Record<string, { texto: string; tipo: TipoSelo }> = {
@@ -221,10 +222,11 @@ function ResultadoDaImportacao({ dados }: { dados: DetalheDeImportacao }) {
   };
   return (
     <>
+      {/* A frase do que aconteceu vem primeiro (A4 de 21/12); os cartões detalham, com o zero apagado. */}
+      <Texto variante="bloco" testID="resumo-do-resultado">{dados.destino === 'cobrancas' ? textoDoResultadoDeCobrancas(dados) : resumoDoResultado(dados.destino, dados)}</Texto>
       <Texto variante="suave">{`${rotuloDoDestino(dados.destino)} · ${dataHoraParaTela(dados.criadoEm)} · arquivo ${dados.nomeArquivo}`}</Texto>
       {dados.destino === 'cobrancas' ? (
         <>
-          <Texto>{textoDoResultadoDeCobrancas(dados)}</Texto>
           <Numeros itens={[
             { rotulo: 'Cobranças criadas', valor: dados.novos },
             { rotulo: 'Já importadas antes (ficaram como estavam)', valor: dados.ignorados },
@@ -294,7 +296,8 @@ function FolhaDetalhe({ id, destino, aoFechar }: { id: string; destino: string; 
 /**
  * Números lado a lado (quebram linha no celular), como o resumo da validação. Neutros (`ui/indicador`): só o "com erro"
  * acima de zero é pintado de `perigo` (cartão de indicador pintado, 23/11, `ui/superficiePintada`; fora do
- * `CartaoDeIndicador` porque o número vem antes do rótulo, como no resumo da validação); zero fica em `textoSuave`.
+ * `CartaoDeIndicador` porque o número vem antes do rótulo, como no resumo da validação); zero fica em `textoSuave`, num
+ * cartão sem fundo (21/12).
  * Nunca verde: o número não é selo de sucesso.
  */
 export function Numeros({ itens }: { itens: { rotulo: string; valor: number; tipo?: 'perigo' }[] }) {
@@ -304,7 +307,8 @@ export function Numeros({ itens }: { itens: { rotulo: string; valor: number; tip
       {itens.map((i) => {
         const p = i.tipo === 'perigo' && i.valor > 0 ? superficiePintada(cores.perigo, cores.superficie2, variante, cores) : null;
         return (
-          <View key={i.rotulo} style={[estilos.numero, { borderColor: p?.borda ?? cores.divisor }, p ? fundoPintado(p) : { backgroundColor: cores.superficie2 }]}
+          // O zero não aconteceu: cartão sem fundo, só o contorno, e o número em `textoSuave` (o que aconteceu fica à frente).
+          <View key={i.rotulo} style={[estilos.numero, { borderColor: p?.borda ?? cores.divisor }, p ? fundoPintado(p) : { backgroundColor: i.valor === 0 ? 'transparent' : cores.superficie2 }]}
             accessible accessibilityLabel={`${i.rotulo}: ${i.valor}`}>
             <Texto variante="destaque" numerico cor={p?.texto ?? corDoNumero(cores, i.valor === 0 ? 'zero' : 'geral')}>{i.valor}</Texto>
             <Texto variante="suave">{i.rotulo}</Texto>

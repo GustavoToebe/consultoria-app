@@ -769,7 +769,7 @@ describe('A8/A9 · o cartão da série diz o que é meta, o que é hoje e de ond
 
     it('botões rápidos: faixa = mínimo e máximo, número fixo = um, só "até a falha" = nenhum', async () => {
       const t = await montar(treino(ws('w'), fixa('f', 8), soFalha('x')));
-      const chipsDa = (n: number) => t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.endsWith(`na série ${n}`) && typeof x.props.onPress === 'function').map((x) => x.props.accessibilityLabel);
+      const chipsDa = (n: number) => t.arvore.root.findAll((x) => typeof x.props.accessibilityLabel === 'string' && x.props.accessibilityLabel.startsWith('Preencher') && x.props.accessibilityLabel.endsWith(`na série ${n}`) && typeof x.props.onPress === 'function').map((x) => x.props.accessibilityLabel);
       expect(porRotulo(t, 'Preencher 3 repetições na série 1')).toHaveLength(1);
       expect(porRotulo(t, 'Preencher 6 repetições na série 1')).toHaveLength(1);
       // Cada série mostra os chips só aberta: abre a 2 e depois a 3 antes de contar (fechada, a ausência não provaria nada).

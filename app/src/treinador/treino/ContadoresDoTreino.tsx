@@ -2,13 +2,15 @@ import { CalendarDays, ChevronRight, CircleCheck, Dumbbell, HeartPulse, Layers, 
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import type { ConteudoTreino, Problema } from '../../api/tipos';
+import type { Configuracao, ConteudoTreino, Problema } from '../../api/tipos';
 import { totaisSemTrabalho } from '../../dominio/abasDasSessoes';
 import { contarPlano, textoDosTotaisDaSessao, textoDosTotaisDoPlano } from '../../dominio/contagemDoTreino';
-import { COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
+import { corDoTipoDeSerie, COR_DO_WORKING_SET } from '../../dominio/corDaSerie';
 import { primeiraPendencia, type PrimeiraPendencia } from '../../dominio/editorDeTreino';
+import { tipoPorCodigo } from '../../dominio/metodologia';
 import type { ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { pontosDoPlano, resumoDasPendencias, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
+import type { Preferencias } from '../../dominio/preferencias';
 import { uidsDoPrimeiroProblema } from '../../dominio/problemasDoPlano';
 import { textoDoSeloDeCardio, type CardioDoResumo } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
@@ -175,20 +177,31 @@ function contagensDoPlano(conteudo: ConteudoTreino): Contagem[] {
 
 /**
  * "6 exercícios · 25 séries · 9 de trabalho" em selos (11/12), no cabeçalho e no Resumo da sessão: exercícios e séries com
- * o ícone e a cor das Sessões, e o "de trabalho" na cor do Working set. O texto é o de `textoDosTotaisDaSessao`
+ * o ícone e a cor das Sessões, e o "de trabalho" na cor do Working set: a do treinador (`config`) e, no modo daltônico, a da
+ * paleta distinguível, a mesma do ladrilho "WS" do Resumo (`ui/useCorDosTipos.doResumo`; também no modo "Cor de ação",
+ * porque é a cor do tipo, não da série). O texto é o de `textoDosTotaisDaSessao`
  * (`totaisSemTrabalho` na sessão toda simples, que não tem o "de trabalho"). Com `cardio` (11/12, `resumoDoTreino`), o selo
  * "Cardio N min" no fim, só quando há cardio com tempo: é ele que o cabeçalho da sessão e a linha da semana mostram.
  */
-export function contagensDaSessao(r: TotaisDaSessao, semTrabalho = false): Contagem[] {
+export function contagensDaSessao(
+  r: TotaisDaSessao,
+  semTrabalho = false,
+  config?: Configuracao | null,
+  preferencias?: Pick<Preferencias, 'modoDaltonico'>,
+): Contagem[] {
   const cardio = r.cardio ? textoDoSeloDeCardio(r.cardio) : null;
   const [exercicios, series, trabalho] = (semTrabalho ? totaisSemTrabalho(r) : textoDosTotaisDaSessao(r)).split(' · ');
   return [
     { texto: exercicios, Icone: Dumbbell, cor: 'CIANO' },
     { texto: series, Icone: Layers, cor: 'VIOLETA' },
-    ...(trabalho ? [{ texto: trabalho, Icone: Target, cor: COR_DO_WORKING_SET, dica: 'Séries de trabalho (Working set)' }] : []),
+    ...(trabalho ? [{ texto: trabalho, Icone: Target, cor: corDoWorkingSet(config, preferencias), dica: 'Séries de trabalho (Working set)' }] : []),
     // Magenta: a única cor de identificação que os outros selos da linha não usam.
     ...(cardio ? [{ texto: cardio, Icone: HeartPulse, cor: 'MAGENTA' as const }] : []),
   ];
+}
+
+function corDoWorkingSet(config: Configuracao | null | undefined, preferencias?: Pick<Preferencias, 'modoDaltonico'>) {
+  return corDoTipoDeSerie('WORKING', null, tipoPorCodigo(config, 'WORKING')?.cor, { modoDaltonico: preferencias?.modoDaltonico }) ?? COR_DO_WORKING_SET;
 }
 
 /** O que os selos da sessão (e da semana) leem: os totais e, quando quem chama tem, o tempo de cardio. */

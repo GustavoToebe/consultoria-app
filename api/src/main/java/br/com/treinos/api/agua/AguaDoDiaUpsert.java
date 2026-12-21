@@ -91,9 +91,10 @@ class AguaDoDiaUpsert {
         return mapa;
     }
 
-    /** Anonimização e "Excluir minha conta": a água e a preferência são dado de dieta e saem inteiras. */
+    /** Anonimização e "Excluir minha conta": a água, a preferência e a meta do treinador são dado de dieta e saem inteiras. */
     void apagarDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from agua_do_dia where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
         jdbc.update("delete from preferencia_de_agua where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from meta_de_agua_do_aluno where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 }

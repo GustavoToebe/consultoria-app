@@ -133,7 +133,7 @@ public class CobrancaService {
         var situacoes = filtraSituacoes ? gravadas : java.util.Set.of(CobrancaAluno.Situacao.ABERTA);
         String textoForma = forma == null ? "" : forma.name();
         boolean busca = f.busca() != null && !f.busca().isBlank();
-        String nome = Buscas.padrao(f.busca());
+        String nome = Buscas.padraoSemAcento(f.busca());
         // Emissão: dias de Brasília sobre o instante de criação; as pontas ficam dentro de 1900..2999 (o Instant não estoura).
         Instant emissaoDe = naFaixa(f.emissaoDe(), PRIMEIRO_DIA).atStartOfDay(Fuso.BRASILIA).toInstant();
         Instant emissaoAte = naFaixa(f.emissaoAte(), ULTIMO_DIA).plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant();

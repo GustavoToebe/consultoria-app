@@ -1,0 +1,117 @@
+package br.com.treinos.api.exames;
+
+import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
+import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Leitor do laudo contra um servidor de mentira do JDK: nenhuma chamada real, só valores fictícios. */
+class LeitorDeExameIaTest {
+
+    private static final String RESPOSTA_DA_IA = """
+            {"dataColeta":"2026-03-10","laboratorio":"Laboratorio Ficticio","marcadores":[
+              {"nome":"Glicose","valor":"92","unidade":"mg/dL","faixaDoLaudo":"70 a 99","foraDaFaixaNoLaudo":false},
+              {"nome":"Colesterol total","valor":"215","unidade":"mg/dL","faixaDoLaudo":"ate 190","foraDaFaixaNoLaudo":true},
+              {"nome":"","valor":"1"},
+              {"nome":"Sem valor","valor":null}]}""";
+
+    private final JsonMapper json = JsonMapper.builder().build();
+    private final AtomicReference<String> corpoRecebido = new AtomicReference<>();
+    private HttpServer servidor;
+    private volatile int status = 200;
+    private volatile String texto = RESPOSTA_DA_IA;
+
+    @BeforeEach
+    void subir() throws IOException {
+        servidor = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        servidor.createContext("/v1/messages", troca -> {
+            corpoRecebido.set(new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String corpo = status == 200
+                    ? json.writeValueAsString(java.util.Map.of("content", java.util.List.of(java.util.Map.of("type", "text", "text", texto))))
+                    : "{}";
+            byte[] bytes = corpo.getBytes(StandardCharsets.UTF_8);
+            troca.sendResponseHeaders(status, bytes.length);
+            try (OutputStream saida = troca.getResponseBody()) {
+                saida.write(bytes);
+            }
+        });
+        servidor.start();
+    }
+
+    @AfterEach
+    void descer() {
+        servidor.stop(0);
+    }
+
+    private LeitorDeExameIa leitor(boolean ligado) {
+        ConfiguracaoIaImportacao c = new ConfiguracaoIaImportacao();
+        c.setProvedor("claude");
+        c.setClaudeApiKey("chave-ficticia-claude");
+        c.setEnviarDadosAoProvedor(ligado);
+        c.setEnviarArquivoAoProvedor(ligado);
+        LeitorDeExameIa l = new LeitorDeExameIa(c, json);
+        l.endereco = URI.create("http://127.0.0.1:" + servidor.getAddress().getPort() + "/v1/messages");
+        return l;
+    }
+
+    @Test
+    void leOLaudoELimpaAProposta() {
+        LeituraProposta p = leitor(true).ler("%PDF-1.7 ficticio".getBytes(StandardCharsets.UTF_8), "PDF");
+
+        assertThat(p.dataColeta()).isEqualTo(LocalDate.of(2026, 3, 10));
+        assertThat(p.laboratorio()).isEqualTo("Laboratorio Ficticio");
+        // Linha sem nome e linha sem valor ficam de fora.
+        assertThat(p.marcadores()).hasSize(2);
+        assertThat(p.marcadores().get(0).foraDaFaixaNoLaudo()).isFalse();
+        assertThat(p.marcadores().get(1).foraDaFaixaNoLaudo()).isTrue();
+        JsonNode enviado = json.readTree(corpoRecebido.get());
+        assertThat(enviado.path("messages").get(0).path("content").get(0).path("type").asText()).isEqualTo("document");
+        assertThat(enviado.path("system").asText()).contains("Nunca interprete");
+    }
+
+    @Test
+    void jpegVaiComoImagem() {
+        leitor(true).ler(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1, 2}, "JPEG");
+
+        assertThat(json.readTree(corpoRecebido.get()).path("messages").get(0).path("content").get(0).path("type").asText())
+                .isEqualTo("image");
+    }
+
+    @Test
+    void semAsChavesNadaSaiDoServidor() {
+        LeitorDeExameIa desligado = leitor(false);
+
+        assertThat(desligado.disponivel()).isFalse();
+        assertThatThrownBy(() -> desligado.ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+        assertThat(corpoRecebido.get()).isNull();
+    }
+
+    @Test
+    void falhaDoProvedorViraErroSemVazarOConteudo() {
+        status = 500;
+
+        assertThatThrownBy(() -> leitor(true).ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+    }
+
+    @Test
+    void respostaSemJsonEhFalha() {
+        texto = "nao consegui ler";
+
+        assertThatThrownBy(() -> leitor(true).ler(new byte[] {1}, "PDF")).isInstanceOf(ExameException.class);
+    }
+}

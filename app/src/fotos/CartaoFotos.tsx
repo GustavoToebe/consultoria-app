@@ -4,10 +4,12 @@ import { useState } from 'react';
 import {
   baixarFotoDaAnamnese,
   baixarFotoDoAluno,
+  baixarFotoAntiga,
   baixarFotoDoTreinador,
   fotosDoAluno,
   gerarComparacao,
   linhaDoTempoDeFotos,
+  removerFotoAntiga,
 } from '../api/rotas';
 import type { FotoDaLinha } from '../api/tipos';
 import {
@@ -38,10 +40,13 @@ import { Botao } from '../ui/Botao';
 import { Cartao } from '../ui/Cartao';
 import { Esqueleto } from '../ui/Esqueleto';
 import { MensagemErro } from '../ui/Estados';
+import { PainelConfirmacao } from '../ui/PainelConfirmacao';
+import { useAviso } from '../ui/Aviso';
 import { ImagemProtegida } from '../ui/ImagemProtegida';
 import { LinhaDeAcoes } from '../ui/LinhaDeAcoes';
 import { Texto } from '../ui/Texto';
 import { textoDoErro } from '../ui/erros';
+import { FolhaFotosAntigas } from './FolhaFotosAntigas';
 import { FolhaGerar } from './FolhaGerar';
 import type { EstadoDaFoto } from './QuadroAjustavel';
 import { VisualizadorDeFotos } from './VisualizadorDeFotos';
@@ -58,13 +63,20 @@ const PROPORCAO_DA_FOTO = 3 / 4;
  * No Histórico do aluno é o mesmo cartão, sem "Gerar imagem". `style` vai ao `Cartao` (o Corpo do Histórico o estica até a
  * altura do Peso, ao lado).
  */
-export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style }: {
+export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style, podeAdicionarAntigas = false }: {
   alunoId?: string;
   autorizadoEm?: string | null;
   aoRecarregar?: () => void;
   style?: StyleProp<ViewStyle>;
+  /** Equipe com `FOTO_HISTORICA_ALTERAR`: "Adicionar fotos antigas" e "Remover" nas que a equipe adicionou. Só na ficha do aluno. */
+  podeAdicionarAntigas?: boolean;
 }) {
   const doAluno = !alunoId;
+  const { avisar } = useAviso();
+  const [adicionando, setAdicionando] = useState(false);
+  const [removendo, setRemovendo] = useState<FotoDaLinha | null>(null);
+  const [apagando, setApagando] = useState(false);
+  const permiteAntigas = podeAdicionarAntigas && !!alunoId;
   const { dados, erro, carregando, recarregar } = useCarregarDaFicha(
     doAluno ? 'fotos:aluno' : `fotos:${alunoId}`,
     () => (doAluno ? linhaDoTempoDeFotos() : fotosDoAluno(alunoId)),
@@ -72,15 +84,29 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style }: {
   );
   const baixar = (foto: FotoDaLinha) => {
     if (doAluno) return baixarFotoDoAluno(foto.fotoId);
+    if (foto.origem === 'HISTORICO') return baixarFotoAntiga(alunoId, foto.fotoId);
     return foto.origem === 'ANAMNESE'
       ? baixarFotoDaAnamnese(foto.origemId, foto.fotoId)
       : baixarFotoDoTreinador(foto.origemId, foto.fotoId);
   };
+  const remover = () => {
+    if (!removendo || !alunoId || apagando) return;
+    setApagando(true);
+    removerFotoAntiga(alunoId, removendo.fotoId).then(
+      () => { setApagando(false); setRemovendo(null); avisar('Foto removida.', 'sucesso'); recarregar(); aoRecarregar?.(); },
+      (e: unknown) => { setApagando(false); setRemovendo(null); avisar(textoDoErro(e), 'perigo'); },
+    );
+  };
   return (
-    <Cartao style={style} titulo="Fotos" periodo={dados ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined} descricao="Fotos enviadas na anamnese e nas atualizações.">
+    <Cartao style={style} titulo="Fotos" periodo={dados ? periodoDesdeOPrimeiro(dados.map((f) => f.data)) : undefined} descricao="Fotos enviadas na anamnese e nas atualizações, e as fotos antigas que a equipe adicionou.">
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar} /> : null}
       {!dados && carregando ? <Esqueleto /> : null}
       {dados && dados.length === 0 ? <Texto variante="suave">Nenhuma foto enviada ainda.</Texto> : null}
+      {permiteAntigas ? (
+        <LinhaDeAcoes>
+          <Botao rotulo="Adicionar fotos antigas" tipo="secundario" aoTocar={() => setAdicionando(true)} />
+        </LinhaDeAcoes>
+      ) : null}
       {dados && dados.length > 0 ? (
         <Corpo
           fotos={dados}
@@ -88,14 +114,23 @@ export function CartaoFotos({ alunoId, autorizadoEm, aoRecarregar, style }: {
           gerar={alunoId ? (pedido) => gerarComparacao(alunoId, pedido) : undefined}
           autorizadoEm={autorizadoEm ?? null}
           aoRecarregar={aoRecarregar}
+          aoRemover={permiteAntigas ? setRemovendo : undefined}
         />
       ) : null}
+      {adicionando && alunoId ? (
+        <FolhaFotosAntigas alunoId={alunoId} aoFechar={() => setAdicionando(false)} aoEnviar={() => { recarregar(); aoRecarregar?.(); }} />
+      ) : null}
+      <PainelConfirmacao visivel={!!removendo} perigo titulo="Remover esta foto antiga?"
+        mensagem="A foto sai da linha do tempo e da comparação do aluno e não dá para desfazer. As fotos que ele mesmo enviou não mudam."
+        rotuloConfirmar="Remover foto" carregando={apagando} aoConfirmar={remover} aoCancelar={() => setRemovendo(null)} />
     </Cartao>
   );
 }
 
-function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar }: {
+function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar, aoRemover }: {
   fotos: FotoDaLinha[];
+  /** Só com permissão: "Remover" aparece nas fotos antigas (origem `HISTORICO`). */
+  aoRemover?: (foto: FotoDaLinha) => void;
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   gerar?: (pedido: PedidoDeComparacao) => Promise<Blob>;
   autorizadoEm: string | null;
@@ -152,7 +187,7 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar }: {
         ativa={visao}
         aoMudar={setVisao}
       />
-      {visao === 'lista' ? <Lista fotos={fotos} baixar={baixar} aoAbrir={setAmpliada} /> : null}
+      {visao === 'lista' ? <Lista fotos={fotos} baixar={baixar} aoAbrir={setAmpliada} aoRemover={aoRemover} /> : null}
       {visao === 'comparar' && grupo ? (
         <View style={estilos.corpo}>
           <View style={estilos.chips} accessibilityRole="radiogroup">
@@ -245,10 +280,11 @@ function Corpo({ fotos, baixar, gerar, autorizadoEm, aoRecarregar }: {
  * Um grupo por envio, do mais recente ao mais antigo, com "11/11/2026 · Atualização · 90 kg" (`dominio/gradeDeFotos`), e as
  * miniaturas em grade na largura do cartão (perto de 120 px, a linha fecha sem sobra); tocar abre o visualizador.
  */
-function Lista({ fotos, baixar, aoAbrir }: {
+function Lista({ fotos, baixar, aoAbrir, aoRemover }: {
   fotos: FotoDaLinha[];
   baixar: (foto: FotoDaLinha) => Promise<Blob>;
   aoAbrir: (foto: FotoDaLinha) => void;
+  aoRemover?: (foto: FotoDaLinha) => void;
 }) {
   const [largura, setLargura] = useState(0);
   const grade = gradeDasMiniaturas(largura, ESPACO_ENTRE_FOTOS);
@@ -259,12 +295,17 @@ function Lista({ fotos, baixar, aoAbrir }: {
           <Texto numerico>{envio.rotulo}</Texto>
           <View style={estilos.grade}>
             {envio.fotos.map((foto) => (
-              // Botão próprio: o `imagebutton` da `ImagemProtegida` não vira papel nenhum na web.
-              <Pressable key={foto.fotoId} accessibilityRole="button" accessibilityLabel={`Abrir foto: ${foto.posicao || 'Foto'}, ${dataParaTela(foto.data)}`}
-                onPress={() => aoAbrir(foto)} style={estilos.miniatura}>
-                <ImagemProtegida chave={`lista:${foto.fotoId}`} carregar={() => baixar(foto)} descricao={foto.posicao}
-                  tamanho={grade.tamanho} altura={Math.round(grade.tamanho / PROPORCAO_DA_FOTO)} dentroDeBotao />
-              </Pressable>
+              <View key={foto.fotoId} style={[estilos.miniatura, { width: grade.tamanho }]}>
+                {/* Botão próprio: o `imagebutton` da `ImagemProtegida` não vira papel nenhum na web. */}
+                <Pressable accessibilityRole="button" accessibilityLabel={`Abrir foto: ${foto.posicao || 'Foto'}, ${dataParaTela(foto.data)}`}
+                  onPress={() => aoAbrir(foto)} style={estilos.miniatura}>
+                  <ImagemProtegida chave={`lista:${foto.fotoId}`} carregar={() => baixar(foto)} descricao={foto.posicao}
+                    tamanho={grade.tamanho} altura={Math.round(grade.tamanho / PROPORCAO_DA_FOTO)} dentroDeBotao />
+                </Pressable>
+                {aoRemover && foto.origem === 'HISTORICO' ? (
+                  <Botao rotulo="Remover" rotuloAcessivel={`Remover foto antiga: ${foto.posicao || 'Foto'}, ${dataParaTela(foto.data)}`} tipo="secundario" tamanho="pequeno" aoTocar={() => aoRemover(foto)} />
+                ) : null}
+              </View>
             ))}
           </View>
         </View>
@@ -299,5 +340,5 @@ const estilos = StyleSheet.create({
   celula: { gap: 2 },
   envio: { gap: espaco(1) },
   grade: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACO_ENTRE_FOTOS },
-  miniatura: { borderRadius: RAIO },
+  miniatura: { borderRadius: RAIO, gap: espaco(1) },
 });

@@ -3,7 +3,6 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Configuracao } from '../../api/tipos';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { colunasDe, duasColunasCom } from '../../dominio/grade';
 import { resumoDoTipo, tipoTrabalho } from '../../dominio/metodologia';
 import { useTema } from '../../tema/TemaProvider';
@@ -11,6 +10,7 @@ import { espaco, LARGURA_TEXTO_CORRIDO, RAIO } from '../../tema/tokens';
 import { Cartao } from '../../ui/Cartao';
 import { Grade } from '../../ui/Grade';
 import { Texto } from '../../ui/Texto';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 
 const VAO = espaco(2);
 /** As mesmas colunas do `CartaoMetodologia`: as três listas lado a lado com 360 px ou mais; o "Geral" em duas com 320. */
@@ -23,7 +23,7 @@ const colunasDoGeral = duasColunasCom(320, espaco(3));
  * campo, ⋯, "Adicionar" nem a troca livre do aluno (opção da consultoria que grava na hora; fica só no editor).
  */
 export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partial<Configuracao> | null }) {
-  const { identificacao } = useTema();
+  const { doTipo: corDoTipo } = useCorDosTipos();
   // Só o que veio salvo: o que falta fica "—" ou vazio, nunca a metodologia padrão no lugar.
   const tipos = c?.tipos ?? [];
   const tecnicas = c?.tecnicas ?? [];
@@ -45,9 +45,8 @@ export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partia
       <Grade colunas={colunasDasListas} gap={VAO} ultimaLinha="esticar">
         <Lista key="tipos" titulo={`Tipos de série · ${tipos.length}`} descricao="Para que cada série serve." vazio="Nenhum tipo de série.">
           {tipos.map((t) => {
-            const chave = corDoTipoDeSerie(t.codigo, t.papel);
             return <Item key={t.codigo} titulo={t.nome.trim() || t.codigo} resumo={resumoDoTipo(t, ws)} explicacao={t.explicacao}
-              style={barraDoTipo(chave ? identificacao?.[chave]?.cor ?? null : null)} />;
+              style={barraDoTipo(corDoTipo(t.codigo, t.papel, t.cor)?.cor ?? null)} />;
           })}
         </Lista>
         <Lista key="tecnicas" titulo={`Técnicas · ${tecnicas.length}`} descricao="O que o aluno lê em cada técnica." vazio="Nenhuma técnica. As séries ficam só com 'Nenhuma'.">

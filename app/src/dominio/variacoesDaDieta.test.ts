@@ -3,7 +3,7 @@ import { normalizarDieta } from './dieta';
 import { localizar, uidsComProblema } from './caminhos';
 import {
   alternarDia, criarVariacoes, DIAS_DA_SEMANA, diaDeHojeEmBrasilia, diasSemVariacao, dividirPorDia, duplicarVariacao, excluirVariacao,
-  LIMITE_DE_VARIACOES, mudarRefeicoesDaSecao, novaVariacao, numeroDaVariacaoNoDia, refeicoesDaSecao, refeicoesDoDia, renomearVariacao, ROTULO_MAXIMO,
+  LIMITE_DE_VARIACOES, moverVariacao, mudarRefeicoesDaSecao, novaVariacao, numeroDaVariacaoNoDia, refeicoesDaSecao, refeicoesDoDia, renomearVariacao, ROTULO_MAXIMO,
   secoesDaDieta, soAVariacao, textoDosDiasCurtos, totalDaSemana, usarEmTodosOsDias, variacaoAberta, variacaoDoDia, variacaoMostrada,
 } from './variacoesDaDieta';
 
@@ -284,5 +284,23 @@ describe('total da semana (12/12): a regra do Total do dia, dia a dia', () => {
     expect(total.parcial.kcal).toBe(true);
     expect(total.fibra).toBe(35);
     expect(total.fibraCompleta).toBe(false);
+  });
+});
+
+describe('moverVariacao', () => {
+  it('troca a ordem; o nome escrito fica', () => {
+    const c = moverVariacao(duas(), 0, 1);
+    expect(c.variacoes.map((v) => v.rotulo)).toEqual(['Zero carbo', 'Dia de carbo alto']);
+  });
+
+  it('o nome padrão acompanha a posição (o número do círculo)', () => {
+    const padrao: ConteudoDieta = { ...duas(), variacoes: duas().variacoes.map((v, i) => ({ ...v, rotulo: `Variação ${i + 1}` })) };
+    const c = moverVariacao(padrao, 1, 0);
+    expect(c.variacoes.map((v) => [v.uid, v.rotulo])).toEqual([['zero', 'Variação 1'], ['alto', 'Variação 2']]);
+  });
+
+  it('fora dos limites devolve o mesmo conteúdo', () => {
+    const c = duas();
+    expect(moverVariacao(c, 0, 5)).toBe(c);
   });
 });

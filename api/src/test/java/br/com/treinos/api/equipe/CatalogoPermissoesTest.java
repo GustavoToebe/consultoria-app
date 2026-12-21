@@ -15,6 +15,13 @@ class CatalogoPermissoesTest {
         assertThat(CatalogoPermissoes.validar(CatalogoPermissoes.comDependencias(Set.of("DIETA_PUBLICAR"))))
                 .containsExactlyInAnyOrder("DIETA_PUBLICAR","DIETA_ALTERAR","DIETA_LER");
     }
+    @Test void fotoHistoricaAlterarESensivelEDependeDeAtualizacaoLer() {
+        assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().equals("FOTO_HISTORICA_ALTERAR"))
+                .extracting(CatalogoPermissoes.Permissao::sensivel).containsExactly(true);
+        assertThatThrownBy(() -> CatalogoPermissoes.validar(Set.of("FOTO_HISTORICA_ALTERAR"))).isInstanceOf(BadRequestException.class);
+        assertThat(CatalogoPermissoes.validar(CatalogoPermissoes.comDependencias(Set.of("FOTO_HISTORICA_ALTERAR"))))
+                .containsExactlyInAnyOrder("FOTO_HISTORICA_ALTERAR","ATUALIZACAO_LER","ALUNO_SENSIVEL_LER","ALUNO_LER");
+    }
     @Test void questionariosAlterarExigeLerENaoSaoSensiveis() {
         assertThat(CatalogoPermissoes.CATALOGO).filteredOn(p -> p.codigo().startsWith("QUESTIONARIO_"))
                 .extracting(CatalogoPermissoes.Permissao::codigo,CatalogoPermissoes.Permissao::sensivel)

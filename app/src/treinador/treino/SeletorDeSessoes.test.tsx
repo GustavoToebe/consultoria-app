@@ -17,6 +17,13 @@ jest.mock('../../ui/FaixaDeChips', () => ({
   FaixaDeChips: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').View, null, children),
 }));
 
+let mockArrastou = false;
+jest.mock('react-native-gesture-handler', () => ({ GestureDetector: ({ children }: { children?: unknown }) => children }));
+jest.mock('../../ui/ArrasteDaLista', () => ({
+  useArrasteDaLista: ({ total }: { total: number }) => ({ ativo: total > 1, gesto: () => ({}), arrastouHaPouco: () => mockArrastou }),
+  ItemArrastavel: ({ children }: { children?: unknown }) => children,
+}));
+
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 type Raiz = import('react-test-renderer').ReactTestRenderer;
 type No = import('react-test-renderer').ReactTestInstance;
@@ -75,5 +82,14 @@ describe('SeletorDeSessoes', () => {
     expect(aoSelecionar).toHaveBeenCalledWith('qua');
     Renderer.act(() => raiz.root.findByProps({ accessibilityLabel: 'Adicionar sessão' }).props.onPress());
     expect(aoAdicionar).toHaveBeenCalled();
+  });
+
+  it('o clique que sobra de um arraste não troca de sessão', () => {
+    const aoSelecionar = jest.fn();
+    const raiz = montar({ aoSelecionar, aoMover: () => () => undefined });
+    mockArrastou = true;
+    Renderer.act(() => abas(raiz)[1].props.onPress());
+    mockArrastou = false;
+    expect(aoSelecionar).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
 package br.com.treinos.api.execucao;
 
+import br.com.treinos.api.execucao.dto.ExecucaoDtos.CargaExtra;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -41,16 +42,17 @@ class ExecucaoUpsert {
                  UUID serieUid, UUID exercicioId, boolean serieTrabalho, LocalDate data, BigDecimal carga,
                  String unidade, Integer repeticoes, boolean concluida, String observacao,
                  Instant alteradoNoAparelhoEm, boolean contaNoProgresso, String etapasJson,
-                 BigDecimal referenciaCarga, String referenciaOrigem, Integer placas, BigDecimal pesoDaPlacaKg) {
+                 BigDecimal referenciaCarga, String referenciaOrigem, Integer placas, BigDecimal pesoDaPlacaKg,
+                 CargaExtra cargaExtra) {
     }
 
-    // Placas e peso entram também no update: editar de kg para placas (ou o inverso) não pode deixar valor velho.
+    // Placas, peso e carga extra entram também no update: editar de kg para placas, ou remover o extra, não pode deixar valor velho.
     private static final String SQL = """
             insert into execucao_serie (id, consultoria_id, aluno_id, plano_versao_id, sessao_uid, exercicio_uid,
               serie_uid, exercicio_id, serie_trabalho, data, carga, unidade, repeticoes, concluida, observacao,
               alterado_no_aparelho_em, conta_no_progresso, etapas, referencia_carga, referencia_origem, placas,
-              peso_da_placa_kg)
-            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?)
+              peso_da_placa_kg, carga_base_valor, carga_base_unidade, carga_adicional_valor, carga_adicional_unidade)
+            values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, cast(? as jsonb), ?, ?, ?, ?, ?, ?, ?, ?)
             on conflict (aluno_id, plano_versao_id, serie_uid, data) do update set
               exercicio_id = excluded.exercicio_id,
               carga = excluded.carga,
@@ -65,6 +67,10 @@ class ExecucaoUpsert {
               referencia_origem = excluded.referencia_origem,
               placas = excluded.placas,
               peso_da_placa_kg = excluded.peso_da_placa_kg,
+              carga_base_valor = excluded.carga_base_valor,
+              carga_base_unidade = excluded.carga_base_unidade,
+              carga_adicional_valor = excluded.carga_adicional_valor,
+              carga_adicional_unidade = excluded.carga_adicional_unidade,
               recebido_em = now()
             where excluded.alterado_no_aparelho_em > execucao_serie.alterado_no_aparelho_em
               and execucao_serie.consultoria_id = excluded.consultoria_id
@@ -83,7 +89,11 @@ class ExecucaoUpsert {
                 l.id(), l.consultoriaId(), l.alunoId(), l.planoVersaoId(), l.sessaoUid(), l.exercicioUid(),
                 l.serieUid(), l.exercicioId(), l.serieTrabalho(), l.data(), l.carga(), l.unidade(), l.repeticoes(),
                 l.concluida(), l.observacao(), Timestamp.from(l.alteradoNoAparelhoEm()), l.contaNoProgresso(),
-                l.etapasJson(), l.referenciaCarga(), l.referenciaOrigem(), l.placas(), l.pesoDaPlacaKg());
+                l.etapasJson(), l.referenciaCarga(), l.referenciaOrigem(), l.placas(), l.pesoDaPlacaKg(),
+                l.cargaExtra() == null ? null : l.cargaExtra().base().valor(),
+                l.cargaExtra() == null ? null : l.cargaExtra().base().unidade(),
+                l.cargaExtra() == null ? null : l.cargaExtra().adicional().valor(),
+                l.cargaExtra() == null ? null : l.cargaExtra().adicional().unidade());
         return !gravados.isEmpty();
     }
 

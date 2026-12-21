@@ -118,11 +118,11 @@ describe('"Usar receita" em blocos e técnicas (D16)', () => {
     expect(secoes.flatMap((s) => s.receitas.map((r) => r.id)).sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
   });
 
-  it('a sequência traz o texto do grupo, o nome e a cor do tipo', () => {
+  it('a sequência traz o texto do grupo, o nome e o código do tipo (a cor vem do código, na tela)', () => {
     const pecas = pecasDaReceita({ series: [{ tipo: 'FEEDER', repsMin: 3, repsMax: 3 }, { tipo: 'FEEDER', repsMin: 3, repsMax: 3 }, { tipo: 'WORKING', repsMin: 4, repsMax: 6 }, { tipo: 'BACK_OFF' }] }, config);
-    expect(pecas.map((p) => [p.nomeDoTipo, p.cor])).toEqual([['FS', 'AZUL'], ['WS', 'INDIGO'], ['Back off', 'MAGENTA']]);
+    expect(pecas.map((p) => [p.nomeDoTipo, p.codigo])).toEqual([['FS', 'FEEDER'], ['WS', 'WORKING'], ['Back off', 'BACK_OFF']]);
     expect(pecas[0].texto).toMatch(/^2x3 - FS/);
-    expect(pecasDaReceita({ series: [{ tipo: 'XYZ' }] }, config)[0]).toMatchObject({ nomeDoTipo: 'XYZ', cor: null });
-    expect(pecasDaReceita({ series: [{ tipo: 'CRIADO', }] }, { ...config, tipos: [...config.tipos, { ...config.tipos[0], codigo: 'CRIADO', nome: 'Meu aquec.', papel: 'AQUECIMENTO' }] })[0].cor).toBe('CIANO');
+    expect(pecasDaReceita({ series: [{ tipo: 'XYZ' }] }, config)[0]).toMatchObject({ nomeDoTipo: 'XYZ', codigo: 'XYZ' });
+    expect(pecasDaReceita({ series: [{ tipo: null, cardio: { duracaoMin: 20, distanciaKm: null, ritmo: null, zona: null, intervalos: null } }] }, config)[0].codigo).toBeNull();
   });
 });

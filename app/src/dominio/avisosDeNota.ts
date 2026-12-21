@@ -1,6 +1,7 @@
 import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import type { SessaoConcluidaDoServidor } from '../api/tipos';
 import { comMaiuscula, dataRelativa } from './datasRelativas';
+import { dataParaTela, SEM_DADO } from './formatos';
 import type { TamanhoDoBloco } from './painelBlocos';
 
 /**
@@ -23,9 +24,9 @@ export const EXERCICIO_SEM_NOME = 'Exercício fora do plano';
 export const TREINO_NAO_ENCONTRADO = 'Esse treino ainda não foi salvo pelo aluno. A nota aparece aqui até ele salvar.';
 export const NOTAS_NAO_CARREGARAM = 'As notas para ver não carregaram.';
 
-/** Do mais novo ao mais antigo (`criadoEm`); empate pelo id, para a ordem não depender da resposta. */
+/** Do mais novo ao mais antigo pelo instante real de `criadoEm` (não pelo texto ISO, que muda com o fuso); empate pelo id. */
 export function ordenarAvisos(avisos: readonly AvisoDeNotaNoTreino[]): AvisoDeNotaNoTreino[] {
-  return [...avisos].sort((a, b) => (a.criadoEm === b.criadoEm ? a.id.localeCompare(b.id) : a.criadoEm < b.criadoEm ? 1 : -1));
+  return [...avisos].sort((a, b) => Date.parse(b.criadoEm) - Date.parse(a.criadoEm) || a.id.localeCompare(b.id));
 }
 
 /** As notas para ver: sem "Visto", na ordem de {@link ordenarAvisos}. */
@@ -61,15 +62,67 @@ export function trechoCurto(texto: string | null | undefined, maximo = TAMANHO_D
   return `${(espaco >= (maximo * 2) / 3 ? corte.slice(0, espaco) : corte).replace(/[\s.,;:!?…-]+$/, '')}…`;
 }
 
+/**
+ * Palavras que fazem a nota ganhar o selo "Dor" e subir para "Precisa de atenção" (Gustavo, 21/12). Sem acento e em minúsculas: a nota
+ * é normalizada antes da busca (sem diferenciar maiúsculas nem acento) e cada palavra vale inteira ("melhor" não casa "dor"). É o
+ * único lugar para ajustar a lista. Sem IA: só estas palavras.
+ */
+export const PALAVRAS_DE_DOR = [
+  'dor', 'dores', 'doendo', 'doeu', 'lesao', 'lesoes', 'machuquei', 'incomodo', 'incomodando', 'formigamento', 'travou', 'estalo', 'estalou',
+] as const;
+
+const semAcento = (texto: string) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const REGEX_DE_DOR = new RegExp(`(?<![a-z])(?:${PALAVRAS_DE_DOR.join('|')})(?![a-z])`);
+
+// shortcut: não entende negação ("sem dor" também marca), troque por revisão do treinador se incomodar.
+/** A nota menciona dor ou lesão (uma das {@link PALAVRAS_DE_DOR}, palavra inteira). Texto vazio ou nulo: não. */
+export const mencionaDor = (texto: string | null | undefined): boolean => !!texto && REGEX_DE_DOR.test(semAcento(texto));
+
+/** Dia de Brasília (UTC−3 fixo, como o resto do app) e hora "HH:mm" de um instante ISO; nulo se o instante não vale. */
+function diaEHoraEmBrasilia(instante: string): { dia: string; hora: string } | null {
+  const ms = Date.parse(instante);
+  if (Number.isNaN(ms)) return null;
+  const iso = new Date(ms - 3 * 3600 * 1000).toISOString();
+  return { dia: iso.slice(0, 10), hora: iso.slice(11, 16) };
+}
+
+/**
+ * Quando a nota chegou: "Hoje · 14:32", "Ontem · 09:10", depois "Há 3 dias" e, passando de uma semana, "17/11"; `completo` é a dica
+ * ("18/10/2026 às 14:32"). `hoje` é o dia de Brasília (`hojeEmBrasilia`). Instante inválido: "—".
+ */
+export function quandoDaNota(criadoEm: string, hoje: string): { curto: string; completo: string; dia: string } {
+  const p = diaEHoraEmBrasilia(criadoEm);
+  if (!p) return { curto: SEM_DADO, completo: SEM_DADO, dia: '' };
+  const relativo = comMaiuscula(dataRelativa(p.dia, hoje));
+  const comHora = relativo === 'Hoje' || relativo === 'Ontem';
+  return { curto: comHora ? `${relativo} · ${p.hora}` : relativo, completo: `${dataParaTela(p.dia)} às ${p.hora}`, dia: p.dia };
+}
+
+/** "Vista por Saraiva · hoje 15:02" (o histórico das vistas). Sem nome (quem viu saiu da equipe): "Vista · hoje 15:02". */
+export function rotuloDaVista(nome: string | null, vistoEm: string, hoje: string): string {
+  const q = quandoDaNota(vistoEm, hoje);
+  const quando = q.curto.replace(' · ', ' ');
+  return `${nome ? `Vista por ${nome}` : 'Vista'} · ${quando.charAt(0).toLowerCase()}${quando.slice(1)}`;
+}
+
 export interface LinhaDaNota {
   chave: string;
   alunoId: string;
   alunoNome: string;
   exercicio: string;
-  /** Nulo: sem texto (ou sem `ALUNO_SENSIVEL_LER`, que o bloco nem mostra). */
+  /** Nota inteira (o modal quebra em várias linhas); nulo = sem texto (ou sem `ALUNO_SENSIVEL_LER`, que o bloco nem mostra). */
+  texto: string | null;
+  /** Começo da nota, em até duas linhas no cartão do painel (a API já manda cortado; sem `texto`, este vale). */
   trecho: string | null;
-  /** "Hoje", "Ontem", "Há 3 dias", "17/11": o dia do treino. */
+  /** "Hoje · 14:32", "Ontem · 09:10", "Há 3 dias", "17/11": quando a nota chegou. */
   quando: string;
+  /** Dica da data: "18/10/2026 às 14:32". */
+  quandoCompleto: string;
+  /** Menciona dor ou lesão ({@link PALAVRAS_DE_DOR}). */
+  dor: boolean;
+  /** Quem marcou como vista, se já foi (a equipe toda vê). */
+  vistaPor: string | null;
+  vistoEm: string | null;
   /** Nome da linha para o leitor de tela, com o que o toque faz. */
   falado: string;
 }
@@ -78,12 +131,71 @@ export interface LinhaDaNota {
 export function linhaDaNota(a: AvisoDeNotaNoTreino, hoje: string): LinhaDaNota {
   const exercicio = a.exercicioNome?.trim() || EXERCICIO_SEM_NOME;
   const trecho = trechoCurto(a.trecho);
-  const quando = comMaiuscula(dataRelativa(a.data, hoje));
+  const texto = a.texto?.trim() || null;
+  const q = quandoDaNota(a.criadoEm, hoje);
+  const dia = comMaiuscula(dataRelativa(q.dia, hoje)).toLowerCase();
   return {
-    chave: a.id, alunoId: a.alunoId, alunoNome: a.alunoNome, exercicio, trecho, quando,
-    falado: `${a.alunoNome}, ${exercicio}, ${quando.toLowerCase()}${trecho ? `: ${trecho}` : ''}. Ver treino`,
+    chave: a.id, alunoId: a.alunoId, alunoNome: a.alunoNome, exercicio, texto, trecho: trecho ?? (texto ? trechoCurto(texto) : null),
+    quando: q.curto, quandoCompleto: q.completo, dor: mencionaDor(texto ?? a.trecho), vistaPor: a.vistoPorNome, vistoEm: a.vistoEm,
+    falado: `${a.alunoNome}, ${exercicio}, ${dia}${trecho ? `: ${trecho}` : ''}. Ver treino`,
   };
 }
+
+/** Notas do mesmo aluno no mesmo dia (de Brasília): uma linha só, com as notas dentro (da mais nova à mais antiga). */
+export interface GrupoDeNotas {
+  chave: string;
+  alunoId: string;
+  alunoNome: string;
+  /** "Hoje · 14:32" da nota mais nova do grupo. */
+  quando: string;
+  quandoCompleto: string;
+  /** Alguma nota do grupo menciona dor. */
+  dor: boolean;
+  notas: LinhaDaNota[];
+}
+
+export interface SecaoDeNotas {
+  chave: 'atencao' | 'outras';
+  titulo: string;
+  grupos: GrupoDeNotas[];
+}
+
+export const TITULO_PRECISA_DE_ATENCAO = 'Precisa de atenção';
+export const TITULO_OUTRAS_NOTAS = 'Outras notas';
+
+/**
+ * As notas para ver, agrupadas por aluno e dia e separadas em "Precisa de atenção" (o grupo tem alguma nota com dor) e "Outras
+ * notas"; em cada seção, o grupo mais recente primeiro. Seção vazia não entra. Só as sem "Visto" ({@link notasParaVer}).
+ */
+export function secoesDasNotas(avisos: readonly AvisoDeNotaNoTreino[], hoje: string): SecaoDeNotas[] {
+  const grupos = new Map<string, GrupoDeNotas>();
+  // Já na ordem do mais novo ao mais antigo: o primeiro de cada grupo é o mais novo, e a ordem dos grupos acompanha.
+  for (const a of notasParaVer(avisos)) {
+    const linha = linhaDaNota(a, hoje);
+    const dia = quandoDaNota(a.criadoEm, hoje).dia;
+    const chave = `${a.alunoId}|${dia}`;
+    const g = grupos.get(chave);
+    if (g) {
+      g.notas.push(linha);
+      g.dor = g.dor || linha.dor;
+    } else grupos.set(chave, { chave, alunoId: a.alunoId, alunoNome: a.alunoNome, quando: linha.quando, quandoCompleto: linha.quandoCompleto, dor: linha.dor, notas: [linha] });
+  }
+  const todos = [...grupos.values()];
+  const atencao = todos.filter((g) => g.dor);
+  const outras = todos.filter((g) => !g.dor);
+  return [
+    ...(atencao.length ? [{ chave: 'atencao' as const, titulo: TITULO_PRECISA_DE_ATENCAO, grupos: atencao }] : []),
+    ...(outras.length ? [{ chave: 'outras' as const, titulo: TITULO_OUTRAS_NOTAS, grupos: outras }] : []),
+  ];
+}
+
+/** Os grupos na ordem das seções (dor primeiro), sem os títulos: o cartão do painel. */
+export const gruposParaVer = (avisos: readonly AvisoDeNotaNoTreino[], hoje: string): GrupoDeNotas[] =>
+  secoesDasNotas(avisos, hoje).flatMap((s) => s.grupos);
+
+/** Os avisos já vistos, do visto mais recente ao mais antigo (o histórico "Vista por ..."). */
+export const notasVistas = (avisos: readonly AvisoDeNotaNoTreino[]): AvisoDeNotaNoTreino[] =>
+  avisos.filter((a) => !!a.vistoEm).sort((a, b) => Date.parse(b.vistoEm!) - Date.parse(a.vistoEm!) || a.id.localeCompare(b.id));
 
 /** Linhas que cabem no bloco: Pequeno 3, Médio 5, Grande 10 (as mesmas dos Aniversários). */
 export const limiteDeNotasNoBloco = (tamanho: TamanhoDoBloco): 3 | 5 | 10 => (tamanho === 1 ? 3 : tamanho === 2 ? 5 : 10);

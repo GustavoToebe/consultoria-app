@@ -73,6 +73,7 @@ interface ValorTema {
   /**
    * Cores de identificação (tipo de série, divisão, refeição) no tema em uso: a chave vem de `dominio/corDaSerie`
    * (`corDoTipoDeSerie`, `corDaDivisao`, `corDaRefeicao`); `cor` para texto, ícone e barra, `fundo` para o selo.
+   * A cor HEX que o treinador escolhe para um tipo não passa daqui: `ui/CamadaDaSerie.useCorDaSerie` a deriva para o tema.
    * Nunca dizem status e nunca vêm sem o texto do selo. `AGUA` (27/11) é a categoria da água (`PALETA_DA_AGUA`), fora da
    * lista das cinco (não é cor de tag, série nem refeição).
    */
@@ -193,7 +194,8 @@ export function TemaProvider({ children }: { children: ReactNode }) {
       preferenciasLidas,
       fatorTexto: fatorDoTexto(preferencias.tamanhoTexto),
       escolherPreferencia: gravar,
-      restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO }),
+      // A academia e o tipo de equipamento são cadastro do aluno, não aparência: "Restaurar padrão" não os apaga.
+      restaurarPadrao: () => gravar({ ...PREFERENCIAS_PADRAO, academia: preferencias.academia, tipoDeEquipamentoPorExercicio: preferencias.tipoDeEquipamentoPorExercicio }),
     };
   }, [preferencias, preferenciasLidas, sessao.marca, esquemaDoAparelho, gravar]);
 

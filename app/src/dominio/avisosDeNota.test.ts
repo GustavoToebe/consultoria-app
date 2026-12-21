@@ -1,7 +1,7 @@
 import type { AvisoDeNotaNoTreino } from '../api/avisosDeNota';
 import {
-  contagemDasNotas, EXERCICIO_SEM_NOME, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS, limiteDeNotasNoBloco, linhaDaNota, notasParaVer, ordenarAvisos, sessaoDaNota,
-  TAMANHO_DO_TRECHO, trechoCurto, VAZIO_DAS_NOTAS,
+  contagemDasNotas, EXERCICIO_SEM_NOME, gruposParaVer, temMaisNotas, textoDaContagem, LIMITE_DOS_AVISOS, limiteDeNotasNoBloco, linhaDaNota, mencionaDor,
+  notasParaVer, notasVistas, ordenarAvisos, quandoDaNota, rotuloDaVista, secoesDasNotas, sessaoDaNota, TAMANHO_DO_TRECHO, trechoCurto, VAZIO_DAS_NOTAS,
 } from './avisosDeNota';
 
 const HOJE = '2026-11-30';
@@ -9,13 +9,13 @@ const HOJE = '2026-11-30';
 function aviso(id: string, alunoNome: string, data: string, criadoEm: string, extra: Partial<AvisoDeNotaNoTreino> = {}): AvisoDeNotaNoTreino {
   return {
     id, alunoId: `al-${alunoNome}`, alunoNome, exercicioNome: 'Agachamento livre', exercicioUid: `ex-${id}`, sessaoUid: 'sessao-a',
-    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', ...extra,
+    data, criadoEm, vistoEm: null, trecho: 'Senti o joelho na última série.', texto: 'Senti o joelho na última série.', vistoPorNome: null, ...extra,
   };
 }
 
 const ANA = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z');
 const ANA_VISTA = aviso('a2', 'Ana', '2026-11-28', '2026-11-28T09:00:00Z', { vistoEm: '2026-11-28T10:00:00Z' });
-const BRUNO = aviso('b1', 'Bruno', '2026-11-29', '2026-11-29T18:00:00Z', { exercicioNome: null, trecho: null });
+const BRUNO = aviso('b1', 'Bruno', '2026-11-29', '2026-11-29T18:00:00Z', { exercicioNome: null, trecho: null, texto: null });
 
 describe('notas para ver', () => {
   test('ordena do mais novo ao mais antigo, empate pelo id, sem mexer na lista recebida', () => {
@@ -64,14 +64,71 @@ describe('notas para ver', () => {
     expect(trechoCurto('a'.repeat(10), 10)).toBe('a'.repeat(10));
   });
 
-  test('linha: aluno, exercício, trecho e o dia do treino; sem exercício na versão, o texto fixo', () => {
+  test('linha: aluno, exercício, nota inteira, quando chegou e dica; sem exercício na versão, o texto fixo', () => {
     expect(linhaDaNota(ANA, HOJE)).toEqual({
-      chave: 'a1', alunoId: 'al-Ana', alunoNome: 'Ana', exercicio: 'Agachamento livre', trecho: 'Senti o joelho na última série.', quando: 'Hoje',
+      chave: 'a1', alunoId: 'al-Ana', alunoNome: 'Ana', exercicio: 'Agachamento livre', texto: 'Senti o joelho na última série.',
+      trecho: 'Senti o joelho na última série.', quando: 'Hoje · 09:00', quandoCompleto: '30/11/2026 às 09:00', dor: false, vistaPor: null, vistoEm: null,
       falado: 'Ana, Agachamento livre, hoje: Senti o joelho na última série.. Ver treino',
     });
-    expect(linhaDaNota(BRUNO, HOJE)).toMatchObject({ exercicio: EXERCICIO_SEM_NOME, trecho: null, quando: 'Ontem', falado: `Bruno, ${EXERCICIO_SEM_NOME}, ontem. Ver treino` });
-    expect(linhaDaNota(aviso('v', 'Caio', '2026-11-17', '2026-11-17T10:00:00Z'), HOJE).quando).toBe('17/11');
-    expect(linhaDaNota(aviso('v', 'Caio', '2026-11-27', '2026-11-27T10:00:00Z', { exercicioNome: '  ' }), HOJE)).toMatchObject({ quando: 'Há 3 dias', exercicio: EXERCICIO_SEM_NOME });
+    expect(linhaDaNota(BRUNO, HOJE)).toMatchObject({ exercicio: EXERCICIO_SEM_NOME, trecho: null, texto: null, quando: 'Ontem · 15:00', falado: `Bruno, ${EXERCICIO_SEM_NOME}, ontem. Ver treino` });
+    expect(linhaDaNota(aviso('v', 'Caio', '2026-11-17', '2026-11-17T13:00:00Z'), HOJE).quando).toBe('17/11');
+    expect(linhaDaNota(aviso('v', 'Caio', '2026-11-27', '2026-11-27T13:00:00Z', { exercicioNome: '  ' }), HOJE)).toMatchObject({ quando: 'Há 3 dias', exercicio: EXERCICIO_SEM_NOME });
+  });
+
+  test('o dia e a hora são os de Brasília, não os do instante em UTC', () => {
+    // 01:30 UTC de 30/11 ainda é 22:30 de 29/11 em Brasília.
+    expect(quandoDaNota('2026-11-30T01:30:00Z', HOJE)).toEqual({ curto: 'Ontem · 22:30', completo: '29/11/2026 às 22:30', dia: '2026-11-29' });
+    expect(quandoDaNota('lixo', HOJE).curto).toBe('—');
+  });
+
+  test('a nota inteira vai ao modal, sem cortar; o cartão usa o trecho curto do texto quando a API não manda trecho', () => {
+    const longa = `${'Senti o joelho '.repeat(20)}no fim.`;
+    const l = linhaDaNota(aviso('x', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { texto: longa, trecho: null }), HOJE);
+    expect(l.texto).toBe(longa.trim());
+    expect(l.trecho!.endsWith('…')).toBe(true);
+  });
+
+  test('ordem pela data real, não pelo texto ISO, com notas de 0, 2, 3 e 6 dias', () => {
+    const seis = aviso('d6', 'Ana', '2026-11-24', '2026-11-24T15:00:00Z');
+    const tres = aviso('d3', 'Bruno', '2026-11-27', '2026-11-27T15:00:00Z');
+    const dois = aviso('d2', 'Caio', '2026-11-28', '2026-11-28T15:00:00Z');
+    const zero = aviso('d0', 'Dani', '2026-11-30', '2026-11-30T15:00:00Z');
+    // Mesmo instante de d2 com outro fuso: o texto ISO é "menor", o instante é igual (empate pelo id).
+    const comFuso = aviso('d2b', 'Eva', '2026-11-28', '2026-11-28T12:00:00-03:00');
+    expect(ordenarAvisos([seis, tres, comFuso, zero, dois]).map((a) => a.id)).toEqual(['d0', 'd2', 'd2b', 'd3', 'd6']);
+    expect(secoesDasNotas([seis, tres, zero, dois], HOJE)[0].grupos.map((g) => g.quando)).toEqual(['Hoje · 12:00', 'Há 2 dias', 'Há 3 dias', 'Há 6 dias']);
+  });
+
+  test('dor: palavras da constante, sem acento, sem diferenciar maiúsculas, palavra inteira', () => {
+    for (const t of ['Senti DOR no ombro', 'o joelho está doendo', 'Lesão antiga voltou', 'me machuquei... machuquei o pulso', 'incômodo na lombar', 'formigamento na mão',
+      'a barra travou', 'ouvi um estalo', 'Dores fortes']) expect(mencionaDor(t)).toBe(true);
+    for (const t of ['Treino melhor que o de ontem', 'Corredor de 10 km', 'Subi a carga', '', null, undefined]) expect(mencionaDor(t)).toBe(false);
+  });
+
+  test('agrupa por aluno e dia; "Precisa de atenção" (dor) primeiro e "Outras notas" depois; seção vazia não entra', () => {
+    const ana1 = aviso('a1', 'Ana', '2026-11-30', '2026-11-30T15:00:00Z', { exercicioNome: 'Supino', texto: 'Subi a carga' });
+    const ana2 = aviso('a2', 'Ana', '2026-11-30', '2026-11-30T14:00:00Z', { exercicioNome: 'Remada', texto: 'Senti dor no ombro' });
+    const anaOntem = aviso('a3', 'Ana', '2026-11-29', '2026-11-29T15:00:00Z', { texto: 'Tudo certo' });
+    const bia = aviso('b1', 'Bia', '2026-11-30', '2026-11-30T16:00:00Z', { texto: 'Gostei' });
+    const secoes = secoesDasNotas([bia, anaOntem, ana2, ana1], HOJE);
+    expect(secoes.map((s) => [s.chave, s.titulo, s.grupos.map((g) => [g.alunoNome, g.notas.map((n) => n.chave)])])).toEqual([
+      ['atencao', 'Precisa de atenção', [['Ana', ['a1', 'a2']]]],
+      ['outras', 'Outras notas', [['Bia', ['b1']], ['Ana', ['a3']]]],
+    ]);
+    expect(secoes[0].grupos[0]).toMatchObject({ dor: true, quando: 'Hoje · 12:00' });
+    expect(secoes[0].grupos[0].notas.map((n) => n.dor)).toEqual([false, true]);
+    expect(secoesDasNotas([bia], HOJE).map((s) => s.chave)).toEqual(['outras']);
+    expect(secoesDasNotas([], HOJE)).toEqual([]);
+    expect(gruposParaVer([bia, anaOntem, ana2, ana1], HOJE).map((g) => g.chave)).toEqual(['al-Ana|2026-11-30', 'al-Bia|2026-11-30', 'al-Ana|2026-11-29']);
+  });
+
+  test('as vistas ficam fora das seções e o histórico diz quem viu e quando', () => {
+    const vista = aviso('v', 'Ana', '2026-11-30', '2026-11-30T12:00:00Z', { vistoEm: '2026-11-30T18:02:00Z', vistoPorNome: 'Saraiva' });
+    const outra = aviso('w', 'Bia', '2026-11-29', '2026-11-29T12:00:00Z', { vistoEm: '2026-11-29T18:02:00Z', vistoPorNome: null });
+    expect(secoesDasNotas([vista, outra], HOJE)).toEqual([]);
+    expect(notasVistas([outra, ANA, vista]).map((a) => a.id)).toEqual(['v', 'w']);
+    expect(rotuloDaVista('Saraiva', vista.vistoEm!, HOJE)).toBe('Vista por Saraiva · hoje 15:02');
+    expect(rotuloDaVista(null, outra.vistoEm!, HOJE)).toBe('Vista · ontem 15:02');
   });
 
   test('linhas no bloco pelo tamanho', () => {

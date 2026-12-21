@@ -38,8 +38,8 @@ import java.util.UUID;
  * resposta (nada recusado é guardado). A consultoria e o aluno vêm sempre da sessão; do cliente, só o id, o dia, as marcações
  * e os mililitros. Guarda também os recipientes e a meta própria do aluno (a preferência).
  *
- * <p>Não há meta do treinador aqui: a "Água por dia" é da dieta, e a tela compara com a do aluno. O servidor não decide qual
- * vale, só guarda a do aluno.</p>
+ * <p>O servidor não decide qual meta vale: a "Água por dia" é da dieta, a meta do treinador no cadastro é do
+ * {@link MetaDeAguaDoTreinadorService} (só lida aqui, em {@code metaDoTreinadorMl}) e a do aluno é a preferência; a tela compara.</p>
  */
 @Service
 public class AguaDoDiaService {
@@ -60,19 +60,21 @@ public class AguaDoDiaService {
     private static final TypeReference<List<Recipiente>> RECIPIENTES = new TypeReference<>() { };
     /** Padrão de fábrica de quem nunca configurou: "Copo · 250 ml" e "Garrafa · 500 ml". Os ids são fixos, o aparelho os devolve ao editar. */
     static final PreferenciaResposta FABRICA = new PreferenciaResposta(
-            List.of(new Recipiente("padrao-copo", "Copo", 250), new Recipiente("padrao-garrafa", "Garrafa", 500)), null);
+            List.of(new Recipiente("padrao-copo", "Copo", 250), new Recipiente("padrao-garrafa", "Garrafa", 500)), null, null);
 
     private final AguaDoDiaUpsert upsert;
     private final AguaDoDiaRepository registros;
     private final PreferenciaDeAguaRepository preferencias;
+    private final MetaDeAguaDoAlunoRepository metasDoTreinador;
     private final AlunoRepository alunos;
     private final JsonMapper json;
 
     public AguaDoDiaService(AguaDoDiaUpsert upsert, AguaDoDiaRepository registros, PreferenciaDeAguaRepository preferencias,
-                            AlunoRepository alunos, JsonMapper json) {
+                            MetaDeAguaDoAlunoRepository metasDoTreinador, AlunoRepository alunos, JsonMapper json) {
         this.upsert = upsert;
         this.registros = registros;
         this.preferencias = preferencias;
+        this.metasDoTreinador = metasDoTreinador;
         this.alunos = alunos;
         this.json = json;
     }
@@ -100,10 +102,11 @@ public class AguaDoDiaService {
         return new LoteResponse(resultados);
     }
 
-    /** Os recipientes e a meta do aluno da sessão; sem preferência gravada, o padrão de fábrica. */
+    /** Os recipientes e a meta do aluno da sessão (mais a do treinador, só leitura); sem preferência gravada, o padrão de fábrica. */
     @Transactional(readOnly = true)
     public PreferenciaResposta preferenciaDoAluno(UUID alunoId) {
-        return preferencias.findById(alunoId).map(this::resposta).orElse(FABRICA);
+        PreferenciaResposta propria = preferencias.findById(alunoId).map(this::resposta).orElse(FABRICA);
+        return comMetaDoTreinador(propria, alunoId);
     }
 
     /** Grava os recipientes e a meta. O último a chegar vence; um envio antigo é ignorado sem erro. Recusa com 400 e motivo fixo. */
@@ -140,11 +143,20 @@ public class AguaDoDiaService {
         return carregar(alunoId, LocalDate.of(2000, 1, 1), LocalDate.now(Fuso.BRASILIA).plusDays(1));
     }
 
-    /** Exportação: a preferência só existe se o aluno a gravou (o padrão de fábrica não é dado dele). Quem chama confere as permissões. */
+    /**
+     * Exportação: a preferência só existe se o aluno a gravou ou se o treinador definiu uma meta (o padrão de fábrica não é dado
+     * dele). Quem chama confere as permissões.
+     */
     @Transactional(readOnly = true)
     public List<PreferenciaResposta> preferenciaParaExportar(UUID alunoId) {
         exigirAluno(alunoId);
-        return preferencias.findById(alunoId).map(this::resposta).stream().toList();
+        var propria = preferencias.findById(alunoId).map(this::resposta);
+        var daEquipe = metasDoTreinador.findById(alunoId);
+        if (propria.isEmpty() && daEquipe.isEmpty()) {
+            return List.of();
+        }
+        // Só a meta do treinador gravada: o padrão de fábrica dos recipientes não é dado do aluno e não sai na exportação.
+        return List.of(comMetaDoTreinador(propria.orElse(new PreferenciaResposta(List.of(), null, null)), alunoId));
     }
 
     /** Anonimização e "Excluir minha conta": roda dentro da transação de quem chama. */
@@ -154,7 +166,12 @@ public class AguaDoDiaService {
     }
 
     private PreferenciaResposta resposta(PreferenciaDeAgua p) {
-        return new PreferenciaResposta(json.readValue(p.getRecipientes(), RECIPIENTES), p.getMetaMl());
+        return new PreferenciaResposta(json.readValue(p.getRecipientes(), RECIPIENTES), p.getMetaMl(), null);
+    }
+
+    private PreferenciaResposta comMetaDoTreinador(PreferenciaResposta p, UUID alunoId) {
+        Integer meta = metasDoTreinador.findById(alunoId).map(MetaDeAguaDoAluno::getMetaMl).orElse(null);
+        return new PreferenciaResposta(p.recipientes(), p.metaMl(), meta);
     }
 
     private List<AguaRegistrada> montar(UUID alunoId, LocalDate de, LocalDate ate) {

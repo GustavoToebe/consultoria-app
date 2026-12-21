@@ -6,6 +6,7 @@ import type { MidiaPendente } from '../dominio/midiaDoTreino';
 import type { UltimaNota } from '../dominio/notaDoExercicio';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
+import { lerCargaExtra } from '../dominio/unidadeDeCarga';
 import {
   filaRetidaVenceu,
   limiteGuardados,
@@ -57,11 +58,12 @@ interface LinhaRegistro {
   referencia_origem: string | null;
   placas: number | null;
   peso_da_placa_kg: number | null;
+  carga_extra: string | null;
 }
 
 const COLUNAS =
   'id, plano_versao_id, sessao_uid, exercicio_uid, serie_uid, exercicio_id, trabalho, data, carga, repeticoes, ' +
-  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem, placas, peso_da_placa_kg';
+  'concluida, observacao, alterado_em, situacao, motivo, etapas, referencia_carga, referencia_origem, placas, peso_da_placa_kg, carga_extra';
 
 /** Etapas guardadas como JSON numa coluna de texto; texto ilegível vira nulo (o registro continua, sem detalhe). */
 function lerEtapas(texto: string | null): EtapaRegistrada[] | null {
@@ -95,6 +97,7 @@ const paraRegistro = (l: LinhaRegistro): RegistroLocal => ({
   referenciaOrigem: (l.referencia_origem as OrigemDaReferencia | null) ?? null,
   placas: l.placas,
   pesoDaPlacaKg: l.peso_da_placa_kg,
+  cargaExtra: lerCargaExtra(l.carga_extra),
 });
 
 interface LinhaMobilidade {
@@ -285,6 +288,7 @@ const paraLinha = (r: RegistroLocal): ValorSql[] => [
   r.referenciaOrigem ?? null,
   r.placas ?? null,
   r.pesoDaPlacaKg ?? null,
+  r.cargaExtra ? JSON.stringify(r.cargaExtra) : null,
 ];
 
 const INSERIR_REGISTRO = `insert into registro (${COLUNAS}) values (${COLUNAS.split(',').map(() => '?').join(', ')})`;
@@ -527,7 +531,7 @@ export class RepositorioSqlite implements RepositorioLocal {
           await t.rodar(
             'update registro set sessao_uid = ?, exercicio_uid = ?, exercicio_id = ?, trabalho = ?, carga = ?, ' +
               "repeticoes = ?, concluida = ?, observacao = ?, alterado_em = ?, situacao = 'LOCAL', motivo = null, " +
-              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ? where id = ?',
+              'etapas = ?, referencia_carga = ?, referencia_origem = ?, placas = ?, peso_da_placa_kg = ?, carga_extra = ? where id = ?',
             [
               registro.sessaoUid,
               registro.exercicioUid,
@@ -543,6 +547,7 @@ export class RepositorioSqlite implements RepositorioLocal {
               registro.referenciaOrigem ?? null,
               registro.placas ?? null,
               registro.pesoDaPlacaKg ?? null,
+              registro.cargaExtra ? JSON.stringify(registro.cargaExtra) : null,
               registro.id,
             ],
           );
@@ -875,10 +880,11 @@ export class RepositorioSqlite implements RepositorioLocal {
   }
 
   gravarPreferenciaDeAgua(p: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal> {
-    const semBanco: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: '', situacao: 'LOCAL' };
+    const semBanco: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: '', situacao: 'LOCAL' };
     return this.emFila(semBanco, async (b) => {
       const anterior = await this.lerDocumento<PreferenciaDeAguaLocal>(b, 'preferenciaDeAgua');
-      const preferencia: PreferenciaDeAguaLocal = { ...semBanco, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm) };
+      // A meta do treinador é só leitura: fica a que o servidor mandou, nunca a que a tela devolve.
+      const preferencia: PreferenciaDeAguaLocal = { ...semBanco, metaDoTreinadorMl: anterior?.metaDoTreinadorMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm) };
       await this.gravarDocumento(b, 'preferenciaDeAgua', preferencia);
       return preferencia;
     });
@@ -887,8 +893,12 @@ export class RepositorioSqlite implements RepositorioLocal {
   guardarPreferenciaDeAguaDoServidor(p: PreferenciaDeAgua): Promise<void> {
     return this.emFila(undefined, async (b) => {
       const atual = await this.lerDocumento<PreferenciaDeAguaLocal>(b, 'preferenciaDeAgua');
-      if (atual?.situacao === 'LOCAL') return;
-      await this.gravarDocumento(b, 'preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
+      // Escolha do aluno ainda não enviada não é pisada, mas a meta do treinador (só leitura) sempre acompanha o servidor.
+      if (atual?.situacao === 'LOCAL') {
+        if (p.metaDoTreinadorMl !== undefined) await this.gravarDocumento(b, 'preferenciaDeAgua', { ...atual, metaDoTreinadorMl: p.metaDoTreinadorMl });
+        return;
+      }
+      await this.gravarDocumento(b, 'preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
     });
   }
 

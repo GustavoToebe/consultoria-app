@@ -1294,9 +1294,12 @@ for (const largura of [1920, 2560]) {
       // Mesma altura mínima (a da coluna Ação), centradas.
       const alturas = await linhas.evaluateAll((ls) => ls.map((l) => Math.round(l.getBoundingClientRect().height)));
       expect(Math.max(...alturas) - Math.min(...alturas)).toBeLessThanOrEqual(2);
-      // Pendente: o seletor com moldura, nada escolhido; sem sugestão segura, "Usar sugestão" desabilitado com o motivo.
+      // Pendente: três botões soltos com contorno (21/12, sem a trilha colada), nada escolhido; sem sugestão segura, "Usar
+      // sugestão" desabilitado com o motivo.
       const grupo = page.getByRole('group', { name: 'Ação para whey iso' });
-      expect(await grupo.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth))).toBeGreaterThanOrEqual(1);
+      const contornos = await grupo.getByRole('button').evaluateAll((bs) => bs.map((b) => parseFloat(getComputedStyle(b).borderTopWidth)));
+      expect(contornos).toHaveLength(3);
+      for (const c of contornos) expect(c).toBeGreaterThanOrEqual(1);
       await expect(grupo.getByRole('button', { pressed: true })).toHaveCount(0);
       const usar = grupo.getByRole('button', { name: 'Usar sugestão para whey iso' });
       await expect(usar).toBeDisabled();

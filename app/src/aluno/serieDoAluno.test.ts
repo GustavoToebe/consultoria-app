@@ -1,4 +1,5 @@
 import { calcularCargasDoExercicio } from '../dominio/cargas';
+import { PALETA_DALTONICA } from '../dominio/coresDeSerie';
 import { CONFIGURACAO_PADRAO } from '../dominio/metodologiaPadrao';
 import { carga, exercicio, rir, rpe, serie, tecnica } from '../dominio/exemplosDeTreino.apoioTeste';
 import { ehExercicioDeCardio, linhasDoCardio, nomeDaSerieNoHistorico, partesDaMeta, selosDaSerie, textosDaSerie } from './serieDoAluno';
@@ -13,8 +14,8 @@ describe('selos da série', () => {
   it('tipo e técnica são selos separados, pelo nome da metodologia e nunca pelo código', () => {
     const s = serie('a', { tipo: 'WORKING', tecnica: tecnica('REST_PAUSE', { pausas: 1, pausaSegundos: 20 }) });
     const selos = selosDaSerie(s, metodologia);
-    expect(selos.tipo).toEqual({ nome: 'Trabalho', explicacao: 'Série principal.', cor: 'INDIGO' });
-    expect(selos.tecnica).toEqual({ nome: 'Muscle Round', explicacao: 'Pausa curta e continue.', cor: null });
+    expect(selos.tipo).toEqual({ nome: 'Trabalho', explicacao: 'Série principal.', cor: 'INDIGO', marcador: null });
+    expect(selos.tecnica).toEqual({ nome: 'Muscle Round', explicacao: 'Pausa curta e continue.', cor: null, marcador: null });
     expect(JSON.stringify(selos)).not.toMatch(/WORKING|REST_PAUSE/);
   });
 
@@ -35,6 +36,20 @@ describe('selos da série', () => {
     expect(selosDaSerie(serie('a', { tipo: 'PESADA' }), comTipos).tipo?.cor).toBe('INDIGO');
     expect(selosDaSerie(serie('a', { tipo: 'TECNICA' }), comTipos).tipo?.cor).toBeNull();
     expect(selosDaSerie(serie('a', { tipo: 'DESCONHECIDO' }), comTipos).tipo?.cor).toBeNull();
+  });
+
+  it('cor escolhida pelo treinador (HEX) vence a padrão; modo daltônico troca pela paleta distinguível e põe o marcador; "Cor de ação" ignora as duas', () => {
+    const comCor = { ...metodologia, tipos: metodologia.tipos.map((t) => (t.codigo === 'WORKING' ? { ...t, cor: '#1a2b3c' } : t)) };
+    const ws = serie('a', { tipo: 'WORKING', tecnica: tecnica('REST_PAUSE', { pausas: 1, pausaSegundos: 20 }) });
+    expect(selosDaSerie(ws, comCor).tipo).toMatchObject({ cor: '#1A2B3C', marcador: null });
+    expect(selosDaSerie(ws, comCor, { corDasSeries: 'TIPO', modoDaltonico: false }).tipo?.cor).toBe('#1A2B3C');
+    const daltonico = selosDaSerie(ws, comCor, { corDasSeries: 'TIPO', modoDaltonico: true });
+    expect(daltonico.tipo).toMatchObject({ cor: PALETA_DALTONICA.INDIGO, marcador: { letra: 'W', forma: 'LOSANGO' } });
+    expect(daltonico.tecnica?.marcador).toBeNull();
+    expect(selosDaSerie(ws, comCor, { corDasSeries: 'ACAO', modoDaltonico: false }).tipo?.cor).toBe('INDIGO');
+    // Cor fora do formato (pacote de outra versão) cai na padrão, sem quebrar.
+    const invalida = { ...metodologia, tipos: metodologia.tipos.map((t) => (t.codigo === 'WORKING' ? { ...t, cor: 'azul' } : t)) };
+    expect(selosDaSerie(ws, invalida).tipo?.cor).toBe('INDIGO');
   });
 
   it('explicação ausente fica nula (a tela diz que o treinador não escreveu)', () => {

@@ -102,8 +102,18 @@ test('unir grupos musculares da biblioteca tem rótulo no filtro da auditoria', 
   expect(ACOES_AUDITORIA.GRUPOS_MUSCULARES_UNIDOS).toBeTruthy();
 });
 
+test('os exames de sangue têm rótulo no filtro da auditoria', () => {
+  expect(ACOES_AUDITORIA.EXAME_CONFERIDO).toBe('Exame de sangue conferido');
+  expect(ACOES_AUDITORIA.EXAME_LIDO_POR_IA).toBe('Laudo lido pela IA');
+});
+
 test('o peso da placa ajustado pelo treinador tem rótulo no filtro da auditoria', () => {
   expect(ACOES_AUDITORIA.PESO_DA_PLACA_ALTERADO).toBe('Peso da placa alterado');
+});
+
+test('a meta de água definida ou removida pelo treinador tem rótulo no filtro da auditoria', () => {
+  expect(ACOES_AUDITORIA.AGUA_META_ALTERADA).toBe('Meta de água do aluno definida');
+  expect(ACOES_AUDITORIA.AGUA_META_REMOVIDA).toBe('Meta de água do aluno removida');
 });
 
 test('ações da inadimplência (pausa automática, exceção por aluno, vencimento e desconto) têm rótulo no filtro da auditoria', () => {

@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, RAIO, type ChaveDeIdentificacao } from '../tema/tokens';
-import { useCorDaSerie } from '../ui/CamadaDaSerie';
+import type { CorDoTipoDeSerie, MarcadorDoTipo as Marcador } from '../dominio/coresDeSerie';
+import { ALVO_TOQUE, espaco, fontes, RAIO } from '../tema/tokens';
+import { MarcadorDoTipo, useCorDaSerie } from '../ui/CamadaDaSerie';
 import { Folha } from '../ui/Folha';
 import { sobre } from '../ui/sobre';
 import { Texto } from '../ui/Texto';
@@ -14,9 +15,10 @@ import { Texto } from '../ui/Texto';
  * explicação do treinador (antes era um selo ao lado do número, e o aluno não ligava o selo ao tipo da série). O ícone
  * diz que dá para tocar; o alvo tem 44 px. Com a cor de identificação do tipo (Frente G, D9 e D10) o nome vira um selo
  * colorido (guia de 11/11, pág. 17: pílula escura tingida com o texto na cor, sem contorno, igual ao `Selo categoria`); o
- * texto continua (D7) e a cor fica a mesma com o treino atrasado (o atraso vai em outro selo).
+ * texto continua (D7) e a cor fica a mesma com o treino atrasado (o atraso vai em outro selo). No modo daltônico, o
+ * marcador (letra e forma) vai antes do nome.
  */
-export function TipoDaSerieComExplicacao({ nome, explicacao, numero, cor }: { nome: string; explicacao: string | null; numero: number; cor?: ChaveDeIdentificacao | null }) {
+export function TipoDaSerieComExplicacao({ nome, explicacao, numero, cor, marcador }: { nome: string; explicacao: string | null; numero: number; cor?: CorDoTipoDeSerie | null; marcador?: Marcador | null }) {
   const { cores } = useTema();
   const [aberto, abrir] = useState(false);
   // No modo "Cor de ação" das séries (preferência) o tipo fica neutro: é lido pelo nome, nunca só pela cor.
@@ -30,11 +32,13 @@ export function TipoDaSerieComExplicacao({ nome, explicacao, numero, cor }: { no
         style={(estado) => [estilos.toque, { backgroundColor: sobre(estado) ? cores.sobre : 'transparent' }]}>
         {tom ? (
           <View style={[estilos.selo, { backgroundColor: tom.fundo }]}>
+            {marcador ? <MarcadorDoTipo marcador={marcador} tom={tom} /> : null}
             <Texto style={estilos.nomeNoSelo} cor={tom.cor}>{nome}</Texto>
             <Info size={14} color={tom.cor} />
           </View>
         ) : (
           <>
+            {marcador ? <MarcadorDoTipo marcador={marcador} tom={null} /> : null}
             <Texto style={estilos.nome}>{nome}</Texto>
             <Info size={16} color={cores.textoSuave} />
           </>
