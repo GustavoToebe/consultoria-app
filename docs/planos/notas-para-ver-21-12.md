@@ -27,7 +27,7 @@ Testes: ordem por data real; nota inteira no modal; selo "Dor" e grupo no topo; 
 ## Passos
 
 - [x] N1. Regra pura em `dominio/` (ordem por data real, detecção de dor com constante única, agrupamento por aluno e dia, rótulo de data) com testes — feito no commit 83ba49310; run da CI: pendente
-- [x] N2. API: visto compartilhado das notas (coluna aditiva `visto_por` na V195 provisória, `PUT/DELETE` do visto, "marcar todas", quem viu e quando; nada em log) e a lista com `texto` inteiro e `vistoPorNome` — feito no commit 29078f0a6; run da CI: pendente
+- [x] N2. API: visto compartilhado das notas (coluna aditiva `visto_por` na V172, `PUT/DELETE` do visto, "marcar todas", quem viu e quando; nada em log) e a lista com `texto` inteiro e `vistoPorNome` — feito no commit 29078f0a6; run da CI: pendente
 - [x] N3. Tela: cartão em grade, modal com nota inteira e grupos, selos, ações de visto, filtro "Só dor", e2e nas larguras (mínimo funcional; refino visual para o `executor-front`) — feito no commit b16e2da8c; run da CI: pendente
 
 ## Verificação
@@ -36,10 +36,10 @@ Testes: ordem por data real; nota inteira no modal; selo "Dor" e grupo no topo; 
 
 ## Registro da execução (21/12, agente do Bloco 14)
 
-- Migration **V195 provisória** (a coordenadora renumera no merge): só `ALTER TABLE aviso_nota_no_treino ADD COLUMN visto_por uuid` (nula, sem FK). Não criou tabela: o aviso já tinha um `visto_em` único, então o estado já era da equipe toda; faltava o autor. O "visto" ao abrir o treino (`PUT .../notas/visto`) também grava `visto_por`.
+- Migration **V172** (a coordenadora renumera no merge): só `ALTER TABLE aviso_nota_no_treino ADD COLUMN visto_por uuid` (nula, sem FK). Não criou tabela: o aviso já tinha um `visto_em` único, então o estado já era da equipe toda; faltava o autor. O "visto" ao abrir o treino (`PUT .../notas/visto`) também grava `visto_por`.
 - Contrato novo: `PUT|DELETE /notas-de-exercicio/avisos/{id}/visto` (204, `REGISTRO_REAGIR`, idempotente, 404 de outra consultoria), `POST /notas-de-exercicio/avisos/vistas` (`{ids}` até 100, `{marcadas}`, 404 e nada marcado se algum id não é da consultoria, auditoria `NOTAS_MARCADAS_VISTAS` só com a contagem). `GET /notas-de-exercicio/avisos` ganha `texto` (nota inteira, nula sem `ALUNO_SENSIVEL_LER`) e `vistoPorNome`; `trecho` continua (fica redundante, remover na limpeza).
 - Bugs 1 a 3 e melhorias 4 a 8: 1 (ordem e data vêm de `criadoEm`), 2, 3, 4, 5, 6 feitos; 7 parcial (Responsável já é o Todos/Meus do bloco, "Só dor" feito, "Período" não: a API fixa 14 dias; o botão Atualizar fica porque a lista não se atualiza sozinha); 8: data "Hoje · 14:32" e dica feitas, tocar na linha já abre o treino do dia (existente).
-- Ajuste depois da revisão do próprio agente: commit 44f2f817f (botões de marcar escondidos sem `REGISTRO_REAGIR`, comentário da V195 e do contrato).
+- Ajuste depois da revisão do próprio agente: commit 44f2f817f (botões de marcar escondidos sem `REGISTRO_REAGIR`, comentário da V172 e do contrato).
 - Pendente de CI: `mvn verify` (testes `NotasParaVerVistoIntegrationTest`, `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`) e o spec `inicio-notas-no-treino.spec.ts` em 390 e 1280 (e as larguras de 1366 a 3440 no teste de "sem área vazia").
 - Decisão que só o Gustavo pode confirmar: a lista de avisos passou a trazer o **texto inteiro** da nota (nulo sem `ALUNO_SENSIVEL_LER`), o que reverte o "nunca o texto inteiro" do D7 (07/12). Alternativa: buscar a nota na ficha (`/alunos/{id}/notas-de-exercicio`) ao abrir. O "marcar como vista" usa `REGISTRO_REAGIR` (a tela esconde os botões sem ela); quem tem só essa permissão marca sem ler o texto, e o aluno não vê "Visto" por isso (só abrir o treino marca a nota dele).
 - Para o `executor-front`: dica (`title`) nos ícones Atualizar/Filtros do `BlocoDoPainel` (peça de todos os blocos), conferir se a saída animada roda dentro da `Grade`, filtro "Período" (a API fixa 14 dias), abrir a nota já na rolagem do exercício e o refino visual do cartão e da seção.

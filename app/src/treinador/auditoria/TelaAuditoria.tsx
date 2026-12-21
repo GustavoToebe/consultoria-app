@@ -6,7 +6,7 @@ import { listarAuditoria,pessoasAuditoria } from '../../api/rotas';
 import { atalhoDoEndereco, atalhoParaEndereco, OPCOES_DE_ATALHO, type AtalhoDeAuditoria } from '../../dominio/categoriasDeAuditoria';
 import { paraSetParams } from '../../dominio/filtrosComuns';
 import {
-  CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, opcoesDePessoa, paraEndereco, pedidoComAtalho, pedidoDaApi, SEM_FILTROS, semOFiltro,
+  CHAVES_DO_ENDERECO, chipsDosFiltros, lerDoEndereco, opcoesDePessoa, paraEndereco, pedidoComAtalho, pedidoDaApi, SEM_FILTROS, semEventos, semOFiltro, TAMANHO_MAXIMO_DA_BUSCA,
   type ChaveDoFiltro, type FiltrosDeAuditoria, type ParametrosDoEndereco,
 } from '../../dominio/filtrosDeAuditoria';
 import { hojeEmBrasilia } from '../../dominio/financeiro';
@@ -29,7 +29,7 @@ import { SelecaoMultiplaSuspensa } from '../../ui/SelecaoMultiplaSuspensa';
 import { Texto } from '../../ui/Texto';
 import { Tela } from '../../ui/Tela';
 import { useAreaDaTela } from '../../ui/useAreaDaTela';
-import { useCarregar } from '../../ui/useCarregar';
+import { useAtrasado, useCarregar } from '../../ui/useCarregar';
 
 const OPCOES_DE_ACAO=Object.entries(ACOES_AUDITORIA).map(([codigo,nome])=>({valor:codigo,rotulo:nome})).sort((a,b)=>a.rotulo.localeCompare(b.rotulo,'pt-BR'));
 const TAMANHO_DA_PAGINA=50;
@@ -58,6 +58,9 @@ interface Mais { chave: string; itens: EventoAuditoria[]; pagina: number; total:
  * - A partir de 1280 px de largura útil (a de Configurações, ao lado da lista, chega lá em 1920 px: sem o painel a tabela deixava uma
  *   faixa vazia à direita do Resumo, regra "sem faixa vazia" de 07/12), a tabela ocupa o espaço e o detalhe fica num painel fixo de 420 px à
  *   direita (`PainelDoEvento`); abaixo, ou com "Detalhes abrem: No centro", o detalhe abre na folha.
+ * - Busca livre e vazio (21/12, A6): "Buscar evento" na linha da barra, entre os atalhos e o "Filtros" (`busca` da API, E com
+ *   o resto); sem eventos, a contagem diz "0 eventos neste filtro" e o vazio (`dominio/filtrosDeAuditoria.semEventos`) dá
+ *   uma saída: Limpar busca, Limpar filtros ou Ver tudo; nunca um indicador girando.
  */
 export function TelaAuditoria() {
   // O corpo mora dentro da `Tela`: só ali a faixa da área (`useFaixaDaTela`) é a medida, fora dela é sempre `compacta`.
@@ -72,7 +75,13 @@ function CorpoDaAuditoria() {
   const {preferencias}=useTema();
   const comPainel=largura>=LARGURA_MINIMA_DO_PAINEL&&preferencias.detalhesAbrem!=='CENTRO';
   const {dados:membros,erro:erroPessoas,recarregar:recarregarPessoas}=useCarregar('pessoas-auditoria',()=>pessoasAuditoria());
-  const pedido=pedidoComAtalho(filtros,atalho,ACOES_AUDITORIA);
+  // Busca livre (21/12): estado da tela, como a de Alunos; vai à API 300 ms depois da última tecla, aparada, e soma (E) com
+  // os filtros e o atalho. Entra no pedido da primeira página, do "Carregar mais" e da contagem do painel.
+  const [textoDaBusca,setTextoDaBusca]=useState('');
+  const termo=useAtrasado(textoDaBusca.trim(),300);
+  const comBusca=<P extends object>(p:P)=>(termo?{...p,busca:termo}:p);
+  const doAtalho=pedidoComAtalho(filtros,atalho,ACOES_AUDITORIA);
+  const pedido=doAtalho==='NENHUMA'?doAtalho:comBusca(doAtalho);
   // Sem ação em comum entre o atalho e o filtro "Ação" não há o que buscar (lista vazia, para a API, é "todas").
   const chave=pedido==='NENHUMA'?null:JSON.stringify(pedido);
   const primeira=useCarregar(chave,()=>listarAuditoria({...(pedido==='NENHUMA'?{}:pedido),pagina:0}));
@@ -122,12 +131,17 @@ function CorpoDaAuditoria() {
   const rotuloDoAtalho=OPCOES_DE_ATALHO.find(o=>o.valor===atalho)?.rotulo??'Tudo';
   const escolher=(e:EventoAuditoria)=>{ if(chave!==null)setEscolhido({chave,id:e.id}); };
   const fechar=()=>setEscolhido(null);
-  // Sempre montada (região viva): o leitor de tela ouve a contagem nova ao trocar o filtro; some na carga e com a lista velha.
+  // Sempre montada (região viva): o leitor de tela ouve a contagem nova ao trocar o filtro ou digitar a busca, também o
+  // "0 eventos neste filtro"; some na carga e com a lista velha.
   const contagem=(
     <View accessibilityLiveRegion="polite" aria-live="polite">
-      {itens.length&&dados&&!desatualizada?<Texto variante="suave" numerico>{textoDaContagem(total)}</Texto>:null}
+      {dados&&!desatualizada?<Texto variante="suave" numerico>{textoDaContagem(total)}</Texto>:null}
     </View>
   );
+  const vazio=semEventos({termo,comFiltros:chips.length>0,atalho:atalho==='TUDO'?null:rotuloDoAtalho});
+  const acaoDoVazio=vazio.acao==='LIMPAR_BUSCA'?{rotulo:'Limpar busca',aoTocar:()=>setTextoDaBusca('')}
+    :vazio.acao==='LIMPAR_FILTROS'?{rotulo:'Limpar filtros',aoTocar:()=>aplicar(SEM_FILTROS)}
+    :vazio.acao==='VER_TUDO'?{rotulo:'Ver tudo',aoTocar:()=>mudarAtalho('TUDO')}:undefined;
 
   const lista=itens.length&&dados?(
     <Cartao>
@@ -147,7 +161,8 @@ function CorpoDaAuditoria() {
     <BarraDeFiltros valor={filtros} aoAplicar={aplicar} limpo={SEM_FILTROS} chips={chips} aoTirar={(c)=>aplicar(semOFiltro(filtros,c as ChaveDoFiltro))}
       painelLateral={{titulo:'Filtros de eventos'}}
       // "Mostrar N eventos": o mesmo pedido da lista (com o atalho em vigor), página 0, lendo o total.
-      resultado={{itens:{um:'evento',varios:'eventos'},total:desatualizada?undefined:dados?.total,buscar:(r)=>{ const p=pedidoComAtalho(r,atalho,ACOES_AUDITORIA); return p==='NENHUMA'?Promise.resolve(0):listarAuditoria({...p,pagina:0}).then(x=>x.total); }}}
+      resultado={{itens:{um:'evento',varios:'eventos'},total:desatualizada?undefined:dados?.total,buscar:(r)=>{ const p=pedidoComAtalho(r,atalho,ACOES_AUDITORIA); return p==='NENHUMA'?Promise.resolve(0):listarAuditoria({...comBusca(p),pagina:0}).then(x=>x.total); }}}
+      busca={{valor:textoDaBusca,aoMudar:setTextoDaBusca,rotulo:'Buscar evento',placeholder:'Pessoa, objeto ou origem',inputMode:'search',campo:{maxLength:TAMANHO_MAXIMO_DA_BUSCA}}}
       // Atalhos à esquerda do "Filtros", na mesma linha: o recorte mais usado sem abrir o painel.
       // Seis opções de uma escolha: chips da regra única (tonal com ✓), não segmento; "Tudo" fica à vista.
       antes={<ChipsDeUmaOpcao<AtalhoDeAuditoria> rotulo="Atalhos de eventos" rotuloVisivel={false} opcoes={OPCOES_DE_ATALHO} valor={atalho} aoMudar={mudarAtalho}/>}
@@ -170,8 +185,13 @@ function CorpoDaAuditoria() {
     ):null}
     {primeira.erro?<MensagemErro texto={textoDoErro(primeira.erro)} erro={primeira.erro} tentarDeNovo={primeira.recarregar}/>:null}
     {primeira.carregando&&!dados?<Esqueleto/>:null}
-    {dados?.itens.length===0&&!desatualizada?<Vazio titulo="Sem eventos neste filtro" texto={atalho==='TUDO'?'Tente outro período, pessoa ou ação.':`Nenhum evento em “${rotuloDoAtalho}” com estes filtros. Tente outro atalho, período, pessoa ou ação.`}
-      acao={chips.length?{rotulo:'Limpar filtros',aoTocar:()=>aplicar(SEM_FILTROS)}:atalho!=='TUDO'?{rotulo:'Ver tudo',aoTocar:()=>mudarAtalho('TUDO')}:undefined}/>:null}
+    {/* Sem eventos: só o texto e a saída, sem indicador girando. Enquanto o pedido seguinte (outra tecla da busca) não volta,
+        o vazio anterior fica esmaecido no lugar, para a área não piscar em branco a cada tecla. */}
+    {dados?.itens.length===0?(
+      <View style={desatualizada?estilos.esmaecido:null} pointerEvents={desatualizada?'none':'auto'}>
+        <Vazio titulo={vazio.titulo} texto={vazio.texto} acao={acaoDoVazio}/>
+      </View>
+    ):null}
     {lista&&comPainel?(
       <View style={estilos.comPainel}>
         <View style={estilos.ladoDaLista}>{lista}</View>

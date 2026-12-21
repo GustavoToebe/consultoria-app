@@ -23,7 +23,7 @@ jest.mock('@rn-primitives/toggle-group', () => jest.requireActual('../../aluno/p
 jest.mock('../../tema/TemaProvider', () => ({
   useTema: () => ({
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    cores: require('../../tema/tokens').ESCURO, bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1,
+    cores: require('../../tema/tokens').ESCURO, variante: 'escuro', identificacao: require('../../tema/tokens').coresDeIdentificacao(require('../../tema/tokens').ESCURO, 'escuro'), bordas: { bloco: 2, item: 2 }, marca: '#E11D48', sobreMarca: '#FFFFFF', fatorTexto: 1,
     preferencias: { previaNoEditor: mockTema.previa }, escolherPreferencia: mockTema.escolher,
   }),
 }));

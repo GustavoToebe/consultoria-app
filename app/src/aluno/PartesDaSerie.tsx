@@ -6,7 +6,7 @@ import { textoDoRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { useUnidadeDeCarga } from '../ui/unidadeDeCargaEmUso';
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO, RAIO_CONTROLE } from '../tema/tokens';
-import { useCorDaSerie } from '../ui/CamadaDaSerie';
+import { MarcadorDoTipo, useCorDaSerie } from '../ui/CamadaDaSerie';
 import { useDestaques } from '../ui/NumeroDeDestaque';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
@@ -57,7 +57,7 @@ export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, ag
         {tipo ? (
           <>
             <Texto variante="bloco" accessibilityElementsHidden importantForAccessibility="no">·</Texto>
-            {compacto ? <SeloDoTipo tipo={tipo} /> : <TipoDaSerieComExplicacao nome={tipo.nome} explicacao={tipo.explicacao} numero={numero} cor={tipo.cor} />}
+            {compacto ? <SeloDoTipo tipo={tipo} /> : <TipoDaSerieComExplicacao nome={tipo.nome} explicacao={tipo.explicacao} numero={numero} cor={tipo.cor} marcador={tipo.marcador} />}
           </>
         ) : null}
       </View>
@@ -71,10 +71,14 @@ export function CabecalhoDaSerie({ numero, tipo, tecnica, recordes, registro, ag
   );
 }
 
-/** O tipo da série só como selo (sem a explicação): a linha fechada da sanfona. No modo "Cor de ação" fica neutro, lido pelo nome. */
+/**
+ * O tipo da série só como selo (sem a explicação): a linha fechada da sanfona. No modo "Cor de ação" fica neutro, lido pelo
+ * nome. No modo daltônico, o marcador (letra e forma) vem antes do selo.
+ */
 export function SeloDoTipo({ tipo }: { tipo: SeloDaSerie }) {
   const tom = useCorDaSerie(tipo.cor).categoria;
-  return <View><Selo texto={tipo.nome} categoria={tom ? { cor: tom.cor, fundo: tom.fundo } : undefined} pilula={!tom} /></View>;
+  const selo = <Selo texto={tipo.nome} categoria={tom ? { cor: tom.cor, fundo: tom.fundo } : undefined} pilula={!tom} />;
+  return tipo.marcador ? <View style={estilos.comMarcador}><MarcadorDoTipo marcador={tipo.marcador} tom={tom} />{selo}</View> : <View>{selo}</View>;
 }
 
 /** Os três botões da linha de ações do exercício (Vídeo, Como fazer, Descanso) cabem numa linha em 390 px só sem ícone e com 8 px de respiro. */
@@ -223,6 +227,7 @@ export function RepsRapidas({ numeros, numero, aoEscolher, selecionado = null }:
 const estilos = StyleSheet.create({
   cabeca: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espaco(1), rowGap: espaco(0.5) },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), flexShrink: 1 },
+  comMarcador: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   meta: { borderRadius: RAIO, borderLeftWidth: 3, paddingVertical: espaco(1), paddingHorizontal: espaco(1.25), gap: 2 },
   linha: { flexDirection: 'row', alignItems: 'baseline', gap: espaco(0.75), flexWrap: 'wrap' },
   hoje: { marginTop: espaco(0.5) },

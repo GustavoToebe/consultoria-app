@@ -260,6 +260,21 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       expect(blocos[0]!.linhas.flatMap((l) => l.tipos.map((t) => t.texto)).slice(0, 2)).toEqual(['Aquecimento geral 1×', 'Aquecimento específico 2×']);
     });
 
+    it('a cor que o treinador deu ao tipo (HEX) vai para o cartão no lugar da padrão', () => {
+      const comCor = { ...cfg, tipos: cfg.tipos.map((t) => (t.codigo === 'WORKING' ? { ...t, cor: '#c2410c' } : t)) };
+      const [e] = exerciciosDoCartao([cadeira], registros(todasDaCadeira.slice(0, 6)), comCor);
+      expect(e!.tipos.map((t) => t.cor)).toEqual(['CIANO', 'AZUL', '#C2410C']);
+    });
+
+    it('bolinha com HEX: mantém o tom que já contrasta e ajusta o que some no fundo (3:1)', () => {
+      const claro = coresDoModelo('claro', null);
+      const escuro = coresDoModelo('lista', null);
+      expect(corDaBolinha('#C2410C', claro)).toBe('#C2410C');
+      for (const fundo of [claro, escuro]) {
+        for (const hex of ['#FFFF00', '#111111', '#7DD3FC'] as const) expect(contraste(corDaBolinha(hex, fundo), fundo.fundo)).toBeGreaterThanOrEqual(3);
+      }
+    });
+
     it('bolinha: a cor do tipo na variante do fundo (escura no "Lista"); sem cor, a suave', () => {
       const escuro = coresDoModelo('lista', null);
       expect(corDaBolinha('CIANO', escuro)).toBe(PALETA_DE_IDENTIFICACAO.escuro.CIANO);

@@ -1,6 +1,8 @@
 import { BookPlus, CalendarDays } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 
+import type { Configuracao } from '../../api/tipos';
+import type { Preferencias } from '../../dominio/preferencias';
 import { SEM_GRUPO, type ResumoDoTreino } from '../../dominio/volumeDoTreino';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
@@ -19,8 +21,8 @@ export const PAINEL_DA_SEMANA = 'editor:resumo-da-semana';
 const contar = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** "3 sessões de treino" e, depois, os mesmos selos da sessão (exercícios, séries, de trabalho, cardio), somando a semana. */
-function contagensDaSemana(r: ResumoDoTreino, semTrabalho: boolean): Contagem[] {
-  return [{ texto: contar(r.sessoesDeTreino, 'sessão de treino', 'sessões de treino'), Icone: CalendarDays, cor: 'AZUL' }, ...contagensDaSessao(r, semTrabalho)];
+function contagensDaSemana(r: ResumoDoTreino, semTrabalho: boolean, config: Configuracao | null | undefined, preferencias: Preferencias): Contagem[] {
+  return [{ texto: contar(r.sessoesDeTreino, 'sessão de treino', 'sessões de treino'), Icone: CalendarDays, cor: 'AZUL' }, ...contagensDaSessao(r, semTrabalho, config, preferencias)];
 }
 
 interface Props {
@@ -36,6 +38,8 @@ interface Props {
    * exercício fora da biblioteca (`exerciciosForaDaBiblioteca`); sem ele (leitura), nada.
    */
   aoAdicionarNaBiblioteca?: () => void;
+  /** A metodologia do plano: a cor que o treinador deu a cada tipo (`TipoDeSerie.cor`) nos ladrilhos de "Séries por tipo". */
+  config?: Configuracao | null;
 }
 
 /**
@@ -44,8 +48,8 @@ interface Props {
  * blocos da mesma altura lado a lado (empilham no estreito): séries de trabalho por grupo com a frequência, séries por
  * tipo e cardio. Só leitura e soma do que está no plano; atualiza a cada edição porque quem chama recalcula no render.
  */
-export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false, aoAdicionarNaBiblioteca }: Props) {
-  const { cores } = useTema();
+export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false, aoAdicionarNaBiblioteca, config }: Props) {
+  const { cores, preferencias } = useTema();
   const painel = usePainelRecolhivel(PAINEL_DA_SEMANA, true);
   const aoAdicionar = resumo.porGrupoMuscular.some((g) => g.grupo === SEM_GRUPO) ? aoAdicionarNaBiblioteca : undefined;
   // 12/12: recolhe pela barra inteira, com o chevron colado ao título, como a "Configuração do plano" (`Cartao recolhivel`);
@@ -53,7 +57,7 @@ export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false, aoAdicio
   return (
     <Cartao faixa titulo="Resumo da semana" recolhivel recolhido={painel.recolhido} aoAlternar={painel.alternar}
       aoLadoDoTitulo={resumo.semDiaFixo ? <DicaDeTexto rotulo="Como a semana é contada" texto="Considera cada sessão uma vez na semana." /> : undefined}
-      resumo={<LinhaDeContagens rotulo="Totais da semana" contagens={contagensDaSemana(resumo, semTrabalho)} />}>
+      resumo={<LinhaDeContagens rotulo="Totais da semana" contagens={contagensDaSemana(resumo, semTrabalho, config, preferencias)} />}>
       <View style={estilos.blocos}>
         <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
           <View style={[estilos.tituloDoBloco, aoAdicionar ? estilos.comBotao : null]}>
@@ -65,7 +69,7 @@ export function ResumoDaSemana({ resumo, semTipos, semTrabalho = false, aoAdicio
         {semTipos ? null : (
           <View style={[estilos.bloco, { borderColor: cores.divisor }]}>
             <Texto variante="rotulo" cor="suave">Séries por tipo</Texto>
-            <SeriesPorTipo porTipo={resumo.porTipo} coluna />
+            <SeriesPorTipo porTipo={resumo.porTipo} config={config} coluna />
           </View>
         )}
         <View style={[estilos.bloco, { borderColor: cores.divisor }]}>

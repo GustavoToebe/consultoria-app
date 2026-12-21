@@ -89,6 +89,31 @@ export function semOFiltro(f: FiltrosDeAuditoria, chave: ChaveDoFiltro): Filtros
   return { ...f, periodo: SEM_PERIODO };
 }
 
+/** Teto da busca livre (`busca` de `GET /auditoria`; a API recusa acima disso com 400 `FILTRO_INVALIDO`). */
+export const TAMANHO_MAXIMO_DA_BUSCA = 100;
+
+export interface VazioDaAuditoria { titulo: string; texto: string; acao: 'LIMPAR_BUSCA' | 'LIMPAR_FILTROS' | 'VER_TUDO' | null }
+
+/**
+ * O que a lista sem eventos diz e a saída que oferece, na ordem do que mais provavelmente esvaziou a lista: a busca
+ * (a última coisa digitada; o "Limpar filtros" da barra continua à vista ao lado dos chips), os filtros do painel, o atalho.
+ * Sem nada disso, é a consultoria que ainda não tem evento. `atalho` = o rótulo do atalho em vigor, `null` em "Tudo".
+ */
+export function semEventos({ termo, comFiltros, atalho }: { termo: string; comFiltros: boolean; atalho: string | null }): VazioDaAuditoria {
+  if (termo) {
+    return { titulo: 'Nenhum evento encontrado', texto: `Nada com “${termo}”${comFiltros || atalho ? ' nestes filtros' : ''}. Confira a escrita ou limpe a busca.`, acao: 'LIMPAR_BUSCA' };
+  }
+  if (comFiltros) {
+    return {
+      titulo: 'Sem eventos neste filtro',
+      texto: atalho ? `Nenhum evento em “${atalho}” com estes filtros. Tente outro atalho, período, pessoa ou ação.` : 'Tente outro período, pessoa ou ação.',
+      acao: 'LIMPAR_FILTROS',
+    };
+  }
+  if (atalho) return { titulo: 'Sem eventos neste filtro', texto: `Nenhum evento em “${atalho}” no último ano. Escolha outro atalho.`, acao: 'VER_TUDO' };
+  return { titulo: 'Nenhum evento ainda', texto: 'As ações feitas na consultoria aparecem aqui e ficam guardadas por um ano.', acao: null };
+}
+
 /** As pessoas da equipe (por nome) e "Sistema" por último. */
 export function opcoesDePessoa(membros: readonly { id: string; nome: string }[]) {
   return [...membros.map((m) => ({ valor: m.id, rotulo: m.nome })).sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR')),

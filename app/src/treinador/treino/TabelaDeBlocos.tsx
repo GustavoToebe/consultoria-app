@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, CircleAlert, Ellipsis, Plus, TriangleAlert } fr
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import type { MarcadorDoTipo as Marcador } from '../../dominio/coresDeSerie';
 import { textoAcessivelDoBloco, textoDaVariacao, type ResumoDoBloco } from '../../dominio/editorDeTreino';
 import { TEXTO_FALTA_DESCANSO } from '../../dominio/pontosParaRevisar';
 import { useTema } from '../../tema/TemaProvider';
@@ -10,7 +11,7 @@ import { ALVO_TOQUE, espaco, fontes } from '../../tema/tokens';
 import { AlcaDeArraste, ItemArrastavel, LARGURA_DA_ALCA, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { Selo } from '../../ui/Selo';
 import { IconeBotao } from '../../ui/IconeBotao';
-import { CamadaDaSerie, fundoDaSerie } from '../../ui/CamadaDaSerie';
+import { CamadaDaSerie, fundoDaSerie, MarcadorDoTipo } from '../../ui/CamadaDaSerie';
 import { LARGURA_DA_FAIXA_DA_SERIE, pinturaDaSerie } from '../../ui/pinturaDaSerie';
 import { sobre as comMouse } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -27,8 +28,10 @@ export interface LinhaDoBloco {
   serie: string;
   /** "WS", "Back off": a coluna Tipo (cardio não tem). */
   tipo?: string;
-  /** Cor do selo do tipo (`identificacao[chave]`); nula no modo "Cor de ação" das séries (selo neutro, o tipo pelo nome). */
+  /** Cor do selo do tipo (`ui/useCorDosTipos`); nula no modo "Cor de ação" das séries (selo neutro, o tipo pelo nome). */
   categoria?: { cor: string; fundo: string };
+  /** Marcador não-cor do tipo (modo daltônico), antes do selo; só com `categoria`. */
+  marcador?: Marcador | null;
   /** Cor da série (`ui/pinturaDaSerie.corDaSerie`: a do tipo ou a de ação): linha pintada e faixa reta; nula = linha neutra. */
   cor?: string | null;
   /** A coluna Carga, já em texto (`cargaDoBloco`); "—" sem carga prescrita; "Falta a carga" com `cargaFalta`. */
@@ -173,6 +176,7 @@ export function TabelaDeBlocos({ linhas, ativa, aoMudar, depois, nova, empilhado
     );
     const tipo = (
       <View style={estilos.titulo}>
+        {l.tipo && l.marcador && l.categoria ? <MarcadorDoTipo marcador={l.marcador} tom={l.categoria} /> : null}
         {l.tipo ? <Selo texto={l.tipo} categoria={l.categoria} /> : <Texto cor="suave">—</Texto>}
       </View>
     );

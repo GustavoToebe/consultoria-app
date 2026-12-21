@@ -124,7 +124,7 @@ test('cadastro: Brasil mascarado, telefone inválido mostra a mensagem, busca pe
   await telefone(page).fill('459');
   await expect(page.getByText('Telefone inválido. Informe o DDD e o número.')).toBeVisible();
   await expect(telefone(page)).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByRole('button', { name: 'Cadastrar', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Salvar aluno', exact: true }).first()).toBeDisabled();
 
   // Busca pelo DDI ("+351"), Esc fecha sem escolher e o foco volta ao botão do país.
   const brasil = botaoDoPais(page, 'País: Brasil +55. Escolher.');

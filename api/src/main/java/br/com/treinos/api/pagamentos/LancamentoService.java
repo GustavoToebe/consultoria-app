@@ -58,7 +58,7 @@ public class LancamentoService {
                 .map(c -> c.toLowerCase(java.util.Locale.ROOT)).distinct().toList();
         boolean temBusca = busca != null && !busca.isBlank();
         var page = lancamentos.filtrar(inicio, fim, filtroTipo, !categorias.isEmpty(),
-                categorias.isEmpty() ? List.of("") : categorias, temBusca, Buscas.padrao(busca),
+                categorias.isEmpty() ? List.of("") : categorias, temBusca, Buscas.padraoSemAcento(busca),
                 PageRequest.of(Math.max(0, pagina), TAMANHO_PAGINA));
         return new PaginaLancamentos(page.getContent().stream().map(Respostas::lancamento).toList(),
                 page.getTotalElements(), Math.max(0, pagina));

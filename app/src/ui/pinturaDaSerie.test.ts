@@ -1,5 +1,6 @@
 import { coresComBordasReforcadas, coresComContraste } from '../dominio/preferencias';
 import { CHAVES_DE_IDENTIFICACAO, CODIGOS_DA_COR_DE_ACAO, coresDaAcao, coresDeIdentificacao, contraste, misturar, PALETA_DE_IDENTIFICACAO, PALETAS, type Cores, type VarianteDoTema } from '../tema/tokens';
+import { derivarCorDoTipo } from '../dominio/coresDeSerie';
 import { corDaSerie, pinturaDaSerie, type EstadoDaSerie } from './pinturaDaSerie';
 import { superficiePintada } from './superficiePintada';
 import { coresDaEdicao } from './selecao';
@@ -90,5 +91,14 @@ describe('pinturaDaSerie e corDaSerie', () => {
     expect(corDaSerie('ACAO', 'AZUL', identificacao, cores)).toEqual({ cor: cores.acao, categoria: null });
     expect(corDaSerie('ACAO', null, identificacao, cores)).toEqual({ cor: null, categoria: null });
     expect(corDaSerie('TIPO', 'AZUL', undefined, cores)).toEqual({ cor: null, categoria: null });
+  });
+  it('HEX do treinador: derivado para o tema (sem variante, ela sai da superfície), legível no cartão; no modo de ação, a de ação', () => {
+    const escuro = corDaSerie('TIPO', '#1A237E', identificacao, cores);
+    expect(escuro).toEqual({ cor: derivarCorDoTipo('#1A237E', cores, 'escuro').cor, categoria: derivarCorDoTipo('#1A237E', cores, 'escuro') });
+    expect(contraste(escuro.cor!, cores.superficie)).toBeGreaterThanOrEqual(4.5);
+    const claro = PALETAS.CLARO.cores;
+    expect(corDaSerie('TIPO', '#1A237E', coresDeIdentificacao(claro, 'claro'), claro).categoria).toEqual(derivarCorDoTipo('#1A237E', claro, 'claro'));
+    expect(corDaSerie('TIPO', '#1A237E', identificacao, cores, 'escuro', true).categoria).toEqual(derivarCorDoTipo('#1A237E', cores, 'escuro', true));
+    expect(corDaSerie('ACAO', '#1A237E', identificacao, cores)).toEqual({ cor: cores.acao, categoria: null });
   });
 });
