@@ -14,6 +14,7 @@ import { ALVO_TOQUE, espaco, fontes, LARGURA_MENU_LATERAL } from '../tema/tokens
 import { AjudaDoCabecalho } from './AjudaDoCabecalho';
 import { useSaidaGuardada } from './GuardaDeSaida';
 import { IconeBotao } from './IconeBotao';
+import type { ItemComIcone } from './ListaComIcones';
 import { MarcaTitulo } from './MarcaTitulo';
 import { Selo } from './Selo';
 import { Texto } from './Texto';
@@ -37,6 +38,8 @@ interface Props {
    * (`AjudaDoCabecalho`), com o "Saiba mais" da Ajuda quando a tela tem artigo (`dominio/ajudaDaTela`).
    */
   descricao?: string;
+  /** Regras curtas com ícone no mesmo ⓘ, embaixo da `descricao` (Sem registro: o que conta, as faixas, o aviso). */
+  descricaoEmLista?: readonly ItemComIcone[];
   acoes?: ReactNode;
   /** Peça pequena à esquerda do título (a foto do aluno na ficha). Fica na mesma linha, depois da seta de voltar. */
   antesDoTitulo?: ReactNode;
@@ -81,7 +84,7 @@ interface Props {
  * Topo das telas: marca do treinador (ou título da página), selo de "sem conexão" e ações à direita. O título é o
  * único h1 da tela (a marca sem título vira o h1 nas telas públicas e do aluno).
  */
-export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, depoisDaAjuda, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha, meio }: Props) {
+export function Cabecalho({ titulo, subtitulo, descricao, descricaoEmLista, trilha, acoes, antesDoTitulo, aoLadoDoTitulo, depoisDaAjuda, acoesNaLinha, mostrarMarca, voltar: voltarPedido, aoVoltar, setaNaTrilha, meio }: Props) {
   const { marca, offline, usuario } = useSessao();
   const { cores, fatorTexto } = useTema();
   const { width } = useWindowDimensions();
@@ -175,7 +178,7 @@ export function Cabecalho({ titulo, subtitulo, descricao, trilha, acoes, antesDo
             <View style={[estilos.linhaDoTitulo, meio ? estilos.linhaNatural : null]} onLayout={meio ? medir('titulo') : undefined}>
               <Texto variante="titulo" nivel={1} style={estilos.titulo}>{titulo}</Texto>
               {aoLadoDoTitulo ? <View style={estilos.aoLadoDoTitulo}>{aoLadoDoTitulo}</View> : null}
-              {descricao ? <AjudaDoCabecalho texto={descricao} artigo={artigoDaTela(caminho)} aoMudar={setBalaoAberto} /> : null}
+              {descricao ? <AjudaDoCabecalho texto={descricao} itens={descricaoEmLista} artigo={artigoDaTela(caminho)} aoMudar={setBalaoAberto} /> : null}
               {depoisDaAjuda ? <View style={[estilos.depoisDaAjuda, { minHeight: escalar(LINHA_DO_TITULO, fatorTexto) }]}>{depoisDaAjuda}</View> : null}
             </View>
           ) : null}

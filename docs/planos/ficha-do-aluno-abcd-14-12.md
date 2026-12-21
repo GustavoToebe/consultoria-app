@@ -112,3 +112,11 @@ lista de alunos, das atualizações, das bibliotecas, das folhas e do `layout-es
   formulário mudaria (o esticar do Contato/Redes/Acompanhamento e o cartão Anamnese em 2560/3440), que é do hotfix do
   layout (Coordenação). O cartão "Configuração do acompanhamento" não tem vazio interno de 1280 a 3440 (e2e do F).
 
+
+### Lote D2 (15/12)
+
+- Indicador deslizante nas `ui/Abas` (200 ms, sem movimento com movimento reduzido) e esqueleto só depois de 200 ms
+  (`ui/Esqueleto`, invisível no lugar antes disso), as duas no app todo; o esqueleto da ficha antes do aluno chegar tem a
+  forma da aba (um bloco por cartão).
+- Testes: `ui/Esqueleto.test.tsx` (o atraso, com relógio falso) e `e2e/abas-indicador.spec.ts` (o traço sob a aba ativa,
+  no meio do caminho durante o deslize e direto com movimento reduzido).
