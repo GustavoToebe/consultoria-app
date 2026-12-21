@@ -26,7 +26,7 @@ describe('preferências pessoais', () => {
   });
 
   it('aceita o objeto e o texto salvo, valor por valor', () => {
-    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
+    const salvo = { tema: 'SISTEMA', contraste: 'ALTO', tamanhoTexto: 'EXTRA', larguraConteudo: 'LIMITADA', detalhesAbrem: 'CENTRO', corDasSeries: 'ACAO', previaNoEditor: 'SEMPRE_MINIMIZADA', modoDoEditor: 'SIMPLES', movimento: 'REDUZIDO', vibracao: 'FORTE', notificacaoDoTreino: false, cargaNoBloqueio: false, botaoConcluirSerie: false, avisoDoDescanso: 'SO_BARRA', somDoAviso: false, barraNoApp: false, graficos: false, bordasReforcadas: true, barrasEscuras: false, diasSemRegistro: 14, mostrarFasesDoCiclo: true, pdfDieta: { modo: 'detalhado', periodo: 'mes', fatores: false }, logoNaComparacao: false, lembretesCompromisso: true, avisoNoCelular: true, agendasOcultas: ['compromissos', 'a1'], gruposRecolhidos: ['Acompanhamento', 'Gestão'], paineisRecolhidos: ['editor:lista-de-exercicios'], unidadeDeCarga: 'lb', academia: { anilhasKg: [20, 10, 5, 2.5], pilha: { passoKg: 5, maximoKg: 100, auxiliaresKg: [1.25, 2.5] }, halteresKg: [10, 12] }, tipoDeEquipamentoPorExercicio: { ex1: 'HALTER' }, passoDoTutorial: 4, corDeAcao: 'VIOLETA', corDeAcaoPersonalizada: '#12AB34', painelDoInicio: { ordem: ['financeiro', 'alunos', 'atualizacoes', 'interessados', 'treinos', 'pastas', 'agenda', 'recebido', 'aniversarios', 'notas', 'satisfacao', 'semRegistro'], escondidos: ['agenda', 'recebido'], meus: { agenda: true, interessados: false }, tamanhos: { alunos: 3 }, opcoes: { aniversarios: { dias: 3 } } } };
     expect(normalizarPreferencias(salvo)).toEqual(salvo);
     expect(normalizarPreferencias(JSON.stringify(salvo))).toEqual(salvo);
     expect(normalizarPreferencias({ tema: 'CLARO' })).toEqual({ ...PREFERENCIAS_PADRAO, tema: 'CLARO' });
@@ -359,5 +359,15 @@ describe('painéis recolhidos dos editores (10/12)', () => {
     expect(depois).toHaveLength(PAINEIS_RECOLHIDOS_MAXIMO);
     expect(depois[depois.length - 1]).toBe('novo');
     expect(depois).not.toContain('p0');
+  });
+});
+
+describe('academia nas preferências', () => {
+  it('nasce vazia e descarta o que não é academia nem tipo de equipamento', () => {
+    expect(PREFERENCIAS_PADRAO.academia).toBeNull();
+    expect(PREFERENCIAS_PADRAO.tipoDeEquipamentoPorExercicio).toEqual({});
+    const p = normalizarPreferencias({ academia: { anilhasKg: [] }, tipoDeEquipamentoPorExercicio: { a: 'BARRA', b: 'FOGUETE', c: 3 } });
+    expect(p.academia).toBeNull();
+    expect(p.tipoDeEquipamentoPorExercicio).toEqual({ a: 'BARRA' });
   });
 });

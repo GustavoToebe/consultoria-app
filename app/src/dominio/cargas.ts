@@ -4,6 +4,7 @@ import { numeroParaTela } from './formatos';
 import { kgParaTela, passoNaTela, telaParaKg, textoDaCarga, textoDoPasso, type UnidadeDeCarga } from './unidadeDeCarga';
 import { tipoTrabalho as tipoTrabalhoDaMetodologia } from './metodologia';
 import { cargaIlegivel } from './modoDeCarga';
+import type { CargasPossiveis } from './cargasPossiveis';
 import { exercicioEhDeMaquina } from './cargaEmPlacas';
 import { FAIXA_ACIMA_DA_ANTERIOR } from './percentuais';
 import { temEtapaEmPercentual } from './validacaoDeSerie';
@@ -45,6 +46,10 @@ export interface SerieCalculada {
   referencia: ReferenciaDaCarga | null;
   /** Texto da meta: "Meta: 3 a 6 reps · 50% da WS", "Meta: AMRAP reps · 1 RIR". */
   meta: string;
+  /** Só com a academia cadastrada (`cargasPossiveis`): as cargas que dá para montar logo abaixo e logo acima da sugestão. */
+  vizinhas?: { abaixo: number | null; acima: number | null } | null;
+  /** Só carga fixa do treinador que o aluno não consegue montar: a mais próxima possível, como dica. A carga do treinador não muda. */
+  cargaPossivelMaisProxima?: number | null;
 }
 
 /** Arredonda ao múltiplo do passo (0,25 / 0,5 / 1 / 2,5 kg), sem erro de ponto flutuante: ao mais próximo, ou para cima ou para baixo. */
@@ -134,14 +139,17 @@ export function referenciaDaSerie(series: readonly Serie[], indice: number, carg
 export const modoComReferenciaExterna = (s: Serie): boolean => ['CARGA_TRABALHO', 'PERCENTUAL_WS'].includes(modo(s));
 
 /** Sugestão da série sobre uma referência externa (a calculada agora ou a congelada nas etapas). */
-export function sugestaoSobreReferencia(s: Serie, referencia: number | null, passo: number): number | null {
+export function sugestaoSobreReferencia(s: Serie, referencia: number | null, passo: number, possiveis?: CargasPossiveis | null): number | null {
   if (referencia == null) return null;
   switch (modo(s)) {
     case 'CARGA_TRABALHO':
       return referencia;
     case 'PERCENTUAL_WS': {
       const percentual = s.carga?.percentualMin ?? null;
-      return percentual == null ? null : arredondar((referencia * percentual) / 100, passo);
+      if (percentual == null) return null;
+      const bruto = (referencia * percentual) / 100;
+      // Com a academia cadastrada, a mais próxima que dá para montar (empate vai para a menor); sem ela, o passo da metodologia.
+      return possiveis?.maisProxima(bruto) ?? arredondar(bruto, passo);
     }
     default:
       return null;
@@ -197,6 +205,7 @@ export function calcularProgressaoDeTrabalho(
   arredondamentoKg: number,
   unidade: UnidadeDeCarga = 'kg',
   regra: RegraDeProgressao | null | undefined = 'ATINGIR_TOPO',
+  possiveis?: CargasPossiveis | null,
 ): ProgressaoDeTrabalho | null {
   if (!ehSerieDeTrabalho(serie) || serie.cardio) return null;
   if (ultima?.carga == null || ultima.carga <= 0) return null;
@@ -205,10 +214,14 @@ export function calcularProgressaoDeTrabalho(
   const metaPiso = serie.repsMin ?? serie.repsMax;
   if (metaTopo == null || metaPiso == null) return null;
   const bateu = avaliarProgressaoDaWs({ serie, carga: ultima.carga, repeticoes: ultima.repeticoes, ultima, regra });
-  if (bateu) {
-    const sugestaoKg = unidade === 'kg'
+  // Com a academia cadastrada, sobe para a PRÓXIMA carga que existe (o inventário é em kg e vale também em libra); sem carga
+  // maior montável, não há para onde subir e a carga fica (cai em "buscar repetições").
+  const sugestaoKg = !bateu ? null
+    : possiveis ? possiveis.proximaAcima(ultima.carga)
+    : unidade === 'kg'
       ? arredondar(ultima.carga + arredondamentoKg, arredondamentoKg)
       : telaParaKg((kgParaTela(ultima.carga, 'lb') as number) + passoNaTela(arredondamentoKg, 'lb'), 'lb') as number;
+  if (sugestaoKg != null) {
     return {
       sugestaoKg,
       incrementoKg: Math.round((sugestaoKg - ultima.carga) * 1000) / 1000,
@@ -247,8 +260,11 @@ export function calcularCargasDoExercicio(
     unidade?: UnidadeDeCarga;
     /** Regra de progressao da metodologia (ausente = a da `metodologia`, senao ATINGIR_TOPO). */
     regraDeProgressao?: RegraDeProgressao | null;
+    /** As cargas que a academia do aluno permite para este exercício (`dominio/cargasPossiveis`); ausente = arredondamento de sempre. */
+    cargasPossiveis?: CargasPossiveis | null;
   },
 ): SerieCalculada[] {
+  const possiveis = config.cargasPossiveis ?? null;
   const semCarga = exercicio.unidade === 'nenhuma';
   const series = exercicio.series;
   // Sugestões já calculadas, na ordem: a base do Top set sem registro na série anterior.
@@ -267,19 +283,19 @@ export function calcularCargasDoExercicio(
     if (!semCarga && !ilegivel && !serie.cardio) {
       switch (modo(serie)) {
         case 'CARGA_TRABALHO': {
-          const prog = config.cargaManual ? null : calcularProgressaoDeTrabalho(serie, config.ultima ?? null, config.arredondamentoKg, config.unidade ?? 'kg', config.regraDeProgressao ?? config.metodologia?.regraDeProgressao);
+          const prog = config.cargaManual ? null : calcularProgressaoDeTrabalho(serie, config.ultima ?? null, config.arredondamentoKg, config.unidade ?? 'kg', config.regraDeProgressao ?? config.metodologia?.regraDeProgressao, possiveis);
           if (prog) {
             sugestao = prog.sugestaoKg;
             sugestaoReps = prog.sugestaoReps;
             incrementoKg = prog.incrementoKg;
             progressao = prog.progressao;
           } else {
-            sugestao = sugestaoSobreReferencia(serie, referencia?.valor ?? null, config.arredondamentoKg);
+            sugestao = sugestaoSobreReferencia(serie, referencia?.valor ?? null, config.arredondamentoKg, possiveis);
           }
           break;
         }
         case 'PERCENTUAL_WS':
-          sugestao = sugestaoSobreReferencia(serie, referencia?.valor ?? null, config.arredondamentoKg);
+          sugestao = sugestaoSobreReferencia(serie, referencia?.valor ?? null, config.arredondamentoKg, possiveis);
           break;
         case 'CARGA_FIXA':
           sugestao = carga?.valorKg ?? null;
@@ -291,14 +307,23 @@ export function calcularCargasDoExercicio(
             const kgAcima = carga?.modo === 'ACIMA_DA_ANTERIOR' ? carga.kgMin : null;
             // Para cima: arredondar ao mais próximo devolveria a própria base em cargas pequenas (+1% de 20 kg).
             const alvo = base == null ? null : kgAcima != null ? base + kgAcima : base * (1 + percentualAcimaDaAnterior(serie, exercicio.modalidade) / 100);
-            if (alvo != null) sugestao = arredondar(alvo, config.arredondamentoKg, 'cima');
+            if (alvo != null) sugestao = possiveis?.proximaAcimaOuIgual(alvo) ?? arredondar(alvo, config.arredondamentoKg, 'cima');
           }
           break;
       }
     }
     sugestoes.push(sugestao);
     // `meta` fica em kg: a tela do aluno monta o texto da meta em `aluno/serieDoAluno` (com a unidade dele) e não lê este campo.
-    return { serie, sugestao, sugestaoReps, incrementoKg, progressao, referencia, meta: metaDaSerie(serie, config.tipoTrabalho, semCarga, config.metodologia) };
+    const final = sugestao;
+    // Carga fixa do treinador nunca é trocada: se não dá para montar, só a mais próxima vai como dica.
+    const comInventario = possiveis != null && final != null && final > 0 ? { possiveis, final } : null;
+    return {
+      serie, sugestao, sugestaoReps, incrementoKg, progressao, referencia, meta: metaDaSerie(serie, config.tipoTrabalho, semCarga, config.metodologia),
+      ...(comInventario && {
+        vizinhas: comInventario.possiveis.vizinhas(comInventario.final),
+        cargaPossivelMaisProxima: modo(serie) === 'CARGA_FIXA' && !comInventario.possiveis.contem(comInventario.final) ? comInventario.possiveis.maisProxima(comInventario.final) : null,
+      }),
+    };
   });
 }
 
