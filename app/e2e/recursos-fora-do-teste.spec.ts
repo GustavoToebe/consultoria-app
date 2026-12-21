@@ -94,7 +94,7 @@ for (const largura of [390, 1280]) {
   });
 }
 
-test('Trazer dieta de PDF: aviso pintado e "Escolher o PDF" desabilitado com motivo', async ({ page }) => {
+test('Trazer dieta de arquivo: aviso pintado e "Escolher o arquivo" desabilitado com motivo', async ({ page }) => {
   const { errosDaPagina } = await (async () => {
     const api = await simularApi(page, {
       ...(await sessao(page, TREINADOR, { permissoes: ACESSO_TOTAL, emTeste: true, migracaoAssistidaHabilitada: true })),
@@ -113,13 +113,13 @@ test('Trazer dieta de PDF: aviso pintado e "Escolher o PDF" desabilitado com mot
     });
     await page.goto(`/treinador/dietas/${DIETA_PLANO_ID}/editar`);
     await page.getByRole('button', { name: 'Modelos prontos', exact: true }).first().click();
-    await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de PDF', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Modelos prontos' }).getByRole('button', { name: 'Trazer dieta de arquivo', exact: true }).click();
     return api;
   })();
-  const folha = page.getByRole('dialog', { name: 'Trazer dieta de PDF' });
+  const folha = page.getByRole('dialog', { name: 'Trazer dieta de arquivo' });
   await expect(folha.getByTestId('aviso-fora-do-teste')).toContainText(AVISO);
   await expect(folha.getByTestId('aviso-fora-do-teste').getByRole('link', { name: 'Ver planos' })).toHaveAttribute('href', '/treinador/minha-conta');
-  await expect(folha.getByRole('button', { name: 'Escolher o PDF' })).toBeDisabled();
+  await expect(folha.getByRole('button', { name: 'Escolher o arquivo' })).toBeDisabled();
   await expect(folha.getByText(AVISO)).toHaveCount(2);
   expect(errosDaPagina).toEqual([]);
 });
