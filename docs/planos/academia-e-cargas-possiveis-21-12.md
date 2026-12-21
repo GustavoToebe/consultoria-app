@@ -22,10 +22,10 @@ O aluno informa uma vez o que a academia dele tem (anilhas, pilhas, halteres) e 
 
 ## Passos
 
-- [ ] 1. Regra pura `dominio/cargasPossiveis.ts` com testes (anilhas por lado, pilha, auxiliares, halteres, vizinhas) — commit/run: —
-- [ ] 2. Preferência "Minha academia" (inventário) em `dominio/preferencias.ts`, com migração do JSON existente — commit/run: —
-- [ ] 3. Tipo de equipamento por exercício (sugerido pelo campo Equipamento da biblioteca; editável; guardado no aparelho) — commit/run: —
-- [ ] 4. Integrar em `cargas.ts` (`sugestaoSobreReferencia`, `calcularProgressaoDeTrabalho`) por parâmetro opcional — commit/run: —
+- [x] 1. Regra pura `dominio/cargasPossiveis.ts` com testes (anilhas por lado, pilha, auxiliares, halteres, vizinhas) — feito no commit cac3feec2 (local); run da CI: pendente
+- [x] 2. Preferência "Minha academia" (inventário) em `dominio/preferencias.ts`, com migração do JSON existente — feito no commit cac3feec2 (local; sem migração de JSON, o campo novo nasce nulo); run da CI: pendente
+- [x] 3. Tipo de equipamento por exercício (sugerido pelo campo Equipamento da biblioteca; editável; guardado no aparelho) — regra feita no commit cac3feec2 (`sugerirTipoDeEquipamento`, `tipoDoExercicio`); a escolha na tela fica no passo 5; run da CI: pendente
+- [x] 4. Integrar em `cargas.ts` (`sugestaoSobreReferencia`, `calcularProgressaoDeTrabalho`) por parâmetro opcional — feito no commit cac3feec2 (parâmetro opcional `cargasPossiveis`; ligar nos chamadores é do passo 5); run da CI: pendente
 - [ ] 5. Telas: Perfil › Preferências › Minha academia; escolha do tipo na primeira vez que o exercício aparece; vizinhas e a dica da carga fixa no `ExercicioAluno` — commit/run: —
 - [ ] 6. Fase 2 (só depois do uso real): enviar o inventário à API para o treinador ver — commit/run: —
 
@@ -47,4 +47,5 @@ Passos 1 e 4 ficam com o `executor` (regra e teste primeiro); 2 e 3 também; 5 v
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Verificar no código: o campo Equipamento da biblioteca (valores possíveis) e a leitura do JSON de preferências com campo novo.
+- Passos 1 a 4 feitos (21/12, regra e integração só no app). Falta o passo 5 (telas, `executor-front`) e ligar `cargasPossiveis` nos chamadores de `calcularCargasDoExercicio` (`aluno/ExercicioAluno.tsx`, `app/aluno/sessao/[uid]/[exercicio].tsx`).
+- Decisões para o Gustavo: (1) a conta real do exemplo da aceitação dá 53,9 → 55, não 54, com 20/10/5/2,5 por lado (os totais são múltiplos de 5); (2) os pesos auxiliares da pilha são lidos como subconjunto (cada um no máximo uma vez); (3) barra e placas por lado se comportam igual (2 × a soma de um lado); (4) um único passo de pilha para a academia toda; (5) o equipamento "Máquina" não tem sugestão automática de tipo, a tela pergunta.
