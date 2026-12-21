@@ -128,10 +128,10 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
     setCaixaDaAberta((c) => (c && c.valor === nova.valor && c.x === nova.x && c.y === nova.y && c.altura === nova.altura ? c : nova));
   };
   const medir = (valor: string, sel: boolean) => (e: LayoutChangeEvent) => guardar(valor, sel, e.nativeEvent.layout);
-  // A caixa de cada aba (o filho direto da lista), para medir de novo quando a ordem muda (arrastar ou ⋯, 21/12): a aba que
+  // A caixa de cada aba (o filho direto da lista: o invólucro do `envolver` ou a própria aba), para medir de novo quando a ordem muda (arrastar ou ⋯, 21/12): a aba que
   // só muda de lugar não muda de tamanho, e na web o `onLayout` não avisa; o ⋯ ficava no lugar antigo.
   const nos = useRef(new Map<string, View>());
-  const embrulha = !!envolver || comAcao;
+  const guardarNo = (valor: string, no: View | null) => { if (no) nos.current.set(valor, no); else nos.current.delete(valor); };
   const ordem = abas.map((a) => a.valor).join(' ');
   const medirDeNovo = useRef(() => {});
   useEffect(() => {
@@ -150,9 +150,9 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
               {abas.map((a, i) => {
                 const sel = a.valor === aberta;
                 const aba = (
-                  <TabsTrigger key={a.valor} value={a.valor} ref={registrar ? (no: View | null) => registrar(a.valor, no) : undefined}
+                  <TabsTrigger key={a.valor} value={a.valor} ref={(no: View | null) => { registrar?.(a.valor, no); if (!envolver) guardarNo(a.valor, no); }}
                     accessibilityRole="tab" accessibilityLabel={a.rotuloAcessivel} accessibilityState={{ selected: sel }}
-                    onLayout={embrulha ? undefined : medir(a.valor, sel)}
+                    onLayout={envolver ? undefined : medir(a.valor, sel)}
                     style={[estilos.aba, envolver && sel ? estilos.abaComAlca : null, sel && comAcao ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
                     <View style={estilos.conteudo}>
                       {a.antes}
@@ -163,10 +163,8 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
                     {a.abaixo}
                   </TabsTrigger>
                 );
-                return embrulha ? (
-                  <View key={a.valor} onLayout={medir(a.valor, sel)} ref={(no: View | null) => { if (no) nos.current.set(a.valor, no); else nos.current.delete(a.valor); }}>
-                    {envolver ? envolver(aba, a.valor, i) : aba}
-                  </View>
+                return envolver ? (
+                  <View key={a.valor} onLayout={medir(a.valor, sel)} ref={(no: View | null) => guardarNo(a.valor, no)}>{envolver(aba, a.valor, i)}</View>
                 ) : aba;
               })}
             </TabsList>
