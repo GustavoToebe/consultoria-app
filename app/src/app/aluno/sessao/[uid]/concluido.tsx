@@ -2,12 +2,13 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Camera, Check, CircleFadingPlus, Copy, Crop, Download, ImagePlus, Medal, Share2, Users, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { Linking, Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type Svg from 'react-native-svg';
 
 import { ErroApi } from '../../../../api/cliente';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
 import { CartaoDoTreino, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
+import { aparelhoComCamera } from '../../../../aluno/cartao/aparelhoComCamera';
 import { CarrosselDoCartao } from '../../../../aluno/cartao/CarrosselDoCartao';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
@@ -257,8 +258,8 @@ export default function TreinoConcluido() {
       <LinhaDeAcoes>
         <Botao rotulo={dados.foto ? 'Trocar foto' : 'Usar minha foto'} tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'}
           desabilitado={!!fotoNoCartao.ocupado} aoTocar={() => void porFoto('galeria')} />
-        {/* Na web o seletor do celular já oferece a câmera. */}
-        {Platform.OS !== 'web' ? (
+        {/* No navegador do celular também: em parte dos Android a galeria não oferece a câmera. */}
+        {aparelhoComCamera() ? (
           <Botao rotulo="Câmera" rotuloAcessivel="Tirar foto para o cartão" tipo="secundario" Icone={Camera} carregando={fotoNoCartao.ocupado === 'camera'}
             desabilitado={!!fotoNoCartao.ocupado} aoTocar={() => void porFoto('camera')} />
         ) : null}

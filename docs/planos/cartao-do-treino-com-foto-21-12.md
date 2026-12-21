@@ -23,6 +23,7 @@ Na tela "Mandou bem!", o aluno põe uma foto dele (a do espelho, por exemplo) de
 | D4 | Privacidade | Foto escolhida aqui fica só na memória da tela: não vai ao servidor nem ao treinador, e não entra nas mídias do treino. Sair da tela a descarta | Gustavo, 21/12 (aprovou o plano) |
 | D5 | Abertura | O cartão continua abrindo num modelo sem foto; escolher uma foto pelo botão leva ao "Foto com exercícios" | Gustavo, 21/12 (aprovou o plano) |
 | D6 | Outras pessoas na foto | Oferecer o "Cobrir área" que já existe; nada automático | Gustavo, 21/12 (aprovou o plano) |
+| D7 | Câmera no navegador | O botão "Câmera" aparece também na web do celular e do tablet (`aluno/cartao/aparelhoComCamera`, abre com `capture`); no computador, não | Gustavo, 21/12 |
 
 ## Desenho (9:16, 1080 × 1920)
 - Topo em 190: logo de 144 e nome. A faixa de cima fica livre para o cabeçalho do Instagram.
