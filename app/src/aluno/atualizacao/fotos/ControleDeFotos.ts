@@ -35,6 +35,9 @@ export interface AjusteDasFotos {
   fechar: () => void;
 }
 
+/** Por que a última foto não entrou, na pergunta em que aconteceu (fica perto da foto até a próxima tentativa). */
+export interface ErroDaFoto { perguntaId: string; texto: string }
+
 /**
  * O que a pergunta FOTOS precisa do formulário da atualização do aluno. Sem este contexto (tela do treinador) a pergunta
  * só mostra as fotos enviadas.
@@ -56,6 +59,8 @@ export interface ControleDeFotos {
   anexar: (perguntaId: string, origem: OrigemDaFoto, limite: number) => Promise<void>;
   remover: (perguntaId: string, item: ItemDeFoto) => Promise<void>;
   ajuste?: AjusteDasFotos;
+  /** Recusa da foto (formato, tamanho, leitura, cobrir ou subir); sem ela, nula. */
+  erroDaFoto?: ErroDaFoto | null;
   /** Página pública da anamnese (sem login): baixa a miniatura da foto enviada pelo código do link, não por `/aluno/fotos`. */
   carregarEnviada?: (id: string) => Promise<Blob>;
 }

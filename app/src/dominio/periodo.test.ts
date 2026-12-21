@@ -1,4 +1,4 @@
-import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximoPeriodo, textoDoCiclo } from './periodo';
+import { cicloDoAluno, dadosDaRenovacao, diasDoPeriodo, fimQueAcompanha, periodoInicial, proximoPeriodo, textoDoCiclo, tituloRenovado } from './periodo';
 
 it('começa hoje e termina depois de N dias contando o primeiro', () => {
   expect(periodoInicial('2026-02-15', 30)).toEqual({ inicio: '15/02/2026', fim: '16/03/2026' });
@@ -18,6 +18,18 @@ it('próximo ciclo começa no dia seguinte ao fim e dura o mesmo tanto', () => {
 });
 
 describe('renovar pasta', () => {
+  it('renovar 3 vezes não muda o nome (o sufixo não acumula, nem com o limite de 120)', () => {
+    const pasta = { titulo: 'teste', inicio: '2026-10-01', fim: '2026-10-30' };
+    let titulo = pasta.titulo;
+    const nomes = [1, 2, 3].map(() => (titulo = dadosDaRenovacao({ ...pasta, titulo }, '2026-10-13', 28).titulo));
+    expect(nomes).toEqual(['teste (renovada)', 'teste (renovada)', 'teste (renovada)']);
+    expect(tituloRenovado('teste (renovada) (renovada)')).toBe('teste (renovada)');
+    const longo = tituloRenovado('x'.repeat(130));
+    expect(longo).toHaveLength(120);
+    expect(tituloRenovado(longo)).toBe(longo);
+  });
+
+
   it('usa o próximo ciclo da pasta, com datas ISO para a API', () => {
     expect(dadosDaRenovacao({ titulo: 'Plano 16', inicio: '2026-10-01', fim: '2026-10-30' }, '2026-10-13', 28)).toEqual({
       titulo: 'Plano 16 (renovada)', inicio: '2026-10-31', fim: '2026-11-29', texto: '31/10/2026 a 29/11/2026', erro: null,

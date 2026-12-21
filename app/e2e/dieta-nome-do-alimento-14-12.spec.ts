@@ -47,6 +47,7 @@ async function abrirEditor(page: Page, largura: number, tema: 'CLARO' | 'ESCURO'
     'GET /alimentos': (pedido: PedidoFalso, route) => route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify(pedido.busca.get('tipo') === 'SUPLEMENTO' ? [] : [ARROZ, PAO]) }),
     'GET /alimentos/fatores': { corpo: [] },
+    'GET /catalogo/alimentos': { corpo: { itens: [], total: 0 } },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -128,6 +129,7 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       await renomear(page, 'Arroz fictício', 'Arroz da casa');
       await linha(page, /^Arroz da casa, na biblioteca/).click();
       await page.getByRole('button', { name: 'Trocar alimento: Arroz da casa' }).click();
+      await page.getByRole('dialog', { name: 'Trocar alimento' }).getByRole('radiogroup', { name: 'Manter' }).getByRole('radio', { name: 'Quantidade', exact: true }).click();
       await page.getByRole('textbox', { name: 'Buscar alimento' }).fill('pão');
       await page.getByRole('option', { name: /^Pão fictício,/ }).click();
       await expect(linha(page, /^Pão fictício, quantidade 150 g/)).toBeVisible();

@@ -24,6 +24,9 @@ FROM caddy:2-alpine
 # A imagem base ainda traz brotli-libs 1.2.0-r0 (CVE-2026-111497), curl/libcurl 8.22.0-r0 (CVE-2026-92392) e libcrypto3/libssl3
 # 3.5.9-r0 (CVE-2026-124709, HIGH, corrigida na 3.5.9-r2; o Alpine 3.24 já tem a 3.5.10-r0) e busybox, busybox-binsh e ssl_client
 # 1.37.0-r31 (CVE-2026-140044, HIGH, corrigida na 1.37.0-r32). A correção já está no Alpine.
-RUN apk upgrade --no-cache brotli-libs curl libcurl libcrypto3 libssl3 busybox busybox-binsh ssl_client
+# A camada do upgrade fica no cache do build (GHA) e perde as correções novas do Alpine: em 18/12 a imagem saiu com busybox r32
+# (6 HIGH, corrigidos na r35) mesmo com o upgrade aqui. Troque a data para refazer a camada quando o Trivy acusar o que o apk já corrige.
+ARG ALPINE_ATUALIZADO_EM=2026-12-18
+RUN : "${ALPINE_ATUALIZADO_EM}" && apk upgrade --no-cache brotli-libs curl libcurl libcrypto3 libssl3 busybox busybox-binsh ssl_client
 COPY --from=build /app/dist /srv
 COPY --from=imagens /imagens /srv/catalogo/exercicios

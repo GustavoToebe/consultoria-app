@@ -285,3 +285,24 @@ for (const nomeDoTema of ['claro', 'escuro'] as const) {
     });
   }
 }
+
+
+test('histórico: o nome compacto abre a leitura completa sem fechar a linha do treino', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const nome = 'Remada com apoio no peito e pegada neutra na máquina articulada unilateral, com controle no retorno e pausa breve ao final do movimento';
+  await historico(page, '2026-10-15', [{
+    data: '2026-10-15', sessoes: [sessao('sb', 'Treino B - Costas', nome, 52)],
+  }]);
+  await page.getByRole('tab', { name: 'Por dia' }).click();
+  const treino = page.getByRole('button', { name: 'quinta, 15/10/2026, Treino B · Costas, 1 exercício' });
+  if (await treino.getAttribute('aria-expanded') !== 'true') await treino.click();
+  const nomeNaLinha = page.getByLabel(nome, { exact: true });
+  await expect(nomeNaLinha).toBeVisible();
+  expect(await nomeNaLinha.evaluate((n) => n.clientHeight / Number.parseFloat(getComputedStyle(n).lineHeight))).toBeLessThanOrEqual(2);
+  const verNome = page.getByRole('button', { name: 'Ver nome completo do exercício' });
+  await verNome.click();
+  await expect(verNome).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(`Nome completo: ${nome}`, { exact: true }).last()).toBeVisible();
+  await expect(page.getByText(nome, { exact: true })).toHaveCount(1);
+  await expect(treino).toHaveAttribute('aria-expanded', 'true');
+});

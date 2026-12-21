@@ -22,3 +22,6 @@ export const ESTILOS_TEXTO: Record<Variante, TextStyle> = {
   secao: { fontFamily: fontes.semi, fontSize: 12, lineHeight: 16, letterSpacing: 0.6, textTransform: 'uppercase' },
   pequeno: { fontFamily: fontes.normal, fontSize: 13, lineHeight: 18 },
 };
+
+/** Número de carga usado nos controles e na sugestão somente guia. */
+export const tipografiaDaCarga = { fontFamily: fontes.negrito, fontSize: 22, fontVariant: ['tabular-nums'] as ('tabular-nums')[] };

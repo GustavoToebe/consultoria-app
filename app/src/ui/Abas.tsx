@@ -94,10 +94,15 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
   const [indicadorPronto, setIndicadorPronto] = useState(false);
   const xDoIndicador = useSharedValue(0);
   const larguraDoIndicador = useSharedValue(0);
+  // A aba que fica ativa muda de largura (o rótulo passa a semi), e a medida nova só chega depois de o deslize começar
+  // (na web, o `onLayout` vem do ResizeObserver). Medida que chega durante o deslize o retoma até o lugar novo, em vez de
+  // pular para lá e cortar o movimento.
+  const deslizandoAte = useRef(0);
   const colocarIndicador = (valor: string, animado: boolean) => {
     const p = posicoes.current[valor];
     if (!p) return;
     const desliza = animado && indicadorPronto && !reduzido;
+    if (desliza) deslizandoAte.current = Date.now() + DURACAO_DO_INDICADOR;
     xDoIndicador.set(desliza ? withTiming(p.x, { duration: DURACAO_DO_INDICADOR }) : p.x);
     larguraDoIndicador.set(desliza ? withTiming(p.largura, { duration: DURACAO_DO_INDICADOR }) : p.largura);
     if (!indicadorPronto) setIndicadorPronto(true);
@@ -151,7 +156,7 @@ export function Abas<T extends string>({ abas, ativa, aoMudar, fundo, depois, at
                   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
                   caixas.current[a.valor] = { x: e.nativeEvent.layout.x + FOLGA_DO_ANEL, largura: e.nativeEvent.layout.width };
                   posicoes.current[a.valor] = { x: e.nativeEvent.layout.x, largura: e.nativeEvent.layout.width };
-                  if (sel) { mostrar(a.valor, false); colocarIndicador(a.valor, false); }
+                  if (sel) { mostrar(a.valor, false); colocarIndicador(a.valor, Date.now() < deslizandoAte.current); }
                 }}
                 style={[estilos.aba, { borderColor: sel && !indicadorPronto ? cores.acao : 'transparent' }]}>
                 <View style={estilos.conteudo}>

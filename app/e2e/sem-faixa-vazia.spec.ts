@@ -44,12 +44,7 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
  * último conteúdo (o cartão esticado para acompanhar o vizinho). Só acrescenta: as outras medidas continuam as mesmas.
  */
 const VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA = 120;
-/**
- * Fora da quinta medida por enquanto (15/12), com o dono: a edição dos Dados (o formulário de edição põe os cartões de cada
- * linha com a altura do mais alto: Redes sociais e Contato até 389 px vazios, Plano contratado 130 px em 1366; redesenho do
- * formulário, pendência do texto B) e a aba Contratos (a lista ao lado do texto do contrato, 246 px; da sessão Contratos).
- */
-const VAZIO_INTERNO_PENDENTE = (nome: string) => nome.includes('editando') || nome.includes('Contratos');
+// A quinta medida vale em todas as rotas da ficha desde 15/12 (a aba Contratos e a edição dos Dados saíram da pendência).
 /**
  * A quinta medida também em Assinatura e faturas (15/12, pedido do Gustavo: "sem área vazia interna"), com o limite geral do
  * cartão (`VAZIO_MAXIMO_NO_CARTAO`): lá nenhum cartão estica (colunas independentes).
@@ -153,7 +148,7 @@ for (const rota of ROTAS_DO_PAINEL) {
           const texto = `menu ${menu}: coluna de ${c.largura} px a ${c.esquerda} px da esquerda da área acaba ${c.sobra} px antes da base de ${c.conteiner}`;
           falhas.push(texto);
         }
-        const limiteDoVazio = rota.arquivo === 'treinador/alunos/[id]' && !VAZIO_INTERNO_PENDENTE(rota.nome)
+        const limiteDoVazio = rota.arquivo === 'treinador/alunos/[id]'
           ? VAZIO_MAXIMO_NOS_CARTOES_DA_FICHA : VAZIO_INTERNO_TAMBEM[rota.nome];
         if (limiteDoVazio !== undefined) {
           // O cartão sozinho no contêiner (uma coluna com um cartão só) estica com o conteúdo no topo (decisão de 15/12): fica de

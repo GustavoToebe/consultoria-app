@@ -1836,19 +1836,21 @@ test('juros do parcelamento: "Você" fica apagado sem chave, com o motivo; com a
   await page.goto('/treinador/financeiro?aba=recebimento');
 
   await expect(page.getByText(JUROS, { exact: true })).toBeVisible();
-  // Uma opção por item da lista com ícones (14/12).
-  for (const t of TEXTO_JUROS_DO_PARCELAMENTO) await expect(page.getByText(t, { exact: true })).toBeVisible();
+  // Só a explicação da opção escolhida (15/12); o motivo do "Você" desabilitado é o chip ao lado do título do passo.
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[0], { exact: true })).toBeVisible();
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[1], { exact: true })).toHaveCount(0);
   await expect(opcao(page, JUROS, 'Aluno')).toBeVisible();
   await expect(opcao(page, JUROS, 'Você')).toBeDisabled();
-  await expect(page.getByText('Precisa da chave de API para valer.')).toBeVisible();
+  await expect(page.getByText('precisa da API Key', { exact: true })).toBeVisible();
 
   // Com uma chave válida digitada, "Você" libera; apagar a chave devolve a escolha para Aluno.
   const chave = page.getByLabel('API Key (opcional)', { exact: true });
   await chave.pressSequentially(CHAVE_DE_TESTE);
   await expect(opcao(page, JUROS, 'Você')).toBeEnabled();
-  await expect(page.getByText('Precisa da chave de API para valer.')).toHaveCount(0);
+  await expect(page.getByText('precisa da API Key', { exact: true })).toHaveCount(0);
   await opcao(page, JUROS, 'Você').click();
   await expect(opcao(page, JUROS, 'Você')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByText(TEXTO_JUROS_DO_PARCELAMENTO[1], { exact: true })).toBeVisible();
   // O campo da chave só aceita o que vem de tecla ou colar (defeito de 28/11): apagar também é por tecla.
   await chave.press('ControlOrMeta+a');
   await chave.press('Backspace');

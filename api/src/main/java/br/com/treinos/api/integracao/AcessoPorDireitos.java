@@ -92,6 +92,11 @@ public class AcessoPorDireitos {
         return decisao;
     }
 
+    /** A Central respondeu que o e-mail do cadastro já tinha usado o teste grátis (o aviso próprio do teste encerrado). */
+    public boolean testeJaUsado(UUID consultoriaId) {
+        return contas.testeJaUsado(consultoriaId);
+    }
+
     /** Estado efetivo segundo o contrato, mesmo com o bloqueio desligado (a Central consulta para conciliar). */
     public boolean acessoEfetivo(UUID consultoriaId) {
         return avaliar(contas.direitos(consultoriaId).orElse(null), Instant.now(), propriedades.toleranciaHoras(), true).liberado();

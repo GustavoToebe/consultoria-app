@@ -36,6 +36,7 @@ jest.mock('../../ui/EscolhaSuspensa', () => ({
   EscolhaSuspensa: ({ rotulo, valor }: { rotulo: string; valor: string }) => require('react').createElement(require('react-native').View, { accessibilityLabel: `suspensa ${rotulo}: ${valor}` }),
 }));
 // A folha de substituto (busca da biblioteca) puxa o AsyncStorage pelo Passeio; aqui ela nunca abre.
+jest.mock('./FolhaCriarAlimento', () => ({ FolhaCriarAlimento: () => null }));
 jest.mock('./FolhaAlimentos', () => ({ FolhaAlimentos: () => null }));
 jest.mock('./FolhaMedidaCaseira', () => ({ FolhaMedidaCaseira: () => null }));
 jest.mock('../biblioteca/AbaAlimentos', () => ({ UNIDADES: [{ valor: 'g', rotulo: 'g' }, { valor: 'ml', rotulo: 'ml' }, { valor: 'un', rotulo: 'un' }] }));
@@ -48,6 +49,8 @@ jest.mock('../FolhaDeAcoes', () => ({
     }))),
     /* eslint-enable @typescript-eslint/no-require-imports */
 }));
+// O ✕ do substituto avisa com Desfazer (18/12); aqui o aviso não aparece.
+jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: () => undefined }) }));
 jest.mock('../../ui/ArrasteDaLista', () => ({
   LARGURA_DA_ALCA: 24,
   useArrasteDaLista: () => ({}),

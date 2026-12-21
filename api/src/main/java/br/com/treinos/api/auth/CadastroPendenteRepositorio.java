@@ -15,8 +15,11 @@ import java.util.UUID;
 @Component
 public class CadastroPendenteRepositorio {
 
-    /** Pedido travado para a confirmação. Leva e-mail e nomes: {@code toString} não mostra nada. */
-    public record Pendente(UUID id, String email, String nomeConsultoria, String nome) {
+    /**
+     * Pedido travado para a confirmação. Leva e-mail, nomes e o JSON dos dados de cobrança ({@code dadosCobranca}, nulo no pedido
+     * gravado antes da V158): {@code toString} não mostra nada.
+     */
+    public record Pendente(UUID id, String email, String nomeConsultoria, String nome, String dadosCobranca) {
         @Override
         public String toString() {
             return "Pendente[***]";
@@ -29,18 +32,23 @@ public class CadastroPendenteRepositorio {
         this.jdbc = jdbc;
     }
 
-    /** Grava o pedido do e-mail, trocando o anterior (código novo: o link antigo deixa de valer). Uma instrução só, sem corrida. */
-    public void substituir(String email, String nomeConsultoria, String nome, String codigoHash, Instant expiraEm) {
-        jdbc.update("insert into cadastro_pendente(id, email, nome_consultoria, nome, codigo_hash, expira_em) values (?, ?, ?, ?, ?, ?) "
-                        + "on conflict ((lower(email))) do update set nome_consultoria = excluded.nome_consultoria, nome = excluded.nome, "
-                        + "codigo_hash = excluded.codigo_hash, expira_em = excluded.expira_em, criado_em = now()",
-                UUID.randomUUID(), email, nomeConsultoria, nome, codigoHash, Timestamp.from(expiraEm));
+    /**
+     * Grava o pedido do e-mail, trocando o anterior por inteiro, dados de cobrança inclusive (código novo: o link antigo deixa de
+     * valer). Uma instrução só, sem corrida.
+     */
+    public void substituir(String email, String nomeConsultoria, String nome, String dadosCobranca, String codigoHash, Instant expiraEm) {
+        jdbc.update("insert into cadastro_pendente(id, email, nome_consultoria, nome, dados_cobranca, codigo_hash, expira_em) "
+                        + "values (?, ?, ?, ?, ?, ?, ?) on conflict ((lower(email))) do update set nome_consultoria = excluded.nome_consultoria, "
+                        + "nome = excluded.nome, dados_cobranca = excluded.dados_cobranca, codigo_hash = excluded.codigo_hash, "
+                        + "expira_em = excluded.expira_em, criado_em = now()",
+                UUID.randomUUID(), email, nomeConsultoria, nome, dadosCobranca, codigoHash, Timestamp.from(expiraEm));
     }
 
     /** Pedido vigente do código, travado até o fim da transação de quem chama (duas confirmações ficam em série). */
     public Optional<Pendente> travarVigente(String codigoHash, Instant agora) {
-        return jdbc.query("select id, email, nome_consultoria, nome from cadastro_pendente where codigo_hash = ? and expira_em > ? for update",
-                (rs, n) -> new Pendente(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4)),
+        return jdbc.query("select id, email, nome_consultoria, nome, dados_cobranca from cadastro_pendente "
+                        + "where codigo_hash = ? and expira_em > ? for update",
+                (rs, n) -> new Pendente(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)),
                 codigoHash, Timestamp.from(agora)).stream().findFirst();
     }
 

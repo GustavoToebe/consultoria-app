@@ -3,7 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { useTema } from '../tema/TemaProvider';
-import { RAIO } from '../tema/tokens';
+import { RAIO_CONTROLE } from '../tema/tokens';
 import { useEmPrevia } from '../ui/emPrevia';
 import { aoPressionarMarcar } from '../ui/marcar';
 import { useMovimentoReduzido } from '../ui/useMovimentoReduzido';
@@ -13,11 +13,11 @@ import { coresDoMarcarSerie, type EstadoDoMarcar } from './coresDoMarcarSerie';
 export type { EstadoDoMarcar };
 
 /**
- * O ✓ da linha da série, 52 × 52. Desmarcar nunca trava; marcar só com kg e reps (`dominio/marcarSerie.checkHabilitado`).
+ * O ✓ da linha da série, 52 × 52 (44 na linha fechada), com o raio dos controles. Desmarcar nunca trava; marcar só com kg e reps (`dominio/marcarSerie.checkHabilitado`).
  * Vibra ao marcar (forte na última série do exercício), nunca ao desmarcar; sem movimento com "Reduzir movimento"; na
  * prévia do treinador fica desabilitado e não faz nada (`useEmPrevia`). Nome: "Marcar série N como feita".
  */
-export function MarcarSerie({ estado, numero, ultimaDoExercicio, motivo, aoTocar, rotulo }: {
+export function MarcarSerie({ estado, numero, ultimaDoExercicio, motivo, aoTocar, rotulo, compacto = false }: {
   estado: EstadoDoMarcar;
   numero: number;
   ultimaDoExercicio?: boolean;
@@ -26,6 +26,8 @@ export function MarcarSerie({ estado, numero, ultimaDoExercicio, motivo, aoTocar
   aoTocar: () => void;
   /** Nome próprio (cardio: "Marcar cardio da série 2 como feito"). */
   rotulo?: string;
+  /** Na linha da série feita e fechada: 44 px, o alvo mínimo, em vez dos 52 dos campos. */
+  compacto?: boolean;
 }) {
   const { cores } = useTema();
   const emPrevia = useEmPrevia();
@@ -54,7 +56,8 @@ export function MarcarSerie({ estado, numero, ultimaDoExercicio, motivo, aoTocar
         }}
         style={({ pressed }) => [
           estilos.botao,
-          { backgroundColor: c.fundo, borderColor: c.borda, borderStyle: c.tracejado ? 'dashed' : 'solid', opacity: pressed && !desabilitado ? 0.85 : 1 },
+          compacto ? estilos.compacto : null,
+          { backgroundColor: c.fundo, borderColor: c.borda, opacity: pressed && !desabilitado ? 0.85 : 1 },
         ]}>
         <Check size={26} color={c.icone} strokeWidth={3} />
       </Pressable>
@@ -62,4 +65,4 @@ export function MarcarSerie({ estado, numero, ultimaDoExercicio, motivo, aoTocar
   );
 }
 
-const estilos = StyleSheet.create({ botao: { width: 52, height: 52, borderWidth: 2, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' } });
+const estilos = StyleSheet.create({ botao: { width: 52, height: 52, borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' }, compacto: { width: 44, height: 44 } });

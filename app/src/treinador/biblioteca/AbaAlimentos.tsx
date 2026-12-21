@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { alterarAlimento, criarAlimento, gruposDoCatalogo, inativarAlimento, inativarAlimentosEmLote, listarAlimentos } from '../../api/rotas';
-import type { Alimento, AlimentoRequest, UnidadeAlimento } from '../../api/tipos';
+import type { Alimento, AlimentoRequest, MedidaCaseira, UnidadeAlimento } from '../../api/tipos';
 import {
   AJUDA_FC,
   AJUDA_FCC,
@@ -21,6 +21,7 @@ import {
 import { erroDaFibra, type Totais } from '../../dominio/dieta';
 import { LEGENDA_DO_TRACO } from '../../dominio/catalogo';
 import { mascaraDeNumero, numeroParaTela, SEM_DADO } from '../../dominio/formatos';
+import { baseadoNaTaco, SELO_BASEADO_NA_TACO } from '../../dominio/taco';
 import { kcalDoAlimento, kcalDosMacros } from '../../dominio/kcalDosMacros';
 import { chipDeVarias } from '../../dominio/filtrosDaBiblioteca';
 import { grupoDoTexto, gruposDoCampo } from '../../dominio/gruposDaLista';
@@ -50,7 +51,7 @@ import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
 import { CHAVE_DOS_ALIMENTOS } from '../plano/cacheDosPlanos';
-import { LinhaDaLista } from '../../ui/LinhaDaLista';
+import { LinhaDaLista, type SeloDaLinha } from '../../ui/LinhaDaLista';
 import { ListaEmColunas } from '../ListaEmColunas';
 import { CampoDoMacro, FIBRA, gramasNaTela, kcalNaTela, LegendaDosMacros, MACROS, macroPorExtenso, MarcaDoMacro, ValoresDaDieta } from '../../ui/ValoresDaDieta';
 import { normalizar } from '../treino/FolhaBiblioteca';
@@ -105,15 +106,18 @@ interface ValoresDaLinha {
  * "Por 100 g" e os valores dessa quantidade pela peça do aluno (`ValoresDaDieta`: kcal e P, C e G com a marca da cor, guia
  * de 13/11 pág. 10). Sem kcal (suplemento sem tabela), a porção ou "—", como antes: nunca "— kcal" inventado. A fibra vem
  * depois dos macros, "Fibra —" quando o alimento não a tem (V089). A mesma linha na aba Alimentos, na folha de alimentos
- * da dieta e no catálogo; `tracos` (só o catálogo, da TACO) troca o número desses nutrientes por "Tr", nunca 0.
+ * da dieta e no catálogo; `tracos` (só o catálogo, da TACO) troca o número desses nutrientes por "Tr", nunca 0. Item da
+ * TACO (17/12) passa `sodio` (já com a marca, `sodioNaTela`): a linha mostra o sódio e, sem kcal, "— kcal" com os macros (a
+ * TACO tem item sem caloria e com os outros valores).
  */
-export function ValoresDoAlimento({ alimento: a, tracos = [] }: { alimento: ValoresDaLinha; tracos?: readonly string[] }) {
-  if (a.kcal == null) return <Texto variante="pequeno">{a.porcao?.trim() || '—'}</Texto>;
+export function ValoresDoAlimento({ alimento: a, tracos = [], sodio }: { alimento: ValoresDaLinha; tracos?: readonly string[]; sodio?: string }) {
+  const comMarca = tracos.length > 0 || sodio !== undefined;
+  if (a.kcal == null && !comMarca) return <Texto variante="pequeno">{a.porcao?.trim() || '—'}</Texto>;
   const totais = { kcal: a.kcal, proteina: a.proteina, carboidrato: a.carboidrato, gordura: a.gordura, fibra: a.fibra ?? null };
   return (
     <View style={estilos.valoresDoAlimento}>
       <Texto variante="pequeno" numerico>{`Por ${numeroParaTela(a.baseQuantidade)} ${a.baseUnidade}`}</Texto>
-      {tracos.length ? <ValoresComTraco totais={totais} tracos={tracos} /> : <ValoresDaDieta totais={totais} inicio />}
+      {comMarca ? <ValoresComTraco totais={totais} tracos={tracos} sodio={sodio} /> : <ValoresDaDieta totais={totais} inicio />}
     </View>
   );
 }
@@ -123,7 +127,7 @@ export function ValoresDoAlimento({ alimento: a, tracos = [] }: { alimento: Valo
  * shortcut: espelha o desenho da peça de `ui/` só para o traço; trocar por uma prop `tracos` na `ValoresDaDieta` quando o
  * design system a aceitar (sugestão registrada na entrega de 24/11).
  */
-function ValoresComTraco({ totais: t, tracos }: { totais: Totais & { fibra: number | null }; tracos: readonly string[] }) {
+export function ValoresComTraco({ totais: t, tracos, sodio }: { totais: Totais & { fibra: number | null }; tracos: readonly string[]; sodio?: string }) {
   const tela = (chave: string, v: number | null) => (tracos.includes(chave) ? 'Tr' : gramasNaTela(v));
   const porExtenso = (nome: string, chave: string, v: number | null) => (tracos.includes(chave) ? `${nome} traço` : macroPorExtenso(nome, v));
   return (
@@ -143,6 +147,12 @@ function ValoresComTraco({ totais: t, tracos }: { totais: Totais & { fibra: numb
         <Texto variante="pequeno" numerico numberOfLines={1} aria-hidden>{`Fibra ${tela(FIBRA.chave, t.fibra)}`}</Texto>
         <Texto style={estilos.soParaLeitor}>{porExtenso('fibra', FIBRA.chave, t.fibra)}</Texto>
       </View>
+      {sodio === undefined ? null : (
+        <View style={estilos.macro}>
+          <Texto variante="pequeno" numerico numberOfLines={1} aria-hidden>{`Sódio ${sodio}`}</Texto>
+          <Texto style={estilos.soParaLeitor}>{`sódio ${sodio === 'Tr' ? 'traço' : sodio === SEM_DADO ? 'sem dado' : sodio}`}</Texto>
+        </View>
+      )}
     </View>
   );
 }
@@ -155,6 +165,15 @@ export function LegendaDosAlimentos({ comTraco = false }: { comTraco?: boolean }
       {comTraco ? <Texto variante="pequeno">{LEGENDA_DO_TRACO}</Texto> : null}
     </View>
   );
+}
+
+/** "Baseado na TACO" na cópia importada da TACO (17/12) e "Criado na montagem"; nenhum = sem selo. */
+function selosDoAlimento(a: Alimento): SeloDaLinha[] | undefined {
+  const selos: SeloDaLinha[] = [
+    ...(baseadoNaTaco(a) ? [{ texto: SELO_BASEADO_NA_TACO, tipo: 'neutro' as const }] : []),
+    ...(a.criadoNaMontagem ? [{ texto: 'Criado na montagem', tipo: 'neutro' as const }] : []),
+  ];
+  return selos.length ? selos : undefined;
 }
 
 /** Tamanho do grupo do alimento (`GrupoDoAlimento.MAXIMO` na API). */
@@ -301,9 +320,11 @@ export function AbaAlimentos() {
       {lista.length ? <LegendaDosAlimentos /> : null}
       {lista.length ? <ListaEmColunas divisorias>{lista.map((a) => (s.selecionando ? (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+          selos={selosDoAlimento(a)}
           inicio={<CaixaDoItem s={s} id={a.id} nome={a.nome} />} marcado={s.marcados.has(a.id)} aoTocarTextos={() => s.alternar(a.id)} />
       ) : (
         <LinhaDaLista key={a.id} titulo={a.nome} valores={<ValoresDoAlimento alimento={a} />} descricao={descricaoDoAlimento(a) ?? undefined}
+          selos={selosDoAlimento(a)}
           acoesAoLado
           acoes={<Permitido codigo="BIBLIOTECA_ALTERAR"><IconeBotao Icone={Pencil} moldura rotulo={`Editar ${a.nome}`} aoTocar={() => setEditando(a)} /></Permitido>} />
       )))}</ListaEmColunas> : null}
@@ -371,8 +392,10 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const [fcc, setFcc] = useState<number | null>(inicial?.fatorCoccao ?? null);
   const [grupo, setGrupo] = useState(inicial?.grupo ?? '');
   // Medidas caseiras (V155): nome e peso de 1 medida na unidade-base; só valem com base em g ou ml.
-  const [medidas, setMedidas] = useState<{ nome: string; quantidade: number | null }[]>(inicial?.medidasCaseiras ?? []);
-  const mudarMedida = (i: number, parcial: Partial<{ nome: string; quantidade: number | null }>) =>
+  const [medidas, setMedidas] = useState<(Omit<MedidaCaseira, 'quantidade'> & { chave: number; quantidade: number | null; pesoInvalido?: boolean })[]>(
+    () => (inicial?.medidasCaseiras ?? []).map((m, chave) => ({ ...m, chave })),
+  );
+  const mudarMedida = (i: number, parcial: Partial<Pick<(typeof medidas)[number], 'nome' | 'quantidade' | 'pesoInvalido'>>) =>
     setMedidas((atual) => atual.map((m, j) => (j === i ? { ...m, ...parcial } : m)));
   // No alimento novo a sugestão acompanha o nome. Na edição, só depois de "Sugerir pelo nome", até a pessoa escolher um perfil ou digitar o número.
   const [tocouFatores, setTocouFatores] = useState(inicial !== null);
@@ -408,7 +431,8 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
   const macroForaDaFaixa = [proteina, carboidrato, gordura].some((m) => m !== null && (m < 0 || m > MACRO_MAXIMO));
   const erroFibra = erroDaFibra(fibra);
   const comMedidas = unidade !== 'un';
-  const medidaIncompleta = comMedidas && medidas.some((m) => !m.nome.trim() || !m.quantidade || m.quantidade <= 0);
+  const medidasPreenchidas = comMedidas ? medidas.filter((m) => m.nome.trim() || m.quantidade !== null || m.pesoInvalido) : [];
+  const medidaIncompleta = medidasPreenchidas.some((m) => !m.nome.trim() || m.pesoInvalido || !m.quantidade || m.quantidade <= 0);
   const pendencia = !nome.trim() ? 'Informe o nome do alimento.'
     : !base ? 'Informe a quantidade-base.'
       : macroForaDaFaixa ? 'Confira os macros: de 0 a 99.999 g.'
@@ -445,7 +469,9 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
       fatorCoccao: fccMostrado,
       grupo: grupo.replace(/\s+/g, ' ').trim() || null,
       // sempre no corpo (vazia apaga); em unidade não há medida caseira
-      medidasCaseiras: comMedidas ? medidas.map((m) => ({ nome: m.nome.trim(), quantidade: m.quantidade ?? 0 })) : [],
+      medidasCaseiras: medidasPreenchidas.map(({ nome, quantidade, padrao, descricao }) => ({
+        nome: nome.trim(), quantidade: quantidade ?? 0, padrao, descricao,
+      })),
     };
     setSalvando(true);
     setErro(null);
@@ -476,6 +502,7 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
           <View style={estilos.linhaDaGrade} onLayout={(e) => setLarguraMedida(e.nativeEvent.layout.width)}>
             <Celula grade={grade} ocupa={g5 ? 3 : 2}>
               <Campo rotulo="Nome" valor={nome} aoMudar={setNome} erro={campos.nome} maxLength={160} />
+              {inicial?.estadoPreparo ? <Texto variante="suave">{inicial.estadoPreparo === 'CRU' ? 'Estado do alimento: Cru' : 'Estado do alimento: Cozido'}</Texto> : null}
             </Celula>
             <Celula grade={grade} ocupa={2}>
               <Campo rotulo="Fonte dos valores (opcional)" valor={fonte} aoMudar={setFonte} maxLength={200} placeholder="ex.: TACO, rótulo" />
@@ -564,23 +591,28 @@ function FolhaAlimento({ inicial, gruposDaConsultoria, biblioteca, aoFechar, aoS
 
         {comMedidas ? (
           <Cartao titulo="Medidas caseiras (opcional)" descricao={`Quanto pesa 1 medida, em ${unidade}. Aparecem ao montar a dieta.`} nivel={3}
-            acoes={medidas.length < 12 ? <Botao rotulo="Adicionar medida" tipo="secundario" Icone={Plus} aoTocar={() => setMedidas((a) => [...a, { nome: '', quantidade: null }])} /> : null}>
+            acoes={medidas.length < 12 ? <Botao rotulo="Adicionar medida" tipo="secundario" Icone={Plus}
+              aoTocar={() => setMedidas((a) => [...a, { chave: (a.at(-1)?.chave ?? -1) + 1, nome: '', quantidade: null }])} /> : null}>
             {medidas.length === 0 ? <Texto variante="pequeno">Nenhuma medida. Ex.: colher de sopa, 25 {unidade}.</Texto> : null}
-            {medidas.map((m, i) => (
-              <View key={i} style={estilos.linhaDaGrade}>
-                <Celula grade={grade} ocupa={g5 ? 3 : 2}>
-                  <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
-                    alimentos={biblioteca} erro={campos[`medidasCaseiras[${i}].nome`]} />
-                </Celula>
-                <Celula grade={grade} ocupa={1}>
-                  <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
-                    erro={campos[`medidasCaseiras[${i}].quantidade`]} />
-                </Celula>
-                <View style={estilos.tirarMedida}>
-                  <IconeBotao Icone={X} rotulo={`Tirar a medida ${m.nome.trim() || i + 1}`} aoTocar={() => setMedidas((a) => a.filter((_, j) => j !== i))} />
+            {medidas.map((m, i) => {
+              const indiceEnviado = medidasPreenchidas.indexOf(m);
+              return (
+                <View key={m.chave} style={estilos.linhaDaMedida}>
+                  <View style={estilos.nomeDaMedida}>
+                    <CampoDoNomeDaMedida rotulo={`Medida ${i + 1}`} rotuloEmCima valor={m.nome} aoMudar={(t) => mudarMedida(i, { nome: t })}
+                      alimentos={biblioteca} erro={campos[`medidasCaseiras[${indiceEnviado}].nome`]} />
+                  </View>
+                  <View style={estilos.pesoDaMedida}>
+                    <CampoNumerico rotulo={`Peso (${unidade})`} valor={m.quantidade} aoMudar={(v) => mudarMedida(i, { quantidade: v })}
+                      aoValidade={(valido) => mudarMedida(i, { pesoInvalido: !valido })}
+                      erro={campos[`medidasCaseiras[${indiceEnviado}].quantidade`]} />
+                  </View>
+                  <View style={estilos.tirarMedida}>
+                    <IconeBotao Icone={X} rotulo={`Tirar a medida ${m.nome.trim() || i + 1}`} aoTocar={() => setMedidas((a) => a.filter((_, j) => j !== i))} />
+                  </View>
                 </View>
-              </View>
-            ))}
+              );
+            })}
           </Cartao>
         ) : null}
 
@@ -664,6 +696,9 @@ const estilos = StyleSheet.create({
   exemplo: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5), borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5) },
   iconeDoExemplo: { flexShrink: 0, paddingTop: 2 },
   textoDoExemplo: { flexShrink: 1 },
+  linhaDaMedida: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
+  nomeDaMedida: { flex: 3, minWidth: 0 },
+  pesoDaMedida: { flex: 1, minWidth: 72, maxWidth: 160 },
   // O X na altura da caixa do campo (abaixo do rótulo).
   tirarMedida: { alignSelf: 'flex-end' },
   tirar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1.5) },

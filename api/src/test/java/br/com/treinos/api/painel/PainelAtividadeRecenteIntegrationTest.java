@@ -44,14 +44,15 @@ class PainelAtividadeRecenteIntegrationTest extends AbstractIntegrationTest {
         UUID alunoDoPrimeiro = aluno(api, admin, "Aluno do primeiro responsável", primeiro);
         UUID alunoDoSegundo = aluno(api, admin, "Aluno do segundo responsável", segundo);
 
-        // O primeiro registra pouco e antes; o segundo registra depois mais de 300 séries (3 por dia, 116 dias).
-        List<LocalDate> poucos = List.of(hoje.minusDays(1));
+        // O primeiro registra pouco e antes; o segundo registra depois mais de 300 séries (dois treinos, 6 por dia, 59 dias).
+        // A API recusa data futura e só aceita 60 dias para trás: tudo fica dentro dessa janela.
+        List<LocalDate> poucos = List.of(hoje.minusDays(59));
         List<LocalDate> muitos = new ArrayList<>();
-        for (int i = -60; i <= 55; i++) {
+        for (int i = -58; i <= 0; i++) {
             muitos.add(hoje.plusDays(i));
         }
-        registrar(api, admin, alunoDoPrimeiro, poucos);
-        registrar(api, admin, alunoDoSegundo, muitos);
+        registrar(api, admin, alunoDoPrimeiro, poucos, 1);
+        registrar(api, admin, alunoDoSegundo, muitos, 2);
 
         JsonNode doPrimeiro = api.get("/painel?meus=true", primeiro, 200).path("ultimasExecucoes");
         assertThat(doPrimeiro).hasSize(1);
@@ -86,11 +87,21 @@ class PainelAtividadeRecenteIntegrationTest extends AbstractIntegrationTest {
         return login.path("usuario").path("id").asString();
     }
 
-    /** Publica um treino e registra as três séries do plano em cada dia dado, em lotes (o lote aceita até 300). */
-    private void registrar(ApiDeTeste api, JsonNode admin, UUID aluno, List<LocalDate> dias) throws Exception {
-        ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
-        api.publicarTreino(admin, aluno, treino.conteudo());
-        JsonNode login = api.convidarEEntrar(admin, aluno);
+    /** Publica {@code treinos} treinos e registra as três séries de cada um em cada dia dado, em lotes (o lote aceita até 300). */
+    private void registrar(ApiDeTeste api, JsonNode admin, UUID aluno, List<LocalDate> dias, int treinos) throws Exception {
+        JsonNode login = null;
+        for (int t = 0; t < treinos; t++) {
+            ApiDeTeste.TreinoDeTeste treino = ApiDeTeste.treino();
+            api.publicarTreino(admin, aluno, treino.conteudo());
+            if (login == null) {
+                login = api.convidarEEntrar(admin, aluno);
+            }
+            registrarDoTreino(api, login, treino, dias);
+        }
+    }
+
+    private void registrarDoTreino(ApiDeTeste api, JsonNode login, ApiDeTeste.TreinoDeTeste treino, List<LocalDate> dias)
+            throws Exception {
         String versaoId = api.get("/aluno/painel", login, 200).path("treino").path("versaoId").asString();
         List<Map<String, Object>> registros = new ArrayList<>();
         for (LocalDate dia : dias) {

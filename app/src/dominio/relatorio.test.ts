@@ -63,7 +63,7 @@ describe('datas da semana', () => {
   it('registra hoje e no passado (até 60 dias), nunca no futuro', () => {
     expect(podeRegistrarEm('2026-10-07', '2026-10-07')).toBe(true);
     expect(podeRegistrarEm('2026-10-05', '2026-10-07')).toBe(true);
-    expect(podeRegistrarEm('2026-10-08', '2026-10-07')).toBe(true);
+    expect(podeRegistrarEm('2026-10-08', '2026-10-07')).toBe(false);
     expect(podeRegistrarEm('2026-12-07', '2026-10-07')).toBe(false);
     expect(podeRegistrarEm('2026-07-01', '2026-10-07')).toBe(false);
   });

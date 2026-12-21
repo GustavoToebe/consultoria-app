@@ -194,24 +194,24 @@ test('A07 — Água', async ({ page }) => {
   const api = await abrirComoLucas(page, e, '/aluno/dieta');
   const titulo = page.getByText('Água de hoje', { exact: true });
   await expect(titulo).toBeVisible();
-  const mais = page.getByRole('button', { name: 'Mais um copo' });
+  const mais = page.getByRole('button', { name: 'Somar Copo, 250 ml' });
   await expect(mais).toBeEnabled();
   await rolarAte(titulo, 16);
 
   const g = new GravadorFluxo(page, { id: 'A07', nomeCurto: 'agua', titulo: 'Água', superficie: 'aluno', api });
   await g.quadro({
     passo: 'tela',
-    descricao: 'Água de hoje no topo da Dieta: 1,5 L de 3,2 L, 6 copos, a barra e os dias anteriores com registro',
+    descricao: 'Água de hoje no topo da Dieta: 1,50 L de 3,20 L, a barra, os registros do dia e os dias anteriores com registro',
     foco: [titulo, mais],
     toque: mais,
   });
   await mais.click();
-  await expect(page.getByText(/^7 copos/)).toBeVisible();
+  await expect(page.getByText('1,75 L de 3,20 L')).toBeVisible();
   await esperarEnvio(page);
   await expect(mais).toBeEnabled();
   await g.quadro({
     passo: 'depois-de-registrar',
-    descricao: 'Mais um copo marcado: 1,75 L, 7 copos e a barra avança',
+    descricao: 'Mais um copo de 250 ml: 1,75 L e a barra avança',
     foco: [titulo, mais],
   });
   await g.finalizar();

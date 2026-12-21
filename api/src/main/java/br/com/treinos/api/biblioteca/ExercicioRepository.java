@@ -10,6 +10,11 @@ import java.util.UUID;
 /** Já filtrado pela consultoria da sessão ({@code @TenantId}). */
 public interface ExercicioRepository extends JpaRepository<Exercicio, UUID> {
 
+    interface NomeAtivo { UUID getId(); String getNome(); String getGrupo(); }
+
+    @Query("select e.id as id, e.nome as nome, e.grupoMuscular as grupo from Exercicio e where e.ativo = true and (:cardio is null or (:cardio = true and e.modalidade = CARDIO) or (:cardio = false and e.modalidade <> CARDIO)) order by lower(e.nome), e.id")
+    List<NomeAtivo> nomesParaSugerir(Boolean cardio);
+
     @Query("select e from Exercicio e where e.ativo = true and lower(e.nome) like :padrao escape '\\' "
             + "order by lower(e.nome)")
     List<Exercicio> buscarAtivos(String padrao);

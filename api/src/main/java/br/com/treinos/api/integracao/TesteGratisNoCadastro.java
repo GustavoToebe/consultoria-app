@@ -52,11 +52,25 @@ public class TesteGratisNoCadastro {
     }
 
     /**
-     * Dentro da transação do cadastro (a consultoria já foi gravada). {@code adminNome} e {@code adminEmail} vão só para o corpo
-     * guardado em {@code central_saida}, que o entregador apaga ao terminar; nada disso vai a log.
+     * Os campos opcionais do 6.8 estendido, já validados e normalizados no pedido de cadastro: WhatsApp formatado como o telefone do
+     * contato, {@code tipoPessoa} {@code PF}|{@code PJ}, documento só com letras e dígitos, {@code nomeCobranca} (razão social ou o
+     * nome), CEP {@code 85800-000} e UF em maiúsculas; {@code complemento} pode ser nulo. Dado pessoal: {@code toString} sem nada.
+     */
+    public record DadosDeCobranca(String whatsapp, String tipoPessoa, String documento, String nomeCobranca, String cep,
+                                  String logradouro, String numero, String complemento, String bairro, String cidade, String uf) {
+        @Override
+        public String toString() {
+            return "DadosDeCobranca[***]";
+        }
+    }
+
+    /**
+     * Dentro da transação do cadastro (a consultoria já foi gravada). {@code adminNome}, {@code adminEmail} e {@code cobranca} vão
+     * só para o corpo guardado em {@code central_saida}, que o entregador apaga ao terminar; nada disso vai a log. {@code cobranca}
+     * nula (pedido gravado antes deles existirem) manda o corpo sem os opcionais, que a Central aceita.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void registrar(UUID consultoriaId, String adminNome, String adminEmail, Instant cadastro) {
+    public void registrar(UUID consultoriaId, String adminNome, String adminEmail, Instant cadastro, DadosDeCobranca cobranca) {
         if (!propriedades.ativa()) {
             return;
         }
@@ -77,6 +91,21 @@ public class TesteGratisNoCadastro {
         corpo.put("cadastradoEm", cadastradoEm.toString());
         corpo.put("termosVersao", termosVersao());
         corpo.put("termosAceitosEm", termosAceitosEm(cadastradoEm).toString());
+        if (cobranca != null) {
+            corpo.put("whatsapp", cobranca.whatsapp());
+            corpo.put("tipoPessoa", cobranca.tipoPessoa());
+            corpo.put("documento", cobranca.documento());
+            corpo.put("nomeCobranca", cobranca.nomeCobranca());
+            corpo.put("cep", cobranca.cep());
+            corpo.put("logradouro", cobranca.logradouro());
+            corpo.put("numero", cobranca.numero());
+            if (cobranca.complemento() != null) {
+                corpo.put("complemento", cobranca.complemento());
+            }
+            corpo.put("bairro", cobranca.bairro());
+            corpo.put("cidade", cobranca.cidade());
+            corpo.put("uf", cobranca.uf());
+        }
         repositorio.inserirSaida(consultoriaId, TIPO, json.writeValueAsString(corpo), consultoria.slug());
     }
 

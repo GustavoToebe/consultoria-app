@@ -1,4 +1,4 @@
-import type { Configuracao, ExercicioPlano, OrigemDaReferencia, Serie, UltimaCarga } from '../api/tipos';
+import type { Configuracao, ExercicioPlano, OrigemDaReferencia, RegraDeProgressao, Serie, UltimaCarga } from '../api/tipos';
 import { textoCardio, textoCarga, textoDasRepeticoes, textoEsforco, textoTecnica } from './agrupamento';
 import { numeroParaTela } from './formatos';
 import { kgParaTela, passoNaTela, telaParaKg, textoDaCarga, textoDoPasso, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -162,6 +162,30 @@ export function melhorUltimaCarga(atual: UltimaCarga | null, candidata: UltimaCa
 }
 
 /**
+ * Criterio unico da progressao da serie de trabalho (ver `RegraDeProgressao`): o registro (`carga` x `repeticoes`) dispara o
+ * aumento do proximo treino? `ATINGIR_TOPO` (padrao): reps >= topo da meta; `ULTRAPASSAR_FAIXA`: reps > topo;
+ * `SUPERAR_VOLUME`: carga x reps > carga anterior x topo (sem carga anterior, cai em reps > topo). Sem meta numerica = falso.
+ */
+export function avaliarProgressaoDaWs({ serie, carga, repeticoes, ultima, regra }: {
+  serie: Pick<Serie, 'repsMin' | 'repsMax'>;
+  carga: number | null;
+  repeticoes: number | null;
+  ultima: { carga: number | null } | null;
+  regra?: RegraDeProgressao | null;
+}): boolean {
+  const metaTopo = serie.repsMax ?? serie.repsMin;
+  if (metaTopo == null || repeticoes == null) return false;
+  switch (regra ?? 'ATINGIR_TOPO') {
+    case 'ULTRAPASSAR_FAIXA':
+      return repeticoes > metaTopo;
+    case 'SUPERAR_VOLUME':
+      return carga != null && ultima?.carga != null ? carga * repeticoes > ultima.carga * metaTopo : repeticoes > metaTopo;
+    default:
+      return repeticoes >= metaTopo;
+  }
+}
+
+/**
  * Dupla progressão da série de trabalho sobre o último treino (N16). Sobe 1 passo do arredondamento quando as
  * repetições bateram o topo da meta; senão mantém a carga e sugere uma repetição a mais, sem passar do topo.
  * AMRAP, técnica com etapas e série sem meta numérica ficam de fora (`null`: a sugestão continua a última carga).
@@ -172,6 +196,7 @@ export function calcularProgressaoDeTrabalho(
   ultima: { carga: number | null; repeticoes: number | null } | null,
   arredondamentoKg: number,
   unidade: UnidadeDeCarga = 'kg',
+  regra: RegraDeProgressao | null | undefined = 'ATINGIR_TOPO',
 ): ProgressaoDeTrabalho | null {
   if (!ehSerieDeTrabalho(serie) || serie.cardio) return null;
   if (ultima?.carga == null || ultima.carga <= 0) return null;
@@ -179,7 +204,7 @@ export function calcularProgressaoDeTrabalho(
   const metaTopo = serie.repsMax ?? serie.repsMin;
   const metaPiso = serie.repsMin ?? serie.repsMax;
   if (metaTopo == null || metaPiso == null) return null;
-  const bateu = ultima.repeticoes != null && ultima.repeticoes >= metaTopo;
+  const bateu = avaliarProgressaoDaWs({ serie, carga: ultima.carga, repeticoes: ultima.repeticoes, ultima, regra });
   if (bateu) {
     const sugestaoKg = unidade === 'kg'
       ? arredondar(ultima.carga + arredondamentoKg, arredondamentoKg)
@@ -220,6 +245,8 @@ export function calcularCargasDoExercicio(
     /** O aluno digitou a caixa "Carga de trabalho do dia": a sugestão usa esse número, sem progressão. */
     cargaManual?: boolean;
     unidade?: UnidadeDeCarga;
+    /** Regra de progressao da metodologia (ausente = a da `metodologia`, senao ATINGIR_TOPO). */
+    regraDeProgressao?: RegraDeProgressao | null;
   },
 ): SerieCalculada[] {
   const semCarga = exercicio.unidade === 'nenhuma';
@@ -240,7 +267,7 @@ export function calcularCargasDoExercicio(
     if (!semCarga && !ilegivel && !serie.cardio) {
       switch (modo(serie)) {
         case 'CARGA_TRABALHO': {
-          const prog = config.cargaManual ? null : calcularProgressaoDeTrabalho(serie, config.ultima ?? null, config.arredondamentoKg, config.unidade ?? 'kg');
+          const prog = config.cargaManual ? null : calcularProgressaoDeTrabalho(serie, config.ultima ?? null, config.arredondamentoKg, config.unidade ?? 'kg', config.regraDeProgressao ?? config.metodologia?.regraDeProgressao);
           if (prog) {
             sugestao = prog.sugestaoKg;
             sugestaoReps = prog.sugestaoReps;

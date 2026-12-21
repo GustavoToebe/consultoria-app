@@ -29,6 +29,10 @@ export interface PerfilDaSessao {
   regrasAtencaoHabilitada?: boolean;
   cardioIntervaladoHabilitado?: boolean;
   importacaoPorImagemHabilitada?: boolean;
+  /** Teste grátis em curso (`GET /eu` `emTeste`): logo, importação assistida e IA mostram o aviso e ficam desabilitadas. */
+  emTeste?: boolean;
+  /** Só para o treinador com CONTA_LER em teste que ainda não preencheu dados de cobrança/contato (`GET /eu` `dadosCobrancaPendentes`). */
+  dadosCobrancaPendentes?: boolean;
   /** Só do aluno (dígitos, sem 55); ausente = a consultoria não tem número. */
   whatsappDaConsultoria?: string;
   emailDaConsultoria?: string | null;
@@ -46,6 +50,8 @@ export interface PerfilDaSessao {
   contratoPendenteVencido?: boolean;
   /** Só do treinador: o teste da consultoria acabou e a pessoa entra só para assinar (`GET /eu` `bloqueio`, ou o 403 do teste encerrado). */
   testeEncerrado?: boolean;
+  /** Só com o teste encerrado: a Central disse que o e-mail já tinha usado o teste grátis (`bloqueio.testeJaUsado`). */
+  testeJaUsado?: boolean;
   usuario: UsuarioResumo;
   marca: Marca;
   termosPendentes?: boolean;
@@ -79,6 +85,8 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     regrasAtencaoHabilitada: eu.regrasAtencaoHabilitada,
     cardioIntervaladoHabilitado: eu.cardioIntervaladoHabilitado,
     importacaoPorImagemHabilitada: eu.importacaoPorImagemHabilitada,
+    emTeste: eu.emTeste === true,
+    dadosCobrancaPendentes: eu.dadosCobrancaPendentes === true,
     whatsappDaConsultoria: eu.whatsappDaConsultoria,
     emailDaConsultoria: eu.emailDaConsultoria,
     redesSociaisDaConsultoria: eu.redesSociaisDaConsultoria,
@@ -88,6 +96,7 @@ export function perfilDoEu(eu: EuResponse): PerfilDaSessao {
     acessoPausado: eu.aluno?.acessoDesativadoMotivo === 'ATRASO',
     contratoPendenteVencido: eu.aluno?.contratoPendenteVencido === true,
     testeEncerrado: soParaAssinar(eu),
+    testeJaUsado: soParaAssinar(eu) && eu.bloqueio?.testeJaUsado === true,
     termosPendentes: eu.termosPendentes,
     suporte: eu.suporte,
   };

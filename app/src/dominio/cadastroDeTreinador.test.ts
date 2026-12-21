@@ -1,21 +1,107 @@
 import { ErroApi } from '@plataforma/web';
 
 import {
-  CONTATOS_DO_CADASTRO, errosDoPedido, falhaDaConfirmacao, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio, textoFixoDoPedido,
+  avisoDoCep, CADASTRO_VAZIO, cadastroComCep, CAMPOS_DO_CADASTRO, CONTATOS_DO_CADASTRO, corpoDoPedido, errosDoPasso, errosDoPedido, falhaDaConfirmacao,
+  LINK_TESTE_JA_USADO, mascaraDoDocumentoDoTipo, passoComErro, rotuloDoNomeCobranca, TEXTO_CADASTRO_FECHADO, TEXTO_SEM_INTERNET, textoDoEnvio,
+  textoFixoDoPedido, type PedidoDeCadastro,
 } from './cadastroDeTreinador';
 import { codigoDoFragmento } from './linkDeConvite';
 
 describe('cadastro de treinador com confirmação de e-mail', () => {
-  it('confere os campos do pedido (sem senha)', () => {
-    expect(errosDoPedido({ nomeConsultoria: ' ', nome: '', email: '' })).toEqual({
+  const OK: PedidoDeCadastro = {
+    ...CADASTRO_VAZIO, nomeConsultoria: 'Equipe', nome: 'Ana', email: 'ana@exemplo.test',
+    tipoPessoa: 'PF', documento: '529.982.247-25', nomeCobranca: 'Ana Fictícia', whatsapp: '(45) 99999-8888',
+    cep: '85800-000', logradouro: 'Rua Fictícia', numero: '100', bairro: 'Centro', cidade: 'Cascavel', uf: 'PR',
+  };
+
+  it('passo Conta: consultoria, nome e e-mail obrigatórios; só o passo atual é conferido', () => {
+    expect(errosDoPasso(1, CADASTRO_VAZIO)).toEqual({
       nomeConsultoria: 'Informe o nome da consultoria.', nome: 'Informe seu nome.', email: 'Informe o e-mail.',
     });
-    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: 'ana@' }).email).toMatch(/e-mail válido/);
-    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: ' ana@exemplo.test ' })).toEqual({});
+    expect(errosDoPasso(1, { ...OK, email: 'ana@' }).email).toMatch(/e-mail válido/);
+    expect(errosDoPasso(1, { ...OK, email: ' ana@exemplo.test ' })).toEqual({});
     // Até 200 caracteres, como a API (a Central recusa mais no registro do teste grátis).
     const com = (n: number) => `${'a'.repeat(60)}@${'d'.repeat(60)}.${'e'.repeat(60)}.${'f'.repeat(n - 188)}.test`;
-    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: com(200) })).toEqual({});
-    expect(errosDoPedido({ nomeConsultoria: 'Equipe', nome: 'Ana', email: com(201) }).email).toMatch(/e-mail válido/);
+    expect(errosDoPasso(1, { ...OK, email: com(200) })).toEqual({});
+    expect(errosDoPasso(1, { ...OK, email: com(201) }).email).toBeDefined();
+    // O passo 1 não olha os campos dos outros passos.
+    expect(errosDoPasso(1, { ...CADASTRO_VAZIO, nomeConsultoria: 'Equipe', nome: 'Ana', email: 'ana@exemplo.test' })).toEqual({});
+  });
+
+  it('passo Dados: tipo, documento pelo tipo, nome da cobrança e WhatsApp obrigatórios, sem repetir o valor', () => {
+    expect(errosDoPasso(2, CADASTRO_VAZIO)).toEqual({
+      tipoPessoa: 'Escolha pessoa física ou jurídica.', documento: 'Informe o CPF ou o CNPJ.',
+      nomeCobranca: 'Informe o nome completo ou a razão social.', whatsapp: 'Informe o WhatsApp.',
+    });
+    expect(errosDoPasso(2, OK)).toEqual({});
+    expect(errosDoPasso(2, { ...OK, documento: '529.982.247-26' }).documento).toBe('CPF inválido. Confira os 11 números.');
+    expect(errosDoPasso(2, { ...OK, documento: '' }).documento).toBe('Informe o CPF.');
+    // CNPJ em pessoa física, CPF em pessoa jurídica.
+    expect(errosDoPasso(2, { ...OK, documento: '11.222.333/0001-81' }).documento).toMatch(/^CPF inválido/);
+    expect(errosDoPasso(2, { ...OK, tipoPessoa: 'PJ', documento: '529.982.247-25' }).documento).toMatch(/^CNPJ inválido/);
+    expect(errosDoPasso(2, { ...OK, tipoPessoa: 'PJ', documento: '11.222.333/0001-80' }).documento).toBe('CNPJ inválido. Confira os 14 caracteres.');
+    expect(errosDoPasso(2, { ...OK, tipoPessoa: 'PJ', documento: '11.222.333/0001-81' })).toEqual({});
+    // CNPJ alfanumérico (a API aceita).
+    expect(errosDoPasso(2, { ...OK, tipoPessoa: 'PJ', documento: '12.abc.345/01de-35' })).toEqual({});
+    expect(errosDoPasso(2, { ...OK, tipoPessoa: 'PJ', nomeCobranca: ' ' }).nomeCobranca).toBe('Informe a razão social.');
+    expect(errosDoPasso(2, { ...OK, nomeCobranca: '' }).nomeCobranca).toBe('Informe o nome completo.');
+    expect(errosDoPasso(2, { ...OK, whatsapp: '(45) 9999' }).whatsapp).toBeDefined();
+    expect(errosDoPasso(2, { ...OK, whatsapp: '+351 912345678' })).toEqual({});
+    expect(errosDoPasso(2, { ...OK, whatsapp: '+351 12' }).whatsapp).toMatch(/código do país/);
+    for (const erro of Object.values(errosDoPasso(2, { ...OK, documento: '529.982.247-26', whatsapp: '(45) 9999' }))) {
+      expect(erro).not.toMatch(/529|9999/);
+    }
+  });
+
+  it('passo Endereço: tudo obrigatório menos o complemento; CEP e UF no formato', () => {
+    expect(errosDoPasso(3, CADASTRO_VAZIO)).toEqual({
+      cep: 'Informe o CEP.', logradouro: 'Informe a rua ou avenida.', numero: 'Informe o número (ou s/n).', bairro: 'Informe o bairro.',
+      cidade: 'Informe a cidade.', uf: 'Escolha a UF.',
+    });
+    expect(errosDoPasso(3, OK)).toEqual({});
+    expect(errosDoPasso(3, { ...OK, cep: '8580-00' }).cep).toBe('CEP inválido. Use 8 dígitos.');
+    expect(errosDoPasso(3, { ...OK, uf: 'XX' }).uf).toBe('Escolha a UF.');
+    expect(errosDoPasso(3, { ...OK, complemento: 'x'.repeat(101) }).complemento).toBe('Use no máximo 100 caracteres.');
+  });
+
+  it('o envio confere os três passos e o erro (local ou da API) leva ao primeiro passo dele', () => {
+    expect(errosDoPedido(OK)).toEqual({});
+    expect(Object.keys(errosDoPedido({ ...OK, email: '', cidade: '' })).sort()).toEqual(['cidade', 'email']);
+    expect(passoComErro({ cidade: 'x', documento: 'y' })).toBe(2);
+    expect(passoComErro({ email: 'x' })).toBe(1);
+    expect(passoComErro({ uf: 'x' })).toBe(3);
+    expect(passoComErro({ turnstileToken: 'x' })).toBeNull();
+    expect(CAMPOS_DO_CADASTRO).toHaveLength(14);
+  });
+
+  it('máscaras: CPF e CNPJ pelo tipo (o alfanumérico em maiúsculas)', () => {
+    expect(mascaraDoDocumentoDoTipo('PF', '52998224725999')).toBe('529.982.247-25');
+    expect(mascaraDoDocumentoDoTipo('PJ', '12abc34501de35')).toBe('12.ABC.345/01DE-35');
+    expect(mascaraDoDocumentoDoTipo('', '52998224725')).toBe('529.982.247-25');
+    expect(rotuloDoNomeCobranca('PF')).toBe('Nome completo');
+    expect(rotuloDoNomeCobranca('PJ')).toBe('Razão social');
+  });
+
+  it('corpo do pedido: "Seu nome" é o contato; documento só letras e dígitos, CEP com máscara, UF maiúscula, complemento vazio não vai', () => {
+    const corpo = corpoDoPedido({ ...OK, nome: ' Ana ', cep: '85800000', uf: 'pr', complemento: '  ' }, 'tok');
+    expect(corpo).toEqual({
+      nomeConsultoria: 'Equipe', nome: 'Ana', email: 'ana@exemplo.test', turnstileToken: 'tok', whatsapp: '(45) 99999-8888', tipoPessoa: 'PF',
+      documento: '52998224725', nomeCobranca: 'Ana Fictícia', cep: '85800-000', logradouro: 'Rua Fictícia', numero: '100', bairro: 'Centro',
+      cidade: 'Cascavel', uf: 'PR',
+    });
+    expect(corpoDoPedido({ ...OK, complemento: ' Sala 2 ' }, null)).toMatchObject({ complemento: 'Sala 2' });
+    expect('turnstileToken' in corpoDoPedido(OK, null)).toBe(false);
+  });
+
+  it('CEP achado preenche rua, bairro, cidade e UF; o que não veio fica como estava', () => {
+    const d = cadastroComCep({ ...OK, logradouro: 'digitada', numero: '7' }, { logradouro: '', bairro: 'Novo', cidade: 'Toledo', uf: 'pr' });
+    expect(d).toMatchObject({ logradouro: 'digitada', numero: '7', bairro: 'Novo', cidade: 'Toledo', uf: 'PR' });
+    expect(avisoDoCep(404)).toMatch(/não encontrado/);
+    expect(avisoDoCep(503)).toMatch(/Preencha/);
+  });
+
+  it('teste já usado: WhatsApp da equipe com a mensagem pronta', () => {
+    expect(LINK_TESTE_JA_USADO).toBe(`https://wa.me/5545998108716?text=${encodeURIComponent('Oi! Já usei o teste do Overtraining e quero continuar.')}`);
   });
 
   it('o texto do envio é o mesmo para qualquer e-mail, só muda o endereço, e diz a validade', () => {

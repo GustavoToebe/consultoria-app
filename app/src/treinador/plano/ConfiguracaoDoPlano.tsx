@@ -10,6 +10,7 @@ import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
 import { configuracaoComecaAberta, dicaDoPeriodo } from '../../dominio/cabecalhoDoEditor';
 import type { usePlanoEditor } from './usePlanoEditor';
+import { useEstadoDaAba } from './sessaoDaPasta';
 
 type Editor<C> = ReturnType<typeof usePlanoEditor<C>>;
 
@@ -50,8 +51,14 @@ interface Props<C> {
  */
 export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false, focar, descricao, resumo, children, periodoNaDica, leitura = false }: Props<C>) {
   const e = editor.estado;
-  // Decidido na montagem (o `Cartao` guarda o aberto/fechado dali em diante): apagar o Título depois não a abre de novo.
-  const [comecaAberta] = useState(() => configuracaoComecaAberta({ pendencia: aberta, modelo, titulo: e?.titulo ?? '' }));
+  // Decidido na montagem: apagar o Título depois não a abre de novo. No editor da pasta, trocar de aba e voltar mantém o
+  // que a pessoa deixou (18/12); uma pendência (`aberta`) abre de qualquer jeito.
+  const [guardada, guardar] = useEstadoDaAba<boolean | null>('configuracao', null);
+  const [aberto, setAberto] = useState(() => (aberta ? true : guardada ?? configuracaoComecaAberta({ pendencia: aberta, modelo, titulo: e?.titulo ?? '' })));
+  const alternar = () => {
+    setAberto(!aberto);
+    guardar(!aberto);
+  };
   const raiz = useRef<View>(null);
   const titulo = useRef<TextInput>(null);
   useEffect(() => {
@@ -71,7 +78,7 @@ export function ConfiguracaoDoPlano<C>({ editor, modelo = false, aberta = false,
   const dicaDoTitulo = periodoNaDica && e.plano.pastaId ? dicaDoPeriodo(e.inicio, e.fim) : undefined;
   return (
     <View ref={raiz}>
-    <Cartao faixa titulo="Configuração do plano" descricao={descricao} recolhivel recolhido={!comecaAberta}
+    <Cartao faixa titulo="Configuração do plano" descricao={descricao} recolhivel recolhido={!aberto} aoAlternar={alternar}
       acoes={resumo ? <Texto variante="suave" style={estilos.resumo}>{resumo}</Texto> : undefined}>
       <View style={estilos.medida}>
         {leitura ? (modelo ? null : <>

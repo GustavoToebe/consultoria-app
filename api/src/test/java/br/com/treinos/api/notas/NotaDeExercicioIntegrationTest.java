@@ -149,14 +149,16 @@ class NotaDeExercicioIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void janelaDeDatasDe60DiasParaCadaLadoEPeriodoDaLeituraAte366Dias() throws Exception {
+    void janelaDe60DiasParaTrasSemFuturoEPeriodoDaLeituraAte366Dias() throws Exception {
         JsonNode resposta = enviar(List.of(
                 nota(UUID.randomUUID(), hoje.minusDays(61), "a", Instant.now()),
                 nota(UUID.randomUUID(), hoje.plusDays(61), "b", Instant.now()),
                 nota(UUID.randomUUID(), hoje.minusDays(60), "c", Instant.now()),
                 nota(UUID.randomUUID(), hoje.plusDays(60), "d", Instant.now())));
-        assertThat(situacoes(resposta)).containsExactly("RECUSADO", "RECUSADO", "ACEITO", "ACEITO");
-        assertThat(contar(alunoId)).isEqualTo(2);
+        // Futuro não vale (18/12): nem 1 dia, nem o antigo limite de 60.
+        assertThat(situacoes(resposta)).containsExactly("RECUSADO", "RECUSADO", "ACEITO", "RECUSADO");
+        assertThat(resposta.get("resultados").get(3).get("motivo").asString()).contains("futuro");
+        assertThat(contar(alunoId)).isEqualTo(1);
 
         api.get("/aluno/notas-de-exercicio?de=" + hoje.minusDays(400) + "&ate=" + hoje, aluno, 400);
         api.get("/aluno/notas-de-exercicio?de=" + hoje + "&ate=" + hoje.minusDays(1), aluno, 400);

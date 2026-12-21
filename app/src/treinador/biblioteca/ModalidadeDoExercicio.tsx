@@ -193,10 +193,12 @@ export function PainelDeExercicios<F extends FiltrosDeExercicios>({ atual, mudar
 /** Acima disto (linhas da lista, já agrupadas) o filtro de grupos ganha a busca; até aqui, só a lista. */
 export const GRUPOS_PARA_BUSCAR = 12;
 
-export function FiltroDeGrupos({ opcoes, marcados, aoMudar, rotulo = 'Grupo muscular', itens = EXERCICIOS }: {
+export function FiltroDeGrupos({ opcoes, marcados, aoMudar, rotulo = 'Grupo muscular', itens = EXERCICIOS, umaColuna = false }: {
   opcoes: readonly OpcaoDoGrupoNoPainel[]; marcados: ReadonlySet<string>; aoMudar: (m: Set<string>) => void;
   /** O nome do filtro e o que a contagem conta ("Grupo do alimento" e alimentos, na escolha do alimento). */
   rotulo?: string; itens?: ItensDaContagem;
+  /** Nunca em duas colunas, nome à esquerda e contagem à direita (o "Grupo do alimento": nomes longos, de 17/12). */
+  umaColuna?: boolean;
 }) {
   const { cores } = useTema();
   const [busca, setBusca] = useState('');
@@ -206,7 +208,7 @@ export function FiltroDeGrupos({ opcoes, marcados, aoMudar, rotulo = 'Grupo musc
   const semContagem = opcoes.some((o) => o.contagem === undefined);
   const agrupados = agruparGruposParecidos(opcoes.map((o) => ({ nome: o.valor, contagem: o.contagem ?? 0 })));
   const visiveis = comMarcadosNoTopo(gruposDaBuscaAgrupada(agrupados, busca, marcados), noTopo);
-  const colunas = largura >= LARGURA_DA_LISTA_EM_DUAS_COLUNAS ? emDuasColunas(visiveis) : [visiveis];
+  const colunas = !umaColuna && largura >= LARGURA_DA_LISTA_EM_DUAS_COLUNAS ? emDuasColunas(visiveis) : [visiveis];
   return (
     <View role="group" aria-label={rotulo} style={estilos.grupo}>
       <Texto variante="rotulo" cor={cores.texto}>{rotulo}</Texto>

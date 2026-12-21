@@ -1,5 +1,5 @@
 import { ErroApi } from '../api/cliente';
-import type { Atualizacao, EtapaRegistrada, LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import type { Atualizacao, EtapaRegistrada, LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RefeicaoMarcada, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
 import { inicioDaJanelaDeConclusao } from '../dominio/conclusaoDoTreino';
 import { chavePasseio } from '../dominio/passeio';
 import { chaveDoRascunhoDaSerie } from '../dominio/rascunhoDaSerie';
@@ -12,7 +12,7 @@ import { VERSAO_ESQUEMA } from './banco';
 import { chaveDoDescarteDoTreino } from '../dominio/treinoEmAndamento';
 import { chaveDoInicioDoTreino, chaveDoRascunhoDaAtualizacao, DIAS_FILA_RETIDA, lerRascunhoDaOcorrencia, RepositorioChaveValor, type DadosMobilidade, type DadosRegistro, type DadosSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 import { RepositorioSqlite } from './repositorioSqlite';
-import { MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
+import { MOTIVO_MARCACAO_RECUSADA, MOTIVO_MOBILIDADE_FORA_DO_PLANO, Sincronizador } from './sincronizacao';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   // O mock oficial só existe em CommonJS (fábrica do jest.mock não aceita import).
@@ -1289,7 +1289,22 @@ describe('mobilidade no SQLite do celular', () => {
     const marcado = await repo.registrarMobilidade(item('i1'));
     expect((await repo.listarMobilidade()).map((r) => r.id)).toEqual([marcado.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
-    expect(VERSAO_ESQUEMA).toBe(7);
+    expect(VERSAO_ESQUEMA).toBe(10);
+  });
+
+  it('esquema 8 antigo: a tabela da marcação por alimento é refeita e a área do aluno abre', async () => {
+    const antigo = fabrica.banco('treinos-u8.db');
+    await antigo.executar(`
+      create table marcacao_da_dieta (
+        id text primary key, data text not null unique, marcados text not null, refeicoes text not null, alterado_em text not null,
+        situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')), motivo text
+      );
+      insert into marcacao_da_dieta values ('m1', '2026-12-18', '[]', '[]', '2026-12-18T12:00:00.000Z', 'LOCAL', null);
+      pragma user_version = 8;
+    `);
+    const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
+    expect(await repo.listarMarcacoesDaDieta()).toEqual([]);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 
   it('esquema 2 → 3: o banco antigo ganha as colunas das etapas e a série da fila continua, sem detalhe', async () => {
@@ -2070,6 +2085,110 @@ describe.each(implementacoes)('água do dia na fila de envio – %s', (_nome, cr
     expect(await aparelho('u1').listarAgua()).toEqual([]);
   });
 
+  it('marcações do dia (18/12): vão inteiras com o total; sem elas (dia de antes) o campo nem vai; remover é reenviar sem ela', async () => {
+    const repo = aparelho('u1');
+    const m1 = { id: 'm1', hora: '2026-10-07T14:03:00.000Z', ml: 250 };
+    const m2 = { id: 'm2', hora: '2026-10-07T16:40:00.000Z', ml: 500 };
+    const antigo = await repo.registrarAgua({ data: '2026-10-06', aguaMl: 750 });
+    expect(antigo.registros).toBeNull();
+    const dia = await repo.registrarAgua({ data: '2026-10-07', aguaMl: 750, registros: [m1, m2] });
+    // Reabrir o aparelho traz a lista como foi gravada.
+    expect((await aparelho('u1').listarAgua()).map((r) => r.registros)).toEqual([null, [m1, m2]]);
+    const enviados: RegistroAguaEnvio[] = [];
+    const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, async (r) => {
+      enviados.push(...r);
+      return aceitaTudoAgua(r);
+    });
+    await sync.sincronizar();
+    expect(enviados).toEqual([
+      { id: antigo.id, data: '2026-10-06', aguaMl: 750, alteradoNoAparelhoEm: antigo.alteradoEm },
+      { id: dia.id, data: '2026-10-07', aguaMl: 750, registros: [m1, m2], alteradoNoAparelhoEm: dia.alteradoEm },
+    ]);
+    expect('registros' in enviados[0]).toBe(false);
+    // Remover: o mesmo dia (mesmo id), a lista sem a marcação; o último que sai manda a lista vazia (zera no servidor).
+    await repo.registrarAgua({ data: '2026-10-07', aguaMl: 500, registros: [m2] });
+    await repo.registrarAgua({ data: '2026-10-07', aguaMl: 0, registros: [] });
+    await sync.sincronizar();
+    expect(enviados[enviados.length - 1]).toMatchObject({ id: dia.id, aguaMl: 0, registros: [] });
+  });
+
+  it('sem internet a marcação espera na fila e vai quando a rede volta', async () => {
+    const repo = aparelho('u1');
+    const m = { id: 'm1', hora: '2026-10-07T14:03:00.000Z', ml: 300 };
+    await repo.registrarAgua({ data: '2026-10-07', aguaMl: 300, registros: [m] });
+    let rede = false;
+    const enviados: RegistroAguaEnvio[] = [];
+    const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, async (r) => {
+      if (!rede) throw new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão');
+      enviados.push(...r);
+      return aceitaTudoAgua(r);
+    });
+    expect(await sync.sincronizar()).toEqual({ tipo: 'semConexao' });
+    expect((await repo.pendentesAgua()).map((r) => r.registros)).toEqual([[m]]);
+    rede = true;
+    expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 1 });
+    expect(enviados[0].registros).toEqual([m]);
+    expect(await repo.pendentesAgua()).toEqual([]);
+  });
+
+  describe('recipientes e meta (preferência da água, 18/12)', () => {
+    const recipientes = [{ id: 'c1', nome: 'Copo grande', ml: 300 }];
+    const sincronizadorDaAgua = (repo: RepositorioLocal, envio: (p: PreferenciaDeAguaEnvio) => Promise<void>) =>
+      new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, undefined, envio);
+
+    it('gravar é LOCAL na hora; a do servidor não pisa na LOCAL; enviada vira ENVIADO e a do servidor passa a valer', async () => {
+      const repo = aparelho('u1');
+      expect(await repo.lerPreferenciaDeAgua()).toBeNull();
+      await repo.guardarPreferenciaDeAguaDoServidor({ recipientes: [], metaMl: null });
+      expect(await repo.lerPreferenciaDeAgua()).toMatchObject({ recipientes: [], metaMl: null, situacao: 'ENVIADO' });
+      const p = await repo.gravarPreferenciaDeAgua({ recipientes, metaMl: 3000 });
+      expect(p).toMatchObject({ recipientes, metaMl: 3000, situacao: 'LOCAL' });
+      await repo.guardarPreferenciaDeAguaDoServidor({ recipientes: [], metaMl: null });
+      expect(await aparelho('u1').lerPreferenciaDeAgua()).toEqual(p);
+      expect(await aparelho('u2').lerPreferenciaDeAgua()).toBeNull();
+
+      const enviados: PreferenciaDeAguaEnvio[] = [];
+      let rede = false;
+      const sync = sincronizadorDaAgua(repo, async (e) => {
+        if (!rede) throw new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão');
+        enviados.push(e);
+      });
+      expect(await sync.sincronizar()).toEqual({ tipo: 'semConexao' });
+      expect((await repo.lerPreferenciaDeAgua())?.situacao).toBe('LOCAL');
+      rede = true;
+      expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+      expect(enviados).toEqual([{ recipientes, metaMl: 3000, alteradoNoAparelhoEm: p.alteradoEm }]);
+      expect((await repo.lerPreferenciaDeAgua())?.situacao).toBe('ENVIADO');
+      await sync.sincronizar();
+      expect(enviados).toHaveLength(1);
+      // Outro aparelho mudou: a próxima busca do servidor vale aqui.
+      await repo.guardarPreferenciaDeAguaDoServidor({ recipientes: [], metaMl: 2000 });
+      expect(await repo.lerPreferenciaDeAgua()).toMatchObject({ recipientes: [], metaMl: 2000, situacao: 'ENVIADO' });
+    });
+
+    it('400 não derruba o ciclo nem repete em laço; mudar durante o envio continua LOCAL', async () => {
+      const repo = aparelho('u1');
+      await repo.gravarPreferenciaDeAgua({ recipientes, metaMl: null });
+      expect(await sincronizadorDaAgua(repo, async () => { throw new ErroApi(400, 'REQUISICAO_INVALIDA', 'Inválido'); }).sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+      expect((await repo.lerPreferenciaDeAgua())?.situacao).toBe('LOCAL');
+      await sincronizadorDaAgua(repo, async () => { await repo.gravarPreferenciaDeAgua({ recipientes: [], metaMl: null }); }).sincronizar();
+      expect(await repo.lerPreferenciaDeAgua()).toMatchObject({ recipientes: [], situacao: 'LOCAL' });
+    });
+
+    it('sessão recusada: a LOCAL fica com a fila (e conta), a ENVIADA sai', async () => {
+      const pendente = aparelho('u1');
+      await pendente.gravarPreferenciaDeAgua({ recipientes, metaMl: null });
+      expect(await pendente.reterSoAFila()).toBe(1);
+      expect(await aparelho('u1').lerPreferenciaDeAgua()).toMatchObject({ recipientes, situacao: 'LOCAL' });
+
+      const enviada = aparelho('u2');
+      const p = await enviada.gravarPreferenciaDeAgua({ recipientes, metaMl: null });
+      await enviada.marcarPreferenciaDeAguaEnviada(p.alteradoEm);
+      expect(await enviada.reterSoAFila()).toBe(0);
+      expect(await aparelho('u2').lerPreferenciaDeAgua()).toBeNull();
+    });
+  });
+
   it('enviada há mais de 60 dias sai do aparelho; pendente antiga fica', async () => {
     const t0 = Date.parse('2026-10-07T12:00:00Z');
     const repo = aparelho('u1', () => new Date(t0));
@@ -2103,6 +2222,271 @@ describe('água do dia no SQLite', () => {
     expect(await repo.listarAgua()).toEqual([]);
     const agua = await repo.registrarAgua({ data: '2026-10-07', aguaMl: 250 });
     expect((await repo.listarAgua()).map((r) => r.id)).toEqual([agua.id]);
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
+  });
+
+  it('esquema 8 → 10: a água do dia ganha a coluna das marcações; o dia que já estava na fila continua sem elas', async () => {
+    const fabrica = fabricaNode();
+    const antigo = fabrica.banco('treinos-u8.db');
+    await antigo.executar(`
+      create table kv (chave text primary key, valor text not null);
+      create table agua_do_dia (
+        id text primary key, data text not null unique, agua_ml integer not null, alterado_em text not null,
+        situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')), motivo text
+      );
+      insert into agua_do_dia values ('a-v8', '2026-10-07', 750, '2026-10-07T12:00:00.000Z', 'LOCAL', null);
+      pragma user_version = 8;
+    `);
+    const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
+    expect(await repo.pendentesAgua()).toEqual([expect.objectContaining({ id: 'a-v8', aguaMl: 750, registros: null })]);
+    const m = { id: 'm1', hora: '2026-10-07T14:00:00.000Z', ml: 250 };
+    await repo.registrarAgua({ data: '2026-10-07', aguaMl: 1000, registros: [{ ...m, id: 'm1-anterior-0', ml: 750 }, m] });
+    expect((await repo.listarAgua())[0]).toMatchObject({ id: 'a-v8', aguaMl: 1000, registros: [{ id: 'm1-anterior-0', hora: m.hora, ml: 750 }, m] });
+    expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(10);
+  });
+});
+
+const aceitaTudoMarcacao = async (registros: MarcacaoDoDiaEnvio[]): Promise<LoteResponse> => ({
+  resultados: registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })),
+});
+
+const alimento = (refeicaoUid: string): RefeicaoMarcada => ({ refeicaoUid, kcal: 120, proteina: 10, carboidrato: 8, gordura: 3 });
+const refeicoesDoDia = [{ uid: 'r1', nome: 'Café da manhã', itens: 2 }];
+
+/**
+ * Marcação da dieta: a mesma bateria nas duas implementações. Mesma fila de envio, depósito próprio; um registro por dia
+ * (regravar é o mesmo id) e a preferência "Marcar alimentos da dieta" num depósito pequeno.
+ */
+describe.each(implementacoes)('marcação da dieta na fila de envio – %s', (_nome, criarAparelho) => {
+  let aparelho: Aparelho;
+  beforeEach(() => {
+    aparelho = criarAparelho();
+  });
+
+  it('o mesmo dia é o mesmo registro (mesmo id, o último vale); volta igual depois de reabrir; outro aluno não vê', async () => {
+    const repo = aparelho('u1');
+    const a = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
+    const b = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
+    expect(b.id).toBe(a.id);
+    expect(b.alteradoEm > a.alteradoEm).toBe(true);
+    expect(b).toMatchObject({ situacao: 'LOCAL', motivo: null });
+    const vazio = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [], refeicoes: refeicoesDoDia });
+    expect(vazio.id).toBe(a.id);
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1'), alimento('i2')], refeicoes: refeicoesDoDia });
+    const outroDia = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('i9')], refeicoes: refeicoesDoDia });
+    expect(outroDia.id).not.toBe(a.id);
+    await repo.fechar();
+    const lidos = await aparelho('u1').listarMarcacoesDaDieta();
+    expect(lidos.map((r) => [r.data, r.refeicoesMarcadas.map((m) => m.refeicaoUid)])).toEqual([['2026-12-18', ['i1', 'i2']], ['2026-12-17', ['i9']]]);
+    expect(lidos[0].refeicoes).toEqual(refeicoesDoDia);
+    expect(await aparelho('u2').listarMarcacoesDaDieta()).toEqual([]);
+  });
+
+  it('vai no mesmo ciclo das séries, pelo envio de marcação; reenviar não manda o aceito de novo', async () => {
+    const repo = aparelho('u1');
+    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
+    await repo.registrar(serie('s1'));
+    const enviados: MarcacaoDoDiaEnvio[] = [];
+    const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
+      enviados.push(...r);
+      return aceitaTudoMarcacao(r);
+    });
+    expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 2 });
+    expect(enviados).toEqual([{ id: dia.id, data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia, alteradoNoAparelhoEm: dia.alteradoEm }]);
+    expect((await repo.listarMarcacoesDaDieta()).map((r) => r.situacao)).toEqual(['ENVIADO']);
+    expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [], refeicoes: refeicoesDoDia });
+    expect(await sync.sincronizar()).toEqual({ tipo: 'ok', enviados: 1 });
+    expect(enviados.map((r) => [r.id, r.refeicoesMarcadas.length])).toEqual([[dia.id, 1], [dia.id, 0]]);
+  });
+
+  it('pendentes: só LOCAL, do mais antigo ao mais novo; alterado durante o envio continua pendente', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('b')], refeicoes: refeicoesDoDia });
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('c')], refeicoes: refeicoesDoDia });
+    expect((await repo.pendentesMarcacoesDaDieta()).map((r) => r.data)).toEqual(['2026-12-18', '2026-12-17']);
+    const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
+      await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('d')], refeicoes: refeicoesDoDia });
+      return aceitaTudoMarcacao(r);
+    });
+    await sync.sincronizar();
+    expect((await repo.pendentesMarcacoesDaDieta()).map((r) => [r.data, r.refeicoesMarcadas[0].refeicaoUid])).toEqual([['2026-12-18', 'd']]);
+  });
+
+  it('RECUSADO vira FALHOU com o motivo, não volta sozinho e "tentar de novo" a devolve à fila', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    const recusa = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => ({
+      resultados: r.map((x) => ({ id: x.id, situacao: 'RECUSADO' as const, motivo: 'Dia que ainda não chegou.' })),
+    }));
+    await recusa.sincronizar();
+    expect((await repo.listarMarcacoesDaDieta())[0]).toMatchObject({ situacao: 'FALHOU', motivo: 'Dia que ainda não chegou.' });
+    expect(await repo.pendentesMarcacoesDaDieta()).toEqual([]);
+    expect(await repo.reenviarFalhas()).toBe(1);
+    expect(await repo.pendentesMarcacoesDaDieta()).toHaveLength(1);
+  });
+
+  it('403 marca FALHOU com texto neutro, sem erro e sem repetir; falha de rede mantém LOCAL; rota nova ausente não trava', async () => {
+    const repo = aparelho('u1');
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    let chamadas = 0;
+    const proibido = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async () => {
+      chamadas++;
+      throw new ErroApi(403, 'CONTRATO_PENDENTE', 'Contrato');
+    });
+    expect(await proibido.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+    expect(await proibido.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+    expect(chamadas).toBe(1);
+    expect((await repo.listarMarcacoesDaDieta())[0]).toMatchObject({ situacao: 'FALHOU', motivo: MOTIVO_MARCACAO_RECUSADA });
+
+    const rede = aparelho('u2');
+    await rede.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    const semRede = new Sincronizador(rede, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async () => {
+      throw new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão');
+    });
+    expect(await semRede.sincronizar()).toEqual({ tipo: 'semConexao' });
+    expect((await rede.listarMarcacoesDaDieta())[0].situacao).toBe('LOCAL');
+
+    const antiga = new Sincronizador(rede, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async () => {
+      throw new ErroApi(404, 'NAO_ENCONTRADO', 'Rota');
+    });
+    expect(await antiga.sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+    expect((await rede.listarMarcacoesDaDieta())[0].situacao).toBe('LOCAL');
+  });
+
+  it('manda no máximo 100 dias por envio', async () => {
+    const repo = aparelho('u1');
+    for (let i = 0; i < 101; i++) {
+      await repo.registrarMarcacaoDoDia({ data: `2026-${String(1 + Math.floor(i / 28)).padStart(2, '0')}-${String(1 + (i % 28)).padStart(2, '0')}`, refeicoesMarcadas: [], refeicoes: [] });
+    }
+    const tamanhos: number[] = [];
+    const sync = new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
+      tamanhos.push(r.length);
+      return aceitaTudoMarcacao(r);
+    });
+    await sync.sincronizar();
+    expect(tamanhos).toEqual([100, 1]);
+  });
+
+  it('sessão recusada: fica só o dia LOCAL; o enviado e a dieta saem; o mesmo aluno envia ao voltar; "Sair" apaga tudo', async () => {
+    const repo = aparelho('u1');
+    const enviado = await repo.registrarMarcacaoDoDia({ data: '2026-12-17', refeicoesMarcadas: [alimento('a')], refeicoes: refeicoesDoDia });
+    await repo.aplicarResultadosMarcacoesDaDieta([enviado], [{ id: enviado.id, situacao: 'ACEITO', motivo: null }]);
+    await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('b')], refeicoes: refeicoesDoDia });
+    await repo.salvarDieta({ id: 'd1' } as never);
+    expect(await repo.reterSoAFila()).toBe(1);
+    const depois = aparelho('u1');
+    expect(await depois.lerDieta()).toBeNull();
+    expect((await depois.listarMarcacoesDaDieta()).map((r) => [r.data, r.situacao])).toEqual([['2026-12-18', 'LOCAL']]);
+    expect(await depois.retomarFilaRetida()).toBe(true);
+    const enviados: MarcacaoDoDiaEnvio[] = [];
+    await new Sincronizador(depois, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, async (r) => {
+      enviados.push(...r);
+      return aceitaTudoMarcacao(r);
+    }).sincronizar();
+    expect(enviados.map((r) => r.data)).toEqual(['2026-12-18']);
+    await depois.apagarTudo();
+    expect(await aparelho('u1').listarMarcacoesDaDieta()).toEqual([]);
+  });
+
+  it('enviado há mais de 60 dias sai do aparelho; pendente antigo fica', async () => {
+    const t0 = Date.parse('2026-12-18T12:00:00Z');
+    const repo = aparelho('u1', () => new Date(t0));
+    const antigo = await repo.registrarMarcacaoDoDia({ data: '2026-10-01', refeicoesMarcadas: [], refeicoes: [] });
+    await repo.registrarMarcacaoDoDia({ data: '2026-10-02', refeicoesMarcadas: [], refeicoes: [] });
+    await repo.aplicarResultadosMarcacoesDaDieta([antigo], [{ id: antigo.id, situacao: 'ACEITO', motivo: null }]);
+    expect((await repo.listarMarcacoesDaDieta()).map((r) => r.data)).toEqual(['2026-10-02']);
+  });
+
+  describe('preferência "Marcar alimentos da dieta"', () => {
+    const enviaPreferencia = (enviados: PreferenciaDeMarcacaoEnvio[], falha?: ErroApi) => async (p: PreferenciaDeMarcacaoEnvio) => {
+      if (falha) throw falha;
+      enviados.push(p);
+    };
+    const sincronizadorDaPreferencia = (repo: RepositorioLocal, envio: (p: PreferenciaDeMarcacaoEnvio) => Promise<void>) =>
+      new Sincronizador(repo, aceitaTudo, aceitaTudoMobilidade, undefined, undefined, undefined, undefined, envio);
+
+    it('nunca mexeu = nada guardado; gravar é LOCAL na hora e o mais novo substitui', async () => {
+      const repo = aparelho('u1');
+      expect(await repo.lerPreferenciaDeMarcacao()).toBeNull();
+      const a = await repo.gravarPreferenciaDeMarcacao(false);
+      expect(a).toMatchObject({ ativa: false, situacao: 'LOCAL' });
+      const b = await repo.gravarPreferenciaDeMarcacao(true);
+      expect(b.alteradoEm > a.alteradoEm).toBe(true);
+      expect(await aparelho('u1').lerPreferenciaDeMarcacao()).toEqual(b);
+      expect(await aparelho('u2').lerPreferenciaDeMarcacao()).toBeNull();
+    });
+
+    it('o envio manda ativa e alteradoNoAparelhoEm e vira ENVIADO; falha de rede continua LOCAL; mudar durante o envio continua LOCAL', async () => {
+      const repo = aparelho('u1');
+      const p = await repo.gravarPreferenciaDeMarcacao(false);
+      const enviados: PreferenciaDeMarcacaoEnvio[] = [];
+      const semRede = sincronizadorDaPreferencia(repo, enviaPreferencia([], new ErroApi(0, 'SEM_CONEXAO', 'Sem conexão')));
+      expect(await semRede.sincronizar()).toEqual({ tipo: 'semConexao' });
+      expect((await repo.lerPreferenciaDeMarcacao())?.situacao).toBe('LOCAL');
+      expect(await sincronizadorDaPreferencia(repo, enviaPreferencia(enviados)).sincronizar()).toEqual({ tipo: 'ok', enviados: 0 });
+      expect(enviados).toEqual([{ ativa: false, alteradoNoAparelhoEm: p.alteradoEm }]);
+      expect((await repo.lerPreferenciaDeMarcacao())?.situacao).toBe('ENVIADO');
+      await sincronizadorDaPreferencia(repo, enviaPreferencia(enviados)).sincronizar();
+      expect(enviados).toHaveLength(1);
+
+      const durante = await repo.gravarPreferenciaDeMarcacao(true);
+      await sincronizadorDaPreferencia(repo, async () => {
+        await repo.gravarPreferenciaDeMarcacao(false);
+      }).sincronizar();
+      expect(durante.ativa).toBe(true);
+      expect(await repo.lerPreferenciaDeMarcacao()).toMatchObject({ ativa: false, situacao: 'LOCAL' });
+    });
+
+    it('403 não derruba o ciclo nem repete em laço (fica LOCAL)', async () => {
+      const repo = aparelho('u1');
+      await repo.gravarPreferenciaDeMarcacao(false);
+      const r = await sincronizadorDaPreferencia(repo, enviaPreferencia([], new ErroApi(403, 'PERMISSAO_NEGADA', 'Negado'))).sincronizar();
+      expect(r).toEqual({ tipo: 'ok', enviados: 0 });
+      expect((await repo.lerPreferenciaDeMarcacao())?.situacao).toBe('LOCAL');
+    });
+
+    it('sessão recusada: a LOCAL fica com a fila (e conta), a ENVIADA sai; "Sair" apaga as duas', async () => {
+      const pendente = aparelho('u1');
+      await pendente.gravarPreferenciaDeMarcacao(false);
+      expect(await pendente.reterSoAFila()).toBe(1);
+      expect(await aparelho('u1').lerPreferenciaDeMarcacao()).toMatchObject({ ativa: false, situacao: 'LOCAL' });
+      await aparelho('u1').apagarTudo();
+      expect(await aparelho('u1').lerPreferenciaDeMarcacao()).toBeNull();
+
+      const enviada = aparelho('u2');
+      const p = await enviada.gravarPreferenciaDeMarcacao(false);
+      await enviada.marcarPreferenciaDeMarcacaoEnviada(p.alteradoEm);
+      expect(await enviada.reterSoAFila()).toBe(0);
+      expect(await aparelho('u2').lerPreferenciaDeMarcacao()).toBeNull();
+    });
+  });
+});
+
+describe('marcação da dieta no SQLite', () => {
+  it('esquema 7 → 8: o banco antigo ganha a tabela da marcação e a fila continua', async () => {
+    const fabrica = fabricaNode();
+    const antigo = fabrica.banco('treinos-u8.db');
+    await antigo.executar(`
+      create table kv (chave text primary key, valor text not null);
+      create table registro (
+        id text primary key, plano_versao_id text not null, sessao_uid text not null, exercicio_uid text not null,
+        serie_uid text not null, exercicio_id text, trabalho integer not null, data text not null, carga real,
+        repeticoes integer, concluida integer not null, observacao text, alterado_em text not null,
+        situacao text not null check (situacao in ('LOCAL', 'ENVIADO', 'FALHOU')), motivo text,
+        etapas text, referencia_carga real, referencia_origem text, placas integer, peso_da_placa_kg real,
+        unique (plano_versao_id, serie_uid, data)
+      );
+      create table carga_trabalho (exercicio_uid text not null, data text not null, carga real not null, primary key (exercicio_uid, data));
+      insert into registro values ('r-v7', 'v1', 's1', 'e1', 'x', 'x1', 0, '2026-12-18', 20, 8, 1, null, '2026-12-18T12:00:00.000Z', 'LOCAL', null, null, null, null, null, null);
+      pragma user_version = 7;
+    `);
+    const repo = new RepositorioSqlite(fabrica, 'u8', novoId, agora);
+    expect((await repo.pendentes()).map((r) => r.id)).toEqual(['r-v7']);
+    expect(await repo.listarMarcacoesDaDieta()).toEqual([]);
+    const dia = await repo.registrarMarcacaoDoDia({ data: '2026-12-18', refeicoesMarcadas: [alimento('i1')], refeicoes: refeicoesDoDia });
+    expect((await repo.listarMarcacoesDaDieta()).map((r) => r.id)).toEqual([dia.id]);
     expect((await antigo.primeiro<{ user_version: number }>('pragma user_version'))?.user_version).toBe(VERSAO_ESQUEMA);
   });
 });

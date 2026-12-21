@@ -70,6 +70,27 @@ class LogsSemDadosDoClienteIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void dadosDeCobrancaRecusadosOuAceitosNaoVaoALog(CapturedOutput saida) throws Exception {
+        String email = ApiDeTeste.emailUnico("sent-cobranca");
+        Map<String, Object> corpo = ApiDeTeste.pedidoDeCadastro("Consultoria Fictícia", "Pessoa Fictícia", email);
+        corpo.put("documento", "SENT-doc-77");
+        corpo.put("whatsapp", "SENT-zap-77");
+        corpo.put("cep", "SENT-cep");
+        corpo.put("logradouro", "SENT-rua-77");
+        int recusado = mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo))).andReturn().getResponse().getStatus();
+        assertThat(recusado).isEqualTo(400);
+
+        Map<String, Object> aceito = ApiDeTeste.pedidoDeCadastro("Consultoria Fictícia", "Pessoa Fictícia", email);
+        aceito.put("logradouro", "SENT-rua-aceita-77");
+        aceito.put("complemento", "SENT-compl-77");
+        mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(aceito))).andExpect(status().isAccepted());
+        semDados(saida, "SENT-doc-77", "SENT-zap-77", "SENT-cep", "SENT-rua-77", "SENT-rua-aceita-77", "SENT-compl-77",
+                Documentos.semPontuacao((String) aceito.get("documento")));
+    }
+
+    @Test
     void jsonTruncadoOuComTipoErradoDo400NaoLogaOTexto(CapturedOutput saida) throws Exception {
         int truncado = mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"SENT-json-9f3a\",\"email\":"))

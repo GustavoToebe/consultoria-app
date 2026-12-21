@@ -18,6 +18,7 @@ const PIX_FATURA_COPIA_E_COLA = '00020126580014br.gov.bcb.pix0136fatura-central-
 const COBRANCA_CENTRAL_ID = 'f0000000-0000-4000-8000-000000000501';
 const LINK_DO_CHECKOUT = 'https://pagamento.exemplo.invalid/fatura-central';
 
+const ONLINE = process.env.EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP === 'true';
 const TEMAS = ['ESCURO', 'CLARO', 'AREIA'] as const;
 const LARGURAS = [390, 1280] as const;
 
@@ -166,6 +167,7 @@ async function abrirMinhaContaFaturas(page: Page) {
 
 for (const largura of LARGURAS) {
   test(`Minha conta em ${largura}px: cartão de progresso do Split + Pix no app + cartão pelo checkout da Central`, async ({ page, context }) => {
+    test.skip(!ONLINE);
     await page.setViewportSize({ width: largura, height: 900 });
     await definirTema(page, 'ESCURO');
     await context.route('https://pagamento.exemplo.invalid/**', (route) =>
@@ -232,6 +234,7 @@ for (const largura of LARGURAS) {
 for (const tema of TEMAS) {
   for (const largura of LARGURAS) {
     test(`tema ${tema} em ${largura}px: Minha conta com Split e botão Pagar no app sem rolagem horizontal`, async ({ page }) => {
+    test.skip(!ONLINE);
       await page.setViewportSize({ width: largura, height: 900 });
       await definirTema(page, tema);
       const { api } = await abrirMinhaContaFaturas(page);
@@ -243,4 +246,26 @@ for (const tema of TEMAS) {
       expect(api.errosDaPagina).toEqual([]);
     });
   }
+}
+
+for (const largura of LARGURAS) {
+  test(`Fatura paga pelo atendimento via WhatsApp em ${largura}px`, async ({ page }) => {
+    test.skip(ONLINE);
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'linkDoAtendimento', { value: { url: '' } });
+      window.open = ((url?: string | URL) => {
+        Reflect.get(window, 'linkDoAtendimento').url = String(url);
+        return null;
+      }) as typeof window.open;
+    });
+    const { pedidosPix, pedidosCheckout } = await abrirMinhaContaFaturas(page);
+    await expect(page.getByRole('button', { name: 'Pagar no app' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pagar pelo WhatsApp' }).first().click();
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, 'linkDoAtendimento').url))
+      .toBe('https://wa.me/5545998108716');
+    expect(pedidosPix).toEqual([]);
+    expect(pedidosCheckout).toEqual([]);
+    await semRolagemHorizontal(page);
+  });
 }

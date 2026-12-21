@@ -7,7 +7,7 @@ import { ajustarCargaVezes, ATRASO_DO_REPEAT_MS, INTERVALO_DO_REPEAT_MS } from '
 import { ajustarPlacasVezes, placasDaBase } from '../dominio/telaDoExercicio';
 import { textoDoPasso } from '../dominio/unidadeDeCarga';
 import { useTema } from '../tema/TemaProvider';
-import { espaco, RAIO } from '../tema/tokens';
+import { espaco, RAIO_CONTROLE } from '../tema/tokens';
 import { Botao } from './Botao';
 import { MensagemDeErro } from './Campo';
 import { CampoNumericoGrande } from './Campos';
@@ -32,7 +32,7 @@ export function AjusteDeCarga({ passo, rotulo, aoAjustar }: { passo: number; rot
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(1) },
-  passo: { width: 52, height: 52, borderWidth: 1, borderRadius: RAIO, alignItems: 'center', justifyContent: 'center' },
+  passo: { width: 52, height: 52, borderWidth: 1, borderRadius: RAIO_CONTROLE, alignItems: 'center', justifyContent: 'center' },
   passoEstreito: { width: 44 },
   stepper: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(0.5), minWidth: 0 },
   campo: { flex: 1, minWidth: 0 },

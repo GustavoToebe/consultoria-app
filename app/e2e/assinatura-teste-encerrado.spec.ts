@@ -12,6 +12,7 @@ import { erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, typ
  * sem conexão com a mesma chave, cobrança pendente, planos indisponíveis e lista vazia). Em 390 e 1280, claro e escuro.
  */
 
+const ONLINE = process.env.EXPO_PUBLIC_CONTA_CONTRATAR_E_PAGAR_NO_APP === 'true';
 const PASTA = process.env.CAPTURAS_ASSINATURA ?? 'test-results-capturas-assinatura';
 const LARGURAS = [390, 1280] as const;
 const TEMAS = ['CLARO', 'ESCURO'] as const;
@@ -57,7 +58,7 @@ function contaEmTeste(cobrancas: MinhaConta['cobrancas'] = []): MinhaConta & { p
 
 /** Administrador com o teste encerrado: `/eu` com `bloqueio` enquanto `estado.bloqueado`; Minha conta 404 por padrão (sem contratação). */
 async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { bloqueado: true }) {
-  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO' } });
+  const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: false } });
   const euBloqueado = (base['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
   const euLivre = { ...euBloqueado };
   delete euLivre.bloqueio;
@@ -72,6 +73,26 @@ async function abrirBloqueado(page: Page, extras: RespostasApi = {}, estado = { 
   return api;
 }
 
+for (const largura of LARGURAS) {
+  test(`teste já usado ${largura}px: a tela diz e oferece o WhatsApp da equipe com a mensagem pronta`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    await page.addInitScript(() => {
+      (window as unknown as { __abertos: string[] }).__abertos = [];
+      window.open = ((url?: string | URL) => { (window as unknown as { __abertos: string[] }).__abertos.push(String(url)); return null; }) as typeof window.open;
+    });
+    const base = await sessao(page, TREINADOR, { ...ADMINISTRADOR, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: true } });
+    await simularApi(page, { ...base, 'GET /minha-conta': erroApi(404, 'Os dados da conta ainda não estão disponíveis.', 'CONTA_NAO_ENCONTRADA') });
+    await page.goto('/treinador/alunos');
+    await expect(page.getByRole('heading', { level: 1, name: 'Você já usou seu teste grátis' })).toBeVisible();
+    await expect(page.getByText('Fale com a gente para continuar.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Falar com o suporte' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Falar com a gente pelo WhatsApp' }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __abertos: string[] }).__abertos))
+      .toEqual([`https://wa.me/5545998108716?text=${encodeURIComponent('Oi! Já usei o teste do Overtraining e quero continuar.')}`]);
+    await page.screenshot({ path: `${PASTA}/teste-ja-usado-${largura}.png`, fullPage: true });
+  });
+}
+
 for (const tema of TEMAS) {
   for (const largura of LARGURAS) {
     test(`(a) ${tema} ${largura}px: Administrador com o teste encerrado vê a tela cheia e chega à assinatura`, async ({ page }) => {
@@ -82,7 +103,7 @@ for (const tema of TEMAS) {
 
       await expect(page.getByRole('heading', { level: 1, name: 'Seu teste acabou' })).toBeVisible();
       await expect(page.getByText('Seus alunos e dados continuam guardados.', { exact: false })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Escolher um plano e pagar' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Escolher um plano' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Falar com o suporte' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
       // Sem menu e sem valor nenhum na tela de bloqueio.
@@ -91,15 +112,20 @@ for (const tema of TEMAS) {
       await semRolagemHorizontal(page);
       await page.screenshot({ path: `${PASTA}/bloqueio-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
 
-      await page.getByRole('button', { name: 'Escolher um plano e pagar' }).click();
+      await page.getByRole('button', { name: 'Escolher um plano' }).click();
       await expect(page).toHaveURL(/\/treinador\/minha-conta$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Assinatura e faturas' })).toBeVisible();
-      await expect(page.getByRole('radio', { name: 'Profissional' })).toBeVisible();
-      await expect(page.getByText('R$ 149,90 por mês + R$ 2,00 por aluno ativo', { exact: false })).toBeVisible();
-      await expect(page.getByText('Alunos sem limite · até 5 na equipe', { exact: false })).toBeVisible();
-      // O anual não é oferecido.
-      await expect(page.getByText(/799/)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toBeVisible();
+      if (ONLINE) {
+        await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toBeVisible();
+      } else {
+        await expect(page.getByText('Free', { exact: true })).toBeVisible();
+        await expect(page.getByText('R$ 59,90 por mês', { exact: true })).toBeVisible();
+        await expect(page.getByText('R$ 79,90 por mês', { exact: true })).toBeVisible();
+        await expect(page.getByText('R$ 189,90 por mês', { exact: true })).toBeVisible();
+        await expect(page.getByText(/A cobrança por aluno ainda não é aplicada/)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Contratar pelo WhatsApp' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Assinar e pagar' })).toHaveCount(0);
+      }
       await semRolagemHorizontal(page);
       await page.screenshot({ path: `${PASTA}/assinatura-${tema.toLowerCase()}-${largura}.png`, fullPage: true });
 
@@ -118,6 +144,7 @@ for (const tema of TEMAS) {
 
 for (const largura of LARGURAS) {
   test(`(c) ${largura}px: assinar, pagar pelo Pix no app e o acesso volta`, async ({ page }) => {
+    test.skip(!ONLINE);
     await page.setViewportSize({ width: largura, height: 900 });
     const estado = { bloqueado: true, paga: false };
     let conta = contaEmTeste();
@@ -172,6 +199,7 @@ for (const largura of LARGURAS) {
   });
 
   test(`(c) ${largura}px: erros da assinatura e a chave de idempotência`, async ({ page }) => {
+    test.skip(!ONLINE);
     await page.setViewportSize({ width: largura, height: 900 });
     const chaves: string[] = [];
     const corpos: unknown[] = [];
@@ -234,6 +262,7 @@ for (const largura of LARGURAS) {
   });
 
   test(`(c) ${largura}px: planos indisponíveis e lista vazia`, async ({ page }) => {
+    test.skip(!ONLINE);
     await page.setViewportSize({ width: largura, height: 900 });
     // A Central fica fora até o "Tentar de novo" (e não só no 1º pedido): no runner mais lento o cartão monta de novo ao
     // assentar as colunas e pede outra vez, e a 2ª resposta escondia o erro.

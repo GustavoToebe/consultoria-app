@@ -1,0 +1,50 @@
+# Overtraining — academia do aluno e cargas possíveis
+
+Situação: Planejando · Onde: main · Atualizado: 21/12/2026
+
+## Objetivo
+
+O aluno informa uma vez o que a academia dele tem (anilhas, pilhas, halteres) e o app passa a sugerir só cargas que ele consegue montar. Exemplo da gravação: 77 kg × 70 % = 53,9 kg, que no app de outro treinador não era editável; aqui a sugestão vira a carga possível mais próxima e continua editável. Hoje `app/src/dominio/cargas.ts` arredonda por um passo único da metodologia (`arredondamentoKg`).
+
+## Decisões
+
+| # | Decisão | Valor | Quem decidiu |
+| --- | --- | --- | --- |
+| 1 | Onde mora | No aparelho do aluno, nas preferências pessoais (`dominio/preferencias.ts`, `treinos:<usuarioId>:preferencias`). Sem API na V1; o treinador ver o equipamento é a Fase 2 | Proposta |
+| 2 | Barra e carrinho | Contar só as anilhas: o total digitado ignora o peso da barra ou do carrinho | Gustavo (21/12) |
+| 3 | Equipamentos da V1 | Barra, placas por lado, pilha, pilha com pesos auxiliares e halteres | Gustavo (21/12) |
+| 4 | Carga fixa do treinador | A carga do treinador não é trocada: o app mostra a mais próxima como dica | Gustavo (21/12) |
+| 5 | Academias | Uma só, sem limite de quantidade por anilha | Gustavo (21/12) |
+| 6 | Arredondamento | Mais próxima possível; empate vai para a menor; mostrar as vizinhas; a progressão sobe para a próxima carga que existe | Proposta |
+| 7 | Unidade | Inventário sempre em kg (lb só na exibição, `dominio/unidadeDeCarga.ts`) | Regra do projeto |
+| 8 | Sem equipamento cadastrado | Nada muda: vale o arredondamento de hoje | Proposta |
+| 9 | Foto das anilhas e Google Maps | Ficam para depois | Proposta |
+
+## Passos
+
+- [ ] 1. Regra pura `dominio/cargasPossiveis.ts` com testes (anilhas por lado, pilha, auxiliares, halteres, vizinhas) — commit/run: —
+- [ ] 2. Preferência "Minha academia" (inventário) em `dominio/preferencias.ts`, com migração do JSON existente — commit/run: —
+- [ ] 3. Tipo de equipamento por exercício (sugerido pelo campo Equipamento da biblioteca; editável; guardado no aparelho) — commit/run: —
+- [ ] 4. Integrar em `cargas.ts` (`sugestaoSobreReferencia`, `calcularProgressaoDeTrabalho`) por parâmetro opcional — commit/run: —
+- [ ] 5. Telas: Perfil › Preferências › Minha academia; escolha do tipo na primeira vez que o exercício aparece; vizinhas e a dica da carga fixa no `ExercicioAluno` — commit/run: —
+- [ ] 6. Fase 2 (só depois do uso real): enviar o inventário à API para o treinador ver — commit/run: —
+
+Passos 1 e 4 ficam com o `executor` (regra e teste primeiro); 2 e 3 também; 5 vai para o `executor-front`. Passo 5 não pode acrescentar toques ao registro simples.
+
+### Como calcula
+
+- **Placas por lado:** total digitado = soma por lado × 2. Para a carga alvo, melhor combinação de anilhas por lado (guloso do maior para o menor; revisar se a lista tiver pesos não divisíveis). Ex.: 28 kg por lado → 20 + 5 + 2,5 = 27,5.
+- **Barra:** só as anilhas contam (decisão 2); a barra não entra no total. Leg press 400 kg = 200 por lado.
+- **Pilha:** passo da pilha (informado) e, se houver, pesos auxiliares (ex.: 1 e 2,5). Cargas possíveis = pilha × k + qualquer soma de auxiliares.
+- **Halteres:** lista de pesos que existem (passo e máximo informados); a carga é por halter.
+- Nada de default inventado de pilha ou haltere: o aluno informa. Só as anilhas 20, 10, 5 e 2,5 vêm como sugestão inicial, por terem sido citadas na gravação, e são editáveis.
+
+**Aceite.** 77 × 0,7 = 53,9 com anilhas 20/10/5/2,5 sugere 50 ou 54 conforme as anilhas por lado e mostra as vizinhas. Carga fixa do treinador de 53,9 continua 53,9 com a dica "mais próxima possível: …". Sem inventário, a sugestão é a de hoje e os testes atuais de `cargas.test.ts` seguem passando. Progressão de 50 sobe para a próxima carga que existe, não para 52,5 se ela não é montável. Trocar a unidade para lb não muda o inventário.
+
+## Fora do escopo
+
+- Foto das anilhas, Google Maps, várias academias, limite de quantidade, recomendação de carga.
+
+## O que ficou para trás
+
+- Nenhuma entrega iniciada. Verificar no código: o campo Equipamento da biblioteca (valores possíveis) e a leitura do JSON de preferências com campo novo.

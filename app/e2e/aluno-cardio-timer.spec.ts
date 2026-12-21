@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { sessaoComCardio, sessaoDeAlunoComTreino } from './aluno';
+import { abrirSerie, sessaoComCardio, sessaoDeAlunoComTreino } from './aluno';
 import { ALUNO, json, simularApi } from './api-falsa';
 import type { Cardio, RegistroEnvio, Sessao } from '../src/api/tipos';
 
@@ -67,10 +67,14 @@ for (const largura of [390, 1280]) {
     await expect(page.getByText('Bloco 1 · Intervalado', { exact: true })).toBeVisible();
     await expect(page.getByText('Cardio · 3 blocos', { exact: true })).toBeVisible();
     await expect(page.getByText('Blocos 0 de 3 feitos', { exact: true })).toBeVisible();
-    // O contínuo de antes (sem modo) segue com as linhas de sempre e sem timer.
+    // Sanfona (15/12): só o bloco aberto (o 1) tem o timer; os outros são linhas fechadas.
+    await expect(page.getByRole('button', { name: /Iniciar timer do bloco/ })).toHaveCount(1);
+    // O contínuo de antes (sem modo), aberto, segue com as linhas de sempre e sem timer.
     await expect(page.getByText('Bloco 3 · Contínuo', { exact: true })).toBeVisible();
-    await expect(page.getByText('Duração: 10 min', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Iniciar timer do bloco/ })).toHaveCount(2);
+    await abrirSerie(page, 3, 'Bloco');
+    await expect(page.getByText('Duração: 10 min', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Iniciar timer do bloco/ })).toHaveCount(0);
+    await abrirSerie(page, 1, 'Bloco');
     expect(await semRolagemDeLado(page)).toBe(true);
     await capturar(page, `cardio-blocos-claro-${largura}`);
 
@@ -164,6 +168,8 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     const api = await abrir(page, 'ESCURO');
     await expect(page.getByText('Bloco 2 · SIT', { exact: true })).toBeVisible();
+    // Sanfona (15/12): com o bloco 1 pendente o 2 é uma linha fechada; aberto, mostra o protocolo e o timer.
+    await abrirSerie(page, 2, 'Bloco');
     await expect(page.getByText('6 × 30 s all-out / 3 min (passiva) · ~25 min', { exact: true })).toBeVisible();
     await expect(page.getByText('Aquecimento 4 min · Desaquecimento 3 min', { exact: true })).toBeVisible();
     await capturar(page, `cardio-sit-escuro-${largura}`);

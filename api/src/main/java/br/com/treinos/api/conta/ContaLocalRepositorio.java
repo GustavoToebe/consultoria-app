@@ -90,6 +90,21 @@ public class ContaLocalRepositorio {
                 contratacaoId, vigenteAte == null ? null : Date.valueOf(vigenteAte), consultoriaId) == 1;
     }
 
+    /**
+     * A Central respondeu {@code testeJaUsado} no registro do teste (V158): marca a linha da contratação dela, adotada agora ou antes
+     * (pelo webhook ou pela sincronização). Fica marcada: só importa enquanto o teste está encerrado.
+     */
+    public void marcarTesteJaUsado(UUID consultoriaId, UUID contratacaoId) {
+        jdbc.update("update direitos_locais set teste_ja_usado = true, atualizado_em = now() where consultoria_id = ? and contratacao_id = ?",
+                consultoriaId, contratacaoId);
+    }
+
+    /** A Central disse que o e-mail do cadastro já tinha usado o teste grátis; {@code false} sem linha. */
+    public boolean testeJaUsado(UUID consultoriaId) {
+        return Boolean.TRUE.equals(jdbc.query("select teste_ja_usado from direitos_locais where consultoria_id = ?",
+                rs -> rs.next() ? rs.getBoolean(1) : null, consultoriaId));
+    }
+
     /** A Central confirmou o estado desta consultoria agora (webhook ou presença na sincronização), mesmo com versão igual. */
     public void confirmar(UUID consultoriaId, java.time.Instant em) {
         jdbc.update("update direitos_locais set confirmado_em = ?, atualizado_em = now() where consultoria_id = ?",

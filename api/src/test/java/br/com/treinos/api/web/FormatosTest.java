@@ -91,4 +91,28 @@ class FormatosTest {
         }
         assertThat(Formatos.telefone("+123 456789012345")).hasSize(17);
     }
+
+    @Test
+    void cnpjNumericoEAlfanumericoSaiFormatadoEInvalidoTemMensagemFixa() {
+        // 12.ABC.345/01DE-35 é o exemplo alfanumérico da Receita; 11.222.333/0001-81 o numérico conhecido.
+        assertThat(Formatos.cnpj("12abc34501de35")).isEqualTo("12.ABC.345/01DE-35");
+        assertThat(Formatos.cnpj("11.222.333/0001-81")).isEqualTo("11.222.333/0001-81");
+        assertThat(Formatos.cnpj(" ")).isNull();
+        for (String ruim : new String[] {"11.222.333/0001-80", "11111111111111", "12ABC34501DE3A", "1122233300018"}) {
+            assertThatThrownBy(() -> Formatos.cnpj(ruim)).isInstanceOf(BadRequestException.class).hasMessage("CNPJ inválido.");
+        }
+    }
+
+    @Test
+    void documentoDoCadastroSaiCompactoEConfereOTipo() {
+        assertThat(Formatos.documento("PF", "529.982.247-25")).isEqualTo("52998224725");
+        assertThat(Formatos.documento("PJ", "12.abc.345/01de-35")).isEqualTo("12ABC34501DE35");
+        assertThat(Formatos.documento("PF", null)).isNull();
+        assertThatThrownBy(() -> Formatos.documento("PF", "11.222.333/0001-81")).hasMessage("Para pessoa física, informe o CPF.");
+        assertThatThrownBy(() -> Formatos.documento("PJ", "529.982.247-25")).hasMessage("Para pessoa jurídica, informe o CNPJ.");
+        assertThatThrownBy(() -> Formatos.documento("PF", "529.982.247-26")).hasMessage("CPF inválido.");
+        assertThatThrownBy(() -> Formatos.documento("PF", "5299822472A")).hasMessage("CPF inválido.");
+        assertThatThrownBy(() -> Formatos.documento("PJ", "11.222.333/0001-80")).hasMessage("CNPJ inválido.");
+        assertThatThrownBy(() -> Formatos.documento("XX", "529.982.247-25")).hasMessage("Escolha pessoa física ou jurídica.");
+    }
 }

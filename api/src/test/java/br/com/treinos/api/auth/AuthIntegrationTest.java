@@ -273,7 +273,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
 
     private String pedir(String alvo) throws Exception {
         return mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                        .content(api.paraJson(Map.of("nomeConsultoria", "Outra", "nome", "Outro", "email", alvo))))
+                        .content(api.paraJson(ApiDeTeste.pedidoDeCadastro("Outra", "Outro", alvo))))
                 .andExpect(status().isAccepted())
                 .andReturn().getResponse().getContentAsString();
     }

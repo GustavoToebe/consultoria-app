@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Carga, DiaDeTreino, PainelAluno, RegistroEnvio, Serie, UltimaCarga } from '../src/api/tipos';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
+import { abrirSerie, fixarHoje, linhaFechada, sessaoDeAlunoComTreino, sessaoFalsa, fazerSerie } from './aluno';
 import { json, simularApi } from './api-falsa';
 
 /**
@@ -73,17 +73,18 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
   const api = await abrir(page, [ws, backOff]);
   await page.goto(EXERCICIO);
   await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('40');
-  await expect(peso(page, 2)).toHaveAttribute('placeholder', '32');
+  // Com a WS pendente o Back off é uma linha fechada da sanfona (15/12): a sugestão vem na prévia dela ("~32 kg").
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   // O aviso só aparece com carga digitada na WS e sem o ✓ (25/11).
   await expect(page.getByText(AVISO_DO_MARCAR, { exact: true })).toHaveCount(0);
 
   // Carga digitada sem o ✓ não conta: o Back off segue partindo da base do dia, e o aviso aparece na WS.
   await peso(page, 1).fill('50');
   await expect(page.getByText(AVISO_DO_MARCAR, { exact: true })).toHaveCount(1);
-  await expect(peso(page, 2)).toHaveAttribute('placeholder', '32');
-  await expect(peso(page, 2)).toHaveValue('');
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
+  await expect(peso(page, 2)).toHaveCount(0);
 
-  // Com o ✓ a WS passa a valer: 80% de 50 kg.
+  // Com o ✓ a WS passa a valer: 80% de 50 kg (e a sanfona abre o Back off, a primeira não feita).
   await reps(page, 1).fill('6');
   await fazerSerie(page, 1);
   await expect(marcar(page, 1)).toBeChecked();
@@ -92,10 +93,10 @@ test('C30: o Back off só recalcula depois do ✓ da WS (regra de 31/10), e a pr
   await expect(peso(page, 2)).toHaveValue(''); // a sugestão nunca vai para o campo
   await expect.poll(() => api.enviados.find((r) => r.serieUid === 'ws1')?.carga).toBe(50);
 
-  // Desmarcar a WS tira a carga da conta de novo.
+  // Desmarcar a WS tira a carga da conta de novo (e a WS volta a ser a aberta; o Back off fecha com a prévia de antes).
   await fazerSerie(page, 1);
   await expect(marcar(page, 1)).not.toBeChecked();
-  await expect(peso(page, 2)).toHaveAttribute('placeholder', '32');
+  await expect(linhaFechada(page, 2)).toHaveAccessibleName(/, cerca de 32 kg\b/);
   expect(api.errosDaPagina).toEqual([]);
 });
 
@@ -115,6 +116,8 @@ test('C33: digitar a carga na web grava o que foi digitado, e o aquecimento sem 
   expect(api.enviados.filter((r) => r.serieUid === 'aq1')).toEqual([]);
 
   // Tecla a tecla numa série já registrada: o campo mostra o que foi digitado e o servidor recebe o número inteiro (52, não 252 nem 5).
+  // Com o aquecimento pendente a WS está fechada na sanfona: abre antes.
+  await abrirSerie(page, 2);
   await reps(page, 2).fill('6');
   await peso(page, 2).fill('');
   await peso(page, 2).pressSequentially('52', { delay: 40 });
@@ -160,7 +163,8 @@ test('C26: a carga do período anterior aparece no período novo (sem registro n
   await expect(page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true })).toHaveValue('');
 
   await page.goto('/aluno/sessao/sx/sxe2?data=2026-10-19');
-  await expect(page.getByText('Sem registro anterior', { exact: true })).toBeVisible();
+  // O bloco da carga de trabalho (aberto, sem registro) e o rodapé da série podem dizer "Sem registro anterior".
+  await expect(page.getByText('Sem registro anterior', { exact: true }).first()).toBeVisible();
   await expect(peso(page, 1)).toHaveAttribute('placeholder', '—');
 });
 

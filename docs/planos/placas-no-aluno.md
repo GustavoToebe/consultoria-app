@@ -78,3 +78,8 @@ Situação: Entregue (falta ver no aparelho) · Onde: branch `placas-no-aluno` (
 - "Anterior" e recordes: o nome do exercício trocado nos recordes da semana vem da biblioteca; nota "Só hoje" não aparece no cartão da lista do dia.
 - Intermitência vista sob carga: `aluno-layout-exercicio.spec.ts:255` (1280 × 720).
 - Banco local que já aplicou a V131 antes das correções precisa de reset ou `repair` (checksum).
+
+## Hotfix de 18/12/2026 (`hotfix-placas-e-data-futura.md`)
+- As séries-guia (alimentadoras) em placas voltam a ser ajustáveis: tocar o número abre o passo de 1 placa; o valor fica no rascunho da série, mostra "Ajustado" no lugar de "Sugerido" e não é sobrescrito ao mudar a carga de trabalho.
+- O cartão da carga de trabalho ganhou a linha neutra "≈ N kg (placa de X kg)" ou "placa sem peso informado: conta como 5 kg". Sem carga de trabalho a guia mostra "—" e "Informe a carga de trabalho".
+- Mantida a regra de 30/11: com registro anterior o cartão nasce minimizado.

@@ -304,10 +304,10 @@ public class AtualizacaoService {
     public record ItemDaLista(UUID id, UUID pastaId, UUID alunoId, String nomeAluno, LocalDate dataAtualizacao,
             String fase, long diasParaData, long diasDeAtraso, LocalDate atrasoAte, Long pontosDeAtencao, boolean pastaAnterior,
             AtualizacaoItem.Tipo tipo, Integer semanas, UUID responsavelId, LocalDate fimDaPasta,
-            Instant enviadaEm, LocalDate inicioDaPasta, List<PontoDaLista> atencao) {
-        ItemDaLista comDetalhes(Instant enviada, LocalDate inicio, List<PontoDaLista> pontos) {
+            Instant enviadaEm, LocalDate inicioDaPasta, List<PontoDaLista> atencao, Long diasComTreino) {
+        ItemDaLista comDetalhes(Instant enviada, LocalDate inicio, List<PontoDaLista> pontos, Long dias) {
             return new ItemDaLista(id, pastaId, alunoId, nomeAluno, dataAtualizacao, fase, diasParaData, diasDeAtraso, atrasoAte,
-                    pontosDeAtencao, pastaAnterior, tipo, semanas, responsavelId, fimDaPasta, enviada, inicio, pontos);
+                    pontosDeAtencao, pastaAnterior, tipo, semanas, responsavelId, fimDaPasta, enviada, inicio, pontos, dias);
         }
     }
     /**
@@ -387,7 +387,7 @@ public class AtualizacaoService {
             c.linha().atualizacaoId(),c.linha().pastaId(),c.linha().alunoId(),c.linha().nomeAluno(),c.linha().data(),
             c.regras().fase(),c.regras().diasParaData(),c.regras().diasDeAtraso(),c.linha().atrasoAte(),c.pontos(),c.linha().pastaAnterior(),
             c.linha().tipo(),c.linha().semanas() == null ? null : c.linha().semanas().intValue(),
-            c.linha().responsavelId(),c.linha().fimDaPasta(),null,null,null)).toList();
+            c.linha().responsavelId(),c.linha().fimDaPasta(),null,null,null,null)).toList();
     }
     /** Uma página da lista (C8): {@code total} é o da situação com os mesmos filtros; os itens, na ordem que a tela mostra. */
     public record PaginaDeAtualizacoes(List<ItemDaLista> itens, long total) { }
@@ -421,13 +421,29 @@ public class AtualizacaoService {
         pastas.findAllById(itens.stream().map(ItemDaLista::pastaId).distinct().toList()).forEach(p -> inicios.put(p.getId(), p.getInicio()));
         var fatos = atencao.dasAtualizacoes(porId.values().stream().filter(AtualizacaoService::enviada).map(Atualizacao::getId).toList());
         Map<UUID, Map<String, String>> rotulos = new java.util.HashMap<>();
+        Map<UUID, Long> dias = diasComTreinoDaPagina(itens, porId, inicios);
         return itens.stream().map(i -> {
             Atualizacao a = i.id() == null ? null : porId.get(i.id());
             List<AvaliadorDeAtencao.Fato> doItem = a == null || fatos == null || !enviada(a) ? null : fatos.get(a.getId());
             List<PontoDaLista> pontos = doItem == null ? null : pontosDaLinha(doItem,
                     a.getQuestionarioVersaoId() == null ? Map.of() : rotulos.computeIfAbsent(a.getQuestionarioVersaoId(), this::rotulosDaVersao));
-            return i.comDetalhes(a == null ? null : a.getEnviadaEm(), inicios.get(i.pastaId()), pontos);
+            return i.comDetalhes(a == null ? null : a.getEnviadaEm(), inicios.get(i.pastaId()), pontos, i.id() == null ? null : dias.get(i.id()));
         }).toList();
+    }
+
+    /**
+     * Dias com treino de cada ocorrência enviada da página, na mesma janela do detalhe (D9, {@code inicioDaJanela}) e numa leitura só
+     * (sem N+1). Só as enviadas: antes do envio não há período a contar, e a lista nunca mostra um 0 inventado (o campo vai nulo).
+     */
+    private Map<UUID, Long> diasComTreinoDaPagina(List<ItemDaLista> itens, Map<UUID, Atualizacao> porId, Map<UUID, LocalDate> inicios) {
+        List<ResumoPeriodoService.Janela> janelas = itens.stream()
+            .filter(i -> i.id() != null && i.alunoId() != null && i.dataAtualizacao() != null && porId.get(i.id()) != null && enviada(porId.get(i.id())))
+            .map(i -> {
+                LocalDate inicio = inicios.get(i.pastaId());
+                LocalDate de = i.tipo() == null ? inicio : OcorrenciasDaPasta.inicioDaJanela(inicio, i.tipo(), i.semanas(), i.dataAtualizacao());
+                return new ResumoPeriodoService.Janela(i.id(), i.alunoId(), de, i.dataAtualizacao());
+            }).filter(j -> j.de() != null).toList();
+        return resumos.diasComTreino(janelas);
     }
 
     /** Rótulo de cada pergunta da versão (o curto, senão o completo), na ordem do questionário. */

@@ -17,6 +17,9 @@ describe('teste encerrado', () => {
     const eu = { usuario: { id: 'u', nome: 'Fulana', papel: 'TREINADOR' }, marca: {}, bloqueio: { motivo: 'TESTE_ENCERRADO' } } as unknown as EuResponse;
     expect(perfilDoEu(eu).testeEncerrado).toBe(true);
     expect(perfilDoEu({ ...eu, bloqueio: undefined }).testeEncerrado).toBe(false);
+    expect(perfilDoEu(eu).testeJaUsado).toBe(false);
+    expect(perfilDoEu({ ...eu, bloqueio: { motivo: 'TESTE_ENCERRADO', testeJaUsado: true } }).testeJaUsado).toBe(true);
+    expect(perfilDoEu({ ...eu, bloqueio: { motivo: 'OUTRO', testeJaUsado: true } }).testeJaUsado).toBe(false);
   });
 
   it('reconhece só o 403 com o motivo do teste encerrado', () => {

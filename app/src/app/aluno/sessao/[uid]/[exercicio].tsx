@@ -1,3 +1,4 @@
+import { BotaoProximoDoExercicio, TituloDoExercicio } from '../../../../aluno/TituloDoExercicio';
 import { AvisoDeRecorde, type RecordeParaAvisar } from '../../../../aluno/AvisoDeRecorde';
 import { CabecalhoDoGrupo } from '../../../../aluno/CabecalhoDoGrupo';
 import { DescansoManual } from '../../../../aluno/DescansoManual';
@@ -39,6 +40,7 @@ import { concluirEmDestaque } from '../../../../dominio/destaqueDaConclusao';
 import { dataCurta } from '../../../../dominio/formatos';
 import { textoDaContagem } from '../../../../dominio/recordesPessoais';
 import { contagemDoExercicio } from '../../../../dominio/semana';
+import { ehSerieSomenteGuia } from '../../../../dominio/metodologia';
 import { indiceDaSerieAtiva, progressoDosExercicios, topoDoExercicio } from '../../../../dominio/telaDoExercicio';
 import { vezNoGrupo } from '../../../../dominio/vezNoGrupo';
 import { espaco, faixaDeLargura, fontes } from '../../../../tema/tokens';
@@ -173,7 +175,7 @@ export default function ExercicioDaSessao() {
   const comHistorico = temHistorico(e, cardio);
   const colunas = colunasDoExercicio(area, faixaDeLargura(larguraDaRota), { proximo: !!proximo, historico: comHistorico });
   const emColunas = colunas !== null;
-  const completo = indiceDaSerieAtiva(e.series, dia.estaFeita) === -1;
+  const completo = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia)) === -1;
   const topo = topoDoExercicio(sessao, posicao);
   const doDia = { ...sessao, exercicios: sessao.exercicios.map((x) => dia.diaDe(x)) };
   const progresso = progressoDosExercicios(doDia, dia.estaFeita, dia.config.metodologia);
@@ -187,14 +189,11 @@ export default function ExercicioDaSessao() {
   } : undefined;
   // "Próximo: <exercício>" enquanto faltam séries; com todas feitas vira o principal, "Próximo exercício: <nome>". Com o
   // treino inteiro marcado (B5) o principal é o "Revisar e concluir" do fim da tela e o "Próximo" continua secundário.
+  // No último exercício a barra fixa vira o Concluir treino, com o mesmo estilo (pedido de 17/12).
   const botaoDoProximo = proximo ? (
-    <Botao
-      rotulo={`${completo ? 'Próximo exercício' : 'Próximo'}: ${nomeDe(proximo)} ›`}
-      rotuloAcessivel={`${completo ? 'Próximo exercício' : 'Próximo'}: ${nomeDe(proximo)}`}
-      tipo={completo && !emDestaque ? 'primario' : 'secundario'}
-      cheio
-      aoTocar={() => ir(proximo.uid)}
-    />
+    <BotaoProximoDoExercicio nome={nomeDe(proximo)} rotulo={completo ? 'Próximo exercício' : 'Próximo'} aoTocar={() => ir(proximo.uid)} />
+  ) : retornoHabilitado ? (
+    <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura comFilaDeMidia />
   ) : null;
   const botaoDoAnterior = anterior ? (
     <Botao rotulo="Anterior" rotuloAcessivel={`Anterior: ${nomeDe(anterior)}`} Icone={ArrowLeft} tipo="secundario" aoTocar={() => ir(anterior.uid)} />
@@ -222,7 +221,7 @@ export default function ExercicioDaSessao() {
     <>
       <View style={estilos.nome}>
         <View style={estilos.nomeTexto}>
-          <Texto variante="titulo" nivel={1} numberOfLines={2}>{e.nome}</Texto>
+          <TituloDoExercicio nome={e.nome} />
           {trocado ? <Texto numerico variante="suave">{data === dia.hoje ? 'Só hoje' : `Só em ${dataCurta(data)}`} · no lugar de {principal.nome}</Texto> : null}
           {data !== dia.hoje ? <Texto numerico variante="suave">Registro de {dataCurta(data)}</Texto> : null}
         </View>
@@ -254,7 +253,8 @@ export default function ExercicioDaSessao() {
           <>
             <Texto numerico variante="suave">{resumoDoDia}</Texto>
             {retornoHabilitado ? (
-              <ConcluirTreino {...conclusao} tipo="primario" cheio avisarDataFutura={!proximo} comFilaDeMidia />
+              // No último exercício o Concluir treino já está na barra fixa; aqui só com próximo e o treino marcado.
+              proximo ? <ConcluirTreino {...conclusao} tipo="primario" cheio comFilaDeMidia /> : null
             ) : (
               // Chave desligada: nada é concluído, então o botão não promete isso e não é primário (auditoria de 03/11).
               <Botao rotulo="Voltar à lista do dia" Icone={List} tipo="secundario" cheio aoTocar={sair} />
@@ -277,13 +277,13 @@ export default function ExercicioDaSessao() {
   const cartaoDoProximo = proximo && doProximo ? (
     <CartaoExercicioDoDia exercicio={doProximo} posicao={posicaoDoProximo}
       contagem={contagemDoExercicio(doProximo, dia.estaFeita, dia.config.metodologia)}
-      cargaDoDia={dia.cargaDoDia(doProximo)} placas={dia.placasDoCartao(doProximo)} ultima={dia.ultimaCarga(doProximo.exercicioId)}
+      cargaDoDia={dia.cargaDoDia(doProximo)} placas={dia.placasDoCartao(doProximo)} ultima={dia.ultimaCarga(doProximo)}
       tipoTrabalho={dia.config.tipoTrabalho} metodologia={dia.config.metodologia}
       descansoNaSerie={!grupoDoProximo || grupoDoProximo.descansoPorSerie}
       href={caminhoDaSessao(sessao.uid, data, proximo.uid)} aoAbrir={() => ir(proximo.uid)} />
   ) : null;
   const historicoAberto = comHistorico ? {
-    recentes: <RecentesDoHistorico exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e.exercicioId)} />,
+    recentes: <RecentesDoHistorico exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} />,
     porData: (comRotulo: boolean) => <PorDataDoHistorico exercicio={e} rotulo={comRotulo} />,
   } : null;
 
@@ -300,12 +300,12 @@ export default function ExercicioDaSessao() {
         {emColunas ? null : cabecalho}
         <ExercicioAluno
           acaoDescanso={<DescansoManual sugeridoSegundos={descansoDoPlano} />}
-          acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e.exercicioId)} cardio={cardio} />}
+          acaoHistorico={<HistoricoDoExercicio exercicio={e} ultimaVez={dia.ultimaVezDe(e)} ultima={dia.ultimaCarga(e)} cardio={cardio} />}
           key={`${e.uid}|${data}|${e.exercicioId ?? ''}`}
           exercicio={e}
           data={data}
           cargaDoDia={dia.cargaDoDia(e)}
-          ultima={dia.ultimaCarga(e.exercicioId)}
+          ultima={dia.ultimaCarga(e)}
           registroDe={dia.registroDe}
           rascunhoDe={(serieUid) => dia.rascunhoDe(e, serieUid)}
           salvarRascunho={(serieUid, mudanca) => dia.salvarRascunho(e, serieUid, mudanca)}
@@ -359,7 +359,7 @@ function PublicaSerieEmFoco({ exercicio, sessaoUid, data, dia }: { exercicio: Ex
 function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg }: {
   exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia>; unidade: UnidadeDeCarga; emPlacas: boolean; pesoDaPlacaKg: number | null;
 }): SerieEmFoco | null {
-  const indice = indiceDaSerieAtiva(e.series, dia.estaFeita);
+  const indice = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia));
   if (indice === -1) return null;
   const serie = e.series[indice]!;
   const base = { sessaoUid, data, exercicioUid: e.uid, exercicioNome: e.nome, serieNumero: indice + 1, totalDeSeries: e.series.length };
@@ -367,7 +367,7 @@ function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlac
   if (ehExercicioDeCardio(e) || etapasDaSerie(serie)) return { ...base, carga: null, repeticoes: null };
   // A mesma conta da tela do exercício (`ExercicioAluno`): base do dia ou última carga, e as cargas das séries já feitas.
   const cargaDoDia = dia.cargaDoDia(e);
-  const ultima = dia.ultimaCarga(e.exercicioId);
+  const ultima = dia.ultimaCarga(e);
   const cargasDoDia: Record<string, number | null> = {};
   for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(dia.registroDe(s.uid));
   const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, { ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade })[indice]!;
@@ -392,7 +392,8 @@ const estilos = StyleSheet.create({
   fim: { marginTop: espaco(1), gap: espaco(1) },
   nome: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1), marginBottom: -espaco(1) },
   nomeTexto: { flex: 1, minWidth: 0, gap: espaco(0.5) },
-  conteudo: { gap: espaco(3) },
+  // Folga no fim: a última série aparece inteira acima da barra fixa.
+  conteudo: { gap: espaco(3), paddingBottom: espaco(2) },
   barra: { width: '100%' },
   barraEmColunas: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   proximoEmColunas: { flex: 1, minWidth: 0 },

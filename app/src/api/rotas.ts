@@ -2,6 +2,7 @@ import { requisicao } from "./cliente";
 import type { CorpoDaLiberacao } from "./liberacaoDePlano";
 import type { AniversarianteDoAluno } from "./aniversariosTipos";
 import type { PedidoDeComparacao } from "../dominio/comparacaoDeFotos";
+import type { CorpoDoCadastro } from "../dominio/cadastroDeTreinador";
 import type {
   AlterarContratacaoRequest,
   BaixaEmLoteRequest,
@@ -148,6 +149,7 @@ import type {
   MeusDadosRequest,
   MeusDadosResponse,
   CatalogoAlimento,
+  MedidasDoCatalogoRequest,
   CatalogoExercicio,
   PaginaCatalogo,
   PaginaDeExercicios,
@@ -206,6 +208,11 @@ import type {
   ProgressoPonto,
   Receita,
   AguaRegistrada,
+  MarcacaoDoDiaEnvio,
+  MarcacoesDaDieta,
+  PreferenciaDeAgua,
+  PreferenciaDeAguaEnvio,
+  PreferenciaDeMarcacaoEnvio,
   RegistroAguaEnvio,
   RegistroEnvio,
   RegistroMobilidadeEnvio,
@@ -259,6 +266,14 @@ export const buscarCep = (cep: string) =>
   requisicao<EnderecoDoCep>("/enderecos/cep/consultar", {
     metodo: "POST",
     corpo: { cep },
+  });
+
+/** A mesma busca, sem login, para o cadastro de treinador: 404 também com o cadastro fechado; 429 com `Retry-After`. */
+export const buscarCepDoCadastro = (cep: string) =>
+  requisicao<EnderecoDoCep>("/publico/cadastro-treinador/cep", {
+    metodo: "POST",
+    corpo: { cep },
+    semRenovar: true,
   });
 
 export const perfisEquipe = () => requisicao<PerfilEquipe[]>("/perfis");
@@ -953,15 +968,11 @@ export const sairDaApi = (refreshToken: string | null) =>
   });
 
 /**
- * Pede o cadastro de treinador (sem senha): 202 `{aceito:true}` sempre, exista o e-mail ou não; a API manda o link
- * `/cadastro-confirmar#codigo=...` ao e-mail. 404 = cadastro fechado, 503 `CADASTRO_INDISPONIVEL`, 429 com `Retry-After`.
+ * Pede o cadastro de treinador (sem senha) com os dados de cobrança: 202 `{aceito:true}` sempre, exista o e-mail ou não; a API
+ * manda o link `/cadastro-confirmar#codigo=...` ao e-mail. 400 `DADOS_INVALIDOS` com `fieldErrors` por campo, 404 = cadastro
+ * fechado, 503 `CADASTRO_INDISPONIVEL`, 429 com `Retry-After`.
  */
-export const cadastrarTreinador = (dados: {
-  nomeConsultoria: string;
-  nome: string;
-  email: string;
-  turnstileToken?: string;
-}) =>
+export const cadastrarTreinador = (dados: CorpoDoCadastro) =>
   requisicao<{ aceito: boolean }>("/auth/cadastro-treinador", {
     metodo: "POST",
     corpo: dados,
@@ -1918,6 +1929,11 @@ export const listarExerciciosPagina = (filtro: {
   if (filtro.imagem !== undefined) q.append("imagem", String(filtro.imagem));
   return requisicao<PaginaDeExercicios>(`/exercicios/pagina?${q.toString()}`);
 };
+export const similaresDeExercicio = (nome: string, cardio: boolean, grupo = '') =>
+  requisicao<Exercicio[]>(`/exercicios/similares?nome=${seg(nome)}&cardio=${cardio}&grupo=${seg(grupo)}`);
+export const criarExercicioNaMontagem = (dados: ExercicioRequest, finalidade?: Exercicio["finalidade"]) =>
+  requisicao<Exercicio>(`/exercicios?criadoNaMontagem=true${finalidade ? `&finalidade=${seg(finalidade)}` : ""}`,
+    { metodo: "POST", corpo: dados });
 export const criarExercicio = (dados: ExercicioRequest) =>
   requisicao<Exercicio>("/exercicios", { metodo: "POST", corpo: dados });
 export const alterarExercicio = (id: string, dados: ExercicioRequest) =>
@@ -2012,6 +2028,11 @@ export const fatoresDosAlimentos = (ids: string[]) =>
   requisicao<FatoresDoAlimento[]>(
     `/alimentos/fatores?ids=${ids.map(seg).join(",")}`,
   );
+export const similaresDeAlimento = (nome: string, grupo = '') =>
+  requisicao<Alimento[]>(`/alimentos/similares?nome=${seg(nome)}&grupo=${seg(grupo)}`);
+export const criarAlimentoNaMontagem = (dados: AlimentoRequest, estadoPreparo?: Alimento["estadoPreparo"]) =>
+  requisicao<Alimento>(`/alimentos?criadoNaMontagem=true${estadoPreparo ? `&estadoPreparo=${seg(estadoPreparo)}` : ""}`,
+    { metodo: "POST", corpo: dados });
 export const criarAlimento = (dados: AlimentoRequest) =>
   requisicao<Alimento>("/alimentos", { metodo: "POST", corpo: dados });
 export const alterarAlimento = (id: string, dados: AlimentoRequest) =>
@@ -2039,6 +2060,8 @@ export interface FiltroDoCatalogo {
   unidades?: readonly string[];
   imagem?: boolean;
   naBiblioteca?: boolean;
+  /** Itens por página (a API usa 50 sem ele, no máximo 200). */
+  limite?: number;
 }
 const consultaDoCatalogo = ({
   texto,
@@ -2047,6 +2070,7 @@ const consultaDoCatalogo = ({
   unidades = [],
   imagem,
   naBiblioteca,
+  limite,
 }: FiltroDoCatalogo) => {
   const q = new URLSearchParams();
   if (texto) q.append("busca", texto);
@@ -2056,6 +2080,7 @@ const consultaDoCatalogo = ({
   if (imagem !== undefined) q.append("imagem", String(imagem));
   if (naBiblioteca !== undefined)
     q.append("naBiblioteca", String(naBiblioteca));
+  if (limite !== undefined) q.append("limite", String(limite));
   const montada = q.toString();
   return montada ? `?${montada}` : "";
 };
@@ -2072,6 +2097,23 @@ export const catalogoAlimentos = (
   requisicao<PaginaCatalogo<CatalogoAlimento>>(
     `/catalogo/alimentos${consultaDoCatalogo(filtro)}`,
   );
+/**
+ * A TACO como base de leitura direta (17/12): o catálogo sem o que a consultoria já tem (a cópia esconde o original, pelo
+ * nome, `naBiblioteca=false`). Pede o teto da página (200) porque o catálogo também tem o Batel Grill, que quem chama tira.
+ */
+export const buscarNaTaco = (texto: string) =>
+  catalogoAlimentos({ texto, naBiblioteca: false, limite: 200 });
+/** Itens do catálogo pelo id (até 100 por chamada): os alimentos da TACO que uma dieta usa sem cópia na biblioteca. */
+export const catalogoAlimentosPorIds = (ids: readonly string[]) =>
+  requisicao<CatalogoAlimento[]>(
+    `/catalogo/alimentos/por-ids?ids=${ids.map(seg).join(",")}`,
+  );
+/** Ajusta as medidas caseiras de um alimento do catálogo só para esta consultoria (Fase 2 da TACO; `BIBLIOTECA_ALTERAR`). */
+export const salvarMedidasDoCatalogo = (id: string, corpo: MedidasDoCatalogoRequest) =>
+  requisicao<CatalogoAlimento>(`/catalogo/alimentos/${seg(id)}/medidas`, { metodo: "PUT", corpo });
+/** Apaga o ajuste da consultoria: as medidas voltam a ser as da base. */
+export const restaurarMedidasDoCatalogo = (id: string, versao?: string | null) =>
+  requisicao<CatalogoAlimento>(`/catalogo/alimentos/${seg(id)}/medidas${versao ? `?versao=${seg(versao)}` : ''}`, { metodo: "DELETE" });
 export const gruposDoCatalogo = (tipo: TipoBiblioteca) =>
   requisicao<string[]>(`/catalogo/${seg(tipo)}/grupos`);
 
@@ -2442,6 +2484,32 @@ export const enviarAgua = (registros: RegistroAguaEnvio[]) =>
 export const aguaDoAluno = (de: string, ate: string) =>
   requisicao<AguaRegistrada[]>(`/aluno/agua?de=${de}&ate=${ate}`);
 
+export const preferenciaDeAguaDoAluno = () => requisicao<PreferenciaDeAgua>("/aluno/agua/preferencia");
+
+export const enviarPreferenciaDeAgua = (preferencia: PreferenciaDeAguaEnvio) =>
+  requisicao<void>("/aluno/agua/preferencia", {
+    metodo: "PUT",
+    corpo: preferencia,
+  });
+
+export const enviarMarcacoesDaDieta = (registros: MarcacaoDoDiaEnvio[]) =>
+  requisicao<LoteResponse>("/aluno/marcacoes-da-dieta", {
+    metodo: "POST",
+    corpo: { registros },
+  });
+
+export const marcacoesDaDietaDoAluno = (de: string, ate: string) =>
+  requisicao<MarcacoesDaDieta>(`/aluno/marcacoes-da-dieta?de=${de}&ate=${ate}`);
+
+export const enviarPreferenciaDeMarcacao = (preferencia: PreferenciaDeMarcacaoEnvio) =>
+  requisicao<void>("/aluno/marcacoes-da-dieta/preferencia", {
+    metodo: "PUT",
+    corpo: preferencia,
+  });
+
+export const marcacoesDaDietaParaTreinador = (id: string, de: string, ate: string) =>
+  requisicao<MarcacoesDaDieta>(`/alunos/${seg(id)}/marcacoes-da-dieta?de=${de}&ate=${ate}`);
+
 export const enviarSessoesConcluidas = (
   registros: RegistroSessaoConcluidaEnvio[],
 ) =>
@@ -2651,6 +2719,24 @@ export const excluirPlano = (tipo: TipoPlano, id: string) =>
   requisicao<void>(`/${seg(prefixo(tipo))}/${seg(id)}`, { metodo: "DELETE" });
 
 export const minhaConta = () => requisicao<MinhaConta>("/minha-conta");
+/** Completa os dados de cobrança/contato de uma consultoria em teste (modal bloqueante, V159). */
+export const atualizarDadosCobranca = (corpo: {
+  tipoPessoa: "PF" | "PJ";
+  documento: string;
+  nomeCobranca: string;
+  whatsapp: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento?: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
+}) =>
+  requisicao<void>("/minha-conta/dados-cobranca", {
+    metodo: "PUT",
+    corpo,
+  });
 export const consumoDoPlano = () =>
   requisicao<ConsumoDoPlano>("/minha-conta/consumo");
 /** Link do checkout (Mercado Pago) de uma cobrança aberta; o app abre fora dele, sem token. */

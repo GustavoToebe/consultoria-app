@@ -9,7 +9,6 @@ import type { CobrancaDaConta, ConsumoDoPlano, ItemDoConsumo, MinhaConta } from 
 import { calcularResumoAbatimentoSplit, type ResumoAbatimentoSplit } from '../../dominio/checkoutTransparente';
 import { oferecerPlanos } from '../../dominio/assinatura';
 import { avisoSemEmail, mailtoDoSuporte } from '../../dominio/emailDeEntrada';
-import { plataformaDoApp } from '../../dominio/financeiro';
 import { centavosParaTela, dataCurta, dataParaTela, dataHoraParaTela, moedaParaTela, SEM_DADO } from '../../dominio/formatos';
 import {
   competenciaParaTela,
@@ -18,9 +17,10 @@ import {
   estadoDoConsumoParaTela,
   faturasDaMaisRecente,
   fracaoDoConsumo,
-  mostrarPagarNaConta,
   nomeDoContato,
   periodicidadeParaTela,
+  mostrarPagarNaConta,
+  podePagar,
   resumoFinanceiro,
   situacaoComercialParaTela,
   situacaoDaCobrancaParaTela,
@@ -48,10 +48,13 @@ import { Selo } from '../../ui/Selo';
 import { Tabela, type ColunaDaTabela } from '../../ui/Tabela';
 import { textoDoErro } from '../../ui/erros';
 import { Texto } from '../../ui/Texto';
+import { BotaoWhatsAppDaConta, CartaoAssinar, CONTRATAR_E_PAGAR_NO_APP } from './CartaoAssinar';
+import { CartaoAssinarOnline } from './CartaoAssinarOnline';
 import { BotaoPagarLinkExterno } from './BotaoPagarLinkExterno';
-import { CartaoAssinar } from './CartaoAssinar';
-import { copiarTexto } from '../financeiro/comum';
 import { FolhaPagamentoCentralAsaas } from './FolhaPagamentoCentralAsaas';
+import { plataformaDoApp } from '../../dominio/financeiro';
+import { copiarTexto } from '../financeiro/comum';
+import { ultimoDiaDoTeste } from '../../dominio/prazoTeste';
 
 /** Números na fonte do app com algarismos tabulares (14/12), nunca a mono do `numerico`. */
 const TABULAR: TextStyle = { fontVariant: ['tabular-nums'] };
@@ -68,39 +71,48 @@ function Fato({ rotulo, valor }: { rotulo: string; valor: string | null | undefi
   );
 }
 
-/** "Teste até 20/12" enquanto dura; "Seu teste terminou em 20/12" depois (o `vigenteAte` é o último dia valendo). */
-function textoDoTeste(c: MinhaConta['contratacao'], testeEncerrado: boolean): string | undefined {
-  if (testeEncerrado) return c.vigenteAte ? `Seu teste terminou em ${dataCurta(c.vigenteAte)}.` : 'Seu teste terminou.';
-  return c.situacaoComercial === 'TRIAL' && c.vigenteAte ? `Teste até ${dataCurta(c.vigenteAte)}.` : undefined;
+function contaEmTeste(conta: MinhaConta | null, emTeste: boolean, testeEncerrado: boolean) {
+  const situacao = conta?.contratacao.situacaoComercial;
+  return situacao === 'TRIAL' || (situacao !== 'ATIVA' && (testeEncerrado || (situacao == null && emTeste)));
 }
 
-/**
- * Sua assinatura: plano e situação, valor, datas da contratação e os adicionais (quando a Minha conta existe) e, enquanto há
- * teste ou ainda não há contratação (404), a escolha do plano (`CartaoAssinar`, logo abaixo, na mesma coluna).
- */
 export function SuaAssinatura({ conta, aoAtualizar }: { conta: MinhaConta | null; aoAtualizar: () => void }) {
-  const { testeEncerrado } = useSessao();
-  const oferecer = oferecerPlanos({ situacaoComercial: conta?.contratacao.situacaoComercial, testeEncerrado, contaExiste: conta !== null });
+  const { emTeste, testeEncerrado, prazoTeste, suporte } = useSessao();
+  const free = contaEmTeste(conta, emTeste, testeEncerrado);
+  const oferecer = oferecerPlanos({ situacaoComercial: conta?.contratacao.situacaoComercial,
+    testeEncerrado: testeEncerrado && free, contaExiste: conta !== null });
+  const c = conta?.contratacao;
+  const fim = prazoTeste ? ultimoDiaDoTeste(prazoTeste.fim) : c?.vigenteAte ? dataCurta(c.vigenteAte) : null;
   return (
     <View style={estilos.coluna}>
-      {conta ? <CartaoAssinatura conta={conta} testeEncerrado={testeEncerrado} semAdicionais={oferecer && (conta.contratacao.adicionais ?? []).length === 0} /> : null}
-      {oferecer ? <CartaoAssinar conta={conta} recarregarConta={aoAtualizar} /> : null}
+      {free ? (
+        <Cartao titulo="Sua assinatura">
+          <View style={estilos.planoESelo}>
+            <Texto variante="titulo">Free</Texto>
+            <Selo texto={testeEncerrado ? 'Teste encerrado' : 'Teste grátis'} tipo="neutro" />
+          </View>
+          <Texto variante="titulo" style={TABULAR}>{moedaParaTela(0)}</Texto>
+          {fim ? <Texto style={TABULAR}>{testeEncerrado ? `Seu teste terminou em ${fim}.` : `Teste até ${fim}.`}</Texto> : null}
+          {c?.inicio ? <Fato rotulo="Início" valor={dataParaTela(c.inicio)} /> : null}
+        </Cartao>
+      ) : conta ? <CartaoAssinatura conta={conta} /> : null}
+      {oferecer && !suporte ? CONTRATAR_E_PAGAR_NO_APP
+        ? <CartaoAssinarOnline conta={conta} recarregarConta={aoAtualizar} />
+        : <CartaoAssinar /> : null}
     </View>
   );
 }
 
-function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: MinhaConta; testeEncerrado: boolean; semAdicionais: boolean }) {
+function CartaoAssinatura({ conta }: { conta: MinhaConta }) {
   const c = conta.contratacao;
   const situacao = situacaoComercialParaTela(c.situacaoComercial);
   const adicionais = c.adicionais ?? [];
-  const teste = textoDoTeste(c, testeEncerrado);
   return (
     <Cartao titulo="Sua assinatura">
       <View style={estilos.planoESelo}>
         <Texto variante="titulo">{c.planoNome ?? SEM_DADO}</Texto>
         <Selo texto={situacao.texto} tipo={situacao.tipo} />
       </View>
-      {teste ? <Texto style={TABULAR}>{teste}</Texto> : null}
       {c.nomeInstancia ? <Texto variante="suave">{`Consultoria: ${c.nomeInstancia}`}</Texto> : null}
       <Texto variante="titulo" style={TABULAR}>{valorDaAssinatura(c.valor, c.periodicidade)}</Texto>
       <View style={estilos.fatos}>
@@ -109,7 +121,7 @@ function CartaoAssinatura({ conta, testeEncerrado, semAdicionais }: { conta: Min
         <Fato rotulo="Início" valor={dataParaTela(c.inicio)} />
         <Fato rotulo="Vigente até" valor={c.vigenteAte ? dataParaTela(c.vigenteAte) : 'Sem data de término'} />
       </View>
-      {semAdicionais ? null : (
+      {(
         <>
           <Divisor />
           <View style={estilos.bloco}>
@@ -224,17 +236,20 @@ function BlocoDoSplit({ resumo }: { resumo: ResumoAbatimentoSplit }) {
 }
 
 /** Faturas: Split (quando ativo) e a tabela das cobranças, da mais recente para a mais antiga. */
-export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta; aoAtualizar?: () => void }) {
+export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta | null; aoAtualizar?: () => void }) {
+  const { emTeste, testeEncerrado, suporte, overtrainingPayHabilitado, pagarNoIos, pagarNoAndroid } = useSessao();
   const [cobrancaCheckout, setCobrancaCheckout] = useState<CobrancaDaConta | null>(null);
-  const { overtrainingPayHabilitado, pagarNoIos, pagarNoAndroid } = useSessao();
-  const detalhesAsaas = lerDetalhesAsaasMinhaConta(conta);
-  const resumoSplit = calcularResumoAbatimentoSplit(detalhesAsaas.politicaSplit);
-  const resumo = resumoFinanceiro(conta.cobrancas);
-  const faturas = faturasDaMaisRecente(conta.cobrancas);
-  // Sem o Overtraining Pay ligado no servidor (sem credenciais do Asaas), nada dele aparece: só o "Pagar" pelo checkout da Central.
-  const noApp = detalhesAsaas.suportaCheckoutTransparente && overtrainingPayHabilitado;
-  // No celular o "Pagar" segue a chave da plataforma; sem ela a linha só informa vencimento e pagamento.
-  const pagavel = (c: CobrancaDaConta) => mostrarPagarNaConta(c, conta.previa, plataformaDoApp(Platform.OS), { pagarNoIos, pagarNoAndroid });
+  const online = CONTRATAR_E_PAGAR_NO_APP;
+  const free = !online && contaEmTeste(conta, emTeste, testeEncerrado);
+  const cobrancas = conta?.cobrancas ?? [];
+  const faturas = faturasDaMaisRecente(free ? cobrancas.filter((c) => c.situacao === 'PAGA') : cobrancas);
+  const detalhesAsaas = conta && !free ? lerDetalhesAsaasMinhaConta(conta) : null;
+  const resumoSplit = detalhesAsaas ? calcularResumoAbatimentoSplit(detalhesAsaas.politicaSplit) : null;
+  const resumo = resumoFinanceiro(faturas);
+  const previa = conta?.previa ?? true;
+  const pagavel = (c: CobrancaDaConta) => !free && !suporte && (online
+    ? mostrarPagarNaConta(c, previa, plataformaDoApp(Platform.OS), { pagarNoIos, pagarNoAndroid })
+    : podePagar(c, previa));
   const colunas: ColunaDaTabela<CobrancaDaConta>[] = [
     { chave: 'competencia', titulo: 'Competência', principal: true, flex: 1.3, render: (c) => <Texto style={TABULAR}>{competenciaParaTela(c.competenciaInicio, c.competenciaFim)}</Texto> },
     { chave: 'vencimento', titulo: 'Vencimento', render: (c) => <Texto style={TABULAR}>{dataParaTela(c.vencimento) || SEM_DADO}</Texto> },
@@ -253,29 +268,32 @@ export function CartaoFaturas({ conta, aoAtualizar }: { conta: MinhaConta; aoAtu
   ];
   if (faturas.some(pagavel)) {
     colunas.push({
-      chave: 'acoes', titulo: 'Ações', acao: true, largura: 150, render: (c) => !pagavel(c) ? null : noApp
-        ? <Botao rotulo="Pagar no app" Icone={QrCode} tipo="secundario" aoTocar={() => setCobrancaCheckout(c)} />
-        : <BotaoPagarLinkExterno cobrancaId={c.id} />,
+      chave: 'acoes', titulo: 'Ações', acao: true, largura: online ? 150 : 200, render: (c) => {
+        if (!pagavel(c)) return null;
+        if (!online) return <BotaoWhatsAppDaConta rotulo="Pagar pelo WhatsApp" />;
+        return detalhesAsaas?.suportaCheckoutTransparente && overtrainingPayHabilitado
+          ? <Botao rotulo="Pagar no app" Icone={QrCode} tipo="secundario" aoTocar={() => setCobrancaCheckout(c)} />
+          : <BotaoPagarLinkExterno cobrancaId={c.id} />;
+      },
     });
   }
   return (
     <Cartao titulo="Faturas"
-      acoes={(
+      acoes={!free && conta ? (
         <View style={estilos.selos}>
           {resumo.vencidas > 0 ? <Selo texto={`${resumo.vencidas} ${resumo.vencidas === 1 ? 'vencida' : 'vencidas'}`} tipo="perigo" /> : null}
           <Selo texto={`${resumo.emAberto} em aberto`} tipo={resumo.emAberto > 0 ? 'atencao' : 'neutro'} />
         </View>
-      )}>
+      ) : null}>
       {resumoSplit ? <BlocoDoSplit resumo={resumoSplit} /> : null}
       {faturas.length === 0
         ? <Vazio titulo="Sem faturas" texto="Nenhuma fatura registrada para esta consultoria." />
         : <Tabela rotulo="Faturas" colunas={colunas} linhas={faturas} chave={(c) => c.id} />}
-      <FolhaPagamentoCentralAsaas
-        cobranca={cobrancaCheckout}
-        documentoPadrao={conta.cliente.documento}
-        aoFechar={() => setCobrancaCheckout(null)}
-        aoConfirmarPagamento={() => aoAtualizar?.()}
-      />
+
+      {online && conta ? (
+        <FolhaPagamentoCentralAsaas cobranca={cobrancaCheckout} documentoPadrao={conta.cliente.documento}
+          aoFechar={() => setCobrancaCheckout(null)} aoConfirmarPagamento={() => aoAtualizar?.()} />
+      ) : null}
     </Cartao>
   );
 }

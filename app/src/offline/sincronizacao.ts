@@ -2,8 +2,8 @@ import { ErroApi } from '../api/cliente';
 import { ehRetornoDesligado } from '../dominio/retornoDesligado';
 import { ehContratoPendente } from '../dominio/travaDoContrato';
 import { ehRotaNovaIndisponivel } from '../dominio/rotaNovaIndisponivel';
-import type { LoteResponse, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
-import { paraEnvio, paraEnvioAgua, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
+import type { LoteResponse, MarcacaoDoDiaEnvio, PreferenciaDeAguaEnvio, PreferenciaDeMarcacaoEnvio, RegistroAguaEnvio, RegistroEnvio, RegistroMobilidadeEnvio, RegistroNotaEnvio, RegistroSessaoConcluidaEnvio } from '../api/tipos';
+import { paraEnvio, paraEnvioAgua, paraEnvioMarcacaoDoDia, paraEnvioMobilidade, paraEnvioNota, paraEnvioSessaoConcluida, type RepositorioLocal } from './repositorioLocal';
 
 export type ResultadoSincronizacao =
   | { tipo: 'ok'; enviados: number }
@@ -17,11 +17,16 @@ export type ResultadoSincronizacao =
 export const ESPERAS_MS = [5_000, 15_000, 60_000, 300_000];
 
 const LOTE = 300;
+/** O servidor aceita até 100 dias por envio de marcação da dieta. */
+const LOTE_DA_MARCACAO = 100;
 
 /** Código que a API devolve (403) quando o plano da consultoria não inclui a mobilidade. */
 const FORA_DO_PLANO = 'FUNCIONALIDADE_FORA_DO_PLANO';
 /** O que o aluno lê: neutro, sem falar de plano nem de código de erro. */
 export const MOTIVO_MOBILIDADE_FORA_DO_PLANO = 'Não foi possível enviar esta marcação agora. Fale com o seu treinador.';
+
+/** O que o aluno lê quando o servidor recusa a rota da marcação (403): neutro, sem código nem plano. */
+export const MOTIVO_MARCACAO_RECUSADA = 'Não foi possível enviar esta marcação agora. Fale com o seu treinador.';
 
 /** As conclusões do treino na fila: a rota de envio e o estado da chave "Concluir treino". */
 export interface EnvioDeConclusoes {
@@ -62,6 +67,12 @@ export class Sincronizador {
     private readonly enviarAgua?: (registros: RegistroAguaEnvio[]) => Promise<LoteResponse>,
     /** Sem ela as notas ficam na fila. Só vão com a chave de `conclusoes` ligada. */
     private readonly enviarNotas?: (registros: RegistroNotaEnvio[]) => Promise<LoteResponse>,
+    /** Sem ela a marcação da dieta fica na fila. */
+    private readonly enviarMarcacoes?: (registros: MarcacaoDoDiaEnvio[]) => Promise<LoteResponse>,
+    /** Sem ela a preferência "Marcar alimentos da dieta" fica LOCAL. */
+    private readonly enviarPreferencia?: (preferencia: PreferenciaDeMarcacaoEnvio) => Promise<void>,
+    /** Sem ela os recipientes e a meta da água ficam LOCAL. */
+    private readonly enviarPreferenciaDeAgua?: (preferencia: PreferenciaDeAguaEnvio) => Promise<void>,
   ) {}
 
   sincronizar(): Promise<ResultadoSincronizacao> {
@@ -99,6 +110,37 @@ export class Sincronizador {
       );
       if (agua.tipo !== 'ok') return agua;
     }
+    const enviarMarcacoes = this.enviarMarcacoes;
+    let marcacoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
+    if (enviarMarcacoes) {
+      marcacoes = await this.enviarEmLotes(
+        (limite) => this.repositorio.pendentesMarcacoesDaDieta(limite),
+        (lote) => enviarMarcacoes(lote.map(paraEnvioMarcacaoDoDia)),
+        (lote, resposta) => this.repositorio.aplicarResultadosMarcacoesDaDieta(lote, resposta.resultados),
+        // 403 (conta com contrato vencido ou rota fora da lista): FALHOU com texto neutro, sem repetir em laço. Rota nova
+        // que o servidor ainda não tem (APK antes do deploy): a fila fica como está e as outras seguem.
+        (erro) =>
+          erro instanceof ErroApi && erro.status === 403
+            ? this.repositorio.recusarPendentesDasMarcacoes(MOTIVO_MARCACAO_RECUSADA).then(() => true)
+            : Promise.resolve(ehRotaNovaIndisponivel(erro)),
+        LOTE_DA_MARCACAO,
+      );
+      if (marcacoes.tipo !== 'ok') return marcacoes;
+    }
+    const preferencia = await this.enviarPreferenciaPendente(
+      this.enviarPreferencia,
+      () => this.repositorio.lerPreferenciaDeMarcacao(),
+      (p) => ({ ativa: p.ativa, alteradoNoAparelhoEm: p.alteradoEm }),
+      (alteradoEm) => this.repositorio.marcarPreferenciaDeMarcacaoEnviada(alteradoEm),
+    );
+    if (preferencia) return preferencia;
+    const daAgua = await this.enviarPreferenciaPendente(
+      this.enviarPreferenciaDeAgua,
+      () => this.repositorio.lerPreferenciaDeAgua(),
+      (p) => ({ recipientes: p.recipientes, metaMl: p.metaMl, alteradoNoAparelhoEm: p.alteradoEm }),
+      (alteradoEm) => this.repositorio.marcarPreferenciaDeAguaEnviada(alteradoEm),
+    );
+    if (daAgua) return daAgua;
     const envioDeConclusoes = this.conclusoes;
     let conclusoes: ResultadoSincronizacao = { tipo: 'ok', enviados: 0 };
     // A chave é lida aqui, a cada ciclo: desligada, as conclusões ficam LOCAL e a rota nem é chamada.
@@ -134,7 +176,32 @@ export class Sincronizador {
       );
       if (notas.tipo !== 'ok') return notas;
     }
-    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + conclusoes.enviados + notas.enviados };
+    return { tipo: 'ok', enviados: series.enviados + mobilidade.enviados + agua.enviados + marcacoes.enviados + conclusoes.enviados + notas.enviados };
+  }
+
+  /**
+   * Envia uma preferência (marcar alimentos, recipientes da água), se ainda LOCAL. Só falta de rede, 5xx, 401 e a trava do
+   * contrato interrompem o ciclo (continua LOCAL); qualquer outra recusa (403, 400, rota nova ausente) deixa LOCAL e segue,
+   * sem repetir em laço (só a próxima mudança ou o próximo ciclo a reenviam). Devolve o resultado só quando o ciclo deve parar.
+   */
+  private async enviarPreferenciaPendente<P extends { alteradoEm: string; situacao: string }, E>(
+    enviar: ((envio: E) => Promise<void>) | undefined,
+    ler: () => Promise<P | null>,
+    paraEnvio: (p: P) => E,
+    marcarEnviada: (alteradoEm: string) => Promise<void>,
+  ): Promise<ResultadoSincronizacao | null> {
+    if (!enviar) return null;
+    const p = await ler();
+    if (!p || p.situacao !== 'LOCAL') return null;
+    try {
+      await enviar(paraEnvio(p));
+      await marcarEnviada(p.alteradoEm);
+    } catch (erro) {
+      if (erro instanceof ErroApi && (erro.semConexao || erro.status >= 500 || erro.status === 401 || ehContratoPendente(erro)) && !ehRotaNovaIndisponivel(erro)) {
+        return { tipo: 'semConexao' };
+      }
+    }
+    return null;
   }
 
   /**
@@ -147,10 +214,11 @@ export class Sincronizador {
     enviar: (lote: T[]) => Promise<LoteResponse>,
     aplicar: (lote: T[], resposta: LoteResponse) => Promise<void>,
     tratarRecusa?: (erro: ErroApi) => Promise<boolean>,
+    limiteDoLote = LOTE,
   ): Promise<ResultadoSincronizacao> {
     let enviados = 0;
     for (let volta = 0; volta < 20; volta++) {
-      const lote = await pendentes(LOTE);
+      const lote = await pendentes(limiteDoLote);
       if (lote.length === 0) break;
       let resposta: LoteResponse;
       try {
@@ -166,7 +234,7 @@ export class Sincronizador {
       }
       await aplicar(lote, resposta);
       enviados += lote.length;
-      if (lote.length < LOTE) break;
+      if (lote.length < limiteDoLote) break;
     }
     return { tipo: 'ok', enviados };
   }

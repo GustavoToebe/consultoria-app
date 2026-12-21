@@ -21,7 +21,7 @@ const DATAS = ['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26', '2026-11-
 function montar(atual: string, aoAbrir = jest.fn(), datas = DATAS) {
   let r!: ReactTestRenderer;
   act(() => {
-    r = create(<DatasDaDivisao sessao={SESSAO} datas={datas} hoje={HOJE} atual={atual} treinouEm={(d) => d === '2026-10-12'} aoAbrir={aoAbrir} />);
+    r = create(<DatasDaDivisao sessao={SESSAO} datas={datas} hoje={HOJE} atual={atual} situacaoEm={(d) => (d === '2026-10-12' ? 'TUDO' : d === '2026-10-05' ? 'PARTE' : null)} aoAbrir={aoAbrir} />);
   });
   return r;
 }
@@ -37,10 +37,10 @@ const icones = (n: ReactTestInstance) => n.findAll((x) => (x.type as unknown) ==
 
 it('uma fileira: um chip por data, sem calendário; hoje diz "Hoje · dd/mm" e as outras só a data', () => {
   const r = montar(HOJE);
-  expect(chips(r)).toHaveLength(6);
+  expect(chips(r)).toHaveLength(7); // as 6 datas e o "Escolher data"
   expect(texto(chip(r, '19/10'))).toBe('Hoje · 19/10');
-  expect(texto(chip(r, '26/10'))).toBe('26/10');
-  for (const c of chips(r)) expect(icones(c).every((i) => i.props.nome === 'Check')).toBe(true);
+  expect(texto(chip(r, '26/10'))).toBe('seg. 26/10');
+  for (const c of chips(r)) expect(icones(c).every((i) => ['Check', 'CalendarDays'].includes(i.props.nome as string))).toBe(true);
 });
 
 it('o ✓ só na data com registro, e o nome acessível diz ", com registro"', () => {
@@ -76,4 +76,13 @@ it('tocar noutra data a abre; a data fora dos 60 dias fica apagada e desabilitad
   const vinteESeis = chip(montar(HOJE, aoAbrir), '26/10');
   act(() => vinteESeis.props.onPress());
   expect(aoAbrir).toHaveBeenCalledWith('2026-10-26');
+});
+
+it('em parte: ◐ âmbar e "· em parte" no chip e no nome acessível; "Escolher data" é o último chip', () => {
+  const r = montar(HOJE);
+  expect(texto(chip(r, '05/10'))).toBe('◐seg. 05/10 · em parte');
+  expect(chip(r, '05/10').props.accessibilityLabel).toMatch(/, em parte/);
+  expect(icones(chip(r, '05/10'))).toHaveLength(0);
+  const todos = chips(r);
+  expect(todos[todos.length - 1].props.accessibilityLabel).toBe('Segunda · Pernas, escolher outra data');
 });

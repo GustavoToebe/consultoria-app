@@ -3,8 +3,8 @@ import { ChevronsDownUp, ChevronsUpDown, FileText, NotebookTabs, Plus, ShoppingC
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { listarAlimentos, listarErgogenicos, suplementoDaResposta, versaoPlano } from '../../api/rotas';
-import type { Alimento, ConteudoDieta, Receita, Refeicao, ResultadoValidacao } from '../../api/tipos';
+import { catalogoAlimentosPorIds, listarAlimentos, listarErgogenicos, suplementoDaResposta, versaoPlano } from '../../api/rotas';
+import type { Alimento, CatalogoAlimento, ConteudoDieta, Receita, Refeicao, ResultadoValidacao } from '../../api/tipos';
 import { uidsComProblema } from '../../dominio/caminhos';
 import type { AbaDosComplementos } from '../../dominio/complementosDaDieta';
 import { LARGURA_TOTAL_NA_ULTRALARGA, larguraDoTotalNaColuna } from '../../dominio/colunasDaDieta';
@@ -32,12 +32,13 @@ import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { Tela } from '../../ui/Tela';
 import { Texto } from '../../ui/Texto';
 import { useRolagem } from '../../ui/RolagemComTopo';
-import { useCarregarDaSessao } from '../../ui/cacheDaSessao';
+import { aoConfirmarNaSessao, gravarNaSessao, lerNaVersao, useCarregarDaSessao, useVersaoDaSessao } from '../../ui/cacheDaSessao';
+import { alimentoDaTaco, chaveDoItemDaTaco, emLotes, idsDosAlimentosDaDieta } from '../../dominio/taco';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
 import { CartaoCicloNoPeriodo } from '../ciclo/CicloNaFicha';
 import { gerarPdfDoPlano } from '../gerarPdf';
 import { CHAVE_DOS_ALIMENTOS, CHAVE_DOS_ERGOGENICOS, CHAVE_DOS_SUPLEMENTOS, useResumoNaSessao } from '../plano/cacheDosPlanos';
-import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando } from '../plano/MolduraDoEditor';
+import { cabecalhoDoPlanoDoAluno, ConteudoDaMoldura, EditorCarregando, useEstadoDaAba } from '../plano/MolduraDoEditor';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import type { PreviaDoPlano } from '../plano/FolhaVerComoAluno';
 import { BlocoAdicionar, BotaoDoBloco } from '../plano/BlocoAdicionar';
@@ -94,6 +95,20 @@ export interface LeituraDaDieta {
 
 const semEfeito = () => undefined;
 
+/** Lê da TACO os ids (lotes de 100) e guarda cada um no cache da sessão; o que o catálogo não tem fica nulo (não pede de novo). */
+async function buscarNaTacoPorIds(ids: readonly string[]) {
+  const guardar = aoConfirmarNaSessao((itens: CatalogoAlimento[]) => {
+    const achados = new Map(itens.map((c) => [c.id, c]));
+    for (const id of ids) {
+      const c = achados.get(id);
+      gravarNaSessao(chaveDoItemDaTaco(id), c ? alimentoDaTaco(c) : null);
+    }
+  });
+  const itens = (await Promise.all(emLotes(ids).map(catalogoAlimentosPorIds))).flat();
+  guardar(itens);
+  return itens.length;
+}
+
 /**
  * Com `leitura` (15/12, como o treino), a visualização: a casca é a `TelaDaVisualizacao` (selo "Somente leitura", "Ver como o
  * aluno", PDF e "Editar" só para quem pode) e o corpo, o mesmo layout do editor sem campos nem ações de escrita: a
@@ -127,24 +142,37 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
   const podeColar = pode(modelo ? 'MODELO_ALTERAR' : 'DIETA_ALTERAR');
   // Sem BIBLIOTECA_LER a API recusa a lista: nem pede, e o botão "Suplemento da biblioteca" some.
   const veBiblioteca = !leitura && pode('BIBLIOTECA_LER');
-  const suplementosAlimento = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO')).dados ?? [];
+  const cargaDosSuplementos = useCarregarDaSessao(veBiblioteca ? CHAVE_DOS_SUPLEMENTOS : null, () => listarAlimentos(undefined, 'SUPLEMENTO'));
+  const suplementosAlimento = cargaDosSuplementos.dados ?? [];
   const suplementosDaBiblioteca = suplementosAlimento.map(suplementoDaResposta);
   const alimentos = [...alimentosComuns, ...suplementosAlimento];
   // Medicação e ergogênicos é dado sensível: sem ERGOGENICO_LER a lista nem é pedida; modelos nunca a levam.
   const veErgogenicos = !modelo && pode('ERGOGENICO_LER');
   const editaErgogenicos = veErgogenicos && pode('ERGOGENICO_ALTERAR');
   const ergogenicosDaBiblioteca = useCarregarDaSessao(!leitura && veErgogenicos && editaErgogenicos ? CHAVE_DOS_ERGOGENICOS : null, () => listarErgogenicos()).dados ?? [];
-  const porId = new Map<string, Alimento>(alimentos.map((a) => [a.id, a]));
+  const daBiblioteca = new Map<string, Alimento>(alimentos.map((a) => [a.id, a]));
+  // Alimentos da TACO que a dieta usa sem cópia na biblioteca (17/12): entram só no mapa de consulta (recalcular, nome),
+  // nunca na lista das folhas. O escolhido agora já está no cache (a folha grava); os de uma dieta gravada vêm numa chamada
+  // só, depois de a biblioteca chegar (antes, todo id pareceria faltar). Falha: o editor segue sem eles.
+  const versaoDaSessao = useVersaoDaSessao();
+  const daTaco = (id: string) => lerNaVersao<Alimento | null>(chaveDoItemDaTaco(id), versaoDaSessao);
+  const idsDaDieta = editorBruto.estado && veBiblioteca && cargaDosAlimentos.dados && cargaDosSuplementos.dados
+    ? idsDosAlimentosDaDieta(editorBruto.estado.conteudo).filter((i) => !daBiblioteca.has(i)) : [];
+  const faltam = idsDaDieta.filter((i) => daTaco(i) === undefined);
+  useCarregarDaSessao(faltam.length ? `taco:por-ids:${faltam.join(',')}` : null, () => buscarNaTacoPorIds(faltam));
+  const porId = new Map<string, Alimento>([
+    ...daBiblioteca, ...idsDaDieta.flatMap((i): [string, Alimento][] => { const a = daTaco(i); return a ? [[i, a]] : []; }),
+  ]);
   // O que a coluna do editor mostra em duas colunas: uma refeição (a que sumiu da lista cai na primeira) ou um complemento
   // (da raiz: trocar de variação não o tira); `escolhaValida` resolve.
-  const [escolha, setEscolha] = useState<EscolhaDaDieta | null>(null);
+  const [escolha, setEscolha] = useEstadoDaAba<EscolhaDaDieta | null>('escolha', null);
   // A pendência clicada abre o alimento dela; escolher outra refeição a esquece (voltar não reabre a linha, 11/12).
   const [linhaDaPendencia, setLinhaDaPendencia] = useState<{ uids: string[]; vez: number; saidas?: boolean } | null>(null);
   // Vez dos links do item sem valor: contagem própria, longe da das pendências (que recomeça em 1), para nunca repetir uma já vista.
   const vezDoLink = useRef(1_000_000);
   const escolherRefeicao = (uid: string) => { setLinhaDaPendencia(null); setEscolha({ tipo: 'refeicao', uid }); };
   // Variação aberta (dieta por dia); a que sumiu (excluída, desfeita, modelo aplicado) cai na primeira.
-  const [abertaUid, setAbertaUid] = useState<string | null>(null);
+  const [abertaUid, setAbertaUid] = useEstadoDaAba<string | null>('variacao', null);
   const [problemas, setProblemas] = useState<ResultadoValidacao | null>(null);
   // "Ir ao primeiro" que atinge Suplementação ou Outros: o cartão deles é sem estado de fora, então reabre remontando.
   const [irAoComplemento, setIrAoComplemento] = useState<{ uids: string[]; vez: number } | null>(null);
@@ -352,7 +380,7 @@ export default function EditorDeDieta({ modelo = false, unica = false, receita, 
         const cartao = (r: ConteudoDieta['refeicoes'][number], ri: number, noInspetor: boolean) => leitura ? (
           <RefeicaoEmLeitura key={r.uid} refeicao={r} posicao={ri} style={noInspetor ? estilos.cresce : undefined} />
         ) : (
-          <CartaoRefeicao
+          <CartaoRefeicao podeSalvarNaBiblioteca={pode('BIBLIOTECA_ALTERAR')}
             key={r.uid}
             refeicao={r}
             posicao={ri}

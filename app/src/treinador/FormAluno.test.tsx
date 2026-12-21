@@ -19,6 +19,7 @@ jest.mock('../sessao/SessaoProvider', () => ({
 jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').CLARO, modo: 'CLARO', variante: 'claro' }) }));
 jest.mock('../ui/Cartao', () => ({ Cartao: ({ children }: { children?: ReactNode }) => require('react').createElement(require('react-native').View, null, children) }));
 jest.mock('../ui/useAvisoDoPlano', () => ({ useAvisoDoPlano: () => () => false }));
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/useCarregar', () => ({
   useCarregar: () => ({
     dados: [{ id: 'u1', nome: 'Quem cadastra' }, { id: 'u2', nome: 'Outra pessoa' }],

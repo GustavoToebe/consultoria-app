@@ -591,7 +591,9 @@ test('"Ver como o aluno" mostra o mesmo no Simples e no Avançado', async ({ pag
     await folha.getByRole('button', { name: /Peito/ }).first().click();
     await folha.getByRole('link', { name: /Supino reto/ }).first().click();
     await expect(folha.getByText(/Exercício 1 de 1/)).toBeVisible();
-    await expect(folha.getByRole('checkbox')).toHaveCount(4);
+    // Sanfona (15/12): a série 1 aberta com o ✓ e as outras 3 em linha fechada.
+    await expect(folha.getByRole('checkbox')).toHaveCount(1);
+    await expect(folha.getByRole('button', { name: /^Série \d, .*abrir para registrar$/ })).toHaveCount(3);
     const texto = await folha.getByTestId('previa-do-aluno').innerText();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     await expect(folha).toHaveCount(0);

@@ -1,5 +1,5 @@
 import { dataEmBrasilia, horaEmBrasilia, horaValida, instanteDeBrasilia } from './agendaPresencial';
-import { FOLGA_DO_INICIO_MS } from './conclusaoDoTreino';
+import { DURACAO_MAXIMA_SEGUNDOS, DURACAO_MINIMA_SEGUNDOS, duracaoDoTreino, FOLGA_DO_INICIO_MS } from './conclusaoDoTreino';
 import { dataParaTela, somarDias } from './formatos';
 import {
   FOTOS_MAXIMAS_POR_TREINO, MOTIVO_FALHOU, validarMidia, VIDEO_BYTES_MAXIMOS, VIDEO_SEGUNDOS_MAXIMOS, type MidiaPendente, type TipoDeMidia,
@@ -174,4 +174,48 @@ export function estadoDaFilaDeMidia(midias: readonly Pick<MidiaPendente, 'id' | 
       ? `${quantasMidias(falharam)} não ${umaSo ? 'foi' : 'foram'} ${umaSo ? (soFotos ? 'enviada' : 'enviado') : soFotos ? 'enviadas' : 'enviados'}.`
       : null,
   };
+}
+
+/**
+ * Duração sem cronômetro (18/12, treino registrado depois): os segundos entre a primeira e a última série marcada, pela hora
+ * em que cada uma foi gravada. Com menos de duas horas legíveis, ou uma diferença que o servidor não aceitaria (menos de 60 s
+ * ou mais de 6 h), não há estimativa: `null`, e a tela mostra "—" com o campo livre. Nada é inventado.
+ */
+export function duracaoPelasSeries(horasIso: readonly string[]): number | null {
+  const instantes = horasIso.map((h) => Date.parse(h)).filter((t) => !Number.isNaN(t));
+  if (instantes.length < 2) return null;
+  const segundos = Math.round((Math.max(...instantes) - Math.min(...instantes)) / 1000);
+  return segundos >= DURACAO_MINIMA_SEGUNDOS && segundos <= DURACAO_MAXIMA_SEGUNDOS ? segundos : null;
+}
+
+/**
+ * Início e duração com que a tela "Salvar treino" abre. Com o treino reaberto ou com o cronômetro (o início guardado é
+ * anterior à primeira série: o aluno tocou em "Começar treino"), vale o de sempre, `agora` menos o início. Sem cronômetro
+ * (o início guardado é a própria primeira série, ou não há), o início é o da primeira série e a duração, a estimada por
+ * `duracaoPelasSeries` (`estimada: true`); `agora` menos a primeira série seria o tempo até concluir, não o do treino.
+ * `horasIso`: a hora de cada série marcada.
+ */
+export function inicioEDuracaoIniciais(p: { reaberto: boolean; inicioGuardado: string | null; horasIso: readonly string[]; agora: Date }): {
+  inicio: string | null; segundos: number | null; estimada: boolean;
+} {
+  const primeira = [...p.horasIso].filter((h) => !Number.isNaN(Date.parse(h))).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+  const comCronometro = !!p.inicioGuardado && (primeira === null || Date.parse(p.inicioGuardado) < Date.parse(primeira) - 1000);
+  if (p.reaberto || comCronometro || primeira === null) {
+    return { inicio: p.inicioGuardado, segundos: duracaoDoTreino(p.inicioGuardado, p.agora), estimada: false };
+  }
+  const segundos = duracaoPelasSeries(p.horasIso);
+  return { inicio: primeira, segundos, estimada: segundos !== null };
+}
+
+/** A hora em que foi gravada cada série marcada da sessão (a matéria-prima de `duracaoPelasSeries`). */
+export function horasDasSeries(
+  sessao: { exercicios: readonly { series: readonly { uid: string }[] }[] },
+  registroDe: (serieUid: string) => { concluida: boolean; alteradoEm: string } | undefined,
+): string[] {
+  const horas: string[] = [];
+  for (const e of sessao.exercicios) for (const s of e.series) {
+    const r = registroDe(s.uid);
+    if (r?.concluida && r.alteradoEm) horas.push(r.alteradoEm);
+  }
+  return horas;
 }

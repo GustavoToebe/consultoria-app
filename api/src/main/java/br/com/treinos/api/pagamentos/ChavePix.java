@@ -25,8 +25,6 @@ public final class ChavePix {
     private static final Pattern EMAIL = Pattern.compile("[a-z0-9._%+'\\-]+@[a-z0-9\\-]+(\\.[a-z0-9\\-]+)+");
     private static final Pattern UUID = Pattern.compile(
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-    private static final int[] PESO_CNPJ_1 = {5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
-    private static final int[] PESO_CNPJ_2 = {6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2};
 
     private ChavePix() { }
 
@@ -106,19 +104,14 @@ public final class ChavePix {
 
     private static String cnpj(String v) {
         String c = v.replaceAll("[.\\-/\\s]", "").toUpperCase(Locale.ROOT);
-        if (!CNPJ.matcher(c).matches() || c.chars().allMatch(x -> x == c.charAt(0))) {
+        if (!CNPJ.matcher(c).matches()) {
             return null;
         }
-        boolean confere = dvCnpj(c, PESO_CNPJ_1) == c.charAt(12) - '0' && dvCnpj(c, PESO_CNPJ_2) == c.charAt(13) - '0';
-        return confere ? c : null;
-    }
-
-    private static int dvCnpj(String c, int[] pesos) {
-        int soma = 0;
-        for (int i = 0; i < pesos.length; i++) {
-            soma += (c.charAt(i) - '0') * pesos[i];
+        try {
+            Formatos.cnpj(c);
+            return c;
+        } catch (BadRequestException e) {
+            return null;
         }
-        int resto = soma % 11;
-        return resto < 2 ? 0 : 11 - resto;
     }
 }

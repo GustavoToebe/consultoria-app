@@ -287,8 +287,21 @@ export const CODIGO_DE_CADASTRO_VALIDO = 'codigo-de-cadastro-ficticio-0001';
  * e-mail (novo ou repetido), ou o 503 `CADASTRO_INDISPONIVEL` com `indisponivel`; a confirmação com
  * {@link CODIGO_DE_CADASTRO_VALIDO} devolve a sessão de {@link TREINADOR}, e com outro código o 404 `CADASTRO_LINK_INVALIDO`.
  */
-export function rotasDoCadastroDeTreinador(opcoes: { indisponivel?: boolean } = {}): RespostasApi {
+export function rotasDoCadastroDeTreinador(opcoes: { indisponivel?: boolean; cepIndisponivel?: boolean } = {}): RespostasApi {
   return {
+    // Busca de CEP pública do cadastro: 85800000 é achado; outro CEP dá 404; `cepIndisponivel` responde 503 (digitar à mão).
+    'POST /publico/cadastro-treinador/cep': (pedido, route) => {
+      const { cep } = (pedido.corpo ?? {}) as { cep?: string };
+      if (opcoes.cepIndisponivel) {
+        const e = erroApi(503, 'A busca de CEP está indisponível.', 'CEP_INDISPONIVEL');
+        return json(route, e.corpo, e.status);
+      }
+      if (cep !== '85800000') {
+        const e = erroApi(404, 'CEP não encontrado.', 'CEP_NAO_ENCONTRADO');
+        return json(route, e.corpo, e.status);
+      }
+      return json(route, { logradouro: 'Rua Fictícia', bairro: 'Centro', cidade: 'Cascavel', uf: 'PR' });
+    },
     'POST /auth/cadastro-treinador': opcoes.indisponivel
       ? erroApi(503, 'O cadastro está indisponível no momento. Tente de novo mais tarde.', 'CADASTRO_INDISPONIVEL')
       : { status: 202, corpo: { aceito: true } },

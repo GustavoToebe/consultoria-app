@@ -19,6 +19,7 @@ import { AvisoDePlanoNovo } from '../../aluno/inicio/AvisoDePlanoNovo';
 import { CartaoContratoPendenteInicio } from '../../aluno/contratos/CartaoContratoPendenteInicio';
 import { CartaoDietaDeHoje } from '../../aluno/inicio/CartaoDietaDeHoje';
 import { CartaoVitrineLarga } from '../../aluno/inicio/CartaoVitrineLarga';
+import { LembreteDaDietaNoInicio } from '../../aluno/inicio/LembreteDaDietaNoInicio';
 import { CartaoSatisfacao } from '../../aluno/satisfacao/CartaoSatisfacao';
 import { CartaoVitrineDoInicio } from '../../aluno/vitrine/CartaoVitrineDoInicio';
 import { useVitrineDoAluno } from '../../aluno/vitrine/useVitrineDoAluno';
@@ -57,7 +58,7 @@ import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
  * Início do aluno: o resumo do dia. Marca (só no celular; com o menu lateral ela fica no menu) e "Olá", a faixa "Treino em andamento" (só com o retorno ligado e só quando o
  * treino começado não é o do Hoje) e, em qualquer largura, o cartão Hoje primeiro (o único primário); depois a dieta compacta
  * com a água, a água do dia (só com meta na dieta), as pendências, os próximos compromissos presenciais (só leitura), a
- * semana, o nível e o mapa de treinos do ano (os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões, o PDF e
+ * semana, o nível e os dias de treino (calendário do mês; os dois só com o retorno ligado). Arranjo por largura em `dominio/arranjoDoInicio`. A lista de divisões, o PDF e
  * a mobilidade ficam na aba Treino. Sempre o plano em uso. Em 390 o botão do treino de hoje precisa aparecer na primeira tela.
  */
 export default function InicioAluno() {
@@ -114,10 +115,17 @@ export default function InicioAluno() {
           />
         );
       case 'dieta':
-        return largo
-          ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
-          : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />;
-      case 'agua': return dietaDoPlano?.conteudo.aguaLitros ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano.conteudo.aguaLitros} /> : null;
+        return (
+          <>
+            {largo
+              ? <CartaoDietaDeHoje estado={estadoDaDietaDeHoje} aoTentarDeNovo={dieta.recarregar} exibicao={dietaDoPlano?.conteudo.exibicaoValores} />
+              : <CartaoDietaDoInicio estado={estadoDaDieta} aoTentarDeNovo={dieta.recarregar} />}
+            <LembreteDaDietaNoInicio conteudo={dietaDoPlano?.conteudo} dia={diaDaDieta} />
+          </>
+        );
+      // Aparece sem a meta do treinador (18/12: a do aluno vale), mas só com a dieta lida (do servidor ou a salva): sem saber
+      // se o treinador pôs meta, o cartão não mostra uma que pode trocar na tela.
+      case 'agua': return dietaDoPlano !== undefined ? <CartaoAguaDoDia compacto botoesCheios={largo} metaLitros={dietaDoPlano?.conteudo.aguaLitros ?? null} /> : null;
       case 'pendencias': return pacote ? <ParaFazer estreito={largo} /> : null;
       case 'compromissos': return <CartaoCompromissos />;
       case 'semana': return pacote ? <ProgressoSemana hoje={hoje} treinoEmAndamento={andamentoNoHoje} /> : null;
@@ -156,7 +164,7 @@ export default function InicioAluno() {
       {andamento && !andamentoNoHoje && treino ? <FaixaTreinoEmAndamento andamento={andamento} hoje={hoje} versaoId={treino.versaoId} /> : null}
       <CorpoDoInicio
         // Computador (27/11, `dominio/arranjoDoInicioLargo`): `duas` = principal + apoio fixo ao rolar; `colunas` = todos os
-        // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, o ano de treinos e a vitrine
+        // blocos em colunas empilhadas pela altura medida (sem vão embaixo de nenhuma). Embaixo, os dias de treino e a vitrine
         // (lado a lado quando cabem os dois).
         largo={(arranjo, largura) => {
           const lado = mapaAoLadoDaVitrine(largura, !!vitrine?.length, retornoHabilitado, VAO_DA_PRINCIPAL);

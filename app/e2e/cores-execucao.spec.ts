@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import type { Carga, RegistroEnvio, Sessao } from '../src/api/tipos';
 import { PALETA_DE_IDENTIFICACAO, type ChaveDeIdentificacao } from '../src/tema/tokens';
-import { fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
+import { abrirSerie, fixarHoje, sessaoDeAlunoComTreino, sessaoFalsa } from './aluno';
 import { ALUNO, json, simularApi } from './api-falsa';
 
 /**
@@ -57,16 +57,20 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       // da série ativa na cor cheia; as pendentes, mais apagadas).
       const paleta = PALETA_DE_IDENTIFICACAO[tema === 'ESCURO' ? 'escuro' : 'claro'];
       const esperado: [string, ChaveDeIdentificacao, string][] = [['aq', 'CIANO', 'Aquecimento'], ['fs', 'AZUL', 'FS'], ['cluster', 'INDIGO', 'WS'], ['back', 'MAGENTA', 'Back off']];
-      for (const [uid, chave, nome] of esperado) {
+      // Sanfona (15/12): só a série aberta tem a explicação do tipo; as fechadas mostram o selo na linha.
+      for (const [i, [uid, chave, nome]] of esperado.entries()) {
         await expect(page.getByTestId(`serie-${uid}`)).toBeVisible();
         await expect(page.getByTestId(`serie-${uid}-faixa`)).toBeVisible();
         await expect(selo(page, uid, nome)).toHaveCSS('color', rgb(paleta[chave]));
+        await abrirSerie(page, i + 1);
         await expect(page.getByTestId(`serie-${uid}`).getByRole('button', { name: new RegExp(`^Explicação de ${nome}, série`) })).toBeVisible();
       }
+      await abrirSerie(page, 1);
       await expect(page.getByTestId('serie-aq-faixa')).toHaveCSS('background-color', rgb(paleta.CIANO));
 
       // D12: o Cluster é um cartão só, com os três blocos dentro, a pausa entre eles e o rodapé.
       await page.getByRole('textbox', { name: 'Carga de trabalho de hoje, em quilos', exact: true }).fill('40');
+      await abrirSerie(page, 3);
       const cartao = page.getByTestId('serie-cluster');
       const blocos = cartao.getByRole('group', { name: 'Blocos do Cluster, série 3' });
       await expect(blocos).toBeVisible();

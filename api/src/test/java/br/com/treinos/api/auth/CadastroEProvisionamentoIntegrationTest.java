@@ -129,8 +129,7 @@ class CadastroEProvisionamentoIntegrationTest extends AbstractIntegrationTest {
 
     private MvcResult pedir(String email) throws Exception {
         return mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria " + email, "nome", "Pessoa Fictícia",
-                        "email", email)))).andReturn();
+                .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria " + email, "Pessoa Fictícia", email)))).andReturn();
     }
 
     private String pedirECodigo(String email) throws Exception {

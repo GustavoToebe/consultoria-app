@@ -5,6 +5,7 @@ import { useRouter, type Href } from 'expo-router';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { plural } from '../../dominio/formatos';
+import { erroForaDoTeste } from '../../dominio/recursoForaDoTeste';
 import {
   AVISO_DA_ESPERA_LONGA,
   AVISO_DA_LEITURA_POR_IMAGEM,
@@ -76,6 +77,7 @@ import {
 import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { Cabecalho } from '../../ui/Cabecalho';
 import { DicaDeTexto } from '../../ui/DicaDeTexto';
@@ -130,7 +132,10 @@ const SOBRE_OS_TERMOS: readonly ItemComIcone[] = [
  * uma ação nunca briga com a de outra, e o acompanhamento da leitura não sobrescreve uma ação em andamento.
  */
 export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial?: string } = {}) {
-  const { pode, importacaoPorImagemHabilitada } = useSessao();
+  const { pode, importacaoPorImagemHabilitada, emTeste } = useSessao();
+  // Teste grátis: a importação inteira fica para depois da assinatura (o `/eu` avisa antes; o 403 da API também).
+  const [recusadaNoTeste, setRecusadaNoTeste] = useState(false);
+  const foraDoTeste = emTeste || recusadaNoTeste;
   const faixa = useFaixaDaTela();
   const router = useRouter();
   const { cores } = useTema();
@@ -280,6 +285,10 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
       await passo();
       return true;
     } catch (e: unknown) {
+      if (erroForaDoTeste(e)) {
+        setRecusadaNoTeste(true);
+        return false;
+      }
       if (noCampo?.(e)) return false;
       const recarregar = recarregarDepoisDoErro(e) && sessao;
       if (recarregar) setSessao(await obterSessao(sessao.id).catch(() => sessao));
@@ -323,6 +332,7 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
           try {
             await adicionarArquivo(id, await formulario(arquivo));
           } catch (e: unknown) {
+            if (erroForaDoTeste(e)) throw e;
             resultados[i] = { nome: arquivo.nome, motivo: textoDoErroDaImportacao(e) };
           }
         }
@@ -548,6 +558,21 @@ export function PainelImportacaoAssistida({ sessaoIdInicial }: { sessaoIdInicial
     />
   );
   const trilha = <LinhaDasEtapas situacoes={situacoes} compacta={faixa === 'compacta'} aoEscolher={irParaEtapa} />;
+
+  // Teste grátis: o aviso e a área de envio desabilitada, sem sessão, importações em aberto nem as outras etapas.
+  if (foraDoTeste) {
+    return (
+      <View ref={refRaiz} style={estilos.blocos}>
+        <Cabecalho titulo="Importação assistida" descricao="PDFs, DOCX, planilhas e texto colado num lote só. Você confere tudo antes de gravar." />
+        <AvisoForaDoTeste base="superficie" />
+        <SecaoDaEtapa numero={1} situacao={situacaoDasEtapas(null, pode, conferidos)[0]}>
+          <ListaComIcones itens={SOBRE_OS_ARQUIVOS} />
+          <EnvioDeArquivos aoEscolher={() => undefined} aoSoltar={() => undefined} aoEnviarTexto={() => Promise.resolve(false)}
+            enviando={null} ocupado erroDoTexto={null} resultados={[]} erro={null} comImagem={importacaoPorImagemHabilitada} bloqueado />
+        </SecaoDaEtapa>
+      </View>
+    );
+  }
 
   if (resultado && !sessao) {
     const resumo = resumoDoResultado(resultado);

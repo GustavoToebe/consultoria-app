@@ -60,7 +60,7 @@ export const diaComExercicio = (data: string, exercicioUid: string, exercicioId:
   data, sessoes: [{ sessaoUid: 'sa', sessao: 'Pernas', planoVersaoId: 't0000000-0000-4000-8000-000000000002', exercicios: [{ exercicioUid, exercicioId, nome, grupoMuscular: 'Pernas', series: feitas }] }],
 });
 
-export type Tema = 'CLARO' | 'ESCURO';
+export type Tema = import('../src/api/tipos').Tema;
 
 export interface OpcoesDoAluno {
   largura?: number;

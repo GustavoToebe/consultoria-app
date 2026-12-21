@@ -28,9 +28,14 @@ const ehSecao = (p: PecaDaAbaDados): p is SecaoDosDados => (SECOES_DOS_DADOS as 
  */
 export const COLUNAS_DA_FICHA: Readonly<Record<'esquerda' | 'direita', readonly PecaDaAbaDados[]>> = {
   esquerda: ['identificacao', 'contato', 'redes', 'planoContratado'],
-  direita: ['acompanhamento', 'objetivo', 'acessoAoApp', 'anamnese'],
+  direita: ['acompanhamento', 'objetivo', 'acessoAoApp'],
 };
-export const ABAIXO_DAS_DUAS_COLUNAS: readonly BlocoDaAbaDados[] = ['lesoes'];
+/**
+ * Embaixo das colunas, na largura delas somada: a Anamnese (15/12: as ações dela pedem ~760 px e a coluna tinha de 390 a 650
+ * entre 1280 e 2560) e, logo depois, o Histórico de lesões. Em três colunas as lesões ficam no meio e só a Anamnese desce.
+ */
+export const ABAIXO_DAS_DUAS_COLUNAS: readonly BlocoDaAbaDados[] = ['anamnese', 'lesoes'];
+export const ABAIXO_DAS_TRES_COLUNAS: readonly BlocoDaAbaDados[] = ['anamnese'];
 export const PROPORCAO_DAS_COLUNAS = { esquerda: 3, direita: 2 } as const;
 
 /**
@@ -44,7 +49,7 @@ export const PROPORCAO_DAS_COLUNAS = { esquerda: 3, direita: 2 } as const;
 export const TRES_COLUNAS_DA_FICHA: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes', 'objetivo'],
   ['planoContratado', 'lesoes'],
-  ['acompanhamento', 'acessoAoApp', 'anamnese'],
+  ['acompanhamento', 'acessoAoApp'],
 ];
 export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 
@@ -56,7 +61,7 @@ export const PROPORCAO_DAS_TRES_COLUNAS: readonly number[] = [1, 1.2, 1];
 export const TRES_COLUNAS_SEM_O_MEIO: readonly (readonly PecaDaAbaDados[])[] = [
   ['identificacao', 'contato', 'redes'],
   ['acompanhamento', 'objetivo'],
-  ['acessoAoApp', 'anamnese'],
+  ['acessoAoApp'],
 ];
 
 /** Largura mínima de cada uma das três colunas do Resumo (Planejamento, Última medição e Atividade recente). */
@@ -156,9 +161,9 @@ export function arranjoDoFormulario(colunas: readonly ColunaDaAbaDados[] | null,
   return largura >= 5 * CARTAO_MINIMO_DO_FORMULARIO + 4 * vao ? 'umaLinha' : 'duasLinhas';
 }
 
-/** Os blocos que vão abaixo das colunas, na largura toda delas: só no arranjo de duas e só os que a aba mostra. */
+/** Os blocos que vão abaixo das colunas, na largura toda delas: só os que a aba mostra; numa coluna, nenhum (a ordem é a de `ordemNumaColuna`). */
 export const abaixoDasColunas = (colunas: readonly ColunaDaAbaDados[] | null, blocos: readonly BlocoDaFicha[]): BlocoDaAbaDados[] =>
-  (colunas?.length === 2 ? ABAIXO_DAS_DUAS_COLUNAS.filter((b) => blocos.includes(b)) : []);
+  (!colunas ? [] : (colunas.length === 2 ? ABAIXO_DAS_DUAS_COLUNAS : ABAIXO_DAS_TRES_COLUNAS).filter((b) => blocos.includes(b)));
 
 /** Numa coluna, depois dos Dados: as lesões ativas no topo e as recuperadas no fim (a ordem do celular, 23/11). */
 export type PecaNumaColuna = 'lesoesAtivas' | 'planoContratado' | 'acessoAoApp' | 'anamnese' | 'lesoesRecuperadas';

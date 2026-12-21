@@ -1,5 +1,5 @@
 import {
-  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, fileiraDaVitrine, larguraDaFaixaDaAtualizacao, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
+  arranjoDoInicioLargo, COLUNAS_DO_INICIO_LARGO, fileiraDaVitrine, larguraDaFaixaDaAtualizacao, LARGURA_DO_MAPA_CHEIO, mapaAoLadoDaVitrine, PECAS_DAS_COLUNAS, PECAS_DE_DUAS, REGRAS_DAS_COLUNAS,
 } from './arranjoDoInicioLargo';
 import { colunasMedidas } from './colunasMedidas';
 
@@ -24,10 +24,11 @@ describe('arranjoDoInicioLargo', () => {
     expect([coluna[PECAS_DAS_COLUNAS.indexOf('hoje')], coluna[PECAS_DAS_COLUNAS.indexOf('dieta')], coluna[PECAS_DAS_COLUNAS.indexOf('pendencias')]]).toEqual([0, 1, 2]);
   });
 
-  it('o mapa só divide a linha com a vitrine quando cabem dois produtos ao lado do mapa cheio', () => {
-    expect(mapaAoLadoDaVitrine(1600, true, true, 24)).toBe(false);
-    expect(mapaAoLadoDaVitrine(1919, true, true, 24)).toBe(false);
-    expect(mapaAoLadoDaVitrine(1920, true, true, 24)).toBe(true);
+  it('o calendário só divide a linha com a vitrine quando cabem dois produtos ao lado do cartão cheio (876 px)', () => {
+    expect(LARGURA_DO_MAPA_CHEIO).toBe(876);
+    expect(mapaAoLadoDaVitrine(1443, true, true, 24)).toBe(false);
+    expect(mapaAoLadoDaVitrine(1444, true, true, 24)).toBe(true);
+    expect(mapaAoLadoDaVitrine(1600, true, true, 24)).toBe(true);
     expect(mapaAoLadoDaVitrine(3000, false, true, 24)).toBe(false);
     expect(mapaAoLadoDaVitrine(3000, true, false, 24)).toBe(false);
   });

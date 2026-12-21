@@ -4,9 +4,10 @@ import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
 import { capturar, diaComExercicio, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita } from './placasDoAluno';
 
 /**
- * Hotfix de 02/12 (visto no celular): o seletor "kg | Placas" fica sempre com as duas opções lado a lado, na mesma largura e no
- * mesmo lugar em kg e em Placas (com e sem peso informado), com o "placa de 5 kg · Ajustar" e o aviso da primeira vez abaixo
- * dele; e as "Outras datas" da tela do dia (limpeza de 04/12: era uma grade de 3 por linha) são uma fileira só de chips da
+ * Hotfix de 02/12 (visto no celular), refeito na sanfona de 15/12: o seletor "kg | Placas" é um segmento compacto na faixa do
+ * título "Séries X de Y feitas" (ao lado do Histórico), com as duas opções lado a lado e no mesmo lugar em kg e em Placas (com
+ * e sem peso informado); o "placa de 5 kg · Ajustar" e o aviso da primeira vez ficam logo abaixo dessa faixa, antes das
+ * séries; e as "Outras datas" da tela do dia (limpeza de 04/12: era uma grade de 3 por linha) são uma fileira só de chips da
  * mesma altura, que rola de lado, com "Hoje · dd/mm", a aberta preenchida na cor de ação e o ✓ só onde há registro.
  * Mede no navegador em 360 e 390, claro e escuro. API simulada, só dados fictícios; relógio em 19/10/2026.
  * Capturas só com `E2E_CAPTURAS=<pasta fora do git>` (prefixo em `E2E_PREFIXO`, padrão `depois`).
@@ -15,20 +16,26 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const PREFIXO = process.env.E2E_PREFIXO ?? 'depois';
 const modo = (page: Page) => page.getByRole('radiogroup', { name: 'Registrar a carga de Leg press em' });
+const tituloDasSeries = (page: Page) => page.getByRole('heading', { name: /^Séries \d+ de \d+ feitas/ });
+const primeiraSerie = (page: Page) => page.locator('[data-testid^="serie-"]:not([data-testid$="-faixa"])').first();
 const caixa = async (l: Locator) => {
   const c = await l.boundingBox();
   if (!c) throw new Error('elemento sem caixa');
   return c;
 };
 
-/** A trilha e as duas opções: lado a lado (mesmo y), mesma largura, e a trilha inteira. */
+/** A trilha e as duas opções: lado a lado (mesmo y), na faixa do título das séries, à direita dele, e a trilha inteira. */
 async function medirSeletor(page: Page) {
   const grupo = modo(page);
-  const [trilha, kg, emPlacas] = await Promise.all([caixa(grupo), caixa(grupo.getByRole('radio', { name: 'kg' })), caixa(grupo.getByRole('radio', { name: 'Placas' }))]);
+  const [trilha, kg, emPlacas, titulo] = await Promise.all([caixa(grupo), caixa(grupo.getByRole('radio', { name: 'kg' })), caixa(grupo.getByRole('radio', { name: 'Placas' })), caixa(tituloDasSeries(page))]);
   expect.soft(Math.abs(kg.y - emPlacas.y), 'as duas opções na mesma linha').toBeLessThanOrEqual(1);
-  expect.soft(Math.abs(kg.width - emPlacas.width), 'as duas opções com a mesma largura').toBeLessThanOrEqual(1);
   expect.soft(emPlacas.x, '"Placas" à direita de "kg"').toBeGreaterThan(kg.x + kg.width - 1);
-  return { x: Math.round(trilha.x), y: Math.round(trilha.y), largura: Math.round(trilha.width), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
+  // 15/12: o segmento fica na linha do título, à direita dele, em 360 e 390 px também (o Histórico vira só o ícone no celular).
+  expect.soft(Math.abs(trilha.y + trilha.height / 2 - (titulo.y + titulo.height / 2)), 'na faixa do título das séries').toBeLessThanOrEqual(12);
+  expect.soft(trilha.x, 'à direita do título').toBeGreaterThanOrEqual(titulo.x + titulo.width - 1);
+  // O grupo é encostado à direita (ao lado do Histórico): o rótulo ativo é semibold, então a trilha muda ~3 px de largura ao trocar
+  // e a borda esquerda anda com ela. O que não pode mexer é a linha (y, altura), a borda direita e a opção "kg".
+  return { fim: Math.round(trilha.x + trilha.width), y: Math.round(trilha.y), altura: Math.round(trilha.height), opcao: Math.round(kg.width) };
 }
 
 /**
@@ -84,9 +91,12 @@ for (const largura of [360, 390]) {
       const emPlacas = await medirSeletor(page);
       expect.soft(emPlacas, 'o seletor não se mexe ao trocar para Placas').toEqual(emKg);
 
-      // A linha do peso fica abaixo do seletor, nunca ao lado.
+      // A linha do peso fica logo abaixo da faixa do título (e do seletor), antes da primeira série.
       const peso = await caixa(page.getByText('placa de 5 kg', { exact: true }));
+      const titulo = await caixa(tituloDasSeries(page));
       expect.soft(peso.y).toBeGreaterThanOrEqual(emPlacas.y + emPlacas.altura);
+      expect.soft(peso.y).toBeGreaterThanOrEqual(titulo.y + titulo.height);
+      expect.soft(peso.y + peso.height).toBeLessThanOrEqual((await caixa(primeiraSerie(page))).y);
       await semRolagemHorizontal(page);
       console.log(`[medida] seletor ${sufixo} com peso: kg ${JSON.stringify(emKg)} | placas ${JSON.stringify(emPlacas)}`);
     });
@@ -105,6 +115,7 @@ for (const largura of [360, 390]) {
       const emPlacas = await medirSeletor(page);
       expect.soft(emPlacas, 'o seletor não se mexe quando o aviso aparece').toEqual(emKg);
       expect.soft((await caixa(aviso)).y).toBeGreaterThanOrEqual(emPlacas.y + emPlacas.altura);
+      expect.soft((await caixa(aviso)).y).toBeLessThan((await caixa(primeiraSerie(page))).y);
 
       // Volta a kg: o aviso some e o seletor continua onde estava.
       await modo(page).getByRole('radio', { name: 'kg' }).click();
