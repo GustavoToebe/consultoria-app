@@ -237,13 +237,15 @@ public class ExportacaoService {
         // Recipientes e meta de água (V165): mesma permissão da água; o texto do nome é do aluno.
         var preferenciaDeAgua = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "preferenciaDeAgua", omitidas,
                 () -> agua.preferenciaParaExportar(alunoId));
+        var fotosHistoricas = secao(AcessoAtual.pode("ATUALIZACAO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "fotosHistoricas", omitidas,
+                () -> fotos.metadadosDasHistoricas(alunoId));
         // Exames de sangue (V169): a mesma permissão da rota da equipe; só o texto cadastrado (o arquivo original fica no bucket).
         var examesDeSangue = secao(AcessoAtual.pode("EXAME_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "exames", omitidas,
                 () -> exames.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,
                 registros, mobilidadeFeita, sessaoConcluida, peso, lesao, atualizacao, anamnese, inscricaoDoAluno, financeiro, fotoDePerfil,
                 cicloMenstrual, compromissos, avisos, avaliacaoFisica, aguaDoDia, pushDoCelular, comunidadeDoAluno, indicacao,
-                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, examesDeSangue);
+                tagsDoAluno, avisosWhatsApp, avisosDePlanoLiberado, contratos, regrasDeAtencao, notas, avisosDeNota, placasDosExercicios, satisfacaoDoAluno, marcacoes, preferenciaDeAgua, fotosHistoricas, examesDeSangue);
     }
 
     private static <T> Secao<T> secao(boolean pode, String nome, List<String> omitidas, Supplier<List<T>> busca) {

@@ -85,6 +85,8 @@ public final class PrivacidadeDtos {
                              Secao<br.com.treinos.api.marcacaodieta.MarcacaoDaDietaDtos.MarcacaoDoDia> marcacoesDaDieta,
                              /** Recipientes e meta de água do aluno (V165): só existe se ele os gravou; com {@code REGISTRO_LER} e {@code ALUNO_SENSIVEL_LER}, como a água. */
                              Secao<br.com.treinos.api.agua.AguaDoDiaDtos.PreferenciaResposta> preferenciaDeAgua,
+                             /** Fotos antigas que a equipe adicionou (V171): só data, posição e envio, sem os bytes; com {@code ATUALIZACAO_LER}, como as fotos da atualização. */
+                             Secao<br.com.treinos.api.fotos.FotoHistoricaService.FotoExportada> fotosHistoricas,
                              /** Exames de sangue e marcadores cadastrados (V169): com {@code EXAME_LER} e {@code ALUNO_SENSIVEL_LER}; o arquivo original não sai. */
                              Secao<br.com.treinos.api.exames.ExameDtos.ExameResponse> exames) { }
 

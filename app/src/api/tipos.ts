@@ -562,7 +562,8 @@ export interface AlunoDetalhe {
 /** Foto já enviada na linha do tempo (`GET /alunos/{id}/fotos` e `GET /aluno/fotos/linha-do-tempo`). */
 export interface FotoDaLinha {
   fotoId: string;
-  origem: 'ATUALIZACAO' | 'ANAMNESE';
+  /** `HISTORICO` = foto antiga que a equipe adicionou (V171): `origemId` é a própria foto e `perguntaId` o grupo da posição. */
+  origem: 'ATUALIZACAO' | 'ANAMNESE' | 'HISTORICO';
   origemId: string;
   data: string;
   perguntaId: string;

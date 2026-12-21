@@ -36,8 +36,8 @@ export function passoDoDeslize(deslocamentoX: number): -1 | 1 | 0 {
 
 export const pesoDaFoto = (foto: FotoDaLinha) => (foto.pesoKg == null ? SEM_DADO : `${numeroParaTela(foto.pesoKg)} kg`);
 
-/** Hoje só o aluno envia foto de evolução: na anamnese ou na atualização. */
-export const quemEnviou = (foto: FotoDaLinha) => (foto.origem === 'ANAMNESE' ? 'Aluno, na anamnese' : 'Aluno, na atualização');
+/** Quem pôs a foto: o aluno (anamnese ou atualização) ou o treinador, que adiciona fotos antigas (V171). */
+export const quemEnviou = (foto: FotoDaLinha) => (foto.origem === 'ANAMNESE' ? 'Aluno, na anamnese' : foto.origem === 'HISTORICO' ? 'Treinador, foto antiga' : 'Aluno, na atualização');
 
 /** O ângulo (a pergunta de foto: Frente, Lado, Costas) da foto, com as fotos dele em todas as datas. */
 export function grupoDaFoto(fotos: readonly FotoDaLinha[], fotoId: string): PosicaoDasFotos | undefined {

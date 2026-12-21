@@ -20,22 +20,22 @@ Conclusão: **dá para fazer**, é frente nova pequena a média, com migration.
 
 | # | Decisão | Valor | Quem decidiu |
 | --- | --- | --- | --- |
-| 1 | Modelo | Foto "histórica": colunas `data_da_foto`, `posicao` (FRENTE, LADO_ESQUERDO, LADO_DIREITO, LADO, COSTAS, LIVRE) e `enviada_por_usuario_id` em `atualizacao_foto`, sem atualização nem pergunta. Data não pode ser futura | Proposta |
+| 1 | Modelo | Foto "histórica" em **tabela nova `foto_historica`** (V171; `data_da_foto`, `posicao` FRENTE, LADO_ESQUERDO, LADO_DIREITO, LADO, COSTAS, LIVRE, `enviada_por_usuario_id`), não em colunas de `atualizacao_foto`: o CHECK `ck_foto_destino` da V013 exige pasta ou anamnese e refazê-lo é `quebra`, e a linha sem pergunta cairia na limpeza de pendentes de 24 h e no limite diário do aluno. Data entre 1900 e hoje (`FaixaDeData.REGISTRO`) | Executor, 21/12 (revisar) |
 | 2 | Linha do tempo | A foto histórica entra em `ComparacaoDeFotosService.montar` com origem `HISTORICO`, na data informada, com o peso do dia pelo registro de peso que já existe | Proposta |
 | 3 | Quem envia | Equipe, com permissão própria de foto histórica (dado sensível; depende de `ATUALIZACAO_LER`); espelho no app e teste de paridade do catálogo | Proposta |
 | 4 | Aluno | Vê as próprias fotos históricas na linha do tempo dele; não as remove | Proposta |
-| 5 | Remoção | Equipe com a mesma permissão remove (marca `removida_em`, como as outras) | Proposta |
+| 5 | Remoção | Equipe com a mesma permissão remove (apaga a linha e enfileira o objeto em `foto_remocao`; auditoria `FOTO_HISTORICA_REMOVIDA`) | Executor, 21/12 |
 | 6 | Uso de imagem | Não muda: comparar ou exportar continua exigindo a autorização do aluno | Regra existente |
 | 7 | Tamanho | O app reduz e converte no aparelho antes de subir (limite de 1 MB do servidor continua) | Proposta |
 
 ## Passos
 
-- [ ] F1. Migration e entidade (colunas novas, restrições: histórica exige data e posição; data ≤ hoje; uma foto é de atualização, de anamnese ou histórica) — commit/run: —
-- [ ] F2. API: `POST /alunos/{id}/fotos/historicas` (multipart: arquivo, data, posição), `DELETE`, listagem e linha do tempo incluindo o novo tipo; permissão nova e auditoria com resumo fixo — commit/run: —
-- [ ] F3. Regra pura no app (nome da posição, data padrão, validação) com teste — commit/run: —
-- [ ] F4. Ficha do aluno › Evolução (ou Acompanhamento): "Adicionar fotos antigas": escolher várias da galeria, definir data e posição de cada uma (a data sugerida vem do arquivo quando o aparelho a informa), enviar com progresso e erro por foto, sem perder as que deram certo — commit/run: —
-- [ ] F5. Comparação e linha do tempo mostram a origem ("adicionada pelo treinador") e permitem escolher essas datas — commit/run: —
-- [ ] F6. Guia de ajuda e `docs/regras/api-aluno-ficha-e-dados.md` ("Fotos da atualização") atualizados — commit/run: —
+- [x] F1. Migration e entidade (colunas novas, restrições: histórica exige data e posição; data ≤ hoje; uma foto é de atualização, de anamnese ou histórica) — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
+- [x] F2. API: `POST /alunos/{id}/fotos/historicas` (multipart: arquivo, data, posição), `DELETE`, listagem e linha do tempo incluindo o novo tipo; permissão nova e auditoria com resumo fixo — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
+- [x] F3. Regra pura no app (nome da posição, data padrão, validação) com teste — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
+- [x] F4. Ficha do aluno › Evolução (ou Acompanhamento): "Adicionar fotos antigas": escolher várias da galeria, definir data e posição de cada uma (a data sugerida vem do arquivo quando o aparelho a informa), enviar com progresso e erro por foto, sem perder as que deram certo — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
+- [x] F5. Comparação e linha do tempo mostram a origem ("adicionada pelo treinador") e permitem escolher essas datas — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
+- [x] F6. Guia de ajuda e `docs/regras/api-aluno-ficha-e-dados.md` ("Fotos da atualização") atualizados — feito em 21/12; commit: pendente (coordenadora); run da CI: pendente
 
 F1 a F3 ficam com o `executor`; F4 e F5 com o `executor-front`; F6 com o `executor-rapido`. Rodar `mvn verify` completo (migration e permissão) e a suíte e2e completa (contrato e permissão).
 
@@ -47,4 +47,4 @@ F1 a F3 ficam com o `executor`; F4 e F5 com o `executor-front`; F6 com o `execut
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. `TREINOS_FOTOS_HABILITADO` precisa das variáveis do bucket no `consultoria.env` para funcionar em produção (só o Gustavo grava). Não li `LimitesQuestionario` nem o limite por dia de `FotoService`: o executor confere antes de F2.
+- Código pronto sem commit nem CI (21/12). Falta: `mvn verify` das classes da área, e2e `fotos-antigas-do-aluno.spec.ts`, polimento visual da `FolhaFotosAntigas` (executor-front). `TREINOS_FOTOS_HABILITADO` precisa das variáveis do bucket no `consultoria.env` para funcionar em produção (só o Gustavo grava). Não li `LimitesQuestionario` nem o limite por dia de `FotoService`: o executor confere antes de F2.
