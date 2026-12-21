@@ -5,7 +5,7 @@ import { Cartao } from '../../ui/Cartao';
 import { TelaDoAluno } from '../TelaDoAluno';
 
 /**
- * Meus exames (V194, `docs/planos/exames-de-sangue-21-12.md`, passo 3): o aluno envia o PDF ou a foto do laudo, digita os valores
+ * Meus exames (V169, `docs/planos/exames-de-sangue-21-12.md`, passo 3): o aluno envia o PDF ou a foto do laudo, digita os valores
  * e vê os próprios exames e o histórico por marcador. Corrige o que enviou até a equipe conferir; depois disso só a equipe
  * altera. Precisa de internet (nada fica guardado no aparelho: é dado de saúde). O app só organiza o que o laudo traz.
  */

@@ -65,7 +65,7 @@ describe('linkParaFalarComOTreinador', () => {
     const link = linkParaFalarComOTreinador('45999998888', MENSAGEM_DO_ACESSO_PAUSADO)!;
     const url = new URL(link);
     expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
-    expect(url.searchParams.get('text')).toBe('Oi, meu acesso está pausado por atraso e quero regularizar');
+    expect(url.searchParams.get('text')).toBe('Oi! Meu acesso está pausado e quero regularizar.');
     expect(link).not.toMatch(/ /);
     expect(linkParaFalarComOTreinador('45999998888', '')).toBe('https://wa.me/5545999998888');
     expect(linkParaFalarComOTreinador('45999998888', '   ')).toBe('https://wa.me/5545999998888');
@@ -76,6 +76,12 @@ describe('contatoDoAcessoPausado', () => {
   it('o WhatsApp vem primeiro, com a mensagem pronta', () => {
     expect(contatoDoAcessoPausado('45999998888', 'contato@exemplo.com.br')).toEqual({
       tipo: 'whatsapp', link: `https://wa.me/5545999998888?text=${encodeURIComponent(MENSAGEM_DO_ACESSO_PAUSADO)}`,
+    });
+  });
+
+  it('com a mensagem das vencidas, ela vai no wa.me', () => {
+    expect(contatoDoAcessoPausado('45999998888', null, 'Oi! Meu acesso está pausado e quero regularizar a cobrança de 09/2026.')).toEqual({
+      tipo: 'whatsapp', link: `https://wa.me/5545999998888?text=${encodeURIComponent('Oi! Meu acesso está pausado e quero regularizar a cobrança de 09/2026.')}`,
     });
   });
 

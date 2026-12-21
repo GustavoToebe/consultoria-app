@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Um exame de sangue do aluno (V194; dado de saúde, LGPD). Guarda só a data, o laboratório, quem enviou, se os valores já foram
+ * Um exame de sangue do aluno (V169; dado de saúde, LGPD). Guarda só a data, o laboratório, quem enviou, se os valores já foram
  * conferidos e o tipo do original no bucket; os valores ficam em {@link ExameMarcador}. Nunca em log, auditoria, erro nem
  * {@code toString}. O app não interpreta nada: ver {@code docs/planos/exames-de-sangue-21-12.md}.
  */

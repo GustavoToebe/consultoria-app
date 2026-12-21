@@ -50,7 +50,7 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'avaliacaoFisica', aba: 'evolucao', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'progresso', aba: 'evolucao', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'fotos', aba: 'evolucao', visivel: (c) => c.pode('ATUALIZACAO_LER') && c.pode('ALUNO_SENSIVEL_LER') },
-  // Exames de sangue (V194): aba própria; a permissão do exame e o dado sensível (a API exige as duas).
+  // Exames de sangue (V169): aba própria; a permissão do exame e o dado sensível (a API exige as duas).
   { bloco: 'exames', aba: 'exames', visivel: (c) => c.pode('EXAME_LER') && c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'dadosDoAluno', aba: 'ficha', visivel: () => true },
   { bloco: 'acessoAoApp', aba: 'ficha', visivel: () => true },

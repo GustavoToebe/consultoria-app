@@ -30,7 +30,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Exames de sangue do aluno (V194, {@code docs/planos/exames-de-sangue-21-12.md}). O aluno e a equipe enviam e veem; o app só
+ * Exames de sangue do aluno (V169, {@code docs/planos/exames-de-sangue-21-12.md}). O aluno e a equipe enviam e veem; o app só
  * organiza o que o laudo traz e nunca interpreta. Quem escreve trava o aluno ({@code buscarParaAlterar}): 404 de outra
  * consultoria, 409 se anonimizado e serialização com a anonimização. O aluno só mexe no que enviou e só até o treinador conferir
  * (409 {@code EXAME_CONFERIDO}); o treinador, ao salvar ou conferir, fecha o exame. Valor, nome de marcador e laboratório nunca vão a

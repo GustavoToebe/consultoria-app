@@ -210,7 +210,7 @@ public class AnonimizacaoService {
         // Fotos e vídeos dos treinos concluídos (V199): as linhas saem e os objetos vão para a mesma fila. Antes de o aluno sair,
         // porque o cascade do banco levaria as linhas sem enfileirar os objetos.
         midiasDasSessoes.apagarTodasDoAluno(consultoriaId, alunoId);
-        // Exames de sangue (V194): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
+        // Exames de sangue (V169): as linhas saem e os arquivos originais vão para a mesma fila de remoção do bucket.
         exames.apagarDoAluno(consultoriaId, alunoId);
         fotoPerfil.removerDoAluno(alunoId);
         // A inscrição pelo link que virou este aluno (nome, contato, objetivo e notas) sai inteira.

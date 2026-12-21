@@ -7,7 +7,7 @@ import { useSessao } from '../sessao/SessaoProvider';
 import { Cartao } from '../ui/Cartao';
 
 /**
- * Aba Exames da ficha (V194, `docs/planos/exames-de-sangue-21-12.md`): exames de sangue do aluno, enviados por ele ou cadastrados
+ * Aba Exames da ficha (V169, `docs/planos/exames-de-sangue-21-12.md`): exames de sangue do aluno, enviados por ele ou cadastrados
  * pela equipe. Só aparece com `EXAME_LER` + `ALUNO_SENSIVEL_LER` (`dominio/fichaDoAluno`); cadastrar, corrigir, conferir e apagar
  * pedem `EXAME_ALTERAR`. O app só organiza o que o laudo traz: não interpreta nem recomenda.
  */

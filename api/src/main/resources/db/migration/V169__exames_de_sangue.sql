@@ -1,6 +1,6 @@
 -- Exames de sangue do aluno (21/12/2026, docs/planos/exames-de-sangue-21-12.md). Número PROVISÓRIO: renumerar no merge com a main.
 -- Aditiva (blue-green): tabela nova, índice nela e, no fim, a FK em ALTER (o classificador aceita como compatível). Os marcadores ficam na
--- V195: duas FKs em ALTER no mesmo arquivo saem `quebra` (a primeira prende a trava).
+-- V170: duas FKs em ALTER no mesmo arquivo saem `quebra` (a primeira prende a trava).
 -- Dado de saúde: o laudo fica no bucket das fotos (consultorias/<consultoria>/exames/<id>.pdf|jpg, só UUIDs) e aqui só os metadados e os
 -- valores como o laudo traz. O app só organiza e mostra: não há coluna de interpretação; "fora da faixa" só existe quando o
 -- PRÓPRIO laudo marca. Nenhum destes valores vai a log nem a auditoria. Sai com o aluno (cascade) e na anonimização.

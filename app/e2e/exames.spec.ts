@@ -6,7 +6,7 @@ import { dietaFalsa, fixarHoje, MEUS_DADOS_VAZIOS, sessaoDeAluno } from './aluno
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
 
 /**
- * Exames de sangue (V194, `docs/planos/exames-de-sangue-21-12.md`): a aba Exames da ficha (equipe) e Conta › Meus exames (aluno)
+ * Exames de sangue (V169, `docs/planos/exames-de-sangue-21-12.md`): a aba Exames da ficha (equipe) e Conta › Meus exames (aluno)
  * em 390 e 1280 px. Lista com os valores como o laudo traz, "Fora da faixa no laudo" só onde o laudo marca, o app nunca escreve
  * "alto", "baixo" ou "normal", cadastro manual, conferência (só a equipe) e a aba escondida de quem não tem `EXAME_LER`.
  * Relógio fixo em 19/10/2026 (Brasília). API simulada, só dados fictícios.

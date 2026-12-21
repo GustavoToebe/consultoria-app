@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
- * Um valor do laudo (V195; dado de saúde): nome, valor como está escrito, unidade e a faixa que o PRÓPRIO laudo traz. O
+ * Um valor do laudo (V170; dado de saúde): nome, valor como está escrito, unidade e a faixa que o PRÓPRIO laudo traz. O
  * {@code foraDaFaixaNoLaudo} só é verdadeiro quando o laudo marca; o app nunca calcula nem interpreta. Nunca em log, auditoria,
  * erro nem {@code toString}.
  */

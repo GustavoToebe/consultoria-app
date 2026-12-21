@@ -237,7 +237,7 @@ public class ExportacaoService {
         // Recipientes e meta de água (V165): mesma permissão da água; o texto do nome é do aluno.
         var preferenciaDeAgua = secao(AcessoAtual.pode("REGISTRO_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "preferenciaDeAgua", omitidas,
                 () -> agua.preferenciaParaExportar(alunoId));
-        // Exames de sangue (V194): a mesma permissão da rota da equipe; só o texto cadastrado (o arquivo original fica no bucket).
+        // Exames de sangue (V169): a mesma permissão da rota da equipe; só o texto cadastrado (o arquivo original fica no bucket).
         var examesDeSangue = secao(AcessoAtual.pode("EXAME_LER") && AcessoAtual.pode("ALUNO_SENSIVEL_LER"), "exames", omitidas,
                 () -> exames.exportar(alunoId));
         return new Exportacao(Instant.now(), List.copyOf(omitidas), cadastro, pastasDoAluno, treino, dieta, mobilidade,

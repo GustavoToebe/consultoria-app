@@ -63,4 +63,4 @@ export function textoDoResumoDaDietaLida(r: ResumoDaDietaLida): string[] {
 }
 
 /** Texto da recusa 422 do servidor ("use a importação assistida") ou erro genérico: a tela mostra a mensagem da API. */
-export const AJUDA_DA_DIETA_DE_PDF = 'Funciona com o PDF de dieta no formato que o Overtraining conhece. Para outro modelo de PDF, use a importação assistida.';
+export const AJUDA_DA_DIETA_DE_PDF = 'O PDF no formato que o Overtraining conhece é lido na hora. PDF de outro modelo, Word e foto passam pela leitura da importação assistida e podem demorar.';

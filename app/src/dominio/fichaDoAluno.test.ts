@@ -93,7 +93,7 @@ describe('abas da ficha', () => {
   });
 });
 
-describe('aba Exames (V194)', () => {
+describe('aba Exames (V169)', () => {
   it('só com EXAME_LER e o dado sensível: o auxiliar sem a permissão não vê a aba', () => {
     expect(abasVisiveis(contexto(TUDO))).not.toContain('exames');
     expect(abasVisiveis(contexto([...TUDO, 'EXAME_LER']))).toContain('exames');

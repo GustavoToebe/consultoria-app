@@ -30,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Exames de sangue (V194): aluno e equipe enviam e veem, a conferência trava o valor, o isolamento por consultoria e as permissões.
+ * Exames de sangue (V169): aluno e equipe enviam e veem, a conferência trava o valor, o isolamento por consultoria e as permissões.
  * Só dados fictícios; as consultas diretas filtram pelo id do próprio teste.
  */
 @AutoConfigureMockMvc

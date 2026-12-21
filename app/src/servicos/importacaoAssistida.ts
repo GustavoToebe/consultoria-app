@@ -362,6 +362,14 @@ export async function listarApelidos(): Promise<ApelidoDto[]> {
   });
 }
 
+/**
+ * "Lembrar para as próximas vezes" do Colar treino/dieta: ensina um termo ao dicionário (`EXERCICIO` ou
+ * `ALIMENTO_NAO_RECONHECIDO`, o nome na biblioteca em `valorMapeado`). Só termo e nome: o texto colado nunca vai junto.
+ */
+export async function ensinarApelido(corpo: { tipo: string; termoOriginal: string; valorMapeado: string }): Promise<void> {
+  return requisicao<void>('/importacoes/assistidas/apelidos', { metodo: 'POST', corpo });
+}
+
 /** Remove um apelido do dicionário da consultoria */
 export async function removerApelido(id: string): Promise<void> {
   return requisicao<void>(`/importacoes/assistidas/apelidos/${id}`, {

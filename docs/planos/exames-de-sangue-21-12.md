@@ -21,7 +21,7 @@ Aba "Exames" na ficha do aluno (treinador) e "Meus exames" no app do aluno. Qual
 
 ## Passos
 
-- [x] 1. Modelo de dados e armazenamento (`@TenantId`, mesmo armazenamento das fotos, sem metadados no arquivo) e permissão nova de exames — feito nos commits locais b2f13ad79 e 517e63d41 (V194 `exame`, V195 `exame_marcador`, provisórias; `EXAME_LER`/`EXAME_ALTERAR`); run da CI: pendente. JPEG sai sem EXIF; PDF mantém os metadados (limite aceito, nada para remover sem OCR).
+- [x] 1. Modelo de dados e armazenamento (`@TenantId`, mesmo armazenamento das fotos, sem metadados no arquivo) e permissão nova de exames — feito nos commits locais b2f13ad79 e 517e63d41 (V169 `exame`, V170 `exame_marcador`, provisórias; `EXAME_LER`/`EXAME_ALTERAR`); run da CI: pendente. JPEG sai sem EXIF; PDF mantém os metadados (limite aceito, nada para remover sem OCR).
 - [x] 2. Aba Exames na ficha: enviar PDF ou foto, data, laboratório, lista, baixar original — feito no commit 191ca72ac; run da CI: pendente
 - [x] 3. "Meus exames" no app do aluno: enviar, ver, baixar — feito no commit 191ca72ac (Conta › Meus exames, `/aluno/exames`); run da CI: pendente
 - [x] 4. Cadastro manual de marcadores (nome, valor, unidade, faixa do laudo) e histórico por marcador, com o gráfico de evolução que já existe — feito nos commits b2f13ad79 e 191ca72ac; o gráfico é o `ui/GraficoLinha` (o `EvolucaoDaMedida` é acoplado à avaliação física); run da CI: pendente
