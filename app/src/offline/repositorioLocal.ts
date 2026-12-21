@@ -4,6 +4,7 @@ import { chaveDaNota, type UltimaNota } from '../dominio/notaDoExercicio';
 import type { ListaDeComprasSalva } from '../dominio/listaDeComprasDoAluno';
 import { aplicarRascunho, chaveDoRascunhoDaSerie, podarRascunhos, type MudancaDoRascunho, type RascunhosDeSerie } from '../dominio/rascunhoDaSerie';
 import { cargaDasPlacas, pesoEfetivoDaPlaca } from '../dominio/cargaEmPlacas';
+import { somaDaCargaExtra, type CargaExtra } from '../dominio/unidadeDeCarga';
 import type { ChaveValor } from './armazenamento';
 import { pacoteNoFormatoAtual } from './formatoDoPacote';
 import type { PlacasSalvas } from './placasDoAluno';
@@ -50,6 +51,11 @@ export interface RegistroLocal {
    */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /**
+   * Carga extra (`dominio/unidadeDeCarga`): base e adicional como digitados; `carga` continua em kg (a soma). Nunca junto de placas
+   * nem em série com etapas (`registroComPlacas` descarta o que o servidor recusaria); ausente/nulo = carga simples.
+   */
+  cargaExtra?: CargaExtra | null;
   /** Instante da última mudança no aparelho (ISO); é o que decide o mais novo no servidor. */
   alteradoEm: string;
   situacao: SituacaoLocal;
@@ -63,9 +69,11 @@ export type DadosRegistro = Omit<RegistroLocal, 'id' | 'alteradoEm' | 'situacao'
  * sem placas as duas ficam nulas (volta a kg), e placas sem peso contam o padrão (5 kg). A carga não é recalculada: é da tela;
  * se ela não bate com placas × peso (o servidor recusaria), grava em kg.
  */
-export function registroComPlacas<T extends DadosRegistro>(dados: T): T & { placas: number | null; pesoDaPlacaKg: number | null } {
+export function registroComPlacas<T extends DadosRegistro>(dados: T): T & { placas: number | null; pesoDaPlacaKg: number | null; cargaExtra: CargaExtra | null } {
   const emPlacas = dados.placas != null && !dados.etapas && !!dados.exercicioId && cargaDasPlacas(dados.placas, dados.pesoDaPlacaKg) === dados.carga;
-  return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null };
+  // Carga extra: só com a carga igual à soma, sem etapas e sem placas (o servidor recusaria o resto); senão volta à carga simples.
+  const comExtra = !emPlacas && !dados.etapas && dados.cargaExtra != null && dados.carga != null && somaDaCargaExtra(dados.cargaExtra) === dados.carga;
+  return { ...dados, placas: emPlacas ? dados.placas! : null, pesoDaPlacaKg: emPlacas ? pesoEfetivoDaPlaca(dados.pesoDaPlacaKg) : null, cargaExtra: comExtra ? dados.cargaExtra! : null };
 }
 
 /**
@@ -958,7 +966,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
   gravarPreferenciaDeAgua(p: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal> {
     return this.emFila(async () => {
       const anterior = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
-      const preferencia: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
+      // A meta do treinador é só leitura: fica a que o servidor mandou, nunca a que a tela devolve.
+      const preferencia: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: anterior?.metaDoTreinadorMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
       await this.gravarJson('preferenciaDeAgua', preferencia);
       return preferencia;
     });
@@ -967,8 +976,12 @@ export class RepositorioChaveValor implements RepositorioLocal {
   guardarPreferenciaDeAguaDoServidor(p: PreferenciaDeAgua): Promise<void> {
     return this.emFila(async () => {
       const atual = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
-      if (atual?.situacao === 'LOCAL') return;
-      await this.gravarJson('preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
+      // Escolha do aluno ainda não enviada não é pisada, mas a meta do treinador (só leitura) sempre acompanha o servidor.
+      if (atual?.situacao === 'LOCAL') {
+        if (p.metaDoTreinadorMl !== undefined) await this.gravarJson('preferenciaDeAgua', { ...atual, metaDoTreinadorMl: p.metaDoTreinadorMl });
+        return;
+      }
+      await this.gravarJson('preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
     });
   }
 
@@ -1407,6 +1420,7 @@ export function paraEnvio(r: RegistroLocal): RegistroEnvio {
     // `?? null`: registro guardado antes das placas (web) não tem os campos.
     placas: r.placas ?? null,
     pesoDaPlacaKg: r.pesoDaPlacaKg ?? null,
+    cargaExtra: r.cargaExtra ?? null,
   };
 }
 

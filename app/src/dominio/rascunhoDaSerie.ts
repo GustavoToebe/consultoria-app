@@ -7,11 +7,18 @@
  * Regra pura: a leitura e a gravação no aparelho ficam em `offline/`. Carga e repetições são dado do aluno: nunca em log.
  */
 
+import { lerCargaExtra, type CargaExtra } from './unidadeDeCarga';
+
 export interface RascunhoDaSerie {
   carga: number | null;
   repeticoes: number | null;
   /** Em placas (`dominio/cargaEmPlacas`): as placas digitadas; a `carga` ao lado é a conta em kg (nula se fora da faixa). */
   placas?: number | null;
+  /**
+   * Carga extra (`dominio/unidadeDeCarga`): base e adicional como digitados, só quando a composição vale; a `carga` ao lado é a
+   * soma em kg. Ausente = carga simples.
+   */
+  cargaExtra?: CargaExtra | null;
   /** Dia (AAAA-MM-DD) da última digitação: o rascunho sai no dia seguinte (`podarRascunhos`). */
   dia: string;
 }
@@ -20,7 +27,10 @@ export interface RascunhoDaSerie {
 export type RascunhosDeSerie = Record<string, RascunhoDaSerie>;
 
 /** Quais valores mudaram; ausente = não mexeu. Tudo nulo apaga o rascunho. */
-export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null; placas?: number | null };
+export type MudancaDoRascunho = { carga?: number | null; repeticoes?: number | null; placas?: number | null; cargaExtra?: CargaExtra | null };
+
+/** O que a tela lê do rascunho de uma série. */
+export type ValoresDoRascunho = Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas' | 'cargaExtra'>;
 
 /** Onde a série vive: versão do plano, exercício (do plano e o do dia, se trocado), série e a data do treino. */
 export interface ReferenciaDaSerie {
@@ -48,8 +58,10 @@ export function aplicarRascunho(mapa: RascunhosDeSerie, chave: string, mudanca: 
   const carga = 'carga' in mudanca ? (mudanca.carga ?? null) : (antes?.carga ?? null);
   const repeticoes = 'repeticoes' in mudanca ? (mudanca.repeticoes ?? null) : (antes?.repeticoes ?? null);
   const placas = 'placas' in mudanca ? (mudanca.placas ?? null) : (antes?.placas ?? null);
+  // Mexer na carga sem dizer a composição desfaz a carga extra: a soma guardada deixaria de bater com ela.
+  const cargaExtra = 'cargaExtra' in mudanca ? (mudanca.cargaExtra ?? null) : 'carga' in mudanca ? null : (antes?.cargaExtra ?? null);
   if (carga === null && repeticoes === null && placas === null) return resto;
-  return { ...resto, [chave]: { carga, repeticoes, ...(placas !== null && { placas }), dia: hoje } };
+  return { ...resto, [chave]: { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), dia: hoje } };
 }
 
 /**
@@ -67,13 +79,15 @@ export function podarRascunhos(mapa: unknown, hoje: string): RascunhosDeSerie {
     const placas = r?.placas == null ? null : (numeroOuNulo(r.placas) ?? null);
     if (carga === undefined || repeticoes === undefined || (carga === null && repeticoes === null && placas === null)) continue;
     if (typeof r?.dia !== 'string' || r.dia < hoje) continue;
-    saida[chave] = { carga, repeticoes, ...(placas !== null && { placas }), dia: r.dia };
+    const cargaExtra = r?.cargaExtra == null ? null : lerCargaExtra(r.cargaExtra);
+    saida[chave] = { carga, repeticoes, ...(placas !== null && { placas }), ...(cargaExtra !== null && { cargaExtra }), dia: r.dia };
   }
   return saida;
 }
 
 /** O que a tela põe nos campos da série ainda não marcada; `null` = nada digitado. */
-export function rascunhoDaSerie(mapa: RascunhosDeSerie, ref: ReferenciaDaSerie): Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null {
+export function rascunhoDaSerie(mapa: RascunhosDeSerie, ref: ReferenciaDaSerie): ValoresDoRascunho | null {
   const r = mapa[chaveDoRascunhoDaSerie(ref)];
-  return r ? { carga: r.carga, repeticoes: r.repeticoes, ...(r.placas != null && { placas: r.placas }) } : null;
+  return r ? { carga: r.carga, repeticoes: r.repeticoes, ...(r.placas != null && { placas: r.placas }), ...(r.cargaExtra != null && { cargaExtra: r.cargaExtra }) } : null;
+
 }

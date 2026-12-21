@@ -12,4 +12,8 @@ record ObjetoDeFoto(UUID consultoriaId, UUID fotoId) {
     static ObjetoDeFoto de(AtualizacaoFoto foto) {
         return new ObjetoDeFoto(foto.getConsultoriaId(), foto.getId());
     }
+
+    static ObjetoDeFoto de(FotoHistorica foto) {
+        return new ObjetoDeFoto(foto.getConsultoriaId(), foto.getId());
+    }
 }

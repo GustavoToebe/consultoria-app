@@ -1,6 +1,7 @@
 import type { ExercicioPlano, MelhoresDoExercicio, RecordesDoPacote, Serie } from '../api/tipos';
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, somaDaCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
+
 
 /**
  * Recordes pessoais (frente Engajamento, passo 0.2, decisões P3 e P10). A regra é o espelho de
@@ -26,6 +27,8 @@ export interface Marca {
   /** Série feita em placas: a conta é sempre em kg (`carga`); as placas só mudam o texto ("6 placas"). */
   placas?: number;
   pesoDaPlacaKg?: number;
+  /** Série com carga extra: a montagem só muda o texto ("101,25 kg (100 kg + 1,25 kg)"); a conta é a soma em kg. */
+  cargaExtra?: CargaExtra;
 }
 
 export interface Recorde {
@@ -34,6 +37,7 @@ export interface Recorde {
   repeticoes: number;
   /** A série do recorde foi em placas: o texto diz "6 placas" no lugar dos kg (o volume continua em kg). */
   placas?: number;
+  cargaExtra?: CargaExtra;
   /** O que bateu: a carga, as repetições ou o volume. */
   valor: number;
 }
@@ -76,7 +80,7 @@ export function acumular(base: MelhoresDoExercicio | null, marca: Marca): Melhor
 export function recordes(base: MelhoresDoExercicio | null, marca: Marca): Recorde[] {
   if (!base) return [];
   const lista: Recorde[] = [];
-  const placas = marca.placas != null ? { placas: marca.placas } : {};
+  const placas = { ...(marca.placas != null && { placas: marca.placas }), ...(marca.cargaExtra && { cargaExtra: marca.cargaExtra }) };
   if (maior(marca.carga, base.maiorCarga)) lista.push({ tipo: 'MAIOR_CARGA', carga: marca.carga, repeticoes: marca.repeticoes, valor: marca.carga, ...placas });
   const naCarga = base.repeticoesPorCarga.find((r) => igual(r.carga, marca.carga));
   if (naCarga && marca.repeticoes > naCarga.repeticoes) {
@@ -118,13 +122,16 @@ export interface RegistroParaRecorde {
   etapas: readonly unknown[] | null;
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  cargaExtra?: CargaExtra | null;
 }
 
 /** A marca do registro, se ele conta: feito, sem etapas, com carga e repetições maiores que zero. */
-export function marcaDoRegistro(r: Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg'> | undefined): Marca | null {
+export function marcaDoRegistro(r: Pick<RegistroParaRecorde, 'concluida' | 'etapas' | 'carga' | 'repeticoes' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra'> | undefined): Marca | null {
   if (!r || !r.concluida || (r.etapas != null && r.etapas.length > 0) || !conta(r.carga, r.repeticoes)) return null;
   const marca: Marca = { carga: r.carga as number, repeticoes: r.repeticoes as number };
-  return foiEmPlacas(r) ? { ...marca, placas: r.placas as number, pesoDaPlacaKg: r.pesoDaPlacaKg as number } : marca;
+  if (foiEmPlacas(r)) return { ...marca, placas: r.placas as number, pesoDaPlacaKg: r.pesoDaPlacaKg as number };
+  const extra = lerCargaExtra(r.cargaExtra);
+  return extra && somaDaCargaExtra(extra) === marca.carga ? { ...marca, cargaExtra: extra } : marca;
 }
 
 export interface EntradaDoExercicio {
@@ -143,7 +150,7 @@ export interface EntradaDoExercicio {
    */
   serieDaVersao: (planoVersaoId: string, serieUid: string) => { exercicio: ExercicioPlano; serie: Serie } | null;
   /** A marcação que acabou de ser feita, ainda não gravada (ela vale no lugar do registro daquela série no dia). */
-  marcacao?: { serieUid: string } & Pick<RegistroParaRecorde, 'carga' | 'repeticoes' | 'concluida' | 'placas' | 'pesoDaPlacaKg'>;
+  marcacao?: { serieUid: string } & Pick<RegistroParaRecorde, 'carga' | 'repeticoes' | 'concluida' | 'placas' | 'pesoDaPlacaKg' | 'cargaExtra'>;
 }
 
 /**
@@ -178,9 +185,12 @@ export function recordesDoExercicio(entrada: EntradaDoExercicio): Record<string,
   return resultado;
 }
 
-/** "Maior carga · 70 kg", "Mais repetições · 12 com 60 kg", "Maior volume · 700 kg"; em placas, "Maior carga · 6 placas". */
+/**
+ * "Maior carga · 70 kg", "Mais repetições · 12 com 60 kg", "Maior volume · 700 kg"; em placas, "Maior carga · 6 placas"; com carga
+ * extra, "Maior carga · 101,25 kg (100 kg + 1,25 kg)".
+ */
 export function textoDoRecorde(r: Recorde, unidade: UnidadeDeCarga = 'kg'): string {
-  const carga = r.placas != null ? textoDasPlacas(r.placas) : textoDaCarga(r.carga, unidade);
+  const carga = r.placas != null ? textoDasPlacas(r.placas) : r.cargaExtra ? `${textoDaCarga(r.carga, unidade)} (${textoDaCargaExtra(r.cargaExtra)})` : textoDaCarga(r.carga, unidade);
   if (r.tipo === 'MAIOR_CARGA') return `Maior carga · ${carga}`;
   if (r.tipo === 'MAIS_REPETICOES') return `Mais repetições · ${r.repeticoes} com ${carga}`;
   return `Maior volume · ${textoDaCarga(r.valor, unidade)}`;

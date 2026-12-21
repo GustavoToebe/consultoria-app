@@ -420,6 +420,125 @@ class AguaDoDiaIntegrationTest extends AbstractIntegrationTest {
         assertThat(contarPreferencias()).isZero();
     }
 
+    // ---------- meta do treinador no cadastro (V167) ----------
+
+    @Test
+    void treinadorDefineLeERemoveAMetaEOAlunoAVeSoParaLeitura() throws Exception {
+        String rota = "/alunos/" + alunoId + "/agua/meta";
+        assertThat(api.get(rota, treinador, 200).get("metaMl").isNull()).isTrue();
+        assertThat(api.get("/aluno/agua/preferencia", aluno, 200).get("metaDoTreinadorMl").isNull()).isTrue();
+
+        JsonNode definida = api.put(rota, treinador, Map.of("metaMl", 2500), 200);
+        assertThat(definida.get("metaMl").asInt()).isEqualTo(2500);
+        assertThat(api.get(rota, treinador, 200).get("metaMl").asInt()).isEqualTo(2500);
+        JsonNode preferencia = api.get("/aluno/agua/preferencia", aluno, 200);
+        assertThat(preferencia.get("metaDoTreinadorMl").asInt()).isEqualTo(2500);
+        assertThat(preferencia.get("metaMl").isNull()).isTrue(); // a do aluno é outra coisa
+
+        // O aluno grava a própria meta e a do treinador não muda (o PUT da preferência não a toca).
+        api.put("/aluno/agua/preferencia", aluno, preferencia(List.of(recipiente("a", "Meu copo", 200)), 4000, Instant.now()), 204);
+        preferencia = api.get("/aluno/agua/preferencia", aluno, 200);
+        assertThat(preferencia.get("metaMl").asInt()).isEqualTo(4000);
+        assertThat(preferencia.get("metaDoTreinadorMl").asInt()).isEqualTo(2500);
+
+        // Troca de valor e remoção; remover de novo é 204 sem efeito.
+        assertThat(api.put(rota, treinador, Map.of("metaMl", 3000), 200).get("metaMl").asInt()).isEqualTo(3000);
+        api.delete(rota, treinador, 204);
+        api.delete(rota, treinador, 204);
+        assertThat(api.get(rota, treinador, 200).get("metaMl").isNull()).isTrue();
+        assertThat(api.get("/aluno/agua/preferencia", aluno, 200).get("metaDoTreinadorMl").isNull()).isTrue();
+        assertThat(contarMetasDoTreinador()).isZero();
+    }
+
+    @Test
+    void putDaMetaEIdempotenteEAuditoriaSoQuandoMudaSemOValor() throws Exception {
+        String rota = "/alunos/" + alunoId + "/agua/meta";
+        api.put(rota, treinador, Map.of("metaMl", 2500), 200);
+        Object primeiraGravacao = jdbc.queryForObject("select atualizada_em from meta_de_agua_do_aluno where aluno_id = ?", Object.class, alunoId);
+        api.put(rota, treinador, Map.of("metaMl", 2500), 200); // mesmo valor: nada a gravar
+        assertThat(jdbc.queryForObject("select atualizada_em from meta_de_agua_do_aluno where aluno_id = ?", Object.class, alunoId))
+                .isEqualTo(primeiraGravacao);
+        assertThat(contarMetasDoTreinador()).isEqualTo(1);
+        assertThat(auditorias("AGUA_META_ALTERADA")).hasSize(1);
+
+        api.put(rota, treinador, Map.of("metaMl", 2600), 200);
+        api.delete(rota, treinador, 204);
+        api.delete(rota, treinador, 204); // sem meta: não audita de novo
+        assertThat(auditorias("AGUA_META_ALTERADA")).hasSize(2);
+        assertThat(auditorias("AGUA_META_REMOVIDA")).hasSize(1);
+        // Resumo fixo: nunca o valor da meta.
+        assertThat(String.join(" ", auditorias("AGUA_META_ALTERADA"))).doesNotContain("2500").doesNotContain("2600");
+    }
+
+    @Test
+    void metaForaDaFaixaRecebe422NoCampoMetaMl() throws Exception {
+        String rota = "/alunos/" + alunoId + "/agua/meta";
+        for (Object invalido : new Object[] {99, 0, -1, 20_001}) {
+            JsonNode erro = api.put(rota, treinador, Map.of("metaMl", invalido), 422);
+            assertThat(erro.get("fieldErrors").get(0).get("field").asString()).isEqualTo("metaMl");
+            // Só valores com 3+ dígitos: "0" é trecho legítimo do texto fixo ("100 ml a 20 L").
+            if (String.valueOf(invalido).length() >= 3) {
+                assertThat(erro.get("fieldErrors").get(0).get("message").asString()).doesNotContain(String.valueOf(invalido));
+            }
+        }
+        api.put(rota, treinador, new LinkedHashMap<String, Object>(), 422); // corpo sem metaMl
+        assertThat(contarMetasDoTreinador()).isZero();
+
+        // As bordas valem (a dieta aceita até 20 L; o aluno continua com 500 a 10.000).
+        assertThat(api.put(rota, treinador, Map.of("metaMl", 100), 200).get("metaMl").asInt()).isEqualTo(100);
+        assertThat(api.put(rota, treinador, Map.of("metaMl", 20_000), 200).get("metaMl").asInt()).isEqualTo(20_000);
+    }
+
+    @Test
+    void metaDoTreinadorOutraConsultoriaRecebe404ESemPermissaoRecebe403() throws Exception {
+        String rota = "/alunos/" + alunoId + "/agua/meta";
+        api.put(rota, treinador, Map.of("metaMl", 2500), 200);
+
+        JsonNode outro = api.novoTreinador();
+        api.get(rota, outro, 404);
+        api.put(rota, outro, Map.of("metaMl", 1000), 404);
+        api.delete(rota, outro, 404);
+        assertThat(api.get(rota, treinador, 200).get("metaMl").asInt()).isEqualTo(2500); // a do B não mexeu na do A
+        api.get(rota, null, 401);
+
+        // O Assistente lê a dieta (DIETA_LER), mas não a altera (DIETA_ALTERAR).
+        UUID usuario = UUID.fromString(treinador.path("usuario").path("id").asString());
+        jdbc.update("update usuario u set perfil_id=p.id from perfil p where u.id=? and p.consultoria_id=u.consultoria_id"
+                + " and p.nome='Assistente'", usuario);
+        try {
+            assertThat(api.get(rota, treinador, 200).get("metaMl").asInt()).isEqualTo(2500);
+            api.put(rota, treinador, Map.of("metaMl", 1000), 403);
+            api.delete(rota, treinador, 403);
+        } finally {
+            jdbc.update("update usuario u set perfil_id=p.id from perfil p where u.id=? and p.consultoria_id=u.consultoria_id"
+                    + " and p.nome='Administrador'", usuario);
+        }
+        assertThat(api.get(rota, treinador, 200).get("metaMl").asInt()).isEqualTo(2500);
+        // Rotas da meta são só da equipe: o aluno não escreve a do treinador.
+        api.put(rota, aluno, Map.of("metaMl", 100), 403);
+    }
+
+    @Test
+    void exportacaoLevaAMetaDoTreinadorEAnonimizarEExcluirContaApagam() throws Exception {
+        api.put("/alunos/" + alunoId + "/agua/meta", treinador, Map.of("metaMl", 2500), 200);
+        var resposta = mvc.perform(MockMvcRequestBuilders.get("/alunos/" + alunoId + "/exportacao")
+                .header("Authorization", ApiDeTeste.bearer(treinador))).andReturn().getResponse();
+        JsonNode dados = json.readTree(resposta.getContentAsString(StandardCharsets.UTF_8));
+        assertThat(dados.get("preferenciaDeAgua").get("itens")).hasSize(1);
+        assertThat(dados.get("preferenciaDeAgua").get("itens").get(0).get("metaDoTreinadorMl").asInt()).isEqualTo(2500);
+
+        api.patch("/alunos/" + alunoId + "/situacao", treinador, Map.of("ativo", false), 200);
+        api.post("/alunos/" + alunoId + "/anonimizar", treinador, Map.of("nomeConfirmado", NOME), 200);
+        assertThat(contarMetasDoTreinador()).isZero();
+    }
+
+    @Test
+    void excluirMinhaContaApagaAMetaDoTreinador() throws Exception {
+        api.put("/alunos/" + alunoId + "/agua/meta", treinador, Map.of("metaMl", 2500), 200);
+        api.post("/aluno/conta/excluir", aluno, Map.of("senha", ApiDeTeste.SENHA, "confirmacao", "EXCLUIR"), 204);
+        assertThat(contarMetasDoTreinador()).isZero();
+    }
+
     private static Map<String, Object> marcacao(String id, Instant hora, int ml) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id);
@@ -454,6 +573,15 @@ class AguaDoDiaIntegrationTest extends AbstractIntegrationTest {
         p.put("metaMl", metaMl);
         p.put("alteradoNoAparelhoEm", quando.toString());
         return p;
+    }
+
+    private int contarMetasDoTreinador() {
+        Integer n = jdbc.queryForObject("select count(*) from meta_de_agua_do_aluno where aluno_id = ?", Integer.class, alunoId);
+        return n == null ? 0 : n;
+    }
+
+    private List<String> auditorias(String acao) {
+        return jdbc.queryForList("select resumo from auditoria where acao = ? and entidade_id = ?", String.class, acao, alunoId);
     }
 
     private int contarPreferencias() {

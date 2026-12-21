@@ -1,0 +1,152 @@
+import { Platform } from 'react-native';
+
+import { anexarArquivoDoAparelho } from './anexarArquivoDoAparelho';
+import { requisicao } from './cliente';
+
+/**
+ * Exames de sangue (V169; `docs/planos/exames-de-sangue-21-12.md`): espelho à mão de `ExameDtos.java` e uma função por rota de
+ * `ExameTreinadorController` (`/alunos/{id}/exames`, `EXAME_LER`/`EXAME_ALTERAR` + `ALUNO_SENSIVEL_LER`) e `AlunoExamesController`
+ * (`/aluno/exames`). Tudo aqui é dado de saúde: nunca em log, nome de arquivo ou mensagem. O app só organiza e mostra o que o
+ * laudo traz. Erros: 409 `EXAME_CONFERIDO`, 422 `EXAME_INVALIDO` (com `fieldErrors`), `EXAME_ARQUIVO_INVALIDO`, `EXAME_SEM_ARQUIVO`,
+ * `EXAME_LIMITE`, 503 `EXAME_ARQUIVO_INDISPONIVEL` (sem o bucket das fotos) e `EXAME_LEITURA_INDISPONIVEL`/`EXAME_LEITURA_FALHOU` (IA).
+ */
+
+export type OrigemDoExame = 'ALUNO' | 'TREINADOR';
+export type SituacaoDoExame = 'ENVIADO_PELO_ALUNO' | 'CONFERIDO';
+export type TipoDoArquivoDoExame = 'PDF' | 'JPEG';
+
+export interface MarcadorDoExame {
+  id: string;
+  nome: string;
+  /** O texto como o laudo traz (pode ter vírgula, "<", "Ausente"). */
+  valor: string;
+  /** O número lido do texto pela API (o gráfico só usa este); nulo quando o valor não é um número puro. */
+  valorNumerico: number | null;
+  unidade: string | null;
+  faixaDoLaudo: string | null;
+  /** `true` só quando o próprio laudo marca o valor: o app nunca calcula alto, baixo ou normal. */
+  foraDaFaixaNoLaudo: boolean;
+}
+
+export interface Exame {
+  id: string;
+  dataColeta: string;
+  laboratorio: string | null;
+  origem: OrigemDoExame;
+  situacao: SituacaoDoExame;
+  conferidoEm: string | null;
+  temArquivo: boolean;
+  arquivoTipo: TipoDoArquivoDoExame | null;
+  criadoEm: string;
+  marcadores: MarcadorDoExame[];
+}
+
+export interface ExamesDoAluno {
+  /** O bucket das fotos está ligado: sem ele só cabe o cadastro manual. */
+  arquivoHabilitado: boolean;
+  /** As chaves de envio ao provedor de IA estão ligadas: sem elas o botão "Ler com IA" não aparece. */
+  leituraPorIa: boolean;
+  exames: Exame[];
+}
+
+export interface MarcadorEntrada {
+  nome: string;
+  valor: string;
+  unidade: string | null;
+  faixaDoLaudo: string | null;
+  foraDaFaixaNoLaudo: boolean;
+}
+
+export interface ExameEntrada {
+  dataColeta: string;
+  laboratorio: string | null;
+  marcadores: MarcadorEntrada[];
+}
+
+export interface PontoDoMarcador {
+  exameId: string;
+  dataColeta: string;
+  valor: string;
+  valorNumerico: number | null;
+  unidade: string | null;
+  faixaDoLaudo: string | null;
+  foraDaFaixaNoLaudo: boolean;
+}
+
+export interface SerieDoMarcador {
+  chave: string;
+  nome: string;
+  pontos: PontoDoMarcador[];
+}
+
+/** A proposta da leitura por IA: nada foi gravado; a pessoa confere e salva. */
+export interface LeituraProposta {
+  dataColeta: string | null;
+  laboratorio: string | null;
+  marcadores: MarcadorEntrada[];
+}
+
+/** O arquivo escolhido: `parte` é o `File` da web ou a `uri` do celular (JPEG já reduzido, sem EXIF, ou PDF). */
+export interface ArquivoDoExame {
+  nome: string;
+  tipo: string;
+  parte: Blob | { uri: string; conteudo?: Pick<Blob, 'arrayBuffer'> | null };
+}
+
+const seg = encodeURIComponent;
+const LIMITE_DO_ARQUIVO_MS = 60_000;
+/** A leitura por IA do laudo pode levar minutos (o servidor espera até 3). */
+const LIMITE_DA_LEITURA_MS = 200_000;
+
+/** As rotas de quem vê os exames (a equipe, de um aluno; ou o próprio aluno): a mesma forma para a tela dividir o código. */
+export interface FonteDeExames {
+  chave: string;
+  daEquipe: boolean;
+  listar: () => Promise<ExamesDoAluno>;
+  marcadores: () => Promise<SerieDoMarcador[]>;
+  criar: (corpo: ExameEntrada) => Promise<Exame>;
+  alterar: (id: string, corpo: ExameEntrada) => Promise<Exame>;
+  remover: (id: string) => Promise<void>;
+  anexar: (id: string, arquivo: ArquivoDoExame) => Promise<Exame>;
+  baixar: (id: string) => Promise<Blob>;
+  lerComIa: (id: string) => Promise<LeituraProposta>;
+  /** Só a equipe: a leitura confere e o valor passa a valer como "conferido" (o aluno não altera mais). */
+  conferir?: (id: string) => Promise<Exame>;
+}
+
+async function corpoDoArquivo(arquivo: ArquivoDoExame): Promise<FormData> {
+  const dados = new FormData();
+  if (Platform.OS === 'web') {
+    dados.append('arquivo', arquivo.parte as Blob, arquivo.nome);
+  } else {
+    const parte = arquivo.parte as { uri: string; conteudo?: Pick<Blob, 'arrayBuffer'> | null };
+    await anexarArquivoDoAparelho(dados, 'arquivo', { nome: arquivo.nome, tipo: arquivo.tipo, uri: parte.uri, conteudo: parte.conteudo });
+  }
+  return dados;
+}
+
+const doAluno = (base: string): Omit<FonteDeExames, 'chave' | 'daEquipe' | 'conferir'> => ({
+  listar: () => requisicao<ExamesDoAluno>(base),
+  marcadores: () => requisicao<SerieDoMarcador[]>(`${base}/marcadores`),
+  criar: (corpo) => requisicao<Exame>(base, { metodo: 'POST', corpo }),
+  alterar: (id, corpo) => requisicao<Exame>(`${base}/${seg(id)}`, { metodo: 'PUT', corpo }),
+  remover: (id) => requisicao<void>(`${base}/${seg(id)}`, { metodo: 'DELETE' }),
+  anexar: async (id, arquivo) =>
+    requisicao<Exame>(`${base}/${seg(id)}/arquivo`, { metodo: 'PUT', corpoBruto: await corpoDoArquivo(arquivo), limiteMs: LIMITE_DO_ARQUIVO_MS }),
+  baixar: (id) => requisicao<Blob>(`${base}/${seg(id)}/arquivo`, { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: LIMITE_DO_ARQUIVO_MS }),
+  lerComIa: (id) => requisicao<LeituraProposta>(`${base}/${seg(id)}/ler`, { metodo: 'POST', limiteMs: LIMITE_DA_LEITURA_MS, semRepetir: true }),
+});
+
+/** Equipe: `GET/POST/PUT/DELETE /alunos/{alunoId}/exames` (e `/marcadores`, `/conferir`, `/arquivo`, `/ler`). */
+export const examesDaEquipe = (alunoId: string): FonteDeExames => {
+  const base = `/alunos/${seg(alunoId)}/exames`;
+  return {
+    chave: `exames:${alunoId}`,
+    daEquipe: true,
+    ...doAluno(base),
+    conferir: (id) => requisicao<Exame>(`${base}/${seg(id)}/conferir`, { metodo: 'POST' }),
+  };
+};
+
+/** O próprio aluno: `/aluno/exames` (sempre o aluno da sessão; não confere). */
+export const examesDoProprioAluno: FonteDeExames = { chave: 'meus-exames', daEquipe: false, ...doAluno('/aluno/exames') };

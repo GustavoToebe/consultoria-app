@@ -102,7 +102,8 @@ public class SincronizacaoService {
                     carga, serie.unidade(), repeticoes, Boolean.TRUE.equals(r.concluida()),
                     limpar(r.observacao()), r.alteradoNoAparelhoEm(), serie.contaNoProgresso(),
                     etapas == null ? null : json.writeValueAsString(etapas), r.referenciaCarga(),
-                    r.referenciaCarga() == null ? null : r.referenciaOrigem(), r.placas(), r.pesoDaPlacaKg()));
+                    r.referenciaCarga() == null ? null : r.referenciaOrigem(), r.placas(), r.pesoDaPlacaKg(),
+                    r.cargaExtra()));
             var agora = new ExecucaoUpsert.Gravado(
                     new ExecucaoUpsert.Chave(alunoId, r.planoVersaoId(), r.serieUid(), r.data()), exercicioGravado);
             if (gravou) {
@@ -206,6 +207,10 @@ public class SincronizacaoService {
         if (placas != null) {
             return placas;
         }
+        String extra = motivoDaCargaExtra(r, serie.get());
+        if (extra != null) {
+            return extra;
+        }
         String etapas = motivoDasEtapas(r, serie.get().etapas());
         if (etapas != null) {
             return etapas;
@@ -249,6 +254,33 @@ public class SincronizacaoService {
         }
         if (!RegrasDePlacas.cargaConfere(r.carga(), r.placas(), r.pesoDaPlacaKg())) {
             return "A carga não confere com as placas.";
+        }
+        return null;
+    }
+
+    /**
+     * Carga extra (V168): base e adicional válidos, com a carga igual à soma em kg ({@link RegrasDeCargaExtra}); nunca junto
+     * de placas, nem em série com etapas (a composição por etapa fica para uma segunda entrega), nem fora de kg. Sem
+     * composição, nada a conferir: a carga simples segue as regras de sempre.
+     */
+    private static String motivoDaCargaExtra(RegistroExecucao r, IndiceVersao.LocalSerie serie) {
+        if (r.cargaExtra() == null) {
+            return null;
+        }
+        if (!"kg".equals(serie.unidade())) {
+            return "Esta série não aceita carga extra.";
+        }
+        if (r.placas() != null) {
+            return "Carga extra não se combina com registro em placas.";
+        }
+        if (serie.etapas() != null) {
+            return "Série com etapas não aceita carga extra.";
+        }
+        if (!RegrasDeCargaExtra.valida(r.cargaExtra())) {
+            return "Carga extra inválida: base e adicional maiores que zero, kg com 2 casas e lb com 1, soma até 2000 kg.";
+        }
+        if (!RegrasDeCargaExtra.cargaConfere(r.carga(), r.cargaExtra())) {
+            return "A carga não confere com a base e o adicional.";
         }
         return null;
     }

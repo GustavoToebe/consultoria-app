@@ -55,13 +55,16 @@ public class FotoService {
     private final AlunoRepository alunos;
     private final PastaRepository pastas;
     private final br.com.treinos.api.anamneses.AnamneseRepository anamneses;
+    private final FotoHistoricaService historicas;
     private final TransactionTemplate transacao;
 
     public FotoService(AtualizacaoFotoRepository fotos, FotoRemocaoRepositorio remocoes,
                        ObjectProvider<ArmazenamentoDeFotos> armazenamento, FotosProperties propriedades,
                        AlunoRepository alunos, PastaRepository pastas,
-                       br.com.treinos.api.anamneses.AnamneseRepository anamneses, PlatformTransactionManager gerenteDeTransacao) {
+                       br.com.treinos.api.anamneses.AnamneseRepository anamneses, FotoHistoricaService historicas,
+                       PlatformTransactionManager gerenteDeTransacao) {
         this.anamneses = anamneses;
+        this.historicas = historicas;
         this.fotos = fotos;
         this.remocoes = remocoes;
         this.armazenamento = armazenamento;
@@ -191,12 +194,15 @@ public class FotoService {
         }
     }
 
-    /** O aluno vê só as próprias fotos (de outro aluno ou consultoria: 404). */
+    /** O aluno vê só as próprias fotos, inclusive as antigas que a equipe adicionou (de outro aluno ou consultoria: 404). */
     @Transactional(readOnly = true)
     public byte[] lerDoAluno(UsuarioAutenticado eu, UUID id) {
         UUID alunoId = AlunoAppService.alunoDaSessao(eu);
         AtualizacaoFoto foto = fotos.findById(id).filter(f -> f.getAlunoId().equals(alunoId) && f.getRemovidaEm() == null)
-                .orElseThrow(() -> new NaoEncontradoException("Foto não encontrada."));
+                .orElse(null);
+        if (foto == null) {
+            return historicas.lerDoAluno(eu, id);
+        }
         return exigirLigadas().ler(ObjetoDeFoto.de(foto).chave());
     }
 
@@ -271,6 +277,12 @@ public class FotoService {
         doAluno.forEach(f -> f.remover(agora));
         fotos.flush();
         remocoes.enfileirar(doAluno.stream().map(ObjetoDeFoto::de).toList());
+        historicas.removerTodasDoAluno(alunoId);
+    }
+
+    /** Exportação do titular: data, posição e envio das fotos antigas (sem os bytes). */
+    public List<FotoHistoricaService.FotoExportada> metadadosDasHistoricas(UUID alunoId) {
+        return historicas.metadados(alunoId);
     }
 
     /** Exportação do titular: de cada atualização, em que pergunta e quando as fotos foram enviadas (sem os bytes). */
