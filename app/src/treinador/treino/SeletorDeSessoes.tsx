@@ -5,9 +5,11 @@ import type { Sessao } from '../../api/tipos';
 import { partesDaSessao } from '../../dominio/abasDasSessoes';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { ChipArrastavel } from './ChipArrastavel';
 import { ChipDaSessao, estilosDoChip, ICONE_DA_SESSAO } from './ChipDaSessao';
 
 interface Props {
@@ -18,6 +20,11 @@ interface Props {
   aoSelecionar: (uid: string) => void;
   /** "+ Sessão" no fim; sem ele (a visualização do treino, Frente 4) a faixa só troca de sessão. */
   aoAdicionar?: () => void;
+  /**
+   * Arrastar o chip para reordenar (21/12); sem ele (a visualização) não há arraste. Devolve o Desfazer do aviso. O teclado
+   * e o leitor de tela usam o "Mover sessão para antes/depois" do ⋯ da sessão.
+   */
+  aoMover?: (de: number, para: number) => () => void;
 }
 
 /**
@@ -27,20 +34,25 @@ interface Props {
  * erro e "+ Sessão" tracejado no fim. Os totais do plano ficam no cabeçalho "Sessões" (`ContadoresDoTreino`) e os da
  * sessão aberta, no cabeçalho dela (`CartaoSessao`).
  */
-export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecionar, aoAdicionar }: Props) {
+export function SeletorDeSessoes({ sessoes, selecionada, comProblema, aoSelecionar, aoAdicionar, aoMover }: Props) {
   const { cores } = useTema();
+  // Os chips quebram linha no PC (`linhas`); no celular são uma fileira só, que a mesma regra atende.
+  const arraste = useArrasteDaLista({ total: aoMover ? sessoes.length : 0, eixo: 'linhas', folga: espaco(0.5), aoSoltar: (de, para) => aoMover?.(de, para) });
   return (
     <View style={estilos.barra}>
       <View style={estilos.rolagem}><FaixaDeChips quebrar accessibilityRole="tablist" accessibilityLabel="Sessões do plano">
         {sessoes.map((s, i) => {
           const partes = partesDaSessao(s, i);
           const erro = comProblema.has(s.uid);
-          return (
-            <ChipDaSessao key={s.uid} papel="tab" Icone={ICONE_DA_SESSAO[s.tipo] ?? Dumbbell} apoio={partes.dia} nome={partes.nome}
+          const chip = (
+            <ChipDaSessao papel="tab" Icone={ICONE_DA_SESSAO[s.tipo] ?? Dumbbell} apoio={partes.dia} nome={partes.nome}
               // Descanso não tem contagem.
               contagem={partes.descanso ? null : s.exercicios.length} apagado={partes.descanso} ativo={s.uid === selecionada} erro={erro}
-              rotuloAcessivel={`${partes.rotuloAcessivel}${erro ? ', precisa corrigir' : ''}`} aoTocar={() => aoSelecionar(s.uid)} />
+              rotuloAcessivel={`${partes.rotuloAcessivel}${erro ? ', precisa corrigir' : ''}`}
+              // Soltar depois de arrastar não vale também como clique.
+              aoTocar={() => { if (!arraste.arrastouHaPouco()) aoSelecionar(s.uid); }} />
           );
+          return <ChipArrastavel key={s.uid} arraste={arraste} indice={i}>{chip}</ChipArrastavel>;
         })}
         {aoAdicionar ? <Pressable
           accessibilityRole="button"

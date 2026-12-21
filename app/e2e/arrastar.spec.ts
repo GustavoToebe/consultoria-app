@@ -32,7 +32,7 @@ const DIETA: PlanoDetalhe<ConteudoDieta> = {
   versoes: [],
 };
 
-async function abrirDieta(page: Page, escuro = false) {
+async function abrirDieta(page: Page, escuro = false, rascunho: ConteudoDieta = DIETA.rascunho!) {
   if (escuro) await page.addInitScript(([id]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: 'ESCURO' })), [TREINADOR.id]);
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'DIETA_LER', 'DIETA_ALTERAR'] })),
@@ -42,7 +42,7 @@ async function abrirDieta(page: Page, escuro = false) {
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
-    [`GET /planos-dieta/${PLANO_ID}`]: { corpo: DIETA },
+    [`GET /planos-dieta/${PLANO_ID}`]: { corpo: { ...DIETA, rascunho } },
   });
   await page.goto(`/treinador/dietas/${PLANO_ID}/editar`);
   await expect(page.getByTestId('titulo-das-refeicoes').filter({ hasText: /(^|\D)3 refeiç/ })).toBeVisible();
@@ -380,6 +380,126 @@ test('rolagem automática perto da borda de baixo: a lista rola com o mouse para
   await page.mouse.up();
   expect(await ordemDasRefeicoes(page)).toEqual(['Almoço', 'Jantar', 'Café da manhã']);
   await expect(page.locator('[data-espaco-do-arraste]')).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+});
+
+test('treino: arrastar o chip da sessão, Desfazer e o clique continua trocando de sessão (1280)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { naoTratadas, errosDaPagina } = await abrirTreino(page);
+  await page.getByRole('button', { name: 'Adicionar sessão', exact: true }).click();
+  await page.getByRole('button', { name: 'Adicionar sessão', exact: true }).click();
+  const abas = page.getByRole('tablist', { name: 'Sessões do plano' }).getByRole('tab');
+  const nomes = () => abas.evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
+  await expect(abas).toHaveCount(3);
+  const antes = await nomes();
+  // Arrasta o primeiro chip para depois do último; a aberta continua a mesma.
+  await abas.nth(0).click();
+  await arrastarDeLado(page, abas.nth(0), abas.nth(2));
+  await expect.poll(nomes).toEqual([antes[1], antes[2], antes[0]]);
+  await expect(abas.nth(2)).toHaveAttribute('aria-selected', 'true');
+  const aviso = page.getByRole('alert').filter({ hasText: 'Ordem alterada.' });
+  await aviso.getByRole('button', { name: 'Desfazer' }).click();
+  await expect.poll(nomes).toEqual(antes);
+  await abas.nth(0).click();
+  await expect(abas.nth(0)).toHaveAttribute('aria-selected', 'true');
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+});
+
+/** Pega `origem` pelo meio e solta na ponta direita de `alvo`. */
+async function arrastarDeLado(page: Page, origem: Locator, alvo: Locator) {
+  await origem.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const de = (await origem.boundingBox())!;
+  const ate = (await alvo.boundingBox())!;
+  const y = de.y + de.height / 2;
+  const x0 = de.x + de.width / 2;
+  const x1 = ate.x + ate.width - 2;
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  for (let k = 1; k <= 10; k += 1) await page.mouse.move(x0 + ((x1 - x0) * k) / 10, y);
+  await page.mouse.up();
+}
+
+test('mobilidade: arrastar o chip da seção e Desfazer (1280)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const item = (uid: string) => ({ uid, nome: `Item ${uid}`, prescricao: '2 x 10', videoUrl: null });
+  const modelo: Receita = {
+    id: ID_MODELO, tipo: 'MOBILIDADE', origem: 'CONSULTORIA', nome: 'Mobilidade fictícia', descricao: null, pastaId: null, ordem: 1, versao: 1,
+    conteudo: { orientacoes: null, secoes: [{ uid: 's1', titulo: 'Quadril', itens: [item('a')] }, { uid: 's2', titulo: 'Ombro', itens: [item('b')] }] },
+  };
+  const { naoTratadas, errosDaPagina } = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: [...PERMISSOES_TREINADOR, 'MODELO_LER', 'MODELO_ALTERAR', 'TREINO_ALTERAR'] })),
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    'GET /pastas-modelos': { corpo: [] },
+    'GET /receitas': { corpo: [] },
+    [`GET /receitas/${ID_MODELO}`]: (_p, route) => json(route, modelo),
+  });
+  await page.goto(`/treinador/planejamento/modelo/${ID_MODELO}/editar`);
+  const abas = page.getByRole('tablist', { name: 'Seções da mobilidade' }).getByRole('tab');
+  const nomes = () => abas.evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').split(',')[0]));
+  await expect.poll(nomes).toEqual(['Quadril', 'Ombro']);
+  await arrastarDeLado(page, abas.nth(0), abas.nth(1));
+  await expect.poll(nomes).toEqual(['Ombro', 'Quadril']);
+  await expect(abas.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('alert').filter({ hasText: 'Ordem alterada.' }).getByRole('button', { name: 'Desfazer' }).click();
+  await expect.poll(nomes).toEqual(['Quadril', 'Ombro']);
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+});
+
+test('dieta: arrastar a aba da variação pela alça e Mover pelo ⋯ (1280)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const base = DIETA.rascunho!;
+  const { naoTratadas, errosDaPagina } = await abrirDieta(page, false, {
+    ...base, refeicoes: [], variacoes: [
+      { uid: 'v1', rotulo: 'Dia de treino', dias: [1, 3, 5], refeicoes: base.refeicoes },
+      { uid: 'v2', rotulo: 'Dia de folga', dias: [2, 4, 6, 7], refeicoes: base.refeicoes.map((r) => ({ ...r, uid: `${r.uid}-2`, opcoes: [] })) },
+    ],
+  });
+  const faixa = page.getByRole('tablist', { name: 'Variações da dieta' });
+  const abas = faixa.getByRole('tab');
+  const nomes = () => abas.evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').split(',')[0]));
+  await expect.poll(nomes).toEqual(['Dia de treino', 'Dia de folga']);
+  // A alça da aberta fica ao lado dela, dentro da lista de abas.
+  await arrastarDeLado(page, faixa.getByTestId('alca-de-arraste'), abas.nth(1));
+  await expect.poll(nomes).toEqual(['Dia de folga', 'Dia de treino']);
+  await expect(abas.nth(1)).toHaveAttribute('aria-selected', 'true');
+  if (capturas) {
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${capturas}/variacoes-1280.png` });
+  }
+  // O ⋯ acompanha a aba aberta para o lugar novo (fica na ponta dela).
+  const menu = page.getByRole('button', { name: 'Mais ações da variação Dia de treino', exact: true });
+  await expect.poll(async () => {
+    const m = (await menu.boundingBox())!;
+    const a = (await abas.nth(1).boundingBox())!;
+    return Math.abs(m.x + m.width - (a.x + a.width)) <= 2;
+  }).toBe(true);
+  await menu.click();
+  await page.getByRole('button', { name: /^Mover para a esquerda/ }).click();
+  await expect.poll(nomes).toEqual(['Dia de treino', 'Dia de folga']);
+  expect(errosDaPagina).toEqual([]);
+  expect(naoTratadas).toEqual([]);
+});
+
+for (const largura of [390, 800]) test(`dieta: arrastar a refeição com o editor empilhado (${largura})`, async ({ page }) => {
+  await page.setViewportSize({ width: largura, height: 1000 });
+  const { naoTratadas, errosDaPagina } = await abrirDieta(page);
+  const alcas = page.getByTestId('alca-de-arraste');
+  await expect(alcas).toHaveCount(3);
+  const nomes = () => page.getByRole('button', { name: /(Café da manhã|Almoço|Jantar), (aberto|fechado)$/ })
+    .evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? '').replace(/^\d\d:\d\d · /, '').split(',')[0]));
+  await expect.poll(nomes).toEqual(['Café da manhã', 'Almoço', 'Jantar']);
+  if (capturas) {
+    await alcas.first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${capturas}/refeicoes-empilhadas-${largura}.png` });
+  }
+  await arrastar(page, alcas.nth(2), page.getByRole('button', { name: /Café da manhã, (aberto|fechado)$/ }));
+  await expect.poll(nomes).toEqual(['Jantar', 'Café da manhã', 'Almoço']);
+  await page.getByRole('alert').filter({ hasText: 'Ordem alterada.' }).getByRole('button', { name: 'Desfazer' }).click();
+  await expect.poll(nomes).toEqual(['Café da manhã', 'Almoço', 'Jantar']);
   expect(errosDaPagina).toEqual([]);
   expect(naoTratadas).toEqual([]);
 });

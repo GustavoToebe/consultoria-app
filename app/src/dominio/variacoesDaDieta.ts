@@ -3,6 +3,7 @@ import { hojeEmBrasilia } from './agendaPresencial';
 import { comUidsNovos, somar, type TotaisComFibra } from './dieta';
 import { DIAS_CURTOS } from './editorTreino';
 import { diaDaSemanaIso } from './formatos';
+import { moverPara } from './reordenar';
 import { novoUid } from './uid';
 
 /**
@@ -201,6 +202,16 @@ export function novaVariacao(c: ConteudoDieta): ConteudoDieta {
   let n = c.variacoes.length + 1;
   while (usados.has(`variação ${n}`)) n++;
   return { ...c, variacoes: [...c.variacoes, { uid: novoUid(), rotulo: `Variação ${n}`, dias: [], refeicoes: [] }] };
+}
+
+/**
+ * Leva a variação de `de` para `para` (arrastar ou ⋯, 21/12). Como nas opções da refeição, o nome padrão ("Variação N")
+ * acompanha a posição, que é o número do círculo; o nome escrito pelo treinador fica.
+ */
+export function moverVariacao(c: ConteudoDieta, de: number, para: number): ConteudoDieta {
+  const movidas = moverPara(c.variacoes, de, para);
+  if (movidas === c.variacoes) return c;
+  return { ...c, variacoes: movidas.map((v, i) => (/^Variação \d+$/.test(v.rotulo.trim()) ? { ...v, rotulo: `Variação ${i + 1}` } : v)) };
 }
 
 /** "Seg, Qua e Sex" (dias curtos, em ordem); sem dia, "Nenhum dia". */
