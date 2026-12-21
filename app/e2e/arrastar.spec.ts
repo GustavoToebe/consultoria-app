@@ -484,8 +484,8 @@ test('dieta: arrastar a aba da variação pela alça e Mover pelo ⋯ (1280)', a
   expect(naoTratadas).toEqual([]);
 });
 
-test('dieta: arrastar a refeição com o editor empilhado (800)', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 1000 });
+for (const largura of [390, 800]) test(`dieta: arrastar a refeição com o editor empilhado (${largura})`, async ({ page }) => {
+  await page.setViewportSize({ width: largura, height: 1000 });
   const { naoTratadas, errosDaPagina } = await abrirDieta(page);
   const alcas = page.getByTestId('alca-de-arraste');
   await expect(alcas).toHaveCount(3);
@@ -494,7 +494,7 @@ test('dieta: arrastar a refeição com o editor empilhado (800)', async ({ page 
   await expect.poll(nomes).toEqual(['Café da manhã', 'Almoço', 'Jantar']);
   if (capturas) {
     await alcas.first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: `${capturas}/refeicoes-empilhadas-800.png` });
+    await page.screenshot({ path: `${capturas}/refeicoes-empilhadas-${largura}.png` });
   }
   await arrastar(page, alcas.nth(2), page.getByRole('button', { name: /Café da manhã, (aberto|fechado)$/ }));
   await expect.poll(nomes).toEqual(['Jantar', 'Café da manhã', 'Almoço']);

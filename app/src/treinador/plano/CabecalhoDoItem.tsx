@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, RAIO } from '../../tema/tokens';
@@ -46,6 +46,8 @@ interface Props {
  */
 export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
   const { cores } = useTema();
+  // No celular o título já é estreito ao lado das ações: a alça vai para a linha do detalhe (o subtotal da refeição).
+  const alcaEmbaixo = useWindowDimensions().width < TELA_ESTREITA && !!detalhe;
   const Seta = aberto ? ChevronUp : ChevronDown;
   // Sem abrir nem mover (o inspetor), as ações são poucas: o detalhe fica junto do título e elas se centralizam no bloco todo.
   const detalheAoLado = !!detalhe && !aoAlternar && !(aoMover && total > 1);
@@ -60,7 +62,8 @@ export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, det
   const estiloDaFaixa = faixa && [estilos.faixa, { backgroundColor: cores.superficie3, borderColor: cores.borda }];
   const linha = (
     <View style={[estilos.linha, (!detalhe || detalheAoLado) && estiloDaFaixa]}>
-      {alca}
+      {/* A alça entra no recuo da faixa: no celular o título já é estreito ao lado das ações. */}
+      {alca && !alcaEmbaixo ? <View style={faixa ? estilos.alcaNaFaixa : null}>{alca}</View> : null}
       {aoAlternar ? (
         <Pressable
           accessibilityRole="button"
@@ -85,12 +88,20 @@ export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, det
   );
   // O detalhe desce para a largura toda, abaixo do título e das ações: ao lado dos 4 botões, no celular, sobravam uns
   // 150 px e o subtotal se partia em várias linhas. Fora do botão de abrir, o leitor de tela também o alcança.
-  return detalhe && !detalheAoLado ? <View style={estiloDaFaixa}>{linha}<View style={estilos.detalhe}>{detalhe}</View></View> : linha;
+  return detalhe && !detalheAoLado ? <View style={estiloDaFaixa}>{linha}{alca && alcaEmbaixo
+    ? <View style={estilos.detalheComAlca}><View style={estilos.alcaNaFaixa}>{alca}</View><View style={estilos.detalheAoLadoDaAlca}>{detalhe}</View></View>
+    : <View style={estilos.detalhe}>{detalhe}</View>}</View> : linha;
 }
+
+/** Abaixo desta largura de janela a alça sai do lado do título (a mesma medida das opções da refeição). */
+const TELA_ESTREITA = 480;
 
 const estilos = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
   faixa: { borderBottomWidth: 1, borderTopLeftRadius: RAIO, borderTopRightRadius: RAIO, paddingLeft: espaco(2), paddingRight: espaco(1), paddingVertical: espaco(0.5) },
+  alcaNaFaixa: { marginLeft: -espaco(2) },
+  detalheComAlca: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingBottom: espaco(0.5) },
+  detalheAoLadoDaAlca: { flex: 1 },
   textos: { flex: 1, minHeight: ALVO_TOQUE, justifyContent: 'center', gap: 1 },
   titulo: { fontSize: 16, lineHeight: 22 },
   selo: { flexDirection: 'row', marginTop: 2 },
