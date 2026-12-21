@@ -8,6 +8,21 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Trocar alimento: estética](trocar-alimento-estetica-17-12.md) — cartão do candidato, topo fixo, cores da diferença e painel em uma coluna; grupos repetidos aguardam aprovação.
 - [TACO como biblioteca base](taco-biblioteca-base.md) — Fase 0 entregue, decisões de 17/12 tomadas; PR 1 (catálogo de leitura direta + Tr/NA) em andamento, depois medidas e troca.
 
+## Planejamento de 21/12/2026
+
+- [Vídeos 04 e 15 a 18 — registro de treino e acompanhamento](registro-e-acompanhamento-21-12.md) · Planejando. Carga extra, aparelhos, automações e importação, desafios e perfis de resistência.
+- [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
+- [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Planejando. Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
+- [Plano mestre de 21/12](plano-mestre-21-12.md) · Planejando. Ordem, dependências e pistas de todas as frentes abaixo, a reorganização do menu e as pendências sem plano (subconta Asaas, split sobre o líquido). Conferido contra a `origin/main` do app e da Central.
+- [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
+- [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
+- [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
+- [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
+- [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
+- [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
+- [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
+- [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
+
 ## Noite de 16/11
 
 Trabalho feito pelo Claude sozinho, na madrugada de 16/11/2026, a pedido do Gustavo. **Nada foi enviado: só commits locais na `main`.** Base: `61dc3a5a` (o push do lote anterior, feito às 01:02 com ordem do Gustavo; run 43801657938).
