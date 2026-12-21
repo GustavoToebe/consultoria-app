@@ -1,6 +1,6 @@
 # Carregamento e abertura do Overtraining
 
-Situação: Parado para retomada (hand-off abaixo) · Onde: branch `front/carregamento-abertura` · Atualizado: 21/12/2026
+Situação: Em andamento (código pronto e verificado no local; e2e e aparelho pela CI e pelo Gustavo) · Onde: branch `front/carregamento-abertura` · Atualizado: 21/12/2026
 
 ## Objetivo
 Uma abertura de ~1 s (5 variações, sorteadas sem repetir a anterior) que começa idêntica à abertura nativa do Android e
@@ -19,11 +19,11 @@ aluno, treinador e equipe, no PWA, no navegador do computador e no app Android. 
 | 6 | Gancho de teste: `localStorage['treinos:semAbertura'] = '1'` pula a animação (os e2e antigos não ganham 1 s por abertura) | `medidas.ts`, `playwright.config.ts` | Claude |
 
 ## Passos
-- [x] 1. Contrato de medidas, cores, tempos e regras puras (`app/src/abertura/medidas.ts` + `medidas.test.ts`, 17/17 verdes) — commit/run: nenhum commit ainda
-- [~] 2. Telas RN (`AberturaDoApp`, `CenaDaAbertura`, `Fundo`, `Marca`, `TelaDeCarregamento`, `animacoes`, `armazenamento`, `ganchos`, `coresQueFaltam` e testes) — escritas por agente interrompido, NÃO revisadas, tsc/jest nunca rodaram até o fim
-- [~] 3. `public/index.html` (26,6 KB) + `public/abertura-inicial.js` (7 KB) — escritos por agente interrompido, NÃO revisados nem abertos no navegador
-- [~] 4. `src/app/_layout.tsx` (abertura só a frio; splash nativa escondida no 1º quadro; `window.__abertura.pronto()` na web) — feito por mim, não rodado
-- [ ] 5. Spec e2e `app/e2e/abertura-e-carregamento.spec.ts` e medição de tempo — não escrito
+- [x] 1. Contrato de medidas, cores, tempos e regras puras (`app/src/abertura/medidas.ts` + `medidas.test.ts`; as cores do `coresQueFaltam.ts` entraram no `COR` e o arquivo saiu; teste novo de paridade das regras `@media` do `index.html` com `blocosDeCanto`) — feito no commit 726dff047 (rascunhos em 922185b2a); run da CI: pendente
+- [x] 2. Telas RN (`AberturaDoApp`, `CenaDaAbertura`, `Fundo`, `Marca`, `TelaDeCarregamento`, `animacoes`, `armazenamento`, `ganchos` e testes) revisadas; "Sem conexão." no celular pelo NetInfo dentro da `AberturaDoApp` — feito no commit 726dff047 (rascunhos em 922185b2a); run da CI: pendente
+- [x] 3. `public/index.html` + `public/abertura-inicial.js` revisados contra o zip (keyframes iguais, só duração e atrasos na proporção e sem `infinite` nas aberturas; sem Google Fonts; sem JS inline); com `treinos:semAbertura` a camada sai sem o fade — feito no commit 726dff047 (rascunhos em 922185b2a); run da CI: pendente
+- [x] 4. `src/app/_layout.tsx`: sem fundo fixo por trás do app; sem o `abertura-inicial.js` a camada é tirada na mão — feito no commit 726dff047 (rascunhos em 922185b2a); run da CI: pendente
+- [x] 5. Spec e2e `app/e2e/abertura-e-carregamento.spec.ts` (390 e 1280; sem JS, sorteio, tempo, app lento, sem conexão, movimento reduzido, blocos em 7 larguras + janela baixa; o tempo da abertura vai nas anotações do relatório do Playwright) — escrito no commit 726dff047 (rascunhos em 922185b2a), NÃO rodado no local (regra do briefing); run da CI: pendente
 
 ## Fora do escopo
 - Mudar o PNG da abertura nativa (exige APK novo e fingerprint novo do `expo-updates`).
@@ -67,5 +67,7 @@ precisa dizer o que foi copiado igual e o que mudou, e por quê.
 
 ### Para o Gustavo (decisões e limites)
 - Splash nativa do Android NÃO foi alterada: o PNG atual (`app/assets/images/splash-icon.png`, `imageWidth: 200`) dá ~112×29 com espaço ~20, não 126×24 com 17. A sobreposição JS usa 126×24/17, então pode haver um pulinho no APK atual até o PNG ser regenerado. Trocar o PNG exige APK novo e muda o fingerprint do `expo-updates` (decisão e build dele).
+- A abertura e o carregamento são sempre escuros (a prévia não tem versão clara); no fim, o fade entrega a tela no tema da pessoa. Pedir versão clara é decisão dele.
+- Na web a camada aparece em toda carga de página, inclusive nas públicas (inscrição, vitrine, convite). Se ele quiser só nas áreas logadas, é um ajuste no `abertura-inicial.js`.
 - Não dá para verificar sem aparelho: escala do ícone na splash do Android 12+, altura da janela edge-to-edge, ausência de quadro branco no Android e no PWA instalado.
 - Sessão paralela "Execução dos planos de 21/12" mexe em `main` e roda e2e: não atrapalhar; `docs/planos/README.md` é ponto de conflito.
