@@ -46,8 +46,11 @@ export function linkParaFalarComOTreinador(whatsappDaConsultoria: string | null 
   return linkDoWhatsApp(whatsappDaConsultoria, mensagem?.trim());
 }
 
-/** Texto pronto do "Falar com meu treinador" da tela de acesso pausado (exato, pedido do Gustavo em 30/11). */
-export const MENSAGEM_DO_ACESSO_PAUSADO = 'Oi, meu acesso está pausado por atraso e quero regularizar';
+/**
+ * Texto pronto do "Falar com meu treinador" da tela de acesso pausado sem o mês (pedido do Gustavo em 21/12); com as vencidas,
+ * `dominio/acessoPausado.mensagemDoAcessoPausado` acrescenta "a cobrança de 09/2026".
+ */
+export const MENSAGEM_DO_ACESSO_PAUSADO = 'Oi! Meu acesso está pausado e quero regularizar.';
 
 /** Endereço simples, sem nada que mude o `mailto:` (`?`, `&`, `#`, espaço, vírgula para outro destinatário). */
 const ENDERECO_SIMPLES = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
@@ -63,8 +66,9 @@ export type ContatoDoAcessoPausado =
 export function contatoDoAcessoPausado(
   whatsappDaConsultoria: string | null | undefined,
   emailDaConsultoria: string | null | undefined,
+  mensagem: string = MENSAGEM_DO_ACESSO_PAUSADO,
 ): ContatoDoAcessoPausado | null {
-  const whatsapp = linkParaFalarComOTreinador(whatsappDaConsultoria, MENSAGEM_DO_ACESSO_PAUSADO);
+  const whatsapp = linkParaFalarComOTreinador(whatsappDaConsultoria, mensagem);
   if (whatsapp) return { tipo: 'whatsapp', link: whatsapp };
   const email = emailDaConsultoria?.trim();
   return email && ENDERECO_SIMPLES.test(email) ? { tipo: 'email', email, link: `mailto:${email}` } : null;

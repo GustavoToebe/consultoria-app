@@ -144,6 +144,8 @@ interface Props {
   aoEscolherAlimento: (opcao: number) => void;
   /** "Trocar alimento" de um item da biblioteca (C56): abre a escolha para o item `uid`. */
   aoTrocarAlimento?: (uid: string) => void;
+  /** Alça de arrastar (`ui/ArrasteDaLista`) no começo do cabeçalho, no cartão empilhado. */
+  alca?: ReactNode;
   /** Na coluna do editor (duas colunas): o cartão estica até a base da linha, como o "Total do dia" ao lado. */
   preencher?: boolean;
 }
@@ -351,6 +353,7 @@ export function CartaoRefeicao(p: Props) {
       cabecalho={
         <CabecalhoDoItem
           faixa
+          alca={p.alca}
           // A posição por extenso só no inspetor: empilhadas, a ordem já está à vista.
           contexto={p.aoAbrir ? undefined : `Refeição ${p.posicao + 1} de ${p.total}`}
           titulo={titulo}

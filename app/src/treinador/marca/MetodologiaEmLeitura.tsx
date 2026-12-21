@@ -4,7 +4,6 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Configuracao } from '../../api/tipos';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { chipsDoTipo, explicacaoSemONome, REGRAS_DE_PROGRESSAO, tamanhoDaCombinacao, textoDoRodape, type ParteDoChip } from '../../dominio/leituraDaMetodologia';
 import { NOME_FIXO_DA_COMBINACAO, NOME_FIXO_DA_TECNICA, rotuloDoPapel, tipoTrabalho } from '../../dominio/metodologia';
 import { useTema } from '../../tema/TemaProvider';
@@ -12,6 +11,7 @@ import { espaco, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Cartao } from '../../ui/Cartao';
 import { Texto } from '../../ui/Texto';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 import { ColunasDaMetodologia, GeralEmColunas } from './ColunasDaMetodologia';
 
 /**
@@ -29,7 +29,7 @@ const ICONE_DO_CHIP: Record<ParteDoChip, LucideIcon> = { repeticoes: Repeat, car
  * largura do item, sem o nome repetido no começo (`explicacaoSemONome`, só na exibição).
  */
 export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partial<Configuracao> | null }) {
-  const { identificacao } = useTema();
+  const { doTipo: corDoTipo } = useCorDosTipos();
   // Só o que veio salvo: o que falta fica "—" ou vazio, nunca a metodologia padrão no lugar.
   const tipos = c?.tipos ?? [];
   const tecnicas = c?.tecnicas ?? [];
@@ -52,10 +52,9 @@ export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partia
         tipos: <Lista titulo={`Tipos de série · ${tipos.length}`} descricao="Para que cada série serve." vazio="Nenhum tipo de série.">
           {tipos.map((t) => {
             const nome = t.nome.trim() || t.codigo;
-            const chave = corDoTipoDeSerie(t.codigo, t.papel);
             return <Item key={t.codigo} titulo={nome} apoio={rotuloDoPapel(t.papel)} explicacao={explicacaoSemONome(t.explicacao, nome, t.codigo)}
               chips={chipsDoTipo(t, ws).map((p) => ({ texto: p.texto, Icone: ICONE_DO_CHIP[p.parte] }))} rotuloDosChips={`Prescrição padrão de ${nome}`}
-              style={barraDoTipo(chave ? identificacao?.[chave]?.cor ?? null : null)} />;
+              style={barraDoTipo(corDoTipo(t.codigo, t.papel, t.cor)?.cor ?? null)} />;
           })}
         </Lista>,
         tecnicas: <Lista titulo={`Técnicas · ${tecnicas.length}`} descricao="O que o aluno lê em cada técnica." vazio="Nenhuma técnica. As séries ficam só com 'Nenhuma'.">

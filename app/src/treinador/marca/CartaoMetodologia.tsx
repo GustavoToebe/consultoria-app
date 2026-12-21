@@ -24,11 +24,11 @@ import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { TEXTO_SEQUENCIA_CLUSTER } from '../../dominio/exemplosDePrescricao';
 import { CamposDaTecnica, ErroDoCampo } from '../treino/CamposDaPrescricao';
 import { subProblemas } from '../treino/opcoesDoEditor';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 import { CartaoDoTipo } from './CartaoDoTipo';
 import { ColunasDaMetodologia, colunasDasListas, GeralEmColunas, VAO_DAS_LISTAS } from './ColunasDaMetodologia';
 import { ItemDaMetodologia } from './ItemDaMetodologia';
@@ -81,6 +81,7 @@ type Lista = keyof typeof SOBRE_AS_LISTAS;
  */
 export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = [] }: { configuracao: MetodologiaEmEdicao; aoMudar: (c: MetodologiaEmEdicao) => void; codigosSalvos?: readonly string[] }) {
   const { cores } = useTema();
+  const { doTipo: corDoTipo } = useCorDosTipos();
   const { rolarAte } = useRolagem();
   const { largura, aoMedir } = useFaixaDeLargura();
   // Tipos, técnicas e combinações nascem fechados (um só item nasce aberto); o tipo novo e o apontado em "Ir para" abrem.
@@ -116,7 +117,7 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
     nome: t.nome,
     detalhe: `${papelDoTipo(t)} · ${primeiraLinha(t.explicacao)}`,
     presente: c.tipos.some((x) => x.codigo === t.codigo),
-    cor: corDoTipoDeSerie(t.codigo, t.papel),
+    cor: corDoTipo(t.codigo, t.papel, t.cor)?.cor ?? null,
   }));
   const itensDeTecnica: ItemDoCatalogo[] = CATALOGO_DE_TECNICAS.map((t) => ({
     id: t.tipo,

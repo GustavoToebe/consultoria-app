@@ -17,7 +17,20 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(EmailDeTeste.class)
 public abstract class AbstractIntegrationTest {
 
-    static final PostgreSQLContainer POSTGRES = PostgresDeTeste.iniciar("treinos_test", "treinos_test", "treinos_test");
+    // Banco só de teste: sem durabilidade (fsync, commit síncrono e full_page_writes desligados) e dados em memória
+    // (tmpfs), o que deixa a suíte bem mais rápida. A imagem segue a mesma do PostgresDeTeste.
+    static final PostgreSQLContainer POSTGRES = iniciarPostgres();
+
+    private static PostgreSQLContainer iniciarPostgres() {
+        PostgreSQLContainer postgres = new PostgreSQLContainer(PostgresDeTeste.imagem())
+                .withDatabaseName("treinos_test")
+                .withUsername("treinos_test")
+                .withPassword("treinos_test")
+                .withCommand("postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off")
+                .withTmpFs(java.util.Map.of("/var/lib/postgresql", "rw"));
+        postgres.start();
+        return postgres;
+    }
 
     @DynamicPropertySource
     static void datasourceProperties(DynamicPropertyRegistry registry) {

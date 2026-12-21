@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTema } from '../tema/TemaProvider';
-import { espaco, type ChaveDeIdentificacao } from '../tema/tokens';
+import type { CorDoTipoDeSerie } from '../dominio/coresDeSerie';
+import { espaco } from '../tema/tokens';
 import { CamadaDaSerie, fundoDaSerie, useCorDaSerie, usePinturaDaSerie } from '../ui/CamadaDaSerie';
 import { LARGURA_DA_FAIXA_DA_SERIE } from '../ui/pinturaDaSerie';
 
@@ -20,7 +21,7 @@ export const RAIO_DO_CARTAO_ABERTO = 14;
  */
 export function CartaoDaSerie({ testID, corDoTipo, feita, ativa, editando = false, compacto = false, rodape, children }: {
   testID: string;
-  corDoTipo: ChaveDeIdentificacao | null;
+  corDoTipo: CorDoTipoDeSerie | null;
   feita: boolean;
   ativa: boolean;
   editando?: boolean;

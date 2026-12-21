@@ -1,6 +1,7 @@
 import { BookPlus } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import type { Configuracao } from '../../api/tipos';
 import { nomesCurtosDosTipos, type ResumoDaSessaoPorContagem } from '../../dominio/inspetorDoTreino';
 import { textoDosPontos, type PontoParaRevisar } from '../../dominio/pontosParaRevisar';
 import { SEM_GRUPO, type CardioDoResumo } from '../../dominio/volumeDoTreino';
@@ -39,6 +40,8 @@ interface Props {
    * abre a `FolhaAdicionarNaBiblioteca`. Quem chama só passa com permissão, escrita liberada e algum exercício fora dela.
    */
   aoAdicionarNaBiblioteca?: () => void;
+  /** A metodologia do plano: a cor que o treinador deu a cada tipo (`TipoDeSerie.cor`) nos ladrilhos de "Séries por tipo". */
+  config?: Configuracao | null;
 }
 
 /**
@@ -48,10 +51,10 @@ interface Props {
  * barras. Só contagens de `resumoDaSessaoPorContagem`: nada de meta, média, percentual ou cor de bom/ruim (a barra é da
  * cor de identificação, não de situação); lista vazia é "—". Sessão sem exercício não mostra nada.
  */
-export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho, aoAdicionarNaBiblioteca }: Props) {
-  const { cores } = useTema();
+export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, semTipos, semTrabalho, aoAdicionarNaBiblioteca, config }: Props) {
+  const { cores, preferencias } = useTema();
   if (resumo.exercicios === 0) return null;
-  const detalhe = <Detalhe resumo={resumo} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} aoAdicionar={aoAdicionarNaBiblioteca} />;
+  const detalhe = <Detalhe resumo={resumo} config={config} coluna={!compacto} semTipos={semTipos} semTrabalho={semTrabalho} aoAdicionar={aoAdicionarNaBiblioteca} />;
   const curtos = nomesCurtosDosTipos(resumo.porTipo.map((t) => t.nome || t.codigo));
   const resumoRecolhido = semTipos
     ? resumo.porGrupoMuscular.map((g) => `${g.seriesDeTrabalho} ${g.grupo}`).join(', ')
@@ -60,7 +63,7 @@ export function ResumoDaSessao({ resumo, pontos = [], aoAbrirPonto, compacto, se
     <View style={estilos.resumo}>
       {/* Na faixa compacta os totais já estão no cabeçalho da sessão (`CartaoSessao`). Na coluna, uma faixa de colunas iguais
           (12/12: os selos quebravam o "de trabalho" sozinho na linha de baixo). */}
-      {compacto ? null : <LinhaDeContagens forma="colunas" rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho)} />}
+      {compacto ? null : <LinhaDeContagens forma="colunas" rotulo="Totais no resumo da sessão" contagens={contagensDaSessao(resumo, semTrabalho, config, preferencias)} />}
       {pontos.length ? <PontosParaRevisar pontos={pontos} aoAbrir={aoAbrirPonto} /> : null}
       {compacto ? (
         <SecaoRecolhivel titulo={semTipos ? 'Séries por grupo' : 'Séries por tipo e por grupo'} nivel={4} resumo={resumoRecolhido || undefined}>
@@ -94,8 +97,8 @@ function PontosParaRevisar({ pontos, aoAbrir }: { pontos: readonly PontoParaRevi
   );
 }
 
-function Detalhe({ resumo, coluna, semTipos, semTrabalho, aoAdicionar: aoAdicionarSemGrupo }: {
-  resumo: ResumoDaSessaoPorContagem; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean; aoAdicionar?: () => void;
+function Detalhe({ resumo, config, coluna, semTipos, semTrabalho, aoAdicionar: aoAdicionarSemGrupo }: {
+  resumo: ResumoDaSessaoPorContagem; config?: Configuracao | null; coluna: boolean; semTipos?: boolean; semTrabalho?: boolean; aoAdicionar?: () => void;
 }) {
   const { cores } = useTema();
   const aoAdicionar = resumo.porGrupoMuscular.some((g) => g.grupo === SEM_GRUPO) ? aoAdicionarSemGrupo : undefined;
@@ -103,7 +106,7 @@ function Detalhe({ resumo, coluna, semTipos, semTrabalho, aoAdicionar: aoAdicion
     <View style={[estilos.bloco, coluna ? estilos.blocoEmColuna : null, { borderTopColor: cores.divisor }]}>
       {semTipos ? null : <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
         <Texto variante="rotulo" cor="suave">Séries por tipo</Texto>
-        <SeriesPorTipo porTipo={resumo.porTipo} coluna={coluna} />
+        <SeriesPorTipo porTipo={resumo.porTipo} config={config} coluna={coluna} />
       </View>}
       <View style={[estilos.parte, coluna ? estilos.parteEmColuna : null]}>
         <View style={[estilos.tituloDaParte, aoAdicionar ? estilos.comBotao : null]}>

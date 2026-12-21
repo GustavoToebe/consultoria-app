@@ -14,15 +14,20 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Reformulação e Simplificação do Fluxo Comercial da Central](reformulacao-fluxo-central.md) · Planejando. Fim da colisão `Em teste` × WhatsApp ("Ativar assinatura" em 1 clique sem duplicar cliente), correção do bug `R16`, motor único de troca de plano + Anual com `USO_MENSAL` de alunos, Ficha 360° da Consultoria e menu lateral enxuto na Central.
 - [Assistente Operacional de IA ("Seu agente, moldado por você")](assistente-operacional-ia.md) · Planejando. Chat embutido para a equipe (**Over**) com Haiku 5.5 (`high`), ferramentas cirúrgicas em rascunho, identidade/memória customizáveis por consultoria, controle em Créditos (sem "tokens") integrado a Assinatura e faturas + Central e porta futura para MCP.
 - [Plano mestre de 21/12](plano-mestre-21-12.md) · Planejando. Ordem, dependências e pistas de todas as frentes abaixo, a reorganização do menu e as pendências sem plano (subconta Asaas, split sobre o líquido). Conferido contra a `origin/main` do app e da Central.
+- [Acesso pausado do aluno: ajustes](acesso-pausado-do-aluno-21-12.md) · Em andamento. Total para liberar, ação principal pela forma de pagamento (link ou WhatsApp), Vencidas e Próximas, verificação com mensagem por meio; sem mudança na API.
 - [Academia do aluno e cargas possíveis](academia-e-cargas-possiveis-21-12.md) · Planejando. Anilhas, pilhas e halteres que o aluno tem; sugestão de carga só com o que dá para montar.
 - [Ajustes e acabamento da lista de 21/12](ajustes-e-acabamento-21-12.md) · Planejando. Busca sem acento (alunos, cobranças, lançamentos), rodapé dos modais, importação, foto de perfil, auditoria.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
+- [Água: meta definida pelo treinador, sem dieta](agua-meta-do-treinador-21-12.md) · Planejando.
+- [App do aluno: tela Acesso pausado](acesso-pausado-do-aluno-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
+- [Notas para ver (painel do treinador)](notas-para-ver-21-12.md) · Planejando. Ordem por data, nota inteira, dor primeiro, agrupar por aluno, marcar como vista para a equipe.
+- [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
 
 ## Noite de 16/11
 
@@ -119,6 +124,7 @@ Base: `e6537dc3` (95 commits locais esperando o push). Um push só, no fim, com 
 
 | Frente | Arquivo | Onde | Situação | Atualizado |
 | --- | --- | --- | --- | --- |
+| Arrastar o que faltava: sessões do treino (pedido do Saraiva), seções da mobilidade, variações da dieta e refeições no editor empilhado (21/12) | [arrastar-sessoes-do-treino.md](arrastar-sessoes-do-treino.md) | branch `claude/fervent-carson-w2fhii` | Concluída (PR) | 21/12/2026 |
 | Planos comerciais: lista em tabela (equivalente mensal, inscrição, link, ⋯) e modal Novo/Editar em duas colunas com a prévia da inscrição (pedido do Gustavo, 15/12) | [planos-comerciais-redesenho-15-12.md](planos-comerciais-redesenho-15-12.md) | main (PR) | Concluída | 15/12/2026 |
 | Importação assistida (15/12): a situação do aluno é lida do documento e a palavra desconhecida vira dúvida (Ativo · Inativo), sem padrão silencioso | [importacao-assistida-situacao-15-12.md](importacao-assistida-situacao-15-12.md) | branch `fix/assistida-situacao-duvida` | Concluído (PR #335, merge d6d12d44, deploy 49542834450) | 15/12/2026 |
 | Planilha completa (15/12): situação não reconhecida vira dúvida por palavra (Ativo · Inativo), sem padrão silencioso | [importacao-situacao-em-duvida-15-12.md](importacao-situacao-em-duvida-15-12.md) | PR #319 | Concluída | 15/12/2026 |

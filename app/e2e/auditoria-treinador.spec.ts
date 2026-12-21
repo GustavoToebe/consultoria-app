@@ -19,7 +19,7 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 const NOMES = ['Ana Fictícia', 'Bruno Exemplo', 'Carla Teste', 'Sistema'];
 const PERFIS = ['Administrador', 'Treinador', 'Estagiário'];
-type Molde = Pick<EventoAuditoria, 'acao' | 'entidade' | 'objetoNome' | 'origem'>;
+type Molde = Pick<EventoAuditoria, 'acao' | 'entidade' | 'objetoNome' | 'origem' | 'camposAlterados'>;
 const MOLDES: Molde[] = [
   { acao: 'LOGIN_SUCESSO', entidade: 'USUARIO', objetoNome: null, origem: 'App Android' },
   { acao: 'ALUNO_CRIADO', entidade: 'ALUNO', objetoNome: 'Vitor Exemplo Santos', origem: 'Web' },
@@ -29,7 +29,7 @@ const MOLDES: Molde[] = [
   { acao: 'LOGIN_SUCESSO', entidade: 'USUARIO', objetoNome: null, origem: 'Web' },
   { acao: 'PERFIL_ALTERADO', entidade: 'PERFIL', objetoNome: 'Estagiário', origem: 'Web' },
   { acao: 'MARCA_ALTERADA', entidade: 'CONSULTORIA', objetoNome: null, origem: 'Web' },
-  { acao: 'ALUNO_ALTERADO', entidade: 'ALUNO', objetoNome: null, origem: 'App iOS' },
+  { acao: 'ALUNO_ALTERADO', entidade: 'ALUNO', objetoNome: null, origem: 'App iOS', camposAlterados: ['Telefone', 'Data de nascimento'] },
   { acao: 'USUARIO_CONVIDADO', entidade: 'USUARIO', objetoNome: 'Diego Modelo', origem: 'Web' },
 ];
 // O primeiro às 11:00 de Brasília de hoje e um a cada 47 minutos para trás: 252 eventos em uns oito dias.
@@ -44,7 +44,9 @@ const TODOS: EventoAuditoria[] = Array.from({ length: 252 }, (_, i) => {
   };
 });
 
-/** `GET /auditoria` paginado de 50 e filtrado por `acao` repetida, como a API. */
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** `GET /auditoria` paginado de 50, filtrado por `acao` repetida e pela `busca` (sem caixa nem acento, contém), como a API. */
 function auditoria(eventos: EventoAuditoria[], pedidos: PedidoFalso[]) {
   return (p: PedidoFalso, route: Route) => {
     pedidos.push(p);
@@ -52,7 +54,9 @@ function auditoria(eventos: EventoAuditoria[], pedidos: PedidoFalso[]) {
     const exceto = p.busca.getAll('acaoExceto');
     // Os tetos da API: `acao` até 100, `acaoExceto` até 50 (acima, 400).
     if (acoes.length > 100 || exceto.length > 50) return json(route, erroApi(400, 'Escolha menos valores.', 'FILTRO_INVALIDO').corpo, 400);
-    const filtrados = eventos.filter((e) => (!acoes.length || acoes.includes(e.acao)) && !exceto.includes(e.acao));
+    const busca = semAcento(p.busca.get('busca') ?? '');
+    const achou = (e: EventoAuditoria) => !busca || [e.resumo, e.objetoNome, e.nomeUsuario, e.origem].some((t) => !!t && semAcento(t).includes(busca));
+    const filtrados = eventos.filter((e) => (!acoes.length || acoes.includes(e.acao)) && !exceto.includes(e.acao) && achou(e));
     const pagina = Number(p.busca.get('pagina') ?? 0);
     return json(route, { itens: filtrados.slice(pagina * 50, pagina * 50 + 50), total: filtrados.length, pagina });
   };
@@ -253,11 +257,16 @@ test('1920 px: barra de filtros numa linha só, alinhada à esquerda, com a cont
   // 252 eventos, um "Aluno cadastrado" a cada dez a partir do segundo.
   const n = contagem(page, 26);
   await expect(n).toBeVisible();
-  const [s, f, l, c] = await Promise.all([segmento, filtros, limpar, n].map(async (x) => (await x.boundingBox())!));
-  // Uma linha só, na ordem atalhos → Filtros → Limpar → contagem, e nada encostado na borda direita.
+  const busca = page.getByRole('searchbox', { name: 'Buscar evento' });
+  const [s, b0, f, l, c] = await Promise.all([segmento, busca, filtros, limpar, n].map(async (x) => (await x.boundingBox())!));
+  // Uma linha só, na ordem atalhos → busca → Filtros → Limpar → contagem, e nada encostado na borda direita.
   for (const b of [f, l, c]) expect(Math.abs((b.y + b.height / 2) - (s.y + s.height / 2))).toBeLessThanOrEqual(4);
-  expect(f.x).toBeGreaterThan(s.x + s.width);
-  expect(f.x - (s.x + s.width)).toBeLessThanOrEqual(24);
+  // O campo tem o rótulo em cima: a caixa dele fica na mesma linha, com a base alinhada aos chips.
+  expect(Math.abs((b0.y + b0.height / 2) - (s.y + s.height / 2))).toBeLessThanOrEqual(24);
+  expect(b0.x).toBeGreaterThan(s.x + s.width);
+  expect(b0.x - (s.x + s.width)).toBeLessThanOrEqual(24);
+  expect(f.x).toBeGreaterThan(b0.x + b0.width);
+  expect(f.x - (b0.x + b0.width)).toBeLessThanOrEqual(24);
   expect(l.x).toBeGreaterThan(f.x + f.width);
   expect(c.x).toBeGreaterThan(l.x + l.width);
   expect(c.x - (l.x + l.width)).toBeLessThanOrEqual(24);
@@ -333,8 +342,82 @@ test('erro da API e lista vazia', async ({ page }) => {
   await capturar(page, '1920-escuro-erro');
   falhar = false;
   await page.getByRole('button', { name: 'Tentar de novo' }).click();
-  await expect(page.getByText('Sem eventos neste filtro', { exact: true })).toBeVisible();
+  // Consultoria sem evento nenhum: o vazio inicial, "0 eventos" na barra, sem ação e sem indicador girando.
+  await expect(page.getByText('Nenhum evento ainda', { exact: true })).toBeVisible();
+  await expect(contagem(page, 0)).toBeVisible();
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
   await expect(painel(page)).toHaveCount(0);
   await capturar(page, '1920-escuro-vazio');
+  expect(errosDaPagina).toEqual([]);
+});
+
+/**
+ * Busca livre (21/12, A6): "Buscar evento" manda `busca` (aparada, 300 ms depois da última tecla) junto com os filtros, na
+ * primeira página, no "Carregar mais" e na contagem do painel. Sem resultado: "0 eventos neste filtro", o vazio diz o termo e
+ * oferece "Limpar busca", sem indicador girando. O detalhe mostra os campos alterados só pelo nome, e o bloco some sem eles.
+ */
+for (const [largura, altura, tema] of [[1920, 1080, 'ESCURO'], [390, 844, 'CLARO']] as const) {
+  test(`${largura} px, ${tema.toLowerCase()}: busca livre, vazio da busca e campos alterados no detalhe`, async ({ page }) => {
+    const { pedidos, errosDaPagina, naoTratadas } = await preparar(page, largura, altura, { tema });
+    const daLista = () => pedidos.filter((p) => p.caminho === '/auditoria');
+    await page.goto('/treinador/auditoria', { waitUntil: 'domcontentloaded' });
+    await expect(contagem(page, 252)).toBeVisible();
+    expect(daLista().at(-1)!.busca.has('busca')).toBe(false);
+
+    // "app ios" acha a origem "App iOS" (sem caixa): os eventos de "Aluno editado", um a cada dez.
+    const busca = page.getByRole('searchbox', { name: 'Buscar evento' });
+    await busca.fill('  app ios ');
+    await expect(contagem(page, 25)).toBeVisible();
+    expect(daLista().at(-1)!.busca.get('busca')).toBe('app ios');
+    await capturar(page, `${largura}-${tema.toLowerCase()}-busca`);
+
+    // O detalhe em blocos: o quê, quem, quando, origem e os campos alterados (só os nomes).
+    if (largura === 390) await page.getByRole('list', { name: 'Eventos da auditoria' }).getByRole('button').first().click();
+    else await linhas(page).first().click();
+    const detalhe = largura === 390 ? page.getByRole('dialog', { name: 'Detalhe do evento' }) : painel(page);
+    await expect(detalhe.getByText('O quê', { exact: true })).toBeVisible();
+    await expect(detalhe.getByRole('heading', { name: 'Aluno editado' })).toBeVisible();
+    await expect(detalhe.getByLabel('Origem: App iOS')).toBeVisible();
+    await expect(detalhe.getByLabel('Campos alterados: Telefone, Data de nascimento', { exact: true })).toBeVisible();
+    await expect(detalhe.getByText('Só o nome de cada campo: os valores não ficam guardados.')).toBeVisible();
+    await capturar(page, `${largura}-${tema.toLowerCase()}-campos-alterados`);
+    if (largura === 390) await page.keyboard.press('Escape');
+
+    // Busca sem resultado: o vazio diz o termo, a contagem diz 0 e nada gira.
+    await busca.fill('nada parecido');
+    await expect(page.getByText('Nenhum evento encontrado', { exact: true })).toBeVisible();
+    await expect(page.getByText('Nada com “nada parecido”. Confira a escrita ou limpe a busca.')).toBeVisible();
+    await expect(contagem(page, 0)).toBeVisible();
+    await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await capturar(page, `${largura}-${tema.toLowerCase()}-busca-vazia`);
+    await page.getByRole('button', { name: 'Limpar busca' }).click();
+    await expect(busca).toHaveValue('');
+    await expect(contagem(page, 252)).toBeVisible();
+    expect(daLista().at(-1)!.busca.has('busca')).toBe(false);
+
+    // Sem `camposAlterados`, o detalhe não tem o bloco.
+    if (largura === 390) await page.getByRole('list', { name: 'Eventos da auditoria' }).getByRole('button').first().click();
+    else await linhas(page).first().click();
+    await expect(detalhe.getByLabel(/^Origem:/)).toBeVisible();
+    await expect(detalhe.getByText('Campos alterados')).toHaveCount(0);
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(naoTratadas).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('busca vale também no "Carregar mais"', async ({ page }) => {
+  const { pedidos, errosDaPagina } = await preparar(page, 1920, 1080);
+  await page.goto('/treinador/auditoria', { waitUntil: 'domcontentloaded' });
+  await expect(linhas(page)).toHaveCount(50);
+  // "web" acha a origem de 8 em cada 10 moldes: 201 eventos, mais de uma página.
+  await page.getByRole('searchbox', { name: 'Buscar evento' }).fill('web');
+  await expect(contagem(page, 201)).toBeVisible();
+  await page.getByRole('button', { name: 'Carregar mais' }).click();
+  await expect(linhas(page)).toHaveCount(100);
+  const ultimo = pedidos.filter((p) => p.caminho === '/auditoria').at(-1)!.busca;
+  expect(ultimo.get('pagina')).toBe('1');
+  expect(ultimo.get('busca')).toBe('web');
   expect(errosDaPagina).toEqual([]);
 });
