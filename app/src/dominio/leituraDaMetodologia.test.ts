@@ -47,11 +47,19 @@ describe('explicacaoSemONome', () => {
     expect(explicacaoSemONome('Muscle Round: a série é dividida em blocos.', 'Muscle Round')).toBe('A série é dividida em blocos.');
     expect(explicacaoSemONome('Pré-exaustão: dois exercícios.', 'Pre-exaustao')).toBe('Dois exercícios.');
   });
-  it('mantém o rótulo que não é o nome (a sigla por extenso do padrão, um "Atenção:" do treinador)', () => {
+  it('com os nomes padrão, tira o rótulo que o texto padrão do sistema usa para o mesmo código', () => {
+    expect(explicacaoSemONome('Feeder set: série de reconhecimento.', 'FS', 'FEEDER')).toBe('Série de reconhecimento.');
+    expect(explicacaoSemONome('Working set: a série de trabalho.', 'WS', 'WORKING')).toBe('A série de trabalho.');
+    expect(explicacaoSemONome('Muscle Round: blocos.', 'Cluster', 'CLUSTER')).toBe('Blocos.');
+    for (const t of [...CONFIGURACAO_PADRAO.tipos.map((x) => [x.explicacao, x.nome, x.codigo]), ...CONFIGURACAO_PADRAO.tecnicas.map((x) => [x.explicacao, x.nome, x.tipo])]) {
+      expect(explicacaoSemONome(t[0], t[1], t[2])).not.toMatch(/^(Feeder set|Working set|Muscle Round):/);
+    }
+  });
+  it('mantém outro rótulo (um "Atenção:" do treinador, o rótulo do padrão em outro item, sem código)', () => {
     expect(explicacaoSemONome('Feeder set: série de reconhecimento.', 'FS')).toBe('Feeder set: série de reconhecimento.');
-    expect(explicacaoSemONome('Muscle Round: blocos.', 'Cluster')).toBe('Muscle Round: blocos.');
-    expect(explicacaoSemONome('Atenção: só com parceiro.', 'Forced reps')).toBe('Atenção: só com parceiro.');
-    expect(explicacaoSemONome('Máquinas: 5% a 10%.', '')).toBe('Máquinas: 5% a 10%.');
+    expect(explicacaoSemONome('Muscle Round: blocos.', 'Rest pause', 'REST_PAUSE')).toBe('Muscle Round: blocos.');
+    expect(explicacaoSemONome('Atenção: só com parceiro.', 'Forced reps', 'FORCED_REPS')).toBe('Atenção: só com parceiro.');
+    expect(explicacaoSemONome('Máquinas: 5% a 10%.', '', 'TOP_SET')).toBe('Máquinas: 5% a 10%.');
   });
   it('sem explicação, vazio', () => {
     expect(explicacaoSemONome(null, 'FS')).toBe('');

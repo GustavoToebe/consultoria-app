@@ -1,11 +1,11 @@
-import { Dumbbell, Eye, Info, Library, Link2, ListPlus, Plus, Target, Trash2 } from 'lucide-react-native';
+import { Dumbbell, Eye, Info, Layers, Library, Link2, ListPlus, Plus, Target, Trash2 } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { CombinacaoDaMetodologia, Configuracao, PapelDaSerie, RegraDeProgressao, TecnicaDaMetodologia } from '../../api/tipos';
 import { CATALOGO_DE_COMBINACOES, CATALOGO_DE_TECNICAS, CATALOGO_DE_TIPOS, papelDoTipo, primeiraLinha } from '../../dominio/catalogoMetodologia';
 import { novoTipoDeSerie, problemasDaMetodologia, type MetodologiaEmEdicao, type TipoEmEdicao } from '../../dominio/edicaoMetodologia';
 import { mover, tecnicaVazia } from '../../dominio/editorTreino';
-import { explicacaoSemONome, REGRAS_DE_PROGRESSAO } from '../../dominio/leituraDaMetodologia';
+import { explicacaoSemONome, REGRAS_DE_PROGRESSAO, tamanhoDaCombinacao } from '../../dominio/leituraDaMetodologia';
 import { NOME_FIXO_DA_COMBINACAO, NOME_FIXO_DA_TECNICA, PAPEIS, tecnicaDescritiva } from '../../dominio/metodologia';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { FolhaDoCatalogo, type ItemDoCatalogo } from './FolhaDoCatalogo';
@@ -280,7 +280,7 @@ function CartaoDaTecnica({ tecnica: t, problemas: p, aberto, aoAlternar, aoMudar
   const nome = t.nome.trim() || NOME_FIXO_DA_TECNICA[t.tipo];
   const descritiva = tecnicaDescritiva(t.tipo);
   const cluster = t.tipo === 'CLUSTER';
-  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(t.explicacao, nome)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
+  return <ItemDaMetodologia titulo={nome} Icone={Dumbbell} resumo={resumoDaExplicacao(t.explicacao, nome, t.tipo)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
     acoes={[{ rotulo: 'Excluir técnica', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: aoRemover }]}>
       {cluster ? <Texto variante="pequeno">{TEXTO_SEQUENCIA_CLUSTER}</Texto> : null}
       <Campo rotulo="Nome exibido da técnica" valor={t.nome} aoMudar={(nome) => aoMudar({ ...t, nome })} maxLength={30} erro={p.nome} />
@@ -299,7 +299,7 @@ function CartaoDaCombinacao({ combinacao: k, problemas: p, aberto, aoAlternar, a
   combinacao: CombinacaoDaMetodologia; problemas: Record<string, string>; aberto: boolean; aoAlternar: () => void; aoMudar: (k: CombinacaoDaMetodologia) => void; aoRemover: () => void;
 }) {
   const nome = k.nome.trim() || NOME_FIXO_DA_COMBINACAO[k.tipo];
-  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(k.explicacao, nome)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
+  return <ItemDaMetodologia titulo={nome} Icone={Link2} selo={tamanhoDaCombinacao(k.tipo)} IconeDoSelo={Layers} resumo={resumoDaExplicacao(k.explicacao, nome, k.tipo)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
     acoes={[{ rotulo: 'Excluir combinação', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: aoRemover }]}>
       <Campo rotulo="Nome exibido da combinação" valor={k.nome} aoMudar={(nome) => aoMudar({ ...k, nome })} maxLength={30} erro={p.nome} />
       <Campo rotulo="Explicação para o aluno" valor={k.explicacao ?? ''} aoMudar={(explicacao) => aoMudar({ ...k, explicacao })} linhas={3} maxLength={LIMITE_EXPLICACAO}
@@ -308,8 +308,8 @@ function CartaoDaCombinacao({ combinacao: k, problemas: p, aberto, aoAlternar, a
 }
 
 /** O subtítulo do item: o começo do que o aluno lê, sem o nome repetido no começo (só na exibição); sem explicação, diz isso. */
-function resumoDaExplicacao(explicacao: string | null | undefined, nome: string): string {
-  return primeiraLinha(explicacaoSemONome(explicacao, nome)) || 'Sem explicação';
+function resumoDaExplicacao(explicacao: string | null | undefined, nome: string, codigo: string): string {
+  return primeiraLinha(explicacaoSemONome(explicacao, nome, codigo)) || 'Sem explicação';
 }
 
 const estilos = StyleSheet.create({

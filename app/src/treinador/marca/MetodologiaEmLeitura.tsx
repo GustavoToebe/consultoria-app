@@ -53,7 +53,7 @@ export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partia
           {tipos.map((t) => {
             const nome = t.nome.trim() || t.codigo;
             const chave = corDoTipoDeSerie(t.codigo, t.papel);
-            return <Item key={t.codigo} titulo={nome} apoio={rotuloDoPapel(t.papel)} explicacao={explicacaoSemONome(t.explicacao, nome)}
+            return <Item key={t.codigo} titulo={nome} apoio={rotuloDoPapel(t.papel)} explicacao={explicacaoSemONome(t.explicacao, nome, t.codigo)}
               chips={chipsDoTipo(t, ws).map((p) => ({ texto: p.texto, Icone: ICONE_DO_CHIP[p.parte] }))} rotuloDosChips={`Prescrição padrão de ${nome}`}
               style={barraDoTipo(chave ? identificacao?.[chave]?.cor ?? null : null)} />;
           })}
@@ -61,13 +61,13 @@ export function MetodologiaEmLeitura({ configuracao: c }: { configuracao: Partia
         tecnicas: <Lista titulo={`Técnicas · ${tecnicas.length}`} descricao="O que o aluno lê em cada técnica." vazio="Nenhuma técnica. As séries ficam só com 'Nenhuma'.">
           {tecnicas.map((t) => {
             const nome = t.nome.trim() || NOME_FIXO_DA_TECNICA[t.tipo] || t.tipo;
-            return <Item key={t.tipo} Icone={Dumbbell} titulo={nome} explicacao={explicacaoSemONome(t.explicacao, nome)} />;
+            return <Item key={t.tipo} Icone={Dumbbell} titulo={nome} explicacao={explicacaoSemONome(t.explicacao, nome, t.tipo)} />;
           })}
         </Lista>,
         combinacoes: <Lista titulo={`Combinações de exercícios · ${combinacoes.length}`} descricao="Como juntar exercícios na sessão." vazio="Nenhuma combinação.">
           {combinacoes.map((k) => {
             const nome = k.nome.trim() || NOME_FIXO_DA_COMBINACAO[k.tipo] || k.tipo;
-            return <Item key={k.tipo} Icone={Link2} titulo={nome} explicacao={explicacaoSemONome(k.explicacao, nome)}
+            return <Item key={k.tipo} Icone={Link2} titulo={nome} explicacao={explicacaoSemONome(k.explicacao, nome, k.tipo)}
               chips={[{ texto: tamanhoDaCombinacao(k.tipo), Icone: Layers }]} rotuloDosChips={`Tamanho de ${nome}`} />;
           })}
         </Lista>,

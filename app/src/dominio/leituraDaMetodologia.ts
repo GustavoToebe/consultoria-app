@@ -2,6 +2,7 @@ import type { Carga, Esforco, RegraDeProgressao, TecnicaDeGrupo } from '../api/t
 import { grupoEmSequencia, MINIMO_POR_GRUPO } from './combinacoes';
 import { numeroParaTela } from './formatos';
 import { faixaPreenchida, textoDaCargaPadrao, textoDoEsforcoPadrao } from './metodologia';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import { FAIXA_ACIMA_DA_ANTERIOR, textoDaFaixa } from './percentuais';
 
 /**
@@ -47,15 +48,23 @@ export function chipsDoTipo(t: PrescricaoPadrao, nomeDaWs: string | null | undef
 
 const comparavel = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('pt-BR');
 
+/** O rótulo curto que o texto padrão do sistema põe antes do ":" em cada item ("FEEDER" → "Feeder set", "CLUSTER" → "Muscle Round"). */
+const rotuloDoPadrao = (explicacao: string | null | undefined) => /^([^:.]{1,30}):/.exec(explicacao ?? '')?.[1].trim();
+const ROTULO_DO_PADRAO = new Map([...CONFIGURACAO_PADRAO.tipos.map((t) => [t.codigo, t.explicacao] as const),
+  ...CONFIGURACAO_PADRAO.tecnicas.map((t) => [t.tipo, t.explicacao] as const), ...(CONFIGURACAO_PADRAO.combinacoes ?? []).map((k) => [k.tipo, k.explicacao] as const)]
+  .flatMap(([codigo, explicacao]) => { const r = rotuloDoPadrao(explicacao); return r ? [[codigo, comparavel(r)] as const] : []; }));
+
 /**
- * A explicação sem o nome do item repetido no começo ("Feeder set: série de…" no tipo chamado "Feeder set" vira "Série
- * de…"). Só tira quando o rótulo antes do ":" é o próprio nome (sem diferença de caixa, acento e espaço): no padrão do
- * sistema o tipo se chama "FS" e o "Feeder set:" é a sigla por extenso, que fica. Só na exibição: o texto gravado não muda.
+ * A explicação sem o nome do item repetido no começo ("Feeder set: série de…" vira "Série de…"). Tira o rótulo antes do ":"
+ * quando ele é o próprio nome do item ou o rótulo que o texto padrão do sistema usa para o mesmo código ("Muscle Round:" no
+ * Cluster, "Feeder set:" no FS), sem diferença de caixa, acento e espaço; outro rótulo ("Atenção:") fica. Só na exibição: o
+ * texto gravado não muda.
  */
-export function explicacaoSemONome(explicacao: string | null | undefined, nome: string | null | undefined): string {
+export function explicacaoSemONome(explicacao: string | null | undefined, nome: string | null | undefined, codigo?: string | null): string {
   const texto = explicacao?.trim() ?? '';
   const rotulo = /^([^:\n]{1,60}):\s*/.exec(texto);
-  if (!rotulo || !nome?.trim() || comparavel(rotulo[1]) !== comparavel(nome)) return texto;
+  const igual = (r: string) => (!!nome?.trim() && r === comparavel(nome)) || (!!codigo && r === ROTULO_DO_PADRAO.get(codigo));
+  if (!rotulo || !igual(comparavel(rotulo[1]))) return texto;
   const resto = texto.slice(rotulo[0].length);
   return resto.charAt(0).toLocaleUpperCase('pt-BR') + resto.slice(1);
 }

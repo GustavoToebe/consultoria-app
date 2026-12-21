@@ -138,6 +138,17 @@ for (const largura of [390, 1280, 1366, 1920, 2560, 3440]) {
 }
 
 for (const largura of [390, 1280]) {
+  test(`leitura: com os nomes padrão (FS, WS, Cluster) o rótulo do texto padrão também sai (${largura}px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const api = await abrir(page, structuredClone(CONFIGURACAO_PADRAO));
+    await expect(page.getByText('Tipos de série · 5', { exact: true })).toBeVisible();
+    for (const prefixo of [/^Feeder set:/, /^Working set:/, /^Muscle Round:/]) await expect(page.getByText(prefixo)).toHaveCount(0);
+    await expect(page.getByText(/^Série de reconhecimento\. Aumente a carga/)).toBeVisible();
+    await expect(page.getByText(/^A série é dividida em blocos de repetições/)).toBeVisible();
+    expect(await page.getByRole('list', { name: 'Prescrição padrão de FS', exact: true }).getByRole('listitem').allInnerTexts()).toEqual(['3 a 5 reps', '85% da WS']);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+
   test(`leitura: modelo vazio mostra o vazio de cada lista e "—" no Geral (${largura}px)`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });
     const vazia = { ...metodologiaRenomeada(), tipos: [], tecnicas: [], combinacoes: [], instrucoesTreino: '' } as Configuracao;
