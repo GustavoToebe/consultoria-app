@@ -4,16 +4,25 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Configuracao, ConteudoTreino, Sessao } from '../../api/tipos';
 import {
-  descreverSeries, lerTreinoDeTexto, modoDeTrazer, textoDoResumo, type ExercicioDaBibliotecaParaTexto,
+  chaveDeNome, descreverSeries, lerTreinoDeTexto, modoDeTrazer, textoDoResumo, type ExercicioDaBibliotecaParaTexto,
 } from '../../dominio/importarTreinoDeTexto';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { Interruptor } from '../../ui/Campos';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { useDicionarioDoColar } from '../importacao/useDicionarioDoColar';
+import { FolhaBiblioteca } from './FolhaBiblioteca';
+
+/** O ÚNICO exercício da biblioteca com o nome ensinado (o que mudou de nome ou se repete não vira vínculo). */
+const exercicioUnicoPeloNome = (nome: string, biblioteca: readonly ExercicioDaBibliotecaParaTexto[]) => {
+  const iguais = biblioteca.filter((e) => chaveDeNome(e.nome) === chaveDeNome(nome));
+  return iguais.length === 1 ? iguais[0] : undefined;
+};
 
 /** Tamanho máximo do texto colado (um PDF de treino cabe com folga; acima disso é o arquivo errado). */
 export const LIMITE_DO_TEXTO_COLADO = 30000;
@@ -46,7 +55,10 @@ export function FolhaImportarDeTexto({
   aoTrazer: (sessoes: Sessao[]) => void;
 }) {
   const [texto, setTexto] = useState('');
-  const leitura = useMemo(() => lerTreinoDeTexto(texto, config, biblioteca), [texto, config, biblioteca]);
+  // O dicionário da consultoria (A1, 21/12): o termo que ela já ensinou liga sozinho; o "Corrigir" de um exercício sem vínculo ensina.
+  const dicionario = useDicionarioDoColar('EXERCICIO', chaveDeNome, biblioteca, exercicioUnicoPeloNome);
+  const [corrigindo, setCorrigindo] = useState<string | null>(null);
+  const leitura = useMemo(() => lerTreinoDeTexto(texto, config, biblioteca, dicionario.dicionario), [texto, config, biblioteca, dicionario.dicionario]);
   const sessoes = unica ? leitura.sessoes.slice(0, 1) : leitura.sessoes;
   const divisoes = unica ? leitura.divisoes.slice(0, 1) : leitura.divisoes;
   const sobraram = unica ? leitura.divisoes.length - divisoes.length : 0;
@@ -69,7 +81,7 @@ export function FolhaImportarDeTexto({
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo={rotulo} aoTocar={() => aoTrazer(sessoes)} desabilitado={!comExercicio} motivo={temTexto ? 'Nenhum exercício foi reconhecido neste texto.' : 'Cole o texto do treino primeiro.'} />
+          <Botao rotulo={rotulo} aoTocar={() => { aoTrazer(sessoes); dicionario.ensinarCorrecoes(); }} desabilitado={!comExercicio} motivo={temTexto ? 'Nenhum exercício foi reconhecido neste texto.' : 'Cole o texto do treino primeiro.'} />
         </>
       }>
       <ListaComIcones itens={[
@@ -116,16 +128,27 @@ export function FolhaImportarDeTexto({
               <View style={estilos.linha}>
                 <Texto style={estilos.nome}>{i.plano.nome}{i.grupoMuscular ? ` · ${i.grupoMuscular}` : ''}</Texto>
                 {i.vinculado ? null : <Selo texto="Sem vínculo" tipo="neutro" />}
+                {i.vinculado || biblioteca.length === 0 ? null : (
+                  <Botao rotulo="Corrigir" rotuloAcessivel={`Corrigir ${i.digitado}`} tipo="secundario" tamanho="pequeno" aoTocar={() => setCorrigindo(i.digitado)} />
+                )}
               </View>
               <Texto variante="suave">{descreverSeries(i.plano.series, config)}</Texto>
             </View>
           ))}
         </View>
       ))}
+      {dicionario.corrigiu && dicionario.podeEnsinar ? (
+        <Interruptor rotulo="Lembrar para as próximas vezes" valor={dicionario.lembrar} aoMudar={dicionario.setLembrar}
+          ajuda="A consultoria passa a reconhecer esses termos no Colar e na importação assistida." />
+      ) : null}
       {leitura.ignoradas.length ? (
         <View style={estilos.bloco}>
           <Texto variante="suave">Linhas que não viraram nada: {leitura.ignoradas.map((l) => `“${l}”`).join(', ')}.</Texto>
         </View>
+      ) : null}
+      {corrigindo !== null ? (
+        <FolhaBiblioteca visivel buscaInicial={corrigindo} aoFechar={() => setCorrigindo(null)}
+          aoEscolher={([escolhido]) => { if (escolhido && 'id' in escolhido) dicionario.corrigir(corrigindo, escolhido); setCorrigindo(null); }} />
       ) : null}
     </Folha>
   );
