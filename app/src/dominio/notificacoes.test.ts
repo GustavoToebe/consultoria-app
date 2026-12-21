@@ -1,8 +1,8 @@
 import type { ItemDoSino } from '../api/tipos';
 import type { Novidade } from '../novidades/leitura';
 import {
-  agruparPorDia, contagemParaTela, destinoValido, ehNovidade, haQuantoTempo, iconeDoTipo, itemDaNovidade, mesclarComNovidades,
-  rotuloDoContador, soNaoLidas, totalDoSino,
+  acaoDoToque, agruparPorDia, contagemParaTela, corpoSemImagens, destinoValido, ehNovidade, haQuantoTempo, iconeDoTipo, itemDaNovidade,
+  mesclarComNovidades, novidadesNaJanela, rotuloDoContador, soNaoLidas, totalDoSino,
 } from './notificacoes';
 
 // "Agora" fixo: 21/12/2026 15:00 em Brasília (18:00 UTC).
@@ -152,5 +152,27 @@ describe('novidades no sino', () => {
       new Set(),
     );
     expect(lista.map((i) => i.id)).toEqual(['aviso', 'novidade:outra-novidade', 'antigo']);
+  });
+});
+
+describe('painel do sino', () => {
+  it('com mais páginas por vir, só as novidades até o aviso mais antigo já carregado', () => {
+    const lista = [novidade({ id: 'nova', data: '2026-12-19' }), novidade({ id: 'velha', data: '2026-11-02' })];
+    expect(novidadesNaJanela(lista, '2026-12-10T12:00:00Z').map((n) => n.id)).toEqual(['nova']);
+    expect(novidadesNaJanela(lista, null).map((n) => n.id)).toEqual(['nova', 'velha']);
+    expect(novidadesNaJanela(lista, 'invalido').map((n) => n.id)).toEqual(['nova', 'velha']);
+  });
+
+  it('comunicado e novidade abrem a folha; aviso vai ao destino interno ou só marca', () => {
+    expect(acaoDoToque({ origem: 'COMUNICADO', destino: null })).toBe('folha');
+    expect(acaoDoToque({ origem: 'NOVIDADE', destino: '/treinador/agenda' })).toBe('folha');
+    expect(acaoDoToque({ origem: 'NOTIFICACAO', destino: '/treinador/atualizacoes' })).toBe('destino');
+    expect(acaoDoToque({ origem: 'NOTIFICACAO', destino: 'https://fora.exemplo' })).toBe('marcar');
+    expect(acaoDoToque({ origem: 'NOTIFICACAO', destino: null })).toBe('marcar');
+  });
+
+  it('tira as imagens do corpo sem sobrar "!" nem linhas vazias a mais', () => {
+    expect(corpoSemImagens('Antes\n\n![Foto](https://img.exemplo/a.png)\n\nDepois [link](https://exemplo.app)')).toBe('Antes\n\nDepois [link](https://exemplo.app)');
+    expect(corpoSemImagens('Sem imagem.')).toBe('Sem imagem.');
   });
 });

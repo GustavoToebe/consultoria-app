@@ -137,6 +137,29 @@ export function itemDaNovidade(n: Novidade, vistas: ReadonlySet<string>): ItemDo
 /** Um item do sino que veio das novidades do app (e não da API): marcar como lido usa `marcarNovidadesVistas`, não `/notificacoes`. */
 export const ehNovidade = (item: Pick<ItemDoSino, 'id'>): boolean => item.id.startsWith('novidade:');
 
+/**
+ * Com páginas da API ainda por carregar, só entram as novidades da janela já carregada (até o item mais antigo da API): sem
+ * isto as novidades antigas iriam para o fim e os avisos da próxima página entrariam no meio delas. `null` = tudo carregado.
+ */
+export function novidadesNaJanela(novidades: readonly Novidade[], maisAntigaCarregada: string | null): Novidade[] {
+  if (maisAntigaCarregada === null) return [...novidades];
+  const limite = Date.parse(maisAntigaCarregada);
+  if (Number.isNaN(limite)) return [...novidades];
+  return novidades.filter((n) => Date.parse(`${n.data}T12:00:00-03:00`) >= limite);
+}
+
+/** O que o toque no item faz: comunicado e novidade abrem a folha (corpo, Fechar e Marcar como lido); aviso vai ao destino. */
+export function acaoDoToque(item: Pick<ItemDoSino, 'origem' | 'destino'>): 'folha' | 'destino' | 'marcar' {
+  if (item.origem === 'COMUNICADO' || item.origem === 'NOVIDADE') return 'folha';
+  return destinoValido(item.destino) ? 'destino' : 'marcar';
+}
+
+/**
+ * O corpo do comunicado para o leitor de Markdown das novidades, que ainda não desenha imagem: `![texto](url)` sai inteiro
+ * (sem sobrar "!" nem virar link). shortcut: imagem fora do corpo; quando o leitor ganhar imagem (decisão 5 do plano), tirar.
+ */
+export const corpoSemImagens = (corpo: string): string => corpo.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+
 /** Junta os itens da API com as novidades (treinador), do mais novo ao mais antigo. Aluno passa lista vazia de novidades. */
 export function mesclarComNovidades(itens: readonly ItemDoSino[], novidades: readonly Novidade[], vistas: ReadonlySet<string>): ItemDoSino[] {
   return [...itens, ...novidades.map((n) => itemDaNovidade(n, vistas))].sort((a, b) => Date.parse(b.criadaEm) - Date.parse(a.criadaEm));

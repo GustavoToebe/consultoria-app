@@ -3346,11 +3346,15 @@ export const adiarNovidades = () =>
   });
 
 // ---- Sino (central de notificações): avisos do sistema e comunicados da Central, só os do usuário da sessão ----
-/** Mais novos primeiro; `limite` de 1 a 100 (padrão 30) e `antes` = `criadaEm` do último item da página anterior. */
-export const listarNotificacoes = (opcoes: { limite?: number; antes?: string } = {}) => {
+/**
+ * Mais novos primeiro (`criadaEm` e depois `id`, decrescentes); `limite` de 1 a 100 (padrão 30). A página seguinte manda o
+ * cursor do ÚLTIMO item da anterior: `antes` = `criadaEm` e `antesId` = `id` (sem `antes`, a API ignora o `antesId`).
+ */
+export const listarNotificacoes = (opcoes: { limite?: number; antes?: string; antesId?: string } = {}) => {
   const query = [
     opcoes.limite === undefined ? "" : `limite=${seg(opcoes.limite)}`,
     opcoes.antes === undefined ? "" : `antes=${seg(opcoes.antes)}`,
+    opcoes.antes === undefined || opcoes.antesId === undefined ? "" : `antesId=${seg(opcoes.antesId)}`,
   ].filter(Boolean);
   return requisicao<import("./tipos").ListaDoSino>(
     `/notificacoes${query.length ? `?${query.join("&")}` : ""}`,
