@@ -1,0 +1,314 @@
+package br.com.treinos.api.exames;
+
+import br.com.treinos.api.AbstractIntegrationTest;
+import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.web.Fuso;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Exames de sangue (V194): aluno e equipe enviam e veem, a conferência trava o valor, o isolamento por consultoria e as permissões.
+ * Só dados fictícios; as consultas diretas filtram pelo id do próprio teste.
+ */
+@AutoConfigureMockMvc
+class ExamesIntegrationTest extends AbstractIntegrationTest {
+
+    private static final byte[] PDF = "%PDF-1.7 laudo ficticio".getBytes(StandardCharsets.UTF_8);
+
+    @Autowired private MockMvc mvc;
+    @Autowired private JsonMapper json;
+    @Autowired private JdbcTemplate banco;
+
+    private ApiDeTeste api;
+    private JsonNode treinador;
+    private UUID alunoId;
+    private JsonNode aluno;
+
+    @BeforeEach
+    void preparar() throws Exception {
+        api = new ApiDeTeste(mvc, json);
+        treinador = api.novoTreinador();
+        alunoId = api.criarAluno(treinador, "Aluno Fictício Exames");
+        aluno = api.convidarEEntrar(treinador, alunoId);
+    }
+
+    // ---- apoio ----
+
+    private static Map<String, Object> marcador(String nome, String valor, String unidade, String faixa, boolean fora) {
+        return Map.of("nome", nome, "valor", valor, "unidade", unidade, "faixaDoLaudo", faixa, "foraDaFaixaNoLaudo", fora);
+    }
+
+    private static Map<String, Object> entrada(LocalDate data, String valorDaGlicose) {
+        return Map.of("dataColeta", data.toString(), "laboratorio", "Laboratório Fictício",
+                "marcadores", List.of(marcador("Glicose", valorDaGlicose, "mg/dL", "70 a 99", false),
+                        marcador("Colesterol total", "215", "mg/dL", "até 190", true)));
+    }
+
+    private String doAluno() {
+        return "/alunos/" + alunoId + "/exames";
+    }
+
+    private UUID exameDoAluno(String valor) throws Exception {
+        return UUID.fromString(api.post("/aluno/exames", aluno, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), valor), 201).path("id").asString());
+    }
+
+    private MvcResult enviarArquivo(String caminho, JsonNode login, byte[] bytes, int esperado) throws Exception {
+        return mvc.perform(multipart(HttpMethod.PUT, caminho)
+                        .file(new MockMultipartFile("arquivo", "qualquer-nome.pdf", "application/pdf", bytes))
+                        .header("X-Treinos-Cliente", "nativo")
+                        .header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private MvcResult baixar(String caminho, JsonNode login, int esperado) throws Exception {
+        return mvc.perform(get(caminho).header("X-Treinos-Cliente", "nativo").header(HttpHeaders.AUTHORIZATION, ApiDeTeste.bearer(login)))
+                .andExpect(status().is(esperado)).andReturn();
+    }
+
+    private JsonNode membroComPermissoes(Set<String> permissoes) throws Exception {
+        JsonNode perfil = api.post("/perfis", treinador, Map.of("nome", "Perfil exames " + UUID.randomUUID(), "permissoes", permissoes), 200);
+        JsonNode convite = api.post("/usuarios/convites", treinador, Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"),
+                "perfilId", perfil.path("id").asString()), 200);
+        return api.post("/publico/convites-equipe/aceitar", null, Map.of("codigo", convite.path("codigo").asString(), "senha", ApiDeTeste.SENHA), 200);
+    }
+
+    // ---- aluno e treinador ----
+
+    @Test
+    void treinadorCadastraJaConferidoEOHistoricoJuntaOMesmoMarcador() throws Exception {
+        JsonNode antigo = api.post(doAluno(), treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(90), "92"), 201);
+        api.post(doAluno(), treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(5), "101,5"), 201);
+
+        assertThat(antigo.path("situacao").asString()).isEqualTo("CONFERIDO");
+        assertThat(antigo.path("origem").asString()).isEqualTo("TREINADOR");
+        JsonNode series = api.get(doAluno() + "/marcadores", treinador, 200);
+        JsonNode glicose = null;
+        for (JsonNode s : series) {
+            if ("glicose".equals(s.path("chave").asString())) {
+                glicose = s;
+            }
+        }
+        assertThat(glicose).isNotNull();
+        assertThat(glicose.path("pontos")).hasSize(2);
+        // Do mais antigo ao mais novo, com o número lido do texto ("101,5") e o texto como veio.
+        assertThat(glicose.path("pontos").get(0).path("valor").asString()).isEqualTo("92");
+        assertThat(glicose.path("pontos").get(1).path("valorNumerico").decimalValue()).isEqualByComparingTo("101.5");
+        // "Fora da faixa" só quando o laudo marcou: o app nunca calcula.
+        JsonNode lista = api.get(doAluno(), treinador, 200);
+        assertThat(lista.path("exames")).hasSize(2);
+        assertThat(lista.toString()).doesNotContain("\"alto\"", "\"baixo\"", "\"normal\"");
+    }
+
+    @Test
+    void alunoEnviaVeOsProprioseAEquipeConfere() throws Exception {
+        UUID exame = exameDoAluno("92");
+
+        JsonNode daEquipe = api.get(doAluno(), treinador, 200).path("exames").get(0);
+        assertThat(daEquipe.path("situacao").asString()).isEqualTo("ENVIADO_PELO_ALUNO");
+        assertThat(api.get("/aluno/exames", aluno, 200).path("exames")).hasSize(1);
+
+        // O aluno ainda corrige o que enviou.
+        api.put("/aluno/exames/" + exame, aluno, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "93"), 200);
+
+        // A equipe corrige a leitura na conferência e confere: o valor corrigido fica.
+        api.put(doAluno() + "/" + exame, treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "95"), 200);
+        JsonNode conferido = api.post(doAluno() + "/" + exame + "/conferir", treinador, null, 200);
+        assertThat(conferido.path("situacao").asString()).isEqualTo("CONFERIDO");
+
+        // Depois de conferido o aluno não altera, não apaga e não anexa outro arquivo.
+        api.put("/aluno/exames/" + exame, aluno, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "50"), 409);
+        api.delete("/aluno/exames/" + exame, aluno, 409);
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 409);
+        JsonNode lido = api.get("/aluno/exames", aluno, 200).path("exames").get(0);
+        assertThat(lido.path("marcadores").get(0).path("valor").asString()).isEqualTo("95");
+    }
+
+    @Test
+    void alunoNaoVeExameDeOutroAluno() throws Exception {
+        UUID outroAluno = api.criarAluno(treinador, "Outro Aluno Fictício");
+        JsonNode outroLogin = api.convidarEEntrar(treinador, outroAluno);
+        UUID exame = exameDoAluno("92");
+
+        assertThat(api.get("/aluno/exames", outroLogin, 200).path("exames")).isEmpty();
+        api.put("/aluno/exames/" + exame, outroLogin, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
+        api.delete("/aluno/exames/" + exame, outroLogin, 404);
+        baixar("/aluno/exames/" + exame + "/arquivo", outroLogin, 404);
+    }
+
+    @Test
+    void outraConsultoriaRecebe404EmTudo() throws Exception {
+        UUID exame = exameDoAluno("92");
+        JsonNode outro = api.novoTreinador();
+
+        api.get(doAluno(), outro, 404);
+        api.get(doAluno() + "/marcadores", outro, 404);
+        api.post(doAluno(), outro, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
+        api.put(doAluno() + "/" + exame, outro, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
+        api.post(doAluno() + "/" + exame + "/conferir", outro, null, 404);
+        api.delete(doAluno() + "/" + exame, outro, 404);
+        baixar(doAluno() + "/" + exame + "/arquivo", outro, 404);
+        // O exame do aluno de A não aparece pelo aluno de B.
+        UUID alunoDeB = api.criarAluno(outro, "Aluno Fictício B");
+        api.put("/alunos/" + alunoDeB + "/exames/" + exame, outro, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 404);
+        api.delete("/alunos/" + alunoDeB + "/exames/" + exame, outro, 404);
+    }
+
+    @Test
+    void permissoesDaEquipeSeparamLerDeAlterar() throws Exception {
+        UUID exame = exameDoAluno("92");
+        JsonNode semExame = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER"));
+        JsonNode soLeitura = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER"));
+        JsonNode completo = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER", "EXAME_ALTERAR"));
+
+        // O auxiliar sem a permissão não vê a aba: nem a lista, nem o histórico, nem o original.
+        api.get(doAluno(), semExame, 403);
+        api.get(doAluno() + "/marcadores", semExame, 403);
+        baixar(doAluno() + "/" + exame + "/arquivo", semExame, 403);
+        api.get(doAluno(), soLeitura, 200);
+        api.post(doAluno(), soLeitura, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 403);
+        api.post(doAluno() + "/" + exame + "/conferir", soLeitura, null, 403);
+        api.delete(doAluno() + "/" + exame, soLeitura, 403);
+        api.post(doAluno(), completo, entrada(LocalDate.now(Fuso.BRASILIA), "1"), 201);
+    }
+
+    @Test
+    void exameDeSaudeExigeOSensivelMesmoComAPermissaoDoExame() throws Exception {
+        JsonNode semSensivel = membroComPermissoes(Set.of("ALUNO_LER", "EXAME_LER"));
+
+        api.get(doAluno(), semSensivel, 403);
+    }
+
+    @Test
+    void validaDataEMarcadores() throws Exception {
+        api.post(doAluno(), treinador, entrada(LocalDate.now(Fuso.BRASILIA).plusDays(2), "92"), 422);
+        api.post(doAluno(), treinador, entrada(LocalDate.of(1980, 1, 1), "92"), 422);
+        api.post(doAluno(), treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString(),
+                "marcadores", List.of(Map.of("nome", " ", "valor", "1"))), 400);
+        // Exame sem nenhum marcador vale (só o arquivo, a conferir depois).
+        api.post(doAluno(), treinador, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString()), 201);
+    }
+
+    // ---- arquivo ----
+
+    @Test
+    void alunoAnexaOLaudoEAEquipeBaixaOMesmoArquivo() throws Exception {
+        UUID exame = exameDoAluno("92");
+
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+
+        MvcResult baixado = baixar(doAluno() + "/" + exame + "/arquivo", treinador, 200);
+        assertThat(baixado.getResponse().getContentAsByteArray()).isEqualTo(PDF);
+        assertThat(baixado.getResponse().getContentType()).isEqualTo("application/pdf");
+        assertThat(baixado.getResponse().getHeader("Cache-Control")).contains("no-store");
+        assertThat(baixado.getResponse().getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        JsonNode lista = api.get("/aluno/exames", aluno, 200);
+        assertThat(lista.path("arquivoHabilitado").asBoolean()).isTrue();
+        assertThat(lista.path("exames").get(0).path("temArquivo").asBoolean()).isTrue();
+        assertThat(lista.path("exames").get(0).path("arquivoTipo").asString()).isEqualTo("PDF");
+        assertThat(baixar("/aluno/exames/" + exame + "/arquivo", aluno, 200).getResponse().getContentAsByteArray()).isEqualTo(PDF);
+    }
+
+    @Test
+    void recusaArquivoQueNaoEPdfNemJpegPelaAssinatura() throws Exception {
+        UUID exame = exameDoAluno("92");
+
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, "<html>nao e laudo</html>".getBytes(StandardCharsets.UTF_8), 422);
+        baixar("/aluno/exames/" + exame + "/arquivo", aluno, 422);
+    }
+
+    @Test
+    void apagarOExameEnfileiraOArquivoParaSairDoBucket() throws Exception {
+        UUID exame = exameDoAluno("92");
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+
+        api.delete("/aluno/exames/" + exame, aluno, 204);
+
+        assertThat(banco.queryForObject("select count(*) from exame where id = ?", Integer.class, exame)).isZero();
+        assertThat(banco.queryForObject("select count(*) from exame_marcador where exame_id = ?", Integer.class, exame)).isZero();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isEqualTo(1);
+    }
+
+    // ---- leitura por IA ----
+
+    @Test
+    void semAsChavesDeIaALeituraRespondeIndisponivelENadaSaiDoServidor() throws Exception {
+        UUID exame = exameDoAluno("92");
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+
+        assertThat(api.get("/aluno/exames", aluno, 200).path("leituraPorIa").asBoolean()).isFalse();
+        JsonNode erro = api.post("/aluno/exames/" + exame + "/ler", aluno, null, 503);
+        assertThat(erro.path("codigo").asString()).isEqualTo("EXAME_LEITURA_INDISPONIVEL");
+        api.post(doAluno() + "/" + exame + "/ler", treinador, null, 503);
+        assertThat(banco.queryForObject("select count(*) from auditoria where entidade = 'EXAME' and acao = 'EXAME_LIDO_POR_IA'"
+                + " and consultoria_id = (select consultoria_id from aluno where id = ?)", Integer.class, alunoId)).isZero();
+    }
+
+    // ---- auditoria, exportação e anonimização ----
+
+    @Test
+    void auditoriaTemResumoFixoSemValorNemNomeDeMarcador() throws Exception {
+        UUID exame = exameDoAluno("VALOR-SECRETO-FICTICIO");
+        api.put(doAluno() + "/" + exame, treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "OUTRO-VALOR-FICTICIO"), 200);
+        api.post(doAluno() + "/" + exame + "/conferir", treinador, null, 200);
+
+        List<Map<String, Object>> linhas = banco.queryForList("select acao, resumo from auditoria where entidade = 'EXAME' and entidade_id = ?", exame);
+        assertThat(linhas).extracting(l -> l.get("acao").toString()).contains("EXAME_ENVIADO", "EXAME_ALTERADO", "EXAME_CONFERIDO");
+        assertThat(linhas.toString()).doesNotContain("SECRETO", "OUTRO-VALOR", "Glicose", "Colesterol");
+    }
+
+    @Test
+    void exportacaoTrazOsExamesEAnonimizarApagaTudoComOArquivo() throws Exception {
+        UUID exame = exameDoAluno("92");
+        enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+
+        JsonNode exportacao = api.get("/alunos/" + alunoId + "/exportacao", treinador, 200);
+        assertThat(exportacao.path("exames").path("itens")).hasSize(1);
+        assertThat(exportacao.path("exames").path("itens").get(0).path("marcadores")).hasSize(2);
+
+        api.post("/alunos/" + alunoId + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluno Fictício Exames"), 200);
+
+        assertThat(banco.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, alunoId)).isZero();
+        assertThat(banco.queryForObject("select count(*) from exame_marcador where aluno_id = ?", Integer.class, alunoId)).isZero();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isEqualTo(1);
+    }
+
+    @Test
+    void exportacaoOmiteAsSecaoDeExamesSemAPermissao() throws Exception {
+        exameDoAluno("92");
+        JsonNode semExame = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "ALUNO_EXPORTAR"));
+
+        JsonNode resposta = api.get("/alunos/" + alunoId + "/exportacao", semExame, 200);
+
+        assertThat(resposta.path("secoesOmitidas").toString()).contains("exames");
+    }
+
+    @Test
+    void toStringDosDtosNaoMostraValores() {
+        var m = new ExameDtos.MarcadorEntrada("Glicose", "92", "mg/dL", null, false);
+        var e = new ExameDtos.ExameEntrada(LocalDate.now(Fuso.BRASILIA), "Lab", List.of(m));
+
+        assertThat(m.toString() + e).doesNotContain("Glicose", "92");
+    }
+}

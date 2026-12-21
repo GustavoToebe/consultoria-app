@@ -97,7 +97,10 @@ class FotoRemocaoRepositorio {
      * que é única por id). Devolve só sim ou não.
      */
     boolean ehIdDeFotoDeAtualizacao(UUID id) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from atualizacao_foto where id = ?)", Boolean.class, id));
+        // Inclui o id de um exame de sangue: o original dele também sai pela fila (ArquivosDeExame) e o id da mídia vem do aparelho.
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from atualizacao_foto where id = ?) or exists (select 1 from exame where id = ?)",
+                Boolean.class, id, id));
     }
 
     long naFila() {

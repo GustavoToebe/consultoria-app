@@ -1,0 +1,103 @@
+package br.com.treinos.api.exames;
+
+import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
+import br.com.treinos.api.exames.ExameDtos.ExameResponse;
+import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
+import br.com.treinos.api.exames.ExameDtos.LeituraProposta;
+import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Exames de sangue do aluno, lado da equipe. Dado de saúde: além da permissão do exame exige a dos dados sensíveis. Fica sob
+ * {@code /alunos/{alunoId}}, então a trava "só os próprios alunos" e o 404 de outra consultoria valem sem código extra.
+ */
+@RestController
+@RequestMapping("/alunos/{alunoId}/exames")
+public class ExameTreinadorController {
+
+    private static final String LER = "hasAuthority('PERM_EXAME_LER') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')";
+    private static final String ALTERAR = "hasAuthority('PERM_EXAME_ALTERAR') and hasAuthority('PERM_ALUNO_SENSIVEL_LER')";
+
+    private final ExameService exames;
+    private final ArquivoDeExameService arquivos;
+
+    public ExameTreinadorController(ExameService exames, ArquivoDeExameService arquivos) {
+        this.exames = exames;
+        this.arquivos = arquivos;
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping
+    public ExamesResponse listar(@PathVariable UUID alunoId) {
+        return exames.listar(alunoId);
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping("/marcadores")
+    public List<SerieDoMarcador> historico(@PathVariable UUID alunoId) {
+        return exames.historico(alunoId);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExameResponse criar(@PathVariable UUID alunoId, @Valid @RequestBody ExameEntrada entrada) {
+        return exames.criar(alunoId, false, entrada);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PutMapping("/{exameId}")
+    public ExameResponse alterar(@PathVariable UUID alunoId, @PathVariable UUID exameId, @Valid @RequestBody ExameEntrada entrada) {
+        return exames.alterar(alunoId, exameId, false, entrada);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/{exameId}/conferir")
+    public ExameResponse conferir(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
+        return exames.conferir(alunoId, exameId);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @DeleteMapping("/{exameId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remover(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
+        exames.remover(alunoId, exameId, false);
+    }
+
+    @PreAuthorize(ALTERAR)
+    @PutMapping(value = "/{exameId}/arquivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ExameResponse anexar(@PathVariable UUID alunoId, @PathVariable UUID exameId, @RequestPart("arquivo") MultipartFile arquivo) {
+        return arquivos.anexar(alunoId, exameId, false, ExameHttp.bytes(arquivo));
+    }
+
+    @PreAuthorize(LER)
+    @GetMapping("/{exameId}/arquivo")
+    public ResponseEntity<byte[]> baixar(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
+        return ExameHttp.paraDownload(arquivos.original(alunoId, exameId));
+    }
+
+    /** Pede à IA uma proposta de valores; nada é gravado até quem confere salvar pelo {@code PUT}. */
+    @PreAuthorize(ALTERAR)
+    @PostMapping("/{exameId}/ler")
+    public LeituraProposta ler(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
+        return arquivos.lerComIa(alunoId, exameId, false);
+    }
+}
