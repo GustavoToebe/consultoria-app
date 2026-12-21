@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowLeft, Check, CircleFadingPlus, Copy, Download, Medal, Share2, Users } from 'lucide-react-native';
+import { ArrowLeft, Camera, Check, CircleFadingPlus, Copy, Crop, Download, ImagePlus, Medal, Share2, Users, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Linking, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import type Svg from 'react-native-svg';
@@ -8,21 +8,27 @@ import type Svg from 'react-native-svg';
 import { ErroApi } from '../../../../api/cliente';
 import { useDescansoCorrendo } from '../../../../aluno/BarraDescanso';
 import { CartaoDoTreino, type DadosDoCartao } from '../../../../aluno/CartaoDoTreino';
+import { aparelhoComCamera } from '../../../../aluno/cartao/aparelhoComCamera';
 import { CarrosselDoCartao } from '../../../../aluno/cartao/CarrosselDoCartao';
 import { SeloSincronizacao } from '../../../../aluno/SeloSincronizacao';
 import { textoDoErroDoCartao } from '../../../../aluno/cartao/erroDoCartao';
 import { exportarCartao, modosDeSaida, pngDoCartao, SALVE_PELO_COMPARTILHAR, SEM_PERMISSAO_DA_GALERIA, type ModoDeSaida } from '../../../../aluno/cartao/exportarCartao';
 import { fotoDoCartao } from '../../../../aluno/cartao/fotoDoCartao';
+import { useFotoNoCartao } from '../../../../aluno/cartao/useFotoNoCartao';
+import { FolhaAjustarFoto } from '../../../../aluno/atualizacao/fotos/FolhaAjustarFoto';
+import type { OrigemDaFoto } from '../../../../aluno/atualizacao/fotos/prepararFoto';
 import { EmojiDaComemoracao } from '../../../../aluno/comemoracao/EmojiDaComemoracao';
 import { TelaDoAluno } from '../../../../aluno/TelaDoAluno';
 import { guardarAnexosDoTreino } from '../../../../comunidade/anexosDoTreino';
 import { enviarImagemAoMural } from '../../../../comunidade/fotosDoMural';
 import { caminhoDaSessao, useSessaoDoDia } from '../../../../aluno/useSessaoDoDia';
 import {
+  arranjoDaFotoComLista,
   dimensoesDoCartao,
   exerciciosDoCartao,
   fraseDoNumero,
   fraseDosRecordes,
+  inicioDoTexto,
   modeloNaTela,
   modelosDisponiveis,
   nomeDoArquivoDoCartao,
@@ -31,6 +37,7 @@ import {
   subtituloDoCartao,
   textoParaCopiar,
   tituloDoCartao,
+  usaFoto,
   type ModeloDoCartao,
   type NumerosDoTreino,
   type Proporcao,
@@ -101,6 +108,7 @@ export default function TreinoConcluido() {
   const foto = useCarregar(temFoto ? `${sessaoId}|${fotosLocais.length}|${conclusao?.midias ?? 0}` : null, () =>
     fotoDoCartao({ sessaoId: sessaoId!, locais: fotosLocais, noServidor: (conclusao?.midias ?? 0) > 0, online: aluno.online }),
   );
+  const fotoNoCartao = useFotoNoCartao(foto.dados ?? null);
 
   if (!dia.carregado) {
     return (
@@ -136,7 +144,7 @@ export default function TreinoConcluido() {
     nomeDaConsultoria: marca?.nome ?? '',
     corPrimaria: marca?.corPrimaria ?? null,
     logo: logo.dados ?? null,
-    foto: foto.dados ?? null,
+    foto: fotoNoCartao.atual,
     titulo: tituloDoCartao(aluno.totalConcluidos, data, hoje),
     subtitulo,
     numeros,
@@ -144,7 +152,7 @@ export default function TreinoConcluido() {
     exercicios: exerciciosDoCartao(doDia, dia.registroDe, dia.config.metodologia),
     via: mostrarViaOvertraining(marca),
   };
-  const modelos = modelosDisponiveis(!!dados.foto);
+  const modelos = modelosDisponiveis(!!dados.foto, dados.exercicios.length > 0);
   const modelo = modeloNaTela(escolhido, modelos);
   const largura = Math.min(PREVIA_MAXIMA[proporcao], disponivel);
   const modos = modosDeSaida();
@@ -175,8 +183,8 @@ export default function TreinoConcluido() {
       setSaindo(null);
     }
   };
-  // Item 7 (01/12): o cartão escolhido (o mesmo PNG do "Baixar") vai como a 1ª foto pendente da publicação; no modelo
-  // "Com foto" ele mostra a foto privada do treino, então só gera e a pessoa decide na folha. Falhou ou a comunidade não
+  // Item 7 (01/12): o cartão escolhido (o mesmo PNG do "Baixar") vai como a 1ª foto pendente da publicação; nos modelos
+  // com foto ele mostra a foto privada do aluno, então só gera e a pessoa decide na folha. Falhou ou a comunidade não
   // aceita foto dessa conta (403): abre só com o texto, como antes. Nada é publicado daqui.
   const publicarNaComunidade = async () => {
     setSaindo('publicar');
@@ -184,7 +192,7 @@ export default function TreinoConcluido() {
     let cartaoId: string | null = null;
     try {
       cartao = await pngDoCartao(svg.current, dimensoesDoCartao(proporcao));
-      if (modelo !== 'foto') cartaoId = await enviarImagemAoMural(cartao, 'aluno');
+      if (!usaFoto(modelo)) cartaoId = await enviarImagemAoMural(cartao, 'aluno');
     } catch (erro) {
       // O motivo da API (ex.: o limite diário de fotos) diz por que tentar de novo não adianta.
       const motivo = erro instanceof ErroApi ? textoDoErro(erro) : textoDoErroDoCartao(erro);
@@ -192,12 +200,20 @@ export default function TreinoConcluido() {
     } finally {
       setSaindo(null);
     }
-    const treino = guardarAnexosDoTreino({ cartao, cartaoId, cartaoComFoto: modelo === 'foto', sessaoId: sessaoId ?? '', locais: fotosLocais, noServidor: (conclusao.midias ?? 0) > 0 });
+    const treino = guardarAnexosDoTreino({ cartao, cartaoId, cartaoComFoto: usaFoto(modelo), sessaoId: sessaoId ?? '', locais: fotosLocais, noServidor: (conclusao.midias ?? 0) > 0 });
     router.push({
       pathname: '/aluno/comunidade',
       params: { publicar: 'RESULTADO', treino, texto: textoDoResultado({ treino: nome, resultado: conclusao.resultado ?? null, recordes: recordes.length }) },
     });
   };
+  // Pôr a foto leva direto ao cartão com ela; "Ajustar" a partir de um modelo sem foto também.
+  const modeloComFoto: ModeloDoCartao = dados.exercicios.length ? 'fotoLista' : 'foto';
+  const porFoto = async (origem: OrigemDaFoto) => {
+    if (await fotoNoCartao.escolher(origem)) setEscolhido(usaFoto(modelo) ? modelo : modeloComFoto);
+  };
+  const quadro = dimensoesDoCartao(proporcao);
+  const comLista = modelo === 'foto' ? false : dados.exercicios.length > 0;
+  const inicioDosTextos = (comLista ? arranjoDaFotoComLista(dados.exercicios, quadro.altura).inicioDosTextos : inicioDoTexto(quadro.altura)) / quadro.altura;
   const medir = (e: LayoutChangeEvent) => setDisponivel(Math.max(160, Math.floor(e.nativeEvent.layout.width - LADOS_DO_CARROSSEL)));
   const concluir = () => router.replace(INICIO);
 
@@ -239,6 +255,21 @@ export default function TreinoConcluido() {
           <CartaoDoTreino ref={svg} dados={dados} modelo={modelo} proporcao={proporcao} largura={largura} />
         </CarrosselDoCartao>
       </View>
+      <LinhaDeAcoes>
+        <Botao rotulo={dados.foto ? 'Trocar foto' : 'Usar minha foto'} tipo="acao" Icone={ImagePlus} carregando={fotoNoCartao.ocupado === 'galeria'}
+          desabilitado={!!fotoNoCartao.ocupado} aoTocar={() => void porFoto('galeria')} />
+        {/* No navegador do celular também: em parte dos Android a galeria não oferece a câmera. */}
+        {aparelhoComCamera() ? (
+          <Botao rotulo="Câmera" rotuloAcessivel="Tirar foto para o cartão" tipo="secundario" Icone={Camera} carregando={fotoNoCartao.ocupado === 'camera'}
+            desabilitado={!!fotoNoCartao.ocupado} aoTocar={() => void porFoto('camera')} />
+        ) : null}
+        {dados.foto ? (
+          <Botao rotulo="Ajustar" rotuloAcessivel="Ajustar a foto do cartão" tipo="secundario" Icone={Crop} desabilitado={!!fotoNoCartao.ocupado} aoTocar={fotoNoCartao.ajustar} />
+        ) : null}
+        {fotoNoCartao.escolhidaAqui ? (
+          <Botao rotulo="Remover foto" tipo="secundario" Icone={X} desabilitado={!!fotoNoCartao.ocupado} aoTocar={fotoNoCartao.remover} />
+        ) : null}
+      </LinhaDeAcoes>
       <Escolha
         rotulo="Formato"
         opcoes={(['9:16', '4:5'] as const).map((p) => ({ valor: p, rotulo: ROTULO_DA_PROPORCAO[p] }))}
@@ -247,7 +278,7 @@ export default function TreinoConcluido() {
         segmentosIguais
       />
       <Texto variante="pequeno">
-        O cartão não mostra peso corporal, medidas nem dieta. Só o modelo “Com foto” usa a foto que você escolheu para o treino.
+        O cartão não mostra peso corporal, medidas nem dieta. A foto que você escolhe aqui fica só neste aparelho até você compartilhar.
       </Texto>
       <LinhaDeAcoes>
         {/* shortcut: sem App ID da Meta, Stories abre o compartilhamento do sistema (exportarCartao); trocar quando houver o App ID. */}
@@ -270,6 +301,21 @@ export default function TreinoConcluido() {
         motivo="Sem conexão: a comunidade precisa de internet."
         carregando={saindo === 'publicar'}
         aoTocar={() => void publicarNaComunidade()}
+      />
+      <FolhaAjustarFoto
+        emAndamento={fotoNoCartao.emAjuste}
+        rotulo="cartão do treino"
+        ocupado={fotoNoCartao.ocupado === 'ajuste'}
+        erro={fotoNoCartao.erro}
+        quadroFixo={quadro}
+        inicioDosTextos={inicioDosTextos}
+        aoUsar={(tamanho, enquadramento, cobertura) => {
+          void fotoNoCartao.usar(tamanho, enquadramento, cobertura, quadro).then((mudou) => {
+            if (mudou && !usaFoto(modelo)) setEscolhido(modeloComFoto);
+          });
+        }}
+        aoTrocar={() => undefined}
+        aoFechar={fotoNoCartao.fecharAjuste}
       />
     </Cartao>
   );

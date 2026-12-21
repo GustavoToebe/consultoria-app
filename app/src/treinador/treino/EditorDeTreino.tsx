@@ -35,7 +35,7 @@ import {
 import { textoDoResumo, trazerParaOEditor } from '../../dominio/importarTreinoDeTexto';
 import { proximaSelecao, serieDoProblema } from '../../dominio/inspetorDoTreino';
 import { destinosDoMover, moverParaOutraSessao } from '../../dominio/moverParaOutraSessao';
-import { reordenarPorPassos } from '../../dominio/reordenar';
+import { moverPara, reordenarPorPassos } from '../../dominio/reordenar';
 import { validarTreino } from '../../dominio/validacaoDoTreino';
 import { resumoDoTreino } from '../../dominio/volumeDoTreino';
 import { rotuloDaMudancaNoTreino } from '../../dominio/rotuloDaMudanca';
@@ -442,6 +442,16 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     mudarSessoes((sessoes) => substituir(sessoes, indiceSelecionado, { ...sessoes[indiceSelecionado], ...fn(sessoes[indiceSelecionado]) }));
 
   /**
+   * Soltar o chip de uma sessão arrastado (21/12). A aberta continua aberta (sem escolha guardada, a aberta é a primeira).
+   * O Desfazer do aviso leva a sessão de volta, na semana em que foi movida.
+   */
+  const soltarSessao = (de: number, para: number) => {
+    if (sessaoAtual) setSelecionadaUid(sessaoAtual.uid);
+    mudarSessoes((lista) => moverPara(lista, de, para));
+    return () => mudarSessoes((lista) => moverPara(lista, para, de));
+  };
+
+  /**
    * Soltar um exercício arrastado (arrastar, 18/11): a mesma regra da seta (`moverExercicio`), passo a passo até o destino;
    * o solto passa por cima do grupo vizinho inteiro, como na seta. O Desfazer do aviso volta ao conteúdo de antes.
    */
@@ -638,6 +648,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
             comProblema={sessoesComProblema}
             aoSelecionar={(uid) => { fecharSeries(); setSelecionadaUid(uid); }}
             aoAdicionar={leitura ? undefined : adicionarSessao}
+            aoMover={leitura ? undefined : soltarSessao}
           />
         </View>
       )}

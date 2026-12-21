@@ -7,11 +7,11 @@ import {
   cortar,
   dimensoesDoCartao,
   exerciciosDoCartao,
-  FIM_DO_TOPO,
+  fimDoTopo,
   fraseDoNumero,
   fraseDosRecordes,
   inicioDoTexto,
-  ladoDaLogo,
+  LADO_DA_LOGO,
   LARGURA_DO_CARTAO,
   larguraDoTexto,
   LISTA,
@@ -25,7 +25,10 @@ import {
   nomeDoArquivoDoCartao,
   opacidadeEm,
   ordinal,
+  paradasDaFotoComLista,
   paradasDoEscurecimento,
+  topoDoCartao,
+  arranjoDaFotoComLista,
   recordesPorExercicio,
   subtituloDoCartao,
   textoParaCopiar,
@@ -87,7 +90,9 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
 
   it('modelos: "Com foto" só com foto, por último e nunca o inicial (a foto é privada); a escolha vale pelo id', () => {
     expect(modelosDisponiveis(false)).toEqual(['marca', 'escuro', 'claro', 'lista']);
-    expect(modelosDisponiveis(true)).toEqual(['marca', 'escuro', 'claro', 'lista', 'foto']);
+    expect(modelosDisponiveis(true)).toEqual(['marca', 'escuro', 'claro', 'lista', 'fotoLista', 'foto']);
+    expect(modelosDisponiveis(true, false)).toEqual(['marca', 'escuro', 'claro', 'lista', 'foto']);
+    expect(modeloNaTela('fotoLista', modelosDisponiveis(false))).toBe('marca');
     expect(modeloNaTela(null, modelosDisponiveis(true))).toBe('marca');
     expect(modeloNaTela(null, ['foto', 'escuro'])).toBe('escuro');
     expect(modeloNaTela('foto', modelosDisponiveis(true))).toBe('foto');
@@ -102,7 +107,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
     expect(nomeDoArquivoDoCartao('2026-10-19', '9:16')).toBe('treino-2026-10-19-stories.png');
     expect(nomeDoArquivoDoCartao('2026-10-19', '4:5')).toBe('treino-2026-10-19-feed.png');
     // O bloco de baixo não invade a faixa de cima no feed, o mais baixo.
-    expect(inicioDoTexto(1350)).toBeGreaterThan(FIM_DO_TOPO);
+    expect(inicioDoTexto(1350)).toBeGreaterThan(fimDoTopo(1350));
     expect(arranjoDoCartao(1350).via).toBeLessThan(1350);
   });
 
@@ -118,7 +123,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       const paradas = paradasDoEscurecimento(altura);
       const a = arranjoDoCartao(altura);
       // Faixa de cima (nome da consultoria) e bloco de baixo inteiro (rótulo até o "via Overtraining").
-      const alturas = [0, 150, FIM_DO_TOPO, a.rotulo - 60, a.titulo, a.subtitulo, a.valores, a.rotulosDosValores, a.via, altura];
+      const alturas = [0, 150, fimDoTopo(altura), a.rotulo - 60, a.titulo, a.subtitulo, a.valores, a.rotulosDosValores, a.via, altura];
       for (const y of alturas) {
         const opacidade = opacidadeEm(paradas, y / altura);
         expect(opacidade).toBeGreaterThanOrEqual(0.6);
@@ -219,7 +224,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       expect(linhasDaLista(muitos(7), 1920)).toMatchObject({ resto: null });
       expect(linhasDaLista(muitos(7), 1920).blocos).toHaveLength(7);
       const oito = linhasDaLista(muitos(8), 1920);
-      expect([oito.blocos.length, oito.resto?.texto]).toEqual([7, '+ 1 exercício']);
+      expect([oito.blocos.length, oito.resto?.texto]).toEqual([6, '+ 2 exercícios']);
       expect(linhasDaLista(muitos(3), 1350)).toMatchObject({ resto: null });
       const feed4 = linhasDaLista(muitos(4), 1350);
       expect([feed4.blocos.length, feed4.resto?.texto]).toEqual([2, '+ 2 exercícios']);
@@ -249,7 +254,7 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
           }
           if (resto) expect(resto.y + LISTA.descida).toBeLessThanOrEqual(lista.fim);
           // A lista nunca encosta na faixa de cima nem no bloco de baixo.
-          expect(lista.topo).toBeGreaterThan(MARGEM_DO_CARTAO + ladoDaLogo(altura) + 50);
+          expect(lista.topo).toBeGreaterThan(topoDoCartao(altura) + LADO_DA_LOGO + 50);
           expect(lista.fim).toBeLessThanOrEqual(inicioDoTexto(altura));
         }
       }
@@ -258,6 +263,35 @@ describe('comemoração e cartão do treino (Engajamento 0.4, D10)', () => {
       expect(blocos[0]!.linhas.length).toBeGreaterThan(1);
       // Os tipos de nome com o mesmo começo não viram "Aquec." os dois: saem inteiros.
       expect(blocos[0]!.linhas.flatMap((l) => l.tipos.map((t) => t.texto)).slice(0, 2)).toEqual(['Aquecimento geral 1×', 'Aquecimento específico 2×']);
+    });
+
+    it('"Foto com exercícios": ancorada embaixo, poucos exercícios deixam mais foto; 5 no Stories, 3 no feed e "+ N"; texto em 4,5:1 sobre foto branca', () => {
+      for (const altura of [1920, 1350]) {
+        const teto = altura === 1920 ? 5 : 3;
+        let antes = altura;
+        for (const n of [1, teto, teto + 1, 12]) {
+          const a = arranjoDaFotoComLista(muitos(n), altura);
+          const mostrados = a.lista.blocos.length;
+          expect(mostrados + Number(a.lista.resto?.texto.match(/\d+/)![0] ?? 0)).toBe(n);
+          if (n <= teto) expect(a.lista.resto).toBeNull();
+          if (n <= teto) expect(a.inicioDosTextos).toBeLessThan(antes);
+          antes = a.inicioDosTextos;
+          // Sobra foto entre a barrinha de cima e os textos, e a lista não encosta nos números.
+          expect(a.inicioDosTextos).toBeGreaterThan(fimDoTopo(altura) + 200);
+          expect(a.lista.blocos[mostrados - 1]!.fim).toBeLessThan(a.valores - 60);
+          expect(a.lista.blocos[0]!.nome.y).toBeGreaterThan(a.subtitulo + 40);
+          const paradas = paradasDaFotoComLista(altura, a.inicioDosTextos);
+          for (const y of [0, 190, fimDoTopo(altura), a.inicioDosTextos, a.titulo, a.subtitulo, a.valores, a.via, altura]) {
+            expect(contraste('#FFFFFF', misturar('#FFFFFF', '#000000', opacidadeEm(paradas, y / altura)))).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+      }
+      expect(arranjoDaFotoComLista(muitos(6), 1920).lista.blocos).toHaveLength(5);
+    });
+
+    it('Stories: a logo começa abaixo do que o cabeçalho do Instagram cobre; no feed, na margem', () => {
+      expect(topoDoCartao(1920)).toBeGreaterThanOrEqual(180);
+      expect(topoDoCartao(1350)).toBe(MARGEM_DO_CARTAO);
     });
 
     it('a cor que o treinador deu ao tipo (HEX) vai para o cartão no lugar da padrão', () => {

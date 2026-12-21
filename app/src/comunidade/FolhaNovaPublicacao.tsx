@@ -290,7 +290,7 @@ export function FolhaNovaPublicacao({ visivel, papel, rascunho, aoMudar, inicial
               <Image source={{ uri: doTreino.cartao }} contentFit="contain" accessibilityLabel="Cartão do treino, fora da publicação"
                 style={[estilos.previaDoCartao, { backgroundColor: cores.superficie2, borderColor: cores.divisor }]} />
               <View style={estilos.textoDoCartao}>
-                {doTreino.cartaoComFoto ? <Texto variante="pequeno">O cartão mostra a foto do treino. Todos da comunidade vão ver.</Texto> : null}
+                {doTreino.cartaoComFoto ? <Texto variante="pequeno">O cartão mostra a sua foto. Todos da comunidade vão ver.</Texto> : null}
                 <LinhaDeAcoes>
                   <Botao rotulo="Anexar o cartão" tipo="acao" carregando={anexandoCartao}
                     desabilitado={!!motivoDaFoto || ocupado} motivo={motivoDaFoto ?? 'Espere a foto terminar de enviar.'} aoTocar={() => void anexarCartao()} />

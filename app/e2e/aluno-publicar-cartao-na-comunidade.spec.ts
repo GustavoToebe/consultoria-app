@@ -81,7 +81,7 @@ test('modelo "Com foto": o cartão mostra a foto privada e só vai se a pessoa a
   await publicarNaComunidade(page);
   const folha = novaPublicacao(page);
   await expect(folha.getByText('0/4 fotos', { exact: true })).toBeVisible();
-  await expect(folha.getByText('O cartão mostra a foto do treino. Todos da comunidade vão ver.')).toBeVisible();
+  await expect(folha.getByText('O cartão mostra a sua foto. Todos da comunidade vão ver.')).toBeVisible();
   expect(envios).toHaveLength(0);
   await folha.getByRole('button', { name: 'Anexar o cartão' }).click();
   await expect(folha.getByRole('button', { name: 'Tirar o cartão' })).toBeVisible();

@@ -105,7 +105,8 @@ for (const largura of [390, 1280]) {
     const medalha = page.getByText('1 recorde: Supino de teste 62,5 kg × 10', { exact: true }).locator('xpath=..').locator('svg');
     expect((await medalha.getAttribute('stroke'))?.toLowerCase()).toBe(PALETA_DE_DESTAQUE.claro.violeta.toLowerCase());
     const verde = `rgb(${[1, 3, 5].map((i) => parseInt(CLARO.sucesso.slice(i, i + 2), 16)).join(', ')})`;
-    expect(await page.getByText('Treino concluído', { exact: true }).first().evaluate((e) => getComputedStyle(e).color)).toBe(verde);
+    // Asserção que espera (o selo pode ser redesenhado logo depois de aparecer; o `evaluate` lia o nó velho, cor "").
+    await expect(page.getByText('Treino concluído', { exact: true }).first()).toHaveCSS('color', verde);
 
     // Cartão: número, treino, duração, volume (sempre, D10) e séries.
     await expect(cartao(page)).toHaveAttribute('aria-label',

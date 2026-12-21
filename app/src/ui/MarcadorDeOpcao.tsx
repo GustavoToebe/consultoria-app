@@ -119,15 +119,25 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
   const [caixaDaAberta, setCaixaDaAberta] = useState<{ valor: string; x: number; y: number; altura: number } | null>(null);
   const comAcao = !!acaoDaAberta;
   // `x` vem da lista das abas, que fica depois da folga do anel no conteúdo da rolagem.
-  const medir = (valor: string, sel: boolean) => (e: LayoutChangeEvent) => {
-    caixas.current[valor] = { x: e.nativeEvent.layout.x + FOLGA_DO_ANEL, largura: e.nativeEvent.layout.width };
+  const guardar = (valor: string, sel: boolean, { x, y, width, height }: { x: number; y: number; width: number; height: number }) => {
+    caixas.current[valor] = { x: x + FOLGA_DO_ANEL, largura: width };
     if (!sel) return;
     mostrar(valor, false);
-    const { x, y, width, height } = e.nativeEvent.layout;
     // O ⋯ ocupa os últimos 44 px da aba aberta (o espaço que ela reserva).
     const nova = { valor, x: x + width - ALVO_TOQUE, y, altura: height };
     setCaixaDaAberta((c) => (c && c.valor === nova.valor && c.x === nova.x && c.y === nova.y && c.altura === nova.altura ? c : nova));
   };
+  const medir = (valor: string, sel: boolean) => (e: LayoutChangeEvent) => guardar(valor, sel, e.nativeEvent.layout);
+  // A caixa de cada aba (o filho direto da lista: o invólucro do `envolver` ou a própria aba), para medir de novo quando a ordem muda (arrastar ou ⋯, 21/12): a aba que
+  // só muda de lugar não muda de tamanho, e na web o `onLayout` não avisa; o ⋯ ficava no lugar antigo.
+  const nos = useRef(new Map<string, View>());
+  const guardarNo = (valor: string, no: View | null) => { if (no) nos.current.set(valor, no); else nos.current.delete(valor); };
+  const ordem = abas.map((a) => a.valor).join(' ');
+  const medirDeNovo = useRef(() => {});
+  useEffect(() => {
+    medirDeNovo.current = () => nos.current.forEach((no, valor) => no.measure?.((x, y, width, height) => guardar(valor, valor === aberta, { x, y, width, height })));
+  });
+  useEffect(() => { medirDeNovo.current(); }, [ordem]);
   return (
     <Tabs value={aberta} onValueChange={aoAbrir} style={estilos.raiz}>
       <View style={[estilos.faixa, { borderBottomColor: cores.divisor }]}>
@@ -140,7 +150,7 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
               {abas.map((a, i) => {
                 const sel = a.valor === aberta;
                 const aba = (
-                  <TabsTrigger key={a.valor} value={a.valor} ref={registrar ? (no: View | null) => registrar(a.valor, no) : undefined}
+                  <TabsTrigger key={a.valor} value={a.valor} ref={(no: View | null) => { registrar?.(a.valor, no); if (!envolver) guardarNo(a.valor, no); }}
                     accessibilityRole="tab" accessibilityLabel={a.rotuloAcessivel} accessibilityState={{ selected: sel }}
                     onLayout={envolver ? undefined : medir(a.valor, sel)}
                     style={[estilos.aba, envolver && sel ? estilos.abaComAlca : null, sel && comAcao ? estilos.abaComAcao : null, { borderColor: sel ? cores.acao : 'transparent' }]}>
@@ -153,7 +163,9 @@ export function AbasDasOpcoes({ rotulo, abas, aberta, aoAbrir, depois, acaoDaAbe
                     {a.abaixo}
                   </TabsTrigger>
                 );
-                return envolver ? <View key={a.valor} onLayout={medir(a.valor, sel)}>{envolver(aba, a.valor, i)}</View> : aba;
+                return envolver ? (
+                  <View key={a.valor} onLayout={medir(a.valor, sel)} ref={(no: View | null) => guardarNo(a.valor, no)}>{envolver(aba, a.valor, i)}</View>
+                ) : aba;
               })}
             </TabsList>
             {comAcao && caixaDaAberta?.valor === aberta ? (

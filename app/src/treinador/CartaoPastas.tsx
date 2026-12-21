@@ -3,7 +3,7 @@ import { podeAplicarModelo, podeSalvarPastaComoModelo, temAcaoNoMenuDaPasta } fr
 import { Permitido } from '../ui/Permitido';
 import { useSessao } from '../sessao/SessaoProvider';
 import { rotuloAgendado } from '../dominio/liberacaoDePlano';
-import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, Users } from 'lucide-react-native';
+import { BookmarkPlus, CalendarClock, CheckCircle2, ChevronRight, Copy, Ellipsis, Folder, FolderCheck, FolderPlus, Package, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, Users } from 'lucide-react-native';
 import { sobre } from '../ui/sobre';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { ListaEmColunas, MINIMO_DA_COLUNA_COM_ACOES } from './ListaEmColunas';
 import { atualizacaoDoAluno, atualizacoesDoAluno, excluirPasta, finalizarPasta, reabrirPasta, salvarPastaComoModelo, atualizarPasta, criarPasta, listarPastas, pastaVigenteDoAluno, pesosDoAluno, pesoSugeridoDaPasta, replicarPasta } from '../api/rotas';
 import type { Atualizacao, PastaResumo, PlanoResumo, Receita, TipoPlano } from '../api/tipos';
 import { atualizacaoDaPasta, caminhoAtualizacaoTreinador, statusAtualizacaoTreinador } from '../dominio/atualizacao';
-import { TEXTO_DA_ORDEM_DA_RENOVACAO } from '../dominio/ordemDaRenovacao';
+import { NOTAS_DA_RENOVACAO, PASSOS_DA_RENOVACAO, TEXTO_DA_ORDEM_DA_RENOVACAO, TITULO_DO_FECHAR_O_PERIODO, TITULO_ORDEM_DA_RENOVACAO } from '../dominio/ordemDaRenovacao';
 import { corpoDaFinalizacao, dataDoPesoDaAtualizacao, dataInicialDoPeso, notaDoPesoJaRegistrado, pesoDaAtualizacao, pesoSugeridoSemEdicao, substituiPesoDaAtualizacao, sugestaoParaPreencher, textoDoPesoDaAtualizacao } from '../dominio/pesoNaFinalizacao';
 import { mensagemPastaCopiada, motivoParaNaoCopiar, notaDoPesoSugerido, planosDaPasta, podeSugerirPeso } from '../dominio/publicarPasta';
 import { pastaSoComRascunho } from '../dominio/pastaEmRascunho';
@@ -30,7 +30,6 @@ import { useEtapaDeFiltros } from '../ui/EtapaDeFiltros';
 import { useTema } from '../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, LARGURA_EDITOR, RAIO } from '../tema/tokens';
 import { Abas } from '../ui/Abas';
-import { AjudaDoCabecalho } from '../ui/AjudaDoCabecalho';
 import { useAviso } from '../ui/Aviso';
 import { useSaidaGuardada } from '../ui/GuardaDeSaida';
 import { BarraDeFiltros, GrupoDoPainel } from '../ui/BarraDeFiltros';
@@ -41,6 +40,8 @@ import { ParDeDatas } from '../ui/CamposEmLinha';
 import { CampoLeitura } from '../ui/CampoLeitura';
 import { CartaoCicloNoPeriodo } from './ciclo/CicloNaFicha';
 import { Cartao } from '../ui/Cartao';
+import { DicaDeTexto } from '../ui/DicaDeTexto';
+import type { ItemComIcone } from '../ui/ListaComIcones';
 import { UmaOpcao } from './SeletoresDeFiltro';
 import { EscolhaEmFolha } from '../ui/EscolhaEmFolha';
 import { Esqueleto } from '../ui/Esqueleto';
@@ -69,6 +70,11 @@ import { usePublicarDaPasta } from './PublicarTudoDaPasta';
 import { usePlanosDaPasta } from './usePlanosDaPasta';
 import { useCarregarDaFicha, useRevalidarAoVoltar } from './cacheDaFicha';
 
+/** O popover "Como fechar o período" do ⓘ da pasta (15/12): os passos numerados e as duas notas com o ícone de aviso. */
+const ITENS_DA_ORDEM: readonly ItemComIcone[] = [
+  ...PASSOS_DA_RENOVACAO.map((texto, i) => ({ numero: i + 1, texto })),
+  ...NOTAS_DA_RENOVACAO.map((texto) => ({ icone: TriangleAlert, tom: 'aviso' as const, texto })),
+];
 const TIPOS_DOS_PLANOS: readonly TipoPlano[] = ['treino', 'dieta', 'mobilidade'];
 const ROTULO_DO_TIPO: Record<TipoPlano, string> = { treino: 'Treino', dieta: 'Dieta', mobilidade: 'Mobilidade' };
 
@@ -304,7 +310,9 @@ export function CartaoPastas({ alunoId, alunoNome = '', diasAtualizacao = null, 
               ) : (
                 <Permitido codigo="PASTA_ALTERAR"><Botao rotulo="Finalizar pasta" Icone={CheckCircle2} tipo="secundario" aoTocar={() => { setAbertaId(null); setFinalizar(aberta); }} /></Permitido>
               )}
-              <AjudaDoCabecalho texto={TEXTO_DA_ORDEM_DA_RENOVACAO} artigo={null} aoMudar={setAjudaAberta} />
+              <DicaDeTexto rotulo={TITULO_DO_FECHAR_O_PERIODO} titulo={TITULO_DO_FECHAR_O_PERIODO} texto={TEXTO_DA_ORDEM_DA_RENOVACAO}
+                rotuloDosItens={TITULO_ORDEM_DA_RENOVACAO} itens={ITENS_DA_ORDEM}
+                aoMudar={setAjudaAberta} />
               {temAcaoNoMenuDaPasta(pode) ? <IconeBotao Icone={Ellipsis} moldura rotulo={`Mais ações da ${tituloDaAberta.replace(/^Pasta/, 'pasta')}`} aoTocar={() => { setAbertaId(null); setMenuPasta(aberta); }} /> : null}
             </View>
           </View>
