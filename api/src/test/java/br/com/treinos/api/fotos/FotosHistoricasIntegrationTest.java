@@ -222,6 +222,7 @@ class FotosHistoricasIntegrationTest extends AbstractIntegrationTest {
     @Test
     void anonimizarApagaAsFotosAntigasEEnfileiraOsObjetos() throws Exception {
         UUID foto = enviar(hoje.minusDays(50), "COSTAS", Color.GREEN);
+        api.patch("/alunos/" + aluno + "/situacao", treinador, Map.of("ativo", false), 200); // anonimizar exige aluno inativo
         api.post("/alunos/" + aluno + "/anonimizar", treinador, Map.of("nomeConfirmado", NOME), 200);
         assertThat(banco.queryForObject("select count(*) from foto_historica where aluno_id = ?", Integer.class, aluno)).isZero();
         assertThat(naFila(foto)).isEqualTo(1);
