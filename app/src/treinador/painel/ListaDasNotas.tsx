@@ -22,7 +22,7 @@ const FILTROS = [{ valor: 'dor' as const, rotulo: 'Só dor' }, { valor: 'vistas'
  * para o que está na tela) e, em "Mostrar vistas", o histórico de quem viu e quando ("Vista por Saraiva · hoje 15:02"). O estado
  * de visto vale para a equipe toda.
  */
-export function ListaDasNotas({ avisos, hoje, contagem, abrindo, aoAbrir, aoMarcar, aoMarcarTodas }: {
+export function ListaDasNotas({ avisos, hoje, contagem, abrindo, aoAbrir, aoMarcar, aoMarcarTodas, podeMarcar }: {
   avisos: readonly AvisoDeNotaNoTreino[];
   hoje: string;
   /** Texto da contagem de `contagemDasNotas` ("29", "50+"). */
@@ -31,6 +31,8 @@ export function ListaDasNotas({ avisos, hoje, contagem, abrindo, aoAbrir, aoMarc
   aoAbrir: (chave: string) => void;
   aoMarcar: (chaves: string[]) => void;
   aoMarcarTodas: (chaves: string[]) => void;
+  /** Com `REGISTRO_REAGIR`: sem ela não há "Marcar como vista" nem "Marcar todas". */
+  podeMarcar: boolean;
 }) {
   const { cores } = useTema();
   const [filtros, setFiltros] = useState<Filtro[]>([]);
@@ -44,14 +46,16 @@ export function ListaDasNotas({ avisos, hoje, contagem, abrindo, aoAbrir, aoMarc
     <View style={estilos.corpo}>
       <Texto variante="suave" numerico>{`${textoDaContagem(contagem)} · ${PERIODO_DAS_NOTAS}`}</Texto>
       <ChipsMultiplos<Filtro> rotulo="Filtros das notas" rotuloVisivel={false} opcoes={FILTROS} marcados={filtros} aoMudar={setFiltros} />
-      <Botao tipo="secundario" Icone={CheckCheck} rotulo="Marcar todas como vistas" desabilitado={!aVer.length}
-        motivo={aVer.length ? undefined : 'Não há nota para marcar.'} aoTocar={() => setConfirmando(true)} style={estilos.todas} />
+      {podeMarcar ? (
+        <Botao tipo="secundario" Icone={CheckCheck} rotulo="Marcar todas como vistas" desabilitado={!aVer.length}
+          motivo={aVer.length ? undefined : 'Não há nota para marcar.'} aoTocar={() => setConfirmando(true)} style={estilos.todas} />
+      ) : null}
       {secoes.length ? secoes.map((s) => (
         <View key={s.chave} style={estilos.secao}>
           <Texto variante="rotulo" nivel={3}>{`${s.titulo} (${s.grupos.reduce((n, g) => n + g.notas.length, 0)})`}</Texto>
           <View role="list">
             <Grade gap={espaco(1)} alinhar="inicio">
-              {s.grupos.map((g) => <GrupoDaNota key={g.chave} grupo={g} modo="modal" abrindo={abrindo} aoAbrir={aoAbrir} aoMarcar={aoMarcar} />)}
+              {s.grupos.map((g) => <GrupoDaNota key={g.chave} grupo={g} modo="modal" abrindo={abrindo} aoAbrir={aoAbrir} aoMarcar={aoMarcar} podeMarcar={podeMarcar} />)}
             </Grade>
           </View>
         </View>

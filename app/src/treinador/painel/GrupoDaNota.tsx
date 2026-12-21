@@ -19,12 +19,14 @@ import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
  * em até 2 linhas com "…" e o texto inteiro na dica (`title`); `modal`: a nota inteira, quebrando em quantas linhas precisar.
  * Ao sair da lista (vista), esmaece rápido, a menos que o movimento esteja reduzido.
  */
-export function GrupoDaNota({ grupo, modo, abrindo, aoAbrir, aoMarcar }: {
+export function GrupoDaNota({ grupo, modo, abrindo, aoAbrir, aoMarcar, podeMarcar }: {
   grupo: GrupoDeNotas;
   modo: 'cartao' | 'modal';
   abrindo: string | null;
   aoAbrir: (chave: string) => void;
   aoMarcar: (chaves: string[]) => void;
+  /** Com `REGISTRO_REAGIR`; sem ela a nota só se lê e se abre (a API recusaria o visto com 403). */
+  podeMarcar: boolean;
 }) {
   const { cores } = useTema();
   const reduzido = useMovimentoReduzido();
@@ -41,12 +43,11 @@ export function GrupoDaNota({ grupo, modo, abrindo, aoAbrir, aoMarcar }: {
         {varias ? <Texto variante="pequeno" numerico>{`${grupo.notas.length} notas`}</Texto> : null}
       </View>
       {grupo.notas.map((n) => <LinhaDeUmaNota key={n.chave} nota={n} modo={modo} carregando={abrindo === n.chave} aoAbrir={() => aoAbrir(n.chave)} />)}
-      <View style={estilos.rodape}>
+      {podeMarcar ? <View style={estilos.rodape}>
         <Botao tipo="fantasma" tamanho="pequeno" Icone={Check} rotulo="Marcar como vista"
           rotuloAcessivel={`Marcar como vista: ${grupo.alunoNome}${varias ? `, ${grupo.notas.length} notas` : ''}`}
           aoTocar={() => aoMarcar(grupo.notas.map((n) => n.chave))} />
-      </View>
-      <View aria-hidden style={[estilos.fio, { backgroundColor: cores.divisor }]} />
+      </View> : <View style={estilos.respiro} />}
     </Animated.View>
   );
 }
@@ -88,5 +89,5 @@ const estilos = StyleSheet.create({
   exercicio: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   nomeDoExercicio: { flexShrink: 1, minWidth: 0 },
   rodape: { alignItems: 'flex-end' },
-  fio: { height: 0 },
+  respiro: { height: espaco(0.75) },
 });

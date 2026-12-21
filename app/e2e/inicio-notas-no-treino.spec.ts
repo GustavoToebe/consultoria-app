@@ -75,7 +75,7 @@ async function preparar(page: Page, o: { largura?: number; tema?: 'CLARO' | 'ESC
   await fixarHoje(page);
   if (o.tema) await page.addInitScript(([id, tema]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema })), [TREINADOR.id, o.tema] as const);
   const buscas: string[] = [];
-  const permissoes = [...PERMISSOES_TREINADOR.filter((p) => (o.sensivel ?? true) || p !== 'ALUNO_SENSIVEL_LER'), 'REGISTRO_LER'];
+  const permissoes = [...PERMISSOES_TREINADOR.filter((p) => (o.sensivel ?? true) || p !== 'ALUNO_SENSIVEL_LER'), 'REGISTRO_LER', 'REGISTRO_REAGIR'];
   const api = await simularApi(page, {
     ...(await sessao(page, TREINADOR, { permissoes, retornoHabilitado: true, regrasAtencaoHabilitada: o.regras ?? true })),
     'GET /painel': { corpo: PAINEL },

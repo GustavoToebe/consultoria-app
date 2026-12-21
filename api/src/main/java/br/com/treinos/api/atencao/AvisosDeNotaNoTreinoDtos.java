@@ -7,7 +7,8 @@ import java.util.UUID;
 
 /**
  * Contrato de {@code GET /notas-de-exercicio/avisos}: ids, nomes, datas e, só para quem tem {@code ALUNO_SENSIVEL_LER}, um trecho
- * curto da nota (D7, Gustavo, 07/12); nunca o texto inteiro.
+ * curto da nota (D7, Gustavo, 07/12) e, desde o bloco 14 (21/12, plano notas-para-ver), o texto inteiro dela (até 300 caracteres), que o
+ * modal "Notas para ver" mostra e a busca de dor lê; reverte o "nunca o texto inteiro" do D7, a confirmar pelo Gustavo.
  */
 public final class AvisosDeNotaNoTreinoDtos {
 

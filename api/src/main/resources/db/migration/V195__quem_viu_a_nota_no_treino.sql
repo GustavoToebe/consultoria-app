@@ -1,5 +1,7 @@
 -- "Notas para ver" do painel do treinador (bloco 14, plano notas-para-ver-21-12): o "visto" do aviso da nota passa a poder ser dado
 -- sem abrir o treino (PUT/DELETE .../notas-de-exercicio/avisos/{id}/visto e "marcar todas") e a equipe vê quem deu. Segue a V122:
 -- visto_em já é um só por aviso, então o estado vale para a equipe toda; só falta o autor.
--- Aditiva: coluna nula, sem FK (como troca_exercicio_visto, V080): se o usuário sair da equipe o nome some e o "visto" continua.
+-- Aditiva (expand/contract, AGENTS.md "Migration nova"): coluna nula, e por isso sem FK para usuario, que seria constraint nova numa
+-- tabela que já existe. Consequência: se quem deu o visto sair da equipe, visto_por aponta para ninguém e a lista mostra "Vista" sem o
+-- nome (a consulta junta por left join e já trata o nulo); o visto em si continua.
 ALTER TABLE aviso_nota_no_treino ADD COLUMN visto_por uuid;

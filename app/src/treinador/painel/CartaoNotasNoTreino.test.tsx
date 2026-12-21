@@ -10,6 +10,7 @@ import { CartaoNotasNoTreino } from './CartaoNotasNoTreino';
 
 const mockAvisar = jest.fn();
 const mockSessoes = jest.fn<Promise<{ sessoes: Partial<SessaoConcluidaDoServidor>[] }>, [string, string, string]>();
+let mockPodeReagir = true;
 const mockMarcar = jest.fn<Promise<void>, [string]>();
 const mockDesfazer = jest.fn<Promise<void>, [string]>();
 const mockMarcarTodas = jest.fn<Promise<{ marcadas: number }>, [string[]]>();
@@ -46,6 +47,7 @@ jest.mock('../../ui/Estados', () => ({
   MensagemErro: ({ texto, tentarDeNovo }: { texto: string; tentarDeNovo?: () => void }) =>
     require('react').createElement(require('react-native').Pressable, { testID: 'erro', accessibilityLabel: texto, onPress: tentarDeNovo }),
 }));
+jest.mock('../../sessao/SessaoProvider', () => ({ useSessao: () => ({ pode: (p: string) => p !== 'REGISTRO_REAGIR' || mockPodeReagir }) }));
 jest.mock('../../ui/Aviso', () => ({ useAviso: () => ({ avisar: mockAvisar }) }));
 jest.mock('../../ui/Folha', () => ({
   Folha: ({ visivel, titulo, children }: { visivel: boolean; titulo: string; children?: ReactNode }) =>
@@ -93,6 +95,7 @@ const tocar = async (no: ReactTestInstance) => {
 
 beforeEach(() => {
   mockAvisar.mockReset();
+  mockPodeReagir = true;
   mockSessoes.mockReset();
   mockMarcar.mockReset().mockResolvedValue(undefined);
   mockDesfazer.mockReset().mockResolvedValue(undefined);
@@ -251,5 +254,12 @@ describe('CartaoNotasNoTreino (bloco Notas para ver)', () => {
     });
     expect(mockMarcarTodas).toHaveBeenCalledWith(['a1', 'b1', 'c1', 'd1']);
     expect(mockAvisar).toHaveBeenCalledWith('4 notas marcadas como vistas.', 'neutro', expect.objectContaining({ rotulo: 'Desfazer' }));
+  });
+
+  test('sem REGISTRO_REAGIR não há "Marcar como vista" nem "Marcar todas" (a nota continua abrindo o treino)', () => {
+    mockPodeReagir = false;
+    const r = montar(pronta([aviso('a1', 'Ana', '2026-11-30T12:00:00Z'), aviso('b1', 'Bruno', '2026-11-29T12:00:00Z')]), { tamanho: 1 });
+    expect(r.root.findAllByProps({ testID: 'botao-Marcar como vista' })).toHaveLength(0);
+    expect(linhas(r)).toHaveLength(2);
   });
 });

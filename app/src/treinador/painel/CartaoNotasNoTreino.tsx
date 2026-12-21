@@ -10,6 +10,7 @@ import {
 } from '../../dominio/avisosDeNota';
 import type { TamanhoDoBloco } from '../../dominio/painelBlocos';
 import type { Fonte } from '../../dominio/painelDoInicio';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
 import { useAviso } from '../../ui/Aviso';
 import { Botao } from '../../ui/Botao';
@@ -42,6 +43,7 @@ export function CartaoNotasNoTreino({ fonte, tamanho, hoje, aoAtualizar }: {
   aoAtualizar: () => void;
 }) {
   const { avisar } = useAviso();
+  const podeMarcar = useSessao().pode('REGISTRO_REAGIR');
   const [listaAberta, setListaAberta] = useState(false);
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [aberto, setAberto] = useState<{ alunoId: string; sessao: SessaoConcluidaDoServidor } | null>(null);
@@ -88,7 +90,7 @@ export function CartaoNotasNoTreino({ fonte, tamanho, hoje, aoAtualizar }: {
         <View role="list">
           <Grade gap={espaco(1)} alinhar="inicio">
             {grupos.slice(0, limite).map((g) => (
-              <GrupoDaNota key={g.chave} grupo={g} modo="cartao" abrindo={abrindo} aoAbrir={abrirPorChave} aoMarcar={(ids) => void marcar(ids)} />
+              <GrupoDaNota key={g.chave} grupo={g} modo="cartao" abrindo={abrindo} aoAbrir={abrirPorChave} aoMarcar={(ids) => void marcar(ids)} podeMarcar={podeMarcar} />
             ))}
           </Grade>
         </View>
@@ -99,7 +101,7 @@ export function CartaoNotasNoTreino({ fonte, tamanho, hoje, aoAtualizar }: {
       ) : null}
       <Folha visivel={listaAberta} titulo={TITULO_DAS_NOTAS} aoFechar={() => setListaAberta(false)}>
         <ListaDasNotas avisos={avisos} hoje={hoje} contagem={contagem} abrindo={abrindo} aoAbrir={abrirPorChave}
-          aoMarcar={(ids) => void marcar(ids)} aoMarcarTodas={(ids) => void marcarTodas(ids)} />
+          aoMarcar={(ids) => void marcar(ids)} aoMarcarTodas={(ids) => void marcarTodas(ids)} podeMarcar={podeMarcar} />
       </Folha>
       <FolhaTreinoConcluido alunoId={aberto?.alunoId ?? ''} sessao={aberto?.sessao ?? null}
         aoFechar={() => {
