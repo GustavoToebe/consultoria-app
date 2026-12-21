@@ -14,7 +14,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-@Import(EmailDeTeste.class)
+@Import({EmailDeTeste.class, br.com.treinos.api.agente.ProvedorDoAgenteDeTeste.class})
 public abstract class AbstractIntegrationTest {
 
     static final PostgreSQLContainer POSTGRES = PostgresDeTeste.iniciar("treinos_test", "treinos_test", "treinos_test");

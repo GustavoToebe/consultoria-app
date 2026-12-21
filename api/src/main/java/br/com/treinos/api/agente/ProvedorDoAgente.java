@@ -1,0 +1,38 @@
+package br.com.treinos.api.agente;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+
+/**
+ * O provedor de IA do agente (hoje só o Claude, {@link ClienteClaudeAgente}). Interface para os testes trocarem por um provedor
+ * simulado: a suíte nunca chama a API paga.
+ */
+public interface ProvedorDoAgente {
+
+    /**
+     * {@code sistemaFixo}: prompt fixo do servidor; {@code sistemaDaConsultoria}: identidade e preferências (bloco cacheado à parte);
+     * {@code ferramentas}: definições no formato do Claude; {@code mensagens}: blocos {@code role}/{@code content} no formato do Claude.
+     */
+    record Pedido(String sistemaFixo, String sistemaDaConsultoria, ArrayNode ferramentas, ArrayNode mensagens, int maxTokens) {
+        /** Nunca imprime o conteúdo (dado de aluno, preferências e conversa). */
+        @Override
+        public String toString() {
+            return "PedidoAoProvedor[" + mensagens.size() + " mensagens]";
+        }
+    }
+
+    /** {@code conteudo} é a lista de blocos da resposta ({@code text} e {@code tool_use}); {@code paradaPor} é o {@code stop_reason}. */
+    record Resposta(ArrayNode conteudo, String paradaPor, UsoDoProvedor uso) {
+        @Override
+        public String toString() {
+            return "RespostaDoProvedor[" + paradaPor + "]";
+        }
+
+        public JsonNode bloco(int i) {
+            return conteudo.get(i);
+        }
+    }
+
+    /** Falha de rede, tempo esgotado, 429/5xx ou recusa do provedor: {@link AgenteProvedorIndisponivelException}. */
+    Resposta completar(Pedido pedido);
+}

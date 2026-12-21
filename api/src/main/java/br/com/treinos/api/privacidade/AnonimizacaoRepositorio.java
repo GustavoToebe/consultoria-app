@@ -30,6 +30,16 @@ class AnonimizacaoRepositorio {
         jdbc.update("delete from aluno_tag where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 
+    /**
+     * Assistente de IA (V180): o rascunho de antes e a descrição de cada alteração citam o plano do aluno, e a conversa aberta com
+     * ele em foco cita o resto. Saem as alterações do aluno e as conversas dele em foco (mensagens em cascata). Conversa sem o
+     * aluno em foco, que só o cita no texto, sai pela retenção de 90 dias ({@code AgenteRetencao}).
+     */
+    void apagarAssistenteDoAluno(UUID consultoriaId, UUID alunoId) {
+        jdbc.update("delete from agente_alteracao where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from agente_conversa where consultoria_id = ? and aluno_contexto_id = ?", consultoriaId, alunoId);
+    }
+
     /** A observação da série é texto livre do aluno (dado sensível); carga, repetições e datas ficam. */
     void apagarObservacoesDasExecucoes(UUID consultoriaId, UUID alunoId) {
         jdbc.update("update execucao_serie set observacao = null where consultoria_id = ? and aluno_id = ?",

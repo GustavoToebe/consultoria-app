@@ -299,7 +299,10 @@ class ArquiteturaTest {
                                 "SatisfacaoAlunoController",
                                 // Novidades do painel: estado da própria conta da equipe (hasRole TREINADOR, sempre o usuário da sessão);
                                 // sem permissão granular, o app filtra as novidades por permissão.
-                                "NovidadesController").contains(c.getSimpleName())))
+                                "NovidadesController",
+                                // Assistente de IA: conversa e créditos são do usuário da sessão (hasRole TREINADOR; conversa de outra pessoa = 404);
+                                // cada ferramenta confere a permissão da rota equivalente. Identidade e preferências declaram PERM_.
+                                "AgenteController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {
@@ -338,6 +341,16 @@ class ArquiteturaTest {
                 .should().beAnnotatedWith(br.com.treinos.api.contratos.ExigeContratos.class)
                 .because("com TREINOS_CONTRATOS_HABILITADO=false toda rota de contrato responde 503 (ContratosConfiguracao); "
                         + "controller novo sem a anotação ficaria aberto com o módulo desligado")
+                .check(codigo);
+    }
+
+    @Test
+    void controllerDoAgenteExigeAgenteHabilitado() {
+        classes().that().areAnnotatedWith(RestController.class)
+                .and().resideInAPackage("br.com.treinos.api.agente..")
+                .should().beAnnotatedWith(br.com.treinos.api.agente.ExigeAgente.class)
+                .because("sem TREINOS_AGENTE_HABILITADO e a chave do provedor toda rota do assistente responde 503 "
+                        + "(AgenteConfiguracao); controller novo sem a anotação ficaria aberto com o assistente desligado")
                 .check(codigo);
     }
 
