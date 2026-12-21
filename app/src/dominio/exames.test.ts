@@ -6,6 +6,12 @@ import {
   MENSAGEM_DO_PDF_GRANDE, TEXTO_FORA_DA_FAIXA,
 } from './exames';
 
+// O uid novo sai do expo-crypto, que no Jest não gera nada: contador no lugar.
+jest.mock('./uid', () => {
+  let n = 0;
+  return { ...jest.requireActual('./uid'), novoUid: () => `novo-${++n}` };
+});
+
 const HOJE = '2026-12-21';
 
 const exame = (extra: Partial<Exame> = {}): Exame => ({

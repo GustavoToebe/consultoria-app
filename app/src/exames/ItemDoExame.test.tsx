@@ -5,6 +5,7 @@ import type { Exame } from '../api/exames';
 import { ItemDoExame } from './ItemDoExame';
 
 /** O exame na lista: os valores como o laudo traz, "Fora da faixa no laudo" só quando marcado e as ações de cada papel. */
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('../ui/Texto', () => ({ Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children) }));
 jest.mock('../ui/Selo', () => ({ Selo: ({ texto }: { texto: string }) => require('react').createElement(require('react-native').Text, null, texto) }));
 jest.mock('../ui/Divisor', () => ({ Divisor: () => null }));
