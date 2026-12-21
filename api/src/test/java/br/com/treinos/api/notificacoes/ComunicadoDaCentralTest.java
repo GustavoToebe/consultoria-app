@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A revalidação do comunicado da Central: corpo sem HTML e só https, destino só rota interna, horários e tamanhos do contrato 6.9. */
+/** A revalidação do comunicado da Central: corpo sem HTML e só https, destino só rota interna, horários e tamanhos do contrato 6.10. */
 class ComunicadoDaCentralTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -45,6 +45,16 @@ class ComunicadoDaCentralTest {
         assertThat(ComunicadoDaCentral.de(item("![x](//cdn.app/a.png)", null, null))).isEmpty();
         assertThat(ComunicadoDaCentral.de(item("[x][1]\n\n[1]: http://sem-tls.app", null, null))).isEmpty();
         assertThat(ComunicadoDaCentral.de(item("[x][1]\n\n[1]: https://com-tls.app", null, null))).isPresent();
+        // Instrução de processamento (XML/PHP) também é recusada.
+        assertThat(ComunicadoDaCentral.de(item("<?xml version=\"1.0\"?>", null, null))).isEmpty();
+        // Definição de referência dentro de citação, lista ou com recuo: o mesmo alvo https obrigatório.
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n> [r]: javascript:x", null, null))).isEmpty();
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n- [r]: http://x", null, null))).isEmpty();
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n* [r]: //x", null, null))).isEmpty();
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n> > - [r]: data:text/html,x", null, null))).isEmpty();
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n   [r]: ftp://x", null, null))).isEmpty();
+        assertThat(ComunicadoDaCentral.de(item("[x][r]\n\n> [r]: https://com-tls.app", null, null))).isPresent();
+        assertThat(ComunicadoDaCentral.de(item("- [r]: https://com-tls.app", null, null))).isPresent();
         // Menor que sem letra depois não é tag.
         assertThat(ComunicadoDaCentral.de(item("1 < 2 e 3 > 2", null, null))).isPresent();
     }

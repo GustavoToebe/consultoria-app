@@ -23,7 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * A busca dos comunicados da Central (contrato v1, 6.9): upsert pelo id, o que some do retrato fica encerrado, falha de rede, 5xx ou
+ * A busca dos comunicados da Central (contrato v1, 6.10): upsert pelo id, o que some do retrato fica encerrado, falha de rede, 5xx ou
  * resposta fora do contrato mantém o que está guardado, e o item que foge do contrato (HTML, link fora de https) nunca entra. A Central é
  * de mentira (o {@link CentralClient} só existe com a integração ligada); o job é montado à mão com o repositório e o banco de verdade.
  */

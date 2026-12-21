@@ -35,6 +35,13 @@ public class NotificacaoService {
     static final int LIMITE_MAXIMO = 100;
     /** Um dia depois de qualquer data real: "sem cursor" é "antes disto". */
     static final Instant SEM_CURSOR = Instant.parse("9999-01-01T00:00:00Z");
+    /** O menor id possível: sem {@code antesId}, {@code id < ID_MINIMO} nunca vale e o corte fica só por data (estrito). */
+    static final UUID ID_MINIMO = new UUID(0L, 0L);
+    /**
+     * A ordem da lista: data e id decrescentes. O id vai pela forma textual (hexadecimal minúsculo de largura fixa), que ordena como o
+     * {@code uuid} do Postgres (byte a byte sem sinal); {@code UUID.compareTo} do Java compara com sinal e discordaria do {@code id < :antesId}.
+     */
+    static final Comparator<Item> POR_DATA_E_ID = Comparator.comparing(Item::criadaEm).thenComparing(i -> i.id().toString()).reversed();
 
     /** Um item do sino: aviso do sistema ou comunicado. {@code corpo} (Markdown limitado) só no comunicado; {@code texto} é o resumo. */
     public record Item(UUID id, String origem, String tipo, String titulo, String texto, String corpo, String destino, boolean urgente,
@@ -76,13 +83,17 @@ public class NotificacaoService {
     }
 
     /**
-     * A lista unificada: avisos e comunicados do usuário, mais novos primeiro, até {@code limite} itens mais antigos que {@code antes}
-     * (o cursor é a data do último item da página anterior; shortcut: o corte é estrito, então um item com a mesma data exata do último da página
-     * anterior, como dois avisos gravados na mesma transação, pode faltar na página seguinte; trocar por cursor com id se o produto notar). Sessão
-     * de suporte não tem sino: lista vazia, e marcar não grava nada.
+     * A lista unificada: avisos e comunicados do usuário, mais novos primeiro (data e, no empate, id decrescentes), até {@code limite}
+     * itens depois do cursor. O cursor é a data e o id do último item da página anterior ({@code antes}, {@code antesId}): vale
+     * {@code data < antes OR (data = antes AND id < antesId)}, então itens de mesma data não se perdem entre páginas. {@code antes} sem
+     * {@code antesId} corta estrito ({@code data < antes}); {@code antesId} sem {@code antes} é ignorado. Cada origem devolve os seus
+     * {@code limite} primeiros depois do cursor, na mesma ordem total (o id é comparado como no Postgres, byte a byte sem sinal: ver
+     * {@link #POR_DATA_E_ID}); a mescla pega os {@code limite} primeiros, o que basta porque nenhuma origem pode ter mais de
+     * {@code limite} itens entre os {@code limite} primeiros da lista unificada. Sessão de suporte não tem sino: lista vazia, e marcar não
+     * grava nada.
      */
     @Transactional(readOnly = true)
-    public Lista listar(UUID usuarioId, String papel, boolean suporte, Integer limite, Instant antes) {
+    public Lista listar(UUID usuarioId, String papel, boolean suporte, Integer limite, Instant antes, UUID antesId) {
         if (suporte) {
             return new Lista(List.of(), 0, null);
         }
@@ -90,15 +101,16 @@ public class NotificacaoService {
         UUID consultoriaId = TenantContext.get();
         int quantos = limite == null ? LIMITE_PADRAO : Math.max(1, Math.min(limite, LIMITE_MAXIMO));
         Instant corte = antes == null ? SEM_CURSOR : antes;
+        UUID corteId = antes == null || antesId == null ? ID_MINIMO : antesId;
         Instant agora = Instant.now();
         List<Item> itens = new ArrayList<>();
-        avisos.recentes(usuarioId, corte, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
+        avisos.recentes(usuarioId, corte, corteId, PageRequest.of(0, quantos)).forEach(n -> itens.add(new Item(n.getId(), ORIGEM_AVISO, n.getTipo(),
                 n.getTitulo(), n.getTexto(), null, n.getDestino(), false, n.getCriadaEm(), n.getLidaEm() != null)));
-        for (Visivel c : comunicados.visiveis(consultoriaId, usuarioId, publico, agora, corte, quantos)) {
+        for (Visivel c : comunicados.visiveis(consultoriaId, usuarioId, publico, agora, corte, corteId, quantos)) {
             itens.add(new Item(c.id(), ORIGEM_COMUNICADO, TIPO_COMUNICADO, c.titulo(), c.resumo(), c.corpo(), c.destino(), c.urgente(),
                     c.publicarEm(), c.lido()));
         }
-        itens.sort(Comparator.comparing(Item::criadaEm).reversed().thenComparing(Item::id, Comparator.reverseOrder()));
+        itens.sort(POR_DATA_E_ID);
         List<Item> pagina = itens.size() > quantos ? itens.subList(0, quantos) : itens;
         Estado estado = Papel.TREINADOR.name().equals(papel) ? novidades.estado(usuarioId) : null;
         return new Lista(List.copyOf(pagina), naoLidas(consultoriaId, usuarioId, publico, agora), estado);

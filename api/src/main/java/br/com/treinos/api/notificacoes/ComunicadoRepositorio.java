@@ -57,15 +57,16 @@ class ComunicadoRepositorio {
         return jdbc.update("delete from comunicado where encerrado_em is not null and encerrado_em < now() - make_interval(days => ?)", dias);
     }
 
-    /** Os mais novos antes de {@code antes}, até {@code limite}, com a marca de lido do usuário. */
-    List<Visivel> visiveis(UUID consultoriaId, UUID usuarioId, String papel, Instant agora, Instant antes, int limite) {
+    /** Os mais novos depois do cursor ({@code antes}, {@code antesId}), até {@code limite}, com a marca de lido do usuário. */
+    List<Visivel> visiveis(UUID consultoriaId, UUID usuarioId, String papel, Instant agora, Instant antes, UUID antesId, int limite) {
         return jdbc.query("select c.id, c.titulo, c.resumo, c.corpo, c.destino, c.urgente, c.publicar_em, (l.usuario_id is not null) as lido "
                 + "from comunicado c left join comunicado_leitura l on l.comunicado_id = c.id and l.usuario_id = ? and l.consultoria_id = ? "
-                + "where " + VISIVEL + " and c.publicar_em < ? order by c.publicar_em desc, c.id desc limit ?",
+                + "where " + VISIVEL + " and (c.publicar_em < ? or (c.publicar_em = ? and c.id < ?)) "
+                + "order by c.publicar_em desc, c.id desc limit ?",
                 (rs, n) -> new Visivel(rs.getObject("id", UUID.class), rs.getString("titulo"), rs.getString("resumo"), rs.getString("corpo"),
                         rs.getString("destino"), rs.getBoolean("urgente"), rs.getObject("publicar_em", OffsetDateTime.class).toInstant(),
                         rs.getBoolean("lido")),
-                usuarioId, consultoriaId, papel, Timestamp.from(agora), Timestamp.from(agora), Timestamp.from(antes), limite);
+                usuarioId, consultoriaId, papel, Timestamp.from(agora), Timestamp.from(agora), Timestamp.from(antes), Timestamp.from(antes), antesId, limite);
     }
 
     long naoLidos(UUID consultoriaId, UUID usuarioId, String papel, Instant agora) {

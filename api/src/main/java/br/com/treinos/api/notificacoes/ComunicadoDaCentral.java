@@ -11,7 +11,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Um comunicado do retrato da Central (contrato v1, seção 6.9), já revalidado aqui: a Central garante o formato, mas o app confere
+ * Um comunicado do retrato da Central (contrato v1, seção 6.10), já revalidado aqui: a Central garante o formato, mas o app confere
  * de novo antes de gravar (corpo sem HTML e só {@code https}, destino só rota interna). Item fora da regra é descartado inteiro, sem
  * o texto em log. Regra pura, sem banco.
  */
@@ -20,11 +20,11 @@ record ComunicadoDaCentral(UUID id, String titulo, String resumo, String corpo, 
 
     /** O mesmo padrão da Central e do {@code ck_comunicado_destino}: começa em {@code /}, sem {@code //}, esquema nem host. */
     static final Pattern DESTINO = Pattern.compile("^/([A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*)?(\\?[A-Za-z0-9_=&.-]*)?$");
-    private static final Pattern HTML = Pattern.compile("<[/!A-Za-z]");
+    private static final Pattern HTML = Pattern.compile("<[/!?A-Za-z]");
     /** Alvo de link ou imagem em linha: {@code [texto](alvo)} e {@code ![alt](alvo)}. */
     private static final Pattern ALVO = Pattern.compile("]\\(\\s*([^)\\s]*)");
-    /** Alvo de link por referência: {@code [id]: alvo}. */
-    private static final Pattern REFERENCIA = Pattern.compile("(?m)^\\s{0,3}\\[[^\\]]+]:\\s*(\\S*)");
+    /** Alvo de link por referência: {@code [id]: alvo}, também dentro de citação ({@code >}) ou lista ({@code - * +}) e com recuo. */
+    private static final Pattern REFERENCIA = Pattern.compile("(?m)^[\\s>*+-]*\\[[^\\]]+]:\\s*(\\S*)");
     private static final Set<String> PUBLICOS = Set.of("TREINADOR", "ALUNO", "TODOS");
 
     static final int MAXIMO_TITULO = 120;
@@ -62,7 +62,7 @@ record ComunicadoDaCentral(UUID id, String titulo, String resumo, String corpo, 
         return destino != null && destino.length() <= 200 && DESTINO.matcher(destino).matches();
     }
 
-    /** Sem HTML (nenhum {@code <} seguido de letra, {@code /} ou {@code !}) e com links e imagens só {@code https://}. */
+    /** Sem HTML (nenhum {@code <} seguido de letra, {@code /}, {@code !} ou {@code ?}) e com links e imagens só {@code https://}. */
     static boolean corpoValido(String corpo) {
         if (HTML.matcher(corpo).find()) {
             return false;

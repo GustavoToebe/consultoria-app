@@ -1,4 +1,4 @@
--- Central de notificações, passo N2 (docs/planos/central-de-notificacoes-21-12.md; contrato da Central v1, seção 6.9). NÚMERO
+-- Central de notificações, passo N2 (docs/planos/central-de-notificacoes-21-12.md; contrato da Central v1, seção 6.10). NÚMERO
 -- PROVISÓRIO (V190 + 1): a coordenadora renumera no merge. Só aditiva (blue-green): tabelas novas, índice nelas e as FKs em ALTER no fim.
 -- `comunicado` é GLOBAL (igual para todas as consultorias; sem consultoria_id): a API busca o retrato na Central a cada poucos
 -- minutos e faz upsert pelo `id` da Central. `encerrado_em` marca o que sumiu do retrato (arquivado ou expirado lá); volta a nulo se

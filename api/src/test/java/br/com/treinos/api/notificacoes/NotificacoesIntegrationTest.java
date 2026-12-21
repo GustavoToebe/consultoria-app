@@ -254,6 +254,43 @@ class NotificacoesIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void cursorPorDataEIdNaoPerdeNemRepeteItensDeMesmaDataEntreAvisosEComunicados() throws Exception {
+        // Mesma data exata (dois avisos da mesma transação e dois comunicados); ids escolhidos para o Java com sinal discordar do Postgres.
+        Instant mesmaData = Instant.now().minus(800, ChronoUnit.DAYS).truncatedTo(ChronoUnit.MICROS);
+        List<UUID> avisos = List.of(UUID.fromString("f0000000-0000-4000-8000-000000000001"), UUID.fromString("00000000-0000-4000-8000-000000000002"));
+        for (UUID id : avisos) {
+            jdbc.update("insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, destino, chave, criada_em) "
+                    + "values (?, ?, ?, 'PLANO_LIBERADO', 'Plano liberado', 'Texto fixo.', '/aluno/treino', ?, ?)",
+                    id, consultoria, alunoUsuarioId, "cursor-" + id, Timestamp.from(mesmaData));
+        }
+        List<UUID> comunicados = List.of(UUID.fromString("80000000-0000-4000-8000-000000000003"), UUID.fromString("7fffffff-0000-4000-8000-000000000004"));
+        for (UUID id : comunicados) {
+            jdbc.update("insert into comunicado (id, titulo, resumo, corpo, publico, urgente, publicar_em) values (?, 'Aviso', 'Resumo.', 'Texto.', 'ALUNO', false, ?)",
+                    id, Timestamp.from(mesmaData));
+            comunicadosCriados.add(id);
+        }
+        List<String> esperado = new ArrayList<>();
+        java.util.stream.Stream.concat(avisos.stream(), comunicados.stream()).map(UUID::toString).sorted(java.util.Comparator.reverseOrder()).forEach(esperado::add);
+
+        // Primeira página só com "antes" (sem id): corte estrito pela data, como sempre.
+        String caminho = "/notificacoes?limite=2&antes=" + mesmaData.plusSeconds(1);
+        List<String> vistos = new ArrayList<>();
+        for (int pagina = 0; pagina < 5; pagina++) {
+            JsonNode lista = api.get(caminho, aluno, 200);
+            JsonNode itens = lista.path("itens");
+            if (itens.isEmpty()) {
+                break;
+            }
+            itens.forEach(i -> vistos.add(i.path("id").asString()));
+            JsonNode ultimo = itens.get(itens.size() - 1);
+            caminho = "/notificacoes?limite=2&antes=" + ultimo.path("criadaEm").asString() + "&antesId=" + ultimo.path("id").asString();
+        }
+        assertThat(vistos).containsExactlyElementsOf(esperado);
+        // "antes" sem "antesId" continua estrito: nada da mesma data volta.
+        assertThat(api.get("/notificacoes?limite=100&antes=" + mesmaData, aluno, 200).path("itens").toString()).doesNotContain(esperado.get(0));
+    }
+
+    @Test
     void atencaoDoResponsavelRegistraOSinoMesmoSemPushEOMesmoEventoNaoDuplica() throws Exception {
         jdbc.update("update aluno set responsavel_id = ? where id = ?", adminId, alunoId);
         TransactionTemplate t = new TransactionTemplate(transacoes);

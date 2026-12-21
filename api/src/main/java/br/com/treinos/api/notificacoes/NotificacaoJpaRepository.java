@@ -13,8 +13,10 @@ import java.util.UUID;
 /** Leitura e "marcar como lida" dos avisos do sino, já filtrados pela consultoria ({@code @TenantId}); sempre com o usuário da sessão explícito. */
 interface NotificacaoJpaRepository extends JpaRepository<Notificacao, UUID> {
 
-    @Query("select n from Notificacao n where n.usuarioId = :usuarioId and n.criadaEm < :antes order by n.criadaEm desc, n.id desc")
-    List<Notificacao> recentes(UUID usuarioId, Instant antes, Pageable pagina);
+    /** Cursor por ({@code criadaEm}, {@code id}): dois avisos com a mesma data (mesma transação) não se perdem entre páginas. */
+    @Query("select n from Notificacao n where n.usuarioId = :usuarioId and (n.criadaEm < :antes or (n.criadaEm = :antes and n.id < :antesId)) "
+            + "order by n.criadaEm desc, n.id desc")
+    List<Notificacao> recentes(UUID usuarioId, Instant antes, UUID antesId, Pageable pagina);
 
     @Query("select count(n) from Notificacao n where n.usuarioId = :usuarioId and n.lidaEm is null")
     long naoLidas(UUID usuarioId);

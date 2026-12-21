@@ -29,12 +29,13 @@ public class NotificacoesController {
         this.notificacoes = notificacoes;
     }
 
-    /** {@code limite} 1 a 100 (padrão 30); {@code antes} é a data do último item da página anterior. */
+    /** {@code limite} 1 a 100 (padrão 30); cursor = {@code antes} e {@code antesId} (data e id do último item da página anterior). */
     @PreAuthorize("hasAnyRole('TREINADOR','ALUNO')")
     @GetMapping("/notificacoes")
     public Lista listar(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestParam(required = false) Integer limite,
-                        @RequestParam(required = false) Instant antes) {
-        return notificacoes.listar(eu.usuarioId(), eu.papel(), eu.suporte(), limite, antes);
+                        @RequestParam(required = false) Instant antes,
+                        @RequestParam(required = false) UUID antesId) {
+        return notificacoes.listar(eu.usuarioId(), eu.papel(), eu.suporte(), limite, antes, antesId);
     }
 
     @PreAuthorize("hasAnyRole('TREINADOR','ALUNO')")

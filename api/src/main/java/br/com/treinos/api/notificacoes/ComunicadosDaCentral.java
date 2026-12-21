@@ -21,7 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * Busca periódica dos comunicados da Central (contrato v1, seção 6.9): a API chama {@code GET /integracao/v1/produtos/{produto}/comunicados}
+ * Busca periódica dos comunicados da Central (contrato v1, seção 6.10): a API chama {@code GET /integracao/v1/produtos/{produto}/comunicados}
  * (HMAC do {@link CentralClient}; o aparelho nunca fala com a Central e este app não tem rota de entrada) a cada
  * {@code treinos.comunicados.intervalo-ms} (padrão 10 min) e guarda o retrato, com upsert pelo {@code id} da Central. O que sumiu do
  * retrato foi arquivado ou expirou lá: fica encerrado aqui. Só existe com a integração ligada ({@code treinos.integracao.ativa}, que exige
