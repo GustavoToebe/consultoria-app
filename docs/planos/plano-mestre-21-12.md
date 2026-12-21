@@ -129,7 +129,8 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 | Bloco | Plano | Estado | Último passo | Commit | Observação |
 | --- | --- | --- | --- | --- | --- |
 | 0 | preparação | Em andamento | planos copiados, worktrees | — | worktree do app estava em checkout interrompido (lock velho); restaurada |
-| 1 | ajustes-e-acabamento-21-12 | Não iniciado | — | — | — |
+| 1 | ajustes-e-acabamento-21-12 | Em andamento | código pronto (WIP local `4d5567081`); `mvn verify` completo e e2e em verificação | — | V166 e V167 locais; a main não andou até 21/12 16h |
+| 11 | agua-meta-do-treinador-21-12 (roteiro: logo depois do Bloco 1, antes do Bloco 2; dependência: Bloco 1 Pronto) | Não iniciado | — | — | A1 a A6; `revisor` no contrato e na migration; migration só depois do merge da `origin/main`; não toca em pagamentos |
 | 2 | cores-e-acessibilidade-21-12 | Em andamento | regra pura, Marca, editores, aluno e sobras prontos; falta API (cor opcional em TipoDeSerie; OMITIR a chave quando nula: apps já instalados rejeitam `cor` no pacote) e e2e | 4d5567081 (WIP local, junto do Bloco 1) | depende do OTA do Gustavo para apps antigos |
 | 3 | registro-e-acompanhamento + academia-e-cargas-possiveis | Não iniciado | — | — | — |
 | 4 | central-de-notificacoes-21-12 | Não iniciado | — | — | — |
@@ -138,8 +139,8 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 | 7 | colar-e-importar-treino-dieta-21-12 | Não iniciado | — | — | — |
 | 8 | reformulacao-fluxo-central + assistente-operacional-ia | Não iniciado | — | — | — |
 | 9 | exames-de-sangue-21-12 | Não iniciado | — | — | — |
-| 10 | notas-para-ver-21-12 (roda depois do Bloco 2) | Não iniciado | — | — | — |
-| 11 | metodologia-leitura-21-12 (depois do push do Bloco 2; PR + merge pela CI, a pedido) | Não iniciado | — | — | — |
+| 14 | notas-para-ver-21-12 (renumerado: o 10 do roteiro é o Financeiro, de outra sessão; roda depois do Bloco 2) | Não iniciado | — | — | — |
+| 15 | metodologia-leitura-21-12 (renumerado; depois do push do Bloco 2; PR + merge pela CI, a pedido) | Não iniciado | — | — | — |
 | 12 | PRs #379, #371, #370, #360 (aprovado pelo Gustavo em 21/12; por PR e CI) | Em andamento | agentes nos três PRs; #379 atualizado com a main | — | CI do #379 rodando |
 | 13 | carregamento-e-abertura-21-12 (hand-off de outra sessão; worktree `consultoria-app/.claude/worktrees/carregamento-abertura`, branch `front/carregamento-abertura`) | Não iniciado | rascunhos web e Android sem revisão | — | e2e só com o Playwright livre; PR + merge pela CI, a pedido |
 
@@ -151,3 +152,6 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 - Ordem seguinte: terminar verificação e publicar Blocos 1 e 2 (merge da `origin/main`, V168 em diante se as V166/V167 colidirem), Blocos 10 a 13 (Notas para ver, Metodologia, PRs, Abertura), depois 3 a 9. Financeiro (`financeiro-planos-e-lancamentos-21-12.md`) segue em paralelo: F3 precisa de revisor antes do commit.
 - Subagentes não sobrevivem ao reinício: relançar a partir desta tabela.
 
+
+- **Bloco 10 (Financeiro) é de outra sessão (aviso do Gustavo, 21/12):** a coordenadora não toca nele nem nos arquivos de pagamentos. O trabalho local já feito antes do aviso fica parado, sem publicar, na branch `financeiro-21-12` (worktree `consultoria-app-financeiro`; commits locais `75cd3e997` e `3ac86f062`: F1 e F2 API e tela, F3 API corrigida pela revisão; faltam F3 tela, F4 em diante, `AGENTS.md`).
+- Água (Bloco 11) entra antes do Bloco 2; o Bloco 2 já tem código pronto no WIP local, só não é publicado antes da Água.
