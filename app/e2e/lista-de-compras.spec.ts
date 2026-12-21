@@ -505,21 +505,21 @@ for (const largura of [390, 1280]) {
     await expect(folha.getByText('7 itens · 30 dias', { exact: true })).toBeVisible();
     await expect(folha.getByText('60 un · 5 dúzias', { exact: true })).toBeVisible();
 
-    // O ⓘ: nome "Sobre esta prévia", as duas notas na descrição; toque abre, Esc fecha só o balão, Enter e Espaço alternam.
+    // O ⓘ "Sobre esta prévia" (15/12: as notas passam de 2 linhas, então é popover, num portal fora da Folha): o clique abre
+    // com o título e as duas notas; o Esc fecha só ele (a Folha continua) e devolve o foco ao ⓘ; o Enter reabre.
     const dica = folha.getByRole('button', { name: 'Sobre esta prévia' });
     await expect(dica).toHaveAccessibleDescription(/Prévia com os fatores atuais da biblioteca[\s\S]*Apenas um cálculo estimado/);
     await dica.click();
     await expect(dica).toHaveAttribute('aria-expanded', 'true');
-    await expect(folha.getByText(/^Prévia com os fatores atuais/).filter({ visible: true })).toHaveCount(1);
+    const popover = page.getByRole('dialog', { name: 'Sobre esta prévia' });
+    await expect(popover.getByText(/^Prévia com os fatores atuais da biblioteca[\s\S]*Apenas um cálculo estimado/)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dica).toHaveAttribute('aria-expanded', 'false');
     await expect(folha).toBeVisible();
-    await dica.focus();
-    if ((await dica.getAttribute('aria-expanded')) === 'true') await page.keyboard.press('Enter');
-    await expect(dica).toHaveAttribute('aria-expanded', 'false');
+    await expect(dica).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(dica).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press(' ');
+    await page.keyboard.press('Escape');
     await expect(dica).toHaveAttribute('aria-expanded', 'false');
 
     // Rodapé fixo: PDF à esquerda e Fechar à direita no PC; no celular, empilhados com o Fechar em cima.
@@ -577,7 +577,8 @@ for (const largura of [390, 1280]) {
     await page.setViewportSize({ width: largura, height: 900 });
     const { folha, errosDaPagina } = await abrirPrevia(page, PREVIA);
     await folha.getByRole('button', { name: 'Sobre as opções das refeições' }).click();
-    const texto = folha.getByText(/^Nas refeições com mais de uma opção/).filter({ visible: true });
+    // O balão mora num portal fora do painel da folha (15/12): a busca é na página.
+    const texto = page.getByText(/^Nas refeições com mais de uma opção/).filter({ visible: true });
     await expect(texto).toHaveCount(1);
     // Os quatro cantos do texto do balão (no PC ele passa da coluna das opções e cobre a lista): nada pinta por cima.
     const cobertos = await texto.evaluate((t) => {

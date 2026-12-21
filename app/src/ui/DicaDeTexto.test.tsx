@@ -1,47 +1,56 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-import type { ReactTestRenderer } from 'react-test-renderer';
+import type { ReactTestInstance, ReactTestRenderer } from 'react-test-renderer';
 
 import { DicaDeTexto } from './DicaDeTexto';
 
-/** O balão do ⓘ abre embaixo; com o ⓘ na metade de baixo da janela (a barra fixa do "Próximo") abre em cima. */
-jest.mock('../tema/TemaProvider', () => ({
-  useTema: () => ({ cores: require('../tema/tokens').ESCURO, bordas: { bloco: 1 } }),
-}));
+/**
+ * Dica ou popover (15/12): texto curto é dica (sem título); texto longo, com quebra de linha, com `itens` ou com `titulo`
+ * vira popover (`role=dialog` com o título, `aria-haspopup`). Os dois abrem no toque e moram no balão do `ui/Balao`
+ * (no celular, um `Modal` transparente). Dados fictícios.
+ */
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
+jest.mock('../tema/TemaProvider', () => ({ useTema: () => ({ cores: require('../tema/tokens').ESCURO, bordas: { bloco: 1 } }) }));
 jest.mock('./Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
-jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
-jest.mock('./usoWeb', () => ({ useCliqueFora: () => undefined }));
 
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
-const RN = require('react-native') as typeof import('react-native');
-jest.spyOn(RN, 'useWindowDimensions').mockImplementation(() => ({ width: 390, height: 800, scale: 1, fontScale: 1 }));
 
-const { act, create } = Renderer;
+const CURTO = 'Ficam só aqui: o app não manda lembrete.';
+const LONGO = 'Simples: uma linha por exercício, com séries, repetições e descanso; a carga e o RIR, quando iguais em todas as séries.';
 
-/** Abre o ⓘ com a âncora na altura `y` da janela e devolve o estilo do balão (o único filho absoluto). */
-function abrirEm(y: number) {
-  let r!: ReactTestRenderer;
-  act(() => { r = create(<DicaDeTexto rotulo="Ver nome completo" texto="Nome completo do exercício" />); });
-  const doBotao = r.root.findAll((n) => n.props.accessibilityLabel === 'Ver nome completo');
-  for (const n of doBotao.filter((x) => x.instance && typeof x.instance.measureInWindow === 'function')) {
-    n.instance.measureInWindow = (f: (x: number, y: number, w: number, h: number) => void) => f(300, y, 44, 44);
-  }
-  act(() => doBotao.find((x) => typeof x.props.onPress === 'function')!.props.onPress());
-  const balao = r.root.findAll((n) => typeof n.type === 'string' && RN.StyleSheet.flatten(n.props.style)?.position === 'absolute')[0];
-  return RN.StyleSheet.flatten(balao.props.style);
+function montar(props: Partial<Parameters<typeof DicaDeTexto>[0]>): ReactTestRenderer {
+  let raiz!: ReactTestRenderer;
+  Renderer.act(() => { raiz = Renderer.create(<DicaDeTexto rotulo="Sobre os retornos" texto={CURTO} testID="balao" {...props} />); });
+  return raiz;
 }
+const botao = (raiz: ReactTestRenderer): ReactTestInstance => raiz.root.findAll((n) => typeof n.props.onPress === 'function' && n.props.accessibilityRole === 'button')[0];
+const balao = (raiz: ReactTestRenderer) => raiz.root.findAll((n) => n.props.testID === 'balao' && typeof n.type === 'string')[0];
 
 describe('DicaDeTexto', () => {
-  it('abre embaixo do ⓘ quando ele está na metade de cima', () => {
-    const estilo = abrirEm(100);
-    expect(estilo.top).toBe(44);
-    expect(estilo.bottom).toBeUndefined();
+  it('texto curto: dica, sem papel de diálogo; o toque abre o balão', () => {
+    const raiz = montar({});
+    expect(botao(raiz).props['aria-haspopup']).toBeUndefined();
+    Renderer.act(() => botao(raiz).props.onPress());
+    expect(balao(raiz).props.role).toBeUndefined();
   });
 
-  it('abre em cima do ⓘ quando ele está na metade de baixo (barra fixa)', () => {
-    const estilo = abrirEm(740);
-    expect(estilo.bottom).toBe(44);
-    expect(estilo.top).toBeUndefined();
+  it('texto longo: popover com o rótulo como título, aria-haspopup e a descrição mantida', () => {
+    const raiz = montar({ texto: LONGO });
+    expect(botao(raiz).props['aria-haspopup']).toBe('dialog');
+    expect(botao(raiz).props.accessibilityHint).toBe(LONGO);
+    Renderer.act(() => botao(raiz).props.onPress());
+    expect(balao(raiz).props.role).toBe('dialog');
+    expect(balao(raiz).props['aria-label']).toBe('Sobre os retornos');
+    Renderer.act(() => botao(raiz).props.onPress());
+    expect(balao(raiz)).toBeUndefined();
+  });
+
+  it('com título ou com quebra de linha também é popover; o título vale sobre o rótulo', () => {
+    const comTitulo = montar({ titulo: 'Como fechar o período' });
+    Renderer.act(() => botao(comTitulo).props.onPress());
+    expect(balao(comTitulo).props['aria-label']).toBe('Como fechar o período');
+    const comQuebra = montar({ texto: 'Ordem:\n1. Ler.' });
+    expect(botao(comQuebra).props['aria-haspopup']).toBe('dialog');
   });
 });

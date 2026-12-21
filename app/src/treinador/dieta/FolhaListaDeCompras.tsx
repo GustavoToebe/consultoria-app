@@ -34,11 +34,11 @@ import { Folha } from '../../ui/Folha';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { EscolhaDoPeriodo, ListaDeCompras, textoDasVariacoes } from '../../ui/ListaDeCompras';
 import { Selo } from '../../ui/Selo';
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { buscarFatores } from './buscarFatores';
-import { DicaDaPrevia } from './DicaDaPrevia';
 import { OpcoesDaPrevia } from './OpcoesDaPrevia';
 
 /** Corpo da folha a partir do qual as opções e a lista ficam lado a lado (35% | 65%); abaixo, empilham. */
@@ -155,7 +155,7 @@ export function FolhaListaDeCompras({
         <View style={[estilos.resumo, dicaAberta && estilos.porCima]}>
           {/* O selo se alinha pelo topo (`alignSelf`); a caixa o centra na altura do ⓘ. */}
           <View><Selo texto="Prévia" tipo="atencao" /></View>
-          <DicaDaPrevia texto={notas} aoMudar={setDicaAberta} />
+          <DicaDeTexto rotulo="Sobre esta prévia" texto={notas} aoMudar={setDicaAberta} />
           {linhas.length ? <Texto variante="suave" numerico accessibilityLiveRegion="polite">{`${contagemDoGrupo(linhas.length)} · ${textoDoPeriodo(periodo)}`}</Texto> : null}
         </View>
         {/* Lista vazia: o período não muda nada (o vazio diz por quê). */}

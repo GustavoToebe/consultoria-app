@@ -123,7 +123,8 @@ for (const largura of [390, 1280]) {
       await expect(folha.getByText(/^Vencida/)).toHaveCount(0);
       await expect(folha.getByText('16/11 a 30/11 · 15 dias', { exact: true })).toBeVisible();
       await expect(folha.getByRole('button', { name: 'Finalizar pasta' })).toBeVisible();
-      await expect(folha.getByRole('button', { name: 'Sobre esta tela' })).toBeVisible();
+      // O ⓘ ao lado do "Finalizar pasta" virou o popover "Como fechar o período" (15/12).
+      await expect(folha.getByRole('button', { name: 'Como fechar o período' })).toBeVisible();
       await expect(folha.getByRole('button', { name: `Mais ações ${DA_PASTA}` })).toBeVisible();
       expect(errosDaPagina).toEqual([]);
     });
