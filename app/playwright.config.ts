@@ -26,6 +26,9 @@ export default defineConfig({
     // Os mocks da API são `page.route`, e um service worker ativo atenderia as requisições antes deles. O spec do PWA, que
     // precisa do SW de verdade, liga de novo com `test.use({ serviceWorkers: 'allow' })`.
     serviceWorkers: 'block',
+    // A abertura animada (~1 s) não vale nas telas dos outros specs: o gancho `treinos:semAbertura` a pula. O spec
+    // `abertura-e-carregamento.spec.ts` troca este estado por um vazio (`test.use({ storageState: ... })`).
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORTA}`, localStorage: [{ name: 'treinos:semAbertura', value: '1' }] }] },
   },
   outputDir: `test-results-e2e-${PORTA}`,
   projects: [

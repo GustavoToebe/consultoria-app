@@ -171,7 +171,7 @@ export function CartaoMeuPlano() {
   );
 }
 
-const ICONE_DA_ACAO = {
+export const ICONE_DA_ACAO = {
   PAGAR_OVERTRAINING_PAY: QrCode,
   PAGAR_INFINITEPAY: CreditCard,
   PAGAR_LINK_PROPRIO: ExternalLink,
@@ -258,14 +258,16 @@ export function AcoesDaCobranca({ cobranca, acoes, doCartao, linkProprio, aoMuda
  * "Pagar" pela InfinitePay (pede o link à API) ou pelo link de pagamento do treinador (o do plano, sem passar pela API): abre
  * fora do app e sem token (`abrirPagamento` confere o https). Na web a aba é aberta dentro do clique; o aluno paga lá e, ao
  * voltar, a lista recarrega. A baixa nunca vem daqui: a da InfinitePay vem do servidor, a do link próprio é do treinador.
+ * `tipo` primário só na ação principal da tela de acesso pausado (21/12); no "Meu plano" fica secundário.
  */
-function BotaoPagar({ cobranca, acao, rotulo, cheio, linkProprio, aoMudar }: {
+export function BotaoPagar({ cobranca, acao, rotulo, cheio, linkProprio, aoMudar, tipo = 'secundario' }: {
   cobranca: CobrancaDoAluno;
   acao: Exclude<AcaoDePagamento, 'COPIAR_PIX' | 'PAGAR_OVERTRAINING_PAY'>;
   rotulo: string;
   cheio: boolean;
   linkProprio: string | null;
   aoMudar: () => void;
+  tipo?: 'primario' | 'secundario';
 }) {
   const { avisar } = useAviso();
   const [abrindo, setAbrindo] = useState(false);
@@ -291,7 +293,7 @@ function BotaoPagar({ cobranca, acao, rotulo, cheio, linkProprio, aoMudar }: {
       });
   };
   return (
-    <Botao rotulo={rotulo} Icone={ICONE_DA_ACAO[acao]} tipo="secundario" rotuloAcessivel={`${rotulo}: ${mes}, ${centavosParaTela(cobranca.valorCentavos)}`}
+    <Botao rotulo={rotulo} Icone={ICONE_DA_ACAO[acao]} tipo={tipo} rotuloAcessivel={`${rotulo}: ${mes}, ${centavosParaTela(cobranca.valorCentavos)}`}
       cheio={cheio} style={cheio ? estilos.botaoCheio : undefined} carregando={abrindo} aoTocar={pagar} />
   );
 }
