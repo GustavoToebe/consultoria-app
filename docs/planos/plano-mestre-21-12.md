@@ -138,3 +138,8 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 | 7 | colar-e-importar-treino-dieta-21-12 | Não iniciado | — | — | — |
 | 8 | reformulacao-fluxo-central + assistente-operacional-ia | Não iniciado | — | — | — |
 | 9 | exames-de-sangue-21-12 | Não iniciado | — | — | — |
+| 10 | notas-para-ver-21-12 (roda depois do Bloco 2) | Não iniciado | — | — | — |
+| 11 | metodologia-leitura-21-12 (depois do push do Bloco 2; PR + merge pela CI, a pedido) | Não iniciado | — | — | — |
+| 12 | PRs #379, #371, #370, #360 (aprovado pelo Gustavo em 21/12; por PR e CI) | Em andamento | agentes nos três PRs; #379 atualizado com a main | — | CI do #379 rodando |
+| 13 | carregamento-e-abertura-21-12 (hand-off de outra sessão; worktree `consultoria-app/.claude/worktrees/carregamento-abertura`, branch `front/carregamento-abertura`) | Não iniciado | rascunhos web e Android sem revisão | — | e2e só com o Playwright livre; PR + merge pela CI, a pedido |
+

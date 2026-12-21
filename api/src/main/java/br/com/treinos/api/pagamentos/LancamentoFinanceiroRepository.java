@@ -35,7 +35,7 @@ public interface LancamentoFinanceiroRepository extends JpaRepository<Lancamento
 
     String FILTRO = "l.data between :de and :ate and (:tipo is null or l.tipo = :tipo) "
             + "and (:filtraCategorias = false or lower(l.categoria) in :categorias) "
-            + "and (:busca = false or lower(l.descricao) like :texto escape '\\') ";
+            + "and (:busca = false or l.descricaoBusca like :texto escape '\\') ";
 
     /** As categorias já usadas (para o filtro), em ordem alfabética; até 200. */
     @Query("select distinct l.categoria from LancamentoFinanceiro l where l.categoria is not null order by l.categoria")

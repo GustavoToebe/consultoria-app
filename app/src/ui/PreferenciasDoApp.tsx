@@ -230,6 +230,9 @@ export function PreferenciasDoApp({ comTitulo = true, extras, cartoes = [], duas
         <LinhaDeConfiguracao key="bordas" nome="Bordas reforçadas" descricao="Bordas mais escuras e mais grossas em volta dos blocos." forma="interruptor">
           <Switch checked={preferencias.bordasReforcadas} onCheckedChange={(bordasReforcadas) => mudar({ bordasReforcadas })} accessibilityLabel="Bordas reforçadas" />
         </LinhaDeConfiguracao>,
+        <LinhaDeConfiguracao key="daltonico" nome="Modo daltônico" descricao="Usa cores distinguíveis e acrescenta letra e forma aos tipos de série." forma="interruptor">
+          <Switch checked={preferencias.modoDaltonico} onCheckedChange={(modoDaltonico) => mudar({ modoDaltonico })} accessibilityLabel="Modo daltônico" />
+        </LinhaDeConfiguracao>,
         <LinhaDeConfiguracao key="animacoes" nome="Animações" descricao="Reduzir tira os movimentos de entrada, mola e contagem.">
           <Escolha descricao="Animações" opcoes={[{ valor: 'SISTEMA', rotulo: 'Igual ao aparelho' }, { valor: 'REDUZIDO', rotulo: 'Reduzir' }]}
             valor={preferencias.movimento} aoMudar={(movimento) => mudar({ movimento })} />

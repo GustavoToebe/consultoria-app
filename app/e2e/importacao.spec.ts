@@ -242,9 +242,12 @@ for (const largura of [390, 1280]) {
     await folha.getByRole('button', { name: 'Confirmar importação' }).click();
     // O resultado com erros não parece sucesso completo: selo âmbar com a situação.
     await expect(folha.getByText('Concluída com erros')).toBeVisible();
+    // A frase do topo diz só o que aconteceu (A4 de 21/12); os cartões detalham, com o zero apagado.
+    await expect(page.getByTestId('resumo-do-resultado')).toHaveText('1 aluno novo, 1 aluno atualizado, 1 linha com erro.');
     await expect(folha.getByLabel('Novos: 1')).toBeVisible();
     await expect(folha.getByLabel('Atualizados: 1')).toBeVisible();
     await expect(folha.getByText('Alunos salvos sem acesso ao app')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`resultado-${largura}.png`), fullPage: true });
     await expect(folha.getByText(/Linha 3 · E-mail: E-mail já usado por outra conta/)).toBeVisible();
     await folha.getByRole('button', { name: 'Concluir' }).click();
     await expect(page.getByText('Importação registrada.')).toBeVisible();

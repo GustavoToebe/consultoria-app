@@ -75,7 +75,7 @@ export const ROTAS_A: RotaDoPainel[] = [
   // Perfil sem o financeiro, os contratos e os dados sensíveis (08/12): a coluna do meio das três fica vazia (`TRES_COLUNAS_SEM_O_MEIO`).
   { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: /^Acesso ao app$/ },
   { arquivo: 'treinador/alunos/[id]', nome: 'Ficha · Dados (sem financeiro nem sensível, editando)', caminho: `/treinador/alunos/${ID_DA_FICHA}?aba=ficha&editar=1`, api: apiDaFicha(), preparar: fixarHoje, eu: EU_RESTRITO, pronta: 'Dias para nova atualização (opcional)' },
-  { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Cadastrar' },
+  { arquivo: 'treinador/alunos/novo', nome: 'Novo aluno', eu, caminho: '/treinador/alunos/novo', api: { ...API_INICIO_E_ALUNOS, 'GET /consultoria': { corpo: { marca: null, versao: 1, diasAtualizacaoPadrao: 30 } } }, pronta: 'Salvar aluno' },
   { arquivo: 'treinador/alunos/tags', nome: 'Tags dos alunos', caminho: '/treinador/alunos/tags', ...alunos, pronta: TAGS[0].nome },
 
   ...(['PARA_REVISAR', 'ATRASADAS', 'AVISARAM_ATRASO', 'PROXIMAS'] as const).map((situacao, i): RotaDoPainel => ({

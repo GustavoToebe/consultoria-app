@@ -153,7 +153,7 @@ public class AlunoService {
         tags.exigirExistem(filtros.tags()); // tag de outra consultoria ou inexistente = 404
         alunosDoPlano.exigirExistem(filtros.planosComerciais()); // plano comercial de outra consultoria ou inexistente = 404
         LocalDate hoje = LocalDate.now(Fuso.BRASILIA);
-        Specification<Aluno> consulta = filtros.especificacao(Buscas.padrao(busca), filtro, responsaveis, hoje);
+        Specification<Aluno> consulta = filtros.especificacao(Buscas.padraoSemAcento(busca), filtro, responsaveis, hoje);
         int numero = Math.max(0, pagina);
         int porPagina = Math.clamp(tamanho, 1, 100);
         List<Aluno> daPagina;
@@ -374,7 +374,6 @@ public class AlunoService {
     }
 
     @Transactional
-    @br.com.treinos.api.auditoria.Auditar(acao="ALUNO_ALTERADO",entidade="ALUNO",resumo="Editou o cadastro do aluno.")
     public AlunoDetalhe alterar(UUID id, AlunoRequest r) {
         Aluno aluno = buscar(id);
         exigirNaoAnonimizado(aluno);
@@ -384,6 +383,7 @@ public class AlunoService {
         exigirEscritaSensivel(r);
         boolean sensivel = br.com.treinos.api.equipe.AcessoAtual.pode("ALUNO_SENSIVEL_ALTERAR");
         Dados dados = Dados.de(r, sensivel);
+        var antes = fotografia(aluno);
         // D15: só confere quando o aluno termina ativo com um responsável novo (manter o mesmo, ou editar inativo, nunca é barrado).
         // Antes de mexer no aluno: a consultoria é travada antes de qualquer escrita nele (D9), sem esperar a descarga do Hibernate.
         if (aluno.isAtivo() && r.responsavelId() != null && !r.responsavelId().equals(aluno.getResponsavelId())) {
@@ -422,9 +422,38 @@ public class AlunoService {
         definirResponsavel(aluno,r.responsavelId());
         if(!java.util.Objects.equals(anterior,aluno.getResponsavelId()))
             auditoria.registrarEvento("ALUNO_RESPONSAVEL_ALTERADO","ALUNO",aluno.getId(),"Alterou o responsável do aluno.");
+        var depois = fotografia(aluno);
         Aluno gravado = gravar(aluno);
+        // Auditoria com os NOMES dos campos que mudaram, nunca os valores (CPF, endereço, objetivo e telefone são sensíveis).
+        auditoria.registrarEvento("ALUNO_ALTERADO", "ALUNO", gravado.getId(), "Editou o cadastro do aluno.",
+                depois.keySet().stream().filter(c -> !java.util.Objects.equals(antes.get(c), depois.get(c))).toList());
         acessoAutomatico.liberarPeloEmail(gravado); // D4: aluno ativo ainda sem acesso e com e-mail livre ganha o acesso; quem já tem conta não muda
         return detalheDe(gravado);
+    }
+
+    /** Os campos da ficha pelo nome de exibição, na ordem da tela, só para comparar antes e depois (os valores nunca saem daqui). */
+    private java.util.Map<String, Object> fotografia(Aluno a) {
+        Usuario usuario = a.getUsuarioId() == null ? null : usuarios.findById(a.getUsuarioId()).orElse(null);
+        var m = new java.util.LinkedHashMap<String, Object>();
+        m.put("Nome", a.getNome());
+        m.put("E-mail", a.getEmail());
+        m.put("Telefone", usuario != null ? usuario.getTelefone() : a.getTelefoneSemAcesso());
+        m.put("CPF", a.getCpf());
+        m.put("Data de nascimento", a.getDataNascimento());
+        m.put("Sexo", a.getSexo());
+        m.put("Endereço", a.endereco());
+        m.put("Objetivo", a.getObjetivo());
+        m.put("Observações", a.getObservacoes());
+        m.put("Meta do peso", a.getMetaDoPeso());
+        m.put("Responsável", a.getResponsavelId());
+        m.put("Prazo da atualização", a.getDiasAtualizacao());
+        m.put("Instagram", a.getInstagram());
+        m.put("TikTok", a.getTiktok());
+        m.put("YouTube", a.getYoutube());
+        m.put("Facebook", a.getFacebook());
+        m.put("LinkedIn", a.getLinkedin());
+        m.put("Telegram", a.getTelegram());
+        return m;
     }
 
     /**

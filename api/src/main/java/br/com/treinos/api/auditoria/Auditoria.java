@@ -64,12 +64,14 @@ public class Auditoria {
         }
         gravar(usuario,acao,entidade,entidadeId,resumo);
     }
-    public void registrarEvento(String acao,String entidade,UUID id,String resumo) {
+    public void registrarEvento(String acao,String entidade,UUID id,String resumo) { registrarEvento(acao,entidade,id,resumo,null); }
+    /** {@code camposAlterados}: só os nomes de exibição dos campos que mudaram (ver {@link #limparCampos}), nunca valores. */
+    public void registrarEvento(String acao,String entidade,UUID id,String resumo,List<String> camposAlterados) {
         var auth=SecurityContextHolder.getContext().getAuthentication();
         if(auth!=null && auth.getPrincipal() instanceof UsuarioAutenticado eu) {
             var autor=usuarios.findById(eu.usuarioId()).filter(u -> u.getConsultoriaId().equals(TenantContext.get()))
                     .orElseThrow(() -> new IllegalStateException("Autor da ação não encontrado."));
-            gravar(autor,acao,entidade,id,resumo);
+            gravar(autor,acao,entidade,id,resumo,limparCampos(camposAlterados));
         }
     }
     /**
@@ -102,12 +104,21 @@ public class Auditoria {
     public void senhaDoPrimeiroAcesso(Usuario u) {
         gravar(u,"SENHA_ALTERADA","USUARIO",u.getId(),"Trocou a senha provisória no primeiro acesso.");
     }
-    private void gravar(Usuario u,String acao,String entidade,UUID id,String resumo) {
+    private void gravar(Usuario u,String acao,String entidade,UUID id,String resumo) { gravar(u,acao,entidade,id,resumo,null); }
+    private void gravar(Usuario u,String acao,String entidade,UUID id,String resumo,List<String> campos) {
         String ip=null;String agente=null;
         if(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
             ip=limitar(attrs.getRequest().getRemoteAddr(),45);agente=limitar(attrs.getRequest().getHeader("User-Agent"),200);
         }
-        gravacao.gravar(u.getConsultoriaId(),u.getId(),acao,entidade,id,resumo,ip,agente);
+        gravacao.gravarComCampos(u.getConsultoriaId(),u.getId(),acao,entidade,id,resumo,ip,agente,campos);
+    }
+    static final int MAXIMO_CAMPOS=50;
+    static final int TAMANHO_CAMPO=60;
+    /** Sem repetidos nem vazios, na ordem recebida; até {@value #MAXIMO_CAMPOS} nomes de {@value #TAMANHO_CAMPO} caracteres, sem vírgula (o separador gravado). */
+    static List<String> limparCampos(List<String> campos) {
+        if(campos==null) return null;
+        return campos.stream().filter(java.util.Objects::nonNull).map(c -> c.replace(",","").trim()).filter(c -> !c.isEmpty())
+                .map(c -> c.substring(0,Math.min(TAMANHO_CAMPO,c.length()))).distinct().limit(MAXIMO_CAMPOS).toList();
     }
     private static String limitar(String texto,int tamanho) {
         if(texto==null) return null;String limpo=texto.replaceAll("[\\p{Cntrl}]","");return limpo.substring(0,Math.min(tamanho,limpo.length()));
@@ -125,7 +136,7 @@ public class Auditoria {
      * {@code usuarioPerfil}: nome do perfil de acesso atual do autor (membro desativado mantém o perfil; a equipe não apaga
      * usuários); nulo para o Sistema, autor sem perfil (aluno) ou não encontrado nesta consultoria.
      */
-    public record Evento(UUID id,UUID usuarioId,String nomeUsuario,String usuarioPerfil,String acao,String entidade,UUID entidadeId,String resumo,Instant criadoEm,String objetoNome,String origem) { }
+    public record Evento(UUID id,UUID usuarioId,String nomeUsuario,String usuarioPerfil,String acao,String entidade,UUID entidadeId,String resumo,Instant criadoEm,String objetoNome,String origem,List<String> camposAlterados) { }
     public record Pagina(List<Evento> itens,long total,int pagina) { }
     public record Pessoa(UUID id,String nome) { }
     @Transactional(readOnly=true)
@@ -141,16 +152,19 @@ public class Auditoria {
     private static final java.util.regex.Pattern ACAO = java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{0,79}");
     /** Teto de {@code acao} neste endpoint (os atalhos do app mandam até 62 códigos); {@code acaoExceto} usa o teto padrão (50). */
     private static final int MAXIMO_ACOES = 100;
+    private static final int MAXIMO_BUSCA = 100;
     private static final UUID NINGUEM = new UUID(0L, 0L);
 
     /**
      * Lista paginada, mais recentes primeiro. Filtros opcionais e combinados com E: período (dias de Brasília),
      * {@code usuarioId} repetível (ids de usuários desta consultoria, senão 404, e/ou {@value #SISTEMA}) e {@code acao}
      * repetível (códigos em maiúsculas; outro formato = 400 {@code FILTRO_INVALIDO}, sem repetir o valor; até 100) e
-     * {@code acaoExceto} repetível (mesmo formato, até 50): exclui essas ações, combinada com os demais filtros.
+     * {@code acaoExceto} repetível (mesmo formato, até 50): exclui essas ações, combinada com os demais filtros, e {@code busca}: texto
+     * livre que contém-se, sem caixa nem acento, no resumo, no nome do autor, no nome do objeto (o que o leitor pode ver) e na origem;
+     * em branco é ignorada, mais de {@value #MAXIMO_BUSCA} caracteres = 400 {@code FILTRO_INVALIDO}. O termo nunca vai a log.
      */
     @Transactional(readOnly=true)
-    public Pagina listar(LocalDate de,LocalDate ate,List<String> usuarioId,List<String> acao,List<String> acaoExceto,int pagina) {
+    public Pagina listar(LocalDate de,LocalDate ate,List<String> usuarioId,List<String> acao,List<String> acaoExceto,String busca,int pagina) {
         FiltrosDeLista.exigirPeriodoNaFaixa(de,ate,0,"PERIODO_INVALIDO");
         java.util.Set<UUID> ids=new java.util.LinkedHashSet<>();
         boolean sistema=false;
@@ -171,13 +185,16 @@ public class Auditoria {
             long daConsultoria=usuarios.findAllById(ids).stream().filter(u -> TenantContext.get().equals(u.getConsultoriaId())).count();
             if(daConsultoria!=ids.size()) throw new NaoEncontradoException("Usuário não encontrado.");
         }
+        String termo=busca==null?"":busca.trim();
+        if(termo.length()>MAXIMO_BUSCA) throw FiltrosDeLista.invalido("busca");
+        var textual=termo.isEmpty()?AuditoriaRepository.Busca.NENHUMA:objetos.busca(Buscas.semAcento(termo),Buscas.padraoSemAcento(termo));
         Instant inicio=de==null?Instant.EPOCH:de.atStartOfDay(Fuso.BRASILIA).toInstant();
         Instant fim=ate==null?Instant.now().plus(1,ChronoUnit.DAYS):ate.plusDays(1).atStartOfDay(Fuso.BRASILIA).toInstant();
         boolean filtraUsuarios=!ids.isEmpty()||sistema;
         // As coleções nunca vão vazias à consulta: sem filtro a flag desliga o trecho.
         var lista=eventos.buscar(inicio,fim,filtraUsuarios,ids.isEmpty()?java.util.Set.of(NINGUEM):ids,sistema,
                 !acoes.isEmpty(),acoes.isEmpty()?java.util.Set.of(""):acoes,
-                !exceto.isEmpty(),exceto.isEmpty()?java.util.Set.of(""):exceto,PageRequest.of(Math.max(0,pagina),50));
+                !exceto.isEmpty(),exceto.isEmpty()?java.util.Set.of(""):exceto,textual,PageRequest.of(Math.max(0,pagina),50));
         var registros=lista.getContent();
         var nomes=objetos.nomes(registros);
         var itens=new java.util.ArrayList<Evento>(registros.size());
@@ -192,9 +209,12 @@ public class Auditoria {
                     :a.getUsuarioId()==null?Autor.SISTEMA:autores.computeIfAbsent(a.getUsuarioId(),this::autor);
             String resumo=suporte!=null && SUPORTE_INICIADO.equals(a.getAcao())?a.getResumo()+" Motivo: "+suporte.motivo():a.getResumo();
             itens.add(new Evento(a.getId(),a.getUsuarioId(),autor.nome(),autor.perfil(),a.getAcao(),a.getEntidade(),a.getEntidadeId(),
-                    resumo,a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent())));
+                    resumo,a.getCriadoEm(),nomes.get(i),OrigemDoAcesso.de(a.getUserAgent()),campos(a.getCamposAlterados())));
         }
         return new Pagina(itens,lista.getTotalElements(),Math.max(0,pagina));
+    }
+    private static List<String> campos(String gravado) {
+        return gravado==null||gravado.isBlank()?null:List.of(gravado.split(","));
     }
     /** Sem usuário é evento do sistema (ver {@link #registrarDoSistema}). */
     private record Autor(String nome,String perfil) { static final Autor SISTEMA=new Autor("Sistema",null); }

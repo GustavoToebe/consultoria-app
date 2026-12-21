@@ -104,7 +104,7 @@ public interface CobrancaAlunoRepository extends JpaRepository<CobrancaAluno, UU
             + "and (:planoId is null or k.planoComercialId = :planoId) "
             + "and (:forma = '' or (c.forma is not null and ((:forma = 'MANUAL' and c.provedor = 'MANUAL') "
             + "or (:forma = 'ONLINE' and c.provedor <> 'MANUAL')))) "
-            + "and (:busca = false or lower(a.nome) like :nome escape '\\') "
+            + "and (:busca = false or a.nomeBusca like :nome escape '\\') "
             + "and c.criadoEm >= :emissaoDe and c.criadoEm < :emissaoAte "
             + "and (:filtraPagamento = false or c.pagoEm between :pagoDe and :pagoAte) ";
 

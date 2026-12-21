@@ -145,7 +145,7 @@ public record FiltrosDaListaDeAlunos(Set<UUID> responsaveis, boolean semResponsa
     public Specification<Aluno> especificacao(String padrao, String situacao, Set<UUID> responsaveisDoFiltro, LocalDate hoje) {
         return (root, query, cb) -> {
             List<Predicate> e = new ArrayList<>();
-            e.add(cb.like(cb.lower(root.get("nome")), padrao, '\\'));
+            e.add(cb.like(root.get("nomeBusca"), padrao, '\\'));
             if ("ATIVO".equals(situacao)) e.add(cb.isTrue(root.get("ativo")));
             if ("INATIVO".equals(situacao)) e.add(cb.isFalse(root.get("ativo")));
             if (!responsaveisDoFiltro.isEmpty() || semResponsavel) {
