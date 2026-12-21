@@ -1,11 +1,12 @@
-import * as DocumentPicker from 'expo-document-picker';
 import { Droplet, FileCheck, FileUp, Pin, Replace, Undo2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { ConteudoDieta } from '../../api/tipos';
+import { dietaDoArquivo } from '../../dominio/arquivoNoEditor';
 import { AJUDA_DA_DIETA_DE_PDF, resumoDaDietaLida, textoDoResumoDaDietaLida } from '../../dominio/dietaDePdf';
 import { erroForaDoTeste, MENSAGEM_FORA_DO_TESTE } from '../../dominio/recursoForaDoTeste';
+import { lerArquivoParaOEditor } from '../../servicos/arquivoNoEditor';
 import { lerDietaDePdf, type DietaLidaDoPdf } from '../../servicos/importacaoAssistida';
 import { useSessao } from '../../sessao/SessaoProvider';
 import { espaco } from '../../tema/tokens';
@@ -16,7 +17,8 @@ import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
-import { formulario } from '../importacao/formularioDaImportacao';
+import { AvisoDePrivacidade } from '../importacao/AvisoDePrivacidade';
+import { escolherArquivoDoEditor } from '../importacao/escolherArquivoDoEditor';
 
 const AVISOS_MOSTRADOS = 6;
 
@@ -29,8 +31,10 @@ const COMO_FUNCIONA: ItemComIcone[] = [
 ];
 
 /**
- * "Trazer dieta de PDF" do editor de dieta: escolhe o PDF, a API lê o formato conhecido (sem IA, sem guardar o arquivo) e a
- * folha mostra o que foi lido antes de trazer. Nada muda no plano até "Trazer para o editor"; ali o editor oferece Desfazer.
+ * "Trazer dieta de arquivo" do editor de dieta: o PDF de formato conhecido a API lê sem IA e sem guardar o arquivo; qualquer
+ * outro (PDF de outro formato, Word, foto) passa pela leitura da importação assistida numa sessão descartável (A3 do bloco 7:
+ * `servicos/arquivoNoEditor`, que sempre cancela a sessão). A folha mostra o que foi lido antes de trazer. Nada muda no plano
+ * até "Trazer para o editor"; ali o editor oferece Desfazer.
  */
 export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: ConteudoDieta) => void; aoFechar: () => void }) {
   const [lendo, setLendo] = useState(false);
@@ -43,12 +47,22 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
   const escolher = async () => {
     setErro(null);
     try {
-      const res = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', multiple: false, copyToCacheDirectory: true });
-      const asset = res.canceled ? null : res.assets?.[0];
-      if (!asset) return;
+      const escolhido = await escolherArquivoDoEditor();
+      if (!escolhido) return;
       setLendo(true);
-      const parte = Platform.OS === 'web' && asset.file ? asset.file : { uri: asset.uri, name: asset.name, type: asset.mimeType ?? 'application/pdf' };
-      setLida(await lerDietaDePdf(await formulario({ nome: asset.name, tamanho: asset.size, parte })));
+      setLida(null);
+      if (escolhido.ehPdf) {
+        try {
+          setLida(await lerDietaDePdf(escolhido.dados));
+          return;
+        } catch (e: unknown) {
+          // Só o formato não reconhecido cai na leitura geral; qualquer outro erro (teste grátis, PDF ruim) aparece como é.
+          if ((e as { codigo?: unknown } | null)?.codigo !== 'FORMATO_NAO_RECONHECIDO') throw e;
+        }
+      }
+      const leitura = dietaDoArquivo(await lerArquivoParaOEditor(escolhido.dados));
+      if (!leitura.ok) throw new Error(leitura.mensagem);
+      setLida({ dieta: leitura.conteudo, avisos: leitura.avisos });
     } catch (e: unknown) {
       setLida(null);
       setErro(e);
@@ -60,19 +74,20 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
   return (
     <Folha
       visivel
-      titulo="Trazer dieta de PDF"
+      titulo="Trazer dieta de arquivo"
       aoFechar={aoFechar}
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo="Trazer para o editor" aoTocar={() => lida && aoTrazer(lida.dieta)} desabilitado={!lida} motivo={lida ? undefined : 'Escolha um PDF primeiro.'} />
+          <Botao rotulo="Trazer para o editor" aoTocar={() => lida && aoTrazer(lida.dieta)} desabilitado={!lida} motivo={lida ? undefined : 'Escolha um arquivo primeiro.'} />
         </>
       }>
       <ListaComIcones itens={COMO_FUNCIONA} />
       {foraDoTeste ? <AvisoForaDoTeste /> : null}
+      <AvisoDePrivacidade />
       <View>
         <Botao
-          rotulo={lida ? 'Escolher outro PDF' : 'Escolher o PDF'}
+          rotulo={lida ? 'Escolher outro arquivo' : 'Escolher o arquivo'}
           tipo="secundario"
           Icone={FileUp}
           aoTocar={() => void escolher()}
@@ -83,7 +98,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
       </View>
       {erro && !foraDoTeste ? <MensagemErro texto={textoDoErro(erro)} /> : null}
       {lida ? (
-        <View accessibilityRole="summary" accessibilityLabel="O que foi lido do PDF" style={{ gap: espaco(1) }}>
+        <View accessibilityRole="summary" accessibilityLabel="O que foi lido do arquivo" style={{ gap: espaco(1) }}>
           {textoDoResumoDaDietaLida(resumoDaDietaLida(lida.dieta)).map((linha) => <Texto key={linha} variante="bloco">{linha}</Texto>)}
           {lida.avisos.slice(0, AVISOS_MOSTRADOS).map((aviso) => <Texto key={aviso} variante="suave">{aviso}</Texto>)}
           {lida.avisos.length > AVISOS_MOSTRADOS ? <Texto variante="suave">{`E mais ${lida.avisos.length - AVISOS_MOSTRADOS} aviso(s) da leitura.`}</Texto> : null}
