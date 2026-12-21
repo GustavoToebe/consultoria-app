@@ -1,4 +1,4 @@
-import type { Carga, Esforco, TecnicaDeGrupo } from '../api/tipos';
+import type { Carga, Esforco, RegraDeProgressao, TecnicaDeGrupo } from '../api/tipos';
 import { grupoEmSequencia, MINIMO_POR_GRUPO } from './combinacoes';
 import { numeroParaTela } from './formatos';
 import { faixaPreenchida, textoDaCargaPadrao, textoDoEsforcoPadrao } from './metodologia';
@@ -84,7 +84,27 @@ export function listasPorColuna(colunas: number): ListaDaMetodologia[][] {
   return [['tipos', 'tecnicas', 'combinacoes']];
 }
 
+export type ParteDoGeral = 'carga' | 'instrucoes' | 'rodape';
+
+/**
+ * As partes do cartão "Geral" por coluna, ordem fixa como as listas: 3 colunas iguais (arredondamento e progressão |
+ * instruções | rodapé); com 2, as duas curtas juntas e as instruções (o texto longo, que cresce até a base no editor) ao lado,
+ * para nenhuma coluna acabar antes da outra; com 1, empilhadas na ordem do pedido.
+ */
+export function geralPorColuna(colunas: number): ParteDoGeral[][] {
+  if (colunas >= 3) return [['carga'], ['instrucoes'], ['rodape']];
+  if (colunas === 2) return [['carga', 'rodape'], ['instrucoes']];
+  return [['carga', 'instrucoes', 'rodape']];
+}
+
 /** O rodapé do PDF na leitura: vazio diz "Sem rodapé" (nunca "—"). */
 export function textoDoRodape(rodape: string | null | undefined): string {
   return rodape?.trim() || 'Sem rodapé';
 }
+
+/** As regras de progressão automática da série de trabalho, com o nome que o editor e a leitura mostram. */
+export const REGRAS_DE_PROGRESSAO: { valor: RegraDeProgressao; rotulo: string }[] = [
+  { valor: 'ATINGIR_TOPO', rotulo: 'Atingir o topo da faixa' },
+  { valor: 'ULTRAPASSAR_FAIXA', rotulo: 'Ultrapassar a faixa' },
+  { valor: 'SUPERAR_VOLUME', rotulo: 'Superar o volume anterior' },
+];

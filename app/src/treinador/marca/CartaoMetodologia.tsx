@@ -5,6 +5,7 @@ import type { CombinacaoDaMetodologia, Configuracao, PapelDaSerie, RegraDeProgre
 import { CATALOGO_DE_COMBINACOES, CATALOGO_DE_TECNICAS, CATALOGO_DE_TIPOS, papelDoTipo, primeiraLinha } from '../../dominio/catalogoMetodologia';
 import { novoTipoDeSerie, problemasDaMetodologia, type MetodologiaEmEdicao, type TipoEmEdicao } from '../../dominio/edicaoMetodologia';
 import { mover, tecnicaVazia } from '../../dominio/editorTreino';
+import { explicacaoSemONome, REGRAS_DE_PROGRESSAO } from '../../dominio/leituraDaMetodologia';
 import { NOME_FIXO_DA_COMBINACAO, NOME_FIXO_DA_TECNICA, PAPEIS, tecnicaDescritiva } from '../../dominio/metodologia';
 import { BarraDesfazer, type Desfazer } from '../plano/BarraDesfazer';
 import { FolhaDoCatalogo, type ItemDoCatalogo } from './FolhaDoCatalogo';
@@ -17,29 +18,23 @@ import { Campo } from '../../ui/Campo';
 import { Cartao } from '../../ui/Cartao';
 import { Escolha } from '../../ui/Escolha';
 import { Folha } from '../../ui/Folha';
-import { Grade } from '../../ui/Grade';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { useRolagem } from '../../ui/RolagemComTopo';
 import { Texto } from '../../ui/Texto';
 import { useFaixaDeLargura } from '../../ui/useFaixaDeLargura';
 import { useSecoesAbertas } from '../../ui/useSecoesAbertas';
-import { colunasDe, duasColunasCom } from '../../dominio/grade';
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { TEXTO_SEQUENCIA_CLUSTER } from '../../dominio/exemplosDePrescricao';
 import { CamposDaTecnica, ErroDoCampo } from '../treino/CamposDaPrescricao';
 import { subProblemas } from '../treino/opcoesDoEditor';
 import { type AcaoDoMenu, FolhaDeAcoes } from '../FolhaDeAcoes';
 import { CartaoDoTipo } from './CartaoDoTipo';
+import { ColunasDaMetodologia, colunasDasListas, GeralEmColunas, VAO_DAS_LISTAS } from './ColunasDaMetodologia';
 import { ItemDaMetodologia } from './ItemDaMetodologia';
 import { LINHAS_VISIVEIS, listaDeProblemas, problemasDoItem, type LinhaDeProblema } from './problemasDaTela';
 import { TrocaLivreDoAluno } from './TrocaLivreDoAluno';
 
-const REGRAS_DE_PROGRESSAO: { valor: RegraDeProgressao; rotulo: string }[] = [
-  { valor: 'ATINGIR_TOPO', rotulo: 'Atingir o topo da faixa' },
-  { valor: 'ULTRAPASSAR_FAIXA', rotulo: 'Ultrapassar a faixa' },
-  { valor: 'SUPERAR_VOLUME', rotulo: 'Superar o volume anterior' },
-];
 const EXEMPLO_DA_REGRA: Record<RegraDeProgressao, string> = {
   ATINGIR_TOPO: 'Ex.: numa série de 6 a 8 reps com 40 kg, a carga sobe quando o aluno faz 8 reps.',
   ULTRAPASSAR_FAIXA: 'Ex.: numa série de 6 a 8 reps com 40 kg, a carga sobe quando o aluno faz 9 reps ou mais.',
@@ -48,11 +43,6 @@ const EXEMPLO_DA_REGRA: Record<RegraDeProgressao, string> = {
 const ARREDONDAMENTOS = [0.25, 0.5, 1, 2.5].map((valor) => ({ valor, rotulo: `${String(valor).replace('.', ',')} kg` }));
 const LIMITE_EXPLICACAO = 500;
 const MAXIMO_DE_TIPOS = 20;
-const VAO = espaco(2);
-/** As três listas lado a lado, cada uma com ao menos 360 px; 2 ou 1 coluna em área mais estreita (a regra é só de tela, 08/12). */
-const colunasDasListas = colunasDe(360, VAO, 3);
-/** As duas colunas do "Geral" (arredondamento e troca | textos do PDF), cada uma com ao menos 320 px. */
-const colunasDoGeral = duasColunasCom(320, espaco(3));
 const chaveDoAlvo = (alvo: string) => `metodologia:${alvo}`;
 /** Índice que rola até a seção: só com as listas empilhadas (celular e área estreita), na ordem da página. */
 const SECOES = [
@@ -78,8 +68,9 @@ const SOBRE_AS_LISTAS = {
 type Lista = keyof typeof SOBRE_AS_LISTAS;
 
 /**
- * A metodologia da consultoria (08/12): "Geral" na largura toda e, embaixo, as três listas (tipos de série, técnicas e
- * combinações) em cartões iguais, lado a lado e da mesma altura (`ui/Grade`), empilhados na área estreita. Cada cartão tem
+ * A metodologia da consultoria (08/12; arranjo de 21/12): "Geral" na largura toda, em três colunas, e, embaixo, as três
+ * listas (tipos de série, técnicas e combinações) em colunas, cada cartão com a altura do conteúdo (`ColunasDaMetodologia`,
+ * o mesmo arranjo da leitura), empilhadas na área estreita. Cada cartão tem
  * um "Adicionar" (criar novo, só nos tipos, e da lista do catálogo); cada item, o ⋯ com mover (tipos) e excluir, que tira
  * na hora e a faixa oferece desfazer. O erro aparece no campo e numa lista no topo; "Salvar modelo" (na barra) só trava
  * com essa lista à vista. Tudo é salvo pela barra do modelo, menos a troca de exercício pelo aluno (da consultoria).
@@ -169,8 +160,8 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
   };
   /** O cartão de cada lista, no mesmo padrão: título com a contagem, ⓘ com a explicação longa, uma linha de descrição e "Adicionar". */
   const cartaoDaLista = (lista: Lista, quantos: number, descricao: string, conteudo: ReactNode) => (
-    <AlvoDeRolagem key={lista} chave={chaveDoAlvo(lista)} style={estilos.encher}>
-      <Cartao titulo={`${SOBRE_AS_LISTAS[lista].titulo} · ${quantos}`} descricao={descricao} preencher style={estilos.encher}
+    <AlvoDeRolagem key={lista} chave={chaveDoAlvo(lista)}>
+      <Cartao titulo={`${SOBRE_AS_LISTAS[lista].titulo} · ${quantos}`} descricao={descricao}
         aoLadoDoTitulo={<IconeBotao Icone={Info} compacto rotulo={`Sobre ${SOBRE_AS_LISTAS[lista].titulo.toLowerCase()}`} aoTocar={() => setSobre(lista)} />}
         acoes={<Botao rotulo="Adicionar" rotuloAcessivel={ROTULO_DO_ADICIONAR[lista]} tipo="acao" Icone={Plus} aoTocar={() => setMenu(lista)} />}>
         {conteudo}
@@ -226,7 +217,9 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
     <ListaDeProblemas linhas={linhas} aoIr={ir} />
     <AlvoDeRolagem chave={chaveDoAlvo('geral')}>
       <Cartao titulo="Geral">
-        <Grade colunas={colunasDoGeral} gap={espaco(3)}>
+        {/* O arranjo da leitura (21/12, `GeralEmColunas`): arredondamento e progressão | instruções | rodapé e a troca livre;
+            com duas colunas, as curtas juntas e as instruções ao lado, crescendo até a base. */}
+        <GeralEmColunas partes={{ carga: (
           <View key="carga" style={estilos.colunaDoGeral}>
             <View>
               <Escolha rotulo="Arredondar a sugestão de carga do aluno para" opcoes={ARREDONDAMENTOS} valor={c.arredondamentoKg} aoMudar={(arredondamentoKg) => aoMudar({ ...c, arredondamentoKg })} />
@@ -236,26 +229,22 @@ export function CartaoMetodologia({ configuracao: c, aoMudar, codigosSalvos = []
               <Escolha rotulo="Progressão automática na série de trabalho" opcoes={REGRAS_DE_PROGRESSAO} valor={c.regraDeProgressao ?? 'ATINGIR_TOPO'} aoMudar={(regraDeProgressao) => aoMudar({ ...c, regraDeProgressao })} />
               <Texto variante="pequeno">{EXEMPLO_DA_REGRA[c.regraDeProgressao ?? 'ATINGIR_TOPO']}</Texto>
             </View>
-            <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
-            {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". Por último na coluna, para o
-                "Salva na hora" não parecer valer para os campos do modelo. */}
-            <TrocaLivreDoAluno />
-          </View>
-          {/* As instruções (texto longo) sozinhas na coluna da direita, crescendo até a base da da esquerda (09/12, sem faixa
-              vazia: com o rodapé embaixo delas, a coluna da esquerda acabava ~90 px antes). Empilhado, 6 linhas. */}
+          </View>), instrucoes: (
+          // As instruções (texto longo) crescem até a base das colunas vizinhas (sem faixa vazia). Empilhado, 6 linhas.
           <View key="pdf" style={estilos.colunaDoGeral}>
             <Campo rotulo="Instruções do treino (vão no fim do PDF)" valor={c.instrucoesTreino ?? ''} aoMudar={(instrucoesTreino) => aoMudar({ ...c, instrucoesTreino })} linhas={6} maxLength={20000} erro={problemas.instrucoesTreino} preencher />
-          </View>
-        </Grade>
+          </View>), rodape: (
+          <View key="rodape" style={estilos.colunaDoGeral}>
+            <Campo rotulo="Rodapé do PDF (opcional)" valor={c.rodapePdf ?? ''} aoMudar={(rodapePdf) => aoMudar({ ...c, rodapePdf })} maxLength={500} erro={problemas.rodapePdf} />
+            {/* Opção da consultoria (D9), não do modelo: grava na hora, fora do "Salvar modelo". Por último no "Geral", para o
+                "Salva na hora" não parecer valer para os campos do modelo. */}
+            <TrocaLivreDoAluno />
+          </View>) }} />
       </Cartao>
     </AlvoDeRolagem>
     {/* Logo acima das listas, perto do que foi excluído (o "Desfazer" recebe o foco). */}
     {desfazer ? <BarraDesfazer desfazer={desfazer} aoDesfazer={() => { aoMudar(desfazer.conteudo); setDesfazer(null); }} aoFechar={() => setDesfazer(null)} /> : null}
-    <Grade colunas={colunasDasListas} gap={VAO} ultimaLinha="esticar">
-      {cartaoDosTipos}
-      {cartaoDasTecnicas}
-      {cartaoDasCombinacoes}
-    </Grade>
+    <ColunasDaMetodologia listas={{ tipos: cartaoDosTipos, tecnicas: cartaoDasTecnicas, combinacoes: cartaoDasCombinacoes }} />
     {menu ? <FolhaDeAcoes titulo={ROTULO_DO_ADICIONAR[menu]} aoFechar={() => setMenu(null)} acoes={acoesDoAdicionar[menu]} /> : null}
     <Folha visivel={sobre !== null} titulo={sobre ? SOBRE_AS_LISTAS[sobre].titulo : ''} aoFechar={() => setSobre(null)}>
       {sobre ? <ListaComIcones itens={SOBRE_AS_LISTAS[sobre].itens} /> : null}
@@ -291,7 +280,7 @@ function CartaoDaTecnica({ tecnica: t, problemas: p, aberto, aoAlternar, aoMudar
   const nome = t.nome.trim() || NOME_FIXO_DA_TECNICA[t.tipo];
   const descritiva = tecnicaDescritiva(t.tipo);
   const cluster = t.tipo === 'CLUSTER';
-  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(t.explicacao)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
+  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(t.explicacao, nome)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
     acoes={[{ rotulo: 'Excluir técnica', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: aoRemover }]}>
       {cluster ? <Texto variante="pequeno">{TEXTO_SEQUENCIA_CLUSTER}</Texto> : null}
       <Campo rotulo="Nome exibido da técnica" valor={t.nome} aoMudar={(nome) => aoMudar({ ...t, nome })} maxLength={30} erro={p.nome} />
@@ -310,7 +299,7 @@ function CartaoDaCombinacao({ combinacao: k, problemas: p, aberto, aoAlternar, a
   combinacao: CombinacaoDaMetodologia; problemas: Record<string, string>; aberto: boolean; aoAlternar: () => void; aoMudar: (k: CombinacaoDaMetodologia) => void; aoRemover: () => void;
 }) {
   const nome = k.nome.trim() || NOME_FIXO_DA_COMBINACAO[k.tipo];
-  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(k.explicacao)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
+  return <ItemDaMetodologia titulo={nome} resumo={resumoDaExplicacao(k.explicacao, nome)} problemas={Object.keys(p).length} aberto={aberto} aoAlternar={aoAlternar}
     acoes={[{ rotulo: 'Excluir combinação', detalhe: 'Dá para desfazer logo depois.', Icone: Trash2, perigo: true, aoTocar: aoRemover }]}>
       <Campo rotulo="Nome exibido da combinação" valor={k.nome} aoMudar={(nome) => aoMudar({ ...k, nome })} maxLength={30} erro={p.nome} />
       <Campo rotulo="Explicação para o aluno" valor={k.explicacao ?? ''} aoMudar={(explicacao) => aoMudar({ ...k, explicacao })} linhas={3} maxLength={LIMITE_EXPLICACAO}
@@ -318,18 +307,16 @@ function CartaoDaCombinacao({ combinacao: k, problemas: p, aberto, aoAlternar, a
   </ItemDaMetodologia>;
 }
 
-/** O subtítulo do item: o começo do que o aluno lê (nunca o nome de novo); sem explicação, diz isso. */
-function resumoDaExplicacao(explicacao: string | null | undefined): string {
-  return primeiraLinha(explicacao) || 'Sem explicação';
+/** O subtítulo do item: o começo do que o aluno lê, sem o nome repetido no começo (só na exibição); sem explicação, diz isso. */
+function resumoDaExplicacao(explicacao: string | null | undefined, nome: string): string {
+  return primeiraLinha(explicacaoSemONome(explicacao, nome)) || 'Sem explicação';
 }
 
 const estilos = StyleSheet.create({
-  pagina: { gap: VAO },
-  // Cartão da lista enche a célula da linha (mesma altura que os vizinhos, D2 de 08/12).
-  encher: { flexGrow: 1 },
+  pagina: { gap: VAO_DAS_LISTAS },
   itens: { gap: espaco(1) },
   novo: { borderWidth: 1, borderRadius: RAIO, padding: espaco(2), gap: espaco(1.5) },
-  // Enche a célula da `Grade` (as duas da linha têm a mesma altura): as instruções crescem até a base.
+  // Enche a coluna do `GeralEmColunas` (as colunas esticam até a mais alta): as instruções crescem até a base.
   colunaDoGeral: { flexGrow: 1, gap: espaco(2) },
   atalho: { minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), borderRadius: RAIO, borderWidth: 1, justifyContent: 'center' },
   atalhoTexto: { fontFamily: fontes.semi, fontSize: 14 },

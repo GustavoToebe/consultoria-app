@@ -1,5 +1,5 @@
 import type { Carga } from '../api/tipos';
-import { chipsDoTipo, explicacaoSemONome, listasPorColuna, tamanhoDaCombinacao, textoDoRodape } from './leituraDaMetodologia';
+import { chipsDoTipo, explicacaoSemONome, geralPorColuna, listasPorColuna, tamanhoDaCombinacao, textoDoRodape } from './leituraDaMetodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 
 const carga = (modo: Carga['modo'], extra: Partial<Carga> = {}): Carga => ({ modo, percentualMin: null, percentualMax: null, ...extra });
@@ -74,6 +74,11 @@ describe('listasPorColuna e textoDoRodape', () => {
     expect(listasPorColuna(3)).toEqual([['tipos'], ['tecnicas'], ['combinacoes']]);
     expect(listasPorColuna(2)).toEqual([['tipos'], ['tecnicas', 'combinacoes']]);
     expect(listasPorColuna(1)).toEqual([['tipos', 'tecnicas', 'combinacoes']]);
+  });
+  it('"Geral": três colunas no pedido; com duas, as curtas juntas e as instruções ao lado', () => {
+    expect(geralPorColuna(3)).toEqual([['carga'], ['instrucoes'], ['rodape']]);
+    expect(geralPorColuna(2)).toEqual([['carga', 'rodape'], ['instrucoes']]);
+    expect(geralPorColuna(1)).toEqual([['carga', 'instrucoes', 'rodape']]);
   });
   it('rodapé vazio diz "Sem rodapé"', () => {
     expect(textoDoRodape('')).toBe('Sem rodapé');
