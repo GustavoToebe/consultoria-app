@@ -1,11 +1,11 @@
 import type { ConteudoDieta, Refeicao, Serie, Sessao } from '../api/tipos';
-import type { ChaveDeIdentificacao } from '../tema/tokens';
 import { totaisSemTrabalho, partesDaSessao } from './abasDasSessoes';
 import { dataEmBrasilia } from './agendaPresencial';
 import {
   agrupar, descreverGrupo, faixa, modoDoGrupo, textoCardio, textoCarga, textoDosPercentuaisDoGrupo, textoEsforcoDoGrupo, textoTecnica,
 } from './agrupamento';
 import { textoDeBlocos } from './blocos';
+import type { CorDoTipoDeSerie } from './coresDeSerie';
 import { corDoTipoDeSerie } from './corDaSerie';
 import { dataSemAnoCorrente } from './datasRelativas';
 import { normalizarDieta, somar, type TotaisComFibra } from './dieta';
@@ -14,8 +14,9 @@ import { ergogenicosPreenchidos } from './ergogenicos';
 import { hojeIso } from './formatos';
 import { nomeCurtoDoTipo, nomesCurtosDosTipos } from './inspetorDoTreino';
 import { quantidadeParaTela } from './listaDeCompras';
-import { nomeDoTipo, papelDe, tipoTrabalho } from './metodologia';
+import { nomeDoTipo, tipoPorCodigo, tipoTrabalho } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
+import type { Preferencias } from './preferencias';
 import { secoesDaDieta, textoDosDiasCurtos } from './variacoesDaDieta';
 import { todasAsSessoes } from './semanasDoTreino';
 
@@ -90,8 +91,14 @@ export function contagemDaAba(aba: AbaDoPrescrito, conteudo: unknown): ContagemD
 
 // ---------------------------------------------------------------- treino
 
-/** Um grupo de séries iguais num selo: o texto curto, o inteiro (dica e leitor de tela) e a cor do tipo (nula = neutro). */
-export interface SeloDaSerie { chave: string; texto: string; dica: string; cor: ChaveDeIdentificacao | null }
+/**
+ * Um grupo de séries iguais num selo: o texto curto, o inteiro (dica e leitor de tela) e a cor do tipo (chave da paleta ou o
+ * HEX do treinador, `corDoTipoDeSerie`; nula = neutro).
+ */
+export interface SeloDaSerie { chave: string; texto: string; dica: string; cor: CorDoTipoDeSerie | null }
+
+/** O que muda a cor dos selos: o modo daltônico troca a cor do tipo pela paleta distinguível (`useTema().preferencias`). */
+type PreferenciasDaCor = Pick<Preferencias, 'modoDaltonico'>;
 export interface ExercicioDoPrescrito { chave: string; nome: string; selos: SeloDaSerie[] }
 export interface DiaDoPrescrito {
   chave: string;
@@ -154,7 +161,7 @@ export function nomesDosTiposNoSelo(nomes: readonly string[], curto: boolean): s
  * (técnica, blocos do Cluster, cardio, AMRAP, carga, esforço e observação), mas curto: "3× 3–5 · FS 50% · 70% · 85–90% WS".
  * O tipo sai por `nomesDosTiposNoSelo` (por extenso no PC, abreviado no celular); a dica é o texto inteiro.
  */
-export function selosDasSeries(series: Serie[], config: Parameters<typeof descreverGrupo>[1], curto: boolean): SeloDaSerie[] {
+export function selosDasSeries(series: Serie[], config: Parameters<typeof descreverGrupo>[1], curto: boolean, preferencias?: PreferenciasDaCor): SeloDaSerie[] {
   const cfg = config ?? CONFIGURACAO_PADRAO;
   const nomes = cfg.tipos.map((t) => t.nome.trim());
   const doSelo = nomesDosTiposNoSelo(nomes, curto);
@@ -183,7 +190,8 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
       if (resto) texto += ` · ${resto}`;
     }
     if (p.alvoExtra?.trim()) texto += ` · ${p.alvoExtra.trim()}`;
-    return { ...base, texto, cor: corDoTipoDeSerie(p.tipo, papelDe(cfg, p.tipo)) };
+    const tipo = tipoPorCodigo(cfg, p.tipo);
+    return { ...base, texto, cor: corDoTipoDeSerie(p.tipo, tipo?.papel, tipo?.cor, { modoDaltonico: preferencias?.modoDaltonico }) };
   });
 }
 
@@ -192,14 +200,14 @@ export function selosDasSeries(series: Serie[], config: Parameters<typeof descre
  * descanso ativo com musculação continua bloco. Sem metodologia na versão vale a padrão (como no editor). `curto` = celular
  * (o tipo da série abreviado nos selos e na linha da folga; ver `nomesDosTiposNoSelo`).
  */
-export function treinoDoPrescrito(conteudo: unknown, curto: boolean): DiaDoPrescrito[] {
+export function treinoDoPrescrito(conteudo: unknown, curto: boolean, preferencias?: PreferenciasDaCor): DiaDoPrescrito[] {
   const treino = normalizarTreino(conteudo);
   const cfg = treino.metodologia?.configuracao ?? CONFIGURACAO_PADRAO;
   return todasAsSessoes(treino).map((s, i) => {
     const partes = partesDaSessao(s, i);
     const titulo = s.diaSemana ? `${DIAS_SEMANA[s.diaSemana - 1]} · ${partes.nome}` : partes.nome;
     const exercicios = s.exercicios.map((e, j) => ({
-      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg, curto),
+      chave: e.uid || `${i}-${j}`, nome: e.nome.trim() || 'Exercício', selos: selosDasSeries(e.series, cfg, curto, preferencias),
     }));
     const soCardio = s.exercicios.every((e) => e.modalidade === 'CARDIO' || (e.series.length > 0 && e.series.every((x) => x.cardio)));
     const folga = s.tipo === 'DESCANSO' || (s.tipo === 'DESCANSO_ATIVO' && soCardio);

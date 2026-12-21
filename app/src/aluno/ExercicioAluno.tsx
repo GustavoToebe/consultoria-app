@@ -284,10 +284,12 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
       {comoFazer.map((t) => <Texto key={t} numerico>{t}</Texto>)}
     </View>
   );
+  const seloDoTrabalho = serieDeTrabalho ? selosDaSerie(serieDeTrabalho, p.config.metodologia, preferencias).tipo : null;
   const blocoDaCarga = usaCargaDeTrabalho(e) ? (
     <BlocoDaCargaDeTrabalho
       tipoTrabalho={p.config.tipoTrabalho}
-      corDoTipo={serieDeTrabalho ? selosDaSerie(serieDeTrabalho, p.config.metodologia).tipo?.cor ?? null : null}
+      corDoTipo={seloDoTrabalho?.cor ?? null}
+      marcadorDoTipo={seloDoTrabalho?.marcador ?? null}
       valorKg={baseNaCaixa}
       passo={passo}
       ultima={p.ultima}
@@ -340,7 +342,7 @@ function CorpoDoExercicio(p: Props & { placas: PlacasDaTela | null }) {
   };
   const cartoes = calculadas.map((c, i) =>
     guia(c.serie) ? (
-      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia).tipo} {...previaDoGuia(c)} />
+      <LinhaSomenteGuia key={c.serie.uid} serie={c.serie} numero={i + 1} tipo={selosDaSerie(c.serie, p.config.metodologia, preferencias).tipo} {...previaDoGuia(c)} />
     ) : cardio ? (
       <CartaoSerieDeCardio
         key={c.serie.uid}

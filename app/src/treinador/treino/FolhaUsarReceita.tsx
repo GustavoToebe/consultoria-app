@@ -21,13 +21,14 @@ import { MensagemErro, Vazio } from '../../ui/Estados';
 import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { usePassoNoHistorico } from '../../ui/historicoDasFolhas';
-import { corDaSerie } from '../../ui/pinturaDaSerie';
 import { Selo } from '../../ui/Selo';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useCarregar } from '../../ui/useCarregar';
 import { rotuloSalvarComo } from '../planejamento/modelos';
+import { MarcadorDoTipo } from '../../ui/CamadaDaSerie';
 import { PreviaDaReceita } from './PreviaDaReceita';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 
 /** Folha grande, só desta tela (27/11): 1100 px no PC; abaixo de 1200 px de janela, 92% dela. */
 const LARGURA_DA_FOLHA = 1100;
@@ -247,7 +248,8 @@ function LinhaDaReceita({ receita: r, config, escolhida, guardar, aoTocar }: {
   guardar: (no: View | null) => void;
   aoTocar: () => void;
 }) {
-  const { cores, identificacao, preferencias, marcaPeca } = useTema();
+  const { cores, marcaPeca } = useTema();
+  const corDosTipos = useCorDosTipos(config);
   const trechos = useMemo(() => trechosDaComposicao(seriesDaReceita(r.conteudo), config), [r.conteudo, config]);
   const composicao = trechos.map((t) => `${t.nome} ×${t.quantas}`).join(', ');
   return (
@@ -259,9 +261,13 @@ function LinhaDaReceita({ receita: r, config, escolhida, guardar, aoTocar }: {
       <Texto style={estilos.nome}>{r.nome}</Texto>
       {trechos.length ? (
         <View style={estilos.selos} aria-hidden>
-          {trechos.map((t, i) => (
-            <Selo key={i} texto={`${t.nome} ×${t.quantas}`} categoria={corDaSerie(preferencias?.corDasSeries ?? 'TIPO', t.cor, identificacao, cores).categoria ?? undefined} />
-          ))}
+          {trechos.map((t, i) => {
+            const { categoria, marcador } = corDosTipos.daSerie(t.codigo);
+            const selo = <Selo key={i} texto={`${t.nome} ×${t.quantas}`} categoria={categoria ?? undefined} />;
+            return marcador && categoria
+              ? <View key={i} style={estilos.comMarcador}><MarcadorDoTipo marcador={marcador} tom={categoria} />{selo}</View>
+              : selo;
+          })}
         </View>
       ) : <Texto variante="pequeno" aria-hidden>Sem séries</Texto>}
     </Pressable>
@@ -284,4 +290,5 @@ const estilos = StyleSheet.create({
   indicador: { position: 'absolute', left: 0, top: '50%', marginTop: -8, width: 3, height: 16, borderTopRightRadius: 2, borderBottomRightRadius: 2 },
   nome: { fontFamily: fontes.semi },
   selos: { flexDirection: 'row', flexWrap: 'wrap', gap: espaco(0.5) },
+  comMarcador: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });

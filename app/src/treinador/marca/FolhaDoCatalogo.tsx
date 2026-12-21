@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
 import { semAcento } from '../../dominio/telas';
 import { useTema } from '../../tema/TemaProvider';
-import type { ChaveDeIdentificacao } from '../../tema/tokens';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { CabecalhoDeGrupo } from '../../ui/CabecalhoDeGrupo';
@@ -24,8 +23,8 @@ export interface ItemDoCatalogo {
   detalhe: string;
   grupo?: string;
   presente: boolean;
-  /** Cor de identificação do tipo de série (`corDoTipoDeSerie`), na faixa à esquerda; técnicas e combinações não têm. */
-  cor?: ChaveDeIdentificacao | null;
+  /** Cor da faixa à esquerda (a do tipo de série no tema em uso, `ui/useCorDosTipos.doTipo`); técnicas e combinações não têm. */
+  cor?: string | null;
 }
 
 /**
@@ -47,7 +46,7 @@ export function FolhaDoCatalogo({
   aoFechar: () => void;
   aoAdicionar: (ids: string[]) => void;
 }) {
-  const { cores, identificacao } = useTema();
+  const { cores } = useTema();
   const [marcados, setMarcados] = useState<ReadonlySet<string>>(new Set());
   const [filtro, setFiltro] = useState('');
   const comBusca = itens.length > OPCOES_PARA_BUSCAR;
@@ -66,13 +65,14 @@ export function FolhaDoCatalogo({
   const faixas = grupos.size > 0 ? [...grupos] : [undefined];
   const n = marcados.size;
   return (
-    <Folha visivel={visivel} titulo={titulo} aoFechar={aoFechar} rodape={
-      <View style={estilos.rodape}>
-        {nota ? <Texto variante="pequeno">{nota}</Texto> : null}
+    // A nota é a situação do rodapé (à esquerda da ação no PC, acima no celular): dentro do `rodape` ela virava uma
+    // coluna com o botão e o motivo presos à esquerda dela, no meio do rodapé (A3 de 21/12).
+    <Folha visivel={visivel} titulo={titulo} aoFechar={aoFechar}
+      statusDoRodape={nota ? <Texto variante="pequeno">{nota}</Texto> : undefined}
+      rodape={
         <Botao rotulo={`Adicionar (${n})`} tipo="primario" desabilitado={n === 0} motivo={n === 0 ? 'Marque ao menos um item.' : undefined}
           aoTocar={() => aoAdicionar([...marcados])} />
-      </View>
-    }>
+      }>
       {comBusca ? <Campo rotulo="Buscar" valor={filtro} aoMudar={setFiltro} autoCorrect={false} /> : null}
       {visiveis.length === 0 ? <Texto variante="suave">Nenhum item com esse texto.</Texto> : null}
       {faixas.map((grupo) => {
@@ -96,7 +96,7 @@ export function FolhaDoCatalogo({
                   backgroundColor: item.presente ? coresDoDesabilitado(cores).fundo : marcado ? coresDaSelecao(cores, true).fundo : sobre(estado) ? cores.sobre : cores.superficie2,
                 // A faixa do tipo fica por cima do contorno: marcar não troca a cor da categoria (D9); o que já está na
                 // metodologia (desabilitado) fica sem faixa, para ler como desabilitado.
-                }, barraDoTipo(item.cor && !item.presente ? identificacao?.[item.cor]?.cor ?? null : null)]}>
+                }, barraDoTipo(item.cor && !item.presente ? item.cor : null)]}>
                 <View style={estilos.textos}>
                   <Texto style={[estilos.nome, { color: item.presente ? cores.textoSuave : cores.texto }]}>{item.nome}</Texto>
                   {detalhe ? <Texto variante="pequeno">{detalhe}</Texto> : null}
@@ -116,5 +116,4 @@ const estilos = StyleSheet.create({
   opcao: { flexDirection: 'row', alignItems: 'center', gap: espaco(1), minHeight: ALVO_TOQUE, paddingHorizontal: espaco(1.5), paddingVertical: espaco(0.75), borderWidth: 1, borderRadius: RAIO },
   textos: { flex: 1, gap: 1 },
   nome: { fontFamily: fontes.semi },
-  rodape: { gap: espaco(1) },
 });

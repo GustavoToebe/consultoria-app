@@ -29,7 +29,7 @@ public final class ExecucaoDtos {
      * Um registro feito no aparelho. Sem Bean Validation por campo de propósito: registro ruim vira {@code RECUSADO}
      * com motivo, sem derrubar o lote inteiro. {@code placas} e {@code pesoDaPlacaKg} (V131): juntos ou nenhum; com eles
      * a {@code carga} é obrigatória e vale {@code placas × peso} (o servidor só confere, {@link
-     * br.com.treinos.api.execucao.RegrasDePlacas}). {@code cargaExtra} (V197): base e adicional como o aluno os digitou;
+     * br.com.treinos.api.execucao.RegrasDePlacas}). {@code cargaExtra} (V168): base e adicional como o aluno os digitou;
      * com ela a {@code carga} é obrigatória e vale a soma em kg ({@link br.com.treinos.api.execucao.RegrasDeCargaExtra}); nunca
      * junto de placas nem em série com etapas.
      */
@@ -95,7 +95,7 @@ public final class ExecucaoDtos {
     }
 
     /**
-     * Carga extra (V197): a {@code carga} do registro é {@code base + adicional} em kg; a composição fica à parte, como o
+     * Carga extra (V168): a {@code carga} do registro é {@code base + adicional} em kg; a composição fica à parte, como o
      * aluno a digitou, e nunca é reescrita pela unidade de exibição. Nulo = carga simples.
      */
     public record CargaExtra(ComponenteDeCarga base, ComponenteDeCarga adicional) {

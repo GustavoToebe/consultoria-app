@@ -50,6 +50,21 @@ class ConfiguracaoConsultoriaTest {
     }
 
     @Test
+    void corDoTipoEhOpcionalValidaEFicaForaDoJsonQuandoNula() {
+        tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();
+        // Sem cor: a chave não sai (o pacote offline dos apps instalados recusa chave desconhecida).
+        assertThat(json.writeValueAsString(PADRAO.tipos().get(0))).doesNotContain("\"cor\"");
+        TipoDeSerie comCor = new TipoDeSerie("EXTRA", "Extra", Papel.OUTRO, null, null, null, null, null, null, "#1A2B3C");
+        assertThat(json.writeValueAsString(comCor)).contains("\"cor\":\"#1A2B3C\"");
+        assertThatNoException().isThrownBy(() -> ConfiguracaoConsultoria.validar(com(comCor)));
+        for (String ruim : List.of("vermelho", "#12345", "#GGGGGG", "123456", "#1234567")) {
+            TipoDeSerie t = new TipoDeSerie("EXTRA", "Extra", Papel.OUTRO, null, null, null, null, null, null, ruim);
+            assertThatThrownBy(() -> ConfiguracaoConsultoria.validar(com(t)))
+                    .isInstanceOf(BadRequestException.class).hasMessageContaining("#RRGGBB");
+        }
+    }
+
+    @Test
     void regraDeProgressaoAusenteVaiParaAtingirTopoEJsonAntigoLe() {
         assertThat(PADRAO.regraDeProgressaoEfetiva()).isEqualTo(RegraDeProgressao.ATINGIR_TOPO);
         tools.jackson.databind.json.JsonMapper json = tools.jackson.databind.json.JsonMapper.builder().build();

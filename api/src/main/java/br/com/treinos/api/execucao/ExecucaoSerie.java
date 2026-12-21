@@ -95,7 +95,7 @@ public class ExecucaoSerie {
     @Column(name = "peso_da_placa_kg")
     private BigDecimal pesoDaPlacaKg;
 
-    /** Carga extra (V197): base e adicional como digitados; as quatro colunas vêm juntas ou nenhuma (o serviço confere). */
+    /** Carga extra (V168): base e adicional como digitados; as quatro colunas vêm juntas ou nenhuma (o serviço confere). */
     @Column(name = "carga_base_valor")
     private BigDecimal cargaBaseValor;
 
@@ -203,7 +203,7 @@ public class ExecucaoSerie {
         return pesoDaPlacaKg;
     }
 
-    /** A composição da carga (V197), ou nulo quando a carga é simples. */
+    /** A composição da carga (V168), ou nulo quando a carga é simples. */
     public CargaExtra getCargaExtra() {
         return cargaBaseValor == null ? null : new CargaExtra(new ComponenteDeCarga(cargaBaseValor, cargaBaseUnidade),
                 new ComponenteDeCarga(cargaAdicionalValor, cargaAdicionalUnidade));

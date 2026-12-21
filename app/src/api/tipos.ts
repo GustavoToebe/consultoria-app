@@ -252,6 +252,8 @@ export interface TipoDeSerie {
   explicacao: string | null;
   /** AQUECIMENTO/PREPARACAO: `false` = pede registro; nulo/ausente/true = so guia (ligado por padrao). */
   somenteGuia?: boolean | null;
+  /** Cor do tipo escolhida pelo treinador (`#RRGGBB`, um HEX só para todos os temas); nulo/ausente = a cor padrão do papel. */
+  cor?: string | null;
 }
 
 /** Nome exibido, explicação e padrão (parcial) de uma técnica do catálogo. Descritiva leva `padrao` nulo. */

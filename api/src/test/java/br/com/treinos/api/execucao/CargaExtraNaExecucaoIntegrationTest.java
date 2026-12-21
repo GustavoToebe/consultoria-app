@@ -30,7 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Carga extra na sincronização (V197, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 1): a carga continua em
+ * Carga extra na sincronização (V168, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 1): a carga continua em
  * kg e vale {@code base + adicional}; a série guarda os componentes como o aluno os digitou. Dados fictícios.
  */
 @AutoConfigureMockMvc

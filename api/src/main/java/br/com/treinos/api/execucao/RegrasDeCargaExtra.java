@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * Carga extra (V197, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 1). Espelho de
+ * Carga extra (V168, {@code docs/planos/registro-e-acompanhamento-21-12.md}, passo 1). Espelho de
  * {@code somaDaCargaExtra} em {@code app/src/dominio/unidadeDeCarga.ts}: a carga em kg vale {@code base + adicional}, cada um
  * na unidade em que o aluno o digitou ({@code kg} com até 2 casas, {@code lb} com até 1), somados sem arredondamento
  * intermediário e arredondados UMA vez ao fim, em 2 casas, meio para cima. Funções puras, sem acesso a banco.

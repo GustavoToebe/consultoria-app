@@ -239,7 +239,7 @@ export function ListaSimples(p: PropsDaListaSimples) {
           {lista}
           <FixoAbaixoDaBarra rola style={estilos.colunaDireita} testID="coluna-direita-simples">
             <Cartao faixa titulo="Resumo da sessão">
-              <ResumoDaSessao semTipos semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} aoAdicionarNaBiblioteca={p.aoAdicionarNaBiblioteca} />
+              <ResumoDaSessao semTipos config={p.config} semTrabalho={p.semTrabalho} resumo={p.resumo} pontos={p.pontos} aoAbrirPonto={p.aoAbrirPonto} aoAdicionarNaBiblioteca={p.aoAdicionarNaBiblioteca} />
             </Cartao>
           </FixoAbaixoDaBarra>
         </View>

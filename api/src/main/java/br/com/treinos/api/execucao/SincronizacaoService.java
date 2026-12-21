@@ -259,7 +259,7 @@ public class SincronizacaoService {
     }
 
     /**
-     * Carga extra (V197): base e adicional válidos, com a carga igual à soma em kg ({@link RegrasDeCargaExtra}); nunca junto
+     * Carga extra (V168): base e adicional válidos, com a carga igual à soma em kg ({@link RegrasDeCargaExtra}); nunca junto
      * de placas, nem em série com etapas (a composição por etapa fica para uma segunda entrega), nem fora de kg. Sem
      * composição, nada a conferir: a carga simples segue as regras de sempre.
      */

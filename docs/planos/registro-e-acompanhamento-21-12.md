@@ -20,7 +20,7 @@ As escolhas de produto abaixo são propostas para validação durante a implemen
 
 ## Passos
 
-- [x] 1. Registrar carga adicional com unidades independentes (15 e 16) — regra, API (V197 provisória) e registro offline feitos nos commits 29e04df3b, 4e4b0da04 e 7af2eb100; telas (bloco "Carga extra" na série, rascunho, repetir, anterior, recordes, histórico e "Ver treino") nos commits 27005200a, 9152e764a e b1171e3a1 (locais); run da CI: pendente
+- [x] 1. Registrar carga adicional com unidades independentes (15 e 16) — regra, API (V168) e registro offline feitos nos commits 29e04df3b, 4e4b0da04 e 7af2eb100; telas (bloco "Carga extra" na série, rascunho, repetir, anterior, recordes, histórico e "Ver treino") nos commits 27005200a, 9152e764a e b1171e3a1 (locais); run da CI: pendente
 
 - [ ] 2. Recuperar ajustes e anilhas por lado (18) — commit/run: —
 - [ ] 3. Automatizar o acompanhamento e melhorar a importação por imagens (04) — commit/run: —

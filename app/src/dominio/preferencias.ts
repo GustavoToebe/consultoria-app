@@ -74,6 +74,11 @@ export interface Preferencias {
    */
   corDasSeries: CorDasSeries;
   /**
+   * Modo daltônico (21/12, `docs/planos/cores-e-acessibilidade-21-12.md`): os tipos de série passam a usar a paleta distinguível
+   * (`dominio/coresDeSerie.PALETA_DALTONICA`) e ganham o marcador que não é cor (`marcadorDoTipoDeSerie`). Só neste aparelho; padrão desligado.
+   */
+  modoDaltonico: boolean;
+  /**
    * Só treinador: a prévia do aluno na série aberta do editor de séries (`dominio/lugarDaPrevia`). Automática abre ao lado
    * na série larga e minimiza na estreita; o Minimizar e o Prévia do editor gravam as duas fixas.
    */
@@ -173,6 +178,7 @@ export const PREFERENCIAS_PADRAO: Preferencias = {
   larguraConteudo: 'AUTOMATICA',
   detalhesAbrem: 'LATERAL',
   corDasSeries: 'TIPO',
+  modoDaltonico: false,
   previaNoEditor: 'AUTOMATICA',
   modoDoEditor: null,
   movimento: 'SISTEMA',
@@ -265,6 +271,7 @@ export function normalizarPreferencias(qualquer: unknown): Preferencias {
     larguraConteudo: entre(o.larguraConteudo, LARGURAS_CONTEUDO, PREFERENCIAS_PADRAO.larguraConteudo),
     detalhesAbrem: entre(o.detalhesAbrem, DETALHES_ABREM, PREFERENCIAS_PADRAO.detalhesAbrem),
     corDasSeries: entre(o.corDasSeries, CORES_DAS_SERIES, PREFERENCIAS_PADRAO.corDasSeries),
+    modoDaltonico: typeof o.modoDaltonico === 'boolean' ? o.modoDaltonico : PREFERENCIAS_PADRAO.modoDaltonico,
     previaNoEditor: entre(o.previaNoEditor, PREVIAS_NO_EDITOR, PREFERENCIAS_PADRAO.previaNoEditor),
     modoDoEditor: ehModoDoEditor(o.modoDoEditor) ? o.modoDoEditor : null,
     movimento: entre(o.movimento, MOVIMENTOS, PREFERENCIAS_PADRAO.movimento),
