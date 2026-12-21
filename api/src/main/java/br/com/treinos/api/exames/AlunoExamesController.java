@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.execucao.AlunoAppService;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
@@ -91,6 +92,7 @@ public class AlunoExamesController {
     }
 
     @PreAuthorize("hasRole('ALUNO')")
+    @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
     public LeituraProposta ler(@AuthenticationPrincipal UsuarioAutenticado eu, @PathVariable UUID exameId) {
         return arquivos.lerComIa(AlunoAppService.alunoDaSessao(eu), exameId, true);

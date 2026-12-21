@@ -43,7 +43,17 @@ public class ArquivoDeExameService {
         }
         Reserva reserva = exames.reservarArquivo(alunoId, exameId, doAluno);
         arquivos.gravar(reserva.consultoriaId(), exameId, RegrasDoExame.extensao(tipo), bytes);
-        ExameResponse resposta = exames.registrarArquivo(alunoId, exameId, tipo, bytes.length);
+        ExameResponse resposta;
+        try {
+            resposta = exames.registrarArquivo(alunoId, exameId, doAluno, tipo, bytes.length);
+        } catch (RuntimeException falha) {
+            // O objeto novo já está no bucket: sem linha que o aponte, sairia órfão. Se era o mesmo tipo do anterior, o arquivo
+            // foi sobrescrito na mesma chave (shortcut: sem versão do objeto não há como restaurar o antigo; a janela é o upload).
+            if (!tipo.equals(reserva.tipoAtual())) {
+                arquivos.apagarExtensao(reserva.consultoriaId(), exameId, RegrasDoExame.extensao(tipo));
+            }
+            throw falha;
+        }
         if (reserva.tipoAtual() != null && !reserva.tipoAtual().equals(tipo)) {
             arquivos.apagarExtensao(reserva.consultoriaId(), exameId, RegrasDoExame.extensao(reserva.tipoAtual()));
         }

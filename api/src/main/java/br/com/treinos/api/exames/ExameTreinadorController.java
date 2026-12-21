@@ -1,5 +1,6 @@
 package br.com.treinos.api.exames;
 
+import br.com.treinos.api.conta.IndisponivelNoTeste;
 import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
 import br.com.treinos.api.exames.ExameDtos.ExameResponse;
 import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
@@ -96,6 +97,7 @@ public class ExameTreinadorController {
 
     /** Pede à IA uma proposta de valores; nada é gravado até quem confere salvar pelo {@code PUT}. */
     @PreAuthorize(ALTERAR)
+    @IndisponivelNoTeste
     @PostMapping("/{exameId}/ler")
     public LeituraProposta ler(@PathVariable UUID alunoId, @PathVariable UUID exameId) {
         return arquivos.lerComIa(alunoId, exameId, false);

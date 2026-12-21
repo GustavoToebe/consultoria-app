@@ -41,6 +41,12 @@ Não há entidade, aba ou anexo de exame. Existem só upload da importação ass
 
 - Qualquer interpretação, alerta ou sugestão clínica; protocolo hormonal; remover identificadores do laudo antes do envio (desejável, depende de OCR).
 
+## Pendências
+
+- Limite de chamadas na leitura por IA (`POST .../ler`, aluno e equipe): o aluno pode repetir sem teto; cada chamada manda até 1 MiB ao provedor e prende a thread até 3 min. Falta um limite por aluno e por hora (como o das outras rotas de IA). Não implementado.
+- `exame_marcador.aluno_id` não está amarrado ao exame por FK (só `exame_id`): o `aluno_id` do marcador é copiado do exame pela API e nada no banco impede divergir. Amarrar com FK composta `(exame_id, aluno_id)` em migration futura. Não implementado.
+- Anexo que troca o original pelo mesmo tipo (PDF por PDF) sobrescreve a chave no bucket antes de o banco confirmar; se o registro falhar (exame conferido ou apagado no meio), o objeto antigo não é restaurado (sem versão de objeto). A chave nova de outro tipo é apagada nesse caso.
+
 ## O que ficou para trás
 
 - Pendências abertas (decisão do Gustavo): arquivo pela API até 1 MiB (PDF maior exige URL pré-assinada); perfis não administradores só ganham `EXAME_*` pelo editor de perfis (um backfill seria migration não aditiva); passos 6 e 7 acima. Decisão 4 é do Gustavo: o risco de adiar a LGPD é dele; a exclusão do aluno e a retenção dos arquivos precisam existir antes de o primeiro cliente real enviar exame.

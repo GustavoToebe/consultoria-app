@@ -188,9 +188,10 @@ public class ExameService {
     }
 
     @Transactional
-    public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, String tipo, int tamanho) {
+    public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, boolean doAluno, String tipo, int tamanho) {
         alunoParaAlterar(alunoId);
-        Exame exame = exameDoAluno(alunoId, exameId);
+        // Confere de novo: entre a reserva e aqui o arquivo foi ao bucket e o exame pode ter sido conferido ou apagado.
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
         exame.guardarArquivo(tipo, tamanho, Instant.now());
         exames.saveAndFlush(exame);
         auditoria.registrarEvento("EXAME_ARQUIVO_ENVIADO", "EXAME", exame.getId(), "Anexou o laudo de um exame de sangue.");
