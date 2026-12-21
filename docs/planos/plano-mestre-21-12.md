@@ -141,6 +141,7 @@ Memória da coordenadora (roteiro `roteiro-execucao-21-12.md`, seção J). Estad
 | 9 | exames-de-sangue-21-12 | Não iniciado | — | — | — |
 | 14 | notas-para-ver-21-12 (renumerado: o 10 do roteiro é o Financeiro, de outra sessão; roda depois do Bloco 2) | Não iniciado | — | — | — |
 | 15 | metodologia-leitura-21-12 (renumerado; depois do push do Bloco 2; PR + merge pela CI, a pedido) | Não iniciado | — | — | — |
+| 16 | acesso-pausado-do-aluno-21-12 (pedido do Gustavo em 21/12; worktree `consultoria-app-pausado`, branch `acesso-pausado-21-12`) | Em andamento | agente de front lançado | — | só app do aluno; API só se faltar dado |
 | 12 | PRs #379, #371, #370, #360 (aprovado pelo Gustavo em 21/12; por PR e CI) | Em andamento | agentes nos três PRs; #379 atualizado com a main | — | CI do #379 rodando |
 | 13 | carregamento-e-abertura-21-12 (hand-off de outra sessão; worktree `consultoria-app/.claude/worktrees/carregamento-abertura`, branch `front/carregamento-abertura`) | Não iniciado | rascunhos web e Android sem revisão | — | e2e só com o Playwright livre; PR + merge pela CI, a pedido |
 
