@@ -47,6 +47,7 @@ export const ACOES_AUDITORIA:Record<string,string>={
   COBRANCAS_RENEGOCIADAS:'Cobranças renegociadas',ACORDO_DESFEITO:'Acordo de renegociação desfeito',KIWIFY_CONFIGURADA:'Kiwify configurada',KIWIFY_REMOVIDA:'Kiwify removida',RESPONSAVEL_FINANCEIRO_DEFINIDO:'Responsável financeiro definido',RESPONSAVEL_FINANCEIRO_REMOVIDO:'Responsável financeiro removido',
   ALUNO_PAUSA_AUTOMATICA_ALTERADA:'Alterou a pausa automática do aluno',ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE:'Acesso pausado automaticamente por atraso',COBRANCA_VENCIMENTO_ALTERADO:'Mudou o vencimento de uma cobrança',COBRANCA_DESCONTO_DADO:'Deu desconto em uma cobrança',
   PESO_DA_PLACA_ALTERADO:'Peso da placa alterado',
+  AGUA_META_ALTERADA:'Meta de água do aluno definida',AGUA_META_REMOVIDA:'Meta de água do aluno removida',
   EXERCICIO_IMAGEM_ALTERADA:'Imagem do exercício enviada',EXERCICIO_IMAGEM_REMOVIDA:'Imagem do exercício removida',
   CSV_EXERCICIOS_IMPORTADO:'CSV de exercícios importado',GRUPOS_MUSCULARES_UNIDOS:'Grupos musculares unidos',CSV_ALIMENTOS_IMPORTADO:'CSV de alimentos importado',
   AGENDA_PESSOAL_CRIADA:'Agenda pessoal criada',AGENDA_PESSOAL_ALTERADA:'Agenda pessoal alterada',AGENDA_PESSOAL_APAGADA:'Agenda pessoal apagada (com os eventos dela)',

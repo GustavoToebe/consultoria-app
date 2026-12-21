@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
-import type { AlunoDetalhe, AguaRegistrada, PlanoResumo, RegistroAguaEnvio } from '../src/api/tipos';
+import type { AlunoDetalhe, AguaRegistrada, MetaDeAguaDoTreinador, PlanoResumo, RegistroAguaEnvio } from '../src/api/tipos';
 import { dietaFalsa, fixarHoje, sessaoDeAluno } from './aluno';
 import { PALETA_DA_AGUA } from '../src/tema/tokens';
 import { ALUNO, erroApi, json, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, type RespostasApi } from './api-falsa';
@@ -186,7 +189,7 @@ for (const largura of [390, 1280]) {
       if (comDieta) await expect(page.getByText('Nenhum registro nos últimos 7 dias · meta 3,0 L', { exact: true })).toBeVisible();
       else {
         await expect(page.getByText('Nenhum registro nos últimos 7 dias', { exact: true })).toBeVisible();
-        await expect(page.getByText(/^Sem dieta publicada em uso/)).toBeVisible();
+        await expect(page.getByText('Sem meta do treinador: vale a do aluno, se ele definiu uma.', { exact: true })).toBeVisible();
       }
       // As sete linhas de dia somem: nem "Hoje · 19/10" nem os traços.
       await expect(page.getByText('Hoje · 19/10')).toHaveCount(0);
@@ -257,3 +260,157 @@ for (const largura of [1280, 1920]) {
     });
   }
 }
+
+// Meta de água do treinador sem dieta (21/12, docs/planos/agua-meta-do-treinador-21-12.md). Capturas com `E2E_CAPTURAS`
+// (fora do git): `<base>/agua-meta-<caso>-<largura>.png`.
+const CAPTURAS = process.env.E2E_CAPTURAS;
+async function capturar(page: Page, caso: string, largura: number) {
+  if (!CAPTURAS) return;
+  fs.mkdirSync(CAPTURAS, { recursive: true });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(CAPTURAS, `agua-meta-${caso}-${largura}.png`) });
+}
+
+for (const largura of [390, 1280]) {
+  test(`aluno: a meta do treinador no cadastro vale sem dieta, no Início, na Dieta e na Conta, também sem internet (${largura}px)`, async ({ page }) => {
+    const estado = { semRede: false };
+    const { errosDaPagina } = await abrirComoAluno(page, largura, {
+      'GET /aluno/agua/preferencia': (_p, route) => (estado.semRede ? route.abort('internetdisconnected')
+        : json(route, { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }], metaMl: 2000, metaDoTreinadorMl: 2500 })),
+    }, '/aluno', null);
+    const cartao = cartaoDaAgua(page);
+    await expect(cartao.getByText('0 ml de 2,50 L')).toBeVisible();
+    await expect(cartao.getByText('Meta definida pelo seu treinador')).toBeVisible();
+    await page.goto('/aluno/dieta');
+    await expect(cartaoDaAgua(page).getByText('0 ml de 2,50 L')).toBeVisible();
+    await expect(cartaoDaAgua(page).getByRole('progressbar')).toHaveCount(1);
+    await expect(cartaoDaAgua(page).getByRole('link', { name: 'Definir minha meta' })).toHaveCount(0);
+
+    // Conta › Aparência: a meta do treinador sem campo; a do aluno fica guardada.
+    await page.goto('/aluno/conta?secao=aparencia');
+    const folha = page.getByRole('dialog', { name: 'Aparência e preferências' });
+    const bloco = folha.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Água', exact: true }) });
+    await expect(bloco.getByText('2,50 L por dia')).toBeVisible();
+    await expect(bloco.getByText('Definida pelo seu treinador. A sua, de 2,00 L, volta a valer se ele tirar a dele.')).toBeVisible();
+    await expect(bloco.getByRole('textbox', { name: 'Minha meta por dia' })).toHaveCount(0);
+    await bloco.scrollIntoViewIfNeeded();
+    await capturar(page, 'aluno-conta', largura);
+
+    // Sem internet, a cópia do aparelho mantém a meta do treinador.
+    estado.semRede = true;
+    await page.goto('/aluno/dieta');
+    await expect(cartaoDaAgua(page).getByText('0 ml de 2,50 L')).toBeVisible();
+    await expect(cartaoDaAgua(page).getByText('Meta definida pelo seu treinador')).toBeVisible();
+    await capturar(page, 'aluno-dieta', largura);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+const cartaoDaAguaDaFicha = (page: Page) => page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: 'Água', exact: true }) });
+
+/** A ficha com a meta do cadastro em memória: o GET devolve o que o PUT gravou e o DELETE tirou. */
+async function abrirFichaComMeta(page: Page, largura: number, opcoes: { permissoes?: string[]; metaMl?: number | null; comDieta?: boolean; recusarPut?: boolean } = {}) {
+  await page.setViewportSize({ width: largura, height: 900 });
+  await fixarHoje(page);
+  const estado: { meta: MetaDeAguaDoTreinador } = { meta: { metaMl: opcoes.metaMl ?? null, atualizadaEm: opcoes.metaMl ? '2026-10-18T12:00:00Z' : null } };
+  const api = await simularApi(page, {
+    ...(await sessao(page, TREINADOR, { permissoes: opcoes.permissoes ?? [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'DIETA_LER', 'DIETA_ALTERAR'] })),
+    'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
+    'GET /inscricoes': { corpo: { itens: [], total: 0 } },
+    [`GET /alunos/${ALUNO_ID}`]: { corpo: FICHA },
+    [`GET /alunos/${ALUNO_ID}/pastas`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/agua`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/planos-dieta`]: { corpo: opcoes.comDieta ? [DIETA_ATIVA] : [] },
+    [`GET /planos-dieta/${DIETA_ATIVA.id}/versoes/1`]: { corpo: dietaFalsa(4, 3).dieta },
+    [`GET /alunos/${ALUNO_ID}/agua/meta`]: (_p, route) => json(route, estado.meta),
+    [`PUT /alunos/${ALUNO_ID}/agua/meta`]: async (p, route) => {
+      if (opcoes.recusarPut) {
+        const e = erroApi(422, 'Confira a meta de água.', 'META_DE_AGUA_INVALIDA', [{ field: 'metaMl', message: 'A meta de água vai de 100 ml a 20 L.' }]);
+        return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify(e.corpo) });
+      }
+      estado.meta = { metaMl: (p.corpo as { metaMl: number }).metaMl, atualizadaEm: '2026-10-19T15:00:00Z' };
+      return json(route, estado.meta);
+    },
+    [`DELETE /alunos/${ALUNO_ID}/agua/meta`]: (_p, route) => { estado.meta = { metaMl: null, atualizadaEm: null }; return route.fulfill({ status: 204 }); },
+  });
+  await page.goto(`/treinador/alunos/${ALUNO_ID}?aba=acompanhamento`);
+  await expect(page.getByRole('heading', { name: 'Água', exact: true })).toBeVisible();
+  return { ...api, estado };
+}
+
+for (const largura of [390, 1280]) {
+  test(`treinador sem dieta define a meta de água, ela vale no cartão, e a remove pelo painel (${largura}px)`, async ({ page }) => {
+    const { pedidos, errosDaPagina, naoTratadas } = await abrirFichaComMeta(page, largura);
+    const cartao = cartaoDaAguaDaFicha(page);
+    await expect(cartao.getByText('Sem meta do treinador: vale a do aluno, se ele definiu uma.')).toBeVisible();
+    await cartao.getByRole('button', { name: 'Definir meta de água' }).click();
+
+    const folha = page.getByRole('dialog', { name: 'Definir meta de água' });
+    await expect(folha).toBeVisible();
+    // Sem dieta, sem o aviso da dieta; sem meta, sem "Remover meta".
+    await expect(folha.getByText(/A dieta atual já define a água/)).toHaveCount(0);
+    await expect(folha.getByRole('button', { name: 'Remover meta' })).toHaveCount(0);
+    await folha.getByRole('textbox', { name: 'Água por dia' }).fill('2,5');
+    await capturar(page, 'folha', largura);
+    await folha.getByRole('button', { name: 'Salvar meta' }).click();
+    await expect(folha).toHaveCount(0);
+    expect(pedidos.find((p) => p.metodo === 'PUT' && p.caminho === `/alunos/${ALUNO_ID}/agua/meta`)?.corpo).toEqual({ metaMl: 2500 });
+    await expect(cartao.getByText('Nenhum registro nos últimos 7 dias · meta 2,5 L', { exact: true })).toBeVisible();
+    await expect(cartao.getByText('Definida por você.')).toBeVisible();
+    await cartao.scrollIntoViewIfNeeded();
+    await capturar(page, 'cartao-definida', largura);
+
+    // Remover: a folha pergunta no painel e o DELETE volta ao "Sem meta do treinador" (o aviso do salvar sai antes, para a captura).
+    await page.getByRole('button', { name: 'Fechar aviso' }).click();
+    await cartao.getByRole('button', { name: 'Alterar meta de água' }).click();
+    const alterar = page.getByRole('dialog', { name: 'Alterar meta de água' });
+    await expect(alterar.getByRole('textbox', { name: 'Água por dia' })).toHaveValue('2,5');
+    await alterar.getByRole('button', { name: 'Remover meta' }).click();
+    const painel = page.getByRole('alertdialog', { name: 'Remover a meta de água?' });
+    await expect(painel.getByText('Vale a meta do próprio aluno, se ele tiver uma; sem ela, o aluno vê só o que tomou.')).toBeVisible();
+    await capturar(page, 'painel-remover', largura);
+    await painel.getByRole('button', { name: 'Remover meta' }).click();
+    await expect(painel).toHaveCount(0);
+    await expect(alterar).toHaveCount(0);
+    expect(pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === `/alunos/${ALUNO_ID}/agua/meta`)).toBe(true);
+    await expect(cartao.getByText('Sem meta do treinador: vale a do aluno, se ele definiu uma.')).toBeVisible();
+    await expect(cartao.getByRole('button', { name: 'Definir meta de água' })).toBeVisible();
+    expect(naoTratadas.filter((r) => r.includes('/agua'))).toEqual([]);
+    expect(errosDaPagina).toEqual([]);
+  });
+}
+
+test('treinador: com a dieta definindo a água, o cartão diz que vem dela e a folha avisa', async ({ page }) => {
+  const { errosDaPagina } = await abrirFichaComMeta(page, 1280, { comDieta: true, metaMl: 2000 });
+  const cartao = cartaoDaAguaDaFicha(page);
+  await expect(cartao.getByText('Nenhum registro nos últimos 7 dias · meta 3,0 L', { exact: true })).toBeVisible();
+  await expect(cartao.getByText('Vem da dieta atual. A sua, de 2,0 L, vale quando a dieta não tiver.')).toBeVisible();
+  await cartao.getByRole('button', { name: 'Alterar meta de água' }).click();
+  const folha = page.getByRole('dialog', { name: 'Alterar meta de água' });
+  await expect(folha.getByText('A dieta atual já define a água (3,0 L); esta meta vale quando a dieta não tiver.')).toBeVisible();
+  await capturar(page, 'folha-com-dieta', 1280);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('treinador: valor recusado pela API aparece no campo e a folha fica aberta', async ({ page }) => {
+  const { errosDaPagina } = await abrirFichaComMeta(page, 390, { recusarPut: true });
+  await cartaoDaAguaDaFicha(page).getByRole('button', { name: 'Definir meta de água' }).click();
+  const folha = page.getByRole('dialog', { name: 'Definir meta de água' });
+  await folha.getByRole('textbox', { name: 'Água por dia' }).fill('2,5');
+  await folha.getByRole('button', { name: 'Salvar meta' }).click();
+  await expect(folha.getByText('A meta de água vai de 100 ml a 20 L.')).toBeVisible();
+  await expect(folha).toBeVisible();
+  // Fora da faixa da tela, nem chega à API: o erro aparece ao digitar e o Salvar fica desabilitado.
+  await folha.getByRole('textbox', { name: 'Água por dia' }).fill('25');
+  await expect(folha.getByText('De 0,1 a 20 L, com uma casa decimal.')).toBeVisible();
+  await capturar(page, 'folha-erro', 390);
+  expect(errosDaPagina).toEqual([]);
+});
+
+test('treinador sem DIETA_ALTERAR vê a meta, mas não os botões', async ({ page }) => {
+  const { errosDaPagina } = await abrirFichaComMeta(page, 1280, { permissoes: [...PERMISSOES_TREINADOR, 'REGISTRO_LER', 'DIETA_LER'], metaMl: 2500 });
+  const cartao = cartaoDaAguaDaFicha(page);
+  await expect(cartao.getByText('Definida por você.')).toBeVisible();
+  await expect(cartao.getByRole('button', { name: /meta de água/ })).toHaveCount(0);
+  expect(errosDaPagina).toEqual([]);
+});
