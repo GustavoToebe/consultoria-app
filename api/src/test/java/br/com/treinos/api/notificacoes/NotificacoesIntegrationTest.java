@@ -26,7 +26,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * O sino (V190, V191): cada usuário só vê e marca os próprios avisos, o do aluno nasce no gancho do plano liberado (mesmo texto fixo do
+ * O sino (V173, V174): cada usuário só vê e marca os próprios avisos, o do aluno nasce no gancho do plano liberado (mesmo texto fixo do
  * push, sem nome), o repetido na mesma hora não duplica, e o comunicado da Central vale só para o público certo, dentro do horário. Ids
  * fictícios; o comunicado é global, então cada teste cria os seus com id próprio e os apaga no fim.
  */

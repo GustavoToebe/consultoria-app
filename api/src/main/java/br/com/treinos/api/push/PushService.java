@@ -24,7 +24,7 @@ import java.util.UUID;
 /**
  * O token de push do aparelho (do aluno e do membro da equipe) e a fila dos avisos. Registrar e remover valem sempre para o
  * usuário da sessão (o controller o entrega). O valor do token nunca vai a log, auditoria nem exportação. Cada gancho de aviso grava também o
- * item do sino ({@link NotificacaoService}, V190) na mesma transação, com o mesmo texto fixo do push e SEM depender da chave do push, do
+ * item do sino ({@link NotificacaoService}, V173) na mesma transação, com o mesmo texto fixo do push e SEM depender da chave do push, do
  * token nem da preferência de push: o push é só o aviso e o sino é o histórico (decisão 3 e 6 do plano da central de notificações).
  */
 @Service

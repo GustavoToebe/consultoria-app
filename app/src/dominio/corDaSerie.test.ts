@@ -1,4 +1,5 @@
 import { CHAVES_DE_IDENTIFICACAO } from '../tema/tokens';
+import { PALETA_DALTONICA } from './coresDeSerie';
 import { corDaDivisao, corDaRefeicao, corDoTipoDeSerie } from './corDaSerie';
 
 describe('corDoTipoDeSerie', () => {
@@ -25,6 +26,34 @@ describe('corDoTipoDeSerie', () => {
     expect(corDoTipoDeSerie(undefined, undefined)).toBeNull();
     expect(corDoTipoDeSerie('DESCONHECIDO', undefined)).toBeNull();
     expect(corDoTipoDeSerie('constructor', undefined)).toBeNull();
+  });
+});
+
+describe('corDoTipoDeSerie com a cor do tipo', () => {
+  it('sem cor (ou inválida) cai na paleta de hoje', () => {
+    for (const cor of [undefined, null, '', 'azul', '#FFF', '#GGGGGG']) {
+      expect(corDoTipoDeSerie('WORKING', 'TRABALHO', cor)).toBe('INDIGO');
+      expect(corDoTipoDeSerie('ALONGAR', 'OUTRO', cor)).toBeNull();
+    }
+  });
+
+  it('com HEX válido vale o HEX, normalizado, em tipo padrão, do treinador ou "Outro"', () => {
+    expect(corDoTipoDeSerie('WORKING', 'TRABALHO', ' #2563eb ')).toBe('#2563EB');
+    expect(corDoTipoDeSerie('PESADA', 'TRABALHO', '#C62828', { corDasSeries: 'TIPO' })).toBe('#C62828');
+    expect(corDoTipoDeSerie('ALONGAR', 'OUTRO', '#C62828')).toBe('#C62828');
+  });
+
+  it('corDasSeries ACAO mantém como está: ignora a cor do tipo e o modo daltônico', () => {
+    expect(corDoTipoDeSerie('WORKING', 'TRABALHO', '#C62828', { corDasSeries: 'ACAO' })).toBe('INDIGO');
+    expect(corDoTipoDeSerie('WORKING', 'TRABALHO', '#C62828', { corDasSeries: 'ACAO', modoDaltonico: true })).toBe('INDIGO');
+    expect(corDoTipoDeSerie('ALONGAR', 'OUTRO', '#C62828', { corDasSeries: 'ACAO' })).toBeNull();
+  });
+
+  it('modo daltônico troca a chave pelo tom da paleta distinguível; sem chave segue o HEX do tipo', () => {
+    expect(corDoTipoDeSerie('WORKING', 'TRABALHO', '#C62828', { modoDaltonico: true })).toBe(PALETA_DALTONICA.INDIGO);
+    expect(corDoTipoDeSerie('WARM_UP', null, null, { modoDaltonico: true })).toBe(PALETA_DALTONICA.CIANO);
+    expect(corDoTipoDeSerie('ALONGAR', 'OUTRO', '#C62828', { modoDaltonico: true })).toBe('#C62828');
+    expect(corDoTipoDeSerie('ALONGAR', 'OUTRO', null, { modoDaltonico: true })).toBeNull();
   });
 });
 

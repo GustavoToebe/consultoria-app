@@ -6,7 +6,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * SQL nativo do sino (V190), permitido no {@code ArquiteturaTest}: a gravação é um INSERT ... SELECT que confere o destinatário
+ * SQL nativo do sino (V173), permitido no {@code ArquiteturaTest}: a gravação é um INSERT ... SELECT que confere o destinatário
  * (usuário ativo, aluno ativo e não anonimizado) e é idempotente pela chave de origem; toda escrita leva {@code consultoria_id}
  * explícito. A limpeza apaga os lidos antigos de todas as consultorias de uma vez (rotina sem {@code TenantContext}). Nada daqui lê
  * dado de saúde, nome ou valor: o texto vem pronto, fixo e genérico, de quem registra.

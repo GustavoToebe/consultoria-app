@@ -50,7 +50,7 @@ export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
 }) {
   const { pastaId } = atualizacao;
   const { pode } = useSessao();
-  const { cores } = useTema();
+  const { cores, preferencias } = useTema();
   const abas = abasDoPrescrito(pode);
   const [escolhida, setEscolhida] = useState<AbaDoPrescrito | null>(null);
   const [alturaDoTopo, setAlturaDoTopo] = useState(0);
@@ -64,7 +64,7 @@ export function PrescritoDaAtualizacao({ atualizacao, curto, acao, esticar }: {
   const tipo = aba ? TIPO_DA_ABA[aba] : 'treino';
   const versao = versaoDe(tipo);
   const carga = cargas[tipo];
-  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo, curto) : [];
+  const dias = aba === 'treino' && versao ? treinoDoPrescrito(versao.conteudo, curto, preferencias) : [];
   const dieta = aba && aba !== 'treino' && versao ? dietaLida(versao.conteudo) : null;
   const secoes = aba === 'dieta' && dieta ? dietaDoPrescrito(dieta) : [];
   const estadoDosDias = useBlocosRecolhiveis(blocosDosDias(dias), versao?.id ?? '');

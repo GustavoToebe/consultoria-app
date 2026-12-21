@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * SQL nativo dos comunicados da Central (V191), permitido no {@code ArquiteturaTest}. {@code comunicado} é global (o retrato que a
+ * SQL nativo dos comunicados da Central (V174), permitido no {@code ArquiteturaTest}. {@code comunicado} é global (o retrato que a
  * Central devolve é o mesmo para todas as consultorias; o job grava sem {@code TenantContext}); {@code comunicado_leitura} é por
  * usuário e leva {@code consultoria_id} e {@code usuario_id} explícitos em toda consulta. O texto nunca vai a log.
  */

@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Um aviso do sino (V190) de um usuário, só dele. A linha nasce por {@link NotificacaoRepositorio#registrar} (SQL idempotente pela
+ * Um aviso do sino (V173) de um usuário, só dele. A linha nasce por {@link NotificacaoRepositorio#registrar} (SQL idempotente pela
  * chave de origem); aqui só se lê e se marca como lida. O texto é fixo e genérico, sem dado pessoal.
  */
 @Entity

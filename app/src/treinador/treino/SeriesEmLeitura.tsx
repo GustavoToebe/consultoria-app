@@ -3,16 +3,14 @@ import { View, type LayoutChangeEvent } from 'react-native';
 
 import type { Configuracao, Serie } from '../../api/tipos';
 import { agrupar, tituloDoGrupoDeSeries } from '../../dominio/agrupamento';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
-import { nomeDoTipo, papelDe } from '../../dominio/metodologia';
+import { nomeDoTipo } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
-import { useTema } from '../../tema/TemaProvider';
-import { corDaSerie } from '../../ui/pinturaDaSerie';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { cargaDoBloco } from './cargaDaSerie';
 import { SerieAbertaEmLeitura } from './SerieAbertaEmLeitura';
 import { LARGURA_DAS_COLUNAS, TabelaDeBlocos, type LinhaDoBloco } from './TabelaDeBlocos';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 
 /**
  * As séries só para ler (a receita de séries da folha "Usar receita" e a visualização do treino, Frente 4): a mesma tabela
@@ -27,9 +25,9 @@ export function SeriesEmLeitura({ series, config, semCarga = false, semPendencia
   semCarga?: boolean;
   semPendencias?: boolean;
 }) {
-  const { cores, identificacao, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
+  const corDosTipos = useCorDosTipos(cfg);
   const grupos = agrupar(series);
   const [aberta, setAberta] = useState<string | null>(null);
   const [largura, setLargura] = useState<number | null>(null);
@@ -37,7 +35,7 @@ export function SeriesEmLeitura({ series, config, semCarga = false, semPendencia
   const linhas: LinhaDoBloco[] = grupos.map((g, i) => {
     const s = g.series[0];
     const tipo = s.cardio ? undefined : nomeDoTipo(cfg, s.tipo) || undefined;
-    const c = corDaSerie(preferencias?.corDasSeries ?? 'TIPO', s.cardio ? null : corDoTipoDeSerie(s.tipo, papelDe(cfg, s.tipo)), identificacao, cores);
+    const c = corDosTipos.daSerie(s.cardio ? null : s.tipo);
     return {
       valor: s.uid,
       rotulo: `Série ${i + 1}${tipo ? ` · ${tipo}` : ''}`,
@@ -45,6 +43,7 @@ export function SeriesEmLeitura({ series, config, semCarga = false, semPendencia
       tipo,
       cor: c.cor,
       categoria: c.categoria ?? undefined,
+      marcador: c.marcador,
       carga: s.cardio ? '—' : cargaDoBloco(g, cfg, unidade),
       resumo: resumoDoBloco(g, cfg, { ignorarDescanso: semPendencias }),
       edicao: `Série ${i + 1}${s.cardio ? '' : `, ${tituloDoGrupoDeSeries(g, cfg)}`}`,
