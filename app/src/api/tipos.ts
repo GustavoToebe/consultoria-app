@@ -1891,15 +1891,26 @@ export interface RecipienteDeAgua {
   ml: number;
 }
 
-/** `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula). */
+/**
+ * `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula).
+ * `metaDoTreinadorMl` é a meta que o treinador definiu no cadastro (100 a 20000 ml; nula ou ausente = nenhuma): SÓ LEITURA, o
+ * aluno nunca a altera e ela nunca vai no `PUT`.
+ */
 export interface PreferenciaDeAgua {
   recipientes: RecipienteDeAgua[];
   metaMl: number | null;
+  metaDoTreinadorMl?: number | null;
 }
 
-/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. */
-export interface PreferenciaDeAguaEnvio extends PreferenciaDeAgua {
+/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. Sem `metaDoTreinadorMl`. */
+export interface PreferenciaDeAguaEnvio extends Omit<PreferenciaDeAgua, 'metaDoTreinadorMl'> {
   alteradoNoAparelhoEm: string;
+}
+
+/** `GET`/`PUT /alunos/{id}/agua/meta`: a meta de água que o treinador definiu para o aluno (sem meta, os dois campos vêm nulos). */
+export interface MetaDeAguaDoTreinador {
+  metaMl: number | null;
+  atualizadaEm: string | null;
 }
 
 /**

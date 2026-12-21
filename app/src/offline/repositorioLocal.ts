@@ -958,7 +958,8 @@ export class RepositorioChaveValor implements RepositorioLocal {
   gravarPreferenciaDeAgua(p: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal> {
     return this.emFila(async () => {
       const anterior = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
-      const preferencia: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
+      // A meta do treinador é só leitura: fica a que o servidor mandou, nunca a que a tela devolve.
+      const preferencia: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: anterior?.metaDoTreinadorMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm), situacao: 'LOCAL' };
       await this.gravarJson('preferenciaDeAgua', preferencia);
       return preferencia;
     });
@@ -967,8 +968,12 @@ export class RepositorioChaveValor implements RepositorioLocal {
   guardarPreferenciaDeAguaDoServidor(p: PreferenciaDeAgua): Promise<void> {
     return this.emFila(async () => {
       const atual = await this.lerJson<PreferenciaDeAguaLocal | null>('preferenciaDeAgua', null);
-      if (atual?.situacao === 'LOCAL') return;
-      await this.gravarJson('preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
+      // Escolha do aluno ainda não enviada não é pisada, mas a meta do treinador (só leitura) sempre acompanha o servidor.
+      if (atual?.situacao === 'LOCAL') {
+        if (p.metaDoTreinadorMl !== undefined) await this.gravarJson('preferenciaDeAgua', { ...atual, metaDoTreinadorMl: p.metaDoTreinadorMl });
+        return;
+      }
+      await this.gravarJson('preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
     });
   }
 
