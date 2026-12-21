@@ -19,7 +19,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Colar e importar treino e dieta](colar-e-importar-treino-dieta-21-12.md) · Planejando. O colar dieta e o PDF de dieta já existem; faltam dicionário no colar, item manual conferido na biblioteca, arquivo no editor e IA.
 - [Cores dos tipos de série e modo daltônico](cores-e-acessibilidade-21-12.md) · Planejando.
 - [Exames de sangue](exames-de-sangue-21-12.md) · Planejando. Aluno e treinador enviam e veem; leitura assistida por IA, sem interpretação.
-- [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
+- [Central de notificações](central-de-notificacoes-21-12.md) · Em andamento (branch `notificacoes-21-12`, sem push). N1 a N3 feitos (API do sino, busca dos comunicados da Central e regras puras do app, V190 e V191 provisórias); faltam as telas (N4 treinador, N5 aluno) e ligar os tipos novos (N7).
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
 - [Carregamento e abertura](carregamento-e-abertura-21-12.md) · Em andamento. Abertura de ~1 s (5 variações) e tela de carregamento (5 variações) na web (HTML do `index.html`) e no celular (porte RN); splash nativa do Android fica com o Gustavo.
