@@ -10,9 +10,9 @@ const contexto = (permissoes: string[], extra: Partial<Omit<ContextoDaFicha, 'po
 const TUDO = ['ALUNO_LER', 'ALUNO_SENSIVEL_LER', 'ATUALIZACAO_LER', 'REGISTRO_LER', 'TREINO_LER', 'ANAMNESE_LER', 'FINANCEIRO_LER'];
 
 describe('abas da ficha', () => {
-  it('as seis abas, na ordem, com rótulo', () => {
-    expect(ABAS_DA_FICHA.map((a) => a.valor)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'contratos', 'ficha']);
-    expect(ABAS_DA_FICHA.map((a) => a.rotulo)).toEqual(['Resumo', 'Planos', 'Acompanhamento', 'Evolução', 'Contratos', 'Ficha do aluno']);
+  it('as sete abas, na ordem, com rótulo', () => {
+    expect(ABAS_DA_FICHA.map((a) => a.valor)).toEqual(['resumo', 'planos', 'acompanhamento', 'evolucao', 'exames', 'contratos', 'ficha']);
+    expect(ABAS_DA_FICHA.map((a) => a.rotulo)).toEqual(['Resumo', 'Planos', 'Acompanhamento', 'Evolução', 'Exames', 'Contratos', 'Ficha do aluno']);
   });
 
   it('só com ALUNO_LER: Resumo, Planos e Ficha (Acompanhamento e Evolução somem sem bloco permitido)', () => {
@@ -90,6 +90,22 @@ describe('abas da ficha', () => {
     expect(blocosDaAba('acompanhamento', c)).toEqual(['frequencia', 'agua','treinosConcluidos', 'recordesDaSemana', 'trocasDeExercicio', 'evolucaoDasRespostas']);
     expect(blocosDaAba('evolucao', c)).toEqual(['peso', 'avaliacaoFisica', 'progresso', 'fotos']);
     expect(blocosDaAba('ficha', c)).toEqual(['dadosDoAluno', 'acessoAoApp', 'planoContratado', 'anamnese', 'lesoes']);
+  });
+});
+
+describe('aba Exames (V194)', () => {
+  it('só com EXAME_LER e o dado sensível: o auxiliar sem a permissão não vê a aba', () => {
+    expect(abasVisiveis(contexto(TUDO))).not.toContain('exames');
+    expect(abasVisiveis(contexto([...TUDO, 'EXAME_LER']))).toContain('exames');
+    expect(abasVisiveis(contexto(['ALUNO_LER', 'EXAME_LER']))).not.toContain('exames');
+    expect(blocosDaAba('exames', contexto([...TUDO, 'EXAME_LER']))).toEqual(['exames']);
+    expect(blocoVisivel('exames', contexto(['ALUNO_LER', 'ALUNO_SENSIVEL_LER']))).toBe(false);
+  });
+
+  it('?aba=exames abre a aba para quem a vê e o Resumo para quem não vê', () => {
+    const vendo = abasVisiveis(contexto([...TUDO, 'EXAME_LER']));
+    expect(abaDaUrl('exames', vendo)).toBe('exames');
+    expect(abaDaUrl('exames', abasVisiveis(contexto(TUDO)))).toBe('resumo');
   });
 });
 
