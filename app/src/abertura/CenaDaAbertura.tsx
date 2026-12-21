@@ -3,7 +3,6 @@ import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reani
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { ABERTURAS, amostrar, fracaoNaPrevia, type ReceitaDaAbertura } from './animacoes';
-import { COR_QUE_FALTA } from './coresQueFaltam';
 import { ConjuntoDaMarca, ESPACAMENTO_DO_NOME, NomeDoProduto, Simbolo } from './Marca';
 import { ALTURA_DO_SIMBOLO, BARRAS, CARREGAMENTO, COR, NOME, type VariacaoDeAbertura } from './medidas';
 
@@ -78,9 +77,9 @@ export function CenaDaAbertura({ variacao, progresso, cx, cy }: Props) {
                 <Svg width={LUZ.largura} height={BARRAS.altura}>
                   <Defs>
                     <LinearGradient id="luz-da-abertura" x1={0} y1={0} x2={1} y2={0}>
-                      <Stop offset={0} stopColor={COR_QUE_FALTA.branco} stopOpacity={0} />
-                      <Stop offset={0.5} stopColor={COR_QUE_FALTA.branco} stopOpacity={0.6} />
-                      <Stop offset={1} stopColor={COR_QUE_FALTA.branco} stopOpacity={0} />
+                      <Stop offset={0} stopColor={COR.branco} stopOpacity={0} />
+                      <Stop offset={0.5} stopColor={COR.branco} stopOpacity={0.6} />
+                      <Stop offset={1} stopColor={COR.branco} stopOpacity={0} />
                     </LinearGradient>
                   </Defs>
                   <Rect x={0} y={0} width={LUZ.largura} height={BARRAS.altura} fill="url(#luz-da-abertura)" />

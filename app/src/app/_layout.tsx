@@ -18,7 +18,6 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AberturaDoApp } from '../abertura/AberturaDoApp';
-import { COR } from '../abertura/medidas';
 import { tituloDaPagina } from '../dominio/telas';
 import { BarraAtualizacaoPwa } from '../pwa/BarraAtualizacaoPwa';
 import { BarraDeTituloPwa } from '../pwa/BarraDeTituloPwa';
@@ -67,7 +66,10 @@ export default function Raiz() {
 
   // Web: o HTML acelera a animação (se ainda corre) e sai com fade assim que o app está pronto.
   useEffect(() => {
-    if (Platform.OS === 'web' && pronto) window.__abertura?.pronto();
+    if (Platform.OS !== 'web' || !pronto) return;
+    // Sem o `abertura-inicial.js` (falhou ao carregar), a camada do HTML sairia nunca: tira na mão.
+    if (window.__abertura) window.__abertura.pronto();
+    else document.getElementById('abertura')?.remove();
   }, [pronto]);
 
   const aoTerminarAbertura = useCallback(() => {
@@ -76,7 +78,7 @@ export default function Raiz() {
   }, []);
 
   return (
-    <View style={{ flex: 1, backgroundColor: COR.fundo }}>
+    <View style={{ flex: 1 }}>
       {fontesOk && (
         <GestureHandlerRootView style={{flex:1}}><SafeAreaProvider>
           <SessaoProvider>

@@ -3,7 +3,6 @@ import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reani
 import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { amostrar, fracaoDoLaco, PISCA } from './animacoes';
-import { COR_QUE_FALTA } from './coresQueFaltam';
 import { BLOCO, type BlocoDeCanto, blocosDeCanto, BRILHO, CANTO, COR, GRADE, posicoesDaGrade } from './medidas';
 
 /**
@@ -72,8 +71,8 @@ function BlocoQuePisca({ bloco, relogio }: { bloco: BlocoDeCanto; relogio: Share
         {
           left: bloco.x,
           top: bloco.y,
-          backgroundColor: vermelho ? COR_QUE_FALTA.blocoVermelho : COR_QUE_FALTA.blocoCinza,
-          borderColor: vermelho ? COR_QUE_FALTA.blocoVermelhoBorda : COR_QUE_FALTA.blocoCinzaBorda,
+          backgroundColor: vermelho ? COR.blocoVermelho : COR.blocoCinza,
+          borderColor: vermelho ? COR.blocoVermelhoBorda : COR.blocoCinzaBorda,
         },
         pisca,
       ]}

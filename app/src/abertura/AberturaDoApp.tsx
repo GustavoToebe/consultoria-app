@@ -1,3 +1,4 @@
+import NetInfo from '@react-native-community/netinfo';
 import { useEffect, useRef, useState } from 'react';
 import { type LayoutChangeEvent, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -42,8 +43,6 @@ type Props = {
   aoTerminar: () => void;
   /** Chamado quando as barras já estão desenhadas (hora de esconder a abertura nativa, sem salto). */
   aoPrimeiroQuadro?: () => void;
-  /** Troca o título da mensagem de demora por "Sem conexão.". */
-  semConexao?: boolean;
 };
 
 /**
@@ -51,7 +50,7 @@ type Props = {
  * barras no centro), anima a variação sorteada em `TEMPO.aberturaMs` e, se o app ainda não está pronto, mostra o
  * carregamento sobre o mesmo fim. Pronto, sai com fade e zoom leve.
  */
-export function AberturaDoApp({ pronto, aoTerminar, aoPrimeiroQuadro, semConexao = false }: Props) {
+export function AberturaDoApp({ pronto, aoTerminar, aoPrimeiroQuadro }: Props) {
   const reduzido = useMovimentoReduzidoDaAbertura();
   const [inicio] = useState(inicioDoRelogio);
   const [faseGuardada, setFase] = useState<Fase>('barras');
@@ -63,6 +62,9 @@ export function AberturaDoApp({ pronto, aoTerminar, aoPrimeiroQuadro, semConexao
   const entrada = useSharedValue(0);
   const saida = useSharedValue(0);
   const relogio = useRelogio(!reduzido);
+  // A abertura roda fora da sessão: escuta a rede sozinha, só para trocar o título da demora por "Sem conexão.".
+  const [semConexao, setSemConexao] = useState(false);
+  useEffect(() => NetInfo.addEventListener((estado) => setSemConexao(estado.isConnected === false)), []);
 
   const fase = faseVisivel(faseGuardada, { pronto, reduzido });
   const semPronto = faseVisivel(faseGuardada, { pronto: false, reduzido });

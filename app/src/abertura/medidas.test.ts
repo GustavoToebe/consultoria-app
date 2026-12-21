@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   ALTURA_DO_SIMBOLO,
   BARRAS,
@@ -113,5 +116,43 @@ describe('blocosDeCanto', () => {
         expect(separados).toBe(true);
       }
     }
+  });
+});
+
+describe('index.html × blocosDeCanto', () => {
+  // As regras `@media` que escondem os blocos no HTML (a web) têm de dar o mesmo conjunto que o porte do celular.
+  const html = readFileSync(join(__dirname, '../../public/index.html'), 'utf8');
+  const regras = [...html.matchAll(/@media ([^{]+)\{#abertura \.([de][123])\{display:none\}\}/g)].map(([, condicao, id]) => ({
+    id,
+    limites: [...condicao.matchAll(/max-(width|height):(\d+)px/g)].map(([, eixo, px]) => ({ eixo, px: Number(px) })),
+  }));
+  const visiveisNoCss = (largura: number, altura: number) =>
+    ['d1', 'd2', 'd3', 'e1', 'e2', 'e3'].filter(
+      (id) => !regras.some((r) => r.id === id && r.limites.every((l) => (l.eixo === 'width' ? largura : altura) <= l.px)),
+    );
+  const visiveisNoPorte = (largura: number, altura: number) => {
+    const blocos = blocosDeCanto(largura, altura);
+    // O número do bloco sai da distância à âncora da pilha (passo 64), como as classes d1..d3 e e1..e3 do HTML.
+    const topoDireita = Math.max(24, Math.round(altura / 2 - 272));
+    const topoEsquerda = Math.round(altura / 2 + 138);
+    return blocos
+      .map((b) => (b.x > largura / 2 ? `d${(b.y - topoDireita) / BLOCO.passo + 1}` : `e${(b.y - topoEsquerda) / BLOCO.passo + 1}`))
+      .sort();
+  };
+
+  it('acha regras do HTML para os seis blocos', () => {
+    expect(new Set(regras.map((r) => r.id))).toEqual(new Set(['d1', 'd2', 'd3', 'e1', 'e2', 'e3']));
+  });
+
+  it.each([300, 320, 327, 328, 355, 356, 360, 390, 430, 521, 522, 601, 602, 800, 1280, 1920, 2560, 3440])('largura %i: mesmos blocos em todas as alturas', (largura) => {
+    const diferentes: string[] = [];
+    // De 200 px de altura para cima (abaixo disso o porte ainda mostra um d3 entre 178 e 194 px que o CSS esconde; janela
+    // assim não existe na prática).
+    for (let altura = 200; altura <= 1600; altura++) {
+      const css = visiveisNoCss(largura, altura).join(',');
+      const porte = visiveisNoPorte(largura, altura).join(',');
+      if (css !== porte) diferentes.push(`${altura}: css ${css} × porte ${porte}`);
+    }
+    expect(diferentes).toEqual([]);
   });
 });

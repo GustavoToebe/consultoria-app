@@ -10,24 +10,24 @@
  */
 (function () {
   'use strict';
-  var raiz = document.documentElement;
-  var camada = document.getElementById('abertura');
-  var TOTAL = 5;
-  var PARA_CARREGAMENTO = 1500; // TEMPO.htmlParaCarregamentoMs
-  var ACELERADA = 300; // TEMPO.aceleradaMs
-  var SEGURANCA_SAIDA = 600;
-  var SEGURANCA_ABERTURA = 1500;
-  var prontoPedido = false;
-  var iniciado = false;
-  var saindo = false;
-  var terminou = false;
-  var relogios = [];
-  var variacaoDaAbertura = 0;
+  let raiz = document.documentElement;
+  let camada = document.getElementById('abertura');
+  let TOTAL = 5;
+  let PARA_CARREGAMENTO = 1500; // TEMPO.htmlParaCarregamentoMs
+  let ACELERADA = 300; // TEMPO.aceleradaMs
+  let SEGURANCA_SAIDA = 600;
+  let SEGURANCA_ABERTURA = 1500;
+  let prontoPedido = false;
+  let iniciado = false;
+  let saindo = false;
+  let terminou = false;
+  let relogios = [];
+  let variacaoDaAbertura = 0;
 
   function tentar(fn) {
     try {
       return fn();
-    } catch (e) {
+    } catch {
       return undefined; // a abertura nunca derruba o app
     }
   }
@@ -43,18 +43,18 @@
 
   function lerGuardado(chave) {
     return tentar(function () {
-      var texto = localStorage.getItem(chave);
+      let texto = localStorage.getItem(chave);
       if (texto == null || !/^\d+$/.test(texto)) return null;
-      var n = Number(texto);
+      let n = Number(texto);
       return n < TOTAL ? n : null;
     });
   }
   // Mesma regra de `sortearSemRepetir` (medidas.ts): sorteia entre os candidatos e pula o anterior.
   function sortear(chave) {
-    var anterior = lerGuardado(chave);
-    var temAnterior = anterior !== null && anterior !== undefined;
-    var candidatos = temAnterior ? TOTAL - 1 : TOTAL;
-    var indice = Math.min(candidatos - 1, Math.floor(Math.random() * candidatos));
+    let anterior = lerGuardado(chave);
+    let temAnterior = anterior !== null && anterior !== undefined;
+    let candidatos = temAnterior ? TOTAL - 1 : TOTAL;
+    let indice = Math.min(candidatos - 1, Math.floor(Math.random() * candidatos));
     if (temAnterior && indice >= anterior) indice += 1;
     tentar(function () {
       localStorage.setItem(chave, String(indice));
@@ -81,20 +81,20 @@
   function animacoes() {
     if (!document.getAnimations) return [];
     return document.getAnimations().filter(function (a) {
-      var alvo = a.effect && a.effect.target;
+      let alvo = a.effect && a.effect.target;
       if (!alvo || !camada.contains(alvo) || /^demora/.test(a.animationName || '')) return false;
       return isFinite(a.effect.getComputedTiming().endTime);
     });
   }
   // App pronto com a abertura no meio: ela termina em no máximo TEMPO.aceleradaMs.
   function acelerar(lista) {
-    var resta = 0;
+    let resta = 0;
     lista.forEach(function (a) {
-      var r = a.effect.getComputedTiming().endTime - (Number(a.currentTime) || 0);
+      let r = a.effect.getComputedTiming().endTime - (Number(a.currentTime) || 0);
       if (r > resta) resta = r;
     });
     if (resta <= ACELERADA) return;
-    var taxa = resta / ACELERADA;
+    let taxa = resta / ACELERADA;
     lista.forEach(function (a) {
       tentar(function () {
         if (a.updatePlaybackRate) a.updatePlaybackRate(taxa);
@@ -119,7 +119,9 @@
   function sair() {
     if (saindo) return;
     saindo = true;
-    var tudo = camada.querySelector('.tudo');
+    // Testes de tela: a camada sai sem os 220 ms do fade, para não ficar na frente do primeiro clique.
+    if (semAbertura()) return remover();
+    let tudo = camada.querySelector('.tudo');
     camada.addEventListener('animationend', function (evento) {
       if (evento.target === tudo) remover();
     });
@@ -144,9 +146,9 @@
     }
     camada.classList.add('a' + (variacaoDaAbertura + 1));
     estado('animando');
-    var lista = animacoes();
-    var feito = false;
-    var uma = function () {
+    let lista = animacoes();
+    let feito = false;
+    let uma = function () {
       if (feito) return;
       feito = true;
       fimDaAbertura();
@@ -172,7 +174,7 @@
     pronto: function () {
       try {
         pronto();
-      } catch (e) {
+      } catch {
         if (camada && camada.parentNode) camada.parentNode.removeChild(camada);
       }
     },
@@ -190,7 +192,7 @@
     window.addEventListener('offline', conexao);
   });
   tentar(function () {
-    var agora = window.performance && performance.now ? performance.now() : 0;
+    let agora = window.performance && performance.now ? performance.now() : 0;
     depois(function () {
       if (estadoAtual() === 'barras') estado('carregamento');
     }, Math.max(0, PARA_CARREGAMENTO - agora));

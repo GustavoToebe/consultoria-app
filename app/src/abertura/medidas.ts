@@ -13,6 +13,14 @@ export const COR = {
   ponto: '#3A3A3A',
   apagado: '#4A4A4A',
   canto: '#4A4A4A',
+  /** Colares da barra das Anilhas. */
+  colar: '#5A5A5A',
+  /** Luz do Brilho (opacidades 0 → .6 → 0) e o "Tentar de novo" pressionado. */
+  branco: '#FFFFFF',
+  blocoCinza: 'rgba(255,255,255,0.035)',
+  blocoCinzaBorda: 'rgba(255,255,255,0.07)',
+  blocoVermelho: 'rgba(225,29,42,0.12)',
+  blocoVermelhoBorda: 'rgba(225,29,42,0.35)',
 } as const;
 
 /**

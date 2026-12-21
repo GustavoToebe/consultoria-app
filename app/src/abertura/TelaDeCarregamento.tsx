@@ -14,7 +14,6 @@ import Animated, {
 import Svg, { Path, Rect } from 'react-native-svg';
 
 import { ACENDE, amostrar, CORRE, curvar, CURVA, ECG, ENTRA, FRASE, fracaoDoLaco } from './animacoes';
-import { COR_QUE_FALTA } from './coresQueFaltam';
 import { ConjuntoDaMarca, NomeDoProduto, Simbolo } from './Marca';
 import { ALTURA_DO_SIMBOLO, BARRAS, CARREGAMENTO, COR, NOME, SIMBOLO_FINAL, TEMPO, TEXTOS, type VariacaoDeCarregamento } from './medidas';
 
@@ -160,8 +159,8 @@ function Anilhas({ relogio }: { relogio: SharedValue<number> | null }) {
   return (
     <Svg width={220} height={56} viewBox="0 0 220 56" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Rect x={4} y={26} width={212} height={4} rx={2} fill={COR.ponto} />
-      <Rect x={60} y={20} width={4} height={16} rx={1} fill={COR_QUE_FALTA.colar} />
-      <Rect x={156} y={20} width={4} height={16} rx={1} fill={COR_QUE_FALTA.colar} />
+      <Rect x={60} y={20} width={4} height={16} rx={1} fill={COR.colar} />
+      <Rect x={156} y={20} width={4} height={16} rx={1} fill={COR.colar} />
       <RectAnimado animatedProps={p1} x={48} y={6} width={9} height={44} rx={2} fill={COR.marca} />
       <RectAnimado animatedProps={p2} x={36} y={11} width={9} height={34} rx={2} fill={COR.marca} />
       <RectAnimado animatedProps={p3} x={24} y={16} width={9} height={24} rx={2} fill={COR.marca} />
@@ -279,6 +278,6 @@ const estilos = StyleSheet.create({
   titulo: { fontSize: 17, fontWeight: '600', color: COR.texto, textAlign: 'center' },
   ajuda: { fontSize: 15, color: COR.secundario, textAlign: 'center' },
   botao: { minHeight: 48, paddingHorizontal: 28, borderRadius: 12, backgroundColor: COR.texto, alignItems: 'center', justifyContent: 'center' },
-  botaoPressionado: { backgroundColor: COR_QUE_FALTA.branco },
+  botaoPressionado: { backgroundColor: COR.branco },
   textoDoBotao: { fontSize: 16, fontWeight: '600', color: COR.fundo },
 });

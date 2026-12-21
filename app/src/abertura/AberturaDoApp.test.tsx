@@ -13,6 +13,7 @@ jest.mock('./ganchos', () => ({
 }));
 jest.mock('./armazenamento', () => ({ sortearSemRepetirGuardado: jest.fn(async () => 0) }));
 jest.mock('expo-updates', () => ({ reloadAsync: () => mockReload() }));
+jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: { addEventListener: () => () => undefined } }));
 jest.mock('react-native-svg', () => {
   const { View } = jest.requireActual('react-native');
   const Peca = ({ children }: { children?: unknown }) => <View>{children as never}</View>;
@@ -29,7 +30,7 @@ beforeEach(() => {
 
 const porTestID = (raiz: ReactTestInstance, id: string) => raiz.findAll((n) => n.props.testID === id && typeof n.type === 'string');
 const textos = (raiz: ReactTestInstance) =>
-  raiz.findAll((n) => n.type === 'Text').flatMap((n) => (n.props.children == null ? [] : [String(n.props.children)]));
+  raiz.findAll((n) => String(n.type) === 'Text').flatMap((n) => (n.props.children == null ? [] : [String(n.props.children)]));
 
 describe('AberturaDoApp', () => {
   it('o primeiro render é só a camada com as três barras da abertura nativa (126×24, espaço 17, raio 5)', () => {

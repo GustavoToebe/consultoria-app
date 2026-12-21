@@ -69,13 +69,21 @@
       #abertura .e1{top:calc(50% + 138px)}
       #abertura .e2{top:calc(50% + 202px)}
       #abertura .e3{top:calc(50% + 266px)}
-      /* Janela baixa: some o bloco que sairia da janela (embaixo) ou que, preso no topo, encostaria no nome (janela estreita). */
+      /* Some o bloco que encostaria no conteúdo (folga 12, no pior caso: mensagem de demora com o botão) ou sairia da
+         janela; os limites são os de `blocosDeCanto` (medidas.ts) e o medidas.test.ts confere que batem. */
       @media (max-height:583px){#abertura .e3{display:none}}
       @media (max-height:455px){#abertura .e2{display:none}}
       @media (max-height:327px){#abertura .e1{display:none}}
-      @media (max-width:559px) and (max-height:487px){#abertura .d3{display:none}}
-      @media (max-width:559px) and (max-height:359px){#abertura .d2{display:none}}
-      @media (max-width:559px) and (max-height:231px){#abertura .d1{display:none}}
+      @media (max-width:355px){#abertura .e1{display:none}}
+      @media (max-height:177px){#abertura .d3{display:none}}
+      @media (max-width:601px) and (max-height:387px){#abertura .d3{display:none}}
+      @media (max-width:601px) and (max-height:259px){#abertura .d2{display:none}}
+      @media (max-width:521px) and (max-height:487px){#abertura .d3{display:none}}
+      @media (max-width:521px) and (max-height:359px){#abertura .d2{display:none}}
+      @media (max-width:521px) and (max-height:231px){#abertura .d1{display:none}}
+      @media (max-width:327px){#abertura .d3{display:none}}
+      @media (max-width:327px) and (max-height:495px){#abertura .d2{display:none}}
+      @media (max-width:327px) and (max-height:367px){#abertura .d1{display:none}}
       #abertura .canto{position:absolute;opacity:0}
 
       /* Símbolo das aberturas (126×106, barras 126×24, espaço 17, raio 5) e nome; estado inicial = barras paradas no centro. */
