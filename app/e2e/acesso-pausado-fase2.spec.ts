@@ -155,10 +155,10 @@ for (const largura of [390, 1280]) {
       });
 
       await page.goto('/aluno');
-      await expect(page.getByRole('heading', { name: 'Seu acesso está pausado. Quite aqui.', level: 1 })).toBeVisible();
-      await expect(page.getByText('Cobranças em aberto')).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Pagar/ })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Verificar meu acesso' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Seu acesso está pausado', exact: true, level: 1 })).toBeVisible();
+      await expect(page.getByText('Para liberar o acesso')).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar agora/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Já paguei · verificar' })).toBeVisible();
       // Sem menu de navegação do aluno enquanto pausado.
       await expect(page.getByRole('link', { name: 'Treino', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Dieta', exact: true })).toHaveCount(0);
@@ -170,10 +170,10 @@ for (const largura of [390, 1280]) {
       // Simula quitação no servidor e aciona revalidação pelo botão.
       pausado = false;
       const euAntes = pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/eu').length;
-      await page.getByRole('button', { name: 'Verificar meu acesso' }).click();
+      await page.getByRole('button', { name: 'Já paguei · verificar' }).click();
 
       await expect.poll(() => pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/eu').length).toBeGreaterThan(euAntes);
-      await expect(page.getByRole('heading', { name: 'Seu acesso está pausado. Quite aqui.' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Seu acesso está pausado', exact: true })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Treino', exact: true })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Dieta', exact: true })).toBeVisible();
       await semRolagemLateral(page);
@@ -482,8 +482,8 @@ async function abrirPausadoComContato(page: Page, largura: number, contato: { wh
     'GET /aluno/foto-perfil': { status: 404, corpo: { status: 404, message: 'Sem foto.', codigo: 'NAO_ENCONTRADO' } },
   });
   await page.goto('/aluno');
-  await expect(page.getByRole('heading', { name: 'Seu acesso está pausado. Quite aqui.', level: 1 })).toBeVisible();
-  await expect(page.getByText('Cobranças em aberto')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Seu acesso está pausado', exact: true, level: 1 })).toBeVisible();
+  await expect(page.getByText('Para liberar o acesso')).toBeVisible();
   return api;
 }
 
@@ -502,7 +502,7 @@ for (const largura of [390, 1280]) {
       await popup.waitForLoadState();
       const url = new URL(popup.url());
       expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
-      expect(url.searchParams.get('text')).toBe('Oi, meu acesso está pausado por atraso e quero regularizar');
+      expect(url.searchParams.get('text')).toBe('Oi! Meu acesso está pausado e quero regularizar a cobrança de 10/2026.');
       await semRolagemLateral(page);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
@@ -536,12 +536,119 @@ for (const largura of [390, 1280]) {
 
     test('sem WhatsApp nem e-mail: a tela não oferece contato', async ({ page }) => {
       const { naoTratadas, errosDaPagina } = await abrirPausadoComContato(page, largura, { emailDaConsultoria: null });
-      await expect(page.getByRole('button', { name: 'Verificar meu acesso' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Já paguei · verificar' })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Falar com meu treinador/ })).toHaveCount(0);
       await expect(page.getByRole('link', { name: /^Escrever para/ })).toHaveCount(0);
       await expect(page.getByText('E-mail do seu treinador')).toHaveCount(0);
       expect(naoTratadas).toEqual([]);
       expect(errosDaPagina).toEqual([]);
+    });
+  });
+}
+
+/**
+ * Redesenho de 21/12 (`docs/planos/acesso-pausado-do-aluno-21-12.md`): o total soma só as vencidas que seguram a pausa (a da
+ * Kiwify fica em Próximas), a ação principal segue a forma de pagamento (link = "Pagar agora" ou "Pagar R$ X" por cobrança;
+ * sem link = "Falar com meu treinador") e "Já paguei · verificar" diz o que esperar pelo meio. `fixarHoje` = 19/10/2026.
+ * Só dados fictícios.
+ */
+const vencida = (id: string, extra: Partial<FinanceiroDoAluno['abertas'][number]> = {}): FinanceiroDoAluno['abertas'][number] => ({
+  ...FINANCEIRO_PAUSADO.abertas[0], id, ...extra,
+});
+
+async function abrirPausado(page: Page, largura: number, financeiro: () => { status?: number; corpo: unknown }) {
+  await page.setViewportSize({ width: largura, height: 900 });
+  await fixarHoje(page);
+  const baseSessao = await sessaoDeAluno(page);
+  const euBase = (baseSessao['GET /eu'] as { corpo: Record<string, unknown> }).corpo;
+  const api = await simularApi(page, {
+    ...baseSessao,
+    'GET /eu': { corpo: { ...euBase, whatsappDaConsultoria: '45999998888', pagamentosHabilitados: true, aluno: { id: ALUNO_ID, nome: ALUNO.nome, acessoDesativadoMotivo: 'ATRASO' } } },
+    'GET /aluno/financeiro': (_p, route) => { const r = financeiro(); return json(route, r.corpo, r.status ?? 200); },
+    'GET /aluno/financeiro/lembretes': { corpo: { desativado: false } },
+    'GET /aluno/foto-perfil': { status: 404, corpo: { status: 404, message: 'Sem foto.', codigo: 'NAO_ENCONTRADO' } },
+  });
+  await page.goto('/aluno');
+  await expect(page.getByRole('heading', { name: 'Seu acesso está pausado', exact: true, level: 1 })).toBeVisible();
+  return api;
+}
+
+for (const largura of [390, 1280]) {
+  test.describe(`${largura}px: redesenho do acesso pausado`, () => {
+    test('sem link: total só das vencidas que bloqueiam, Vencidas e Próximas, WhatsApp como principal e aviso do meio ao verificar', async ({ page }) => {
+      const financeiro: FinanceiroDoAluno = {
+        ...FINANCEIRO_PAUSADO,
+        abertas: [
+          vencida('c0000000-0000-4000-8000-000000000031', { competencia: '2026-09-05', vencimento: '2026-09-05', valorCentavos: 27_900 }),
+          vencida('c0000000-0000-4000-8000-000000000032', { competencia: '2026-08-05', vencimento: '2026-08-05', valorCentavos: 15_000, cobrancaAutomatica: 'KIWIFY' }),
+          vencida('c0000000-0000-4000-8000-000000000033', { competencia: '2026-10-23', vencimento: '2026-10-23', valorCentavos: 27_900, vencida: false }),
+        ],
+        pagamentoOnline: false,
+        formasDePagamento: ['MANUAL'],
+      };
+      const { naoTratadas, errosDaPagina } = await abrirPausado(page, largura, () => ({ corpo: financeiro }));
+      // O total é só a de setembro: a da Kiwify vencida não segura a pausa.
+      await expect(page.getByLabel('Para liberar o acesso: R$ 279,00, 1 cobrança vencida')).toBeVisible();
+      await expect(page.getByText('Vencida há 44 dias')).toBeVisible();
+      await expect(page.getByText('Venceu em 05/09/2026')).toBeVisible();
+      await expect(page.getByText('Próximas')).toBeVisible();
+      await expect(page.getByText('Não bloqueia seu acesso.')).toBeVisible();
+      await expect(page.getByText('Vence em 4 dias')).toBeVisible();
+      await expect(page.getByText('Cobrança automática', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar/ })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' })).toBeVisible();
+      await expect(page.getByText('Seu treinador combina a forma de pagamento com você e registra quando receber.')).toBeVisible();
+      await capturar(page, `acesso-pausado-sem-link-${largura}`);
+      await page.getByRole('button', { name: 'Já paguei · verificar' }).click();
+      await expect(page.getByText(/^Ainda não recebemos a confirmação\. Seu treinador confirma/).first()).toBeVisible();
+      await expect(page.getByText(/boleto/i)).toHaveCount(0);
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('com link e duas vencidas: "Pagar R$ X" para cada uma; ao verificar, o aviso de Pix e cartão', async ({ page }) => {
+      const financeiro: FinanceiroDoAluno = {
+        ...FINANCEIRO_PAUSADO,
+        abertas: [
+          vencida('c0000000-0000-4000-8000-000000000041', { competencia: '2026-10-05', vencimento: '2026-10-05', valorCentavos: 25_000 }),
+          vencida('c0000000-0000-4000-8000-000000000042', { competencia: '2026-09-05', vencimento: '2026-09-05', valorCentavos: 10_000 }),
+        ],
+      };
+      const { naoTratadas, errosDaPagina } = await abrirPausado(page, largura, () => ({ corpo: financeiro }));
+      await expect(page.getByLabel('Para liberar o acesso: R$ 350,00, 2 cobranças vencidas')).toBeVisible();
+      await expect(page.getByText('Ele volta assim que as cobranças vencidas forem pagas.')).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar R\$ 100,00/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Pagar R\$ 250,00/ })).toBeVisible();
+      // O WhatsApp fica de apoio, embaixo.
+      await expect(page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' })).toBeVisible();
+      await capturar(page, `acesso-pausado-com-link-${largura}`);
+      await page.getByRole('button', { name: 'Já paguei · verificar' }).click();
+      await expect(page.getByText('Ainda não recebemos a confirmação. Pagamentos por Pix ou cartão costumam ser confirmados em minutos.').first()).toBeVisible();
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('sem vencida que bloqueia (o servidor ainda não destravou): sem total, o verificar é a ação principal', async ({ page }) => {
+      const { naoTratadas, errosDaPagina } = await abrirPausado(page, largura, () => ({ corpo: { ...FINANCEIRO_PAUSADO, abertas: [] } }));
+      await expect(page.getByText('Não encontramos cobrança vencida em aberto. Verifique de novo para liberar o acesso.')).toBeVisible();
+      await expect(page.getByText('Para liberar o acesso')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Já paguei · verificar' })).toBeVisible();
+      await capturar(page, `acesso-pausado-vazio-${largura}`);
+      expect(naoTratadas).toEqual([]);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('erro da API nas cobranças: a mensagem, o contato e o verificar continuam', async ({ page }) => {
+      const { naoTratadas } = await abrirPausado(page, largura, () => erroApi(500, 'Não foi possível carregar as cobranças.'));
+      await expect(page.getByText('Para liberar o acesso')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Já paguei · verificar' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sair' })).toBeVisible();
+      await capturar(page, `acesso-pausado-erro-${largura}`);
+      await semRolagemLateral(page);
+      expect(naoTratadas).toEqual([]);
     });
   });
 }

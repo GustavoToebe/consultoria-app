@@ -27,9 +27,9 @@ jest.mock('../../ui/IconeBotao', () => ({
 const Renderer = require('react-test-renderer') as typeof import('react-test-renderer');
 const { Linking } = require('react-native') as typeof import('react-native');
 
-function montar(whatsapp: string | null, email: string | null) {
+function montar(whatsapp: string | null, email: string | null, mensagem?: string) {
   let raiz!: import('react-test-renderer').ReactTestRenderer;
-  Renderer.act(() => { raiz = Renderer.create(<ContatoDoAcessoPausado whatsapp={whatsapp} email={email} />); });
+  Renderer.act(() => { raiz = Renderer.create(<ContatoDoAcessoPausado whatsapp={whatsapp} email={email} mensagem={mensagem} />); });
   return raiz;
 }
 const botao = (raiz: import('react-test-renderer').ReactTestRenderer, nome: string) =>
@@ -50,10 +50,19 @@ it('com WhatsApp: "Falar com meu treinador" abre o wa.me com a mensagem pronta e
   await esperar();
   const url = new URL(abrir.mock.calls[0][0]);
   expect(url.origin + url.pathname).toBe('https://wa.me/5545999998888');
-  expect(url.searchParams.get('text')).toBe('Oi, meu acesso está pausado por atraso e quero regularizar');
+  expect(url.searchParams.get('text')).toBe('Oi! Meu acesso está pausado e quero regularizar.');
   // O e-mail não aparece quando há WhatsApp.
   expect(raiz.root.findAllByProps({ accessibilityLabel: 'Copiar e-mail do seu treinador' })).toHaveLength(0);
   expect(mockAvisar).not.toHaveBeenCalled();
+});
+
+it('com a mensagem das vencidas: o wa.me leva o mês da cobrança', async () => {
+  const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const raiz = montar('45999998888', null, 'Oi! Meu acesso está pausado e quero regularizar a cobrança de 09/2026.');
+  botao(raiz, 'Falar com meu treinador pelo WhatsApp').props.onPress();
+  await esperar();
+  // O espião do `openURL` guarda as chamadas dos casos anteriores: vale a última.
+  expect(new URL(abrir.mock.calls.at(-1)![0]).searchParams.get('text')).toBe('Oi! Meu acesso está pausado e quero regularizar a cobrança de 09/2026.');
 });
 
 it('WhatsApp que não abre: o aviso de falha, como na Conta', async () => {
