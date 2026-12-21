@@ -91,7 +91,7 @@ function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, agua
   const dia = !compacto && diaEscolhido && dias.includes(diaEscolhido) ? diaEscolhido : hoje;
   const doDia = aguaPorDia.get(dia);
   const ml = doDia?.aguaMl ?? 0;
-  const meta = metaQueVale(metaLitros, preferencia.metaMl);
+  const meta = metaQueVale(metaLitros, preferencia.metaDoTreinadorMl, preferencia.metaMl);
   const ehHoje = dia === hoje;
   const naPrevia = !marcarAgua;
 

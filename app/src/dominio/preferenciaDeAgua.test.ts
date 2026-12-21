@@ -1,4 +1,4 @@
-import { metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua, RECIPIENTE_PADRAO, rotuloDoRecipiente, validarMeta, validarRecipiente } from './preferenciaDeAgua';
+import { metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua, RECIPIENTE_PADRAO, rotuloDoRecipiente, textoDaOrigemDaMeta, validarMeta, validarRecipiente } from './preferenciaDeAgua';
 
 describe('preferência da água (18/12)', () => {
   it('padrão de fábrica: um só recipiente, Copo 250 ml, sem meta', () => {
@@ -26,11 +26,28 @@ describe('preferência da água (18/12)', () => {
     expect(validarRecipiente({ nome: 'Co\u0007po', tamanho: '250' }).valor?.nome).toBe('Copo');
   });
 
-  it('a meta do treinador ganha da do aluno; sem nenhuma, nula', () => {
-    expect(metaQueVale(3, 2000)).toEqual({ ml: 3000, origem: 'TREINADOR' });
-    expect(metaQueVale(null, 2000)).toEqual({ ml: 2000, origem: 'ALUNO' });
-    expect(metaQueVale(undefined, null)).toBeNull();
-    expect(metaQueVale(0, null)).toBeNull();
+  it('a dieta ganha da meta do cadastro do treinador, que ganha da do aluno; sem nenhuma, nula', () => {
+    expect(metaQueVale(3, 2500, 2000)).toEqual({ ml: 3000, origem: 'TREINADOR', fonte: 'DIETA' });
+    expect(metaQueVale(null, 2500, 2000)).toEqual({ ml: 2500, origem: 'TREINADOR', fonte: 'CADASTRO' });
+    expect(metaQueVale(undefined, 2500, null)).toEqual({ ml: 2500, origem: 'TREINADOR', fonte: 'CADASTRO' });
+    expect(metaQueVale(null, null, 2000)).toEqual({ ml: 2000, origem: 'ALUNO', fonte: 'ALUNO' });
+    expect(metaQueVale(undefined, undefined, undefined)).toBeNull();
+    expect(metaQueVale(null, null, null)).toBeNull();
+  });
+
+  it('zero, negativo e valor que não é número são ignorados em cada degrau', () => {
+    expect(metaQueVale(0, 2500, 2000)).toEqual({ ml: 2500, origem: 'TREINADOR', fonte: 'CADASTRO' });
+    expect(metaQueVale(Number.NaN, 0, 2000)).toEqual({ ml: 2000, origem: 'ALUNO', fonte: 'ALUNO' });
+    expect(metaQueVale(-1, -500, Number.NaN)).toBeNull();
+    expect(metaQueVale(0, 0, 0)).toBeNull();
+    expect(metaQueVale(null, Number.POSITIVE_INFINITY, null)).toBeNull();
+  });
+
+  it('o texto da origem: do treinador (dieta ou cadastro), do aluno ou sem meta', () => {
+    expect(textoDaOrigemDaMeta(metaQueVale(3, null, null))).toBe('Meta definida pelo seu treinador');
+    expect(textoDaOrigemDaMeta(metaQueVale(null, 2500, 2000))).toBe('Meta definida pelo seu treinador');
+    expect(textoDaOrigemDaMeta(metaQueVale(null, null, 2000))).toBe('Sua meta');
+    expect(textoDaOrigemDaMeta(null)).toBe('Sem meta de água');
   });
 
   it('meta do aluno em litros (ou ml acima de 100), de 0,5 L a 10 L', () => {
