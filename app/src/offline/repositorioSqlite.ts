@@ -875,10 +875,11 @@ export class RepositorioSqlite implements RepositorioLocal {
   }
 
   gravarPreferenciaDeAgua(p: PreferenciaDeAgua): Promise<PreferenciaDeAguaLocal> {
-    const semBanco: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: '', situacao: 'LOCAL' };
+    const semBanco: PreferenciaDeAguaLocal = { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: '', situacao: 'LOCAL' };
     return this.emFila(semBanco, async (b) => {
       const anterior = await this.lerDocumento<PreferenciaDeAguaLocal>(b, 'preferenciaDeAgua');
-      const preferencia: PreferenciaDeAguaLocal = { ...semBanco, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm) };
+      // A meta do treinador é só leitura: fica a que o servidor mandou, nunca a que a tela devolve.
+      const preferencia: PreferenciaDeAguaLocal = { ...semBanco, metaDoTreinadorMl: anterior?.metaDoTreinadorMl, alteradoEm: proximoInstante(this.agora(), anterior?.alteradoEm) };
       await this.gravarDocumento(b, 'preferenciaDeAgua', preferencia);
       return preferencia;
     });
@@ -887,8 +888,12 @@ export class RepositorioSqlite implements RepositorioLocal {
   guardarPreferenciaDeAguaDoServidor(p: PreferenciaDeAgua): Promise<void> {
     return this.emFila(undefined, async (b) => {
       const atual = await this.lerDocumento<PreferenciaDeAguaLocal>(b, 'preferenciaDeAgua');
-      if (atual?.situacao === 'LOCAL') return;
-      await this.gravarDocumento(b, 'preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
+      // Escolha do aluno ainda não enviada não é pisada, mas a meta do treinador (só leitura) sempre acompanha o servidor.
+      if (atual?.situacao === 'LOCAL') {
+        if (p.metaDoTreinadorMl !== undefined) await this.gravarDocumento(b, 'preferenciaDeAgua', { ...atual, metaDoTreinadorMl: p.metaDoTreinadorMl });
+        return;
+      }
+      await this.gravarDocumento(b, 'preferenciaDeAgua', { recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: p.metaDoTreinadorMl, alteradoEm: atual?.alteradoEm ?? '', situacao: 'ENVIADO' });
     });
   }
 

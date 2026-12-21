@@ -3,9 +3,10 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInput, type TextStyle } from 'react-native';
 
 import type { RecipienteDeAgua } from '../../api/tipos';
-import { metaEmMl, volumeDeAgua } from '../../dominio/aguaDoDia';
+import { volumeDeAgua } from '../../dominio/aguaDoDia';
 import {
   COMO_FUNCIONA_A_AGUA,
+  metaQueVale,
   NOME_MAXIMO,
   recipienteDaAgua,
   rotuloDoRecipiente,
@@ -40,15 +41,16 @@ const litrosNoCampo = (ml: number) => String(ml / 1000).replace('.', ',');
 /**
  * Bloco "Água" em Aparência e preferências da Conta do aluno (18/12, `docs/planos/agua-recipientes-18-12.md`; um recipiente
  * só desde 19/12): o recipiente que o botão da água soma (nome e tamanho; padrão "Copo · 250 ml"), com "Editar"; e a meta
- * do aluno, que só vale quando o treinador não pôs "Água por dia" na dieta (aí o bloco diz que a do treinador vale). Dado
+ * do aluno, que só vale quando o treinador não definiu uma (aí o bloco diz que a do treinador vale, sem campo). Dado
  * antigo com vários recipientes vale pelo primeiro, e salvar grava só ele. Cada mudança grava na hora e vai pela fila
- * (`definirPreferenciaDeAgua`), também sem internet. A meta do treinador vem da dieta guardada no aparelho (sem buscar a
- * API daqui): quem nunca abriu a dieta vê o campo, e o cartão da água continua usando a do treinador.
+ * (`definirPreferenciaDeAgua`), também sem internet. A meta do treinador (21/12) é a "Água por dia" da dieta guardada no
+ * aparelho ou, sem ela, a do cadastro (`metaDoTreinadorMl`, só leitura, que vem com a preferência e fica na cópia local).
  */
 export function PreferenciasDaAgua() {
   const { preferenciaDeAgua: p, definirPreferenciaDeAgua, repositorio } = useAluno();
   const dietaSalva = useCarregar('dieta-salva-para-agua', () => repositorio.lerDieta());
-  const metaDoTreinador = metaEmMl(dietaSalva.dados?.conteudo.aguaLitros);
+  const vale = metaQueVale(dietaSalva.dados?.conteudo.aguaLitros, p.metaDoTreinadorMl, null);
+  const metaDoTreinador = vale?.ml ?? null;
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const recipiente = recipienteDaAgua(p);
   const gravar = (recipientes: RecipienteDeAgua[], metaMl = p.metaMl) => definirPreferenciaDeAgua({ recipientes, metaMl });
@@ -129,8 +131,8 @@ function FormularioDoRecipiente({ edicao, aoMudar, aoSalvar, aoCancelar }: {
 }
 
 /**
- * A meta: com a do treinador, só a frase (ela vale no lugar da do aluno, que fica guardada); sem ela, o campo em litros
- * (salva ao tocar em "Salvar" ou com Enter) e "Tirar minha meta".
+ * A meta: com a do treinador, o valor e "Definida pelo seu treinador", sem campo (a do aluno fica guardada e volta a valer se
+ * o treinador tirar a dele); sem ela, o campo em litros (salva ao tocar em "Salvar" ou com Enter) e "Tirar minha meta".
  */
 function MetaDoAluno({ metaMl, metaDoTreinador, aoMudar }: { metaMl: number | null; metaDoTreinador: number | null; aoMudar: (ml: number | null) => void }) {
   const [texto, setTexto] = useState(metaMl === null ? '' : litrosNoCampo(metaMl));
@@ -141,7 +143,9 @@ function MetaDoAluno({ metaMl, metaDoTreinador, aoMudar }: { metaMl: number | nu
       <View style={estilos.grupo}>
         <Texto variante="secao" nivel={3}>Meta de água</Texto>
         <Texto style={TABULAR}>{volumeDeAgua(metaDoTreinador)} por dia</Texto>
-        <Texto variante="suave">Meta definida pelo seu treinador.</Texto>
+        <Texto variante="suave">
+          {metaMl === null ? 'Definida pelo seu treinador.' : `Definida pelo seu treinador. A sua, de ${volumeDeAgua(metaMl)}, volta a valer se ele tirar a dele.`}
+        </Texto>
       </View>
     );
   }
