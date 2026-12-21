@@ -130,6 +130,23 @@ class RecursosForaDoTesteIntegrationTest extends AbstractIntegrationTest {
         api.post(SESSOES + "/" + sessao + "/cancelar", admin, null, 200);
     }
 
+    /** A leitura de exame por IA manda o laudo ao provedor: fechada no teste grátis, pela equipe e pelo aluno, antes de qualquer efeito. */
+    @Test
+    void trialBarraALeituraDeExamePorIaPelaEquipeEPeloAluno() throws Exception {
+        UUID alunoId = api.criarAluno(admin, "Aluno fictício");
+        JsonNode aluno = api.convidarEEntrar(admin, alunoId);
+        String exame = api.post("/alunos/" + alunoId + "/exames", admin, Map.of("dataColeta", LocalDate.now(Fuso.BRASILIA).toString()),
+                201).path("id").asString();
+
+        direitos("TRIAL");
+
+        assertForaDoTeste(api.post("/alunos/" + alunoId + "/exames/" + exame + "/ler", admin, null, 403));
+        assertForaDoTeste(api.post("/aluno/exames/" + exame + "/ler", aluno, null, 403));
+        // Nada foi lido nem auditado.
+        assertThat(jdbc.queryForObject("select count(*) from auditoria where acao = 'EXAME_LIDO_POR_IA' and entidade_id = ?::uuid",
+                Long.class, exame)).isZero();
+    }
+
     @Test
     void prazoDoTesteUsaMeiaNoiteDeBrasiliaEOEscopoDeConta() throws Exception {
         direitos("TRIAL");

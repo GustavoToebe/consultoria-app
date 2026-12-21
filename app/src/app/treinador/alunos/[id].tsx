@@ -15,6 +15,7 @@ import { CODIGO_CONTRATO_FECHADO_VIGENTE, travaDoInativar } from '../../../domin
 import { espaco, LARGURA_LISTA } from '../../../tema/tokens';
 import { CabecalhoDaFicha } from '../../../treinador/CabecalhoDaFicha';
 import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
+import { CartaoExames } from '../../../treinador/CartaoExames';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
@@ -246,6 +247,7 @@ export default function FichaAluno() {
       // Geração e meta como props (não na `key`): o registrar peso da folha sobe a geração e remontar fecharia a folha.
       case 'avaliacaoFisica': return <CartaoAvaliacaoFisica alunoId={a.id} alunoNome={a.nome} anonimizado={a.anonimizado} geracaoPeso={geracaoPeso} metaDoPeso={a.metaDoPeso ?? null}
         aoRegistrarPeso={() => setGeracaoPeso((g) => g + 1)} esticar={esticar} />;
+      case 'exames': return <CartaoExames alunoId={a.id} anonimizado={a.anonimizado} esticar={esticar} />;
       case 'fotos': return <CartaoFotos alunoId={a.id} autorizadoEm={a.usoDeImagemAutorizadoEm} aoRecarregar={recarregar} style={esticar ? estilos.esticar : undefined} />;
       // Sem cartão em volta: as quatro seções são os cartões (dentro de um cartão vai divisor, não outro contorno). Em duas
       // colunas (24/11), os blocos de cada uma seguem as seções dela (`colunas`, do `BlocosDaFicha`).

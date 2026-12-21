@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BookOpen, Dumbbell, FileSignature, FileText, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
+import { BookOpen, Dumbbell, FileSignature, FileText, FlaskConical, IdCard, KeyRound, LogOut, SlidersHorizontal, Users } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -163,6 +163,7 @@ export function TelaDaConta() {
         <LinhaDaConta titulo="Minha academia" resumo={preferencias.academia ? 'O app sugere só cargas que dá para montar' : 'Anilhas, pilha das máquinas e halteres'} Icone={Dumbbell}
           aoTocar={() => setAberto('academia')} />
         <LinhaDaSincronizacao />
+        <LinhaDaConta titulo="Meus exames" resumo="Envie e veja seus exames de sangue" Icone={FlaskConical} href="/aluno/exames" />
         <LinhaDaConta titulo="Ajuda" resumo="Primeiros passos e tutorial" Icone={BookOpen} href="/aluno/ajuda" />
       </SecaoDaConta>
     ),

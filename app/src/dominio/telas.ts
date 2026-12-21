@@ -285,6 +285,7 @@ const ORIGEM_NO_CELULAR: readonly [string, string][] = [
   ['/treinador/ajustes', '/treinador/perfil'],
   ['/treinador/minha-conta', '/treinador/perfil'],
   ['/aluno/ciclo', '/aluno/conta'],
+  ['/aluno/exames', '/aluno/conta'],
   ['/aluno/ajuda', '/aluno/conta'],
   ['/aluno/termos', '/aluno/conta'],
 ];
@@ -319,6 +320,7 @@ const TITULOS_FORA_DO_CATALOGO: readonly [string, string][] = [
   ['/aluno/atualizacao', 'Atualização'],
   ['/aluno/anamnese', 'Anamnese'],
   ['/aluno/ciclo', 'Ciclo menstrual'],
+  ['/aluno/exames', 'Meus exames'],
   ['/aluno/conta', 'Conta'],
   ['/aluno/ajuda', 'Ajuda'],
   ['/aluno/termos', 'Termos e privacidade'],

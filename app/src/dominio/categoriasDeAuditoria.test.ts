@@ -35,9 +35,9 @@ describe('categorias da auditoria', () => {
   // A `acao` de `GET /auditoria` aceita até 100 valores; "Sem logins" vai por `acaoExceto` (até 50) e não entra aqui.
   it('as categorias cabem no teto da acao (100)', () => {
     const tamanhos = Object.fromEntries((['ALUNOS', 'PLANOS', 'FINANCEIRO', 'EQUIPE'] as const).map((a) => [a, acoesDoAtalho(a, ACOES_AUDITORIA)!.length]));
-    // Planos: 27 com as atualizações da pasta (`PASTA_ATUALIZACAO_ADICIONADA` e `_REMOVIDA`, 11/12). Alunos: 72 com a meta de água do aluno (`AGUA_META_ALTERADA` e `_REMOVIDA`, 21/12); 70 com a atualização marcada como revisada sem feedback (`ATUALIZACAO_REVISADA`, 10/12); 69 com o acesso liberado pelo e-mail (`ALUNO_ACESSO_LIBERADO`), o link da anamnese (`ANAMNESE_LINK_GERADO`) e a aprovação em um passo (`INSCRICAO_APROVADA`, 04/12; antes 66 com `PESO_DA_PLACA_ALTERADO`, 01/12). Financeiro: 59 com a inadimplência
+    // Planos: 27 com as atualizações da pasta (`PASTA_ATUALIZACAO_ADICIONADA` e `_REMOVIDA`, 11/12). Alunos: 78 com a meta de água (`AGUA_META_*`, 2) e os exames de sangue (`EXAME_*`, 21/12; antes 70 com a atualização marcada como revisada sem feedback (`ATUALIZACAO_REVISADA`, 10/12); 69 com o acesso liberado pelo e-mail (`ALUNO_ACESSO_LIBERADO`), o link da anamnese (`ANAMNESE_LINK_GERADO`) e a aprovação em um passo (`INSCRICAO_APROVADA`, 04/12; antes 66 com `PESO_DA_PLACA_ALTERADO`, 01/12). Financeiro: 59 com a inadimplência
     // (pausa automática, exceção por aluno, vencimento e desconto, 30/11). Equipe: 12 com o código do aceite do convite (`CONVITE_EQUIPE_CODIGO_ENVIADO`, 10/12).
-    expect(tamanhos).toEqual({ ALUNOS: 72, PLANOS: 27, FINANCEIRO: 60, EQUIPE: 12 });
+    expect(tamanhos).toEqual({ ALUNOS: 78, PLANOS: 27, FINANCEIRO: 60, EQUIPE: 12 });
     for (const n of Object.values(tamanhos)) expect(n).toBeLessThanOrEqual(100);
     expect(ACOES_DE_LOGIN.length).toBeLessThanOrEqual(50);
   });
