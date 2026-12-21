@@ -1,10 +1,10 @@
 # Metodologia da consultoria — leitura e editor reorganizados
 
-Situação: Planejando · Onde: main (app) · Atualizado: 21/12/2026 · Pedido do Gustavo (21/12)
+Situação: Feito, aguardando a CI · Onde: branch `metodologia-21-12` (app) · Atualizado: 21/12/2026 · Pedido do Gustavo (21/12)
 
 ## Onde entra
 
-Bloco 11 da execução de 21/12. Mexe nos mesmos arquivos do Bloco 2 (`treinador/marca/CartaoMetodologia`, `MetodologiaEmLeitura`, `CartaoDoTipo`), por isso roda **depois** do push do Bloco 2, em worktree nova a partir da `origin/main` com o Bloco 2 dentro. Entrega pedida pelo Gustavo: branch, PR e merge na main quando a CI passar (sem force push).
+Bloco 11 da execução de 21/12 (Bloco 15 do roteiro). Mexe nos mesmos arquivos do Bloco 2 (`treinador/marca/CartaoMetodologia`, `MetodologiaEmLeitura`, `CartaoDoTipo`). **Premissa que não valeu (21/12):** rodou em paralelo ao Bloco 2, a partir da `origin/main` sem ele (base d5a706649); o conflito é esperado em `CartaoMetodologia` e `MetodologiaEmLeitura` (o `CartaoDoTipo` e o `ItemDaMetodologia` não foram tocados). Entrega pedida pelo Gustavo: branch, PR e merge na main quando a CI passar (sem force push).
 
 ## Pedido (texto do Gustavo)
 
@@ -24,6 +24,19 @@ Regras do pedido: commits por caminho (nunca `git add -A`); nunca mudar asserç�
 
 ## Passos
 
-- [ ] M1. Regra pura em `dominio/` (chips dos tipos de série a partir dos dados do modelo, tira o nome repetido da descrição, tamanho das combinações) com testes — commit/run: —
-- [ ] M2. Tela de leitura e editor: itens na largura toda, chips, ícones, colunas pelo conteúdo, cartão Geral em grade, "Sem rodapé" — commit/run: —
-- [ ] M3. Teste-guarda nas larguras pedidas — commit/run: —
+- [x] M1. Regra pura em `dominio/leituraDaMetodologia.ts` (chips, nome repetido, tamanho das combinações, colunas fixas das listas e do Geral) com testes — feito no commit c26956dec (e o `geralPorColuna` no 5f8501f61); run da CI: pendente
+- [x] M2. Tela de leitura e editor: itens na largura toda, chips, ícones, colunas pelo conteúdo (`ColunasDaMetodologia`), cartão Geral em grade (`GeralEmColunas`), "Sem rodapé" — feito no commit 5f8501f61; run da CI: pendente
+- [x] M3. Teste-guarda nas larguras pedidas (`e2e/metodologia-leitura.spec.ts`: 390, 1280, 1366, 1920, 2560 e 3440; vazio; editor) — feito no commit 62cca51b1; run da CI: pendente
+
+## Resposta ao item 3 (origem do nome repetido)
+
+O texto é **padrão do sistema**: `ConfiguracaoConsultoria.padrao()` na API (espelho em `app/src/dominio/metodologiaPadrao.ts`) começa as explicações por "Feeder set:", "Working set:" e "Muscle Round:", e o `ReceitasPadrao` copia esse texto para o modelo "Metodologia da consultoria" de cada consultoria na criação (e todo plano de treino copia a metodologia). No padrão, porém, os nomes são `FS`, `WS` e `Cluster`: ali o prefixo é a sigla por extenso, não repetição. A repetição só aparece quando a consultoria **renomeou** os itens ("Feeder set", "Working set", "Muscle Round") e ficou com a explicação copiada do padrão, ou seja, nos dados do modelo da consultoria. Por isso a correção é **só na exibição** (`explicacaoSemONome`: tira o rótulo antes do ":" apenas quando ele é o próprio nome do item, sem diferença de caixa, acento e espaço), na leitura e no resumo do item recolhido do editor; o texto gravado não muda. Mudar a fonte não alcançaria o que já está gravado e tiraria a sigla por extenso de quem usa FS/WS (também quebraria o `SIGLA_DO_EXTENSO` de `prescritoDaAtualizacao.ts`, que lê esses prefixos). Decisão do Gustavo se quiser também reescrever o texto padrão.
+
+## Decisões tomadas na execução (21/12)
+
+- Faixas com "a" ("10 a 15 reps", "5% a 10% acima"), como no pedido; o selo do item recolhido do editor segue com travessão.
+- "Acima da anterior" sem faixa (padrão) vira dois chips: "máquina 5% a 10% acima" e "livre 1% a 5% acima".
+- Tamanho das combinações pelo `MINIMO_POR_GRUPO` do editor de treino ("2 exercícios", "3 exercícios", "4+ exercícios", "3+ exercícios · voltas").
+- Geral: 3 colunas a partir de 360 px cada (1366 com o menu aberto fica em 2: arredondamento e rodapé juntos, instruções ao lado); a leitura mostra também a "Progressão automática" (o editor tem); instruções longas param em 3 linhas com "Ver tudo".
+- Itens da leitura sem o teto de 72ch (pedido explícito; contraria a regra geral de texto corrido da 4.10).
+- Não feito: chips e ícone no item recolhido do editor (o cabeçalho é o `ItemDaMetodologia`/`CartaoDoTipo` do Bloco 2; fica o selo da prescrição de sempre).

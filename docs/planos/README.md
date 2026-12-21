@@ -22,7 +22,7 @@ foi decidido e o que ficou para trás. Push só de `docs/` não roda a CI.
 - [Central de notificações](central-de-notificacoes-21-12.md) · Planejando. Sino, painel e comunicados da Central para treinador e aluno, integrando as novidades que já existem.
 - [Overtraining Pay: prazos e taxas](overtraining-pay-taxas-21-12.md) · Planejando. Folha de taxas com simulação; as taxas vêm da tabela `taxa_asaas` que já existe na Central.
 - [Fotos antigas do aluno](fotos-antigas-do-aluno-21-12.md) · Planejando. Treinador adiciona fotos com data retroativa para quem migra de outra plataforma.
-- [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Em andamento (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
+- [Metodologia da consultoria: leitura e editor](metodologia-leitura-21-12.md) · Feito, aguardando a CI (branch `metodologia-21-12`). Itens na largura toda, chips da prescrição, nome sem repetir na explicação, listas em colunas pelo conteúdo e "Geral" em grade.
 
 ## Noite de 16/11
 
