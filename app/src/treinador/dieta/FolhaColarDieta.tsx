@@ -4,18 +4,21 @@ import { StyleSheet, View } from 'react-native';
 
 import type { Alimento, ConteudoDieta, Refeicao } from '../../api/tipos';
 import {
-  lerDietaDeTexto, modoDeTrazerDieta, quantidadeNaPrevia, REFEICOES_POR_SECAO, refeicoesQueCabem, rotuloDeTrazerDieta,
+  alimentoUnicoPeloNome, chaveDoAlimento, lerDietaDeTexto, modoDeTrazerDieta, quantidadeNaPrevia, REFEICOES_POR_SECAO, refeicoesQueCabem, rotuloDeTrazerDieta,
   textoDoResumoDaDieta, type LeituraDaDieta,
 } from '../../dominio/importarDietaDeTexto';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
+import { Interruptor } from '../../ui/Campos';
 import { Alerta } from '../../ui/Estados';
 import { Folha } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Selo } from '../../ui/Selo';
 import { Texto } from '../../ui/Texto';
+import { useDicionarioDoColar } from '../importacao/useDicionarioDoColar';
 import { LIMITE_DO_TEXTO_COLADO } from '../treino/FolhaImportarDeTexto';
+import { FolhaAlimentos } from './FolhaAlimentos';
 
 const EXEMPLO = 'Refeição 1 – Café da manhã (07:00)\n2 ovos\n100 g Pão integral\n1 colher de sopa de azeite\n\nAlmoço\nArroz branco – 150g\nFrango grelhado 120 g\nOu: Tilápia 150 g';
 
@@ -46,14 +49,17 @@ export function FolhaColarDieta({
   refeicoesDaSecao: number;
   /** Rótulo da variação aberta, quando há: o "Adicionar ao plano" acrescenta nela. */
   variacaoAberta: string | null;
-  alimentos: readonly Alimento[];
+  alimentos: Alimento[];
   bibliotecaCarregando?: boolean;
   bibliotecaIndisponivel?: boolean;
   aoFechar: () => void;
   aoTrazer: (lida: LeituraDaDieta) => void;
 }) {
   const [texto, setTexto] = useState('');
-  const leitura = lerDietaDeTexto(texto, alimentos);
+  // O dicionário da consultoria (A1, 21/12): o termo que ela já ensinou liga sozinho; o "Corrigir" de um item sem vínculo ensina.
+  const dicionario = useDicionarioDoColar('ALIMENTO', chaveDoAlimento, alimentos, alimentoUnicoPeloNome);
+  const [corrigindo, setCorrigindo] = useState<string | null>(null);
+  const leitura = lerDietaDeTexto(texto, alimentos, dicionario.dicionario);
   const temTexto = texto.trim().length > 0;
   const comAlimento = leitura.resumo.alimentos > 0;
   const acrescenta = modoDeTrazerDieta(conteudo, leitura) === 'ADICIONAR';
@@ -72,7 +78,7 @@ export function FolhaColarDieta({
       rodape={
         <>
           <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-          <Botao rotulo={rotulo} aoTocar={() => aoTrazer(leitura)} desabilitado={!comAlimento || semEspaco}
+          <Botao rotulo={rotulo} aoTocar={() => { aoTrazer(leitura); dicionario.ensinarCorrecoes(); }} desabilitado={!comAlimento || semEspaco}
             motivo={semEspaco ? `O dia já tem ${REFEICOES_POR_SECAO} refeições, o limite.` : temTexto ? 'Nenhum alimento foi reconhecido neste texto.' : 'Cole o texto da dieta primeiro.'} />
         </>
       }>
@@ -126,6 +132,9 @@ export function FolhaColarDieta({
                   <View style={estilos.linha}>
                     <Texto style={estilos.nome}>{`${i.nome} · ${quantidadeNaPrevia(i)}`}</Texto>
                     {i.alimentoId ? null : <Selo texto="Sem vínculo" tipo="neutro" />}
+                    {i.alimentoId || alimentos.length === 0 ? null : (
+                      <Botao rotulo="Corrigir" rotuloAcessivel={`Corrigir ${i.nome}`} tipo="secundario" tamanho="pequeno" aoTocar={() => setCorrigindo(i.nome)} />
+                    )}
                   </View>
                   {i.observacao ? <Texto variante="suave">{i.observacao}</Texto> : null}
                 </View>
@@ -135,10 +144,19 @@ export function FolhaColarDieta({
           ))}
         </View>
       ))}
+      {dicionario.corrigiu && dicionario.podeEnsinar ? (
+        <Interruptor rotulo="Lembrar para as próximas vezes" valor={dicionario.lembrar} aoMudar={dicionario.setLembrar}
+          ajuda="A consultoria passa a reconhecer esses termos no Colar e na importação assistida." />
+      ) : null}
       {leitura.ignoradas.length ? (
         <View style={estilos.bloco}>
           <Texto variante="suave">Linhas que não viraram nada: {leitura.ignoradas.map((l) => `“${l}”`).join(', ')}.</Texto>
         </View>
+      ) : null}
+      {corrigindo !== null ? (
+        <FolhaAlimentos titulo="Corrigir alimento" explicacao={`Escolha o alimento da biblioteca para “${corrigindo}”.`} alimentos={alimentos}
+          buscaInicial={corrigindo} aoFechar={() => setCorrigindo(null)}
+          aoEscolher={(a) => { dicionario.corrigir(corrigindo, a); setCorrigindo(null); }} />
       ) : null}
     </Folha>
   );

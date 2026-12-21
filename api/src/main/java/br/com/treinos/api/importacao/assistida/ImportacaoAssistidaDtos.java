@@ -412,7 +412,12 @@ public final class ImportacaoAssistidaDtos {
                              UUID referenciaId, Instant criadoEm) {
     }
 
-    public record CriarApelidoRequisicao(String tipo, String termoOriginal, String valorMapeado, UUID referenciaId) {
+    /** `tipo`: {@code EXERCICIO} ou {@code ALIMENTO_NAO_RECONHECIDO}; `valorMapeado` é o nome na biblioteca. */
+    public record CriarApelidoRequisicao(String tipo, String termoOriginal, String valorMapeado) {
+        @Override
+        public String toString() {
+            return "CriarApelidoRequisicao[tipo=" + tipo + "]";
+        }
     }
 
     /** A dieta lida de um PDF de formato conhecido, para o editor do aluno; sem nome nem dado do aluno. */

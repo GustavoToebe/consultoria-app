@@ -22,6 +22,7 @@ async function abrir(page: Page) {
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => {
       const d = planoDetalhe(false);
@@ -128,6 +129,7 @@ test('cluster sem descanso acusa e some ao preencher; o cartão do Validar não 
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
     [`GET /alunos/${ALUNO_ID}/foto-perfil`]: erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
     'GET /exercicios': { corpo: BIBLIOTECA },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     [`GET /planos-treino/${PLANO_ID}`]: (_p, route) => json(route, comClusterVazio()),
     [`PUT /planos-treino/${PLANO_ID}/rascunho`]: (p, route) => json(route, { ...comClusterVazio(), rascunho: (p.corpo as { conteudo: ConteudoTreino }).conteudo }),

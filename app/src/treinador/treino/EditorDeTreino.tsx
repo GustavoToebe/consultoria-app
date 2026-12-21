@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { FileText, NotebookTabs, Pencil } from 'lucide-react-native';
+import { FileText, FileUp, NotebookTabs, Pencil } from 'lucide-react-native';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
@@ -59,6 +59,7 @@ import { FolhaAdicionarNaBiblioteca, type AoVincularNaBiblioteca } from './Folha
 import { useSessao } from '../../sessao/SessaoProvider';
 import { FolhaCriarGrupo } from '../../treinador/treino/FolhaCriarGrupo';
 import { FolhaImportarDeTexto } from '../../treinador/treino/FolhaImportarDeTexto';
+import { FolhaTreinoDeArquivo } from '../../treinador/treino/FolhaTreinoDeArquivo';
 import { criarGrupoPronto, dicaDoGrupo, motivoSemGrupo, vizinhosQuePodemEntrar } from '../../treinador/treino/acoesDeGrupo';
 import { juntarProblemas, problemasDoExercicio, problemasDoGrupo } from '../../treinador/treino/problemasDaSessao';
 import { ALVO_TOQUE, espaco, LARGURA_EDITOR } from '../../tema/tokens';
@@ -168,6 +169,8 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // "Colar treino (Docs / PDF)": a Folha abre pelo botão ou, vinda do atalho da Importação, já na chegada (`?colar=1`,
   // consumido ao abrir para o voltar não ter passo sobrando).
   const [colando, setColando] = useState(false);
+  // "Trazer treino de arquivo" (A3 do bloco 7): PDF, Word ou foto lidos pela importação assistida; entra pelo mesmo caminho do colar.
+  const [enviandoArquivo, setEnviandoArquivo] = useState(false);
   useEffect(() => {
     if (colar !== '1') return;
     let vivo = true;
@@ -179,7 +182,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
   // Em leitura a escrita para na raiz: nenhuma alteração chega ao rascunho (nem um handler esquecido), sem atalhos de desfazer.
   const editorDoPlano: typeof editorBruto = leitura ? { ...editorBruto, alterarConteudo: semEfeito, alterar: semEfeito, desfazer: semEfeito, refazer: semEfeito } : editorBruto;
   useAtalhosDeDesfazer(editorDoPlano.desfazer, editorDoPlano.refazer);
-  const { pode } = useSessao();
+  const { pode, migracaoAssistidaHabilitada } = useSessao();
   // Treino por semanas (docs/planos/treino-semanas-14-12.md): a tela edita uma semana por vez. `editor` é a vista dela (o
   // conteúdo de uma semana só, que o resto da tela já sabe ler, gravado de volta por `comSemana`); `editorDoPlano` é o plano
   // inteiro (salvar, publicar, validar, PDF, pendências e as ações "em todas as sessões"). Sem semanas, os dois são o mesmo.
@@ -547,9 +550,24 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
     aoAdicionarNaBiblioteca: podeAdicionar && foraDaBiblioteca(e) ? () => setFolha({ tipo: 'adicionarBiblioteca', exercicios: [e] }) : undefined,
   });
 
+  // Traz as divisões lidas (do texto colado ou de um arquivo) para o rascunho; o Desfazer do editor volta atrás.
+  const trazerSessoes = (lidas: Sessao[], origem: 'colado' | 'de arquivo' = 'colado') => {
+    if (lidas.length === 0) return;
+    // Dia de treino tem uma sessão só: a lida troca a do plano. No resto, substitui o plano vazio ou acrescenta ao fim.
+    const total = { divisoes: lidas.length, exercicios: lidas.reduce((s, x) => s + x.exercicios.length, 0), series: lidas.reduce((s, x) => s + x.exercicios.reduce((n, e) => n + e.series.length, 0), 0) };
+    comDesfazer(`Treino ${origem} trazido para o editor.`, (a) => (unica ? { ...a, sessoes: lidas.slice(0, 1) } : trazerParaOEditor(a, lidas)));
+    setGrupoEscolhidoUid(null);
+    setExercicioSelecionadoUid(null);
+    setSelecionadaUid(lidas[0].uid);
+    avisar(`Treino trazido: ${textoDoResumo({ ...total, semBiblioteca: 0, semSeries: 0 })}. Confira e salve o rascunho.`, 'sucesso');
+  };
+
   // Fica visível com o plano vazio e no dia de treino (sem cabeçalho de sessões): é por onde o treino colado entra.
   // Neutro (25/11): o destaque da área fica só no "Adicionar exercício".
   const botaoDeColar = <Botao rotulo="Colar treino (Docs / PDF)" tipo="secundario" Icone={FileText} aoTocar={() => setColando(true)} style={{ alignSelf: 'center' }} />;
+  // A leitura de arquivo usa as rotas da importação assistida (`ALUNO_ALTERAR` no servidor), por isso a mesma permissão aqui.
+  const podeEnviarArquivo = migracaoAssistidaHabilitada && pode('ALUNO_ALTERAR');
+  const botaoDeArquivo = podeEnviarArquivo ? <Botao rotulo="Enviar arquivo" tipo="secundario" Icone={FileUp} aoTocar={() => setEnviandoArquivo(true)} style={{ alignSelf: 'center' }} /> : null;
   // Simples · Avançado (03/12, item 2.5): na linha "Sessões" (ou na do "Colar treino" no dia de treino), sem faixa própria.
   const seletorDoModo = <SegmentoDoModo modo={modo} aoMudar={mudarModo} conteudo={c} config={config} aoMudarDica={setDicaDoModo} />;
 
@@ -623,7 +641,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
       {unica ? null : (
         <View style={[estilos.grupo, dicaDoModo ? estilos.porCima : null]}>
           {/* As pendências moram no botão da validação do topo (plano do aluno e modelo, 10/12). */}
-          <ContadoresDoTreino {...estadoDasPendencias} conteudo={c} semPendencias antes={leitura ? undefined : seletorDoModo} porCima={dicaDoModo} acao={leitura ? undefined : botaoDeColar} />
+          <ContadoresDoTreino {...estadoDasPendencias} conteudo={c} semPendencias antes={leitura ? undefined : seletorDoModo} porCima={dicaDoModo} acao={leitura ? undefined : <>{botaoDeColar}{botaoDeArquivo}</>} />
           <SeletorDeSessoes
             sessoes={c.sessoes}
             selecionada={sessaoAtual?.uid ?? null}
@@ -634,7 +652,7 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           />
         </View>
       )}
-      {unica && !leitura ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoDeColar}</LinhaDeAcoes> : null}
+      {unica && !leitura ? <LinhaDeAcoes style={dicaDoModo ? estilos.porCima : undefined}>{seletorDoModo}{botaoDeColar}{botaoDeArquivo}</LinhaDeAcoes> : null}
       {/* Plano novo (11/12, editor vazio até a base): o bloco tracejado que cresce até a base da janela, o mesmo da
           mobilidade e da "Monte esta sessão", com o texto e a ação de antes; a sessão se adiciona no "+ Sessão" acima. */}
       {c.sessoes.length === 0 && leitura ? <Vazio titulo="Sem sessões" texto="Este treino ainda não tem sessões." /> : null}
@@ -826,19 +844,10 @@ export default function EditorDeTreino({ modelo = false, unica = false, receita,
           bibliotecaIndisponivel={!!biblioteca.erro && !biblioteca.dados}
           unica={unica}
           aoFechar={() => setColando(false)}
-          aoTrazer={(lidas) => {
-            if (lidas.length === 0) return;
-            setColando(false);
-            // Dia de treino tem uma sessão só: a lida troca a do plano. No resto, substitui o plano vazio ou acrescenta ao fim.
-            const total = { divisoes: lidas.length, exercicios: lidas.reduce((s, x) => s + x.exercicios.length, 0), series: lidas.reduce((s, x) => s + x.exercicios.reduce((n, e) => n + e.series.length, 0), 0) };
-            comDesfazer('Treino colado trazido para o editor.', (a) => (unica ? { ...a, sessoes: lidas.slice(0, 1) } : trazerParaOEditor(a, lidas)));
-            setGrupoEscolhidoUid(null);
-            setExercicioSelecionadoUid(null);
-            setSelecionadaUid(lidas[0].uid);
-            avisar(`Treino trazido: ${textoDoResumo({ ...total, semBiblioteca: 0, semSeries: 0 })}. Confira e salve o rascunho.`, 'sucesso');
-          }}
+          aoTrazer={(lidas) => { setColando(false); trazerSessoes(lidas); }}
         />
       ) : null}
+      {enviandoArquivo ? <FolhaTreinoDeArquivo unica={unica} aoFechar={() => setEnviandoArquivo(false)} aoTrazer={(lidas) => { setEnviandoArquivo(false); trazerSessoes(lidas, 'de arquivo'); }} /> : null}
       <FolhaBiblioteca criarNaMontagem
         visivel={folha?.tipo === 'biblioteca'}
         multiplo={folha?.tipo === 'biblioteca' && folha.alvo.exercicio === null && !folha.alvo.cardio}

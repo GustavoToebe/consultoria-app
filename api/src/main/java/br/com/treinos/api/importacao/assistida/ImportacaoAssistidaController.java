@@ -8,6 +8,7 @@ import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ArquivoRe
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.AtualizarGrupoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmacaoResultado;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ConfirmarSessaoRequisicao;
+import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.CriarApelidoRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.DietaLidaDoPdf;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.JuntarGruposRequisicao;
 import br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDtos.ResponderDuvidaRequisicao;
@@ -211,6 +212,17 @@ public class ImportacaoAssistidaController {
     @PreAuthorize("hasAuthority('PERM_ALUNO_LER')")
     public List<ApelidoDto> listarApelidos() {
         return service.listarApelidos();
+    }
+
+    /**
+     * Ensina um termo ao dicionário da consultoria a partir do "Colar treino/dieta" do editor ("Lembrar para as próximas
+     * vezes"): o mesmo dicionário da importação assistida, só texto, sem aluno nem plano. Mesmo termo, outro valor = troca.
+     */
+    @PostMapping("/apelidos")
+    @PreAuthorize("hasAuthority('PERM_ALUNO_ALTERAR')")
+    public void criarApelido(@AuthenticationPrincipal UsuarioAutenticado eu, @RequestBody CriarApelidoRequisicao req) {
+        limites.importacaoAssistida(eu.usuarioId());
+        service.ensinarApelido(req);
     }
 
     @DeleteMapping("/apelidos/{id}")
