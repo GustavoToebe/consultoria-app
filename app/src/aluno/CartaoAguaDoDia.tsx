@@ -19,7 +19,7 @@ import {
 } from '../dominio/aguaDoDia';
 import { hojeDoCiclo } from '../dominio/cicloMenstrual';
 import { dataCurta } from '../dominio/formatos';
-import { COMO_FUNCIONA_A_AGUA, metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua } from '../dominio/preferenciaDeAgua';
+import { COMO_FUNCIONA_A_AGUA, metaQueVale, PREFERENCIA_DE_FABRICA, recipienteDaAgua, textoDaOrigemDaMeta } from '../dominio/preferenciaDeAgua';
 import { novoUid } from '../dominio/uid';
 import { useAluno } from '../offline/AlunoProvider';
 import { MOTIVO_NA_PREVIA, useEmPrevia } from '../ui/emPrevia';
@@ -56,7 +56,7 @@ export function CartaoAguaDoDia(props: PropsDaAgua) {
 }
 
 interface PropsDaAgua {
-  /** A "Água por dia" da dieta em uso (a meta do treinador); sem ela, vale a meta do aluno, se houver. */
+  /** A "Água por dia" da dieta em uso; sem ela vale a meta do treinador no cadastro (`preferencia.metaDoTreinadorMl`), depois a do aluno. */
   metaLitros?: number | null;
   compacto?: boolean;
   /** Sem efeito desde 19/12: o botão do recipiente é sempre de largura inteira. */
@@ -117,7 +117,7 @@ function CorpoDaAgua({ metaLitros, compacto = false, diasNumaLinha = false, agua
         <View style={estilos.numeros} accessibilityLiveRegion="polite">
           <Texto style={[estilos.litros, TABULAR]}>{textoDoVolume(ml, meta?.ml ?? null)}</Texto>
           <Texto variante="suave">
-            {meta?.origem === 'TREINADOR' ? 'Meta definida pelo seu treinador' : meta ? 'Sua meta' : 'Sem meta de água'}
+            {textoDaOrigemDaMeta(meta)}
           </Texto>
         </View>
       </View>
