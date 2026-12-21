@@ -87,12 +87,12 @@ describe('chips de tipo e técnica', () => {
 describe('selos da lista', () => {
   it('um por trecho seguido, com a quantidade e a cor do tipo', () => {
     expect(trechosDaComposicao(seriesDe(forca), config)).toEqual([
-      { nome: 'Aquecimento', quantas: 1, cor: expect.any(String) },
-      { nome: 'FS', quantas: 2, cor: expect.any(String) },
-      { nome: 'WS', quantas: 1, cor: expect.any(String) },
+      { nome: 'Aquecimento', quantas: 1, codigo: 'WARM_UP' },
+      { nome: 'FS', quantas: 2, codigo: 'FEEDER' },
+      { nome: 'WS', quantas: 1, codigo: 'WORKING' },
     ]);
     expect(trechosDaComposicao([{ tipo: null, cardio: { duracaoMin: 10, distanciaKm: null, ritmo: null, zona: null, intervalos: null } }], config))
-      .toEqual([{ nome: 'Cardio', quantas: 1, cor: null }]);
+      .toEqual([{ nome: 'Cardio', quantas: 1, codigo: null }]);
   });
 });
 

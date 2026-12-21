@@ -3,9 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 
 import type { EventoAuditoria } from '../../api/equipeTipos';
-import { categoriaDaAcao, ROTULO_DA_CATEGORIA } from '../../dominio/categoriasDeAuditoria';
-import { rotaDoObjeto, rotuloDoTipo, textoDoObjeto } from '../../dominio/objetoDaAuditoria';
-import { quandoCompleto } from '../../dominio/resumoDeAuditoria';
+import { detalheDoEvento } from '../../dominio/detalheDaAuditoria';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, LINHA_DA_FAIXA, RAIO } from '../../tema/tokens';
 import { CampoLeitura } from '../../ui/CampoLeitura';
@@ -14,47 +12,53 @@ import { Folha } from '../../ui/Folha';
 import { IconeBotao } from '../../ui/IconeBotao';
 import { LinkTexto } from '../../ui/LinkTexto';
 import { Texto } from '../../ui/Texto';
-import { BolinhaDaCategoria, nomeDaAcao, useCorDaCategoria } from './ListaDeEventos';
+import { ACOES_AUDITORIA } from '../equipe/acoesAuditoria';
+import { BolinhaDaCategoria, useCorDaCategoria } from './ListaDeEventos';
 
 /** Largura do detalhe fixo ao lado da tabela, a partir da faixa `larga` (o pedido: ~420 px). */
 export const LARGURA_DO_PAINEL_DO_EVENTO = 420;
 const TITULO = 'Detalhe do evento';
 
 /**
- * O que a auditoria guarda de um evento, e nada além: a ação (com a categoria em texto), quem (nome · perfil, quando a API
- * manda o perfil), quando (data e hora de
- * Brasília, com segundos), o objeto afetado com o link para abri-lo quando ele ainda existe e há tela para ele, e a origem.
- * A API não guarda valores de antes e depois, IP nem aparelho além da origem, então não há campo para eles. Objeto e
- * origem vazios (um login não tem objeto) não aparecem: um "Objeto —" só ocupa lugar (28/11).
+ * O que a auditoria guarda de um evento, e nada além, em blocos (21/12, `dominio/detalheDaAuditoria`): o quê (a ação, o
+ * título do detalhe, com a categoria em texto); quem (nome · perfil), quando (Brasília, com segundos) e a origem; o objeto
+ * afetado com o link quando ele ainda existe e há tela para ele; e os campos alterados, só pelo nome. A API não guarda
+ * valores de antes e depois, IP nem aparelho além da origem, então não há campo para eles. Bloco sem dado (um login não tem
+ * objeto) não aparece: um "Objeto —" só ocupa lugar (28/11). Os blocos se separam pelo espaço (o dobro do de dentro), sem fio.
  */
 function ConteudoDoEvento({ evento }: { evento: EventoAuditoria }) {
+  const { cores } = useTema();
   const corDe = useCorDaCategoria();
-  const categoria = categoriaDaAcao(evento.acao);
-  const objeto = textoDoObjeto(evento);
-  const rota = rotaDoObjeto(evento);
-  const tipo = rotuloDoTipo(evento.entidade);
-  const origem = evento.origem?.trim();
+  const d = detalheDoEvento(evento, ACOES_AUDITORIA);
   return (
     <>
       <View style={estilos.acao}>
-        <Texto variante="bloco" nivel={3}>{nomeDaAcao(evento.acao)}</Texto>
-        {categoria ? (
+        <Texto variante="rotulo">O quê</Texto>
+        <Texto variante="bloco" nivel={3}>{d.oQue.acao}</Texto>
+        {d.oQue.categoria ? (
           <View style={estilos.categoria}>
             <BolinhaDaCategoria cor={corDe(evento.acao)} />
-            <Texto variante="suave">{ROTULO_DA_CATEGORIA[categoria]}</Texto>
+            <Texto variante="suave">{d.oQue.categoria}</Texto>
           </View>
         ) : null}
       </View>
-      <CampoLeitura rotulo="Quem" valor={evento.usuarioPerfil ? `${evento.nomeUsuario} · ${evento.usuarioPerfil}` : evento.nomeUsuario} />
-      <CampoLeitura rotulo="Quando" valor={quandoCompleto(evento.criadoEm)} numerico />
-      {/* O link depende do nome do objeto (`rotaDoObjeto`): sem objeto, não há link a perder. */}
-      {objeto ? (
-        <View>
-          <CampoLeitura rotulo="Objeto" valor={objeto} />
-          {rota ? <LinkTexto href={rota} texto={tipo === 'Aluno' ? 'Abrir ficha do aluno' : `Abrir ${(tipo ?? 'objeto').toLocaleLowerCase('pt-BR')}`} /> : null}
+      <View style={estilos.bloco}>
+        <CampoLeitura rotulo="Quem" valor={d.quem} />
+        <CampoLeitura rotulo="Quando" valor={d.quando} numerico />
+        {d.origem ? <CampoLeitura rotulo="Origem" valor={d.origem} /> : null}
+      </View>
+      {d.objeto ? (
+        <View style={estilos.bloco}>
+          <CampoLeitura rotulo="Objeto" valor={d.objeto.texto} />
+          {d.objeto.rota && d.objeto.rotuloDoLink ? <LinkTexto href={d.objeto.rota} texto={d.objeto.rotuloDoLink} /> : null}
         </View>
       ) : null}
-      {origem ? <CampoLeitura rotulo="Origem" valor={origem} /> : null}
+      {d.camposAlterados.length ? (
+        <View style={estilos.bloco}>
+          <CampoLeitura rotulo="Campos alterados" valor={d.camposAlterados.join(', ')} />
+          <Texto variante="pequeno" cor={cores.textoSuave}>Só o nome de cada campo: os valores não ficam guardados.</Texto>
+        </View>
+      ) : null}
     </>
   );
 }
@@ -135,8 +139,10 @@ const estilos = StyleSheet.create({
   },
   titulo: { flex: 1 },
   rolagem: { flexShrink: 1 },
-  conteudo: { padding: espaco(2), gap: espaco(2) },
-  conteudoDaFolha: { gap: espaco(2) },
+  // Entre blocos, o dobro do vão de dentro deles (o que agrupa é o espaço, não um fio).
+  conteudo: { padding: espaco(2), gap: espaco(3) },
+  conteudoDaFolha: { gap: espaco(3) },
+  bloco: { gap: espaco(1.5) },
   vazio: { flexGrow: 1, padding: espaco(3), minHeight: 160, alignItems: 'center', justifyContent: 'center' },
   centro: { textAlign: 'center' },
   acao: { gap: espaco(0.5) },

@@ -3,15 +3,15 @@ import { useId, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Configuracao } from '../../api/tipos';
 import { barraDoTipo } from '../../aluno/PartesDaSerie';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import type { TipoEmEdicao } from '../../dominio/edicaoMetodologia';
+import { marcadorDoTipoDeSerie } from '../../dominio/coresDeSerie';
 import { duasColunasCom } from '../../dominio/grade';
 import { PAPEIS, rotuloDoPapel, tipoTrabalho } from '../../dominio/metodologia';
 import { seloDaPrescricaoPadrao } from '../../dominio/prescricaoPadraoDoTipo';
 import type { Problemas } from '../../dominio/validacaoDeSerie';
 import { useTema } from '../../tema/TemaProvider';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
-import { useCorDaSerie } from '../../ui/CamadaDaSerie';
+import { MarcadorDoTipo } from '../../ui/CamadaDaSerie';
 import { Campo } from '../../ui/Campo';
 import { Interruptor } from '../../ui/Campos';
 import { Escolha } from '../../ui/Escolha';
@@ -22,6 +22,8 @@ import { Texto } from '../../ui/Texto';
 import { BotaoDeInfo, Explicacao } from '../treino/BotaoDeAbrir';
 import { ErroDoCampo } from '../treino/CamposDaPrescricao';
 import { acoesDeMover } from '../acoesDeMover';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
+import { CorDoTipoDeSerie } from './CorDoTipoDeSerie';
 import { ItemDaMetodologia } from './ItemDaMetodologia';
 import { PercentuaisPorQuantidade } from './PercentuaisPorQuantidade';
 import { PrescricaoPadraoDoTipo } from './PrescricaoPadraoDoTipo';
@@ -48,20 +50,22 @@ interface Props {
 /**
  * Um tipo de série (linha da lista, com o ⋯ de mover e excluir). Recolhido: a barra na cor do tipo, o nome, o papel e a
  * pílula com a prescrição padrão. Aberto (11/12), blocos com título: Identificação (nome e papel; o código num selo de
- * leitura), Explicação para o aluno (com a prévia do que ele vê), Prescrição padrão (em frase, com o resumo ao vivo) e, no
+ * leitura), Cor (21/12: paleta, "Personalizada" com a trava de contraste e a prévia no claro e no escuro), Explicação para o aluno (com a prévia do que ele vê), Prescrição padrão (em frase, com o resumo ao vivo) e, no
  * tipo de preparação, os percentuais por quantidade. Em pares numa `Grade` (duas colunas quando cabem; as linhas alinhadas
  * e da mesma altura). Só organização: os campos, as regras e o que se grava são os de antes.
  */
 export function CartaoDoTipo({ tipo: t, config, problemas: p, posicao, total, aberto, aoAlternar, aoMover, aoRemover, aoMudar }: Props) {
-  const { identificacao } = useTema();
+  const { doTipo: corDoTipo } = useCorDosTipos();
   const nome = t.nome.trim() || 'Novo tipo';
   const quantos = Object.keys(p).length;
   const ws = tipoTrabalho(config) ?? 'WS';
-  // A faixa na cor do tipo, a mesma do treino e do aluno (`corDoTipoDeSerie`): o tipo novo segue o papel; "Outro" fica neutro.
-  const chave = corDoTipoDeSerie(t.codigo, t.papel);
-  const faixa = barraDoTipo(chave ? identificacao?.[chave]?.cor ?? null : null);
+  // A faixa na cor do tipo, a mesma do treino e do aluno: a escolhida, senão a do papel; "Outro" sem cor fica neutro.
+  const faixa = barraDoTipo(corDoTipo(t.codigo, t.papel, t.cor)?.cor ?? null);
   const blocos = [
     <Identificacao key="identificacao" tipo={t} problemas={p} aoMudar={aoMudar} />,
+    <Bloco key="cor" titulo="Cor" dica="A faixa e o selo deste tipo no treino e no app do aluno. Um tom só; o app ajusta a leitura em cada tema.">
+      <CorDoTipoDeSerie codigo={t.codigo} papel={t.papel} nome={nome} cor={t.cor} aoMudar={(cor) => aoMudar({ cor })} />
+    </Bloco>,
     <ExplicacaoParaOAluno key="explicacao" tipo={t} nome={nome} erro={p.explicacao} aoMudar={aoMudar} />,
     <Bloco key="prescricao" titulo="Prescrição padrão" dica="O que as séries novas deste tipo recebem. Mudar aqui não altera séries já gravadas.">
       <PrescricaoPadraoDoTipo tipo={t} config={config} problemas={p} aoMudar={aoMudar} />
@@ -149,12 +153,16 @@ function ExplicacaoParaOAluno({ tipo: t, nome, erro, aoMudar }: { tipo: TipoEmEd
 
 /** O que o aluno vê ao tocar no tipo: o selo na cor do tipo (neutro na preferência "Cor de ação") e a explicação. Não é clicável. */
 function PreviaDoAluno({ tipo: t, nome }: { tipo: TipoEmEdicao; nome: string }) {
-  const { cores } = useTema();
-  const tom = useCorDaSerie(corDoTipoDeSerie(t.codigo, t.papel)).categoria;
+  const { cores, preferencias } = useTema();
+  const { doTipo: corDoTipo } = useCorDosTipos();
+  const tom = preferencias.corDasSeries === 'ACAO' ? null : corDoTipo(t.codigo, t.papel, t.cor);
+  // Modo daltônico: a letra e a forma ao lado do selo, como no app do aluno (`aluno/PartesDaSerie`).
+  const marcador = preferencias.modoDaltonico ? marcadorDoTipoDeSerie(t.codigo, t.papel, nome) : null;
+  const selo = tom ? <Selo texto={nome} categoria={tom} corpo /> : <Texto style={estilos.nomeSemCor} cor={cores.texto}>{nome}</Texto>;
   const explicacao = t.explicacao?.trim();
   return <View style={[estilos.previa, { borderColor: cores.divisor, backgroundColor: cores.superficie }]} role="group" aria-label="Prévia: como o aluno vê">
     <Texto variante="pequeno">Como o aluno vê</Texto>
-    {tom ? <Selo texto={nome} categoria={tom} corpo /> : <Texto style={estilos.nomeSemCor} cor={cores.texto}>{nome}</Texto>}
+    {marcador ? <View style={estilos.comMarcador}><MarcadorDoTipo marcador={marcador} tom={tom} />{selo}</View> : selo}
     {explicacao ? <Texto cor={cores.texto}>{explicacao}</Texto> : <Texto variante="suave">Seu treinador não escreveu uma explicação para este item.</Texto>}
   </View>;
 }
@@ -175,4 +183,5 @@ const estilos = StyleSheet.create({
   encolhe: { flexShrink: 1 },
   previa: { flexGrow: 2, flexBasis: 220, minWidth: 0, borderWidth: 1, borderRadius: RAIO, padding: espaco(1.5), gap: espaco(1) },
   nomeSemCor: { fontFamily: fontes.semi, fontSize: 16 },
+  comMarcador: { flexDirection: 'row', alignItems: 'center', gap: espaco(0.5) },
 });

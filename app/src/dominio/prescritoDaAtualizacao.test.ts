@@ -1,5 +1,7 @@
 import type { Carga, ConteudoDieta, Serie } from '../api/tipos';
+import { PALETA_DALTONICA } from './coresDeSerie';
 import { somar } from './dieta';
+import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
 import {
   abasDoPrescrito, contagemDaAba, descricaoDoPrescrito, dietaDoPrescrito, dietaLida, diaNoComecoDoNome, medicacaoDoPrescrito,
   nomesDosTiposNoSelo, selosDasSeries, SEM_MOMENTO, suplementosDoPrescrito, tituloDoPrescrito, treinoDoPrescrito,
@@ -53,6 +55,12 @@ describe('selosDasSeries', () => {
     expect(selos.map((s) => s.cor)).toEqual(['CIANO', 'AZUL', 'INDIGO', 'MAGENTA']);
     expect(selos[0].dica).toBe('1x10 a 15 - Aquecimento');
     expect(selos[1].dica).toBe('3x3 a 5 - FS 50% · 70% · 85% a 90% da WS');
+  });
+
+  it('a cor do tipo é a do treinador (HEX) e, no modo daltônico, a da paleta distinguível', () => {
+    const cfg = { ...CONFIGURACAO_PADRAO, tipos: CONFIGURACAO_PADRAO.tipos.map((t) => (t.codigo === 'WORKING' ? { ...t, cor: '#C2410C' } : t)) };
+    expect(selosDasSeries(piramide, cfg, true)[2].cor).toBe('#C2410C');
+    expect(selosDasSeries(piramide, cfg, true, { modoDaltonico: true })[2].cor).toBe(PALETA_DALTONICA.INDIGO);
   });
 
   it('no PC, o nome configurado inteiro (na padrão, FS e WS já são o nome)', () => {

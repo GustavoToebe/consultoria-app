@@ -34,6 +34,19 @@ public final class Buscas {
         return decomposto.replaceAll("\\p{Mn}", "").replaceAll("\\s+", " ").trim().toLowerCase(Locale.ROOT);
     }
 
+    /** Letras do português para o {@code translate} das consultas ({@code DE} vira {@code PARA}): o mesmo cálculo de {@link #semAcento}. */
+    public static final String DE = "ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ";
+    public static final String PARA = "AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn";
+
+    /**
+     * Fragmentos de JPQL que, em volta de uma coluna de texto, a deixam sem acento, em minúsculas e com espaços simples
+     * (como {@link #semAcento}): {@code SQL_SEM_ACENTO_ANTES + "a.nome" + SQL_SEM_ACENTO_DEPOIS}. Substitui a coluna gerada
+     * (que reescreveria a tabela na migration). {@code [[:space:]]} evita a barra invertida dentro do literal.
+     * shortcut: sem índice (o LIKE '%x%' não usa btree), lê a tabela da consultoria inteira; trocar por pg_trgm se a lista crescer.
+     */
+    public static final String SQL_SEM_ACENTO_ANTES = "lower(function('regexp_replace',trim(function('translate',";
+    public static final String SQL_SEM_ACENTO_DEPOIS = ",'" + DE + "','" + PARA + "')),'[[:space:]]+',' ','g'))";
+
     /** Padrão de {@code LIKE} para colunas {@code nome_busca} (já sem acento): o acento digitado é ignorado. */
     public static String padraoSemAcento(String texto) {
         String limpo = semAcento(texto);
