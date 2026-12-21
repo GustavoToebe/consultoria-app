@@ -1,0 +1,95 @@
+package br.com.treinos.api.agente.ferramentas;
+
+import br.com.plataforma.comum.web.ApiException;
+import br.com.treinos.api.web.ValidacaoException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reúne as ferramentas e as executa com as travas: só as permitidas a quem está logado vão ao modelo, e a execução confere a
+ * permissão de novo (o modelo pode inventar o nome de uma ferramenta que não recebeu).
+ */
+@Component
+public class CatalogoDeFerramentas {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CatalogoDeFerramentas.class);
+    private static final int MAXIMO_DE_DETALHES = 15;
+
+    /** {@code conteudo}: texto do resultado, já no envelope de dado do sistema. */
+    public record Resultado(String conteudo, boolean erro) {
+    }
+
+    private final Map<String, FerramentaDoAgente> porNome = new LinkedHashMap<>();
+    private final JsonMapper json;
+
+    public CatalogoDeFerramentas(List<GrupoDeFerramentas> grupos, JsonMapper json) {
+        this.json = json;
+        for (GrupoDeFerramentas g : grupos) {
+            for (FerramentaDoAgente f : g.ferramentas()) {
+                if (porNome.put(f.nome(), f) != null) throw new IllegalStateException("Ferramenta repetida: " + f.nome());
+            }
+        }
+    }
+
+    public int total() {
+        return porNome.size();
+    }
+
+    /** Definições (formato do Claude) só das ferramentas que o usuário logado pode usar. */
+    public ArrayNode definicoesPermitidas() {
+        ArrayNode lista = json.createArrayNode();
+        for (FerramentaDoAgente f : porNome.values()) {
+            if (!f.permitida().getAsBoolean()) continue;
+            ObjectNode def = lista.addObject();
+            def.put("name", f.nome());
+            def.put("description", f.descricao());
+            def.set("input_schema", json.readTree(f.esquema()));
+        }
+        return lista;
+    }
+
+    public Resultado executar(String nome, JsonNode entrada, ContextoDoAgente contexto) {
+        FerramentaDoAgente f = porNome.get(nome);
+        if (f == null || !f.permitida().getAsBoolean()) {
+            return erro("Esta ação não está disponível para o seu perfil.", List.of());
+        }
+        try {
+            JsonNode resultado = f.executor().executar(entrada, contexto);
+            return new Resultado(Dados.envelope(json.writeValueAsString(resultado)), false);
+        } catch (ErroDaFerramenta e) {
+            return erro(e.getMessage(), e.detalhes());
+        } catch (ValidacaoException e) {
+            List<String> detalhes = e.getProblemas().stream().limit(MAXIMO_DE_DETALHES)
+                    .map(p -> p.field() + ": " + p.message()).toList();
+            return erro(e.getMessage(), detalhes);
+        } catch (AccessDeniedException e) {
+            return erro("Sem permissão para esta ação.", List.of());
+        } catch (ApiException e) {
+            return erro(e.getCodigo() + ": " + e.getMessage(), List.of());
+        } catch (RuntimeException e) {
+            // só a classe: a mensagem pode trazer dado do aluno
+            LOG.warn("Falha inesperada em ferramenta do assistente: {}", e.getClass().getSimpleName());
+            return erro("Não consegui executar esta ação agora.", List.of());
+        }
+    }
+
+    private Resultado erro(String mensagem, List<String> detalhes) {
+        ObjectNode o = json.createObjectNode();
+        o.put("erro", Dados.neutro(mensagem));
+        if (!detalhes.isEmpty()) {
+            ArrayNode a = o.putArray("detalhes");
+            detalhes.forEach(d -> a.add(Dados.neutro(d)));
+        }
+        return new Resultado(Dados.envelope(o.toString()), true);
+    }
+}

@@ -1,0 +1,206 @@
+package br.com.treinos.api.agente.ferramentas;
+
+import br.com.treinos.api.agente.RascunhosDoAgente;
+import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Equivalente;
+import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Macro;
+import br.com.treinos.api.agente.ferramentas.EquivalenciaNutricional.Valores;
+import br.com.treinos.api.biblioteca.Alimento;
+import br.com.treinos.api.biblioteca.AlimentoRepository;
+import br.com.treinos.api.equipe.AcessoAtual;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Edição cirúrgica do RASCUNHO da dieta e a conta de equivalência. A conta é do servidor ({@link EquivalenciaNutricional}); o
+ * modelo só escolhe os alimentos. Só alimentos da biblioteca da consultoria (item do catálogo TACO ou manual: ajuste no editor).
+ */
+@Component
+class FerramentasDeDieta implements GrupoDeFerramentas {
+
+    private final RascunhosDoAgente rascunhos;
+    private final AlimentoRepository alimentos;
+
+    FerramentasDeDieta(RascunhosDoAgente rascunhos, AlimentoRepository alimentos) {
+        this.rascunhos = rascunhos;
+        this.alimentos = alimentos;
+    }
+
+    private static boolean pode() {
+        return AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("DIETA_ALTERAR") && AcessoAtual.pode("ALUNO_LER")
+                && AcessoAtual.pode("BIBLIOTECA_LER");
+    }
+
+    @Override
+    public List<FerramentaDoAgente> ferramentas() {
+        String base = "\"alunoId\":{\"type\":\"string\"},\"planoId\":{\"type\":\"string\"}";
+        String nutriente = "\"nutriente\":{\"type\":\"string\",\"enum\":[\"kcal\",\"proteina\",\"carboidrato\",\"gordura\"]}";
+        return List.of(
+                new FerramentaDoAgente("calcular_equivalencia_alimento",
+                        "Calcula quanto de um alimento de destino entrega o mesmo nutriente que uma quantidade de um alimento de origem "
+                                + "(regra de três feita pelo servidor). Não altera nada.",
+                        "{\"type\":\"object\",\"properties\":{\"origemAlimentoId\":{\"type\":\"string\"},\"quantidade\":{\"type\":\"number\"},"
+                                + "\"unidade\":{\"type\":\"string\"},\"destinoAlimentoId\":{\"type\":\"string\"}," + nutriente + "},"
+                                + "\"required\":[\"origemAlimentoId\",\"quantidade\",\"unidade\",\"destinoAlimentoId\",\"nutriente\"]}",
+                        () -> AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("BIBLIOTECA_LER"), this::calcular),
+                new FerramentaDoAgente("substituir_item_refeicao",
+                        "Troca um item do rascunho da dieta por outro alimento da biblioteca, com a quantidade que iguala o nutriente "
+                                + "escolhido (o servidor calcula). Mantém a posição do item.",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"itemUid\":{\"type\":\"string\"},\"novoAlimentoId\":{\"type\":\"string\"},"
+                                + nutriente + "},\"required\":[\"alunoId\",\"planoId\",\"itemUid\",\"novoAlimentoId\",\"nutriente\"]}",
+                        FerramentasDeDieta::pode, this::substituir),
+                new FerramentaDoAgente("ajustar_quantidade_item_dieta",
+                        "Muda a quantidade de um item do rascunho da dieta; macros e kcal são recalculados pelo servidor.",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"itemUid\":{\"type\":\"string\"},\"quantidade\":{\"type\":\"number\"},"
+                                + "\"unidade\":{\"type\":\"string\"}},\"required\":[\"alunoId\",\"planoId\",\"itemUid\",\"quantidade\"]}",
+                        FerramentasDeDieta::pode, this::ajustarQuantidade),
+                new FerramentaDoAgente("adicionar_item_refeicao",
+                        "Inclui um alimento da biblioteca numa refeição do rascunho da dieta (na opção indicada ou na primeira).",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"refeicaoUid\":{\"type\":\"string\"},\"opcaoUid\":{\"type\":\"string\"},"
+                                + "\"alimentoId\":{\"type\":\"string\"},\"quantidade\":{\"type\":\"number\"},\"unidade\":{\"type\":\"string\"}},"
+                                + "\"required\":[\"alunoId\",\"planoId\",\"refeicaoUid\",\"alimentoId\",\"quantidade\"]}",
+                        FerramentasDeDieta::pode, this::adicionar),
+                new FerramentaDoAgente("remover_item_refeicao",
+                        "Remove um item do rascunho da dieta.",
+                        "{\"type\":\"object\",\"properties\":{" + base + ",\"itemUid\":{\"type\":\"string\"}},"
+                                + "\"required\":[\"alunoId\",\"planoId\",\"itemUid\"]}",
+                        () -> AcessoAtual.pode("DIETA_LER") && AcessoAtual.pode("DIETA_ALTERAR") && AcessoAtual.pode("ALUNO_LER"), this::remover));
+    }
+
+    private JsonNode calcular(JsonNode in, ContextoDoAgente ctx) {
+        AcessoAtual.exigir("DIETA_LER");
+        AcessoAtual.exigir("BIBLIOTECA_LER");
+        Alimento origem = alimento(Dados.uuid(in, "origemAlimentoId"));
+        Alimento destino = alimento(Dados.uuid(in, "destinoAlimentoId"));
+        Macro m = EquivalenciaNutricional.macro(Dados.texto(in, "nutriente"));
+        Valores deOrigem = EquivalenciaNutricional.valores(origem, Dados.decimal(in, "quantidade"), Dados.textoObrigatorio(in, "unidade"));
+        Equivalente e = EquivalenciaNutricional.equivalente(deOrigem.de(m), m, destino);
+        ObjectNode r = Dados.objeto();
+        r.put("alimento", Dados.neutro(destino.getNome())).put("quantidade", e.quantidade()).put("unidade", e.unidade());
+        valoresEm(r.putObject("valores"), e.valores());
+        return r;
+    }
+
+    private JsonNode substituir(JsonNode in, ContextoDoAgente ctx) {
+        Alimento novo = alimento(Dados.uuid(in, "novoAlimentoId"));
+        Macro m = EquivalenciaNutricional.macro(Dados.texto(in, "nutriente"));
+        String uid = Dados.textoObrigatorio(in, "itemUid");
+        Equivalente[] feito = new Equivalente[1];
+        String[] antigo = new String[1];
+        var r = rascunhos.alterarDieta(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Trocou um alimento", List.of("item"), raiz -> {
+            ObjectNode item = ArvoreDoPlano.item(raiz, uid).no();
+            BigDecimal alvo = item.hasNonNull(m.name().toLowerCase(java.util.Locale.ROOT))
+                    ? item.get(m.name().toLowerCase(java.util.Locale.ROOT)).decimalValue() : null;
+            feito[0] = EquivalenciaNutricional.equivalente(alvo, m, novo);
+            antigo[0] = item.path("nome").asText("");
+            preencher(item, novo, feito[0].quantidade(), feito[0].unidade(), feito[0].valores());
+            return raiz;
+        });
+        ctx.etapas().add("Trocou " + antigo[0] + " por " + novo.getNome() + " (" + feito[0].quantidade() + " " + feito[0].unidade() + ")");
+        return resposta(r, feito[0]);
+    }
+
+    private JsonNode ajustarQuantidade(JsonNode in, ContextoDoAgente ctx) {
+        String uid = Dados.textoObrigatorio(in, "itemUid");
+        BigDecimal qtd = Dados.decimal(in, "quantidade");
+        String unidade = Dados.texto(in, "unidade");
+        String[] nome = new String[1];
+        var r = rascunhos.alterarDieta(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Ajustou a quantidade de um item",
+                List.of("quantidade"), raiz -> {
+                    ObjectNode item = ArvoreDoPlano.item(raiz, uid).no();
+                    if (item.path("manual").asBoolean(false) || !item.hasNonNull("alimentoId")) {
+                        throw new ErroDaFerramenta("Este item é manual ou não é da biblioteca; ajuste a quantidade no editor.");
+                    }
+                    Alimento a = alimento(Dados.uuid(item, "alimentoId"));
+                    String un = unidade != null ? unidade : item.path("unidade").asText(a.getBaseUnidade());
+                    nome[0] = item.path("nome").asText("");
+                    preencher(item, null, qtd, un, EquivalenciaNutricional.valores(a, qtd, un));
+                    return raiz;
+                });
+        ctx.etapas().add("Ajustou a quantidade de " + nome[0]);
+        return resposta(r, null);
+    }
+
+    private JsonNode adicionar(JsonNode in, ContextoDoAgente ctx) {
+        Alimento a = alimento(Dados.uuid(in, "alimentoId"));
+        BigDecimal qtd = Dados.decimal(in, "quantidade");
+        String un = Dados.texto(in, "unidade") != null ? Dados.texto(in, "unidade") : a.getBaseUnidade();
+        Valores v = EquivalenciaNutricional.valores(a, qtd, un);
+        String refeicaoUid = Dados.textoObrigatorio(in, "refeicaoUid");
+        String opcaoUid = Dados.texto(in, "opcaoUid");
+        var r = rascunhos.alterarDieta(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Incluiu " + a.getNome(), List.of("item"), raiz -> {
+            ObjectNode refeicao = ArvoreDoPlano.refeicao(raiz, refeicaoUid).no();
+            ObjectNode item = ArvoreDoPlano.itensDaOpcao(refeicao, opcaoUid).addObject();
+            item.put("uid", UUID.randomUUID().toString());
+            preencher(item, a, qtd, un, v);
+            return raiz;
+        });
+        ctx.etapas().add("Incluiu " + a.getNome());
+        return resposta(r, null);
+    }
+
+    private JsonNode remover(JsonNode in, ContextoDoAgente ctx) {
+        String uid = Dados.textoObrigatorio(in, "itemUid");
+        String[] nome = new String[1];
+        var r = rascunhos.alterarDieta(ctx, Dados.uuid(in, "alunoId"), Dados.uuid(in, "planoId"), "Removeu um item", List.of("item"), raiz -> {
+            var achado = ArvoreDoPlano.item(raiz, uid);
+            nome[0] = achado.no().path("nome").asText("");
+            achado.lista().remove(achado.posicao());
+            return raiz;
+        });
+        ctx.etapas().add("Removeu " + nome[0]);
+        return resposta(r, null);
+    }
+
+    /** Só alimento da biblioteca da consultoria (o {@code @TenantId} esconde o das outras); o do catálogo TACO não está aqui. */
+    private Alimento alimento(UUID id) {
+        return alimentos.findById(id).filter(Alimento::isAtivo)
+                .orElseThrow(() -> new ErroDaFerramenta("Alimento não encontrado na biblioteca da consultoria (o do catálogo TACO se ajusta no editor)."));
+    }
+
+    /** Grava no item o alimento (se vier), a quantidade e os valores recalculados; limpa o que era do alimento antigo. */
+    private static void preencher(ObjectNode item, Alimento a, BigDecimal quantidade, String unidade, Valores v) {
+        if (a != null) {
+            item.put("alimentoId", a.getId().toString());
+            item.put("nome", a.getNome());
+            item.put("manual", false);
+            item.putNull("medidaCaseira");
+            item.putNull("medidaCaseiraQtd");
+            item.putNull("substitutos");
+            item.putNull("nomeBiblioteca");
+            item.putNull("fatorCorrecao");
+            item.putNull("fatorCoccao");
+            item.putNull("grupo");
+        }
+        item.put("quantidade", quantidade);
+        item.put("unidade", unidade);
+        item.put("kcal", v.kcal());
+        item.put("proteina", v.proteina());
+        item.put("carboidrato", v.carboidrato());
+        item.put("gordura", v.gordura());
+        item.put("fibra", v.fibra());
+    }
+
+    private static void valoresEm(ObjectNode o, Valores v) {
+        o.put("kcal", v.kcal()).put("proteina", v.proteina()).put("carboidrato", v.carboidrato()).put("gordura", v.gordura());
+    }
+
+    private static JsonNode resposta(RascunhosDoAgente.Resultado r, Equivalente e) {
+        ObjectNode o = Dados.objeto();
+        o.put("ok", true).put("observacao", "Alterado só no rascunho; o treinador publica.");
+        if (e != null) {
+            o.put("quantidade", e.quantidade()).put("unidade", e.unidade());
+            valoresEm(o.putObject("valores"), e.valores());
+        }
+        ArrayNode erros = o.putArray("errosDeValidacao");
+        r.erros().forEach(x -> erros.add(Dados.neutro(x)));
+        ArrayNode avisos = o.putArray("avisosDeValidacao");
+        r.avisos().forEach(x -> avisos.add(Dados.neutro(x)));
+        return o;
+    }
+}
