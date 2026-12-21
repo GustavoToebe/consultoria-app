@@ -159,8 +159,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
       // O título é nome de trabalho do treinador: o aluno não o vê (25/11), nem o salvo nem o do rascunho.
       await expect(folha.getByText(/Dieta no rascunho|Dieta de teste/)).toHaveCount(0);
       await expect(folha.getByText('Arroz fictício').first()).toBeVisible();
-      // Só o PDF: a Lista de compras abre dentro da prévia (15/12, pedido do Gustavo; `ver-como-aluno-lista.spec.ts`).
-      await expect(folha.getByText('Só o aluno abre isto no app dele.')).toHaveCount(1);
+      // Só a água (18/12) e o PDF: a Lista de compras abre dentro da prévia (15/12, pedido do Gustavo; `ver-como-aluno-lista.spec.ts`).
+      await expect(folha.getByText('Só o aluno abre isto no app dele.')).toHaveCount(2);
       // D7: os fatores vêm da biblioteca na hora (prova também que o ouvinte de pedidos está ligado).
       expect(pedidos.some((p) => p.startsWith('GET /api/alimentos/fatores'))).toBe(true);
 

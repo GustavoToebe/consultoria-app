@@ -13,7 +13,7 @@ import { espaco } from '../../tema/tokens';
 import { AvisoForaDoTeste } from '../../ui/AvisoForaDoTeste';
 import { Botao } from '../../ui/Botao';
 import { MensagemErro } from '../../ui/Estados';
-import { textoDoErro } from '../../ui/erros';
+import { ErroDoApp, textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { type ItemComIcone, ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
@@ -61,7 +61,7 @@ export function FolhaDietaDePdf({ aoTrazer, aoFechar }: { aoTrazer: (dieta: Cont
         }
       }
       const leitura = dietaDoArquivo(await lerArquivoParaOEditor(escolhido.dados));
-      if (!leitura.ok) throw new Error(leitura.mensagem);
+      if (!leitura.ok) throw new ErroDoApp(leitura.mensagem);
       setLida({ dieta: leitura.conteudo, avisos: leitura.avisos });
     } catch (e: unknown) {
       setLida(null);

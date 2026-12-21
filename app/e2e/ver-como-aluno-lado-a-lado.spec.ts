@@ -188,7 +188,8 @@ for (const [largura, t] of [...TEMAS.map((x) => [LARGURA, x] as const), [1280, '
     await expect(folha.getByRole('heading', { name: 'Exercício sae2', exact: true })).toBeVisible();
     await folha.getByRole('button', { name: 'Fechar', exact: true }).click();
     expect(escritas).toEqual([]);
-    await page.goto(`/treinador/dietas/${DIETA_ID}/editar`);
+    // Fechar a folha volta uma entrada do histórico; navegar antes de ela chegar aborta o `goto`.
+    await expect(async () => { await page.goto(`/treinador/dietas/${DIETA_ID}/editar`); }).toPass();
     const verComo = page.getByRole('button', { name: 'Ver como o aluno' });
     await expect(verComo).toBeVisible();
     escritas.length = 0;
@@ -334,7 +335,9 @@ test('com "Concluir treino" ligado, a 390 px: o aluno de verdade', async ({ page
   await expect(page.getByRole('button', { name: 'Concluir treino', exact: true })).toHaveCount(2);
   await capturar(page, '6-dia-retorno-aluno');
   await page.goto('/aluno/sessao/sa/sae5?data=2026-10-19');
-  await emOrdem(page, COM_RETORNO.ultimo);
+  // No aparelho o "Concluir treino" é o rodapé fixo da tela (abaixo de tudo); na prévia ele vem na própria lista.
+  await emOrdem(page, COM_RETORNO.ultimo.filter((p) => p !== 'Concluir treino'));
+  await expect(page.getByRole('button', { name: 'Concluir treino', exact: true })).toBeVisible();
   await acoesNumaLinha(page);
   await capturar(page, '7-ultimo-retorno-aluno');
   expect(errosDaPagina).toEqual([]);

@@ -1,4 +1,5 @@
 import { ESPERA_MAXIMA_DA_LEITURA_MS, INTERVALO_DA_LEITURA_MS } from '../dominio/arquivoNoEditor';
+import { ErroDoApp } from '../ui/erros';
 import { adicionarArquivo, cancelarSessao, criarSessao, obterSessao, processarSessao, type SessaoDetalhe } from './importacaoAssistida';
 
 const esperar = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -15,7 +16,7 @@ export async function lerArquivoParaOEditor(dados: FormData): Promise<SessaoDeta
     let lida = await processarSessao(sessao.id);
     const limite = Date.now() + ESPERA_MAXIMA_DA_LEITURA_MS;
     while (lida.estado === 'PROCESSANDO' || lida.estado === 'RECEBENDO') {
-      if (Date.now() > limite) throw new Error('A leitura do arquivo demorou demais. Tente de novo ou use a importação assistida.');
+      if (Date.now() > limite) throw new ErroDoApp('A leitura do arquivo demorou demais. Tente de novo ou use a importação assistida.');
       await esperar(INTERVALO_DA_LEITURA_MS);
       lida = await obterSessao(sessao.id);
     }
