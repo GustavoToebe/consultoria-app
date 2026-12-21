@@ -332,7 +332,8 @@ export default function FichaAluno() {
       </View>
       {erro ? <MensagemErro texto={textoDoErro(erro)} erro={erro} tentarDeNovo={recarregar}
         acao={{ rotulo: 'Voltar à lista', aoTocar: () => router.navigate('/treinador/alunos') }} /> : null}
-      {!aluno && carregando ? <Esqueleto /> : null}
+      {/* No formato da aba que vai abrir: um bloco por cartão dela (texto D2). */}
+      {!aluno && carregando ? <Esqueleto cartoes={Math.max(1, blocosDaAba(aba, contexto).length)} /> : null}
       {aluno ? (
         <>
           {/* Só depois de medir: o aluno pode chegar antes do `onLayout` (largura 0), e a aba montaria numa coluna para
