@@ -10,6 +10,8 @@ import { Texto } from '../../ui/Texto';
 
 interface Props {
   titulo: string;
+  /** Alça de arrastar no começo da linha. */
+  alca?: ReactNode;
   /** A posição por extenso, pequena, em cima do título ("Refeição 2 de 5"), como o "Exercício N de M" do treino. Fica fora do título. */
   contexto?: string;
   /** Linha de resumo do item fechado ("2×10 · com vídeo"). */
@@ -42,7 +44,7 @@ interface Props {
  * gramática em todos os editores (padrão das telas de 19/10): título e resumo (tocar abre/fecha) · setas ↑↓ = mover ·
  * chevron = abrir/fechar · remover. O chevron nunca move e a seta nunca abre. Sem `aoAlternar`, o título é só texto.
  */
-export function CabecalhoDoItem({ titulo, contexto, resumo, contagens, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
+export function CabecalhoDoItem({ titulo, alca, contexto, resumo, contagens, detalhe, selo, aberto, aoAlternar, posicao = 0, total = 1, aoMover, nomeDoItem, remover, faixa }: Props) {
   const { cores } = useTema();
   const Seta = aberto ? ChevronUp : ChevronDown;
   // Sem abrir nem mover (o inspetor), as ações são poucas: o detalhe fica junto do título e elas se centralizam no bloco todo.
@@ -58,6 +60,7 @@ export function CabecalhoDoItem({ titulo, contexto, resumo, contagens, detalhe, 
   const estiloDaFaixa = faixa && [estilos.faixa, { backgroundColor: cores.superficie3, borderColor: cores.borda }];
   const linha = (
     <View style={[estilos.linha, (!detalhe || detalheAoLado) && estiloDaFaixa]}>
+      {alca}
       {aoAlternar ? (
         <Pressable
           accessibilityRole="button"

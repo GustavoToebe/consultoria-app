@@ -5,9 +5,11 @@ import type { SecaoMobilidade } from '../../dominio/mobilidade';
 import { tituloDaSecao } from '../../dominio/resumoDaMobilidade';
 import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
+import { useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { FaixaDeChips } from '../../ui/FaixaDeChips';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
+import { ChipArrastavel } from '../treino/ChipArrastavel';
 import { ChipDaSessao, estilosDoChip } from '../treino/ChipDaSessao';
 
 /**
@@ -15,15 +17,18 @@ import { ChipDaSessao, estilosDoChip } from '../treino/ChipDaSessao';
  * (`ChipDaSessao`: ícone, nome, a caixinha com quantos itens, a aba ativa no destaque de ação, ponto vermelho na seção com
  * problema) e "+ Seção" tracejado no fim, como o "+ Sessão" do `SeletorDeSessoes`.
  */
-export function AbasDasSecoes({ secoes, selecionada, comProblema, aoSelecionar, aoAdicionar }: {
+export function AbasDasSecoes({ secoes, selecionada, comProblema, aoSelecionar, aoAdicionar, aoMover }: {
   secoes: readonly SecaoMobilidade[];
   selecionada: string | null;
   comProblema: ReadonlySet<string>;
   aoSelecionar: (uid: string) => void;
   /** "+ Seção"; sem ele (a visualização, ou o limite) a faixa só troca de seção. */
   aoAdicionar?: () => void;
+  /** Arrastar o chip para reordenar (21/12); o teclado usa o "Mover" do ⋯ da seção. */
+  aoMover?: (de: number, para: number) => void;
 }) {
   const { cores } = useTema();
+  const arraste = useArrasteDaLista({ total: aoMover ? secoes.length : 0, eixo: 'linhas', folga: espaco(0.5), aoSoltar: (de, para) => aoMover?.(de, para) });
   return (
     <View style={estilos.barra} testID="abas-das-secoes">
       <View style={estilos.rolagem}><FaixaDeChips quebrar accessibilityRole="tablist" accessibilityLabel="Seções da mobilidade">
@@ -31,9 +36,11 @@ export function AbasDasSecoes({ secoes, selecionada, comProblema, aoSelecionar, 
           const erro = comProblema.has(s.uid);
           const titulo = tituloDaSecao(s, i);
           return (
-            <ChipDaSessao key={s.uid} papel="tab" Icone={LayoutList} nome={titulo} contagem={s.itens.length} ativo={s.uid === selecionada} erro={erro}
-              rotuloAcessivel={`${titulo}, ${s.itens.length} ${s.itens.length === 1 ? 'item' : 'itens'}${erro ? ', precisa corrigir' : ''}`}
-              aoTocar={() => aoSelecionar(s.uid)} />
+            <ChipArrastavel key={s.uid} arraste={arraste} indice={i}>
+              <ChipDaSessao papel="tab" Icone={LayoutList} nome={titulo} contagem={s.itens.length} ativo={s.uid === selecionada} erro={erro}
+                rotuloAcessivel={`${titulo}, ${s.itens.length} ${s.itens.length === 1 ? 'item' : 'itens'}${erro ? ', precisa corrigir' : ''}`}
+                aoTocar={() => { if (!arraste.arrastouHaPouco()) aoSelecionar(s.uid); }} />
+            </ChipArrastavel>
           );
         })}
         {aoAdicionar ? (
