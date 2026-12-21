@@ -240,6 +240,11 @@ export function geometriaNoFormato(foto: Tamanho, rotacao: Rotacao): Geometria {
   return { foto, quadro: fotoGirada(foto, rotacao) };
 }
 
+/** Quadro de medida própria que a foto sempre cobre (o cartão do treino): zoom de 1 (sem faixa) a 3 e o centro dentro da foto. */
+export function limitarCobrindo(e: Enquadramento, foto: Tamanho, quadro: Tamanho): Enquadramento {
+  return limitarAjuste({ ...e, zoom: Math.max(1, Number.isFinite(e.zoom) ? e.zoom : 1) }, { foto, quadro });
+}
+
 /** Gira 90° no modo "quadro = a foto": o quadro gira junto, o centro acompanha e o zoom fica. */
 export function girarNoFormato(e: Enquadramento, foto: Tamanho, sentido: Sentido): Enquadramento {
   const novo = girado(e, sentido);
@@ -258,15 +263,16 @@ export interface Recorte {
 /**
  * Recorte final no modo "quadro = a foto": a janela visível em px inteiros, presa dentro da foto girada depois de
  * arredondar (um pixel fora e o recorte falha no Android). `null` = sem ajuste: a foto vai como está, sem reencodar.
+ * Com `quadro` (medida própria, sempre coberta), recorta sempre, também sem ajuste: a proporção sai a do quadro.
  */
-export function recorteFinal(e: Enquadramento, foto: Tamanho): Recorte | null {
+export function recorteFinal(e: Enquadramento, foto: Tamanho, quadro?: Tamanho): Recorte | null {
   if (!(foto.largura > 0) || !(foto.altura > 0)) return null;
   const rotacao = normalizarRotacao(e.rotacao);
-  const g = geometriaNoFormato(foto, rotacao);
-  const preso = limitarAjuste({ ...e, rotacao }, g);
-  if (ehPadrao(preso)) return null;
+  const g = quadro ? { foto, quadro } : geometriaNoFormato(foto, rotacao);
+  const preso = quadro ? limitarCobrindo({ ...e, rotacao }, foto, quadro) : limitarAjuste({ ...e, rotacao }, g);
+  if (!quadro && ehPadrao(preso)) return null;
   const j = janelaNaFoto(preso, g);
-  const { largura, altura } = g.quadro;
+  const { largura, altura } = fotoGirada(foto, rotacao);
   const x0 = entre(Math.round(j.x), 0, largura - 1);
   const y0 = entre(Math.round(j.y), 0, altura - 1);
   const x1 = entre(Math.round(j.x + j.largura), x0 + 1, largura);

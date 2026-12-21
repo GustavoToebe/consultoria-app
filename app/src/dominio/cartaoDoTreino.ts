@@ -11,7 +11,7 @@ import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
 /**
  * Comemoração ("Mandou bem!") e cartão para compartilhar (Engajamento 0.4; P8 revisada pela D10 de 30/11/2026). O cartão é
  * uma imagem 9:16 (Stories) ou 4:5 (feed) com a logo da consultoria, o número do treino e Duração, Volume e Séries; o
- * modelo "Com foto" usa de fundo a foto que o aluno escolheu para o treino. Nunca leva peso corporal, medidas, dieta nem o
+ * modelos com foto usam de fundo a foto do treino ou a que o aluno escolhe na própria tela. Nunca leva peso corporal, medidas, dieta nem o
  * nome do aluno. Tudo aqui é regra pura; o desenho é `aluno/CartaoDoTreino` (SVG) e a imagem sai no aparelho, sem servidor.
  */
 
@@ -61,8 +61,9 @@ export const nomeDoArquivoDoCartao = (data: string, p: Proporcao) => `treino-${d
 
 // ---- Modelos ----
 
-export type ModeloDoCartao = 'foto' | 'marca' | 'escuro' | 'claro' | 'lista';
+export type ModeloDoCartao = 'fotoLista' | 'foto' | 'marca' | 'escuro' | 'claro' | 'lista';
 export const ROTULO_DO_MODELO: Record<ModeloDoCartao, string> = {
+  fotoLista: 'Foto com exercícios',
   foto: 'Com foto',
   marca: 'Cor da marca',
   escuro: 'Escuro',
@@ -71,19 +72,23 @@ export const ROTULO_DO_MODELO: Record<ModeloDoCartao, string> = {
 };
 
 /**
- * "Com foto" só existe se há foto do treino e fica por último: a foto é privada no Salvar treino ("só você e seu
- * treinador veem"), então o cartão nunca abre nela; ela só entra se o aluno for até ela. A ordem é a do deslizar.
+ * Os modelos com foto só existem se há foto e ficam por último: a do treino é privada no Salvar treino ("só você e seu
+ * treinador veem"), então o cartão nunca abre nela; ela só entra se o aluno for até ela ou escolher uma foto na tela. Sem
+ * série feita não há lista, e "Foto com exercícios" some. A ordem é a do deslizar.
  */
-export function modelosDisponiveis(comFoto: boolean): ModeloDoCartao[] {
-  return ['marca', 'escuro', 'claro', 'lista', ...(comFoto ? (['foto'] as const) : [])];
+export function modelosDisponiveis(comFoto: boolean, comExercicios = true): ModeloDoCartao[] {
+  return ['marca', 'escuro', 'claro', 'lista', ...(comFoto && comExercicios ? (['fotoLista'] as const) : []), ...(comFoto ? (['foto'] as const) : [])];
 }
+
+/** Modelo que mostra a foto do aluno (ela é privada: o cartão só vai à comunidade se a pessoa anexar). */
+export const usaFoto = (modelo: ModeloDoCartao) => modelo === 'foto' || modelo === 'fotoLista';
 
 /**
  * O modelo na tela: o que o aluno escolheu (pelo id, para a foto que chega depois não trocar a escolha) ou, sem escolha
  * ou com a escolhida indisponível (a foto falhou), o primeiro sem foto.
  */
 export function modeloNaTela(escolhido: ModeloDoCartao | null, disponiveis: readonly ModeloDoCartao[]): ModeloDoCartao {
-  return escolhido && disponiveis.includes(escolhido) ? escolhido : disponiveis.find((m) => m !== 'foto') ?? 'marca';
+  return escolhido && disponiveis.includes(escolhido) ? escolhido : disponiveis.find((m) => !usaFoto(m)) ?? 'marca';
 }
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -99,13 +104,13 @@ export interface CoresDoCartao {
   acento: string;
 }
 
-/** Cores fixas de cada modelo (é uma imagem: não segue o tema do aparelho). No "Com foto" o fundo é a foto escurecida. */
+/** Cores fixas de cada modelo (é uma imagem: não segue o tema do aparelho). Nos modelos com foto o fundo é a foto escurecida. */
 export function coresDoModelo(modelo: ModeloDoCartao, corPrimaria: string | null | undefined): CoresDoCartao {
   const marca = typeof corPrimaria === 'string' && HEX.test(corPrimaria) ? corPrimaria : NEUTRA;
   const comAcento = (fundo: string, texto: string, suave: string): CoresDoCartao => ({
     fundo, texto, suave, acento: contraste(marca, fundo) >= 3 ? marca : texto,
   });
-  if (modelo === 'foto') return { fundo: ESCURO, texto: '#FFFFFF', suave: '#FFFFFF', acento: '#FFFFFF' };
+  if (usaFoto(modelo)) return { fundo: ESCURO, texto: '#FFFFFF', suave: '#FFFFFF', acento: '#FFFFFF' };
   if (modelo === 'marca') {
     const texto = textoSobre(marca);
     return { fundo: marca, texto, suave: texto, acento: texto };
@@ -120,7 +125,7 @@ export function coresDoModelo(modelo: ModeloDoCartao, corPrimaria: string | null
  * sobre uma foto toda branca (`cartaoDoTreino.test.ts`).
  */
 export function paradasDoEscurecimento(altura: number): { posicao: number; opacidade: number }[] {
-  const topo = FIM_DO_TOPO / altura;
+  const topo = fimDoTopo(altura) / altura;
   const base = inicioDoTexto(altura) / altura;
   const meio = (topo + base) / 2;
   return [
@@ -144,14 +149,16 @@ export function opacidadeEm(paradas: readonly { posicao: number; opacidade: numb
 
 // ---- Arranjo (em unidades do SVG, 1080 de largura) ----
 
-/** Fim da faixa de cima (logo e nome); o texto de cima nunca passa daqui. */
-export const FIM_DO_TOPO = 380;
 /** Onde começa o bloco de baixo (rótulo, título, nome do treino, números). */
 export const inicioDoTexto = (altura: number) => altura - 680;
 /** Margem das bordas do cartão. */
 export const MARGEM_DO_CARTAO = 80;
-/** Lado do quadro da logo: 168 no Stories, 144 no feed. */
-export const ladoDaLogo = (altura: number) => (altura >= ALTURAS['9:16'] ? 168 : 144);
+/** Lado do quadro da logo. */
+export const LADO_DA_LOGO = 144;
+/** Onde começa a logo: no Stories ela desce, porque o Instagram cobre os ~150 de cima com a foto e o nome do perfil. */
+export const topoDoCartao = (altura: number) => (altura >= ALTURAS['9:16'] ? 190 : MARGEM_DO_CARTAO);
+/** Fim da faixa de cima (logo, nome e barrinha); o texto de cima nunca passa daqui. */
+export const fimDoTopo = (altura: number) => topoDoCartao(altura) + LADO_DA_LOGO + 66;
 
 /** As linhas do cartão, ancoradas embaixo, para as duas proporções. */
 export function arranjoDoCartao(altura: number) {
@@ -163,10 +170,10 @@ export function arranjoDoCartao(altura: number) {
     rotulosDosValores: altura - 172,
     via: altura - 60,
     /**
-     * Área da lista de exercícios (modelo "Lista"): de 50 abaixo da barrinha de destaque (que fica em `MARGEM + lado + 40`,
+     * Área da lista de exercícios (modelo "Lista"): de 50 abaixo da barrinha de destaque (que fica em `topo + lado + 40`,
      * 10 de altura) até o começo do bloco de baixo, que ainda deixa ~58 até o topo das letras de "Treino concluído".
      */
-    lista: { topo: MARGEM_DO_CARTAO + ladoDaLogo(altura) + 100, fim: inicioDoTexto(altura) },
+    lista: { topo: topoDoCartao(altura) + LADO_DA_LOGO + 100, fim: inicioDoTexto(altura) },
   };
 }
 
@@ -240,6 +247,12 @@ export const LISTA = {
   /** Entre um exercício e o próximo. */
   vaoEntreExercicios: 26,
 } as const;
+export type MedidasDaLista = { readonly [K in keyof typeof LISTA]: number };
+
+/** A lista por cima da foto: a mesma, menor, para a pessoa aparecer. */
+export const LISTA_NA_FOTO: MedidasDaLista = {
+  fonteDoNome: 38, fonteDoTipo: 30, fonteDoResto: 34, raio: 9, vaoDaBolinha: 12, vaoEntreTipos: 36, baseDoNome: 32, passoDoTipo: 40, descida: 8, vaoEntreExercicios: 12,
+};
 
 /**
  * Largura estimada de um texto em Arial (o SVG não quebra linha nem mede): por classe de letra, com folga para cima, para
@@ -281,19 +294,19 @@ export interface BlocoDaLista {
 }
 
 /** Os tipos de um exercício em linhas: quebra só ENTRE tipos (nunca no meio do rótulo ou entre a bolinha e ele). */
-function tiposEmLinhas(tipos: readonly TipoFeito[], curto: (nome: string) => string, inicio: number, largura: number): TipoNaLinha[][] {
+function tiposEmLinhas(tipos: readonly TipoFeito[], curto: (nome: string) => string, inicio: number, largura: number, m: MedidasDaLista): TipoNaLinha[][] {
   const linhas: TipoNaLinha[][] = [[]];
   let x = inicio;
   for (const t of tipos) {
     const texto = `${curto(t.nome)} ${t.quantidade}×`;
-    const w = 2 * LISTA.raio + LISTA.vaoDaBolinha + larguraDoTexto(texto, LISTA.fonteDoTipo);
+    const w = 2 * m.raio + m.vaoDaBolinha + larguraDoTexto(texto, m.fonteDoTipo);
     const atual = linhas[linhas.length - 1]!;
     if (atual.length && x + w > inicio + largura) {
       linhas.push([]);
       x = inicio;
     }
     linhas[linhas.length - 1]!.push({ x, texto, cor: t.cor });
-    x += w + LISTA.vaoEntreTipos;
+    x += w + m.vaoEntreTipos;
   }
   return linhas;
 }
@@ -304,11 +317,17 @@ function tiposEmLinhas(tipos: readonly TipoFeito[], curto: (nome: string) => str
  * todos cabem, o último lugar é de "+ N exercícios" (N conta exercícios, não séries). Os rótulos curtos dos tipos
  * ("Aquecimento" → "Aquec.") saem de `nomesCurtosDosTipos`, sobre todos os tipos do cartão (o mesmo tipo, o mesmo rótulo).
  */
-export function linhasDaLista(
-  exercicios: readonly ExercicioDaLista[],
-  altura: number,
-): { blocos: BlocoDaLista[]; resto: { y: number; texto: string } | null } {
-  const { lista } = arranjoDoCartao(altura);
+export function linhasDaLista(exercicios: readonly ExercicioDaLista[], altura: number): ListaDesenhada {
+  return montarLista(exercicios, arranjoDoCartao(altura).lista, LISTA);
+}
+
+/** O que entra da lista e o "+ N exercícios", quando nem todos cabem. */
+export interface ListaDesenhada {
+  blocos: BlocoDaLista[];
+  resto: { y: number; texto: string } | null;
+}
+
+function montarLista(exercicios: readonly ExercicioDaLista[], lista: { topo: number; fim: number }, m: MedidasDaLista): ListaDesenhada {
   const largura = LARGURA_DO_CARTAO - 2 * MARGEM_DO_CARTAO;
   const nomes = [...new Set(exercicios.flatMap((e) => e.tipos.map((t) => t.nome)))];
   const curtos = nomesCurtosDosTipos(nomes);
@@ -316,20 +335,65 @@ export function linhasDaLista(
   const blocos: BlocoDaLista[] = [];
   let y = lista.topo;
   for (const e of exercicios) {
-    const base = y + LISTA.baseDoNome;
-    const linhas = tiposEmLinhas(e.tipos, curto, MARGEM_DO_CARTAO, largura).map((tipos, i) => ({ y: base + (i + 1) * LISTA.passoDoTipo, tipos }));
-    const fim = linhas[linhas.length - 1]!.y + LISTA.descida;
-    blocos.push({ nome: { y: base, texto: cortarNaLargura(e.nome, largura, LISTA.fonteDoNome, true) }, linhas, fim });
-    y = fim + LISTA.vaoEntreExercicios;
+    const base = y + m.baseDoNome;
+    const linhas = tiposEmLinhas(e.tipos, curto, MARGEM_DO_CARTAO, largura, m).map((tipos, i) => ({ y: base + (i + 1) * m.passoDoTipo, tipos }));
+    const fim = linhas[linhas.length - 1]!.y + m.descida;
+    blocos.push({ nome: { y: base, texto: cortarNaLargura(e.nome, largura, m.fonteDoNome, true) }, linhas, fim });
+    y = fim + m.vaoEntreExercicios;
   }
   const cabem = blocos.filter((b) => b.fim <= lista.fim).length;
   if (cabem === blocos.length) return { blocos, resto: null };
   // "+ N exercícios" ocupa uma linha depois do último que fica: sai exercício até a linha caber.
-  const yDoResto = (ficam: number) => (ficam ? blocos[ficam - 1]!.fim + LISTA.vaoEntreExercicios : lista.topo) + LISTA.baseDoNome;
+  const yDoResto = (ficam: number) => (ficam ? blocos[ficam - 1]!.fim + m.vaoEntreExercicios : lista.topo) + m.baseDoNome;
   let ficam = cabem;
-  while (ficam > 0 && yDoResto(ficam) + LISTA.descida > lista.fim) ficam--;
+  while (ficam > 0 && yDoResto(ficam) + m.descida > lista.fim) ficam--;
   const sobram = blocos.length - ficam;
   return { blocos: blocos.slice(0, ficam), resto: { y: yDoResto(ficam), texto: `+ ${sobram} ${sobram === 1 ? 'exercício' : 'exercícios'}` } };
+}
+
+/** Altura máxima da lista por cima da foto: cinco exercícios de uma linha de tipos no Stories (e o "+ N"), três no feed. */
+const ALTURA_DA_LISTA_NA_FOTO: Record<Proporcao, number> = { '9:16': 500, '4:5': 266 };
+
+/**
+ * Arranjo do modelo "Foto com exercícios": tudo ancorado embaixo, e o bloco cresce para cima com a lista até o teto dela
+ * (poucos exercícios = mais foto à vista; nunca sobe sobre o topo do cartão).
+ */
+export function arranjoDaFotoComLista(exercicios: readonly ExercicioDaLista[], altura: number) {
+  const m = LISTA_NA_FOTO;
+  const fim = altura - 262;
+  const inicio = fim - ALTURA_DA_LISTA_NA_FOTO[altura >= ALTURAS['9:16'] ? '9:16' : '4:5'];
+  const l = montarLista(exercicios, { topo: inicio, fim }, m);
+  const ultimo = l.resto ? l.resto.y + m.descida : l.blocos[l.blocos.length - 1]?.fim ?? inicio;
+  const desce = fim - ultimo;
+  const lista: ListaDesenhada = {
+    blocos: l.blocos.map((b) => ({ nome: { ...b.nome, y: b.nome.y + desce }, linhas: b.linhas.map((x) => ({ ...x, y: x.y + desce })), fim: b.fim + desce })),
+    resto: l.resto && { ...l.resto, y: l.resto.y + desce },
+  };
+  const topo = inicio + desce;
+  return {
+    lista,
+    rotulo: topo - 198,
+    titulo: topo - 98,
+    subtitulo: topo - 40,
+    valores: altura - 178,
+    rotulosDosValores: altura - 132,
+    via: altura - 60,
+    /** Topo das letras de "Treino concluído": daqui para baixo tudo é texto. */
+    inicioDosTextos: topo - 240,
+  };
+}
+
+/** Escurecimento do "Foto com exercícios": o do topo é o mesmo; embaixo começa onde o texto começa e é mais forte na lista. */
+export function paradasDaFotoComLista(altura: number, inicioDosTextos: number): { posicao: number; opacidade: number }[] {
+  const topo = fimDoTopo(altura);
+  return [
+    { posicao: 0, opacidade: 0.7 },
+    { posicao: topo / altura, opacidade: 0.6 },
+    { posicao: (topo + inicioDosTextos) / 2 / altura, opacidade: 0.1 },
+    { posicao: inicioDosTextos / altura, opacidade: 0.6 },
+    { posicao: Math.min(1, (inicioDosTextos + 200) / altura), opacidade: 0.76 },
+    { posicao: 1, opacidade: 0.88 },
+  ];
 }
 
 /** Cor da bolinha do tipo no cartão: a do tipo (variante do tema escuro sobre fundo escuro, a do claro sobre fundo claro); sem cor, a suave. */

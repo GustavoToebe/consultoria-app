@@ -208,9 +208,9 @@ for (const largura of [390, 1280]) {
 test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para dentro do PNG baixado', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   const api = await abrir(page, { comFoto: true });
-  await expect(page.getByRole('tab')).toHaveCount(5);
+  await expect(page.getByRole('tab')).toHaveCount(6);
   await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Cor da marca, Stories 9:16/);
-  await page.getByRole('tab', { name: 'Modelo 5 de 5: Com foto' }).click();
+  await page.getByRole('tab', { name: 'Modelo 6 de 6: Com foto' }).click();
   await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Com foto, Stories 9:16/);
   await page.getByRole('button', { name: 'Copiar texto' }).scrollIntoViewIfNeeded();
   await capturar(page, 'comemoracao-com-foto-390');
@@ -223,6 +223,67 @@ test('com foto: o cartão não abre na foto (privada); escolhida, ela vai para d
   expect(g).toBeGreaterThan(b + 80);
   expect(api.errosDaPagina).toEqual([]);
 });
+
+for (const largura of [390, 1280]) {
+  test(`"Usar minha foto": entra no cartão com os exercícios, ajusta, cobre, vai no PNG, sai e nada é enviado (${largura} px)`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    const api = await abrir(page, { tema: 'ESCURO' });
+    const enviados: string[] = [];
+    page.on('request', (r) => { if (r.method() !== 'GET' && r.url().includes('/api/')) enviados.push(`${r.method()} ${r.url()}`); });
+    await expect(page.getByRole('tab')).toHaveCount(4);
+    const usar = page.getByRole('button', { name: 'Usar minha foto', exact: true });
+    await usar.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await capturar(page, `minha-foto-antes-${largura}`);
+    const jpeg = await jpegVerde(page);
+    const escolher = async (nome: string) => {
+      const seletor = page.waitForEvent('filechooser');
+      await page.getByRole('button', { name: nome, exact: true }).click();
+      await (await seletor).setFiles({ name: 'espelho-ficticio.jpg', mimeType: 'image/jpeg', buffer: jpeg });
+    };
+    await escolher('Usar minha foto');
+    // Vai direto ao cartão com a foto e a lista.
+    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios, Stories 9:16.*Exercícios: Mesa flexora: 3 WS; Cadeira flexora: 3 WS\./);
+    await expect(page.getByRole('tab')).toHaveCount(6);
+    await cartao(page).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await capturar(page, `minha-foto-cartao-${largura}`);
+    const verde = (p: number[]) => p[1]! > 120 && p[1]! > p[0]! + 80 && p[1]! > p[2]! + 80;
+    const antes = await baixar(page, 540, 800);
+    expect([antes.largura, antes.altura]).toEqual([1080, 1920]);
+    expect(verde(antes.pixel)).toBe(true);
+
+    // Ajustar: zoom e uma tarja no centro; o que ela cobre sai preto no arquivo.
+    await page.getByRole('button', { name: 'Ajustar a foto do cartão' }).click();
+    const folha = page.getByRole('dialog', { name: 'Ajustar foto' });
+    await expect(folha.getByText('Textos do cartão')).toBeVisible();
+    await folha.getByRole('button', { name: 'Aproximar', exact: true }).click();
+    await folha.getByTestId('cobrir-area').click();
+    await folha.getByRole('button', { name: 'Adicionar tarja' }).click();
+    await capturar(page, `minha-foto-ajuste-${largura}`);
+    const caixa = (await folha.getByTestId('moldura-da-foto').boundingBox())!;
+    expect(Math.abs(caixa.width / caixa.height - 9 / 16)).toBeLessThan(0.02);
+    await folha.getByRole('button', { name: 'Usar foto' }).click();
+    await expect(folha).toHaveCount(0);
+    const coberta = await baixar(page, 540, 950);
+    expect(Math.max(...coberta.pixel.slice(0, 3))).toBeLessThan(60);
+    // No feed a tarja continua: o que foi coberto não volta por trocar o formato.
+    await page.getByRole('radio', { name: 'Feed 4:5' }).click();
+    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Foto com exercícios, Feed 4:5/);
+    const feed = await baixar(page, 540, 660);
+    expect(Math.max(...feed.pixel.slice(0, 3))).toBeLessThan(60);
+    await capturar(page, `minha-foto-feed-${largura}`);
+
+    await escolher('Trocar foto');
+    await page.getByRole('radio', { name: 'Stories 9:16' }).click();
+    await expect.poll(async () => verde((await baixar(page, 540, 800)).pixel)).toBe(true);
+    await page.getByRole('button', { name: 'Remover foto' }).click();
+    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(cartao(page)).toHaveAttribute('aria-label', /modelo Cor da marca/);
+    await expect(usar).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(enviados).toEqual([]);
+    expect(api.errosDaPagina).toEqual([]);
+  });
+}
 
 test('copiar texto põe o resumo na área de transferência e avisa; "via Overtraining" desligado some do cartão', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
@@ -251,7 +312,7 @@ test('sem "Reduzir animações" o 🎉 anima', async ({ page }) => {
   await expect(page.getByTestId('emoji-animado')).toHaveCount(1);
 });
 
-const MODELOS = [['Cor da marca', 'marca'], ['Escuro', 'escuro'], ['Claro', 'claro'], ['Lista de exercícios', 'lista'], ['Com foto', 'foto']] as const;
+const MODELOS = [['Cor da marca', 'marca'], ['Escuro', 'escuro'], ['Claro', 'claro'], ['Lista de exercícios', 'lista'], ['Foto com exercícios', 'foto-lista'], ['Com foto', 'foto']] as const;
 
 for (const tema of ['ESCURO', 'CLARO'] as const) {
   const t = tema.toLowerCase();
@@ -260,7 +321,7 @@ for (const tema of ['ESCURO', 'CLARO'] as const) {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.setViewportSize({ width: 390, height: 844 });
     const api = await abrir(page, { tema, comFoto: true, listrada: true, compartilha: true });
-    await expect(page.getByRole('tab')).toHaveCount(5);
+    await expect(page.getByRole('tab')).toHaveCount(6);
     await page.waitForTimeout(1000); // o 🎉 termina de entrar
     await capturar(page, `celular-topo-${t}`);
     for (const [formato, sufixo] of [['Stories 9:16', '9x16'], ['Feed 4:5', '4x5']] as const) {
