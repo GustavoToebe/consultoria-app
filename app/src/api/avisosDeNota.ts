@@ -24,11 +24,25 @@ export interface AvisoDeNotaNoTreino {
   vistoEm: string | null;
   /** Começo da nota, cortado no servidor; nulo sem `ALUNO_SENSIVEL_LER`. */
   trecho: string | null;
+  /** A nota inteira (o modal mostra tudo e a busca de dor lê tudo); nulo sem `ALUNO_SENSIVEL_LER`. Dado de saúde: nunca em log. */
+  texto: string | null;
+  /** Quem marcou como vista (a equipe toda vê o mesmo estado); nulo se ainda não foi vista ou se quem viu já saiu da equipe. */
+  vistoPorNome: string | null;
 }
 
 export interface AvisosDeNotaNoTreino {
   avisos: AvisoDeNotaNoTreino[];
 }
+
+/** Marca a nota como vista para a equipe toda (`REGISTRO_REAGIR`; idempotente). Aviso de outra consultoria: 404. */
+export const marcarNotaVista = (id: string) => requisicao<void>(`/notas-de-exercicio/avisos/${id}/visto`, { metodo: 'PUT' });
+
+/** Desfaz o "visto" (o "Desfazer" do aviso rápido). */
+export const desfazerNotaVista = (id: string) => requisicao<void>(`/notas-de-exercicio/avisos/${id}/visto`, { metodo: 'DELETE' });
+
+/** "Marcar todas como vistas": as notas da lista na tela (até 100 ids); devolve quantas passaram a vistas agora. */
+export const marcarNotasVistas = (ids: readonly string[]) =>
+  requisicao<{ marcadas: number }>('/notas-de-exercicio/avisos/vistas', { metodo: 'POST', corpo: { ids } });
 
 /** `meus=true`: só os alunos de quem está logado (o critério de "Meus alunos"). */
 export const avisosDeNotaNoTreino = (meus: boolean) =>
