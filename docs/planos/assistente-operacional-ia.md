@@ -1,6 +1,6 @@
 # Overtraining — Assistente Operacional de IA ("Seu agente, moldado por você")
 
-Situação: Planejando · Onde: main · Atualizado: 21/12/2026
+Situação: Em andamento (passos 1 a 3 feitos localmente, falta a CI; passos 4 a 6 abertos) · Onde: branch `assistente-21-12` · Atualizado: 21/12/2026
 
 ## Objetivo
 
@@ -49,6 +49,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 
 ### 1. Motor do agente, blindagem de escopo e contabilidade de Créditos
 
+> Estado: feito no commit fd1c5c76b (local); run da CI: pendente.
+
 **Experiência (contrato da API).** Membro autenticado da equipe (`Papel.TREINADOR`) envia mensagens ao agente em conversas próprias (`POST /agente/conversas/{id}/mensagens`, com streaming SSE de progresso das etapas e resposta curta final) e consulta seu saldo de créditos (`GET /agente/creditos`). Sem chave configurada no ambiente, a funcionalidade fica *fail-closed* (`503 AGENTE_INDISPONIVEL` e `agenteHabilitado=false` no `GET /eu`).
 
 **Implementação (`api/src/main/java/br/com/treinos/api/agente/`).**
@@ -73,6 +75,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 ---
 
 ### 2. Ferramentas (*tools*) cirúrgicas de consulta e edição em rascunho
+
+> Estado: feito parcialmente no commit 97cbf4043 (local); run da CI: pendente. Entregues: buscar_alunos, ler_contexto_aluno, ler_plano_treino, ler_plano_dieta, buscar_exercicios_biblioteca, buscar_alimentos_biblioteca, substituir/adicionar/remover exercício, ajustar séries, alterar cabeçalho da sessão, calcular_equivalencia_alimento, substituir/ajustar/adicionar/remover item da dieta. O resto está em "O que ficou para trás".
 
 **Experiência.** O treinador pede alterações naturais (*"No treino A do João, troca supino reto por supino inclinado com halter, 2 WS de 6 a 8 RIR 1, e troca os 150g de arroz do almoço por batata inglesa mantendo os carboidratos"*) e o agente localiza aluno e itens da biblioteca (perguntando se houver homônimo real), aplica a cirurgia apenas no **rascunho**, valida pelas regras do Overtraining e devolve o resumo estruturado (*Antes → Depois*) pronto para desfazer, abrir no editor ou publicar.
 
@@ -102,6 +106,8 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 ---
 
 ### 3. Identidade customizável ("Seu agente, moldado por você") e memória da consultoria
+
+> Estado: feito no commit 47d251427 (local); run da CI: pendente.
 
 **Experiência.** Cada consultoria tem seu próprio agente com nome (padrão **Over**, editável até 30 caracteres), aparência (formas animadas que vestem `corPrimaria` e `temaPadrao` da consultoria, uso da logo da consultoria ou envio de avatar próprio), tom de conversa (*Direto e técnico*, *Detalhista* ou *Parceiro*) e uma lista viva de **Memórias e preferências** que o agente aprende durante o uso (*"Lembra que meus compostos sempre levam 1 Feeder + 2 WS"*) ou que o treinador cadastra em Configurações.
 
@@ -188,4 +194,18 @@ Antes do primeiro commit de código, ler integralmente `docs/regras/api-catalogo
 
 ## O que ficou para trás
 
-- Nenhuma entrega iniciada. Antes do Passo 5, validar o cadastro dos códigos dos adicionais e da recarga avulsa no painel da Central.
+- Passos 4 a 6 não iniciados. Antes do Passo 5, validar o cadastro dos códigos dos adicionais e da recarga avulsa no painel da Central.
+
+Passos 1 a 3 (21/12, branch `assistente-21-12`, commits locais fd1c5c76b, 97cbf4043 e 47d251427; testes escritos, só `test-compile` rodado; a CI roda `AgenteIntegrationTest`, `AgenteDesligadoIntegrationTest`, `ArquiteturaTest`, `FlywayMigrationIntegrationTest`, `PapeisBancoIntegrationTest`, `ChavesPadraoDaProducaoIntegrationTest`, `TempoDoLoginTest` e os unitários novos):
+
+- Ferramentas do passo 2 que **não** foram entregues: `replicar_pasta_ciclo` (precisa de `PASTA_ALTERAR` e das permissões por tipo; `PastaService.replicar` com `finalizarOrigem=false`), `aplicar_modelo_ao_aluno`, atualizar observação ou tags do aluno, orientações e água da dieta, e leitura de peso, anamnese e check-in. Técnicas estruturadas e edição de carga também ficam de fora (o agente não inventa carga).
+- Atalhos (`shortcut:` no código): resposta síncrona com `etapas` (sem SSE; trocar quando o passo 4 pedir fluxo ao vivo); ciclo de créditos = mês civil em Brasília (trocar para o vencimento da assinatura no passo 5); a corrida do limite de 50 preferências pode passar um pouco de 50; retenção fixa de 90 dias; "Assistente IA" ainda não existe como origem do acesso.
+- A V180 é provisória: renumerar no merge com a main (hoje o classificador a marca `quebra`, por várias FKs em tabelas novas num arquivo só; para sair `compativel`, uma migration por FK) e acertar as contagens em `FlywayMigrationIntegrationTest` e `PapeisBancoIntegrationTest` (157 para 158).
+- `agenteHabilitado` do `GET /eu` ainda não está em `app/src/api/tipos.ts` (passo 4).
+
+## Decisões abertas do Gustavo (nada disto foi inventado no código)
+
+- Preço do crédito (`custo-base-credito-usd`, hoje 0,001 USD) e tabela de preços do modelo (provisória, `CustoDoAgente`).
+- Franquia mensal por plano (`TREINOS_AGENTE_FRANQUIA_MENSAL`, padrão 0) e o mapeamento com os planos, adicionais e recarga avulsa do Asaas e da Central (passo 5).
+- Se o ciclo dos créditos segue o mês civil ou o vencimento da assinatura.
+- Modelo e esforço do provedor (hoje `claude-haiku-5-5`, esforço alto) e se haverá streaming (SSE).
