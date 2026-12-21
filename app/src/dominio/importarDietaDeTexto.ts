@@ -1,4 +1,5 @@
 import type { Alimento, ConteudoDieta, ItemDieta, Refeicao, UnidadeAlimento, VariacaoDaDieta } from '../api/tipos';
+import { type Dicionario, SEM_DICIONARIO } from './dicionarioDoColar';
 import { aguaValida, aplicarReceitaDeDieta, comUidsNovos, novaRefeicao, novoItem, OBSERVACAO_DO_ITEM_MAXIMO, recalcularItem } from './dieta';
 import { chaveDeNome, cortar, limparLinha, semMarcadores, simples } from './importarTreinoDeTexto';
 import { novoUid } from './uid';
@@ -148,11 +149,20 @@ const descricao = (l: Lido) => (l.quantidade !== null ? `${l.nome} ${formatar(l.
 // ---- Biblioteca ----
 
 /** Mesmo nome: sem acento, caixa, pontuação e o "s" do plural ("Ovos" = "Ovo"). */
-const chaveDoAlimento = (t: string) => chaveDeNome(t).split(' ').map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)).join(' ');
+export const chaveDoAlimento = (t: string) => chaveDeNome(t).split(' ').map((w) => (w.length > 3 ? w.replace(/s$/, '') : w)).join(' ');
 
-/** O ÚNICO alimento da biblioteca com o mesmo nome (com ou sem o parêntese); dois com o mesmo nome = nenhum. */
-function acharAlimento(nome: string, porChave: Map<string, Alimento[]>): Alimento | null {
+/** O ÚNICO alimento com o mesmo nome (com ou sem o parêntese); dois com o mesmo nome = nenhum. */
+export function alimentoUnicoPeloNome(nome: string, biblioteca: readonly Alimento[]): Alimento | undefined {
+  const chave = chaveDoAlimento(nome);
+  const iguais = chave ? biblioteca.filter((a) => chaveDoAlimento(a.nome) === chave) : [];
+  return iguais.length === 1 ? iguais[0] : undefined;
+}
+
+/** O que a consultoria ensinou para o termo (dicionário) vale primeiro; senão, o ÚNICO alimento da biblioteca com o mesmo nome. */
+function acharAlimento(nome: string, porChave: Map<string, Alimento[]>, ensinados: Dicionario<Alimento>): Alimento | null {
   for (const texto of [nome, nome.replace(/\([^)]*\)/g, ' ')]) {
+    const ensinado = ensinados.get(chaveDoAlimento(texto));
+    if (ensinado) return ensinado;
     const iguais = porChave.get(chaveDoAlimento(texto));
     if (iguais) return iguais.length === 1 ? iguais[0] : null;
   }
@@ -235,7 +245,7 @@ function juntarQuebradas(linhas: string[]): string[] {
   return saida;
 }
 
-export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[]): LeituraDaDieta {
+export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[], ensinados: Dicionario<Alimento> = SEM_DICIONARIO): LeituraDaDieta {
   const avisos: string[] = [];
   const aviso = (t: string) => { if (!avisos.includes(t)) avisos.push(t); };
   const ignoradas: string[] = [];
@@ -409,7 +419,7 @@ export function lerDietaDeTexto(texto: string, biblioteca: readonly Alimento[]):
           observacao = cortar(observacao, OBSERVACAO_DO_ITEM_MAXIMO);
           aviso(`A observação de “${lido.nome}” passou de ${OBSERVACAO_DO_ITEM_MAXIMO} caracteres e foi cortada.`);
         }
-        const alimento = acharAlimento(lido.nome, porChave);
+        const alimento = acharAlimento(lido.nome, porChave, ensinados);
         alimentos += 1;
         if (!alimento) semVinculo += 1;
         if (lido.quantidade === null) semQuantidade += 1;

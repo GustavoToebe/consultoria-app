@@ -53,7 +53,7 @@ const detalhe = (refeicoes: Refeicao[]): PlanoDetalhe<ConteudoDieta> => ({
   versoes: [],
 } as unknown as PlanoDetalhe<ConteudoDieta>);
 
-async function abrirDieta(page: Page, { largura = 1280, refeicoes = [] as Refeicao[], permissoes = ['DIETA_LER', 'DIETA_ALTERAR'] } = {}) {
+async function abrirDieta(page: Page, { largura = 1280, refeicoes = [] as Refeicao[], permissoes = ['DIETA_LER', 'DIETA_ALTERAR'], apelidos = [] as { tipo: string; termoOriginal: string; valorMapeado: string }[] } = {}) {
   await page.setViewportSize({ width: largura, height: largura >= 1280 ? 900 : 844 });
   const base = detalhe(refeicoes);
   const api = await simularApi(page, {
@@ -61,6 +61,8 @@ async function abrirDieta(page: Page, { largura = 1280, refeicoes = [] as Refeic
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: [ARROZ] },
+    'GET /importacoes/assistidas/apelidos': { corpo: apelidos.map((a, i) => ({ id: `ap-${i}`, ...a, referenciaId: null, criadoEm: '2026-12-01T12:00:00Z' })) },
+    'POST /importacoes/assistidas/apelidos': { status: 204 },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /consultoria': { corpo: { marca: MARCA, versao: 1, diasAtualizacaoPadrao: null } },
     [`GET /alunos/${ALUNO_ID}`]: { corpo: { id: ALUNO_ID, nome: 'Aluna Fictícia' } },
@@ -138,6 +140,7 @@ test('modelo de dieta: o botão está lá e traz para o rascunho do modelo, que 
     'GET /painel': { corpo: { atualizacoesParaRevisar: 0 } },
     'GET /inscricoes': { corpo: { itens: [], total: 0 } },
     'GET /alimentos': { corpo: [ARROZ] },
+    'GET /importacoes/assistidas/apelidos': { corpo: [] },
     'GET /alimentos/fatores': { corpo: [] },
     'GET /pastas-modelos': { corpo: [] },
     'GET /receitas': (_p, route) => json(route, []),
@@ -179,4 +182,33 @@ test('sem permissão de alterar: quem só vê o modelo de dieta não tem o botã
   await page.goto(EDITOR_DO_MODELO);
   await expect(page.getByRole('button', { name: 'Ver como o aluno', exact: true })).toBeVisible();
   await expect(colar(page)).toHaveCount(0);
+});
+
+// Dicionário da consultoria no Colar (A1 do bloco 7): o termo ensinado antes já vem ligado e o corrigido na hora é lembrado.
+test('termo que a consultoria já ensinou vem ligado à biblioteca, sem "Sem vínculo"', async ({ page }) => {
+  const api = await abrirDieta(page, { apelidos: [{ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' }] });
+  await colar(page).click();
+  const folha = folhaDeColar(page);
+  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\nArroz da casa 150 g');
+  await expect(folha.getByTestId('resumo-da-dieta')).toContainText('1 alimento');
+  await expect(folha.getByText('Todos os alimentos foram ligados à biblioteca, com kcal e macros.', { exact: true })).toBeVisible();
+  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(0);
+  expect(api.naoTratadas).toEqual([]);
+});
+
+test('Corrigir um alimento sem vínculo: liga na hora e, ao trazer, ensina o termo à consultoria só com o termo e o nome da biblioteca', async ({ page }) => {
+  const api = await abrirDieta(page);
+  await colar(page).click();
+  const folha = folhaDeColar(page);
+  await folha.getByRole('textbox', { name: 'Texto da dieta', exact: true }).fill('Almoço\nArroz da casa 150 g');
+  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(1);
+  await folha.getByRole('button', { name: 'Corrigir Arroz da casa' }).click();
+  await page.getByRole('dialog', { name: 'Corrigir alimento' }).getByText('Arroz fictício').first().click();
+  await expect(folha.getByText('Sem vínculo', { exact: true })).toHaveCount(0);
+  await expect(folha.getByRole('switch', { name: /Lembrar para as próximas vezes/ })).toBeChecked();
+  await folha.getByRole('button', { name: 'Trazer para o editor', exact: true }).click();
+  await expect.poll(() => api.pedidos.filter((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos')).length).toBe(1);
+  const ensino = api.pedidos.find((p) => p.metodo === 'POST' && p.caminho.endsWith('/importacoes/assistidas/apelidos'));
+  expect(ensino?.corpo).toEqual({ tipo: 'ALIMENTO_NAO_RECONHECIDO', termoOriginal: 'Arroz da casa', valorMapeado: 'Arroz fictício' });
+  expect(api.errosDaPagina).toEqual([]);
 });

@@ -17,17 +17,21 @@ import { abrirEmailDaConsultoria } from './abrirEmailDaConsultoria';
 /**
  * Contato da tela de acesso pausado (30/11): "Falar com meu treinador" abre o WhatsApp da consultoria fora do app, sem token,
  * com a mensagem pronta (`contatoDoAcessoPausado`); sem WhatsApp, o e-mail de contato como link `mailto:` e "Copiar e-mail";
- * sem nenhum dos dois, nada. Falhas de abrir e de copiar viram aviso, como na Conta e nos Dados do aluno.
+ * sem nenhum dos dois, nada. Falhas de abrir e de copiar viram aviso, como na Conta e nos Dados do aluno. `mensagem` traz o mês
+ * das vencidas (`mensagemDoAcessoPausado`); `principal` faz do WhatsApp a ação principal da tela (sem link de pagamento, 21/12).
  */
-export function ContatoDoAcessoPausado({ whatsapp, email }: { whatsapp: string | null | undefined; email: string | null | undefined }) {
+export function ContatoDoAcessoPausado({ whatsapp, email, mensagem, principal }: {
+  whatsapp: string | null | undefined; email: string | null | undefined; mensagem?: string; principal?: boolean;
+}) {
   const { avisar } = useAviso();
   const { cores } = useTema();
-  const contato = contatoDoAcessoPausado(whatsapp, email);
+  const contato = contatoDoAcessoPausado(whatsapp, email, mensagem);
   if (!contato) return null;
   if (contato.tipo === 'whatsapp') {
     return (
       <LinhaDeAcoes alinhar="inicio">
-        <Botao rotulo="Falar com meu treinador" rotuloAcessivel="Falar com meu treinador pelo WhatsApp" tipo="secundario" Icone={IconeWhatsApp}
+        <Botao rotulo="Falar com meu treinador" rotuloAcessivel="Falar com meu treinador pelo WhatsApp"
+          tipo={principal ? 'primario' : 'secundario'} cheio={principal || undefined} Icone={IconeWhatsApp}
           aoTocar={() => void Linking.openURL(contato.link).catch(() => avisar('Não foi possível abrir o WhatsApp.', 'perigo'))} />
       </LinhaDeAcoes>
     );
