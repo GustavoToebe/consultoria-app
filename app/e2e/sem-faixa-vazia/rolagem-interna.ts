@@ -8,10 +8,10 @@ import { SOBRA_NA_BASE } from './base-da-janela';
  * lista de altura fixa pequena que corta o conteúdo havendo espaço (as Tags dos alunos com 2,5 de 5 tags visíveis): se o
  * conteúdo caberia até a base, a caixa não devia rolar; se não caberia, ela vai até a base antes de rolar. É a regra 2 de
  * `base-da-janela.ts` (só das rotas com `ateABase`) para todas. Popover, balão e folha em portal ficam de fora (`fixed`).
- * Também ficam de fora, como na terceira medida (`colunas.ts`): a caixa dentro de uma coluna que gruda ao rolar
- * (`position: sticky` nela ou num ancestral até a rolagem principal: o índice e as perguntas da Ajuda, que terminam junto
- * com o centro por decisão de 11/12, e a lista dos Contratos da ficha) e a marcada `data-rolagem-na-altura-do-vizinho`
- * (altura presa a uma peça ao lado por decisão de tela: a tabela das datas na altura do gráfico da Evolução, 15/12).
+ * Também ficam de fora, por marca explícita da tela (decisão dela, não por heurística de CSS): a caixa dentro de uma coluna
+ * marcada `data-coluna-que-gruda` (o índice e as perguntas da Ajuda, que terminam junto com o centro por decisão de 11/12,
+ * e a lista dos Contratos da ficha) e a própria caixa marcada `data-rolagem-na-altura-do-vizinho` (altura presa a uma peça
+ * ao lado por decisão de tela: a tabela das datas na altura do gráfico da Evolução, 14/12). Um `sticky` sem a marca acusa.
  * Devolve as falhas em texto (vazio = passou).
  */
 export async function medirRolagemInterna(page: Page): Promise<string[]> {
@@ -39,11 +39,8 @@ export async function medirRolagemInterna(page: Page): Promise<string[]> {
       return false;
     };
     const presaDeProposito = (el: HTMLElement) => {
-      if (el.closest('[data-rolagem-na-altura-do-vizinho]')) return true;
-      for (let p: HTMLElement | null = el; p && p !== principal; p = p.parentElement) {
-        if (getComputedStyle(p).position === 'sticky' && p.getBoundingClientRect().height <= window.innerHeight) return true;
-      }
-      return false;
+      if (el.hasAttribute('data-rolagem-na-altura-do-vizinho')) return true;
+      return !!el.closest('[data-coluna-que-gruda]');
     };
     const quem = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('data-testid') ? `[${el.getAttribute('data-testid')}]` : ''} ${(el.textContent ?? '').trim().slice(0, 40)}`;
     const falhas: string[] = [];

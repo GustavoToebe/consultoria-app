@@ -776,4 +776,13 @@ test('verificação "rolagem interna desnecessária": acusa a caixa pequena que 
   const cortada = await medirRolagemInterna(page);
   expect(cortada).toHaveLength(1);
   expect(cortada[0]).not.toContain('o conteúdo caberia');
+  // Um `sticky` sem a marca `data-coluna-que-gruda` continua acusando; com a marca, a caixa dentro dela passa.
+  const dentroDeSticky = (marca: string) => page.setContent(`<body style="margin:0">
+    <div style="height:100vh;width:1000px;overflow-y:auto"><div style="padding:16px">
+      <div ${marca} style="position:sticky;top:0;height:300px"><div style="width:400px;height:130px;overflow-y:auto">${'<div style="height:52px">tag</div>'.repeat(5)}</div></div>
+    </div></div></body>`);
+  await dentroDeSticky('');
+  expect(await medirRolagemInterna(page)).toHaveLength(1);
+  await dentroDeSticky('data-coluna-que-gruda');
+  expect(await medirRolagemInterna(page)).toEqual([]);
 });

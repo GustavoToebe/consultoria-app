@@ -311,7 +311,7 @@ function DatasDaMedida({ avaliacoes, series, campo, azul, comObservacao, rolar, 
   comparar?: Props['comparar'];
 }) {
   const { cores, bordas, fatorTexto, modo, preferencias } = useTema();
-  // `rolagemNaAlturaDoVizinho`: a tabela tem a altura do gráfico ao lado de propósito (15/12); o guarda `rolagem-interna.ts` a pula.
+  // `rolagemNaAlturaDoVizinho`: a tabela tem a altura do gráfico ao lado de propósito (14/12); o guarda `rolagem-interna.ts` a pula.
   const barraFina = { dataSet: { rolagemFina: modo === 'ESCURO' && !preferencias.barrasEscuras ? 'clara' : 'tema', rolagemNaAlturaDoVizinho: 'sim' } } as object;
   const [todas, setTodas] = useState(false);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
