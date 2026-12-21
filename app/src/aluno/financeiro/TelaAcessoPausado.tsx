@@ -210,7 +210,8 @@ export function TelaAcessoPausado() {
       return (
         <View style={estilos.acoes}>
           <ContatoDoAcessoPausado whatsapp={whatsappDaConsultoria} email={emailDaConsultoria} mensagem={mensagem} principal />
-          {podePagar ? <Texto variante="suave">{TEXTO_SEM_LINK}</Texto> : null}
+          {/* Com o Pix na linha da cobrança, a forma já está na tela: a frase de "combinar" o contradiria. */}
+          {podePagar && acoesDoCartao.length === 0 ? <Texto variante="suave">{TEXTO_SEM_LINK}</Texto> : null}
         </View>
       );
     }
@@ -254,7 +255,7 @@ export function TelaAcessoPausado() {
                   const preferida = principal.tipo === 'pagar' ? principal.porCobranca.find((p) => p.id === c.id)?.acao : undefined;
                   const outras = (acoesDasVencidas.find((a) => a.id === c.id)?.acoes ?? []).filter((a) => a !== preferida);
                   return (
-                    <LinhaDoAcessoPausado key={c.id} cobranca={c} selo={seloDaVencida(c.vencimento, hoje)} vencida>
+                    <LinhaDoAcessoPausado key={c.id} cobranca={c} selo={seloDaVencida(c.vencimento, hoje)} bloqueia>
                       {outras.length > 0 ? (
                         <AcoesDaCobranca cobranca={c} acoes={outras} doCartao={acoesDoCartao} linkProprio={linkProprio}
                           aoMudar={recarregar} aoAbrirCheckout={setCobrancaCheckout} />
@@ -270,7 +271,7 @@ export function TelaAcessoPausado() {
             <Cartao titulo="Próximas" descricao="Não bloqueia seu acesso.">
               <View style={estilos.lista}>
                 {proximas.map((c) => (
-                  <LinhaDoAcessoPausado key={c.id} cobranca={c} selo={seloDaProxima(c, hoje)} vencida={false} />
+                  <LinhaDoAcessoPausado key={c.id} cobranca={c} selo={seloDaProxima(c, hoje, podePagar)} bloqueia={false} />
                 ))}
               </View>
             </Cartao>

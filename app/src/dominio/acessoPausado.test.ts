@@ -96,6 +96,10 @@ describe('tela do acesso pausado (21/12)', () => {
     expect(seloDaProxima({ vencimento: '2026-12-22', cobrancaAutomatica: null }, '2026-12-21')).toBe('Vence amanhã');
     expect(seloDaProxima({ vencimento: '2026-12-21', cobrancaAutomatica: null }, '2026-12-21')).toBe('Vence hoje');
     expect(seloDaProxima({ vencimento: '2026-10-05', cobrancaAutomatica: 'KIWIFY' }, '2026-12-21')).toBe('Cobrança automática');
+    // No celular sem a chave da loja (D16) não cita a forma: só a data.
+    expect(seloDaProxima({ vencimento: '2026-12-01', cobrancaAutomatica: 'KIWIFY' }, '2026-12-21', false)).toBe('Venceu há 20 dias');
+    expect(seloDaProxima({ vencimento: '2026-12-20', cobrancaAutomatica: 'KIWIFY' }, '2026-12-21', false)).toBe('Venceu há 1 dia');
+    expect(seloDaProxima({ vencimento: '2026-12-25', cobrancaAutomatica: 'KIWIFY' }, '2026-12-21', false)).toBe('Vence em 4 dias');
   });
 
   it('mensagem do WhatsApp com o mês de cada vencida (a avulsa pelo vencimento), sem repetir', () => {

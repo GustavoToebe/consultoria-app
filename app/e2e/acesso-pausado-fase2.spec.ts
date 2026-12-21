@@ -595,6 +595,8 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Não bloqueia seu acesso.')).toBeVisible();
       await expect(page.getByText('Vence em 4 dias')).toBeVisible();
       await expect(page.getByText('Cobrança automática', { exact: true })).toBeVisible();
+      // A da Kiwify já venceu, mas não bloqueia: neutra, com o verbo no passado.
+      await expect(page.getByText('Venceu em 05/08/2026')).toBeVisible();
       await expect(page.getByRole('button', { name: /^Pagar/ })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Falar com meu treinador pelo WhatsApp' })).toBeVisible();
       await expect(page.getByText('Seu treinador combina a forma de pagamento com você e registra quando receber.')).toBeVisible();

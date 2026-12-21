@@ -63,11 +63,16 @@ export function seloDaVencida(vencimento: string, hoje: string): string {
   return `Vencida há ${dias} ${dias === 1 ? 'dia' : 'dias'}`;
 }
 
-/** Selo neutro da próxima (quem espera é o aluno: neutro, sem âmbar). A da Kiwify se paga sozinha: "Cobrança automática". */
-export function seloDaProxima(c: Pick<CobrancaDaTela, 'vencimento' | 'cobrancaAutomatica'>, hoje: string): string {
-  if (c.cobrancaAutomatica === 'KIWIFY') return 'Cobrança automática';
+/**
+ * Selo neutro da próxima (quem espera é o aluno: neutro, sem âmbar). A da Kiwify se paga sozinha: "Cobrança automática", só onde
+ * o "Pagar" existe (`podePagar`; no celular sem a chave da loja o app não cita forma de pagamento, D16). A da Kiwify já vencida,
+ * que não bloqueia, diz há quanto tempo venceu.
+ */
+export function seloDaProxima(c: Pick<CobrancaDaTela, 'vencimento' | 'cobrancaAutomatica'>, hoje: string, podePagar = true): string {
+  if (c.cobrancaAutomatica === 'KIWIFY' && podePagar) return 'Cobrança automática';
   const dias = diasDeHojeAte(hoje, c.vencimento);
-  if (dias <= 0) return 'Vence hoje';
+  if (dias < 0) return `Venceu há ${-dias} ${dias === -1 ? 'dia' : 'dias'}`;
+  if (dias === 0) return 'Vence hoje';
   if (dias === 1) return 'Vence amanhã';
   return `Vence em ${dias} dias`;
 }

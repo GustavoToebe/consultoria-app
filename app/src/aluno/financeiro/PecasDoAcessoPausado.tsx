@@ -30,19 +30,19 @@ export function TotalParaLiberar({ totalCentavos, quantidade }: { totalCentavos:
 
 /**
  * Uma cobrança da tela de acesso pausado: o mês (na avulsa, a descrição), o valor tabular e o selo com o tempo relativo; a
- * data fica escrita embaixo ("Venceu em 05/10/2026"), também para quem não passa o mouse. `vencida` = selo vermelho; a
- * próxima é neutra (quem espera é o aluno). As ações da cobrança, quando há, vêm em `children`, embaixo.
+ * data fica escrita embaixo ("Venceu em 05/10/2026"), também para quem não passa o mouse. `bloqueia` = selo vermelho; a
+ * próxima é neutra (quem espera é o aluno), mesmo a da Kiwify já vencida. As ações da cobrança, quando há, vêm em `children`.
  */
-export function LinhaDoAcessoPausado({ cobranca, selo, vencida, children }: {
+export function LinhaDoAcessoPausado({ cobranca, selo, bloqueia, children }: {
   cobranca: CobrancaDoAluno;
   selo: string;
-  vencida: boolean;
+  bloqueia: boolean;
   children?: ReactNode;
 }) {
   const { cores } = useTema();
   const mes = referenciaDaCobranca(cobranca);
   const valor = centavosParaTela(cobranca.valorCentavos);
-  const data = `${vencida ? 'Venceu' : 'Vence'} em ${dataParaTela(cobranca.vencimento)}`;
+  const data = `${cobranca.vencida ? 'Venceu' : 'Vence'} em ${dataParaTela(cobranca.vencimento)}`;
   return (
     <View style={[estilos.linha, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <View accessible accessibilityLabel={`${mes}, ${valor}, ${selo}. ${data}`} style={estilos.textos}>
@@ -51,7 +51,7 @@ export function LinhaDoAcessoPausado({ cobranca, selo, vencida, children }: {
           <Texto variante="bloco" style={TABULAR}>{valor}</Texto>
         </View>
         <View style={estilos.topo}>
-          {vencida ? <Selo texto={selo} tipo="perigo" Icone={ICONE_DO_SELO.perigo} /> : <Selo texto={selo} pilula Icone={ICONE_DO_SELO.neutro} />}
+          {bloqueia ? <Selo texto={selo} tipo="perigo" Icone={ICONE_DO_SELO.perigo} /> : <Selo texto={selo} pilula Icone={ICONE_DO_SELO.neutro} />}
           <Texto variante="pequeno" cor="suave">{data}</Texto>
         </View>
       </View>
