@@ -293,6 +293,17 @@ describe('quadro = a própria foto (envio da atualização)', () => {
     expect(r.width).toBe(Math.round(1001 / 3));
   });
 
+  it('com quadro próprio (cartão do treino) recorta sempre na proporção dele, coberto, também depois de girar', () => {
+    const quadro = { largura: 1080, altura: 1920 };
+    // Foto 1200 × 1600 sem ajuste: o centro, na altura toda.
+    expect(recorteFinal(ajustePadrao(), ORIGINAL, quadro)).toEqual({ rotacao: 0, originX: 150, originY: 0, width: 900, height: 1600 });
+    // Zoom abaixo de 1 deixaria faixa: volta a cobrir.
+    expect(recorteFinal({ ...ajustePadrao(), zoom: 0.5 }, ORIGINAL, quadro)).toMatchObject({ width: 900, height: 1600 });
+    expect(recorteFinal({ zoom: 2, centroX: 0, centroY: 1, rotacao: 0 }, ORIGINAL, quadro)).toEqual({ rotacao: 0, originX: 0, originY: 800, width: 450, height: 800 });
+    // Girada fica 1600 × 1200.
+    expect(recorteFinal({ ...ajustePadrao(), rotacao: 90 }, ORIGINAL, quadro)).toEqual({ rotacao: 90, originX: 463, originY: 0, width: 675, height: 1200 });
+  });
+
   it('foto sem medidas não recorta', () => {
     expect(recorteFinal({ ...ajustePadrao(), zoom: 2 }, { largura: 0, altura: 10 })).toBeNull();
   });

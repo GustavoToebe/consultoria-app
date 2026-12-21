@@ -2,7 +2,7 @@ import type { AnteriorDoExercicio, AnterioresDoPacote, EtapaRegistrada, Exercici
 import { foiEmPlacas, textoDasPlacas } from './cargaEmPlacas';
 import { dataCurta } from './formatos';
 import { TEXTO_FEITO_SEM_CARGA } from './relatorio';
-import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
+import { lerCargaExtra, textoDaCarga, textoDaCargaExtra, type CargaExtra, type UnidadeDeCarga } from './unidadeDeCarga';
 
 /**
  * Coluna "Anterior" do treino ao vivo (frente Engajamento, passo 0.3): o que o aluno fez na mesma série da última vez
@@ -47,6 +47,7 @@ export interface RegistroParaAnterior {
   etapas: EtapaRegistrada[] | null;
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  cargaExtra?: CargaExtra | null;
 }
 
 export interface EntradaDaUltimaVez {
@@ -83,7 +84,7 @@ export function ultimaVez(entrada: EntradaDaUltimaVez): AnteriorDoExercicio | nu
   ex.series.forEach((s, i) => {
     const r = doDia.find((x) => x.exercicioUid === linha && x.serieUid === s.uid);
     const p = posicoes[i];
-    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas, ...(foiEmPlacas(r) && { placas: r.placas, pesoDaPlacaKg: r.pesoDaPlacaKg }) });
+    if (r && p) series.push({ tipo: p.tipo, ordem: p.ordem, carga: r.carga, repeticoes: r.repeticoes, etapas: r.etapas, ...(foiEmPlacas(r) && { placas: r.placas, pesoDaPlacaKg: r.pesoDaPlacaKg }), ...(r.cargaExtra && { cargaExtra: r.cargaExtra }) });
   });
   return series.length ? { data: ultimaData, series } : pacote;
 }
@@ -99,7 +100,7 @@ export function anteriorDaSerie(ultima: AnteriorDoExercicio | null, exercicio: E
 const repsDaEtapa = (e: EtapaRegistrada) => (e.repeticoes == null ? '—' : String(e.repeticoes));
 
 /**
- * "60 kg × 8", "6 placas × 8", "15 reps", "40 kg × 4+4+2", "4+4+2 (carga variável)". A série anterior é sempre uma série FEITA (servidor
+ * "60 kg × 8", "6 placas × 8", "100 kg + 1,25 kg × 8", "15 reps", "40 kg × 4+4+2", "4+4+2 (carga variável)". A série anterior é sempre uma série FEITA (servidor
  * e aparelho só trazem as concluídas): o que o aluno não informou é dito por extenso (D4, 02/11), "feito, sem carga",
  * "60 kg × sem repetições" e "feito" no exercício sem carga. "—" fica para a série que não casou com nenhuma e para a
  * série por etapas sem etapa feita.
@@ -120,7 +121,10 @@ export function textoDoAnterior(s: SerieAnteriorComPlacas | null, semCarga: bool
     if (s.repeticoes != null) return `${s.repeticoes} reps`;
     return semCarga ? 'feito' : TEXTO_FEITO_SEM_CARGA;
   }
-  return `${foiEmPlacas(s) ? textoDasPlacas(s.placas as number) : textoDaCarga(s.carga, unidade)} × ${s.repeticoes ?? 'sem repetições'}`;
+  // Carga extra: a montagem como foi digitada ("100 kg + 1,25 kg × 8"), sem converter para a unidade de agora.
+  const extra = lerCargaExtra(s.cargaExtra);
+  const peso = foiEmPlacas(s) ? textoDasPlacas(s.placas as number) : extra ? textoDaCargaExtra(extra) : textoDaCarga(s.carga, unidade);
+  return `${peso} × ${s.repeticoes ?? 'sem repetições'}`;
 }
 
 /** Linha de cima das séries: "Último registro: o que você fez em 23/10." */

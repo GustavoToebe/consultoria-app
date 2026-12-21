@@ -167,6 +167,8 @@ export async function simularApi(page: Page, respostas: RespostasApi = {}) {
     // Placas por exercício (V131): nenhuma escolha nos testes que não conferem isso (`rotasDePlacasETrocaLivre` troca).
     'GET /aluno/placas': { corpo: [] },
     'GET /alunos/{id}/placas': { corpo: [] },
+    // Meta de água do treinador no cadastro (21/12): nenhuma nos testes que não conferem isso (`agua-do-aluno.spec.ts` troca).
+    'GET /alunos/{id}/agua/meta': { corpo: { metaMl: null, atualizadaEm: null } },
     ...respostas,
   };
   const rotas = Object.keys(mapa).sort((a, b) => b.length - a.length);

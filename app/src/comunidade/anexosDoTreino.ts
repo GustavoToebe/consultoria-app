@@ -16,7 +16,7 @@ export interface AnexosDoTreino {
   cartao: string | null;
   /** A foto pendente do mural com o cartão, já enviada no toque; nula = não anexado (modelo "Com foto" ou envio recusado). */
   cartaoId: string | null;
-  /** O cartão mostra a foto do treino (modelo "Com foto"): ela é privada, então o cartão só vai se a pessoa anexar. */
+  /** O cartão mostra a foto do treino (modelos com foto): ela é privada, então o cartão só vai se a pessoa anexar. */
   cartaoComFoto: boolean;
   sessaoId: string;
   /** As mídias do treino ainda no aparelho (a fila apaga depois do envio). */

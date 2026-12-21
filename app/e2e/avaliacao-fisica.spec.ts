@@ -338,7 +338,13 @@ test('Baixar comparativo gera o PDF sem erro, com o interruptor do gráfico liga
     }
   });
   const consultoria: ConsultoriaResponse = { marca: MARCA, versao: 3, diasAtualizacaoPadrao: null, metaDoPeso: 'REDUZIR' };
-  const { errosDaPagina } = await fichaDoTreinador(page, TRES, { 'GET /consultoria': { corpo: consultoria } });
+  // A ficha pré-carrega as outras abas 800 ms depois de chegar (lesões do Resumo, anamnese da Ficha): sem resposta, o 404
+  // cairia no console e contaria como erro do PDF. Aqui elas existem vazias; o filtro do console continua o mesmo.
+  const { errosDaPagina } = await fichaDoTreinador(page, TRES, {
+    'GET /consultoria': { corpo: consultoria },
+    [`GET /alunos/${ALUNO_ID}/lesoes`]: { corpo: [] },
+    [`GET /alunos/${ALUNO_ID}/anamneses`]: { corpo: [] },
+  });
   await abrirComparar(page);
   const interruptor = page.getByRole('switch', { name: 'Incluir o gráfico da medida no PDF' });
   await expect(interruptor).not.toBeChecked();

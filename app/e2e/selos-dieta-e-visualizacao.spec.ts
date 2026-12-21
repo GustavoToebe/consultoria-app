@@ -254,11 +254,12 @@ for (const [onde, editar] of [['editor', true], ['visualização', false]] as co
     await expect(selos).toBeVisible();
     await page.getByRole('button', { name: 'Resumo da semana, recolhido', exact: true }).click();
     await expect(cartao.getByTestId('cartoes-da-semana')).toBeVisible();
-    // O ⓘ explica a conta sem recolher.
+    // O ⓘ explica a conta sem recolher. O texto passa de 2 linhas: é popover (15/12), que abre no clique e fecha no Esc.
     const info = cartao.getByRole('button', { name: 'Como a semana é contada' });
-    await info.hover();
-    await expect(page.locator('text=/Soma o Total do dia de cada dia da semana/ >> visible=true').first()).toBeVisible();
     await info.click();
+    await expect(page.getByRole('dialog', { name: 'Como a semana é contada' }).getByText(/Soma o Total do dia de cada dia da semana/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: 'Como a semana é contada' })).toHaveCount(0);
     await expect(cartao.getByTestId('cartoes-da-semana')).toBeVisible();
     expect(api.errosDaPagina).toEqual([]);
   });

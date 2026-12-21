@@ -14,7 +14,7 @@ import { dataParaTela, hojeIso } from '../../dominio/formatos';
 import { gravacaoDaPreenchida } from '../../dominio/marcarSerie';
 import { papelDe } from '../../dominio/metodologia';
 import { semCargaNaSerieIlegivel } from '../../dominio/modoDeCarga';
-import type { RascunhoDaSerie } from '../../dominio/rascunhoDaSerie';
+import type { ValoresDoRascunho } from '../../dominio/rascunhoDaSerie';
 import {
   camposDoInicio, horasDasSeries, inicioDosCampos, inicioEDuracaoIniciais, mensagemDoDescarte, nomeDoRegistro, problemaDaMidia, problemaDoFim, textoDoFimEstimado, type MidiaEscolhida,
 } from '../../dominio/salvarTreino';
@@ -80,7 +80,7 @@ interface Props {
   registroDe: (serieUid: string) => RegistroLocal | undefined;
   /** O exercício como vale no dia (a alternativa, se trocado). */
   diaDe: (e: ExercicioPlano) => ExercicioPlano;
-  rascunhoDe: (e: ExercicioPlano, serieUid: string) => Pick<RascunhoDaSerie, 'carga' | 'repeticoes' | 'placas'> | null;
+  rascunhoDe: (e: ExercicioPlano, serieUid: string) => ValoresDoRascunho | null;
 }
 
 /** Pergunta aberta antes de gravar (uma de cada vez) ou a confirmação do descarte. */
@@ -230,7 +230,10 @@ export function SalvarTreino({ versaoId, sessao, data, metodologia, registroDe, 
           exercicioId: p.exercicio.exercicioId, trabalho: ehSerieDeTrabalho(p.serie), data, carga: d.carga, repeticoes: d.repeticoes,
           concluida: true, observacao: null, etapas: null, referenciaCarga: null, referenciaOrigem: null,
           placas: d.carga != null ? d.placas : null, pesoDaPlacaKg: d.carga != null ? d.pesoDaPlacaKg : null,
+          // A carga extra digitada antes do ✓ vai junto; o repositório a descarta se a soma não bater com a carga.
+          cargaExtra: d.carga != null && d.placas == null ? (registro?.cargaExtra ?? rascunhoDe(p.exercicio, p.serie.uid)?.cargaExtra ?? null) : null,
         });
+
       }
       // Com séries marcadas agora, o resultado sugerido continua o que o aluno escolheu na tela.
       const r = await aluno.concluirTreino({

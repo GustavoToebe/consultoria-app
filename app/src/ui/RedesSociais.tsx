@@ -18,7 +18,7 @@ import { IconeBotao } from './IconeBotao';
 import { ICONE_DA_REDE } from './IconesDeRedes';
 import { sobre } from './sobre';
 import { Texto } from './Texto';
-import { useTeclado } from './usoWeb';
+import { DicaEscura, useDicaDePassar } from './Balao';
 
 /** Leitura: a fileira de botões redondos. Sem rede e sem WhatsApp, a peça não desenha nada. */
 export interface PropsDaLeitura {
@@ -84,37 +84,32 @@ function Fileira({ redes, whatsapp, de, tamanho = 'padrao' }: PropsDaLeitura) {
   );
 }
 
-/** Onde a dica nasce: o primeiro botão a alinha pela borda dele e o último pela de trás, para o `overflow: hidden` do cartão não cortá-la. */
+/** Como a dica se alinha ao botão (o primeiro pela borda dele, o último pela de trás); ela mora num portal e desliza para caber na janela (15/12). */
 type AncoraDaDica = 'inicio' | 'meio' | 'fim';
 
 function BotaoRedondo({ item, rotulo, pequeno, aoTocar, ancora }: { item: ItemDaFileira; rotulo: string; pequeno: boolean; aoTocar: () => void; ancora: AncoraDaDica }) {
   const { cores, variante } = useTema();
   // A dica é só da web (no celular não há mouse nem foco de teclado); no nativo o @ fica no `accessibilityHint`.
   const comDica = Platform.OS === 'web' && !!item.dica;
-  const [dicaAberta, setDicaAberta] = useState(false);
   // Esc dispensa a dica sem tirar o foco (WCAG 1.4.13); a tecla segue para quem mais a escuta (folha, menu).
-  useTeclado(dicaAberta, ({ key }) => {
-    if (key === 'Escape') setDicaAberta(false);
-  });
+  const dica = useDicaDePassar(comDica);
+  const botao = useRef<View>(null);
   const Icone = ICONE_DA_REDE[item.marca];
   const glifo = corDoGlifo(item.marca);
   return (
     <View style={estilos.lugarDoBotao}>
-      <Pressable accessibilityRole="button" accessibilityLabel={rotulo} accessibilityHint={item.dica} onPress={aoTocar} style={estilos.alvo}
-        onHoverIn={comDica ? () => setDicaAberta(true) : undefined} onHoverOut={comDica ? () => setDicaAberta(false) : undefined}
-        onFocus={comDica ? () => setDicaAberta(true) : undefined} onBlur={comDica ? () => setDicaAberta(false) : undefined}>
+      <Pressable ref={botao} accessibilityRole="button" accessibilityLabel={rotulo} accessibilityHint={item.dica} onPress={aoTocar} style={estilos.alvo}
+        {...(comDica ? { dataSet: { dica: 'passar' } } as object : null)}
+        onHoverIn={comDica ? dica.entrar : undefined} onHoverOut={comDica ? dica.sair : undefined}
+        onFocus={comDica ? dica.focar : undefined} onBlur={comDica ? dica.desfocar : undefined}>
         {(estado) => (
           <View style={[estilos.circulo, pequeno ? estilos.circuloPequeno : null, desenhoDoFundo(item.marca, glifo, cores, variante === 'escuro', sobre(estado), pequeno ? 8 : 12)]}>
             <Icone size={pequeno ? 16 : 20} color={glifo} />
           </View>
         )}
       </Pressable>
-      {dicaAberta && item.dica ? (
-        <View pointerEvents="none" aria-hidden style={[estilos.lugarDaDica, ancora === 'inicio' ? estilos.dicaNoInicio : ancora === 'fim' ? estilos.dicaNoFim : null]}>
-          <View style={[estilos.dica, { backgroundColor: cores.texto }]}>
-            <Texto numberOfLines={1} style={[estilos.textoDaDica, { color: cores.fundo }]}>{item.dica}</Texto>
-          </View>
-        </View>
+      {dica.aberta && item.dica ? (
+        <DicaEscura ancora={botao} texto={item.dica} lado="acima" alinhar={ancora === 'meio' ? 'centro' : ancora} />
       ) : null}
     </View>
   );
@@ -273,12 +268,6 @@ const estilos = StyleSheet.create({
   alvo: { width: ALVO_TOQUE, height: ALVO_TOQUE, alignItems: 'center', justifyContent: 'center', borderRadius: ALVO_TOQUE / 2 },
   circulo: { width: QUADRADO, height: QUADRADO, borderRadius: QUADRADO / 2, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   circuloPequeno: { width: 32, height: 32, borderRadius: 16 },
-  // Acima do botão: abaixo, a borda de baixo do cartão (que recorta, `overflow: hidden`) cortaria a dica da última linha.
-  lugarDaDica: { position: 'absolute', bottom: ALVO_TOQUE + 4, left: -110, right: -110, alignItems: 'center', zIndex: 10 },
-  dicaNoInicio: { left: 0, alignItems: 'flex-start' },
-  dicaNoFim: { right: 0, alignItems: 'flex-end' },
-  dica: { paddingHorizontal: espaco(1), paddingVertical: espaco(0.5), borderRadius: RAIO_CONTROLE, maxWidth: 264 },
-  textoDaDica: { fontFamily: fontes.medio, fontSize: 13, lineHeight: 18 },
   quadrado: { width: QUADRADO, height: QUADRADO, borderRadius: RAIO_CONTROLE, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   quadradoPequeno: { width: 32, height: 32, borderRadius: 8 },
   edicao: { gap: espaco(2) },
