@@ -198,3 +198,12 @@ describe('recordes em placas', () => {
     expect(lista.map((r) => textoDoRecorde(r))).toEqual(['Maior carga · 7 placas', 'Maior volume · 280 kg']);
   });
 });
+
+describe('recorde com carga extra', () => {
+  const extra = { base: { valor: 100, unidade: 'kg' as const }, adicional: { valor: 1.25, unidade: 'kg' as const } };
+  it('a marca leva a montagem só quando a soma bate, e o texto mostra as duas', () => {
+    expect(marcaDoRegistro({ concluida: true, etapas: null, carga: 101.25, repeticoes: 8, cargaExtra: extra })).toEqual({ carga: 101.25, repeticoes: 8, cargaExtra: extra });
+    expect(marcaDoRegistro({ concluida: true, etapas: null, carga: 100, repeticoes: 8, cargaExtra: extra })).toEqual({ carga: 100, repeticoes: 8 });
+    expect(textoDoRecorde({ tipo: 'MAIOR_CARGA', carga: 101.25, repeticoes: 8, valor: 101.25, cargaExtra: extra })).toBe('Maior carga · 101,25 kg (100 kg + 1,25 kg)');
+  });
+});

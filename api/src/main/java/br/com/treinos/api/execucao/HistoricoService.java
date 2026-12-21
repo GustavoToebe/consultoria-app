@@ -151,7 +151,7 @@ public class HistoricoService {
             UltimaCarga atual = mapa.get(e.getExercicioId());
             if (atual == null || prevaleceNoMesmoDia(e, atual)) {
                 mapa.put(e.getExercicioId(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg()));
+                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra()));
             }
         }
         return mapa;
@@ -177,7 +177,7 @@ public class HistoricoService {
             UltimaCarga atual = mapa.get(e.getExercicioUid());
             if (atual == null || prevaleceNoMesmoDia(e, atual)) {
                 mapa.put(e.getExercicioUid(), new UltimaCarga(e.getCarga(), e.getRepeticoes(), e.getData(),
-                        e.getPlacas(), e.getPesoDaPlacaKg()));
+                        e.getPlacas(), e.getPesoDaPlacaKg(), e.getCargaExtra()));
             }
         }
         return mapa;
@@ -209,7 +209,7 @@ public class HistoricoService {
                                     e.getUnidade(), e.getRepeticoes(), e.isConcluida(), comObservacao ? e.getObservacao() : null,
                                     lerEtapas.apply(e.getEtapas()), e.getReferenciaCarga(), e.getReferenciaOrigem(),
                                     indice == null ? null : indice.papel(e.getSerieUid()), e.getPlacas(),
-                                    e.getPesoDaPlacaKg()));
+                                    e.getPesoDaPlacaKg(), e.getCargaExtra()));
                 }
                 List<ExercicioFeito> exercicios = new ArrayList<>();
                 porExercicio.forEach((exercicioUid, feitas2) -> exercicios.add(new ExercicioFeito(exercicioUid,

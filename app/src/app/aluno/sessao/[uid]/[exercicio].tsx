@@ -52,6 +52,9 @@ import { LinhaDeAcoes } from '../../../../ui/LinhaDeAcoes';
 import { Vazio } from '../../../../ui/Estados';
 import { Tela } from '../../../../ui/Tela';
 import { Texto } from '../../../../ui/Texto';
+import { useTema } from '../../../../tema/TemaProvider';
+import { cargasPossiveisDoExercicio } from '../../../../dominio/cargasPossiveis';
+
 import { AlvoDoVidro } from '../../../../ui/Vidro';
 
 /**
@@ -349,16 +352,20 @@ function PublicaSerieEmFoco({ exercicio, sessaoUid, data, dia }: { exercicio: Ex
   const unidade = useUnidadeDeCarga();
   const placas = usePlacasDoExercicio(exercicio.exercicioId);
   const emPlacas = exercicioPodeEmPlacas(exercicio) && placas.emPlacas;
-  const chave = JSON.stringify(serieEmFocoDaTela({ exercicio, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg: placas.pesoDaPlacaKg }));
+  const { preferencias } = useTema();
+  const chave = JSON.stringify(serieEmFocoDaTela({ exercicio, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg: placas.pesoDaPlacaKg, preferencias }));
   useEffect(() => {
     publicar?.(JSON.parse(chave) as SerieEmFoco | null);
   }, [chave, publicar]);
   return null;
 }
 
-function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg }: {
+function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlacas, pesoDaPlacaKg, preferencias }: {
   exercicio: ExercicioPlano; sessaoUid: string; data: string; dia: ReturnType<typeof useSessaoDoDia>; unidade: UnidadeDeCarga; emPlacas: boolean; pesoDaPlacaKg: number | null;
+  /** A academia do aparelho: a mesma conta da tela do exercício (`ExercicioAluno`). */
+  preferencias: Parameters<typeof cargasPossiveisDoExercicio>[0];
 }): SerieEmFoco | null {
+
   const indice = indiceDaSerieAtiva(e.series, dia.estaFeita, (x) => ehSerieSomenteGuia(x, e, dia.config.metodologia));
   if (indice === -1) return null;
   const serie = e.series[indice]!;
@@ -370,7 +377,9 @@ function serieEmFocoDaTela({ exercicio: e, sessaoUid, data, dia, unidade, emPlac
   const ultima = dia.ultimaCarga(e);
   const cargasDoDia: Record<string, number | null> = {};
   for (const s of e.series) cargasDoDia[s.uid] = cargaQueContaComoReferencia(dia.registroDe(s.uid));
-  const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, { ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade })[indice]!;
+  const calculada = calcularCargasDoExercicio(e, cargaDoDia ?? ultima?.carga ?? null, cargasDoDia, {
+    ...dia.config, ultima, cargaManual: cargaDoDia != null, unidade, cargasPossiveis: cargasPossiveisDoExercicio(preferencias, e, emPlacas),
+  })[indice]!;
   const rascunho = dia.rascunhoDe(e, serie.uid);
   const semCampoDePeso = e.unidade === 'nenhuma' || cargaDeFormaDesconhecida(serie.carga);
   let carga: string | null = null;

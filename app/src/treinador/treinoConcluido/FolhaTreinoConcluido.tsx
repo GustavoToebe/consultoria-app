@@ -9,6 +9,8 @@ import {
   type ExercicioDoTreino,
 } from '../../dominio/treinoConcluidoNaFicha';
 import { pesosDasPlacas } from '../placasNaFicha';
+import { montagensDaCargaExtra } from '../../dominio/unidadeDeCarga';
+
 import { useTema } from '../../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../../tema/tokens';
 import { Esqueleto } from '../../ui/Esqueleto';
@@ -101,11 +103,13 @@ function ExercicioComNota({ exercicio }: { exercicio: ExercicioDoTreino }) {
   const unidade = useUnidadeDeCarga();
   const { nota } = exercicio;
   const pesos = pesosDasPlacas(exercicio.series);
+  const extras = montagensDaCargaExtra(exercicio.series);
   return (
     <View style={[estilos.exercicio, { borderColor: cores.divisor, backgroundColor: cores.superficie2 }]}>
       <Texto numerico style={estilos.nome}>{exercicio.nome}</Texto>
       {exercicio.series.length ? <Texto numerico variante="suave">{exercicio.series.map((s) => textoDaSerieFeita(s, unidade)).join(' · ')}</Texto> : null}
       {pesos ? <Texto numerico variante="pequeno">Em placas: {pesos}</Texto> : null}
+      {extras ? <Texto numerico variante="pequeno">Carga extra: {extras}</Texto> : null}
       {nota ? (
         nota.texto ? (
           <View style={estilos.nota}>
