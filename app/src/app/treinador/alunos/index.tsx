@@ -43,7 +43,6 @@ import { Escolha } from '../../../ui/Escolha';
 import { Esqueleto } from '../../../ui/Esqueleto';
 import { MensagemErro, Vazio } from '../../../ui/Estados';
 import { textoDoErro } from '../../../ui/erros';
-import { IniciaisDePerfil } from '../../../ui/FotoDePerfil';
 import { IconeBotao } from '../../../ui/IconeBotao';
 import { CabecalhoDasColunas, LinhaDaLista, ListaDeLinhas, type CelulasDaLinha, type ColunaDaLista, type SeloDaLinha } from '../../../ui/LinhaDaLista';
 import { Selo } from '../../../ui/Selo';
@@ -51,12 +50,9 @@ import { Tela } from '../../../ui/Tela';
 import { Texto } from '../../../ui/Texto';
 import { useAtrasado } from '../../../ui/useCarregar';
 import { useCarregarDaSessao } from '../../../ui/cacheDaSessao';
-import { useFaixaDeLargura } from '../../../ui/useFaixaDeLargura';
-import { gruposNaEsquerda } from '../../../dominio/gruposEmDuasColunas';
+import { BolinhaDoGrupo, CelulaDoAluno, estiloDoUltimo, GradeDeGrupos } from '../../../treinador/GruposDaLista';
 
 const TAMANHO_PAGINA = 30;
-/** Espaço entre os cartões de grupo (24 px, o da `Tela` entre blocos). */
-const VAO_DOS_GRUPOS = espaco(3);
 
 /**
  * Colunas da lista no PC (guia de 11/11, pág. 18, e a grade da prévia `visual-vendavel`): a situação logo depois do nome
@@ -82,7 +78,6 @@ export default function Alunos() {
   const [coletando, setColetando] = useState(false);
   // Sobe a cada mudança de busca, filtro ou saída da seleção: a coleta que volta depois disso é descartada.
   const geracaoDaSelecao = useRef(0);
-  const { fatorTexto } = useTema();
   // Sem as duas permissões a API manda a atualização nula: um grupo só ("Alunos") e sem a coluna Atualização.
   const veAtualizacao = pode('ATUALIZACAO_LER') && pode('ALUNO_SENSIVEL_LER');
   const podeEditar = pode('ALUNO_ALTERAR');
@@ -170,14 +165,12 @@ export default function Alunos() {
   const nomeDaTag = (id: string) => tagsDaConsultoria.dados?.find((t) => t.id === id)?.nome ?? null;
   const chips = chipsDosFiltros(filtros, nomeCompleto, nomeDaTag);
   const vazio = vazioDaLista({ termo, chaves: chips.map((c) => c.chave), responsaveis: filtros.responsaveis, soProprios });
-  // Tela larga: revisão (24/11): com espaço para duas listas inteiras, os cartões de grupo vão em duas colunas (a esquerda
-  // com os primeiros grupos), medidas pela largura da própria lista; senão, um embaixo do outro como sempre.
-  const { largura: larguraDaLista, aoMedir: medirLista } = useFaixaDeLargura();
-  const naEsquerda = gruposNaEsquerda(grupos.map((g) => g.itens.length), larguraDaLista, { vao: VAO_DOS_GRUPOS, fatorTexto });
-  // Em duas colunas o último cartão de cada uma estica até a base da mais alta (sem faixa vazia, 09/12): a borda fecha na
-  // mesma linha e o vazio fica dentro do cartão, embaixo da lista.
-  const cartaoDoGrupo = (g: (typeof grupos)[number], gi: number, ultimoDaColuna = false) => (
-    <Cartao key={g.chave} style={ultimoDaColuna ? estilos.esticado : undefined} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
+  // Tela larga: revisão (24/11): com espaço para duas listas inteiras, os cartões de grupo vão em duas colunas
+  // (`GradeDeGrupos`, a mesma do Sem registro); senão, um embaixo do outro como sempre.
+  const cartaoDoGrupo = (gi: number, ultimoDaColuna: boolean) => {
+    const g = grupos[gi];
+    return (
+    <Cartao key={g.chave} style={estiloDoUltimo(ultimoDaColuna)} titulo={g.titulo} descricao={g.resumo} marcador={g.tom ? <Bolinha tom={g.tom} /> : undefined}>
       <CabecalhoDasColunas colunas={colunas} marcar={selecionando} aoLado={!selecionando && podeEditar} />
       <ListaDeLinhas emColunas>
         {g.itens.map((a, i) => (
@@ -188,7 +181,8 @@ export default function Alunos() {
         ))}
       </ListaDeLinhas>
     </Cartao>
-  );
+    );
+  };
 
   return (
     <View style={estilos.raiz}>
@@ -245,15 +239,7 @@ export default function Alunos() {
         />
       ) : null}
       {/* Filtro novo ainda carregando: as linhas à vista são do anterior; esmaecidas e sem toque, como em Cobranças. */}
-      <View onLayout={medirLista} style={[estilos.lista, naEsquerda !== null ? estilos.duasColunas : null, carregando && dados ? estilos.esmaecido : null]}
-        pointerEvents={dadosDeOutraChave ? 'none' : 'auto'}>
-        {naEsquerda === null ? grupos.map((g, i) => cartaoDoGrupo(g, i)) : (
-          <>
-            <View style={estilos.colunaDosGrupos}>{grupos.slice(0, naEsquerda).map((g, i) => cartaoDoGrupo(g, i, i === naEsquerda - 1))}</View>
-            <View style={estilos.colunaDosGrupos}>{grupos.slice(naEsquerda).map((g, i) => cartaoDoGrupo(g, naEsquerda + i, naEsquerda + i === grupos.length - 1))}</View>
-          </>
-        )}
-      </View>
+      <GradeDeGrupos linhas={grupos.map((g) => g.itens.length)} cartao={cartaoDoGrupo} esmaecido={carregando && !!dados} travado={dadosDeOutraChave} />
       {dados && paginas > 1 ? (
         <View style={estilos.paginacao}>
           <Botao rotulo="Anterior" tipo="secundario" desabilitado={pagina === 0} aoTocar={() => setPagina(pagina - 1)} />
@@ -291,10 +277,10 @@ export default function Alunos() {
   );
 }
 
-/** Bolinha na cor do estado na faixa do grupo; decorativa, porque o título já diz o estado. */
+/** Bolinha na cor do estado na faixa do grupo (`BolinhaDoGrupo`, a mesma do Sem registro). */
 function Bolinha({ tom }: { tom: TomDoGrupo }) {
   const { cores } = useTema();
-  return <View accessible={false} aria-hidden style={[estilos.bolinha, { backgroundColor: cores[tom] }]} />;
+  return <BolinhaDoGrupo cor={cores[tom]} />;
 }
 
 interface PropsDaLinhaAluno {
@@ -333,13 +319,9 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
     : null;
   const celulas: CelulasDaLinha = {
     aluno: (
-      <View style={estilos.celulaAluno}>
-        <IniciaisDePerfil nome={aluno.nome} tamanho={36} />
-        <View style={estilos.nomeESelos}>
-          <Texto variante="bloco" numberOfLines={2}>{aluno.nome}</Texto>
-          <SelosETagsDaLinha selos={excecoes} tags={tags} mais={selecionando ? undefined : maisTags.desenho} prenderMais={maisTags.prender} />
-        </View>
-      </View>
+      <CelulaDoAluno nome={aluno.nome}>
+        <SelosETagsDaLinha selos={excecoes} tags={tags} mais={selecionando ? undefined : maisTags.desenho} prenderMais={maisTags.prender} />
+      </CelulaDoAluno>
     ),
     plano: plano ? <Texto numberOfLines={2}>{plano}</Texto> : <Texto variante="suave">Sem plano ativo</Texto>,
     // Na coluna o cabeçalho já diz "Atualização": vale o `curto` ("Para revisar"), que cabe numa linha; empilhado
@@ -393,16 +375,6 @@ function LinhaAluno({ aluno, colunas, responsavel, podeEditar, veRegistro, veFin
 const estilos = StyleSheet.create({
   raiz: { flex: 1 },
   acoesDoTopo: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espaco(1) },
-  // 24 px entre os blocos dos grupos (também entre as duas colunas da tela larga).
-  lista: { gap: VAO_DOS_GRUPOS },
-  // As duas colunas na altura da mais alta; o último cartão de cada uma cresce até a base (`esticado`).
-  duasColunas: { flexDirection: 'row', alignItems: 'stretch' },
-  colunaDosGrupos: { flex: 1, minWidth: 0, gap: VAO_DOS_GRUPOS },
-  esticado: { flexGrow: 1 },
-  bolinha: { width: 10, height: 10, borderRadius: 5 },
-  celulaAluno: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), minWidth: 0 },
-  nomeESelos: { flexShrink: 1, gap: espaco(0.5) },
   inicioDaCelula: { flexDirection: 'row' },
-  esmaecido: { opacity: 0.6 },
   paginacao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espaco(1), flexWrap: 'wrap' },
 });
