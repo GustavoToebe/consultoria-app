@@ -57,6 +57,18 @@ export function contagemDoExercicio(
   return { total: contadas.length, feitas: contadas.filter((s) => feita(s.uid)).length };
 }
 
+/** O exercício está concluído pela contagem da D6 (a mesma do título e da faixa). */
+export function exercicioConcluido(
+  e: Pick<ExercicioPlano, 'series'>,
+  feita: (serieUid: string) => boolean,
+  metodologia?: Configuracao | null,
+): boolean {
+  const { total, feitas } = contagemDoExercicio(e, feita, metodologia);
+  if (total > 0) return feitas >= total;
+  // So aquecimento (nada entra na contagem): concluido quando todas as series foram marcadas.
+  return e.series.filter((s) => feita(s.uid)).length >= e.series.length;
+}
+
 /**
  * Total de séries da sessão para "3 de 18 séries feitas": só as de trabalho e pós-trabalho quando a metodologia é
  * informada (D6); sem ela, todas.
@@ -68,9 +80,12 @@ export function totalDeSeries(s: Sessao, metodologia?: Configuracao | null): num
 /** Quantos dias para trás e para frente a API aceita registro (igual a `SincronizacaoService.DIAS_PARA_TRAS`). */
 export const DIAS_PARA_TRAS = 60;
 
-/** O aluno pode registrar nesta data? Até 60 dias para trás ou para frente de hoje. */
+/**
+ * O aluno pode registrar nesta data? De hoje até 60 dias para trás. Data futura não (hotfix de 17/12): a conclusão a recusa,
+ * então o registro também. A API ainda aceita até +60 dias (cliente antigo); este é o limite do app.
+ */
 export function podeRegistrarEm(data: string, hoje: string): boolean {
-  return data <= somarDias(hoje, DIAS_PARA_TRAS) && data >= somarDias(hoje, -DIAS_PARA_TRAS);
+  return data <= hoje && data >= somarDias(hoje, -DIAS_PARA_TRAS);
 }
 
 /**

@@ -38,8 +38,7 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
         String email = ApiDeTeste.emailUnico("fechado");
         for (int i = 0; i < 2; i++) {
             mvc.perform(post("/auth/cadastro-treinador").contentType(MediaType.APPLICATION_JSON)
-                            .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria Fictícia", "nome", "Pessoa Fictícia",
-                                    "email", email))))
+                            .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria Fictícia", "Pessoa Fictícia", email))))
                     .andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
         }
@@ -49,6 +48,15 @@ class CadastroFechadoIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isUnauthorized());
         assertThat(banco.queryForObject("select count(*) from cadastro_pendente where email = ?", Integer.class, email)).isZero();
         assertThat(EmailDeTeste.para(email)).isEmpty();
+    }
+
+    @Test
+    void cepDoCadastroFechadoResponde404() throws Exception {
+        // Sem o cadastro, a rota pública do CEP não existe: não vira repasse público do serviço de CEP.
+        mvc.perform(post("/publico/cadastro-treinador/cep").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("cep", "85807-677"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codigo").value("NAO_ENCONTRADO"));
     }
 
     @Test

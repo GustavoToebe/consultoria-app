@@ -22,7 +22,8 @@ import { comFatoresDaBiblioteca } from './listaDeCompras';
 
 /** O que a prévia lê do `editor.estado` do `usePlanoEditor` (`plano`, `titulo`, `inicio`, `fim` e `conteudo`). */
 export interface PlanoNoEditor<C> {
-  plano: { id: string; versaoPublicada: number };
+  /** `alunoId`: o aluno dono do plano (nulo ou ausente no modelo); a prévia o usa para ler a escolha de placas dele. */
+  plano: { id: string; versaoPublicada: number; alunoId?: string | null };
   titulo: string;
   /** Como está na caixa de data da tela (`dd/mm/aaaa`); vazio ou inválido = sem data. */
   inicio: string;

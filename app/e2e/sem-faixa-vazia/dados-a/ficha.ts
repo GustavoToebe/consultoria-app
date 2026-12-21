@@ -1,6 +1,6 @@
 import type { AvaliacaoFisica } from '../../../src/api/avaliacaoFisicaTipos';
 import type { CobrancaResponse, ContratacaoResponse } from '../../../src/api/financeiroTipos';
-import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, Lesao, PastaResumo, PlanoResumo, RegistroPeso } from '../../../src/api/tipos';
+import type { AlunoDetalhe, Atualizacao, DiaDeTreino, EvolucaoRespostas, ItemDeAtividade, Lesao, MarcacoesDaDieta, PastaResumo, PlanoResumo, RegistroPeso } from '../../../src/api/tipos';
 import { SESSOES_COM_DIAS } from '../../aluno';
 import { ALUNO, erroApi, type RespostasApi } from '../../api-falsa';
 import { BIBLIOTECA } from '../../editor-inspetor.dados';
@@ -111,6 +111,15 @@ const COBRANCA: CobrancaResponse = {
   pagoEm: null, forma: null,
 };
 
+/** Marcação por refeição em 4 dos 7 dias (o café da manhã e o jantar ficam sem marcar em alguns), para o cartão "Adesão da dieta". */
+const REFEICOES_MARCADAS = [{ uid: 'r1', nome: 'Café da manhã', itens: 3 }, { uid: 'r2', nome: 'Almoço', itens: 4 }, { uid: 'r3', nome: 'Jantar', itens: 3 }];
+const marcadas = (uids: string[]) => uids.map((refeicaoUid) => ({ refeicaoUid, kcal: 450, proteina: 30, carboidrato: 45, gordura: 15 }));
+export const MARCACOES_DA_DIETA: MarcacoesDaDieta = {
+  ativa: true,
+  dias: ([['2026-10-14', ['r2', 'r3']], ['2026-10-16', ['r1', 'r2']], ['2026-10-17', ['r1', 'r2', 'r3']], ['2026-10-19', ['r1', 'r2']]] as [string, string[]][])
+    .map(([data, uids]) => ({ data, refeicoesMarcadas: marcadas(uids), refeicoes: REFEICOES_MARCADAS })),
+};
+
 /** Monta as rotas na hora (o estado do financeiro falso é mutável: cada página recebe o seu). */
 export function apiDaFicha(): RespostasApi {
   return {
@@ -132,6 +141,7 @@ export function apiDaFicha(): RespostasApi {
     [`GET /alunos/${ID}/execucoes`]: { corpo: DIAS },
     [`GET /alunos/${ID}/mobilidade/registros`]: { corpo: [] },
     [`GET /alunos/${ID}/agua`]: { corpo: ['2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18'].map((data, i) => ({ data, aguaMl: 1500 + i * 300 })) },
+    [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: MARCACOES_DA_DIETA },
     [`GET /alunos/${ID}/sessoes-concluidas`]: {
       corpo: {
         totalConcluidos: 11,

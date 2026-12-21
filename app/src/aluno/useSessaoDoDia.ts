@@ -15,8 +15,10 @@ import { hojeIso } from '../dominio/formatos';
 import { rascunhoDaSerie, type MudancaDoRascunho, type ReferenciaDaSerie } from '../dominio/rascunhoDaSerie';
 import { recordesDoExercicio, seriesComRecorde, type Recorde } from '../dominio/recordesPessoais';
 import { podeRegistrarEm } from '../dominio/semana';
+import { datasFuturasComRegistro } from '../dominio/moverTreinoParaHoje';
 import { ultimaVez } from '../dominio/seriesAnteriores';
 import { useAluno } from '../offline/AlunoProvider';
+import type { SituacaoDaData } from '../dominio/datasDaDivisao';
 import { useSessao } from '../sessao/SessaoProvider';
 import { descansoAoMarcar } from './descansoDoGrupo';
 import type { DadosSerie } from './ExercicioAluno';
@@ -91,18 +93,42 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
   /** A divisão tem alguma série feita nesta data (o ✓ do chip em "Outras datas"). */
   const treinouEm = (d: string) =>
     !!sessao && !!treino && aluno.registros.some((r) => r.data === d && r.sessaoUid === sessao.uid && r.planoVersaoId === treino.versaoId && r.concluida);
+  /** Datas desta divisão (neste plano) com série marcada: o "Outras datas" abre qualquer uma para continuar ou editar. */
+  const datasComRegistro = [...new Set(
+    !sessao || !treino ? [] : aluno.registros.filter((r) => r.sessaoUid === sessao.uid && r.planoVersaoId === treino.versaoId && r.concluida).map((r) => r.data),
+  )];
+  /** Concluída por inteiro = `TUDO`; "Fiz em parte" ou só com série marcada = `PARTE` (mesmo critério do selo da lista). */
+  const situacaoEm = (d: string): SituacaoDaData => {
+    if (!sessao || !treino) return null;
+    const c = aluno.sessaoConcluidaDe(treino.versaoId, sessao.uid, d);
+    if (c?.concluida) return c.resultado === 'PARCIAL' ? 'PARTE' : 'TUDO';
+    return treinouEm(d) ? 'PARTE' : null;
+  };
 
   /** Última carga de trabalho antes desta data: a mais recente entre o servidor e o que ficou no aparelho. */
-  const ultimaCarga = (exercicioId: string | null): UltimaCarga | null => {
-    if (!exercicioId) return null;
-    const doServidor = aluno.pacote?.pacote.ultimasCargas[exercicioId] ?? null;
+  const ultimaCarga = (alvo: string | null | { uid: string; exercicioId: string | null }): UltimaCarga | null => {
+    const exercicioId = alvo != null && typeof alvo === 'object' ? alvo.exercicioId : alvo;
+    const uidLivre = alvo != null && typeof alvo === 'object' && alvo.exercicioId == null ? alvo.uid : null;
+    if (!exercicioId && !uidLivre) return null;
+    const doServidor = (exercicioId ? aluno.pacote?.pacote.ultimasCargas[exercicioId] : aluno.pacote?.pacote.ultimasCargasLivres?.[uidLivre ?? '']) ?? null;
     let ultima: UltimaCarga | null = doServidor && doServidor.data < data ? doServidor : null;
     for (const r of aluno.registros) {
-      if (r.exercicioId === exercicioId && r.trabalho && r.carga != null && r.data < data) {
+      if ((exercicioId ? r.exercicioId === exercicioId : r.exercicioUid === uidLivre) && r.trabalho && r.carga != null && r.data < data) {
         ultima = melhorUltimaCarga(ultima, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null });
       }
     }
     return ultima;
+  };
+
+  /** Melhor serie de trabalho concluida hoje neste exercicio (maior carga; empate, mais repeticoes). */
+  const cargaFeitaHoje = (e: ExercicioPlano): UltimaCarga | null => {
+    let melhor: UltimaCarga | null = null;
+    for (const r of aluno.registros) {
+      if (r.exercicioUid === e.uid && r.data === data && r.trabalho && r.concluida && r.carga != null) {
+        melhor = melhorUltimaCarga(melhor, { carga: r.carga, repeticoes: r.repeticoes, data: r.data, placas: r.placas ?? null, pesoDaPlacaKg: r.pesoDaPlacaKg ?? null });
+      }
+    }
+    return melhor;
   };
 
   // Recordes pessoais (Engajamento 0.2): só com "Concluir treino" ligado e a lista no pacote (que a API só manda ligada).
@@ -195,7 +221,13 @@ export function useSessaoDoDia(uid: string | undefined, dataDaRota: string | und
     cargaDoDia,
     placasDoCartao,
     treinouEm,
+    datasComRegistro,
+    /** Datas futuras desta divisão com série marcada (registro antigo, não conclui): o aviso "Mover para hoje". */
+    datasFuturas: !sessao || !treino ? [] : datasFuturasComRegistro(aluno.registros, treino.versaoId, sessao.uid, hoje),
+    moverParaHoje: (dataFutura: string) => (treino && sessao ? aluno.moverTreinoParaHoje({ planoVersaoId: treino.versaoId, sessaoUid: sessao.uid, data: dataFutura }) : Promise.resolve({ ok: false as const, motivo: 'Treino não carregado.' })),
+    situacaoEm,
     ultimaCarga,
+    cargaFeitaHoje,
     registrar,
     recordesDe,
     recordesNoDia,

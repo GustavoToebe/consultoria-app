@@ -50,10 +50,13 @@ for (const largura of [390, 1280]) {
     await expect(peso1).toHaveValue('');
     await expect(peso1).toHaveAttribute('placeholder', '100');
 
-    // ✓ com o peso vazio grava a sugestão (pedido de 25/11); só essa série ganha o selo "Feita".
+    // ✓ com o peso vazio grava a sugestão (pedido de 25/11); só essa série fica feita, numa linha com o ✓ verde (a sanfona
+    // de 15/12 tirou o selo "Feita" da linha fechada).
     await page.getByRole('textbox', { name: 'Repetições da série 1', exact: true }).fill('5');
     await fazerSerie(page, 1);
-    await expect(page.getByText('Feita', { exact: true })).toHaveCount(1);
+    await expect(page.getByRole('checkbox', { name: /^Marcar série \d como feita/, checked: true })).toHaveCount(1);
+    await expect(page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ })).toBeChecked();
+    await expect(page.getByText('Feita', { exact: true })).toHaveCount(0);
     await expect(page.getByText('100 kg × 5', { exact: true })).toBeVisible();
     // O Back off parte da WS registrada (90%).
     await expect(page.getByRole('textbox', { name: 'Carga da série 2, em quilos', exact: true })).toHaveAttribute('placeholder', '90');

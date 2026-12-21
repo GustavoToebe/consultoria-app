@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Formato único de telefone, CPF, CEP e UF do cadastro. {@code cpf}, {@code cep}, {@code uf} e {@code UFS} são cópia do
+ * Formato único de telefone, CPF, CNPJ, CEP e UF do cadastro. {@code cpf}, {@code cnpj}, {@code cep}, {@code uf} e {@code UFS} são cópia do
  * {@code web/Formatos} da Central ({@code central-api-back/src/main/java/br/com/central/api/web/Formatos.java}, mesmas
  * regras do Servirea); o {@code telefone} é o do Servirea. Cada método aceita o valor com ou sem pontuação (tudo que não
  * é dígito é descartado antes de conferir), devolve {@code null} para vazio e grava sempre no mesmo formato
@@ -33,6 +33,49 @@ public final class Formatos {
             throw new BadRequestException("CPF inválido.");
         }
         return d.substring(0, 3) + "." + d.substring(3, 6) + "." + d.substring(6, 9) + "-" + d.substring(9);
+    }
+
+    /**
+     * CNPJ numérico ou alfanumérico (Receita Federal, desde julho de 2026): as 12 primeiras posições aceitam 0-9 e A-Z, os dois
+     * dígitos verificadores são numéricos e cada caractere vale o código ASCII menos 48. Cópia do {@code cnpj} da Central.
+     */
+    public static String cnpj(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String c = valor.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-Z]", "");
+        if (c.length() != 14 || !c.matches("[0-9A-Z]{12}[0-9]{2}") || todosIguais(c) || !dvCnpjConfere(c)) {
+            throw new BadRequestException("CNPJ inválido.");
+        }
+        return c.substring(0, 2) + "." + c.substring(2, 5) + "." + c.substring(5, 8) + "/" + c.substring(8, 12) + "-" + c.substring(12);
+    }
+
+    /**
+     * Documento do cadastro conforme o tipo ({@code PF} = CPF, {@code PJ} = CNPJ), só com letras e dígitos, em maiúsculas: a forma que
+     * a Central recebe no contrato 6.8. Vazio vira {@code null}; documento do outro tipo ou inválido, mensagem fixa (sem o valor).
+     */
+    public static String documento(String tipoPessoa, String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        String c = valor.toUpperCase(Locale.ROOT).replaceAll("[^0-9A-Z]", "");
+        if ("PF".equals(tipoPessoa)) {
+            if (c.length() == 14) {
+                throw new BadRequestException("Para pessoa física, informe o CPF.");
+            }
+            if (!c.matches("\\d{11}")) {
+                throw new BadRequestException("CPF inválido.");
+            }
+            cpf(c);
+        } else if ("PJ".equals(tipoPessoa)) {
+            if (c.length() == 11) {
+                throw new BadRequestException("Para pessoa jurídica, informe o CNPJ.");
+            }
+            cnpj(c);
+        } else {
+            throw new BadRequestException("Escolha pessoa física ou jurídica.");
+        }
+        return c;
     }
 
     public static String cep(String valor) {
@@ -104,6 +147,21 @@ public final class Formatos {
 
     private static boolean dvCpfConfere(String d) {
         return dvCpf(d, 9) == d.charAt(9) - '0' && dvCpf(d, 10) == d.charAt(10) - '0';
+    }
+
+    private static boolean dvCnpjConfere(String c) {
+        return dvCnpj(c, 12) == c.charAt(12) - '0' && dvCnpj(c, 13) == c.charAt(13) - '0';
+    }
+
+    private static int dvCnpj(String c, int tamanho) {
+        int soma = 0;
+        int peso = tamanho - 7;
+        for (int i = 0; i < tamanho; i++) {
+            soma += (c.charAt(i) - '0') * peso;
+            peso = peso == 2 ? 9 : peso - 1;
+        }
+        int resto = soma % 11;
+        return resto < 2 ? 0 : 11 - resto;
     }
 
     private static int dvCpf(String d, int tamanho) {

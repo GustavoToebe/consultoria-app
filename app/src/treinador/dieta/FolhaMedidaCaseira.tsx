@@ -1,35 +1,44 @@
-import { BookOpen, Eye, Scale } from 'lucide-react-native';
-import { useState } from 'react';
-import { Platform, Pressable, type PressableProps, StyleSheet, View } from 'react-native';
+import { Eye, Scale } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta } from '../../api/tipos';
 import { numeroParaTela, SEM_DADO } from '../../dominio/formatos';
-import { comMedidaCaseira, medidasDoAlimento, pesoDaMedidaDoItem, semMedidaCaseira, textoDaQuantidade, unidadeDaMedida } from '../../dominio/medidaCaseira';
+import {
+  comMedidaCaseira, contaDaMedida, faltaDaMedida, medidaCadastrada, MEDIDAS_POR_ALIMENTO_MAXIMO, medidasDoAlimento, nomeDaMedidaNoItem,
+  pesoDaMedidaDoItem, semMedidaCaseira, temMedidaComONome, textoDaMedida, textoDaQuantidade, unidadeDaMedida,
+} from '../../dominio/medidaCaseira';
+import { useSessao } from '../../sessao/SessaoProvider';
 import { useTema } from '../../tema/TemaProvider';
-import { ALVO_TOQUE, espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
+import { espaco, fontes, LARGURA_FOLHA_LARGA, RAIO } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
-import { CampoNumerico } from '../../ui/Campos';
+import { CaixaSelecao } from '../../ui/CaixaSelecao';
 import { Escolha } from '../../ui/Escolha';
+import { MensagemErro } from '../../ui/Estados';
+import { textoDoErro } from '../../ui/erros';
 import { Folha } from '../../ui/Folha';
 import { ListaComIcones } from '../../ui/ListaComIcones';
 import { Texto } from '../../ui/Texto';
 import { CampoDoNomeDaMedida } from '../biblioteca/CampoDoNomeDaMedida';
-
-const OUTRA = '__outra__';
-/** A lista de alimentos da Biblioteca (não há endereço para um alimento só; `AbaAlimentos` não lê id). */
-const ALIMENTOS_DA_BIBLIOTECA = '/treinador/biblioteca?aba=alimentos';
+import { CampoDaMedida, QuantasMedidas } from './CamposDaMedida';
+import { salvarMedidaNoAlimento } from './salvarMedidaNoAlimento';
 
 const EXPLICACAO = [
   { icone: Eye, texto: 'O aluno vê a medida e o peso, ex.: 4 colheres de sopa (100 g)' },
   { icone: Scale, texto: 'Valores e lista de compras usam o peso' },
-  { icone: BookOpen, texto: 'Para reaproveitar em outras dietas, cadastre a medida no alimento, na Biblioteca' },
 ];
 
+/** Os três campos numa linha a partir desta largura da grade; abaixo (celular), um embaixo do outro. */
+const GRADE_EM_LINHA = 560;
+
 /**
- * Medida caseira do alimento (D4, lote 3A; arrumação de 14/12): escolher uma das medidas da Biblioteca ou digitar outra só
- * nesta linha (nome e peso de uma medida), e quantas. A quantidade do item vira o peso real (quantas × peso, em g ou ml), que
- * é o que conta nos valores e na lista de compras; o resultado ("O aluno vê: …") acompanha ao vivo. Rascunho local: só
- * "Usar medida" grava; "Tirar medida" (à esquerda do rodapé) tira a que está no item.
+ * Medida caseira do alimento (D4, lote 3A; arrumação de 14/12; campos e "Salvar no alimento" em 19/12). As medidas do
+ * alimento (Biblioteca ou TACO) viram chips que preenchem nome e peso; os três campos (nome, peso de 1 medida e quantas,
+ * com `[−]`/`[+]` de meia em meia) ficam sempre à mostra. A quantidade do item vira o peso real (quantas × peso, em g ou
+ * ml), que conta nos valores e na lista de compras; a prévia ("O aluno vê: …") e a conta acompanham ao vivo. Medida nova
+ * pode ir para o alimento ("Salvar esta medida no alimento", com `BIBLIOTECA_ALTERAR`): o item só é gravado e a janela só
+ * fecha depois de o alimento salvar; falhou, o erro fica na janela com o rascunho. Rascunho local: só "Usar medida" grava;
+ * "Tirar medida" (à esquerda do rodapé) tira a que está no item.
  */
 export function FolhaMedidaCaseira({ item, alimento, biblioteca = [], aoSalvar, aoFechar }: {
   item: ItemDieta;
@@ -40,101 +49,132 @@ export function FolhaMedidaCaseira({ item, alimento, biblioteca = [], aoSalvar, 
   aoFechar: () => void;
 }) {
   const { cores } = useTema();
-  const daBiblioteca = medidasDoAlimento(alimento);
+  const { pode } = useSessao();
+  const cadastradas = medidasDoAlimento(alimento);
   const atual = item.medidaCaseira ?? null;
-  const naLista = daBiblioteca.find((m) => m.nome === atual);
-  const [escolhida, setEscolhida] = useState<string>(naLista?.nome ?? (atual ? OUTRA : daBiblioteca[0]?.nome ?? OUTRA));
-  const [nome, setNome] = useState(naLista ? '' : atual ?? '');
-  const [peso, setPeso] = useState<number | null>(naLista ? null : pesoDaMedidaDoItem(item));
+  const inicial = atual ? null : cadastradas.find((m) => m.padrao) ?? cadastradas[0] ?? null;
+  const [nome, setNome] = useState(atual ?? (inicial ? nomeDaMedidaNoItem(inicial) : ''));
+  const [peso, setPeso] = useState<number | null>(() => {
+    const doItem = pesoDaMedidaDoItem(item);
+    if (doItem === null) return inicial?.quantidade ?? null;
+    // O total do item é gravado em 1 casa: a medida cadastrada com o mesmo nome e peso quase igual é a mesma (45,55 × 3).
+    const doAlimento = cadastradas.find((m) => nomeDaMedidaNoItem(m) === atual);
+    if (doAlimento && Math.abs(doItem - doAlimento.quantidade) * (item.medidaCaseiraQtd ?? 1) < 0.05) return doAlimento.quantidade;
+    return Math.round(doItem * 100) / 100;
+  });
   const [quantas, setQuantas] = useState<number | null>(item.medidaCaseiraQtd ?? 1);
-  const outra = escolhida === OUTRA;
-  const medida = outra ? (nome.trim() && peso && peso > 0 ? { nome, quantidade: peso } : null) : daBiblioteca.find((m) => m.nome === escolhida) ?? null;
-  const erroDeQuantas = quantas !== null && quantas <= 0 ? 'Use um número maior que zero.' : null;
-  const resultado = medida && quantas && quantas > 0 ? comMedidaCaseira(item, medida, quantas, alimento) : null;
-  const motivo = !medida ? (outra ? 'Informe o nome e o peso de uma medida.' : 'Escolha a medida.') : !resultado ? 'Informe quantas medidas.' : undefined;
+  // A caixa "Salvar no alimento": `null` = o padrão (marcada quando a medida é nova).
+  const [salvarEscolhido, setSalvarEscolhido] = useState<boolean | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const emEnvio = useRef(false);
+  const [erro, setErro] = useState<unknown>(null);
+  const [larguraDaGrade, setLarguraDaGrade] = useState(0);
+
+  const escolhida = medidaCadastrada(cadastradas, nome, peso);
+  const falta = faltaDaMedida(nome, peso, quantas);
+  // A cadastrada vai inteira (com a `descricao` da porção); a digitada, só nome e peso.
+  const medida = falta ? null : escolhida ?? { nome: nome.replace(/\s+/g, ' ').trim(), quantidade: peso! };
+  const resultado = medida ? comMedidaCaseira(item, medida, quantas!, alimento) : null;
   const unidade = unidadeDaMedida(item, alimento);
-  const usar = () => {
-    if (!resultado) return;
+
+  // Nome até 40 (o teto do servidor; um nome antigo e longo do item fica só nele).
+  const nova = !!nome.trim() && nome.trim().length <= 40 && !temMedidaComONome(cadastradas, nome);
+  // Só alimento com id e base em g/ml (as medidas são um peso), abaixo do teto de medidas e com permissão de alterar a biblioteca.
+  const podeSalvar = !!alimento?.id && (alimento.baseUnidade === 'g' || alimento.baseUnidade === 'ml')
+    && cadastradas.length < MEDIDAS_POR_ALIMENTO_MAXIMO && pode('BIBLIOTECA_ALTERAR');
+  const salvarNoAlimento = podeSalvar && nova && (salvarEscolhido ?? true);
+
+  const escolherCadastrada = (nomeEscolhido: string | null) => {
+    const m = cadastradas.find((c) => nomeDaMedidaNoItem(c) === nomeEscolhido);
+    if (!m) return;
+    setNome(nomeDaMedidaNoItem(m));
+    setPeso(m.quantidade);
+    setErro(null);
+  };
+  const usar = async () => {
+    if (!resultado || emEnvio.current) return;
+    if (salvarNoAlimento && alimento && peso !== null) {
+      emEnvio.current = true;
+      setEnviando(true);
+      setErro(null);
+      try {
+        await salvarMedidaNoAlimento(alimento, nome, peso);
+      } catch (e) {
+        setErro(e);
+        return;
+      } finally {
+        emEnvio.current = false;
+        setEnviando(false);
+      }
+    }
     aoSalvar(resultado);
     aoFechar();
   };
-  const campoDeQuantas = <CampoNumerico rotulo="Quantas medidas" valor={quantas} aoMudar={setQuantas} erro={erroDeQuantas} />;
+  const fechar = enviando ? () => undefined : aoFechar;
+  const emLinha = larguraDaGrade >= GRADE_EM_LINHA;
+
   return (
-    <Folha visivel titulo="Medida caseira" aoFechar={aoFechar} largura={LARGURA_FOLHA_LARGA}
-      statusDoRodape={atual ? <Botao rotulo="Tirar medida" tipo="fantasma" aoTocar={() => { aoSalvar(semMedidaCaseira(item)); aoFechar(); }} /> : undefined}
+    <Folha visivel titulo="Medida caseira" aoFechar={fechar} largura={LARGURA_FOLHA_LARGA}
+      statusDoRodape={atual ? <Botao rotulo="Tirar medida" tipo="fantasma" desabilitado={enviando} aoTocar={() => { aoSalvar(semMedidaCaseira(item)); aoFechar(); }} /> : undefined}
       rodape={<>
-        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} />
-        <Botao rotulo="Usar medida" aoTocar={usar} desabilitado={!resultado} motivo={motivo} />
+        <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoFechar} desabilitado={enviando} />
+        <Botao rotulo="Usar medida" aoTocar={() => void usar()} desabilitado={!resultado} carregando={enviando} motivo={falta ?? undefined} />
       </>}>
       <View style={estilos.corpo}>
         <ListaComIcones itens={EXPLICACAO} />
-        <View style={estilos.medidas}>
-          <Escolha chips rotulo="Medida" valor={escolhida} aoMudar={setEscolhida}
-            opcoes={[...daBiblioteca.map((m) => ({ valor: m.nome, rotulo: `${m.nome} (${numeroParaTela(m.quantidade)} ${unidade})` })), { valor: OUTRA, rotulo: 'Outra medida' }]} />
-          {daBiblioteca.length === 0 && alimento ? (
-            <View style={estilos.dica}>
-              <Texto variante="pequeno" cor="suave">Este alimento não tem medidas na Biblioteca.</Texto>
-              {Platform.OS === 'web' ? <LinkDaBiblioteca nome={alimento.nome} /> : null}
-            </View>
-          ) : null}
+        {cadastradas.length ? (
+          <Escolha<string | null> chips rotulo="Medidas do alimento" valor={escolhida ? nomeDaMedidaNoItem(escolhida) : null} aoMudar={escolherCadastrada}
+            opcoes={cadastradas.map((m) => ({ valor: nomeDaMedidaNoItem(m), rotulo: `${m.descricao ?? textoDaMedida(m.nome, 1)} · ${numeroParaTela(m.quantidade)} ${unidade}` }))} />
+        ) : alimento ? (
+          <Texto variante="pequeno" cor="suave">Este alimento ainda não tem medidas cadastradas.</Texto>
+        ) : null}
+        {/* Os três no mesmo feitio (rótulo em cima, caixa de 44): numa linha na folha larga, empilhados no celular. */}
+        <View testID="campos-da-medida" style={[estilos.grade, emLinha && estilos.gradeEmLinha]}
+          onLayout={(e) => setLarguraDaGrade(Math.round(e.nativeEvent.layout.width))}>
+          <View style={emLinha ? estilos.nome : null}>
+            <CampoDoNomeDaMedida rotulo="Nome da medida" rotuloEmCima valor={nome} aoMudar={(n) => { setNome(n); setErro(null); }} alimentos={biblioteca} />
+          </View>
+          <View style={emLinha ? estilos.numero : null}>
+            <CampoDaMedida rotulo="Peso de 1 medida" rotuloAcessivel={`Peso de 1 medida (${unidade})`} sufixo={unidade} valor={peso}
+              aoMudar={(p) => { setPeso(p); setErro(null); }} />
+          </View>
+          <View style={emLinha ? estilos.quantas : null}>
+            <QuantasMedidas valor={quantas} aoMudar={setQuantas} />
+          </View>
         </View>
-        {/* Grade: nome (metade), peso de 1 medida (1/4) e quantas (1/4); com a medida da Biblioteca, só quantas. */}
-        <View style={estilos.grade}>
-          {outra ? (
-            <>
-              <View style={estilos.metade}>
-                <CampoDoNomeDaMedida rotulo="Nome da medida" valor={nome} aoMudar={setNome} alimentos={biblioteca} />
-              </View>
-              <View style={estilos.quarto}>
-                <CampoNumerico rotulo={`Peso de 1 medida (${unidade})`} valor={peso} aoMudar={setPeso} />
-              </View>
-            </>
-          ) : null}
-          <View style={estilos.quarto}>{campoDeQuantas}</View>
-        </View>
-        <View testID="resultado-da-medida" accessibilityLiveRegion="polite" aria-live="polite"
-          style={[estilos.resultado, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
+        <View style={[estilos.resultado, { backgroundColor: cores.superficie2, borderColor: cores.borda }]}>
           <Eye size={18} color={cores.textoSuave} strokeWidth={2} aria-hidden />
-          <Texto style={estilos.textoDoResultado}>
-            {'O aluno vê: '}
-            <Texto numerico style={estilos.valorDoResultado}>{resultado ? textoDaQuantidade(resultado) : SEM_DADO}</Texto>
-          </Texto>
+          <View style={estilos.textosDoResultado}>
+            <Texto testID="resultado-da-medida" accessibilityLiveRegion="polite" aria-live="polite">
+              {'O aluno vê: '}
+              <Texto numerico style={estilos.valorDoResultado}>{resultado ? textoDaQuantidade(resultado) : SEM_DADO}</Texto>
+            </Texto>
+            {resultado && medida ? (
+              <Texto testID="conta-da-medida" variante="pequeno" numerico>{contaDaMedida(quantas!, medida.quantidade, resultado.quantidade!, unidade)}</Texto>
+            ) : null}
+          </View>
         </View>
+        {podeSalvar && nova ? (
+          <CaixaSelecao rotulo="Salvar esta medida no alimento (vale para outras dietas)" marcado={salvarNoAlimento} aoMudar={setSalvarEscolhido}
+            desabilitado={enviando} />
+        ) : null}
+        {erro ? (
+          <MensagemErro texto={`A medida não foi salva no alimento. ${textoDoErro(erro)} Tente de novo ou desmarque “Salvar esta medida no alimento” para usá-la só nesta dieta.`} />
+        ) : null}
       </View>
     </Folha>
   );
 }
 
-type PropsDeAncora = PressableProps & { href: string; hrefAttrs: { target: string; rel: string } };
-
-/** "Cadastrar": abre a Biblioteca › Alimentos em outra aba (só na web), sem sair da dieta que está sendo editada. */
-function LinkDaBiblioteca({ nome }: { nome: string }) {
-  const { cores } = useTema();
-  const props: PropsDeAncora = {
-    href: ALIMENTOS_DA_BIBLIOTECA,
-    hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' },
-    accessibilityRole: 'link',
-    accessibilityLabel: `Cadastrar medidas de ${nome} na Biblioteca (abre em outra aba)`,
-    style: estilos.link,
-  };
-  return (
-    <Pressable {...props}>
-      <Texto variante="pequeno" style={[estilos.textoDoLink, { color: cores.texto }]}>Cadastrar</Texto>
-    </Pressable>
-  );
-}
-
 const estilos = StyleSheet.create({
   corpo: { gap: espaco(3) },
-  medidas: { gap: espaco(1) },
-  dica: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1) },
-  link: { minHeight: ALVO_TOQUE, justifyContent: 'center' },
-  textoDoLink: { fontFamily: fontes.semi, textDecorationLine: 'underline' },
-  // Pela base: o nome (lista com o rótulo dentro) e os números (rótulo em cima) terminam na mesma linha.
-  grade: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: espaco(1.5) },
-  metade: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: 220 },
-  quarto: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 150, maxWidth: 220 },
+  grade: { gap: espaco(2) },
+  // Rótulos em cima: as caixas começam na mesma altura.
+  gradeEmLinha: { flexDirection: 'row', alignItems: 'flex-start', gap: espaco(1.5) },
+  nome: { flexGrow: 2, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  numero: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
+  quantas: { flexGrow: 1.2, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   resultado: { flexDirection: 'row', alignItems: 'center', gap: espaco(1.5), padding: espaco(2), borderWidth: 1, borderRadius: RAIO },
-  textoDoResultado: { flex: 1, minWidth: 0 },
+  textosDoResultado: { flex: 1, minWidth: 0, gap: espaco(0.5) },
   valorDoResultado: { fontFamily: fontes.semi },
 });

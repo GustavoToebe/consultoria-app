@@ -45,8 +45,10 @@ import { DetalheMeuPerfil } from './DetalheMeuPerfil';
 import { DetalheMeusDados } from './DetalheMeusDados';
 import { FolhaCriarSenha } from './FolhaCriarSenha';
 import { FolhaTrocarSenha } from './FolhaTrocarSenha';
+import { InterruptorDeMarcarAlimentos } from './InterruptorDeMarcarAlimentos';
 import { LinhaDaSincronizacao } from './LinhaDaSincronizacao';
 import { LinhaExcluirConta } from './LinhaExcluirConta';
+import { PreferenciasDaAgua } from './PreferenciasDaAgua';
 import { BlocoDaConta, LinhaDaConta, SecaoDaConta } from './SecaoDaConta';
 
 type Detalhe = 'perfil' | 'dados' | 'senha' | 'aparencia';
@@ -93,10 +95,12 @@ export function TelaDaConta() {
 
   // O atalho da Comunidade abre o Meu perfil pelo endereço (sem estado copiado num efeito); fechar tira o parâmetro.
   const pedidoDoAtalho = secao === CHAVE_DO_MEU_PERFIL;
-  const detalhe: Detalhe | null = aberto ?? (pedidoDoAtalho && online ? 'perfil' : null);
+  // O cartão da água abre as preferências pelo endereço (`?secao=aparencia`, 18/12), sem precisar de internet.
+  const pedidoDaAparencia = secao === 'aparencia';
+  const detalhe: Detalhe | null = aberto ?? (pedidoDoAtalho && online ? 'perfil' : pedidoDaAparencia ? 'aparencia' : null);
   const fechar = () => {
     setAberto(null);
-    if (pedidoDoAtalho) router.setParams({ secao: undefined });
+    if (pedidoDoAtalho || pedidoDaAparencia) router.setParams({ secao: undefined });
   };
 
   const convite = situacaoDoConvite(online, indicacao.dados, indicacao.erro);
@@ -199,7 +203,7 @@ export function TelaDaConta() {
       {detalhe === 'senha' && criarSenha ? <FolhaCriarSenha aoFechar={fechar} aoCriar={recarregarSenha} /> : null}
       {detalhe === 'senha' && !criarSenha ? <FolhaTrocarSenha aoFechar={fechar} aoSemSenha={recarregarSenha} /> : null}
       <Folha visivel={detalhe === 'aparencia'} lateral detalhe titulo="Aparência e preferências" aoFechar={fechar} acaoNoTopo={<RestaurarPreferencias />}>
-        <PreferenciasDoApp comTitulo={false} extras={<><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
+        <PreferenciasDoApp comTitulo={false} extras={<><PreferenciasDaAgua /><InterruptorDeMarcarAlimentos /><InterruptorDeLembretesDeCompromisso /><InterruptorDeAvisoNoCelular /><InterruptorDeWhatsApp /></>} />
       </Folha>
     </View>
   );

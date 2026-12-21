@@ -9,7 +9,7 @@ import { lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO
 import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, tecnicaVazia, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
 import { podeRestPauseNaUltima } from '../../dominio/exemplosDePrescricao';
-import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica, papelDe, tecnicaDescritiva } from '../../dominio/metodologia';
+import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica, papelDe } from '../../dominio/metodologia';
 import { blocoSemDescanso } from '../../dominio/pontosParaRevisar';
 import { escalar } from '../../dominio/preferencias';
 import { ROTULO_DA_OBSERVACAO_DA_SERIE } from '../../dominio/resumoDaSerie';
@@ -80,7 +80,7 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
   const explicacao = explicacaoDoTipo(config, s.tipo);
   const opcoesTecnica = opcoesDeTecnica(config, s.tecnica?.tipo);
   const nomeTecnica = s.tecnica ? opcoesTecnica.find((o) => o.valor === s.tecnica?.tipo)?.rotulo ?? null : null;
-  const textoTecnica = s.tecnica ? (explicacaoDaTecnica(config, s.tecnica.tipo) || (tecnicaDescritiva(s.tecnica.tipo) ? explicacaoDoCatalogo(s.tecnica.tipo) : null)) : null;
+  const textoTecnica = s.tecnica ? (explicacaoDaTecnica(config, s.tecnica.tipo) || explicacaoDoCatalogo(s.tecnica.tipo)) : null;
   const foraDaTecnica = opcoesTecnica.find((o) => o.valor === (s.tecnica?.tipo ?? 'NENHUMA'))?.detalhe;
   const infoTipo = useInfo(explicacao ? { rotulo: `O que é o tipo ${nomeTipo}?`, texto: explicacao } : null);
   const infoTecnica = useInfo(!semTecnica && textoTecnica && nomeTecnica ? { rotulo: `O que é ${nomeTecnica}?`, texto: textoTecnica } : null);

@@ -2,7 +2,7 @@ import { criarReceita, salvarPlanoComoReceita } from '../../api/rotas';
 import type { Alimento, ConteudoDieta, ErgogenicoDaBiblioteca, Refeicao, SuplementoDaBiblioteca } from '../../api/tipos';
 import { trazerDietaDePdf } from '../../dominio/dietaDePdf';
 import { textoDoResumoDaDieta, trazerDietaDeTexto } from '../../dominio/importarDietaDeTexto';
-import { aplicarReceitaDeDieta, novoItem, normalizarDieta, trocarAlimentoNasRefeicoes } from '../../dominio/dieta';
+import { aplicarReceitaDeDieta, novoItem, normalizarDieta } from '../../dominio/dieta';
 import { substituir } from '../../dominio/editorTreino';
 import { linhaDeErgogenico } from '../../dominio/ergogenicos';
 import { SEM_DADO } from '../../dominio/formatos';
@@ -18,6 +18,7 @@ import { OpcaoDeModelo } from '../plano/OpcaoDeModelo';
 import { FolhaColarDieta } from './FolhaColarDieta';
 import { FolhaDietaDePdf } from './FolhaDietaDePdf';
 import { FolhaAlimentos } from './FolhaAlimentos';
+import { trocarAlimentoNasRefeicoesMantendo } from '../../dominio/trocaPorEquivalencia';
 import { FolhaErgogenicos } from './FolhaErgogenicos';
 import { FolhaListaDeCompras } from './FolhaListaDeCompras';
 import { FolhaSuplementos } from './FolhaSuplementos';
@@ -108,7 +109,7 @@ export function FolhasDaDieta(p: Props) {
       }} />;
     case 'alimento':
       return (
-        <FolhaAlimentos
+        <FolhaAlimentos criarNaMontagem
           alimentos={p.alimentos}
           aoFechar={fechar}
           aoEscolher={(alimento) => {
@@ -128,18 +129,17 @@ export function FolhasDaDieta(p: Props) {
       const atual = r?.opcoes.flatMap((o) => o.itens).find((i) => i.uid === folha.uid);
       if (!r || !atual) return null;
       return (
-        <FolhaAlimentos
+        <FolhaAlimentos criarNaMontagem
           titulo="Trocar alimento"
-          explicacao={`No lugar de “${atual.nome}”. A posição, a quantidade e a unidade ficam; os valores são recalculados.`}
           alimentos={p.alimentos}
           atual={atual}
           vazio="Não há alimento na biblioteca para trocar. Cadastre-o na Biblioteca."
           aoFechar={fechar}
-          aoEscolher={(alimento) => {
+          aoEscolher={(alimento, manter = 'quantidade') => {
             fechar();
             // Pelo uid, na seção aberta (`naSecao`): vale também dentro de uma variação por dia.
             p.comDesfazer(`“${atual.nome}” trocado por “${alimento.nome}”.`,
-              (a) => p.naSecao(a, (lista) => trocarAlimentoNasRefeicoes(lista, folha.uid, alimento)), { refeicaoDaOpcao: r.uid });
+              (a) => p.naSecao(a, (lista) => trocarAlimentoNasRefeicoesMantendo(lista, folha.uid, alimento, manter)), { refeicaoDaOpcao: r.uid });
           }}
         />
       );

@@ -10,7 +10,7 @@ import { ALUNO_FINANCEIRO_ID, COBRANCA_ATRASADA, estadoDoResponsavel, estadoFina
 /**
  * Ficha do aluno › Dados (23/11, `docs/planos/ficha-do-aluno-dados.md`): duas colunas independentes (3:2) a partir da faixa
  * normal da `Tela` (24/11, `docs/planos/ficha-dados-colunas-independentes.md`: Identificação › Contato › Plano à
- * esquerda; Acompanhamento › Objetivo › Acesso › Anamnese à direita; o Histórico de lesões embaixo das duas, na largura
+ * esquerda; Acompanhamento › Objetivo › Acesso à direita; a Anamnese (15/12) e o Histórico de lesões embaixo das duas, na largura
  * delas; nas três colunas de 2560 e 3440, na pilha do meio, também no `tela-larga-ficha.spec.ts`; na edição sem o financeiro,
  * uma coluna só na largura da esquerda, com o Histórico) e, no celular, uma coluna na ordem Lesões ativas ›
  * Plano › Acesso › Anamnese › Histórico;
@@ -94,7 +94,7 @@ const rgb = (hex: string) => `rgb(${parseInt(hex.slice(1, 3), 16)}, ${parseInt(h
 // O Histórico de lesões fica abaixo das duas colunas, na largura delas somada (ficha: histórico embaixo, 24/11).
 // "Redes sociais" aparece sempre desde 01/12 ("Nenhuma rede informada" sem rede), logo abaixo do Contato.
 const ESQUERDA = ['Identificação', 'Contato e endereço', 'Redes sociais', 'Plano contratado'];
-const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app', 'Anamnese'];
+const DIREITA = ['Configuração do acompanhamento', 'Objetivo e observações', 'Acesso ao app'];
 const caixaDoCartao = async (page: Page, titulo: string) =>
   (await page.getByTestId('cartao').filter({ has: page.getByRole('heading', { name: titulo, exact: true }) }).first().boundingBox())!;
 const vaos = (caixas: { y: number; height: number }[]) => caixas.slice(1).map((c, i) => Math.round(c.y - (caixas[i].y + caixas[i].height)));
@@ -127,12 +127,17 @@ for (const largura of [1280, 1920]) {
       // Uma proporção para a página toda: 3 para 2.
       expect(esquerda[0].width / direita[0].width).toBeGreaterThan(1.45);
       expect(esquerda[0].width / direita[0].width).toBeLessThan(1.55);
-      // O Histórico embaixo das duas: 24 px abaixo da coluna mais alta, da borda esquerda da 1ª à direita da 2ª, e em tabela.
+      // A Anamnese (15/12) 24 px abaixo da coluna mais alta e o Histórico 24 px abaixo dela, os dois da borda esquerda da 1ª
+      // à direita da 2ª; o Histórico em tabela.
+      const anamnese = await caixaDoCartao(page, 'Anamnese');
       const historico = await caixaDoCartao(page, 'Histórico de lesões');
       const fundo = Math.max(...[esquerda.at(-1)!, direita.at(-1)!].map((c) => c.y + c.height));
-      expect(Math.abs(historico.y - fundo - 24)).toBeLessThanOrEqual(1);
-      expect(Math.abs(historico.x - esquerda[0].x)).toBeLessThanOrEqual(1);
-      expect(Math.abs(historico.x + historico.width - (direita[0].x + direita[0].width))).toBeLessThanOrEqual(1);
+      expect(Math.abs(anamnese.y - fundo - 24)).toBeLessThanOrEqual(1);
+      expect(Math.abs(historico.y - (anamnese.y + anamnese.height) - 24)).toBeLessThanOrEqual(1);
+      for (const c of [anamnese, historico]) {
+        expect(Math.abs(c.x - esquerda[0].x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(c.x + c.width - (direita[0].x + direita[0].width))).toBeLessThanOrEqual(1);
+      }
     }).toPass({ timeout: 10_000 });
     // (25/11: as duas colunas não têm mais teto de 1400; a borda direita acima já prova que o histórico segue a largura delas.)
     await expect(page.getByRole('table', { name: 'Lesões' })).toBeVisible();

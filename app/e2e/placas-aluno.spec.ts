@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Route } from '@playwright/test';
 
 import { AVISO_PRIMEIRA_VEZ_EM_PLACAS } from '../src/dominio/cargaEmPlacas';
+import { abrirSerie } from './aluno';
 import { rotasDePlacasETrocaLivre, type PedidoFalso } from './api-falsa';
 import {
   capturar, diaComExercicio, enviados, EXERCICIO_LEG, LEG, LISTA_DO_DIA, prepararAluno, semRolagemHorizontal, serieFeita, ultimoDaSerie,
@@ -36,8 +37,9 @@ for (const largura of [360, 390]) {
       await page.goto(EXERCICIO_LEG);
       await expect(page.getByRole('heading', { level: 1, name: 'Leg press' })).toBeVisible();
       await modo(page).getByRole('radio', { name: 'Placas' }).click();
-      // O aviso fica na tela (nunca alert) e não trava nada.
-      await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toBeVisible();
+      // O aviso agora mora dentro do cartão da carga de trabalho (menor, com o botão), nunca em alert, e não trava nada.
+      await expect(page.getByText(/placa sem peso informado: conta como 5 kg/)).toBeVisible();
+      await expect(page.getByText(AVISO_PRIMEIRA_VEZ_EM_PLACAS, { exact: true })).toHaveCount(0);
       await expect(placas(page, 1)).toBeVisible();
       await semRolagemHorizontal(page);
       await capturar(page, `depois-aluno-placas-aviso-${sufixo}`);
@@ -156,6 +158,8 @@ test('última vez em placas: "Última carga: 6 placas", a linha "Anterior" e o h
 
   await page.goto(EXERCICIO_LEG);
   await expect(page.getByLabel('Série 1 da última vez: 6 placas × 10', { exact: true })).toBeVisible();
+  // O "Último" fica no rodapé da série aberta: a 2 abre antes (sanfona, 15/12).
+  await abrirSerie(page, 2);
   await expect(page.getByLabel('Série 2 da última vez: 6 placas × 9', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Histórico de Leg press' }).click();
   const historico = page.getByRole('dialog', { name: 'Histórico' });

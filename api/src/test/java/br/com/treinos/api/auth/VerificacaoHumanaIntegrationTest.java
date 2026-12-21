@@ -245,10 +245,7 @@ class VerificacaoHumanaIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static Map<String, Object> cadastro(String email, String token) {
-        Map<String, Object> corpo = new LinkedHashMap<>();
-        corpo.put("nomeConsultoria", "Consultoria " + email);
-        corpo.put("nome", "Treinador Teste");
-        corpo.put("email", email);
+        Map<String, Object> corpo = ApiDeTeste.pedidoDeCadastro("Consultoria " + email, "Treinador Teste", email);
         if (token != null) {
             corpo.put("turnstileToken", token);
         }

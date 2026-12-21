@@ -6,8 +6,8 @@ import { MARCA, PERMISSOES_TREINADOR, sessao, simularApi, TREINADOR, erroApi } f
 /**
  * Hotfix de 14/12 (pedido do Gustavo): o alimento aberto no editor de dieta e a janela "Medida caseira". Só arrumação: no
  * cabeçalho, o nome com o "Trocar" ao lado; duas colunas no largo ("Quanto": quantidade com a medida na mesma linha e a
- * observação; "Substitutos": uma linha compacta por substituto), uma embaixo da outra no estreito; a janela com a lista de
- * regras, as medidas da Biblioteca, a grade dos campos e o resultado ao vivo. Contas e gravação, as de antes.
+ * observação; "Substitutos": uma linha compacta por substituto), uma embaixo da outra no estreito. A janela "Medida caseira"
+ * mudou em 19/12 e está em `medida-caseira-modal.spec.ts`. Contas e gravação, as de antes.
  * Só dados fictícios.
  */
 const PLANO_ID = 'p0000000-0000-4000-8000-0000000000c1';
@@ -81,18 +81,11 @@ for (const largura of [1920, 390]) {
     const quanto = await caixa(aberto.getByTestId('quanto-do-alimento'));
     const lista = await caixa(aberto.getByTestId('substitutos-do-editor'));
     const largo = largura >= 1920;
-    if (largo) {
-      // Lado a lado, alinhadas pelo topo, e juntas na largura do item (sem vão maior que o espaço entre elas).
-      expect(Math.abs(quanto.y - lista.y)).toBeLessThan(2);
-      expect(lista.x).toBeGreaterThan(quanto.x + quanto.width);
-      expect(lista.x - (quanto.x + quanto.width)).toBeLessThanOrEqual(32);
-      const colunas = await caixa(aberto.getByTestId('colunas-do-alimento'));
-      expect(Math.abs(lista.x + lista.width - (colunas.x + colunas.width))).toBeLessThan(2);
-    } else {
-      expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
-      expect(Math.abs(lista.x - quanto.x)).toBeLessThan(2);
-    }
-    await expect(aberto.getByText('Substitutos · 2', { exact: true })).toBeVisible();
+    // 18/12: lado a lado só quando os substitutos cabem numa linha por substituto (`substitutos-multiselect.spec.ts`); em 1920
+    // o item mede ~900 px e "Substitutos" fica embaixo de "Quanto", com a largura toda.
+    expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
+    expect(Math.abs(lista.x - quanto.x)).toBeLessThan(2);
+    await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
     // Some a linha "Alimento": o "Trocar" fica logo ao lado do nome, no cabeçalho.
     await expect(aberto.getByText('Alimento', { exact: true })).toHaveCount(0);
     const cabecalho = aberto.getByTestId('cabecalho-do-alimento');
@@ -109,13 +102,12 @@ for (const largura of [1920, 390]) {
       expect(Math.abs(medida.y + medida.height / 2 - (campo.y + campo.height / 2))).toBeLessThan(8);
     }
 
-    // Substitutos compactos: o campo logo depois do nome (sem vão), também com o nome longo, que quebra linha.
+    // Substitutos em colunas (18/12, `substitutos-multiselect.spec.ts`): o campo numa coluna fixa, nunca por cima do nome
+    // (ao lado, ou na linha de baixo no estreito), também com o nome longo, que quebra linha.
     for (const s of [FEIJAO.nome, NOME_LONGO]) {
       const nomeDoSubstituto = await caixa(aberto.getByText(s, { exact: true }));
       const quantidade = await caixa(aberto.getByRole('textbox', { name: `Quantidade de ${s} (g)` }));
-      const distancia = quantidade.x - (nomeDoSubstituto.x + nomeDoSubstituto.width);
-      expect(distancia).toBeGreaterThanOrEqual(0);
-      expect(distancia).toBeLessThanOrEqual(12);
+      expect(quantidade.x >= nomeDoSubstituto.x + nomeDoSubstituto.width || quantidade.y >= nomeDoSubstituto.y + nomeDoSubstituto.height).toBe(true);
       expect(quantidade.x + quantidade.width).toBeLessThanOrEqual(lista.x + lista.width);
     }
     const longo = await caixa(aberto.getByText(NOME_LONGO, { exact: true }));
@@ -144,19 +136,41 @@ test('trocar alimento pelo botão do cabeçalho', async ({ page }) => {
   expect(errosDaPagina).toEqual([]);
 });
 
+test('substituto antigo fica como está até o "Recalcular pelas calorias"; depois sai pelas calorias, com a kcal e o que sobra', async ({ page }) => {
+  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
+  const aberto = await abrirAlimento(page, ARROZ.nome);
+  const feijao = aberto.getByRole('textbox', { name: `Quantidade de ${FEIJAO.nome} (g)` });
+  await expect(feijao).toHaveValue('200');
+  // Sem a kcal gravada (substituto de antes), a linha não mostra kcal.
+  await expect(aberto.getByText(/ kcal · /)).toHaveCount(0);
+  // 150 g de arroz = 192 kcal; o feijão (76 kcal por 100 g) pede 252,6 g → 255 g.
+  const esperado = 255;
+  const recalcular = aberto.getByRole('button', { name: `Recalcular os substitutos de ${ARROZ.nome} pelas calorias` });
+  await recalcular.click();
+  await expect(feijao).toHaveValue(String(esperado).replace('.', ','));
+  // A kcal e o que sobra na coluna da kcal, uma embaixo da outra (18/12).
+  await expect(aberto.getByTestId('kcal-do-substituto').first().getByText(/^\d+ kcal$/)).toBeVisible();
+  await expect(aberto.getByTestId('kcal-do-substituto').first().getByText(/^(≈ mesmas calorias|diferença de [+−]\d+ kcal)$/)).toBeVisible();
+  await expect(recalcular).toHaveCount(0);
+  expect(naoTratadas).toEqual([]);
+  expect(errosDaPagina).toEqual([]);
+});
+
 test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula como antes', async ({ page }) => {
   const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
   const aberto = await abrirAlimento(page, ARROZ.nome);
   await aberto.getByRole('button', { name: `Adicionar substituto de ${ARROZ.nome}` }).click();
+  // A folha marca vários (18/12): marcar e "Adicionar 1 substituto".
   await page.getByRole('option', { name: new RegExp(`^${BATATA.nome},`) }).click();
-  await expect(aberto.getByText('Substitutos · 3', { exact: true })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Adicionar substituto' }).getByRole('button', { name: 'Adicionar 1 substituto' }).click();
+  await expect(aberto.getByText('Substitutos · 3 de 6', { exact: true })).toBeVisible();
   const batata = aberto.getByRole('textbox', { name: `Quantidade de ${BATATA.nome} (g)` });
   await batata.fill('300');
   await batata.blur();
   await expect(batata).toHaveValue('300');
   await aberto.getByRole('button', { name: `Tirar o substituto ${NOME_LONGO}` }).click();
   await expect(aberto.getByText(NOME_LONGO, { exact: true })).toHaveCount(0);
-  await expect(aberto.getByText('Substitutos · 2', { exact: true })).toBeVisible();
+  await expect(aberto.getByText('Substitutos · 2 de 6', { exact: true })).toBeVisible();
 
   // Quantidade 150 → 300: kcal e proteína da linha dobram (128 × 3 = 384; 2,5 × 3 = 7,5) e os substitutos acompanham.
   await aberto.getByRole('textbox', { name: 'Quantidade', exact: true }).fill('300');
@@ -168,81 +182,8 @@ test('substitutos: adicionar, editar e remover; mudar a quantidade recalcula com
   expect(errosDaPagina).toEqual([]);
 });
 
-test('janela da medida: cadastrada da Biblioteca, resultado ao vivo, usar e tirar', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
-  const aberto = await abrirAlimento(page, ARROZ.nome);
-  await aberto.getByRole('button', { name: `Usar medida caseira em ${ARROZ.nome}` }).click();
-  const janela = page.getByRole('dialog', { name: 'Medida caseira' });
-  await expect(janela.getByRole('listitem')).toHaveCount(3);
-  await expect(janela.getByRole('radio', { name: 'concha (100 g)' })).toHaveAttribute('aria-checked', 'true');
-  await expect(janela.getByRole('radio', { name: 'Outra medida' })).toBeVisible();
-  await expect(janela.getByText('Este alimento não tem medidas na Biblioteca.')).toHaveCount(0);
-  const resultado = janela.getByTestId('resultado-da-medida');
-  await expect(resultado).toHaveText('O aluno vê: 1 concha (100 g)');
-  await janela.getByRole('textbox', { name: 'Quantas medidas' }).fill('2');
-  await expect(resultado).toHaveText('O aluno vê: 2 conchas (200 g)');
-  await expect(janela.getByRole('button', { name: 'Tirar medida' })).toHaveCount(0);
-  await janela.getByRole('button', { name: 'Usar medida', exact: true }).click();
-  await expect(janela).toHaveCount(0);
-  // A medida vira o chip na linha da quantidade; a linha recalcula pelo peso (200 g: 256 kcal).
-  const chip = aberto.getByTestId('medida-do-alimento');
-  await expect(chip).toHaveText('2 conchas (200 g)');
-  const campo = await caixa(aberto.getByRole('textbox', { name: 'Quantidade', exact: true }));
-  const caixaDoChip = await caixa(chip);
-  expect(caixaDoChip.x).toBeGreaterThan(campo.x + campo.width);
-  expect(Math.abs(caixaDoChip.y + caixaDoChip.height / 2 - (campo.y + campo.height / 2))).toBeLessThan(8);
-  await expect(linha(page, ARROZ.nome).getByText('256', { exact: true })).toBeVisible();
-
-  // Tirar: some o chip e volta o "+ Medida caseira"; o peso fica.
-  await aberto.getByRole('button', { name: `Alterar a medida caseira de ${ARROZ.nome}` }).click();
-  const tirar = janela.getByRole('button', { name: 'Tirar medida' });
-  const usar = janela.getByRole('button', { name: 'Usar medida', exact: true });
-  expect((await caixa(tirar)).x).toBeLessThan((await caixa(janela.getByRole('button', { name: 'Cancelar' }))).x);
-  expect((await caixa(usar)).x).toBeGreaterThan((await caixa(janela.getByRole('button', { name: 'Cancelar' }))).x);
-  await tirar.click();
-  await expect(chip).toHaveCount(0);
-  await expect(aberto.getByRole('button', { name: `Usar medida caseira em ${ARROZ.nome}` })).toBeVisible();
-  await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveValue('200');
-  expect(naoTratadas).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
-});
-
-test('janela da medida: sem medidas na Biblioteca, "Outra medida" com o link e a grade; cancelar não grava', async ({ page }) => {
-  const { naoTratadas, errosDaPagina } = await abrir(page, 1920);
-  const aberto = await abrirAlimento(page, FEIJAO.nome);
-  await aberto.getByRole('button', { name: `Usar medida caseira em ${FEIJAO.nome}` }).click();
-  const janela = page.getByRole('dialog', { name: 'Medida caseira' });
-  await expect(janela.getByRole('radio')).toHaveCount(1);
-  await expect(janela.getByRole('radio', { name: 'Outra medida' })).toHaveAttribute('aria-checked', 'true');
-  await expect(janela.getByText('Este alimento não tem medidas na Biblioteca.')).toBeVisible();
-  const link = janela.getByRole('link', { name: `Cadastrar medidas de ${FEIJAO.nome} na Biblioteca (abre em outra aba)` });
-  await expect(link).toHaveAttribute('href', '/treinador/biblioteca?aba=alimentos');
-  await expect(link).toHaveAttribute('target', '_blank');
-  // A grade: nome (metade), peso (1/4) e quantas (1/4) na mesma linha.
-  const botaoDoNome = janela.getByRole('button', { name: 'Nome da medida: —. Escolher.', exact: true });
-  const nome = await caixa(botaoDoNome);
-  const peso = await caixa(janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }));
-  const quantas = await caixa(janela.getByRole('textbox', { name: 'Quantas medidas' }));
-  expect(Math.abs(nome.y + nome.height - (peso.y + peso.height))).toBeLessThan(2);
-  expect(Math.abs(peso.y - quantas.y)).toBeLessThan(2);
-  expect(nome.width).toBeGreaterThan(peso.width * 1.6);
-  expect(Math.abs(peso.width - quantas.width)).toBeLessThan(2);
-  const resultado = janela.getByTestId('resultado-da-medida');
-  await expect(resultado).toHaveText('O aluno vê: —');
-  // O nome com as sugestões da Biblioteca (a mesma peça da Biblioteca › Alimentos): "concha" vem da medida do arroz.
-  await botaoDoNome.click();
-  await page.getByRole('listbox', { name: 'Nome da medida' }).getByRole('option', { name: 'concha', exact: true }).click();
-  await expect(janela.getByRole('button', { name: 'Nome da medida: concha. Escolher.', exact: true })).toBeVisible();
-  await janela.getByRole('textbox', { name: 'Peso de 1 medida (g)' }).fill('80');
-  await janela.getByRole('textbox', { name: 'Quantas medidas' }).fill('2');
-  await expect(resultado).toHaveText('O aluno vê: 2 conchas (160 g)');
-  await janela.getByRole('button', { name: 'Cancelar' }).click();
-  await expect(janela).toHaveCount(0);
-  await expect(aberto.getByTestId('medida-do-alimento')).toHaveCount(0);
-  await expect(aberto.getByRole('textbox', { name: 'Quantidade', exact: true })).toHaveValue('100');
-  expect(naoTratadas).toEqual([]);
-  expect(errosDaPagina).toEqual([]);
-});
+// A janela "Medida caseira" (chips das medidas, campos, prévia, salvar no alimento, usar e tirar) mudou em 19/12 e é
+// coberta por `medida-caseira-modal.spec.ts`.
 
 for (const tema of ['ESCURO', 'AREIA'] as const) {
   test(`tema ${tema}: o alimento aberto em duas colunas com o chip da medida legível`, async ({ page }) => {
@@ -255,7 +196,8 @@ for (const tema of ['ESCURO', 'AREIA'] as const) {
     const cores = await chip.evaluate((el) => ({ fundo: getComputedStyle(el).backgroundColor, borda: getComputedStyle(el).borderTopColor }));
     expect(cores.fundo).not.toBe(cores.borda);
     const [quanto, lista] = [await caixa(aberto.getByTestId('quanto-do-alimento')), await caixa(aberto.getByTestId('substitutos-do-editor'))];
-    expect(Math.abs(quanto.y - lista.y)).toBeLessThan(2);
+    // Em 1920, uma embaixo da outra (18/12: os substitutos numa linha só pedem a largura toda).
+    expect(lista.y).toBeGreaterThanOrEqual(quanto.y + quanto.height);
     expect(naoTratadas).toEqual([]);
     expect(errosDaPagina).toEqual([]);
   });

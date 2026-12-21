@@ -7,6 +7,7 @@ import type {
   FaixaPercentual,
   FaixaRepeticoes,
   PapelDaSerie,
+  Serie,
   Tecnica,
   TecnicaDaMetodologia,
   TecnicaDeGrupo,
@@ -315,4 +316,24 @@ export function tiposETecnicasUsados(conteudo: Pick<ConteudoTreino, 'sessoes'> &
     for (const g of sessao.grupos ?? []) if (usados.has(g.uid)) combinacoes.add(g.tecnica);
   }
   return { tipos: [...tipos], tecnicas: [...tecnicas], combinacoes: [...combinacoes] };
+}
+
+/**
+ * A serie e so um guia (aquecimento/preparacao/feeder que o aluno le e nao registra)? Verdadeiro quando o papel do tipo e
+ * AQUECIMENTO ou PREPARACAO, `somenteGuia` nao e `false` (LIGADO por padrao), nao e cardio nem leva tecnica (etapas) e o
+ * exercicio tem ao menos uma serie registravel que nao seja guia (exercicio so de aquecimento continua pedindo registro).
+ */
+export function ehSerieSomenteGuia(
+  serie: Pick<Serie, 'tipo' | 'cardio' | 'tecnica'>,
+  exercicio: { series: readonly Pick<Serie, 'tipo' | 'cardio' | 'tecnica'>[] },
+  metodologia: Configuracao | null | undefined,
+): boolean {
+  const guiaIsolada = (s: Pick<Serie, 'tipo' | 'cardio' | 'tecnica'>): boolean => {
+    if (s.cardio || s.tecnica) return false;
+    const papel = papelDe(metodologia, s.tipo);
+    if (papel !== 'AQUECIMENTO' && papel !== 'PREPARACAO') return false;
+    return tipoPorCodigo(metodologia, s.tipo)?.somenteGuia !== false;
+  };
+  if (!guiaIsolada(serie)) return false;
+  return exercicio.series.some((s) => !guiaIsolada(s));
 }

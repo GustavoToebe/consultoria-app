@@ -136,15 +136,16 @@ for (const largura of [390, 1280]) {
     await page.getByRole('button', { name: 'Voltar', exact: true }).click();
     await expect(page).toHaveURL(EXERCICIO_URL);
 
-    // Todas marcadas e 52 minutos depois da primeira: "Fiz tudo" e a duração já preenchida.
+    // Todas marcadas, a última 52 minutos depois da primeira: "Fiz tudo" e a duração já preenchida.
     await fazerSerie(page, 2);
+    // Sem cronômetro, a duração vem dos horários da primeira (12:00) e da última série marcada (12:52).
+    await page.clock.setFixedTime(new Date('2026-10-19T12:52:00-03:00'));
     await fazerSerie(page, 3);
     await expect(serie(page, 3)).toBeChecked();
     // B5: tudo marcado, o botão vira "Revisar e concluir treino" (o do rodapé continua o primário) e nada conclui sozinho.
     await expect(botoesRevisar(page)).toHaveCount(1);
     await expect(botoesConcluir(page)).toHaveCount(0);
     await expect(page.getByText('Treino concluído')).toHaveCount(0);
-    await page.clock.setFixedTime(new Date('2026-10-19T12:52:00-03:00'));
     await page.getByRole('button', { name: 'Lista do dia' }).click();
     await expect(page).toHaveURL(/\/aluno\/sessao\/sx\?data=2026-10-19$/);
     await expect(botoesRevisar(page)).toHaveCount(2);
@@ -193,10 +194,11 @@ test('duração abaixo de 10 min: menos de 1 min não salva, pergunta, "Ajustar 
   await page.goto(EXERCICIO);
   await fazerSerie(page, 1);
   await expect(serie(page, 1)).toBeChecked();
-  // O relógio está parado: desde a primeira série passaram 0 min.
+  // Uma série só: não há como estimar, o campo vem vazio e o aluno digita (0 min).
   await botoesConcluir(page).last().click();
   await expect(page).toHaveURL(SALVAR);
-  await expect(minutos(page)).toHaveValue('0');
+  await expect(minutos(page)).toHaveValue('');
+  await minutos(page).fill('0');
 
   // Abaixo de 1 minuto nem pergunta: o servidor recusaria, então o erro fica no campo e nada é enviado.
   await confirmar(page).click();
@@ -250,16 +252,15 @@ test('comentário passa de 1.000 caracteres só até o limite e nunca aparece no
   expect(api.errosDaPagina).toEqual([]);
 });
 
-test('data futura não mostra o botão', async ({ page }) => {
+test('link antigo com data futura abre hoje e permite começar o treino', async ({ page }) => {
   const api = await abrir(page);
   await page.goto('/aluno/sessao/sx?data=2026-10-21');
-  // Na web larga (viewport padrão, 1280) o resumo do dia junta as duas frases numa só (`fraseDaDataDoTreino`).
-  await expect(page.getByText('Você está registrando o treino de 21/10/2026 e poderá concluí-lo a partir desse dia.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /19\/10, hoje, aberta agora/ })).toBeVisible();
   await expect(page.getByText(/Você poderá concluir este treino/)).toHaveCount(0);
-  await expect(botoesConcluir(page)).toHaveCount(0);
+  // Abriu em hoje: o treino pode ser concluído (a data futura nunca é oferecida).
+  await expect(botoesConcluir(page).first()).toBeVisible();
   await page.goto('/aluno/sessao/sx/sxe1?data=2026-10-21');
-  await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.')).toHaveCount(1);
-  await expect(botoesConcluir(page)).toHaveCount(0);
+  await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Lista do dia' })).toBeVisible();
   expect(api.naoTratadas).toEqual([]);
   expect(api.errosDaPagina).toEqual([]);

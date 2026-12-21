@@ -1,6 +1,6 @@
-import { PencilLine, Plus } from 'lucide-react-native';
+import { PencilLine } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import type { Alimento, ItemDieta, OpcaoRefeicao } from '../../api/tipos';
 import { algumValorParcial, divisaoDasCalorias, type DivisaoDasCalorias, itemSemValor, itensSemValorPorCampo, novoItem, opcaoNaFrase, percentuaisInteiros, recalcularItem, somar, textoDosItensSemValor, type TotaisComFibra } from '../../dominio/dieta';
@@ -14,17 +14,15 @@ import { AlcaDeArraste, useArrasteDaLista } from '../../ui/ArrasteDaLista';
 import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
-import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { SeloComDica } from '../../ui/SeloComDica';
 import { fibraParcial, gramasNaTela, kcalNaTela, MACROS, MarcaDoMacro, TotalParaLeitor } from '../../ui/ValoresDaDieta';
+import { BarraTracejada } from './BarraTracejada';
 import { type ChaveDoValor, COLUNAS, COLUNAS_DE_VALOR, CONTORNO_DA_FAIXA, FIM_DA_LINHA, larguraDaTabela, type LargurasDasColunas, macroDa, type ModoDoItem, RECUO_DA_FAIXA, VAO_DA_TABELA } from './colunasDoAlimento';
 import { AlcaDesativada, estiloDaColuna, LinhaDoAlimento } from './LinhaDoAlimento';
 
 /** Nenhum alimento aberto ("Fechar edição", tocar na linha aberta): nunca é uid de item (`novoUid` gera UUID). */
 const NENHUM_ABERTO = 'nenhum-alimento-aberto';
-/** Altura da linha recolhida (o alvo de 44, o respiro de cima e de baixo e o contorno): a do "Novo alimento". */
-const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5) + 2 * CONTORNO_DA_FAIXA;
 
 /**
  * A opção aberta (30/11, alimentos como linhas expansíveis, no padrão das séries do treino): "Alimentos (N)", o cabeçalho
@@ -34,7 +32,7 @@ const ALTURA_DA_LINHA = ALVO_TOQUE + 2 * espaco(0.5) + 2 * CONTORNO_DA_FAIXA;
  * tabela). Teclado na lista (APG Accordion): setas, Home e End movem o foco entre as linhas; Enter e Espaço abrem e fecham.
  */
 export function AlimentosDaOpcao({
-  opcao, larguraDisponivel, larguras, varias, comProblema, irPara, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
+  opcao, podeSalvarNaBiblioteca, larguraDisponivel, larguras, varias, comProblema, irPara, alimentos, aoMudarItens, aoEscolherAlimento, aoTrocarAlimento, aoRemoverItem,
 }: {
   opcao: OpcaoRefeicao;
   /** Largura medida da opção (a do editor, sem colunas): decide entre a tabela e a linha empilhada. */
@@ -49,12 +47,12 @@ export function AlimentosDaOpcao({
    */
   irPara?: { uids: string[]; vez: number; saidas?: boolean } | null;
   alimentos: Map<string, Alimento>;
+  podeSalvarNaBiblioteca?: boolean;
   aoMudarItens: (fn: (itens: ItemDieta[]) => ItemDieta[]) => void;
   aoEscolherAlimento: () => void;
   aoTrocarAlimento?: (uid: string) => void;
   aoRemoverItem?: (itemIndice: number, nomeItem: string) => void;
 }) {
-  const { cores } = useTema();
   // Com várias opções, o nome acessível diz a qual delas o botão serve (o texto visível é o mesmo em cada aba).
   const naOpcao = varias ? ` na ${opcaoNaFrase(opcao.rotulo)}` : '';
   const modo: ModoDoItem = larguraDisponivel >= larguraDaTabela() ? 'tabela' : 'empilhado';
@@ -74,12 +72,12 @@ export function AlimentosDaOpcao({
   // Alimento novo e o da pendência abrem com o foco no campo (o da pendência, o marcado com erro), depois de o editor aparecer
   // e de a opção ser medida (a refeição que monta pelo clique troca a linha empilhada pela tabela e o campo focado sumiria).
   const raiz = useRef<View>(null);
-  const [focar, setFocar] = useState<{ uid: string; pendencia: boolean } | null>(null);
+  const [focar, setFocar] = useState<{ uid: string; pendencia: boolean; quantidade?: boolean } | null>(null);
   // Item sem valor aberto pelo toque ou por um link: o foco vai às saídas dele ("Trocar alimento" / "Informar valores").
   const [saida, setSaida] = useState<{ uid: string; vez: number } | null>(null);
   const focarSaidas = (uid: string) => setSaida((s) => ({ uid, vez: (s?.vez ?? 0) + 1 }));
   const medida = larguraDisponivel > 0;
-  useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia); }, [focar, medida]);
+  useEffect(() => { if (focar && medida) focarCampoDaLinhaAberta(raiz.current, focar.pendencia, focar.quantidade); }, [focar, medida]);
   // Item novo (da busca, manual ou de volta pelo Desfazer) abre sozinho; o aberto que saiu fecha tudo (não abre o vizinho).
   // Pela chave da lista: reordenar não abre nem fecha nada.
   const chave = uids.join('|');
@@ -89,7 +87,7 @@ export function AlimentosDaOpcao({
     const novo = uids.filter((u) => !antes.includes(u)).at(-1);
     const abertoAntes = abertoDe(guardado, antes);
     setConhecidos(chave);
-    if (novo) { setGuardado(novo); setFocar({ uid: novo, pendencia: false }); }
+    if (novo) { setGuardado(novo); setFocar({ uid: novo, pendencia: false, quantidade: !!itens.find((i) => i.uid === novo)?.nome }); }
     else if (abertoAntes && !uids.includes(abertoAntes)) setGuardado(NENHUM_ABERTO);
   }
   // Pendência clicada: o alimento dela abre (a quantidade que falta precisa do campo). Só o clique abre: validar ou trocar
@@ -143,6 +141,7 @@ export function AlimentosDaOpcao({
               setGuardado(abrindo ? item.uid : NENHUM_ABERTO);
               if (abrindo && itemSemValor(item)) focarSaidas(item.uid);
             }}
+            focarQuantidade={!web && item.uid === focar?.uid && focar.quantidade}
             focarSaida={saida?.uid === item.uid ? saida.vez : undefined}
             aoFechar={() => { focarDepois.current = ii; setGuardado(NENHUM_ABERTO); }}
             comProblema={comProblema.has(item.uid)}
@@ -154,6 +153,7 @@ export function AlimentosDaOpcao({
             // O manual troca pelo campo de nome; sem valor, também pela biblioteca (a saída "Trocar alimento", 14/12).
             aoTrocar={aoTrocarAlimento && (!item.manual || itemSemValor(item)) ? () => aoTrocarAlimento(item.uid) : undefined}
             biblioteca={biblioteca}
+            podeSalvarNaBiblioteca={podeSalvarNaBiblioteca}
             // Com um item só a alça aparece desativada: o nome começa sempre no mesmo lugar.
             alca={itens.length > 1 ? <AlcaDeArraste arraste={arraste} indice={ii} /> : <AlcaDesativada />}
             arraste={arraste}
@@ -163,11 +163,7 @@ export function AlimentosDaOpcao({
         ))}
         {/* "Novo alimento" (30/11) como a última linha da lista, como o "+ Nova série" do treino: tracejado, na largura toda,
             com a altura de uma linha recolhida, texto e ícone neutros. Abre a busca na biblioteca; o item entra aberto. */}
-        <Pressable accessibilityRole="button" accessibilityLabel={`Novo alimento${naOpcao}`} onPress={aoEscolherAlimento} testID="novo-alimento"
-          style={(st) => [estilos.novo, { borderColor: cores.bordaCampo, backgroundColor: sobre(st) ? cores.superficie2 : 'transparent' }]}>
-          <Plus size={18} color={cores.textoSuave} strokeWidth={2} />
-          <Texto style={[estilos.forte, { color: cores.textoSuave }]}>Novo alimento</Texto>
-        </Pressable>
+        <BarraTracejada rotulo="Novo alimento" rotuloAcessivel={`Novo alimento${naOpcao}`} aoTocar={aoEscolherAlimento} testID="novo-alimento" />
       </View>
       <LinhaDeAcoes>
         <Botao rotulo="Item manual" rotuloAcessivel={`Item manual${naOpcao}`} tipo="secundario" Icone={PencilLine} aoTocar={() => aoMudarItens((lista) => [...lista, novoItem()])} />
@@ -324,5 +320,4 @@ const estilos = StyleSheet.create({
   valorNaGrade: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: espaco(0.5), paddingRight: espaco(1) },
   divisao: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espaco(1.5), rowGap: 2 },
   soParaLeitor: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-  novo: { width: '100%', minHeight: ALTURA_DA_LINHA, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espaco(0.75), borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingHorizontal: espaco(1.5) },
 });

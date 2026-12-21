@@ -12,10 +12,29 @@ import { useCliqueFora } from './usoWeb';
 
 const LARGURA_DO_BALAO = 320;
 const FOLGA = 16;
+/** Um ancestral que recorta mais estreito que isto não manda no balão (é invólucro do próprio ⓘ, não a caixa onde ele mora). */
+const LARGURA_MINIMA_DA_CAIXA = 240;
 
 /** Na web o `ref` de uma `View` é o elemento do DOM; aqui sem conversão às cegas. */
 function elementoDaWeb(no: unknown): HTMLElement | null {
   return typeof HTMLElement !== 'undefined' && no instanceof HTMLElement ? no : null;
+}
+
+/**
+ * Faixa horizontal em que o balão cabe na web: a da janela cortada por cada ancestral que recorta (`overflow` que não é
+ * `visible`: a `Folha`, a prévia do aluno). O balão é absoluto dentro do ⓘ, então a borda da folha o corta antes da janela.
+ */
+function caixaQueRecorta(el: HTMLElement, larguraDaJanela: number) {
+  let esquerda = 0;
+  let direita = larguraDaJanela;
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    if (getComputedStyle(p).overflowX === 'visible') continue;
+    const r = p.getBoundingClientRect();
+    if (r.width < LARGURA_MINIMA_DA_CAIXA) continue;
+    esquerda = Math.max(esquerda, r.left);
+    direita = Math.min(direita, r.right);
+  }
+  return { esquerda, largura: direita - esquerda };
 }
 
 /**
@@ -26,7 +45,7 @@ function elementoDaWeb(no: unknown): HTMLElement | null {
  * sair, tocar fora e o Esc. O Esc é tratado aqui antes da `Folha` (o `Modal` da web fecha no `keyup` do Esc): o primeiro
  * fecha só o balão, o segundo a folha. O texto é a descrição acessível do ⓘ (`aria-describedby` na web,
  * `accessibilityHint` no celular) e o balão fica fora da leitura para não ser lido duas vezes. O balão abre abaixo do ⓘ,
- * dentro da janela; quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
+ * ou acima dele quando o ⓘ está na metade de baixo da janela (a barra fixa do "Próximo" não tem espaço embaixo); quem desenha a linha sobe de camada enquanto ele está aberto (`aoMudar`: as peças da `Alvenaria`
  * vêm depois no DOM e pintariam por cima). Sem animação, então o "Reduzir movimento" já vale.
  *
  * Com `itens` (duas ou mais ideias, 14/12: modal do interessado), o balão desenha a `ListaComIcones`; `texto` continua sendo
@@ -45,16 +64,26 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
   const envolve = useRef<View>(null);
   const botao = useRef<View>(null);
   const [ancora, setAncora] = useState<Retangulo | null>(null);
+  const [caixa, setCaixa] = useState<{ esquerda: number; largura: number } | null>(null);
   const [pelo, setPelo] = useState<'mouse' | 'outro' | null>(null);
   const aberto = pelo !== null;
 
   const abrir = (quem: 'mouse' | 'outro') => {
-    botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
+    const el = elementoDaWeb(botao.current);
+    if (el) {
+      // Web: medida na hora (o `measureInWindow` do react-native-web responde num `setTimeout` e o balão nascia embaixo, um quadro).
+      const r = el.getBoundingClientRect();
+      setAncora({ x: r.left, y: r.top, w: r.width, h: r.height });
+      setCaixa(caixaQueRecorta(el, width));
+    } else botao.current?.measureInWindow((x, y, w, h) => setAncora({ x, y, w, h }));
     setPelo(quem);
     aoMudar?.(true);
   };
   const fechar = () => {
     setPelo(null);
+    // A medida velha não vale depois de a tela rolar: a próxima abertura mede de novo.
+    setAncora(null);
+    setCaixa(null);
     aoMudar?.(false);
   };
 
@@ -76,8 +105,12 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
   });
   useCliqueFora(envolve, web && aberto, fechar);
 
-  const largura = Math.min(LARGURA_DO_BALAO, width - 2 * FOLGA);
-  const esquerda = ancora ? lugarDaListaDeTags(ancora, { largura, altura: 0 }, { largura: width, altura: height }, FOLGA).esquerda - ancora.x : 0;
+  // shortcut: o lado vem da metade da janela, não da altura medida do balão; medir o balão se o texto ficar alto demais.
+  const paraCima = !!ancora && ancora.y > height / 2;
+  const area = caixa ?? { esquerda: 0, largura: width };
+  const largura = Math.min(LARGURA_DO_BALAO, area.largura - 2 * FOLGA);
+  const relativa = ancora ? { ...ancora, x: ancora.x - area.esquerda } : null;
+  const esquerda = relativa ? lugarDaListaDeTags(relativa, { largura, altura: 0 }, { largura: area.largura, altura: height }, FOLGA).esquerda - relativa.x : 0;
   const doMouse = web ? {
     onPointerEnter: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && !aberto) abrir('mouse'); },
     onPointerLeave: (e: { nativeEvent: { pointerType?: string } }) => { if (e.nativeEvent.pointerType === 'mouse' && pelo === 'mouse') fechar(); },
@@ -107,7 +140,7 @@ export function DicaDeTexto({ rotulo, texto, itens, aoMudar }: {
       {web ? <View id={id} style={estilos.oculto}><Texto>{texto}</Texto></View> : null}
       {aberto ? (
         <View aria-hidden={web} importantForAccessibility={web ? 'no-hide-descendants' : 'auto'}
-          style={[estilos.balao, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
+          style={[estilos.balao, paraCima ? estilos.balaoEmCima : estilos.balaoEmbaixo, { left: esquerda, width: largura, backgroundColor: cores.superficie2, borderColor: cores.divisor, borderWidth: bordas.bloco }]}>
           {itens ? <ListaComIcones itens={itens} /> : <Texto>{texto}</Texto>}
         </View>
       ) : null}
@@ -123,5 +156,7 @@ const estilos = StyleSheet.create({
   desenho: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: RAIO_CONTROLE },
   oculto: { display: 'none' },
   // Logo abaixo do alvo, sem vão: o mouse passa do ⓘ ao balão sem sair do envoltório (WCAG 1.4.13).
-  balao: { position: 'absolute', top: ALVO_TOQUE, borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
+  balao: { position: 'absolute', borderRadius: RAIO, paddingHorizontal: espaco(2), paddingVertical: espaco(1.5) },
+  balaoEmbaixo: { top: ALVO_TOQUE },
+  balaoEmCima: { bottom: ALVO_TOQUE },
 });

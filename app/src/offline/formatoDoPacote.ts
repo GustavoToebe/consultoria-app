@@ -96,10 +96,12 @@ function faixaPercentual(v: unknown): boolean {
   return objeto(v) && campos(v, ['min', 'max']) && typeof v.min === 'number' && numero(v.max);
 }
 
+const REGRAS_DE_PROGRESSAO = ['ATINGIR_TOPO', 'ULTRAPASSAR_FAIXA', 'SUPERAR_VOLUME'];
+
 function tipoDeSerie(v: unknown): boolean {
   return (
     objeto(v) &&
-    campos(v, ['codigo', 'nome', 'papel', 'repeticoes', 'cargaPadrao', 'esforcoPadrao', 'regraPercentuais', 'explicacao']) &&
+    campos(v, ['codigo', 'nome', 'papel', 'repeticoes', 'cargaPadrao', 'esforcoPadrao', 'regraPercentuais', 'explicacao', 'somenteGuia']) &&
     typeof v.codigo === 'string' &&
     typeof v.nome === 'string' &&
     PAPEIS.includes(String(v.papel)) &&
@@ -107,14 +109,15 @@ function tipoDeSerie(v: unknown): boolean {
     carga(v.cargaPadrao) &&
     esforco(v.esforcoPadrao) &&
     (v.regraPercentuais == null || (objeto(v.regraPercentuais) && Object.values(v.regraPercentuais).every((f) => lista(f, faixaPercentual)))) &&
-    texto(v.explicacao)
+    texto(v.explicacao) &&
+    (v.somenteGuia == null || typeof v.somenteGuia === 'boolean')
   );
 }
 
 function metodologia(v: unknown): boolean {
   return (
     objeto(v) &&
-    campos(v, ['tipos', 'tecnicas', 'combinacoes', 'arredondamentoKg', 'instrucoesTreino', 'rodapePdf']) &&
+    campos(v, ['tipos', 'tecnicas', 'combinacoes', 'arredondamentoKg', 'instrucoesTreino', 'rodapePdf', 'regraDeProgressao']) &&
     lista(v.tipos, tipoDeSerie) &&
     Array.isArray(v.tecnicas) && v.tecnicas.length <= 17 &&
     lista(v.tecnicas, (t) => objeto(t) && campos(t, ['tipo', 'nome', 'explicacao', 'padrao']) && TIPOS_DE_TECNICA.includes(String(t.tipo)) && typeof t.nome === 'string' && texto(t.explicacao) && tecnica(t.padrao)) &&
@@ -122,7 +125,8 @@ function metodologia(v: unknown): boolean {
     lista(v.combinacoes, (c) => objeto(c) && campos(c, ['tipo', 'nome', 'explicacao']) && TECNICAS_DE_GRUPO.includes(String(c.tipo)) && typeof c.nome === 'string' && texto(c.explicacao)) &&
     typeof v.arredondamentoKg === 'number' &&
     texto(v.instrucoesTreino) &&
-    texto(v.rodapePdf)
+    texto(v.rodapePdf) &&
+    umDe(v.regraDeProgressao, REGRAS_DE_PROGRESSAO)
   );
 }
 

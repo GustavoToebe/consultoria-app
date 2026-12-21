@@ -18,6 +18,7 @@ import { CartaoAcesso } from '../../../treinador/CartaoAcesso';
 import { CartaoEvolucaoRespostas } from '../../../treinador/CartaoEvolucaoRespostas';
 import { CartaoFrequencia, useAcompanhamentoDoAluno } from '../../../treinador/CartaoFrequencia';
 import { CartaoAgua } from '../../../treinador/CartaoAgua';
+import { CartaoAdesaoDaDieta } from '../../../treinador/CartaoAdesaoDaDieta';
 import { CartaoRecordesDaSemana } from '../../../treinador/CartaoRecordesDaSemana';
 import { AvisoDoInativar, useResumoDoInativar } from '../../../treinador/financeiro/AvisoDoInativar';
 import { FolhaDeEncerrar } from '../../../treinador/financeiro/FolhaDeEncerrar';
@@ -288,7 +289,13 @@ export default function FichaAluno() {
     // não remonta o cartão (posição absoluta, a ordem do DOM é a da lista).
     if (pilhas) {
       return <ColunasMedidas key={`${aba}:${a.id}`} colunas={() => 2} vao={espaco(3)} congelar assentar ateABase idDasPecas={`ficha-${aba}`}
-        pecas={pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) }))} />;
+        pecas={[
+          ...pilhas.map((b, i) => ({ chave: b, coluna: i === 0 ? 0 : undefined, conteudo: (esticar: boolean) => bloco(b, a, undefined, esticar) })),
+          // Adesão da dieta (18/12): peça própria no fim, para não mudar a ordem nem o equilíbrio dos cartões que já estavam.
+          ...(aba === 'acompanhamento' && pilhas.includes('agua') && pode('DIETA_LER')
+            ? [{ chave: 'adesaoDaDieta', coluna: undefined, conteudo: (esticar: boolean) => <CartaoAdesaoDaDieta alunoId={a.id} esticar={esticar} /> }]
+            : []),
+        ]} />;
     }
     const contagens = lista.filter((b) => CONTAGENS.includes(b));
     return (
@@ -303,6 +310,7 @@ export default function FichaAluno() {
             })}
           </View>
         ) : null}
+        {contagens.includes('agua') && pode('DIETA_LER') ? <CartaoAdesaoDaDieta alunoId={a.id} esticar={false} /> : null}
         {lista.filter((b) => !CONTAGENS.includes(b)).map((b) => <Fragment key={b}>{bloco(b, a)}</Fragment>)}
       </>
     );
@@ -310,7 +318,7 @@ export default function FichaAluno() {
 
   return (
     <Tela bordas={['top']} largura={LARGURA_LISTA}>
-      <RolagemPorAba aba={aba} />
+      <RolagemPorAba aba={aba} paraUmaSecao={!!secao} />
       {/* zIndex 1: o balão do ⓘ do cabeçalho passa por cima dos cartões, que vêm depois (cada `View` da web é um contexto de empilhamento). */}
       <View onLayout={aoMedir} style={{ zIndex: 1 }}>
       <CabecalhoDaFicha aluno={aluno ?? null} aoVoltar={voltar} aoAbrirMenu={temMenu ? () => setMenu(true) : undefined}
@@ -441,9 +449,11 @@ const estilos = StyleSheet.create({
 
 /**
  * Cada aba volta onde estava (texto D, 15/12): ao trocar, guarda a rolagem da que sai e leva a que entra à posição dela (a
- * que nunca foi aberta fica como está). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada.
+ * que nunca foi aberta fica como está). Fica dentro da `Tela`, onde a rolagem existe; não desenha nada. `paraUmaSecao` (o
+ * `?secao=` do "Abrir acesso ao app" e das trocas): quem abriu a aba rola até o bloco, e voltar à posição guardada
+ * desfaria essa rolagem.
  */
-function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
+function RolagemPorAba({ aba, paraUmaSecao }: { aba: AbaDaFicha; paraUmaSecao: boolean }) {
   const { posicao, rolarPara } = useRolagem();
   const posicoes = useRef(new Map<AbaDaFicha, number>());
   const anterior = useRef(aba);
@@ -452,6 +462,7 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     if (anterior.current === aba) return;
     posicoes.current.set(anterior.current, posicao());
     anterior.current = aba;
+    if (paraUmaSecao) return;
     const y = posicoes.current.get(aba);
     // Aba ainda não aberta: a rolagem fica como era antes do D (quem a abriu pode estar levando a um bloco, como o "Abrir
     // acesso ao app" do Resumo; voltar ao topo aqui brigaria com ele).
@@ -467,6 +478,6 @@ function RolagemPorAba({ aba }: { aba: AbaDaFicha }) {
     };
     const quadro = requestAnimationFrame(tentar);
     return () => { cancelAnimationFrame(quadro); clearTimeout(relogio); };
-  }, [aba, posicao, rolarPara]);
+  }, [aba, paraUmaSecao, posicao, rolarPara]);
   return null;
 }

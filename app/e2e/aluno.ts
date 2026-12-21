@@ -1,5 +1,5 @@
 import { CONFIGURACAO_PADRAO } from '../src/dominio/metodologiaPadrao';
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import type { PosicaoNoRanking } from '../src/api/comunidadeTipos';
 import type { Carga, ConteudoDieta, ExercicioPlano, MeusDadosResponse, PainelAluno, Serie, Sessao, Tecnica, TipoSessao } from '../src/api/tipos';
@@ -89,8 +89,10 @@ export async function sessaoDeAlunoComTreino(page: Page, sessoes: Sessao[] | nul
     'GET /aluno/compromissos': { corpo: [] },
     // Avisos de compromisso não vistos (ponto na aba e item nas pendências): nenhum, salvo no teste dos avisos.
     'GET /aluno/avisos-de-compromisso': { corpo: [] },
-    // Água marcada (só aparece com "Água por dia" na dieta): nenhuma, salvo no teste da água.
+    // Água marcada: nenhuma, salvo no teste da água; recipientes e meta: os de fábrica (o mesmo padrão do servidor).
     'GET /aluno/agua': { corpo: [] },
+    'GET /aluno/agua/preferencia': { corpo: { recipientes: [{ id: 'padrao-copo', nome: 'Copo', ml: 250 }, { id: 'padrao-garrafa', nome: 'Garrafa', ml: 500 }], metaMl: null } },
+    'GET /aluno/marcacoes-da-dieta': { corpo: { ativa: true, dias: [] } },
     // "Seu nível" no Início (só com o retorno ligado): nível 1 sem nada ainda, salvo no teste do nível.
     'GET /aluno/comunidade/ranking': { corpo: RANKING_SEM_TREINO },
   };
@@ -181,11 +183,36 @@ export function sessaoComCardio(): Sessao[] {
   return [sessao];
 }
 
+/** A linha fechada da sanfona da série (ou do bloco de cardio) `n`: "Série 3, Working set, ~80 kg · 3 a 6 reps, abrir para registrar". */
+export function linhaFechada(page: Page, n: number, tipo: 'Série' | 'Bloco' = 'Série'): Locator {
+  return page.getByRole('button', { name: new RegExp(`^${tipo} ${n}(,| ·).*abrir para registrar$`) });
+}
+
+/**
+ * Sanfona da tela do exercício (15/12): só a série aberta (a primeira não feita ou a pendente tocada) tem campos e ✓; as
+ * outras pendentes são uma linha fechada. Abre a série `n` se ela estiver fechada; aberta ou feita, não faz nada.
+ */
+export async function abrirSerie(page: Page, n: number, tipo: 'Série' | 'Bloco' = 'Série'): Promise<void> {
+  const fechada = linhaFechada(page, n, tipo);
+  // O cardio que não conta em blocos tem o ✓ "Marcar cardio da série N", mas a linha fechada diz "Bloco N".
+  const marcar = page.getByRole('checkbox', { name: new RegExp(`^Marcar ${tipo === 'Bloco' ? `(bloco ${n}|cardio da série ${n})` : `série ${n}`} como feit`) });
+  // Aberta: o ✓, o "Salvar" da edição ou, na série com etapas (Cluster, Rest-pause), o "Concluir"/"Reabrir".
+  const aberta = page.getByRole('button', { name: new RegExp(`^(Salvar série ${n}|Concluir a série ${n}|Reabrir a série ${n})(:|$)`) });
+  // Espera a tela assentar (o ✓ anterior pode estar redesenhando a sanfona) antes de decidir.
+  await expect(marcar.or(fechada).or(aberta).first()).toBeVisible();
+  if (await fechada.isVisible()) {
+    await fechada.click();
+    await expect(fechada).toHaveCount(0);
+  }
+}
+
 /**
  * Toca o ✓ da série `n` na tela do exercício (redesenho de 25/11). O ✓ só habilita com kg e reps (digitados ou sugeridos):
- * desabilitado, preenche antes o que estiver vazio (`carga`, `reps`). Habilitado (sugestão, ou já feita), só toca.
+ * desabilitado, preenche antes o que estiver vazio (`carga`, `reps`). Habilitado (sugestão, ou já feita), só toca. Fechada
+ * na sanfona, abre antes (`abrirSerie`).
  */
 export async function fazerSerie(page: Page, n: number, carga = '40', reps = '8'): Promise<void> {
+  await abrirSerie(page, n);
   const ok = page.getByRole('checkbox', { name: new RegExp(`^Marcar série ${n} como feita`) });
   await ok.waitFor();
   const campoDaCarga = page.getByRole('textbox', { name: new RegExp(`^Carga da série ${n}, em `) });

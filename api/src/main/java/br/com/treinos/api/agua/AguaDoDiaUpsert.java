@@ -17,8 +17,8 @@ import java.util.UUID;
  * nativo, então consultoria e aluno vão sempre explícitos, vindos da sessão.
  *
  * <p>Upsert pela chave {@code (aluno, dia)}: o mesmo registro reenviado não duplica, e tirar um copo é o mesmo registro com
- * menos mililitros. Só atualiza se o {@code alterado_no_aparelho_em} recebido for mais novo (o aparelho é o único autor),
- * como o {@code MobilidadeRegistroUpsert}. Também apaga as linhas do aluno na anonimização (a entidade é imutável).</p>
+ * menos mililitros (e as marcações do dia vêm inteiras no mesmo registro). Só atualiza se o {@code alterado_no_aparelho_em} recebido for mais novo (o aparelho é o único autor),
+ * como o {@code MobilidadeRegistroUpsert}. A preferência do aluno (recipientes e meta) tem a mesma regra, pela chave aluno. Também apaga as linhas do aluno na anonimização (a entidade é imutável).</p>
  *
  * <p>Não público: só o pacote {@code agua} usa.</p>
  */
@@ -29,15 +29,28 @@ class AguaDoDiaUpsert {
     }
 
     private static final String SQL = """
-            insert into agua_do_dia (id, consultoria_id, aluno_id, data, agua_ml, alterado_no_aparelho_em)
-            values (?, ?, ?, ?, ?, ?)
+            insert into agua_do_dia (id, consultoria_id, aluno_id, data, agua_ml, registros, alterado_no_aparelho_em)
+            values (?, ?, ?, ?, ?, coalesce(cast(? as jsonb), '[]'::jsonb), ?)
             on conflict (aluno_id, data) do update set
               agua_ml = excluded.agua_ml,
+              registros = coalesce(cast(? as jsonb), agua_do_dia.registros),
               alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
               atualizado_em = now()
             where excluded.alterado_no_aparelho_em > agua_do_dia.alterado_no_aparelho_em
               and agua_do_dia.consultoria_id = excluded.consultoria_id
             returning id
+            """;
+
+    private static final String SQL_PREFERENCIA = """
+            insert into preferencia_de_agua (aluno_id, consultoria_id, recipientes, meta_ml, alterado_no_aparelho_em)
+            values (?, ?, cast(? as jsonb), ?, ?)
+            on conflict (aluno_id) do update set
+              recipientes = excluded.recipientes,
+              meta_ml = excluded.meta_ml,
+              alterado_no_aparelho_em = excluded.alterado_no_aparelho_em,
+              atualizado_em = now()
+            where excluded.alterado_no_aparelho_em > preferencia_de_agua.alterado_no_aparelho_em
+              and preferencia_de_agua.consultoria_id = excluded.consultoria_id
             """;
 
     private final JdbcTemplate jdbc;
@@ -47,10 +60,17 @@ class AguaDoDiaUpsert {
     }
 
     /** {@code true} se gravou ou atualizou (o registro recebido era o mais recente); {@code false} se era antigo. */
-    boolean gravar(UUID id, UUID consultoriaId, UUID alunoId, LocalDate data, int aguaMl, Instant alteradoNoAparelhoEm) {
+    boolean gravar(UUID id, UUID consultoriaId, UUID alunoId, LocalDate data, int aguaMl, String registrosJson,
+                   Instant alteradoNoAparelhoEm) {
+        // registrosJson nulo (aparelho que só envia o total): os registros já guardados ficam como estão.
         List<UUID> gravados = jdbc.query(SQL, (rs, n) -> rs.getObject(1, UUID.class),
-                id, consultoriaId, alunoId, data, aguaMl, Timestamp.from(alteradoNoAparelhoEm));
+                id, consultoriaId, alunoId, data, aguaMl, registrosJson, Timestamp.from(alteradoNoAparelhoEm), registrosJson);
         return !gravados.isEmpty();
+    }
+
+    /** Último a chegar vence; uma preferência mais antiga que a gravada é ignorada em silêncio. */
+    void gravarPreferencia(UUID consultoriaId, UUID alunoId, String recipientesJson, Integer metaMl, Instant alteradoNoAparelhoEm) {
+        jdbc.update(SQL_PREFERENCIA, alunoId, consultoriaId, recipientesJson, metaMl, Timestamp.from(alteradoNoAparelhoEm));
     }
 
     /**
@@ -71,8 +91,9 @@ class AguaDoDiaUpsert {
         return mapa;
     }
 
-    /** Anonimização e "Excluir minha conta": a água é dado de dieta e sai inteira. */
+    /** Anonimização e "Excluir minha conta": a água e a preferência são dado de dieta e saem inteiras. */
     void apagarDoAluno(UUID consultoriaId, UUID alunoId) {
         jdbc.update("delete from agua_do_dia where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
+        jdbc.update("delete from preferencia_de_agua where consultoria_id = ? and aluno_id = ?", consultoriaId, alunoId);
     }
 }

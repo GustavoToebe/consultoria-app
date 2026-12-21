@@ -22,6 +22,9 @@ jest.mock('./Texto', () => ({
   Texto: ({ children }: { children?: unknown }) => require('react').createElement(require('react-native').Text, null, children),
 }));
 jest.mock('./Folha', () => ({ usePortalDaFolha: () => undefined, Folha: () => null }));
+// A pergunta por item da guarda (18/12) usa o `Botao`; aqui só importa a pergunta aparecer.
+jest.mock('./Botao', () => ({ Botao: () => null }));
+jest.mock('lucide-react-native', () => new Proxy({}, { get: () => () => null }));
 jest.mock('./PainelConfirmacao', () => ({
   PainelConfirmacao: (p: { visivel: boolean; titulo: string }) =>
     p.visivel ? require('react').createElement(require('react-native').Text, { accessibilityLabel: p.titulo }, p.titulo) : null,

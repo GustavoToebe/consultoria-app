@@ -1,21 +1,36 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { CODIGO_DE_CADASTRO_VALIDO, erroApi, rotasDoCadastroDeTreinador, sessao, simularApi, TREINADOR } from './api-falsa';
+import { CODIGO_DE_CADASTRO_VALIDO, erroApi, json, rotasDoCadastroDeTreinador, sessao, simularApi, TREINADOR } from './api-falsa';
+import { CNPJ_FICTICIO, CPF_FICTICIO, preencherAteOEndereco, preencherConta, preencherTudo } from './cadastro-falso';
 
 /*
- * Cadastro de treinador com confirmação de e-mail (docs/planos/confirmacao-de-email-no-cadastro.md): o pedido vai sem senha
- * e a resposta é a mesma para qualquer e-mail; a conta nasce em /cadastro-confirmar#codigo=..., que cria a senha e entra no
+ * Cadastro de treinador com confirmação de e-mail (docs/planos/confirmacao-de-email-no-cadastro.md), em 3 passos com os dados
+ * de cobrança (docs/planos/cadastro-em-teste.md, A2): o pedido vai sem senha e a resposta é a mesma para qualquer e-mail; a conta nasce em /cadastro-confirmar#codigo=..., que cria a senha e entra no
  * painel. API simulada, só dados fictícios.
  */
 
 const ABERTO = { 'GET /publico/configuracao': { corpo: { verificacaoHumana: false, siteKey: '', cadastroAberto: true } } };
 
+const CRIAR = 'Criar conta';
+const continuar = (page: Page) => page.getByRole('button', { name: 'Continuar' }).click();
+
 async function pedirCadastro(page: Page, email: string) {
-  await page.getByLabel('Nome da consultoria').fill('Consultoria Fictícia');
-  await page.getByLabel('Seu nome').fill('Pessoa Fictícia');
-  await page.getByLabel('E-mail', { exact: true }).fill(email);
-  await page.getByRole('button', { name: 'Enviar link de confirmação' }).click();
+  await preencherTudo(page, email);
+  await page.getByRole('button', { name: CRIAR }).click();
 }
+
+/** Captura o que o app abre fora dele (o Linking da web chama window.open), sem sair da página. */
+async function capturarAberturas(page: Page) {
+  await page.addInitScript(() => {
+    (window as unknown as { __abertos: string[][] }).__abertos = [];
+    window.open = ((url?: string | URL, alvo?: string) => {
+      (window as unknown as { __abertos: string[][] }).__abertos.push([String(url), String(alvo)]);
+      return null;
+    }) as typeof window.open;
+  });
+}
+const aberturas = (page: Page) => page.evaluate(() => (window as unknown as { __abertos: string[][] }).__abertos);
+const LINK_JA_USADO = `https://wa.me/5545998108716?text=${encodeURIComponent('Oi! Já usei o teste do Overtraining e quero continuar.')}`;
 
 for (const largura of [390, 1280]) {
   test.describe(`cadastro com confirmação de e-mail (${largura}px)`, () => {
@@ -24,6 +39,7 @@ for (const largura of [390, 1280]) {
     });
 
     test('sem senha, mostra o envio igual para e-mail novo e repetido; reenviar e corrigir o e-mail', async ({ page }, testInfo) => {
+      await capturarAberturas(page);
       const { pedidos, errosDaPagina, naoTratadas } = await simularApi(page, { ...ABERTO, ...rotasDoCadastroDeTreinador() });
       await page.goto('/cadastro');
       await expect(page.getByLabel('Senha', { exact: true })).toHaveCount(0);
@@ -37,8 +53,19 @@ for (const largura of [390, 1280]) {
       await expect(page.getByText('Não achou? Veja também a caixa de spam ou lixo eletrônico.')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`cadastro-enviado-${largura}.png`), fullPage: true });
 
+      // O corpo novo (A1): "Seu nome" é o contato principal; complemento vazio não vai; documento só com os dígitos.
       const corpo = pedidos.find((p) => p.caminho === '/auth/cadastro-treinador')?.corpo as Record<string, unknown>;
-      expect(Object.keys(corpo).sort()).toEqual(['email', 'nome', 'nomeConsultoria']);
+      expect(corpo).toEqual({
+        nomeConsultoria: 'Consultoria Fictícia', nome: 'Pessoa Fictícia', email: 'nova@exemplo.test', whatsapp: '(45) 99999-8888', tipoPessoa: 'PF',
+        documento: '52998224725', nomeCobranca: 'Pessoa Fictícia da Silva', cep: '85800-000', logradouro: 'Rua Fictícia', numero: '100',
+        bairro: 'Centro', cidade: 'Cascavel', uf: 'PR',
+      });
+      expect(pedidos.filter((p) => p.caminho === '/publico/cadastro-treinador/cep')).toHaveLength(1);
+
+      // Linha fixa para todos: quem já usou o teste fala com a equipe pelo WhatsApp, com a mensagem pronta.
+      await expect(page.getByText('Já usou o teste antes? Fale com a gente.')).toBeVisible();
+      await page.getByRole('button', { name: 'Falar com a gente pelo WhatsApp' }).click();
+      await expect.poll(() => aberturas(page)).toEqual([[LINK_JA_USADO, '_blank']]);
 
       // Reenviar manda o mesmo pedido de novo e avisa que o link anterior deixou de valer.
       await page.getByRole('button', { name: 'Reenviar o link' }).click();
@@ -49,7 +76,9 @@ for (const largura of [390, 1280]) {
       await page.getByRole('button', { name: 'Corrigir o e-mail' }).click();
       await expect(page.getByLabel('Nome da consultoria')).toHaveValue('Consultoria Fictícia');
       await page.getByLabel('E-mail', { exact: true }).fill('ja-tem-conta@exemplo.test');
-      await page.getByRole('button', { name: 'Enviar link de confirmação' }).click();
+      await continuar(page);
+      await continuar(page);
+      await page.getByRole('button', { name: CRIAR }).click();
       const textoRepetido = await page.getByText(/Enviamos um link para/).innerText();
       expect(textoRepetido.replace('ja-tem-conta@exemplo.test', 'X')).toBe(textoNovo.replace('nova@exemplo.test', 'X'));
       expect(errosDaPagina).toEqual([]);
@@ -64,6 +93,95 @@ for (const largura of [390, 1280]) {
       await expect(page.getByRole('heading', { level: 1, name: 'Criar conta de treinador' })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`cadastro-503-${largura}.png`), fullPage: true });
       expect(errosDaPagina).toEqual([]);
+    });
+
+    test('cada passo bloqueia com o campo ausente, no próprio campo, e o Continuar só confere o passo atual', async ({ page }, testInfo) => {
+      const { pedidos, errosDaPagina } = await simularApi(page, { ...ABERTO, ...rotasDoCadastroDeTreinador() });
+      await page.goto('/cadastro');
+      await continuar(page);
+      for (const texto of ['Informe o nome da consultoria.', 'Informe seu nome.', 'Informe o e-mail.']) await expect(page.getByText(texto)).toBeVisible();
+      await expect(page.getByLabel('Nome da consultoria')).toBeFocused();
+      await page.screenshot({ path: testInfo.outputPath(`cadastro-passo1-erros-${largura}.png`), fullPage: true });
+
+      await preencherConta(page);
+      await continuar(page);
+      for (const texto of ['Escolha pessoa física ou jurídica.', 'Informe o CPF ou o CNPJ.', 'Informe o nome completo ou a razão social.',
+        'Informe o WhatsApp.']) await expect(page.getByText(texto)).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`cadastro-passo2-erros-${largura}.png`), fullPage: true });
+
+      await page.getByRole('radio', { name: 'Pessoa física' }).click();
+      // Decisão 5: em PF, o nome completo vem preenchido com "Seu nome", editável.
+      await expect(page.getByLabel('Nome completo')).toHaveValue('Pessoa Fictícia');
+      await page.getByLabel('CPF', { exact: true }).fill('529.982.247-26');
+      await page.getByLabel('Nome completo').fill('Pessoa Fictícia da Silva');
+      await page.getByLabel('WhatsApp', { exact: true }).pressSequentially('45999998888');
+      await continuar(page);
+      await expect(page.getByText('CPF inválido. Confira os 11 números.')).toBeVisible();
+      await expect(page.getByText('529.982.247-26', { exact: true })).toHaveCount(0);
+      // Pessoa jurídica: o mesmo campo vira CNPJ, e o inválido também bloqueia.
+      await page.getByRole('radio', { name: 'Pessoa jurídica' }).click();
+      await page.getByLabel('CNPJ', { exact: true }).fill('11.222.333/0001-80');
+      await page.getByLabel('Razão social').fill('Consultoria Fictícia Ltda');
+      await continuar(page);
+      await expect(page.getByText('CNPJ inválido. Confira os 14 caracteres.')).toBeVisible();
+      await page.getByLabel('CNPJ', { exact: true }).fill(CNPJ_FICTICIO);
+      await continuar(page);
+      await expect(page.getByRole('heading', { level: 2, name: 'Endereço' })).toBeVisible();
+
+      await page.getByRole('button', { name: CRIAR }).click();
+      for (const texto of ['Informe o CEP.', 'Informe a rua ou avenida.', 'Informe o número (ou s/n).', 'Informe o bairro.', 'Informe a cidade.', 'Escolha a UF.']) {
+        await expect(page.getByText(texto)).toBeVisible();
+      }
+      // Complemento é o único opcional: nunca tem mensagem de falta.
+      await expect(page.getByLabel('Complemento (opcional)')).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`cadastro-passo3-erros-${largura}.png`), fullPage: true });
+      expect(pedidos.filter((p) => p.caminho === '/auth/cadastro-treinador')).toHaveLength(0);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('Voltar mantém o que foi digitado; CEP que falha deixa digitar o endereço; complemento é opcional', async ({ page }, testInfo) => {
+      const { pedidos, errosDaPagina } = await simularApi(page, { ...ABERTO, ...rotasDoCadastroDeTreinador({ cepIndisponivel: true }) });
+      await page.goto('/cadastro');
+      await preencherAteOEndereco(page);
+      await expect(page.getByText('3 de 3')).toBeVisible();
+      await page.getByRole('button', { name: 'Voltar para Dados' }).click();
+      await expect(page.getByLabel('CPF', { exact: true })).toHaveValue(CPF_FICTICIO);
+      await expect(page.getByLabel('Nome completo')).toHaveValue('Pessoa Fictícia da Silva');
+      await page.getByRole('button', { name: 'Voltar para Conta' }).click();
+      await expect(page.getByLabel('Seu nome')).toHaveValue('Pessoa Fictícia');
+      await continuar(page);
+      await continuar(page);
+
+      await page.getByLabel('CEP').fill('85800-000');
+      await expect(page.getByText('Não deu para buscar o endereço agora. Preencha os campos abaixo.')).toBeVisible();
+      await page.getByLabel('Rua, avenida…').fill('Rua Digitada');
+      await page.getByLabel('Número').fill('s/n');
+      await page.getByLabel('Bairro').fill('Centro');
+      await page.getByLabel('Cidade').fill('Toledo');
+      await page.getByRole('button', { name: /^UF:/ }).click();
+      await page.getByRole('radio', { name: 'PR', exact: true }).click();
+      await page.screenshot({ path: testInfo.outputPath(`cadastro-cep-falhou-${largura}.png`), fullPage: true });
+      await page.getByRole('button', { name: CRIAR }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Confira seu e-mail' })).toBeVisible();
+      const corpo = pedidos.find((p) => p.caminho === '/auth/cadastro-treinador')?.corpo as Record<string, unknown>;
+      expect(corpo).toMatchObject({ logradouro: 'Rua Digitada', numero: 's/n', cidade: 'Toledo', uf: 'PR' });
+      expect('complemento' in corpo).toBe(false);
+      expect(errosDaPagina).toEqual([]);
+    });
+
+    test('erro da API num campo de outro passo volta a ele com a mensagem no campo', async ({ page }) => {
+      await simularApi(page, {
+        ...ABERTO, ...rotasDoCadastroDeTreinador(),
+        'POST /auth/cadastro-treinador': (_p, route) => {
+          const e = erroApi(400, 'Dados inválidos.', 'DADOS_INVALIDOS', [{ field: 'documento', message: 'CPF inválido.' }]);
+          return json(route, e.corpo, e.status);
+        },
+      });
+      await page.goto('/cadastro');
+      await pedirCadastro(page, 'nova@exemplo.test');
+      await expect(page.getByRole('heading', { level: 2, name: 'Dados' })).toBeVisible();
+      await expect(page.getByText('CPF inválido.', { exact: true })).toBeVisible();
+      await expect(page.getByLabel('CPF', { exact: true })).toBeFocused();
     });
 
     test('a confirmação lê o código do fragmento, limpa o endereço, cria a senha e entra no painel', async ({ page }, testInfo) => {

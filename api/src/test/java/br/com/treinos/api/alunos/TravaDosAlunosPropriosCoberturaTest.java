@@ -30,11 +30,12 @@ class TravaDosAlunosPropriosCoberturaTest extends AbstractIntegrationTest {
 
     /**
      * Sem aluno no id do caminho, padrão exato (rota nova por id sob estes prefixos falha aqui e pede decisão): agenda pessoal do
-     * próprio membro, modelos de mensagem dos interessados e a comunidade (mural, aulões, grupos e perfis são da consultoria inteira,
+     * próprio membro, medidas de alimentos da TACO, modelos de mensagem dos interessados e a comunidade (mural, aulões, grupos e perfis são da consultoria inteira,
      * como para os próprios alunos; a decisão de travar ou não fica com o Gustavo, registrada no plano).
      */
     private static final List<String> SEM_ALUNO_EXATAS = List.of("/agenda/agendas/{id}", "/agenda/agendas/{id}/contagem",
             "/agenda/eventos/{id}",
+            "/catalogo/alimentos/{id}/medidas",
             "/comunidade/aulas/{id}", "/comunidade/aulas/{id}/comentarios", "/comunidade/aulas/comentarios/{id}",
             "/comunidade/capas/{id}", "/comunidade/mural/{id}", "/comunidade/mural/{id}/comentarios",
             "/comunidade/mural/comentarios/{id}", "/comunidade/mural/fotos/{id}", "/comunidade/mural/{id}/denuncias/dispensar",

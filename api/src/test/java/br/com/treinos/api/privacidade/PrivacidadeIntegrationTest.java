@@ -475,7 +475,7 @@ class PrivacidadeIntegrationTest extends AbstractIntegrationTest {
         assertThat(dados.get("secoesOmitidas").valueStream().map(JsonNode::asString))
                 .containsExactlyInAnyOrder("treinos", "dietas", "mobilidades", "registros", "mobilidadeRegistros", "sessoesConcluidas", "notasDeExercicio", "avisosDeNotaNoTreino",
                         "atualizacoes", "anamneses", "inscricao", "financeiro", "compromissos", "avisosDeCompromisso", "agua", "contratos",
-                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "satisfacao");
+                        "comunidade", "regrasDeAtencao", "placasDosExercicios", "satisfacao", "marcacoesDaDieta", "preferenciaDeAgua");
         assertThat(dados.has("treinos")).isFalse();
         assertThat(dados.has("anamneses")).isFalse();
         assertThat(dados.has("dietas")).isFalse();

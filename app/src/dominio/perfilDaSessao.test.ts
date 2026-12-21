@@ -27,6 +27,19 @@ describe('perfilDoEu', () => {
     expect(perfilDoEu({ ...EU, importacaoPorImagemHabilitada: true }).importacaoPorImagemHabilitada).toBe(true);
   });
 
+  it('guarda o teste grátis em curso; ausente é fora do teste', () => {
+    expect(perfilDoEu({ ...EU, emTeste: true }).emTeste).toBe(true);
+    expect(perfilDoEu(EU).emTeste).toBe(false);
+  });
+
+  it('guarda dadosCobrancaPendentes; ausente vale falso e atualização limpa quando a API devolve falso', () => {
+    expect(perfilDoEu({ ...EU, dadosCobrancaPendentes: true }).dadosCobrancaPendentes).toBe(true);
+    expect(perfilDoEu(EU).dadosCobrancaPendentes).toBe(false);
+    const pendente = perfilDoEu({ ...EU, dadosCobrancaPendentes: true });
+    const concluido = perfilAtualizado(pendente, perfilDoEu({ ...EU, dadosCobrancaPendentes: false }));
+    expect(concluido?.dadosCobrancaPendentes).toBe(false);
+  });
+
   it('guarda o WhatsApp da consultoria do aluno; ausente fica ausente', () => {
     expect(perfilDoEu({ ...EU, whatsappDaConsultoria: '45999998888' }).whatsappDaConsultoria).toBe('45999998888');
     expect(perfilDoEu(EU).whatsappDaConsultoria).toBeUndefined();

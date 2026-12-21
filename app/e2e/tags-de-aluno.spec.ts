@@ -369,11 +369,11 @@ for (const [largura, aoLado] of [[1600, true], [390, false]] as const) {
         const tituloDaLista = (await page.getByRole('heading', { name: /^Tags da consultoria/ }).boundingBox())!;
         const caixaDaDica = (await dica.boundingBox())!;
         expect(Math.abs(caixaDaDica.y + caixaDaDica.height / 2 - (tituloDaLista.y + tituloDaLista.height / 2))).toBeLessThan(12);
-        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.')).toHaveCount(0);
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toHaveCount(0);
         await dica.click();
-        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.')).toBeVisible();
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toBeVisible();
         await page.keyboard.press('Escape');
-        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.')).toHaveCount(0);
+        await expect(page.getByText('Só a equipe vê as tags: o aluno não vê.', { exact: true })).toHaveCount(0);
       }
       await capturar(page, `tela-${largura}-claro`);
       await page.getByRole('link', { name: '3 alunos', exact: true }).click();

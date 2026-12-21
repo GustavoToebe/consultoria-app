@@ -68,22 +68,22 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
     @Test
     void concluidaQueAindaEAAtualAceitaTreinoEMobilidade() throws Exception {
         assertThat(api.get("/aluno/mobilidade", aluno, 200).get("pastaConcluidaEm").isNull()).isTrue();
-        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        finalizarHaTresDias();
 
         // Renovou e a pasta nova ainda está em rascunho: a concluída segue sendo a atual e funcional (D5).
         JsonNode pacote = api.get("/aluno/mobilidade", aluno, 200);
         assertThat(pacote.get("pastaConcluidaEm").isNull()).isFalse();
         assertThat(pacote.get("pastaAtual").asBoolean()).isTrue();
-        JsonNode treinos = enviarTreino(aluno, List.of(serie(UUID.randomUUID(), versaoTreino, hoje.plusDays(2))));
+        JsonNode treinos = enviarTreino(aluno, List.of(serie(UUID.randomUUID(), versaoTreino, hoje)));
         assertThat(situacoes(treinos)).containsExactly("ACEITO");
         assertThat(treinos.at("/resultados/0").hasNonNull("codigo")).isFalse();
-        assertThat(situacoes(enviarMobilidade(aluno, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje.plusDays(2))))))
+        assertThat(situacoes(enviarMobilidade(aluno, List.of(item(UUID.randomUUID(), versaoMobilidade, hoje)))))
                 .containsExactly("ACEITO");
     }
 
     @Test
     void depoisDaConclusaoESemSerAAtualRecusaSoODepoisEORestoDoLotePassa() throws Exception {
-        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        finalizarHaTresDias();
         // A pasta nova publica o treino e vira a atual; a mobilidade ativa segue sendo a da pasta concluída.
         String nova = novaPasta("Plano 2");
         publicar("planos-treino", nova, treino.conteudo());
@@ -94,10 +94,10 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
 
         UUID depois = UUID.randomUUID();
         JsonNode treinos = enviarTreino(aluno, List.of(
-                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(1)),
-                serie(UUID.randomUUID(), versaoTreino, hoje),
-                serie(depois, versaoTreino, hoje.plusDays(1)),
-                serie(UUID.randomUUID(), versaoNova, hoje.plusDays(1))));
+                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(4)),
+                serie(UUID.randomUUID(), versaoTreino, hoje.minusDays(3)),
+                serie(depois, versaoTreino, hoje.minusDays(2)),
+                serie(UUID.randomUUID(), versaoNova, hoje.minusDays(2))));
         // Antes e no próprio dia da conclusão: aceito, mesmo chegando depois (treino offline não se perde).
         assertThat(situacoes(treinos)).containsExactly("ACEITO", "ACEITO", "RECUSADO", "ACEITO");
         assertThat(treinos.at("/resultados/2/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
@@ -107,8 +107,8 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
 
         UUID itemDepois = UUID.randomUUID();
         JsonNode itens = enviarMobilidade(aluno, List.of(
-                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(1)),
-                item(itemDepois, versaoMobilidade, hoje.plusDays(1))));
+                item(UUID.randomUUID(), versaoMobilidade, hoje.minusDays(4)),
+                item(itemDepois, versaoMobilidade, hoje.minusDays(2))));
         assertThat(situacoes(itens)).containsExactly("ACEITO", "RECUSADO");
         assertThat(itens.at("/resultados/1/codigo").asString()).isEqualTo("PASTA_CONCLUIDA");
         // O recusado por pasta concluída não é gravado: reabrir a pasta deixa o mesmo registro entrar.
@@ -125,7 +125,7 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(daAtual.get("pastaConcluidaEm").isNull()).isTrue();
 
         // Concluída e ainda a atual (pasta nova em rascunho): sem faixa.
-        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        finalizarHaTresDias();
         String nova = novaPasta("Plano 2");
         assertThat(api.get("/aluno/dieta", aluno, 200).get("pastaAtual").asBoolean()).isTrue();
 
@@ -159,7 +159,7 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void outraConsultoriaNaoAcessaNemDescobreQueAPastaFoiConcluida() throws Exception {
-        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        finalizarHaTresDias();
         publicar("planos-treino", novaPasta("Plano 2"), treino.conteudo());
 
         JsonNode outroTreinador = api.novoTreinador();
@@ -175,6 +175,15 @@ class PastaConcluidaIntegrationTest extends AbstractIntegrationTest {
         assertThat(itens.at("/resultados/0/motivo").asString()).isEqualTo("Mobilidade não encontrada para este aluno.");
         assertThat(itens.at("/resultados/0").hasNonNull("codigo")).isFalse();
         api.get("/aluno/pastas/" + pasta, deFora, 404);
+    }
+
+    /**
+     * Finaliza a pasta e recua a conclusão 3 dias: o servidor não aceita data futura, então o "depois da conclusão" do teste
+     * tem de ser um dia que já passou.
+     */
+    private void finalizarHaTresDias() throws Exception {
+        api.post("/pastas/" + pasta + "/finalizar", treinador, Map.of(), 200);
+        jdbc.update("update pasta_plano set concluida_em = now() - interval '3 days' where id = ?::uuid", pasta);
     }
 
     private String novaPasta(String titulo) throws Exception {

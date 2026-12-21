@@ -8,6 +8,10 @@ import { SOBRA_NA_BASE } from './base-da-janela';
  * lista de altura fixa pequena que corta o conteúdo havendo espaço (as Tags dos alunos com 2,5 de 5 tags visíveis): se o
  * conteúdo caberia até a base, a caixa não devia rolar; se não caberia, ela vai até a base antes de rolar. É a regra 2 de
  * `base-da-janela.ts` (só das rotas com `ateABase`) para todas. Popover, balão e folha em portal ficam de fora (`fixed`).
+ * Também ficam de fora, como na terceira medida (`colunas.ts`): a caixa dentro de uma coluna que gruda ao rolar
+ * (`position: sticky` nela ou num ancestral até a rolagem principal: o índice e as perguntas da Ajuda, que terminam junto
+ * com o centro por decisão de 11/12, e a lista dos Contratos da ficha) e a marcada `data-rolagem-na-altura-do-vizinho`
+ * (altura presa a uma peça ao lado por decisão de tela: a tabela das datas na altura do gráfico da Evolução, 15/12).
  * Devolve as falhas em texto (vazio = passou).
  */
 export async function medirRolagemInterna(page: Page): Promise<string[]> {
@@ -34,6 +38,13 @@ export async function medirRolagemInterna(page: Page): Promise<string[]> {
       }
       return false;
     };
+    const presaDeProposito = (el: HTMLElement) => {
+      if (el.closest('[data-rolagem-na-altura-do-vizinho]')) return true;
+      for (let p: HTMLElement | null = el; p && p !== principal; p = p.parentElement) {
+        if (getComputedStyle(p).position === 'sticky' && p.getBoundingClientRect().height <= window.innerHeight) return true;
+      }
+      return false;
+    };
     const quem = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('data-testid') ? `[${el.getAttribute('data-testid')}]` : ''} ${(el.textContent ?? '').trim().slice(0, 40)}`;
     const falhas: string[] = [];
     for (const el of comRolagem) {
@@ -41,7 +52,7 @@ export async function medirRolagemInterna(page: Page): Promise<string[]> {
       const r = el.getBoundingClientRect();
       if (r.right <= direitaDoMenu + 1 || r.width === 0 || r.height === 0 || r.top >= window.innerHeight || fora(el)) continue;
       const folga = Math.round(window.innerHeight - r.bottom);
-      if (folga <= sobraNaBase) continue;
+      if (folga <= sobraNaBase || presaDeProposito(el)) continue;
       const caberia = r.top + el.scrollHeight <= window.innerHeight;
       falhas.push(`${quem(el)}: rola por dentro (${el.scrollHeight} px em ${el.clientHeight}) e acaba ${folga} px antes da base da janela${caberia ? ' (o conteúdo caberia)' : ''}`);
     }

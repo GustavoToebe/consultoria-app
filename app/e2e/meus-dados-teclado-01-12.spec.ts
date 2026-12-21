@@ -55,6 +55,10 @@ for (const largura of [360, 390]) {
 
     // Um campo de baixo, focado com a janela já pequena e depois de voltar a grande.
     await page.setViewportSize({ width: largura, height: 844 });
+    // A folha precisa ver a janela grande (o rodapé desce) antes de encolher de novo: se o ResizeObserver pular o quadro de
+    // 844, a altura final é a mesma da última que ele viu, o `onLayout` não vem e nada rola até o campo.
+    const rodape = folha.locator('[data-rodape-da-folha]');
+    await expect.poll(async () => ((await rodape.boundingBox())?.y ?? 0) > COM_TECLADO).toBe(true);
     const complemento = folha.getByRole('textbox', { name: /^Complemento/ });
     await complemento.focus();
     await page.setViewportSize({ width: largura, height: COM_TECLADO });

@@ -76,10 +76,10 @@ for (const largura of [390, 1280]) {
 
 // O selo "Recorde" do aviso usa a cor de conquista (`docs/planos/hierarquia-visual-tres-temas.md`, D9, 17/11); a medalha,
 // o selo da série e a contagem da lista do dia seguem o violeta de indicador (`docs/planos/cores-de-destaque.md`, D6); o
-// "Feita" recém-marcado continua verde (conclusão). Claro e escuro, com captura em 390 px (aviso aberto, sobre o vidro).
+// ✓ da série feita continua verde (conclusão; a linha fechada da sanfona não tem mais o selo "Feita", 15/12). Claro e escuro, com captura em 390 px (aviso aberto, sobre o vidro).
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 for (const tema of ['CLARO', 'ESCURO'] as const) {
-  test(`recorde em violeta e "Feita" em verde (${tema.toLowerCase()})`, async ({ page }, testInfo) => {
+  test(`recorde em violeta e o ✓ da feita em verde (${tema.toLowerCase()})`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 900 });
     await page.addInitScript(([id, t]) => localStorage.setItem(`treinos:${id}:preferencias`, JSON.stringify({ tema: t })), [ALUNO.id, tema] as const);
     const api = await abrir(page, true);
@@ -99,7 +99,8 @@ for (const tema of ['CLARO', 'ESCURO'] as const) {
     await expect(aviso(page)).toHaveCount(0);
     await expect(page.getByText('Recorde', { exact: true })).toBeVisible();
     expect(await cor(page.getByText('Recorde', { exact: true }))).toBe(violeta);
-    expect(await cor(page.getByText('Feita', { exact: true }))).toBe(sucesso);
+    await expect(page.getByText('Feita', { exact: true })).toHaveCount(0);
+    expect(await page.getByRole('checkbox', { name: /^Marcar série 1 como feita/ }).evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(sucesso);
     const medalha = page.getByLabel(/Série 1, recorde pessoal: /).locator('svg');
     expect((await medalha.getAttribute('stroke'))?.toLowerCase()).toBe(PALETA_DE_DESTAQUE[tema === 'CLARO' ? 'claro' : 'escuro'].violeta.toLowerCase());
     await page.goto(LISTA);

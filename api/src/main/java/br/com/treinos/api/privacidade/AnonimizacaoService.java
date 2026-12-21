@@ -65,6 +65,7 @@ public class AnonimizacaoService {
     private final br.com.treinos.api.agenda.AgendaService agenda;
     private final br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas;
     private final br.com.treinos.api.agua.AguaDoDiaService agua;
+    private final br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta;
     private final br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas;
     private final br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp;
     private final br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano;
@@ -86,7 +87,8 @@ public class AnonimizacaoService {
                                br.com.treinos.api.ciclo.CicloMenstrualService ciclo,
                                br.com.treinos.api.agenda.AgendaService agenda,
                                br.com.treinos.api.avaliacoes.AvaliacaoFisicaService avaliacoesFisicas,
-                               br.com.treinos.api.agua.AguaDoDiaService agua, br.com.treinos.api.push.PushService push,
+                               br.com.treinos.api.agua.AguaDoDiaService agua,
+                               br.com.treinos.api.marcacaodieta.MarcacaoDaDietaService marcacoesDaDieta, br.com.treinos.api.push.PushService push,
                                br.com.treinos.api.importacao.assistida.ImportacaoAssistidaDoAluno importacoesAssistidas,
                                br.com.treinos.api.whatsapp.FilaDeAvisos avisosPeloWhatsApp,
                                br.com.treinos.api.planos.liberacao.AvisosDePlanoLiberado avisosDePlano,
@@ -109,6 +111,7 @@ public class AnonimizacaoService {
         this.importacoesAssistidas = importacoesAssistidas;
         this.push = push;
         this.agua = agua;
+        this.marcacoesDaDieta = marcacoesDaDieta;
         this.agenda = agenda;
         this.avaliacoesFisicas = avaliacoesFisicas;
         this.anamneses = anamneses;
@@ -187,6 +190,8 @@ public class AnonimizacaoService {
         importacoesAssistidas.apagarDoAluno(alunoId);
         // Água marcada pelo aluno (dado de dieta): sai inteira, como a dieta.
         agua.apagarDoAluno(consultoriaId, alunoId);
+        // Alimentos que o aluno marcou da dieta e a preferência de marcar (dado de dieta): saem inteiros.
+        marcacoesDaDieta.apagarDoAluno(consultoriaId, alunoId);
         atualizacoes.findByAlunoIdOrderByDataAtualizacaoDesc(alunoId).forEach(a -> a.limparDadosPessoais());
         // Pontos de atenção (V112): dado derivado de saúde; a atualização fica, então o cascade não roda. Com a chave desligada também.
         atencao.apagarDoAluno(consultoriaId, alunoId);

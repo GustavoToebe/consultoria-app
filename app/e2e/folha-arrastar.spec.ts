@@ -112,7 +112,7 @@ test('escolher exercício: "Mostrar mais" de 80 em 80 (80, 160, 200), a busca vo
   const { naoTratadas, errosDaPagina } = await abrirEditor(page, muitos);
   await page.getByRole('button', { name: 'Adicionar exercício' }).first().click();
   const folha = page.getByRole('dialog', { name: 'Escolher exercício' });
-  const caixas = folha.getByRole('listbox').getByRole('option').filter({ hasNotText: 'como exercício manual' });
+  const caixas = folha.getByRole('listbox').getByRole('option').filter({ hasNotText: /^Criar/ });
   await expect(caixas).toHaveCount(80);
   await expect(folha.getByText('Mostrando 80 de 200.')).toBeVisible();
   // Com a lista cortada, marcar leva só os 80 exibidos.

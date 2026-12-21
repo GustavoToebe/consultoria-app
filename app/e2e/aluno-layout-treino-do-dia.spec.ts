@@ -93,16 +93,21 @@ for (const largura of [1280, 1536, 1920, 2560, 3440]) {
   test(`${largura}: resumo à esquerda, exercícios numa coluna, na ordem${TERCEIRA[largura] ? ', e o próximo com o histórico na 3ª coluna' : ''}`, async ({ page }) => {
     const { errosDaPagina, naoTratadas } = await abrir(page, largura);
     await expect(daLista(page)).toHaveCount(5);
-    const lateral = await caixa(apoio(page));
     await expect(apoio(page).getByRole('button', { name: 'Começar treino', exact: true })).toBeVisible();
     // A nota do salvamento no aparelho mora no cartão do resumo, uma vez só.
     await expect(page.getByText(NOTA, { exact: true })).toHaveCount(1);
     await expect(apoio(page).getByText(NOTA, { exact: true })).toBeVisible();
     // Uma coluna só, na ordem 1 a 5, à direita do apoio (a lista nunca passa de 1064 aqui).
-    await expect.poll(async () => new Set((await Promise.all((await daLista(page).all()).map(caixa))).map((c) => Math.round(c.x))).size).toBe(1);
-    const cartoes = await Promise.all((await daLista(page).all()).map(caixa));
-    for (let i = 1; i < cartoes.length; i++) expect(cartoes[i]!.y).toBeGreaterThan(cartoes[i - 1]!.y);
-    expect(cartoes[0]!.x).toBeGreaterThan(lateral.x + lateral.width);
+    // As colunas saem da largura medida: o apoio e a lista medidos juntos, de novo até assentar (no runner mais lento, o
+    // primeiro quadro ainda é o de uma coluna, com o apoio na largura toda).
+    let cartoes: Awaited<ReturnType<typeof caixa>>[] = [];
+    await expect(async () => {
+      const lateral = await caixa(apoio(page));
+      cartoes = await Promise.all((await daLista(page).all()).map(caixa));
+      expect(new Set(cartoes.map((c) => Math.round(c.x))).size).toBe(1);
+      for (let i = 1; i < cartoes.length; i++) expect(cartoes[i]!.y).toBeGreaterThan(cartoes[i - 1]!.y);
+      expect(cartoes[0]!.x).toBeGreaterThan(lateral.x + lateral.width);
+    }).toPass();
     const janela = await page.evaluate(() => document.documentElement.clientWidth);
     const ultimo = cartoes[cartoes.length - 1]!;
     if (TERCEIRA[largura]) {
@@ -186,9 +191,9 @@ test('1280 × 720: rolando até o fim, o apoio continua à vista com o "Começar
   expect(errosDaPagina).toEqual([]);
 });
 
-test('1920: data futura junta as duas frases da data numa só', async ({ page }) => {
+test('1920: link antigo de data futura abre o treino de hoje', async ({ page }) => {
   const { errosDaPagina } = await abrir(page, 1920, FUTURA);
-  await expect(apoio(page).getByText('Você está registrando o treino de 21/10/2026 e poderá concluí-lo a partir desse dia.', { exact: true })).toBeVisible();
+  await expect(apoio(page).getByRole('button', { name: /19\/10, hoje, aberta agora/ })).toBeVisible();
   await expect(page.getByText(/Você poderá concluir este treino/)).toHaveCount(0);
   expect(errosDaPagina).toEqual([]);
 });
@@ -202,7 +207,8 @@ for (const { largura, menuMinimizado } of [{ largura: 390 }, { largura: 1024 }, 
     const nota = await caixa(page.getByText(NOTA, { exact: true }));
     expect(nota.y).toBeGreaterThan((await caixa(exercicios(page).last())).y);
     await page.goto(FUTURA);
-    await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /19\/10, hoje, aberta agora/ })).toBeVisible();
+    await expect(page.getByText('Você poderá concluir este treino a partir de 21/10/2026.', { exact: true })).toHaveCount(0);
     expect(await semRolagemDeLado(page)).toBe(true);
     expect(errosDaPagina).toEqual([]);
   });

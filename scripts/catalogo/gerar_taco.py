@@ -1,9 +1,13 @@
-"""Gera a migration V002 (catálogo de alimentos da TACO), a V089 (fibra do catálogo) e o relatório da importação.
+"""Gera a migration V002 (catálogo de alimentos da TACO), a V089 (fibra do catálogo), a V161 (leitura direta) e o
+relatório da importação.
 
 Fonte oficial: planilha do NEPA/UNICAMP em dados/fontes/taco/. O PDF da mesma edição só serve para
 conferir os valores. Valor ausente nunca vira zero: o alimento sai do catálogo e vai para o relatório.
 Só `Tr` e `NA` viram 0, e ficam registrados.
 A fibra (V089) segue as mesmas regras de `Tr` e `NA`, mas nunca tira o alimento do catálogo: sem análise, a fibra fica nula.
+A V161 corrige a regra (Gustavo): `Tr` = 0 com a marca em `tracos`; `NA` e o campo vazio = nulo, nunca 0; `*` nunca
+entra. Ela anula os 0 que a V002/V089 gravaram por `NA`, grava o sódio e insere os dois itens que a regra nova aceita.
+A V002 e a V089 continuam saindo exatamente como estão (migration publicada não muda).
 
 Uso (na raiz do repositório): python scripts/catalogo/gerar_taco.py
 """
@@ -21,6 +25,7 @@ PLANILHA = comum.RAIZ / "dados/fontes/taco/Taco-4a-Edicao.xlsx"
 PDF = comum.RAIZ / "dados/fontes/taco/taco_4_edicao_ampliada_e_revisada.pdf"
 SQL = comum.RAIZ / "api/src/main/resources/db/migration/V002__catalogo_taco.sql"
 SQL_FIBRA = comum.RAIZ / "api/src/main/resources/db/migration/V089__fibra_do_alimento.sql"
+SQL_LEITURA_DIRETA = comum.RAIZ / "api/src/main/resources/db/migration/V161__taco_leitura_direta.sql"
 RELATORIO = comum.RAIZ / "dados/relatorios/taco-importacao.md"
 
 FONTE = "TACO 4ª ed. (2011), NEPA/UNICAMP"
@@ -46,6 +51,17 @@ RESIDUO_NEGATIVO = Decimal("-0.05")
 CASAS = Decimal("0.01")  # numeric(8,2)
 # Nº do alimento -> número da nota de rodapé que a planilha colou no fim do nome (ver legenda "Teores alcoólicos").
 NOTAS_DE_RODAPE = {472: "1", 474: "2"}
+# Sódio (mg por 100 g): coluna R da planilha, 2 casas no banco (numeric(10,2)). Fica de fora da V002 e da V089.
+SODIO = ("R", 2)
+LIMITE_SODIO = Decimal("100000")  # 100 g de sódio em 100 g: acima disso o valor é impossível
+TRACOS_MAXIMO = 60  # varchar(60) da V001
+# Nome que a planilha traz errado, só na V161 (a V002 o descartou e não muda). O 540 veio só com "L"; o PDF da mesma
+# edição (Tabela 1, "Nomes diferentes" do relatório) e o CSV do brolesi/taco (data/processed/taco/taco_composicao.csv,
+# conferido em 17/12/2026, com os mesmos valores da planilha) trazem "Feijoada".
+NOMES_CORRIGIDOS = {540: "Feijoada"}
+# Fatores dos itens que a V161 insere, iguais a FatoresDeRendimento.estimar(nome, grupo, kcal, 100, "g") (como a V060 e a
+# V130 fazem no catálogo; o Python não reimplementa a regra). TacoLeituraDiretaMigrationTest confere com o Java.
+FATORES_DOS_NOVOS = {472: (Decimal("1.00"), Decimal("1.00")), 540: (Decimal("1.00"), Decimal("1.00"))}
 
 
 def normalizar_marcador(bruto):
@@ -87,6 +103,7 @@ def ler_alimentos(linhas):
                 "grupo": grupo,
                 "brutos": {n: celulas.get(col) for n, (col, _) in NUTRIENTES.items()},
                 "fibra_bruta": celulas.get(FIBRA[0]),
+                "sodio_bruto": celulas.get(SODIO[0]),
             })
         elif isinstance(codigo, str) and nome is None and len(celulas) == 1:
             if not codigo.startswith(("Número", "Alimento")):
@@ -235,6 +252,143 @@ def gerar_sql_fibra(aceitos, sha):
     return "\n".join(linhas)
 
 
+# ---- leitura direta (V161) ----
+
+NUTRIENTES_DIRETOS = ("kcal", "proteina", "gordura", "carboidrato", "fibra", "sodio")  # ordem de `tracos`
+
+
+def classificar(bruto, limite):
+    """Regra da V161: ('numero', Decimal) | ('traco', 0) | ('nulo', None) para `NA` ou campo vazio (sem dado, nunca 0)
+    | ('fora', motivo) para `*`, texto ou valor impossível."""
+    if bruto is None:
+        return ("nulo", None)
+    lido = normalizar_marcador(bruto)
+    if lido[0] == "numero":
+        valor = lido[1]
+        if RESIDUO_NEGATIVO < valor < 0:
+            return ("numero", Decimal("0.00"))
+        if valor < 0 or valor > limite:
+            return ("fora", f"valor fora do possível ({valor.quantize(Decimal('0.01'))})")
+        return ("numero", arredondar(valor))
+    if lido[0] == "traco":
+        return ("traco", Decimal("0.00"))
+    if lido[0] == "na":
+        return ("nulo", None)
+    return ("fora", lido[1])
+
+
+def ler_direto(a):
+    """Valores do alimento pela regra da V161. Macros `fora` tiram o alimento; fibra e sódio `fora` ficam nulos."""
+    brutos = {**a["brutos"], "fibra": a.get("fibra_bruta"), "sodio": a.get("sodio_bruto")}
+    limites = {"kcal": LIMITE_KCAL, "fibra": LIMITE_MACRO, "sodio": LIMITE_SODIO}
+    valores, tracos, motivos = {}, [], []
+    for n in NUTRIENTES_DIRETOS:
+        tipo, valor = classificar(brutos[n], limites.get(n, LIMITE_MACRO))
+        if tipo == "fora":
+            if n in NUTRIENTES:
+                motivos.append(f"{n}: {valor}")
+            valor = None
+        elif tipo == "traco":
+            tracos.append(n)
+        valores[n] = valor
+    texto = ",".join(tracos) or None
+    assert texto is None or len(texto) <= TRACOS_MAXIMO, a["codigo"]
+    return {"valores": valores, "tracos": texto, "motivos": motivos}
+
+
+def montar_leitura_direta(alimentos, aceitos):
+    """Aplica a V161 à planilha. Devolve {novos, fora, nulos, diretos}:
+    - novos: os que a V002 descartou e agora entram (nome corrigido, nunca com `*`), com os valores diretos;
+    - fora: os que continuam de fora, com o motivo;
+    - nulos: {nutriente: [alimento da V002]} cujo 0 gravado pela V002/V089 era `NA` ou vazio e vira nulo;
+    - diretos: {codigo: valores diretos} dos aceitos da V002 (sódio e `tracos` completo)."""
+    da_v002 = {a["codigo"]: a for a in aceitos}
+    vistos = {comum.normalizar(a["nome"]) for a in aceitos}
+    novos, fora, diretos = [], [], {}
+    nulos = {n: [] for n in NUTRIENTES_DIRETOS if n != "sodio"}
+    for a in alimentos:
+        direto = ler_direto(a)
+        if a["codigo"] in da_v002:
+            v002 = da_v002[a["codigo"]]
+            assert not direto["motivos"], a["codigo"]  # a V002 já aceitou: a regra nova não pode tirá-lo
+            for n in nulos:
+                gravado = v002["fibra"]["valor"] if n == "fibra" else v002["valores"][n]
+                if direto["valores"][n] is None and gravado is not None:
+                    nulos[n].append(a)
+            diretos[a["codigo"]] = direto
+            continue
+        nome = NOMES_CORRIGIDOS.get(a["codigo"], a["nome"])
+        motivos = list(direto["motivos"])
+        if len(re.sub(r"[^\w]", "", nome)) < 3:
+            motivos.append(f"nome inválido na planilha ('{nome}')")
+        elif comum.normalizar(nome) in vistos:
+            motivos.append("nome duplicado")
+        if motivos:
+            fora.append({**a, "motivo": "; ".join(motivos)})
+            continue
+        vistos.add(comum.normalizar(nome))
+        novos.append({**a, "nome": nome, "nome_planilha": a["nome"], **direto})
+    return {"novos": novos, "fora": fora, "nulos": nulos, "diretos": diretos}
+
+
+def gerar_sql_leitura_direta(aceitos, direta, sha):
+    linhas = [
+        "-- TACO 4ª edição como base de leitura direta: NA e vazio = nulo, sódio e os itens que faltavam.",
+        f"-- GERADO por scripts/catalogo/gerar_taco.py a partir de dados/fontes/taco/{PLANILHA.name}",
+        f"-- (sha256 {sha}). Não editar à mão.",
+        f"-- Fonte: {CITACAO}",
+        "-- Regra: `Tr` = 0 com a marca em `tracos`; `NA` e o campo vazio = nulo (sem dado), nunca 0; `*` nunca entra.",
+        "-- Só as linhas da TACO mudam; nada em `alimento` nem nas dietas (ver dados/relatorios/taco-importacao.md).",
+        "",
+        "-- Sem dado de energia (o sal): a kcal do catálogo passa a aceitar nulo. Sódio em mg por 100 g; nulo = sem dado.",
+        "ALTER TABLE catalogo_alimento ALTER COLUMN kcal DROP NOT NULL;",
+        "ALTER TABLE catalogo_alimento ADD COLUMN sodio numeric(10,2);",
+        "",
+        "-- O 0 que a V002 e a V089 gravaram por `NA` vira nulo.",
+    ]
+    for n, lista in direta["nulos"].items():
+        if not lista:
+            continue
+        codigos = ", ".join(comum.sql_texto(str(a["codigo"])) for a in lista)
+        linhas.append(f"update catalogo_alimento set {n} = null where fonte = {comum.sql_texto(FONTE)} "
+                      f"and codigo_fonte in ({codigos}) and {n} = 0;")
+    linhas.append("")
+    linhas.append("-- Sódio (`Tr` = 0 e `sodio` no fim de `tracos`); sem dado, fica nulo e não aparece aqui.")
+    com_sodio = [a for a in aceitos if direta["diretos"][a["codigo"]]["valores"]["sodio"] is not None]
+    for bloco in comum.blocos(com_sodio, 200):
+        linhas.append("update catalogo_alimento as c set sodio = v.sodio, tracos = coalesce(v.tracos, c.tracos)")
+        linhas.append("from (values")
+        valores = []
+        for a in bloco:
+            d = direta["diretos"][a["codigo"]]
+            tracos = d["tracos"] if "sodio" in (d["tracos"] or "").split(",") else None
+            valores.append(f"  (md5('catalogo-alimento:taco:{a['codigo']}')::uuid, {d['valores']['sodio']}, "
+                           f"{comum.sql_texto(tracos)})")
+        linhas.append(",\n".join(valores))
+        linhas.append(") as v(id, sodio, tracos)")
+        linhas.append("where c.id = v.id;")
+        linhas.append("")
+    if direta["novos"]:
+        linhas.append("-- Itens que a V002 descartou e a regra nova aceita (valor sem dado fica nulo).")
+        linhas.append("insert into catalogo_alimento (id, nome, base_quantidade, base_unidade, kcal, proteina, carboidrato, "
+                      "gordura, fibra, sodio, gramas_por_unidade, fonte, grupo, codigo_fonte, tracos, nome_busca, "
+                      "fator_correcao, fator_coccao) values")
+        valores = []
+        for a in direta["novos"]:
+            v = a["valores"]
+            fc, fcc = FATORES_DOS_NOVOS[a["codigo"]]
+            valores.append(
+                f"  (md5('catalogo-alimento:taco:{a['codigo']}')::uuid, {comum.sql_texto(a['nome'])}, 100, 'g', "
+                f"{comum.sql_numero(v['kcal'])}, {comum.sql_numero(v['proteina'])}, {comum.sql_numero(v['carboidrato'])}, "
+                f"{comum.sql_numero(v['gordura'])}, {comum.sql_numero(v['fibra'])}, {comum.sql_numero(v['sodio'])}, null, "
+                f"{comum.sql_texto(FONTE)}, {comum.sql_texto(a['grupo'])}, {comum.sql_texto(str(a['codigo']))}, "
+                f"{comum.sql_texto(a['tracos'])}, {comum.sql_texto(comum.normalizar(a['nome']))}, {fc}, {fcc})")
+        linhas.append(",\n".join(valores))
+        linhas.append("on conflict (id) do nothing;")
+        linhas.append("")
+    return "\n".join(linhas)
+
+
 # ---- conferência com o PDF ----
 
 _TOKEN = r"(?:\d+(?:,\d+)?[a-z]?|Tr|NA|\*)"
@@ -324,7 +478,41 @@ def _secao_fibra(aceitos):
             _tabela(["Nº", "Alimento", "Motivo"], [(a["codigo"], a["nome"], a["fibra"]["motivo"]) for a in sem])]
 
 
-def gerar_relatorio(alimentos, aceitos, descartados, contagem, sha, conferencia, sha_pdf):
+def _secao_leitura_direta(aceitos, direta):
+    """Leitura direta (V161): reconciliação, `NA` que viraram nulo, nome corrigido, sódio e a regra."""
+    novos, fora, nulos = direta["novos"], direta["fora"], direta["nulos"]
+    sodios = [d["valores"]["sodio"] for d in direta["diretos"].values()] + [a["valores"]["sodio"] for a in novos]
+    sodio_tr = sum(1 for d in list(direta["diretos"].values()) + novos if "sodio" in (d["tracos"] or "").split(","))
+    sem_sodio = [a for a in aceitos if direta["diretos"][a["codigo"]]["valores"]["sodio"] is None]
+    sem_sodio += [a for a in novos if a["valores"]["sodio"] is None]
+    corrigidos = [(a["codigo"], a["nome_planilha"], a["nome"]) for a in novos if a["nome"] != a["nome_planilha"]]
+    r = ["## Leitura direta (V161)", "",
+         "Regra (Gustavo): `Tr` = 0 com a marca em `tracos`; `NA` e o campo vazio = **nulo** (sem dado, \"—\" na tela), "
+         "nunca 0; `*` (análise sendo reavaliada) nunca entra. A V002 e a V089 gravaram `NA` como 0: a V161 anula esses "
+         "zeros só nas linhas da TACO, grava o sódio e insere os itens que a regra nova aceita. Nada muda em `alimento` "
+         "nem nas dietas.", "",
+         f"- Reconciliação: **{len(aceitos)}** na V002 + **{len(novos)}** novos = **{len(aceitos) + len(novos)}** itens "
+         f"da TACO. Continuam de fora: **{len(fora)}**.", "",
+         "### Novos", "",
+         _tabela(["Nº", "Alimento", "Grupo", "Sem dado (nulo)"],
+                 [(a["codigo"], a["nome"], a["grupo"],
+                   ", ".join(n for n in NUTRIENTES_DIRETOS if a["valores"][n] is None) or "—") for a in novos]),
+         "### Continuam de fora", "",
+         _tabela(["Nº", "Alimento", "Motivo"], [(a["codigo"], a["nome"], a["motivo"]) for a in fora]),
+         "### Nome corrigido", "",
+         _tabela(["Nº", "Planilha", "Catálogo"], corrigidos),
+         "Conferido no PDF da mesma edição (Tabela 1) e no CSV do brolesi/taco (`data/processed/taco/taco_composicao.csv`).", "",
+         "### `NA` gravado como 0 que vira nulo", "",
+         _tabela(["Nutriente", "Itens", "Nº"], [(n, len(lista), ", ".join(str(a["codigo"]) for a in lista) or "—")
+                                                for n, lista in nulos.items()]),
+         "### Sódio", "",
+         f"Coluna \"Sódio\" da planilha, em mg por 100 g. Com valor: **{sum(1 for s in sodios if s is not None)}** "
+         f"(sendo `Tr`: **{sodio_tr}**, gravados como 0 e marcados em `tracos`). Sem dado (nulo): **{len(sem_sodio)}**.", "",
+         _tabela(["Nº", "Alimento"], [(a["codigo"], a["nome"]) for a in sem_sodio])]
+    return r
+
+
+def gerar_relatorio(alimentos, aceitos, descartados, contagem, sha, conferencia, sha_pdf, direta=None):
     r = [
         "# Importação da TACO — relatório",
         "",
@@ -376,6 +564,8 @@ def gerar_relatorio(alimentos, aceitos, descartados, contagem, sha, conferencia,
               _tabela(["Nº", "Planilha", "PDF"], nomes),
               "### Não conferidos", "",
               _tabela(["Nº", "Alimento", "Motivo"], [(a["codigo"], a["nome"], m) for a, m in nao_conferidos])]
+    if direta is not None:
+        r += _secao_leitura_direta(aceitos, direta)
     return "\n".join(r) + "\n"
 
 
@@ -386,11 +576,15 @@ def main():
     sha = comum.sha256(PLANILHA)
     comum.escrever(SQL, gerar_sql(aceitos, sha))
     comum.escrever(SQL_FIBRA, gerar_sql_fibra(aceitos, sha))
+    direta = montar_leitura_direta(alimentos, aceitos)
+    comum.escrever(SQL_LEITURA_DIRETA, gerar_sql_leitura_direta(aceitos, direta, sha))
     pdf = ler_pdf(PDF)
     conferencia = conferir(alimentos, pdf) if pdf else None
     sha_pdf = comum.sha256(PDF) if pdf else None
-    comum.escrever(RELATORIO, gerar_relatorio(alimentos, aceitos, descartados, contagem, sha, conferencia, sha_pdf))
-    print(f"{len(alimentos)} na planilha, {len(aceitos)} no catálogo, {len(descartados)} descartados")
+    comum.escrever(RELATORIO, gerar_relatorio(alimentos, aceitos, descartados, contagem, sha, conferencia, sha_pdf,
+                                              direta))
+    print(f"{len(alimentos)} na planilha, {len(aceitos)} no catálogo, {len(descartados)} descartados; "
+          f"leitura direta: {len(aceitos) + len(direta['novos'])} itens ({len(direta['novos'])} novos)")
     if conferencia:
         print(f"conferência: {conferencia[3]} conferidos, {len(conferencia[0])} divergências, "
               f"{len(conferencia[2])} não conferidos, {len(conferencia[1])} nomes diferentes")

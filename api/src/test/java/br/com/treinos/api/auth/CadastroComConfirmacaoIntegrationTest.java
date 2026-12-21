@@ -208,8 +208,7 @@ class CadastroComConfirmacaoIntegrationTest extends AbstractIntegrationTest {
     private MvcResult pedir(String email) throws Exception {
         return mvc.perform(post("/auth/cadastro-treinador").header("X-Treinos-Cliente", "nativo")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("nomeConsultoria", "Consultoria " + email.toLowerCase(Locale.ROOT),
-                        "nome", "Pessoa Fictícia", "email", email)))).andReturn();
+                .content(json.writeValueAsString(ApiDeTeste.pedidoDeCadastro("Consultoria " + email.toLowerCase(Locale.ROOT), "Pessoa Fictícia", email)))).andReturn();
     }
 
     /** Pede o cadastro e devolve o código do link que chegou no e-mail. */

@@ -344,8 +344,10 @@ test('1280 × 480: o apoio mais alto que a janela não gruda nem rola por dentro
   if (pasta) await page.screenshot({ path: `${pasta}/dieta-1280x480-apoio-rolado.png` });
 });
 
-test('1920 × 1080: o apoio que cabe na janela fica grudado no topo ao rolar até as Observações', async ({ page }) => {
-  await abrir(page, { largura: 1920 }, true);
+// Desde 18/12 o apoio traz o "Marcado hoje" (marcação dos alimentos): em 1080 de altura ele passa da janela e rola com a página
+// (caso abaixo); a regra de grudar só quando cabe inteiro segue valendo e é conferida numa janela mais alta.
+test('1920 × 1440: o apoio que cabe na janela fica grudado no topo ao rolar até as Observações', async ({ page }) => {
+  await abrir(page, { largura: 1920, altura: 1440 }, true);
   await esperarArranjo(page, true);
   await expect.poll(async () => (await estiloDoApoio(page)).position).toBe('sticky');
   await cartaoDe(page, 'Medicação e ergogênicos').scrollIntoViewIfNeeded();
@@ -357,6 +359,14 @@ test('1920 × 1080: o apoio que cabe na janela fica grudado no topo ao rolar at�
   expect((await estiloDoApoio(page)).rolaPorDentro).toBe(false);
   const pasta = process.env.E2E_CAPTURAS ?? process.env.CAPTURAS;
   if (pasta) await page.screenshot({ path: `${pasta}/dieta-1920-apoio-grudado.png` });
+});
+
+test('1920 × 1080: o apoio mais alto que a janela rola com a página, sem rolagem própria', async ({ page }) => {
+  await abrir(page, { largura: 1920 }, true);
+  await esperarArranjo(page, true);
+  await expect(titulo(page, 'Marcado hoje')).toBeVisible();
+  await expect.poll(async () => (await estiloDoApoio(page)).position).toBe('relative');
+  expect((await estiloDoApoio(page)).rolaPorDentro).toBe(false);
 });
 
 test('3440 com a Largura do conteúdo Limitada: tudo dentro de 1800, duas colunas e o apoio de 440', async ({ page }) => {

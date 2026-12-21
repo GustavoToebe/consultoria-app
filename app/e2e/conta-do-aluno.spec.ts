@@ -6,7 +6,7 @@ import type { EuResponse, LoginResponse, MeusDadosResponse, RegistroEnvio } from
 import { AVISO_DO_CODIGO_DA_EXCLUSAO } from '../src/dominio/excluirConta';
 import { AVISO_DO_CODIGO_DA_SENHA } from '../src/dominio/trocaDeSenha';
 import { fazerSerie, fixarHoje, MEUS_DADOS_VAZIOS, sessaoComTopSetEBackOff, sessaoDeAluno, sessaoDeAlunoComTreino } from './aluno';
-import { ALUNO, erroApi, json, MARCA, sessao, simularApi, type PedidoFalso, type RespostasApi } from './api-falsa';
+import { ALUNO, erroApi, json, MARCA, semInternet, sessao, simularApi, voltaAInternet, type PedidoFalso, type RespostasApi } from './api-falsa';
 
 /**
  * Conta do aluno reorganizada (23/11, `docs/planos/conta-do-aluno.md`): cabeçalho de perfil (foto, nome como os colegas veem,
@@ -424,11 +424,11 @@ test('390 px: uma coluna, sem índice', async ({ page }) => {
 test('390 px: com pendência, o selo diz o estado e "Sincronizar agora" aparece e envia', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await fixarHoje(page);
-  let semInternet = true;
+  let semRede = true;
   const api = await simularApi(page, {
     ...(await sessaoDeAlunoComTreino(page, sessaoComTopSetEBackOff())),
-    'POST /aluno/execucoes/lote': (p: PedidoFalso, route: Route) => (semInternet
-      ? route.abort('internetdisconnected')
+    'POST /aluno/execucoes/lote': (p: PedidoFalso, route: Route) => (semRede
+      ? semInternet(page, route)
       : json(route, { resultados: (p.corpo as { registros: RegistroEnvio[] }).registros.map((r) => ({ id: r.id, situacao: 'ACEITO', motivo: null })) })),
     'GET /aluno/execucoes': { corpo: [] },
     'GET /aluno/foto-perfil': erroApi(404, 'Sem foto.', 'NAO_ENCONTRADO'),
@@ -446,7 +446,8 @@ test('390 px: com pendência, o selo diz o estado e "Sincronizar agora" aparece 
   const sincronizar = app.getByRole('button', { name: 'Sincronizar agora' });
   await expect(sincronizar).toBeVisible();
   const antes = api.pedidos.filter((p) => p.caminho.endsWith('/aluno/execucoes/lote')).length;
-  semInternet = false;
+  semRede = false;
+  await voltaAInternet(page);
   await sincronizar.click();
   await expect.poll(() => api.pedidos.filter((p) => p.caminho.endsWith('/aluno/execucoes/lote')).length).toBeGreaterThan(antes);
   await expect(app.getByText('Sincronizado', { exact: true })).toBeVisible({ timeout: 15_000 });

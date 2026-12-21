@@ -7,9 +7,9 @@ import { useAreaDaTela } from '../../ui/useAreaDaTela';
 
 /**
  * Aba Recebimento (pedido do Gustavo, 28/11; mesma altura em 30/11; sem faixa vazia em 08/12): da faixa larga em diante (1600 px
- * de área), três colunas da MESMA altura, formas (480) | o meio (o resto, sem teto: a homologação do Overtraining Pay em cima e
- * as integrações externas embaixo) | "O que o aluno vê" (400); o último cartão de cada coluna estica até o fim da linha
- * (`PREENCHER_A_COLUNA`), sem buraco embaixo. A homologação saiu de baixo das formas (08/12): ali a primeira coluna passava de
+ * de área), três colunas, formas (480) | o meio (o resto, sem teto: a homologação do Overtraining Pay em cima e
+ * as integrações externas embaixo) | "O que o aluno vê" (400); formas e prévia esticam até o fim da linha (`PREENCHER_A_COLUNA`),
+ * e as integrações do meio têm a altura do conteúdo (15/12, regra 4.10: a diferença fica no fim da coluna do meio). A homologação saiu de baixo das formas (08/12): ali a primeira coluna passava de
  * 2500 px de altura ao lado de um cartão de integração com dois terços vazios, e em 2560 e 3440 o meio é largo o bastante para a
  * homologação e as integrações abrirem as seções lado a lado (`secoesLadoALado`), o que deixa as três colunas com alturas
  * parecidas. A prévia não fica fixa ao rolar (uma coluna esticada não tem para onde andar). Abaixo da faixa larga, uma coluna
@@ -28,7 +28,8 @@ export function ColunasDoRecebimento({ tresColunas, formas, homologacao, integra
   const { largura } = useAreaDaTela();
   const temMeio = !!homologacao || !!integracoes;
   return (
-    <View style={[estilos.colunas, tresColunas ? estilos.lado : null, largura === 0 ? estilos.semMedida : null]}>
+    // `colunasLivres` (15/12): as integrações têm a altura do conteúdo, então a coluna do meio pode acabar antes das laterais.
+    <View style={[estilos.colunas, tresColunas ? estilos.lado : null, largura === 0 ? estilos.semMedida : null]} {...({ dataSet: { colunasLivres: 'sim' } } as object)}>
       {/* Sem o meio (nem Overtraining Pay nem integração na instalação), as formas ficam com ele: nunca um buraco à direita. */}
       <View style={[estilos.coluna, tresColunas ? (temMeio ? estilos.formas : estilos.flexivel) : null]}>{formas}</View>
       {temMeio ? (

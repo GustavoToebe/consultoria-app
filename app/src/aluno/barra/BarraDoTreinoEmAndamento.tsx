@@ -1,3 +1,4 @@
+import { DicaDeTexto } from '../../ui/DicaDeTexto';
 import { ChevronUp, Trash2 } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -13,7 +14,8 @@ import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
 import { useMovimentoReduzido } from '../../ui/useMovimentoReduzido';
 import { useDuracaoAoVivo } from '../ResumoAoVivo';
-import { useSessaoDoDia } from '../useSessaoDoDia';
+import { useRouter } from 'expo-router';
+import { caminhoDaConclusao, useSessaoDoDia } from '../useSessaoDoDia';
 import { useTreinoEmAndamentoAtual, type ValorDoTreinoEmAndamento } from './TreinoEmAndamento';
 
 export const PERGUNTA_DO_DESCARTE = 'Descartar o treino em andamento?';
@@ -45,7 +47,10 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
   const atual = exercicioDaBarra(exercicios, contexto.exercicioAtual(andamento.sessao.uid, andamento.data), dia);
   const doDia = atual ? dia.diaDe(atual) : null;
   const detalhe = doDia ? `${doDia.nome} · ${dia.feitas(doDia)} de ${doDia.series.length} ${doDia.series.length === 1 ? 'série' : 'séries'}` : andamento.sessao.nome;
-  const voltar = () => contexto.voltarAoTreino(atual?.uid ?? null);
+  const router = useRouter();
+  // Treino de ontem esquecido aberto: a acao direta leva a tela de salvar daquele dia.
+  const deOntem = andamento.data < dia.hoje;
+  const voltar = () => (deOntem ? router.push(caminhoDaConclusao(andamento.sessao.uid, andamento.data)) : contexto.voltarAoTreino(atual?.uid ?? null));
   return (
     <Animated.View entering={reduzido ? undefined : FadeInDown.duration(200).reduceMotion(ReduceMotion.System)}
       role="region" aria-label="Treino em andamento" testID="barra-do-treino"
@@ -55,11 +60,12 @@ function Barra({ contexto, andamento }: { contexto: ValorDoTreinoEmAndamento; an
         style={(estado) => [estilos.miolo, { backgroundColor: sobre(estado) ? cores.superficie2 : 'transparent' }]}>
         <View style={estilos.linha}>
           <Pulso cor={marcaPeca} reduzido={reduzido} />
-          <Texto style={estilos.rotulo}>Treino</Texto>
-          <Duracao versaoId={andamento.versaoId} sessaoUid={andamento.sessao.uid} data={andamento.data} hoje={dia.hoje} />
+          <Texto style={estilos.rotulo}>{deOntem ? 'Treino de ontem não concluído' : 'Treino'}</Texto>
+          {deOntem ? null : <Duracao versaoId={andamento.versaoId} sessaoUid={andamento.sessao.uid} data={andamento.data} hoje={dia.hoje} />}
         </View>
-        <Texto variante="pequeno" numerico numberOfLines={1}>{detalhe}</Texto>
+        <Texto variante="pequeno" numerico numberOfLines={2}>{detalhe}</Texto>
       </Pressable>
+      {doDia && doDia.nome.length > 36 ? <DicaDeTexto rotulo="Ver nome completo do exercício em andamento" texto={doDia.nome} /> : null}
       <IconeBotao Icone={Trash2} rotulo="Descartar treino" cor={cores.perigo} aoTocar={() => setConfirmando(true)} />
       <PainelConfirmacao visivel={confirmando} titulo={PERGUNTA_DO_DESCARTE} mensagem={AVISO_DO_DESCARTE}
         rotuloConfirmar="Descartar treino" rotuloCancelar="Continuar treinando" perigo carregando={descartando}
@@ -83,7 +89,7 @@ function Duracao({ versaoId, sessaoUid, data, hoje }: { versaoId: string; sessao
   const segundos = useDuracaoAoVivo(versaoId, sessaoUid, data, hoje);
   if (segundos === null) return null;
   return (
-    <Texto numerico style={[estilos.duracao, { color: cores.texto }]} accessibilityLabel={`há ${duracaoFalada(segundos)}`}>
+    <Texto style={[estilos.duracao, { color: cores.texto }]} accessibilityLabel={`há ${duracaoFalada(segundos)}`}>
       {textoDaDuracaoAoVivo(segundos)}
     </Texto>
   );
@@ -109,6 +115,6 @@ const estilos = StyleSheet.create({
   miolo: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center', borderRadius: 8, paddingHorizontal: espaco(1), gap: 2 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: espaco(1) },
   rotulo: { fontFamily: fontes.semi, fontSize: 15 },
-  duracao: { fontFamily: fontes.monoSemi, fontSize: 15, fontVariant: ['tabular-nums'] },
+  duracao: { fontFamily: fontes.semi, fontSize: 15, fontVariant: ['tabular-nums'] },
   pulso: { width: 8, height: 8, borderRadius: 4 },
 });

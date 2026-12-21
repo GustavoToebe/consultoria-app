@@ -1,3 +1,4 @@
+import { NomeCompactoDoExercicio } from './TituloDoExercicio';
 import { Moon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
@@ -135,7 +136,7 @@ function ExerciciosDeHoje({ lista }: { lista: Parameters<typeof exerciciosNoHoje
         {itens.map((e, i) => (
           <View key={e.uid} role="listitem" style={[estilos.exercicio, i > 0 && { borderTopWidth: 1, borderTopColor: cores.divisor }]}>
             <Texto numerico variante="suave" style={estilos.ordem}>{i + 1}</Texto>
-            <Texto style={estilos.nomeDoExercicio} numberOfLines={1}>{e.nome}</Texto>
+            <View style={estilos.nomeDoExercicio}><NomeCompactoDoExercicio nome={e.nome} /></View>
             <Texto variante="suave" numerico style={estilos.series}>{e.detalhe}</Texto>
           </View>
         ))}

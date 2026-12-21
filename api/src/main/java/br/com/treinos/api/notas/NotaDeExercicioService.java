@@ -293,8 +293,14 @@ public class NotaDeExercicioService {
                 return "Nota longa demais (até " + TEXTO_MAXIMO + " caracteres).";
             }
         }
-        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS)) || r.data().isAfter(hoje.plusDays(DIAS_PARA_TRAS))) {
-            return "Data fora do período aceito (60 dias para trás ou para frente).";
+        if (r.data().isBefore(hoje.minusDays(DIAS_PARA_TRAS))) {
+            return "Data fora do período aceito (até 60 dias para trás).";
+        }
+        // Nota não se escreve no futuro (hoje em Brasília é o limite). Só passa apagar uma nota que já existia
+        // (app antigo que gravou no futuro): nunca uma nota nova nem uma edição.
+        boolean apagando = r.texto() == null || r.texto().isBlank();
+        if (r.data().isAfter(hoje) && (!existentes.containsKey(r.id()) || !apagando)) {
+            return "Data no futuro: a nota só pode ser escrita até hoje. Atualize o app e abra o treino de hoje.";
         }
         if (r.alteradoNoAparelhoEm().isAfter(limiteFuturo)) {
             return "Horário do aparelho inválido.";

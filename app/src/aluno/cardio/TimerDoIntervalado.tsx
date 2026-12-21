@@ -31,17 +31,23 @@ const instante = () => Date.now();
  * etiqueta única): chamar de novo aqui soltaria a trava da rota ao parar o timer. A vibração e o anúncio do leitor de tela
  * acontecem só na troca de fase, nunca a cada segundo. O estado é do cartão: sair da tela do exercício descarta o timer.
  */
-export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar }: {
+export function TimerDoIntervalado({ cardio, numero, feita, aoTerminar, aoMudarEmCurso }: {
   cardio: Cardio;
   /** Número do bloco, para os nomes acessíveis. */
   numero: number;
   feita: boolean;
   /** Marca o bloco como feito (o mesmo registro do ✓). */
   aoTerminar: () => void;
+  /** Avisa quando o timer começa e quando acaba: o cartão da sanfona não recolhe (e não desmonta o timer) enquanto ele corre. */
+  aoMudarEmCurso?: (emCurso: boolean) => void;
 }) {
   const { cores, variante } = useTema();
   const emPrevia = useEmPrevia();
   const [timer, setTimer] = useState<TimerDoBloco | null>(null);
+  const emCurso = timer !== null;
+  useEffect(() => {
+    aoMudarEmCurso?.(emCurso);
+  }, [emCurso, aoMudarEmCurso]);
   const [agora, setAgora] = useState(instante);
   const [anuncio, setAnuncio] = useState('');
   const faseAnunciada = useRef(-1);

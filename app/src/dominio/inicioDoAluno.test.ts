@@ -1,6 +1,5 @@
 import type { ConteudoDieta, ConteudoTreino, ExercicioPlano, Sessao, TipoSessao } from '../api/tipos';
 import {
-  dataParaAbrir,
   dataPorExtenso,
   detalheDaDivisao,
   dietaNoInicio,
@@ -161,22 +160,6 @@ describe('divisões da semana', () => {
     expect(ehDeHoje(sessao('a', 1), 1)).toBe(true);
     expect(ehDeHoje(sessao('b', 2), 1)).toBe(false);
     expect(ehDeHoje(sessao('c', null), 1)).toBe(false);
-  });
-
-  // 2026-10-19 é segunda-feira.
-  it('abre hoje se é o dia dela; senão a próxima vez; sem dia fixo, hoje', () => {
-    expect(dataParaAbrir(sessao('a', 1), '2026-10-05', '2026-11-01', '2026-10-19')).toBe('2026-10-19');
-    expect(dataParaAbrir(sessao('b', 3), '2026-10-05', '2026-11-01', '2026-10-19')).toBe('2026-10-21');
-    expect(dataParaAbrir(sessao('b', 2), '2026-10-05', null, '2026-10-19')).toBe('2026-10-20');
-    expect(dataParaAbrir(sessao('x', null), '2026-10-05', '2026-11-01', '2026-10-19')).toBe('2026-10-19');
-  });
-
-  it('a próxima vez passa do fim do período: a última dentro dele', () => {
-    expect(dataParaAbrir(sessao('b', 3), '2026-10-05', '2026-10-20', '2026-10-19')).toBe('2026-10-14');
-  });
-
-  it('sem nenhuma vez dentro do período, hoje', () => {
-    expect(dataParaAbrir(sessao('b', 3), '2026-10-19', '2026-10-20', '2026-10-19')).toBe('2026-10-19');
   });
 });
 

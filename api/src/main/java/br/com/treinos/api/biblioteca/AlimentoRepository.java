@@ -13,6 +13,11 @@ public interface AlimentoRepository extends JpaRepository<Alimento, UUID> {
      * Ativos de um tipo. Alimento comum casa o nome com acento ({@code lower}); suplemento usa {@code nomeBusca}
      * (sem acento), na consulta {@link #buscarSuplementos}.
      */
+    interface NomeAtivo { UUID getId(); String getNome(); String getGrupo(); }
+
+    @Query("select a.id as id, a.nome as nome, a.grupo as grupo from Alimento a where a.ativo = true and a.tipo = :tipo order by lower(a.nome), a.id")
+    List<NomeAtivo> nomesParaSugerir(Alimento.Tipo tipo);
+
     @Query("select a from Alimento a where a.ativo = true and a.tipo = :tipo and lower(a.nome) like :padrao escape '\\' "
             + "order by lower(a.nome)")
     List<Alimento> buscarAtivosDoTipo(String padrao, Alimento.Tipo tipo);

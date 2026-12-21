@@ -1,13 +1,10 @@
-import { misturar, type Cores } from '../tema/tokens';
-
-/** Quanto do verde entra no "Fiz em parte": com 35% o miolo fica ≥ 3:1 contra o "Fiz tudo" em toda paleta (`coresDoMapa.test.ts`). */
-const TINTA_DO_PARCIAL = 0.35;
+import { textoSobre, type Cores } from '../tema/tokens';
 
 /**
- * Escala do mapa de treinos (Gustavo, 25/11): o verde de treino feito (`sucesso`) em intensidade. Vazio = `superficie3`;
- * "Fiz em parte" = o verde a 35% sobre o vazio com contorno no verde cheio (o contorno separa do vazio e do cartão);
- * "Fiz tudo" = o verde cheio.
+ * Cores do calendário de dias de treino (Gustavo, 25/11 e 18/12): o verde de treino feito (`sucesso`), nunca a cor da marca.
+ * "Fiz tudo" = fundo verde com o número e o ✓ em `sobreTudo` (branco ou preto, o que der mais contraste); "Fiz em parte" =
+ * só o contorno verde, com o ◐; sem treino = só o número. O sinal (✓ e ◐) e a legenda escrita dizem o estado sem a cor.
  */
-export function coresDoMapa(cores: Pick<Cores, 'superficie3' | 'sucesso'>) {
-  return { vazio: cores.superficie3, parcial: misturar(cores.superficie3, cores.sucesso, TINTA_DO_PARCIAL), tudo: cores.sucesso };
+export function coresDoMapa(cores: Pick<Cores, 'sucesso'>) {
+  return { tudo: cores.sucesso, sobreTudo: textoSobre(cores.sucesso) };
 }

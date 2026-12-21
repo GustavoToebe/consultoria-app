@@ -47,6 +47,7 @@ export function apiDaFichaSemDados(): RespostasApi {
     [`GET /alunos/${ID}/atualizacoes/evolucao`]: { corpo: { limite: 12, atualizacoes: 0, series: [] } },
     [`GET /alunos/${ID}/execucoes`]: { corpo: [] },
     [`GET /alunos/${ID}/agua`]: { corpo: [] },
+    [`GET /alunos/${ID}/marcacoes-da-dieta`]: { corpo: { ativa: true, dias: [] } },
     [`GET /alunos/${ID}/pesos`]: { corpo: [] },
     [`GET /alunos/${ID}/avaliacoes-fisicas`]: { corpo: [] },
     [`GET /alunos/${ID}/atividade-recente`]: { corpo: { itens: [] } },

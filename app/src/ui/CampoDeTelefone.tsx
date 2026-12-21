@@ -53,7 +53,7 @@ interface Props extends Omit<PropsDoCampo, 'valor' | 'aoMudar' | 'erroSemTexto' 
  * valor como veio, editável. Escolher o país leva o foco ao número. Texto com letra ou "@" (um e-mail preenchido pelo
  * navegador) é recusado e o valor anterior fica (`dominio/entradaDoTelefone`). O número nunca vai a log.
  */
-export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOculto, rotuloDoPais = 'País', ref, editable, maxLength = 30, ...resto }: Props) {
+export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOculto, rotuloDoPais = 'País', ref, editable, maxLength = 30, placeholder, ...resto }: Props) {
   const { cores } = useTema();
   const entrada = useRef<TextInput | null>(null);
   // O país sem número: com o campo vazio o valor não guarda o país (`montarTelefone` devolve ''), então ele mora aqui.
@@ -65,6 +65,7 @@ export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOcu
   const desabilitado = editable === false;
   const inativo = coresDoDesabilitado(cores);
   const erroVisivel = recusa ?? erro ?? null;
+  const dicaDoNumero = placeholder ?? (iso === 'BR' ? 'DDD + número' : pais ? 'Número' : '+DDI e número');
 
   const digitar = (texto: string) => {
     const conferida = entradaDoTelefone(texto, valor);
@@ -104,7 +105,7 @@ export function CampoDeTelefone({ rotulo, valor, aoMudar, erro, ajuda, rotuloOcu
         <View style={estilos.numero}>
           <Campo {...resto} rotulo={rotulo} rotuloOculto rotuloAcessivel={resto.rotuloAcessivel ?? rotulo} valor={textoDoNumero(valor)} aoMudar={digitar}
             ref={(no: TextInput | null) => { entrada.current = no; if (typeof ref === 'function') ref(no); else if (ref) ref.current = no; }}
-            erro={erroVisivel} erroSemTexto editable={editable} maxLength={maxLength} numerico keyboardType="phone-pad" inputMode="tel"
+            placeholder={dicaDoNumero} erro={erroVisivel} erroSemTexto editable={editable} maxLength={maxLength} numerico keyboardType="phone-pad" inputMode="tel"
             ajudaForaDoCampo={ajuda ? { id: idDaAjuda, texto: ajuda } : undefined} />
         </View>
       </View>

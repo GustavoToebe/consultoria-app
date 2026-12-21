@@ -17,6 +17,8 @@ async function capturar(page: Page, nome: string) {
 }
 
 async function caixa(alvo: Locator) {
+  // `boundingBox` não espera o elemento aparecer: no runner mais lento a aba ainda montava (null, "sem caixa").
+  await expect(alvo).toBeVisible();
   const c = await alvo.boundingBox();
   if (!c) throw new Error('elemento sem caixa');
   return c;
@@ -70,7 +72,12 @@ test.describe('Novo aluno', () => {
     expect(acompanhamento.x).toBeGreaterThan(identificacao.x + identificacao.width - 1);
     expect(c.y).toBeGreaterThan(n.y);
     expect(d.x).toBeGreaterThan(n.x + n.width);
-    for (const campo of [n, c, d, await caixa(page.getByLabel('Rua, avenida… *', { exact: true }))]) expect(campo.width).toBeLessThanOrEqual(560);
+    // Lote E (15/12, AGENTS.md "Identificação no formulário"): a Identificação é uma grade de 2 colunas na largura do cartão
+    // e o Nome ocupa a linha inteira dela (com uma ou duas colunas, começa com o CPF e não acaba antes dele); o teto de 560
+    // vale para os outros campos.
+    expect(Math.abs(n.x - c.x)).toBeLessThan(2);
+    expect(n.x + n.width).toBeGreaterThanOrEqual(c.x + c.width - 1);
+    for (const campo of [c, d, await caixa(page.getByLabel('Rua, avenida… *', { exact: true }))]) expect(campo.width).toBeLessThanOrEqual(560);
     // Ordem de foco: o Tab sai do CEP para a rua (dentro da coluna), sem pular para outra seção.
     await page.getByLabel('CEP *', { exact: true }).focus();
     await page.keyboard.press('Tab');

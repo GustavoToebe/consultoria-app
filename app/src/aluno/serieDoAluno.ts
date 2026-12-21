@@ -5,6 +5,7 @@ import { rotuloDescanso } from '../dominio/descanso';
 import { numeroParaTela } from '../dominio/formatos';
 import type { UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import { corDoTipoDeSerie } from '../dominio/corDaSerie';
+import { explicacaoDoCatalogo } from '../dominio/catalogoMetodologia';
 import { explicacaoDaTecnica, explicacaoDoTipo, nomeDaTecnica, nomeDoTipo, papelDe } from '../dominio/metodologia';
 import type { ChaveDeIdentificacao } from '../tema/tokens';
 
@@ -31,7 +32,7 @@ export function selosDaSerie(serie: Pick<Serie, 'tipo' | 'tecnica'>, metodologia
     tipo: nomeDoTipoDaSerie
       ? { nome: nomeDoTipoDaSerie, explicacao: explicacaoDoTipo(metodologia, serie.tipo), cor: corDoTipoDeSerie(serie.tipo, papelDe(metodologia, serie.tipo)) }
       : null,
-    tecnica: serie.tecnica ? { nome: nomeDaTecnica(metodologia, serie.tecnica.tipo), explicacao: explicacaoDaTecnica(metodologia, serie.tecnica.tipo), cor: null } : null,
+    tecnica: serie.tecnica ? { nome: nomeDaTecnica(metodologia, serie.tecnica.tipo), explicacao: explicacaoDaTecnica(metodologia, serie.tecnica.tipo) || explicacaoDoCatalogo(serie.tecnica.tipo), cor: null } : null,
   };
 }
 

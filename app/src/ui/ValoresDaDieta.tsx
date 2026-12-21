@@ -40,9 +40,14 @@ export const macroPorExtenso = (nome: string, v: number | null) => `${nome} ${v 
  * Valores com a fibra (V089), quando quem chama a conhece (`somar`, `totalDoDia`, o alimento). A fibra fica fora de
  * `MACROS`, da kcal e da legenda; tem só a marca própria (`FIBRA`). Ausente (`undefined`) = não se fala dela; nula = "—".
  */
-export type ValoresComFibra = Totais & { fibra?: number | null; fibraCompleta?: boolean; parcial?: Partial<Record<Macro, boolean>> };
+export type ValoresComFibra = Totais & { fibra?: number | null; fibraCompleta?: boolean; parcial?: Partial<Record<Macro, boolean>>; semFibra?: number };
 /** Ajuda do total parcial, uma vez por total do dia (o "(parcial)" vai junto de cada número). */
 export const AJUDA_DA_FIBRA_PARCIAL = 'Há itens sem fibra informada.';
+/** "Sem dado de fibra em 1 item." / "… em 3 itens.": a contagem dos itens que não entraram na fibra (só texto, o total não muda). */
+const itensSemFibra = (n: number) => (n === 1 ? '1 item' : `${n} itens`);
+export const textoDosItensSemFibra = (n: number) => `Sem dado de fibra em ${itensSemFibra(n)}.`;
+/** A ajuda da fibra parcial com a contagem, quando a soma a traz (`somar`, `totalDoDia`); senão, a ajuda de sempre. */
+export const ajudaDaFibraParcial = (t: ValoresComFibra) => (t.semFibra ? textoDosItensSemFibra(t.semFibra) : AJUDA_DA_FIBRA_PARCIAL);
 /** Ajuda da kcal e dos macros parciais (hotfix de 01/12, a mesma regra da fibra), uma vez por total. */
 export const AJUDA_DO_TOTAL_PARCIAL = 'Há itens sem valor informado.';
 /** ", parcial" para o leitor depois de um valor que soma só uma parte dos itens. */

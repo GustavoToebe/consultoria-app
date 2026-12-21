@@ -2,6 +2,8 @@ import { ClipboardList, Ellipsis, FileText, LayoutList, NotebookTabs, Pencil, Pl
 import { useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 
+import { useEstadoDaAba } from '../plano/sessaoDaPasta';
+
 import { LARGURA_DA_LISTA_DO_TREINO, LARGURA_DO_RESUMO_DO_TREINO } from '../../dominio/colunasDoEditor';
 import { proximaSelecao } from '../../dominio/inspetorDoTreino';
 import {
@@ -87,8 +89,8 @@ export function EditorDaMobilidade({ conteudo: mob, aoMudar, irPara, situacao, a
   const tres = useTresColunas();
   const { cores, bordas } = useTema();
   const mudar = (c: ConteudoMobilidade) => { if (!leitura) aoMudar?.(c); };
-  const [secaoUid, setSecaoUid] = useState<string | null>(null);
-  const [itemUid, setItemUid] = useState<string | null>(null);
+  const [secaoUid, setSecaoUid] = useEstadoDaAba<string | null>('secao', null);
+  const [itemUid, setItemUid] = useEstadoDaAba<string | null>('item', null);
   // Item recém-adicionado: o Nome dele nasce com o foco.
   const [itemNovo, setItemNovo] = useState<string | null>(null);
   const [editandoSecao, setEditandoSecao] = useState<Record<string, boolean>>({});

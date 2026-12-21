@@ -1,3 +1,4 @@
+import { NomeCompactoDoExercicio } from '../TituloDoExercicio';
 import { ChevronDown, ChevronUp } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,10 +11,12 @@ import {
   tituloDaSemana,
   treinosDaSemana,
 } from '../../dominio/historicoDoAluno';
+import { podeRegistrarEm } from '../../dominio/semana';
 import { useTema } from '../../tema/TemaProvider';
 import { nomeDaSerieNoHistorico } from '../serieDoAluno';
 import { ALVO_TOQUE, espaco, fontes, RAIO } from '../../tema/tokens';
 import { useCorDaDivisao } from '../../treinador/BlocoDaDivisao';
+import { Botao } from '../../ui/Botao';
 import { EntradaEmCascata, usePrimeiraLista } from '../../ui/EntradaEmCascata';
 import { sobre } from '../../ui/sobre';
 import { Texto } from '../../ui/Texto';
@@ -35,6 +38,10 @@ interface Props {
   hoje: string;
   /** A metodologia do treino em uso: o tipo da série chega como código (WARM_UP, WORKING) e o nome sai dela. */
   metodologia: Configuracao;
+  /** Abre a divisão naquela data para continuar ou editar; sem ele, ou sem a divisão no plano em uso, o botão não aparece. */
+  aoContinuar?: (sessaoUid: string, data: string) => void;
+  /** A divisão existe no plano em uso (a tela do dia só abre as dele). */
+  noPlanoEmUso?: (sessaoUid: string) => boolean;
 }
 
 /**
@@ -43,7 +50,7 @@ interface Props {
  * texto curto ("WS 3 × 10 · 40 kg"). Sem a grade dos dias nem o "Fora do período": a linha já diz o dia. A cor da divisão
  * (D13) fica na barra da esquerda. A ficha do treinador continua com a `treinador/HistoricoPorSemana`.
  */
-export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, periodo, hoje, metodologia }: Props) {
+export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, periodo, hoje, metodologia, aoContinuar, noPlanoEmUso }: Props) {
   const semanas = semanasDoHistorico(dias, periodo, hoje);
   const animar = usePrimeiraLista(semanas.length > 0, semanas.map((s) => s.inicio).join('|'));
   const treinos = semanas.flatMap(treinosDaSemanaComChave);
@@ -62,7 +69,8 @@ export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, peri
           {treinos.filter((t) => t.data >= semana.inicio && t.data <= semana.fim).map((t) => (
             <LinhaDoTreino key={t.chave} data={t.data} sessao={t.sessao} nome={nomeDaSessao(t.sessao)}
               letra={letraDaDivisaoNoHistorico(letras, nomeDaSessao(t.sessao))} metodologia={metodologia}
-              aberta={secoes.estaAberta(t.chave)} aoAlternar={() => secoes.alternar(t.chave)} />
+              aberta={secoes.estaAberta(t.chave)} aoAlternar={() => secoes.alternar(t.chave)}
+              aoContinuar={aoContinuar && noPlanoEmUso?.(t.sessao.sessaoUid) && podeRegistrarEm(t.data, hoje) ? () => aoContinuar(t.sessao.sessaoUid, t.data) : undefined} />
           ))}
         </EntradaEmCascata>
       ))}
@@ -73,8 +81,8 @@ export function RegistrosPorSemana({ dias, doPeriodo, nomeDaSessao, letras, peri
 const treinosDaSemanaComChave = (s: { dias: DiaDeTreino[] }) =>
   s.dias.flatMap((d) => d.sessoes.map((x) => ({ chave: `${d.data}:${x.planoVersaoId}:${x.sessaoUid}`, data: d.data, sessao: x })));
 
-function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodologia }: {
-  data: string; sessao: SessaoDoDia; nome: string; letra: string | null; aberta: boolean; aoAlternar: () => void; metodologia: Configuracao;
+function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodologia, aoContinuar }: {
+  data: string; sessao: SessaoDoDia; nome: string; letra: string | null; aberta: boolean; aoAlternar: () => void; metodologia: Configuracao; aoContinuar?: () => void;
 }) {
   const { cores, bordas } = useTema();
   const unidade = useUnidadeDeCarga();
@@ -99,6 +107,11 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodolo
         </View>
         <Seta size={20} color={cores.textoSuave} />
       </Pressable>
+      {aoContinuar ? (
+        <View style={estilos.continuar}>
+          <Botao rotulo="Continuar ou editar" tipo="secundario" aoTocar={aoContinuar} />
+        </View>
+      ) : null}
       {aberta ? (
         <View style={[estilos.exercicios, { borderTopColor: cores.divisor }]}>
           {sessao.exercicios.map((e) => {
@@ -106,7 +119,7 @@ function LinhaDoTreino({ data, sessao, nome, letra, aberta, aoAlternar, metodolo
             const series = seriesDoRegistro(e.series.map((s) => ({ ...s, tipo: nomeDaSerieNoHistorico(s, metodologia) })), unidade);
             return (
               <View key={e.exercicioUid} style={estilos.exercicio}>
-                <Texto numerico numberOfLines={2} style={estilos.forte}>{e.nome}</Texto>
+                <NomeCompactoDoExercicio nome={e.nome} forte />
                 {series.length ? series.map((s, i) => <Texto key={i} numerico variante="suave">{s}</Texto>) : <Texto variante="suave">—</Texto>}
               </View>
             );
@@ -130,4 +143,5 @@ const estilos = StyleSheet.create({
   forte: { fontFamily: fontes.semi },
   exercicios: { borderTopWidth: 1, paddingVertical: espaco(1.5), paddingHorizontal: espaco(1.5), gap: espaco(1.5) },
   exercicio: { gap: 2 },
+  continuar: { alignItems: 'flex-start', paddingHorizontal: espaco(1.5), paddingBottom: espaco(1) },
 });
