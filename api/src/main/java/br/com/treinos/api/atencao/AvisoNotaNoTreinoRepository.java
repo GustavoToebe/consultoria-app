@@ -36,25 +36,30 @@ public interface AvisoNotaNoTreinoRepository extends JpaRepository<AvisoNotaNoTr
     List<Linha> recentes(Instant desde, UUID responsavelId, boolean comTexto, Pageable limite);
 
     /**
-     * Dá o "visto" ao aviso (só se ainda não tinha: o primeiro vale, idempotente e sem corrida). SQL nativo, então o filtro da
-     * consultoria é explícito. Devolve quantos avisos mudaram (0 ou 1).
+     * Dá o "visto" ao aviso (só se ainda não tinha: o primeiro vale, idempotente e sem corrida). JPQL em massa: as colunas são só
+     * leitura na entidade (como {@code Aluno.podId}) e o {@code visto_em is null} no WHERE decide a corrida. Devolve quantos
+     * avisos mudaram (0 ou 1).
      */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value = "update aviso_nota_no_treino set visto_em = :agora, visto_por = :usuarioId "
-            + "where id = :id and consultoria_id = :consultoriaId and visto_em is null", nativeQuery = true)
+    @Query("update AvisoNotaNoTreino a set a.vistoEm = :agora, a.vistoPor = :usuarioId "
+            + "where a.id = :id and a.consultoriaId = :consultoriaId and a.vistoEm is null")
     int marcarVisto(UUID id, UUID consultoriaId, UUID usuarioId, Instant agora);
 
     /** O mesmo para vários avisos de uma vez ("Marcar todas como vistas"); devolve quantos mudaram. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value = "update aviso_nota_no_treino set visto_em = :agora, visto_por = :usuarioId "
-            + "where id in (:ids) and consultoria_id = :consultoriaId and visto_em is null", nativeQuery = true)
+    @Query("update AvisoNotaNoTreino a set a.vistoEm = :agora, a.vistoPor = :usuarioId "
+            + "where a.id in :ids and a.consultoriaId = :consultoriaId and a.vistoEm is null")
     int marcarVistos(java.util.Collection<UUID> ids, UUID consultoriaId, UUID usuarioId, Instant agora);
 
     /** Desfaz o "visto" do aviso (o "Desfazer" logo depois do toque). */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query(value = "update aviso_nota_no_treino set visto_em = null, visto_por = null "
-            + "where id = :id and consultoria_id = :consultoriaId", nativeQuery = true)
+    @Query("update AvisoNotaNoTreino a set a.vistoEm = null, a.vistoPor = null "
+            + "where a.id = :id and a.consultoriaId = :consultoriaId")
     int desmarcarVisto(UUID id, UUID consultoriaId);
+
+    /** O aluno de cada aviso que existe na consultoria da sessão ({@code @TenantId}), um por aviso: id de outra consultoria não vem. */
+    @Query("select a.alunoId from AvisoNotaNoTreino a where a.id in :ids")
+    List<UUID> alunosDosAvisos(java.util.Collection<UUID> ids);
 
     /** Quantos destes avisos existem na consultoria da sessão ({@code @TenantId}): id de outra consultoria não conta. */
     @Query("select count(a) from AvisoNotaNoTreino a where a.id in :ids")

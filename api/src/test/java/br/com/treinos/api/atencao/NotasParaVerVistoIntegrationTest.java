@@ -96,8 +96,12 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
     }
 
     private JsonNode membro(Set<String> permissoes) throws Exception {
-        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes), 200)
-                .path("id").asString();
+        return membro(permissoes, false);
+    }
+
+    private JsonNode membro(Set<String> permissoes, boolean soAlunosProprios) throws Exception {
+        String perfil = api.post("/perfis", admin, Map.of("nome", "Perfil " + UUID.randomUUID(), "permissoes", permissoes,
+                "soAlunosProprios", soAlunosProprios), 200).path("id").asString();
         JsonNode convite = api.post("/usuarios/convites", admin,
                 Map.of("nome", "Membro fictício", "email", ApiDeTeste.emailUnico("membro"), "perfilId", perfil), 200);
         return api.post("/publico/convites-equipe/aceitar", null,
@@ -204,5 +208,30 @@ class NotasParaVerVistoIntegrationTest extends AbstractIntegrationTest {
         assertThat(aviso(b, alheio.avisoId()).path("vistoEm").isNull()).isTrue();
 
         api.post("/notas-de-exercicio/avisos/vistas", admin, Map.of("ids", List.of()), 400);
+    }
+
+    @Test
+    void perfilTravadoNosAlunosPropriosNaoMarcaNemDesfazAvisoDeAlunoDeOutroResponsavel() throws Exception {
+        Alvo meu = notaComAviso(admin, consultoria, "Sara Fictícia Nv1");
+        Alvo alheio = notaComAviso(admin, consultoria, "Tânia Fictícia Nv1");
+        JsonNode travado = membro(Set.of("REGISTRO_LER", "REGISTRO_REAGIR", "ALUNO_LER"), true);
+        jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(travado), meu.alunoId());
+        jdbc.update("update aluno set responsavel_id = ? where id = ?", idDe(admin), alheio.alunoId());
+
+        // Aviso de aluno de outro responsável: o mesmo 404 do inexistente, em toda rota, e nada muda.
+        api.put("/notas-de-exercicio/avisos/" + alheio.avisoId() + "/visto", travado, null, 404);
+        api.delete("/notas-de-exercicio/avisos/" + alheio.avisoId() + "/visto", travado, 404);
+        api.put("/notas-de-exercicio/avisos/" + UUID.randomUUID() + "/visto", travado, null, 404);
+        api.post("/notas-de-exercicio/avisos/vistas", travado, Map.of("ids", List.of(meu.avisoId(), alheio.avisoId())), 404);
+        assertThat(aviso(admin, meu.avisoId()).path("vistoEm").isNull()).isTrue();
+        assertThat(aviso(admin, alheio.avisoId()).path("vistoEm").isNull()).isTrue();
+
+        // O do próprio aluno segue valendo, no individual e no lote.
+        api.put("/notas-de-exercicio/avisos/" + meu.avisoId() + "/visto", travado, null, 204);
+        assertThat(aviso(admin, meu.avisoId()).path("vistoEm").isNull()).isFalse();
+        api.delete("/notas-de-exercicio/avisos/" + meu.avisoId() + "/visto", travado, 204);
+        assertThat(api.post("/notas-de-exercicio/avisos/vistas", travado, Map.of("ids", List.of(meu.avisoId())), 200)
+                .path("marcadas").asInt()).isEqualTo(1);
+        assertThat(aviso(admin, alheio.avisoId()).path("vistoEm").isNull()).isTrue();
     }
 }

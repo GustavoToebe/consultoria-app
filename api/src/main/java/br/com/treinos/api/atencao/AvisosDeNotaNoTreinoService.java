@@ -1,5 +1,6 @@
 package br.com.treinos.api.atencao;
 
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Aviso;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Avisos;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Marcadas;
@@ -43,13 +44,15 @@ public class AvisosDeNotaNoTreinoService {
     private final PlanoTreinoVersaoRepository versoes;
     private final JsonMapper json;
     private final Auditoria auditoria;
+    private final AlunosDoEscopo escopo;
 
     public AvisosDeNotaNoTreinoService(AvisoNotaNoTreinoRepository avisos, PlanoTreinoVersaoRepository versoes, JsonMapper json,
-                                       Auditoria auditoria) {
+                                       Auditoria auditoria, AlunosDoEscopo escopo) {
         this.avisos = avisos;
         this.versoes = versoes;
         this.json = json;
         this.auditoria = auditoria;
+        this.escopo = escopo;
     }
 
     /**
@@ -71,12 +74,14 @@ public class AvisosDeNotaNoTreinoService {
 
     /**
      * "Marcar todas como vistas": os avisos que a tela mostra. Um id que não é desta consultoria derruba o pedido inteiro com 404
-     * (nada é marcado), para não vazar nem marcar parcial. Auditado: só a contagem, nunca texto, aluno nem ids.
+     * (nada é marcado), para não vazar nem marcar parcial; com a trava "só os próprios alunos", um aviso de aluno de outro responsável
+     * também (mesmo 404, antes de qualquer escrita). Auditado: só a contagem, nunca texto, aluno nem ids.
      */
     @Transactional
     public Marcadas marcarVistas(java.util.Collection<UUID> ids, UUID usuarioId) {
         Set<UUID> unicos = new HashSet<>(ids);
-        if (avisos.contarDaConsultoria(unicos) != unicos.size()) {
+        List<UUID> alunos = avisos.alunosDosAvisos(unicos);
+        if (alunos.size() != unicos.size() || !escopo.alcancaTodos(alunos)) {
             throw new NaoEncontradoException("Nota não encontrada.");
         }
         int marcadas = avisos.marcarVistos(unicos, TenantContext.get(), usuarioId, agora());
