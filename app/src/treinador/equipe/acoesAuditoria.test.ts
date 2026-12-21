@@ -111,6 +111,11 @@ test('o peso da placa ajustado pelo treinador tem rótulo no filtro da auditoria
   expect(ACOES_AUDITORIA.PESO_DA_PLACA_ALTERADO).toBe('Peso da placa alterado');
 });
 
+test('a meta de água definida ou removida pelo treinador tem rótulo no filtro da auditoria', () => {
+  expect(ACOES_AUDITORIA.AGUA_META_ALTERADA).toBe('Meta de água do aluno definida');
+  expect(ACOES_AUDITORIA.AGUA_META_REMOVIDA).toBe('Meta de água do aluno removida');
+});
+
 test('ações da inadimplência (pausa automática, exceção por aluno, vencimento e desconto) têm rótulo no filtro da auditoria', () => {
   for (const acao of ['ALUNO_PAUSA_AUTOMATICA_ALTERADA', 'ALUNO_ACESSO_PAUSADO_AUTOMATICAMENTE', 'COBRANCA_VENCIMENTO_ALTERADO', 'COBRANCA_DESCONTO_DADO']) expect(ACOES_AUDITORIA[acao]).toBeTruthy();
 });

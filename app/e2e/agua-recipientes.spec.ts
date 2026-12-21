@@ -168,7 +168,7 @@ test('meta: a do treinador vale e diz de quem é; sem ela, o aluno define a dele
   await expect(cartaoDaAgua(page).getByText('0 ml de 3,00 L')).toBeVisible();
   await expect(cartaoDaAgua(page).getByText('Meta definida pelo seu treinador')).toBeVisible();
   const bloco = await abrirPreferencias(page);
-  await expect(bloco.getByText('Meta definida pelo seu treinador.')).toBeVisible();
+  await expect(bloco.getByText(/^Definida pelo seu treinador\./)).toBeVisible();
   await expect(bloco.getByRole('textbox', { name: 'Minha meta por dia' })).toHaveCount(0);
   expect(comTreinador.errosDaPagina).toEqual([]);
 });

@@ -58,17 +58,36 @@ export function validarRecipiente(r: RascunhoDoRecipiente): { erros: ErrosDoReci
   return { erros, valor: erros.nome || erros.tamanho || ml === null ? null : { nome, ml } };
 }
 
-/** A meta que vale no dia e de quem é: a do treinador (a "Água por dia" da dieta) ganha da do aluno. */
+/**
+ * A meta que vale no dia e de onde vem. `origem` diz de quem é para o aluno: do treinador (a "Água por dia" da dieta ou a meta
+ * do cadastro) ou dele. `fonte` separa as três para o treinador: dieta, cadastro ou aluno.
+ */
 export interface MetaDeAgua {
   ml: number;
   origem: 'TREINADOR' | 'ALUNO';
+  fonte: 'DIETA' | 'CADASTRO' | 'ALUNO';
 }
 
-export function metaQueVale(aguaLitrosDoTreinador: number | null | undefined, metaMlDoAluno: number | null): MetaDeAgua | null {
-  const doTreinador = metaEmMl(aguaLitrosDoTreinador);
-  if (doTreinador !== null) return { ml: doTreinador, origem: 'TREINADOR' };
-  return metaMlDoAluno ? { ml: metaMlDoAluno, origem: 'ALUNO' } : null;
+const mlValido = (ml: number | null | undefined): ml is number => typeof ml === 'number' && Number.isFinite(ml) && ml > 0;
+
+/**
+ * Precedência (21/12): a "Água por dia" da dieta publicada ganha da meta que o treinador definiu no cadastro, que ganha da meta
+ * do aluno. Zero, negativo e valor que não é número valem como "sem meta" naquele degrau.
+ */
+export function metaQueVale(
+  aguaLitrosDoTreinador: number | null | undefined,
+  metaMlDoTreinador: number | null | undefined,
+  metaMlDoAluno: number | null | undefined,
+): MetaDeAgua | null {
+  const daDieta = metaEmMl(aguaLitrosDoTreinador);
+  if (daDieta !== null) return { ml: daDieta, origem: 'TREINADOR', fonte: 'DIETA' };
+  if (mlValido(metaMlDoTreinador)) return { ml: metaMlDoTreinador, origem: 'TREINADOR', fonte: 'CADASTRO' };
+  return mlValido(metaMlDoAluno) ? { ml: metaMlDoAluno, origem: 'ALUNO', fonte: 'ALUNO' } : null;
 }
+
+/** O texto da origem da meta no cartão do aluno (a dieta e o cadastro do treinador dizem o mesmo). */
+export const textoDaOrigemDaMeta = (meta: MetaDeAgua | null) =>
+  meta?.origem === 'TREINADOR' ? 'Meta definida pelo seu treinador' : meta ? 'Sua meta' : 'Sem meta de água';
 
 /**
  * A meta digitada pelo aluno, em litros por padrão ("2,5", "2,5 L"); número de 100 para cima sem unidade é lido em ml
