@@ -4,6 +4,7 @@
 
 import type { OpcoesPdf } from '../dominio/configuracaoPdf';
 import type { ModoDoEditor } from '../dominio/preferencias';
+import type { CargaExtra } from '../dominio/unidadeDeCarga';
 
 export type Papel ='TREINADOR' | 'ALUNO';
 export type Fonte = 'PADRAO' | 'METAL' | 'ESPORTIVA' | 'CONDENSADA' | 'BLOCO' | 'IMPACTO' | 'VELOCIDADE' | 'TECNICA' | 'MILITAR' | 'GOTICA'
@@ -561,7 +562,8 @@ export interface AlunoDetalhe {
 /** Foto já enviada na linha do tempo (`GET /alunos/{id}/fotos` e `GET /aluno/fotos/linha-do-tempo`). */
 export interface FotoDaLinha {
   fotoId: string;
-  origem: 'ATUALIZACAO' | 'ANAMNESE';
+  /** `HISTORICO` = foto antiga que a equipe adicionou (V171): `origemId` é a própria foto e `perguntaId` o grupo da posição. */
+  origem: 'ATUALIZACAO' | 'ANAMNESE' | 'HISTORICO';
   origemId: string;
   data: string;
   perguntaId: string;
@@ -1590,6 +1592,8 @@ export interface SerieFeita {
   /** Registro em placas: quantas e o peso que cada uma tinha NAQUELE registro; a `carga` em kg é placas × peso. Nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 export interface DiaDeTreino {
@@ -1653,6 +1657,8 @@ export interface UltimaCarga {
   /** Em placas: o que foi feito ("6 placas") e o peso da placa daquele registro; nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /**
@@ -1746,6 +1752,8 @@ export interface SerieAnterior {
   /** Em placas: o que foi feito e o peso da placa daquele registro; nulos/ausentes = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /** A última vez de um exercício: a data e as séries feitas, na ordem do plano. */
@@ -1834,6 +1842,8 @@ export interface RegistroEnvio {
   /** Em placas: quantas e o peso da placa deste registro (sempre juntos); `carga` = placas × peso. Nulos = em kg. */
   placas?: number | null;
   pesoDaPlacaKg?: number | null;
+  /** Carga extra (base + adicional, cada um na unidade digitada): a `carga` em kg é a soma. Nulo/ausente = carga simples. */
+  cargaExtra?: CargaExtra | null;
 }
 
 /** Item da mobilidade marcado (ou desmarcado) no aparelho; o `id` nasce no aparelho e torna o reenvio idempotente. */
@@ -1893,15 +1903,26 @@ export interface RecipienteDeAgua {
   ml: number;
 }
 
-/** `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula). */
+/**
+ * `GET /aluno/agua/preferencia`: os recipientes na ordem da tela (até 3) e a meta do próprio aluno (500 a 10000 ml ou nula).
+ * `metaDoTreinadorMl` é a meta que o treinador definiu no cadastro (100 a 20000 ml; nula ou ausente = nenhuma): SÓ LEITURA, o
+ * aluno nunca a altera e ela nunca vai no `PUT`.
+ */
 export interface PreferenciaDeAgua {
   recipientes: RecipienteDeAgua[];
   metaMl: number | null;
+  metaDoTreinadorMl?: number | null;
 }
 
-/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. */
-export interface PreferenciaDeAguaEnvio extends PreferenciaDeAgua {
+/** `PUT /aluno/agua/preferencia` (204): a lista inteira; o último `alteradoNoAparelhoEm` vence. Sem `metaDoTreinadorMl`. */
+export interface PreferenciaDeAguaEnvio extends Omit<PreferenciaDeAgua, 'metaDoTreinadorMl'> {
   alteradoNoAparelhoEm: string;
+}
+
+/** `GET`/`PUT /alunos/{id}/agua/meta`: a meta de água que o treinador definiu para o aluno (sem meta, os dois campos vêm nulos). */
+export interface MetaDeAguaDoTreinador {
+  metaMl: number | null;
+  atualizadaEm: string | null;
 }
 
 /**
@@ -2637,4 +2658,37 @@ export interface EstadoDasNovidades {
   vistas: string[];
   /** "Ver amanhã" foi tocado hoje (dia de Brasília): a janela de entrada não abre. */
   adiadoHoje: boolean;
+}
+
+/**
+ * Item do sino (`GET /notificacoes`): aviso do sistema (`NOTIFICACAO`, texto fixo e genérico, sem dado pessoal) ou comunicado da
+ * Central (`COMUNICADO`: `texto` é o resumo e `corpo` o Markdown limitado, só https e nunca HTML). `tipo` é o do `TipoDePush` (COMPROMISSO,
+ * PLANO_LIBERADO, ATUALIZACAO_ATENCAO, NOTA_NO_TREINO, COBRANCA_ATRASADA, ACESSO_PAUSADO, REENGAJAMENTO, SATISFACAO) ou COMUNICADO.
+ * `destino` é rota interna do app (validada de novo em `dominio/notificacoes.destinoValido` antes de navegar), nunca URL externa.
+ */
+export interface ItemDoSino {
+  id: string;
+  /** `NOVIDADE` nunca vem da API: é a novidade do app montada por `dominio/notificacoes.itemDaNovidade`. */
+  origem: 'NOTIFICACAO' | 'COMUNICADO' | 'NOVIDADE';
+  tipo: string;
+  titulo: string;
+  texto: string;
+  corpo: string | null;
+  destino: string | null;
+  urgente: boolean;
+  /** Instante ISO (data de criação do aviso ou `publicarEm` do comunicado). */
+  criadaEm: string;
+  lida: boolean;
+}
+
+/** `GET /notificacoes`: `naoLidas` soma avisos e comunicados; `novidades` só vem para o treinador (o aluno recebe `null`). */
+export interface ListaDoSino {
+  itens: ItemDoSino[];
+  naoLidas: number;
+  novidades: EstadoDasNovidades | null;
+}
+
+/** `GET /notificacoes/contagem`: avisos e comunicados ainda não lidos (as novidades não vistas o app soma do que já tem). */
+export interface ContagemDoSino {
+  naoLidas: number;
 }

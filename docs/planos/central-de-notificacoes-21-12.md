@@ -1,6 +1,6 @@
 # Overtraining — Central de notificações (treinador e aluno)
 
-Situação: Planejando · Onde: main (app) e Central (`central-api-back` e painel) · Atualizado: 21/12/2026, conferido na `origin/main` do app (20/12, `7d2f40c8b`) e da Central (15/12, `38470d4`)
+Situação: Em andamento (N1 a N5 feitos na API e no app; N7 pendente; CI pendente) · Onde: main (app) e Central (`central-api-back` e painel) · Atualizado: 21/12/2026, conferido na `origin/main` do app (20/12, `7d2f40c8b`) e da Central (15/12, `38470d4`)
 
 ## Objetivo
 
@@ -32,12 +32,12 @@ Um sino com contador, um painel e um histórico, iguais no app do treinador e no
 
 ## Passos
 
-- [ ] N1. API: tabela `notificacao` (`@TenantId`, por usuário), serviço de registro chamado pelo `PushService`, listagem unificada (notificações + novidades do estado existente), contagem e "marcar como lida" (uma e todas) — commit/run: —
-- [ ] N2. API: `comunicado` (global) e `comunicado_leitura`, entram na listagem unificada; endpoint HMAC para a Central publicar, agendar e expirar — commit/run: —
-- [ ] N3. Regra pura em `dominio/notificacoes.ts` (agrupar por dia, "há N dias", contagem "99+", ícone por tipo, destino válido, soma de notificações + novidades + comunicados) com teste — commit/run: —
-- [ ] N4. App do treinador: sino no `Cabecalho`, painel lateral (folha no celular), abas Todas e Não lidas, "Marcar todas como lidas", folha do comunicado (Fechar e Marcar como lido), "Ver todas as novidades", e retirada do contador do item Novidades do menu — commit/run: —
-- [ ] N5. App do aluno: mesmo sino e painel no Início, histórico em `/aluno/notificacoes` (sem novidades, que são só do treinador) — commit/run: —
-- [ ] N6. Central: seção nova no contrato v1, rota HMAC, e tela no painel para escrever, agendar e expirar comunicados (repositório `central`) — commit/run: —
+- [x] N1. API: tabela `notificacao` (`@TenantId`, por usuário), serviço de registro chamado pelo `PushService`, listagem unificada (notificações + o estado das novidades, que o app junta ao conteúdo que já tem), contagem e "marcar como lida" (uma e todas) — feito no commit 3dd762f22 (V173 provisória; `GET /notificacoes`, `GET /notificacoes/contagem`, `POST /notificacoes/{id}/lida`, `POST /notificacoes/lidas`); run da CI: pendente. REENGAJAMENTO e SATISFACAO (push direto, fora da fila) ainda não gravam o aviso
+- [x] N2. API: `comunicado` (global) e `comunicado_leitura` entram na listagem unificada, alimentados por um job que **busca** `GET /integracao/v1/produtos/TREINOS/comunicados` na Central (contrato 6.10, HMAC do `CentralClient`; sem rota de entrada nem endpoint de publicação no app; a cada 10 min, `treinos.comunicados.intervalo-ms`, só com a integração ligada), com upsert pelo id e revalidação do corpo e do destino — feito no commit 3dd762f22 (V174 provisória); run da CI: pendente
+- [x] N3. Regra pura em `dominio/notificacoes.ts` (agrupar por dia, "há N dias", contagem "99+", ícone por tipo, destino válido, soma de notificações + novidades + comunicados) com teste — feito no commit c74a33caa (mais `ItemDoSino`, `ListaDoSino` e as rotas `listarNotificacoes`, `contagemDeNotificacoes`, `marcarNotificacaoLida` e `marcarTodasNotificacoesLidas` em `api/`); run da CI: pendente
+- [x] N4. App do treinador: sino no `Cabecalho`, painel lateral (folha no celular), abas Todas e Não lidas, "Marcar todas como lidas", folha do comunicado (Fechar e Marcar como lido), "Ver todas as novidades", e retirada do contador do item Novidades do menu — feito nos commits 754b5d787, bc30c9b1f e f5fe049cb; run da CI: pendente. O sino mora nas ações do cabeçalho do **Início** (não em toda tela: o topo do menu lateral não cabe um terceiro ícone sem cortar o nome da consultoria, `menu-do-treinador.spec.ts`); fora do Início, o item Início do menu leva o número das não lidas (ponto no trilho, no recolhido e no celular).
+- [x] N5. App do aluno: mesmo sino e painel no Início, histórico em `/aluno/notificacoes` (sem novidades, que são só do treinador) — feito nos commits 754b5d787, bc30c9b1f e f5fe049cb; run da CI: pendente.
+- [ ] N6. Central: seção nova no contrato v1, rota HMAC, e tela no painel para escrever, agendar e expirar comunicados (repositório `central`) — feito nos commits locais 21a053b (back, V021) e a7a00f8 (painel) da branch `central-comunicados-21-12`; run da CI: pendente. **Contrato mudou de direção:** o app **busca** `GET /integracao/v1/produtos/{produto}/comunicados` (contrato v1, 6.10, HMAC existente); o N2 do app vira uma busca periódica, sem rota de entrada nem endpoint de publicação no app
 - [ ] N7. Ligar os tipos novos conforme as outras frentes entram (exame enviado, desafio, mensagem do treinador, cobrança) — commit/run: —
 
 N1 e N2 ficam com o `executor` (contrato e migration); N3 também; N4 e N5 vão para o `executor-front`; N6 é outro repositório: ler o `AGENTS.md` da Central, mapear os dois lados e levar o HMAC à revisão. Ordem: Central (N6) antes do app (N2) quando houver rota nova. Antes de N1, ler `PushService` e `docs/regras/api-integracoes-e-plataforma.md` (Push do Expo): confirmar se o registro cabe na mesma transação do evento ou precisa ser idempotente por chave.

@@ -1,6 +1,6 @@
 -- Assistente Operacional de IA (docs/planos/assistente-operacional-ia.md, passos 1 a 3). Número PROVISÓRIO (a coordenadora renumera no
 -- merge com a main). Só aditiva, para subir sem queda: tabelas novas sem FK no CREATE, índices e a FK de agente_saldo aqui; as FKs das outras
--- tabelas ficam uma por arquivo (V181 a V185), porque o classificador só aceita um ALTER com FK por migration.
+-- tabelas ficam uma por arquivo (V176 a V180), porque o classificador só aceita um ALTER com FK por migration.
 -- Privacidade (LGPD): `agente_mensagem.texto`, `agente_alteracao.snapshot_antes`/`.descricoes` e `agente_preferencia.texto` podem ter
 -- dado de saúde ou do trabalho do treinador: nunca vão a log nem à auditoria; a retenção de 90 dias (AgenteRetencao) e a anonimização
 -- do aluno apagam as conversas e as alterações. Nenhuma coluna guarda segredo; a chave do provedor fica só no ambiente.

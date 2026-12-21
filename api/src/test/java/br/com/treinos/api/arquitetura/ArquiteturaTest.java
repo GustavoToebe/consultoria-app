@@ -163,6 +163,11 @@ class ArquiteturaTest {
             "br.com.treinos.api.pagamentos.FilaDeCancelamentoAsaas",
             "br.com.treinos.api.pagamentos.LembretesRepositorio",
             "br.com.treinos.api.push.PushRepositorio",
+            // V173: avisos do sino (INSERT ... SELECT idempotente pela chave de origem, consultoria_id explícito; a retenção apaga os lidos
+            // antigos de todas as consultorias numa rotina sem TenantContext)
+            "br.com.treinos.api.notificacoes.NotificacaoRepositorio",
+            // V174: comunicados da Central (tabela global gravada pelo job sem TenantContext) e a leitura por usuário (consultoria e usuário explícitos)
+            "br.com.treinos.api.notificacoes.ComunicadoRepositorio",
             // V140: avisos do reengajamento automático (reserva com "on conflict do nothing" na chave do sumiço, liberação e a
             // leitura em lote do painel); consultoria_id explícito em tudo, a linha só guarda ids e datas
             "br.com.treinos.api.reengajamento.AvisosDeReengajamento",
@@ -276,6 +281,8 @@ class ArquiteturaTest {
                                 "AlunoExercicioController",
                                 // Placas do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe lê com PERM_REGISTRO_LER e ajusta com PERM_ALUNO_ALTERAR.
                                 "AlunoPlacasController",
+                                // Exames de sangue do próprio aluno (hasRole ALUNO, sempre o da sessão); a equipe declara PERM_EXAME_LER/PERM_EXAME_ALTERAR.
+                                "AlunoExamesController",
                                 // "Meus dados" (cadastro, telefone, endereço, sexo e CPF vazio) e ciclo da própria aluna (hasRole ALUNO, sempre a da sessão).
                                 // A leitura do treinador declara PERM_ALUNO_LER e PERM_ALUNO_SENSIVEL_LER.
                                 "MeusDadosDoAlunoController", "CicloAlunoController",
@@ -302,7 +309,10 @@ class ArquiteturaTest {
                                 "NovidadesController",
                                 // Assistente de IA: conversa e créditos são do usuário da sessão (hasRole TREINADOR; conversa de outra pessoa = 404);
                                 // cada ferramenta confere a permissão da rota equivalente. Identidade e preferências declaram PERM_.
-                                "AgenteController").contains(c.getSimpleName())))
+                                "AgenteController",
+                                // Sino do treinador e do aluno (V190): a caixa de entrada da própria conta (hasAnyRole TREINADOR/ALUNO, sempre o
+                                // usuário da sessão; item de outro usuário é 404); sem permissão granular.
+                                "NotificacoesController").contains(c.getSimpleName())))
                 .should(new ArchCondition<>("usar hasAuthority(PERM_...) em toda rota") {
                     @Override public void check(JavaClass c, ConditionEvents eventos) {
                         c.getMethods().stream().filter(ArquiteturaTest::eRota).forEach(m -> {

@@ -31,7 +31,7 @@ class AnonimizacaoRepositorio {
     }
 
     /**
-     * Assistente de IA (V180): o rascunho de antes e a descrição de cada alteração citam o plano do aluno, e a conversa aberta com
+     * Assistente de IA (V175): o rascunho de antes e a descrição de cada alteração citam o plano do aluno, e a conversa aberta com
      * ele em foco cita o resto. Saem as alterações do aluno e as conversas dele em foco (mensagens em cascata). Conversa sem o
      * aluno em foco, que só o cita no texto, sai pela retenção de 90 dias ({@code AgenteRetencao}).
      */

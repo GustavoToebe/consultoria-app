@@ -1,13 +1,14 @@
 import type { ItemDeAtividade, SituacaoLesao } from '../api/tipos';
 
 /** Abas da ficha do aluno do treinador, na ordem da tela (`?aba=` no endereço). */
-export type AbaDaFicha = 'resumo' | 'planos' | 'acompanhamento' | 'evolucao' | 'contratos' | 'ficha';
+export type AbaDaFicha = 'resumo' | 'planos' | 'acompanhamento' | 'evolucao' | 'exames' | 'contratos' | 'ficha';
 
 export const ABAS_DA_FICHA: readonly { valor: AbaDaFicha; rotulo: string }[] = [
   { valor: 'resumo', rotulo: 'Resumo' },
   { valor: 'planos', rotulo: 'Planos' },
   { valor: 'acompanhamento', rotulo: 'Acompanhamento' },
   { valor: 'evolucao', rotulo: 'Evolução' },
+  { valor: 'exames', rotulo: 'Exames' },
   { valor: 'contratos', rotulo: 'Contratos' },
   { valor: 'ficha', rotulo: 'Ficha do aluno' },
 ];
@@ -21,11 +22,11 @@ export interface ContextoDaFicha {
   contratosHabilitados?: boolean;
 }
 
-/** Blocos de conteúdo que moram nas abas Planos, Acompanhamento, Evolução e Ficha (o Resumo só reúne o que decide a próxima ação). */
+/** Blocos de conteúdo que moram nas abas Planos, Acompanhamento, Evolução, Exames e Ficha (o Resumo só reúne o que decide a próxima ação). */
 export type BlocoDaFicha =
   | 'pastas'
   | 'frequencia' | 'agua' | 'treinosConcluidos' | 'recordesDaSemana' | 'trocasDeExercicio' | 'evolucaoDasRespostas'
-  | 'peso' | 'avaliacaoFisica' | 'fotos' | 'progresso'
+  | 'peso' | 'avaliacaoFisica' | 'fotos' | 'progresso' | 'exames'
   | 'dadosDoAluno' | 'acessoAoApp' | 'planoContratado' | 'contratos' | 'anamnese' | 'lesoes';
 
 /**
@@ -49,6 +50,8 @@ const BLOCOS: readonly { bloco: BlocoDaFicha; aba: AbaDaFicha; visivel: (c: Cont
   { bloco: 'avaliacaoFisica', aba: 'evolucao', visivel: (c) => c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'progresso', aba: 'evolucao', visivel: (c) => c.pode('REGISTRO_LER') },
   { bloco: 'fotos', aba: 'evolucao', visivel: (c) => c.pode('ATUALIZACAO_LER') && c.pode('ALUNO_SENSIVEL_LER') },
+  // Exames de sangue (V169): aba própria; a permissão do exame e o dado sensível (a API exige as duas).
+  { bloco: 'exames', aba: 'exames', visivel: (c) => c.pode('EXAME_LER') && c.pode('ALUNO_SENSIVEL_LER') },
   { bloco: 'dadosDoAluno', aba: 'ficha', visivel: () => true },
   { bloco: 'acessoAoApp', aba: 'ficha', visivel: () => true },
   { bloco: 'planoContratado', aba: 'ficha', visivel: (c) => c.pagamentosHabilitados && c.pode('FINANCEIRO_LER') },

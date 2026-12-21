@@ -1,0 +1,45 @@
+package br.com.treinos.api.notificacoes;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+import java.util.UUID;
+
+/**
+ * SQL nativo do sino (V173), permitido no {@code ArquiteturaTest}: a gravação é um INSERT ... SELECT que confere o destinatário
+ * (usuário ativo, aluno ativo e não anonimizado) e é idempotente pela chave de origem; toda escrita leva {@code consultoria_id}
+ * explícito. A limpeza apaga os lidos antigos de todas as consultorias de uma vez (rotina sem {@code TenantContext}). Nada daqui lê
+ * dado de saúde, nome ou valor: o texto vem pronto, fixo e genérico, de quem registra.
+ */
+@Component
+class NotificacaoRepositorio {
+
+    private static final String ON_CONFLICT = " on conflict (usuario_id, tipo, chave) do nothing";
+
+    private final JdbcTemplate jdbc;
+
+    NotificacaoRepositorio(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    /** O usuário do aluno (ativo, não anonimizado, com acesso ao app). Verdadeiro se a linha entrou (falso: repetida ou sem destinatário). */
+    boolean registrarParaAluno(UUID consultoriaId, UUID alunoId, String tipo, String titulo, String texto, String destino, String chave) {
+        return jdbc.update("insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, destino, chave) "
+                + "select ?, a.consultoria_id, a.usuario_id, ?, ?, ?, ?, ? from aluno a where a.consultoria_id = ? and a.id = ? "
+                + "and a.ativo and a.anonimizado_em is null and a.usuario_id is not null" + ON_CONFLICT,
+                UUID.randomUUID(), tipo, titulo, texto, destino, chave, consultoriaId, alunoId) > 0;
+    }
+
+    /** O membro ativo da equipe (as permissões e o papel já foram conferidos em Java). Verdadeiro se a linha entrou. */
+    boolean registrarParaMembro(UUID consultoriaId, UUID usuarioId, String tipo, String titulo, String texto, String destino, String chave) {
+        return jdbc.update("insert into notificacao (id, consultoria_id, usuario_id, tipo, titulo, texto, destino, chave) "
+                + "select ?, u.consultoria_id, u.id, ?, ?, ?, ?, ? from usuario u where u.consultoria_id = ? and u.id = ? "
+                + "and u.ativo and u.papel = 'TREINADOR'" + ON_CONFLICT,
+                UUID.randomUUID(), tipo, titulo, texto, destino, chave, consultoriaId, usuarioId) > 0;
+    }
+
+    /** Retenção (decisão 7 do plano): os lidos há mais de {@code dias} dias, de todas as consultorias. Devolve quantos saíram. */
+    int limparLidas(int dias) {
+        return jdbc.update("delete from notificacao where lida_em is not null and lida_em < now() - make_interval(days => ?)", dias);
+    }
+}

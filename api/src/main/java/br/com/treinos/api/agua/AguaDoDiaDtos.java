@@ -69,11 +69,36 @@ public final class AguaDoDiaDtos {
         }
     }
 
-    /** O que o aluno lê da preferência; sem linha gravada vêm os dois recipientes de fábrica e meta nula. */
-    public record PreferenciaResposta(List<Recipiente> recipientes, Integer metaMl) {
+    /**
+     * O que o aluno lê da preferência; sem linha gravada vêm os dois recipientes de fábrica e meta nula. {@code metaDoTreinadorMl} é
+     * só leitura (a meta que o treinador definiu no cadastro, nula = nenhuma): nunca entra no {@link PreferenciaRequest}.
+     */
+    public record PreferenciaResposta(List<Recipiente> recipientes, Integer metaMl, Integer metaDoTreinadorMl) {
         @Override
         public String toString() {
             return "PreferenciaResposta[***]";
+        }
+    }
+
+    /** Corpo do {@code PUT /alunos/{alunoId}/agua/meta}: a meta em mililitros (100 a 20.000). */
+    public record MetaDoTreinadorRequest(Integer metaMl) {
+        @Override
+        public String toString() {
+            return "MetaDoTreinadorRequest[***]";
+        }
+    }
+
+    /** A meta do treinador para o aluno; sem meta, os dois campos vêm nulos. */
+    public record MetaDoTreinador(Integer metaMl, Instant atualizadaEm) {
+        static final MetaDoTreinador SEM_META = new MetaDoTreinador(null, null);
+
+        static MetaDoTreinador de(MetaDeAguaDoAluno m) {
+            return new MetaDoTreinador(m.getMetaMl(), m.getAtualizadaEm());
+        }
+
+        @Override
+        public String toString() {
+            return "MetaDoTreinador[***]";
         }
     }
 }

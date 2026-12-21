@@ -1,0 +1,308 @@
+package br.com.treinos.api.exames;
+
+import br.com.plataforma.comum.web.ApiError;
+import br.com.treinos.api.alunos.Aluno;
+import br.com.treinos.api.alunos.AlunoRepository;
+import br.com.treinos.api.alunos.AlunoService;
+import br.com.treinos.api.auditoria.Auditoria;
+import br.com.treinos.api.exames.ExameDtos.ExameEntrada;
+import br.com.treinos.api.exames.ExameDtos.ExameResponse;
+import br.com.treinos.api.exames.ExameDtos.ExamesResponse;
+import br.com.treinos.api.exames.ExameDtos.MarcadorEntrada;
+import br.com.treinos.api.exames.ExameDtos.PontoDoMarcador;
+import br.com.treinos.api.exames.ExameDtos.SerieDoMarcador;
+import br.com.treinos.api.fotos.ArquivosDeExame;
+import br.com.treinos.api.importacao.assistida.ia.ConfiguracaoIaImportacao;
+import br.com.treinos.api.web.Fuso;
+import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.web.ValidacaoException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Exames de sangue do aluno (V169, {@code docs/planos/exames-de-sangue-21-12.md}). O aluno e a equipe enviam e veem; o app só
+ * organiza o que o laudo traz e nunca interpreta. Quem escreve trava o aluno ({@code buscarParaAlterar}): 404 de outra
+ * consultoria, 409 se anonimizado e serialização com a anonimização. O aluno só mexe no que enviou e só até o treinador conferir
+ * (409 {@code EXAME_CONFERIDO}); o treinador, ao salvar ou conferir, fecha o exame. Valor, nome de marcador e laboratório nunca vão a
+ * log, auditoria (resumo fixo) nem mensagem de erro. O original no bucket é do {@link ArquivoDeExameService}.
+ */
+@Service
+public class ExameService {
+
+    private static final String CODIGO = "EXAME_INVALIDO";
+    private static final LocalDate DATA_MINIMA = LocalDate.of(1990, 1, 1);
+
+    private final ExameRepository exames;
+    private final ExameMarcadorRepository marcadores;
+    private final AlunoRepository alunos;
+    private final Auditoria auditoria;
+    private final ArquivosDeExame arquivos;
+    private final ConfiguracaoIaImportacao ia;
+
+    public ExameService(ExameRepository exames, ExameMarcadorRepository marcadores, AlunoRepository alunos, Auditoria auditoria,
+                        ArquivosDeExame arquivos, ConfiguracaoIaImportacao ia) {
+        this.exames = exames;
+        this.marcadores = marcadores;
+        this.alunos = alunos;
+        this.auditoria = auditoria;
+        this.arquivos = arquivos;
+        this.ia = ia;
+    }
+
+    // ---- leitura ----
+
+    @Transactional(readOnly = true)
+    public ExamesResponse listar(UUID alunoId) {
+        exigirAluno(alunoId);
+        return new ExamesResponse(arquivos.disponivel(), leituraPorIa(), respostasDoAluno(alunoId));
+    }
+
+    /** Exportação do aluno (LGPD): os mesmos exames e valores; o original do laudo não vai no JSON, só o aviso de que existe. */
+    @Transactional(readOnly = true)
+    public List<ExameResponse> exportar(UUID alunoId) {
+        exigirAluno(alunoId);
+        return respostasDoAluno(alunoId);
+    }
+
+    /** O mesmo marcador em todos os exames, para o gráfico de evolução; o ponto sem número fica na lista e fora da linha. */
+    @Transactional(readOnly = true)
+    public List<SerieDoMarcador> historico(UUID alunoId) {
+        exigirAluno(alunoId);
+        Map<UUID, Exame> doAluno = exames.findByAlunoIdOrderByDataColetaDescCriadoEmDesc(alunoId).stream()
+                .collect(Collectors.toMap(Exame::getId, e -> e));
+        Map<String, List<ExameMarcador>> porChave = new LinkedHashMap<>();
+        for (ExameMarcador m : marcadores.findByAlunoIdOrderByOrdemAsc(alunoId)) {
+            if (doAluno.containsKey(m.getExameId())) {
+                porChave.computeIfAbsent(m.getNomeChave(), k -> new ArrayList<>()).add(m);
+            }
+        }
+        Comparator<ExameMarcador> maisAntigoPrimeiro = Comparator
+                .comparing((ExameMarcador m) -> doAluno.get(m.getExameId()).getDataColeta())
+                .thenComparing(m -> doAluno.get(m.getExameId()).getCriadoEm());
+        List<SerieDoMarcador> series = new ArrayList<>();
+        porChave.forEach((chave, lista) -> {
+            lista.sort(maisAntigoPrimeiro);
+            ExameMarcador maisNovo = lista.get(lista.size() - 1);
+            series.add(new SerieDoMarcador(chave, maisNovo.getNome(), lista.stream().map(m -> new PontoDoMarcador(m.getExameId(),
+                    doAluno.get(m.getExameId()).getDataColeta(), m.getValor(), m.getValorNumerico(), m.getUnidade(),
+                    m.getFaixaDoLaudo(), m.isForaDaFaixaNoLaudo())).toList()));
+        });
+        series.sort(Comparator.comparing(SerieDoMarcador::nome, String.CASE_INSENSITIVE_ORDER));
+        return series;
+    }
+
+    // ---- escrita ----
+
+    @Transactional
+    public ExameResponse criar(UUID alunoId, boolean doAluno, ExameEntrada entrada) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        LocalDate data = dataValida(entrada.dataColeta());
+        List<MarcadorEntrada> linhas = linhasValidas(entrada.marcadores());
+        if (exames.countByAlunoId(alunoId) >= RegrasDoExame.EXAMES_POR_ALUNO) {
+            throw ExameException.limiteDeExames();
+        }
+        Exame exame = exames.saveAndFlush(new Exame(alunoId, data, RegrasDoExame.texto(entrada.laboratorio()),
+                doAluno ? Exame.ORIGEM_ALUNO : Exame.ORIGEM_TREINADOR, Instant.now()));
+        gravarMarcadores(exame, aluno.getId(), linhas);
+        auditoria.registrarEvento("EXAME_ENVIADO", "EXAME", exame.getId(),
+                doAluno ? "Enviou um exame de sangue." : "Cadastrou um exame de sangue do aluno.");
+        return resposta(exame);
+    }
+
+    /** Corrige data, laboratório e a lista inteira. Do treinador, fecha o exame como conferido. */
+    @Transactional
+    public ExameResponse alterar(UUID alunoId, UUID exameId, boolean doAluno, ExameEntrada entrada) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        LocalDate data = dataValida(entrada.dataColeta());
+        List<MarcadorEntrada> linhas = linhasValidas(entrada.marcadores());
+        Instant agora = Instant.now();
+        exame.alterarDados(data, RegrasDoExame.texto(entrada.laboratorio()), agora);
+        marcadores.apagarDoExame(exame.getId());
+        gravarMarcadores(exame, aluno.getId(), linhas);
+        if (!doAluno) {
+            exame.conferir(agora);
+        }
+        exames.saveAndFlush(exame);
+        auditoria.registrarEvento(doAluno ? "EXAME_ALTERADO" : "EXAME_CONFERIDO", "EXAME", exame.getId(),
+                doAluno ? "Alterou os valores de um exame de sangue." : "Conferiu e salvou os valores de um exame de sangue.");
+        return resposta(exame);
+    }
+
+    /** O treinador confirma os valores como estão. Repetir não muda nada. */
+    @Transactional
+    public ExameResponse conferir(UUID alunoId, UUID exameId) {
+        alunoParaAlterar(alunoId);
+        Exame exame = exameDoAluno(alunoId, exameId);
+        if (!exame.estaConferido()) {
+            exame.conferir(Instant.now());
+            exames.saveAndFlush(exame);
+            auditoria.registrarEvento("EXAME_CONFERIDO", "EXAME", exame.getId(), "Conferiu os valores de um exame de sangue.");
+        }
+        return resposta(exame);
+    }
+
+    /** Apaga o exame, os valores e (pela fila) o original. O aluno só apaga o que ainda não foi conferido. */
+    @Transactional
+    public void remover(UUID alunoId, UUID exameId, boolean doAluno) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        boolean tinhaArquivo = exame.temArquivo();
+        UUID id = exame.getId();
+        marcadores.apagarDoExame(id);
+        exames.delete(exame);
+        exames.flush();
+        if (tinhaArquivo) {
+            arquivos.enfileirarRemocao(aluno.getConsultoriaId(), List.of(id));
+        }
+        auditoria.registrarEvento("EXAME_REMOVIDO", "EXAME", id, "Removeu um exame de sangue.");
+    }
+
+    /** Anonimização e "Excluir minha conta": some tudo do aluno e o original vai para a fila de remoção. Consultoria explícita. */
+    @Transactional
+    public void apagarDoAluno(UUID consultoriaId, UUID alunoId) {
+        List<UUID> comArquivo = exames.idsComArquivoDoAluno(consultoriaId, alunoId);
+        marcadores.apagarDoAluno(consultoriaId, alunoId);
+        exames.apagarDoAluno(consultoriaId, alunoId);
+        arquivos.enfileirarRemocao(consultoriaId, comArquivo);
+    }
+
+    // ---- ajuda do serviço do arquivo ----
+
+    /** O aluno e o exame prontos para receber um arquivo novo; devolve a consultoria (do banco) e o tipo que já havia. */
+    @Transactional
+    public Reserva reservarArquivo(UUID alunoId, UUID exameId, boolean doAluno) {
+        Aluno aluno = alunoParaAlterar(alunoId);
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+    }
+
+    @Transactional
+    public ExameResponse registrarArquivo(UUID alunoId, UUID exameId, boolean doAluno, String tipo, int tamanho) {
+        alunoParaAlterar(alunoId);
+        // Confere de novo: entre a reserva e aqui o arquivo foi ao bucket e o exame pode ter sido conferido ou apagado.
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        exame.guardarArquivo(tipo, tamanho, Instant.now());
+        exames.saveAndFlush(exame);
+        auditoria.registrarEvento("EXAME_ARQUIVO_ENVIADO", "EXAME", exame.getId(), "Anexou o laudo de um exame de sangue.");
+        return resposta(exame);
+    }
+
+    /** Onde está o original (para baixar ou ler): consultoria do banco e tipo; 404 sem arquivo ou de outro aluno. */
+    @Transactional(readOnly = true)
+    public Reserva localizarArquivo(UUID alunoId, UUID exameId) {
+        Aluno aluno = exigirAluno(alunoId);
+        Exame exame = exameDoAluno(alunoId, exameId);
+        if (!exame.temArquivo()) {
+            throw new NaoEncontradoException("Arquivo do exame não encontrado.");
+        }
+        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+    }
+
+    /** O mesmo que {@link #localizarArquivo}, para ler pela IA: o aluno só pode se o exame ainda não foi conferido. */
+    @Transactional(readOnly = true)
+    public Reserva localizarParaLeitura(UUID alunoId, UUID exameId, boolean doAluno) {
+        Aluno aluno = exigirAluno(alunoId);
+        Exame exame = exameEditavel(alunoId, exameId, doAluno);
+        if (!exame.temArquivo()) {
+            throw ExameException.semArquivo();
+        }
+        return new Reserva(aluno.getConsultoriaId(), exame.getArquivoTipo());
+    }
+
+    @Transactional
+    public void auditarLeitura(UUID exameId) {
+        auditoria.registrarEvento("EXAME_LIDO_POR_IA", "EXAME", exameId, "Pediu a leitura de um laudo por inteligência artificial.");
+    }
+
+    /** Consultoria do objeto (sempre do banco) e o tipo do original. */
+    public record Reserva(UUID consultoriaId, String tipoAtual) {
+    }
+
+    public boolean leituraPorIa() {
+        return arquivos.disponivel() && ia.arquivoVaiAoProvedor();
+    }
+
+    // ---- interno ----
+
+    private ExameResponse resposta(Exame exame) {
+        return ExameResponse.de(exame, marcadores.findByExameIdOrderByOrdemAsc(exame.getId()));
+    }
+
+    private List<ExameResponse> respostasDoAluno(UUID alunoId) {
+        Map<UUID, List<ExameMarcador>> porExame = marcadores.findByAlunoIdOrderByOrdemAsc(alunoId).stream()
+                .collect(Collectors.groupingBy(ExameMarcador::getExameId));
+        return exames.findByAlunoIdOrderByDataColetaDescCriadoEmDesc(alunoId).stream()
+                .map(e -> ExameResponse.de(e, porExame.getOrDefault(e.getId(), List.of()))).toList();
+    }
+
+    private void gravarMarcadores(Exame exame, UUID alunoId, List<MarcadorEntrada> linhas) {
+        int ordem = 0;
+        for (MarcadorEntrada m : linhas) {
+            String valor = m.valor().strip();
+            marcadores.save(new ExameMarcador(exame.getId(), alunoId, ordem++, m.nome().strip(),
+                    RegrasDoExame.chaveDoNome(m.nome()), valor, RegrasDoExame.numero(valor), RegrasDoExame.texto(m.unidade()),
+                    RegrasDoExame.texto(m.faixaDoLaudo()), Boolean.TRUE.equals(m.foraDaFaixaNoLaudo())));
+        }
+        marcadores.flush();
+    }
+
+    private static List<MarcadorEntrada> linhasValidas(List<MarcadorEntrada> linhas) {
+        List<MarcadorEntrada> lista = linhas == null ? List.of() : linhas;
+        List<ApiError.FieldError> problemas = new ArrayList<>();
+        for (int i = 0; i < lista.size(); i++) {
+            MarcadorEntrada m = lista.get(i);
+            if (m.nome() == null || m.nome().isBlank() || RegrasDoExame.chaveDoNome(m.nome()).isEmpty()) {
+                problemas.add(new ApiError.FieldError("marcadores[" + i + "].nome", "Informe o nome do marcador."));
+            }
+            if (m.valor() == null || m.valor().isBlank()) {
+                problemas.add(new ApiError.FieldError("marcadores[" + i + "].valor", "Informe o valor do laudo."));
+            }
+        }
+        if (!problemas.isEmpty()) {
+            throw new ValidacaoException("Confira os valores do exame.", CODIGO, problemas);
+        }
+        return lista;
+    }
+
+    private static LocalDate dataValida(LocalDate data) {
+        if (data == null || data.isBefore(DATA_MINIMA) || data.isAfter(LocalDate.now(Fuso.BRASILIA))) {
+            throw new ValidacaoException("Confira os dados do exame.", CODIGO,
+                    List.of(new ApiError.FieldError("dataColeta", "Informe a data da coleta, que não pode ser futura.")));
+        }
+        return data;
+    }
+
+    private Aluno exigirAluno(UUID alunoId) {
+        return alunos.findById(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+    }
+
+    private Aluno alunoParaAlterar(UUID alunoId) {
+        Aluno aluno = alunos.buscarParaAlterar(alunoId).orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado."));
+        AlunoService.exigirNaoAnonimizado(aluno);
+        return aluno;
+    }
+
+    private Exame exameDoAluno(UUID alunoId, UUID exameId) {
+        return exames.findByIdAndAlunoId(exameId, alunoId).orElseThrow(() -> new NaoEncontradoException("Exame não encontrado."));
+    }
+
+    /** O aluno só mexe no que ainda não foi conferido; a equipe sempre. */
+    private Exame exameEditavel(UUID alunoId, UUID exameId, boolean doAluno) {
+        Exame exame = exameDoAluno(alunoId, exameId);
+        if (doAluno && exame.estaConferido()) {
+            throw ExameException.jaConferido();
+        }
+        return exame;
+    }
+}

@@ -17,6 +17,8 @@ export interface FotoPronta {
   bytes: number;
   /** Só na web: o JPEG já em memória, para enviar sem `fetch` (veja `jpegDaWeb`). No celular é nulo e vale a `uri`. */
   arquivo: Blob | null;
+  /** Data do arquivo em ms, quando o seletor a informa (só na web: `lastModified`); as fotos antigas do aluno a usam como data sugerida. */
+  ultimaModificacao?: number | null;
 }
 
 /** Por que a foto não entrou, para a tela pôr a mensagem no lugar certo. */
@@ -105,7 +107,7 @@ export async function escolherFotos(origem: OrigemDaFoto, quantidade: number, li
       return null;
     });
     try {
-      if (aberta) fotos.push(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites));
+      if (aberta) fotos.push({ ...(await prepararFoto(aberta.uri, aberta.width, aberta.height, limites)), ultimaModificacao: asset.file?.lastModified ?? null });
     } catch (erro) {
       recusas.push(erro instanceof FotoRecusada ? erro : new FotoRecusada(recusaDoManipulador(asset.mimeType), 'leitura'));
     } finally {

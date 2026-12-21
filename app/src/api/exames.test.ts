@@ -1,0 +1,56 @@
+import { requisicao } from './cliente';
+import { examesDaEquipe, examesDoProprioAluno } from './exames';
+
+jest.mock('./cliente', () => ({ requisicao: jest.fn((caminho: string) => Promise.resolve(caminho)) }));
+jest.mock('react-native', () => ({ Platform: { OS: 'web' } }));
+jest.mock('./anexarArquivoDoAparelho', () => ({ anexarArquivoDoAparelho: jest.fn() }));
+
+const corpo = { dataColeta: '2026-10-19', laboratorio: null, marcadores: [] };
+
+describe('rotas dos exames de sangue', () => {
+  it('equipe: tudo sob /alunos/{id}/exames, com o id codificado', async () => {
+    const f = examesDaEquipe('a/b');
+    expect(f.daEquipe).toBe(true);
+    await f.listar();
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames');
+    await f.marcadores();
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames/marcadores');
+    await f.criar(corpo);
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames', { metodo: 'POST', corpo });
+    await f.alterar('e/1', corpo);
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames/e%2F1', { metodo: 'PUT', corpo });
+    await f.remover('e1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames/e1', { metodo: 'DELETE' });
+    await f.conferir?.('e1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a%2Fb/exames/e1/conferir', { metodo: 'POST' });
+  });
+
+  it('original: bytes com o token e leitura por IA sem repetir (o laudo vai ao provedor uma vez por toque)', async () => {
+    const f = examesDaEquipe('a');
+    await f.baixar('e1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/arquivo', { binario: true, aceita: 'application/pdf,image/jpeg', limiteMs: 60000 });
+    await f.lerComIa('e1');
+    expect(requisicao).toHaveBeenLastCalledWith('/alunos/a/exames/e1/ler', { metodo: 'POST', limiteMs: 200000, semRepetir: true });
+  });
+
+  it('envio do arquivo: PUT multipart com o campo arquivo', async () => {
+    const f = examesDaEquipe('a');
+    await f.anexar('e1', { nome: 'exame.pdf', tipo: 'application/pdf', parte: new Blob(['%PDF-1.7']) });
+    const chamada = (requisicao as jest.Mock).mock.calls.at(-1) as [string, { metodo: string; corpoBruto: FormData; limiteMs: number }];
+    expect(chamada[0]).toBe('/alunos/a/exames/e1/arquivo');
+    expect(chamada[1].metodo).toBe('PUT');
+    expect(chamada[1].corpoBruto.has('arquivo')).toBe(true);
+  });
+
+  it('aluno: nenhuma rota leva id de aluno e ele não confere', async () => {
+    const f = examesDoProprioAluno;
+    expect(f.daEquipe).toBe(false);
+    expect(f.conferir).toBeUndefined();
+    await f.listar();
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/exames');
+    await f.criar(corpo);
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/exames', { metodo: 'POST', corpo });
+    await f.marcadores();
+    expect(requisicao).toHaveBeenLastCalledWith('/aluno/exames/marcadores');
+  });
+});

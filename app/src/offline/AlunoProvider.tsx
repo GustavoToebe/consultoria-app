@@ -629,7 +629,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     try {
       const doServidor = await preferenciaDeAguaDoAluno();
       if (mudancasNaAgua.current !== antes) return;
-      await repositorio.guardarPreferenciaDeAguaDoServidor({ recipientes: doServidor.recipientes, metaMl: doServidor.metaMl });
+      await repositorio.guardarPreferenciaDeAguaDoServidor({ recipientes: doServidor.recipientes, metaMl: doServidor.metaMl, metaDoTreinadorMl: doServidor.metaDoTreinadorMl ?? null });
       const guardada = await repositorio.lerPreferenciaDeAgua();
       if (mudancasNaAgua.current === antes && guardada) setPreferenciaDeAguaLocal(guardada);
     } catch {
@@ -1036,7 +1036,8 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
       mudancasNaAgua.current++;
       const minha = mudancasNaAgua.current;
       // A tela reflete na hora; o aparelho grava em seguida e põe na fila.
-      setPreferenciaDeAguaLocal({ recipientes: p.recipientes, metaMl: p.metaMl, alteradoEm: '', situacao: 'LOCAL' });
+      // A meta do treinador (só leitura) continua a que o servidor mandou.
+      setPreferenciaDeAguaLocal((atual) => ({ recipientes: p.recipientes, metaMl: p.metaMl, metaDoTreinadorMl: atual?.metaDoTreinadorMl, alteradoEm: '', situacao: 'LOCAL' }));
       void repositorio
         .gravarPreferenciaDeAgua(p)
         .then((gravada) => { if (mudancasNaAgua.current === minha) setPreferenciaDeAguaLocal(gravada); })
@@ -1047,7 +1048,7 @@ export function AlunoProvider({ usuarioId, children }: { usuarioId: string; chil
     [repositorio, sincronizar],
   );
   const preferenciaDeAgua = useMemo<PreferenciaDeAgua>(
-    () => (preferenciaDeAguaLocal ? { recipientes: preferenciaDeAguaLocal.recipientes, metaMl: preferenciaDeAguaLocal.metaMl } : PREFERENCIA_DE_FABRICA),
+    () => (preferenciaDeAguaLocal ? { recipientes: preferenciaDeAguaLocal.recipientes, metaMl: preferenciaDeAguaLocal.metaMl, metaDoTreinadorMl: preferenciaDeAguaLocal.metaDoTreinadorMl ?? null } : PREFERENCIA_DE_FABRICA),
     [preferenciaDeAguaLocal],
   );
 

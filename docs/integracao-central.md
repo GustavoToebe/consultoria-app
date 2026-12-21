@@ -387,6 +387,18 @@ usuário (id), método, rota pelo **modelo** (`/alunos/{id}`), status, o código
 texto de provedor) ou só o tipo da exceção inesperada, e o `requestId`: nada de corpo, query, e-mail ou texto livre. Fila cheia descarta; falha no envio só registra WARN e
 descarta o lote (não volta para a fila nem vira erro novo). Erro dentro dos filtros de segurança (antes do MVC) não é capturado.
 
+## 5.4. Comunicados da Central (contrato 6.10, 21/12/2026)
+
+O operador escreve, agenda e arquiva comunicados no painel da Central; o app **busca**, a Central não publica e este app não tem rota de entrada. Plano: `docs/planos/central-de-notificacoes-21-12.md` (N2).
+
+- **Quem busca:** `notificacoes/ComunicadosDaCentral`, um job da API (o aparelho nunca fala com a Central) que chama `GET /integracao/v1/produtos/{produto}/comunicados` pelo mesmo `CentralClient` e assinador HMAC das outras chamadas app → Central (sem segredo novo). Só existe com `TREINOS_INTEGRACAO_ATIVA=true` (sem a integração não há Central e o sino fica só com os avisos do sistema). A cada `treinos.comunicados.intervalo-ms` (variável `TREINOS_COMUNICADOS_INTERVALO_MS`, padrão 600000 = 10 min; atraso inicial `..._ATRASO_INICIAL_MS`, 30 s).
+- **O retrato:** a resposta é o que está vivo na Central (não arquivado nem expirado, inclusive os agendados, no máximo 50). A API faz upsert em `comunicado` (V191, tabela global) pelo `id` da Central, numa transação, e marca `encerrado_em` no que sumiu do retrato. Falha de rede, 401, 403, 404, 5xx ou resposta fora do contrato (sem a lista `comunicados`, mais de 50 itens) **mantém o que está guardado** e tenta no próximo ciclo; lista vazia é um retrato válido e encerra tudo.
+- **Revalidação:** o app não confia na Central. Item com `corpo` com HTML (`<` seguido de letra, `/`, `!` ou `?`) ou com link ou imagem que não comece com `https://` (em linha ou por referência, inclusive a definição `[id]: alvo` dentro de citação ou lista), `destino` fora de `^/([A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*)?(\?[A-Za-z0-9_=&.-]*)?$`, público fora de TREINADOR, ALUNO e TODOS, tamanho acima do contrato (120, 280, 8000) ou `expiraEm` não posterior a `publicarEm` é descartado inteiro. O texto nunca vai a log (só a contagem de descartados).
+- **Quem vê:** na leitura, pelo relógio da API: vivo, `publicar_em` já passou, `expira_em` não passou e o público é o do usuário (ou TODOS). A leitura (`comunicado_leitura`) é por usuário e sobrevive entre uma busca e outra, porque o `id` é o da Central.
+- **Paginação da lista unificada** (`GET /notificacoes?limite=&antes=&antesId=`): ordem `criadaEm` (a `publicar_em` no comunicado) e depois `id`, os dois decrescentes; o cursor é a data e o id do último item da página anterior e corta em `data < antes OR (data = antes AND id < antesId)`, para itens de mesma data não se perderem. Cada origem (avisos e comunicados) é lida com o mesmo corte e a mesma ordem e a API mescla e fica com os `limite` primeiros, o que basta para a lista unificada. O id é ordenado como o `uuid` do Postgres (byte a byte sem sinal; no Java, pelo texto, não por `UUID.compareTo`). `antes` sem `antesId` corta estrito por data; `antesId` sem `antes` é ignorado.
+- **Retenção:** comunicado encerrado há mais de 90 dias sai (com as leituras), na rotina diária das 03:55.
+- **Testes:** `ComunicadosDaCentralIntegrationTest` (Central de mentira), `ComunicadoDaCentralTest`, `NotificacoesIntegrationTest`.
+
 ## 6. Produção na VPS (Fase 6)
 
 O consultoria-app roda em `https://overtraining.app` (API em `/api`) a partir de imagens do GHCR; o compose, o proxy
