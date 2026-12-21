@@ -1,8 +1,6 @@
 import type { Configuracao, PapelDaSerie, Receita, Serie, TipoDeTecnica } from '../api/tipos';
-import type { ChaveDeIdentificacao } from '../tema/tokens';
 import { agrupar, descreverGrupo, rotuloDoTipoDaSerie } from './agrupamento';
 import { filtrarModelos } from './colecoes';
-import { corDoTipoDeSerie } from './corDaSerie';
 import { seriesDaReceita } from './editorTreino';
 import { nomeDaTecnica, nomeDoTipo, papelDe, rotuloDoPapel, TIPOS_DE_TECNICA } from './metodologia';
 import { CONFIGURACAO_PADRAO } from './metodologiaPadrao';
@@ -26,25 +24,27 @@ export function composicaoDasSeries(series: readonly Pick<Serie, 'tipo' | 'cardi
   return trechosDaComposicao(series, config).map((t) => `${t.nome} ×${t.quantas}`).join(' · ');
 }
 
-/** Um selo da composição na lista "Usar receita" (27/11): o nome do tipo, quantas seguidas e a cor do tipo (nula = sem cor). */
+/**
+ * Um selo da composição na lista "Usar receita" (27/11): o nome do tipo, quantas seguidas e o código do tipo, de onde a tela
+ * tira a cor (a do treinador, a padrão e o modo daltônico, `ui/useCorDosTipos`); nulo = cardio ou sem tipo.
+ */
 export interface TrechoDaComposicao {
   nome: string;
   quantas: number;
-  cor: ChaveDeIdentificacao | null;
+  codigo: string | null;
 }
 
 /**
- * Os trechos da composição ("FS ×3", "WS ×1"…), na ordem e juntando só as seguidas de mesmo nome, com a cor do tipo da
- * primeira (a do papel cai na metodologia padrão sem metodologia, como em `pecasDaReceita`). Cardio e sem tipo ficam sem cor.
+ * Os trechos da composição ("FS ×3", "WS ×1"…), na ordem e juntando só as seguidas de mesmo nome, com o código do tipo da
+ * primeira. Cardio e sem tipo ficam sem código (sem cor).
  */
 export function trechosDaComposicao(series: readonly Pick<Serie, 'tipo' | 'cardio'>[], config?: Configuracao | null): TrechoDaComposicao[] {
-  const paraOPapel = config ?? CONFIGURACAO_PADRAO;
   const trechos: TrechoDaComposicao[] = [];
   for (const s of series) {
     const nome = nomeNaComposicao(s, config);
     const ultimo = trechos[trechos.length - 1];
     if (ultimo && ultimo.nome === nome) ultimo.quantas += 1;
-    else trechos.push({ nome, quantas: 1, cor: s.cardio ? null : corDoTipoDeSerie(s.tipo, papelDe(paraOPapel, s.tipo)) });
+    else trechos.push({ nome, quantas: 1, codigo: s.cardio ? null : s.tipo?.trim() || null });
   }
   return trechos;
 }
@@ -80,28 +80,24 @@ export function filtrarReceitasDeSeries(receitas: readonly Receita[], busca: str
 
 /* ---------------- "Usar receita" em blocos e técnicas (Frente G, D16, C16) ---------------- */
 
-/** Um trecho da sequência da receita: o texto do grupo de séries, o nome do tipo (selo) e a cor do tipo (D9; nula = sem cor). */
+/**
+ * Um trecho da sequência da receita: o texto do grupo de séries, o nome do tipo (selo) e o código do tipo, de onde a tela tira
+ * a cor (D9: a do treinador, a padrão e o modo daltônico, `ui/useCorDosTipos`); nulo = cardio ou sem tipo (sem cor).
+ */
 export interface PecaDaReceita {
   texto: string;
   nomeDoTipo: string;
-  cor: ChaveDeIdentificacao | null;
+  codigo: string | null;
 }
 
 /**
  * A sequência da receita, um trecho por grupo de séries iguais e seguidas ("3x3 - FS 50% · 70% · 85% a 90% da WS"), com o
- * nome e a cor do tipo. O texto usa a metodologia do plano (como antes); o papel do tipo, para a cor de um tipo criado pelo
- * treinador, cai na metodologia padrão quando o plano não tem metodologia.
+ * nome e o código do tipo. O texto usa a metodologia do plano (como antes).
  */
 export function pecasDaReceita(conteudo: unknown, config?: Configuracao | null): PecaDaReceita[] {
-  const series = seriesDaReceita(conteudo);
-  const paraOPapel = config ?? CONFIGURACAO_PADRAO;
-  return agrupar(series).map((g) => {
+  return agrupar(seriesDaReceita(conteudo)).map((g) => {
     const s = g.series[0];
-    return {
-      texto: descreverGrupo(g, config),
-      nomeDoTipo: nomeNaComposicao(s, config),
-      cor: s.cardio ? null : corDoTipoDeSerie(s.tipo, papelDe(paraOPapel, s.tipo)),
-    };
+    return { texto: descreverGrupo(g, config), nomeDoTipo: nomeNaComposicao(s, config), codigo: s.cardio ? null : s.tipo?.trim() || null };
   });
 }
 

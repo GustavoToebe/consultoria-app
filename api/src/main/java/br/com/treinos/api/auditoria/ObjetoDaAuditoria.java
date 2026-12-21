@@ -86,6 +86,20 @@ public class ObjetoDaAuditoria {
         return resultado;
     }
 
+    /**
+     * A busca livre de {@code termo} (já sem acento e aparado) com o que o leitor atual pode ver do objeto: as mesmas permissões
+     * de {@link #nomes}, para a busca não revelar por nome o que a lista esconde.
+     */
+    public AuditoriaRepository.Busca busca(String termo, String padrao) {
+        boolean alunoLer = AcessoAtual.pode("ALUNO_LER");
+        boolean treino = AcessoAtual.pode(PLANOS.get("PlanoTreino"));
+        return new AuditoriaRepository.Busca(true, padrao, TenantContext.get(), "sistema".contains(termo),
+                "web".contains(termo), "app android".contains(termo), "app ios".contains(termo),
+                AcessoAtual.pode(PERMISSOES.get("ALUNO")), AcessoAtual.pode(PERMISSOES.get("PASTA")),
+                AcessoAtual.pode(PERMISSOES.get("QUESTIONARIO")), AcessoAtual.pode(PERMISSOES.get("PERFIL")),
+                alunoLer && treino, alunoLer && AcessoAtual.pode(PLANOS.get("PlanoDieta")), alunoLer && AcessoAtual.pode(PLANOS.get("PlanoMobilidade")));
+    }
+
     private Map<UUID, String> ler(String jpql, Set<UUID> ids, boolean porConsultoria) {
         var consulta = em.createQuery(jpql, Object[].class).setParameter("ids", ids);
         if (porConsultoria) consulta.setParameter("cid", TenantContext.get());

@@ -6,10 +6,9 @@ import { type GrupoDeSeries } from '../../dominio/agrupamento';
 import { explicacaoDoCatalogo } from '../../dominio/catalogoMetodologia';
 import { camposDaSerieAberta } from '../../dominio/camposDoAquecimento';
 import { lerDescanso, lerQuantidade, maximoDeSeriesNoGrupo, MENSAGEM_DESCANSO_DO_CLUSTER, opcoesDeQuantidade, opcoesDoDescanso, textoCurtoDoDescanso } from '../../dominio/camposDaSerie';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
 import { DESCANSO_MAXIMO_SEGUNDOS, LIMITE_SERIES, tecnicaVazia, type AlteracaoDeGrupo } from '../../dominio/editorTreino';
 import { podeRestPauseNaUltima } from '../../dominio/exemplosDePrescricao';
-import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica, papelDe } from '../../dominio/metodologia';
+import { explicacaoDaTecnica, explicacaoDoTipo, nomeDoTipo, padraoDaTecnica } from '../../dominio/metodologia';
 import { blocoSemDescanso } from '../../dominio/pontosParaRevisar';
 import { escalar } from '../../dominio/preferencias';
 import { ROTULO_DA_OBSERVACAO_DA_SERIE } from '../../dominio/resumoDaSerie';
@@ -19,12 +18,12 @@ import { Botao } from '../../ui/Botao';
 import { Campo } from '../../ui/Campo';
 import { OPCOES_PARA_BUSCAR } from '../../ui/EscolhaEmFolha';
 import { EscolhaSuspensa } from '../../ui/EscolhaSuspensa';
-import { corDaSerie } from '../../ui/pinturaDaSerie';
 import { Texto } from '../../ui/Texto';
 import { BotaoDeInfo, Explicacao } from './BotaoDeAbrir';
 import { AvisoDoCampo, CamposDasRepeticoes, ErroDoCampo, rodapeDasRepeticoes, RodapeDasRepeticoes } from './CamposBasicos';
 import { CargaERirDaSerie } from './CargaERirDaSerie';
 import { ALTURA_DO_CONTROLE, LinhaDoFormulario } from './LinhaDoFormulario';
+import { useCorDosTipos } from '../../ui/useCorDosTipos';
 import { formaVisivel, opcoesDeTecnica, problemasDoGrupoDeSeries, type EscolhaDeTecnica, type FormaDasRepeticoes, type ProblemasDaSerie } from './opcoesDoEditor';
 
 /**
@@ -74,7 +73,8 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
   /** "Aplicar Rest-pause só na última série", quando a metodologia oferece. */
   aoRestPauseNaUltima?: () => void;
 }) {
-  const { cores, fatorTexto, identificacao, preferencias } = useTema();
+  const { fatorTexto } = useTema();
+  const corDosTipos = useCorDosTipos(config);
   const s = g.series[0];
   const nomeTipo = tipos.find((t) => t.valor === s.tipo)?.rotulo ?? nomeDoTipo(config, s.tipo);
   const explicacao = explicacaoDoTipo(config, s.tipo);
@@ -85,7 +85,7 @@ export function LinhaDoTipoETecnica({ grupo: g, config, tipos, problemas, aoAlte
   const infoTipo = useInfo(explicacao ? { rotulo: `O que é o tipo ${nomeTipo}?`, texto: explicacao } : null);
   const infoTecnica = useInfo(!semTecnica && textoTecnica && nomeTecnica ? { rotulo: `O que é ${nomeTecnica}?`, texto: textoTecnica } : null);
   // A bolinha segue a preferência "Cor das séries": no modo de ação o tipo vai só pelo nome (sem bolinha).
-  const corDoTipo = (codigo: string) => corDaSerie(preferencias?.corDasSeries ?? 'TIPO', corDoTipoDeSerie(codigo, papelDe(config, codigo)), identificacao, cores).categoria?.cor;
+  const corDoTipo = (codigo: string) => corDosTipos.daSerie(codigo).categoria?.cor;
   const opcoesTipo = tipos.map((o) => ({ valor: o.valor, rotulo: o.rotulo, cor: corDoTipo(o.valor), detalhe: o.foraDaMetodologia ? 'Fora da metodologia' : undefined }));
   // Até 320 cada; numa coluna estreita (o inspetor de 1280) os dois encolhem juntos até 160 antes de um descer.
   const largura = { flexGrow: 1, flexBasis: escalar(MINIMO_DO_SELECT, fatorTexto), maxWidth: escalar(LARGURA_DO_SELECT, fatorTexto) };
