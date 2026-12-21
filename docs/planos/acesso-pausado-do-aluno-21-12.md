@@ -1,6 +1,6 @@
 # App do aluno: tela "Acesso pausado" (ajustes)
 
-Situação: Planejando · Onde: main (app do aluno; API só se faltar dado, sem migration) · Pedido do Gustavo em 21/12/2026 · Bloco 16 da coordenação
+Situação: Em andamento (CI pendente) · Onde: main (app do aluno; API só se faltar dado, sem migration) · Pedido do Gustavo em 21/12/2026 · Bloco 16 da coordenação
 
 ## Pedido
 
@@ -15,12 +15,20 @@ Situação: Planejando · Onde: main (app do aluno; API só se faltar dado, sem 
 
 ## Passos
 
-- [ ] P1. Ler a tela atual, a API que a alimenta e as regras de pausa por atraso (AGENTS.md: "Pausar acesso do aluno por atraso", `pagarPermitidoNaPlataforma`, pagamento no iOS); regra pura em `dominio/` (soma só das vencidas que bloqueiam, tempo relativo, escolha da ação por forma de pagamento, mensagem do WhatsApp) com teste — commit/run: —
-- [ ] P2. Tela (executor-front): cartão de total, ação principal, lista Vencidas/Próximas, verificação com mensagem por meio, temas claro e escuro, 390 e 1280 px, e2e — commit/run: —
-- [ ] P3. Se faltar dado na API (link por cobrança, WhatsApp da consultoria, forma de pagamento), campo aditivo sem migration, com teste A/B e revisão — commit/run: —
+- [ ] P1. Ler a tela atual, a API que a alimenta e as regras de pausa por atraso (AGENTS.md: "Pausar acesso do aluno por atraso", `pagarPermitidoNaPlataforma`, pagamento no iOS); regra pura em `dominio/` (soma só das vencidas que bloqueiam, tempo relativo, escolha da ação por forma de pagamento, mensagem do WhatsApp) com teste — feito no commit a2b8b061e; run da CI: pendente
+- [ ] P2. Tela (executor-front): cartão de total, ação principal, lista Vencidas/Próximas, verificação com mensagem por meio, temas claro e escuro, 390 e 1280 px, e2e — feito no commit 54747fdc8; run da CI: pendente (e2e e capturas não rodados localmente)
+- [ ] P3. Se faltar dado na API (link por cobrança, WhatsApp da consultoria, forma de pagamento), campo aditivo sem migration, com teste A/B e revisão — não foi preciso: link por cobrança (`/aluno/financeiro/cobrancas/{id}/link`, link do plano, checkout do Overtraining Pay), WhatsApp e e-mail (`GET /eu`) e formas (`formasDePagamento`) já chegam ao app; nenhum contrato novo
 
 ## Regras
 
 - Não tocar nos arquivos de pagamentos do treinador (Bloco 10, de outra sessão): `FinanceiroService`, `LancamentoService`, `ContratacaoService`, `VisaoGeral.tsx`, `AbaLancamentos.tsx`.
 - Respeitar o iOS: "Pagar" no celular segue `PAGAMENTOS_PAGAR_NO_IOS`/`_ANDROID`; se o link não puder abrir no aparelho, a ação principal vira "Falar com meu treinador".
 - Atraso nunca bloqueia sozinho; a pausa por ATRASO é a que o treinador/Financeiro ligou.
+
+## Decisões da execução (21/12)
+
+- Sem boleto na mensagem do "Já paguei · verificar": o app não oferece boleto (a fatura do Asaas é Pix ou cartão). Overtraining Pay e InfinitePay: "Pagamentos por Pix ou cartão costumam ser confirmados em minutos."; link do treinador, Pix na chave dele e o combinado: "Seu treinador confirma o pagamento feito direto a ele quando receber, e o acesso volta sozinho."
+- A cobrança da Kiwify vencida não segura a pausa (regra do servidor) e fica em Próximas, com o selo "Cobrança automática".
+- Várias vencidas com link: "Pagar R$ X" por cobrança, a mais antiga com a cor da marca (um primário só); as demais ações da cobrança (Pix, outra forma) ficam na linha dela.
+- Celular com a chave da loja desligada (D16): sem frase de pagamento; o contato é a ação principal e o botão continua "Verificar meu acesso".
+- A "dica com a data" é a data escrita na linha ("Venceu em 05/10/2026"), também no nome acessível: hover não chega no toque.
