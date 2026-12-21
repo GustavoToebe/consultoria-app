@@ -101,3 +101,90 @@ export function mascaraDaCarga(unidade: UnidadeDeCarga): ((texto: string) => str
     return m ? `${m[1]},${m[2].slice(0, CASAS_EM_LIBRA)}` : texto;
   };
 }
+
+/**
+ * Carga extra (21/12, `docs/planos/registro-e-acompanhamento-21-12.md`, passo 1): a carga do registro é a soma de uma BASE e
+ * de um ADICIONAL, cada um na unidade em que o aluno o digitou (ex.: 230 lb + 2,5 kg). O registro continua guardando só a
+ * soma em kg (gráfico, recorde e progressão); os dois componentes ficam à parte, como foram digitados, e a unidade de exibição
+ * nunca os reescreve. Espelho de `execucao/RegrasDeCargaExtra` (Java): os mesmos casos nos dois testes.
+ */
+export interface ComponenteDeCarga {
+  valor: number;
+  unidade: UnidadeDeCarga;
+}
+export interface CargaExtra {
+  base: ComponenteDeCarga;
+  adicional: ComponenteDeCarga;
+}
+
+/** Teto da carga de qualquer série (`SincronizacaoService.CARGA_MAXIMA` e o CHECK do banco). */
+export const CARGA_MAXIMA_KG = 2000;
+
+/** Casas aceitas por unidade: o que é guardado em kg (2) e o que se digita em libra (1). */
+const CASAS_DO_COMPONENTE: Record<UnidadeDeCarga, number> = { kg: CASAS_GUARDADAS_KG, lb: CASAS_EM_LIBRA };
+
+/** Unidades de 1e-9 kg: libra em décimos × 0,45359237 kg e kg em centésimos, tudo em inteiros (sem erro de ponto flutuante). */
+const NANO_KG_POR_DECIMO_DE_LIBRA = 45_359_237;
+const NANO_KG_POR_CENTESIMO_DE_KG = 10_000_000;
+
+function emNanoKg(c: ComponenteDeCarga): number {
+  return c.unidade === 'lb'
+    ? Math.round(c.valor * 10) * NANO_KG_POR_DECIMO_DE_LIBRA
+    : Math.round(c.valor * 100) * NANO_KG_POR_CENTESIMO_DE_KG;
+}
+
+function componenteValido(c: ComponenteDeCarga | null | undefined): c is ComponenteDeCarga {
+  if (!c || !UNIDADES_DE_CARGA.includes(c.unidade) || !finito(c.valor) || c.valor <= 0) return false;
+  const f = 10 ** CASAS_DO_COMPONENTE[c.unidade];
+  return Math.abs(c.valor * f - Math.round(c.valor * f)) < 1e-6;
+}
+
+/**
+ * Soma em kg (2 casas), arredondada UMA vez ao fim (meio para cima, como o `HALF_UP` do servidor), ou `null` quando a
+ * composição não vale: unidade desconhecida, valor ausente, zero, negativo ou fora da precisão (kg 2 casas, lb 1 casa), ou
+ * soma acima de 2000 kg. 230 lb + 2,5 kg = 106,83 kg; 100 kg + 1,25 kg = 101,25 kg.
+ */
+export function somaDaCargaExtra(c: CargaExtra | null | undefined): number | null {
+  if (!c || !componenteValido(c.base) || !componenteValido(c.adicional)) return null;
+  const cents = Math.floor((emNanoKg(c.base) + emNanoKg(c.adicional) + NANO_KG_POR_CENTESIMO_DE_KG / 2) / NANO_KG_POR_CENTESIMO_DE_KG);
+  return cents / 100 <= CARGA_MAXIMA_KG ? cents / 100 : null;
+}
+
+/** Motivo (para o campo) de a composição não valer; `null` quando vale. Nunca repete o valor digitado. */
+export function erroDaCargaExtra(c: CargaExtra | null | undefined): string | null {
+  if (!c) return null;
+  const nome = (k: 'base' | 'adicional') => (k === 'base' ? 'a base' : 'o adicional');
+  for (const k of ['base', 'adicional'] as const) {
+    if (!componenteValido(c[k])) return `Confira ${nome(k)}: número maior que zero, com ${CASAS_EM_LIBRA} casa em lb e ${CASAS_GUARDADAS_KG} em kg.`;
+  }
+  return somaDaCargaExtra(c) == null ? `A soma passa de ${CARGA_MAXIMA_KG} kg.` : null;
+}
+
+/** "230 lb + 2,5 kg": a montagem como foi digitada, sem converter. */
+export function textoDaCargaExtra(c: CargaExtra): string {
+  const parte = (p: ComponenteDeCarga) => `${numeroParaTela(p.valor, CASAS_DO_COMPONENTE[p.unidade])} ${p.unidade}`;
+  return `${parte(c.base)} + ${parte(c.adicional)}`;
+}
+
+/**
+ * A composição lida do aparelho (texto JSON ou objeto) ou do servidor: só vale se passa em `somaDaCargaExtra`; lixo, formato
+ * incompleto ou valor fora da regra vira `null` (a carga simples continua valendo, nunca derruba o app).
+ */
+export function lerCargaExtra(qualquer: unknown): CargaExtra | null {
+  let o: unknown = qualquer;
+  if (typeof o === 'string') {
+    try {
+      o = JSON.parse(o);
+    } catch {
+      return null;
+    }
+  }
+  if (!o || typeof o !== 'object') return null;
+  const { base, adicional } = o as Partial<Record<'base' | 'adicional', Partial<ComponenteDeCarga> | null>>;
+  const componente = (c: Partial<ComponenteDeCarga> | null | undefined): ComponenteDeCarga | null =>
+    c && typeof c.valor === 'number' && (c.unidade === 'kg' || c.unidade === 'lb') ? { valor: c.valor, unidade: c.unidade } : null;
+  const b = componente(base);
+  const a = componente(adicional);
+  const lida = b && a ? { base: b, adicional: a } : null;
+  return lida && somaDaCargaExtra(lida) != null ? lida : null;
+}
