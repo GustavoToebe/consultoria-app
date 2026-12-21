@@ -226,6 +226,19 @@ describe('formato do pacote salvo no aparelho', () => {
     expect(pacoteNoFormatoAtual(com({ nome: 'x' }))).toBe(false);
   });
 
+  it('cor do tipo de série (escolhida pelo treinador): ausente, nula e texto aceitos; outro tipo, recusado', () => {
+    const tipos = (p: Record<string, any>) => p.pacote.treino.conteudo.metodologia.configuracao.tipos;
+    const comHex = salvo();
+    tipos(comHex)[0].cor = '#1A2B3C';
+    expect(pacoteNoFormatoAtual(comHex)).toBe(true);
+    const nula = salvo();
+    tipos(nula)[0].cor = null;
+    expect(pacoteNoFormatoAtual(nula)).toBe(true);
+    const numero = salvo();
+    tipos(numero)[0].cor = 123;
+    expect(pacoteNoFormatoAtual(numero)).toBe(false);
+  });
+
   it('a metodologia do formato antigo é recusada: tipos sem código e sem combinações', () => {
     const semCodigo = salvo();
     delete semCodigo.pacote.treino.conteudo.metodologia.configuracao.tipos[0].codigo;

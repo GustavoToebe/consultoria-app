@@ -9,6 +9,7 @@ import { composicaoDaReceita, filtrarReceitasDeSeries, agruparReceitasDeSeries, 
 import { useTema } from '../tema/TemaProvider';
 import { espaco, fontes, RAIO } from '../tema/tokens';
 import { Botao } from '../ui/Botao';
+import { MarcadorDoTipo } from '../ui/CamadaDaSerie';
 import { CabecalhoDeGrupo } from '../ui/CabecalhoDeGrupo';
 import { Campo } from '../ui/Campo';
 import { Cartao } from '../ui/Cartao';
@@ -19,6 +20,7 @@ import { Folha } from '../ui/Folha';
 import { Selo } from '../ui/Selo';
 import { Texto } from '../ui/Texto';
 import { useCarregar } from '../ui/useCarregar';
+import { useCorDosTipos, type CorDaSerieNaTela } from '../ui/useCorDosTipos';
 import { useSecoesAbertas } from '../ui/useSecoesAbertas';
 import { metadadosDoModelo } from './planejamento/modelos';
 
@@ -136,6 +138,7 @@ function ReceitasDeSeries({ receitas, config, seriesAtuais, aoUsar }: {
                     key={r.id}
                     receita={r}
                     leitura={leituras.get(r.id)}
+                    config={config}
                     colecao={colecoes.dados ? (r.pastaId ? nomeDaColecao.get(r.pastaId) : null) ?? 'Sem coleção' : null}
                     seriesAtuais={seriesAtuais}
                     aoUsar={aoUsar}
@@ -150,15 +153,17 @@ function ReceitasDeSeries({ receitas, config, seriesAtuais, aoUsar }: {
   );
 }
 
-function CartaoDaReceita({ receita: r, leitura, colecao, seriesAtuais, aoUsar }: {
+function CartaoDaReceita({ receita: r, leitura, config, colecao, seriesAtuais, aoUsar }: {
   receita: Receita;
   leitura?: { pecas: PecaDaReceita[]; composicao: string; quantas: number };
+  config?: Configuracao | null;
   /** Nome da coleção da receita; `null` sem as coleções (a linha some). */
   colecao: string | null;
   seriesAtuais: number;
   aoUsar: (r: Receita, modo: ModoDaReceita) => void;
 }) {
   const { cores } = useTema();
+  const { daSerie } = useCorDosTipos(config);
   const pecas = leitura?.pecas ?? [];
   const motivo = seriesAtuais > 0 ? motivoParaAcrescentar(seriesAtuais, leitura?.quantas ?? 0) : undefined;
   return (
@@ -169,7 +174,7 @@ function CartaoDaReceita({ receita: r, leitura, colecao, seriesAtuais, aoUsar }:
       {pecas.length ? (
         <View style={estilos.sequencia} accessibilityLabel={`Sequência de ${r.nome}: ${pecas.map((p) => p.texto).join('; ')}`}>
           <Texto variante="rotulo">Sequência</Texto>
-          {pecas.map((p, i) => <PecaDaSequencia key={i} peca={p} />)}
+          {pecas.map((p, i) => <PecaDaSequencia key={i} peca={p} tipo={daSerie(p.codigo)} />)}
         </View>
       ) : null}
       {colecao ? <Texto variante="pequeno">Coleção: {colecao}</Texto> : null}
@@ -186,14 +191,16 @@ function CartaoDaReceita({ receita: r, leitura, colecao, seriesAtuais, aoUsar }:
 }
 
 /**
- * Um trecho da sequência: barra e selo na cor do tipo (Frente G, D9 a D11; tipo sem cor fica neutro) e o texto do grupo.
- * A cor nunca é a única informação: o selo diz o nome do tipo e o texto repete a prescrição (D7).
+ * Um trecho da sequência: barra e selo na cor do tipo (Frente G, D9 a D11; a do treinador e o modo daltônico, como no editor;
+ * tipo sem cor e o modo "Cor de ação" ficam neutros) e o texto do grupo. A cor nunca é a única informação: o selo diz o nome
+ * do tipo, o texto repete a prescrição (D7) e, no modo daltônico, o marcador vem antes do selo.
  */
-function PecaDaSequencia({ peca }: { peca: PecaDaReceita }) {
-  const { cores, identificacao } = useTema();
-  const cor = peca.cor ? identificacao[peca.cor] : null;
+function PecaDaSequencia({ peca, tipo }: { peca: PecaDaReceita; tipo: CorDaSerieNaTela }) {
+  const { cores } = useTema();
+  const cor = tipo.categoria;
   return (
     <View style={[estilos.peca, { borderColor: cores.borda, borderLeftColor: cor?.cor ?? cores.bordaCampo, backgroundColor: cores.superficie }]}>
+      {tipo.marcador && cor ? <MarcadorDoTipo marcador={tipo.marcador} tom={cor} /> : null}
       <View style={[estilos.seloDoTipo, { borderColor: cor?.cor ?? cores.bordaCampo, backgroundColor: cor?.fundo ?? cores.superficie3 }]}>
         <Texto numerico cor={cor?.cor ?? cores.texto} style={estilos.textoDoSelo}>{peca.nomeDoTipo}</Texto>
       </View>

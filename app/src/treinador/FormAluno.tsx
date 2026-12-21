@@ -66,6 +66,10 @@ interface Props {
    * A árvore é a mesma de `colunas` (só o estilo muda): trocar de arranjo não remonta nenhum campo.
    */
   arranjo?: ArranjoDoFormulario;
+  /**
+   * Cabeçalho da tela com o mesmo botão de salvar do rodapé (Novo aluno, 21/12): o estado do envio continua aqui, um dono só.
+   */
+  topo?: (salvar: ReactNode) => ReactNode;
 }
 
 /** Texto do campo em número de 1 a 365; vazio = sem prazo (undefined → null no envio) e inválido = null. */
@@ -91,7 +95,7 @@ function diasDoCampo(texto: string): number | null {
  * dado sensível; seção sem campo não aparece. O e-mail é opcional (o aluno escolhe o dele ao aceitar o convite).
  * Objetivo, observações, CPF e endereço são dado sensível: ficam só no banco, nunca em log.
  */
-export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, noAcompanhamento, nivel = 2, colunas, arranjo = 'colunas' }: Props) {
+export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPadrao = null, noAcompanhamento, nivel = 2, colunas, arranjo = 'colunas', topo }: Props) {
   const {pode,usuario}=useSessao();
   const { cores } = useTema();
   const { width } = useWindowDimensions();
@@ -216,7 +220,10 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
       </View>
     </Cartao>
   ) : null;
-  return (
+  const botaoSalvar = (
+    <Botao rotulo={rotuloSalvar} aoTocar={salvar} carregando={salvando} desabilitado={!nome.trim() || diasInvalidos || dadosInvalidos} motivo={motivo} />
+  );
+  const formulario = (
     <View style={estilos.form}>
       {/* `colunasLivres` (15/12, 4.10): cada cartão na altura do conteúdo; a diferença entre as colunas fica no fim da mais curta. */}
       <View style={arranjo === 'umaLinha' ? estilos.umaLinha : arranjo === 'duasLinhas' ? estilos.duasLinhas : colunas ? estilos.colunasMedidas : estilos.colunas}
@@ -357,11 +364,12 @@ export function FormAluno({ inicial, rotuloSalvar, aoSalvar, aoCancelar, diasPad
         <RodapeDeAcoes empilhar={width < LARGURA_MENU_LATERAL}
           status={erro && Object.keys(campos).length === 0 && !cpfEmUso ? <MensagemErro texto={textoDoErro(erro)} /> : null}>
           {aoCancelar ? <Botao rotulo="Cancelar" tipo="secundario" aoTocar={aoCancelar} /> : null}
-          <Botao rotulo={rotuloSalvar} aoTocar={salvar} carregando={salvando} desabilitado={!nome.trim() || diasInvalidos || dadosInvalidos} motivo={motivo} />
+          {botaoSalvar}
         </RodapeDeAcoes>
       </View>
     </View>
   );
+  return topo ? <>{topo(botaoSalvar)}{formulario}</> : formulario;
 }
 
 const estilos = StyleSheet.create({

@@ -1,9 +1,10 @@
 import type { Configuracao, ExercicioPlano } from '../api/tipos';
-import { contraste, PALETA_DE_IDENTIFICACAO, textoSobre, type ChaveDeIdentificacao } from '../tema/tokens';
+import { contraste, misturar, PALETA_DE_IDENTIFICACAO, textoSobre } from '../tema/tokens';
+import { ehHexDeCor, type CorDoTipoDeSerie } from './coresDeSerie';
 import { corDoTipoDeSerie } from './corDaSerie';
 import { dataCurta } from './formatos';
 import { nomesCurtosDosTipos } from './inspetorDoTreino';
-import { nomeDoTipo, papelDe } from './metodologia';
+import { nomeDoTipo, tipoPorCodigo } from './metodologia';
 import type { Recorde } from './recordesPessoais';
 import { seriesMarcadas, type RegistroDoVolume } from './treinoAoVivo';
 import { textoDaCarga, type UnidadeDeCarga } from './unidadeDeCarga';
@@ -183,8 +184,8 @@ export function arranjoDoCartao(altura: number) {
 export interface TipoFeito {
   codigo: string;
   nome: string;
-  /** Cor de identificação do tipo (a mesma da execução), sempre no cartão; `null` = neutra. */
-  cor: ChaveDeIdentificacao | null;
+  /** Cor do tipo (a chave padrão ou o HEX do treinador, `TipoDeSerie.cor`), sempre no cartão; `null` = neutra. */
+  cor: CorDoTipoDeSerie | null;
   quantidade: number;
 }
 
@@ -214,7 +215,8 @@ export function exerciciosDoCartao(
       const atual = tipos.get(codigo);
       if (atual) atual.quantidade++;
       else {
-        const cor = codigo ? corDoTipoDeSerie(codigo, papelDe(metodologia, codigo)) : null;
+        const tipo = codigo ? tipoPorCodigo(metodologia, codigo) : null;
+        const cor = codigo ? corDoTipoDeSerie(codigo, tipo?.papel ?? null, tipo?.cor) : null;
         tipos.set(codigo, { codigo, nome: nomeDoTipo(metodologia, codigo) || SEM_TIPO, cor, quantidade: 1 });
       }
     }
@@ -283,7 +285,7 @@ export function cortarNaLargura(texto: string, largura: number, fonte: number, n
 export interface TipoNaLinha {
   x: number;
   texto: string;
-  cor: ChaveDeIdentificacao | null;
+  cor: CorDoTipoDeSerie | null;
 }
 
 /** Um exercício desenhado: `y` são as linhas de base; `fim`, a borda de baixo do bloco. */
@@ -396,10 +398,17 @@ export function paradasDaFotoComLista(altura: number, inicioDosTextos: number): 
   ];
 }
 
-/** Cor da bolinha do tipo no cartão: a do tipo (variante do tema escuro sobre fundo escuro, a do claro sobre fundo claro); sem cor, a suave. */
-export function corDaBolinha(cor: ChaveDeIdentificacao | null, cores: CoresDoCartao): string {
+/**
+ * Cor da bolinha do tipo no cartão: a do tipo (variante do tema escuro sobre fundo escuro, a do claro sobre fundo claro); sem
+ * cor, a suave. O HEX do treinador mantém o matiz e clareia (fundo escuro) ou escurece até 3:1 sobre o fundo (WCAG 1.4.11).
+ */
+export function corDaBolinha(cor: CorDoTipoDeSerie | null, cores: CoresDoCartao): string {
   if (!cor) return cores.suave;
-  return PALETA_DE_IDENTIFICACAO[contraste(cores.fundo, '#FFFFFF') > contraste(cores.fundo, '#000000') ? 'escuro' : 'claro'][cor];
+  const escuro = contraste(cores.fundo, '#FFFFFF') > contraste(cores.fundo, '#000000');
+  if (!ehHexDeCor(cor)) return PALETA_DE_IDENTIFICACAO[escuro ? 'escuro' : 'claro'][cor];
+  let tom: string = cor;
+  for (let passo = 1; contraste(tom, cores.fundo) < 3 && passo <= 50; passo += 1) tom = misturar(cor, escuro ? '#FFFFFF' : '#000000', passo / 50);
+  return tom;
 }
 
 // ---- Recordes e texto copiável ----

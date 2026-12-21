@@ -9,22 +9,20 @@ import { uidDaAbaAposMudar } from '../../dominio/inspetorDoTreino';
 import { agruparComBloco, membrosAposMudar, membrosDoBloco, moverBloco } from '../../dominio/blocoAberto';
 import { restPauseNestaSerie } from '../../dominio/exemplosDePrescricao';
 import { resumoDoBloco } from '../../dominio/editorDeTreino';
-import { corDoTipoDeSerie } from '../../dominio/corDaSerie';
-import { codigoTrabalho, nomeDoTipo, papelDe, tecnicaNaMetodologia } from '../../dominio/metodologia';
+import { codigoTrabalho, nomeDoTipo, tecnicaNaMetodologia } from '../../dominio/metodologia';
 import { CONFIGURACAO_PADRAO } from '../../dominio/metodologiaPadrao';
 import { validarExercicio } from '../../dominio/validacaoDoTreino';
-import { useTema } from '../../tema/TemaProvider';
 import { espaco } from '../../tema/tokens';
 import { Botao } from '../../ui/Botao';
 import { LinhaDeAcoes } from '../../ui/LinhaDeAcoes';
 import { focarCampoDaLinhaAberta } from '../../ui/focarCampoDaLinhaAberta';
-import { corDaSerie } from '../../ui/pinturaDaSerie';
 import { Texto } from '../../ui/Texto';
 import { useUnidadeDeCarga } from '../../ui/unidadeDeCargaEmUso';
 import { cargaDoBloco, FALTA_A_CARGA } from './cargaDaSerie';
 import { AvisoDoCampo, ErroDoCampo } from './CamposDaPrescricao';
 import { EditorGrupo, faltaCargaNoGrupo, nivelDoGrupo, type Nivel } from './EditorDoGrupoDeSeries';
-import { LARGURA_DAS_COLUNAS, TabelaDeBlocos } from './TabelaDeBlocos';
+import { LARGURA_DAS_COLUNAS, TabelaDeBlocos, type LinhaDoBloco } from './TabelaDeBlocos';
+import { useCorDosTipos, type CorDaSerieNaTela } from '../../ui/useCorDosTipos';
 import { reordenarPorPassos } from '../../dominio/reordenar';
 import { opcoesDeTecnica, opcoesDeTipo, problemasDoExercicioSemSeries, problemasPorSerie } from './opcoesDoEditor';
 
@@ -65,9 +63,9 @@ const TECNICAS_DE_1_CLIQUE: TipoDeTecnica[] = ['REST_PAUSE', 'CLUSTER', 'DROP_SE
  * dele e ele não junta com o vizinho; ao fechar (ou abrir outro), vale de novo o agrupamento.
  */
 export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, grupoAbertoUid, aoAbrirGrupo, semCarga = false, descansoPorSerie = true, aoUsarReceita, somenteLeitura = false }: Props) {
-  const { identificacao, cores, preferencias } = useTema();
   const unidade = useUnidadeDeCarga();
   const cfg = config ?? CONFIGURACAO_PADRAO;
+  const corDosTipos = useCorDosTipos(cfg);
   const modalidade = cardio ? 'CARDIO' : null;
   // A largura desta coluna, não da janela (no inspetor de 1280 a coluna é estreita): abaixo das colunas da tabela, a linha
   // vira divulgação (`empilhado`).
@@ -172,14 +170,13 @@ export function EditorSeries({ series, config, cardio, aoMudar: aoMudarFora, gru
     aoRemover={() => aoMudar(removerGrupo(series, g))} /> : null;
   const linhas = grupos.map((x, i) => {
     const faltaCarga = !cardio && faltaCargaNoGrupo(validacao.porSerieErros, x);
-    const chaveCor = corDoTipoDeSerie(x.series[0].tipo, papelDe(cfg, x.series[0].tipo));
     const tipo = cardio ? undefined : tipos.find((t) => t.valor === x.series[0].tipo)?.rotulo ?? nomeDoTipo(cfg, x.series[0].tipo);
     return {
       valor: x.series[0].uid,
       rotulo: `Série ${i + 1}${tipo ? ` · ${tipo}` : ''}`,
       serie: `Série ${i + 1}`,
       tipo,
-      ...comCor(corDaSerie(preferencias?.corDasSeries ?? 'TIPO', chaveCor, identificacao, cores)),
+      ...comCor(corDosTipos.daSerie(x.series[0].tipo)),
       carga: cardio ? '—' : faltaCarga ? FALTA_A_CARGA : cargaDoBloco(x, cfg, unidade),
       cargaFalta: faltaCarga,
       // Cardio e membro de grupo com o descanso depois da volta não acusam "Falta o descanso".
@@ -236,8 +233,8 @@ function BotoesDeNovaSerie({ config, aoAdicionar }: { config: Configuracao; aoAd
 }
 
 /** Cor da linha e do selo (o selo fica neutro no modo "Cor de ação"; cardio e "Outro" ficam sem cor). */
-function comCor(c: ReturnType<typeof corDaSerie>): { cor: string | null; categoria?: { cor: string; fundo: string } } {
-  return { cor: c.cor, categoria: c.categoria ?? undefined };
+function comCor(c: CorDaSerieNaTela): Pick<LinhaDoBloco, 'cor' | 'categoria' | 'marcador'> {
+  return { cor: c.cor, categoria: c.categoria ?? undefined, marcador: c.marcador };
 }
 
 function problemaDaAba(nivel: Nivel): 'perigo' | 'atencao' | undefined {

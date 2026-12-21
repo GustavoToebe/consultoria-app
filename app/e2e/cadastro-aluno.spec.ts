@@ -457,7 +457,7 @@ for (const largura of [390, 1280]) {
     await expect(page.getByLabel('Nome', { exact: true })).toHaveValue('Aluno Novo Fictício');
 
     // Cadastrar: vai à ficha sem perguntar, e o voltar do navegador não cai de novo no formulário.
-    await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Salvar aluno', exact: true }).first().click();
     await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
     await expect(page.getByRole('heading', { name: 'Aluno Novo Fictício', level: 1 })).toBeVisible();
     await expect(sairSemSalvar(page)).toHaveCount(0);
@@ -487,6 +487,68 @@ for (const largura of [390, 1280]) {
     await expect(sairSemSalvar(page)).toBeVisible();
     await page.getByRole('button', { name: 'Sair sem salvar', exact: true }).click();
     await expect(page).toHaveURL(/\/treinador\/alunos$/);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  // A8 (21/12): o Salvar também no cabeçalho (o canto direito estava vazio); salvo, o aviso oferece "Convidar agora", que leva
+  // ao cartão Acesso ao app da ficha. Sem ALUNO_CONVITE o aviso não tem a ação; erro da API aparece no aviso (o rodapé está longe).
+  test(`novo aluno (${largura}px): Salvar no cabeçalho, "Convidar agora" abre o acesso da ficha; erro da API no aviso`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    let falhar = true;
+    const { errosDaPagina, pedidos } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR)),
+      ...ROTAS_DA_FICHA,
+      'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
+      'GET /alunos': { corpo: { itens: [], total: 0 } },
+      'POST /alunos': (_p, route) => (falhar ? json(route, erroApi(500, 'Não foi possível salvar agora.').corpo, 500) : json(route, NOVO)),
+      [`GET /alunos/${NOVO_ID}`]: { corpo: NOVO },
+    });
+    await page.goto('/treinador/alunos/novo');
+    const topo = page.getByRole('toolbar', { name: 'Ações do cadastro' });
+    const salvarNoTopo = topo.getByRole('button', { name: 'Salvar aluno', exact: true });
+    await expect(salvarNoTopo).toBeVisible();
+    // No PC o Cancelar acompanha; no celular a seta já é o cancelar e o Cancelar fica no fim.
+    await expect(topo.getByRole('button', { name: 'Cancelar', exact: true })).toHaveCount(largura >= 768 ? 1 : 0);
+    // Sem nome, os dois Salvar ficam desabilitados (com o motivo).
+    await expect(page.getByRole('button', { name: 'Salvar aluno', exact: true })).toHaveCount(2);
+    await expect(salvarNoTopo).toBeDisabled();
+    await page.screenshot({ path: testInfo.outputPath(`novo-aluno-topo-${largura}.png`) });
+
+    await page.getByLabel('Nome', { exact: true }).fill('Aluno Novo Fictício');
+    await salvarNoTopo.click();
+    await expect(page.getByText('Não foi possível salvar agora.').first()).toBeVisible();
+    await expect(page).toHaveURL(/\/treinador\/alunos\/novo$/);
+    await page.screenshot({ path: testInfo.outputPath(`novo-aluno-erro-${largura}.png`) });
+
+    falhar = false;
+    await salvarNoTopo.click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
+    const convidar = page.getByRole('button', { name: 'Convidar agora', exact: true });
+    await expect(convidar).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`novo-aluno-convidar-${largura}.png`) });
+    await convidar.click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}\\?aba=ficha$`));
+    await expect(page.getByText(/^Acesso ao app$/).first()).toBeVisible();
+    expect(pedidos.filter((p) => p.metodo === 'POST' && p.caminho === '/alunos')).toHaveLength(2);
+    expect(errosDaPagina).toEqual([]);
+  });
+
+  test(`novo aluno sem permissão de convite (${largura}px): salvo, o aviso não oferece "Convidar agora"`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 900 });
+    const { errosDaPagina } = await simularApi(page, {
+      ...(await sessao(page, TREINADOR, { permissoes: PERMISSOES_TREINADOR.filter((p) => p !== 'ALUNO_CONVITE') })),
+      ...ROTAS_DA_FICHA,
+      'GET /responsaveis': { corpo: [{ id: TREINADOR.id, nome: TREINADOR.nome }] },
+      'GET /alunos': { corpo: { itens: [], total: 0 } },
+      'POST /alunos': { corpo: NOVO },
+      [`GET /alunos/${NOVO_ID}`]: { corpo: NOVO },
+    });
+    await page.goto('/treinador/alunos/novo');
+    await page.getByLabel('Nome', { exact: true }).fill('Aluno Novo Fictício');
+    await page.getByRole('toolbar', { name: 'Ações do cadastro' }).getByRole('button', { name: 'Salvar aluno', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/treinador/alunos/${NOVO_ID}$`));
+    await expect(page.getByText('Aluno cadastrado.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Convidar agora', exact: true })).toHaveCount(0);
     expect(errosDaPagina).toEqual([]);
   });
 

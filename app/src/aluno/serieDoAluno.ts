@@ -5,9 +5,10 @@ import { rotuloDescanso } from '../dominio/descanso';
 import { numeroParaTela } from '../dominio/formatos';
 import type { UnidadeDeCarga } from '../dominio/unidadeDeCarga';
 import { corDoTipoDeSerie } from '../dominio/corDaSerie';
+import { marcadorDoTipoDeSerie, type CorDoTipoDeSerie, type MarcadorDoTipo } from '../dominio/coresDeSerie';
 import { explicacaoDoCatalogo } from '../dominio/catalogoMetodologia';
-import { explicacaoDaTecnica, explicacaoDoTipo, nomeDaTecnica, nomeDoTipo, papelDe } from '../dominio/metodologia';
-import type { ChaveDeIdentificacao } from '../tema/tokens';
+import { explicacaoDaTecnica, explicacaoDoTipo, nomeDaTecnica, nomeDoTipo, tipoPorCodigo } from '../dominio/metodologia';
+import type { Preferencias } from '../dominio/preferencias';
 
 /**
  * O que o cartão da série mostra ao aluno, em funções puras (a tela só desenha). O tipo da série sai SEMPRE pelo nome da
@@ -19,20 +20,36 @@ export interface SeloDaSerie {
   /** Explicação da metodologia; nula = o treinador não escreveu. */
   explicacao: string | null;
   /**
-   * Cor de identificação do tipo (Frente G, D9): pelo código dos cinco tipos padrão, senão pelo papel na metodologia da
-   * versão; `null` = sem cor (papel "Outro", tipo fora da metodologia ou a técnica). Nunca a única informação (D7).
+   * Cor do tipo (Frente G, D9): a que o treinador escolheu (`TipoDeSerie.cor`, HEX), senão a chave pelo código dos cinco
+   * tipos padrão ou pelo papel na metodologia da versão; no modo daltônico, a paleta distinguível. `null` = sem cor (papel
+   * "Outro", tipo fora da metodologia ou a técnica). Quem pinta é `useCorDaSerie`. Nunca a única informação (D7).
    */
-  cor: ChaveDeIdentificacao | null;
+  cor: CorDoTipoDeSerie | null;
+  /** Letra e forma que não são cor: só no modo daltônico (nulo fora dele e na técnica). */
+  marcador: MarcadorDoTipo | null;
 }
 
-/** Os dois selos da série: o tipo (WS, Back off...), com a cor de identificação, e a técnica (Rest pause...), sem cor; cada um com a sua explicação. */
-export function selosDaSerie(serie: Pick<Serie, 'tipo' | 'tecnica'>, metodologia?: Configuracao | null): { tipo: SeloDaSerie | null; tecnica: SeloDaSerie | null } {
+/**
+ * Os dois selos da série: o tipo (WS, Back off...), com a cor de identificação, e a técnica (Rest pause...), sem cor; cada um
+ * com a sua explicação. `preferencias` (de `useTema()`): "Cor das séries" e o modo daltônico; sem elas, a cor de hoje.
+ */
+export function selosDaSerie(
+  serie: Pick<Serie, 'tipo' | 'tecnica'>,
+  metodologia?: Configuracao | null,
+  preferencias?: Pick<Preferencias, 'corDasSeries' | 'modoDaltonico'>,
+): { tipo: SeloDaSerie | null; tecnica: SeloDaSerie | null } {
   const nomeDoTipoDaSerie = nomeDoTipo(metodologia, serie.tipo);
+  const tipo = tipoPorCodigo(metodologia, serie.tipo);
   return {
     tipo: nomeDoTipoDaSerie
-      ? { nome: nomeDoTipoDaSerie, explicacao: explicacaoDoTipo(metodologia, serie.tipo), cor: corDoTipoDeSerie(serie.tipo, papelDe(metodologia, serie.tipo)) }
+      ? {
+          nome: nomeDoTipoDaSerie,
+          explicacao: explicacaoDoTipo(metodologia, serie.tipo),
+          cor: corDoTipoDeSerie(serie.tipo, tipo?.papel, tipo?.cor, preferencias),
+          marcador: preferencias?.modoDaltonico ? marcadorDoTipoDeSerie(serie.tipo, tipo?.papel, nomeDoTipoDaSerie) : null,
+        }
       : null,
-    tecnica: serie.tecnica ? { nome: nomeDaTecnica(metodologia, serie.tecnica.tipo), explicacao: explicacaoDaTecnica(metodologia, serie.tecnica.tipo) || explicacaoDoCatalogo(serie.tecnica.tipo), cor: null } : null,
+    tecnica: serie.tecnica ? { nome: nomeDaTecnica(metodologia, serie.tecnica.tipo), explicacao: explicacaoDaTecnica(metodologia, serie.tecnica.tipo) || explicacaoDoCatalogo(serie.tecnica.tipo), cor: null, marcador: null } : null,
   };
 }
 
