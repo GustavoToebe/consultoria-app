@@ -2,6 +2,7 @@ package br.com.treinos.api.exames;
 
 import br.com.treinos.api.AbstractIntegrationTest;
 import br.com.treinos.api.ApiDeTeste;
+import br.com.treinos.api.MinioDeTeste;
 import br.com.treinos.api.web.Fuso;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -195,9 +196,15 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void exameDeSaudeExigeOSensivelMesmoComAPermissaoDoExame() throws Exception {
-        JsonNode semSensivel = membroComPermissoes(Set.of("ALUNO_LER", "EXAME_LER"));
+        // O catálogo exige ALUNO_SENSIVEL_LER junto de EXAME_LER (o POST /perfis recusa o contrário com 400): para provar a segunda
+        // trava da rota, o perfil nasce completo e a permissão sensível sai direto do banco.
+        JsonNode membro = membroComPermissoes(Set.of("ALUNO_LER", "ALUNO_SENSIVEL_LER", "EXAME_LER"));
+        api.get(doAluno(), membro, 200);
 
-        api.get(doAluno(), semSensivel, 403);
+        banco.update("delete from perfil_permissao where codigo = 'ALUNO_SENSIVEL_LER' and perfil_id = "
+                + "(select perfil_id from usuario where id = ?::uuid)", membro.path("usuario").path("id").asString());
+
+        api.get(doAluno(), membro, 403);
     }
 
     @Test
@@ -235,19 +242,31 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
         UUID exame = exameDoAluno("92");
 
         enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, "<html>nao e laudo</html>".getBytes(StandardCharsets.UTF_8), 422);
-        baixar("/aluno/exames/" + exame + "/arquivo", aluno, 422);
+        // Nada ficou guardado: o exame segue sem original (baixar dá 404, não 422).
+        baixar("/aluno/exames/" + exame + "/arquivo", aluno, 404);
+        assertThat(api.get("/aluno/exames", aluno, 200).path("exames").get(0).path("temArquivo").asBoolean()).isFalse();
     }
 
     @Test
-    void apagarOExameEnfileiraOArquivoParaSairDoBucket() throws Exception {
+    void apagarOExameTiraOArquivoDoBucketEDeixaAFilaVazia() throws Exception {
         UUID exame = exameDoAluno("92");
         enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+        String chave = chaveDoOriginal(exame);
+        assertThat(MinioDeTeste.existe(chave)).isTrue();
 
         api.delete("/aluno/exames/" + exame, aluno, 204);
 
         assertThat(banco.queryForObject("select count(*) from exame where id = ?", Integer.class, exame)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_marcador where exame_id = ?", Integer.class, exame)).isZero();
-        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isEqualTo(1);
+        // Entra na fila, mas depois do commit a API já apaga no bucket e conclui o item: com o MinIO de pé não sobra nada nem na fila.
+        assertThat(MinioDeTeste.existe(chave)).isFalse();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isZero();
+    }
+
+    /** Chave do original (PDF) no bucket: consultorias/&lt;consultoria do aluno&gt;/exames/&lt;exame&gt;.pdf. */
+    private String chaveDoOriginal(UUID exame) {
+        UUID consultoria = banco.queryForObject("select consultoria_id from aluno where id = ?", UUID.class, alunoId);
+        return "consultorias/" + consultoria + "/exames/" + exame + ".pdf";
     }
 
     // ---- leitura por IA ----
@@ -270,28 +289,33 @@ class ExamesIntegrationTest extends AbstractIntegrationTest {
     @Test
     void auditoriaTemResumoFixoSemValorNemNomeDeMarcador() throws Exception {
         UUID exame = exameDoAluno("VALOR-SECRETO-FICTICIO");
-        api.put(doAluno() + "/" + exame, treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "OUTRO-VALOR-FICTICIO"), 200);
+        // O aluno corrige o que enviou (EXAME_ALTERADO); quando a equipe salva, o exame fecha (EXAME_CONFERIDO).
+        api.put("/aluno/exames/" + exame, aluno, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "OUTRO-VALOR-FICTICIO"), 200);
+        api.put(doAluno() + "/" + exame, treinador, entrada(LocalDate.now(Fuso.BRASILIA).minusDays(3), "TERCEIRO-VALOR-FICTICIO"), 200);
         api.post(doAluno() + "/" + exame + "/conferir", treinador, null, 200);
 
         List<Map<String, Object>> linhas = banco.queryForList("select acao, resumo from auditoria where entidade = 'EXAME' and entidade_id = ?", exame);
         assertThat(linhas).extracting(l -> l.get("acao").toString()).contains("EXAME_ENVIADO", "EXAME_ALTERADO", "EXAME_CONFERIDO");
-        assertThat(linhas.toString()).doesNotContain("SECRETO", "OUTRO-VALOR", "Glicose", "Colesterol");
+        assertThat(linhas.toString()).doesNotContain("SECRETO", "OUTRO-VALOR", "TERCEIRO-VALOR", "Glicose", "Colesterol");
     }
 
     @Test
     void exportacaoTrazOsExamesEAnonimizarApagaTudoComOArquivo() throws Exception {
         UUID exame = exameDoAluno("92");
         enviarArquivo("/aluno/exames/" + exame + "/arquivo", aluno, PDF, 200);
+        String chave = chaveDoOriginal(exame);
 
         JsonNode exportacao = api.get("/alunos/" + alunoId + "/exportacao", treinador, 200);
         assertThat(exportacao.path("exames").path("itens")).hasSize(1);
         assertThat(exportacao.path("exames").path("itens").get(0).path("marcadores")).hasSize(2);
 
+        api.patch("/alunos/" + alunoId + "/situacao", treinador, Map.of("ativo", false), 200);
         api.post("/alunos/" + alunoId + "/anonimizar", treinador, Map.of("nomeConfirmado", "Aluno Fictício Exames"), 200);
 
         assertThat(banco.queryForObject("select count(*) from exame where aluno_id = ?", Integer.class, alunoId)).isZero();
         assertThat(banco.queryForObject("select count(*) from exame_marcador where aluno_id = ?", Integer.class, alunoId)).isZero();
-        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isEqualTo(1);
+        assertThat(MinioDeTeste.existe(chave)).isFalse();
+        assertThat(banco.queryForObject("select count(*) from foto_remocao where objeto = ?", Integer.class, exame)).isZero();
     }
 
     @Test
