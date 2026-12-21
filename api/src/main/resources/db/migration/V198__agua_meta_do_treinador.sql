@@ -9,7 +9,7 @@
 CREATE TABLE meta_de_agua_do_aluno (
     aluno_id       uuid PRIMARY KEY,
     consultoria_id uuid        NOT NULL,
-    meta_ml        integer     NOT NULL,
+    meta_ml        integer     NOT NULL CONSTRAINT ck_meta_de_agua_faixa CHECK (meta_ml BETWEEN 100 AND 20000),
     atualizada_por uuid,
     atualizada_em  timestamptz NOT NULL DEFAULT now()
 );
