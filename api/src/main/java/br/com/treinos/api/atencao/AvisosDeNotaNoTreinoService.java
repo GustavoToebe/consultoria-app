@@ -1,8 +1,13 @@
 package br.com.treinos.api.atencao;
 
+import br.com.treinos.api.alunos.AlunosDoEscopo;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Aviso;
 import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Avisos;
+import br.com.treinos.api.atencao.AvisosDeNotaNoTreinoDtos.Marcadas;
+import br.com.treinos.api.auditoria.Auditoria;
 import br.com.treinos.api.equipe.AcessoAtual;
+import br.com.treinos.api.web.NaoEncontradoException;
+import br.com.treinos.api.tenant.TenantContext;
 import br.com.treinos.api.treino.ConteudoTreino;
 import br.com.treinos.api.treino.PlanoTreinoVersao;
 import br.com.treinos.api.treino.PlanoTreinoVersaoRepository;
@@ -38,11 +43,63 @@ public class AvisosDeNotaNoTreinoService {
     private final AvisoNotaNoTreinoRepository avisos;
     private final PlanoTreinoVersaoRepository versoes;
     private final JsonMapper json;
+    private final Auditoria auditoria;
+    private final AlunosDoEscopo escopo;
 
-    public AvisosDeNotaNoTreinoService(AvisoNotaNoTreinoRepository avisos, PlanoTreinoVersaoRepository versoes, JsonMapper json) {
+    public AvisosDeNotaNoTreinoService(AvisoNotaNoTreinoRepository avisos, PlanoTreinoVersaoRepository versoes, JsonMapper json,
+                                       Auditoria auditoria, AlunosDoEscopo escopo) {
         this.avisos = avisos;
         this.versoes = versoes;
         this.json = json;
+        this.auditoria = auditoria;
+        this.escopo = escopo;
+    }
+
+    /**
+     * "Marcar como vista": vale para a equipe toda (o aviso tem um só {@code visto_em}) e guarda quem deu. Idempotente: o primeiro
+     * "visto" fica. Aviso de outra consultoria ou inexistente = 404. Não auditado (um toque por nota, como o "Visto" do treino).
+     */
+    @Transactional
+    public void marcarVista(UUID id, UUID usuarioId) {
+        exigir(id);
+        avisos.marcarVisto(id, TenantContext.get(), usuarioId, agora());
+    }
+
+    /** Desfaz o "visto" (o "Desfazer" do aviso rápido). Sem marca, nada muda; aviso de outra consultoria = 404. */
+    @Transactional
+    public void desmarcarVista(UUID id) {
+        exigir(id);
+        avisos.desmarcarVisto(id, TenantContext.get());
+    }
+
+    /**
+     * "Marcar todas como vistas": os avisos que a tela mostra. Um id que não é desta consultoria derruba o pedido inteiro com 404
+     * (nada é marcado), para não vazar nem marcar parcial; com a trava "só os próprios alunos", um aviso de aluno de outro responsável
+     * também (mesmo 404, antes de qualquer escrita). Auditado: só a contagem, nunca texto, aluno nem ids.
+     */
+    @Transactional
+    public Marcadas marcarVistas(java.util.Collection<UUID> ids, UUID usuarioId) {
+        Set<UUID> unicos = new HashSet<>(ids);
+        List<UUID> alunos = avisos.alunosDosAvisos(unicos);
+        if (alunos.size() != unicos.size() || !escopo.alcancaTodos(alunos)) {
+            throw new NaoEncontradoException("Nota não encontrada.");
+        }
+        int marcadas = avisos.marcarVistos(unicos, TenantContext.get(), usuarioId, agora());
+        if (marcadas > 0) {
+            auditoria.registrarEvento("NOTAS_MARCADAS_VISTAS", "NOTA_NO_TREINO", null, "Marcou " + marcadas + " notas para ver como vistas.");
+        }
+        return new Marcadas(marcadas);
+    }
+
+    private void exigir(UUID id) {
+        if (avisos.contarDaConsultoria(Set.of(id)) == 0) {
+            throw new NaoEncontradoException("Nota não encontrada.");
+        }
+    }
+
+    /** Microssegundos, a precisão do timestamptz (o mesmo instante na resposta e no banco). */
+    private static Instant agora() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     /** {@code responsavelId} nulo = todos os alunos ativos da consultoria; senão só os dele. */
@@ -55,7 +112,8 @@ public class AvisosDeNotaNoTreinoService {
                 new HashSet<>(linhas.stream().map(AvisoNotaNoTreinoRepository.Linha::planoVersaoId).toList()));
         return new Avisos(linhas.stream().map(l -> new Aviso(l.id(), l.alunoId(), l.alunoNome(),
                 nomeDoExercicio(porVersao.get(l.planoVersaoId()), l.exercicioUid(), l.exercicioId()), l.exercicioUid(), l.sessaoUid(),
-                l.data(), l.criadoEm(), l.vistoEm(), comTexto ? trecho(l.texto()) : null)).toList());
+                l.data(), l.criadoEm(), l.vistoEm(), l.vistoPorNome(), comTexto ? trecho(l.texto()) : null,
+                comTexto && l.texto() != null ? l.texto().strip() : null)).toList());
     }
 
     /** Uma linha só, até {@value #TRECHO} caracteres, cortada no último espaço (ou no limite, sem partir emoji), com "…" se cortou. */
