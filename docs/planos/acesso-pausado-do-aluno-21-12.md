@@ -16,7 +16,7 @@ Situação: Em andamento (CI pendente) · Onde: main (app do aluno; API só se f
 ## Passos
 
 - [ ] P1. Ler a tela atual, a API que a alimenta e as regras de pausa por atraso (AGENTS.md: "Pausar acesso do aluno por atraso", `pagarPermitidoNaPlataforma`, pagamento no iOS); regra pura em `dominio/` (soma só das vencidas que bloqueiam, tempo relativo, escolha da ação por forma de pagamento, mensagem do WhatsApp) com teste — feito no commit a2b8b061e; run da CI: pendente
-- [ ] P2. Tela (executor-front): cartão de total, ação principal, lista Vencidas/Próximas, verificação com mensagem por meio, temas claro e escuro, 390 e 1280 px, e2e — feito no commit 54747fdc8; run da CI: pendente (e2e e capturas não rodados localmente)
+- [ ] P2. Tela (executor-front): cartão de total, ação principal, lista Vencidas/Próximas, verificação com mensagem por meio, temas claro e escuro, 390 e 1280 px, e2e — feito nos commits 54747fdc8 e 4e5f90e90; run da CI: pendente (e2e e capturas não rodados localmente)
 - [ ] P3. Se faltar dado na API (link por cobrança, WhatsApp da consultoria, forma de pagamento), campo aditivo sem migration, com teste A/B e revisão — não foi preciso: link por cobrança (`/aluno/financeiro/cobrancas/{id}/link`, link do plano, checkout do Overtraining Pay), WhatsApp e e-mail (`GET /eu`) e formas (`formasDePagamento`) já chegam ao app; nenhum contrato novo
 
 ## Regras
